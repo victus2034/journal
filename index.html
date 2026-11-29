@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-11-25.212">
+  <meta name="app-version" content="2026-11-29.213">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17058,6 +17058,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-11-29.213', pr: 127, title: 'Weekly check: BTC counts without BTC prices', pts: ['BTC day and BTC move counts show a dash, not 0, when BTC prices are not on this device (offline or Delta down), and the row says why', 'Weekly audit of every tab online and offline with bad inputs (Estimator, phone alerts, iPhone widths too): no other bugs found'] },
       { v: '2026-11-25.212', pr: 125, title: 'BTC day: counts and a clear reason when empty', pts: ['BTC day and BTC move buttons show how many alerts (trades on Analysis) each keeps. BTC has been Bearish every day since 6 Nov, so Bullish and Sideways are empty for the last 7 days', 'An empty view names the filter that emptied it: the period ("no CRYPTO 1D fib alerts in the last 7 days, the last was on 17 Nov, not the BTC day") or the BTC day ("all 196 here fell on bearish days"), with a button to the days that have some', 'Analysis says the same when a BTC row empties it (it said "no trades match these filters")'] },
       { v: '2026-11-24.211', pr: 124, title: 'iPhone fit', pts: ['Header is two short lines and scrolls away (was three, stuck on top); room for the notch, status bar and home bar', 'Boxes no longer zoom the page when tapped; buttons and filter chips bigger to tap', 'Tables keep each row on one line and scroll sideways; trade inspector full screen; filters start folded in Analysis too'] },
       { v: '2026-11-23.210', pr: 123, title: 'Signals checked against a separate backtest', pts: ['Every Signals setting (Market, Channel, Period, Assets, Coins, BTC day / move, Levels, Type, Exit at, SL, Early entry, Move SL, Trail, Partial, Hold, Fees: 688 mixes) replayed on today\'s real alerts and candles by a separate backtest: every alert, fill and number matches', 'Fixed: Wick / Body SL looked back 299 candles, not 300; % targets with Move SL / Trail / Partial could read a touch right at the level wrong (up to 6 trades in 1,000)', 'Max drawdown, worst losing run and the Demo account no longer depend on the order alerts sent in the same minute were loaded'] },
