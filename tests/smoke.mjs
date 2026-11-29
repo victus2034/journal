@@ -2983,6 +2983,147 @@ async function demoAccountRun(seed) {
 // high), $100 at 1% a trade x 0.99 x 1.02 a day. Then the pure parts on mixed data: the
 // day-joined drawdown against sigRunStats' trade-by-trade one, and the runs' average against
 // days x the history's average day.
+// Demo account withdrawals (lakky, 2026-11-29: "withdrawal amount set after specific amount hit withdrawal
+// some amount and then start again"): after each trade that leaves the balance at or above the target, take
+// out the profit above the start / a fixed amount / a % of the balance, then trade on from what is left.
+async function demoWithdrawRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const text = sel => page.evaluate(s => { const el = document.querySelector(s); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    // ---- Pure, by hand: 10% of the balance, +2R, +2R, -1R, +2R on a 1% stop, no fees ----
+    const P = await page.evaluate(() => {
+      const rows = [2, 2, -1, 2].map(r => ({ r, slp: 1 })), c = w => ({ start: 100, mode: 'pct', pct: 10, lev: 0, wd: w });
+      const pick = x => ({ end: x.end, wd: x.wd, total: x.total, ret: x.ret, peak: x.peak, low: x.low, dd: x.maxDDPct, ddm: x.maxDD, n: x.wds.length, bal: x.trades.map(t => [t.bal, t.wd, t.after]), sums: x.wds.map(w => w.sum) });
+      return {
+        none: pick(demoRun(rows, c(null))),
+        start: pick(demoRun(rows, c({ at: 130, mode: 'start', amt: 0 }))),
+        fixed: pick(demoRun(rows, c({ at: 130, mode: 'fixed', amt: 20 }))),
+        pct: pick(demoRun(rows, c({ at: 130, mode: 'pct', amt: 50 }))),
+        // Still above the target after a small withdrawal: taken out again after the next trade.
+        again: pick(demoRun([2, 2, 2].map(r => ({ r, slp: 1 })), c({ at: 110, mode: 'fixed', amt: 5 }))),
+        // A fixed risk keeps its money; a target never reached takes nothing.
+        fixRisk: pick(demoRun(rows, { start: 100, mode: 'fixed', fixed: 10, lev: 0, wd: { at: 125, mode: 'start', amt: 0 } })),
+        never: pick(demoRun(rows, c({ at: 1000, mode: 'start', amt: 0 }))),
+        // Landing exactly on the target counts as reaching it: 100 → 120 at a 120 target.
+        exact: pick(demoRun([{ r: 2, slp: 1 }], c({ at: 120, mode: 'start', amt: 0 })))
+      };
+    });
+    const eq = (a, b) => a.length === b.length && a.every((x, i) => Array.isArray(x) ? eq(x, b[i]) : near(x, b[i]));
+    // Off: 100 → 120 → 144 → 129.6 → 155.52, as before withdrawals existed.
+    check(near(P.none.end, 155.52) && P.none.wd === 0 && near(P.none.total, 155.52) && P.none.n === 0 && near(P.none.peak, 155.52) && near(P.none.dd, 10), 'off: unchanged ' + JSON.stringify(P.none));
+    // Back to start: 120, 144 → take 44 → 100, 90, 108. Total 152 (+52%). The fall from 100 to 90 is 10%; the withdrawal is not a drawdown.
+    check(eq(P.start.bal, [[120, 0, 120], [144, 44, 100], [90, 0, 90], [108, 0, 108]]) && near(P.start.end, 108) && near(P.start.wd, 44) && near(P.start.total, 152) && near(P.start.ret, 52)
+      && near(P.start.peak, 144) && near(P.start.low, 90) && near(P.start.dd, 10) && near(P.start.ddm, 10) && P.start.n === 1, 'back to start by hand: ' + JSON.stringify(P.start));
+    // Fixed 20: 144 → 124, then 111.6, 133.92 → 113.92 (taken twice, 40).
+    check(eq(P.fixed.bal, [[120, 0, 120], [144, 20, 124], [111.6, 0, 111.6], [133.92, 20, 113.92]]) && near(P.fixed.wd, 40) && near(P.fixed.total, 153.92) && near(P.fixed.dd, 10) && eq(P.fixed.sums, [20, 40]), 'fixed 20 by hand: ' + JSON.stringify(P.fixed));
+    // 50%: 144 → 72, then 64.8, 77.76.
+    check(eq(P.pct.bal, [[120, 0, 120], [144, 72, 72], [64.8, 0, 64.8], [77.76, 0, 77.76]]) && near(P.pct.total, 149.76) && near(P.pct.low, 64.8) && near(P.pct.dd, 10), '50% by hand: ' + JSON.stringify(P.pct));
+    check(eq(P.again.bal, [[120, 5, 115], [138, 5, 133], [159.6, 5, 154.6]]) && near(P.again.wd, 15) && P.again.n === 3, 'still above the target: taken out after every trade: ' + JSON.stringify(P.again));
+    // Fixed 10 risk, back to start at 125: 120, 140 → take 40 → 100, 90, 110. Total 150.
+    check(eq(P.fixRisk.bal, [[120, 0, 120], [140, 40, 100], [90, 0, 90], [110, 0, 110]]) && near(P.fixRisk.total, 150), 'fixed risk: ' + JSON.stringify(P.fixRisk));
+    check(P.exact.n === 1 && near(P.exact.end, 100) && near(P.exact.wd, 20), 'exactly on the target: taken out: ' + JSON.stringify(P.exact));
+    check(P.never.n === 0 && near(P.never.end, 155.52) && near(P.never.total, 155.52), 'target never reached: nothing taken out: ' + JSON.stringify(P.never));
+
+    // ---- On the tab: 8 made-up alerts, any size, fees on ----
+    await page.evaluate(() => {
+      const rs = [2, 2, 2, -1, 2, 2, -1, 2];
+      state.signals = rs.map((r, i) => ({ id: 'wd' + i, key: 'w' + i, kind: 'trendline', date: '2026-10-0' + (i + 1), time: '10:00', symbol: 'W' + i + 'USD', side: 'long', score: '',
+        market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H', filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: 99, entry: 100 }));
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigCoins: '', sigSec: 'alerts' });
+      state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false };
+      demoTrOpen = true;
+      switchTab('signals'); renderAll(); setSigSec('demo');
+    });
+    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/.test(document.getElementById('sigDemoOut').innerText));
+    check(!(await page.$('#sigDemoWdLine')) && /Take money out each time/.test(await text('#sigDemoWdForm')), 'off by default, says what it does');
+    const offEnd = await text('#sigDemoStats [data-demo="end"]');
+    await page.click('#sigDemo button[data-wd="1"]');
+    let st = await page.evaluate(() => state.ui.sigDemo);
+    check(st.wd === true && st.wdAt === 200 && st.wdMode === 'start', 'turning it on keeps 2x the start as the target: ' + JSON.stringify(st));
+    // +2R, +2R, +2R, -1R ... at 10%: 120, 144 → 100, 120, 108, 129.6 → 100, 120, 108, 129.6 → 100.
+    await page.fill('#sigDemoWdAt', '125');
+    check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'sigDemoWdAt', 'typing the target keeps focus');
+    // What the tab shows is demoRun's own result on the tab's rows.
+    const R = await page.evaluate(() => { const cfg = demoCfg(), r = demoRun(demoPlay(cfg, cfg.feesOn), cfg), off = demoRun(demoPlay(cfg, cfg.feesOn), Object.assign({}, cfg, { wd: null }));
+      return { cfg: cfg.wd, end: money(r.end, 'USD'), wd: money(r.wd, 'USD'), total: money(r.total, 'USD'), ret: pfmt(r.ret), n: r.wds.length, off: money(off.total, 'USD'), trades: r.trades.length, first: r.wds[0] && money(r.wds[0].amt, 'USD') }; });
+    check(R.cfg && R.cfg.at === 125 && R.n === 3 && R.wd === '$103.20' && R.end === '$100.00' && R.total === '$203.20' && R.first === '$44.00', 'three withdrawals at 125 (44 + 29.6 + 29.6): ' + JSON.stringify(R));
+    let line = await text('#sigDemoWdLine');
+    check(line.includes('each time a trade leaves the balance at $125.00 or more, take out the profit above $100.00 (back to the start)') && line.includes('Taken out $103.20 in 3 withdrawals (2 Oct – 8 Oct), about $34.40 each')
+      && line.includes('Left in the account ' + R.end + '; with what was taken out ' + R.total + ' (' + R.ret + ')') && line.includes('Without withdrawals: ' + R.off), 'withdrawals line: ' + line);
+    const wrows = await page.$$eval('#sigDemoWds tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    check(wrows.length === 3 && wrows[0] === '3 8 Oct 10:00 -$29.60 $100.00 $103.20 $129.60 #8 W7USD' && wrows[2] === '1 2 Oct 10:00 -$44.00 $100.00 $44.00 $144.00 #2 W1USD', 'withdrawals table, newest first, back to $100: ' + JSON.stringify(wrows));
+    check((await text('#sigDemoStats [data-demo="end"]')) === 'Final balance ' + R.end + ' from $100.00 · ' + R.wd + ' taken out', 'final balance card: ' + (await text('#sigDemoStats [data-demo="end"]')));
+    check((await text('#sigDemoStats [data-demo="ret"]')).startsWith('Return ' + R.ret), 'return counts what was taken out: ' + (await text('#sigDemoStats [data-demo="ret"]')));
+    check((await text('#sigDemoStats [data-demo="low"]')) === 'Lowest balance $100.00 +0.00% vs start', 'never under the start here: ' + (await text('#sigDemoStats [data-demo="low"]')));
+    // The chart: a point for each trade and one for each withdrawal (the drop); tips say so.
+    const ch = await page.evaluate(() => ({ pts: document.querySelector('#sigDemoPlot polyline').getAttribute('points').split(' ').length, head: document.querySelector('#sigDemoChart .dc-head').innerText.replace(/\s+/g, ' ') }));
+    check(ch.pts === 1 + 8 + 3 && /Balance after each trade and withdrawal 3 withdrawals/.test(ch.head), 'chart points and title: ' + JSON.stringify(ch));
+    const tip = await page.evaluate(() => { const pl = document.getElementById('sigDemoPlot'), r = pl.getBoundingClientRect(), n = 11;
+      pl.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 3 / n * r.width, clientY: r.top + 5, bubbles: true }));
+      const a = pl.querySelector('.dc-tip').innerText.replace(/\s+/g, ' ');
+      pl.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 4 / n * r.width, clientY: r.top + 5, bubbles: true }));
+      return [a, pl.querySelector('.dc-tip').innerText.replace(/\s+/g, ' ')]; });
+    check(/Withdrawal -\$44\.00 from \$144\.00 Balance \$100\.00 Taken out so far \$44\.00/.test(tip[0]) && /^#3 /.test(tip[1]), 'tip on the drop, then trade #3: ' + JSON.stringify(tip));
+    // The trades list shows the money taken out under the balance.
+    const outs = await page.$$eval('#sigDemoTrades [data-wdout]', ds => ds.map(d => d.innerText.trim()));
+    check(outs.length === 3 && outs.every(o => /^-\$\S+ out → \$100\.00$/.test(o)), 'trades list: ' + JSON.stringify(outs));
+    // Other risk sizes play the same withdrawals.
+    const cmp = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
+    check(/same withdrawals\. Risk a trade Final balance Taken out Return/.test(cmp), 'risk table has Taken out: ' + cmp.slice(cmp.indexOf('Same alerts'), cmp.indexOf('Same alerts') + 300));
+    // Fixed and % amounts.
+    await page.click('#sigDemo button[data-wdmode="fixed"]');
+    await page.fill('#sigDemoWdAmt', '20');
+    line = await text('#sigDemoWdLine');
+    const F = await page.evaluate(() => { const cfg = demoCfg(), r = demoRun(demoPlay(cfg, cfg.feesOn), cfg); return { n: r.wds.length, wd: money(r.wd, 'USD'), amts: r.wds.map(w => w.amt) }; });
+    check(line.includes('take out $20.00, then trade on') && F.amts.every(a => a === 20) && line.includes('Taken out ' + F.wd + ' in ' + F.n + ' withdrawals'), 'fixed $20: ' + line + ' ' + JSON.stringify(F));
+    await page.click('#sigDemo button[data-wdmode="pct"]');
+    await page.fill('#sigDemoWdAmt', '25');
+    check((await text('#sigDemoWdLine')).includes('take out 25% of the balance'), '25%: ' + (await text('#sigDemoWdLine')));
+    // Wrong inputs say what is wrong.
+    const bad = [['pct', '#sigDemoWdAmt', '100', 'Enter the withdrawal as a % above 0 and under 100.'], ['pct', '#sigDemoWdAmt', '0', 'as a % above 0'], ['pct', '#sigDemoWdAmt', '25', 'Withdrawals on'],
+      ['fixed', '#sigDemoWdAmt', '125', 'Enter a withdrawal above 0 and under the target ($125.00)'], ['fixed', '#sigDemoWdAmt', '-5', 'above 0 and under the target'], ['fixed', '#sigDemoWdAmt', '20', 'Withdrawals on'],
+      ['fixed', '#sigDemoWdAt', '100', 'above the starting balance ($100.00)'], ['fixed', '#sigDemoWdAt', '', 'above the starting balance'], ['fixed', '#sigDemoWdAt', '1e13', 'too large'], ['fixed', '#sigDemoWdAt', '125', 'Withdrawals on']];
+    for (const [mode, sel, v, want] of bad) {
+      if (!(await page.$('#sigDemo button[data-wdmode="' + mode + '"].text-amber-400'))) await page.click('#sigDemo button[data-wdmode="' + mode + '"]');
+      await page.fill(sel, v);
+      const o = await text('#sigDemoOut');
+      check(o.includes(want), mode + ' ' + sel + ' "' + v + '" should say "' + want + '": ' + o.slice(0, 200));
+    }
+    // A wrong withdrawal box leaves the Estimator's money alone, and the Estimator never counts withdrawals.
+    await page.fill('#sigDemoWdAt', '50');
+    await page.evaluate(() => setSigSec('est'));
+    let est = await text('#sigEstMoney');
+    check(est.includes('withdrawals not counted') && !/Set Withdraw/.test(est) && !/text-rose/.test(await page.$eval('#sigEstMoney', e => e.innerHTML)), 'estimator with a bad target: ' + est);
+    const estOn = await text('#sigEstStats');
+    await page.evaluate(() => { state.ui.sigDemo.wd = false; save(); renderSigEstNow(); });
+    check((await text('#sigEstStats')) === estOn && !(await text('#sigEstMoney')).includes('withdrawals'), 'estimator the same with withdrawals on or off');
+    // ₹ 1,000: turning it on sets ₹2,000; Off goes back to the plain result; Reset turns it off.
+    await page.evaluate(() => { state.ui.sigDemo = { start: 1000, cur: 'INR', mode: 'pct', pct: 10, real: false, wd: false, wdAt: 200, wdFixed: 5000 }; save(); setSigSec('demo'); });
+    await page.click('#sigDemo button[data-wd="1"]');
+    st = await page.evaluate(() => state.ui.sigDemo);
+    check(st.wdAt === 2000 && st.wdFixed === 1000 && (await text('#sigDemoWdLine')).includes('at ₹2,000.00 or more') && /in 1 withdrawal \(\d+ Oct\)\. Left/.test(await text('#sigDemoWdLine')), '₹1,000 start: target ₹2,000: ' + JSON.stringify(st) + ' ' + (await text('#sigDemoWdLine')));
+    await page.click('#sigDemo button[data-wd="0"]');
+    check(!(await page.$('#sigDemoWdLine')) && !(await page.$('#sigDemoWdAt')), 'off: no line, no boxes');
+    await page.click('#sigDemo button[data-wd="1"]');
+    await page.click('#sigDemo button:has-text("Reset")');
+    st = await page.evaluate(() => state.ui.sigDemo);
+    check(st.wd === false && !(await page.$('#sigDemoWdLine')), 'reset turns withdrawals off');
+    await page.evaluate(() => { state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false }; save(); renderSigDemoNow(); });
+    check((await text('#sigDemoStats [data-demo="end"]')) === offEnd, 'off: same as before withdrawals: ' + offEnd);
+  } catch (e) { errs.push('threw: ' + e.message); }
+  await ctx.close();
+  if (errs.length) failures.push('Demo withdrawals:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Demo withdrawals: back to start / fixed / % after the target, by hand; drawdown not hurt by a withdrawal; line, table, chart, trades, bad inputs, Estimator untouched');
+}
+
 async function estimatorRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -8599,6 +8740,7 @@ await sigBacktestRun(data);
 await sigRedesignRun(data);
 await demoAccountRun(data);
 await demoRealRun(data);
+await demoWithdrawRun(data);
 await estimatorRun(data);
 await coinVenueRun(data);
 await marketFilterRun(data);
