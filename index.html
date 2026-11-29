@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-11-29.213">
+  <meta name="app-version" content="2026-11-29.214">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -12514,7 +12514,13 @@
     const DEMO_BROKERS = [{ k: "delta", label: "Delta", mk: 0.02, tk: 0.05 }, { k: "coindcx", label: "CoinDCX", mk: 0.02, tk: 0.05 }];
     const DEMO_ORDERS = [{ k: "lm", label: "Limit in, market out", legs: ["mk", "tk"] }, { k: "mm", label: "Market in and out", legs: ["tk", "tk"] }, { k: "ll", label: "Limit in and out", legs: ["mk", "mk"] }];
     const DEMO_GST = 18, DEMO_NSE_FEE = 0.1063;
-    const DEMO_DEF = { start: 100, cur: "USD", mode: "pct", pct: 1, fixed: 1, lev: 0, broker: "delta", orders: "lm", mk_delta: 0.02, tk_delta: 0.05, mk_coindcx: 0.02, tk_coindcx: 0.05, real: true, minStop: 0.1, lot1: "skip", lot1Cap: 2 };
+    const DEMO_DEF = { start: 100, cur: "USD", mode: "pct", pct: 1, fixed: 1, lev: 0, broker: "delta", orders: "lm", mk_delta: 0.02, tk_delta: 0.05, mk_coindcx: 0.02, tk_coindcx: 0.05, real: true, minStop: 0.1, lot1: "skip", lot1Cap: 2, wd: false, wdAt: 200, wdMode: "start", wdFixed: 50, wdPct: 50 };
+    // Withdrawals (lakky, 2026-11-29: "add withdrawal amount set after specific amount hit
+    // withdrawal some amount and then start again"): after every trade that leaves the
+    // balance at or above the target, take out the profit above the start (back to the
+    // start), a fixed amount or a % of the balance, and trade on from what is left. Return
+    // counts the money taken out; drawdown is the account's, not hurt by a withdrawal.
+    const DEMO_WD_MODES = [{ k: "start", label: "Profit (back to start)" }, { k: "fixed", label: "Fixed" }, { k: "pct", label: "% of balance" }];
     const DEMO_LEVS = [0, 2, 5, 10, 20, 25, 50, 100];
     // "Take 1 if too small" only when 1 order risks at most this many times the plan (0 = any).
     const DEMO_LOT1_CAPS = [1.5, 2, 3, 5, 0];
@@ -12620,19 +12626,34 @@
       if (!err && feesOn && !feeOk) err = "Enter the maker and taker fees as a % from 0 to 1 (Delta and CoinDCX: 0.02 and 0.05).";
       else if (!err && real && (!isFinite(minStop) || minStop < 0 || minStop > 10)) err = "Enter the min stop as a % from 0 to 10 (0.10 by default).";
       else if (!err && mode === "fixed" && fixed > start) warn = "The risk per trade is more than the starting balance, so a trade risks the whole balance until it grows.";
+      // Withdrawals: its own error, so a bad box here leaves the Estimator's money alone.
+      let wd = null, wdErr = "";
+      if (d.wd === true && !err) {
+        const at = num(d.wdAt), wm = DEMO_WD_MODES.some(x => x.k === d.wdMode) ? d.wdMode : "start", amt = wm === "fixed" ? num(d.wdFixed) : wm === "pct" ? num(d.wdPct) : 0;
+        const atTxt = isFinite(at) ? money(at, cur) : "the target";
+        if (!isFinite(at) || !(at > start)) wdErr = "Set Withdraw when balance reaches above the starting balance (" + money(start, cur) + ").";
+        else if (at > 1e12) wdErr = "That withdrawal target is too large. Keep it under 1,000,000,000,000.";
+        else if (wm === "fixed" && (!isFinite(amt) || !(amt > 0) || !(amt < at))) wdErr = "Enter a withdrawal above 0 and under the target (" + atTxt + "), so some balance is left to trade.";
+        else if (wm === "pct" && (!isFinite(amt) || !(amt > 0) || !(amt < 100))) wdErr = "Enter the withdrawal as a % above 0 and under 100.";
+        else wd = { at, mode: wm, amt };
+      }
       // The round trip at the broker's rates, also worked out with fees off for the "with fees" line.
       const feePct = feeOk ? demoFeePct(mk, tk, orders) : null;
-      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, err, warn };
+      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, wd, wdErr, err, warn };
     }
     // rows: [{ r, slp, fee, spec }] in time order: r = the result in R before fees, slp =
     // stop distance in %, fee = the round trip in R (fee % ÷ stop %, 0 = none), spec = how
     // the broker takes it (demoSpec; null = not listed). cfg.real places each trade as a
     // real order (whole contracts, the coin's max leverage, min stop); off, any size goes.
     // cfg.parts turns single real-order rules off ({venue, stop, lev, lots}: false = not
-    // applied), for "What changed the result". Pure, so the test can check it by hand.
+    // applied), for "What changed the result". cfg.wd ({at, mode, amt}, null = off): after
+    // a trade that leaves the balance at or above at, take out the profit above the start
+    // (mode "start"), amt (fixed) or amt % of the balance (pct); the trade keeps bal (its
+    // own result), wd (taken out) and after (left to trade). The drawdown's high comes down
+    // by what is taken out, so a withdrawal is never a drawdown. Pure, so the test can check it by hand.
     function demoRun(rows, cfg) {
-      let bal = cfg.start, peak = cfg.start, low = cfg.start, maxDD = 0, maxDDPct = 0, maxLev = 0, capped = 0, capCoin = 0, blownAt = null, tooBig = false, fees = 0, rounded = 0, ones = 0, oneMax = 0;
-      const trades = [], skips = [], tiny = 1e-9;
+      let bal = cfg.start, peak = cfg.start, top = cfg.start, low = cfg.start, maxDD = 0, maxDDPct = 0, maxLev = 0, capped = 0, capCoin = 0, blownAt = null, tooBig = false, fees = 0, rounded = 0, ones = 0, oneMax = 0, wdSum = 0;
+      const trades = [], skips = [], wds = [], tiny = 1e-9, W = cfg.wd && cfg.wd.at > 0 ? cfg.wd : null;
       const P = Object.assign({ venue: true, stop: true, lev: true, lots: true }, cfg.parts || {});
       for (let i = 0; i < rows.length; i++) {
         const x = rows[i], before = bal, sp = cfg.real ? x.spec || null : null;
@@ -12675,17 +12696,28 @@
         let pnl = risk * x.r - fee;
         if (bal + pnl < 0) pnl = -bal; // an account loses what it holds, no more
         bal += pnl; fees += fee;
-        peak = Math.max(peak, bal); low = Math.min(low, bal);
+        peak = Math.max(peak, bal); top = Math.max(top, bal); low = Math.min(low, bal);
         if (peak - bal > maxDD) maxDD = peak - bal;
         if (peak > 0) maxDDPct = Math.max(maxDDPct, (peak - bal) / peak * 100);
-        trades.push({ i, x, before, want, risk, pos, units, fee, pnl, bal, lev, cap, one });
+        const t = { i, x, before, want, risk, pos, units, fee, pnl, bal, lev, cap, one, wd: 0, after: bal };
+        trades.push(t);
+        if (W && bal >= W.at * (1 - tiny)) {
+          const w = W.mode === "start" ? bal - cfg.start : W.mode === "pct" ? bal * W.amt / 100 : Math.min(W.amt, bal);
+          if (w > tiny * cfg.start) {
+            const from = bal;
+            bal -= w; wdSum += w; t.wd = w; t.after = bal;
+            peak = Math.max(bal, peak - w); low = Math.min(low, bal);
+            wds.push({ t, n: wds.length + 1, from, amt: w, left: bal, sum: wdSum });
+          }
+        }
         if (bal <= cfg.start * 1e-6) { bal = Math.max(0, bal); blownAt = i; break; }
         if (bal > 1e15) { tooBig = true; break; }
       }
       const pick = f => trades.length ? trades.reduce((b, t) => f(t, b) ? t : b) : null;
       const why = {}; skips.forEach(k => { why[k.why] = (why[k.why] || 0) + 1; });
+      // total = the balance plus what was taken out; Return counts both.
       return {
-        trades, skips, why, end: bal, ret: (bal - cfg.start) / cfg.start * 100, peak, low, maxDD, maxDDPct, maxLev, capped, capCoin, rounded, ones, oneMax, blownAt, tooBig, fees,
+        trades, skips, why, end: bal, wd: wdSum, wds, total: bal + wdSum, ret: (bal + wdSum - cfg.start) / cfg.start * 100, peak: top, low, maxDD, maxDDPct, maxLev, capped, capCoin, rounded, ones, oneMax, blownAt, tooBig, fees,
         wins: trades.filter(t => t.pnl > 0).length, losses: trades.filter(t => t.pnl < 0).length,
         best: pick((t, b) => t.pnl > b.pnl), worst: pick((t, b) => t.pnl < b.pnl)
       };
@@ -12730,7 +12762,18 @@
     // Settings change: a number only redraws the results, so the box keeps its focus.
     function demoSet(k, v) {
       const d = demoRaw(); d[k] = v; state.ui.sigDemo = d; save();
-      if (k === "mode" || k === "cur" || k === "real" || k === "lot1") renderSigDemoNow(); else demoDrawOut();
+      if (k === "mode" || k === "cur" || k === "real" || k === "lot1" || k === "wdMode") renderSigDemoNow(); else demoDrawOut();
+    }
+    // Withdrawals on: a target at or under the start becomes 2x the start, and a fixed
+    // amount at or over the target half of it, so turning it on shows a result, not an error.
+    function demoWd(on) {
+      const d = demoRaw(), start = Number(d.start);
+      d.wd = !!on;
+      if (on && isFinite(start) && start > 0) {
+        if (!(Number(d.wdAt) > start)) d.wdAt = +(start * 2).toPrecision(12);
+        if (!(Number(d.wdFixed) > 0 && Number(d.wdFixed) < Number(d.wdAt))) d.wdFixed = +(Number(d.wdAt) / 2).toPrecision(12);
+      }
+      state.ui.sigDemo = d; save(); renderSigDemoNow();
     }
     // Reset puts the demo's own settings back; Fees with / without is the tab's switch.
     function demoReset() { state.ui.sigDemo = Object.assign({}, DEMO_DEF); demoAll = false; save(); renderSigDemoNow(); }
@@ -12777,9 +12820,20 @@
             + '</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Any size, any stop: positions are risk ÷ stop, however small, with no leverage limit but yours.</p>')
         + '</div>';
+      // Withdrawals: a target balance, what is taken out each time it is reached, then trade on.
+      const wdOn = d.wd === true, wm = DEMO_WD_MODES.some(x => x.k === d.wdMode) ? d.wdMode : 'start';
+      const wdForm = '<div id="sigDemoWdForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
+        + '<div>' + lab('Withdrawals') + seg(segBtn(!wdOn, 'Off', 'demoWd(false)', 'data-wd="0"') + segBtn(wdOn, 'On', 'demoWd(true)', 'data-wd="1"')) + '</div>'
+        + (wdOn ? '<div>' + lab('When balance reaches') + '<div class="flex items-center gap-1.5"><span class="text-slate-500">' + sym + '</span><input type="number" id="sigDemoWdAt" step="any" min="0" inputmode="decimal" value="' + val(d.wdAt) + '" oninput="demoSet(\'wdAt\', this.value)" style="width:110px" class="' + box + '"></div></div>'
+          + '<div>' + lab('Withdraw') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(DEMO_WD_MODES.map(x => segBtn(wm === x.k, x.k === 'fixed' ? 'Fixed ' + sym : esc(x.label), "demoSet('wdMode','" + x.k + "')", 'data-wdmode="' + x.k + '"')).join(''))
+            + (wm === 'fixed' ? '<input type="number" id="sigDemoWdAmt" step="any" min="0" inputmode="decimal" value="' + val(d.wdFixed) + '" oninput="demoSet(\'wdFixed\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">' + sym + '</span>'
+              : wm === 'pct' ? '<input type="number" id="sigDemoWdAmt" step="any" min="0" max="100" inputmode="decimal" value="' + val(d.wdPct) + '" oninput="demoSet(\'wdPct\', this.value)" style="width:70px" class="' + box + '"><span class="text-slate-500">%</span>' : '')
+            + '</div></div>'
+          : '<p class="text-slate-500 text-[11px] pb-2">Take money out each time the balance reaches a target, then trade on from what is left.</p>')
+        + '</div>';
       host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Demo account</h3></div>'
         + '<p class="text-slate-500 text-[11px] mb-3" title="Results follow the filters above: Exit at, Type or Level, channel, period and BTC day. With real orders on, each trade is placed as ' + esc(vn) + ' would take it: whole contracts, the coin\'s max leverage, no stop tighter than the min.">A pretend account: every graded alert in view, in order, compounded. Follows the filters above; fees are your broker\'s (below).</p>'
-        + form + fees + real + '<div id="sigDemoOut"></div>';
+        + form + fees + real + wdForm + '<div id="sigDemoOut"></div>';
       if (rl && bk === 'delta') demoSpecsLoad();
       demoDrawOut();
     }
@@ -12870,11 +12924,18 @@
     function demoChartHtml(T, cfg) {
       const cur = cfg.cur, n = T.length;
       if (!n) return '';
-      let peak = cfg.start;
-      const P = [{ bal: cfg.start, dd: 0 }].concat(T.map(t => { peak = Math.max(peak, t.bal); return { bal: t.bal, dd: peak > 0 ? (t.bal - peak) / peak * 100 : 0, t }; }));
+      // A withdrawal is its own point right after its trade (the drop), and the drawdown's
+      // high comes down with it, as in demoRun.
+      let peak = cfg.start, sum = 0;
+      const P = [{ bal: cfg.start, dd: 0 }], dd = b => peak > 0 ? (b - peak) / peak * 100 : 0;
+      T.forEach((t, j) => {
+        peak = Math.max(peak, t.bal); P.push({ bal: t.bal, dd: dd(t.bal), t, k: j + 1 });
+        if (t.wd > 0) { peak = Math.max(t.after, peak - t.wd); sum += t.wd; P.push({ bal: t.after, dd: dd(t.after), t, w: true, sum }); }
+      });
+      const nW = T.filter(t => t.wd > 0).length;
       const ddMin = Math.min(...P.map(p => p.dd)), dp = st => st >= 1 ? 0 : 2;
       return curveHtml({
-        id: 'sigDemo', title: 'Balance after each trade', what: 'a trade', aria: 'Demo account balance after each trade', vals: P.map(p => p.bal),
+        id: 'sigDemo', title: nW ? 'Balance after each trade and withdrawal' : 'Balance after each trade', side: nW ? nW + ' withdrawal' + (nW === 1 ? '' : 's') : '', what: 'a trade', aria: 'Demo account balance after each trade', vals: P.map(p => p.bal),
         fmt: (v, st) => money(v, cur, dp(st)), startLab: st => 'start ' + money(cfg.start, cur, dp(st)),
         dd: P.map(p => p.dd), ddFmt: v => v ? v.toFixed(v <= -10 ? 0 : 1) + '%' : '0%',
         ddLab: 'Drawdown from the last high' + (ddMin < 0 ? ' · max ' + ddMin.toFixed(2) + '%' : ': none'),
@@ -12883,7 +12944,10 @@
           const p = P[i];
           if (!p.t) return '<b>Start</b><div>' + esc(money(p.bal, cur)) + '</div>';
           const t = p.t;
-          return curveTipHead(i, t.x.pr.signal)
+          if (p.w) return '<div class="text-slate-400">' + esc(fmtDay(t.x.pr.signal.date) + ' ' + (t.x.pr.signal.time || '')) + '</div><b class="text-amber-300">Withdrawal</b>'
+            + '<div><span class="text-amber-300 font-semibold">-' + esc(money(t.wd, cur)) + '</span> <span class="text-slate-400">from ' + esc(money(t.bal, cur)) + '</span></div>'
+            + '<div class="text-slate-300">Balance ' + esc(money(p.bal, cur)) + '</div><div class="text-slate-400">Taken out so far ' + esc(money(p.sum, cur)) + '</div>';
+          return curveTipHead(p.k, t.x.pr.signal)
             + '<div><span class="' + (t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + ' font-semibold">' + esc(signedMoney(t.pnl, cur)) + '</span> <span class="text-slate-400">' + rfmt(t.x.r - t.x.fee) + (demoLab(t.x.label) ? ' ' + esc(demoLab(t.x.label)) : '') + '</span></div>'
             + '<div class="text-slate-300">Balance ' + esc(money(p.bal, cur)) + (p.dd < 0 ? ' <span class="text-rose-400">' + p.dd.toFixed(2) + '%</span>' : '') + '</div>'
             + (t.x.hold != null ? '<div class="text-slate-400">Held ' + esc(btHeld(Math.round(t.x.hold))) + '</div>' : '');
@@ -12954,7 +13018,7 @@
     function demoStat(ts) {
       const n = ts.length, w = ts.filter(t => t.pnl > 0).length, l = ts.filter(t => t.pnl < 0).length, sum = ts.reduce((a, t) => a + t.pnl, 0), pnl = Math.abs(sum) < 1e-9 ? 0 : sum;
       const hs = ts.map(t => t.x.hold).filter(h => h != null), rs = ts.map(t => t.x.r - t.x.fee);
-      return { n, w, l, pnl, avg: n ? pnl / n : 0, avgR: n ? rs.reduce((a, b) => a + b, 0) / n : null, hold: hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : null, from: n ? ts[0].before : 0, to: n ? ts[n - 1].bal : 0 };
+      return { n, w, l, pnl, avg: n ? pnl / n : 0, avgR: n ? rs.reduce((a, b) => a + b, 0) / n : null, hold: hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : null, from: n ? ts[0].before : 0, to: n ? ts[n - 1].after : 0 };
     }
     function demoByHtml() {
       if (!demoLast) return '';
@@ -13117,7 +13181,8 @@
             + '<td class="pr-3 text-right whitespace-nowrap text-slate-400">' + (t.pos != null ? m(t.pos) + ' · ' + levTxt(t.lev) + (t.cap ? ' <span class="text-amber-300 text-[10px]">' + (t.cap === 'coin' ? 'max' : 'cap') + '</span>' : '') : '—') + '</td>'
             + '<td class="pr-3 text-right whitespace-nowrap text-slate-400">' + sizeTxt(t) + (t.one ? ' <span class="text-amber-300 text-[10px]">min</span>' : '') + '</td>'
             + '<td class="pr-3 text-right text-slate-400">' + (t.fee ? '-' + m(t.fee) : '—') + '</td>'
-            + '<td class="pr-3 text-right font-bold ' + tone(t.pnl) + '">' + sm(t.pnl) + '</td><td class="text-right text-slate-200">' + m(t.bal) + '</td></tr>'; }).join('')
+            + '<td class="pr-3 text-right font-bold ' + tone(t.pnl) + '">' + sm(t.pnl) + '</td><td class="text-right text-slate-200 whitespace-nowrap">' + m(t.bal)
+            + (t.wd > 0 ? '<div class="text-[10px] text-amber-300" data-wdout="1">-' + m(t.wd) + ' out → ' + m(t.after) + '</div>' : '') + '</td></tr>'; }).join('')
         + '</tbody></table></div>'
         + (rowsT.length ? '' : '<p class="text-[11px] text-slate-500 py-2">None in this view.</p>')
         + (rowsT.length > LIMIT ? '<div class="text-center mt-2"><button type="button" onclick="demoShowAll()" class="px-3 py-1 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">' + (demoAll ? 'Show the newest ' + LIMIT : 'Show all ' + rowsT.length) + '</button></div>' : '') + '</div>';
@@ -13127,7 +13192,7 @@
       if (!out) return;
       const cfg = demoCfg(), cur = cfg.cur, m = v => money(v, cur), sm = v => signedMoney(v, cur);
       const tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
-      if (cfg.err) { out.innerHTML = '<p class="text-rose-400">' + esc(cfg.err) + '</p>'; return; }
+      if (cfg.err || cfg.wdErr) { out.innerHTML = '<p class="text-rose-400">' + esc(cfg.err || cfg.wdErr) + '</p>'; return; }
       if (!demoRows.length) { out.innerHTML = '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
       const rows = demoPlay(cfg, cfg.feesOn), run = demoRun(rows, cfg), T = run.trades, n = T.length;
       const first = demoRows[0].pr.signal, last = n ? T[n - 1].x.pr.signal : demoRows[demoRows.length - 1].pr.signal;
@@ -13143,7 +13208,8 @@
       const legs = ord.legs.map((l, j) => rate[l] + '% ' + nm[l] + (j ? ' out' : ' in')).join(' + ') + ' + ' + DEMO_GST + '% GST';
       const nNse = T.filter(t => t.x.nse).length, noStop = T.filter(t => !(t.x.slp > 0)).length;
       const alt = cfg.feePct != null ? demoRun(demoPlay(cfg, !cfg.feesOn), cfg) : null;
-      const altTxt = r => '<span class="' + tone(r.ret) + '">' + m(r.end) + ' (' + (pfmt(r.ret) || '0.00%') + ')</span>';
+      // With withdrawals, a result is the balance plus what was taken out (total).
+      const altTxt = r => '<span class="' + tone(r.ret) + '">' + m(r.total) + ' (' + (pfmt(r.ret) || '0.00%') + ')</span>';
       // Real orders on or off, in one line: what was placed, what was skipped and why, and the other way's result.
       const W = run.why, sk = run.skips.length, dcx = cfg.broker === 'coindcx', one1 = dcx ? 'min order' : 'contract';
       const other = demoRun(rows, Object.assign({}, cfg, { real: !cfg.real }));
@@ -13179,10 +13245,10 @@
           ['stop', 'stop too tight', nStop ? nStop + ' skipped' : '', r1, r2],
           ['lev', 'coin\'s max leverage', run.capCoin ? run.capCoin + ' sized down' : '', r2, r3],
           ['lots', 'whole ' + one1 + 's', lotBits, r3, run]
-        ].filter(x => x[2] || Math.abs(x[4].end - x[3].end) > cfg.start * 1e-6);
+        ].filter(x => x[2] || Math.abs(x[4].total - x[3].total) > cfg.start * 1e-6);
         const chg = d => '<b class="' + tone(d) + '">' + sm(d) + ' (' + (pfmt(d / cfg.start * 100) || '0.00%') + ')</b>';
         whyLine = '<div id="sigDemoWhy" class="rounded-lg border border-slate-500/40 bg-slate-500/5 p-2 mb-3 text-[11px]"><b class="text-slate-200">What changed the result</b> · any size, every alert ' + altTxt(other)
-          + steps.map(x => ' → <span data-why="' + x[0] + '">' + esc(x[1]) + (x[2] ? ' (' + esc(x[2]) + ')' : '') + ' ' + chg(x[4].end - x[3].end) + '</span>').join('')
+          + steps.map(x => ' → <span data-why="' + x[0] + '">' + esc(x[1]) + (x[2] ? ' (' + esc(x[2]) + ')' : '') + ' ' + chg(x[4].total - x[3].total) + '</span>').join('')
           + ' = ' + altTxt(run) + '. Each step adds one rule to the ones before; fees are in every step, as in Signals.'
           + (W.venue && sigCoinMode() !== (dcx ? 'dcx' : 'delta') ? ' <button type="button" onclick="setSigCoins(\'' + (dcx ? 'dcx' : 'delta') + '\')" class="underline text-sky-300">Show only ' + esc(bkl) + ' coins on the tab</button> so Signals and this account count the same alerts.' : '')
           + '</div>';
@@ -13198,6 +13264,27 @@
             + (alt ? ' With ' + esc(bkl) + '\'s fees (' + esc(ord.label.toLowerCase()) + ', ' + cfg.feePct.toFixed(4) + '%): ' + altTxt(alt) + ', ' + m(alt.fees) + ' in fees.' : '')
             + ' <button type="button" onclick="demoFees(\'' + cfg.broker + '\')" class="underline text-amber-300">Charge fees</button>')
         + '</div>';
+      // Withdrawals on: the rule, what was taken out, what is left, and the result without them.
+      let wdLine = '';
+      if (cfg.wd) {
+        const wdR = cfg.wd, noWd = demoRun(rows, Object.assign({}, cfg, { wd: null })), L = run.wds, k = L.length;
+        const what = wdR.mode === 'start' ? 'the profit above ' + m(cfg.start) + ' (back to the start)' : wdR.mode === 'pct' ? cleanNum(wdR.amt) + '% of the balance' : m(wdR.amt);
+        const day = w => esc(fmtDay(w.t.x.pr.signal.date));
+        const list = k ? '<div class="overflow-x-auto mt-2" style="max-height:240px;overflow-y:auto"><table id="sigDemoWds" class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-3">#</th><th class="pr-3">When</th><th class="pr-3 text-right">Taken out</th><th class="pr-3 text-right">Left</th><th class="pr-3 text-right">So far</th><th class="pr-3 text-right">Balance</th><th>After trade</th></tr></thead><tbody>'
+          + L.slice().reverse().map(w => { const g = w.t.x.pr.signal;
+            // Taken out and left first, so a phone sees them without scrolling sideways.
+            return '<tr class="border-t border-terminal-border/60" data-wd="' + w.n + '"><td class="py-1 pr-3 text-slate-500">' + w.n + '</td><td class="pr-3 whitespace-nowrap text-slate-400">' + esc(fmtDay(g.date) + ' ' + (g.time || '')) + '</td>'
+              + '<td class="pr-3 text-right font-bold text-amber-300">-' + m(w.amt) + '</td><td class="pr-3 text-right text-slate-200">' + m(w.left) + '</td><td class="pr-3 text-right text-emerald-400">' + m(w.sum) + '</td>'
+              + '<td class="pr-3 text-right text-slate-400">' + m(w.from) + '</td><td class="whitespace-nowrap text-slate-400">#' + (w.t.i + 1) + ' ' + esc(btSym(g.symbol)) + '</td></tr>'; }).join('')
+          + '</tbody></table></div>' : '';
+        wdLine = '<div id="sigDemoWdLine" class="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2 mb-3 text-[11px]">'
+          + '<b class="text-amber-300">Withdrawals on</b> · each time a trade leaves the balance at ' + m(wdR.at) + ' or more, take out ' + esc(what) + ', then trade on from what is left. '
+          + (k ? 'Taken out <b class="text-emerald-400">' + m(run.wd) + '</b> in <b class="text-slate-100">' + k + '</b> withdrawal' + (k === 1 ? '' : 's') + ' (' + day(L[0]) + (k > 1 ? ' – ' + day(L[k - 1]) + '), about ' + m(run.wd / k) + ' each.' : ').')
+              + ' Left in the account <b class="text-slate-100">' + m(run.end) + '</b>; with what was taken out <b class="' + tone(run.ret) + '">' + m(run.total) + ' (' + (pfmt(run.ret) || '0.00%') + ')</b>.'
+            : 'The balance never reached ' + m(wdR.at) + ' (highest ' + m(run.peak) + '), so nothing was taken out.')
+          + ' Without withdrawals: ' + altTxt(noWd) + '.'
+          + list + '</div>';
+      }
       // The numbers row, like every other tab's (2 / 4 / 8 across, values fitted, two figures stacked).
       const card = (l, v, sub, c, tip, id) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col"' + (id ? ' data-demo="' + id + '"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + '</div></div>';
       const holds = T.map(t => t.x.hold).filter(h => h != null), hAvg = holds.length ? holds.reduce((a, b) => a + b, 0) / holds.length : null;
@@ -13205,8 +13292,8 @@
       const held = h => h == null ? '—' : btHeld(Math.round(h));
       const timing = sigTgt() && tgtBusy;
       const stats = '<div id="sigDemoStats" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow mb-3">'
-        + card('Final balance', m(run.end), 'from ' + m(cfg.start) + ' · peak ' + m(run.peak), tone(run.end - cfg.start), 'Risk ' + (cfg.real && cfg.lot1 === 'always' ? '1 ' + one1 + ' a trade (test)' : riskTxt), 'end')
-        + card('Return', pfmt(run.ret) || '0.00%', sm(run.end - cfg.start) + (cfg.feesOn ? ' after fees' : ' no fees'), tone(run.ret), '', 'ret')
+        + card('Final balance', m(run.end), cfg.wd ? 'from ' + m(cfg.start) + ' · ' + m(run.wd) + ' taken out' : 'from ' + m(cfg.start) + ' · peak ' + m(run.peak), tone(run.total - cfg.start), 'Risk ' + (cfg.real && cfg.lot1 === 'always' ? '1 ' + one1 + ' a trade (test)' : riskTxt) + (cfg.wd ? '. Left in the account after ' + run.wds.length + ' withdrawal' + (run.wds.length === 1 ? '' : 's') + '; highest ' + m(run.peak) : ''), 'end')
+        + card('Return', pfmt(run.ret) || '0.00%', sm(run.total - cfg.start) + (cfg.wd && run.wd ? ' with withdrawals' : cfg.feesOn ? ' after fees' : ' no fees'), tone(run.ret), cfg.wd ? 'Balance left + money taken out, against the start' + (cfg.feesOn ? ', after fees' : ', no fees') + '.' : '', 'ret')
         + card('Trades', n + (sk ? ' <span class="text-[11px] font-normal text-amber-300">+' + sk + ' skipped</span>' : ''), run.wins + 'W / ' + run.losses + 'L · ' + pct(run.wins / n * 100) + ' won', '', 'Alerts with a result in this view, placed' + (sk ? '; ' + sk + ' could not be placed as real orders' : '') + (run.blownAt != null ? ', up to the trade that blew the account' : ''), 'n')
         + card('Avg hold', held(hAvg), holds.length ? 'median ' + held(hMed) + (holds.length < n ? ' · ' + holds.length + ' of ' + n + ' timed' : '') : timing ? 'reading trade times…' : 'no fill / exit times', '', 'From the fill to the exit. With Exit at, from the candles read; without, the scanner\'s own fill and close times. NSE with Exit at has none.', 'hold')
         + card('Max drawdown', run.maxDDPct ? '-' + run.maxDDPct.toFixed(2) + '%' : '0%', run.maxDD ? '-' + m(run.maxDD) + ' at most' : 'never below a high', 'text-rose-400', 'The deepest fall from a high point of the balance, as a % of that high.', 'dd')
@@ -13220,13 +13307,13 @@
       const trades = '<div id="sigDemoTradesBox" class="demo-trbox mb-2">' + demoTradesHtml() + '</div>';
 
       // The same alerts at other risk sizes.
-      const cmp = '<div><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Same alerts, other risk sizes</div><p class="text-[10px] text-slate-500 mb-1">Starting with ' + m(cfg.start) + ', each a share of the balance' + (cfg.lev ? ', leverage capped at ' + cfg.lev + 'x' : '') + (cfg.feesOn ? ', same fees' : ', no fees') + '.</p><div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-2">Risk a trade</th><th class="pr-2 text-right">Final balance</th><th class="pr-2 text-right">Return</th><th class="pr-2 text-right">Max DD</th><th class="text-right">Lowest</th>' + (cfg.real ? '<th class="pl-2 text-right">Placed</th>' : '') + '</tr></thead><tbody>'
+      const cmp = '<div><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Same alerts, other risk sizes</div><p class="text-[10px] text-slate-500 mb-1">Starting with ' + m(cfg.start) + ', each a share of the balance' + (cfg.lev ? ', leverage capped at ' + cfg.lev + 'x' : '') + (cfg.feesOn ? ', same fees' : ', no fees') + (cfg.wd ? ', same withdrawals' : '') + '.</p><div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-2">Risk a trade</th><th class="pr-2 text-right">Final balance</th>' + (cfg.wd ? '<th class="pr-2 text-right">Taken out</th>' : '') + '<th class="pr-2 text-right">Return</th><th class="pr-2 text-right">Max DD</th><th class="text-right">Lowest</th>' + (cfg.real ? '<th class="pl-2 text-right">Placed</th>' : '') + '</tr></thead><tbody>'
         + DEMO_CMP.concat(cfg.mode === 'pct' && !DEMO_CMP.some(p => Math.abs(p - cfg.pct) < 1e-9) ? [cfg.pct] : []).sort((a, b) => a - b).map(p => { const r2 = demoRun(rows, Object.assign({}, cfg, { mode: 'pct', pct: p })), mine = cfg.mode === 'pct' && Math.abs(cfg.pct - p) < 1e-9;
-          return '<tr class="border-t border-terminal-border/60' + (mine ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-200">' + p + '%' + (mine ? ' <span class="text-amber-300 text-[10px]">yours</span>' : '') + (r2.blownAt != null ? ' <span class="text-rose-400 text-[10px]">blown</span>' : '') + '</td><td class="pr-2 text-right font-bold ' + tone(r2.ret) + '">' + m(r2.end) + '</td><td class="pr-2 text-right ' + tone(r2.ret) + '">' + (pfmt(r2.ret) || '0.00%') + '</td><td class="pr-2 text-right text-rose-400">-' + r2.maxDDPct.toFixed(2) + '%</td><td class="text-right text-slate-300">' + m(r2.low) + '</td>' + (cfg.real ? '<td class="pl-2 text-right text-slate-400" title="Placed as real orders, of the alerts">' + r2.trades.length + ' / ' + (r2.trades.length + r2.skips.length) + '</td>' : '') + '</tr>'; }).join('')
+          return '<tr class="border-t border-terminal-border/60' + (mine ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-200">' + p + '%' + (mine ? ' <span class="text-amber-300 text-[10px]">yours</span>' : '') + (r2.blownAt != null ? ' <span class="text-rose-400 text-[10px]">blown</span>' : '') + '</td><td class="pr-2 text-right font-bold ' + tone(r2.ret) + '">' + m(r2.end) + '</td>' + (cfg.wd ? '<td class="pr-2 text-right text-amber-300">' + m(r2.wd) + '</td>' : '') + '<td class="pr-2 text-right ' + tone(r2.ret) + '">' + (pfmt(r2.ret) || '0.00%') + '</td><td class="pr-2 text-right text-rose-400">-' + r2.maxDDPct.toFixed(2) + '%</td><td class="text-right text-slate-300">' + m(r2.low) + '</td>' + (cfg.real ? '<td class="pl-2 text-right text-slate-400" title="Placed as real orders, of the alerts">' + r2.trades.length + ' / ' + (r2.trades.length + r2.skips.length) + '</td>' : '') + '</tr>'; }).join('')
         + '</tbody></table></div></div>';
 
-      if (!n) { out.innerHTML = notes.join('') + realLine + whyLine + feeLine + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
-      out.innerHTML = notes.join('') + realLine + whyLine + feeLine + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
+      if (!n) { out.innerHTML = notes.join('') + realLine + whyLine + feeLine + wdLine + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
+      out.innerHTML = notes.join('') + realLine + whyLine + feeLine + wdLine + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
         + (cfg.real && cfg.lot1 === 'always' ? '' : '<div class="mb-4">' + cmp + '</div>')
         + trades
         + '<p class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
@@ -13362,7 +13449,8 @@
       let mv = null, run = null, moneyWhy = '';
       if (cfg.err) moneyWhy = cfg.err;
       else {
-        run = demoRun(demoPlay(cfg, cfg.feesOn, B.rows), cfg);
+        // Withdrawals are left out: each trade's own return is what is resampled.
+        run = demoRun(demoPlay(cfg, cfg.feesOn, B.rows), Object.assign({}, cfg, { wd: null }));
         if (run.blownAt != null) moneyWhy = 'The Demo account blows up on this history at these settings.';
         else if (run.tooBig) moneyWhy = 'The Demo account grows too large to count on this history.';
         else if (!run.trades.length) moneyWhy = 'The Demo account places none of these alerts at these settings.';
@@ -13382,7 +13470,7 @@
       const bkl = demoBroker(cfg.broker).label, sk = run ? run.skips.length : 0;
       const moneyLine = '<div id="sigEstMoney" class="rounded-lg border border-sky-500/40 bg-sky-500/5 p-2 mb-3 text-[11px]"><b class="text-sky-300">Money as the Demo account</b>'
         + (cfg.err ? ': <span class="text-rose-400">' + esc(cfg.err) + '</span>'
-          : ': ' + m(cfg.start) + ' start · ' + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(bkl) + (sk ? ' (places ' + cnt(run.trades.length) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees')
+          : ': ' + m(cfg.start) + ' start · ' + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(bkl) + (sk ? ' (places ' + cnt(run.trades.length) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '')
             + (moneyWhy ? ' · <span class="text-amber-300">' + esc(moneyWhy) + '</span>' : ''))
         + ' <button type="button" onclick="setSigSec(\'demo\')" class="underline text-sky-300">Change</button></div>';
       const fd = s => fmtDay(s);
@@ -17058,6 +17146,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-11-29.214', pr: 128, title: 'Demo account withdrawals', pts: ['Demo account Withdrawals: set a target balance; each time a trade leaves the balance there or above, take out the profit (back to the start), a fixed amount or a % of the balance, then trade on from what is left', 'Shows total taken out, what is left, the result with and without withdrawals, and each withdrawal in a list and on the chart', 'Return counts the money taken out; a withdrawal is not a drawdown'] },
       { v: '2026-11-29.213', pr: 127, title: 'Weekly check: BTC counts without BTC prices', pts: ['BTC day and BTC move counts show a dash, not 0, when BTC prices are not on this device (offline or Delta down), and the row says why', 'Weekly audit of every tab online and offline with bad inputs (Estimator, phone alerts, iPhone widths too): no other bugs found'] },
       { v: '2026-11-25.212', pr: 125, title: 'BTC day: counts and a clear reason when empty', pts: ['BTC day and BTC move buttons show how many alerts (trades on Analysis) each keeps. BTC has been Bearish every day since 6 Nov, so Bullish and Sideways are empty for the last 7 days', 'An empty view names the filter that emptied it: the period ("no CRYPTO 1D fib alerts in the last 7 days, the last was on 17 Nov, not the BTC day") or the BTC day ("all 196 here fell on bearish days"), with a button to the days that have some', 'Analysis says the same when a BTC row empties it (it said "no trades match these filters")'] },
       { v: '2026-11-24.211', pr: 124, title: 'iPhone fit', pts: ['Header is two short lines and scrolls away (was three, stuck on top); room for the notch, status bar and home bar', 'Boxes no longer zoom the page when tapped; buttons and filter chips bigger to tap', 'Tables keep each row on one line and scroll sideways; trade inspector full screen; filters start folded in Analysis too'] },
