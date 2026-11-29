@@ -14433,12 +14433,14 @@
       bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
       bar.title = "Where BTC was when the alert fired or the trade opened, against its 05:30 IST open: up or down " + MV_PCT + "%+ is a move, else flat. With BTC = a long on a move up or a short on a move down.";
       bar.innerHTML = '';
+      const noMv = !mvCache().c.length;
       [["", "All"], ["with", "With BTC"], ["against", "Against BTC"], ["flat", "BTC flat"]].forEach(([v, l]) => {
         const b = document.createElement('button'); b.type = 'button';
         b.setAttribute('data-mv', v);
         b.className = 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (mv === v ? (v ? MV_TONE[v][0] + ' border ' + MV_TONE[v][1] + ' ' + MV_TONE[v][2] : 'bg-terminal-card border border-terminal-borderLight text-amber-400') : 'text-slate-400 hover:text-white');
         b.innerText = l;
-        if (n) { const c = document.createElement('span'); c.className = 'text-[10px] opacity-60 ml-1'; c.innerText = n[v || "all"] || 0; b.appendChild(c); }
+        // With no BTC prices on the device the counts are unknown, not 0.
+        if (n) { const c = document.createElement('span'); c.className = 'text-[10px] opacity-60 ml-1'; c.innerText = v && noMv ? '–' : n[v || "all"] || 0; if (v && noMv) c.title = 'No BTC 15m prices on this device yet'; b.appendChild(c); }
         b.onclick = () => setMvFilter(hostId, mv === v ? "" : v);
         bar.appendChild(b);
       });
@@ -14686,18 +14688,19 @@
       const mf = mktFilter();
       bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
       bar.innerHTML = '';
+      const noDays = !Object.keys(mktCache().byDate).length;
       [["", "All days"], ["bull", "Bullish"], ["bear", "Bearish"], ["side", "Sideways"]].forEach(([v, l]) => {
         const b = document.createElement('button'); b.type = 'button';
         b.className = 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (mf === v ? (v ? MKT_TONE[v][0] + ' border ' + MKT_TONE[v][1] + ' ' + MKT_TONE[v][2] : 'bg-terminal-card border border-terminal-borderLight text-amber-400') : 'text-slate-400 hover:text-white');
         b.innerText = l;
         b.setAttribute('data-btcday', v);
-        if (n) { const c = document.createElement('span'); c.className = 'text-[10px] opacity-60 ml-1'; c.innerText = n[v || "all"] || 0; b.appendChild(c); }
+        // With no BTC days on the device the counts are unknown, not 0.
+        if (n) { const c = document.createElement('span'); c.className = 'text-[10px] opacity-60 ml-1'; c.innerText = v && noDays ? '–' : n[v || "all"] || 0; if (v && noDays) c.title = 'No BTC daily candles on this device yet'; b.appendChild(c); }
         b.onclick = () => setMktFilter(hostId, mf === v ? "" : v);
         bar.appendChild(b);
       });
       // A BTC day picked with no BTC days on the device keeps nothing: say why on the row itself.
-      const noDays = !Object.keys(mktCache().byDate).length;
-      if (mf && (mktLoadErr || noDays)) {
+      if ((mf || n) && (mktLoadErr || noDays)) {
         const s = document.createElement('span');
         s.id = barId + 'Note';
         s.className = 'px-1.5 text-[10px] ' + (mktLoadErr ? 'text-rose-300' : 'text-slate-500');

@@ -3348,6 +3348,9 @@ async function marketFilterRun(seed) {
     check(/Could not load BTC candles \(Failed to fetch\)/.test(await page.evaluate(() => (document.getElementById('sigMktBarNote') || {}).innerText || '')), 'BTC day row shows the load error');
     await page.evaluate(() => { mktLoadErr = ''; renderSignalsTable(); });
     check(/\(no BTC daily candles yet\)/.test((await read()).emptyTxt), 'BTC day with no candles and no error says so');
+    // With no BTC days the day counts are unknown: a dash, not 0 (All days still counts every alert).
+    const cnts = await page.evaluate(() => { state.ui.mktFilter = ''; renderSignalsTable(); return [...document.querySelectorAll('#sigMktBar button')].map(b => b.dataset.btcday + '=' + (b.querySelector('span') || {}).innerText).join(); });
+    check(/^=\d+,bull=–,bear=–,side=–$/.test(cnts), 'BTC day counts with no BTC days: ' + cnts);
     await page.evaluate(() => { mktCache().byDate = window.__keepMkt; mktFailedAt = 0; state.ui.mktFilter = ''; renderSignalsTable(); });
     // A greyed option does nothing but say why.
     await click('#sigCoinBar button[data-coins="dcx"]');
