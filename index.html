@@ -14442,15 +14442,11 @@
             res.dims.forEach(r => { const d = inc.find(x => x.id === r.id); if (d && r.bestBy && !r.only) mix[d.k] = JSON.parse(JSON.stringify(r.bestBy.cfg[d.k])); });
             starts.push(mix);
             for (let i = 0; i < BS_STARTS; i++) starts.push(bsRandom(ref, ctx, inc, rnd));
-            // And each Exit at from your settings: R and % targets lead to different rules, so each gets a start.
-            const tgtStarts = () => { const d = inc.find(x => x.id === "tgt"); return d ? bsOptions(d, ref, ctx).filter(o => o.cfg.sigTgt && !o.now).map(o => o.cfg) : []; };
-            starts.push(...tgtStarts());
             BS.prog.step = "Deep: every setting together";
             full = (await bsBeam(starts, ctx, "st", inc, res.minN, opt.rank)).sc;
             // The check may not start from anything the newest 40% helped pick (each setting's own best did).
             const st2 = [ref];
             for (let i = 0; i < BS_STARTS; i++) st2.push(bsRandom(ref, ctx, inc, rnd));
-            st2.push(...tgtStarts());
             BS.prog.step = "Out-of-sample check: Deep on the older 60% only";
             trS = (await bsBeam(st2, ctx, "tr", inc, res.minTrain, opt.rank)).sc;
           }
