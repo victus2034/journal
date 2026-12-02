@@ -7661,9 +7661,15 @@ async function bestSettingsRun() {
         const seen = {};
         r.top.forEach((t, i) => {
           if (t.st.n < r.minN) out.bad.push('#' + (i + 1) + ' has ' + t.st.n + ' trades');
+          if (t.tr.n < BS_HALF_MIN || t.te.n < BS_HALF_MIN) out.bad.push('#' + (i + 1) + ' has ' + t.tr.n + ' / ' + t.te.n + ' trades in the older / newest part');
           if (i && t.st.tot > r.top[i - 1].st.tot + 1e-9) out.bad.push('#' + (i + 1) + ' beats #' + i);
           const k = BS_DIMS.map(d => String(d.key(t.cfg))).join('|') + ':' + t.st.tot.toFixed(6);
           if (seen[k]) out.bad.push('#' + (i + 1) + ' is #' + seen[k] + ' again'); seen[k] = i + 1;
+          // Mixes with the very same trades are one row, saying how many and which settings changed nothing.
+          const sg = [t.st.n, t.st.wins, t.st.tot.toFixed(6), t.tr.n, t.tr.tot.toFixed(6), t.te.n, t.te.tot.toFixed(6)].join('|');
+          if (seen[sg]) out.bad.push('#' + (i + 1) + ' has the same trades as #' + seen[sg]); seen[sg] = i + 1;
+          if (t.same && !t.vary.length) out.bad.push('#' + (i + 1) + ': ' + t.same + ' same-trade mixes but no setting named');
+          if (t.same) out.same = (out.same || 0) + 1;
         });
         // Report on row 2: the report reads that mix.
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
@@ -7684,6 +7690,7 @@ async function bestSettingsRun() {
       check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Estimator') + 1, 'Best settings has its own section, after Estimator: ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
       check(deep.mode === 'deep' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && deep.report, 'Deep by default; the answer says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.answer.slice(0, 160), deep.report]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 reads row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
+      check(deep.same >= 1, 'same-trade mixes are folded into one row (rows with others: ' + deep.same + ')');
       check(deep.parity >= 200 && !deep.bad.length, 'top list in order, one row per mix, fast way = exact way (' + deep.parity + ' mixes): ' + JSON.stringify(deep.bad.slice(0, 5)));
       // 2) bsPairs = the tab's own filter chain, on every option of every setting.
       const chain = await page.evaluate(async () => {
@@ -7729,6 +7736,9 @@ async function bestSettingsRun() {
         document.querySelector('#sigBestCtl [data-bsincset="rules"]').click(); out.offRules = bsOpt().off.join();
         const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset'], base = bsSnap();
         state.ui.bsOpt = { mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
+        // The count is filled in just after the card is drawn (a redraw never waits for it).
+        out.counting = (document.getElementById('sigBestCount') || {}).innerText || '';
+        for (let i = 0; i < 100 && /Counting/.test((document.getElementById('sigBestCount') || {}).innerText || 'Counting'); i++) await new Promise(r => setTimeout(r, 50));
         const cnt = bsCountNow();
         out.countTxt = (document.getElementById('sigBestCount') || {}).innerText || '';
         await bsRun(); const a = BS.res;
@@ -7743,7 +7753,7 @@ async function bestSettingsRun() {
         for (const rc of rules) for (const sc of sets) {
           const c = Object.assign(JSON.parse(J(rc)), JSON.parse(J(BS_KEYS.filter(k => !BS_RULE_KEYS.includes(k)).reduce((o, k) => (o[k] = sc[k], o), {}))));
           const f = bsFast(c, ctx); if (!f) continue; tried++;
-          if (f.st.n >= a.minN && f.st.tot > best) best = f.st.tot;
+          if (f.st.n >= a.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN && f.st.tot > best) best = f.st.tot;
         }
         out.byHand = { tried, best };
         state.ui.bsOpt = { mode: 'deep', rank: 'tot', off }; await bsRun(); out.deep = BS.res.combo.st.tot;
@@ -7756,7 +7766,7 @@ async function bestSettingsRun() {
         return out;
       });
       check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.off1 === 'part' && modes.off2 === '' && modes.offRules === 'chan,mkt,asset,coins,lvls,lvl,btc,btcmv', 'a chip per setting crosses it out and back; Rules only: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules]));
-      check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.countTxt.slice(0, 120)]));
+      check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
       check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
       check(modes.avg.first >= modes.avg.totFirst - 1e-9 && /best = Avg R/.test(modes.avg.head) && !modes.bad.length, 'crossed out settings kept, Best means Avg R: ' + JSON.stringify([modes.avg.first, modes.avg.totFirst, modes.avg.head.slice(0, 120), modes.bad.slice(0, 4)]));
       // 5) A search is stale once the Period moves.

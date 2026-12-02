@@ -36,15 +36,16 @@ for (const v of views) {
     await bsRun();
     const r = BS.res;
     if (!r || r.err || r.tooFew) return { err: r ? r.err || 'too few alerts: ' + r.universe : 'no result' };
-    const st = s => s && s.n ? { n: s.n, tot: +s.tot.toFixed(2), avg: +s.avg.toFixed(3), win: +(s.win * 100).toFixed(1), pf: s.pf >= 1e9 ? 'inf' : s.pf == null ? null : +s.pf.toFixed(2), dd: s.dd == null ? null : +s.dd.toFixed(2), totPct: s.totPct == null ? null : +s.totPct.toFixed(1) } : { n: 0 };
+    const st = s => s && s.n ? { n: s.n, tot: +s.tot.toFixed(2), avg: +s.avg.toFixed(3), win: +s.win.toFixed(1), pf: s.pf >= 1e9 ? 'inf' : s.pf == null ? null : +s.pf.toFixed(2), dd: s.dd == null ? null : +s.dd.toFixed(2), totPct: s.totPct == null ? null : +s.totPct.toFixed(1) } : { n: 0 };
     const txt = list => list.map(x => x.label + ' ' + x.text).join(' · ');
     return {
       view: (document.getElementById('sigBestView') || {}).innerText || '', universe: r.universe, mode: r.mode, every: r.every || null, evals: r.evals, secs: r.secs, notes: r.notes, minN: r.minN,
-      best: { settings: txt(r.combo.lines), changes: txt(r.combo.diff || []), all: st(r.combo.st), older60: st(r.combo.tr), newest40: st(r.combo.te) },
+      best: { settings: txt(r.combo.lines), changes: txt(r.combo.diff || []), all: st(r.combo.st), older60: st(r.combo.tr), newest40: st(r.combo.te), sameTrades: r.combo.same, noDifference: r.combo.vary },
       yours: st(r.cur),
       fairTest: { settings: txt(r.oos.lines), older60: st(r.oos.train), newest40: st(r.oos.test), verdict: bsVerdict(r).text },
       luck: r.rnd,
-      top: r.top.slice(0, 10).map(t => ({ changes: txt(t.diff) || 'your settings', all: st(t.st), older60: st(t.tr), newest40: st(t.te) }))
+      top: r.top.slice(0, 10).map(t => ({ changes: txt(t.diff) || 'your settings', all: st(t.st), older60: st(t.tr), newest40: st(t.te), sameTrades: t.same, noDifference: t.vary })),
+      near: r.near.map(d => ({ setting: d.label, opts: d.opts.map(o => (o.now ? '*' : '') + o.label + ' ' + (o.st && o.st.n ? o.st.tot.toFixed(1) + 'R/' + o.st.n : '-')).join(', ') }))
     };
   });
   r.wall = Math.round((Date.now() - t0) / 1000);

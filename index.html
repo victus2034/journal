@@ -13816,8 +13816,9 @@
     const BS_FEW = 20;              // fewest alerts in view to search at all
     const BS_FIRM = 60;             // fewer than this in view: the card says the sample is small
     const BS_MIN_SMALL = 8;         // fewest trades a pick needs, however small the view
+    const BS_HALF_MIN = 3;          // fewest trades a pick needs in each part (older 60%, newest 40%)
     const BS_BEAM = 5;              // Deep: the mixes kept from one round to the next
-    const BS_ROUNDS = 8;            // Deep: rounds at most
+    const BS_ROUNDS = 10;           // Deep: rounds at most (it stops sooner once the best 5 stay the same)
     const BS_STARTS = 4;            // Deep: random starting mixes, besides yours and each setting's own best
     const BS_RULE_CACHE = 300;      // sets of rules whose per-alert results are kept during a search
     const BS_ALL_RULES = 3000;      // Every mix: most sets of rules
@@ -14187,7 +14188,10 @@
     // ---- the search ----
     // A mix can be called best only with enough trades on the part read (sel: st = every alert, tr = the older 60%)
     // and every walk read: with walks unread it was scored on part of its alerts (it could win on that, before v.215).
-    const bsOk = (s, m, sel) => !!s && (s.st || s.tr ? !!s[sel || "st"] && s[sel || "st"].n >= (m || BS_MIN_N) && !s.left : s.n >= (m || BS_MIN_N));
+    // A pick needs enough trades, every walk read, and (on all the alerts) trades in both the older 60% and the newest
+    // 40%: a mix whose trades are all old (BTC day Bullish when BTC has been bearish for weeks) cannot be checked and
+    // is not trading now. The out-of-sample search (sel "tr") may not look at the newest 40% at all.
+    const bsOk = (s, m, sel) => !!s && (s.st || s.tr ? !!s[sel || "st"] && s[sel || "st"].n >= (m || BS_MIN_N) && !s.left && ((sel || "st") !== "st" || !s.tr || !s.te || (s.tr.n >= BS_HALF_MIN && s.te.n >= BS_HALF_MIN)) : s.n >= (m || BS_MIN_N));
     // Fewest trades a setting needs to be picked: a tenth of the alerts (never under 30), so a thin slice with a lucky streak cannot win.
     // Under 60 alerts 30 is more than there are: half of them then (never under 8).
     const bsMinFor = n => Math.max(Math.round(n * 0.1), Math.min(BS_MIN_N, Math.max(BS_MIN_SMALL, Math.round(n / 2))));
@@ -14325,7 +14329,7 @@
             if (s.at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; }
             if (BS.prog) BS.prog.done++;
             if (left) continue;
-            if (n >= minN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd)), { ri, s });
+            if (n >= minN && tn >= BS_HALF_MIN && n - tn >= BS_HALF_MIN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd)), { ri, s });
             if (tn >= minTr) keep(bestTr, R.v(bsLean(tn, tt, tgw, tgl, tpc, tpn, tdd)), { ri, s });
           }
           await bsTick();
@@ -14438,11 +14442,15 @@
             res.dims.forEach(r => { const d = inc.find(x => x.id === r.id); if (d && r.bestBy && !r.only) mix[d.k] = JSON.parse(JSON.stringify(r.bestBy.cfg[d.k])); });
             starts.push(mix);
             for (let i = 0; i < BS_STARTS; i++) starts.push(bsRandom(ref, ctx, inc, rnd));
+            // And each Exit at from your settings: R and % targets lead to different rules, so each gets a start.
+            const tgtStarts = () => { const d = inc.find(x => x.id === "tgt"); return d ? bsOptions(d, ref, ctx).filter(o => o.cfg.sigTgt && !o.now).map(o => o.cfg) : []; };
+            starts.push(...tgtStarts());
             BS.prog.step = "Deep: every setting together";
             full = (await bsBeam(starts, ctx, "st", inc, res.minN, opt.rank)).sc;
             // The check may not start from anything the newest 40% helped pick (each setting's own best did).
             const st2 = [ref];
             for (let i = 0; i < BS_STARTS; i++) st2.push(bsRandom(ref, ctx, inc, rnd));
+            st2.push(...tgtStarts());
             BS.prog.step = "Out-of-sample check: Deep on the older 60% only";
             trS = (await bsBeam(st2, ctx, "tr", inc, res.minTrain, opt.rank)).sc;
           }
@@ -14466,19 +14474,28 @@
         if (full && fits(full) && pool0.indexOf(full) === -1) pool0.unshift(full);
         // One row per mix: settings that differ only where it makes no difference (a field the rule does not
         // read) are the same mix with the same numbers, so they are shown once.
-        const seen = new Set(), pool = pool0.filter(s => { const k = dims.map(d => String(d.key(s.cfg))).join("\u0001") + "\u0002" + s.st.n + ":" + (s.st.tot || 0).toFixed(6); return seen.has(k) ? false : (seen.add(k), true); });
+        const seen = new Set(), pool1 = pool0.filter(s => { const k = dims.map(d => String(d.key(s.cfg))).join("\u0001") + "\u0002" + s.st.n + ":" + (s.st.tot || 0).toFixed(6); return seen.has(k) ? false : (seen.add(k), true); });
+        // Mixes with exactly the same trades (a setting that changes nothing here, e.g. Hold when every trade ends
+        // inside 20 candles, or Early entry on market-fill breaks) are one row: the one that changes the fewest of
+        // your settings, with how many others gave the same and which settings made no difference.
+        const nDiff = s => (s.left ? 1000 : 0) + dims.filter(d => String(d.key(s.cfg)) !== String(d.key(cur0))).length;
+        const fx = v => v == null || !isFinite(v) ? "" : v.toFixed(6), sigOf = s => [s.st.n, s.st.wins, fx(s.st.tot), fx(s.st.dd), fx(s.st.totPct), s.tr ? s.tr.n + ":" + fx(s.tr.tot) : "", s.te ? s.te.n + ":" + fx(s.te.tot) : ""].join("|");
+        const groups = new Map();
+        for (const s of pool1) { const k = sigOf(s), g = groups.get(k), m = nDiff(s); if (!g) groups.set(k, { s, m, all: [s] }); else { g.all.push(s); if (m < g.m) { g.s = s; g.m = m; } } }
+        const grp = new Map(), pool = [...groups.values()].map(g => { grp.set(g.s, g); return g.s; });
         const okPool = pool.filter(s => bsOk(s, res.minN));
         res.scored = Object.keys(ctx.memo).length;
-        res.fits = pool.length;
+        res.fits = pool1.length;
         // Shown in full: the exact way once more (Filled / No fill too). The fast numbers must be the same.
         const show = s => {
           const ex = bsExact(s.cfg, ctx);
           if (ex.n !== s.st.n || Math.abs(ex.tot - s.st.tot) > 1e-6) { res.notes.push("A number was read again the exact way (" + rfmt(s.st.tot) + " -> " + rfmt(ex.tot) + "): the exact one is shown."); }
-          return { cfg: s.cfg, st: ex, tr: s.tr, te: s.te, left: s.left, diff: bsDiff(s.cfg, cur0, dims, ctx), lines: bsDescribe(s.cfg, dims, ctx) };
+          const g = grp.get(s), same = g ? g.all.length - 1 : 0, vary = same ? dims.filter(d => new Set(g.all.map(x => String(d.key(x.cfg)))).size > 1).map(d => d.label) : [];
+          return { cfg: s.cfg, st: ex, tr: s.tr, te: s.te, left: s.left, diff: bsDiff(s.cfg, cur0, dims, ctx), lines: bsDescribe(s.cfg, dims, ctx), same, vary };
         };
         res.top = (okPool.length ? okPool : pool).slice(0, BS_TOP).map(show);
         const b = res.top[0] || show(scRef);
-        res.combo = { cfg: b.cfg, st: b.st, tr: b.tr, te: b.te, lines: b.lines, diff: b.diff };
+        res.combo = { cfg: b.cfg, st: b.st, tr: b.tr, te: b.te, lines: b.lines, diff: b.diff, same: b.same || 0, vary: b.vary || [] };
         res.cur = bsExact(cur0, ctx);
         res.ref = scRef.st;
         res.curSplit = { tr: sc0.tr, te: sc0.te };
@@ -14568,6 +14585,25 @@
       if (rd.length) { const e = bsEnum(rd, ref, ctx, c => JSON.stringify(rd.map(d => d.key(c))), BS_ALL_RULES).length; rules = e > BS_ALL_RULES ? Math.max(rules, e) : e; }
       return (BS.count = { key, inc: inc.map(d => d.id), rules, sets, mixes: rules * sets, sumO, inert: !ref.sigTgt && ctx.dims.some(d => d.rule && opt.off.indexOf(d.id) === -1) });
     }
+    function bsCountTxt(c, o) {
+      const n = c.inc.length, overR = c.rules > BS_ALL_RULES, overS = c.sets > BS_ALL_SETS;
+      let t = !n ? 'Every setting is locked: nothing to search.' : n + ' setting' + (n === 1 ? '' : 's') + ' it may change make up to <b>' + bsBig(c.mixes) + '</b> mixes (' + (overR ? 'over ' + BS_ALL_RULES.toLocaleString() : bsBig(c.rules)) + ' ways to play each trade × up to ' + bsBig(c.sets) + ' sets of alerts). ';
+      if (n) t += o.mode === 'quick' ? 'Quick tries about ' + bsBig(c.sumO * 2) + ' of them.' : o.mode === 'deep' ? 'Deep tries a few thousand, the best ones first.'
+        : overR ? '<span class="text-amber-300">Too many ways to play a trade to try every one (the most is ' + BS_ALL_RULES.toLocaleString() + '): it will search Deep instead. Cross out some rules (Move SL, Partial and Trail TP have the most choices) to try every mix.</span>'
+        : overS ? 'Every mix tries each one if no more than ' + BS_ALL_SETS.toLocaleString() + ' sets keep different alerts (sets with the same alerts count once); else it searches Deep.' : 'Every mix tries each one.';
+      if (c.inert) t += ' <span class="text-slate-400">Exit at is crossed out and you are on Scanner exits, so SL, Early entry, Move SL, Partial, Trail TP and Hold do nothing: they need a fixed Exit at.</span>';
+      return t;
+    }
+    function bsCountLater() {
+      clearTimeout(BS.countT);
+      BS.countT = setTimeout(() => {
+        const el = document.getElementById('sigBestCount');
+        if (!el || BS.busy) return;
+        let c = null;
+        try { c = bsCountNow(); } catch (e) { c = null; }
+        el.innerHTML = c ? bsCountTxt(c, bsOpt()) : '';
+      }, 200);
+    }
     // The search options: Quick / Deep / Every mix, what best means, and the settings it may change.
     function bsCtlHtml() {
       const o = bsOpt(), dims = bsDimsFor(sigKind()), dis = BS.busy ? ' disabled' : '', seg = (on, attr, fn, label, tip) => '<button type="button" ' + attr + ' onclick="' + fn + '" title="' + esc(tip || '') + '" class="px-2 py-1 rounded-md font-semibold ' + (on ? PLAY_ON : PLAY_OFF) + '"' + dis + '>' + label + '</button>';
@@ -14579,18 +14615,12 @@
       const chip = d => { const on = o.off.indexOf(d.id) === -1; return '<button type="button" data-bsinc="' + d.id + '" onclick="bsToggle(\'' + d.id + '\')" title="' + (on ? 'The search may change ' + esc(d.label) + '. Tap to keep it as you have it.' : esc(d.label) + ' stays as you have it. Tap to let the search change it.') + '" class="px-2 py-1 rounded-md border text-[11px] ' + (on ? 'border-amber-500/50 text-amber-200 bg-amber-500/10' : 'border-terminal-border text-slate-500 line-through') + '"' + dis + '>' + (on ? '✓ ' : '') + esc(d.label) + '</button>'; };
       h += row('It may change', '<div class="flex flex-wrap items-center gap-1">' + dims.filter(d => d.rule).map(chip).join('') + '<span class="w-2"></span>' + dims.filter(d => !d.rule).map(chip).join('') + '</div>');
       h += row('', '<span class="flex flex-wrap gap-3 text-[11px]">' + [['all', 'Every setting'], ['rules', 'Rules only (how each trade is played)'], ['filters', 'Filters only (which alerts)']].map(x => '<button type="button" data-bsincset="' + x[0] + '" onclick="bsIncSet(\'' + x[0] + '\')" class="underline text-slate-400 hover:text-amber-300"' + dis + '>' + x[1] + '</button>').join('') + '</span>', 'Crossed out = kept as you have it now.');
+      // The count is worked out after the card is drawn (it lists every way to play a trade, up to the cap), so a
+      // redraw while settings change never waits for it; a cached count is shown at once.
       if (!BS.busy) {
-        let c = null;
-        try { c = bsCountNow(); } catch (e) { c = null; }
-        if (c) {
-          const n = c.inc.length, overR = c.rules > BS_ALL_RULES, overS = c.sets > BS_ALL_SETS;
-          let t = !n ? 'Every setting is locked: nothing to search.' : n + ' setting' + (n === 1 ? '' : 's') + ' it may change make up to <b>' + bsBig(c.mixes) + '</b> mixes (' + (overR ? 'over ' + BS_ALL_RULES.toLocaleString() : bsBig(c.rules)) + ' ways to play each trade × up to ' + bsBig(c.sets) + ' sets of alerts). ';
-          if (n) t += o.mode === 'quick' ? 'Quick tries about ' + bsBig(c.sumO * 2) + ' of them.' : o.mode === 'deep' ? 'Deep tries a few thousand, the best ones first.'
-            : overR ? '<span class="text-amber-300">Too many ways to play a trade to try every one (the most is ' + BS_ALL_RULES.toLocaleString() + '): it will search Deep instead. Cross out some rules (Move SL, Partial and Trail TP have the most choices) to try every mix.</span>'
-            : overS ? 'Every mix tries each one if no more than ' + BS_ALL_SETS.toLocaleString() + ' sets keep different alerts (sets with the same alerts count once); else it searches Deep.' : 'Every mix tries each one.';
-          if (c.inert) t += ' <span class="text-slate-400">Exit at is crossed out and you are on Scanner exits, so SL, Early entry, Move SL, Partial, Trail TP and Hold do nothing: they need a fixed Exit at.</span>';
-          h += '<p id="sigBestCount" class="text-[10px] text-slate-400 leading-relaxed">' + t + '</p>';
-        }
+        const c = BS.count && BS.count.key === bsSig() + "|" + JSON.stringify(o) ? BS.count : null;
+        h += '<p id="sigBestCount" class="text-[10px] text-slate-400 leading-relaxed">' + (c ? bsCountTxt(c, o) : 'Counting the mixes…') + '</p>';
+        if (!c) bsCountLater();
       }
       return h + '</div>';
     }
@@ -14681,6 +14711,7 @@
       let h = '<div id="sigBestAnswer" class="rounded-lg border border-emerald-500/40 bg-emerald-500/5 px-3 py-2 mb-3"><div class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold mb-1">Best result <span class="text-slate-500 normal-case font-normal">· the best of every mix scored, best = ' + esc(bsRankOf(r.opt ? r.opt.rank : 'tot').label) + ', on the same alerts it was found on (the flattering number)</span></div>';
       h += '<div class="text-[11px] leading-relaxed">' + cb.lines.map(x => '<span class="whitespace-nowrap' + (cb.diff && cb.diff.some(y => y.id === x.id) ? ' text-emerald-300 font-semibold' : ' text-slate-300') + '"><span class="text-slate-500 font-normal">' + esc(x.label) + '</span> ' + esc(x.text) + '</span>').join(' · ') + '</div>';
       h += st && st.n ? '<p class="text-[12px] mt-1"><b class="' + bsTone(st.tot) + '">' + rfmt(st.tot) + '</b> on ' + st.n + ' trades · ' + pct(st.win) + ' won · <span class="' + bsTone(st.avg) + '">' + rfmt(st.avg) + '</span> a trade · PF ' + pfFmt(st.pf >= 1e9 ? Infinity : st.pf) + ' · max drawdown -' + st.dd.toFixed(2) + 'R' + (st.totPct != null ? ' · ' + (st.totPct >= 0 ? '+' : '') + st.totPct.toFixed(1) + '% price move' : '') + '</p>' : '<p class="text-slate-400 mt-1">No mix had ' + r.minN + '+ trades with every walk read.</p>';
+      if (cb.same) h += '<p class="text-[11px] text-slate-400">' + cb.same.toLocaleString() + ' other mix' + (cb.same === 1 ? ' gives' : 'es give') + ' exactly the same trades (' + esc(cb.vary.join(', ')) + ' change' + (cb.vary.length === 1 ? 's' : '') + ' nothing here): this is the one that changes the fewest of your settings.</p>';
       if (cur) h += '<p class="text-[11px] text-slate-400">Your settings now: ' + rfmt(cur.tot) + ' on ' + cur.n + ' trades' + (cur.n ? ' (' + rfmt(cur.avg) + ' a trade)' : '') + (cb.diff && cb.diff.length ? ' · the best mix changes ' + cb.diff.length + ' setting' + (cb.diff.length === 1 ? '' : 's') + ' and makes <b class="' + bsTone(dTot) + '">' + rfmt(dTot) + '</b> more' : ' · the best mix is the settings you have') + '.</p>';
       h += '<p class="text-[11px] mt-1 ' + v.tone + '"><b>Fair test:</b> ' + (r.oos.test && r.oos.test.n ? 'the same search on the older 60% only made ' + rfmt(r.oos.test.avg) + ' a trade on the newest 40% (' + r.oos.test.n + ' trades). ' : '') + esc(v.text) + '</p>';
       h += '<div class="overflow-x-auto mt-2"><table id="sigBestCombo" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">Settings</th>' + BS_HEAD + '<th></th></tr></thead><tbody><tr class="border-t border-terminal-border"><td class="py-1 pr-2 text-emerald-300">Best mix</td>' + bsCells(st) + '<td class="text-right"><button type="button" id="sigBestUse" onclick="bsUse(\'combo.cfg\')" class="underline text-amber-300 font-semibold">Use</button></td></tr>'
@@ -14712,7 +14743,7 @@
       h += '<div class="overflow-x-auto"><table id="sigBestTop" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">#</th><th class="pr-2">What changes from your settings</th>' + BS_HEAD + '<th class="text-right" title="Average R a trade on the older 60% of the alerts">Older 60%</th><th class="text-right" title="Average R a trade on the newest 40% of the alerts">Newest 40%</th><th></th></tr></thead><tbody>';
       r.top.forEach((t, i) => {
         const on = i === (BS.pick || 0);
-        h += '<tr data-bstop="' + i + '" class="border-t border-terminal-border' + (on ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-500">' + (i + 1) + '</td><td class="pr-2 ' + (i ? 'text-slate-300' : 'text-emerald-300') + '">' + (t.diff.length ? t.diff.map(x => '<span class="whitespace-nowrap"><span class="text-slate-500">' + esc(x.label) + '</span> ' + esc(x.text) + '</span>').join(' · ') : '<span class="text-slate-400">the settings you have</span>') + '</td>'
+        h += '<tr data-bstop="' + i + '" class="border-t border-terminal-border' + (on ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-500">' + (i + 1) + '</td><td class="pr-2 ' + (i ? 'text-slate-300' : 'text-emerald-300') + '">' + (t.diff.length ? t.diff.map(x => '<span class="whitespace-nowrap"><span class="text-slate-500">' + esc(x.label) + '</span> ' + esc(x.text) + '</span>').join(' · ') : '<span class="text-slate-400">the settings you have</span>') + (t.same ? ' <span class="text-slate-500 whitespace-nowrap" title="' + esc(t.vary.join(', ')) + ' changed nothing for these alerts">(+' + t.same + ' same trades)</span>' : '') + '</td>'
           + bsCells(t.st) + '<td class="text-right">' + half(t.tr) + '</td><td class="text-right">' + half(t.te) + '</td><td class="text-right whitespace-nowrap">' + (on ? '<span class="text-slate-500">report below</span>' : '<button type="button" data-bsreport="' + i + '" onclick="bsPick1(' + i + ')" class="underline text-slate-300">Report</button>') + (t.diff.length ? ' <button type="button" data-bsuse="' + i + '" onclick="bsUseTop(' + i + ')" class="underline text-amber-300 ml-1">Use</button>' : '') + '</td></tr>';
       });
       return h + '</tbody></table></div>';
