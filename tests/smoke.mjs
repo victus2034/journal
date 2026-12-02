@@ -7457,7 +7457,7 @@ async function nseSinceRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
 
-// Best settings (Edge & breakdowns): every number is what the tab shows once "Use" is pressed. Real fixture alerts
+// Best settings (its own section since v.215): every number is what the tab shows once "Use" is pressed. Real fixture alerts
 // and Delta candles, the same as parityRun, through the whole search.
 // Lighter Signals (lakky, 2026-11-16: "make signals more optimize and clear and sharp ... its getting bulk"):
 // tighter filter rows, a dot on every row set away from its default, a Reset for Which alerts, phones open
@@ -7595,8 +7595,8 @@ async function bestSettingsRun() {
       state.ui.sigMkt = 'all';
       state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
       await autoRefreshAlerts(true); switchTab('signals');
-      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'edge' });
-      save(); renderSignalsTable();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
+      delete state.ui.bsOpt; save(); renderSignalsTable();
     });
     const settle = async () => {
       for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) {
@@ -7619,6 +7619,7 @@ async function bestSettingsRun() {
         ptoo: r.dims.every(d => !d.bestTot || d.bestTot.st.n >= r.minN), comboOpts: r.combo.lines.map(x => x.label).join(), oosTrainMin: r.minTrain, cur: r.cur };
       // 1) Each config's numbers = the tab with it set (every setting's best, the best combination).
       const cfgs = [['combo', r.combo.cfg, r.combo.st]];
+      r.top.slice(1, 4).forEach((t, i) => cfgs.push(['top ' + (i + 2), t.cfg, t.st]));
       r.dims.forEach(d => { if (d.bestTot) cfgs.push([d.id + ': ' + d.bestTot.label, d.bestTot.cfg, d.bestTot.st]); });
       res.configs = cfgs.map(c => c[0]);
       window.__bsCfgs = cfgs;
@@ -7627,8 +7628,8 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,coins,lvls,lvl,btc,btcmv', 'a row for every setting a fib tab has: ' + out.ids);
-      check(out.rows === 14 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
+      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.rows === 15 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
       check(out.rnd && out.rnd.k >= 0, 'random settings tried: ' + JSON.stringify(out.rnd));
@@ -7648,6 +7649,42 @@ async function bestSettingsRun() {
         return { n: window.__bsCfgs.length, bad };
       });
       check(par.n >= 8 && par.bad.length === 0, 'numbers on the card = the tab once Use is pressed (' + par.n + ' settings): ' + JSON.stringify(par.bad.slice(0, 3)));
+      // 1b) Its own section (lakky, 2026-12-02: "add specific section for it with deep data and analysis reports"): the
+      // answer, the top list (one row per mix, best first, each with enough trades), the report on any row, and the
+      // fast way the search scores a mix (results kept per alert) = the exact way (the whole filter chain again).
+      const deep = await page.evaluate(async () => {
+        const r = BS.res, ctx = BS.ctx, J = JSON.stringify, sec = document.querySelector('section[data-sigsec="best"]');
+        const out = { mode: r.mode, inSec: !!(sec && sec.querySelector('#sigBest')), inEdge: !!document.querySelector('section[data-sigsec="edge"] #sigBest'), shown: !!(sec && !sec.classList.contains('hidden')),
+          bar: [...document.querySelectorAll('#sigSecBar button')].map(b => b.innerText.trim()), answer: (document.getElementById('sigBestAnswer') || {}).innerText || '',
+          topRows: document.querySelectorAll('#sigBestTop tbody tr[data-bstop]').length, top: r.top.length, minN: r.minN, report: !!document.getElementById('sigBestReport'), bad: [] };
+        if (J(r.top[0].cfg) !== J(r.combo.cfg) || Math.abs(r.top[0].st.tot - r.combo.st.tot) > 1e-9) out.bad.push('the answer is not the first of the top list');
+        const seen = {};
+        r.top.forEach((t, i) => {
+          if (t.st.n < r.minN) out.bad.push('#' + (i + 1) + ' has ' + t.st.n + ' trades');
+          if (i && t.st.tot > r.top[i - 1].st.tot + 1e-9) out.bad.push('#' + (i + 1) + ' beats #' + i);
+          const k = BS_DIMS.map(d => String(d.key(t.cfg))).join('|') + ':' + t.st.tot.toFixed(6);
+          if (seen[k]) out.bad.push('#' + (i + 1) + ' is #' + seen[k] + ' again'); seen[k] = i + 1;
+        });
+        // Report on row 2: the report reads that mix.
+        const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
+        if (btn) { btn.click(); out.pick = BS.pick; out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
+        // Fast == exact on every mix the search scored (up to 300).
+        const cfgs = Object.values(ctx.memo).map(s => s.cfg).slice(0, 300), fresh = bsCtx(bsSnap());
+        fresh.cut = ctx.cut; let n = 0;
+        for (const c of cfgs) {
+          const f = bsFast(c, fresh), e = bsEval(c, fresh);
+          if (!f) { out.bad.push('the fast way could not score ' + J(c).slice(0, 80)); continue; }
+          n++;
+          for (const k of ['n', 'wins', 'tot', 'avg', 'pf', 'dd', 'ls', 'totPct', 'alerts']) { const a = f.st[k], b = e.st[k]; if (!(a === b || (a != null && b != null && Math.abs(a - b) < 1e-9))) { out.bad.push('fast ' + k + ' ' + a + ' vs exact ' + b); break; } }
+          for (const h of ['tr', 'te']) if (f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + f[h].n + '/' + f[h].tot + ' vs exact ' + e[h].n + '/' + e[h].tot);
+        }
+        out.parity = n;
+        return out;
+      });
+      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Estimator') + 1, 'Best settings has its own section, after Estimator: ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
+      check(deep.mode === 'deep' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && deep.report, 'Deep by default; the answer says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.answer.slice(0, 160), deep.report]));
+      check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 reads row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
+      check(deep.parity >= 200 && !deep.bad.length, 'top list in order, one row per mix, fast way = exact way (' + deep.parity + ' mixes): ' + JSON.stringify(deep.bad.slice(0, 5)));
       // 2) bsPairs = the tab's own filter chain, on every option of every setting.
       const chain = await page.evaluate(async () => {
         const r = BS.res, bad = []; let n = 0;
@@ -7679,6 +7716,49 @@ async function bestSettingsRun() {
         return { tgt: set.sigTgt === want.sigTgt, stop: JSON.stringify(set.sigStop) === JSON.stringify(stopRaw(want.sigStop)), trail: JSON.stringify(set.sigTrail) === JSON.stringify(trailRaw(want.sigTrail)), hold: set.sigHold === want.sigHold, chan: set.sigChan === want.sigChan, a };
       });
       check(use.tgt && use.stop && use.trail && use.hold && use.chan, 'Use puts the best combination on the tab: ' + JSON.stringify(use));
+      // 4b) Search options: the settings it may change (crossed out = kept as they are), Every mix (each mix tried:
+      // nothing may beat it, Deep included), Quick, and what "best" means.
+      const modes = await page.evaluate(async () => {
+        const J = JSON.stringify, out = { bad: [] };
+        Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigAsset: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigPart: { q: 0, beQ: 0 }, sigTrail: { on: false }, sigLvl: '', sigLvlOff: [], sigTlType: '' });
+        delete state.ui.bsOpt; sigFixCoins = true; renderSignalsTable();
+        // The chips: one per setting; a tap crosses one out and back; Rules only crosses out every filter.
+        out.chips = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].map(b => b.dataset.bsinc).join();
+        document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off1 = bsOpt().off.join();
+        document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off2 = bsOpt().off.join();
+        document.querySelector('#sigBestCtl [data-bsincset="rules"]').click(); out.offRules = bsOpt().off.join();
+        const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset'], base = bsSnap();
+        state.ui.bsOpt = { mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
+        const cnt = bsCountNow();
+        out.countTxt = (document.getElementById('sigBestCount') || {}).innerText || '';
+        await bsRun(); const a = BS.res;
+        out.all = { mode: a.mode, every: a.every, tot: a.combo.st.tot, n: a.combo.st.n, rules: cnt.rules };
+        // Nothing crossed out moved, in the answer or anywhere in the top list.
+        a.top.forEach((t, i) => off.forEach(id => { const d = BS_DIMS.find(x => x.id === id); if (String(d.key(t.cfg)) !== String(d.key(base))) out.bad.push('#' + (i + 1) + ' changed ' + id + ' (crossed out)'); }));
+        // By hand: every way to play x every set of alerts, each scored; none with enough trades beats the answer.
+        const ctx = bsCtx(base); ctx.cut = BS.ctx.cut;
+        const ref = bsFix(bsPick(base, { sigTgt: '1R' }), ctx), inc = BS_DIMS.filter(d => off.indexOf(d.id) === -1 && ctx.dims.indexOf(d) !== -1);
+        const { rules, sets } = bsAllCount(inc, ref, ctx);
+        let best = -Infinity, tried = 0;
+        for (const rc of rules) for (const sc of sets) {
+          const c = Object.assign(JSON.parse(J(rc)), JSON.parse(J(BS_KEYS.filter(k => !BS_RULE_KEYS.includes(k)).reduce((o, k) => (o[k] = sc[k], o), {}))));
+          const f = bsFast(c, ctx); if (!f) continue; tried++;
+          if (f.st.n >= a.minN && f.st.tot > best) best = f.st.tot;
+        }
+        out.byHand = { tried, best };
+        state.ui.bsOpt = { mode: 'deep', rank: 'tot', off }; await bsRun(); out.deep = BS.res.combo.st.tot;
+        state.ui.bsOpt = { mode: 'quick', rank: 'tot', off }; await bsRun(); out.quick = [BS.res.mode, BS.res.combo.st.tot];
+        // Best = average R a trade: the top list goes by it, and its first beats the Total R answer on it.
+        state.ui.bsOpt = { mode: 'all', rank: 'avg', off }; await bsRun(); const v = BS.res;
+        out.avg = { first: v.combo.st.avg, totFirst: a.combo.st.avg, head: (document.getElementById('sigBestAnswer') || {}).innerText || '' };
+        v.top.forEach((t, i) => { if (i && t.st.avg > v.top[i - 1].st.avg + 1e-9) out.bad.push('avg: #' + (i + 1) + ' beats #' + i); });
+        delete state.ui.bsOpt; BS.count = null; save();
+        return out;
+      });
+      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.off1 === 'part' && modes.off2 === '' && modes.offRules === 'chan,mkt,asset,coins,lvls,lvl,btc,btcmv', 'a chip per setting crosses it out and back; Rules only: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules]));
+      check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.countTxt.slice(0, 120)]));
+      check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
+      check(modes.avg.first >= modes.avg.totFirst - 1e-9 && /best = Avg R/.test(modes.avg.head) && !modes.bad.length, 'crossed out settings kept, Best means Avg R: ' + JSON.stringify([modes.avg.first, modes.avg.totFirst, modes.avg.head.slice(0, 120), modes.bad.slice(0, 4)]));
       // 5) A search is stale once the Period moves.
       const stale = await page.evaluate(() => { state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; renderSignalsTable(); return !!document.getElementById('sigBestStale'); });
       check(stale, 'the card says so when the Period changed since the search');
@@ -7827,13 +7907,15 @@ async function bestSettingsRun() {
         const half = Math.max(8, Math.round(small.universe / 2));
         check(small.universe === small.inView && small.universe >= 20 && small.universe < 60 && small.small, 'a 20-59 alert view is searched: ' + JSON.stringify([small.inView, small.universe, small.small]));
         check(small.minN === half && small.minTrain === Math.max(8, Math.round(small.split.nTrain / 2)) && small.luckMin === Math.min(15, Math.max(5, Math.round(Math.min(small.split.nTrain, small.split.nTest) / 2))), 'bars scaled to the view (half the alerts): ' + JSON.stringify([small.minN, half, small.minTrain, small.luckMin, small.split]));
-        check(small.rows === 14 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
+        check(small.rows === 15 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
         check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && /Period 2026-10-10 to 2026-10-19/.test(small.note), 'small-sample note: ' + small.note);
         check(small.widen && small.allN > small.universe && new RegExp('Search all dates \\(' + small.allN + ' alerts\\)').test(small.note), 'one tap to all dates: ' + JSON.stringify([small.widen, small.allN, small.note.slice(-40)]));
         // The Scanner row of Exit targets compared with Early entry on: the scanner's own results (it read 0 alerts,
         // "no scanner result for these alerts", because the early copies have none). Expected from the raw alerts.
         const scan = await page.evaluate(() => {
+          setSigSec('edge');
           const row = document.querySelector('#sigTgtCmp tr[data-tgt=""]'), cells = row ? [...row.cells].map(c => c.innerText.trim()) : [];
+          setSigSec('best');
           const td = trailRaw(), trOf = tg => sigTrailRule() ? (tg.p != null ? trailMove('%', td.stepP, td.gapP) : trailMove('R', td.step, td.gap)) : null;
           const want = sigView.pairs.filter(pr => tgtBase(pr) && SIG_TGTS.filter(x => x.k).every(tg => tgtScore(pr.signal, tgtPath(pr.signal), tg, false, sigStopRule(), trOf(tg), sigPartRule())))
             .map(pr => sigOrig(pr.signal)).filter(g => g.filled !== false && typeof g.resultR === 'number');
