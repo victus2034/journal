@@ -7613,8 +7613,8 @@ async function bestSettingsRun() {
       await bsRun();
       const r = BS.res;
       if (!r || r.err) return { err: r && r.err || 'no result' };
-      const res = { universe: r.universe, split: r.split, evals: r.evals, minN: r.minN, ids: r.dims.map(d => d.id).join(), rnd: r.rnd, verdict: (document.getElementById('sigBestVerdict') || {}).innerText || '', warn: (document.getElementById('sigBestWarn') || {}).innerText || '',
-        rows: document.querySelectorAll('#sigBestTable tbody tr[data-bs]').length, hasCombo: !!document.getElementById('sigBestCombo'), hasOos: !!document.getElementById('sigBestOos'), luck: (document.getElementById('sigBestLuck') || {}).innerText || '',
+      const res = { universe: r.universe, split: r.split, evals: r.evals, minN: r.minN, ids: r.dims.map(d => d.id).join(), rnd: r.rnd, verdict: (document.getElementById('sigBestVerdict') || {}).textContent || '', warn: (document.getElementById('sigBestWarn') || {}).innerText || '',
+        rows: document.querySelectorAll('#sigBestTable tbody tr[data-bs]').length, hasCombo: !!document.getElementById('sigBestCombo'), hasOos: !!document.getElementById('sigBestOos'), luck: (document.getElementById('sigBestLuck') || {}).textContent || '',
         full: document.querySelectorAll('#sigBestFull .grid > div').length, nowOk: r.dims.every(d => d.opts.some(o => o.now)), bestIn: r.dims.every(d => !d.bestTot || d.opts.indexOf(d.bestTot) !== -1),
         ptoo: r.dims.every(d => !d.bestTot || d.bestTot.st.n >= r.minN), comboOpts: r.combo.lines.map(x => x.label).join(), oosTrainMin: r.minTrain, cur: r.cur };
       // 1) Each config's numbers = the tab with it set (every setting's best, the best combination).
@@ -7656,13 +7656,17 @@ async function bestSettingsRun() {
         const r = BS.res, ctx = BS.ctx, J = JSON.stringify, sec = document.querySelector('section[data-sigsec="best"]');
         const out = { mode: r.mode, inSec: !!(sec && sec.querySelector('#sigBest')), inEdge: !!document.querySelector('section[data-sigsec="edge"] #sigBest'), shown: !!(sec && !sec.classList.contains('hidden')),
           bar: [...document.querySelectorAll('#sigSecBar button')].map(b => b.innerText.trim()), answer: (document.getElementById('sigBestAnswer') || {}).innerText || '',
-          topRows: document.querySelectorAll('#sigBestTop tbody tr[data-bstop]').length, top: r.top.length, minN: r.minN, report: !!document.getElementById('sigBestReport'), bad: [] };
+          topRows: document.querySelectorAll('#sigBestTop [data-bstop]').length, top: r.top.length, minN: r.minN, rank: r.opt.rank, badge: (document.getElementById('sigBestBadge') || {}).innerText || '',
+          repFold: !!document.querySelector('details[data-fold="rep"]'), report0: !!document.getElementById('sigBestReport'), optsOpen: !!(document.querySelector('details[data-fold="opts"]') || {}).open, bad: [] };
+        const R = bsRankOf(r.opt.rank);
         if (J(r.top[0].cfg) !== J(r.combo.cfg) || Math.abs(r.top[0].st.tot - r.combo.st.tot) > 1e-9) out.bad.push('the answer is not the first of the top list');
         const seen = {};
         r.top.forEach((t, i) => {
           if (t.st.n < r.minN) out.bad.push('#' + (i + 1) + ' has ' + t.st.n + ' trades');
           if (t.tr.n < BS_HALF_MIN || t.te.n < BS_HALF_MIN) out.bad.push('#' + (i + 1) + ' has ' + t.tr.n + ' / ' + t.te.n + ' trades in the older / newest part');
-          if (i && t.st.tot > r.top[i - 1].st.tot + 1e-9) out.bad.push('#' + (i + 1) + ' beats #' + i);
+          if (i && bsRv(R, t) > bsRv(R, r.top[i - 1]) + 1e-9) out.bad.push('#' + (i + 1) + ' beats #' + i + ' on ' + R.label);
+          // Steady = trades x the weaker half's R a trade: worked out again here from the two halves.
+          if (R.k === 'steady' && Math.abs(bsRv(R, t) - t.st.n * Math.min(t.tr.tot / t.tr.n, t.te.tot / t.te.n)) > 1e-9) out.bad.push('#' + (i + 1) + ' Steady value');
           const k = BS_DIMS.map(d => String(d.key(t.cfg))).join('|') + ':' + t.st.tot.toFixed(6);
           if (seen[k]) out.bad.push('#' + (i + 1) + ' is #' + seen[k] + ' again'); seen[k] = i + 1;
           // Mixes with the very same trades are one row, saying how many and which settings changed nothing.
@@ -7673,23 +7677,24 @@ async function bestSettingsRun() {
         });
         // Report on row 2: the report reads that mix.
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
-        if (btn) { btn.click(); out.pick = BS.pick; out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
+        if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
         // Fast == exact on every mix the search scored (up to 300).
         const cfgs = Object.values(ctx.memo).map(s => s.cfg).slice(0, 300), fresh = bsCtx(bsSnap());
-        fresh.cut = ctx.cut; let n = 0;
+        fresh.cut = ctx.cut; fresh.cut2 = ctx.cut2; let n = 0;
         for (const c of cfgs) {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
           if (!f) { out.bad.push('the fast way could not score ' + J(c).slice(0, 80)); continue; }
           n++;
           for (const k of ['n', 'wins', 'tot', 'avg', 'pf', 'dd', 'ls', 'totPct', 'alerts']) { const a = f.st[k], b = e.st[k]; if (!(a === b || (a != null && b != null && Math.abs(a - b) < 1e-9))) { out.bad.push('fast ' + k + ' ' + a + ' vs exact ' + b); break; } }
-          for (const h of ['tr', 'te']) if (f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + f[h].n + '/' + f[h].tot + ' vs exact ' + e[h].n + '/' + e[h].tot);
+          for (const h of ['tr', 'te', 't1', 't2']) if (!f[h] || !e[h] || f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + J(f[h]) + ' vs exact ' + J(e[h]));
         }
         out.parity = n;
         return out;
       });
       check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Estimator') + 1, 'Best settings has its own section, after Estimator: ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
-      check(deep.mode === 'deep' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && deep.report, 'Deep by default; the answer says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.answer.slice(0, 160), deep.report]));
-      check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 reads row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
+      check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Holds up|Likely luck|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
+      check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
+      check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
       check(deep.same >= 1, 'same-trade mixes are folded into one row (rows with others: ' + deep.same + ')');
       check(deep.parity >= 200 && !deep.bad.length, 'top list in order, one row per mix, fast way = exact way (' + deep.parity + ' mixes): ' + JSON.stringify(deep.bad.slice(0, 5)));
       // 2) bsPairs = the tab's own filter chain, on every option of every setting.
@@ -7733,29 +7738,40 @@ async function bestSettingsRun() {
         out.chips = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].map(b => b.dataset.bsinc).join();
         document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off1 = bsOpt().off.join();
         document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off2 = bsOpt().off.join();
-        document.querySelector('#sigBestCtl [data-bsincset="rules"]').click(); out.offRules = bsOpt().off.join();
+        document.querySelector('#sigBestCtl [data-bsgrp="filters"][data-on="0"]').click(); out.offRules = bsOpt().off.join();
+        out.grpTxt = (document.getElementById('sigBestCtl') || {}).textContent || '';
+        document.querySelector('#sigBestCtl [data-bsgrp="filters"][data-on="1"]').click(); out.offBack = bsOpt().off.join();
+        document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="0"]').click(); out.offRules2 = bsOpt().off.join();
+        document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="1"]').click();
         const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset'], base = bsSnap();
         state.ui.bsOpt = { mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
         // The count is filled in just after the card is drawn (a redraw never waits for it).
-        out.counting = (document.getElementById('sigBestCount') || {}).innerText || '';
-        for (let i = 0; i < 100 && /Counting/.test((document.getElementById('sigBestCount') || {}).innerText || 'Counting'); i++) await new Promise(r => setTimeout(r, 50));
+        out.counting = (document.getElementById('sigBestCount') || {}).textContent || '';
+        for (let i = 0; i < 100 && /Counting/.test((document.getElementById('sigBestCount') || {}).textContent || 'Counting'); i++) await new Promise(r => setTimeout(r, 50));
         const cnt = bsCountNow();
-        out.countTxt = (document.getElementById('sigBestCount') || {}).innerText || '';
+        out.countTxt = (document.getElementById('sigBestCount') || {}).textContent || '';
         await bsRun(); const a = BS.res;
         out.all = { mode: a.mode, every: a.every, tot: a.combo.st.tot, n: a.combo.st.n, rules: cnt.rules };
         // Nothing crossed out moved, in the answer or anywhere in the top list.
         a.top.forEach((t, i) => off.forEach(id => { const d = BS_DIMS.find(x => x.id === id); if (String(d.key(t.cfg)) !== String(d.key(base))) out.bad.push('#' + (i + 1) + ' changed ' + id + ' (crossed out)'); }));
         // By hand: every way to play x every set of alerts, each scored; none with enough trades beats the answer.
-        const ctx = bsCtx(base); ctx.cut = BS.ctx.cut;
+        const ctx = bsCtx(base); ctx.cut = BS.ctx.cut; ctx.cut2 = BS.ctx.cut2;
         const ref = bsFix(bsPick(base, { sigTgt: '1R' }), ctx), inc = BS_DIMS.filter(d => off.indexOf(d.id) === -1 && ctx.dims.indexOf(d) !== -1);
         const { rules, sets } = bsAllCount(inc, ref, ctx);
-        let best = -Infinity, tried = 0;
+        // Steady by hand: trades x the weaker half's R a trade (3+ trades in each half). The fair test does the
+        // same on the older 60% alone, split again at its own 60%, so it never reads the newest 40%.
+        const steady = (n, a, b) => a.n < 3 || b.n < 3 ? -Infinity : n * Math.min(a.tot / a.n, b.tot / b.n);
+        let best = -Infinity, tried = 0, stBest = -Infinity, trBest = -Infinity;
         for (const rc of rules) for (const sc of sets) {
           const c = Object.assign(JSON.parse(J(rc)), JSON.parse(J(BS_KEYS.filter(k => !BS_RULE_KEYS.includes(k)).reduce((o, k) => (o[k] = sc[k], o), {}))));
           const f = bsFast(c, ctx); if (!f) continue; tried++;
           if (f.st.n >= a.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN && f.st.tot > best) best = f.st.tot;
+          if (f.st.n >= a.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN) stBest = Math.max(stBest, steady(f.st.n, f.tr, f.te));
+          if (f.tr.n >= a.minTrain) trBest = Math.max(trBest, steady(f.tr.n, f.t1, f.t2));
         }
         out.byHand = { tried, best };
+        state.ui.bsOpt = { mode: 'all', rank: 'steady', off }; await bsRun(); const sv = BS.res, so = bsFast(sv.oos.cfg, ctx);
+        out.steady = { byHand: stBest, got: steady(sv.combo.st.n, sv.combo.tr, sv.combo.te), trByHand: trBest, trGot: steady(so.tr.n, so.t1, so.t2), cut2: ctx.cut2 < ctx.cut, totOfTot: a.combo.st.tot, tot: sv.combo.st.tot };
         state.ui.bsOpt = { mode: 'deep', rank: 'tot', off }; await bsRun(); out.deep = BS.res.combo.st.tot;
         state.ui.bsOpt = { mode: 'quick', rank: 'tot', off }; await bsRun(); out.quick = [BS.res.mode, BS.res.combo.st.tot];
         // Best = average R a trade: the top list goes by it, and its first beats the Total R answer on it.
@@ -7765,9 +7781,10 @@ async function bestSettingsRun() {
         delete state.ui.bsOpt; BS.count = null; save();
         return out;
       });
-      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.off1 === 'part' && modes.off2 === '' && modes.offRules === 'chan,mkt,asset,coins,lvls,lvl,btc,btcmv', 'a chip per setting crosses it out and back; Rules only: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules]));
+      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.off1 === 'part' && modes.off2 === '' && modes.offRules === 'chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.offBack === '' && modes.offRules2 === 'tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 8/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
       check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
       check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
+      check(isFinite(modes.steady.byHand) && Math.abs(modes.steady.got - modes.steady.byHand) < 1e-9 && Math.abs(modes.steady.trGot - modes.steady.trByHand) < 1e-9 && modes.steady.cut2 && modes.steady.tot <= modes.steady.totOfTot + 1e-9, 'Every mix on Steady = the steadiest mix by hand, on all alerts and in the fair test (older 60% only): ' + JSON.stringify(modes.steady));
       check(modes.avg.first >= modes.avg.totFirst - 1e-9 && /best = Avg R/.test(modes.avg.head) && !modes.bad.length, 'crossed out settings kept, Best means Avg R: ' + JSON.stringify([modes.avg.first, modes.avg.totFirst, modes.avg.head.slice(0, 120), modes.bad.slice(0, 4)]));
       // 5) A search is stale once the Period moves.
       const stale = await page.evaluate(() => { state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; renderSignalsTable(); return !!document.getElementById('sigBestStale'); });
@@ -7863,10 +7880,10 @@ async function bestSettingsRun() {
         await bsRun();
         const r = BS.res;
         if (!r || r.err || r.tooFew) return { err: r ? r.err || 'too few: ' + r.universe : 'no result' };
-        const row = id => document.querySelector('#sigBestTable tr[data-bs="' + id + '"]'), txt = id => row(id).innerText.replace(/\s+/g, ' ');
+        const row = id => document.querySelector('#sigBestTable tr[data-bs="' + id + '"]'), txt = id => row(id).textContent.replace(/\s+/g, ' ');
         const out = { inView, universe: r.universe, head: document.getElementById('sigBestView').innerText, coins: txt('coins'), coinsUse: !!row('coins').querySelector('button'), coinsOnly: row('coins').dataset.only === '1',
           mkt: r.dims.find(d => d.id === 'mkt').opts.map(o => o.label).join(', '), chan: r.dims.find(d => d.id === 'chan').opts.map(o => o.label).join(', '), stop: txt('stop'), comboCoins: r.combo.lines.some(x => x.id === 'coins'),
-          avgNowUse: [...document.querySelectorAll('#sigBestTable tr[data-bsavg]')].filter(tr => /\(now\)/.test(tr.innerText) && tr.querySelector('button')).length, stale0: !!document.getElementById('sigBestStale'), bad: [] };
+          avgNowUse: [...document.querySelectorAll('#sigBestTable tr[data-bsavg]')].filter(tr => /\(now\)/.test(tr.textContent) && tr.querySelector('button')).length, stale0: !!document.getElementById('sigBestStale'), bad: [] };
         // Every Use on the card (each row's best, best Avg R, the combination) and the out-of-sample settings.
         const cfgs = [['combination', r.combo.cfg, r.combo.st.n], ['out of sample', r.oos.cfg, null]];
         r.dims.forEach(d => { [d.bestTot, d.bestAvg].forEach(b => { if (b && !b.now && !d.only) cfgs.push([d.label + ': ' + b.label, b.cfg, b.st.n]); }); });
