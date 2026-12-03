@@ -30,8 +30,9 @@ scanner's lists; Top 3 / 5 by market cap or by alerts; Top 10 / 20 / 30 by 30-da
 among coins on both brokers, from the scanner's research/out/top30; CoinDCX / Delta = the
 broker lists the coin: research/out/demo_sl_audit/coindcx_specs.json, Delta's product list),
 BTC day (BTC's market going into the UTC day from closed Delta 1d candles: EMA20 / ATR14, 0.75
-ATR band, EMA vs 5 days before, 40 candles first), BTC move (BTC's last closed 15m close at the
-alert vs the UTC day's open, +-1.5%, with / against / flat for the alert's side), tiny stops
+ATR band, EMA vs 5 days before, 40 candles first; With / Against trend = the alert's side with or against a
+Bullish / Bearish day), BTC move (BTC's last closed 15m close at the alert vs the UTC day's open, +-1.5%,
+with / against / flat for the alert's side; both BTC rows crypto only, off with only Indian alerts), tiny stops
 (under 0.2% left out of the stats when picked).
 
 Scanner exit (no Exit at): the scanner's result booked the way lakky trades it: a fib or
@@ -501,6 +502,15 @@ def main(argv):
     def btc_day(a):
         return trend.get(datetime.fromtimestamp(a["t0"] / 1000, timezone.utc).strftime("%Y-%m-%d"))
 
+    def btc_day_pass(a, want):
+        day = btc_day(a)
+        if want in ("wtr", "atr"):
+            # With trend: a long on a bullish day or a short on a bearish one; sideways days are neither.
+            if day not in ("bull", "bear"):
+                return False
+            return ("wtr" if (day == "bull") == (a["side"] == "long") else "atr") == want
+        return day == want
+
     def btc_move(a):
         t = (a["t0"] // 1000) // 900 * 900 - 900
         p = next((btc15[t - 900 * j] for j in range(4) if btc15.get(t - 900 * j, 0) > 0), None)
@@ -801,10 +811,12 @@ def main(argv):
                 else:
                     keep = TOP_CAP[:n]
                 out = [x for x in out if coin_of(x["a"]) in keep]
-        if c.get("btc"):
-            out = [x for x in out if btc_day(x["a"]) == c["btc"]]
-        if c.get("mv"):
-            out = [x for x in out if btc_move(x["a"]) == c["mv"]]
+        # BTC day / BTC move: crypto filters (journal v.217). An Indian alert is left out while one is on, and
+        # with only Indian alerts in view (Market Indian, an NSE channel) both are off.
+        if crypto_here and c.get("btc"):
+            out = [x for x in out if x["a"]["mkt"] != "nse" and btc_day_pass(x["a"], c["btc"])]
+        if crypto_here and c.get("mv"):
+            out = [x for x in out if x["a"]["mkt"] != "nse" and btc_move(x["a"]) == c["mv"]]
         if c.get("skipTiny"):
             out = [x for x in out if not (x["stop"] is not None and abs(x["fill"] - x["stop"]) / x["fill"] * 100 < 0.2)]
         return out

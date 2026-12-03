@@ -3491,7 +3491,7 @@ async function marketFilterRun(seed) {
     check(/\(no BTC daily candles yet\)/.test((await read()).emptyTxt), 'BTC day with no candles and no error says so');
     // With no BTC days the day counts are unknown: a dash, not 0 (All days still counts every alert).
     const cnts = await page.evaluate(() => { state.ui.mktFilter = ''; renderSignalsTable(); return [...document.querySelectorAll('#sigMktBar button')].map(b => b.dataset.btcday + '=' + (b.querySelector('span') || {}).innerText).join(); });
-    check(/^=\d+,bull=–,bear=–,side=–$/.test(cnts), 'BTC day counts with no BTC days: ' + cnts);
+    check(/^=\d+,bull=–,bear=–,side=–,wtr=–,atr=–$/.test(cnts), 'BTC day counts with no BTC days: ' + cnts);
     await page.evaluate(() => { mktCache().byDate = window.__keepMkt; mktFailedAt = 0; state.ui.mktFilter = ''; renderSignalsTable(); });
     // A greyed option does nothing but say why.
     await click('#sigCoinBar button[data-coins="dcx"]');
@@ -7606,6 +7606,56 @@ async function bestSettingsRun() {
       }
     };
     await settle();
+    // 0) Holds up / likely luck across Signals (lakky, 2026-12-03: "I liked this likely luck addon i want it more in other
+    // results and also expand it over the signals"). The verdict by hand on made-up results, then the marks on the tab.
+    const lk = await page.evaluate(() => {
+      const bad = [], cut = '2026-01-15', mk = (a, b) => a.map(r => ({ d: '2026-01-01', r })).concat(b.map(r => ({ d: '2026-02-01', r })));
+      const rep = (n, v, w) => Array.from({ length: n }, (_, i) => v + (i % 2 ? w || 0.5 : -(w || 0.5)));
+      const cases = [['ok', mk(rep(30, 1), rep(20, 0.8))], ['weak', mk(rep(30, 1), rep(20, 0.3))], ['weak', mk(rep(30, 0.2, 3), rep(20, 0.2, 3))], ['luck', mk(rep(30, 1), rep(20, -0.2))],
+        ['lose', mk(rep(30, -0.2), rep(20, 0.1))], ['few', mk(rep(20, 1), rep(6, 1))], ['few', mk(rep(40, 1), rep(6, 1))]];
+      cases.forEach(([want, rows], i) => { const o = luckOf(rows, cut); if (o.k !== want) bad.push('case ' + i + ': ' + o.k + ' not ' + want + ' (' + o.why + ')'); });
+      const o = luckOf(mk(rep(30, 1), rep(20, 0.8)), cut);
+      if (o.a.n !== 30 || o.b.n !== 20 || Math.abs(o.a.avg - 1) > 1e-9 || Math.abs(o.b.avg - 0.8) > 1e-9 || !(o.mr.lo > 0)) bad.push('parts ' + JSON.stringify([o.a, o.b, o.mr]));
+      return bad;
+    });
+    check(!lk.length, 'holds up / likely luck worked out by hand: ' + JSON.stringify(lk));
+    await page.evaluate(() => { Object.assign(state.ui, { sigSec: 'edge', sigTgt: '2R' }); save(); renderSignalsTable(); });
+    await settle();
+    const lm = await page.evaluate(() => {
+      const out = { bad: [] }, pairs = sigView.pairs, gr = withOutcomeCache(() => inSigScope(() => sigGraded(pairs)));
+      const ds = pairs.map(p => p.signal.date).sort(), cut = ds[Math.floor(ds.length * 0.6) - 1], mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+      const a = gr.filter(x => x.pr.signal.date <= cut).map(x => x.o.r), b = gr.filter(x => x.pr.signal.date > cut).map(x => x.o.r);
+      out.strip = (document.getElementById('sigLuck') || {}).innerText || '';
+      out.want = 'older 60% ' + rfmt(mean(a)) + ' a trade (' + a.length + ') · newest 40% ' + rfmt(mean(b)) + ' (' + b.length + ')';
+      // Exit targets compared: a mark on every row, over the same trades as the row.
+      [...document.querySelectorAll('#sigTgtCmp tr[data-tgt]')].forEach(tr => {
+        const m = tr.querySelector('.luck-m'), n = +tr.cells[1].innerText, p = m ? m.title.match(/\((\d+)\) · newest 40% [^(]*\((\d+)\)/) : null;
+        if (!m) out.bad.push('exit ' + tr.dataset.tgt + ': no mark'); else if (n && (!p || +p[1] + +p[2] !== n)) out.bad.push('exit ' + tr.dataset.tgt + ': ' + m.title + ' vs ' + n + ' alerts');
+      });
+      out.tgtRows = document.querySelectorAll('#sigTgtCmp tr[data-tgt]').length;
+      out.chan = [document.querySelectorAll('#sigByChannel .sb-row:not(.hd)').length, document.querySelectorAll('#sigByChannel .luck-m').length];
+      out.outcome = document.querySelectorAll('#sigByOutcome .luck-m').length;
+      out.setups = document.querySelectorAll('#sigSetups .luck-m').length;
+      out.legend = document.querySelectorAll('#sigTgtCmp .luck-legend, #sigBdTop .luck-legend').length;
+      return out;
+    });
+    check(lm.strip.includes(lm.want) && /^(✅|⚠️|❌|⛔|❔)/.test(lm.strip), 'the numbers on top say if they hold up, from the older 60% and newest 40% by hand: ' + JSON.stringify([lm.strip.slice(0, 160), lm.want]));
+    check(lm.tgtRows >= 8 && !lm.bad.length && lm.chan[0] > 0 && lm.chan[0] === lm.chan[1] && lm.outcome === 0 && lm.legend === 2, 'a mark on each Exit at row (its own trades), each Channel row, none on Outcome; legends: ' + JSON.stringify([lm.tgtRows, lm.chan, lm.outcome, lm.legend, lm.bad.slice(0, 3)]));
+    // A tap on a mark says why, and does not press the row under it.
+    await page.click('#sigTgtCmp tr[data-tgt="1R"] .luck-m');
+    const tap = await page.evaluate(() => ({ tip: (document.getElementById('luckTip') || {}).textContent || '', tgt: state.ui.sigTgt }));
+    await page.click('#sigEdgeStrip');
+    const tap2 = await page.evaluate(() => !!document.getElementById('luckTip'));
+    check(/older 60%/.test(tap.tip) && tap.tgt === '2R' && !tap2, 'a tap on a mark opens why, keeps Exit at, and another tap closes it: ' + JSON.stringify([tap, tap2]));
+    // The Demo account and the Estimator say it too.
+    const de = await page.evaluate(async () => {
+      const o = {};
+      for (const k of ['demo', 'est']) { state.ui.sigSec = k; renderSignalsTable(); await new Promise(r => setTimeout(r, 300)); o[k] = (document.getElementById(k === 'demo' ? 'sigDemoLuck' : 'sigEstLuck') || {}).innerText || ''; }
+      Object.assign(state.ui, { sigSec: 'best', sigTgt: '' }); save(); renderSignalsTable();
+      return o;
+    });
+    check(/older 60%/.test(de.demo) && /older 60%/.test(de.est), 'Demo account and Estimator say if their history holds up: ' + JSON.stringify(de));
+    await settle();
     // Before the search: the card is there, with the warning, and nothing is claimed.
     const pre = await page.evaluate(() => ({ btn: !!document.getElementById('sigBestRun'), warn: (document.getElementById('sigBestWarn') || {}).innerText || '', table: !!document.getElementById('sigBestTable') }));
     check(pre.btn && /partly luck/.test(pre.warn) && !pre.table, 'card before the search: ' + JSON.stringify(pre));
@@ -7725,9 +7775,18 @@ async function bestSettingsRun() {
         document.getElementById('sigBestUse').click();
         const a = JSON.stringify(bsSnap()) === JSON.stringify(Object.assign(bsSnap(), r.combo.cfg, {}));
         const set = bsSnap(), want = r.combo.cfg;
-        return { tgt: set.sigTgt === want.sigTgt, stop: JSON.stringify(set.sigStop) === JSON.stringify(stopRaw(want.sigStop)), trail: JSON.stringify(set.sigTrail) === JSON.stringify(trailRaw(want.sigTrail)), hold: set.sigHold === want.sigHold, chan: set.sigChan === want.sigChan, a };
+        // Settings found by the search: the numbers on top carry the search's fair test verdict, not their own split.
+        renderSignalsTable();
+        const lkEl = document.getElementById('sigLuck'), v = bsVerdict(r);
+        const picked = { k: lkEl ? lkEl.dataset.luck : '', want: v.k === 'none' ? 'few' : v.k, txt: lkEl ? lkEl.innerText : '' };
+        state.ui.sigHold = state.ui.sigHold === '20' ? 'tp' : '20'; renderSignalsTable();
+        picked.after = (document.getElementById('sigLuck') || {}).innerText || '';
+        state.ui.sigHold = want.sigHold; renderSignalsTable();
+        picked.back = (document.getElementById('sigLuck') || {}).innerText || '';
+        return { tgt: set.sigTgt === want.sigTgt, stop: JSON.stringify(set.sigStop) === JSON.stringify(stopRaw(want.sigStop)), trail: JSON.stringify(set.sigTrail) === JSON.stringify(trailRaw(want.sigTrail)), hold: set.sigHold === want.sigHold, chan: set.sigChan === want.sigChan, a, picked };
       });
       check(use.tgt && use.stop && use.trail && use.hold && use.chan, 'Use puts the best combination on the tab: ' + JSON.stringify(use));
+      check(use.picked.k === use.picked.want && /picked by Best settings/.test(use.picked.txt) && !/picked by Best settings/.test(use.picked.after) && /picked by Best settings/.test(use.picked.back), 'after Use the numbers on top say the fair test verdict, until a setting moves: ' + JSON.stringify(use.picked).slice(0, 300));
       // 4b) Search options: the settings it may change (crossed out = kept as they are), Every mix (each mix tried:
       // nothing may beat it, Deep included), Quick, and what "best" means.
       const modes = await page.evaluate(async () => {
@@ -8264,7 +8323,8 @@ async function btcDayCountsRun(seed) {
   // [id, IST date, time, channel]: the UTC day is the IST date, except before 05:30 (the day before).
   const AL = [['s1', '2026-09-18', '10:00', 'CRYPTO 4H'], ['s2', '2026-09-19', '05:00', 'CRYPTO 4H'], ['s3', '2026-09-19', '10:00', 'CRYPTO 4H'], ['s4', '2026-09-20', '10:00', 'CRYPTO 4H'], ['d1', '2026-09-05', '10:00', 'CRYPTO 1D']];
   const dayOfAl = ([, d, t]) => t < '05:30' ? new Date(Date.parse(d + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10) : d;
-  const cnt = list => { const n = { all: list.length, bull: 0, bear: 0, side: 0 }; list.forEach(a => { n[ref[dayOfAl(a)]]++; }); return n; };
+  // All of these are longs: With trend = the bullish days, Against trend = the bearish ones.
+  const cnt = list => { const n = { all: list.length, bull: 0, bear: 0, side: 0, wtr: 0, atr: 0 }; list.forEach(a => { const b = ref[dayOfAl(a)]; n[b]++; if (b !== 'side') n[b === 'bull' ? 'wtr' : 'atr']++; }); return n; };
   const seeded = JSON.parse(JSON.stringify(seed));
   const byDate = {}; days.forEach(([d, o, h, l, c]) => { byDate[d] = { o, c, h, l, pct: +((c - o) / o * 100).toFixed(2) }; });
   seeded.mktCandles = { symbol: 'BTCUSD', byDate, fetchedAt: Date.now() };
@@ -8288,7 +8348,7 @@ async function btcDayCountsRun(seed) {
       document.querySelectorAll('#' + bar + ' button').forEach(b => { const c = b.querySelector('span'); n[b.getAttribute(attr) || 'all'] = b.childNodes[0].textContent.trim() + (c ? ' ' + c.textContent : ''); });
       return { n, why: e ? e.dataset.why : '', txt: e ? e.innerText.replace(/\s+/g, ' ') : '', ids: (sigView.pairs || []).map(p => p.signal.id).sort().join(','), mf: state.ui.mktFilter, mv: state.ui.mvFilter };
     }, [bar, attr, emptyId]);
-    const lbl = { all: 'All days', bull: 'Bullish', bear: 'Bearish', side: 'Sideways' };
+    const lbl = { all: 'All days', bull: 'Bullish', bear: 'Bearish', side: 'Sideways', wtr: 'With trend', atr: 'Against trend' };
     const want = n => { const o = {}; Object.keys(lbl).forEach(k => { o[k] = lbl[k] + ' ' + n[k]; }); return JSON.stringify(o); };
     // 1. Every button counts what it keeps (worked out here from the rule).
     const all = await read(), wAll = cnt(AL);
@@ -8308,7 +8368,7 @@ async function btcDayCountsRun(seed) {
     await page.evaluate(() => { state.ui.sigChan = 'CRYPTO 1D'; state.ui.sigPeriod = { mode: 'custom', from: '2026-09-19', to: '2026-09-20' }; save(); renderSignalsTable(); });
     const per = await read(), dd = await page.evaluate(() => ['2026-09-19', '2026-09-20', '2026-09-05'].map(fmtDay)); // "19 Sep" or "19 Sept", by the browser
     check(per.why === 'period' && per.txt.includes('No trendline alerts on CRYPTO 1D from ' + dd[0] + ' to ' + dd[1] + ' (the last was on ' + dd[2] + '). The period empties it, not the BTC day row.') && /All history/.test(per.txt)
-      && JSON.stringify(per.n) === want({ all: 0, bull: 0, bear: 0, side: 0 }), 'period empties it, said so: ' + JSON.stringify(per));
+      && JSON.stringify(per.n) === want({ all: 0, bull: 0, bear: 0, side: 0, wtr: 0, atr: 0 }), 'period empties it, said so: ' + JSON.stringify(per));
     await page.evaluate(() => setSigPeriod('7d'));
     const p7 = await read();
     check(p7.why === 'period' && p7.txt.includes('on CRYPTO 1D in the last 7 days (the last was on ' + dd[2] + ')'), '7 Days names itself: ' + p7.txt);
@@ -8343,6 +8403,44 @@ async function btcDayCountsRun(seed) {
     check(anB.why === 'btcday' && anB.txt.includes('No trades here opened on BTC bearish days: the 3 here opened on bullish (' + wT.bull + ') and sideways (' + wT.side + ') days.') && anB.txt.includes('All days (3)'), 'Analysis empty Bearish names the days: ' + anB.txt);
     await page.evaluate(() => [...document.querySelectorAll('#anEmpty button')].find(b => /^All days/.test(b.innerText)).click());
     check(!(await read('anMktBar', 'data-btcday', 'anEmpty')).why && await page.evaluate(() => state.ui.mktFilter) === '', 'All days brings the trades back');
+    // 6. With trend / Against trend (lakky, 2026-12-03): the alert's side against the day. A short on a bullish day is
+    // against it; an Indian alert is left out by every BTC option, and with only Indian alerts in view both rows hide.
+    const bullDay = AL.map(dayOfAl).find(d => ref[d] === 'bull'), bullAl = AL.find(a => dayOfAl(a) === bullDay);
+    await page.evaluate(([d, t]) => {
+      const mk = (id, extra) => Object.assign({ id, key: 'k' + id, kind: 'trendline', date: d, time: t, symbol: 'ETHUSD', side: 'long', score: '', market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H', filled: true, outcome: '+1R', resultR: 1, hasReportR: true, price: 100, stop: 99, entry: 100 }, extra);
+      state.signals.push(mk('x1', { side: 'short', stop: 101 }), mk('n1', { symbol: 'TCS', market: 'NSE', channel: 'NSE 4H' }));
+      Object.assign(state.ui, { sigMarket: '', sigChan: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' } });
+      save(); switchTab('signals'); renderAll();
+    }, [bullAl[1], bullAl[2]]);
+    const w6 = cnt(AL), t6 = await read();
+    check(t6.n.wtr === 'With trend ' + w6.wtr && t6.n.atr === 'Against trend ' + (w6.atr + 1) && t6.n.bull === 'Bullish ' + (w6.bull + 1) && t6.n.all === 'All days ' + (AL.length + 2),
+      'With / Against trend count by side, the Indian alert only under All: ' + JSON.stringify(t6.n) + ' want ' + JSON.stringify(w6));
+    await page.evaluate(() => setMktFilter('mktCalSignals', 'wtr'));
+    const wtr = await read(), wantW = AL.filter(a => ref[dayOfAl(a)] === 'bull').map(a => a[0]).sort().join(',');
+    check(wtr.mf === 'wtr' && wtr.ids === wantW, 'With trend keeps longs on bullish days, not the short or the Indian alert: ' + wtr.ids + ' want ' + wantW);
+    check(await page.evaluate(() => /with the BTC day trend only/.test(document.getElementById('sigPeriodHint').innerText) && /with the BTC day trend/.test(document.getElementById('sigWhichSum').textContent)), 'hint and folded line say With trend');
+    await page.evaluate(() => setMktFilter('mktCalSignals', 'atr'));
+    check((await read()).ids === 'x1', 'Against trend keeps the short on the bullish day');
+    await page.evaluate(() => setMktFilter('mktCalSignals', 'bull'));
+    check(!(await read()).ids.split(',').includes('n1'), 'Bullish leaves the Indian alert out');
+    // Indian market: both BTC rows hidden and off (the pick stays for crypto), no dot, no hint.
+    await page.evaluate(() => { state.ui.mktFilter = 'wtr'; state.ui.mvFilter = 'with'; setSigMarket('nse'); });
+    const ind = await page.evaluate(() => ({ ids: (sigView.pairs || []).map(p => p.signal.id).join(','), hid: [...document.querySelectorAll('#view-signals .sig-row[data-k="btc"], #view-signals .sig-row[data-k="btcmv"]')].map(r => r.classList.contains('hidden')).join(),
+      dot: !!document.querySelector('#view-signals .sig-row[data-k="btc"].chg'), hint: document.getElementById('sigPeriodHint').innerText, mf: state.ui.mktFilter }));
+    check(ind.ids === 'n1' && ind.hid === 'true,true' && !ind.dot && !/BTC/.test(ind.hint) && ind.mf === 'wtr', 'Indian market: BTC rows hidden and off: ' + JSON.stringify(ind));
+    await page.evaluate(() => setSigMarket(''));
+    check(await page.evaluate(() => !document.querySelector('#view-signals .sig-row[data-k="btc"]').classList.contains('hidden') && (sigView.pairs || []).every(p => p.signal.id !== 'n1')), 'All markets: rows back, the pick acts again');
+    // Analysis: an Indian book hides both rows there too.
+    await page.evaluate(() => {
+      state.trades.push({ id: 'tn', accountId: 'acc_nse', date: '2026-09-19', time: '10:00', symbol: 'TCS', direction: 'long', entry: 100, exit: 101, qty: 1, fees: 0, stop: 99, setup: '', rules: [], notes: '' });
+      Object.assign(state.ui, { account: 'acc_nse', mktFilter: 'wtr', mvFilter: '' }); save(); switchTab('analysis'); renderAnalysis();
+    });
+    const anI = await page.evaluate(() => ({ hid: ['anMktRow', 'anMvRow'].map(id => document.getElementById(id).classList.contains('hidden')).join(), empty: (document.getElementById('anEmpty') || {}).dataset ? document.getElementById('anEmpty').dataset.why : '' }));
+    check(anI.hid === 'true,true' && anI.empty !== 'btcday', 'Analysis Indian book: BTC rows hidden and off: ' + JSON.stringify(anI));
+    await page.evaluate(() => { Object.assign(state.ui, { account: 'acc_cry', mktFilter: 'wtr' }); save(); renderAnalysis(); });
+    const anW = await read('anMktBar', 'data-btcday', 'anEmpty');
+    check(await page.evaluate(() => !document.getElementById('anMktRow').classList.contains('hidden')) && anW.n.wtr === 'With trend ' + wT.wtr, 'Analysis crypto book: With trend counts the long trades on bullish days: ' + JSON.stringify(anW.n));
+    await page.evaluate(() => { state.ui.mktFilter = ''; save(); });
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
   if (errs.length) failures.push('BTC day counts:\n     ' + errs.join('\n     '));
