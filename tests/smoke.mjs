@@ -7596,7 +7596,9 @@ async function bestSettingsRun() {
       state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
       await autoRefreshAlerts(true); switchTab('signals');
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
-      delete state.ui.bsOpt; save(); renderSignalsTable();
+      // Every setting may change here (Channel and Market too), so the search's channel paths are checked; the default
+      // (Channel and Market stay) is checked in 4b.
+      state.ui.bsOpt = { v: 2, mode: 'deep', rank: 'steady', off: [] }; save(); renderSignalsTable();
     });
     const settle = async () => {
       for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) {
@@ -7793,8 +7795,21 @@ async function bestSettingsRun() {
         const J = JSON.stringify, out = { bad: [] };
         Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigAsset: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigPart: { q: 0, beQ: 0 }, sigTrail: { on: false }, sigLvl: '', sigLvlOff: [], sigTlType: '' });
         delete state.ui.bsOpt; sigFixCoins = true; renderSignalsTable();
-        // The chips: one per setting; a tap crosses one out and back; Rules only crosses out every filter.
+        // One row per setting with what you have now and Stays / May change (lakky, 2026-12-03: "more simple like what
+        // will change and what not ... test on 1d and but do not fix with specific type"): Channel, Market and Type stay by
+        // default (fib has no Type), the rest may change.
         out.chips = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].map(b => b.dataset.bsinc).join();
+        out.keep0 = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].filter(b => b.dataset.keep === '1').map(b => b.dataset.bsinc + '=' + b.textContent).join(' | ');
+        out.sum0 = (document.getElementById('sigBestKeepSum') || {}).textContent || '';
+        // Options saved before this (no v): Channel and Market stay once, the rest as saved.
+        const old = JSON.parse(JSON.stringify(state)); old.ui.bsOpt = { mode: 'all', rank: 'tot', off: ['sl', 'chan'] };
+        out.mig = JSON.stringify(sanitizeState(old).ui.bsOpt);
+        const again = JSON.parse(JSON.stringify(state)); again.ui.bsOpt = { v: 2, mode: 'all', rank: 'tot', off: [] };
+        out.mig2 = JSON.stringify(sanitizeState(again).ui.bsOpt.off);
+        // Trendlines: Type stays too (all types, not one picked for you).
+        state.ui.sigKind = 'trendline'; renderSignalsTable();
+        out.keepTl = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].filter(b => b.dataset.keep === '1').map(b => b.dataset.bsinc).join();
+        state.ui.sigKind = 'fib'; renderSignalsTable();
         document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off1 = bsOpt().off.join();
         document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off2 = bsOpt().off.join();
         document.querySelector('#sigBestCtl [data-bsgrp="filters"][data-on="0"]').click(); out.offRules = bsOpt().off.join();
@@ -7802,6 +7817,7 @@ async function bestSettingsRun() {
         document.querySelector('#sigBestCtl [data-bsgrp="filters"][data-on="1"]').click(); out.offBack = bsOpt().off.join();
         document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="0"]').click(); out.offRules2 = bsOpt().off.join();
         document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="1"]').click();
+        out.sum1 = (document.getElementById('sigBestKeepSum') || {}).textContent || '';
         const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset'], base = bsSnap();
         state.ui.bsOpt = { mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
         // The count is filled in just after the card is drawn (a redraw never waits for it).
@@ -7811,6 +7827,7 @@ async function bestSettingsRun() {
         out.countTxt = (document.getElementById('sigBestCount') || {}).textContent || '';
         await bsRun(); const a = BS.res;
         out.all = { mode: a.mode, every: a.every, tot: a.combo.st.tot, n: a.combo.st.n, rules: cnt.rules };
+        out.kept = (document.getElementById('sigBestKept') || {}).textContent || ''; out.optLine = bsOptLine();
         // Nothing crossed out moved, in the answer or anywhere in the top list.
         a.top.forEach((t, i) => off.forEach(id => { const d = BS_DIMS.find(x => x.id === id); if (String(d.key(t.cfg)) !== String(d.key(base))) out.bad.push('#' + (i + 1) + ' changed ' + id + ' (crossed out)'); }));
         // By hand: every way to play x every set of alerts, each scored; none with enough trades beats the answer.
@@ -7840,7 +7857,13 @@ async function bestSettingsRun() {
         delete state.ui.bsOpt; BS.count = null; save();
         return out;
       });
-      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.off1 === 'part' && modes.off2 === '' && modes.offRules === 'chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.offBack === '' && modes.offRules2 === 'tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 8/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+      check(modes.keep0 === 'chan=ChannelAll channels🔒 Stays | mkt=MarketAll🔒 Stays' && /🔒 Stays as now:\s*Channel All channels · Market All\s*↻ May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
+        && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
+        && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type'], v: 2 }) && modes.mig2 === '[]' && modes.keepTl === 'chan,mkt,type',
+        'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
+      check(/^🔒 Stayed as you have it: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · BTC move .+$/.test(modes.kept) && /may change · stays: SL, Early entry, Move SL, Partial, Channel, Assets, Coins, Level, BTC move$/.test(modes.optLine),
+        'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
+      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.off1 === 'chan,mkt,type,part' && modes.off2 === 'chan,mkt,type' && modes.offRules === 'type,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.offBack === 'type' && modes.offRules2 === 'type,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 8/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
       check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
       check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
       check(isFinite(modes.steady.byHand) && Math.abs(modes.steady.got - modes.steady.byHand) < 1e-9 && Math.abs(modes.steady.trGot - modes.steady.trByHand) < 1e-9 && modes.steady.cut2 && modes.steady.tot <= modes.steady.totOfTot + 1e-9, 'Every mix on Steady = the steadiest mix by hand, on all alerts and in the fair test (older 60% only): ' + JSON.stringify(modes.steady));

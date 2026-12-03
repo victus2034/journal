@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-03.218">
+  <meta name="app-version" content="2026-12-03.219">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2321,6 +2321,8 @@
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
       if (s.ui.anBy !== undefined && s.ui.anBy !== "auto" && s.ui.anBy !== "manual") delete s.ui.anBy;
+      // Best settings options saved before v.219: Channel, Market and Type now stay unless you let them change (once).
+      if (s.ui.bsOpt && typeof s.ui.bsOpt === "object" && s.ui.bsOpt.v !== 2) s.ui.bsOpt = Object.assign({}, s.ui.bsOpt, { v: 2, off: (Array.isArray(s.ui.bsOpt.off) ? s.ui.bsOpt.off : []).filter(k => ["chan", "mkt", "type"].indexOf(k) === -1).concat(["chan", "mkt", "type"]) });
       s.ui.account = cText(s.ui.account || "all", 40);
       if (s.ui.account !== "all" && !s.accounts.some(a => a.id === s.ui.account)) s.ui.account = "all";
       s.ui.month = cText(s.ui.month || "current", 10);
@@ -14287,7 +14289,7 @@
     const BS_MODES = [
       { k: "quick", label: "Quick", tip: "One setting at a time · seconds" },
       { k: "deep", label: "Deep", tip: "Settings changed together · best for most searches · 1-4 min the first time" },
-      { k: "all", label: "Every mix", tip: "Tries every combination · only when few settings are ticked" }];
+      { k: "all", label: "Every mix", tip: "Tries every combination · only when few settings may change" }];
     // Steady (lakky, 2026-12-03: "make it ... effective"): good in both halves of the alerts, not one lucky stretch.
     // Its value is the trades times the weaker half's average R; a half under BS_HALF_MIN trades counts as nothing.
     // On every alert the halves are the older 60% / newest 40%; on the older 60% alone (the fair test) that part is
@@ -14305,9 +14307,13 @@
     const bsRv = (R, s, sel) => s && s[sel || "st"] ? R.v(s[sel || "st"], ...bsHalves(s, sel)) : -Infinity;
     const bsRankOf = k => BS_RANKS.find(x => x.k === k) || BS_RANKS[0];
     const bsModeOf = k => BS_MODES.find(x => x.k === k) || BS_MODES[1];
+    // Channel, Market and Type stay as you have them unless you say (lakky, 2026-12-03: "i want it to test on 1d and
+    // but do not fix with specific type"): the search moved a CRYPTO 1D view to all crypto channels, or picked one
+    // trendline type (SP TL BR). Options saved before that get them once (sanitizeState).
+    const BS_KEEP_DEFAULT = ["chan", "mkt", "type"];
     function bsOpt() {
-      const o = state.ui.bsOpt && typeof state.ui.bsOpt === "object" ? state.ui.bsOpt : {};
-      return { mode: bsModeOf(o.mode).k, rank: bsRankOf(o.rank).k, off: Array.isArray(o.off) ? o.off.filter((k, i, a) => BS_DIMS.some(d => d.id === k) && a.indexOf(k) === i) : [] };
+      const o = state.ui.bsOpt && typeof state.ui.bsOpt === "object" ? state.ui.bsOpt : null, off = o ? (Array.isArray(o.off) ? o.off : []) : BS_KEEP_DEFAULT;
+      return { v: 2, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, off: off.filter((k, i, a) => BS_DIMS.some(d => d.id === k) && a.indexOf(k) === i) };
     }
     function bsSetOpt(p) { if (BS.busy) return; state.ui.bsOpt = Object.assign(bsOpt(), p); BS.count = null; save(); renderBestCard(); }
     function bsToggle(id) { const o = bsOpt(); bsSetOpt({ off: o.off.indexOf(id) === -1 ? o.off.concat(id) : o.off.filter(k => k !== id) }); }
@@ -14523,6 +14529,7 @@
         const dates = all.map(pr => pr.signal.date).sort();
         const res = { at: Date.now(), kind, universe: all.length, range, dims: [], notes: [], opt, inc: inc.map(d => d.id) };
         res.locked = dims.filter(d => inc.indexOf(d) === -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => d.label);
+        res.kept = dims.filter(d => opt.off.indexOf(d.id) !== -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => ({ id: d.id, label: d.label, text: d.text(cur0) }));
         res.sig = bsSig();
         res.view = dims.filter(d => !d.rule && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).filter(d => !/^(All|All channels|All days|Both|all four|As entered)$/.test(d.text(cur0))).map(d => d.label + " " + d.text(cur0)).join(" · ");
         res.per = bsPeriodTxt();
@@ -14558,7 +14565,7 @@
         }
         // 2) every setting it may change, together
         let full = null, trS = null, mode = opt.mode;
-        if (!inc.length) res.notes.push("Every setting is locked, so there is nothing to search: tick the settings it may change.");
+        if (!inc.length) res.notes.push("Every setting stays as it is, so there is nothing to search: set the ones it may change to May change.");
         else {
           if (mode === "all") {
             BS.prog.step = "Every mix: listing every combination";
@@ -14735,10 +14742,10 @@
     }
     function bsCountTxt(c, o) {
       const n = c.inc.length, overR = c.rules > BS_ALL_RULES, overS = c.sets > BS_ALL_SETS;
-      if (!n) return 'Nothing to try: tick at least one setting.';
+      if (!n) return 'Nothing to try: set at least one setting to May change.';
       let t = '<b>' + bsBig(c.mixes) + '</b> possible mixes (' + (overR ? 'over ' + BS_ALL_RULES.toLocaleString() : bsBig(c.rules)) + ' ways to play × ' + (c.sets > 1 ? 'up to ' : '') + bsBig(c.sets) + ' set' + (c.sets === 1 ? '' : 's') + ' of alerts) · ';
       t += o.mode === 'quick' ? 'Quick tries about ' + bsBig(c.sumO * 2) + '.' : o.mode === 'deep' ? 'Deep tries the most promising few thousand.'
-        : overR ? '<span class="text-amber-300">too many for Every mix: it runs Deep. Untick Move SL, Partial or Trail TP to try them all.</span>'
+        : overR ? '<span class="text-amber-300">too many for Every mix: it runs Deep. Set Move SL, Partial or Trail TP to Stays to try them all.</span>'
         : overS ? 'Every mix tries them all (Deep if over ' + BS_ALL_SETS.toLocaleString() + ' sets differ).' : 'Every mix tries them all.';
       if (c.inert) t += ' <span class="text-slate-400">Exit at is kept on Scanner exits, so the trade rules have nothing to change.</span>';
       return t;
@@ -14765,13 +14772,24 @@
       let h = '<div id="sigBestCtl" class="space-y-3">';
       h += '<div>' + head('Search') + wrap(BS_MODES.map(m => seg(m.k === o.mode, 'data-bsmode="' + m.k + '"', "bsSetOpt({mode:'" + m.k + "'})", m.label, m.tip)).join('')) + hint(esc(bsModeOf(o.mode).tip)) + '</div>';
       h += '<div>' + head('Best means') + wrap(BS_RANKS.map(x => seg(x.k === o.rank, 'data-bsrank="' + x.k + '"', "bsSetOpt({rank:'" + x.k + "'})", x.label, x.tip)).join('')) + hint(esc(bsRankOf(o.rank).tip) + (o.rank === 'steady' ? ' <span class="text-emerald-300">(recommended)</span>' : '')) + '</div>';
-      const chip = d => { const on = o.off.indexOf(d.id) === -1; return '<button type="button" data-bsinc="' + d.id + '" onclick="bsToggle(\'' + d.id + '\')" title="' + (on ? 'The search may change ' + esc(d.label) + '. Tap to keep it as you have it.' : esc(d.label) + ' stays as you have it. Tap to let the search change it.') + '" class="px-2.5 py-1.5 rounded-md border text-[12px] ' + (on ? 'border-amber-500/50 text-amber-200 bg-amber-500/10' : 'border-terminal-border text-slate-500') + '"' + dis + '>' + (on ? '✓ ' : '') + esc(d.label) + '</button>'; };
+      // What the search may change (lakky, 2026-12-03: "more simple like what will change and what not"): one row per
+      // setting with what you have now and Stays / May change, and the two lists in words above them.
+      const cur0 = bsSnap(), cryptoNow = sigMarketMode() !== "nse" && !/^NSE\b/.test(state.ui.sigChan || "");
+      const naHere = d => d.crypto && !cryptoNow, keep = d => o.off.indexOf(d.id) !== -1;
+      const nowTxt = d => naHere(d) ? 'not used here (no crypto)' : d.text(cur0) || '—';
+      const row = d => { const k = keep(d); return '<button type="button" data-bsinc="' + d.id + '" data-keep="' + (k ? 1 : 0) + '" onclick="bsToggle(\'' + d.id + '\')" title="' + esc(k ? d.label + ' stays as you have it now (' + nowTxt(d) + '). Tap to let the search change it.' : 'The search may change ' + d.label + ' (now ' + nowTxt(d) + '). Tap to keep it as it is.') + '" class="flex items-center gap-2 w-full text-left px-2.5 py-1.5 rounded-md border ' + (k ? 'border-terminal-border bg-black/30' : 'border-amber-500/40 bg-amber-500/10') + '"' + dis + '>'
+        + '<span class="text-[12px] text-slate-200 font-semibold shrink-0">' + esc(d.label) + '</span><span class="text-[11px] text-slate-400 flex-1 min-w-0 truncate">' + esc(nowTxt(d)) + '</span>'
+        + '<span class="text-[11px] font-semibold shrink-0 ' + (k ? 'text-slate-300' : 'text-amber-300') + '">' + (k ? '🔒 Stays' : '↻ May change') + '</span></button>'; };
       const group = (g, title) => {
-        const list = dims.filter(d => !!d.rule === (g === 'rules')), nOn = list.filter(d => o.off.indexOf(d.id) === -1).length;
+        const list = dims.filter(d => !!d.rule === (g === 'rules')), nOn = list.filter(d => !keep(d)).length;
         const btn = (on, label) => '<button type="button" data-bsgrp="' + g + '" data-on="' + (on ? 1 : 0) + '" onclick="bsIncGroup(\'' + g + '\',' + (on ? 1 : 0) + ')" class="px-2 py-0.5 rounded border border-terminal-border text-[11px] ' + ((on ? nOn === list.length : !nOn) ? 'text-amber-300' : 'text-slate-400 hover:text-amber-300') + '"' + dis + '>' + label + '</button>';
-        return '<div class="mb-2"><div class="flex items-center gap-2 mb-1"><span class="text-[11px] text-slate-300 font-semibold">' + title + '</span><span class="text-[10px] text-slate-500">' + nOn + ' of ' + list.length + '</span>' + btn(true, 'All') + btn(false, 'None') + '</div><div class="flex flex-wrap gap-1.5">' + list.map(chip).join('') + '</div></div>';
+        return '<div class="mb-2"><div class="flex flex-wrap items-center gap-2 mb-1"><span class="text-[11px] text-slate-300 font-semibold">' + title + '</span><span class="text-[10px] text-slate-500">' + nOn + ' of ' + list.length + ' may change</span>' + btn(true, 'All may change') + btn(false, 'All stay') + '</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + list.map(row).join('') + '</div></div>';
       };
-      h += '<div>' + head('Try changing') + group('rules', 'How each trade is played') + group('filters', 'Which alerts') + '<p class="text-[10px] text-slate-500">✓ = the search may change it · grey = kept as you have it now</p></div>';
+      const kept = dims.filter(d => keep(d) && !naHere(d)), free = dims.filter(d => !keep(d) && !naHere(d));
+      const sumLine = '<div id="sigBestKeepSum" class="rounded-md border border-terminal-border bg-black/30 px-2.5 py-2 mb-2 text-[12px] leading-relaxed">'
+        + '<div><span class="text-slate-300 font-semibold">🔒 Stays as now:</span> ' + (kept.length ? kept.map(d => '<span class="whitespace-nowrap"><span class="text-slate-500">' + esc(d.label) + '</span> <span class="text-slate-200">' + esc(nowTxt(d)) + '</span></span>').join(' · ') : '<span class="text-slate-400">nothing, every setting may change</span>') + '</div>'
+        + '<div><span class="text-amber-300 font-semibold">↻ May change:</span> ' + (free.length ? '<span class="text-slate-300">' + esc(free.map(d => d.label).join(', ')) + '</span>' : '<span class="text-slate-400">nothing, so there is nothing to search</span>') + '</div></div>';
+      h += '<div>' + head('What the search may change') + sumLine + group('rules', 'How each trade is played') + group('filters', 'Which alerts') + '<p class="text-[10px] text-slate-500">Tap a setting to switch it. Stays = the search never changes it (e.g. Channel stays on your timeframe) · May change = it tries every option.</p></div>';
       // The count is worked out after the card is drawn (it lists every way to play a trade, up to the cap), so a
       // redraw while settings change never waits for it; a cached count is shown at once.
       if (!BS.busy) {
@@ -14783,14 +14801,14 @@
     }
     // Search options in one line, for the folded panel's title once there is a result.
     function bsOptLine() {
-      const o = bsOpt(), dims = bsDimsFor(sigKind()), n = dims.filter(d => o.off.indexOf(d.id) === -1).length;
-      return bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + ' · ' + n + ' of ' + dims.length + ' settings';
+      const o = bsOpt(), dims = bsDimsFor(sigKind()), n = dims.filter(d => o.off.indexOf(d.id) === -1).length, kept = dims.filter(d => o.off.indexOf(d.id) !== -1).map(d => d.label);
+      return bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + ' · ' + n + ' of ' + dims.length + ' may change' + (kept.length ? ' · stays: ' + kept.join(', ') : '');
     }
     // Only a tap is kept: the toggle the browser fires for a block drawn open changes nothing (its default stays).
     function bsFoldToggle(el, lazy) { const id = el.dataset.fold, was = !!BS.fold[id]; if (BS.fold[id] == null && el.open === (el.dataset.o === '1')) return; BS.fold[id] = el.open; if (lazy && el.open && !was) renderBestCard(); }
     // How the search works, in points (folded).
     function bsHowHtml(r) {
-      const pts = ['Tries the ticked settings on the alerts in view: this kind, this Period, the filters you have.',
+      const pts = ['Tries the settings set to May change on the alerts in view: this kind, this Period, the filters you have. Settings set to Stays are never changed.',
         'Only settings the tab can really show (no crypto market on an NSE channel, no Coins where there are no coins, no level without alerts).',
         '<b>Fair test:</b> the same search on the older 60% of the alerts only, then read on the newest 40% it never saw. This is the number to trust.',
         '<b>Steady</b> ranks a mix by its trades × the weaker half\'s average R, so one lucky stretch cannot win.',
@@ -14898,6 +14916,7 @@
       if (cur) h += '<p class="text-[11px] text-slate-400 mt-1">Your settings now: ' + rfmt(cur.tot) + ' on ' + cur.n + ' trades' + (cur.n ? ' (' + rfmt(cur.avg) + ' a trade)' : '') + (cb.diff && cb.diff.length ? ' · this is <b class="' + bsTone(dTot) + '">' + rfmt(dTot) + '</b> more' : '') + '</p>';
       h += '<div class="mt-2 text-[11px] text-slate-500">' + (cb.diff && cb.diff.length ? 'Change ' + cb.diff.length + ' setting' + (cb.diff.length === 1 ? '' : 's') + ':' : 'Same as your settings now.') + '</div>';
       if (cb.diff && cb.diff.length) h += '<div class="flex flex-wrap gap-1.5 mt-1">' + cb.diff.map(x => '<span class="px-2 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-[12px] text-emerald-300"><span class="text-slate-400">' + esc(x.label) + '</span> ' + esc(x.text) + '</span>').join('') + '</div>';
+      if (r.kept && r.kept.length) h += '<p id="sigBestKept" class="text-[11px] text-slate-400 mt-1.5">🔒 Stayed as you have it: ' + r.kept.map(x => '<span class="whitespace-nowrap"><span class="text-slate-500">' + esc(x.label) + '</span> ' + esc(x.text) + '</span>').join(' · ') + '</p>';
       if (cb.same) h += '<p class="text-[10px] text-slate-500 mt-1">' + cb.same.toLocaleString() + ' other mix' + (cb.same === 1 ? ' gives' : 'es give') + ' the same trades (' + esc(cb.vary.join(', ')) + ' change' + (cb.vary.length === 1 ? 's' : '') + ' nothing here).</p>';
       h += '<div class="flex flex-wrap gap-2 mt-3">' + (cb.diff && cb.diff.length ? '<button type="button" id="sigBestUse" onclick="bsUse(\'combo.cfg\')" class="px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/60 text-amber-200 font-semibold text-[12px]">Use these settings</button>' : '') + '<button type="button" onclick="bsPick1(0)" class="px-3 py-1.5 rounded-md border border-terminal-border text-slate-300 text-[12px]">Report ↓</button></div>';
       h += '<p class="text-[11px] mt-3 ' + v.tone + '"><b>Fair test:</b> ' + (r.oos.test && r.oos.test.n ? 'found on the older 60% only, it made <b>' + rfmt(r.oos.test.avg) + '</b> a trade on the newest 40% (' + r.oos.test.n + ' trades). ' : '') + esc(v.text) + '</p>';
@@ -14989,7 +15008,7 @@
         e += '<div class="overflow-x-auto"><table id="sigBestTable" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">Setting</th><th class="pr-2">Now</th><th class="pr-2">Best option</th>' + BS_HEAD + '<th></th></tr></thead><tbody>';
         r.dims.forEach((d, i) => {
           const b = d.bestTot, same = b && b.now, j = b ? d.opts.indexOf(b) : -1, ba = d.bestAvg, ja = ba ? d.opts.indexOf(ba) : -1;
-          e += '<tr data-bs="' + d.id + '"' + (d.only ? ' data-only="1"' : '') + ' class="border-t border-terminal-border"><td class="py-1 pr-2 font-semibold text-slate-200 whitespace-nowrap">' + esc(d.label) + (d.locked ? ' <span class="text-slate-500 font-normal" title="Not ticked in Try changing: the search keeps it as you have it">(kept)</span>' : '') + '</td><td class="pr-2 text-slate-400">' + esc(d.now) + '</td>'
+          e += '<tr data-bs="' + d.id + '"' + (d.only ? ' data-only="1"' : '') + ' class="border-t border-terminal-border"><td class="py-1 pr-2 font-semibold text-slate-200 whitespace-nowrap">' + esc(d.label) + (d.locked ? ' <span class="text-slate-500 font-normal" title="Set to Stays: the search keeps it as you have it">(stays)</span>' : '') + '</td><td class="pr-2 text-slate-400">' + esc(d.now) + '</td>'
             // Nothing else is possible here: say why, show the numbers as they are, no Use.
             + (d.only ? '<td class="pr-2 text-slate-500">' + esc(d.only) + '</td>' + (d.nowSt && d.nowSt.n ? bsCells(d.nowSt).replace(/text-(emerald|rose)-400/g, 'text-slate-500') : '<td colspan="9"></td>') + '<td></td>'
               : b ? '<td class="pr-2 ' + (b.st.tot < 0 ? 'text-rose-300' : same ? 'text-slate-300' : 'text-emerald-300 font-bold') + '">' + esc(b.label) + (same ? ' <span class="text-slate-500 font-normal">(now)</span>' : '') + (b.st.tot < 0 ? ' <span class="text-[10px] font-normal text-rose-300">still loses</span>' : '') + '</td>' + bsCells(b.st) + '<td class="text-right">' + (same ? '' : '<button type="button" data-use="' + d.id + '" onclick="bsUseOpt(' + i + ',' + j + ')" class="underline text-amber-300">Use</button>') + '</td>'
@@ -17996,6 +18015,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-03.219', pr: 132, title: 'Best settings: what changes and what stays', pts: ['Each setting is one row with what you have now and 🔒 Stays or ↻ May change (tap to switch), with "Stays as now" and "May change" in words on top', 'Channel, Market and Type stay by default, so a 1D search stays on 1D and keeps all trendline types (it used to move to all channels or pick one type)', 'The answer says what stayed as you have it'] },
       { v: '2026-12-03.218', pr: 131, title: 'BTC day: With trend / Against trend, crypto only', pts: ['BTC day has two more options: With trend (a long on a Bullish day or a short on a Bearish day) and Against trend. On real crypto alerts since 1 Jun, with the trend did +0.10 to +0.21R a trade better than the rest in every view', 'BTC day and BTC move are crypto only now: Indian alerts are left out while one is picked, and the rows hide with the Indian market (BTC made no sense there)', 'Also in Market days, Results by (BTC day trend), What to cut and Best settings'] },
       { v: '2026-12-03.217', pr: 131, title: 'Holds up or likely luck, all over Signals', pts: ['The numbers on top of Signals open with a verdict: ✅ Holds up, ⚠️ Holds up weakly, ❌ Likely luck, ⛔ Loses or ❔ Too few (older 60% vs newest 40% of the alerts, and the 95% range). After Use in Best settings it shows the search\'s fair test instead', 'A mark on each row of Exit targets compared, the breakdowns, Best and worst setups, Top coins vs all and the Backtest report and Demo account splits; tap one for why', 'Demo account and Estimator say whether the history they replay holds up'] },
       { v: '2026-12-03.216', pr: 130, title: 'Best settings: simpler, and Steady by default', pts: ['The answer comes first with a clear verdict (Holds up / Holds up weakly / Likely luck), the settings to change and one Use button; options, report and tables fold away', 'New Steady ranking (default): picks mixes that win on both the older and the newest alerts, not one lucky stretch', 'Phone friendly: setup in two groups with All / None, top 5 as short blocks (Show all 20), no sideways scroll'] },

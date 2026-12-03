@@ -6,7 +6,7 @@
 //
 // views.json: [{name, kind, market, chan, asset, coins, period ('all', 'month', ...) or from / to, btc, mv,
 //   tgt, hold, sl, early, stop, part, trail, lvl, lvlOff, tl, mode ('quick' | 'deep' | 'all'), rank ('steady', the
-//   tab's default, | 'tot' | 'avg' | 'pct' | 'pf' | 'rf'), off: [setting ids to keep as they are]}] - the view keys as
+//   tab's default, | 'tot' | 'avg' | 'pct' | 'pf' | 'rf'), off: [setting ids to keep as they are, default chan + mkt + type like the tab]}] - the view keys as
 //   signals-audit's combos.
 import fs from 'node:fs';
 import { openSnapshot } from './snapshot-page.mjs';
@@ -23,7 +23,7 @@ for (const v of views) {
       sigKind: c.kind, sigChan: c.chan || '', sigMkt: 'all', sigMarket: c.market || '', sigAsset: c.asset || '', sigCoins: c.coins || '', sigCoinRank: c.coinRank || 'cap', sigCoinPicks: c.picks || ['BTC', 'ETH', 'SOL'],
       sigPeriod: c.period ? { mode: c.period, from: '', to: '' } : { mode: 'custom', from: c.from || '2000-01-01', to: c.to || '2099-12-31' }, sigDay: '',
       mktFilter: c.btc || '', mvFilter: c.mv || '', sigTgt: c.tgt || '', sigHold: c.hold || 'tp', sigNoFee: !!c.nofee, sigLvl: c.lvl || '', sigLvlOff: c.lvlOff || [], sigTlType: c.tl || '', sigSec: 'best', sigEarly: c.early || 0,
-      bsOpt: { mode: c.mode || 'deep', rank: c.rank || 'steady', off: c.off || [] }
+      bsOpt: { v: 2, mode: c.mode || 'deep', rank: c.rank || 'steady', off: c.off || ['chan', 'mkt', 'type'] }
     });
     u.sigSl = Object.assign({ mode: '', gap: 0.75, pct: 1 }, c.sl || {});
     u.sigStop = Object.assign({ mode: 'off', beAt: 1, shAt: 1, shTo: 0.75, beAtP: 1, shAtP: 1, shToP: 0.5 }, c.stop || {});
