@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-04.221">
+  <meta name="app-version" content="2026-12-04.222">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -10474,7 +10474,7 @@
       // Times (lakky, 2026-11-08: "avg hold time"): ft = the fill candle's open (ms), te =
       // minutes from it to the exit candle (a time exit: the last candle's close).
       const T = Object.assign(tp ? { tr: 1 } : {}, { ft: f.t }), mn = k => Math.round((k.t - f.t) / 60000);
-      if (hitSl(f)) return Object.assign({ m: 0, sl: 1, e: 0, done: 1, p: [], ta: -1, pt: [], te: 0 }, T);
+      if (hitSl(f)) return Object.assign({ m: 0, sl: 1, e: 0, done: 1, p: [], ta: -1, pt: [], tts: [], ps: 1, te: 0 }, T);
       // On the fill candle only its close is known to come after the fill.
       let m = Math.max(0, mv(f.c)), last = f, since = Infinity;
       const rk = Math.abs(entry - stop) / entry, cap = tgtCapFrac(rk), rec = tgtRec(rk, m, true);
@@ -10503,19 +10503,26 @@
     // rk = stop distance as a fraction of entry; m0 = the fill candle's close move.
     // timed: also pt, each point's candle times [best, dip] in minutes after the fill
     // (bar's tm), and tta, the last dip's; the exit time of any rule is read from them.
+    // A dip's earlier lows follow in pt[i] as move, time pairs (tts for the last dip; ps: 1 = kept,
+    // v.222): a moved stop is hit on the first candle down to it, not on the dip's lowest one
+    // (lakky's 2026-12-04 audit: Trail TP / SL shift exits read up to hours late; R unchanged).
     function tgtRec(rk, m0, timed) {
       const F = v => Math.round(v / rk * 1e9) / 1e9, p = [], pt = [];
-      let best = Math.max(0, m0), seg = Infinity, segT = null;
+      let best = Math.max(0, m0), seg = Infinity, segT = null, st = [];
       if (best > 0) { p.push([F(best), F(best)]); pt.push([0, 0]); }
-      const dip = (adv, tm) => { if (adv < seg) { seg = adv; segT = tm; } };
+      // Earlier lows only where a stop can have moved (the best so far at the lowest Move SL trigger, in R or %; a
+      // Trail TP target is higher), and down to the lowest stop it can move to: past that only the first is kept.
+      const need = Math.min(STOP_ATS[0] * rk, STOP_ATS_P[0] / 100) - 1e-12, floor = Math.min(STOP_TOS[0], STOP_TOS_P[0] / 100 / rk);
+      const keep = () => best >= need && !(st.length && st[st.length - 2] < floor);
+      const dip = (adv, tm) => { if (adv < seg) { if (isFinite(seg) && keep()) st.push(F(seg), segT); seg = adv; segT = tm; } };
       return {
         bar(fav, adv, tm) {
           dip(adv, tm);
-          if (fav > best) { best = fav; p.push([F(fav), F(seg)]); pt.push([tm, segT]); seg = Infinity; segT = null; }
+          if (fav > best) { best = fav; p.push([F(fav), F(seg)]); pt.push([tm, segT].concat(st)); seg = Infinity; segT = null; st = []; }
         },
         end(advLast, tm) {
           if (advLast != null) dip(advLast, tm);
-          return timed ? { p, ta: isFinite(seg) ? F(seg) : null, pt, tta: isFinite(seg) ? segT : null } : { p, ta: isFinite(seg) ? F(seg) : null };
+          return timed ? { p, ta: isFinite(seg) ? F(seg) : null, pt, tta: isFinite(seg) ? segT : null, tts: st, ps: 1 } : { p, ta: isFinite(seg) ? F(seg) : null };
         }
       };
     }
@@ -10550,6 +10557,9 @@
       // at: minutes from the fill to the exit, when the walk kept times (null before them).
       // A moved stop is hit on the dip before point i (pt[i][1], its lowest candle).
       const timed = Array.isArray(w.pt) && w.pt.length === (w.p || []).length, T = (i, j) => timed && w.pt[i] ? w.pt[i][j] : null;
+      // A moved stop at lvl hit in a dip: the first of the dip's earlier lows down to it (from index j0 of
+      // its list), else the dip's lowest candle (t; walks kept before v.222 have no earlier lows).
+      const hitT = (st, j0, lvl, t) => { if (Array.isArray(st)) for (let j = j0; j + 1 < st.length; j += 2) if (st[j] <= lvl + 1e-9) return st[j + 1]; return t; };
       const te = w.te != null ? w.te : null, eps = 1e-9;
       // A % move is that % of entry, so in R it is % / stop %.
       const inR = (v, u) => u === "%" ? v / riskPct : v;
@@ -10578,7 +10588,7 @@
         const raise = (lvl, label) => { if (stop == null || lvl > stop + eps) { stop = lvl; why = label; } };
         for (let i = 0; i < w.p.length; i++) {
           const f = w.p[i][0], a = w.p[i][1];
-          if (stop != null && a <= stop + eps) return exit(stop, why, T(i, 1));
+          if (stop != null && a <= stop + eps) return exit(stop, why, timed ? hitT(w.pt[i], 2, stop, T(i, 1)) : null);
           if (usePx) { book(f); if (left <= eps) return { r: got - costR, label: "Partial", at: T(i, 0) }; }
           if (f >= tgt - eps) {
             if (!useTr) return res(tR, "Target", T(i, 0));
@@ -10589,7 +10599,7 @@
           if (at < tR - eps && f >= at - eps) raise(to, mv.to === 0 ? "BE" : "SL shift");
         }
         if (stop != null) {
-          if (w.ta != null && w.ta <= stop + eps) return exit(stop, why, timed ? (w.tta != null ? w.tta : te) : null);
+          if (w.ta != null && w.ta <= stop + eps) return exit(stop, why, timed ? hitT(w.tts, 0, stop, w.tta != null ? w.tta : te) : null);
           return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : mark ? res(w.e * 100 / riskPct, "Open", null) : null;
         }
       }
@@ -10882,11 +10892,12 @@
         // A summary kept before Move SL has no path: read it once more. So is a "no
         // candles" kept before the bStocks names were known (tgtStale), and a "Till TP /
         // SL" one kept before Trail TP (no tr).
-        // With the Demo account open, a walk kept before times (no ft) is read once more for its hold time.
+        // With the Demo account open, a walk kept before times (no ft), or before a dip's earlier lows (no ps, v.222),
+        // is read once more for its hold time.
         // A walk kept by a build before v.186 (no v: its candle size came from the alert's age) is walked again on 15m.
         // A walk still open is walked again after TGT_LIVE_MS, as new candles come in.
         const live = tgtLive[k], again = !!live && !tgtNoData(live) && Date.now() - (live.at || 0) > TGT_LIVE_MS;
-        if (seen[k] || (c && c.v === TGT_WALK_V && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && (c.ft != null || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !tgtBase({ signal: g })) return false;
+        if (seen[k] || (c && c.v === TGT_WALK_V && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && ((c.ft != null && c.ps) || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !tgtBase({ signal: g })) return false;
         return (seen[k] = true);
       });
       // Already reading: what this view needs goes to the front of the line (a setting
@@ -18283,6 +18294,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-04.222', pr: 135, title: 'Demo account: exact exit times for moved stops', pts: ['A Trail TP or SL shift exit is timed on the first candle that reaches the moved stop, not the dip\'s lowest one (up to hours later)', 'Demo account money, hold times and open trades follow; R is unchanged', 'Exit at walks kept before are read once more when the Demo account opens'] },
       { v: '2026-12-04.221', pr: 134, title: 'Signals: real-life checks (open trades, BTC move 24h, Demo as trades happen)', pts: ['Filled and Total R show trades still open and alerts with no stop; coins with no Delta candles (ICP, CRV, AERO, ATOM) show as no price data, not no fill', 'BTC move reads BTC\'s last 24 hours, not since 05:30 IST, where every 1D alert read flat', 'Demo account plays trades as they happen: each sized from the cash on hand at its fill, margin held while open, a trade that does not fit is skipped; One at a time keeps the old way'] },
       { v: '2026-12-04.220', pr: 133, title: 'Best settings: all dates, bull / bear / sideways days', pts: ['The search always reads every date: picking 1 Month (or a day) no longer changes what it finds. The answer adds how the pick did in your Period', 'New: Bull, bear & sideways days. How the best mix and your settings did on each kind of BTC day, the settings that did best on each (with its own fair test and Use), and whether switching settings by the kind of day beat one setting', 'Cleaner data: alerts whose stop was already on the wrong side of the entry (13 trendline breaks) make no trade any more, and a Data line shows the dates, trades and why other alerts made none'] },
       { v: '2026-12-03.219', pr: 132, title: 'Best settings: what changes and what stays', pts: ['Each setting is one row with what you have now and 🔒 Stays or ↻ May change (tap to switch), with "Stays as now" and "May change" in words on top', 'Channel, Market and Type stay by default, so a 1D search stays on 1D and keeps all trendline types (it used to move to all channels or pick one type)', 'The answer says what stayed as you have it'] },

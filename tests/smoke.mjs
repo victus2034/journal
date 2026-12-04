@@ -3606,6 +3606,15 @@ async function demoDeepRun(seed) {
       const at = (tg, mv, tr) => { const o = tgtScore(sig, w, tg, true, mv, tr); return o && [o.label, o.at]; };
       return { ft: w.ft, te: w.te, pt: w.pt, r1: at({ r: 1 }), r2: at({ r: 2 }), r3: at({ r: 3 }), be: at({ r: 3 }, stopMove('be', 0.5)), trail: at({ r: 1 }, null, trailMove('R', 0.5, 0.5)),
         fill: tgtWalk(sig, [{ time: t0, high: 100.1, low: 98.5, close: 99 }], 15),
+        // v.222: a moved stop exits on the first candle down to it, not the dip's lowest. Best +2R at 15m, dips to
+        // +1.2R (30m) and +0.4R (45m), new best +2.5R at 60m, dips to +1R (75m) and +0.1R (90m), the stop at 105m.
+        dip: (() => {
+          const k = (i, h, l) => ({ time: t0 + i * Q, high: h, low: l, close: (h + l) / 2 });
+          const w2 = tgtWalk(sig, [k(0, 100.1, 99.95), k(1, 102, 101.5), k(2, 101.9, 101.2), k(3, 101.5, 100.4), k(4, 102.5, 100.6), k(5, 102, 101), k(6, 101.2, 100.1), k(7, 100.5, 98.9)], 15);
+          const at2 = (tg, mv, tr) => { const o = tgtScore(sig, w2, tg, true, mv, tr); return o && [o.label, o.at, +o.r.toFixed(3)]; };
+          return { pt: w2.pt, tts: w2.tts, tta: w2.tta, ps: w2.ps, trail: at2({ r: 1 }, null, trailMove('R', 0.5, 0.5)), shift: at2({ r: 3 }, stopMove('shift', 1, 0.3)), be: at2({ r: 3 }, stopMove('be', 1)),
+            old: (() => { const o = tgtScore(sig, Object.assign({}, w2, { pt: w2.pt.map(x => x.slice(0, 2)), tts: undefined }), { r: 1 }, true, null, trailMove('R', 0.5, 0.5)); return o && o.at; })() };
+        })(),
         h: [demoHoldOf({ source: 'target', at: 45 }, {}), demoHoldOf({ source: 'target' }, { fillTs: 1, endTs: 61 }), demoHoldOf({ source: 'recorded' }, { fillTs: 1000, endTs: 4600 }), demoHoldOf({ source: 'recorded' }, { fillTs: 1000 }), demoHoldOf({ source: 'recorded' }, { fillTs: 5000, endTs: 1000 })],
         lab: ['+2R', '-1R', '+1.5R', 'SL', 'BE', 'Trail +1.5R'].map(demoLab), ax: niceAxis(80.37, 102.93, 4).ticks, flat: niceAxis(100, 100, 4).ticks.length };
     }, Date.parse('2026-10-01T04:30:00Z') / 1000);
@@ -3613,6 +3622,11 @@ async function demoDeepRun(seed) {
     check(JSON.stringify([p.r1, p.r2, p.r3, p.be]) === '[["Target",30],["Target",45],["SL",60],["BE",60]]', '1R at 30m, 2R at 45m, the stop at 60m, breakeven on the stop candle: ' + JSON.stringify([p.r1, p.r2, p.r3, p.be]));
     check(p.trail && p.trail[1] === 60, 'Trail TP ends on the stop candle: ' + JSON.stringify(p.trail));
     check(p.fill.sl === 1 && p.fill.te === 0, 'stopped on the fill candle: held 0m: ' + JSON.stringify(p.fill));
+    check(JSON.stringify([p.dip.pt, p.dip.tts, p.dip.tta, p.dip.ps]) === '[[[0,0],[15,15],[60,45,1.2,30]],[1,75,0.1,90],105,1]', 'walk keeps each dip\'s earlier lows: ' + JSON.stringify(p.dip));
+    // Trail +1.5R stop: hit by the 30m dip to +1.2R (the dip's lowest was 45m); SL to +0.3R: the 90m candle, not the stop
+    // candle at 105m; BE: nothing at or under 0 before the stop candle, so 105m. R (0.05% slip) is the same either way.
+    check(JSON.stringify([p.dip.trail, p.dip.shift, p.dip.be]) === '[["Trail TP",30,1.449],["SL shift",90,0.25],["BE",105,-0.05]]', 'a moved stop exits on the first candle down to it: ' + JSON.stringify(p.dip));
+    check(p.dip.old === 45, 'a walk kept before v.222 (no earlier lows) still reads the dip\'s lowest candle: ' + JSON.stringify(p.dip.old));
     check(JSON.stringify(p.h) === '[45,null,60,null,null]', 'hold: Exit at\'s time, else the scanner\'s fill → close, never negative: ' + JSON.stringify(p.h));
     check(JSON.stringify(p.lab) === '["","","","SL","BE","Trail +1.5R"]', 'an R label is not said twice: ' + JSON.stringify(p.lab));
     check(JSON.stringify(p.ax) === '[80,90,100,110]' && p.flat >= 2, 'axis in round steps: ' + JSON.stringify(p));
@@ -3752,11 +3766,11 @@ async function demoDeepRun(seed) {
     check(JSON.stringify(ex.holds) === '[15,4800]' && ex.card.startsWith(ex.want), 'Exit at 1R: A 15m, B on time after 4800m: ' + JSON.stringify(ex));
     // A walk kept before times (no ft): not read again on another section, read once here.
     const n0 = calls;
-    await page.evaluate(() => { Object.values(tgtCache()).forEach(w => { delete w.ft; delete w.te; delete w.pt; delete w.tta; }); Object.keys(tgtTried).forEach(k => delete tgtTried[k]); Object.keys(tgtChunks).forEach(k => delete tgtChunks[k]); tgtIdx = Promise.resolve({}); setSigSec('edge'); renderAll(); });
+    await page.evaluate(() => { Object.values(tgtCache()).forEach(w => { delete w.ft; delete w.te; delete w.pt; delete w.tta; delete w.tts; delete w.ps; }); Object.keys(tgtTried).forEach(k => delete tgtTried[k]); Object.keys(tgtChunks).forEach(k => delete tgtChunks[k]); tgtIdx = Promise.resolve({}); setSigSec('edge'); renderAll(); });
     await page.waitForTimeout(400);
     check(calls === n0, 'no re-read outside the Demo account: ' + (calls - n0));
     await page.evaluate(() => { setSigSec('demo'); });
-    await page.waitForFunction(n => !tgtBusy && Object.values(tgtCache()).every(w => w.ft != null), n0, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(n => !tgtBusy && Object.values(tgtCache()).every(w => w.ft != null && w.ps), n0, { timeout: 10000 }).catch(() => {});
     check(calls === n0 + 2 && await page.evaluate(() => JSON.stringify(demoRows.map(x => x.hold))) === '[15,4800]', 'each old walk read once for its times: ' + (calls - n0));
     // Read again with the candles gone: the old walk is kept, not lost.
     gone = true;
