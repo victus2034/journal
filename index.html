@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-04.220">
+  <meta name="app-version" content="2026-12-04.221">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -10528,15 +10528,16 @@
     // a fixed stop. px = partial exits ({ q, at, unit, beQ }; sigPart): q of the position
     // booked at +at (no slippage, a limit), beQ booked at mv's trigger, on the first
     // point that reaches them after the stop check; every exit after that is for the
-    // rest only. Fees stay one round trip on the whole position.
-    function tgtScore(sig, w, tg, noFee, mv, tr, px) {
+    // rest only. Fees stay one round trip on the whole position. mark: a trade still open is
+    // priced at the walk's last close ("Open", fees counted) instead of null (sigOpenNow).
+    function tgtScore(sig, w, tg, noFee, mv, tr, px, mark) {
       // Early entry: the plan is scored at the alert's own entry (before fees), then counted
       // on the real trade, from the fill (adv % of entry nearer the stop) to the stop:
       // R' = (R x risk - adv) / (risk + adv), with the fee on the fill's own stop %.
       if (sig.eePct && sig.eeBase > 0) {
         const e = sig.eeBase, s = sig.side === "short" ? -1 : 1, rp = Math.abs(e - sig.stop) / e * 100, adv = s * (signalEntry(sig) - e) / e * 100, fp = slPct(sig);
         if (!(rp > 0) || !(fp > 0)) return null;
-        const o = tgtScore({ entry: e, stop: sig.stop, side: sig.side, market: sig.market }, w, tg, true, mv, tr, px);
+        const o = tgtScore({ entry: e, stop: sig.stop, side: sig.side, market: sig.market }, w, tg, true, mv, tr, px, mark);
         return o ? Object.assign({}, o, { r: (o.r * rp - adv) / (rp + adv) - (noFee ? 0 : sigFeePct(sig) / fp) }) : null;
       }
       const entry = signalEntry(sig), riskPct = slPct(sig);
@@ -10587,7 +10588,7 @@
         }
         if (stop != null) {
           if (w.ta != null && w.ta <= stop + eps) return exit(stop, why, timed ? (w.tta != null ? w.tta : te) : null);
-          return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : null;
+          return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : mark ? res(w.e * 100 / riskPct, "Open", null) : null;
         }
       }
       if (w.m >= d - 1e-12) {
@@ -10599,7 +10600,7 @@
         return res(tR, "Target", t);
       }
       if (w.sl) return res(-1 - (sig.stop / entry) * TGT_SLIP_PCT / riskPct, "SL", timed ? te : null);
-      return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : null;
+      return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : mark ? res(w.e * 100 / riskPct, "Open", null) : null;
     }
     // The candle summaries live in IndexedDB beside the alerts (weekly audit, 2026-11-08):
     // one per alert and hold, they grow past a megabyte, and in localStorage they would
@@ -10942,6 +10943,25 @@
     function tgtNoneEarly(sig) { return tgtAlertMs(sig) + TGT_BARS * tfMinutes(sig.timeframe) * 60000 > Date.now(); }
     function tgtRetry() { Object.keys(tgtTried).forEach(k => delete tgtTried[k]); Object.keys(slcTried).forEach(k => delete slcTried[k]); tgtFail = 0; slcFail = 0; renderSignalsTable(); }
     // One line on what the target covers, for the strip and the compare card.
+    // Filled alerts with no result yet (lakky, 2026-12-04: "logical means real life results"). The strip's
+    // totals are closed trades only, and "Filled 54 · 0 no fill · 1 waiting" hid that 12 of those 54 were still
+    // open and 5 had no stop under the SL picked (Wick or body 0.5%: no candle that far, so no trade).
+    // n = still open, r = their R if closed at the last price read (fees counted; Exit at only: the scanner's
+    // own open trades have no price here), priced = how many of n that is; noStop = filled, but no stop this way;
+    // none = Scanner exit: filled, but the scanner gave no R (still open, or closed by its time limit).
+    function sigOpenNow(pairs) {
+      const tg = sigTgt(), nf = sigNoFee(), mv = sigStopMove(), tr = sigTrail(), px = sigPart();
+      const out = { n: 0, r: 0, priced: 0, noStop: 0, none: 0 };
+      pairs.forEach(pr => {
+        if (outcomeOf(pr) || tgtFilled(pr) !== true) return;
+        if (pr.signal.slNone) { out.noStop++; return; }
+        if (!tg) { out.none++; return; }
+        out.n++;
+        const w = tg ? tgtPath(pr.signal) : null, o = w && !w.none ? tgtScore(pr.signal, w, tg, nf, mv, tr, px, true) : null;
+        if (o && isFinite(o.r)) { out.r += o.r; out.priced++; }
+      });
+      return out;
+    }
     function tgtCoverNote(pairs) {
       const graded = pairs.filter(pr => tgtBase(pr));
       const need = !!(sigStopRule() || sigTrailRule() || sigPartRule());
@@ -13783,15 +13803,17 @@
         const taken = pairs.filter(pr => pr.trade).length;
         const unfilled = pairs.filter(pr => tgtFilled(pr) === false).length;
         const filledN = pairs.filter(pr => tgtFilled(pr) === true).length;
-        const ungraded = pairs.length - filledN - unfilled;
+        const ungraded = pairs.length - filledN - unfilled, opn = sigOpenNow(pairs);
+        const openTxt = (opn.n ? ` · ${opn.n} open` : "") + (opn.noStop ? ` · ${opn.noStop} no stop` : "") + (opn.none ? ` · ${opn.none} no result` : "");
+        const openNow = opn.priced ? `${opn.n} open: ${rfmt(opn.r)} now` : opn.n ? `${opn.n} open, not counted` : "";
         // In the order they fired: the deepest fall and the longest losing run.
         const run = sigRunStats(sigGraded(pairs).map(x => x.o.r));
         const bestPr = pick((a, b) => a > b), worstPr = pick((a, b) => a < b);
         const items = [
           { label: "Alerts", val: String(pairs.length), sub: `${taken} taken by you`, color: "text-slate-200" },
-          { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting`, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} have no result yet (see the line under these numbers).` },
+          { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting` + openTxt, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} not filled yet` + (opn.n ? `; ${opn.n} filled and still open (no TP or SL yet)` : "") + (opn.noStop ? `; ${opn.noStop} filled, but the SL picked finds no stop for them, so they are no trade` : "") + (opn.none ? `; ${opn.none} filled with no result from the scanner (still open, or closed by its time limit)` : "") + `. Only closed trades count in Win rate, Total R and the rest.` },
           { label: "Win rate", val: scored.length ? pct(wins / scored.length * 100) : "—", sub: `${wins}W / ${scored.length - wins}L`, color: "text-emerald-400" },
-          { label: "Total R", val: scored.length ? rfmt(sum(rs)) + pMove(sumPct(psAll)) : "—", sub: "across all signals", color: sum(rs) >= 0 ? "text-emerald-400" : "text-rose-400" },
+          { label: "Total R", val: scored.length ? rfmt(sum(rs)) + pMove(sumPct(psAll)) : "—", sub: openNow ? "closed trades · " + openNow : "across all signals", tip: opn.n ? `Closed trades only. ${opn.n} filled trade${opn.n === 1 ? " is" : "s are"} still open` + (opn.priced ? `: closed at the last price read they would add ${rfmt(opn.r)} (fees counted)${opn.priced < opn.n ? ", " + (opn.n - opn.priced) + " not priced yet" : ""}` : "") + `. They count once they hit TP or SL.` : "", color: sum(rs) >= 0 ? "text-emerald-400" : "text-rose-400" },
           { label: "Average R", val: scored.length ? rfmt(avg(rs)) + (psAll.some(x => x != null) ? pMove(sumPct(psAll) / psAll.filter(x => x != null).length) : "") : "—", sub: "per alert (expectancy)", color: avg(rs) >= 0 ? "text-emerald-400" : "text-rose-400" },
           { label: "Profit factor", val: gl > 0 ? (gw / gl).toFixed(2) : (gw > 0 ? "∞" : "—"), sub: gw / Math.max(gl, 0.0001) >= 1.5 ? "healthy" : "thin", color: gw >= gl ? "text-emerald-400" : "text-rose-400" },
           { label: "Max drawdown", val: scored.length ? (run.maxDD ? "-" + run.maxDD.toFixed(2) + "R" : "0R") : "—", sub: scored.length ? `worst run: ${run.maxLs} loss${run.maxLs === 1 ? "" : "es"} in a row` : "", tip: "The deepest fall from a high of the running total, every alert in the order it fired at 1R. Worst run = the most losses in a row.", color: "text-rose-400" },
@@ -18178,6 +18200,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-04.221', pr: 134, title: 'Signals: open trades on the cards', pts: ['Filled now says how many are still open (no TP or SL yet) and how many have no stop under the SL you picked, beside no fill and waiting', 'Total R says it is closed trades only, and what the open ones stand at now (at the last price, fees counted)'] },
       { v: '2026-12-04.220', pr: 133, title: 'Best settings: all dates, bull / bear / sideways days', pts: ['The search always reads every date: picking 1 Month (or a day) no longer changes what it finds. The answer adds how the pick did in your Period', 'New: Bull, bear & sideways days. How the best mix and your settings did on each kind of BTC day, the settings that did best on each (with its own fair test and Use), and whether switching settings by the kind of day beat one setting', 'Cleaner data: alerts whose stop was already on the wrong side of the entry (13 trendline breaks) make no trade any more, and a Data line shows the dates, trades and why other alerts made none'] },
       { v: '2026-12-03.219', pr: 132, title: 'Best settings: what changes and what stays', pts: ['Each setting is one row with what you have now and 🔒 Stays or ↻ May change (tap to switch), with "Stays as now" and "May change" in words on top', 'Channel, Market and Type stay by default, so a 1D search stays on 1D and keeps all trendline types (it used to move to all channels or pick one type)', 'The answer says what stayed as you have it'] },
       { v: '2026-12-03.218', pr: 131, title: 'BTC day: With trend / Against trend, crypto only', pts: ['BTC day has two more options: With trend (a long on a Bullish day or a short on a Bearish day) and Against trend. On real crypto alerts since 1 Jun, with the trend did +0.10 to +0.21R a trade better than the rest in every view', 'BTC day and BTC move are crypto only now: Indian alerts are left out while one is picked, and the rows hide with the Indian market (BTC made no sense there)', 'Also in Market days, Results by (BTC day trend), What to cut and Best settings'] },

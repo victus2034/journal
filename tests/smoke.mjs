@@ -6254,6 +6254,10 @@ async function holdPctRun(seed) {
     await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(document.getElementById('sigEdgeStrip').innerText) && !/reading/.test(document.getElementById('sigEdgeStrip').innerText), null, { timeout: 10000 });
     let st = await strip();
     check(/held till TP or SL/.test(st) && /1 still open \(no TP or SL yet\)/.test(st) && /Total R \+1\.92R/.test(st), 'till TP / SL strip: ' + st);
+    // The open trade is on the cards, not only in the line under them (2026-12-04 audit: "Filled 54 · 0 no fill ·
+    // 1 waiting" hid 12 open trades): D, short 200 with its last close 200, is 0R less the 0.0826R fee now.
+    const cards = await page.evaluate(() => [...document.querySelectorAll('#sigEdgeStrip > div')].map(d => d.innerText.replace(/\s+/g, ' ')).join(' | '));
+    check(/Filled 2 0 no fill · 0 waiting · 1 open/.test(cards) && /Total R \+1\.92R \(\+1\.92% price move\) closed trades · 1 open: -0\.08R now/.test(cards), 'open trade on the Filled and Total R cards: ' + cards);
     const holdOn = await page.evaluate(() => document.querySelector('#sigHoldBar button[data-hold="tp"]').className);
     check(/text-amber-400/.test(holdOn), 'Till TP / SL is the default');
     // 20 candles: C closes at its 20th 4H candle (+0.2R - 0.0826), D too (0 - 0.0826) = +0.03R.
