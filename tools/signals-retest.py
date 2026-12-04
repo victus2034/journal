@@ -835,6 +835,11 @@ def main(argv):
             return {"filled": x["scan"][0], "r": None, "label": "no NSE candles"}
         if a["tf"] not in TFM:
             return {"filled": x["scan"][0], "r": None, "label": "timeframe"}
+        # A stop on the wrong side of the entry (or on it) is no trade (journal v.220, badStop): rebuilt breaks sent
+        # at a price already past the candle-before stop.
+        s = -1 if a["s"] < 0 else 1
+        if s * (x["fill"] - x["stop"]) <= 0 or s * (x["entry"] - x["stop"]) <= 0:
+            return {"filled": x["scan"][0], "r": None, "label": "bad stop"}
         o = play(a, c, x["entry"], x["stop"], x["fill"])
         if o["label"] == "no candles":
             o["filled"] = x["scan"][0]

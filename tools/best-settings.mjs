@@ -46,13 +46,21 @@ for (const v of views) {
       fairTest: { settings: txt(r.oos.lines), older60: st(r.oos.train), newest40: st(r.oos.test), verdict: bsVerdict(r).text },
       luck: r.rnd,
       top: r.top.slice(0, 10).map(t => ({ changes: txt(t.diff) || 'your settings', all: st(t.st), older60: st(t.tr), newest40: st(t.te), sameTrades: t.same, noDifference: t.vary })),
-      near: r.near.map(d => ({ setting: d.label, opts: d.opts.map(o => (o.now ? '*' : '') + o.label + ' ' + (o.st && o.st.n ? o.st.tot.toFixed(1) + 'R/' + o.st.n : '-')).join(', ') }))
+      near: r.near.map(d => ({ setting: d.label, opts: d.opts.map(o => (o.now ? '*' : '') + o.label + ' ' + (o.st && o.st.n ? o.st.tot.toFixed(1) + 'R/' + o.st.n : '-')).join(', ') })),
+      data: r.data, inPeriod: (document.getElementById('sigBestPer') || {}).innerText || '',
+      phases: r.phases ? { why: r.phases.why || '', switch: r.phases.sw || null, rows: r.phases.rows.map(x => ({ day: x.k, alerts: x.alerts, best: st(x.best), yours: st(x.cur), few: !!x.few,
+        pick: x.pick ? { changes: txt(x.pick.diff), all: st(x.pick.st), older60: st(x.pick.tr), newest40: st(x.pick.te) } : null,
+        fairTest: x.fair ? { settings: txt(x.fair.lines), older60: st(x.fair.train), newest40: st(x.fair.test), verdict: x.v.badge } : null })) } : null
     };
   });
   r.wall = Math.round((Date.now() - t0) / 1000);
   out[v.name] = r;
   if (r.err) console.log(v.name + ': ' + r.err);
-  else console.log(`${v.name}: ${r.universe} alerts, ${r.mode}, best = ${v.rank || 'steady'}, ${r.evals} mixes in ${r.wall}s | best ${r.best.all.tot}R on ${r.best.all.n} (${r.best.all.avg}R a trade) | fair test ${r.fairTest.newest40.avg ?? '-'}R a trade on the newest 40% | ${r.best.changes}`);
+  else {
+    console.log(`${v.name}: ${r.universe} alerts, ${r.mode}, best = ${v.rank || 'steady'}, ${r.evals} mixes in ${r.wall}s | best ${r.best.all.tot}R on ${r.best.all.n} (${r.best.all.avg}R a trade) | fair test ${r.fairTest.newest40.avg ?? '-'}R a trade on the newest 40% | ${r.best.changes}`);
+    if (r.phases && r.phases.rows.length) r.phases.rows.forEach(x => console.log(`   ${x.day}: ${x.alerts} alerts | best mix ${x.best.tot ?? 0}R/${x.best.n} | yours ${x.yours.tot ?? 0}R/${x.yours.n} | own best ${x.pick ? x.pick.all.tot + 'R/' + x.pick.all.n + ' (' + x.pick.changes + ')' : '-'} | fair ${x.fairTest && x.fairTest.newest40.n ? x.fairTest.newest40.avg + 'R/' + x.fairTest.newest40.n : '-'} ${x.fairTest ? x.fairTest.verdict : ''}`));
+    if (r.phases && r.phases.switch) console.log(`   switch by day, fair: ${r.phases.switch.tot.toFixed(2)}R/${r.phases.switch.n} vs one setting ${r.phases.switch.one.tot.toFixed(2)}R/${r.phases.switch.one.n} -> ${r.phases.switch.better}`);
+  }
   if (OUT) fs.writeFileSync(OUT, JSON.stringify(out, null, 1));
 }
 if (errs.length) console.log('page errors:\n  ' + errs.slice(0, 10).join('\n  '));
