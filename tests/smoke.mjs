@@ -3661,7 +3661,7 @@ async function demoDeepRun(seed) {
       switchTab('signals'); renderAll(); setSigSec('demo');
     });
     await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/.test(document.getElementById('sigDemoOut').innerText));
-    const f = await page.evaluate(() => ({ avg: btHeld(336), med: btHeld(90), w1: btHeld(222), w2: btHeld(525), t3: btHeld(480), t5: btHeld(Math.round((120 + 60 + 300 + 1440 + 600 + 90) / 6)), d5: fmtDay('2026-10-05'), d15: fmtDay('2026-10-15'), d16: fmtDay('2026-10-16') }));
+    const f = await page.evaluate(() => ({ avg: btHeld(336), med: btHeld(90), w1: btHeld(222), w2: btHeld(525), t3: btHeld(480), t5: btHeld(Math.round((120 + 60 + 300 + 1440 + 600 + 90) / 6)), t10: btHeld(Math.round((120 + 60 + 300 + 1440 + 600 + 90 + 30) / 7)), d5: fmtDay('2026-10-05'), d15: fmtDay('2026-10-15'), d16: fmtDay('2026-10-16') }));
     const hold = await text('#sigDemoStats [data-demo="hold"]');
     check(hold === 'Avg hold ' + f.avg + ' median ' + f.med + ' · 8 of 9 timed', 'Avg hold card (2685 / 8 = 336m, median 90m): ' + hold);
     check((await text('#sigDemoStats [data-demo="end"]')) === 'Final balance $104.00 from $100.00 · peak $104.00', 'final balance card: ' + (await text('#sigDemoStats [data-demo="end"]')));
@@ -3702,15 +3702,44 @@ async function demoDeepRun(seed) {
     await page.click('#sigDemoBy button[data-demoby="month"]');
     r = await rows();
     check(r.length === 1 && r[0] === 'October 2026 9 5 / 4 +$4.00 +4.00% ' + f.avg + ' $104.00', 'one month: ' + r.join(' | '));
-    // By coin: Top 3 / Top 5 by market cap against all, and every coin.
+    // By coin: Top 3 / 5 / 10 / 15 / 20 / 30 by market cap against all (lakky, 2026-12-04: "add more like
+    // top 10,15,20,30"), and every coin, folded until tapped ("keep it shut and if i want i just click it").
+    // Top 10 adds DOGE's -1 (8 trades, 4 won, +3, avg +0.375); Top 15 adds ADA's +1 = all 9; Top 20 / 30
+    // add no coin traded here, so they read as All, and their coins are faded.
     await page.click('#sigDemoBy button[data-demoby="coin"]');
-    const top = await page.$$eval('#sigDemoTop tbody tr', trs => trs.map(tr => tr.innerText.replace('▸', '').replace(/\s+/g, ' ').trim()));
-    check(top.length === 3 && top[0] === 'Top 3 BTC, ETH, XRP 5 60% +$3.00 +$0.60 +0.60R ' + f.t3 && top[1] === 'Top 5 BTC, ETH, XRP, BNB, SOL 7 57% +$4.00 +$0.57 +0.57R ' + f.t5 && top[2] === 'All 9 56% +$4.00 +$0.44 +0.44R ' + f.avg, 'Top 3 / Top 5 / All by hand: ' + top.join(' | '));
+    const topRows = () => page.$$eval('#sigDemoTop tbody tr', trs => trs.map(tr => tr.innerText.replace('▸', '').replace(/\s+/g, ' ').trim()));
+    let top = await topRows();
+    const all9 = ' 9 56% +$4.00 +$0.44 +0.44R ' + f.avg;
+    const wantTop = ['Top 3 BTC, ETH, XRP 5 60% +$3.00 +$0.60 +0.60R ' + f.t3, 'Top 5 BTC, ETH, XRP, BNB, SOL 7 57% +$4.00 +$0.57 +0.57R ' + f.t5,
+      'Top 10 + TRX, ZEC, HYPE, DOGE, LINK 8 50% +$3.00 +$0.38 +0.38R ' + f.t10, 'Top 15 + XMR, ADA, NEAR, BCH, XLM' + all9, 'Top 20 + LTC, AVAX, SUI, UNI, BTW' + all9,
+      'Top 30 + HBAR, 1000SHIB, TAO, QNT, AAVE, 1000PEPE, ENA, ONDO, VVV, ASTER' + all9, 'All' + all9];
+    check(JSON.stringify(top) === JSON.stringify(wantTop), 'Top 3 / 5 / 10 / 15 / 20 / 30 / All by hand: ' + top.join(' | '));
+    const faded = await page.$$eval('#sigDemoTop .demo-coins .text-slate-600', ss => ss.map(s => s.innerText).join(','));
+    check(faded === 'TRX,ZEC,HYPE,LINK,XMR,NEAR,BCH,XLM,LTC,AVAX,SUI,UNI,BTW,HBAR,1000SHIB,TAO,QNT,AAVE,1000PEPE,ENA,ONDO,VVV,ASTER', 'coins with no trades here are faded: ' + faded);
     await page.click('#sigDemoTop tr[data-demorow="#top3"]');
     sub = await page.$$eval('#sigDemoTop .demo-sub .demo-tl', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ').trim().split(' ')[0]));
     check(sub.join(',') === '#9,#8,#3,#2,#1', 'Top 3 opens its 5 trades: ' + sub.join(','));
+    await page.click('#sigDemoTop tr[data-demorow="#top10"]');
+    sub = await page.$$eval('#sigDemoTop tr[data-demorow="#top10"] + .demo-sub .demo-tl', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ').trim().split(' ')[0]));
+    check(sub.join(',') === '#9,#8,#6,#5,#4,#3,#2,#1', 'Top 10 opens its 8 trades (all but ADA): ' + sub.join(','));
+    // Every coin: shut until tapped, its line says how many coins made and lost money.
+    const shut = await page.evaluate(() => ({ table: !!document.getElementById('sigDemoCoins'), btn: document.getElementById('sigDemoCoinsBtn').innerText.replace(/\s+/g, ' ').trim(), exp: document.getElementById('sigDemoCoinsBtn').getAttribute('aria-expanded') }));
+    check(!shut.table && shut.btn === '▸ Every coin 7 coins · 5 made money · 2 lost tap to see each coin' && shut.exp === 'false', 'every coin shut by default: ' + JSON.stringify(shut));
+    await page.click('#sigDemoCoinsBtn');
     const coins = await page.$$eval('#sigDemoCoins tbody tr[data-demorow]', trs => trs.map(tr => tr.dataset.demorow + ' ' + tr.children[3].innerText.trim()));
     check(coins.join(',') === 'BNB +$2.00,BTC +$1.00,ETH +$1.00,ADA +$1.00,XRP +$1.00,DOGE -$1.00,SOL -$1.00', 'every coin, most money first: ' + coins.join(','));
+    await page.click('#sigDemoCoins tr[data-demorow="SOL"]');
+    check((await page.$$('#sigDemoCoins .demo-sub .demo-tl')).length === 1, 'a coin opens its trades');
+    await page.click('#sigDemoCoinsBtn');
+    check(!(await page.$('#sigDemoCoins')) && /tap to see each coin/.test(await page.$eval('#sigDemoCoinsBtn', b => b.innerText)), 'tapping again shuts it');
+    // A coin from What to improve opens the list with that coin's trades.
+    await page.evaluate(() => demoJump('coin', 'DOGE'));
+    check((await page.$$('#sigDemoCoins tr[data-demorow="DOGE"] + .demo-sub .demo-tl')).length === 1, 'a jump to a coin opens Every coin');
+    await page.click('#sigDemoCoinsBtn');
+    // By most alerts: BTC 2, ETH 2, then one each by name; Top 10 is every coin, so 15 / 20 / 30 are left out.
+    top = await page.evaluate(() => { state.ui.sigCoinRank = 'alerts'; demoByDraw(); const r = [...document.querySelectorAll('#sigDemoTop tbody tr')].map(tr => tr.innerText.replace('▸', '').replace(/\s+/g, ' ').trim()); state.ui.sigCoinRank = 'cap'; demoByDraw(); return r; });
+    check(top.length === 4 && /^Top 3 BTC, ETH, ADA 5 /.test(top[0]) && /^Top 5 BTC, ETH, ADA, BNB, DOGE 7 /.test(top[1]) && top[2] === 'Top 10 + SOL, XRP' + all9 && top[3] === 'All' + all9,
+      'by most alerts, a row the same as the one above is left out: ' + JSON.stringify(top));
     // Wins, losses and streaks, by hand (every trade risks $1, fees as the scanner's, so P&L = R):
     // wins 2+1+2+1+2 = $8 over 5, losses 4 × $1; payoff 1.6 needs 100 / 2.6 = 38% won; fees 9 × 0.0826.
     const keys = await page.$$eval('#sigDemoKeys [data-demo]', cs => cs.map(c => c.dataset.demo + ' ' + c.innerText.replace(/\s+/g, ' ').trim().toLowerCase()));

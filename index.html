@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-04.222">
+  <meta name="app-version" content="2026-12-04.223">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -233,6 +233,7 @@
     .demo-chev{display:inline-block;width:1em;color:var(--dim)}
     .demo-sub>td{padding:.25rem 0 .5rem 1.1rem;background:color-mix(in srgb,var(--hover) 60%,transparent)}
     .demo-tbl td,.demo-tbl th{white-space:nowrap}
+    .demo-tbl .demo-coins{white-space:normal}
     .demo-tls{position:sticky;left:0;max-width:calc(100vw - 5rem)}
     .demo-tl{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .8rem;padding:.3rem 0;border-bottom:1px dashed var(--line);font-size:11px}
     .demo-tl:last-child{border-bottom:0}
@@ -11438,7 +11439,14 @@
     // the Demo account's real CoinDCX orders skipped 82 alerts as "not on CoinDCX"): only what
     // that broker's futures list, by the very list the Demo account's real orders use
     // (DEMO_DCX; Delta's live product list, else DEMO_DELTA), so the two add up the same alerts.
-    const SIG_TOP_CAP = ["BTC", "ETH", "XRP", "BNB", "SOL", "DOGE", "ADA", "HYPE", "LINK", "AVAX"];
+    // The first five are the 7 Nov list (Top 3 / Top 5 unchanged); 6-30 are CoinGecko's market-cap order on
+    // 4 Dec 2026 (lakky, 2026-12-04: "add more like top 10,15,20,30" in the Demo account's Results by coin),
+    // coins only (no stablecoins, wrapped / staked coins, gold or funds) and only coins both CoinDCX and
+    // Delta list (the 14 Nov rule for Top 10 / 20 / 30). Every Top N from 5 up is that day's top N on both
+    // brokers; only Top 3 differs (BNB was #3 on 4 Dec, XRP #4). PEPE / SHIB trade as 1000PEPE / 1000SHIB.
+    const SIG_TOP_CAP = ["BTC", "ETH", "XRP", "BNB", "SOL", "TRX", "ZEC", "HYPE", "DOGE", "LINK", "XMR", "ADA", "NEAR", "BCH", "XLM",
+      "LTC", "AVAX", "SUI", "UNI", "BTW", "HBAR", "1000SHIB", "TAO", "QNT", "AAVE", "1000PEPE", "ENA", "ONDO", "VVV", "ASTER"];
+    const SIG_CAP_AT = "4 Dec 2026";
     // Top 10 / 20 / 30 (lakky, 2026-11-14: "backtest with top 10-20-30 volume cryptos"): always by trading
     // volume, the 30-day average on CoinDCX USDT futures, and only coins both CoinDCX and Delta list
     // (same day: "make sure top30 cryptos are available in coindcx and delta"; coinOnBoth). The numbers are
@@ -12415,7 +12423,7 @@
         const gs = graded.filter(x => keep(coinOf(x.pr.signal))), rs = gs.map(x => x.o.r);
         return { label, sub, k, alerts: all.filter(pr => keep(coinOf(pr.signal))).length, rs, st: sigRunStats(rs), lk: luckOf(luckRows(gs), cut) };
       };
-      const rk = sigCoinRank() === 'alerts' ? 'most alerts' : 'market cap';
+      const rk = sigCoinRank() === 'alerts' ? 'most alerts' : sigCoinRank() === 'vol' ? 'volume' : 'market cap';
       const groups = !all.length ? [] : [grp('All crypto', Object.keys(counts).length + ' coins', () => true, ''), grp('Top 3', t3.join(', '), inS(t3), 'top3'), grp('Top 5', t5.join(', '), inS(t5), 'top5'),
         grp('Top 10 by volume', t10.join(', '), inS(t10), 'top10'), grp('Top 20 by volume', t20.length >= nCoins ? 'every coin here on both brokers (' + nCoins + ')' : t20.join(', '), inS(t20), 'top20'), grp('Top 30 by volume', t30.length >= nCoins ? 'every coin here on both brokers (' + nCoins + ')' : t30.join(', '), inS(t30), 'top30'),
         grp('Other coins', 'not in the top 5', notS(t5), null)];
@@ -13217,11 +13225,19 @@
     }
     function demoSetBy(k) { const d = demoRaw(); d.by = k; state.ui.sigDemo = d; demoOpen = {}; save(); demoByDraw(); }
     function demoToggle(k) { demoOpen[k] = !demoOpen[k]; demoByDraw(); }
+    // Every coin's own row is folded until tapped (lakky, 2026-12-04: "i dont want specific coin results
+    // instead keep it shut and if i want i just click it"); shut again on every visit.
+    let demoCoinsOpen = false;
+    function demoCoinsToggle() { demoCoinsOpen = !demoCoinsOpen; demoByDraw(); }
+    // Top coins rows under Results by coin, each by the same rank as Top 3 / Top 5.
+    const DEMO_TOPS = [3, 5, 10, 15, 20, 30];
     function demoByDraw() { const el = document.getElementById('sigDemoBy'); if (el) el.innerHTML = demoByHtml(); }
     // From What to improve: that split, with the group's trades open.
     function demoJump(by, k) {
       const d = demoRaw(); d.by = by; state.ui.sigDemo = d; save();
-      demoOpen = {}; demoOpen[k] = true; demoByDraw();
+      demoOpen = {}; demoOpen[k] = true;
+      if (by === 'coin' && k.charAt(0) !== '#') demoCoinsOpen = true;
+      demoByDraw();
       const row = [...document.querySelectorAll('#sigDemoBy tr[data-demorow]')].find(tr => tr.dataset.demorow === k);
       if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center' });
     }
@@ -13258,14 +13274,29 @@
       if (by === 'coin') {
         // Every coin, best first; and Top 3 / Top 5 coins against all (lakky: "avg top 3-5 cryptos").
         const counts = {}; T.forEach(t => { const c = coinOf(t.x.pr.signal); if (c) counts[c] = (counts[c] || 0) + 1; });
-        const rank = sigCoinRank(), top = k => sigTopCoins(k, counts, rank), inSet = set => T.filter(t => set.indexOf(coinOf(t.x.pr.signal)) !== -1);
-        const t3 = top(3), t5 = top(5), s3 = inSet(t3), s5 = inSet(t5);
-        const cmp = Object.keys(counts).length ? '<div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Top coins vs all · by ' + (rank === 'alerts' ? 'most alerts' : 'market cap') + '</div><div class="mb-3">' + table('sigDemoTop', 'Coins',
-          row('Top 3', demoStat(s3), '#top3', ' <span class="demo-coins text-slate-500">' + esc(t3.join(', ')) + '</span>', s3)
-          + row('Top 5', demoStat(s5), '#top5', ' <span class="demo-coins text-slate-500">' + esc(t5.join(', ')) + '</span>', s5)
-          + row('All', demoStat(T), '')) + '</div>' : '';
-        return head + cmp + '<div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Every coin, most money first · tap one for its trades</div>'
-          + table('sigDemoCoins', 'Coin', demoGroups(T, 'coin').map(x => row('<b class="text-slate-200">' + esc(x.k) + '</b>', x.st, x.k, '', x.ts)).join(''));
+        const rank = sigCoinRank(), inSet = set => T.filter(t => set.indexOf(coinOf(t.x.pr.signal)) !== -1);
+        // Top 3 / 5 / 10 / 15 / 20 / 30 (lakky, 2026-12-04: "add more like top 10,15,20,30"). Top 3 and 5 name
+        // every coin; the bigger ones name only what they add to the row above (faded: no trades here). By
+        // most alerts or volume a list can stop growing (fewer coins in view): a row the same as the one above is left out.
+        let prev = [];
+        const tops = DEMO_TOPS.map(n => {
+          const cs = sigTopCoins(n, counts, rank);
+          if (!cs.length || (prev.length && cs.length === prev.length)) return '';
+          const adds = cs.filter(c => prev.indexOf(c) === -1), ts = inSet(cs);
+          const nameOf = c => counts[c] ? esc(c) : '<span class="text-slate-600" title="no trades here">' + esc(c) + '</span>';
+          const list = n <= 5 ? cs.map(nameOf).join(', ') : '+ ' + adds.map(nameOf).join(', ');
+          prev = cs;
+          return row('Top ' + n, demoStat(ts), '#top' + n, ' <span class="demo-coins text-slate-500">' + list + '</span>', ts);
+        }).join('');
+        const rkTxt = rank === 'alerts' ? 'most alerts' : (rank === 'vol' ? '30-day volume' : 'market cap · ' + SIG_CAP_AT) + ' · on both CoinDCX and Delta';
+        const cmp = Object.keys(counts).length ? '<div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Top coins vs all · by ' + rkTxt + '</div><div class="mb-3">' + table('sigDemoTop', 'Coins',
+          tops + row('All', demoStat(T), '')) + '</div>' : '';
+        // Every coin: folded until tapped.
+        const gs = demoGroups(T, 'coin'), up = gs.filter(x => x.st.pnl > 0).length, dn = gs.filter(x => x.st.pnl < 0).length;
+        const coinsBtn = '<button type="button" id="sigDemoCoinsBtn" onclick="demoCoinsToggle()" aria-expanded="' + demoCoinsOpen + '" class="demo-trhead"><span class="demo-chev">' + (demoCoinsOpen ? '▾' : '▸') + '</span><b class="text-slate-300 uppercase tracking-wider text-[10px]">Every coin</b>'
+          + '<span class="text-slate-400 text-[11px]">' + gs.length + ' coin' + (gs.length === 1 ? '' : 's') + ' · ' + up + ' made money · ' + dn + ' lost</span><span class="text-slate-500 text-[10px] ml-auto">' + (demoCoinsOpen ? 'tap to fold' : 'tap to see each coin') + '</span></button>';
+        return head + cmp + coinsBtn + (demoCoinsOpen ? '<div class="text-[10px] text-slate-500 mb-1">Most money first · tap one for its trades</div>'
+          + table('sigDemoCoins', 'Coin', gs.map(x => row('<b class="text-slate-200">' + esc(x.k) + '</b>', x.st, x.k, '', x.ts)).join('')) : '');
       }
       if (DEMO_TIME_BYS.indexOf(by) === -1) {
         const gs = demoGroups(T, by);
@@ -18294,6 +18325,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-04.223', pr: 136, title: 'Results by coin: Every coin folded, Top 10 / 15 / 20 / 30', pts: ['Demo account › Results by coin: the Every coin list stays shut until you tap it', 'Top 10, Top 15, Top 20 and Top 30 rows beside Top 3 and Top 5, by market cap (4 Dec 2026, coins on both CoinDCX and Delta); each names the coins it adds'] },
       { v: '2026-12-04.222', pr: 135, title: 'Demo account: exact exit times for moved stops', pts: ['A Trail TP or SL shift exit is timed on the first candle that reaches the moved stop, not the dip\'s lowest one (up to hours later)', 'Demo account money, hold times and open trades follow; R is unchanged', 'Exit at walks kept before are read once more when the Demo account opens'] },
       { v: '2026-12-04.221', pr: 134, title: 'Signals: real-life checks (open trades, BTC move 24h, Demo as trades happen)', pts: ['Filled and Total R show trades still open and alerts with no stop; coins with no Delta candles (ICP, CRV, AERO, ATOM) show as no price data, not no fill', 'BTC move reads BTC\'s last 24 hours, not since 05:30 IST, where every 1D alert read flat', 'Demo account plays trades as they happen: each sized from the cash on hand at its fill, margin held while open, a trade that does not fit is skipped; One at a time keeps the old way'] },
       { v: '2026-12-04.220', pr: 133, title: 'Best settings: all dates, bull / bear / sideways days', pts: ['The search always reads every date: picking 1 Month (or a day) no longer changes what it finds. The answer adds how the pick did in your Period', 'New: Bull, bear & sideways days. How the best mix and your settings did on each kind of BTC day, the settings that did best on each (with its own fair test and Use), and whether switching settings by the kind of day beat one setting', 'Cleaner data: alerts whose stop was already on the wrong side of the entry (13 trendline breaks) make no trade any more, and a Data line shows the dates, trades and why other alerts made none'] },

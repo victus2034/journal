@@ -95,7 +95,8 @@ BE_PCT = {"crypto": 0.0933, "nse": 0.120}
 NSE_TF = {"4h": "4H", "1d": "1D", "1w": "1W", "1M": "1M"}
 NSE_SINCE = "2026-09-01"
 FIB = {"L1": 0.34, "L2": 0.45, "L3": 0.55, "L4": 0.66}
-TOP_CAP = ["BTC", "ETH", "XRP", "BNB", "SOL", "DOGE", "ADA", "HYPE", "LINK", "AVAX"]  # lakky's market-cap order
+TOP_CAP = ["BTC", "ETH", "XRP", "BNB", "SOL", "TRX", "ZEC", "HYPE", "DOGE", "LINK", "XMR", "ADA", "NEAR", "BCH", "XLM",
+           "LTC", "AVAX", "SUI", "UNI", "BTW", "HBAR", "1000SHIB", "TAO", "QNT", "AAVE", "1000PEPE", "ENA", "ONDO", "VVV", "ASTER"]  # = SIG_TOP_CAP (4 Dec 2026)
 TOL = 2e-3
 
 
