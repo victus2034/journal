@@ -15401,7 +15401,7 @@
         + (!mvCache().c.length ? '<p id="' + hostId + 'MvLoad" class="text-[10px] text-slate-500 mt-2">' + (mvLoading ? 'Loading BTC 15m prices…' : (mvErr ? esc(mvErr) + ' ' : '') + '<button type="button" class="text-amber-300 hover:underline" onclick="mvFailedAt = 0; mvFetch().then(() => { const c = mktCtx[\'' + hostId + '\']; if (c && c.rerender) c.rerender(); else renderMarketCalendar(\'' + hostId + '\'); })">Show by BTC move at entry</button> (loads BTC\'s 15m prices, about 20 reads)') + '</p>' : '')
         + (mvOn ? '<div class="overflow-x-auto mt-3"><table id="' + hostId + 'Mv" class="w-full text-left text-[11px] font-mono">' + head('BTC move at entry') + '<tbody>'
           + mvShown.map(k => row(k, true)).join('') + '</tbody></table></div>'
-          + '<p class="text-[10px] text-slate-500 mt-1">BTC move = where BTC was when the alert fired or the trade opened, against its 05:30 IST open (last closed 15m candle): ' + MV_PCT + '%+ up or down is a move, else flat. With BTC = a long on a move up or a short on a move down. Click a row, or a BTC move button, to filter the tab.</p>' : '')
+          + '<p class="text-[10px] text-slate-500 mt-1">BTC move = how far BTC moved in the 24 hours before the alert fired or the trade opened (last closed 15m candle against the one 24 hours earlier): ' + MV_PCT + '%+ up or down is a move, else flat. With BTC = a long on a move up or a short on a move down. Click a row, or a BTC move button, to filter the tab.</p>' : '')
         + '</div>';
     }
     // Clicking a calendar day shows that day hour by hour below; clicking it again goes back.
@@ -15419,13 +15419,16 @@
     }
     const MKT_TONE = { bull: ["bg-emerald-950/40", "border-emerald-700/60", "text-emerald-400"], bear: ["bg-rose-950/40", "border-rose-700/60", "text-rose-400"], side: ["bg-slate-800/40", "border-slate-700", "text-slate-300"] };
     // BTC move at entry (lakky, 2026-11-21: "bullish and bearish when btc current price in 1.5% up or
-    // down and if not that sideways"). Where BTC stood when an alert fired or a trade opened, against
-    // its day's open (05:30 IST, Delta's daily candle): up 1.5% or more is a bullish move, down 1.5%
-    // or more bearish, else flat. The price is the close of the last 15m candle that had closed by
-    // then, so nothing after the entry is read. With BTC = a long on a bullish move or a short on a
-    // bearish one, Against BTC = the other way. Tested on 6,497 graded crypto alerts (1 Jan - 8 Nov
-    // 2026, R before fees): with +0.02R a trade (655), against -0.22R (742), flat -0.10R (78%); the
-    // split held in both halves of the year. The BTC day row (trend going in) stays as it is.
+    // down and if not that sideways"). How far BTC moved in the 24 hours before an alert fired or a trade
+    // opened: up 1.5% or more is a bullish move, down 1.5% or more bearish, else flat. The price is the
+    // close of the last 15m candle that had closed by then, against the one closed 24 hours earlier, so
+    // nothing after the entry is read. With BTC = a long on a bullish move or a short on a bearish one,
+    // Against BTC = the other way. Until v.221 it was against the day's 05:30 IST open (lakky's first
+    // rule), which reads ~0% in the first hours of a UTC day: the 4 Dec 2026 audit found 577 of 1,123
+    // CRYPTO 1D trendline alerts (most 1D breaks go out at the 05:30 close) all "flat", so the row could
+    // say nothing about 1D. Same alerts, 1 Jun - 4 Dec, Exit 1.5R: 24h with BTC +0.30R a trade (225),
+    // against -0.33R (220), flat -0.23R (429), in both the older 60% and the newest 40%; the day-open
+    // rule had 752 of 874 flat. The BTC day row (trend going in) stays as it is.
     const MV_PCT = 1.5, MV_KEY = "tapeAndTarget.btcMove15m", MV_STEP = 900, MV_PAGE = 1800;
     const MV_LABEL = { with: "With BTC", against: "Against BTC", flat: "BTC flat" };
     const MV_TONE = { with: MKT_TONE.bull, against: MKT_TONE.bear, flat: MKT_TONE.side };
@@ -15481,13 +15484,11 @@
       for (let j = i; j >= 0 && j > i - 4; j--) if (c.c[j] > 0) return c.c[j];
       return null;
     }
-    // { pct, bias } of BTC at ms against its day's open, or null with no candles for it.
+    // { pct, bias } of BTC's move over the 24 hours before ms, or null with no candles for it.
     function mvAt(ms) {
-      const p = mvPriceAt(ms);
-      if (!p) return null;
-      const b = mktCache().byDate[utcDay(ms)];
-      if (!b || !(b.o > 0)) return null;
-      const pct = (p - b.o) / b.o * 100;
+      const p = mvPriceAt(ms), q = mvPriceAt(ms - 864e5);
+      if (!p || !q) return null;
+      const pct = (p - q) / q * 100;
       return { pct, bias: pct >= MV_PCT ? "bull" : pct <= -MV_PCT ? "bear" : "side" };
     }
     // "with", "against" or "flat" for a long / short at ms; null with no BTC data.
@@ -15573,7 +15574,7 @@
       if (!bar) return;
       const mv = mvFilter();
       bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
-      bar.title = "Where BTC was when the alert fired or the trade opened, against its 05:30 IST open: up or down " + MV_PCT + "%+ is a move, else flat. With BTC = a long on a move up or a short on a move down.";
+      bar.title = "How far BTC moved in the 24 hours before the alert fired or the trade opened: up or down " + MV_PCT + "%+ is a move, else flat. With BTC = a long on a move up or a short on a move down.";
       bar.innerHTML = '';
       const noMv = !mvCache().c.length;
       [["", "All"], ["with", "With BTC"], ["against", "Against BTC"], ["flat", "BTC flat"]].forEach(([v, l]) => {
@@ -18205,7 +18206,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-04.221', pr: 134, title: 'Signals: open trades on the cards', pts: ['Filled now says how many are still open (no TP or SL yet) and how many have no stop under the SL you picked, beside no fill and waiting', 'Total R says it is closed trades only, and what the open ones stand at now (at the last price, fees counted)', 'Coins Delta does not list (ICP, CRV, AERO, ATOM) show as no price data, not as no fill'] },
+      { v: '2026-12-04.221', pr: 134, title: 'Signals: open trades on the cards, BTC move over 24h', pts: ['Filled now says how many are still open (no TP or SL yet) and how many have no stop under the SL you picked, beside no fill and waiting', 'Total R says it is closed trades only, and what the open ones stand at now (at the last price, fees counted)', 'Coins Delta does not list (ICP, CRV, AERO, ATOM) show as no price data, not as no fill', 'BTC move now reads BTC\'s last 24 hours, not since 05:30 IST: half of all 1D alerts go out at 05:30, so they all read flat'] },
       { v: '2026-12-04.220', pr: 133, title: 'Best settings: all dates, bull / bear / sideways days', pts: ['The search always reads every date: picking 1 Month (or a day) no longer changes what it finds. The answer adds how the pick did in your Period', 'New: Bull, bear & sideways days. How the best mix and your settings did on each kind of BTC day, the settings that did best on each (with its own fair test and Use), and whether switching settings by the kind of day beat one setting', 'Cleaner data: alerts whose stop was already on the wrong side of the entry (13 trendline breaks) make no trade any more, and a Data line shows the dates, trades and why other alerts made none'] },
       { v: '2026-12-03.219', pr: 132, title: 'Best settings: what changes and what stays', pts: ['Each setting is one row with what you have now and 🔒 Stays or ↻ May change (tap to switch), with "Stays as now" and "May change" in words on top', 'Channel, Market and Type stay by default, so a 1D search stays on 1D and keeps all trendline types (it used to move to all channels or pick one type)', 'The answer says what stayed as you have it'] },
       { v: '2026-12-03.218', pr: 131, title: 'BTC day: With trend / Against trend, crypto only', pts: ['BTC day has two more options: With trend (a long on a Bullish day or a short on a Bearish day) and Against trend. On real crypto alerts since 1 Jun, with the trend did +0.10 to +0.21R a trade better than the rest in every view', 'BTC day and BTC move are crypto only now: Indian alerts are left out while one is picked, and the rows hide with the Indian market (BTC made no sense there)', 'Also in Market days, Results by (BTC day trend), What to cut and Best settings'] },

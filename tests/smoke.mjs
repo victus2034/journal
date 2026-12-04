@@ -8585,8 +8585,9 @@ async function btcMoveRun(seed) {
   const days = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/btc-1d-delta-2026.json'), 'utf8')).days;
   const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/btc-15m-delta-2026-09.json'), 'utf8'));
   const open = {}; days.forEach(([d, o]) => { open[d] = o; });
-  // The rule, written again here: the close of the candle that closed by then, against the UTC day's open.
-  const ref = ms => { const i = Math.floor((ms / 1000 - fx.t0) / 900) - 1, p = fx.c[i], o = open[new Date(ms).toISOString().slice(0, 10)]; const pct = (p - o) / o * 100; return { pct, bias: pct >= 1.5 ? 'bull' : pct <= -1.5 ? 'bear' : 'side' }; };
+  // The rule, written again here (v.221): the close of the candle that closed by then, against the one closed 24 hours
+  // earlier (96 candles back). Until v.221 it was against the UTC day's open, blind in the first hours of a day.
+  const ref = ms => { const i = Math.floor((ms / 1000 - fx.t0) / 900) - 1, p = fx.c[i], o = fx.c[i - 96]; const pct = (p - o) / o * 100; return { pct, bias: pct >= 1.5 ? 'bull' : pct <= -1.5 ? 'bear' : 'side' }; };
   const seeded = JSON.parse(JSON.stringify(seed));
   const byDate = {}; days.forEach(([d, o, h, l, c]) => { byDate[d] = { o, c, h, l, pct: +((c - o) / o * 100).toFixed(2) }; });
   seeded.mktCandles = { symbol: 'BTCUSD', byDate, fetchedAt: Date.now() };
@@ -8607,27 +8608,28 @@ async function btcMoveRun(seed) {
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   try {
     await page.goto(base, { waitUntil: 'load' });
-    // Every 15 minutes of 16-20 Sep = the rule worked out here.
-    const times = []; for (let k = 1; k < fx.c.length; k++) times.push((fx.t0 + k * 900) * 1000 + 7 * 60000);
+    // Every 15 minutes of 17-20 Sep (each with 24 hours of candles before it) = the rule worked out here.
+    const times = []; for (let k = 97; k < fx.c.length; k++) times.push((fx.t0 + k * 900) * 1000 + 7 * 60000);
     const got = await page.evaluate(ts => ts.map(ms => { const m = mvAt(ms); return m ? [m.bias, m.pct] : null; }), times);
     const off = times.filter((ms, k) => { const r = ref(ms); return !got[k] || got[k][0] !== r.bias || Math.abs(got[k][1] - r.pct) > 1e-9; });
     const bulls = got.filter(g => g && g[0] === 'bull').length;
-    check(!off.length && bulls > 20, 'every 15 min of 16-20 Sep = the rule (' + times.length + ' times, ' + bulls + ' up): off ' + off.slice(0, 3).map(ms => new Date(ms).toISOString()).join(', '));
-    // By hand: 18 Sep 15:00 IST reads the 09:15-09:30 UTC close 78131 on the 76385.9 open = +2.285%.
+    check(!off.length && bulls > 20, 'every 15 min of 17-20 Sep = the rule (' + times.length + ' times, ' + bulls + ' up): off ' + off.slice(0, 3).map(ms => new Date(ms).toISOString()).join(', '));
+    // By hand: 18 Sep 15:00 IST reads the 09:15-09:30 UTC close 78131 on 17 Sep's 76656 = +1.924%.
     const h = await page.evaluate(() => { const m = mvAt(Date.parse('2026-09-18T15:00:00+05:30')); return [m.bias, +m.pct.toFixed(3)]; });
-    check(JSON.stringify(h) === '["bull",2.285]', '18 Sep 15:00 = +2.285% by hand: ' + JSON.stringify(h));
-    // The day starts at 05:30 IST: 05:00 on the 19th is still the 18th's run-up, 05:35 is flat on the new open.
-    const edge = await page.evaluate(() => [mvAt(Date.parse('2026-09-19T05:00:00+05:30')).bias, mvAt(Date.parse('2026-09-19T05:35:00+05:30')).bias, mvAt(Date.parse('2026-09-18T10:00:00+05:30')).bias]);
-    check(JSON.stringify(edge) === '["bull","side","side"]', '05:00 on the 19th = the 18th (up), 05:35 = flat, 18 Sep 10:00 +1.13% flat: ' + JSON.stringify(edge));
+    check(JSON.stringify(h) === '["bull",1.924]', '18 Sep 15:00 = +1.924% by hand: ' + JSON.stringify(h));
+    // The 05:30 IST day start no longer resets it: 05:00 and 05:35 on the 19th are both the run-up (+5.89%, +5.86%; the
+    // old rule read 05:35 as flat on the new open), 18 Sep 10:00 is +1.40%, flat. 16 Sep has no day before it: no data.
+    const edge = await page.evaluate(() => [mvAt(Date.parse('2026-09-19T05:00:00+05:30')).bias, mvAt(Date.parse('2026-09-19T05:35:00+05:30')).bias, mvAt(Date.parse('2026-09-18T10:00:00+05:30')).bias, mvAt(Date.parse('2026-09-16T12:00:00+05:30'))]);
+    check(JSON.stringify(edge) === '["bull","bull","side",null]', '05:00 and 05:35 on the 19th up, 18 Sep 10:00 +1.40% flat, 16 Sep none: ' + JSON.stringify(edge));
     // No hindsight: candles after the entry do not change it.
     const hs = await page.evaluate(() => {
       const ms = Date.parse('2026-09-18T15:00:00+05:30'), c = mvCache(), i = Math.floor((ms / 1000 - c.t0) / 900), keep = c.c.slice();
       const before = mvAt(ms).pct; for (let j = i; j < c.c.length; j++) c.c[j] = 1; const after = mvAt(ms).pct; c.c = keep; return before === after;
     });
     check(hs, 'candles after the entry change nothing');
-    // The 1.5% line both ways (17 Sep open 76174.5).
+    // The 1.5% line both ways (17 Sep 12:00 IST against 16 Sep 12:00: 75893.5).
     const line = await page.evaluate(() => {
-      const c = mvCache(), keep = c.c.slice(), ms = Date.parse('2026-09-17T12:00:00+05:30'), i = Math.floor((ms / 1000 - c.t0) / 900) - 1, o = 76174.5;
+      const c = mvCache(), keep = c.c.slice(), ms = Date.parse('2026-09-17T12:00:00+05:30'), i = Math.floor((ms / 1000 - c.t0) / 900) - 1, o = 75893.5;
       const at = p => { c.c[i] = p; return mvAt(ms).bias; };
       const out = [at(o * 1.0151), at(o * 1.0149), at(o * 0.9851), at(o * 0.9849)];
       c.c = keep; return out;
@@ -8650,12 +8652,14 @@ async function btcMoveRun(seed) {
     await page.waitForSelector('#mktCalSignalsMv');
     const tab = await page.evaluate(() => ({ btns: [...document.querySelectorAll('#sigMvBar [data-mv]')].map(b => b.childNodes[0].textContent + ((b.querySelector('span') || {}).textContent || '')).join('|'),
       rows: [...document.querySelectorAll('#mktCalSignalsMv tbody tr')].map(tr => tr.getAttribute('data-mvrow') + ' ' + tr.children[1].innerText.replace(/\s+/g, ' ').trim()) }));
-    check(tab.btns === 'All5|With BTC1|Against BTC2|BTC flat2', 'Signals row, with what each keeps (= the table below): ' + tab.btns);
-    check(JSON.stringify(tab.rows.slice(0, 3)) === JSON.stringify(['with 1 · 100% won', 'against 2 · 0% won', 'flat 2 · 100% won']), 'Market days table by BTC move (sample trades of other months: No BTC data): ' + JSON.stringify(tab.rows));
+    // a 18 Sep 15:00 long +1.92% (with), b 18 Sep 18:00 short +1.31% (flat), c 17 Sep 12:00 long +0.70% (flat),
+    // d 19 Sep 05:00 short +5.89% (against), e 20 Sep 12:00 short -0.63% (flat).
+    check(tab.btns === 'All5|With BTC1|Against BTC1|BTC flat3', 'Signals row, with what each keeps (= the table below): ' + tab.btns);
+    check(JSON.stringify(tab.rows.slice(0, 3)) === JSON.stringify(['with 1 · 100% won', 'against 1 · 0% won', 'flat 3 · 67% won']), 'Market days table by BTC move (sample trades of other months: No BTC data): ' + JSON.stringify(tab.rows));
     await page.evaluate(() => setMvFilter('mktCalSignals', 'against'));
     const f = await page.evaluate(() => ({ kept: (sigView && sigView.pairs || []).map(p => p.signal.id).sort().join(','), hint: document.getElementById('sigWhichSum').innerText, dot: document.querySelector('#view-signals .sig-row[data-k="btcmv"]').classList.contains('chg'), on: (document.querySelector('#sigMvBar [data-mv="against"]') || {}).className }));
-    check(f.kept === 'b,d' && /Against BTC at entry/.test(f.hint) && f.dot && /rose/.test(f.on), 'Against BTC keeps the two shorts into the run-up: ' + JSON.stringify(f));
-    // Both BTC rows at once: BTC flat (c, e) on a Bullish day (20 Sep; 17 Sep was Sideways) keeps only e.
+    check(f.kept === 'd' && /Against BTC at entry/.test(f.hint) && f.dot && /rose/.test(f.on), 'Against BTC keeps the short into the run-up: ' + JSON.stringify(f));
+    // Both BTC rows at once: BTC flat (b, c, e) on a Bullish day (20 Sep; 17 and 18 Sep were Sideways) keeps only e.
     await page.evaluate(() => { setMvFilter('mktCalSignals', 'flat'); setMktFilter('mktCalSignals', 'bull'); });
     const both = await page.evaluate(() => (sigView && sigView.pairs || []).map(p => p.signal.id).sort().join(','));
     check(both === 'e', 'BTC day Bullish + BTC move flat: ' + both);
@@ -8663,7 +8667,7 @@ async function btcMoveRun(seed) {
     const rs = await page.evaluate(() => [state.ui.mvFilter, state.ui.mktFilter, (sigView.pairs || []).length]);
     check(JSON.stringify(rs) === '["","",5]', 'Reset clears both rows: ' + JSON.stringify(rs));
     const split = await page.evaluate(() => { const d = BT_DIMS.find(x => x.k === 'btcmv'); return state.signals.map(g => d.fn(g)).join(','); });
-    check(split === 'With BTC,Against BTC,BTC flat,Against BTC,BTC flat', 'Results by BTC move: ' + split);
+    check(split === 'With BTC,BTC flat,BTC flat,Against BTC,BTC flat', 'Results by BTC move: ' + split);
     check(await page.evaluate(() => BS_DIMS.some(d => d.id === 'btcmv') && BS_KEYS.includes('mvFilter')), 'Best settings can try it');
     // Analysis has the row too and filters your trades.
     const an = await page.evaluate(() => {
@@ -8695,7 +8699,7 @@ async function btcMoveRun(seed) {
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
   if (errs.length) failures.push('BTC move:\n     ' + errs.join('\n     '));
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'BTC move: ±1.5% from the 05:30 open at entry (15m, no hindsight), With / Against / flat in Signals, Analysis, Market days, Results by');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'BTC move: ±1.5% over the 24h before entry (15m, no hindsight), With / Against / flat in Signals, Analysis, Market days, Results by');
 }
 
 // lakky (21 Nov): "make the wallet balance main". The wallet is the balance; Delta's own deposits and
