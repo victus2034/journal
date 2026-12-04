@@ -3617,6 +3617,24 @@ async function demoDeepRun(seed) {
     check(JSON.stringify(p.lab) === '["","","","SL","BE","Trail +1.5R"]', 'an R label is not said twice: ' + JSON.stringify(p.lab));
     check(JSON.stringify(p.ax) === '[80,90,100,110]' && p.flat >= 2, 'axis in round steps: ' + JSON.stringify(p));
 
+    // ---- As they happen (v.221): sized from the cash on hand at the fill, booked at the close, margin held while open ----
+    // $100, 10% risk, your 2x cap, any size. A (fill 0, close 100, +1R, 10% stop): $10 risk, $100 position, $50 margin.
+    // B (10-50, -1R): fits beside A ($100 margin of $100). C (20-200, 5% stop, +2R): $200 position, $100 margin: no room.
+    // D (60, after B closed: $90 cash, A's $50 held): $9 risk, $90 position, $45 margin: no room. E (150, after A closed
+    // at $100): +$10 -> $110. Booked B, A, E. One at a time the same rows give $143.748 (each sized on results not known yet).
+    const tm = await page.evaluate(() => {
+      const row = (ft, xt, r, slp) => ({ r, slp, fee: 0, spec: null, ft, xt });
+      const rows = [row(0, 100, 1, 10), row(10, 50, -1, 10), row(20, 200, 2, 5), row(60, 300, 1, 10), row(150, 160, 1, 10)];
+      const cfg = { start: 100, mode: 'pct', pct: 10, lev: 2, real: false, timing: 'real' };
+      const a = demoRun(rows, cfg), b = demoRun(rows, Object.assign({}, cfg, { timing: 'seq' })), d = a.skips.find(k => k.i === 3);
+      return { end: +a.end.toFixed(6), order: a.trades.map(t => t.i).join(','), bals: a.trades.map(t => +t.bal.toFixed(6)).join(','), skips: a.skips.map(k => k.i + ':' + k.why).join(','),
+        d: d && [d.before, d.used, d.nOpen], open: a.maxOpen, timed: a.timed, seq: +b.end.toFixed(6), seqTimed: b.timed, dd: +a.maxDD.toFixed(6),
+        none: demoRun([row(0, 100, 1, 10), { r: 1, slp: 10, fee: 0, spec: null }], cfg).timed };
+    });
+    check(tm.end === 110 && tm.order === '1,0,4' && tm.bals === '90,100,110' && tm.skips === '2:margin,3:margin' && JSON.stringify(tm.d) === '[90,50,1]' && tm.open === 2 && tm.timed && tm.dd === 10,
+      'as they happen, by hand: ' + JSON.stringify(tm));
+    check(tm.seq === 143.748 && tm.seqTimed === false && tm.none === false, 'one at a time = $143.748, and a row with no times plays one at a time: ' + JSON.stringify(tm));
+
     // ---- The Demo account in scanner mode: 9 alerts by hand ----
     await page.evaluate(() => {
       const L = [['2026-10-05', '10:00', 'BTCUSD', 2, 120], ['2026-10-05', '14:00', 'ETHUSD', -1, 60], ['2026-10-06', '09:00', 'XRPUSD', 1, 300], ['2026-10-07', '11:00', 'DOGEUSD', -1, 30], ['2026-10-08', '12:00', 'BNBUSD', 2, 600],
@@ -3629,7 +3647,7 @@ async function demoDeepRun(seed) {
       switchTab('signals'); renderAll(); setSigSec('demo');
     });
     await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/.test(document.getElementById('sigDemoOut').innerText));
-    const f = await page.evaluate(() => ({ avg: btHeld(336), med: btHeld(90), w1: btHeld(222), w2: btHeld(525), t3: btHeld(480), t5: btHeld(Math.round((120 + 60 + 300 + 1440 + 600 + 90) / 6)), d5: fmtDay('2026-10-05'), d15: fmtDay('2026-10-15') }));
+    const f = await page.evaluate(() => ({ avg: btHeld(336), med: btHeld(90), w1: btHeld(222), w2: btHeld(525), t3: btHeld(480), t5: btHeld(Math.round((120 + 60 + 300 + 1440 + 600 + 90) / 6)), d5: fmtDay('2026-10-05'), d15: fmtDay('2026-10-15'), d16: fmtDay('2026-10-16') }));
     const hold = await text('#sigDemoStats [data-demo="hold"]');
     check(hold === 'Avg hold ' + f.avg + ' median ' + f.med + ' · 8 of 9 timed', 'Avg hold card (2685 / 8 = 336m, median 90m): ' + hold);
     check((await text('#sigDemoStats [data-demo="end"]')) === 'Final balance $104.00 from $100.00 · peak $104.00', 'final balance card: ' + (await text('#sigDemoStats [data-demo="end"]')));
@@ -3638,7 +3656,8 @@ async function demoDeepRun(seed) {
       dd: document.querySelector('#sigDemoChart .dc-ddlab').textContent, y2: [...document.querySelectorAll('#sigDemoChart .dc-y2 span')].map(s => s.textContent), start: document.querySelector('#sigDemoChart .dc-startlab').textContent,
       pts: document.querySelector('#sigDemoPlot polyline').getAttribute('points').split(' ').length }));
     check(JSON.stringify(c.y) === '["$100","$101","$102","$103","$104"]' && c.start === 'start $100', 'price axis $100-$104 and the start line: ' + JSON.stringify(c));
-    check(c.x.length === 4 && c.x[0] === f.d5 && c.x[3] === f.d15 && c.pts === 10, 'dates from the first trade to the last (a day once), a point per trade and the start: ' + JSON.stringify(c));
+    // As they happen (v.221) a point is the day its trade closed: the last, ETH 15 Oct 20:10 held 24h, closed on the 16th.
+    check(c.x.length === 4 && c.x[0] === f.d5 && c.x[3] === f.d16 && c.pts === 10, 'dates from the first trade to the last close (a day once), a point per trade and the start: ' + JSON.stringify(c));
     check(c.dd === 'Drawdown from the last high · max -0.98%' && c.y2[1] === '-1.0%', 'drawdown 1 from 102 = -0.98%: ' + JSON.stringify(c));
     await page.$eval('#sigDemoPlot', el => el.scrollIntoView({ block: 'center' }));
     const b = await page.$eval('#sigDemoPlot', el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
