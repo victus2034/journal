@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-04.220">
+  <meta name="app-version" content="2026-12-04.221">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -9870,7 +9870,9 @@
     function tgtFilled(pair) {
       if (sigTgt() && tgtBase(pair)) {
         const w = tgtPath(pair.signal);
-        if (w) return w.none ? (w.wait ? null : false) : true;
+        // No candles at all (ICP, CRV, AERO, ATOM: not on Delta) is no price data, not "no fill" (4 Dec 2026 audit:
+        // they sat under "no fill" on the Filled card): the scanner's own fill stands, as in the retest.
+        if (w && !tgtNoData(w)) return w.none ? (w.wait ? null : false) : true;
       }
       return pair.signal.filled === true ? true : pair.signal.filled === false ? false : null;
     }
@@ -10528,15 +10530,16 @@
     // a fixed stop. px = partial exits ({ q, at, unit, beQ }; sigPart): q of the position
     // booked at +at (no slippage, a limit), beQ booked at mv's trigger, on the first
     // point that reaches them after the stop check; every exit after that is for the
-    // rest only. Fees stay one round trip on the whole position.
-    function tgtScore(sig, w, tg, noFee, mv, tr, px) {
+    // rest only. Fees stay one round trip on the whole position. mark: a trade still open is
+    // priced at the walk's last close ("Open", fees counted) instead of null (sigOpenNow).
+    function tgtScore(sig, w, tg, noFee, mv, tr, px, mark) {
       // Early entry: the plan is scored at the alert's own entry (before fees), then counted
       // on the real trade, from the fill (adv % of entry nearer the stop) to the stop:
       // R' = (R x risk - adv) / (risk + adv), with the fee on the fill's own stop %.
       if (sig.eePct && sig.eeBase > 0) {
         const e = sig.eeBase, s = sig.side === "short" ? -1 : 1, rp = Math.abs(e - sig.stop) / e * 100, adv = s * (signalEntry(sig) - e) / e * 100, fp = slPct(sig);
         if (!(rp > 0) || !(fp > 0)) return null;
-        const o = tgtScore({ entry: e, stop: sig.stop, side: sig.side, market: sig.market }, w, tg, true, mv, tr, px);
+        const o = tgtScore({ entry: e, stop: sig.stop, side: sig.side, market: sig.market }, w, tg, true, mv, tr, px, mark);
         return o ? Object.assign({}, o, { r: (o.r * rp - adv) / (rp + adv) - (noFee ? 0 : sigFeePct(sig) / fp) }) : null;
       }
       const entry = signalEntry(sig), riskPct = slPct(sig);
@@ -10587,7 +10590,7 @@
         }
         if (stop != null) {
           if (w.ta != null && w.ta <= stop + eps) return exit(stop, why, timed ? (w.tta != null ? w.tta : te) : null);
-          return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : null;
+          return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : mark ? res(w.e * 100 / riskPct, "Open", null) : null;
         }
       }
       if (w.m >= d - 1e-12) {
@@ -10599,7 +10602,7 @@
         return res(tR, "Target", t);
       }
       if (w.sl) return res(-1 - (sig.stop / entry) * TGT_SLIP_PCT / riskPct, "SL", timed ? te : null);
-      return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : null;
+      return w.done ? res(w.e * 100 / riskPct, "Time exit", timed ? te : null) : mark ? res(w.e * 100 / riskPct, "Open", null) : null;
     }
     // The candle summaries live in IndexedDB beside the alerts (weekly audit, 2026-11-08):
     // one per alert and hold, they grow past a megabyte, and in localStorage they would
@@ -10942,6 +10945,28 @@
     function tgtNoneEarly(sig) { return tgtAlertMs(sig) + TGT_BARS * tfMinutes(sig.timeframe) * 60000 > Date.now(); }
     function tgtRetry() { Object.keys(tgtTried).forEach(k => delete tgtTried[k]); Object.keys(slcTried).forEach(k => delete slcTried[k]); tgtFail = 0; slcFail = 0; renderSignalsTable(); }
     // One line on what the target covers, for the strip and the compare card.
+    // Filled alerts with no result yet (lakky, 2026-12-04: "logical means real life results"). The strip's
+    // totals are closed trades only, and "Filled 54 · 0 no fill · 1 waiting" hid that 12 of those 54 were still
+    // open and 5 had no stop under the SL picked (Wick or body 0.5%: no candle that far, so no trade).
+    // n = still open, r = their R if closed at the last price read (fees counted; Exit at only: the scanner's
+    // own open trades have no price here), priced = how many of n that is; noStop = filled, but no stop this way;
+    // none = Scanner exit: filled, but the scanner gave no R (still open, or closed by its time limit); noData = no
+    // candles to replay it on (a coin Delta doesn't list).
+    function sigOpenNow(pairs) {
+      const tg = sigTgt(), nf = sigNoFee(), mv = sigStopMove(), tr = sigTrail(), px = sigPart();
+      const out = { n: 0, r: 0, priced: 0, noStop: 0, none: 0, noData: 0 };
+      pairs.forEach(pr => {
+        if (outcomeOf(pr) || tgtFilled(pr) !== true) return;
+        if (pr.signal.slNone) { out.noStop++; return; }
+        if (!tg) { out.none++; return; }
+        const w = tgtPath(pr.signal);
+        if (tgtNoData(w)) { out.noData++; return; }
+        out.n++;
+        const o = w && !w.none ? tgtScore(pr.signal, w, tg, nf, mv, tr, px, true) : null;
+        if (o && isFinite(o.r)) { out.r += o.r; out.priced++; }
+      });
+      return out;
+    }
     function tgtCoverNote(pairs) {
       const graded = pairs.filter(pr => tgtBase(pr));
       const need = !!(sigStopRule() || sigTrailRule() || sigPartRule());
@@ -12620,7 +12645,7 @@
     const DEMO_BROKERS = [{ k: "delta", label: "Delta", mk: 0.02, tk: 0.05 }, { k: "coindcx", label: "CoinDCX", mk: 0.02, tk: 0.05 }];
     const DEMO_ORDERS = [{ k: "lm", label: "Limit in, market out", legs: ["mk", "tk"] }, { k: "mm", label: "Market in and out", legs: ["tk", "tk"] }, { k: "ll", label: "Limit in and out", legs: ["mk", "mk"] }];
     const DEMO_GST = 18, DEMO_NSE_FEE = 0.1063;
-    const DEMO_DEF = { start: 100, cur: "USD", mode: "pct", pct: 1, fixed: 1, lev: 0, broker: "delta", orders: "lm", mk_delta: 0.02, tk_delta: 0.05, mk_coindcx: 0.02, tk_coindcx: 0.05, real: true, minStop: 0.1, lot1: "skip", lot1Cap: 2, wd: false, wdAt: 200, wdMode: "start", wdFixed: 50, wdPct: 50 };
+    const DEMO_DEF = { start: 100, cur: "USD", mode: "pct", pct: 1, fixed: 1, lev: 0, broker: "delta", orders: "lm", mk_delta: 0.02, tk_delta: 0.05, mk_coindcx: 0.02, tk_coindcx: 0.05, real: true, minStop: 0.1, lot1: "skip", lot1Cap: 2, wd: false, wdAt: 200, wdMode: "start", wdFixed: 50, wdPct: 50, timing: "real" };
     // Withdrawals (lakky, 2026-11-29: "add withdrawal amount set after specific amount hit
     // withdrawal some amount and then start again"): after every trade that leaves the
     // balance at or above the target, take out the profit above the start (back to the
@@ -12745,7 +12770,7 @@
       }
       // The round trip at the broker's rates, also worked out with fees off for the "with fees" line.
       const feePct = feeOk ? demoFeePct(mk, tk, orders) : null;
-      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, wd, wdErr, err, warn };
+      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, wd, wdErr, err, warn, timing: d.timing === "seq" ? "seq" : "real" };
     }
     // rows: [{ r, slp, fee, spec }] in time order: r = the result in R before fees, slp =
     // stop distance in %, fee = the round trip in R (fee % ÷ stop %, 0 = none), spec = how
@@ -12761,18 +12786,21 @@
       let bal = cfg.start, peak = cfg.start, top = cfg.start, low = cfg.start, maxDD = 0, maxDDPct = 0, maxLev = 0, capped = 0, capCoin = 0, blownAt = null, tooBig = false, fees = 0, rounded = 0, ones = 0, oneMax = 0, wdSum = 0;
       const trades = [], skips = [], wds = [], tiny = 1e-9, W = cfg.wd && cfg.wd.at > 0 ? cfg.wd : null;
       const P = Object.assign({ venue: true, stop: true, lev: true, lots: true }, cfg.parts || {});
-      for (let i = 0; i < rows.length; i++) {
-        const x = rows[i], before = bal, sp = cfg.real ? x.spec || null : null;
+      // How one trade is placed on the balance it is sized from: an order, or null with the skip recorded. Its counters
+      // (capped, 1-contract, rounded) go in only once it is placed (commit), so a trade the margin turns away adds none.
+      const place = (i, x, bal) => {
+        const before = bal, sp = cfg.real ? x.spec || null : null;
         const want = cfg.mode === "fixed" ? Math.min(cfg.fixed, bal) : bal * cfg.pct / 100;
-        let risk = want, lev = null, cap = "", pos = null, units = null, one = false;
+        let risk = want, lev = null, cap = "", pos = null, units = null, one = false, capX = Infinity, round = false;
         if (x.slp > 0) {
           if (cfg.real) {
             const why = !x.spec ? (P.venue ? "venue" : "") : !P.stop ? "" : x.slp < (cfg.minStop || 0) - tiny ? "tight" : sp.tickPct > 0 && x.slp < DEMO_MIN_TICKS * sp.tickPct - tiny ? "ticks" : "";
-            if (why) { skips.push({ i, x, why, before, want }); continue; }
+            if (why) { skips.push({ i, x, why, before, want }); return null; }
           }
           // The position is risk ÷ stop distance; as a multiple of the balance, the leverage it needs.
           pos = want / (x.slp / 100);
-          const coinCap = sp && P.lev && sp.maxLev > 0 ? sp.maxLev : Infinity, youCap = cfg.lev > 0 ? cfg.lev : Infinity, capX = Math.min(coinCap, youCap);
+          const coinCap = sp && P.lev && sp.maxLev > 0 ? sp.maxLev : Infinity, youCap = cfg.lev > 0 ? cfg.lev : Infinity;
+          capX = Math.min(coinCap, youCap);
           if (pos > bal * capX * (1 + tiny)) { pos = bal * capX; cap = coinCap < youCap ? "coin" : "you"; }
           if (sp && P.lots) {
             // Order size: the most whole steps the risk allows, rounded down ("skip": none fit =
@@ -12781,31 +12809,39 @@
             const minPos = Math.ceil(sp.min / sp.step - tiny) * sp.step, n = Math.floor(pos / sp.step + tiny);
             const levOk = minPos <= bal * capX * (1 + tiny), need = minPos * x.slp / 100;
             if (cfg.lot1 === "always") {
-              if (!levOk) { skips.push({ i, x, why: "lot", before, want, minPos, need, over: capX }); continue; }
-              pos = minPos; cap = ""; one = true; ones++; oneMax = Math.max(oneMax, minPos * x.slp / bal);
+              if (!levOk) { skips.push({ i, x, why: "lot", before, want, minPos, need, over: capX }); return null; }
+              pos = minPos; cap = ""; one = true;
             } else if (n * sp.step < minPos - tiny * minPos) {
               const capR = cfg.lot1Cap > 0 ? cfg.lot1Cap : Infinity;
-              if (cfg.lot1 === "one" && levOk && need <= want * capR * (1 + tiny)) { pos = minPos; one = true; ones++; oneMax = Math.max(oneMax, minPos * x.slp / bal); }
-              else { skips.push({ i, x, why: cfg.lot1 === "one" && levOk ? "big" : "lot", before, want, minPos, need, over: levOk ? 0 : capX, capR: cfg.lot1 === "one" ? cfg.lot1Cap : 0 }); continue; }
+              if (cfg.lot1 === "one" && levOk && need <= want * capR * (1 + tiny)) { pos = minPos; one = true; }
+              else { skips.push({ i, x, why: cfg.lot1 === "one" && levOk ? "big" : "lot", before, want, minPos, need, over: levOk ? 0 : capX, capR: cfg.lot1 === "one" ? cfg.lot1Cap : 0 }); return null; }
             } else {
-              if (n * sp.step < pos * (1 - 1e-6)) rounded++;
+              round = n * sp.step < pos * (1 - 1e-6);
               pos = n * sp.step;
             }
             units = Math.round(pos / sp.step) * sp.qty;
           }
           risk = pos * x.slp / 100; lev = pos / bal;
-          if (cap) { capped++; if (cap === "coin") capCoin++; }
-          maxLev = Math.max(maxLev, lev);
         }
+        return { i, x, before, want, risk, pos, units, lev, cap, one, round, capX };
+      };
+      const commit = o => {
+        if (o.one) { ones++; oneMax = Math.max(oneMax, o.pos * o.x.slp / o.before); }
+        if (o.round) rounded++;
+        if (o.cap) { capped++; if (o.cap === "coin") capCoin++; }
+        if (o.lev != null) maxLev = Math.max(maxLev, o.lev);
+      };
+      // Books a placed trade's result on the balance; true = stop (blown, or too big to count).
+      const book = o => {
         // The fee is the position × the fee %, i.e. risk × fee in R; it comes off the result.
-        const fee = risk * (x.fee || 0);
-        let pnl = risk * x.r - fee;
+        const x = o.x, fee = o.risk * (x.fee || 0);
+        let pnl = o.risk * x.r - fee;
         if (bal + pnl < 0) pnl = -bal; // an account loses what it holds, no more
         bal += pnl; fees += fee;
         peak = Math.max(peak, bal); top = Math.max(top, bal); low = Math.min(low, bal);
         if (peak - bal > maxDD) maxDD = peak - bal;
         if (peak > 0) maxDDPct = Math.max(maxDDPct, (peak - bal) / peak * 100);
-        const t = { i, x, before, want, risk, pos, units, fee, pnl, bal, lev, cap, one, wd: 0, after: bal };
+        const t = { i: o.i, x, before: o.before, want: o.want, risk: o.risk, pos: o.pos, units: o.units, fee, pnl, bal, lev: o.lev, cap: o.cap, one: o.one, wd: 0, after: bal, open: o.open || 0, xt: o.xt };
         trades.push(t);
         if (W && bal >= W.at * (1 - tiny)) {
           const w = W.mode === "start" ? bal - cfg.start : W.mode === "pct" ? bal * W.amt / 100 : Math.min(W.amt, bal);
@@ -12816,14 +12852,51 @@
             wds.push({ t, n: wds.length + 1, from, amt: w, left: bal, sum: wdSum });
           }
         }
-        if (bal <= cfg.start * 1e-6) { bal = Math.max(0, bal); blownAt = i; break; }
-        if (bal > 1e15) { tooBig = true; break; }
+        if (bal <= cfg.start * 1e-6) { bal = Math.max(0, bal); blownAt = o.i; return true; }
+        if (bal > 1e15) { tooBig = true; return true; }
+        return false;
+      };
+      // As they happen (v.221, lakky's 2026-12-04 audit pick "Fix both"): a trade is sized from the cash on hand
+      // when it fills and booked when it closes, and its margin (position ÷ the leverage cap) is held while it is
+      // open: one that does not fit beside the open ones is skipped ("margin"). Until v.221 (and with timing "seq")
+      // every trade was sized after the one before had closed, but 13-40 are open at once on a 1D channel, so a
+      // winning run compounded before its results were known: CRYPTO 1D trendlines with trend, 2% risk, $100 ->
+      // $238 that way, $179 as they happen (4 Dec snapshot, Real orders off). Rows need ft / xt (fill / close, ms; demoRowOf).
+      let maxOpen = 0, marginSkips = 0;
+      const timed = cfg.timing !== "seq" && rows.length > 0 && rows.every(x => isFinite(x.ft) && isFinite(x.xt));
+      if (!timed) {
+        for (let i = 0; i < rows.length; i++) {
+          const o = place(i, rows[i], bal);
+          if (!o) continue;
+          commit(o);
+          if (book(o)) break;
+        }
+      } else {
+        const order = rows.map((x, i) => ({ i, x, ft: x.ft, xt: Math.max(x.ft, x.xt) })).sort((a, b) => a.ft - b.ft || a.i - b.i);
+        const open = [];
+        let used = 0, stop = false;
+        // A trade closed by the time the next one fills is booked first (same moment: the close first).
+        const closeTo = t => { while (open.length && open[0].xt <= t) { const o = open.shift(); used -= o.m; if (book(o)) return true; } return false; };
+        for (const e of order) {
+          if ((stop = closeTo(e.ft))) break;
+          const o = place(e.i, e.x, bal);
+          if (!o) continue;
+          o.m = o.pos != null && o.capX < Infinity ? o.pos / o.capX : 0;
+          if (o.m > 0 && used + o.m > bal * (1 + tiny)) { skips.push({ i: e.i, x: e.x, why: "margin", before: bal, want: o.want, used, nOpen: open.length }); marginSkips++; continue; }
+          commit(o);
+          o.xt = e.xt; o.open = open.length; used += o.m;
+          let k = open.length; while (k > 0 && (open[k - 1].xt > o.xt || (open[k - 1].xt === o.xt && open[k - 1].i > o.i))) k--;
+          open.splice(k, 0, o);
+          maxOpen = Math.max(maxOpen, open.length);
+        }
+        if (!stop) closeTo(Infinity);
       }
       const pick = f => trades.length ? trades.reduce((b, t) => f(t, b) ? t : b) : null;
       const why = {}; skips.forEach(k => { why[k.why] = (why[k.why] || 0) + 1; });
       // total = the balance plus what was taken out; Return counts both.
       return {
         trades, skips, why, end: bal, wd: wdSum, wds, total: bal + wdSum, ret: (bal + wdSum - cfg.start) / cfg.start * 100, peak: top, low, maxDD, maxDDPct, maxLev, capped, capCoin, rounded, ones, oneMax, blownAt, tooBig, fees,
+        timed, maxOpen, marginSkips,
         wins: trades.filter(t => t.pnl > 0).length, losses: trades.filter(t => t.pnl < 0).length,
         best: pick((t, b) => t.pnl > b.pnl), worst: pick((t, b) => t.pnl < b.pnl)
       };
@@ -12840,7 +12913,19 @@
     // scanner's fee, so it is added back here and the broker's is charged in demoRun.
     function demoRowOf(x, nf) {
       const sig = x.pr.signal, g = x.o.source === "recorded" || nf ? x.o.r : x.o.r + sigFeeR(sig);
-      return { g, slp: slPct(sig), nse: isNseSig(sig), pr: x.pr, label: x.o.label || sig.outcome || "", hold: demoHoldOf(x.o, sig) };
+      return Object.assign({ g, slp: slPct(sig), nse: isNseSig(sig), pr: x.pr, label: x.o.label || sig.outcome || "", hold: demoHoldOf(x.o, sig) }, demoTimesOf(x.o, sig));
+    }
+    // When a trade filled and when it closed (ms), for the Demo account's "as they happen" (v.221). Exit at: the walk's
+    // fill candle, and its exit candle's end (an exit is known only once its candle is over, so a trade filling in that
+    // same candle is sized without it). Scanner: its own fill and close times. Neither: the alert's minute for both, so
+    // it closes the moment it opens, as the one-at-a-time account had it.
+    function demoTimesOf(o, sig) {
+      if (o.source === "target") {
+        const w = tgtPath(sig), res = (isNseSig(sig) ? NSE_RES : TGT_RES) * 60000;
+        if (w && isFinite(w.ft) && o.at != null && isFinite(o.at) && o.at >= 0) return { ft: w.ft, xt: w.ft + o.at * 60000 + res };
+      } else if (sig.fillTs != null && sig.endTs != null && isFinite(sig.fillTs) && sig.endTs >= sig.fillTs) return { ft: sig.fillTs * 1000, xt: sig.endTs * 1000 };
+      const t = tgtAlertMs(sig);
+      return isFinite(t) ? { ft: t, xt: t } : {};
     }
     // Where the alerts in view split 60 / 40, for the Demo account's holds-up marks.
     let demoCut = null;
@@ -12873,7 +12958,7 @@
     // Settings change: a number only redraws the results, so the box keeps its focus.
     function demoSet(k, v) {
       const d = demoRaw(); d[k] = v; state.ui.sigDemo = d; save();
-      if (k === "mode" || k === "cur" || k === "real" || k === "lot1" || k === "wdMode") renderSigDemoNow(); else demoDrawOut();
+      if (k === "mode" || k === "cur" || k === "real" || k === "lot1" || k === "wdMode" || k === "timing") renderSigDemoNow(); else demoDrawOut();
     }
     // Withdrawals on: a target at or under the start becomes 2x the start, and a fixed
     // amount at or over the target half of it, so turning it on shows a result, not an error.
@@ -12906,6 +12991,8 @@
         + '<span class="text-slate-500">' + (cfg.mode === 'pct' ? '%' : sym) + '</span></div></div>'
         + '<div>' + lab('Max leverage') + '<select id="sigDemoLev" onchange="demoSet(\'lev\', this.value)" class="' + box + '">'
         + DEMO_LEVS.map(l => '<option value="' + l + '"' + (cfg.lev === l ? ' selected' : '') + '>' + (l ? l + 'x' : 'No cap') + '</option>').join('') + '</select></div>'
+        + '<div>' + lab('Trades') + seg(segBtn(cfg.timing === 'real', 'As they happen', "demoSet('timing','real')", 'data-timing="real" title="Each trade is sized from the cash on hand when it fills and booked when it closes; open trades hold their margin, so one that does not fit is skipped. What a real account could do."')
+          + segBtn(cfg.timing === 'seq', 'One at a time', "demoSet('timing','seq')", 'data-timing="seq" title="Each trade waits for the one before to close (the account before v.221). Overlapping trades compound on results not known yet."')) + '</div>'
         + '<button type="button" onclick="demoReset()" class="px-2.5 py-1.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Reset</button></div>';
       // Fees: which broker the trades are on (or none), how orders fill, and its rates.
       const bk = cfg.broker, on = cfg.feesOn;
@@ -12943,7 +13030,7 @@
           : '<p class="text-slate-500 text-[11px] pb-2">Take money out each time the balance reaches a target, then trade on from what is left.</p>')
         + '</div>';
       host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Demo account</h3></div>'
-        + '<p class="text-slate-500 text-[11px] mb-3" title="Results follow the filters above: Exit at, Type or Level, channel, period and BTC day. With real orders on, each trade is placed as ' + esc(vn) + ' would take it: whole contracts, the coin\'s max leverage, no stop tighter than the min.">A pretend account: every graded alert in view, in order, compounded. Follows the filters above; fees are your broker\'s (below).</p>'
+        + '<p class="text-slate-500 text-[11px] mb-3" title="Results follow the filters above: Exit at, Type or Level, channel, period and BTC day. With real orders on, each trade is placed as ' + esc(vn) + ' would take it: whole contracts, the coin\'s max leverage, no stop tighter than the min.">A pretend account: every graded alert in view, compounded; by default each trade is sized when it fills and booked when it closes, as a real account would. Follows the filters above; fees are your broker\'s (below).</p>'
         + form + fees + real + wdForm + '<div id="sigDemoOut"></div>';
       if (rl && bk === 'delta') demoSpecsLoad();
       demoDrawOut();
@@ -13050,7 +13137,7 @@
         fmt: (v, st) => money(v, cur, dp(st)), startLab: st => 'start ' + money(cfg.start, cur, dp(st)),
         dd: P.map(p => p.dd), ddFmt: v => v ? v.toFixed(v <= -10 ? 0 : 1) + '%' : '0%',
         ddLab: 'Drawdown from the last high' + (ddMin < 0 ? ' · max ' + ddMin.toFixed(2) + '%' : ': none'),
-        date: i => fmtDay(P[i].t.x.pr.signal.date),
+        date: i => fmtDay(demoDay(P[i].t)),
         tip: i => {
           const p = P[i];
           if (!p.t) return '<b>Start</b><div>' + esc(money(p.bal, cur)) + '</div>';
@@ -13066,6 +13153,8 @@
       });
     }
     function demoChartBind() { curveBind('sigDemo'); }
+    // The day a trade's result was booked (IST): its close as they happen, else its alert's day.
+    function demoDay(t) { return t.xt > 0 && t.xt > tgtAlertMs(t.x.pr.signal) ? new Date(t.xt + 330 * 60000).toISOString().slice(0, 10) : t.x.pr.signal.date; }
     // A result's label beside its R: "+2R" says the R again, so only a word (SL, BE, …) is kept.
     function demoLab(l) { l = String(l || '').trim(); return /^[+-]?\d+(\.\d+)?R$/i.test(l) ? '' : l; }
     // ---- Demo account: results by day, week, month, coin or any other split; a row opens its trades ----
@@ -13266,6 +13355,7 @@
         if (k.why === 'venue') return esc(k.x.pr.signal.symbol) + ' is not on ' + esc(bkl);
         if (k.why === 'tight') return 'stop ' + k.x.slp.toFixed(3) + '% is under the ' + cfg.minStop + '% min';
         if (k.why === 'ticks') return 'stop ' + k.x.slp.toFixed(3) + '% is within ' + DEMO_MIN_TICKS + ' ticks (1 tick = ' + sp.tickPct.toFixed(4) + '%)';
+        if (k.why === 'margin') return 'no free margin: ' + k.nOpen + ' open trade' + (k.nOpen === 1 ? '' : 's') + ' held ' + m(k.used) + ' of ' + m(k.before);
         const q = Math.round(k.minPos / sp.step) * sp.qty;
         return (sp.unit === 'share' ? '1 share = ' : '1 ' + one1 + ' (' + (+q.toPrecision(6)) + ' ' + esc(sp.unit) + ') = ') + m(k.minPos)
           + (k.over ? ', more than ' + k.over + 'x leverage on ' + m(k.before) : ' risks ' + m(k.need) + ' at this stop, more than ' + (k.why === 'big' ? k.capR + '× the ' : 'the ') + m(k.want) + ' planned');
@@ -13365,6 +13455,17 @@
           + (W.venue && sigCoinMode() !== (dcx ? 'dcx' : 'delta') ? ' <button type="button" onclick="setSigCoins(\'' + (dcx ? 'dcx' : 'delta') + '\')" class="underline text-sky-300">Show only ' + esc(bkl) + ' coins on the tab</button> so Signals and this account count the same alerts.' : '')
           + '</div>';
       }
+      // Timing (v.221): as they happen, or one at a time, with the other way's result.
+      const seqRun = demoRun(rows, Object.assign({}, cfg, { timing: cfg.timing === 'seq' ? 'real' : 'seq' }));
+      const timeLine = '<div id="sigDemoTimeLine" class="rounded-lg border p-2 mb-3 text-[11px] ' + (run.timed ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/5') + '">'
+        + (run.timed
+          ? '<b class="text-emerald-400">Trades as they happen</b> · each sized from the cash on hand when it fills, booked when it closes. Up to <b class="text-slate-100">' + run.maxOpen + '</b> open at once'
+            + (run.marginSkips ? '; <b class="text-amber-300">' + run.marginSkips + '</b> skipped: no free margin (open trades held it' + (cfg.lev ? ' at your ' + cfg.lev + 'x' : '') + ')' : '') + '.'
+            + ' One at a time (each waiting for the one before): ' + altTxt(seqRun) + '.'
+          : '<b class="text-amber-300">One at a time</b>: each trade is sized after the one before has closed, but trades overlap, so this compounds results before they are known.'
+            + (seqRun.timed ? ' As they happen: ' + altTxt(seqRun) + ', up to ' + seqRun.maxOpen + ' open at once.' : '')
+            + ' <button type="button" onclick="demoSet(\'timing\', \'real\')" class="underline text-emerald-300">As they happen</button>')
+        + '</div>';
       const feeLine = '<div id="sigDemoFeeLine" class="rounded-lg border p-2 mb-3 text-[11px] ' + (cfg.feesOn ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/5') + '">'
         + (cfg.feesOn
           ? '<b class="text-emerald-400">Fees on</b> · ' + esc(bkl) + ' · ' + esc(ord.label.toLowerCase()) + ': ' + legs + ' = <b class="text-slate-100">' + cfg.feePct.toFixed(4) + '%</b> of each position.'
@@ -13424,8 +13525,8 @@
           return '<tr class="border-t border-terminal-border/60' + (mine ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-200">' + p + '%' + (mine ? ' <span class="text-amber-300 text-[10px]">yours</span>' : '') + (r2.blownAt != null ? ' <span class="text-rose-400 text-[10px]">blown</span>' : '') + '</td><td class="pr-2 text-right font-bold ' + tone(r2.ret) + '">' + m(r2.end) + '</td>' + (cfg.wd ? '<td class="pr-2 text-right text-amber-300">' + m(r2.wd) + '</td>' : '') + '<td class="pr-2 text-right ' + tone(r2.ret) + '">' + (pfmt(r2.ret) || '0.00%') + '</td><td class="pr-2 text-right text-rose-400">-' + r2.maxDDPct.toFixed(2) + '%</td><td class="text-right text-slate-300">' + m(r2.low) + '</td>' + (cfg.real ? '<td class="pl-2 text-right text-slate-400" title="Placed as real orders, of the alerts">' + r2.trades.length + ' / ' + (r2.trades.length + r2.skips.length) + '</td>' : '') + '</tr>'; }).join('')
         + '</tbody></table></div></div>';
 
-      if (!n) { out.innerHTML = notes.join('') + realLine + whyLine + feeLine + wdLine + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
-      out.innerHTML = notes.join('') + realLine + whyLine + feeLine + wdLine + '<div class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
+      if (!n) { out.innerHTML = notes.join('') + timeLine + realLine + whyLine + feeLine + wdLine + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
+      out.innerHTML = notes.join('') + timeLine + realLine + whyLine + feeLine + wdLine + '<div class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
         + (cfg.real && cfg.lot1 === 'always' ? '' : '<div class="mb-4">' + cmp + '</div>')
         + trades
         + '<p class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
@@ -13566,7 +13667,8 @@
         if (run.blownAt != null) moneyWhy = 'The Demo account blows up on this history at these settings.';
         else if (run.tooBig) moneyWhy = 'The Demo account grows too large to count on this history.';
         else if (!run.trades.length) moneyWhy = 'The Demo account places none of these alerts at these settings.';
-        else { mv = new Array(B.rs.length).fill(0); run.trades.forEach(t => { mv[t.i] = cfg.mode === 'pct' ? Math.log(t.bal / t.before) : t.pnl; }); }
+        // A trade's own return on the balance it was sized from (as they happen, other trades close in between).
+        else { mv = new Array(B.rs.length).fill(0); run.trades.forEach(t => { mv[t.i] = cfg.mode === 'pct' ? Math.log(Math.max(1e-9, 1 + t.pnl / t.before)) : t.pnl; }); }
       }
       const dr = estDayRows(B, mv), st = sigRunStats(B.rs);
       const one = (k, label, H) => {
@@ -13783,15 +13885,17 @@
         const taken = pairs.filter(pr => pr.trade).length;
         const unfilled = pairs.filter(pr => tgtFilled(pr) === false).length;
         const filledN = pairs.filter(pr => tgtFilled(pr) === true).length;
-        const ungraded = pairs.length - filledN - unfilled;
+        const ungraded = pairs.length - filledN - unfilled, opn = sigOpenNow(pairs);
+        const openTxt = (opn.n ? ` · ${opn.n} open` : "") + (opn.noStop ? ` · ${opn.noStop} no stop` : "") + (opn.none ? ` · ${opn.none} no result` : "") + (opn.noData ? ` · ${opn.noData} no price data` : "");
+        const openNow = opn.priced ? `${opn.n} open: ${rfmt(opn.r)} now` : opn.n ? `${opn.n} open, not counted` : "";
         // In the order they fired: the deepest fall and the longest losing run.
         const run = sigRunStats(sigGraded(pairs).map(x => x.o.r));
         const bestPr = pick((a, b) => a > b), worstPr = pick((a, b) => a < b);
         const items = [
           { label: "Alerts", val: String(pairs.length), sub: `${taken} taken by you`, color: "text-slate-200" },
-          { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting`, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} have no result yet (see the line under these numbers).` },
+          { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting` + openTxt, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} not filled yet` + (opn.n ? `; ${opn.n} filled and still open (no TP or SL yet)` : "") + (opn.noStop ? `; ${opn.noStop} filled, but the SL picked finds no stop for them, so they are no trade` : "") + (opn.none ? `; ${opn.none} filled with no result from the scanner (still open, or closed by its time limit)` : "") + (opn.noData ? `; ${opn.noData} have no prices to replay (a coin Delta doesn't list)` : "") + `. Only closed trades count in Win rate, Total R and the rest.` },
           { label: "Win rate", val: scored.length ? pct(wins / scored.length * 100) : "—", sub: `${wins}W / ${scored.length - wins}L`, color: "text-emerald-400" },
-          { label: "Total R", val: scored.length ? rfmt(sum(rs)) + pMove(sumPct(psAll)) : "—", sub: "across all signals", color: sum(rs) >= 0 ? "text-emerald-400" : "text-rose-400" },
+          { label: "Total R", val: scored.length ? rfmt(sum(rs)) + pMove(sumPct(psAll)) : "—", sub: openNow ? "closed trades · " + openNow : "across all signals", tip: opn.n ? `Closed trades only. ${opn.n} filled trade${opn.n === 1 ? " is" : "s are"} still open` + (opn.priced ? `: closed at the last price read they would add ${rfmt(opn.r)} (fees counted)${opn.priced < opn.n ? ", " + (opn.n - opn.priced) + " not priced yet" : ""}` : "") + `. They count once they hit TP or SL.` : "", color: sum(rs) >= 0 ? "text-emerald-400" : "text-rose-400" },
           { label: "Average R", val: scored.length ? rfmt(avg(rs)) + (psAll.some(x => x != null) ? pMove(sumPct(psAll) / psAll.filter(x => x != null).length) : "") : "—", sub: "per alert (expectancy)", color: avg(rs) >= 0 ? "text-emerald-400" : "text-rose-400" },
           { label: "Profit factor", val: gl > 0 ? (gw / gl).toFixed(2) : (gw > 0 ? "∞" : "—"), sub: gw / Math.max(gl, 0.0001) >= 1.5 ? "healthy" : "thin", color: gw >= gl ? "text-emerald-400" : "text-rose-400" },
           { label: "Max drawdown", val: scored.length ? (run.maxDD ? "-" + run.maxDD.toFixed(2) + "R" : "0R") : "—", sub: scored.length ? `worst run: ${run.maxLs} loss${run.maxLs === 1 ? "" : "es"} in a row` : "", tip: "The deepest fall from a high of the running total, every alert in the order it fired at 1R. Worst run = the most losses in a row.", color: "text-rose-400" },
@@ -15374,7 +15478,7 @@
         + (!mvCache().c.length ? '<p id="' + hostId + 'MvLoad" class="text-[10px] text-slate-500 mt-2">' + (mvLoading ? 'Loading BTC 15m prices…' : (mvErr ? esc(mvErr) + ' ' : '') + '<button type="button" class="text-amber-300 hover:underline" onclick="mvFailedAt = 0; mvFetch().then(() => { const c = mktCtx[\'' + hostId + '\']; if (c && c.rerender) c.rerender(); else renderMarketCalendar(\'' + hostId + '\'); })">Show by BTC move at entry</button> (loads BTC\'s 15m prices, about 20 reads)') + '</p>' : '')
         + (mvOn ? '<div class="overflow-x-auto mt-3"><table id="' + hostId + 'Mv" class="w-full text-left text-[11px] font-mono">' + head('BTC move at entry') + '<tbody>'
           + mvShown.map(k => row(k, true)).join('') + '</tbody></table></div>'
-          + '<p class="text-[10px] text-slate-500 mt-1">BTC move = where BTC was when the alert fired or the trade opened, against its 05:30 IST open (last closed 15m candle): ' + MV_PCT + '%+ up or down is a move, else flat. With BTC = a long on a move up or a short on a move down. Click a row, or a BTC move button, to filter the tab.</p>' : '')
+          + '<p class="text-[10px] text-slate-500 mt-1">BTC move = how far BTC moved in the 24 hours before the alert fired or the trade opened (last closed 15m candle against the one 24 hours earlier): ' + MV_PCT + '%+ up or down is a move, else flat. With BTC = a long on a move up or a short on a move down. Click a row, or a BTC move button, to filter the tab.</p>' : '')
         + '</div>';
     }
     // Clicking a calendar day shows that day hour by hour below; clicking it again goes back.
@@ -15392,13 +15496,16 @@
     }
     const MKT_TONE = { bull: ["bg-emerald-950/40", "border-emerald-700/60", "text-emerald-400"], bear: ["bg-rose-950/40", "border-rose-700/60", "text-rose-400"], side: ["bg-slate-800/40", "border-slate-700", "text-slate-300"] };
     // BTC move at entry (lakky, 2026-11-21: "bullish and bearish when btc current price in 1.5% up or
-    // down and if not that sideways"). Where BTC stood when an alert fired or a trade opened, against
-    // its day's open (05:30 IST, Delta's daily candle): up 1.5% or more is a bullish move, down 1.5%
-    // or more bearish, else flat. The price is the close of the last 15m candle that had closed by
-    // then, so nothing after the entry is read. With BTC = a long on a bullish move or a short on a
-    // bearish one, Against BTC = the other way. Tested on 6,497 graded crypto alerts (1 Jan - 8 Nov
-    // 2026, R before fees): with +0.02R a trade (655), against -0.22R (742), flat -0.10R (78%); the
-    // split held in both halves of the year. The BTC day row (trend going in) stays as it is.
+    // down and if not that sideways"). How far BTC moved in the 24 hours before an alert fired or a trade
+    // opened: up 1.5% or more is a bullish move, down 1.5% or more bearish, else flat. The price is the
+    // close of the last 15m candle that had closed by then, against the one closed 24 hours earlier, so
+    // nothing after the entry is read. With BTC = a long on a bullish move or a short on a bearish one,
+    // Against BTC = the other way. Until v.221 it was against the day's 05:30 IST open (lakky's first
+    // rule), which reads ~0% in the first hours of a UTC day: the 4 Dec 2026 audit found 577 of 1,123
+    // CRYPTO 1D trendline alerts (most 1D breaks go out at the 05:30 close) all "flat", so the row could
+    // say nothing about 1D. Same alerts, 1 Jun - 4 Dec, Exit 1.5R: 24h with BTC +0.30R a trade (225),
+    // against -0.33R (220), flat -0.23R (429), in both the older 60% and the newest 40%; the day-open
+    // rule had 752 of 874 flat. The BTC day row (trend going in) stays as it is.
     const MV_PCT = 1.5, MV_KEY = "tapeAndTarget.btcMove15m", MV_STEP = 900, MV_PAGE = 1800;
     const MV_LABEL = { with: "With BTC", against: "Against BTC", flat: "BTC flat" };
     const MV_TONE = { with: MKT_TONE.bull, against: MKT_TONE.bear, flat: MKT_TONE.side };
@@ -15454,13 +15561,11 @@
       for (let j = i; j >= 0 && j > i - 4; j--) if (c.c[j] > 0) return c.c[j];
       return null;
     }
-    // { pct, bias } of BTC at ms against its day's open, or null with no candles for it.
+    // { pct, bias } of BTC's move over the 24 hours before ms, or null with no candles for it.
     function mvAt(ms) {
-      const p = mvPriceAt(ms);
-      if (!p) return null;
-      const b = mktCache().byDate[utcDay(ms)];
-      if (!b || !(b.o > 0)) return null;
-      const pct = (p - b.o) / b.o * 100;
+      const p = mvPriceAt(ms), q = mvPriceAt(ms - 864e5);
+      if (!p || !q) return null;
+      const pct = (p - q) / q * 100;
       return { pct, bias: pct >= MV_PCT ? "bull" : pct <= -MV_PCT ? "bear" : "side" };
     }
     // "with", "against" or "flat" for a long / short at ms; null with no BTC data.
@@ -15546,7 +15651,7 @@
       if (!bar) return;
       const mv = mvFilter();
       bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
-      bar.title = "Where BTC was when the alert fired or the trade opened, against its 05:30 IST open: up or down " + MV_PCT + "%+ is a move, else flat. With BTC = a long on a move up or a short on a move down.";
+      bar.title = "How far BTC moved in the 24 hours before the alert fired or the trade opened: up or down " + MV_PCT + "%+ is a move, else flat. With BTC = a long on a move up or a short on a move down.";
       bar.innerHTML = '';
       const noMv = !mvCache().c.length;
       [["", "All"], ["with", "With BTC"], ["against", "Against BTC"], ["flat", "BTC flat"]].forEach(([v, l]) => {
@@ -18178,6 +18283,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-04.221', pr: 134, title: 'Signals: real-life checks (open trades, BTC move 24h, Demo as trades happen)', pts: ['Filled and Total R show trades still open and alerts with no stop; coins with no Delta candles (ICP, CRV, AERO, ATOM) show as no price data, not no fill', 'BTC move reads BTC\'s last 24 hours, not since 05:30 IST, where every 1D alert read flat', 'Demo account plays trades as they happen: each sized from the cash on hand at its fill, margin held while open, a trade that does not fit is skipped; One at a time keeps the old way'] },
       { v: '2026-12-04.220', pr: 133, title: 'Best settings: all dates, bull / bear / sideways days', pts: ['The search always reads every date: picking 1 Month (or a day) no longer changes what it finds. The answer adds how the pick did in your Period', 'New: Bull, bear & sideways days. How the best mix and your settings did on each kind of BTC day, the settings that did best on each (with its own fair test and Use), and whether switching settings by the kind of day beat one setting', 'Cleaner data: alerts whose stop was already on the wrong side of the entry (13 trendline breaks) make no trade any more, and a Data line shows the dates, trades and why other alerts made none'] },
       { v: '2026-12-03.219', pr: 132, title: 'Best settings: what changes and what stays', pts: ['Each setting is one row with what you have now and 🔒 Stays or ↻ May change (tap to switch), with "Stays as now" and "May change" in words on top', 'Channel, Market and Type stay by default, so a 1D search stays on 1D and keeps all trendline types (it used to move to all channels or pick one type)', 'The answer says what stayed as you have it'] },
       { v: '2026-12-03.218', pr: 131, title: 'BTC day: With trend / Against trend, crypto only', pts: ['BTC day has two more options: With trend (a long on a Bullish day or a short on a Bearish day) and Against trend. On real crypto alerts since 1 Jun, with the trend did +0.10 to +0.21R a trade better than the rest in every view', 'BTC day and BTC move are crypto only now: Indian alerts are left out while one is picked, and the rows hide with the Indian market (BTC made no sense there)', 'Also in Market days, Results by (BTC day trend), What to cut and Best settings'] },

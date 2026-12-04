@@ -31,7 +31,7 @@ among coins on both brokers, from the scanner's research/out/top30; CoinDCX / De
 broker lists the coin: research/out/demo_sl_audit/coindcx_specs.json, Delta's product list),
 BTC day (BTC's market going into the UTC day from closed Delta 1d candles: EMA20 / ATR14, 0.75
 ATR band, EMA vs 5 days before, 40 candles first; With / Against trend = the alert's side with or against a
-Bullish / Bearish day), BTC move (BTC's last closed 15m close at the alert vs the UTC day's open, +-1.5%,
+Bullish / Bearish day), BTC move (BTC's last closed 15m close at the alert vs the one 24 hours earlier, +-1.5%,
 with / against / flat for the alert's side; both BTC rows crypto only, off with only Indian alerts), tiny stops
 (under 0.2% left out of the stats when picked).
 
@@ -511,13 +511,17 @@ def main(argv):
             return ("wtr" if (day == "bull") == (a["side"] == "long") else "atr") == want
         return day == want
 
+    def btc_at(ms):
+        """BTC's close of the last 15m candle closed by ms (a gap of up to an hour bridged)."""
+        t = (ms // 1000) // 900 * 900 - 900
+        return next((btc15[t - 900 * j] for j in range(4) if btc15.get(t - 900 * j, 0) > 0), None)
+
     def btc_move(a):
-        t = (a["t0"] // 1000) // 900 * 900 - 900
-        p = next((btc15[t - 900 * j] for j in range(4) if btc15.get(t - 900 * j, 0) > 0), None)
-        day = btc_days.get(datetime.fromtimestamp(a["t0"] / 1000, timezone.utc).strftime("%Y-%m-%d"))
-        if not p or not day or not day[1] > 0:
+        # BTC's move over the 24 hours before the alert (journal v.221; until then against the UTC day's open).
+        p, q = btc_at(a["t0"]), btc_at(a["t0"] - 86400000)
+        if not p or not q:
             return None
-        pct = (p - day[1]) / day[1] * 100
+        pct = (p - q) / q * 100
         if abs(pct) < 1.5:
             return "flat"
         return "with" if (pct > 0) == (a["side"] == "long") else "against"
