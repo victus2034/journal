@@ -5053,7 +5053,7 @@ async function cleanRun(seed) {
     check(/^\*Equity & calendar\|Day's trades\|Week & grade\|Time & habits$/.test(v.tabs) && /^Report\|Overview\|Demo vs you\|Review\(\d+\)\|Position size/.test(v.anTabs), 'dashboard and analysis tabs: ' + v.tabs + ' / ' + v.anTabs);
     check(v.opts === 'All channels (3)|CRYPTO 4h (1)|CRYPTO 1D (2)' && v.chipsLeft === 0, 'channel dropdown: ' + JSON.stringify([v.opts, v.chipsLeft]));
     check(v.chan === 'CRYPTO 4H' && v.picked === 'CRYPTO 4H', 'channel picked from the dropdown: ' + JSON.stringify([v.chan, v.picked]));
-    check(/^\*Zone alerts 3\|Fib alerts 0\|Trendline alerts 0$/.test(v.kind), 'scanner switch: ' + v.kind);
+    check(/^\*Zone alerts 3\|Fib alerts 0\|Trendline alerts 0\|Auto trade \d+$/.test(v.kind), 'scanner switch: ' + v.kind);
     check(Array.isArray(v.mistakeOpts) && v.mistakeOpts.includes('FOMO Entry') && v.btns === 3, 'mistake dropdown in the review row: ' + JSON.stringify([v.mistakeOpts, v.btns]));
     check(Array.isArray(v.tags) && v.tags.includes('FOMO Entry'), 'mistake picked tags the trade: ' + JSON.stringify(v.tags));
     check(v.slotTimes.length > 0 && v.slotTimes.every((t, i, l) => !i || l[i - 1] <= t) && v.slotBars && v.habitsTall < 900 && !v.reviewOnDash, 'time & habits compact rows: ' + JSON.stringify([v.slotTimes, v.slotBars, v.habitsTall, v.reviewOnDash]));
@@ -7807,7 +7807,7 @@ async function sigLightRun(seed) {
     v = await page.evaluate(() => ({ th: getComputedStyle(document.querySelector('#sigTable th.c-score')).display, td: getComputedStyle(document.querySelector('#signalsTableBody td.c-score')).display,
       cells: document.querySelector('#signalsTableBody tr').cells.length, kind: Array.from(document.querySelectorAll('#sigKindBar button')).map(b => b.innerText).join('|') }));
     check(v.th === 'none' && v.td === 'none' && v.cells === 14, 'fib table leaves out Score: ' + JSON.stringify(v));
-    check(/^Zone alerts 15\|Fib alerts 15\|Trendline alerts 0$/.test(v.kind), 'kind bar reads the same on a laptop: ' + v.kind);
+    check(/^Zone alerts 15\|Fib alerts 15\|Trendline alerts 0\|Auto trade \d+$/.test(v.kind), 'kind bar reads the same on a laptop: ' + v.kind);
     // Calendar: every day's numbers fit its cell.
     const clip = () => page.evaluate(() => Array.from(document.querySelectorAll('#sigCalGrid .cal-cell')).filter(c => Array.from(c.querySelectorAll('span')).some(sp => sp.offsetWidth && sp.scrollWidth > c.clientWidth)).map(c => c.dataset.day));
     let cut = await clip();
