@@ -2601,6 +2601,107 @@ async function sigBacktestRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('signals backtest: ' + e); });
 }
 
+// Worst week / worst month (v.227, lakky 2026-12-05: "add a filter on worst week and month so i can see what can be
+// the worst output come"): the cards on top of Signals and in the Demo account worked out by hand, and a tap makes
+// the whole tab that week / month (Period Custom) with Back to the period it came from.
+async function worstSpanRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const card = (sel) => page.evaluate(sel => { const el = document.querySelector(sel); return el ? { t: el.innerText.replace(/\s+/g, ' ').trim(), tip: el.title, btn: el.getAttribute('role') } : null; }, sel);
+  const view = () => page.evaluate(() => { const t = id => (document.getElementById(id) || {}).innerText || ''; const p = state.ui.sigPeriod;
+    return { p: [p.mode, p.from, p.to, !!p.worst], strip: t('sigEdgeStrip').replace(/\s+/g, ' '), note: t('sigWorstNote').replace(/\s+/g, ' '), sum: t('sigWhichSum'),
+      inputs: [document.getElementById('sigCustomFrom').value, document.getElementById('sigCustomTo').value], wide: document.documentElement.scrollWidth }; });
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
+    // ---- Pure: a tie goes to the newer span, a span is cut to the period, a whole month by its name ----
+    const pure = await page.evaluate(() => {
+      const it = (date, v) => ({ date, v }), L = [it('2026-10-28', -1), it('2026-10-30', -1), it('2026-11-03', 2)], R = { from: '2026-10-28', to: '2026-11-30' };
+      const tie = worstSpan([it('2026-10-06', -1), it('2026-10-13', -1), it('2026-10-20', 1)], 'w'), cut = worstSpan(L, 'w', R), mo = worstSpan(L, 'm', R), whole = worstSpan([it('2026-10-28', -1), it('2026-11-03', 2)], 'm');
+      return { tie: [tie.worst.from, tie.worst.to, tie.n, tie.lost], cut: [cut.worst.from, cut.worst.to, cut.worst.v, cut.worst.cut, worstSpanTxt(cut)], mo: [mo.worst.from, mo.worst.to, mo.worst.cut, worstSpanTxt(mo)], whole: [whole.worst.from, whole.worst.to, worstSpanTxt(whole)], none: worstSpan([], 'w') };
+    });
+    check(JSON.stringify(pure.tie) === '["2026-10-12","2026-10-18",3,2]', 'a tie goes to the newer week (Mon 12 - Sun 18 Oct), 2 of 3 lost: ' + JSON.stringify(pure.tie));
+    check(JSON.stringify(pure.cut) === '["2026-10-28","2026-11-01",-2,true,"28 Oct – 1 Nov"]', 'week cut to the period (from 28 Oct): ' + JSON.stringify(pure.cut));
+    check(JSON.stringify(pure.mo) === '["2026-10-28","2026-10-31",true,"28–31 Oct"]' && JSON.stringify(pure.whole) === '["2026-10-01","2026-10-31","Oct 2026"]' && pure.none === null, 'month cut / whole: ' + JSON.stringify(pure));
+
+    // ---- The tab: 10 trendline alerts at 1% stops, R by hand ----
+    // Weeks (Mon-Sun): 5-11 Oct -1 · 12-18 Oct -2 · 26 Oct-1 Nov -3 · 2-8 Nov +4 · 9-15 Nov +1 = -1R; 3 of 5 lost, avg -0.20R.
+    // Months: Oct -6R (6 trades), Nov +5R: 1 of 2 lost. Demo $100, $1 a trade: before 27 Oct $97, so the worst week is -3/97 = -3.09%.
+    await page.evaluate(() => {
+      const L = [['2026-10-06', -1], ['2026-10-13', -1], ['2026-10-15', -1], ['2026-10-27', -1], ['2026-10-28', -1], ['2026-10-30', -1], ['2026-11-03', 2], ['2026-11-05', 2], ['2026-11-10', 2], ['2026-11-12', -1]];
+      state.signals = L.map(([date, r], i) => ({ id: 'ws' + i, key: 'ws' + i, kind: 'trendline', date, time: '10:00', symbol: 'W' + i + 'USD', side: 'long', score: '', market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H',
+        filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, entry: 100, stop: 99 }));
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigMarket: '', sigAsset: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '', sigNoFee: false, sigSkipTiny: false, sigSec: 'alerts' });
+      state.ui.sigDemo = { start: 100, mode: 'fixed', fixed: 1, real: false };
+      switchTab('signals'); renderAll();
+    });
+    let w = await card('#sigEdgeStrip [data-strip="worstw"]'), m = await card('#sigEdgeStrip [data-strip="worstm"]');
+    check(w && /^Worst week -3\.00R 26 Oct – 1 Nov · 3 trades lost in 3 of 5 weeks · tap to see it$/i.test(w.t) && w.btn === 'button', 'worst week card: ' + JSON.stringify(w));
+    check(w && w.tip === 'The worst calendar week (Monday to Sunday, by the day each alert fired): 3 trades, 0W / 3L, -3.00R (-3.00% price move). 3 of the 5 weeks with trades lost; an average week made -0.20R. Tap to see only that week.', 'worst week tip: ' + (w && w.tip));
+    check(m && /^Worst month -6\.00R Oct 2026 · 6 trades lost in 1 of 2 months · tap to see it$/i.test(m.t) && m.btn === 'button', 'worst month card: ' + JSON.stringify(m));
+    let v = await view();
+    check(/Total R -1\.00R/i.test(v.strip) && v.note === '' && !v.p[3], 'all history first: ' + JSON.stringify(v));
+
+    // Tap the worst week: Period Custom 26 Oct - 1 Nov, its 3 alerts only, a note with the way back.
+    await page.click('#sigEdgeStrip [data-strip="worstw"]');
+    v = await view();
+    check(JSON.stringify(v.p) === '["custom","2026-10-26","2026-11-01",true]' && JSON.stringify(v.inputs) === '["2026-10-26","2026-11-01"]', 'tap → that week: ' + JSON.stringify(v));
+    check(/Alerts 3 /i.test(v.strip) && /Total R -3\.00R/i.test(v.strip) && v.note === 'Showing the worst week of All: 26 Oct – 1 Nov · Back to All' && /Worst week 26 Oct – 1 Nov/.test(v.sum), 'the week alone: ' + JSON.stringify(v));
+    w = await card('#sigEdgeStrip [data-strip="worstw"]');
+    check(w && /the only week in view$/i.test(w.t) && w.btn === null, 'one week in view: no tap: ' + JSON.stringify(w));
+    check(v.wide <= 390, 'no sideways scroll on a phone: ' + v.wide);
+    await page.click('#sigWorstBack');
+    v = await view();
+    check(JSON.stringify(v.p) === '["all","","",false]' && /Total R -1\.00R/i.test(v.strip) && v.note === '', 'Back to All: ' + JSON.stringify(v));
+
+    // The worst month, then its worst week (cut to the month's end): Back still goes to All.
+    await page.click('#sigEdgeStrip [data-strip="worstm"]');
+    v = await view();
+    check(JSON.stringify(v.p) === '["custom","2026-10-01","2026-10-31",true]' && /Alerts 6 /i.test(v.strip) && /Total R -6\.00R/i.test(v.strip) && /^Showing the worst month of All: Oct 2026 · Back to All$/.test(v.note), 'tap → October: ' + JSON.stringify(v));
+    w = await card('#sigEdgeStrip [data-strip="worstw"]');
+    check(w && /^Worst week -3\.00R 26–31 Oct · 3 trades lost in 3 of 3 weeks/i.test(w.t), 'October\'s worst week, cut to 31 Oct: ' + JSON.stringify(w));
+    await page.click('#sigEdgeStrip [data-strip="worstw"]');
+    v = await view();
+    check(JSON.stringify(v.p) === '["custom","2026-10-26","2026-10-31",true]' && /Total R -3\.00R/i.test(v.strip) && v.note === 'Showing the worst week of All: 26–31 Oct · Back to All', 'worst week of the worst month, Back to All: ' + JSON.stringify(v));
+    // A period picked by hand ends the worst view.
+    await page.evaluate(() => setSigPeriod('all'));
+    v = await view();
+    check(v.p[0] === 'all' && !v.p[3] && v.note === '', 'a period picked by hand: ' + JSON.stringify(v));
+
+    // ---- Demo account: the same weeks and months in money ----
+    await page.evaluate(() => setSigSec('demo'));
+    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
+    w = await card('#sigDemoStats [data-demo="worstw"]'); m = await card('#sigDemoStats [data-demo="worstm"]');
+    const end = await card('#sigDemoStats [data-demo="end"]');
+    check(end && /^Final balance \$99\.00/i.test(end.t), 'demo final balance $99: ' + JSON.stringify(end));
+    check(w && /^Worst week -\$3\.00 26 Oct – 1 Nov · -3\.09% lost in 3 of 5 weeks · tap to see it$/i.test(w.t) && w.btn === 'button' && /-3\.09% of the \$97\.00 balance before its first trade/.test(w.tip), 'demo worst week: ' + JSON.stringify(w));
+    check(m && /^Worst month -\$6\.00 Oct 2026 · -6\.00% lost in 1 of 2 months · tap to see it$/i.test(m.t) && /average month made -\$0\.50/.test(m.tip), 'demo worst month: ' + JSON.stringify(m));
+    // Results by week / month tag the same row "worst".
+    const tag = by => page.evaluate(by => { demoSetBy(by); return [...document.querySelectorAll('#sigDemoPeriods [data-worstrow]')].map(s => s.closest('tr').dataset.demorow); }, by);
+    const tw = await tag('week'), tm = await tag('month');
+    check(JSON.stringify(tw) === '["week of 2026-10-26"]' && JSON.stringify(tm) === '["2026-10"]', 'Results by week / month tag the worst row: ' + JSON.stringify([tw, tm]));
+    // A tap in the Demo account: the tab becomes that week and the account starts it from $100.
+    await page.click('#sigDemoStats [data-demo="worstw"]');
+    await page.waitForFunction(() => /Final balance \$97\.00/i.test((document.querySelector('#sigDemoStats [data-demo="end"]') || {}).innerText || ''), null, { timeout: 5000 }).catch(() => {});
+    v = await view();
+    const end2 = await card('#sigDemoStats [data-demo="end"]');
+    check(JSON.stringify(v.p) === '["custom","2026-10-26","2026-11-01",true]' && end2 && /^Final balance \$97\.00/i.test(end2.t), 'demo tap → that week from $100: ' + JSON.stringify([v.p, end2]));
+    await page.click('#sigWorstBack');
+    v = await view();
+    check(v.p[0] === 'all' && !v.p[3] && v.note === '', 'Back from the demo tap: ' + JSON.stringify(v.p));
+  } catch (e) {
+    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
+  }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals worst week / month: cards by hand, tap shows that span, Back');
+  errs.forEach(e => { console.log('     ' + e); failures.push('worst week / month: ' + e); });
+}
+
 // Signals redesign (v.167): two filter panels that fold to one line, Reset, the Coins
 // filter (Top 3 / Top 5 / Picks, by market cap or most alerts), the Backtest report's
 // "How sure is this?" and "Top coins vs all crypto", worked out by hand. Then the
@@ -9454,6 +9555,7 @@ await importNowRun(data);
 await deltaImportRun(data);
 await fibTlRun(data);
 await sigBacktestRun(data);
+await worstSpanRun(data);
 await sigRedesignRun(data);
 await demoAccountRun(data);
 await demoRealRun(data);
