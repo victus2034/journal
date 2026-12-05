@@ -8018,6 +8018,28 @@ async function bestSettingsRun() {
           if (t.same && !t.vary.length) out.bad.push('#' + (i + 1) + ': ' + t.same + ' same-trade mixes but no setting named');
           if (t.same) out.same = (out.same || 0) + 1;
         });
+        // Close mixes (v.226, lakky: "more accurate and clearer and cleaner"): no row is close to another; each close mix
+        // is close to its row, ranks under it, differs from it in something, and is not a row of its own.
+        const rowsAt = new Set(r.top.map(t => J(t.cfg)));
+        r.top.forEach((t, i) => {
+          r.top.forEach((u, j) => { if (j > i && bsClose(t.st, u.st)) out.bad.push('#' + (j + 1) + ' is close to #' + (i + 1) + ' but has a row of its own'); });
+          if (t.close.length !== Math.min(t.closeN, BS_CLOSE_SHOW) || t.closeMixes < t.closeN) out.bad.push('#' + (i + 1) + ' close counts ' + J([t.close.length, t.closeN, t.closeMixes]));
+          t.close.forEach((c, j) => {
+            if (!bsClose(t.st, c.st)) out.bad.push('close mix ' + (j + 1) + ' of #' + (i + 1) + ' is not close: ' + J([t.st.n, t.st.tot, c.st.n, c.st.tot]));
+            if (bsRv(R, c) > bsRv(R, t) + 1e-9) out.bad.push('close mix ' + (j + 1) + ' beats #' + (i + 1) + ' on ' + R.label);
+            if (rowsAt.has(J(c.cfg))) out.bad.push('close mix ' + (j + 1) + ' of #' + (i + 1) + ' has a row too');
+            if (!c.diff.length) out.bad.push('close mix ' + (j + 1) + ' of #' + (i + 1) + ' differs in nothing');
+            if (c.st.tot - t.st.tot < t.closeLo - 1e-9 || c.st.tot - t.st.tot > t.closeHi + 1e-9) out.bad.push('close range of #' + (i + 1));
+          });
+          if (t.closeN) out.closeRows = (out.closeRows || 0) + 1;
+        });
+        out.closeDom = document.querySelectorAll('#sigBestTop details[data-bsclose]').length;
+        out.closeUse = document.querySelectorAll('#sigBestTop [data-bscloseuse]').length;
+        out.closeWant = r.top.reduce((n, t) => n + t.close.length, 0);
+        out.closeAns = (document.getElementById('sigBestClose') || {}).innerText || '';
+        out.closeHead = r.combo.closeMixes;
+        // bsClose by hand: within 0.02R a trade and 2% of the trades (2 at least).
+        out.closeFn = [bsClose({ n: 100, tot: 10 }, { n: 100, tot: 12 }), bsClose({ n: 100, tot: 10 }, { n: 100, tot: 12.01 }), bsClose({ n: 100, tot: 10 }, { n: 102, tot: 10 }), bsClose({ n: 100, tot: 10 }, { n: 103, tot: 10 }), bsClose({ n: 30, tot: 5 }, { n: 32, tot: 5.6 }), bsClose({ n: 0, tot: 0 }, { n: 0, tot: 0 })].join();
         // Report on row 2: the report reads that mix.
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
         if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
@@ -8039,6 +8061,8 @@ async function bestSettingsRun() {
       check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
       check(deep.same >= 1, 'same-trade mixes are folded into one row (rows with others: ' + deep.same + ')');
+      check(deep.closeRows >= 1 && deep.closeDom === deep.closeRows && deep.closeUse === deep.closeWant && (deep.closeHead ? /close mix(es)? (is|are) within 0\.02R a trade of it/.test(deep.closeAns) : !deep.closeAns) && deep.closeFn === 'true,false,true,false,true,false',
+        'close mixes fold under their row, each with Use, and the answer says how many: ' + JSON.stringify([deep.closeRows, deep.closeDom, deep.closeUse, deep.closeWant, deep.closeHead, deep.closeAns, deep.closeFn]));
       check(deep.parity >= 200 && !deep.bad.length, 'top list in order, one row per mix, fast way = exact way (' + deep.parity + ' mixes): ' + JSON.stringify(deep.bad.slice(0, 5)));
       // 2) bsPairs = the tab's own filter chain, on every option of every setting.
       const chain = await page.evaluate(async () => {
@@ -8079,6 +8103,21 @@ async function bestSettingsRun() {
         return { tgt: set.sigTgt === want.sigTgt, stop: JSON.stringify(set.sigStop) === JSON.stringify(stopRaw(want.sigStop)), trail: JSON.stringify(set.sigTrail) === JSON.stringify(trailRaw(want.sigTrail)), hold: set.sigHold === want.sigHold, chan: set.sigChan === want.sigChan, a, picked };
       });
       check(use.tgt && use.stop && use.trail && use.hold && use.chan, 'Use puts the best combination on the tab: ' + JSON.stringify(use));
+      const useClose = await page.evaluate(() => {
+        const r = BS.res, i = r.top.findIndex(t => t.close.length);
+        if (i < 0) return { none: true };
+        renderBestCard();
+        const want = r.top[i].close[0].cfg, b = document.querySelector('#sigBestTop [data-bscloseuse="' + i + ':0"]');
+        if (!b) return { btn: false };
+        b.click();
+        const set = bsSnap();
+        const J = JSON.stringify, bad = [];
+        if (set.sigTgt !== want.sigTgt) bad.push('tgt'); if (set.sigHold !== want.sigHold) bad.push('hold'); if (Number(set.sigEarly || 0) !== Number(want.sigEarly || 0)) bad.push('early');
+        if (J(set.sigStop) !== J(stopRaw(want.sigStop))) bad.push('stop'); if (J(set.sigTrail) !== J(trailRaw(want.sigTrail))) bad.push('trail'); if (J(slRaw(set.sigSl)) !== J(slRaw(want.sigSl))) bad.push('sl');
+        if (set.sigChan !== want.sigChan || set.mktFilter !== want.mktFilter || set.sigCoins !== want.sigCoins) bad.push('filters');
+        return { btn: true, same: bad.length ? bad : true };
+      });
+      check(useClose.btn && useClose.same === true, 'Use on a close mix puts that mix on the tab: ' + JSON.stringify(useClose));
       check(use.picked.k === use.picked.want && /picked by Best settings/.test(use.picked.txt) && !/picked by Best settings/.test(use.picked.after) && /picked by Best settings/.test(use.picked.back), 'after Use the numbers on top say the fair test verdict, until a setting moves: ' + JSON.stringify(use.picked).slice(0, 300));
       // 4b) Search options: the settings it may change (crossed out = kept as they are), Every mix (each mix tried:
       // nothing may beat it, Deep included), Quick, and what "best" means.
@@ -8360,8 +8399,15 @@ async function bestSettingsRun() {
           state.ui.bsOpt = { v: 2, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type'] };
           sigFixCoins = true; save(); renderSignalsTable(); await wait();
           const cur0 = bsSnap();
-          await bsRun();
-          const r = BS.res, P = r && r.phases, ctx = BS.ctx, o = { bad: [] };
+          // The answer shows before the bull / bear / sideways searches are done (v.226): caught while they run.
+          const run = bsRun(); let mid = null;
+          for (let i = 0; i < 6000 && BS.busy && !mid; i++) {
+            await new Promise(res => setTimeout(res, 10));
+            const x = BS.res;
+            if (x && x.phases && x.phases.pending) mid = { busy: BS.busy, answer: !!document.getElementById('sigBestAnswer'), top: document.querySelectorAll('#sigBestTop [data-bstop]').length, pend: !!document.querySelector('#sigBestPhases[data-pending]'), stop: !!document.getElementById('sigBestStop'), prog: !!document.getElementById('sigBestProg') };
+          }
+          await run;
+          const r = BS.res, P = r && r.phases, ctx = BS.ctx, o = { bad: [], mid, done: !!(P && !P.pending) && !document.querySelector('#sigBestPhases[data-pending]') };
           if (!r || r.err || !P || P.why || P.rows.length !== 3) return { err: JSON.stringify(r && r.err || P && { why: P.why, n: P.rows.length }) };
           o.kinds = P.rows.map(x => x.k).join();
           o.html = document.querySelectorAll('#sigBestPhases [data-bsphase]').length; o.text = (document.getElementById('sigBestPhases') || {}).innerText || '';
@@ -8419,6 +8465,7 @@ async function bestSettingsRun() {
       check(!ph.err, 'bull / bear / sideways search: ' + ph.err);
       if (!ph.err) {
         check(ph.kinds === 'bull,bear,side' && ph.html === 3 && /📈 Bullish days/.test(ph.text) && /📉 Bearish days/.test(ph.text) && /↔️ Sideways days/.test(ph.text) && /Best for bullish days:/.test(ph.text) && /Fair test:/.test(ph.text) && /Bull, bear & sideways days/.test(ph.fold), 'a block for each kind of day: ' + JSON.stringify([ph.kinds, ph.html, ph.text.slice(0, 200), ph.fold.slice(0, 80)]));
+        check(ph.done && ph.mid && ph.mid.busy && ph.mid.answer && ph.mid.top >= 1 && ph.mid.pend && ph.mid.stop && ph.mid.prog, 'the answer and top list show while the bull / bear / sideways searches still run, then that block fills in: ' + JSON.stringify([ph.mid, ph.done]));
         check(!ph.bad.length, 'each kind of day = the tab with its settings put on it (best mix, yours, its own pick via Use, its fair test, the switch): ' + JSON.stringify(ph.bad.slice(0, 6)) + ' picks ' + ph.picks);
         check(ph.better == null || /Switch settings by the kind of day\?/.test(ph.sw), 'the switch line: ' + ph.sw);
         check(ph.rep === ph.repWant && ph.rep.length > 0, 'the report has a By BTC day table: ' + JSON.stringify([ph.rep, ph.repWant]));
