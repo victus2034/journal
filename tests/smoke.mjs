@@ -3490,9 +3490,33 @@ async function marketFilterRun(seed) {
     await page.evaluate(() => { mktLoadErr = ''; renderSignalsTable(); });
     check(/\(no BTC daily candles yet\)/.test((await read()).emptyTxt), 'BTC day with no candles and no error says so');
     // With no BTC days the day counts are unknown: a dash, not 0 (All days still counts every alert).
-    const cnts = await page.evaluate(() => { state.ui.mktFilter = ''; renderSignalsTable(); return [...document.querySelectorAll('#sigMktBar button')].map(b => b.dataset.btcday + '=' + (b.querySelector('span') || {}).innerText).join(); });
+    const cnts = await page.evaluate(() => { state.ui.mktFilter = ''; renderSignalsTable(); return [...document.querySelectorAll('#sigMktBar button[data-btcday]')].map(b => b.dataset.btcday + '=' + (b.querySelector('span') || {}).innerText).join(); });
     check(/^=\d+,bull=–,bear=–,side=–,wtr=–,atr=–$/.test(cnts), 'BTC day counts with no BTC days: ' + cnts);
     await page.evaluate(() => { mktCache().byDate = window.__keepMkt; mktFailedAt = 0; state.ui.mktFilter = ''; renderSignalsTable(); });
+    // v.224 (lakky, 2026-12-05, "go with 4h"): BTC's trend from 4h candles closed by the alert, the day's rule on 4h;
+    // Day switches back; a time with no 4h candle covering it uses the day.
+    const tf = await page.evaluate(() => {
+      const c = mktCache(), keepH4 = c.h4, P = 4 * 3600, now = Math.floor(Date.now() / 1000);
+      const last = now - now % P - P, m = {};
+      let p = 100;
+      for (let i = 80; i >= 1; i--) { const t = last - (i - 1) * P, o = p; p = i > 10 ? p * 1.004 : p * 0.97; m[t] = [o, Math.max(o, p) * 1.001, Math.min(o, p) * 0.999, p]; }
+      c.h4 = m; mkt4hMemo = null;
+      const at = ts => { const d = new Date(ts * 1000), z = n => String(n).padStart(2, '0'); return [d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()), z(d.getHours()) + ':' + z(d.getMinutes())]; };
+      const up = at(last - 11 * P + 60), down = at(last + P + 60), out = {};
+      state.ui.mktTf = '4h';
+      out.up = mktBiasOn(...up); out.down = mktBiasOn(...down);
+      out.trade = mktBiasOfTrade({ openDate: down[0], openTime: down[1], date: down[0], time: down[1] });
+      out.noTime = mktBiasOn(down[0], '') === (mktTrendOn(mktDayOf(down[0], '')) || {}).bias || mktBiasOn(down[0], '') === null;
+      out.old = mktBiasOn('2020-01-01', '10:00');           // no 4h candle that far back: the day (none either) -> null
+      state.ui.mktTf = '1d';
+      const day = mktTrendOn(mktDayOf(...down));
+      out.dayMode = mktBiasOn(...down) === (day ? day.bias : null);
+      renderSignalsTable();
+      out.chips = [...document.querySelectorAll('#sigMktBar button[data-btctf]')].map(b => b.dataset.btctf + (b.className.includes('text-amber-400') ? '*' : '')).join();
+      delete state.ui.mktTf; c.h4 = keepH4; mkt4hMemo = null; renderSignalsTable();
+      return out;
+    });
+    check(tf.up === 'bull' && tf.down === 'bear' && tf.trade === 'bear' && tf.noTime && tf.old === null && tf.dayMode && tf.chips === '4h,1d*', 'BTC trend 4h / Day: ' + JSON.stringify(tf));
     // A greyed option does nothing but say why.
     await click('#sigCoinBar button[data-coins="dcx"]');
     const toast = await page.evaluate(() => { const c = document.getElementById('toastContainer'); return c && c.lastElementChild ? c.lastElementChild.innerText : ''; });
@@ -4349,8 +4373,8 @@ async function anDemoRun(seed) {
   await ctx.route('https://api.india.delta.exchange/**', route => {
     const u = new URL(route.request().url()), sym = u.searchParams.get('symbol'), p = PATHS[sym];
     const res = u.searchParams.get('resolution'), ms = { '1m': 60e3, '15m': 900e3, '4h': 4 * H }[res];
-    // BTC days (1d / 1h) are not the demo's: refused, like the other tests do.
-    if (!ms) return route.abort();
+    // BTC days (1d / 1h) are not the demo's: refused, like the other tests do; so is the BTC 4h trend (v.224: 300 days in one read).
+    if (!ms || (sym === 'BTCUSD' && res === '4h' && +u.searchParams.get('end') - +u.searchParams.get('start') > 200 * 86400)) return route.abort();
     reads.push(sym + ' ' + res);
     if (!p) return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: [] }) });
     const from = +u.searchParams.get('start') * 1000, to = Math.min(+u.searchParams.get('end') * 1000, Date.now()), out = [];
@@ -8537,7 +8561,7 @@ async function btcDayCountsRun(seed) {
     const read = (bar = 'sigMktBar', attr = 'data-btcday', emptyId = 'sigEmpty') => page.evaluate(([bar, attr, emptyId]) => {
       const e = document.getElementById(emptyId), n = {};
       // textContent: the rows sit in a folded panel on a phone.
-      document.querySelectorAll('#' + bar + ' button').forEach(b => { const c = b.querySelector('span'); n[b.getAttribute(attr) || 'all'] = b.childNodes[0].textContent.trim() + (c ? ' ' + c.textContent : ''); });
+      document.querySelectorAll('#' + bar + ' button[' + attr + ']').forEach(b => { const c = b.querySelector('span'); n[b.getAttribute(attr) || 'all'] = b.childNodes[0].textContent.trim() + (c ? ' ' + c.textContent : ''); });
       return { n, why: e ? e.dataset.why : '', txt: e ? e.innerText.replace(/\s+/g, ' ') : '', ids: (sigView.pairs || []).map(p => p.signal.id).sort().join(','), mf: state.ui.mktFilter, mv: state.ui.mvFilter };
     }, [bar, attr, emptyId]);
     const lbl = { all: 'All days', bull: 'Bullish', bear: 'Bearish', side: 'Sideways', wtr: 'With trend', atr: 'Against trend' };

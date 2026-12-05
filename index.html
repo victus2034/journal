@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-04.223">
+  <meta name="app-version" content="2026-12-05.224">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -15401,6 +15401,7 @@
       return "BTC closed " + Math.abs(t.dist).toFixed(2) + " ATR " + side + " its 20-day EMA on " + fmtDay(t.asOf) + ", EMA " + ema
         + (t.bias === "side" ? (Math.abs(t.dist) < MKT_BAND_ATR ? " (inside " + MKT_BAND_ATR + " ATR)" : " (price and EMA disagree)") : "");
     }
+    const MKT_4H_DAYS = 300, MKT_4H_KEEP_DAYS = 420; // 1,800 4h candles a call; older ones kept up to ~14 months
     const MKT_LOOKBACK_DAYS = 400; // covers just over a year, enough for "All" and any custom range so far
     let mktLoading = false, mktLoadErr = "", mktFailedAt = 0;
     function mktNeedsFetch() {
@@ -15418,8 +15419,21 @@
       mktLoading = true; mktLoadErr = "";
       const end = Math.floor(Date.now() / 1000);
       const start = end - MKT_LOOKBACK_DAYS * 86400;
+      // BTC 4h candles for the 4h trend (v.224): the last MKT_4H_DAYS, one call (Delta serves up to 2,000 a call).
+      const h4 = fetch(DELTA_BASE + "/v2/history/candles?resolution=4h&symbol=" + MKT_SYMBOL + "&start=" + (end - MKT_4H_DAYS * 86400) + "&end=" + end)
+        .then(res => res.json())
+        .then(j => {
+          if (!j || j.success !== true || !Array.isArray(j.result)) return;
+          const c = mktCache(), m = Object.assign({}, c.h4 || {});
+          j.result.forEach(k => { m[k.time] = [+k.open, +k.high, +k.low, +k.close]; });
+          const keep = end - MKT_4H_KEEP_DAYS * 86400;
+          Object.keys(m).forEach(t => { if (+t < keep) delete m[t]; });
+          c.h4 = m;
+        })
+        .catch(() => {});
       return fetch(DELTA_BASE + "/v2/history/candles?resolution=1d&symbol=" + MKT_SYMBOL + "&start=" + start + "&end=" + end)
         .then(res => res.json())
+        .then(j => h4.then(() => j))
         .then(j => {
           if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response");
           const c = mktCache();
@@ -15444,10 +15458,52 @@
       return isNaN(d) ? date : d.toISOString().slice(0, 10);
     }
     // The market an alert or trade met: its day's, as it stood when the day began.
-    function mktBiasOn(date, time) { const t = mktTrendOn(mktDayOf(date, time)); return t ? t.bias : null; }
+    // With "4h" picked (the default since v.224, as the live bot since 5 Dec) it is BTC's 4h trend at that moment instead.
+    function mktBiasOn(date, time) { const h = mkt4hBiasAt(date, time); if (h) return h; const t = mktTrendOn(mktDayOf(date, time)); return t ? t.bias : null; }
     // A trade's market is the one it was opened in: a broker-report trade's own date is its close.
     function mktTradeDay(t) { const o = t.orig || t; return mktDayOf(o.openDate || o.date, o.openTime || o.time); }
-    function mktBiasOfTrade(t) { const m = mktTrendOn(mktTradeDay(t)); return m ? m.bias : null; }
+    function mktBiasOfTrade(t) { const o = t.orig || t, h = mkt4hBiasAt(o.openDate || o.date, o.openTime || o.time); if (h) return h; const m = mktTrendOn(mktTradeDay(t)); return m ? m.bias : null; }
+    // BTC trend from 4h candles (lakky, 2026-12-05, "go with 4h"; the live bot reads it since PR 121): the BTC day's calc
+    // (EMA20, ATR14, 5-candle slope, 0.75 ATR) on BTC 4h candles closed by the alert or trade, not the day fixed at
+    // 05:30 IST. The day is right but slow (bear ~6 days after a 10% top, bull ~11 after a bottom); replayed Jan 2025 -
+    // now, the 1D TL with-trend setup made +0.16R a trade with 4h vs +0.00R with the day. "Day" in the BTC day row
+    // switches back. With no 4h candle on the device covering a time, the day is used.
+    function mktTf() { return state.ui.mktTf === "1d" ? "1d" : "4h"; }
+    let mkt4hMemo = null;
+    function mkt4hTrend() {
+      const c = mktCache(), h4 = c.h4 || {};
+      if (mkt4hMemo && mkt4hMemo.h4 === h4 && mkt4hMemo.at === c.fetchedAt) return mkt4hMemo.rows;
+      const now = Date.now() / 1000, P = 4 * 3600;
+      const keys = Object.keys(h4).map(Number).filter(t => t + P <= now).sort((a, b) => a - b);
+      const a = 2 / (MKT_EMA + 1), rows = [], out = [];
+      let ema = null;
+      keys.forEach((t, i) => {
+        const k = h4[t], pc = i ? h4[keys[i - 1]][3] : k[0];
+        if (!(k[0] > 0 && k[1] > 0 && k[2] > 0 && k[3] > 0)) return;
+        ema = ema == null ? k[3] : k[3] * a + ema * (1 - a);
+        rows.push({ t, c: k[3], ema, tr: Math.max(k[1], pc) - Math.min(k[2], pc) });
+      });
+      for (let i = Math.max(MKT_WARM, MKT_ATR, MKT_SLOPE_DAYS + 1) - 1; i < rows.length; i++) {
+        let atr = 0; for (let j = i - MKT_ATR + 1; j <= i; j++) atr += rows[j].tr;
+        atr /= MKT_ATR;
+        if (!(atr > 0)) continue;
+        const r = rows[i], dist = (r.c - r.ema) / atr, slope = (r.ema - rows[i - MKT_SLOPE_DAYS].ema) / atr;
+        out.push({ from: r.t + P, bias: dist >= MKT_BAND_ATR && slope > 0 ? "bull" : dist <= -MKT_BAND_ATR && slope < 0 ? "bear" : "side" });
+      }
+      mkt4hMemo = { h4, at: c.fetchedAt, rows: out };
+      return out;
+    }
+    // The 4h trend at a local date + time (from the last 4h candle closed by then), or null (Day picked, no time
+    // given, or no 4h candle on the device that covers it).
+    function mkt4hBiasAt(date, time) {
+      if (mktTf() !== "4h" || !/^\d{1,2}:\d{2}/.test(time || "")) return null;
+      const ts = new Date(date + "T" + String(time).slice(0, 5).padStart(5, "0") + ":00").getTime() / 1000;
+      const rows = mkt4hTrend();
+      if (isNaN(ts) || !rows.length || ts < rows[0].from || ts > rows[rows.length - 1].from + 4 * 3600) return null;
+      let lo = 0, hi = rows.length - 1;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (rows[m].from <= ts) lo = m; else hi = m - 1; }
+      return rows[lo].bias;
+    }
     // BTC day: a kind of day (bull / bear / side), or the alert's side against it (lakky, 2026-12-03, decision card
     // "Add With trend, hide for Indian"): With trend = a long on a Bullish day or a short on a Bearish one, Against
     // trend = the other way; Sideways days are neither. Real alerts (crypto since 1 Jun): with the trend +0.10 to
@@ -15952,7 +16008,7 @@
       bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
       bar.innerHTML = '';
       const noDays = !Object.keys(mktCache().byDate).length;
-      bar.title = "BTC's trend going into the day (05:30 IST, closed daily candles). With trend = a long on a Bullish day or a short on a Bearish day; Against trend = the other way. Crypto only: Indian alerts are left out while one is picked.";
+      bar.title = (mktTf() === "4h" ? "BTC's 4h trend at each alert or trade (4h candles closed by then; as the live bot)" : "BTC's trend going into the day (05:30 IST, closed daily candles)") + ". With trend = a long on a Bullish day or a short on a Bearish day; Against trend = the other way. Crypto only: Indian alerts are left out while one is picked.";
       const tone = { bull: MKT_TONE.bull, bear: MKT_TONE.bear, side: MKT_TONE.side, wtr: MKT_TONE.bull, atr: MKT_TONE.bear };
       [["", "All days"], ["bull", "Bullish"], ["bear", "Bearish"], ["side", "Sideways"], ["wtr", "With trend"], ["atr", "Against trend"]].forEach(([v, l]) => {
         if (v === "wtr") { const sep = document.createElement('span'); sep.className = 'text-slate-600 px-1'; sep.setAttribute('aria-hidden', 'true'); sep.innerText = '|'; bar.appendChild(sep); }
@@ -15964,6 +16020,16 @@
         // With no BTC days on the device the counts are unknown, not 0.
         if (n) { const c = document.createElement('span'); c.className = 'text-[10px] opacity-60 ml-1'; c.innerText = v && noDays ? '–' : n[v || "all"] || 0; if (v && noDays) c.title = 'No BTC daily candles on this device yet'; b.appendChild(c); }
         b.onclick = () => setMktFilter(hostId, mf === v ? "" : v);
+        bar.appendChild(b);
+      });
+      // Where the trend comes from (v.224): BTC's 4h trend at the alert (default, as the live bot) or the BTC day.
+      const sep = document.createElement('span'); sep.className = 'text-slate-600 px-1'; sep.setAttribute('aria-hidden', 'true'); sep.innerText = '|'; bar.appendChild(sep);
+      [["4h", "4h trend"], ["1d", "Day"]].forEach(([v, l]) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = 'px-2 py-1 rounded-md font-semibold transition-all ' + (mktTf() === v ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.innerText = l; b.setAttribute('data-btctf', v);
+        b.title = v === "4h" ? "BTC's trend from 4h candles closed by each alert or trade (as the live bot). Same rule as the day: 0.75 ATR from a sloped EMA20" : "BTC's trend going into the day (05:30 IST, closed daily candles)";
+        b.onclick = () => { if (mktTf() === v) return; state.ui.mktTf = v; sigVisible = SIG_PAGE; anVisible = AN_PAGE; save(); const c = mktCtx[hostId]; if (c && c.rerender) c.rerender(); else renderMarketCalendar(hostId); };
         bar.appendChild(b);
       });
       // A BTC day picked with no BTC days on the device keeps nothing: say why on the row itself.
@@ -18325,6 +18391,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-05.224', pr: 0, title: 'BTC day: 4h trend, as the live bot', pts: ['The BTC day row (Bullish / Bearish / Sideways, With / Against trend) now reads BTC\'s trend from 4h candles closed by each alert or trade, the same rule as the day. The live bot does the same since 5 Dec', 'Replayed Jan 2025 - now, the 1D TL with-trend setup made +0.16R a trade with 4h vs +0.00R with the day (the day turns ~6-11 days late)', 'Day in the same row switches back; the Market days calendar stays by day'] },
       { v: '2026-12-04.223', pr: 136, title: 'Results by coin: Every coin folded, Top 10 / 15 / 20 / 30', pts: ['Demo account › Results by coin: the Every coin list stays shut until you tap it', 'Top 10, Top 15, Top 20 and Top 30 rows beside Top 3 and Top 5, by market cap (4 Dec 2026, coins on both CoinDCX and Delta); each names the coins it adds'] },
       { v: '2026-12-04.222', pr: 135, title: 'Demo account: exact exit times for moved stops', pts: ['A Trail TP or SL shift exit is timed on the first candle that reaches the moved stop, not the dip\'s lowest one (up to hours later)', 'Demo account money, hold times and open trades follow; R is unchanged', 'Exit at walks kept before are read once more when the Demo account opens'] },
       { v: '2026-12-04.221', pr: 134, title: 'Signals: real-life checks (open trades, BTC move 24h, Demo as trades happen)', pts: ['Filled and Total R show trades still open and alerts with no stop; coins with no Delta candles (ICP, CRV, AERO, ATOM) show as no price data, not no fill', 'BTC move reads BTC\'s last 24 hours, not since 05:30 IST, where every 1D alert read flat', 'Demo account plays trades as they happen: each sized from the cash on hand at its fill, margin held while open, a trade that does not fit is skipped; One at a time keeps the old way'] },
