@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-05.226">
+  <meta name="app-version" content="2026-12-05.227">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -11875,7 +11875,8 @@
       if (wr) wr.innerHTML = SIG_WHICH_KEYS.some(k => chg[k]) ? '<button type="button" id="sigWhichResetBtn" onclick="event.preventDefault();event.stopPropagation();resetSigWhich()" title="Back to every alert of this kind in the period: all markets, channels, assets, coins, levels, types and BTC days">Reset</button>' : '';
       const which = document.getElementById('sigWhichSum');
       if (which) {
-        const per = state.ui.sigDay ? state.ui.sigDay : (SIG_PERIODS.find(x => x.k === sigPeriod().mode) || SIG_PERIODS[3]).label;
+        const wOn = sigWorstOn();
+        const per = state.ui.sigDay ? state.ui.sigDay : wOn ? 'Worst ' + WORST_UNITS[wOn.u].word + ' ' + wOn.txt : (SIG_PERIODS.find(x => x.k === sigPeriod().mode) || SIG_PERIODS[3]).label;
         const cm = SIG_COIN_MODES.find(x => x.k === sigCoinMode());
         const bits = [(SIG_KINDS.find(x => x.k === kind) || SIG_KINDS[0]).label, per];
         if (sigMarketMode()) bits.push(marketOf(sigMarketMode()).label + ' market');
@@ -12278,6 +12279,71 @@
       const x = btDate(d); if (!x) return "?";
       x.setDate(x.getDate() - (x.getDay() + 6) % 7); // back to Monday
       return "week of " + iso(x);
+    }
+    // ---- Worst week / worst month (lakky, 2026-12-05: "add a filter on worst week and month so i can see what can
+    // be the worst output come"). Calendar weeks (Mon-Sun) and months, by the day each alert fired, as the Backtest
+    // report's and the Demo account's week / month rows. Each span is cut to the period in view (range), so the
+    // jump to it shows exactly these trades. items: [{ date, v }] in order; v = R or money.
+    const WORST_UNITS = { w: { word: "week", words: "weeks" }, m: { word: "month", words: "months" } };
+    function worstSpan(items, unit, range) {
+      const by = {}, order = [];
+      items.forEach(x => {
+        const d = btDate(x.date); if (!d) return;
+        const k = unit === "m" ? x.date.slice(0, 7) : btWeekOf(x.date).slice(8);
+        if (!by[k]) { by[k] = { k, v: 0, n: 0, items: [] }; order.push(k); }
+        by[k].v += x.v; by[k].n++; by[k].items.push(x);
+      });
+      const gs = order.sort().map(k => by[k]);
+      if (!gs.length) return null;
+      // Lowest total (to a hundredth); a tie goes to the newer one, the one that is nearer to now.
+      const w = gs.reduce((b, g) => !b || Math.round(g.v * 100) <= Math.round(b.v * 100) ? g : b, null);
+      const r = range || {}, s = btDate(unit === "m" ? w.k + "-01" : w.k), e = new Date(s);
+      if (unit === "m") e.setMonth(e.getMonth() + 1, 0); else e.setDate(e.getDate() + 6);
+      const from = r.from && r.from > iso(s) ? r.from : iso(s), to = r.to && r.to < iso(e) ? r.to : iso(e);
+      return { n: gs.length, lost: gs.filter(g => g.v < -0.005).length, avg: gs.reduce((a, g) => a + g.v, 0) / gs.length,
+        worst: Object.assign({ from, to, cut: from !== iso(s) || to !== iso(e) }, w), unit };
+    }
+    // "24–30 Nov", "28 Nov – 4 Dec", a whole month "Nov 2026".
+    function worstSpanTxt(ws) {
+      const w = ws.worst;
+      if (ws.unit === "m" && !w.cut) return btDate(w.from).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+      if (w.from === w.to) return fmtDay(w.from);
+      return w.from.slice(0, 7) === w.to.slice(0, 7) ? +w.from.slice(8) + "–" + fmtDay(w.to) : fmtDay(w.from) + " – " + fmtDay(w.to);
+    }
+    // The second line of a worst card (HTML): how often a week / month lost, and what a tap does.
+    function worstSub2(ws) {
+      const u = WORST_UNITS[ws.unit];
+      return ws.n < 2 ? "the only " + u.word + " in view" : "lost in " + ws.lost + " of " + ws.n + " " + u.words + ' · <span class="text-amber-300">tap to see it</span>';
+    }
+    // Show only that week / month (Period → Custom), and the way back to the period it came from.
+    function sigWorstOn() {
+      const p = sigPeriod(), w = p.worst;
+      return w && p.mode === "custom" && p.from === w.from && p.to === w.to && !state.ui.sigDay ? w : null;
+    }
+    function sigShowWorst(unit, from, to, txt) {
+      const p = sigPeriod(), was = sigWorstOn();
+      // From a worst view to another worst span: Back still goes to the period it all started from.
+      const back = was ? was.back : { mode: p.mode, from: p.from || "", to: p.to || "" };
+      Object.assign(p, { mode: "custom", from, to, worst: { u: unit, from, to, txt, back } });
+      state.ui.sigDay = "";
+      const f = document.getElementById('sigCustomFrom'), t = document.getElementById('sigCustomTo');
+      if (f) f.value = from; if (t) t.value = to;
+      sigVisible = SIG_PAGE; save(); renderSignalsTable();
+      toast("Showing the worst " + WORST_UNITS[unit].word + ": " + txt);
+    }
+    function sigWorstBack() {
+      const p = sigPeriod(), w = p.worst;
+      if (!w) return;
+      delete p.worst;
+      Object.assign(p, { mode: w.back.mode || "all", from: w.back.from || "", to: w.back.to || "" });
+      const f = document.getElementById('sigCustomFrom'), t = document.getElementById('sigCustomTo');
+      if (f && p.from) f.value = p.from; if (t && p.to) t.value = p.to;
+      sigVisible = SIG_PAGE; save(); renderSignalsTable();
+    }
+    // The period a worst view came from, in words.
+    function worstBackTxt(b) {
+      if (!b || b.mode !== "custom") return (SIG_PERIODS.find(x => x.k === (b && b.mode)) || SIG_PERIODS[3]).label;
+      return (b.from ? fmtDay(b.from) : "start") + " – " + (b.to ? fmtDay(b.to) : "now");
     }
     function btSession(g) { const m = toMin(g.time); if (m == null) return null; const h = Math.floor(m / 60); return h < 6 ? "Night 00-06" : h < 12 ? "Morning 06-12" : h < 18 ? "Afternoon 12-18" : "Evening 18-24"; }
     const BTC_NSE = "Indian (no BTC)";
@@ -13358,9 +13424,11 @@
       T.forEach(t => { const k = keyOf(t.x.pr.signal); (byK[k] = byK[k] || { k, ts: [] }).ts.push(t); });
       const groups = Object.values(byK).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
       const best = groups.reduce((b, g) => { const p = g.ts.reduce((a, t) => a + t.pnl, 0); return !b || p > b.p + 0.005 ? { k: g.k, p } : b; }, null);
+      // The worst week / month: the one the Worst week / month cards name (lowest to the cent; a tie goes to the newer).
+      const worst = by === 'day' ? null : groups.reduce((b, g) => { const p = g.ts.reduce((a, t) => a + t.pnl, 0); return !b || Math.round(p * 100) <= Math.round(b.p * 100) ? { k: g.k, p } : b; }, null);
       return head + '<div class="overflow-x-auto"><table id="sigDemoPeriods" class="demo-tbl w-full text-left text-[11px]"><thead class="text-slate-500 text-[10px] uppercase"><tr>' + th(byLab) + th('Trades', 1) + th('W / L', 1) + th('P&amp;L', 1) + th('Return', 1, 1) + th('Avg hold', 1) + '<th class="text-right demo-opt">Balance</th></tr></thead><tbody>'
         + groups.slice().reverse().map(g => { const st = demoStat(g.ts), k = g.k;
-          return '<tr class="border-t border-terminal-border/60 cursor-pointer hover:bg-white/5" data-demorow="' + esc(k) + '" onclick="demoToggle(this.dataset.demorow)"><td class="py-1.5 pr-3 whitespace-nowrap text-slate-200"><span class="demo-chev">' + (demoOpen[k] ? '▾' : '▸') + '</span>' + esc(label(k)) + (best && best.k === k && groups.length > 1 && best.p > 0 ? ' <span class="text-emerald-400 text-[10px]">best</span>' : '') + '</td>'
+          return '<tr class="border-t border-terminal-border/60 cursor-pointer hover:bg-white/5" data-demorow="' + esc(k) + '" onclick="demoToggle(this.dataset.demorow)"><td class="py-1.5 pr-3 whitespace-nowrap text-slate-200"><span class="demo-chev">' + (demoOpen[k] ? '▾' : '▸') + '</span>' + esc(label(k)) + (best && best.k === k && groups.length > 1 && best.p > 0 ? ' <span class="text-emerald-400 text-[10px]">best</span>' : '') + (worst && worst.k === k && groups.length > 1 && worst.p < 0 ? ' <span class="text-rose-400 text-[10px]" data-worstrow="1">worst</span>' : '') + '</td>'
             + '<td class="pr-3 text-right">' + st.n + '</td><td class="pr-3 text-right text-slate-400">' + st.w + ' / ' + st.l + '</td>'
             + '<td class="pr-3 text-right font-bold ' + tone(st.pnl) + '">' + esc(sm(st.pnl)) + '</td><td class="pr-3 text-right demo-opt ' + tone(st.pnl) + '">' + (st.from > 0 ? pfmt(st.pnl / st.from * 100) : '—') + '</td>'
             + '<td class="pr-3 text-right text-slate-300">' + held(st.hold) + '</td><td class="text-right text-slate-200 demo-opt">' + esc(m(st.to)) + '</td></tr>'
@@ -13368,6 +13436,22 @@
         + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Tap a ' + by + ' to see its trades.</p>';
     }
     function demoOrder(by) { return by === "stop" || by === "hold" || by === "dow"; }
+    // Worst week / month of the Demo account in money (lakky, 2026-12-05): the same weeks and months as Results by
+    // week / month (by the day each alert fired), % of the balance before its first trade, as that table's Return.
+    // A tap shows only that week / month on the whole tab (the account then starts from the starting balance there).
+    function demoWorstCard(u, T, cfg) {
+      const U = WORST_UNITS[u], ws = worstSpan(T.map(t => ({ date: t.x.pr.signal.date, v: t.pnl, t })), u, sigPeriodRange()), sm = v => signedMoney(v, cfg.cur);
+      const box = (val, sub, sub2, tone, tip, go) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col' + (go ? ' cursor-pointer hover:border-amber-500' : '') + '" data-demo="worst' + u + '"'
+        + (go ? ' role="button" tabindex="0" data-wu="' + u + '" data-wf="' + go.from + '" data-wt="' + go.to + '" data-wx="' + esc(go.txt) + '" onclick="sigShowWorst(this.dataset.wu, this.dataset.wf, this.dataset.wt, this.dataset.wx)" onkeydown="if (event.key === \'Enter\' || event.key === \' \') { event.preventDefault(); this.click(); }"' : '')
+        + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Worst ' + U.word + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (tone || 'text-slate-100') + '">' + val + '</div>'
+        + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + (sub2 ? '<div class="text-[10px] text-slate-500 worst-sub2">' + sub2 + '</div>' : '') + '</div></div>';
+      if (!ws) return box('—', '', '', '', '', null);
+      const w = ws.worst, txt = worstSpanTxt(ws), before = w.items[0].t.before, pc = before > 0 ? w.v / before * 100 : null, won = w.items.filter(x => x.v > 0).length, go = ws.n >= 2 ? { from: w.from, to: w.to, txt } : null;
+      const tip = 'The worst calendar ' + U.word + ' of this account (' + (u === 'w' ? 'Monday to Sunday' : '1st to last day') + ', by the day each alert fired): ' + w.n + ' trade' + (w.n === 1 ? '' : 's') + ', ' + won + 'W / ' + (w.n - won) + 'L, ' + sm(w.v)
+        + (pc != null ? ', ' + pfmt(pc) + ' of the ' + money(before, cfg.cur) + ' balance before its first trade' : '') + '. ' + ws.lost + ' of the ' + ws.n + ' ' + U.words + ' with trades lost; an average ' + U.word + ' made ' + sm(ws.avg) + '.'
+        + (w.cut ? ' Cut to the period in view.' : '') + (go ? ' Tap to see only that ' + U.word + ' (the account then starts it from ' + money(cfg.start, cfg.cur) + ').' : '');
+      return box(esc(sm(w.v)), txt + (pc != null ? ' · ' + pfmt(pc) : ''), worstSub2(ws), w.v < 0 ? 'text-rose-400' : 'text-emerald-400', tip, go);
+    }
     // ---- What to improve: the groups that cost the most and made the most, and what was skipped ----
     const DEMO_TIP_BYS = ["coin", "setup", "tf", "side", "stop", "dow", "hold"];
     function demoTipsHtml() {
@@ -13599,6 +13683,7 @@
         + card('Lowest balance', m(run.low), pfmt((run.low - cfg.start) / cfg.start * 100) + ' vs start', tone(run.low - cfg.start), '', 'low')
         + card('Best / worst', statPair([run.best && run.best.pnl > 0 ? esc(sm(run.best.pnl)) : '—', 'text-emerald-400', run.best && run.best.pnl > 0 ? esc(btSym(run.best.x.pr.signal.symbol)) : ''], [run.worst && run.worst.pnl < 0 ? esc(sm(run.worst.pnl)) : '—', 'text-rose-400', run.worst && run.worst.pnl < 0 ? esc(btSym(run.worst.x.pr.signal.symbol)) : '']), '', '', 'Best and worst single trade', 'bw')
         + card('Leverage needed', levTxt(run.maxLev || null), run.capped ? run.capped + ' trade' + (run.capped === 1 ? '' : 's') + ' capped' + (run.capCoin === run.capped ? ' at the coin\'s max' : cfg.lev && !run.capCoin ? ' at ' + cfg.lev + 'x' : '') : cfg.lev ? 'none over ' + cfg.lev + 'x' : 'highest of any trade', run.capped ? 'text-amber-300' : '', 'Position = risk ÷ stop distance. Leverage = position ÷ balance. A trade that needs more than the coin allows' + (cfg.lev ? ' or your cap' : '') + ' is taken at that leverage, so it risks less.', 'lev')
+        + demoWorstCard('w', T, cfg) + demoWorstCard('m', T, cfg)
         + '</div>';
       const curve = demoChartHtml(T, cfg);
       demoLast = { T, cfg, held, first, last, one1, run };
@@ -13975,8 +14060,19 @@
         const openTxt = (opn.n ? ` · ${opn.n} open` : "") + (opn.noStop ? ` · ${opn.noStop} no stop` : "") + (opn.none ? ` · ${opn.none} no result` : "") + (opn.noData ? ` · ${opn.noData} no price data` : "");
         const openNow = opn.priced ? `${opn.n} open: ${rfmt(opn.r)} now` : opn.n ? `${opn.n} open, not counted` : "";
         // In the order they fired: the deepest fall and the longest losing run.
-        const run = sigRunStats(sigGraded(pairs).map(x => x.o.r));
+        const gradedNow = sigGraded(pairs), run = sigRunStats(gradedNow.map(x => x.o.r));
         const bestPr = pick((a, b) => a > b), worstPr = pick((a, b) => a < b);
+        // Worst week and month of the view, each a tap away from being the view (lakky, 2026-12-05).
+        const wItems = gradedNow.map(x => ({ date: x.pr.signal.date, v: x.o.r, p: sigOutPct(x.pr) })), range = sigPeriodRange();
+        const worstItem = u => {
+          const U = WORST_UNITS[u], ws = worstSpan(wItems, u, range), label = 'Worst ' + U.word;
+          if (!ws) return { label, val: '—', sub: '', color: 'text-slate-200', id: 'worst' + u };
+          const w = ws.worst, txt = worstSpanTxt(ws), pm = sumPct(w.items.map(x => x.p)), won = w.items.filter(x => x.v > 0).length, go = ws.n >= 2;
+          return { label, val: rfmt(w.v), sub: txt + ' · ' + w.n + ' trade' + (w.n === 1 ? '' : 's'), sub2: worstSub2(ws), color: w.v < 0 ? 'text-rose-400' : 'text-emerald-400', id: 'worst' + u,
+            go: go ? [u, w.from, w.to, txt] : null,
+            tip: 'The worst calendar ' + U.word + ' (' + (u === 'w' ? 'Monday to Sunday' : '1st to last day') + ', by the day each alert fired): ' + w.n + ' trade' + (w.n === 1 ? '' : 's') + ', ' + won + 'W / ' + (w.n - won) + 'L, ' + rfmt(w.v) + (pm != null ? ' (' + pfmt(pm) + ' price move)' : '') + '. '
+              + ws.lost + ' of the ' + ws.n + ' ' + U.words + ' with trades lost; an average ' + U.word + ' made ' + rfmt(ws.avg) + '.' + (w.cut ? ' Cut to the period in view.' : '') + (go ? ' Tap to see only that ' + U.word + '.' : '') };
+        };
         const items = [
           { label: "Alerts", val: String(pairs.length), sub: `${taken} taken by you`, color: "text-slate-200" },
           { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting` + openTxt, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} not filled yet` + (opn.n ? `; ${opn.n} filled and still open (no TP or SL yet)` : "") + (opn.noStop ? `; ${opn.noStop} filled, but the SL picked finds no stop for them, so they are no trade` : "") + (opn.none ? `; ${opn.none} filled with no result from the scanner (still open, or closed by its time limit)` : "") + (opn.noData ? `; ${opn.noData} have no prices to replay (a coin Delta doesn't list)` : "") + `. Only closed trades count in Win rate, Total R and the rest.` },
@@ -13985,14 +14081,33 @@
           { label: "Average R", val: scored.length ? rfmt(avg(rs)) + (psAll.some(x => x != null) ? pMove(sumPct(psAll) / psAll.filter(x => x != null).length) : "") : "—", sub: "per alert (expectancy)", color: avg(rs) >= 0 ? "text-emerald-400" : "text-rose-400" },
           { label: "Profit factor", val: gl > 0 ? (gw / gl).toFixed(2) : (gw > 0 ? "∞" : "—"), sub: gw / Math.max(gl, 0.0001) >= 1.5 ? "healthy" : "thin", color: gw >= gl ? "text-emerald-400" : "text-rose-400" },
           { label: "Max drawdown", val: scored.length ? (run.maxDD ? "-" + run.maxDD.toFixed(2) + "R" : "0R") : "—", sub: scored.length ? `worst run: ${run.maxLs} loss${run.maxLs === 1 ? "" : "es"} in a row` : "", tip: "The deepest fall from a high of the running total, every alert in the order it fired at 1R. Worst run = the most losses in a row.", color: "text-rose-400" },
-          { label: "Best / worst", val: scored.length ? statPair([rfmt(Math.max(...rs)), "text-emerald-400", bestPr ? esc(bestPr.signal.symbol) : ""], [rfmt(Math.min(...rs)), "text-rose-400", worstPr ? esc(worstPr.signal.symbol) : ""]) : "—", sub: scored.length ? "" : "single alert", tip: ["Best: " + describe(bestPr) + (pOfPick(bestPr) != null ? " (" + pfmt(pOfPick(bestPr)) + ")" : ""), "Worst: " + describe(worstPr) + (pOfPick(worstPr) != null ? " (" + pfmt(pOfPick(worstPr)) + ")" : ""), tipFor(worstPr)].filter(Boolean).join(". ").replace(/&middot;|·/g, "-"), color: "text-slate-200" }
+          { label: "Best / worst", val: scored.length ? statPair([rfmt(Math.max(...rs)), "text-emerald-400", bestPr ? esc(bestPr.signal.symbol) : ""], [rfmt(Math.min(...rs)), "text-rose-400", worstPr ? esc(worstPr.signal.symbol) : ""]) : "—", sub: scored.length ? "" : "single alert", tip: ["Best: " + describe(bestPr) + (pOfPick(bestPr) != null ? " (" + pfmt(pOfPick(bestPr)) + ")" : ""), "Worst: " + describe(worstPr) + (pOfPick(worstPr) != null ? " (" + pfmt(pOfPick(worstPr)) + ")" : ""), tipFor(worstPr)].filter(Boolean).join(". ").replace(/&middot;|·/g, "-"), color: "text-slate-200" },
+          worstItem('w'), worstItem('m')
         ];
+        // In a worst week / month view: say so, with the way back to the period it came from.
+        const wOn = sigWorstOn();
+        if (wOn) {
+          const b = document.createElement('div');
+          b.id = 'sigWorstNote';
+          b.className = 'col-span-full text-[11px] font-mono text-amber-300';
+          b.title = 'The worst ' + WORST_UNITS[wOn.u].word + ' when it was tapped. Changing other filters keeps these dates.';
+          b.innerHTML = 'Showing the worst ' + WORST_UNITS[wOn.u].word + ' of ' + esc(worstBackTxt(wOn.back)) + ': <b>' + esc(wOn.txt) + '</b> · <button type="button" id="sigWorstBack" class="underline" onclick="sigWorstBack()">Back to ' + esc(worstBackTxt(wOn.back)) + '</button>';
+          strip.insertBefore(b, strip.firstChild);
+        }
         items.forEach(it => {
           const card = document.createElement('div');
           if (it.tip) card.title = it.tip;
+          if (it.id) card.dataset.strip = it.id;
           card.className = 'bg-terminal-card border border-terminal-border hover:border-terminal-borderLight p-2.5 rounded-lg flex flex-col justify-between transition-colors' + (cv0 && cv0.loading ? ' opacity-50' : '');
           card.innerHTML = `<span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">${it.label}</span>
-            <div class="my-0.5"><div class="text-base sm:text-lg font-bold ${it.color} mono-num">${it.val}</div>${it.sub ? `<div class="text-[10px] text-slate-400 truncate">${statSub(it.sub)}</div>` : ""}</div>`;
+            <div class="my-0.5"><div class="text-base sm:text-lg font-bold ${it.color} mono-num">${it.val}</div>${it.sub ? `<div class="text-[10px] text-slate-400 truncate">${statSub(it.sub)}</div>` : ""}${it.sub2 ? `<div class="text-[10px] text-slate-500 worst-sub2">${it.sub2}</div>` : ""}</div>`;
+          // A worst card is a button: the view becomes that week / month.
+          if (it.go) {
+            card.setAttribute('role', 'button'); card.tabIndex = 0;
+            card.classList.add('cursor-pointer', 'hover:border-amber-500');
+            card.onclick = () => sigShowWorst(...it.go);
+            card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sigShowWorst(...it.go); } };
+          }
           strip.appendChild(card);
         });
         // With an exit target picked, say so: these are what-if numbers, not the scanner's.
@@ -16653,6 +16768,7 @@
       state.ui.sigDay = "";
       const p = sigPeriod();
       p.mode = mode;
+      delete p.worst; // any period picked by hand ends a worst week / month view
       if (mode === "custom") {
         p.from = document.getElementById('sigCustomFrom')?.value || p.from || iso(new Date());
         p.to = document.getElementById('sigCustomTo')?.value || p.to || iso(new Date());
@@ -18980,6 +19096,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-05.227', pr: 140, title: 'Signals: worst week and worst month', pts: ['Two new numbers on top of Signals: Worst week and Worst month, the calendar week / month with the lowest R in view, its dates, trades and how many weeks / months lost', 'Tap one: the whole tab shows only that week or month (Back returns to your period)', 'Demo account: the same two in money and % of the balance, and Results by week / month tags that row worst'] },
       { v: '2026-12-05.226', pr: 139, title: 'Best settings: 20 different results, close ones folded', pts: ['The top list had near copies (Early entry 0.01% vs 0.02%, a trail 0.25R wider) as separate rows. A mix within 0.02R a trade of a better one now folds under it as "≈ N close mixes", each with Use', 'Real data: Early entry 0.01% looked +2.1R better, but that was one trade flipping; such noise no longer ranks as a new option', 'Cleaner rows on a phone (Avg / Older / Newest on one line), and the answer shows before the bull / bear / sideways part finishes (about twice as soon)'] },
       { v: '2026-12-05.225', pr: 138, title: 'Signals: Auto trade tab and saved settings 1 / 2 / 3', pts: ['New Auto trade tab beside Zone / Fib / Trendline: backtests the setups the live bot trades now (TL breaks, 1D fib L2 + L4 on BTC flat days, 1D TL with the BTC trend), each with the bot\'s own rules read from its config, then the bot\'s limits (one trade per coin, 15R kill switch) over all of them', 'Each setup: In / Out, its own numbers, and Open in Fib / Trendline tab with the bot\'s settings on', 'Fib and Trendline tabs: Saved 1 / 2 / 3 keeps every filter and rule; tap a slot to come back to it. Slots sync with your other devices'] },
       { v: '2026-12-05.224', pr: 137, title: 'BTC day: 4h trend, as the live bot', pts: ['The BTC day row (Bullish / Bearish / Sideways, With / Against trend) now reads BTC\'s trend from 4h candles closed by each alert or trade, the same rule as the day. The live bot does the same since 5 Dec', 'Replayed Jan 2025 - now, the 1D TL with-trend setup made +0.16R a trade with 4h vs +0.00R with the day (the day turns ~6-11 days late)', 'Day in the same row switches back; the Market days calendar stays by day'] },
