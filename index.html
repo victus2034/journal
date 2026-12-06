@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.228">
+  <meta name="app-version" content="2026-12-06.229">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -248,6 +248,25 @@
     .demo-tipsub{grid-column:1 / -1;font-size:10px;color:var(--dim)}
     .demo-skips{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .5rem;margin-top:.6rem;padding:.5rem .6rem;border-radius:.5rem;border:1px dashed rgba(245,158,11,.4);font-size:12px}
     .demo-trbox{border:1px solid var(--line);border-radius:.6rem;padding:.15rem .6rem}
+    /* Demo account notes (v.229): title + key number, label / value rows, Details folded. Side by side from 640px. */
+    .demo-notes{display:grid;grid-template-columns:1fr;gap:.5rem;margin-bottom:.75rem;align-items:start}
+    @media (min-width:640px){.demo-notes{grid-template-columns:1fr 1fr;grid-auto-flow:row dense}.demo-notes>#sigDemoRealLine{grid-column:2;grid-row:span 2}}
+    @media (min-width:1280px){.demo-notes{grid-template-columns:1fr 1.25fr 1fr}.demo-notes>#sigDemoRealLine{grid-row:span 1}}
+    .demo-note{padding:.5rem .7rem .45rem;font-size:12.5px;line-height:1.4;min-width:0}
+    .dn-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.1rem .75rem;margin-bottom:.15rem}
+    .dn-key{color:var(--mut);white-space:nowrap}.dn-key b{color:var(--txt)}
+    .dn-row{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;padding:.2rem 0;border-top:1px solid var(--line)}
+    .dn-l{color:var(--mut);min-width:0}
+    .dn-sub{color:var(--dim);font-size:11.5px}
+    .dn-v{white-space:nowrap;text-align:right;font-weight:600;color:var(--txt)}
+    .dn-v.dn-sum,.dn-row:has(.dn-sum) .dn-l{font-weight:700;color:var(--txt)}
+    .dn-why .dn-row[data-why] .dn-l{padding-left:.5rem}
+    .dn-line{color:var(--mut);font-size:11.5px;padding:.25rem 0 0;border-top:1px solid var(--line)}
+    .dn-how>summary{cursor:pointer;color:var(--dim);font-size:11.5px;padding-top:.3rem;list-style:none;width:max-content}
+    .dn-how>summary::-webkit-details-marker{display:none}
+    .dn-how>summary::before{content:"▸ "}.dn-how[open]>summary::before{content:"▾ "}
+    .dn-howtxt{color:var(--mut);font-size:11.5px;line-height:1.45;padding:.15rem 0 .1rem 1.1rem;list-style:disc}
+    .dn-howtxt li+li{margin-top:.15rem}
     .demo-trhead{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;width:100%;padding:.55rem 0;text-align:left}
     .demo-trbody{padding:.2rem 0 .6rem;border-top:1px solid var(--line)}
     .demo-tl>span{white-space:nowrap}
@@ -501,6 +520,8 @@
       #goalChips button,#wnBox .wn-head button{min-height:32px}
       #inspChecklist button,#reviewQueuePanel button.flex{min-height:32px;align-items:center}
       summary.cursor-pointer{padding-top:.35rem;padding-bottom:.35rem}
+      .dn-how>summary{min-height:32px;padding:.45rem .25rem .2rem 0;display:flex;align-items:center}
+      .dn-how>summary::before{margin-right:.25rem}
       .seg button{min-height:34px}
       .fsel select{min-height:34px}
       #goalNav button{min-width:32px;min-height:32px}
@@ -12449,7 +12470,7 @@
       const older = 'older 60%', newest = 'newest 40%';
       if (n < LUCK_MIN || a.length < LUCK_PART || b.length < LUCK_PART) {
         o.k = 'few';
-        o.why = n < LUCK_MIN ? n + ' trade' + (n === 1 ? '' : 's') + ': one or two decide it (needs ' + LUCK_MIN + '+)' : 'only ' + Math.min(a.length, b.length) + ' in the ' + (a.length < b.length ? older : newest) + ' (needs ' + LUCK_PART + '+ in each part)';
+        o.why = n < LUCK_MIN ? 'only ' + n + ' trade' + (n === 1 ? '' : 's') + ', needs ' + LUCK_MIN + '+' : 'only ' + Math.min(a.length, b.length) + ' in the ' + (a.length < b.length ? older : newest) + ', needs ' + LUCK_PART + '+';
       } else if (st.avg <= 0) { o.k = 'lose'; o.why = 'loses ' + rfmt(st.avg) + ' a trade' + (o.a.avg > 0 ? ', though the ' + older + ' wins' : o.b.avg > 0 ? ', though the ' + newest + ' wins' : ' in both parts'); }
       else if (o.a.avg <= 0 || o.b.avg <= 0) { o.k = 'luck'; o.why = 'wins only on the ' + (o.a.avg > 0 ? older : newest) + '; the ' + (o.a.avg > 0 ? newest : older) + ' loses'; }
       else if (o.b.avg < o.a.avg * 0.5) { o.k = 'weak'; o.why = 'wins in both parts, but the ' + newest + ' makes under half the older'; }
@@ -13561,6 +13582,23 @@
         + (rowsT.length ? '' : '<p class="text-[11px] text-slate-500 py-2">None in this view.</p>')
         + (rowsT.length > LIMIT ? '<div class="text-center mt-2"><button type="button" onclick="demoShowAll()" class="px-3 py-1 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">' + (demoAll ? 'Show the newest ' + LIMIT : 'Show all ' + rowsT.length) + '</button></div>' : '') + '</div>';
     }
+    // Demo account notes (v.229, lakky: "make these things shorter and cleaner"): a title with its key number on one
+    // line, a few label / value rows under it, the rest as points folded under Details. demoHow keeps a Details open across
+    // redraws (any setting redraws the results), per note: time, real, fee, wd. It is set on the tap itself: the toggle
+    // event comes a task later, and a redraw in between (Exit at prices landing) drew it shut again.
+    const demoHow = {};
+    const DEMO_NOTE_TONES = { ok: ['border-emerald-500/40 bg-emerald-500/5', 'text-emerald-400'], info: ['border-sky-500/40 bg-sky-500/5', 'text-sky-300'], warn: ['border-amber-500/40 bg-amber-500/5', 'text-amber-300'] };
+    function demoNote(id, key, tone, title, head, body, how, extra) {
+      const T = DEMO_NOTE_TONES[tone] || DEMO_NOTE_TONES.ok, pts = (how || []).filter(Boolean);
+      return '<div id="' + id + '" class="demo-note rounded-lg border ' + T[0] + '"><div class="dn-head"><b class="' + T[1] + '">' + title + '</b>' + (head ? '<span class="dn-key">' + head + '</span>' : '') + '</div>'
+        + body
+        + (pts.length ? '<details class="dn-how" data-how="' + key + '"' + (demoHow[key] ? ' open' : '') + ' ontoggle="demoHow[\'' + key + '\'] = this.open"><summary onclick="demoHow[\'' + key + '\'] = !this.parentElement.open">Details</summary><ul class="dn-howtxt">' + pts.map(x => '<li>' + x + '</li>').join('') + '</ul>' + (extra || '') + '</details>' : '')
+        + '</div>';
+    }
+    // label and sub are HTML (escaped by the caller); attrs goes on the row as is.
+    function demoRow(label, value, cls, sub, attrs) {
+      return '<div class="dn-row"' + (attrs || '') + '><span class="dn-l">' + label + (sub ? ' <span class="dn-sub">' + sub + '</span>' : '') + '</span>' + (value ? '<span class="dn-v ' + (cls || '') + '">' + value + '</span>' : '') + '</div>';
+    }
     function demoDrawOut() {
       const out = document.getElementById('sigDemoOut');
       if (!out) return;
@@ -13577,79 +13615,85 @@
       if (cfg.warn) notes.push('<p class="text-amber-300 mb-2">' + esc(cfg.warn) + '</p>');
       if (run.blownAt != null) notes.push('<p class="text-rose-400 font-bold mb-2">Account blown on trade ' + (run.blownAt + 1) + ' of ' + demoRows.length + ' (' + esc(last.date + ' ' + (last.time || '')) + '): the balance hit ' + m(0) + '. The rest of the alerts are not counted.</p>');
       if (run.tooBig) notes.push('<p class="text-amber-300 mb-2">Stopped after trade ' + n + ': the balance grew past 1,000,000,000,000,000, too large to count.</p>');
-      // Fees on or off, said in one line with the money paid and the other way's result.
+      // The notes above the numbers (v.229, lakky: "make these things shorter and cleaner"): each a title with its key
+      // number, a few label / value rows, and the rest folded under Details (demoNote, demoRow).
       const bkl = demoBroker(cfg.broker).label, ord = demoOrders(cfg.orders), rate = { mk: cfg.mk, tk: cfg.tk }, nm = { mk: 'maker', tk: 'taker' };
       const legs = ord.legs.map((l, j) => rate[l] + '% ' + nm[l] + (j ? ' out' : ' in')).join(' + ') + ' + ' + DEMO_GST + '% GST';
       const nNse = T.filter(t => t.x.nse).length, noStop = T.filter(t => !(t.x.slp > 0)).length;
       const alt = cfg.feePct != null ? demoRun(demoPlay(cfg, !cfg.feesOn), cfg) : null;
       // With withdrawals, a result is the balance plus what was taken out (total).
       const altTxt = r => '<span class="' + tone(r.ret) + '">' + m(r.total) + ' (' + (pfmt(r.ret) || '0.00%') + ')</span>';
-      // Real orders on or off, in one line: what was placed, what was skipped and why, and the other way's result.
+      const cnt = v => Number(v).toLocaleString('en-US');
+      const btn = (on, label, c) => ' <button type="button" onclick="' + on + '" class="underline ' + c + '">' + label + '</button>';
+      // Real orders: placed of all, the steps from any size to this result ("What changed the result", lakky 2026-11-13:
+      // Signals +14.51R, the Demo -36% with real CoinDCX orders), what was skipped and why. The rules are under Details.
       const W = run.why, sk = run.skips.length, dcx = cfg.broker === 'coindcx', one1 = dcx ? 'min order' : 'contract';
       const other = demoRun(rows, Object.assign({}, cfg, { real: !cfg.real }));
       const capTxt = cfg.lot1Cap ? cfg.lot1Cap + '×' : '';
-      const skipBits = [W.lot ? W.lot + (cfg.lot1 === 'always' ? ' over the leverage at 1 ' + one1 : ' smaller than 1 ' + one1) : '', W.big ? W.big + ' where 1 ' + one1 + ' risks over ' + capTxt + ' the plan' : '', W.tight ? W.tight + ' stop under ' + cfg.minStop + '%' : '', W.ticks ? W.ticks + ' stop within ' + DEMO_MIN_TICKS + ' ticks' : '', W.venue ? W.venue + ' not on ' + bkl : ''].filter(Boolean);
+      const skipBits = [W.lot ? cnt(W.lot) + (cfg.lot1 === 'always' ? ' over the leverage at 1 ' + one1 : ' smaller than 1 ' + one1) : '', W.big ? cnt(W.big) + ' where 1 ' + one1 + ' risks over ' + capTxt + ' the plan' : '', W.tight ? cnt(W.tight) + ' stop under ' + cfg.minStop + '%' : '', W.ticks ? cnt(W.ticks) + ' stop within ' + DEMO_MIN_TICKS + ' ticks' : '', W.venue ? cnt(W.venue) + ' not on ' + bkl : '', W.margin ? cnt(W.margin) + ' no free margin' : ''].filter(Boolean);
       const specTxt = dcx ? 'Min orders and leverage as CoinDCX listed them on ' + DEMO_SPECS_AT + '.' : demoLive ? 'Contract sizes and leverage read live from Delta.' : 'Contract sizes and leverage as Delta listed them on ' + DEMO_SPECS_AT + (demoLiveBusy ? ' (reading Delta now…)' : '') + '.';
-      const realLine = '<div id="sigDemoRealLine" class="rounded-lg border p-2 mb-3 text-[11px] ' + (cfg.real ? 'border-sky-500/40 bg-sky-500/5' : 'border-amber-500/40 bg-amber-500/5') + '">'
-        + (cfg.real
-          ? '<b class="text-sky-300">Real orders on</b> · ' + esc(bkl) + ': whole ' + one1 + 's, rounded down; each coin\'s max leverage' + (cfg.lev ? ' and your ' + cfg.lev + 'x' : '') + '; stops under ' + cfg.minStop + '% or ' + DEMO_MIN_TICKS + ' ticks skipped. '
-            + 'Placed <b class="text-slate-100">' + n + '</b> of ' + (n + sk) + (sk ? ', skipped <b class="text-amber-300">' + sk + '</b>: ' + skipBits.join(', ') : '') + '.'
-            + (run.capCoin ? ' ' + run.capCoin + ' sized down to the coin\'s max leverage.' : '')
-            + (cfg.lot1 === 'always'
-              ? ' <b class="text-amber-300">Test: every trade is 1 ' + one1 + '</b>, whatever it risks (risk per trade not used)' + (run.ones ? '; up to <b class="text-rose-400">' + run.oneMax.toFixed(1) + '%</b> of the balance on one trade' : '') + '.'
-              : cfg.lot1 === 'one'
-                ? (run.ones ? ' ' + run.ones + ' taken at 1 ' + one1 + ', risking more than planned (up to <b class="text-rose-400">' + run.oneMax.toFixed(1) + '%</b> of the balance on one trade' + (capTxt ? ', never over ' + capTxt + ' the plan' : '') + ').' : '')
-                : ' Each trade is as many ' + one1 + 's as the risk allows, never more risk than planned.')
-            + ' Any size, every alert: ' + altTxt(other) + '. ' + specTxt
-            + (nNse || rows.some(x => x.nse) ? ' NSE: 1 share, ' + DEMO_NSE_LEV + 'x.' : '')
-          : '<b class="text-amber-300">Real orders off</b>: every trade at its exact risk ÷ stop size, however small. As real ' + esc(bkl) + ' orders: ' + altTxt(other) + ', ' + other.trades.length + ' of ' + rows.length + ' placed.'
-            + ' <button type="button" onclick="demoSet(\'real\', true)" class="underline text-sky-300">Use real orders</button>')
-        + '</div>';
-      // What changed the result (lakky, 2026-11-13: Signals +14.51R, the Demo -36% with real
-      // CoinDCX orders): from any size, every alert, one real-order rule at a time, each on
-      // top of the ones before, ending at this result. Fees are in every step, as in Signals.
-      let whyLine = '';
-      if (cfg.real && cfg.lot1 !== 'always') {
-        const step = parts => demoRun(rows, Object.assign({}, cfg, { parts }));
-        const r1 = step({ stop: false, lev: false, lots: false }), r2 = step({ lev: false, lots: false }), r3 = step({ lots: false });
-        const nStop = (W.tight || 0) + (W.ticks || 0), nLot = (W.lot || 0) + (W.big || 0);
-        const lotBits = [nLot ? nLot + ' skipped' : '', run.ones ? run.ones + ' at 1 ' + one1 : '', run.rounded ? run.rounded + ' rounded down' : ''].filter(Boolean).join(', ');
-        const steps = [
-          ['venue', 'not on ' + bkl, W.venue ? W.venue + ' skipped' : '', other, r1],
-          ['stop', 'stop too tight', nStop ? nStop + ' skipped' : '', r1, r2],
-          ['lev', 'coin\'s max leverage', run.capCoin ? run.capCoin + ' sized down' : '', r2, r3],
-          ['lots', 'whole ' + one1 + 's', lotBits, r3, run]
-        ].filter(x => x[2] || Math.abs(x[4].total - x[3].total) > cfg.start * 1e-6);
-        const chg = d => '<b class="' + tone(d) + '">' + sm(d) + ' (' + (pfmt(d / cfg.start * 100) || '0.00%') + ')</b>';
-        whyLine = '<div id="sigDemoWhy" class="rounded-lg border border-slate-500/40 bg-slate-500/5 p-2 mb-3 text-[11px]"><b class="text-slate-200">What changed the result</b> · any size, every alert ' + altTxt(other)
-          + steps.map(x => ' → <span data-why="' + x[0] + '">' + esc(x[1]) + (x[2] ? ' (' + esc(x[2]) + ')' : '') + ' ' + chg(x[4].total - x[3].total) + '</span>').join('')
-          + ' = ' + altTxt(run) + '. Each step adds one rule to the ones before; fees are in every step, as in Signals.'
-          + (W.venue && sigCoinMode() !== (dcx ? 'dcx' : 'delta') ? ' <button type="button" onclick="setSigCoins(\'' + (dcx ? 'dcx' : 'delta') + '\')" class="underline text-sky-300">Show only ' + esc(bkl) + ' coins on the tab</button> so Signals and this account count the same alerts.' : '')
-          + '</div>';
+      let realLine;
+      if (cfg.real) {
+        // Each step adds one rule to the ones before, ending at this result; fees are in every step, as in Signals.
+        let why = demoRow('Any size, every alert', altTxt(other));
+        if (cfg.lot1 !== 'always') {
+          const step = parts => demoRun(rows, Object.assign({}, cfg, { parts }));
+          const r1 = step({ stop: false, lev: false, lots: false }), r2 = step({ lev: false, lots: false }), r3 = step({ lots: false });
+          const nStop = (W.tight || 0) + (W.ticks || 0), nLot = (W.lot || 0) + (W.big || 0);
+          const lotBits = [nLot ? cnt(nLot) + ' skipped' : '', run.ones ? cnt(run.ones) + ' at 1 ' + one1 : '', run.rounded ? cnt(run.rounded) + ' rounded down' : ''].filter(Boolean).join(', ');
+          const steps = [
+            ['venue', 'Not on ' + bkl, W.venue ? cnt(W.venue) + ' skipped' : '', other, r1],
+            ['stop', 'Stop too tight', nStop ? cnt(nStop) + ' skipped' : '', r1, r2],
+            ['lev', 'Coin\'s max leverage', run.capCoin ? cnt(run.capCoin) + ' sized down' : '', r2, r3],
+            ['lots', 'Whole ' + one1 + 's', lotBits, r3, run]
+          ].filter(x => x[2] || Math.abs(x[4].total - x[3].total) > cfg.start * 1e-6);
+          const chg = d => '<b class="' + tone(d) + '">' + sm(d) + ' (' + (pfmt(d / cfg.start * 100) || '0.00%') + ')</b>';
+          why = '<div id="sigDemoWhy" class="dn-why">' + why
+            + steps.map(x => demoRow('+ ' + esc(x[1]), chg(x[4].total - x[3].total), '', x[2] ? '(' + esc(x[2]) + ')' : '', ' data-why="' + x[0] + '"')).join('')
+            + demoRow('= Real orders', altTxt(run), 'dn-sum')
+            + (W.venue && sigCoinMode() !== (dcx ? 'dcx' : 'delta') ? '<div class="dn-line">' + btn('setSigCoins(\'' + (dcx ? 'dcx' : 'delta') + '\')', 'Show only ' + esc(bkl) + ' coins on the tab', 'text-sky-300') + ' so Signals counts the same alerts.</div>' : '')
+            + '</div>';
+        }
+        const risky = cfg.lot1 === 'always'
+          ? demoRow('<span class="text-amber-300">Test: every trade is 1 ' + one1 + '</span>', run.ones ? 'up to ' + run.oneMax.toFixed(1) + '% of balance' : '', 'text-rose-400', '(whatever it risks)')
+          : cfg.lot1 === 'one' && run.ones ? demoRow(cnt(run.ones) + ' taken at 1 ' + one1, 'up to ' + run.oneMax.toFixed(1) + '% of balance', 'text-rose-400', '(more than planned' + (capTxt ? ', never over ' + capTxt + ' the plan' : '') + ')') : '';
+        const how = ['Whole ' + one1 + 's, rounded down', 'Each coin\'s max leverage' + (cfg.lev ? ' and your ' + cfg.lev + 'x' : '') + (run.capCoin ? ' (' + cnt(run.capCoin) + ' sized down to the coin\'s max leverage)' : ''),
+          'Stops under ' + cfg.minStop + '% or ' + DEMO_MIN_TICKS + ' ticks skipped',
+          cfg.lot1 === 'always' ? 'Every trade is 1 ' + one1 + ', whatever it risks (risk per trade not used)'
+            : cfg.lot1 === 'one' ? 'Too small for 1 ' + one1 + ': taken at 1 ' + one1 + (capTxt ? ' if it risks up to ' + capTxt + ' the plan' : ', whatever it risks')
+            : 'Each trade is as many ' + one1 + 's as the risk allows, never more risk than planned',
+          cfg.lot1 !== 'always' ? 'Each step above adds one rule to the ones before; fees are in every step, as in Signals' : '',
+          specTxt.replace(/\.$/, ''), nNse || rows.some(x => x.nse) ? 'NSE: 1 share, ' + DEMO_NSE_LEV + 'x' : ''];
+        realLine = demoNote('sigDemoRealLine', 'real', 'info', 'Real orders on · ' + esc(bkl), '<b>' + cnt(n) + '</b> of ' + cnt(n + sk) + ' placed',
+          why + risky + (sk ? '<div class="dn-line">Skipped <b class="text-amber-300">' + cnt(sk) + '</b>: ' + skipBits.join(' · ') + '</div>' : ''), how);
+      } else {
+        realLine = demoNote('sigDemoRealLine', 'real', 'warn', 'Real orders off', '',
+          demoRow('As real ' + esc(bkl) + ' orders', altTxt(other), '', '(' + cnt(other.trades.length) + ' of ' + cnt(rows.length) + ' placed)')
+          + '<div class="dn-line">Any size: every trade at its exact risk ÷ stop size, however small.' + btn('demoSet(\'real\', true)', 'Use real orders', 'text-sky-300') + '</div>');
       }
       // Timing (v.221): as they happen, or one at a time, with the other way's result.
       const seqRun = demoRun(rows, Object.assign({}, cfg, { timing: cfg.timing === 'seq' ? 'real' : 'seq' }));
-      const timeLine = '<div id="sigDemoTimeLine" class="rounded-lg border p-2 mb-3 text-[11px] ' + (run.timed ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/5') + '">'
-        + (run.timed
-          ? '<b class="text-emerald-400">Trades as they happen</b> · each sized from the cash on hand when it fills, booked when it closes. Up to <b class="text-slate-100">' + run.maxOpen + '</b> open at once'
-            + (run.marginSkips ? '; <b class="text-amber-300">' + run.marginSkips + '</b> skipped: no free margin (open trades held it' + (cfg.lev ? ' at your ' + cfg.lev + 'x' : '') + ')' : '') + '.'
-            + ' One at a time (each waiting for the one before): ' + altTxt(seqRun) + '.'
-          : '<b class="text-amber-300">One at a time</b>: each trade is sized after the one before has closed, but trades overlap, so this compounds results before they are known.'
-            + (seqRun.timed ? ' As they happen: ' + altTxt(seqRun) + ', up to ' + seqRun.maxOpen + ' open at once.' : '')
-            + ' <button type="button" onclick="demoSet(\'timing\', \'real\')" class="underline text-emerald-300">As they happen</button>')
-        + '</div>';
-      const feeLine = '<div id="sigDemoFeeLine" class="rounded-lg border p-2 mb-3 text-[11px] ' + (cfg.feesOn ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/5') + '">'
-        + (cfg.feesOn
-          ? '<b class="text-emerald-400">Fees on</b> · ' + esc(bkl) + ' · ' + esc(ord.label.toLowerCase()) + ': ' + legs + ' = <b class="text-slate-100">' + cfg.feePct.toFixed(4) + '%</b> of each position.'
-            + ' Paid <b class="text-rose-400">' + m(run.fees) + '</b> on ' + n + ' trade' + (n === 1 ? '' : 's') + (n ? ' (about ' + m(run.fees / n) + ' a trade)' : '') + '.'
-            + (alt ? ' Without fees: ' + altTxt(alt) + '.' : '')
-            + (nNse ? ' NSE alerts pay ' + DEMO_NSE_FEE + '% (Indian broker), whatever the broker.' : '')
-            + (noStop ? ' ' + noStop + ' trade' + (noStop === 1 ? ' has' : 's have') + ' no stop, so no position size and no fee.' : '')
-          : '<b class="text-amber-300">Fees off</b>: Fees above is set to Without, so no trade pays a fee.'
-            + (alt ? ' With ' + esc(bkl) + '\'s fees (' + esc(ord.label.toLowerCase()) + ', ' + cfg.feePct.toFixed(4) + '%): ' + altTxt(alt) + ', ' + m(alt.fees) + ' in fees.' : '')
-            + ' <button type="button" onclick="demoFees(\'' + cfg.broker + '\')" class="underline text-amber-300">Charge fees</button>')
-        + '</div>';
-      // Withdrawals on: the rule, what was taken out, what is left, and the result without them.
+      const timeLine = run.timed
+        ? demoNote('sigDemoTimeLine', 'time', 'ok', 'Trades as they happen', 'up to <b>' + cnt(run.maxOpen) + '</b> open at once',
+          (run.marginSkips ? demoRow('Skipped: no free margin', cnt(run.marginSkips), 'text-amber-300') : '') + demoRow('One at a time', altTxt(seqRun)),
+          ['Each trade is sized from the cash on hand when it fills, and booked when it closes', 'Its margin (position ÷ the leverage allowed' + (cfg.lev ? ': your ' + cfg.lev + 'x or the coin\'s max' : '') + ') is held while it is open; a trade that does not fit beside the open ones is skipped',
+            'One at a time: each trade waits for the one before'])
+        : demoNote('sigDemoTimeLine', 'time', 'warn', 'One at a time', '',
+          '<div class="dn-line">Each trade is sized after the one before closes, but trades overlap, so this compounds results before they are known.</div>'
+          + (seqRun.timed ? demoRow('As they happen', altTxt(seqRun), '', '(up to ' + cnt(seqRun.maxOpen) + ' open)') : '')
+          + '<div class="dn-line">' + btn('demoSet(\'timing\', \'real\')', 'As they happen', 'text-emerald-300') + '</div>');
+      // Fees on or off: the money paid and the other way's result; the rates under Details.
+      const feeLine = cfg.feesOn
+        ? demoNote('sigDemoFeeLine', 'fee', 'ok', 'Fees on · ' + esc(bkl), '<b class="text-rose-400">' + m(run.fees) + '</b> paid',
+          demoRow('Rate', cfg.feePct.toFixed(4) + '%', '', '(' + esc(ord.label.toLowerCase()) + ')')
+          + (n ? demoRow('Per trade', 'about ' + m(run.fees / n), '', '(' + cnt(n) + ' trade' + (n === 1 ? '' : 's') + ')') : '')
+          + (alt ? demoRow('Without fees', altTxt(alt)) : ''),
+          [esc(ord.label) + ': ' + legs + ' = ' + cfg.feePct.toFixed(4) + '% of each position', nNse ? 'NSE alerts pay ' + DEMO_NSE_FEE + '% (Indian broker), whatever the broker' : '',
+            noStop ? noStop + ' trade' + (noStop === 1 ? ' has' : 's have') + ' no stop, so no position size and no fee' : ''])
+        : demoNote('sigDemoFeeLine', 'fee', 'warn', 'Fees off', '',
+          (alt ? demoRow('With ' + esc(bkl) + '\'s fees', altTxt(alt), '', '(' + esc(ord.label.toLowerCase()) + ', ' + cfg.feePct.toFixed(4) + '%)') + demoRow('Fees it would pay', m(alt.fees), 'text-rose-400') : '')
+          + '<div class="dn-line">Fees above is set to Without, so no trade pays a fee.' + btn('demoFees(\'' + cfg.broker + '\')', 'Charge fees', 'text-amber-300') + '</div>');
+      // Withdrawals on: what was taken out, what is left, the result without them; the rule and the list under Details.
       let wdLine = '';
       if (cfg.wd) {
         const wdR = cfg.wd, noWd = demoRun(rows, Object.assign({}, cfg, { wd: null })), L = run.wds, k = L.length;
@@ -13662,13 +13706,13 @@
               + '<td class="pr-3 text-right font-bold text-amber-300">-' + m(w.amt) + '</td><td class="pr-3 text-right text-slate-200">' + m(w.left) + '</td><td class="pr-3 text-right text-emerald-400">' + m(w.sum) + '</td>'
               + '<td class="pr-3 text-right text-slate-400">' + m(w.from) + '</td><td class="whitespace-nowrap text-slate-400">#' + (w.t.i + 1) + ' ' + esc(btSym(g.symbol)) + '</td></tr>'; }).join('')
           + '</tbody></table></div>' : '';
-        wdLine = '<div id="sigDemoWdLine" class="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2 mb-3 text-[11px]">'
-          + '<b class="text-amber-300">Withdrawals on</b> · each time a trade leaves the balance at ' + m(wdR.at) + ' or more, take out ' + esc(what) + ', then trade on from what is left. '
-          + (k ? 'Taken out <b class="text-emerald-400">' + m(run.wd) + '</b> in <b class="text-slate-100">' + k + '</b> withdrawal' + (k === 1 ? '' : 's') + ' (' + day(L[0]) + (k > 1 ? ' – ' + day(L[k - 1]) + '), about ' + m(run.wd / k) + ' each.' : ').')
-              + ' Left in the account <b class="text-slate-100">' + m(run.end) + '</b>; with what was taken out <b class="' + tone(run.ret) + '">' + m(run.total) + ' (' + (pfmt(run.ret) || '0.00%') + ')</b>.'
-            : 'The balance never reached ' + m(wdR.at) + ' (highest ' + m(run.peak) + '), so nothing was taken out.')
-          + ' Without withdrawals: ' + altTxt(noWd) + '.'
-          + list + '</div>';
+        wdLine = demoNote('sigDemoWdLine', 'wd', 'warn', 'Withdrawals on', k ? '<b class="text-emerald-400">' + m(run.wd) + '</b> taken out' : 'none taken out',
+          (k ? demoRow(cnt(k) + ' withdrawal' + (k === 1 ? '' : 's'), k > 1 ? 'about ' + m(run.wd / k) + ' each' : m(run.wd), '', '(' + day(L[0]) + (k > 1 ? ' – ' + day(L[k - 1]) : '') + ')')
+              + demoRow('Left in the account', m(run.end))
+              + demoRow('With what was taken out', m(run.total) + ' (' + (pfmt(run.ret) || '0.00%') + ')', tone(run.ret))
+            : demoRow('Never reached ' + m(wdR.at), 'highest ' + m(run.peak)))
+          + demoRow('Without withdrawals', altTxt(noWd)),
+          ['Each time a trade leaves the balance at ' + m(wdR.at) + ' or more, take out ' + esc(what) + ', then trade on from what is left'], list);
       }
       // The numbers row, like every other tab's (2 / 4 / 8 across, values fitted, two figures stacked).
       const card = (l, v, sub, c, tip, id) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col"' + (id ? ' data-demo="' + id + '"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + '</div></div>';
@@ -13698,8 +13742,9 @@
           return '<tr class="border-t border-terminal-border/60' + (mine ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-200">' + p + '%' + (mine ? ' <span class="text-amber-300 text-[10px]">yours</span>' : '') + (r2.blownAt != null ? ' <span class="text-rose-400 text-[10px]">blown</span>' : '') + '</td><td class="pr-2 text-right font-bold ' + tone(r2.ret) + '">' + m(r2.end) + '</td>' + (cfg.wd ? '<td class="pr-2 text-right text-amber-300">' + m(r2.wd) + '</td>' : '') + '<td class="pr-2 text-right ' + tone(r2.ret) + '">' + (pfmt(r2.ret) || '0.00%') + '</td><td class="pr-2 text-right text-rose-400">-' + r2.maxDDPct.toFixed(2) + '%</td><td class="text-right text-slate-300">' + m(r2.low) + '</td>' + (cfg.real ? '<td class="pl-2 text-right text-slate-400" title="Placed as real orders, of the alerts">' + r2.trades.length + ' / ' + (r2.trades.length + r2.skips.length) + '</td>' : '') + '</tr>'; }).join('')
         + '</tbody></table></div></div>';
 
-      if (!n) { out.innerHTML = notes.join('') + timeLine + realLine + whyLine + feeLine + wdLine + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
-      out.innerHTML = notes.join('') + timeLine + realLine + whyLine + feeLine + wdLine + '<div class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
+      const noteBox = '<div class="demo-notes">' + timeLine + realLine + feeLine + wdLine + '</div>';
+      if (!n) { out.innerHTML = notes.join('') + noteBox + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
+      out.innerHTML = notes.join('') + noteBox + '<div class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
         + (cfg.real && cfg.lot1 === 'always' ? '' : '<div class="mb-4">' + cmp + '</div>')
         + trades
         + '<p class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
@@ -19114,6 +19159,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.229', pr: 142, title: 'Demo account: short, clean cards', pts: ['As they happen, Real orders, Fees and Withdrawals are now short cards: the key number on top, a few rows, the rules folded under Details (as points)', 'What changed the result sits inside Real orders, and its Skipped line now counts every reason (no free margin too)', 'Side by side on iPad; Too few to tell says it in fewer words'] },
       { v: '2026-12-06.228', pr: 141, title: 'Weekly check: saved slots are safe', pts: ['A saved slot 1 / 2 / 3 with a broken value (synced from another device or a hand-edited backup) could break the Signals tab for good: bad values are now left out, and a tab already broken comes back on reload', 'Weekly audit of every tab online and offline with bad inputs: no other bugs found'] },
       { v: '2026-12-05.227', pr: 140, title: 'Signals: worst week and worst month', pts: ['Two new numbers on top of Signals: Worst week and Worst month, the calendar week / month with the lowest R in view, its dates, trades and how many weeks / months lost', 'Tap one: the whole tab shows only that week or month (Back returns to your period)', 'Demo account: the same two in money and % of the balance, and Results by week / month tags that row worst'] },
       { v: '2026-12-05.226', pr: 139, title: 'Best settings: 20 different results, close ones folded', pts: ['The top list had near copies (Early entry 0.01% vs 0.02%, a trail 0.25R wider) as separate rows. A mix within 0.02R a trade of a better one now folds under it as "≈ N close mixes", each with Use', 'Real data: Early entry 0.01% looked +2.1R better, but that was one trade flipping; such noise no longer ranks as a new option', 'Cleaner rows on a phone (Avg / Older / Newest on one line), and the answer shows before the bull / bear / sideways part finishes (about twice as soon)'] },
