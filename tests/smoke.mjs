@@ -6819,7 +6819,10 @@ async function nseCandlesRun() {
     const now = Date.parse('2026-11-09T12:00:00Z'), quiet = async () => { const log = console.log; console.log = () => {}; try { return await tool.main(now); } finally { console.log = log; } };
     await quiet();
     const names = fs.readdirSync(dir).sort();
-    check(JSON.stringify(names) === '["ABC.a.json","ABC.b.json","M&M.a.json","M&M.b.json","index.json"]', 'NSE symbols only, two files each + index: ' + JSON.stringify(names));
+    check(JSON.stringify(names) === '["ABC.a.json","ABC.b.json","M&M.a.json","M&M.b.json","NIFTY50.a.json","NIFTY50.b.json","index.json"]', 'NSE symbols only + the Nifty 50, two files each + index: ' + JSON.stringify(names));
+    // The Nifty 50 (Nifty day row): Yahoo's ^NSEI, daily candles only.
+    const nf = tool.decode(read('NIFTY50.a.json')), nfb = tool.decode(read('NIFTY50.b.json'));
+    check(asks.filter(x => /NSEI/.test(x)).join() === '^NSEI 1d' && nf['60'].length + nfb['60'].length === 0 && nf['1D'].length + nfb['1D'].length > 40, 'Nifty 50 read as ^NSEI, 1d only: ' + JSON.stringify(asks.filter(x => /NSEI/.test(x))) + ' ' + (nf['1D'].length + nfb['1D'].length));
     const a = JSON.parse(read('ABC.a.json')), b = JSON.parse(read('ABC.b.json')), all = {};
     tool.KEYS.forEach(k => { all[k] = tool.decode(read('ABC.a.json'))[k].concat(tool.decode(read('ABC.b.json'))[k]); });
     const ist = t => new Date(t * 1000 + IST).toISOString().slice(0, 16);
@@ -6896,7 +6899,31 @@ async function nseCandlesRun() {
     await page.evaluate(() => { state.ui.sigTgt = '3R'; renderSignalsTable(); });
     await settle();
     check(/Total R \+2\.89R/.test(await strip()), 'NSE body SL at 3R: ' + await strip());
-    check(treeReads === 1 && blobReads === 2, 'branch list read once, ABC\'s two files once: ' + treeReads + ' / ' + blobReads);
+    check(treeReads === 1 && blobReads === 4, 'branch list read once, ABC\'s and the Nifty 50\'s two files once: ' + treeReads + ' / ' + blobReads);
+    // Nifty day (v.238): the BTC day's rule on the Nifty 50, Indian alerts only, row shown with only Indian alerts in view.
+    const nifty = await page.evaluate(() => {
+      const day = 864e5, rows = (from, to, step) => { const out = []; let c = 20000; for (let t = Date.parse(from + 'T09:15:00+05:30'); t <= Date.parse(to + 'T09:15:00+05:30'); t += day) { const w = new Date(t + 330 * 60000).getUTCDay(); if (w === 0 || w === 6) continue; c *= 1 + step; out.push({ time: t / 1000, open: c / (1 + step), high: c * 1.002, low: c / (1 + step) * 0.998, close: c }); } return out; };
+      const up = niftyTrendRows(rows('2026-07-01', '2026-10-19', 0.004), '2026-10-20'), down = niftyTrendRows(rows('2026-07-01', '2026-10-19', -0.004), '2026-10-20');
+      const flat = niftyTrendRows(rows('2026-07-01', '2026-10-19', 0), '2026-10-20');
+      // Today's candle (still forming) judges nothing; a Monday reads Friday's close; over 5 days after the last day: unknown.
+      const forming = niftyTrendRows(rows('2026-07-01', '2026-10-19', 0.004), '2026-10-19');
+      const r = { rowShown: !document.querySelector('#view-signals .sig-row[data-k="nifty"]').classList.contains('hidden'),
+        up: up[up.length - 1], down: down[down.length - 1].bias, flat: flat[flat.length - 1].bias, firstDay: up[0].d, formingLast: forming[forming.length - 1].d,
+        mon: niftyBiasIn([{ d: '2026-10-16', bias: 'bull' }], '2026-10-19'), sameDay: niftyBiasIn([{ d: '2026-10-19', bias: 'bull' }], '2026-10-19'), stale: niftyBiasIn([{ d: '2026-10-01', bias: 'bull' }], '2026-10-19') };
+      niftyRows = up; niftyAt = Date.now();
+      const view = f => { state.ui.niftyFilter = f; renderSignalsTable(); return { n: sigView.pairs.length, why: sigView.empty && sigView.empty.why, bar: document.getElementById('sigNiftyBar').innerText.replace(/\s+/g, ' '), sum: document.getElementById('sigWhichSum').innerText }; };
+      r.bull = view('bull'); r.wtr = view('wtr'); r.atr = view('atr'); r.bear = view('bear');
+      niftyRows = down; r.atrDown = view('atr');
+      // The crypto market: row hidden and off (a crypto alert never passes).
+      state.ui.sigMarket = 'crypto'; r.crypto = view('wtr'); r.cryptoHidden = document.querySelector('#view-signals .sig-row[data-k="nifty"]').classList.contains('hidden');
+      state.ui.sigMarket = ''; niftyRows = up; view('');
+      return r;
+    });
+    check(nifty.rowShown && nifty.up.bias === 'bull' && nifty.down === 'bear' && nifty.flat === 'side' && nifty.firstDay > '2026-08-20' && nifty.formingLast === '2026-10-16', 'Nifty trend by hand (rising bull, falling bear, flat sideways, 40 days to warm up, today left out): ' + JSON.stringify(nifty).slice(0, 400));
+    check(nifty.mon === 'bull' && nifty.sameDay === null && nifty.stale === null, 'Nifty day going in: Monday reads Friday, never the same day, unknown after 5 days: ' + JSON.stringify([nifty.mon, nifty.sameDay, nifty.stale]));
+    check(nifty.bull.n === 1 && nifty.wtr.n === 1 && nifty.atr.n === 0 && nifty.atr.why === 'nifty' && nifty.bear.n === 0 && nifty.atrDown.n === 1 && /With trend\s*1/.test(nifty.wtr.bar) && /Against trend\s*0/.test(nifty.wtr.bar) && /with the Nifty trend/.test(nifty.wtr.sum),
+      'Nifty day filter: a long on a bull day is With trend, Against empties the view and says why, a falling Nifty flips it: ' + JSON.stringify([nifty.bull.n, nifty.wtr.n, nifty.atr, nifty.bear.n, nifty.atrDown.n]));
+    check(nifty.cryptoHidden, 'Nifty day row hidden with the crypto market');
     // Pure walk: "20 candles" count NSE 4H candles (2 a day), not 80 hours.
     const walk = await page.evaluate(() => {
       const day = d => Date.parse(d + 'T00:00:00+05:30'), rows = [];

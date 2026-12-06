@@ -80,8 +80,11 @@ export function nseSymbols(texts) {
 }
 
 // ---- Yahoo ----
+// The Nifty 50 index (lakky, 2026-12-06: Nifty day for Indian alerts, like the BTC day for crypto):
+// its daily candles go in NIFTY50.a/.b.json (1D / 1W / 1M only), read as Yahoo's ^NSEI.
+export const NIFTY = 'NIFTY50', NIFTY_YAHOO = '^NSEI';
 async function yahoo(symbol, interval, from, to) {
-  const url = YAHOO_BASE + '/v8/finance/chart/' + encodeURIComponent(symbol + '.NS') + '?interval=' + interval + '&period1=' + Math.floor(from / 1000) + '&period2=' + Math.ceil(to / 1000) + '&includePrePost=false';
+  const url = YAHOO_BASE + '/v8/finance/chart/' + encodeURIComponent(symbol === NIFTY ? NIFTY_YAHOO : symbol + '.NS') + '?interval=' + interval + '&period1=' + Math.floor(from / 1000) + '&period2=' + Math.ceil(to / 1000) + '&includePrePost=false';
   for (let i = 0; ; i++) {
     const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (victus-journal nse-candles)' } });
     if ((res.status === 429 || res.status >= 500) && i < 2) { await new Promise(r => setTimeout(r, 2000 * (i + 1))); continue; }
@@ -141,7 +144,7 @@ export async function main(now = Date.now()) {
   const texts = await Promise.all(['daily_backtest_finalized_records.jsonl', 'zone_rebuild_4h.jsonl', 'fib_trendline_alert_records.jsonl', 'fibtl_rebuild_records.jsonl', 'zone_rebuild_htf.jsonl'].map(get));
   const symbols = nseSymbols(texts);
   if (!symbols.length) throw new Error('no NSE symbols in the scanner records');
-  const cut = cutOf(now), todo = symbols.slice(), from = {};
+  const cut = cutOf(now), todo = symbols.concat(NIFTY), from = {};
   KEYS.forEach(k => { from[k] = istDay(STARTS[k]); });
   // Yahoo keeps 60m candles for 730 days.
   const h1From = Math.max(Math.min(from['60'], from['4H']), istDay(new Date(now - 729 * DAY + IST).toISOString().slice(0, 10)));
@@ -150,7 +153,7 @@ export async function main(now = Date.now()) {
     while (todo.length) {
       const s = todo.shift();
       try {
-        const [h1, d1] = [await yahoo(s, '60m', h1From, now), await yahoo(s, '1d', from['1M'], now)];
+        const [h1, d1] = [s === NIFTY ? [] : await yahoo(s, '60m', h1From, now), await yahoo(s, '1d', from['1M'], now)];
         if (!h1.length && !d1.length) { kept++; continue; }
         const fresh = {
           '60': h1.filter(k => k.t >= from['60']).map(k => [k.t / 1000, k.o, k.h, k.l, k.c]),
