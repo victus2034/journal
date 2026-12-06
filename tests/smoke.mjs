@@ -1693,10 +1693,11 @@ async function deltaShareRun(seed) {
       const iso = ago => new Date(now - ago).toISOString();
       const out = {
         other: !!other,
-        deltaOld: [run(3 * H, { at: iso(48 * H), seen: iso(10 * 60e3), old: false }), [balTimeText(now - 3 * H), 'amber']],
-        cdxOld: [run(20 * 60e3, { at: iso(48 * H), seen: iso(5 * 60e3), old: true }), [balTimeText(now - 48 * H), 'amber']],
+        // The old one is named (lakky, 6 Dec: All accounts read "25 Nov, 6:15 PM", Delta's last read beside today's CoinDCX).
+        deltaOld: [run(3 * H, { at: iso(48 * H), seen: iso(10 * 60e3), old: false }), ['Delta ' + balTimeText(now - 3 * H), 'amber']],
+        cdxOld: [run(20 * 60e3, { at: iso(48 * H), seen: iso(5 * 60e3), old: true }), ['CoinDCX ' + balTimeText(now - 48 * H), 'amber']],
         bothOk: [run(20 * 60e3, { at: iso(48 * H), seen: iso(5 * 60e3), old: false }), [balTimeText(now - 5 * 60e3), 'green']],
-        bothOld: [run(3 * H, { at: iso(48 * H), seen: iso(1 * H), old: true }), [balTimeText(now - 48 * H), 'amber']],
+        bothOld: [run(3 * H, { at: iso(48 * H), seen: iso(1 * H), old: true }), ['CoinDCX ' + balTimeText(now - 48 * H), 'amber']],
         noDate: [run(20 * 60e3, { at: undefined, seen: undefined, old: true }), ['LAST KNOWN', 'amber']]
       };
       cdxWallet = real; liveDeltaBalance = Object.assign({}, liveDeltaBalance, { at: deltaAt }); state.ui.account = deltaAccountId(); renderAll(); applyLiveBalance();
@@ -4585,6 +4586,12 @@ async function anDemoRun(seed) {
     });
     check(v.sec === 'demo' && v.shown, 'picking a target opens Demo vs you: ' + v.sec);
     check(/2 with no stop|1 with no stop/.test(v.line) && /1 still open/.test(v.line), 'demo line counts the trades it could not play: ' + v.line);
+    // Only open trades in view (lakky, 6 Dec: 8 bot shorts at 1.5R showed no data): the card says why.
+    const openOnly = await page.evaluate(() => {
+      const keep = state.ui.anPair, card = k => ((document.querySelector('#anStrip [data-ancard="' + k + '"]') || {}).innerText || '').replace(/\s+/g, ' ').trim();
+      state.ui.anPair = 'ADAUSD'; renderAnalysis(); const r = card('demo-n') + ' | ' + card('net'); state.ui.anPair = keep; renderAnalysis(); return r;
+    });
+    check(/^Replayed 0 of 1 trade · 1 open \| Demo net P&L — 1 open: none at 1\.5R or its SL yet$/i.test(openOnly), 'all open: the card says why there is no result: ' + openOnly);
     // Plan: +2.90 -2.201 -2.149 +1.40 = -0.05; you: +0.90 -3.10 -0.90 +0.30 = -2.80; plan vs you +2.75.
     check(/-\$0\.05/.test(v.net) && /you -\$2\.80/.test(v.net), 'demo net vs yours: ' + v.net);
     check(/\+\$2\.75/.test(v.diff) && /what your exits cost/.test(v.diff), 'plan vs you: ' + v.diff);
@@ -8891,6 +8898,25 @@ async function botTagRun(seed) {
     await page.click('#inspByRow [data-inspby="auto"]');
     one = await page.evaluate(id => { const r = state.repReviews[id]; const s = sanitizeState(JSON.parse(JSON.stringify(state))); return [r && r.by, tradeBy(reportTrades().find(t => t.id === id)), s.repReviews[id].by, isReviewed(s.repReviews[id])].join(' '); }, repId);
     check(one === 'auto auto auto false', 'a report trade keeps its pick in its review (synced), not marking it reviewed: ' + one);
+    // A bot trade is its order's own alert (lakky, 6 Dec: "it traded on 4h and 1d"): the 4H break sent the same
+    // minute a hair closer in price used to win, so XMR / SOL / ENA / UNI read CRYPTO 4H. Report trades are shorts
+    // on the BTC day / move rows too (they have no top-level direction, and counted as longs: "Against trend").
+    const chan = await page.evaluate(() => {
+      const keep = state.signals, mk = (tf, entry, stop) => ({ id: 'x' + tf, kind: 'trendline', key: 'tlbreak|XRPUSD|' + tf.toLowerCase() + '|0|1|2@1794709973', symbol: 'XRPUSD', side: 'short', entry, stop,
+        timeframe: tf, channel: 'CRYPTO ' + tf, market: 'crypto', date: '2026-11-15', time: '08:02' });
+      state.signals = keep.concat([mk('4H', 0.948, 0.97), mk('1D', 0.95, 0.98)]);
+      const t = signalTrades().find(x => x.symbol === 'XRP/USDT'), map = tradeAlertMap(), c = map[t.id], s = anTradeSetup(reportTrades().find(x => x.id === t.id), map);
+      const auto = botOrders().length && botMatches()[t.id] ? 'auto' : 'manual';
+      const off = (() => { const o = state.ui.botOrders; state.ui.botOrders = { list: [] }; botMatchMemo = null; const r = chanKey(tradeAlertMap()[t.id].sig); state.ui.botOrders = o; botMatchMemo = null; return r; })();
+      state.signals = keep;
+      // On a bearish BTC day the report short is With trend (BTC's day stubbed for the check).
+      const rt = reportTrades().find(x => x.id === t.id), keepBias = mktBiasOfTrade, keepMf = state.ui.mktFilter;
+      mktBiasOfTrade = () => 'bear';
+      const pass = ['wtr', 'atr'].map(f => { state.ui.mktFilter = f; return mktPassTrade(rt); });
+      mktBiasOfTrade = keepBias; state.ui.mktFilter = keepMf;
+      return [auto, chanKey(c.sig), s.chan, s.level, off, tradeSide(rt), pass.join('/'), String(mktDayRel('bear', ''))].join(' ');
+    });
+    check(chan === 'auto CRYPTO 1D CRYPTO 1D spbr CRYPTO 4H short true/false null', 'a bot trade is its own 1D alert, not the 4H one sent with it; a report short is a short on the BTC rows: ' + chan);
     // No sync repo: nothing is read, every trade is Manual unless the device read the log before.
     const noSync = await page.evaluate(async () => { const keep = state.sync; state.sync = { token: '', repo: '' }; const c = state.ui.botOrders; state.ui.botOrders = undefined; botMatchMemo = null; await botOrdersKick(true); const r = [tradeBy(state.trades.find(t => t.id === 'b1')), tradeBy(state.trades.find(t => t.id === 'b3'))].join(' '); state.sync = keep; state.ui.botOrders = c; botMatchMemo = null; return r; });
     check(noSync === 'manual auto', 'no bot log on the device: Manual (the order test stays Auto): ' + noSync);
