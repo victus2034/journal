@@ -500,6 +500,40 @@ def main(argv):
         trend[nxt] = "bull" if dist >= 0.75 and slope > 0 else "bear" if dist <= -0.75 and slope < 0 else "side"
     btc15 = {r[0]: r[4] for r in series.get("BTCUSD_15m", ([], []))[1] if r[0] >= now - 400 * 86400}
 
+    # ---- Nifty day (lakky, 2026-12-06): the BTC day's rule on the Nifty 50's own daily candles (NSE file NIFTY50,
+    # Yahoo ^NSEI), for Indian alerts. An alert's day is its IST date; the market going into it comes from the
+    # candles of the trading days before that date (no hindsight). Weekends / holidays take the last trading day's.
+    nf_days, nf_rows, ema = [], [], None
+    for r in series.get("NSE:NIFTY50_1D", ([], []))[1]:
+        d = datetime.fromtimestamp(r[0], IST).strftime("%Y-%m-%d")
+        if d >= datetime.fromtimestamp(now, IST).strftime("%Y-%m-%d"):
+            continue
+        o, h, l, c_ = r[1:5]
+        pc = nf_rows[-1][1] if nf_rows else o
+        ema = c_ if ema is None else c_ * (2 / 21) + ema * (1 - 2 / 21)
+        nf_rows.append((d, c_, ema, max(h, pc) - min(l, pc)))
+    nf_trend = []
+    for i in range(39, len(nf_rows)):
+        atr = sum(x[3] for x in nf_rows[i - 13:i + 1]) / 14
+        if not atr > 0:
+            continue
+        dist, slope = (nf_rows[i][1] - nf_rows[i][2]) / atr, (nf_rows[i][2] - nf_rows[i - 5][2]) / atr
+        nf_trend.append((nf_rows[i][0], "bull" if dist >= 0.75 and slope > 0 else "bear" if dist <= -0.75 and slope < 0 else "side"))
+    nf_dates = [x[0] for x in nf_trend]
+
+    def nifty_day(a):
+        d = datetime.fromtimestamp(a["t0"] / 1000, IST).strftime("%Y-%m-%d")
+        i = bisect_left(nf_dates, d) - 1
+        return nf_trend[i][1] if i >= 0 and (datetime.strptime(d, "%Y-%m-%d") - datetime.strptime(nf_dates[i], "%Y-%m-%d")).days <= 5 else None
+
+    def nifty_pass(a, want):
+        day = nifty_day(a)
+        if want in ("wtr", "atr"):
+            if day not in ("bull", "bear"):
+                return False
+            return ("wtr" if (day == "bull") == (a["side"] == "long") else "atr") == want
+        return day == want
+
     def btc_day(a):
         return trend.get(datetime.fromtimestamp(a["t0"] / 1000, timezone.utc).strftime("%Y-%m-%d"))
 
@@ -822,6 +856,9 @@ def main(argv):
             out = [x for x in out if x["a"]["mkt"] != "nse" and btc_day_pass(x["a"], c["btc"])]
         if crypto_here and c.get("mv"):
             out = [x for x in out if x["a"]["mkt"] != "nse" and btc_move(x["a"]) == c["mv"]]
+        # Nifty day: Indian filter (journal v.238). A crypto alert is left out while it is on.
+        if c.get("nifty"):
+            out = [x for x in out if x["a"]["mkt"] == "nse" and nifty_pass(x["a"], c["nifty"])]
         if c.get("skipTiny"):
             out = [x for x in out if not (x["stop"] is not None and abs(x["fill"] - x["stop"]) / x["fill"] * 100 < 0.2)]
         return out

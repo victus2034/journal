@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.237">
+  <meta name="app-version" content="2026-12-06.238">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -936,6 +936,7 @@
           <div id="sigTlWrap" class="sig-row" data-k="tl"><span class="sig-lab">Type</span><div class="sig-ctl"><div id="sigTlBar"></div></div></div>
           <div class="sig-row" data-k="btc"><span class="sig-lab">BTC day</span><div class="sig-ctl"><div id="sigMktBar"></div></div></div>
           <div class="sig-row" data-k="btcmv"><span class="sig-lab">BTC move</span><div class="sig-ctl"><div id="sigMvBar"></div></div></div>
+          <div class="sig-row hidden" data-k="nifty"><span class="sig-lab">Nifty day</span><div class="sig-ctl"><div id="sigNiftyBar"></div></div></div>
         </details>
         <details id="sigRulesPanel" class="card sig-panel" data-fold="rules" open>
           <summary><span class="sig-chev">&#9662;</span><h3>How each trade is played</h3><span id="sigRulesSum" class="sig-sum"></span><span id="sigRulesReset" class="sig-ph-r sig-rst"></span></summary>
@@ -4368,6 +4369,9 @@
       const btcHere = cryptoHere;
       if (hint && btcHere && mktFilter()) hint.innerText += ` · ${mktDaysTxt()} only`;
       if (hint && btcHere && mvFilter()) hint.innerText += ` · ${mvHint()} only`;
+      // Nifty day: the Indian twin of the BTC day, shown and on only with Indian alerts alone in view.
+      const niftyHere = has.nse && !cryptoHere && mkt !== "crypto";
+      if (hint && niftyHere && niftyFilter()) hint.innerText += ` · ${niftyDaysTxt()} only`;
       if (hint && sigLvl()) hint.innerText += ` · entered at ${sigLvl()}`;
       if (hint && sigTlType()) hint.innerText += ` · ${sigTlType().label} only`;
 
@@ -4416,6 +4420,9 @@
       renderMktFilterBar('sigMktBar', 'mktCalSignals', mktN.day);
       renderMvFilterBar('sigMvBar', 'mktCalSignals', mktN.move);
       document.querySelectorAll('#view-signals .sig-row[data-k="btc"], #view-signals .sig-row[data-k="btcmv"]').forEach(r => r.classList.toggle('hidden', !btcHere));
+      document.querySelectorAll('#view-signals .sig-row[data-k="nifty"]').forEach(r => r.classList.toggle('hidden', !niftyHere));
+      let nfCnt = null;
+      if (niftyHere) { niftyLoad(renderSignalsTable); renderNiftyBar(nfCnt = niftyRowCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs)); }
       mvLoadFor(renderSignalsTable, (btcHere && mvFilter()) || state.ui.sigBtDim === "btcmv");
       renderSigTgtBar();
       renderSigSlBar();
@@ -4429,9 +4436,10 @@
       renderSigLvlBar(kind);
       renderSigTlBar(kind);
       renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, setSigSec);
-      renderSigPanelSums(kind, coinSet, assetMode, btcHere);
+      renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere);
       renderSlotBar(kind);
       if (mfSig) { pairs = pairs.filter(pr => mktPassSig(pr.signal)); preCoin = preCoin.filter(pr => mktPassSig(pr.signal)); }
+      if (niftyHere && niftyFilter()) { pairs = pairs.filter(pr => niftyPassSig(pr.signal)); preCoin = preCoin.filter(pr => niftyPassSig(pr.signal)); }
 
       // Alerts whose stop is under 0.2% cannot be traded profitably: the 0.10% round-trip
       // fee alone is over half of R, and stop slippage adds more. They swing the
@@ -4458,7 +4466,8 @@
       // instead of a row of dashes (lakky, 2026-11-14: xStocks + CoinDCX showed only dashes).
       sigView.empty = sigView.pairs.length ? null : sigEmptyWhy({ kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
         range, lastDate: chanPairs.reduce((m, pr) => pr.signal.date > m && (!range.from || pr.signal.date < range.from) ? pr.signal.date : m, ""),
-        asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move });
+        asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move,
+        nf: niftyHere ? niftyFilter() : "", nfCnt });
       sigView.preCoin = coinKeep ? (skipTiny ? preCoin.filter(pr => !isTiny(pr)) : preCoin) : sigView.pairs;
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
@@ -12039,21 +12048,21 @@
     // "Which alerts" back to everything: Market, Channel, Assets, Coins, Levels, Type and BTC day
     // (the kind of alert and the Period stay as they are).
     function resetSigWhich() {
-      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigDay: "" });
+      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "" });
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
     // Which rows are set away from their default (a dot on the label). Period is left out: any
     // period is a normal pick.
-    function sigRowsChanged(coinSet, assetMode, btcHere) {
+    function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlType(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(),
+      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlType(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(),
         tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
     }
-    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv"];
+    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv", "nifty"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
-    function renderSigPanelSums(kind, coinSet, assetMode, btcHere) {
+    function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
-      const chg = sigRowsChanged(coinSet, assetMode, btcHere);
+      const chg = sigRowsChanged(coinSet, assetMode, btcHere, niftyHere);
       document.querySelectorAll('#view-signals .sig-row[data-k]').forEach(r => r.classList.toggle('chg', !!chg[r.dataset.k]));
       const wr = document.getElementById('sigWhichReset');
       // The same test as the dots, so Reset shows exactly when a dot does (a Coins pick hidden by the Indian market has no dot).
@@ -12072,6 +12081,7 @@
         if (sigTlType()) bits.push(sigTlType().label);
         if (btcHere !== false && mktFilter()) bits.push(mktDaysTxt());
         if (btcHere !== false && mvFilter()) bits.push(mvHint());
+        if (niftyHere && niftyFilter()) bits.push(niftyDaysTxt());
         which.innerText = bits.join(' · ');
       }
       const rules = document.getElementById('sigRulesSum');
@@ -14214,6 +14224,12 @@
         return { why: 'btcmove', msg: mvLoading ? 'Loading BTC 15m prices for the BTC move row…' : 'No alerts here were ' + MV_LABEL[st.mv] + ' at entry' + (st.mf ? ' ' + mktOnTxt(st.mf) : '') + (mvErr ? ' (' + String(mvErr).replace(/\.$/, '') + ')' : !mvCache().c.length ? ' (no BTC 15m prices yet)' : '') + fell + '.',
           fix: other.map(k => btn(MV_LABEL[k] + ' (' + mc[k] + ')', "setMvFilter('mktCalSignals','" + k + "')")).join(' ') + (other.length ? ' ' : '') + btn('All' + (mc && mc.all ? ' (' + mc.all + ')' : ''), "setMvFilter('mktCalSignals','')") };
       }
+      // The Nifty day emptied it (Indian alerts only).
+      if (!st.dayN && st.nf) {
+        const nc = st.nfCnt, other = nc ? mktDayKeys(st.nf).filter(k => k !== st.nf && nc[k]) : [], none = !niftyRows || !niftyRows.length;
+        return { why: 'nifty', msg: none ? (niftyP ? 'Loading Nifty 50 candles for the Nifty day row…' : 'No Nifty 50 candles on this device yet: they come with the NSE candles (GitHub sync on).') : 'No alerts here ' + (MKT_LABEL[st.nf] ? 'on ' : '') + niftyDaysTxt(st.nf) + '.',
+          fix: other.map(k => btn(mktFilterLabel(k) + ' (' + nc[k] + ')', "setNiftyFilter('" + k + "')")).join(' ') + (other.length ? ' ' : '') + btn('All days' + (nc && nc.all ? ' (' + nc.all + ')' : ''), "setNiftyFilter('')") };
+      }
       return { why: 'tiny', msg: 'Every alert here has a tiny stop, and those are left out of the stats.', fix: btn('Include them', 'state.ui.sigSkipTiny=false;save();renderSignalsTable()') };
     }
     // The verdict for the view as it is now (the strip, How sure, the Estimator).
@@ -14474,14 +14490,14 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "bsPhase"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlType() ? sigTlType().k : "", mktFilter: mktFilter(), mvFilter: mvFilter(), bsPhase: "" }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlType() ? sigTlType().k : "", mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "" }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -14514,6 +14530,7 @@
       let pairs = inRange;
       if (coinKeep) pairs = pairs.filter(pr => coinKeep(pr.signal));
       if (cryptoHere && mktFiltersOn()) pairs = pairs.filter(pr => mktPassSig(pr.signal));
+      if (niftyFilter() && all.some(pr => isNseSig(pr.signal)) && !cryptoHere && mkt !== "crypto") pairs = pairs.filter(pr => niftyPassSig(pr.signal));
       if (state.ui.bsPhase) pairs = pairs.filter(pr => bsPhaseOf(pr.signal) === state.ui.bsPhase);
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
@@ -14531,7 +14548,7 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "bsPhase"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
@@ -16127,6 +16144,95 @@
       return (!mf || mktDayPass(mf, mktBiasOfTrade(t), tradeSide(t))) && (!mv || mvOfTrade(t) === mv);
     }
     function mktFiltersOn() { return !!(mktFilter() || mvFilter()); }
+    // ---- Nifty day (lakky, 2026-12-06: "adding nifty 50 as a replacement of btc day ... bullish and bearish with nifty") ----
+    // The BTC day's rule (EMA20, ATR14, 5-day slope, 0.75 ATR) on the Nifty 50's own daily candles, for Indian alerts:
+    // the sync repo's NSE candles job reads Yahoo's ^NSEI into NIFTY50.a/.b.json. An alert's day is its IST date; the
+    // market going into it comes from the trading days closed before that date (no hindsight). Backtest Jun - 6 Dec
+    // (tools/signals-retest.py "nifty"), R a trade none / with trend / against: NSE 1D TL breaks +0.07 / +0.15 / -0.27,
+    // NSE 4H TL -0.09 / +0.06 / -0.19, NSE 1D fib -0.12 / +0.18 / -0.24 (lakky's screenshot play); with > against in both halves.
+    // An Indian filter: the row shows only with Indian alerts alone in view, and a crypto alert is left out while it is on.
+    const NIFTY_SYM = "NIFTY50";
+    let niftyRows = null, niftyAt = 0, niftyP = null, niftyFailedAt = 0;
+    function niftyFilter() { return ["bull", "bear", "side", "wtr", "atr"].indexOf(state.ui.niftyFilter) !== -1 ? state.ui.niftyFilter : ""; }
+    // Pure: Nifty daily candles ({ time (s, 09:15 IST open), open, high, low, close }, sorted) -> [{ d (IST date), bias }]
+    // for each closed day once MKT_WARM are in. today (IST date): its candle is still forming and judges nothing.
+    function niftyTrendRows(days, today) {
+      const ist = t => new Date(t * 1000 + 330 * 60000).toISOString().slice(0, 10);
+      const a = 2 / (MKT_EMA + 1), rows = [], out = [];
+      let ema = null;
+      (days || []).forEach(k => {
+        const d = ist(k.time);
+        if (d >= today || !(k.open > 0 && k.high > 0 && k.low > 0 && k.close > 0)) return;
+        const pc = rows.length ? rows[rows.length - 1].c : k.open;
+        ema = ema == null ? k.close : k.close * a + ema * (1 - a);
+        rows.push({ d, c: k.close, ema, tr: Math.max(k.high, pc) - Math.min(k.low, pc) });
+      });
+      for (let i = Math.max(MKT_WARM, MKT_ATR, MKT_SLOPE_DAYS + 1) - 1; i < rows.length; i++) {
+        let atr = 0; for (let j = i - MKT_ATR + 1; j <= i; j++) atr += rows[j].tr;
+        atr /= MKT_ATR;
+        if (!(atr > 0)) continue;
+        const r = rows[i], dist = (r.c - r.ema) / atr, slope = (r.ema - rows[i - MKT_SLOPE_DAYS].ema) / atr;
+        out.push({ d: r.d, bias: dist >= MKT_BAND_ATR && slope > 0 ? "bull" : dist <= -MKT_BAND_ATR && slope < 0 ? "bear" : "side" });
+      }
+      return out;
+    }
+    // Pure: the market going into an IST date: the last judged trading day before it, within 5 days (weekends and
+    // holidays), else null.
+    function niftyBiasIn(rows, date) {
+      let lo = 0, hi = (rows || []).length - 1, at = -1;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].d < date) { at = m; lo = m + 1; } else hi = m - 1; }
+      if (at < 0) return null;
+      return (Date.parse(date + "T00:00:00Z") - Date.parse(rows[at].d + "T00:00:00Z")) / 864e5 <= 5 ? rows[at].bias : null;
+    }
+    function niftyBiasOf(sig) {
+      const ms = istMs(sig.date, String(sig.time || "").slice(0, 5));
+      return niftyRows && isFinite(ms) ? niftyBiasIn(niftyRows, new Date(ms + 330 * 60000).toISOString().slice(0, 10)) : null;
+    }
+    function niftyPassSig(sig) {
+      const f = niftyFilter();
+      if (!f) return true;
+      return isNseSig(sig) && mktDayPass(f, niftyBiasOf(sig), sig.side === "short" ? "short" : "long");
+    }
+    // Reads the Nifty candles (every 30 min at most; a failure waits a minute), then redraws.
+    function niftyLoad(redraw) {
+      if (niftyP || (niftyRows && Date.now() - niftyAt < 30 * 60000) || (niftyFailedAt && Date.now() - niftyFailedAt < 60000)) return;
+      niftyP = nseSeries(NIFTY_SYM).then(s => {
+        niftyRows = niftyTrendRows(s && s["1D"], new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)); niftyAt = Date.now(); niftyFailedAt = niftyRows.length ? 0 : Date.now();
+      }).catch(() => { niftyFailedAt = Date.now(); }).finally(() => { niftyP = null; if (redraw) redraw(); });
+    }
+    function niftyDaysTxt(k) { k = k || niftyFilter(); return MKT_LABEL[k] ? "Nifty " + MKT_LABEL[k].toLowerCase() + " days" : k === "wtr" ? "with the Nifty trend" : k === "atr" ? "against the Nifty trend" : ""; }
+    function setNiftyFilter(v) { state.ui.niftyFilter = niftyFilter() === v ? "" : v; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    function renderNiftyBar(n) {
+      const bar = document.getElementById('sigNiftyBar');
+      if (!bar) return;
+      const f = niftyFilter(), none = !niftyRows || !niftyRows.length;
+      bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
+      bar.innerHTML = '';
+      bar.title = "The Nifty 50's trend going into the day (closed daily candles, the BTC day's rule: 0.75 ATR from a sloped EMA20). With trend = a long on a Bullish day or a short on a Bearish day; Against trend = the other way. Indian only.";
+      const tone = { bull: MKT_TONE.bull, bear: MKT_TONE.bear, side: MKT_TONE.side, wtr: MKT_TONE.bull, atr: MKT_TONE.bear };
+      [["", "All days"], ["bull", "Bullish"], ["bear", "Bearish"], ["side", "Sideways"], ["wtr", "With trend"], ["atr", "Against trend"]].forEach(([v, l]) => {
+        if (v === "wtr") { const sep = document.createElement('span'); sep.className = 'text-slate-600 px-1'; sep.setAttribute('aria-hidden', 'true'); sep.innerText = '|'; bar.appendChild(sep); }
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (f === v ? (v ? tone[v][0] + ' border ' + tone[v][1] + ' ' + tone[v][2] : 'bg-terminal-card border border-terminal-borderLight text-amber-400') : 'text-slate-400 hover:text-white');
+        b.innerText = l;
+        b.setAttribute('data-niftyday', v);
+        if (v === "wtr" || v === "atr") b.title = v === "wtr" ? "Longs on Nifty Bullish days and shorts on Nifty Bearish days" : "Longs on Nifty Bearish days and shorts on Nifty Bullish days";
+        if (n) { const c = document.createElement('span'); c.className = 'text-[10px] opacity-60 ml-1'; c.innerText = v && none ? '–' : n[v || "all"] || 0; if (v && none) c.title = 'No Nifty candles on this device yet (they come with the NSE candles, GitHub sync on)'; b.appendChild(c); }
+        b.onclick = () => setNiftyFilter(v);
+        bar.appendChild(b);
+      });
+    }
+    // How many alerts in view each Nifty day option keeps.
+    function niftyRowCounts(pairs) {
+      const n = { all: 0, bull: 0, bear: 0, side: 0, wtr: 0, atr: 0, none: 0 };
+      pairs.forEach(pr => {
+        n.all++;
+        if (!isNseSig(pr.signal)) return;
+        const b = niftyBiasOf(pr.signal), rel = mktDayRel(b, pr.signal.side === "short" ? "short" : "long");
+        n[b || "none"]++; if (rel) n[rel]++;
+      });
+      return n;
+    }
     function mvHint() { return mvFilter() ? MV_LABEL[mvFilter()] + " at entry" : ""; }
     function setMvFilter(hostId, v) {
       state.ui.mvFilter = mvFilter() === v ? "" : v;
@@ -16859,7 +16965,7 @@
     // sync (journal.json "sigSlots"), each slot's newer save winning, so the iPad and the iPhone share them.
     const SLOT_N = 3, SLOT_KINDS = ["fib", "trendline"];
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
-      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny"];
+      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
     const SLOT_SKIP = { fib: ["sigTlType"], trendline: ["sigLvlOff", "sigLvl"] };
     // The settings now, read the way the tab reads them.
@@ -16874,7 +16980,7 @@
     // anything: a value of the wrong shape is left out (the tab's default stays), since a number for a channel
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
     const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
-      sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s",
+      sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s",
       mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b" };
     function slotValOk(k, v) {
       const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
@@ -16959,6 +17065,7 @@
       if (tr.on) bits.push("trail +" + tr.step);
       if (cfg.sigCoins) bits.push((SIG_COIN_MODES.find(x => x.k === cfg.sigCoins) || { label: cfg.sigCoins }).label);
       if (cfg.mktFilter) bits.push(mktFilterLabel(cfg.mktFilter));
+      if (cfg.niftyFilter) bits.push("Nifty " + mktFilterLabel(cfg.niftyFilter).toLowerCase());
       if (cfg.sigTlType) bits.push((SIG_TL_TYPES.find(x => x.k === cfg.sigTlType) || { label: "" }).label);
       if (Array.isArray(cfg.sigLvlOff) && cfg.sigLvlOff.length) bits.push(FIB_LEVEL_KEYS.filter(k => cfg.sigLvlOff.indexOf(k) === -1).join("+"));
       if (cfg.sigPeriod && cfg.sigPeriod.mode && cfg.sigPeriod.mode !== "all") bits.push((SIG_PERIODS.find(x => x.k === cfg.sigPeriod.mode) || { label: "" }).label);
