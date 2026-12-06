@@ -454,7 +454,7 @@ async function backtestRun(seed) {
 
     // Files live in Settings → Connections: Analysis has no Files tab, the Data tab lists them.
     // A report book has one row of sections: its Report first, then the ones every book has.
-    check(/^Report Overview Demo vs you Review( \d+)? Position size Trades Market days AI review$/.test((await page.innerText('#anSecBar')).replace(/\s+/g, ' ').trim()) && !(await page.$('[data-btsec]')), 'report book sections: ' + await page.innerText('#anSecBar'));
+    check(/^Report Overview Demo vs you Position size Trades Market days AI review( ?\d+)?$/.test((await page.innerText('#anSecBar')).replace(/\s+/g, ' ').trim()) && !(await page.$('[data-btsec]')), 'report book sections: ' + await page.innerText('#anSecBar'));
     const dataFiles = await page.evaluate(() => { switchTab('data'); return document.getElementById('btFiles').innerText; });
     check(/Delete CoinDCX's report data/.test(dataFiles) && /Remove/.test(dataFiles), 'Sync & Settings does not list the report files: ' + JSON.stringify(dataFiles.slice(0, 400)));
     await page.evaluate(() => switchTab('analysis'));
@@ -4179,7 +4179,8 @@ async function cleanupRun(seed) {
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForTimeout(300);
     const v = await page.evaluate(() => {
-      const d = iso(new Date()), out = {};
+      // The trading day (05:30 cut-off), so the AI review's period holds these trades at any hour.
+      const d = todayDay(), out = {};
       state.playbook = [{ id: 'pbf', name: 'FIB', rules: ['L1', 'L2', 'L3', 'L4'] }];
       // Fib from 110 (top) entering at L3 = 100: L1 103.8, L2 101.8, L3 100, L4 98.
       const fib = { id: 'sgf', kind: 'fib', key: 'fib|XFIB|4h|1|2|110|2', date: d, time: '09:50', symbol: 'XFIB', side: 'long', entry: 100, stop: 97, filled: true, scoredDaily: true };
@@ -4191,17 +4192,35 @@ async function cleanupRun(seed) {
       const f = state.trades.find(t => t.id === 'tf1'), z = state.trades.find(t => t.id === 'tz1');
       out.fib = { stop: f.stop, src: f.stopSrc, setup: f.setup, auto: f.setupAuto, pr: f.playRules, r: +derive(f).r.toFixed(4) };
       out.zone = { stop: z.stop, src: z.stopSrc || null, setup: z.setup };
-      // Review queue: today's three are waiting; Clean and a mistake each take one off.
-      const ids = () => reviewQueue().map(t => t.id);
+      // The hand Review tab is gone (v.230): AI review lists the period's trades with Gemini's mark, and its
+      // tab counts the ones not marked yet. Two marks take two off.
+      localStorage.removeItem('tapeAndTarget.aiMarks'); aiMarksMemo = null; state.ui.aiPeriod = '7d'; state.ui.aiMarkF = ''; state.ui.aiTrAll = true;
+      const ids = () => aiUnmarked().map(t => t.id);
       out.q0 = ['tf1', 'tz1', 'tq2'].filter(id => ids().includes(id));
-      out.label = anSecList().find(x => x.k === 'review').label;
-      quickReview('tf1', 'clean'); quickReview('tq2', 'FOMO Entry');
+      out.label = anSecList().find(x => x.k === 'ai').label;
+      out.noReview = !anSecList().some(x => x.k === 'review') && typeof reviewQueue === 'undefined' && !document.getElementById('reviewQueuePanel');
+      const n0 = aiUnmarked().length;
+      out.took = aiTakeMarks([{ n: 1, m: 'right', ok: 'Break entry at plan', bad: '' }, { n: 2, m: 'wrong', ok: '', bad: 'Late fill <i>0.4%</i> past the alert' }, { n: 9, m: 'mixed', ok: 'x', bad: '' }], ['tf1', 'tq2'], new Date().toISOString());
       out.q1 = ['tf1', 'tz1', 'tq2'].filter(id => ids().includes(id));
-      out.tags = state.trades.find(t => t.id === 'tq2').tagsMistakes;
+      out.n1 = n0 - aiUnmarked().length;
+      out.label1 = anSecList().find(x => x.k === 'ai').label;
+      // An old device still on "review" opens AI review.
       state.ui.anSec = 'review'; switchTab('analysis'); renderAll();
-      out.panel = document.getElementById('reviewQueuePanel').innerText.replace(/\s+/g, ' ');
+      out.panel = document.getElementById('aiTrades').innerText.replace(/\s+/g, ' ');
+      out.rowMarks = ['tf1', 'tz1', 'tq2'].map(id => (document.querySelector('#aiTrades [data-aitrade="' + id + '"]') || { dataset: {} }).dataset.mark);
+      out.escaped = !document.querySelector('#aiTrades i') && document.getElementById('aiTrades').innerText.includes('<i>0.4%</i>');
+      document.querySelector('#aiMarkBar [data-aimark="wrong"]').click();
+      out.wrongOnly = [...document.querySelectorAll('#aiTrades [data-aitrade]')].map(el => el.dataset.aitrade);
+      state.ui.aiMarkF = 'bogus'; renderAiTrades();
+      out.bogus = document.querySelectorAll('#aiTrades [data-aitrade]').length;
+      state.ui.aiMarkF = '';
       out.week = document.getElementById('weeklyReview').textContent.replace(/\s+/g, ' ');
       out.shown = [...document.querySelectorAll('[data-ansec]')].filter(el => !el.classList.contains('hidden')).map(el => el.getAttribute('data-ansec'));
+      out.sec = state.ui.anSec;
+      openInspector(allTrades().find(t => t.id === 'tq2'));
+      out.insp = document.getElementById('inspAi').classList.contains('hidden') ? null : document.getElementById('inspAi').innerText.replace(/\s+/g, ' ');
+      openInspector(allTrades().find(t => t.id === 'tz1'));
+      out.inspNone = document.getElementById('inspAi').classList.contains('hidden');
       // Inspector: setup chips and the FIB checklist with L4 ticked.
       openInspector(allTrades().find(t => t.id === 'tf1'));
       out.chips = [...document.querySelectorAll('#inspChecklist [data-setup]')].map(b => b.textContent);
@@ -4224,9 +4243,12 @@ async function cleanupRun(seed) {
     check(v.fib.stop === 97 && v.fib.src === 'alert' && v.fib.setup === 'FIB' && v.fib.auto === true && JSON.stringify(v.fib.pr) === '{"L1":false,"L2":false,"L3":false,"L4":true}', 'fib trade from its alert: ' + JSON.stringify(v.fib));
     check(Math.abs(v.fib.r - (99 - 98.1) / (98.1 - 97)) < 1e-4, 'R from the alert stop: ' + v.fib.r);
     check(v.zone.stop === 51.5 && v.zone.src === null && v.zone.setup === 'Breakout', 'typed stop and setup left alone: ' + JSON.stringify(v.zone));
-    check(v.q0.length === 3 && /^Review \(\d+\)$/.test(v.label), 'queue before: ' + JSON.stringify([v.q0, v.label]));
-    check(JSON.stringify(v.q1) === '["tz1"]' && JSON.stringify(v.tags) === '["FOMO Entry"]', 'queue after Clean and a tag: ' + JSON.stringify([v.q1, v.tags]));
-    check(/TO REVIEW/i.test(v.panel) && v.panel.includes('YZONUSD') && !v.panel.includes('XFIBUSD') && !/WEEK SUMMARY/i.test(v.panel) && /week summary/i.test(v.week) && JSON.stringify(v.shown) === '["review"]', 'review panel: ' + JSON.stringify([v.panel.slice(0, 300), v.shown]));
+    check(v.q0.length === 3 && /^AI review \(\d+\)$/.test(v.label) && v.noReview, 'AI review count before: ' + JSON.stringify([v.q0, v.label, v.noReview]));
+    check(v.took === 2 && JSON.stringify(v.q1) === '["tz1"]' && v.n1 === 2 && v.label1 === 'AI review (' + (+v.label.match(/\d+/)[0] - 2) + ')', 'marks take trades off the count: ' + JSON.stringify([v.took, v.q1, v.n1, v.label, v.label1]));
+    check(/EACH TRADE/i.test(v.panel) && /✓ 1 · ✗ 1 · ~ 0/.test(v.panel) && v.panel.includes('Break entry at plan') && v.panel.includes('YZONUSD') && JSON.stringify(v.rowMarks) === '["right","none","wrong"]' && v.escaped, 'AI review trade list: ' + JSON.stringify([v.panel.slice(0, 400), v.rowMarks, v.escaped]));
+    check(JSON.stringify(v.wrongOnly) === '["tq2"]' && v.bogus > 2, 'mark filter: ' + JSON.stringify([v.wrongOnly, v.bogus]));
+    check(/week summary/i.test(v.week) && JSON.stringify(v.shown) === '["ai"]' && v.sec === 'ai', 'old Review tab opens AI review: ' + JSON.stringify([v.shown, v.sec]));
+    check(v.insp && /AI review · ✗ Wrong/i.test(v.insp) && v.insp.includes('Late fill') && v.inspNone, 'inspector AI mark: ' + JSON.stringify([v.insp, v.inspNone]));
     check(JSON.stringify(v.chips) === '["FIB","None"]', 'setup chips: ' + JSON.stringify(v.chips));
     check(v.rows.includes('✓ L4') && v.rows.includes('○ L1') && v.rTxt.includes('stop from alert'), 'inspector checklist: ' + JSON.stringify([v.rows, v.rTxt]));
     check(v.afterNone.setup === '' && v.afterNone.pr === null, 'setup cleared from the inspector: ' + JSON.stringify(v.afterNone));
@@ -4236,7 +4258,7 @@ async function cleanupRun(seed) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
   await ctx.close();
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'alert fills stop and setup, review queue, empty books hidden, old markers dropped');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'alert fills stop and setup, AI review marks, empty books hidden, old markers dropped');
   errs.forEach(e => { console.log('     ' + e); failures.push('cleanup: ' + e); });
 }
 
@@ -4899,7 +4921,12 @@ async function aiReviewRun(seed) {
     if (post) calls[calls.length - 1].post = true;
     if (mode === 'slow' && post && req.url().includes('gemini-2.5-flash:')) { await new Promise(r => setTimeout(r, 1500)); return route.abort('failed').catch(() => {}); }
     if (!post && mode !== 'ok') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ name: 'models/x' }) });
-    const answer = { verdict: 'You cut winners early.', wrong: [{ point: 'Pullback shorts lose', proof: '-3R total' }, { point: '<b>x</b>', proof: '' }], right: [{ point: 'Breakout longs win', proof: '6 of 8 won' }], trailing: [{ point: 'Trail starts too tight', proof: 'XAIUSD went 3% on' }], vas: [{ point: 'Fib 1h shorts lose', proof: 'avg -1R' }], setup: [{ point: 'Enter at L3 only', proof: 'L3 won 4 of 5' }], rules: [{ point: 'Skip pullback shorts', proof: 'They lost most' }] };
+    // Each trade: XAIUSD's line (found by its number n in the prompt) is marked wrong; a number past the list,
+    // and a mark that is not right / wrong / mixed, are dropped.
+    const sent = (() => { try { return JSON.parse(req.postData()).contents[0].parts[0].text; } catch (e) { return ''; } })();
+    const xn = +((sent.split('\n').find(l => l.includes('|XAIUSD|')) || '0|').split('|')[0]) || 0;
+    const answer = { verdict: 'You cut winners early.', wrong: [{ point: 'Pullback shorts lose', proof: '-3R total' }, { point: '<b>x</b>', proof: '' }], right: [{ point: 'Breakout longs win', proof: '6 of 8 won' }], trailing: [{ point: 'Trail starts too tight', proof: 'XAIUSD went 3% on' }], vas: [{ point: 'Fib 1h shorts lose', proof: 'avg -1R' }], setup: [{ point: 'Enter at L3 only', proof: 'L3 won 4 of 5' }], rules: [{ point: 'Skip pullback shorts', proof: 'They lost most' }],
+      trades: [{ n: xn, mark: 'Wrong', right: 'Alert entry', wrong: 'Closed at +1R, ran 3%' }, { n: 999, mark: 'right', right: 'x', wrong: '' }, { n: 1, mark: 'maybe', right: '', wrong: '' }] };
     route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: JSON.stringify(answer) }] } }] }) });
   });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
@@ -4952,7 +4979,7 @@ async function aiReviewRun(seed) {
     await page.waitForFunction(() => document.querySelector('#aiResult [data-ai-sec]'), null, { timeout: 5000 });
     const body = calls[0] ? JSON.parse(calls[0].body) : {};
     const prompt = ((((body.contents || [])[0] || {}).parts || [])[0] || {}).text || '';
-    const lines = prompt.split('\n').filter(l => /^\d{4}-\d\d-\d\d\|/.test(l));
+    const lines = prompt.split('\n').filter(l => /^(\d+|-)\|\d{4}-\d\d-\d\d\|/.test(l));
     check(calls.length === 1 && calls[0].key === 'AIzaTESTKEY' && /gemini-2\.5-flash:generateContent$/.test(calls[0].url), 'review call: ' + JSON.stringify(calls.map(c => c.url)));
     check(lines.length === 17 && v.n30 === 16, 'trades sent: ' + lines.length + ' of 16 + 1');
     check(!deltaCalls.some(c => c.startsWith('XAIUSD')), 'a second read of finished trades should use the saved candles: ' + JSON.stringify(deltaCalls));
@@ -4961,11 +4988,17 @@ async function aiReviewRun(seed) {
     check(prompt.includes('- fib: 2 alerts, result known 2, win 50%, avg 1R | taken 1: alert avg 3R, your avg 1R | skipped 1: alert avg -1R') && prompt.includes('- fib short: 1 alerts, result known 1, win 0%, avg -1R | taken 0 | skipped 1') && prompt.includes('TradingView'), 'VAS block: ' + (prompt.match(/VAS ALERTS[\s\S]{0,700}/) || [''])[0]);
     check(prompt.includes('- trailed: 1 trades, 1 wins, net 170 INR, winners kept 67% of best move, early_exit 1, gave_back 0, your avg 1R, the alert\'s own avg 3R on the same trades'), 'trailing block: ' + (prompt.match(/TRAILING SL[\s\S]{0,500}/) || [''])[0]);
     check(xai.includes('|first of day|trailed|fib 1h score 8 win|3|1|'), 'trade line alert columns: ' + xai);
+    check(/^\d+\|/.test(xai) && xai.includes('|XAIUSD|long|MANUAL|||||||100|') && prompt.includes('WHO PLACED THEM: 0 of 17 trades') && !prompt.includes('BOT RULES') && lines.map(l => l.split('|')[0]).join(',') === Array.from({ length: 17 }, (_, i) => i + 1).join(','), 'numbered lines and placed_by: ' + xai + ' / ' + lines.map(l => l.split('|')[0]).join(','));
+    check(prompt.includes('mark every numbered trade right, wrong or mixed') && JSON.stringify(body.generationConfig.responseSchema.required).includes('trades'), 'asks for a mark per trade');
     check(prompt.includes('Test Crypto (USD') && prompt.includes('BY SETUP') && prompt.includes('Breakout') && prompt.includes('Volume spike') && prompt.includes('FLAG MEANINGS') && !prompt.includes('AIzaTESTKEY'), 'prompt content: ' + prompt.slice(0, 400));
     check(body.generationConfig && body.generationConfig.responseMimeType === 'application/json' && body.generationConfig.responseSchema, 'asks for JSON');
     const shown = await page.innerText('#aiResult');
     check(shown.includes('You cut winners early.') && /TRAILING SL/i.test(shown) && shown.includes('XAIUSD went 3% on') && /price data for 1/.test(shown) && /2 VAS alerts/.test(shown), 'verdict and trailing shown: ' + shown.slice(0, 300));
-    check(shown.includes('Breakout longs win') && shown.includes('6 of 8 won') && shown.includes('Skip pullback shorts') && shown.includes('Fib 1h shorts lose') && shown.includes('Enter at L3 only') && /WHAT YOU DO WRONG/i.test(shown) && /WHAT WORKS/i.test(shown) && /VAS ALERTS/i.test(shown) && /DO THIS NEXT/i.test(shown), 'review shown: ' + shown.slice(0, 400));
+    check(shown.includes('Breakout longs win') && shown.includes('6 of 8 won') && shown.includes('Skip pullback shorts') && shown.includes('Fib 1h shorts lose') && shown.includes('Enter at L3 only') && /WHAT WENT WRONG/i.test(shown) && /WHAT WENT RIGHT/i.test(shown) && /VAS ALERTS/i.test(shown) && /CHANGE NEXT/i.test(shown) && /17 trades \(0 by the bot\) · 1 marked/.test(shown), 'review shown: ' + shown.slice(0, 400));
+    const mk = await page.evaluate(() => ({ marks: aiMarks(), row: (el => el ? [el.dataset.mark, el.innerText.replace(/\s+/g, ' ')] : null)(document.querySelector('#aiTrades [data-aitrade="aiE1"]')),
+      tab: [...document.querySelectorAll('#anSecBar .tab')].map(b => b.innerText.replace(/\s+/g, ' ')).join('|'), unmarked: aiUnmarked().length, period: aiPeriodTrades().length }));
+    check(Object.keys(mk.marks).length === 1 && mk.marks.aiE1 && mk.marks.aiE1.m === 'wrong' && mk.row && mk.row[0] === 'wrong' && mk.row[1].includes('Closed at +1R, ran 3%') && mk.row[1].includes('Alert entry')
+      && mk.unmarked === mk.period - 1 && new RegExp('AI review ?' + mk.unmarked + '$').test(mk.tab), 'marks from the review: ' + JSON.stringify(mk));
     check(await page.$$eval('#aiResult [data-ai-sec]', els => els.length) === 6, 'six sections');
     check(shown.includes('<b>x</b>') && !(await page.$('#aiResult b')), 'AI text must be escaped');
     check(!thinkingShown(shown), 'thought parts must be dropped');
@@ -5024,6 +5057,21 @@ async function aiReviewRun(seed) {
     await page.evaluate(() => { aiTimeoutMs = 150000; });
     check(seq() === JSON.stringify(['POST gemini-2.5-flash:generateContent', 'GET gemini-2.5-flash', 'POST gemini-flash-latest:generateContent'])
       && (await page.innerText('#aiResult')).includes('gemini-flash-latest'), 'hung call should time out to the next model: ' + seq() + ' ' + await page.innerText('#aiStatus'));
+    // A bot trade: placed_by AUTO with the bot's own order (setup, alert entry, fill, stop, exit, R) and its rules.
+    const bot = await page.evaluate(([d]) => {
+      const open = istMs(d, '11:00'), close = istMs(d, '12:00');
+      state.trades.push({ id: 'aiB1', accountId: 'acc_cry', date: d, exitDate: d, time: '11:00', exitTime: '12:00', symbol: 'XBTUSD', direction: 'short', entry: 50, exit: 48.5, stop: 51, qty: 1, fees: 0, leverage: 10, setup: '', rules: [], notes: '', updatedAt: new Date().toISOString() });
+      state.ui.botOrders = cleanBotOrders({ list: [{ id: 'tlbreak|XBT|1d|1|2', pair: 'DELTA:XBTUSD', side: 'short', qty: 1, placed: open / 1000 - 120, fill: open / 1000 + 10, exit: close / 1000 + 10, status: 'closed', price: 50, sl: 51, kind: 'TL BR', why: 'Trail TP', setup: 'trend', lvl: '', plan: 50.1, r: 1.42 }], at: Date.now(), read: Date.now() });
+      save();
+      const one = botOrderOf({ id: 'fib|ETH|1d|9', pair: 'ETHUSDT', side: 'long', qty: 2, placed_ts: 100, fill_ts: 200, exit_ts: 300, status: 'closed', fill_price: 10, sl: 9, kind: 'fib', level: 'L4', plan_entry: 10.01, r: -1.05, exit_why: 'SL' });
+      const p = aiReviewPrompt('30d', {});
+      const line = p.text.split('\n').find(l => l.includes('|XBTUSD|')) || '';
+      state.trades = state.trades.filter(t => t.id !== 'aiB1'); delete state.ui.botOrders; save();
+      return { line, auto: p.auto, rules: (p.text.match(/BOT RULES[\s\S]*?bot_\* columns/) || [''])[0], one: [one.kind, one.lvl, one.plan, one.r, one.setup, aiBotSetup(one)] };
+    }, [d3]);
+    check(bot.auto === 1 && bot.line.includes('|XBTUSD|short|AUTO|TL with BTC trend (break)|50.1|50|51|Trail TP|1.42|50|48.5|'), 'bot trade line: ' + bot.line);
+    check(bot.rules.includes('TL breaks:') && bot.rules.includes('TL with BTC trend:') && bot.rules.includes('one trade per coin') && /15R or more/.test(bot.rules), 'bot rules block: ' + bot.rules);
+    check(JSON.stringify(bot.one) === JSON.stringify(['FIB', 'L4', 10.01, -1.05, '', 'fib L4']), 'bot order keeps setup, level, alert entry and R: ' + JSON.stringify(bot.one));
     // Remove.
     await page.evaluate(() => { switchTab('data'); removeAiKey(); });
     check(await page.evaluate(() => !aiCfg().key && !localStorage.getItem('tapeAndTarget.gemini')), 'key should be removed');
@@ -5105,7 +5153,7 @@ async function layoutRun(seed) {
     });
     check(JSON.stringify(v.order) === '[0,0,1,2,3]' && v.today === 'goal|today', 'dashboard order (goal + today, month, numbers, sections): ' + JSON.stringify([v.order, v.today]));
     check(v.dash === "Equity & calendar|Day's trades|Week & grade|Time & habits", 'dashboard sections: ' + v.dash);
-    check(/^Report\|Overview\|Demo vs you\|Review(\s*\d+)?\|Position size\|Trades\|Market days\|AI review$/.test(v.anSecs), 'analysis sections: ' + v.anSecs);
+    check(/^Report\|Overview\|Demo vs you\|Position size\|Trades\|Market days\|AI review(\s*\d+)?$/.test(v.anSecs), 'analysis sections: ' + v.anSecs);
     check(v.bar === 'All books|Test NSE|Test Crypto' && v.lines.join(',') === 'Test 8,Test 8', 'empty book left out of Analysis: ' + JSON.stringify([v.bar, v.lines]));
     check(v.total[0] === 'Total' && v.total[1] === v.want.net && v.total[2] === v.want.n, 'results by broker total: ' + JSON.stringify([v.total, v.want]));
     check(v.brokersShown && !v.aiShown && v.aiOnly, 'AI review has its own section: ' + JSON.stringify([v.brokersShown, v.aiShown, v.aiOnly]));
@@ -5164,14 +5212,11 @@ async function cleanRun(seed) {
       out.chan = state.ui.sigChan;
       out.picked = document.getElementById('sigChanSel').value;
       out.kind = [...document.querySelectorAll('#sigKindBar button')].map(b => (b.classList.contains('on') ? '*' : '') + b.innerText).join('|');
-      // Review queue: a mistake is picked from one dropdown, which tags the trade.
-      state.ui.account = 'all'; state.ui.anSec = 'review'; save(); switchTab('analysis'); renderAll();
+      // Analysis tabs: no hand Review tab; AI review carries the count of trades Gemini has not marked.
+      state.ui.account = 'all'; state.ui.anSec = 'ai'; state.ui.aiPeriod = 'tm'; save(); switchTab('analysis'); renderAll();
       out.anTabs = [...document.querySelectorAll('#anSecBar .tab')].map(b => b.firstChild.textContent + (b.querySelector('.cnt') ? '(' + b.querySelector('.cnt').innerText + ')' : '')).join('|');
-      const row = [...document.querySelectorAll('#reviewQueuePanel select')].find(x => x.closest('div.py-2').innerText.includes('ETHUSD'));
-      out.mistakeOpts = row ? [...row.options].map(o => o.value).filter(Boolean) : null;
-      out.btns = row ? row.closest('div.py-2').querySelectorAll('button').length : null;
-      if (row) { row.value = 'FOMO Entry'; row.dispatchEvent(new Event('change')); }
-      out.tags = state.trades.find(t => t.id === 'cl1').tagsMistakes;
+      const row = document.querySelector('#aiTrades [data-aitrade="cl1"]');
+      out.row = row ? [row.dataset.mark, row.innerText.replace(/\s+/g, ' ')] : null;
       let a;
       // Time & habits: one short row per half-hour slot, in time order, with a bar; tags the same way.
       state.ui.account = 'acc_cry'; state.ui.dashSec = 'habits'; save(); switchTab('dashboard'); renderAll();
@@ -5189,12 +5234,11 @@ async function cleanRun(seed) {
     });
     check(v.bar === '40%' && /bg-emerald-500/.test(v.barCls) && v.barTxt === '40% of $2.50' && v.pnl === '-$1.00', 'loss bar at 40%: ' + JSON.stringify([v.bar, v.barCls, v.barTxt, v.pnl]));
     check(v.bar2[0] === '80%' && /bg-amber-500/.test(v.bar2[1]), 'loss bar at 80% turns amber: ' + JSON.stringify(v.bar2));
-    check(/^\*Equity & calendar\|Day's trades\|Week & grade\|Time & habits$/.test(v.tabs) && /^Report\|Overview\|Demo vs you\|Review\(\d+\)\|Position size/.test(v.anTabs), 'dashboard and analysis tabs: ' + v.tabs + ' / ' + v.anTabs);
+    check(/^\*Equity & calendar\|Day's trades\|Week & grade\|Time & habits$/.test(v.tabs) && /^Report\|Overview\|Demo vs you\|Position size\|Trades\|Market days\|AI review\(\d+\)$/.test(v.anTabs), 'dashboard and analysis tabs: ' + v.tabs + ' / ' + v.anTabs);
     check(v.opts === 'All channels (3)|CRYPTO 4h (1)|CRYPTO 1D (2)' && v.chipsLeft === 0, 'channel dropdown: ' + JSON.stringify([v.opts, v.chipsLeft]));
     check(v.chan === 'CRYPTO 4H' && v.picked === 'CRYPTO 4H', 'channel picked from the dropdown: ' + JSON.stringify([v.chan, v.picked]));
     check(/^\*Zone alerts 3\|Fib alerts 0\|Trendline alerts 0\|Auto trade \d+$/.test(v.kind), 'scanner switch: ' + v.kind);
-    check(Array.isArray(v.mistakeOpts) && v.mistakeOpts.includes('FOMO Entry') && v.btns === 3, 'mistake dropdown in the review row: ' + JSON.stringify([v.mistakeOpts, v.btns]));
-    check(Array.isArray(v.tags) && v.tags.includes('FOMO Entry'), 'mistake picked tags the trade: ' + JSON.stringify(v.tags));
+    check(v.row && v.row[0] === 'none' && v.row[1].includes('ETHUSD') && v.row[1].includes('MANUAL'), 'trade row in AI review: ' + JSON.stringify(v.row));
     check(v.slotTimes.length > 0 && v.slotTimes.every((t, i, l) => !i || l[i - 1] <= t) && v.slotBars && v.habitsTall < 900 && !v.reviewOnDash, 'time & habits compact rows: ' + JSON.stringify([v.slotTimes, v.slotBars, v.habitsTall, v.reviewOnDash]));
     check(v.afterClick === 'ledger', 'clicking a slot opens its trades: ' + v.afterClick);
     check(!v.fonts.some(f => /mono/i.test(f)), 'no monospace font left on the dashboard: ' + JSON.stringify(v.fonts));
@@ -5202,7 +5246,7 @@ async function cleanRun(seed) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
   await ctx.close();
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'clean redesign: loss bar, tabs, channel dropdown, mistake picker, one font');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'clean redesign: loss bar, tabs, channel dropdown, AI review row, one font');
   errs.forEach(e => { console.log('     ' + e); failures.push('clean: ' + e); });
 }
 // What's new: tapping the version pill opens the update log. The newest entry
@@ -5218,7 +5262,7 @@ async function iphoneRun(seed) {
   const errs = [];
   const check = (ok, what) => { if (!ok) errs.push(what); };
   const secs = [['dashboard', 'setDashSec', ['overview', 'ledger', 'week', 'habits']], ['signals', 'setSigSec', ['alerts', 'report', 'demo', 'est', 'edge', 'vsme', 'market']], ['signals', 'setSigKind', ['fib', 'auto', 'zone']],
-    ['analysis', 'setAnSec', ['report', 'overview', 'demo', 'review', 'size', 'trades', 'market', 'ai']], ['calculator', null, ['quick', 'options', 'calculator', 'ladder', 'planner']], ['data', null, ['books', 'connect', 'backup']]];
+    ['analysis', 'setAnSec', ['report', 'overview', 'demo', 'size', 'trades', 'market', 'ai']], ['calculator', null, ['quick', 'options', 'calculator', 'ladder', 'planner']], ['data', null, ['books', 'connect', 'backup']]];
   const DEVICES = [
     ['iPhone SE', { width: 375, height: 667 }, true, { top: 20, bottom: 0, left: 0, right: 0 }],
     ['iPhone 15', { width: 393, height: 852 }, true, { top: 59, bottom: 34, left: 0, right: 0 }],
