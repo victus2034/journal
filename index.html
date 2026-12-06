@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.231">
+  <meta name="app-version" content="2026-12-06.233">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -458,12 +458,14 @@
     .bot-setups{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:.6rem}
     .bot-setup{border:1px solid var(--line);border-radius:10px;padding:.65rem .75rem;background:var(--inset)}
     .bot-setup.off{opacity:.55}
-    .bot-setup .bs-rules{display:flex;flex-wrap:wrap;gap:.25rem;margin:.35rem 0}
-    .bot-setup .bs-rules span{border:1px solid var(--line2);border-radius:999px;padding:.05rem .45rem;font-size:10.5px;color:var(--mut)}
+    .bot-setup .bs-rules,#botNowSetups .bs-rules{display:flex;flex-wrap:wrap;gap:.25rem;margin:.35rem 0}
+    .bot-setup .bs-rules span,#botNowSetups .bs-rules span{border:1px solid var(--line2);border-radius:999px;padding:.05rem .45rem;font-size:10.5px;color:var(--mut)}
     .bot-setup .bs-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;margin-top:.35rem}
     .bot-setup .bs-nums b{display:block;font-size:13px}
     .bot-setup .bs-nums i{font-style:normal;font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
     .bot-tog{padding:.3rem .7rem;border-radius:8px;border:1px solid var(--line2);font-size:12px;color:var(--mut);white-space:nowrap}
+    /* Settings → Auto trade: a value changed here and not saved to the bot yet */
+    #botSetForm .bot-draft>span:first-child{color:var(--acc)}
     .bot-tog.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent);font-weight:600}
     @media (max-width:639px){.sig-slots .sl-act,.bot-tog{min-height:34px}.bot-setup .bs-nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
     #sigDemoRealForm button{white-space:nowrap}#sigDemoRealForm .flex{flex-wrap:wrap}
@@ -1739,6 +1741,11 @@
 
       </section>
 
+      <section data-setsec="bot" class="space-y-4 hidden">
+        <!-- The live auto trade bot: what it trades with now, and your settings for it (v.233). -->
+        <div id="botSetCard" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs"></div>
+      </section>
+
       <section data-setsec="connect" class="space-y-4 hidden">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         
@@ -2376,6 +2383,10 @@
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
       if (s.ui.anBy !== undefined && s.ui.anBy !== "auto" && s.ui.anBy !== "manual") delete s.ui.anBy;
+      // The bot's report (what it runs with), your settings file as read, and changes not saved yet (v.233).
+      if (s.ui.botLive !== undefined) { const bl = cleanBotLive(s.ui.botLive); if (bl) s.ui.botLive = bl; else delete s.ui.botLive; }
+      if (s.ui.botSaved !== undefined) { const bs = cleanBotSaved(s.ui.botSaved); if (bs) s.ui.botSaved = bs; else delete s.ui.botSaved; }
+      if (s.ui.botDraft !== undefined) { const bd = cleanBotDraft(s.ui.botDraft); if (bd) s.ui.botDraft = bd; else delete s.ui.botDraft; }
       // Best settings options saved before v.219: Channel, Market and Type now stay unless you let them change (once).
       if (s.ui.bsOpt && typeof s.ui.bsOpt === "object" && s.ui.bsOpt.v !== 2) s.ui.bsOpt = Object.assign({}, s.ui.bsOpt, { v: 2, off: (Array.isArray(s.ui.bsOpt.off) ? s.ui.bsOpt.off : []).filter(k => ["chan", "mkt", "type"].indexOf(k) === -1).concat(["chan", "mkt", "type"]) });
       s.ui.account = cText(s.ui.account || "all", 40);
@@ -6400,9 +6411,9 @@
     }
 
     // Settings in three groups. A link elsewhere can open the right one.
-    const SET_SECS = [{ k: "books", label: "Books & rules" }, { k: "connect", label: "Connections" }, { k: "backup", label: "Backup" }];
-    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); }
-    function openSettings(k) { state.ui.setSec = k; switchTab('data'); }
+    const SET_SECS = [{ k: "books", label: "Books & rules" }, { k: "bot", label: "Auto trade" }, { k: "connect", label: "Connections" }, { k: "backup", label: "Backup" }];
+    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); if (k === "bot") { renderBotSettings(); botOrdersKick(true); botSetKick(true); } }
+    function openSettings(k) { state.ui.setSec = k; switchTab('data'); if (k === "bot") { botOrdersKick(true); botSetKick(true); } }
     // A small menu closes when you tap anywhere else.
     document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
     /* ---- Phone alerts (lakky, 22 Nov: "phone push alerts") ----
@@ -6538,6 +6549,7 @@
       renderCdxCard();
       renderDxPc();
       renderKeysCard();
+      renderBotSettings();
     }
 
     function renderDashboard() {
@@ -16427,7 +16439,10 @@
       touches: false, brSl: "wick_body", slGap: 0.75, tgt: 1.5, step: 0.25, gap: 0.5, shAt: 1, shTo: 0.75, fillDays: 20,
       trend: true, trendTf: "4h", trendEarly: 0.2, trendTgt: 1.5, trendStep: 0.5, trendGap: 0.5, trendShAt: 1, trendShTo: 0.5,
       trendCoins: "BTC ETH ZEC SOL HYPE XRP NEAR 1000PEPE BNB DOGE ENA WLD UNI SUI ADA LINK AVAX INJ FIL AAVE TAO TRUMP ARB PENGU ONDO TRX ASTER ETHFI ETC OP".split(" "),
-      killR: 15, maxOpen: 0
+      killR: 15, maxOpen: 0,
+      // the money side (Settings → Auto trade, v.233): USDT lost at the stop, leverage cap, smallest order up to N x the
+      // risk, TL breaks on / off and the kill switch restart (only trades closed since then count; 0 = since the start)
+      risk: 1, maxLev: 20, minOrderX: 5, breaks: true, killFrom: 0
     };
     const BOT_CFG_NAMES = {
       fib: "COINDCX_LIVE_FIB", fibLevels: "COINDCX_LIVE_FIB_LEVELS", fibFlat: "COINDCX_LIVE_FIB_BTC_FLAT_PCT", fibSlGap: "COINDCX_LIVE_FIB_SL_GAP_PCT", fibEarly: "COINDCX_LIVE_FIB_EARLY_PCT",
@@ -16436,13 +16451,15 @@
       step: "COINDCX_DEMO_TRAIL_STEP_R", gap: "COINDCX_DEMO_TRAIL_GAP_R", shAt: "COINDCX_DEMO_SHIFT_AT_R", shTo: "COINDCX_DEMO_SHIFT_TO_R", fillDays: "COINDCX_DEMO_FILL_DAYS",
       trend: "COINDCX_LIVE_TREND_TL", trendTf: "COINDCX_LIVE_TREND_TF", trendEarly: "COINDCX_LIVE_TREND_EARLY_PCT", trendTgt: "COINDCX_LIVE_TREND_TARGET_R",
       trendStep: "COINDCX_LIVE_TREND_TRAIL_STEP_R", trendGap: "COINDCX_LIVE_TREND_TRAIL_GAP_R", trendShAt: "COINDCX_LIVE_TREND_SHIFT_AT_R", trendShTo: "COINDCX_LIVE_TREND_SHIFT_TO_R",
-      trendCoins: "COINDCX_LIVE_TREND_COINS", killR: "COINDCX_LIVE_MAX_DRAWDOWN_R", maxOpen: "COINDCX_LIVE_MAX_OPEN"
+      trendCoins: "COINDCX_LIVE_TREND_COINS", killR: "COINDCX_LIVE_MAX_DRAWDOWN_R", maxOpen: "COINDCX_LIVE_MAX_OPEN",
+      risk: "COINDCX_LIVE_RISK", maxLev: "COINDCX_LIVE_MAX_LEVERAGE", minOrderX: "COINDCX_LIVE_MIN_ORDER_MAX_X", breaks: "COINDCX_LIVE_BREAKS", killFrom: "COINDCX_LIVE_KILL_FROM"
     };
     // One value the way botCfg keeps it, or undefined when it does not read as one.
     function botCfgVal(k, v) {
       const d = BOT_CFG_DEF[k];
       if (typeof d === "boolean") return typeof v === "boolean" ? v : undefined;
-      if (typeof d === "number") { const x = Number(v); return v !== null && v !== "" && isFinite(x) && x >= 0 && x <= 1000 ? x : undefined; }
+      // an SL shift can go below the entry (-0.9R); the kill switch restart is a time in seconds
+      if (typeof d === "number") { const x = Number(v), lo = /^(shTo|fibShTo|trendShTo)$/.test(k) ? -1 : 0, hi = k === "killFrom" ? 1e11 : 1000; return v !== null && v !== "" && typeof v !== "boolean" && isFinite(x) && x >= lo && x <= hi ? x : undefined; }
       if (k === "brSl") return v === "alert" || v === "wick_body" ? v : undefined;
       if (k === "trendTf") return v === "1d" || v === "4h" ? v : undefined;
       if (k === "fibLevels") return Array.isArray(v) && v.length && v.every(x => FIB_LEVEL_KEYS.indexOf(x) !== -1) ? uniq(v) : undefined;
@@ -16492,8 +16509,9 @@
       return was !== JSON.stringify(v);
     }
     // The rules the bot runs: config.py's numbers, then the on / off bits (and the kill switch) from the line the bot
-    // itself wrote last (they can be changed by GitHub variables the journal cannot read).
-    function botCfg() {
+    // itself wrote last (they can be changed by GitHub variables the journal cannot read). Since v.233 the bot also
+    // writes every setting it runs with (botLiveCfg), and botCfg = that + your saved settings + your draft.
+    function botCfgBase() {
       const c = Object.assign({}, BOT_CFG_DEF, (state.ui.botCfg && cleanBotCfg(state.ui.botCfg.v)) || {});
       const line = botRulesLine();
       if (line) {
@@ -16524,14 +16542,14 @@
     }
     const BOT_BASE = { sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "crypto", sigCoins: "", sigLvl: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "" };
     let botSetMemo = null;
-    function botSetups() {
-      const c = botCfg(), key = JSON.stringify(c);
+    function botSetups(cfg) {
+      const c = cfg || botCfg(), key = JSON.stringify(c);
       if (botSetMemo && botSetMemo.key === key) return botSetMemo.v;
       const warn = [], coins = {};
       c.trendCoins.forEach(b => { coins[b] = 1; });
       const lv = c.fibLevels.join(" + ");
       const S = [
-        { k: "brk", kind: "trendline", label: "TL breaks", on: true, what: "Every 1D TL break on the bot's coins" + (c.trend ? " that the with-trend setup below does not take" : ""),
+        { k: "brk", kind: "trendline", label: "TL breaks", on: c.breaks !== false, what: "Every 1D TL break on the bot's coins" + (c.trend ? " that the with-trend setup below does not take" : ""),
           cfg: Object.assign({}, BOT_BASE, { sigTlType: "br" }, botRules({ tgt: c.tgt, sl: c.brSl === "alert" ? "" : "near", slGap: c.slGap, early: 0, shAt: c.shAt, shTo: c.shTo, step: c.step, gap: c.gap, hold: 0 }, warn, "Breaks")),
           chips: ["Market entry", c.brSl === "alert" ? "Alert's SL" : "Wick/body SL " + c.slGap + "%", "Exit " + c.tgt + "R", "Trail +" + c.step + "R, " + c.gap + "R behind", "SL to +" + c.shTo + "R at +" + c.shAt + "R", "Till TP / SL"] },
         { k: "fib", kind: "fib", label: "1D fib " + lv, on: c.fib, what: "1D fib alerts at " + lv + " while BTC is within " + c.fibFlat + "% of its 00:00 UTC open (05:30 IST)",
@@ -16699,8 +16717,12 @@
         + chip(o.coin, 'One trade per coin', "botSetOpt('coin')", ' data-botlim="coin" title="As the bot: a coin with a working order or an open trade takes no new one. An order not filled is cancelled after ' + c.fillDays + ' days."')
         + (c.killR > 0 ? chip(o.kill, 'Kill switch ' + c.killR + 'R', "botSetOpt('kill')", ' data-botlim="kill" title="As the bot: no new trade while the closed trades are ' + c.killR + 'R or more under their best point (0 at the start)."') : '<span class="text-[11px] text-slate-500">Kill switch off in the bot</span>')
         + '</div></div>';
-      h += '<p id="botSource" class="text-[10px] text-slate-500 mt-1">Rules: ' + (state.ui.botCfg && state.ui.botCfg.at ? 'the bot\'s config.py, read ' + esc(new Date(state.ui.botCfg.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : 'the bot\'s config of ' + BOT_CFG_AT + ' (load the scanner alerts to read it again)')
-        + (botRulesLine() ? ' · the bot says: <span class="text-slate-400">' + esc(botRulesLine()) + '</span>' : '') + '</p>';
+      const live = state.ui.botLive && state.ui.botLive.config;
+      h += '<p id="botSource" class="text-[10px] text-slate-500 mt-1">Rules: ' + (live ? 'the bot\'s own report of what it runs with, read ' + esc(new Date(state.ui.botLive.read).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + (Object.keys(botWanted(false).set).length ? ' + your saved settings' : '') : state.ui.botCfg && state.ui.botCfg.at ? 'the bot\'s config.py, read ' + esc(new Date(state.ui.botCfg.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : 'the bot\'s config of ' + BOT_CFG_AT + ' (load the scanner alerts to read it again)')
+        + (botRulesLine() ? ' · the bot says: <span class="text-slate-400">' + esc(botRulesLine()) + '</span>' : '')
+        + ' · <button type="button" class="underline text-slate-300" onclick="openSettings(\'bot\')">Change the bot\'s settings</button></p>';
+      // Changes in Settings → Auto trade not sent to the bot yet are played here first.
+      if (botDraftOn()) { const ch = botChanges(botWanted(false).cfg, c); h += '<p id="botDraftNote" class="text-[11px] text-amber-300 mt-1">Playing your changes not saved to the bot yet' + (ch.length ? ': ' + esc(ch.join(' · ')) : '') + '. <button type="button" class="underline" onclick="openSettings(\'bot\')">Save or discard</button></p>'; }
       if (warn.length) h += '<p id="botWarn" class="text-[11px] text-amber-300 mt-1">' + warn.map(esc).join(' · ') + '</p>';
       if (waitN || tgtBusy || slcBusy) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Reading prices: ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' / ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.</p>';
       else if (tgtFail || slcFail) h += '<p class="text-[11px] text-rose-300 mt-1">Some prices could not be read. <button type="button" class="underline" onclick="tgtRetry()">Retry</button></p>';
@@ -16709,7 +16731,7 @@
       const cards = [
         ['Trades', String(st.n), openN ? openN + ' still open' : 'closed', ''],
         ['Win rate', st.n ? pct(st.win) : '—', st.n ? st.wins + 'W / ' + st.losses + 'L' : '', ''],
-        ['Total R', st.n ? rfmt(st.tot) : '—', 'fees in', tone(st.n ? st.tot : null)],
+        ['Total R', st.n ? rfmt(st.tot) : '—', st.n ? 'fees in · ≈ ' + botUsd(st.tot * c.risk, 0) + ' at ' + c.risk + ' USDT a trade' : 'fees in', tone(st.n ? st.tot : null)],
         ['Average R', st.n ? rfmt(st.avg) : '—', 'a trade', tone(st.n ? st.avg : null)],
         ['Profit factor', pfFmt(st.pf), st.n ? (st.pf >= 1.5 ? 'healthy' : 'thin') : '', st.pf != null && st.pf >= 1 ? 'text-emerald-400' : 'text-rose-400'],
         ['Max drawdown', st.n ? (st.maxDD ? '-' + st.maxDD.toFixed(2) + 'R' : '0R') : '—', st.n ? 'worst run ' + st.maxLs + ' loss' + (st.maxLs === 1 ? '' : 'es') : '', 'text-rose-400'],
@@ -17545,6 +17567,7 @@
       autoRefreshAlerts();
       cdxKick();
       botOrdersKick();
+      botSetKick();
     }
     setInterval(autoTick, 60e3);
     document.addEventListener("visibilitychange", autoTick);
@@ -18569,6 +18592,10 @@
       if (rules !== (c.rules || "")) { changed = true; botSetMemo = null; }
       state.ui.botOrders = { list: order.map(id => byId[id]).sort((a, b) => a.placed - b.placed), at: changed ? Date.now() : (c.at || Date.now()), read: Date.now(), err: "", rules };
       if (changed) botMatchMemo = null;
+      // What it runs with now, its kill switch and open trades (Settings → Auto trade).
+      const live = botLiveOf(j), was = state.ui.botLive;
+      if (JSON.stringify(Object.assign({}, live, { read: 0 })) !== JSON.stringify(Object.assign({}, was, { read: 0 }))) { botSetMemo = null; changed = true; }
+      state.ui.botLive = live;
       return changed;
     }
     // Reads the bot's file when it is due (with the sync token, from the sync repo), then redraws if any order changed.
@@ -18589,6 +18616,317 @@
         if (changed) renderAll();
       } catch (e) { /* offline: tried again on the next check */ }
       finally { botReadBusy = false; }
+    }
+
+    /* =================== AUTO TRADE SETTINGS (Settings → Auto trade, v.233) =================== */
+    // lakky, 2026-12-06: "add an option in settings to change the auto trade settings from journal itself because when
+    // i backtest i want to increase or decrease amount size or sometimes i want it to increase sl so i want that freedom
+    // because right now I don't know on what basis it will trade with how much capital it will use".
+    // The live bot (VAS coindcx_live.py) writes into its state file, each tick: "config" (every setting below, as it
+    // runs them), "settings" (what came from your file, the bot's own value of each, anything it refused) and "kill"
+    // (how far its closed trades sit under their best point, the limit and the restart time). Save to bot writes
+    // bot_settings.json (only what differs from the bot's own) to the sync repo; the bot reads it before every tick
+    // and checks each value again (coindcx_live.SETTINGS): BOT_LIMITS here must match it. Changes not saved yet are a
+    // draft on this device, and the Auto trade tab in Signals backtests the draft while there is one. Size, stops and
+    // entries count for new trades; exits are kept on each order when it is placed, so open trades keep theirs.
+    const BOT_SET_PATH = "bot_settings.json";
+    // [lowest, highest, step, whole number] - the same as coindcx_live.SETTINGS
+    const BOT_LIMITS = {
+      risk: [0.1, 25, 0.1], maxLev: [1, 50, 1, 1], minOrderX: [1, 10, 0.5], maxOpen: [0, 50, 1, 1], killR: [0, 100, 1],
+      slGap: [0.1, 10, 0.05], tgt: [0.5, 10, 0.25], step: [0.05, 5, 0.05], gap: [0.05, 5, 0.05], shAt: [0, 10, 0.25], shTo: [-0.9, 10, 0.05], fillDays: [1, 60, 1, 1],
+      fibFlat: [0.1, 20, 0.1], fibSlGap: [0.1, 10, 0.05], fibEarly: [0, 2, 0.01], fibTgt: [0.5, 10, 0.25], fibStep: [0.05, 5, 0.05], fibGap: [0.05, 5, 0.05], fibShAt: [0, 10, 0.25], fibShTo: [-0.9, 10, 0.05], fibHold: [0, 60, 1, 1],
+      trendEarly: [0, 2, 0.01], trendTgt: [0.5, 10, 0.25], trendStep: [0.05, 5, 0.05], trendGap: [0.05, 5, 0.05], trendShAt: [0, 10, 0.25], trendShTo: [-0.9, 10, 0.05]
+    };
+    const BOT_BOOLS = ["breaks", "fib", "trend", "touches"];
+    const BOT_CHOICES = { brSl: [["wick_body", "Wick or body"], ["alert", "Alert's own SL"]], trendTf: [["4h", "4h candles"], ["1d", "The day"]] };
+    // Each setup's exits together: the SL shift goes below the level that triggers it, and that level under the first target.
+    const BOT_EXIT_GROUPS = [["TL trades", "tgt", "shAt", "shTo"], ["1D fib", "fibTgt", "fibShAt", "fibShTo"], ["TL with BTC trend", "trendTgt", "trendShAt", "trendShTo"]];
+    const BOT_SET_KEYS = Object.keys(BOT_LIMITS).concat(BOT_BOOLS, Object.keys(BOT_CHOICES), ["fibLevels", "killFrom"]);
+    // The form: [key, label, unit, help]
+    const BOT_FIELDS = [
+      { g: "Money", k: "money", f: [["risk", "Risk a trade", "USDT", "What a trade loses if its stop is hit. The size is this ÷ the stop distance"],
+        ["maxLev", "Leverage up to", "x", "Less leverage holds more margin. The bot also keeps liquidation past the stop (70 ÷ stop %)"],
+        ["minOrderX", "Smallest order up to", "x risk", "A coin whose smallest order risks more than your risk still trades, up to this"],
+        ["maxOpen", "Open trades at most", "", "0 = no cap. Always one trade per coin"]] },
+      { g: "Kill switch", k: "kill", f: [["killR", "Stop new trades at", "R down", "From the best point of the closed trades (R = your risk a trade). 0 = off"]] },
+      { g: "Setups", k: "setups", f: [["breaks", "TL breaks"], ["fib", "1D fib"], ["trend", "TL with BTC trend"], ["touches", "TL touches off the trend (1h confirm)"]] },
+      { g: "TL trades (breaks, touches)", k: "tl", f: [["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
+        ["tgt", "Exit at", "R"], ["step", "Trail step", "R"], ["gap", "Trail stop behind", "R"], ["shAt", "SL shift at", "+R", "0 = no shift"], ["shTo", "SL shift to", "+R"], ["fillDays", "Unfilled order kept", "days"]] },
+      { g: "1D fib", k: "fib", f: [["fibLevels", "Levels"], ["fibFlat", "BTC flat within", "%"], ["fibSlGap", "Body SL at least", "% past entry"], ["fibEarly", "Limit early by", "%"],
+        ["fibTgt", "Exit at", "R"], ["fibStep", "Trail step", "R"], ["fibGap", "Trail stop behind", "R"], ["fibShAt", "SL shift at", "+R", "0 = no shift"], ["fibShTo", "SL shift to", "+R"], ["fibHold", "Close after", "days", "0 = held till the stop"]] },
+      { g: "TL with BTC trend", k: "trend", f: [["trendTf", "BTC trend from"], ["trendEarly", "Touch limit early by", "%"], ["trendTgt", "Exit at", "R"], ["trendStep", "Trail step", "R"],
+        ["trendGap", "Trail stop behind", "R"], ["trendShAt", "SL shift at", "+R", "0 = no shift"], ["trendShTo", "SL shift to", "+R"]] }
+    ];
+    const BOT_LABEL = {};
+    BOT_FIELDS.forEach(g => g.f.forEach(f => { const pre = g.k === "fib" ? "Fib " : g.k === "trend" ? "With trend " : g.k === "tl" && f[0] !== "brSl" && f[0] !== "slGap" ? "TL " : "";
+      BOT_LABEL[f[0]] = pre && /^[A-Z][a-z]/.test(f[1]) ? pre + f[1].charAt(0).toLowerCase() + f[1].slice(1) : pre + f[1]; }));
+    // Why a value cannot go to the bot, or "" (coindcx_live.setting_value).
+    function botSetErr(k, v) {
+      if (BOT_BOOLS.indexOf(k) !== -1) return typeof v === "boolean" ? "" : "on or off";
+      if (BOT_CHOICES[k]) return BOT_CHOICES[k].some(x => x[0] === v) ? "" : "pick one";
+      if (k === "fibLevels") return Array.isArray(v) && v.length && uniq(v).length === v.length && v.every(x => FIB_LEVEL_KEYS.indexOf(x) !== -1) ? "" : "pick at least one level";
+      if (typeof v !== "number" || !isFinite(v)) return "a number";
+      if (k === "killFrom") return v === 0 || (v >= 1767225600 && v <= Date.now() / 1000 + 86400) ? "" : "not a time";
+      const L = BOT_LIMITS[k];
+      if (!L) return "not a bot setting";
+      if (L[3] && v !== Math.round(v)) return "a whole number";
+      return v < L[0] - 1e-9 || v > L[1] + 1e-9 ? L[0] + " to " + L[1] : "";
+    }
+    // The exits of each setup that do not fit together: [[keys, why]].
+    function botGroupErrs(c) {
+      const out = [];
+      BOT_EXIT_GROUPS.forEach(([name, t, a, b]) => { if (c[a] > 0 && !(c[b] < c[a] && c[a] < c[t])) out.push([[t, a, b], name + ": SL shift to +" + c[b] + "R at +" + c[a] + "R needs shift-to < shift-at < exit (" + c[t] + "R)"]); });
+      return out;
+    }
+    // Only the settings that read right, from anything (a file, a saved device copy).
+    function cleanBotSet(o, nulls) {
+      const v = {};
+      if (!o || typeof o !== "object" || Array.isArray(o)) return v;
+      Object.keys(o).forEach(k => { if (BOT_SET_KEYS.indexOf(k) === -1) return; if (nulls && o[k] === null) v[k] = null; else if (!botSetErr(k, o[k])) v[k] = Array.isArray(o[k]) ? o[k].slice() : o[k]; });
+      return v;
+    }
+    const botNumOk = v => typeof v === "number" && isFinite(v);
+    // The bot's report from its state file (botOrdersTake): what it runs with, the kill switch, its open trades and stops.
+    function botLiveOf(j) {
+      if (!j || typeof j !== "object") return null;
+      const orders = j.orders && typeof j.orders === "object" ? Object.values(j.orders).filter(o => o && typeof o === "object") : [];
+      const active = orders.filter(o => o.status === "pending" || o.status === "open").map(o => ({ pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status,
+        qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.leverage), risk: botNum(o.risk), stopPct: botNum(o.stop_pct) })).slice(0, 200);
+      const stops = orders.filter(o => botNum(o.stop_pct) && botNum(o.placed_ts)).sort((a, b) => a.placed_ts - b.placed_ts).slice(-30).map(o => +Number(o.stop_pct).toFixed(3));
+      const k = j.kill && typeof j.kill === "object" ? j.kill : null, st = j.settings && typeof j.settings === "object" ? j.settings : null;
+      return { config: j.config && typeof j.config === "object" ? cleanBotSet(j.config) : null,
+        settings: st ? { at: typeof st.at === "string" ? cText(st.at, 40) : "", used: Array.isArray(st.used) ? st.used.filter(x => BOT_SET_KEYS.indexOf(x) !== -1) : [], bad: Array.isArray(st.bad) ? st.bad.map(x => cText(x, 200)).slice(0, 40) : [], own: cleanBotSet(st.own) } : null,
+        kill: k && botNumOk(k.down) && botNumOk(k.limit) ? { down: k.down, limit: k.limit, from: botNumOk(k.from) ? k.from : 0, tripped: k.tripped === true } : null,
+        realized: botNumOk(j.realized) ? j.realized : null, active, stops, read: Date.now() };
+    }
+    function cleanBotLive(l) {
+      if (!l || typeof l !== "object") return null;
+      const c = botLiveOf({ config: l.config, settings: l.settings, kill: l.kill, realized: l.realized });
+      c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(o => ({ pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status === "open" ? "open" : "pending",
+        qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.lev), risk: botNum(o.risk), stopPct: botNum(o.stopPct) })) : [];
+      c.stops = Array.isArray(l.stops) ? l.stops.filter(x => botNum(x)).slice(-30) : [];
+      c.read = Number(l.read) > 0 ? Number(l.read) : 0;
+      return c;
+    }
+    function cleanBotSaved(o) {
+      if (!o || typeof o !== "object") return null;
+      return { settings: cleanBotSet(o.settings), at: cText(o.at || "", 40), sha: cText(o.sha || "", 80), read: Number(o.read) > 0 ? Number(o.read) : 0, err: cText(o.err || "", 160) };
+    }
+    function cleanBotDraft(o) { const v = o && typeof o === "object" ? cleanBotSet(o.settings, true) : {}; Object.keys(o && o.settings || {}).forEach(k => { const x = o.settings[k]; if (BOT_LIMITS[k] && typeof x === "number" && isFinite(x)) v[k] = x; }); return Object.keys(v).length ? { settings: v } : null; }
+    // ---- the layers: the bot's own < your saved file < your draft ----
+    // What the bot runs with now: its report, else config.py and its rules line.
+    function botLiveCfg() { const l = state.ui.botLive; return Object.assign(botCfgBase(), (l && l.config) || {}); }
+    // The bot's own values (config.py and its GitHub variables), without your file.
+    function botOwnCfg() { const c = botLiveCfg(), st = state.ui.botLive && state.ui.botLive.settings; if (st) Object.assign(c, st.own || {}); if (st && st.used.indexOf("killFrom") !== -1 && !(st.own && "killFrom" in st.own)) c.killFrom = 0; return c; }
+    // Your file: as read from GitHub, else what the bot said it took from it.
+    function botSavedSet() {
+      const s = state.ui.botSaved;
+      if (s && s.read) return s.settings || {};
+      const l = state.ui.botLive, out = {};
+      if (l && l.settings && l.config) l.settings.used.forEach(k => { if (k in l.config) out[k] = l.config[k]; });
+      return out;
+    }
+    function botDraftSet() { const d = state.ui.botDraft; return d && d.settings && typeof d.settings === "object" ? d.settings : {}; }
+    // { set: the file you would save, cfg: what the bot would run with }. draft false = what is saved.
+    function botWanted(draft) {
+      const own = botOwnCfg(), set = Object.assign({}, botSavedSet());
+      if (draft) Object.keys(botDraftSet()).forEach(k => { const v = botDraftSet()[k]; if (v === null) delete set[k]; else set[k] = v; });
+      Object.keys(set).forEach(k => { if (k !== "killFrom" && JSON.stringify(set[k]) === JSON.stringify(own[k])) delete set[k]; });
+      return { set, cfg: Object.assign({}, own, set) };
+    }
+    // The Auto trade tab's rules: the bot's, with your saved settings and draft on top.
+    // A draft value the bot would refuse (out of its limits, exits that do not fit) plays the saved one instead.
+    function botCfg() {
+      const w = botWanted(true).cfg, s = botWanted(false).cfg;
+      Object.keys(w).forEach(k => { if (BOT_SET_KEYS.indexOf(k) !== -1 && botSetErr(k, w[k])) w[k] = s[k]; });
+      botGroupErrs(w).forEach(([ks]) => ks.forEach(k => { w[k] = s[k]; }));
+      return w;
+    }
+    function botDraftOn() { return Object.keys(botDraftSet()).length > 0 && JSON.stringify(botWanted(true).set) !== JSON.stringify(botWanted(false).set); }
+    function botVal(k, v) {
+      if (v === true) return "on"; if (v === false) return "off";
+      if (k === "killFrom") return v ? new Date(v * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : "the start";
+      if (BOT_CHOICES[k]) { const c = BOT_CHOICES[k].find(x => x[0] === v); return c ? c[1] : String(v); }
+      if (Array.isArray(v)) return v.join(" + ");
+      const f = BOT_FIELDS.reduce((a, g) => a || g.f.find(x => x[0] === k), null), u = f && f[2] ? f[2] : "";
+      return (typeof v === "number" ? String(+v.toFixed(4)) : String(v)) + (u ? (u === "x" ? "x" : " " + u.replace(/^\+/, "")) : "");
+    }
+    // ---- reading and writing bot_settings.json (sync token, sync repo) ----
+    let botSetBusy = false;
+    async function botSetKick(force) {
+      if (botSetBusy || !state || !syncReady() || (!force && document.hidden)) return;
+      const c = state.ui.botSaved;
+      if (!force && c && Date.now() - (c.read || 0) < BOT_READ_MS) return;
+      botSetBusy = true;
+      try {
+        const got = await botSetGet();
+        state.ui.botSaved = Object.assign({ read: Date.now(), err: "" }, got);
+        save();
+        if (state.ui.setSec === "bot") renderBotSettings();
+      } catch (e) { if (state.ui.botSaved) state.ui.botSaved.err = cText(e.message, 160); }
+      finally { botSetBusy = false; }
+    }
+    // The file now: { settings, at, sha } (no file: nothing set).
+    async function botSetGet() {
+      const res = await syncApi("/contents/" + BOT_SET_PATH + "?ref=" + encodeURIComponent(syncCfg().branch || "main"));
+      if (res.status === 404) return { settings: {}, at: "", sha: "" };
+      if (!res.ok) throw new Error("GitHub " + res.status);
+      const j = await res.json();
+      let doc = null; try { doc = JSON.parse(b64decode(j.content || "")); } catch (e) { doc = null; }
+      return { settings: cleanBotSet(doc && doc.settings), at: doc && typeof doc.at === "string" ? cText(doc.at, 40) : "", sha: cText(j.sha || "", 80) };
+    }
+    async function botSetPut(settings) {
+      const br = syncCfg().branch || "main", doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion(), settings };
+      for (let tries = 0; tries < 2; tries++) {
+        const now = await botSetGet();
+        const body = { message: "Bot settings from the journal", content: b64encode(JSON.stringify(doc, null, 1) + "\n"), branch: br };
+        if (now.sha) body.sha = now.sha;
+        const res = await syncApi("/contents/" + BOT_SET_PATH, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (res.status === 409 || res.status === 422) continue;             // changed in between: read it again
+        if (!res.ok) throw new Error("GitHub " + res.status + (res.status === 403 || res.status === 404 ? ": the sync token cannot write to the repo" : ""));
+        const j = await res.json();
+        state.ui.botSaved = { settings: cleanBotSet(settings), at: doc.at, sha: cText(j.content && j.content.sha || "", 80), read: Date.now(), err: "" };
+        save();
+        return doc.at;
+      }
+      throw new Error("GitHub kept refusing the save (the file changed twice): try again");
+    }
+    // ---- the form ----
+    function botDraftPut(k, v) {
+      const d = Object.assign({}, botDraftSet());
+      d[k] = v;
+      state.ui.botDraft = { settings: d };
+      botSetMemo = null; save(); renderBotSettings();
+    }
+    function botSetNum(k, raw) {
+      const t = String(raw).trim().replace(",", ".");
+      if (t === "") return botDraftPut(k, null);
+      const x = Number(t);
+      if (!isFinite(x)) { toast(BOT_LABEL[k] + ": a number"); renderBotSettings(); return; }
+      botDraftPut(k, x);
+    }
+    function botSetFlip(k) { botDraftPut(k, !botWanted(true).cfg[k]); }
+    function botSetPick(k, v) { botDraftPut(k, v); }
+    function botSetLevel(lv, on) { const cur = botWanted(true).cfg.fibLevels || []; botDraftPut("fibLevels", FIB_LEVEL_KEYS.filter(x => x === lv ? on : cur.indexOf(x) !== -1)); }
+    function botSetOwn(k) { botDraftPut(k, null); }
+    function botSetDiscard() { delete state.ui.botDraft; botSetMemo = null; save(); renderBotSettings(); toast("Changes discarded"); }
+    // Every problem with what would be saved now: [[key or keys, why]].
+    function botFormErrs() {
+      const w = botWanted(true), out = [];
+      Object.keys(botDraftSet()).forEach(k => { const v = botDraftSet()[k]; if (v !== null) { const e = botSetErr(k, v); if (e) out.push([[k], BOT_LABEL[k] + ": " + e]); } });
+      return out.concat(botGroupErrs(w.cfg));
+    }
+    // Lines "Risk a trade: 1 → 2 USDT" between what is saved and what would be.
+    function botChanges(from, to) {
+      const out = [];
+      BOT_SET_KEYS.forEach(k => { if (k === "killFrom" && from.killFrom === to.killFrom) return; if (JSON.stringify(from[k]) !== JSON.stringify(to[k])) out.push(BOT_LABEL[k] ? BOT_LABEL[k] + ": " + botVal(k, from[k]) + " → " + botVal(k, to[k]) : "Kill switch counted from: " + botVal(k, to[k])); });
+      return out;
+    }
+    async function botSetSave() {
+      if (!syncReady()) { toast("Connect GitHub sync first (Settings → Connections): the bot reads your settings from your sync repo"); return; }
+      const errs = botFormErrs();
+      if (errs.length) { toast(errs[0][1]); return; }
+      const before = botWanted(false), after = botWanted(true), lines = botChanges(before.cfg, after.cfg);
+      if (!lines.length) { botSetDiscard(); return; }
+      if (!confirm("Send these to the LIVE bot (real money)?\n\n" + lines.join("\n") + "\n\nNew trades use them from the bot's next tick (about 2 minutes). Open trades keep their own stops and exits.")) return;
+      await botSetWrite(after.set, "Saved. The bot uses them from its next tick (about 2 minutes)");
+      delete state.ui.botDraft; botSetMemo = null; save(); renderBotSettings();
+    }
+    async function botSetWrite(set, done) {
+      const btns = document.querySelectorAll('#botSetCard button'); btns.forEach(b => { b.disabled = true; });
+      try { await botSetPut(set); toast(done); setTimeout(() => botOrdersKick(true), 150e3); }
+      catch (e) { toast("Not saved: " + e.message); if (state.ui.botSaved) state.ui.botSaved.err = cText(e.message, 160); }
+      finally { renderBotSettings(); }
+    }
+    async function botSetDefaults() {
+      if (!syncReady()) { toast("Connect GitHub sync first (Settings → Connections)"); return; }
+      const now = botWanted(false), keep = now.set.killFrom ? { killFrom: now.set.killFrom } : {}, lines = botChanges(now.cfg, Object.assign({}, botOwnCfg(), keep));
+      if (!confirm("Put the LIVE bot back on its own settings (its config and GitHub variables)?" + (lines.length ? "\n\n" + lines.join("\n") : "") + (keep.killFrom ? "\n\nThe kill switch restart is kept." : ""))) return;
+      delete state.ui.botDraft; botSetMemo = null;
+      await botSetWrite(keep, "Back to the bot's own settings from its next tick");
+    }
+    async function botKillRestart() {
+      if (!syncReady()) { toast("Connect GitHub sync first (Settings → Connections)"); return; }
+      const k = state.ui.botLive && state.ui.botLive.kill;
+      if (!confirm("Restart the LIVE bot's kill switch from now?\n\n" + (k ? "Its closed trades are " + k.down.toFixed(2) + " USDT under their best point" + (k.limit ? " (limit " + k.limit.toFixed(2) + ")" : "") + ". " : "")
+        + "Trades closed before now stop counting, so it can take new alerts again. Losses from now on count from 0.")) return;
+      const set = Object.assign({}, botWanted(false).set, { killFrom: Math.floor(Date.now() / 1000) });
+      await botSetWrite(set, "Kill switch restarts from now at the bot's next tick");
+    }
+    // ---- the card ----
+    function botFxInr() { const a = (state.accounts || []).find(x => /coindcx/i.test((x.name || "") + " " + (x.reportBroker || "")) && x.currency === "INR"); return a ? fxRate(a) : FX_COINDCX; }
+    function botUsd(x, d) { return (x < 0 ? "-" : "") + Math.abs(x).toFixed(d == null ? 2 : d) + " USDT"; }
+    function botInr(x) { return "≈ ₹" + Math.round(Math.abs(x) * botFxInr()).toLocaleString('en-IN'); }
+    // How the bot sizes a trade at a stop of p %: position, leverage and margin (coindcx_live.quantity / submit).
+    function botSize(c, p) { const pos = c.risk / (p / 100), lev = Math.max(1, Math.min(c.maxLev, Math.floor(70 / p))); return { pos, lev, margin: pos / lev }; }
+    function renderBotSettings() {
+      const host = document.getElementById('botSetCard');
+      if (!host) return;
+      const l = state.ui.botLive, live = botLiveCfg(), own = botOwnCfg(), w = botWanted(true), saved = botWanted(false), sv = state.ui.botSaved, draft = botDraftSet();
+      const errs = botFormErrs(), errKeys = {}; errs.forEach(([ks]) => ks.forEach(k => { errKeys[k] = 1; }));
+      const changed = botChanges(saved.cfg, w.cfg), ready = syncReady();
+      const card = (lab, v, sub, col) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botnow="' + esc(lab) + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + lab + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400">' + esc(sub) + '</div>' : '') + '</div></div>';
+      // 1. What it trades with now
+      const k = l && l.kill, act = (l && l.active) || [], open = act.filter(o => o.status === "open");
+      const margin = act.reduce((t, o) => t + (o.qty && o.entry && o.lev ? o.qty * o.entry / o.lev : 0), 0), atRisk = act.reduce((t, o) => t + (o.risk || 0), 0);
+      const stops = ((l && l.stops) || []).slice().sort((a, b) => a - b), typ = stops.length ? stops[Math.floor(stops.length / 2)] : 5, sz = botSize(live, typ);
+      let h = '<div class="flex items-center justify-between border-b border-terminal-border pb-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Auto trade bot</h3></div>';
+      const badge = !l ? ['No report yet', 'bg-slate-800 text-slate-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
+      h += '<span id="botSetBadge" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div>';
+      h += '<p class="text-slate-400 text-[11px] leading-relaxed">The live bot trades real money on CoinDCX (and Delta). This is what it trades with now, read from the file it writes on every tick. Change anything below and Save to bot: it uses it from its next tick, for new trades.</p>';
+      if (!ready) h += '<p class="text-amber-300 text-[11px]">Connect GitHub sync first (Settings → Connections): the bot\'s report and your settings live in your sync repo.</p>';
+      if (k && k.tripped) h += '<div id="botKillStop" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[11px] text-rose-200 leading-relaxed"><b>New trades are stopped.</b> The bot\'s closed trades are ' + botUsd(k.down) + ' under their best point, past its kill switch (' + botUsd(k.limit) + ' = ' + live.killR + 'R x ' + live.risk + ' USDT). It skips every new alert; open trades keep being managed. Restart counts from now.'
+        + ' <button type="button" id="botKillBtn" onclick="botKillRestart()" class="ml-1 px-2 py-1 bg-rose-500 text-black font-bold rounded">Restart kill switch</button></div>';
+      h += '<section id="botNow" class="grid grid-cols-2 sm:grid-cols-4 statrow">'
+        + card('Risk a trade', botUsd(live.risk), botInr(live.risk) + ' · up to ' + live.minOrderX + 'x on a coin\'s smallest order')
+        + card('Open trades', String(open.length) + (act.length > open.length ? ' + ' + (act.length - open.length) + ' waiting' : ''), act.length ? 'margin ≈ ' + botUsd(margin) + ' · at risk ' + botUsd(atRisk) : live.maxOpen ? 'at most ' + live.maxOpen : 'no cap · one per coin')
+        + card('Kill switch', !live.killR ? 'off' : k ? botUsd(k.down) + ' / ' + botUsd(k.limit, 0) : live.killR + 'R', !live.killR ? 'nothing stops a losing run' : (k ? 'down from the best point' : 'x risk, from the best point') + (live.killFrom ? ' · since ' + botVal('killFrom', live.killFrom) : ''), k && k.tripped ? 'text-rose-400' : '')
+        + card('Realized', l && l.realized != null ? botUsd(l.realized) : '—', 'the bot\'s own count since it started', l && l.realized != null ? (l.realized >= 0 ? 'text-emerald-400' : 'text-rose-400') : '')
+        + '</section>';
+      h += '<p id="botSizing" class="text-[11px] text-slate-300 leading-relaxed">How much a trade uses: size = risk ÷ stop distance. At its typical stop of ' + (+typ.toFixed(2)) + '%' + (stops.length ? ' (median of its last ' + stops.length + ' orders)' : '') + ': a position of ≈ ' + botUsd(sz.pos) + ' at ' + sz.lev + 'x, so ≈ ' + botUsd(sz.margin) + ' (' + botInr(sz.margin) + ') of margin. A wider stop = a smaller position; the loss at the stop stays ' + botUsd(live.risk) + '.</p>';
+      const setups = botSetups(live).S;
+      h += '<div id="botNowSetups" class="space-y-1.5">' + setups.map(s => '<div class="text-[11px]"><span class="font-bold ' + (s.on ? 'text-white' : 'text-slate-500 line-through') + '">' + esc(s.label) + '</span> <span class="text-slate-500">' + (s.on ? esc(s.what) : 'off') + '</span>' + (s.on ? '<div class="bs-rules">' + s.chips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + '</div>').join('') + '</div>';
+      const src = l && l.config ? 'the bot\'s own report, read ' + new Date(l.read).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'the bot\'s config.py (no report from the bot yet: it writes one once its new version runs)';
+      h += '<p class="text-[10px] text-slate-500">From ' + esc(src) + '. <button type="button" class="underline" onclick="botOrdersKick(true);botSetKick(true)">Read again</button></p>';
+      // 2. Your settings: saved, picked up, refused
+      const st = l && l.settings, savedAt = sv && sv.read ? sv.at : st ? st.at : "", took = !!(st && savedAt && st.at === savedAt);
+      let status = '';
+      if (sv && sv.err) status = '<span class="text-rose-300">' + esc(sv.err) + '</span>';
+      else if (!savedAt) status = 'No settings from the journal: the bot runs on its own config.';
+      else status = 'Your settings saved ' + esc(new Date(savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ': ' + (took ? '<span class="text-emerald-400">the bot runs with them</span>' : l && l.config ? '<span class="text-amber-300">waiting for the bot to read them (every ~2 minutes)</span>' : 'the bot reads them once its new version runs');
+      if (took && st.bad.length) status += '<div class="text-rose-300">Not used by the bot: ' + esc(st.bad.join('; ')) + '</div>';
+      h += '<div id="botSetStatus" class="text-[11px] text-slate-300 leading-relaxed border-t border-terminal-border pt-2">' + status + '</div>';
+      // 3. The form
+      const inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24';
+      h += '<div id="botSetForm" class="space-y-3">';
+      BOT_FIELDS.forEach(g => {
+        h += '<div data-botgroup="' + g.k + '"><div class="text-slate-300 font-semibold mb-1">' + esc(g.g) + '</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">';
+        g.f.forEach(([key, lab, unit, help]) => {
+          const v = w.cfg[key], o = own[key], mine = JSON.stringify(v) !== JSON.stringify(o), dk = key in draft, bad = errKeys[key];
+          let ctl;
+          if (BOT_BOOLS.indexOf(key) !== -1) ctl = '<button type="button" class="bot-tog' + (v ? ' on' : '') + '" data-botfield="' + key + '" onclick="botSetFlip(\'' + key + '\')">' + (v ? 'On' : 'Off') + '</button>';
+          else if (BOT_CHOICES[key]) ctl = '<select data-botfield="' + key + '" onchange="botSetPick(\'' + key + '\',this.value)" class="' + inp.replace('w-24', '') + '">' + BOT_CHOICES[key].map(([x, t]) => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
+          else if (key === "fibLevels") ctl = '<span class="flex gap-2" data-botfield="fibLevels">' + FIB_LEVEL_KEYS.map(x => '<label class="flex items-center gap-1"><input type="checkbox" class="accent-amber-500" data-botlv="' + x + '"' + ((v || []).indexOf(x) !== -1 ? ' checked' : '') + ' onchange="botSetLevel(\'' + x + '\',this.checked)">' + x + '</label>').join('') + '</span>';
+          else { const L = BOT_LIMITS[key]; ctl = '<input type="number" inputmode="decimal" data-botfield="' + key + '" value="' + (botNumOk(v) ? +v.toFixed(4) : '') + '" min="' + L[0] + '" max="' + L[1] + '" step="' + L[2] + '" onchange="botSetNum(\'' + key + '\',this.value)" class="' + inp + (bad ? ' border-rose-500' : dk ? ' border-amber-500' : '') + '"><span class="text-slate-500">' + esc(unit || '') + '</span>'; }
+          h += '<div class="flex flex-wrap items-center gap-1.5' + (dk ? ' bot-draft' : '') + '" data-botrow="' + key + '"><span class="text-slate-300 w-40 shrink-0">' + esc(lab) + '</span>' + ctl
+            + (mine ? '<span class="text-[10px] text-slate-500">bot\'s own ' + esc(botVal(key, o)) + ' <button type="button" class="underline" title="Back to the bot\'s own value" onclick="botSetOwn(\'' + key + '\')">↺</button></span>' : '')
+            + (help ? '<div class="w-full text-[10px] text-slate-500 sm:pl-40">' + esc(help) + '</div>' : '') + '</div>';
+        });
+        h += '</div></div>';
+      });
+      h += '</div>';
+      if (w.cfg.killR === 0) h += '<p class="text-[11px] text-amber-300">Kill switch off: nothing stops a losing run.</p>';
+      if (w.cfg.risk >= live.risk * 3 && w.cfg.risk > live.risk) h += '<p class="text-[11px] text-amber-300">Risk ' + botUsd(w.cfg.risk) + ' is ' + (+(w.cfg.risk / live.risk).toFixed(1)) + 'x what it risks now: a 15-loss run would cost ≈ ' + botUsd(w.cfg.risk * 15) + ' (' + botInr(w.cfg.risk * 15) + ').</p>';
+      if (errs.length) h += '<div id="botSetErrs" class="text-[11px] text-rose-300">' + errs.map(e => esc(e[1])).join('<br>') + '</div>';
+      if (changed.length) h += '<div id="botSetChanges" class="text-[11px] text-amber-300 leading-relaxed"><b>Not saved yet</b> (the Auto trade backtest in Signals already uses them):<br>' + changed.map(esc).join('<br>') + '</div>';
+      h += '<div class="flex flex-wrap gap-2 pt-2 border-t border-terminal-border">'
+        + '<button type="button" id="botSaveBtn" onclick="botSetSave()" class="px-3 py-1.5 bg-amber-500 text-black font-bold rounded hover:bg-amber-400 disabled:opacity-40"' + (changed.length && !errs.length && ready ? '' : ' disabled') + '>Save to bot</button>'
+        + (Object.keys(draft).length ? '<button type="button" id="botDiscardBtn" onclick="botSetDiscard()" class="px-3 py-1.5 bg-terminal-surface border border-terminal-border text-slate-200 rounded hover:border-amber-500">Discard changes</button>' : '')
+        + '<button type="button" onclick="switchTab(\'signals\');setSigKind(\'auto\')" class="px-3 py-1.5 bg-terminal-surface border border-terminal-border text-slate-200 rounded hover:border-amber-500">Backtest in Auto trade</button>'
+        + (live.killR && !(k && k.tripped) ? '<button type="button" id="botKillBtn2" onclick="botKillRestart()" class="px-3 py-1.5 text-slate-300 hover:text-white rounded">Restart kill switch</button>' : '')
+        + (Object.keys(saved.set).filter(x => x !== 'killFrom').length ? '<button type="button" id="botDefaultsBtn" onclick="botSetDefaults()" class="px-3 py-1.5 text-rose-400 hover:bg-rose-500/10 rounded ml-auto">Back to bot defaults</button>' : '')
+        + '</div>';
+      host.innerHTML = h;
     }
     // The venue and coin of a bot order or a trade, in one spelling: "delta|AVAXUSD", "coindcx|INJUSDT".
     function botSymKey(s) { return String(s || "").toUpperCase().replace(/^DELTA:/, "").replace(/^B-/, "").replace(/[^A-Z0-9]/g, ""); }
@@ -19261,6 +19599,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.233', pr: 146, title: 'Settings: Auto trade, the live bot\'s settings', pts: ['New Settings → Auto trade: what the live bot trades with now (risk a trade in USDT and ₹, typical position and margin, open trades, kill switch, each setup\'s rules), read from the bot\'s own report', 'Change risk, leverage, SL, exits, setups on / off and Save to bot: checked against the bot\'s limits, it uses them from its next tick for new trades; open trades keep theirs. Not saved yet = the Auto trade backtest plays them first', 'Restart kill switch: the 5 Dec trades closed outside the bot were booked as full losses and stopped it; the bot now books them at their real price'] },
       { v: '2026-12-06.231', pr: 144, title: 'Review moved into AI review', pts: ['The hand Review tab (Clean / Mistake… / Review) is gone: Analysis → AI review now lists the period\'s trades, and Gemini marks each one ✓ right, ✗ wrong or ~ mixed with what was right and wrong', 'Bot (Auto) trades are judged by the bot\'s own rules and order log (setup, alert entry, fill, stop, exit, R), not by discipline', 'Filter the list by mark; the mark also shows in the trade\'s inspector, and the AI review tab counts trades not checked yet'] },
       { v: '2026-12-06.230', pr: 143, title: 'Demo vs you: exit times', pts: ['Under You: the date and time you closed the trade. Under Plan: when the plan hit its TP or SL (IST), so you see when you went off the plan', 'Past the first day the candles are 15m / 4h: that time starts with ~ (hover for the candle\'s span)', 'A CoinDCX report trade\'s line now shows when it opened, not when it closed'] },
       { v: '2026-12-06.229', pr: 142, title: 'Demo account: short, clean cards', pts: ['As they happen, Real orders, Fees and Withdrawals are now short cards: the key number on top, a few rows, the rules folded under Details (as points)', 'What changed the result sits inside Real orders, and its Skipped line now counts every reason (no free margin too)', 'Side by side on iPad; Too few to tell says it in fewer words'] },

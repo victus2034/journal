@@ -5160,7 +5160,7 @@ async function layoutRun(seed) {
     check(v.score && v.strip.includes(v.score + ' (') && v.strip.includes('broke a rule'), 'strip and scorecard agree: ' + JSON.stringify([v.strip, v.score]));
     check(v.allTrades.here && v.allTrades.closed, 'All trades folded under Trades: ' + JSON.stringify(v.allTrades));
     check(v.labels === null || (/^25-01-15/.test(v.labels[0]) && /^\d\d-\d\d-\d\d/.test(v.labels[1])), 'size chart labels over two years: ' + JSON.stringify(v.labels));
-    check(v.set === 'Books & rules|Connections|Backup' && v.setBooks && v.setConnect && v.setBackup && v.nav === 'Settings', 'settings groups: ' + JSON.stringify([v.set, v.setBooks, v.setConnect, v.setBackup, v.nav]));
+    check(v.set === 'Books & rules|Auto trade|Connections|Backup' && v.setBooks && v.setConnect && v.setBackup && v.nav === 'Settings', 'settings groups: ' + JSON.stringify([v.set, v.setBooks, v.setConnect, v.setBackup, v.nav]));
     check(v.calcCry.id === 'acc_cry' && Math.abs(v.calcCry.cap - v.calcCry.bal) < 0.005, 'calculator sizes from the header book: ' + JSON.stringify(v.calcCry));
     check(v.calcAll.id === v.calcAll.want, 'calculator on All accounts uses the book traded last: ' + JSON.stringify(v.calcAll));
     check(v.calcCustom.id === '' && v.calcCustom.picked === true, 'Custom picked by hand stays: ' + JSON.stringify(v.calcCustom));
@@ -8881,6 +8881,164 @@ async function botTagRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('auto / manual: ' + e); });
 }
 
+// Settings → Auto trade (v.233, lakky 2026-12-06: "add an option in settings to change the auto trade settings from
+// journal itself ... increase or decrease amount size or sometimes i want it to increase sl ... right now I don't know
+// on what basis it will trade with how much capital it will use"). The bot's report in its state file is shown as it
+// is (risk, open trades, kill switch, sizing); the form keeps a draft the Auto trade tab plays, refuses what the bot
+// would refuse, and Save writes bot_settings.json (only what differs from the bot's own) after one confirm; the bot's
+// answer (used / refused) shows next read; Restart kill switch and Back to bot defaults write the file as the bot reads it.
+async function botSettingsRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const NOW = Math.floor(Date.now() / 1000);
+  const own = { risk: 1, maxLev: 20, minOrderX: 5, maxOpen: 0, killR: 15, killFrom: 0, breaks: true, touches: false, fib: true, trend: true, brSl: 'wick_body', slGap: 0.75,
+    tgt: 1.5, step: 0.25, gap: 0.5, shAt: 1, shTo: 0.75, fillDays: 20, fibLevels: ['L2', 'L4'], fibFlat: 1.5, fibSlGap: 1, fibEarly: 0.05, fibTgt: 2, fibStep: 1, fibGap: 1, fibShAt: 1,
+    fibShTo: 0.25, fibHold: 20, trendTf: '4h', trendEarly: 0.2, trendTgt: 1.5, trendStep: 0.5, trendGap: 0.5, trendShAt: 1, trendShTo: 0.5 };
+  // Two open trades (stops 4% and 8%), one waiting, closed ones for the median stop; the 5 Dec mis-booking tripped the kill switch.
+  const ord = (id, o) => [id, Object.assign({ id, pair: 'B-' + id + '_USDT', side: 'short', placed_ts: NOW - 86400, sent_ts: NOW - 86400 }, o)];
+  let report = { config: own, settings: null, kill: { down: 23.77, limit: 15, from: 0, tripped: true } };
+  const stateFile = () => JSON.stringify(Object.assign({ version: 1, realized: -23.7657, started_ts: NOW - 30 * 86400, until_ts: 0, events: [],
+    rules: '1D TL breaks only, wick/body SL on breaks, kill switch 15R from the best point; 1D fib L2+L4 when BTC flat, body 1% SL, 2R + trail, 20d hold; 1D TL with BTC trend, top 30: touches 0.2% early + breaks, wick/body SL, 1.5R + trail 0.5R, SL shift +1R -> +0.5R',
+    orders: Object.fromEntries([
+      ord('SOL', { status: 'open', qty: 0.5, entry: 200, leverage: 10, risk: 1, stop_pct: 4, fill_ts: NOW - 80000 }),
+      ord('LINK', { status: 'open', qty: 1, entry: 12.5, leverage: 8, risk: 1, stop_pct: 8, fill_ts: NOW - 80000, exchange_id: 'x1' }),
+      ord('ADA', { status: 'pending', qty: 30, entry: 0.5, leverage: 10, risk: 1, stop_pct: 6.67 }),
+      ord('ETH', { status: 'closed', qty: 0.01, entry: 3000, leverage: 15, risk: 1, stop_pct: 5, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x2' }),
+      ord('BNB', { status: 'closed', qty: 0.1, entry: 600, leverage: 12, risk: 1, stop_pct: 6, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x3' })
+    ]) }, report));
+  let file = null, sha = 0, puts = [], gets = 0, conflictOnce = false;
+  const seeded = JSON.parse(JSON.stringify(seed));
+  seeded.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => r.abort());
+  await ctx.route('https://api.github.com/**', route => {
+    const req = route.request(), u = req.url(), h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+    if (/\/repos\/victus\/sync\/contents\/coindcx_live_state\.json\?ref=main$/.test(u)) return route.fulfill({ status: 200, headers: h, body: stateFile() });
+    if (/\/repos\/victus\/sync\/contents\/bot_settings\.json\?ref=main$/.test(u) && req.method() === 'GET') {
+      gets++;
+      return file ? route.fulfill({ status: 200, headers: h, body: JSON.stringify({ sha: 'sha' + sha, content: Buffer.from(file).toString('base64') }) }) : route.fulfill({ status: 404, headers: h, body: '{"message":"Not Found"}' });
+    }
+    if (/\/repos\/victus\/sync\/contents\/bot_settings\.json$/.test(u) && req.method() === 'PUT') {
+      const b = JSON.parse(req.postData());
+      if (conflictOnce) { conflictOnce = false; return route.fulfill({ status: 409, headers: h, body: '{"message":"sha does not match"}' }); }
+      if ((file ? 'sha' + sha : undefined) !== b.sha || b.branch !== 'main') return route.fulfill({ status: 422, headers: h, body: '{"message":"wrong sha"}' });
+      file = Buffer.from(b.content, 'base64').toString('utf8'); sha++; puts.push(JSON.parse(file));
+      return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ content: { sha: 'sha' + sha } }) });
+    }
+    return route.fulfill({ status: 404, headers: h, body: '{"message":"Not Found"}' });
+  });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  let dialogs = [], answer = true;
+  page.on('dialog', d => { dialogs.push(d.message()); answer ? d.accept() : d.dismiss(); });
+  const txt = sel => page.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+  const setNum = async (k, v) => { await page.fill('#botSetCard [data-botfield="' + k + '"]', String(v)); await page.dispatchEvent('#botSetCard [data-botfield="' + k + '"]', 'change'); };
+  const saveOn = () => page.$eval('#botSaveBtn', b => !b.disabled);
+  const putsNow = async n => { await page.waitForFunction(() => !document.querySelector('#botSetCard button[disabled]:not(#botSaveBtn)'), null, { timeout: 5000 }).catch(() => {}); for (let i = 0; i < 50 && puts.length < n; i++) await page.waitForTimeout(100); };
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.evaluate(() => openSettings('bot'));
+    await page.waitForFunction(() => state.ui.botLive && state.ui.botLive.config && document.querySelector('#botNow'), null, { timeout: 15000 });
+    await page.waitForFunction(() => state.ui.botSaved && state.ui.botSaved.read, null, { timeout: 5000 });
+    // 1. What it trades with now, as the bot said.
+    const bar = await page.$$eval('#setSecBar button', b => b.map(x => x.innerText.trim() + (x.classList.contains('on') ? '*' : '')).join(' | '));
+    check(bar === 'Books & rules | Auto trade* | Connections | Backup', 'Settings has an Auto trade section, open: ' + bar);
+    const cards = await page.$$eval('#botNow [data-botnow]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
+    check(/Risk a trade 1\.00 USDT ≈ ₹99 · up to 5x/.test(cards), 'risk a trade in USDT and rupees: ' + cards);
+    check(/Open trades 2 \+ 1 waiting margin ≈ 13\.06 USDT · at risk 3\.00 USDT/.test(cards), 'open trades with margin (0.5 x 200 / 10 + 12.5 / 8 + 15 / 10) and risk: ' + cards);
+    check(/Kill switch 23\.77 USDT \/ 15 USDT down from the best point/.test(cards), 'kill switch as the bot counts it: ' + cards);
+    check(/Realized -23\.77 USDT/.test(cards), 'realized: ' + cards);
+    check(/New trades are stopped\. The bot's closed trades are 23\.77 USDT under their best point, past its kill switch \(15\.00 USDT = 15R x 1 USDT\)/.test(await txt('#botKillStop')) && (await txt('#botSetBadge')) === 'Stopped: kill switch', 'a tripped kill switch says so with a Restart: ' + await txt('#botKillStop'));
+    const sizing = await txt('#botSizing');
+    check(/typical stop of 6% \(median of its last 5 orders\): a position of ≈ 16\.67 USDT at 11x, so ≈ 1\.52 USDT/.test(sizing), 'sizing at the median stop (6%: 1/0.06 = 16.67, 70/6 = 11x): ' + sizing);
+    const setups = await txt('#botNowSetups');
+    check(/TL breaks .*Wick\/body SL 0\.75%.*Exit 1\.5R/.test(setups) && /1D fib L2 \+ L4/.test(setups) && /TL with BTC trend/.test(setups), 'each setup with its rules: ' + setups.slice(0, 300));
+    check(/No settings from the journal/.test(await txt('#botSetStatus')), 'no file yet: ' + await txt('#botSetStatus'));
+    check(!(await saveOn()), 'nothing changed: Save is off');
+    // 2. A draft: risk 2 and a wider SL. The Auto trade tab plays it before it is saved.
+    await setNum('risk', 2); await setNum('slGap', 1.25);
+    let ch = await txt('#botSetChanges');
+    check(/Risk a trade: 1 USDT → 2 USDT/.test(ch) && /SL at least: 0\.75 % past entry → 1\.25 % past entry/.test(ch) && await saveOn(), 'the draft is listed, Save on: ' + ch);
+    let cfg = await page.evaluate(() => { const c = botCfg(); return [c.risk, c.slGap, botSetups().S[0].chips[1]].join(' '); });
+    check(cfg === '2 1.25 Wick/body SL 1.25%', 'the Auto trade backtest plays the draft: ' + cfg);
+    // Out of the bot's limits, or exits that do not fit: shown, not saved, not played.
+    await setNum('risk', 30);
+    check(/Risk a trade: 0\.1 to 25/.test(await txt('#botSetErrs')) && !(await saveOn()), 'risk over 25 is refused: ' + await txt('#botSetErrs'));
+    check(await page.evaluate(() => botCfg().risk) === 1, 'a refused value plays the saved one');
+    await setNum('risk', 2); await setNum('shAt', 2);
+    check(/TL trades: SL shift to \+0\.75R at \+2R needs shift-to < shift-at < exit \(1\.5R\)/.test(await txt('#botSetErrs')) && !(await saveOn()), 'a shift past the target is refused: ' + await txt('#botSetErrs'));
+    check(await page.evaluate(() => botCfg().shAt) === 1, 'the bad exits play the saved ones');
+    await page.click('#botSetCard [data-botrow="shAt"] button[title]');
+    check(!(await txt('#botSetErrs')) && await saveOn(), '↺ puts the bot\'s own value back');
+    await page.fill('#botSetCard [data-botfield="maxLev"]', '2.5'); await page.dispatchEvent('#botSetCard [data-botfield="maxLev"]', 'change');
+    check(/Leverage up to: a whole number/.test(await txt('#botSetErrs')), 'leverage must be whole: ' + await txt('#botSetErrs'));
+    await page.click('#botSetCard [data-botrow="maxLev"] button[title]');
+    await page.click('#botSetCard [data-botfield="breaks"]');
+    await page.click('#botSetCard [data-botlv="L3"]');
+    ch = await txt('#botSetChanges');
+    check(/TL breaks: on → off/.test(ch) && /Fib levels: L2 \+ L4 → L2 \+ L3 \+ L4/.test(ch), 'on / off and levels in the draft: ' + ch);
+    // The Auto trade tab says it plays a draft, with money at the draft's risk.
+    await page.evaluate(() => { switchTab('signals'); setSigKind('auto'); });
+    await page.waitForSelector('#botDraftNote', { timeout: 5000 });
+    const note = await txt('#botDraftNote'), brk = await page.evaluate(() => botSetups().S[0].on);
+    check(/Playing your changes not saved to the bot yet: .*Risk a trade: 1 USDT → 2 USDT/.test(note) && brk === false, 'Auto trade tab plays and names the draft: ' + note);
+    check(/at 2 USDT a trade|fees in/.test(await txt('#botStrip [data-botcard="Total R"]')), 'Total R in money at the draft\'s risk: ' + await txt('#botStrip [data-botcard="Total R"]'));
+    // A reload keeps the draft (this device only).
+    await page.reload({ waitUntil: 'load' });
+    await page.evaluate(() => openSettings('bot'));
+    await page.waitForSelector('#botSetChanges', { timeout: 10000 });
+    check(/Risk a trade: 1 USDT → 2 USDT/.test(await txt('#botSetChanges')), 'the draft survives a reload');
+    // 3. Save: one confirm listing every change; Cancel sends nothing; OK writes only what differs from the bot's own.
+    answer = false; dialogs = [];
+    await page.click('#botSaveBtn');
+    await page.waitForTimeout(300);
+    check(dialogs.length === 1 && /Send these to the LIVE bot \(real money\)\?/.test(dialogs[0]) && /Risk a trade: 1 USDT → 2 USDT/.test(dialogs[0]) && /Open trades keep their own stops and exits/.test(dialogs[0]) && !puts.length, 'Cancel sends nothing: ' + dialogs.join(' / ').slice(0, 200));
+    answer = true; dialogs = []; conflictOnce = true;
+    await page.click('#botSaveBtn');
+    await putsNow(1);
+    const doc = puts[0] || {};
+    check(puts.length === 1 && JSON.stringify(doc.settings) === JSON.stringify({ risk: 2, slGap: 1.25, breaks: false, fibLevels: ['L2', 'L3', 'L4'] }) && doc.version === 1 && /^journal 2026-/.test(doc.by) && Date.parse(doc.at) > 0,
+      'saved once (after a 409, read again), only the changes: ' + JSON.stringify(doc));
+    check(await page.evaluate(() => !state.ui.botDraft && !document.querySelector('#botSetChanges')), 'saved: no draft left');
+    check(/waiting for the bot to read them/.test(await txt('#botSetStatus')), 'waits for the bot: ' + await txt('#botSetStatus'));
+    // 4. The bot read it: it runs with them, and names what it refused.
+    report = { config: Object.assign({}, own, doc.settings), settings: { at: doc.at, used: ['breaks', 'fibLevels', 'risk', 'slGap'], bad: ['maxOpen 99: outside 0 to 50'], own: { risk: 1, slGap: 0.75, breaks: true, fibLevels: ['L2', 'L4'] } }, kill: { down: 23.77, limit: 30, from: 0, tripped: false } };
+    await page.evaluate(() => botOrdersKick(true));
+    await page.waitForFunction(() => state.ui.botLive && state.ui.botLive.settings && state.ui.botLive.settings.used.length === 4, null, { timeout: 5000 });
+    const st = await txt('#botSetStatus');
+    check(/the bot runs with them/.test(st) && /Not used by the bot: maxOpen 99: outside 0 to 50/.test(st), 'the bot\'s answer: ' + st);
+    const shown = await page.evaluate(() => [document.querySelector('[data-botfield="risk"]').value, (document.querySelector('[data-botrow="risk"]').innerText.match(/bot's own [^↺]*/) || [''])[0].trim(), !document.querySelector('#botKillStop')].join(' | '));
+    check(shown === '2 | bot\'s own 1 USDT | true', 'the form shows your value and the bot\'s own: ' + shown);
+    check(/Risk a trade 2\.00 USDT/.test(await txt('#botNow [data-botnow="Risk a trade"]')), 'the card shows what it runs with now');
+    // 5. Restart kill switch keeps your settings; Back to bot defaults keeps the restart.
+    dialogs = [];
+    await page.click('#botKillBtn2');
+    await putsNow(2);
+    const k = puts[1] || {};
+    check(/Restart the LIVE bot's kill switch from now\?/.test(dialogs[0] || '') && k.settings && k.settings.risk === 2 && Math.abs(k.settings.killFrom - Math.floor(Date.now() / 1000)) < 30, 'restart writes killFrom = now, settings kept: ' + JSON.stringify(k.settings));
+    dialogs = [];
+    await page.click('#botDefaultsBtn');
+    await putsNow(3);
+    const d = puts[2] || {};
+    check(/back on its own settings/.test(dialogs[0] || '') && /The kill switch restart is kept/.test(dialogs[0] || '') && JSON.stringify(Object.keys(d.settings || {})) === '["killFrom"]', 'defaults: only the restart stays: ' + JSON.stringify(d.settings));
+    // 6. A device copy that went bad is cleaned on load; no sync = nothing can be saved.
+    const clean = await page.evaluate(() => { const s = JSON.parse(JSON.stringify(state)); s.ui.botDraft = { settings: { risk: 'lots', maxLev: 5, evil: 1, fibLevels: ['L9'] } }; s.ui.botLive = { config: { risk: -3, maxLev: 10 }, active: 'x', read: 'y' }; s.ui.botSaved = 7; const t = sanitizeState(s); return JSON.stringify([t.ui.botDraft, t.ui.botLive.config, t.ui.botLive.active, t.ui.botSaved]); });
+    check(clean === '[{"settings":{"maxLev":5}},{"maxLev":10},[],null]', 'bad device copies cleaned: ' + clean);
+    const noSync = await page.evaluate(() => { const keep = state.sync; state.sync = { token: '', repo: '' }; botDraftPut('risk', 3); const r = [document.querySelector('#botSaveBtn').disabled, /Connect GitHub sync first/.test(document.querySelector('#botSetCard').innerText)].join(' '); state.sync = keep; botSetDiscard(); return r; });
+    check(noSync === 'true true', 'no sync: Save is off and says why: ' + noSync);
+    // 7. Phone: the card fits.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => renderBotSettings());
+    const fit = await page.evaluate(() => { const c = document.querySelector('#botSetCard'); return [document.documentElement.scrollWidth <= window.innerWidth + 1, c.scrollWidth <= c.clientWidth + 1].join(' '); });
+    check(fit === 'true true', 'fits a phone: ' + fit);
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  const label = 'Settings → Auto trade: what the bot trades with, a draft the backtest plays, limits, Save / kill restart / defaults to bot_settings.json';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('bot settings: ' + e); });
+}
+
 const data = fixture();
 // BTC market day (lakky, 2026-11-21: "fix the sideways market, it should be accurate and logical"):
 // each day is BTC's market going into it, from closed Delta daily candles only (20-day EMA, ATR 14),
@@ -9702,6 +9860,7 @@ await bestSettingsRun();
 await autoTradeRun();
 await sigLightRun(data);
 await botTagRun(data);
+await botSettingsRun(data);
 await marketDayRun(data);
 await btcMoveRun(data);
 await btcDayCountsRun(data);
