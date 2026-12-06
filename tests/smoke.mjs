@@ -7668,6 +7668,28 @@ async function autoTradeRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
     const re = await page.evaluate(() => { switchTab('signals'); setSigKind('fib'); return { fib2: slotsOf('fib')[1] && slotsOf('fib')[1].cfg.sigTgt, tl1: !!slotsOf('trendline')[0], picked: slotPicked('fib'), bar: document.querySelectorAll('#sigSlotSeg [data-slot]').length }; });
     check(re.fib2 === '1R' && re.tl1 && re.picked === 1 && re.bar === 3, 'slots after a reload: ' + JSON.stringify(re));
+    // A slot synced from another device with values of the wrong shape: picking it must not break the tab, and a
+    // device that already took such a value (before v.228) gets the tab back after a reload (weekly audit 2026-12-06).
+    const junk = await page.evaluate(() => {
+      const out = [];
+      const vals = [42, true, {}, [], ['x'], 'zz', { mode: 7 }];
+      SLOT_KEYS.forEach(k => vals.forEach(v => {
+        try {
+          state.sigSlots = cleanSlots({ fib: [], trendline: [{ at: '2026-12-01T00:00:00Z', cfg: { [k]: v, sigTgt: '2R' } }] });
+          setSigKind('trendline'); slotPick(1);
+          const t = document.getElementById('view-signals').innerText, m = t.match(/\bNaN\b|\bundefined\b|\[object /);
+          if (m) out.push(k + '=' + JSON.stringify(v) + ': ' + m[0]);
+        } catch (e) { out.push(k + '=' + JSON.stringify(v) + ' threw ' + e.message); }
+      }));
+      const kept = cleanSlots({ fib: [], trendline: [{ at: 'z', cfg: { sigChan: 5, sigTgt: '2R', sigCoins: {}, sigPeriod: { mode: 'all' } } }] }).trendline[0].cfg;
+      state.ui.sigChan = 42; state.ui.sigTgt = {}; state.ui.sigCoinPicks = 'BTC'; save();
+      return { out, kept: JSON.stringify(kept), trades: state.trades.length };
+    });
+    check(!junk.out.length && junk.kept === '{"sigTgt":"2R","sigPeriod":{"mode":"all"}}', 'bad slot values: ' + junk.out.slice(0, 5).join(' / ') + ' kept ' + junk.kept);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
+    const healed = await page.evaluate(() => { try { switchTab('signals'); setSigKind('trendline'); return { ok: true, chan: state.ui.sigChan, tgt: state.ui.sigTgt, picks: state.ui.sigCoinPicks, trades: state.trades.length }; } catch (e) { return { ok: false, why: e.message }; } });
+    check(healed.ok && healed.chan === undefined && healed.tgt === undefined && healed.picks === undefined && healed.trades === junk.trades, 'bad settings healed on load: ' + JSON.stringify(healed));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
