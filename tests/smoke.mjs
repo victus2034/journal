@@ -8645,13 +8645,13 @@ async function bestSettingsRun() {
           sigFixCoins = true; save(); renderSignalsTable(); await wait();
           const cur0 = bsSnap();
           // The answer shows before the bull / bear / sideways searches are done (v.226): caught while they run.
-          const run = bsRun(); let mid = null;
-          for (let i = 0; i < 6000 && BS.busy && !mid; i++) {
-            await new Promise(res => setTimeout(res, 10));
-            const x = BS.res;
-            if (x && x.phases && x.phases.pending) mid = { busy: BS.busy, answer: !!document.getElementById('sigBestAnswer'), top: document.querySelectorAll('#sigBestTop [data-bstop]').length, pend: !!document.querySelector('#sigBestPhases[data-pending]'), stop: !!document.getElementById('sigBestStop'), prog: !!document.getElementById('sigBestProg') };
-          }
-          await run;
+          // Read at the draw that shows the answer: polling on a timer missed it whenever the phase searches ran from
+          // cache without giving the timer a turn (CI, PR journal#150).
+          let mid = null; const draw = renderBestCard;
+          renderBestCard = function () { const out = draw.apply(this, arguments); const x = BS.res;
+            if (!mid && x && x.phases && x.phases.pending) mid = { busy: BS.busy, answer: !!document.getElementById('sigBestAnswer'), top: document.querySelectorAll('#sigBestTop [data-bstop]').length, pend: !!document.querySelector('#sigBestPhases[data-pending]'), stop: !!document.getElementById('sigBestStop'), prog: !!document.getElementById('sigBestProg') };
+            return out; };
+          try { await bsRun(); } finally { renderBestCard = draw; }
           const r = BS.res, P = r && r.phases, ctx = BS.ctx, o = { bad: [], mid, done: !!(P && !P.pending) && !document.querySelector('#sigBestPhases[data-pending]') };
           if (!r || r.err || !P || P.why || P.rows.length !== 3) return { err: JSON.stringify(r && r.err || P && { why: P.why, n: P.rows.length }) };
           o.kinds = P.rows.map(x => x.k).join();
