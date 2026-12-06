@@ -902,7 +902,7 @@ async function coindcxRun(seed) {
       const out = { inr: bookBalance(acct('rep-coindcx-inr')), usd: bookBalance(acct('rep-coindcx-usd')), nse: bookBalance(acct('acc_nse')), nseComputed: bookComputedBalance(acct('acc_nse')),
         want: money(bookBalance(acct('rep-coindcx-inr')), 'INR'), nseWant: money(bookComputedBalance(acct('acc_nse')), 'INR'), cdx: head('rep-coindcx-inr'), other: head('acc_nse') };
       const w = cdxWallet(acct('rep-coindcx-inr'));
-      out.cdxWhen = w ? balTimeText(w.old ? w.at : Math.max(Date.parse(w.at), Date.parse(w.seen))) : '';
+      out.cdxWhen = w ? balTimeText(w.old ? w.at : Math.max(Date.parse(w.at), Date.parse(w.seen), cdxReadAt())) : '';
       out.cdxAt = w ? balTimeText(w.at) : '';
       state.ui.account = 'all'; switchTab('data'); renderAll();
       out.books = [...document.querySelectorAll('#booksList > div')].map(d => d.innerText.replace(/\s+/g, ' ')).filter(t => /CoinDCX/.test(t)).join(' | ');
@@ -1020,6 +1020,23 @@ async function coindcxRun(seed) {
     bal = await balances();
     check(bal.cdx.tag === bal.cdxWhen && BAL_TIME.test(bal.cdx.tag) && !/failing/.test(bal.cdx.title) && !/import failing/.test(bal.books) && (bal.books.match(/· CoinDCX wallet/g) || []).length === 2, 'wallet after recovering: ' + JSON.stringify(bal));
     check(await page.evaluate(() => { state.ui.account = 'rep-coindcx-inr'; renderAll(); const on = document.getElementById('topBalLive').className.includes('emerald'); state.ui.account = 'all'; renderAll(); return on; }), 'wallet tag is not green again');
+    // An hourly import that read the same wallet since dates it (lakky, 6 Dec: "right balance but it shows date outdated"),
+    // once this device has synced after that run; a run it has not synced yet does not.
+    const readAt = await page.evaluate(() => {
+      const w = cdxWallet(acct('rep-coindcx-inr')), wt = Math.max(Date.parse(w.at) || 0, Date.parse(w.seen) || 0), was = balTimeText(wt);
+      const keepRun = state.ui.cdxLastRun, keepAt = state.sync.lastAt, done = wt + 40 * 60e3, tag = () => { state.ui.account = 'rep-coindcx-inr'; renderAll(); return document.getElementById('topBalLive').innerText; };
+      state.ui.cdxLastRun = { at: done - 30e3, status: 'completed', conclusion: 'success', done, url: '' };
+      state.sync.lastAt = new Date(done + 60e3).toISOString();
+      const synced = tag(), want = balTimeText(done);
+      state.sync.lastAt = new Date(done - 60e3).toISOString();
+      const notYet = tag();
+      state.ui.cdxLastRun = Object.assign({}, state.ui.cdxLastRun, { conclusion: 'failure' });
+      state.sync.lastAt = new Date(done + 60e3).toISOString();
+      const failed = tag();
+      state.ui.cdxLastRun = keepRun; state.sync.lastAt = keepAt; state.ui.account = 'all'; renderAll();
+      return [synced === want, notYet === was, failed === was, synced !== was].join(' ') + ' | ' + [synced, want, notYet, was, failed].join(' / ');
+    });
+    check(/^true true true true/.test(readAt), 'the import\'s last read dates the wallet: ' + readAt);
 
     // A device saves between the import's read and write: read again, merge, nothing lost.
     inr.push(tx('B-HHH_USDT', '2026-09-20 10:00:00', 'default', 0, 1), tx('B-HHH_USDT', '2026-09-20 12:00:00', 'default', 11, 1));
@@ -8907,9 +8924,11 @@ async function botSettingsRun(seed) {
       ord('LINK', { status: 'open', qty: 1, entry: 12.5, leverage: 8, risk: 1, stop_pct: 8, fill_ts: NOW - 80000, exchange_id: 'x1' }),
       ord('ADA', { status: 'pending', qty: 30, entry: 0.5, leverage: 10, risk: 1, stop_pct: 6.67 }),
       ord('ETH', { status: 'closed', kind: 'fib', qty: 0.01, entry: 3000, sl: 3150, leverage: 15, risk: 1, stop_pct: 5, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x2', r: 1.2, pnl: 1.2 }),
+      ord('HYPE', { status: 'skipped', kind: 'fib', level: 'L2', symbol: 'HYPEUSD', sent_ts: NOW - 3600, placed_ts: undefined, reason: 'BTC not flat at the alert (+4.09% since 05:30 IST)' }),
       ord('BNB', { status: 'closed', setup: 'trend', qty: 0.1, entry: 600, sl: 636, leverage: 12, risk: 1, stop_pct: 6, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x3', r: -1.009, pnl: -1.009 })
     ]) }, report));
   let file = null, sha = 0, puts = [], gets = 0, conflictOnce = false;
+  let botRun = { created_at: new Date(Date.now() - 600e3).toISOString(), updated_at: new Date(Date.now() - 60e3).toISOString(), status: 'in_progress', conclusion: null, html_url: 'https://github.com/victus/sync/actions/runs/1' };
   const seeded = JSON.parse(JSON.stringify(seed));
   seeded.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
@@ -8917,6 +8936,7 @@ async function botSettingsRun(seed) {
   await ctx.route('https://api.github.com/**', route => {
     const req = route.request(), u = req.url(), h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
     if (/\/repos\/victus\/sync\/contents\/coindcx_live_state\.json\?ref=main$/.test(u)) return route.fulfill({ status: 200, headers: h, body: stateFile() });
+    if (/\/repos\/victus\/sync\/actions\/workflows\/coindcx-live\.yml\/runs\?per_page=1$/.test(u)) return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ workflow_runs: [botRun] }) });
     if (/\/repos\/victus\/sync\/contents\/bot_settings\.json\?ref=main$/.test(u) && req.method() === 'GET') {
       gets++;
       return file ? route.fulfill({ status: 200, headers: h, body: JSON.stringify({ sha: 'sha' + sha, content: Buffer.from(file).toString('base64') }) }) : route.fulfill({ status: 404, headers: h, body: '{"message":"Not Found"}' });
@@ -8965,6 +8985,18 @@ async function botSettingsRun(seed) {
     check(await page.$$eval('#botStrats [data-botstrat="fib"] [data-botrow]', r => r.map(x => x.dataset.botrow).join(' ')) === 'fib fibRisk fibLevels fibFlat fibSlGap fibEarly fibTgt fibStep fibGap fibShAt fibShTo fibHold', 'the fib card holds its on / off, risk and rules');
     check(/No settings from the journal/.test(await txt('#botSetStatus')), 'no file yet: ' + await txt('#botSetStatus'));
     check(!(await saveOn()), 'nothing changed: Save is off');
+    // Online: the bot's run on the server is going, and what it did with the last alert it saw.
+    await page.waitForFunction(() => state.ui.botRun && state.ui.botRun.read && document.querySelector('#botOnline[data-botonline="on"]'), null, { timeout: 5000 }).catch(() => {});
+    const online = await txt('#botSetCard [data-botonlinewrap]');
+    check(/^Online Scanning new alerts every ~2 min · this run since \d\d:\d\d · not taking new trades: kill switch/.test(online) && /Last alert .*: HYPE fib L2 → BTC not flat at the alert \(\+4\.09% since 05:30 IST\) · 1 alert in 24h, 0 traded/.test(online), 'online light and the last alert: ' + online);
+    const tones = await page.evaluate(() => {
+      const keep = state.ui.botRun, now = Date.now(), out = [];
+      [[{ status: 'queued', at: now - 60e3 }, 'wait Starting'], [{ status: 'completed', conclusion: 'success', at: now - 1800e3, done: now - 120e3 }, 'on Online'],
+       [{ status: 'completed', conclusion: 'success', at: now - 7200e3, done: now - 5400e3 }, 'off Offline'], [{ status: 'completed', conclusion: 'skipped', at: now - 60e3, done: now - 60e3 }, 'off Off'], [{ err: '403' }, 'unknown Status unknown']]
+        .forEach(([r, want]) => { state.ui.botRun = Object.assign({ read: now, err: '' }, r); const o = botOnline(); out.push(o.tone + ' ' + o.label === want ? 'ok' : want + ' got ' + o.tone + ' ' + o.label + ': ' + o.why); });
+      state.ui.botRun = keep; return out.join(' | ');
+    });
+    check(/^(ok \| ){4}ok$/.test(tones), 'online light states: ' + tones);
     // 2. A draft: risk 2 and a wider SL. The Auto trade tab plays it before it is saved.
     await setNum('risk', 2); await setNum('slGap', 1.25);
     let ch = await txt('#botSetChanges');
@@ -8993,6 +9025,7 @@ async function botSettingsRun(seed) {
     // The Auto trade tab says it plays a draft, with money at the draft's risk.
     await page.evaluate(() => { switchTab('signals'); setSigKind('auto'); });
     await page.waitForSelector('#botDraftNote', { timeout: 5000 });
+    check(/^Online /.test(await txt('#sigBot [data-botonlinewrap]')), 'the Auto trade tab shows the online light: ' + await txt('#sigBot [data-botonlinewrap]'));
     const note = await txt('#botDraftNote'), brk = await page.evaluate(() => botSetups().S[0].on);
     check(/Playing your changes not saved to the bot yet: .*Risk a trade: \$1\.00 → \$2\.00/.test(note) && brk === false, 'Auto trade tab plays and names the draft: ' + note);
     check(/at each strategy's risk|fees in$/.test(await txt('#botStrip [data-botcard="Total R"]')) && !/USDT/.test(await txt('#botStrip')), 'Total R in money at each strategy\'s risk: ' + await txt('#botStrip [data-botcard="Total R"]'));

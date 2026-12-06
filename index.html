@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.235">
+  <meta name="app-version" content="2026-12-06.236">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2386,6 +2386,7 @@
       // The bot's report (what it runs with), your settings file as read, and changes not saved yet (v.233).
       if (s.ui.botLive !== undefined) { const bl = cleanBotLive(s.ui.botLive); if (bl) s.ui.botLive = bl; else delete s.ui.botLive; }
       if (s.ui.botSaved !== undefined) { const bs = cleanBotSaved(s.ui.botSaved); if (bs) s.ui.botSaved = bs; else delete s.ui.botSaved; }
+      if (s.ui.botRun !== undefined) { const br = cleanBotRun(s.ui.botRun); if (br) s.ui.botRun = br; else delete s.ui.botRun; }
       if (s.ui.botDraft !== undefined) { const bd = cleanBotDraft(s.ui.botDraft); if (bd) s.ui.botDraft = bd; else delete s.ui.botDraft; }
       // Best settings options saved before v.219: Channel, Market and Type now stay unless you let them change (once).
       if (s.ui.bsOpt && typeof s.ui.bsOpt === "object" && s.ui.bsOpt.v !== 2) s.ui.bsOpt = Object.assign({}, s.ui.bsOpt, { v: 2, off: (Array.isArray(s.ui.bsOpt.off) ? s.ui.bsOpt.off : []).filter(k => ["chan", "mkt", "type"].indexOf(k) === -1).concat(["chan", "mkt", "type"]) });
@@ -4176,6 +4177,7 @@
       // Channels, days and pages belong to one family, so they start fresh.
       state.ui.sigKind = k; state.ui.sigChan = ""; state.ui.sigDay = ""; sigVisible = SIG_PAGE; vsVisible = VS_PAGE;
       save(); renderSignalsTable();
+      if (k === "auto") { botRunKick(true); botOrdersKick(true); }
     }
     function renderSigKindBar(kind) {
       const bar = document.getElementById('sigKindBar');
@@ -6429,8 +6431,8 @@
 
     // Settings in three groups. A link elsewhere can open the right one.
     const SET_SECS = [{ k: "books", label: "Books & rules" }, { k: "bot", label: "Auto trade" }, { k: "connect", label: "Connections" }, { k: "backup", label: "Backup" }];
-    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); if (k === "bot") { renderBotSettings(); botOrdersKick(true); botSetKick(true); } }
-    function openSettings(k) { state.ui.setSec = k; switchTab('data'); if (k === "bot") { botOrdersKick(true); botSetKick(true); } }
+    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); if (k === "bot") { renderBotSettings(); botOrdersKick(true); botSetKick(true); botRunKick(true); } }
+    function openSettings(k) { state.ui.setSec = k; switchTab('data'); if (k === "bot") { botOrdersKick(true); botSetKick(true); botRunKick(true); } }
     // A small menu closes when you tap anywhere else.
     document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
     /* ---- Phone alerts (lakky, 22 Nov: "phone push alerts") ----
@@ -8592,7 +8594,7 @@
         // CoinDCX dates its wallet by when it last changed, so a working import also counts its last update.
         const ms = v => typeof v === "number" ? v : Date.parse(v) || 0;
         const reads = (deltaIn ? [{ t: ms(liveDeltaBalance.at), stale: !fresh }] : [])
-          .concat(wallets.map(w => ({ t: w.old ? ms(w.at) : Math.max(ms(w.at), ms(w.seen)), stale: w.old }))).filter(x => x.t > 0);
+          .concat(wallets.map(w => ({ t: w.old ? ms(w.at) : Math.max(ms(w.at), ms(w.seen), cdxReadAt()), stale: w.old }))).filter(x => x.t > 0);
         const staleReads = reads.filter(x => x.stale), asOf = staleReads.length ? Math.min(...staleReads.map(x => x.t)) : reads.length ? Math.max(...reads.map(x => x.t)) : 0;
         // An amber tag never shows a fresh part's time: no date on the stale part keeps the words.
         const when = asOf && (ok || staleReads.length) ? balTimeText(asOf) : "";
@@ -8660,7 +8662,7 @@
       if (cdxKickBusy || !state || document.hidden || !syncReady()) return;
       cdxKickBusy = true;
       try { for (const k of Object.keys(PC_JOBS)) if (PC_JOBS[k].on()) await pcKickOne(k); }
-      finally { cdxKickBusy = false; renderCdxCard(); renderDxPc(); }
+      finally { cdxKickBusy = false; renderCdxCard(); renderDxPc(); applyLiveBalance(); }
     }
     async function pcKickOne(k) {
       const job = PC_JOBS[k];
@@ -8684,7 +8686,16 @@
     // GitHub's run, kept short: when it was made, where it is, how it ended, its page.
     function cdxRunInfo(run) {
       const url = String(run.html_url || "");
-      return { at: Date.parse(run.created_at) || 0, status: String(run.status || ""), conclusion: String(run.conclusion || ""), url: /^https:\/\/github\.com\//.test(url) ? url : "" };
+      return { at: Date.parse(run.created_at) || 0, status: String(run.status || ""), conclusion: String(run.conclusion || ""), url: /^https:\/\/github\.com\//.test(url) ? url : "",
+        done: run.status === "completed" ? Date.parse(run.updated_at) || 0 : 0 };
+    }
+    // When the hourly CoinDCX import last read the wallet and this device has what it left (synced since it
+    // finished), in ms, else 0. CoinDCX dates a wallet by its last change, so a day with no trade showed the
+    // balance as a day old although every hour's import read the same figure (lakky, 6 Dec: "its showing right
+    // balance but it shows date outdated"). A failed read is a note on the file: that wallet is stale either way.
+    function cdxReadAt() {
+      const r = state.ui.cdxLastRun, pulled = Date.parse(syncCfg().lastAt) || 0;
+      return r && r.conclusion === "success" && r.done > 0 && r.done <= pulled ? r.done : 0;
     }
     // Not started or not finished. A run that waits is waiting for the PC: the
     // imports run there, and GitHub holds a run until the PC and its runner are
@@ -16730,6 +16741,7 @@
       const tone = v => v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
       const chip = (on, label, click, attr) => '<button type="button" class="bot-tog' + (on ? ' on' : '') + '" onclick="' + click + '"' + (attr || '') + '>' + label + '</button>';
       let h = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Auto trade</h3></div>'
+        + '<div data-botonlinewrap="1" class="bg-terminal-surface border border-terminal-border rounded-lg px-2.5 py-1.5 mb-2">' + botOnlineHtml('botOnlineTab') + '</div>'
         + '<p class="text-slate-500 text-[11px] mb-3">The setups the live bot trades now, backtested on the scanner\'s alerts: each one played with its own rules (the Fib / Trendline tabs\' way: Delta 15m prices, fees in), then the bot\'s limits over all of them in time order.</p>';
       // Period
       h += '<div class="sig-row" style="border-top:0"><span class="sig-lab">Period</span><div class="sig-ctl"><div id="botPeriodBar" class="seg">'
@@ -17592,6 +17604,7 @@
       cdxKick();
       botOrdersKick();
       botSetKick();
+      botRunKick();
     }
     setInterval(autoTick, 60e3);
     document.addEventListener("visibilitychange", autoTick);
@@ -18644,6 +18657,63 @@
       finally { botReadBusy = false; }
     }
 
+    /* =================== IS THE BOT ONLINE? (v.236) =================== */
+    // lakky, 2026-12-06: "in auto trade also add an icon of online so i know its searching for new trades ... its been
+    // 24h since a new trade punch". The bot is a loop in trading-journal's coindcx-live.yml on the AWS server: each run
+    // checks the alerts every ~2 minutes for ~25 minutes, then starts the next run. Its newest run (GitHub Actions, with
+    // the sync token, as the CoinDCX import's) says whether it is scanning now; its state file says what it saw last.
+    const BOT_WORKFLOW = "/actions/workflows/coindcx-live.yml", BOT_RUN_MS = 3 * 60e3, BOT_GAP_MS = 10 * 60e3;
+    let botRunBusy = false;
+    async function botRunKick(force) {
+      if (botRunBusy || !state || !syncReady() || (!force && document.hidden)) return;
+      const c = state.ui.botRun;
+      if (!force && c && Date.now() - (c.read || 0) < BOT_RUN_MS) return;
+      botRunBusy = true;
+      try {
+        const r = await syncApi(BOT_WORKFLOW + "/runs?per_page=1");
+        if (!r.ok) state.ui.botRun = { read: Date.now(), err: String(r.status) };
+        else { const run = ((await r.json()).workflow_runs || [])[0]; state.ui.botRun = run ? Object.assign(cdxRunInfo(run), { read: Date.now(), err: "" }) : { read: Date.now(), err: "none" }; }
+        save();
+        botOnlineDraw();
+      } catch (e) { /* offline: asked again on the next check */ }
+      finally { botRunBusy = false; }
+    }
+    function cleanBotRun(o) {
+      if (!o || typeof o !== "object") return null;
+      const n = v => Number(v) > 0 ? Number(v) : 0;
+      return { at: n(o.at), status: cText(o.status || "", 20), conclusion: cText(o.conclusion || "", 20), url: /^https:\/\/github\.com\//.test(String(o.url || "")) ? cText(o.url, 200) : "", done: n(o.done), read: n(o.read), err: cText(o.err || "", 20) };
+    }
+    // { tone: on / wait / off / unknown, label, why }
+    function botOnline() {
+      const r = state.ui.botRun, l = state.ui.botLive, now = Date.now(), hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      const kill = l && l.kill && l.kill.tripped ? " · not taking new trades: kill switch" : "";
+      if (!r || !r.read) return { tone: "unknown", label: "Checking…", why: "Asking GitHub whether the bot is running" };
+      if (r.err) return { tone: "unknown", label: "Status unknown", why: r.err === "none" ? "The bot has never run" : "GitHub said " + r.err + " (the sync token needs Actions: Read)" };
+      const old = now - r.read > 15 * 60e3 ? " (as of " + hm(r.read) + ")" : "";
+      if (r.status === "in_progress") return { tone: "on", label: "Online", why: "Scanning new alerts every ~2 min · this run since " + hm(r.at) + kill + old };
+      if (cdxRunWaiting(r.status)) return { tone: "wait", label: "Starting", why: "The next run is waiting for the server (since " + hm(r.at) + ")" + old };
+      if (r.conclusion === "skipped") return { tone: "off", label: "Off", why: "The bot is switched off (GitHub variable VICTUS_COINDCX_LIVE)" + old };
+      if (r.done && now - r.done < BOT_GAP_MS && (r.conclusion === "success" || r.conclusion === "cancelled")) return { tone: "on", label: "Online", why: "Between two runs (one ended " + hm(r.done) + ")" + kill + old };
+      return { tone: "off", label: "Offline", why: "No run since " + hm(r.done || r.at) + (r.conclusion ? " (" + r.conclusion + ")" : "") + ": is the AWS server on?" + old };
+    }
+    // The light, and the last alerts the bot saw with what it did (its state file).
+    function botOnlineHtml(id) {
+      const o = botOnline(), l = state.ui.botLive, seen = (l && l.seen) || [], day = Date.now() / 1000 - 86400;
+      const dot = { on: "bg-emerald-400 animate-pulse", wait: "bg-amber-400 animate-pulse", off: "bg-rose-500", unknown: "bg-slate-500" }[o.tone];
+      const col = { on: "text-emerald-400", wait: "text-amber-300", off: "text-rose-400", unknown: "text-slate-300" }[o.tone];
+      const last = seen[0], n24 = seen.filter(x => x.t >= day).length, took = seen.filter(x => x.t >= day && x.traded).length;
+      let h = '<div id="' + id + '" data-botonline="' + o.tone + '" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]"><span class="inline-block w-2.5 h-2.5 rounded-full ' + dot + '"></span><b class="' + col + '">' + esc(o.label) + '</b><span class="text-slate-400">' + esc(o.why) + '</span></div>';
+      if (last) h += '<div class="text-[10.5px] text-slate-400 mt-0.5" data-botlast="1">Last alert ' + esc(new Date(last.t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ': <b class="text-slate-200">' + esc(last.sym + ' ' + last.what) + '</b> → ' + esc(last.traded ? 'traded' : last.why || last.status) + ' · ' + n24 + ' alert' + (n24 === 1 ? '' : 's') + ' in 24h, ' + took + ' traded</div>';
+      return h;
+    }
+    // Redraws the light where it shows (the settings card, the Auto trade tab), without redrawing either.
+    function botOnlineDraw() {
+      [["botOnline", "#botSetCard"], ["botOnlineTab", "#sigBot"]].forEach(([id, host]) => {
+        const el = document.getElementById(id); if (!el || !document.querySelector(host + ' #' + id)) return;
+        const wrap = el.parentElement; if (wrap && wrap.dataset.botonlinewrap) wrap.innerHTML = botOnlineHtml(id);
+      });
+    }
+
     /* =================== AUTO TRADE SETTINGS (Settings → Auto trade, v.233) =================== */
     // lakky, 2026-12-06: "add an option in settings to change the auto trade settings from journal itself because when
     // i backtest i want to increase or decrease amount size or sometimes i want it to increase sl so i want that freedom
@@ -18728,7 +18798,16 @@
       return { config: j.config && typeof j.config === "object" ? cleanBotSet(j.config) : null,
         settings: st ? { at: typeof st.at === "string" ? cText(st.at, 40) : "", used: Array.isArray(st.used) ? st.used.filter(x => BOT_SET_KEYS.indexOf(x) !== -1) : [], bad: Array.isArray(st.bad) ? st.bad.map(x => cText(x, 200)).slice(0, 40) : [], own: cleanBotSet(st.own) } : null,
         kill: k && botNumOk(k.down) && botNumOk(k.limit) ? { down: k.down, limit: k.limit, from: botNumOk(k.from) ? k.from : 0, tripped: k.tripped === true } : null,
-        realized: botNumOk(j.realized) ? j.realized : null, active, stops, read: Date.now() };
+        realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), read: Date.now() };
+    }
+    // The last alerts the bot handled, newest first, with what it did: { t (s), sym, what, status, why, traded }.
+    function botSeenOf(orders) {
+      return orders.map(o => {
+        const id = String(o.id || ""), t = botNum(o.sent_ts) || botNum(o.placed_ts), fill = botNum(o.fill_ts) > 0;
+        const what = (o.kind === "fib" || /^fib\|/.test(id) ? "fib " + (/^L[1-4]$/.test(String(o.level || "")) ? o.level : "") : /^tlbreak\|/.test(id) || o.broken ? "TL break" : "TL touch").trim() + (o.setup === "trend" ? " (with trend)" : "");
+        const st = cText(o.status || "", 12), why = st === "pending" ? "order placed, waiting to fill" : st === "waiting" ? "waiting for its 1h confirm" : st === "open" ? "in the trade" : st === "closed" ? (o.exit_why ? "closed: " + o.exit_why : "closed") : o.reason || "";
+        return { t, sym: cText(String(o.symbol || o.pair || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, ""), 20), what, status: st, why: cText(String(why).replace(/^CoinDCX \/[^:]*: /, ""), 120), traded: fill || st === "open" || st === "closed" && fill };
+      }).filter(x => x.t > 0).sort((a, b) => b.t - a.t).slice(0, 10);
     }
     function cleanBotLive(l) {
       if (!l || typeof l !== "object") return null;
@@ -18736,6 +18815,7 @@
       c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(o => ({ pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status === "open" ? "open" : "pending",
         qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.lev), risk: botNum(o.risk), stopPct: botNum(o.stopPct) })) : [];
       c.stops = Array.isArray(l.stops) ? l.stops.filter(x => botNum(x)).slice(-30) : [];
+      c.seen = Array.isArray(l.seen) ? l.seen.filter(x => x && typeof x === "object" && Number(x.t) > 0).slice(0, 10).map(x => ({ t: Number(x.t), sym: cText(x.sym || "", 20), what: cText(x.what || "", 40), status: cText(x.status || "", 12), why: cText(x.why || "", 120), traded: x.traded === true })) : [];
       c.read = Number(l.read) > 0 ? Number(l.read) : 0;
       return c;
     }
@@ -18949,6 +19029,7 @@
       h += '<div class="flex items-center gap-1.5"><span id="botCurSwitch" class="flex gap-1" title="Every amount here in rupees or dollars (the same switch as the top bar). Rupees at ₹' + cleanNum(botFxInr()) + ' a USDT">'
         + ['INR', 'USD'].map(c => '<button type="button" data-botcur="' + c + '" onclick="botSetCur(\'' + c + '\')" class="px-1.5 py-0.5 rounded text-[10px] ' + (c === cur ? 'font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40' : 'text-slate-400 border border-terminal-border') + '">' + curSym(c) + ' ' + c + '</button>').join('') + '</span>'
         + '<span id="botSetBadge" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div></div>';
+      h += '<div data-botonlinewrap="1" class="bg-terminal-surface border border-terminal-border rounded-lg px-2.5 py-1.5">' + botOnlineHtml('botOnline') + '</div>';
       h += '<p class="text-slate-400 text-[11px] leading-relaxed">The live bot trades real money on CoinDCX (and Delta), each strategy with its own rules and risk. Change anything below and Save to bot: it uses it from its next tick, for new trades.</p>';
       if (!ready) h += '<p class="text-amber-300 text-[11px]">Connect GitHub sync first (Settings → Connections): the bot\'s report and your settings live in your sync repo.</p>';
       if (k && k.tripped) h += '<div id="botKillStop" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[11px] text-rose-200 leading-relaxed"><b>New trades are stopped.</b> The bot\'s closed trades are ' + botMoney(k.down) + ' under their best point, past its kill switch (' + botMoney(k.limit) + ' = ' + live.killR + 'R x ' + botMoney(live.risk) + '). It skips every new alert; open trades keep being managed. Restart counts from now.'
@@ -19691,6 +19772,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.236', pr: 148, title: 'Auto trade: online light; CoinDCX balance date', pts: ['Settings → Auto trade and Signals → Auto trade show whether the bot is running now (green Online, amber Starting, red Offline / Off), read from its GitHub run', 'Under it: the last alert the bot saw and what it did with it (traded, or why it was skipped), and how many alerts in 24h it traded', 'The CoinDCX balance in the header is dated by the hourly import\'s last good read (it showed when the wallet last changed)'] },
       { v: '2026-12-06.235', pr: 147, title: 'Auto trade: each strategy its own card, risk and results; ₹ / $', pts: ['Settings → Auto trade has a card per strategy (TL breaks, 1D fib, TL with BTC trend): on / off, its own risk a trade, what a trade uses, its SL and exits, and its results from the bot\'s trades', 'Every amount on the card and in the Auto trade tab follows the ₹ / $ switch (₹ at the CoinDCX rate); risk is typed in the currency shown', 'Realized now comes from the exchange\'s own fills (the bot re-books past trades: -$23.77 was closes booked at the stop)'] },
       { v: '2026-12-06.234', pr: 145, title: 'Small fixes from an outside check', pts: ['Profit factor on the Dashboard shows — with no trades (it said 0.00 · losses outweigh); Analysis\'s equity curve, By pair and By day say "No closed trades here" instead of empty boxes', 'The light / dark button is a drawn sun and moon (the thin ☾ was hard to see in light mode); the luck legend in Edge & breakdowns shows once, not twice', 'A short last row of number cards (Worst week / Worst month) now fills the row; Backtest report subtitles wrap instead of ending in …; clearer Money in / out wording'] },
       { v: '2026-12-06.233', pr: 146, title: 'Settings: Auto trade, the live bot\'s settings', pts: ['New Settings → Auto trade: what the live bot trades with now (risk a trade in USDT and ₹, typical position and margin, open trades, kill switch, each setup\'s rules), read from the bot\'s own report', 'Change risk, leverage, SL, exits, setups on / off and Save to bot: checked against the bot\'s limits, it uses them from its next tick for new trades; open trades keep theirs. Not saved yet = the Auto trade backtest plays them first', 'Restart kill switch: the 5 Dec trades closed outside the bot were booked as full losses and stopped it; the bot now books them at their real price'] },
