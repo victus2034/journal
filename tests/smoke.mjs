@@ -6921,8 +6921,8 @@ async function nseCandlesRun() {
     });
     check(nifty.rowShown && nifty.up.bias === 'bull' && nifty.down === 'bear' && nifty.flat === 'side' && nifty.firstDay > '2026-08-20' && nifty.formingLast === '2026-10-16', 'Nifty trend by hand (rising bull, falling bear, flat sideways, 40 days to warm up, today left out): ' + JSON.stringify(nifty).slice(0, 400));
     check(nifty.mon === 'bull' && nifty.sameDay === null && nifty.stale === null, 'Nifty day going in: Monday reads Friday, never the same day, unknown after 5 days: ' + JSON.stringify([nifty.mon, nifty.sameDay, nifty.stale]));
-    check(nifty.bull.n === 1 && nifty.wtr.n === 1 && nifty.atr.n === 0 && nifty.atr.why === 'nifty' && nifty.bear.n === 0 && nifty.atrDown.n === 1 && /With trend 1/.test(nifty.wtr.bar) && /Against trend 0/.test(nifty.wtr.bar) && /with the Nifty trend/.test(nifty.wtr.sum),
-      'Nifty day filter: a long on a bull day is With trend, Against empties the view and says why, a falling Nifty flips it: ' + JSON.stringify(nifty).slice(0, 700));
+    check(nifty.bull.n === 1 && nifty.wtr.n === 1 && nifty.atr.n === 0 && nifty.atr.why === 'nifty' && nifty.bear.n === 0 && nifty.atrDown.n === 1 && /With trend\s*1/.test(nifty.wtr.bar) && /Against trend\s*0/.test(nifty.wtr.bar) && /with the Nifty trend/.test(nifty.wtr.sum),
+      'Nifty day filter: a long on a bull day is With trend, Against empties the view and says why, a falling Nifty flips it: ' + JSON.stringify([nifty.bull.n, nifty.wtr.n, nifty.atr, nifty.bear.n, nifty.atrDown.n]));
     check(nifty.cryptoHidden, 'Nifty day row hidden with the crypto market');
     // Pure walk: "20 candles" count NSE 4H candles (2 a day), not 80 hours.
     const walk = await page.evaluate(() => {
