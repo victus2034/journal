@@ -2346,6 +2346,8 @@
       ensureReportBooks(s);
       if (!s.ui || typeof s.ui !== "object") s.ui = {};
       delete s.ui.sigDropped; // v.193's Hidden / Shown switch: dropped symbols are deleted now
+      // A setting of the wrong shape (a bad saved slot picked before v.228) broke every Signals draw: back to its default.
+      SLOT_KEYS.forEach(k => { if (s.ui[k] !== undefined && s.ui[k] !== null && !slotValOk(k, s.ui[k])) delete s.ui[k]; });
       if (s.ui.sigLive !== undefined && !(s.ui.sigLive && Array.isArray(s.ui.sigLive.list) && s.ui.sigLive.list.every(b => typeof b === "string" && b.length <= 20))) delete s.ui.sigLive;
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
@@ -16642,12 +16644,28 @@
       SLOT_KEYS.forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && b[k] !== undefined && b[k] !== null) o[k] = b[k]; });
       return o;
     }
+    // The shape each setting has when the tab saves it. A slot from another device or an older version can hold
+    // anything: a value of the wrong shape is left out (the tab's default stays), since a number for a channel
+    // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
+    const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
+      sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s",
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b" };
+    function slotValOk(k, v) {
+      const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
+      if (t === "s") return typeof v === "string" && v.length <= 120;
+      if (t === "n") return typeof v === "number" && isFinite(v);
+      if (t === "b") return typeof v === "boolean";
+      if (t === "a") return strs(v);
+      if (t === "a?") return v === null || strs(v);
+      if (t === "o") return !!v && typeof v === "object" && !Array.isArray(v) && (k !== "sigPeriod" || ["mode", "from", "to"].every(x => v[x] === undefined || typeof v[x] === "string"));
+      return false;
+    }
     function cleanSlot(s) {
       if (!s || typeof s !== "object" || typeof s.at !== "string" || s.at.length > 40) return null;
       if (s.cfg === null) return { at: s.at, cfg: null };
       if (!s.cfg || typeof s.cfg !== "object") return null;
       const cfg = {};
-      SLOT_KEYS.forEach(k => { if (s.cfg[k] !== undefined) cfg[k] = s.cfg[k]; });
+      SLOT_KEYS.forEach(k => { if (s.cfg[k] !== undefined && slotValOk(k, s.cfg[k])) cfg[k] = s.cfg[k]; });
       const js = JSON.stringify(cfg);
       return js.length <= 6000 ? { at: s.at, cfg: JSON.parse(js) } : null;
     }
