@@ -2367,6 +2367,8 @@
       ensureReportBooks(s);
       if (!s.ui || typeof s.ui !== "object") s.ui = {};
       delete s.ui.sigDropped; // v.193's Hidden / Shown switch: dropped symbols are deleted now
+      // A setting of the wrong shape (a bad saved slot picked before v.228) broke every Signals draw: back to its default.
+      SLOT_KEYS.forEach(k => { if (s.ui[k] !== undefined && s.ui[k] !== null && !slotValOk(k, s.ui[k])) delete s.ui[k]; });
       if (s.ui.sigLive !== undefined && !(s.ui.sigLive && Array.isArray(s.ui.sigLive.list) && s.ui.sigLive.list.every(b => typeof b === "string" && b.length <= 20))) delete s.ui.sigLive;
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
@@ -16687,12 +16689,28 @@
       SLOT_KEYS.forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && b[k] !== undefined && b[k] !== null) o[k] = b[k]; });
       return o;
     }
+    // The shape each setting has when the tab saves it. A slot from another device or an older version can hold
+    // anything: a value of the wrong shape is left out (the tab's default stays), since a number for a channel
+    // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
+    const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
+      sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s",
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b" };
+    function slotValOk(k, v) {
+      const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
+      if (t === "s") return typeof v === "string" && v.length <= 120;
+      if (t === "n") return typeof v === "number" && isFinite(v);
+      if (t === "b") return typeof v === "boolean";
+      if (t === "a") return strs(v);
+      if (t === "a?") return v === null || strs(v);
+      if (t === "o") return !!v && typeof v === "object" && !Array.isArray(v) && (k !== "sigPeriod" || ["mode", "from", "to"].every(x => v[x] === undefined || typeof v[x] === "string"));
+      return false;
+    }
     function cleanSlot(s) {
       if (!s || typeof s !== "object" || typeof s.at !== "string" || s.at.length > 40) return null;
       if (s.cfg === null) return { at: s.at, cfg: null };
       if (!s.cfg || typeof s.cfg !== "object") return null;
       const cfg = {};
-      SLOT_KEYS.forEach(k => { if (s.cfg[k] !== undefined) cfg[k] = s.cfg[k]; });
+      SLOT_KEYS.forEach(k => { if (s.cfg[k] !== undefined && slotValOk(k, s.cfg[k])) cfg[k] = s.cfg[k]; });
       const js = JSON.stringify(cfg);
       return js.length <= 6000 ? { at: s.at, cfg: JSON.parse(js) } : null;
     }
@@ -19142,6 +19160,7 @@
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
       { v: '2026-12-06.229', pr: 142, title: 'Demo account: short, clean cards', pts: ['As they happen, Real orders, Fees and Withdrawals are now short cards: the key number on top, a few rows, the rules folded under Details (as points)', 'What changed the result sits inside Real orders, and its Skipped line now counts every reason (no free margin too)', 'Side by side on iPad; Too few to tell says it in fewer words'] },
+      { v: '2026-12-06.228', pr: 141, title: 'Weekly check: saved slots are safe', pts: ['A saved slot 1 / 2 / 3 with a broken value (synced from another device or a hand-edited backup) could break the Signals tab for good: bad values are now left out, and a tab already broken comes back on reload', 'Weekly audit of every tab online and offline with bad inputs: no other bugs found'] },
       { v: '2026-12-05.227', pr: 140, title: 'Signals: worst week and worst month', pts: ['Two new numbers on top of Signals: Worst week and Worst month, the calendar week / month with the lowest R in view, its dates, trades and how many weeks / months lost', 'Tap one: the whole tab shows only that week or month (Back returns to your period)', 'Demo account: the same two in money and % of the balance, and Results by week / month tags that row worst'] },
       { v: '2026-12-05.226', pr: 139, title: 'Best settings: 20 different results, close ones folded', pts: ['The top list had near copies (Early entry 0.01% vs 0.02%, a trail 0.25R wider) as separate rows. A mix within 0.02R a trade of a better one now folds under it as "≈ N close mixes", each with Use', 'Real data: Early entry 0.01% looked +2.1R better, but that was one trade flipping; such noise no longer ranks as a new option', 'Cleaner rows on a phone (Avg / Older / Newest on one line), and the answer shows before the bull / bear / sideways part finishes (about twice as soon)'] },
       { v: '2026-12-05.225', pr: 138, title: 'Signals: Auto trade tab and saved settings 1 / 2 / 3', pts: ['New Auto trade tab beside Zone / Fib / Trendline: backtests the setups the live bot trades now (TL breaks, 1D fib L2 + L4 on BTC flat days, 1D TL with the BTC trend), each with the bot\'s own rules read from its config, then the bot\'s limits (one trade per coin, 15R kill switch) over all of them', 'Each setup: In / Out, its own numbers, and Open in Fib / Trendline tab with the bot\'s settings on', 'Fib and Trendline tabs: Saved 1 / 2 / 3 keeps every filter and rule; tap a slot to come back to it. Slots sync with your other devices'] },
