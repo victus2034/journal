@@ -7772,6 +7772,19 @@ async function autoTradeRun() {
     });
     const bad = Object.entries(sl).filter(([k, v]) => k !== 'dots' && k !== 'junk' && v !== true).map(([k]) => k);
     check(!bad.length && sl.dots === '110' && sl.junk === '{"fib":[null,null,{"at":"y","cfg":{"sigTgt":"2R"}}],"trendline":[null,null,null]}', 'saved settings: ' + bad.join(', ') + ' ' + JSON.stringify(sl));
+    // Where the slots stand (v.238, lakky: "Slot not showing in ipad i saved in iPhone"): the other tab's slots, not synced yet, last sync.
+    const where = await page.evaluate(() => {
+      const keep = { slots: state.sigSlots, on: state.ui.sigSlotOn, sync: state.sync }, note = () => document.getElementById('sigSlotNote').textContent, out = {};
+      state.sigSlots = { fib: [null, null, null], trendline: [{ at: '2026-12-05T17:29:00Z', cfg: { sigTgt: '2R' } }, null, null] }; state.ui.sigSlotOn = { fib: 1 };
+      state.sync = { token: '', repo: '', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+      setSigKind('fib'); renderSignalsTable(); out.other = note();
+      state.sync = Object.assign({}, state.sync, { token: 't', repo: 'v/r', lastAt: '2026-12-06T10:00:00Z' }); renderSignalsTable(); out.last = note();
+      state.sigSlots.fib[0] = { at: '2026-12-06T11:00:00Z', cfg: { sigTgt: '2R' } }; renderSignalsTable(); out.newer = note();
+      state.sync.lastAt = '2026-12-06T12:00:00Z'; renderSignalsTable(); out.synced = note();
+      state.sigSlots = keep.slots; state.ui.sigSlotOn = keep.on; state.sync = keep.sync; renderSignalsTable();
+      return out;
+    });
+    check(/Slot 1 is empty.*Trendline tab has slot 1 saved$/.test(where.other) && /synced 6 Dec/.test(where.last) && /not synced yet$/.test(where.newer) && !/not synced|Trendline tab/.test(where.synced), 'slot sync line: ' + JSON.stringify(where));
     // Kept on the device: back after a reload (read before the slot code's constants).
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
