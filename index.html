@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.230">
+  <meta name="app-version" content="2026-12-06.232">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18589,7 +18589,8 @@
         ["trendGap", "Trail stop behind", "R"], ["trendShAt", "SL shift at", "+R", "0 = no shift"], ["trendShTo", "SL shift to", "+R"]] }
     ];
     const BOT_LABEL = {};
-    BOT_FIELDS.forEach(g => g.f.forEach(f => { BOT_LABEL[f[0]] = (g.k === "fib" ? "Fib " : g.k === "trend" ? "With trend " : g.k === "tl" && f[0] !== "brSl" && f[0] !== "slGap" ? "TL " : "") + f[1].charAt(0).toLowerCase() + f[1].slice(1); }));
+    BOT_FIELDS.forEach(g => g.f.forEach(f => { const pre = g.k === "fib" ? "Fib " : g.k === "trend" ? "With trend " : g.k === "tl" && f[0] !== "brSl" && f[0] !== "slGap" ? "TL " : "";
+      BOT_LABEL[f[0]] = pre && /^[A-Z][a-z]/.test(f[1]) ? pre + f[1].charAt(0).toLowerCase() + f[1].slice(1) : pre + f[1]; }));
     // Why a value cannot go to the bot, or "" (coindcx_live.setting_value).
     function botSetErr(k, v) {
       if (BOT_BOOLS.indexOf(k) !== -1) return typeof v === "boolean" ? "" : "on or off";
@@ -18825,7 +18826,7 @@
       else if (!savedAt) status = 'No settings from the journal: the bot runs on its own config.';
       else status = 'Your settings saved ' + esc(new Date(savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ': ' + (took ? '<span class="text-emerald-400">the bot runs with them</span>' : l && l.config ? '<span class="text-amber-300">waiting for the bot to read them (every ~2 minutes)</span>' : 'the bot reads them once its new version runs');
       if (took && st.bad.length) status += '<div class="text-rose-300">Not used by the bot: ' + esc(st.bad.join('; ')) + '</div>';
-      h += '<p id="botSetStatus" class="text-[11px] text-slate-300 leading-relaxed border-t border-terminal-border pt-2">' + status + '</p>';
+      h += '<div id="botSetStatus" class="text-[11px] text-slate-300 leading-relaxed border-t border-terminal-border pt-2">' + status + '</div>';
       // 3. The form
       const inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24';
       h += '<div id="botSetForm" class="space-y-3">';
@@ -19529,6 +19530,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.232', pr: 145, title: 'Settings: Auto trade, the live bot\'s settings', pts: ['New Settings → Auto trade: what the live bot trades with now (risk a trade in USDT and ₹, typical position and margin, open trades, kill switch, each setup\'s rules), read from the bot\'s own report', 'Change risk, leverage, SL, exits, setups on / off and Save to bot: checked against the bot\'s limits, it uses them from its next tick for new trades; open trades keep theirs. Not saved yet = the Auto trade backtest plays them first', 'Restart kill switch: the 5 Dec trades closed outside the bot were booked as full losses and stopped it; the bot now books them at their real price'] },
       { v: '2026-12-06.230', pr: 143, title: 'Demo vs you: exit times', pts: ['Under You: the date and time you closed the trade. Under Plan: when the plan hit its TP or SL (IST), so you see when you went off the plan', 'Past the first day the candles are 15m / 4h: that time starts with ~ (hover for the candle\'s span)', 'A CoinDCX report trade\'s line now shows when it opened, not when it closed'] },
       { v: '2026-12-06.229', pr: 142, title: 'Demo account: short, clean cards', pts: ['As they happen, Real orders, Fees and Withdrawals are now short cards: the key number on top, a few rows, the rules folded under Details (as points)', 'What changed the result sits inside Real orders, and its Skipped line now counts every reason (no free margin too)', 'Side by side on iPad; Too few to tell says it in fewer words'] },
       { v: '2026-12-06.228', pr: 141, title: 'Weekly check: saved slots are safe', pts: ['A saved slot 1 / 2 / 3 with a broken value (synced from another device or a hand-edited backup) could break the Signals tab for good: bad values are now left out, and a tab already broken comes back on reload', 'Weekly audit of every tab online and offline with bad inputs: no other bugs found'] },
