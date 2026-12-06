@@ -13582,14 +13582,15 @@
     }
     // Demo account notes (v.229, lakky: "make these things shorter and cleaner"): a title with its key number on one
     // line, a few label / value rows under it, the rest as points folded under Details. demoHow keeps a Details open across
-    // redraws (any setting redraws the results), per note: time, real, fee, wd.
+    // redraws (any setting redraws the results), per note: time, real, fee, wd. It is set on the tap itself: the toggle
+    // event comes a task later, and a redraw in between (Exit at prices landing) drew it shut again.
     const demoHow = {};
     const DEMO_NOTE_TONES = { ok: ['border-emerald-500/40 bg-emerald-500/5', 'text-emerald-400'], info: ['border-sky-500/40 bg-sky-500/5', 'text-sky-300'], warn: ['border-amber-500/40 bg-amber-500/5', 'text-amber-300'] };
     function demoNote(id, key, tone, title, head, body, how, extra) {
       const T = DEMO_NOTE_TONES[tone] || DEMO_NOTE_TONES.ok, pts = (how || []).filter(Boolean);
       return '<div id="' + id + '" class="demo-note rounded-lg border ' + T[0] + '"><div class="dn-head"><b class="' + T[1] + '">' + title + '</b>' + (head ? '<span class="dn-key">' + head + '</span>' : '') + '</div>'
         + body
-        + (pts.length ? '<details class="dn-how" data-how="' + key + '"' + (demoHow[key] ? ' open' : '') + ' ontoggle="demoHow[\'' + key + '\'] = this.open"><summary>Details</summary><ul class="dn-howtxt">' + pts.map(x => '<li>' + x + '</li>').join('') + '</ul>' + (extra || '') + '</details>' : '')
+        + (pts.length ? '<details class="dn-how" data-how="' + key + '"' + (demoHow[key] ? ' open' : '') + ' ontoggle="demoHow[\'' + key + '\'] = this.open"><summary onclick="demoHow[\'' + key + '\'] = !this.parentElement.open">Details</summary><ul class="dn-howtxt">' + pts.map(x => '<li>' + x + '</li>').join('') + '</ul>' + (extra || '') + '</details>' : '')
         + '</div>';
     }
     // label and sub are HTML (escaped by the caller); attrs goes on the row as is.

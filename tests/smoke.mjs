@@ -2968,7 +2968,9 @@ async function demoAccountRun(seed) {
     // v.229: the key numbers show; the rates are folded under Details until tapped, and stay open across redraws.
     check(t.includes('Fees on · Delta ' + usd(lm.f) + ' paid') && t.includes('Rate (limit in, market out) 0.0826%') && !t.includes('maker in'), 'fee note: broker, paid and rate, the legs folded: ' + t.slice(0, 900));
     check(t.includes('Per trade (7 trades) about ' + usd(lm.f / 7)) && t.includes('Without fees ' + usd(none.b)) && t.includes('Final balance ' + usd(lm.b)) && t.includes('after fees'), 'fees paid ' + usd(lm.f) + ', without ' + usd(none.b) + ': ' + t.slice(0, 900));
-    await page.click('#sigDemoFeeLine summary');
+    // The tap and a redraw in the same moment (Exit at prices landing): it must stay open, so the state is set on the
+    // tap itself, not on the toggle event a task later (CI caught this: the redraw drew it shut).
+    await page.evaluate(() => { document.querySelector('#sigDemoFeeLine summary').click(); renderSigDemoNow(); });
     t = await text();
     check(t.includes('Limit in, market out: 0.02% maker in + 0.05% taker out + 18% GST = 0.0826% of each position') && await page.evaluate(() => demoHow.fee === true), 'Details opens the fee legs: ' + t.slice(0, 900));
     const feeCol = await page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.children[8].innerText.trim()));
