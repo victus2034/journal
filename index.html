@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.236">
+  <meta name="app-version" content="2026-12-06.237">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -5369,7 +5369,8 @@
       const bestZ = played.reduce((b, z) => !b || z.d.money > b.d.money ? z : b, null), worstZ = played.reduce((b, z) => !b || z.d.money < b.d.money ? z : b, null);
       strip.innerHTML = [
         { label: "Replayed", val: String(n), sub: `of ${rows.length} trade${rows.length === 1 ? "" : "s"}` + (note.n.open ? ` · ${note.n.open} open` : "") + (note.n.nostop ? ` · ${note.n.nostop} no stop` : ""), color: "text-slate-200", id: "demo-n", tip: note.text + (note.tip ? ". " + note.tip : "") },
-        { label: "Demo net P&L", val: n ? sm(P.tot) : "—", sub: n ? `you ${signedMoney(Y.tot, cur)} on these` : "no trade replayed yet", color: pos(P.tot), id: "net" },
+        // None closed yet (lakky, 6 Dec: 8 bot shorts at 1.5R "not showing data"): say why, not "no trade replayed".
+        { label: "Demo net P&L", val: n ? sm(P.tot) : "—", sub: n ? `you ${signedMoney(Y.tot, cur)} on these` : note.n.open ? `${note.n.open} open: none at ${tg.k} or its SL yet` : "no trade replayed yet", color: pos(P.tot), id: "net", tip: !n && note.n.open ? "Each trade is replayed from its entry on Delta's candles: none has reached " + tg.k + " or its stop yet, so none has a result. Pick My exit to see them as you closed them." : "" },
         { label: "Plan vs you", val: n ? sm(diff) : "—", sub: n ? (diff >= 0 ? "what your exits cost" : "your exits made more") : "", color: !n ? "text-slate-200" : diff > 0 ? "text-rose-400" : "text-emerald-400", id: "diff", tip: "The demo's P&L minus yours on the same trades. Above zero: your exits cost that much against the plan. " + better + " trades did better on the plan, " + worse + " did better your way." },
         { label: "Win rate", val: n ? pct(P.win) : "—", sub: n ? `you ${pct(Y.win)} · ${P.wins}W / ${P.losses}L` : "", color: n && P.win >= 50 ? "text-emerald-400" : "text-amber-400", id: "win" },
         { label: "Average R", val: n ? rfmt(avg(pr)) : "—", sub: n ? `you ${rfmt(avg(yr))} · total ${rfmt(sum(pr))}` : "", color: n ? pos(avg(pr)) : "text-slate-200", id: "avgr" },
@@ -6985,12 +6986,32 @@
         const gap = priceGap(p.trade.entry, signalEntry(p.signal)), cur = pair[p.trade.id];
         if (!cur || gap < cur.gap) pair[p.trade.id] = { kind, sig: p.signal, gap };
       }));
-      const idx = setupAlertIndex(), out = {};
+      const idx = setupAlertIndex(), out = {}, bot = botOrders().length ? botMatches() : {};
       signalTrades().forEach(t => {
-        const p = pair[t.id], c = classifyTrade(t, idx) || (p ? pairClass(p.kind, p.sig) : null);
+        const o = bot[t.id], p = pair[t.id];
+        // A trade the live bot placed is its own order's alert (lakky, 6 Dec: "it traded on 4h and 1d"): every bot order
+        // is a 1D alert, but XMR / SOL / ENA / UNI went to the 4H break sent the same minute, its price a bit closer.
+        const c = (o ? botAlertClass(t, o, idx) : null) || classifyTrade(t, idx) || (p ? pairClass(p.kind, p.sig) : null);
         if (c) out[t.id] = c;
       });
       return out;
+    }
+    // The alert behind bot order o (its id is the alert's key: "tlbreak|SOLUSD|1d|...@sent"), placed like classifyTrade
+    // does; else the trade's best fit among alerts of the order's own timeframe; null when neither is loaded.
+    function botAlertClass(t, o, idx) {
+      const id = String(o.id || ""), tf = (id.split("|")[2] || "").toUpperCase().replace(/^1M$/, "1MO");
+      if (!tf) return null;
+      const lists = Object.keys(idx).filter(k => symbolsAgree(t.symbol, k)).map(k => idx[k]), all = [].concat(...lists);
+      const own = all.filter(x => String(x.g.key || "") === id);
+      const sub = own.length ? own : all.filter(x => String(x.g.timeframe || "").toUpperCase() === tf);
+      if (!sub.length) return null;
+      // t is signalTrades()' copy: a report trade carries its prices (px) on top.
+      const c = classifyTrade(t, { [normSym(t.symbol)]: sub });
+      if (c) return c;
+      // Its own alert, though the fill sits off the line / level the rules place: the alert's own setup.
+      if (!own.length) return null;
+      const g = own[0].g;
+      return g.kind === "fib" ? { kind: "fib", rule: o.lvl || null, sig: g } : isTlBreak(g) || /^tlbreak\|/.test(id) ? { kind: "trendline", rule: g.side === "short" ? "SP BROKEN" : "RT BROKEN", sig: g } : pairClass("trendline", g);
     }
     // A journal trade with no stop of its own takes its alert's stop (once: a stop it
     // already has, yours or an alert's, is never replaced).
@@ -8593,12 +8614,15 @@
         // as old as its oldest stale part (amber); with none stale, the newest read (green).
         // CoinDCX dates its wallet by when it last changed, so a working import also counts its last update.
         const ms = v => typeof v === "number" ? v : Date.parse(v) || 0;
-        const reads = (deltaIn ? [{ t: ms(liveDeltaBalance.at), stale: !fresh }] : [])
-          .concat(wallets.map(w => ({ t: w.old ? ms(w.at) : Math.max(ms(w.at), ms(w.seen), cdxReadAt()), stale: w.old }))).filter(x => x.t > 0);
+        const reads = (deltaIn ? [{ t: ms(liveDeltaBalance.at), stale: !fresh, who: "Delta" }] : [])
+          .concat(wallets.map(w => ({ t: w.old ? ms(w.at) : Math.max(ms(w.at), ms(w.seen), cdxReadAt()), stale: w.old, who: "CoinDCX" }))).filter(x => x.t > 0);
         const staleReads = reads.filter(x => x.stale), asOf = staleReads.length ? Math.min(...staleReads.map(x => x.t)) : reads.length ? Math.max(...reads.map(x => x.t)) : 0;
         // An amber tag never shows a fresh part's time: no date on the stale part keeps the words.
         const when = asOf && (ok || staleReads.length) ? balTimeText(asOf) : "";
-        tag.innerText = when || (ok ? 'WALLET' : 'LAST KNOWN');
+        // With several wallets in view, an old one is named (lakky, 6 Dec, All accounts: "25 Nov, 6:15 PM" was Delta's
+        // last read, its import refused since then, beside a CoinDCX wallet read today).
+        const oldOne = staleReads.length && reads.length > 1 ? staleReads.find(x => x.t === asOf) : null;
+        tag.innerText = when ? (oldOne ? oldOne.who + " " : "") + when : (ok ? 'WALLET' : 'LAST KNOWN');
         tag.className = 'text-[9px] font-bold px-1 py-0.5 rounded border align-middle '
           + (ok ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/40');
         const since = deltaIn ? "Delta " + liveDeltaBalance.field + ", " + deltaFetchedText() : "";
@@ -15919,7 +15943,7 @@
     const MKT_REL_LABEL = { wtr: "With trend", atr: "Against trend" };
     function mktFilterLabel(k) { return MKT_LABEL[k] || MKT_REL_LABEL[k] || ""; }
     // "wtr" / "atr" for a long / short on a day of this bias; null on a sideways day or with no BTC data.
-    function mktDayRel(bias, side) { return bias === "bull" || bias === "bear" ? ((bias === "bull") === (side !== "short") ? "wtr" : "atr") : null; }
+    function mktDayRel(bias, side) { return (bias === "bull" || bias === "bear") && (side === "long" || side === "short") ? ((bias === "bull") === (side !== "short") ? "wtr" : "atr") : null; }
     function mktDayPass(mf, bias, side) { return mf === "wtr" || mf === "atr" ? mktDayRel(bias, side) === mf : bias === mf; }
     // The BTC day setting in words: "BTC bullish days" / "with the BTC day trend" (mktOnTxt: "on BTC bullish days").
     function mktDaysTxt(k) { k = k || mktFilter(); return MKT_LABEL[k] ? "BTC " + MKT_LABEL[k].toLowerCase() + " days" : k === "wtr" ? "with the BTC day trend" : k === "atr" ? "against the BTC day trend" : ""; }
@@ -15946,7 +15970,7 @@
         const b = mktBiasOn(pr.signal.date, pr.signal.time), rel = mktDayRel(b, pr.signal.side === "short" ? "short" : "long"), p = pctOfR(o.r, slPct(pr.signal));
         [by[b || "none"]].concat(rel ? [by[rel]] : []).forEach(g => { g.sr.push(o.r); if (p != null) g.sp.push(p); });
       });
-      trades.forEach(t => { const b = mktBiasOfTrade(t), rel = mktDayRel(b, t.direction || (t.orig || t).direction), v = derive(t).pnl || 0; by[b || "none"].tr.push(v); if (rel) by[rel].tr.push(v); });
+      trades.forEach(t => { const b = mktBiasOfTrade(t), rel = mktDayRel(b, tradeSide(t)), v = derive(t).pnl || 0; by[b || "none"].tr.push(v); if (rel) by[rel].tr.push(v); });
       // The same, by where BTC was at the entry (the BTC move row).
       const byMv = {}; ["with", "against", "flat", "none"].forEach(k => { byMv[k] = { sr: [], tr: [], sp: [] }; });
       if (mvCache().c.length) {
@@ -16078,11 +16102,12 @@
       const m = mvAt(ms);
       if (!m) return null;
       if (m.bias === "side") return "flat";
+      if (side !== "long" && side !== "short") return null;
       return (m.bias === "bull") === (side !== "short") ? "with" : "against";
     }
     function mvOfSig(sig) { return mvRel(tgtAlertMs(sig), sig.side === "short" ? "short" : "long"); }
     // A trade by when it opened (a broker-report trade's own date is its close).
-    function mvOfTrade(t) { const o = t.orig || t; return mvRel(istMs(o.openDate || o.date, String(o.openTime || o.time || "").slice(0, 5)), t.direction || o.direction); }
+    function mvOfTrade(t) { const o = t.orig || t; return mvRel(istMs(o.openDate || o.date, String(o.openTime || o.time || "").slice(0, 5)), tradeSide(t)); }
     function mvFilter() { return ["with", "against", "flat"].indexOf(state.ui.mvFilter) !== -1 ? state.ui.mvFilter : ""; }
     // Both BTC rows at once: the BTC day (trend going in) and the BTC move at entry. They are crypto filters: BTC
     // says nothing about Indian stocks (real alerts since 1 Sep: with the BTC day trend -0.47R a trade, against
@@ -16099,7 +16124,7 @@
       if (!mf && !mv) return true;
       if (isNseSig(anSigOf(t))) return false;
       const o = t.orig || t;
-      return (!mf || mktDayPass(mf, mktBiasOfTrade(t), t.direction || o.direction)) && (!mv || mvOfTrade(t) === mv);
+      return (!mf || mktDayPass(mf, mktBiasOfTrade(t), tradeSide(t))) && (!mv || mvOfTrade(t) === mv);
     }
     function mktFiltersOn() { return !!(mktFilter() || mvFilter()); }
     function mvHint() { return mvFilter() ? MV_LABEL[mvFilter()] + " at entry" : ""; }
@@ -16121,7 +16146,7 @@
       const mf = mktFilter(), mv = mvFilter(), day = { all: 0, bull: 0, bear: 0, side: 0, wtr: 0, atr: 0, none: 0, nse: 0 }, move = { all: 0, with: 0, against: 0, flat: 0, none: 0, nse: 0 };
       // An Indian alert or trade counts under All only: every BTC option leaves it out.
       const nseOf = it => isNseSig(tradeMode ? anSigOf(it) : sigOf(it));
-      const sideOf = it => tradeMode ? (it.direction || (it.orig || it).direction) : (sigOf(it).side === "short" ? "short" : "long");
+      const sideOf = it => tradeMode ? tradeSide(it) : (sigOf(it).side === "short" ? "short" : "long");
       const dayOf = it => (tradeMode ? mktBiasOfTrade(it) : mktBiasOn(sigOf(it).date, sigOf(it).time)) || "none";
       const mvOf = it => (tradeMode ? mvOfTrade(it) : mvOfSig(sigOf(it))) || "none";
       const mvOn = mvCache().c.length > 0;
@@ -19772,6 +19797,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.237', pr: 149, title: 'Auto trades: their own 1D alert; BTC rows read report shorts', pts: ['A trade the live bot placed is filed under the alert it traded (always 1D): XMR, SOL, ENA and UNI had been put under the 4H break sent the same minute', 'BTC day / BTC move read a CoinDCX report trade\'s real side: shorts counted as longs (Against trend on a bearish day)', 'Demo with every trade still open says so (none at the target or SL yet); with several wallets the header names an old one (Delta 25 Nov, …)'] },
       { v: '2026-12-06.236', pr: 148, title: 'Auto trade: online light; CoinDCX balance date', pts: ['Settings → Auto trade and Signals → Auto trade show whether the bot is running now (green Online, amber Starting, red Offline / Off), read from its GitHub run', 'Under it: the last alert the bot saw and what it did with it (traded, or why it was skipped), and how many alerts in 24h it traded', 'The CoinDCX balance in the header is dated by the hourly import\'s last good read (it showed when the wallet last changed)'] },
       { v: '2026-12-06.235', pr: 147, title: 'Auto trade: each strategy its own card, risk and results; ₹ / $', pts: ['Settings → Auto trade has a card per strategy (TL breaks, 1D fib, TL with BTC trend): on / off, its own risk a trade, what a trade uses, its SL and exits, and its results from the bot\'s trades', 'Every amount on the card and in the Auto trade tab follows the ₹ / $ switch (₹ at the CoinDCX rate); risk is typed in the currency shown', 'Realized now comes from the exchange\'s own fills (the bot re-books past trades: -$23.77 was closes booked at the stop)'] },
       { v: '2026-12-06.234', pr: 145, title: 'Small fixes from an outside check', pts: ['Profit factor on the Dashboard shows — with no trades (it said 0.00 · losses outweigh); Analysis\'s equity curve, By pair and By day say "No closed trades here" instead of empty boxes', 'The light / dark button is a drawn sun and moon (the thin ☾ was hard to see in light mode); the luck legend in Edge & breakdowns shows once, not twice', 'A short last row of number cards (Worst week / Worst month) now fills the row; Backtest report subtitles wrap instead of ending in …; clearer Money in / out wording'] },
