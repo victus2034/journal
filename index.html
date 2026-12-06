@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.232">
+  <meta name="app-version" content="2026-12-06.233">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -520,7 +520,7 @@
       :is(button,summary,select).py-0\.5,:is(button,summary).py-1,:is(button,summary).py-1\.5{min-height:32px}
       :is(button,summary).py-1,:is(button,summary).py-1\.5{min-width:2rem}
       #goalChips button,#wnBox .wn-head button{min-height:32px}
-      #inspChecklist button,#reviewQueuePanel button.flex{min-height:32px;align-items:center}
+      #inspChecklist button,#aiTrades button.flex{min-height:32px;align-items:center}
       summary.cursor-pointer{padding-top:.35rem;padding-bottom:.35rem}
       .dn-how>summary{min-height:32px;padding:.45rem .25rem .2rem 0;display:flex;align-items:center}
       .dn-how>summary::before{margin-right:.25rem}
@@ -1652,16 +1652,14 @@
         <div class="bg-terminal-card border border-terminal-border rounded-xl p-4" id="mktCalAnalysis"></div>
       </section>
 
-      <!-- Trades from the last 30 days still to review, every book -->
-      <section data-ansec="review" class="hidden bg-terminal-card border border-terminal-border rounded-xl p-4 text-xs" id="reviewQueuePanel"></section>
-
       <section data-ansec="ai" class="space-y-4 hidden">
-        <!-- AI review: the period's trades from every book, sent to Gemini with the key saved on this device -->
+        <!-- AI review: the period's trades from every book, sent to Gemini with the key saved on this device.
+             It replaced the hand Review tab (lakky, 2026-12-06): the bot places nearly every trade, so Gemini marks each one. -->
         <div id="aiReviewCard" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-white uppercase tracking-wider">AI Trade Review</h3>
-            <p class="text-slate-400 text-[11px] mt-0.5">Gemini checks every trade (CoinDCX too), the price around it, your trailing SL and your VAS alerts, then gives short, direct feedback.</p>
+            <p class="text-slate-400 text-[11px] mt-0.5">Gemini checks every trade and the price around it, judges bot (Auto) trades by the bot's own rules, and marks each one right or wrong.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="aiRunBtn" onclick="runAiReview()" class="px-3 py-1.5 bg-amber-500 text-black font-bold rounded hover:bg-amber-400">Review my trades</button>
@@ -1676,6 +1674,8 @@
         <div id="aiStatus" class="text-[11px] text-slate-400"></div>
         <div id="aiResult"></div>
       </div>
+        <!-- Each trade of the period with Gemini's mark: right / wrong / mixed, or not checked yet -->
+        <div id="aiTrades" class="bg-terminal-card border border-terminal-border rounded-xl p-4 text-xs"></div>
       </section>
       </div>
 
@@ -1742,7 +1742,7 @@
       </section>
 
       <section data-setsec="bot" class="space-y-4 hidden">
-        <!-- The live auto trade bot: what it trades with now, and your settings for it (v.232). -->
+        <!-- The live auto trade bot: what it trades with now, and your settings for it (v.233). -->
         <div id="botSetCard" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs"></div>
       </section>
 
@@ -1975,6 +1975,9 @@
             <span id="inspFees" class="text-slate-400 font-bold">$0.08</span>
           </div>
         </div>
+
+        <!-- Gemini's mark from Analysis → AI review, when it has one -->
+        <div id="inspAi" class="hidden p-3 rounded-lg bg-[#070A11] border border-terminal-border text-[11px] space-y-1"></div>
 
         <div>
           <span class="text-slate-400 block text-[10px] mb-1 font-semibold uppercase tracking-wider">Trader Reflection Notes</span>
@@ -2380,7 +2383,7 @@
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
       if (s.ui.anBy !== undefined && s.ui.anBy !== "auto" && s.ui.anBy !== "manual") delete s.ui.anBy;
-      // The bot's report (what it runs with), your settings file as read, and changes not saved yet (v.232).
+      // The bot's report (what it runs with), your settings file as read, and changes not saved yet (v.233).
       if (s.ui.botLive !== undefined) { const bl = cleanBotLive(s.ui.botLive); if (bl) s.ui.botLive = bl; else delete s.ui.botLive; }
       if (s.ui.botSaved !== undefined) { const bs = cleanBotSaved(s.ui.botSaved); if (bs) s.ui.botSaved = bs; else delete s.ui.botSaved; }
       if (s.ui.botDraft !== undefined) { const bd = cleanBotDraft(s.ui.botDraft); if (bd) s.ui.botDraft = bd; else delete s.ui.botDraft; }
@@ -5505,6 +5508,9 @@
     const AI_MODEL_DEFAULT = "gemini-2.5-flash", AI_MODEL_FALLBACK = "gemini-flash-latest";
     const AI_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
     const AI_MAX_TRADES = 400;
+    // Gemini marks each trade right / wrong / mixed (the latest AI_MARK_MAX of a review). The marks are kept on
+    // this device by trade id, like the last review, and each new review of a trade replaces its mark.
+    const AI_MARKS = "tapeAndTarget.aiMarks", AI_MARK_MAX = 150, AI_MARKS_KEEP = 3000;
     const AI_PERIODS = [{ k: "tm", label: "This month" }, { k: "lm", label: "Last month" }, { k: "7d", label: "7 days" }, { k: "30d", label: "30 days" }];
     let aiBusy = false;
     function aiCfg() {
@@ -5647,6 +5653,18 @@
         const w = mine.filter(x => x.t.pnl > 0).length, net = sum(mine.map(x => x.t.pnl || 0)), fees = sum(mine.map(x => x.t.fees || 0));
         L.push(`- ${a.name} (${a.currency}${a.reportBroker ? ", from " + a.reportBroker + " broker data" : ""}): ${mine.length} trades, ${w} wins, net ${aiNum(net)}, fees ${aiNum(fees)}, balance now ${aiNum(bookBalance(a))}. Limits: max risk ${a.maxRiskPct || 1}% a trade, biggest position ${a.maxNotionalX || 3}x balance, daily loss limit ${a.dailyLossLimit || "none"}, max trades a day ${a.maxTradesPerDay || "none"}.`);
       });
+      // ---- who placed them: the live bot (AUTO) or the trader (MANUAL), and the bot's rules ----
+      const nAuto = rows.filter(x => tradeBy(x.t) === "auto").length;
+      L.push("", `WHO PLACED THEM: ${nAuto} of ${rows.length} trades were placed by the trader's live bot (placed_by AUTO), ${rows.length - nAuto} by hand (MANUAL).`);
+      if (nAuto) {
+        try {
+          const bs = botSetups(), c = bs.c;
+          L.push("BOT RULES (the live bot trades the scanner's 1D crypto alerts on Delta / CoinDCX by these rules; judge AUTO trades against them):");
+          bs.S.filter(x => x.on).forEach(x => L.push(`- ${x.label}: ${x.what}. ${x.chips.join(", ")}.`));
+          L.push(`- Account: one trade per coin; ${c.killR ? "no new trade while the closed trades sit " + c.killR + "R or more under their best point" : "no kill switch"}; an order not filled in ${c.fillDays} days is cancelled.`);
+          L.push("bot_* columns come from the bot's own order log: setup, the alert's entry, the bot's fill, its stop, why it closed, and its own R (fees in).");
+        } catch (e) { L.push("BOT RULES: could not be read on this device."); }
+      }
       const pb = state.playbook || [];
       if (pb.length) { L.push("", "PLAYBOOK (setups and their rules / levels):"); pb.forEach(p => L.push(`- ${aiTxt(p.name, 60)}: ${(p.rules || []).map(r => aiTxt(r, 80)).join("; ") || "no rules"}`)); }
       const group = (title, keyOf) => {
@@ -5722,14 +5740,18 @@
         by("BY SCANNER OUTCOME", pr => pr.signal.outcome ? pr.kd + " " + aiTxt(pr.signal.outcome, 30) : null);
         by("BY ALERT HOUR (IST)", pr => pr.signal.time ? pr.signal.time.slice(0, 2) + ":00" : null);
       } else L.push("", "VAS ALERTS: none loaded on this device for the period, so the alerts can't be judged.");
-      L.push("", "TRADES (in order of closing; a trade can open in an earlier period). Columns: entry_date|entry_time|book|symbol|side|entry|exit|qty|position_x_balance|balance_before|pnl|pnl_inr|fees|R|risk_pct|stop|held_min|setup|levels|confidence|good_tags|mistake_tags|rules_kept|flags|prev_trade|stop_handling|vas_alert|alert_R|your_R|mfe_pct|mae_pct|mfe_units|kept_pct|peak_to_exit_min|after_1h_best|after_1h_worst|after_4h_best|after_4h_worst|price_labels|notes");
+      // The latest AI_MARK_MAX trades carry a number n for Gemini to mark; older lines (n = -) are context only.
+      const markFrom = Math.max(0, use.length - AI_MARK_MAX), ids = use.slice(markFrom).map(x => x.t.id);
+      L.push("", "TRADES (in order of closing; a trade can open in an earlier period). Columns: n|entry_date|entry_time|book|symbol|side|placed_by|bot_setup|bot_alert_entry|bot_fill|bot_sl|bot_exit|bot_R|entry|exit|qty|position_x_balance|balance_before|pnl|pnl_inr|fees|R|risk_pct|stop|held_min|setup|levels|confidence|good_tags|mistake_tags|rules_kept|flags|prev_trade|stop_handling|vas_alert|alert_R|your_R|mfe_pct|mae_pct|mfe_units|kept_pct|peak_to_exit_min|after_1h_best|after_1h_worst|after_4h_best|after_4h_worst|price_labels|notes");
       const prevOf = {}, lastIn = {};
       rows.forEach(x => { const b = x.t.accountId, d = dayOf(x.t), l = lastIn[b]; prevOf[x.t.id] = l && l.d === d ? (l.p > 0 ? "after win" : "after loss") : "first of day"; lastIn[b] = { d, p: x.t.pnl }; });
-      use.forEach(x => {
+      use.forEach((x, i) => {
         const t = x.t, a = x.a, px = t.rep ? (t.px || {}) : t;
-        const rk = (t.rules || []).filter(Boolean).length;
+        const rk = (t.rules || []).filter(Boolean).length, bo = tradeBy(t) === "auto" ? aiBotOrder(t) : null;
         L.push([
+          i >= markFrom ? i - markFrom + 1 : "-",
           t.rep ? (t.openDate || t.date) : t.date, t.rep ? (t.openTime || "") : (t.time || ""), aiTxt(a && a.name, 30), aiTxt(t.symbol, 20), tradeSide(t) || "?",
+          tradeBy(t) === "auto" ? "AUTO" : "MANUAL", bo ? aiBotSetup(bo) : "", bo ? aiNum(bo.plan, 6) : "", bo ? aiNum(bo.price, 6) : "", bo ? aiNum(bo.sl, 6) : "", bo ? aiTxt(bo.why, 30) : "", bo ? aiNum(bo.r) : "",
           aiNum(px.entry, 6), aiNum(px.exit, 6), aiNum(px.qty, 6), aiNum(x.xBal), aiNum(x.before), aiNum(t.pnl), aiNum(inr(x)), aiNum(t.fees),
           aiNum(x.r), aiNum(x.riskPct), x.stopSrc || "none", aiNum(heldMins(t), 0), aiTxt(t.setup, 40) + (t.setupAuto ? " (auto)" : ""),
           aiLevels(t).join("+") + (t.playAuto && aiLevels(t).length ? " (auto)" : ""), t.confidence || "", (t.tagsPositives || []).join("+"), (t.tagsMistakes || []).join("+"),
@@ -5741,7 +5763,15 @@
           aiTxt(t.notes, 160)
         ].join("|"));
       });
-      return { text: L.join("\n"), n: rows.length, sent: use.length, from, to, label, k, priced: seen.length, alerts: vas.length };
+      return { text: L.join("\n"), n: rows.length, sent: use.length, from, to, label, k, priced: seen.length, alerts: vas.length, ids, auto: nAuto };
+    }
+    // The live bot's order behind a trade (from its order log), or null.
+    function aiBotOrder(t) { try { return botMatches()[(t.orig || t).id] || null; } catch (e) { return null; } }
+    // Which of the bot's setups an order was: "TL break", "TL with BTC trend (touch)", "fib L2" …
+    function aiBotSetup(o) {
+      if (o.kind === "FIB") return "fib" + (o.lvl ? " " + o.lvl : "");
+      if (o.setup === "trend") return "TL with BTC trend (" + (o.kind === "TL BR" ? "break" : "touch") + ")";
+      return o.kind === "TL BR" ? "TL break" : o.kind === "TL" ? "TL touch" : "?";
     }
     // The playbook boxes ticked on a trade (lakky ticks the fib level here), plus
     // a level field if the trade has one.
@@ -5765,23 +5795,28 @@
       ["level", "fibLevel"].forEach(f => { if (t[f] != null && t[f] !== "" && out.indexOf(String(t[f])) === -1) out.push(aiTxt(t[f], 40)); });
       return out;
     }
-    const AI_SYSTEM = "You are a blunt, practical trading coach for one crypto futures trader (Delta, CoinDCX). The trader gets alerts from their own scanner, VAS (fib, trendline and zone alerts), checks the chart on TradingView, and trades the ones that look right. "
+    // Nearly every trade is the live bot's now (lakky, 2026-12-06: "i do not trade and its auto trades"), so AUTO
+    // trades are judged by the bot's rules, not the trader's discipline, and every trade gets a mark.
+    const AI_SYSTEM = "You are a blunt, practical trading coach for one crypto futures trader (Delta, CoinDCX). Most trades are placed by the trader's own live bot (placed_by AUTO), which trades the alerts of their scanner, VAS, by the fixed rules under BOT RULES. The rest (MANUAL) the trader placed by hand after checking the chart on TradingView. "
+      + "Judge AUTO trades against the bot's rules and the price, never the trader's discipline: was it a setup the rules should take, did the fill, stop and exit follow the rules (bot_* columns), did fees or slippage hurt, and would the rule have done better another way (price columns). Judge MANUAL trades on the trader's own choices. "
       + "Go through EVERY trade line and the VAS alert stats yourself; do not just repeat totals. Use only the data given, never invent numbers. "
       + "STYLE: direct and easy to scan. Each point is at most 12 words. Each proof is at most 15 words and carries the numbers or trade (symbol + date). No filler, no repeats, no long sentences. 2 to 4 items per list. "
       + "verdict: the main problem and the main strength, at most 2 short sentences. "
-      + "wrong: the habits that cost the most money, biggest first. "
+      + "wrong: what cost the most money, biggest first (a bot rule or a habit). "
       + "right: what works and must be kept. "
-      + "trailing: judge the trailing stop-loss logic. Does trailing protect wins or cut them early? Compare trailed vs not (kept % of best move, early exits, after-exit moves) and the trader's R vs the alert's own R on the same trades. Say when to start trailing and how tight, if the data shows it. "
-      + "vas: feedback to improve the VAS scanner. Which alert types, timeframes, sides, scores and hours win or lose; which alerts the trader skips that worked; whether the TradingView check adds value (taken vs skipped alert R); what to change or filter in VAS. "
-      + "setup: how to improve the entry setup (fib level, trendline type, side, hour, symbol). "
-      + "rules: 3 to 5 clear rules for the next period, each tied to the data. "
+      + "trailing: judge the exits: target, trailing stop and SL shift. Do they protect wins or cut them early? Use kept % of the best move, early exits, after-exit moves, and the trade's R vs the alert's own R. Say what to change, if the data shows it. "
+      + "vas: feedback to improve the VAS scanner. Which alert types, timeframes, sides, scores and hours win or lose; which skipped alerts worked; what to change or filter in VAS. "
+      + "setup: how to improve the setups the bot and the trader take (fib level, trendline type, side, BTC trend, hour, coin). "
+      + "rules: 3 to 5 clear changes for the next period (bot settings or the trader's own rules), each tied to the data. "
+      + "trades: one item for EVERY trade line that has a number n (skip lines with n = -). mark = right (a good trade by its rules: a loss counts as right when the setup was sound and the rules were kept), wrong (a bad trade: a poor setup, a rule broken, or the rule itself failed here) or mixed. right / wrong = what was right / wrong in it, at most 10 words each, with a number when there is one; empty when nothing. "
       + "If there is too little data for a section, give one item saying so.";
     const AI_ITEM = { type: "ARRAY", items: { type: "OBJECT", properties: { point: { type: "STRING" }, proof: { type: "STRING" } }, required: ["point", "proof"] } };
-    const AI_SECS = [["wrong", "What you do wrong", "text-rose-400"], ["right", "What works", "text-emerald-400"], ["trailing", "Trailing SL", "text-sky-300"], ["vas", "VAS alerts", "text-amber-300"], ["setup", "Setup", "text-slate-300"], ["rules", "Do this next", "text-amber-400"]];
+    const AI_SECS = [["wrong", "What went wrong", "text-rose-400"], ["right", "What went right", "text-emerald-400"], ["trailing", "Exits & trailing SL", "text-sky-300"], ["vas", "VAS alerts", "text-amber-300"], ["setup", "Setups", "text-slate-300"], ["rules", "Change next", "text-amber-400"]];
+    const AI_TRADE_ITEM = { type: "ARRAY", items: { type: "OBJECT", properties: { n: { type: "INTEGER" }, mark: { type: "STRING" }, right: { type: "STRING" }, wrong: { type: "STRING" } }, required: ["n", "mark", "right", "wrong"] } };
     const AI_SCHEMA = {
       type: "OBJECT",
-      properties: Object.assign({ verdict: { type: "STRING" } }, Object.fromEntries(AI_SECS.map(x => [x[0], AI_ITEM]))),
-      required: ["verdict"].concat(AI_SECS.map(x => x[0]))
+      properties: Object.assign({ verdict: { type: "STRING" } }, Object.fromEntries(AI_SECS.map(x => [x[0], AI_ITEM])), { trades: AI_TRADE_ITEM }),
+      required: ["verdict"].concat(AI_SECS.map(x => x[0]), ["trades"])
     };
     // Gemini answers 503 when a model is overloaded (often for a minute or two). Each
     // model is tried again after a short wait, then the next model takes over.
@@ -5875,8 +5910,38 @@
       const list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object").slice(0, 6).map(x => ({ point: aiTxt(x.point, 200), proof: aiTxt(x.proof, 300) })).filter(x => x.point);
       const out = { verdict: aiTxt(o.verdict, 500) };
       AI_SECS.forEach(x => { out[x[0]] = list(o[x[0]]); });
+      out.trades = (Array.isArray(o.trades) ? o.trades : []).filter(x => x && typeof x === "object")
+        .map(x => ({ n: Math.round(Number(x.n)), m: aiMarkOf(x.mark), ok: aiTxt(x.right, 160), bad: aiTxt(x.wrong, 160) })).filter(x => x.n > 0 && x.m);
       return out;
     }
+    // "right" / "wrong" / "mixed" from what Gemini wrote, or null.
+    function aiMarkOf(v) { const m = String(v || "").trim().toLowerCase().match(/^(right|wrong|mixed)\b/); return m ? m[1] : null; }
+    // ---- the marks, kept on this device by trade id ----
+    let aiMarksMemo = null;
+    function aiMarks() {
+      if (aiMarksMemo) return aiMarksMemo;
+      let v = null; try { v = JSON.parse(localStorage.getItem(AI_MARKS) || "null"); } catch (e) {}
+      const out = {};
+      if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach(id => { const x = v[id]; if (x && typeof x === "object" && aiMarkOf(x.m)) out[id] = { m: aiMarkOf(x.m), ok: aiTxt(x.ok, 160), bad: aiTxt(x.bad, 160), at: String(x.at || "") }; });
+      return (aiMarksMemo = out);
+    }
+    // Gemini's per-trade answer stored over the old marks; the oldest go past AI_MARKS_KEEP. Returns how many were marked.
+    function aiTakeMarks(list, ids, at) {
+      const map = Object.assign({}, aiMarks());
+      let n = 0;
+      (list || []).forEach(x => { const id = ids[x.n - 1]; if (!id) return; delete map[id]; map[id] = { m: x.m, ok: x.ok, bad: x.bad, at }; n++; });
+      const keys = Object.keys(map);
+      keys.slice(0, Math.max(0, keys.length - AI_MARKS_KEEP)).forEach(k => delete map[k]);
+      aiMarksMemo = map;
+      try { localStorage.setItem(AI_MARKS, JSON.stringify(map)); } catch (e) {}
+      return n;
+    }
+    // The AI period's trades (newest first) and those Gemini has not marked yet (the AI review tab's count).
+    function aiPeriodTrades() {
+      const { from, to } = aiRange(state.ui.aiPeriod || "tm");
+      return allTrades().filter(t => { const d = dayOf(t); return d >= from && d <= to; }).sort((a, b) => byWhen(b, a));
+    }
+    function aiUnmarked() { const m = aiMarks(); return aiPeriodTrades().filter(t => !m[t.id]); }
     async function runAiReview() {
       if (aiBusy) return;
       const cfg = aiCfg();
@@ -5894,7 +5959,7 @@
       aiStatus("Gemini is reading " + p.sent + " trades (price data for " + p.priced + ")… this can take up to a minute.");
       const body = {
         systemInstruction: { parts: [{ text: AI_SYSTEM }] },
-        contents: [{ role: "user", parts: [{ text: "Review my trading for this period. Look at every trade and alert yourself. Tell me what I do wrong and right, judge my trailing SL, give feedback to improve VAS and my setup, and give me rules. Keep it short.\n\n" + p.text }] }],
+        contents: [{ role: "user", parts: [{ text: "Review my trading for this period. Look at every trade and alert yourself, and mark every numbered trade right, wrong or mixed (bot trades by the bot's rules). Tell me what went wrong and right, judge the exits and trailing SL, give feedback to improve VAS and the setups, and give me changes. Keep it short.\n\n" + p.text }] }],
         generationConfig: { temperature: 0.4, responseMimeType: "application/json", responseSchema: AI_SCHEMA }
       };
       try {
@@ -5902,10 +5967,13 @@
         if (!res.ok) { aiStatus(aiErrText(res, model), true); return; }
         const out = aiParse(res.j);
         if (!out) { aiStatus("Gemini's answer could not be read. Try again.", true); return; }
-        const saved = Object.assign(out, { v: 2, at: new Date().toISOString(), k: p.k, label: p.label, from: p.from, to: p.to, n: p.n, priced: p.priced, alerts: p.alerts, model });
+        const at = new Date().toISOString(), marked = aiTakeMarks(out.trades, p.ids, at);
+        delete out.trades;
+        const saved = Object.assign(out, { v: 3, at, k: p.k, label: p.label, from: p.from, to: p.to, n: p.n, priced: p.priced, alerts: p.alerts, model, marked, auto: p.auto });
         try { localStorage.setItem(AI_LAST, JSON.stringify(saved)); } catch (e) {}
         aiStatus("");
         renderAiResult(saved);
+        try { renderAnalysis(); } catch (e) { renderAiTrades(); } // the marks, and the count on the AI review tab
       } catch (e) {
         aiStatus("The review stopped: " + String((e && e.message) || e).slice(0, 160), true);
       } finally {
@@ -5927,19 +5995,19 @@
       try { let total = 0; pxm = await aiPriceCheck(rows, (d, t) => { if (t) total = t; aiStatus("Reading the price around each trade… " + d + " of " + total); }); } catch (e) {}
       aiBusy = false; aiStatus("");
       const p = aiReviewPrompt(k, pxm, rows);
-      const text = AI_SYSTEM + "\nAnswer with short bullets under: Verdict, What you do wrong, What works, Trailing SL, VAS alerts, Setup, Do this next.\n\nReview my trading for this period. Look at every trade and alert yourself.\n\n" + p.text;
+      const text = AI_SYSTEM + "\nAnswer with short bullets under: Verdict, What went wrong, What went right, Exits & trailing SL, VAS alerts, Setups, Change next. Then Each trade: one line per numbered trade, n · right / wrong / mixed · what was right · what was wrong.\n\nReview my trading for this period. Look at every trade and alert yourself.\n\n" + p.text;
       (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast("Copied " + p.sent + " trades. Paste into the Gemini app.")).catch(() => toast("Could not copy"));
     }
     function renderAiResult(r) {
       const host = document.getElementById("aiResult");
       if (!host) return;
-      if (!r || r.v !== 2) { host.innerHTML = ""; return; }
+      if (!r || !(r.v >= 2)) { host.innerHTML = ""; return; }
       const sec = x => (r[x[0]] || []).length ? `<div class="border border-terminal-border rounded-lg p-2.5 space-y-1.5" data-ai-sec="${x[0]}">
           <div class="text-[10px] uppercase tracking-wider font-bold ${x[2]}">${esc(x[1])}</div>
           ${r[x[0]].map(i => `<div><span class="${x[2]}">•</span> <span class="text-slate-100 font-semibold">${esc(i.point)}</span>${i.proof ? `<div class="text-slate-400 text-[11px] ml-2">${esc(i.proof)}</div>` : ""}</div>`).join("")}
         </div>` : "";
       host.innerHTML = `<div class="space-y-3 border-t border-terminal-border pt-3">
-          <div class="text-slate-500 text-[11px]">${esc(r.label)} · ${esc(fmtDay(r.from))} to ${esc(fmtDay(r.to))} · ${r.n} trades · price data for ${r.priced || 0} · ${r.alerts || 0} VAS alerts · ${esc(r.model || "")} · ${esc(new Date(r.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</div>
+          <div class="text-slate-500 text-[11px]">${esc(r.label)} · ${esc(fmtDay(r.from))} to ${esc(fmtDay(r.to))} · ${r.n} trades${r.auto != null ? " (" + r.auto + " by the bot)" : ""}${r.marked != null ? " · " + r.marked + " marked" : ""} · price data for ${r.priced || 0} · ${r.alerts || 0} VAS alerts · ${esc(r.model || "")} · ${esc(new Date(r.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</div>
           ${r.verdict ? `<div class="border border-amber-500/40 rounded-lg p-2.5" data-ai-verdict><div class="text-[10px] uppercase tracking-wider font-bold text-amber-400">Verdict</div><p class="text-white font-semibold leading-relaxed mt-0.5">${esc(r.verdict)}</p></div>` : ""}
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${AI_SECS.map(sec).join("")}</div>
         </div>`;
@@ -5949,12 +6017,55 @@
       if (!bar) return;
       const k = state.ui.aiPeriod || "tm";
       bar.innerHTML = AI_PERIODS.map(p => `<button type="button" data-aiperiod="${p.k}" class="px-2.5 py-1 rounded-md font-semibold transition-all ${p.k === k ? "bg-terminal-card border border-terminal-borderLight text-amber-400" : "text-slate-400 hover:text-white"}">${esc(p.label)}</button>`).join("");
-      bar.querySelectorAll("[data-aiperiod]").forEach(b => { b.onclick = () => { state.ui.aiPeriod = b.getAttribute("data-aiperiod"); save(); renderAiReview(); }; });
-      const { from, to } = aiRange(k);
-      const n = allTrades().filter(t => { const d = dayOf(t); return d >= from && d <= to; }).length;
+      bar.querySelectorAll("[data-aiperiod]").forEach(b => { b.onclick = () => { state.ui.aiPeriod = b.getAttribute("data-aiperiod"); save(); renderAiReview(); renderSecBar('anSecBar', anSecList(), 'data-ansec', anCurSec(), setAnSec); }; });
+      const n = aiPeriodTrades().length;
       document.getElementById("aiCount").innerText = n + " closed trades, all books" + (aiCfg().key ? "" : " · add a Gemini key in Settings → Connections to review here");
       let last = null; try { last = JSON.parse(localStorage.getItem(AI_LAST) || "null"); } catch (e) {}
       if (!aiBusy) renderAiResult(last);
+      renderAiTrades();
+    }
+    // Each trade of the AI period with Gemini's mark (the hand Review list lived here until v.230): a filter
+    // (All / Wrong / Mixed / Right / Not checked), newest first, tap a row to open the trade.
+    const AI_MARK_UI = { right: ["✓", "Right", "text-emerald-400", "border-emerald-500/40"], wrong: ["✗", "Wrong", "text-rose-400", "border-rose-500/40"], mixed: ["~", "Mixed", "text-amber-300", "border-amber-500/40"], none: ["·", "Not checked", "text-slate-500", "border-terminal-border"] };
+    const AI_MARK_SHOW = 12;
+    function aiTradeSetup(t) {
+      const bo = tradeBy(t) === "auto" ? aiBotOrder(t) : null;
+      return bo ? (bo.kind === "FIB" ? "FIB" + (bo.lvl ? " " + bo.lvl : "") : (bo.kind || "") + (bo.setup === "trend" ? " trend" : "")) : (t.setup || "");
+    }
+    function renderAiTrades() {
+      const host = document.getElementById("aiTrades");
+      if (!host) return;
+      const ts = aiPeriodTrades(), marks = aiMarks(), cur = viewCur(), f = AI_MARK_UI[state.ui.aiMarkF] ? state.ui.aiMarkF : "";
+      const mk = t => marks[t.id] ? marks[t.id].m : "none";
+      const cnt = { right: 0, wrong: 0, mixed: 0, none: 0 };
+      ts.forEach(t => { cnt[mk(t)]++; });
+      const list = f ? ts.filter(t => mk(t) === f) : ts, shown = list.slice(0, state.ui.aiTrAll ? 400 : AI_MARK_SHOW);
+      const label = (AI_PERIODS.find(p => p.k === (state.ui.aiPeriod || "tm")) || AI_PERIODS[0]).label;
+      const fb = (k, l) => `<button type="button" data-aimark="${k}" class="px-2.5 py-1 rounded-md font-semibold ${f === k ? "bg-terminal-card border border-terminal-borderLight text-amber-400" : "text-slate-400 hover:text-white"}">${esc(l)}</button>`;
+      const row = t => {
+        const m = mk(t), u = AI_MARK_UI[m], x = marks[t.id], side = tradeSide(t), pnl = pnlIn(t, cur), st = aiTradeSetup(t);
+        return `<div class="py-2" data-aitrade="${esc(t.id)}" data-mark="${m}">
+          <button type="button" onclick="openQueued('${esc(t.id)}')" title="Open this trade" class="w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 text-left hover:text-white">
+            <span class="w-5 h-5 shrink-0 inline-flex items-center justify-center rounded border ${u[3]} ${u[2]} font-bold" title="${esc(u[1])}">${u[0]}</span>
+            <span class="text-slate-500">${esc(fmtDay(dayOf(t)))} ${esc(t.time || "")}</span>
+            <span class="font-bold text-slate-200">${esc(t.symbol || "")}</span>
+            <span class="text-[10px] ${side === "long" ? "text-emerald-400" : side === "short" ? "text-rose-400" : "text-slate-500"}">${side === "long" ? "LONG" : side === "short" ? "SHORT" : ""}</span>
+            <span class="${pnl >= 0 ? "text-emerald-400" : "text-rose-400"}">${signedMoney(pnl, cur)}</span>
+            ${byPillHtml(t)}${st ? `<span class="text-[10px] text-slate-500">${esc(st)}</span>` : ""}
+          </button>
+          ${x && x.ok ? `<div class="ml-7 text-[11px] text-slate-300"><span class="text-emerald-400">✓</span> ${esc(x.ok)}</div>` : ""}
+          ${x && x.bad ? `<div class="ml-7 text-[11px] text-slate-300"><span class="text-rose-400">✗</span> ${esc(x.bad)}</div>` : ""}
+        </div>`;
+      };
+      host.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex flex-wrap items-baseline gap-x-2"><h3 class="text-sm font-bold text-white">Each trade</h3>
+            <span class="text-slate-400 text-[11px]" data-ai-counts>${ts.length ? `${label} · ${ts.length} trade${ts.length === 1 ? "" : "s"} · <span class="text-emerald-400">✓ ${cnt.right}</span> · <span class="text-rose-400">✗ ${cnt.wrong}</span> · <span class="text-amber-300">~ ${cnt.mixed}</span> · ${cnt.none} not checked` : "no closed trades in " + esc(label.toLowerCase())}</span></div>
+          ${ts.length ? `<div id="aiMarkBar" class="flex flex-wrap gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px]">${fb("", "All")}${fb("wrong", "Wrong")}${fb("mixed", "Mixed")}${fb("right", "Right")}${fb("none", "Not checked")}</div>` : ""}
+        </div>
+        ${!ts.length ? "" : !list.length ? `<div class="text-center py-3 text-slate-500">None here.</div>` : `<div class="divide-y divide-terminal-border">${shown.map(row).join("")}</div>`}
+        ${cnt.none && ts.length && (!f || f === "none") ? `<p class="text-[11px] text-slate-500 mt-2">${aiCfg().key ? "Press Review my trades: Gemini marks each one right or wrong." : "Add a Gemini key in Settings → Connections, then Review my trades marks each one."}</p>` : ""}
+        ${list.length > AI_MARK_SHOW ? `<div class="text-center pt-2"><button type="button" onclick="state.ui.aiTrAll=!state.ui.aiTrAll;save();renderAiTrades()" class="text-[11px] text-amber-300 hover:text-amber-200">${state.ui.aiTrAll ? "Show fewer" : "Show all " + list.length}</button></div>` : ""}`;
+      host.querySelectorAll("[data-aimark]").forEach(b => { b.onclick = () => { state.ui.aiMarkF = b.getAttribute("data-aimark"); save(); renderAiTrades(); }; });
     }
     // A saved key stays out of sight (not even in a hidden box): "Key saved" and
     // Change key, which opens empty boxes for a new one.
@@ -6021,8 +6132,6 @@
       if (!live) { document.getElementById('anDemoLine').classList.add('hidden'); return; }
       renderSecBar('anSecBar', anSecList(), 'data-ansec', anCurSec(), setAnSec);
       const cur = viewCur();
-      const rqHost = document.getElementById('reviewQueuePanel');
-      if (rqHost) rqHost.innerHTML = reviewQueueHtml(cur);
       const from = anRg.from;
       // The report's pair filter narrows this too.
       const pairPick = rep ? (state.ui.btPair && state.ui.btPair !== "all" ? btSym(state.ui.btPair) : null) : (state.ui.anPair || null);
@@ -6588,6 +6697,12 @@
       document.getElementById('inspR').innerText = rfmt(trade.r) + (pfmt(tradePct(trade)) ? ' (' + pfmt(tradePct(trade)) + ')' : '') + ((trade.orig || trade).stopSrc === 'alert' ? ' · stop from alert' : (trade.orig || trade).stopSrc === 'bot' ? ' · stop the bot placed' : '');
       document.getElementById('inspFees').innerText = money((o.fees || 0) * k, cur) + (k !== 1 ? ' (' + money(o.fees || 0, a.currency) + ')' : '');
       document.getElementById('inspNotes').innerText = trade.notes ? `"${trade.notes}"` : '"No execution reflection notes entered."';
+      {
+        const box = document.getElementById('inspAi'), x = aiMarks()[trade.id], u = x && AI_MARK_UI[x.m];
+        box.classList.toggle('hidden', !u);
+        box.innerHTML = u ? `<div class="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">AI review · <span class="${u[2]}">${u[0]} ${esc(u[1])}</span></div>`
+          + (x.ok ? `<div class="text-slate-300"><span class="text-emerald-400">✓</span> ${esc(x.ok)}</div>` : '') + (x.bad ? `<div class="text-slate-300"><span class="text-rose-400">✗</span> ${esc(x.bad)}</div>` : '') : '';
+      }
 
       // A trade's review is marked right here: tap a rule or a tag to flip it.
       // A report trade's review is kept apart from the report (repReviews).
@@ -6919,66 +7034,16 @@
       return { n: ts.length, setup: withSetup.length, level: withLevel.length, auto: withSetup.filter(t => t.setupAuto).length };
     }
 
-    /* =================== REVIEW QUEUE =================== */
+    /* =================== REVIEWED TRADES =================== */
     // A trade counts as reviewed once anything about it was marked: a tag, a rule,
-    // notes, a confidence, or "Clean" (nothing to note).
+    // notes, a confidence, or "Clean" (nothing to note). The hand Review tab is gone
+    // (v.230): Analysis → AI review marks each trade instead; this still feeds the week grade.
     function isReviewed(t) {
       return !!(t && (t.reviewed || (t.tagsPositives || []).length || (t.tagsMistakes || []).length || String(t.notes || "").trim() || tradeConfidence(t) || (t.rules || []).some(Boolean)));
-    }
-    const REVIEW_DAYS = 30, QUICK_MISTAKES = ["FOMO Entry", "Early Exit / Cut Winner", "Moved Stop Loss", "Revenge Trade"];
-    function reviewQueue() {
-      const from = iso(new Date(parseDay(todayDay()).getTime() - REVIEW_DAYS * 864e5));
-      return statScoped().filter(t => dayOf(t) >= from && !isReviewed(t)).sort((a, b) => byWhen(b, a));
-    }
-    // One tap from the queue: mark it clean, or tag one mistake. Either reviews it.
-    function quickReview(id, what) {
-      const t = id.indexOf("rep:") === 0 ? reportTrades().find(x => x.id === id) : state.trades.find(x => x.id === id);
-      if (!t) return;
-      const change = r => {
-        r.reviewed = true;
-        if (what !== "clean") { const l = r.tagsMistakes || []; if (l.indexOf(what) === -1) r.tagsMistakes = l.concat(what); }
-      };
-      if (t.rep) {
-        state.repReviews = state.repReviews || {};
-        const r = Object.assign({ rules: RULES.map(() => false), tagsPositives: [], tagsMistakes: [], notes: "", setup: "", confidence: null }, state.repReviews[t.id] || {});
-        change(r); state.repReviews[t.id] = stamp(r);
-      } else { change(t); stamp(t); }
-      save(); renderAll();
-      toast(what === "clean" ? "Marked clean" : "Tagged: " + what);
     }
     function openQueued(id) {
       const t = id.indexOf("rep:") === 0 ? reportTrades().find(x => x.id === id) : state.trades.find(x => x.id === id);
       if (t) openInspector(t.rep ? t : hydrate(t));
-    }
-    function reviewQueueHtml(cur) {
-      const q = reviewQueue(), shown = q.slice(0, state.ui.rqAll ? 200 : 8);
-      const cls = v => v >= 0 ? "text-emerald-400" : "text-rose-400";
-      const btn = 'px-2 py-0.5 rounded border text-[10px] whitespace-nowrap';
-      return `<div>
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <div class="flex items-center gap-2"><h2 class="text-sm font-bold text-white">To review</h2>
-            <span class="text-slate-400">${q.length ? q.length + ' trade' + (q.length === 1 ? '' : 's') + ' in the last ' + REVIEW_DAYS + ' days' : 'all caught up'}</span></div>
-          <span class="text-[10px] text-slate-500">Clean if there's nothing to note, pick a mistake to tag it, or Review for everything</span>
-        </div>
-        ${!q.length ? '<div class="text-center py-4 text-emerald-400">✓ Every trade from the last ' + REVIEW_DAYS + ' days is reviewed.</div>' : `
-        <div class="divide-y divide-terminal-border">
-          ${shown.map(t => `<div class="py-2 flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openQueued('${esc(t.id)}')" class="flex items-center gap-2 text-left min-w-[200px] flex-1 hover:text-white">
-              <span class="text-slate-500">${esc(fmtDay(dayOf(t)))} ${esc(t.time || '')}</span>
-              <span class="font-bold text-slate-200">${esc(t.symbol || '')}</span>
-              <span class="text-[10px] ${tradeSide(t) === 'long' ? 'text-emerald-400' : tradeSide(t) === 'short' ? 'text-rose-400' : 'text-slate-500'}">${tradeSide(t) === 'long' ? 'LONG' : tradeSide(t) === 'short' ? 'SHORT' : ''}</span>
-              <span class="${cls(t.pnl || 0)}">${signedMoney(t.pnl || 0, cur)}</span>
-              ${t.setup ? `<span class="text-[10px] text-slate-500">${esc(t.setup)}</span>` : ''}
-            </button>
-            <div class="flex flex-wrap gap-1">
-              <button type="button" onclick="quickReview('${esc(t.id)}','clean')" class="${btn} border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10">✓ Clean</button>
-              <select onchange="if(this.value)quickReview('${esc(t.id)}',this.value)" title="Tag a mistake" class="${btn} border-rose-500/30 text-rose-300"><option value="">Mistake…</option>${QUICK_MISTAKES.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select>
-              <button type="button" onclick="openQueued('${esc(t.id)}')" class="${btn} border-terminal-border text-slate-300 hover:border-amber-500/60">✎ Review</button>
-            </div>
-          </div>`).join('')}
-        </div>
-        ${q.length > 8 ? `<div class="text-center pt-2"><button type="button" onclick="state.ui.rqAll=!state.ui.rqAll;save();renderAll()" class="text-[11px] text-amber-300 hover:text-amber-200">${state.ui.rqAll ? 'Show fewer' : 'Show all ' + q.length}</button></div>` : ''}`}
-      </div>`;
     }
 
     function closeInspector() {
@@ -16254,20 +16319,20 @@
     const SIG_SECS = [{ k: "alerts", label: "Alerts" }, { k: "report", label: "Backtest report" }, { k: "demo", label: "Demo account" }, { k: "est", label: "Estimator" }, { k: "best", label: "Best settings" }, { k: "edge", label: "Edge & breakdowns" }, { k: "vsme", label: "Alert vs my trade" }, { k: "market", label: "Market days" }];
     const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "options", label: "Nifty options" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
-    // The Review tab shows how many trades are waiting.
     function dashSecList() { return DASH_SECS; }
     function setDashSec(k) { state.ui.dashSec = k; save(); renderDashboard(); }
-    const AN_SECS = [{ k: "overview", label: "Overview" }, { k: "demo", label: "Demo vs you" }, { k: "review", label: "Review" }, { k: "size", label: "Position size" }, { k: "trades", label: "Trades" }, { k: "market", label: "Market days" }, { k: "ai", label: "AI review" }];
+    const AN_SECS = [{ k: "overview", label: "Overview" }, { k: "demo", label: "Demo vs you" }, { k: "size", label: "Position size" }, { k: "trades", label: "Trades" }, { k: "market", label: "Market days" }, { k: "ai", label: "AI review" }];
     // A broker-report book (CoinDCX) adds its own report first: the broker's numbers,
     // equity, pairs and days. The other sections run the journal's checks on its trades.
-    // Review carries the number of trades still waiting, e.g. "Review (5)".
+    // AI review carries the number of the AI period's trades Gemini has not marked yet, e.g. "AI review (5)".
+    // (The hand Review tab went into it on 2026-12-06; a device still on "review" opens AI review.)
     function anSecList() {
-      const n = reviewQueue().length;
-      const l = AN_SECS.map(x => x.k === 'review' && n ? Object.assign({}, x, { label: x.label + ' (' + n + ')' }) : x);
+      const n = aiUnmarked().length;
+      const l = AN_SECS.map(x => x.k === 'ai' && n ? Object.assign({}, x, { label: x.label + ' (' + n + ')' }) : x);
       // Every book opens on its report (lakky, 2026-11-01: Delta and All books get CoinDCX's view).
       return [{ k: "report", label: "Report" }].concat(l);
     }
-    function anCurSec() { const l = anSecList(); return l.some(x => x.k === state.ui.anSec) ? state.ui.anSec : l[0].k; }
+    function anCurSec() { if (state.ui.anSec === "review") state.ui.anSec = "ai"; const l = anSecList(); return l.some(x => x.k === state.ui.anSec) ? state.ui.anSec : l[0].k; }
     // One row of big tabs; only the chosen section is shown. Everything still renders,
     // so switching is instant and nothing waits on a click.
     function renderSecBar(barId, list, attr, current, onPick) {
@@ -16311,7 +16376,7 @@
       if (sigCurSec() === 'est' && sigView.done.est) estDrawOut();
       drawSigSec(sigCurSec());
     }
-    function setAnSec(k) { state.ui.anSec = k; save(); renderAnalysis(); }
+    function setAnSec(k) { state.ui.anSec = k === "review" ? "ai" : k; save(); renderAnalysis(); }
     // BTC-day filter as a row of buttons, shared by both tabs.
     function renderMktFilterBar(barId, hostId, n) {
       const bar = document.getElementById(barId);
@@ -16375,7 +16440,7 @@
       trend: true, trendTf: "4h", trendEarly: 0.2, trendTgt: 1.5, trendStep: 0.5, trendGap: 0.5, trendShAt: 1, trendShTo: 0.5,
       trendCoins: "BTC ETH ZEC SOL HYPE XRP NEAR 1000PEPE BNB DOGE ENA WLD UNI SUI ADA LINK AVAX INJ FIL AAVE TAO TRUMP ARB PENGU ONDO TRX ASTER ETHFI ETC OP".split(" "),
       killR: 15, maxOpen: 0,
-      // the money side (Settings → Auto trade, v.232): USDT lost at the stop, leverage cap, smallest order up to N x the
+      // the money side (Settings → Auto trade, v.233): USDT lost at the stop, leverage cap, smallest order up to N x the
       // risk, TL breaks on / off and the kill switch restart (only trades closed since then count; 0 = since the start)
       risk: 1, maxLev: 20, minOrderX: 5, breaks: true, killFrom: 0
     };
@@ -16444,7 +16509,7 @@
       return was !== JSON.stringify(v);
     }
     // The rules the bot runs: config.py's numbers, then the on / off bits (and the kill switch) from the line the bot
-    // itself wrote last (they can be changed by GitHub variables the journal cannot read). Since v.232 the bot also
+    // itself wrote last (they can be changed by GitHub variables the journal cannot read). Since v.233 the bot also
     // writes every setting it runs with (botLiveCfg), and botCfg = that + your saved settings + your draft.
     function botCfgBase() {
       const c = Object.assign({}, BOT_CFG_DEF, (state.ui.botCfg && cleanBotCfg(state.ui.botCfg.v)) || {});
@@ -18490,16 +18555,20 @@
       const placed = botNum(o.placed_ts) || botNum(o.sent_ts), fill = botNum(o.fill_ts), exit = botNum(o.exit_ts), id = String(o.id || "");
       // Seen filled, or gone from the book before a tick saw the fill (it may have filled and closed in between).
       if (!placed || !(fill || (o.status === "closed" && exit && o.exchange_id))) return null;
+      // setup "trend" = the with-trend setup; plan = the alert's entry; r = the bot's own result in R (fees in); lvl = a fib's level.
       return { id: cText(id || o.pair + "@" + placed, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed, fill, exit,
         status: cText(o.status || "", 12), price: botNum(o.fill_price) || botNum(o.entry), sl: botNum(o.sl),
-        kind: /^tlbreak\|/.test(id) ? "TL BR" : /^tl\|/.test(id) ? "TL" : "", why: cText(o.exit_why || "", 40) };
+        kind: /^tlbreak\|/.test(id) ? "TL BR" : /^tl\|/.test(id) ? "TL" : o.kind === "fib" || /^fib\|/.test(id) ? "FIB" : "", why: cText(o.exit_why || "", 40),
+        setup: o.setup === "trend" ? "trend" : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "", plan: botNum(o.plan_entry), r: botR(o.r) };
     }
+    function botR(v) { const x = v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); return isFinite(x) && Math.abs(x) < 1000 ? x : null; }
     // The copy this device keeps (state.ui.botOrders), checked like everything else read back.
     function cleanBotOrders(c) {
       if (!c || typeof c !== "object" || !Array.isArray(c.list)) return null;
       const list = c.list.filter(o => o && typeof o === "object" && typeof o.id === "string" && typeof o.pair === "string" && (o.side === "long" || o.side === "short") && botNum(o.placed) && (botNum(o.fill) || botNum(o.exit)))
         .slice(-2000).map(o => ({ id: cText(o.id, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed: botNum(o.placed), fill: botNum(o.fill), exit: botNum(o.exit),
-          status: cText(o.status || "", 12), price: botNum(o.price), sl: botNum(o.sl), kind: cText(o.kind || "", 6), why: cText(o.why || "", 40) }));
+          status: cText(o.status || "", 12), price: botNum(o.price), sl: botNum(o.sl), kind: cText(o.kind || "", 6), why: cText(o.why || "", 40),
+          setup: o.setup === "trend" ? "trend" : "", lvl: /^L[1-4]$/.test(String(o.lvl || "")) ? String(o.lvl) : "", plan: botNum(o.plan), r: botR(o.r) }));
       return { list, at: Number(c.at) > 0 ? Number(c.at) : 0, read: Number(c.read) > 0 ? Number(c.read) : 0, err: cText(c.err || "", 120), rules: typeof c.rules === "string" ? cText(c.rules, 600) : "" };
     }
     function botOrders() { const c = state.ui.botOrders; return c && Array.isArray(c.list) ? c.list : []; }
@@ -18549,7 +18618,7 @@
       finally { botReadBusy = false; }
     }
 
-    /* =================== AUTO TRADE SETTINGS (Settings → Auto trade, v.232) =================== */
+    /* =================== AUTO TRADE SETTINGS (Settings → Auto trade, v.233) =================== */
     // lakky, 2026-12-06: "add an option in settings to change the auto trade settings from journal itself because when
     // i backtest i want to increase or decrease amount size or sometimes i want it to increase sl so i want that freedom
     // because right now I don't know on what basis it will trade with how much capital it will use".
@@ -19530,7 +19599,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-06.232', pr: 145, title: 'Settings: Auto trade, the live bot\'s settings', pts: ['New Settings → Auto trade: what the live bot trades with now (risk a trade in USDT and ₹, typical position and margin, open trades, kill switch, each setup\'s rules), read from the bot\'s own report', 'Change risk, leverage, SL, exits, setups on / off and Save to bot: checked against the bot\'s limits, it uses them from its next tick for new trades; open trades keep theirs. Not saved yet = the Auto trade backtest plays them first', 'Restart kill switch: the 5 Dec trades closed outside the bot were booked as full losses and stopped it; the bot now books them at their real price'] },
+      { v: '2026-12-06.233', pr: 146, title: 'Settings: Auto trade, the live bot\'s settings', pts: ['New Settings → Auto trade: what the live bot trades with now (risk a trade in USDT and ₹, typical position and margin, open trades, kill switch, each setup\'s rules), read from the bot\'s own report', 'Change risk, leverage, SL, exits, setups on / off and Save to bot: checked against the bot\'s limits, it uses them from its next tick for new trades; open trades keep theirs. Not saved yet = the Auto trade backtest plays them first', 'Restart kill switch: the 5 Dec trades closed outside the bot were booked as full losses and stopped it; the bot now books them at their real price'] },
+      { v: '2026-12-06.231', pr: 144, title: 'Review moved into AI review', pts: ['The hand Review tab (Clean / Mistake… / Review) is gone: Analysis → AI review now lists the period\'s trades, and Gemini marks each one ✓ right, ✗ wrong or ~ mixed with what was right and wrong', 'Bot (Auto) trades are judged by the bot\'s own rules and order log (setup, alert entry, fill, stop, exit, R), not by discipline', 'Filter the list by mark; the mark also shows in the trade\'s inspector, and the AI review tab counts trades not checked yet'] },
       { v: '2026-12-06.230', pr: 143, title: 'Demo vs you: exit times', pts: ['Under You: the date and time you closed the trade. Under Plan: when the plan hit its TP or SL (IST), so you see when you went off the plan', 'Past the first day the candles are 15m / 4h: that time starts with ~ (hover for the candle\'s span)', 'A CoinDCX report trade\'s line now shows when it opened, not when it closed'] },
       { v: '2026-12-06.229', pr: 142, title: 'Demo account: short, clean cards', pts: ['As they happen, Real orders, Fees and Withdrawals are now short cards: the key number on top, a few rows, the rules folded under Details (as points)', 'What changed the result sits inside Real orders, and its Skipped line now counts every reason (no free margin too)', 'Side by side on iPad; Too few to tell says it in fewer words'] },
       { v: '2026-12-06.228', pr: 141, title: 'Weekly check: saved slots are safe', pts: ['A saved slot 1 / 2 / 3 with a broken value (synced from another device or a hand-edited backup) could break the Signals tab for good: bad values are now left out, and a tab already broken comes back on reload', 'Weekly audit of every tab online and offline with bad inputs: no other bugs found'] },
