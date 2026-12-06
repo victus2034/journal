@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-05.227">
+  <meta name="app-version" content="2026-12-06.228">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -19114,6 +19114,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.228', pr: 141, title: 'Weekly check: saved slots are safe', pts: ['A saved slot 1 / 2 / 3 with a broken value (synced from another device or a hand-edited backup) could break the Signals tab for good: bad values are now left out, and a tab already broken comes back on reload', 'Weekly audit of every tab online and offline with bad inputs: no other bugs found'] },
       { v: '2026-12-05.227', pr: 140, title: 'Signals: worst week and worst month', pts: ['Two new numbers on top of Signals: Worst week and Worst month, the calendar week / month with the lowest R in view, its dates, trades and how many weeks / months lost', 'Tap one: the whole tab shows only that week or month (Back returns to your period)', 'Demo account: the same two in money and % of the balance, and Results by week / month tags that row worst'] },
       { v: '2026-12-05.226', pr: 139, title: 'Best settings: 20 different results, close ones folded', pts: ['The top list had near copies (Early entry 0.01% vs 0.02%, a trail 0.25R wider) as separate rows. A mix within 0.02R a trade of a better one now folds under it as "≈ N close mixes", each with Use', 'Real data: Early entry 0.01% looked +2.1R better, but that was one trade flipping; such noise no longer ranks as a new option', 'Cleaner rows on a phone (Avg / Older / Newest on one line), and the answer shows before the bull / bear / sideways part finishes (about twice as soon)'] },
       { v: '2026-12-05.225', pr: 138, title: 'Signals: Auto trade tab and saved settings 1 / 2 / 3', pts: ['New Auto trade tab beside Zone / Fib / Trendline: backtests the setups the live bot trades now (TL breaks, 1D fib L2 + L4 on BTC flat days, 1D TL with the BTC trend), each with the bot\'s own rules read from its config, then the bot\'s limits (one trade per coin, 15R kill switch) over all of them', 'Each setup: In / Out, its own numbers, and Open in Fib / Trendline tab with the bot\'s settings on', 'Fib and Trendline tabs: Saved 1 / 2 / 3 keeps every filter and rule; tap a slot to come back to it. Slots sync with your other devices'] },
