@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.229">
+  <meta name="app-version" content="2026-12-06.230">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -5417,15 +5417,16 @@
       const vis = Math.min(anDemoVisible, list.length);
       const dp = v => cleanNum(+(+v).toPrecision(6));
       h += '<div class="overflow-x-auto mt-3"><table id="anDemoTable" class="w-full text-left text-xs font-mono"><thead class="bg-[#080D15] text-slate-400 uppercase text-[10px] tracking-wider border-b border-terminal-border"><tr>'
-        + '<th class="py-2 px-2">Trade</th><th class="py-2 px-2 text-right">You</th><th class="py-2 px-2 text-right">Plan</th><th class="py-2 px-2 text-right" title="The plan\'s P&L minus yours: above zero, your exit cost that much">Plan vs you</th><th class="py-2 px-2">What happened</th></tr></thead><tbody>'
+        + '<th class="py-2 px-2">Trade</th><th class="py-2 px-2 text-right" title="What you made, and when you closed (IST)">You</th><th class="py-2 px-2 text-right" title="What the plan made, and when it hit its TP or SL (IST)">Plan</th><th class="py-2 px-2 text-right" title="The plan\'s P&L minus yours: above zero, your exit cost that much">Plan vs you</th><th class="py-2 px-2">What happened</th></tr></thead><tbody>'
         + list.slice(0, vis).map(z => {
           const t = z.x.t, o = t.orig || t, d = z.d, v = AN_VERDICTS[d.verdict];
           const exitPx = o.rep ? (o.px && o.px.exit) : o.exit;
           return '<tr data-demorow="' + esc(t.id) + '" class="border-t border-terminal-border/60 hover:bg-white/5 cursor-pointer">'
             + '<td class="py-2 px-2 whitespace-nowrap"><div><span class="text-white font-semibold">' + esc(btSym(t.symbol)) + '</span> <span class="' + (d.px.side === 'long' ? 'text-emerald-400' : 'text-rose-400') + '">' + (d.px.side === 'long' ? 'Long' : 'Short') + '</span></div>'
-            + '<div class="text-[10px] text-slate-500">' + esc(t.date) + ' ' + esc(t.time || '') + ' · in ' + dp(d.px.entry) + ' · SL ' + dp(d.px.stop) + '</div></td>'
-            + '<td class="py-2 px-2 text-right whitespace-nowrap"><div class="' + (d.you >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(signedMoney(d.you, cur)) + '</div><div class="text-[10px] text-slate-500">' + rfmt(d.youR) + (exitPx > 0 ? ' · out ' + dp(exitPx) : '') + '</div></td>'
-            + '<td class="py-2 px-2 text-right whitespace-nowrap"><div class="' + (d.money >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(signedMoney(d.money, cur)) + '</div><div class="text-[10px] text-slate-500">' + rfmt(d.r) + ' · ' + esc(d.label) + '</div></td>'
+            + '<div class="text-[10px] text-slate-500" data-out="in">' + esc(istStamp(d.px.inMs)) + ' · in ' + dp(d.px.entry) + ' · SL ' + dp(d.px.stop) + '</div></td>'
+            + '<td class="py-2 px-2 text-right whitespace-nowrap"><div class="' + (d.you >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(signedMoney(d.you, cur)) + '</div><div class="text-[10px] text-slate-500">' + rfmt(d.youR) + (exitPx > 0 ? ' · out ' + dp(exitPx) : '') + '</div>'
+            + (isFinite(d.youOut) ? '<div class="text-[10px] text-slate-500" data-out="you" title="When you closed (IST)">' + esc(istStamp(d.youOut)) + '</div>' : '') + '</td>'
+            + '<td class="py-2 px-2 text-right whitespace-nowrap"><div class="' + (d.money >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(signedMoney(d.money, cur)) + '</div><div class="text-[10px] text-slate-500">' + rfmt(d.r) + ' · ' + esc(d.label) + '</div>' + anPlanOutHtml(d) + '</td>'
             + '<td class="py-2 px-2 text-right font-semibold whitespace-nowrap ' + (d.diff > 0 ? 'text-rose-300' : d.diff < 0 ? 'text-emerald-300' : 'text-slate-400') + '">' + esc(signedMoney(d.diff, cur)) + '</td>'
             + '<td class="py-2 px-2 whitespace-nowrap ' + (v.bad > 0 ? 'text-rose-300' : v.bad < 0 ? 'text-emerald-300' : 'text-slate-400') + '" title="' + esc(v.why) + '">' + esc(v.label) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -6724,6 +6725,8 @@
     function alertSetupName(kind) { const base = KIND_SETUP[kind] || "ZONE", p = findPlay(base); return p ? p.name : base; }
     // Alert and trade times are India time.
     function istMs(date, time) { return Date.parse(date + "T" + (TIME_RE.test(String(time || "")) ? time : "00:00") + ":00+05:30"); }
+    // A moment (ms) as India time, "2026-12-04 22:06" ("" when unknown).
+    function istStamp(ms) { return isFinite(ms) ? new Date(ms + 330 * 60000).toISOString().slice(0, 16).replace("T", " ") : ""; }
     // A trendline alert's line: which one (0 lower, 1 upper), the price it is at any
     // minute, and the alert's own risk (entry to stop) as the unit of distance.
     function tlGeom(sig) {
@@ -11200,8 +11203,10 @@
         const px = anDemoPx(x);
         if (px.why) return;
         const k = anDemoKey(x, px, hold), c = tgtCache()[k];
-        // Kept: finished, closed by these rules, or open and read in the last 15 minutes.
-        if (seen[k] || tgtTried[k] || (c && (c.none || c.sl || c.done || settled(px, c) || (!c.part && now - (c.at || 0) < AN_OPEN_MS)))) return;
+        // Kept: finished, closed by these rules, or open and read in the last 15 minutes. A walk kept
+        // before it carried the plan's exit time (v.230: shown under Plan) is read once more.
+        const timed = c && (c.none || (c.ft != null && Array.isArray(c.pt) && c.ps));
+        if (seen[k] || tgtTried[k] || (timed && (c.none || c.sl || c.done || settled(px, c) || (!c.part && now - (c.at || 0) < AN_OPEN_MS)))) return;
         seen[k] = 1; todo.push({ px, k });
       });
       if (!todo.length) return;
@@ -11255,9 +11260,37 @@
         const plan = o.r * risk - fees, you = orig.pnl || 0;
         v = { label: o.label, r: plan / risk, youR: you / risk, money: plan * x.k, you: you * x.k, diff: (plan - you) * x.k, px };
         v.verdict = anVerdict(v);
+        // When you closed, and when the plan hit its TP / SL (the open of the candle it happened in; Time exit: the hold's end).
+        v.youOut = anYouOutMs(orig, px.inMs);
+        v.planOut = w.ft != null && o.at != null && isFinite(o.at) && o.at >= 0 ? w.ft + o.at * 60000 : NaN;
+        v.planRes = o.label === "Time exit" ? 1 : anDemoResAt(px, v.planOut);
       }
       anDemoMemo.set(x, { ck, v });
       return v;
+    }
+    // When you closed the trade (ms, IST), NaN when the journal has no exit time. A report
+    // trade is dated by its close; a journal trade's exit time past midnight is the next day
+    // unless its exit day says otherwise (heldMins).
+    function anYouOutMs(o, inMs) {
+      if (o.rep) return TIME_RE.test(String(o.exitTime || o.time || "")) ? istMs(o.exitDate || o.date, o.exitTime || o.time) : NaN;
+      if (!TIME_RE.test(String(o.exitTime || ""))) return NaN;
+      const h = heldMins(o);
+      return h != null && isFinite(inMs) ? inMs + h * 60000 : NaN;
+    }
+    // The size (minutes) of the candle the demo read at a moment: anDemoRead's 1m first,
+    // then 15m, then 4h, each ending on the next size's boundary.
+    function anDemoResAt(px, ms) {
+      if (!isFinite(ms)) return 1;
+      const M = 60000, b1 = Math.floor((Math.floor(px.inMs / M) * M - M + 1900 * M) / (15 * M)) * 15 * M;
+      if (ms < b1) return 1;
+      return ms < Math.floor((b1 + 1900 * 15 * M) / (240 * M)) * 240 * M ? 15 : 240;
+    }
+    // The plan's exit time: on a 15m / 4h candle only the candle is known, so "~" and its span in the tip.
+    function anPlanOutHtml(d) {
+      if (!isFinite(d.planOut)) return '';
+      const st = istStamp(d.planOut), coarse = d.planRes > 1, sz = d.planRes === 15 ? '15m' : '4h';
+      const tip = coarse ? 'Hit inside the ' + sz + ' candle ' + st.slice(11) + '–' + istStamp(d.planOut + d.planRes * 60000).slice(11) + ' IST: only ' + sz + ' candles are read this far after the entry' : 'When the plan closed: ' + d.label + ' (IST)';
+      return '<div class="text-[10px] text-slate-500" data-out="plan" title="' + esc(tip) + '">' + (coarse ? '~' : '') + esc(st) + '</div>';
     }
     // What the difference says about the exit you took.
     const AN_VERDICTS = {
@@ -19496,6 +19529,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.230', pr: 143, title: 'Demo vs you: exit times', pts: ['Under You: the date and time you closed the trade. Under Plan: when the plan hit its TP or SL (IST), so you see when you went off the plan', 'Past the first day the candles are 15m / 4h: that time starts with ~ (hover for the candle\'s span)', 'A CoinDCX report trade\'s line now shows when it opened, not when it closed'] },
       { v: '2026-12-06.229', pr: 142, title: 'Demo account: short, clean cards', pts: ['As they happen, Real orders, Fees and Withdrawals are now short cards: the key number on top, a few rows, the rules folded under Details (as points)', 'What changed the result sits inside Real orders, and its Skipped line now counts every reason (no free margin too)', 'Side by side on iPad; Too few to tell says it in fewer words'] },
       { v: '2026-12-06.228', pr: 141, title: 'Weekly check: saved slots are safe', pts: ['A saved slot 1 / 2 / 3 with a broken value (synced from another device or a hand-edited backup) could break the Signals tab for good: bad values are now left out, and a tab already broken comes back on reload', 'Weekly audit of every tab online and offline with bad inputs: no other bugs found'] },
       { v: '2026-12-05.227', pr: 140, title: 'Signals: worst week and worst month', pts: ['Two new numbers on top of Signals: Worst week and Worst month, the calendar week / month with the lowest R in view, its dates, trades and how many weeks / months lost', 'Tap one: the whole tab shows only that week or month (Back returns to your period)', 'Demo account: the same two in money and % of the balance, and Results by week / month tags that row worst'] },

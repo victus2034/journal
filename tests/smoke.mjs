@@ -4559,6 +4559,14 @@ async function anDemoRun(seed) {
     row('dSOL', '-$0.90', '-$2.15', 'SL', '-$1.25', 'Cut before the stop');
     row('dXRP', '+$0.30', '+$1.40', 'Target', '+$1.10', 'Closed before the TP');
     check(!v.rows.dADA && !v.rows.dNo, 'open and stop-less trades are not in the table: ' + Object.keys(v.rows).join());
+    // Times (lakky, 2026-12-06, v.230): when you closed under You, when the plan hit its TP / SL under Plan (IST).
+    // Every trade opens d0 10:00 and you closed at 11:00. BTC's 1.5R at 10:30, ETH's stop at 10:18, SOL's at 10:36
+    // (1m candles: exact). XRP's 1.5R 40 h after the entry is on a 15m candle (1m ends at d0+1 17:30): "~", its span in the tip.
+    const day = n => new Date(Date.parse(d0 + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const outs = await page.evaluate(() => { const o = {}; document.querySelectorAll('#anDemoTable tbody tr').forEach(tr => { const g = k => { const e = tr.querySelector('[data-out="' + k + '"]'); return e ? [e.innerText.trim(), e.title] : null; }; o[tr.getAttribute('data-demorow')] = { in: g('in'), you: g('you'), plan: g('plan') }; }); return o; });
+    const outOk = (id, plan) => { const o = outs[id]; check(o && o.in && o.in[0].indexOf(d0 + ' 10:00 · in ') === 0 && o.you && o.you[0] === d0 + ' 11:00' && o.plan && o.plan[0] === plan, id + ' times: ' + JSON.stringify(o)); };
+    outOk('dBTC', d0 + ' 10:30'); outOk('dETH', d0 + ' 10:18'); outOk('dSOL', d0 + ' 10:36'); outOk('dXRP', '~' + day(2) + ' 02:00');
+    check(outs.dXRP && /15m candle 02:00–02:15/.test(outs.dXRP.plan[1]) && outs.dBTC && /Target/.test(outs.dBTC.plan[1]), 'plan time tips: ' + JSON.stringify([outs.dXRP, outs.dBTC]));
     check(/Costliest habit: Closed before the TP · 2 trades · \$3\.10 less than the plan/.test(v.habit), 'costliest habit: ' + v.habit);
     // +0.48R: plan - you in R a trade, BTC +2.00 / 2, ETH +0.90 / 2, SOL -1.25 / 2, XRP +1.10 / 1 = 1.925 / 4.
     check(v.head === 'Plan made -$0.05 4 trades held to the rules You made -$2.80 same trades, your exits Your exits cost $2.75 +0.48R a trade vs the plan', 'demo head, three figures: ' + v.head);
@@ -4606,6 +4614,9 @@ async function anDemoRun(seed) {
     await page.waitForTimeout(300);
     const x1 = await page.evaluate(() => [...document.querySelector('#anDemoTable tr[data-demorow="dXRP"]').children].map(td => td.innerText.replace(/\s+/g, ' ').trim()));
     check(/Time exit/.test(x1[2]) && x1[2].indexOf('-$0.10') === 0, 'XRP held 1 day: ' + JSON.stringify(x1));
+    // A time exit is the hold's end, exactly (no "~"): a day after the entry.
+    const x1t = await page.evaluate(() => document.querySelector('#anDemoTable tr[data-demorow="dXRP"] [data-out="plan"]').innerText.trim());
+    check(x1t === new Date(Date.parse(d0 + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) + ' 10:00', 'XRP time exit at: ' + x1t);
     // Coins: Top 3 by market cap keeps BTC, ETH and XRP.
     await page.click('#anHoldBar button[data-hold="tp"]');
     await page.click('#anCoinBar button[data-coins="top3"]');
@@ -4636,6 +4647,20 @@ async function anDemoRun(seed) {
     });
     // a: the 98.5 dip came before the entry minute, so it doesn't count; 1.5R is reached on the 15m candle.
     check(JSON.stringify(pure.a) === '[1.5,"Target"]' && JSON.stringify(pure.b) === '[-1.0495,"SL"]' && /no candles/.test(pure.c), 'pure walk: ' + JSON.stringify(pure));
+    // Pure: your exit time (an exit past midnight with no exit day is the next day; a report trade's close)
+    // and the candle size the demo read at a moment (1m to 15m at 1,900 1m candles, cut to 15m; 15m to 4h likewise).
+    const tm = await page.evaluate(() => {
+      const inMs = istMs('2026-12-04', '22:06');
+      const T = (o, a) => istStamp(anYouOutMs(o, a == null ? inMs : a));
+      const px = { inMs };
+      const b1 = Date.parse('2026-12-06T05:45:00+05:30'), b2 = Date.parse('2026-12-25T21:30:00+05:30');
+      return [T({ date: '2026-12-04', time: '22:06', exitTime: '01:15' }), T({ date: '2026-12-04', time: '22:06', exitDate: '2026-12-07', exitTime: '09:30' }), T({ date: '2026-12-04', time: '22:06', exitTime: '' }),
+        T({ rep: true, date: '2026-12-05', time: '03:40', exitDate: '2026-12-05', exitTime: '03:40' }), T({ rep: true, date: '2026-12-05', time: '' }),
+        anDemoResAt(px, b1 - 60000), anDemoResAt(px, b1), anDemoResAt(px, b2 - 60000), anDemoResAt(px, b2), istStamp(NaN)];
+    });
+    // 22:06 IST = 16:36 UTC; 1m from 16:35 UTC for 1,900 minutes (31h40m) = 6 Dec 00:15 UTC = 05:45 IST (on a 15m line).
+    // 15m from there for 1,900 x 15 minutes (19d19h) = 25 Dec 19:15 UTC, cut to 4h: 16:00 UTC = 21:30 IST.
+    check(JSON.stringify(tm) === JSON.stringify(['2026-12-05 01:15', '2026-12-07 09:30', '', '2026-12-05 03:40', '', 1, 15, 15, 240, '']), 'exit time helpers: ' + JSON.stringify(tm));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
