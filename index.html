@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.233">
+  <meta name="app-version" content="2026-12-06.234">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -597,7 +597,7 @@
           <button onclick="switchTab('data')" id="navTab-data" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Settings</button>
         </nav>
 
-        <button type="button" id="themeBtn" onclick="toggleTheme()" title="Switch light / dark" class="px-2 py-1.5 rounded-lg border border-terminal-border bg-black/40 text-slate-300 hover:text-white text-xs font-mono">☀</button>
+        <button type="button" id="themeBtn" onclick="toggleTheme()" title="Switch light / dark" class="inline-flex items-center justify-center px-2 py-1.5 rounded-lg border border-terminal-border bg-black/40 text-slate-300 hover:text-white text-xs font-mono">☀</button>
         <div class="flex items-center gap-2 text-xs font-mono text-slate-400 bg-black/40 px-3 py-1.5 rounded-lg border border-terminal-border whitespace-nowrap hdr-balbox">
           <span><span class="hdr-bal">Balance: </span> <strong id="topBalVal" title="Balance" class="text-amber-400">$29.45</strong> <span id="topBalLive" class="hidden text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 align-middle" title="">LIVE</span></span>
         </div>
@@ -1507,7 +1507,7 @@
                 <h3 class="font-bold text-white uppercase tracking-wider">Equity curve</h3>
                 <span class="text-slate-500 text-[11px]">Running net P&amp;L after each closed trade · tap or hover for it.</span>
               </div>
-              <div class="relative" style="height:260px"><canvas id="btEquityChart"></canvas></div>
+              <div class="relative" style="height:260px"><canvas id="btEquityChart"></canvas><div id="btEquityNone" class="hidden absolute inset-0 flex items-center justify-center text-slate-500 text-[11px] pointer-events-none">No closed trades here yet. The curve starts with your first closed trade.</div></div>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
               <div class="bg-terminal-card border border-terminal-border rounded-xl p-4">
@@ -2997,7 +2997,10 @@
       const items = [
         { label: "Net P&L", val: signedMoney(s.net, cur), sub: (() => { const f = sum(monthFilter(statScoped()).map(t => t.fees || 0)); return `${s.n} trades · gross ${signedMoney(s.net + f, cur)} · fees ${money(f, cur)}`; })(), color: s.net >= 0 ? "text-emerald-400" : "text-rose-400" },
         { label: "Win rate", val: pct(s.winRate), sub: `${s.wins}W / ${s.losses}L`, color: "text-emerald-400" },
-        { label: "Profit factor", val: isFinite(s.pf) ? s.pf.toFixed(2) : "∞", sub: s.pf >= 1 ? "positive edge" : "losses outweigh", color: s.pf >= 1 ? "text-emerald-400" : "text-amber-400" },
+        // No win and no loss yet (no trades, or only break-evens): nothing to divide, so no verdict (it said "0.00 · losses outweigh").
+        (s.wins || s.losses)
+          ? { label: "Profit factor", val: isFinite(s.pf) ? s.pf.toFixed(2) : "∞", sub: s.pf >= 1 ? "positive edge" : "losses outweigh", color: s.pf >= 1 ? "text-emerald-400" : "text-amber-400" }
+          : { label: "Profit factor", val: "—", sub: s.n ? "no wins or losses yet" : "no trades yet", color: "text-slate-200" },
         // Expectancy in money per trade always works; R only exists for trades with a real stop.
         { label: "Expectancy", val: s.n ? signedMoney(s.net / s.n, cur) : "—", sub: s.rCount ? `per trade · ${rfmt(s.expectancy)} avg on ${s.rCount} with a stop` : "per trade · no stops to work out R", color: s.net >= 0 ? "text-emerald-400" : "text-rose-400" },
         greenOrReturn(greenDays, days, s, cur),
@@ -3211,7 +3214,7 @@
       const list = (state.withdrawals || []).slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
       openModalSheet("Money in / out", body => {
         body.innerHTML = `
-          <div class="text-[11px] text-slate-500">Money you took out of a trading account to your bank, or put into one. A withdrawal counts toward any goal with a "Money withdrawn" target. Both date the balance's changes, so Return and past balances stay right (a live Delta or CoinDCX wallet already shows them in the balance). Delta's own deposits and withdrawals come in by themselves.</div>
+          <div class="text-[11px] text-slate-500">Money you took out of a trading account to your bank, or put into one. A withdrawal counts toward any goal with a "Money withdrawn" target. Each one is dated, so Return and past balances stay right (a live Delta or CoinDCX wallet already shows them in the balance). Delta's own deposits and withdrawals come in by themselves.</div>
           <div>
             <label class="text-slate-400 block mb-1">Type</label>
             <select id="wdKind" class="w-full bg-[#080D15] border border-terminal-border p-2 rounded text-white">
@@ -5274,8 +5277,22 @@
     function statSub(html) { return String(html).replace(/([+-][₹$][\d,]+(?:\.\d+)?|[+-]\d[\d,.]*[R%])/g, '<span class="whitespace-nowrap">$1</span>'); }
     // A value still too wide for its card (a big ₹ figure on a narrow one) shrinks to fit
     // instead of being cut off; at 11px it wraps.
+    // A last row that is not full (10 cards in rows of 4 or 8 left Worst week / Worst month beside an empty
+    // hole, Gemini audit 2026-12-06) shares the row's width out among its cards. Notes that span the whole
+    // row (the "no result yet · why" line, an empty-view message) are left as they are.
+    function fillStatRow(row) {
+      const kids = Array.from(row.children).filter(k => !k.classList.contains('col-span-full') && k.tagName !== 'DETAILS');
+      kids.forEach(k => k.style.removeProperty('grid-column'));
+      const cards = kids.filter(k => getComputedStyle(k).display !== 'none');
+      const cols = String(getComputedStyle(row).gridTemplateColumns || '').split(' ').filter(Boolean).length;
+      const rem = cols > 1 ? cards.length % cols : 0;
+      if (!rem) return;
+      const last = cards.slice(-rem), base = Math.floor(cols / rem), extra = cols % rem;
+      last.forEach((k, i) => { const n = base + (i >= rem - extra ? 1 : 0); if (n > 1) k.style.setProperty('grid-column', 'span ' + n); });
+    }
     function fitStatRow(row) {
       if (!row || !row.offsetWidth) return;
+      fillStatRow(row);
       // Reset every value, measure them all in one go, then set the sizes: one layout,
       // not one per value.
       const els = Array.from(row.querySelectorAll('.mono-num'));
@@ -6171,7 +6188,7 @@
         document.getElementById('anBuckets').innerHTML = '<div class="text-slate-500 text-center py-4">No trades in this period.</div>';
         document.getElementById('anFlags').innerHTML = '';
         ['anInsights', 'anBreakdown'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
-        if (!rep) { ['btPairs', 'btDays'].forEach(id => { document.getElementById(id).innerHTML = ''; }); if (btChartInstance) { btChartInstance.destroy(); btChartInstance = null; } }
+        if (!rep) { ['btPairs', 'btDays'].forEach(id => { document.getElementById(id).innerHTML = '<div class="text-slate-500 text-center py-4">No closed trades here.</div>'; }); renderBacktestChart([]); }
         document.getElementById('anDemoLine').classList.add('hidden');
         renderAnDemo([], cur);
         document.getElementById('anBody').innerHTML = '';
@@ -12397,7 +12414,9 @@
         + (list.length ? '<table class="w-full text-left"><tbody>' + list.map(r => '<tr class="border-t border-terminal-border/60"><td class="py-1.5 pr-2 text-slate-200">' + luckMark(r.lk) + esc(r.key) + '</td><td class="pr-2 text-slate-500 whitespace-nowrap">' + r.n + ' alerts · ' + pct(r.win) + '</td><td class="text-right font-bold whitespace-nowrap ' + (r.avgR >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + rfmt(r.avgR) + pTag(r.avgPct) + ' avg</td></tr>').join('') + '</tbody></table>' : '<div class="text-slate-500">None with ' + minN + '+ alerts.</div>') + '</div>';
       host.innerHTML = head + '<p class="text-slate-500 text-[11px] mb-3">Combinations of channel, score, stop width and time of day (IST), from ' + items.length + ' alerts with a result. Only setups with ' + minN + ' or more alerts are listed. Past results, so treat them as a lead to check, not a rule.</p>'
         + '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">' + tbl('Best: take these', best, 'text-emerald-300') + tbl('Worst: skip these', worst, 'text-rose-300') + '</div>'
-        + '<p class="luck-legend text-[10px] text-slate-400 mt-2">' + LUCK_LEGEND + '. Each is the best (or worst) of many combinations, so expect less than it shows.</p>';
+        // The mark legend is printed once, in the line right under this card (#sigBdTop): it used to show here too,
+        // twice in a row (Gemini audit, 2026-12-06).
+        + '<p class="text-[10px] text-slate-400 mt-2">Each is the best (or worst) of many combinations, so expect less than it shows.</p>';
     }
 
 
@@ -12741,7 +12760,7 @@
       const first = graded[0].pr.signal.date, last = graded[graded.length - 1].pr.signal.date;
       const days = Math.max(1, Math.round((btDate(last) - btDate(first)) / 864e5) + 1);
       const tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
-      const cell = (l, v, sub, c, tip) => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="text-[10px] uppercase tracking-wider text-slate-500">' + l + '</div><div class="text-sm font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-500 truncate">' + sub + '</div>' : '') + '</div>';
+      const cell = (l, v, sub, c, tip) => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="text-[10px] uppercase tracking-wider text-slate-500">' + l + '</div><div class="text-sm font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-500">' + sub + '</div>' : '') + '</div>';
       const stats = '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-3">'
         + cell('Graded alerts', st.n, filled + ' filled · ' + nofill + ' never filled' + (timeouts ? ' · ' + timeouts + ' timed out' : ''))
         + cell('Fill rate', (filled + nofill) ? pct(filled / (filled + nofill) * 100) : '—', 'of alerts with a known fill', '', 'Alerts that reached their entry, out of those the scanner has judged (filled or never filled).')
@@ -13719,7 +13738,7 @@
       const rows = demoPlay(cfg, cfg.feesOn), run = demoRun(rows, cfg), T = run.trades, n = T.length;
       const first = demoRows[0].pr.signal, last = n ? T[n - 1].x.pr.signal : demoRows[demoRows.length - 1].pr.signal;
       const riskTxt = cfg.mode === 'pct' ? cfg.pct + '% of the balance' : m(cfg.fixed);
-      const cell = (l, v, sub, c, tip) => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="text-[10px] uppercase tracking-wider text-slate-500">' + l + '</div><div class="text-sm font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-500 truncate">' + sub + '</div>' : '') + '</div>';
+      const cell = (l, v, sub, c, tip) => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="text-[10px] uppercase tracking-wider text-slate-500">' + l + '</div><div class="text-sm font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-500">' + sub + '</div>' : '') + '</div>';
       const levTxt = v => v == null ? '—' : (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + 'x';
       const notes = [];
       if (cfg.warn) notes.push('<p class="text-amber-300 mb-2">' + esc(cfg.warn) + '</p>');
@@ -19062,7 +19081,7 @@
       if (empty) {
         filters.innerHTML = "";
         ["btStrip", "btCheck", "btPairs", "btDays", "btBody", "btMoreBar"].forEach(id => { document.getElementById(id).innerHTML = ""; });
-        if (btChartInstance) { btChartInstance.destroy(); btChartInstance = null; }
+        renderBacktestChart([]);
         return;
       }
       // This book's currency only; the same broker in another currency is its own book.
@@ -19152,6 +19171,9 @@
     function renderBacktestChart(closed, cur) {
       const canvas = document.getElementById("btEquityChart");
       if (btChartInstance) { btChartInstance.destroy(); btChartInstance = null; }
+      // No trades: say so in the box instead of leaving it an empty dark card (Gemini audit, 2026-12-06).
+      const none = document.getElementById("btEquityNone");
+      if (none) none.classList.toggle("hidden", closed.length > 0);
       if (!canvas || typeof Chart === "undefined" || !closed.length) return;
       // From zero, so a loss on the first trade shows as the drop it was.
       let run = 0;
@@ -19572,9 +19594,19 @@
       toast(`Exported ${rows.length} trades`);
     }
 
+    // Drawn icons, not the ☾ / ☀ characters: the moon character came out hair-thin and
+    // hard to see on the light header (Gemini audit, 2026-12-06).
+    const THEME_ICONS = {
+      moon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+      sun: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+    };
     function applyThemeButton() {
       const b = document.getElementById('themeBtn');
-      if (b) b.innerText = document.documentElement.classList.contains('light') ? '☾' : '☀';
+      if (!b) return;
+      const light = document.documentElement.classList.contains('light');
+      b.innerHTML = light ? THEME_ICONS.moon : THEME_ICONS.sun;
+      b.setAttribute('aria-label', light ? 'Switch to dark' : 'Switch to light');
+      b.dataset.icon = light ? 'moon' : 'sun';
     }
     function toggleTheme() {
       const light = document.documentElement.classList.toggle('light');
@@ -19599,6 +19631,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-06.234', pr: 145, title: 'Small fixes from an outside check', pts: ['Profit factor on the Dashboard shows — with no trades (it said 0.00 · losses outweigh); Analysis\'s equity curve, By pair and By day say "No closed trades here" instead of empty boxes', 'The light / dark button is a drawn sun and moon (the thin ☾ was hard to see in light mode); the luck legend in Edge & breakdowns shows once, not twice', 'A short last row of number cards (Worst week / Worst month) now fills the row; Backtest report subtitles wrap instead of ending in …; clearer Money in / out wording'] },
       { v: '2026-12-06.233', pr: 146, title: 'Settings: Auto trade, the live bot\'s settings', pts: ['New Settings → Auto trade: what the live bot trades with now (risk a trade in USDT and ₹, typical position and margin, open trades, kill switch, each setup\'s rules), read from the bot\'s own report', 'Change risk, leverage, SL, exits, setups on / off and Save to bot: checked against the bot\'s limits, it uses them from its next tick for new trades; open trades keep theirs. Not saved yet = the Auto trade backtest plays them first', 'Restart kill switch: the 5 Dec trades closed outside the bot were booked as full losses and stopped it; the bot now books them at their real price'] },
       { v: '2026-12-06.231', pr: 144, title: 'Review moved into AI review', pts: ['The hand Review tab (Clean / Mistake… / Review) is gone: Analysis → AI review now lists the period\'s trades, and Gemini marks each one ✓ right, ✗ wrong or ~ mixed with what was right and wrong', 'Bot (Auto) trades are judged by the bot\'s own rules and order log (setup, alert entry, fill, stop, exit, R), not by discipline', 'Filter the list by mark; the mark also shows in the trade\'s inspector, and the AI review tab counts trades not checked yet'] },
       { v: '2026-12-06.230', pr: 143, title: 'Demo vs you: exit times', pts: ['Under You: the date and time you closed the trade. Under Plan: when the plan hit its TP or SL (IST), so you see when you went off the plan', 'Past the first day the candles are 15m / 4h: that time starts with ~ (hover for the candle\'s span)', 'A CoinDCX report trade\'s line now shows when it opened, not when it closed'] },

@@ -7090,6 +7090,9 @@ async function sigBreakdownRun(seed) {
     await page.waitForTimeout(150);
     let v = await look();
     check(v.cols === 3, 'three columns at 1600px: ' + v.cols);
+    // The mark legend shows once in Edge & breakdowns: under Best and worst setups it used to show twice in a row.
+    const leg = await page.evaluate(() => ({ n: [...document.querySelectorAll('[data-sigsec="edge"] .luck-legend')].filter(e => e.getClientRects().length).length, rows: document.querySelectorAll('#sigSetups tr').length, setups: document.getElementById('sigSetups').innerText }));
+    check(leg.n === 1 && leg.rows > 0 && !/holds up · /.test(leg.setups), 'luck legend once in Edge & breakdowns: ' + JSON.stringify({ n: leg.n, rows: leg.rows }));
     check(v.first[0] === 'By outcome', 'first card starts the first column: ' + JSON.stringify(v.first));
     const tallest = Math.max(...v.colH), shortest = Math.min(...v.colH);
     check(tallest - shortest < 140, 'columns end close together: ' + JSON.stringify(v.colH));
@@ -9792,6 +9795,79 @@ async function pushRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Phone alerts: imports push closed trades / money moves / outages to ntfy once saved (2-run rule, carry), Settings card topic, switches, test, sync');
 }
 
+// Fixes from an outside (Gemini) check, 2026-12-06: an empty journal's Dashboard and Analysis say "no trades"
+// instead of a 0.00 profit factor and blank charts, the theme button is a drawn icon, and a short last row of
+// number cards fills its row.
+async function auditFixRun(seed) {
+  const errs = [];
+  const check = (ok, what) => { if (!ok) errs.push(what); };
+  for (const [name, vp, cols] of [['desktop', { width: 1366, height: 900 }, 4], ['wide', { width: 1600, height: 900 }, 8], ['phone', { width: 390, height: 844 }, 2]]) {
+    const ctx = await browser.newContext({ viewport: vp, timezoneId: 'Asia/Kolkata' });
+    await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errs.push(name + ' page error: ' + (e.stack || e.message)));
+    try {
+      await page.goto(base, { waitUntil: 'load' });
+      await page.waitForTimeout(200);
+      // Empty journal: Profit factor has nothing to divide.
+      const pf = await page.evaluate(() => { const c = [...document.getElementById('kpiRibbon').children].find(x => /^profit factor/i.test(x.innerText.trim())); return c ? c.innerText.replace(/\s+/g, ' ').trim() : ''; });
+      check(/^Profit factor — no trades yet/i.test(pf) && !/losses outweigh/.test(pf), name + ': empty profit factor: ' + pf);
+      // Only break-even trades: still no verdict. One loss: 0.00, losses outweigh.
+      const pf2 = await page.evaluate(() => { const s = { n: 2, wins: 0, losses: 0, pf: 0, net: 0, winRate: 0, rCount: 0, expectancy: 0 }; renderKPIRibbon(s, [], 'USD'); const a = [...document.getElementById('kpiRibbon').children].find(x => /^profit factor/i.test(x.innerText.trim())).innerText.replace(/\s+/g, ' ').trim();
+        Object.assign(s, { n: 1, losses: 1, net: -5 }); renderKPIRibbon(s, [], 'USD'); const b = [...document.getElementById('kpiRibbon').children].find(x => /^profit factor/i.test(x.innerText.trim())).innerText.replace(/\s+/g, ' ').trim(); renderAll(); return [a, b]; });
+      check(/— no wins or losses yet/i.test(pf2[0]) && /0\.00 losses outweigh/i.test(pf2[1]), name + ': profit factor with break-evens / a loss: ' + JSON.stringify(pf2));
+      // The theme button: a drawn sun in dark, a drawn moon in light, dark ink on the light header.
+      const th = () => page.evaluate(() => { const b = document.getElementById('themeBtn'), svg = b.querySelector('svg'); return { icon: b.dataset.icon, svg: !!svg, w: svg ? svg.getBoundingClientRect().width : 0, ink: getComputedStyle(b).color, label: b.getAttribute('aria-label'), text: b.innerText.trim() }; });
+      let t = await th();
+      check(t.icon === 'sun' && t.svg && t.w >= 12 && t.text === '', name + ': dark theme button: ' + JSON.stringify(t));
+      await page.click('#themeBtn');
+      t = await th();
+      check(t.icon === 'moon' && t.svg && t.label === 'Switch to dark' && /^rgb\((\d+), (\d+), (\d+)\)$/.test(t.ink) && t.ink.match(/\d+/g).slice(0, 3).every(n => +n < 80), name + ': light theme button: ' + JSON.stringify(t));
+      await page.click('#themeBtn');
+      // Analysis with no trades: the report's chart, pairs and days say so.
+      await page.evaluate(() => { state.ui.anSec = 'report'; save(); switchTab('analysis'); });
+      await page.waitForTimeout(100);
+      const an = await page.evaluate(() => { const n = document.getElementById('btEquityNone'); return { none: !!n && !n.classList.contains('hidden') && n.getClientRects().length > 0, text: n ? n.innerText : '', pairs: document.getElementById('btPairs').innerText.trim(), days: document.getElementById('btDays').innerText.trim() }; });
+      check(an.none && /No closed trades here/.test(an.text) && an.pairs === 'No closed trades here.' && an.days === 'No closed trades here.', name + ': empty Analysis report: ' + JSON.stringify(an));
+      // With trades the note goes and the chart draws (no Chart.js here: only the note is checked).
+      await page.evaluate(s => { const p = JSON.parse(s); state.trades = p.trades; state.accounts = p.accounts; state.ui.account = 'all'; state.ui.anPeriod = 'all'; save(); renderAll(); switchTab('analysis'); }, JSON.stringify(seed));
+      await page.waitForTimeout(100);
+      const an2 = await page.evaluate(() => ({ hidden: document.getElementById('btEquityNone').classList.contains('hidden'), pairs: document.getElementById('btPairs').innerText }));
+      check(an2.hidden && !/No closed trades/.test(an2.pairs), name + ': Analysis report with trades still says none: ' + JSON.stringify(an2));
+      // A number row of 10 / 11 / 3 cards: the last row's cards share its width (no hole), full rows untouched.
+      const fill = await page.evaluate(() => {
+        const out = {};
+        for (const n of [8, 10, 11, 3]) {
+          const row = document.createElement('div');
+          row.className = 'statrow grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8';
+          for (let i = 0; i < n; i++) { const c = document.createElement('div'); c.innerHTML = '<span>Card ' + i + '</span><div class="mono-num">1.00R</div>'; row.appendChild(c); }
+          const note = document.createElement('details'); note.className = 'col-span-full'; note.innerHTML = '<summary>note</summary>'; row.appendChild(note);
+          document.getElementById('view-analysis').appendChild(row);
+          fitStatRow(row);
+          const kids = [...row.children].filter(k => k.tagName !== 'DETAILS'), cols = getComputedStyle(row).gridTemplateColumns.split(' ').length;
+          const lastTop = kids[kids.length - 1].getBoundingClientRect().top, lastRow = kids.filter(k => Math.abs(k.getBoundingClientRect().top - lastTop) < 2);
+          out[n] = { cols, spans: kids.map(k => k.style.gridColumn || ''), lastW: Math.round(lastRow.reduce((a, k) => a + k.getBoundingClientRect().width, 0)), rowW: Math.round(row.clientWidth), noteSpan: note.style.gridColumn || '' };
+          row.remove();
+        }
+        return out;
+      });
+      const want = { 2: { 8: [], 10: [], 11: ['span 2'], 3: ['span 2'] }, 4: { 8: [], 10: ['span 2', 'span 2'], 11: ['', '', 'span 2'], 3: ['', '', 'span 2'] }, 8: { 8: [], 10: ['span 4', 'span 4'], 11: ['span 2', 'span 3', 'span 3'], 3: ['span 2', 'span 3', 'span 3'] } }[cols];
+      for (const n of [8, 10, 11, 3]) {
+        const f = fill[n], tail = want[n].length ? f.spans.slice(-want[n].length) : [];
+        check(f.cols === cols && JSON.stringify(tail) === JSON.stringify(want[n]) && f.spans.slice(0, f.spans.length - want[n].length).every(x => x === '') && f.noteSpan === '', name + ': ' + n + ' cards in ' + cols + ' columns: ' + JSON.stringify(f));
+        // The last row reaches the row's right edge (1px lines between cards).
+        check(f.rowW - f.lastW <= cols + 2, name + ': ' + n + ' cards: last row ' + f.lastW + 'px of ' + f.rowW + 'px');
+      }
+      // Money in / out wording.
+      const wd = await page.evaluate(() => document.body.innerHTML.includes("Both date the balance") ? 'old' : 'new');
+      check(wd === 'new', name + ': Money in / out wording still old');
+    } catch (e) { errs.push(name + ' threw: ' + e.message); }
+    await ctx.close();
+  }
+  if (errs.length) failures.push('Outside-check fixes:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Outside-check fixes: empty profit factor, drawn theme icon, empty Analysis charts, short last card row fills, legend once');
+}
+
 for (const [name, vp] of [['desktop', { width: 1366, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
   await run(name + ', empty journal', vp, null);
   await run(name + ', sample journal', vp, data);
@@ -9832,6 +9908,7 @@ await setupLevelRun(data);
 await analysisFiltersRun(data);
 await anDemoRun(data);
 await statRowsRun(data);
+await auditFixRun(data);
 await chartsRun(data);
 await alertPriceMatchRun(data);
 await aiReviewRun(data);
