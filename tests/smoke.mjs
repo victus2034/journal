@@ -2956,7 +2956,7 @@ async function demoAccountRun(seed) {
     check(/Same alerts, other risk sizes .*2% \$101\.76 \+1\.76%/.test(t), '2% row (100 → 101.7586): ' + t.slice(0, 1400));
     const first = await page.$eval('#sigDemoTrades tbody tr', tr => tr.innerText.replace(/\s+/g, ' ').trim());
     check(/^7 2026-10-07 10:00 S6USD Long 4H 1\.00% -1\.00R SL \$1\.02 \$101\.96 · 1\.0x — -\$0\.08 -\$1\.02 \$100\.94$/.test(first), 'newest trade first, with its fee: ' + first);
-    check((await text()).includes('Real orders off: every trade at its exact risk ÷ stop size') && (await text()).includes('0 of 7 placed'), 'real orders off says so, and that none of these made-up coins is on Delta');
+    check((await text()).includes('Real orders off') && (await text()).includes('every trade at its exact risk ÷ stop size') && (await text()).includes('(0 of 7 placed)'), 'real orders off says so, and that none of these made-up coins is on Delta');
     // Fees (lakky, 2026-11-07): on by default at Delta's rates and said in money. Worked out
     // here apart from the app: each result already carries 0.0826R of fee on a 1% stop, so the
     // fee paid is risk × 0.0826 and the result before fees is R + 0.0826.
@@ -2965,14 +2965,18 @@ async function demoAccountRun(seed) {
     const usd = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const lm = play(0.0826), none = play(0), mm = play(0.118), ll = play(0.0472);
     t = await text();
-    check(t.includes('Fees on · Delta · limit in, market out: 0.02% maker in + 0.05% taker out + 18% GST = 0.0826% of each position.'), 'fee line says on, broker and rate: ' + t.slice(0, 900));
-    check(t.includes('Paid ' + usd(lm.f) + ' on 7 trades') && t.includes('Without fees: ' + usd(none.b)) && t.includes('Final balance ' + usd(lm.b)) && t.includes('after fees'), 'fees paid ' + usd(lm.f) + ', without ' + usd(none.b) + ': ' + t.slice(0, 900));
+    // v.229: the key numbers show; the rates are folded under Details until tapped, and stay open across redraws.
+    check(t.includes('Fees on · Delta ' + usd(lm.f) + ' paid') && t.includes('Rate (limit in, market out) 0.0826%') && !t.includes('maker in'), 'fee note: broker, paid and rate, the legs folded: ' + t.slice(0, 900));
+    check(t.includes('Per trade (7 trades) about ' + usd(lm.f / 7)) && t.includes('Without fees ' + usd(none.b)) && t.includes('Final balance ' + usd(lm.b)) && t.includes('after fees'), 'fees paid ' + usd(lm.f) + ', without ' + usd(none.b) + ': ' + t.slice(0, 900));
+    await page.click('#sigDemoFeeLine summary');
+    t = await text();
+    check(t.includes('Limit in, market out: 0.02% maker in + 0.05% taker out + 18% GST = 0.0826% of each position') && await page.evaluate(() => demoHow.fee === true), 'Details opens the fee legs: ' + t.slice(0, 900));
     const feeCol = await page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.children[8].innerText.trim()));
     check(feeCol.length === 7 && feeCol.every(x => /^-\$0\.0[89]$/.test(x)), 'a fee on every trade: ' + JSON.stringify(feeCol));
     // Market in and out: 0.05% + 0.05% + GST = 0.118%; limit both: 0.0472%.
     await page.selectOption('#sigDemoOrders', 'mm');
     t = await text();
-    check(t.includes('0.05% taker in + 0.05% taker out + 18% GST = 0.1180%') && t.includes('Final balance ' + usd(mm.b)) && t.includes('Paid ' + usd(mm.f)), 'market in and out → ' + usd(mm.b) + ': ' + t.slice(0, 700));
+    check(t.includes('0.05% taker in + 0.05% taker out + 18% GST = 0.1180%') && t.includes('Final balance ' + usd(mm.b)) && t.includes(usd(mm.f) + ' paid'), 'market in and out (Details still open after the redraw) → ' + usd(mm.b) + ': ' + t.slice(0, 700));
     await page.selectOption('#sigDemoOrders', 'll');
     t = await text();
     check(t.includes('= 0.0472%') && t.includes('Final balance ' + usd(ll.b)), 'limit in and out → ' + usd(ll.b) + ': ' + t.slice(0, 700));
@@ -2980,7 +2984,7 @@ async function demoAccountRun(seed) {
     // CoinDCX: same rates as Delta on lakky's fills, so the same balance; its rates are its own.
     await page.click('#sigDemo button[data-broker="coindcx"]');
     t = await text();
-    check(t.includes('Fees on · CoinDCX · limit in') && t.includes('Final balance ' + usd(lm.b)), 'CoinDCX: ' + t.slice(0, 700));
+    check(t.includes('Fees on · CoinDCX') && t.includes('Rate (limit in') && t.includes('Final balance ' + usd(lm.b)), 'CoinDCX: ' + t.slice(0, 700));
     await page.fill('#sigDemoTk', '0.1');
     const dcx = play((0.02 + 0.1) * 1.18);
     t = await text();
@@ -2993,7 +2997,7 @@ async function demoAccountRun(seed) {
     // No fees is the tab's Fees switch: the line says off and what fees would have cost.
     await page.click('#sigDemo button[data-broker="off"]');
     t = await text();
-    check(await page.evaluate(() => state.ui.sigNoFee === true) && t.includes('Fees off') && t.includes('Final balance ' + usd(none.b)) && t.includes("With Delta's fees (limit in, market out, 0.0826%): " + usd(lm.b)) && !(await page.$('#sigDemoOrders')), 'no fees: ' + t.slice(0, 700));
+    check(await page.evaluate(() => state.ui.sigNoFee === true) && t.includes('Fees off') && t.includes('Final balance ' + usd(none.b)) && t.includes("With Delta's fees (limit in, market out, 0.0826%) " + usd(lm.b)) && !(await page.$('#sigDemoOrders')), 'no fees: ' + t.slice(0, 700));
     check(await page.$eval('#sigFeeBar button[data-nofee="1"]', b => b.className.includes('text-amber-400')), 'the tab Fees switch shows Without');
     await page.click('#sigDemo button:has-text("Charge fees")');
     t = await text();
@@ -3140,7 +3144,7 @@ async function demoWithdrawRun(seed) {
         market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H', filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: 99, entry: 100 }));
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigCoins: '', sigSec: 'alerts' });
       state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false };
-      demoTrOpen = true;
+      demoTrOpen = true; demoHow.wd = true;
       switchTab('signals'); renderAll(); setSigSec('demo');
     });
     await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/.test(document.getElementById('sigDemoOut').innerText));
@@ -3157,8 +3161,8 @@ async function demoWithdrawRun(seed) {
       return { cfg: cfg.wd, end: money(r.end, 'USD'), wd: money(r.wd, 'USD'), total: money(r.total, 'USD'), ret: pfmt(r.ret), n: r.wds.length, off: money(off.total, 'USD'), trades: r.trades.length, first: r.wds[0] && money(r.wds[0].amt, 'USD') }; });
     check(R.cfg && R.cfg.at === 125 && R.n === 3 && R.wd === '$103.20' && R.end === '$100.00' && R.total === '$203.20' && R.first === '$44.00', 'three withdrawals at 125 (44 + 29.6 + 29.6): ' + JSON.stringify(R));
     let line = await text('#sigDemoWdLine');
-    check(line.includes('each time a trade leaves the balance at $125.00 or more, take out the profit above $100.00 (back to the start)') && line.includes('Taken out $103.20 in 3 withdrawals (2 Oct – 8 Oct), about $34.40 each')
-      && line.includes('Left in the account ' + R.end + '; with what was taken out ' + R.total + ' (' + R.ret + ')') && line.includes('Without withdrawals: ' + R.off), 'withdrawals line: ' + line);
+    check(line.includes('Each time a trade leaves the balance at $125.00 or more, take out the profit above $100.00 (back to the start)') && line.includes('Withdrawals on $103.20 taken out') && line.includes('3 withdrawals (2 Oct – 8 Oct) about $34.40 each')
+      && line.includes('Left in the account ' + R.end) && line.includes('With what was taken out ' + R.total + ' (' + R.ret + ')') && line.includes('Without withdrawals ' + R.off), 'withdrawals note: ' + line);
     const wrows = await page.$$eval('#sigDemoWds tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     check(wrows.length === 3 && wrows[0] === '3 8 Oct 10:00 -$29.60 $100.00 $103.20 $129.60 #8 W7USD' && wrows[2] === '1 2 Oct 10:00 -$44.00 $100.00 $44.00 $144.00 #2 W1USD', 'withdrawals table, newest first, back to $100: ' + JSON.stringify(wrows));
     check((await text('#sigDemoStats [data-demo="end"]')) === 'Final balance ' + R.end + ' from $100.00 · ' + R.wd + ' taken out', 'final balance card: ' + (await text('#sigDemoStats [data-demo="end"]')));
@@ -3184,7 +3188,7 @@ async function demoWithdrawRun(seed) {
     await page.fill('#sigDemoWdAmt', '20');
     line = await text('#sigDemoWdLine');
     const F = await page.evaluate(() => { const cfg = demoCfg(), r = demoRun(demoPlay(cfg, cfg.feesOn), cfg); return { n: r.wds.length, wd: money(r.wd, 'USD'), amts: r.wds.map(w => w.amt) }; });
-    check(line.includes('take out $20.00, then trade on') && F.amts.every(a => a === 20) && line.includes('Taken out ' + F.wd + ' in ' + F.n + ' withdrawals'), 'fixed $20: ' + line + ' ' + JSON.stringify(F));
+    check(line.includes('take out $20.00, then trade on') && F.amts.every(a => a === 20) && line.includes(F.wd + ' taken out') && line.includes(F.n + ' withdrawals ('), 'fixed $20: ' + line + ' ' + JSON.stringify(F));
     await page.click('#sigDemo button[data-wdmode="pct"]');
     await page.fill('#sigDemoWdAmt', '25');
     check((await text('#sigDemoWdLine')).includes('take out 25% of the balance'), '25%: ' + (await text('#sigDemoWdLine')));
@@ -3210,7 +3214,7 @@ async function demoWithdrawRun(seed) {
     await page.evaluate(() => { state.ui.sigDemo = { start: 1000, cur: 'INR', mode: 'pct', pct: 10, real: false, wd: false, wdAt: 200, wdFixed: 5000 }; save(); setSigSec('demo'); });
     await page.click('#sigDemo button[data-wd="1"]');
     st = await page.evaluate(() => state.ui.sigDemo);
-    check(st.wdAt === 2000 && st.wdFixed === 1000 && (await text('#sigDemoWdLine')).includes('at ₹2,000.00 or more') && /in 1 withdrawal \(\d+ Oct\)\. Left/.test(await text('#sigDemoWdLine')), '₹1,000 start: target ₹2,000: ' + JSON.stringify(st) + ' ' + (await text('#sigDemoWdLine')));
+    check(st.wdAt === 2000 && st.wdFixed === 1000 && (await text('#sigDemoWdLine')).includes('at ₹2,000.00 or more') && /1 withdrawal \(\d+ Oct\) ₹[\d,.]+ Left in the account/.test(await text('#sigDemoWdLine')), '₹1,000 start: target ₹2,000: ' + JSON.stringify(st) + ' ' + (await text('#sigDemoWdLine')));
     await page.click('#sigDemo button[data-wd="0"]');
     check(!(await page.$('#sigDemoWdLine')) && !(await page.$('#sigDemoWdAt')), 'off: no line, no boxes');
     await page.click('#sigDemo button[data-wd="1"]');
@@ -3467,11 +3471,11 @@ async function coinVenueRun(seed) {
     const play = (skip, capRlc) => { let b = 100; A.forEach((a, i) => { if (skip.includes(a[0])) return; let pos = b * 0.02 / (slps[i] / 100); if (capRlc && a[0] === 'RLCUSD' && pos > b * 10) pos = b * 10; b += pos * slps[i] / 100 * a[4]; }); return b; };
     const s0 = play([], false), s1 = play(['MAGICUSD'], false), s2 = play(['MAGICUSD', 'DOGEUSD', 'VELVETUSD'], false), s3 = play(['MAGICUSD', 'DOGEUSD', 'VELVETUSD'], true), s4 = 102.10266;
     const why = await page.$eval('#sigDemoWhy', el => el.innerText.replace(/\s+/g, ' '));
-    const want = ['any size, every alert ' + usd(s0) + ' (' + pf(s0 - 100) + ')',
-      'not on Delta (1 skipped) ' + susd(s1 - s0) + ' (' + pf(s1 - s0) + ')',
-      'stop too tight (2 skipped) ' + susd(s2 - s1) + ' (' + pf(s2 - s1) + ')',
-      'coin\'s max leverage (1 sized down) ' + susd(s3 - s2) + ' (' + pf(s3 - s2) + ')',
-      'whole contracts (1 skipped', '= ' + usd(s4) + ' (' + pf(s4 - 100) + ')'];
+    const want = ['Any size, every alert ' + usd(s0) + ' (' + pf(s0 - 100) + ')',
+      '+ Not on Delta (1 skipped) ' + susd(s1 - s0) + ' (' + pf(s1 - s0) + ')',
+      '+ Stop too tight (2 skipped) ' + susd(s2 - s1) + ' (' + pf(s2 - s1) + ')',
+      '+ Coin\'s max leverage (1 sized down) ' + susd(s3 - s2) + ' (' + pf(s3 - s2) + ')',
+      '+ Whole contracts (1 skipped', '= Real orders ' + usd(s4) + ' (' + pf(s4 - 100) + ')'];
     want.forEach(w => check(why.includes(w), 'what changed: wants "' + w + '" in: ' + why));
     // The steps add up: any size + each change = the result.
     const steps = await page.$$eval('#sigDemoWhy [data-why] b', bs => bs.map(b => parseFloat(b.innerText.replace(/[^\d.+-]/g, '').replace(/\(.*$/, ''))));
@@ -3479,13 +3483,13 @@ async function coinVenueRun(seed) {
     // The button keeps only Delta's coins on the tab: MAGIC goes, so nothing is "not on Delta".
     await page.click('#sigDemoWhy button');
     const after = await page.evaluate(() => ({ coins: state.ui.sigCoins, why: document.getElementById('sigDemoWhy').innerText.replace(/\s+/g, ' '), real: document.getElementById('sigDemoRealLine').innerText.replace(/\s+/g, ' ') }));
-    check(after.coins === 'delta' && !/not on Delta/.test(after.why) && !/not on Delta/.test(after.real) && /Placed 4 of 7/.test(after.real) && after.why.includes('any size, every alert ' + usd(s1)) && after.why.includes('= ' + usd(s4)) && !/Show only/.test(after.why),
+    check(after.coins === 'delta' && !/not on Delta/.test(after.why) && !/not on Delta/.test(after.real) && /4 of 7 placed/.test(after.real) && after.why.includes('Any size, every alert ' + usd(s1)) && after.why.includes('= Real orders ' + usd(s4)) && !/Show only/.test(after.why),
       'Show only Delta coins: ' + JSON.stringify(after));
     // CoinDCX broker with Coins on CoinDCX: nothing "not on CoinDCX" either.
     await page.evaluate(() => { setSigCoins('dcx'); demoFees('coindcx'); });
     const dcx = await page.evaluate(() => document.getElementById('sigDemoRealLine').innerText.replace(/\s+/g, ' '));
     // CoinDCX lists 7 of the 8 (not MRVL): the Demo plays exactly those 7.
-    check(!/not on CoinDCX/.test(dcx) && /Placed \d of 7[,.]/.test(dcx), 'Coins CoinDCX + Demo on CoinDCX play the same 7 alerts: ' + dcx);
+    check(!/not on CoinDCX/.test(dcx) && /\d of 7 placed/.test(dcx), 'Coins CoinDCX + Demo on CoinDCX play the same 7 alerts: ' + dcx);
     // Real orders off: no "What changed" line; Always 1 (a test) has none either.
     await page.evaluate(() => { demoSet('real', false); });
     check(!(await page.$('#sigDemoWhy')), 'no What changed line with real orders off');
@@ -3994,13 +3998,20 @@ async function demoRealRun(seed) {
         filled: true, outcome: a[4] > 0 ? '+' + a[4] + 'R' : 'SL', resultR: a[4], hasReportR: true, price: a[2], entry: a[2], stop: a[3] }));
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigSec: 'demo' });
       state.ui.sigDemo = { start: 100, mode: 'pct', pct: 2 };
-      demoTrOpen = true;
+      demoTrOpen = true; demoHow.real = true;
       switchTab('signals'); renderAll();
     }, A);
     let t = await text();
     // 100 -> +3.808 -> -1.86534 -> +1.96 -> -1.80 = 102.10266
-    check(t.includes('Real orders on · Delta: whole contracts, rounded down') && t.includes('Placed 4 of 8, skipped 4: 1 smaller than 1 contract, 1 stop under 0.1%, 1 stop within 3 ticks, 1 not on Delta.') && t.includes('1 sized down to the coin\'s max leverage.'), 'real orders line: ' + t.slice(0, 1600));
+    check(t.includes('Real orders on · Delta 4 of 8 placed') && t.includes('Whole contracts, rounded down') && t.includes('Skipped 4: 1 smaller than 1 contract · 1 stop under 0.1% · 1 stop within 3 ticks · 1 not on Delta') && t.includes('(1 sized down to the coin\'s max leverage)'), 'real orders note: ' + t.slice(0, 1600));
     check(t.includes('Final balance $102.10') && t.includes('Trades 4 +4 skipped'), 'real orders by hand → $102.10: ' + t.slice(0, 1800));
+    // v.229: the Skipped line names every reason, so its counts add up to the total (no free margin was left out before).
+    const skipSum = await page.evaluate(() => { const l = [...document.querySelectorAll('#sigDemoRealLine .dn-line')].map(d => d.innerText).find(x => /^Skipped/.test(x)) || '', m = l.match(/^Skipped ([\d,]+): (.*)$/);
+      return m ? [+m[1].replace(/,/g, ''), m[2].split(' · ').reduce((a, x) => a + +x.match(/^[\d,]+/)[0].replace(/,/g, ''), 0)] : null; });
+    check(skipSum && skipSum[0] === 4 && skipSum[1] === 4, 'skipped reasons add up to the total: ' + JSON.stringify(skipSum));
+    // The "= Real orders" row is the Final balance card.
+    const eq = await page.evaluate(() => [document.querySelector('#sigDemoWhy .dn-sum').innerText.split(' ')[0], document.querySelector('#sigDemoStats [data-demo="end"] .mono-num').innerText]);
+    check(eq[0] === eq[1] && eq[0] === '$102.10', '= Real orders matches Final balance: ' + JSON.stringify(eq));
     // innerText needs the table laid out (hidden, its cells run together): wait for it to show.
     await page.waitForFunction(() => { const t = document.getElementById('sigDemoTrades'); return t && t.offsetParent !== null; }, null, { timeout: 5000 }).catch(() => {});
     const rows = await page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
@@ -4027,7 +4038,7 @@ async function demoRealRun(seed) {
     // MRVL 7 x 14, +1.96 = 100.95684; SOL 1 x 90, -1.80 = 99.15684.
     await page.click('#sigDemo button[data-lot1="one"]');
     t = await text();
-    check(t.includes('Final balance $99.16') && t.includes('Placed 5 of 8') && t.includes('1 taken at 1 contract, risking more than planned (up to 3.0% of the balance on one trade, never over 2× the plan).'), 'take 1 contract → $99.16: ' + t.slice(0, 1800));
+    check(t.includes('Final balance $99.16') && t.includes('5 of 8 placed') && t.includes('1 taken at 1 contract (more than planned, never over 2× the plan) up to 3.0% of balance') && t.includes('Too small for 1 contract: taken at 1 contract if it risks up to 2× the plan'), 'take 1 contract → $99.16: ' + t.slice(0, 1800));
     check(/^1 2026-10-01 10:00 BTCUSD Long 4H 4\.00% -1\.00R SL \$3\.00 \$75\.00 · 0\.8x 0\.001 BTC min /.test(await page.$eval('#sigDemoTrades tbody tr:last-child', tr => tr.innerText.replace(/\s+/g, ' ').trim())), 'BTC at 1 contract');
     // Limit 1.5× still takes BTC ($3 = 1.5 × $2); 1.5× is the edge, so a smaller plan skips it.
     await page.selectOption('#sigDemoLot1Cap', '1.5');
@@ -4049,7 +4060,7 @@ async function demoRealRun(seed) {
     // (the scanner R is after Delta's default fee, so each trade nets risk × R)
     let b1 = 100;
     [[75, 4, -1], [22.4, 0.5, 2], [4.3, 0.12, -1.5], [14, 2, 1], [90, 2, -1]].forEach(([p, sl, r]) => { b1 += p * sl / 100 * r; });
-    check(t.includes('Test: every trade is 1 contract, whatever it risks') && t.includes('Placed 5 of 8') && t.includes('Final balance ' + usd(b1)) && (await page.getAttribute('#sigDemoStats [data-demo="end"]', 'title')) === 'Risk 1 contract a trade (test)' && !t.includes('Same alerts, other risk sizes'), 'always 1 contract → ' + usd(b1) + ': ' + t.slice(0, 1600));
+    check(t.includes('Test: every trade is 1 contract (whatever it risks)') && t.includes('5 of 8 placed') && t.includes('Final balance ' + usd(b1)) && (await page.getAttribute('#sigDemoStats [data-demo="end"]', 'title')) === 'Risk 1 contract a trade (test)' && !t.includes('Same alerts, other risk sizes'), 'always 1 contract → ' + usd(b1) + ': ' + t.slice(0, 1600));
     const units = await page.$$eval('#sigDemoTrades tbody tr:not([data-skip])', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     check(units.length === 5 && /0\.001 BTC min/.test(units[4]) && /0\.01 ETH min/.test(units[3]) && /1 SOL min/.test(units[0]), 'always: 1 contract each: ' + units.join(' | '));
     await page.click('#sigDemo button[data-lot1="skip"]');
@@ -4057,21 +4068,21 @@ async function demoRealRun(seed) {
     // Min stop 0: DOGE is placed (0.07% stop, $2 / 0.0007 = $2,872 needs 28x of 100x, 400 x $7.18).
     await page.fill('#sigDemoMinStop', '0');
     t = await text();
-    check(t.includes('Placed 5 of 8') && !t.includes('stop under'), 'min stop 0 places DOGE: ' + t.slice(0, 1400));
+    check(t.includes('5 of 8 placed') && !t.includes('stop under'), 'min stop 0 places DOGE: ' + t.slice(0, 1400));
     for (const v of ['-1', '11', '']) { await page.fill('#sigDemoMinStop', v); check((await text()).includes('Enter the min stop'), 'min stop "' + v + '" says what is wrong'); }
     await page.fill('#sigDemoMinStop', '0.1');
     // Real orders off: every alert at its exact size, 2% each, compounding.
     let b = 100; A.forEach(a => { b += b * 0.02 * a[4]; });
-    check(t.includes('Any size, every alert: ' + usd(b)) || (await text()).includes('Any size, every alert: ' + usd(b)), 'real orders line gives the any-size result ' + usd(b));
+    check(t.includes('Any size, every alert ' + usd(b)) || (await text()).includes('Any size, every alert ' + usd(b)), 'real orders note gives the any-size result ' + usd(b));
     await page.click('#sigDemo button[data-real="0"]');
     t = await text();
-    check(t.includes('Final balance ' + usd(b)) && t.includes('Real orders off') && t.includes('As real Delta orders: $102.10') && t.includes('4 of 8 placed'), 'off → ' + usd(b) + ': ' + t.slice(0, 1400));
+    check(t.includes('Final balance ' + usd(b)) && t.includes('Real orders off') && t.includes('As real Delta orders (4 of 8 placed) $102.10'), 'off → ' + usd(b) + ': ' + t.slice(0, 1400));
     await page.click('#sigDemo button:has-text("Use real orders")');
     check((await text()).includes('Final balance $102.10'), 'Use real orders turns them back on');
     // CoinDCX: its own minimum orders (BTC 0.001 and $60, ETH $24, SOL 0.01), no MRVL or VELVET.
     await page.click('#sigDemo button[data-broker="coindcx"]');
     t = await text();
-    check(t.includes('Real orders on · CoinDCX: whole min orders') && t.includes('not on CoinDCX'), 'CoinDCX specs: ' + t.slice(0, 1400));
+    check(t.includes('Real orders on · CoinDCX') && t.includes('Whole min orders, rounded down') && t.includes('not on CoinDCX'), 'CoinDCX specs: ' + t.slice(0, 1400));
     await page.click('#sigDemo button[data-broker="delta"]');
     // Rupees: Delta India's ₹85 a dollar, so 1 BTC contract = ₹6,375; ₹10,000 at 2% wants ₹5,000.
     await page.evaluate(() => { demoSet('cur', 'INR'); demoSet('start', '10000'); });
@@ -4083,7 +4094,7 @@ async function demoRealRun(seed) {
     await page.evaluate(() => { demoLiveAt = 0; renderSigDemoNow(); });
     await page.waitForFunction(() => !!demoLive, null, { timeout: 5000 });
     t = await text();
-    check(liveCalls === 1 && t.includes('read live from Delta') && t.includes('Placed 0 of 8') && t.includes('None of these 8 alerts'), 'live specs: only BTC + 24 fake coins listed, so nothing places: calls ' + liveCalls + ' ' + t.slice(0, 900));
+    check(liveCalls === 1 && t.includes('read live from Delta') && t.includes('0 of 8 placed') && t.includes('None of these 8 alerts'), 'live specs: only BTC + 24 fake coins listed, so nothing places: calls ' + liveCalls + ' ' + t.slice(0, 900));
     await page.evaluate(() => { demoLive = null; demoLiveAt = Date.now(); renderSigDemoNow(); });
     // Part 2: random alerts, checked trade by trade against sizing worked out here.
     const res = await page.evaluate(() => {
