@@ -8906,8 +8906,8 @@ async function botSettingsRun(seed) {
       ord('SOL', { status: 'open', qty: 0.5, entry: 200, leverage: 10, risk: 1, stop_pct: 4, fill_ts: NOW - 80000 }),
       ord('LINK', { status: 'open', qty: 1, entry: 12.5, leverage: 8, risk: 1, stop_pct: 8, fill_ts: NOW - 80000, exchange_id: 'x1' }),
       ord('ADA', { status: 'pending', qty: 30, entry: 0.5, leverage: 10, risk: 1, stop_pct: 6.67 }),
-      ord('ETH', { status: 'closed', qty: 0.01, entry: 3000, leverage: 15, risk: 1, stop_pct: 5, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x2' }),
-      ord('BNB', { status: 'closed', qty: 0.1, entry: 600, leverage: 12, risk: 1, stop_pct: 6, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x3' })
+      ord('ETH', { status: 'closed', kind: 'fib', qty: 0.01, entry: 3000, sl: 3150, leverage: 15, risk: 1, stop_pct: 5, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x2', r: 1.2, pnl: 1.2 }),
+      ord('BNB', { status: 'closed', setup: 'trend', qty: 0.1, entry: 600, sl: 636, leverage: 12, risk: 1, stop_pct: 6, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x3', r: -1.009, pnl: -1.009 })
     ]) }, report));
   let file = null, sha = 0, puts = [], gets = 0, conflictOnce = false;
   const seeded = JSON.parse(JSON.stringify(seed));
@@ -8948,26 +8948,32 @@ async function botSettingsRun(seed) {
     const bar = await page.$$eval('#setSecBar button', b => b.map(x => x.innerText.trim() + (x.classList.contains('on') ? '*' : '')).join(' | '));
     check(bar === 'Books & rules | Auto trade* | Connections | Backup', 'Settings has an Auto trade section, open: ' + bar);
     const cards = await page.$$eval('#botNow [data-botnow]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
-    check(/Risk a trade 1\.00 USDT ≈ ₹99 · up to 5x/.test(cards), 'risk a trade in USDT and rupees: ' + cards);
-    check(/Open trades 2 \+ 1 waiting margin ≈ 13\.06 USDT · at risk 3\.00 USDT/.test(cards), 'open trades with margin (0.5 x 200 / 10 + 12.5 / 8 + 15 / 10) and risk: ' + cards);
-    check(/Kill switch 23\.77 USDT \/ 15 USDT down from the best point/.test(cards), 'kill switch as the bot counts it: ' + cards);
-    check(/Realized -23\.77 USDT/.test(cards), 'realized: ' + cards);
-    check(/New trades are stopped\. The bot's closed trades are 23\.77 USDT under their best point, past its kill switch \(15\.00 USDT = 15R x 1 USDT\)/.test(await txt('#botKillStop')) && (await txt('#botSetBadge')) === 'Stopped: kill switch', 'a tripped kill switch says so with a Restart: ' + await txt('#botKillStop'));
-    const sizing = await txt('#botSizing');
-    check(/typical stop of 6% \(median of its last 5 orders\): a position of ≈ 16\.67 USDT at 11x, so ≈ 1\.52 USDT/.test(sizing), 'sizing at the median stop (6%: 1/0.06 = 16.67, 70/6 = 11x): ' + sizing);
-    const setups = await txt('#botNowSetups');
-    check(/TL breaks .*Wick\/body SL 0\.75%.*Exit 1\.5R/.test(setups) && /1D fib L2 \+ L4/.test(setups) && /TL with BTC trend/.test(setups), 'each setup with its rules: ' + setups.slice(0, 300));
+    check(/Risk a trade \$1\.00 account default · up to 5x/.test(cards), 'risk a trade in dollars (the ₹ / $ switch is on $): ' + cards);
+    check(/Open trades 2 \+ 1 waiting margin ≈ \$13\.06 · at risk \$3\.00/.test(cards), 'open trades with margin (0.5 x 200 / 10 + 12.5 / 8 + 15 / 10) and risk: ' + cards);
+    check(/Kill switch \$23\.77 \/ \$15 down from the best point/.test(cards), 'kill switch as the bot counts it: ' + cards);
+    check(/Realized -\$23\.77 2 closed · 1W 1L · all strategies/.test(cards), 'realized: ' + cards);
+    check(!/USDT/.test(await txt('#botSetCard')), 'no USDT left on the card in dollars');
+    check(/New trades are stopped\. The bot's closed trades are \$23\.77 under their best point, past its kill switch \(\$15\.00 = 15R x \$1\.00\)/.test(await txt('#botKillStop')) && (await txt('#botSetBadge')) === 'Stopped: kill switch', 'a tripped kill switch says so with a Restart: ' + await txt('#botKillStop'));
+    // Each strategy its own card: on / off, results from the bot's trades, its risk and what a trade uses, its rules.
+    const strats = await page.$$eval('#botStrats [data-botstrat]', c => c.map(x => x.dataset.botstrat).join(' '));
+    check(strats === 'tl fib trend', 'a card per strategy: ' + strats);
+    const res = await page.$$eval('#botStrats [data-botres]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
+    check(/0 \+2 open closed — wins — total R — realized/i.test(res) && /1 closed 1W 0L wins \+1\.20R total R \+\$1\.20 realized/i.test(res) && /1 closed 0W 1L wins -1\.01R total R -\$1\.01 realized/i.test(res), 'results by strategy (TL: 2 open; fib +1.2R; trend -1.009R): ' + res);
+    const sizing = await txt('#botStrats [data-botsize="tl"]'), fibSize = await txt('#botStrats [data-botsize="fib"]');
+    check(/Risk \$1\.00 a trade \(the account's\)\. At its typical stop of 6%: a position of ≈ \$16\.67 at 11x, margin ≈ \$1\.52/.test(sizing), 'TL sizing at the median stop of all orders (6%: 1/0.06 = 16.67, 70/6 = 11x): ' + sizing);
+    check(/typical stop of 5%: a position of ≈ \$20\.00 at 14x/.test(fibSize), 'fib sizing at its own stop (3000 → 3150 = 5%): ' + fibSize);
+    check(await page.$$eval('#botStrats [data-botstrat="fib"] [data-botrow]', r => r.map(x => x.dataset.botrow).join(' ')) === 'fib fibRisk fibLevels fibFlat fibSlGap fibEarly fibTgt fibStep fibGap fibShAt fibShTo fibHold', 'the fib card holds its on / off, risk and rules');
     check(/No settings from the journal/.test(await txt('#botSetStatus')), 'no file yet: ' + await txt('#botSetStatus'));
     check(!(await saveOn()), 'nothing changed: Save is off');
     // 2. A draft: risk 2 and a wider SL. The Auto trade tab plays it before it is saved.
     await setNum('risk', 2); await setNum('slGap', 1.25);
     let ch = await txt('#botSetChanges');
-    check(/Risk a trade: 1 USDT → 2 USDT/.test(ch) && /SL at least: 0\.75 % past entry → 1\.25 % past entry/.test(ch) && await saveOn(), 'the draft is listed, Save on: ' + ch);
+    check(/Risk a trade: \$1\.00 → \$2\.00/.test(ch) && /SL at least: 0\.75 % past entry → 1\.25 % past entry/.test(ch) && await saveOn(), 'the draft is listed, Save on: ' + ch);
     let cfg = await page.evaluate(() => { const c = botCfg(); return [c.risk, c.slGap, botSetups().S[0].chips[1]].join(' '); });
     check(cfg === '2 1.25 Wick/body SL 1.25%', 'the Auto trade backtest plays the draft: ' + cfg);
     // Out of the bot's limits, or exits that do not fit: shown, not saved, not played.
     await setNum('risk', 30);
-    check(/Risk a trade: 0\.1 to 25/.test(await txt('#botSetErrs')) && !(await saveOn()), 'risk over 25 is refused: ' + await txt('#botSetErrs'));
+    check(/Risk a trade: \$0\.10 to \$25\.00/.test(await txt('#botSetErrs')) && !(await saveOn()), 'risk over 25 is refused: ' + await txt('#botSetErrs'));
     check(await page.evaluate(() => botCfg().risk) === 1, 'a refused value plays the saved one');
     await setNum('risk', 2); await setNum('shAt', 2);
     check(/TL trades: SL shift to \+0\.75R at \+2R needs shift-to < shift-at < exit \(1\.5R\)/.test(await txt('#botSetErrs')) && !(await saveOn()), 'a shift past the target is refused: ' + await txt('#botSetErrs'));
@@ -8979,29 +8985,32 @@ async function botSettingsRun(seed) {
     await page.click('#botSetCard [data-botrow="maxLev"] button[title]');
     await page.click('#botSetCard [data-botfield="breaks"]');
     await page.click('#botSetCard [data-botlv="L3"]');
+    await setNum('fibRisk', 3);
     ch = await txt('#botSetChanges');
-    check(/TL breaks: on → off/.test(ch) && /Fib levels: L2 \+ L4 → L2 \+ L3 \+ L4/.test(ch), 'on / off and levels in the draft: ' + ch);
+    check(/TL breaks: on → off/.test(ch) && /Fib levels: L2 \+ L4 → L2 \+ L3 \+ L4/.test(ch) && /Fib risk a trade: the account's → \$3\.00/.test(ch), 'on / off, levels and a strategy\'s own risk in the draft: ' + ch);
+    check(/Risk \$3\.00 a trade\. At its typical stop of 5%: a position of ≈ \$60\.00/.test(await txt('#botStrats [data-botsize="fib"]')) && /Risk \$2\.00 a trade \(the account's\)/.test(await txt('#botStrats [data-botsize="trend"]')), 'each card sizes on its own risk: ' + await txt('#botStrats [data-botsize="fib"]'));
+    check(await page.evaluate(() => [botStratRisk(botCfg(), 'fib'), botStratRisk(botCfg(), 'brk'), botStratRisk(botCfg(), 'trend')].join(' ')) === '3 2 2', 'the Auto trade tab plays each strategy at its own risk');
     // The Auto trade tab says it plays a draft, with money at the draft's risk.
     await page.evaluate(() => { switchTab('signals'); setSigKind('auto'); });
     await page.waitForSelector('#botDraftNote', { timeout: 5000 });
     const note = await txt('#botDraftNote'), brk = await page.evaluate(() => botSetups().S[0].on);
-    check(/Playing your changes not saved to the bot yet: .*Risk a trade: 1 USDT → 2 USDT/.test(note) && brk === false, 'Auto trade tab plays and names the draft: ' + note);
-    check(/at 2 USDT a trade|fees in/.test(await txt('#botStrip [data-botcard="Total R"]')), 'Total R in money at the draft\'s risk: ' + await txt('#botStrip [data-botcard="Total R"]'));
+    check(/Playing your changes not saved to the bot yet: .*Risk a trade: \$1\.00 → \$2\.00/.test(note) && brk === false, 'Auto trade tab plays and names the draft: ' + note);
+    check(/at each strategy's risk|fees in$/.test(await txt('#botStrip [data-botcard="Total R"]')) && !/USDT/.test(await txt('#botStrip')), 'Total R in money at each strategy\'s risk: ' + await txt('#botStrip [data-botcard="Total R"]'));
     // A reload keeps the draft (this device only).
     await page.reload({ waitUntil: 'load' });
     await page.evaluate(() => openSettings('bot'));
     await page.waitForSelector('#botSetChanges', { timeout: 10000 });
-    check(/Risk a trade: 1 USDT → 2 USDT/.test(await txt('#botSetChanges')), 'the draft survives a reload');
+    check(/Risk a trade: \$1\.00 → \$2\.00/.test(await txt('#botSetChanges')), 'the draft survives a reload');
     // 3. Save: one confirm listing every change; Cancel sends nothing; OK writes only what differs from the bot's own.
     answer = false; dialogs = [];
     await page.click('#botSaveBtn');
     await page.waitForTimeout(300);
-    check(dialogs.length === 1 && /Send these to the LIVE bot \(real money\)\?/.test(dialogs[0]) && /Risk a trade: 1 USDT → 2 USDT/.test(dialogs[0]) && /Open trades keep their own stops and exits/.test(dialogs[0]) && !puts.length, 'Cancel sends nothing: ' + dialogs.join(' / ').slice(0, 200));
+    check(dialogs.length === 1 && /Send these to the LIVE bot \(real money\)\?/.test(dialogs[0]) && /Risk a trade: \$1\.00 → \$2\.00/.test(dialogs[0]) && /Open trades keep their own stops and exits/.test(dialogs[0]) && !puts.length, 'Cancel sends nothing: ' + dialogs.join(' / ').slice(0, 200));
     answer = true; dialogs = []; conflictOnce = true;
     await page.click('#botSaveBtn');
     await putsNow(1);
     const doc = puts[0] || {};
-    check(puts.length === 1 && JSON.stringify(doc.settings) === JSON.stringify({ risk: 2, slGap: 1.25, breaks: false, fibLevels: ['L2', 'L3', 'L4'] }) && doc.version === 1 && /^journal 2026-/.test(doc.by) && Date.parse(doc.at) > 0,
+    check(puts.length === 1 && JSON.stringify(doc.settings) === JSON.stringify({ risk: 2, slGap: 1.25, breaks: false, fibLevels: ['L2', 'L3', 'L4'], fibRisk: 3 }) && doc.version === 1 && /^journal 2026-/.test(doc.by) && Date.parse(doc.at) > 0,
       'saved once (after a 409, read again), only the changes: ' + JSON.stringify(doc));
     check(await page.evaluate(() => !state.ui.botDraft && !document.querySelector('#botSetChanges')), 'saved: no draft left');
     check(/waiting for the bot to read them/.test(await txt('#botSetStatus')), 'waits for the bot: ' + await txt('#botSetStatus'));
@@ -9012,8 +9021,8 @@ async function botSettingsRun(seed) {
     const st = await txt('#botSetStatus');
     check(/the bot runs with them/.test(st) && /Not used by the bot: maxOpen 99: outside 0 to 50/.test(st), 'the bot\'s answer: ' + st);
     const shown = await page.evaluate(() => [document.querySelector('[data-botfield="risk"]').value, (document.querySelector('[data-botrow="risk"]').innerText.match(/bot's own [^↺]*/) || [''])[0].trim(), !document.querySelector('#botKillStop')].join(' | '));
-    check(shown === '2 | bot\'s own 1 USDT | true', 'the form shows your value and the bot\'s own: ' + shown);
-    check(/Risk a trade 2\.00 USDT/.test(await txt('#botNow [data-botnow="Risk a trade"]')), 'the card shows what it runs with now');
+    check(shown === '2 | bot\'s own $1.00 | true', 'the form shows your value and the bot\'s own: ' + shown);
+    check(/Risk a trade \$2\.00/.test(await txt('#botNow [data-botnow="Risk a trade"]')), 'the card shows what it runs with now');
     // 5. Restart kill switch keeps your settings; Back to bot defaults keeps the restart.
     dialogs = [];
     await page.click('#botKillBtn2');
@@ -9025,6 +9034,15 @@ async function botSettingsRun(seed) {
     await putsNow(3);
     const d = puts[2] || {};
     check(/back on its own settings/.test(dialogs[0] || '') && /The kill switch restart is kept/.test(dialogs[0] || '') && JSON.stringify(Object.keys(d.settings || {})) === '["killFrom"]', 'defaults: only the restart stays: ' + JSON.stringify(d.settings));
+    // 5b. Rupees: the card's ₹ / $ switch (the top bar's) puts every amount in ₹ at the CoinDCX rate; a risk is typed in ₹, kept in USDT.
+    await page.click('#botCurSwitch [data-botcur="INR"]');
+    const fx = await page.evaluate(() => botFxInr()), inr = await txt('#botSetCard');
+    check(await page.evaluate(() => viewCur()) === 'INR' && inr.indexOf('Realized -₹' + Math.round(23.7657 * fx).toLocaleString('en-IN')) !== -1 && !/\$|USDT/.test(inr.replace(/\$ USD|a USDT/g, '')), 'rupees everywhere on the card (-23.7657 x ' + fx + '): ' + inr.slice(0, 200));
+    const riskNow = await page.evaluate(() => botWanted(true).cfg.risk), riskBox = await page.$eval('#botSetCard [data-botfield="risk"]', e => e.value);
+    check(riskBox === String(+(riskNow * fx).toFixed(2)), 'the risk box in rupees (' + riskNow + ' x ' + fx + '): ' + riskBox);
+    await setNum('trendRisk', 300);
+    check(await page.evaluate(() => botDraftSet().trendRisk) === +(300 / fx).toFixed(4) && /With trend risk a trade: the account's → ₹300/.test(await txt('#botSetChanges')), '₹300 typed = USDT kept: ' + await page.evaluate(() => botDraftSet().trendRisk));
+    await page.evaluate(() => { botSetDiscard(); botSetCur('USD'); });
     // 6. A device copy that went bad is cleaned on load; no sync = nothing can be saved.
     const clean = await page.evaluate(() => { const s = JSON.parse(JSON.stringify(state)); s.ui.botDraft = { settings: { risk: 'lots', maxLev: 5, evil: 1, fibLevels: ['L9'] } }; s.ui.botLive = { config: { risk: -3, maxLev: 10 }, active: 'x', read: 'y' }; s.ui.botSaved = 7; const t = sanitizeState(s); return JSON.stringify([t.ui.botDraft, t.ui.botLive.config, t.ui.botLive.active, t.ui.botSaved]); });
     check(clean === '[{"settings":{"maxLev":5}},{"maxLev":10},[],null]', 'bad device copies cleaned: ' + clean);
