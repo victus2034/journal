@@ -7799,6 +7799,19 @@ async function autoTradeRun() {
     });
     const bad = Object.entries(sl).filter(([k, v]) => k !== 'dots' && k !== 'junk' && v !== true).map(([k]) => k);
     check(!bad.length && sl.dots === '110' && sl.junk === '{"fib":[null,null,{"at":"y","cfg":{"sigTgt":"2R"}}],"trendline":[null,null,null]}', 'saved settings: ' + bad.join(', ') + ' ' + JSON.stringify(sl));
+    // Where the slots stand (v.238, lakky: "Slot not showing in ipad i saved in iPhone"): the other tab's slots, not synced yet, last sync.
+    const where = await page.evaluate(() => {
+      const keep = { slots: state.sigSlots, on: state.ui.sigSlotOn, sync: state.sync }, note = () => document.getElementById('sigSlotNote').textContent, out = {};
+      state.sigSlots = { fib: [null, null, null], trendline: [{ at: '2026-12-05T17:29:00Z', cfg: { sigTgt: '2R' } }, null, null] }; state.ui.sigSlotOn = { fib: 1 };
+      state.sync = { token: '', repo: '', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+      setSigKind('fib'); renderSignalsTable(); out.other = note();
+      state.sync = Object.assign({}, state.sync, { token: 't', repo: 'v/r', lastAt: '2026-12-06T10:00:00Z' }); renderSignalsTable(); out.last = note();
+      state.sigSlots.fib[0] = { at: '2026-12-06T11:00:00Z', cfg: { sigTgt: '2R' } }; renderSignalsTable(); out.newer = note();
+      state.sync.lastAt = '2026-12-06T12:00:00Z'; renderSignalsTable(); out.synced = note();
+      state.sigSlots = keep.slots; state.ui.sigSlotOn = keep.on; state.sync = keep.sync; renderSignalsTable();
+      return out;
+    });
+    check(/Slot 1 is empty.*Trendline tab has slot 1 saved$/.test(where.other) && /synced 6 Dec/.test(where.last) && /not synced yet$/.test(where.newer) && !/not synced|Trendline tab/.test(where.synced), 'slot sync line: ' + JSON.stringify(where));
     // Kept on the device: back after a reload (read before the slot code's constants).
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
@@ -8659,13 +8672,13 @@ async function bestSettingsRun() {
           sigFixCoins = true; save(); renderSignalsTable(); await wait();
           const cur0 = bsSnap();
           // The answer shows before the bull / bear / sideways searches are done (v.226): caught while they run.
-          const run = bsRun(); let mid = null;
-          for (let i = 0; i < 6000 && BS.busy && !mid; i++) {
-            await new Promise(res => setTimeout(res, 10));
-            const x = BS.res;
-            if (x && x.phases && x.phases.pending) mid = { busy: BS.busy, answer: !!document.getElementById('sigBestAnswer'), top: document.querySelectorAll('#sigBestTop [data-bstop]').length, pend: !!document.querySelector('#sigBestPhases[data-pending]'), stop: !!document.getElementById('sigBestStop'), prog: !!document.getElementById('sigBestProg') };
-          }
-          await run;
+          // Read at the draw that shows the answer: polling on a timer missed it whenever the phase searches ran from
+          // cache without giving the timer a turn (CI, PR journal#150).
+          let mid = null; const draw = renderBestCard;
+          renderBestCard = function () { const out = draw.apply(this, arguments); const x = BS.res;
+            if (!mid && x && x.phases && x.phases.pending) mid = { busy: BS.busy, answer: !!document.getElementById('sigBestAnswer'), top: document.querySelectorAll('#sigBestTop [data-bstop]').length, pend: !!document.querySelector('#sigBestPhases[data-pending]'), stop: !!document.getElementById('sigBestStop'), prog: !!document.getElementById('sigBestProg') };
+            return out; };
+          try { await bsRun(); } finally { renderBestCard = draw; }
           const r = BS.res, P = r && r.phases, ctx = BS.ctx, o = { bad: [], mid, done: !!(P && !P.pending) && !document.querySelector('#sigBestPhases[data-pending]') };
           if (!r || r.err || !P || P.why || P.rows.length !== 3) return { err: JSON.stringify(r && r.err || P && { why: P.why, n: P.rows.length }) };
           o.kinds = P.rows.map(x => x.k).join();

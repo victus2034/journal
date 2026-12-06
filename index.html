@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-06.238">
+  <meta name="app-version" content="2026-12-06.239">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17042,6 +17042,7 @@
       state.ui.sigSlotOn = Object.assign({}, state.ui.sigSlotOn, { [kind]: n });
       slotClearAsk = 0;
       save(); renderSignalsTable(); toast("Saved in slot " + n);
+      slotPush();
     }
     // Clear asks once: the first tap turns the button into "Sure?", a second within 4 s clears.
     let slotClearAsk = 0;
@@ -17054,6 +17055,7 @@
       all[kind][n - 1] = { at: new Date().toISOString(), cfg: null };
       state.sigSlots = all;
       save(); renderSignalsTable(); toast("Slot " + n + " cleared");
+      slotPush();
     }
     // The saved settings in a few words.
     function slotTxt(cfg) {
@@ -17071,6 +17073,26 @@
       if (cfg.sigPeriod && cfg.sigPeriod.mode && cfg.sigPeriod.mode !== "all") bits.push((SIG_PERIODS.find(x => x.k === cfg.sigPeriod.mode) || { label: "" }).label);
       return bits.filter(Boolean).join(" · ");
     }
+    // Where the slots stand against the other device (lakky, 2026-12-06: "Slot not showing in ipad i saved in iPhone").
+    // A slot saved on the other tab, a save not on GitHub yet, or this device's last sync: said on the bar, so an
+    // empty slot is never a silent mystery.
+    function slotSyncOn() { return typeof syncReady === "function" && syncReady() && !!(state.sync && state.sync.auto); }
+    function slotWhere(kind, slots, s) {
+      const bits = [], other = SLOT_KINDS.find(k => k !== kind), os = slotsOf(other).map((x, i) => x ? i + 1 : 0).filter(Boolean);
+      if (!slots.some(Boolean) && os.length) bits.push((other === "fib" ? "Fib" : "Trendline") + " tab has slot " + os.join(", ") + " saved");
+      if (syncReady()) {
+        const last = state.sync.lastAt || "";
+        if (s && (!last || s.at > last)) bits.push('<span class="text-amber-300">not synced yet</span>');
+        else if (!s) bits.push(last ? "synced " + new Date(last).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : "not synced yet");
+      }
+      return bits.length ? ' · ' + bits.join(' · ') : '';
+    }
+    // A save or clear goes to GitHub at once (not after the usual short wait), so the phone can be put away straight after.
+    function slotPush() {
+      if (!slotSyncOn()) return;
+      clearTimeout(syncTimer); syncTimer = null;
+      syncNow({ quiet: true }).then(() => { if (SLOT_KINDS.indexOf(sigKind()) !== -1) renderSlotBar(sigKind()); });
+    }
     function renderSlotBar(kind) {
       const bar = document.getElementById('sigSlotBar');
       if (!bar) return;
@@ -17083,6 +17105,7 @@
       if (!n) note = slots.some(Boolean) ? 'Tap a slot to put its settings on the tab' : 'Save the filters and rules here, to come back to them';
       else if (!s) note = 'Slot ' + n + ' is empty: Save keeps the settings now in it';
       else note = 'Slot ' + n + ' · saved ' + at(s) + (same ? '' : ' · <span class="text-amber-300">changed since</span>') + ' · ' + esc(slotTxt(s.cfg));
+      note += slotWhere(kind, slots, s);
       const asking = slotClearAsk && Date.now() - slotClearAsk < 4000;
       bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + [1, 2, 3].map(i => '<button type="button" data-slot="' + i + '" class="' + (i === n ? 'on' : '') + '" title="' + (slots[i - 1] ? esc('Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg)) : 'Empty') + '" onclick="slotPick(' + i + ')">' + i + (slots[i - 1] ? '<span class="sl-dot" aria-label="saved"></span>' : '') + '</button>').join('') + '</div>'
         + '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>'
@@ -19904,7 +19927,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-06.238', pr: 151, title: 'Signals: Nifty day for Indian alerts', pts: ['New Nifty day row (Indian alerts only): Bullish / Bearish / Sideways / With trend / Against trend, the BTC day\'s rule on the Nifty 50.', 'Backtest Jun - Dec: NSE 1D TL breaks +0.15R a trade with the Nifty trend vs -0.27R against (+0.07R with no filter).'] },
+      { v: '2026-12-06.239', pr: 151, title: 'Signals: Nifty day for Indian alerts', pts: ['New Nifty day row (Indian alerts only): Bullish / Bearish / Sideways / With trend / Against trend, the BTC day\'s rule on the Nifty 50.', 'Backtest Jun - Dec: NSE 1D TL breaks +0.15R a trade with the Nifty trend vs -0.27R against (+0.07R with no filter).'] },
+      { v: '2026-12-06.238', pr: 150, title: 'Saved slots: say where they are', pts: ['Save / Clear on a Saved slot goes to GitHub at once, not after the usual short wait, so the other device gets it at its next sync', 'The slot line says "not synced yet" until it is on GitHub, and an empty slot shows when this device last synced', 'A tab with no saved slots says which slots the other tab has (Fib and Trendline each keep their own three)'] },
       { v: '2026-12-06.237', pr: 149, title: 'Auto trades: their own 1D alert; BTC rows read report shorts', pts: ['A trade the live bot placed is filed under the alert it traded (always 1D): XMR, SOL, ENA and UNI had been put under the 4H break sent the same minute', 'BTC day / BTC move read a CoinDCX report trade\'s real side: shorts counted as longs (Against trend on a bearish day)', 'Demo with every trade still open says so (none at the target or SL yet); with several wallets the header names an old one (Delta 25 Nov, …)'] },
       { v: '2026-12-06.236', pr: 148, title: 'Auto trade: online light; CoinDCX balance date', pts: ['Settings → Auto trade and Signals → Auto trade show whether the bot is running now (green Online, amber Starting, red Offline / Off), read from its GitHub run', 'Under it: the last alert the bot saw and what it did with it (traded, or why it was skipped), and how many alerts in 24h it traded', 'The CoinDCX balance in the header is dated by the hourly import\'s last good read (it showed when the wallet last changed)'] },
       { v: '2026-12-06.235', pr: 147, title: 'Auto trade: each strategy its own card, risk and results; ₹ / $', pts: ['Settings → Auto trade has a card per strategy (TL breaks, 1D fib, TL with BTC trend): on / off, its own risk a trade, what a trade uses, its SL and exits, and its results from the bot\'s trades', 'Every amount on the card and in the Auto trade tab follows the ₹ / $ switch (₹ at the CoinDCX rate); risk is typed in the currency shown', 'Realized now comes from the exchange\'s own fills (the bot re-books past trades: -$23.77 was closes booked at the stop)'] },

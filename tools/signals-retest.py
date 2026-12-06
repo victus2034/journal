@@ -856,7 +856,7 @@ def main(argv):
             out = [x for x in out if x["a"]["mkt"] != "nse" and btc_day_pass(x["a"], c["btc"])]
         if crypto_here and c.get("mv"):
             out = [x for x in out if x["a"]["mkt"] != "nse" and btc_move(x["a"]) == c["mv"]]
-        # Nifty day: Indian filter (journal v.238). A crypto alert is left out while it is on.
+        # Nifty day: Indian filter (journal v.239). A crypto alert is left out while it is on.
         if c.get("nifty"):
             out = [x for x in out if x["a"]["mkt"] == "nse" and nifty_pass(x["a"], c["nifty"])]
         if c.get("skipTiny"):
