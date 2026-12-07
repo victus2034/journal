@@ -2806,6 +2806,34 @@ async function sigRedesignRun(seed) {
     check(await syms() === 'RB4HUSD,RBFIBUSD,RBOLDUSD' && kept[0] === '["4H","1D"]' && kept[1] === '2025', 'Import takes 1D + 4H and keeps the pick: ' + await syms() + ' ' + kept);
     await page.evaluate(() => { state.ui.sigImpTf = []; state.ui.sigImpBack = '1'; save(); });
 
+    // The 2025 history (own files): read only when the range reaches before 1 Jun 2026, and not by the quiet refresh.
+    const ts25 = Math.floor(Date.parse('2025-03-10T10:00:00+05:30') / 1000);
+    files['fibtl_rebuild_2025_records.jsonl'] = JSON.stringify({ market: 'crypto', symbol: 'RB25USD', tf: '1d', price: 101, kind: 'fib', plan: { side: 'long', entry: 100, sl: 99 },
+      id: 'fib|RB25USD@1|rb', key: 'fib|RB25USD', sent_ts: ts25, rebuild: true })
+      + '\n' + JSON.stringify({ market: 'crypto', symbol: 'RBDUPUSD', tf: '1d', price: 101, kind: 'fib', plan: { side: 'long', entry: 100, sl: 99 }, id: 'fib|RBDUPUSD@1|rb', key: 'fib|RBDUPUSD', sent_ts: sent, rebuild: true });
+    files['fibtl_rebuild_2025_results.json'] = JSON.stringify({ 'fib|RB25USD@1|rb': { outcome: '2R', filled: true, resolved: true, r1: true, r2: true, sl: false, be: false, fill_ts: ts25 + 3600, end_ts: ts25 + 6 * 3600 } });
+    const has = () => page.evaluate(() => (state.signals || []).filter(g => /^RB(25|DUP)USD$/.test(g.symbol)).map(g => g.symbol).sort().join(','));
+    const h25 = () => hits['fibtl_rebuild_2025_records.jsonl'] || 0, h25a = h25();
+    await page.evaluate(() => autoRefreshAlerts(true));
+    check(h25() === h25a && await has() === '', 'the quiet refresh never reads the 2025 files: ' + JSON.stringify(hits));
+    const loadRange = async v => {
+      await page.evaluate(() => { state.signals = []; save(); openScannerImport(); });
+      await page.waitForFunction(() => !/Fetching/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
+      await page.selectOption('#scanBack', v);
+      await page.waitForFunction(() => !/Fetching/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
+      await page.waitForTimeout(200);
+      await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
+    };
+    await loadRange('3');
+    check(h25() === h25a && await has() === '', 'Last 3 months does not read the 2025 files: ' + JSON.stringify(hits));
+    await loadRange('12');
+    check(await has() === '', 'Last 12 months leaves March 2025 out and takes no alert twice: ' + await has());
+    await loadRange('2025');
+    check(await has() === 'RB25USD' && h25() > h25a, 'Since 1 Jan 2025 brings the March 2025 alert, not a copy of one the base rebuild has: ' + await has());
+    const n25 = await page.evaluate(() => state.signals.filter(g => g.symbol === 'RBFIBUSD').length);
+    check(n25 === 1, 'the base rebuild alert is held once: ' + n25);
+    await page.evaluate(() => { state.ui.sigImpTf = []; state.ui.sigImpBack = '1'; save(); });
+
     const v = await page.evaluate(() => {
       const text = id => (document.getElementById(id) || {}).innerText.replace(/\s+/g, ' ');
       const out = {};
