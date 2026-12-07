@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-07.243">
+  <meta name="app-version" content="2026-12-07.244">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17548,8 +17548,14 @@
       // The same for fib and trendline alerts (research/fibtl_rebuild.py).
       ftrRec: "fibtl_rebuild_records.jsonl",
       ftrRes: "fibtl_rebuild_results.json",
-      ftrMeta: "fibtl_rebuild_meta.json"
+      ftrMeta: "fibtl_rebuild_meta.json",
+      // The same replay from 1 Jan 2025 (lakky, 2026-12-07: "start from 2025 ... back test more precisely"), its own
+      // files (~70 MB): read only when the range reaches before RB25_BEFORE, and only the alerts before it are taken
+      // (the files above hold everything from 1 Jun 2026).
+      ftr25Rec: "fibtl_rebuild_2025_records.jsonl",
+      ftr25Res: "fibtl_rebuild_2025_results.json"
     };
+    const RB25_BEFORE = "2026-06-01";
     // 30m S/R zones are off in the scanner (since 2026-10-16) and their history is
     // dropped here (lakky, 2026-10-27): no 30m zone alert is loaded or kept.
     const isZoneSig = g => !g.kind;
@@ -17803,7 +17809,7 @@
       return iso(d);
     }
     const rbMkt = g => /^NSE$/i.test(g.market) ? "nse" : "crypto";
-    function rbCount(m) { let n = 0; (state.signals || []).forEach(g => { if (g.rb && rbMkt(g) === m) n++; }); return n; }
+    function rbCount(m) { let n = 0; (state.signals || []).forEach(g => { if (g.rb && rbMkt(g) === m && !(g.date < RB25_BEFORE)) n++; }); return n; } // the 2025 history is not the base rebuild
     function rbMissing(rb, mks) {
       const h = state.ui.rbHeld;
       // a different timeframe pick means the rebuilt history is read again under it (older stamps had no pick = all)
@@ -17838,6 +17844,8 @@
       }
       const fr = rebuildInfo(got.ftrMeta);
       if (fr) all.push(...parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}").records);
+      // 1 Jan 2025 to 31 May 2026, when the range asked for it: only what the base rebuild above does not hold.
+      if (got.ftr25Rec) all.push(...parseFibTl(got.ftr25Rec, got.ftr25Res || "{}", "{}").records.filter(r => r.date < RB25_BEFORE));
       const whenKey = r => (r.date || "") + " " + (r.time || "");
       const oldZone = r => isZoneSig(r) ? (is30m(r) || (zr && !r.rb && whenKey(r) < zr.cutoff))
         : (fr && !r.rb && whenKey(r) < fr.cutoff);
@@ -17860,7 +17868,7 @@
         }
         if (dropped) { if ((!r.market || marketOk(r)) && near(r)) sent.set(r.key, tradeCopy(r)); return; }
         // rebuilt rows the device does not have yet come in whatever the date window
-        if (cutoff && r.date < cutoff && !(rebuildAll && r.rb)) {
+        if (cutoff && r.date < cutoff && !(rebuildAll && r.rb && r.date >= RB25_BEFORE)) {
           if (!(reprice && r.hasReportR)) return;
           held.add(r.key); // only to update a copy the device has
         }
@@ -18124,6 +18132,9 @@
               ["zr4h", fetchText("zr4h").catch(() => "")], ["zrHtf", fetchText("zrHtf").catch(() => "")],
               ["zrHtfRes", fetchText("zrHtfRes").catch(() => "{}")], ["zrMeta", fetchText("zrMeta").catch(() => "")],
               ["ftrRec", fetchText("ftrRec").catch(() => "")], ["ftrRes", fetchText("ftrRes").catch(() => "{}")], ["ftrMeta", fetchText("ftrMeta").catch(() => "")]];
+            // The 2025 history (large) only when the range reaches before the base rebuild.
+            const cut0 = cutoffOf();
+            if (wantCrypto && (cut0 === null || cut0 < RB25_BEFORE)) jobs.push(["ftr25Rec", fetchText("ftr25Rec").catch(() => "")], ["ftr25Res", fetchText("ftr25Res").catch(() => "{}")]);
             if (wantCrypto) jobs.push(["c4", fetchText("cryptoLive4h")]);
             if (wantNse) jobs.push(["n4", fetchText("nseLive4h")]);
             const got = {}; const texts = await Promise.all(jobs.map(j => j[1]));
@@ -20257,6 +20268,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-07.244', pr: 156, title: 'Load scanner alerts: crypto history from Jan 2025', pts: ['Since 1 Jan 2025 and From the start now bring the scanner\'s rebuilt fib and trendline alerts back to Jan 2025 (crypto; NSE stays from 1 Sep 2026): about 100,000 alerts, so pick 1D to keep it light', 'The big 2025 files are read only when the range reaches before 1 Jun 2026; shorter ranges and the quiet refresh do not touch them'] },
       { v: '2026-12-07.243', pr: 155, title: 'Load scanner alerts: pick timeframes, longer ranges', pts: ['New Timeframe buttons (All / 4H / 1D / 1W / 1M): only those alerts are loaded, so the journal is lighter and faster. The pick is remembered and the quiet refresh follows it', 'How far back adds 6 and 12 months, Since 1 Jan 2025 and From the start; the dialog shows the earliest alert it found and says plainly when the scanner has nothing that old (stored fib / trendline history starts 1 Jun 2026, zones 1 Sep)', 'Open Signals → Load scanner alerts and press Import (or Save choice) once to apply it'] },
       { v: '2026-12-07.242', pr: 154, title: 'Auto trade: trade caps, plans, best stop, change times', pts: ['Settings → Auto trade: cap new trades per hour, per 4 hours and per day (and buys / sells a side per day); each strategy card and the account say when its settings last changed. The Auto trade backtest plays the caps too (needs the bot update, VAS #128)', 'Account manager: dip limit as % or an amount, plans (your target, careful, your limit, bold) with Use buttons, and a Test stops and exits table per strategy; fixed the risk rounding and warns when the data is thin']},
       { v: '2026-12-07.241', pr: 153, title: 'Signals → Auto trade: Account manager', pts: ['New Account manager under the R curve: type your capital, what you want a month and the dip you accept; it shows the average, worst week and month, max drawdown, worst losing run, margin held, the chance the kill switch trips in 3 months, 1 / 3 / 6 month balances (bad, average, good) and each strategy\'s share of profit and dip', 'Suggests the risk a trade, leverage cap and the capital your target needs; Use in Auto trade settings puts it in the draft only, nothing reaches the live bot until you press Save to bot']},
