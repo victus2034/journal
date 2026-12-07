@@ -2435,6 +2435,23 @@ async function fibTlRun(seed) {
     // 1.97247R; breakeven (0.0933 - 1.000933 x 0.05) / 3 - 0.02753 = -0.01312R.
     const want = { a: -1.0437, b: -0.019627, c: -1.07765, d: -0.01818, f: 0.972467, g: 0.972467, h: 0.972467, i: 0.972467, j: 0.972467, k: -0.013116, m: 1.972467 };
     Object.keys(want).forEach(k => check(got[k] && Math.abs(got[k].r - want[k]) < 1e-4, `R of ${k}: ${got[k] && got[k].r} want ${want[k]}`));
+    // Load scanner alerts scope (v.243): only chosen timeframes are parsed, the range reaches the 2025 files.
+    const sc = await page.evaluate(([r, x]) => {
+      const all = parseFibTl(r, JSON.stringify(x)).records;
+      const s1 = scopeOf({ back: 'jun', tfs: ['1D'] }), one = parseFibTl(r, JSON.stringify(x), '{}', scopeLineTest(s1)).records;
+      const none = parseFibTl(r, JSON.stringify(x), '{}', scopeLineTest({ tfs: null, from: '2099-01-01' })).records;
+      const d1 = all.filter(g => g.timeframe === '1D').length;
+      scopeOverride = { back: '12', tfs: ['4H'] };
+      const out4h = all.filter(g => g.timeframe === '1D' && sigOutScope(g)).length, in4h = all.filter(g => g.timeframe === '4H' && sigOutScope(g)).length;
+      scopeOverride = null;
+      return { all: all.length, d1, one: one.length, oneTfs: [...new Set(one.map(g => g.timeframe))].join(), none: none.length,
+        f12: rbFiles(scopeOf({ back: '12', tfs: [] })).ftrRec, fjun: rbFiles(scopeOf({ back: 'jun', tfs: [] })).ftrRec, f6: rbFiles(scopeOf({ back: '6', tfs: [] })).ftrRec, fstart: scopeOf({ back: 'start', tfs: [] }).from,
+        all4: scopeOf({ back: 'jun', tfs: ['4H', '1D', '1W', '1MO'] }).tfs, out4h, in4h };
+    }, [recs, res]);
+    check(sc.d1 > 0 && sc.one === sc.d1 && sc.oneTfs === '1D', `timeframe scope parses only 1D: ${JSON.stringify(sc)}`);
+    check(sc.none === 0, 'a range from the future parses nothing');
+    check(sc.f12 === 'ftr25Rec' && sc.fjun === 'ftrRec' && sc.f6 === 'ftrRec' && sc.fstart === '2025-01-01', `2025 files only when the range reaches before 1 Jun 2026: ${JSON.stringify(sc)}`);
+    check(sc.all4 === null && sc.out4h === sc.d1 && sc.in4h === 0, `scope leaves out other timeframes: ${JSON.stringify(sc)}`);
     // A fib that reached its TP is +1R in full, whatever came after (breakeven, stop,
     // timeout, still open); a fib the breakeven closed before the TP (b) stays BE; a 1D+
     // zone that reached 1R and came back is the breakeven, and its 2R is +2R.

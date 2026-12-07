@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-07.242">
+  <meta name="app-version" content="2026-12-07.243">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -11759,7 +11759,53 @@
     const NSE_SINCE = "2026-09-01";
     function sigOld(sig) { return !!sig && isNseSig(sig) && !!sig.date && String(sig.date) < NSE_SINCE && !liveSet()["*"]; }
     // Deleted from this device: a dropped coin, or NSE before NSE_SINCE.
-    function sigGone(sig) { return sigDropped(sig) || sigOld(sig); }
+    function sigGone(sig) { return sigDropped(sig) || sigOld(sig) || sigOutScope(sig); }
+    // Which alerts this device keeps (lakky, 2026-12-07: "only 1D data ... make journal faster", "last 1, 3, 6, 12
+    // or from the start"). Set in Load scanner alerts, read by the quiet refresh too. No setting = every
+    // timeframe from 1 Jun 2026 (the usual history). Alerts outside it are not loaded and leave this device
+    // (trade copies stay); they come back by choosing a wider scope.
+    const SCOPE_TFS = ["4H", "1D", "1W", "1MO"], SCOPE_START = "2025-01-01", SCOPE_RB25_BEFORE = "2026-06-01";
+    const SCOPE_RAW_TF = { "4H": "4h", "1D": "1d", "1W": "1w", "1MO": "1M" };
+    const tfNorm = x => { const s = String(x || "").trim().toUpperCase(); return s === "1M" ? "1MO" : s; };
+    const tfOfSig = g => tfNorm(g && (g.timeframe || String(g.channel || "").split(" ").pop()));
+    function scopeFromDate(back) {
+      if (back === "start") return SCOPE_START;
+      if (!/^(7d|1|3|6|12)$/.test(String(back))) return null;
+      const d = new Date(); d.setHours(0, 0, 0, 0);
+      if (/d$/.test(back)) d.setDate(d.getDate() - parseInt(back, 10)); else d.setMonth(d.getMonth() - parseInt(back, 10));
+      return iso(d);
+    }
+    // back: "jun" (default) | "7d" | "1" | "3" | "6" | "12" | "start"; tfs: [] = every timeframe.
+    function scopeOf(over) {
+      const u = (state && state.ui) || {}, o = over || scopeOverride || {};
+      const back = o.back != null ? o.back : (u.sigBack || "jun");
+      const list = (o.tfs != null ? o.tfs : u.sigTfs);
+      const tfs = Array.isArray(list) && list.length && list.length < SCOPE_TFS.length ? new Set(list.filter(t => SCOPE_TFS.indexOf(t) !== -1)) : null;
+      return { back, tfs: tfs && tfs.size ? tfs : null, from: scopeFromDate(back) };
+    }
+    const scopeKeyOf = s => s.back + "|" + (s.tfs ? [...s.tfs].sort().join(",") : "");
+    let scopeMemo = null, scopeOverride = null; // scopeOverride: the Load scanner alerts sheet, while it previews a choice
+    function sigOutScope(g) {
+      if (!g || isTradeCopy(g)) return false;
+      const u = state && state.ui; if (!u) return false;
+      const o = scopeOverride, k = (o ? "o|" + o.back + "|" + (o.tfs || []).join(",") : "s|" + (u.sigBack || "") + "|" + (u.sigTfs || []).join(",")) + "|" + iso(new Date());
+      if (!scopeMemo || scopeMemo.k !== k) scopeMemo = { k, s: scopeOf() };
+      const sc = scopeMemo.s;
+      return !!((sc.tfs && !sc.tfs.has(tfOfSig(g))) || (sc.from && g.date && String(g.date) < sc.from));
+    }
+    // A quick test on a raw record line (before it is parsed), so a 1D-only device never parses the 4H rows.
+    function scopeLineTest(s) {
+      if (!s.tfs && !s.from) return null;
+      const raw = s.tfs ? new Set([...s.tfs].map(t => SCOPE_RAW_TF[t])) : null;
+      const fromTs = s.from ? Date.parse(s.from + "T00:00:00+05:30") / 1000 : 0;
+      // value of a top-level-looking key: after `"key":` and any spaces (Python writes a space, JS none)
+      const after = (line, key) => { let i = line.indexOf(key); if (i === -1) return -1; i += key.length; while (line.charCodeAt(i) === 32) i++; return i; };
+      return line => {
+        if (raw) { const i = after(line, '"tf":'); if (i !== -1 && line[i] === '"' && !raw.has(line.slice(i + 1, line.indexOf('"', i + 1)))) return false; }
+        if (fromTs) { const j = after(line, '"sent_ts":'); if (j !== -1 && parseInt(line.slice(j), 10) < fromTs) return false; }
+        return true;
+      };
+    }
     // Takes the watchlist read from config.py. Returns how many symbols it adds to what this device keeps
     // (their history is then read again in whole), or 0.
     function setScannerWatchlist(list) {
@@ -17548,8 +17594,16 @@
       // The same for fib and trendline alerts (research/fibtl_rebuild.py).
       ftrRec: "fibtl_rebuild_records.jsonl",
       ftrRes: "fibtl_rebuild_results.json",
-      ftrMeta: "fibtl_rebuild_meta.json"
+      ftrMeta: "fibtl_rebuild_meta.json",
+      // The same rebuild from 1 Jan 2025 (lakky, 2026-12-07: "start from 2025 ... so i can back test more
+      // precisely"): read instead of the one above only when the chosen range reaches before 1 Jun 2026.
+      // Big (about 70 MB of text), so it is read once per rebuild and only the chosen timeframes are parsed.
+      ftr25Rec: "fibtl_rebuild_2025_records.jsonl",
+      ftr25Res: "fibtl_rebuild_2025_results.json",
+      ftr25Meta: "fibtl_rebuild_2025_meta.json"
     };
+    // The rebuild files for a scope: the 2025 set when the range reaches before 1 Jun 2026.
+    const rbFiles = s => s.from && s.from < SCOPE_RB25_BEFORE ? { ftrRec: "ftr25Rec", ftrRes: "ftr25Res", ftrMeta: "ftr25Meta" } : { ftrRec: "ftrRec", ftrRes: "ftrRes", ftrMeta: "ftrMeta" };
     // 30m S/R zones are off in the scanner (since 2026-10-16) and their history is
     // dropped here (lakky, 2026-10-27): no 30m zone alert is loaded or kept.
     const isZoneSig = g => !g.kind;
@@ -17561,8 +17615,8 @@
     // breakeven stop (about 0R) only where it closed the trade before the TP; a 1D+ zone
     // is held for 2R. Each less the same round-trip cost the scanner uses (price, below).
     // A timeout gets no R, as in the scanner's own win rate.
-    function parseFibTl(recText, resText, lvText) {
-      const { rows, skipped } = scannerJsonLines(recText || "");
+    function parseFibTl(recText, resText, lvText, lineOk) {
+      const { rows, skipped } = scannerJsonLines(recText || "", lineOk);
       let res = {}, lvRes = {};
       try { res = JSON.parse(resText || "{}") || {}; } catch (e) { res = {}; }
       // What-ifs at L1 / L2 / L4 (fib_level_whatif.py): the same alert, entered at
@@ -17657,10 +17711,11 @@
       });
       return { records: out, skipped: bad };
     }
-    function scannerJsonLines(text) {
+    function scannerJsonLines(text, lineOk) {
       const out = []; let skipped = 0;
       text.replace(/\r/g, "").split("\n").forEach(line => {
         if (!line.trim()) return;
+        if (lineOk && !lineOk(line)) return;
         try {
           // Python writes bare NaN/Infinity, illegal for JSON.parse — that would
           // silently drop exactly the records that carry a finished result.
@@ -17787,10 +17842,13 @@
     function rbCount(m) { let n = 0; (state.signals || []).forEach(g => { if (g.rb && rbMkt(g) === m) n++; }); return n; }
     function rbMissing(rb, mks) {
       const h = state.ui.rbHeld;
-      return !h || typeof h !== "object" || h.stamp !== rb || mks.some(m => typeof h[m] !== "number" || rbCount(m) < h[m] * 0.9);
+      // a changed timeframe / range choice takes the rebuilt history again for the new scope
+      if (!h || typeof h !== "object" || h.scope !== scopeKeyOf(scopeOf())) return true;
+      return h.stamp !== rb || mks.some(m => typeof h[m] !== "number" || rbCount(m) < h[m] * 0.9);
     }
     function noteRbHeld(rb, mks) {
-      const h = state.ui.rbHeld && state.ui.rbHeld.stamp === rb ? state.ui.rbHeld : { stamp: rb };
+      const h = state.ui.rbHeld && state.ui.rbHeld.stamp === rb && state.ui.rbHeld.scope === scopeKeyOf(scopeOf()) ? state.ui.rbHeld : { stamp: rb };
+      h.scope = scopeKeyOf(scopeOf());
       mks.forEach(m => { h[m] = rbCount(m); });
       state.ui.rbHeld = h;
     }
@@ -17801,21 +17859,23 @@
     // reprice: the first read after an app update. Results this build prices itself (fib,
     // trendline and 1D+ zone) then update the copies the device holds, whatever the date
     // window, so a pricing change reaches old alerts too (before v.180 only the last week did).
-    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice) {
+    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice, scope) {
+      scope = scope || scopeOf();
+      const lineOk = scopeLineTest(scope), inScope = r => !((scope.tfs && !scope.tfs.has(tfOfSig(r))) || (scope.from && r.date < scope.from));
       const all = [];
-      if (got.c4) all.push(...parseLiveAlerts(got.c4, "CRYPTO").records);
-      if (got.n4) all.push(...parseLiveAlerts(got.n4, "NSE").records);
-      all.push(...parseScannerRecords(got.pen, 2).records);
-      all.push(...parseScannerRecords(got.fin, 3).records);
-      all.push(...parseFibTl(got.ft, got.ftr, got.flv).records);
+      if (got.c4) for (const x of parseLiveAlerts(got.c4, "CRYPTO").records) all.push(x);
+      if (got.n4) for (const x of parseLiveAlerts(got.n4, "NSE").records) all.push(x);
+      for (const x of parseScannerRecords(got.pen, 2).records) all.push(x);
+      for (const x of parseScannerRecords(got.fin, 3).records) all.push(x);
+      for (const x of parseFibTl(got.ft, got.ftr, got.flv, lineOk).records) all.push(x);
       // The rebuilt zone backtest replaces every live zone alert before its cutoff.
       const zr = rebuildInfo(got.zrMeta);
       if (zr) {
-        all.push(...parseScannerRecords(got.zr4h || "", 3).records);
-        all.push(...parseFibTl(got.zrHtf || "", got.zrHtfRes || "{}", "{}").records);
+        for (const x of parseScannerRecords(got.zr4h || "", 3).records) all.push(x);
+        for (const x of parseFibTl(got.zrHtf || "", got.zrHtfRes || "{}", "{}", lineOk).records) all.push(x);
       }
       const fr = rebuildInfo(got.ftrMeta);
-      if (fr) all.push(...parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}").records);
+      if (fr) for (const x of parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}", lineOk).records) all.push(x);
       const whenKey = r => (r.date || "") + " " + (r.time || "");
       const oldZone = r => isZoneSig(r) ? (is30m(r) || (zr && !r.rb && whenKey(r) < zr.cutoff))
         : (fr && !r.rb && whenKey(r) < fr.cutoff);
@@ -17837,6 +17897,8 @@
           return;
         }
         if (dropped) { if ((!r.market || marketOk(r)) && near(r)) sent.set(r.key, tradeCopy(r)); return; }
+        // outside the timeframes / range this device keeps (the Load scanner alerts choice)
+        if (!inScope(r)) return;
         // rebuilt rows the device does not have yet come in whatever the date window
         if (cutoff && r.date < cutoff && !(rebuildAll && r.rb)) {
           if (!(reprice && r.hasReportR)) return;
@@ -17926,9 +17988,10 @@
       try {
         const mk = ["crypto", "nse", "all"].indexOf(state.ui.sigMkt) !== -1 ? state.ui.sigMkt : "crypto";
         // [key, file, what to use if it is missing]: fib and trendline files are optional.
+        const scope = scopeOf(), rbf = rbFiles(scope);
         const files = [["fin", "finalized"], ["pen", "pending"], ["ft", "fibtl", ""], ["ftr", "fibtlRes", "{}"], ["flv", "fibLv", "{}"],
           ["zr4h", "zr4h", ""], ["zrHtf", "zrHtf", ""], ["zrHtfRes", "zrHtfRes", "{}"], ["zrMeta", "zrMeta", ""],
-          ["ftrRec", "ftrRec", ""], ["ftrRes", "ftrRes", "{}"], ["ftrMeta", "ftrMeta", ""]];
+          ["ftrRec", rbf.ftrRec, ""], ["ftrRes", rbf.ftrRes, "{}"], ["ftrMeta", rbf.ftrMeta, ""]];
         if (mk !== "nse") files.push(["c4", "cryptoLive4h"]);
         if (mk !== "crypto") files.push(["n4", "nseLive4h"]);
         const got = {};
@@ -17950,7 +18013,7 @@
         const listAdds = setScannerWatchlist(parseScannerWatchlist(cfgText));
         // The live bot's rules come from the same file (the Auto trade tab).
         botCfgTake(cfgText);
-        const rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)), rbVer = rbNow ? rbNow + "|" + appVersion() : "";
+        const rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)), rbVer = rbNow ? rbNow + "|" + appVersion() + "|" + scopeKeyOf(scope) : "";
         // Taken in whole when it is new, when this device no longer holds it all, or when the scanner
         // watches a symbol it did not (its history comes back from the rebuilt files).
         const mks = mk === "all" ? ["crypto", "nse"] : [mk], whole = !!rbNow && (rbMissing(rbNow, mks) || listAdds > 0);
@@ -17972,7 +18035,7 @@
         const marketOk = r => { const isNse = /^NSE$/i.test(r.market); return mk === "all" || (mk === "nse" ? isNse : !isNse); };
         // A rebuild is taken in whole once (and again whenever the device lost part of it),
         // then only the usual window.
-        const plan = buildScannerPlan(got, iso(d), marketOk, whole, reprice);
+        const plan = buildScannerPlan(got, iso(d), marketOk, whole, reprice, scope);
         if (rbNow && !skipRb) state.ui.rbReadAt = rbVer;
         state.ui.sigPriceVer = appVersion();
         let n = plan.fresh.length + plan.upgrades.length + plan.staleIds.size;
@@ -18041,11 +18104,19 @@
               <label class="text-slate-400 block mb-1">How far back</label>
               <select id="scanBack" class="w-full bg-[#080D15] border border-terminal-border p-2 rounded text-white focus:outline-none">
                 <option value="7d">Last 7 days</option>
-                <option value="1" selected>Last 1 month</option>
+                <option value="1">Last 1 month</option>
                 <option value="3">Last 3 months</option>
-                <option value="0">All available</option>
+                <option value="6">Last 6 months</option>
+                <option value="12">Last 12 months</option>
+                <option value="jun">From 1 Jun 2026 (usual)</option>
+                <option value="start">From the start (Jan 2025)</option>
               </select>
             </div>
+          </div>
+          <div class="mt-3">
+            <label class="text-slate-400 block mb-1">Timeframes to keep <span class="text-slate-500">(fewer = a faster journal)</span></label>
+            <div id="scanTfs" class="flex flex-wrap gap-2">${SCOPE_TFS.map(t => `<label class="flex items-center gap-1.5 bg-[#080D15] border border-terminal-border rounded px-2.5 py-1.5 text-white"><input type="checkbox" value="${t}" checked> ${t === "1MO" ? "1M" : t}</label>`).join("")}</div>
+            <p class="text-slate-500 text-[11px] mt-1">Alerts outside this choice are not loaded and leave this device (they come back by choosing more). Trades on a timeframe you leave out will not match an alert. From the start (2025) reads a large file, once.</p>
           </div>
           <p id="scanStatus" class="text-slate-400 text-[11px] mt-3">Fetching...</p>
           <div id="scanOut" class="text-[11px] text-slate-400 mt-1"></div>
@@ -18054,6 +18125,11 @@
         const out = body.querySelector('#scanOut');
         const mkt = body.querySelector('#scanMarket');
         const back = body.querySelector('#scanBack');
+        const tfBox = body.querySelector('#scanTfs');
+        const pickedTfs = () => [...tfBox.querySelectorAll('input:checked')].map(i => i.value);
+        // the saved choice comes back when the sheet opens
+        back.value = state.ui.sigBack || "jun";
+        if (Array.isArray(state.ui.sigTfs) && state.ui.sigTfs.length && state.ui.sigTfs.length < SCOPE_TFS.length) tfBox.querySelectorAll('input').forEach(i => { i.checked = state.ui.sigTfs.indexOf(i.value) !== -1; });
         const saveBtn = document.getElementById('modalSheetSaveBtn');
         const setBtn = (label, on) => { saveBtn.innerText = label; saveBtn.disabled = !on; saveBtn.classList.toggle('opacity-50', !on); };
         setBtn("Import", false);
@@ -18064,7 +18140,7 @@
         }));
         const cutoffOf = () => {
           const v = back.value;
-          if (v === "0") return null;
+          if (v === "0" || v === "jun" || v === "start") return null;
           const d = new Date(); d.setHours(0, 0, 0, 0);
           if (/d$/.test(v)) d.setDate(d.getDate() - parseInt(v, 10)); else d.setMonth(d.getMonth() - parseInt(v, 10));
           return iso(d);
@@ -18076,16 +18152,18 @@
 
         async function refresh() {
           const my = ++runId;
+          if (!pickedTfs().length) { status.className = "text-rose-400 text-[11px] mt-3"; status.innerText = "Pick at least one timeframe."; out.innerHTML = ""; setBtn("Import", false); return; }
           setBtn("Import", false);
           status.className = "text-slate-400 text-[11px] mt-3"; status.innerText = "Fetching..."; out.innerHTML = "";
           try {
             const wantCrypto = mkt.value !== "nse", wantNse = mkt.value !== "crypto";
+            const chosen = { back: back.value, tfs: pickedTfs() }, rbf = rbFiles(scopeOf(chosen));
             const jobs = [["fin", fetchText("finalized")], ["pen", fetchText("pending")],
               // Fib and trendline files are newer; if one is missing the zone alerts still load.
               ["ft", fetchText("fibtl").catch(() => "")], ["ftr", fetchText("fibtlRes").catch(() => "{}")], ["flv", fetchText("fibLv").catch(() => "{}")],
               ["zr4h", fetchText("zr4h").catch(() => "")], ["zrHtf", fetchText("zrHtf").catch(() => "")],
               ["zrHtfRes", fetchText("zrHtfRes").catch(() => "{}")], ["zrMeta", fetchText("zrMeta").catch(() => "")],
-              ["ftrRec", fetchText("ftrRec").catch(() => "")], ["ftrRes", fetchText("ftrRes").catch(() => "{}")], ["ftrMeta", fetchText("ftrMeta").catch(() => "")]];
+              ["ftrRec", fetchText(rbf.ftrRec).catch(() => "")], ["ftrRes", fetchText(rbf.ftrRes).catch(() => "{}")], ["ftrMeta", fetchText(rbf.ftrMeta).catch(() => "")]];
             if (wantCrypto) jobs.push(["c4", fetchText("cryptoLive4h")]);
             if (wantNse) jobs.push(["n4", fetchText("nseLive4h")]);
             const got = {}; const texts = await Promise.all(jobs.map(j => j[1]));
@@ -18094,10 +18172,15 @@
 
             // The rebuilt history comes in whole whatever the range, if this device lacks it.
             const mks = mkt.value === "all" ? ["crypto", "nse"] : [mkt.value];
-            const rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)), whole = !!rbNow && rbMissing(rbNow, mks);
-            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole);
+            scopeOverride = chosen; scopeMemo = null;
+            let built, whole, rbNow, prune;
+            try {
+              rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)); whole = !!rbNow && rbMissing(rbNow, mks);
+              built = buildScannerPlan(got, cutoffOf(), marketOk, whole, false, scopeOf());
+              prune = (state.signals || []).filter(sigOutScope).length;
+            } finally { scopeOverride = null; scopeMemo = null; }
             const incoming = built.incoming, fresh = built.fresh, upgrades = built.upgrades;
-            plan = Object.assign(built, { whole, mks });
+            plan = Object.assign(built, { whole, mks, chosen, prune });
             const legacy = (state.signals || []).filter(g => !g.key && g.tradeId).length;
 
             const filled = incoming.filter(r => r.filled === true && typeof r.resultR === "number");
@@ -18108,8 +18191,9 @@
             const ftN = incoming.filter(r => r.kind).length;
             out.innerText = `${fresh.length} new · ${upgrades.length} to update with a result · ${incoming.length - fresh.length - upgrades.length} already up to date`
               + (ftN ? ` · includes ${ftN} fib and trendline alerts` : "")
+              + (prune ? ` · ${prune} alerts outside this choice leave this device` : "")
               + (legacy ? ` · ${legacy} signals were loaded by an older version, so press "Delete all signals" first, then load again, or they will show twice.` : "");
-            setBtn(fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : "Import", !!(fresh.length || upgrades.length));
+            setBtn(fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : prune ? "Apply" : "Import", !!(fresh.length || upgrades.length || prune));
           } catch (err) {
             if (my !== runId) return;
             status.className = "text-rose-400 text-[11px] mt-3";
@@ -18118,13 +18202,19 @@
         }
         mkt.addEventListener('change', refresh);
         back.addEventListener('change', refresh);
+        tfBox.addEventListener('change', refresh);
         refresh();
       }, () => {
         const n = plan.fresh.length + plan.upgrades.length;
-        if (!n) { toast("Nothing new to import"); return false; }
+        if (!n && !plan.prune) { toast("Nothing new to import"); return false; }
+        // the choice is kept: the quiet refresh follows it, so only these alerts are read from now on
+        const was = scopeKeyOf(scopeOf());
+        state.ui.sigBack = plan.chosen.back; state.ui.sigTfs = plan.chosen.tfs.length < SCOPE_TFS.length ? plan.chosen.tfs : [];
+        scopeMemo = null;
+        if (scopeKeyOf(scopeOf()) !== was) { state.ui.rbHeld = null; state.ui.rbReadAt = ""; }
         applyScannerPlan(plan);
         state.ui.sigAutoAt = Date.now();
-        if (plan.zrBuiltAt) { state.ui.rbReadAt = plan.zrBuiltAt + "|" + appVersion(); if (plan.whole) noteRbHeld(plan.zrBuiltAt, plan.mks); }
+        if (plan.zrBuiltAt) { state.ui.rbReadAt = plan.zrBuiltAt + "|" + appVersion() + "|" + scopeKeyOf(scopeOf()); if (plan.whole) noteRbHeld(plan.zrBuiltAt, plan.mks); }
         state.ui.sigMkt = document.getElementById('scanMarket') ? document.getElementById('scanMarket').value : state.ui.sigMkt;
         save(); renderAll();
         toast(`Imported ${plan.fresh.length} new, updated ${plan.upgrades.length}`);
@@ -20198,6 +20288,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-07.243', pr: 154, title: 'Pick timeframes and a longer history', pts: ['Load scanner alerts: choose the timeframes to keep (4H, 1D, 1W, 1M). Only those are read, parsed and kept, so 1D only is a lighter, faster journal', 'How far back: last 7 days, 1, 3, 6 or 12 months, from 1 Jun 2026 (usual) or from the start (Jan 2025). Ranges before 1 Jun read the scanner\'s 2025 rebuild, once per rebuild', 'Your choice is kept and the 10-minute refresh follows it; alerts outside it leave this device (trade copies stay) and come back by choosing more'] },
       { v: '2026-12-07.242', pr: 154, title: 'Auto trade: trade caps, plans, best stop, change times', pts: ['Settings → Auto trade: cap new trades per hour, per 4 hours and per day (and buys / sells a side per day); each strategy card and the account say when its settings last changed. The Auto trade backtest plays the caps too (needs the bot update, VAS #128)', 'Account manager: dip limit as % or an amount, plans (your target, careful, your limit, bold) with Use buttons, and a Test stops and exits table per strategy; fixed the risk rounding and warns when the data is thin']},
       { v: '2026-12-07.241', pr: 153, title: 'Signals → Auto trade: Account manager', pts: ['New Account manager under the R curve: type your capital, what you want a month and the dip you accept; it shows the average, worst week and month, max drawdown, worst losing run, margin held, the chance the kill switch trips in 3 months, 1 / 3 / 6 month balances (bad, average, good) and each strategy\'s share of profit and dip', 'Suggests the risk a trade, leverage cap and the capital your target needs; Use in Auto trade settings puts it in the draft only, nothing reaches the live bot until you press Save to bot']},
       { v: '2026-12-07.240', pr: 152, title: 'Auto trade settings: cleaner account, last trade', pts: ['Account (every strategy) split into Trade size and Safety, with short hints', 'Each strategy card ends with the last trade the bot placed with it (date and time, IST)'] },
