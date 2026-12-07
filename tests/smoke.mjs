@@ -7751,6 +7751,28 @@ async function autoTradeRun() {
     check(tab.n === tab.closed && tab.closed >= 5 && Math.abs(tab.tot - tab.stTot) < 1e-9 && tab.trades === String(tab.n) && tab.totR === tab.fmtTot, 'total = the closed trades taken: ' + JSON.stringify(tab));
     check(!tab.waiting && !tab.noneTaken && !tab.busy, 'every price read, nothing unplaced taken, one trade per coin: ' + JSON.stringify(tab));
     check(tab.per.split(' ').every(x => +x.split(':')[1].split('/')[1] > 0), 'every setup has graded alerts on the fixture: ' + tab.per);
+    // Account manager: worst cases recomputed by hand from the same trades; the suggestion lands in the draft only.
+    const am = await page.evaluate(() => {
+      const c = botSetups().c, rows = botLast.rows.slice().sort((x, y) => (isFinite(x.xt) ? x.xt : x.t) - (isFinite(y.xt) ? y.xt : y.t));
+      const usd = rows.map(it => it.o.r * botStratRisk(c, it.s)), mon = {};
+      rows.forEach((it, i) => { const k = new Date(isFinite(it.xt) ? it.xt : it.t).toISOString().slice(0, 7); mon[k] = (mon[k] || 0) + usd[i]; });
+      let e = 0, pk = 0, dd = 0; usd.forEach(v => { e += v; pk = Math.max(pk, e); dd = Math.max(dd, pk - e); });
+      const a = botAcctLast.a, out = { open: !!document.getElementById('botAcct'), cards: document.querySelectorAll('#botAcctCards [data-botacctcard]').length, n: a.n, nWant: rows.length,
+        total: Math.abs(a.total - usd.reduce((t, v) => t + v, 0)) < 1e-9, dd: Math.abs(a.dd - dd) < 1e-9, month: Math.abs(a.worstMonth.v - Math.min(...Object.values(mon))) < 1e-9,
+        strat: a.strat.length === 3 && Math.abs(a.strat.reduce((t, x) => t + x.total, 0) - a.total) < 1e-9, proj: a.proj.length === 3 && a.proj.every(p => p.bad <= p.avg && p.avg <= p.good), noRec: !a.rec && !botAcctDraft(a, c),
+        kill: a.killProb >= 0 && a.killProb <= 1, margin: a.margin.peak > 0 && a.margin.most >= 1 };
+      // capital + a target: the suggestion keeps its dip inside the limit, scaled risk, and Apply writes a draft, not the bot's file
+      state.ui.botAcct = { cap: 1000, target: 60, dd: 20 }; renderSignalsTable();
+      const b = botAcctLast.a, r = b.rec, d = botAcctDraft(b, c);
+      out.rec = !!r && r.dd <= 1000 * 0.2 + 1e-6 && Math.abs(r.avg - b.avgMonth * r.scale) < 1e-9 && r.risk <= c.risk * Math.min(b.safeScale, b.needScale) + 1e-9;
+      out.btn = !!document.getElementById('botAcctApply') && /Save to bot/.test(document.getElementById('botAcctRec').textContent);
+      botAcctApply(); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
+      state.ui.botAcct = { cap: 1e12, target: 0, dd: 20 }; state.ui.botAcct = { cap: 1, target: 0, dd: 20 }; renderSignalsTable(); out.tiny = !!botAcctLast.a.rec.tooSmall;
+      delete state.ui.botAcct; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable();
+      return out;
+    });
+    const amBad = Object.entries(am).filter(([k, v]) => v !== true && !['cards', 'n', 'nWant'].includes(k)).map(([k]) => k);
+    check(am.cards === 6 && am.n === am.nWant && !amBad.length, 'Account manager checks failed: ' + amBad.join() + ' ' + JSON.stringify(am));
     // A setup Out leaves the account; the coin limit off takes every graded alert.
     const tog = await page.evaluate(() => {
       botSetOpt('set', 'fib'); const outFib = botLast.sim.taken.some(it => it.s === 'fib'), cls = document.querySelector('#botSetups [data-botset="fib"]').classList.contains('off');
