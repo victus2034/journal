@@ -9177,9 +9177,20 @@ async function botSettingsRun(seed) {
     check(await page.evaluate(() => botCfg().shAt) === 1, 'the bad exits play the saved ones');
     await page.click('#botSetCard [data-botrow="shAt"] button[title]');
     check(!(await txt('#botSetErrs')) && await saveOn(), '↺ puts the bot\'s own value back');
-    await page.fill('#botSetCard [data-botfield="maxLev"]', '2.5'); await page.dispatchEvent('#botSetCard [data-botfield="maxLev"]', 'change');
-    check(/Leverage up to: a whole number/.test(await txt('#botSetErrs')), 'leverage must be whole: ' + await txt('#botSetErrs'));
+    // Simple controls (v.246): leverage dropdown, caps as Off/On + N + window, kill switch / open trades as Off/On + dropdown
+    await page.selectOption('#botSetCard [data-botfield="maxLev"]', '5');
+    check(/Leverage up to: 20x → 5x/.test(await txt('#botSetChanges')) && await page.$('#botSetCard [data-botrow="maxLev"].bot-draft'), 'leverage dropdown marks the row changed: ' + await txt('#botSetChanges'));
     await page.click('#botSetCard [data-botrow="maxLev"] button[title]');
+    await page.click('#botSetCard [data-botrow="cap"] [data-botcap="on"]');
+    await page.selectOption('#botSetCard [data-botfield="capN"]', '3');
+    await page.click('#botSetCard [data-botrow="cap"] [data-botcapwin="maxPer4h"]');
+    check(await page.evaluate(() => { const c = botCfg(); return [c.maxPerHour, c.maxPer4h, c.maxPerDay].join(); }) === '0,3,0' && await page.$('#botSetCard [data-botrow="cap"].bot-draft'), 'cap: 3 per 4 hours, other windows 0');
+    await page.click('#botSetCard [data-botrow="cap"] [data-botcap="off"]');
+    check(await page.evaluate(() => { const c = botCfg(); return [c.maxPerHour, c.maxPer4h, c.maxPerDay].join(); }) === '0,0,0', 'cap Off = 0 in all three');
+    await page.click('#botSetCard [data-boton="maxOpen"]');
+    check(await page.evaluate(() => botCfg().maxOpen) === 5, 'open trades On = 5');
+    await page.click('#botSetCard [data-botoff="maxOpen"]');
+    check(await page.evaluate(() => botCfg().maxOpen) === 0, 'open trades Off = 0');
     await page.click('#botSetCard [data-botfield="breaks"]');
     await page.click('#botSetCard [data-botlv="L3"]');
     await setNum('fibRisk', 3);

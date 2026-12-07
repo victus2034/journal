@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-07.245">
+  <meta name="app-version" content="2026-12-07.246">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -472,6 +472,7 @@
     .bot-tog{padding:.3rem .7rem;border-radius:8px;border:1px solid var(--line2);font-size:12px;color:var(--mut);white-space:nowrap}
     /* Settings → Auto trade: a value changed here and not saved to the bot yet */
     #botSetForm .bot-draft>span:first-child{color:var(--acc)}
+    #botSetForm .bot-draft>span:first-child::after{content:' ●';font-size:8px;vertical-align:middle}
     .bot-tog.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent);font-weight:600}
     @media (max-width:639px){.sig-slots .sl-act,.bot-tog{min-height:34px}.bot-setup .bs-nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
     #sigDemoRealForm button{white-space:nowrap}#sigDemoRealForm .flex{flex-wrap:wrap}
@@ -19530,7 +19531,56 @@
     }
     const botMedian = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor(x.length / 2)] : null; };
     // One row of the form: label, control, the bot's own value when yours differs, help.
+    // Simple controls (like Signals > Max trades): Off/On, a short dropdown and segmented buttons. Saved values stay the bot's own
+    // fields (0 = off), so the Save to bot file is unchanged. count = Off/On + dropdown; pick = dropdown only.
+    const BOT_SIMPLE = {
+      maxOpen: { t: "count", def: 5, list: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50], word: ["trade", "trades"] },
+      maxSidePerDay: { t: "count", def: 5, list: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50], word: ["trade a side", "trades a side"] },
+      killR: { t: "count", def: 15, list: [5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100], word: ["R down", "R down"] },
+      fibHold: { t: "count", def: 20, list: [1, 2, 3, 5, 7, 10, 14, 20, 30, 45, 60], word: ["day", "days"] },
+      maxLev: { t: "pick", list: [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50], word: ["x", "x"] },
+      minOrderX: { t: "pick", list: [1, 1.5, 2, 3, 5, 7.5, 10], word: ["x risk", "x risk"] }
+    };
+    const BOT_CAP_WINS = [["maxPerHour", "per hour"], ["maxPer4h", "per 4 hours"], ["maxPerDay", "per day"]];
+    const botSegCls = (on) => 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (on ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+    const botSeg = (inner) => '<div class="flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">' + inner + '</div>';
+    const botSel = (attr, opts, cur, fn) => '<select ' + attr + ' onchange="' + fn + '" class="border text-xs px-2.5 py-1.5 rounded-lg focus:outline-none bg-[#070A11] border-terminal-border text-white">'
+      + opts.map(([x, t]) => '<option value="' + x + '"' + (+x === +cur ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
+    const botListWith = (list, v) => (v > 0 && list.indexOf(v) === -1 ? list.concat([v]).sort((a, b) => a - b) : list);
+    function botSetCount(k, v) { botDraftPut(k, +v); }
+    function botSetCap(win, n) {
+      const d = {}; BOT_CAP_WINS.forEach(([k]) => { d[k] = k === win ? n : 0; });
+      const cur = Object.assign({}, botDraftSet(), d);
+      state.ui.botDraft = { settings: cur }; botSetMemo = null; save(); renderBotSettings();
+    }
+    function botSimpleRow(key, lab, help, w, own, draft, errKeys) {
+      const keys = key === "cap" ? BOT_CAP_WINS.map(x => x[0]) : [key];
+      const dk = keys.some(k => k in draft), mine = keys.some(k => JSON.stringify(w.cfg[k]) !== JSON.stringify(own[k])), bad = keys.some(k => errKeys[k]);
+      let ctl, ownTxt = '';
+      if (key === "cap") {
+        const act = BOT_CAP_WINS.filter(([k]) => w.cfg[k] > 0), on = act.length > 0, cur = act[0] || BOT_CAP_WINS[2], n = on ? w.cfg[cur[0]] : 5;
+        ctl = botSeg('<button type="button" data-botcap="off" class="' + botSegCls(!on) + '" onclick="botSetCap(\'maxPerDay\',0)">Off</button><button type="button" data-botcap="on" class="' + botSegCls(on) + '" onclick="botSetCap(\'maxPerDay\',5)">On</button>');
+        if (on) {
+          ctl += botSel('data-botfield="capN"', botListWith([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], n).map(i => [i, i + (i === 1 ? ' trade' : ' trades')]), n, "botSetCap('" + cur[0] + "',+this.value)")
+            + botSeg(BOT_CAP_WINS.map(([k, t]) => '<button type="button" data-botcapwin="' + k + '" class="' + botSegCls(k === cur[0]) + '" onclick="botSetCap(\'' + k + '\',' + n + ')">' + t + '</button>').join(''));
+          if (act.length > 1) ctl += '<span class="w-full text-[10px] text-amber-300">Also on: ' + act.slice(1).map(([k, t]) => w.cfg[k] + ' ' + t).join(', ') + '. Pick a window above to keep just one.</span>';
+        }
+        if (mine) ownTxt = BOT_CAP_WINS.filter(([k]) => own[k] > 0).map(([k, t]) => own[k] + ' ' + t).join(', ') || 'off';
+      } else {
+        const S = BOT_SIMPLE[key], v = w.cfg[key], on = v > 0;
+        if (S.t === "count") {
+          ctl = botSeg('<button type="button" data-botoff="' + key + '" class="' + botSegCls(!on) + '" onclick="botSetCount(\'' + key + '\',0)">Off</button><button type="button" data-boton="' + key + '" class="' + botSegCls(on) + '" onclick="botSetCount(\'' + key + '\',' + S.def + ')">On</button>');
+          if (on) ctl += botSel('data-botfield="' + key + '"', botListWith(S.list, v).map(x => [x, x + ' ' + (x === 1 ? S.word[0] : S.word[1])]), v, "botSetCount('" + key + "',this.value)");
+        } else ctl = botSel('data-botfield="' + key + '"', botListWith(S.list, v).map(x => [x, x + (S.word[0] === "x" ? "x" : " " + S.word[0])]), v, "botSetCount('" + key + "',this.value)");
+        if (mine) ownTxt = botVal(key, own[key]);
+      }
+      return '<div class="flex flex-wrap items-center gap-1.5' + (dk ? ' bot-draft' : '') + (bad ? ' bot-bad' : '') + '" data-botrow="' + key + '"><span class="text-slate-300 w-40 shrink-0">' + esc(lab) + '</span>' + ctl
+        + (mine ? '<span class="text-[10px] text-slate-500">bot\'s own ' + esc(ownTxt) + ' <button type="button" class="underline" title="Back to the bot\'s own value" onclick="' + (key === "cap" ? "botSetOwnMany(\'maxPerHour\',\'maxPer4h\',\'maxPerDay\')" : "botSetOwn(\'" + key + "\')") + '">↺</button></span>' : '')
+        + (help ? '<div class="w-full text-[10px] text-slate-500 sm:pl-40">' + esc(help) + '</div>' : '') + '</div>';
+    }
+    function botSetOwnMany() { const d = Object.assign({}, botDraftSet()); Array.prototype.forEach.call(arguments, k => { d[k] = null; }); state.ui.botDraft = { settings: d }; botSetMemo = null; save(); renderBotSettings(); }
     function botFieldRow(key, lab, unit, help, w, own, draft, errKeys) {
+      if (key === "cap" || BOT_SIMPLE[key]) return botSimpleRow(key, lab, help, w, own, draft, errKeys);
       const v = w.cfg[key], o = own[key], mine = JSON.stringify(v) !== JSON.stringify(o), dk = key in draft, bad = errKeys[key], inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24';
       let ctl;
       if (BOT_BOOLS.indexOf(key) !== -1) ctl = '<button type="button" class="bot-tog' + (v ? ' on' : '') + '" data-botfield="' + key + '" onclick="botSetFlip(\'' + key + '\')">' + (v ? 'On' : 'Off') + '</button>';
@@ -19609,9 +19659,9 @@
       h += '</div>';
       // 4. The account: default risk, leverage, smallest order, open cap, kill switch
       const acc = BOT_FIELDS.find(x => x.k === "money");
-      const part = (title, keys) => '<div class="bot-acc-part min-w-0"><div class="bs-sub">' + title + '</div><div class="grid grid-cols-1 gap-y-2">' + keys.map(key => row(acc.f.find(f => f[0] === key), acc)).join('') + '</div></div>';
+      const part = (title, keys) => '<div class="bot-acc-part min-w-0"><div class="bs-sub">' + title + '</div><div class="grid grid-cols-1 gap-y-2">' + keys.map(key => row(key === 'cap' ? ['cap', 'New trades', '', 'Buys and sells together, in any rolling window. Off = no limit'] : acc.f.find(f => f[0] === key), acc)).join('') + '</div></div>';
       h += '<div data-botgroup="money" class="bot-acc"><div class="text-white font-bold">' + esc(acc.g) + '</div><div class="text-[10.5px] text-slate-500 mb-2">Applies to all three strategies. <span data-botchanged="account">' + botChangedLine('account') + '</span></div>'
-        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR']) + part('New trades at most', ['maxPerHour', 'maxPer4h', 'maxPerDay', 'maxSidePerDay']) + '</div>'
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR']) + part('New trades at most', ['cap', 'maxSidePerDay']) + '</div>'
         + '<ul id="botSizing" class="bot-acc-notes"><li>Size = risk ÷ stop distance, so a wider stop means a smaller position, never a bigger loss.</li>'
         + '<li>Kill switch now: ' + (w.cfg.killR ? w.cfg.killR + 'R × ' + botMoney(w.cfg.risk) + ' = <b>' + botMoney(w.cfg.killR * w.cfg.risk) + '</b> down from the best point, whatever each strategy risks.' : '<b>off</b>.') + '</li></ul></div>';
       h += '</div>';
@@ -20314,6 +20364,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-07.246', pr: 159, title: 'Auto trade settings: simple controls', pts: ['New trades at most now looks like Signals Max trades: Off/On, 1-10 trades, per hour / 4 hours / day', 'Open trades, kill switch, buys a side, close-after days: Off/On + dropdown; leverage and smallest order: dropdown. Changed rows get a dot', 'Saved bot values are the same (0 = off)'] },
       { v: '2026-12-07.245', pr: 157, title: 'Signals: Max trades filter', pts: ['New Max trades row in Which alerts: keep only the first 1-10 alerts (default 5) in any rolling hour, 4 hours or day, as a capped bot would have traded', 'Works on Zone, Fib, Trendline and Auto trade; saved in the 1/2/3 slots; Reset clears it'] },
       { v: '2026-12-07.244', pr: 156, title: 'Load scanner alerts: crypto history from Jan 2025', pts: ['Since 1 Jan 2025 and From the start now bring the scanner\'s rebuilt fib and trendline alerts back to Jan 2025 (crypto; NSE stays from 1 Sep 2026): about 100,000 alerts, so pick 1D to keep it light', 'The big 2025 files are read only when the range reaches before 1 Jun 2026; shorter ranges and the quiet refresh do not touch them'] },
       { v: '2026-12-07.243', pr: 155, title: 'Load scanner alerts: pick timeframes, longer ranges', pts: ['New Timeframe buttons (All / 4H / 1D / 1W / 1M): only those alerts are loaded, so the journal is lighter and faster. The pick is remembered and the quiet refresh follows it', 'How far back adds 6 and 12 months, Since 1 Jan 2025 and From the start; the dialog shows the earliest alert it found and says plainly when the scanner has nothing that old (stored fib / trendline history starts 1 Jun 2026, zones 1 Sep)', 'Open Signals → Load scanner alerts and press Import (or Save choice) once to apply it'] },
