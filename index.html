@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-07.240">
+  <meta name="app-version" content="2026-12-07.241">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -462,6 +462,12 @@
     .bot-setup .bs-rules span,#botNowSetups .bs-rules span{border:1px solid var(--line2);border-radius:999px;padding:.05rem .45rem;font-size:10.5px;color:var(--mut)}
     .bot-setup .bs-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;margin-top:.35rem}
     .bot-setup .bs-nums b{display:block;font-size:13px}
+    .bot-setup .bs-last{margin-top:.6rem;padding-top:.45rem;border-top:1px solid var(--line2);font-size:11px;color:var(--mut)}
+    .bot-setup .bs-last b{color:var(--txt,#e2e8f0);font-weight:600}
+    .bot-acc{border:1px solid var(--line2);border-radius:.6rem;padding:.75rem}
+    .bot-acc .bs-sub{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#fbbf24;font-weight:700;margin-bottom:.35rem}
+    .bot-acc [data-botrow]>div{padding-left:0!important}
+    .bot-acc-notes{margin-top:.6rem;padding-top:.5rem;border-top:1px solid var(--line2);font-size:10.5px;color:var(--dim);list-style:disc;padding-left:1rem}
     .bot-setup .bs-nums i{font-style:normal;font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
     .bot-tog{padding:.3rem .7rem;border-radius:8px;border:1px solid var(--line2);font-size:12px;color:var(--mut);white-space:nowrap}
     /* Settings → Auto trade: a value changed here and not saved to the bot yet */
@@ -19060,11 +19066,11 @@
     const BOT_MONEY_KEYS = ["risk", "tlRisk", "fibRisk", "trendRisk"];
     // The form: the account, then each strategy (its on / off is on its card, BOT_STRATS). [key, label, unit, help]
     const BOT_FIELDS = [
-      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade", "", "What a trade loses if its stop is hit, for a strategy with no risk of its own. The size is this ÷ the stop distance"],
-        ["maxLev", "Leverage up to", "x", "Less leverage holds more margin. The bot also keeps liquidation past the stop (70 ÷ stop %)"],
-        ["minOrderX", "Smallest order up to", "x risk", "A coin whose smallest order risks more than your risk still trades, up to this"],
-        ["maxOpen", "Open trades at most", "", "0 = no cap. Always one trade per coin"],
-        ["killR", "Stop new trades at", "R down", "From the best point of the closed trades (R = the account's risk a trade). 0 = off"]] },
+      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade", "", "Lost if the stop is hit. Used by any strategy without its own risk"],
+        ["minOrderX", "Smallest order up to", "x risk", "A coin whose smallest order risks more still trades, up to this"],
+        ["maxLev", "Leverage up to", "x", "Lower = more margin held. Liquidation always stays past the stop"],
+        ["maxOpen", "Open trades at most", "", "0 = no limit. Never two trades on one coin"],
+        ["killR", "Kill switch at", "R down", "Pause new trades after this loss from the best point. 0 = off"]] },
       { g: "TL breaks", k: "tl", f: [["tlRisk", "Risk a trade", "", "Empty = the account's risk"], ["touches", "Touches off the trend (1h confirm)"], ["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
         ["tgt", "Exit at", "R"], ["step", "Trail step", "R"], ["gap", "Trail stop behind", "R"], ["shAt", "SL shift at", "+R", "0 = no shift"], ["shTo", "SL shift to", "+R"], ["fillDays", "Unfilled order kept", "days"]] },
       { g: "1D fib", k: "fib", f: [["fibRisk", "Risk a trade", "", "Empty = the account's risk"], ["fibLevels", "Levels"], ["fibFlat", "BTC flat within", "%"], ["fibSlGap", "Body SL at least", "% past entry"], ["fibEarly", "Limit early by", "%"],
@@ -19299,9 +19305,10 @@
     // The bot's own trades by strategy, from its file: closed, wins, losses, R, money (USDT), open now, and its stops (%).
     function botLiveStats() {
       const out = {};
-      BOT_STRATS.forEach(s => { out[s.k] = { n: 0, w: 0, l: 0, r: 0, pnl: 0, open: 0, stops: [] }; });
+      BOT_STRATS.forEach(s => { out[s.k] = { n: 0, w: 0, l: 0, r: 0, pnl: 0, open: 0, stops: [], last: null }; });
       botOrders().forEach(o => {
-        const s = out[botStratOf(o)];
+        const s = out[botStratOf(o)], t = o.fill || o.placed;
+        if (t > 0 && !(s.last && s.last.t >= t)) s.last = { t, sym: String(o.pair || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, ""), side: o.side };
         if (o.price > 0 && o.sl > 0) s.stops.push(Math.abs(o.price - o.sl) / o.price * 100);
         if (o.status === "open") s.open++;
         else if (o.status === "closed" && o.r != null) { s.n++; if (o.r > 0) s.w++; else s.l++; s.r += o.r; s.pnl += o.pnl != null ? o.pnl : o.risk ? o.r * o.risk : 0; }
@@ -19381,13 +19388,18 @@
           + '<div><b class="mono-num ' + tone(x.r) + '">' + (x.n ? rfmt(x.r) : '—') + '</b><i>total R</i></div>'
           + '<div><b class="mono-num ' + tone(x.pnl) + '">' + (x.n ? botSMoney(x.pnl) : '—') + '</b><i>realized</i></div></div>'
           + '<p class="text-[10.5px] text-slate-400 mt-1.5" data-botsize="' + s.k + '">Risk ' + botMoney(r) + ' a trade' + (w.cfg[s.risk] > 0 ? '' : ' (the account\'s)') + '. At its typical stop of ' + (+typ.toFixed(2)) + '%: a position of ≈ ' + botMoney(sz.pos) + ' at ' + sz.lev + 'x, margin ≈ ' + botMoney(sz.margin) + '.</p>'
-          + '<div class="grid grid-cols-1 gap-y-1.5 mt-2">' + g.f.map(f => row(f, g)).join('') + '</div></div>';
+          + '<div class="grid grid-cols-1 gap-y-1.5 mt-2">' + g.f.map(f => row(f, g)).join('') + '</div>'
+          // when the bot last punched a trade with this strategy (its fill, India time)
+          + '<p class="bs-last" data-botlast="' + s.k + '">Last trade: ' + (x.last ? '<b>' + esc(balTimeText(x.last.t * 1000)) + '</b> · ' + esc(x.last.sym + ' ' + (x.last.side === 'short' ? 'short' : 'long')) : '<b>No trades yet</b>') + '</p></div>';
       });
       h += '</div>';
       // 4. The account: default risk, leverage, smallest order, open cap, kill switch
       const acc = BOT_FIELDS.find(x => x.k === "money");
-      h += '<div data-botgroup="money"><div class="text-slate-300 font-semibold mb-1">' + esc(acc.g) + '</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">' + acc.f.map(f => row(f, acc)).join('') + '</div>'
-        + '<p id="botSizing" class="text-[10.5px] text-slate-500 mt-1.5">Size = risk ÷ stop distance: a wider stop = a smaller position, and the loss at the stop stays the risk. The kill switch counts ' + w.cfg.killR + 'R x ' + botMoney(w.cfg.risk) + ' = ' + botMoney(w.cfg.killR * w.cfg.risk) + ' from the best point, whatever each strategy risks.</p></div>';
+      const part = (title, keys) => '<div class="bot-acc-part min-w-0"><div class="bs-sub">' + title + '</div><div class="grid grid-cols-1 gap-y-2">' + keys.map(key => row(acc.f.find(f => f[0] === key), acc)).join('') + '</div></div>';
+      h += '<div data-botgroup="money" class="bot-acc"><div class="text-white font-bold">' + esc(acc.g) + '</div><div class="text-[10.5px] text-slate-500 mb-2">Applies to all three strategies.</div>'
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR']) + '</div>'
+        + '<ul id="botSizing" class="bot-acc-notes"><li>Size = risk ÷ stop distance, so a wider stop means a smaller position, never a bigger loss.</li>'
+        + '<li>Kill switch now: ' + (w.cfg.killR ? w.cfg.killR + 'R × ' + botMoney(w.cfg.risk) + ' = <b>' + botMoney(w.cfg.killR * w.cfg.risk) + '</b> down from the best point, whatever each strategy risks.' : '<b>off</b>.') + '</li></ul></div>';
       h += '</div>';
       if (w.cfg.killR === 0) h += '<p class="text-[11px] text-amber-300">Kill switch off: nothing stops a losing run.</p>';
       BOT_STRATS.map(s => [s, botStratRisk(w.cfg, s.k), botStratRisk(live, s.k)]).filter(([s, a, b]) => w.cfg[s.on] && a >= b * 3 && a > b).forEach(([s, a, b]) => {
@@ -20088,7 +20100,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-07.240', pr: 153, title: 'Signals → Auto trade: Account manager', pts: ['New Account manager under the R curve: type your capital, what you want a month and the dip you accept; it shows the average, worst week and month, max drawdown, worst losing run, margin held, the chance the kill switch trips in 3 months, 1 / 3 / 6 month balances (bad, average, good) and each strategy\'s share of profit and dip', 'Suggests the risk a trade, leverage cap and the capital your target needs; Use in Auto trade settings puts it in the draft only, nothing reaches the live bot until you press Save to bot']},
+      { v: '2026-12-07.241', pr: 153, title: 'Signals → Auto trade: Account manager', pts: ['New Account manager under the R curve: type your capital, what you want a month and the dip you accept; it shows the average, worst week and month, max drawdown, worst losing run, margin held, the chance the kill switch trips in 3 months, 1 / 3 / 6 month balances (bad, average, good) and each strategy\'s share of profit and dip', 'Suggests the risk a trade, leverage cap and the capital your target needs; Use in Auto trade settings puts it in the draft only, nothing reaches the live bot until you press Save to bot']},
+      { v: '2026-12-07.240', pr: 152, title: 'Auto trade settings: cleaner account, last trade', pts: ['Account (every strategy) split into Trade size and Safety, with short hints', 'Each strategy card ends with the last trade the bot placed with it (date and time, IST)'] },
       { v: '2026-12-06.239', pr: 151, title: 'Signals: Nifty day for Indian alerts', pts: ['New Nifty day row (Indian alerts only): Bullish / Bearish / Sideways / With trend / Against trend, the BTC day\'s rule on the Nifty 50.', 'Backtest Jun - Dec: NSE 1D TL breaks +0.15R a trade with the Nifty trend vs -0.27R against (+0.07R with no filter).'] },
       { v: '2026-12-06.238', pr: 150, title: 'Saved slots: say where they are', pts: ['Save / Clear on a Saved slot goes to GitHub at once, not after the usual short wait, so the other device gets it at its next sync', 'The slot line says "not synced yet" until it is on GitHub, and an empty slot shows when this device last synced', 'A tab with no saved slots says which slots the other tab has (Fib and Trendline each keep their own three)'] },
       { v: '2026-12-06.237', pr: 149, title: 'Auto trades: their own 1D alert; BTC rows read report shorts', pts: ['A trade the live bot placed is filed under the alert it traded (always 1D): XMR, SOL, ENA and UNI had been put under the 4H break sent the same minute', 'BTC day / BTC move read a CoinDCX report trade\'s real side: shorts counted as longs (Against trend on a bearish day)', 'Demo with every trade still open says so (none at the target or SL yet); with several wallets the header names an old one (Delta 25 Nov, …)'] },
