@@ -7759,18 +7759,42 @@ async function autoTradeRun() {
       let e = 0, pk = 0, dd = 0; usd.forEach(v => { e += v; pk = Math.max(pk, e); dd = Math.max(dd, pk - e); });
       const a = botAcctLast.a, out = { open: !!document.getElementById('botAcct'), cards: document.querySelectorAll('#botAcctCards [data-botacctcard]').length, n: a.n, nWant: rows.length,
         total: Math.abs(a.total - usd.reduce((t, v) => t + v, 0)) < 1e-9, dd: Math.abs(a.dd - dd) < 1e-9, month: Math.abs(a.worstMonth.v - Math.min(...Object.values(mon))) < 1e-9,
-        strat: a.strat.length === 3 && Math.abs(a.strat.reduce((t, x) => t + x.total, 0) - a.total) < 1e-9, proj: a.proj.length === 3 && a.proj.every(p => p.bad <= p.avg && p.avg <= p.good), noRec: !a.rec && !botAcctDraft(a, c),
+        strat: a.strat.length === 3 && Math.abs(a.strat.reduce((t, x) => t + x.total, 0) - a.total) < 1e-9, proj: a.proj.length === 3 && a.proj.every(p => p.bad <= p.avg && p.avg <= p.good), noRec: !a.rec && !a.plans.length && !botAcctDraft(null, c),
         kill: a.killProb >= 0 && a.killProb <= 1, margin: a.margin.peak > 0 && a.margin.most >= 1 };
-      // capital + a target: the suggestion keeps its dip inside the limit, scaled risk, and Apply writes a draft, not the bot's file
+      // capital + a target: every plan's bad-case dip scales with its risk, the suggestion keeps inside the limit, Apply writes a draft only
       state.ui.botAcct = { cap: 1000, target: 60, dd: 20 }; renderSignalsTable();
-      const b = botAcctLast.a, r = b.rec, d = botAcctDraft(b, c);
-      out.rec = !!r && r.dd <= 1000 * 0.2 + 1e-6 && Math.abs(r.avg - b.avgMonth * r.scale) < 1e-9 && r.risk <= c.risk * Math.min(b.safeScale, b.needScale) + 1e-9;
-      out.btn = !!document.getElementById('botAcctApply') && /Save to bot/.test(document.getElementById('botAcctRec').textContent);
-      botAcctApply(); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
-      state.ui.botAcct = { cap: 1e12, target: 0, dd: 20 }; state.ui.botAcct = { cap: 1, target: 0, dd: 20 }; renderSignalsTable(); out.tiny = !!botAcctLast.a.rec.tooSmall;
+      const b = botAcctLast.a, r = b.rec, pl = b.plans, d = botAcctDraft(r, c);
+      out.plans = pl.length === 4 && pl.every(x => Math.abs(x.dip - b.ddRef * x.f) < 1e-9 && Math.abs(x.avg - b.avgMonth * x.f) < 1e-9) && !!r;
+      out.rec = r.k === 'limit' ? r.dip <= 200 + 1e-6 : r.k === 'target' && !r.over;
+      out.careful = pl.find(x => x.k === 'careful').risk <= pl.find(x => x.k === 'limit').risk && pl.find(x => x.k === 'limit').risk <= pl.find(x => x.k === 'bold').risk;
+      out.btn = !!document.getElementById('botAcctPlans') && document.querySelectorAll('[data-botplanapply]').length === 4 && /Save to bot/.test(document.getElementById('botAcctRec').textContent);
+      botAcctApply(pl.indexOf(r)); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
+      // the dip as an amount: no capital needed, the limit is the amount
+      state.ui.botAcct = { cap: 0, target: 0, dd: 20, ddAmt: 150, mode: 'amt' }; renderSignalsTable();
+      const am2 = botAcctLast.a; out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
+      state.ui.botAcct = { cap: 1, target: 0, dd: 20 }; renderSignalsTable(); out.tiny = !!botAcctLast.a.plans.find(x => x.k === 'limit').tooSmall;
+      // stops and exits test: the row that is "now" is the setup's own result
+      botSweepOn = true; botSweepMemo = null; renderSignalsTable();
+      const sw = botSweepMemo && botSweepMemo.res || [];
+      out.sweep = sw.length === 3 && sw.every(x => x.sl.rows.length >= 5 && x.tgt.rows.length >= 3);
+      out.sweepNow = sw.every(x => { const row = x.tgt.rows.find(y => Math.abs(y.v - x.tgt.now) < 1e-9), own = botSim(botLast.sets.find(y => y.s.k === x.k).items, botSetups().c, { coin: true, kill: false }).taken.filter(it => it.o).reduce((t, it) => t + it.o.r, 0); return !!row && Math.abs(row.tot - own) < 1e-6; });
+      out.sweepHtml = !!document.querySelector('[data-botsweep]');
+      botSweepOn = false; botSweepMemo = null;
       delete state.ui.botAcct; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable();
       return out;
     });
+    // Trade caps (hour / 4 hours / day, and one side a UTC day): worked out by hand on made-up alerts.
+    const caps = await page.evaluate(() => {
+      const M = 6e4, base = 864e5 * 20000, mk = (key, at, side) => ({ key, t: base + at, st: 'closed', o: { r: 1 }, coin: key, pr: { signal: { side } } });
+      const c = { fillDays: 20, maxOpen: 0, killR: 0, maxPerHour: 2, maxPer4h: 3, maxPerDay: 5, maxSidePerDay: 0 };
+      const rows = [['a', 0], ['b', 10], ['c', 20], ['d', 70], ['e', 80], ['f', 300], ['g', 360], ['h', 420]].map(([k, m]) => mk(k, m * M, 'long'));
+      const r1 = botSim(rows, c, { coin: true, kill: false }), r2 = botSim(rows, c, { coin: true, kill: false, rate: false });
+      const c2 = Object.assign({}, c, { maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 2 });
+      const side = [mk('s1', 0, 'short'), mk('s2', 5 * M, 'short'), mk('s3', 10 * M, 'short'), mk('l1', 15 * M, 'long'), mk('s4', 24 * 60 * M + 5 * M, 'short')];
+      const r3 = botSim(side, c2, { coin: true, kill: false });
+      return { t1: r1.taken.map(x => x.key).join(), s1: r1.skip.rate, t2: r2.taken.length, t3: r3.taken.map(x => x.key).join(), s3: r3.skip.rate, off: botSim(rows, Object.assign({}, c, { maxPerHour: 0, maxPer4h: 0, maxPerDay: 0 }), { coin: true, kill: false }).taken.length };
+    });
+    check(caps.t1 === 'a,b,d,f,g' && caps.s1 === 3 && caps.t2 === 8 && caps.off === 8 && caps.t3 === 's1,s2,l1,s4' && caps.s3 === 1, 'trade caps by hand: ' + JSON.stringify(caps));
     const amBad = Object.entries(am).filter(([k, v]) => v !== true && !['cards', 'n', 'nWant'].includes(k)).map(([k]) => k);
     check(am.cards === 6 && am.n === am.nWant && !amBad.length, 'Account manager checks failed: ' + amBad.join() + ' ' + JSON.stringify(am));
     // A setup Out leaves the account; the coin limit off takes every graded alert.
@@ -9070,7 +9094,7 @@ async function botSettingsRun(seed) {
     const lasts = await page.$$eval('#botStrats [data-botlast]', c => c.map(x => x.innerText.trim()));
     const lastWant = await page.evaluate(n => [balTimeText((n - 80000) * 1000), balTimeText((n - 70000) * 1000)], NOW);
     check(lasts.length === 3 && lasts[0] === 'Last trade: ' + lastWant[0] + ' · SOL short' && lasts[1] === 'Last trade: ' + lastWant[1] + ' · ETH short' && lasts[2] === 'Last trade: ' + lastWant[1] + ' · BNB short' && /^\d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [AP]M$/.test(lastWant[0]), 'each strategy ends with its last trade (fill, IST): ' + lasts.join(' | '));
-    check(await page.$$eval('#botSetForm [data-botgroup="money"] .bs-sub', c => c.map(x => x.textContent).join('|')) === 'Trade size|Safety' && /Kill switch now: 15R × \$1\.00 = \$15\.00/.test(await txt('#botSizing')), 'account in Trade size / Safety with the kill switch in money: ' + await txt('#botSizing'));
+    check(await page.$$eval('#botSetForm [data-botgroup="money"] .bs-sub', c => c.map(x => x.textContent).join('|')) === 'Trade size|Safety|New trades at most' && /Kill switch now: 15R × \$1\.00 = \$15\.00/.test(await txt('#botSizing')), 'account in Trade size / Safety with the kill switch in money: ' + await txt('#botSizing'));
     const sizing = await txt('#botStrats [data-botsize="tl"]'), fibSize = await txt('#botStrats [data-botsize="fib"]');
     check(/Risk \$1\.00 a trade \(the account's\)\. At its typical stop of 6%: a position of ≈ \$16\.67 at 11x, margin ≈ \$1\.52/.test(sizing), 'TL sizing at the median stop of all orders (6%: 1/0.06 = 16.67, 70/6 = 11x): ' + sizing);
     check(/typical stop of 5%: a position of ≈ \$20\.00 at 14x/.test(fibSize), 'fib sizing at its own stop (3000 → 3150 = 5%): ' + fibSize);
@@ -9138,6 +9162,10 @@ async function botSettingsRun(seed) {
     check(puts.length === 1 && JSON.stringify(doc.settings) === JSON.stringify({ risk: 2, slGap: 1.25, breaks: false, fibLevels: ['L2', 'L3', 'L4'], fibRisk: 3 }) && doc.version === 1 && /^journal 2026-/.test(doc.by) && Date.parse(doc.at) > 0,
       'saved once (after a 409, read again), only the changes: ' + JSON.stringify(doc));
     check(await page.evaluate(() => !state.ui.botDraft && !document.querySelector('#botSetChanges')), 'saved: no draft left');
+    // Each part's own change time: risk -> account, slGap + breaks -> TL breaks, fibLevels + fibRisk -> 1D fib; the trend one was not touched.
+    check(JSON.stringify(Object.keys(doc.changed || {}).sort()) === '["account","fib","tl"]' && Object.values(doc.changed).every(v => v === doc.at), 'changed times per part: ' + JSON.stringify(doc.changed));
+    const chg = await page.evaluate(() => ['tl', 'fib', 'trend', 'account'].map(k => document.querySelector('[data-botchanged="' + k + '"]').textContent).join(' | '));
+    check(/Settings changed: \d+ \w{3}, \d+:\d\d [AP]M \| Settings changed: .* \| .*(last file save|never).* \| Settings changed: /.test(chg) || /\|.*\|.*\|/.test(chg) && /changed: \d/.test(chg.split(' | ')[0]) && !/changed: \d/.test(chg.split(' | ')[2]), 'the cards show when each part changed: ' + chg);
     check(/waiting for the bot to read them/.test(await txt('#botSetStatus')), 'waits for the bot: ' + await txt('#botSetStatus'));
     // 4. The bot read it: it runs with them, and names what it refused.
     report = { config: Object.assign({}, own, doc.settings), settings: { at: doc.at, used: ['breaks', 'fibLevels', 'risk', 'slGap'], bad: ['maxOpen 99: outside 0 to 50'], own: { risk: 1, slGap: 0.75, breaks: true, fibLevels: ['L2', 'L4'] } }, kill: { down: 23.77, limit: 30, from: 0, tripped: false } };
@@ -9154,6 +9182,7 @@ async function botSettingsRun(seed) {
     await putsNow(2);
     const k = puts[1] || {};
     check(/Restart the LIVE bot's kill switch from now\?/.test(dialogs[0] || '') && k.settings && k.settings.risk === 2 && Math.abs(k.settings.killFrom - Math.floor(Date.now() / 1000)) < 30, 'restart writes killFrom = now, settings kept: ' + JSON.stringify(k.settings));
+    check(k.changed && k.changed.tl === doc.at && k.changed.fib === doc.at && k.changed.account === k.at && k.at !== doc.at && !k.changed.trend, 'a later save moves only its own part: ' + JSON.stringify(k.changed));
     dialogs = [];
     await page.click('#botDefaultsBtn');
     await putsNow(3);

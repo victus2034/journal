@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-07.241">
+  <meta name="app-version" content="2026-12-07.242">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -16607,6 +16607,8 @@
       trend: true, trendTf: "4h", trendEarly: 0.2, trendTgt: 1.5, trendStep: 0.5, trendGap: 0.5, trendShAt: 1, trendShTo: 0.5,
       trendCoins: "BTC ETH ZEC SOL HYPE XRP NEAR 1000PEPE BNB DOGE ENA WLD UNI SUI ADA LINK AVAX INJ FIL AAVE TAO TRUMP ARB PENGU ONDO TRX ASTER ETHFI ETC OP".split(" "),
       killR: 15, maxOpen: 0,
+      // caps on new trades (v.242): per UTC day on one side (5), and in the last hour / 4 hours / 24 hours (0 = no limit)
+      maxSidePerDay: 5, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0,
       // the money side (Settings → Auto trade, v.233): USDT lost at the stop, leverage cap, smallest order up to N x the
       // risk, TL breaks on / off and the kill switch restart (only trades closed since then count; 0 = since the start)
       risk: 1, maxLev: 20, minOrderX: 5, breaks: true, killFrom: 0,
@@ -16621,6 +16623,7 @@
       trend: "COINDCX_LIVE_TREND_TL", trendTf: "COINDCX_LIVE_TREND_TF", trendEarly: "COINDCX_LIVE_TREND_EARLY_PCT", trendTgt: "COINDCX_LIVE_TREND_TARGET_R",
       trendStep: "COINDCX_LIVE_TREND_TRAIL_STEP_R", trendGap: "COINDCX_LIVE_TREND_TRAIL_GAP_R", trendShAt: "COINDCX_LIVE_TREND_SHIFT_AT_R", trendShTo: "COINDCX_LIVE_TREND_SHIFT_TO_R",
       trendCoins: "COINDCX_LIVE_TREND_COINS", killR: "COINDCX_LIVE_MAX_DRAWDOWN_R", maxOpen: "COINDCX_LIVE_MAX_OPEN",
+      maxSidePerDay: "COINDCX_LIVE_MAX_SIDE_PER_DAY", maxPerHour: "COINDCX_LIVE_MAX_PER_HOUR", maxPer4h: "COINDCX_LIVE_MAX_PER_4H", maxPerDay: "COINDCX_LIVE_MAX_PER_DAY",
       risk: "COINDCX_LIVE_RISK", maxLev: "COINDCX_LIVE_MAX_LEVERAGE", minOrderX: "COINDCX_LIVE_MIN_ORDER_MAX_X", breaks: "COINDCX_LIVE_BREAKS", killFrom: "COINDCX_LIVE_KILL_FROM",
       tlRisk: "COINDCX_LIVE_TL_RISK", fibRisk: "COINDCX_LIVE_FIB_RISK", trendRisk: "COINDCX_LIVE_TREND_RISK"
     };
@@ -16791,9 +16794,19 @@
     // A taken alert keeps its coin from the alert until it closes; one that never filled until its order is
     // cancelled (fillDays); one still open, for good. No result and no fill known (not read, no SL found): not
     // placed. Kill switch: the closed trades' R, in the order they closed, 15R or more under their best point.
+    // The bot's caps on new trades (coindcx_live.blocked): in the last hour / 4 hours / 24 hours (both sides), and one side per UTC day.
+    // The trades the bot placed before this alert count (an alert that was skipped never reached the exchange).
+    function botRateWhy(it, taken, c) {
+      const t = it.t, side = ((it.pr || {}).signal || {}).side === "short" ? "short" : "long";
+      for (const [cap, span] of [[c.maxPerHour, 36e5], [c.maxPer4h, 144e5], [c.maxPerDay, 864e5]]) {
+        if (cap > 0 && taken.filter(a => a.t > t - span && a.t <= t).length >= cap) return "rate";
+      }
+      if (c.maxSidePerDay > 0 && taken.filter(a => (((a.pr || {}).signal || {}).side === "short" ? "short" : "long") === side && Math.floor(a.t / 864e5) === Math.floor(t / 864e5)).length >= c.maxSidePerDay) return "side";
+      return "";
+    }
     function botSim(items, c, lim) {
       const all = items.slice().sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-      const taken = [], skip = { coin: 0, kill: 0, open: 0 }, busy = {};
+      const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0 }, busy = {};
       let killFrom = null;
       all.forEach(it => {
         it.skip = "";
@@ -16803,6 +16816,10 @@
         else it.end = it.t + c.fillDays * 864e5;
         if (lim.coin && busy[it.coin] > it.t) { it.skip = "coin"; skip.coin++; return; }
         if (lim.coin && c.maxOpen > 0 && taken.filter(a => a.end > it.t).length >= c.maxOpen) { it.skip = "open"; skip.open++; return; }
+        if (lim.rate !== false) {
+          const why = botRateWhy(it, taken, c);
+          if (why) { it.skip = "rate"; skip.rate++; return; }
+        }
         if (lim.kill && c.killR > 0) {
           let eq = 0, pk = 0;
           taken.filter(a => a.o && a.end <= it.t).sort((a, b) => a.end - b.end).forEach(a => { eq += a.o.r; pk = Math.max(pk, eq); });
@@ -16816,12 +16833,12 @@
     // Which setups count (all of the bot's by default) and the limits (on by default), kept on this device.
     function botOpt() {
       const o = state.ui.botBt && typeof state.ui.botBt === "object" ? state.ui.botBt : {};
-      return { off: Array.isArray(o.off) ? o.off.filter(k => ["brk", "fib", "trend"].indexOf(k) !== -1) : [], coin: o.coin !== false, kill: o.kill !== false, open: o.open === true };
+      return { off: Array.isArray(o.off) ? o.off.filter(k => ["brk", "fib", "trend"].indexOf(k) !== -1) : [], coin: o.coin !== false, kill: o.kill !== false, rate: o.rate !== false, open: o.open === true };
     }
     function botSetOpt(k, v) {
       const o = botOpt();
       if (k === "set") { const i = o.off.indexOf(v); if (i === -1) o.off.push(v); else o.off.splice(i, 1); }
-      else if (k === "coin" || k === "kill") o[k] = !o[k];
+      else if (k === "coin" || k === "kill" || k === "rate") o[k] = !o[k];
       else if (k === "open") o.open = !o.open;
       state.ui.botBt = o; save(); renderSignalsTable();
     }
@@ -16858,18 +16875,22 @@
       return n;
     }
     /* =================== ACCOUNT MANAGER (Signals → Auto trade) =================== */
-    // How much capital, risk and leverage the live bot's backtest asks for, and what its worst weeks look like.
-    // Money is in USDT (the bot's unit) and shown in the ₹ / $ the journal is on (botMoney). Every number is the
-    // backtest's own trades (closed ones) at the risks now in Settings → Auto trade (the draft counts).
+    // How much capital, risk and leverage the live bot's backtest asks for, what its worst weeks look like, and which stop and
+    // exit have worked best. Money is in USDT (the bot's unit) and shown in the ₹ / $ the journal is on (botMoney). Every number
+    // is the backtest's closed trades at the risks now in Settings → Auto trade (the draft counts).
     const BOT_ACCT_RUNS = 1500, BOT_ACCT_FIT = 0.9;
     function botAcctUi() {
       const o = state.ui.botAcct && typeof state.ui.botAcct === "object" ? state.ui.botAcct : {}, n = (v, hi) => typeof v === "number" && isFinite(v) && v > 0 && v <= hi ? v : 0;
-      return { cap: n(o.cap, 1e9), target: n(o.target, 1e9), dd: n(o.dd, 90) || 20 };
+      return { cap: n(o.cap, 1e9), target: n(o.target, 1e9), dd: n(o.dd, 90) || 20, ddAmt: n(o.ddAmt, 1e9), mode: o.mode === "amt" ? "amt" : "pct" };
     }
     function botAcctSet(k, raw) {
-      const t = String(raw).trim().replace(",", "."), o = botAcctUi(), x = t === "" ? 0 : Number(t);
-      if (!isFinite(x) || x < 0) { toast("A number, please"); renderSignalsTable(); return; }
-      o[k] = k === "dd" ? Math.min(90, Math.max(1, x || 20)) : +(x / botFx()).toFixed(4);   // typed in ₹ or $, kept in USDT
+      const t = String(raw).trim().replace(",", "."), o = botAcctUi();
+      if (k === "mode") o.mode = raw === "amt" ? "amt" : "pct";
+      else {
+        const x = t === "" ? 0 : Number(t);
+        if (!isFinite(x) || x < 0) { toast("A number, please"); renderSignalsTable(); return; }
+        o[k] = k === "dd" ? Math.min(90, Math.max(1, x || 20)) : +(x / botFx()).toFixed(4);   // typed in ₹ or $, kept in USDT
+      }
       state.ui.botAcct = o; save(); renderSignalsTable();
     }
     function botAcctRng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -16891,20 +16912,22 @@
       ev.forEach(e => { cur += e[1]; n += e[2]; if (cur > peak) peak = cur; if (n > most) most = n; });
       return { peak, most };
     }
+    // The dip the user accepts, in USDT: an amount, or a % of the capital.
+    function botAcctLimit(u) { return u.mode === "amt" ? u.ddAmt : u.cap > 0 ? u.cap * u.dd / 100 : 0; }
     function botAcctCalc(trades, c, u) {
       const done = trades.filter(x => x.r != null).sort((a, b) => a.t1 - b.t1), out = { n: done.length };
       if (done.length < 2) return out;
       const usd = done.map(x => x.usd), total = usd.reduce((t, v) => t + v, 0), days = Math.max(30, (done[done.length - 1].t1 - done[0].t0) / 864e5), months = days / 30.44;
-      let eq = 0, pk = 0, dd = 0, streak = 0, streakN = 0, worstRun = 0, worstRunN = 0, cur = 0, curN = 0;
+      let eq = 0, pk = 0, dd = 0, worstRun = 0, worstRunN = 0, cur = 0, curN = 0;
       done.forEach(x => {
         eq += x.usd; pk = Math.max(pk, eq); dd = Math.max(dd, pk - eq);
         if (x.usd < 0) { cur += x.usd; curN++; if (cur < worstRun) worstRun = cur; if (curN > worstRunN) worstRunN = curN; } else { cur = 0; curN = 0; }
       });
       const bucket = keyOf => { const m = {}; done.forEach(x => { const k = keyOf(x.t1); m[k] = (m[k] || 0) + x.usd; }); return Object.keys(m).map(k => ({ k, v: m[k] })).sort((a, b) => a.v - b.v); };
       const wk = bucket(t => { const di = Math.floor(t / 864e5); return new Date((di - ((di + 3) % 7)) * 864e5).toISOString().slice(0, 10); }), mo = bucket(t => new Date(t).toISOString().slice(0, 7));
-      Object.assign(out, { total, days, months, avgMonth: total / months, perMonth: done.length / months, dd, worstRun, worstRunN, worstWeek: wk[0], bestWeek: wk[wk.length - 1], worstMonth: mo[0], bestMonth: mo[mo.length - 1], weeks: wk.length, monthsN: mo.length, wins: usd.filter(v => v > 0).length });
-      // Next months, drawn from these trades at random (1,500 times, the same draws every time): money after h months, and
-      // how bad the dip from the high gets in 6 months and how often it passes the kill switch in 3.
+      Object.assign(out, { total, days: Math.round((done[done.length - 1].t1 - done[0].t0) / 864e5), months, avgMonth: total / months, perMonth: done.length / months, dd, worstRun, worstRunN, worstWeek: wk[0], bestWeek: wk[wk.length - 1], worstMonth: mo[0], bestMonth: mo[mo.length - 1], weeks: wk.length, monthsN: mo.length, wins: usd.filter(v => v > 0).length });
+      // Next months, drawn from these trades at random (1,500 times, the same draws every time): money after h months, how bad
+      // the dip from the high gets in 6 months, and how often it passes the kill switch in 3.
       const rnd = botAcctRng(20261207), killUsd = c.killR > 0 ? c.killR * c.risk : 0, ns = { 1: Math.max(1, Math.round(out.perMonth)), 3: Math.max(1, Math.round(out.perMonth * 3)), 6: Math.max(1, Math.round(out.perMonth * 6)) };
       const fin = { 1: [], 3: [], 6: [] }, dds = []; let kills = 0;
       for (let i = 0; i < BOT_ACCT_RUNS; i++) {
@@ -16919,99 +16942,149 @@
       const pc = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
       out.proj = [1, 3, 6].map(h => ({ h, bad: pc(fin[h], 0.2), avg: pc(fin[h], 0.5), good: pc(fin[h], 0.8) }));
       out.ddBad = pc(dds, 0.95); out.ddRef = Math.max(dd, out.ddBad); out.killUsd = killUsd; out.killHist = killUsd > 0 && dd >= killUsd - 1e-9; out.killProb = killUsd ? kills / BOT_ACCT_RUNS : null;
-      // Each strategy's part
       out.strat = BOT_STRATS.map(s => {
         const mine = done.filter(x => x.s === s.s); let e = 0, p = 0, d = 0;
         mine.forEach(x => { e += x.usd; p = Math.max(p, e); d = Math.max(d, p - e); });
-        return { k: s.s, label: s.label, n: mine.length, win: mine.length ? mine.filter(x => x.usd > 0).length / mine.length * 100 : null, total: e, dd: d };
+        return { k: s.s, label: s.label, n: mine.length, win: mine.length ? mine.filter(x => x.usd > 0).length / mine.length * 100 : null, total: e, dd: d, risk: botStratRisk(c, s.s) };
       });
       const sumDd = out.strat.reduce((t, x) => t + x.dd, 0);
-      out.strat.forEach(x => { x.share = total > 0 ? x.total / total * 100 : null; x.ddShare = sumDd > 0 ? x.dd / sumDd * 100 : null; });
-      // What to set. Scale = every risk x that. Safe: the worse of the past and the bad-case dip stays inside dd % of the capital.
-      const safe = u.cap > 0 && out.ddRef > 0 ? u.cap * u.dd / 100 / out.ddRef : null, need = u.target > 0 && out.avgMonth > 0 ? u.target / out.avgMonth : null;
-      out.safeScale = safe; out.needScale = need;
-      const scale = safe != null && need != null ? Math.min(safe, need) : safe != null ? safe : need;
-      if (scale != null) {
-        const risk = Math.min(BOT_LIMITS.risk[1], Math.floor(c.risk * scale * 10 + 1e-9) / 10);
-        out.rec = { scale: risk / c.risk, risk, tooSmall: risk < BOT_LIMITS.risk[0], capNeed: need != null ? out.ddRef * need / (u.dd / 100) : null, bound: safe != null && (need == null || safe <= need) ? "capital" : "target" };
-        if (out.rec.tooSmall) out.rec.risk = BOT_LIMITS.risk[0];
-        const s2 = out.rec.risk / c.risk;
-        out.rec.avg = out.avgMonth * s2; out.rec.dd = out.ddRef * s2;
-        if (u.cap > 0) {
-          out.rec.lev = null;
-          for (let L = 1; L <= BOT_LIMITS.maxLev[1]; L++) if (botAcctMargin(trades, c, s2, L).peak <= u.cap * BOT_ACCT_FIT) { out.rec.lev = L; break; }
-          out.rec.margin = botAcctMargin(trades, c, s2, out.rec.lev || c.maxLev);
-        }
-      }
+      out.strat.forEach(x => { x.share = total > 0 ? x.total / total * 100 : null; x.ddShare = sumDd > 0 ? x.dd / sumDd * 100 : null; x.perDip = x.dd > 0 ? x.total / x.dd : null; });
       out.margin = botAcctMargin(trades, c, 1, c.maxLev);
+      // Plans: every risk x one scale. Careful / Your limit / Bold hold the bad-case dip (the worse of the past dip and the 95th
+      // percentile of 6 random months) to half / all / one and a half times the limit; "Your target" is the risk that earns it.
+      const limit = botAcctLimit(u), safe = limit > 0 && out.ddRef > 0 ? limit / out.ddRef : null, need = u.target > 0 && out.avgMonth > 0 ? u.target / out.avgMonth : null;
+      out.limit = limit; out.safeScale = safe; out.needScale = need; out.plans = [];
+      const mk = (k, label, scale) => {
+        let risk = Math.floor(c.risk * scale * 100 + 1e-9) / 100;
+        const tooSmall = risk < BOT_LIMITS.risk[0]; risk = Math.min(BOT_LIMITS.risk[1], Math.max(BOT_LIMITS.risk[0], risk));
+        const f = risk / c.risk, pl = { k, label, risk, f, tooSmall, avg: out.avgMonth * f, worstMonth: out.worstMonth.v * f, worstWeek: out.worstWeek.v * f, dip: out.ddRef * f, lev: null, margin: null };
+        pl.over = limit > 0 && pl.dip > limit * 1.001;
+        if (u.cap > 0) { for (let L = 1; L <= BOT_LIMITS.maxLev[1]; L++) if (botAcctMargin(trades, c, f, L).peak <= u.cap * BOT_ACCT_FIT) { pl.lev = L; break; } pl.margin = botAcctMargin(trades, c, f, pl.lev || c.maxLev); }
+        return pl;
+      };
+      if (need != null) out.plans.push(mk("target", "Your target", need));
+      if (safe != null) { out.plans.push(mk("careful", "Careful", safe * 0.5)); out.plans.push(mk("limit", "Your limit", safe)); out.plans.push(mk("bold", "Bold", safe * 1.5)); }
+      const tp = out.plans.find(x => x.k === "target"), lp = out.plans.find(x => x.k === "limit");
+      out.rec = tp && !tp.over ? tp : lp || tp || null;
+      if (tp && u.mode === "pct" && u.dd > 0) tp.capNeed = tp.dip / (u.dd / 100);
       return out;
     }
-    // The settings the suggestion would put in the draft: base risk, each strategy's own risk x the same step, and a leverage cap when the margin does not fit.
-    function botAcctDraft(a, c) {
-      if (!a || !a.rec) return null;
-      const f = a.rec.risk / c.risk, d = { risk: a.rec.risk };
-      BOT_STRATS.forEach(s => { if (c[s.risk] > 0) d[s.risk] = Math.max(0.1, Math.min(BOT_LIMITS[s.risk][1], +(c[s.risk] * f).toFixed(1))); });
-      if (a.rec.lev && a.rec.lev > c.maxLev) d.maxLev = a.rec.lev;
+    // The settings a plan would put in the draft: base risk, each strategy's own risk x the same step, and a leverage cap when the margin does not fit.
+    function botAcctDraft(pl, c) {
+      if (!pl) return null;
+      const f = pl.risk / c.risk, d = { risk: pl.risk };
+      BOT_STRATS.forEach(s => { if (c[s.risk] > 0) d[s.risk] = Math.max(BOT_LIMITS[s.risk][0] || 0.1, Math.min(BOT_LIMITS[s.risk][1], +(c[s.risk] * f).toFixed(2))); });
+      if (pl.lev && pl.lev > c.maxLev) d.maxLev = pl.lev;
       return d;
     }
-    function botAcctApply() {
-      const a = botAcctLast && botAcctLast.a, c = botAcctLast && botAcctLast.c, d = botAcctDraft(a, c);
-      if (!d) return;
+    function botAcctPut(d) {
       const cur = Object.assign({}, botDraftSet());
       Object.keys(d).forEach(k => { cur[k] = d[k]; });
       state.ui.botDraft = { settings: cur }; botSetMemo = null; save();
       toast("Put in Settings → Auto trade as a draft. Press Save to bot there to send it");
       renderSignalsTable();
     }
-    let botAcctLast = null, botAcctOpen = true;
-    function botAcctHtml(a, c, u) {
-      const M = v => botMoney(v), S = v => botSMoney(v), tone = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400', inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24', cur = curSym(viewCur());
-      const field = (lab, key, val, unit) => '<label class="flex items-center gap-1.5 text-[11px] text-slate-400">' + lab + ' <input type="number" step="any" min="0" inputmode="decimal" data-botacct="' + key + '" value="' + (val > 0 ? +(key === "dd" ? val : val * botFx()).toFixed(2) : '') + '" placeholder="' + (key === 'dd' ? '20' : '') + '" onchange="botAcctSet(\'' + key + '\',this.value)" class="' + inp + '"><span class="text-slate-500">' + unit + '</span></label>';
-      let h = '<details id="botAcct" class="mt-3 bg-terminal-surface border border-terminal-border rounded-lg p-2.5"' + (botAcctOpen ? ' open' : '') + ' ontoggle="botAcctOpen=this.open"><summary class="text-slate-200 font-semibold cursor-pointer">Account manager <span class="text-[10.5px] text-slate-500 font-normal">capital, worst cases and what to set</span></summary>';
-      h += '<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2" id="botAcctIn">' + field('Capital', 'cap', u.cap, cur) + field('Want a month', 'target', u.target, cur) + field('Worst dip I accept', 'dd', u.dd, '%') + '</div>';
+    function botAcctApply(i) {
+      const L = botAcctLast, d = L && L.a && botAcctDraft(L.a.plans[i], L.c);
+      if (d) botAcctPut(d);
+    }
+    let botAcctLast = null, botAcctOpen = true, botSweepOn = false, botSweepMemo = null;
+    // ---- stops and exits: each strategy alone, one setting at a time, everything else as now ----
+    const BOT_SWEEP = { brk: { sl: "slGap", tgt: "tgt" }, fib: { sl: "fibSlGap", tgt: "fibTgt" }, trend: { sl: "slGap", tgt: "trendTgt" } };
+    function botSweepRun(c, o, range, months) {
+      const res = [];
+      BOT_STRATS.forEach(bs => {
+        if (!c[bs.on]) return;
+        const k = bs.s, risk = botStratRisk(c, k), spec = BOT_SWEEP[k];
+        const one = (key, v) => {
+          const c2 = Object.assign({}, c, { [key]: v }), S2 = botSetups(c2), s = S2.S.find(x => x.k === k), items = botSetItems(s, c2, range, true), sim = botSim(items, c2, { coin: o.coin, kill: false, rate: false });
+          const rows = sim.taken.filter(it => it.o).sort((a, b) => (isFinite(a.xt) ? a.xt : a.t) - (isFinite(b.xt) ? b.xt : b.t)), rs = rows.map(it => it.o.r), tot = rs.reduce((t, r) => t + r, 0);
+          let e = 0, pk = 0, dd = 0; rs.forEach(r => { e += r; pk = Math.max(pk, e); dd = Math.max(dd, pk - e); });
+          const ps = rows.map(it => slPct(it.pr.signal)).filter(p => p > 0).sort((a, b) => a - b);
+          return { v, n: rs.length, win: rs.length ? rs.filter(r => r > 0).length / rs.length * 100 : null, avg: rs.length ? tot / rs.length : null, tot, dd, stop: ps.length ? ps[Math.floor(ps.length / 2)] : null, usdMonth: tot * risk / months, wait: items.filter(it => it.need).length };
+        };
+        const vals = (list, now) => uniq(list.concat([now]).map(x => +x.toFixed(4))).sort((a, b) => a - b);
+        const slVals = vals(SL_GAPS, c[spec.sl]), tgVals = vals(SIG_TGTS.filter(x => x.r != null && x.r <= 3).map(x => x.r), c[spec.tgt]);
+        res.push({ k, label: bs.label, risk, sl: { key: spec.sl, now: c[spec.sl], rows: slVals.map(v => one(spec.sl, v)) }, tgt: { key: spec.tgt, now: c[spec.tgt], rows: tgVals.map(v => one(spec.tgt, v)) } });
+      });
+      botSetups(c);
+      return res;
+    }
+    function botSweepToggle() { botSweepOn = !botSweepOn; botSweepMemo = null; renderSignalsTable(); }
+    function botSweepUse(key, v) { botAcctPut({ [key]: v }); }
+    function botSweepHtml(c, o, range, a, S) {
+      let h = '<div class="mt-3 border-t border-terminal-border pt-2"><div class="flex items-center justify-between gap-2 flex-wrap"><div class="text-slate-300 font-semibold">Best stop and exit <span class="text-[10.5px] text-slate-500 font-normal">each strategy alone, one setting changed</span></div>'
+        + '<button type="button" id="botSweepBtn" onclick="botSweepToggle()" class="px-3 py-1.5 rounded-md bg-terminal-surface border border-terminal-border text-slate-200 hover:border-amber-500">' + (botSweepOn ? 'Hide' : 'Test stops and exits') + '</button></div>';
+      if (!botSweepOn) return h + '<p class="text-[10.5px] text-slate-500 mt-1">Replays each strategy with a wider or tighter stop (the least it sits past the entry) and other exit targets, on this period\'s alerts.</p></div>';
+      const key = JSON.stringify([c, o.coin, range, a.n]);
+      if (!botSweepMemo || botSweepMemo.key !== key || botSweepMemo.res.some(r => r.sl.rows.concat(r.tgt.rows).some(x => x.wait))) botSweepMemo = { key, res: botSweepRun(c, o, range, a.months) };
+      const res = botSweepMemo.res, waiting = res.reduce((t, r) => t + r.sl.rows.concat(r.tgt.rows).reduce((u, x) => u + x.wait, 0), 0), tone = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      if (waiting) h += '<p class="text-[11px] text-amber-300 mt-1">Reading prices for the other stops: ' + waiting + ' to go. The numbers fill in.</p>';
+      res.forEach(r => {
+        const table = (grp, title, fmtV, unit) => {
+          const best = grp.rows.filter(x => x.n >= 5).sort((x, y) => y.tot - x.tot)[0], cur = grp.rows.find(x => Math.abs(x.v - grp.now) < 1e-9);
+          return '<div class="text-[11px] text-slate-400 mt-2 mb-0.5">' + title + '</div><div class="overflow-x-auto"><table class="w-full text-[11px] mono-num" data-botsweep="' + r.k + ':' + grp.key + '"><thead><tr class="text-slate-500 text-left"><th class="pr-2">' + unit + '</th><th class="text-right pr-2">Trades</th><th class="text-right pr-2">Win</th><th class="text-right pr-2">Avg R</th><th class="text-right pr-2">Total R</th><th class="text-right pr-2">≈ a month</th><th class="text-right pr-2">Max dip R</th><th class="text-right pr-2">Stop size</th><th></th></tr></thead><tbody>'
+            + grp.rows.map(x => { const isNow = cur === x, isBest = best === x; return '<tr class="border-t border-terminal-border/50' + (isBest ? ' bg-emerald-500/5' : '') + '"><td class="py-0.5 pr-2 text-white">' + fmtV(x.v) + (isNow ? ' <span class="text-[9px] text-amber-300">now</span>' : '') + (isBest ? ' <span class="text-[9px] text-emerald-400">best</span>' : '') + '</td><td class="text-right pr-2">' + x.n + '</td><td class="text-right pr-2">' + (x.win == null ? '—' : x.win.toFixed(0) + '%') + '</td><td class="text-right pr-2 ' + (x.avg == null ? '' : tone(x.avg)) + '">' + (x.avg == null ? '—' : rfmt(x.avg)) + '</td><td class="text-right pr-2 ' + tone(x.tot) + '">' + (x.n ? rfmt(x.tot) : '—') + '</td><td class="text-right pr-2 ' + tone(x.usdMonth) + '">' + (x.n ? botSMoney(x.usdMonth) : '—') + '</td><td class="text-right pr-2 text-rose-300">' + (x.n ? '-' + x.dd.toFixed(1) + 'R' : '—') + '</td><td class="text-right pr-2">' + (x.stop == null ? '—' : x.stop.toFixed(1) + '%') + '</td><td class="text-right">' + (isNow ? '' : '<button type="button" class="underline text-slate-300 hover:text-white" onclick="botSweepUse(\'' + grp.key + '\',' + x.v + ')">Use</button>') + '</td></tr>'; }).join('')
+            + '</tbody></table></div>';
+        };
+        h += '<div class="mt-2 bg-terminal-card border border-terminal-border rounded-lg p-2" data-botsweepset="' + r.k + '"><div class="text-white font-semibold">' + esc(r.label) + ' <span class="text-[10.5px] text-slate-500 font-normal">risk ' + botMoney(r.risk) + ' a trade</span></div>'
+          + table(r.sl, 'Stop: the least it sits past the entry' + (r.k !== 'fib' ? ' (breaks and with-trend share this setting)' : ''), v => v + '%', 'Stop gap') + table(r.tgt, 'Exit target', v => v + 'R', 'Exit at') + '</div>';
+      });
+      return h + '<p class="text-[10px] text-slate-500 mt-1.5">Past results on this period\'s alerts, each strategy on its own (no kill switch). A small gap between rows (under about 0.05R a trade) is noise, not a better setting. "Use" puts it in the draft only. Wider stops than 1.5% and the bot\'s other exits are not in this test.</p></div>';
+    }
+    function botAcctHtml(a, c, u, o, range, S) {
+      const M = v => botMoney(v), Sg = v => botSMoney(v), tone = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400', inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24', cur = curSym(viewCur());
+      const fval = v => v > 0 ? +(v * botFx()).toFixed(2) : '';
+      const field = (lab, key, val, unit, ph) => '<label class="flex items-center gap-1.5 text-[11px] text-slate-400">' + lab + ' <input type="number" step="any" min="0" inputmode="decimal" data-botacct="' + key + '" value="' + val + '" placeholder="' + (ph || '') + '" onchange="botAcctSet(\'' + key + '\',this.value)" class="' + inp + '">' + (unit ? '<span class="text-slate-500">' + unit + '</span>' : '') + '</label>';
+      const ddField = '<label class="flex items-center gap-1.5 text-[11px] text-slate-400">Worst dip I accept <input type="number" step="any" min="0" inputmode="decimal" data-botacct="' + (u.mode === 'amt' ? 'ddAmt' : 'dd') + '" value="' + (u.mode === 'amt' ? fval(u.ddAmt) : u.dd) + '" onchange="botAcctSet(\'' + (u.mode === 'amt' ? 'ddAmt' : 'dd') + '\',this.value)" class="' + inp + '">'
+        + '<select data-botacct="mode" onchange="botAcctSet(\'mode\',this.value)" class="bg-[#070A11] border border-terminal-border rounded px-1.5 py-1 text-white"><option value="pct"' + (u.mode === 'pct' ? ' selected' : '') + '>% of capital</option><option value="amt"' + (u.mode === 'amt' ? ' selected' : '') + '>' + esc(cur) + ' amount</option></select></label>';
+      let h = '<details id="botAcct" class="mt-3 bg-terminal-surface border border-terminal-border rounded-lg p-2.5"' + (botAcctOpen ? ' open' : '') + ' ontoggle="botAcctOpen=this.open"><summary class="text-slate-200 font-semibold cursor-pointer">Account manager <span class="text-[10.5px] text-slate-500 font-normal">how much to risk, worst cases, best stop</span></summary>';
+      h += '<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2" id="botAcctIn">' + field('Capital', 'cap', fval(u.cap), cur) + field('Want a month', 'target', fval(u.target), cur) + ddField + '</div>';
       if (!a || !a.proj) return h + '<p class="text-[11px] text-slate-500 mt-2">Needs at least 2 closed trades in the period above.</p></details>';
+      const limit = a.limit, pcap = v => u.cap > 0 ? (Math.abs(v) / u.cap * 100).toFixed(1) + '% of capital' : '';
       const card = (l, v, sub, col) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botacctcard="' + esc(l) + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + esc(sub) + '</div>' : '') + '</div></div>';
-      const pcap = v => u.cap > 0 ? (v / u.cap * 100).toFixed(1) + '% of capital' : '';
-      h += '<p class="text-[10.5px] text-slate-500 mt-2">At today\'s risk (' + M(c.risk) + ' a trade' + (BOT_STRATS.some(s => c[s.risk] > 0) ? ', strategies on their own' : '') + '), ' + a.n + ' closed trades over ' + Math.round(a.days) + ' days.</p>';
+      h += '<p class="text-[10.5px] text-slate-500 mt-2">With today\'s risk (' + M(c.risk) + ' a trade' + (BOT_STRATS.some(s => c[s.risk] > 0) ? ', some strategies on their own' : '') + '): ' + a.n + ' closed trades over ' + a.days + ' days.</p>';
+      if (a.days < 90 || a.n < 60) h += '<p id="botAcctThin" class="text-[11px] text-amber-300 mt-1">Only ' + a.days + ' days and ' + a.n + ' trades: the worst cases below are probably too kind. Pick a longer Period (All) for a safer read.</p>';
       h += '<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 statrow mt-1.5" id="botAcctCards">'
-        + card('Average month', S(a.avgMonth), a.perMonth.toFixed(0) + ' trades a month', tone(a.avgMonth))
-        + card('Worst month', S(a.worstMonth.v), a.worstMonth.k + (u.cap > 0 ? ' · ' + pcap(a.worstMonth.v) : ''), tone(a.worstMonth.v))
-        + card('Worst week', S(a.worstWeek.v), 'from ' + a.worstWeek.k + (u.cap > 0 ? ' · ' + pcap(a.worstWeek.v) : ''), tone(a.worstWeek.v))
+        + card('Average month', Sg(a.avgMonth), a.perMonth.toFixed(0) + ' trades a month', tone(a.avgMonth))
+        + card('Worst month', a.monthsN > 1 ? Sg(a.worstMonth.v) : '—', a.monthsN > 1 ? a.worstMonth.k + (u.cap > 0 ? ' · ' + pcap(a.worstMonth.v) : '') : 'only ' + a.monthsN + ' month so far', a.monthsN > 1 ? tone(a.worstMonth.v) : '')
+        + card('Worst week', Sg(a.worstWeek.v), 'from ' + a.worstWeek.k + (u.cap > 0 ? ' · ' + pcap(a.worstWeek.v) : ''), tone(a.worstWeek.v))
         + card('Max drawdown', '-' + M(a.dd), pcap(a.dd) || 'from the best point', 'text-rose-400')
-        + card('Worst losing run', S(a.worstRun), a.worstRunN + ' losses in a row', 'text-rose-400')
-        + card('Best month', S(a.bestMonth.v), a.bestMonth.k, tone(a.bestMonth.v))
+        + card('Worst losing run', Sg(a.worstRun), a.worstRunN + ' losses in a row', 'text-rose-400')
+        + card('Best month', a.monthsN > 1 ? Sg(a.bestMonth.v) : '—', a.monthsN > 1 ? a.bestMonth.k : '', a.monthsN > 1 ? tone(a.bestMonth.v) : '')
         + '</section>';
-      // What to set
-      const r = a.rec, d = botAcctDraft(a, c);
+      // The plans
+      const r = a.rec, dipOf = pl => '-' + M(pl.dip) + (u.cap > 0 ? ' (' + (pl.dip / u.cap * 100).toFixed(0) + '%)' : '');
       h += '<div id="botAcctRec" class="mt-3 border border-amber-500/30 bg-amber-500/5 rounded-lg p-2.5 text-[11.5px] leading-relaxed text-slate-200">';
-      if (!r) h += 'Type your capital and/or what you want a month: this works out the risk a trade to set, and the capital it needs.';
+      if (!a.plans.length) h += 'Type a <b>capital</b> (and the dip you accept) or <b>what you want a month</b>: this works out the risk a trade to set, the leverage, and what the worst case looks like.';
       else {
-        const tgt = u.target > 0, capNeed = r.capNeed;
-        h += '<div class="text-white font-semibold mb-1">Suggested: risk ' + M(r.risk) + ' a trade' + (r.risk !== c.risk ? ' <span class="text-slate-400 font-normal">(now ' + M(c.risk) + ')</span>' : ' <span class="text-slate-400 font-normal">(as now)</span>') + (r.lev ? ' · leverage cap ' + r.lev + 'x' + (r.lev > c.maxLev ? ' <span class="text-slate-400 font-normal">(now ' + c.maxLev + 'x)</span>' : '') : '') + '</div><ul class="list-disc pl-4 space-y-0.5">'
-          + '<li>Average month ≈ <b class="' + tone(r.avg) + '">' + S(r.avg) + '</b>' + (u.cap > 0 ? ' (' + (r.avg / u.cap * 100).toFixed(1) + '% of capital)' : '') + '; the bad-case dip ≈ <b class="text-rose-300">-' + M(r.dd) + '</b>' + (u.cap > 0 ? ' (' + (r.dd / u.cap * 100).toFixed(1) + '% of capital, limit ' + u.dd + '%)' : '') + '.</li>'
-          + (tgt && capNeed != null ? '<li>To earn ' + M(u.target) + ' a month on average you need risk ' + M(c.risk * a.needScale) + ' a trade and capital of at least <b>' + M(capNeed) + '</b> to keep the dip inside ' + u.dd + '%.</li>' : '')
-          + (tgt && u.cap > 0 && a.needScale != null && a.safeScale != null && a.safeScale < a.needScale ? '<li class="text-amber-300">Your capital cannot carry that target: it is held to the safe risk. Raise the capital or accept a smaller month.</li>' : '')
-          + (r.tooSmall ? '<li class="text-amber-300">The safe risk is under the bot\'s smallest (' + M(BOT_LIMITS.risk[0]) + '): the capital is too small for this limit.</li>' : '')
-          + (u.cap > 0 && r.margin ? '<li>Margin held at most: ≈ ' + M(r.margin.peak) + ' with ' + r.margin.most + ' trades open' + (r.lev ? ' (fits ' + Math.round(BOT_ACCT_FIT * 100) + '% of the capital)' : ' <span class="text-amber-300">(does not fit even at 50x)</span>') + '.</li>' : '')
-          + '</ul>';
-        if (d) h += '<div class="mt-2 flex flex-wrap items-center gap-2"><button type="button" id="botAcctApply" onclick="botAcctApply()" class="px-3 py-1.5 bg-amber-500 text-black font-bold rounded hover:bg-amber-400">Use in Auto trade settings</button><span class="text-[10.5px] text-slate-400">A draft only: nothing goes to the live bot until you press Save to bot in Settings.</span></div>';
+        h += '<div class="text-white font-semibold">What to set <span class="text-[10.5px] text-slate-400 font-normal">risk a trade now ' + M(c.risk) + (limit > 0 ? ' · you accept a dip of ' + M(limit) : '') + '</span></div>';
+        h += '<p class="text-[10.5px] text-slate-400 mb-1">"Bad-case dip" = the worse of the past drawdown and a bad run of 6 random months (95th percentile), at that risk.</p>';
+        h += '<div class="overflow-x-auto"><table id="botAcctPlans" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Plan</th><th class="text-right pr-2">Risk a trade</th><th class="text-right pr-2">Average month</th><th class="text-right pr-2">Worst month</th><th class="text-right pr-2">Worst week</th><th class="text-right pr-2">Bad-case dip</th><th class="text-right pr-2">Margin</th><th class="text-right pr-2">Leverage</th><th></th></tr></thead><tbody>'
+          + a.plans.map((pl, i) => '<tr class="border-t border-amber-500/20' + (pl === r ? ' bg-amber-500/10' : '') + '" data-botplan="' + pl.k + '"><td class="py-0.5 pr-2 text-white">' + pl.label + (pl === r ? ' <span class="text-[9px] text-amber-300">suggested</span>' : '') + (pl.over ? ' <span class="text-[9px] text-rose-300">over your dip</span>' : '') + '</td><td class="text-right pr-2">' + M(pl.risk) + (pl.tooSmall ? '*' : '') + '</td><td class="text-right pr-2 ' + tone(pl.avg) + '">' + Sg(pl.avg) + '</td><td class="text-right pr-2 ' + (a.monthsN > 1 ? tone(pl.worstMonth) : 'text-slate-500') + '">' + (a.monthsN > 1 ? Sg(pl.worstMonth) : '—') + '</td><td class="text-right pr-2 ' + tone(pl.worstWeek) + '">' + Sg(pl.worstWeek) + '</td><td class="text-right pr-2 text-rose-300">' + dipOf(pl) + '</td><td class="text-right pr-2">' + (pl.margin ? M(pl.margin.peak) : '—') + '</td><td class="text-right pr-2">' + (u.cap > 0 ? (pl.lev ? pl.lev + 'x' + (pl.lev > c.maxLev ? ' ↑' : '') : '<span class="text-rose-300">no fit</span>') : '—') + '</td><td class="text-right"><button type="button" class="underline text-amber-200 hover:text-white" data-botplanapply="' + pl.k + '" onclick="botAcctApply(' + i + ')">Use</button></td></tr>').join('')
+          + '</tbody></table></div>';
+        const tp = a.plans.find(x => x.k === 'target');
+        if (tp) h += '<p class="mt-1.5">To earn <b>' + M(u.target) + '</b> a month on average: risk <b>' + M(tp.risk) + '</b> a trade, which means a bad-case dip of <b class="text-rose-300">-' + M(tp.dip) + '</b>'
+          + (tp.capNeed ? ' and so capital of at least <b>' + M(tp.capNeed) + '</b> to keep it inside ' + u.dd + '%' : (limit > 0 ? (tp.over ? ', <span class="text-amber-300">more than the ' + M(limit) + ' you accept: lower the target or accept a bigger dip</span>' : ', inside the ' + M(limit) + ' you accept') : '')) + '.</p>';
+        if (a.plans.some(x => x.tooSmall)) h += '<p class="text-[10.5px] text-amber-300 mt-1">* the bot\'s smallest risk is ' + M(BOT_LIMITS.risk[0]) + ' a trade: the capital is too small for that plan.</p>';
+        h += '<p class="text-[10.5px] text-slate-400 mt-1.5">Use = a draft in Settings → Auto trade (risk, each strategy\'s own risk in the same step, and a leverage cap only when the margin does not fit). Nothing goes to the live bot until you press Save to bot there. ↑ = higher than now.</p>';
       }
       h += '</div>';
       // Margin now, kill switch
       const mg = a.margin, lines = [];
-      if (u.cap > 0) lines.push('<li id="botAcctMargin">Margin with the settings now: at most ≈ <b>' + M(mg.peak) + '</b> with ' + mg.most + ' trades open at once, <span class="' + (mg.peak <= u.cap ? 'text-emerald-400' : 'text-rose-400') + '">' + (mg.peak <= u.cap ? 'fits' : 'does not fit') + '</span> your ' + M(u.cap) + '.</li>');
-      else lines.push('<li id="botAcctMargin">Margin with the settings now: at most ≈ <b>' + M(mg.peak) + '</b> with ' + mg.most + ' trades open at once (type a capital to compare).</li>');
+      lines.push('<li id="botAcctMargin">Margin with the settings now: at most ≈ <b>' + M(mg.peak) + '</b> with ' + mg.most + ' trades open at once' + (u.cap > 0 ? ', <span class="' + (mg.peak <= u.cap ? 'text-emerald-400' : 'text-rose-400') + '">' + (mg.peak <= u.cap ? 'fits' : 'does not fit') + '</span> your ' + M(u.cap) : ' (type a capital to compare)') + '.</li>');
       if (a.killUsd > 0) lines.push('<li id="botAcctKill">Kill switch ' + c.killR + 'R = ' + M(a.killUsd) + ' under the best point: ' + (a.killHist ? '<span class="text-rose-400">would have tripped in this period</span> (the dip was ' + M(a.dd) + ')' : 'not hit in this period (the worst dip was ' + M(a.dd) + ')') + '. In the next 3 months about <b class="' + (a.killProb > 0.15 ? 'text-rose-400' : a.killProb > 0.03 ? 'text-amber-300' : 'text-emerald-400') + '">' + (a.killProb * 100).toFixed(a.killProb < 0.1 ? 1 : 0) + '%</b> chance it trips.</li>');
       else lines.push('<li id="botAcctKill">Kill switch is off.</li>');
       h += '<ul class="list-disc pl-4 space-y-0.5 text-[11.5px] text-slate-300 mt-2">' + lines.join('') + '</ul>';
       // Projection
       h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Where the account could be' + (u.cap > 0 ? '' : ' <span class="text-[10.5px] text-slate-500 font-normal">(profit; type a capital for balances)</span>') + '</div><div class="overflow-x-auto"><table id="botAcctProj" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">After</th><th class="text-right pr-2">Bad (1 in 5)</th><th class="text-right pr-2">Average</th><th class="text-right">Good (1 in 5)</th></tr></thead><tbody>'
-        + a.proj.map(p => { const f = v => u.cap > 0 ? '<span class="' + tone(v) + '">' + M(u.cap + v) + '</span> <span class="text-slate-500">' + S(v) + '</span>' : '<span class="' + tone(v) + '">' + S(v) + '</span>'; return '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 text-slate-300">' + p.h + ' month' + (p.h > 1 ? 's' : '') + '</td><td class="text-right pr-2">' + f(p.bad) + '</td><td class="text-right pr-2">' + f(p.avg) + '</td><td class="text-right">' + f(p.good) + '</td></tr>'; }).join('')
-        + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Drawn from this period\'s trades at random ' + BOT_ACCT_RUNS + ' times at a fixed risk (no compounding). A guide, not a promise: the past can be kinder than what comes.</p>';
+        + a.proj.map(p => { const f = v => u.cap > 0 ? '<span class="' + tone(v) + '">' + M(u.cap + v) + '</span> <span class="text-slate-500">' + Sg(v) + '</span>' : '<span class="' + tone(v) + '">' + Sg(v) + '</span>'; return '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 text-slate-300">' + p.h + ' month' + (p.h > 1 ? 's' : '') + '</td><td class="text-right pr-2">' + f(p.bad) + '</td><td class="text-right pr-2">' + f(p.avg) + '</td><td class="text-right">' + f(p.good) + '</td></tr>'; }).join('')
+        + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">At today\'s risk, drawn from this period\'s trades at random ' + BOT_ACCT_RUNS + ' times (no compounding). A guide, not a promise.</p>';
       // Per strategy
-      h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Each strategy\'s part</div><div class="overflow-x-auto"><table id="botAcctStrat" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Strategy</th><th class="text-right pr-2">Trades</th><th class="text-right pr-2">Profit</th><th class="text-right pr-2">Share</th><th class="text-right pr-2">Max dip</th><th class="text-right">Dip share</th></tr></thead><tbody>'
-        + a.strat.map(x => '<tr class="border-t border-terminal-border/50" data-botacctstrat="' + x.k + '"><td class="py-0.5 pr-2 text-slate-300">' + esc(x.label) + '</td><td class="text-right pr-2">' + x.n + '</td><td class="text-right pr-2 ' + tone(x.total) + '">' + (x.n ? S(x.total) : '—') + '</td><td class="text-right pr-2">' + (x.share == null || !x.n ? '—' : x.share.toFixed(0) + '%') + '</td><td class="text-right pr-2 text-rose-300">' + (x.n ? '-' + M(x.dd) : '—') + '</td><td class="text-right">' + (x.ddShare == null || !x.n ? '—' : x.ddShare.toFixed(0) + '%') + '</td></tr>').join('')
-        + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">A strategy that gives a small share of the profit but a big share of the dip is the one to cut or give less risk (Settings → Auto trade).</p>';
+      h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Each strategy\'s part</div><div class="overflow-x-auto"><table id="botAcctStrat" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Strategy</th><th class="text-right pr-2">Trades</th><th class="text-right pr-2">Win</th><th class="text-right pr-2">Profit</th><th class="text-right pr-2">Share</th><th class="text-right pr-2">Max dip</th><th class="text-right pr-2">Dip share</th><th class="text-right">Profit per ' + esc(cur) + ' of dip</th></tr></thead><tbody>'
+        + a.strat.map(x => '<tr class="border-t border-terminal-border/50" data-botacctstrat="' + x.k + '"><td class="py-0.5 pr-2 text-slate-300">' + esc(x.label) + '</td><td class="text-right pr-2">' + x.n + '</td><td class="text-right pr-2">' + (x.win == null ? '—' : x.win.toFixed(0) + '%') + '</td><td class="text-right pr-2 ' + tone(x.total) + '">' + (x.n ? Sg(x.total) : '—') + '</td><td class="text-right pr-2">' + (x.share == null || !x.n ? '—' : x.share.toFixed(0) + '%') + '</td><td class="text-right pr-2 text-rose-300">' + (x.n ? '-' + M(x.dd) : '—') + '</td><td class="text-right pr-2">' + (x.ddShare == null || !x.n ? '—' : x.ddShare.toFixed(0) + '%') + '</td><td class="text-right">' + (x.perDip == null ? '—' : x.perDip.toFixed(1) + 'x') + '</td></tr>').join('')
+        + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Profit per dip: how much it earned for each unit of its worst drop. A strategy with a big share of the dip but a small share of the profit is the one to give less risk (Settings → Auto trade).</p>';
+      h += botSweepHtml(c, o, range, a, S);
       return h + '</details>';
     }
     let botLast = null;
@@ -17025,7 +17098,7 @@
       tgtGen++;
       const sets = S.map(s => ({ s, items: botSetItems(s, c, range, true) }));
       const on = sets.filter(x => x.s.on && o.off.indexOf(x.s.k) === -1);
-      const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill });
+      const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill, rate: o.rate });
       const closed = sim.taken.filter(it => it.o), rows = closed.slice().sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
       const st = sigRunStats(rows.map(it => it.o.r)), openN = sim.taken.filter(it => it.st === "open").length;
       // money: each trade at its strategy's risk (Settings → Auto trade), in the journal's currency
@@ -17046,6 +17119,7 @@
       h += '<div class="sig-row"><span class="sig-lab">Limits</span><div class="sig-ctl" id="botLimBar">'
         + chip(o.coin, 'One trade per coin', "botSetOpt('coin')", ' data-botlim="coin" title="As the bot: a coin with a working order or an open trade takes no new one. An order not filled is cancelled after ' + c.fillDays + ' days."')
         + (c.killR > 0 ? chip(o.kill, 'Kill switch ' + c.killR + 'R', "botSetOpt('kill')", ' data-botlim="kill" title="As the bot: no new trade while the closed trades are ' + c.killR + 'R or more under their best point (0 at the start)."') : '<span class="text-[11px] text-slate-500">Kill switch off in the bot</span>')
+        + (c.maxPerHour > 0 || c.maxPer4h > 0 || c.maxPerDay > 0 || c.maxSidePerDay > 0 ? chip(o.rate, 'Trade caps ' + [c.maxPerHour > 0 ? c.maxPerHour + '/hour' : '', c.maxPer4h > 0 ? c.maxPer4h + '/4h' : '', c.maxPerDay > 0 ? c.maxPerDay + '/day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side/day' : ''].filter(Boolean).join(' · '), "botSetOpt('rate')", ' data-botlim="rate" title="As the bot: no new trade once that many went in during the last hour / 4 hours / 24 hours (or one side in a UTC day)."') : '')
         + '</div></div>';
       const live = state.ui.botLive && state.ui.botLive.config;
       h += '<p id="botSource" class="text-[10px] text-slate-500 mt-1">Rules: ' + (live ? 'the bot\'s own report of what it runs with, read ' + esc(new Date(state.ui.botLive.read).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + (Object.keys(botWanted(false).set).length ? ' + your saved settings' : '') : state.ui.botCfg && state.ui.botCfg.at ? 'the bot\'s config.py, read ' + esc(new Date(state.ui.botCfg.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : 'the bot\'s config of ' + BOT_CFG_AT + ' (load the scanner alerts to read it again)')
@@ -17065,7 +17139,7 @@
         ['Average R', st.n ? rfmt(st.avg) : '—', 'a trade', tone(st.n ? st.avg : null)],
         ['Profit factor', pfFmt(st.pf), st.n ? (st.pf >= 1.5 ? 'healthy' : 'thin') : '', st.pf != null && st.pf >= 1 ? 'text-emerald-400' : 'text-rose-400'],
         ['Max drawdown', st.n ? (st.maxDD ? '-' + st.maxDD.toFixed(2) + 'R' : '0R') : '—', st.n ? 'worst run ' + st.maxLs + ' loss' + (st.maxLs === 1 ? '' : 'es') : '', 'text-rose-400'],
-        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
+        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open + sim.skip.rate), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.rate ? ' · ' + sim.skip.rate + ' trade caps' : '') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
         ['Kill switch', !o.kill || !c.killR ? 'off' : sim.killFrom ? 'tripped' : 'never hit', sim.killFrom ? kills : c.killR ? c.killR + 'R from the best point' : '', sim.killFrom ? 'text-rose-400' : 'text-emerald-400']
       ];
       h += '<section id="botStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow mt-3">' + cards.map(([l, v, sub, col]) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botcard="' + esc(l) + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + esc(sub) + '</div>' : '') + '</div></div>').join('') + '</section>';
@@ -17085,9 +17159,9 @@
           tip: j => !j ? '<b>Start</b><div>0R</div>' : curveTipHead(j, rows[j - 1].pr.signal) + '<div class="text-slate-400">' + esc(setLab(rows[j - 1].s)) + '</div><div><span class="' + tone(rows[j - 1].o.r) + ' font-semibold">' + rfmt(rows[j - 1].o.r) + '</span> <span class="text-slate-400">' + esc(demoExitOf(rows[j - 1].o.label || '')) + '</span></div><div class="text-slate-300">Total ' + rfmt(EQ[j]) + (DD[j] < 0 ? ' <span class="text-rose-400">' + rfmt(DD[j]) + ' from the high</span>' : '') + '</div>' }) + '</div>';
       }
       // Account manager: the same trades with the kill switch left out, so the worst cases are whole
-      const acctSim = o.kill && c.killR > 0 ? botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: false }) : sim, acctU = botAcctUi(), acct = botAcctCalc(botAcctTrades(acctSim.taken, c), c, acctU);
-      botAcctLast = { a: acct, c };
-      h += botAcctHtml(acct, c, acctU);
+      const acctSim = o.kill && c.killR > 0 ? botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: false, rate: o.rate }) : sim, acctU = botAcctUi(), acct = botAcctCalc(botAcctTrades(acctSim.taken, c), c, acctU);
+      botAcctLast = { a: acct, c, u: acctU };
+      h += botAcctHtml(acct, c, acctU, o, range, S);
       // The setups
       h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Setups</div><div id="botSetups" class="bot-setups">' + sets.map(x => {
         const s = x.s, inc = s.on && o.off.indexOf(s.k) === -1, mine = rows.filter(it => it.s === s.k), ms = sigRunStats(mine.map(it => it.o.r));
@@ -19050,7 +19124,7 @@
     const BOT_SET_PATH = "bot_settings.json";
     // [lowest, highest, step, whole number] - the same as coindcx_live.SETTINGS
     const BOT_LIMITS = {
-      risk: [0.1, 25, 0.1], maxLev: [1, 50, 1, 1], minOrderX: [1, 10, 0.5], maxOpen: [0, 50, 1, 1], killR: [0, 100, 1],
+      risk: [0.1, 25, 0.1], maxLev: [1, 50, 1, 1], minOrderX: [1, 10, 0.5], maxOpen: [0, 50, 1, 1], killR: [0, 100, 1], maxSidePerDay: [0, 50, 1, 1], maxPerHour: [0, 50, 1, 1], maxPer4h: [0, 50, 1, 1], maxPerDay: [0, 100, 1, 1],
       tlRisk: [0, 25, 0.1], fibRisk: [0, 25, 0.1], trendRisk: [0, 25, 0.1],
       slGap: [0.1, 10, 0.05], tgt: [0.5, 10, 0.25], step: [0.05, 5, 0.05], gap: [0.05, 5, 0.05], shAt: [0, 10, 0.25], shTo: [-0.9, 10, 0.05], fillDays: [1, 60, 1, 1],
       fibFlat: [0.1, 20, 0.1], fibSlGap: [0.1, 10, 0.05], fibEarly: [0, 2, 0.01], fibTgt: [0.5, 10, 0.25], fibStep: [0.05, 5, 0.05], fibGap: [0.05, 5, 0.05], fibShAt: [0, 10, 0.25], fibShTo: [-0.9, 10, 0.05], fibHold: [0, 60, 1, 1],
@@ -19070,7 +19144,11 @@
         ["minOrderX", "Smallest order up to", "x risk", "A coin whose smallest order risks more still trades, up to this"],
         ["maxLev", "Leverage up to", "x", "Lower = more margin held. Liquidation always stays past the stop"],
         ["maxOpen", "Open trades at most", "", "0 = no limit. Never two trades on one coin"],
-        ["killR", "Kill switch at", "R down", "Pause new trades after this loss from the best point. 0 = off"]] },
+        ["killR", "Kill switch at", "R down", "Pause new trades after this loss from the best point. 0 = off"],
+        ["maxPerHour", "New trades at most, per hour", "", "In the last 60 minutes, buys and sells together. 0 = no limit"],
+        ["maxPer4h", "New trades at most, per 4 hours", "", "In the last 4 hours. 0 = no limit"],
+        ["maxPerDay", "New trades at most, per day", "", "In the last 24 hours. 0 = no limit"],
+        ["maxSidePerDay", "New buys (or sells) at most, per day", "", "One side only, per UTC day (5 a day since 5 Dec). 0 = no limit"]] },
       { g: "TL breaks", k: "tl", f: [["tlRisk", "Risk a trade", "", "Empty = the account's risk"], ["touches", "Touches off the trend (1h confirm)"], ["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
         ["tgt", "Exit at", "R"], ["step", "Trail step", "R"], ["gap", "Trail stop behind", "R"], ["shAt", "SL shift at", "+R", "0 = no shift"], ["shTo", "SL shift to", "+R"], ["fillDays", "Unfilled order kept", "days"]] },
       { g: "1D fib", k: "fib", f: [["fibRisk", "Risk a trade", "", "Empty = the account's risk"], ["fibLevels", "Levels"], ["fibFlat", "BTC flat within", "%"], ["fibSlGap", "Body SL at least", "% past entry"], ["fibEarly", "Limit early by", "%"],
@@ -19143,7 +19221,7 @@
     }
     function cleanBotSaved(o) {
       if (!o || typeof o !== "object") return null;
-      return { settings: cleanBotSet(o.settings), at: cText(o.at || "", 40), sha: cText(o.sha || "", 80), read: Number(o.read) > 0 ? Number(o.read) : 0, err: cText(o.err || "", 160) };
+      return { settings: cleanBotSet(o.settings), at: cText(o.at || "", 40), changed: cleanBotChanged(o.changed), sha: cText(o.sha || "", 80), read: Number(o.read) > 0 ? Number(o.read) : 0, err: cText(o.err || "", 160) };
     }
     function cleanBotDraft(o) { const v = o && typeof o === "object" ? cleanBotSet(o.settings, true) : {}; Object.keys(o && o.settings || {}).forEach(k => { const x = o.settings[k]; if (BOT_LIMITS[k] && typeof x === "number" && isFinite(x)) v[k] = x; }); return Object.keys(v).length ? { settings: v } : null; }
     // ---- the layers: the bot's own < your saved file < your draft ----
@@ -19207,23 +19285,41 @@
       if (!res.ok) throw new Error("GitHub " + res.status);
       const j = await res.json();
       let doc = null; try { doc = JSON.parse(b64decode(j.content || "")); } catch (e) { doc = null; }
-      return { settings: cleanBotSet(doc && doc.settings), at: doc && typeof doc.at === "string" ? cText(doc.at, 40) : "", sha: cText(j.sha || "", 80) };
+      return { settings: cleanBotSet(doc && doc.settings), at: doc && typeof doc.at === "string" ? cText(doc.at, 40) : "", changed: cleanBotChanged(doc && doc.changed), sha: cText(j.sha || "", 80) };
     }
-    async function botSetPut(settings) {
+    // When each part of the settings last changed ("account", "tl", "fib", "trend" -> ISO time), kept in the file next to the
+    // settings (the bot reads only "settings" and "at"). A key's part: its form group; the on / off switches belong to their strategy.
+    const BOT_PART_OF = { breaks: "tl", touches: "tl", fib: "fib", trend: "trend", killFrom: "account" };
+    function botPartOf(k) {
+      if (BOT_PART_OF[k]) return BOT_PART_OF[k];
+      const g = BOT_FIELDS.find(x => x.f.some(f => f[0] === k));
+      return g ? (g.k === "money" ? "account" : g.k) : "account";
+    }
+    function cleanBotChanged(o) { const out = {}; ["account", "tl", "fib", "trend"].forEach(k => { const v = o && typeof o === "object" ? o[k] : null; if (typeof v === "string" && isFinite(Date.parse(v))) out[k] = v.slice(0, 40); }); return out; }
+    async function botSetPut(settings, keys) {
       const br = syncCfg().branch || "main", doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion(), settings };
       for (let tries = 0; tries < 2; tries++) {
         const now = await botSetGet();
+        doc.changed = Object.assign({}, cleanBotChanged(now.changed), cleanBotChanged(state.ui.botSaved && state.ui.botSaved.changed));
+        (keys || []).forEach(k => { doc.changed[botPartOf(k)] = doc.at; });
         const body = { message: "Bot settings from the journal", content: b64encode(JSON.stringify(doc, null, 1) + "\n"), branch: br };
         if (now.sha) body.sha = now.sha;
         const res = await syncApi("/contents/" + BOT_SET_PATH, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (res.status === 409 || res.status === 422) continue;             // changed in between: read it again
         if (!res.ok) throw new Error("GitHub " + res.status + (res.status === 403 || res.status === 404 ? ": the sync token cannot write to the repo" : ""));
         const j = await res.json();
-        state.ui.botSaved = { settings: cleanBotSet(settings), at: doc.at, sha: cText(j.content && j.content.sha || "", 80), read: Date.now(), err: "" };
+        state.ui.botSaved = { settings: cleanBotSet(settings), at: doc.at, changed: doc.changed, sha: cText(j.content && j.content.sha || "", 80), read: Date.now(), err: "" };
         save();
         return doc.at;
       }
       throw new Error("GitHub kept refusing the save (the file changed twice): try again");
+    }
+    // "Settings changed: 7 Dec, 7:29 AM" for a strategy or the account; before the journal kept times per part, the file's own save time.
+    function botChangedLine(part) {
+      const sv = state.ui.botSaved || {}, own = sv.changed && sv.changed[part];
+      if (own) return 'Settings changed: <b class="text-slate-200">' + esc(balTimeText(own)) + '</b>';
+      if (sv.at) return 'Settings: last file save <b class="text-slate-200">' + esc(balTimeText(sv.at)) + '</b> <span class="text-slate-500">(this part not tracked yet)</span>';
+      return 'Settings changed: <b class="text-slate-200">never from the journal</b>';
     }
     // ---- the form ----
     function botDraftPut(k, v) {
@@ -19269,7 +19365,8 @@
     }
     async function botSetWrite(set, done) {
       const btns = document.querySelectorAll('#botSetCard button'); btns.forEach(b => { b.disabled = true; });
-      try { await botSetPut(set); toast(done); setTimeout(() => botOrdersKick(true), 150e3); }
+      const was = botWanted(false).cfg, next = Object.assign({}, botOwnCfg(), set), keys = BOT_SET_KEYS.filter(k => JSON.stringify(was[k]) !== JSON.stringify(next[k]));
+      try { await botSetPut(set, keys); toast(done); setTimeout(() => botOrdersKick(true), 150e3); }
       catch (e) { toast("Not saved: " + e.message); if (state.ui.botSaved) state.ui.botSaved.err = cText(e.message, 160); }
       finally { renderBotSettings(); }
     }
@@ -19390,14 +19487,15 @@
           + '<p class="text-[10.5px] text-slate-400 mt-1.5" data-botsize="' + s.k + '">Risk ' + botMoney(r) + ' a trade' + (w.cfg[s.risk] > 0 ? '' : ' (the account\'s)') + '. At its typical stop of ' + (+typ.toFixed(2)) + '%: a position of ≈ ' + botMoney(sz.pos) + ' at ' + sz.lev + 'x, margin ≈ ' + botMoney(sz.margin) + '.</p>'
           + '<div class="grid grid-cols-1 gap-y-1.5 mt-2">' + g.f.map(f => row(f, g)).join('') + '</div>'
           // when the bot last punched a trade with this strategy (its fill, India time)
-          + '<p class="bs-last" data-botlast="' + s.k + '">Last trade: ' + (x.last ? '<b>' + esc(balTimeText(x.last.t * 1000)) + '</b> · ' + esc(x.last.sym + ' ' + (x.last.side === 'short' ? 'short' : 'long')) : '<b>No trades yet</b>') + '</p></div>';
+          + '<p class="bs-last" data-botchanged="' + s.k + '">' + botChangedLine(s.k) + '</p>'
+          + '<p class="bs-last" style="margin-top:.3rem;padding-top:0;border-top:0" data-botlast="' + s.k + '">Last trade: ' + (x.last ? '<b>' + esc(balTimeText(x.last.t * 1000)) + '</b> · ' + esc(x.last.sym + ' ' + (x.last.side === 'short' ? 'short' : 'long')) : '<b>No trades yet</b>') + '</p></div>';
       });
       h += '</div>';
       // 4. The account: default risk, leverage, smallest order, open cap, kill switch
       const acc = BOT_FIELDS.find(x => x.k === "money");
       const part = (title, keys) => '<div class="bot-acc-part min-w-0"><div class="bs-sub">' + title + '</div><div class="grid grid-cols-1 gap-y-2">' + keys.map(key => row(acc.f.find(f => f[0] === key), acc)).join('') + '</div></div>';
-      h += '<div data-botgroup="money" class="bot-acc"><div class="text-white font-bold">' + esc(acc.g) + '</div><div class="text-[10.5px] text-slate-500 mb-2">Applies to all three strategies.</div>'
-        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR']) + '</div>'
+      h += '<div data-botgroup="money" class="bot-acc"><div class="text-white font-bold">' + esc(acc.g) + '</div><div class="text-[10.5px] text-slate-500 mb-2">Applies to all three strategies. <span data-botchanged="account">' + botChangedLine('account') + '</span></div>'
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR']) + part('New trades at most', ['maxPerHour', 'maxPer4h', 'maxPerDay', 'maxSidePerDay']) + '</div>'
         + '<ul id="botSizing" class="bot-acc-notes"><li>Size = risk ÷ stop distance, so a wider stop means a smaller position, never a bigger loss.</li>'
         + '<li>Kill switch now: ' + (w.cfg.killR ? w.cfg.killR + 'R × ' + botMoney(w.cfg.risk) + ' = <b>' + botMoney(w.cfg.killR * w.cfg.risk) + '</b> down from the best point, whatever each strategy risks.' : '<b>off</b>.') + '</li></ul></div>';
       h += '</div>';
@@ -20100,6 +20198,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-07.242', pr: 154, title: 'Auto trade: trade caps, plans, best stop, change times', pts: ['Settings → Auto trade: cap new trades per hour, per 4 hours and per day (and buys / sells a side per day); each strategy card and the account say when its settings last changed. The Auto trade backtest plays the caps too (needs the bot update, VAS #128)', 'Account manager: dip limit as % or an amount, plans (your target, careful, your limit, bold) with Use buttons, and a Test stops and exits table per strategy; fixed the risk rounding and warns when the data is thin']},
       { v: '2026-12-07.241', pr: 153, title: 'Signals → Auto trade: Account manager', pts: ['New Account manager under the R curve: type your capital, what you want a month and the dip you accept; it shows the average, worst week and month, max drawdown, worst losing run, margin held, the chance the kill switch trips in 3 months, 1 / 3 / 6 month balances (bad, average, good) and each strategy\'s share of profit and dip', 'Suggests the risk a trade, leverage cap and the capital your target needs; Use in Auto trade settings puts it in the draft only, nothing reaches the live bot until you press Save to bot']},
       { v: '2026-12-07.240', pr: 152, title: 'Auto trade settings: cleaner account, last trade', pts: ['Account (every strategy) split into Trade size and Safety, with short hints', 'Each strategy card ends with the last trade the bot placed with it (date and time, IST)'] },
       { v: '2026-12-06.239', pr: 151, title: 'Signals: Nifty day for Indian alerts', pts: ['New Nifty day row (Indian alerts only): Bullish / Bearish / Sideways / With trend / Against trend, the BTC day\'s rule on the Nifty 50.', 'Backtest Jun - Dec: NSE 1D TL breaks +0.15R a trade with the Nifty trend vs -0.27R against (+0.07R with no filter).'] },
