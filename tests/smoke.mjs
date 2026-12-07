@@ -9045,6 +9045,10 @@ async function botSettingsRun(seed) {
     check(strats === 'tl fib trend', 'a card per strategy: ' + strats);
     const res = await page.$$eval('#botStrats [data-botres]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
     check(/0 \+2 open closed — wins — total R — realized/i.test(res) && /1 closed 1W 0L wins \+1\.20R total R \+\$1\.20 realized/i.test(res) && /1 closed 0W 1L wins -1\.01R total R -\$1\.01 realized/i.test(res), 'results by strategy (TL: 2 open; fib +1.2R; trend -1.009R): ' + res);
+    const lasts = await page.$$eval('#botStrats [data-botlast]', c => c.map(x => x.innerText.trim()));
+    const lastWant = await page.evaluate(n => [balTimeText((n - 80000) * 1000), balTimeText((n - 70000) * 1000)], NOW);
+    check(lasts.length === 3 && lasts[0] === 'Last trade: ' + lastWant[0] + ' · SOL short' && lasts[1] === 'Last trade: ' + lastWant[1] + ' · ETH short' && lasts[2] === 'Last trade: ' + lastWant[1] + ' · BNB short' && /^\d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [AP]M$/.test(lastWant[0]), 'each strategy ends with its last trade (fill, IST): ' + lasts.join(' | '));
+    check(await page.$$eval('#botSetForm [data-botgroup="money"] .bs-sub', c => c.map(x => x.textContent).join('|')) === 'Trade size|Safety' && /Kill switch now: 15R × \$1\.00 = \$15\.00/.test(await txt('#botSizing')), 'account in Trade size / Safety with the kill switch in money: ' + await txt('#botSizing'));
     const sizing = await txt('#botStrats [data-botsize="tl"]'), fibSize = await txt('#botStrats [data-botsize="fib"]');
     check(/Risk \$1\.00 a trade \(the account's\)\. At its typical stop of 6%: a position of ≈ \$16\.67 at 11x, margin ≈ \$1\.52/.test(sizing), 'TL sizing at the median stop of all orders (6%: 1/0.06 = 16.67, 70/6 = 11x): ' + sizing);
     check(/typical stop of 5%: a position of ≈ \$20\.00 at 14x/.test(fibSize), 'fib sizing at its own stop (3000 → 3150 = 5%): ' + fibSize);
