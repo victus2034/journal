@@ -2785,6 +2785,27 @@ async function sigRedesignRun(seed) {
     await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
     check(await syms() === 'RBFIBUSD,RBOLDUSD', 'Load scanner alerts (Last 1 month) brings the whole rebuilt history: ' + await syms());
 
+    // lakky, 2026-12-07: pick the timeframes to load ("only 1D data"), and longer ranges. A 4H rebuilt alert joins.
+    files['fibtl_rebuild_records.jsonl'] += '\n' + JSON.stringify({ market: 'crypto', symbol: 'RB4HUSD', tf: '4h', price: 101, kind: 'fib', plan: { side: 'long', entry: 100, sl: 99 },
+      id: 'fib|RB4HUSD@1|rb', key: 'fib|RB4HUSD', sent_ts: sent, rebuild: true });
+    files['fibtl_rebuild_meta.json'] = JSON.stringify({ cutoff: isoAt(cutoff), built_at: isoAt(cutoff + 120e3) });
+    await page.evaluate(() => { state.signals = []; state.ui.sigImpTf = ['1D']; save(); return autoRefreshAlerts(true); });
+    check(await syms() === 'RBFIBUSD,RBOLDUSD', 'with 1D picked the quiet refresh leaves the 4H alert out: ' + await syms());
+    await page.evaluate(() => { state.ui.sigImpTf = []; return autoRefreshAlerts(true); });
+    check(await syms() === 'RB4HUSD,RBFIBUSD,RBOLDUSD', 'back on All the rebuilt history is read again with the 4H alert: ' + await syms());
+    await page.evaluate(() => { state.signals = []; state.ui.sigImpTf = ['1D']; state.ui.sigImpBack = '12'; save(); openScannerImport(); });
+    await page.waitForFunction(() => /alerts/.test((document.getElementById('scanStatus') || {}).innerText || '') && !/Fetching/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
+    const dlg = await page.evaluate(() => [document.getElementById('scanBack').value, [...document.querySelectorAll('#scanTf button[aria-pressed="true"]')].map(b => b.dataset.tf).join(','),
+      [...document.getElementById('scanBack').options].map(o => o.value).join(','), document.getElementById('scanStatus').innerText]);
+    check(dlg[0] === '12' && dlg[1] === '1D' && dlg[2] === '7d,1,3,6,12,2025,0' && /1D · earliest/.test(dlg[3]) && /^2 alerts/.test(dlg[3]), 'dialog remembers 12 months + 1D, lists the ranges: ' + JSON.stringify(dlg));
+    await page.click('#scanTf button[data-tf="4H"]');
+    await page.selectOption('#scanBack', '2025');
+    await page.waitForFunction(() => /4H \+ 1D/.test(document.getElementById('scanStatus').innerText) && /no alerts before/.test(document.getElementById('scanOut').innerText), null, { timeout: 8000 });
+    await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
+    const kept = await page.evaluate(() => [JSON.stringify(state.ui.sigImpTf), state.ui.sigImpBack]);
+    check(await syms() === 'RB4HUSD,RBFIBUSD,RBOLDUSD' && kept[0] === '["4H","1D"]' && kept[1] === '2025', 'Import takes 1D + 4H and keeps the pick: ' + await syms() + ' ' + kept);
+    await page.evaluate(() => { state.ui.sigImpTf = []; state.ui.sigImpBack = '1'; save(); });
+
     const v = await page.evaluate(() => {
       const text = id => (document.getElementById(id) || {}).innerText.replace(/\s+/g, ' ');
       const out = {};

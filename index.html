@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-07.242">
+  <meta name="app-version" content="2026-12-07.243">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17783,14 +17783,35 @@
     // a "Load scanner alerts" of the last month or a cleared alert store, so a device could
     // hold one month and lose a day of it at every reload (lakky, 2026-11-09: Fib 608 -> 531).
     // Now it counts the rebuilt alerts it holds against how many it took.
+    // Which timeframes "Load scanner alerts" and the quiet refresh take (lakky, 2026-12-07: "only 1D data, make
+    // journal faster"). Empty = all of them. One pick for both, kept in state.ui.sigImpTf.
+    const IMP_TFS = ["4H", "1D", "1W", "1M"];
+    const normTf = t => { const s = String(t || "").trim().toUpperCase(); return s === "1MO" ? "1M" : s; };
+    function impTfs() {
+      const a = state.ui && Array.isArray(state.ui.sigImpTf) ? IMP_TFS.filter(x => state.ui.sigImpTf.indexOf(x) !== -1) : [];
+      return a.length >= IMP_TFS.length ? [] : a;
+    }
+    const impTfKey = tfs => (tfs || impTfs()).join(",") || "all";
+    const impTfTest = tfs => tfs.length ? (r => tfs.indexOf(normTf(r.timeframe)) !== -1) : (() => true);
+    // How far back, from the dropdown value: 7d / 1 / 3 / 6 / 12 months, "2025" (1 Jan 2025), "0" (no limit).
+    const IMP_BACK = ["7d", "1", "3", "6", "12", "2025", "0"];
+    function impCutoff(v) {
+      if (v === "0") return null;
+      if (v === "2025") return "2025-01-01";
+      const d = new Date(); d.setHours(0, 0, 0, 0);
+      if (/d$/.test(v)) d.setDate(d.getDate() - parseInt(v, 10)); else d.setMonth(d.getMonth() - parseInt(v, 10));
+      return iso(d);
+    }
     const rbMkt = g => /^NSE$/i.test(g.market) ? "nse" : "crypto";
     function rbCount(m) { let n = 0; (state.signals || []).forEach(g => { if (g.rb && rbMkt(g) === m) n++; }); return n; }
     function rbMissing(rb, mks) {
       const h = state.ui.rbHeld;
-      return !h || typeof h !== "object" || h.stamp !== rb || mks.some(m => typeof h[m] !== "number" || rbCount(m) < h[m] * 0.9);
+      // a different timeframe pick means the rebuilt history is read again under it (older stamps had no pick = all)
+      return !h || typeof h !== "object" || h.stamp !== rb || (h.tf || "all") !== impTfKey() || mks.some(m => typeof h[m] !== "number" || rbCount(m) < h[m] * 0.9);
     }
     function noteRbHeld(rb, mks) {
       const h = state.ui.rbHeld && state.ui.rbHeld.stamp === rb ? state.ui.rbHeld : { stamp: rb };
+      h.tf = impTfKey();
       mks.forEach(m => { h[m] = rbCount(m); });
       state.ui.rbHeld = h;
     }
@@ -17801,7 +17822,8 @@
     // reprice: the first read after an app update. Results this build prices itself (fib,
     // trendline and 1D+ zone) then update the copies the device holds, whatever the date
     // window, so a pricing change reaches old alerts too (before v.180 only the last week did).
-    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice) {
+    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice, tfOk) {
+      tfOk = tfOk || (() => true);
       const all = [];
       if (got.c4) all.push(...parseLiveAlerts(got.c4, "CRYPTO").records);
       if (got.n4) all.push(...parseLiveAlerts(got.n4, "NSE").records);
@@ -17843,6 +17865,7 @@
           held.add(r.key); // only to update a copy the device has
         }
         if (r.market && !marketOk(r)) return;
+        if (!tfOk(r)) return; // a timeframe the pick leaves out is never taken
         const cur = best.get(r.key);
         best.set(r.key, cur ? combineAlert(cur, r) : r);
       });
@@ -17972,7 +17995,7 @@
         const marketOk = r => { const isNse = /^NSE$/i.test(r.market); return mk === "all" || (mk === "nse" ? isNse : !isNse); };
         // A rebuild is taken in whole once (and again whenever the device lost part of it),
         // then only the usual window.
-        const plan = buildScannerPlan(got, iso(d), marketOk, whole, reprice);
+        const plan = buildScannerPlan(got, iso(d), marketOk, whole, reprice, impTfTest(impTfs()));
         if (rbNow && !skipRb) state.ui.rbReadAt = rbVer;
         state.ui.sigPriceVer = appVersion();
         let n = plan.fresh.length + plan.upgrades.length + plan.staleIds.size;
@@ -18041,10 +18064,20 @@
               <label class="text-slate-400 block mb-1">How far back</label>
               <select id="scanBack" class="w-full bg-[#080D15] border border-terminal-border p-2 rounded text-white focus:outline-none">
                 <option value="7d">Last 7 days</option>
-                <option value="1" selected>Last 1 month</option>
+                <option value="1">Last 1 month</option>
                 <option value="3">Last 3 months</option>
-                <option value="0">All available</option>
+                <option value="6">Last 6 months</option>
+                <option value="12">Last 12 months</option>
+                <option value="2025">Since 1 Jan 2025</option>
+                <option value="0">From the start (all available)</option>
               </select>
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="text-slate-400 block mb-1">Timeframe <span class="text-slate-500">(only these are loaded: faster)</span></label>
+            <div id="scanTf" class="flex flex-wrap gap-2">
+              <button type="button" data-tf="" class="px-3 py-1.5 rounded border border-terminal-border text-xs font-mono">All</button>
+              ${IMP_TFS.map(t => `<button type="button" data-tf="${t}" class="px-3 py-1.5 rounded border border-terminal-border text-xs font-mono">${t}</button>`).join("")}
             </div>
           </div>
           <p id="scanStatus" class="text-slate-400 text-[11px] mt-3">Fetching...</p>
@@ -18062,13 +18095,18 @@
           if (!res.ok) throw new Error("http " + res.status);
           return res.text();
         }));
-        const cutoffOf = () => {
-          const v = back.value;
-          if (v === "0") return null;
-          const d = new Date(); d.setHours(0, 0, 0, 0);
-          if (/d$/.test(v)) d.setDate(d.getDate() - parseInt(v, 10)); else d.setMonth(d.getMonth() - parseInt(v, 10));
-          return iso(d);
-        };
+        const cutoffOf = () => impCutoff(back.value);
+        // The pick is remembered (state.ui.sigImpBack / sigImpTf) and used by the quiet refresh too.
+        back.value = IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1";
+        let picked = impTfs();
+        const tfBox = body.querySelector('#scanTf');
+        const paintTf = () => tfBox.querySelectorAll('button').forEach(b => {
+          const on = b.dataset.tf ? picked.indexOf(b.dataset.tf) !== -1 : !picked.length;
+          b.className = "px-3 py-1.5 rounded border text-xs font-mono " + (on ? "border-amber-500 bg-amber-500/20 text-amber-300 font-bold" : "border-terminal-border text-slate-400");
+          b.setAttribute('aria-pressed', on ? "true" : "false");
+        });
+        paintTf();
+        const tfOkNow = () => impTfTest(picked);
         const marketOk = r => {
           const isNse = /^NSE$/i.test(r.market);
           return mkt.value === "all" || (mkt.value === "nse" ? isNse : !isNse);
@@ -18094,22 +18132,33 @@
 
             // The rebuilt history comes in whole whatever the range, if this device lacks it.
             const mks = mkt.value === "all" ? ["crypto", "nse"] : [mkt.value];
-            const rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)), whole = !!rbNow && rbMissing(rbNow, mks);
-            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole);
+            // rbMissing reads the saved pick, so the dialog's pick is set first (kept for good only on Import).
+            const savedTf = state.ui.sigImpTf; state.ui.sigImpTf = picked;
+            let rbNow, whole;
+            try { rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)); whole = !!rbNow && rbMissing(rbNow, mks); } finally { state.ui.sigImpTf = savedTf; }
+            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole, false, tfOkNow());
             const incoming = built.incoming, fresh = built.fresh, upgrades = built.upgrades;
-            plan = Object.assign(built, { whole, mks });
+            plan = Object.assign(built, { whole, mks, tfs: picked.slice() });
             const legacy = (state.signals || []).filter(g => !g.key && g.tradeId).length;
 
             const filled = incoming.filter(r => r.filled === true && typeof r.resultR === "number");
             const latest = incoming.map(r => r.date + " " + (r.time || "")).sort().pop();
             const graded = incoming.filter(r => r.filled === true || r.filled === false).map(r => r.date + " " + (r.time || "")).sort().pop();
-            status.innerText = `${incoming.length} alerts${whole ? ", with the scanner's rebuilt history" : " in range"} · latest ${latest || "—"} · latest graded by the scanner ${graded || "none"}`
+            const earliest = incoming.map(r => r.date).filter(Boolean).sort()[0];
+            status.innerText = `${incoming.length} alerts${whole ? ", with the scanner's rebuilt history" : " in range"} · ${picked.length ? picked.join(" + ") : "all timeframes"} · earliest ${earliest || "—"} · latest ${latest || "—"} · latest graded by the scanner ${graded || "none"}`
               + (filled.length ? ` · ${Math.round(filled.filter(r => r.resultR > 0).length / filled.length * 100)}% of ${filled.length} resolved won` : "");
             const ftN = incoming.filter(r => r.kind).length;
-            out.innerText = `${fresh.length} new · ${upgrades.length} to update with a result · ${incoming.length - fresh.length - upgrades.length} already up to date`
+            // Be plain when the range asks for more than the scanner has stored.
+            const cut = cutoffOf(), gapDays = earliest && cut ? (Date.parse(earliest) - Date.parse(cut)) / 864e5 : 0;
+            const thin = gapDays > 14 ? `<p class="text-amber-400 mt-2">The scanner has no alerts before ${earliest} for this pick (its stored history starts 1 Jun 2026 for fibs and trendlines, 1 Sep for zones). Going back to ${cut} needs a rebuild on the scanner side.</p>` : "";
+            const msgOut = `${fresh.length} new · ${upgrades.length} to update with a result · ${incoming.length - fresh.length - upgrades.length} already up to date`
               + (ftN ? ` · includes ${ftN} fib and trendline alerts` : "")
               + (legacy ? ` · ${legacy} signals were loaded by an older version, so press "Delete all signals" first, then load again, or they will show twice.` : "");
-            setBtn(fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : "Import", !!(fresh.length || upgrades.length));
+            out.innerHTML = "";
+            out.appendChild(Object.assign(document.createElement("div"), { innerText: msgOut }));
+            out.insertAdjacentHTML("beforeend", thin);
+            const pickChanged = impTfKey(picked) !== impTfKey() || back.value !== (IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1");
+            setBtn(fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : pickChanged ? "Save choice" : "Import", !!(fresh.length || upgrades.length) || pickChanged);
           } catch (err) {
             if (my !== runId) return;
             status.className = "text-rose-400 text-[11px] mt-3";
@@ -18118,10 +18167,20 @@
         }
         mkt.addEventListener('change', refresh);
         back.addEventListener('change', refresh);
+        tfBox.addEventListener('click', e => {
+          const b = e.target.closest('button[data-tf]'); if (!b) return;
+          const t = b.dataset.tf;
+          if (!t) picked = [];
+          else { picked = picked.indexOf(t) !== -1 ? picked.filter(x => x !== t) : IMP_TFS.filter(x => x === t || picked.indexOf(x) !== -1); if (picked.length >= IMP_TFS.length) picked = []; }
+          paintTf(); refresh();
+        });
         refresh();
       }, () => {
         const n = plan.fresh.length + plan.upgrades.length;
-        if (!n) { toast("Nothing new to import"); return false; }
+        // The pick stays: the next dialog and the quiet refresh use it. Set before the rebuilt history is noted as held.
+        const bk = document.getElementById('scanBack'); if (bk) state.ui.sigImpBack = bk.value;
+        state.ui.sigImpTf = plan.tfs || [];
+        if (!n) { save(); toast("Choice saved. Nothing new to import"); return true; }
         applyScannerPlan(plan);
         state.ui.sigAutoAt = Date.now();
         if (plan.zrBuiltAt) { state.ui.rbReadAt = plan.zrBuiltAt + "|" + appVersion(); if (plan.whole) noteRbHeld(plan.zrBuiltAt, plan.mks); }
@@ -20198,6 +20257,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-07.243', pr: 155, title: 'Load scanner alerts: pick timeframes, longer ranges', pts: ['New Timeframe buttons (All / 4H / 1D / 1W / 1M): only those alerts are loaded, so the journal is lighter and faster. The pick is remembered and the quiet refresh follows it', 'How far back adds 6 and 12 months, Since 1 Jan 2025 and From the start; the dialog shows the earliest alert it found and says plainly when the scanner has nothing that old (stored fib / trendline history starts 1 Jun 2026, zones 1 Sep)', 'Open Signals → Load scanner alerts and press Import (or Save choice) once to apply it'] },
       { v: '2026-12-07.242', pr: 154, title: 'Auto trade: trade caps, plans, best stop, change times', pts: ['Settings → Auto trade: cap new trades per hour, per 4 hours and per day (and buys / sells a side per day); each strategy card and the account say when its settings last changed. The Auto trade backtest plays the caps too (needs the bot update, VAS #128)', 'Account manager: dip limit as % or an amount, plans (your target, careful, your limit, bold) with Use buttons, and a Test stops and exits table per strategy; fixed the risk rounding and warns when the data is thin']},
       { v: '2026-12-07.241', pr: 153, title: 'Signals → Auto trade: Account manager', pts: ['New Account manager under the R curve: type your capital, what you want a month and the dip you accept; it shows the average, worst week and month, max drawdown, worst losing run, margin held, the chance the kill switch trips in 3 months, 1 / 3 / 6 month balances (bad, average, good) and each strategy\'s share of profit and dip', 'Suggests the risk a trade, leverage cap and the capital your target needs; Use in Auto trade settings puts it in the draft only, nothing reaches the live bot until you press Save to bot']},
       { v: '2026-12-07.240', pr: 152, title: 'Auto trade settings: cleaner account, last trade', pts: ['Account (every strategy) split into Trade size and Safety, with short hints', 'Each strategy card ends with the last trade the bot placed with it (date and time, IST)'] },
