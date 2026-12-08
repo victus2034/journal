@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-07.246">
+  <meta name="app-version" content="2026-12-08.247">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -14543,14 +14543,14 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlType() ? sigTlType().k : "", mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "" }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlType() ? sigTlType().k : "", mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin() }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -14585,6 +14585,7 @@
       if (cryptoHere && mktFiltersOn()) pairs = pairs.filter(pr => mktPassSig(pr.signal));
       if (niftyFilter() && all.some(pr => isNseSig(pr.signal)) && !cryptoHere && mkt !== "crypto") pairs = pairs.filter(pr => niftyPassSig(pr.signal));
       if (state.ui.bsPhase) pairs = pairs.filter(pr => bsPhaseOf(pr.signal) === state.ui.bsPhase);
+      if (sigCapN()) pairs = sigCapPairs(pairs);   // Max trades: the same rolling rule as the Signals row
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
       // blocked: the Coins options the tab greys here (they keep nothing); a pick among them goes back to All on Use.
@@ -14601,7 +14602,7 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
@@ -14623,6 +14624,7 @@
       c = JSON.parse(JSON.stringify(c));
       if (c.sigMarket && !ctx.mkts[c.sigMarket]) c.sigMarket = "";
       if (c.sigChan && (!ctx.chanMkt[c.sigChan] || (c.sigMarket && ctx.chanMkt[c.sigChan] !== c.sigMarket))) c.sigChan = "";
+      if (!(c.sigCap >= 1)) { c.sigCap = 0; c.sigCapWin = "1d"; }
       if (c.sigCoins) { const v = bsView(c, ctx); if (v.cryptoHere && v.blocked[c.sigCoins]) c.sigCoins = ""; }
       const tg = bsTg(c);
       if (tg) {
@@ -14690,7 +14692,7 @@
     function bsUni(ctx, lvl) {
       lvl = lvl || "";
       if (ctx.U[lvl]) return ctx.U[lvl];
-      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0 });
+      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0 });
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
       const u = { pairs: rows.map(x => x.pr), date: rows.map(x => x.pr.signal.date), at: new Map() };
@@ -14863,6 +14865,10 @@
       { id: "btc", k: "mktFilter", label: "BTC day", crypto: true, key: c => c.mktFilter, text: c => c.mktFilter ? mktFilterLabel(c.mktFilter) : "All days",
         why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other BTC day keeps other alerts here" : "not used: no crypto alerts in this view",
         opts: (c, ctx) => bsView(c, ctx).cryptoHere ? [["", "All days"], ["bull", "Bullish"], ["bear", "Bearish"], ["side", "Sideways"], ["wtr", "With trend"], ["atr", "Against trend"]].map(x => ({ label: x[1], patch: { mktFilter: x[0] } })) : [] },
+      // Max trades: the Signals row itself (sigCapN / sigCapWin / sigCapPairs), tried as N trades per hour / 4 hours / day.
+      { id: "cap", k: "sigCap", label: "Max trades", key: c => c.sigCap >= 1 ? c.sigCap + "/" + (c.sigCapWin || "1d") : "", text: c => c.sigCap >= 1 ? c.sigCap + (c.sigCap === 1 ? " trade" : " trades") + " per " + SIG_CAP_WINS.find(w => w.k === (c.sigCapWin || "1d")).word : "Off",
+        why: () => "no limit changes which alerts are taken here",
+        opts: () => [{ label: "Off", patch: { sigCap: 0, sigCapWin: "1d" } }].concat(SIG_CAP_WINS.reduce((a, w) => a.concat([1, 2, 3, 5, 10].map(n => ({ label: n + (n === 1 ? " trade" : " trades") + " per " + w.word, patch: { sigCap: n, sigCapWin: w.k } }))), [])) },
       { id: "btcmv", k: "mvFilter", label: "BTC move", crypto: true, key: c => c.mvFilter, text: c => c.mvFilter ? MV_LABEL[c.mvFilter] : "All",
         why: (c, ctx) => !bsView(c, ctx).cryptoHere ? "not used: no crypto alerts in this view" : "no BTC 15m prices loaded yet",
         opts: (c, ctx) => mvCache().c.length && bsView(c, ctx).cryptoHere ? [["", "All"], ["with", "With BTC"], ["against", "Against BTC"], ["flat", "BTC flat"]].map(x => ({ label: x[1], patch: { mvFilter: x[0] } })) : [] }
@@ -14918,9 +14924,10 @@
     // Channel, Market and Type stay as you have them unless you say (lakky, 2026-12-03: "i want it to test on 1d and
     // but do not fix with specific type"): the search moved a CRYPTO 1D view to all crypto channels, or picked one
     // trendline type (SP TL BR). Options saved before that get them once (sanitizeState).
-    const BS_KEEP_DEFAULT = ["chan", "mkt", "type"];
+    const BS_KEEP_DEFAULT = ["chan", "mkt", "type", "cap"];
     function bsOpt() {
-      const o = state.ui.bsOpt && typeof state.ui.bsOpt === "object" ? state.ui.bsOpt : null, off = o ? (Array.isArray(o.off) ? o.off : []) : BS_KEEP_DEFAULT;
+      const o = state.ui.bsOpt && typeof state.ui.bsOpt === "object" ? state.ui.bsOpt : null;
+      const off = o ? (Array.isArray(o.off) ? o.off : []) : BS_KEEP_DEFAULT;
       return { v: 2, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, off: off.filter((k, i, a) => BS_DIMS.some(d => d.id === k) && a.indexOf(k) === i) };
     }
     function bsSetOpt(p) { if (BS.busy) return; state.ui.bsOpt = Object.assign(bsOpt(), p); BS.count = null; save(); renderBestCard(); }
@@ -15111,7 +15118,7 @@
     const BS_ALL_DATES = Object.freeze({ from: "", to: "" });
     function bsCtx(cur0) {
       const kind = sigKind(), ctx = { kind, range: BS_ALL_DATES, raw: matchSignals(kind), dims: bsDimsFor(kind), memo: {}, views: {}, chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
-      ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "" }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
+      ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigCap: 0 }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
         .forEach(pr => { const k = chanKey(pr.signal); cc[k] = 1; ctx.chanMkt[k] = m; ctx.mkts[m] = 1; }));
       ctx.chans = FIBTL_CHANNELS.filter(k => cc[k]).concat(Object.keys(cc).filter(k => FIBTL_CHANNELS.indexOf(k) === -1));
       return ctx;
@@ -20364,6 +20371,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-08.247', pr: 160, title: 'Best settings: Max trades', pts: ['Best settings can now try Max trades (N trades per hour / 4 hours / day), the same row and rule as Signals', 'It shows in What the search may change (stays by default; tap to let it change) and Use puts it on the tab'] },
       { v: '2026-12-07.246', pr: 159, title: 'Auto trade settings: simple controls', pts: ['New trades at most now looks like Signals Max trades: Off/On, 1-10 trades, per hour / 4 hours / day', 'Open trades, kill switch, buys a side, close-after days: Off/On + dropdown; leverage and smallest order: dropdown. Changed rows get a dot', 'Saved bot values are the same (0 = off)'] },
       { v: '2026-12-07.245', pr: 157, title: 'Signals: Max trades filter', pts: ['New Max trades row in Which alerts: keep only the first 1-10 alerts (default 5) in any rolling hour, 4 hours or day, as a capped bot would have traded', 'Works on Zone, Fib, Trendline and Auto trade; saved in the 1/2/3 slots; Reset clears it'] },
       { v: '2026-12-07.244', pr: 156, title: 'Load scanner alerts: crypto history from Jan 2025', pts: ['Since 1 Jan 2025 and From the start now bring the scanner\'s rebuilt fib and trendline alerts back to Jan 2025 (crypto; NSE stays from 1 Sep 2026): about 100,000 alerts, so pick 1D to keep it light', 'The big 2025 files are read only when the range reaches before 1 Jun 2026; shorter ranges and the quiet refresh do not touch them'] },
