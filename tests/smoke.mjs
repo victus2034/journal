@@ -8601,7 +8601,7 @@ async function bestSettingsRun() {
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
       check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv', 'a row for every setting a fib tab has: ' + out.ids);
-      check(out.rows === 16 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
+      check(out.rows === 17 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
       check(out.rnd && out.rnd.k >= 0, 'random settings tried: ' + JSON.stringify(out.rnd));
@@ -8997,7 +8997,7 @@ async function bestSettingsRun() {
         const half = Math.max(8, Math.round(small.universe / 2));
         check(small.universe === small.allN && small.inView < small.universe && small.universe >= 20 && small.universe < 60 && small.small && !small.widen, 'a 20-59 alert view is searched, over all dates (not the Period\'s ' + small.inView + '): ' + JSON.stringify([small.inView, small.allN, small.universe, small.small]));
         check(small.minN === half && small.minTrain === Math.max(8, Math.round(small.split.nTrain / 2)) && small.luckMin === Math.min(15, Math.max(5, Math.round(Math.min(small.split.nTrain, small.split.nTest) / 2))), 'bars scaled to the view (half the alerts): ' + JSON.stringify([small.minN, half, small.minTrain, small.luckMin, small.split]));
-        check(small.rows === 16 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
+        check(small.rows === 17 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
         check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && /all dates \(2026-10-\d\d to 2026-10-\d\d\)/.test(small.note), 'small-sample note: ' + small.note);
         // The Scanner row of Exit targets compared with Early entry on: the scanner's own results (it read 0 alerts,
         // "no scanner result for these alerts", because the early copies have none). Expected from the raw alerts.
