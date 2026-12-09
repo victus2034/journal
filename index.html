@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-09.253">
+  <meta name="app-version" content="2026-12-09.254">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -11792,9 +11792,8 @@
     // the market's top 30 on both brokers on 14 Nov (the scanner's research/top30_brokers.py, part top30,
     // research/out/top30). Only coins with alerts in view count: the scanner watches 22 of that top 30 (the
     // other 8 are pump/dump charts or have no Bitunix candles), so Top 30 is those 22 (the row says so).
-    const SIG_VOL30 = { BTC: 11051, ETH: 7662, ZEC: 1820, SOL: 1443, HYPE: 655, XRP: 643, NEAR: 536, "1000PEPE": 388, BNB: 362, DOGE: 301, JCT: 283, ENA: 247, WLD: 203, UNI: 194, AKE: 191,
-      SUI: 180, IRYS: 154, PUMP: 144, BTW: 129, ADA: 127, LINK: 119, AIN: 118, AVAX: 115, INIT: 102, INJ: 99, FIL: 96, AAVE: 95, TAO: 93, TRUMP: 87, ARB: 82 };
-    const SIG_VOL_AT = "14 Nov 2026";
+    const SIG_VOL30 = { BTC: 17280, ETH: 9251, ZEC: 1904, SOL: 1793, EVAA: 769, XRP: 746, HYPE: 692, NEAR: 392, BNB: 362, DOGE: 330, "1000PEPE": 310, AKE: 190, ENA: 170, SUI: 151, UNI: 150, ADA: 147, INIT: 134, STRK: 133, PIEVERSE: 129, MMT: 129, BTW: 125, BLESS: 123, LINK: 121, TRUMP: 110, JCT: 106, AVAX: 100, WLD: 96, AAVE: 92, INJ: 85, TAO: 84, PUMP: 84, RIVER: 73, XMR: 72, LTC: 71, FIL: 67, ASTER: 64, BCH: 63, WLFI: 63, LIT: 62, ARB: 60, ARIA: 59, VVV: 49, XLM: 46, ONDO: 45, MEME: 43, TRX: 43, DOT: 40, QNT: 39, ZRO: 36, HBAR: 35, LISTA: 31, PENGU: 30, APT: 30, XPL: 29, SOPH: 29, "1000SHIB": 28, OP: 26, TIA: 26, RARE: 25, ETHFI: 24, GRAM: 23, AIOT: 22, PIPPIN: 22, EDEN: 22, JUP: 22, IRYS: 22, VANA: 21, DASH: 20, ETC: 20, FARTCOIN: 19, "1000BONK": 18, BLUR: 17, MON: 17, SEI: 16, SKYAI: 15, BERA: 15, LAB: 14, WIF: 14, AIN: 14, CAP: 13, PARTI: 12, H: 12, VIRTUAL: 12, LDO: 12, AVAAI: 12, VELVET: 11, ZK: 10, HANA: 10, EIGEN: 9, JTO: 9, ACT: 9, BMT: 9, MUBARAK: 9, FF: 9, PENDLE: 9, POL: 9, GALA: 8, STX: 8, ESPORTS: 8, SAHARA: 8, CHIP: 8, MOVE: 7, CROSS: 7, TAC: 7, ORDI: 7, BEAT: 7, SWARMS: 7, CAKE: 7, AR: 7, BR: 7, ZEN: 6, BILL: 6, KITE: 6, KAITO: 6, BB: 6, ME: 6, RUNE: 6, AIGENSYN: 6, SPX: 5, GTC: 5, BANK: 5, RSR: 5, LIGHT: 5, GIGGLE: 5, ALLO: 5, AXS: 5, S: 5, PNUT: 5, MOODENG: 5, TRB: 5, MOVR: 5, NMR: 5, FLOKI: 5, RAVE: 4, USUAL: 4, TLM: 4, NEIRO: 4, SOON: 4, PEOPLE: 4, SAGA: 4, SIREN: 4, IOST: 4, TST: 4, DYDX: 3, BIO: 3, IOTA: 3, COOKIE: 3, RLC: 3, MELANIA: 3, DOOD: 3, BASED: 3, MANA: 3, WCT: 3, JASMY: 3, AIO: 3, SUSHI: 3, DOGS: 3, LAYER: 3, IO: 2, SIGN: 2, ALT: 2, COAI: 2, ZORA: 2, PROVE: 2, RED: 2, SATS: 2, XAI: 2, OPN: 2, M: 2, POPCAT: 2, MANTA: 2, XAN: 2, ARC: 2, ENJ: 2, B: 2, STBL: 2, ARK: 2, NOT: 2, TOWNS: 2, DUSK: 2, API3: 2, SOLV: 2, ORDER: 2, IN: 2, TNSR: 2, AIXBT: 1, SKL: 1, MASK: 1, GRIFFAIN: 1, KSM: 1, GLM: 1, "1MBABYDOGE": 1, SUN: 1, DEEP: 1, HIVE: 1, GOAT: 1, AUCTION: 1, SONIC: 1, FRAX: 1 };
+    const SIG_VOL_AT = "9 Dec 2026";
     const SIG_COIN_MODES = [{ k: "", label: "All" }, { k: "top3", label: "Top 3", n: 3 }, { k: "top5", label: "Top 5", n: 5 },
       { k: "top10", label: "Top 10", n: 10, vol: true }, { k: "top20", label: "Top 20", n: 20, vol: true }, { k: "top30", label: "Top 30", n: 30, vol: true }, { k: "picks", label: "Picks" },
       { k: "dcx", label: "CoinDCX", venue: "coindcx" }, { k: "delta", label: "Delta", venue: "delta" }];
@@ -20692,6 +20691,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-09.254', pr: 166, title: 'Top 30 coins re-ranked, 5 coins dropped', pts: ['Top 10 / 20 / 30 now use CoinDCX 30-day volume from 9 Dec (was 14 Nov)', 'FET, ICP, CRV, AERO and ATOM are off the scanner, so their alerts leave Signals'] },
       { v: '2026-12-09.253', pr: 165, title: 'Cleaner Signals tab', pts: ['Filters show only what you changed (plus Period and Exit at); All filters shows the rest', 'Top numbers: Total R, Average R, Win rate, Max drawdown, Worst week and month first, the rest smaller', 'Long notes show two lines (tap for all); section tabs grouped Look / Money / Improve / Dig deeper'] },
       { v: '2026-12-09.252', pr: 164, title: 'Locked page is blank', pts: ['A stranger\'s page wipes any alerts left from an earlier visit and shows only the empty structure'] },
       { v: '2026-12-09.251', pr: 162, title: 'Pick several BTC options; Compare my picks in Best settings', pts: ['BTC day, BTC move and Trendline Type now take several options at once (e.g. With BTC + BTC flat, Bullish + Sideways, Support TL + SP TL BR): a day or alert passes if it fits any picked option; old single picks keep working', 'Best settings: new What to test switch. Compare my picks lets you tick the options of any setting (Exit 1R and 1.5R, SL Wick and Body, …); only those mixes are tried and ranked with the same Steady, Max fall and Positive every month rules, every other setting stays'] },
