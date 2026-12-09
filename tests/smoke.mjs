@@ -81,10 +81,13 @@ async function lockedRun() {
   const ctx = await newCtxRaw({ viewport: { width: 1366, height: 900 } });
   let scanner = 0;
   await ctx.route(url => !url.href.startsWith(base), r => { if (/githubusercontent|api\.github/.test(r.request().url())) scanner++; r.abort(); });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tapeAndTarget.signals', JSON.stringify([{ id: 'old1', date: '2026-12-01', symbol: 'BTC', side: 'long', entry: 1, stop: 0.9, timeframe: '1D', channel: 'CRYPTO 1D', market: 'crypto' }])); } catch (e) {} });
   const page = await ctx.newPage();
   const errs = [];
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForTimeout(500);
+  const left = await page.evaluate(() => ({ n: state.signals.length, ls: localStorage.getItem('tapeAndTarget.signals') }));
+  if (left.n || left.ls) errs.push('alerts left from an earlier visit were not wiped: ' + JSON.stringify(left));
   const got = await page.evaluate(async () => {
     switchTab('signals'); await autoRefreshAlerts(true); openScannerImport();
     return { locked: scannerLocked(), sigs: state.signals.length, note: !document.getElementById('sigLockedNote').classList.contains('hidden') };
