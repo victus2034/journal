@@ -12015,6 +12015,7 @@
       if (!set) return "";
       if (set.test) return set.mode.label + " only: " + set.length + " of " + (set.length + Object.keys(set.out).length) + " symbols";
       const list = set.length ? set.join(", ") : "no coins picked";
+      if (!state.ui.coinNames && set.length && withLabel !== "Picks") return withLabel ? withLabel + " (" + set.length + " coin" + (set.length === 1 ? "" : "s") + ")" : set.length + " coin" + (set.length === 1 ? "" : "s");
       return withLabel ? withLabel + " (" + list + ")" : list;
     }
     // CoinDCX / Delta in the Coins row: what it keeps and what it leaves out.
@@ -16701,7 +16702,7 @@
       return h;
     }
     /* =================== SECTION TABS (Signals and Analysis) =================== */
-    const SIG_SECS = [{ k: "alerts", label: "Alerts" }, { k: "report", label: "Backtest report" }, { k: "demo", label: "Demo account" }, { k: "est", label: "Estimator" }, { k: "fall", label: "Losing stretch" }, { k: "best", label: "Best settings" }, { k: "edge", label: "Edge & breakdowns" }, { k: "vsme", label: "Alert vs my trade" }, { k: "market", label: "Market days" }];
+    const SIG_SECS = [{ k: "alerts", label: "Alerts" }, { k: "report", label: "Backtest report" }, { k: "demo", label: "Demo account" }, { k: "est", label: "Estimator" }, { k: "best", label: "Best settings" }, { k: "fall", label: "Losing stretch" }, { k: "edge", label: "Edge & breakdowns" }, { k: "vsme", label: "Alert vs my trade" }, { k: "market", label: "Market days" }];
     const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "options", label: "Nifty options" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
     function dashSecList() { return DASH_SECS; }

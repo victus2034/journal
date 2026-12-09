@@ -2858,6 +2858,7 @@ async function sigRedesignRun(seed) {
       out.all = alerts();
       out.panels = [!!document.querySelector('#sigWhichPanel #sigPeriodBar'), !!document.querySelector('#sigRulesPanel #sigTgtBar'), !!document.querySelector('#sigWhichPanel #sigCoinBar')];
       document.querySelector('#sigCoinBar button[data-coins="top3"]').click();
+      state.ui.coinNames = true; renderSignalsTable();
       out.top3 = [alerts(), text('sigCoinList'), /Total R \+7\.00R/.test(text('sigEdgeStrip')), text('sigWhichSum'), text('sigPeriodHint')];
       document.getElementById('sigCoinRank').value = 'alerts'; document.getElementById('sigCoinRank').dispatchEvent(new Event('change'));
       out.byAlerts = [alerts(), text('sigCoinList')];
@@ -4716,6 +4717,7 @@ async function anDemoRun(seed) {
     await page.click('#anHoldBar button[data-hold="tp"]');
     await page.click('#anCoinBar button[data-coins="top3"]');
     await page.waitForFunction(() => !anDemoBusy, null, { timeout: 15000 });
+    await page.evaluate(() => { state.ui.coinNames = true; renderAnalysis(); });
     const top = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#anDemoTable tbody tr')].map(tr => tr.getAttribute('data-demorow')).sort().join(), list: (document.getElementById('anCoinList') || {}).innerText }));
     check(top.ids === 'dBTC,dETH,dXRP' && top.list === 'BTC, ETH, XRP', 'Top 3 coins: ' + JSON.stringify(top));
     // xStocks: none of these trades; CoinDCX lists every coin here, so it keeps what All keeps.
@@ -7992,6 +7994,7 @@ async function droppedCoinsRun(seed) {
         uiDropped: state.ui.sigDropped === undefined ? 'gone' : state.ui.sigDropped, list: (state.ui.sigLive || {}).list, tlKeys: state.signals.filter(g => g.kind === 'trendline').map(g => g.symbol).join(','),
         copies: sentSigs.filter(isTradeCopy).map(g => g.key).sort().join(','), qntAlert: ((tradeAlertMap().trq || {}).sig || {}).symbol || '' };
       const coins = k => document.querySelector('#sigCoinBar button[data-coins="' + k + '"]').click();
+      state.ui.coinNames = true; renderSignalsTable();
       coins('top10'); out.t10 = [strip()[0], text('sigCoinVol')];
       coins('top20'); out.t20 = [strip()[0], text('sigCoinVol')];
       coins('top30'); out.t30 = [strip()[0], text('sigCoinVol')];
@@ -8035,6 +8038,7 @@ async function droppedCoinsRun(seed) {
       const out = { syms: state.signals.filter(g => g.kind === 'fib').map(g => g.symbol).sort().join(','), list: state.ui.sigLive.list.join(',') };
       state.signals = state.signals.concat([{ id: 'dcatom', key: 'dcatom', kind: 'fib', date: '2026-10-25', time: '10:00', symbol: 'ATOMUSD', side: 'long', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D', filled: true, outcome: 'SL', resultR: -1, hasReportR: true, price: 100, stop: 98, entry: 100 }]);
       out.kept = purgeDropped(); save();
+      state.ui.coinNames = true; renderSignalsTable();
       document.querySelector('#sigCoinBar button[data-coins="top30"]').click(); out.t30 = text('sigCoinVol');
       document.querySelector('#sigCoinBar button[data-coins=""]').click();
       return out;
