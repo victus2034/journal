@@ -8049,8 +8049,8 @@ async function droppedCoinsRun(seed) {
     check(v.copies === 'dc14,tl|QNTUSD|4h|0|1790236800|1790596800@1792036800' && s1.copies === v.copies, 'your QNT trade keeps its alerts as trade copies (STRK has none): ' + JSON.stringify([v.copies, s1.copies]));
     check(v.qntAlert === 'QNTUSD', 'the QNT trade still matches its alert: ' + v.qntAlert);
     check(Array.isArray(v.list) && v.list.length === 30 && v.list.indexOf('AAVE') !== -1 && v.list.indexOf('TSLA') !== -1 && v.list.indexOf('QNT') === -1, 'watchlist read from config.py (22 crypto + gold, silver, 3 xStocks + Bitunix names): ' + JSON.stringify(v.list));
-    // Volume order of the 13 coins (14 Nov): BTC 11051, ETH 7662, SOL 1443, XRP 643, NEAR 536, DOGE 301, ENA 247, WLD 203, UNI 194, SUI 180, ADA 127, LINK 119, AAVE 95.
-    check(v.t10[0] === '10' && /BTC, ETH, SOL, XRP, NEAR, DOGE, ENA, WLD, UNI, SUI/.test(v.t10[1]) && /on both CoinDCX and Delta/.test(v.t10[1]) && !/ADA|LINK|AAVE/.test(v.t10[1].split(':')[1] || ''), 'Top 10 by volume: ' + JSON.stringify(v.t10));
+    // Volume order of the 13 coins (9 Dec): BTC 17280, ETH 9251, SOL 1793, XRP 746, NEAR 392, DOGE 330, ENA 170, SUI 151, UNI 150, ADA 147, LINK 121, WLD 96, AAVE 92.
+    check(v.t10[0] === '10' && /BTC, ETH, SOL, XRP, NEAR, DOGE, ENA, SUI, UNI, ADA/.test(v.t10[1]) && /on both CoinDCX and Delta/.test(v.t10[1]) && !/LINK|WLD|AAVE/.test(v.t10[1].split(':')[1] || ''), 'Top 10 by volume: ' + JSON.stringify(v.t10));
     check(v.t20[0] === '13' && /every coin with alerts here \(13\)/.test(v.t20[1]) && v.t30[0] === '13' && /every coin with alerts here \(13\)/.test(v.t30[1]) && !/not on both/.test(v.t30[1]), 'Top 20 / Top 30 = all 13: ' + JSON.stringify([v.t20, v.t30]));
     check(v.rankOpts === 'cap,vol,alerts' && /BTC, ETH, SOL/.test(v.t3vol), 'Top 3 by volume: ' + JSON.stringify([v.rankOpts, v.t3vol]));
     check(v.cmp.length === 3 && /^Top 10 by volume/.test(v.cmp[0]) && /every coin here on both brokers \(13\)/.test(v.cmp[1]), 'report compare rows: ' + JSON.stringify(v.cmp));
