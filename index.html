@@ -18190,7 +18190,7 @@
     function typingNow() { const a = document.activeElement; return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
     // A stranger who opens the public page has no trades and no sync token: the journal reads nothing of the
     // scanner for them (alerts, bot rules, results) until the owner connects GitHub sync or logs a trade.
-    function scannerLocked() { return !!state && !syncReady() && !(state.trades || []).length; }
+    function scannerLocked() { return !!state && !window.__scannerOpen && !syncReady() && !(state.trades || []).length; }
     async function autoRefreshAlerts(force) {
       if (sigAutoBusy || !state || scannerLocked()) return;
       if (!force && Date.now() - (state.ui.sigAutoAt || 0) < SIG_AUTO_MS) return;
