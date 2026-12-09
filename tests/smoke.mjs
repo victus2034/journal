@@ -8220,6 +8220,74 @@ async function sigLightRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
 
+// Longer periods, Safety and the biggest fall (lakky, 2026-12-09), worked out by hand.
+async function fallRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    const o = await page.evaluate(() => {
+      const bad = [], near = (a, b) => Math.abs(a - b) < 1e-6;
+      // Period: N months back, labels, the picker's modes.
+      [['3m', 3], ['6m', 6], ['9m', 9], ['12m', 12], ['5m', 5]].forEach(([m, n]) => {
+        state.ui.sigDay = ''; state.ui.sigPeriod = { mode: m, from: '', to: '' };
+        const d = new Date(); d.setMonth(d.getMonth() - n); const r = sigPeriodRange();
+        if (r.from !== iso(d) || r.to !== iso(new Date())) bad.push('range ' + m + ' ' + JSON.stringify(r));
+        if (sigPeriodLabel(m) !== n + ' Months') bad.push('label ' + m + ' ' + sigPeriodLabel(m));
+      });
+      if (sigMonthsOf('13m') || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
+      // Fall by hand: f 10%, +1 -1 -1 +1 -> 1.1, .99, .891, .9801: peak 1.1, low .891 = 19%.
+      if (!near(fallPct([1, -1, -1, 1], 0.1), 100 * (1 - 0.891 / 1.1))) bad.push('fallPct ' + fallPct([1, -1, -1, 1], 0.1));
+      const m = bsMonths(['2026-01-02', '2026-01-09', '2026-02-01', '2026-03-01', '2026-03-05'], [1, -0.5, -1, 2, -1]);
+      if (m.mn !== 3 || m.mneg !== 1) bad.push('months ' + JSON.stringify(m));
+      // Safety re-rank: a limit pushes a deeper fall below a shallower one however much it made; months likewise.
+      const R = bsRankOf('tot'), A = { n: 50, tot: 20, ddp: 70, mneg: 0 }, B = { n: 50, tot: 5, ddp: 20, mneg: 2 };
+      BS_SAFE.lim = 0; BS_SAFE.mpos = false;
+      if (!(R.v(A) > R.v(B))) bad.push('no limit: more R first');
+      BS_SAFE.lim = 50; if (!(R.v(B) > R.v(A))) bad.push('fall limit');
+      BS_SAFE.lim = 0; BS_SAFE.mpos = true; if (!(R.v(A) > R.v(B))) bad.push('months');
+      BS_SAFE.mpos = false;
+      // The biggest fall: 12 wins, then 20 SELL losses on ETH, then wins again.
+      const rows = []; let day = 0;
+      const dstr = n => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+      const g = (side, sym) => ({ symbol: sym, side, kind: 'trendline', date: '', time: '10:00', channel: 'crypto_1d', key: 'k' });
+      for (let i = 0; i < 12; i++) rows.push({ d: dstr(day++), r: 1, g: g('long', 'BTCUSDT'), ex: '+1R', coin: 'BTC' });
+      for (let i = 0; i < 20; i++) rows.push({ d: dstr(day++), r: -1, g: g('short', 'ETHUSDT'), ex: 'SL', coin: 'ETH' });
+      for (let i = 0; i < 30; i++) rows.push({ d: dstr(day++), r: 1, g: g('long', 'BTCUSDT'), ex: '+1R', coin: 'BTC' });
+      rows.forEach(x => { x.g.date = x.d; });
+      const a = fallAnalyse(rows, 0.1);
+      if (!a || a.few || a.none) bad.push('analyse ' + JSON.stringify(a)); else {
+        if (a.peakDate !== dstr(11) || a.lowDate !== dstr(31)) bad.push('dates ' + a.peakDate + ' ' + a.lowDate);
+        if (!near(a.dd, fallPct(rows.map(x => x.r), 0.1))) bad.push('dd ' + a.dd);
+        if (a.inS.n !== 20 || a.inS.win !== 0 || a.maxRun !== 20) bad.push('stretch ' + JSON.stringify(a.inS) + a.maxRun);
+        if (!a.reasons.some(x => x.dim === 'Coin' && x.label === 'ETH') || !a.reasons.some(x => x.dim === 'Side' && x.label === 'Sell')) bad.push('reasons ' + JSON.stringify(a.reasons.map(x => x.dim + x.label)));
+        if (!a.recDate) bad.push('recovery');
+        const p = a.odds.rows.find(r => r.label.startsWith('same length')).p;
+        if (!(p[0] >= 0 && p[0] <= 100)) bad.push('odds ' + p);
+        const html = fallHtml(a, 'sigFall');
+        if (!/Why the losses kept coming/.test(html) || !/Chance it happens again/.test(html) || !/Coin: ETH/.test(html)) bad.push('html');
+      }
+      // Odds: only wins never falls; only losses always fall >= 30% over a long run.
+      const up = Array.from({ length: 40 }, (_, i) => ({ d: dstr(i), r: 1 })), dn = Array.from({ length: 40 }, (_, i) => ({ d: dstr(i), r: -1 }));
+      const ou = fallOdds(up, 0.1, 10), od = fallOdds(dn, 0.1, 10);
+      if (ou.rows.some(r => r.p[0] !== 0)) bad.push('odds up ' + JSON.stringify(ou.rows.map(r => r.p)));
+      if (od.rows[od.rows.length - 1].p[0] !== 100) bad.push('odds down ' + JSON.stringify(od.rows.map(r => r.p)));
+      if (!fallAnalyse(rows.slice(0, 5), 0.1).few) bad.push('few');
+      return bad;
+    });
+    check(!o.length, 'Longer periods, Safety and biggest fall by hand: ' + JSON.stringify(o));
+    // The section opens on its own tab, and the coin names hide behind a button.
+    const sec = await page.evaluate(() => { switchTab('signals'); return SIG_SECS.some(x => x.k === 'fall') && !!document.getElementById('sigFall') && typeof toggleCoinNames === 'function'; });
+    check(sec, 'Losing stretch section and coin names toggle exist');
+  } catch (e) { errs.push('error: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Periods 3-12 months, Safety re-rank, biggest fall and chance of it again, by hand');
+  errs.forEach(e => { console.log('     ' + e); failures.push(e); });
+}
 async function bestSettingsRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -10165,6 +10233,7 @@ await tgtStoreRun(data);
 await parityRun();
 await droppedCoinsRun(data);
 await nseSinceRun(data);
+await fallRun();
 await bestSettingsRun();
 await autoTradeRun();
 await sigLightRun(data);
