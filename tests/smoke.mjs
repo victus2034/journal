@@ -8318,6 +8318,162 @@ async function fallRun() {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Periods 3-12 months, Safety re-rank, biggest fall and chance of it again, by hand');
   errs.forEach(e => { console.log('     ' + e); failures.push(e); });
 }
+// Multi-pick filters and Best settings "Compare my picks" (lakky, 2026-12-09).
+async function multiPickRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end'), ser = fx.candles[q.get('symbol') + '_' + q.get('resolution')];
+      const rows = (ser || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => {
+      await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
+      state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+      await autoRefreshAlerts(true); switchTab('signals');
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '' });
+      renderSignalsTable();
+    });
+    // 1) The helpers by hand: pick order, toggling, old single values, junk.
+    const h = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      state.ui.mktFilter = 'bear'; eq(mktFilter(), 'bear', 'old single value');
+      state.ui.mktFilter = 'wtr,bull,junk,bull'; eq(mktFilter(), 'bull,wtr', 'order, junk, repeat');
+      eq(toggleSel('bull', 'side', MKT_ORDER), 'bull,side', 'toggle on'); eq(toggleSel('bull,side', 'bull', MKT_ORDER), 'side', 'toggle off'); eq(toggleSel('bull', 'bull', MKT_ORDER), '', 'toggle last off');
+      eq(mktDayPass('bull,side', 'side', 'long'), true, 'any of two'); eq(mktDayPass('bull,side', 'bear', 'long'), false, 'none of two');
+      eq(mktDayPass('wtr,side', 'side', 'long'), true, 'kind + relation'); eq(mktDayPass('wtr,side', 'bear', 'short'), true, 'with trend short on bear'); eq(mktDayPass('wtr,side', 'bear', 'long'), false, 'against');
+      eq(mktFilterLabel('bull,side'), 'Bullish + Sideways', 'label'); eq(mktOnTxt('bull,side'), 'on BTC bullish days or on BTC sideways days', 'text');
+      state.ui.mvFilter = 'flat,with,x'; eq(mvFilter(), 'with,flat', 'move order'); eq(mvLabel('with,flat'), 'With BTC or BTC flat', 'move label');
+      state.ui.mktFilter = ''; state.ui.mvFilter = '';
+      setMktFilter('mktCalSignals', 'bull'); setMktFilter('mktCalSignals', 'side'); eq(mktFilter(), 'bull,side', 'tap two');
+      setMktFilter('mktCalSignals', 'bull'); eq(mktFilter(), 'side', 'tap one off'); setMktFilter('mktCalSignals', ''); eq(mktFilter(), '', 'All clears');
+      setMvFilter('mktCalSignals', 'with'); setMvFilter('mktCalSignals', 'flat'); eq(mvFilter(), 'with,flat', 'tap two moves'); setMvFilter('mktCalSignals', '');
+      return bad;
+    });
+    check(!h.length, 'helpers: ' + h.join(' | '));
+    // 2) On the real alerts: two BTC days at once = the two on their own added up; two moves too; the bars show both on.
+    const d = await page.evaluate(() => {
+      const bad = [], real = mktBiasOn, realMv = mvOfSig, kinds = ['bull', 'bear', 'side'], moves = ['with', 'against', 'flat'];
+      let i = 0; const memo = {};
+      mktBiasOn = (date, time) => kinds[(memo[date + time] ??= i++) % 3];
+      mvOfSig = sig => moves[(String(sig.id || sig.key || sig.date + sig.time + sig.symbol).length + String(sig.symbol).charCodeAt(0)) % 3];
+      try {
+        const n = () => { sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+        const set = (a, b) => { state.ui.mktFilter = a; state.ui.mvFilter = b; return n(); };
+        const all = set('', ''), b = set('bull', ''), r = set('bear', ''), s = set('side', ''), br = set('bull,bear', ''), all3 = set('bull,bear,side', '');
+        if (!(b && r && s)) bad.push('each kind has alerts ' + [b, r, s]);
+        if (br !== b + r) bad.push('bull+bear ' + br + ' not ' + (b + r));
+        if (all3 !== all) bad.push('all three kinds ' + all3 + ' not ' + all);
+        const w = set('', 'with'), a = set('', 'against'), wa = set('', 'with,against');
+        if (wa !== w + a || !w || !a) bad.push('with+against ' + wa + ' not ' + (w + a));
+        const both = set('bull,side', 'with,flat'), one = set('bull', 'with') + set('bull', 'flat') + set('side', 'with') + set('side', 'flat');
+        if (both !== one) bad.push('two x two ' + both + ' not ' + one);
+        // The bars: both picked buttons are on, All is off; the count under All is the whole view.
+        set('bull,side', 'with,flat');
+        const on = [...document.querySelectorAll('#sigMktBar button[data-btcday]')].filter(x => /amber|emerald|rose|sky|violet|slate-2/.test(x.className) && x.dataset.btcday).map(x => x.dataset.btcday).join();
+        if (document.querySelectorAll('#sigMktBar button[data-btcday]').length < 6) bad.push('btc day bar missing');
+        const hint = document.getElementById('sigWhichSum').innerText;
+        if (!/bullish days or .*sideways days/i.test(hint)) bad.push('summary line: ' + hint);
+        // A pick that keeps nothing still says why.
+        set('side', 'with'); state.ui.mktFilter = 'side'; state.ui.mvFilter = 'with';
+        return bad.concat(on ? [] : ['no picked button looked on']);
+      } finally { mktBiasOn = real; mvOfSig = realMv; state.ui.mktFilter = ''; state.ui.mvFilter = ''; }
+    });
+    check(!d.length, 'on alerts: ' + d.join(' | '));
+    // 2b) Type: two trendline types at once = each on its own added up; the bar shows both on.
+    const ty = await page.evaluate(() => {
+      const bad = [];
+      Object.assign(state.ui, { sigKind: 'trendline', sigTlType: '' }); sigVisible = SIG_PAGE; renderSignalsTable();
+      const n = k => { state.ui.sigTlType = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n(''), kinds = ['support', 'resistance', 'spbr', 'rsbr'], each = kinds.map(n);
+      if (!each.some(x => x > 0)) bad.push('no type has alerts ' + each);
+      const sr = n('support,resistance'); if (sr !== each[0] + each[1]) bad.push('support+resistance ' + sr + ' not ' + (each[0] + each[1]));
+      const tb = n('touch,br'); if (tb !== all) bad.push('touch+br ' + tb + ' not ' + all);
+      if (sigTlKey() !== 'touch,br') bad.push('key ' + sigTlKey());
+      state.ui.sigTlType = 'br,support,junk'; if (sigTlKey() !== 'support,br') bad.push('order ' + sigTlKey());
+      state.ui.sigTlType = ''; setSigTlType('support'); setSigTlType('spbr'); if (sigTlKey() !== 'support,spbr') bad.push('tap two ' + sigTlKey());
+      renderSignalsTable();
+      const on = [...document.querySelectorAll('#sigTlBar button')].filter(b => /amber/.test(b.className)).map(b => b.dataset.tltype).join();
+      if (on !== 'support,spbr') bad.push('bar on ' + on);
+      setSigTlType('support'); setSigTlType('spbr'); if (sigTlKey() !== '') bad.push('untick both ' + sigTlKey());
+      state.ui.sigKind = 'fib'; state.ui.sigTlType = ''; renderSignalsTable();
+      return bad;
+    });
+    check(!ty.length, 'type multi: ' + ty.join(' | '));
+    // 3) Compare my picks: only ticked options are tried, every other setting stays, ranked with the same rules.
+    const c = await page.evaluate(async () => {
+      const bad = [];
+      state.ui.bsOpt = { v: 2, mode: 'deep', rank: 'steady', off: [], cmp: true, pick: { tgt: ['1R', '1.5R'], sl: [] } };
+      let o = bsOpt();
+      if (!o.cmp || JSON.stringify(o.pick) !== '{"tgt":["1R","1.5R"]}') bad.push('pick kept/cleaned ' + JSON.stringify(o.pick));
+      if (o.off.indexOf('tgt') !== -1 || o.off.indexOf('sl') === -1 || o.off.length !== bsDimsFor('fib').length + BS_DIMS.filter(x => x.tl).length - 1 + 0 && o.off.length < 5) bad.push('off = unticked settings ' + o.off.join());
+      const cur = bsSnap(), start = bsCmpStart(cur, o);
+      if (start.sigTgt !== '1R') bad.push('start on first tick ' + start.sigTgt);
+      const ctx = bsCtx(start), tgt = BS_DIMS.find(x => x.id === 'tgt');
+      const keys = bsOptions(tgt, start, ctx).map(x => x.key).sort().join();
+      if (keys !== '1.5R,1R') bad.push('tgt options ' + keys);
+      // Off: the whole list is back.
+      BS.noPick = true; const full = bsOptions(tgt, start, ctx).length; BS.noPick = false;
+      if (full < 4) bad.push('unfiltered tgt options ' + full);
+      // Two rules ticked together: Exit 1R/2R x SL Wick/Body = at most 4 ways, only those.
+      const sl = BS_DIMS.find(x => x.id === 'sl'), slKeys = bsOptions(sl, start, ctx).map(x => x.key);
+      const want = slKeys.slice(0, 2);
+      state.ui.bsOpt = { v: 2, mode: 'every', rank: 'steady', off: [], cmp: true, pick: { tgt: ['1R', '2R'], sl: want } };
+      o = bsOpt();
+      const c2 = bsCountNow();
+      if (c2.rules > 4 || c2.rules < 1 || c2.sets !== 1) bad.push('compare count ' + JSON.stringify([c2.rules, c2.sets]));
+      // The card draws the lists; ticks toggle; Any settings brings the normal rows back.
+      renderBestCard();
+      const rows = [...document.querySelectorAll('#sigBestPicks [data-bspickrow]')].map(x => x.dataset.bspickrow).join();
+      if (rows.indexOf('tgt') === -1 || rows.indexOf('sl') === -1) bad.push('pick rows ' + rows);
+      if (document.querySelector('#sigBestCtl [data-bsinc]')) bad.push('May change rows should be hidden in compare mode');
+      const chip = document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]');
+      if (!chip || chip.dataset.on !== '1') bad.push('2R chip on');
+      chip.click(); if (bsOpt().pick.tgt.join() !== '1R') bad.push('untick 2R ' + JSON.stringify(bsOpt().pick));
+      bsSetOpt({ cmp: false });
+      if (!document.querySelector('#sigBestCtl [data-bsinc]')) bad.push('May change rows are back');
+      if (bsOpt().off.join() !== '') bad.push('off restored ' + bsOpt().off.join());
+      return bad;
+    });
+    check(!c.length, 'compare setup: ' + c.join(' | '));
+    // 4) The search itself tries only the ticked mixes, and the best is one of them.
+    const run = await page.evaluate(async () => {
+      const bad = [];
+      state.ui.bsOpt = { v: 2, mode: 'all', rank: 'steady', off: [], cmp: true, pick: { tgt: ['1R', '2R'], sl: [] } };
+      state.ui.sigTgt = '';
+      await bsRun();
+      const r = BS.res;
+      if (!r) return ['no result'];
+      if (r.tooFew) return bad;
+      if (!r.inc || r.inc.join() !== 'tgt') bad.push('only Exit at searched: ' + (r.inc || []).join());
+      const tried = r.every ? r.every.mixes : null;
+      if (tried != null && tried > 2) bad.push('mixes tried ' + tried);
+      (r.top || []).forEach((t, i) => { if (['1R', '2R'].indexOf(t.cfg.sigTgt) === -1) bad.push('top row ' + i + ' outside the ticks: ' + t.cfg.sigTgt); });
+      if (!r.combo || ['1R', '2R'].indexOf(r.combo.cfg.sigTgt) === -1) bad.push('best outside the ticks ' + (r.combo && r.combo.cfg.sigTgt));
+      return bad;
+    });
+    check(!run.length, 'compare search: ' + run.join(' | '));
+  } catch (e) { errs.push('exception: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Multi-pick BTC filters and Best settings Compare my picks');
+  errs.forEach(e => { console.log('     ' + e); failures.push(e); });
+}
 async function bestSettingsRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -9579,7 +9735,7 @@ async function btcDayCountsRun(seed) {
     const wtr = await read(), wantW = AL.filter(a => ref[dayOfAl(a)] === 'bull').map(a => a[0]).sort().join(',');
     check(wtr.mf === 'wtr' && wtr.ids === wantW, 'With trend keeps longs on bullish days, not the short or the Indian alert: ' + wtr.ids + ' want ' + wantW);
     check(await page.evaluate(() => /with the BTC day trend only/.test(document.getElementById('sigPeriodHint').innerText) && /with the BTC day trend/.test(document.getElementById('sigWhichSum').textContent)), 'hint and folded line say With trend');
-    await page.evaluate(() => setMktFilter('mktCalSignals', 'atr'));
+    await page.evaluate(() => { setMktFilter('mktCalSignals', 'wtr'); setMktFilter('mktCalSignals', 'atr'); });
     check((await read()).ids === 'x1', 'Against trend keeps the short on the bullish day');
     await page.evaluate(() => setMktFilter('mktCalSignals', 'bull'));
     check(!(await read()).ids.split(',').includes('n1'), 'Bullish leaves the Indian alert out');
@@ -10264,6 +10420,7 @@ await parityRun();
 await droppedCoinsRun(data);
 await nseSinceRun(data);
 await fallRun();
+await multiPickRun();
 await bestSettingsRun();
 await autoTradeRun();
 await sigLightRun(data);
