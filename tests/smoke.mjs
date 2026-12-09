@@ -8515,10 +8515,10 @@ async function bestSettingsRun() {
       state.ui.sigMkt = 'all';
       state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
       await autoRefreshAlerts(true); switchTab('signals');
-      Object.assign(state.ui, { sigCap: 0, sigCapWin: '1d', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
+      Object.assign(state.ui, { sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
       // Every setting may change here (Channel and Market too), so the search's channel paths are checked; the default
       // (Channel and Market stay) is checked in 4b.
-      state.ui.bsOpt = { v: 2, mode: 'deep', rank: 'steady', off: ['cap'] }; save(); renderSignalsTable();   // Max trades stays here; its own checks are the capped mixes in the fast = exact loop
+      state.ui.bsOpt = { v: 2, mode: 'deep', rank: 'steady', off: ['cap', 'one'] }; save(); renderSignalsTable();   // Max trades stays here; its own checks are the capped mixes in the fast = exact loop
     });
     const settle = async () => {
       for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) {
@@ -8600,7 +8600,7 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,btcmv', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv', 'a row for every setting a fib tab has: ' + out.ids);
       check(out.rows === 16 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
@@ -8777,7 +8777,7 @@ async function bestSettingsRun() {
         document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="0"]').click(); out.offRules2 = bsOpt().off.join();
         document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="1"]').click();
         out.sum1 = (document.getElementById('sigBestKeepSum') || {}).textContent || '';
-        const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset', 'cap'], base = bsSnap();
+        const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset', 'cap', 'one'], base = bsSnap();
         state.ui.bsOpt = { mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
         // The count is filled in just after the card is drawn (a redraw never waits for it).
         out.counting = (document.getElementById('sigBestCount') || {}).textContent || '';
@@ -8816,13 +8816,13 @@ async function bestSettingsRun() {
         delete state.ui.bsOpt; BS.count = null; save();
         return out;
       });
-      check(modes.keep0 === 'chan=ChannelAll channels🔒 Stays | mkt=MarketAll🔒 Stays | cap=Max tradesOff🔒 Stays' && /🔒 Stays as now:\s*Channel All channels · Market All · Max trades Off\s*↻ May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
+      check(modes.keep0 === 'chan=ChannelAll channels🔒 Stays | mkt=MarketAll🔒 Stays | cap=Max tradesOff🔒 Stays | one=One trade per coinOff🔒 Stays' && /🔒 Stays as now:\s*Channel All channels · Market All · Max trades Off · One trade per coin Off\s*↻ May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
         && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
-        && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type'], v: 2 }) && modes.mig2 === '[]' && modes.keepTl === 'chan,mkt,type,cap',
+        && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type'], v: 2 }) && modes.mig2 === '[]' && modes.keepTl === 'chan,mkt,type,cap,one',
         'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
-      check(/^🔒 Stayed as you have it: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+$/.test(modes.kept) && /may change · stays: SL, Early entry, Move SL, Partial, Channel, Assets, Coins, Level, Max trades, BTC move$/.test(modes.optLine),
+      check(/^🔒 Stayed as you have it: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+$/.test(modes.kept) && /may change · stays: SL, Early entry, Move SL, Partial, Channel, Assets, Coins, Level, Max trades, One trade per coin, BTC move$/.test(modes.optLine),
         'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
-      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,btcmv' && modes.off1 === 'chan,mkt,type,cap,part' && modes.off2 === 'chan,mkt,type,cap' && modes.offRules === 'type,chan,mkt,asset,coins,lvls,lvl,btc,cap,btcmv' && modes.offBack === 'type' && modes.offRules2 === 'type,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 9/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv' && modes.off1 === 'chan,mkt,type,cap,one,part' && modes.off2 === 'chan,mkt,type,cap,one' && modes.offRules === 'type,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv' && modes.offBack === 'type' && modes.offRules2 === 'type,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 10/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
       check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
       check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
       check(isFinite(modes.steady.byHand) && Math.abs(modes.steady.got - modes.steady.byHand) < 1e-9 && Math.abs(modes.steady.trGot - modes.steady.trByHand) < 1e-9 && modes.steady.cut2 && modes.steady.tot <= modes.steady.totOfTot + 1e-9, 'Every mix on Steady = the steadiest mix by hand, on all alerts and in the fair test (older 60% only): ' + JSON.stringify(modes.steady));
@@ -9024,8 +9024,8 @@ async function bestSettingsRun() {
         const put = async cfg => { BS_KEYS.filter(k => k !== 'bsPhase').forEach(k => { if (cfg[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(cfg[k])); }); sigFixCoins = true; renderSignalsTable(); await wait(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); };
         const sm = l => l.reduce((t, x) => t + x.o.r, 0), near = (a, b) => Math.abs(a - b) < 1e-6;
         try {
-          Object.assign(state.ui, { sigCap: 0, sigCapWin: '1d', sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
-          state.ui.bsOpt = { v: 2, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap'] };
+          Object.assign(state.ui, { sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
+          state.ui.bsOpt = { v: 2, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap', 'one'] };
           sigFixCoins = true; save(); renderSignalsTable(); await wait();
           const cur0 = bsSnap();
           // The answer shows before the bull / bear / sideways searches are done (v.226): caught while they run.
@@ -9106,7 +9106,7 @@ async function bestSettingsRun() {
       // Indian alerts only: no kind of day (BTC says nothing about them).
       const nse = await page.evaluate(async () => {
         Object.assign(state.ui, { sigKind: 'trendline', sigMarket: 'nse', sigChan: '', sigCoins: '', sigAsset: '', mktFilter: '', mvFilter: '', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); sigFixCoins = true; renderSignalsTable();
-        state.ui.bsOpt = { v: 2, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap'] };
+        state.ui.bsOpt = { v: 2, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap', 'one'] };
         await bsRun();
         return { why: BS.res && BS.res.phases && BS.res.phases.why, err: BS.res && (BS.res.err || BS.res.tooFew), txt: (document.getElementById('sigBestPhases') || {}).innerText || '' };
       });
@@ -9896,6 +9896,60 @@ async function btcMoveRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'BTC move: ±1.5% over the 24h before entry (15m, no hindsight), With / Against / flat in Signals, Analysis, Market days, Results by');
 }
 
+// lakky (9 Dec): "one trade per coin filter in signals". A coin with an open trade takes no new alert (the Auto trade
+// rule); the trade is open from its alert to its exit; an alert with no result blocks nothing; it shares one pass with Max trades.
+async function onePerCoinRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    const r = await page.evaluate(() => {
+      const mk = (sym, hhmm, endHhmm, graded) => {
+        const sig = { key: sym + hhmm, symbol: sym + 'USDT', date: '2026-12-01', time: hhmm, side: 'long' };
+        const t = tgtAlertMs(sig);
+        if (graded) { sig.fillTs = t / 1000; sig.endTs = (t + endHhmm * 60000) / 1000; }
+        return { signal: sig, graded };
+      };
+      const A = mk('BTC', '10:00', 120, true), B = mk('ETH', '10:30', 30, true), C = mk('BTC', '11:00', 30, true), D = mk('BTC', '12:30', 30, true), E = mk('BTC', '13:00', 0, false), F = mk('BTC', '12:00', 30, true);
+      const real = window.outcomeOf;
+      window.outcomeOf = pr => pr.graded ? { r: 1, source: 'scanner' } : null;
+      const names = ps => ps.map(p => p.signal.key).join();
+      const all = [A, B, C, D, E];
+      state.ui.sigCap = 0; state.ui.sigOne = false;
+      const off = names(sigCapPairs(all));
+      state.ui.sigOne = true;
+      const one = names(sigCapPairs(all)), exact = names(sigCapPairs([A, F, D]));
+      state.ui.sigCap = 2; state.ui.sigCapWin = '1d';
+      const both = names(sigCapPairs(all));
+      state.ui.sigCap = 0; state.ui.sigOne = false;
+      window.outcomeOf = real;
+      return { off, one, exact, both };
+    });
+    check(r.off === 'BTC10:00,ETH10:30,BTC11:00,BTC12:30,BTC13:00', 'off keeps every alert: ' + r.off);
+    check(r.one === 'BTC10:00,ETH10:30,BTC12:30,BTC13:00', 'BTC 11:00 is inside the 10:00 trade (open to 12:00): dropped; ETH, the later BTC and the one with no result stay: ' + r.one);
+    check(r.exact === 'BTC10:00,BTC12:00,BTC12:30', 'a trade closing at 12:00 frees the coin for a 12:00 alert: ' + r.exact);
+    check(r.both === 'BTC10:00,ETH10:30', 'with Max 2 a day: the coin-skipped alert does not use up a slot, the cap then stops the rest: ' + r.both);
+    // The row: On / Off, the dot, Reset, the saved slot.
+    await page.evaluate(() => { state.ui.sigKind = 'fib'; switchTab('signals'); }); await page.waitForTimeout(500);
+    const ui = await page.evaluate(() => {
+      document.querySelector('#sigOneBar [data-one="on"]').click();
+      const on = state.ui.sigOne === true, dot = document.querySelector('#view-signals .sig-row[data-k="one"]').classList.contains('chg');
+      const snap = slotSnap('fib').sigOne;
+      resetSigWhich();
+      return { on, dot, snap, after: state.ui.sigOne };
+    });
+    check(ui.on && ui.dot && ui.snap === true && ui.after === false, 'row turns it on, marks the row changed, slot keeps it, Which alerts Reset clears it: ' + JSON.stringify(ui));
+  } catch (e) { errs.push('threw: ' + e.message); }
+  await ctx.close();
+  if (errs.length) failures.push('One trade per coin:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'One trade per coin: Signals row, rule shared with Max trades, Reset, slot');
+}
+
 // lakky (21 Nov): "make the wallet balance main". The wallet is the balance; Delta's own deposits and
 // withdrawals (the import brings them) and ones logged by hand date its changes, so Return, past
 // balances and the books line stay right without logging anything.
@@ -10436,6 +10490,7 @@ await botTagRun(data);
 await botSettingsRun(data);
 await marketDayRun(data);
 await btcMoveRun(data);
+await onePerCoinRun(data);
 await btcDayCountsRun(data);
 await botStopRun(data);
 await walletMainRun(data);
