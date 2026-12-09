@@ -12154,7 +12154,7 @@
     // (the kind of alert and the Period stay as they are).
     // Compact filters (lakky, 2026-12-09): a panel shows Period / Exit at and the rows set away from
     // their default; "All filters" shows the rest. Rows stay in the page either way.
-    function sigRowsAll() { return !!state.ui.sigAllRows; }
+    function sigRowsAll() { return !!state.ui.sigAllRows || window.__sigAllRows === true; } // (the test page sets __sigAllRows so its clicks reach every row)
     function paintSigMore() {
       const panels = document.querySelector('#view-signals .sig-panels');
       if (!panels) return;
