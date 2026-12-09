@@ -74,7 +74,7 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 const failures = [];
 // Every test context counts as the owner's device (the page keeps scanner data from strangers, see lockedRun).
 const newCtxRaw = browser.newContext.bind(browser);
-browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; }); return c; };
+browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; window.__sigAllRows = true; }); return c; };
 
 // A stranger (no sync token, no trades) must load nothing of the scanner and see Signals locked.
 async function lockedRun() {
@@ -8180,6 +8180,11 @@ async function sigLightRun(seed) {
       Object.assign(state.ui, { sigKind: 'zone', sigPeriod: { mode: 'custom', from: '2026-10-01', to: '2026-10-31' }, sigChan: '', sigDay: '', sigCalMonth: '2026-10', sigSec: 'alerts', mktFilter: '', sigTgt: '', sigNoFee: false, sigSkipTiny: false, sigCoins: '', sigAsset: '', sigMarket: '' });
       switchTab('signals'); renderAll();
     }, sigs);
+    // Compact filters (v.253): by default only Period / Exit at and changed rows show; All filters shows the rest.
+    let cp = await page.evaluate(() => { window.__sigAllRows = false; state.ui.sigAllRows = false; renderSignalsTable(); const vis = id => Array.from(document.querySelectorAll('#' + id + ' .sig-row')).filter(r => r.offsetHeight).map(r => r.dataset.k || 'period');
+      const o = { which: vis('sigWhichPanel'), rules: vis('sigRulesPanel'), btn: document.querySelector('#sigRulesPanel .sig-more').innerText }; toggleSigRows();
+      o.allRules = vis('sigRulesPanel').length; o.btnAll = document.querySelector('#sigRulesPanel .sig-more').innerText; toggleSigRows(); window.__sigAllRows = true; state.ui.sigAllRows = false; renderSignalsTable(); return o; });
+    check(cp.which.join() === 'period' && cp.rules.join() === 'tgt' && /^All filters \(7 more\)$/.test(cp.btn) && cp.allRules === 8 && /fewer/.test(cp.btnAll), 'compact filters: ' + JSON.stringify(cp));
     const before = await strip();
     let v = await page.evaluate(() => ({
       rows: Array.from(document.querySelectorAll('#sigRulesPanel .sig-row')).filter(r => r.offsetHeight).map(r => r.offsetHeight),
