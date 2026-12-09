@@ -9709,7 +9709,7 @@ async function btcDayCountsRun(seed) {
     const wtr = await read(), wantW = AL.filter(a => ref[dayOfAl(a)] === 'bull').map(a => a[0]).sort().join(',');
     check(wtr.mf === 'wtr' && wtr.ids === wantW, 'With trend keeps longs on bullish days, not the short or the Indian alert: ' + wtr.ids + ' want ' + wantW);
     check(await page.evaluate(() => /with the BTC day trend only/.test(document.getElementById('sigPeriodHint').innerText) && /with the BTC day trend/.test(document.getElementById('sigWhichSum').textContent)), 'hint and folded line say With trend');
-    await page.evaluate(() => setMktFilter('mktCalSignals', 'atr'));
+    await page.evaluate(() => { setMktFilter('mktCalSignals', 'wtr'); setMktFilter('mktCalSignals', 'atr'); });
     check((await read()).ids === 'x1', 'Against trend keeps the short on the bullish day');
     await page.evaluate(() => setMktFilter('mktCalSignals', 'bull'));
     check(!(await read()).ids.split(',').includes('n1'), 'Bullish leaves the Indian alert out');

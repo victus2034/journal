@@ -4817,13 +4817,13 @@
         return { why: 'btcday', msg: 'No trades here opened ' + mktOnTxt(c.mf) + (c.mv ? ' with ' + mvLabel(c.mv) + ' at entry' : '')
           + (!Object.keys(mktCache().byDate).length ? (mktLoading ? ' (loading BTC daily candles)' : mktLoadErr ? ' (' + mktLoadErr.replace(/\. Check your connection and try again\.$/, '') + ')' : ' (no BTC daily candles yet)')
             : ': ' + mktDaySplitTxt(dc, c.mf, true)) + '.',
-          fix: other.map(k => btn(mktFilterLabel(k) + ' (' + dc[k] + ')', "setMktFilter('mktCalAnalysis','" + k + "')")).join(' ') + (other.length ? ' ' : '') + btn('All days (' + dc.all + ')', "setMktFilter('mktCalAnalysis','')") };
+          fix: other.map(k => btn(mktFilterLabel(k) + ' (' + dc[k] + ')', "setMktFilter('mktCalAnalysis','" + k + "',1)")).join(' ') + (other.length ? ' ' : '') + btn('All days (' + dc.all + ')', "setMktFilter('mktCalAnalysis','')") };
       }
       if (c.inN && c.mv && c.moveCnt !== undefined) {
         const mc = c.moveCnt, other = mc ? ['with', 'against', 'flat'].filter(k => !hasSel(c.mv, k) && mc[k]) : [];
         return { why: 'btcmove', msg: mvLoading ? 'Loading BTC 15m prices for the BTC move row…' : 'No trades here were ' + mvLabel(c.mv) + ' at entry' + (c.mf ? ' ' + mktOnTxt(c.mf) : '')
           + (mvErr ? ' (' + String(mvErr).replace(/\.$/, '') + ')' : !mc ? ' (no BTC 15m prices yet)' : mc.all ? ': ' + mktSplitTxt(mc, ['with', 'against', 'flat'], c.mv, true) : '') + '.',
-          fix: other.map(k => btn(MV_LABEL[k] + ' (' + mc[k] + ')', "setMvFilter('mktCalAnalysis','" + k + "')")).join(' ') + (other.length ? ' ' : '') + btn('All' + (mc && mc.all ? ' (' + mc.all + ')' : ''), "setMvFilter('mktCalAnalysis','')") };
+          fix: other.map(k => btn(MV_LABEL[k] + ' (' + mc[k] + ')', "setMvFilter('mktCalAnalysis','" + k + "',1)")).join(' ') + (other.length ? ' ' : '') + btn('All' + (mc && mc.all ? ' (' + mc.all + ')' : ''), "setMvFilter('mktCalAnalysis','')") };
       }
       return { why: 'other', msg: 'No trades match these filters.', fix: clear };
     }
@@ -14286,13 +14286,13 @@
         const other = dc ? mktDayKeys(st.mf).filter(k => !hasSel(st.mf, k) && dc[k]) : [];
         const fell = !noCandles && !mktLoadErr && dc && dc.all ? ': ' + mktDaySplitTxt(dc, st.mf) : '';
         return { why: 'btcday', msg: mktLoading && noCandles ? 'Loading BTC daily candles for the BTC day row…' : 'No alerts here ' + mktOnTxt(st.mf) + (st.mv ? ' with ' + mvLabel(st.mv) + ' at entry' : '') + (mktLoadErr ? ' (' + mktLoadErr.replace(/\. Check your connection and try again\.$/, '') + ')' : noCandles ? ' (no BTC daily candles yet)' : '') + fell + '.',
-          fix: other.map(k => btn(mktFilterLabel(k) + ' (' + dc[k] + ')', "setMktFilter('mktCalSignals','" + k + "')")).join(' ') + (other.length ? ' ' : '') + btn('All days' + (dc && dc.all ? ' (' + dc.all + ')' : ''), "setMktFilter('mktCalSignals','')") };
+          fix: other.map(k => btn(mktFilterLabel(k) + ' (' + dc[k] + ')', "setMktFilter('mktCalSignals','" + k + "',1)")).join(' ') + (other.length ? ' ' : '') + btn('All days' + (dc && dc.all ? ' (' + dc.all + ')' : ''), "setMktFilter('mktCalSignals','')") };
       }
       if (!st.dayN && st.mv) {
         const mc = st.moveCnt, other = mc ? ['with', 'against', 'flat'].filter(k => !hasSel(st.mv, k) && mc[k]) : [];
         const fell = !mvErr && mc && mc.all ? ': ' + mktSplitTxt(mc, ['with', 'against', 'flat'], st.mv, true) : '';
         return { why: 'btcmove', msg: mvLoading ? 'Loading BTC 15m prices for the BTC move row…' : 'No alerts here were ' + mvLabel(st.mv) + ' at entry' + (st.mf ? ' ' + mktOnTxt(st.mf) : '') + (mvErr ? ' (' + String(mvErr).replace(/\.$/, '') + ')' : !mvCache().c.length ? ' (no BTC 15m prices yet)' : '') + fell + '.',
-          fix: other.map(k => btn(MV_LABEL[k] + ' (' + mc[k] + ')', "setMvFilter('mktCalSignals','" + k + "')")).join(' ') + (other.length ? ' ' : '') + btn('All' + (mc && mc.all ? ' (' + mc.all + ')' : ''), "setMvFilter('mktCalSignals','')") };
+          fix: other.map(k => btn(MV_LABEL[k] + ' (' + mc[k] + ')', "setMvFilter('mktCalSignals','" + k + "',1)")).join(' ') + (other.length ? ' ' : '') + btn('All' + (mc && mc.all ? ' (' + mc.all + ')' : ''), "setMvFilter('mktCalSignals','')") };
       }
       // The Nifty day emptied it (Indian alerts only).
       if (!st.dayN && st.nf) {
@@ -16264,8 +16264,8 @@
     // What each tab last handed the card: its alerts and trades before the market filter,
     // and how to redraw the tab when the filter changes.
     const mktCtx = {};
-    function setMktFilter(hostId, v) {
-      state.ui.mktFilter = v ? toggleSel(mktFilter(), v, MKT_ORDER) : "";
+    function setMktFilter(hostId, v, only) {
+      state.ui.mktFilter = v ? (only ? v : toggleSel(mktFilter(), v, MKT_ORDER)) : "";
       sigVisible = SIG_PAGE; anVisible = AN_PAGE;
       save();
       const c = mktCtx[hostId];
@@ -16530,8 +16530,8 @@
       return n;
     }
     function mvHint() { return mvFilter() ? mvLabel(mvFilter()) + " at entry" : ""; }
-    function setMvFilter(hostId, v) {
-      state.ui.mvFilter = v ? toggleSel(mvFilter(), v, MV_ORDER) : "";
+    function setMvFilter(hostId, v, only) {
+      state.ui.mvFilter = v ? (only ? v : toggleSel(mvFilter(), v, MV_ORDER)) : "";
       sigVisible = SIG_PAGE; anVisible = AN_PAGE;
       save();
       const c = mktCtx[hostId];
