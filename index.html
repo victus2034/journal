@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-09.249">
+  <meta name="app-version" content="2026-12-09.250">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -897,6 +897,7 @@
     <!-- TAB: SIGNALS & ALERTS -->
     <div id="view-signals" class="hidden space-y-4">
       <!-- Title and actions -->
+      <div id="sigLockedNote" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs p-3">🔒 Locked. Alerts, results and the live bot's numbers stay hidden until you connect GitHub sync (Settings) or log a trade on this device.</div>
       <div class="pagehead">
         <div>
           <h2>Signals</h2>
@@ -2909,6 +2910,7 @@
       if (tabId === 'dashboard') {
         renderDashboard();
       } else if (tabId === 'signals') {
+        const ln = document.getElementById('sigLockedNote'); if (ln) ln.classList.toggle('hidden', !scannerLocked());
         renderSignalsTable();
         autoRefreshAlerts();
       } else if (tabId === 'analysis') {
@@ -18186,8 +18188,11 @@
     let sigAutoBusy = false, sigAutoFailAt = 0, sigRenderLater = false;
     // Redrawing while you type would reset the field, so new alerts wait for that.
     function typingNow() { const a = document.activeElement; return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
+    // A stranger who opens the public page has no trades and no sync token: the journal reads nothing of the
+    // scanner for them (alerts, bot rules, results) until the owner connects GitHub sync or logs a trade.
+    function scannerLocked() { return !!state && !syncReady() && !(state.trades || []).length; }
     async function autoRefreshAlerts(force) {
-      if (sigAutoBusy || !state) return;
+      if (sigAutoBusy || !state || scannerLocked()) return;
       if (!force && Date.now() - (state.ui.sigAutoAt || 0) < SIG_AUTO_MS) return;
       if (!force && Date.now() - sigAutoFailAt < SIG_RETRY_MS) return;
       sigAutoBusy = true;
@@ -18290,6 +18295,7 @@
         + (sigAutoFailAt ? (last ? " · " : "") + "couldn't reach the scanner, trying again in 2 min" : last ? " · auto every 10 min" : "");
     }
     function openScannerImport() {
+      if (scannerLocked()) { toast("Locked: connect GitHub sync in Settings first"); return; }
       const cache = {};
       let plan = { fresh: [], upgrades: [] };
       let runId = 0;
@@ -20554,6 +20560,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-09.250', pr: 163, title: 'Private until you connect', pts: ['A stranger opening the public page no longer loads the scanner\'s alerts, bot rules or results; Signals says Locked', 'Unlocks with GitHub sync or your first trade on the device'] },
       { v: '2026-12-09.249', pr: 160, title: 'Best settings: Max trades', pts: ['Best settings can now try Max trades (N trades per hour / 4 hours / day), the same row and rule as Signals', 'It shows in What the search may change (stays by default; tap to let it change) and Use puts it on the tab'] },
       { v: '2026-12-09.248', pr: 161, title: 'Longer periods, safer Best settings, why losses continue', pts: ['Period: 3, 6, 9 and 12 Months after 1 Month, plus a 1-12 months picker', 'Best settings: Max fall (Off / 20-60%, default 50%) and Positive every month: a mix that falls deeper, or loses a month, ranks below every mix that does not. The answer and the top list show the worst fall, longest losing run and months lost, with a ⛔ Dangerous fall badge from 50%', 'New Losing stretch section (and a fold under the best mix): the biggest fall (peak to low, dates, recovery), why losses kept coming (coin, side, type, BTC day, stop, exits, losses on one day) and the chance of a fall again in 1 / 3 / 6 / 12 months'] },
       { v: '2026-12-07.246', pr: 159, title: 'Auto trade settings: simple controls', pts: ['New trades at most now looks like Signals Max trades: Off/On, 1-10 trades, per hour / 4 hours / day', 'Open trades, kill switch, buys a side, close-after days: Off/On + dropdown; leverage and smallest order: dropdown. Changed rows get a dot', 'Saved bot values are the same (0 = off)'] },
