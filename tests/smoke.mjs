@@ -3541,7 +3541,7 @@ async function coinVenueRun(seed) {
       setSigSec('alerts'); setSigCoins('');
       return out;
     });
-    check(v.buttons === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Picks,CoinDCX,Delta' && v.assets === 'Both 7,Crypto 3,xStocks 2', 'Coins and Assets buttons: ' + JSON.stringify([v.buttons, v.assets]));
+    check(v.buttons === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta' && v.assets === 'Both 7,Crypto 3,xStocks 2', 'Coins and Assets buttons: ' + JSON.stringify([v.buttons, v.assets]));
     check(v.all[0] === '7' && v.all[1] === '+2.00R', 'all: ' + JSON.stringify(v.all));
     check(v.crypto[0] === '3' && v.crypto[1] === '+3.00R' && /Crypto only/.test(v.crypto[3]) && /Crypto only/.test(v.crypto[4]), 'Crypto: ' + JSON.stringify(v.crypto));
     check(v.xstock[0] === '2' && v.xstock[1] === '+1.00R' && /xStocks only/.test(v.xstock[3]), 'xStocks: ' + JSON.stringify(v.xstock));
@@ -3600,7 +3600,7 @@ async function coinVenueRun(seed) {
       switchTab('analysis'); renderAll();
       return [...document.querySelectorAll('#anCoinBar button[data-coins]')].map(b => b.innerText).join();
     });
-    check(an === '' || an === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Picks,CoinDCX,Delta', 'Analysis Coins buttons: ' + an);
+    check(an === '' || an === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta', 'Analysis Coins buttons: ' + an);
     // Phone: no sideways scroll with a broker line showing.
     await page.evaluate(() => { switchTab('signals'); setSigSec('alerts'); setSigCoins('delta'); });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -3685,7 +3685,7 @@ async function marketFilterRun(seed) {
       && /CoinDCX lists none of these xStocks alerts, so 0 alerts/.test(xd.warn), 'xStocks + CoinDCX says why: ' + JSON.stringify(xd));
     await click('#sigEmpty button');
     const xa = await read(), wX = want(x => /^(NVDAX|MRVL)/.test(x[0]));
-    check(xa.coins === '' && xa.n === wX.n && xa.r === wX.r && xa.grey === 'top3,top5,top10,top20,top30,picks,dcx', 'Coins: All, and greyed what keeps no xStocks: ' + JSON.stringify(xa));
+    check(xa.coins === '' && xa.n === wX.n && xa.r === wX.r && xa.grey === 'top3,top5,top10,top20,top30,top50,picks,dcx', 'Coins: All, and greyed what keeps no xStocks: ' + JSON.stringify(xa));
     // BTC day with no BTC candles on the device (Delta unreachable): the empty note says so, not just "no alerts".
     await page.evaluate(() => { const c = mktCache(), keep = c.byDate; window.__keepMkt = keep; c.byDate = {}; mktFailedAt = Date.now(); mktLoadErr = 'Could not load BTC candles (Failed to fetch). Check your connection and try again.'; state.ui.mktFilter = 'bull'; renderSignalsTable(); });
     const bd = await read();
@@ -3940,10 +3940,11 @@ async function demoDeepRun(seed) {
     const all9 = ' 9 56% +$4.00 +$0.44 +0.44R ' + f.avg;
     const wantTop = ['Top 3 BTC, ETH, XRP 5 60% +$3.00 +$0.60 +0.60R ' + f.t3, 'Top 5 BTC, ETH, XRP, BNB, SOL 7 57% +$4.00 +$0.57 +0.57R ' + f.t5,
       'Top 10 + TRX, ZEC, HYPE, DOGE, LINK 8 50% +$3.00 +$0.38 +0.38R ' + f.t10, 'Top 15 + XMR, ADA, NEAR, BCH, XLM' + all9, 'Top 20 + LTC, AVAX, SUI, UNI, BTW' + all9,
-      'Top 30 + HBAR, 1000SHIB, TAO, QNT, AAVE, 1000PEPE, ENA, ONDO, VVV, ASTER' + all9, 'All' + all9];
+      'Top 30 + HBAR, 1000SHIB, TAO, QNT, AAVE, 1000PEPE, ENA, ONDO, VVV, ASTER' + all9,
+      'Top 50 + DOT, WLFI, PENGU, ETC, WLD, INJ, TRUMP, FIL, APT, ARB, OP, STRK, JUP, LDO, DASH, SEI, VIRTUAL, FARTCOIN, 1000BONK, PUMP' + all9, 'All' + all9];
     check(JSON.stringify(top) === JSON.stringify(wantTop), 'Top 3 / 5 / 10 / 15 / 20 / 30 / All by hand: ' + top.join(' | '));
     const faded = await page.$$eval('#sigDemoTop .demo-coins .text-slate-600', ss => ss.map(s => s.innerText).join(','));
-    check(faded === 'TRX,ZEC,HYPE,LINK,XMR,NEAR,BCH,XLM,LTC,AVAX,SUI,UNI,BTW,HBAR,1000SHIB,TAO,QNT,AAVE,1000PEPE,ENA,ONDO,VVV,ASTER', 'coins with no trades here are faded: ' + faded);
+    check(faded === 'TRX,ZEC,HYPE,LINK,XMR,NEAR,BCH,XLM,LTC,AVAX,SUI,UNI,BTW,HBAR,1000SHIB,TAO,QNT,AAVE,1000PEPE,ENA,ONDO,VVV,ASTER,DOT,WLFI,PENGU,ETC,WLD,INJ,TRUMP,FIL,APT,ARB,OP,STRK,JUP,LDO,DASH,SEI,VIRTUAL,FARTCOIN,1000BONK,PUMP', 'coins with no trades here are faded: ' + faded);
     await page.click('#sigDemoTop tr[data-demorow="#top3"]');
     sub = await page.$$eval('#sigDemoTop .demo-sub .demo-tl', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ').trim().split(' ')[0]));
     check(sub.join(',') === '#9,#8,#3,#2,#1', 'Top 3 opens its 5 trades: ' + sub.join(','));
@@ -4643,7 +4644,7 @@ async function anDemoRun(seed) {
     const look = await page.evaluate(() => ({ which: !!document.querySelector('#anWhichPanel[open] #anPeriodBar'), rules: !!document.querySelector('#anRulesPanel[open] #anTgtBar'),
       exits: [...document.querySelectorAll('#anTgtBar button')].map(b => b.innerText).join(), cards: document.querySelectorAll('#anStrip > div').length,
       coins: [...document.querySelectorAll('#anCoinBar button[data-coins]')].map(b => b.innerText).join(), line: document.getElementById('anDemoLine').classList.contains('hidden') }));
-    check(look.which && look.rules && look.exits === 'My exit,1R,1.5R,2R,3R,1%,2%,3%' && look.cards === 8 && look.coins === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Picks,CoinDCX,Delta' && look.line, 'Signals-style panels: ' + JSON.stringify(look));
+    check(look.which && look.rules && look.exits === 'My exit,1R,1.5R,2R,3R,1%,2%,3%' && look.cards === 8 && look.coins === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta' && look.line, 'Signals-style panels: ' + JSON.stringify(look));
     await page.waitForTimeout(300);
     check(reads.length === 0, 'no candles read with My exit: ' + reads.join());
     // Fold a panel: it says in one line what it is set to, and stays folded after a reload.
@@ -8049,8 +8050,8 @@ async function droppedCoinsRun(seed) {
     check(v.copies === 'dc14,tl|QNTUSD|4h|0|1790236800|1790596800@1792036800' && s1.copies === v.copies, 'your QNT trade keeps its alerts as trade copies (STRK has none): ' + JSON.stringify([v.copies, s1.copies]));
     check(v.qntAlert === 'QNTUSD', 'the QNT trade still matches its alert: ' + v.qntAlert);
     check(Array.isArray(v.list) && v.list.length === 30 && v.list.indexOf('AAVE') !== -1 && v.list.indexOf('TSLA') !== -1 && v.list.indexOf('QNT') === -1, 'watchlist read from config.py (22 crypto + gold, silver, 3 xStocks + Bitunix names): ' + JSON.stringify(v.list));
-    // Volume order of the 13 coins (14 Nov): BTC 11051, ETH 7662, SOL 1443, XRP 643, NEAR 536, DOGE 301, ENA 247, WLD 203, UNI 194, SUI 180, ADA 127, LINK 119, AAVE 95.
-    check(v.t10[0] === '10' && /BTC, ETH, SOL, XRP, NEAR, DOGE, ENA, WLD, UNI, SUI/.test(v.t10[1]) && /on both CoinDCX and Delta/.test(v.t10[1]) && !/ADA|LINK|AAVE/.test(v.t10[1].split(':')[1] || ''), 'Top 10 by volume: ' + JSON.stringify(v.t10));
+    // Volume order of the 13 coins (9 Dec): BTC 17280, ETH 9251, SOL 1793, XRP 746, NEAR 392, DOGE 330, ENA 170, SUI 151, UNI 150, ADA 147, LINK 121, WLD 96, AAVE 92.
+    check(v.t10[0] === '10' && /BTC, ETH, SOL, XRP, NEAR, DOGE, ENA, SUI, UNI, ADA/.test(v.t10[1]) && /on both CoinDCX and Delta/.test(v.t10[1]) && !/LINK|WLD|AAVE/.test(v.t10[1].split(':')[1] || ''), 'Top 10 by volume: ' + JSON.stringify(v.t10));
     check(v.t20[0] === '13' && /every coin with alerts here \(13\)/.test(v.t20[1]) && v.t30[0] === '13' && /every coin with alerts here \(13\)/.test(v.t30[1]) && !/not on both/.test(v.t30[1]), 'Top 20 / Top 30 = all 13: ' + JSON.stringify([v.t20, v.t30]));
     check(v.rankOpts === 'cap,vol,alerts' && /BTC, ETH, SOL/.test(v.t3vol), 'Top 3 by volume: ' + JSON.stringify([v.rankOpts, v.t3vol]));
     check(v.cmp.length === 3 && /^Top 10 by volume/.test(v.cmp[0]) && /every coin here on both brokers \(13\)/.test(v.cmp[1]), 'report compare rows: ' + JSON.stringify(v.cmp));
