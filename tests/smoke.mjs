@@ -8370,6 +8370,26 @@ async function multiPickRun() {
       } finally { mktBiasOn = real; mvOfSig = realMv; state.ui.mktFilter = ''; state.ui.mvFilter = ''; }
     });
     check(!d.length, 'on alerts: ' + d.join(' | '));
+    // 2b) Type: two trendline types at once = each on its own added up; the bar shows both on.
+    const ty = await page.evaluate(() => {
+      const bad = [];
+      Object.assign(state.ui, { sigKind: 'trendline', sigTlType: '' }); sigVisible = SIG_PAGE; renderSignalsTable();
+      const n = k => { state.ui.sigTlType = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n(''), kinds = ['support', 'resistance', 'spbr', 'rsbr'], each = kinds.map(n);
+      if (!each.some(x => x > 0)) bad.push('no type has alerts ' + each);
+      const sr = n('support,resistance'); if (sr !== each[0] + each[1]) bad.push('support+resistance ' + sr + ' not ' + (each[0] + each[1]));
+      const tb = n('touch,br'); if (tb !== all) bad.push('touch+br ' + tb + ' not ' + all);
+      if (sigTlKey() !== 'touch,br') bad.push('key ' + sigTlKey());
+      state.ui.sigTlType = 'br,support,junk'; if (sigTlKey() !== 'support,br') bad.push('order ' + sigTlKey());
+      state.ui.sigTlType = ''; setSigTlType('support'); setSigTlType('spbr'); if (sigTlKey() !== 'support,spbr') bad.push('tap two ' + sigTlKey());
+      renderSignalsTable();
+      const on = [...document.querySelectorAll('#sigTlBar button')].filter(b => /amber/.test(b.className)).map(b => b.dataset.tltype).join();
+      if (on !== 'support,spbr') bad.push('bar on ' + on);
+      setSigTlType('support'); setSigTlType('spbr'); if (sigTlKey() !== '') bad.push('untick both ' + sigTlKey());
+      state.ui.sigKind = 'fib'; state.ui.sigTlType = ''; renderSignalsTable();
+      return bad;
+    });
+    check(!ty.length, 'type multi: ' + ty.join(' | '));
     // 3) Compare my picks: only ticked options are tried, every other setting stays, ranked with the same rules.
     const c = await page.evaluate(async () => {
       const bad = [];

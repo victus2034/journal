@@ -4386,7 +4386,7 @@
       const niftyHere = has.nse && !cryptoHere && mkt !== "crypto";
       if (hint && niftyHere && niftyFilter()) hint.innerText += ` · ${niftyDaysTxt()} only`;
       if (hint && sigLvl()) hint.innerText += ` · entered at ${sigLvl()}`;
-      if (hint && sigTlType()) hint.innerText += ` · ${sigTlType().label} only`;
+      if (hint && sigTlKey()) hint.innerText += ` · ${sigTlLabel(sigTlKey())} only`;
 
       // --- signals scoped to the period, matched against trades ---
       let pairs = mktPairs;
@@ -11642,20 +11642,29 @@
       { k: "spbr", label: "SP TL BR", line: 0, side: "short" }, { k: "rsbr", label: "RS TL BR", line: 1, side: "long" },
       // Touches / Breaks (lakky, 2026-11-21): both lines at once - the live bot's "breaks only" in one view.
       { k: "touch", label: "Touches", br: false }, { k: "br", label: "Breaks", br: true }];
-    function sigTlType() { return sigKind() === 'trendline' ? SIG_TL_TYPES.find(x => x.k && x.k === state.ui.sigTlType) || null : null; }
-    function setSigTlType(k) { state.ui.sigTlType = k; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    // Several types can be on at once (lakky, 2026-12-09): stored as a comma list in SIG_TL_TYPES order; an alert
+    // passes when it fits ANY picked type. An old single value is the same thing.
+    const SIG_TL_ORDER = SIG_TL_TYPES.filter(x => x.k).map(x => x.k);
+    function sigTlSel() { return sigKind() === 'trendline' ? selOf(state.ui.sigTlType, SIG_TL_ORDER) : []; }
+    function sigTlKey() { return sigTlSel().join(","); }
+    function sigTlLabel(k) { return String(k || "").split(",").map(x => (SIG_TL_TYPES.find(t => t.k && t.k === x) || {}).label || "").filter(Boolean).join(" + "); }
+    function sigTlPass(sig, k) {
+      const line = sigTlLine(sig), side = sig.side === "short" ? "short" : "long", br = sigIsBreak(sig);
+      return String(k).split(",").some(x => { const t = SIG_TL_TYPES.find(y => y.k && y.k === x); return !!t && (t.br !== undefined ? br === t.br : line === t.line && side === t.side); });
+    }
+    function setSigTlType(k) { state.ui.sigTlType = k ? toggleSel(sigTlKey(), k, SIG_TL_ORDER) : ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
     function renderSigTlBar(kind) {
       const wrap = document.getElementById('sigTlWrap'), bar = document.getElementById('sigTlBar');
       if (!wrap || !bar) return;
       wrap.classList.toggle('hidden', kind !== 'trendline');
-      const cur = sigTlType() ? sigTlType().k : "";
+      const cur = sigTlKey();
       bar.className = 'flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
       bar.title = "Support TL: longs at the lower line. Resistance TL: shorts at the upper line. SP TL BR: shorts on a break of the lower line. RS TL BR: longs on a break of the upper line. Touches / Breaks: both lines together (Breaks = the live bot's breaks only).";
       bar.innerHTML = '';
       SIG_TL_TYPES.forEach(x => {
         const b = document.createElement('button'); b.type = 'button';
         b.dataset.tltype = x.k;
-        b.className = 'px-2 py-1 rounded-md font-semibold ' + (x.k === cur ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.className = 'px-2 py-1 rounded-md font-semibold ' + ((x.k ? hasSel(cur, x.k) : !cur) ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
         b.innerText = x.label;
         b.onclick = () => setSigTlType(x.k);
         bar.appendChild(b);
@@ -11699,9 +11708,8 @@
     }
     function sigLvlPairs(pairs) {
       pairs = sigLvlOnPairs(pairs);
-      const tt = sigTlType();
-      if (tt && tt.br !== undefined) return pairs.filter(pr => pr.signal.kind === "trendline" && sigIsBreak(pr.signal) === tt.br);
-      if (tt) return pairs.filter(pr => pr.signal.kind === "trendline" && sigTlLine(pr.signal) === tt.line && (pr.signal.side === "short" ? "short" : "long") === tt.side);
+      const tt = sigTlKey();
+      if (tt) return pairs.filter(pr => pr.signal.kind === "trendline" && sigTlPass(pr.signal, tt));
       const k = sigLvl();
       if (!k) return pairs;
       return pairs.map(pr => { const s = sigAtLevel(pr.signal, k); return !s ? null : s === pr.signal ? pr : Object.assign({}, pr, { signal: s }); }).filter(Boolean);
@@ -12116,7 +12124,7 @@
     // period is a normal pick.
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlType(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0,
+      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0,
         tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
     }
     const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv", "nifty", "cap"];
@@ -12139,7 +12147,7 @@
         if (assetMode) bits.push(assetOf(assetMode).label + ' only');
         if (coinSet) bits.push(coinSetTxt(coinSet, cm.label));
         if (sigLvl()) bits.push(sigLvl());
-        if (sigTlType()) bits.push(sigTlType().label);
+        if (sigTlKey()) bits.push(sigTlLabel(sigTlKey()));
         if (btcHere !== false && mktFilter()) bits.push(mktDaysTxt());
         if (btcHere !== false && mvFilter()) bits.push(mvHint());
         if (niftyHere && niftyFilter()) bits.push(niftyDaysTxt());
@@ -14583,7 +14591,7 @@
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlType() ? sigTlType().k : "", mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "" }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "" }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -14892,7 +14900,7 @@
           for (let m = (1 << has.length) - 1; m >= 1; m--) { const on = has.filter((k, i) => m & (1 << i)), all = on.length === has.length; out.push({ label: all ? "all four" : on.join(" + "), patch: { sigLvlOff: all ? [] : FIB_LEVEL_KEYS.filter(k => on.indexOf(k) === -1) } }); }
           return out; } },
       { id: "lvl", k: "sigLvl", label: "Level", fib: true, key: c => c.sigLvl, text: c => c.sigLvl || "As entered", why: () => "no level has a what-if here", opts: () => [""].concat(FIB_LEVEL_KEYS).map(k => ({ label: k || "As entered", patch: { sigLvl: k } })) },
-      { id: "type", k: "sigTlType", label: "Type", tl: true, key: c => c.sigTlType, text: c => c.sigTlType ? (SIG_TL_TYPES.find(x => x.k === c.sigTlType) || {}).label : "All", opts: () => SIG_TL_TYPES.map(x => ({ label: x.label, patch: { sigTlType: x.k } })) },
+      { id: "type", k: "sigTlType", label: "Type", tl: true, key: c => c.sigTlType, text: c => c.sigTlType ? sigTlLabel(c.sigTlType) : "All", opts: () => SIG_TL_TYPES.map(x => ({ label: x.label, patch: { sigTlType: x.k } })) },
       // BTC day / BTC move: crypto filters (off with only Indian alerts in view), With / Against trend since v.217.
       { id: "btc", k: "mktFilter", label: "BTC day", crypto: true, key: c => c.mktFilter, text: c => c.mktFilter ? mktFilterLabel(c.mktFilter) : "All days",
         why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other BTC day keeps other alerts here" : "not used: no crypto alerts in this view",
@@ -17593,7 +17601,7 @@
       if (cfg.sigCoins) bits.push((SIG_COIN_MODES.find(x => x.k === cfg.sigCoins) || { label: cfg.sigCoins }).label);
       if (cfg.mktFilter) bits.push(mktFilterLabel(cfg.mktFilter));
       if (cfg.niftyFilter) bits.push("Nifty " + mktFilterLabel(cfg.niftyFilter).toLowerCase());
-      if (cfg.sigTlType) bits.push((SIG_TL_TYPES.find(x => x.k === cfg.sigTlType) || { label: "" }).label);
+      if (cfg.sigTlType) bits.push(sigTlLabel(cfg.sigTlType));
       if (Array.isArray(cfg.sigLvlOff) && cfg.sigLvlOff.length) bits.push(FIB_LEVEL_KEYS.filter(k => cfg.sigLvlOff.indexOf(k) === -1).join("+"));
       if (cfg.sigPeriod && cfg.sigPeriod.mode && cfg.sigPeriod.mode !== "all") bits.push(sigPeriodLabel(cfg.sigPeriod.mode));
       return bits.filter(Boolean).join(" · ");
@@ -20611,7 +20619,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-09.249', pr: 162, title: 'Pick several BTC options; Compare my picks in Best settings', pts: ['BTC day and BTC move now take several options at once (e.g. With BTC + BTC flat, Bullish + Sideways): a day or alert passes if it fits any picked option; old single picks keep working', 'Best settings: new What to test switch. Compare my picks lets you tick the options of any setting (Exit 1R and 1.5R, SL Wick and Body, …); only those mixes are tried and ranked with the same Steady, Max fall and Positive every month rules, every other setting stays'] },
+      { v: '2026-12-09.249', pr: 162, title: 'Pick several BTC options; Compare my picks in Best settings', pts: ['BTC day, BTC move and Trendline Type now take several options at once (e.g. With BTC + BTC flat, Bullish + Sideways, Support TL + SP TL BR): a day or alert passes if it fits any picked option; old single picks keep working', 'Best settings: new What to test switch. Compare my picks lets you tick the options of any setting (Exit 1R and 1.5R, SL Wick and Body, …); only those mixes are tried and ranked with the same Steady, Max fall and Positive every month rules, every other setting stays'] },
       { v: '2026-12-09.248', pr: 161, title: 'Longer periods, safer Best settings, why losses continue', pts: ['Period: 3, 6, 9 and 12 Months after 1 Month, plus a 1-12 months picker', 'Best settings: Max fall (Off / 20-60%, default 50%) and Positive every month: a mix that falls deeper, or loses a month, ranks below every mix that does not. The answer and the top list show the worst fall, longest losing run and months lost, with a ⛔ Dangerous fall badge from 50%', 'New Losing stretch section (and a fold under the best mix): the biggest fall (peak to low, dates, recovery), why losses kept coming (coin, side, type, BTC day, stop, exits, losses on one day) and the chance of a fall again in 1 / 3 / 6 / 12 months'] },
       { v: '2026-12-07.246', pr: 159, title: 'Auto trade settings: simple controls', pts: ['New trades at most now looks like Signals Max trades: Off/On, 1-10 trades, per hour / 4 hours / day', 'Open trades, kill switch, buys a side, close-after days: Off/On + dropdown; leverage and smallest order: dropdown. Changed rows get a dot', 'Saved bot values are the same (0 = off)'] },
       { v: '2026-12-07.245', pr: 157, title: 'Signals: Max trades filter', pts: ['New Max trades row in Which alerts: keep only the first 1-10 alerts (default 5) in any rolling hour, 4 hours or day, as a capped bot would have traded', 'Works on Zone, Fib, Trendline and Auto trade; saved in the 1/2/3 slots; Reset clears it'] },
