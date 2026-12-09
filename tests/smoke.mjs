@@ -8256,7 +8256,7 @@ async function bestSettingsRun() {
       Object.assign(state.ui, { sigCap: 0, sigCapWin: '1d', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
       // Every setting may change here (Channel and Market too), so the search's channel paths are checked; the default
       // (Channel and Market stay) is checked in 4b.
-      state.ui.bsOpt = { v: 2, mode: 'deep', rank: 'steady', off: [] }; save(); renderSignalsTable();
+      state.ui.bsOpt = { v: 2, mode: 'deep', rank: 'steady', off: ['cap'] }; save(); renderSignalsTable();   // Max trades stays here; its own checks are the capped mixes in the fast = exact loop
     });
     const settle = async () => {
       for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) {
@@ -8411,7 +8411,7 @@ async function bestSettingsRun() {
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
         if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
         // Fast == exact on every mix the search scored (up to 300).
-        const cfgs = Object.values(ctx.memo).map(s => s.cfg).slice(0, 300), fresh = bsCtx(bsSnap());
+        const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), [])), fresh = bsCtx(bsSnap());
         fresh.cut = ctx.cut; fresh.cut2 = ctx.cut2; let n = 0;
         for (const c of cfgs) {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
