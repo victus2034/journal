@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-09.251">
+  <meta name="app-version" content="2026-12-09.252">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2515,6 +2515,13 @@
     // Startup: load() already took any alerts left in localStorage by an older
     // build. This fills in the IndexedDB copy, then moves the old copy across.
     function loadSignalsStore() {
+      // Locked (a stranger, nothing of their own): alerts left from an earlier visit are wiped, the page stays empty.
+      if (scannerLocked()) {
+        state.signals = []; signalsLoaded = true;
+        try { localStorage.removeItem(SIG_KEY); } catch (e) {}
+        if (sigIdbOk) { idbDel(SIG_KEY).catch(() => {}); idbDel(SENT_KEY).catch(() => {}); }
+        return Promise.resolve();
+      }
       const legacy = (() => { try { return localStorage.getItem(SIG_KEY); } catch (e) { return null; } })();
       const startRef = state.signals;
       const done = () => { signalsLoaded = true; };
@@ -20631,6 +20638,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-09.252', pr: 164, title: 'Locked page is blank', pts: ['A stranger\'s page wipes any alerts left from an earlier visit and shows only the empty structure'] },
       { v: '2026-12-09.251', pr: 162, title: 'Pick several BTC options; Compare my picks in Best settings', pts: ['BTC day, BTC move and Trendline Type now take several options at once (e.g. With BTC + BTC flat, Bullish + Sideways, Support TL + SP TL BR): a day or alert passes if it fits any picked option; old single picks keep working', 'Best settings: new What to test switch. Compare my picks lets you tick the options of any setting (Exit 1R and 1.5R, SL Wick and Body, …); only those mixes are tried and ranked with the same Steady, Max fall and Positive every month rules, every other setting stays'] },
       { v: '2026-12-09.250', pr: 163, title: 'Private until you connect', pts: ['A stranger opening the public page no longer loads the scanner\'s alerts, bot rules or results; Signals says Locked', 'Unlocks with GitHub sync or your first trade on the device'] },
       { v: '2026-12-09.249', pr: 160, title: 'Best settings: Max trades', pts: ['Best settings can now try Max trades (N trades per hour / 4 hours / day), the same row and rule as Signals', 'It shows in What the search may change (stays by default; tap to let it change) and Use puts it on the tab'] },
