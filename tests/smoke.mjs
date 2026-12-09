@@ -72,6 +72,32 @@ const base = 'http://127.0.0.1:' + server.address().port + '/';
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const failures = [];
+// Every test context counts as the owner's device (the page keeps scanner data from strangers, see lockedRun).
+const newCtxRaw = browser.newContext.bind(browser);
+browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; }); return c; };
+
+// A stranger (no sync token, no trades) must load nothing of the scanner and see Signals locked.
+async function lockedRun() {
+  const ctx = await newCtxRaw({ viewport: { width: 1366, height: 900 } });
+  let scanner = 0;
+  await ctx.route(url => !url.href.startsWith(base), r => { if (/githubusercontent|api\.github/.test(r.request().url())) scanner++; r.abort(); });
+  const page = await ctx.newPage();
+  const errs = [];
+  await page.goto(base, { waitUntil: 'load' });
+  await page.waitForTimeout(500);
+  const got = await page.evaluate(async () => {
+    switchTab('signals'); await autoRefreshAlerts(true); openScannerImport();
+    return { locked: scannerLocked(), sigs: state.signals.length, note: !document.getElementById('sigLockedNote').classList.contains('hidden') };
+  });
+  await page.waitForTimeout(500);
+  if (scanner) errs.push('stranger fetched scanner data ' + scanner + ' times');
+  if (!got.locked || got.sigs || !got.note) errs.push('stranger not locked: ' + JSON.stringify(got));
+  const open = await page.evaluate(() => { state.sync = { token: 'x', repo: 'a/b', branch: 'main', auto: false }; return scannerLocked(); });
+  if (open) errs.push('sync token does not unlock');
+  console.log(errs.length ? 'FAIL stranger sees nothing until sync or a trade' : 'ok   stranger sees nothing until sync or a trade (locked, 0 scanner reads)');
+  errs.forEach(e => console.log('     ' + e)); if (errs.length) failures.push('locked');
+  await ctx.close();
+}
 
 async function run(label, viewport, seed, filler = 0) {
   const ctx = await browser.newContext({ viewport });
@@ -10251,6 +10277,7 @@ await walletMainRun(data);
 await pushRun(data);
 await backupRestoreRun(data);
 await iphoneRun(data);
+await lockedRun();
 
 await browser.close();
 server.close();
