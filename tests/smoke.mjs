@@ -8260,7 +8260,7 @@ async function fallRun() {
       const dstr = n => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
       const g = (side, sym) => ({ symbol: sym, side, kind: 'trendline', date: '', time: '10:00', channel: 'crypto_1d', key: 'k' });
       for (let i = 0; i < 12; i++) rows.push({ d: dstr(day++), r: 1, g: g('long', 'BTCUSDT'), ex: '+1R', coin: 'BTC' });
-      for (let i = 0; i < 20; i++) rows.push({ d: dstr(day++), r: -1, g: g('short', 'ETHUSDT'), ex: 'SL', coin: 'ETH' });
+      for (let i = 0; i < 20; i++) rows.push({ d: dstr(day++), r: -1, g: i < 15 ? g('short', 'ETHUSDT') : g('long', 'BTCUSDT'), ex: 'SL', coin: i < 15 ? 'ETH' : 'BTC' });
       for (let i = 0; i < 30; i++) rows.push({ d: dstr(day++), r: 1, g: g('long', 'BTCUSDT'), ex: '+1R', coin: 'BTC' });
       rows.forEach(x => { x.g.date = x.d; });
       const a = fallAnalyse(rows, 0.1);
