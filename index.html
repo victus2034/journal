@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-09.255">
+  <meta name="app-version" content="2026-12-09.256">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -15945,7 +15945,42 @@
       // Chance of it again: whole calendar days of the history drawn with replacement, run forward at the same risk.
       const odds = fallOdds(rows, f, best.dd * 100);
       const mo = bsMonths(rows.map(x => x.d), rows.map(x => x.r));
-      return { n, f, dd: best.dd * 100, peakDate: best.pk >= 0 ? rows[best.pk].d : rows[0].d, lowDate: rows[best.lo].d, recDate: rec >= 0 ? rows[rec].d : null, inS: sS, out: oS, maxRun, minN, reasons: cand.slice(0, 5), coins: perDim.coin, worstDay: worstDay ? { d: worstDay[0], n: worstDay[1].n, tot: worstDay[1].tot } : null, odds, months: mo, first: rows[0].d, last: rows[n - 1].d };
+      const regime = fallRegime(inS, rows.slice(best.lo + 1));
+      return { n, f, regime, dd: best.dd * 100, peakDate: best.pk >= 0 ? rows[best.pk].d : rows[0].d, lowDate: rows[best.lo].d, recDate: rec >= 0 ? rows[rec].d : null, inS: sS, out: oS, maxRun, minN, reasons: cand.slice(0, 5), coins: perDim.coin, worstDay: worstDay ? { d: worstDay[0], n: worstDay[1].n, tot: worstDay[1].tot } : null, odds, months: mo, first: rows[0].d, last: rows[n - 1].d };
+    }
+    // Bad phase vs good phase (lakky, 2026-12-09: "why it goes in loss at the start and later positive - bullish or bearish market or
+    // something else"). Bad = the fall (peak to low), good = every trade after the low. Same splits as the reasons above, BTC day included.
+    function fallRegime(bad, good) {
+      if (bad.length < 5 || good.length < 5) return null;
+      const st = l => { const t = sum(l.map(x => x.r)); return { n: l.length, avg: t / l.length, win: l.filter(x => x.r > 0).length / l.length * 100 }; };
+      const moves = [], mix = [];
+      fallDims().forEach(d => {
+        const gb = fallGroup(bad, d.fn), gg = fallGroup(good, d.fn), labels = new Set([...gb.keys(), ...gg.keys()]);
+        labels.delete(null); labels.delete(undefined); labels.delete("Not stated");
+        if (d.k === "btc" || d.k === "side") { const L = [...labels].filter(x => gb.has(x) || gg.has(x)).sort(); if (L.length > 1) mix.push({ dim: d.label, k: d.k, items: L.map(label => { const b = gb.get(label), g = gg.get(label); return { label, pb: b ? b.n / bad.length * 100 : 0, pg: g ? g.n / good.length * 100 : 0, ab: b && b.n >= 3 ? b.tot / b.n : null, ag: g && g.n >= 3 ? g.tot / g.n : null, nb: b ? b.n : 0, ng: g ? g.n : 0 }; }) }); }
+        labels.forEach(label => {
+          const b = gb.get(label), g = gg.get(label); if (!b || !g || b.n < 3 || g.n < 3) return;
+          const ab = b.tot / b.n, ag = g.tot / g.n, diff = ag - ab;
+          if (Math.abs(diff) >= 0.25) moves.push({ dim: d.label, label, nb: b.n, ab, ng: g.n, ag, diff, flip: ab * ag < 0 && Math.abs(ab) >= 0.1 && Math.abs(ag) >= 0.1, rank: Math.abs(diff) * Math.sqrt(Math.min(b.n, g.n)) });
+        });
+      });
+      moves.sort((x, y) => y.rank - x.rank);
+      return { bad: st(bad), good: st(good), moves: moves.slice(0, 6), mix };
+    }
+    function fallRegimeHtml(g, id) {
+      if (!g) return '';
+      const row = (lab, x) => '<tr class="border-t border-terminal-border"><td class="py-1 pr-2">' + lab + '</td><td class="text-right">' + x.n + '</td><td class="text-right">' + x.win.toFixed(0) + '%</td><td class="text-right ' + bsTone(x.avg) + '">' + rfmt(x.avg) + '</td></tr>';
+      let h = '<div id="' + id + 'Regime" class="mt-3"><div class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1">Why good periods and bad periods</div>'
+        + '<div class="overflow-x-auto"><table class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2"></th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Avg R</th></tr></thead><tbody>' + row('Bad phase (the fall)', g.bad) + row('Good phase (after the low)', g.good) + '</tbody></table></div>';
+      g.mix.forEach(m => {
+        h += '<div class="text-[11px] mt-2 text-slate-300"><b>' + esc(m.dim) + ':</b> ' + m.items.map(x => '<span class="whitespace-nowrap">' + esc(x.label) + ' <span class="text-slate-400">' + x.pb.toFixed(0) + '% → ' + x.pg.toFixed(0) + '% of trades</span>'
+          + (x.ab != null && x.ag != null ? ' <span class="' + bsTone(x.ab) + '">' + rfmt(x.ab) + '</span>→<span class="' + bsTone(x.ag) + '">' + rfmt(x.ag) + '</span>' : '') + '</span>').join(' · ') + '</div>';
+      });
+      if (g.moves.length) h += '<ul id="' + id + 'Moves" style="list-style:disc;padding-left:1.25rem" class="text-[12px] text-slate-200 space-y-1 mt-2">' + g.moves.map(x => '<li><b>' + esc(x.dim) + ': ' + esc(x.label) + '</b> ' + rfmt(x.ab) + ' a trade (' + x.nb + ') → ' + rfmt(x.ag) + ' (' + x.ng + ')' + (x.flip ? ' <span class="text-amber-300">flipped</span>' : '') + '</li>').join('') + '</ul>';
+      else h += '<p class="text-[11px] text-slate-400 mt-1">No coin, side, type, stop width or BTC day changed by 0.25R a trade or more between the phases: the turn looks like plain variance, not one cause.</p>';
+      const flips = g.moves.filter(x => x.flip).length;
+      if (flips) h += '<p class="text-[11px] text-amber-300 mt-1">' + flips + ' group' + (flips === 1 ? '' : 's') + ' flipped between losing and winning: what worked changed with the market, so the edge depends on conditions, not only the rules.</p>';
+      return h + '</div>';
     }
     function fallOdds(rows, f, obs) {
       const t0 = Date.parse(rows[0].d + "T00:00:00Z"), t1 = Date.parse(rows[rows.length - 1].d + "T00:00:00Z");
@@ -15987,6 +16022,7 @@
         + a.reasons.map(x => '<li><b>' + esc(x.dim) + ': ' + esc(x.label) + '</b> lost <b class="text-rose-300">' + rfmt(x.tot) + '</b> in ' + x.n + ' trades (' + x.win.toFixed(0) + '% won, ' + rfmt(x.sAvg) + ' a trade)' + (x.oAvg != null ? '; outside the fall it makes ' + rfmt(x.oAvg) + ' a trade (' + x.oN + ')' : '; it has no real history outside the fall') + '.</li>').join('') + '</ul>';
       if (!a.reasons.length) h += '<p class="text-[11px] text-slate-400 mt-1">No single coin, side, type or BTC day explains it: the losses were spread across the trades (a plain bad stretch).</p>';
       h += '</div>';
+      h += fallRegimeHtml(a.regime, id);
       const o = a.odds;
       if (o) {
         h += '<div class="mt-3"><div class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1">Chance it happens again</div><div class="overflow-x-auto"><table id="' + id + 'Odds" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">In the next</th><th class="text-right">fall ≥ ' + o.th[0] + '%</th><th class="text-right">fall ≥ ' + o.th[1] + '%</th><th class="text-right">fall ≥ ' + o.th[2].toFixed(0) + '% (this one)</th></tr></thead><tbody>'
@@ -20735,6 +20771,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-09.256', pr: 168, title: 'Why good and bad periods', pts: ['Losing stretch now compares the bad phase (the fall) with the good phase after it: trades, win %, avg R, BTC day and side mix, and the coins, types and stop widths that changed most', 'Says when a group flipped from losing to winning, or when nothing changed and it was plain variance'] },
       { v: '2026-12-09.255', pr: 167, title: 'Top 30 coins re-ranked, Top 50 added, 5 coins dropped', pts: ['Coins filter and Results by coin have a Top 50 (market cap ranks 31-50 are approximate)', 'Top 10 / 20 / 30 now use CoinDCX 30-day volume from 9 Dec (was 14 Nov)', 'FET, ICP, CRV, AERO and ATOM are off the scanner, so their alerts leave Signals'] },
       { v: '2026-12-09.254', pr: 166, title: 'Signals: One trade per coin', pts: ['New One trade per coin row in Which alerts (Off / On): a coin with an open trade takes no new alert, the Auto trade tab\'s rule', 'Works with Max trades in one pass, in the backtest, Demo, Estimator and Best settings (tried Off / On, stays by default); saved in 1/2/3, Reset clears it'] },
       { v: '2026-12-09.253', pr: 165, title: 'Cleaner Signals tab', pts: ['Filters show only what you changed (plus Period and Exit at); All filters shows the rest', 'Top numbers: Total R, Average R, Win rate, Max drawdown, Worst week and month first, the rest smaller', 'Long notes show two lines (tap for all); section tabs grouped Look / Money / Improve / Dig deeper'] },
