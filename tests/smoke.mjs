@@ -8762,7 +8762,7 @@ async function bestSettingsRun() {
         const put = async cfg => { BS_KEYS.filter(k => k !== 'bsPhase').forEach(k => { if (cfg[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(cfg[k])); }); sigFixCoins = true; renderSignalsTable(); await wait(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); };
         const sm = l => l.reduce((t, x) => t + x.o.r, 0), near = (a, b) => Math.abs(a - b) < 1e-6;
         try {
-          Object.assign(state.ui, { sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
+          Object.assign(state.ui, { sigCap: 0, sigCapWin: '1d', sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
           state.ui.bsOpt = { v: 2, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap'] };
           sigFixCoins = true; save(); renderSignalsTable(); await wait();
           const cur0 = bsSnap();
