@@ -8253,7 +8253,7 @@ async function bestSettingsRun() {
       state.ui.sigMkt = 'all';
       state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
       await autoRefreshAlerts(true); switchTab('signals');
-      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
+      Object.assign(state.ui, { sigCap: 0, sigCapWin: '1d', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
       // Every setting may change here (Channel and Market too), so the search's channel paths are checked; the default
       // (Channel and Market stay) is checked in 4b.
       state.ui.bsOpt = { v: 2, mode: 'deep', rank: 'steady', off: [] }; save(); renderSignalsTable();
@@ -8338,7 +8338,7 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,btcmv', 'a row for every setting a fib tab has: ' + out.ids);
       check(out.rows === 15 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
@@ -8554,13 +8554,13 @@ async function bestSettingsRun() {
         delete state.ui.bsOpt; BS.count = null; save();
         return out;
       });
-      check(modes.keep0 === 'chan=ChannelAll channels🔒 Stays | mkt=MarketAll🔒 Stays' && /🔒 Stays as now:\s*Channel All channels · Market All\s*↻ May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
+      check(modes.keep0 === 'chan=ChannelAll channels🔒 Stays | mkt=MarketAll🔒 Stays | cap=Max tradesOff🔒 Stays' && /🔒 Stays as now:\s*Channel All channels · Market All · Max trades Off\s*↻ May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
         && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
-        && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type'], v: 2 }) && modes.mig2 === '[]' && modes.keepTl === 'chan,mkt,type',
+        && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type'], v: 2 }) && modes.mig2 === '[]' && modes.keepTl === 'chan,mkt,type,cap',
         'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
       check(/^🔒 Stayed as you have it: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · BTC move .+$/.test(modes.kept) && /may change · stays: SL, Early entry, Move SL, Partial, Channel, Assets, Coins, Level, BTC move$/.test(modes.optLine),
         'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
-      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.off1 === 'chan,mkt,type,part' && modes.off2 === 'chan,mkt,type' && modes.offRules === 'type,chan,mkt,asset,coins,lvls,lvl,btc,btcmv' && modes.offBack === 'type' && modes.offRules2 === 'type,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 8/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,btcmv' && modes.off1 === 'chan,mkt,type,cap,part' && modes.off2 === 'chan,mkt,type,cap' && modes.offRules === 'type,chan,mkt,asset,coins,lvls,lvl,btc,cap,btcmv' && modes.offBack === 'type' && modes.offRules2 === 'type,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 9/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
       check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
       check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
       check(isFinite(modes.steady.byHand) && Math.abs(modes.steady.got - modes.steady.byHand) < 1e-9 && Math.abs(modes.steady.trGot - modes.steady.trByHand) < 1e-9 && modes.steady.cut2 && modes.steady.tot <= modes.steady.totOfTot + 1e-9, 'Every mix on Steady = the steadiest mix by hand, on all alerts and in the fair test (older 60% only): ' + JSON.stringify(modes.steady));
