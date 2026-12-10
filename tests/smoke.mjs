@@ -7187,7 +7187,8 @@ async function badInputRun(seed) {
 async function sigBreakdownRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
-  const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, timezoneId: 'Asia/Kolkata' });
+  // 1920px: from 1440px the left sidebar takes 224px, so 1920 gives the room 1600 had before v.260.
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1000 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
@@ -7229,7 +7230,7 @@ async function sigBreakdownRun(seed) {
     await open(sigs);
     await page.waitForTimeout(150);
     let v = await look();
-    check(v.cols === 3, 'three columns at 1600px: ' + v.cols);
+    check(v.cols === 3, 'three columns at 1920px: ' + v.cols);
     // The mark legend shows once in Edge & breakdowns: under Best and worst setups it used to show twice in a row.
     const leg = await page.evaluate(() => ({ n: [...document.querySelectorAll('[data-sigsec="edge"] .luck-legend')].filter(e => e.getClientRects().length).length, rows: document.querySelectorAll('#sigSetups tr').length, setups: document.getElementById('sigSetups').innerText }));
     check(leg.n === 1 && leg.rows > 0 && !/holds up · /.test(leg.setups), 'luck legend once in Edge & breakdowns: ' + JSON.stringify({ n: leg.n, rows: leg.rows }));
