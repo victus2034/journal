@@ -15,7 +15,7 @@ import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const gz = f => zlib.gunzipSync(fs.readFileSync(f)).toString('utf8');
 
-export async function openSnapshot({ data, nse, config }) {
+export async function openSnapshot({ data, nse, config, from }) {
   const meta = JSON.parse(fs.readFileSync(path.join(data, 'meta.json'), 'utf8'));
   const stateFiles = {};
   fs.readdirSync(path.join(data, 'state')).forEach(f => { stateFiles[f.replace(/\.gz$/, '')] = gz(path.join(data, 'state', f)); });
@@ -77,6 +77,15 @@ export async function openSnapshot({ data, nse, config }) {
     state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
     await autoRefreshAlerts(true); switchTab('signals');
   });
+  // from (YYYY-MM-DD, before 1 Jun 2026): also the 1 Jan 2025 history, as Load scanner alerts with that range does.
+  if (from) await page.evaluate(async from => {
+    const keys = ['fin', 'pen', 'ft', 'ftr', 'flv', 'zr4h', 'zrHtf', 'zrHtfRes', 'zrMeta', 'ftrRec', 'ftrRes', 'ftrMeta', 'ftr25Rec', 'ftr25Res', 'c4'];
+    const name = { fin: 'finalized', pen: 'pending', ft: 'fibtl', ftr: 'fibtlRes', flv: 'fibLv', c4: 'cryptoLive4h' };
+    const got = {};
+    await Promise.all(keys.map(async k => { try { const r = await fetch(SCANNER_BASE + SCANNER_FILES[name[k] || k]); got[k] = r.ok ? await r.text() : ''; } catch (e) { got[k] = ''; } }));
+    const plan = buildScannerPlan(got, from, r => !/^NSE$/i.test(r.market), true, false);
+    applyScannerPlan(plan); save(); renderAll();
+  }, from);
   const busy = () => page.evaluate(() => tgtBusy || slcBusy || tgtQ.length > 0 || slcQ.length > 0 || (typeof nseBusy !== 'undefined' && nseBusy) || mktLoading || mvLoading || demoLiveBusy);
   // Until the tab's own reads settle and a redraw asks for nothing more.
   const settle = async () => {

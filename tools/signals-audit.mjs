@@ -20,7 +20,7 @@ const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? proc
 const OUT = arg('out');
 const combos = JSON.parse(fs.readFileSync(arg('combos'), 'utf8'));
 const only = arg('only');
-const { page, errs, busy, reads, close } = await openSnapshot({ data: arg('data'), nse: arg('nse'), config: arg('config') });
+const { page, errs, busy, reads, close } = await openSnapshot({ data: arg('data'), nse: arg('nse'), config: arg('config'), from: arg('from') });
 const out = fs.existsSync(OUT) && arg('resume') ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
 let done = 0;
 for (const c of combos) {
@@ -32,7 +32,7 @@ for (const c of combos) {
     Object.assign(u, {
       sigKind: c.kind, sigChan: c.chan || '', sigMkt: 'all', sigMarket: c.market || '', sigAsset: c.asset || '', sigCoins: c.coins || '', sigCoinRank: c.coinRank || 'cap', sigCoinPicks: c.picks || ['BTC', 'ETH', 'SOL'],
       sigPeriod: c.period ? { mode: c.period, from: '', to: '' } : { mode: 'custom', from: c.from || '2000-01-01', to: c.to || '2099-12-31' }, sigDay: '',
-      mktFilter: c.btc || '', mvFilter: c.mv || '', sigSkipTiny: !!c.skipTiny,
+      mktFilter: c.btc || '', mvFilter: c.mv || '', mktTf: c.btcTf || '1d', sigCap: c.cap || 0, sigCapWin: c.capWin || '1d', sigOne: !!c.one, sigSkipTiny: !!c.skipTiny,
       sigTgt: c.tgt || '', sigHold: c.hold || 'tp', sigNoFee: !!c.nofee, sigLvl: c.lvl || '', sigLvlOff: c.lvlOff || [], sigTlType: c.tl || '', sigSec: 'edge', sigEarly: c.early || 0
     });
     u.sigSl = Object.assign({ mode: '', gap: 0.75, pct: 1 }, c.sl || {});
