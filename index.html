@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-09.256">
+  <meta name="app-version" content="2026-12-09.257">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -11826,7 +11826,7 @@
     const SIG_CAP_AT = "4 Dec 2026 (31-50 approx.)";
     // Top 10 / 20 / 30 (lakky, 2026-11-14: "backtest with top 10-20-30 volume cryptos"): always by trading
     // volume, the 30-day average on CoinDCX USDT futures, and only coins both CoinDCX and Delta list
-    // (same day: "make sure top30 cryptos are available in coindcx and delta"; coinOnBoth). The numbers are
+    // (same day: "make sure top30 cryptos are available in coindcx and delta"; coinOnDcx). The numbers are
     // the market's top 30 on both brokers on 14 Nov (the scanner's research/top30_brokers.py, part top30,
     // research/out/top30). Only coins with alerts in view count: the scanner watches 22 of that top 30 (the
     // other 8 are pump/dump charts or have no Bitunix candles), so Top 30 is those 22 (the row says so).
@@ -12060,8 +12060,9 @@
     function sigCoinCounts(pairs) { const n = {}; pairs.forEach(pr => { const c = coinOf(pr.signal); if (c) n[c] = (n[c] || 0) + 1; }); return n; }
     // vol: by 30-day trading volume, the coins with alerts in view only (unknown volume last, by alerts).
     // Listed on both brokers' futures (the lists the Demo account's real orders use).
-    function coinOnBoth(c) { const g = { symbol: c + "USD" }; return onVenue(g, "coindcx") && onVenue(g, "delta"); }
-    function sigVolOrder(counts) { return Object.keys(counts).filter(coinOnBoth).sort((a, b) => (SIG_VOL30[b] || 0) - (SIG_VOL30[a] || 0) || counts[b] - counts[a] || a.localeCompare(b)); }
+    // CoinDCX only (lakky, 2026-12-10: Delta has an API issue, "remove delta coins for now"): a coin counts when CoinDCX lists it.
+    function coinOnDcx(c) { return onVenue({ symbol: c + "USD" }, "coindcx"); }
+    function sigVolOrder(counts) { return Object.keys(counts).filter(coinOnDcx).sort((a, b) => (SIG_VOL30[b] || 0) - (SIG_VOL30[a] || 0) || counts[b] - counts[a] || a.localeCompare(b)); }
     function sigTopCoins(n, counts, rank) {
       const rk = rank || sigCoinRank();
       if (rk === "alerts") return Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b)).slice(0, n);
@@ -12146,11 +12147,11 @@
         h += '<select id="' + C.id + 'CoinRank" onchange="' + C.fn.rank + '(this.value)" class="bg-[#070A11] border border-terminal-border px-1.5 py-1 rounded text-slate-200 text-[11px] font-mono"><option value="cap"' + (rk === 'cap' ? ' selected' : '') + '>by market cap</option><option value="vol"' + (rk === 'vol' ? ' selected' : '') + '>by volume</option><option value="alerts"' + (rk === 'alerts' ? ' selected' : '') + '>by most ' + C.what + '</option></select>'
           + '<span id="' + C.id + 'CoinList" class="text-[11px] text-slate-400 font-mono">' + (state.ui.coinNames ? esc((set || []).join(', ')) : (set || []).length + ' coin' + ((set || []).length === 1 ? '' : 's')) + '</span>' + coinNamesBtn();
       } else if (mode && mode.vol) {
-        // Top 10 / 20 / 30: by 30-day volume, coins on both CoinDCX and Delta. A list longer than those coins
+        // Top 10 / 20 / 30: by 30-day volume, coins on CoinDCX. A list longer than those coins
         // is every one of them, said plainly, and a coin here that one broker does not list is named.
-        const both = coins.filter(coinOnBoth), off = coins.filter(c => !coinOnBoth(c)), all = both.length <= mode.n;
-        h += '<span id="' + C.id + 'CoinVol" class="text-[11px] text-slate-400 font-mono">by 30-day volume (' + SIG_VOL_AT + '), on both CoinDCX and Delta · ' + (set || []).length + ' coin' + ((set || []).length === 1 ? '' : 's') + (all ? ' <span class="text-amber-300">= every coin with ' + C.what + ' here (' + both.length + ')</span>' : '') + (state.ui.coinNames ? ': ' + esc((set || []).join(', ')) : '')
-          + (state.ui.coinNames && off.length ? ' · <span class="text-amber-300">not on both: ' + esc(off.join(', ')) + '</span>' : off.length ? ' · <span class="text-amber-300">' + off.length + ' not on both</span>' : '') + '</span>' + coinNamesBtn();
+        const both = coins.filter(coinOnDcx), off = coins.filter(c => !coinOnDcx(c)), all = both.length <= mode.n;
+        h += '<span id="' + C.id + 'CoinVol" class="text-[11px] text-slate-400 font-mono">by 30-day volume (' + SIG_VOL_AT + '), on CoinDCX · ' + (set || []).length + ' coin' + ((set || []).length === 1 ? '' : 's') + (all ? ' <span class="text-amber-300">= every coin with ' + C.what + ' here (' + both.length + ')</span>' : '') + (state.ui.coinNames ? ': ' + esc((set || []).join(', ')) : '')
+          + (state.ui.coinNames && off.length ? ' · <span class="text-amber-300">not on CoinDCX: ' + esc(off.join(', ')) + '</span>' : off.length ? ' · <span class="text-amber-300">' + off.length + ' not on both</span>' : '') + '</span>' + coinNamesBtn();
       } else if (cur === 'picks') {
         const picks = C.picks(), list = coins.concat(picks.filter(c => coins.indexOf(c) === -1));
         h += '<div id="' + C.id + 'CoinPicks" class="coin-picks flex flex-wrap items-center gap-1">' + list.map(c => '<button type="button" data-coin="' + esc(c) + '" onclick="' + C.fn.pick + '(\'' + esc(c) + '\')" class="sig-coin' + (picks.indexOf(c) !== -1 ? ' on' : '') + '">' + esc(c) + '<span class="cnt">' + (counts[c] || 0) + '</span></button>').join('') + '</div>';
@@ -12883,7 +12884,7 @@
       if (!nn.length) return '';
       const graded = sigGraded(all), counts = sigCoinCounts(all), gradedNn = sigGraded(nn);
       const t3 = sigTopCoins(3, counts), t5 = sigTopCoins(5, counts), picks = sigCoinPicks(), cur = sigCoinMode(), asset = sigAssetMode();
-      const t10 = sigTopCoins(10, counts, 'vol'), t20 = sigTopCoins(20, counts, 'vol'), t30 = sigTopCoins(30, counts, 'vol'), nCoins = Object.keys(counts).filter(coinOnBoth).length;
+      const t10 = sigTopCoins(10, counts, 'vol'), t20 = sigTopCoins(20, counts, 'vol'), t30 = sigTopCoins(30, counts, 'vol'), nCoins = Object.keys(counts).filter(coinOnDcx).length;
       const inS = set => c => set.indexOf(c) !== -1, notS = set => c => set.indexOf(c) === -1;
       const cut = luckCut(pre);
       const grp = (label, sub, keep, k) => {
@@ -12892,7 +12893,7 @@
       };
       const rk = sigCoinRank() === 'alerts' ? 'most alerts' : sigCoinRank() === 'vol' ? 'volume' : 'market cap';
       const groups = !all.length ? [] : [grp('All crypto', Object.keys(counts).length + ' coins', () => true, ''), grp('Top 3', t3.join(', '), inS(t3), 'top3'), grp('Top 5', t5.join(', '), inS(t5), 'top5'),
-        grp('Top 10 by volume', t10.join(', '), inS(t10), 'top10'), grp('Top 20 by volume', t20.length >= nCoins ? 'every coin here on both brokers (' + nCoins + ')' : t20.join(', '), inS(t20), 'top20'), grp('Top 30 by volume', t30.length >= nCoins ? 'every coin here on both brokers (' + nCoins + ')' : t30.join(', '), inS(t30), 'top30'),
+        grp('Top 10 by volume', t10.join(', '), inS(t10), 'top10'), grp('Top 20 by volume', t20.length >= nCoins ? 'every coin here on CoinDCX (' + nCoins + ')' : t20.join(', '), inS(t20), 'top20'), grp('Top 30 by volume', t30.length >= nCoins ? 'every coin here on CoinDCX (' + nCoins + ')' : t30.join(', '), inS(t30), 'top30'),
         grp('Other coins', 'not in the top 5', notS(t5), null)];
       if (all.length && picks.length) groups.push(grp('Your picks', picks.join(', '), inS(picks), 'picks'));
       // Crypto against xStocks, and what each broker lists (lakky, 2026-11-13), over every alert in view.
@@ -12928,7 +12929,7 @@
         if (!g) return '<span class="text-slate-500">' + esc(la) + ' vs ' + esc(lb) + ': too few alerts on one side to compare</span>';
         return '<span id="sigMktGap"><b class="text-slate-200">' + esc(la) + '</b> <span class="' + tone(g.a.avg) + '">' + rfmt(g.a.avg) + '</span> vs <span class="' + tone(g.b.avg) + '">' + rfmt(g.b.avg) + '</span> a trade for ' + esc(lb) + ' (' + g.a.n + ' vs ' + g.b.n + ') · gap ' + rfmt(g.gap) + ' · <span class="' + w.c + '">' + w.w + '</span></span>';
       };
-      return '<div id="sigCoinCmp" class="mb-3"><div class="flex flex-wrap items-baseline justify-between gap-2 mb-1"><span class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Top coins vs all crypto</span><span class="text-[10px] text-slate-500">Top 3 / 5 by ' + rk + ', Top 10 / 20 / 30 by 30-day volume on both CoinDCX and Delta · same filters, before the Coins filter</span></div>'
+      return '<div id="sigCoinCmp" class="mb-3"><div class="flex flex-wrap items-baseline justify-between gap-2 mb-1"><span class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Top coins vs all crypto</span><span class="text-[10px] text-slate-500">Top 3 / 5 by ' + rk + ', Top 10 / 20 / 30 by 30-day volume on CoinDCX · same filters, before the Coins filter</span></div>'
         + '<div class="overflow-x-auto"><table class="sig-cmp w-full text-left mono-num"><thead class="text-slate-500 text-[10px] uppercase"><tr><th>Coins</th><th class="text-right">Alerts</th><th class="text-right">Graded</th><th class="text-right">Win %</th><th class="text-right">Avg R</th><th class="text-right" title="Where the true average most likely sits">95% range</th><th class="text-right">Total R</th><th class="text-right">PF</th><th class="text-right">Max DD</th><th class="text-right" title="Most losses in a row">Loss run</th></tr></thead><tbody>'
         + groups.map(g => row(g, g.k != null && g.k === cur && (g.k || asset !== 'xstock'))).join('')
         + (markets.length ? '<tr class="grp"><td colspan="10">Markets and brokers</td></tr>' + markets.map(g => row(g, g.k != null && (asset ? g.k === asset && !cur : g.k === cur))).join('') : '')
@@ -13755,7 +13756,7 @@
           prev = cs;
           return row('Top ' + n, demoStat(ts), '#top' + n, ' <span class="demo-coins text-slate-500">' + list + '</span>', ts);
         }).join('');
-        const rkTxt = rank === 'alerts' ? 'most alerts' : (rank === 'vol' ? '30-day volume' : 'market cap · ' + SIG_CAP_AT) + ' · on both CoinDCX and Delta';
+        const rkTxt = rank === 'alerts' ? 'most alerts' : (rank === 'vol' ? '30-day volume' : 'market cap · ' + SIG_CAP_AT) + ' · on CoinDCX';
         const cmp = Object.keys(counts).length ? '<div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Top coins vs all · by ' + rkTxt + '</div><div class="mb-3">' + table('sigDemoTop', 'Coins',
           tops + row('All', demoStat(T), '')) + '</div>' : '';
         // Every coin: folded until tapped.
@@ -20771,6 +20772,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-09.257', pr: 169, title: 'Top lists count CoinDCX coins only', pts: ['Top 10 / 20 / 30 / 50 no longer need a Delta listing (Delta API issue)', 'Scanner now crypto only: xStocks, gold and silver are gone, DOT, FIL, JUP added'] },
       { v: '2026-12-09.256', pr: 168, title: 'Why good and bad periods', pts: ['Losing stretch now compares the bad phase (the fall) with the good phase after it: trades, win %, avg R, BTC day and side mix, and the coins, types and stop widths that changed most', 'Says when a group flipped from losing to winning, or when nothing changed and it was plain variance'] },
       { v: '2026-12-09.255', pr: 167, title: 'Top 30 coins re-ranked, Top 50 added, 5 coins dropped', pts: ['Coins filter and Results by coin have a Top 50 (market cap ranks 31-50 are approximate)', 'Top 10 / 20 / 30 now use CoinDCX 30-day volume from 9 Dec (was 14 Nov)', 'FET, ICP, CRV, AERO and ATOM are off the scanner, so their alerts leave Signals'] },
       { v: '2026-12-09.254', pr: 166, title: 'Signals: One trade per coin', pts: ['New One trade per coin row in Which alerts (Off / On): a coin with an open trade takes no new alert, the Auto trade tab\'s rule', 'Works with Max trades in one pass, in the backtest, Demo, Estimator and Best settings (tried Off / On, stays by default); saved in 1/2/3, Reset clears it'] },
