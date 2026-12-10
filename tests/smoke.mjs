@@ -3528,8 +3528,8 @@ async function coinVenueRun(seed) {
       out.all = read();
       asset('crypto'); out.crypto = read();
       asset('xstock'); out.xstock = read();
-      asset('commodity'); out.commodity = read();
       out.xTop3 = (coins('top3'), read()); coins('');
+      asset('commodity'); out.commodity = read();
       asset(''); coins('dcx'); out.dcx = read();
       coins('delta'); out.delta = read();
       // Assets and Coins together: xStocks on Delta, crypto on Delta, crypto on CoinDCX.
