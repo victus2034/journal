@@ -8307,8 +8307,11 @@ async function fallRun() {
         if (!a.recDate) bad.push('recovery');
         const p = a.odds.rows.find(r => r.label.startsWith('same length')).p;
         if (!(p[0] >= 0 && p[0] <= 100)) bad.push('odds ' + p);
+        // Good vs bad phase: the 30 wins after the low are all BTC longs; the fall was 15 ETH sells + 5 BTC buys.
+        if (!a.regime || a.regime.bad.n !== 20 || a.regime.good.n !== 30 || a.regime.good.win !== 100) bad.push('regime ' + JSON.stringify(a.regime && [a.regime.bad, a.regime.good]));
+        else if (!a.regime.mix.some(m => m.k === 'side' && m.items.some(x => x.label === 'Sell' && Math.round(x.pb) === 75 && x.pg === 0))) bad.push('regime side mix ' + JSON.stringify(a.regime.mix));
         const html = fallHtml(a, 'sigFall');
-        if (!/Why the losses kept coming/.test(html) || !/Chance it happens again/.test(html) || !/Coin: ETH/.test(html)) bad.push('html');
+        if (!/Why the losses kept coming/.test(html) || !/Chance it happens again/.test(html) || !/Coin: ETH/.test(html) || !/Why good periods and bad periods/.test(html)) bad.push('html');
       }
       // Odds: only wins never falls; only losses always fall >= 30% over a long run.
       const up = Array.from({ length: 40 }, (_, i) => ({ d: dstr(i), r: 1 })), dn = Array.from({ length: 40 }, (_, i) => ({ d: dstr(i), r: -1 }));
