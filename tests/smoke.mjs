@@ -5219,7 +5219,7 @@ async function layoutRun(seed) {
       state.ui.account = 'all'; state.ui.allCur = 'USD'; save(); switchTab('dashboard');
       const kids = [...document.getElementById('view-dashboard').children];
       const at = el => kids.indexOf(el.closest('#view-dashboard > *'));
-      out.order = [document.getElementById('riskTodayPnl'), document.getElementById('goalTitle'), document.getElementById('activeMonthTitle'), document.getElementById('kpiRibbon'), document.getElementById('dashSecBar')].map(at);
+      out.order = [document.getElementById('riskTodayPnl'), document.getElementById('goalTitle'), document.getElementById('activeMonthTitle'), document.getElementById('kpiRibbon'), document.getElementById('dashDesk'), document.getElementById('dashSecBar')].map(at);
       out.today = [...kids[0].children].map(c => c.querySelector('#goalTitle') ? 'goal' : c.querySelector('#riskTodayPnl') ? 'today' : '?').join('|');
       out.dash = DASH_SECS.map(x => x.label).join('|');
       // Analysis, all books: one row of sections, empty book left out, a total line.
@@ -5263,7 +5263,7 @@ async function layoutRun(seed) {
       out.px = [tradePx({ rep: true, px: { entry: 0.2176, exit: 0.2144 } }, 'entry'), tradePx({ rep: true, px: { entry: 0.2176, exit: 0.2144 } }, 'exit'), tradePx({ rep: true }, 'entry'), tradePx({ entry: 5 }, 'entry')];
       return out;
     });
-    check(JSON.stringify(v.order) === '[0,0,1,2,3]' && v.today === 'goal|today', 'dashboard order (goal + today, month, numbers, sections): ' + JSON.stringify([v.order, v.today]));
+    check(JSON.stringify(v.order) === '[0,0,1,2,3,4]' && v.today === 'goal|today', 'dashboard order (goal + today, month, numbers, desk, sections): ' + JSON.stringify([v.order, v.today]));
     check(v.dash === "Equity & calendar|Day's trades|Week & grade|Time & habits", 'dashboard sections: ' + v.dash);
     check(/^Report\|Overview\|Demo vs you\|Position size\|Trades\|Market days\|AI review(\s*\d+)?$/.test(v.anSecs), 'analysis sections: ' + v.anSecs);
     check(v.bar === 'All books|Test NSE|Test Crypto' && v.lines.join(',') === 'Test 8,Test 8', 'empty book left out of Analysis: ' + JSON.stringify([v.bar, v.lines]));
