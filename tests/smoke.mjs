@@ -1410,8 +1410,10 @@ async function reviewRun(seed) {
     await page.waitForTimeout(300);
     for (const id of ['all', 'acc_nse', 'acc_cry']) {
       const h = await page.evaluate(id => { state.ui.account = id; renderAll(); const t = document.getElementById('topBalLive'); t.classList.remove('hidden'); t.innerText = '30 Sep, 12:30 PM'; document.getElementById('topBalVal').innerText = '₹88,008.57';
-        const ab = document.getElementById('accountsBar'); return { h: document.querySelector('header').offsetHeight, cut: ab.scrollWidth - ab.clientWidth }; }, id);
-      check(h.h < 80 && h.cut === 0, width + 'px, ' + id + ': header not on one line ' + JSON.stringify(h));
+        const ab = document.getElementById('accountsBar'), hd = document.querySelector('header'); return { h: hd.offsetHeight, w: hd.offsetWidth, pos: getComputedStyle(hd).position, cut: ab.scrollWidth - ab.clientWidth }; }, id);
+      // From 1440px (v.260, B Pro) the header is a fixed left sidebar instead of one top line.
+      if (width >= 1440) check(h.pos === 'fixed' && h.w <= 240 && h.cut === 0, width + 'px, ' + id + ': header not a tidy sidebar ' + JSON.stringify(h));
+      else check(h.h < 80 && h.cut === 0, width + 'px, ' + id + ': header not on one line ' + JSON.stringify(h));
     }
     await ctx.close();
   }
@@ -5448,7 +5450,8 @@ async function iphoneRun(seed) {
         check(h.cover === inset.top, name + ': status bar strip ' + h.cover + 'px, wanted ' + inset.top);
         check(h.logoL >= inset.left, name + ': logo at x=' + h.logoL + ', under the notch (' + inset.left + 'px)');
         check(h.balRight <= h.vw - inset.right, name + ': balance runs to ' + h.balRight + ' past the notch');
-      } else check(h.pos === 'sticky', name + ': header no longer sticky (' + h.pos + ')');
+      } else if (vp.width >= 1440) check(h.pos === 'fixed', name + ': sidebar header not fixed (' + h.pos + ')');
+      else check(h.pos === 'sticky', name + ': header no longer sticky (' + h.pos + ')');
       if (upright) {
         check(h.sameLine && h.h - h.pt <= 100, name + ': header not two short lines: ' + JSON.stringify(h));
         check(h.padB >= 68 + inset.bottom, name + ': page ends ' + h.padB + 'px above the bottom, tab bar + home bar need ' + (68 + inset.bottom));
