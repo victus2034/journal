@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-10.259">
+  <meta name="app-version" content="2026-12-10.260">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -590,6 +590,67 @@
     #sigSecBar .tab-grp{align-self:center;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);opacity:.7;padding:0 .5rem 0 .9rem;border-left:1px solid var(--line);margin-left:.4rem;white-space:nowrap}
     #sigSecBar .tab-grp:first-child{border-left:0;margin-left:0;padding-left:0}
     @media (max-width:1099.98px){#sigSecBar .tab-grp{font-size:0;padding:0;margin:0 .3rem;align-self:stretch;min-height:1.2rem}#sigSecBar .tab-grp:first-child{display:none}}
+  </style>
+  <style id="pro-theme">
+    /* B Pro look (v.260, lakky 2026-12-10: "i choose this but format needs to be more professional").
+       Warm paper in light, warm black in dark; serif titles and key numbers, sans body, hairline
+       tables with small caps headers, ink buttons. Tokens only, so every older rule follows them.
+       The old look is backed up in project files journal-backup/ and at git f47dd3b. */
+    :root{--bg:#121110;--surface:#191815;--inset:#15140f;--hover:#211f1b;--line:#2a2823;--line2:#3a372f;--txt:#ece7da;--mut:#c4beb0;--dim:#8e887b;--acc:#d6b46c;--pos:#5cbf8a;--neg:#e2775f;--ink:#ece7da;--paper:#121110;--serif:"Charter","Iowan Old Style","Palatino Linotype","Georgia",serif}
+    html.light{--bg:#f7f5f0;--surface:#fffefb;--inset:#f1ede4;--hover:#efebe2;--line:#e6e1d6;--line2:#d6cfbf;--txt:#1a1915;--mut:#4a473f;--dim:#8a8478;--acc:#8a6420;--pos:#17704a;--neg:#b0352a;--ink:#1a1915;--paper:#f7f5f0}
+    body{letter-spacing:0}
+    /* Titles and key numbers in serif */
+    .pagehead h2,main h2.text-lg,main h3.text-base,.card>h3:first-child,.wn-head h3{font-family:var(--serif)!important;letter-spacing:-.005em}
+    .pagehead h2{font-size:26px!important;font-weight:600!important;line-height:1.15}
+    .pagehead p{color:var(--dim)!important;font-size:12.5px}
+    .statrow .text-base,.statrow .sm\:text-lg,.kv>span:last-child,.demo-sum>div>b,#topBalVal{font-family:var(--serif)!important;font-weight:500!important}
+    .statrow>*>span:first-child,.kv>span:first-child,.demo-sum>div>span:first-child{font-size:11.5px!important;font-weight:600!important;letter-spacing:.04em;font-variant-caps:all-small-caps;color:var(--dim)!important}
+    /* Surfaces: quiet cards with hairlines */
+    .card,.rounded-xl{border-radius:8px!important}
+    .statrow{border-radius:8px!important}
+    /* Tables: small caps head, hairline rows, numbers lined up */
+    main table{font-variant-numeric:tabular-nums lining-nums}
+    main table thead th,main table th{font-size:11.5px!important;font-weight:600!important;letter-spacing:.03em;font-variant-caps:all-small-caps;color:var(--dim)!important;background:var(--inset)}
+    main table td{border-color:var(--line)}
+    /* Colours: green = up, red = down, brass = the one accent */
+    :is(.text-emerald-300,.text-emerald-400){color:var(--pos)!important}
+    :is(.text-rose-300,.text-rose-400){color:var(--neg)!important}
+    :is(.text-amber-300,.text-amber-400,.text-amber-200){color:var(--acc)!important}
+    :is(.bg-emerald-500,.bg-emerald-400){background-color:var(--pos)!important}
+    :is(.bg-rose-500,.bg-rose-400){background-color:var(--neg)!important}
+    :is(.border-emerald-500\/30,.border-emerald-500\/40,.border-emerald-500\/50){border-color:color-mix(in srgb,var(--pos) 40%,transparent)!important}
+    :is(.border-rose-500\/30,.border-rose-500\/40,.border-rose-500\/50){border-color:color-mix(in srgb,var(--neg) 40%,transparent)!important}
+    :is(.bg-emerald-500\/10,.bg-emerald-500\/15,.bg-emerald-500\/20){background-color:color-mix(in srgb,var(--pos) 12%,transparent)!important}
+    :is(.bg-rose-500\/10,.bg-rose-500\/15,.bg-rose-500\/20){background-color:color-mix(in srgb,var(--neg) 12%,transparent)!important}
+    /* Main buttons: ink on paper */
+    button.bg-amber-500,a.bg-amber-500,.bg-amber-500.text-black{background-color:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important;font-family:inherit!important;font-weight:600!important;border-radius:6px!important}
+    button.bg-amber-500:hover{opacity:.88}
+    .chip-on,.sig-coin.on{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
+    .seg button.on,.seg .on{background:var(--ink)!important;color:var(--paper)!important}
+    .tabs .tab.on{border-bottom-color:var(--ink)!important}
+    .mnav-btn.on{color:var(--ink)}
+    #sigSecBar .tab-grp{font-weight:600;opacity:1;letter-spacing:.08em}
+    /* Header: plain, no tagline */
+    #appVerPill{white-space:nowrap}
+    header h1{font-family:var(--serif)!important;text-transform:none!important;letter-spacing:0!important;font-size:16px!important}
+    header .hdr-wide.text-\[10px\]{display:none}
+    .top-nav button.text-amber-400{color:var(--txt)!important;background:var(--hover)!important}
+    /* Laptop: the tabs become a left sidebar */
+    @media (min-width:1440px){
+      body{padding-left:224px}
+      header.sticky{position:fixed!important;top:0;bottom:0;left:0;width:224px;padding:18px 12px!important;border-bottom:0!important;border-right:1px solid var(--line)!important;overflow-y:auto;background:var(--bg)!important;backdrop-filter:none!important}
+      header .hdr-row{flex-direction:column;align-items:stretch!important;justify-content:flex-start!important;gap:14px!important;max-width:none!important}
+      header .hdr-left,header .hdr-right{flex-direction:column;align-items:stretch!important;gap:12px!important;width:100%}
+      header .hdr-left>div:first-child{padding:0 8px}
+      header .hdr-left .h-6.w-\[1px\]{display:none!important}
+      #accountsBar{flex-wrap:wrap;padding:0!important}
+      .top-nav{flex-direction:column;align-items:stretch!important;order:-1;padding:0!important;gap:2px}
+      .top-nav button{text-align:left;padding:8px 10px!important;border-radius:6px!important;font-size:13.5px!important}
+      .top-nav:before{content:"Trading";font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:4px 10px 6px}
+      .hdr-balbox{justify-content:space-between}
+      #themeBtn{align-self:flex-start}
+      main,body>div.max-w-\[1600px\]{max-width:1600px!important}
+    }
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -3694,12 +3755,13 @@
       });
 
       let dataset = dataNet;
-      let stroke = '#F59E0B';
-      if (activeChartMetric === 'gross') { dataset = dataGross; stroke = '#38BDF8'; }
-      else if (activeChartMetric === 'dd') { dataset = dataDD; stroke = '#F43F5E'; }
+      // B Pro (v.260): net line in ink (the theme's text colour), gross in slate blue, drawdown in red.
+      let stroke = proInk(), fill = proInk(0.10);
+      if (activeChartMetric === 'gross') { dataset = dataGross; stroke = '#5B7A99'; fill = 'rgba(91, 122, 153, 0.18)'; }
+      else if (activeChartMetric === 'dd') { dataset = dataDD; stroke = '#C0473A'; fill = 'rgba(192, 71, 58, 0.20)'; }
 
       const grad = ctx.createLinearGradient(0, 0, 0, 260);
-      grad.addColorStop(0, stroke === '#F59E0B' ? 'rgba(245, 158, 11, 0.25)' : (stroke === '#38BDF8' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(244, 63, 94, 0.25)'));
+      grad.addColorStop(0, fill);
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
       if (mainEquityChartInstance) { mainEquityChartInstance.destroy(); mainEquityChartInstance = null; }
@@ -16912,7 +16974,7 @@
       return h;
     }
     /* =================== SECTION TABS (Signals and Analysis) =================== */
-    const SIG_SECS = [{ k: "alerts", label: "Alerts", grp: "Look" }, { k: "report", label: "Backtest report", grp: "Look" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
+    const SIG_SECS = [{ k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
     const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "options", label: "Nifty options" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
     function dashSecList() { return DASH_SECS; }
@@ -20325,7 +20387,7 @@
         data: {
           // Over more than one year the day alone repeats, so each label gets its year.
           labels: ["Start"].concat(closed.map(t => btWhen(t.end) + (closed[0].end.slice(0, 4) !== closed[closed.length - 1].end.slice(0, 4) ? " " + t.end.slice(0, 4) : "") + " · " + btSym(t.sym))),
-          datasets: [{ data, borderColor: "#F59E0B", borderWidth: 2, pointRadius: closed.length > 60 ? 0 : 3, pointHoverRadius: 6, pointHitRadius: 10, pointBackgroundColor: ["#64748B"].concat(closed.map(t => t.net >= 0 ? "#10B981" : "#F43F5E")), tension: 0.15, fill: true, backgroundColor: "rgba(245, 158, 11, 0.12)" }]
+          datasets: [{ data, borderColor: proInk(), borderWidth: 2, pointRadius: closed.length > 60 ? 0 : 3, pointHoverRadius: 6, pointHitRadius: 10, pointBackgroundColor: ["#64748B"].concat(closed.map(t => t.net >= 0 ? "#10B981" : "#F43F5E")), tension: 0.15, fill: true, backgroundColor: proInk(0.08) }]
         },
         options: {
           responsive: true, maintainAspectRatio: false, animation: false,
@@ -20757,6 +20819,12 @@
       if (state) renderAll(); // charts pick up the new grid colour
     }
     // Chart grid lines: faint in either theme.
+    // The theme's ink (text colour) for chart lines, optionally see-through (B Pro, v.260).
+    function proInk(a) {
+      const light = document.documentElement.classList.contains('light');
+      const rgb = light ? '26, 25, 21' : '236, 231, 218';
+      return a == null ? 'rgb(' + rgb + ')' : 'rgba(' + rgb + ', ' + a + ')';
+    }
     function gridC() { return document.documentElement.classList.contains('light') ? 'rgba(15,23,42,0.07)' : 'rgba(255,255,255,0.05)'; }
     function zeroC() { return document.documentElement.classList.contains('light') ? 'rgba(15,23,42,0.28)' : 'rgba(148,163,184,0.35)'; }
     // Chart tips: bigger text than the axes, no colour box, room to read on an iPad.
@@ -20773,6 +20841,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-10.260', pr: 173, title: 'New look: B Pro (light + dark)', pts: ['Warm paper in light, warm black in dark; serif titles and key numbers, small-caps table heads, ink buttons', 'Laptop: the tabs move to a left sidebar; equity lines drawn in ink', 'Signals section groups: Results, Money, Improve, Dig deeper. Old look saved as a backup'] },
       { v: '2026-12-10.259', pr: 171, title: 'Commodity option, gold and silver back', pts: ['Assets row adds Commodity (gold, silver, oil) next to Crypto and xStocks, in Signals and Analysis', 'Scanner and live bot trade gold (XAU) and silver (XAG) on CoinDCX; the CoinDCX gold test trade passed', 'Auto trade tab now counts gold and silver like the bot'] },
       { v: '2026-12-10.258', pr: 170, title: 'Scanner 45 CoinDCX coins', pts: ['Scanner adds SHIB, ZRO, ICP, APT, FET, ETHFI, ATOM, CRV, OP, BONK, LTC, ONDO, ARB, ETC, TIA (CoinDCX only audit)', 'FET, ICP, CRV, ATOM get 30-day volumes; FET gets its CoinDCX order sizes for the Demo account', 'Live bot trades on CoinDCX only for now'] },
       { v: '2026-12-09.257', pr: 169, title: 'Top lists count CoinDCX coins only', pts: ['Top 10 / 20 / 30 / 50 no longer need a Delta listing (Delta API issue)', 'Scanner now crypto only: xStocks, gold and silver are gone, DOT, FIL, JUP added'] },
