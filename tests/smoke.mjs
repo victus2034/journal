@@ -8051,16 +8051,16 @@ async function droppedCoinsRun(seed) {
     check(v.qntAlert === 'QNTUSD', 'the QNT trade still matches its alert: ' + v.qntAlert);
     check(Array.isArray(v.list) && v.list.length === 30 && v.list.indexOf('AAVE') !== -1 && v.list.indexOf('TSLA') !== -1 && v.list.indexOf('QNT') === -1, 'watchlist read from config.py (22 crypto + gold, silver, 3 xStocks + Bitunix names): ' + JSON.stringify(v.list));
     // Volume order of the 13 coins (9 Dec): BTC 17280, ETH 9251, SOL 1793, XRP 746, NEAR 392, DOGE 330, ENA 170, SUI 151, UNI 150, ADA 147, LINK 121, WLD 96, AAVE 92.
-    check(v.t10[0] === '10' && /BTC, ETH, SOL, XRP, NEAR, DOGE, ENA, SUI, UNI, ADA/.test(v.t10[1]) && /on both CoinDCX and Delta/.test(v.t10[1]) && !/LINK|WLD|AAVE/.test(v.t10[1].split(':')[1] || ''), 'Top 10 by volume: ' + JSON.stringify(v.t10));
+    check(v.t10[0] === '10' && /BTC, ETH, SOL, XRP, NEAR, DOGE, ENA, SUI, UNI, ADA/.test(v.t10[1]) && /on CoinDCX/.test(v.t10[1]) && !/LINK|WLD|AAVE/.test(v.t10[1].split(':')[1] || ''), 'Top 10 by volume: ' + JSON.stringify(v.t10));
     check(v.t20[0] === '13' && /every coin with alerts here \(13\)/.test(v.t20[1]) && v.t30[0] === '13' && /every coin with alerts here \(13\)/.test(v.t30[1]) && !/not on both/.test(v.t30[1]), 'Top 20 / Top 30 = all 13: ' + JSON.stringify([v.t20, v.t30]));
     check(v.rankOpts === 'cap,vol,alerts' && /BTC, ETH, SOL/.test(v.t3vol), 'Top 3 by volume: ' + JSON.stringify([v.rankOpts, v.t3vol]));
-    check(v.cmp.length === 3 && /^Top 10 by volume/.test(v.cmp[0]) && /every coin here on both brokers \(13\)/.test(v.cmp[1]), 'report compare rows: ' + JSON.stringify(v.cmp));
+    check(v.cmp.length === 3 && /^Top 10 by volume/.test(v.cmp[0]) && /every coin here on CoinDCX \(13\)/.test(v.cmp[1]), 'report compare rows: ' + JSON.stringify(v.cmp));
     check(v.rule === 'BTCUSD:- BTCUSDT:- btc/usdt:- 1000PEPEUSD:- AAVEUSD:- AVAXUSD:- ARBUSD:- MRVLBUSD:x SOXLBUSD:x METAXUSD:x TSLAXUSD:- SNDKBUSD:- QQQXUSD:- XAUTUSD:- SLVONUSD:- PAXGUSD:x QNTUSD:x STRKUSD:x RELIANCE:- QNT-in-NSE:-', 'what counts as dropped: ' + v.rule);
     // config.py read: comments and type hints skipped; a file that is not the scanner's config changes nothing.
     const p = await page.evaluate(cfgs => cfgs.map(t => { const r = parseScannerWatchlist(t); return r ? r.join(',') : 'null'; }), [cfgOf(['BTC', 'ETH', '1000PEPE']), cfgOf(['ETH', 'SOL', 'XRP', 'DOGE']), 'CRYPTO_WATCHLIST = [\n "BTCUSD",\n]\n', '']);
     check(p[0] === '1000PEPE,BTC,ETH,QQQ,QQQX,SLVON,SNDK,SNDKB,TSLA,TSLAX,XAUT' && p.slice(1).every(x => x === 'null'), 'parseScannerWatchlist: ' + JSON.stringify(p));
     // The scanner drops WLD and adds ATOM (CoinDCX lists it, Delta does not): WLD goes at the next read; ATOM is kept
-    // but left out of Top 10 / 20 / 30.
+    // and, since 10 Dec (Delta left out), counts in Top 10 / 20 / 30 like any CoinDCX coin.
     cfg = cfgOf(NOV14.filter(c => c !== 'WLD').concat(['ATOM']));
     const w = await page.evaluate(async () => {
       const text = id => ((document.getElementById(id) || {}).innerText || '').replace(/\s+/g, ' ');
@@ -8074,7 +8074,7 @@ async function droppedCoinsRun(seed) {
       return out;
     });
     check(!/WLD/.test(w.syms) && /AAVE/.test(w.syms) && /ATOM/.test(w.list) && !/WLD/.test(w.list) && w.kept === 0, 'scanner list change followed: ' + JSON.stringify(w));
-    check(/12 coins/.test(w.t30) && /every coin with alerts here \(12\)/.test(w.t30) && /not on both: ATOM/.test(w.t30) && !/ATOM,|, ATOM/.test(w.t30.split('·')[1] || ''), 'Top 30 leaves out a coin Delta does not list, and says so: ' + w.t30);
+    check(/13 coins/.test(w.t30) && /every coin with alerts here \(13\)/.test(w.t30) && !/not on CoinDCX/.test(w.t30), 'Top 30 counts a coin Delta does not list (CoinDCX does): ' + w.t30);
     // Reopened: the shorter list and the trade copies stay. The store write is async: wait until IndexedDB has ATOM.
     for (let i = 0; i < 50 && !/ATOMUSD/.test((await stored()).syms); i++) await page.waitForTimeout(100);
     await page.reload({ waitUntil: 'load' });
