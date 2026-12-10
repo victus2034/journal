@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-10.260">
+  <meta name="app-version" content="2026-12-10.261">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -10446,7 +10446,7 @@
     }
     // "slc2|": the 300 candles closed before the alert (v.210). An "slc|" one read from 300 candles
     // back to the alert, so the candle forming then left 299 (lakky, 2026-11-23 audit): dropped, read again.
-    function slcKey(sig) { return "slc2|" + [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side === "short" ? "short" : "long", sig.timeframe].join("|"); }
+    function slcKey(sig) { return "slc2|" + [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side === "short" ? "short" : "long", sig.timeframe].join("|") + (sigCandleSrc(sig) ? "|dcx" : ""); }
     // Pure: the stop rule r gives this alert: a price, null (none this way) or undefined
     // (its candles are not read yet). st = its kept candle steps (slcStairs).
     function slStopFor(sig, r, st) {
@@ -10508,12 +10508,14 @@
       const res = AI_RES.slice().reverse().find(x => tf % x[0] === 0) || AI_RES[0];
       // One candle more than SLC_BARS: the one forming at the alert is not closed yet.
       const n = Math.min(1900, Math.ceil((SLC_BARS + 1) * tf / res[0]));
-      const rows = await tgtRead(tgtSym(sig.symbol), res[1], t0 - n * res[0] * 60000, t0);
+      const rows = await tgtRead(tgtSym(sig.symbol), res[1], t0 - n * res[0] * 60000, t0, sigCandleSrc(sig));
       const bars = slcBars(rows, tf, res[0], t0).slice(-SLC_BARS);
-      return bars.length ? Object.assign({ n: bars.length }, slcStairs(bars, s)) : { none: "no candles on Delta" };
+      return bars.length ? Object.assign({ n: bars.length }, slcStairs(bars, s)) : { none: sigCandleSrc(sig) ? "no CoinDCX candles yet" : "no candles on Delta" };
     }
     async function slcLoad(sigs) {
       if (!tgtReady || navigator.onLine === false) return;
+      // The CoinDCX file list first: it decides each alert's source (and key).
+      if (dcxPending()) { dcxTree().then(() => renderSignalsTable(), () => {}); return; }
       const seen = {}, todo = sigs.filter(g => {
         const k = slcKey(g);
         tgtWant[k] = tgtGen;
@@ -10534,7 +10536,7 @@
           delete slcQIn[k];
           if ((tgtWant[k] || 0) < tgtGen - 1) { slcProg.total--; continue; }
           slcTried[k] = 1;
-          try { const st = await slcOne(g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; ok++; } catch (e) { slcFail++; missed++; }
+          try { const st = await slcOne(g); if (st.none === "no NSE candles" || st.none === "no CoinDCX candles yet") slcLive[k] = st; else tgtCache()[k] = st; ok++; } catch (e) { slcFail++; missed++; }
           slcProg.done++;
           if (sigRedrawDue(drawn)) { drawn = Date.now(); tgtSave(); renderSignalsTable(); }
         }
@@ -10651,11 +10653,11 @@
     // A "no candles" kept from before the bStocks names were known is read again once.
     // No candles at all (Delta doesn't list the coin, or the NSE job has none for the stock
     // yet): kept for this visit only, so it is read again next time.
-    function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles"); }
+    function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles" || w.none === "no CoinDCX candles yet"); }
     function tgtStale(sig, w) { return !!w && w.none === "no candles on Delta" && !w.via && tgtSym(sig.symbol) !== tgtPlain(sig.symbol); }
     function tgtKey(sig) { return [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side, signalEntry(sig), sig.stop].join("|"); }
     // Each hold has its own walk: the 20-candle one (kept under the plain key) and "|tp".
-    function tgtHoldKey(sig, hold) { return tgtKey(sig) + ((hold || sigHold()) === "tp" ? "|tp" : "") + (tgtLate(sig) ? "|ab" : ""); }
+    function tgtHoldKey(sig, hold) { return tgtKey(sig) + ((hold || sigHold()) === "tp" ? "|tp" : "") + (tgtLate(sig) ? "|ab" : "") + (sigCandleSrc(sig) ? "|dcx" : ""); }
     // A rebuilt history row (fib or trendline touch) is stamped at the open of the candle
     // the scanner's replay checked (4h for a 1D alert, a day for 1W / 1M), not the minute
     // the alert went out: price came into the alert band some time inside that candle,
@@ -11001,6 +11003,132 @@
       if (tf === 10080) return ms + 7 * 864e5;
       return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) + (555 - 330) * 60000;
     }
+    // ---- CoinDCX candles (lakky, 2026-12-10: "delta makes some random candles so avoid for now") ----
+    // A 30-day check of 45 coins found Delta's 15m candles with 32.6 bad wicks and 328 flat candles per
+    // 1,000, where CoinDCX, Bitunix and OKX agree (~0.02% close gap). He picked CoinDCX (decision card
+    // "CoinDCX candles via sync job"). CoinDCX doesn't answer web pages, so a GitHub job in the sync repo
+    // (tools/dcx-candles.mjs, every hour) publishes every crypto coin's closed 15m and daily candles as the
+    // sync repo's "dcx-candles" branch: BASE.15m.YYYY-MM.json (one UTC month), BASE.1d.json, index.json.
+    // Read here with the sync token like the NSE candles (file list at most every 10 min, each file by blob
+    // sha, kept on this device). Every Signals walk, candle SL and BTC filter of a coin the branch has reads
+    // these; 1h / 4h are built from the 15m (UTC hours, closed candles only). A coin the branch lacks, or
+    // no sync set up, reads Delta as before. Walks and candle SLs read this way are kept under their own
+    // keys ("|dcx"), so the Delta ones are never mixed in. The newest candle is up to ~1 hour old.
+    const DCX_BRANCH = "dcx-candles", DCX_TREE_MS = 10 * 60000;
+    let dcxIx = null, dcxIxAt = 0, dcxIxP = null, dcxMeta = null, dcxErr = "";
+    const dcxMem = {};
+    // The branch's files (path -> sha) and its index.json; {} when there is none (Delta then).
+    function dcxTree() {
+      if (!syncReady()) return Promise.resolve(null);
+      if (dcxIx && Date.now() - dcxIxAt < DCX_TREE_MS) return Promise.resolve(dcxIx);
+      if (!dcxIxP) dcxIxP = (async () => {
+        try {
+          const res = await syncApi("/git/trees/" + DCX_BRANCH);
+          const ix = {};
+          if (res.status === 404 || res.status === 409) dcxErr = "the CoinDCX candle job hasn't run yet (Actions → CoinDCX candles in the sync repo): Delta candles for now";
+          else if (!res.ok) throw new Error("GitHub " + res.status);
+          else { const j = await res.json(); (j && Array.isArray(j.tree) ? j.tree : []).forEach(e => { if (e && e.type === "blob" && e.path && e.sha) ix[e.path] = e.sha; }); dcxErr = ""; }
+          const meta = ix["index.json"] ? JSON.parse(await dcxText("index.json", ix["index.json"])) : null;
+          dcxMeta = meta && meta.coins && typeof meta.coins === "object" ? meta : null;
+          Object.keys(dcxMem).forEach(p => { if (dcxMem[p].sha !== ix[p]) delete dcxMem[p]; });
+          dcxIx = ix; dcxIxAt = Date.now();
+          return ix;
+        } catch (e) {
+          // Unreachable: Delta for the next few minutes (a kept list is kept).
+          dcxErr = "could not read the CoinDCX candles (" + (e.message || e) + "): Delta candles for now";
+          if (!dcxIx) { dcxIx = {}; dcxMeta = null; }
+          dcxIxAt = Date.now() - DCX_TREE_MS + 3 * 60000;
+          return dcxIx;
+        } finally { dcxIxP = null; }
+      })();
+      return dcxIxP;
+    }
+    // Waiting for the file list before the first read (else a walk would go to Delta, under Delta's key).
+    function dcxPending() { return syncReady() && !dcxIx; }
+    async function dcxText(path, sha) {
+      const k = "dcxc|" + path;
+      if (sigIdbOk) { const v = await idbGet(k).catch(() => null); if (v && v.sha === sha && typeof v.t === "string") return v.t; }
+      const res = await syncApi("/git/blobs/" + sha, { headers: { Accept: "application/vnd.github.raw" } });
+      if (!res.ok) throw new Error("GitHub " + res.status);
+      const t = await res.text();
+      if (sigIdbOk) idbPut(k, { sha, t }).catch(() => {});
+      return t;
+    }
+    // One file's rows packed [t, o, h, l, c, ...] (s), oldest first.
+    function dcxFile(path) {
+      const sha = dcxIx && dcxIx[path];
+      if (!sha) return Promise.resolve(null);
+      const m = dcxMem[path];
+      if (m && m.sha === sha) return m.p;
+      const p = dcxText(path, sha).then(dcxDecode);
+      dcxMem[path] = { sha, p };
+      p.catch(() => { if (dcxMem[path] && dcxMem[path].p === p) delete dcxMem[path]; });
+      return p;
+    }
+    // Pure: a file's text -> Float64Array of [t, o, h, l, c] rows, good prices only, oldest first.
+    function dcxDecode(text) {
+      let j = null; try { j = JSON.parse(text); } catch (e) { return new Float64Array(0); }
+      const rows = (j && Array.isArray(j.s) ? j.s : []).filter(r => Array.isArray(r) && r.length === 5 && r[0] > 0 && r[1] > 0 && r[2] > 0 && r[3] > 0 && r[4] > 0).sort((a, b) => a[0] - b[0]);
+      const d = new Float64Array(rows.length * 5);
+      rows.forEach((r, i) => { for (let x = 0; x < 5; x++) d[i * 5 + x] = +r[x]; });
+      return d;
+    }
+    // The branch's entry for a Delta-style symbol (BTCUSD -> BTC), or null.
+    function dcxCoin(sym) {
+      if (!dcxMeta) return null;
+      const b = String(sym || "").toUpperCase().replace(/USDT?$/, "");
+      const c = dcxMeta.coins[b];
+      return c && c.last > 0 ? Object.assign({ base: b }, c) : null;
+    }
+    // "dcx" when this alert's candles come from CoinDCX, "" for Delta (and NSE). An alert from before
+    // the coin's first CoinDCX day (HYPE was listed there in Oct 2025) stays on Delta.
+    function sigCandleSrc(sig) {
+      if (isNseSig(sig)) return "";
+      const c = dcxCoin(tgtSym(sig.symbol)), t = tgtAlertMs(sig);
+      return c && isFinite(t) && t >= (c.first + 86400) * 1000 ? "dcx" : "";
+    }
+    // Pure: 15m rows (packed) -> candles of m minutes on UTC boundaries, closed by `until` (s) only.
+    function dcxBuild(d, m, until) {
+      const out = [], size = m * 60;
+      for (let i = 0; i < d.length; i += 5) {
+        const b = Math.floor(d[i] / size) * size, last = out[out.length - 1];
+        if (last && last.time === b) { last.high = Math.max(last.high, d[i + 2]); last.low = Math.min(last.low, d[i + 3]); last.close = d[i + 4]; }
+        else out.push({ time: b, open: d[i + 1], high: d[i + 2], low: d[i + 3], close: d[i + 4] });
+      }
+      return out.filter(k => k.time + size <= until);
+    }
+    // Candles of sym / res from start to end (s, both included), like Delta's answer (oldest first);
+    // null when CoinDCX can't serve them (coin not on the branch, 1m / 5m): read Delta then.
+    async function dcxRows(sym, res, start, end) {
+      if (!syncReady()) return null;
+      await dcxTree();
+      const c = dcxCoin(sym), m = { "15m": 15, "1h": 60, "4h": 240, "1d": 1440 }[res];
+      if (!c || !m) return null;
+      // Like Delta: the candle start falls in counts too (paged reads from an unaligned start lost one a page).
+      const from = Math.floor(start / (m * 60)) * m * 60;
+      const pick = d => { const out = []; for (let i = 0; i < d.length; i += 5) if (d[i] >= from && d[i] <= end) out.push({ time: d[i], open: d[i + 1], high: d[i + 2], low: d[i + 3], close: d[i + 4] }); return out; };
+      if (m === 1440) { const d = await dcxFile(c.base + ".1d.json"); return d ? pick(d) : []; }
+      // The months the window touches (from the bucket start, so a 4h candle gets all its 15m).
+      const months = [];
+      for (let t = Date.UTC(new Date(from * 1000).getUTCFullYear(), new Date(from * 1000).getUTCMonth(), 1) / 1000; t <= end; t = Date.UTC(new Date(t * 1000).getUTCFullYear(), new Date(t * 1000).getUTCMonth() + 1, 1) / 1000)
+        months.push(c.base + ".15m." + new Date(t * 1000).toISOString().slice(0, 7) + ".json");
+      const ds = await Promise.all(months.map(dcxFile));
+      let n = 0; ds.forEach(d => { if (d) n += d.length; });
+      const all = new Float64Array(n); let at = 0;
+      ds.forEach(d => { if (d) { all.set(d, at); at += d.length; } });
+      if (m === 15) return pick(all);
+      const win = []; for (let i = 0; i < all.length; i += 5) if (all[i] >= from && all[i] <= end + m * 60) for (let x = 0; x < 5; x++) win.push(all[i + x]);
+      return dcxBuild(win, m, c.last + 900).filter(k => k.time >= from && k.time <= end);
+    }
+    // Delta's candle answer ({ success, result }) for sym / res, from the CoinDCX branch when it has them.
+    async function candleJson(sym, res, start, end) {
+      const rows = await dcxRows(sym, res, start, end).catch(() => null);
+      if (rows) return { success: true, result: rows, src: "dcx" };
+      const r = await fetch(DELTA_BASE + "/v2/history/candles?resolution=" + res + "&symbol=" + encodeURIComponent(sym) + "&start=" + start + "&end=" + end);
+      return r.json();
+    }
+    // Where the BTC filters' candles come from now ("dcx" / ""); null while not known yet.
+    function mktSrc() { return dcxPending() ? null : (dcxCoin(MKT_SYMBOL) ? "dcx" : ""); }
     // ---- The candles behind every walk (lakky, 2026-11-12: "i told you to recheck backtest
     // result of journal and most of the times its differ") ----
     // Every walk reads Delta's 15m candles, whatever the alert's age. Until v.186 the size
@@ -11101,7 +11229,9 @@
     }
     // rows.hole: a block came back empty after one with candles (Delta answered empty for a
     // stretch it has, a hiccup); a walk read from it is not kept, so it is read again.
-    async function tgtRead(sym, res, from, to) {
+    async function tgtRead(sym, res, from, to, src) {
+      // An alert on CoinDCX candles (sigCandleSrc): those, never Delta's.
+      if (src === "dcx") { const rows = await dcxRows(sym, res, Math.floor(from / 1000), Math.ceil(to / 1000)); if (rows) return rows; }
       const rm = (AI_RES.find(x => x[1] === res) || [])[0];
       if (!rm) return tgtReadRaw(sym, res, from, to);
       const step = TGT_CHUNK * rm * 60000, a = Math.floor(from / 1000), b = Math.ceil(to / 1000), now = Date.now(), ms = [];
@@ -11129,16 +11259,20 @@
       // Block by block: most walks end (SL, target settled, window over) in the first one
       // or two, so only those are read; a walk still going reads the next block and is
       // walked again from the start (the same result as one read of everything).
-      const t0 = tgtAlertMs(sig), end = tgtEnd(sig, hold, Date.now()), sym = tgtSym(sig.symbol);
+      const t0 = tgtAlertMs(sig), end = tgtEnd(sig, hold, Date.now()), sym = tgtSym(sig.symbol), src = sigCandleSrc(sig);
       const from = t0 - TGT_RES * 60000, step = TGT_CHUNK * TGT_RES * 60000;
+      // CoinDCX has holes (FET: none from 30 Jun to 7 Nov 2025): an alert with no candle in the day
+      // before it is a miss (the price there was never seen), not a fill weeks later when candles resume.
+      if (src && t0 < Date.now() - 86400000 && !(await tgtRead(sym, TGT_RES_K, t0 - 86400000, t0, src)).length) return { none: "entry not reached", gap: 1, v: TGT_WALK_V };
       let to = Math.min(end, (Math.floor(from / step) + 1) * step - 1), w = null, hole = false;
       for (;;) {
-        const rows = await tgtRead(sym, TGT_RES_K, from, to);
+        const rows = await tgtRead(sym, TGT_RES_K, from, to, src);
         if (rows.hole) hole = true;
         w = rows.length ? tgtWalk(sig, rows, TGT_RES, hold) : null;
         if (to >= end || (w && (w.sl || w.done || (w.none && !w.wait)))) break;
         to = Math.min(end, to + step);
       }
+      if (!w && src) return { none: "no CoinDCX candles yet", v: TGT_WALK_V };
       if (!w) return Object.assign({ none: "no candles on Delta", v: TGT_WALK_V }, sym !== tgtPlain(sig.symbol) ? { via: sym } : {});
       return Object.assign(w, { v: TGT_WALK_V }, hole ? { hole: 1 } : {});
     }
@@ -11150,6 +11284,9 @@
     async function tgtLoad(pairs) {
       // Offline, every read would fail: wait for the connection (the "online" event redraws).
       if (!tgtReady || navigator.onLine === false) return;
+      if (dcxPending()) { dcxTree().then(() => renderSignalsTable(), () => {}); return; }
+      // A new file list (the hourly job ran): open walks read the new candles.
+      if (syncReady() && Date.now() - dcxIxAt > DCX_TREE_MS) dcxTree();
       const seen = {}, hold = sigHold(), times = tgtWantTimes();
       const todo = pairs.map(pr => pr.signal).filter(g => {
         const k = tgtHoldKey(g, hold), c = tgtCache()[k];
@@ -11210,7 +11347,7 @@
     function tgtPrefetch(items) {
       const step = TGT_CHUNK * TGT_RES * 60000;
       items.forEach(it => {
-        if (isNseSig(it.g)) return;
+        if (isNseSig(it.g) || sigCandleSrc(it.g)) return;
         const from = tgtAlertMs(it.g) - TGT_RES * 60000;
         if (isFinite(from) && from <= Date.now()) tgtChunk(tgtSym(it.g.symbol), TGT_RES_K, Math.floor(from / step), step, Date.now());
       });
@@ -16312,7 +16449,9 @@
       // After a failure, wait a minute before trying again on its own, or a dead
       // connection would refetch on every re-render. The Retry button skips the wait.
       if (mktFailedAt && Date.now() - mktFailedAt < 60000) return false;
-      const c = mktCache();
+      const c = mktCache(), src = mktSrc();
+      // The candles' source changed (CoinDCX branch found, or gone): all read again from it.
+      if (src !== null && (c.src || "") !== src) return true;
       // Today's candle is still forming, so refresh every half hour; older days never change.
       if (!Object.keys(c.byDate).length || Date.now() - (c.fetchedAt || 0) > 30 * 60000) return true;
       // Older alerts came in (the 2025 history): read back to them now, not in half an hour (once per lookback asked).
@@ -16323,14 +16462,19 @@
     function mktFetch() {
       if (mktLoading) return Promise.resolve();
       mktLoading = true; mktLoadErr = "";
+      return dcxTree().catch(() => null).then(mktFetchNow);
+    }
+    // BTC's candles from CoinDCX when the sync repo's branch has them (candleJson), else Delta.
+    function mktFetchNow() {
+      const src = mktSrc() || "", cs = mktCache();
+      if ((cs.src || "") !== src) { cs.byDate = {}; cs.h4 = {}; cs.src = src; cs.fetchedAt = 0; }
       const end = Math.floor(Date.now() / 1000);
       const days = mktLookbackDays(), start = end - days * 86400;
       // BTC 4h candles for the 4h trend (v.224): the whole lookback, MKT_4H_DAYS a call (Delta serves up to 2,000 a
       // call); the last call only once the older ones are on the device.
       const c0 = mktCache(), have = Object.keys(c0.h4 || {}).map(Number).sort((a, b) => a - b);
       const h4From = have.length && have[0] <= start + 4 * 3600 ? Math.max(start, have[have.length - 1] - 4 * 3600) : start;
-      const h4Page = from => from > end ? Promise.resolve() : fetch(DELTA_BASE + "/v2/history/candles?resolution=4h&symbol=" + MKT_SYMBOL + "&start=" + from + "&end=" + Math.min(end, from + MKT_4H_DAYS * 86400))
-        .then(res => res.json())
+      const h4Page = from => from > end ? Promise.resolve() : candleJson(MKT_SYMBOL, "4h", from, Math.min(end, from + MKT_4H_DAYS * 86400))
         .then(j => {
           if (!j || j.success !== true || !Array.isArray(j.result)) return;
           const c = mktCache(), m = Object.assign({}, c.h4 || {});
@@ -16340,8 +16484,7 @@
           return h4Page(from + MKT_4H_DAYS * 86400 + 4 * 3600);
         });
       const h4 = h4Page(h4From).catch(() => {});
-      return fetch(DELTA_BASE + "/v2/history/candles?resolution=1d&symbol=" + MKT_SYMBOL + "&start=" + start + "&end=" + end)
-        .then(res => res.json())
+      return candleJson(MKT_SYMBOL, "1d", start, end)
         .then(j => h4.then(() => j))
         .then(j => {
           if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response");
@@ -16535,7 +16678,8 @@
     }
     function mvNeedsFetch() {
       if (mvLoading || (mvFailedAt && Date.now() - mvFailedAt < 60000)) return false;
-      const c = mvCache();
+      const c = mvCache(), src = mktSrc();
+      if (src !== null && (c.src || "") !== src) return true;
       return !c.c.length || Date.now() - (c.fetchedAt || 0) > 15 * 60000 || mktLookbackDays() > (c.lookback || MKT_MIN_DAYS) + 2;
     }
     // From the last candle kept (it may have been forming) to now, a page of 1800 candles at a time;
@@ -16543,7 +16687,12 @@
     function mvFetch() {
       if (mvLoading) return Promise.resolve();
       mvLoading = true; mvErr = "";
-      const c = mvCache(), now = Math.floor(Date.now() / 1000);
+      return dcxTree().catch(() => null).then(mvFetchNow);
+    }
+    function mvFetchNow() {
+      const c = mvCache(), src = mktSrc() || "";
+      if ((c.src || "") !== src) { c.c = []; c.t0 = 0; c.src = src; }
+      const now = Math.floor(Date.now() / 1000);
       const first = Math.floor((now - mktLookbackDays() * 86400) / MV_STEP) * MV_STEP;
       if (!c.c.length || c.t0 > first + 86400) { c.t0 = first; c.c = []; }
       else if (c.t0 < first) { c.c = c.c.slice((first - c.t0) / MV_STEP); c.t0 = first; }
@@ -16551,8 +16700,7 @@
       const page = () => {
         if (from > now) return Promise.resolve();
         const to = Math.min(now, from + MV_PAGE * MV_STEP);
-        return fetch(DELTA_BASE + "/v2/history/candles?resolution=15m&symbol=" + MKT_SYMBOL + "&start=" + from + "&end=" + to)
-          .then(res => res.json())
+        return candleJson(MKT_SYMBOL, "15m", from, to)
           .then(j => {
             if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response");
             j.result.forEach(k => {
@@ -16857,15 +17005,20 @@
     }
     function mktHrNeedsFetch() {
       if (mktHrLoading || (mktHrFailedAt && Date.now() - mktHrFailedAt < 60000)) return false;
-      const c = mktHrCache();
+      const c = mktHrCache(), src = mktSrc();
+      if (src !== null && (c.src || "") !== src) return true;
       return !Object.keys(c.bars).length || Date.now() - (c.fetchedAt || 0) > 30 * 60000;
     }
     function mktHrFetch() {
       if (mktHrLoading) return Promise.resolve();
       mktHrLoading = true; mktHrErr = "";
+      return dcxTree().catch(() => null).then(mktHrFetchNow);
+    }
+    function mktHrFetchNow() {
+      const src = mktSrc() || "", c0 = mktHrCache();
+      if ((c0.src || "") !== src) { c0.bars = {}; c0.src = src; }
       const end = Math.floor(Date.now() / 1000), start = end - MKT_HR_DAYS * 86400;
-      return fetch(DELTA_BASE + "/v2/history/candles?resolution=1h&symbol=" + MKT_SYMBOL + "&start=" + start + "&end=" + end)
-        .then(res => res.json())
+      return candleJson(MKT_SYMBOL, "1h", start, end)
         .then(j => {
           if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response");
           const c = mktHrCache(), cutoff = start;
@@ -20809,6 +20962,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-10.261', pr: 172, title: 'Backtest on CoinDCX candles, not Delta', pts: ['Signals walks, candle SLs and the BTC day / 4h trend / BTC move now use CoinDCX candles (Delta had bad wicks and flat candles)', 'A sync repo job saves every coin\'s CoinDCX 15m and daily candles each hour; the newest candle can be up to about an hour old', 'Coins CoinDCX doesn\'t list (and HYPE alerts before Oct 2025) still use Delta'] },
       { v: '2026-12-10.260', pr: 172, title: 'Signals audit: Max trades and One trade per coin fixed', pts: ['Max trades / One trade per coin now price every alert first: the result no longer depends on load order (your setup since 1 Jun read +52R, the real figure is about +20R)', 'Alerts with no stop take no place in the cap; same-minute alerts kept in a fixed order', 'BTC day, 4h trend and BTC move cover the whole history loaded (2025 too); dropped xStocks no longer kept as watched'] },
       { v: '2026-12-10.259', pr: 171, title: 'Commodity option, gold and silver back', pts: ['Assets row adds Commodity (gold, silver, oil) next to Crypto and xStocks, in Signals and Analysis', 'Scanner and live bot trade gold (XAU) and silver (XAG) on CoinDCX; the CoinDCX gold test trade passed', 'Auto trade tab now counts gold and silver like the bot'] },
       { v: '2026-12-10.258', pr: 170, title: 'Scanner 45 CoinDCX coins', pts: ['Scanner adds SHIB, ZRO, ICP, APT, FET, ETHFI, ATOM, CRV, OP, BONK, LTC, ONDO, ARB, ETC, TIA (CoinDCX only audit)', 'FET, ICP, CRV, ATOM get 30-day volumes; FET gets its CoinDCX order sizes for the Demo account', 'Live bot trades on CoinDCX only for now'] },

@@ -20,7 +20,7 @@ const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? proc
 const OUT = arg('out');
 const combos = JSON.parse(fs.readFileSync(arg('combos'), 'utf8'));
 const only = arg('only');
-const { page, errs, busy, reads, close } = await openSnapshot({ data: arg('data'), nse: arg('nse'), config: arg('config'), from: arg('from') });
+const { page, errs, busy, reads, close } = await openSnapshot({ data: arg('data'), nse: arg('nse'), config: arg('config'), from: arg('from'), dcx: process.argv.includes('--dcx') });
 const out = fs.existsSync(OUT) && arg('resume') ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
 let done = 0;
 for (const c of combos) {
