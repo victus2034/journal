@@ -3510,6 +3510,9 @@ async function coinVenueRun(seed) {
       return onVenue(g, 'coindcx') === !!demoSpec(g, Object.assign(demoCfg(), { broker: 'coindcx' })) && onVenue(g, 'delta') === !!demoSpec(g, Object.assign(demoCfg(), { broker: 'delta' }));
     }));
     check(same, 'Coins CoinDCX / Delta use the same list as the Demo account');
+    // Gold / silver on CoinDCX (v.259): not coins, Commodity, CoinDCX lists them.
+    const gold = await page.evaluate(() => ['XAUUSD', 'XAGUSD'].map(sym => { const g = { symbol: sym, market: 'CRYPTO' }; return sym + ':' + symKind(g) + ':' + (onVenue(g, 'coindcx') ? 'D' : '-'); }).join(' '));
+    check(gold === 'XAUUSD:other:D XAGUSD:other:D', 'gold / silver: ' + gold);
     // Signals: 7 alerts. BTC +2, MAGIC -1, MNT +2 (coins); NVDAX +2, MRVL -1 (xStocks); XAUT -1; RELIANCE -1 (NSE).
     const v = await page.evaluate(() => {
       const text = id => ((document.getElementById(id) || {}).innerText || '').replace(/\s+/g, ' ');
@@ -3526,6 +3529,7 @@ async function coinVenueRun(seed) {
       asset('crypto'); out.crypto = read();
       asset('xstock'); out.xstock = read();
       out.xTop3 = (coins('top3'), read()); coins('');
+      asset('commodity'); out.commodity = read();
       asset(''); coins('dcx'); out.dcx = read();
       coins('delta'); out.delta = read();
       // Assets and Coins together: xStocks on Delta, crypto on Delta, crypto on CoinDCX.
@@ -3541,10 +3545,11 @@ async function coinVenueRun(seed) {
       setSigSec('alerts'); setSigCoins('');
       return out;
     });
-    check(v.buttons === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta' && v.assets === 'Both 7,Crypto 3,xStocks 2', 'Coins and Assets buttons: ' + JSON.stringify([v.buttons, v.assets]));
+    check(v.buttons === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta' && v.assets === 'Both 7,Crypto 3,xStocks 2,Commodity 1', 'Coins and Assets buttons: ' + JSON.stringify([v.buttons, v.assets]));
     check(v.all[0] === '7' && v.all[1] === '+2.00R', 'all: ' + JSON.stringify(v.all));
     check(v.crypto[0] === '3' && v.crypto[1] === '+3.00R' && /Crypto only/.test(v.crypto[3]) && /Crypto only/.test(v.crypto[4]), 'Crypto: ' + JSON.stringify(v.crypto));
     check(v.xstock[0] === '2' && v.xstock[1] === '+1.00R' && /xStocks only/.test(v.xstock[3]), 'xStocks: ' + JSON.stringify(v.xstock));
+    check(v.commodity[0] === '1' && v.commodity[1] === '-1.00R' && /Commodity only/.test(v.commodity[3]), 'Commodity: ' + JSON.stringify(v.commodity));
     check(v.xTop3[0] === '2', 'xStocks + Top 3: Top 3 is greyed (no coins), so the tap leaves All on: ' + JSON.stringify(v.xTop3));
     check(v.xDelta[0] === '2' && v.xDelta[1] === '+1.00R' && /^2 alerts on Delta .* · none left out/.test(v.xDelta[2]), 'xStocks + Delta: ' + JSON.stringify(v.xDelta));
     check(v.cDelta[0] === '1' && v.cDelta[1] === '+2.00R' && /left out 2: MAGIC 1, MNT 1$/.test(v.cDelta[2]) && /Crypto only · Delta only: 1 of 3 symbols/.test(v.cDelta[3]), 'Crypto + Delta: ' + JSON.stringify(v.cDelta));
