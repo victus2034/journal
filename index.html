@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-10.261">
+  <meta name="app-version" content="2026-12-10.262">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -670,6 +670,39 @@
     #sigOverview .ov-kv b.text-emerald-400{color:var(--pos)}#sigOverview .ov-kv b.text-rose-400{color:var(--neg)}
     #sigOverview .ov-more{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
     @media (max-width:639px){#sigOverview .ov-x{display:none}}
+      /* B Pro desk (v.262): Dashboard desk + Auto trade live bot */
+    .pro-desk{display:flex;flex-direction:column;gap:16px}
+    #dashDesk:empty{display:none}
+    .pro-g2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+    @media (min-width:900px){.pro-g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+    .pro-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+    .pro-h{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:8px}
+    .pro-h h3{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--txt);text-transform:none;letter-spacing:0}
+    .pro-h0{margin-bottom:0}
+    .pro-dim{color:var(--dim);font-size:12px;font-style:normal}
+    .pro-link{color:var(--acc);font-size:12.5px;white-space:nowrap;min-height:32px}
+    .pro-pos{color:var(--pos)!important}.pro-neg{color:var(--neg)!important}
+    .pro-tbl{width:100%;font-size:13px}
+    .pro-tbl td{padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--txt)}
+    .pro-tbl th{padding:5px 6px;text-align:left}
+    .pro-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+    .pro-tbl td.pro-wrap{white-space:normal;min-width:160px;color:var(--mut)}
+    .pro-tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.04em;padding:1px 6px;border-radius:3px;border:1px solid currentColor;line-height:1.5}
+    .pro-tag.long{color:var(--pos)}.pro-tag.short{color:var(--neg)}
+    .pro-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dim);margin-right:6px;vertical-align:1px}.pro-dot.on{background:var(--pos)}
+    .pro-day{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut)}
+    .pro-day b{font-weight:600}
+    .pro-bar{height:6px;background:var(--inset);border-radius:3px;overflow:hidden}.pro-bar i{display:block;height:100%;background:var(--pos)}.pro-bar i.dn{background:var(--neg)}
+    .pro-kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+    @media (min-width:640px){.pro-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media (min-width:1100px){.pro-kpi{grid-template-columns:repeat(6,minmax(0,1fr))}}
+    .pro-kpi>div{padding:12px 14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+    .pro-kpi span{display:block;font-size:11.5px;font-weight:600;font-variant-caps:all-small-caps;letter-spacing:.04em;color:var(--dim)}
+    .pro-kpi b{display:block;margin:3px 0 2px;line-height:1.2;font-family:var(--serif);font-size:22px;font-weight:600;color:var(--txt);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pro-kpi small{display:block;font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .pro-meter{height:6px;background:var(--inset);border-radius:3px;overflow:hidden}.pro-meter i{display:block;height:100%;background:var(--ink)}.pro-meter i.dn{background:var(--neg)}
+    .pro-meter-l{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-top:4px}
+    @media (max-width:639px){.pro-x{display:none}}
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -814,6 +847,8 @@
       </div>
       <!-- 8 Executive KPI Cards -->
       <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow" id="kpiRibbon"></section>
+      <!-- Desk (v.262): last 7 days, recent trades, the live bot's open positions -->
+      <section id="dashDesk" class="pro-desk"></section>
 
 
       <!-- Sections -->
@@ -6780,6 +6815,7 @@
       }
 
       renderKPIRibbon(s, days, cur);
+      try { renderDashDesk(scopedAll, cur); } catch (e) { const d = document.getElementById('dashDesk'); if (d) d.innerHTML = ''; }
       updateGoalDisplays(cur);
       updateRiskStatusStrip(cur);
       updateDuplicateWarning();
@@ -17675,6 +17711,72 @@
       return h + '</details>';
     }
     let botLast = null;
+    // Dashboard desk (v.262, B Pro): what happened lately at a glance. Daily P&L of the last 7 days that had
+    // trades, the latest trades with Auto / Manual, and the live bot's open positions (from its state file).
+    const proTag = side => '<span class="pro-tag ' + (side === 'short' ? 'short' : 'long') + '">' + (side === 'short' ? 'SHORT' : 'LONG') + '</span>';
+    const proCoin = p => String(p || '').replace(/^DELTA:/, '').replace(/^B-/, '').replace(/_?USDT?$/, '');
+    function proBotOpenHtml(title, link) {
+      const l = state.ui.botLive, act = l && Array.isArray(l.active) ? l.active : [];
+      const open = act.filter(o => o.status === 'open'), pend = act.filter(o => o.status !== 'open');
+      if (!act.length) return '';
+      const row = o => '<tr><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="pro-x">' + (o.status === 'open' ? 'Open' : 'Order placed') + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? '$' + o.risk.toFixed(2) : '—') + '</td></tr>';
+      return '<div class="pro-card" id="' + (title === 'dash' ? 'dashBotOpen' : 'botDeskOpen') + '"><div class="pro-h"><h3>Open positions</h3><span class="pro-dim">' + open.length + ' open' + (pend.length ? ' · ' + pend.length + ' order' + (pend.length === 1 ? '' : 's') + ' waiting' : '') + (link ? ' · ' + link : '') + '</span></div>'
+        + '<div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Coin</th><th>Side</th><th class="pro-x">Status</th><th class="num">Entry</th><th class="num pro-x">Qty</th><th class="num">Stop</th><th class="num">Risk</th></tr></thead><tbody>'
+        + open.concat(pend).map(row).join('') + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + new Date(l.read).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '.</p></div>';
+    }
+    function renderDashDesk(all, cur) {
+      const host = document.getElementById('dashDesk');
+      if (!host) return;
+      if (!all.length) { host.innerHTML = ''; return; }
+      // Daily P&L: the 7 latest days with trades.
+      const byDay = new Map();
+      all.forEach(t => { const d = dayOf(t); if (!d) return; const x = byDay.get(d) || { pnl: 0, n: 0 }; x.pnl += t.pnl || 0; x.n++; byDay.set(d, x); });
+      const days = [...byDay].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 7).reverse();
+      const mx = Math.max(1e-9, ...days.map(([, x]) => Math.abs(x.pnl)));
+      const tot7 = sum(days.map(([, x]) => x.pnl));
+      const daily = '<div class="pro-card" id="dashDaily"><div class="pro-h"><h3>Daily P&amp;L</h3><span class="pro-dim">last ' + days.length + ' trading day' + (days.length === 1 ? '' : 's') + ' · <b class="' + (tot7 >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(tot7, cur) + '</b></span></div>'
+        + days.map(([d, x]) => '<div class="pro-day"><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + '<i class="pro-dim"> · ' + x.n + '</i></span><span class="pro-bar"><i class="' + (x.pnl >= 0 ? 'up' : 'dn') + '" style="width:' + Math.max(2, Math.round(Math.abs(x.pnl) / mx * 100)) + '%"></i></span><b class="num ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(x.pnl, cur) + '</b></div>').join('') + '</div>';
+      // Latest trades, newest first.
+      const key = t => (t.exitDate || t.date || '') + ' ' + (t.exitTime || t.time || '');
+      const last = all.slice().sort((a, b) => key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0).slice(0, 6);
+      const rec = '<div class="pro-card" id="dashRecent"><div class="pro-h"><h3>Latest trades</h3><button type="button" class="pro-link" onclick="setDashSec(\'ledger\')">Day\'s trades →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th class="pro-x">Setup</th><th class="pro-x">By</th><th class="num">Net</th><th class="num pro-x">R</th></tr></thead><tbody>'
+        + last.map(t => { const by = tradeBy(t); return '<tr><td>' + fmtDay(t.exitDate || t.date) + '</td><td><b>' + esc(String(t.symbol || '').slice(0, 16)) + '</b></td><td>' + proTag(t.direction === 'short' ? 'short' : 'long') + '</td><td class="pro-x">' + esc(String(t.setup || '—').slice(0, 24)) + '</td><td class="pro-x">' + (by === 'auto' ? 'Auto' : 'Manual') + '</td><td class="num ' + (t.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(t.pnl || 0, cur) + '</td><td class="num pro-x">' + (t.r != null && isFinite(t.r) ? rfmt(t.r) : '—') + '</td></tr>'; }).join('')
+        + '</tbody></table></div></div>';
+      host.innerHTML = '<div class="pro-g2">' + daily + rec + '</div>' + proBotOpenHtml('dash', '<button type="button" class="pro-link" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Auto trade →</button>');
+    }
+    // Auto trade desk (v.262, B Pro): the live bot now, above the backtest of its setups. Status, open positions,
+    // what it has booked, risk and kill switch from its state file; each strategy's live record; the last alerts it saw.
+    function botDeskHtml() {
+      const l = state.ui.botLive, on = botOnline(), c = botLiveCfg(), ords = botOrders();
+      const closed = ords.filter(o => o.status === 'closed' && o.r != null), act = l && Array.isArray(l.active) ? l.active : [];
+      const openN = act.filter(o => o.status === 'open').length, pendN = act.length - openN;
+      const today = todayDay(), tdN = ords.filter(o => o.fill && tradeDay(iso(new Date(o.fill * 1000)), hhmm(new Date(o.fill * 1000).getHours() * 60 + new Date(o.fill * 1000).getMinutes())) === today).length;
+      const rSum = sum(closed.map(o => o.r)), wins = closed.filter(o => o.r > 0).length;
+      const risk = Number(c.risk) > 0 ? Number(c.risk) : null, k = l && l.kill;
+      const usd = v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2), sgn = v => (v >= 0 ? '+$' : '-$') + Math.abs(v).toFixed(2);
+      const cell = (lab, val, sub, cls) => '<div><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b><small>' + (sub || '') + '</small></div>';
+      const used = k && k.limit > 0 ? Math.max(0, Math.min(100, k.down / k.limit * 100)) : null;
+      const kpi = '<div class="pro-kpi" id="botDeskKpi">'
+        + cell('Status', esc(on.label), esc(on.why.split(' · ')[0]), on.tone === 'on' ? 'pro-pos' : on.tone === 'off' ? 'pro-neg' : '')
+        + cell('Open positions', String(openN), pendN ? pendN + ' order' + (pendN === 1 ? '' : 's') + ' waiting' : 'no orders waiting')
+        + cell('Realized', l && l.realized != null ? sgn(l.realized) : '—', closed.length + ' closed · ' + (closed.length ? (rSum >= 0 ? '+' : '') + rSum.toFixed(2) + 'R' : '0R'), l && l.realized != null ? (l.realized >= 0 ? 'pro-pos' : 'pro-neg') : '')
+        + cell('Win rate', closed.length ? pct(wins / closed.length * 100) : '—', wins + 'W / ' + (closed.length - wins) + 'L')
+        + cell('Today', tdN + ' fill' + (tdN === 1 ? '' : 's'), 'trading day from 2 AM')
+        + cell('Risk a trade', risk ? usd(risk) : '—', c.maxLev ? 'leverage cap ' + c.maxLev + 'x' : '')
+        + '</div>';
+      const kill = k ? '<div class="pro-card" id="botDeskKill"><div class="pro-h"><h3>Kill switch</h3><span class="pro-dim">' + (k.tripped ? '<b class="pro-neg">Tripped: no new trades</b>' : 'stops new trades ' + usd(k.limit) + ' under the best point') + '</span></div>'
+        + '<div class="pro-meter"><i style="width:' + (used || 0).toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>$0</span><span>now ' + usd(k.down) + ' down (' + Math.round(used || 0) + '% used)</span><span>' + usd(k.limit) + '</span></div></div>' : '';
+      const ls = botLiveStats();
+      const strat = '<div class="pro-card" id="botDeskStrats"><div class="pro-h"><h3>Strategies, live</h3><button type="button" class="pro-link" onclick="switchTab(\'settings\')">Change settings →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Strategy</th><th>Status</th><th class="num pro-x">Risk</th><th class="num">Trades</th><th class="num pro-x">Win</th><th class="num">R</th><th class="num pro-x">P&amp;L</th><th class="num pro-x">Open</th></tr></thead><tbody>'
+        + BOT_STRATS.map(s => { const x = ls[s.k], onS = c[s.on] !== false && c[s.on] !== 0; return '<tr><td><b>' + esc(s.label) + '</b></td><td><span class="pro-dot ' + (onS ? 'on' : '') + '"></span>' + (onS ? 'On' : 'Off') + '</td><td class="num">' + usd(botStratRisk(c, s.k) || 0) + '</td><td class="num">' + x.n + '</td><td class="num pro-x">' + (x.n ? pct(x.w / x.n * 100) : '—') + '</td><td class="num ' + (x.r >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? (x.r >= 0 ? '+' : '') + x.r.toFixed(2) + 'R' : '—') + '</td><td class="num pro-x ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? sgn(x.pnl) : '—') + '</td><td class="num pro-x">' + x.open + '</td></tr>'; }).join('')
+        + '</tbody></table></div><p class="pro-dim mt-1">Closed trades from the bot\'s own order log (real fills). The backtest of the same setups is below.</p></div>';
+      const seen = (l && l.seen) || [];
+      const act2 = seen.length ? '<div class="pro-card" id="botDeskSeen"><div class="pro-h"><h3>Activity</h3><span class="pro-dim">last ' + seen.length + ' alerts the bot handled</span></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Time</th><th>Coin</th><th class="pro-x">Alert</th><th>What it did</th></tr></thead><tbody>'
+        + seen.map(x => '<tr><td>' + new Date(x.t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</td><td><b>' + esc(x.sym) + '</b></td><td class="pro-x">' + esc(x.what) + '</td><td class="pro-wrap">' + esc(x.why || x.status) + '</td></tr>').join('') + '</tbody></table></div></div>' : '';
+      const none = !l ? '<p class="pro-dim">No state file read from the bot yet. It is read with the sync token (Settings → Sync) at most every 10 minutes.</p>' : '';
+      return '<div class="pro-desk" id="botDesk"><div class="pro-h pro-h0"><h3>Live bot</h3><span class="pro-dim">CoinDCX · real orders</span></div>' + kpi + none + kill + proBotOpenHtml('bot', '') + '<div class="pro-g2">' + strat + act2 + '</div>'
+        + '<div class="pro-h pro-h0 mt-4"><h3>Backtest of the bot\'s setups</h3><span class="pro-dim">on the scanner\'s alerts</span></div></div>';
+    }
     function renderBotTab() {
       const host = document.getElementById('sigBot');
       if (!host) return;
@@ -17696,6 +17798,7 @@
       const chip = (on, label, click, attr) => '<button type="button" class="bot-tog' + (on ? ' on' : '') + '" onclick="' + click + '"' + (attr || '') + '>' + label + '</button>';
       let h = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Auto trade</h3></div>'
         + '<div data-botonlinewrap="1" class="bg-terminal-surface border border-terminal-border rounded-lg px-2.5 py-1.5 mb-2">' + botOnlineHtml('botOnlineTab') + '</div>'
+        + botDeskHtml()
         + '<p class="text-slate-500 text-[11px] mb-3">The setups the live bot trades now, backtested on the scanner\'s alerts: each one played with its own rules (the Fib / Trendline tabs\' way: Delta 15m prices, fees in), then the bot\'s limits over all of them in time order.</p>';
       // Period
       h += '<div class="sig-row" style="border-top:0"><span class="sig-lab">Period</span><div class="sig-ctl"><div id="botPeriodBar" class="seg">'
@@ -20924,6 +21027,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-10.262', pr: 175, title: 'Dashboard and Auto trade desks', pts: ['Dashboard: daily P&L of the last 7 days, latest trades with Auto / Manual, the live bot\'s open positions', 'Auto trade: live bot first (status, open, realized, win rate, risk, kill switch meter, strategies live, activity), then the backtest'] },
       { v: '2026-12-10.261', pr: 174, title: 'Signals Overview', pts: ['New first section: results by period (7 / 30 / 90 days / all), Demo account money, best and worst coins, sides, timeframes', 'Latest results, with a link to the section that has the detail'] },
       { v: '2026-12-10.260', pr: 173, title: 'New look: B Pro (light + dark)', pts: ['Warm paper in light, warm black in dark; serif titles and key numbers, small-caps table heads, ink buttons', 'Laptop: the tabs move to a left sidebar; equity lines drawn in ink', 'Signals section groups: Results, Money, Improve, Dig deeper. Old look saved as a backup'] },
       { v: '2026-12-10.259', pr: 171, title: 'Commodity option, gold and silver back', pts: ['Assets row adds Commodity (gold, silver, oil) next to Crypto and xStocks, in Signals and Analysis', 'Scanner and live bot trade gold (XAU) and silver (XAG) on CoinDCX; the CoinDCX gold test trade passed', 'Auto trade tab now counts gold and silver like the bot'] },
