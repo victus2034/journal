@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-10.260">
+  <meta name="app-version" content="2026-12-10.261">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -651,6 +651,25 @@
       #themeBtn{align-self:flex-start}
       main,body>div.max-w-\[1600px\]{max-width:1600px!important}
     }
+      /* Signals Overview (v.261) */
+    #sigOverview{display:flex;flex-direction:column;gap:16px}
+    #sigOverview .card{padding:14px 16px}
+    #sigOverview .ov-g2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+    @media (min-width:900px){#sigOverview .ov-g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+    #sigOverview .ov-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px;border-bottom:2px solid var(--ink);padding-bottom:6px}
+    #sigOverview .ov-h h3{font-family:var(--serif);font-size:17px;color:var(--txt)}
+    #sigOverview .ov-link{font-size:12.5px;color:var(--acc);white-space:nowrap;min-height:32px}
+    #sigOverview .ov-sub{font-size:12px;color:var(--dim);margin-top:6px}
+        #sigOverview .ov-t{width:100%;font-size:13px;margin-bottom:10px}
+    #sigOverview .ov-t td{padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+    #sigOverview .ov-t th{padding:5px 6px;text-align:left}
+    #sigOverview .ov-t .num{text-align:right;font-variant-numeric:tabular-nums}
+    #sigOverview .ov-kv{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+    #sigOverview .ov-kv span{display:block;font-size:11.5px;font-weight:600;font-variant-caps:all-small-caps;letter-spacing:.04em;color:var(--dim)}
+    #sigOverview .ov-kv b{font-family:var(--serif);font-size:18px;font-weight:600;color:var(--txt);font-variant-numeric:tabular-nums}
+    #sigOverview .ov-kv b.text-emerald-400{color:var(--pos)}#sigOverview .ov-kv b.text-rose-400{color:var(--neg)}
+    #sigOverview .ov-more{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
+    @media (max-width:639px){#sigOverview .ov-x{display:none}}
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -1053,6 +1072,8 @@
 
       <!-- Sections -->
       <div id="sigSecBar" class="tabs"></div>
+
+      <section data-sigsec="overview" class="space-y-4 hidden"><div id="sigOverview"></div></section>
 
       <section data-sigsec="alerts" class="space-y-4">
         <div class="sig-cal-wrap">
@@ -13454,6 +13475,67 @@
     // The alerts with a result, oldest first: the same set the Backtest report plays.
     // In the order sent; alerts of the same minute by key, so the drawdown, the losing run and
     // the Demo account come out the same on every device (they followed the order alerts were loaded in).
+    // Overview (v.261, B Pro step 2): the one page to read first (the holds-up verdict is on the strip above). Results by period,
+    // the Demo account's money on its own settings, best / worst coins, sides and timeframes, and the latest
+    // alerts, each with a link to the section that has the detail. It reads the same graded alerts as the report.
+    const OV_PERIODS = [["Last 7 days", 7], ["Last 30 days", 30], ["Last 90 days", 90], ["All in view", 0]];
+    function ovGo(k) { setSigSec(k); const b = document.getElementById('sigSecBar'); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    function renderSigOverview(pairs) {
+      const host = document.getElementById('sigOverview');
+      if (!host) return;
+      const graded = sigGraded(pairs);
+      if (!graded.length) { host.innerHTML = '<div class="card"><h3>Overview</h3><p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p></div>'; return; }
+      const tone = v => v == null ? '' : v > 0 ? 'text-emerald-400' : v < 0 ? 'text-rose-400' : '';
+      const R = v => '<span class="' + tone(v) + '">' + rfmt(v) + '</span>';
+      const link = (k, t) => '<button type="button" class="ov-link" onclick="ovGo(\'' + k + '\')">' + t + ' →</button>';
+      const head = (t, k, lt) => '<div class="ov-h"><h3>' + t + '</h3>' + (k ? link(k, lt) : '') + '</div>';
+      // By period: counted back from the newest graded alert, so an old view still reads.
+      const lastD = btDate(graded[graded.length - 1].pr.signal.date);
+      const prow = ([l, d]) => {
+        const xs = d ? graded.filter(x => { const t = btDate(x.pr.signal.date); return t && lastD - t < d * 864e5; }) : graded;
+        const st = sigRunStats(xs.map(x => x.o.r));
+        if (!st.n) return '<tr><td>' + l + '</td><td class="num">0</td><td class="num" colspan="5">—</td></tr>';
+        return '<tr><td>' + l + '</td><td class="num">' + st.n + '</td><td class="num">' + pct(st.win) + '</td><td class="num">' + R(st.tot) + '</td><td class="num">' + R(st.avg) + '</td><td class="num ov-x">' + pfFmt(st.pf) + '</td><td class="num ov-x">' + (st.maxDD ? '-' + st.maxDD.toFixed(2) + 'R' : '0R') + '</td></tr>';
+      };
+      const period = '<div class="card">' + head('By period', 'alerts', 'Alerts') + '<div class="overflow-x-auto"><table class="ov-t"><thead><tr><th>Period</th><th class="num">Trades</th><th class="num">Win</th><th class="num">Total</th><th class="num">A trade</th><th class="num ov-x">PF</th><th class="num ov-x">Max DD</th></tr></thead><tbody>'
+        + OV_PERIODS.map(prow).join('') + '</tbody></table></div><p class="ov-sub">Every alert at 1R, after fees. Counted back from the newest result, ' + fmtDay(graded[graded.length - 1].pr.signal.date) + '.</p></div>';
+      // Money: the Demo account on its own settings.
+      let money = '';
+      try {
+        const cfg = demoCfg(), sym = curSym(cfg.cur), nf = sigNoFee();
+        if (cfg && !cfg.err) {
+          const run = demoRun(demoPlay(cfg, cfg.feesOn, graded.map(x => demoRowOf(x, nf))), cfg);
+          const m = v => (v < 0 ? '-' : '') + sym + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const kv = (l, v, c) => '<div><span>' + l + '</span><b class="' + (c || '') + '">' + v + '</b></div>';
+          money = '<div class="card">' + head('Demo account', 'demo', 'Demo account') + '<div class="ov-kv">'
+            + kv('Start → now', m(cfg.start) + ' → ' + m(run.total), tone(run.total - cfg.start))
+            + kv('Return', (run.ret >= 0 ? '+' : '') + run.ret.toFixed(2) + '%', tone(run.ret))
+            + kv('Max drawdown', run.maxDDPct ? '-' + run.maxDDPct.toFixed(2) + '%' : '0%', run.maxDDPct ? 'text-rose-400' : '')
+            + kv('Trades placed', run.trades.length + ' · ' + run.wins + 'W / ' + run.losses + 'L')
+            + kv('Skipped', String(run.skips.length))
+            + kv('Fees paid', m(run.fees)) + '</div><p class="ov-sub">' + esc((cfg.mode === 'fixed' ? m(cfg.fixed) + ' a trade' : cfg.pct + '% a trade') + (cfg.lev ? ' · ' + cfg.lev + 'x cap' : '') + ' · change it in Demo account') + '</p>'
+            + '<div class="ov-more">' + link('est', 'Next month (Estimator)') + link('best', 'Best settings') + link('fall', 'Losing stretch') + '</div></div>';
+        }
+      } catch (e) { money = ''; }
+      // Groups: coins, sides, timeframes.
+      const grp = (keyOf) => { const m = new Map(); graded.forEach(x => { const k = keyOf(x.pr.signal); if (!k) return; const a = m.get(k) || []; a.push(x.o.r); m.set(k, a); });
+        return [...m].map(([k, rs]) => { const st = sigRunStats(rs); return { k, n: st.n, tot: st.tot, avg: st.avg, win: st.win }; }); };
+      const gtab = (title, rows, first) => '<table class="ov-t"><thead><tr><th>' + title + '</th><th class="num">Trades</th><th class="num">Win</th><th class="num">Total</th></tr></thead><tbody>'
+        + rows.map(g => '<tr><td>' + esc(g.k) + '</td><td class="num">' + g.n + '</td><td class="num">' + pct(g.win) + '</td><td class="num">' + R(g.tot) + '</td></tr>').join('') + '</tbody></table>';
+      const coins = grp(s => String(s.symbol || '').replace(/USDT?$|USD$/, '')).sort((a, b) => b.tot - a.tot);
+      const top = coins.slice(0, 3), bot = coins.length > 3 ? coins.slice(-Math.min(3, coins.length - 3)).reverse() : [];
+      const sides = grp(s => /^(buy|long)$/i.test(s.side) ? 'Long' : /^(sell|short)$/i.test(s.side) ? 'Short' : '').sort((a, b) => b.tot - a.tot);
+      const tfs = grp(s => String(s.timeframe || '').toUpperCase()).sort((a, b) => b.tot - a.tot);
+      const where = '<div class="card">' + head('Where the result comes from', 'edge', 'Breakdowns') + '<div class="ov-g2">'
+        + '<div>' + gtab('Best coins', top) + (bot.length ? gtab('Worst coins', bot) : '') + '</div>'
+        + '<div>' + (sides.length ? gtab('Side', sides) : '') + (tfs.length ? gtab('Timeframe', tfs) : '') + '</div></div></div>';
+      // Latest alerts with a result.
+      const last = graded.slice(-6).reverse();
+      const latest = '<div class="card">' + head('Latest results', 'alerts', 'All alerts') + '<div class="overflow-x-auto"><table class="ov-t"><thead><tr><th>Date</th><th>Coin</th><th class="ov-x">Side</th><th class="ov-x">TF</th><th>Exit</th><th class="num">R</th></tr></thead><tbody>'
+        + last.map(x => { const sg = x.pr.signal; return '<tr><td>' + fmtDay(sg.date) + '</td><td>' + esc(String(sg.symbol || '').replace(/USDT?$|USD$/, '')) + '</td><td class="ov-x">' + esc(/^(buy|long)$/i.test(sg.side) ? 'LONG' : 'SHORT') + '</td><td class="ov-x">' + esc(String(sg.timeframe || '').toUpperCase()) + '</td><td>' + esc(x.o.label || sg.outcome || '—') + '</td><td class="num">' + R(x.o.r) + '</td></tr>'; }).join('')
+        + '</tbody></table></div></div>';
+      host.innerHTML = '<div class="ov-g2">' + period + money + '</div><div class="ov-g2">' + where + latest + '</div>';
+    }
     function sigGraded(pairs) {
       const k = pr => sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "");
       return pairs.map(pr => ({ pr, o: outcomeOf(pr), k: k(pr) })).filter(x => x.o)
@@ -16974,7 +17056,7 @@
       return h;
     }
     /* =================== SECTION TABS (Signals and Analysis) =================== */
-    const SIG_SECS = [{ k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
+    const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
     const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "options", label: "Nifty options" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
     function dashSecList() { return DASH_SECS; }
@@ -17015,6 +17097,7 @@
     // filters last picked, so a filter click redraws one section instead of five.
     let sigView = null; // { pairs, mkt, done }
     const SIG_LAZY = {
+      overview: pairs => renderSigOverview(pairs),
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
@@ -20841,6 +20924,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-10.261', pr: 174, title: 'Signals Overview', pts: ['New first section: results by period (7 / 30 / 90 days / all), Demo account money, best and worst coins, sides, timeframes', 'Latest results, with a link to the section that has the detail'] },
       { v: '2026-12-10.260', pr: 173, title: 'New look: B Pro (light + dark)', pts: ['Warm paper in light, warm black in dark; serif titles and key numbers, small-caps table heads, ink buttons', 'Laptop: the tabs move to a left sidebar; equity lines drawn in ink', 'Signals section groups: Results, Money, Improve, Dig deeper. Old look saved as a backup'] },
       { v: '2026-12-10.259', pr: 171, title: 'Commodity option, gold and silver back', pts: ['Assets row adds Commodity (gold, silver, oil) next to Crypto and xStocks, in Signals and Analysis', 'Scanner and live bot trade gold (XAU) and silver (XAG) on CoinDCX; the CoinDCX gold test trade passed', 'Auto trade tab now counts gold and silver like the bot'] },
       { v: '2026-12-10.258', pr: 170, title: 'Scanner 45 CoinDCX coins', pts: ['Scanner adds SHIB, ZRO, ICP, APT, FET, ETHFI, ATOM, CRV, OP, BONK, LTC, ONDO, ARB, ETC, TIA (CoinDCX only audit)', 'FET, ICP, CRV, ATOM get 30-day volumes; FET gets its CoinDCX order sizes for the Demo account', 'Live bot trades on CoinDCX only for now'] },
