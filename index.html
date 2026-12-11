@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.280">
+  <meta name="app-version" content="2026-12-11.281">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -20705,6 +20705,26 @@
       if (BOT_MONEY_KEYS.indexOf(k) !== -1) x = +(x / botFx()).toFixed(4);     // typed in ₹ or $, kept in USDT
       botDraftPut(k, x);
     }
+    // Settings → Auto trade: a card per added strategy (from a saved slot), with Remove (lakky, 2026-12-11).
+    function botSetCustomHtml(cfg, stats) {
+      return botStratList(cfg).map(x => {
+        const S = botCustomSetup(x), cx = (stats && stats.custom) || {};
+        return '<div class="bot-setup" data-botstrat="' + esc(x.id) + '" data-botcustom="' + esc(x.id) + '">'
+          + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(S.label) + '</div><div class="text-[10.5px] text-slate-500">' + esc(S.what) + '</div></div>'
+          + '<button type="button" class="bot-tog" data-botsetrem="' + esc(x.id) + '" onclick="botSetCustomRemove(\'' + esc(x.id) + '\')">' + (botSetRemAsk === x.id ? 'Tap again to remove' : 'Remove') + '</button></div>'
+          + '<div class="bs-rules">' + S.chips.map(c => '<span>' + esc(c) + '</span>').join('') + '</div>'
+          + '<p class="text-[10.5px] mt-1.5 ' + (x.bot ? 'text-emerald-400">The live bot trades it once saved' : 'text-amber-300">Backtest only: ' + esc((x.why || [])[0] || 'no live version')) + '</p>'
+          + (cx.n ? '<p class="bs-last">Added strategies so far: <b>' + cx.n + ' closed</b> · ' + rfmt(cx.r) + '</p>' : '')
+          + '</div>';
+      }).join('');
+    }
+    let botSetRemAsk = "";
+    function botSetCustomRemove(id) {
+      if (botSetRemAsk !== id) { botSetRemAsk = id; renderBotSettings(); setTimeout(() => { if (botSetRemAsk === id) { botSetRemAsk = ""; renderBotSettings(); } }, 4000); return; }
+      botSetRemAsk = "";
+      botDraftPut("custom", botStratList(botWanted(true).cfg).filter(x => x.id !== id));
+      toast("Removed: Save to bot to send it");
+    }
     function botSetFlip(k) { botDraftPut(k, !botWanted(true).cfg[k]); }
     function botSetPick(k, v) { botDraftPut(k, v); }
     function botSetLevel(lv, on) { const cur = botWanted(true).cfg.fibLevels || []; botDraftPut("fibLevels", FIB_LEVEL_KEYS.filter(x => x === lv ? on : cur.indexOf(x) !== -1)); }
@@ -20892,11 +20912,12 @@
       const S = botSetups(w.cfg).S, row = (f, g) => botFieldRow(f[0], f[1], f[2], f[3], w, own, draft, errKeys);
       h += '<div id="botSetForm" class="space-y-3"><div class="text-slate-300 font-semibold">Strategies</div><div id="botStrats" class="bot-setups">';
       BOT_STRATS.forEach(s => {
+        if (!w.cfg[s.on]) return; // removed: an Add back button below
         const g = BOT_FIELDS.find(x => x.k === s.k), on = !!w.cfg[s.on], x = stats[s.k], r = botStratRisk(w.cfg, s.k), setup = S.find(y => y.k === s.s) || {};
         const typ = botMedian(x.stops.slice(-20)) || typAll, sz = botSize(w.cfg, typ, r);
         h += '<div class="bot-setup' + (on ? '' : ' off') + '" data-botstrat="' + s.k + '" data-botgroup="' + s.k + '">'
           + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(s.label) + '</div><div class="text-[10.5px] text-slate-500">' + esc(setup.what || '') + '</div></div>'
-          + '<div data-botrow="' + s.on + '"' + (s.on in draft ? ' class="bot-draft"' : '') + '><button type="button" class="bot-tog' + (on ? ' on' : '') + '" data-botfield="' + s.on + '" onclick="botSetFlip(\'' + s.on + '\')">' + (on ? 'On' : 'Off') + '</button></div></div>'
+          + '<div data-botrow="' + s.on + '"' + (s.on in draft ? ' class="bot-draft"' : '') + '><button type="button" class="bot-tog" data-botfield="' + s.on + '" onclick="botSetFlip(\'' + s.on + '\')">Remove</button></div></div>'
           + '<div class="bs-nums" data-botres="' + s.k + '">'
           + '<div><b class="mono-num">' + x.n + (x.open ? ' <span class="text-[10px] text-amber-300">+' + x.open + ' open</span>' : '') + '</b><i>closed</i></div>'
           + '<div><b class="mono-num">' + (x.n ? x.w + 'W ' + x.l + 'L' : '—') + '</b><i>wins</i></div>'
@@ -20908,7 +20929,10 @@
           + '<p class="bs-last" data-botchanged="' + s.k + '">' + botChangedLine(s.k) + '</p>'
           + '<p class="bs-last" style="margin-top:.3rem;padding-top:0;border-top:0" data-botlast="' + s.k + '">Last trade: ' + (x.last ? '<b>' + esc(balTimeText(x.last.t * 1000)) + '</b> · ' + esc(x.last.sym + ' ' + (x.last.side === 'short' ? 'short' : 'long')) : '<b>No trades yet</b>') + '</p></div>';
       });
-      h += '</div>';
+      h += botSetCustomHtml(w.cfg, stats) + '</div>';
+      const goneB = BOT_STRATS.filter(s => !w.cfg[s.on]);
+      h += '<div id="botSetAddBar" class="flex flex-wrap items-center gap-2">' + goneB.map(s => '<button type="button" class="bot-tog" data-botsetback="' + s.on + '" onclick="botSetFlip(\'' + s.on + '\')">Add back ' + esc(s.label) + '</button>').join('')
+        + '<span class="text-[10.5px] text-slate-500">Add a strategy from a saved slot: Signals → Auto trade → + Add strategy.</span></div>';
       // 4. The account: default risk, leverage, smallest order, open cap, kill switch
       const acc = BOT_FIELDS.find(x => x.k === "money");
       const part = (title, keys) => '<div class="bot-acc-part min-w-0"><div class="bs-sub">' + title + '</div><div class="grid grid-cols-1 gap-y-2">' + keys.map(key => row(key === 'cap' ? ['cap', 'New trades', '', 'Buys and sells together, in any rolling window. Off = no limit'] : acc.f.find(f => f[0] === key), acc)).join('') + '</div></div>';
@@ -21622,6 +21646,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.281', pr: 190, title: 'Settings → Auto trade: Remove strategies', pts: ['Each strategy card has Remove (was On / Off); a removed one leaves the list and gets an Add back button', 'Strategies added from a saved slot now show in Settings too, with Remove (tap twice)'] },
       { v: '2026-12-11.280', pr: 189, title: 'Auto trade: added strategy gets the shared alerts', pts: ['An alert that an added strategy and a built-in strategy both want now goes to the added one, like the live bot (it tries added strategies first). Before, the built-in took it and the added card showed it as skipped by the limits'] },
       { v: '2026-12-11.279', pr: 188, title: 'Auto trade: BTC move and Max trades go live', pts: ['An added strategy\'s BTC move filter and Max trades now go to the live bot too (One trade per coin is already the bot\'s rule)', 'Strategies added as Backtest only for these update on their own: press Save in Settings → Auto trade'] },
       { v: '2026-12-11.278', pr: 187, title: 'Grade A / B / C for trendline alerts', pts: ['Score is gone from Break down by on Fib and Trendline (only zone alerts have one)', 'Trendline alerts get a Grade from break vs touch, stop width and BTC trend: A did best and C worst in both older and newer alerts', 'New Grade row in Which alerts and Grade in Break down by'] },
