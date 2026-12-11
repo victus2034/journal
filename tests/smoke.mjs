@@ -8498,6 +8498,101 @@ async function fallRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push(e); });
 }
 // Multi-pick filters and Best settings "Compare my picks" (lakky, 2026-12-09).
+async function weekdayRun() {
+  // v.275: Weekday row (only alerts on the picked days) + Backtest report Month x weekday and Type x BTC trend.
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100)); try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    const r = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTlType: '', sigTgt: '', sigDow: '', sigSec: 'report' });
+      switchTab('signals'); renderSignalsTable();
+      // helpers
+      state.ui.sigDow = 'sun,mon,junk,mon'; eq(sigDowKey(), 'mon,sun', 'order, junk, repeat');
+      state.ui.sigDow = 'mon,tue,wed,thu,fri,sat,sun'; eq(sigDowKey(), '', 'all seven = every day');
+      eq(sigDowLabel('mon,tue,wed,thu,fri'), 'Mon – Fri', 'weekdays label'); eq(sigDowLabel('sun,sat'), 'Sat – Sun', 'weekend label'); eq(sigDowLabel('wed,mon'), 'Mon + Wed', 'pick label');
+      eq(sigDowOf({ date: '2026-12-11' }), 'fri', '11 Dec 2026 is a Friday');
+      const n = k => { state.ui.sigDow = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n(''), days = SIG_DOW_ORDER.map(n);
+      if (!all) bad.push('no alerts in the fixture view');
+      eq(days.reduce((a, b) => a + b, 0), all, 'the seven days add up to all');
+      eq(n('mon,thu'), days[0] + days[3], 'Mon + Thu = each added');
+      n('sat,sun'); if (!sigView.pairs.every(pr => ['sat', 'sun'].indexOf(sigDowOf(pr.signal)) !== -1)) bad.push('a weekday alert left in Sat – Sun');
+      // bar counts = what each day keeps; the picked ones look on
+      const btn = k => document.querySelector('#sigDowBar button[data-dow="' + k + '"]');
+      n('');
+      SIG_DOW_ORDER.forEach((k, i) => { const t = (btn(k) || {}).innerText || ''; if (t !== SIG_DOWS[i][1] + ' ' + days[i]) bad.push('button ' + k + ' reads ' + t); });
+      setSigDow('mon'); setSigDow('fri'); eq(sigDowKey(), 'mon,fri', 'tap two');
+      if (!/amber/.test(btn('mon').className) || !/amber/.test(btn('fri').className) || /amber/.test(btn('').className)) bad.push('bar shows the picks');
+      if (!/Mon \+ Fri only/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line: ' + document.getElementById('sigWhichSum').innerText);
+      if (!document.querySelector('#view-signals .sig-row[data-k="dow"]').classList.contains('chg')) bad.push('row dot');
+      setSigDow('mon,tue,wed,thu,fri', 1); eq(sigDowKey(), 'mon,tue,wed,thu,fri', 'Mon – Fri button');
+      // Best settings filter chain keeps the same alerts
+      const bsN = inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length);
+      eq(bsN, sigView.pairs.length, 'Best settings sees the Weekday filter');
+      // slots keep it
+      eq(slotSnap('trendline').sigDow, 'mon,tue,wed,thu,fri', 'saved slot keeps the weekday pick');
+      resetSigWhich(); eq(sigDowKey(), '', 'Reset clears it');
+      return bad;
+    });
+    check(!r.length, 'weekday filter: ' + r.join(' | '));
+    // The two new report blocks: month x weekday totals add up; type x trend splits the graded crypto alerts.
+    const t = await page.evaluate(() => {
+      const bad = [];
+      const real = mktBiasOn, kinds = ['bull', 'bear', 'side']; let i = 0; const memo = {};
+      mktBiasOn = (date, time) => kinds[(memo[date + time] ??= i++) % 3];
+      try {
+        state.ui.sigDow = ''; setSigSec('report'); renderSignalsTable();
+        const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
+        const host = document.getElementById('pl_report'), txt = host ? host.innerText : '';
+        if (!/Month × weekday/.test(txt) || !/Type × BTC trend/.test(txt)) bad.push('sections missing: ' + txt.slice(0, 120));
+        const mwT = document.getElementById('plMwT');
+        if (!mwT) bad.push('no month x weekday table'); else {
+          state.ui.plMw = 'n'; plMwSet('n');
+          const T = document.getElementById('plMwT'), last = [...T.querySelectorAll('tbody tr')].pop(), cells = [...last.querySelectorAll('td')].map(td => td.innerText.trim());
+          const cols = cells.slice(1, 8).map(x => +x || 0), totalCell = +cells[8];
+          if (cols.reduce((a, b) => a + b, 0) !== g.length || totalCell !== g.length) bad.push('trades by weekday ' + cols + ' total ' + totalCell + ' not ' + g.length);
+          plMwSet('net');
+        }
+        const tt = document.getElementById('plTtT');
+        if (!tt) bad.push('no type x trend table'); else {
+          const crypto = g.filter(x => !isNseSig(x.pr.signal));
+          const tot = [...tt.querySelectorAll('tbody tr')].pop(), any = tot.querySelectorAll('td')[4].innerText;
+          if (!new RegExp('^\\S*\\s*\\S+\\n?\\s*' + crypto.length + ' · ').test(any.replace(/^[✅❌➖❔]\s*/, '').replace(/^[^\n]*\n/, '') + '') && any.indexOf(crypto.length + ' · ') === -1) bad.push('All types / Any day cell ' + JSON.stringify(any) + ' not ' + crypto.length + ' trades');
+          const per = kinds.map(k => crypto.filter(x => mktBiasOn(x.pr.signal.date, x.pr.signal.time) === k).length);
+          [1, 2, 3].forEach((c, j) => { const v = tot.querySelectorAll('td')[c].innerText; if (per[j] && v.indexOf(per[j] + ' · ') === -1) bad.push(kinds[j] + ' cell ' + JSON.stringify(v) + ' not ' + per[j]); });
+          if (!document.querySelectorAll('#plTtWords li').length) bad.push('no words per trend');
+          plTtSet('month');
+          if (!/With trend/.test(document.getElementById('plTtT').innerText)) bad.push('By month view lacks With trend');
+          plTtSet('type');
+        }
+      } finally { mktBiasOn = real; }
+      return bad;
+    });
+    check(!t.length, 'reports: ' + t.join(' | '));
+  } catch (e) { errs.push('weekdayRun threw: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekday filter, Month x weekday and Type x BTC trend reports');
+  errs.forEach(e => { console.log('     ' + e); failures.push(e); });
+}
+
 async function multiPickRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -10654,6 +10749,7 @@ await droppedCoinsRun(data);
 await nseSinceRun(data);
 await fallRun();
 await multiPickRun();
+await weekdayRun();
 await bestSettingsRun();
 await autoTradeRun();
 await proLapRun();

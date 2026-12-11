@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.274">
+  <meta name="app-version" content="2026-12-11.275">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -806,6 +806,7 @@
     .pl-t tbody tr:first-child td{border-top:0}
     .pl-t .num{text-align:right}
     .pl-t tr.pl-tot td{font-weight:600}
+    .pl-t .pl-cs{font-size:10px;opacity:.65;font-weight:400;white-space:nowrap}.pl-t .pl-mute{opacity:.4}.pl-t tr.pl-subrow td:first-child{padding-left:1.4rem;opacity:.85}
     .pl-t.tight{font-size:13px}.pl-t.tight td,.pl-t.tight th{padding-left:.55rem;padding-right:.55rem}
     .pl-box{overflow-x:auto!important}
     .pl-t tbody tr:hover td{background:var(--hover)}
@@ -1366,6 +1367,7 @@
           <div id="sigTlWrap" class="sig-row" data-k="tl"><span class="sig-lab">Type</span><div class="sig-ctl"><div id="sigTlBar"></div></div></div>
           <div class="sig-row" data-k="btc"><span class="sig-lab">BTC day</span><div class="sig-ctl"><div id="sigMktBar"></div></div></div>
           <div class="sig-row" data-k="btcmv"><span class="sig-lab">BTC move</span><div class="sig-ctl"><div id="sigMvBar"></div></div></div>
+          <div class="sig-row" data-k="dow"><span class="sig-lab">Weekday</span><div class="sig-ctl"><div id="sigDowBar"></div></div></div>
           <div class="sig-row hidden" data-k="nifty"><span class="sig-lab">Nifty day</span><div class="sig-ctl"><div id="sigNiftyBar"></div></div></div>
           <div class="sig-row" data-k="cap"><span class="sig-lab">Max trades</span><div class="sig-ctl"><div id="sigCapBar"></div></div></div>
           <div class="sig-row" data-k="one"><span class="sig-lab">One trade per coin</span><div class="sig-ctl"><div id="sigOneBar"></div></div></div>
@@ -4892,6 +4894,9 @@
       renderSlotBar(kind);
       if (mfSig) { pairs = pairs.filter(pr => mktPassSig(pr.signal)); preCoin = preCoin.filter(pr => mktPassSig(pr.signal)); }
       if (niftyHere && niftyFilter()) { pairs = pairs.filter(pr => niftyPassSig(pr.signal)); preCoin = preCoin.filter(pr => niftyPassSig(pr.signal)); }
+      const dowK = sigDowKey(), dowN0 = pairs.length;
+      renderSigDowBar(sigDowCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
+      if (dowK) { pairs = pairs.filter(pr => sigDowPass(pr.signal, dowK)); preCoin = preCoin.filter(pr => sigDowPass(pr.signal, dowK)); }
       renderSigCapBar(); renderSigOneBar();
       if (sigLimitOn()) { pairs = sigCapPairs(pairs); preCoin = sigCapPairs(preCoin); }
 
@@ -4921,7 +4926,7 @@
       sigView.empty = sigView.pairs.length ? null : sigEmptyWhy({ kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
         range, lastDate: chanPairs.reduce((m, pr) => pr.signal.date > m && (!range.from || pr.signal.date < range.from) ? pr.signal.date : m, ""),
         asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move,
-        nf: niftyHere ? niftyFilter() : "", nfCnt });
+        nf: niftyHere ? niftyFilter() : "", nfCnt, dow: dowK, dowN0 });
       sigView.preCoin = coinKeep ? (skipTiny ? preCoin.filter(pr => !isTiny(pr)) : preCoin) : sigView.pairs;
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
@@ -12157,6 +12162,39 @@
         bar.appendChild(b);
       });
     }
+    // Weekday (lakky, 2026-12-11: "choose the days it only trade on"): alerts on the picked days only, by the alert's
+    // own (IST) date, the same day the Break down by Weekday table uses. Stored as one comma list (mon..sun); none = every day.
+    const SIG_DOWS = [["mon", "Mon", 1], ["tue", "Tue", 2], ["wed", "Wed", 3], ["thu", "Thu", 4], ["fri", "Fri", 5], ["sat", "Sat", 6], ["sun", "Sun", 0]];
+    const SIG_DOW_ORDER = SIG_DOWS.map(d => d[0]);
+    function sigDowKey() { const a = selOf(state.ui.sigDow, SIG_DOW_ORDER); return a.length === 7 ? "" : a.join(","); }
+    function sigDowOf(sig) { const x = btDate(sig && sig.date); if (!x) return ""; const d = SIG_DOWS.find(y => y[2] === x.getDay()); return d ? d[0] : ""; }
+    function sigDowPass(sig, k) { return !k || hasSel(k, sigDowOf(sig)); }
+    function sigDowLabel(k) {
+      const a = selOf(k, SIG_DOW_ORDER), j = a.join(",");
+      if (j === "mon,tue,wed,thu,fri") return "Mon – Fri";
+      if (j === "sat,sun") return "Sat – Sun";
+      return a.map(x => SIG_DOWS.find(d => d[0] === x)[1]).join(" + ");
+    }
+    function setSigDow(k, only) { state.ui.sigDow = !k ? "" : only ? k : toggleSel(sigDowKey(), k, SIG_DOW_ORDER); if (selOf(state.ui.sigDow, SIG_DOW_ORDER).length === 7) state.ui.sigDow = ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    // cnt: alerts each day would keep here (before the Weekday row).
+    function renderSigDowBar(cnt) {
+      const bar = document.getElementById('sigDowBar');
+      if (!bar) return;
+      const cur = sigDowKey();
+      bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
+      bar.title = "Count only alerts on the days you pick (the alert's date, IST). Tap days to add or remove them; All = every day.";
+      bar.innerHTML = '';
+      const mk = (label, k, act, js, n) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.dow = k;
+        b.className = 'px-2 py-1 rounded-md font-semibold ' + (act ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.innerText = label + (n != null ? ' ' + n : ''); b.onclick = js; bar.appendChild(b);
+      };
+      mk('All', '', !cur, () => setSigDow(''), cnt ? cnt.all : null);
+      SIG_DOWS.forEach(d => mk(d[1], d[0], hasSel(cur, d[0]), () => setSigDow(d[0]), cnt ? cnt[d[0]] || 0 : null));
+      mk('Mon – Fri', 'wk', cur === 'mon,tue,wed,thu,fri', () => setSigDow('mon,tue,wed,thu,fri', 1));
+      mk('Sat – Sun', 'we', cur === 'sat,sun', () => setSigDow('sat,sun', 1));
+    }
+    function sigDowCounts(pairs) { const c = { all: pairs.length }; pairs.forEach(pr => { const k = sigDowOf(pr.signal); if (k) c[k] = (c[k] || 0) + 1; }); return c; }
     function sigTlLine(sig) {
       const l = parseInt(String(sig.key || "").split("|")[3], 10);
       return l === 0 || l === 1 ? l : sig.side === "short" ? 1 : 0;
@@ -12623,17 +12661,17 @@
     }
     function toggleSigRows() { state.ui.sigAllRows = !sigRowsAll(); save(); paintSigMore(); }
     function resetSigWhich() {
-      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false });
+      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "" });
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
     // Which rows are set away from their default (a dot on the label). Period is left out: any
     // period is a normal pick.
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(),
+      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), dow: !!sigDowKey(),
         tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
     }
-    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv", "nifty", "cap", "one"];
+    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv", "dow", "nifty", "cap", "one"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
     function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
@@ -12659,6 +12697,7 @@
         if (btcHere !== false && mktFilter()) bits.push(mktDaysTxt());
         if (btcHere !== false && mvFilter()) bits.push(mvHint());
         if (niftyHere && niftyFilter()) bits.push(niftyDaysTxt());
+        if (sigDowKey()) bits.push(sigDowLabel(sigDowKey()) + ' only');
         if (sigCapN()) bits.push('max ' + sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word);
         if (sigOneOn()) bits.push('one trade per coin');
         which.innerText = bits.join(' · ');
@@ -14851,6 +14890,8 @@
         const why = st.blocks[cm.k] || (cm.venue ? cm.label + ' lists none of these ' + al + 'alerts' : 'none of these ' + al + 'alerts are on ' + coinSetTxt(st.coinSet, cm.label));
         return { why: 'coins', msg: 'No alerts left: ' + why + '. ' + st.assetN + ' ' + al + 'alert' + (st.assetN === 1 ? '' : 's') + ' before Coins.', fix: btn('Coins: All (' + st.assetN + ')', "setSigCoins('')") + (st.asset ? ' ' + btn('Assets: Both', "setSigAsset('')") : '') };
       }
+      // The Weekday row emptied it.
+      if (!st.dayN && st.dow && st.dowN0) return { why: 'weekday', msg: 'No alerts here on ' + sigDowLabel(st.dow) + ' (' + st.dowN0 + ' on other days).', fix: btn('All days (' + st.dowN0 + ')', "setSigDow('')") };
       // With no BTC days on the device (loading, or Delta could not be reached) no alert can match: say so.
       // The BTC day emptied it: say which days these alerts did fall on, with a button for each that has some.
       if (!st.dayN && st.mf && !(st.mv && st.dayCnt && !st.dayCnt.all)) {
@@ -15156,14 +15197,14 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn() }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey() }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -15198,6 +15239,7 @@
       if (cryptoHere && mktFiltersOn()) pairs = pairs.filter(pr => mktPassSig(pr.signal));
       if (niftyFilter() && all.some(pr => isNseSig(pr.signal)) && !cryptoHere && mkt !== "crypto") pairs = pairs.filter(pr => niftyPassSig(pr.signal));
       if (state.ui.bsPhase) pairs = pairs.filter(pr => bsPhaseOf(pr.signal) === state.ui.bsPhase);
+      { const dk = sigDowKey(); if (dk) pairs = pairs.filter(pr => sigDowPass(pr.signal, dk)); }
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
@@ -15215,7 +15257,7 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
@@ -18239,7 +18281,7 @@
     // sync (journal.json "sigSlots"), each slot's newer save winning, so the iPad and the iPhone share them.
     const SLOT_N = 3, SLOT_KINDS = ["fib", "trendline"];
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
-      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne"];
+      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
     const SLOT_SKIP = { fib: ["sigTlType"], trendline: ["sigLvlOff", "sigLvl"] };
     // The settings now, read the way the tab reads them.
@@ -18255,7 +18297,7 @@
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
     const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
       sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s",
-      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b" };
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s" };
     function slotValOk(k, v) {
       const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
       if (t === "s") return typeof v === "string" && v.length <= 120;
@@ -21384,6 +21426,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.275', pr: 185, title: 'Weekday filter + two new reports', pts: ['Which alerts → Weekday: pick the days (Mon-Sun, or Mon – Fri / Sat – Sun) and every number counts only alerts on those days', 'Backtest report → Month × weekday: each month of the Period by each weekday (Net R, Avg R, Win % or Trades)', 'Backtest report → Type × BTC trend: how each type did on Bullish, Bearish and Sideways BTC days (✅ works / ❌ loses), and by month'] },
       { v: '2026-12-11.274', pr: 184, title: 'Backtest report: one month table', pts: ['"Results by month" is gone: it showed the same numbers as Break down by → Month (week is under Break down by → Week)', 'Break down by → Month names the month: "November 2026", not "2026-11"'] },
       { v: '2026-12-11.273', pr: 183, title: 'Auto trade follows the ₹ / $ switch', pts: ['Live bot numbers, kill switch, open positions and strategies now show in ₹ when ₹ INR is picked (bot amounts are USDT, read at the CoinDCX rate)'] },
       { v: '2026-12-11.272', pr: 183, title: 'iPad and iPhone get the new layout', pts: ['Signals, Dashboard and Auto trade look like the laptop on iPad and iPhone too', 'Top numbers 3 across on iPad upright, 2 on iPhone; side-by-side blocks stack on iPhone; section tabs scroll in one row', 'Nothing pushes the page sideways; iPad on its side drops the brand name so the books fit'] },
@@ -21767,6 +21810,7 @@
       if (px) out.push(['Partial', px.label, true]);
       if (btcHere !== false) out.push(['BTC', mktFilter() ? mktDaysTxt() : 'Any', chg.btc]);
       if (btcHere !== false && mvFilter()) out.push(['BTC move', mvHint(), true]);
+      if (sigDowKey()) out.push(['Weekday', sigDowLabel(sigDowKey()), true]);
       if (sigCapN()) out.push(['Max', sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word, true]);
       if (sigOneOn()) out.push(['One per coin', 'On', true]);
       if (tg) out.push(['Hold', sigHold() === 'tp' ? 'Till TP / SL' : '20 candles', chg.hold]);
@@ -22011,12 +22055,99 @@
         shown.map(r => [esc(dim.show ? dim.show(r.key) : r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
         + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
       const bd = plSec('Break down by', '<div class="pl-seg sm">' + BT_DIMS.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
+      const mw = plMonthDow(graded), tt = plTypeTrend(graded);
       // Kept from the older report: how sure, and Top coins vs all.
       let sure = '', cmp = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
       try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
-      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
+      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + mw + tt + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
+    }
+
+    // ---- Month x weekday (lakky, 2026-12-11: "on a selective period for ex 1 year in each month each day report") ----
+    // Every month of the view down the side, Mon-Sun across; pick what the cells show. Days by the alert's own date (IST).
+    const PL_MW = [['net', 'Net R'], ['avg', 'Avg R'], ['win', 'Win %'], ['n', 'Trades']];
+    function plMwSet(k) { state.ui.plMw = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    function plTtSet(k) { state.ui.plTt = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    function plMwCell(st, m) {
+      if (!st || !st.n) return '<span class="pl-mute">—</span>';
+      const sub = '<div class="pl-cs">' + st.n + ' trade' + (st.n === 1 ? '' : 's') + '</div>';
+      if (m === 'n') return '<b>' + st.n + '</b>';
+      if (m === 'win') return '<span class="' + (st.win >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(st.win) + '</span>' + sub;
+      if (m === 'avg') return plRv(st.avg) + sub;
+      return '<b>' + plRv(st.tot) + '</b>' + sub;
+    }
+    function plMonthDow(graded) {
+      const m = PL_MW.some(x => x[0] === state.ui.plMw) ? state.ui.plMw : 'net';
+      const days = SIG_DOWS.map(d => d[0]), dl = SIG_DOWS.map(d => d[1]);
+      const byM = new Map();
+      graded.forEach(x => { const mo = String(x.pr.signal.date || '').slice(0, 7), d = sigDowOf(x.pr.signal); if (!/^\d{4}-\d{2}$/.test(mo) || !d) return; if (!byM.has(mo)) byM.set(mo, { all: [] }); const r = byM.get(mo); (r[d] = r[d] || []).push(x); r.all.push(x); });
+      const months = [...byM.keys()].sort();
+      const rows = months.map(mo => { const r = byM.get(mo); return [esc(fmtMonth(mo).slice(0, 3) + ' ' + mo.slice(0, 4))].concat(days.map(d => plMwCell(r[d] && plStat(r[d]), m))).concat([plMwCell(plStat(r.all), m)]); });
+      const colSt = days.map(d => plStat(graded.filter(x => sigDowOf(x.pr.signal) === d)));
+      if (months.length > 1) rows.push({ cells: ['<b>All months</b>'].concat(colSt.map(st => plMwCell(st, m))).concat([plMwCell(plStat(graded), m)]), cls: 'pl-tot' });
+      // Which weekday did best and worst, and how many months each was up in.
+      const up = days.map(d => months.filter(mo => { const xs = byM.get(mo)[d]; return xs && sum(xs.map(x => x.o.r)) > 0; }).length);
+      const inM = days.map(d => months.filter(mo => byM.get(mo)[d]).length);
+      const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
+      const note = ranked.length >= 2 ? 'Best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
+      const ctl = '<div class="pl-seg sm">' + PL_MW.map(x => plChip(m === x[0], x[1], "plMwSet('" + x[0] + "')", 'data-mw="' + x[0] + '"')).join('') + '</div>';
+      return plSec('Month × weekday', ctl, plTbl([['Month']].concat(dl.map(d => [d, 1])).concat([['All days', 1]]), rows, { id: 'plMwT', cls: 'tight', empty: 'No graded alerts in this view.' })
+        + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · the Period row sets the months</span></div>');
+    }
+    // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
+    // The BTC day is the trend going into the day (mktBiasOn: closed daily candles, no hindsight). Crypto only.
+    const PL_TRENDS = [['bull', 'Bullish'], ['bear', 'Bearish'], ['side', 'Sideways']];
+    function plTrendOf(g) { if (isNseSig(g)) return null; return mktBiasOn(g.date, g.time) || null; }
+    function plTtMark(st) {
+      if (!st || !st.n) return '';
+      if (st.n < 5) return '<span class="pl-mark" title="Under 5 trades: too few to say">❔</span> ';
+      return st.avg >= 0.05 ? '<span class="pl-mark" title="Works: +0.05R a trade or better">✅</span> ' : st.avg <= -0.05 ? '<span class="pl-mark" title="Does not work: −0.05R a trade or worse">❌</span> ' : '<span class="pl-mark" title="About flat">➖</span> ';
+    }
+    function plTtCell(st) {
+      if (!st || !st.n) return '<span class="pl-mute">—</span>';
+      return plTtMark(st) + '<b>' + plRv(st.tot) + '</b><div class="pl-cs">' + st.n + ' · ' + pct(st.win) + ' win · ' + plNum(st.avg) + 'R</div>';
+    }
+    function plTypeTrend(graded) {
+      const xs = graded.filter(x => plTrendOf(x.pr.signal));
+      const nse = graded.length - xs.length;
+      if (!xs.length) return plSec('Type × BTC trend', '', '<div class="pl-box pl-empty">' + (graded.length ? 'No crypto alerts with a BTC day here' + (mktLoading ? ' (loading BTC candles…)' : '') + '.' : 'No graded alerts in this view.') + '</div>');
+      const tr = x => plTrendOf(x.pr.signal);
+      const types = [...new Set(xs.map(x => plSetup(x.pr.signal)))];
+      const ORD = ['Support TL', 'Resistance TL', 'SP TL BR', 'RS TL BR', 'TL touch', 'TL break', 'Fib L1', 'Fib L2', 'Fib L3', 'Fib L4', 'Fib ', 'Zone'];
+      types.sort((a, b) => ((ORD.indexOf(a) + 1) || 99) - ((ORD.indexOf(b) + 1) || 99));
+      const groups = types.map(t => ({ l: t, xs: xs.filter(x => plSetup(x.pr.signal) === t) }));
+      const tl = xs.filter(x => x.pr.signal.kind === 'trendline');
+      if (tl.length && types.length > 1) {
+        const tch = tl.filter(x => !sigIsBreak(x.pr.signal)), brk = tl.filter(x => sigIsBreak(x.pr.signal));
+        if (tch.length && brk.length) groups.push({ l: 'Touches', xs: tch, sub: 1 }, { l: 'Breaks', xs: brk, sub: 1 });
+      }
+      // With / against the trend: long on a Bullish day or short on a Bearish one is "with".
+      const wth = xs.filter(x => { const b = tr(x); return (b === 'bull' && x.pr.signal.side !== 'short') || (b === 'bear' && x.pr.signal.side === 'short'); });
+      const agn = xs.filter(x => { const b = tr(x); return (b === 'bull' && x.pr.signal.side === 'short') || (b === 'bear' && x.pr.signal.side !== 'short'); });
+      const view = state.ui.plTt === 'month' ? 'month' : 'type';
+      let body;
+      if (view === 'type') {
+        const rows = groups.map(g => ({ cells: [(g.sub ? '' : '<b>') + esc(g.l) + (g.sub ? '' : '</b>')].concat(PL_TRENDS.map(t => plTtCell(plStat(g.xs.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(g.xs))]), cls: g.sub ? 'pl-subrow' : '' }));
+        if (groups.length > 1) rows.push({ cells: ['<b>All types</b>'].concat(PL_TRENDS.map(t => plTtCell(plStat(xs.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(xs))]), cls: 'pl-tot' });
+        body = plTbl([['Type']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight' });
+      } else {
+        // The same, split by side (long / short) and by month: how each kind of day paid over the period.
+        const months = [...new Set(xs.map(x => String(x.pr.signal.date || '').slice(0, 7)))].sort();
+        const rows = months.map(mo => { const ms = xs.filter(x => String(x.pr.signal.date).slice(0, 7) === mo); return [esc(fmtMonth(mo).slice(0, 3) + ' ' + mo.slice(0, 4))].concat(PL_TRENDS.map(t => plTtCell(plStat(ms.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(ms))]); });
+        rows.push({ cells: ['<b>With trend</b>', '', '', '', plTtCell(plStat(wth))], cls: 'pl-tot' }, { cells: ['<b>Against trend</b>', '', '', '', plTtCell(plStat(agn))], cls: 'pl-tot' });
+        body = plTbl([['Month']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight' });
+      }
+      // In words: per kind of day, the type that worked best and the one that lost most (5+ trades).
+      const words = PL_TRENDS.map(t => {
+        const ok = groups.filter(g => !g.sub).map(g => ({ l: g.l, st: plStat(g.xs.filter(x => tr(x) === t[0])) })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
+        if (!ok.length) return '<li><b>' + t[1] + ':</b> under 5 trades for every type</li>';
+        const good = ok.filter(o => o.st.avg >= 0.05), bad = ok.filter(o => o.st.avg <= -0.05).reverse();
+        return '<li><b>' + t[1] + ':</b> ' + (good.length ? 'works ' + good.map(o => esc(o.l) + ' (' + plNum(o.st.avg) + 'R × ' + o.st.n + ')').join(', ') : 'nothing works') + (bad.length ? ' · avoid ' + bad.map(o => esc(o.l) + ' (' + plNum(o.st.avg) + 'R × ' + o.st.n + ')').join(', ') : '') + '</li>';
+      }).join('');
+      const ctl = '<div class="pl-seg sm">' + [['type', 'By type'], ['month', 'By month']].map(x => plChip(view === x[0], x[1], "plTtSet('" + x[0] + "')", 'data-tt="' + x[0] + '"')).join('') + '</div>';
+      return plSec('Type × BTC trend', ctl, '<div class="pl-box" style="padding:.7rem 1rem"><ul id="plTtWords" style="margin:0;padding-left:1.1rem;line-height:1.7;list-style:disc">' + words + '</ul></div>' + body
+        + '<div class="pl-pager"><span>✅ works (+0.05R a trade or more) · ❌ loses · ➖ flat · ❔ under 5 trades · cell = net R, trades · win · avg</span><span>BTC trend going into the day (no hindsight)' + (nse ? ' · ' + nse + ' Indian alerts left out' : '') + '</span></div>');
     }
 
     // ---- Losing stretch ----
