@@ -21904,8 +21904,8 @@
     function plDash(all, s, cur) {
       const view = document.getElementById('view-dashboard'); if (!view) return;
       let host = document.getElementById('plDash');
-      if (!host) { host = document.createElement('div'); host.id = 'plDash'; host.className = 'pl-only'; view.insertBefore(host, view.firstChild); }
-      if (!plOn()) return;
+      if (!plOn()) { if (host) host.remove(); return; }
+      if (!host) { host = document.createElement('div'); host.id = 'plDash'; host.className = 'pl-only'; view.appendChild(host); }
       const bal = sum(viewBooks().map(a => balIn(a, cur)));
       const ts = monthFilter(all), td = all.filter(t => dayOf(t) === todayDay()), tdN = sum(td.map(t => t.pnl || 0));
       const tdR = sum(td.map(t => derive(t).r).filter(v => v != null && isFinite(v)));
