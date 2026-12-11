@@ -731,6 +731,16 @@
     #plHeadR{display:flex;align-items:center;gap:.5rem;order:5;flex-wrap:wrap;justify-content:flex-end}
     #plHeadR .seg{font-size:13px}
     #plHeadR #sigSlotBar{margin:0}
+    body.pro-lap #view-signals .pagehead{align-items:center!important;gap:.5rem!important}
+    body.pro-lap #plHeadR{flex-wrap:nowrap!important;max-width:none!important;align-items:center!important}
+    body.pro-lap #plHeadR .sl-note{display:none!important}
+    body.pro-lap #plHeadR #sigSlotBar{flex-wrap:nowrap!important;align-items:center;gap:.4rem}
+    body.pro-lap #plHeadR :is(.seg,#sigSlotSeg){height:34px;display:inline-flex;align-items:stretch;padding:2px!important}
+    body.pro-lap #plHeadR :is(.seg,#sigSlotSeg)>button{display:inline-block;line-height:28px;padding:0 .55rem!important;white-space:nowrap}
+    body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 220px!important;min-width:220px!important}
+    body.pro-lap #plHeadR .sl-act{height:34px;padding:0 .8rem!important;display:inline-flex;align-items:center}
+    body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){display:flex;align-items:center;gap:.4rem}
+    body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR) button{height:34px}
     /* Filter summary */
     #plHead{display:flex;flex-direction:column;gap:1rem}
     .pl-fbar{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.6rem}
@@ -18270,6 +18280,7 @@
         + '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>'
         + (s ? '<button type="button" id="sigSlotClear" class="sl-act" onclick="slotClear()">' + (asking ? 'Sure? Clear' : 'Clear') + '</button>' : '')
         + '<span id="sigSlotNote" class="sl-note">' + note + '</span>';
+      bar.title = String(note || '').replace(/<[^>]+>/g, '');
     }
 
     /* =================== SIGNAL TIME PERIOD =================== */
