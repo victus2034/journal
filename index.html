@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.278">
+  <meta name="app-version" content="2026-12-11.279">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17814,7 +17814,7 @@
     // The live bot's version of a slot (coindcx_live.custom_spec reads the same shape). Every setting the bot cannot
     // do goes in why, and then there is no bot version at all: a strategy trades as backtested, or not.
     function botSpecOf(kind, cfg, id, name) {
-      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], btc: [], btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
+      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], btc: [], mv: [], cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
       if (cfg.sigChan && cfg.sigChan !== "CRYPTO 1D") why.push("the bot trades 1D crypto alerts only (" + chanLabel(cfg.sigChan) + " picked): played on 1D");
       if (kind === "fib") {
         if (cfg.sigLvl) why.push("the Level row (every alert re-scored at one level) is a what-if the bot cannot place");
@@ -17827,10 +17827,13 @@
       else if (cm && cm.k === "delta") why.push("Coins Delta: the bot trades on CoinDCX only");
       if (b.coins.length > 200) b.coins = b.coins.slice(0, 200);
       b.btc = String(cfg.mktFilter || "").split(",").filter(x => ["bull", "bear", "side", "wtr", "atr"].indexOf(x) !== -1);
-      if (cfg.mvFilter) why.push("the BTC move filter has no live version");
+      // BTC move and Max trades go to the bot too (lakky, 2026-12-11: "its comes under startegy"); One trade per coin
+      // is the bot's own rule for every trade.
+      b.mv = String(cfg.mvFilter || "").split(",").filter(x => ["with", "against", "flat"].indexOf(x) !== -1);
+      const cap = Number.isInteger(cfg.sigCap) && cfg.sigCap >= 1 && cfg.sigCap <= 10 ? cfg.sigCap : 0;
+      b.cap = cap; b.capWin = ["1h", "4h", "1d"].indexOf(cfg.sigCapWin) !== -1 ? cfg.sigCapWin : "1d";
       if (cfg.sigGrade) why.push("the Grade filter has no live version");
       if (cfg.sigDow) why.push("the Weekday filter has no live version");
-      if (cfg.sigCap > 0 || cfg.sigOne) why.push("the tab's trade cap / one at a time: use the bot's own limits");
       const t = /^(\d+(?:\.\d+)?)R$/.exec(String(cfg.sigTgt || ""));
       if (!t) why.push(cfg.sigTgt ? "Exit at " + cfg.sigTgt + ": the bot exits in R only" : "Scanner exits: pick an Exit at in R");
       else b.target = +t[1];
@@ -17862,6 +17865,20 @@
         if (JSON.stringify(x).length > 9000) return "a strategy too big";
       }
       return "";
+    }
+    // A strategy added while a setting had no live version (bot null) gets one once the bot can do it (v.279: BTC move,
+    // Max trades): the update goes in the draft, like an add, and Save sends it.
+    function botCustomRefresh() {
+      const list = botStratList();
+      let changed = false;
+      const next = list.map(x => {
+        if (x.bot) return x;
+        const sp = botSpecOf(x.kind, x.cfg, x.id, x.name);
+        if (!sp.bot) return x;
+        changed = true;
+        return Object.assign({}, x, { bot: sp.bot, why: sp.why });
+      });
+      if (changed) { botDraftPut("custom", next); toast("Added strategies updated for the live bot: Save in Settings → Auto trade to send them"); }
     }
     function botStratList(c) { const v = (c || botCfg()).custom; return Array.isArray(v) ? v : []; }
     // An added strategy as a setup: the slot's filters and rules on its own tab, crypto only (the bot trades CoinDCX),
@@ -18332,6 +18349,7 @@
     function renderBotTab() {
       const host = document.getElementById('sigBot');
       if (!host) return;
+      botCustomRefresh();
       const { S, c, warn } = botSetups(), o = botOpt(), range = sigPeriodRange(), per = sigPeriod();
       // BTC's 15m prices (flat at 00:00 UTC) and 4h candles (trend) first; the tab redraws once they land.
       if (mktNeedsFetch() && !mktLoading) mktFetch().then(renderSignalsTable);
@@ -21599,6 +21617,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.279', pr: 188, title: 'Auto trade: BTC move and Max trades go live', pts: ['An added strategy\'s BTC move filter and Max trades now go to the live bot too (One trade per coin is already the bot\'s rule)', 'Strategies added as Backtest only for these update on their own: press Save in Settings → Auto trade'] },
       { v: '2026-12-11.278', pr: 187, title: 'Grade A / B / C for trendline alerts', pts: ['Score is gone from Break down by on Fib and Trendline (only zone alerts have one)', 'Trendline alerts get a Grade from break vs touch, stop width and BTC trend: A did best and C worst in both older and newer alerts', 'New Grade row in Which alerts and Grade in Break down by'] },
       { v: '2026-12-11.277', pr: 186, title: 'Weekday row moves to the right panel', pts: ['The Weekday filter now sits in How each trade is played, under One trade per coin'] },
       { v: '2026-12-11.276', pr: 179, title: 'Auto trade: add and remove strategies', pts: ['Auto trade tab: + Add strategy from a saved slot (Fib or Trendline Saved 1/2/3); Remove on every strategy, Add back for the bot\'s own', 'Save in Settings → Auto trade sends it: the live bot trades added ones with their own SL, entry and exits (1D crypto only); a slot with a setting the bot cannot do is backtest only and says why'] },
