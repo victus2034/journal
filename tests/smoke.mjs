@@ -7819,6 +7819,27 @@ async function proLapRun() {
       return { won, eth, n: document.querySelectorAll('#plLogT tbody tr').length };
     });
     check(log.won && log.eth && log.n > 0 && log.n <= 25, 'alert log filters and pages: ' + JSON.stringify(log));
+    // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
+    await page.evaluate(() => setSigSec('demo'));
+    await page.waitForTimeout(500);
+    const demo = await page.evaluate(() => { const c = id => { const el = document.getElementById(id); return el ? getComputedStyle(el).gridColumnStart : null; };
+      return { out: getComputedStyle(document.getElementById('sigDemoOut')).display, form: c('sigDemoForm'), real: c('sigDemoRealForm'), cmp: c('sigDemoCmp'), keys: c('sigDemoKeysBox') }; });
+    check(demo.out === 'grid' && demo.form === '1' && demo.real === '2' && demo.cmp === '1' && demo.keys === '2', 'demo account two columns like the mock: ' + JSON.stringify(demo));
+    await page.evaluate(() => { state.ui.sigEst = { p: '1w' }; setSigSec('est'); });
+    await page.waitForTimeout(500);
+    const est = await page.evaluate(() => { const num = t => parseFloat(String(t).replace('−', '-').replace(/[^0-9.\-]/g, ''));
+      const row = [...document.querySelectorAll('#plEstRange tbody tr')].find(tr => tr.cells[0].innerText === 'Net R'), kv = document.querySelector('#sigEstStats [data-est="r"]');
+      const big = kv && kv.querySelector('.text-base,.text-lg,.text-xl,b,div div'), sub = kv ? kv.innerText : '';
+      const m = /8 in 10: (\S+)R to (\S+)R/.exec(sub.replace(/−/g, '-'));
+      return { ok: !!row, likely: row && num(row.cells[2].innerText), bad: row && num(row.cells[1].innerText), good: row && num(row.cells[3].innerText), kpi: sub, r10: m && +m[1], r90: m && +m[2], bars: document.querySelectorAll('#plEstHist .pl-hb>i').length }; });
+    check(est.ok && est.bars > 0 && est.r10 != null && Math.abs(est.bad - est.r10) < 0.006 && Math.abs(est.good - est.r90) < 0.006 && est.kpi.replace(/−/g, '-').indexOf(est.likely.toFixed(2)) !== -1, 'estimator range = its own numbers: ' + JSON.stringify(est));
+    await page.evaluate(async () => { setSigSec('best'); await new Promise(r => setTimeout(r, 200)); bsRun(); await new Promise(r => setTimeout(r, 300)); let i = 0; while (BS.busy && i++ < 900) await new Promise(r => setTimeout(r, 100)); });
+    await page.waitForTimeout(300);
+    const best = await page.evaluate(() => { const r = BS.res, tot = [...document.querySelectorAll('#plBestNums tbody tr')].find(tr => tr.cells[0].innerText === 'Total R');
+      return { has: !!document.getElementById('plBest'), tot: tot && tot.cells[1].innerText, want: r && r.combo && r.combo.st && r.combo.st.n ? (r.combo.st.tot >= 0 ? '+' : '−') + Math.abs(r.combo.st.tot).toFixed(2) : null,
+        top: document.querySelectorAll('#plBestTop tbody tr').length, wantTop: r && r.top ? Math.min(5, r.top.length) : -1, oldHidden: (document.getElementById('sigBestAnswer') || {}).offsetParent === null,
+        kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept') }; });
+    check(best.has && best.tot === best.want && best.top === best.wantTop && best.oldHidden && best.kept, 'best settings summary = the search result: ' + JSON.stringify(best));
     // Dashboard: its 6 numbers on the dashboard only.
     await page.evaluate(() => switchTab('dashboard'));
     await page.waitForTimeout(300);
@@ -7826,16 +7847,58 @@ async function proLapRun() {
     check(dash.vis && dash.kpi === 6, 'dashboard pro numbers: ' + JSON.stringify(dash));
     await page.evaluate(() => switchTab('signals'));
     check(await page.evaluate(() => document.getElementById('plDash').offsetParent === null), 'dashboard numbers hidden on Signals');
-    // Under 1280px the older layout comes back.
-    await page.setViewportSize({ width: 1100, height: 900 });
-    await page.waitForTimeout(500);
-    const old = await page.evaluate(() => ({ lap: document.body.classList.contains('pro-lap'), panels: document.querySelector('#view-signals .sig-panels').offsetParent !== null, kind: !document.querySelector('#plHeadR #sigKindBar') }));
-    check(!old.lap && old.panels && old.kind, 'older layout under 1280px: ' + JSON.stringify(old));
+    // v.271 audit: header fits with 5-digit counts, no doubled word, wins green in the spread, memos give the same answers.
+    const v271 = await page.evaluate(() => {
+      setSigSec('report');
+      const out = {};
+      document.querySelectorAll('#sigKindBar button').forEach(b => { b.innerHTML = b.innerHTML.replace(/\d+(?=\s*<\/span>|$)/, '99999'); });
+      out.hscroll = document.documentElement.scrollWidth > innerWidth + 1;
+      out.avg = (document.getElementById('plAvg') || {}).innerText || '';
+      out.posBars = document.querySelectorAll('#pl_report .pl-bar i.pos').length;
+      out.firstBar = (document.querySelector('#pl_report .pl-bars-x span') || {}).innerText || '';
+      // istParts by arithmetic = Intl's IST parts
+      let bad = 0; for (let i = 0; i < 3000; i++) { const d = new Date(1.6e12 + i * 7919e3 + i * 13); const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); const q = istParts(d); if (['year', 'month', 'day', 'hour', 'minute'].some(k => p[k] !== q[k])) bad++; }
+      out.istBad = bad;
+      // mktBiasOn memo = a fresh read, and a new Day / 4h pick starts it afresh
+      const gs = state.signals.slice(0, 400), a1 = gs.map(g => mktBiasOn(g.date, g.time)); mktBiasMemo = null; const a2 = gs.map(g => mktBiasOn(g.date, g.time));
+      const tf = state.ui.mktTf; state.ui.mktTf = tf === '1d' ? '4h' : '1d'; const keyTf = mktBiasMemo.tf; mktBiasOn(gs[0].date, gs[0].time); out.tfReset = mktBiasMemo.tf !== keyTf; state.ui.mktTf = tf;
+      out.biasSame = JSON.stringify(a1) === JSON.stringify(a2);
+      // setupAlertIndex: kept between redraws, rebuilt when the alerts change
+      const i1 = setupAlertIndex(), i2 = setupAlertIndex(); const keep = state.signals; state.signals = state.signals.slice(); const i3 = setupAlertIndex(); state.signals = keep;
+      out.idxKept = i1 === i2 && i3 !== i1 && JSON.stringify(Object.keys(i3)) === JSON.stringify(Object.keys(i1));
+      // the bot card with no sync token
+      out.bot = botOnline().label;
+      return out;
+    });
+    check(!v271.hscroll, 'header with 5-digit counts does not scroll the page sideways');
+    check(!/\b(\w+)\s*·\s*\1\b/i.test(v271.avg), 'Avg trade sub has no doubled word: ' + JSON.stringify(v271.avg));
+    check(v271.posBars > 0 && /^</.test(v271.firstBar), 'spread: win bars green, first bar "<-1R": ' + v271.posBars + ' ' + v271.firstBar);
+    check(v271.istBad === 0, 'istParts = Intl IST parts (' + v271.istBad + ' differ)');
+    check(v271.biasSame && v271.tfReset, 'mktBiasOn memo = fresh read, resets on Day/4h: ' + JSON.stringify(v271));
+    check(v271.idxKept, 'setupAlertIndex kept between redraws, rebuilt for new alerts');
+    check(v271.bot === 'Not connected', 'bot card without sync says Not connected: ' + v271.bot);
+    // iPad and iPhone (lakky 2026-12-11, laptop signed off): the same layout at every width, numbers 3 / 2 across,
+    // nothing pushes the page sideways on any section.
+    for (const [w, h, cols] of [[1180, 820, 6], [820, 1180, 3], [390, 844, 2]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(400);
+      for (const sec of ['overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'vsme', 'market']) {
+        const r = await page.evaluate(async sec => {
+          setSigSec(sec); await new Promise(res => setTimeout(res, 250));
+          const k = document.querySelector('#plHead .pl-kpi');
+          return { lap: document.body.classList.contains('pro-lap'), cols: k ? getComputedStyle(k).gridTemplateColumns.split(' ').length : 0,
+            wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+        }, sec);
+        check(r.lap && r.wide <= 1, w + 'px ' + sec + ': pro layout on, no sideways scroll ' + JSON.stringify(r));
+        if (sec === 'overview') check(r.cols === cols, w + 'px top numbers ' + cols + ' across: ' + r.cols);
+      }
+    }
+    await page.evaluate(() => setSigSec('overview'));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
   await ctx.close();
-  const label = 'Laptop pro layout (header, every Signals section, dashboard; older layout under 1280px)';
+  const label = 'Pro layout (laptop header, every Signals section, dashboard; iPad and iPhone fit)';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
   errs.forEach(e => { console.log('     ' + e); failures.push('pro lap: ' + e); });
 }
@@ -8472,6 +8535,101 @@ async function fallRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push(e); });
 }
 // Multi-pick filters and Best settings "Compare my picks" (lakky, 2026-12-09).
+async function weekdayRun() {
+  // v.275: Weekday row (only alerts on the picked days) + Backtest report Month x weekday and Type x BTC trend.
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100)); try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    const r = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTlType: '', sigTgt: '', sigDow: '', sigSec: 'report' });
+      switchTab('signals'); renderSignalsTable();
+      // helpers
+      state.ui.sigDow = 'sun,mon,junk,mon'; eq(sigDowKey(), 'mon,sun', 'order, junk, repeat');
+      state.ui.sigDow = 'mon,tue,wed,thu,fri,sat,sun'; eq(sigDowKey(), '', 'all seven = every day');
+      eq(sigDowLabel('mon,tue,wed,thu,fri'), 'Mon – Fri', 'weekdays label'); eq(sigDowLabel('sun,sat'), 'Sat – Sun', 'weekend label'); eq(sigDowLabel('wed,mon'), 'Mon + Wed', 'pick label');
+      eq(sigDowOf({ date: '2026-12-11' }), 'fri', '11 Dec 2026 is a Friday');
+      const n = k => { state.ui.sigDow = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n(''), days = SIG_DOW_ORDER.map(n);
+      if (!all) bad.push('no alerts in the fixture view');
+      eq(days.reduce((a, b) => a + b, 0), all, 'the seven days add up to all');
+      eq(n('mon,thu'), days[0] + days[3], 'Mon + Thu = each added');
+      n('sat,sun'); if (!sigView.pairs.every(pr => ['sat', 'sun'].indexOf(sigDowOf(pr.signal)) !== -1)) bad.push('a weekday alert left in Sat – Sun');
+      // bar counts = what each day keeps; the picked ones look on
+      const btn = k => document.querySelector('#sigDowBar button[data-dow="' + k + '"]');
+      n('');
+      SIG_DOW_ORDER.forEach((k, i) => { const t = (btn(k) || {}).innerText || ''; if (t !== SIG_DOWS[i][1] + ' ' + days[i]) bad.push('button ' + k + ' reads ' + t); });
+      setSigDow('mon'); setSigDow('fri'); eq(sigDowKey(), 'mon,fri', 'tap two');
+      if (!/amber/.test(btn('mon').className) || !/amber/.test(btn('fri').className) || /amber/.test(btn('').className)) bad.push('bar shows the picks');
+      if (!/Mon \+ Fri only/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line: ' + document.getElementById('sigWhichSum').innerText);
+      if (!document.querySelector('#view-signals .sig-row[data-k="dow"]').classList.contains('chg')) bad.push('row dot');
+      setSigDow('mon,tue,wed,thu,fri', 1); eq(sigDowKey(), 'mon,tue,wed,thu,fri', 'Mon – Fri button');
+      // Best settings filter chain keeps the same alerts
+      const bsN = inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length);
+      eq(bsN, sigView.pairs.length, 'Best settings sees the Weekday filter');
+      // slots keep it
+      eq(slotSnap('trendline').sigDow, 'mon,tue,wed,thu,fri', 'saved slot keeps the weekday pick');
+      resetSigWhich(); eq(sigDowKey(), '', 'Reset clears it');
+      return bad;
+    });
+    check(!r.length, 'weekday filter: ' + r.join(' | '));
+    // The two new report blocks: month x weekday totals add up; type x trend splits the graded crypto alerts.
+    const t = await page.evaluate(() => {
+      const bad = [];
+      const real = mktBiasOn, kinds = ['bull', 'bear', 'side']; let i = 0; const memo = {};
+      mktBiasOn = (date, time) => kinds[(memo[date + time] ??= i++) % 3];
+      try {
+        state.ui.sigDow = ''; setSigSec('report'); renderSignalsTable();
+        const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
+        const host = document.getElementById('pl_report'), txt = host ? host.innerText : '';
+        if (!/Month × weekday/.test(txt) || !/Type × BTC trend/.test(txt)) bad.push('sections missing: ' + txt.slice(0, 120));
+        const mwT = document.getElementById('plMwT');
+        if (!mwT) bad.push('no month x weekday table'); else {
+          state.ui.plMw = 'n'; plMwSet('n');
+          const T = document.getElementById('plMwT'), last = [...T.querySelectorAll('tbody tr')].pop(), cells = [...last.querySelectorAll('td')].map(td => td.innerText.trim());
+          const cols = cells.slice(1, 8).map(x => +x || 0), totalCell = +cells[8];
+          if (cols.reduce((a, b) => a + b, 0) !== g.length || totalCell !== g.length) bad.push('trades by weekday ' + cols + ' total ' + totalCell + ' not ' + g.length);
+          plMwSet('net');
+        }
+        const tt = document.getElementById('plTtT');
+        if (!tt) bad.push('no type x trend table'); else {
+          const crypto = g.filter(x => !isNseSig(x.pr.signal));
+          const tot = [...tt.querySelectorAll('tbody tr')].pop(), any = tot.querySelectorAll('td')[4].innerText;
+          if (!new RegExp('^\\S*\\s*\\S+\\n?\\s*' + crypto.length + ' · ').test(any.replace(/^[✅❌➖❔]\s*/, '').replace(/^[^\n]*\n/, '') + '') && any.indexOf(crypto.length + ' · ') === -1) bad.push('All types / Any day cell ' + JSON.stringify(any) + ' not ' + crypto.length + ' trades');
+          const per = kinds.map(k => crypto.filter(x => mktBiasOn(x.pr.signal.date, x.pr.signal.time) === k).length);
+          [1, 2, 3].forEach((c, j) => { const v = tot.querySelectorAll('td')[c].innerText; if (per[j] && v.indexOf(per[j] + ' · ') === -1) bad.push(kinds[j] + ' cell ' + JSON.stringify(v) + ' not ' + per[j]); });
+          if (!document.querySelectorAll('#plTtWords li').length) bad.push('no words per trend');
+          plTtSet('month');
+          if (!/With trend/.test(document.getElementById('plTtT').innerText)) bad.push('By month view lacks With trend');
+          plTtSet('type');
+        }
+      } finally { mktBiasOn = real; }
+      return bad;
+    });
+    check(!t.length, 'reports: ' + t.join(' | '));
+  } catch (e) { errs.push('weekdayRun threw: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekday filter, Month x weekday and Type x BTC trend reports');
+  errs.forEach(e => { console.log('     ' + e); failures.push(e); });
+}
+
 async function multiPickRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -8818,7 +8976,7 @@ async function bestSettingsRun() {
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
         if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
         // Fast == exact on every mix the search scored (up to 300).
-        const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), [])), fresh = bsCtx(bsSnap());
+        const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), []), base0.slice(0, 60).map(c => Object.assign({}, c, { sigOne: true })), base0.slice(0, 6).map(c => Object.assign({}, c, { sigOne: true, sigCap: 2, sigCapWin: '1d' }))), fresh = bsCtx(bsSnap());
         fresh.cut = ctx.cut; fresh.cut2 = ctx.cut2; let n = 0;
         for (const c of cfgs) {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
@@ -10628,6 +10786,7 @@ await droppedCoinsRun(data);
 await nseSinceRun(data);
 await fallRun();
 await multiPickRun();
+await weekdayRun();
 await bestSettingsRun();
 await autoTradeRun();
 await proLapRun();

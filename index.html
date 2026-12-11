@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.266">
+  <meta name="app-version" content="2026-12-11.276">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -42,6 +42,8 @@
       /* The balance tag is a date and time now ("14 Nov, 2:57 PM"), a little longer than LAST KNOWN: tighter padding keeps the header as wide as it was. */
       .hdr-balbox{padding-left:.45rem;padding-right:.45rem}
     }
+    /* iPad on its side (1024-1279px): the brand name gives its room to the books, so CoinDCX report is not cut (the logo stays). */
+    @media (min-width:1024px) and (max-width:1279.98px){ header .hdr-left h1{display:none} }
     /* iPad portrait (640-1023px): one line can't hold the brand, the book switcher and the tabs
        (the tabs slid over the version pill and the books shrank to 10px), so the header takes two:
        brand and books, then tabs, theme and balance. */
@@ -642,6 +644,7 @@
       header .hdr-row{flex-direction:column;align-items:stretch!important;justify-content:flex-start!important;gap:14px!important;max-width:none!important}
       header .hdr-left,header .hdr-right{flex-direction:column;align-items:stretch!important;gap:12px!important;width:100%}
       header .hdr-left>div:first-child{padding:0 8px}
+      header .hdr-left>div:first-child{flex-shrink:1!important;min-width:0}header .hdr-left>div:first-child>div>div:first-child{flex-wrap:wrap;row-gap:4px} /* the version pill went past the sidebar's edge */
       header .hdr-left .h-6.w-\[1px\]{display:none!important}
       #accountsBar{flex-wrap:wrap;padding:0!important}
       .top-nav{flex-direction:column;align-items:stretch!important;order:-1;padding:0!important;gap:2px}
@@ -723,7 +726,9 @@
     body.pro-lap [data-sigsec]{margin-top:0}
     body.pro-lap [data-sigsec]>.pl-host{display:flex;flex-direction:column;gap:1.75rem}
     /* Head: kind bar + saved views beside the title */
-    body.pro-lap #view-signals .pagehead{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:.75rem}
+    body.pro-lap #view-signals .pagehead{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.75rem}
+    /* 4-digit alert counts made the row wider than the page (sideways scroll, More cut off): the buttons wrap under, right-aligned */
+    body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){margin-left:auto}
     #plHeadR{max-width:62%}#plHeadR .sig-slots{flex-wrap:wrap;justify-content:flex-end}#plHeadR .sl-note{flex-basis:100%;text-align:right;font-size:11.5px}
     body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 380px;min-width:380px;order:1}
     body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){order:3;flex-shrink:0;white-space:nowrap}
@@ -731,6 +736,20 @@
     #plHeadR{display:flex;align-items:center;gap:.5rem;order:5;flex-wrap:wrap;justify-content:flex-end}
     #plHeadR .seg{font-size:13px}
     #plHeadR #sigSlotBar{margin:0}
+    body.pro-lap.pl-fopen #view-signals .sig-panels{align-items:stretch}
+    body.pro-lap #view-signals .sig-row{grid-template-columns:8.2rem minmax(0,1fr)}
+    body.pro-lap #view-signals .sig-panel{display:flex;flex-direction:column}
+    body.pro-lap #view-signals .sig-panel>.sig-more{margin-top:auto}
+    body.pro-lap #view-signals .pagehead{align-items:center!important;gap:.5rem!important}
+    body.pro-lap #plHeadR{flex-wrap:nowrap!important;max-width:none!important;align-items:center!important}
+    body.pro-lap #plHeadR .sl-note{display:none!important}
+    body.pro-lap #plHeadR #sigSlotBar{flex-wrap:nowrap!important;align-items:center;gap:.4rem}
+    body.pro-lap #plHeadR :is(.seg,#sigSlotSeg){height:34px;display:inline-flex;align-items:stretch;padding:2px!important}
+    body.pro-lap #plHeadR :is(.seg,#sigSlotSeg)>button{display:inline-block;line-height:28px;padding:0 .55rem!important;white-space:nowrap}
+    body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 220px!important;min-width:220px!important}
+    body.pro-lap #plHeadR .sl-act{height:34px;padding:0 .8rem!important;display:inline-flex;align-items:center}
+    body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){display:flex;align-items:center;gap:.4rem}
+    body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR) button{height:34px}
     /* Filter summary */
     #plHead{display:flex;flex-direction:column;gap:1rem}
     .pl-fbar{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.6rem}
@@ -771,6 +790,15 @@
     .pl-box{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
     .pl-empty{padding:1rem;color:var(--dim);font-size:13px}
     .pl-old{padding:.8rem 1rem;font-size:12px}
+    body.pro-lap #sigCoinCmp table{width:100%;font-size:12px}
+    body.pro-lap #sigCoinCmp :is(th,td){padding:.4rem .5rem!important;white-space:nowrap}
+    body.pro-lap #sigCoinCmp td:first-child,body.pro-lap #sigCoinCmp th:first-child{white-space:normal!important;min-width:240px;width:34%}
+    body.pro-lap #sigCoinCmp td:first-child span{display:block;white-space:normal;font-size:10.5px;line-height:1.35;overflow-wrap:anywhere}
+    body.pro-lap #view-signals :is(.pl-sec,.pl-host,.pl-box){min-width:0;max-width:100%}
+    body.pro-lap #view-signals table td>span.text-\[10px\]{white-space:normal}
+    body.pro-lap .pl-old #sigSure{margin:0!important}
+    body.pro-lap .pl-old #sigSure>div.text-amber-300:first-child{display:none!important}
+    body.pro-lap .pl-old>:last-child{margin-bottom:0!important}
     /* Tables */
     .pl-t{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums lining-nums;font-family:inherit}
     .pl-t th{text-align:left;font-size:11.5px!important;font-weight:600!important;letter-spacing:.06em;font-variant-caps:all-small-caps;color:var(--dim)!important;background:var(--inset);padding:.6rem .9rem;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -778,6 +806,7 @@
     .pl-t tbody tr:first-child td{border-top:0}
     .pl-t .num{text-align:right}
     .pl-t tr.pl-tot td{font-weight:600}
+    .pl-t .pl-cs{font-size:10px;opacity:.65;font-weight:400;white-space:nowrap}.pl-t .pl-mute{opacity:.4}.pl-t tr.pl-subrow td:first-child{padding-left:1.4rem;opacity:.85}
     .pl-t.tight{font-size:13px}.pl-t.tight td,.pl-t.tight th{padding-left:.55rem;padding-right:.55rem}
     .pl-box{overflow-x:auto!important}
     .pl-t tbody tr:hover td{background:var(--hover)}
@@ -819,6 +848,7 @@
     .pl-bar{flex:1;height:100%;display:flex;align-items:flex-end}
     .pl-bar i{display:block;width:100%;background:color-mix(in srgb,var(--txt) 40%,transparent);min-height:1px}
     .pl-bar i.neg{background:color-mix(in srgb,var(--neg) 65%,transparent)}
+    .pl-bar i.pos{background:color-mix(in srgb,var(--pos) 65%,transparent)}
     .pl-bars-x{display:flex;gap:6px;font-size:11px;color:var(--dim);margin-top:.3rem}
     .pl-bars-x span{flex:1;text-align:center;white-space:nowrap}
     /* Section tabs on one line */
@@ -853,7 +883,7 @@
     body.pro-lap #dashDesk>.pro-g2{order:2;display:block}
     body.pro-lap #dashDesk #dashDaily{display:none}
     body.pro-lap #dashDesk>#dashBotOpen{order:1}
-    .pl-daily>div{display:grid;grid-template-columns:70px 1fr 90px;align-items:center;gap:.8rem;padding:.6rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
+    .pl-daily>div{display:grid;grid-template-columns:96px 1fr 90px;align-items:center;gap:.8rem;padding:.6rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
     .pl-daily>div:first-child{border-top:0}
     .pl-daily span{color:var(--mut)}
     .pl-daily i{display:block;height:6px}
@@ -862,6 +892,101 @@
     .pl-daily em{font-style:normal;text-align:right;font-weight:600}
     /* Older blocks kept under a pro section: quiet cards */
     body.pro-lap [data-sigsec].pl-keep-old>:not(.pl-host){margin-top:1rem}
+      /* v.265: Demo account, Estimator and Best settings laid out like the mocks (laptop only). */
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
+    body.pro-lap #sigDemo{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.5rem;align-items:stretch}
+    body.pro-lap #sigDemo>*{grid-column:1/-1}
+    body.pro-lap #sigDemo>#sigDemoForm{grid-column:1;order:1}body.pro-lap #sigDemo>#sigDemoRealForm{grid-column:2;order:2}
+    body.pro-lap #sigDemo>#sigDemoFeeForm{grid-column:1;order:3}body.pro-lap #sigDemo>#sigDemoWdForm{grid-column:2;order:4}
+    body.pro-lap #sigDemo>#sigDemoOut{order:5}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm){display:block!important;background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:0!important;margin:0 0 .75rem!important}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>*{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem .9rem;border-top:1px solid var(--line);margin:0!important}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>*:first-child{border-top:0}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>div>span:first-child{display:inline!important;margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important;font-variant-caps:normal;white-space:nowrap}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>p{font-size:12px!important;color:var(--mut)!important;padding-bottom:.5rem!important}
+    body.pro-lap #sigDemoForm>button{justify-content:center;margin:.5rem .9rem!important;width:auto;display:inline-flex!important}
+    body.pro-lap #sigDemoOut{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:1.5rem;align-items:start}
+    body.pro-lap #sigDemoOut>*{grid-column:1/-1;min-width:0}
+    body.pro-lap #sigDemoOut>#sigDemoLuckBox{order:1}body.pro-lap #sigDemoOut>#sigDemoStats{order:2}body.pro-lap #sigDemoOut>#sigDemoChart{order:3}
+    body.pro-lap #sigDemoOut>#sigDemoCmp{order:4;grid-column:1}body.pro-lap #sigDemoOut>#sigDemoKeysBox{order:4;grid-column:2}
+    body.pro-lap #sigDemoOut>#sigDemoBy{order:5}
+    body.pro-lap #sigDemoOut>#sigDemoTips{order:6;grid-column:1}body.pro-lap #sigDemoOut>.demo-notes{order:6;grid-column:2;grid-template-columns:1fr!important}
+    body.pro-lap #sigDemoOut>.demo-notes>#sigDemoRealLine{grid-column:auto!important;grid-row:auto!important}
+    body.pro-lap #sigDemoOut>#sigDemoTradesBox{order:7}body.pro-lap #sigDemoOut>#sigDemoFoot{order:8}
+    body.pro-lap #sigDemoStats{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+    body.pro-lap #sigDemoKeys{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+    body.pro-lap #sigDemoTips :is(.demo-tipcols,.grid){grid-template-columns:1fr!important}
+    body.pro-lap #sigDemoKeysBox>div:first-child{font-family:var(--serif)!important;font-size:15px!important;font-weight:600;color:var(--txt)!important;text-transform:none!important;letter-spacing:0!important;border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.6rem!important}
+    body.pro-lap #sigDemoCmp>div>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.2rem!important}
+    body.pro-lap #sigEstForm{background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:.6rem .9rem!important}
+    body.pro-lap #sigEstStats{grid-template-columns:repeat(8,minmax(0,1fr))!important}
+    body.pro-lap #sigDemoOut>.demo-notes::before{content:'What changed the result';display:block;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--txt);border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.1rem}
+    body.pro-lap #sigDemoOut>#sigDemoTips>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem}
+    body.pro-lap #sigDemoOut>:is(#sigDemoCmp,#sigDemoKeysBox,#sigDemoTips,.demo-notes){margin:1.5rem 0 0!important}
+    body.pro-lap #sigDemoOut>#sigDemoBy{margin-top:1.5rem!important}
+    body.pro-lap #sigDemoBy>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem;align-items:center!important}
+    body.pro-lap #sigDemo #sigDemoBy>div:first-child>div.text-amber-300.font-bold{border-top:0!important;padding-top:0!important;margin:0!important}
+    body.pro-lap #sigDemo #sigDemoOut :is(#sigDemoCmp>div>div:first-child,#sigDemoKeysBox>div:first-child,#sigDemoTips>div:first-child),body.pro-lap #sigDemoOut>.demo-notes::before{display:block;border-top:2px solid var(--ink)!important;padding-top:.6rem!important;margin:0 0 .6rem!important;font-family:var(--serif)!important;font-size:15px!important;font-weight:600!important;line-height:1.5!important;color:var(--txt)!important;text-transform:none!important;letter-spacing:0!important;font-variant-caps:normal!important;min-height:2.1rem}
+    body.pro-lap #sigEstForm>div{display:flex;align-items:center;gap:1rem}
+    body.pro-lap #sigEstForm>div>span:first-child{margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--mut)!important}
+    #plEst{margin:1.25rem 0}
+    .pl-hist{padding:.9rem 1rem .4rem}
+    .pl-hb{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line2)}
+    .pl-hb>i{flex:1;background:var(--mut);opacity:.75;min-height:1px}.pl-hb>i.neg{background:var(--neg);opacity:.6}
+    .pl-hx{position:relative;height:1.4rem;font-size:11px;color:var(--mut)}.pl-hx>span{position:absolute;top:.25rem}
+    .pl-hx>span:not([style^="left:0"]):not([style^="right"]){transform:translateX(-50%)}
+    .pl-foot{font-size:12.5px;color:var(--mut);margin:.5rem 0 0;padding-left:.7rem;border-left:2px solid var(--line2)}
+    body.pro-lap #sigBestAnswer{display:none!important}
+    #plBest{display:flex;flex-direction:column;gap:1.5rem;margin:.75rem 0 1rem}
+    .pl-bcall{padding:1rem 1.1rem;border-left:3px solid var(--line2)!important}
+    .pl-bcall.ok{border-left-color:var(--pos)!important}.pl-bcall.luck{border-left-color:var(--neg)!important}.pl-bcall.weak{border-left-color:#c8963e!important}
+    .pl-bcall h4{font-family:var(--serif);font-size:18px;font-weight:600;color:var(--txt);margin:.2rem 0 .35rem}
+    .pl-bcall p{font-size:13px;color:var(--txt);margin:0 0 .3rem}.pl-bcall .pl-vd{font-size:12.5px}
+    .pl-bmore p{font-size:12px!important;color:var(--mut)!important;margin:.15rem 0!important}
+    .pl-badge{margin-left:.4rem;font-variant-caps:normal;letter-spacing:0}
+    .pl-bbtn{display:flex;gap:.5rem;margin-top:.6rem;align-items:flex-start;flex-wrap:wrap}
+    .pl-bhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem}
+    .pl-bchips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.7rem}
+    .pl-bchip{font-size:13px;padding:.25rem .6rem;border:1px solid var(--line2);border-radius:4px;background:var(--inset);color:var(--txt)}.pl-bchip i{font-style:normal;color:var(--mut)}
+    .pl-bkpi{margin-bottom:.6rem}.pl-bkpi b{font-size:20px}
+    .pl-bdet{margin:0 0 0 .4rem;align-self:center}.pl-bdet[open]{flex-basis:100%;margin:.4rem 0 0}
+    body.pro-lap #sigBest>p:first-of-type,body.pro-lap #sigBestWarn{display:none!important}
+    .pl-det{margin-top:.5rem;font-size:12.5px;color:var(--mut)}.pl-det summary{cursor:pointer}
+    .pl-mut{color:var(--mut)}
+    .pl-acts{display:inline-flex;gap:.35rem}.pl-acts .pl-btn{font-size:12px;padding:.2rem .6rem}
+    #plBestTop tr.on td{background:var(--inset)}
+    #plBestTop td:nth-child(2){white-space:normal!important;min-width:240px;line-height:1.45}
+    #plBestTop td{vertical-align:top}
+      /* iPad and iPhone (lakky 2026-12-11: laptop signed off, "now start working on iPhone and iPad version") */
+    @media (max-width:1099.98px){
+      body.pro-lap .pl-kpi{gap:1px;background:var(--line)}
+      body.pro-lap .pl-kpi>div{border:0!important;background:var(--surface)}
+      body.pro-lap .pl-kpi:not(.g2){grid-template-columns:repeat(3,minmax(0,1fr))}
+      body.pro-lap .pl-kpi.g8{grid-template-columns:repeat(4,minmax(0,1fr))}
+      body.pro-lap #view-signals .pagehead{flex-wrap:wrap;row-gap:.6rem}
+      body.pro-lap #plHeadR{flex-wrap:wrap!important;justify-content:flex-start!important;max-width:100%!important;order:3!important;flex-basis:100%;row-gap:.5rem}
+      body.pro-lap #plHeadR>*{max-width:100%}
+      body.pro-lap #plHeadR .seg{overflow-x:auto;scrollbar-width:none}
+      body.pro-lap #sigSecBar{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;align-items:center}
+      body.pro-lap #sigSecBar .tab-grp{font-size:10px!important;padding:0 .2rem!important;margin:0 0 0 .5rem!important;min-height:0;align-self:center;border:0}
+      body.pro-lap #sigDemoStats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+      body.pro-lap #sigEstStats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+      body.pro-lap :has(>table.pl-t){overflow-x:auto}
+    }
+    @media (max-width:639.98px){
+      body.pro-lap .pl-kpi:not(.g2),body.pro-lap .pl-kpi.g8{grid-template-columns:repeat(2,minmax(0,1fr))}
+      body.pro-lap .pl-kpi>div{padding:.65rem .75rem}
+      body.pro-lap .pl-kpi b.big,body.pro-lap .pl-kpi.top b.big{font-size:24px}
+      body.pro-lap .pl-kpi.top b{font-size:19px}
+      body.pro-lap :is(.pl-g2,.pl-g3,.pl-g21),body.pro-lap [data-sigsec="market"].pl-has:not(.hidden),body.pro-lap #sigDemo,body.pro-lap #sigDemoOut{grid-template-columns:minmax(0,1fr)!important}
+      body.pro-lap #sigDemo>*,body.pro-lap #sigDemoOut>*{grid-column:1!important}
+      body.pro-lap [data-sigsec="market"].pl-has>#mktCalSignals{grid-row:2!important;grid-column:1!important}body.pro-lap [data-sigsec="market"].pl-has>.pl-host{grid-column:1!important;grid-row:1!important}
+      body.pro-lap :is(#sigDemoStats,#sigDemoKeys,#sigEstStats){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      body.pro-lap .pl-t{font-size:12.5px}
+      body.pro-lap .pl-t :is(td,th){padding:.5rem .55rem}
+      body.pro-lap .pl-daily>div{grid-template-columns:84px 1fr 72px;gap:.5rem;padding:.5rem .7rem}
+      body.pro-lap .pl-sec h2,body.pro-lap .pl-sec h3{font-size:16px}
+    }
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -1242,6 +1367,7 @@
           <div id="sigTlWrap" class="sig-row" data-k="tl"><span class="sig-lab">Type</span><div class="sig-ctl"><div id="sigTlBar"></div></div></div>
           <div class="sig-row" data-k="btc"><span class="sig-lab">BTC day</span><div class="sig-ctl"><div id="sigMktBar"></div></div></div>
           <div class="sig-row" data-k="btcmv"><span class="sig-lab">BTC move</span><div class="sig-ctl"><div id="sigMvBar"></div></div></div>
+          <div class="sig-row" data-k="dow"><span class="sig-lab">Weekday</span><div class="sig-ctl"><div id="sigDowBar"></div></div></div>
           <div class="sig-row hidden" data-k="nifty"><span class="sig-lab">Nifty day</span><div class="sig-ctl"><div id="sigNiftyBar"></div></div></div>
           <div class="sig-row" data-k="cap"><span class="sig-lab">Max trades</span><div class="sig-ctl"><div id="sigCapBar"></div></div></div>
           <div class="sig-row" data-k="one"><span class="sig-lab">One trade per coin</span><div class="sig-ctl"><div id="sigOneBar"></div></div></div>
@@ -2962,7 +3088,7 @@
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }
     function parseDay(s) { const p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
-    function fmtDay(s) { return parseDay(s).toLocaleDateString("en-GB",{day:"numeric", month:"short"}); }
+    function fmtDay(s) { return parseDay(s).toLocaleDateString("en-GB",{day:"numeric", month:"short"}).replace("Sept", "Sep"); } // en-GB writes September "Sept" (v.271)
     function toMin(t) { if (!t) return null; const p = t.split(":"); return (+p[0]) * 60 + (+p[1]); }
     function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
     // The trading day rolls over at a set time (05:30 unless changed in Settings),
@@ -3892,7 +4018,7 @@
         lossTxt.innerText = maxLoss > 0 ? Math.round(used) + '% of ' + money(maxLoss, cur) : 'no limit set';
       }
       const dateLbl = document.getElementById('riskStatusDateLabel');
-      if (dateLbl) dateLbl.innerText = parseDay(todayStr).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+      if (dateLbl) dateLbl.innerText = parseDay(todayStr).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep');
       if (usedEl) {
         // Risk needs a stop. Trades without one carry no risk figure, and saying
         // 0.0% would read as "no risk taken".
@@ -4768,6 +4894,9 @@
       renderSlotBar(kind);
       if (mfSig) { pairs = pairs.filter(pr => mktPassSig(pr.signal)); preCoin = preCoin.filter(pr => mktPassSig(pr.signal)); }
       if (niftyHere && niftyFilter()) { pairs = pairs.filter(pr => niftyPassSig(pr.signal)); preCoin = preCoin.filter(pr => niftyPassSig(pr.signal)); }
+      const dowK = sigDowKey(), dowN0 = pairs.length;
+      renderSigDowBar(sigDowCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
+      if (dowK) { pairs = pairs.filter(pr => sigDowPass(pr.signal, dowK)); preCoin = preCoin.filter(pr => sigDowPass(pr.signal, dowK)); }
       renderSigCapBar(); renderSigOneBar();
       if (sigLimitOn()) { pairs = sigCapPairs(pairs); preCoin = sigCapPairs(preCoin); }
 
@@ -4797,7 +4926,7 @@
       sigView.empty = sigView.pairs.length ? null : sigEmptyWhy({ kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
         range, lastDate: chanPairs.reduce((m, pr) => pr.signal.date > m && (!range.from || pr.signal.date < range.from) ? pr.signal.date : m, ""),
         asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move,
-        nf: niftyHere ? niftyFilter() : "", nfCnt });
+        nf: niftyHere ? niftyFilter() : "", nfCnt, dow: dowK, dowN0 });
       sigView.preCoin = coinKeep ? (skipTiny ? preCoin.filter(pr => !isTiny(pr)) : preCoin) : sigView.pairs;
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
@@ -7239,7 +7368,16 @@
     function isTlBreak(g) { return /\|br$/.test(String(g.key || "").split("@")[0]); }
     // Fib and trendline alerts by symbol, for classifyTrade: the loaded ones, and the
     // ones Discord sent that the scanner's rebuilt history replaced (sentSigs).
+    // Memo on the two lists (v.271): every change to either builds a new array, and Analysis rebuilt this
+    // ~100ms index on every redraw.
+    let setupIdxMemo = null;
     function setupAlertIndex() {
+      if (setupIdxMemo && setupIdxMemo.s === state.signals && setupIdxMemo.sent === sentSigs) return setupIdxMemo.idx;
+      const idx = setupAlertIndex0();
+      setupIdxMemo = { s: state.signals, sent: sentSigs, idx };
+      return idx;
+    }
+    function setupAlertIndex0() {
       const idx = {};
       (state.signals || []).concat(sentSigs).forEach(g => {
         if (g.kind !== "fib" && g.kind !== "trendline") return;
@@ -12025,6 +12163,39 @@
         bar.appendChild(b);
       });
     }
+    // Weekday (lakky, 2026-12-11: "choose the days it only trade on"): alerts on the picked days only, by the alert's
+    // own (IST) date, the same day the Break down by Weekday table uses. Stored as one comma list (mon..sun); none = every day.
+    const SIG_DOWS = [["mon", "Mon", 1], ["tue", "Tue", 2], ["wed", "Wed", 3], ["thu", "Thu", 4], ["fri", "Fri", 5], ["sat", "Sat", 6], ["sun", "Sun", 0]];
+    const SIG_DOW_ORDER = SIG_DOWS.map(d => d[0]);
+    function sigDowKey() { const a = selOf(state.ui.sigDow, SIG_DOW_ORDER); return a.length === 7 ? "" : a.join(","); }
+    function sigDowOf(sig) { const x = btDate(sig && sig.date); if (!x) return ""; const d = SIG_DOWS.find(y => y[2] === x.getDay()); return d ? d[0] : ""; }
+    function sigDowPass(sig, k) { return !k || hasSel(k, sigDowOf(sig)); }
+    function sigDowLabel(k) {
+      const a = selOf(k, SIG_DOW_ORDER), j = a.join(",");
+      if (j === "mon,tue,wed,thu,fri") return "Mon – Fri";
+      if (j === "sat,sun") return "Sat – Sun";
+      return a.map(x => SIG_DOWS.find(d => d[0] === x)[1]).join(" + ");
+    }
+    function setSigDow(k, only) { state.ui.sigDow = !k ? "" : only ? k : toggleSel(sigDowKey(), k, SIG_DOW_ORDER); if (selOf(state.ui.sigDow, SIG_DOW_ORDER).length === 7) state.ui.sigDow = ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    // cnt: alerts each day would keep here (before the Weekday row).
+    function renderSigDowBar(cnt) {
+      const bar = document.getElementById('sigDowBar');
+      if (!bar) return;
+      const cur = sigDowKey();
+      bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
+      bar.title = "Count only alerts on the days you pick (the alert's date, IST). Tap days to add or remove them; All = every day.";
+      bar.innerHTML = '';
+      const mk = (label, k, act, js, n) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.dow = k;
+        b.className = 'px-2 py-1 rounded-md font-semibold ' + (act ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.innerText = label + (n != null ? ' ' + n : ''); b.onclick = js; bar.appendChild(b);
+      };
+      mk('All', '', !cur, () => setSigDow(''), cnt ? cnt.all : null);
+      SIG_DOWS.forEach(d => mk(d[1], d[0], hasSel(cur, d[0]), () => setSigDow(d[0]), cnt ? cnt[d[0]] || 0 : null));
+      mk('Mon – Fri', 'wk', cur === 'mon,tue,wed,thu,fri', () => setSigDow('mon,tue,wed,thu,fri', 1));
+      mk('Sat – Sun', 'we', cur === 'sat,sun', () => setSigDow('sat,sun', 1));
+    }
+    function sigDowCounts(pairs) { const c = { all: pairs.length }; pairs.forEach(pr => { const k = sigDowOf(pr.signal); if (k) c[k] = (c[k] || 0) + 1; }); return c; }
     function sigTlLine(sig) {
       const l = parseInt(String(sig.key || "").split("|")[3], 10);
       return l === 0 || l === 1 ? l : sig.side === "short" ? 1 : 0;
@@ -12491,17 +12662,17 @@
     }
     function toggleSigRows() { state.ui.sigAllRows = !sigRowsAll(); save(); paintSigMore(); }
     function resetSigWhich() {
-      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false });
+      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "" });
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
     // Which rows are set away from their default (a dot on the label). Period is left out: any
     // period is a normal pick.
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(),
+      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), dow: !!sigDowKey(),
         tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
     }
-    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv", "nifty", "cap", "one"];
+    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv", "dow", "nifty", "cap", "one"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
     function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
@@ -12527,6 +12698,7 @@
         if (btcHere !== false && mktFilter()) bits.push(mktDaysTxt());
         if (btcHere !== false && mvFilter()) bits.push(mvHint());
         if (niftyHere && niftyFilter()) bits.push(niftyDaysTxt());
+        if (sigDowKey()) bits.push(sigDowLabel(sigDowKey()) + ' only');
         if (sigCapN()) bits.push('max ' + sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word);
         if (sigOneOn()) bits.push('one trade per coin');
         which.innerText = bits.join(' · ');
@@ -13000,7 +13172,7 @@
       { k: "hour", label: "Hour (IST)", fn: g => { const m = toMin(g.time); return m == null ? "No time" : String(Math.floor(m / 60)).padStart(2, "0") + ":00"; }, sortKey: true },
       { k: "weekday", label: "Weekday", fn: g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : "?"; }, order: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] },
       { k: "week", label: "Week", fn: g => btWeekOf(g.date), sortKey: -1 },
-      { k: "month", label: "Month", fn: g => String(g.date || "").slice(0, 7) || "?", sortKey: -1 },
+      { k: "month", label: "Month", fn: g => String(g.date || "").slice(0, 7) || "?", sortKey: -1, show: k => /^\d{4}-\d{2}$/.test(k) ? fmtMonth(k) + " " + k.slice(0, 4) : k },
       // BTC rows are crypto only: an Indian alert is its own group.
       { k: "btc", label: "BTC day", fn: g => { if (isNseSig(g)) return BTC_NSE; const b = mktBiasOn(g.date, g.time); return b ? MKT_LABEL[b] : "No BTC data"; }, order: ["Bullish", "Bearish", "Sideways", "No BTC data", BTC_NSE] },
       { k: "btctr", label: "BTC day trend", fn: g => { if (isNseSig(g)) return BTC_NSE; const b = mktBiasOn(g.date, g.time), r = mktDayRel(b, g.side === "short" ? "short" : "long"); return !b ? "No BTC data" : r ? MKT_REL_LABEL[r] : "Sideways day"; }, order: ["With trend", "Against trend", "Sideways day", "No BTC data", BTC_NSE] },
@@ -13173,9 +13345,10 @@
       const t10 = sigTopCoins(10, counts, 'vol'), t20 = sigTopCoins(20, counts, 'vol'), t30 = sigTopCoins(30, counts, 'vol'), nCoins = Object.keys(counts).filter(coinOnDcx).length;
       const inS = set => c => set.indexOf(c) !== -1, notS = set => c => set.indexOf(c) === -1;
       const cut = luckCut(pre);
+      const gCoin = graded.map(x => coinOf(x.pr.signal)), aCoin = all.map(pr => coinOf(pr.signal)); // once, not once per group (v.271)
       const grp = (label, sub, keep, k) => {
-        const gs = graded.filter(x => keep(coinOf(x.pr.signal))), rs = gs.map(x => x.o.r);
-        return { label, sub, k, alerts: all.filter(pr => keep(coinOf(pr.signal))).length, rs, st: sigRunStats(rs), lk: luckOf(luckRows(gs), cut) };
+        const gs = graded.filter((x, i) => keep(gCoin[i])), rs = gs.map(x => x.o.r);
+        return { label, sub, k, alerts: aCoin.filter(keep).length, rs, st: sigRunStats(rs), lk: luckOf(luckRows(gs), cut) };
       };
       const rk = sigCoinRank() === 'alerts' ? 'most alerts' : sigCoinRank() === 'vol' ? 'volume' : 'market cap';
       const groups = !all.length ? [] : [grp('All crypto', Object.keys(counts).length + ' coins', () => true, ''), grp('Top 3', t3.join(', '), inS(t3), 'top3'), grp('Top 5', t5.join(', '), inS(t5), 'top5'),
@@ -13361,7 +13534,7 @@
       const th = c => '<th class="py-1.5 pr-3 cursor-pointer hover:text-amber-300 whitespace-nowrap' + (c[0] === 'key' ? '' : ' text-right') + '" onclick="setSigBtSort(\'' + c[0] + '\')" title="Sort by ' + esc(c[1]) + '">' + esc(c[1]) + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
       const td = (v, c) => '<td class="pr-3 text-right whitespace-nowrap ' + (c || '') + '">' + v + '</td>';
       const table = '<div>' + dimBar + '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr>' + COLS.map(th).join('') + '</tr></thead><tbody>'
-        + shownRows.map(r => '<tr class="border-t border-terminal-border/60 hover:bg-white/5"><td class="py-1.5 pr-3 text-slate-200 whitespace-nowrap">' + luckMark(r.lk) + esc(r.key) + '</td>'
+        + shownRows.map(r => '<tr class="border-t border-terminal-border/60 hover:bg-white/5"><td class="py-1.5 pr-3 text-slate-200 whitespace-nowrap">' + luckMark(r.lk) + esc(dim.show ? dim.show(r.key) : r.key) + '</td>'
           + td(r.alerts) + td(r.fill == null ? '—' : pct(r.fill), 'text-slate-400') + td(r.n) + td(r.n ? pct(r.win) : '—')
           + td(rfmt(r.avg), tone(r.avg)) + td(r.tot == null ? '—' : rfmt(r.tot), 'font-bold ' + tone(r.tot)) + td(r.n ? pfFmt(r.pf) : '—')
           + td(r.dd == null ? '—' : '-' + r.dd.toFixed(2) + 'R', 'text-rose-400') + td(rfmt(r.best), 'text-emerald-400') + td(rfmt(r.worst), 'text-rose-400') + td(r.taken || '—', 'text-amber-300') + '</tr>').join('')
@@ -13835,7 +14008,7 @@
         + '<div>' + lab('Fees: trades on') + seg(DEMO_BROKERS.map(b => segBtn(on && bk === b.k, b.label, "demoFees('" + b.k + "')", 'data-broker="' + b.k + '"')).join('') + segBtn(!on, 'No fees', "demoFees('off')", 'data-broker="off"')) + '</div>'
         + (on ? '<div>' + lab('Orders') + '<select id="sigDemoOrders" onchange="demoSet(\'orders\', this.value)" class="' + box + '">'
           + DEMO_ORDERS.map(o => '<option value="' + o.k + '"' + (cfg.orders === o.k ? ' selected' : '') + '>' + o.label + '</option>').join('') + '</select></div>'
-          + '<div>' + lab(esc(demoBroker(bk).label) + ' fee, % of position') + '<div class="flex items-center gap-1.5 text-slate-500">maker'
+          + '<div>' + lab(esc(demoBroker(bk).label) + ' fee, % of position') + '<div class="flex flex-wrap items-center gap-1.5 text-slate-500">maker'
           + '<input type="number" id="sigDemoMk" step="any" min="0" max="1" inputmode="decimal" value="' + val(d['mk_' + bk]) + '" oninput="demoSet(\'mk_' + bk + '\', this.value)" style="width:70px" class="' + box + '">taker'
           + '<input type="number" id="sigDemoTk" step="any" min="0" max="1" inputmode="decimal" value="' + val(d['tk_' + bk]) + '" oninput="demoSet(\'tk_' + bk + '\', this.value)" style="width:70px" class="' + box + '">+ ' + DEMO_GST + '% GST</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Same switch as Fees above: every result on the tab is without fees.</p>')
@@ -14122,7 +14295,7 @@
       // Day, week or month, newest first.
       const keyOf = g => by === 'day' ? g.date : by === 'week' ? btWeekOf(g.date) : String(g.date || '').slice(0, 7);
       const label = k => {
-        if (by === 'day') { const d = btDate(k); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : k; }
+        if (by === 'day') { const d = btDate(k); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') : k; }
         if (by === 'week') { const d = btDate(k.replace('week of ', '')); if (!d) return k; const e = new Date(d); e.setDate(e.getDate() + 6); return d.getMonth() === e.getMonth() ? d.getDate() + '–' + fmtDay(iso(e)) : fmtDay(iso(d)) + ' – ' + fmtDay(iso(e)); }
         const d = btDate(k + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : k;
       };
@@ -14427,10 +14600,10 @@
 
       const noteBox = '<div class="demo-notes">' + timeLine + realLine + feeLine + wdLine + '</div>';
       if (!n) { out.innerHTML = notes.join('') + noteBox + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
-      out.innerHTML = notes.join('') + noteBox + '<div class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
-        + (cfg.real && cfg.lot1 === 'always' ? '' : '<div class="mb-4">' + cmp + '</div>')
+      out.innerHTML = notes.join('') + noteBox + '<div id="sigDemoLuckBox" class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + '<div id="sigDemoKeysBox">' + demoKeysHtml(card) + '</div>' + demoTipsHtml() + prog
+        + (cfg.real && cfg.lot1 === 'always' ? '' : '<div id="sigDemoCmp" class="mb-4">' + cmp + '</div>')
         + trades
-        + '<p class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
+        + '<p id="sigDemoFoot" class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
       demoChartBind(); watchStatRows(out);
     }
 
@@ -14573,9 +14746,9 @@
       }
       const dr = estDayRows(B, mv), st = sigRunStats(B.rs);
       const one = (k, label, H) => {
-        const s = estSum(estSim(dr, H, EST_RUNS, EST_SEED + H), cfg, !!mv);
+        const runs = estSim(dr, H, EST_RUNS, EST_SEED + H), s = estSum(runs, cfg, !!mv);
         const last = B.D >= H ? estWalk(dr, j => B.D - H + j, H) : null;
-        return { k, label, H, s, last, lastEnd: last && mv ? estMoney(cfg, last.M) : null };
+        return { k, label, H, s, last, lastEnd: last && mv ? estMoney(cfg, last.M) : null, runs };
       };
       const list = EST_PERIODS.map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
       if (pk.k === 'custom' && !pk.err) list.push(one('custom', pk.label, pk.days));
@@ -14619,7 +14792,7 @@
             + '<td class="pr-3 text-right ' + (s.up >= 50 ? 'text-emerald-400' : 'text-rose-400') + '">' + pct(s.up) + '</td><td class="pr-3 text-right text-rose-400">' + (s.dd ? '-' + s.dd.toFixed(2) + 'R' : '0R') + '</td>'
             + '<td class="text-right ' + (x.last ? tone(x.last.R.e) : 'text-slate-500') + '">' + (x.last ? rfmt(x.last.R.e) : '—') + '</td></tr>'; }).join('')
         + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Tap a row to pick it. Likely = the middle of ' + EST_RUNS.toLocaleString('en-US') + ' runs; 8 in 10 runs land between the two figures. Last, real = what the last days of the history really did.</p></div>';
-      out.innerHTML = moneyLine + basis + notes.map(t => '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>').join('') + stats + table
+      out.innerHTML = moneyLine + basis + notes.map(t => '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>').join('') + stats + (plOn() && sel ? plEstHtml(sel, cfg, mv, ret, m, sm) : '') + table
         + '<p class="text-[10px] text-slate-500 mt-3">How: the history in view is cut into calendar days (a day keeps all its alerts; quiet days count too). Each run picks that many days at random and adds them up, so busy and quiet stretches both show. Past results, not a promise: markets change. Alerts never filled or still open are not counted.</p>';
       watchStatRows(out);
     }
@@ -14718,6 +14891,8 @@
         const why = st.blocks[cm.k] || (cm.venue ? cm.label + ' lists none of these ' + al + 'alerts' : 'none of these ' + al + 'alerts are on ' + coinSetTxt(st.coinSet, cm.label));
         return { why: 'coins', msg: 'No alerts left: ' + why + '. ' + st.assetN + ' ' + al + 'alert' + (st.assetN === 1 ? '' : 's') + ' before Coins.', fix: btn('Coins: All (' + st.assetN + ')', "setSigCoins('')") + (st.asset ? ' ' + btn('Assets: Both', "setSigAsset('')") : '') };
       }
+      // The Weekday row emptied it.
+      if (!st.dayN && st.dow && st.dowN0) return { why: 'weekday', msg: 'No alerts here on ' + sigDowLabel(st.dow) + ' (' + st.dowN0 + ' on other days).', fix: btn('All days (' + st.dowN0 + ')', "setSigDow('')") };
       // With no BTC days on the device (loading, or Delta could not be reached) no alert can match: say so.
       // The BTC day emptied it: say which days these alerts did fall on, with a button for each that has some.
       if (!st.dayN && st.mf && !(st.mv && st.dayCnt && !st.dayCnt.all)) {
@@ -15023,14 +15198,14 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn() }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey() }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -15065,6 +15240,7 @@
       if (cryptoHere && mktFiltersOn()) pairs = pairs.filter(pr => mktPassSig(pr.signal));
       if (niftyFilter() && all.some(pr => isNseSig(pr.signal)) && !cryptoHere && mkt !== "crypto") pairs = pairs.filter(pr => niftyPassSig(pr.signal));
       if (state.ui.bsPhase) pairs = pairs.filter(pr => bsPhaseOf(pr.signal) === state.ui.bsPhase);
+      { const dk = sigDowKey(); if (dk) pairs = pairs.filter(pr => sigDowPass(pr.signal, dk)); }
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
@@ -15082,7 +15258,7 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
@@ -15177,7 +15353,7 @@
       const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0 });
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
-      const u = { pairs: rows.map(x => x.pr), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
+      const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
       rows.forEach((x, i) => u.at.set(bsId(x.pr.signal), i));
       u.ok = u.at.size === rows.length;
       return (ctx.U[lvl] = u);
@@ -15188,7 +15364,10 @@
       if (ctx.F.has(vk)) return ctx.F.get(vk);
       const u = bsUni(ctx, c.sigLvl), idx = [];
       let ok = u.ok;
-      if (ok) bsWith(bsPick(c, { sigSl: { mode: "" }, sigEarly: 0 }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs))
+      // One trade per coin hangs on each trade's exit, so it (and Max trades, which counts only kept alerts) is
+      // applied per set of rules in bsFast (bsLimit); the set itself is taken with both off.
+      const lim = c.sigOne === true ? { sigCap: 0, sigOne: false } : {};
+      if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0 }, lim)), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs))
         .forEach(pr => { const i = u.at.get(bsId(pr.signal)); if (i === undefined) ok = false; else idx.push(i); });
       const f = ok ? Int32Array.from(idx).sort() : null;
       ctx.F.set(vk, f);
@@ -15201,7 +15380,7 @@
       let e = ctx.R.get(k);
       if (e) { ctx.R.delete(k); ctx.R.set(k, e); return e; }
       const n = bsUni(ctx, c.sigLvl).pairs.length;
-      e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n) };
+      e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n), x: new Float64Array(n).fill(NaN) };
       ctx.R.set(k, e);
       if (ctx.R.size > BS_RULE_CACHE) ctx.R.delete(ctx.R.keys().next().value);
       return e;
@@ -15218,7 +15397,9 @@
         const cps = sigEarlyPairs(sigSlPairs(todo.map(i => u.pairs[i]))), hold = sigHold(), on = !!sigTgt(), tiny = state.ui.sigSkipTiny === true;
         cps.forEach((pr, j) => {
           const i = todo[j], g = pr.signal;
-          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.s[i] = 1 | 4; return; } }
+          // the trade's exit (One trade per coin): NaN = no result, -Infinity = ends at the alert (sigCapPairs' rule)
+          const xOf = o => { if (!o) return NaN; const tm = demoTimesOf(o, g); return isFinite(tm.xt) ? tm.xt : -Infinity; };
+          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4; return; } }
           let s = 1;
           if (on) {
             if (g.slWait) { need.push({ t: "slc", g: g.slFrom }); s |= 8; }
@@ -15226,6 +15407,7 @@
           }
           const o = outcomeOf(pr);
           if (o) { s |= 2; e.r[i] = o.r; const p = sigOutPct(pr); e.p[i] = p != null && isFinite(p) ? p : NaN; }
+          e.x[i] = xOf(o);
           e.s[i] = s;
         });
       })));
@@ -15236,9 +15418,9 @@
     function bsFast(c, ctx) {
       const u = bsUni(ctx, c.sigLvl);
       if (!u.ok) return null;
-      const f = bsSet(c, ctx);
-      if (!f) return null;
-      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f), cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
+      const f0 = bsSet(c, ctx);
+      if (!f0) return null;
+      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f0), f = c.sigOne === true ? bsLimit(c, u, e, f0) : f0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
       let alerts = 0;
       for (let j = 0; j < f.length; j++) {
         const i = f[j], s = e.s[i];
@@ -15251,6 +15433,26 @@
         if (p === p) { ps.push(p); h[1].push(p); }
       }
       return { need, st: bsStats(rs, ps, alerts, ds), tr: cut ? bsStats(a[0], a[1], null, a[2]) : null, te: cut ? bsStats(b[0], b[1], null, b[2]) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
+    }
+    // Max trades + One trade per coin on the places f, for one set of rules: the same steps as sigCapPairs (alert
+    // order, a coin is busy until its trade's exit, a skipped alert takes no Max trades slot).
+    function bsLimit(c, u, e, f) {
+      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); }
+      const n = Number.isInteger(c.sigCap) && c.sigCap >= 1 && c.sigCap <= 10 ? c.sigCap : 0;
+      const ms = (SIG_CAP_WINS.find(w => w.k === c.sigCapWin) || SIG_CAP_WINS.find(w => w.k === "1d")).ms;
+      const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.j[a] - u.j[b]));   // ties: the tab's order
+      const keep = new Set(), kept = [], busy = {};
+      let from = 0;
+      for (const i of order) {
+        const t = u.tms[i];
+        if (!isFinite(t)) { keep.add(i); continue; }
+        const x = e.x[i], coin = x === x ? u.coin[i] : "";
+        if (coin && busy[coin] > t) continue;
+        if (n) { while (from < kept.length && kept[from] <= t - ms) from++; if (kept.length - from >= n) continue; kept.push(t); }
+        keep.add(i);
+        if (coin) busy[coin] = Math.max(x, t);
+      }
+      return Int32Array.from(f.filter(i => keep.has(i)));
     }
     // Settings -> numbers, reading whatever is missing first. Kept for the search by settings.
     // left: walks still unread after three tries (such a mix is never called best: it is scored on part of its alerts).
@@ -15865,7 +16067,7 @@
         const sameOf = s => { const g = grp.get(s); return g ? g.all.length - 1 : 0; };
         const show = (s, close) => {
           const ex = bsExact(s.cfg, ctx);
-          if (ex.n !== s.st.n || Math.abs(ex.tot - s.st.tot) > 1e-6) { res.notes.push("A number was read again the exact way (" + rfmt(s.st.tot) + " -> " + rfmt(ex.tot) + "): the exact one is shown."); }
+          if (ex.n !== s.st.n || Math.abs(ex.tot - s.st.tot) > 1e-6) res.reread = (res.reread || 0) + 1;
           const g = grp.get(s), same = sameOf(s), vary = same ? dims.filter(d => new Set(g.all.map(x => String(d.key(x.cfg)))).size > 1).map(d => d.label) : [];
           const o = { cfg: s.cfg, st: ex, tr: s.tr, te: s.te, left: s.left, diff: bsDiff(s.cfg, cur0, dims, ctx), lines: bsDescribe(s.cfg, dims, ctx), same, vary, close: [], closeN: 0, closeMixes: 0, closeVary: [] };
           // Its close mixes: listed (best first, the fast numbers, = the exact ones), with what each does differently
@@ -16526,9 +16728,11 @@
         h += bsDataHtml(r);
         if (r.stopped) h += '<p class="text-amber-300 mb-2">Stopped before the end: the numbers are for what it had scored by then.</p>';
         r.notes.forEach(t => { h += '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>'; });
+        if (r.reread) h += '<p class="text-slate-500 text-[11px] mb-2">' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown.</p>';
+        if (plOn()) h += plBest(r);
         h += bsAnswerHtml(r);
         if (r.phases && (r.phases.rows.length || r.phases.why || r.phases.pending)) h += bsFoldHtml('phase', 'Bull, bear &amp; sideways days' + (r.phases.pending ? ' <span class="font-normal text-slate-400">· searching…</span>' : '') + (r.phases.sw ? ' <span class="font-normal ' + (r.phases.sw.better ? 'text-emerald-300' : 'text-slate-400') + '">· ' + (r.phases.sw.better == null ? 'too few trades to compare' : r.phases.sw.better ? 'a setting for each did better' : 'one setting for all days is as good') + '</span>' : ''), bsPhaseHtml(r), true);
-        h += bsFoldHtml('top', 'Top ' + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es') + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), true);
+        h += bsFoldHtml('top', 'Top ' + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es') + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), !plOn());
         const ri = Math.min(BS.pick || 0, r.top.length - 1);
         h += bsFoldHtml('rep', 'Report on ' + (ri ? 'mix #' + (ri + 1) : 'the best mix') + ' <span class="font-normal text-slate-400">· curve, months, channels, coins</span>', BS.fold.rep ? bsReportHtml(r) : '', false, null, true);
         h += bsFoldHtml('fall', 'Biggest fall of the best mix' + (r.combo && r.combo.st && r.combo.st.ddp != null ? ' <span class="font-normal ' + (r.combo.st.ddp >= 50 ? 'text-rose-300' : 'text-slate-400') + '">· -' + r.combo.st.ddp.toFixed(0) + '% · why, and the chance of it again</span>' : ''), BS.fold.fall ? bsFallHtml(r) : '', r.combo && r.combo.st && r.combo.st.ddp >= 50, null, true);
@@ -16557,6 +16761,7 @@
         h += bsFoldHtml('how', 'How it works', bsHowHtml(r), false);
       }
       host.innerHTML = h;
+      if (plOn()) plBestMove();
       if (done && document.getElementById('sigBestCurvePlot')) curveBind('sigBestCurve');
     }
 
@@ -16679,7 +16884,18 @@
     }
     // The market an alert or trade met: its day's, as it stood when the day began.
     // With "4h" picked (the default since v.224, as the live bot since 5 Dec) it is BTC's 4h trend at that moment instead.
-    function mktBiasOn(date, time) { const h = mkt4hBiasAt(date, time); if (h) return h; const t = mktTrendOn(mktDayOf(date, time)); return t ? t.bias : null; }
+    // Memo per date + time (v.271): a 9,000-alert view asked it 3 times an alert on every redraw (~30% of the Overview's time).
+    // Same keys as mktTrend / mkt4hTrend's own memos, so new candles, a new day or the Day / 4h switch start it afresh.
+    let mktBiasMemo = null;
+    function mktBiasOn(date, time) {
+      const c = mktCache(), tf = mktTf(), today = utcDay();
+      if (!mktBiasMemo || mktBiasMemo.byDate !== c.byDate || mktBiasMemo.h4 !== c.h4 || mktBiasMemo.at !== c.fetchedAt || mktBiasMemo.tf !== tf || mktBiasMemo.today !== today) mktBiasMemo = { byDate: c.byDate, h4: c.h4, at: c.fetchedAt, tf, today, m: new Map() };
+      const k = date + ' ' + (time || ''), m = mktBiasMemo.m;
+      if (m.has(k)) return m.get(k);
+      const h = mkt4hBiasAt(date, time), t = h ? null : mktTrendOn(mktDayOf(date, time)), v = h || (t ? t.bias : null);
+      m.set(k, v);
+      return v;
+    }
     // A trade's market is the one it was opened in: a broker-report trade's own date is its close.
     function mktTradeDay(t) { const o = t.orig || t; return mktDayOf(o.openDate || o.date, o.openTime || o.time); }
     function mktBiasOfTrade(t) { const o = t.orig || t, h = mkt4hBiasAt(o.openDate || o.date, o.openTime || o.time); if (h) return h; const m = mktTrendOn(mktTradeDay(t)); return m ? m.bias : null; }
@@ -17223,7 +17439,7 @@
       const lbl = i => String(i).padStart(2, '0') + ':30';
       const btn = d => '<button type="button" onclick="setMktHrDays(\'' + hostId + '\',' + d + ')" class="px-2 py-0.5 rounded text-[10px] ' + (d === days ? 'chip-on' : 'border border-terminal-border text-slate-300 hover:border-amber-500') + '">' + d + 'D</button>';
       const loading = mktHrLoading ? '<span class="text-[10px] text-slate-500 ml-2">loading…</span>' : '';
-      const dayLbl = day ? new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      const dayLbl = day ? new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep') : '';
       const back = '<button type="button" onclick="mktPickDay(\'' + hostId + '\',\'' + day + '\')" class="px-2 py-0.5 rounded text-[10px] border border-amber-500 text-amber-300 hover:bg-amber-500/15">✕ Back to ' + days + 'D average</button>';
       let h = '<div id="' + hostId + 'Hourly" class="mt-5 pt-4 border-t border-terminal-border font-mono text-[11px]">'
         + '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="text-sm font-bold text-white uppercase tracking-wider">BTC hour by hour</h3><span class="text-[10px] ' + (day ? 'text-amber-300 font-bold' : 'text-slate-500') + '">' + (day ? esc(dayLbl) + ', 05:30 IST to 05:30 IST next day' : 'IST, last ' + days + ' days · click a calendar day to see just that day') + loading + '</span></div>'
@@ -17300,7 +17516,7 @@
     // filters last picked, so a filter click redraws one section instead of five.
     let sigView = null; // { pairs, mkt, done }
     const SIG_LAZY = {
-      overview: pairs => { renderSigOverview(pairs); if (plOn()) plOverview(pairs); },
+      overview: pairs => { if (plOn()) plOverview(pairs); else renderSigOverview(pairs); }, // the older overview is hidden on the laptop layout: not drawn there (v.271)
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
@@ -18001,7 +18217,7 @@
       const l = state.ui.botLive, act = l && Array.isArray(l.active) ? l.active : [];
       const open = act.filter(o => o.status === 'open'), pend = act.filter(o => o.status !== 'open');
       if (!act.length) return '';
-      const row = o => '<tr><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="pro-x">' + (o.status === 'open' ? 'Open' : 'Order placed') + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? '$' + o.risk.toFixed(2) : '—') + '</td></tr>';
+      const row = o => '<tr><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="pro-x">' + (o.status === 'open' ? 'Open' : 'Order placed') + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? botMoney(o.risk, 2) : '—') + '</td></tr>';
       return '<div class="pro-card" id="' + (title === 'dash' ? 'dashBotOpen' : 'botDeskOpen') + '"><div class="pro-h"><h3>Open positions</h3><span class="pro-dim">' + open.length + ' open' + (pend.length ? ' · ' + pend.length + ' order' + (pend.length === 1 ? '' : 's') + ' waiting' : '') + (link ? ' · ' + link : '') + '</span></div>'
         + '<div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Coin</th><th>Side</th><th class="pro-x">Status</th><th class="num">Entry</th><th class="num pro-x">Qty</th><th class="num">Stop</th><th class="num">Risk</th></tr></thead><tbody>'
         + open.concat(pend).map(row).join('') + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + new Date(l.read).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '.</p></div>';
@@ -18017,7 +18233,7 @@
       const mx = Math.max(1e-9, ...days.map(([, x]) => Math.abs(x.pnl)));
       const tot7 = sum(days.map(([, x]) => x.pnl));
       const daily = '<div class="pro-card" id="dashDaily"><div class="pro-h"><h3>Daily P&amp;L</h3><span class="pro-dim">last ' + days.length + ' trading day' + (days.length === 1 ? '' : 's') + ' · <b class="' + (tot7 >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(tot7, cur) + '</b></span></div>'
-        + days.map(([d, x]) => '<div class="pro-day"><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + '<i class="pro-dim"> · ' + x.n + '</i></span><span class="pro-bar"><i class="' + (x.pnl >= 0 ? 'up' : 'dn') + '" style="width:' + Math.max(2, Math.round(Math.abs(x.pnl) / mx * 100)) + '%"></i></span><b class="num ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(x.pnl, cur) + '</b></div>').join('') + '</div>';
+        + days.map(([d, x]) => '<div class="pro-day"><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '<i class="pro-dim"> · ' + x.n + '</i></span><span class="pro-bar"><i class="' + (x.pnl >= 0 ? 'up' : 'dn') + '" style="width:' + Math.max(2, Math.round(Math.abs(x.pnl) / mx * 100)) + '%"></i></span><b class="num ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(x.pnl, cur) + '</b></div>').join('') + '</div>';
       // Latest trades, newest first.
       const key = t => (t.exitDate || t.date || '') + ' ' + (t.exitTime || t.time || '');
       const last = all.slice().sort((a, b) => key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0).slice(0, 6);
@@ -18035,7 +18251,7 @@
       const today = todayDay(), tdN = ords.filter(o => o.fill && tradeDay(iso(new Date(o.fill * 1000)), hhmm(new Date(o.fill * 1000).getHours() * 60 + new Date(o.fill * 1000).getMinutes())) === today).length;
       const rSum = sum(closed.map(o => o.r)), wins = closed.filter(o => o.r > 0).length;
       const risk = Number(c.risk) > 0 ? Number(c.risk) : null, k = l && l.kill;
-      const usd = v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2), sgn = v => (v >= 0 ? '+$' : '-$') + Math.abs(v).toFixed(2);
+      const usd = v => botMoney(v, 2), sgn = v => (v >= 0 ? '+' : '') + botMoney(v, 2);   // ₹ / $ switch (bot amounts are USDT)
       const cell = (lab, val, sub, cls) => '<div><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b><small>' + (sub || '') + '</small></div>';
       const used = k && k.limit > 0 ? Math.max(0, Math.min(100, k.down / k.limit * 100)) : null;
       const kpi = '<div class="pro-kpi" id="botDeskKpi">'
@@ -18047,10 +18263,10 @@
         + cell('Risk a trade', risk ? usd(risk) : '—', c.maxLev ? 'leverage cap ' + c.maxLev + 'x' : '')
         + '</div>';
       const kill = k ? '<div class="pro-card" id="botDeskKill"><div class="pro-h"><h3>Kill switch</h3><span class="pro-dim">' + (k.tripped ? '<b class="pro-neg">Tripped: no new trades</b>' : 'stops new trades ' + usd(k.limit) + ' under the best point') + '</span></div>'
-        + '<div class="pro-meter"><i style="width:' + (used || 0).toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>$0</span><span>now ' + usd(k.down) + ' down (' + Math.round(used || 0) + '% used)</span><span>' + usd(k.limit) + '</span></div></div>' : '';
+        + '<div class="pro-meter"><i style="width:' + (used || 0).toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>' + usd(0) + '</span><span>now ' + usd(k.down) + ' down (' + Math.round(used || 0) + '% used)</span><span>' + usd(k.limit) + '</span></div></div>' : '';
       const ls = botLiveStats();
-      const strat = '<div class="pro-card" id="botDeskStrats"><div class="pro-h"><h3>Strategies, live</h3><button type="button" class="pro-link" onclick="switchTab(\'settings\')">Change settings →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Strategy</th><th>Status</th><th class="num pro-x">Risk</th><th class="num">Trades</th><th class="num pro-x">Win</th><th class="num">R</th><th class="num pro-x">P&amp;L</th><th class="num pro-x">Open</th></tr></thead><tbody>'
-        + BOT_STRATS.map(s => { const x = ls[s.k], onS = c[s.on] !== false && c[s.on] !== 0; return '<tr><td><b>' + esc(s.label) + '</b></td><td><span class="pro-dot ' + (onS ? 'on' : '') + '"></span>' + (onS ? 'On' : 'Off') + '</td><td class="num">' + usd(botStratRisk(c, s.k) || 0) + '</td><td class="num">' + x.n + '</td><td class="num pro-x">' + (x.n ? pct(x.w / x.n * 100) : '—') + '</td><td class="num ' + (x.r >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? (x.r >= 0 ? '+' : '') + x.r.toFixed(2) + 'R' : '—') + '</td><td class="num pro-x ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? sgn(x.pnl) : '—') + '</td><td class="num pro-x">' + x.open + '</td></tr>'; }).join('')
+      const strat = '<div class="pro-card" id="botDeskStrats"><div class="pro-h"><h3>Strategies, live</h3><button type="button" class="pro-link" onclick="openSettings(\'bot\')">Change settings →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Strategy</th><th>Status</th><th class="num pro-x">Risk</th><th class="num">Trades</th><th class="num pro-x">Win</th><th class="num">R</th><th class="num pro-x">P&amp;L</th><th class="num pro-x">Open</th></tr></thead><tbody>'
+        + BOT_STRATS.map(s => { const x = ls[s.k], onS = c[s.on] !== false && c[s.on] !== 0; return '<tr><td><b>' + esc(s.label) + '</b></td><td><span class="pro-dot ' + (onS ? 'on' : '') + '"></span>' + (onS ? 'On' : 'Off') + '</td><td class="num pro-x">' + usd(botStratRisk(c, s.k) || 0) + '</td><td class="num">' + x.n + '</td><td class="num pro-x">' + (x.n ? pct(x.w / x.n * 100) : '—') + '</td><td class="num ' + (x.r >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? (x.r >= 0 ? '+' : '') + x.r.toFixed(2) + 'R' : '—') + '</td><td class="num pro-x ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? sgn(x.pnl) : '—') + '</td><td class="num pro-x">' + x.open + '</td></tr>'; }).join('')
         + '</tbody></table></div><p class="pro-dim mt-1">Closed trades from the bot\'s own order log (real fills). The backtest of the same setups is below.</p></div>';
       const seen = (l && l.seen) || [];
       const act2 = seen.length ? '<div class="pro-card" id="botDeskSeen"><div class="pro-h"><h3>Activity</h3><span class="pro-dim">last ' + seen.length + ' alerts the bot handled</span></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Time</th><th>Coin</th><th class="pro-x">Alert</th><th>What it did</th></tr></thead><tbody>'
@@ -18100,7 +18316,9 @@
       // Changes in Settings → Auto trade not sent to the bot yet are played here first.
       if (botDraftOn()) { const ch = botChanges(botWanted(false).cfg, c); h += '<p id="botDraftNote" class="text-[11px] text-amber-300 mt-1">Playing your changes not saved to the bot yet' + (ch.length ? ': ' + esc(ch.join(' · ')) : '') + '. <button type="button" class="underline" onclick="openSettings(\'bot\')">Save or discard</button></p>'; }
       if (warn.length) h += '<p id="botWarn" class="text-[11px] text-amber-300 mt-1">' + warn.map(esc).join(' · ') + '</p>';
-      if (waitN || tgtBusy || slcBusy) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Reading prices: ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' / ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.</p>';
+      // Nothing reading and reads failed (offline / Delta unreachable): say so with Retry, not "to go" for ever (v.271).
+      if (waitN && !tgtBusy && !slcBusy && (tgtFail || slcFail || navigator.onLine === false)) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Could not read prices for ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + (navigator.onLine === false ? ' (offline)' : ' (Delta did not answer)') + '. <button type="button" class="underline" onclick="tgtRetry()">Retry</button></p>';
+      else if (waitN || tgtBusy || slcBusy) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Reading prices: ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' / ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.</p>';
       else if (tgtFail || slcFail) h += '<p class="text-[11px] text-rose-300 mt-1">Some prices could not be read. <button type="button" class="underline" onclick="tgtRetry()">Retry</button></p>';
       // Headline
       const kills = sim.killFrom ? 'from ' + fmtDay(sim.killFrom.pr.signal.date) : '';
@@ -18180,7 +18398,7 @@
     // sync (journal.json "sigSlots"), each slot's newer save winning, so the iPad and the iPhone share them.
     const SLOT_N = 3, SLOT_KINDS = ["fib", "trendline"];
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
-      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne"];
+      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
     const SLOT_SKIP = { fib: ["sigTlType"], trendline: ["sigLvlOff", "sigLvl"] };
     // The settings now, read the way the tab reads them.
@@ -18196,7 +18414,7 @@
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
     const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
       sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s",
-      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b" };
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s" };
     function slotValOk(k, v) {
       const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
       if (t === "s") return typeof v === "string" && v.length <= 120;
@@ -18326,6 +18544,7 @@
         + '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>'
         + (s ? '<button type="button" id="sigSlotClear" class="sl-act" onclick="slotClear()">' + (asking ? 'Sure? Clear' : 'Clear') + '</button>' : '')
         + '<span id="sigSlotNote" class="sl-note">' + note + '</span>';
+      bar.title = String(note || '').replace(/<[^>]+>/g, '');
     }
 
     /* =================== SIGNAL TIME PERIOD =================== */
@@ -18662,7 +18881,14 @@
     // The three files give the same alert different trade ids, so an alert is
     // identified by its symbol and the minute it was sent instead.
     const IST_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    function istParts(d) { const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); return p; }
+    // India has one fixed offset (+05:30, no daylight saving), so plain UTC arithmetic gives the same parts as
+    // IST_FMT at ~1/30 of the cost (v.271: Intl was the biggest cost of reading ~15,000 scanner alerts on load).
+    function istParts(d) {
+      const t = d instanceof Date ? d.getTime() : +d;
+      if (!isFinite(t)) { const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); return p; }
+      const z = new Date(t + 330 * 60e3), two = n => (n < 10 ? '0' : '') + n;
+      return { year: String(z.getUTCFullYear()).padStart(4, '0'), month: two(z.getUTCMonth() + 1), day: two(z.getUTCDate()), hour: two(z.getUTCHours()), minute: two(z.getUTCMinutes()), literal: ':' };
+    }
     // Symbol and minute alone are not enough: a 30m and a 4h alert (or a long and a
     // short) can fire on the same symbol in the same minute, and merging them would
     // silently drop one. Timeframe and side tell them apart.
@@ -20129,9 +20355,10 @@
         else { const run = ((await r.json()).workflow_runs || [])[0]; state.ui.botRun = run ? Object.assign(cdxRunInfo(run), { read: Date.now(), err: "" }) : { read: Date.now(), err: "none" }; }
         save();
         botOnlineDraw();
-      } catch (e) { /* offline: asked again on the next check */ }
+      } catch (e) { botRunFailAt = Date.now(); botOnlineDraw(); /* offline: asked again on the next check */ }
       finally { botRunBusy = false; }
     }
+    let botRunFailAt = 0; // the last check that could not reach GitHub (v.271: the card said "Checking…" for ever offline)
     function cleanBotRun(o) {
       if (!o || typeof o !== "object") return null;
       const n = v => Number(v) > 0 ? Number(v) : 0;
@@ -20141,7 +20368,12 @@
     function botOnline() {
       const r = state.ui.botRun, l = state.ui.botLive, now = Date.now(), hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       const kill = l && l.kill && l.kill.tripped ? " · not taking new trades: kill switch" : "";
-      if (!r || !r.read) return { tone: "unknown", label: "Checking…", why: "Asking GitHub whether the bot is running" };
+      if (!r || !r.read) {
+        // No sync token: nothing will ever be asked, so say so instead of "Checking…" for ever (v.271).
+        if (typeof syncReady === "function" && !syncReady()) return { tone: "unknown", label: "Not connected", why: "Connect sync (Settings → Connections) to see the bot" };
+        if (botRunFailAt) return { tone: "unknown", label: "Can't reach GitHub", why: "Offline? Asked again every few minutes" };
+        return { tone: "unknown", label: "Checking…", why: "Asking GitHub whether the bot is running" };
+      }
       if (r.err) return { tone: "unknown", label: "Status unknown", why: r.err === "none" ? "The bot has never run" : "GitHub said " + r.err + " (the sync token needs Actions: Read)" };
       const old = now - r.read > 15 * 60e3 ? " (as of " + hm(r.read) + ")" : "";
       if (r.status === "in_progress") return { tone: "on", label: "Online", why: "Scanning new alerts every ~2 min · this run since " + hm(r.at) + kill + old };
@@ -21313,7 +21545,17 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-11.266', pr: 179, title: 'Auto trade: add and remove strategies', pts: ['Auto trade tab: + Add strategy from a saved slot (Fib or Trendline Saved 1/2/3); Remove on every strategy, Add back for the bot\'s own', 'Save in Settings → Auto trade sends it: the live bot trades added ones with their own SL, entry and exits (1D crypto only); a slot with a setting the bot cannot do is backtest only and says why'] },
+      { v: '2026-12-11.276', pr: 179, title: 'Auto trade: add and remove strategies', pts: ['Auto trade tab: + Add strategy from a saved slot (Fib or Trendline Saved 1/2/3); Remove on every strategy, Add back for the bot\'s own', 'Save in Settings → Auto trade sends it: the live bot trades added ones with their own SL, entry and exits (1D crypto only); a slot with a setting the bot cannot do is backtest only and says why'] },
+      { v: '2026-12-11.275', pr: 185, title: 'Weekday filter + two new reports', pts: ['Which alerts → Weekday: pick the days (Mon-Sun, or Mon – Fri / Sat – Sun) and every number counts only alerts on those days', 'Backtest report → Month × weekday: each month of the Period by each weekday (Net R, Avg R, Win % or Trades)', 'Backtest report → Type × BTC trend: how each type did on Bullish, Bearish and Sideways BTC days (✅ works / ❌ loses), and by month'] },
+      { v: '2026-12-11.274', pr: 184, title: 'Backtest report: one month table', pts: ['"Results by month" is gone: it showed the same numbers as Break down by → Month (week is under Break down by → Week)', 'Break down by → Month names the month: "November 2026", not "2026-11"'] },
+      { v: '2026-12-11.273', pr: 183, title: 'Auto trade follows the ₹ / $ switch', pts: ['Live bot numbers, kill switch, open positions and strategies now show in ₹ when ₹ INR is picked (bot amounts are USDT, read at the CoinDCX rate)'] },
+      { v: '2026-12-11.272', pr: 183, title: 'iPad and iPhone get the new layout', pts: ['Signals, Dashboard and Auto trade look like the laptop on iPad and iPhone too', 'Top numbers 3 across on iPad upright, 2 on iPhone; side-by-side blocks stack on iPhone; section tabs scroll in one row', 'Nothing pushes the page sideways; iPad on its side drops the brand name so the books fit'] },
+      { v: '2026-12-11.271', pr: 182, title: 'Audit fixes and a faster Signals / Analysis', pts: ['Laptop: Signals header no longer scrolls sideways with big alert counts; sidebar version fits; Daily P&L shows the month; Spread of results wins in green', 'Auto trade card says Not connected / Can\'t reach GitHub instead of Checking… for ever; failed price reads offer Retry', 'Faster: Signals Overview redraw ~30% quicker, Analysis ~5x quicker, alerts load quicker'] },
+      { v: '2026-12-11.270', pr: 181, title: 'Best settings: One trade per coin scored right', pts: ['The quick search now applies One trade per coin to every mix (it used the first mix\'s exits), so its ranking matches the exact numbers', 'No more long list of "A number was read again" lines: one short line if it ever happens'] },
+      { v: '2026-12-11.269', pr: 180, title: 'Auto trade: Change settings opens the bot settings', pts: ['"Change settings →" on Strategies, live opened a blank page; it now opens Settings → Auto trade'] },
+      { v: '2026-12-11.268', pr: 180, title: 'Laptop: Avg trade says it in full', pts: ['Avg trade card: "both halves +" now reads "wins in both halves" (or "loses in both halves" / "wins in one half only")'] },
+      { v: '2026-12-11.267', pr: 180, title: 'Laptop: wide tables fit the page', pts: ['Top coins vs all: long coin lists wrap under the group name in smaller text, so every column fits and nothing is cut', 'Laptop sections no longer push the page sideways'] },
+      { v: '2026-12-11.265', pr: 178, title: 'Laptop: Demo account, Estimator and Best settings like the redesign', pts: ['Demo account: settings as two row panels, numbers, balance chart, then side by side: other risk sizes | wins and streaks, what to improve | what changed the result', 'Estimator: a Range table (bad 10% / likely / good 10%) and the spread of the 1,000 runs, beside the numbers', 'Best settings: short top (changes, 6 numbers, Use; more under More), fair test, top 5 table. Also a one-row header, Overview By market instead of coins, level filter panels. Same maths, nothing dropped'] },
       { v: '2026-12-11.264', pr: 177, title: 'Laptop: Signals and Dashboard laid out like the redesign', pts: ['On a laptop (1280px+) Signals has a filter summary and 6 key numbers on top, then each section as ruled tables: Overview, Alert log, Backtest report, Losing stretch, Breakdowns, Alert vs my trade, Market', 'Dashboard opens with balance, month, today, win rate, avg trade and goal, then equity and daily P&L', 'iPad and iPhone keep the older layout for now'] },
       { v: '2026-12-11.263', pr: 176, title: 'Section tabs never cut off', pts: ['On iPad and laptop the section tabs wrap to a second line when they don\'t fit, so Alert vs my trade and Market days show in full'] },
       { v: '2026-12-10.262', pr: 175, title: 'Dashboard and Auto trade desks', pts: ['Dashboard: daily P&L of the last 7 days, latest trades with Auto / Manual, the live bot\'s open positions', 'Auto trade: live bot first (status, open, realized, win rate, risk, kill switch meter, strategies live, activity), then the backtest'] },
@@ -21545,7 +21787,7 @@
        The older renderers still run underneath (same numbers, same buttons); CSS shows one or the other.
        Phones and iPads keep the older layout until lakky signs off the laptop one. Tests set window.__oldLook. */
     function plOn() { return document.body.classList.contains('pro-lap'); }
-    function plWant() { return window.innerWidth >= 1280 && window.__oldLook !== true; }
+    function plWant() { return window.__oldLook !== true; }
     let plMoved = null;
     function plSync() {
       const on = plWant(), was = plOn();
@@ -21560,6 +21802,14 @@
         if (on && r && plMoved.box.parentElement !== r) { r.appendChild(plMoved.box); if (plMoved.slot) r.appendChild(plMoved.slot); }
         if (!on && r && plMoved.box.parentElement === r) { plMoved.parent.insertBefore(plMoved.box, plMoved.anchor); if (plMoved.slot) plMoved.parent.insertBefore(plMoved.slot, plMoved.box.nextSibling); }
       }
+      // Max trades and One trade per coin sit in the rules panel on a laptop, so both panels end level.
+      const rules = document.getElementById('sigRulesPanel'), which = document.getElementById('sigWhichPanel');
+      if (rules && which) ['cap', 'one'].forEach(k => {
+        const row = document.querySelector('#view-signals .sig-row[data-k="' + k + '"]');
+        if (!row) return;
+        const home = on ? rules : which, at = home.querySelector(':scope > .sig-more');
+        if (row.parentElement !== home) home.insertBefore(row, at);
+      });
       return on !== was;
     }
     let plResizeT = 0;
@@ -21635,7 +21885,7 @@
       o = o || {};
       if (!bars.length) return '<div class="pl-box pl-empty">Nothing to draw.</div>';
       const mx = Math.max(1, ...bars.map(b => Math.abs(b.v)));
-      return '<div class="pl-box pl-bars"><div class="pl-bars-in">' + bars.map(b => '<div class="pl-bar" title="' + esc(b.label + ': ' + b.v) + '"><i class="' + (b.tone || '') + '" style="height:' + (Math.abs(b.v) / mx * 100).toFixed(1) + '%"></i></div>').join('') + '</div>'
+      return '<div class="pl-box pl-bars"><div class="pl-bars-in">' + bars.map(b => '<div class="pl-bar" title="' + esc((b.tip || b.label) + ': ' + b.v) + '"><i class="' + (b.tone || '') + '" style="height:' + (Math.abs(b.v) / mx * 100).toFixed(1) + '%"></i></div>').join('') + '</div>'
         + '<div class="pl-bars-x">' + bars.map((b, i) => '<span>' + (o.every && i % o.every ? '' : esc(b.label)) + '</span>').join('') + '</div></div>';
     }
     // Stats of a group of graded rows.
@@ -21680,6 +21930,7 @@
       if (px) out.push(['Partial', px.label, true]);
       if (btcHere !== false) out.push(['BTC', mktFilter() ? mktDaysTxt() : 'Any', chg.btc]);
       if (btcHere !== false && mvFilter()) out.push(['BTC move', mvHint(), true]);
+      if (sigDowKey()) out.push(['Weekday', sigDowLabel(sigDowKey()), true]);
       if (sigCapN()) out.push(['Max', sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word, true]);
       if (sigOneOn()) out.push(['One per coin', 'On', true]);
       if (tg) out.push(['Hold', sigHold() === 'tp' ? 'Till TP / SL' : '20 candles', chg.hold]);
@@ -21710,12 +21961,12 @@
       const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded);
       const cur = dm ? dm.cfg.cur : 'USD';
       const moneySub = dm ? (dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
-      const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'both halves +' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'both halves −' : 'one half +') : '';
+      const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       k.innerHTML = plKpi([
         { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub, id: 'plNet' },
         { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
         { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' },
-        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(lk.label) + (half ? ' · ' + half : ''), id: 'plAvg' },
+        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')), id: 'plAvg' },
         { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' },
         { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: st.maxDD ? fmtDay(eq.from) + ' – ' + fmtDay(eq.to) : 'no fall' }
       ], 'top');
@@ -21780,9 +22031,13 @@
       const cards = '<div class="pl-g pl-g3">' + plSec('Demo account', plLink('demo', 'Open'), demo) + plSec('Next month', plLink('est', 'Estimator'), est) + plSec('Best settings', plLink('best', 'Open'), best) + '</div>';
       // Where the result comes from + coins
       const typ = plGroups(graded, g => plSetup(g) + ' · ' + plTf(g)).slice(0, 6);
-      const coins = plGroups(graded, plCoin), cb = coins.slice(0, 3), cw = coins.length > 3 ? coins.slice(-Math.min(3, coins.length - 3)).reverse() : [];
+      // How the alerts did by BTC's day and with / against BTC's trend (the bot trades every coin, so coins are left to Breakdowns).
+      const coins = plGroups(graded, plCoin);
+      const btcOf = g => isNseSig(g) ? null : mktBiasOn(g.date, g.time);
+      const mood = plGroups(graded, g => g.side === 'short' ? 'Shorts' : 'Longs', ['Longs', 'Shorts']).concat(plGroups(graded, g => { const b = btcOf(g); return b ? MKT_LABEL[b] + ' day' : null; }, ['Bullish day', 'Bearish day', 'Sideways day'])
+        .concat(plGroups(graded, g => { const b = btcOf(g); return b === 'bull' || b === 'bear' ? ((b === 'bull') === (g.side !== 'short') ? 'With BTC trend' : 'Against BTC trend') : null; }, ['With BTC trend', 'Against BTC trend'])));
       const mid = '<div class="pl-g pl-g2">' + plSec('Where the result comes from', plLink('edge', 'Breakdowns'), plTbl([['Group'], ['Trades', 1], ['Avg', 1], ['Net', 1]], typ.map(g => [esc(g.k), g.st.n, plRv(g.st.avg), plRv(g.st.tot)])))
-        + plSec('Coins', 'Best and worst 3', plTbl([['Coin'], ['Trades', 1], ['Win', 1], ['Net', 1]], cb.concat(cw).map(g => [plSym(g.k), g.st.n, pct(g.st.win), plRv(g.st.tot)]))) + '</div>';
+        + plSec('By market', plLink('market', 'Market'), plTbl([['Side · BTC day'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], mood.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { id: 'plOvMood' }) + (mood.length < 3 ? '<p class="pl-foot">BTC days not loaded yet: open Market once online for bullish / bearish / sideways rows.</p>' : '')) + '</div>';
       // Latest alerts + what stands out
       const lat = pairs.slice().sort((a, b) => sbtWhen(b.signal) < sbtWhen(a.signal) ? -1 : 1).slice(0, 6);
       const when = g => g.date === today ? (g.time || '') : fmtDay(g.date) + ' ' + (g.time || '');
@@ -21879,7 +22134,9 @@
       ], 'g8');
       // Spread of results: half-R bins
       const bins = []; for (let b = -1.5; b <= 3; b += 0.5) bins.push(b);
-      const bars = bins.map((b, i) => ({ label: (b > 0 ? '+' : b < 0 ? '−' : '') + Math.abs(b) + 'R', v: rs.filter(r => i === 0 ? r < b + 0.5 : i === bins.length - 1 ? r >= b : r >= b && r < b + 0.5).length, tone: b < 0 ? 'neg' : '' }));
+      // Each bar is labelled by where its bin starts; the first holds every result under −1R, the last every one from +3R (tooltip says the range).
+      const rl = b => (b > 0 ? '+' : b < 0 ? '−' : '') + Math.abs(b) + 'R';
+      const bars = bins.map((b, i) => ({ label: i === 0 ? '<' + rl(b + 0.5) : rl(b), tip: i === 0 ? 'under ' + rl(b + 0.5) : i === bins.length - 1 ? rl(b) + ' or more' : rl(b) + ' to ' + rl(b + 0.5), v: rs.filter(r => i === 0 ? r < b + 0.5 : i === bins.length - 1 ? r >= b : r >= b && r < b + 0.5).length, tone: b < 0 ? 'neg' : 'pos' }));
       const charts = '<div class="pl-g pl-g21">' + plSec('Equity curve', 'Every alert at 1R · hover a point', plCurve('plBtEq', graded, 'Equity', true)) + plSec('Spread of results', 'R per trade', plBars(bars, { every: 2 })) + '</div>';
       // How they ended
       const mix = plGroups(graded, (g, o) => { const l = String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat')); return l; });
@@ -21915,21 +22172,102 @@
       const LIM = 12, shown = btShowAll ? rows : rows.slice(0, LIM);
       const COLS = [['key', dim.label], ['alerts', 'Alerts'], ['n', 'Graded'], ['fill', 'Fill %'], ['win', 'Win %'], ['avg', 'Avg R'], ['tot', 'Total'], ['pf', 'PF'], ['dd', 'Max DD'], ['best', 'Best'], ['worst', 'Worst'], ['taken', 'Taken']];
       const bdT = plTbl(COLS.map(c => [c[1] + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : ''), c[0] !== 'key', 'onclick="setSigBtSort(\'' + c[0] + '\')" style="cursor:pointer" title="Sort"']),
-        shown.map(r => [esc(r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
+        shown.map(r => [esc(dim.show ? dim.show(r.key) : r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
         + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
       const bd = plSec('Break down by', '<div class="pl-seg sm">' + BT_DIMS.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
-      // Results by month / week
-      const byW = state.ui.plByWeek === true;
-      let cum = 0;
-      const per = plGroups(graded, g => byW ? btWeekOf(g.date) : String(g.date || '').slice(0, 7)).sort((a, b) => a.k < b.k ? -1 : 1);
-      const perT = plSec('Results by ' + (byW ? 'week' : 'month'), '<button type="button" class="pl-a" onclick="state.ui.plByWeek=!(state.ui.plByWeek===true);save();withOutcomeCache(()=>inSigScope(()=>plReport(btLast)))">By ' + (byW ? 'month' : 'week') + '</button>',
-        plTbl([[byW ? 'Week' : 'Month'], ['Trades', 1], ['Win', 1], ['Avg R', 1], ['Net R', 1], ['Max DD', 1], ['Cumulative', 1]], per.map(g => { cum += g.st.tot; return [esc(byW ? g.k : fmtMonth(g.k) + ' ' + g.k.slice(0, 4)), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot), g.st.maxDD ? '−' + g.st.maxDD.toFixed(2) : '—', plRv(cum)]; })));
+      const mw = plMonthDow(graded), tt = plTypeTrend(graded);
       // Kept from the older report: how sure, and Top coins vs all.
       let sure = '', cmp = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
       try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
-      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + perT + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
+      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + mw + tt + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
+    }
+
+    // ---- Month x weekday (lakky, 2026-12-11: "on a selective period for ex 1 year in each month each day report") ----
+    // Every month of the view down the side, Mon-Sun across; pick what the cells show. Days by the alert's own date (IST).
+    const PL_MW = [['net', 'Net R'], ['avg', 'Avg R'], ['win', 'Win %'], ['n', 'Trades']];
+    function plMwSet(k) { state.ui.plMw = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    function plTtSet(k) { state.ui.plTt = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    function plMwCell(st, m) {
+      if (!st || !st.n) return '<span class="pl-mute">—</span>';
+      const sub = '<div class="pl-cs">' + st.n + ' trade' + (st.n === 1 ? '' : 's') + '</div>';
+      if (m === 'n') return '<b>' + st.n + '</b>';
+      if (m === 'win') return '<span class="' + (st.win >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(st.win) + '</span>' + sub;
+      if (m === 'avg') return plRv(st.avg) + sub;
+      return '<b>' + plRv(st.tot) + '</b>' + sub;
+    }
+    function plMonthDow(graded) {
+      const m = PL_MW.some(x => x[0] === state.ui.plMw) ? state.ui.plMw : 'net';
+      const days = SIG_DOWS.map(d => d[0]), dl = SIG_DOWS.map(d => d[1]);
+      const byM = new Map();
+      graded.forEach(x => { const mo = String(x.pr.signal.date || '').slice(0, 7), d = sigDowOf(x.pr.signal); if (!/^\d{4}-\d{2}$/.test(mo) || !d) return; if (!byM.has(mo)) byM.set(mo, { all: [] }); const r = byM.get(mo); (r[d] = r[d] || []).push(x); r.all.push(x); });
+      const months = [...byM.keys()].sort();
+      const rows = months.map(mo => { const r = byM.get(mo); return [esc(fmtMonth(mo).slice(0, 3) + ' ' + mo.slice(0, 4))].concat(days.map(d => plMwCell(r[d] && plStat(r[d]), m))).concat([plMwCell(plStat(r.all), m)]); });
+      const colSt = days.map(d => plStat(graded.filter(x => sigDowOf(x.pr.signal) === d)));
+      if (months.length > 1) rows.push({ cells: ['<b>All months</b>'].concat(colSt.map(st => plMwCell(st, m))).concat([plMwCell(plStat(graded), m)]), cls: 'pl-tot' });
+      // Which weekday did best and worst, and how many months each was up in.
+      const up = days.map(d => months.filter(mo => { const xs = byM.get(mo)[d]; return xs && sum(xs.map(x => x.o.r)) > 0; }).length);
+      const inM = days.map(d => months.filter(mo => byM.get(mo)[d]).length);
+      const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
+      const note = ranked.length >= 2 ? 'Best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
+      const ctl = '<div class="pl-seg sm">' + PL_MW.map(x => plChip(m === x[0], x[1], "plMwSet('" + x[0] + "')", 'data-mw="' + x[0] + '"')).join('') + '</div>';
+      return plSec('Month × weekday', ctl, plTbl([['Month']].concat(dl.map(d => [d, 1])).concat([['All days', 1]]), rows, { id: 'plMwT', cls: 'tight', empty: 'No graded alerts in this view.' })
+        + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · the Period row sets the months</span></div>');
+    }
+    // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
+    // The BTC day is the trend going into the day (mktBiasOn: closed daily candles, no hindsight). Crypto only.
+    const PL_TRENDS = [['bull', 'Bullish'], ['bear', 'Bearish'], ['side', 'Sideways']];
+    function plTrendOf(g) { if (isNseSig(g)) return null; return mktBiasOn(g.date, g.time) || null; }
+    function plTtMark(st) {
+      if (!st || !st.n) return '';
+      if (st.n < 5) return '<span class="pl-mark" title="Under 5 trades: too few to say">❔</span> ';
+      return st.avg >= 0.05 ? '<span class="pl-mark" title="Works: +0.05R a trade or better">✅</span> ' : st.avg <= -0.05 ? '<span class="pl-mark" title="Does not work: −0.05R a trade or worse">❌</span> ' : '<span class="pl-mark" title="About flat">➖</span> ';
+    }
+    function plTtCell(st) {
+      if (!st || !st.n) return '<span class="pl-mute">—</span>';
+      return plTtMark(st) + '<b>' + plRv(st.tot) + '</b><div class="pl-cs">' + st.n + ' · ' + pct(st.win) + ' win · ' + plNum(st.avg) + 'R</div>';
+    }
+    function plTypeTrend(graded) {
+      const xs = graded.filter(x => plTrendOf(x.pr.signal));
+      const nse = graded.length - xs.length;
+      if (!xs.length) return plSec('Type × BTC trend', '', '<div class="pl-box pl-empty">' + (graded.length ? 'No crypto alerts with a BTC day here' + (mktLoading ? ' (loading BTC candles…)' : '') + '.' : 'No graded alerts in this view.') + '</div>');
+      const tr = x => plTrendOf(x.pr.signal);
+      const types = [...new Set(xs.map(x => plSetup(x.pr.signal)))];
+      const ORD = ['Support TL', 'Resistance TL', 'SP TL BR', 'RS TL BR', 'TL touch', 'TL break', 'Fib L1', 'Fib L2', 'Fib L3', 'Fib L4', 'Fib ', 'Zone'];
+      types.sort((a, b) => ((ORD.indexOf(a) + 1) || 99) - ((ORD.indexOf(b) + 1) || 99));
+      const groups = types.map(t => ({ l: t, xs: xs.filter(x => plSetup(x.pr.signal) === t) }));
+      const tl = xs.filter(x => x.pr.signal.kind === 'trendline');
+      if (tl.length && types.length > 1) {
+        const tch = tl.filter(x => !sigIsBreak(x.pr.signal)), brk = tl.filter(x => sigIsBreak(x.pr.signal));
+        if (tch.length && brk.length) groups.push({ l: 'Touches', xs: tch, sub: 1 }, { l: 'Breaks', xs: brk, sub: 1 });
+      }
+      // With / against the trend: long on a Bullish day or short on a Bearish one is "with".
+      const wth = xs.filter(x => { const b = tr(x); return (b === 'bull' && x.pr.signal.side !== 'short') || (b === 'bear' && x.pr.signal.side === 'short'); });
+      const agn = xs.filter(x => { const b = tr(x); return (b === 'bull' && x.pr.signal.side === 'short') || (b === 'bear' && x.pr.signal.side !== 'short'); });
+      const view = state.ui.plTt === 'month' ? 'month' : 'type';
+      let body;
+      if (view === 'type') {
+        const rows = groups.map(g => ({ cells: [(g.sub ? '' : '<b>') + esc(g.l) + (g.sub ? '' : '</b>')].concat(PL_TRENDS.map(t => plTtCell(plStat(g.xs.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(g.xs))]), cls: g.sub ? 'pl-subrow' : '' }));
+        if (groups.length > 1) rows.push({ cells: ['<b>All types</b>'].concat(PL_TRENDS.map(t => plTtCell(plStat(xs.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(xs))]), cls: 'pl-tot' });
+        body = plTbl([['Type']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight' });
+      } else {
+        // The same, split by side (long / short) and by month: how each kind of day paid over the period.
+        const months = [...new Set(xs.map(x => String(x.pr.signal.date || '').slice(0, 7)))].sort();
+        const rows = months.map(mo => { const ms = xs.filter(x => String(x.pr.signal.date).slice(0, 7) === mo); return [esc(fmtMonth(mo).slice(0, 3) + ' ' + mo.slice(0, 4))].concat(PL_TRENDS.map(t => plTtCell(plStat(ms.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(ms))]); });
+        rows.push({ cells: ['<b>With trend</b>', '', '', '', plTtCell(plStat(wth))], cls: 'pl-tot' }, { cells: ['<b>Against trend</b>', '', '', '', plTtCell(plStat(agn))], cls: 'pl-tot' });
+        body = plTbl([['Month']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight' });
+      }
+      // In words: per kind of day, the type that worked best and the one that lost most (5+ trades).
+      const words = PL_TRENDS.map(t => {
+        const ok = groups.filter(g => !g.sub).map(g => ({ l: g.l, st: plStat(g.xs.filter(x => tr(x) === t[0])) })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
+        if (!ok.length) return '<li><b>' + t[1] + ':</b> under 5 trades for every type</li>';
+        const good = ok.filter(o => o.st.avg >= 0.05), bad = ok.filter(o => o.st.avg <= -0.05).reverse();
+        return '<li><b>' + t[1] + ':</b> ' + (good.length ? 'works ' + good.map(o => esc(o.l) + ' (' + plNum(o.st.avg) + 'R × ' + o.st.n + ')').join(', ') : 'nothing works') + (bad.length ? ' · avoid ' + bad.map(o => esc(o.l) + ' (' + plNum(o.st.avg) + 'R × ' + o.st.n + ')').join(', ') : '') + '</li>';
+      }).join('');
+      const ctl = '<div class="pl-seg sm">' + [['type', 'By type'], ['month', 'By month']].map(x => plChip(view === x[0], x[1], "plTtSet('" + x[0] + "')", 'data-tt="' + x[0] + '"')).join('') + '</div>';
+      return plSec('Type × BTC trend', ctl, '<div class="pl-box" style="padding:.7rem 1rem"><ul id="plTtWords" style="margin:0;padding-left:1.1rem;line-height:1.7;list-style:disc">' + words + '</ul></div>' + body
+        + '<div class="pl-pager"><span>✅ works (+0.05R a trade or more) · ❌ loses · ➖ flat · ❔ under 5 trades · cell = net R, trades · win · avg</span><span>BTC trend going into the day (no hindsight)' + (nse ? ' · ' + nse + ' Indian alerts left out' : '') + '</span></div>');
     }
 
     // ---- Losing stretch ----
@@ -21975,8 +22313,7 @@
       const bucket = n => n >= 7 ? '7+ in a row' : n >= 5 ? '5 – 6 in a row' : n >= 3 ? '3 – 4 in a row' : n === 2 ? '2 in a row' : '1';
       const rb = plGroups(runs.map(r => ({ pr: { signal: { k: bucket(r.n) } }, o: { r: r.cost } })), g => g.k, ['7+ in a row', '5 – 6 in a row', '3 – 4 in a row', '2 in a row', '1']);
       host.innerHTML = kpi + per + '<div class="pl-g pl-g2">' + plSec('Worst weeks', '', plTbl([['Week'], ['Trades', 1], ['Net R', 1]], ww.map(w => [esc(plWeekTxt(w.k, w.xs)), w.st.n, plRv(w.st.tot)]), { empty: 'No losing week.' }))
-        + plSec('Losing runs', '', plTbl([['Length'], ['Times', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, plRv(g.st.tot)]), { empty: 'No losses.' })) + '</div>'
-        + '<div class="pl-sh pl-sub"><h3>At your Demo account risk</h3><div class="pl-note">The biggest fall in money, what made it, and what would have cut it</div></div>';
+        + plSec('Losing runs', '', plTbl([['Length'], ['Times', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, plRv(g.st.tot)]), { empty: 'No losses.' })) + '</div>';
     }
 
     // ---- Breakdowns ----
@@ -22021,6 +22358,97 @@
     }
 
     // ---- Dashboard (laptop): balance, month, today, win rate, avg trade, goal; equity + daily P&L ----
+    // ---- v.265 laptop: Estimator range + spread, Best settings summary (read the engines' own results) ----
+    function plEstHtml(sel, cfg, mv, ret, m, sm) {
+      if (!sel || !sel.runs || !sel.runs.length) return '';
+      const runs = sel.runs, r = runs.map(p => p.R.e), dd = runs.map(p => p.R.dd), q = (a, p) => estQ(a, p);
+      const ends = mv ? runs.map(p => estMoney(cfg, p.M)) : null, s = sel.s;
+      const row = (l, a, b, c, f) => [l, f(a), f(b), f(c)];
+      const rows = [row('Net R', s.r10, s.r, s.r90, v => plRv(v)), row('Trades', s.n10, s.n, s.n90, v => Number(v).toLocaleString('en-US'))];
+      if (ends) {
+        rows.push(row('Money', q(ends, 0.1) - cfg.start, s.end - cfg.start, q(ends, 0.9) - cfg.start, v => '<span class="' + plTone(v) + '">' + sm(v) + '</span>'));
+        rows.push(row('Return', ret(q(ends, 0.1)), ret(s.end), ret(q(ends, 0.9)), v => '<span class="' + plTone(v) + '">' + plNum(v) + '%</span>'));
+      }
+      rows.push(row('Max fall', -q(dd, 0.9), -q(dd, 0.5), -q(dd, 0.1), v => '<span class="pl-neg">' + (Math.abs(v) < 0.005 ? '0.00' : plNum(v)) + '</span>'));
+      const range = plSec('Range', 'Bad = 1 run in 10 does worse', plTbl([['Outcome'], ['Bad 10%', 1], ['Likely', 1], ['Good 10%', 1]], rows, { id: 'plEstRange' }));
+      // Spread: how the runs' Net R fell, in up to 24 bars.
+      const lo = Math.min(...r), hi = Math.max(...r), nb = 24, w = (hi - lo) / nb || 1, bins = new Array(nb).fill(0);
+      r.forEach(v => { bins[Math.min(nb - 1, Math.floor((v - lo) / w))]++; });
+      const top = Math.max(...bins), L = sel.last;
+      const bars = bins.map((c, i) => { const mid = lo + (i + 0.5) * w; return '<i class="' + (mid < 0 ? 'neg' : '') + '" style="height:' + (c / top * 100).toFixed(1) + '%" title="' + plRR(lo + i * w) + ' to ' + plRR(lo + (i + 1) * w) + ': ' + c + ' runs"></i>'; }).join('');
+      const zero = lo < 0 && hi > 0 ? '<span style="left:' + ((0 - lo) / (hi - lo) * 100).toFixed(1) + '%">0</span>' : '';
+      const better = L ? Math.round(r.filter(v => v < L.R.e).length / r.length * 100) : null;
+      const spread = plSec('Spread of ' + runs.length.toLocaleString('en-US') + ' runs', 'Net R', '<div class="pl-box pl-hist" id="plEstHist"><div class="pl-hb">' + bars + '</div><div class="pl-hx"><span style="left:0">' + plRR(lo) + '</span>' + zero + '<span style="right:0">' + plRR(hi) + '</span></div></div>'
+        + '<p class="pl-foot">' + (L ? 'Last real ' + esc(sel.label) + ': <b>' + plRv(L.R.e) + 'R</b>, better than ' + better + '% of runs.' : 'The history in view is shorter than ' + esc(sel.label) + ', so there is no last real one to compare.') + '</p>');
+      return '<div class="pl-only pl-g pl-g2" id="plEst">' + range + spread + '</div>';
+    }
+    function plBest(r) {
+      const cb = r.combo, st = cb && cb.st, cur = r.cur, v = bsVerdict(r), rk = r.rnd, oos = r.oos;
+      if (!st || !st.n) return '';
+      const diff = cb.diff || [], nT = n => n + ' trade' + (n === 1 ? '' : 's');
+      const head = diff.length ? diff.map(x => esc(x.label) + ' ' + esc(bsShort(x))).join(' · ') : 'Your settings are already the best mix';
+      const fair = oos.test && oos.test.n ? ' Fair test, never seen by the search: <b>' + plRv(oos.test.avg) + 'R</b> a trade on the newest 40% (' + nT(oos.test.n) + ').' : '';
+      const luck = rk && rk.k ? ' Luck check: ' + rk.testPos + ' of ' + rk.k + ' random mixes win on the newest 40%.' : '';
+      // Short on purpose (lakky 2026-12-11): the answer, 6 numbers, Use. The rest folds under More.
+      const vShort = { ok: 'Holds up on alerts it never saw.', weak: 'Holds up weakly: expect much less.', luck: 'Fails on alerts it never saw: treat as noise.', none: 'Too few trades to check.' }[v.k] || esc(v.text);
+      const chips = diff.length ? diff.map(x => '<span class="pl-bchip"><i>' + esc(x.label) + '</i> ' + esc(bsShort(x)) + '</span>').join('') : '<span class="pl-bchip">Same as your settings</span>';
+      const yours = (a, f) => cur && cur.n && a != null ? 'yours ' + f(a) : '';
+      let h = '<div class="pl-box pl-bcall ' + v.k + '" id="plBestCall"><div class="pl-bhead"><span class="pl-l">Best mix</span><span class="pl-badge">' + esc(v.badge) + '</span></div>'
+        + '<div class="pl-bchips">' + chips + '</div>'
+        + plKpi([
+          { l: 'Total R', v: plRv(st.tot) + 'R', sub: yours(cur && cur.tot, x => plNum(x) + 'R') },
+          { l: 'Avg a trade', v: plRv(st.avg) + 'R', sub: yours(cur && cur.avg, x => plNum(x) + 'R') },
+          { l: 'Trades', v: st.n.toLocaleString(), sub: yours(cur && cur.n, x => x) },
+          { l: 'Won', v: pct(st.win), sub: yours(cur && cur.win, x => pct(x)) },
+          { l: 'Fair test', v: oos.test && oos.test.n ? plRv(oos.test.avg) + 'R' : '—', sub: oos.test && oos.test.n ? 'a trade, newest 40% (' + oos.test.n + ')' : 'no trades' },
+          { l: 'Luck check', v: rk && rk.k ? Math.round(rk.testPos / rk.k * 100) + '%' : '—', sub: rk && rk.k ? 'random mixes that win' : 'too few' }
+        ], 'pl-bkpi')
+        + '<p class="pl-vd ' + v.tone + '">' + vShort + '</p>'
+        + '<div class="pl-bbtn">' + (diff.length ? '<button type="button" class="pl-btn ink" onclick="bsUse(\'combo.cfg\')">Use these settings</button>' : '') + '<button type="button" class="pl-btn" onclick="bsPick1(0)">Report</button>'
+        + '<details class="pl-det pl-bdet"><summary>More</summary><div id="plBestMore" class="pl-bmore"><p>' + esc(v.text) + '</p>' + (luck ? '<p>' + luck.trim() + '</p>' : '') + '</div></details></div></div>';
+      // Every number, next to your settings.
+      const by = (a, b, f, lowGood) => a == null || b == null || !isFinite(a) || !isFinite(b) ? '—' : (() => { const d = a - b; return '<span class="' + plTone(lowGood ? -d : d) + '">' + f(d) + '</span>'; })();
+      const nums = [
+        ['Trades', st.n, cur && cur.n, x => x, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 0, 1],
+        ['Win rate', st.win, cur && cur.win, x => pct(x), x => plNum(x, 1) + ' pts'],
+        ['Avg R a trade', st.avg, cur && cur.avg, x => plRv(x), x => plNum(x)],
+        ['Total R', st.tot, cur && cur.tot, x => plRv(x), x => plNum(x)],
+        ['Profit factor', st.pf >= 1e9 ? null : st.pf, cur && (cur.pf >= 1e9 ? null : cur.pf), x => x == null ? '∞' : pfFmt(x), x => plNum(x)],
+        ['Max drawdown', st.dd, cur && cur.dd, x => '<span class="pl-neg">−' + x.toFixed(2) + 'R</span>', x => plNum(-x) + 'R', 1],
+        ['Longest losing run', st.ls, cur && cur.ls, x => x, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 1],
+        ['Worst fall at your Demo risk', st.ddp, cur && cur.ddp, x => x == null ? '—' : '−' + x.toFixed(0) + '%', x => plNum(-x, 0) + ' pts', 1],
+        ['Months lost', st.mneg, cur && cur.mneg, x => x == null ? '—' : x + ' of ' + st.mn, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 1]
+      ].map(([l, a, b, f, g, low, plain]) => [l, a == null ? '—' : f(a), cur && cur.n && b != null ? f(b) : '—', cur && cur.n ? (plain ? (a === b ? '—' : g(a - b)) : by(a, b, g, low)) : '—']);
+      h += plSec('Every number, next to your settings', '', plTbl([['Measure'], ['Best mix', 1], ['Yours now', 1], ['Better by', 1]], nums, { id: 'plBestNums' }) + '<details class="pl-det"><summary>Every number the tab shows</summary><div id="plBestFull"></div></details>');
+      // Fair test & luck check | What the search may change.
+      const ft = [['Older 60% (searched)', cb.tr && cb.tr.n, cb.tr && cb.tr.avg, oos.curTrain && oos.curTrain.n ? oos.curTrain.avg : null],
+        ['Newest 40% (unseen)', cb.te && cb.te.n, cb.te && cb.te.avg, oos.curTest && oos.curTest.n ? oos.curTest.avg : null],
+        ['Best on older 60% only, read on newest', oos.test && oos.test.n, oos.test && oos.test.avg, null]].map(([l, n, a, y]) => [l, n || 0, n ? plRv(a) : '—', y == null ? '—' : plRv(y)]);
+      if (rk && rk.k) ft.push(['Random mixes winning on newest 40%', rk.k, Math.round(rk.testPos / rk.k * 100) + '%', '—']);
+      const fairBox = plSec('Fair test &amp; luck check', '<span class="' + v.tone + '">' + esc(v.badge) + '</span>', plTbl([['Part'], ['Trades', 1], ['Best mix', 1], ['Yours', 1]], ft, { id: 'plBestFair' }) + '<p class="pl-foot">R a trade. ' + esc(v.text) + '</p>');
+      const line = id => (cb.lines || []).find(x => x.id === id), inDiff = id => diff.some(x => x.id === id);
+      const ch = (r.dims || []).map(d => { const l = line(d.id); return [esc(d.label), esc(d.now), l ? (inDiff(d.id) ? '<b>' + esc(bsShort(l)) + '</b>' : 'same') : '—', d.locked ? '<span class="pl-mut">Stays</span>' : 'May change']; })
+        .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => [esc(x.label), esc(x.text), 'same', '<span class="pl-mut">Stays</span>']));
+      const chBox = plSec('What the search may change', 'Search options set what stays', plTbl([['Setting'], ['Now'], ['Best mix'], ['Rule', 1]], ch, { id: 'plBestCh' }));
+      h += '<div class="pl-g pl-g2">' + fairBox + chBox + '</div>';
+      // Top 5 different mixes.
+      const first = r.top && r.top[0];
+      const vs1 = t => t.lines.filter(x => { const y = first.lines.find(z => z.id === x.id); return !y || y.text !== x.text; });
+      const words = list => list.length ? list.map(x => '<span class="pl-mut">' + esc(x.label) + '</span> ' + esc(bsShort(x))).join(' · ') : 'same settings';
+      const top = (r.top || []).slice(0, 5).map((t, i) => { const s = t.st || {}; return { attr: 'data-pltop="' + i + '"', cls: i === (BS.pick || 0) ? 'on' : '', cells: [i + 1,
+        i ? '<span class="pl-mut">vs #1:</span> ' + words(vs1(t)) : (t.diff.length ? words(t.diff) : 'the settings you have'), s.n || 0, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', t.tr && t.tr.n ? plRv(t.tr.avg) : '—', t.te && t.te.n ? plRv(t.te.avg) : '—',
+        s.ddp != null ? '−' + s.ddp.toFixed(0) + '%' : '—', s.n ? '<b>' + plRv(s.tot) + '</b>' : '—',
+        '<span class="pl-acts"><button type="button" class="pl-btn" onclick="bsPick1(' + i + ')">Report</button>' + (t.diff.length ? '<button type="button" class="pl-btn' + (i ? '' : ' ink') + '" onclick="bsUseTop(' + i + ')">Use</button>' : '') + '</span>'] }; });
+      h += plSec('Top ' + top.length + ' different mixes', 'Avg / Older / Newest: R a trade · close mixes under "Top ' + (r.top || []).length + '" below', plTbl([['#'], ['Settings'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Older', 1], ['Newest', 1], ['Fall', 1], ['Net R', 1], ['', 1]], top, { id: 'plBestTop' }));
+      return '<div class="pl-only" id="plBest">' + h + '</div>';
+    }
+    // The answer's own lines (kept settings, close mixes, your Period, every number) move into the summary.
+    function plBestMove() {
+      const to = document.getElementById('plBestMore'), full = document.getElementById('plBestFull');
+      if (!to) return;
+      ['sigBestPer', 'sigBestKept', 'sigBestClose', 'sigBestView', 'sigBestData'].forEach(id => { const el = document.getElementById(id); if (el) to.appendChild(el); });
+      const f = document.getElementById('sigBestFull'); if (f && full) full.appendChild(f);
+    }
     function plDash(all, s, cur) {
       const view = document.getElementById('view-dashboard'); if (!view) return;
       let host = document.getElementById('plDash');
@@ -22050,7 +22478,7 @@
       // Daily P&L: the last 7 days with trades
       const by7 = new Map(); all.forEach(t => { const d = dayOf(t); if (!d) return; by7.set(d, (by7.get(d) || 0) + (t.pnl || 0)); });
       const d7 = [...by7].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 7).reverse(), mx = Math.max(1e-9, ...d7.map(([, v]) => Math.abs(v)));
-      const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
+      const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
       host.innerHTML = kpi + '<div class="pl-g pl-g21">' + plSec('Equity', (mk === 'all' ? 'All time' : monthLabel(mk)) + ', ' + cur, eq) + plSec('Daily P&amp;L', 'Last ' + d7.length + ' trading days', daily) + '</div>';
       curveBind('plDashEq');
     }
