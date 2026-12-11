@@ -21937,8 +21937,7 @@
       const bucket = n => n >= 7 ? '7+ in a row' : n >= 5 ? '5 – 6 in a row' : n >= 3 ? '3 – 4 in a row' : n === 2 ? '2 in a row' : '1';
       const rb = plGroups(runs.map(r => ({ pr: { signal: { k: bucket(r.n) } }, o: { r: r.cost } })), g => g.k, ['7+ in a row', '5 – 6 in a row', '3 – 4 in a row', '2 in a row', '1']);
       host.innerHTML = kpi + per + '<div class="pl-g pl-g2">' + plSec('Worst weeks', '', plTbl([['Week'], ['Trades', 1], ['Net R', 1]], ww.map(w => [esc(plWeekTxt(w.k, w.xs)), w.st.n, plRv(w.st.tot)]), { empty: 'No losing week.' }))
-        + plSec('Losing runs', '', plTbl([['Length'], ['Times', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, plRv(g.st.tot)]), { empty: 'No losses.' })) + '</div>'
-        + '<div class="pl-sh pl-sub"><h3>At your Demo account risk</h3><div class="pl-note">The biggest fall in money, what made it, and what would have cut it</div></div>';
+        + plSec('Losing runs', '', plTbl([['Length'], ['Times', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, plRv(g.st.tot)]), { empty: 'No losses.' })) + '</div>';
     }
 
     // ---- Breakdowns ----
