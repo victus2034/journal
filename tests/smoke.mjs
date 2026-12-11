@@ -8174,6 +8174,54 @@ async function autoTradeRun() {
       && adGot.kind === 'fib' && adGot.tgt === '1R' && adKeys.length > 0 && !adDiff.length, 'add / remove strategies: ' + adBad.join(', ') + ' ' + JSON.stringify(ad) + ' diff ' + adDiff.length + '/' + adKeys.length);
     const adRem = await page.evaluate(id => { setSigKind('auto'); botStratRemove(id); botStratRemove(id); const r = !botLast.sets.some(x => x.s.k === id) && !document.querySelector('[data-botback="' + id + '"]') && !botStratList().length; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable(); return r; }, ad.id);
     check(adRem, 'an added strategy is removed for good');
+    // v.282: overlap warning, journal vs bot check, bot vs backtest (lakky, 2026-12-11: "work on everything")
+    const v282 = await page.evaluate(() => {
+      const out = {};
+      const S = k => ({ k, label: k.toUpperCase(), on: true, custom: k[0] === 'c', bot: k[0] === 'c' ? {} : undefined });
+      const its = (keys, st) => keys.map(key => ({ key, st: st || 'closed' }));
+      const ov = botOverlaps([{ s: S('trend'), items: its(['a', 'b', 'c', 'd', 'e', 'f']) }, { s: S('cxyz12'), items: its(['a', 'b', 'c', 'd', 'x']) }, { s: S('fib'), items: its(['a', 'q', 'r', 's', 't', 'u', 'v']) }], { custom: [{ id: 'cxyz12' }] });
+      out.ov = ov.length === 1 && ov[0].n === 4 && ov[0].pct === 80 && ov[0].win.k === 'cxyz12' && ov[0].lose.k === 'trend';
+      out.ovNone = botOverlaps([{ s: S('trend'), items: its(['a', 'b', 'c']) }, { s: S('cxyz12'), items: its(['a', 'b', 'c'], 'none') }], { custom: [] }).length === 0;
+      out.same = botSame([1, 'B', 'A'].slice(1), ['A', 'B']) && botSame(2, 2.0) && botSame(0, undefined) && botSame([], null) && !botSame(0.5, 0.75) && !botSame(['A'], ['A', 'B']);
+      // journal vs bot
+      const keep = { live: state.ui.botLive, saved: state.ui.botSaved };
+      const at = new Date(Date.now() - 3600e3).toISOString(), spec = botSpecOf('trendline', { sigGrade: 'A', sigDow: 'mon', sigTgt: '2R' }, 'cgrade1', 'TL slot 1').bot;
+      state.ui.botSaved = { read: Date.now(), at, settings: { shTo: 0.5, risk: 2, custom: [{ id: 'cgrade1', name: 'TL slot 1', kind: 'trendline', slot: 1, at, cfg: {}, bot: spec }] } };
+      state.ui.botLive = { config: { shTo: 0.75, risk: 2 }, settings: { at, used: ['shTo', 'risk', 'custom'], bad: [], own: {} }, custom: [Object.assign({}, spec, { grade: [] })], read: Date.now() };
+      const is = botSyncIssues();
+      out.sync = is.some(x => /0\.5/.test(x) && /0\.75/.test(x)) && !is.some(x => /^Risk/.test(x)) && is.some(x => /TL slot 1/.test(x) && /Grade/.test(x)) && !is.some(x => /Weekday/.test(x));
+      out.syncTxt = is;
+      state.ui.botLive.settings.at = new Date(Date.now() - 864e5).toISOString();
+      out.stale = botSyncIssues().length === 1 && /not picked up/.test(botSyncIssues()[0]);
+      state.ui.botSaved.at = new Date(Date.now() - 60000).toISOString(); state.ui.botSaved.settings = { risk: 2 };
+      out.fresh = botSyncIssues().length === 0;                        // saved a minute ago: give the bot its tick
+      state.ui.botLive = null; out.noReport = botSyncIssues().length === 0;
+      // the bot's custom specs survive a reload of the device copy
+      out.clean = JSON.stringify(cleanBotLive(Object.assign(botLiveOf({ config: { risk: 1, custom: [spec] } }), {})).custom[0].dow) === '["mon"]';
+      state.ui.botLive = keep.live; state.ui.botSaved = keep.saved;
+      return out;
+    });
+    check(v282.ov && v282.ovNone && v282.same && v282.sync && v282.stale && v282.fresh && v282.noReport && v282.clean, 'v.282 overlap / sync: ' + JSON.stringify(v282));
+    const vs = await page.evaluate(async () => {
+      setSigKind('auto');
+      const { S, c } = botSetups(), o = botOpt();
+      let v = botVsBacktest(S, c, o, 400);
+      for (let i = 0; i < 120 && v.wait; i++) { await new Promise(r => setTimeout(r, 250)); v = botVsBacktest(S, c, o, 400); }
+      const keep = state.ui.botOrders, done = v.rows.filter(r => typeof r.bt === 'number');
+      const out = { btN: v.btN, missed: v.n.missed, rows: v.rows.length, done: done.length };
+      const now = Date.now() / 1000, mk = (id, r) => ({ id, pair: 'B-X_USDT', side: 'long', placed: now - 3600 * 24 * 30, fill: now - 3000, exit: now - 600, status: 'closed', r, kind: 'TL' });
+      const list = [mk('nope|1', 1)];
+      if (done[0]) list.push(mk(done[0].key, done[0].bt));
+      if (done[1]) list.push(mk(done[1].key, done[1].bt + 1));
+      state.ui.botOrders = Object.assign({}, keep, { list });
+      const w = botVsBacktest(S, c, o, 400);
+      out.after = w.n; out.botN = w.botN; out.html = /Bot vs backtest, last 7 days/.test(botVsHtml(w)) && /last 30 days/.test(botVsHtml(w, 30)) && /Not in the backtest/.test(botVsHtml(w));
+      out.want = { extra: 1, same: done[0] ? 1 : 0, diff: done[1] ? 1 : 0, missed: v.n.missed - Math.min(2, done.length) };
+      state.ui.botOrders = keep; renderSignalsTable();
+      out.card = !!document.getElementById('botVsBt');
+      return out;
+    });
+    check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
     // A slot synced from another device with values of the wrong shape: picking it must not break the tab, and a
     // device that already took such a value (before v.228) gets the tab back after a reload (weekly audit 2026-12-06).
     const junk = await page.evaluate(() => {
@@ -8719,10 +8767,13 @@ async function gradeRun() {
         eq(inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length), sigView.pairs.length, 'Best settings sees the Grade filter');
         eq(slotSnap('trendline').sigGrade, 'A', 'saved slot keeps the grade');
         eq(slotSnap('fib').sigGrade, undefined, 'a fib slot leaves Grade out');
-        const sp = botSpecOf('trendline', { sigGrade: 'A', sigTgt: '2R' }, 'cabcde', 'x');
-        if (sp.bot || !sp.why.some(w => /Grade/.test(w))) bad.push('bot spec should refuse Grade: ' + JSON.stringify(sp.why));
-        const sp2 = botSpecOf('trendline', { sigDow: 'mon', sigTgt: '2R' }, 'cabcde', 'x');
-        if (sp2.bot || !sp2.why.some(w => /Weekday/.test(w))) bad.push('bot spec should refuse Weekday: ' + JSON.stringify(sp2.why));
+        // v.282: Grade and Weekday go to the live bot (coindcx_live.custom_grade_ok / alert_dow)
+        const sp = botSpecOf('trendline', { sigGrade: 'B,A', sigTgt: '2R' }, 'cabcde', 'x');
+        if (!sp.bot || sp.bot.grade.join() !== 'A,B' || sp.why.length) bad.push('bot spec Grade: ' + JSON.stringify(sp));
+        const sp2 = botSpecOf('trendline', { sigDow: 'sun,mon', sigTgt: '2R' }, 'cabcde', 'x');
+        if (!sp2.bot || sp2.bot.dow.join() !== 'mon,sun' || sp2.why.length) bad.push('bot spec Weekday: ' + JSON.stringify(sp2));
+        const sp3 = botSpecOf('fib', { sigGrade: 'A', sigDow: 'mon,tue,wed,thu,fri,sat,sun', sigTgt: '2R' }, 'cabcde', 'x');
+        if (!sp3.bot || sp3.bot.grade.length || sp3.bot.dow.length) bad.push('fib: no grade, all days = none: ' + JSON.stringify(sp3.bot));
         resetSigWhich(); eq(sigGradeKey(), '', 'Reset clears it');
         // Break down by: Grade, no Score on trendlines; neither on fibs; Score on zones
         const host = () => document.getElementById('pl_report');

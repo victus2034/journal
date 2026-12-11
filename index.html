@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.282">
+  <meta name="app-version" content="2026-12-11.283">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17829,7 +17829,7 @@
     // The live bot's version of a slot (coindcx_live.custom_spec reads the same shape). Every setting the bot cannot
     // do goes in why, and then there is no bot version at all: a strategy trades as backtested, or not.
     function botSpecOf(kind, cfg, id, name) {
-      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], btc: [], mv: [], cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
+      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], btc: [], mv: [], grade: [], dow: [], cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
       if (cfg.sigChan && cfg.sigChan !== "CRYPTO 1D") why.push("the bot trades 1D crypto alerts only (" + chanLabel(cfg.sigChan) + " picked): played on 1D");
       if (kind === "fib") {
         if (cfg.sigLvl) why.push("the Level row (every alert re-scored at one level) is a what-if the bot cannot place");
@@ -17847,8 +17847,11 @@
       b.mv = String(cfg.mvFilter || "").split(",").filter(x => ["with", "against", "flat"].indexOf(x) !== -1);
       const cap = Number.isInteger(cfg.sigCap) && cfg.sigCap >= 1 && cfg.sigCap <= 10 ? cfg.sigCap : 0;
       b.cap = cap; b.capWin = ["1h", "4h", "1d"].indexOf(cfg.sigCapWin) !== -1 ? cfg.sigCapWin : "1d";
-      if (cfg.sigGrade) why.push("the Grade filter has no live version");
-      if (cfg.sigDow) why.push("the Weekday filter has no live version");
+      // Grade (trendlines) and Weekday go to the bot too (v.282): coindcx_live.custom_grade_ok / alert_dow play them.
+      b.grade = kind === "trendline" ? selOf(cfg.sigGrade, SIG_GRADES).filter(x => x) : [];
+      if (b.grade.length === SIG_GRADES.length) b.grade = [];
+      b.dow = selOf(cfg.sigDow, SIG_DOW_ORDER).filter(x => x);
+      if (b.dow.length === SIG_DOW_ORDER.length) b.dow = [];
       const t = /^(\d+(?:\.\d+)?)R$/.exec(String(cfg.sigTgt || ""));
       if (!t) why.push(cfg.sigTgt ? "Exit at " + cfg.sigTgt + ": the bot exits in R only" : "Scanner exits: pick an Exit at in R");
       else b.target = +t[1];
@@ -18369,6 +18372,135 @@
       return '<div class="pro-desk" id="botDesk"><div class="pro-h pro-h0"><h3>Live bot</h3><span class="pro-dim">CoinDCX · real orders</span></div>' + kpi + none + kill + proBotOpenHtml('bot', '') + '<div class="pro-g2">' + strat + act2 + '</div>'
         + '<div class="pro-h pro-h0 mt-4"><h3>Backtest of the bot\'s setups</h3><span class="pro-dim">on the scanner\'s alerts</span></div></div>';
     }
+    /* ---- v.282 checks (lakky, 2026-12-11: "work on everything"): strategies that want the same alerts, journal vs bot
+       settings, and the bot's real trades vs this backtest ---- */
+    // Two strategies the bot runs that want mostly the same alerts: [{ a, b, n, of, pct, win }]. win = the one the bot
+    // gives a shared alert to (added strategies first, in list order, then its own: coindcx_live.place).
+    function botOverlaps(sets, c) {
+      const ord = {};
+      (Array.isArray(c.custom) ? c.custom : []).forEach((x, i) => { if (x && x.id) ord[x.id] = i; });
+      const live = sets.filter(x => x.s.on && !x.s.gone && (!x.s.custom || x.s.bot)).map(x => ({ s: x.s, keys: new Set(x.items.filter(it => it.st !== "none").map(it => it.key).filter(Boolean)) }));
+      const out = [];
+      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+        const A = live[i], B = live[j];
+        let n = 0; A.keys.forEach(k => { if (B.keys.has(k)) n++; });
+        const of = Math.min(A.keys.size, B.keys.size);
+        if (n < 3 || !of || n / of < 0.5) continue;
+        const ra = A.s.k in ord ? ord[A.s.k] : 100, rb = B.s.k in ord ? ord[B.s.k] : 100;
+        const win = ra <= rb ? A.s : B.s, lose = win === A.s ? B.s : A.s;
+        out.push({ a: A.s, b: B.s, n, of, pct: Math.round(n / of * 100), win, lose });
+      }
+      return out.sort((x, y) => y.pct - x.pct || y.n - x.n);
+    }
+    function botOverlapHtml(ov) {
+      if (!ov.length) return '';
+      return '<div id="botOverlap" class="text-[11px] text-amber-300 mt-1 leading-relaxed">' + ov.map(x => '<div data-botoverlap="' + esc(x.a.k + '|' + x.b.k) + '">⚠ <b>' + esc(x.a.label) + '</b> and <b>' + esc(x.b.label) + '</b> want the same alerts: '
+        + x.n + ' shared (' + x.pct + '% of the smaller one). The bot gives each shared alert to ' + esc(x.win.label) + ', so ' + esc(x.lose.label) + ' trades only the rest. Remove one, or make their filters differ.</div>').join('') + '</div>';
+    }
+    // Same value, the way the bot keeps it: lists as sets (the bot sorts them), numbers by value, missing = 0 / empty.
+    function botSame(a, b) {
+      const blank = v => v == null || v === 0 || v === "" || (Array.isArray(v) && !v.length);
+      if (blank(a) && blank(b)) return true;
+      if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.map(String).sort().join() === b.map(String).sort().join();
+      if (typeof a === "number" || typeof b === "number") return Math.abs(Number(a) - Number(b)) < 1e-9;
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+    function botSpecNames() {
+      return { levels: "fib levels", tl: "Type", coins: "Coins", btc: "BTC day", mv: "BTC move", grade: "Grade", dow: "Weekday", btcTf: "BTC trend", sl: "SL", slGap: "SL gap",
+      slPct: "SL %", early: "Early entry", target: "Exit at", step: "Trail step", gap: "Trail gap", shAt: "SL shift at", shTo: "SL shift to", hold: "Hold", risk: "Risk", cap: "Max trades", capWin: "Max trades window" };
+    }
+    // Where your saved Auto trade settings and what the bot runs with differ: ["why", ...]. Nothing when the bot has sent
+    // no report yet, or you saved nothing.
+    function botSyncIssues() {
+      const l = state.ui.botLive, sv = state.ui.botSaved, out = [];
+      if (!l || !l.config || !l.settings || !sv || !sv.read || !sv.at) return out;
+      if (l.settings.at !== sv.at) {
+        const age = Date.now() - Date.parse(sv.at);
+        if (age > 15 * 60000) out.push("The bot has not picked up your settings saved " + balTimeText(sv.at) + " (its last report, read " + balTimeText(l.read) + ", has " + (l.settings.at ? "the ones saved " + balTimeText(l.settings.at) : "none") + "). Is it running?");
+        return out;
+      }
+      const set = sv.settings || {};
+      Object.keys(set).forEach(k => {
+        if (k === "killFrom" || k === "custom" || !BOT_LABEL[k]) return;
+        if (!(k in l.config)) out.push(BOT_LABEL[k] + ": the bot does not know this setting (an older bot?)");
+        else if (!botSame(set[k], l.config[k])) out.push(BOT_LABEL[k] + ": saved " + botVal(k, set[k]) + ", the bot runs " + botVal(k, l.config[k]));
+      });
+      const want = (Array.isArray(set.custom) ? set.custom : []).filter(x => x && x.bot), have = Array.isArray(l.custom) ? l.custom : null;
+      if (have) want.forEach(x => {
+        const h = have.find(y => y.id === x.id);
+        if (!h) { out.push(x.name + ": saved, but the bot does not trade it"); return; }
+        const N = botSpecNames(), d = Object.keys(N).filter(k => k in x.bot && !botSame(x.bot[k], h[k]));
+        if (d.length) out.push(x.name + ": the bot runs it with a different " + d.map(k => N[k]).join(", ") + (d.some(k => !(k in h)) ? " (an older bot that does not know it)" : ""));
+      });
+      // a slot saved again after it was added: the bot (and this tab) still play the version that was added
+      (Array.isArray(set.custom) ? set.custom : []).forEach(x => {
+        const sl = x && SLOT_KINDS.indexOf(x.kind) !== -1 && x.slot ? slotsOf(x.kind)[x.slot - 1] : null;
+        if (sl && sl.at && x.at && sl.at > x.at && JSON.stringify(sl.cfg) !== JSON.stringify(x.cfg)) out.push(x.name + ": " + (x.kind === "fib" ? "Fib" : "Trendline") + " slot " + x.slot + " changed after you added it. The bot trades the added version: Remove and add it again to send the new one");
+      });
+      return out;
+    }
+    function botSyncHtml(id) {
+      const is = botSyncIssues();
+      if (!is.length) return '';
+      return '<div id="' + id + '" class="border border-amber-500/40 bg-amber-500/10 rounded-lg p-2 text-[11px] text-amber-200 leading-relaxed mt-1"><b>Journal and bot differ:</b>' + is.map(x => '<div>• ' + esc(x) + '</div>').join('') + '</div>';
+    }
+    // The bot's real trades of the last 7 days next to what this backtest says it should have done, alert by alert.
+    // { rows: [{ key, coin, what, bot, bt, kind: same | diff | missed | extra | open }], n: {...}, botR, btR }.
+    function botVsBacktest(S, c, o, days) {
+      const from = new Date(Date.now() - (days || 7) * 864e5), range = { from: iso(from), to: iso(new Date()) }, since = from.getTime() / 1000;
+      const sets = S.filter(s => s.on && !s.gone && (!s.custom || s.bot)).map(s => ({ s, items: botSetItems(s, c, range, true) }));
+      const sim = botSim([].concat(...sets.map(x => x.items)), c, { coin: o.coin, kill: false, rate: o.rate });
+      const bt = {}; sim.taken.forEach(it => { if (it.key) bt[it.key] = it; });
+      const lab = k => (S.find(x => x.k === k) || {}).label || k;
+      const bot = botOrders().filter(x => (x.placed || 0) >= since);
+      const rows = [], seen = {};
+      bot.forEach(x => {
+        seen[x.id] = 1;
+        const b = bt[x.id], coin = String(x.pair || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, "");
+        const what = (x.kind || "") + (x.lvl ? " " + x.lvl : "") + " " + (x.side === "short" ? "sell" : "buy") + (x.cname ? " · " + x.cname : x.setup === "trend" ? " · with trend" : "");
+        const botR = x.status === "closed" ? x.r : null, btR = b && b.o ? b.o.r : null;
+        let kind;
+        if (!b || b.st === "nofill") kind = "extra";
+        else if (botR == null || btR == null) kind = "open";
+        else kind = Math.abs(botR - btR) >= 0.3 ? "diff" : "same";
+        rows.push({ key: x.id, t: x.placed * 1000, coin, what, bot: x.status === "closed" ? botR : "open", bt: b ? (b.o ? b.o.r : b.st === "nofill" ? "no fill" : "open") : "not taken", kind, set: b ? lab(b.s) : "" });
+      });
+      sim.taken.forEach(it => {
+        if (seen[it.key] || !(it.st === "closed" || it.st === "open")) return;
+        const g = it.pr.signal;
+        rows.push({ key: it.key, t: it.t, coin: it.coin, what: (g.kind === "fib" ? "FIB" + (g.level ? " " + g.level : "") : sigIsBreak(g) ? "TL BR" : "TL") + " " + (g.side === "short" ? "sell" : "buy"), bot: "not traded", bt: it.o ? it.o.r : "open", kind: "missed", set: lab(it.s) });
+      });
+      rows.sort((a, b) => b.t - a.t);
+      const n = { same: 0, diff: 0, missed: 0, extra: 0, open: 0 }; rows.forEach(r => { n[r.kind]++; });
+      const sum = k => rows.reduce((t, r) => t + (typeof r[k] === "number" ? r[k] : 0), 0);
+      return { rows, n, botR: sum("bot"), btR: sum("bt"), botN: bot.length, btN: sim.taken.filter(it => it.st === "closed" || it.st === "open").length, wait: [].concat(...sets.map(x => x.items)).filter(it => it.need).length };
+    }
+    // The window: 7 days (a weekly check, the default), 30 or 90, kept on this device.
+    function botVsDays() { const d = Number(state.ui.botVsDays); return d === 30 || d === 90 ? d : 7; }
+    function botVsSet(d) { state.ui.botVsDays = d; botVsOpen = true; save(); renderSignalsTable(); }
+    function botVsHtml(v, days) {
+      days = days || 7;
+      const f = x => typeof x === "number" ? '<span class="' + (x >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + rfmt(x) + '</span>' : '<span class="text-slate-500">' + esc(x) + '</span>';
+      const KIND = { same: ['Matches', 'text-emerald-400'], diff: ['Different exit', 'text-amber-300'], missed: ['Missed by the bot', 'text-rose-300'], extra: ['Not in the backtest', 'text-rose-300'], open: ['Still open', 'text-slate-400'] };
+      const off = v.n.diff + v.n.missed + v.n.extra;
+      const head = !v.rows.length ? 'No trades in the last ' + days + ' days, in the bot or the backtest.'
+        : off ? '<span class="text-amber-300">⚠ ' + off + ' of ' + v.rows.length + ' differ</span>: ' + ['diff', 'missed', 'extra'].filter(k => v.n[k]).map(k => v.n[k] + ' ' + KIND[k][0].toLowerCase()).join(' · ')
+        : '<span class="text-emerald-400">✓ The bot did what the backtest says</span> (' + v.n.same + ' match' + (v.n.same === 1 ? '' : 'es') + (v.n.open ? ', ' + v.n.open + ' still open' : '') + ')';
+      const bad = v.rows.filter(r => r.kind !== "same");
+      return '<details id="botVsBt" class="mt-3 bg-terminal-surface border border-terminal-border rounded-lg p-2.5"' + (botVsOpen ? ' open' : '') + ' ontoggle="botVsOpen=this.open"><summary class="cursor-pointer text-[11px]"><b class="text-slate-200">Bot vs backtest, last ' + days + ' days</b> · ' + head + '</summary>'
+        + '<div id="botVsDays" class="seg mt-2">' + [7, 30, 90].map(d => '<button type="button" data-botvsdays="' + d + '" class="' + (d === days ? 'on' : '') + '" onclick="botVsSet(' + d + ')">' + d + ' days</button>').join('') + '</div>'
+        + '<div class="grid grid-cols-2 sm:grid-cols-4 statrow mt-2 text-[11px]">'
+        + '<div><span class="text-slate-500">Bot</span> <b class="mono-num">' + v.botN + '</b> trades · ' + f(v.botR) + '</div>'
+        + '<div><span class="text-slate-500">Backtest</span> <b class="mono-num">' + v.btN + '</b> trades · ' + f(v.btR) + '</div>'
+        + '<div><span class="text-slate-500">Gap</span> ' + f(v.botR - v.btR) + '</div>'
+        + '<div><span class="text-slate-500">Matches</span> <b class="mono-num">' + v.n.same + '</b></div></div>'
+        + (v.wait ? '<p class="text-[10.5px] text-amber-300 mt-1">Reading prices for ' + v.wait + ' alert' + (v.wait === 1 ? '' : 's') + ': the backtest side fills in as they come.</p>' : '')
+        + (bad.length ? '<div class="overflow-x-auto mt-2"><table class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Alert</th><th class="pr-2">Coin</th><th class="pr-2">Setup</th><th class="text-right pr-2">Bot</th><th class="text-right pr-2">Backtest</th><th class="pl-2">What</th></tr></thead><tbody>'
+          + bad.map(r => '<tr class="border-t border-terminal-border/50" data-botvs="' + r.kind + '"><td class="py-0.5 pr-2 text-slate-400">' + esc(balTimeText(r.t)) + '</td><td class="pr-2 text-white">' + esc(r.coin) + '</td><td class="pr-2 text-slate-400">' + esc(r.what + (r.set ? ' · ' + r.set : '')) + '</td><td class="text-right pr-2">' + f(r.bot) + '</td><td class="text-right pr-2">' + f(r.bt) + '</td><td class="pl-2 ' + KIND[r.kind][1] + '">' + KIND[r.kind][0] + '</td></tr>').join('')
+          + '</tbody></table></div>' : '')
+        + '<p class="text-[10px] text-slate-500 mt-1.5">Each alert of the period the bot traded or this backtest would have (the bot\'s setups as saved, its coin and trade limits, kill switch left out). Different exit = 0.3R or more apart. The backtest reads Delta 15m prices, the bot real fills, so small gaps are normal; missed or extra trades are worth a look.</p></details>';
+    }
+    let botVsOpen = false;
     function renderBotTab() {
       const host = document.getElementById('sigBot');
       if (!host) return;
@@ -18411,6 +18543,7 @@
       // Changes in Settings → Auto trade not sent to the bot yet are played here first.
       if (botDraftOn()) { const ch = botChanges(botWanted(false).cfg, c); h += '<p id="botDraftNote" class="text-[11px] text-amber-300 mt-1">Playing your changes not saved to the bot yet' + (ch.length ? ': ' + esc(ch.join(' · ')) : '') + '. <button type="button" class="underline" onclick="openSettings(\'bot\')">Save or discard</button></p>'; }
       if (warn.length) h += '<p id="botWarn" class="text-[11px] text-amber-300 mt-1">' + warn.map(esc).join(' · ') + '</p>';
+      h += botSyncHtml('botSyncTab') + botOverlapHtml(botOverlaps(sets, c));
       // Nothing reading and reads failed (offline / Delta unreachable): say so with Retry, not "to go" for ever (v.271).
       if (waitN && !tgtBusy && !slcBusy && (tgtFail || slcFail || navigator.onLine === false)) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Could not read prices for ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + (navigator.onLine === false ? ' (offline)' : ' (Delta did not answer)') + '. <button type="button" class="underline" onclick="tgtRetry()">Retry</button></p>';
       else if (waitN || tgtBusy || slcBusy) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Reading prices: ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' / ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.</p>';
@@ -18447,6 +18580,7 @@
       const acctSim = o.kill && c.killR > 0 ? botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: false, rate: o.rate }) : sim, acctU = botAcctUi(), acct = botAcctCalc(botAcctTrades(acctSim.taken, c), c, acctU);
       botAcctLast = { a: acct, c, u: acctU };
       h += botAcctHtml(acct, c, acctU, o, range, S);
+      h += botVsHtml(botVsBacktest(S, c, o, botVsDays()), botVsDays());
       // The setups
       h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Setups</div><div id="botSetups" class="bot-setups">' + sets.map(x => {
         const s = x.s, inc = s.on && o.off.indexOf(s.k) === -1, mine = rows.filter(it => it.s === s.k), ms = sigRunStats(mine.map(it => it.o.r));
@@ -20585,7 +20719,21 @@
       return { config: j.config && typeof j.config === "object" ? cleanBotSet(j.config) : null,
         settings: st ? { at: typeof st.at === "string" ? cText(st.at, 40) : "", used: Array.isArray(st.used) ? st.used.filter(x => BOT_SET_KEYS.indexOf(x) !== -1) : [], bad: Array.isArray(st.bad) ? st.bad.map(x => cText(x, 200)).slice(0, 40) : [], own: cleanBotSet(st.own) } : null,
         kill: k && botNumOk(k.down) && botNumOk(k.limit) ? { down: k.down, limit: k.limit, from: botNumOk(k.from) ? k.from : 0, tripped: k.tripped === true } : null,
-        realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), read: Date.now() };
+        realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), custom: botLiveCustom(j.config && j.config.custom), read: Date.now() };
+    }
+    // The added strategies as the bot runs them (its config's "custom" specs), kept short: for the journal-vs-bot check.
+    function botLiveCustom(v) {
+      if (!Array.isArray(v)) return null;
+      return v.filter(x => x && typeof x === "object" && typeof x.id === "string").slice(0, 6).map(x => {
+        const o = { id: cText(x.id, 30), name: cText(x.name || "", 40) };
+        Object.keys(botSpecNames()).forEach(k => {
+          const y = x[k];
+          if (Array.isArray(y)) o[k] = y.filter(z => typeof z === "string").slice(0, 200).map(z => cText(z, 20));
+          else if (typeof y === "number" && isFinite(y)) o[k] = y;
+          else if (typeof y === "string") o[k] = cText(y, 20);
+        });
+        return o;
+      });
     }
     // The last alerts the bot handled, newest first, with what it did: { t (s), sym, what, status, why, traded }.
     function botSeenOf(orders) {
@@ -20599,6 +20747,7 @@
     function cleanBotLive(l) {
       if (!l || typeof l !== "object") return null;
       const c = botLiveOf({ config: l.config, settings: l.settings, kill: l.kill, realized: l.realized });
+      c.custom = botLiveCustom(l.custom);
       c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(o => ({ pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status === "open" ? "open" : "pending",
         qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.lev), risk: botNum(o.risk), stopPct: botNum(o.stopPct) })) : [];
       c.stops = Array.isArray(l.stops) ? l.stops.filter(x => botNum(x)).slice(-30) : [];
@@ -20926,7 +21075,7 @@
       else if (!savedAt) status = 'No settings from the journal: the bot runs on its own config.';
       else status = 'Your settings saved ' + esc(new Date(savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ': ' + (took ? '<span class="text-emerald-400">the bot runs with them</span>' : l && l.config ? '<span class="text-amber-300">waiting for the bot to read them (every ~2 minutes)</span>' : 'the bot reads them once its new version runs');
       if (took && st.bad.length) status += '<div class="text-rose-300">Not used by the bot: ' + esc(st.bad.join('; ')) + '</div>';
-      h += '<div id="botSetStatus" class="text-[11px] text-slate-300 leading-relaxed border-t border-terminal-border pt-2">' + status + '</div>';
+      h += '<div id="botSetStatus" class="text-[11px] text-slate-300 leading-relaxed border-t border-terminal-border pt-2">' + status + botSyncHtml('botSyncSet') + '</div>';
       // 3. Each strategy: on / off, its results so far, its risk and what a trade uses, its entry / SL / exits
       const S = botSetups(w.cfg).S, row = (f, g) => botFieldRow(f[0], f[1], f[2], f[3], w, own, draft, errKeys);
       h += '<div id="botSetForm" class="space-y-3"><div class="text-slate-300 font-semibold">Strategies</div><div id="botStrats" class="bot-setups">';
@@ -21665,7 +21814,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-11.282', pr: 192, title: 'Faster report, Live bot button, older alerts on request', pts: ['Backtest report: about twice as fast per click; it opens with the numbers the header does not show, the rest folded (More numbers, How sure, Outcomes, Top coins)', 'Live bot button on Fib / Trendline: one tap sets every filter to a live bot setup; Open in no longer keeps an old Weekday / Grade / Max filter', 'A Period before 1 Jun 2026 offers to load the older alerts (Jan 2025 on) instead of nothing'] },
+      { v: '2026-12-11.283', pr: 192, title: 'Faster report, Live bot button, older alerts on request', pts: ['Backtest report: about twice as fast per click; it opens with the numbers the header does not show, the rest folded (More numbers, How sure, Outcomes, Top coins)', 'Live bot button on Fib / Trendline: one tap sets every filter to a live bot setup; Open in no longer keeps an old Weekday / Grade / Max filter', 'A Period before 1 Jun 2026 offers to load the older alerts (Jan 2025 on) instead of nothing'] },
+      { v: '2026-12-11.282', pr: 191, title: 'Auto trade: Grade + Weekday live, overlap, sync and bot vs backtest checks', pts: ['Added strategies with Grade or Weekday now trade live (were Backtest only): Save in Settings → Auto trade', 'Warns when two strategies want the same alerts, and when your saved settings differ from what the bot runs', 'New "Bot vs backtest, last 7 days": each real bot trade next to what the backtest says (missed, extra, different exit)'] },
       { v: '2026-12-11.281', pr: 190, title: 'Settings → Auto trade: Remove strategies', pts: ['Each strategy card has Remove (was On / Off); a removed one leaves the list and gets an Add back button', 'Strategies added from a saved slot now show in Settings too, with Remove (tap twice)'] },
       { v: '2026-12-11.280', pr: 189, title: 'Auto trade: added strategy gets the shared alerts', pts: ['An alert that an added strategy and a built-in strategy both want now goes to the added one, like the live bot (it tries added strategies first). Before, the built-in took it and the added card showed it as skipped by the limits'] },
       { v: '2026-12-11.279', pr: 188, title: 'Auto trade: BTC move and Max trades go live', pts: ['An added strategy\'s BTC move filter and Max trades now go to the live bot too (One trade per coin is already the bot\'s rule)', 'Strategies added as Backtest only for these update on their own: press Save in Settings → Auto trade'] },
