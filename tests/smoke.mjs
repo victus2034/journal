@@ -9861,6 +9861,16 @@ async function botSettingsRun(seed) {
     await page.click('#botSetCard [data-botlv="L3"]');
     await setNum('fibRisk', 3);
     ch = await txt('#botSetChanges');
+    // Remove on the Settings cards (lakky, 2026-12-11): a removed built-in leaves the list for an Add back button; an added strategy has its own card and Remove
+    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a removed built-in leaves the cards, Add back shows');
+    await page.evaluate(() => botDraftPut('custom', [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }]));
+    const cTxt = await txt('#botStrats [data-botcustom="cabcdef"]');
+    check(/Trendline slot 2/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
+    await page.click('#botStrats [data-botsetrem="cabcdef"]');
+    check(/Tap again/.test(await txt('#botStrats [data-botsetrem="cabcdef"]')), 'Remove asks once');
+    await page.click('#botStrats [data-botsetrem="cabcdef"]');
+    check(!(await page.$('#botStrats [data-botcustom="cabcdef"]')) && await page.evaluate(() => (botDraftSet().custom || []).length === 0), 'Remove takes it out of the draft');
+    await page.evaluate(() => { const d = Object.assign({}, botDraftSet()); delete d.custom; state.ui.botDraft = { settings: d }; botSetMemo = null; save(); renderBotSettings(); });
     check(/TL breaks: on → off/.test(ch) && /Fib levels: L2 \+ L4 → L2 \+ L3 \+ L4/.test(ch) && /Fib risk a trade: the account's → \$3\.00/.test(ch), 'on / off, levels and a strategy\'s own risk in the draft: ' + ch);
     check(/Risk \$3\.00 a trade\. At its typical stop of 5%: a position of ≈ \$60\.00/.test(await txt('#botStrats [data-botsize="fib"]')) && /Risk \$2\.00 a trade \(the account's\)/.test(await txt('#botStrats [data-botsize="trend"]')), 'each card sizes on its own risk: ' + await txt('#botStrats [data-botsize="fib"]'));
     check(await page.evaluate(() => [botStratRisk(botCfg(), 'fib'), botStratRisk(botCfg(), 'brk'), botStratRisk(botCfg(), 'trend')].join(' ')) === '3 2 2', 'the Auto trade tab plays each strategy at its own risk');
@@ -9890,7 +9900,8 @@ async function botSettingsRun(seed) {
     check(await page.evaluate(() => !state.ui.botDraft && !document.querySelector('#botSetChanges')), 'saved: no draft left');
     // Each part's own change time: risk -> account, slGap + breaks -> TL breaks, fibLevels + fibRisk -> 1D fib; the trend one was not touched.
     check(JSON.stringify(Object.keys(doc.changed || {}).sort()) === '["account","fib","tl"]' && Object.values(doc.changed).every(v => v === doc.at), 'changed times per part: ' + JSON.stringify(doc.changed));
-    const chg = await page.evaluate(() => ['tl', 'fib', 'trend', 'account'].map(k => document.querySelector('[data-botchanged="' + k + '"]').textContent).join(' | '));
+    const chg = await page.evaluate(() => ['tl', 'fib', 'trend', 'account'].map(k => { const el = document.querySelector('[data-botchanged="' + k + '"]'); if (el) return el.textContent; const d = document.createElement('div'); d.innerHTML = botChangedLine(k); return d.textContent; }).join(' | '));
+    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'saved with TL breaks removed: its card stays out, Add back shows');
     check(/Settings changed: \d+ \w{3}, \d+:\d\d [AP]M \| Settings changed: .* \| .*(last file save|never).* \| Settings changed: /.test(chg) || /\|.*\|.*\|/.test(chg) && /changed: \d/.test(chg.split(' | ')[0]) && !/changed: \d/.test(chg.split(' | ')[2]), 'the cards show when each part changed: ' + chg);
     check(/waiting for the bot to read them/.test(await txt('#botSetStatus')), 'waits for the bot: ' + await txt('#botSetStatus'));
     // 4. The bot read it: it runs with them, and names what it refused.
