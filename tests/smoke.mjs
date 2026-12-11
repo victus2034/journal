@@ -8581,6 +8581,7 @@ async function weekdayRun() {
       if (!/Mon \+ Fri only/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line: ' + document.getElementById('sigWhichSum').innerText);
       if (!document.querySelector('#view-signals .sig-row[data-k="dow"]').classList.contains('chg')) bad.push('row dot');
       setSigDow('mon,tue,wed,thu,fri', 1); eq(sigDowKey(), 'mon,tue,wed,thu,fri', 'Mon – Fri button');
+      if (!document.querySelector('#sigRulesPanel .sig-row[data-k="dow"]')) bad.push('Weekday row not in the How each trade is played panel');
       // Best settings filter chain keeps the same alerts
       const bsN = inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length);
       eq(bsN, sigView.pairs.length, 'Best settings sees the Weekday filter');

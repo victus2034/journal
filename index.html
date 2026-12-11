@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.276">
+  <meta name="app-version" content="2026-12-11.277">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -21545,6 +21545,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.277', pr: 186, title: 'Weekday row moves to the right panel', pts: ['The Weekday filter now sits in How each trade is played, under One trade per coin'] },
       { v: '2026-12-11.276', pr: 179, title: 'Auto trade: add and remove strategies', pts: ['Auto trade tab: + Add strategy from a saved slot (Fib or Trendline Saved 1/2/3); Remove on every strategy, Add back for the bot\'s own', 'Save in Settings → Auto trade sends it: the live bot trades added ones with their own SL, entry and exits (1D crypto only); a slot with a setting the bot cannot do is backtest only and says why'] },
       { v: '2026-12-11.275', pr: 185, title: 'Weekday filter + two new reports', pts: ['Which alerts → Weekday: pick the days (Mon-Sun, or Mon – Fri / Sat – Sun) and every number counts only alerts on those days', 'Backtest report → Month × weekday: each month of the Period by each weekday (Net R, Avg R, Win % or Trades)', 'Backtest report → Type × BTC trend: how each type did on Bullish, Bearish and Sideways BTC days (✅ works / ❌ loses), and by month'] },
       { v: '2026-12-11.274', pr: 184, title: 'Backtest report: one month table', pts: ['"Results by month" is gone: it showed the same numbers as Break down by → Month (week is under Break down by → Week)', 'Break down by → Month names the month: "November 2026", not "2026-11"'] },
@@ -21802,9 +21803,9 @@
         if (on && r && plMoved.box.parentElement !== r) { r.appendChild(plMoved.box); if (plMoved.slot) r.appendChild(plMoved.slot); }
         if (!on && r && plMoved.box.parentElement === r) { plMoved.parent.insertBefore(plMoved.box, plMoved.anchor); if (plMoved.slot) plMoved.parent.insertBefore(plMoved.slot, plMoved.box.nextSibling); }
       }
-      // Max trades and One trade per coin sit in the rules panel on a laptop, so both panels end level.
+      // Max trades, One trade per coin and Weekday (v.277, lakky: "shift weekday to other side") sit in the rules panel, so both panels end level.
       const rules = document.getElementById('sigRulesPanel'), which = document.getElementById('sigWhichPanel');
-      if (rules && which) ['cap', 'one'].forEach(k => {
+      if (rules && which) ['cap', 'one', 'dow'].forEach(k => {
         const row = document.querySelector('#view-signals .sig-row[data-k="' + k + '"]');
         if (!row) return;
         const home = on ? rules : which, at = home.querySelector(':scope > .sig-more');
