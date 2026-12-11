@@ -8130,7 +8130,10 @@ async function autoTradeRun() {
       // what the bot gets: a slot it can trade, and ones it cannot
       const sp = botSpecOf('trendline', { sigTgt: '2R', sigSl: { mode: 'near', gap: 1 }, sigEarly: 0.1, sigStop: { mode: 'shift', shAt: 1, shTo: 0.25 }, sigTrail: { on: true, step: 0.5, gap: 0.5 }, sigTlType: 'rsbr,br', mktFilter: 'wtr', mktTf: '1d', sigCoins: 'picks', sigCoinPicks: ['BTC', 'ETH'] }, 'cabcdef', 'T');
       out.spec = !!sp.bot && sp.bot.target === 2 && sp.bot.sl === 'near' && sp.bot.slGap === 1 && sp.bot.early === 0.1 && sp.bot.shAt === 1 && sp.bot.shTo === 0.25 && sp.bot.step === 0.5 && sp.bot.tl.join() === 'rsbr,br' && sp.bot.btc.join() === 'wtr' && sp.bot.btcTf === '1d' && sp.bot.coins.join() === 'BTC,ETH';
-      const no = [{ sigTgt: '2%' }, { sigTgt: '' }, { sigTgt: '1R', sigPart: { q: 50, at: 1 } }, { sigTgt: '1R', mvFilter: 'up' }, { sigTgt: '1R', sigSl: { mode: 'next' } }].map(c => botSpecOf('fib', c, 'cabcdef', 'F'));
+      const no = [{ sigTgt: '2%' }, { sigTgt: '' }, { sigTgt: '1R', sigPart: { q: 50, at: 1 } }, { sigTgt: '1R', sigLvl: 'L2' }, { sigTgt: '1R', sigSl: { mode: 'next' } }].map(c => botSpecOf('fib', c, 'cabcdef', 'F'));
+      // BTC move, Max trades and One trade per coin go to the bot (lakky, 2026-12-11)
+      const mc = botSpecOf('trendline', { sigTgt: '1.5R', mvFilter: 'with,flat', sigCap: 5, sigCapWin: '1d', sigOne: true }, 'cabcdef', 'T');
+      out.moveCap = !!mc.bot && mc.bot.mv.join() === 'with,flat' && mc.bot.cap === 5 && mc.bot.capWin === '1d' && !mc.why.length;
       out.specNo = no.every(r => !r.bot && r.why.length);
       out.err = [botSetErr('custom', [{ id: 'x' }]), botSetErr('custom', new Array(7).fill(0)), botSetErr('custom', [])].map(e => e ? 1 : 0).join('');
       out.ai = botSetups().S.filter(y => y.on && !y.gone && !y.custom).length === 3;
