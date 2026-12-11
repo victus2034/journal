@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-10.262">
+  <meta name="app-version" content="2026-12-11.263">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -703,6 +703,8 @@
     .pro-meter{height:6px;background:var(--inset);border-radius:3px;overflow:hidden}.pro-meter i{display:block;height:100%;background:var(--ink)}.pro-meter i.dn{background:var(--neg)}
     .pro-meter-l{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-top:4px}
     @media (max-width:639px){.pro-x{display:none}}
+      /* v.263: section tabs wrap to a second line on iPad / laptop instead of cutting the last one off (lakky, 11 Dec, "Alert vs" cut) */
+    @media (min-width:640px){.tabs{flex-wrap:wrap;overflow-x:visible;column-gap:1.1rem;row-gap:0}}
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -21027,6 +21029,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.263', pr: 176, title: 'Section tabs never cut off', pts: ['On iPad and laptop the section tabs wrap to a second line when they don\'t fit, so Alert vs my trade and Market days show in full'] },
       { v: '2026-12-10.262', pr: 175, title: 'Dashboard and Auto trade desks', pts: ['Dashboard: daily P&L of the last 7 days, latest trades with Auto / Manual, the live bot\'s open positions', 'Auto trade: live bot first (status, open, realized, win rate, risk, kill switch meter, strategies live, activity), then the backtest'] },
       { v: '2026-12-10.261', pr: 174, title: 'Signals Overview', pts: ['New first section: results by period (7 / 30 / 90 days / all), Demo account money, best and worst coins, sides, timeframes', 'Latest results, with a link to the section that has the detail'] },
       { v: '2026-12-10.260', pr: 173, title: 'New look: B Pro (light + dark)', pts: ['Warm paper in light, warm black in dark; serif titles and key numbers, small-caps table heads, ink buttons', 'Laptop: the tabs move to a left sidebar; equity lines drawn in ink', 'Signals section groups: Results, Money, Improve, Dig deeper. Old look saved as a backup'] },
