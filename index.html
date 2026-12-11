@@ -927,7 +927,13 @@
     .pl-bcall p{font-size:13px;color:var(--txt);margin:0 0 .3rem}.pl-bcall .pl-vd{font-size:12.5px}
     .pl-bmore p{font-size:12px!important;color:var(--mut)!important;margin:.15rem 0!important}
     .pl-badge{margin-left:.4rem;font-variant-caps:normal;letter-spacing:0}
-    .pl-bbtn{display:flex;gap:.5rem;margin-top:.6rem}
+    .pl-bbtn{display:flex;gap:.5rem;margin-top:.6rem;align-items:flex-start;flex-wrap:wrap}
+    .pl-bhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem}
+    .pl-bchips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.7rem}
+    .pl-bchip{font-size:13px;padding:.25rem .6rem;border:1px solid var(--line2);border-radius:4px;background:var(--inset);color:var(--txt)}.pl-bchip i{font-style:normal;color:var(--mut)}
+    .pl-bkpi{margin-bottom:.6rem}.pl-bkpi b{font-size:20px}
+    .pl-bdet{margin:0 0 0 .4rem;align-self:center}.pl-bdet[open]{flex-basis:100%;margin:.4rem 0 0}
+    body.pro-lap #sigBest>p:first-of-type,body.pro-lap #sigBestWarn{display:none!important}
     .pl-det{margin-top:.5rem;font-size:12.5px;color:var(--mut)}.pl-det summary{cursor:pointer}
     .pl-mut{color:var(--mut)}
     .pl-acts{display:inline-flex;gap:.35rem}.pl-acts .pl-btn{font-size:12px;padding:.2rem .6rem}
@@ -22008,10 +22014,23 @@
       const head = diff.length ? diff.map(x => esc(x.label) + ' ' + esc(bsShort(x))).join(' · ') : 'Your settings are already the best mix';
       const fair = oos.test && oos.test.n ? ' Fair test, never seen by the search: <b>' + plRv(oos.test.avg) + 'R</b> a trade on the newest 40% (' + nT(oos.test.n) + ').' : '';
       const luck = rk && rk.k ? ' Luck check: ' + rk.testPos + ' of ' + rk.k + ' random mixes win on the newest 40%.' : '';
-      let h = '<div class="pl-box pl-bcall ' + v.k + '" id="plBestCall"><div class="pl-l">Best mix · ' + (diff.length ? 'change ' + diff.length + ' setting' + (diff.length === 1 ? '' : 's') : 'no change') + ' <span class="pl-badge">' + esc(v.badge) + '</span></div>'
-        + '<h4>' + head + '</h4><p>' + plRv(st.avg) + 'R a trade on ' + nT(st.n) + ', ' + plRv(st.tot) + 'R total' + (cur && cur.n ? ' (yours ' + plNum(cur.avg) + 'R, ' + plNum(cur.tot) + 'R)' : '') + ' · ' + pct(st.win) + ' won.' + fair + luck + '</p>'
-        + '<p class="pl-vd ' + v.tone + '">' + esc(v.text) + '</p><div id="plBestMore" class="pl-bmore"></div>'
-        + '<div class="pl-bbtn">' + (diff.length ? '<button type="button" class="pl-btn ink" onclick="bsUse(\'combo.cfg\')">Use these settings</button>' : '') + '<button type="button" class="pl-btn" onclick="bsPick1(0)">Report on it</button></div></div>';
+      // Short on purpose (lakky 2026-12-11): the answer, 6 numbers, Use. The rest folds under More.
+      const vShort = { ok: 'Holds up on alerts it never saw.', weak: 'Holds up weakly: expect much less.', luck: 'Fails on alerts it never saw: treat as noise.', none: 'Too few trades to check.' }[v.k] || esc(v.text);
+      const chips = diff.length ? diff.map(x => '<span class="pl-bchip"><i>' + esc(x.label) + '</i> ' + esc(bsShort(x)) + '</span>').join('') : '<span class="pl-bchip">Same as your settings</span>';
+      const yours = (a, f) => cur && cur.n && a != null ? 'yours ' + f(a) : '';
+      let h = '<div class="pl-box pl-bcall ' + v.k + '" id="plBestCall"><div class="pl-bhead"><span class="pl-l">Best mix</span><span class="pl-badge">' + esc(v.badge) + '</span></div>'
+        + '<div class="pl-bchips">' + chips + '</div>'
+        + plKpi([
+          { l: 'Total R', v: plRv(st.tot) + 'R', sub: yours(cur && cur.tot, x => plNum(x) + 'R') },
+          { l: 'Avg a trade', v: plRv(st.avg) + 'R', sub: yours(cur && cur.avg, x => plNum(x) + 'R') },
+          { l: 'Trades', v: st.n.toLocaleString(), sub: yours(cur && cur.n, x => x) },
+          { l: 'Won', v: pct(st.win), sub: yours(cur && cur.win, x => pct(x)) },
+          { l: 'Fair test', v: oos.test && oos.test.n ? plRv(oos.test.avg) + 'R' : '—', sub: oos.test && oos.test.n ? 'a trade, newest 40% (' + oos.test.n + ')' : 'no trades' },
+          { l: 'Luck check', v: rk && rk.k ? Math.round(rk.testPos / rk.k * 100) + '%' : '—', sub: rk && rk.k ? 'random mixes that win' : 'too few' }
+        ], 'pl-bkpi')
+        + '<p class="pl-vd ' + v.tone + '">' + vShort + '</p>'
+        + '<div class="pl-bbtn">' + (diff.length ? '<button type="button" class="pl-btn ink" onclick="bsUse(\'combo.cfg\')">Use these settings</button>' : '') + '<button type="button" class="pl-btn" onclick="bsPick1(0)">Report</button>'
+        + '<details class="pl-det pl-bdet"><summary>More</summary><div id="plBestMore" class="pl-bmore"><p>' + esc(v.text) + '</p>' + (luck ? '<p>' + luck.trim() + '</p>' : '') + '</div></details></div></div>';
       // Every number, next to your settings.
       const by = (a, b, f, lowGood) => a == null || b == null || !isFinite(a) || !isFinite(b) ? '—' : (() => { const d = a - b; return '<span class="' + plTone(lowGood ? -d : d) + '">' + f(d) + '</span>'; })();
       const nums = [
@@ -22052,7 +22071,7 @@
     function plBestMove() {
       const to = document.getElementById('plBestMore'), full = document.getElementById('plBestFull');
       if (!to) return;
-      ['sigBestPer', 'sigBestKept', 'sigBestClose'].forEach(id => { const el = document.getElementById(id); if (el) to.appendChild(el); });
+      ['sigBestPer', 'sigBestKept', 'sigBestClose', 'sigBestView', 'sigBestData'].forEach(id => { const el = document.getElementById(id); if (el) to.appendChild(el); });
       const f = document.getElementById('sigBestFull'); if (f && full) full.appendChild(f);
     }
     function plDash(all, s, cur) {
