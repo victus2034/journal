@@ -7819,6 +7819,27 @@ async function proLapRun() {
       return { won, eth, n: document.querySelectorAll('#plLogT tbody tr').length };
     });
     check(log.won && log.eth && log.n > 0 && log.n <= 25, 'alert log filters and pages: ' + JSON.stringify(log));
+    // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
+    await page.evaluate(() => setSigSec('demo'));
+    await page.waitForTimeout(500);
+    const demo = await page.evaluate(() => { const c = id => { const el = document.getElementById(id); return el ? getComputedStyle(el).gridColumnStart : null; };
+      return { out: getComputedStyle(document.getElementById('sigDemoOut')).display, form: c('sigDemoForm'), real: c('sigDemoRealForm'), cmp: c('sigDemoCmp'), keys: c('sigDemoKeysBox') }; });
+    check(demo.out === 'grid' && demo.form === '1' && demo.real === '2' && demo.cmp === '1' && demo.keys === '2', 'demo account two columns like the mock: ' + JSON.stringify(demo));
+    await page.evaluate(() => { state.ui.sigEst = { p: '1w' }; setSigSec('est'); });
+    await page.waitForTimeout(500);
+    const est = await page.evaluate(() => { const num = t => parseFloat(String(t).replace('−', '-').replace(/[^0-9.\-]/g, ''));
+      const row = [...document.querySelectorAll('#plEstRange tbody tr')].find(tr => tr.cells[0].innerText === 'Net R'), kv = document.querySelector('#sigEstStats [data-est="r"]');
+      const big = kv && kv.querySelector('.text-base,.text-lg,.text-xl,b,div div'), sub = kv ? kv.innerText : '';
+      const m = /8 in 10: (\S+)R to (\S+)R/.exec(sub.replace(/−/g, '-'));
+      return { ok: !!row, likely: row && num(row.cells[2].innerText), bad: row && num(row.cells[1].innerText), good: row && num(row.cells[3].innerText), kpi: sub, r10: m && +m[1], r90: m && +m[2], bars: document.querySelectorAll('#plEstHist .pl-hb>i').length }; });
+    check(est.ok && est.bars > 0 && est.r10 != null && Math.abs(est.bad - est.r10) < 0.006 && Math.abs(est.good - est.r90) < 0.006 && est.kpi.replace(/−/g, '-').indexOf(est.likely.toFixed(2)) !== -1, 'estimator range = its own numbers: ' + JSON.stringify(est));
+    await page.evaluate(async () => { setSigSec('best'); await new Promise(r => setTimeout(r, 200)); bsRun(); await new Promise(r => setTimeout(r, 300)); let i = 0; while (BS.busy && i++ < 900) await new Promise(r => setTimeout(r, 100)); });
+    await page.waitForTimeout(300);
+    const best = await page.evaluate(() => { const r = BS.res, tot = [...document.querySelectorAll('#plBestNums tbody tr')].find(tr => tr.cells[0].innerText === 'Total R');
+      return { has: !!document.getElementById('plBest'), tot: tot && tot.cells[1].innerText, want: r && r.combo && r.combo.st && r.combo.st.n ? (r.combo.st.tot >= 0 ? '+' : '−') + Math.abs(r.combo.st.tot).toFixed(2) : null,
+        top: document.querySelectorAll('#plBestTop tbody tr').length, wantTop: r && r.top ? Math.min(5, r.top.length) : -1, oldHidden: (document.getElementById('sigBestAnswer') || {}).offsetParent === null,
+        kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept') }; });
+    check(best.has && best.tot === best.want && best.top === best.wantTop && best.oldHidden && best.kept, 'best settings summary = the search result: ' + JSON.stringify(best));
     // Dashboard: its 6 numbers on the dashboard only.
     await page.evaluate(() => switchTab('dashboard'));
     await page.waitForTimeout(300);
