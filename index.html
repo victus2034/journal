@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.269">
+  <meta name="app-version" content="2026-12-11.270">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -15264,7 +15264,7 @@
       const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0 });
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
-      const u = { pairs: rows.map(x => x.pr), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
+      const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
       rows.forEach((x, i) => u.at.set(bsId(x.pr.signal), i));
       u.ok = u.at.size === rows.length;
       return (ctx.U[lvl] = u);
@@ -15275,7 +15275,10 @@
       if (ctx.F.has(vk)) return ctx.F.get(vk);
       const u = bsUni(ctx, c.sigLvl), idx = [];
       let ok = u.ok;
-      if (ok) bsWith(bsPick(c, { sigSl: { mode: "" }, sigEarly: 0 }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs))
+      // One trade per coin hangs on each trade's exit, so it (and Max trades, which counts only kept alerts) is
+      // applied per set of rules in bsFast (bsLimit); the set itself is taken with both off.
+      const lim = c.sigOne === true ? { sigCap: 0, sigOne: false } : {};
+      if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0 }, lim)), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs))
         .forEach(pr => { const i = u.at.get(bsId(pr.signal)); if (i === undefined) ok = false; else idx.push(i); });
       const f = ok ? Int32Array.from(idx).sort() : null;
       ctx.F.set(vk, f);
@@ -15288,7 +15291,7 @@
       let e = ctx.R.get(k);
       if (e) { ctx.R.delete(k); ctx.R.set(k, e); return e; }
       const n = bsUni(ctx, c.sigLvl).pairs.length;
-      e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n) };
+      e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n), x: new Float64Array(n).fill(NaN) };
       ctx.R.set(k, e);
       if (ctx.R.size > BS_RULE_CACHE) ctx.R.delete(ctx.R.keys().next().value);
       return e;
@@ -15305,7 +15308,9 @@
         const cps = sigEarlyPairs(sigSlPairs(todo.map(i => u.pairs[i]))), hold = sigHold(), on = !!sigTgt(), tiny = state.ui.sigSkipTiny === true;
         cps.forEach((pr, j) => {
           const i = todo[j], g = pr.signal;
-          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.s[i] = 1 | 4; return; } }
+          // the trade's exit (One trade per coin): NaN = no result, -Infinity = ends at the alert (sigCapPairs' rule)
+          const xOf = o => { if (!o) return NaN; const tm = demoTimesOf(o, g); return isFinite(tm.xt) ? tm.xt : -Infinity; };
+          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4; return; } }
           let s = 1;
           if (on) {
             if (g.slWait) { need.push({ t: "slc", g: g.slFrom }); s |= 8; }
@@ -15313,6 +15318,7 @@
           }
           const o = outcomeOf(pr);
           if (o) { s |= 2; e.r[i] = o.r; const p = sigOutPct(pr); e.p[i] = p != null && isFinite(p) ? p : NaN; }
+          e.x[i] = xOf(o);
           e.s[i] = s;
         });
       })));
@@ -15323,9 +15329,9 @@
     function bsFast(c, ctx) {
       const u = bsUni(ctx, c.sigLvl);
       if (!u.ok) return null;
-      const f = bsSet(c, ctx);
-      if (!f) return null;
-      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f), cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
+      const f0 = bsSet(c, ctx);
+      if (!f0) return null;
+      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f0), f = c.sigOne === true ? bsLimit(c, u, e, f0) : f0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
       let alerts = 0;
       for (let j = 0; j < f.length; j++) {
         const i = f[j], s = e.s[i];
@@ -15338,6 +15344,26 @@
         if (p === p) { ps.push(p); h[1].push(p); }
       }
       return { need, st: bsStats(rs, ps, alerts, ds), tr: cut ? bsStats(a[0], a[1], null, a[2]) : null, te: cut ? bsStats(b[0], b[1], null, b[2]) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
+    }
+    // Max trades + One trade per coin on the places f, for one set of rules: the same steps as sigCapPairs (alert
+    // order, a coin is busy until its trade's exit, a skipped alert takes no Max trades slot).
+    function bsLimit(c, u, e, f) {
+      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); }
+      const n = Number.isInteger(c.sigCap) && c.sigCap >= 1 && c.sigCap <= 10 ? c.sigCap : 0;
+      const ms = (SIG_CAP_WINS.find(w => w.k === c.sigCapWin) || SIG_CAP_WINS.find(w => w.k === "1d")).ms;
+      const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.j[a] - u.j[b]));   // ties: the tab's order
+      const keep = new Set(), kept = [], busy = {};
+      let from = 0;
+      for (const i of order) {
+        const t = u.tms[i];
+        if (!isFinite(t)) { keep.add(i); continue; }
+        const x = e.x[i], coin = x === x ? u.coin[i] : "";
+        if (coin && busy[coin] > t) continue;
+        if (n) { while (from < kept.length && kept[from] <= t - ms) from++; if (kept.length - from >= n) continue; kept.push(t); }
+        keep.add(i);
+        if (coin) busy[coin] = Math.max(x, t);
+      }
+      return Int32Array.from(f.filter(i => keep.has(i)));
     }
     // Settings -> numbers, reading whatever is missing first. Kept for the search by settings.
     // left: walks still unread after three tries (such a mix is never called best: it is scored on part of its alerts).
@@ -15952,7 +15978,7 @@
         const sameOf = s => { const g = grp.get(s); return g ? g.all.length - 1 : 0; };
         const show = (s, close) => {
           const ex = bsExact(s.cfg, ctx);
-          if (ex.n !== s.st.n || Math.abs(ex.tot - s.st.tot) > 1e-6) { res.notes.push("A number was read again the exact way (" + rfmt(s.st.tot) + " -> " + rfmt(ex.tot) + "): the exact one is shown."); }
+          if (ex.n !== s.st.n || Math.abs(ex.tot - s.st.tot) > 1e-6) res.reread = (res.reread || 0) + 1;
           const g = grp.get(s), same = sameOf(s), vary = same ? dims.filter(d => new Set(g.all.map(x => String(d.key(x.cfg)))).size > 1).map(d => d.label) : [];
           const o = { cfg: s.cfg, st: ex, tr: s.tr, te: s.te, left: s.left, diff: bsDiff(s.cfg, cur0, dims, ctx), lines: bsDescribe(s.cfg, dims, ctx), same, vary, close: [], closeN: 0, closeMixes: 0, closeVary: [] };
           // Its close mixes: listed (best first, the fast numbers, = the exact ones), with what each does differently
@@ -16613,6 +16639,7 @@
         h += bsDataHtml(r);
         if (r.stopped) h += '<p class="text-amber-300 mb-2">Stopped before the end: the numbers are for what it had scored by then.</p>';
         r.notes.forEach(t => { h += '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>'; });
+        if (r.reread) h += '<p class="text-slate-500 text-[11px] mb-2">' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown.</p>';
         if (plOn()) h += plBest(r);
         h += bsAnswerHtml(r);
         if (r.phases && (r.phases.rows.length || r.phases.why || r.phases.pending)) h += bsFoldHtml('phase', 'Bull, bear &amp; sideways days' + (r.phases.pending ? ' <span class="font-normal text-slate-400">· searching…</span>' : '') + (r.phases.sw ? ' <span class="font-normal ' + (r.phases.sw.better ? 'text-emerald-300' : 'text-slate-400') + '">· ' + (r.phases.sw.better == null ? 'too few trades to compare' : r.phases.sw.better ? 'a setting for each did better' : 'one setting for all days is as good') + '</span>' : ''), bsPhaseHtml(r), true);
@@ -21285,6 +21312,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.270', pr: 181, title: 'Best settings: One trade per coin scored right', pts: ['The quick search now applies One trade per coin to every mix (it used the first mix\'s exits), so its ranking matches the exact numbers', 'No more long list of "A number was read again" lines: one short line if it ever happens'] },
       { v: '2026-12-11.269', pr: 180, title: 'Auto trade: Change settings opens the bot settings', pts: ['"Change settings →" on Strategies, live opened a blank page; it now opens Settings → Auto trade'] },
       { v: '2026-12-11.268', pr: 180, title: 'Laptop: Avg trade says it in full', pts: ['Avg trade card: "both halves +" now reads "wins in both halves" (or "loses in both halves" / "wins in one half only")'] },
       { v: '2026-12-11.267', pr: 180, title: 'Laptop: wide tables fit the page', pts: ['Top coins vs all: long coin lists wrap under the group name in smaller text, so every column fits and nothing is cut', 'Laptop sections no longer push the page sideways'] },

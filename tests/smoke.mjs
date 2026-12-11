@@ -8802,7 +8802,7 @@ async function bestSettingsRun() {
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
         if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
         // Fast == exact on every mix the search scored (up to 300).
-        const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), [])), fresh = bsCtx(bsSnap());
+        const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), []), base0.slice(0, 60).map(c => Object.assign({}, c, { sigOne: true })), base0.slice(0, 6).map(c => Object.assign({}, c, { sigOne: true, sigCap: 2, sigCapWin: '1d' }))), fresh = bsCtx(bsSnap());
         fresh.cut = ctx.cut; fresh.cut2 = ctx.cut2; let n = 0;
         for (const c of cfgs) {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
