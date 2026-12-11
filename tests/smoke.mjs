@@ -8135,6 +8135,10 @@ async function autoTradeRun() {
       const mc = botSpecOf('trendline', { sigTgt: '1.5R', mvFilter: 'with,flat', sigCap: 5, sigCapWin: '1d', sigOne: true }, 'cabcdef', 'T');
       out.moveCap = !!mc.bot && mc.bot.mv.join() === 'with,flat' && mc.bot.cap === 5 && mc.bot.capWin === '1d' && !mc.why.length;
       out.specNo = no.every(r => !r.bot && r.why.length);
+      // one alert two setups want: the added strategy gets it, like the bot (customs tried first)
+      const mk = k => ({ s: k, st: 'closed', t: 1e12, xt: 1e12 + 864e5, coin: 'SOL', key: 'tl|SOL|1d|x', o: { r: 1 } });
+      const shared = botSim([mk('trend'), mk('cabcdef')], { custom: [{ id: 'cabcdef' }], fillDays: 20, killR: 0 }, { coin: true, kill: false, rate: false });
+      out.shared = shared.taken.length === 1 && shared.taken[0].s === 'cabcdef' && shared.skip.coin === 1;
       out.err = [botSetErr('custom', [{ id: 'x' }]), botSetErr('custom', new Array(7).fill(0)), botSetErr('custom', [])].map(e => e ? 1 : 0).join('');
       out.ai = botSetups().S.filter(y => y.on && !y.gone && !y.custom).length === 3;
       return out;

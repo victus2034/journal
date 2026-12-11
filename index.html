@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.279">
+  <meta name="app-version" content="2026-12-11.280">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17996,7 +17996,12 @@
       return "";
     }
     function botSim(items, c, lim) {
-      const all = items.slice().sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+      // Same alert time: the live bot tries added strategies first, in their list order, then its own setups
+      // (coindcx_live.place), so an alert both want goes to the added one.
+      const ord = {};
+      (Array.isArray(c.custom) ? c.custom : []).forEach((x, i) => { if (x && x.id) ord[x.id] = i; });
+      const rank = it => it.s in ord ? ord[it.s] : 100;
+      const all = items.slice().sort((a, b) => a.t - b.t || rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
       const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0 }, busy = {};
       let killFrom = null;
       all.forEach(it => {
@@ -21617,6 +21622,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.280', pr: 189, title: 'Auto trade: added strategy gets the shared alerts', pts: ['An alert that an added strategy and a built-in strategy both want now goes to the added one, like the live bot (it tries added strategies first). Before, the built-in took it and the added card showed it as skipped by the limits'] },
       { v: '2026-12-11.279', pr: 188, title: 'Auto trade: BTC move and Max trades go live', pts: ['An added strategy\'s BTC move filter and Max trades now go to the live bot too (One trade per coin is already the bot\'s rule)', 'Strategies added as Backtest only for these update on their own: press Save in Settings → Auto trade'] },
       { v: '2026-12-11.278', pr: 187, title: 'Grade A / B / C for trendline alerts', pts: ['Score is gone from Break down by on Fib and Trendline (only zone alerts have one)', 'Trendline alerts get a Grade from break vs touch, stop width and BTC trend: A did best and C worst in both older and newer alerts', 'New Grade row in Which alerts and Grade in Break down by'] },
       { v: '2026-12-11.277', pr: 186, title: 'Weekday row moves to the right panel', pts: ['The Weekday filter now sits in How each trade is played, under One trade per coin'] },
