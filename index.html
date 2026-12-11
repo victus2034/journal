@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.264">
+  <meta name="app-version" content="2026-12-11.265">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -862,6 +862,60 @@
     .pl-daily em{font-style:normal;text-align:right;font-weight:600}
     /* Older blocks kept under a pro section: quiet cards */
     body.pro-lap [data-sigsec].pl-keep-old>:not(.pl-host){margin-top:1rem}
+      /* v.265: Demo account, Estimator and Best settings laid out like the mocks (laptop only). */
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
+    body.pro-lap #sigDemo{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.5rem;align-items:stretch}
+    body.pro-lap #sigDemo>*{grid-column:1/-1}
+    body.pro-lap #sigDemo>#sigDemoForm{grid-column:1;order:1}body.pro-lap #sigDemo>#sigDemoRealForm{grid-column:2;order:2}
+    body.pro-lap #sigDemo>#sigDemoFeeForm{grid-column:1;order:3}body.pro-lap #sigDemo>#sigDemoWdForm{grid-column:2;order:4}
+    body.pro-lap #sigDemo>#sigDemoOut{order:5}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm){display:block!important;background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:0!important;margin:0 0 .75rem!important}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>*{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem .9rem;border-top:1px solid var(--line);margin:0!important}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>*:first-child{border-top:0}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>div>span:first-child{display:inline!important;margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important;font-variant-caps:normal;white-space:nowrap}
+    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>p{font-size:12px!important;color:var(--mut)!important;padding-bottom:.5rem!important}
+    body.pro-lap #sigDemoForm>button{justify-content:center;margin:.5rem .9rem!important;width:auto;display:inline-flex!important}
+    body.pro-lap #sigDemoOut{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:1.5rem;align-items:start}
+    body.pro-lap #sigDemoOut>*{grid-column:1/-1;min-width:0}
+    body.pro-lap #sigDemoOut>#sigDemoLuckBox{order:1}body.pro-lap #sigDemoOut>#sigDemoStats{order:2}body.pro-lap #sigDemoOut>#sigDemoChart{order:3}
+    body.pro-lap #sigDemoOut>#sigDemoCmp{order:4;grid-column:1}body.pro-lap #sigDemoOut>#sigDemoKeysBox{order:4;grid-column:2}
+    body.pro-lap #sigDemoOut>#sigDemoBy{order:5}
+    body.pro-lap #sigDemoOut>#sigDemoTips{order:6;grid-column:1}body.pro-lap #sigDemoOut>.demo-notes{order:6;grid-column:2;grid-template-columns:1fr!important}
+    body.pro-lap #sigDemoOut>.demo-notes>#sigDemoRealLine{grid-column:auto!important;grid-row:auto!important}
+    body.pro-lap #sigDemoOut>#sigDemoTradesBox{order:7}body.pro-lap #sigDemoOut>#sigDemoFoot{order:8}
+    body.pro-lap #sigDemoStats{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+    body.pro-lap #sigDemoKeys{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+    body.pro-lap #sigDemoTips :is(.demo-tipcols,.grid){grid-template-columns:1fr!important}
+    body.pro-lap #sigDemoKeysBox>div:first-child{font-family:var(--serif)!important;font-size:15px!important;font-weight:600;color:var(--txt)!important;text-transform:none!important;letter-spacing:0!important;border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.6rem!important}
+    body.pro-lap #sigDemoCmp>div>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.2rem!important}
+    body.pro-lap #sigEstForm{background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:.6rem .9rem!important}
+    body.pro-lap #sigEstStats{grid-template-columns:repeat(8,minmax(0,1fr))!important}
+    body.pro-lap #sigDemoOut>.demo-notes::before{content:'What changed the result';display:block;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--txt);border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.1rem}
+    body.pro-lap #sigDemoOut>#sigDemoTips>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem}
+    body.pro-lap #sigEstForm>div{display:flex;align-items:center;gap:1rem}
+    body.pro-lap #sigEstForm>div>span:first-child{margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--mut)!important}
+    #plEst{margin:1.25rem 0}
+    .pl-hist{padding:.9rem 1rem .4rem}
+    .pl-hb{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line2)}
+    .pl-hb>i{flex:1;background:var(--mut);opacity:.75;min-height:1px}.pl-hb>i.neg{background:var(--neg);opacity:.6}
+    .pl-hx{position:relative;height:1.4rem;font-size:11px;color:var(--mut)}.pl-hx>span{position:absolute;top:.25rem}
+    .pl-hx>span:not([style^="left:0"]):not([style^="right"]){transform:translateX(-50%)}
+    .pl-foot{font-size:12.5px;color:var(--mut);margin:.5rem 0 0;padding-left:.7rem;border-left:2px solid var(--line2)}
+    body.pro-lap #sigBestAnswer{display:none!important}
+    #plBest{display:flex;flex-direction:column;gap:1.5rem;margin:.75rem 0 1rem}
+    .pl-bcall{padding:1rem 1.1rem;border-left:3px solid var(--line2)!important}
+    .pl-bcall.ok{border-left-color:var(--pos)!important}.pl-bcall.luck{border-left-color:var(--neg)!important}.pl-bcall.weak{border-left-color:#c8963e!important}
+    .pl-bcall h4{font-family:var(--serif);font-size:18px;font-weight:600;color:var(--txt);margin:.2rem 0 .35rem}
+    .pl-bcall p{font-size:13px;color:var(--txt);margin:0 0 .3rem}.pl-bcall .pl-vd{font-size:12.5px}
+    .pl-bmore p{font-size:12px!important;color:var(--mut)!important;margin:.15rem 0!important}
+    .pl-badge{margin-left:.4rem;font-variant-caps:normal;letter-spacing:0}
+    .pl-bbtn{display:flex;gap:.5rem;margin-top:.6rem}
+    .pl-det{margin-top:.5rem;font-size:12.5px;color:var(--mut)}.pl-det summary{cursor:pointer}
+    .pl-mut{color:var(--mut)}
+    .pl-acts{display:inline-flex;gap:.35rem}.pl-acts .pl-btn{font-size:12px;padding:.2rem .6rem}
+    #plBestTop tr.on td{background:var(--inset)}
+    #plBestTop td:nth-child(2){white-space:normal!important;min-width:240px;line-height:1.45}
+    #plBestTop td{vertical-align:top}
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -14426,10 +14480,10 @@
 
       const noteBox = '<div class="demo-notes">' + timeLine + realLine + feeLine + wdLine + '</div>';
       if (!n) { out.innerHTML = notes.join('') + noteBox + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
-      out.innerHTML = notes.join('') + noteBox + '<div class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + demoKeysHtml(card) + demoTipsHtml() + prog
-        + (cfg.real && cfg.lot1 === 'always' ? '' : '<div class="mb-4">' + cmp + '</div>')
+      out.innerHTML = notes.join('') + noteBox + '<div id="sigDemoLuckBox" class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + '<div id="sigDemoKeysBox">' + demoKeysHtml(card) + '</div>' + demoTipsHtml() + prog
+        + (cfg.real && cfg.lot1 === 'always' ? '' : '<div id="sigDemoCmp" class="mb-4">' + cmp + '</div>')
         + trades
-        + '<p class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
+        + '<p id="sigDemoFoot" class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
       demoChartBind(); watchStatRows(out);
     }
 
@@ -14572,9 +14626,9 @@
       }
       const dr = estDayRows(B, mv), st = sigRunStats(B.rs);
       const one = (k, label, H) => {
-        const s = estSum(estSim(dr, H, EST_RUNS, EST_SEED + H), cfg, !!mv);
+        const runs = estSim(dr, H, EST_RUNS, EST_SEED + H), s = estSum(runs, cfg, !!mv);
         const last = B.D >= H ? estWalk(dr, j => B.D - H + j, H) : null;
-        return { k, label, H, s, last, lastEnd: last && mv ? estMoney(cfg, last.M) : null };
+        return { k, label, H, s, last, lastEnd: last && mv ? estMoney(cfg, last.M) : null, runs };
       };
       const list = EST_PERIODS.map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
       if (pk.k === 'custom' && !pk.err) list.push(one('custom', pk.label, pk.days));
@@ -14618,7 +14672,7 @@
             + '<td class="pr-3 text-right ' + (s.up >= 50 ? 'text-emerald-400' : 'text-rose-400') + '">' + pct(s.up) + '</td><td class="pr-3 text-right text-rose-400">' + (s.dd ? '-' + s.dd.toFixed(2) + 'R' : '0R') + '</td>'
             + '<td class="text-right ' + (x.last ? tone(x.last.R.e) : 'text-slate-500') + '">' + (x.last ? rfmt(x.last.R.e) : '—') + '</td></tr>'; }).join('')
         + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Tap a row to pick it. Likely = the middle of ' + EST_RUNS.toLocaleString('en-US') + ' runs; 8 in 10 runs land between the two figures. Last, real = what the last days of the history really did.</p></div>';
-      out.innerHTML = moneyLine + basis + notes.map(t => '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>').join('') + stats + table
+      out.innerHTML = moneyLine + basis + notes.map(t => '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>').join('') + stats + (plOn() && sel ? plEstHtml(sel, cfg, mv, ret, m, sm) : '') + table
         + '<p class="text-[10px] text-slate-500 mt-3">How: the history in view is cut into calendar days (a day keeps all its alerts; quiet days count too). Each run picks that many days at random and adds them up, so busy and quiet stretches both show. Past results, not a promise: markets change. Alerts never filled or still open are not counted.</p>';
       watchStatRows(out);
     }
@@ -16525,9 +16579,10 @@
         h += bsDataHtml(r);
         if (r.stopped) h += '<p class="text-amber-300 mb-2">Stopped before the end: the numbers are for what it had scored by then.</p>';
         r.notes.forEach(t => { h += '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>'; });
+        if (plOn()) h += plBest(r);
         h += bsAnswerHtml(r);
         if (r.phases && (r.phases.rows.length || r.phases.why || r.phases.pending)) h += bsFoldHtml('phase', 'Bull, bear &amp; sideways days' + (r.phases.pending ? ' <span class="font-normal text-slate-400">· searching…</span>' : '') + (r.phases.sw ? ' <span class="font-normal ' + (r.phases.sw.better ? 'text-emerald-300' : 'text-slate-400') + '">· ' + (r.phases.sw.better == null ? 'too few trades to compare' : r.phases.sw.better ? 'a setting for each did better' : 'one setting for all days is as good') + '</span>' : ''), bsPhaseHtml(r), true);
-        h += bsFoldHtml('top', 'Top ' + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es') + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), true);
+        h += bsFoldHtml('top', 'Top ' + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es') + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), !plOn());
         const ri = Math.min(BS.pick || 0, r.top.length - 1);
         h += bsFoldHtml('rep', 'Report on ' + (ri ? 'mix #' + (ri + 1) : 'the best mix') + ' <span class="font-normal text-slate-400">· curve, months, channels, coins</span>', BS.fold.rep ? bsReportHtml(r) : '', false, null, true);
         h += bsFoldHtml('fall', 'Biggest fall of the best mix' + (r.combo && r.combo.st && r.combo.st.ddp != null ? ' <span class="font-normal ' + (r.combo.st.ddp >= 50 ? 'text-rose-300' : 'text-slate-400') + '">· -' + r.combo.st.ddp.toFixed(0) + '% · why, and the chance of it again</span>' : ''), BS.fold.fall ? bsFallHtml(r) : '', r.combo && r.combo.st && r.combo.st.ddp >= 50, null, true);
@@ -16556,6 +16611,7 @@
         h += bsFoldHtml('how', 'How it works', bsHowHtml(r), false);
       }
       host.innerHTML = h;
+      if (plOn()) plBestMove();
       if (done && document.getElementById('sigBestCurvePlot')) curveBind('sigBestCurve');
     }
 
@@ -21194,6 +21250,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.265', pr: 178, title: 'Laptop: Demo account, Estimator and Best settings like the redesign', pts: ['Demo account: settings as two row panels, numbers, balance chart, then side by side: other risk sizes | wins and streaks, what to improve | what changed the result', 'Estimator: a Range table (bad 10% / likely / good 10%) and the spread of the 1,000 runs, beside the numbers', 'Best settings: best mix up top with Use, every number next to yours, fair test, what the search may change, top 5 as a table. Same maths, nothing dropped'] },
       { v: '2026-12-11.264', pr: 177, title: 'Laptop: Signals and Dashboard laid out like the redesign', pts: ['On a laptop (1280px+) Signals has a filter summary and 6 key numbers on top, then each section as ruled tables: Overview, Alert log, Backtest report, Losing stretch, Breakdowns, Alert vs my trade, Market', 'Dashboard opens with balance, month, today, win rate, avg trade and goal, then equity and daily P&L', 'iPad and iPhone keep the older layout for now'] },
       { v: '2026-12-11.263', pr: 176, title: 'Section tabs never cut off', pts: ['On iPad and laptop the section tabs wrap to a second line when they don\'t fit, so Alert vs my trade and Market days show in full'] },
       { v: '2026-12-10.262', pr: 175, title: 'Dashboard and Auto trade desks', pts: ['Dashboard: daily P&L of the last 7 days, latest trades with Auto / Manual, the live bot\'s open positions', 'Auto trade: live bot first (status, open, realized, win rate, risk, kill switch meter, strategies live, activity), then the backtest'] },
@@ -21901,6 +21958,84 @@
     }
 
     // ---- Dashboard (laptop): balance, month, today, win rate, avg trade, goal; equity + daily P&L ----
+    // ---- v.265 laptop: Estimator range + spread, Best settings summary (read the engines' own results) ----
+    function plEstHtml(sel, cfg, mv, ret, m, sm) {
+      if (!sel || !sel.runs || !sel.runs.length) return '';
+      const runs = sel.runs, r = runs.map(p => p.R.e), dd = runs.map(p => p.R.dd), q = (a, p) => estQ(a, p);
+      const ends = mv ? runs.map(p => estMoney(cfg, p.M)) : null, s = sel.s;
+      const row = (l, a, b, c, f) => [l, f(a), f(b), f(c)];
+      const rows = [row('Net R', s.r10, s.r, s.r90, v => plRv(v)), row('Trades', s.n10, s.n, s.n90, v => Number(v).toLocaleString('en-US'))];
+      if (ends) {
+        rows.push(row('Money', q(ends, 0.1) - cfg.start, s.end - cfg.start, q(ends, 0.9) - cfg.start, v => '<span class="' + plTone(v) + '">' + sm(v) + '</span>'));
+        rows.push(row('Return', ret(q(ends, 0.1)), ret(s.end), ret(q(ends, 0.9)), v => '<span class="' + plTone(v) + '">' + plNum(v) + '%</span>'));
+      }
+      rows.push(row('Max fall', -q(dd, 0.9), -q(dd, 0.5), -q(dd, 0.1), v => '<span class="pl-neg">' + (Math.abs(v) < 0.005 ? '0.00' : plNum(v)) + '</span>'));
+      const range = plSec('Range', 'Bad = 1 run in 10 does worse', plTbl([['Outcome'], ['Bad 10%', 1], ['Likely', 1], ['Good 10%', 1]], rows, { id: 'plEstRange' }));
+      // Spread: how the runs' Net R fell, in up to 24 bars.
+      const lo = Math.min(...r), hi = Math.max(...r), nb = 24, w = (hi - lo) / nb || 1, bins = new Array(nb).fill(0);
+      r.forEach(v => { bins[Math.min(nb - 1, Math.floor((v - lo) / w))]++; });
+      const top = Math.max(...bins), L = sel.last;
+      const bars = bins.map((c, i) => { const mid = lo + (i + 0.5) * w; return '<i class="' + (mid < 0 ? 'neg' : '') + '" style="height:' + (c / top * 100).toFixed(1) + '%" title="' + plRR(lo + i * w) + ' to ' + plRR(lo + (i + 1) * w) + ': ' + c + ' runs"></i>'; }).join('');
+      const zero = lo < 0 && hi > 0 ? '<span style="left:' + ((0 - lo) / (hi - lo) * 100).toFixed(1) + '%">0</span>' : '';
+      const better = L ? Math.round(r.filter(v => v < L.R.e).length / r.length * 100) : null;
+      const spread = plSec('Spread of ' + runs.length.toLocaleString('en-US') + ' runs', 'Net R', '<div class="pl-box pl-hist" id="plEstHist"><div class="pl-hb">' + bars + '</div><div class="pl-hx"><span style="left:0">' + plRR(lo) + '</span>' + zero + '<span style="right:0">' + plRR(hi) + '</span></div></div>'
+        + '<p class="pl-foot">' + (L ? 'Last real ' + esc(sel.label) + ': <b>' + plRv(L.R.e) + 'R</b>, better than ' + better + '% of runs.' : 'The history in view is shorter than ' + esc(sel.label) + ', so there is no last real one to compare.') + '</p>');
+      return '<div class="pl-only pl-g pl-g2" id="plEst">' + range + spread + '</div>';
+    }
+    function plBest(r) {
+      const cb = r.combo, st = cb && cb.st, cur = r.cur, v = bsVerdict(r), rk = r.rnd, oos = r.oos;
+      if (!st || !st.n) return '';
+      const diff = cb.diff || [], nT = n => n + ' trade' + (n === 1 ? '' : 's');
+      const head = diff.length ? diff.map(x => esc(x.label) + ' ' + esc(bsShort(x))).join(' · ') : 'Your settings are already the best mix';
+      const fair = oos.test && oos.test.n ? ' Fair test, never seen by the search: <b>' + plRv(oos.test.avg) + 'R</b> a trade on the newest 40% (' + nT(oos.test.n) + ').' : '';
+      const luck = rk && rk.k ? ' Luck check: ' + rk.testPos + ' of ' + rk.k + ' random mixes win on the newest 40%.' : '';
+      let h = '<div class="pl-box pl-bcall ' + v.k + '" id="plBestCall"><div class="pl-l">Best mix · ' + (diff.length ? 'change ' + diff.length + ' setting' + (diff.length === 1 ? '' : 's') : 'no change') + ' <span class="pl-badge">' + esc(v.badge) + '</span></div>'
+        + '<h4>' + head + '</h4><p>' + plRv(st.avg) + 'R a trade on ' + nT(st.n) + ', ' + plRv(st.tot) + 'R total' + (cur && cur.n ? ' (yours ' + plNum(cur.avg) + 'R, ' + plNum(cur.tot) + 'R)' : '') + ' · ' + pct(st.win) + ' won.' + fair + luck + '</p>'
+        + '<p class="pl-vd ' + v.tone + '">' + esc(v.text) + '</p><div id="plBestMore" class="pl-bmore"></div>'
+        + '<div class="pl-bbtn">' + (diff.length ? '<button type="button" class="pl-btn ink" onclick="bsUse(\'combo.cfg\')">Use these settings</button>' : '') + '<button type="button" class="pl-btn" onclick="bsPick1(0)">Report on it</button></div></div>';
+      // Every number, next to your settings.
+      const by = (a, b, f, lowGood) => a == null || b == null || !isFinite(a) || !isFinite(b) ? '—' : (() => { const d = a - b; return '<span class="' + plTone(lowGood ? -d : d) + '">' + f(d) + '</span>'; })();
+      const nums = [
+        ['Trades', st.n, cur && cur.n, x => x, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 0, 1],
+        ['Win rate', st.win, cur && cur.win, x => pct(x), x => plNum(x, 1) + ' pts'],
+        ['Avg R a trade', st.avg, cur && cur.avg, x => plRv(x), x => plNum(x)],
+        ['Total R', st.tot, cur && cur.tot, x => plRv(x), x => plNum(x)],
+        ['Profit factor', st.pf >= 1e9 ? null : st.pf, cur && (cur.pf >= 1e9 ? null : cur.pf), x => x == null ? '∞' : pfFmt(x), x => plNum(x)],
+        ['Max drawdown', st.dd, cur && cur.dd, x => '<span class="pl-neg">−' + x.toFixed(2) + 'R</span>', x => plNum(-x) + 'R', 1],
+        ['Longest losing run', st.ls, cur && cur.ls, x => x, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 1],
+        ['Worst fall at your Demo risk', st.ddp, cur && cur.ddp, x => x == null ? '—' : '−' + x.toFixed(0) + '%', x => plNum(-x, 0) + ' pts', 1],
+        ['Months lost', st.mneg, cur && cur.mneg, x => x == null ? '—' : x + ' of ' + st.mn, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 1]
+      ].map(([l, a, b, f, g, low, plain]) => [l, a == null ? '—' : f(a), cur && cur.n && b != null ? f(b) : '—', cur && cur.n ? (plain ? (a === b ? '—' : g(a - b)) : by(a, b, g, low)) : '—']);
+      h += plSec('Every number, next to your settings', '', plTbl([['Measure'], ['Best mix', 1], ['Yours now', 1], ['Better by', 1]], nums, { id: 'plBestNums' }) + '<details class="pl-det"><summary>Every number the tab shows</summary><div id="plBestFull"></div></details>');
+      // Fair test & luck check | What the search may change.
+      const ft = [['Older 60% (searched)', cb.tr && cb.tr.n, cb.tr && cb.tr.avg, oos.curTrain && oos.curTrain.n ? oos.curTrain.avg : null],
+        ['Newest 40% (unseen)', cb.te && cb.te.n, cb.te && cb.te.avg, oos.curTest && oos.curTest.n ? oos.curTest.avg : null],
+        ['Best on older 60% only, read on newest', oos.test && oos.test.n, oos.test && oos.test.avg, null]].map(([l, n, a, y]) => [l, n || 0, n ? plRv(a) : '—', y == null ? '—' : plRv(y)]);
+      if (rk && rk.k) ft.push(['Random mixes winning on newest 40%', rk.k, Math.round(rk.testPos / rk.k * 100) + '%', '—']);
+      const fairBox = plSec('Fair test &amp; luck check', '<span class="' + v.tone + '">' + esc(v.badge) + '</span>', plTbl([['Part'], ['Trades', 1], ['Best mix', 1], ['Yours', 1]], ft, { id: 'plBestFair' }) + '<p class="pl-foot">R a trade. ' + esc(v.text) + '</p>');
+      const line = id => (cb.lines || []).find(x => x.id === id), inDiff = id => diff.some(x => x.id === id);
+      const ch = (r.dims || []).map(d => { const l = line(d.id); return [esc(d.label), esc(d.now), l ? (inDiff(d.id) ? '<b>' + esc(bsShort(l)) + '</b>' : 'same') : '—', d.locked ? '<span class="pl-mut">Stays</span>' : 'May change']; })
+        .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => [esc(x.label), esc(x.text), 'same', '<span class="pl-mut">Stays</span>']));
+      const chBox = plSec('What the search may change', 'Search options set what stays', plTbl([['Setting'], ['Now'], ['Best mix'], ['Rule', 1]], ch, { id: 'plBestCh' }));
+      h += '<div class="pl-g pl-g2">' + fairBox + chBox + '</div>';
+      // Top 5 different mixes.
+      const first = r.top && r.top[0];
+      const vs1 = t => t.lines.filter(x => { const y = first.lines.find(z => z.id === x.id); return !y || y.text !== x.text; });
+      const words = list => list.length ? list.map(x => '<span class="pl-mut">' + esc(x.label) + '</span> ' + esc(bsShort(x))).join(' · ') : 'same settings';
+      const top = (r.top || []).slice(0, 5).map((t, i) => { const s = t.st || {}; return { attr: 'data-pltop="' + i + '"', cls: i === (BS.pick || 0) ? 'on' : '', cells: [i + 1,
+        i ? '<span class="pl-mut">vs #1:</span> ' + words(vs1(t)) : (t.diff.length ? words(t.diff) : 'the settings you have'), s.n || 0, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', t.tr && t.tr.n ? plRv(t.tr.avg) : '—', t.te && t.te.n ? plRv(t.te.avg) : '—',
+        s.ddp != null ? '−' + s.ddp.toFixed(0) + '%' : '—', s.n ? '<b>' + plRv(s.tot) + '</b>' : '—',
+        '<span class="pl-acts"><button type="button" class="pl-btn" onclick="bsPick1(' + i + ')">Report</button>' + (t.diff.length ? '<button type="button" class="pl-btn' + (i ? '' : ' ink') + '" onclick="bsUseTop(' + i + ')">Use</button>' : '') + '</span>'] }; });
+      h += plSec('Top ' + top.length + ' different mixes', 'Avg / Older / Newest: R a trade · close mixes under "Top ' + (r.top || []).length + '" below', plTbl([['#'], ['Settings'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Older', 1], ['Newest', 1], ['Fall', 1], ['Net R', 1], ['', 1]], top, { id: 'plBestTop' }));
+      return '<div class="pl-only" id="plBest">' + h + '</div>';
+    }
+    // The answer's own lines (kept settings, close mixes, your Period, every number) move into the summary.
+    function plBestMove() {
+      const to = document.getElementById('plBestMore'), full = document.getElementById('plBestFull');
+      if (!to) return;
+      ['sigBestPer', 'sigBestKept', 'sigBestClose'].forEach(id => { const el = document.getElementById(id); if (el) to.appendChild(el); });
+      const f = document.getElementById('sigBestFull'); if (f && full) full.appendChild(f);
+    }
     function plDash(all, s, cur) {
       const view = document.getElementById('view-dashboard'); if (!view) return;
       let host = document.getElementById('plDash');
