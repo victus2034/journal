@@ -8634,6 +8634,99 @@ async function weekdayRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push(e); });
 }
 
+// v.278: Score only on zone alerts; trendline alerts get Grade A / B / C (row + Break down by).
+async function gradeRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100)); try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    const r = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      const real = mktBiasOn, kinds = ['bull', 'bear', 'side']; let i = 0; const memo = {};
+      try {
+        // the points, by hand
+        mktBiasOn = () => 'bull';
+        const tl = (o) => Object.assign({ kind: 'trendline', key: 'tl|BTCUSD|1d|1|1|2', market: 'CRYPTO', date: '2026-12-01', time: '10:00', side: 'long', entry: 100, stop: 97 }, o);
+        eq(sigGradeOf(tl({ key: 'tl|BTCUSD|1d|1|1|2|br' })), 'A', 'break +1, 3% stop +1, with BTC +1 = 3');
+        eq(sigGradeOf(tl({})), 'B', 'touch -1, 3% stop +1, with BTC +1 = 1');
+        eq(sigGradeOf(tl({ side: 'short', stop: 100.5 })), 'C', 'touch -1, 0.5% stop -1, against BTC -1 = -3');
+        eq(sigGradeOf(tl({ key: 'tl|BTCUSD|1d|1|1|2|br', side: 'short', stop: 101.5 })), 'B', 'break +1, 1.5% stop 0, against BTC -1 = 0');
+        eq(sigGradeOf(tl({ market: 'NSE', stop: 98.5 })), 'C', 'NSE touch, 1.5% stop, no BTC = -1');
+        eq(sigGradeOf(tl({ market: 'NSE', key: 'tl|X|1d|1|1|2|br', stop: 98.5 })), 'B', 'NSE break, 1.5% stop = 1');
+        eq(sigGradeOf(tl({ key: 'tl|BTCUSD|1d|1|1|2|br', stop: 99.5 })), 'B', 'break +1, 0.5% stop -1, with BTC +1 = 1');
+        eq(sigGradeOf({ kind: 'fib', entry: 100, stop: 97 }), '', 'fibs have no grade');
+        // a what-if SL copy keeps the alert's own grade
+        const base = tl({ key: 'tl|BTCUSD|1d|1|1|2|br' });
+        eq(sigGradeOf(Object.assign({}, base, { stop: 99.9, slFrom: base })), 'A', 'SL what-if copy grades the alert');
+        // the view: counts add up, filter keeps only the picks
+        mktBiasOn = (date, time) => kinds[(memo[date + time] ??= i++) % 3];
+        Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTlType: '', sigTgt: '', sigDow: '', sigGrade: '', sigSec: 'report', sigBtDim: 'score' });
+        switchTab('signals'); renderSignalsTable();
+        state.ui.sigGrade = 'C,junk,A,A'; eq(sigGradeKey(), 'A,C', 'order, junk, repeat');
+        state.ui.sigGrade = 'A,B,C'; eq(sigGradeKey(), '', 'all three = every grade');
+        const n = k => { state.ui.sigGrade = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+        const all = n(''), per = SIG_GRADES.map(n);
+        if (!all) bad.push('no alerts in the fixture view');
+        eq(per.reduce((a, b) => a + b, 0), all, 'A + B + C = all');
+        if (per.filter(x => x > 0).length < 2) bad.push('fixture spreads over one grade only: ' + per);
+        n('A,C'); if (!sigView.pairs.every(pr => ['A', 'C'].indexOf(sigGradeOf(pr.signal)) !== -1)) bad.push('a B left in A + C');
+        eq(sigView.pairs.length, per[0] + per[2], 'A + C = each added');
+        const btn = k => document.querySelector('#sigGradeBar button[data-grade="' + k + '"]');
+        n('');
+        SIG_GRADES.forEach((k, j) => { const t = (btn(k) || {}).innerText || ''; if (t !== k + ' ' + per[j]) bad.push('button ' + k + ' reads ' + t); });
+        setSigGrade('A'); eq(sigGradeKey(), 'A', 'tap A');
+        if (!/Grade A/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line: ' + document.getElementById('sigWhichSum').innerText);
+        if (!document.querySelector('#view-signals .sig-row[data-k="grade"]').classList.contains('chg')) bad.push('row dot');
+        eq(inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length), sigView.pairs.length, 'Best settings sees the Grade filter');
+        eq(slotSnap('trendline').sigGrade, 'A', 'saved slot keeps the grade');
+        eq(slotSnap('fib').sigGrade, undefined, 'a fib slot leaves Grade out');
+        const sp = botSpecOf('trendline', { sigGrade: 'A', sigTgt: '2R' }, 'cabcde', 'x');
+        if (sp.bot || !sp.why.some(w => /Grade/.test(w))) bad.push('bot spec should refuse Grade: ' + JSON.stringify(sp.why));
+        const sp2 = botSpecOf('trendline', { sigDow: 'mon', sigTgt: '2R' }, 'cabcde', 'x');
+        if (sp2.bot || !sp2.why.some(w => /Weekday/.test(w))) bad.push('bot spec should refuse Weekday: ' + JSON.stringify(sp2.why));
+        resetSigWhich(); eq(sigGradeKey(), '', 'Reset clears it');
+        // Break down by: Grade, no Score on trendlines; neither on fibs; Score on zones
+        const host = () => document.getElementById('pl_report');
+        const has = k => !!(host() && host().querySelector('[data-bt="' + k + '"]'));
+        state.ui.sigBtDim = 'score'; renderSignalsTable();
+        if (has('score') || !has('grade')) bad.push('trendline Break down by: score ' + has('score') + ' grade ' + has('grade'));
+        eq(btDim().k, 'channel', 'a Score pick falls back to Channel on trendlines');
+        setSigBtDim('grade');
+        const txt = host() ? host().innerText : '';
+        if (!/Grade A/.test(txt) || /No grade/.test(txt)) bad.push('grade table rows: ' + txt.slice(0, 80));
+        state.ui.sigKind = 'fib'; renderSignalsTable();
+        if (has('score') || has('grade')) bad.push('fib Break down by: score ' + has('score') + ' grade ' + has('grade'));
+        if (!document.getElementById('sigGradeWrap').classList.contains('hidden')) bad.push('Grade row shows on fibs');
+        eq(btDims().some(d => d.k === 'score'), false, 'fib dims have no score');
+        state.ui.sigKind = 'zone';
+        eq(btDims().some(d => d.k === 'score') && !btDims().some(d => d.k === 'grade'), true, 'zone dims: score, no grade');
+        state.ui.sigKind = 'trendline'; state.ui.sigBtDim = ''; save();
+      } finally { mktBiasOn = real; }
+      return bad;
+    });
+    check(!r.length, 'grade: ' + r.join(' | '));
+  } catch (e) { errs.push('gradeRun threw: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Grade A / B / C on trendline alerts, Score only on zones');
+  errs.forEach(e => { console.log('     ' + e); failures.push(e); });
+}
+
 async function multiPickRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -10791,6 +10884,7 @@ await nseSinceRun(data);
 await fallRun();
 await multiPickRun();
 await weekdayRun();
+await gradeRun();
 await bestSettingsRun();
 await autoTradeRun();
 await proLapRun();

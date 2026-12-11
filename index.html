@@ -1365,6 +1365,7 @@
           <div id="sigLvlOnWrap" class="sig-row" data-k="lvlon"><span class="sig-lab">Levels on</span><div class="sig-ctl"><div id="sigLvlOnBar"></div></div></div>
           <div id="sigLvlWrap" class="sig-row" data-k="lvl"><span class="sig-lab">Level</span><div class="sig-ctl"><div id="sigLvlBar"></div></div></div>
           <div id="sigTlWrap" class="sig-row" data-k="tl"><span class="sig-lab">Type</span><div class="sig-ctl"><div id="sigTlBar"></div></div></div>
+          <div id="sigGradeWrap" class="sig-row" data-k="grade"><span class="sig-lab">Grade</span><div class="sig-ctl"><div id="sigGradeBar"></div></div></div>
           <div class="sig-row" data-k="btc"><span class="sig-lab">BTC day</span><div class="sig-ctl"><div id="sigMktBar"></div></div></div>
           <div class="sig-row" data-k="btcmv"><span class="sig-lab">BTC move</span><div class="sig-ctl"><div id="sigMvBar"></div></div></div>
           <div class="sig-row" data-k="dow"><span class="sig-lab">Weekday</span><div class="sig-ctl"><div id="sigDowBar"></div></div></div>
@@ -4897,6 +4898,9 @@
       const dowK = sigDowKey(), dowN0 = pairs.length;
       renderSigDowBar(sigDowCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
       if (dowK) { pairs = pairs.filter(pr => sigDowPass(pr.signal, dowK)); preCoin = preCoin.filter(pr => sigDowPass(pr.signal, dowK)); }
+      const grK = sigGradeKey(), grN0 = pairs.length;
+      renderSigGradeBar(kind, sigGradeCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
+      if (grK) { pairs = pairs.filter(pr => sigGradePass(pr.signal, grK)); preCoin = preCoin.filter(pr => sigGradePass(pr.signal, grK)); }
       renderSigCapBar(); renderSigOneBar();
       if (sigLimitOn()) { pairs = sigCapPairs(pairs); preCoin = sigCapPairs(preCoin); }
 
@@ -4926,7 +4930,7 @@
       sigView.empty = sigView.pairs.length ? null : sigEmptyWhy({ kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
         range, lastDate: chanPairs.reduce((m, pr) => pr.signal.date > m && (!range.from || pr.signal.date < range.from) ? pr.signal.date : m, ""),
         asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move,
-        nf: niftyHere ? niftyFilter() : "", nfCnt, dow: dowK, dowN0 });
+        nf: niftyHere ? niftyFilter() : "", nfCnt, dow: dowK, dowN0, grade: grK, gradeN0: grN0 });
       sigView.preCoin = coinKeep ? (skipTiny ? preCoin.filter(pr => !isTiny(pr)) : preCoin) : sigView.pairs;
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
@@ -12195,6 +12199,46 @@
       mk('Mon – Fri', 'wk', cur === 'mon,tue,wed,thu,fri', () => setSigDow('mon,tue,wed,thu,fri', 1));
       mk('Sat – Sun', 'we', cur === 'sat,sun', () => setSigDow('sat,sun', 1));
     }
+    // Grade (lakky, 2026-12-11: "it does not make any sense of score ... any scoring way to mark"): Score only exists on zone
+    // alerts, so trendline alerts get an A / B / C mark instead, from what was known when the alert fired: a break +1 / a
+    // touch -1, the alert's own stop under 1% -1 / 2% or wider +1, a crypto alert with BTC's trend +1 / against it -1 (the
+    // BTC day row's trend, mktBiasOn). A = 2 or more, B = 0 or 1, C = below 0. Replayed on the scanner's rebuilt history
+    // (Jan 2025 - 7 Dec 2026, 56,665 graded trendline alerts, journal pricing, fees in): A > B > C in the older 60% and the
+    // newest 40% of every cell - crypto 4H +0.07 / -0.15 / -0.32R a trade, crypto 1D+ +0.14 / -0.26 / -0.49R, NSE 4H
+    // -0.02 / -0.12 / -0.37R, NSE 1D+ -0.02 / -0.14 / -0.39R. The coin's own past record was tested and left out (it added
+    // noise). Fibs get no grade: their best mark still lost, and the order broke in the newest part.
+    const SIG_GRADES = ["A", "B", "C"];
+    // The alert itself, under any SL / early-entry what-if copy: the grade is the alert's, not the rule's.
+    function sigGradeBase(sig) { let s = sig; for (let i = 0; i < 5 && s && (s.slFrom || s.eeFrom); i++) s = s.slFrom || s.eeFrom; return s || sig; }
+    function sigGradePts(sig) {
+      const g = sigGradeBase(sig), sp = slPct(g);
+      let p = sigIsBreak(g) ? 1 : -1;
+      if (sp != null) p += sp < 1 ? -1 : sp >= 2 ? 1 : 0;
+      if (!isNseSig(g)) { const r = mktDayRel(mktBiasOn(g.date, g.time), g.side === "short" ? "short" : "long"); p += r === "wtr" ? 1 : r === "atr" ? -1 : 0; }
+      return p;
+    }
+    function sigGradeOf(sig) { if (!sig || sig.kind !== "trendline") return ""; const p = sigGradePts(sig); return p >= 2 ? "A" : p >= 0 ? "B" : "C"; }
+    function sigGradeKey() { if (sigKind() !== "trendline") return ""; const a = selOf(state.ui.sigGrade, SIG_GRADES); return a.length === 3 ? "" : a.join(","); }
+    function sigGradePass(sig, k) { return !k || hasSel(k, sigGradeOf(sig)); }
+    function sigGradeLabel(k) { return "Grade " + selOf(k, SIG_GRADES).join(" + "); }
+    function setSigGrade(k) { state.ui.sigGrade = !k ? "" : toggleSel(sigGradeKey(), k, SIG_GRADES); if (selOf(state.ui.sigGrade, SIG_GRADES).length === 3) state.ui.sigGrade = ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    function sigGradeCounts(pairs) { const c = { all: pairs.length }; pairs.forEach(pr => { const k = sigGradeOf(pr.signal); if (k) c[k] = (c[k] || 0) + 1; }); return c; }
+    function renderSigGradeBar(kind, cnt) {
+      const wrap = document.getElementById('sigGradeWrap'), bar = document.getElementById('sigGradeBar');
+      if (!wrap || !bar) return;
+      wrap.classList.toggle('hidden', kind !== 'trendline');
+      const cur = sigGradeKey();
+      bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
+      bar.title = "A mark per alert from what was known when it fired: break +1 / touch -1, stop under 1% -1 / 2%+ +1, crypto with BTC's trend +1 / against -1. A = 2+, B = 0-1, C = below 0. Past alerts: A did best and C worst in both the older and newer parts.";
+      bar.innerHTML = '';
+      const mk = (label, k, act, n) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.grade = k;
+        b.className = 'px-2 py-1 rounded-md font-semibold ' + (act ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.innerText = label + (n != null ? ' ' + n : ''); b.onclick = () => setSigGrade(k); bar.appendChild(b);
+      };
+      mk('All', '', !cur, cnt ? cnt.all : null);
+      SIG_GRADES.forEach(g => mk(g, g, hasSel(cur, g), cnt ? cnt[g] || 0 : null));
+    }
     function sigDowCounts(pairs) { const c = { all: pairs.length }; pairs.forEach(pr => { const k = sigDowOf(pr.signal); if (k) c[k] = (c[k] || 0) + 1; }); return c; }
     function sigTlLine(sig) {
       const l = parseInt(String(sig.key || "").split("|")[3], 10);
@@ -12662,17 +12706,17 @@
     }
     function toggleSigRows() { state.ui.sigAllRows = !sigRowsAll(); save(); paintSigMore(); }
     function resetSigWhich() {
-      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "" });
+      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "" });
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
     // Which rows are set away from their default (a dot on the label). Period is left out: any
     // period is a normal pick.
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), dow: !!sigDowKey(),
+      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), dow: !!sigDowKey(), grade: !!sigGradeKey(),
         tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
     }
-    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "btc", "btcmv", "dow", "nifty", "cap", "one"];
+    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "nifty", "cap", "one"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
     function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
@@ -12695,6 +12739,7 @@
         if (coinSet) bits.push(coinSetTxt(coinSet, cm.label));
         if (sigLvl()) bits.push(sigLvl());
         if (sigTlKey()) bits.push(sigTlLabel(sigTlKey()));
+        if (sigGradeKey()) bits.push(sigGradeLabel(sigGradeKey()));
         if (btcHere !== false && mktFilter()) bits.push(mktDaysTxt());
         if (btcHere !== false && mvFilter()) bits.push(mvHint());
         if (niftyHere && niftyFilter()) bits.push(niftyDaysTxt());
@@ -13168,7 +13213,9 @@
       { k: "symbol", label: "Symbol", fn: g => g.symbol || "?" },
       { k: "side", label: "Long / short", fn: g => g.side === "short" ? "Short" : "Long" },
       { k: "stop", label: "Stop width", fn: slBand, order: SL_BANDS.map(b => b.label).concat(["Not recorded"]) },
-      { k: "score", label: "Score", fn: scoreBand, order: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(v => "Score " + v).concat(["No score"]) },
+      // Score is a zone alert's own; trendline alerts have the Grade instead (fibs neither).
+      { k: "score", label: "Score", kinds: ["zone"], fn: scoreBand, order: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(v => "Score " + v).concat(["No score"]) },
+      { k: "grade", label: "Grade", kinds: ["trendline"], fn: g => { const x = sigGradeOf(g); return x ? "Grade " + x : "No grade"; }, order: ["Grade A", "Grade B", "Grade C", "No grade"] },
       { k: "hour", label: "Hour (IST)", fn: g => { const m = toMin(g.time); return m == null ? "No time" : String(Math.floor(m / 60)).padStart(2, "0") + ":00"; }, sortKey: true },
       { k: "weekday", label: "Weekday", fn: g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : "?"; }, order: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] },
       { k: "week", label: "Week", fn: g => btWeekOf(g.date), sortKey: -1 },
@@ -13178,6 +13225,9 @@
       { k: "btctr", label: "BTC day trend", fn: g => { if (isNseSig(g)) return BTC_NSE; const b = mktBiasOn(g.date, g.time), r = mktDayRel(b, g.side === "short" ? "short" : "long"); return !b ? "No BTC data" : r ? MKT_REL_LABEL[r] : "Sideways day"; }, order: ["With trend", "Against trend", "Sideways day", "No BTC data", BTC_NSE] },
       { k: "btcmv", label: "BTC move", fn: g => { if (isNseSig(g)) return BTC_NSE; const r = mvOfSig(g); return r ? MV_LABEL[r] : "No BTC data"; }, order: ["With BTC", "Against BTC", "BTC flat", "No BTC data", BTC_NSE] }
     ];
+    // The Break down by options this tab has, and the one picked (the first when the pick is not one of them).
+    function btDims() { const k = sigKind(); return BT_DIMS.filter(d => !d.kinds || d.kinds.indexOf(k) !== -1); }
+    function btDim() { const ds = btDims(); return ds.find(d => d.k === state.ui.sigBtDim) || ds[0]; }
     // The numbers for a run of results, given in the order they happened.
     function sigRunStats(rs) {
       const n = rs.length, wins = rs.filter(r => r > 0), losses = rs.filter(r => r < 0);
@@ -13515,7 +13565,7 @@
       }
 
       // Breakdown table: pick a dimension, sort by any column.
-      const dim = BT_DIMS.find(d => d.k === state.ui.sigBtDim) || BT_DIMS[0];
+      const dim = btDim();
       const groups = {};
       pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [], lr: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
       graded.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; g.rs.push(x.o.r); g.lr.push({ d: x.pr.signal.date, r: x.o.r }); });
@@ -13530,7 +13580,7 @@
       else if (dim.sortKey) rows.sort((a, b) => a.key.localeCompare(b.key) * dim.sortKey);
       else rows.sort((a, b) => (b.tot ?? -1e9) - (a.tot ?? -1e9));
       const LIMIT = 25, shownRows = btShowAll ? rows : rows.slice(0, LIMIT);
-      const dimBar = '<div class="flex flex-wrap items-center gap-1.5 mb-2"><span class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mr-1">Break down by</span>' + BT_DIMS.map(d => '<button type="button" onclick="setSigBtDim(\'' + d.k + '\')" class="px-2 py-0.5 rounded text-[11px] ' + (d.k === dim.k ? 'chip-on' : 'bg-terminal-surface border border-terminal-border text-slate-300 hover:border-amber-500') + '">' + esc(d.label) + '</button>').join('') + '</div>';
+      const dimBar = '<div class="flex flex-wrap items-center gap-1.5 mb-2"><span class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mr-1">Break down by</span>' + btDims().map(d => '<button type="button" onclick="setSigBtDim(\'' + d.k + '\')" class="px-2 py-0.5 rounded text-[11px] ' + (d.k === dim.k ? 'chip-on' : 'bg-terminal-surface border border-terminal-border text-slate-300 hover:border-amber-500') + '">' + esc(d.label) + '</button>').join('') + '</div>';
       const th = c => '<th class="py-1.5 pr-3 cursor-pointer hover:text-amber-300 whitespace-nowrap' + (c[0] === 'key' ? '' : ' text-right') + '" onclick="setSigBtSort(\'' + c[0] + '\')" title="Sort by ' + esc(c[1]) + '">' + esc(c[1]) + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
       const td = (v, c) => '<td class="pr-3 text-right whitespace-nowrap ' + (c || '') + '">' + v + '</td>';
       const table = '<div>' + dimBar + '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr>' + COLS.map(th).join('') + '</tr></thead><tbody>'
@@ -14891,6 +14941,7 @@
         const why = st.blocks[cm.k] || (cm.venue ? cm.label + ' lists none of these ' + al + 'alerts' : 'none of these ' + al + 'alerts are on ' + coinSetTxt(st.coinSet, cm.label));
         return { why: 'coins', msg: 'No alerts left: ' + why + '. ' + st.assetN + ' ' + al + 'alert' + (st.assetN === 1 ? '' : 's') + ' before Coins.', fix: btn('Coins: All (' + st.assetN + ')', "setSigCoins('')") + (st.asset ? ' ' + btn('Assets: Both', "setSigAsset('')") : '') };
       }
+      if (!st.dayN && st.grade && st.gradeN0) return { why: 'grade', msg: 'No ' + sigGradeLabel(st.grade) + ' alerts here (' + st.gradeN0 + ' with another grade).', fix: btn('All grades (' + st.gradeN0 + ')', "setSigGrade('')") };
       // The Weekday row emptied it.
       if (!st.dayN && st.dow && st.dowN0) return { why: 'weekday', msg: 'No alerts here on ' + sigDowLabel(st.dow) + ' (' + st.dowN0 + ' on other days).', fix: btn('All days (' + st.dowN0 + ')', "setSigDow('')") };
       // With no BTC days on the device (loading, or Delta could not be reached) no alert can match: say so.
@@ -15198,14 +15249,14 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey() }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey() }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -15241,6 +15292,7 @@
       if (niftyFilter() && all.some(pr => isNseSig(pr.signal)) && !cryptoHere && mkt !== "crypto") pairs = pairs.filter(pr => niftyPassSig(pr.signal));
       if (state.ui.bsPhase) pairs = pairs.filter(pr => bsPhaseOf(pr.signal) === state.ui.bsPhase);
       { const dk = sigDowKey(); if (dk) pairs = pairs.filter(pr => sigDowPass(pr.signal, dk)); }
+      { const gk = sigGradeKey(); if (gk) pairs = pairs.filter(pr => sigGradePass(pr.signal, gk)); }
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
@@ -15258,7 +15310,7 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
@@ -17780,6 +17832,8 @@
       b.mv = String(cfg.mvFilter || "").split(",").filter(x => ["with", "against", "flat"].indexOf(x) !== -1);
       const cap = Number.isInteger(cfg.sigCap) && cfg.sigCap >= 1 && cfg.sigCap <= 10 ? cfg.sigCap : 0;
       b.cap = cap; b.capWin = ["1h", "4h", "1d"].indexOf(cfg.sigCapWin) !== -1 ? cfg.sigCapWin : "1d";
+      if (cfg.sigGrade) why.push("the Grade filter has no live version");
+      if (cfg.sigDow) why.push("the Weekday filter has no live version");
       const t = /^(\d+(?:\.\d+)?)R$/.exec(String(cfg.sigTgt || ""));
       if (!t) why.push(cfg.sigTgt ? "Exit at " + cfg.sigTgt + ": the bot exits in R only" : "Scanner exits: pick an Exit at in R");
       else b.target = +t[1];
@@ -18416,9 +18470,9 @@
     // sync (journal.json "sigSlots"), each slot's newer save winning, so the iPad and the iPhone share them.
     const SLOT_N = 3, SLOT_KINDS = ["fib", "trendline"];
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
-      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow"];
+      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
-    const SLOT_SKIP = { fib: ["sigTlType"], trendline: ["sigLvlOff", "sigLvl"] };
+    const SLOT_SKIP = { fib: ["sigTlType", "sigGrade"], trendline: ["sigLvlOff", "sigLvl"] };
     // The settings now, read the way the tab reads them.
     function slotSnap(kind) {
       const b = bsSnap(), p = sigPeriod(), o = {};
@@ -18432,7 +18486,7 @@
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
     const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
       sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s",
-      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s" };
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s" };
     function slotValOk(k, v) {
       const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
       if (t === "s") return typeof v === "string" && v.length <= 120;
@@ -21564,6 +21618,7 @@
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
       { v: '2026-12-11.279', pr: 188, title: 'Auto trade: BTC move and Max trades go live', pts: ['An added strategy\'s BTC move filter and Max trades now go to the live bot too (One trade per coin is already the bot\'s rule)', 'Strategies added as Backtest only for these update on their own: press Save in Settings → Auto trade'] },
+      { v: '2026-12-11.278', pr: 187, title: 'Grade A / B / C for trendline alerts', pts: ['Score is gone from Break down by on Fib and Trendline (only zone alerts have one)', 'Trendline alerts get a Grade from break vs touch, stop width and BTC trend: A did best and C worst in both older and newer alerts', 'New Grade row in Which alerts and Grade in Break down by'] },
       { v: '2026-12-11.277', pr: 186, title: 'Weekday row moves to the right panel', pts: ['The Weekday filter now sits in How each trade is played, under One trade per coin'] },
       { v: '2026-12-11.276', pr: 179, title: 'Auto trade: add and remove strategies', pts: ['Auto trade tab: + Add strategy from a saved slot (Fib or Trendline Saved 1/2/3); Remove on every strategy, Add back for the bot\'s own', 'Save in Settings → Auto trade sends it: the live bot trades added ones with their own SL, entry and exits (1D crypto only); a slot with a setting the bot cannot do is backtest only and says why'] },
       { v: '2026-12-11.275', pr: 185, title: 'Weekday filter + two new reports', pts: ['Which alerts → Weekday: pick the days (Mon-Sun, or Mon – Fri / Sat – Sun) and every number counts only alerts on those days', 'Backtest report → Month × weekday: each month of the Period by each weekday (Net R, Avg R, Win % or Trades)', 'Backtest report → Type × BTC trend: how each type did on Bullish, Bearish and Sideways BTC days (✅ works / ❌ loses), and by month'] },
@@ -21950,6 +22005,7 @@
       if (px) out.push(['Partial', px.label, true]);
       if (btcHere !== false) out.push(['BTC', mktFilter() ? mktDaysTxt() : 'Any', chg.btc]);
       if (btcHere !== false && mvFilter()) out.push(['BTC move', mvHint(), true]);
+      if (sigGradeKey()) out.push(['Grade', selOf(sigGradeKey(), SIG_GRADES).join(' + '), true]);
       if (sigDowKey()) out.push(['Weekday', sigDowLabel(sigDowKey()), true]);
       if (sigCapN()) out.push(['Max', sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word, true]);
       if (sigOneOn()) out.push(['One per coin', 'On', true]);
@@ -22179,7 +22235,7 @@
       const cutT = plSec('What to cut', 'Groups of ' + minN + '+ alerts that lost · skipping them', plTbl([['Skip'], ['Alerts', 1], ['Their R', 1], ['Total left', 1], ['Avg left', 1], ['Max DD left', 1]],
         [cutRow('Nothing (now)', new Set(), null, null)].concat(top.map(c => cutRow(esc(c.l), c.set, c.n, c.tot))).concat(nT > 1 ? [cutRow('<b>Top ' + nT + ' together</b>', all, all.size, sum([...all].map(x => x.o.r)), 'pl-tot')] : []), {}));
       // Break down by (every old dimension, sortable)
-      const dim = BT_DIMS.find(d => d.k === state.ui.sigBtDim) || BT_DIMS[0];
+      const dim = btDim();
       const groups = {};
       pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
       graded.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; if (g) g.rs.push(x.o.r); });
@@ -22194,7 +22250,7 @@
       const bdT = plTbl(COLS.map(c => [c[1] + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : ''), c[0] !== 'key', 'onclick="setSigBtSort(\'' + c[0] + '\')" style="cursor:pointer" title="Sort"']),
         shown.map(r => [esc(dim.show ? dim.show(r.key) : r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
         + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
-      const bd = plSec('Break down by', '<div class="pl-seg sm">' + BT_DIMS.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
+      const bd = plSec('Break down by', '<div class="pl-seg sm">' + btDims().map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
       const mw = plMonthDow(graded), tt = plTypeTrend(graded);
       // Kept from the older report: how sure, and Top coins vs all.
       let sure = '', cmp = '';
