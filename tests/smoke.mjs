@@ -8048,6 +8048,43 @@ async function autoTradeRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
     const re = await page.evaluate(() => { switchTab('signals'); setSigKind('fib'); return { fib2: slotsOf('fib')[1] && slotsOf('fib')[1].cfg.sigTgt, tl1: !!slotsOf('trendline')[0], picked: slotPicked('fib'), bar: document.querySelectorAll('#sigSlotSeg [data-slot]').length }; });
     check(re.fib2 === '1R' && re.tl1 && re.picked === 1 && re.bar === 3, 'slots after a reload: ' + JSON.stringify(re));
+    // Add a strategy from a saved slot, remove one, add a built-in back (lakky, 2026-12-11): changes in the bot draft.
+    const ad = await page.evaluate(() => {
+      const out = {};
+      delete state.ui.botDraft; botSetMemo = null; setSigKind('auto'); botAddOpen = true; renderSignalsTable();
+      out.list = [...document.querySelectorAll('#botAddList [data-botadd]')].map(b => b.dataset.botadd).join(',');
+      document.querySelector('#botAddList [data-botadd="fib2"]').click();
+      const x = botStratList()[0];
+      out.id = x && x.id; out.name = x && x.name; out.cfg = x && x.cfg.sigTgt; out.bot = x && x.bot; out.why = x && x.why;
+      out.draft = botDraftOn() && botWanted(true).set.custom.length === 1 && !botWanted(false).set.custom;
+      out.card = !!document.querySelector('#botSetups [data-botset="' + out.id + '"]') && !document.getElementById('botAddList') && !!document.getElementById('botDraftNote');
+      out.inSet = botLast.sets.some(y => y.s.k === out.id && y.s.custom);
+      // removing a built-in asks once, then turns it off in the draft: it leaves the tab and the account; Add back turns it on
+      const rem = () => document.querySelector('#botSetups [data-botrem="fib"]');
+      rem().click(); out.ask = rem().textContent === 'Sure? Remove' && botLast.sets.some(y => y.s.k === 'fib');
+      rem().click(); out.gone = !document.querySelector('#botSetups [data-botset="fib"]') && !botLast.sim.taken.some(it => it.s === 'fib') && !!document.querySelector('[data-botback="fib"]') && botWanted(true).cfg.fib === false;
+      document.querySelector('[data-botback="fib"]').click(); out.back = !!document.querySelector('#botSetups [data-botset="fib"]') && botWanted(true).cfg.fib === true;
+      // what the bot gets: a slot it can trade, and ones it cannot
+      const sp = botSpecOf('trendline', { sigTgt: '2R', sigSl: { mode: 'near', gap: 1 }, sigEarly: 0.1, sigStop: { mode: 'shift', shAt: 1, shTo: 0.25 }, sigTrail: { on: true, step: 0.5, gap: 0.5 }, sigTlType: 'rsbr,br', mktFilter: 'wtr', mktTf: '1d', sigCoins: 'picks', sigCoinPicks: ['BTC', 'ETH'] }, 'cabcdef', 'T');
+      out.spec = !!sp.bot && sp.bot.target === 2 && sp.bot.sl === 'near' && sp.bot.slGap === 1 && sp.bot.early === 0.1 && sp.bot.shAt === 1 && sp.bot.shTo === 0.25 && sp.bot.step === 0.5 && sp.bot.tl.join() === 'rsbr,br' && sp.bot.btc.join() === 'wtr' && sp.bot.btcTf === '1d' && sp.bot.coins.join() === 'BTC,ETH';
+      const no = [{ sigTgt: '2%' }, { sigTgt: '' }, { sigTgt: '1R', sigPart: { q: 50, at: 1 } }, { sigTgt: '1R', mvFilter: 'up' }, { sigTgt: '1R', sigSl: { mode: 'next' } }].map(c => botSpecOf('fib', c, 'cabcdef', 'F'));
+      out.specNo = no.every(r => !r.bot && r.why.length);
+      out.err = [botSetErr('custom', [{ id: 'x' }]), botSetErr('custom', new Array(7).fill(0)), botSetErr('custom', [])].map(e => e ? 1 : 0).join('');
+      out.ai = botSetups().S.filter(y => y.on && !y.gone && !y.custom).length === 3;
+      return out;
+    });
+    await settle();
+    // The added strategy = the Fib tab with its slot's settings, trade by trade.
+    const adWant = await page.evaluate(id => Object.fromEntries(botLast.sets.find(x => x.s.k === id).items.filter(i => i.o).map(i => [i.key, i.o.r])), ad.id);
+    await page.evaluate(id => botOpenIn(id), ad.id);
+    await settle();
+    const adGot = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => ({ kind: sigKind(), tgt: state.ui.sigTgt, rows: Object.fromEntries(sigView.pairs.map(pr => { const o = outcomeOf(pr); return [String(pr.signal.key || pr.signal.id), o ? o.r : null]; })) }))));
+    const adKeys = Object.keys(adWant), adDiff = adKeys.filter(x => adGot.rows[x] == null || Math.abs(adGot.rows[x] - adWant[x]) > 1e-9);
+    const adBad = Object.entries(ad).filter(([k, v]) => !['list', 'id', 'name', 'cfg', 'bot', 'why', 'err'].includes(k) && v !== true).map(([k]) => k);
+    check(!adBad.length && ad.list === 'fib2,trendline1' && ad.name === 'Fib slot 2' && ad.cfg === '1R' && ad.err === '110'
+      && adGot.kind === 'fib' && adGot.tgt === '1R' && adKeys.length > 0 && !adDiff.length, 'add / remove strategies: ' + adBad.join(', ') + ' ' + JSON.stringify(ad) + ' diff ' + adDiff.length + '/' + adKeys.length);
+    const adRem = await page.evaluate(id => { setSigKind('auto'); botStratRemove(id); botStratRemove(id); const r = !botLast.sets.some(x => x.s.k === id) && !document.querySelector('[data-botback="' + id + '"]') && !botStratList().length; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable(); return r; }, ad.id);
+    check(adRem, 'an added strategy is removed for good');
     // A slot synced from another device with values of the wrong shape: picking it must not break the tab, and a
     // device that already took such a value (before v.228) gets the tab back after a reload (weekly audit 2026-12-06).
     const junk = await page.evaluate(() => {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.264">
+  <meta name="app-version" content="2026-12-11.266">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -6021,7 +6021,7 @@
         try {
           const bs = botSetups(), c = bs.c;
           L.push("BOT RULES (the live bot trades the scanner's 1D crypto alerts on Delta / CoinDCX by these rules; judge AUTO trades against them):");
-          bs.S.filter(x => x.on).forEach(x => L.push(`- ${x.label}: ${x.what}. ${x.chips.join(", ")}.`));
+          bs.S.filter(x => x.on && !x.gone && !x.custom).forEach(x => L.push(`- ${x.label}: ${x.what}. ${x.chips.join(", ")}.`));
           L.push(`- Account: one trade per coin; ${c.killR ? "no new trade while the closed trades sit " + c.killR + "R or more under their best point" : "no kill switch"}; an order not filled in ${c.fillDays} days is cancelled.`);
           L.push("bot_* columns come from the bot's own order log: setup, the alert's entry, the bot's fill, its stop, why it closed, and its own R (fees in).");
         } catch (e) { L.push("BOT RULES: could not be read on this device."); }
@@ -6130,6 +6130,7 @@
     function aiBotOrder(t) { try { return botMatches()[(t.orig || t).id] || null; } catch (e) { return null; } }
     // Which of the bot's setups an order was: "TL break", "TL with BTC trend (touch)", "fib L2" …
     function aiBotSetup(o) {
+      if (o.setup === "custom") return "added strategy " + (o.cname || "") + " (" + (o.kind === "FIB" ? "fib" + (o.lvl ? " " + o.lvl : "") : o.kind === "TL BR" ? "TL break" : "TL touch") + ")";
       if (o.kind === "FIB") return "fib" + (o.lvl ? " " + o.lvl : "");
       if (o.setup === "trend") return "TL with BTC trend (" + (o.kind === "TL BR" ? "break" : "touch") + ")";
       return o.kind === "TL BR" ? "TL break" : o.kind === "TL" ? "TL touch" : "?";
@@ -17391,6 +17392,7 @@
     // from the rules line the bot writes in its state file (botOrders().rules); BOT_CFG_DEF is the 5 Dec config.
     const BOT_CFG_AT = "5 Dec 2026";
     const BOT_CFG_DEF = {
+      custom: [],
       fib: true, fibLevels: ["L2", "L4"], fibFlat: 1.5, fibSlGap: 1, fibEarly: 0.05, fibTgt: 2, fibStep: 1, fibGap: 1, fibShAt: 1, fibShTo: 0.25, fibHold: 20,
       touches: false, brSl: "wick_body", slGap: 0.75, tgt: 1.5, step: 0.25, gap: 0.5, shAt: 1, shTo: 0.75, fillDays: 20,
       trend: true, trendTf: "4h", trendEarly: 0.2, trendTgt: 1.5, trendStep: 0.5, trendGap: 0.5, trendShAt: 1, trendShTo: 0.5,
@@ -17521,12 +17523,125 @@
           cfg: Object.assign({}, BOT_BASE, botRules({ tgt: c.trendTgt, sl: "near", slGap: c.slGap, early: c.trendEarly, shAt: c.trendShAt, shTo: c.trendShTo, step: c.trendStep, gap: c.trendGap, hold: 0 }, warn, "With trend")),
           chips: ["BTC " + c.trendTf + " trend", c.trendCoins.length + " coins", "Touch limit " + c.trendEarly + "% early", "Wick/body SL " + c.slGap + "%", "Exit " + c.trendTgt + "R", "Trail +" + c.trendStep + "R, " + c.trendGap + "R behind", "SL to +" + c.trendShTo + "R at +" + c.trendShAt + "R"] }
       ];
+      // Removed from the tab (lakky, 2026-12-11), and the strategies added from a Saved slot of the Fib / Trendline tab.
+      // A built-in setup the bot has off is "removed": it leaves the tab and comes back with Add back.
+      S.forEach(s => { if (!s.on) s.gone = true; });
+      (Array.isArray(c.custom) ? c.custom : []).forEach(x => S.push(botCustomSetup(x)));
       if (c.touches) warn.push("The bot also trades TL touches off the trend on a 1h confirm: not in this backtest");
       if (c.brSl === "alert") warn.push("Breaks use the alert's SL (the bot falls back to wick/body when it is under " + c.slGap + "%): played with the alert's SL");
       const ctx = { c, coins, warn };
-      S.forEach(s => { s.keep = sig => botKeeps(s.k, sig, ctx); });
+      S.forEach(s => { if (!s.custom) s.keep = sig => botKeeps(s.k, sig, ctx); });
       botSetMemo = { key, v: { S, c, warn } };
       return botSetMemo.v;
+    }
+    /* ---- Strategies added from a Saved slot, and setups removed (lakky, 2026-12-11: "in auto trade add an option to add
+       the new strategy from a saved slot and remove a current strategy"; decision card "Journal + live bot"). Added ones
+       are the bot setting "custom" (bot_settings.json, like every other bot setting: a draft here, Save sends it):
+       { id, name, kind, slot, at, cfg, bot, why }. cfg = the slot's settings when it was added (a later save in the slot
+       does not change it) and plays the backtest; bot = the same rules as the live bot reads them (botSpecOf), or null
+       when a setting has no live version (why says which) - the bot then leaves it to the backtest. Removing a built-in
+       one turns it off in the bot (breaks / fib / trend). ---- */
+    const BOT_BUILTIN = ["brk", "fib", "trend"], BOT_CUSTOM_MAX = 6, BOT_CUSTOM_ID = /^c[0-9a-z]{4,20}$/;
+    const BOT_ON_KEY = { brk: "breaks", fib: "fib", trend: "trend" };
+    // The live bot's version of a slot (coindcx_live.custom_spec reads the same shape). Every setting the bot cannot
+    // do goes in why, and then there is no bot version at all: a strategy trades as backtested, or not.
+    function botSpecOf(kind, cfg, id, name) {
+      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], btc: [], btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
+      if (cfg.sigChan && cfg.sigChan !== "CRYPTO 1D") why.push("the bot trades 1D crypto alerts only (" + chanLabel(cfg.sigChan) + " picked): played on 1D");
+      if (kind === "fib") {
+        if (cfg.sigLvl) why.push("the Level row (every alert re-scored at one level) is a what-if the bot cannot place");
+        b.levels = FIB_LEVEL_KEYS.filter(k => (cfg.sigLvlOff || []).indexOf(k) === -1);
+        if (!b.levels.length) why.push("no fib level on");
+      } else b.tl = String(cfg.sigTlType || "").split(",").filter(x => SIG_TL_ORDER.indexOf(x) !== -1);
+      const cm = SIG_COIN_MODES.find(x => x.k === (cfg.sigCoins || ""));
+      if (cm && cm.k === "picks") b.coins = (cfg.sigCoinPicks || SIG_COIN_PICKS).slice();
+      else if (cm && cm.n) { const counts = {}; (state.signals || []).forEach(g => { const co = coinOf(g); if (co) counts[co] = (counts[co] || 0) + 1; }); b.coins = sigTopCoins(cm.n, counts, cm.vol ? "vol" : cfg.sigCoinRank || "cap"); }
+      else if (cm && cm.k === "delta") why.push("Coins Delta: the bot trades on CoinDCX only");
+      if (b.coins.length > 200) b.coins = b.coins.slice(0, 200);
+      b.btc = String(cfg.mktFilter || "").split(",").filter(x => ["bull", "bear", "side", "wtr", "atr"].indexOf(x) !== -1);
+      if (cfg.mvFilter) why.push("the BTC move filter has no live version");
+      if (cfg.sigCap > 0 || cfg.sigOne) why.push("the tab's trade cap / one at a time: use the bot's own limits");
+      const t = /^(\d+(?:\.\d+)?)R$/.exec(String(cfg.sigTgt || ""));
+      if (!t) why.push(cfg.sigTgt ? "Exit at " + cfg.sigTgt + ": the bot exits in R only" : "Scanner exits: pick an Exit at in R");
+      else b.target = +t[1];
+      const sl = slRaw(cfg.sigSl);
+      if (sl.mode === "near" || sl.mode === "body" || sl.mode === "wick") { b.sl = sl.mode; b.slGap = +sl.gap; }
+      else if (sl.mode === "pct") { b.sl = "pct"; b.slPct = +sl.pct; }
+      else if (sl.mode) why.push("SL " + ((slRuleOf(sl.mode, sl) || {}).short || sl.mode) + " has no live version");
+      b.early = earlyRaw(cfg.sigEarly) || 0;
+      const st = stopRaw(cfg.sigStop);
+      if (st.mode === "be") { b.shAt = +st.beAt; b.shTo = 0; }
+      else if (st.mode === "shift") { b.shAt = +st.shAt; b.shTo = +st.shTo; }
+      else if (st.mode && st.mode !== "off") why.push("Move SL " + st.mode + " has no live version");
+      const tr = trailRaw(cfg.sigTrail);
+      if (tr.on) { b.step = +tr.step; b.gap = +tr.gap; }
+      if (cfg.sigPart && cfg.sigPart.q > 0) why.push("partial exits have no live version");
+      if (cfg.sigHold && cfg.sigHold !== "tp") { const d = parseInt(cfg.sigHold, 10); if (/^\d+d$/.test(cfg.sigHold) && d > 0 && d <= 60) b.hold = d; else why.push("Hold " + cfg.sigHold + " has no live version"); }
+      if (b.target && b.shAt > 0 && !(b.shTo < b.shAt && b.shAt < b.target)) why.push("SL shift to +" + b.shTo + "R at +" + b.shAt + "R does not fit a " + b.target + "R target");
+      // the channel note is only a note: the backtest plays 1D too
+      const hard = why.filter(w => !/played on 1D$/.test(w));
+      return { bot: hard.length ? null : b, why };
+    }
+    function botCustomErr(v) {
+      if (!Array.isArray(v) || v.length > BOT_CUSTOM_MAX) return "at most " + BOT_CUSTOM_MAX + " strategies";
+      const ids = {};
+      for (const x of v) {
+        if (!x || typeof x !== "object" || typeof x.id !== "string" || !BOT_CUSTOM_ID.test(x.id) || ids[x.id]) return "a strategy with no id";
+        ids[x.id] = 1;
+        if (SLOT_KINDS.indexOf(x.kind) === -1 || typeof x.name !== "string" || x.name.length > 40 || !x.cfg || typeof x.cfg !== "object") return "a strategy that is not fib or trendline";
+        if (JSON.stringify(x).length > 9000) return "a strategy too big";
+      }
+      return "";
+    }
+    function botStratList(c) { const v = (c || botCfg()).custom; return Array.isArray(v) ? v : []; }
+    // An added strategy as a setup: the slot's filters and rules on its own tab, crypto only (the bot trades CoinDCX),
+    // fees in, every alert those filters keep. Coins and BTC rows are the slot's own.
+    function botCustomSetup(x) {
+      const cfg = JSON.parse(JSON.stringify(x.cfg));
+      delete cfg.sigPeriod; delete cfg.sigNoFee; delete cfg.sigSkipTiny;
+      // 1D crypto, as the bot trades it
+      const put = Object.assign({}, BOT_BASE, cfg, { sigMarket: "crypto", sigChan: "CRYPTO 1D" });
+      const tab = x.kind === "fib" ? "Fib" : "Trendline";
+      return { k: x.id, kind: x.kind, custom: true, on: true, label: x.name || tab + " slot " + (x.slot || "?"),
+        what: "Added from " + tab + " slot " + (x.slot || "?") + " on " + fmtDay(x.at.slice(0, 10)) + ": every crypto alert its filters keep",
+        cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(x.bot ? [] : ["Backtest only"]), bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
+    }
+    // Add: the picked slot's settings become a strategy. Remove: an added one goes, a built-in one is turned off in the
+    // bot (Add back turns it on). Each is a change in your draft: Save in Settings → Auto trade sends it to the bot.
+    function botStratAdd(kind, n) {
+      const s = SLOT_KINDS.indexOf(kind) !== -1 ? slotsOf(kind)[n - 1] : null;
+      if (!s) { toast("That slot is empty: save it on the " + (kind === "fib" ? "Fib" : "Trendline") + " tab first"); return; }
+      const list = botStratList();
+      if (list.length >= BOT_CUSTOM_MAX) { toast("At most " + BOT_CUSTOM_MAX + " added strategies: remove one first"); return; }
+      const tab = kind === "fib" ? "Fib" : "Trendline", same = list.filter(x => x.kind === kind && x.slot === n).length;
+      const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name = tab + " slot " + n + (same ? " (" + (same + 1) + ")" : "");
+      const cfg = JSON.parse(JSON.stringify(s.cfg)), sp = botSpecOf(kind, cfg, id, name);
+      botDraftPut("custom", list.concat([{ id, name, kind, slot: n, at: new Date().toISOString(), cfg, bot: sp.bot, why: sp.why }]));
+      botAddOpen = false; renderSignalsTable();
+      toast(name + " added" + (sp.bot ? ": Save in Settings → Auto trade to send it to the bot" : ": backtest only (" + sp.why[0] + ")"));
+    }
+    let botRemAsk = "", botAddOpen = false;
+    function botStratRemove(id) {
+      if (botRemAsk !== id) { botRemAsk = id; renderSignalsTable(); setTimeout(() => { if (botRemAsk === id) { botRemAsk = ""; renderSignalsTable(); } }, 4000); return; }
+      botRemAsk = "";
+      const o = botOpt(), i = o.off.indexOf(id); if (i !== -1) { o.off.splice(i, 1); state.ui.botBt = o; }
+      if (BOT_ON_KEY[id]) botDraftPut(BOT_ON_KEY[id], false);
+      else botDraftPut("custom", botStratList().filter(x => x.id !== id));
+      renderSignalsTable(); toast("Removed: Save in Settings → Auto trade to send it to the bot");
+    }
+    function botStratBack(id) { if (BOT_ON_KEY[id]) { botDraftPut(BOT_ON_KEY[id], true); renderSignalsTable(); toast("Added back: Save in Settings → Auto trade to send it to the bot"); } }
+    // The add bar under the setups: every saved slot of both tabs, and the removed built-ins to bring back.
+    function botAddHtml(S) {
+      const gone = S.filter(s => s.gone && !s.custom), slots = [];
+      SLOT_KINDS.forEach(kind => slotsOf(kind).forEach((s, i) => { if (s) slots.push({ kind, n: i + 1, s }); }));
+      let h = '<div id="botAddBar" class="flex flex-wrap items-center gap-2 mt-2">'
+        + '<button type="button" id="botAddBtn" class="bot-tog' + (botAddOpen ? ' on' : '') + '" onclick="botAddOpen=!botAddOpen;renderSignalsTable()">+ Add strategy from a saved slot</button>'
+        + gone.map(s => '<button type="button" class="bot-tog" data-botback="' + s.k + '" onclick="botStratBack(\'' + s.k + '\')">Add back ' + esc(s.label) + '</button>').join('') + '</div>';
+      if (botAddOpen) {
+        h += '<div id="botAddList" class="mt-2 space-y-1">' + (slots.length ? slots.map(x => '<div class="flex flex-wrap items-center gap-2 text-[11px]"><button type="button" class="bot-tog on" data-botadd="' + x.kind + x.n + '" onclick="botStratAdd(\'' + x.kind + '\',' + x.n + ')">Add</button><b class="text-slate-200">' + (x.kind === "fib" ? "Fib" : "Trendline") + ' slot ' + x.n + '</b><span class="text-slate-500">' + esc(slotTxt(x.s.cfg)) + '</span></div>').join('')
+          : '<p class="text-[11px] text-slate-500">No saved slots yet. On the Fib or Trendline tab, set the filters and rules, then tap Saved → Save.</p>') + '</div>';
+      }
+      return h;
     }
     // BTC's move since its 00:00 UTC open at the alert, in % (the bot's btc_move_at): the last 15m close by then
     // against the close of the candle that ends at 00:00. Null with no BTC 15m prices for it.
@@ -17546,9 +17661,9 @@
       return sigIsBreak(sig) && !botWithTrend(sig, ctx);
     }
     // The Signals settings a setup is played with, on state for fn (never saved), and back after it.
-    const BOT_UI_KEYS = BS_KEYS.concat(["sigKind", "sigNoFee", "sigSkipTiny", "mktTf", "sigDay"]);
+    const BOT_UI_KEYS = BS_KEYS.concat(["sigKind", "sigNoFee", "sigSkipTiny", "mktTf", "sigDay", "sigCoinPicks", "sigCoinRank"]);
     function botWith(s, c, fn) {
-      const put = Object.assign({}, s.cfg, { sigKind: s.kind, sigNoFee: false, sigSkipTiny: false, mktTf: c.trendTf, sigDay: "" }), was = {};
+      const put = Object.assign({}, s.cfg, { sigKind: s.kind, sigNoFee: false, sigSkipTiny: false, mktTf: s.custom && s.cfg.mktTf ? s.cfg.mktTf : c.trendTf, sigDay: "" }), was = {};
       BOT_UI_KEYS.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (put[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(put[k])); });
       const memo = sigOutMemo; sigOutMemo = null;
       try { return fn(); } finally { sigOutMemo = memo; BOT_UI_KEYS.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
@@ -17622,7 +17737,7 @@
     // Which setups count (all of the bot's by default) and the limits (on by default), kept on this device.
     function botOpt() {
       const o = state.ui.botBt && typeof state.ui.botBt === "object" ? state.ui.botBt : {};
-      return { off: Array.isArray(o.off) ? o.off.filter(k => ["brk", "fib", "trend"].indexOf(k) !== -1) : [], coin: o.coin !== false, kill: o.kill !== false, rate: o.rate !== false, open: o.open === true };
+      return { off: Array.isArray(o.off) ? o.off.filter(k => typeof k === "string" && (BOT_BUILTIN.indexOf(k) !== -1 || /^c[0-9a-z]{4,20}$/.test(k))) : [], coin: o.coin !== false, kill: o.kill !== false, rate: o.rate !== false, open: o.open === true };
     }
     function botSetOpt(k, v) {
       const o = botOpt();
@@ -17952,7 +18067,7 @@
       if (mktNeedsFetch() && !mktLoading) mktFetch().then(renderSignalsTable);
       mvLoadFor(renderSignalsTable, true);
       tgtGen++;
-      const sets = S.map(s => ({ s, items: botSetItems(s, c, range, true) }));
+      const sets = S.filter(s => !s.gone).map(s => ({ s, items: botSetItems(s, c, range, true) }));
       const on = sets.filter(x => x.s.on && o.off.indexOf(x.s.k) === -1);
       const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill, rate: o.rate });
       const closed = sim.taken.filter(it => it.o), rows = closed.slice().sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
@@ -18027,12 +18142,14 @@
         const num = (v, l, cl) => '<div><b class="mono-num ' + (cl || 'text-slate-100') + '">' + v + '</b><i>' + l + '</i></div>';
         return '<div class="bot-setup' + (inc ? '' : ' off') + '" data-botset="' + s.k + '">'
           + '<div class="flex items-start justify-between gap-2"><div><div class="text-white font-bold">' + esc(s.label) + (lk ? ' ' + luckMark(lk) : '') + '</div><div class="text-[10.5px] text-slate-500">' + esc(s.what) + '</div></div>'
-          + (s.on ? '<button type="button" class="bot-tog' + (inc ? ' on' : '') + '" data-botinc="' + s.k + '" onclick="botSetOpt(\'set\',\'' + s.k + '\')">' + (inc ? 'In' : 'Out') + '</button>' : '<span class="text-[10px] text-slate-500 whitespace-nowrap">off in the bot</span>') + '</div>'
+          + '<div class="flex items-center gap-1 shrink-0">' + (s.on ? '<button type="button" class="bot-tog' + (inc ? ' on' : '') + '" data-botinc="' + s.k + '" onclick="botSetOpt(\'set\',\'' + s.k + '\')">' + (inc ? 'In' : 'Out') + '</button>' : '<span class="text-[10px] text-slate-500 whitespace-nowrap">off in the bot</span>')
+          + '<button type="button" class="bot-tog" data-botrem="' + s.k + '" title="Take this strategy off the Auto trade tab" onclick="botStratRemove(\'' + s.k + '\')">' + (botRemAsk === s.k ? 'Sure? Remove' : 'Remove') + '</button></div></div>'
           + '<div class="bs-rules">' + s.chips.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>'
+          + (s.custom ? '<div class="text-[10.5px] ' + (s.bot ? 'text-emerald-400' : 'text-amber-300') + '" data-botlive="' + s.k + '">' + (s.bot ? 'Live bot trades it once saved in Settings → Auto trade' : 'Backtest only: ' + esc(s.why.filter(w => !/played on 1D$/.test(w)).join('; '))) + '</div>' : '')
           + '<div class="bs-nums">' + num(ms.n, 'trades') + num(ms.n ? pct(ms.win) : '—', 'win rate') + num(ms.n ? rfmt(ms.avg) : '—', 'a trade', tone(ms.n ? ms.avg : null)) + num(ms.n ? rfmt(ms.tot) : '—', ms.n ? 'total ≈ ' + botSMoney(ms.tot * botStratRisk(c, s.k)) : 'total', tone(ms.n ? ms.tot : null)) + '</div>'
           + '<div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-[10.5px] text-slate-500"><span>' + (inc ? (sk ? sk + ' skipped by the limits · ' : '') + own + ' graded alone' : own + ' graded alone (not counted above)') + (nn ? ' · <span title="No candle for the SL, a stop past the entry, or no Delta prices for the coin: the bot places nothing either">' + nn + ' not placed</span>' : '') + '</span>'
           + '<button type="button" class="underline text-slate-300 hover:text-white" data-botopen="' + s.k + '" onclick="botOpenIn(\'' + s.k + '\')">Open in ' + (s.kind === 'fib' ? 'Fib' : 'Trendline') + ' tab</button></div></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + botAddHtml(S);
       // Month by month
       const months = bsGroups(rows.map(it => ({ d: it.pr.signal.date, r: it.o.r })), x => x.d.slice(0, 7)).sort((a, b) => a.k < b.k ? -1 : 1);
       if (months.length) {
@@ -19933,7 +20050,7 @@
       return { id: cText(id || o.pair + "@" + placed, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed, fill, exit,
         status: cText(o.status || "", 12), price: botNum(o.fill_price) || botNum(o.entry), sl: botNum(o.sl),
         kind: /^tlbreak\|/.test(id) ? "TL BR" : /^tl\|/.test(id) ? "TL" : o.kind === "fib" || /^fib\|/.test(id) ? "FIB" : "", why: cText(o.exit_why || "", 40),
-        setup: o.setup === "trend" ? "trend" : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "", plan: botNum(o.plan_entry), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk) };
+        setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.setup_name || "", 40) : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "", plan: botNum(o.plan_entry), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk) };
     }
     function botR(v) { const x = v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); return isFinite(x) && Math.abs(x) < 1000 ? x : null; }
     // a trade's money result (USDT, signed), null when the file has none
@@ -19944,7 +20061,7 @@
       const list = c.list.filter(o => o && typeof o === "object" && typeof o.id === "string" && typeof o.pair === "string" && (o.side === "long" || o.side === "short") && botNum(o.placed) && (botNum(o.fill) || botNum(o.exit)))
         .slice(-2000).map(o => ({ id: cText(o.id, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed: botNum(o.placed), fill: botNum(o.fill), exit: botNum(o.exit),
           status: cText(o.status || "", 12), price: botNum(o.price), sl: botNum(o.sl), kind: cText(o.kind || "", 6), why: cText(o.why || "", 40),
-          setup: o.setup === "trend" ? "trend" : "", lvl: /^L[1-4]$/.test(String(o.lvl || "")) ? String(o.lvl) : "", plan: botNum(o.plan), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk) }));
+          setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.cname || "", 40) : "", lvl: /^L[1-4]$/.test(String(o.lvl || "")) ? String(o.lvl) : "", plan: botNum(o.plan), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk) }));
       return { list, at: Number(c.at) > 0 ? Number(c.at) : 0, read: Number(c.read) > 0 ? Number(c.read) : 0, err: cText(c.err || "", 120), rules: typeof c.rules === "string" ? cText(c.rules, 600) : "" };
     }
     function botOrders() { const c = state.ui.botOrders; return c && Array.isArray(c.list) ? c.list : []; }
@@ -20075,7 +20192,7 @@
     const BOT_CHOICES = { brSl: [["wick_body", "Wick or body"], ["alert", "Alert's own SL"]], trendTf: [["4h", "4h candles"], ["1d", "The day"]] };
     // Each setup's exits together: the SL shift goes below the level that triggers it, and that level under the first target.
     const BOT_EXIT_GROUPS = [["TL trades", "tgt", "shAt", "shTo"], ["1D fib", "fibTgt", "fibShAt", "fibShTo"], ["TL with BTC trend", "trendTgt", "trendShAt", "trendShTo"]];
-    const BOT_SET_KEYS = Object.keys(BOT_LIMITS).concat(BOT_BOOLS, Object.keys(BOT_CHOICES), ["fibLevels", "killFrom"]);
+    const BOT_SET_KEYS = Object.keys(BOT_LIMITS).concat(BOT_BOOLS, Object.keys(BOT_CHOICES), ["fibLevels", "killFrom", "custom"]);
     // The form: [key, label, unit, help]
     // Money settings: typed and shown in the journal's currency, kept in USDT.
     const BOT_MONEY_KEYS = ["risk", "tlRisk", "fibRisk", "trendRisk"];
@@ -20100,11 +20217,12 @@
     const BOT_LABEL = {};
     BOT_FIELDS.forEach(g => g.f.forEach(f => { const pre = g.k === "fib" ? "Fib " : g.k === "trend" ? "With trend " : g.k === "tl" && f[0] !== "brSl" && f[0] !== "slGap" ? "TL " : "";
       BOT_LABEL[f[0]] = pre && /^[A-Z][a-z]/.test(f[1]) ? pre + f[1].charAt(0).toLowerCase() + f[1].slice(1) : pre + f[1]; }));
-    Object.assign(BOT_LABEL, { breaks: "TL breaks", fib: "1D fib", trend: "TL with BTC trend", killR: "Kill switch at" });
+    Object.assign(BOT_LABEL, { breaks: "TL breaks", fib: "1D fib", trend: "TL with BTC trend", killR: "Kill switch at", custom: "Added strategies" });
     // Why a value cannot go to the bot, or "" (coindcx_live.setting_value).
     function botSetErr(k, v) {
       if (BOT_BOOLS.indexOf(k) !== -1) return typeof v === "boolean" ? "" : "on or off";
       if (BOT_CHOICES[k]) return BOT_CHOICES[k].some(x => x[0] === v) ? "" : "pick one";
+      if (k === "custom") return botCustomErr(v);
       if (k === "fibLevels") return Array.isArray(v) && v.length && uniq(v).length === v.length && v.every(x => FIB_LEVEL_KEYS.indexOf(x) !== -1) ? "" : "pick at least one level";
       if (typeof v !== "number" || !isFinite(v)) return "a number";
       if (k === "killFrom") return v === 0 || (v >= 1767225600 && v <= Date.now() / 1000 + 86400) ? "" : "not a time";
@@ -20145,7 +20263,7 @@
     function botSeenOf(orders) {
       return orders.map(o => {
         const id = String(o.id || ""), t = botNum(o.sent_ts) || botNum(o.placed_ts), fill = botNum(o.fill_ts) > 0;
-        const what = (o.kind === "fib" || /^fib\|/.test(id) ? "fib " + (/^L[1-4]$/.test(String(o.level || "")) ? o.level : "") : /^tlbreak\|/.test(id) || o.broken ? "TL break" : "TL touch").trim() + (o.setup === "trend" ? " (with trend)" : "");
+        const what = (o.kind === "fib" || /^fib\|/.test(id) ? "fib " + (/^L[1-4]$/.test(String(o.level || "")) ? o.level : "") : /^tlbreak\|/.test(id) || o.broken ? "TL break" : "TL touch").trim() + (o.setup === "trend" ? " (with trend)" : o.setup === "custom" ? " (" + cText(o.setup_name || "added", 40) + ")" : "");
         const st = cText(o.status || "", 12), why = st === "pending" ? "order placed, waiting to fill" : st === "waiting" ? "waiting for its 1h confirm" : st === "open" ? "in the trade" : st === "closed" ? (o.exit_why ? "closed: " + o.exit_why : "closed") : o.reason || "";
         return { t, sym: cText(String(o.symbol || o.pair || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, ""), 20), what, status: st, why: cText(String(why).replace(/^CoinDCX \/[^:]*: /, ""), 120), traded: fill || st === "open" || st === "closed" && fill };
       }).filter(x => x.t > 0).sort((a, b) => b.t - a.t).slice(0, 10);
@@ -20199,6 +20317,7 @@
       if (v === true) return "on"; if (v === false) return "off";
       if (k === "killFrom") return v ? new Date(v * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : "the start";
       if (BOT_CHOICES[k]) { const c = BOT_CHOICES[k].find(x => x[0] === v); return c ? c[1] : String(v); }
+      if (k === "custom") return Array.isArray(v) && v.length ? v.map(x => x.name).join(" + ") : "none";
       if (Array.isArray(v)) return v.join(" + ");
       if (BOT_MONEY_KEYS.indexOf(k) !== -1) return typeof v !== "number" ? String(v) : !v && k !== "risk" ? "the account's" : botMoney(v);
       const f = BOT_FIELDS.reduce((a, g) => a || g.f.find(x => x[0] === k), null), u = f && f[2] ? f[2] : "";
@@ -20337,13 +20456,13 @@
     function botSize(c, p, risk) { const pos = (risk == null ? c.risk : risk) / (p / 100), lev = Math.max(1, Math.min(c.maxLev, Math.floor(70 / p))); return { pos, lev, margin: pos / lev }; }
     // The bot's three strategies (coindcx_live.setup_of): on / off key, own risk key, the Auto trade tab's setup.
     const BOT_STRATS = [{ k: "tl", on: "breaks", risk: "tlRisk", s: "brk", label: "TL breaks" }, { k: "fib", on: "fib", risk: "fibRisk", s: "fib", label: "1D fib" }, { k: "trend", on: "trend", risk: "trendRisk", s: "trend", label: "TL with BTC trend" }];
-    function botStratOf(o) { return o.setup === "trend" ? "trend" : o.kind === "FIB" ? "fib" : "tl"; }
+    function botStratOf(o) { return o.setup === "custom" ? "custom" : o.setup === "trend" ? "trend" : o.kind === "FIB" ? "fib" : "tl"; }
     // USDT a trade of strategy k (tl / fib / trend, or the tab's "brk") risks: its own, else the account's.
     function botStratRisk(c, k) { const s = BOT_STRATS.find(x => x.k === k || x.s === k); return s && c[s.risk] > 0 ? c[s.risk] : c.risk; }
     // The bot's own trades by strategy, from its file: closed, wins, losses, R, money (USDT), open now, and its stops (%).
     function botLiveStats() {
       const out = {};
-      BOT_STRATS.forEach(s => { out[s.k] = { n: 0, w: 0, l: 0, r: 0, pnl: 0, open: 0, stops: [], last: null }; });
+      BOT_STRATS.concat([{ k: "custom" }]).forEach(s => { out[s.k] = { n: 0, w: 0, l: 0, r: 0, pnl: 0, open: 0, stops: [], last: null }; });
       botOrders().forEach(o => {
         const s = out[botStratOf(o)], t = o.fill || o.placed;
         if (t > 0 && !(s.last && s.last.t >= t)) s.last = { t, sym: String(o.pair || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, ""), side: o.side };
@@ -21194,6 +21313,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.266', pr: 179, title: 'Auto trade: add and remove strategies', pts: ['Auto trade tab: + Add strategy from a saved slot (Fib or Trendline Saved 1/2/3); Remove on every strategy, Add back for the bot\'s own', 'Save in Settings → Auto trade sends it: the live bot trades added ones with their own SL, entry and exits (1D crypto only); a slot with a setting the bot cannot do is backtest only and says why'] },
       { v: '2026-12-11.264', pr: 177, title: 'Laptop: Signals and Dashboard laid out like the redesign', pts: ['On a laptop (1280px+) Signals has a filter summary and 6 key numbers on top, then each section as ruled tables: Overview, Alert log, Backtest report, Losing stretch, Breakdowns, Alert vs my trade, Market', 'Dashboard opens with balance, month, today, win rate, avg trade and goal, then equity and daily P&L', 'iPad and iPhone keep the older layout for now'] },
       { v: '2026-12-11.263', pr: 176, title: 'Section tabs never cut off', pts: ['On iPad and laptop the section tabs wrap to a second line when they don\'t fit, so Alert vs my trade and Market days show in full'] },
       { v: '2026-12-10.262', pr: 175, title: 'Dashboard and Auto trade desks', pts: ['Dashboard: daily P&L of the last 7 days, latest trades with Auto / Manual, the live bot\'s open positions', 'Auto trade: live bot first (status, open, realized, win rate, risk, kill switch meter, strategies live, activity), then the backtest'] },
