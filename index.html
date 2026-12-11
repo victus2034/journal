@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.275">
+  <meta name="app-version" content="2026-12-11.276">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -21426,6 +21426,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.276', pr: 186, title: 'Weekday row moves to the right panel', pts: ['The Weekday filter now sits in How each trade is played, under One trade per coin'] },
       { v: '2026-12-11.275', pr: 185, title: 'Weekday filter + two new reports', pts: ['Which alerts → Weekday: pick the days (Mon-Sun, or Mon – Fri / Sat – Sun) and every number counts only alerts on those days', 'Backtest report → Month × weekday: each month of the Period by each weekday (Net R, Avg R, Win % or Trades)', 'Backtest report → Type × BTC trend: how each type did on Bullish, Bearish and Sideways BTC days (✅ works / ❌ loses), and by month'] },
       { v: '2026-12-11.274', pr: 184, title: 'Backtest report: one month table', pts: ['"Results by month" is gone: it showed the same numbers as Break down by → Month (week is under Break down by → Week)', 'Break down by → Month names the month: "November 2026", not "2026-11"'] },
       { v: '2026-12-11.273', pr: 183, title: 'Auto trade follows the ₹ / $ switch', pts: ['Live bot numbers, kill switch, open positions and strategies now show in ₹ when ₹ INR is picked (bot amounts are USDT, read at the CoinDCX rate)'] },
@@ -21682,9 +21683,9 @@
         if (on && r && plMoved.box.parentElement !== r) { r.appendChild(plMoved.box); if (plMoved.slot) r.appendChild(plMoved.slot); }
         if (!on && r && plMoved.box.parentElement === r) { plMoved.parent.insertBefore(plMoved.box, plMoved.anchor); if (plMoved.slot) plMoved.parent.insertBefore(plMoved.slot, plMoved.box.nextSibling); }
       }
-      // Max trades and One trade per coin sit in the rules panel on a laptop, so both panels end level.
+      // Max trades, One trade per coin and Weekday (v.276, lakky: "shift weekday to other side") sit in the rules panel, so both panels end level.
       const rules = document.getElementById('sigRulesPanel'), which = document.getElementById('sigWhichPanel');
-      if (rules && which) ['cap', 'one'].forEach(k => {
+      if (rules && which) ['cap', 'one', 'dow'].forEach(k => {
         const row = document.querySelector('#view-signals .sig-row[data-k="' + k + '"]');
         if (!row) return;
         const home = on ? rules : which, at = home.querySelector(':scope > .sig-more');
