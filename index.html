@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.265">
+  <meta name="app-version" content="2026-12-11.269">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -785,6 +785,12 @@
     .pl-box{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
     .pl-empty{padding:1rem;color:var(--dim);font-size:13px}
     .pl-old{padding:.8rem 1rem;font-size:12px}
+    body.pro-lap #sigCoinCmp table{width:100%;font-size:12px}
+    body.pro-lap #sigCoinCmp :is(th,td){padding:.4rem .5rem!important;white-space:nowrap}
+    body.pro-lap #sigCoinCmp td:first-child,body.pro-lap #sigCoinCmp th:first-child{white-space:normal!important;min-width:240px;width:34%}
+    body.pro-lap #sigCoinCmp td:first-child span{display:block;white-space:normal;font-size:10.5px;line-height:1.35;overflow-wrap:anywhere}
+    body.pro-lap #view-signals :is(.pl-sec,.pl-host,.pl-box){min-width:0;max-width:100%}
+    body.pro-lap #view-signals table td>span.text-\[10px\]{white-space:normal}
     body.pro-lap .pl-old #sigSure{margin:0!important}
     body.pro-lap .pl-old #sigSure>div.text-amber-300:first-child{display:none!important}
     body.pro-lap .pl-old>:last-child{margin-bottom:0!important}
@@ -18018,7 +18024,7 @@
       const kill = k ? '<div class="pro-card" id="botDeskKill"><div class="pro-h"><h3>Kill switch</h3><span class="pro-dim">' + (k.tripped ? '<b class="pro-neg">Tripped: no new trades</b>' : 'stops new trades ' + usd(k.limit) + ' under the best point') + '</span></div>'
         + '<div class="pro-meter"><i style="width:' + (used || 0).toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>$0</span><span>now ' + usd(k.down) + ' down (' + Math.round(used || 0) + '% used)</span><span>' + usd(k.limit) + '</span></div></div>' : '';
       const ls = botLiveStats();
-      const strat = '<div class="pro-card" id="botDeskStrats"><div class="pro-h"><h3>Strategies, live</h3><button type="button" class="pro-link" onclick="switchTab(\'settings\')">Change settings →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Strategy</th><th>Status</th><th class="num pro-x">Risk</th><th class="num">Trades</th><th class="num pro-x">Win</th><th class="num">R</th><th class="num pro-x">P&amp;L</th><th class="num pro-x">Open</th></tr></thead><tbody>'
+      const strat = '<div class="pro-card" id="botDeskStrats"><div class="pro-h"><h3>Strategies, live</h3><button type="button" class="pro-link" onclick="openSettings(\'bot\')">Change settings →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Strategy</th><th>Status</th><th class="num pro-x">Risk</th><th class="num">Trades</th><th class="num pro-x">Win</th><th class="num">R</th><th class="num pro-x">P&amp;L</th><th class="num pro-x">Open</th></tr></thead><tbody>'
         + BOT_STRATS.map(s => { const x = ls[s.k], onS = c[s.on] !== false && c[s.on] !== 0; return '<tr><td><b>' + esc(s.label) + '</b></td><td><span class="pro-dot ' + (onS ? 'on' : '') + '"></span>' + (onS ? 'On' : 'Off') + '</td><td class="num">' + usd(botStratRisk(c, s.k) || 0) + '</td><td class="num">' + x.n + '</td><td class="num pro-x">' + (x.n ? pct(x.w / x.n * 100) : '—') + '</td><td class="num ' + (x.r >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? (x.r >= 0 ? '+' : '') + x.r.toFixed(2) + 'R' : '—') + '</td><td class="num pro-x ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? sgn(x.pnl) : '—') + '</td><td class="num pro-x">' + x.open + '</td></tr>'; }).join('')
         + '</tbody></table></div><p class="pro-dim mt-1">Closed trades from the bot\'s own order log (real fills). The backtest of the same setups is below.</p></div>';
       const seen = (l && l.seen) || [];
@@ -21279,6 +21285,9 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.269', pr: 180, title: 'Auto trade: Change settings opens the bot settings', pts: ['"Change settings →" on Strategies, live opened a blank page; it now opens Settings → Auto trade'] },
+      { v: '2026-12-11.268', pr: 180, title: 'Laptop: Avg trade says it in full', pts: ['Avg trade card: "both halves +" now reads "wins in both halves" (or "loses in both halves" / "wins in one half only")'] },
+      { v: '2026-12-11.267', pr: 180, title: 'Laptop: wide tables fit the page', pts: ['Top coins vs all: long coin lists wrap under the group name in smaller text, so every column fits and nothing is cut', 'Laptop sections no longer push the page sideways'] },
       { v: '2026-12-11.265', pr: 178, title: 'Laptop: Demo account, Estimator and Best settings like the redesign', pts: ['Demo account: settings as two row panels, numbers, balance chart, then side by side: other risk sizes | wins and streaks, what to improve | what changed the result', 'Estimator: a Range table (bad 10% / likely / good 10%) and the spread of the 1,000 runs, beside the numbers', 'Best settings: short top (changes, 6 numbers, Use; more under More), fair test, top 5 table. Also a one-row header, Overview By market instead of coins, level filter panels. Same maths, nothing dropped'] },
       { v: '2026-12-11.264', pr: 177, title: 'Laptop: Signals and Dashboard laid out like the redesign', pts: ['On a laptop (1280px+) Signals has a filter summary and 6 key numbers on top, then each section as ruled tables: Overview, Alert log, Backtest report, Losing stretch, Breakdowns, Alert vs my trade, Market', 'Dashboard opens with balance, month, today, win rate, avg trade and goal, then equity and daily P&L', 'iPad and iPhone keep the older layout for now'] },
       { v: '2026-12-11.263', pr: 176, title: 'Section tabs never cut off', pts: ['On iPad and laptop the section tabs wrap to a second line when they don\'t fit, so Alert vs my trade and Market days show in full'] },
@@ -21684,7 +21693,7 @@
       const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded);
       const cur = dm ? dm.cfg.cur : 'USD';
       const moneySub = dm ? (dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
-      const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'both halves +' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'both halves −' : 'one half +') : '';
+      const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       k.innerHTML = plKpi([
         { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub, id: 'plNet' },
         { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
