@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.270">
+  <meta name="app-version" content="2026-12-11.271">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -642,6 +642,7 @@
       header .hdr-row{flex-direction:column;align-items:stretch!important;justify-content:flex-start!important;gap:14px!important;max-width:none!important}
       header .hdr-left,header .hdr-right{flex-direction:column;align-items:stretch!important;gap:12px!important;width:100%}
       header .hdr-left>div:first-child{padding:0 8px}
+      header .hdr-left>div:first-child{flex-shrink:1!important;min-width:0}header .hdr-left>div:first-child>div>div:first-child{flex-wrap:wrap;row-gap:4px} /* the version pill went past the sidebar's edge */
       header .hdr-left .h-6.w-\[1px\]{display:none!important}
       #accountsBar{flex-wrap:wrap;padding:0!important}
       .top-nav{flex-direction:column;align-items:stretch!important;order:-1;padding:0!important;gap:2px}
@@ -723,7 +724,9 @@
     body.pro-lap [data-sigsec]{margin-top:0}
     body.pro-lap [data-sigsec]>.pl-host{display:flex;flex-direction:column;gap:1.75rem}
     /* Head: kind bar + saved views beside the title */
-    body.pro-lap #view-signals .pagehead{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:.75rem}
+    body.pro-lap #view-signals .pagehead{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.75rem}
+    /* 4-digit alert counts made the row wider than the page (sideways scroll, More cut off): the buttons wrap under, right-aligned */
+    body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){margin-left:auto}
     #plHeadR{max-width:62%}#plHeadR .sig-slots{flex-wrap:wrap;justify-content:flex-end}#plHeadR .sl-note{flex-basis:100%;text-align:right;font-size:11.5px}
     body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 380px;min-width:380px;order:1}
     body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){order:3;flex-shrink:0;white-space:nowrap}
@@ -842,6 +845,7 @@
     .pl-bar{flex:1;height:100%;display:flex;align-items:flex-end}
     .pl-bar i{display:block;width:100%;background:color-mix(in srgb,var(--txt) 40%,transparent);min-height:1px}
     .pl-bar i.neg{background:color-mix(in srgb,var(--neg) 65%,transparent)}
+    .pl-bar i.pos{background:color-mix(in srgb,var(--pos) 65%,transparent)}
     .pl-bars-x{display:flex;gap:6px;font-size:11px;color:var(--dim);margin-top:.3rem}
     .pl-bars-x span{flex:1;text-align:center;white-space:nowrap}
     /* Section tabs on one line */
@@ -876,7 +880,7 @@
     body.pro-lap #dashDesk>.pro-g2{order:2;display:block}
     body.pro-lap #dashDesk #dashDaily{display:none}
     body.pro-lap #dashDesk>#dashBotOpen{order:1}
-    .pl-daily>div{display:grid;grid-template-columns:70px 1fr 90px;align-items:center;gap:.8rem;padding:.6rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
+    .pl-daily>div{display:grid;grid-template-columns:96px 1fr 90px;align-items:center;gap:.8rem;padding:.6rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
     .pl-daily>div:first-child{border-top:0}
     .pl-daily span{color:var(--mut)}
     .pl-daily i{display:block;height:6px}
@@ -3050,7 +3054,7 @@
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }
     function parseDay(s) { const p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
-    function fmtDay(s) { return parseDay(s).toLocaleDateString("en-GB",{day:"numeric", month:"short"}); }
+    function fmtDay(s) { return parseDay(s).toLocaleDateString("en-GB",{day:"numeric", month:"short"}).replace("Sept", "Sep"); } // en-GB writes September "Sept" (v.271)
     function toMin(t) { if (!t) return null; const p = t.split(":"); return (+p[0]) * 60 + (+p[1]); }
     function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
     // The trading day rolls over at a set time (05:30 unless changed in Settings),
@@ -3980,7 +3984,7 @@
         lossTxt.innerText = maxLoss > 0 ? Math.round(used) + '% of ' + money(maxLoss, cur) : 'no limit set';
       }
       const dateLbl = document.getElementById('riskStatusDateLabel');
-      if (dateLbl) dateLbl.innerText = parseDay(todayStr).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+      if (dateLbl) dateLbl.innerText = parseDay(todayStr).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep');
       if (usedEl) {
         // Risk needs a stop. Trades without one carry no risk figure, and saying
         // 0.0% would read as "no risk taken".
@@ -7326,7 +7330,16 @@
     function isTlBreak(g) { return /\|br$/.test(String(g.key || "").split("@")[0]); }
     // Fib and trendline alerts by symbol, for classifyTrade: the loaded ones, and the
     // ones Discord sent that the scanner's rebuilt history replaced (sentSigs).
+    // Memo on the two lists (v.271): every change to either builds a new array, and Analysis rebuilt this
+    // ~100ms index on every redraw.
+    let setupIdxMemo = null;
     function setupAlertIndex() {
+      if (setupIdxMemo && setupIdxMemo.s === state.signals && setupIdxMemo.sent === sentSigs) return setupIdxMemo.idx;
+      const idx = setupAlertIndex0();
+      setupIdxMemo = { s: state.signals, sent: sentSigs, idx };
+      return idx;
+    }
+    function setupAlertIndex0() {
       const idx = {};
       (state.signals || []).concat(sentSigs).forEach(g => {
         if (g.kind !== "fib" && g.kind !== "trendline") return;
@@ -13260,9 +13273,10 @@
       const t10 = sigTopCoins(10, counts, 'vol'), t20 = sigTopCoins(20, counts, 'vol'), t30 = sigTopCoins(30, counts, 'vol'), nCoins = Object.keys(counts).filter(coinOnDcx).length;
       const inS = set => c => set.indexOf(c) !== -1, notS = set => c => set.indexOf(c) === -1;
       const cut = luckCut(pre);
+      const gCoin = graded.map(x => coinOf(x.pr.signal)), aCoin = all.map(pr => coinOf(pr.signal)); // once, not once per group (v.271)
       const grp = (label, sub, keep, k) => {
-        const gs = graded.filter(x => keep(coinOf(x.pr.signal))), rs = gs.map(x => x.o.r);
-        return { label, sub, k, alerts: all.filter(pr => keep(coinOf(pr.signal))).length, rs, st: sigRunStats(rs), lk: luckOf(luckRows(gs), cut) };
+        const gs = graded.filter((x, i) => keep(gCoin[i])), rs = gs.map(x => x.o.r);
+        return { label, sub, k, alerts: aCoin.filter(keep).length, rs, st: sigRunStats(rs), lk: luckOf(luckRows(gs), cut) };
       };
       const rk = sigCoinRank() === 'alerts' ? 'most alerts' : sigCoinRank() === 'vol' ? 'volume' : 'market cap';
       const groups = !all.length ? [] : [grp('All crypto', Object.keys(counts).length + ' coins', () => true, ''), grp('Top 3', t3.join(', '), inS(t3), 'top3'), grp('Top 5', t5.join(', '), inS(t5), 'top5'),
@@ -14209,7 +14223,7 @@
       // Day, week or month, newest first.
       const keyOf = g => by === 'day' ? g.date : by === 'week' ? btWeekOf(g.date) : String(g.date || '').slice(0, 7);
       const label = k => {
-        if (by === 'day') { const d = btDate(k); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : k; }
+        if (by === 'day') { const d = btDate(k); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') : k; }
         if (by === 'week') { const d = btDate(k.replace('week of ', '')); if (!d) return k; const e = new Date(d); e.setDate(e.getDate() + 6); return d.getMonth() === e.getMonth() ? d.getDate() + '–' + fmtDay(iso(e)) : fmtDay(iso(d)) + ' – ' + fmtDay(iso(e)); }
         const d = btDate(k + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : k;
       };
@@ -16795,7 +16809,18 @@
     }
     // The market an alert or trade met: its day's, as it stood when the day began.
     // With "4h" picked (the default since v.224, as the live bot since 5 Dec) it is BTC's 4h trend at that moment instead.
-    function mktBiasOn(date, time) { const h = mkt4hBiasAt(date, time); if (h) return h; const t = mktTrendOn(mktDayOf(date, time)); return t ? t.bias : null; }
+    // Memo per date + time (v.271): a 9,000-alert view asked it 3 times an alert on every redraw (~30% of the Overview's time).
+    // Same keys as mktTrend / mkt4hTrend's own memos, so new candles, a new day or the Day / 4h switch start it afresh.
+    let mktBiasMemo = null;
+    function mktBiasOn(date, time) {
+      const c = mktCache(), tf = mktTf(), today = utcDay();
+      if (!mktBiasMemo || mktBiasMemo.byDate !== c.byDate || mktBiasMemo.h4 !== c.h4 || mktBiasMemo.at !== c.fetchedAt || mktBiasMemo.tf !== tf || mktBiasMemo.today !== today) mktBiasMemo = { byDate: c.byDate, h4: c.h4, at: c.fetchedAt, tf, today, m: new Map() };
+      const k = date + ' ' + (time || ''), m = mktBiasMemo.m;
+      if (m.has(k)) return m.get(k);
+      const h = mkt4hBiasAt(date, time), t = h ? null : mktTrendOn(mktDayOf(date, time)), v = h || (t ? t.bias : null);
+      m.set(k, v);
+      return v;
+    }
     // A trade's market is the one it was opened in: a broker-report trade's own date is its close.
     function mktTradeDay(t) { const o = t.orig || t; return mktDayOf(o.openDate || o.date, o.openTime || o.time); }
     function mktBiasOfTrade(t) { const o = t.orig || t, h = mkt4hBiasAt(o.openDate || o.date, o.openTime || o.time); if (h) return h; const m = mktTrendOn(mktTradeDay(t)); return m ? m.bias : null; }
@@ -17339,7 +17364,7 @@
       const lbl = i => String(i).padStart(2, '0') + ':30';
       const btn = d => '<button type="button" onclick="setMktHrDays(\'' + hostId + '\',' + d + ')" class="px-2 py-0.5 rounded text-[10px] ' + (d === days ? 'chip-on' : 'border border-terminal-border text-slate-300 hover:border-amber-500') + '">' + d + 'D</button>';
       const loading = mktHrLoading ? '<span class="text-[10px] text-slate-500 ml-2">loading…</span>' : '';
-      const dayLbl = day ? new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      const dayLbl = day ? new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep') : '';
       const back = '<button type="button" onclick="mktPickDay(\'' + hostId + '\',\'' + day + '\')" class="px-2 py-0.5 rounded text-[10px] border border-amber-500 text-amber-300 hover:bg-amber-500/15">✕ Back to ' + days + 'D average</button>';
       let h = '<div id="' + hostId + 'Hourly" class="mt-5 pt-4 border-t border-terminal-border font-mono text-[11px]">'
         + '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="text-sm font-bold text-white uppercase tracking-wider">BTC hour by hour</h3><span class="text-[10px] ' + (day ? 'text-amber-300 font-bold' : 'text-slate-500') + '">' + (day ? esc(dayLbl) + ', 05:30 IST to 05:30 IST next day' : 'IST, last ' + days + ' days · click a calendar day to see just that day') + loading + '</span></div>'
@@ -17416,7 +17441,7 @@
     // filters last picked, so a filter click redraws one section instead of five.
     let sigView = null; // { pairs, mkt, done }
     const SIG_LAZY = {
-      overview: pairs => { renderSigOverview(pairs); if (plOn()) plOverview(pairs); },
+      overview: pairs => { if (plOn()) plOverview(pairs); else renderSigOverview(pairs); }, // the older overview is hidden on the laptop layout: not drawn there (v.271)
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
@@ -18019,7 +18044,7 @@
       const mx = Math.max(1e-9, ...days.map(([, x]) => Math.abs(x.pnl)));
       const tot7 = sum(days.map(([, x]) => x.pnl));
       const daily = '<div class="pro-card" id="dashDaily"><div class="pro-h"><h3>Daily P&amp;L</h3><span class="pro-dim">last ' + days.length + ' trading day' + (days.length === 1 ? '' : 's') + ' · <b class="' + (tot7 >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(tot7, cur) + '</b></span></div>'
-        + days.map(([d, x]) => '<div class="pro-day"><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + '<i class="pro-dim"> · ' + x.n + '</i></span><span class="pro-bar"><i class="' + (x.pnl >= 0 ? 'up' : 'dn') + '" style="width:' + Math.max(2, Math.round(Math.abs(x.pnl) / mx * 100)) + '%"></i></span><b class="num ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(x.pnl, cur) + '</b></div>').join('') + '</div>';
+        + days.map(([d, x]) => '<div class="pro-day"><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '<i class="pro-dim"> · ' + x.n + '</i></span><span class="pro-bar"><i class="' + (x.pnl >= 0 ? 'up' : 'dn') + '" style="width:' + Math.max(2, Math.round(Math.abs(x.pnl) / mx * 100)) + '%"></i></span><b class="num ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(x.pnl, cur) + '</b></div>').join('') + '</div>';
       // Latest trades, newest first.
       const key = t => (t.exitDate || t.date || '') + ' ' + (t.exitTime || t.time || '');
       const last = all.slice().sort((a, b) => key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0).slice(0, 6);
@@ -18102,7 +18127,9 @@
       // Changes in Settings → Auto trade not sent to the bot yet are played here first.
       if (botDraftOn()) { const ch = botChanges(botWanted(false).cfg, c); h += '<p id="botDraftNote" class="text-[11px] text-amber-300 mt-1">Playing your changes not saved to the bot yet' + (ch.length ? ': ' + esc(ch.join(' · ')) : '') + '. <button type="button" class="underline" onclick="openSettings(\'bot\')">Save or discard</button></p>'; }
       if (warn.length) h += '<p id="botWarn" class="text-[11px] text-amber-300 mt-1">' + warn.map(esc).join(' · ') + '</p>';
-      if (waitN || tgtBusy || slcBusy) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Reading prices: ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' / ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.</p>';
+      // Nothing reading and reads failed (offline / Delta unreachable): say so with Retry, not "to go" for ever (v.271).
+      if (waitN && !tgtBusy && !slcBusy && (tgtFail || slcFail || navigator.onLine === false)) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Could not read prices for ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + (navigator.onLine === false ? ' (offline)' : ' (Delta did not answer)') + '. <button type="button" class="underline" onclick="tgtRetry()">Retry</button></p>';
+      else if (waitN || tgtBusy || slcBusy) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Reading prices: ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' / ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.</p>';
       else if (tgtFail || slcFail) h += '<p class="text-[11px] text-rose-300 mt-1">Some prices could not be read. <button type="button" class="underline" onclick="tgtRetry()">Retry</button></p>';
       // Headline
       const kills = sim.killFrom ? 'from ' + fmtDay(sim.killFrom.pr.signal.date) : '';
@@ -18663,7 +18690,14 @@
     // The three files give the same alert different trade ids, so an alert is
     // identified by its symbol and the minute it was sent instead.
     const IST_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    function istParts(d) { const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); return p; }
+    // India has one fixed offset (+05:30, no daylight saving), so plain UTC arithmetic gives the same parts as
+    // IST_FMT at ~1/30 of the cost (v.271: Intl was the biggest cost of reading ~15,000 scanner alerts on load).
+    function istParts(d) {
+      const t = d instanceof Date ? d.getTime() : +d;
+      if (!isFinite(t)) { const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); return p; }
+      const z = new Date(t + 330 * 60e3), two = n => (n < 10 ? '0' : '') + n;
+      return { year: String(z.getUTCFullYear()).padStart(4, '0'), month: two(z.getUTCMonth() + 1), day: two(z.getUTCDate()), hour: two(z.getUTCHours()), minute: two(z.getUTCMinutes()), literal: ':' };
+    }
     // Symbol and minute alone are not enough: a 30m and a 4h alert (or a long and a
     // short) can fire on the same symbol in the same minute, and merging them would
     // silently drop one. Timeframe and side tell them apart.
@@ -20130,9 +20164,10 @@
         else { const run = ((await r.json()).workflow_runs || [])[0]; state.ui.botRun = run ? Object.assign(cdxRunInfo(run), { read: Date.now(), err: "" }) : { read: Date.now(), err: "none" }; }
         save();
         botOnlineDraw();
-      } catch (e) { /* offline: asked again on the next check */ }
+      } catch (e) { botRunFailAt = Date.now(); botOnlineDraw(); /* offline: asked again on the next check */ }
       finally { botRunBusy = false; }
     }
+    let botRunFailAt = 0; // the last check that could not reach GitHub (v.271: the card said "Checking…" for ever offline)
     function cleanBotRun(o) {
       if (!o || typeof o !== "object") return null;
       const n = v => Number(v) > 0 ? Number(v) : 0;
@@ -20142,7 +20177,12 @@
     function botOnline() {
       const r = state.ui.botRun, l = state.ui.botLive, now = Date.now(), hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       const kill = l && l.kill && l.kill.tripped ? " · not taking new trades: kill switch" : "";
-      if (!r || !r.read) return { tone: "unknown", label: "Checking…", why: "Asking GitHub whether the bot is running" };
+      if (!r || !r.read) {
+        // No sync token: nothing will ever be asked, so say so instead of "Checking…" for ever (v.271).
+        if (typeof syncReady === "function" && !syncReady()) return { tone: "unknown", label: "Not connected", why: "Connect sync (Settings → Connections) to see the bot" };
+        if (botRunFailAt) return { tone: "unknown", label: "Can't reach GitHub", why: "Offline? Asked again every few minutes" };
+        return { tone: "unknown", label: "Checking…", why: "Asking GitHub whether the bot is running" };
+      }
       if (r.err) return { tone: "unknown", label: "Status unknown", why: r.err === "none" ? "The bot has never run" : "GitHub said " + r.err + " (the sync token needs Actions: Read)" };
       const old = now - r.read > 15 * 60e3 ? " (as of " + hm(r.read) + ")" : "";
       if (r.status === "in_progress") return { tone: "on", label: "Online", why: "Scanning new alerts every ~2 min · this run since " + hm(r.at) + kill + old };
@@ -21312,6 +21352,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.271', pr: 182, title: 'Audit fixes and a faster Signals / Analysis', pts: ['Laptop: Signals header no longer scrolls sideways with big alert counts; sidebar version fits; Daily P&L shows the month; Spread of results wins in green', 'Auto trade card says Not connected / Can\'t reach GitHub instead of Checking… for ever; failed price reads offer Retry', 'Faster: Signals Overview redraw ~30% quicker, Analysis ~5x quicker, alerts load quicker'] },
       { v: '2026-12-11.270', pr: 181, title: 'Best settings: One trade per coin scored right', pts: ['The quick search now applies One trade per coin to every mix (it used the first mix\'s exits), so its ranking matches the exact numbers', 'No more long list of "A number was read again" lines: one short line if it ever happens'] },
       { v: '2026-12-11.269', pr: 180, title: 'Auto trade: Change settings opens the bot settings', pts: ['"Change settings →" on Strategies, live opened a blank page; it now opens Settings → Auto trade'] },
       { v: '2026-12-11.268', pr: 180, title: 'Laptop: Avg trade says it in full', pts: ['Avg trade card: "both halves +" now reads "wins in both halves" (or "loses in both halves" / "wins in one half only")'] },
@@ -21646,7 +21687,7 @@
       o = o || {};
       if (!bars.length) return '<div class="pl-box pl-empty">Nothing to draw.</div>';
       const mx = Math.max(1, ...bars.map(b => Math.abs(b.v)));
-      return '<div class="pl-box pl-bars"><div class="pl-bars-in">' + bars.map(b => '<div class="pl-bar" title="' + esc(b.label + ': ' + b.v) + '"><i class="' + (b.tone || '') + '" style="height:' + (Math.abs(b.v) / mx * 100).toFixed(1) + '%"></i></div>').join('') + '</div>'
+      return '<div class="pl-box pl-bars"><div class="pl-bars-in">' + bars.map(b => '<div class="pl-bar" title="' + esc((b.tip || b.label) + ': ' + b.v) + '"><i class="' + (b.tone || '') + '" style="height:' + (Math.abs(b.v) / mx * 100).toFixed(1) + '%"></i></div>').join('') + '</div>'
         + '<div class="pl-bars-x">' + bars.map((b, i) => '<span>' + (o.every && i % o.every ? '' : esc(b.label)) + '</span>').join('') + '</div></div>';
     }
     // Stats of a group of graded rows.
@@ -21726,7 +21767,7 @@
         { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub, id: 'plNet' },
         { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
         { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' },
-        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(lk.label) + (half ? ' · ' + half : ''), id: 'plAvg' },
+        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')), id: 'plAvg' },
         { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' },
         { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: st.maxDD ? fmtDay(eq.from) + ' – ' + fmtDay(eq.to) : 'no fall' }
       ], 'top');
@@ -21894,7 +21935,9 @@
       ], 'g8');
       // Spread of results: half-R bins
       const bins = []; for (let b = -1.5; b <= 3; b += 0.5) bins.push(b);
-      const bars = bins.map((b, i) => ({ label: (b > 0 ? '+' : b < 0 ? '−' : '') + Math.abs(b) + 'R', v: rs.filter(r => i === 0 ? r < b + 0.5 : i === bins.length - 1 ? r >= b : r >= b && r < b + 0.5).length, tone: b < 0 ? 'neg' : '' }));
+      // Each bar is labelled by where its bin starts; the first holds every result under −1R, the last every one from +3R (tooltip says the range).
+      const rl = b => (b > 0 ? '+' : b < 0 ? '−' : '') + Math.abs(b) + 'R';
+      const bars = bins.map((b, i) => ({ label: i === 0 ? '<' + rl(b + 0.5) : rl(b), tip: i === 0 ? 'under ' + rl(b + 0.5) : i === bins.length - 1 ? rl(b) + ' or more' : rl(b) + ' to ' + rl(b + 0.5), v: rs.filter(r => i === 0 ? r < b + 0.5 : i === bins.length - 1 ? r >= b : r >= b && r < b + 0.5).length, tone: b < 0 ? 'neg' : 'pos' }));
       const charts = '<div class="pl-g pl-g21">' + plSec('Equity curve', 'Every alert at 1R · hover a point', plCurve('plBtEq', graded, 'Equity', true)) + plSec('Spread of results', 'R per trade', plBars(bars, { every: 2 })) + '</div>';
       // How they ended
       const mix = plGroups(graded, (g, o) => { const l = String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat')); return l; });
@@ -22155,7 +22198,7 @@
       // Daily P&L: the last 7 days with trades
       const by7 = new Map(); all.forEach(t => { const d = dayOf(t); if (!d) return; by7.set(d, (by7.get(d) || 0) + (t.pnl || 0)); });
       const d7 = [...by7].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 7).reverse(), mx = Math.max(1e-9, ...d7.map(([, v]) => Math.abs(v)));
-      const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
+      const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
       host.innerHTML = kpi + '<div class="pl-g pl-g21">' + plSec('Equity', (mk === 'all' ? 'All time' : monthLabel(mk)) + ', ' + cur, eq) + plSec('Daily P&amp;L', 'Last ' + d7.length + ' trading days', daily) + '</div>';
       curveBind('plDashEq');
     }

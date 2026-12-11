@@ -7847,6 +7847,36 @@ async function proLapRun() {
     check(dash.vis && dash.kpi === 6, 'dashboard pro numbers: ' + JSON.stringify(dash));
     await page.evaluate(() => switchTab('signals'));
     check(await page.evaluate(() => document.getElementById('plDash').offsetParent === null), 'dashboard numbers hidden on Signals');
+    // v.271 audit: header fits with 5-digit counts, no doubled word, wins green in the spread, memos give the same answers.
+    const v271 = await page.evaluate(() => {
+      setSigSec('report');
+      const out = {};
+      document.querySelectorAll('#sigKindBar button').forEach(b => { b.innerHTML = b.innerHTML.replace(/\d+(?=\s*<\/span>|$)/, '99999'); });
+      out.hscroll = document.documentElement.scrollWidth > innerWidth + 1;
+      out.avg = (document.getElementById('plAvg') || {}).innerText || '';
+      out.posBars = document.querySelectorAll('#pl_report .pl-bar i.pos').length;
+      out.firstBar = (document.querySelector('#pl_report .pl-bars-x span') || {}).innerText || '';
+      // istParts by arithmetic = Intl's IST parts
+      let bad = 0; for (let i = 0; i < 3000; i++) { const d = new Date(1.6e12 + i * 7919e3 + i * 13); const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); const q = istParts(d); if (['year', 'month', 'day', 'hour', 'minute'].some(k => p[k] !== q[k])) bad++; }
+      out.istBad = bad;
+      // mktBiasOn memo = a fresh read, and a new Day / 4h pick starts it afresh
+      const gs = state.signals.slice(0, 400), a1 = gs.map(g => mktBiasOn(g.date, g.time)); mktBiasMemo = null; const a2 = gs.map(g => mktBiasOn(g.date, g.time));
+      const tf = state.ui.mktTf; state.ui.mktTf = tf === '1d' ? '4h' : '1d'; const keyTf = mktBiasMemo.tf; mktBiasOn(gs[0].date, gs[0].time); out.tfReset = mktBiasMemo.tf !== keyTf; state.ui.mktTf = tf;
+      out.biasSame = JSON.stringify(a1) === JSON.stringify(a2);
+      // setupAlertIndex: kept between redraws, rebuilt when the alerts change
+      const i1 = setupAlertIndex(), i2 = setupAlertIndex(); const keep = state.signals; state.signals = state.signals.slice(); const i3 = setupAlertIndex(); state.signals = keep;
+      out.idxKept = i1 === i2 && i3 !== i1 && JSON.stringify(Object.keys(i3)) === JSON.stringify(Object.keys(i1));
+      // the bot card with no sync token
+      out.bot = botOnline().label;
+      return out;
+    });
+    check(!v271.hscroll, 'header with 5-digit counts does not scroll the page sideways');
+    check(!/\b(\w+)\s*·\s*\1\b/i.test(v271.avg), 'Avg trade sub has no doubled word: ' + JSON.stringify(v271.avg));
+    check(v271.posBars > 0 && /^</.test(v271.firstBar), 'spread: win bars green, first bar "<-1R": ' + v271.posBars + ' ' + v271.firstBar);
+    check(v271.istBad === 0, 'istParts = Intl IST parts (' + v271.istBad + ' differ)');
+    check(v271.biasSame && v271.tfReset, 'mktBiasOn memo = fresh read, resets on Day/4h: ' + JSON.stringify(v271));
+    check(v271.idxKept, 'setupAlertIndex kept between redraws, rebuilt for new alerts');
+    check(v271.bot === 'Not connected', 'bot card without sync says Not connected: ' + v271.bot);
     // Under 1280px the older layout comes back.
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.waitForTimeout(500);
