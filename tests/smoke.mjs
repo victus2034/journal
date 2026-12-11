@@ -7805,9 +7805,12 @@ async function proLapRun() {
     }
     // Report: Total R = the old report's, Break down by switches the dimension.
     await page.evaluate(() => setSigSec('report'));
-    const rep = await page.evaluate(() => { const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); const tot = g.reduce((a, x) => a + x.o.r, 0); setSigBtDim('side'); return { txt: document.getElementById('pl_report').innerText, tot: rfmt(tot).replace('-', '−'), rows: document.querySelectorAll('#plBdT tbody tr').length }; });
+    const rep = await page.evaluate(() => { const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); const tot = g.reduce((a, x) => a + x.o.r, 0); setSigBtDim('side'); return { txt: document.getElementById('pl_report').textContent, tot: rfmt(tot).replace('-', '−'), rows: document.querySelectorAll('#plBdT tbody tr').length }; });
     check(rep.txt.indexOf(rep.tot) !== -1, 'report Total R ' + rep.tot);
     check(rep.rows === 2, 'Break down by side: 2 rows, got ' + rep.rows);
+    // Report: the numbers the header already shows are folded away (More numbers), the rest stay open.
+    const fold = await page.evaluate(() => { const d = document.querySelector('#pl_report details[data-plfold="rpMore"]'); return { has: !!d, open: d && d.open, main: [...document.querySelectorAll('#pl_report > section .pl-kpi .pl-l')].map(x => x.textContent).slice(0, 8).join() }; });
+    check(fold.has && !fold.open && /Fill rate/.test(fold.main) && !/Win rate/.test(fold.main), 'report folds the header repeats: ' + JSON.stringify(fold));
     // Alert log: the Won chip lists only wins, the search keeps one coin.
     await page.evaluate(() => setSigSec('alerts'));
     const log = await page.evaluate(() => {
@@ -7894,6 +7897,12 @@ async function proLapRun() {
       }
     }
     await page.evaluate(() => setSigSec('overview'));
+    // Live bot: one tap back to the bot's setups of this kind (Trendline: TL breaks, TL with BTC trend).
+    const lb = await page.evaluate(() => { setSigKind('trendline'); plHeadPaint(); const b = document.getElementById('plBotReset'); if (!b) return null; const ks = [...b.querySelectorAll('[data-botopen]')].map(x => x.dataset.botopen); setSigDow('sat'); (b.querySelector('[data-botopen]') || b).click(); return { ks, dow: state.ui.sigDow, kind: sigKind() }; });
+    check(lb && lb.ks.join() === 'brk,trend' && lb.dow === '' && lb.kind === 'trendline', 'Live bot button: ' + JSON.stringify(lb));
+    // Older alerts: offered (not loaded) once the Period reaches before 1 Jun 2026 and none are on the device.
+    const old = await page.evaluate(() => { const has = (state.signals || []).some(g => g.kind === 'trendline' && g.date < RB25_BEFORE); const p = sigPeriod().mode; setSigPeriod('all'); const all = !!document.getElementById('plOlder'); setSigPeriod('7d'); const wk = !!document.getElementById('plOlder'); setSigPeriod(p); return { has, all, wk }; });
+    check(old.all === !old.has && !old.wk, 'older alerts note on All only when none are held: ' + JSON.stringify(old));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
@@ -8065,6 +8074,16 @@ async function autoTradeRun() {
       check(keys.length > 0 && !diff.length, k + ': ' + diff.length + ' of ' + keys.length + ' trades differ from the ' + got.kind + ' tab: ' + diff.slice(0, 3).map(x => x + ' ' + want[x] + ' vs ' + got.rows[x]).join('; '));
       if (k === 'trend') { const tabN = Object.values(got.rows).filter(v => v != null).length; check(tabN === keys.length, 'trend: the Trendline tab has ' + tabN + ' trades, the setup ' + keys.length); }
     }
+    // Open in: filters the setup does not name go back to the bot's (a Weekday or Grade left on hid alerts).
+    const lb = await page.evaluate(() => {
+      setSigDow('sat'); setSigGrade('C'); state.ui.sigCap = 3; save();
+      botOpenIn('brk');
+      const after = { dow: state.ui.sigDow, grade: state.ui.sigGrade, cap: state.ui.sigCap, tl: state.ui.sigTlType };
+      botOpenIn('trend');
+      return { after };
+    });
+    await settle();
+    check(lb.after.dow === '' && lb.after.grade === '' && lb.after.cap === 0 && lb.after.tl === 'br', 'Open in resets Weekday / Grade / Max: ' + JSON.stringify(lb.after));
     // Saved 1 / 2 / 3 on the Fib tab (botOpenIn left the Trendline tab on the trend setup).
     const sl = await page.evaluate(() => {
       const out = {}, note = () => (document.getElementById('sigSlotNote') || {}).textContent || '', btn = () => document.getElementById('sigSlotSave');
