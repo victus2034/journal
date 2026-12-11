@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.282">
+  <meta name="app-version" content="2026-12-11.283">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -756,7 +756,7 @@
     .pl-fl{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;font-size:13px;color:var(--txt)}
     .pl-f i{font-style:normal;color:var(--dim)}
     .pl-chg{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pos);margin-left:4px;vertical-align:1px}
-    .pl-fbtn{display:flex;gap:.4rem}
+    .pl-fbtn{display:flex;gap:.4rem}.pl-older{flex-basis:100%;font-size:12px;color:var(--dim);margin-top:.35rem}.pl-botm{position:relative}.pl-botm>summary{list-style:none;cursor:pointer}.pl-botm>summary::-webkit-details-marker{display:none}.pl-botm-l{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:190px;display:flex;flex-direction:column;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:.25rem;box-shadow:0 6px 20px rgba(0,0,0,.15)}.pl-botm-l button{text-align:left;padding:.45rem .6rem;border-radius:6px;font-size:12.5px;white-space:nowrap}.pl-botm-l button:hover{background:rgba(0,0,0,.06)}
     .pl-btn{font-size:13px;padding:.35rem .8rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);white-space:nowrap}
     .pl-btn:hover{border-color:var(--ink)}
     .pl-btn.ink{background:var(--ink);color:var(--paper);border-color:var(--ink)}
@@ -779,6 +779,7 @@
     .pl-pos{color:var(--pos)!important}.pl-neg{color:var(--neg)!important}
     /* Sections: 2px ink rule over a serif title */
     .pl-sec{border-top:2px solid var(--ink);padding-top:.6rem;min-width:0}
+    details.pl-fold>summary{list-style:none;cursor:pointer;margin-bottom:0}details.pl-fold>summary::-webkit-details-marker{display:none}details.pl-fold[open]>summary{margin-bottom:.7rem}details.pl-fold>summary h3::before{content:'▸ ';color:var(--dim);font-size:12px}details.pl-fold[open]>summary h3::before{content:'▾ '}
     .pl-sh{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.7rem;min-height:28px}
     .pl-sh h3{font-family:var(--serif);font-size:16px;font-weight:600;color:var(--txt);margin:0}
     .pl-note{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
@@ -12172,7 +12173,14 @@
     const SIG_DOWS = [["mon", "Mon", 1], ["tue", "Tue", 2], ["wed", "Wed", 3], ["thu", "Thu", 4], ["fri", "Fri", 5], ["sat", "Sat", 6], ["sun", "Sun", 0]];
     const SIG_DOW_ORDER = SIG_DOWS.map(d => d[0]);
     function sigDowKey() { const a = selOf(state.ui.sigDow, SIG_DOW_ORDER); return a.length === 7 ? "" : a.join(","); }
-    function sigDowOf(sig) { const x = btDate(sig && sig.date); if (!x) return ""; const d = SIG_DOWS.find(y => y[2] === x.getDay()); return d ? d[0] : ""; }
+    // One weekday per date string (a few hundred dates against thousands of alerts a redraw).
+    const sigDowMemo = new Map();
+    function sigDowOf(sig) {
+      const ds = String(sig && sig.date || "");
+      let v = sigDowMemo.get(ds);
+      if (v === undefined) { const x = btDate(ds), d = x && SIG_DOWS.find(y => y[2] === x.getDay()); v = d ? d[0] : ""; if (sigDowMemo.size > 5000) sigDowMemo.clear(); sigDowMemo.set(ds, v); }
+      return v;
+    }
     function sigDowPass(sig, k) { return !k || hasSel(k, sigDowOf(sig)); }
     function sigDowLabel(k) {
       const a = selOf(k, SIG_DOW_ORDER), j = a.join(",");
@@ -13468,7 +13476,8 @@
       const head = '<div class="flex flex-wrap items-center justify-between gap-2 mb-1"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Backtest report</h3></div>'
         + '<button type="button" onclick="exportSigBacktestCsv()" class="px-2.5 py-1 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Export CSV</button></div>';
       const graded = sigGraded(pairs);
-      if (plOn()) withOutcomeCache(() => inSigScope(() => plReport(pairs)));
+      // The laptop / iPad / iPhone look draws its own report; the older one under it is hidden, so it is not built.
+      if (plOn()) { withOutcomeCache(() => inSigScope(() => plReport(pairs))); return; }
       if (!graded.length) { host.innerHTML = head + '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
       const rs = graded.map(x => x.o.r), st = sigRunStats(rs);
       const filled = pairs.filter(pr => pr.signal.filled === true).length, nofill = pairs.filter(pr => pr.signal.filled === false).length;
@@ -16839,7 +16848,12 @@
     // could have used at the time. Checked on Delta's BTC candles, Feb - Oct 2026: chop such as
     // 4-14 Jul (62-65k) and 4-14 Aug (63-65k) reads sideways, 20 Aug - 8 Sep and 19-30 Sep bullish.
     const MKT_EMA = 20, MKT_ATR = 14, MKT_SLOPE_DAYS = 5, MKT_BAND_ATR = 0.75, MKT_WARM = 40;
-    function utcDay(ms) { return new Date(ms == null ? Date.now() : ms).toISOString().slice(0, 10); }
+    // Today's UTC day is asked thousands of times a redraw (every BTC-trend lookup): kept until the next UTC midnight.
+    let utcTodayMemo = null;
+    function utcDay(ms) {
+      if (ms == null) { const now = Date.now(); if (utcTodayMemo && now >= utcTodayMemo.from && now < utcTodayMemo.to) return utcTodayMemo.d; const from = now - now % 864e5; utcTodayMemo = { from, to: from + 864e5, d: new Date(from).toISOString().slice(0, 10) }; return utcTodayMemo.d; }
+      return new Date(ms).toISOString().slice(0, 10);
+    }
     function mktNextDay(d) { return utcDay(Date.parse(d + "T00:00:00Z") + 864e5); }
     let mktTrendMemo = null;
     // { "YYYY-MM-DD" (UTC day): { bias, dist, slope, ema, atr, close, asOf } } for every day the
@@ -17773,6 +17787,7 @@
         sigEarly: r.early > 0 ? botPick(r.early, EARLY_PCTS, name + " early entry %", warn) : 0, sigStop: st, sigPart: { q: 0, at: 1, atP: 0.5, beQ: 0 }, sigTrail: tr, sigHold: r.hold > 0 ? "20" : "tp" };
     }
     const BOT_BASE = { sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "", sigCoins: "", sigLvl: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "" };
+    const BOT_OPEN_RESET = { niftyFilter: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigCoinRank: "" };
     let botSetMemo = null;
     function botSetups(cfg) {
       const c = cfg || botCfg(), key = JSON.stringify(c);
@@ -18052,6 +18067,9 @@
     function botOpenIn(k) {
       const { S, c } = botSetups(), s = S.find(x => x.k === k);
       if (!s) return;
+      // Filters a setup does not name go back to how the bot plays them (a Weekday or Grade left on from another mix
+      // used to stay on and hide alerts the bot takes). One trade per coin stays off: a setup is graded alone, as on the Auto trade tab.
+      Object.assign(state.ui, BOT_OPEN_RESET);
       Object.keys(s.cfg).forEach(key => { if (key !== "bsPhase") state.ui[key] = JSON.parse(JSON.stringify(s.cfg[key])); });
       state.ui.sigKind = s.kind; state.ui.sigDay = ""; state.ui.sigSkipTiny = false; state.ui.sigNoFee = false; state.ui.bsUsed = null;
       let note = "";
@@ -19476,7 +19494,7 @@
       el.innerText = (last ? "Newest alert " + last.trim() + (at ? " · checked " + hhmm(at.getHours() * 60 + at.getMinutes()) : "") : "")
         + (sigAutoFailAt ? (last ? " · " : "") + "couldn't reach the scanner, trying again in 2 min" : last ? " · auto every 10 min" : "");
     }
-    function openScannerImport() {
+    function openScannerImport(preset) {
       if (scannerLocked()) { toast("Locked: connect GitHub sync in Settings first"); return; }
       const cache = {};
       let plan = { fresh: [], upgrades: [] };
@@ -19530,7 +19548,8 @@
         }));
         const cutoffOf = () => impCutoff(back.value);
         // The pick is remembered (state.ui.sigImpBack / sigImpTf) and used by the quiet refresh too.
-        back.value = IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1";
+        back.value = IMP_BACK.indexOf(preset) !== -1 ? preset : IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1";
+        if (preset === "2025" && mkt.value === "nse") mkt.value = "crypto";
         let picked = impTfs();
         const tfBox = body.querySelector('#scanTf');
         const paintTf = () => tfBox.querySelectorAll('button').forEach(b => {
@@ -21795,6 +21814,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.283', pr: 192, title: 'Faster report, Live bot button, older alerts on request', pts: ['Backtest report: about twice as fast per click; it opens with the numbers the header does not show, the rest folded (More numbers, How sure, Outcomes, Top coins)', 'Live bot button on Fib / Trendline: one tap sets every filter to a live bot setup; Open in no longer keeps an old Weekday / Grade / Max filter', 'A Period before 1 Jun 2026 offers to load the older alerts (Jan 2025 on) instead of nothing'] },
       { v: '2026-12-11.282', pr: 191, title: 'Auto trade: Grade + Weekday live, overlap, sync and bot vs backtest checks', pts: ['Added strategies with Grade or Weekday now trade live (were Backtest only): Save in Settings → Auto trade', 'Warns when two strategies want the same alerts, and when your saved settings differ from what the bot runs', 'New "Bot vs backtest, last 7 days": each real bot trade next to what the backtest says (missed, extra, different exit)'] },
       { v: '2026-12-11.281', pr: 190, title: 'Settings → Auto trade: Remove strategies', pts: ['Each strategy card has Remove (was On / Off); a removed one leaves the list and gets an Add back button', 'Strategies added from a saved slot now show in Settings too, with Remove (tap twice)'] },
       { v: '2026-12-11.280', pr: 189, title: 'Auto trade: added strategy gets the shared alerts', pts: ['An alert that an added strategy and a built-in strategy both want now goes to the added one, like the live bot (it tries added strategies first). Before, the built-in took it and the added card showed it as skipped by the limits'] },
@@ -22077,6 +22097,13 @@
     const plRR = v => v == null || !isFinite(v) ? '—' : plNum(v) + 'R';
     const plPct = v => v == null || !isFinite(v) ? '—' : v.toFixed(1) + '%';
     const plSym = s => esc(String(s || '?').replace(/^B-/, '').replace(/_?USDT?$|USD$/, ''));
+    // A section folded away (lakky, 2026-12-11: "fewer, clearer numbers: one main answer per section, details folded"):
+    // closed by default unless opened before (state.ui.plFold[key], kept on this device).
+    function plFold(key, title, note, body, open) {
+      const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : {}, o = key in f ? !!f[key] : !!open;
+      return '<details class="pl-sec pl-fold" data-plfold="' + key + '"' + (o ? ' open' : '') + ' ontoggle="plFoldSet(this)"><summary class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</summary>' + body + '</details>';
+    }
+    function plFoldSet(el) { const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : (state.ui.plFold = {}); f[el.dataset.plfold] = el.open; save(); }
     function plSec(title, note, body, cls) { return '<section class="pl-sec' + (cls ? ' ' + cls : '') + '"><div class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>' + body + '</section>'; }
     // cols: [label, num?]; rows: arrays of cell html (or { cells, cls }).
     function plTbl(cols, rows, o) {
@@ -22199,7 +22226,30 @@
       const chips = plFilterChips(), anyChg = chips.some(c => c[2]);
       f.innerHTML = '<div class="pl-fl">' + chips.map(c => '<span class="pl-f"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
         + '<div class="pl-fbtn"><button type="button" id="plAllFilters" class="pl-btn ink" onclick="plToggleFilters()">' + (plFiltersOpen() ? 'Close filters' : 'All filters') + '</button>'
-        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + '</div>';
+        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + '</div>' + plOlderNote();
+    }
+    // Older alerts load only when asked (lakky, 2026-12-11: "load old alerts only when a long Period is picked"): the device
+    // keeps alerts from 1 Jun 2026; the fib / trendline history before it (Jan 2025 on, ~70 MB) is offered once the Period
+    // reaches back past that and none of it is on this device.
+    function plOlderNote() {
+      const kind = sigKind();
+      if ((kind !== 'fib' && kind !== 'trendline') || sigMarketMode() === 'nse' || scannerLocked()) return '';
+      const p = sigPeriod(), r = sigPeriodRange();
+      if (state.ui.sigDay || (r.from && r.from >= RB25_BEFORE) || (!r.from && p.mode !== 'all' && p.mode !== 'custom')) return '';
+      if ((state.signals || []).some(g => g.kind === kind && g.date < RB25_BEFORE)) return '';
+      return '<div id="plOlder" class="pl-older">This Period starts before ' + fmtDay(RB25_BEFORE) + ', and older alerts are not on this device. <button type="button" class="pl-a" onclick="openScannerImport(\'2025\')">Load Jan 2025 – May 2026 (~70 MB)</button></div>';
+    }
+    // One tap back to what the live bot plays (lakky, 2026-12-11: "one-tap reset to live bot settings"): the bot's setups of
+    // this tab's kind that are on, each opening its exact settings (botOpenIn). One setup = one button, more = a short menu.
+    function plBotBtn() {
+      const kind = sigKind();
+      if (kind !== 'fib' && kind !== 'trendline') return '';
+      let S = [];
+      try { S = botSetups().S.filter(x => x.kind === kind && x.on && !x.gone); } catch (e) { return ''; }
+      if (!S.length) return '';
+      if (S.length === 1) return '<button type="button" id="plBotReset" class="pl-btn" onclick="botOpenIn(\'' + esc(S[0].k) + '\')" title="Set every filter and rule to the live bot\'s ' + esc(S[0].label) + '">Live bot</button>';
+      return '<details id="plBotReset" class="pl-botm"><summary class="pl-btn" title="Set every filter and rule to one of the live bot\'s setups">Live bot ▾</summary><div class="pl-botm-l">'
+        + S.map(x => '<button type="button" data-botopen="' + esc(x.k) + '" onclick="botOpenIn(\'' + esc(x.k) + '\')">' + esc(x.label) + '</button>').join('') + '</div></details>';
     }
     function plSigHead(pairs) {
       let host = document.getElementById('plHead');
@@ -22376,19 +22426,24 @@
       const filled = pairs.filter(pr => pr.signal.filled === true).length, nofill = pairs.filter(pr => pr.signal.filled === false).length;
       const first = graded[0].pr.signal.date, last = graded[graded.length - 1].pr.signal.date, days = Math.max(1, Math.round((btDate(last) - btDate(first)) / 864e5) + 1);
       const dm = plDemo(graded), cur = dm ? dm.cfg.cur : 'USD';
-      const kpi = plKpi([
+      // The header above already gives the totals (net R, trades, win rate, avg, PF, max drawdown), so the report opens
+      // with the numbers it does not show and folds the repeats away (lakky, 2026-12-11: "fewer, clearer numbers").
+      const kcells = [
         { l: 'Graded alerts', v: st.n, sub: filled + ' filled · ' + nofill + ' not' }, { l: 'Fill rate', v: (filled + nofill) ? plPct(filled / (filled + nofill) * 100) : '—', sub: 'alerts that filled' },
         { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W / ' + st.losses + ' L' }, { l: 'Expectancy', v: plRR(st.avg), t: plTone(st.avg), sub: 'a trade, after fees' },
         { l: 'Total R', v: plRR(st.tot), t: plTone(st.tot), sub: dm && dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) : (st.tot / days * 7).toFixed(2) + 'R a week' },
         { l: 'R a week', v: plRR(st.tot / days * 7), t: plTone(st.tot), sub: (days / 7).toFixed(0) + ' weeks' }, { l: 'Profit factor', v: pfFmt(st.pf), sub: 'win R / loss R' },
+        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: 'longest ' + st.longestDD + ' alerts under' },
         { l: 'Recovery factor', v: st.recovery != null ? st.recovery.toFixed(2) : '—', sub: 'total / max DD' },
         { l: 'Average win', v: plRR(st.avgWin), t: 'pl-pos', sub: st.wins + ' trades' }, { l: 'Average loss', v: plRR(st.avgLoss), t: 'pl-neg', sub: st.losses + ' trades' },
         { l: 'Payoff ratio', v: st.payoff != null ? st.payoff.toFixed(2) : '—', sub: 'avg win / avg loss · break-even win ' + (st.payoff ? pct(100 / (1 + st.payoff)) : '—') },
-        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: 'longest ' + st.longestDD + ' alerts under' },
         { l: 'Streaks', v: st.maxWs + ' W · ' + st.maxLs + ' L', sub: 'most in a row' }, { l: 'Best / worst', v: plNum(st.best) + ' / ' + plNum(st.worst), sub: 'R, single trade' },
         { l: 'Spread (SD)', v: st.sd != null ? st.sd.toFixed(2) + 'R' : '—', sub: 'SQN ' + (st.sqn != null ? st.sqn.toFixed(2) + (st.sqn >= 2 ? ' good' : st.sqn >= 1 ? ' fair' : ' weak') : '—') },
         { l: 'Alerts a day', v: (pairs.length / days).toFixed(1), sub: 'in this view · ' + days + ' days' }
-      ], 'g8');
+      ];
+      const KPI_MAIN = ['Fill rate', 'R a week', 'Average win', 'Average loss', 'Payoff ratio', 'Recovery factor', 'Streaks', 'Best / worst'];
+      const kpi = plKpi(KPI_MAIN.map(l => kcells.find(c => c.l === l)), 'g8');
+      const kpiMore = plKpi(kcells.filter(c => KPI_MAIN.indexOf(c.l) === -1), 'g8');
       // Spread of results: half-R bins
       const bins = []; for (let b = -1.5; b <= 3; b += 0.5) bins.push(b);
       // Each bar is labelled by where its bin starts; the first holds every result under −1R, the last every one from +3R (tooltip says the range).
@@ -22437,7 +22492,10 @@
       let sure = '', cmp = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
       try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
-      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + mw + tt + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
+      host.innerHTML = plSec('Backtest report', head, kpi) + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
+        + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts
+        + plFold('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2) + cutT + bd + mw + tt
+        + (cmp ? plFold('rpCmp', 'Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
     }
 
@@ -22473,7 +22531,7 @@
         + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · the Period row sets the months</span></div>');
     }
     // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
-    // The BTC day is the trend going into the day (mktBiasOn: closed daily candles, no hindsight). Crypto only.
+    // BTC's trend at the alert (mktBiasOn: 4h by default, the day with Day picked; closed candles, no hindsight). Crypto only.
     const PL_TRENDS = [['bull', 'Bullish'], ['bear', 'Bearish'], ['side', 'Sideways']];
     function plTrendOf(g) { if (isNseSig(g)) return null; return mktBiasOn(g.date, g.time) || null; }
     function plTtMark(st) {
@@ -22524,7 +22582,7 @@
       }).join('');
       const ctl = '<div class="pl-seg sm">' + [['type', 'By type'], ['month', 'By month']].map(x => plChip(view === x[0], x[1], "plTtSet('" + x[0] + "')", 'data-tt="' + x[0] + '"')).join('') + '</div>';
       return plSec('Type × BTC trend', ctl, '<div class="pl-box" style="padding:.7rem 1rem"><ul id="plTtWords" style="margin:0;padding-left:1.1rem;line-height:1.7;list-style:disc">' + words + '</ul></div>' + body
-        + '<div class="pl-pager"><span>✅ works (+0.05R a trade or more) · ❌ loses · ➖ flat · ❔ under 5 trades · cell = net R, trades · win · avg</span><span>BTC trend going into the day (no hindsight)' + (nse ? ' · ' + nse + ' Indian alerts left out' : '') + '</span></div>');
+        + '<div class="pl-pager"><span>✅ works (+0.05R a trade or more) · ❌ loses · ➖ flat · ❔ under 5 trades · cell = net R, trades · win · avg</span><span>' + (mktTf() === '4h' ? "BTC's 4h trend at the alert" : 'BTC trend going into the day') + ' (no hindsight)' + (nse ? ' · ' + nse + ' Indian alerts left out' : '') + '</span></div>');
     }
 
     // ---- Losing stretch ----
