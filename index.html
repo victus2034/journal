@@ -21742,9 +21742,13 @@
       const cards = '<div class="pl-g pl-g3">' + plSec('Demo account', plLink('demo', 'Open'), demo) + plSec('Next month', plLink('est', 'Estimator'), est) + plSec('Best settings', plLink('best', 'Open'), best) + '</div>';
       // Where the result comes from + coins
       const typ = plGroups(graded, g => plSetup(g) + ' · ' + plTf(g)).slice(0, 6);
-      const coins = plGroups(graded, plCoin), cb = coins.slice(0, 3), cw = coins.length > 3 ? coins.slice(-Math.min(3, coins.length - 3)).reverse() : [];
+      // How the alerts did by BTC's day and with / against BTC's trend (the bot trades every coin, so coins are left to Breakdowns).
+      const coins = plGroups(graded, plCoin);
+      const btcOf = g => isNseSig(g) ? null : mktBiasOn(g.date, g.time);
+      const mood = plGroups(graded, g => g.side === 'short' ? 'Shorts' : 'Longs', ['Longs', 'Shorts']).concat(plGroups(graded, g => { const b = btcOf(g); return b ? MKT_LABEL[b] + ' day' : null; }, ['Bullish day', 'Bearish day', 'Sideways day'])
+        .concat(plGroups(graded, g => { const b = btcOf(g); return b === 'bull' || b === 'bear' ? ((b === 'bull') === (g.side !== 'short') ? 'With BTC trend' : 'Against BTC trend') : null; }, ['With BTC trend', 'Against BTC trend'])));
       const mid = '<div class="pl-g pl-g2">' + plSec('Where the result comes from', plLink('edge', 'Breakdowns'), plTbl([['Group'], ['Trades', 1], ['Avg', 1], ['Net', 1]], typ.map(g => [esc(g.k), g.st.n, plRv(g.st.avg), plRv(g.st.tot)])))
-        + plSec('Coins', 'Best and worst 3', plTbl([['Coin'], ['Trades', 1], ['Win', 1], ['Net', 1]], cb.concat(cw).map(g => [plSym(g.k), g.st.n, pct(g.st.win), plRv(g.st.tot)]))) + '</div>';
+        + plSec('By market', plLink('market', 'Market'), plTbl([['Side · BTC day'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], mood.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { id: 'plOvMood' }) + (mood.length < 3 ? '<p class="pl-foot">BTC days not loaded yet: open Market once online for bullish / bearish / sideways rows.</p>' : '')) + '</div>';
       // Latest alerts + what stands out
       const lat = pairs.slice().sort((a, b) => sbtWhen(b.signal) < sbtWhen(a.signal) ? -1 : 1).slice(0, 6);
       const when = g => g.date === today ? (g.time || '') : fmtDay(g.date) + ' ' + (g.time || '');
