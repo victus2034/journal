@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.263">
+  <meta name="app-version" content="2026-12-11.264">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -705,6 +705,163 @@
     @media (max-width:639px){.pro-x{display:none}}
       /* v.263: section tabs wrap to a second line on iPad / laptop instead of cutting the last one off (lakky, 11 Dec, "Alert vs" cut) */
     @media (min-width:640px){.tabs{flex-wrap:wrap;overflow-x:visible;column-gap:1.1rem;row-gap:0}}
+  </style>
+  <style id="pro-lap">
+    /* Laptop pro layout (v.264): the B Pro mock screens, 1280px+ only (body.pro-lap). */
+    body:not(.pro-lap) .pl-only,body:not(.pro-lap) .pl-host{display:none!important}
+    body.pro-lap #view-signals .sig-panels{display:none}
+    body.pro-lap.pl-fopen #view-signals .sig-panels{display:grid}
+    body.pro-lap #sigEdgeStrip>:not(#sigEmpty):not(#sigNotFinal){display:none!important}
+    body.pro-lap #sigEdgeStrip{border:0!important;background:none!important;box-shadow:none!important}
+    body.pro-lap #sigEdgeStrip:not(:has(#sigEmpty,#sigNotFinal)){display:none!important}
+    body.pro-lap [data-sigsec].pl-has>:not(.pl-host){display:none!important}
+    body.pro-lap [data-sigsec].pl-has.pl-keep-old>:not(.pl-host),body.pro-lap [data-sigsec="alerts"].pl-has.pl-old>:not(.pl-host){display:block!important}
+    body.pro-lap [data-sigsec="edge"].pl-keep-old>#sigBdTop,body.pro-lap [data-sigsec="edge"].pl-keep-old>#sigBdGrid,body.pro-lap [data-sigsec="edge"].pl-keep-old>#sigTinyBar{display:none!important}
+    body.pro-lap [data-sigsec="market"].pl-has:not(.hidden){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;align-items:start}
+    body.pro-lap [data-sigsec="market"].pl-has>#mktCalSignals{display:block!important;grid-row:1;grid-column:1}
+    body.pro-lap [data-sigsec="market"].pl-has>.pl-host{grid-column:2;grid-row:1}
+    body.pro-lap [data-sigsec]{margin-top:0}
+    body.pro-lap [data-sigsec]>.pl-host{display:flex;flex-direction:column;gap:1.75rem}
+    /* Head: kind bar + saved views beside the title */
+    body.pro-lap #view-signals .pagehead{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:.75rem}
+    #plHeadR{max-width:62%}#plHeadR .sig-slots{flex-wrap:wrap;justify-content:flex-end}#plHeadR .sl-note{flex-basis:100%;text-align:right;font-size:11.5px}
+    body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 380px;min-width:380px;order:1}
+    body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){order:3;flex-shrink:0;white-space:nowrap}
+    body.pro-lap #view-signals .pagehead>#plHeadR{order:2}
+    #plHeadR{display:flex;align-items:center;gap:.5rem;order:5;flex-wrap:wrap;justify-content:flex-end}
+    #plHeadR .seg{font-size:13px}
+    #plHeadR #sigSlotBar{margin:0}
+    /* Filter summary */
+    #plHead{display:flex;flex-direction:column;gap:1rem}
+    .pl-fbar{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.6rem}
+    .pl-fl{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;font-size:13px;color:var(--txt)}
+    .pl-f i{font-style:normal;color:var(--dim)}
+    .pl-chg{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pos);margin-left:4px;vertical-align:1px}
+    .pl-fbtn{display:flex;gap:.4rem}
+    .pl-btn{font-size:13px;padding:.35rem .8rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);white-space:nowrap}
+    .pl-btn:hover{border-color:var(--ink)}
+    .pl-btn.ink{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+    .pl-a{font-size:12.5px;color:var(--txt);text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;cursor:pointer}
+    /* KPI grids */
+    .pl-kpi{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+    .pl-kpi>div{padding:.8rem 1rem;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:.15rem;min-width:0}
+    .pl-kpi>div:first-child{border-left:0}
+    .pl-kpi.g8{grid-template-columns:repeat(8,minmax(0,1fr))}
+    .pl-kpi.g8>div:nth-child(8n+1){border-left:0}
+    .pl-kpi.g8>div:nth-child(n+9){border-top:1px solid var(--line)}
+    .pl-kpi.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .pl-kpi.g2>div:nth-child(odd){border-left:0}
+    .pl-kpi.g2>div:nth-child(n+3){border-top:1px solid var(--line)}
+    .pl-l{font-size:11.5px;font-weight:600;letter-spacing:.06em;font-variant-caps:all-small-caps;color:var(--dim)}
+    .pl-kpi b{font-family:var(--serif);font-weight:500;font-size:19px;line-height:1.25;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pl-kpi b.big{font-size:28px}
+    .pl-kpi.top b{font-size:22px}.pl-kpi.top b.big{font-size:30px}
+    .pl-s{font-size:12px;color:var(--dim);line-height:1.35}
+    .pl-pos{color:var(--pos)!important}.pl-neg{color:var(--neg)!important}
+    /* Sections: 2px ink rule over a serif title */
+    .pl-sec{border-top:2px solid var(--ink);padding-top:.6rem;min-width:0}
+    .pl-sh{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.7rem;min-height:28px}
+    .pl-sh h3{font-family:var(--serif);font-size:16px;font-weight:600;color:var(--txt);margin:0}
+    .pl-note{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
+    .pl-sub{border-top:2px solid var(--ink);padding-top:.6rem;margin-top:.5rem}
+    .pl-g{display:grid;gap:1.5rem;align-items:start}
+    .pl-g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .pl-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .pl-g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+    .pl-box{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+    .pl-empty{padding:1rem;color:var(--dim);font-size:13px}
+    .pl-old{padding:.8rem 1rem;font-size:12px}
+    /* Tables */
+    .pl-t{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums lining-nums;font-family:inherit}
+    .pl-t th{text-align:left;font-size:11.5px!important;font-weight:600!important;letter-spacing:.06em;font-variant-caps:all-small-caps;color:var(--dim)!important;background:var(--inset);padding:.6rem .9rem;border-bottom:1px solid var(--line);white-space:nowrap}
+    .pl-t td{padding:.62rem .9rem;border-top:1px solid var(--line);color:var(--txt);white-space:nowrap}
+    .pl-t tbody tr:first-child td{border-top:0}
+    .pl-t .num{text-align:right}
+    .pl-t tr.pl-tot td{font-weight:600}
+    .pl-t.tight{font-size:13px}.pl-t.tight td,.pl-t.tight th{padding-left:.55rem;padding-right:.55rem}
+    .pl-box{overflow-x:auto!important}
+    .pl-t tbody tr:hover td{background:var(--hover)}
+    .pl-tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:1px 6px;border:1px solid currentColor;border-radius:3px}
+    .pl-tag.pos{color:var(--pos)}.pl-tag.neg{color:var(--neg)}
+    .pl-dot{font-size:12px;white-space:nowrap}
+    .pl-dot::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--dim)}
+    .pl-dot.won::before{background:var(--pos)}.pl-dot.lost::before{background:var(--neg)}.pl-dot.open::before,.pl-dot.wait::before{background:var(--ink)}
+    .pl-pager{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin-top:.5rem}
+    .pl-pager .pl-a{font-size:12px}
+    /* Controls */
+    .pl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.7rem 1rem;margin-bottom:.9rem}
+    .pl-seg{display:inline-flex;border:1px solid var(--line2);border-radius:5px;overflow:hidden}
+    .pl-seg.sm{flex-wrap:wrap;border:0;gap:.3rem;overflow:visible}
+    .pl-chip{font-size:13px;padding:.35rem .8rem;background:var(--surface);color:var(--txt);border-left:1px solid var(--line2);white-space:nowrap}
+    .pl-seg>.pl-chip:first-child{border-left:0}
+    .pl-seg.sm .pl-chip{font-size:12px;padding:.2rem .6rem;border:1px solid var(--line2);border-radius:4px}
+    .pl-chip.on{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)}
+    .pl-in{font-size:13px;padding:.35rem .7rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);width:150px}
+    /* Right now / lists / callout */
+    .pl-rn{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.65rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
+    .pl-rn:first-child{border-top:0}
+    .pl-rn small,.pl-list small{display:block;font-size:11.5px;color:var(--dim)}
+    .pl-rn b,.pl-list b{font-weight:600;white-space:nowrap}
+    .pl-list>div{display:flex;justify-content:space-between;gap:1rem;padding:.65rem 1rem;border-top:1px solid var(--line);border-left:3px solid transparent;font-size:13.5px}
+    .pl-list>div:first-child{border-top:0}
+    .pl-list>div.up{border-left-color:var(--pos)}.pl-list>div.dn{border-left-color:var(--neg)}
+    .pl-callout{padding:1rem 1.1rem;border-left:3px solid var(--pos);display:flex;flex-direction:column;gap:.25rem}
+    .pl-callout b{font-family:var(--serif);font-size:15px;font-weight:600}
+    /* Charts */
+    .pl-chart .dc{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.7rem .8rem .4rem;margin:0!important}
+    .pl-chart .dc-head{display:none}
+    .pl-chart polyline{stroke:var(--ink)!important;stroke-width:1.6}
+    .pl-chart linearGradient stop{stop-color:var(--pos)!important;stop-opacity:.1!important}
+    .pl-chart.nodd .dc-dd,.pl-chart.nodd .dc-y2,.pl-chart.nodd .dc-ddlab{display:none!important}
+    .pl-chart .dc-ddfill{fill:color-mix(in srgb,var(--neg) 18%,transparent)!important}
+    .pl-bars{padding:.8rem .9rem .5rem}
+    .pl-bars-in{display:flex;align-items:flex-end;gap:6px;height:150px;border-bottom:1px solid var(--line)}
+    .pl-bar{flex:1;height:100%;display:flex;align-items:flex-end}
+    .pl-bar i{display:block;width:100%;background:color-mix(in srgb,var(--txt) 40%,transparent);min-height:1px}
+    .pl-bar i.neg{background:color-mix(in srgb,var(--neg) 65%,transparent)}
+    .pl-bars-x{display:flex;gap:6px;font-size:11px;color:var(--dim);margin-top:.3rem}
+    .pl-bars-x span{flex:1;text-align:center;white-space:nowrap}
+    /* Section tabs on one line */
+    body.pro-lap #sigSecBar{flex-wrap:nowrap!important;column-gap:.55rem!important;font-size:12.5px;overflow-x:auto}
+    body.pro-lap #sigSecBar>*{font-size:12.5px!important}
+    body.pro-lap #sigSecBar .tab-grp{margin-left:.35rem;font-size:10.5px!important}
+    body.pro-lap #sigSecBar .tab{white-space:nowrap;padding-left:0;padding-right:0}
+
+    /* Older blocks shown on the laptop layout (Demo, Estimator, Best settings, and the detail under other sections):
+       the same ruled look as the new blocks. */
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigVsMine,#sigTgtCmp,#sigSetups,#sigBot){background:none!important;border:0!important;border-top:2px solid var(--ink)!important;border-radius:0!important;padding:.7rem 0 0!important;box-shadow:none!important;font-size:13px}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigVsMine,#sigTgtCmp,#sigSetups) h3:first-of-type,body.pro-lap #sigFall>div:first-child>.font-bold:first-child{font-family:var(--serif)!important;font-size:16px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest) .w-2.h-2.rounded-full.bg-amber-400{display:none}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigVsMine,#sigTgtCmp,#sigSetups,.pl-old) div.text-amber-300.font-bold{display:block;font-family:var(--serif)!important;font-size:15px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;font-variant-caps:normal!important;color:var(--txt)!important;border-top:1px solid var(--line2);padding-top:.6rem;margin-top:1.4rem!important;margin-bottom:.5rem!important}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigVsMine,#sigTgtCmp,#sigSetups,.pl-old) table:not(.pl-t){background:var(--surface);box-shadow:0 0 0 1px var(--line);border-radius:6px;border-collapse:collapse;font-size:13px}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigVsMine,#sigTgtCmp,#sigSetups,.pl-old) table:not(.pl-t) :is(th,td){padding:.5rem .7rem!important}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigVsMine,#sigTgtCmp,#sigSetups,.pl-old) table:not(.pl-t) td{border-top:1px solid var(--line)}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall) .statrow{background:var(--surface)}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall) :is(.bg-black\/40,.bg-\[\#0A0F18\],.bg-\[\#070A11\]){background:var(--surface)!important}
+    body.pro-lap .dc polyline{stroke:var(--ink)!important;stroke-width:1.6}
+    body.pro-lap .dc linearGradient stop{stop-color:var(--pos)!important;stop-opacity:.1!important}
+    body.pro-lap .dc .dc-ddfill{fill:color-mix(in srgb,var(--neg) 18%,transparent)!important}
+    body.pro-lap .dc{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:6px}
+    body.pro-lap .dc-head .text-amber-300{font-family:var(--serif);font-size:15px;color:var(--txt)!important}
+
+    /* Dashboard (laptop): the 6 numbers, equity + daily P&L, then open positions and the latest trades */
+    body.pro-lap #view-dashboard:not(.hidden){display:flex;flex-direction:column;gap:1.5rem}
+    body.pro-lap #view-dashboard>*{order:5;margin-top:0!important;margin-bottom:0!important}
+    body.pro-lap #view-dashboard>#plDash{order:0;display:flex;flex-direction:column;gap:1.5rem}
+    body.pro-lap #view-dashboard>#dashDesk{order:1}
+    body.pro-lap #dashDesk{display:flex;flex-direction:column;gap:1.5rem}
+    body.pro-lap #dashDesk>.pro-g2{order:2;display:block}
+    body.pro-lap #dashDesk #dashDaily{display:none}
+    body.pro-lap #dashDesk>#dashBotOpen{order:1}
+    .pl-daily>div{display:grid;grid-template-columns:70px 1fr 90px;align-items:center;gap:.8rem;padding:.6rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
+    .pl-daily>div:first-child{border-top:0}
+    .pl-daily span{color:var(--mut)}
+    .pl-daily i{display:block;height:6px}
+    .pl-daily i b{display:block;height:100%;background:var(--pos);border-radius:1px}
+    .pl-daily i b.neg{background:var(--neg)}
+    .pl-daily em{font-style:normal;text-align:right;font-weight:600}
+    /* Older blocks kept under a pro section: quiet cards */
+    body.pro-lap [data-sigsec].pl-keep-old>:not(.pl-host){margin-top:1rem}
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -4467,6 +4624,7 @@
       const tbody = document.getElementById('signalsTableBody');
       if (!tbody) return;
       sigView = { pairs: [], mkt: null, done: {} };
+      plSync();
       const kind = sigKind();
       renderSigFresh();
       renderSigKindBar(kind);
@@ -4475,6 +4633,7 @@
       const botWrap = document.getElementById('sigBotWrap');
       if (botWrap) botWrap.classList.toggle('hidden', !isBot);
       document.querySelectorAll('#view-signals .sig-panels, #sigEdgeStrip, #sigSecBar').forEach(el => el.classList.toggle('bot-hide', isBot));
+      const plh = document.getElementById('plHead'); if (plh) plh.classList.toggle('bot-hide', isBot);
       if (isBot) { renderSlotBar(kind); document.querySelectorAll('#view-signals [data-sigsec]').forEach(el => el.classList.add('hidden')); renderBotTab(); return; }
 
       // --- period bar ---
@@ -4644,6 +4803,7 @@
       tgtGen++;
       if (sigTgt()) { const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
       renderSignalEdgeAnalysis(sigView.pairs);
+      if (plOn()) { plSigHead(sigView.pairs); plAlerts(sigView.pairs); plVsMe(sigView.pairs); }
       drawSigSec(sigCurSec());
 
       // --- filled/taken/never-filled/everything filter ---
@@ -6818,6 +6978,7 @@
 
       renderKPIRibbon(s, days, cur);
       try { renderDashDesk(scopedAll, cur); } catch (e) { const d = document.getElementById('dashDesk'); if (d) d.innerHTML = ''; }
+      try { plDash(scopedAll, s, cur); } catch (e) { const d = document.getElementById('plDash'); if (d) d.innerHTML = ''; }
       updateGoalDisplays(cur);
       updateRiskStatusStrip(cur);
       updateDuplicateWarning();
@@ -6832,6 +6993,7 @@
     // Refresh the dashboard and whichever other tab is open, so an import, a
     // delete or a sync shows up where you are looking instead of on the next visit.
     function renderAll() {
+      plSync();
       fillFromAlerts();
       // The dashboard is drawn in full only while it is on screen (switching to it
       // draws it); elsewhere just the header it shares with every tab is refreshed.
@@ -12342,6 +12504,7 @@
     // One line per panel, shown when it is folded (and each panel's Reset button).
     function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
+      plSumArgs = [kind, coinSet, assetMode, btcHere, niftyHere];
       const chg = sigRowsChanged(coinSet, assetMode, btcHere, niftyHere);
       document.querySelectorAll('#view-signals .sig-row[data-k]').forEach(r => r.classList.toggle('chg', !!chg[r.dataset.k]));
       paintSigMore();
@@ -13081,6 +13244,7 @@
       const head = '<div class="flex flex-wrap items-center justify-between gap-2 mb-1"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Backtest report</h3></div>'
         + '<button type="button" onclick="exportSigBacktestCsv()" class="px-2.5 py-1 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Export CSV</button></div>';
       const graded = sigGraded(pairs);
+      if (plOn()) withOutcomeCache(() => inSigScope(() => plReport(pairs)));
       if (!graded.length) { host.innerHTML = head + '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
       const rs = graded.map(x => x.o.r), st = sigRunStats(rs);
       const filled = pairs.filter(pr => pr.signal.filled === true).length, nofill = pairs.filter(pr => pr.signal.filled === false).length;
@@ -17135,14 +17299,14 @@
     // filters last picked, so a filter click redraws one section instead of five.
     let sigView = null; // { pairs, mkt, done }
     const SIG_LAZY = {
-      overview: pairs => renderSigOverview(pairs),
+      overview: pairs => { renderSigOverview(pairs); if (plOn()) plOverview(pairs); },
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
-      fall: pairs => renderSigFall(pairs),
+      fall: pairs => { renderSigFall(pairs); if (plOn()) plFall(pairs); },
       best: () => renderBestCard(),
-      edge: pairs => renderSigEdge(pairs),
-      market: () => renderMarketCalendar('mktCalSignals', sigView.mkt || undefined)
+      edge: pairs => { renderSigEdge(pairs); if (plOn()) plEdge(pairs); },
+      market: () => { renderMarketCalendar('mktCalSignals', sigView.mkt || undefined); if (plOn()) plMarket(sigView.pairs); }
     };
     function sigSecList() { return SIG_SECS; }
     function sigCurSec() { const l = sigSecList(); return l.some(x => x.k === state.ui.sigSec) ? state.ui.sigSec : l[0].k; }
@@ -17163,6 +17327,7 @@
       state.ui.sigSec = k; save();
       if (!sigView) { renderSignalsTable(); return; }
       renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, setSigSec);
+      plTabNames();
       // The Estimator's money follows the Demo account's settings, which may have changed since.
       if (sigCurSec() === 'est' && sigView.done.est) estDrawOut();
       drawSigSec(sigCurSec());
@@ -21029,6 +21194,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.264', pr: 177, title: 'Laptop: Signals and Dashboard laid out like the redesign', pts: ['On a laptop (1280px+) Signals has a filter summary and 6 key numbers on top, then each section as ruled tables: Overview, Alert log, Backtest report, Losing stretch, Breakdowns, Alert vs my trade, Market', 'Dashboard opens with balance, month, today, win rate, avg trade and goal, then equity and daily P&L', 'iPad and iPhone keep the older layout for now'] },
       { v: '2026-12-11.263', pr: 176, title: 'Section tabs never cut off', pts: ['On iPad and laptop the section tabs wrap to a second line when they don\'t fit, so Alert vs my trade and Market days show in full'] },
       { v: '2026-12-10.262', pr: 175, title: 'Dashboard and Auto trade desks', pts: ['Dashboard: daily P&L of the last 7 days, latest trades with Auto / Manual, the live bot\'s open positions', 'Auto trade: live bot first (status, open, realized, win rate, risk, kill switch meter, strategies live, activity), then the backtest'] },
       { v: '2026-12-10.261', pr: 174, title: 'Signals Overview', pts: ['New first section: results by period (7 / 30 / 90 days / all), Demo account money, best and worst coins, sides, timeframes', 'Latest results, with a link to the section that has the detail'] },
@@ -21252,6 +21418,534 @@
       if (state.coindcx) { delete state.coindcx; save(); }
       takeSetupLink();
     }
+    /* =================== LAPTOP PRO LAYOUT (v.264) ===================
+       lakky, 2026-12-11: "the redesign you showed me i want that same with same features ... go with laptop for now".
+       On a laptop (1280px+) every Signals section is drawn the way the B Pro mocks show it (project files
+       redesign-laptop/): a filter summary + 6 numbers on top, then each section as ruled blocks with column tables.
+       The older renderers still run underneath (same numbers, same buttons); CSS shows one or the other.
+       Phones and iPads keep the older layout until lakky signs off the laptop one. Tests set window.__oldLook. */
+    function plOn() { return document.body.classList.contains('pro-lap'); }
+    function plWant() { return window.innerWidth >= 1280 && window.__oldLook !== true; }
+    let plMoved = null;
+    function plSync() {
+      const on = plWant(), was = plOn();
+      document.body.classList.toggle('pro-lap', on);
+      // The kind bar and saved views sit beside the title, as in the mock.
+      const kb = document.getElementById('sigKindBar'), head = document.querySelector('#view-signals .pagehead');
+      if (kb && head) {
+        const box = kb.parentElement, slot = document.getElementById('sigSlotBar');
+        if (!plMoved) plMoved = { box, slot, anchor: box.nextSibling, parent: box.parentElement };
+        let r = document.getElementById('plHeadR');
+        if (on && !r) { r = document.createElement('div'); r.id = 'plHeadR'; r.className = 'pl-only'; head.insertBefore(r, head.children[1] || null); }
+        if (on && r && plMoved.box.parentElement !== r) { r.appendChild(plMoved.box); if (plMoved.slot) r.appendChild(plMoved.slot); }
+        if (!on && r && plMoved.box.parentElement === r) { plMoved.parent.insertBefore(plMoved.box, plMoved.anchor); if (plMoved.slot) plMoved.parent.insertBefore(plMoved.slot, plMoved.box.nextSibling); }
+      }
+      return on !== was;
+    }
+    let plResizeT = 0;
+    window.addEventListener('resize', () => { clearTimeout(plResizeT); plResizeT = setTimeout(() => { if (plSync() && typeof renderAll === 'function') renderAll(); }, 150); });
+    // ---- small builders ----
+    const plTone = v => v == null || !isFinite(v) || Math.abs(v) < 0.005 ? '' : v > 0 ? 'pl-pos' : 'pl-neg';
+    const plNum = (v, dp = 2) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(dp);
+    const plRv = (v, dp = 2) => '<span class="' + plTone(v) + '">' + plNum(v, dp) + '</span>';
+    const plRR = v => v == null || !isFinite(v) ? '—' : plNum(v) + 'R';
+    const plPct = v => v == null || !isFinite(v) ? '—' : v.toFixed(1) + '%';
+    const plSym = s => esc(String(s || '?').replace(/^B-/, '').replace(/_?USDT?$|USD$/, ''));
+    function plSec(title, note, body, cls) { return '<section class="pl-sec' + (cls ? ' ' + cls : '') + '"><div class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>' + body + '</section>'; }
+    // cols: [label, num?]; rows: arrays of cell html (or { cells, cls }).
+    function plTbl(cols, rows, o) {
+      o = o || {};
+      if (!rows.length) return '<div class="pl-box pl-empty">' + (o.empty || 'Nothing in this view yet.') + '</div>';
+      return '<div class="pl-box"><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
+        + rows.map(r => { const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + '">' + c + '</td>').join('') + '</tr>'; }).join('')
+        + '</tbody></table></div>';
+    }
+    // cells: { l, v, sub, t (tone class), big, tip }
+    function plKpi(cells, cls) {
+      return '<div class="pl-kpi' + (cls ? ' ' + cls : '') + '" style="--n:' + cells.length + '">' + cells.map(c => '<div' + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + (c.id ? ' id="' + c.id + '"' : '') + '><span class="pl-l">' + c.l + '</span><b class="' + (c.big ? 'big ' : '') + (c.t || '') + '">' + c.v + '</b>' + (c.sub ? '<span class="pl-s">' + c.sub + '</span>' : '') + '</div>').join('') + '</div>';
+    }
+    const plLink = (k, t) => '<button type="button" class="pl-a" onclick="ovGo(\'' + k + '\')">' + t + '</button>';
+    const plChip = (on, label, click, data) => '<button type="button" class="pl-chip' + (on ? ' on' : '') + '" onclick="' + click + '"' + (data ? ' ' + data : '') + '>' + label + '</button>';
+    const plSetup = g => {
+      if ((g.kind || 'zone') === 'fib') { const fg = typeof fibGeom === 'function' ? fibGeom(g) : null; return 'Fib ' + (fg && fg.entryLevel ? fg.entryLevel : ''); }
+      if (g.kind === 'trendline') { const br = sigIsBreak(g), l = sigTlLine(g), s = g.side === 'short' ? 'short' : 'long'; const t = SIG_TL_TYPES.find(x => x.line === l && x.side === s && x.k !== 'touch' && x.k !== 'br' && (/br$/.test(x.k) === br)); return t ? t.label : br ? 'TL break' : 'TL touch'; }
+      return 'Zone';
+    };
+    const plTf = g => esc(String(g.timeframe || '').toUpperCase().replace('1MO', '1M'));
+    const plSide = g => g.side === 'short' ? '<span class="pl-tag neg">SHORT</span>' : '<span class="pl-tag pos">LONG</span>';
+    // An alert's state: won / lost / break-even / open / waiting / unfilled.
+    function plState(pr) {
+      const o = outcomeOf(pr);
+      if (o) return o.r > 0.005 ? ['won', 'Win'] : o.r < -0.005 ? ['lost', 'Loss'] : ['be', 'Break-even'];
+      const f = tgtFilled(pr);
+      return f === true ? ['open', 'Open'] : f === false ? ['unf', 'Unfilled'] : ['wait', 'Waiting'];
+    }
+    const plDot = s => '<span class="pl-dot ' + s[0] + '">' + s[1] + '</span>';
+    // The Demo account on its own settings, over some graded alerts (null when it cannot run).
+    function plDemo(graded) {
+      try {
+        const cfg = demoCfg(); if (!cfg || cfg.err || !graded.length) return null;
+        const nf = sigNoFee(), run = demoRun(demoPlay(cfg, cfg.feesOn, graded.map(x => demoRowOf(x, nf))), cfg);
+        return { cfg, run };
+      } catch (e) { return null; }
+    }
+    // Equity: cumulative R and where the deepest fall started and ended.
+    function plEq(graded) {
+      let e = 0, peak = 0, pi = 0, best = { dd: 0, a: 0, b: 0 };
+      const eq = [0];
+      graded.forEach((x, i) => { e += x.o.r; eq.push(e); if (e >= peak) { peak = e; pi = i + 1; } else if (peak - e > best.dd) best = { dd: peak - e, a: pi, b: i + 1 }; });
+      const d = i => i > 0 && graded[i - 1] ? graded[i - 1].pr.signal.date : graded.length ? graded[0].pr.signal.date : '';
+      return { eq, dd: best.dd, from: d(Math.max(1, best.a)), to: d(best.b), sinceHigh: e - peak, atHigh: e >= peak - 1e-9 };
+    }
+    function plCurve(id, graded, title, withDd) {
+      const rs = graded.map(x => x.o.r);
+      let eqR = 0, peakR = 0;
+      const EQ = [0].concat(rs.map(r => (eqR += r))), DDR = EQ.map(v => { peakR = Math.max(peakR, v); return v - peakR; });
+      const st = sigRunStats(rs);
+      const h = curveHtml({
+        id, title, what: 'an alert', vals: EQ, fmt: (v, step) => { const d = step >= 1 ? 0 : step >= 0.1 ? 1 : 2; return (+Math.abs(v).toFixed(d) === 0 ? '0' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(d)) + 'R'; },
+        startLab: () => '', dd: DDR, ddFmt: v => v ? v.toFixed(1) + 'R' : '0R', ddLab: 'Drawdown from the last high' + (st.maxDD ? ' · max −' + st.maxDD.toFixed(2) + 'R' : ': none'),
+        date: i => fmtDay(graded[i - 1].pr.signal.date),
+        tip: i => { if (!i) return '<b>Start</b><div>0R</div>'; const x = graded[i - 1]; return curveTipHead(i, x.pr.signal) + '<div><span class="' + plTone(rs[i - 1]) + '">' + rfmt(rs[i - 1]) + '</span> ' + esc(x.o.label || '') + '</div><div>Total ' + rfmt(EQ[i]) + (DDR[i] < 0 ? ' · ' + rfmt(DDR[i]) + ' from the high' : '') + '</div>'; }
+      });
+      return '<div class="pl-chart' + (withDd ? '' : ' nodd') + '">' + h + '</div>';
+    }
+    // A bar chart: [{ label, v, tone }]
+    function plBars(bars, o) {
+      o = o || {};
+      if (!bars.length) return '<div class="pl-box pl-empty">Nothing to draw.</div>';
+      const mx = Math.max(1, ...bars.map(b => Math.abs(b.v)));
+      return '<div class="pl-box pl-bars"><div class="pl-bars-in">' + bars.map(b => '<div class="pl-bar" title="' + esc(b.label + ': ' + b.v) + '"><i class="' + (b.tone || '') + '" style="height:' + (Math.abs(b.v) / mx * 100).toFixed(1) + '%"></i></div>').join('') + '</div>'
+        + '<div class="pl-bars-x">' + bars.map((b, i) => '<span>' + (o.every && i % o.every ? '' : esc(b.label)) + '</span>').join('') + '</div></div>';
+    }
+    // Stats of a group of graded rows.
+    const plStat = xs => sigRunStats(xs.map(x => x.o.r));
+    function plGroups(graded, keyFn, order) {
+      const m = new Map();
+      graded.forEach(x => { const k = keyFn(x.pr.signal, x.o); if (k == null || k === '') return; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+      let rows = [...m].map(([k, xs]) => ({ k, xs, st: plStat(xs) }));
+      if (order) { const pos = {}; order.forEach((k, i) => { pos[k] = i; }); rows.sort((a, b) => (pos[a.k] ?? 999) - (pos[b.k] ?? 999)); }
+      else rows.sort((a, b) => b.st.tot - a.st.tot);
+      return rows;
+    }
+    const plGrpRows = rows => rows.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), '<b>' + plRv(g.st.tot) + '</b>']);
+    const PL_GCOLS = l => [[l], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]];
+    const plHour = g => { const m = toMin(g.time); if (m == null) return null; if (m === 330) return '05:30 daily close'; const h = Math.floor(m / 60); return h < 6 ? '00 – 06' : h < 12 ? '06 – 12' : h < 18 ? '12 – 18' : '18 – 24'; };
+    const PL_HOURS = ['05:30 daily close', '00 – 06', '06 – 12', '12 – 18', '18 – 24'];
+    const plBtc = g => { if (isNseSig(g)) return null; const b = mktBiasOn(g.date, g.time); return b ? MKT_LABEL[b] : null; };
+    const plCoin = g => String(g.symbol || '?').replace(/^B-/, '').replace(/_?USDT?$|USD$/, '');
+
+    // ---- Header: what the filters are set to, and the 6 numbers ----
+    let plSumArgs = null;
+    function plTabNames() { if (!plOn()) return; const m = { 'Edge & breakdowns': 'Breakdowns', 'Market days': 'Market' }; document.querySelectorAll('#sigSecBar button').forEach(b => { const t = b.textContent.trim(); if (m[t]) b.textContent = m[t]; }); }
+    function plFiltersOpen() { return state.ui.plFilters === true; }
+    function plToggleFilters() { state.ui.plFilters = !plFiltersOpen(); save(); document.body.classList.toggle('pl-fopen', plFiltersOpen()); if (plFiltersOpen()) { document.querySelectorAll('#view-signals .sig-panel').forEach(d => { d.open = true; }); const p = document.querySelector('#view-signals .sig-panels'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } plHeadPaint(); }
+    function plResetAll() { resetSigWhich(); resetSigRules(); }
+    function plFilterChips() {
+      const a = plSumArgs || [sigKind()], kind = a[0], coinSet = a[1], assetMode = a[2], btcHere = a[3], niftyHere = a[4];
+      const chg = sigRowsChanged(coinSet, assetMode, btcHere, niftyHere);
+      const range = sigPeriodRange(), per = state.ui.sigDay ? fmtDay(state.ui.sigDay) : range.from ? fmtDay(range.from) + ' – ' + (range.to ? fmtDay(range.to) : 'now') : sigPeriodLabel(sigPeriod().mode);
+      const tg = sigTgt(), mv = sigStopRule(), tr = sigTrailRule(), px = sigPartRule(), cm = SIG_COIN_MODES.find(x => x.k === sigCoinMode());
+      const out = [['Period', per, !!state.ui.sigDay || sigPeriod().mode !== 'all']];
+      if (sigMarketMode()) out.push(['Market', marketOf(sigMarketMode()).label, true]);
+      out.push(['Channel', state.ui.sigChan ? chanLabel(state.ui.sigChan) : 'All', chg.chan]);
+      if (assetMode) out.push(['Assets', assetOf(assetMode).label, true]);
+      out.push(['Coins', coinSet ? (cm && cm.k ? cm.label : coinSetTxt(coinSet, cm.label)) : 'All', chg.coins]);
+      if (kind === 'trendline') out.push(['Type', sigTlKey() ? sigTlLabel(sigTlKey()) : 'All', chg.tl]);
+      if (kind === 'fib') out.push(['Level', sigLvl() || (sigLvlOff().length ? 'L1-L4 − ' + sigLvlOff().join(',') : 'All'), chg.lvl || chg.lvlon]);
+      out.push(['Exit', tg ? tg.k + (tr ? ', ' + tr.label.replace(/^Trail TP ?/i, 'trail ') : '') : 'Scanner', chg.tgt || chg.trail]);
+      if (tg) out.push(['Stop', sigSlOn() ? sigSlOn().label : "Alert's own", chg.sl]);
+      if (tg) out.push(['Move stop', mv ? mv.label.replace(/^(Move SL|SL shift) ?/i, '') : 'Off', chg.stop]);
+      if (sigEarlyOn()) out.push(['Early', earlyLabel(sigEarlyOn()), true]);
+      if (px) out.push(['Partial', px.label, true]);
+      if (btcHere !== false) out.push(['BTC', mktFilter() ? mktDaysTxt() : 'Any', chg.btc]);
+      if (btcHere !== false && mvFilter()) out.push(['BTC move', mvHint(), true]);
+      if (sigCapN()) out.push(['Max', sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word, true]);
+      if (sigOneOn()) out.push(['One per coin', 'On', true]);
+      if (tg) out.push(['Hold', sigHold() === 'tp' ? 'Till TP / SL' : '20 candles', chg.hold]);
+      out.push(['Fees', state.ui.sigNoFee === true ? 'Off' : 'On', chg.fee]);
+      return out;
+    }
+    function plHeadPaint() {
+      const f = document.getElementById('plFbar'); if (!f) return;
+      const chips = plFilterChips(), anyChg = chips.some(c => c[2]);
+      f.innerHTML = '<div class="pl-fl">' + chips.map(c => '<span class="pl-f"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
+        + '<div class="pl-fbtn"><button type="button" id="plAllFilters" class="pl-btn ink" onclick="plToggleFilters()">' + (plFiltersOpen() ? 'Close filters' : 'All filters') + '</button>'
+        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + '</div>';
+    }
+    function plSigHead(pairs) {
+      let host = document.getElementById('plHead');
+      if (!host) {
+        const panels = document.querySelector('#view-signals .sig-panels');
+        if (!panels) return;
+        host = document.createElement('div'); host.id = 'plHead'; host.className = 'pl-only';
+        host.innerHTML = '<div id="plFbar" class="pl-fbar"></div><div id="plKpiTop"></div>';
+        panels.parentElement.insertBefore(host, panels);
+      }
+      document.body.classList.toggle('pl-fopen', plFiltersOpen());
+      plHeadPaint(); plTabNames();
+      const k = document.getElementById('plKpiTop');
+      const graded = sigGraded(pairs);
+      if (!graded.length) { k.innerHTML = ''; return; }
+      const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded);
+      const cur = dm ? dm.cfg.cur : 'USD';
+      const moneySub = dm ? (dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
+      const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'both halves +' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'both halves −' : 'one half +') : '';
+      k.innerHTML = plKpi([
+        { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub, id: 'plNet' },
+        { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
+        { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' },
+        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(lk.label) + (half ? ' · ' + half : ''), id: 'plAvg' },
+        { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' },
+        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: st.maxDD ? fmtDay(eq.from) + ' – ' + fmtDay(eq.to) : 'no fall' }
+      ], 'top');
+    }
+
+    // ---- Overview ----
+    function plOverview(pairs) {
+      const host = plHost('overview'); if (!host) return;
+      const graded = sigGraded(pairs);
+      if (!graded.length) { host.innerHTML = '<div class="pl-box pl-empty">No alerts with a result in this view yet. Widen the period or pick another channel.</div>'; return; }
+      const today = todayDay(), now = new Date();
+      // Right now
+      const bias = (() => { try { const t = mktTrendOn(mktDayOf(today, hhmm(now.getHours() * 60 + now.getMinutes()))); return t ? t.bias : null; } catch (e) { return null; } })();
+      const newToday = pairs.filter(pr => pr.signal.date === today).length;
+      const waiting = pairs.filter(pr => !outcomeOf(pr) && tgtFilled(pr) == null && !pr.signal.slNone);
+      const opn = sigOpenNow(pairs), rsAll = graded.map(x => x.o.r), eq = plEq(graded);
+      let streak = 0, sk = 0; for (let i = rsAll.length - 1; i >= 0; i--) { const s = rsAll[i] > 0 ? 1 : rsAll[i] < 0 ? -1 : 0; if (!s) break; if (!sk) sk = s; if (s !== sk) break; streak++; }
+      const rn = (l, v, sub, t) => '<div class="pl-rn"><div><span>' + l + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><b class="' + (t || '') + '">' + v + '</b></div>';
+      const right = '<div class="pl-box pl-rnow">'
+        + rn('BTC day', bias ? MKT_LABEL[bias] : '—', 'EMA20 + ATR, going into today', bias === 'bull' ? 'pl-pos' : bias === 'bear' ? 'pl-neg' : '')
+        + rn('New alerts today', newToday)
+        + rn('Waiting to fill', waiting.length, waiting.slice(0, 3).map(pr => plCoin(pr.signal) + ' ' + plSetup(pr.signal)).join(' · '))
+        + rn('Open from alerts', opn.n + (opn.priced ? ' · ' + plRR(opn.r) : ''), '', plTone(opn.priced ? opn.r : 0))
+        + rn('Current streak', streak ? streak + (sk > 0 ? ' win' : ' loss') + (streak === 1 ? '' : sk > 0 ? 's' : 'es') : '—', '', sk > 0 ? 'pl-pos' : sk < 0 ? 'pl-neg' : '')
+        + rn('Since last high', eq.atHigh ? 'at a new high' : plRR(eq.sinceHigh), '', eq.atHigh ? '' : 'pl-neg') + '</div>';
+      const top = '<div class="pl-g pl-g21">' + plSec('Equity', 'Cumulative R · every graded alert', plCurve('plOvEq', graded, 'Equity', false)) + plSec('Right now', esc(fmtDay(today)) + ', ' + hhmm(now.getHours() * 60 + now.getMinutes()) + ' IST', right) + '</div>';
+      // By period (calendar, from today)
+      const dOf = s => btDate(s), t0 = dOf(today), wd = (t0.getDay() + 6) % 7;
+      const wkFrom = new Date(t0); wkFrom.setDate(t0.getDate() - wd);
+      const moFrom = new Date(t0.getFullYear(), t0.getMonth(), 1), d30 = new Date(t0); d30.setDate(t0.getDate() - 29);
+      const first = graded[0].pr.signal.date;
+      const per = [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + fmtDay(first), '']];
+      const dmAll = plDemo(graded), cur = dmAll ? dmAll.cfg.cur : 'USD';
+      const prow = ([l, from]) => {
+        const ps = from ? pairs.filter(pr => pr.signal.date >= from) : pairs, gs = from ? graded.filter(x => x.pr.signal.date >= from) : graded, s = plStat(gs);
+        const dm = gs.length ? (from ? plDemo(gs) : dmAll) : null, dmv = dm ? dm.run.total - dm.cfg.start : null;
+        return { cells: [l, ps.length, s.n, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', s.n ? plRv(s.tot) : '—', dmv == null ? '—' : '<span class="' + plTone(dmv) + '">' + signedMoney(dmv, cur) + '</span>', s.maxDD ? '−' + s.maxDD.toFixed(2) : '—'], cls: from ? '' : 'pl-tot' };
+      };
+      const byPer = plSec('By period', 'Same filters', plTbl([['Period'], ['Alerts', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1], ['Demo ' + curSym(cur), 1], ['Max DD', 1]], per.map(prow), { id: 'plOvPeriod' }));
+      // Cards: Demo, Next month, Best settings
+      let demo = '<div class="pl-box pl-empty">Demo account can\'t run on these settings.</div>';
+      if (dmAll) {
+        const r = dmAll.run, days = Math.max(1, (btDate(graded[graded.length - 1].pr.signal.date) - btDate(first)) / 864e5);
+        demo = plKpi([{ l: 'Balance', v: money(r.total, cur), sub: 'from ' + money(dmAll.cfg.start, cur) }, { l: 'Return', v: (r.ret >= 0 ? '+' : '−') + Math.abs(r.ret).toFixed(1) + '%', t: plTone(r.ret), sub: (days / 30.4).toFixed(1) + ' months' },
+          { l: 'Max DD', v: r.maxDDPct ? '−' + r.maxDDPct.toFixed(1) + '%' : '0%', t: r.maxDDPct ? 'pl-neg' : '' }, { l: 'Placed', v: r.trades.length, sub: 'of ' + graded.length }], 'g2');
+      }
+      let est = '<div class="pl-box pl-empty">Not enough days to estimate.</div>';
+      try {
+        const nf = sigNoFee(), gd = graded.filter(x => estDayN(x.pr.signal.date) != null);
+        if (gd.length) {
+          const dn = gd.map(x => estDayN(x.pr.signal.date)), d0 = Math.min(...dn), D = Math.max(...dn) - d0 + 1, days = Array.from({ length: D }, () => []);
+          dn.forEach((d, i) => days[d - d0].push(i));
+          const B = { rs: gd.map(x => x.o.r), rows: gd.map(x => demoRowOf(x, nf)), days, D }, H = estDaysOf(1, 'm');
+          const s = estSum(estSim(estDayRows(B, null), H, EST_RUNS, EST_SEED + H), demoCfg(), false);
+          est = plKpi([{ l: 'Likely', v: plRR(s.r), t: plTone(s.r), sub: '~' + Math.round(s.n) + ' trades' }, { l: 'Range', v: plNum(s.r10, 1) + ' … ' + plNum(s.r90, 1), sub: '8 in 10 runs' },
+            { l: 'Chance +', v: Math.round(s.up) + '%', sub: EST_RUNS.toLocaleString('en-US') + ' runs' }, { l: 'Bad case', v: plRR(s.r10), t: plTone(s.r10), sub: '1 in 10' }], 'g2');
+        }
+      } catch (e) { /* the Estimator section says why */ }
+      const bsr = BS && BS.res && BS.res.combo ? BS.res.combo : null;
+      const best = bsr ? '<div class="pl-box pl-callout"><span class="pl-l">' + (bsr.diff && bsr.diff.length ? 'Better mix found' : 'Your settings are the best found') + '</span><b>' + esc((bsr.diff && bsr.diff.length ? bsr.diff : bsr.lines || []).slice(0, 4).map(d => d.label + ' ' + d.text).join(' · ') || 'Same as yours') + '</b><span class="pl-s">' + rfmt(bsr.st && bsr.st.avg) + ' a trade' + (bsr.te && bsr.te.n ? ' · fair test ' + rfmt(bsr.te.avg) : '') + '</span></div>'
+        : '<div class="pl-box pl-callout"><span class="pl-l">Not searched yet</span><b>Find the settings that did best on these alerts</b><span class="pl-s">' + plLink('best', 'Open Best settings') + '</span></div>';
+      const cards = '<div class="pl-g pl-g3">' + plSec('Demo account', plLink('demo', 'Open'), demo) + plSec('Next month', plLink('est', 'Estimator'), est) + plSec('Best settings', plLink('best', 'Open'), best) + '</div>';
+      // Where the result comes from + coins
+      const typ = plGroups(graded, g => plSetup(g) + ' · ' + plTf(g)).slice(0, 6);
+      const coins = plGroups(graded, plCoin), cb = coins.slice(0, 3), cw = coins.length > 3 ? coins.slice(-Math.min(3, coins.length - 3)).reverse() : [];
+      const mid = '<div class="pl-g pl-g2">' + plSec('Where the result comes from', plLink('edge', 'Breakdowns'), plTbl([['Group'], ['Trades', 1], ['Avg', 1], ['Net', 1]], typ.map(g => [esc(g.k), g.st.n, plRv(g.st.avg), plRv(g.st.tot)])))
+        + plSec('Coins', 'Best and worst 3', plTbl([['Coin'], ['Trades', 1], ['Win', 1], ['Net', 1]], cb.concat(cw).map(g => [plSym(g.k), g.st.n, pct(g.st.win), plRv(g.st.tot)]))) + '</div>';
+      // Latest alerts + what stands out
+      const lat = pairs.slice().sort((a, b) => sbtWhen(b.signal) < sbtWhen(a.signal) ? -1 : 1).slice(0, 6);
+      const when = g => g.date === today ? (g.time || '') : fmtDay(g.date) + ' ' + (g.time || '');
+      const latest = plTbl([['Time'], ['Symbol'], ['Setup'], ['Status'], ['R', 1]], lat.map(pr => { const g = pr.signal, o = outcomeOf(pr); return [esc(when(g)), '<b>' + plSym(g.symbol) + '</b>', esc(plSetup(g) + ' ' + plTf(g)), plDot(plState(pr)), o ? plRv(o.r) : '—']; }));
+      const out = [];
+      if (typ.length && st0(graded) > 0) { const g = typ[0]; if (g.st.tot > 0) out.push([esc(g.k) + ' carries the result', pct(g.st.tot / st0(graded) * 100) + ' of net R · ' + g.st.n + ' trades', g.st.tot]); }
+      const btc = plGroups(graded, plBtc, ['Bullish', 'Bearish', 'Sideways']);
+      if (btc.length > 1) { const w = btc.slice().sort((a, b) => a.st.avg - b.st.avg)[0]; out.push([w.k + ' BTC days do least', w.st.n + ' trades at ' + rfmt(w.st.avg), w.st.tot]); }
+      const losers = coins.filter(c => c.st.tot < 0 && c.st.n >= 5).slice(-3);
+      if (losers.length) out.push([losers.length + ' coin' + (losers.length === 1 ? ' loses' : 's lose') + ' over ' + sum(losers.map(c => c.st.n)) + ' trades', losers.map(c => c.k).join(', '), sum(losers.map(c => c.st.tot))]);
+      const mons = plGroups(graded, g => String(g.date || '').slice(0, 7)), mneg = mons.filter(m => m.st.tot < 0);
+      if (mneg.length) { const w = mneg.sort((a, b) => a.st.tot - b.st.tot)[0]; out.push([fmtMonth(w.k) + ' lost', mneg.length === 1 ? 'only losing month · ' + pct(w.st.win) + ' win' : mneg.length + ' of ' + mons.length + ' months lost', w.st.tot]); }
+      if (state.ui.sigNoFee !== true) { const fee = sum(graded.map(x => x.o.source === 'recorded' ? 0 : sigFeeR(x.pr.signal))); if (fee > 0) out.push(['Fees take a share', fee.toFixed(2) + 'R over ' + graded.length + ' trades', -fee]); }
+      const stand = out.length ? '<div class="pl-box pl-list">' + out.map(x => '<div class="' + (x[2] > 0 ? 'up' : x[2] < 0 ? 'dn' : '') + '"><div><span>' + x[0] + '</span><small>' + x[1] + '</small></div><b class="' + plTone(x[2]) + '">' + plRR(x[2]).replace(/R$/, 'R') + '</b></div>').join('') + '</div>' : '<div class="pl-box pl-empty">Nothing stands out yet.</div>';
+      const low = '<div class="pl-g pl-g2">' + plSec('Latest alerts', plLink('alerts', 'All alerts'), latest) + plSec('What stands out', '', stand) + '</div>';
+      host.innerHTML = top + byPer + cards + mid + low;
+      curveBind('plOvEq');
+    }
+    function plWeekTxt(k, xs) { const ds = xs.map(x => x.pr.signal.date).sort(), a = btDate(ds[0]); if (!a) return k; const m = new Date(a); m.setDate(a.getDate() - (a.getDay() + 6) % 7); const e = new Date(m); e.setDate(m.getDate() + 6); return fmtDay(iso(m)) + ' – ' + fmtDay(iso(e)); }
+    function st0(graded) { return sum(graded.map(x => x.o.r)); }
+    function fmtMonth(ym) { const d = btDate(ym + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long' }) : ym; }
+    function plHost(k) {
+      const sec = document.querySelector('#view-signals [data-sigsec="' + k + '"]'); if (!sec) return null;
+      sec.classList.add('pl-has');
+      let h = document.getElementById('pl_' + k);
+      if (!h) { h = document.createElement('div'); h.id = 'pl_' + k; h.className = 'pl-host'; sec.insertBefore(h, sec.firstChild); }
+      return h;
+    }
+
+    // ---- Alert log ----
+    let plLog = { f: 'all', q: '', old: false, page: 0, pairs: [] };
+    function plLogSet(k, v) { plLog[k] = v; if (k !== 'page') plLog.page = 0; plAlertsDraw(); }
+    const plAlertsDrawRaw = () => withOutcomeCache(() => inSigScope(plAlertsDraw0));
+    function plAlerts(pairs) { plLog.pairs = pairs; btLast = pairs; plAlertsDraw(); }
+    function plAlertsDraw() { plAlertsDrawRaw(); }
+    function plAlertsDraw0() {
+      const host = plHost('alerts'); if (!host) return;
+      document.querySelector('#view-signals [data-sigsec="alerts"]').classList.toggle('pl-old', !!plLog.old);
+      const all = plLog.pairs.map(pr => ({ pr, s: plState(pr), o: outcomeOf(pr) }));
+      const n = k => all.filter(x => k === 'all' || (k === 'open' ? x.s[0] === 'open' || x.s[0] === 'wait' : k === 'won' ? x.s[0] === 'won' : k === 'lost' ? x.s[0] === 'lost' : x.s[0] === 'unf')).length;
+      const F = [['all', 'All'], ['open', 'Open'], ['won', 'Won'], ['lost', 'Lost'], ['unf', 'Unfilled']];
+      const q = plLog.q.trim().toUpperCase();
+      let xs = all.filter(x => plLog.f === 'all' || (plLog.f === 'open' ? x.s[0] === 'open' || x.s[0] === 'wait' : x.s[0] === (plLog.f === 'won' ? 'won' : plLog.f === 'lost' ? 'lost' : 'unf')));
+      if (q) xs = xs.filter(x => String(x.pr.signal.symbol || '').toUpperCase().indexOf(q) !== -1);
+      const asc = state.ui.plLogAsc === true;
+      xs.sort((a, b) => { const x = sbtWhen(a.pr.signal), y = sbtWhen(b.pr.signal); return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
+      const PER = 25, pages = Math.max(1, Math.ceil(xs.length / PER)), pg = Math.min(plLog.page, pages - 1), shown = xs.slice(pg * PER, pg * PER + PER);
+      const tg = sigTgt();
+      const tgtOf = g => { const e = signalEntry(g), s = g.stop; if (!isFinite(e) || !isFinite(s)) return null; const d = g.side === 'short' ? -1 : 1; return tg && tg.p ? e * (1 + d * tg.p / 100) : e + d * Math.abs(e - s) * (tg && tg.r ? tg.r : 1); };
+      const fillOf = pr => { const g = pr.signal; if (tg) { const w = tgtPath(g); if (w && isFinite(w.ft)) { const d = new Date(w.ft + 330 * 60000); return d.toISOString().slice(11, 16); } } return g.fillTs ? new Date(g.fillTs * 1000 + 330 * 60000).toISOString().slice(11, 16) : tgtFilled(pr) === true ? 'yes' : '—'; };
+      const dpOf = g => { const v = Math.abs(+signalEntry(g)); return !isFinite(v) || !v ? 2 : v >= 1000 ? 2 : Math.min(6, Math.max(2, 4 - Math.floor(Math.log10(v)))); }, px = (g, v) => v == null || !isFinite(v) ? '—' : (+v).toFixed(dpOf(g));
+      const exitPx = (g, o) => { if (!o) return '—'; const e = signalEntry(g), s = g.stop; if (!isFinite(e) || !isFinite(s)) return '—'; return px(g, e + (g.side === 'short' ? -1 : 1) * Math.abs(e - s) * o.r); };
+      const fibOn = plLog.pairs.some(pr => pr.signal.kind === 'fib'), EXN = { SL: 'Stop', '+1R': 'Target 1R', '+2R': 'Target 2R', BE: 'Break-even', TP: 'Target' };
+      const rows = shown.map(x => {
+        const g = x.pr.signal, mo = myOutcome(x.pr), t = x.pr.trade, pnl = t ? derive(t).pnl : null;
+        const lb = x.o ? x.o.label || g.outcome || '' : x.s[0] === 'unf' ? 'Expired' : '—';
+        return [esc(fmtDay(g.date) + ' ' + (g.time || '')), '<b>' + plSym(g.symbol) + '</b>', plTf(g), esc(plSetup(g).replace(/ L\d$/, ''))].concat(fibOn ? [esc((g.kind === 'fib' && (fibGeom(g) || {}).entryLevel) || '—')] : []).concat([plSide(g),
+          px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), esc(fillOf(x.pr)), exitPx(g, x.o), esc(EXN[lb] || lb), plDot(x.s),
+          x.o ? plRv(x.o.r) : '—', t ? '<span class="' + plTone(pnl) + '" title="Your trade' + (mo ? ': ' + rfmt(mo.r) : '') + '">' + (pnl == null ? 'taken' : signedMoney(pnl, (t.orig || t).currency || 'USD')) + '</span>' : '—']);
+      });
+      host.innerHTML = plSec('Alert log', all.length + ' alerts · showing ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length),
+        '<div class="pl-box pl-ctl"><div class="pl-seg">' + F.map(f => plChip(plLog.f === f[0], f[1] + ' ' + n(f[0]), "plLogSet('f','" + f[0] + "')", 'data-plf="' + f[0] + '"')).join('') + '</div>'
+        + '<input id="plLogQ" class="pl-in" placeholder="Search symbol" value="' + esc(plLog.q) + '" oninput="plLog.q=this.value;plLog.page=0;clearTimeout(plLog.t);plLog.t=setTimeout(()=>{plAlertsDraw();const i=document.getElementById(\'plLogQ\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">'
+        + '<button type="button" class="pl-btn" onclick="state.ui.plLogAsc=!(state.ui.plLogAsc===true);save();plAlertsDraw()">' + (asc ? 'Oldest first ▴' : 'Newest first ▾') + '</button>'
+        + '<button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>'
+        + '<button type="button" class="pl-btn" id="plLogOld" onclick="plLogSet(\'old\',!plLog.old)">' + (plLog.old ? 'Hide calendar + trade links' : 'Calendar + trade links') + '</button></div>'
+        + plTbl([['Alert (IST)'], ['Symbol'], ['TF'], ['Setup']].concat(fibOn ? [['Level']] : []).concat([['Side'], ['Entry', 1], ['Stop', 1], ['Target', 1], ['Filled', 1], ['Exit', 1], ['Exit reason'], ['Status'], ['R', 1], ['My P&L', 1]]), rows, { id: 'plLogT', cls: 'tight', empty: 'No alerts match.' })
+        + '<div class="pl-pager"><span>Rows ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length) + ' of ' + xs.length + '</span><span>'
+        + (pg > 0 ? '<button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg - 1) + ')">‹ Prev</button>' : '') + (pg < pages - 1 ? ' <button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg + 1) + ')">Next ›</button>' : '') + '</span></div>');
+    }
+
+    // ---- Backtest report ----
+    function plReport(pairs) {
+      const host = plHost('report'); if (!host) return;
+      const graded = sigGraded(pairs);
+      const head = '<button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>';
+      if (!graded.length) { host.innerHTML = plSec('Backtest report', head, '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'); return; }
+      const rs = graded.map(x => x.o.r), st = sigRunStats(rs), eq = plEq(graded);
+      const filled = pairs.filter(pr => pr.signal.filled === true).length, nofill = pairs.filter(pr => pr.signal.filled === false).length;
+      const first = graded[0].pr.signal.date, last = graded[graded.length - 1].pr.signal.date, days = Math.max(1, Math.round((btDate(last) - btDate(first)) / 864e5) + 1);
+      const dm = plDemo(graded), cur = dm ? dm.cfg.cur : 'USD';
+      const kpi = plKpi([
+        { l: 'Graded alerts', v: st.n, sub: filled + ' filled · ' + nofill + ' not' }, { l: 'Fill rate', v: (filled + nofill) ? plPct(filled / (filled + nofill) * 100) : '—', sub: 'alerts that filled' },
+        { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W / ' + st.losses + ' L' }, { l: 'Expectancy', v: plRR(st.avg), t: plTone(st.avg), sub: 'a trade, after fees' },
+        { l: 'Total R', v: plRR(st.tot), t: plTone(st.tot), sub: dm && dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) : (st.tot / days * 7).toFixed(2) + 'R a week' },
+        { l: 'R a week', v: plRR(st.tot / days * 7), t: plTone(st.tot), sub: (days / 7).toFixed(0) + ' weeks' }, { l: 'Profit factor', v: pfFmt(st.pf), sub: 'win R / loss R' },
+        { l: 'Recovery factor', v: st.recovery != null ? st.recovery.toFixed(2) : '—', sub: 'total / max DD' },
+        { l: 'Average win', v: plRR(st.avgWin), t: 'pl-pos', sub: st.wins + ' trades' }, { l: 'Average loss', v: plRR(st.avgLoss), t: 'pl-neg', sub: st.losses + ' trades' },
+        { l: 'Payoff ratio', v: st.payoff != null ? st.payoff.toFixed(2) : '—', sub: 'avg win / avg loss · break-even win ' + (st.payoff ? pct(100 / (1 + st.payoff)) : '—') },
+        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: 'longest ' + st.longestDD + ' alerts under' },
+        { l: 'Streaks', v: st.maxWs + ' W · ' + st.maxLs + ' L', sub: 'most in a row' }, { l: 'Best / worst', v: plNum(st.best) + ' / ' + plNum(st.worst), sub: 'R, single trade' },
+        { l: 'Spread (SD)', v: st.sd != null ? st.sd.toFixed(2) + 'R' : '—', sub: 'SQN ' + (st.sqn != null ? st.sqn.toFixed(2) + (st.sqn >= 2 ? ' good' : st.sqn >= 1 ? ' fair' : ' weak') : '—') },
+        { l: 'Alerts a day', v: (pairs.length / days).toFixed(1), sub: 'in this view · ' + days + ' days' }
+      ], 'g8');
+      // Spread of results: half-R bins
+      const bins = []; for (let b = -1.5; b <= 3; b += 0.5) bins.push(b);
+      const bars = bins.map((b, i) => ({ label: (b > 0 ? '+' : b < 0 ? '−' : '') + Math.abs(b) + 'R', v: rs.filter(r => i === 0 ? r < b + 0.5 : i === bins.length - 1 ? r >= b : r >= b && r < b + 0.5).length, tone: b < 0 ? 'neg' : '' }));
+      const charts = '<div class="pl-g pl-g21">' + plSec('Equity curve', 'Every alert at 1R · hover a point', plCurve('plBtEq', graded, 'Equity', true)) + plSec('Spread of results', 'R per trade', plBars(bars, { every: 2 })) + '</div>';
+      // How they ended
+      const mix = plGroups(graded, (g, o) => { const l = String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat')); return l; });
+      const ended = plSec('How they ended', '', plTbl([['Outcome'], ['Alerts', 1], ['Share', 1], ['Avg R', 1], ['Net R', 1]], mix.map(g => [esc(({ '+2R': 'Hit +2R', '+1R': 'Hit +1R', 'BE': 'Breakeven (stop moved)', 'SL': 'Stopped out' })[g.k] || g.k), g.st.n, pct(g.st.n / st.n * 100), plRv(g.st.avg), plRv(g.st.tot)])));
+      const thr = [0, 0.2, 0.3, 0.5, 0.75, 1];
+      const sweep = thr.map(t => { const s = plStat(graded.filter(x => { const p = slPct(x.pr.signal); return !t || (p != null && p >= t); })); return [t ? t + '%' : 'Any (now)', s.n, s.n ? plRv(s.tot) : '—', s.n ? plRv(s.avg) : '—', s.n ? '−' + s.maxDD.toFixed(2) : '—']; });
+      const thin = plSec('If you skip thin stops', 'Stop at least …', plTbl([['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], sweep));
+      const sw = plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded']));
+      const tod = plGroups(graded, g => plHour(g), PL_HOURS);
+      const r2 = '<div class="pl-g pl-g2">' + ended + thin + '</div><div class="pl-g pl-g2">' + plSec('Stop width', '', plTbl(PL_GCOLS('Stop'), plGrpRows(sw))) + plSec('Time of day (IST)', '', plTbl(PL_GCOLS('Hour'), plGrpRows(tod))) + '</div>';
+      // What to cut: groups of 8+ (5+ on a small view) that lost R, the rest without them
+      const minN = rs.length >= 100 ? 8 : 5, cuts = [];
+      const cutDims = [['Coin', plCoin], ['Setup', g => plSetup(g) + ' ' + plTf(g)], ['Stop', g => slBand(g)], ['Hour', plHour], ['BTC day', plBtc], ['Side', g => g.side === 'short' ? 'Shorts' : 'Longs'], ['Weekday', g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : null; }]];
+      cutDims.forEach(([dl, fn]) => { plGroups(graded, fn).forEach(gp => { if (gp.st.n >= minN && gp.st.n < rs.length && gp.st.tot < 0) cuts.push({ l: dl + ': ' + gp.k, set: new Set(gp.xs), n: gp.st.n, tot: gp.st.tot }); }); });
+      cuts.sort((a, b) => a.tot - b.tot);
+      const top = cuts.slice(0, 5), all = new Set(); let nT = 0;
+      top.forEach(c => { if (nT >= 3) return; const u = new Set([...all, ...c.set]); if (u.size > graded.length * 0.6) return; c.set.forEach(x => all.add(x)); nT++; });
+      const left = skip => plStat(graded.filter(x => !skip.has(x)));
+      const cutRow = (l, skip, nn, tot, cls) => { const s = left(skip); return { cells: [l, nn == null ? '—' : nn, tot == null ? '—' : plRv(tot), '<b>' + plRv(s.tot) + '</b>', plRv(s.avg), '−' + s.maxDD.toFixed(2)], cls }; };
+      const cutT = plSec('What to cut', 'Groups of ' + minN + '+ alerts that lost · skipping them', plTbl([['Skip'], ['Alerts', 1], ['Their R', 1], ['Total left', 1], ['Avg left', 1], ['Max DD left', 1]],
+        [cutRow('Nothing (now)', new Set(), null, null)].concat(top.map(c => cutRow(esc(c.l), c.set, c.n, c.tot))).concat(nT > 1 ? [cutRow('<b>Top ' + nT + ' together</b>', all, all.size, sum([...all].map(x => x.o.r)), 'pl-tot')] : []), {}));
+      // Break down by (every old dimension, sortable)
+      const dim = BT_DIMS.find(d => d.k === state.ui.sigBtDim) || BT_DIMS[0];
+      const groups = {};
+      pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
+      graded.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; if (g) g.rs.push(x.o.r); });
+      let rows = Object.keys(groups).map(k => { const g = groups[k], s = sigRunStats(g.rs); return { key: k, alerts: g.alerts, taken: g.taken, fill: (g.filled + g.nofill) ? g.filled / (g.filled + g.nofill) * 100 : null, n: s.n, win: s.win, avg: s.avg, tot: g.rs.length ? s.tot : null, pf: s.pf, dd: g.rs.length ? s.maxDD : null, best: s.best, worst: s.worst }; });
+      const so = state.ui.sigBtSort, val = (r, k) => r[k] === Infinity ? 1e9 : r[k];
+      if (so && so.k) rows.sort((a, b) => { const x = val(a, so.k), y = val(b, so.k); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (so.dir || -1); });
+      else if (dim.order) { const pos = {}; dim.order.forEach((k, i) => { pos[k] = i; }); rows.sort((a, b) => (pos[a.key] ?? 999) - (pos[b.key] ?? 999)); }
+      else if (dim.sortKey) rows.sort((a, b) => a.key.localeCompare(b.key) * dim.sortKey);
+      else rows.sort((a, b) => (b.tot ?? -1e9) - (a.tot ?? -1e9));
+      const LIM = 12, shown = btShowAll ? rows : rows.slice(0, LIM);
+      const COLS = [['key', dim.label], ['alerts', 'Alerts'], ['n', 'Graded'], ['fill', 'Fill %'], ['win', 'Win %'], ['avg', 'Avg R'], ['tot', 'Total'], ['pf', 'PF'], ['dd', 'Max DD'], ['best', 'Best'], ['worst', 'Worst'], ['taken', 'Taken']];
+      const bdT = plTbl(COLS.map(c => [c[1] + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : ''), c[0] !== 'key', 'onclick="setSigBtSort(\'' + c[0] + '\')" style="cursor:pointer" title="Sort"']),
+        shown.map(r => [esc(r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
+        + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
+      const bd = plSec('Break down by', '<div class="pl-seg sm">' + BT_DIMS.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
+      // Results by month / week
+      const byW = state.ui.plByWeek === true;
+      let cum = 0;
+      const per = plGroups(graded, g => byW ? btWeekOf(g.date) : String(g.date || '').slice(0, 7)).sort((a, b) => a.k < b.k ? -1 : 1);
+      const perT = plSec('Results by ' + (byW ? 'week' : 'month'), '<button type="button" class="pl-a" onclick="state.ui.plByWeek=!(state.ui.plByWeek===true);save();withOutcomeCache(()=>inSigScope(()=>plReport(btLast)))">By ' + (byW ? 'month' : 'week') + '</button>',
+        plTbl([[byW ? 'Week' : 'Month'], ['Trades', 1], ['Win', 1], ['Avg R', 1], ['Net R', 1], ['Max DD', 1], ['Cumulative', 1]], per.map(g => { cum += g.st.tot; return [esc(byW ? g.k : fmtMonth(g.k) + ' ' + g.k.slice(0, 4)), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot), g.st.maxDD ? '−' + g.st.maxDD.toFixed(2) : '—', plRv(cum)]; })));
+      // Kept from the older report: how sure, and Top coins vs all.
+      let sure = '', cmp = '';
+      try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
+      try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
+      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + perT + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
+      curveBind('plBtEq');
+    }
+
+    // ---- Losing stretch ----
+    function plFall(pairs) {
+      const host = plHost('fall'); if (!host) return;
+      const graded = sigGraded(pairs);
+      document.querySelector('#view-signals [data-sigsec="fall"]').classList.add('pl-keep-old');
+      if (!graded.length) { host.innerHTML = '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'; return; }
+      const st = plStat(graded), eq = plEq(graded);
+      // Drawdown periods: from a high, its bottom, and the day it was made back.
+      const periods = []; let e = 0, peak = 0, pk = 0, cur = null;
+      graded.forEach((x, i) => {
+        e += x.o.r;
+        if (e >= peak - 1e-9) { if (cur) { cur.rec = x.pr.signal.date; cur.n = i - cur.i0 + 1; periods.push(cur); cur = null; } peak = e; pk = i; }
+        else { if (!cur) cur = { from: graded[pk].pr.signal.date, i0: pk, depth: 0 }; if (peak - e > cur.depth) { cur.depth = peak - e; cur.bot = x.pr.signal.date; } }
+      });
+      if (cur) { cur.n = graded.length - cur.i0; periods.push(cur); }
+      periods.sort((a, b) => b.depth - a.depth);
+      const dd = (a, b) => Math.round((btDate(b) - btDate(a)) / 864e5);
+      const recs = periods.filter(p => p.rec);
+      // Losing runs
+      const runs = []; let run = 0, cost = 0, a0 = null, a1 = null, longest = { n: 0 };
+      graded.forEach(x => { if (x.o.r < 0) { if (!run) a0 = x.pr.signal.date; run++; cost += x.o.r; a1 = x.pr.signal.date; } else { if (run) { runs.push({ n: run, cost, a0, a1 }); } run = 0; cost = 0; } });
+      if (run) runs.push({ n: run, cost, a0, a1 });
+      runs.forEach(r => { if (r.n > longest.n) longest = r; });
+      // Longest flat spell: days between new highs
+      let lastHigh = graded[0].pr.signal.date, flat = 0; e = 0; peak = 0;
+      graded.forEach(x => { e += x.o.r; if (e > peak) { flat = Math.max(flat, dd(lastHigh, x.pr.signal.date)); peak = e; lastHigh = x.pr.signal.date; } });
+      flat = Math.max(flat, dd(lastHigh, graded[graded.length - 1].pr.signal.date));
+      const wk = plGroups(graded, g => btWeekOf(g.date)), mo = plGroups(graded, g => String(g.date || '').slice(0, 7));
+      const wl = wk.filter(w => w.st.tot < 0), ml = mo.filter(m => m.st.tot < 0);
+      const kpi = plKpi([
+        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', big: 1, sub: st.maxDD ? fmtDay(eq.from) + ' – ' + fmtDay(eq.to) : '' },
+        { l: 'Longest losing run', v: longest.n + ' trade' + (longest.n === 1 ? '' : 's'), sub: longest.n ? fmtDay(longest.a0) + ' – ' + fmtDay(longest.a1) : '' },
+        { l: 'Longest flat spell', v: flat + ' days', sub: 'no new high' },
+        { l: 'Avg recovery', v: recs.length ? Math.round(avg(recs.map(p => dd(p.from, p.rec)))) + ' days' : '—', sub: 'to a new high' },
+        { l: 'Losing weeks', v: wl.length + ' of ' + wk.length, sub: wk.length ? pct(wl.length / wk.length * 100) : '' },
+        { l: 'Losing months', v: ml.length + ' of ' + mo.length, sub: ml.map(m => fmtMonth(m.k)).slice(0, 3).join(', ') }
+      ], 'top');
+      const per = plSec('Drawdown periods', 'Deepest first', plTbl([['From'], ['Bottom'], ['Recovered'], ['Trades', 1], ['Depth', 1], ['Days to recover', 1]],
+        periods.slice(0, 6).map(p => [fmtDay(p.from), p.bot ? fmtDay(p.bot) : '—', p.rec ? fmtDay(p.rec) : 'not yet', p.n, '<span class="pl-neg">−' + p.depth.toFixed(2) + 'R</span>', p.rec ? dd(p.from, p.rec) : '—'])));
+      const ww = wk.slice().sort((a, b) => a.st.tot - b.st.tot).filter(w => w.st.tot < 0).slice(0, 5);
+      const bucket = n => n >= 7 ? '7+ in a row' : n >= 5 ? '5 – 6 in a row' : n >= 3 ? '3 – 4 in a row' : n === 2 ? '2 in a row' : '1';
+      const rb = plGroups(runs.map(r => ({ pr: { signal: { k: bucket(r.n) } }, o: { r: r.cost } })), g => g.k, ['7+ in a row', '5 – 6 in a row', '3 – 4 in a row', '2 in a row', '1']);
+      host.innerHTML = kpi + per + '<div class="pl-g pl-g2">' + plSec('Worst weeks', '', plTbl([['Week'], ['Trades', 1], ['Net R', 1]], ww.map(w => [esc(plWeekTxt(w.k, w.xs)), w.st.n, plRv(w.st.tot)]), { empty: 'No losing week.' }))
+        + plSec('Losing runs', '', plTbl([['Length'], ['Times', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, plRv(g.st.tot)]), { empty: 'No losses.' })) + '</div>'
+        + '<div class="pl-sh pl-sub"><h3>At your Demo account risk</h3><div class="pl-note">The biggest fall in money, what made it, and what would have cut it</div></div>';
+    }
+
+    // ---- Breakdowns ----
+    function plEdge(pairs) {
+      const host = plHost('edge'); if (!host) return;
+      const sec = document.querySelector('#view-signals [data-sigsec="edge"]'); sec.classList.add('pl-keep-old');
+      const graded = sigGraded(pairs);
+      if (!graded.length) { host.innerHTML = '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'; return; }
+      const t = (title, rows, col) => plSec(title, '', plTbl(PL_GCOLS(col || title.replace(/^By /, '')), plGrpRows(rows)));
+      const coins = plGroups(graded, plCoin), allC = state.ui.plAllCoins === true;
+      const wd = g => { const x = btDate(g.date); if (!x) return null; const d = x.getDay(); return d >= 1 && d <= 3 ? 'Mon – Wed' : d >= 4 && d <= 5 ? 'Thu – Fri' : 'Sat – Sun'; };
+      const blocks = [
+        t('By type', plGroups(graded, g => plSetup(g)), 'Type'), t('By timeframe', plGroups(graded, g => plTf(g) || '—'), 'Timeframe'),
+        t('By side', plGroups(graded, g => g.side === 'short' ? 'Short' : 'Long', ['Long', 'Short']), 'Side'), t('By BTC day', plGroups(graded, plBtc, ['Bullish', 'Bearish', 'Sideways']), 'BTC day'),
+        t('By hour (IST)', plGroups(graded, plHour, PL_HOURS), 'Hour (IST)'), t('By weekday', plGroups(graded, wd, ['Mon – Wed', 'Thu – Fri', 'Sat – Sun']), 'Weekday'),
+        t('By outcome', plGroups(graded, (g, o) => o.label || g.outcome || 'Not stated'), 'Outcome'), t('By stop distance', plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded'])), 'Stop'),
+        t('By channel', plGroups(graded, g => g.channel || 'No channel'), 'Channel'), t('By sector or market', plGroups(graded, g => g.sector || g.market || 'No sector'), 'Sector'),
+        allC ? '' : t('By coin, best', coins.slice(0, 3), 'Coin, best'), allC ? '' : t('By coin, worst', coins.length > 3 ? coins.slice(-Math.min(3, coins.length - 3)).reverse() : [], 'Coin, worst')
+      ];
+      if (graded.some(x => scoreBand(x.pr.signal) !== 'No score')) blocks.push(t('By signal score', plGroups(graded, g => scoreBand(g)), 'Score'));
+      host.innerHTML = '<div class="pl-g pl-g2">' + blocks.filter(Boolean).join('') + '</div>'
+        + (allC ? plSec('By coin', coins.length + ' coins · best first <button type="button" class="pl-a" onclick="state.ui.plAllCoins=false;save();plEdge(sigView.pairs)">Best and worst 3</button>', plTbl(PL_GCOLS('Coin'), plGrpRows(coins))) : '<div class="pl-pager"><span></span><button type="button" class="pl-a" onclick="state.ui.plAllCoins=true;save();withOutcomeCache(()=>inSigScope(()=>plEdge(sigView.pairs)))">Every coin (' + coins.length + ')</button></div>')
+        + '<div class="pl-sh pl-sub"><h3>Exits and setups compared</h3><div class="pl-note">The same alerts at every exit, and each setup</div></div>';
+    }
+
+    // ---- Alert vs my trade ----
+    function plVsMe(pairs) {
+      const host = plHost('vsme'); if (!host) return;
+      document.querySelector('#view-signals [data-sigsec="vsme"]').classList.add('pl-keep-old');
+      const xs = pairs.filter(pr => pr.trade).map(pr => ({ pr, a: outcomeOf(pr), m: myOutcome(pr) })).filter(x => x.a && x.m).sort((a, b) => sbtWhen(b.pr.signal) < sbtWhen(a.pr.signal) ? -1 : 1);
+      if (!xs.length) { host.innerHTML = plKpi([{ l: 'Matched trades', v: 0, big: 1, sub: 'none of your trades fits an alert in this view' }], 'top'); return; }
+      const A = sum(xs.map(x => x.a.r)), M = sum(xs.map(x => x.m.r)), D = M - A;
+      const early = xs.filter(x => x.a.r > 0 && x.m.r < x.a.r - 0.1), better = xs.filter(x => x.m.r > x.a.r + 0.1);
+      const why = x => { const a = x.a.r, m = x.m.r; if (Math.abs(m - a) <= 0.1) return 'As planned'; if (a > 0 && m < a) return m > 0 ? 'Closed early at ' + plNum(m, 1) + 'R' : 'Gave back the win'; if (a < 0 && m > a) return m < 0 ? 'Cut loss early' : 'Better than the alert'; return m > a ? 'Better entry or exit' : 'Worse fill or exit'; };
+      host.innerHTML = plKpi([
+        { l: 'Matched trades', v: xs.length, big: 1, sub: 'you took an alert' }, { l: 'Alerts, as planned', v: plRR(A), t: plTone(A), sub: 'same ' + xs.length },
+        { l: 'Your result', v: plRR(M), t: plTone(M), sub: 'actual fills' }, { l: 'Difference', v: plRR(D), t: plTone(D), sub: plNum(D / xs.length) + 'R a trade' },
+        { l: 'Exited early', v: early.length, sub: 'cost ' + plRR(sum(early.map(x => x.m.r - x.a.r))) }, { l: 'Better than alert', v: better.length, sub: 'gained ' + plRR(sum(better.map(x => x.m.r - x.a.r))) }
+      ], 'top') + plSec('Trade by trade', '', plTbl([['Date'], ['Symbol'], ['Setup'], ['Alert R', 1], ['Your R', 1], ['Diff', 1], ['Why']],
+        xs.map(x => [fmtDay(x.pr.signal.date), plSym(x.pr.signal.symbol), esc(plSetup(x.pr.signal) + ' ' + plTf(x.pr.signal)), plRv(x.a.r), plRv(x.m.r), plRv(x.m.r - x.a.r), esc(why(x))])))
+        + '<div class="pl-sh pl-sub"><h3>More detail</h3><div class="pl-note">Your trades that no alert explains, and the full comparison</div></div>';
+    }
+
+    // ---- Dashboard (laptop): balance, month, today, win rate, avg trade, goal; equity + daily P&L ----
+    function plDash(all, s, cur) {
+      const view = document.getElementById('view-dashboard'); if (!view) return;
+      let host = document.getElementById('plDash');
+      if (!plOn()) { if (host) host.remove(); return; }
+      if (!host) { host = document.createElement('div'); host.id = 'plDash'; host.className = 'pl-only'; view.appendChild(host); }
+      const bal = sum(viewBooks().map(a => balIn(a, cur)));
+      const ts = monthFilter(all), td = all.filter(t => dayOf(t) === todayDay()), tdN = sum(td.map(t => t.pnl || 0));
+      const tdR = sum(td.map(t => derive(t).r).filter(v => v != null && isFinite(v)));
+      const g = state.goals && state.goals.length ? state.goals[Math.min(state.ui.goalIdx || 0, state.goals.length - 1)] : null;
+      let goal = { v: '—', sub: 'no goal set' };
+      try { if (g) { const gp = goalProgress(g, cur), tg = goalTargets(g).net_pnl; goal = tg ? { v: Math.round(Math.max(0, gp.net) / tg * 100) + '%', sub: signedMoney(gp.net, cur) + ' of ' + money(tg, cur) + ' · ' + esc(g.name || 'goal') } : { v: '—', sub: esc(g.name || 'goal') }; } } catch (e) { /* the goal card says why */ }
+      const mk = selectedMonthKey(), mLab = mk === 'all' ? 'All-time' : 'Month';
+      const kpi = plKpi([
+        { l: 'Balance', v: money(bal, cur), big: 1, sub: 'wallet · books in view' },
+        { l: mLab + ' P&L', v: signedMoney(s.net, cur), t: plTone(s.net), sub: plNum(s.totalR, 1) + 'R · ' + s.n + ' trades' },
+        { l: 'Today', v: signedMoney(tdN, cur), t: plTone(tdN), sub: (td.length ? plNum(tdR) + 'R · ' : '') + td.length + ' trade' + (td.length === 1 ? '' : 's') },
+        { l: 'Win rate', v: s.n ? pct(s.winRate) : '—', sub: s.wins + ' W · ' + s.losses + ' L' },
+        { l: 'Avg trade', v: s.rCount ? plRR(s.expectancy) : '—', t: plTone(s.expectancy), sub: 'expectancy' },
+        { l: 'Monthly goal', v: goal.v, sub: goal.sub }
+      ], 'top');
+      // Equity: the period's P&L added up day by day
+      const byDay = new Map(); ts.forEach(t => { const d = dayOf(t); if (d) byDay.set(d, (byDay.get(d) || 0) + (t.pnl || 0)); });
+      const days = [...byDay].sort((a, b) => a[0] < b[0] ? -1 : 1);
+      let run = 0, pk = 0; const EQ = [0].concat(days.map(([, v]) => (run += v))), DD = EQ.map(v => { pk = Math.max(pk, v); return v - pk; });
+      const eq = days.length ? '<div class="pl-chart nodd">' + curveHtml({ id: 'plDashEq', title: 'Equity', what: 'a day', vals: EQ, fmt: v => money(v, cur, 0), startLab: () => '', dd: DD, ddFmt: v => money(v, cur, 0), ddLab: '', date: i => fmtDay(days[i - 1][0]),
+        tip: i => i ? '<b>' + esc(fmtDay(days[i - 1][0])) + '</b><div class="' + plTone(days[i - 1][1]) + '">' + signedMoney(days[i - 1][1], cur) + '</div><div>Total ' + signedMoney(EQ[i], cur) + '</div>' : '<b>Start</b>' }) + '</div>' : '<div class="pl-box pl-empty">No trades in this period yet.</div>';
+      // Daily P&L: the last 7 days with trades
+      const by7 = new Map(); all.forEach(t => { const d = dayOf(t); if (!d) return; by7.set(d, (by7.get(d) || 0) + (t.pnl || 0)); });
+      const d7 = [...by7].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 7).reverse(), mx = Math.max(1e-9, ...d7.map(([, v]) => Math.abs(v)));
+      const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
+      host.innerHTML = kpi + '<div class="pl-g pl-g21">' + plSec('Equity', (mk === 'all' ? 'All time' : monthLabel(mk)) + ', ' + cur, eq) + plSec('Daily P&amp;L', 'Last ' + d7.length + ' trading days', daily) + '</div>';
+      curveBind('plDashEq');
+    }
+    // ---- Market days: the calendar (older) on the left, BTC tables on the right ----
+    function plMarket(pairs) {
+      const host = plHost('market'); if (!host) return;
+      const graded = sigGraded(pairs);
+      const days = {}; graded.forEach(x => { const b = plBtc(x.pr.signal); if (b) (days[b] = days[b] || new Set()).add(x.pr.signal.date); });
+      const btc = plGroups(graded, plBtc, ['Bullish', 'Bearish', 'Sideways']);
+      const mv = g => { if (isNseSig(g)) return null; const r = mvOfSig(g); return r ? MV_LABEL[r] : null; };
+      const mvs = plGroups(graded, mv, ['With BTC', 'BTC flat', 'Against BTC']);
+      host.innerHTML = plSec('By BTC day', '', plTbl([['Day'], ['Days', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], btc.map(g => [esc(g.k), days[g.k] ? days[g.k].size : 0, g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { empty: 'No BTC days on this device yet.' }))
+        + plSec('By BTC move, last 24h', 'At each alert, with or against the trade', plTbl([['Move'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], mvs.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { empty: 'No BTC moves on this device yet.' }));
+    }
+
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp); else startApp();
   </script>
 </body>

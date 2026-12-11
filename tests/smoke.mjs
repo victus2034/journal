@@ -74,7 +74,7 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 const failures = [];
 // Every test context counts as the owner's device (the page keeps scanner data from strangers, see lockedRun).
 const newCtxRaw = browser.newContext.bind(browser);
-browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; window.__sigAllRows = true; }); return c; };
+browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; window.__sigAllRows = true; window.__oldLook = true; }); return c; };
 
 // A stranger (no sync token, no trades) must load nothing of the scanner and see Signals locked.
 async function lockedRun() {
@@ -7744,6 +7744,101 @@ COINDCX_LIVE_TREND_TRAIL_GAP_R = 0.5
 COINDCX_LIVE_TREND_SHIFT_AT_R = 1.0
 COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 `;
+// Laptop pro layout (v.264, lakky 2026-12-11: "make it same as the image"): at 1440px each Signals section is
+// drawn as the B Pro mocks, from the same numbers as the older views; under 1280px the older layout stays.
+async function proLapRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = {
+    'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n',
+    'fibtl_rebuild_results.json': JSON.stringify(fx.results),
+    'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
+  };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end');
+      const rows = (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    await page.evaluate(() => { state.ui.sigKind = 'trendline'; state.ui.sigSec = 'overview'; switchTab('signals'); renderSignalsTable(); });
+    await page.waitForTimeout(400);
+    const head = await page.evaluate(() => {
+      const t = id => (document.getElementById(id) || {}).innerText || '';
+      const sum = withOutcomeCache(() => inSigScope(() => { const g = sigGraded(sigView.pairs); return { tot: rfmt(g.reduce((a, x) => a + x.o.r, 0)).replace('-', '−'), n: g.length }; }));
+      const vis = el => !!el && el.offsetParent !== null;
+      return { lap: document.body.classList.contains('pro-lap'), net: t('plNet'), trades: t('plTrades'), sum, panelsHidden: !vis(document.querySelector('#view-signals .sig-panels')),
+        kindMoved: !!document.querySelector('#plHeadR #sigKindBar'), chips: document.querySelectorAll('#plFbar .pl-f').length, oldOv: vis(document.getElementById('sigOverview')), ov: t('pl_overview') };
+    });
+    check(head.lap, 'body.pro-lap at 1440px');
+    check(head.net.indexOf(head.sum.tot) !== -1, 'header Net result ' + JSON.stringify(head.net) + ' = the graded total ' + head.sum.tot);
+    check(head.trades.indexOf(String(head.sum.n)) !== -1, 'header Trades shows ' + head.sum.n + ': ' + JSON.stringify(head.trades));
+    check(head.panelsHidden && head.chips >= 5, 'filters folded into the summary bar: ' + head.chips + ' chips');
+    check(head.kindMoved, 'kind bar beside the title');
+    check(!head.oldOv && /Equity/.test(head.ov) && /By period/.test(head.ov) && /Right now/.test(head.ov) && /What stands out/.test(head.ov), 'Overview is the pro one: ' + head.ov.slice(0, 80));
+    // All filters opens the panels; Reset shows once a filter is changed.
+    await page.click('#plAllFilters');
+    check(await page.evaluate(() => document.querySelector('#view-signals .sig-panels').offsetParent !== null), 'All filters opens the panels');
+    await page.click('#plAllFilters');
+    // Every section draws its pro view without errors; Demo, Estimator and Best settings keep theirs.
+    for (const k of ['alerts', 'report', 'demo', 'est', 'best', 'fall', 'edge', 'vsme', 'market']) {
+      await page.evaluate(k => setSigSec(k), k);
+      await page.waitForTimeout(250);
+      const r = await page.evaluate(k => { const h = document.getElementById('pl_' + k), sec = document.querySelector('[data-sigsec="' + k + '"]'); return { pl: h ? h.innerText.length : -1, vis: sec && sec.offsetParent !== null, txt: sec ? sec.innerText.length : 0 }; }, k);
+      check(r.vis && r.txt > 50, k + ' section shows (' + JSON.stringify(r) + ')');
+      if (['alerts', 'report', 'fall', 'edge', 'vsme', 'market'].includes(k)) check(r.pl > 20, k + ' has its pro view');
+    }
+    // Report: Total R = the old report's, Break down by switches the dimension.
+    await page.evaluate(() => setSigSec('report'));
+    const rep = await page.evaluate(() => { const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); const tot = g.reduce((a, x) => a + x.o.r, 0); setSigBtDim('side'); return { txt: document.getElementById('pl_report').innerText, tot: rfmt(tot).replace('-', '−'), rows: document.querySelectorAll('#plBdT tbody tr').length }; });
+    check(rep.txt.indexOf(rep.tot) !== -1, 'report Total R ' + rep.tot);
+    check(rep.rows === 2, 'Break down by side: 2 rows, got ' + rep.rows);
+    // Alert log: the Won chip lists only wins, the search keeps one coin.
+    await page.evaluate(() => setSigSec('alerts'));
+    const log = await page.evaluate(() => {
+      plLogSet('f', 'won');
+      const won = [...document.querySelectorAll('#plLogT tbody tr')].every(tr => /Win/.test(tr.innerText));
+      plLogSet('f', 'all'); plLog.q = 'ETH'; plAlertsDraw();
+      const eth = [...document.querySelectorAll('#plLogT tbody tr')].every(tr => /ETH/.test(tr.innerText));
+      plLog.q = ''; plAlertsDraw();
+      return { won, eth, n: document.querySelectorAll('#plLogT tbody tr').length };
+    });
+    check(log.won && log.eth && log.n > 0 && log.n <= 25, 'alert log filters and pages: ' + JSON.stringify(log));
+    // Dashboard: its 6 numbers on the dashboard only.
+    await page.evaluate(() => switchTab('dashboard'));
+    await page.waitForTimeout(300);
+    const dash = await page.evaluate(() => ({ kpi: document.querySelectorAll('#plDash .pl-kpi>div').length, vis: document.getElementById('plDash').offsetParent !== null }));
+    check(dash.vis && dash.kpi === 6, 'dashboard pro numbers: ' + JSON.stringify(dash));
+    await page.evaluate(() => switchTab('signals'));
+    check(await page.evaluate(() => document.getElementById('plDash').offsetParent === null), 'dashboard numbers hidden on Signals');
+    // Under 1280px the older layout comes back.
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(500);
+    const old = await page.evaluate(() => ({ lap: document.body.classList.contains('pro-lap'), panels: document.querySelector('#view-signals .sig-panels').offsetParent !== null, kind: !document.querySelector('#plHeadR #sigKindBar') }));
+    check(!old.lap && old.panels && old.kind, 'older layout under 1280px: ' + JSON.stringify(old));
+  } catch (e) {
+    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
+  }
+  await ctx.close();
+  const label = 'Laptop pro layout (header, every Signals section, dashboard; older layout under 1280px)';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('pro lap: ' + e); });
+}
 async function autoTradeRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -10498,6 +10593,7 @@ await fallRun();
 await multiPickRun();
 await bestSettingsRun();
 await autoTradeRun();
+await proLapRun();
 await sigLightRun(data);
 await botTagRun(data);
 await botSettingsRun(data);
