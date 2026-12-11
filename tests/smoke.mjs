@@ -7877,16 +7877,28 @@ async function proLapRun() {
     check(v271.biasSame && v271.tfReset, 'mktBiasOn memo = fresh read, resets on Day/4h: ' + JSON.stringify(v271));
     check(v271.idxKept, 'setupAlertIndex kept between redraws, rebuilt for new alerts');
     check(v271.bot === 'Not connected', 'bot card without sync says Not connected: ' + v271.bot);
-    // Under 1280px the older layout comes back.
-    await page.setViewportSize({ width: 1100, height: 900 });
-    await page.waitForTimeout(500);
-    const old = await page.evaluate(() => ({ lap: document.body.classList.contains('pro-lap'), panels: document.querySelector('#view-signals .sig-panels').offsetParent !== null, kind: !document.querySelector('#plHeadR #sigKindBar') }));
-    check(!old.lap && old.panels && old.kind, 'older layout under 1280px: ' + JSON.stringify(old));
+    // iPad and iPhone (lakky 2026-12-11, laptop signed off): the same layout at every width, numbers 3 / 2 across,
+    // nothing pushes the page sideways on any section.
+    for (const [w, h, cols] of [[1180, 820, 6], [820, 1180, 3], [390, 844, 2]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(400);
+      for (const sec of ['overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'vsme', 'market']) {
+        const r = await page.evaluate(async sec => {
+          setSigSec(sec); await new Promise(res => setTimeout(res, 250));
+          const k = document.querySelector('#plHead .pl-kpi');
+          return { lap: document.body.classList.contains('pro-lap'), cols: k ? getComputedStyle(k).gridTemplateColumns.split(' ').length : 0,
+            wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+        }, sec);
+        check(r.lap && r.wide <= 1, w + 'px ' + sec + ': pro layout on, no sideways scroll ' + JSON.stringify(r));
+        if (sec === 'overview') check(r.cols === cols, w + 'px top numbers ' + cols + ' across: ' + r.cols);
+      }
+    }
+    await page.evaluate(() => setSigSec('overview'));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
   await ctx.close();
-  const label = 'Laptop pro layout (header, every Signals section, dashboard; older layout under 1280px)';
+  const label = 'Pro layout (laptop header, every Signals section, dashboard; iPad and iPhone fit)';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
   errs.forEach(e => { console.log('     ' + e); failures.push('pro lap: ' + e); });
 }
