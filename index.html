@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.273">
+  <meta name="app-version" content="2026-12-11.274">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -13132,7 +13132,7 @@
       { k: "hour", label: "Hour (IST)", fn: g => { const m = toMin(g.time); return m == null ? "No time" : String(Math.floor(m / 60)).padStart(2, "0") + ":00"; }, sortKey: true },
       { k: "weekday", label: "Weekday", fn: g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : "?"; }, order: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] },
       { k: "week", label: "Week", fn: g => btWeekOf(g.date), sortKey: -1 },
-      { k: "month", label: "Month", fn: g => String(g.date || "").slice(0, 7) || "?", sortKey: -1 },
+      { k: "month", label: "Month", fn: g => String(g.date || "").slice(0, 7) || "?", sortKey: -1, show: k => /^\d{4}-\d{2}$/.test(k) ? fmtMonth(k) + " " + k.slice(0, 4) : k },
       // BTC rows are crypto only: an Indian alert is its own group.
       { k: "btc", label: "BTC day", fn: g => { if (isNseSig(g)) return BTC_NSE; const b = mktBiasOn(g.date, g.time); return b ? MKT_LABEL[b] : "No BTC data"; }, order: ["Bullish", "Bearish", "Sideways", "No BTC data", BTC_NSE] },
       { k: "btctr", label: "BTC day trend", fn: g => { if (isNseSig(g)) return BTC_NSE; const b = mktBiasOn(g.date, g.time), r = mktDayRel(b, g.side === "short" ? "short" : "long"); return !b ? "No BTC data" : r ? MKT_REL_LABEL[r] : "Sideways day"; }, order: ["With trend", "Against trend", "Sideways day", "No BTC data", BTC_NSE] },
@@ -13494,7 +13494,7 @@
       const th = c => '<th class="py-1.5 pr-3 cursor-pointer hover:text-amber-300 whitespace-nowrap' + (c[0] === 'key' ? '' : ' text-right') + '" onclick="setSigBtSort(\'' + c[0] + '\')" title="Sort by ' + esc(c[1]) + '">' + esc(c[1]) + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
       const td = (v, c) => '<td class="pr-3 text-right whitespace-nowrap ' + (c || '') + '">' + v + '</td>';
       const table = '<div>' + dimBar + '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr>' + COLS.map(th).join('') + '</tr></thead><tbody>'
-        + shownRows.map(r => '<tr class="border-t border-terminal-border/60 hover:bg-white/5"><td class="py-1.5 pr-3 text-slate-200 whitespace-nowrap">' + luckMark(r.lk) + esc(r.key) + '</td>'
+        + shownRows.map(r => '<tr class="border-t border-terminal-border/60 hover:bg-white/5"><td class="py-1.5 pr-3 text-slate-200 whitespace-nowrap">' + luckMark(r.lk) + esc(dim.show ? dim.show(r.key) : r.key) + '</td>'
           + td(r.alerts) + td(r.fill == null ? '—' : pct(r.fill), 'text-slate-400') + td(r.n) + td(r.n ? pct(r.win) : '—')
           + td(rfmt(r.avg), tone(r.avg)) + td(r.tot == null ? '—' : rfmt(r.tot), 'font-bold ' + tone(r.tot)) + td(r.n ? pfFmt(r.pf) : '—')
           + td(r.dd == null ? '—' : '-' + r.dd.toFixed(2) + 'R', 'text-rose-400') + td(rfmt(r.best), 'text-emerald-400') + td(rfmt(r.worst), 'text-rose-400') + td(r.taken || '—', 'text-amber-300') + '</tr>').join('')
@@ -21384,6 +21384,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.274', pr: 184, title: 'Backtest report: one month table', pts: ['"Results by month" is gone: it showed the same numbers as Break down by → Month (week is under Break down by → Week)', 'Break down by → Month names the month: "November 2026", not "2026-11"'] },
       { v: '2026-12-11.273', pr: 183, title: 'Auto trade follows the ₹ / $ switch', pts: ['Live bot numbers, kill switch, open positions and strategies now show in ₹ when ₹ INR is picked (bot amounts are USDT, read at the CoinDCX rate)'] },
       { v: '2026-12-11.272', pr: 183, title: 'iPad and iPhone get the new layout', pts: ['Signals, Dashboard and Auto trade look like the laptop on iPad and iPhone too', 'Top numbers 3 across on iPad upright, 2 on iPhone; side-by-side blocks stack on iPhone; section tabs scroll in one row', 'Nothing pushes the page sideways; iPad on its side drops the brand name so the books fit'] },
       { v: '2026-12-11.271', pr: 182, title: 'Audit fixes and a faster Signals / Analysis', pts: ['Laptop: Signals header no longer scrolls sideways with big alert counts; sidebar version fits; Daily P&L shows the month; Spread of results wins in green', 'Auto trade card says Not connected / Can\'t reach GitHub instead of Checking… for ever; failed price reads offer Retry', 'Faster: Signals Overview redraw ~30% quicker, Analysis ~5x quicker, alerts load quicker'] },
@@ -22007,20 +22008,14 @@
       const LIM = 12, shown = btShowAll ? rows : rows.slice(0, LIM);
       const COLS = [['key', dim.label], ['alerts', 'Alerts'], ['n', 'Graded'], ['fill', 'Fill %'], ['win', 'Win %'], ['avg', 'Avg R'], ['tot', 'Total'], ['pf', 'PF'], ['dd', 'Max DD'], ['best', 'Best'], ['worst', 'Worst'], ['taken', 'Taken']];
       const bdT = plTbl(COLS.map(c => [c[1] + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : ''), c[0] !== 'key', 'onclick="setSigBtSort(\'' + c[0] + '\')" style="cursor:pointer" title="Sort"']),
-        shown.map(r => [esc(r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
+        shown.map(r => [esc(dim.show ? dim.show(r.key) : r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
         + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
       const bd = plSec('Break down by', '<div class="pl-seg sm">' + BT_DIMS.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
-      // Results by month / week
-      const byW = state.ui.plByWeek === true;
-      let cum = 0;
-      const per = plGroups(graded, g => byW ? btWeekOf(g.date) : String(g.date || '').slice(0, 7)).sort((a, b) => a.k < b.k ? -1 : 1);
-      const perT = plSec('Results by ' + (byW ? 'week' : 'month'), '<button type="button" class="pl-a" onclick="state.ui.plByWeek=!(state.ui.plByWeek===true);save();withOutcomeCache(()=>inSigScope(()=>plReport(btLast)))">By ' + (byW ? 'month' : 'week') + '</button>',
-        plTbl([[byW ? 'Week' : 'Month'], ['Trades', 1], ['Win', 1], ['Avg R', 1], ['Net R', 1], ['Max DD', 1], ['Cumulative', 1]], per.map(g => { cum += g.st.tot; return [esc(byW ? g.k : fmtMonth(g.k) + ' ' + g.k.slice(0, 4)), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot), g.st.maxDD ? '−' + g.st.maxDD.toFixed(2) : '—', plRv(cum)]; })));
       // Kept from the older report: how sure, and Top coins vs all.
       let sure = '', cmp = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
       try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
-      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + perT + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
+      host.innerHTML = plSec('Backtest report', head, kpi) + (sure ? plSec('How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + r2 + cutT + bd + (cmp ? plSec('Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
     }
 
