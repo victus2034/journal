@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.271">
+  <meta name="app-version" content="2026-12-11.273">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -42,6 +42,8 @@
       /* The balance tag is a date and time now ("14 Nov, 2:57 PM"), a little longer than LAST KNOWN: tighter padding keeps the header as wide as it was. */
       .hdr-balbox{padding-left:.45rem;padding-right:.45rem}
     }
+    /* iPad on its side (1024-1279px): the brand name gives its room to the books, so CoinDCX report is not cut (the logo stays). */
+    @media (min-width:1024px) and (max-width:1279.98px){ header .hdr-left h1{display:none} }
     /* iPad portrait (640-1023px): one line can't hold the brand, the book switcher and the tabs
        (the tabs slid over the version pill and the books shrank to 10px), so the header takes two:
        brand and books, then tabs, theme and balance. */
@@ -954,6 +956,36 @@
     #plBestTop tr.on td{background:var(--inset)}
     #plBestTop td:nth-child(2){white-space:normal!important;min-width:240px;line-height:1.45}
     #plBestTop td{vertical-align:top}
+      /* iPad and iPhone (lakky 2026-12-11: laptop signed off, "now start working on iPhone and iPad version") */
+    @media (max-width:1099.98px){
+      body.pro-lap .pl-kpi{gap:1px;background:var(--line)}
+      body.pro-lap .pl-kpi>div{border:0!important;background:var(--surface)}
+      body.pro-lap .pl-kpi:not(.g2){grid-template-columns:repeat(3,minmax(0,1fr))}
+      body.pro-lap .pl-kpi.g8{grid-template-columns:repeat(4,minmax(0,1fr))}
+      body.pro-lap #view-signals .pagehead{flex-wrap:wrap;row-gap:.6rem}
+      body.pro-lap #plHeadR{flex-wrap:wrap!important;justify-content:flex-start!important;max-width:100%!important;order:3!important;flex-basis:100%;row-gap:.5rem}
+      body.pro-lap #plHeadR>*{max-width:100%}
+      body.pro-lap #plHeadR .seg{overflow-x:auto;scrollbar-width:none}
+      body.pro-lap #sigSecBar{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;align-items:center}
+      body.pro-lap #sigSecBar .tab-grp{font-size:10px!important;padding:0 .2rem!important;margin:0 0 0 .5rem!important;min-height:0;align-self:center;border:0}
+      body.pro-lap #sigDemoStats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+      body.pro-lap #sigEstStats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+      body.pro-lap :has(>table.pl-t){overflow-x:auto}
+    }
+    @media (max-width:639.98px){
+      body.pro-lap .pl-kpi:not(.g2),body.pro-lap .pl-kpi.g8{grid-template-columns:repeat(2,minmax(0,1fr))}
+      body.pro-lap .pl-kpi>div{padding:.65rem .75rem}
+      body.pro-lap .pl-kpi b.big,body.pro-lap .pl-kpi.top b.big{font-size:24px}
+      body.pro-lap .pl-kpi.top b{font-size:19px}
+      body.pro-lap :is(.pl-g2,.pl-g3,.pl-g21),body.pro-lap [data-sigsec="market"].pl-has:not(.hidden),body.pro-lap #sigDemo,body.pro-lap #sigDemoOut{grid-template-columns:minmax(0,1fr)!important}
+      body.pro-lap #sigDemo>*,body.pro-lap #sigDemoOut>*{grid-column:1!important}
+      body.pro-lap [data-sigsec="market"].pl-has>#mktCalSignals{grid-row:2!important;grid-column:1!important}body.pro-lap [data-sigsec="market"].pl-has>.pl-host{grid-column:1!important;grid-row:1!important}
+      body.pro-lap :is(#sigDemoStats,#sigDemoKeys,#sigEstStats){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      body.pro-lap .pl-t{font-size:12.5px}
+      body.pro-lap .pl-t :is(td,th){padding:.5rem .55rem}
+      body.pro-lap .pl-daily>div{grid-template-columns:84px 1fr 72px;gap:.5rem;padding:.5rem .7rem}
+      body.pro-lap .pl-sec h2,body.pro-lap .pl-sec h3{font-size:16px}
+    }
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -13936,7 +13968,7 @@
         + '<div>' + lab('Fees: trades on') + seg(DEMO_BROKERS.map(b => segBtn(on && bk === b.k, b.label, "demoFees('" + b.k + "')", 'data-broker="' + b.k + '"')).join('') + segBtn(!on, 'No fees', "demoFees('off')", 'data-broker="off"')) + '</div>'
         + (on ? '<div>' + lab('Orders') + '<select id="sigDemoOrders" onchange="demoSet(\'orders\', this.value)" class="' + box + '">'
           + DEMO_ORDERS.map(o => '<option value="' + o.k + '"' + (cfg.orders === o.k ? ' selected' : '') + '>' + o.label + '</option>').join('') + '</select></div>'
-          + '<div>' + lab(esc(demoBroker(bk).label) + ' fee, % of position') + '<div class="flex items-center gap-1.5 text-slate-500">maker'
+          + '<div>' + lab(esc(demoBroker(bk).label) + ' fee, % of position') + '<div class="flex flex-wrap items-center gap-1.5 text-slate-500">maker'
           + '<input type="number" id="sigDemoMk" step="any" min="0" max="1" inputmode="decimal" value="' + val(d['mk_' + bk]) + '" oninput="demoSet(\'mk_' + bk + '\', this.value)" style="width:70px" class="' + box + '">taker'
           + '<input type="number" id="sigDemoTk" step="any" min="0" max="1" inputmode="decimal" value="' + val(d['tk_' + bk]) + '" oninput="demoSet(\'tk_' + bk + '\', this.value)" style="width:70px" class="' + box + '">+ ' + DEMO_GST + '% GST</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Same switch as Fees above: every result on the tab is without fees.</p>')
@@ -18028,7 +18060,7 @@
       const l = state.ui.botLive, act = l && Array.isArray(l.active) ? l.active : [];
       const open = act.filter(o => o.status === 'open'), pend = act.filter(o => o.status !== 'open');
       if (!act.length) return '';
-      const row = o => '<tr><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="pro-x">' + (o.status === 'open' ? 'Open' : 'Order placed') + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? '$' + o.risk.toFixed(2) : '—') + '</td></tr>';
+      const row = o => '<tr><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="pro-x">' + (o.status === 'open' ? 'Open' : 'Order placed') + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? botMoney(o.risk, 2) : '—') + '</td></tr>';
       return '<div class="pro-card" id="' + (title === 'dash' ? 'dashBotOpen' : 'botDeskOpen') + '"><div class="pro-h"><h3>Open positions</h3><span class="pro-dim">' + open.length + ' open' + (pend.length ? ' · ' + pend.length + ' order' + (pend.length === 1 ? '' : 's') + ' waiting' : '') + (link ? ' · ' + link : '') + '</span></div>'
         + '<div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Coin</th><th>Side</th><th class="pro-x">Status</th><th class="num">Entry</th><th class="num pro-x">Qty</th><th class="num">Stop</th><th class="num">Risk</th></tr></thead><tbody>'
         + open.concat(pend).map(row).join('') + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + new Date(l.read).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '.</p></div>';
@@ -18062,7 +18094,7 @@
       const today = todayDay(), tdN = ords.filter(o => o.fill && tradeDay(iso(new Date(o.fill * 1000)), hhmm(new Date(o.fill * 1000).getHours() * 60 + new Date(o.fill * 1000).getMinutes())) === today).length;
       const rSum = sum(closed.map(o => o.r)), wins = closed.filter(o => o.r > 0).length;
       const risk = Number(c.risk) > 0 ? Number(c.risk) : null, k = l && l.kill;
-      const usd = v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2), sgn = v => (v >= 0 ? '+$' : '-$') + Math.abs(v).toFixed(2);
+      const usd = v => botMoney(v, 2), sgn = v => (v >= 0 ? '+' : '') + botMoney(v, 2);   // ₹ / $ switch (bot amounts are USDT)
       const cell = (lab, val, sub, cls) => '<div><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b><small>' + (sub || '') + '</small></div>';
       const used = k && k.limit > 0 ? Math.max(0, Math.min(100, k.down / k.limit * 100)) : null;
       const kpi = '<div class="pro-kpi" id="botDeskKpi">'
@@ -18074,10 +18106,10 @@
         + cell('Risk a trade', risk ? usd(risk) : '—', c.maxLev ? 'leverage cap ' + c.maxLev + 'x' : '')
         + '</div>';
       const kill = k ? '<div class="pro-card" id="botDeskKill"><div class="pro-h"><h3>Kill switch</h3><span class="pro-dim">' + (k.tripped ? '<b class="pro-neg">Tripped: no new trades</b>' : 'stops new trades ' + usd(k.limit) + ' under the best point') + '</span></div>'
-        + '<div class="pro-meter"><i style="width:' + (used || 0).toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>$0</span><span>now ' + usd(k.down) + ' down (' + Math.round(used || 0) + '% used)</span><span>' + usd(k.limit) + '</span></div></div>' : '';
+        + '<div class="pro-meter"><i style="width:' + (used || 0).toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>' + usd(0) + '</span><span>now ' + usd(k.down) + ' down (' + Math.round(used || 0) + '% used)</span><span>' + usd(k.limit) + '</span></div></div>' : '';
       const ls = botLiveStats();
       const strat = '<div class="pro-card" id="botDeskStrats"><div class="pro-h"><h3>Strategies, live</h3><button type="button" class="pro-link" onclick="openSettings(\'bot\')">Change settings →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Strategy</th><th>Status</th><th class="num pro-x">Risk</th><th class="num">Trades</th><th class="num pro-x">Win</th><th class="num">R</th><th class="num pro-x">P&amp;L</th><th class="num pro-x">Open</th></tr></thead><tbody>'
-        + BOT_STRATS.map(s => { const x = ls[s.k], onS = c[s.on] !== false && c[s.on] !== 0; return '<tr><td><b>' + esc(s.label) + '</b></td><td><span class="pro-dot ' + (onS ? 'on' : '') + '"></span>' + (onS ? 'On' : 'Off') + '</td><td class="num">' + usd(botStratRisk(c, s.k) || 0) + '</td><td class="num">' + x.n + '</td><td class="num pro-x">' + (x.n ? pct(x.w / x.n * 100) : '—') + '</td><td class="num ' + (x.r >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? (x.r >= 0 ? '+' : '') + x.r.toFixed(2) + 'R' : '—') + '</td><td class="num pro-x ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? sgn(x.pnl) : '—') + '</td><td class="num pro-x">' + x.open + '</td></tr>'; }).join('')
+        + BOT_STRATS.map(s => { const x = ls[s.k], onS = c[s.on] !== false && c[s.on] !== 0; return '<tr><td><b>' + esc(s.label) + '</b></td><td><span class="pro-dot ' + (onS ? 'on' : '') + '"></span>' + (onS ? 'On' : 'Off') + '</td><td class="num pro-x">' + usd(botStratRisk(c, s.k) || 0) + '</td><td class="num">' + x.n + '</td><td class="num pro-x">' + (x.n ? pct(x.w / x.n * 100) : '—') + '</td><td class="num ' + (x.r >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? (x.r >= 0 ? '+' : '') + x.r.toFixed(2) + 'R' : '—') + '</td><td class="num pro-x ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + (x.n ? sgn(x.pnl) : '—') + '</td><td class="num pro-x">' + x.open + '</td></tr>'; }).join('')
         + '</tbody></table></div><p class="pro-dim mt-1">Closed trades from the bot\'s own order log (real fills). The backtest of the same setups is below.</p></div>';
       const seen = (l && l.seen) || [];
       const act2 = seen.length ? '<div class="pro-card" id="botDeskSeen"><div class="pro-h"><h3>Activity</h3><span class="pro-dim">last ' + seen.length + ' alerts the bot handled</span></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Time</th><th>Coin</th><th class="pro-x">Alert</th><th>What it did</th></tr></thead><tbody>'
@@ -21352,6 +21384,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-11.273', pr: 183, title: 'Auto trade follows the ₹ / $ switch', pts: ['Live bot numbers, kill switch, open positions and strategies now show in ₹ when ₹ INR is picked (bot amounts are USDT, read at the CoinDCX rate)'] },
+      { v: '2026-12-11.272', pr: 183, title: 'iPad and iPhone get the new layout', pts: ['Signals, Dashboard and Auto trade look like the laptop on iPad and iPhone too', 'Top numbers 3 across on iPad upright, 2 on iPhone; side-by-side blocks stack on iPhone; section tabs scroll in one row', 'Nothing pushes the page sideways; iPad on its side drops the brand name so the books fit'] },
       { v: '2026-12-11.271', pr: 182, title: 'Audit fixes and a faster Signals / Analysis', pts: ['Laptop: Signals header no longer scrolls sideways with big alert counts; sidebar version fits; Daily P&L shows the month; Spread of results wins in green', 'Auto trade card says Not connected / Can\'t reach GitHub instead of Checking… for ever; failed price reads offer Retry', 'Faster: Signals Overview redraw ~30% quicker, Analysis ~5x quicker, alerts load quicker'] },
       { v: '2026-12-11.270', pr: 181, title: 'Best settings: One trade per coin scored right', pts: ['The quick search now applies One trade per coin to every mix (it used the first mix\'s exits), so its ranking matches the exact numbers', 'No more long list of "A number was read again" lines: one short line if it ever happens'] },
       { v: '2026-12-11.269', pr: 180, title: 'Auto trade: Change settings opens the bot settings', pts: ['"Change settings →" on Strategies, live opened a blank page; it now opens Settings → Auto trade'] },
@@ -21589,7 +21623,7 @@
        The older renderers still run underneath (same numbers, same buttons); CSS shows one or the other.
        Phones and iPads keep the older layout until lakky signs off the laptop one. Tests set window.__oldLook. */
     function plOn() { return document.body.classList.contains('pro-lap'); }
-    function plWant() { return window.innerWidth >= 1280 && window.__oldLook !== true; }
+    function plWant() { return window.__oldLook !== true; }
     let plMoved = null;
     function plSync() {
       const on = plWant(), was = plOn();
