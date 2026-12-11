@@ -731,6 +731,10 @@
     #plHeadR{display:flex;align-items:center;gap:.5rem;order:5;flex-wrap:wrap;justify-content:flex-end}
     #plHeadR .seg{font-size:13px}
     #plHeadR #sigSlotBar{margin:0}
+    body.pro-lap.pl-fopen #view-signals .sig-panels{align-items:stretch}
+    body.pro-lap #view-signals .sig-row{grid-template-columns:8.2rem minmax(0,1fr)}
+    body.pro-lap #view-signals .sig-panel{display:flex;flex-direction:column}
+    body.pro-lap #view-signals .sig-panel>.sig-more{margin-top:auto}
     body.pro-lap #view-signals .pagehead{align-items:center!important;gap:.5rem!important}
     body.pro-lap #plHeadR{flex-wrap:nowrap!important;max-width:none!important;align-items:center!important}
     body.pro-lap #plHeadR .sl-note{display:none!important}
@@ -21522,6 +21526,14 @@
         if (on && r && plMoved.box.parentElement !== r) { r.appendChild(plMoved.box); if (plMoved.slot) r.appendChild(plMoved.slot); }
         if (!on && r && plMoved.box.parentElement === r) { plMoved.parent.insertBefore(plMoved.box, plMoved.anchor); if (plMoved.slot) plMoved.parent.insertBefore(plMoved.slot, plMoved.box.nextSibling); }
       }
+      // Max trades and One trade per coin sit in the rules panel on a laptop, so both panels end level.
+      const rules = document.getElementById('sigRulesPanel'), which = document.getElementById('sigWhichPanel');
+      if (rules && which) ['cap', 'one'].forEach(k => {
+        const row = document.querySelector('#view-signals .sig-row[data-k="' + k + '"]');
+        if (!row) return;
+        const home = on ? rules : which, at = home.querySelector(':scope > .sig-more');
+        if (row.parentElement !== home) home.insertBefore(row, at);
+      });
       return on !== was;
     }
     let plResizeT = 0;
