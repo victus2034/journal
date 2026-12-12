@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.292">
+  <meta name="app-version" content="2026-12-12.293">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -776,6 +776,7 @@
     .pl-kpi b.big{font-size:28px}
     .pl-kpi.top b{font-size:22px}.pl-kpi.top b.big{font-size:30px}
     .pl-s{font-size:12px;color:var(--dim);line-height:1.35}
+    .pl-span{display:block;font-size:11px;color:var(--dim);opacity:.8;margin-top:2px}
     .pl-pos{color:var(--pos)!important}.pl-neg{color:var(--neg)!important}
     /* Sections: 2px ink rule over a serif title */
     .pl-sec{border-top:2px solid var(--ink);padding-top:.6rem;min-width:0}
@@ -3109,6 +3110,13 @@
     }
     function parseDay(s) { const p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
     function fmtDay(s) { return parseDay(s).toLocaleDateString("en-GB",{day:"numeric", month:"short"}).replace("Sept", "Sep"); } // en-GB writes September "Sept" (v.271)
+    // Date span of a set of alerts, and how to write it (v.293, lakky: "show what time period it gives result" for All too).
+    function sigSpanOf(pairs) { let a = "", b = ""; (pairs || []).forEach(pr => { const d = pr && pr.signal && pr.signal.date; if (!d) return; if (!a || d < a) a = d; if (!b || d > b) b = d; }); return { from: a, to: b }; }
+    function fmtDayY(s) { return fmtDay(s) + " " + s.slice(0, 4); }
+    function fmtSpan(a, b) { if (!a && !b) return ""; if (!a || !b || a === b) return fmtDayY(a || b); return (a.slice(0, 4) === b.slice(0, 4) ? fmtDay(a) : fmtDayY(a)) + " → " + fmtDayY(b); }
+    function spanDays(a, b) { return a && b ? Math.round((parseDay(b) - parseDay(a)) / 864e5) + 1 : 0; }
+    // The period's own bounds where it has them, the alerts' first / last day where it does not (All, open custom ends).
+    function sigSpanText(range, span) { const a = (range && range.from) || (span && span.from) || "", b = (range && range.to) || (span && span.to) || ""; return fmtSpan(a, b); }
     function toMin(t) { if (!t) return null; const p = t.split(":"); return (+p[0]) * 60 + (+p[1]); }
     function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
     // The trading day rolls over at a set time (05:30 unless changed in Settings),
@@ -4814,7 +4822,8 @@
         if (toEl && !toEl.value) toEl.value = p.to || iso(new Date());
       }
       const hint = document.getElementById('sigPeriodHint');
-      if (hint) hint.innerText = state.ui.sigDay ? `Showing ${state.ui.sigDay} only. Click the day again to go back.` : ((range.from || range.to) ? `${range.from || "start"} → ${range.to || "now"}` : "All available history");
+      if (hint) hint.innerText = state.ui.sigDay ? `Showing ${state.ui.sigDay} only. Click the day again to go back.` : ((range.from || range.to) ? sigSpanText(range, null) : "All history");
+      const hintHead = hint ? hint.innerText : "";
       const rawPairs = matchSignals(kind), allPairs = sigEarlyPairs(sigSlPairs(sigLvlPairs(rawPairs)));
       const inPer = pr => (!range.from || pr.signal.date >= range.from) && (!range.to || pr.signal.date <= range.to);
       // Market (All / Crypto / Indian) first: the Channel list below holds only its channels.
@@ -4967,6 +4976,9 @@
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
       if (sigTgt()) { const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
+      sigView.span = sigSpanOf(sigView.pairs);
+      // The first bit becomes the alerts' real span once the view is known (filters appended after it stay).
+      if (hint && !state.ui.sigDay && hint.innerText.indexOf(hintHead) === 0) hint.innerText = (sigPeriod().mode === "all" ? "All · " : "") + (sigSpanText(range, sigView.span) || "no alerts") + hint.innerText.slice(hintHead.length);
       renderSignalEdgeAnalysis(sigView.pairs);
       if (plOn()) { plSigHead(sigView.pairs); plAlerts(sigView.pairs); plVsMe(sigView.pairs); }
       drawSigSec(sigCurSec());
@@ -18852,6 +18864,7 @@
       tgtGen++;
       const sets = S.filter(s => !s.gone).map(s => ({ s, items: botSetItems(s, c, range, true) }));
       const on = sets.filter(x => x.s.on && o.off.indexOf(x.s.k) === -1);
+      const botSpan = sigSpanOf([].concat(...on.map(x => x.items)).map(it => it.pr));
       const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill, rate: o.rate });
       const closed = sim.taken.filter(it => it.o), rows = closed.slice().sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
       const st = sigRunStats(rows.map(it => it.o.r)), openN = sim.taken.filter(it => it.st === "open").length;
@@ -18869,7 +18882,7 @@
       h += '<div class="sig-row" style="border-top:0"><span class="sig-lab">Period</span><div class="sig-ctl"><div id="botPeriodBar" class="seg">'
         + SIG_PERIODS.map(p => '<button type="button" data-botper="' + p.k + '" class="' + (p.k === per.mode && !state.ui.sigDay ? 'on' : '') + '" onclick="botSetPeriod(\'' + p.k + '\')">' + esc(p.label) + '</button>').join('') + sigMonthPicker(state.ui.sigDay ? '' : per.mode, 'botSetPeriod') + '</div>'
         + (per.mode === 'custom' ? '<span class="flex flex-wrap items-center gap-1.5"><input type="date" id="botFrom" value="' + esc(per.from || '') + '" onchange="botSetPeriod(\'custom\')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono"><span class="text-slate-500">to</span><input type="date" id="botTo" value="' + esc(per.to || '') + '" onchange="botSetPeriod(\'custom\')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono"></span>' : '')
-        + '<span class="text-[11px] text-slate-500">' + esc((range.from || range.to) ? (range.from || 'start') + ' → ' + (range.to || 'now') : 'All available history') + '</span></div></div>';
+        + '<span class="text-[11px] text-slate-500" id="botSpan">' + esc((per.mode === 'all' ? 'All · ' : '') + (sigSpanText(range, botSpan) || 'no alerts')) + '</span></div></div>';
       // The bot's limits
       h += '<div class="sig-row"><span class="sig-lab">Limits</span><div class="sig-ctl" id="botLimBar">'
         + chip(o.coin, 'One trade per coin', "botSetOpt('coin')", ' data-botlim="coin" title="As the bot: a coin with a working order or an open trade takes no new one. An order not filled is cancelled after ' + c.fillDays + ' days."')
@@ -22165,6 +22178,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.293', pr: 203, title: 'Period shows its dates', pts: ['Signals: All now shows the first → last alert day (e.g. All · 1 Jun → 12 Dec 2026), in Which alerts and the filter strip; other periods show years too', 'Net result card adds the span and its number of days', 'Auto trade tab: same dates under Period'] },
       { v: '2026-12-12.292', pr: 202, title: 'Period counts right: All and 12 Months', pts: ['BTC day, 4h trend and BTC move now cover all alerts loaded (back to Jan 2025): before, alerts older than ~13 months had no BTC data and every BTC filter dropped them, so All showed about the same as 12 Months', 'Signals backtest on CoinDCX candles (hourly sync job), Delta only where CoinDCX has none', 'Max trades / One trade per coin price every alert first, so results no longer depend on load order'] },
       { v: '2026-12-12.291', pr: 201, title: 'Whole journal locked for strangers', pts: ['With no GitHub sync (and no trades on the device) only Settings opens: Dashboard, Signals, Analysis, Calculator, the books bar and balance are hidden', 'Connect sync in Settings → Connections to open everything'] },
       { v: '2026-12-12.290', pr: 200, title: 'Auto trade private too', pts: ['A stranger (no sync, no trades) no longer sees the bot\'s strategies, rules, limits or Account manager in Signals → Auto trade or Settings → Auto trade: a short lock note shows instead'] },
@@ -22557,7 +22571,7 @@
     function plFilterChips() {
       const a = plSumArgs || [sigKind()], kind = a[0], coinSet = a[1], assetMode = a[2], btcHere = a[3], niftyHere = a[4];
       const chg = sigRowsChanged(coinSet, assetMode, btcHere, niftyHere);
-      const range = sigPeriodRange(), per = state.ui.sigDay ? fmtDay(state.ui.sigDay) : range.from ? fmtDay(range.from) + ' – ' + (range.to ? fmtDay(range.to) : 'now') : sigPeriodLabel(sigPeriod().mode);
+      const range = sigPeriodRange(), sp = sigView && sigView.span, spT = sigSpanText(range, sp), per = state.ui.sigDay ? fmtDayY(state.ui.sigDay) : sigPeriod().mode === 'all' ? 'All' + (spT ? ' (' + spT + ')' : '') : (spT || sigPeriodLabel(sigPeriod().mode));
       const tg = sigTgt(), mv = sigStopRule(), tr = sigTrailRule(), px = sigPartRule(), cm = SIG_COIN_MODES.find(x => x.k === sigCoinMode());
       const out = [['Period', per, !!state.ui.sigDay || sigPeriod().mode !== 'all']];
       if (sigMarketMode()) out.push(['Market', marketOf(sigMarketMode()).label, true]);
@@ -22628,9 +22642,10 @@
       const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded);
       const cur = dm ? dm.cfg.cur : 'USD';
       const moneySub = dm ? (dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
+      const sp = sigSpanOf(graded), spanOk = !!sp.from;
       const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       k.innerHTML = plKpi([
-        { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub, id: 'plNet' },
+        { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spanDays(sp.from, sp.to) + (spanDays(sp.from, sp.to) === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
         { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
         { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' },
         { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')), id: 'plAvg' },
