@@ -8145,7 +8145,7 @@ async function autoTradeRun() {
       return out;
     });
     const bad = Object.entries(sl).filter(([k, v]) => k !== 'dots' && k !== 'junk' && v !== true).map(([k]) => k);
-    check(!bad.length && sl.dots === '110' && sl.junk === '{"fib":[null,null,{"at":"y","cfg":{"sigTgt":"2R"}}],"trendline":[null,null,null]}', 'saved settings: ' + bad.join(', ') + ' ' + JSON.stringify(sl));
+    check(!bad.length && sl.dots === '11000' && sl.junk === '{"fib":[null,null,{"at":"y","cfg":{"sigTgt":"2R"}},null,null],"trendline":[null,null,null,null,null]}', 'saved settings: ' + bad.join(', ') + ' ' + JSON.stringify(sl));
     // Where the slots stand (v.238, lakky: "Slot not showing in ipad i saved in iPhone"): the other tab's slots, not synced yet, last sync.
     const where = await page.evaluate(() => {
       const keep = { slots: state.sigSlots, on: state.ui.sigSlotOn, sync: state.sync }, note = () => document.getElementById('sigSlotNote').textContent, out = {};
@@ -8163,7 +8163,51 @@ async function autoTradeRun() {
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
     const re = await page.evaluate(() => { switchTab('signals'); setSigKind('fib'); return { fib2: slotsOf('fib')[1] && slotsOf('fib')[1].cfg.sigTgt, tl1: !!slotsOf('trendline')[0], picked: slotPicked('fib'), bar: document.querySelectorAll('#sigSlotSeg [data-slot]').length }; });
-    check(re.fib2 === '1R' && re.tl1 && re.picked === 1 && re.bar === 3, 'slots after a reload: ' + JSON.stringify(re));
+    check(re.fib2 === '1R' && re.tl1 && re.picked === 1 && re.bar === 5, 'slots after a reload: ' + JSON.stringify(re));
+    // v.297 (lakky, 2026-12-12): 5 slots, a lock per slot, and Compare (settings side by side + the tab's own numbers).
+    const lc = await page.evaluate(() => {
+      const out = {}, keep = JSON.parse(JSON.stringify(state.sigSlots)), btn = id => document.getElementById(id);
+      switchTab('signals'); setSigKind('fib');
+      state.sigSlots.fib[0] = { at: new Date().toISOString(), cfg: Object.assign({}, slotsOf('fib')[1].cfg, { sigTgt: '2R' }) }; renderSignalsTable();
+      document.querySelector('#sigSlotSeg [data-slot="5"]').click(); state.ui.sigTgt = '1.5R'; renderSignalsTable(); btn('sigSlotSave').click();
+      out.five = !!slotsOf('fib')[4] && slotsOf('fib')[4].cfg.sigTgt === '1.5R' && !!slotsOf('fib')[4].saved;
+      btn('sigSlotLock').click();
+      out.locked = slotLocked('fib', 5) && btn('sigSlotSave').disabled && btn('sigSlotSave').textContent === 'Locked' && !btn('sigSlotClear') && !!document.querySelector('#sigSlotSeg [data-slot="5"] .sl-lk');
+      state.ui.sigTgt = '3R'; renderSignalsTable(); slotSave(); slotClear(); slotClear();
+      out.kept = slotsOf('fib')[4].cfg.sigTgt === '1.5R' && slotLocked('fib', 5) && /changed since \(locked/.test(btn('sigSlotNote').textContent);
+      const p = syncPayload(state), c = cleanSlots(p.sigSlots), m = mergeSlots({ fib: [null, null, null], trendline: [] }, p.sigSlots);
+      out.sync = c.fib[4].lock === true && m.fib[4].lock === true && m.fib.length === 5;
+      // A build before v.297 sends 3 slots and no lock: slots 4-5 and the lock stay.
+      const old = { fib: [null, { at: '2020-01-01T00:00:00Z', cfg: { sigTgt: '3R' } }, null], trendline: [null, null, null] }, m2 = mergeSlots(state.sigSlots, old);
+      out.oldDevice = m2.fib[4] && m2.fib[4].lock === true && m2.fib[1].cfg.sigTgt === '1R';
+      btn('sigSlotLock').click(); out.unlocked = !slotLocked('fib', 5) && !!btn('sigSlotClear') && btn('sigSlotSave').textContent === 'Save changes';
+      // Compare: slot 1 (2R), slot 2 (1R), slot 5 (1.5R).
+      state.ui.slotCmpPick = {}; state.ui.slotCmpDiff = false; state.ui.slotCmpPer = 'own';
+      document.querySelector('#sigSlotSeg [data-slot="1"]').click();
+      btn('sigSlotCmp').click();
+      const host = btn('slotCmp'), cols = [...host.querySelectorAll('thead th[data-cmpcol]')].map(th => th.dataset.cmpcol).join(',');
+      out.cols = cols;
+      const row = lab => host.querySelector('tr[data-cmprow="' + lab + '"]');
+      out.exitDiff = row('Exit at') && row('Exit at').classList.contains('scm-dif') && /2R.*1R.*1\.5R/.test(row('Exit at').textContent);
+      out.chanSame = row('Market') && row('Market').classList.contains('scm-same');
+      out.results = ['Net result', 'Trades', 'Alerts', 'Open now'].every(l => host.querySelector('tr[data-cmpres="' + l + '"]'));
+      out.periods = host.querySelectorAll('tr[data-cmpper-row]').length === 5;
+      // Same numbers as the tab with the slot picked.
+      const tabTot = () => withOutcomeCache(() => inSigScope(() => sum(sigGraded(sigView.pairs).map(x => x.o.r))));
+      out.tab1 = Math.abs(slotCmpRun('fib', slotsOf('fib')[0].cfg, 'own').st.tot - tabTot()) < 1e-9;
+      slotPick(5); out.tab5 = Math.abs(slotCmpRun('fib', slotsOf('fib')[4].cfg, 'own').st.tot - tabTot()) < 1e-9;
+      out.nowCol = Math.abs(slotCmpRun('fib', slotSnap('fib'), 'own').st.tot - tabTot()) < 1e-9;
+      out.untouched = state.ui.sigTgt === '1.5R' && state.ui.sigKind === 'fib';
+      slotCmpOpen = true; slotCmpDiffOnly(true);
+      out.diffOnly = !btn('slotCmp').querySelector('tr.scm-same') && !!btn('slotCmp').querySelector('tr.scm-dif');
+      slotCmpPick(0); out.pickNow = [...btn('slotCmp').querySelectorAll('thead th[data-cmpcol]')].map(th => th.dataset.cmpcol).join(',');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.closed = !btn('slotCmp') && !slotCmpOpen;
+      state.ui.slotCmpDiff = false; state.ui.slotCmpPick = {};
+      state.sigSlots = keep; save(); renderSignalsTable();
+      return out;
+    });
+    const lbad = Object.entries(lc).filter(([k, v]) => !['cols', 'pickNow'].includes(k) && v !== true).map(([k]) => k);
+    check(!lbad.length && lc.cols === '1,2,5' && lc.pickNow === '1,2,5,0', 'slot lock + compare: ' + lbad.join(', ') + ' ' + JSON.stringify(lc));
     // Add a strategy from a saved slot, remove one, add a built-in back (lakky, 2026-12-11): changes in the bot draft.
     const ad = await page.evaluate(() => {
       const out = {};
@@ -8282,7 +8326,7 @@ async function autoTradeRun() {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
   await ctx.close();
-  const label = 'Auto trade tab (the bot\'s config, its setups = their own tabs, limits by hand) and saved settings 1 / 2 / 3';
+  const label = 'Auto trade tab (the bot\'s config, its setups = their own tabs, limits by hand) and saved settings 1-5, lock, compare';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
   errs.forEach(e => { console.log('     ' + e); failures.push('auto trade: ' + e); });
 }

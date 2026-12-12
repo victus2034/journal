@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.296">
+  <meta name="app-version" content="2026-12-12.297">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -457,6 +457,35 @@
     .sig-slots .sl-act.go{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent);font-weight:600}
     .sig-slots .sl-act[disabled]{opacity:.5;cursor:default}
     .sig-slots .sl-note{flex:1 1 16rem;min-width:0;font-size:11px;color:var(--dim);line-height:1.35}
+    .sig-slots .seg button .sl-lk,.scm .sl-lk{display:inline-flex;margin-left:.25rem;vertical-align:-1px;color:var(--acc)}
+    .sig-slots .sl-act.sl-ico{display:inline-flex;align-items:center;justify-content:center;padding:.35rem .55rem}
+    .sig-slots .sl-act.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+    /* Compare saved slots (v.297) */
+    body.scm-on{overflow:hidden}
+    .scm-wrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:3vh 1rem}
+    .scm{background:var(--surface);color:var(--txt);border:1px solid var(--line);border-radius:10px;width:min(1100px,100%);max-height:94vh;overflow:auto;padding:1.1rem 1.25rem;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+    .scm-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}.scm-hd h3{font-family:var(--serif);font-size:20px;margin:0}.scm-hd p{font-size:12px;color:var(--dim);margin:.15rem 0 0}
+    .scm-x{font-size:22px;line-height:1;padding:.1rem .5rem;border-radius:6px;color:var(--mut)}.scm-x:hover{background:var(--hover)}
+    .scm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;margin-top:.75rem;font-size:12.5px}.scm-lab{color:var(--dim);font-size:12px;min-width:5.5rem}
+    .scm-chip{display:inline-flex;align-items:center;padding:.3rem .7rem;border:1px solid var(--line2);border-radius:99px;color:var(--mut);font-size:12.5px}.scm-chip.on{color:var(--txt);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:600}
+    .scm-chip .sl-lk,.scm-chip svg{margin-left:.3rem;color:var(--acc)}
+    .scm-diff{display:inline-flex;align-items:center;gap:.35rem;margin-left:auto;color:var(--mut)}
+    .scm-sum{font-size:12.5px;color:var(--mut);margin:.75rem 0 .4rem}
+    .scm-tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+    .scm-t{width:100%;border-collapse:collapse;font-size:13px}
+    .scm-t th,.scm-t td{padding:.45rem .7rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+    .scm-t th:first-child,.scm-t td:first-child{position:sticky;left:0;background:var(--surface);color:var(--mut);min-width:9.5rem;max-width:12rem;z-index:1}
+    .scm-t thead th{background:var(--inset);font-weight:400}.scm-t thead th:first-child{background:var(--inset)}
+    .scm-t th b{display:block;font-size:14px}.scm-t small{display:block;font-size:11px;color:var(--dim);font-weight:400}
+    .scm-open{margin-top:.3rem;font-size:11.5px;padding:.15rem .5rem;border:1px solid var(--line2);border-radius:5px;color:var(--mut)}.scm-open:hover{color:var(--txt)}
+    .scm-sec td{background:var(--inset)!important;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)!important;padding-top:.6rem}
+    .scm-t td{font-variant-numeric:tabular-nums}
+    .scm-dif td{background:color-mix(in srgb,#d9a521 13%,var(--surface))}.scm-dif td:first-child{background:color-mix(in srgb,#d9a521 13%,var(--surface));color:var(--txt);box-shadow:inset 3px 0 0 #d9a521}
+    .scm-same td:not(:first-child){color:var(--dim)}
+    .scm-flag{display:block;font-style:normal;font-size:10.5px;color:#b8860b}
+    .scm-best{font-weight:700;box-shadow:inset 0 -2px 0 var(--pos)}
+    .scm-foot{font-size:11px;color:var(--dim);margin-top:.6rem}
+    @media (max-width:639px){.scm-wrap{padding:0}.scm{max-height:100vh;height:100%;border-radius:0;padding:.9rem .8rem}.scm-t{font-size:12px}.scm-t th:first-child,.scm-t td:first-child{min-width:7rem}.scm-diff{margin-left:0}.scm-lab{min-width:0;flex-basis:100%}}
     .bot-setups{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:.6rem}
     .bot-setup{border:1px solid var(--line);border-radius:10px;padding:.65rem .75rem;background:var(--inset)}
     .bot-setup.off{opacity:.55}
@@ -748,6 +777,8 @@
     body.pro-lap #plHeadR :is(.seg,#sigSlotSeg)>button{display:inline-block;line-height:28px;padding:0 .55rem!important;white-space:nowrap}
     body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 220px!important;min-width:220px!important}
     body.pro-lap #plHeadR .sl-act{height:34px;padding:0 .8rem!important;display:inline-flex;align-items:center}
+    /* 5 slots + Lock + Compare: on a phone the bar wraps instead of cutting slots 4-5 off */
+    @media (max-width:639px){body.pro-lap #view-signals #plHeadR,body.pro-lap #view-signals #plHeadR #sigSlotBar{flex-wrap:wrap!important;justify-content:flex-start!important;max-width:100%!important}body.pro-lap #view-signals #plHeadR #sigSlotBar{width:100%}#sigSlotSeg{flex:0 0 auto}}
     body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){display:flex;align-items:center;gap:.4rem}
     body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR) button{height:34px}
     /* Filter summary */
@@ -18989,7 +19020,11 @@
     // Coins, Levels / Type, BTC rows, Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Fees). A tap on a
     // filled slot puts its settings on the tab; Save keeps the settings now in the picked slot. They travel with the
     // sync (journal.json "sigSlots"), each slot's newer save winning, so the iPad and the iPhone share them.
-    const SLOT_N = 3, SLOT_KINDS = ["fib", "trendline"];
+    // v.297 (lakky, 2026-12-12: "add more slots", "add max 5 slot"): 5 slots a tab. Slots 1-3 keep their places, so a strategy added from
+    // "Trendline slot 2" still reads slot 2; a build before v.297 reads (and syncs) slots 1-3 only, and the newer device's
+    // 4-5 come back on its next merge (an empty slot never wins over a saved one).
+    const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N }, (_, i) => i);
+    const slotEmpty = () => SLOT_IDX.map(() => null);
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
       "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
@@ -19018,6 +19053,8 @@
       if (t === "o") return !!v && typeof v === "object" && !Array.isArray(v) && (k !== "sigPeriod" || ["mode", "from", "to"].every(x => v[x] === undefined || typeof v[x] === "string"));
       return false;
     }
+    // A slot: { at (the newest save, clear or lock: the newer one wins a merge), saved (when its settings were saved),
+    // lock (true: Save and Clear are off for it, lakky 2026-12-12: "add a lock button in slot so any mistake does not happen"), cfg }.
     function cleanSlot(s) {
       if (!s || typeof s !== "object" || typeof s.at !== "string" || s.at.length > 40) return null;
       if (s.cfg === null) return { at: s.at, cfg: null };
@@ -19025,12 +19062,16 @@
       const cfg = {};
       SLOT_KEYS.forEach(k => { if (s.cfg[k] !== undefined && slotValOk(k, s.cfg[k])) cfg[k] = s.cfg[k]; });
       const js = JSON.stringify(cfg);
-      return js.length <= 6000 ? { at: s.at, cfg: JSON.parse(js) } : null;
+      if (js.length > 6000) return null;
+      const out = { at: s.at, cfg: JSON.parse(js) };
+      if (typeof s.saved === "string" && s.saved.length <= 40) out.saved = s.saved;
+      if (s.lock === true) out.lock = true;
+      return out;
     }
     function cleanSlots(v) {
       if (!v || typeof v !== "object") return null;
       const out = {};
-      SLOT_KINDS.forEach(k => { const a = Array.isArray(v[k]) ? v[k] : []; out[k] = [0, 1, 2].map(i => cleanSlot(a[i])); });
+      SLOT_KINDS.forEach(k => { const a = Array.isArray(v[k]) ? v[k] : []; out[k] = SLOT_IDX.map(i => cleanSlot(a[i])); });
       return SLOT_KINDS.some(k => out[k].some(Boolean)) ? out : null;
     }
     // Per slot, the newer save (or clear) wins.
@@ -19038,10 +19079,10 @@
       a = cleanSlots(a); b = cleanSlots(b);
       if (!a || !b) return a || b || null;
       const out = {};
-      SLOT_KINDS.forEach(k => { out[k] = [0, 1, 2].map(i => { const x = a[k][i], y = b[k][i]; return !x ? y : !y ? x : (y.at > x.at ? y : x); }); });
+      SLOT_KINDS.forEach(k => { out[k] = SLOT_IDX.map(i => { const x = a[k][i], y = b[k][i]; return !x ? y : !y ? x : (y.at > x.at ? y : x); }); });
       return out;
     }
-    function slotsOf(kind) { const v = state.sigSlots && Array.isArray(state.sigSlots[kind]) ? state.sigSlots[kind] : []; return [0, 1, 2].map(i => v[i] && v[i].cfg ? v[i] : null); }
+    function slotsOf(kind) { const v = state.sigSlots && Array.isArray(state.sigSlots[kind]) ? state.sigSlots[kind] : []; return SLOT_IDX.map(i => v[i] && v[i].cfg ? v[i] : null); }
     function slotPicked(kind) { const p = state.ui.sigSlotOn && state.ui.sigSlotOn[kind]; return p >= 1 && p <= SLOT_N ? p : 0; }
     // Filters added after a slot was saved (Max trades, One trade per coin, Weekday, Grade...) are not in it: such a slot
     // means them off. A missing key used to count as "same as now", so Grade A on an older slot showed Saved and could not
@@ -19071,9 +19112,10 @@
     function slotSave() {
       const kind = sigKind();
       let n = slotPicked(kind);
-      if (!n) { const i = slotsOf(kind).findIndex(s => !s); if (i === -1) { toast("Pick slot 1, 2 or 3 first"); return; } n = i + 1; }
-      const all = cleanSlots(state.sigSlots) || { fib: [null, null, null], trendline: [null, null, null] };
-      all[kind][n - 1] = { at: new Date().toISOString(), cfg: slotSnap(kind) };
+      if (!n) { const i = slotsOf(kind).findIndex(s => !s); if (i === -1) { toast("Pick a slot first (1 to " + SLOT_N + ")"); return; } n = i + 1; }
+      if (slotLocked(kind, n)) { toast("Slot " + n + " is locked: unlock it to save over it"); return; }
+      const all = cleanSlots(state.sigSlots) || { fib: slotEmpty(), trendline: slotEmpty() }, now = new Date().toISOString();
+      all[kind][n - 1] = { at: now, saved: now, cfg: slotSnap(kind) };
       state.sigSlots = all;
       state.ui.sigSlotOn = Object.assign({}, state.ui.sigSlotOn, { [kind]: n });
       slotClearAsk = 0;
@@ -19085,12 +19127,25 @@
     function slotClear() {
       const kind = sigKind(), n = slotPicked(kind);
       if (!n || !slotsOf(kind)[n - 1]) return;
+      if (slotLocked(kind, n)) { toast("Slot " + n + " is locked: unlock it to clear it"); return; }
       if (Date.now() - slotClearAsk > 4000) { slotClearAsk = Date.now(); renderSlotBar(kind); setTimeout(() => { if (slotClearAsk && Date.now() - slotClearAsk >= 4000) { slotClearAsk = 0; renderSlotBar(sigKind()); } }, 4100); return; }
       slotClearAsk = 0;
-      const all = cleanSlots(state.sigSlots) || { fib: [null, null, null], trendline: [null, null, null] };
+      const all = cleanSlots(state.sigSlots) || { fib: slotEmpty(), trendline: slotEmpty() };
       all[kind][n - 1] = { at: new Date().toISOString(), cfg: null };
       state.sigSlots = all;
       save(); renderSignalsTable(); toast("Slot " + n + " cleared");
+      slotPush();
+    }
+    // Lock / unlock the picked slot. It travels with the sync like a save (its time moves, so the newer state wins).
+    function slotLocked(kind, n) { const s = slotsOf(kind)[n - 1]; return !!(s && s.lock); }
+    function slotLock() {
+      const kind = sigKind(), n = slotPicked(kind), s = n ? slotsOf(kind)[n - 1] : null;
+      if (!s) return;
+      const all = cleanSlots(state.sigSlots) || { fib: slotEmpty(), trendline: slotEmpty() }, x = Object.assign({}, all[kind][n - 1]);
+      x.saved = x.saved || x.at; x.at = new Date().toISOString();
+      if (x.lock) delete x.lock; else x.lock = true;
+      all[kind][n - 1] = x; state.sigSlots = all; slotClearAsk = 0;
+      save(); renderSignalsTable(); toast("Slot " + n + (x.lock ? " locked" : " unlocked"));
       slotPush();
     }
     // The saved settings in a few words.
@@ -19134,21 +19189,181 @@
       if (!bar) return;
       const show = SLOT_KINDS.indexOf(kind) !== -1;
       bar.classList.toggle('hidden', !show);
-      if (!show) { bar.innerHTML = ''; return; }
+      if (!show) { bar.innerHTML = ''; if (slotCmpOpen) { slotCmpOpen = false; slotCmpDraw(); } return; }
       const slots = slotsOf(kind), n = slotPicked(kind), s = n ? slots[n - 1] : null, same = s ? slotSame(kind, s) : false;
-      const at = x => new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const at = x => new Date(x.saved || x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       let note;
       if (!n) note = slots.some(Boolean) ? 'Tap a slot to put its settings on the tab' : 'Save the filters and rules here, to come back to them';
       else if (!s) note = 'Slot ' + n + ' is empty: Save keeps the settings now in it';
-      else note = 'Slot ' + n + ' · saved ' + at(s) + (same ? '' : ' · <span class="text-amber-300">changed since</span>') + ' · ' + esc(slotTxt(s.cfg));
+      else note = 'Slot ' + n + (s.lock ? ' · locked' : '') + ' · saved ' + at(s) + (same ? '' : s.lock ? ' · <span class="text-amber-300">changed since (locked: the slot keeps its settings)</span>' : ' · <span class="text-amber-300">changed since</span>') + ' · ' + esc(slotTxt(s.cfg));
       note += slotWhere(kind, slots, s);
       const asking = slotClearAsk && Date.now() - slotClearAsk < 4000;
-      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + [1, 2, 3].map(i => '<button type="button" data-slot="' + i + '" class="' + (i === n ? 'on' : '') + '" title="' + (slots[i - 1] ? esc('Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg)) : 'Empty') + '" onclick="slotPick(' + i + ')">' + i + (slots[i - 1] ? '<span class="sl-dot" aria-label="saved"></span>' : '') + '</button>').join('') + '</div>'
-        + '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>'
-        + (s ? '<button type="button" id="sigSlotClear" class="sl-act" onclick="slotClear()">' + (asking ? 'Sure? Clear' : 'Clear') + '</button>' : '')
+      const lk = !!(s && s.lock), filled = slots.filter(Boolean).length;
+      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + (i === n ? 'on' : '') + '" title="' + (slots[i - 1] ? esc((slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg)) : 'Empty') + '" onclick="slotPick(' + i + ')">' + i + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + '</button>').join('') + '</div>'
+        + (lk ? '<button type="button" id="sigSlotSave" class="sl-act" disabled title="Unlock the slot to save over it">Locked</button>'
+          : '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>')
+        + (s ? '<button type="button" id="sigSlotLock" class="sl-act sl-ico' + (lk ? ' on' : '') + '" onclick="slotLock()" title="' + (lk ? 'Unlock slot ' + n : 'Lock slot ' + n + ': no Save or Clear by mistake') + '" aria-label="' + (lk ? 'Unlock' : 'Lock') + ' slot ' + n + '">' + (lk ? SLOT_LOCK_SVG : SLOT_UNLOCK_SVG) + '</button>' : '')
+        + (s && !lk ? '<button type="button" id="sigSlotClear" class="sl-act" onclick="slotClear()">' + (asking ? 'Sure? Clear' : 'Clear') + '</button>' : '')
+        + '<button type="button" id="sigSlotCmp" class="sl-act' + (slotCmpOpen ? ' on' : '') + '"' + (filled ? '' : ' disabled') + ' onclick="slotCmpToggle()" title="Compare saved slots side by side: settings and results">Compare</button>'
         + '<span id="sigSlotNote" class="sl-note">' + note + '</span>';
+      slotCmpSoon();
       bar.title = String(note || '').replace(/<[^>]+>/g, '');
     }
+    const SLOT_LOCK_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+    const SLOT_UNLOCK_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>';
+
+    /* ---- Compare saved slots (lakky, 2026-12-12: "compare between slot so it will be easy to notice between 2 or 3
+       strategies ... what filter matches and what not and how it gives return ... with win rate and many more") ----
+       Up to 4 columns: saved slots of this tab and Now (the tab's settings as they are). Every filter and rule side by
+       side (a row whose columns differ is marked), then the results, worked out the tab's own way (bsPairs, sigGraded,
+       sigRunStats: the same numbers the tab shows with that slot picked), in each slot's own period or one period for
+       all, and Net R by period. Nothing is saved or changed: each slot is put on the state for the sums and taken off. */
+    let slotCmpOpen = false, slotCmpT = 0;
+    const SLOT_CMP_MAX = 4, SLOT_CMP_PERS = [["own", "Own period"], ["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"], ["1m", "1M"]];
+    function slotCmpToggle() { slotCmpOpen = !slotCmpOpen; renderSlotBar(sigKind()); slotCmpDraw(); }
+    function slotCmpPer() { const p = state.ui.slotCmpPer; return SLOT_CMP_PERS.some(x => x[0] === p) ? p : "own"; }
+    function setSlotCmpPer(p) { state.ui.slotCmpPer = p; save(); slotCmpDraw(); }
+    function slotCmpDiffOnly(v) { state.ui.slotCmpDiff = !!v; save(); slotCmpDraw(); }
+    // The columns: slot numbers, 0 = Now. First open: the picked slot and the next saved ones (Now when fewer than 2).
+    function slotCmpPicks(kind) {
+      const filled = slotsOf(kind).map((s, i) => s ? i + 1 : 0).filter(Boolean), was = state.ui.slotCmpPick && state.ui.slotCmpPick[kind];
+      let p = Array.isArray(was) ? was.filter((n, i, a) => (n === 0 || filled.indexOf(n) !== -1) && a.indexOf(n) === i) : null;
+      if (!p || !p.length) {
+        const cur = slotPicked(kind);
+        p = (filled.indexOf(cur) !== -1 ? [cur] : []).concat(filled.filter(n => n !== cur)).slice(0, 3);
+        if (p.length < 2) p.push(0);
+        p.sort((a, b) => (a || 99) - (b || 99));
+      }
+      return p.slice(0, SLOT_CMP_MAX);
+    }
+    function slotCmpPick(n) {
+      const kind = sigKind(), p = slotCmpPicks(kind), i = p.indexOf(n);
+      if (i !== -1) { if (p.length <= 1) return; p.splice(i, 1); }
+      else { if (p.length >= SLOT_CMP_MAX) { toast("Up to " + SLOT_CMP_MAX + " at a time"); return; } p.push(n); p.sort((a, b) => (a || 99) - (b || 99)); }
+      state.ui.slotCmpPick = Object.assign({}, state.ui.slotCmpPick, { [kind]: p }); save(); slotCmpDraw();
+    }
+    function slotCmpOpenSlot(n) { slotCmpOpen = false; slotCmpDraw(); if (n) slotPick(n); else renderSignalsTable(); }
+    // Settings a slot is played with, on state for fn, back after it. per: "own" = the slot's period, else that one.
+    const SLOT_CMP_UI = SLOT_KEYS.concat(["sigKind", "sigDay", "bsPhase"]);
+    function slotCmpWith(kind, cfg, per, fn) {
+      const put = Object.assign({}, slotFull(kind, cfg), { sigKind: kind, sigDay: "" }), was = {};
+      if (per && per !== "own") put.sigPeriod = { mode: per, from: "", to: "" };
+      SLOT_CMP_UI.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (put[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(put[k])); });
+      const memo = sigOutMemo; sigOutMemo = null;
+      try { return fn(); } finally { sigOutMemo = memo; SLOT_CMP_UI.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
+    }
+    const slotCmpOnOff = v => v ? "On" : "Off";
+    // Every setting as the tab reads it (the slot on state). Rows of the other tab's kind are left out.
+    function slotCmpSettings(kind, cfg) {
+      const dims = {}; bsDimsFor(kind).forEach(d => { dims[d.id] = d; });
+      const c = bsSnap(), t = id => dims[id] ? dims[id].text(c) : null, p = cfg.sigPeriod || { mode: "all" };
+      const coins = () => { let x = t("coins"); const pk = state.ui.sigCoinPicks; if (c.sigCoins === "picks" && Array.isArray(pk)) x += " (" + pk.length + ": " + pk.slice(0, 8).join(", ") + (pk.length > 8 ? "…" : "") + ")"; else if (/^top/.test(c.sigCoins)) x += " by " + ({ cap: "market cap", vol: "volume", alerts: "alerts" })[sigCoinRank()]; return x; };
+      const f = [["Period", p.mode === "custom" ? (p.from || "…") + " to " + (p.to || "…") : sigPeriodLabel(p.mode || "all")], ["Market", t("mkt")], ["Channel", t("chan")], ["Assets", t("asset")], ["Coins", coins()]];
+      if (kind === "fib") f.push(["Levels", t("lvls")], ["Level", t("lvl")]);
+      if (kind === "trendline") f.push(["Type", t("type")], ["Grade", sigGradeKey() ? sigGradeLabel(sigGradeKey()) : "All"]);
+      f.push(["BTC day", t("btc")], ["BTC trend on", mktTf() === "1d" ? "Daily candles" : "4h candles"], ["BTC move", t("btcmv")], ["Nifty day", niftyFilter() ? mktFilterLabel(niftyFilter()) : "All days"],
+        ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
+      const r = [["Exit at", t("tgt")], ["SL", t("sl")], ["Early entry", t("early")], ["Move SL", t("stop")], ["Partial", t("part")], ["Trail TP", t("trail")], ["Hold", t("hold")], ["Fees", state.ui.sigNoFee === true ? "Off" : "On"]];
+      return { f, r };
+    }
+    // The results of one column in one period: the tab's numbers, and what is still being read (started here).
+    function slotCmpRun(kind, cfg, per) {
+      return slotCmpWith(kind, cfg, per, () => inSigScope(() => withOutcomeCache(() => {
+        const range = sigPeriodRange(), { pairs } = bsPairs(matchSignals(kind), range), hold = sigHold(), walk = [], waitSl = [];
+        if (sigTgt()) pairs.forEach(pr => {
+          const g = pr.signal;
+          if (g.slWait) { waitSl.push(g.slFrom); return; }
+          if (g.slNone || tgtWhy(g) || !tgtBase(pr)) return;
+          if (!tgtPath(g, hold)) walk.push(pr);
+        });
+        if (walk.length) tgtLoad(walk);   // its first part reads the hold and target now: this column's
+        if (waitSl.length) setTimeout(() => slcLoad(waitSl), 0);
+        const rows = sigGraded(pairs), rs = rows.map(x => x.o.r), ps = rows.map(x => sigOutPct(x.pr)).filter(v => v != null && isFinite(v));
+        let filled = 0, unfilled = 0;
+        pairs.forEach(pr => { const f = tgtFilled(pr); if (f === true) filled++; else if (f === false) unfilled++; });
+        const ds = pairs.map(pr => pr.signal.date).filter(Boolean).sort(), from = range.from || ds[0] || "", to = range.to || ds[ds.length - 1] || "";
+        const days = from && to ? Math.max(1, (new Date(to) - new Date(from)) / 864e5 + 1) : null;
+        return { st: sigRunStats(rs), alerts: pairs.length, totPct: ps.length ? sum(ps) : null, avgPct: ps.length ? sum(ps) / ps.length : null, filled, unfilled,
+          open: sigOpenNow(pairs).n, wait: walk.length + waitSl.length, weeks: days ? days / 7 : null, from, to,
+          ids: new Set(pairs.map(pr => String(pr.signal.id))), rows: rows.map(x => ({ d: x.pr.signal.date || "", r: x.o.r })), set: slotCmpSettings(kind, cfg) };
+      })));
+    }
+    function slotCmpDraw() {
+      clearTimeout(slotCmpT); slotCmpT = 0;
+      let host = document.getElementById('slotCmp');
+      const kind = sigKind();
+      if (!slotCmpOpen || SLOT_KINDS.indexOf(kind) === -1) { if (host) host.remove(); slotCmpOpen = false; document.body.classList.remove('scm-on'); return; }
+      if (!host) { host = document.createElement('div'); host.id = 'slotCmp'; host.className = 'scm-wrap'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', 'Compare saved slots'); host.onclick = e => { if (e.target === host) slotCmpToggle(); }; document.body.appendChild(host); }
+      document.body.classList.add('scm-on');
+      const slots = slotsOf(kind), picks = slotCmpPicks(kind), per = slotCmpPer(), diffOnly = state.ui.slotCmpDiff === true, now = slotSnap(kind);
+      const at = x => new Date(x.saved || x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const cols = picks.map(n => {
+        const s = n ? slots[n - 1] : null, cfg = n ? s.cfg : now;
+        let res = null, all = null, err = "";
+        try { res = slotCmpRun(kind, cfg, per); all = per === "all" ? res : slotCmpRun(kind, cfg, "all"); } catch (e) { err = String(e && e.message || e); }
+        return { n, s, name: n ? "Slot " + n : "Now", sub: n ? (s.lock ? "Locked · " : "") + "saved " + at(s) : "the tab as it is", res, all, err };
+      });
+      const sc = (v, f) => v == null || !isFinite(v) ? "—" : f(v);
+      const R = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "R", P = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
+      const tone = v => v > 0 ? "pl-pos" : v < 0 ? "pl-neg" : "";
+      let h = '<div class="scm"><div class="scm-hd"><div><h3>Compare saved slots</h3><p>' + (kind === "fib" ? "Fib" : "Trendline") + ' alerts · same numbers the tab shows with the slot picked</p></div><button type="button" class="scm-x" onclick="slotCmpToggle()" aria-label="Close">×</button></div>';
+      h += '<div class="scm-bar"><span class="scm-lab">Columns</span>' + [0].concat(SLOT_IDX.map(i => i + 1)).filter(n => !n || slots[n - 1]).map(n => '<button type="button" data-cmppick="' + n + '" class="scm-chip' + (picks.indexOf(n) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(' + n + ')">' + (n ? 'Slot ' + n + (slots[n - 1].lock ? ' ' + SLOT_LOCK_SVG : '') : 'Now') + '</button>').join('') + '</div>';
+      h += '<div class="scm-bar"><span class="scm-lab">Results over</span><div class="seg" id="slotCmpPer">' + SLOT_CMP_PERS.map(x => '<button type="button" data-cmpper="' + x[0] + '" class="' + (x[0] === per ? 'on' : '') + '" onclick="setSlotCmpPer(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>'
+        + '<label class="scm-diff"><input type="checkbox" id="slotCmpDiff"' + (diffOnly ? ' checked' : '') + ' onchange="slotCmpDiffOnly(this.checked)"> Only differences</label></div>';
+      // Table: settings (filters, then trade rules), results, then Net R by period.
+      let nDiff = 0, nSet = 0;
+      const head = '<thead><tr><th></th>' + cols.map(c => '<th data-cmpcol="' + c.n + '"><b>' + c.name + (c.s && c.s.lock ? ' <span class="sl-lk">' + SLOT_LOCK_SVG + '</span>' : '') + '</b><small>' + esc(c.sub) + '</small>' + (c.n ? '<button type="button" class="scm-open" onclick="slotCmpOpenSlot(' + c.n + ')">Open on tab</button>' : '') + '</th>').join('') + '</tr></thead>';
+      const setRows = (title, key) => {
+        const labels = (cols.find(c => c.res) || { res: { set: { f: [], r: [] } } }).res.set[key].map(x => x[0]);
+        let out = '';
+        labels.forEach((lab, i) => {
+          const vals = cols.map(c => c.res ? String(c.res.set[key][i][1] == null ? "—" : c.res.set[key][i][1]) : "—"), diff = cols.length > 1 && vals.some(v => v !== vals[0]);
+          nSet++; if (diff) nDiff++;
+          if (diffOnly && !diff) return;
+          out += '<tr class="' + (diff ? 'scm-dif' : 'scm-same') + '" data-cmprow="' + esc(lab) + '"><td>' + esc(lab) + (diff ? '<i class="scm-flag">differs</i>' : '') + '</td>' + vals.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>';
+        });
+        return out ? '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">' + title + '</td></tr>' + out : '';
+      };
+      const setHtml = setRows("Which alerts (filters)", "f") + setRows("How each trade is played", "r");
+      // better: 1 higher wins, -1 lower wins, 0 not ranked.
+      const M = [
+        ["Net result", c => c.st.tot, R, 1, tone], ["Net %", c => c.totPct, P, 1, tone], ["Trades", c => c.st.n, v => v + "", 0, null, c => "of " + c.alerts + " alerts"],
+        ["Fill rate", c => c.filled + c.unfilled ? c.filled / (c.filled + c.unfilled) * 100 : null, v => v.toFixed(1) + "%", 0],
+        ["Win rate", c => c.st.win, v => v.toFixed(1) + "%", 1, null, c => c.st.wins + " W · " + c.st.losses + " L"], ["Avg trade", c => c.st.avg, R, 1, tone], ["Avg trade %", c => c.avgPct, P, 1, tone],
+        ["Profit factor", c => c.st.pf === Infinity ? 1e9 : c.st.pf, v => v >= 1e9 ? "∞" : v.toFixed(2), 1], ["Payoff ratio", c => c.st.payoff, v => v.toFixed(2), 1],
+        ["Average win", c => c.st.avgWin, R, 1], ["Average loss", c => c.st.avgLoss, R, 1], ["Max drawdown", c => c.st.n ? c.st.maxDD : null, v => v ? "−" + v.toFixed(2) + "R" : "0R", -1],
+        ["Recovery factor", c => c.st.recovery, v => v.toFixed(2), 1], ["R a week", c => c.weeks && c.st.n ? c.st.tot / c.weeks : null, R, 1, tone],
+        ["Best / worst trade", c => c.st.best, v => v.toFixed(2), 0, null, c => c.st.worst == null ? "" : "worst " + c.st.worst.toFixed(2)],
+        ["Longest win streak", c => c.st.n ? c.st.maxWs : null, v => v + "", 1], ["Longest losing streak", c => c.st.n ? c.st.maxLs : null, v => v + "", -1],
+        ["SQN", c => c.st.sqn, v => v.toFixed(2), 1], ["Open now", c => c.open, v => v + "", 0], ["Alerts", c => c.alerts, v => v + "", 0, null, c => c.from ? fmtSpan(c.from, c.to) : ""]
+      ];
+      if (cols.length > 1 && cols[0].res) M.push(["Same alerts as " + cols[0].name, (c, i) => i ? (c.ids.size ? [...c.ids].filter(x => cols[0].res.ids.has(x)).length / c.ids.size * 100 : null) : null, v => v.toFixed(0) + "%", 0]);
+      const best = (vals, b) => { if (!b || cols.length < 2) return null; const ok = vals.filter(v => v != null && isFinite(v)); if (ok.length < 2) return null; const m = b > 0 ? Math.max(...ok) : Math.min(...ok); return ok.filter(v => v === m).length === ok.length ? null : m; };
+      let resHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Results · ' + (per === "own" ? "each slot's own period" : SLOT_CMP_PERS.find(x => x[0] === per)[1] === "All" ? "all dates" : "last " + SLOT_CMP_PERS.find(x => x[0] === per)[1].replace("M", " months").replace(/^1 months/, "1 month")) + '</td></tr>';
+      M.forEach(m => {
+        const vals = cols.map((c, i) => c.res ? m[1](c.res, i) : null), b = best(vals, m[3]);
+        if (vals.every(v => v == null)) return;
+        resHtml += '<tr data-cmpres="' + esc(m[0]) + '"><td>' + esc(m[0]) + '</td>' + vals.map((v, i) => { const c = cols[i]; return '<td class="' + (b != null && v === b ? 'scm-best ' : '') + (m[4] && v != null ? m[4](v) : '') + '">' + sc(v, m[2]) + (m[5] && c.res ? '<small>' + esc(m[5](c.res)) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
+      });
+      // Net R by period, from the all-dates run (the alert's date cut, like the Best settings fair test).
+      const today = iso(new Date()), cut = m => { const d = new Date(); d.setMonth(d.getMonth() - m); return iso(d); };
+      let perHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Net R by period</td></tr>';
+      [["Last 1 month", cut(1)], ["Last 3 months", cut(3)], ["Last 6 months", cut(6)], ["Last 12 months", cut(12)], ["All dates", ""]].forEach(([lab, from]) => {
+        const sts = cols.map(c => { if (!c.all) return null; const rs = c.all.rows.filter(x => !from || (x.d >= from && x.d <= today)).map(x => x.r); return rs.length ? sigRunStats(rs) : null; });
+        const b = best(sts.map(s => s ? s.tot : null), 1);
+        perHtml += '<tr data-cmpper-row="' + esc(lab) + '"><td>' + lab + '</td>' + sts.map(s => '<td class="' + (s && b != null && s.tot === b ? 'scm-best ' : '') + (s ? tone(s.tot) : '') + '">' + (s ? R(s.tot) + '<small>' + s.n + ' trades · ' + s.win.toFixed(0) + '% win</small>' : '—') + '</td>').join('') + '</tr>';
+      });
+      const wait = cols.reduce((a, c) => a + (c.res ? c.res.wait : 0), 0), errs = cols.filter(c => c.err);
+      h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
+      h += '<div class="scm-tw"><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + '</tbody></table></div>';
+      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p></div>';
+      const sx = host.querySelector('.scm-tw'), keep = sx ? [sx.scrollLeft, host.querySelector('.scm').scrollTop] : null;
+      host.innerHTML = h;
+      if (keep) { host.querySelector('.scm-tw').scrollLeft = keep[0]; host.querySelector('.scm').scrollTop = keep[1]; }
+    }
+    // The tab redraws as prices come in: the open compare follows (once the redraws settle).
+    function slotCmpSoon() { if (!slotCmpOpen) return; clearTimeout(slotCmpT); slotCmpT = setTimeout(slotCmpDraw, 400); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && slotCmpOpen) slotCmpToggle(); });
 
     /* =================== SIGNAL TIME PERIOD =================== */
     const SIG_PERIODS = [
@@ -22199,6 +22414,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.297', pr: 207, title: 'Saved slots: 5 slots, lock and compare', pts: ['Fib and Trendline tabs have 5 saved slots each (1-3 stay where they were, so the bot\'s "Trendline slot 2" is the same slot)', 'Lock a slot (padlock beside Save): Save and Clear are off for it until you unlock it; the lock syncs to your other devices', 'Compare: up to 4 columns (slots and Now) with every filter and rule side by side (differences marked), the results (net R and %, trades, win rate, avg R and %, profit factor, max drawdown and more, best in green) in each slot\'s own period or one for all, and Net R by period'] },
       { v: '2026-12-12.296', pr: 206, title: 'Saved slots: new filters save properly', pts: ['A slot saved before Grade / Weekday / Max trades existed now reads them as off, so picking Grade A on it shows Save changes (it showed Saved and could not be saved)', 'Picking such a slot puts those filters back to off instead of leaving what was on the tab'] },
       { v: '2026-12-12.295', pr: 205, title: 'Grade row moves to the right panel', pts: ['The trendline Grade filter (A / B / C) now sits in How each trade is played, under Weekday, so both panels end level', 'Same filter, same counts and results'] },
       { v: '2026-12-12.294', pr: 204, title: 'TL breaks pay the market-order fee', pts: ['A trendline break enters at market, so it now pays taker in and out: 0.05% + 0.05% + 18% GST = 0.118% (it was charged the limit-entry 0.0826%)', 'Signals Exit at results and the Demo account both use it; touches and fibs unchanged', 'lakky\'s 1D TL setup, All: +93.14R → +86.96R'] },
