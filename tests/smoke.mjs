@@ -95,9 +95,16 @@ async function lockedRun() {
   await page.waitForTimeout(500);
   if (scanner) errs.push('stranger fetched scanner data ' + scanner + ' times');
   if (!got.locked || got.sigs || !got.note) errs.push('stranger not locked: ' + JSON.stringify(got));
+  // Auto trade (Signals tab and Settings) shows only a lock note: no setups, rules, limits or Account manager.
+  const bot = await page.evaluate(() => {
+    state.ui.sigKind = 'auto'; renderSignalsTable(); renderBotTab(); setSetSec('bot');
+    const t = (document.getElementById('sigBot') || {}).textContent || '', st = (document.getElementById('botSetCard') || {}).textContent || '';
+    return { tabNote: !!document.getElementById('botLockedTab'), setNote: !!document.getElementById('botLockedSet'), leak: /TL break|Fib L2|BTC trend|Account manager|Kill switch|Add strategy/i.test(t + ' ' + st) };
+  });
+  if (!bot.tabNote || !bot.setNote || bot.leak) errs.push('stranger sees Auto trade: ' + JSON.stringify(bot));
   const open = await page.evaluate(() => { state.sync = { token: 'x', repo: 'a/b', branch: 'main', auto: false }; return scannerLocked(); });
   if (open) errs.push('sync token does not unlock');
-  console.log(errs.length ? 'FAIL stranger sees nothing until sync or a trade' : 'ok   stranger sees nothing until sync or a trade (locked, 0 scanner reads)');
+  console.log(errs.length ? 'FAIL stranger sees nothing until sync or a trade' : 'ok   stranger sees nothing until sync or a trade (locked, 0 scanner reads, Auto trade hidden)');
   errs.forEach(e => console.log('     ' + e)); if (errs.length) failures.push('locked');
   await ctx.close();
 }
