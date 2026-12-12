@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.284">
+  <meta name="app-version" content="2026-12-12.285">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18242,7 +18242,7 @@
       const share = (arr, ok) => arr.length ? arr.filter(ok).length / arr.length : 0, base = a.avgMonth;
       const g = {
         target: T, risk: tp.risk, f, stop, size: stop > 0 ? tp.risk / (stop / 100) : 0, perTrade, perMonth: a.perMonth, win: a.wins / a.n * 100,
-        capDip, capMargin, cap, ddPct, yr: T * 12, retPct: cap > 0 ? T / cap * 100 : 0, margin: mg,
+        capDip, capMargin, cap, ddPct, dip: tp.dip, dipFrom: a.dd >= a.ddBad ? 'max drawdown' : 'bad-case dip', yr: T * 12, retPct: cap > 0 ? T / cap * 100 : 0, margin: mg,
         rows: [
           { k: 'week', label: 'Worst week', when: a.worstWeek.k, ...back(a.worstWeek.v * f) },
           a.monthsN > 1 ? { k: 'month', label: 'Worst month', when: a.worstMonth.k, ...back(a.worstMonth.v * f) } : null,
@@ -18387,10 +18387,10 @@
       let h = '<div id="botAcctGoal" class="mt-3 border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-2.5 text-[11.5px] leading-relaxed text-slate-200">';
       h += '<div class="text-white font-semibold">Monthly income goal <span class="text-[10.5px] text-slate-400 font-normal">' + M(g.target) + ' a month on average · ' + M(g.yr) + ' a year</span></div>';
       h += '<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 statrow mt-1.5">'
-        + card('cap', 'Capital needed', M(g.cap), g.capDip >= g.capMargin ? 'keeps the bad-case dip inside ' + g.ddPct + '%' : 'for the margin (dip rule: ' + M(g.capDip) + ')')
+        + card('cap', 'Capital needed', M(g.cap), g.capDip >= g.capMargin ? g.dipFrom + ' ' + M(g.dip) + ' ÷ ' + g.ddPct + '% dip you accept' : 'for the margin (dip rule: ' + M(g.capDip) + ')')
         + card('risk', 'Risk a trade (SL)', M(g.risk), 'the loss when a stop hits')
         + card('stop', 'Typical stop', g.stop > 0 ? g.stop.toFixed(2) + '%' : '—', g.size > 0 ? 'position ≈ ' + M(g.size) + ' at that stop' : '')
-        + card('ret', 'Return a month', g.retPct.toFixed(1) + '%', 'of the capital needed', 'text-emerald-400')
+        + card('ret', 'Return a month', g.retPct.toFixed(1) + '%', M(g.target) + ' ÷ ' + M(g.cap) + ' · from the strategy and your dip %', 'text-emerald-400')
         + card('pace', 'Per trade', Sg(g.perTrade), g.perMonth.toFixed(0) + ' trades a month · ' + g.win.toFixed(0) + '% win', g.perTrade >= 0 ? 'text-emerald-400' : 'text-rose-400')
         + card('margin', 'Margin at peak', M(g.margin), 'most held at once')
         + '</section>';
@@ -21917,6 +21917,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.285', pr: 195, title: 'Goal planner: capital and return show their maths', pts: ['Capital needed names the drop it used (max drawdown or bad-case dip, the bigger) ÷ the dip you accept', 'Return a month shows want ÷ capital: it comes from the strategy and your dip %, not a fixed number'] },
       { v: '2026-12-12.284', pr: 194, title: 'Monthly income goal planner', pts: ['New Signals → Goal planner (from the alerts in view) and Auto trade → Account manager: type Want a month and see the capital needed, risk a trade (SL), typical stop and position, return a month', 'If a bad stretch hits: worst week, month, losing run, drawdown and bad-case dip in money, % of capital and time / trades to earn it back', 'Chance a month (or 3) makes the goal or loses, past months that hit it, longest time under the last high'] },
       { v: '2026-12-11.283', pr: 192, title: 'Faster report, Live bot button, older alerts on request', pts: ['Backtest report: about twice as fast per click; it opens with the numbers the header does not show, the rest folded (More numbers, How sure, Outcomes, Top coins)', 'Live bot button on Fib / Trendline: one tap sets every filter to a live bot setup; Open in no longer keeps an old Weekday / Grade / Max filter', 'A Period before 1 Jun 2026 offers to load the older alerts (Jan 2025 on) instead of nothing'] },
       { v: '2026-12-11.282', pr: 191, title: 'Auto trade: Grade + Weekday live, overlap, sync and bot vs backtest checks', pts: ['Added strategies with Grade or Weekday now trade live (were Backtest only): Save in Settings → Auto trade', 'Warns when two strategies want the same alerts, and when your saved settings differ from what the bot runs', 'New "Bot vs backtest, last 7 days": each real bot trade next to what the backtest says (missed, extra, different exit)'] },
