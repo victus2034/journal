@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.295">
+  <meta name="app-version" content="2026-12-12.296">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -19043,13 +19043,23 @@
     }
     function slotsOf(kind) { const v = state.sigSlots && Array.isArray(state.sigSlots[kind]) ? state.sigSlots[kind] : []; return [0, 1, 2].map(i => v[i] && v[i].cfg ? v[i] : null); }
     function slotPicked(kind) { const p = state.ui.sigSlotOn && state.ui.sigSlotOn[kind]; return p >= 1 && p <= SLOT_N ? p : 0; }
-    function slotSame(kind, s) { return !!s && JSON.stringify(slotSnap(kind)) === JSON.stringify(Object.assign({}, slotSnap(kind), s.cfg)); }
+    // Filters added after a slot was saved (Max trades, One trade per coin, Weekday, Grade...) are not in it: such a slot
+    // means them off. A missing key used to count as "same as now", so Grade A on an older slot showed Saved and could not
+    // be saved, and picking the slot left the tab's Grade as it was (lakky, 2026-12-12, v.296).
+    const SLOT_DEFAULTS = { sigCoinRank: "", niftyFilter: "", sigNoFee: false, sigSkipTiny: false, sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "" };
+    function slotFull(kind, cfg) {
+      const o = {};
+      Object.keys(SLOT_DEFAULTS).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && cfg[k] === undefined) o[k] = SLOT_DEFAULTS[k]; });
+      return Object.assign(o, cfg);
+    }
+    function slotSame(kind, s) { if (!s) return false; const now = slotSnap(kind); return JSON.stringify(now) === JSON.stringify(Object.assign({}, now, slotFull(kind, s.cfg))); }
     function slotPick(n) {
       const kind = sigKind(), s = slotsOf(kind)[n - 1];
       state.ui.sigSlotOn = Object.assign({}, state.ui.sigSlotOn, { [kind]: n });
       slotClearAsk = 0;
       if (s) {
-        Object.keys(s.cfg).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1) state.ui[k] = JSON.parse(JSON.stringify(s.cfg[k])); });
+        const cfg = slotFull(kind, s.cfg);
+        Object.keys(cfg).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1) state.ui[k] = JSON.parse(JSON.stringify(cfg[k])); });
         state.ui.sigDay = ""; state.ui.bsUsed = null;
         const p = sigPeriod(), f = document.getElementById('sigCustomFrom'), t = document.getElementById('sigCustomTo');
         if (p.mode === "custom") { if (f) f.value = p.from || ""; if (t) t.value = p.to || ""; }
@@ -22189,6 +22199,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.296', pr: 206, title: 'Saved slots: new filters save properly', pts: ['A slot saved before Grade / Weekday / Max trades existed now reads them as off, so picking Grade A on it shows Save changes (it showed Saved and could not be saved)', 'Picking such a slot puts those filters back to off instead of leaving what was on the tab'] },
       { v: '2026-12-12.295', pr: 205, title: 'Grade row moves to the right panel', pts: ['The trendline Grade filter (A / B / C) now sits in How each trade is played, under Weekday, so both panels end level', 'Same filter, same counts and results'] },
       { v: '2026-12-12.294', pr: 204, title: 'TL breaks pay the market-order fee', pts: ['A trendline break enters at market, so it now pays taker in and out: 0.05% + 0.05% + 18% GST = 0.118% (it was charged the limit-entry 0.0826%)', 'Signals Exit at results and the Demo account both use it; touches and fibs unchanged', 'lakky\'s 1D TL setup, All: +93.14R → +86.96R'] },
       { v: '2026-12-12.293', pr: 203, title: 'Period shows its dates', pts: ['Signals: All now shows the first → last alert day (e.g. All · 1 Jun → 12 Dec 2026), in Which alerts and the filter strip; other periods show years too', 'Net result card adds the span and its number of days', 'Auto trade tab: same dates under Period'] },
