@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.286">
+  <meta name="app-version" content="2026-12-12.288">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -4645,7 +4645,7 @@
       // Channels, days and pages belong to one family, so they start fresh.
       state.ui.sigKind = k; state.ui.sigChan = ""; state.ui.sigDay = ""; sigVisible = SIG_PAGE; vsVisible = VS_PAGE;
       save(); renderSignalsTable();
-      if (k === "auto") { botRunKick(true); botOrdersKick(true); }
+      if (k === "auto") { botRunKick(true); botOrdersKick(true); botSetKick(true); }
     }
     function renderSigKindBar(kind) {
       const bar = document.getElementById('sigKindBar');
@@ -18278,7 +18278,7 @@
     function botAcctPut(d) {
       const cur = Object.assign({}, botDraftSet());
       Object.keys(d).forEach(k => { cur[k] = d[k]; });
-      state.ui.botDraft = { settings: cur }; botSetMemo = null; save();
+      botDraftSave(cur); botSetMemo = null; save();
       toast("Put in Settings → Auto trade as a draft. Press Save to bot there to send it");
       renderSignalsTable();
     }
@@ -20872,7 +20872,9 @@
       if (!o || typeof o !== "object") return null;
       return { settings: cleanBotSet(o.settings), at: cText(o.at || "", 40), changed: cleanBotChanged(o.changed), sha: cText(o.sha || "", 80), read: Number(o.read) > 0 ? Number(o.read) : 0, err: cText(o.err || "", 160) };
     }
-    function cleanBotDraft(o) { const v = o && typeof o === "object" ? cleanBotSet(o.settings, true) : {}; Object.keys(o && o.settings || {}).forEach(k => { const x = o.settings[k]; if (BOT_LIMITS[k] && typeof x === "number" && isFinite(x)) v[k] = x; }); return Object.keys(v).length ? { settings: v } : null; }
+    function cleanBotDraft(o) { const v = o && typeof o === "object" ? cleanBotSet(o.settings, true) : {}; Object.keys(o && o.settings || {}).forEach(k => { const x = o.settings[k]; if (BOT_LIMITS[k] && typeof x === "number" && isFinite(x)) v[k] = x; }); return Object.keys(v).length ? { settings: v, at: Number(o.at) > 0 ? Number(o.at) : 0 } : null; }
+    // A draft is kept with the time it was last changed (v.287): a Save made later on another device replaces it.
+    function botDraftSave(d) { state.ui.botDraft = { settings: d, at: Date.now() }; }
     // ---- the layers: the bot's own < your saved file < your draft ----
     // What the bot runs with now: its report, else config.py and its rules line.
     function botLiveCfg() { const l = state.ui.botLive; return Object.assign(botCfgBase(), (l && l.config) || {}); }
@@ -20921,10 +20923,18 @@
       if (!force && c && Date.now() - (c.read || 0) < BOT_READ_MS) return;
       botSetBusy = true;
       try {
-        const got = await botSetGet();
+        const got = await botSetGet(), was = state.ui.botSaved;
+        const changed = !was || !was.read || was.sha !== got.sha || JSON.stringify(was.settings || {}) !== JSON.stringify(got.settings || {});
         state.ui.botSaved = Object.assign({ read: Date.now(), err: "" }, got);
+        // Settings saved on another device after this device's draft: the saved file wins, so every device shows the
+        // same strategies (lakky, 12 Dec: the iPad / iPhone kept the old 3 after Add / Remove on the laptop).
+        const d = state.ui.botDraft, savedAt = Date.parse(got.at || "") || 0;
+        const dropped = !!(d && savedAt && savedAt > (Number(d.at) || 0));
+        if (dropped) delete state.ui.botDraft;
+        botSetMemo = null;
         save();
-        if (state.ui.setSec === "bot") renderBotSettings();
+        if (dropped && Object.keys(d.settings || {}).length) toast("Auto trade settings were saved on another device: this device's unsaved changes were replaced");
+        if (changed || dropped) renderAll(); else if (state.ui.setSec === "bot") renderBotSettings();
       } catch (e) { if (state.ui.botSaved) state.ui.botSaved.err = cText(e.message, 160); }
       finally { botSetBusy = false; }
     }
@@ -20975,7 +20985,7 @@
     function botDraftPut(k, v) {
       const d = Object.assign({}, botDraftSet());
       d[k] = v;
-      state.ui.botDraft = { settings: d };
+      botDraftSave(d);
       botSetMemo = null; save(); renderBotSettings();
     }
     function botSetNum(k, raw) {
@@ -21104,7 +21114,7 @@
     function botSetCap(win, n) {
       const d = {}; BOT_CAP_WINS.forEach(([k]) => { d[k] = k === win ? n : 0; });
       const cur = Object.assign({}, botDraftSet(), d);
-      state.ui.botDraft = { settings: cur }; botSetMemo = null; save(); renderBotSettings();
+      botDraftSave(cur); botSetMemo = null; save(); renderBotSettings();
     }
     function botSimpleRow(key, lab, help, w, own, draft, errKeys) {
       const keys = key === "cap" ? BOT_CAP_WINS.map(x => x[0]) : [key];
@@ -21131,7 +21141,7 @@
         + (mine ? '<span class="text-[10px] text-slate-500">bot\'s own ' + esc(ownTxt) + ' <button type="button" class="underline" title="Back to the bot\'s own value" onclick="' + (key === "cap" ? "botSetOwnMany(\'maxPerHour\',\'maxPer4h\',\'maxPerDay\')" : "botSetOwn(\'" + key + "\')") + '">↺</button></span>' : '')
         + (help ? '<div class="w-full text-[10px] text-slate-500 sm:pl-40">' + esc(help) + '</div>' : '') + '</div>';
     }
-    function botSetOwnMany() { const d = Object.assign({}, botDraftSet()); Array.prototype.forEach.call(arguments, k => { d[k] = null; }); state.ui.botDraft = { settings: d }; botSetMemo = null; save(); renderBotSettings(); }
+    function botSetOwnMany() { const d = Object.assign({}, botDraftSet()); Array.prototype.forEach.call(arguments, k => { d[k] = null; }); botDraftSave(d); botSetMemo = null; save(); renderBotSettings(); }
     function botFieldRow(key, lab, unit, help, w, own, draft, errKeys) {
       if (key === "cap" || BOT_SIMPLE[key]) return botSimpleRow(key, lab, help, w, own, draft, errKeys);
       const v = w.cfg[key], o = own[key], mine = JSON.stringify(v) !== JSON.stringify(o), dk = key in draft, bad = errKeys[key], inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24';
@@ -21927,6 +21937,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.288', pr: 0, title: 'Auto trade strategies the same on every device', pts: ['Strategies added or removed and saved on one device now show on the iPad and iPhone too: a Save made later on another device replaces this device\'s older unsaved changes', 'The Auto trade tab reads the saved bot settings when opened and at start, and redraws when they change (it waited up to 10 minutes and did not redraw)'] },
       { v: '2026-12-12.286', pr: 196, title: 'Clear headings: what sits under what', pts: ['A folded section\'s contents now hang under its title on a left line, and the tables inside it get smaller headings with a dot, so they no longer look like new sections (Backtest report: Outcomes, thin stops, stop width, time of day)', 'Group titles (Exits and setups compared, More detail) are a small label with a line, over the sections they lead', 'If you skip thin stops leaves out rows that cut nothing and names them'] },
       { v: '2026-12-12.285', pr: 195, title: 'Goal planner: capital and return show their maths', pts: ['Capital needed names the drop it used (max drawdown or bad-case dip, the bigger) ÷ the dip you accept', 'Return a month shows want ÷ capital: it comes from the strategy and your dip %, not a fixed number'] },
       { v: '2026-12-12.284', pr: 194, title: 'Monthly income goal planner', pts: ['New Signals → Goal planner (from the alerts in view) and Auto trade → Account manager: type Want a month and see the capital needed, risk a trade (SL), typical stop and position, return a month', 'If a bad stretch hits: worst week, month, losing run, drawdown and bad-case dip in money, % of capital and time / trades to earn it back', 'Chance a month (or 3) makes the goal or loses, past months that hit it, longest time under the last high'] },
@@ -22167,6 +22178,7 @@
       setTimeout(() => signalsReady.then(() => autoRefreshAlerts(!sentStored && sigIdbOk)), 2500);
       setTimeout(cdxKick, 4000);
       setTimeout(botOrdersKick, 3000); // the live bot's orders: which trades are Auto
+      setTimeout(() => botSetKick(true), 3500); // the bot settings file: added / removed strategies saved on another device
       // A key saved by the earlier in-page CoinDCX import (CoinDCX never answered
       // it) is not kept on this device; the key belongs in GitHub's secrets.
       if (state.coindcx) { delete state.coindcx; save(); }

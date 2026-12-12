@@ -10027,9 +10027,22 @@ async function botSettingsRun(seed) {
     await page.evaluate(() => { botSetDiscard(); botSetCur('USD'); });
     // 6. A device copy that went bad is cleaned on load; no sync = nothing can be saved.
     const clean = await page.evaluate(() => { const s = JSON.parse(JSON.stringify(state)); s.ui.botDraft = { settings: { risk: 'lots', maxLev: 5, evil: 1, fibLevels: ['L9'] } }; s.ui.botLive = { config: { risk: -3, maxLev: 10 }, active: 'x', read: 'y' }; s.ui.botSaved = 7; const t = sanitizeState(s); return JSON.stringify([t.ui.botDraft, t.ui.botLive.config, t.ui.botLive.active, t.ui.botSaved]); });
-    check(clean === '[{"settings":{"maxLev":5}},{"maxLev":10},[],null]', 'bad device copies cleaned: ' + clean);
+    check(clean === '[{"settings":{"maxLev":5},"at":0},{"maxLev":10},[],null]', 'bad device copies cleaned: ' + clean);
     const noSync = await page.evaluate(() => { const keep = state.sync; state.sync = { token: '', repo: '' }; botDraftPut('risk', 3); const r = [document.querySelector('#botSaveBtn').disabled, /Connect GitHub sync first/.test(document.querySelector('#botSetCard').innerText)].join(' '); state.sync = keep; botSetDiscard(); return r; });
     check(noSync === 'true true', 'no sync: Save is off and says why: ' + noSync);
+    // 6b. Saved on another device (lakky, 12 Dec: iPad / iPhone kept the old 3 strategies after Add / Remove on the laptop):
+    // a newer file replaces this device's older draft, and the Auto trade tab shows the added strategy without a reload.
+    file = JSON.stringify({ version: 1, at: new Date(Date.now() - 60e3).toISOString(), by: 'journal laptop', settings: { fib: false,
+      custom: [{ id: 'cother1', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }] } });
+    sha++;
+    await page.evaluate(() => { state.ui.botDraft = { settings: { fib: true, custom: [] }, at: Date.now() - 3600e3 }; botSetMemo = null; save(); });
+    const synced = await page.evaluate(async () => { setSigKind('auto'); await botSetKick(true);
+      return [!state.ui.botDraft, botStratList().map(x => x.id).join(','), botCfg().fib, botSetups().S.some(x => x.k === 'cother1'), botSetups().S.filter(x => x.k === 'fib' && !x.gone).length].join(' '); });
+    check(synced === 'true cother1 false true 0', 'another device saved later: old draft replaced, tab shows its strategies: ' + synced);
+    const keep = await page.evaluate(async () => { botDraftPut('risk', 3); await botSetKick(true); const r = botDraftSet().risk; botSetDiscard(); return r; });
+    check(keep === 3, 'a draft made after that save stays: ' + keep);
+    const oldNoAt = await page.evaluate(async () => { state.ui.botDraft = sanitizeState(Object.assign(JSON.parse(JSON.stringify(state)), { ui: Object.assign({}, state.ui, { botDraft: { settings: { fib: true } } }) })).ui.botDraft; await botSetKick(true); return !state.ui.botDraft; });
+    check(oldNoAt, 'a draft from an older build (no time) gives way to the saved file');
     // 7. Phone: the card fits.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => renderBotSettings());
