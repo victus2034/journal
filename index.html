@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.290">
+  <meta name="app-version" content="2026-12-12.291">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -998,6 +998,9 @@
       body.pro-lap .pl-daily>div{grid-template-columns:84px 1fr 72px;gap:.5rem;padding:.5rem .7rem}
       body.pro-lap .pl-sec h2,body.pro-lap .pl-sec h3{font-size:16px}
     }
+    /* Locked journal (v.291): a stranger sees Settings only */
+    body.vj-locked :is(#navTab-dashboard,#navTab-signals,#navTab-analysis,#navTab-calculator,#accountsBar,.hdr-balbox,#allCurSwitch),
+    body.vj-locked .mnav-btn:not([data-tab="data"]){display:none!important}
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -2144,6 +2147,7 @@
 
     <!-- TAB: DATA & SYSTEM -->
     <div id="view-data" class="hidden space-y-4 pb-16">
+      <div id="journalLockNote" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs p-3">🔒 Victus Journal is private. Connect GitHub sync below (Connections) to open it.</div>
       <!-- Three groups: what the books and rules are, where data comes from, and backups -->
       <div class="pagehead">
         <div>
@@ -3342,7 +3346,16 @@
     }
 
     /* =================== VIEWPORT & TAB NAVIGATION =================== */
+    // Whole journal locked for a stranger (v.291, lakky: "lock whole journal, just settings"): only Settings
+    // shows until GitHub sync is connected (or this device has trades of its own). Returns true while locked.
+    function journalLock() {
+      const on = scannerLocked();
+      document.body.classList.toggle('vj-locked', on);
+      const n = document.getElementById('journalLockNote'); if (n) n.classList.toggle('hidden', !on);
+      return on;
+    }
     function switchTab(tabId) {
+      if (journalLock()) tabId = 'data';
       if (tabId === 'journal') tabId = 'analysis'; // the trade list now lives at the end of Analysis
       if (tabId === 'backtest') tabId = 'analysis'; // broker reports now live in Analysis, under their broker
       const tabs = ['dashboard', 'signals', 'analysis', 'calculator', 'data'];
@@ -7157,6 +7170,7 @@
     // Refresh the dashboard and whichever other tab is open, so an import, a
     // delete or a sync shows up where you are looking instead of on the next visit.
     function renderAll() {
+      if (journalLock()) { const v = document.getElementById('view-data'); if (v && v.classList.contains('hidden')) switchTab('data'); else renderDataView(); return; }
       plSync();
       fillFromAlerts();
       // The dashboard is drawn in full only while it is on screen (switching to it
@@ -21958,6 +21972,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.291', pr: 201, title: 'Whole journal locked for strangers', pts: ['With no GitHub sync (and no trades on the device) only Settings opens: Dashboard, Signals, Analysis, Calculator, the books bar and balance are hidden', 'Connect sync in Settings → Connections to open everything'] },
       { v: '2026-12-12.290', pr: 200, title: 'Auto trade private too', pts: ['A stranger (no sync, no trades) no longer sees the bot\'s strategies, rules, limits or Account manager in Signals → Auto trade or Settings → Auto trade: a short lock note shows instead'] },
       { v: '2026-12-12.289', pr: 199, title: 'Analysis shows your return on capital', pts: ['The Trades checked card at the top of Analysis is now Return: net P&L as a % of your capital (balance at the start of the period + money put in)', 'Below it, the ₹ / $ net and the capital it was measured on, following the ₹ / $ switch'] },
       { v: '2026-12-12.288', pr: 198, title: 'Auto trade strategies the same on every device', pts: ['Strategies added or removed and saved on one device now show on the iPad and iPhone too: a Save made later on another device replaces this device\'s older unsaved changes', 'The Auto trade tab reads the saved bot settings when opened and at start, and redraws when they change (it waited up to 10 minutes and did not redraw)'] },
