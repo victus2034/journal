@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.290">
+  <meta name="app-version" content="2026-12-12.291">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18822,9 +18822,14 @@
         + '<p class="text-[10px] text-slate-500 mt-1.5">Each alert of the period the bot traded or this backtest would have (the bot\'s setups as saved, its coin and trade limits, kill switch left out). Different exit = 0.3R or more apart. The backtest reads Delta 15m prices, the bot real fills, so small gaps are normal; missed or extra trades are worth a look.</p></details>';
     }
     let botVsOpen = false;
+    function botLockedHtml(id) {
+      return '<div id="' + id + '" class="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs p-3">🔒 Auto trade is private. Connect GitHub sync (Settings → Connections) to see the bot\'s strategies, rules and limits.</div>';
+    }
     function renderBotTab() {
       const host = document.getElementById('sigBot');
       if (!host) return;
+      // A stranger (no sync, no trades) sees no bot setups, rules, limits or Account manager (v.290).
+      if (scannerLocked()) { host.innerHTML = botLockedHtml('botLockedTab'); return; }
       botCustomRefresh();
       const { S, c, warn } = botSetups(), o = botOpt(), range = sigPeriodRange(), per = sigPeriod();
       // BTC's 15m prices (flat at 00:00 UTC) and 4h candles (trend) first; the tab redraws once they land.
@@ -21371,6 +21376,7 @@
     function renderBotSettings() {
       const host = document.getElementById('botSetCard');
       if (!host) return;
+      if (scannerLocked()) { host.innerHTML = botLockedHtml('botLockedSet'); return; }
       const l = state.ui.botLive, live = botLiveCfg(), own = botOwnCfg(), w = botWanted(true), saved = botWanted(false), sv = state.ui.botSaved, draft = botDraftSet(), cur = viewCur();
       const errs = botFormErrs(), errKeys = {}; errs.forEach(([ks]) => ks.forEach(k => { errKeys[k] = 1; }));
       const changed = botChanges(saved.cfg, w.cfg), ready = syncReady(), stats = botLiveStats();
@@ -22145,7 +22151,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-12.290', pr: 202, title: 'Period counts right: All and 12 Months', pts: ['BTC day, 4h trend and BTC move now cover all alerts loaded (back to Jan 2025): before, alerts older than ~13 months had no BTC data and every BTC filter dropped them, so All showed about the same as 12 Months', 'Signals backtest on CoinDCX candles (hourly sync job), Delta only where CoinDCX has none', 'Max trades / One trade per coin price every alert first, so results no longer depend on load order'] },
+      { v: '2026-12-12.291', pr: 202, title: 'Period counts right: All and 12 Months', pts: ['BTC day, 4h trend and BTC move now cover all alerts loaded (back to Jan 2025): before, alerts older than ~13 months had no BTC data and every BTC filter dropped them, so All showed about the same as 12 Months', 'Signals backtest on CoinDCX candles (hourly sync job), Delta only where CoinDCX has none', 'Max trades / One trade per coin price every alert first, so results no longer depend on load order'] },
+      { v: '2026-12-12.290', pr: 200, title: 'Auto trade private too', pts: ['A stranger (no sync, no trades) no longer sees the bot\'s strategies, rules, limits or Account manager in Signals → Auto trade or Settings → Auto trade: a short lock note shows instead'] },
       { v: '2026-12-12.289', pr: 199, title: 'Analysis shows your return on capital', pts: ['The Trades checked card at the top of Analysis is now Return: net P&L as a % of your capital (balance at the start of the period + money put in)', 'Below it, the ₹ / $ net and the capital it was measured on, following the ₹ / $ switch'] },
       { v: '2026-12-12.288', pr: 198, title: 'Auto trade strategies the same on every device', pts: ['Strategies added or removed and saved on one device now show on the iPad and iPhone too: a Save made later on another device replaces this device\'s older unsaved changes', 'The Auto trade tab reads the saved bot settings when opened and at start, and redraws when they change (it waited up to 10 minutes and did not redraw)'] },
       { v: '2026-12-12.286', pr: 196, title: 'Clear headings: what sits under what', pts: ['A folded section\'s contents now hang under its title on a left line, and the tables inside it get smaller headings with a dot, so they no longer look like new sections (Backtest report: Outcomes, thin stops, stop width, time of day)', 'Group titles (Exits and setups compared, More detail) are a small label with a line, over the sections they lead', 'If you skip thin stops leaves out rows that cut nothing and names them'] },
