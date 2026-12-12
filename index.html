@@ -1459,6 +1459,10 @@
         <div id="sigEst" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
       </section>
 
+      <section data-sigsec="goal" class="space-y-4 hidden">
+        <div id="sigGoal" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
+      </section>
+
       <section data-sigsec="fall" class="space-y-4 hidden">
         <div id="sigFall" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
       </section>
@@ -14750,6 +14754,38 @@
         end: ends ? estQ(ends, 0.5) : null, end10: ends ? estQ(ends, 0.1) : null, end90: ends ? estQ(ends, 0.9) : null
       };
     }
+    // Goal planner on Signals (v.284): the Account manager's monthly income goal over every alert in view - each graded
+    // alert a trade at 1 USDT risk with the Backtest report's R, then scaled to the risk that earns Want a month.
+    // Want a month and Worst dip are the Account manager's own (state.ui.botAcct), so both places agree.
+    let sigGoalLast = null;
+    function renderSigGoal(pairs) {
+      const host = document.getElementById('sigGoal');
+      if (!host) return;
+      const u = botAcctUi(), cur = curSym(viewCur()), M = v => botMoney(v), Sg = v => botSMoney(v);
+      const trades = sigGraded(pairs).map(x => {
+        const sig = x.pr.signal, tm = demoTimesOf(x.o, sig), t = tgtAlertMs(sig), t0 = isFinite(tm.ft) ? tm.ft : t, t1 = isFinite(tm.xt) ? tm.xt : t0;
+        return { s: 'sig', p: slPct(sig), risk: 1, r: x.o.r, usd: x.o.r, t0, t1 };
+      }).filter(x => isFinite(x.t0) && isFinite(x.t1) && isFinite(x.r));
+      const ps = trades.map(x => x.p).filter(p => p > 0).sort((a, b) => a - b), med = ps.length ? ps[Math.floor(ps.length / 2)] : 2;
+      trades.forEach(x => { if (!(x.p > 0)) x.p = med; });
+      const dc = demoCfg(), c = { risk: 1, killR: 0, maxLev: dc.lev > 0 ? dc.lev : 20 }, a = botAcctCalc(trades, c, u, true);
+      sigGoalLast = { a, trades, c, u };
+      const inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24', fval = v => v > 0 ? +(v * botFx()).toFixed(2) : '';
+      let h = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Goal planner</h3></div>'
+        + '<p class="text-slate-500 text-[11px] mb-3">Type what you want a month: the capital, risk a trade (SL) and the bad cases it takes, from the alerts in view. Follows every filter above; the same numbers sit in Auto trade → Account manager.</p>'
+        + '<div id="sigGoalIn" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-2">'
+        + '<label class="flex items-center gap-1.5 text-[11px] text-slate-400">Want a month <input type="number" step="any" min="0" inputmode="decimal" data-siggoal="target" value="' + fval(u.target) + '" onchange="botAcctSet(\'target\',this.value)" class="' + inp + '"><span class="text-slate-500">' + esc(cur) + '</span></label>'
+        + '<label class="flex items-center gap-1.5 text-[11px] text-slate-400">Worst dip I accept <input type="number" step="any" min="1" max="90" inputmode="decimal" data-siggoal="dd" value="' + u.dd + '" onchange="botAcctSet(\'dd\',this.value)" class="' + inp + '"><span class="text-slate-500">% of capital</span></label></div>';
+      if (!a.n || a.n < 2 || !a.proj) h += '<p class="text-slate-500">Needs at least 2 alerts with a result in this view.</p>';
+      else {
+        h += '<p class="text-[10.5px] text-slate-500 mb-1">' + a.n + ' alerts with a result over ' + a.days + ' days · average ' + (a.total / a.n).toFixed(2) + 'R a trade · ' + a.perMonth.toFixed(0) + ' a month.</p>';
+        if (a.days < 90 || a.n < 60) h += '<p id="sigGoalThin" class="text-[11px] text-amber-300 mb-1">Only ' + a.days + ' days and ' + a.n + ' alerts: the bad cases are probably too kind. Pick a longer Period for a safer read.</p>';
+        if (!(u.target > 0)) h += '<p id="sigGoalHint" class="text-slate-400">Type <b>Want a month</b> above.</p>';
+        else if (!(a.avgMonth > 0)) h += '<p id="sigGoalLoss" class="text-rose-300">These alerts lose money on average (' + (a.total / a.n).toFixed(2) + 'R a trade): no risk reaches a goal. Change the filters or pick Best settings.</p>';
+        else if (a.goal) h += botAcctGoalHtml(a.goal, u, M, Sg, true);
+      }
+      host.innerHTML = h;
+    }
     function renderSigEst(pairs) {
       const nf = sigNoFee(), graded = sigGraded(pairs).filter(x => estDayN(x.pr.signal.date) != null);
       estBase = null;
@@ -17541,7 +17577,7 @@
       return h;
     }
     /* =================== SECTION TABS (Signals and Analysis) =================== */
-    const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
+    const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "goal", label: "Goal planner", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
     const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "options", label: "Nifty options" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
     function dashSecList() { return DASH_SECS; }
@@ -17586,6 +17622,7 @@
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
+      goal: pairs => renderSigGoal(pairs),
       fall: pairs => { renderSigFall(pairs); if (plOn()) plFall(pairs); },
       best: () => renderBestCard(),
       edge: pairs => { renderSigEdge(pairs); if (plOn()) plEdge(pairs); },
@@ -18132,7 +18169,7 @@
     }
     // The dip the user accepts, in USDT: an amount, or a % of the capital.
     function botAcctLimit(u) { return u.mode === "amt" ? u.ddAmt : u.cap > 0 ? u.cap * u.dd / 100 : 0; }
-    function botAcctCalc(trades, c, u) {
+    function botAcctCalc(trades, c, u, free) {
       const done = trades.filter(x => x.r != null).sort((a, b) => a.t1 - b.t1), out = { n: done.length };
       if (done.length < 2) return out;
       const usd = done.map(x => x.usd), total = usd.reduce((t, v) => t + v, 0), days = Math.max(30, (done[done.length - 1].t1 - done[0].t0) / 864e5), months = days / 30.44;
@@ -18180,8 +18217,8 @@
       const limit = botAcctLimit(u), safe = limit > 0 && out.ddRef > 0 ? limit / out.ddRef : null, need = u.target > 0 && out.avgMonth > 0 ? u.target / out.avgMonth : null;
       out.limit = limit; out.safeScale = safe; out.needScale = need; out.plans = [];
       const mk = (k, label, scale) => {
-        let risk = Math.floor(c.risk * scale * 100 + 1e-9) / 100;
-        const tooSmall = risk < BOT_LIMITS.risk[0]; risk = Math.min(BOT_LIMITS.risk[1], Math.max(BOT_LIMITS.risk[0], risk));
+        let risk = free ? c.risk * scale : Math.floor(c.risk * scale * 100 + 1e-9) / 100;   // free: Signals, no bot limits
+        const tooSmall = !free && risk < BOT_LIMITS.risk[0]; if (!free) risk = Math.min(BOT_LIMITS.risk[1], Math.max(BOT_LIMITS.risk[0], risk));
         const f = risk / c.risk, pl = { k, label, risk, f, tooSmall, avg: out.avgMonth * f, worstMonth: out.worstMonth.v * f, worstWeek: out.worstWeek.v * f, dip: out.ddRef * f, lev: null, margin: null };
         pl.over = limit > 0 && pl.dip > limit * 1.001;
         if (u.cap > 0) { for (let L = 1; L <= BOT_LIMITS.maxLev[1]; L++) if (botAcctMargin(trades, c, f, L).peak <= u.cap * BOT_ACCT_FIT) { pl.lev = L; break; } pl.margin = botAcctMargin(trades, c, f, pl.lev || c.maxLev); }
@@ -18344,7 +18381,7 @@
       if (days < 1) return 'under a day';
       return days < 45 ? '~' + Math.round(days) + (Math.round(days) === 1 ? ' day' : ' days') : '~' + (days / 30.44).toFixed(1) + ' months';
     }
-    function botAcctGoalHtml(g, u, M, Sg) {
+    function botAcctGoalHtml(g, u, M, Sg, sig) {
       const pct = x => (x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0) + '%', chance = x => '<b class="' + (x >= 0.6 ? 'text-emerald-400' : x >= 0.4 ? 'text-amber-300' : 'text-rose-400') + '">' + pct(x) + '</b>';
       const card = (k, l, v, sub, col) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botgoal="' + k + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400">' + sub + '</div>' : '') + '</div></div>';
       let h = '<div id="botAcctGoal" class="mt-3 border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-2.5 text-[11.5px] leading-relaxed text-slate-200">';
@@ -18368,7 +18405,7 @@
         'Longest time under the last high: <b>' + botAcctTime(g.underDays) + '</b>' + (g.underNowDays > 0 ? ' · under it now for ' + botAcctTime(g.underNowDays) : ' · at a new high now') + '.'
       ];
       h += '<ul id="botAcctGoalOdds" class="list-disc pl-4 space-y-0.5 mt-2">' + lines.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-      h += '<p class="text-[10px] text-slate-400 mt-1.5">From the trades in the Period above at this risk (chances from ' + BOT_ACCT_RUNS + ' random draws, no compounding). Capital needed = the larger of the dip rule (Worst dip I accept' + (u.mode === 'amt' ? ', ' + g.ddPct + '% here' : '') + ') and the margin with ' + Math.round((1 - BOT_ACCT_FIT) * 100) + '% spare. Use "Your target" above to put this risk in the draft.</p>';
+      h += '<p class="text-[10px] text-slate-400 mt-1.5">From the trades in the Period above at this risk (chances from ' + BOT_ACCT_RUNS + ' random draws, no compounding). Capital needed = the larger of the dip rule (Worst dip I accept' + (u.mode === 'amt' ? ', ' + g.ddPct + '% here' : '') + ') and the margin with ' + Math.round((1 - BOT_ACCT_FIT) * 100) + '% spare. ' + (sig ? 'Every alert in view taken, the Backtest report\'s R a trade, margin at the Demo account\'s leverage cap.' : 'Use "Your target" above to put this risk in the draft.') + '</p>';
       return h + '</div>';
     }
     let botLast = null;
@@ -21880,7 +21917,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-12.284', pr: 194, title: 'Monthly income goal planner', pts: ['Auto trade → Account manager: type Want a month and see the capital needed, risk a trade (SL), typical stop and position, return a month', 'If a bad stretch hits: worst week, month, losing run, drawdown and bad-case dip in money, % of capital and time / trades to earn it back', 'Chance a month (or 3) makes the goal or loses, past months that hit it, longest time under the last high'] },
+      { v: '2026-12-12.284', pr: 194, title: 'Monthly income goal planner', pts: ['New Signals → Goal planner (from the alerts in view) and Auto trade → Account manager: type Want a month and see the capital needed, risk a trade (SL), typical stop and position, return a month', 'If a bad stretch hits: worst week, month, losing run, drawdown and bad-case dip in money, % of capital and time / trades to earn it back', 'Chance a month (or 3) makes the goal or loses, past months that hit it, longest time under the last high'] },
       { v: '2026-12-11.283', pr: 192, title: 'Faster report, Live bot button, older alerts on request', pts: ['Backtest report: about twice as fast per click; it opens with the numbers the header does not show, the rest folded (More numbers, How sure, Outcomes, Top coins)', 'Live bot button on Fib / Trendline: one tap sets every filter to a live bot setup; Open in no longer keeps an old Weekday / Grade / Max filter', 'A Period before 1 Jun 2026 offers to load the older alerts (Jan 2025 on) instead of nothing'] },
       { v: '2026-12-11.282', pr: 191, title: 'Auto trade: Grade + Weekday live, overlap, sync and bot vs backtest checks', pts: ['Added strategies with Grade or Weekday now trade live (were Backtest only): Save in Settings → Auto trade', 'Warns when two strategies want the same alerts, and when your saved settings differ from what the bot runs', 'New "Bot vs backtest, last 7 days": each real bot trade next to what the backtest says (missed, extra, different exit)'] },
       { v: '2026-12-11.281', pr: 190, title: 'Settings → Auto trade: Remove strategies', pts: ['Each strategy card has Remove (was On / Off); a removed one leaves the list and gets an Add back button', 'Strategies added from a saved slot now show in Settings too, with Remove (tap twice)'] },
