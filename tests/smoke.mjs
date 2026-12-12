@@ -8044,7 +8044,7 @@ async function autoTradeRun() {
       out.goal = !!g && Math.abs(g.target - T) < 1e-9 && g.risk === tp.risk && Math.abs(wkR.loss - b.worstWeek.v * tp.f) < 1e-9
         && (wkR.loss >= 0 || Math.abs(wkR.days - Math.abs(wkR.loss) / T * 30.44) < 1e-6) && Math.abs(g.cap - Math.max(tp.dip / 0.2, g.capMargin)) < 1e-6
         && Math.abs(g.rows.find(x => x.k === 'dd').loss + b.dd * tp.f) < 1e-9 && [g.hit1, g.hit3, g.loss1, g.loss3].every(x => x >= 0 && x <= 1)
-        && g.underDays >= 0 && g.underDays <= b.days + 1 && g.moN === b.monthsN
+        && g.underDays >= 0 && g.underDays <= b.days + 1 && g.moN === b.monthsN && Math.abs(g.dip - tp.dip) < 1e-9 && g.dipFrom === (b.dd >= b.ddBad ? 'max drawdown' : 'bad-case dip') && document.querySelector('#botAcctGoal [data-botgoal="cap"]').textContent.includes(g.dipFrom)
         && document.querySelectorAll('#botAcctGoalBad [data-botgoalrow]').length === g.rows.length && document.querySelectorAll('#botAcctGoal [data-botgoal]').length === 6;
       botAcctApply(pl.indexOf(r)); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
       // the dip as an amount: no capital needed, the limit is the amount
