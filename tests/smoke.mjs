@@ -74,7 +74,7 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 const failures = [];
 // Every test context counts as the owner's device (the page keeps scanner data from strangers, see lockedRun).
 const newCtxRaw = browser.newContext.bind(browser);
-browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; window.__sigAllRows = true; }); return c; };
+browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; window.__sigAllRows = true; window.__oldLook = true; }); return c; };
 
 // A stranger (no sync token, no trades) must load nothing of the scanner and see Signals locked.
 async function lockedRun() {
@@ -1410,8 +1410,10 @@ async function reviewRun(seed) {
     await page.waitForTimeout(300);
     for (const id of ['all', 'acc_nse', 'acc_cry']) {
       const h = await page.evaluate(id => { state.ui.account = id; renderAll(); const t = document.getElementById('topBalLive'); t.classList.remove('hidden'); t.innerText = '30 Sep, 12:30 PM'; document.getElementById('topBalVal').innerText = '₹88,008.57';
-        const ab = document.getElementById('accountsBar'); return { h: document.querySelector('header').offsetHeight, cut: ab.scrollWidth - ab.clientWidth }; }, id);
-      check(h.h < 80 && h.cut === 0, width + 'px, ' + id + ': header not on one line ' + JSON.stringify(h));
+        const ab = document.getElementById('accountsBar'), hd = document.querySelector('header'); return { h: hd.offsetHeight, w: hd.offsetWidth, pos: getComputedStyle(hd).position, cut: ab.scrollWidth - ab.clientWidth }; }, id);
+      // From 1440px (v.260, B Pro) the header is a fixed left sidebar instead of one top line.
+      if (width >= 1440) check(h.pos === 'fixed' && h.w <= 240 && h.cut === 0, width + 'px, ' + id + ': header not a tidy sidebar ' + JSON.stringify(h));
+      else check(h.h < 80 && h.cut === 0, width + 'px, ' + id + ': header not on one line ' + JSON.stringify(h));
     }
     await ctx.close();
   }
@@ -5217,7 +5219,7 @@ async function layoutRun(seed) {
       state.ui.account = 'all'; state.ui.allCur = 'USD'; save(); switchTab('dashboard');
       const kids = [...document.getElementById('view-dashboard').children];
       const at = el => kids.indexOf(el.closest('#view-dashboard > *'));
-      out.order = [document.getElementById('riskTodayPnl'), document.getElementById('goalTitle'), document.getElementById('activeMonthTitle'), document.getElementById('kpiRibbon'), document.getElementById('dashSecBar')].map(at);
+      out.order = [document.getElementById('riskTodayPnl'), document.getElementById('goalTitle'), document.getElementById('activeMonthTitle'), document.getElementById('kpiRibbon'), document.getElementById('dashDesk'), document.getElementById('dashSecBar')].map(at);
       out.today = [...kids[0].children].map(c => c.querySelector('#goalTitle') ? 'goal' : c.querySelector('#riskTodayPnl') ? 'today' : '?').join('|');
       out.dash = DASH_SECS.map(x => x.label).join('|');
       // Analysis, all books: one row of sections, empty book left out, a total line.
@@ -5261,7 +5263,7 @@ async function layoutRun(seed) {
       out.px = [tradePx({ rep: true, px: { entry: 0.2176, exit: 0.2144 } }, 'entry'), tradePx({ rep: true, px: { entry: 0.2176, exit: 0.2144 } }, 'exit'), tradePx({ rep: true }, 'entry'), tradePx({ entry: 5 }, 'entry')];
       return out;
     });
-    check(JSON.stringify(v.order) === '[0,0,1,2,3]' && v.today === 'goal|today', 'dashboard order (goal + today, month, numbers, sections): ' + JSON.stringify([v.order, v.today]));
+    check(JSON.stringify(v.order) === '[0,0,1,2,3,4]' && v.today === 'goal|today', 'dashboard order (goal + today, month, numbers, desk, sections): ' + JSON.stringify([v.order, v.today]));
     check(v.dash === "Equity & calendar|Day's trades|Week & grade|Time & habits", 'dashboard sections: ' + v.dash);
     check(/^Report\|Overview\|Demo vs you\|Position size\|Trades\|Market days\|AI review(\s*\d+)?$/.test(v.anSecs), 'analysis sections: ' + v.anSecs);
     check(v.bar === 'All books|Test NSE|Test Crypto' && v.lines.join(',') === 'Test 8,Test 8', 'empty book left out of Analysis: ' + JSON.stringify([v.bar, v.lines]));
@@ -5448,7 +5450,8 @@ async function iphoneRun(seed) {
         check(h.cover === inset.top, name + ': status bar strip ' + h.cover + 'px, wanted ' + inset.top);
         check(h.logoL >= inset.left, name + ': logo at x=' + h.logoL + ', under the notch (' + inset.left + 'px)');
         check(h.balRight <= h.vw - inset.right, name + ': balance runs to ' + h.balRight + ' past the notch');
-      } else check(h.pos === 'sticky', name + ': header no longer sticky (' + h.pos + ')');
+      } else if (vp.width >= 1440) check(h.pos === 'fixed', name + ': sidebar header not fixed (' + h.pos + ')');
+      else check(h.pos === 'sticky', name + ': header no longer sticky (' + h.pos + ')');
       if (upright) {
         check(h.sameLine && h.h - h.pt <= 100, name + ': header not two short lines: ' + JSON.stringify(h));
         check(h.padB >= 68 + inset.bottom, name + ': page ends ' + h.padB + 'px above the bottom, tab bar + home bar need ' + (68 + inset.bottom));
@@ -7184,7 +7187,8 @@ async function badInputRun(seed) {
 async function sigBreakdownRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
-  const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, timezoneId: 'Asia/Kolkata' });
+  // 1920px: from 1440px the left sidebar takes 224px, so 1920 gives the room 1600 had before v.260.
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1000 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
@@ -7226,7 +7230,7 @@ async function sigBreakdownRun(seed) {
     await open(sigs);
     await page.waitForTimeout(150);
     let v = await look();
-    check(v.cols === 3, 'three columns at 1600px: ' + v.cols);
+    check(v.cols === 3, 'three columns at 1920px: ' + v.cols);
     // The mark legend shows once in Edge & breakdowns: under Best and worst setups it used to show twice in a row.
     const leg = await page.evaluate(() => ({ n: [...document.querySelectorAll('[data-sigsec="edge"] .luck-legend')].filter(e => e.getClientRects().length).length, rows: document.querySelectorAll('#sigSetups tr').length, setups: document.getElementById('sigSetups').innerText }));
     check(leg.n === 1 && leg.rows > 0 && !/holds up · /.test(leg.setups), 'luck legend once in Edge & breakdowns: ' + JSON.stringify({ n: leg.n, rows: leg.rows }));
@@ -7740,6 +7744,187 @@ COINDCX_LIVE_TREND_TRAIL_GAP_R = 0.5
 COINDCX_LIVE_TREND_SHIFT_AT_R = 1.0
 COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 `;
+// Laptop pro layout (v.264, lakky 2026-12-11: "make it same as the image"): at 1440px each Signals section is
+// drawn as the B Pro mocks, from the same numbers as the older views; under 1280px the older layout stays.
+async function proLapRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = {
+    'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n',
+    'fibtl_rebuild_results.json': JSON.stringify(fx.results),
+    'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
+  };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end');
+      const rows = (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    await page.evaluate(() => { state.ui.sigKind = 'trendline'; state.ui.sigSec = 'overview'; switchTab('signals'); renderSignalsTable(); });
+    await page.waitForTimeout(400);
+    const head = await page.evaluate(() => {
+      const t = id => (document.getElementById(id) || {}).innerText || '';
+      const sum = withOutcomeCache(() => inSigScope(() => { const g = sigGraded(sigView.pairs); return { tot: rfmt(g.reduce((a, x) => a + x.o.r, 0)).replace('-', '−'), n: g.length }; }));
+      const vis = el => !!el && el.offsetParent !== null;
+      return { lap: document.body.classList.contains('pro-lap'), net: t('plNet'), trades: t('plTrades'), sum, panelsHidden: !vis(document.querySelector('#view-signals .sig-panels')),
+        kindMoved: !!document.querySelector('#plHeadR #sigKindBar'), chips: document.querySelectorAll('#plFbar .pl-f').length, oldOv: vis(document.getElementById('sigOverview')), ov: t('pl_overview') };
+    });
+    check(head.lap, 'body.pro-lap at 1440px');
+    check(head.net.indexOf(head.sum.tot) !== -1, 'header Net result ' + JSON.stringify(head.net) + ' = the graded total ' + head.sum.tot);
+    check(head.trades.indexOf(String(head.sum.n)) !== -1, 'header Trades shows ' + head.sum.n + ': ' + JSON.stringify(head.trades));
+    check(head.panelsHidden && head.chips >= 5, 'filters folded into the summary bar: ' + head.chips + ' chips');
+    check(head.kindMoved, 'kind bar beside the title');
+    check(!head.oldOv && /Equity/.test(head.ov) && /By period/.test(head.ov) && /Right now/.test(head.ov) && /What stands out/.test(head.ov), 'Overview is the pro one: ' + head.ov.slice(0, 80));
+    // All filters opens the panels; Reset shows once a filter is changed.
+    await page.click('#plAllFilters');
+    check(await page.evaluate(() => document.querySelector('#view-signals .sig-panels').offsetParent !== null), 'All filters opens the panels');
+    await page.click('#plAllFilters');
+    // Every section draws its pro view without errors; Demo, Estimator and Best settings keep theirs.
+    for (const k of ['alerts', 'report', 'demo', 'est', 'goal', 'best', 'fall', 'edge', 'vsme', 'market']) {
+      await page.evaluate(k => setSigSec(k), k);
+      await page.waitForTimeout(250);
+      const r = await page.evaluate(k => { const h = document.getElementById('pl_' + k), sec = document.querySelector('[data-sigsec="' + k + '"]'); return { pl: h ? h.innerText.length : -1, vis: sec && sec.offsetParent !== null, txt: sec ? sec.innerText.length : 0 }; }, k);
+      check(r.vis && r.txt > 50, k + ' section shows (' + JSON.stringify(r) + ')');
+      if (['alerts', 'report', 'fall', 'edge', 'vsme', 'market'].includes(k)) check(r.pl > 20, k + ' has its pro view');
+    }
+    // Goal planner on Signals: the alerts in view at 1 USDT a trade, scaled to Want a month; same inputs as the Account manager.
+    const sg = await page.evaluate(() => {
+      const keep = state.ui.botAcct; setSigSec('goal');
+      const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0);
+      const a0 = sigGoalLast.a, want = Math.max(1, Math.abs(a0.avgMonth) * 3);
+      state.ui.botAcct = { target: want, dd: 20 }; renderSignalsTable(); setSigSec('goal');
+      const a = sigGoalLast.a, G = a.goal, el = document.getElementById('sigGoal');
+      const out = { n: a.n === g.length, tot: Math.abs(a.total - tot) < 1e-6, hint: !!document.getElementById('sigGoalIn'), avg: a.avgMonth };
+      if (a.avgMonth > 0) Object.assign(out, { goal: !!G && Math.abs(G.target - want) < 1e-6 && Math.abs(G.risk - want / a.avgMonth) < 1e-9 && !!el.querySelector('#botAcctGoalBad'), dd: G && Math.abs(G.rows.find(x => x.k === 'dd').loss + a.dd * G.f) < 1e-9 });
+      else out.loss = !!document.getElementById('sigGoalLoss') && !a.goal;
+      state.ui.botAcct = keep; if (!keep) delete state.ui.botAcct; renderSignalsTable();
+      return out;
+    });
+    check(sg.n && sg.tot && sg.hint && (sg.avg > 0 ? sg.goal && sg.dd : sg.loss), 'Signals goal planner by hand: ' + JSON.stringify(sg));
+    // Report: Total R = the old report's, Break down by switches the dimension.
+    await page.evaluate(() => setSigSec('report'));
+    const rep = await page.evaluate(() => { const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); const tot = g.reduce((a, x) => a + x.o.r, 0); setSigBtDim('side'); return { txt: document.getElementById('pl_report').textContent, tot: rfmt(tot).replace('-', '−'), rows: document.querySelectorAll('#plBdT tbody tr').length }; });
+    check(rep.txt.indexOf(rep.tot) !== -1, 'report Total R ' + rep.tot);
+    check(rep.rows === 2, 'Break down by side: 2 rows, got ' + rep.rows);
+    // Report: the numbers the header already shows are folded away (More numbers), the rest stay open.
+    const fold = await page.evaluate(() => { const d = document.querySelector('#pl_report details[data-plfold="rpMore"]'); return { has: !!d, open: d && d.open, main: [...document.querySelectorAll('#pl_report > section .pl-kpi .pl-l')].map(x => x.textContent).slice(0, 8).join() }; });
+    check(fold.has && !fold.open && /Fill rate/.test(fold.main) && !/Win rate/.test(fold.main), 'report folds the header repeats: ' + JSON.stringify(fold));
+    // Alert log: the Won chip lists only wins, the search keeps one coin.
+    await page.evaluate(() => setSigSec('alerts'));
+    const log = await page.evaluate(() => {
+      plLogSet('f', 'won');
+      const won = [...document.querySelectorAll('#plLogT tbody tr')].every(tr => /Win/.test(tr.innerText));
+      plLogSet('f', 'all'); plLog.q = 'ETH'; plAlertsDraw();
+      const eth = [...document.querySelectorAll('#plLogT tbody tr')].every(tr => /ETH/.test(tr.innerText));
+      plLog.q = ''; plAlertsDraw();
+      return { won, eth, n: document.querySelectorAll('#plLogT tbody tr').length };
+    });
+    check(log.won && log.eth && log.n > 0 && log.n <= 25, 'alert log filters and pages: ' + JSON.stringify(log));
+    // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
+    await page.evaluate(() => setSigSec('demo'));
+    await page.waitForTimeout(500);
+    const demo = await page.evaluate(() => { const c = id => { const el = document.getElementById(id); return el ? getComputedStyle(el).gridColumnStart : null; };
+      return { out: getComputedStyle(document.getElementById('sigDemoOut')).display, form: c('sigDemoForm'), real: c('sigDemoRealForm'), cmp: c('sigDemoCmp'), keys: c('sigDemoKeysBox') }; });
+    check(demo.out === 'grid' && demo.form === '1' && demo.real === '2' && demo.cmp === '1' && demo.keys === '2', 'demo account two columns like the mock: ' + JSON.stringify(demo));
+    await page.evaluate(() => { state.ui.sigEst = { p: '1w' }; setSigSec('est'); });
+    await page.waitForTimeout(500);
+    const est = await page.evaluate(() => { const num = t => parseFloat(String(t).replace('−', '-').replace(/[^0-9.\-]/g, ''));
+      const row = [...document.querySelectorAll('#plEstRange tbody tr')].find(tr => tr.cells[0].innerText === 'Net R'), kv = document.querySelector('#sigEstStats [data-est="r"]');
+      const big = kv && kv.querySelector('.text-base,.text-lg,.text-xl,b,div div'), sub = kv ? kv.innerText : '';
+      const m = /8 in 10: (\S+)R to (\S+)R/.exec(sub.replace(/−/g, '-'));
+      return { ok: !!row, likely: row && num(row.cells[2].innerText), bad: row && num(row.cells[1].innerText), good: row && num(row.cells[3].innerText), kpi: sub, r10: m && +m[1], r90: m && +m[2], bars: document.querySelectorAll('#plEstHist .pl-hb>i').length }; });
+    check(est.ok && est.bars > 0 && est.r10 != null && Math.abs(est.bad - est.r10) < 0.006 && Math.abs(est.good - est.r90) < 0.006 && est.kpi.replace(/−/g, '-').indexOf(est.likely.toFixed(2)) !== -1, 'estimator range = its own numbers: ' + JSON.stringify(est));
+    await page.evaluate(async () => { setSigSec('best'); await new Promise(r => setTimeout(r, 200)); bsRun(); await new Promise(r => setTimeout(r, 300)); let i = 0; while (BS.busy && i++ < 900) await new Promise(r => setTimeout(r, 100)); });
+    await page.waitForTimeout(300);
+    const best = await page.evaluate(() => { const r = BS.res, tot = [...document.querySelectorAll('#plBestNums tbody tr')].find(tr => tr.cells[0].innerText === 'Total R');
+      return { has: !!document.getElementById('plBest'), tot: tot && tot.cells[1].innerText, want: r && r.combo && r.combo.st && r.combo.st.n ? (r.combo.st.tot >= 0 ? '+' : '−') + Math.abs(r.combo.st.tot).toFixed(2) : null,
+        top: document.querySelectorAll('#plBestTop tbody tr').length, wantTop: r && r.top ? Math.min(5, r.top.length) : -1, oldHidden: (document.getElementById('sigBestAnswer') || {}).offsetParent === null,
+        kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept') }; });
+    check(best.has && best.tot === best.want && best.top === best.wantTop && best.oldHidden && best.kept, 'best settings summary = the search result: ' + JSON.stringify(best));
+    // Dashboard: its 6 numbers on the dashboard only.
+    await page.evaluate(() => switchTab('dashboard'));
+    await page.waitForTimeout(300);
+    const dash = await page.evaluate(() => ({ kpi: document.querySelectorAll('#plDash .pl-kpi>div').length, vis: document.getElementById('plDash').offsetParent !== null }));
+    check(dash.vis && dash.kpi === 6, 'dashboard pro numbers: ' + JSON.stringify(dash));
+    await page.evaluate(() => switchTab('signals'));
+    check(await page.evaluate(() => document.getElementById('plDash').offsetParent === null), 'dashboard numbers hidden on Signals');
+    // v.271 audit: header fits with 5-digit counts, no doubled word, wins green in the spread, memos give the same answers.
+    const v271 = await page.evaluate(() => {
+      setSigSec('report');
+      const out = {};
+      document.querySelectorAll('#sigKindBar button').forEach(b => { b.innerHTML = b.innerHTML.replace(/\d+(?=\s*<\/span>|$)/, '99999'); });
+      out.hscroll = document.documentElement.scrollWidth > innerWidth + 1;
+      out.avg = (document.getElementById('plAvg') || {}).innerText || '';
+      out.posBars = document.querySelectorAll('#pl_report .pl-bar i.pos').length;
+      out.firstBar = (document.querySelector('#pl_report .pl-bars-x span') || {}).innerText || '';
+      // istParts by arithmetic = Intl's IST parts
+      let bad = 0; for (let i = 0; i < 3000; i++) { const d = new Date(1.6e12 + i * 7919e3 + i * 13); const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); const q = istParts(d); if (['year', 'month', 'day', 'hour', 'minute'].some(k => p[k] !== q[k])) bad++; }
+      out.istBad = bad;
+      // mktBiasOn memo = a fresh read, and a new Day / 4h pick starts it afresh
+      const gs = state.signals.slice(0, 400), a1 = gs.map(g => mktBiasOn(g.date, g.time)); mktBiasMemo = null; const a2 = gs.map(g => mktBiasOn(g.date, g.time));
+      const tf = state.ui.mktTf; state.ui.mktTf = tf === '1d' ? '4h' : '1d'; const keyTf = mktBiasMemo.tf; mktBiasOn(gs[0].date, gs[0].time); out.tfReset = mktBiasMemo.tf !== keyTf; state.ui.mktTf = tf;
+      out.biasSame = JSON.stringify(a1) === JSON.stringify(a2);
+      // setupAlertIndex: kept between redraws, rebuilt when the alerts change
+      const i1 = setupAlertIndex(), i2 = setupAlertIndex(); const keep = state.signals; state.signals = state.signals.slice(); const i3 = setupAlertIndex(); state.signals = keep;
+      out.idxKept = i1 === i2 && i3 !== i1 && JSON.stringify(Object.keys(i3)) === JSON.stringify(Object.keys(i1));
+      // the bot card with no sync token
+      out.bot = botOnline().label;
+      return out;
+    });
+    check(!v271.hscroll, 'header with 5-digit counts does not scroll the page sideways');
+    check(!/\b(\w+)\s*·\s*\1\b/i.test(v271.avg), 'Avg trade sub has no doubled word: ' + JSON.stringify(v271.avg));
+    check(v271.posBars > 0 && /^</.test(v271.firstBar), 'spread: win bars green, first bar "<-1R": ' + v271.posBars + ' ' + v271.firstBar);
+    check(v271.istBad === 0, 'istParts = Intl IST parts (' + v271.istBad + ' differ)');
+    check(v271.biasSame && v271.tfReset, 'mktBiasOn memo = fresh read, resets on Day/4h: ' + JSON.stringify(v271));
+    check(v271.idxKept, 'setupAlertIndex kept between redraws, rebuilt for new alerts');
+    check(v271.bot === 'Not connected', 'bot card without sync says Not connected: ' + v271.bot);
+    // iPad and iPhone (lakky 2026-12-11, laptop signed off): the same layout at every width, numbers 3 / 2 across,
+    // nothing pushes the page sideways on any section.
+    for (const [w, h, cols] of [[1180, 820, 6], [820, 1180, 3], [390, 844, 2]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(400);
+      for (const sec of ['overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'vsme', 'market']) {
+        const r = await page.evaluate(async sec => {
+          setSigSec(sec); await new Promise(res => setTimeout(res, 250));
+          const k = document.querySelector('#plHead .pl-kpi');
+          return { lap: document.body.classList.contains('pro-lap'), cols: k ? getComputedStyle(k).gridTemplateColumns.split(' ').length : 0,
+            wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+        }, sec);
+        check(r.lap && r.wide <= 1, w + 'px ' + sec + ': pro layout on, no sideways scroll ' + JSON.stringify(r));
+        if (sec === 'overview') check(r.cols === cols, w + 'px top numbers ' + cols + ' across: ' + r.cols);
+      }
+    }
+    await page.evaluate(() => setSigSec('overview'));
+    // Live bot: one tap back to the bot's setups of this kind (Trendline: TL breaks, TL with BTC trend).
+    const lb = await page.evaluate(() => { setSigKind('trendline'); plHeadPaint(); const b = document.getElementById('plBotReset'); if (!b) return null; const ks = [...b.querySelectorAll('[data-botopen]')].map(x => x.dataset.botopen); setSigDow('sat'); (b.querySelector('[data-botopen]') || b).click(); return { ks, dow: state.ui.sigDow, kind: sigKind() }; });
+    check(lb && lb.ks.join() === 'brk,trend' && lb.dow === '' && lb.kind === 'trendline', 'Live bot button: ' + JSON.stringify(lb));
+    // Older alerts: offered (not loaded) once the Period reaches before 1 Jun 2026 and none are on the device.
+    const old = await page.evaluate(() => { const has = (state.signals || []).some(g => g.kind === 'trendline' && g.date < RB25_BEFORE); const p = sigPeriod().mode; setSigPeriod('all'); const all = !!document.getElementById('plOlder'); setSigPeriod('7d'); const wk = !!document.getElementById('plOlder'); setSigPeriod(p); return { has, all, wk }; });
+    check(old.all === !old.has && !old.wk, 'older alerts note on All only when none are held: ' + JSON.stringify(old));
+  } catch (e) {
+    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
+  }
+  await ctx.close();
+  const label = 'Pro layout (laptop header, every Signals section, dashboard; iPad and iPhone fit)';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('pro lap: ' + e); });
+}
 async function autoTradeRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -7854,10 +8039,17 @@ async function autoTradeRun() {
       out.rec = r.k === 'limit' ? r.dip <= 200 + 1e-6 : r.k === 'target' && !r.over;
       out.careful = pl.find(x => x.k === 'careful').risk <= pl.find(x => x.k === 'limit').risk && pl.find(x => x.k === 'limit').risk <= pl.find(x => x.k === 'bold').risk;
       out.btn = !!document.getElementById('botAcctPlans') && document.querySelectorAll('[data-botplanapply]').length === 4 && /Save to bot/.test(document.getElementById('botAcctRec').textContent);
+      // monthly income goal: every number at the target's risk, recovery time = loss / target a month
+      const g = b.goal, tp = pl.find(x => x.k === 'target'), T = b.avgMonth * tp.f, wkR = g && g.rows.find(x => x.k === 'week');
+      out.goal = !!g && Math.abs(g.target - T) < 1e-9 && g.risk === tp.risk && Math.abs(wkR.loss - b.worstWeek.v * tp.f) < 1e-9
+        && (wkR.loss >= 0 || Math.abs(wkR.days - Math.abs(wkR.loss) / T * 30.44) < 1e-6) && Math.abs(g.cap - Math.max(tp.dip / 0.2, g.capMargin)) < 1e-6
+        && Math.abs(g.rows.find(x => x.k === 'dd').loss + b.dd * tp.f) < 1e-9 && [g.hit1, g.hit3, g.loss1, g.loss3].every(x => x >= 0 && x <= 1)
+        && g.underDays >= 0 && g.underDays <= b.days + 1 && g.moN === b.monthsN && Math.abs(g.dip - tp.dip) < 1e-9 && g.dipFrom === (b.dd >= b.ddBad ? 'max drawdown' : 'bad-case dip') && document.querySelector('#botAcctGoal [data-botgoal="cap"]').textContent.includes(g.dipFrom)
+        && document.querySelectorAll('#botAcctGoalBad [data-botgoalrow]').length === g.rows.length && document.querySelectorAll('#botAcctGoal [data-botgoal]').length === 6;
       botAcctApply(pl.indexOf(r)); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
       // the dip as an amount: no capital needed, the limit is the amount
       state.ui.botAcct = { cap: 0, target: 0, dd: 20, ddAmt: 150, mode: 'amt' }; renderSignalsTable();
-      const am2 = botAcctLast.a; out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
+      const am2 = botAcctLast.a; out.noGoal = !am2.goal && !document.getElementById('botAcctGoal'); out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
       state.ui.botAcct = { cap: 1, target: 0, dd: 20 }; renderSignalsTable(); out.tiny = !!botAcctLast.a.plans.find(x => x.k === 'limit').tooSmall;
       // stops and exits test: the row that is "now" is the setup's own result
       botSweepOn = true; botSweepMemo = null; renderSignalsTable();
@@ -7903,6 +8095,16 @@ async function autoTradeRun() {
       check(keys.length > 0 && !diff.length, k + ': ' + diff.length + ' of ' + keys.length + ' trades differ from the ' + got.kind + ' tab: ' + diff.slice(0, 3).map(x => x + ' ' + want[x] + ' vs ' + got.rows[x]).join('; '));
       if (k === 'trend') { const tabN = Object.values(got.rows).filter(v => v != null).length; check(tabN === keys.length, 'trend: the Trendline tab has ' + tabN + ' trades, the setup ' + keys.length); }
     }
+    // Open in: filters the setup does not name go back to the bot's (a Weekday or Grade left on hid alerts).
+    const lb = await page.evaluate(() => {
+      setSigDow('sat'); setSigGrade('C'); state.ui.sigCap = 3; save();
+      botOpenIn('brk');
+      const after = { dow: state.ui.sigDow, grade: state.ui.sigGrade, cap: state.ui.sigCap, tl: state.ui.sigTlType };
+      botOpenIn('trend');
+      return { after };
+    });
+    await settle();
+    check(lb.after.dow === '' && lb.after.grade === '' && lb.after.cap === 0 && lb.after.tl === 'br', 'Open in resets Weekday / Grade / Max: ' + JSON.stringify(lb.after));
     // Saved 1 / 2 / 3 on the Fib tab (botOpenIn left the Trendline tab on the trend setup).
     const sl = await page.evaluate(() => {
       const out = {}, note = () => (document.getElementById('sigSlotNote') || {}).textContent || '', btn = () => document.getElementById('sigSlotSave');
@@ -7949,6 +8151,98 @@ async function autoTradeRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
     const re = await page.evaluate(() => { switchTab('signals'); setSigKind('fib'); return { fib2: slotsOf('fib')[1] && slotsOf('fib')[1].cfg.sigTgt, tl1: !!slotsOf('trendline')[0], picked: slotPicked('fib'), bar: document.querySelectorAll('#sigSlotSeg [data-slot]').length }; });
     check(re.fib2 === '1R' && re.tl1 && re.picked === 1 && re.bar === 3, 'slots after a reload: ' + JSON.stringify(re));
+    // Add a strategy from a saved slot, remove one, add a built-in back (lakky, 2026-12-11): changes in the bot draft.
+    const ad = await page.evaluate(() => {
+      const out = {};
+      delete state.ui.botDraft; botSetMemo = null; setSigKind('auto'); botAddOpen = true; renderSignalsTable();
+      out.list = [...document.querySelectorAll('#botAddList [data-botadd]')].map(b => b.dataset.botadd).join(',');
+      document.querySelector('#botAddList [data-botadd="fib2"]').click();
+      const x = botStratList()[0];
+      out.id = x && x.id; out.name = x && x.name; out.cfg = x && x.cfg.sigTgt; out.bot = x && x.bot; out.why = x && x.why;
+      out.draft = botDraftOn() && botWanted(true).set.custom.length === 1 && !botWanted(false).set.custom;
+      out.card = !!document.querySelector('#botSetups [data-botset="' + out.id + '"]') && !document.getElementById('botAddList') && !!document.getElementById('botDraftNote');
+      out.inSet = botLast.sets.some(y => y.s.k === out.id && y.s.custom);
+      // removing a built-in asks once, then turns it off in the draft: it leaves the tab and the account; Add back turns it on
+      const rem = () => document.querySelector('#botSetups [data-botrem="fib"]');
+      rem().click(); out.ask = rem().textContent === 'Sure? Remove' && botLast.sets.some(y => y.s.k === 'fib');
+      rem().click(); out.gone = !document.querySelector('#botSetups [data-botset="fib"]') && !botLast.sim.taken.some(it => it.s === 'fib') && !!document.querySelector('[data-botback="fib"]') && botWanted(true).cfg.fib === false;
+      document.querySelector('[data-botback="fib"]').click(); out.back = !!document.querySelector('#botSetups [data-botset="fib"]') && botWanted(true).cfg.fib === true;
+      // what the bot gets: a slot it can trade, and ones it cannot
+      const sp = botSpecOf('trendline', { sigTgt: '2R', sigSl: { mode: 'near', gap: 1 }, sigEarly: 0.1, sigStop: { mode: 'shift', shAt: 1, shTo: 0.25 }, sigTrail: { on: true, step: 0.5, gap: 0.5 }, sigTlType: 'rsbr,br', mktFilter: 'wtr', mktTf: '1d', sigCoins: 'picks', sigCoinPicks: ['BTC', 'ETH'] }, 'cabcdef', 'T');
+      out.spec = !!sp.bot && sp.bot.target === 2 && sp.bot.sl === 'near' && sp.bot.slGap === 1 && sp.bot.early === 0.1 && sp.bot.shAt === 1 && sp.bot.shTo === 0.25 && sp.bot.step === 0.5 && sp.bot.tl.join() === 'rsbr,br' && sp.bot.btc.join() === 'wtr' && sp.bot.btcTf === '1d' && sp.bot.coins.join() === 'BTC,ETH';
+      const no = [{ sigTgt: '2%' }, { sigTgt: '' }, { sigTgt: '1R', sigPart: { q: 50, at: 1 } }, { sigTgt: '1R', sigLvl: 'L2' }, { sigTgt: '1R', sigSl: { mode: 'next' } }].map(c => botSpecOf('fib', c, 'cabcdef', 'F'));
+      // BTC move, Max trades and One trade per coin go to the bot (lakky, 2026-12-11)
+      const mc = botSpecOf('trendline', { sigTgt: '1.5R', mvFilter: 'with,flat', sigCap: 5, sigCapWin: '1d', sigOne: true }, 'cabcdef', 'T');
+      out.moveCap = !!mc.bot && mc.bot.mv.join() === 'with,flat' && mc.bot.cap === 5 && mc.bot.capWin === '1d' && !mc.why.length;
+      out.specNo = no.every(r => !r.bot && r.why.length);
+      // one alert two setups want: the added strategy gets it, like the bot (customs tried first)
+      const mk = k => ({ s: k, st: 'closed', t: 1e12, xt: 1e12 + 864e5, coin: 'SOL', key: 'tl|SOL|1d|x', o: { r: 1 } });
+      const shared = botSim([mk('trend'), mk('cabcdef')], { custom: [{ id: 'cabcdef' }], fillDays: 20, killR: 0 }, { coin: true, kill: false, rate: false });
+      out.shared = shared.taken.length === 1 && shared.taken[0].s === 'cabcdef' && shared.skip.coin === 1;
+      out.err = [botSetErr('custom', [{ id: 'x' }]), botSetErr('custom', new Array(7).fill(0)), botSetErr('custom', [])].map(e => e ? 1 : 0).join('');
+      out.ai = botSetups().S.filter(y => y.on && !y.gone && !y.custom).length === 3;
+      return out;
+    });
+    await settle();
+    // The added strategy = the Fib tab with its slot's settings, trade by trade.
+    const adWant = await page.evaluate(id => Object.fromEntries(botLast.sets.find(x => x.s.k === id).items.filter(i => i.o).map(i => [i.key, i.o.r])), ad.id);
+    await page.evaluate(id => botOpenIn(id), ad.id);
+    await settle();
+    const adGot = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => ({ kind: sigKind(), tgt: state.ui.sigTgt, rows: Object.fromEntries(sigView.pairs.map(pr => { const o = outcomeOf(pr); return [String(pr.signal.key || pr.signal.id), o ? o.r : null]; })) }))));
+    const adKeys = Object.keys(adWant), adDiff = adKeys.filter(x => adGot.rows[x] == null || Math.abs(adGot.rows[x] - adWant[x]) > 1e-9);
+    const adBad = Object.entries(ad).filter(([k, v]) => !['list', 'id', 'name', 'cfg', 'bot', 'why', 'err'].includes(k) && v !== true).map(([k]) => k);
+    check(!adBad.length && ad.list === 'fib2,trendline1' && ad.name === 'Fib slot 2' && ad.cfg === '1R' && ad.err === '110'
+      && adGot.kind === 'fib' && adGot.tgt === '1R' && adKeys.length > 0 && !adDiff.length, 'add / remove strategies: ' + adBad.join(', ') + ' ' + JSON.stringify(ad) + ' diff ' + adDiff.length + '/' + adKeys.length);
+    const adRem = await page.evaluate(id => { setSigKind('auto'); botStratRemove(id); botStratRemove(id); const r = !botLast.sets.some(x => x.s.k === id) && !document.querySelector('[data-botback="' + id + '"]') && !botStratList().length; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable(); return r; }, ad.id);
+    check(adRem, 'an added strategy is removed for good');
+    // v.282: overlap warning, journal vs bot check, bot vs backtest (lakky, 2026-12-11: "work on everything")
+    const v282 = await page.evaluate(() => {
+      const out = {};
+      const S = k => ({ k, label: k.toUpperCase(), on: true, custom: k[0] === 'c', bot: k[0] === 'c' ? {} : undefined });
+      const its = (keys, st) => keys.map(key => ({ key, st: st || 'closed' }));
+      const ov = botOverlaps([{ s: S('trend'), items: its(['a', 'b', 'c', 'd', 'e', 'f']) }, { s: S('cxyz12'), items: its(['a', 'b', 'c', 'd', 'x']) }, { s: S('fib'), items: its(['a', 'q', 'r', 's', 't', 'u', 'v']) }], { custom: [{ id: 'cxyz12' }] });
+      out.ov = ov.length === 1 && ov[0].n === 4 && ov[0].pct === 80 && ov[0].win.k === 'cxyz12' && ov[0].lose.k === 'trend';
+      out.ovNone = botOverlaps([{ s: S('trend'), items: its(['a', 'b', 'c']) }, { s: S('cxyz12'), items: its(['a', 'b', 'c'], 'none') }], { custom: [] }).length === 0;
+      out.same = botSame([1, 'B', 'A'].slice(1), ['A', 'B']) && botSame(2, 2.0) && botSame(0, undefined) && botSame([], null) && !botSame(0.5, 0.75) && !botSame(['A'], ['A', 'B']);
+      // journal vs bot
+      const keep = { live: state.ui.botLive, saved: state.ui.botSaved };
+      const at = new Date(Date.now() - 3600e3).toISOString(), spec = botSpecOf('trendline', { sigGrade: 'A', sigDow: 'mon', sigTgt: '2R' }, 'cgrade1', 'TL slot 1').bot;
+      state.ui.botSaved = { read: Date.now(), at, settings: { shTo: 0.5, risk: 2, custom: [{ id: 'cgrade1', name: 'TL slot 1', kind: 'trendline', slot: 1, at, cfg: {}, bot: spec }] } };
+      state.ui.botLive = { config: { shTo: 0.75, risk: 2 }, settings: { at, used: ['shTo', 'risk', 'custom'], bad: [], own: {} }, custom: [Object.assign({}, spec, { grade: [] })], read: Date.now() };
+      const is = botSyncIssues();
+      out.sync = is.some(x => /0\.5/.test(x) && /0\.75/.test(x)) && !is.some(x => /^Risk/.test(x)) && is.some(x => /TL slot 1/.test(x) && /Grade/.test(x)) && !is.some(x => /Weekday/.test(x));
+      out.syncTxt = is;
+      state.ui.botLive.settings.at = new Date(Date.now() - 864e5).toISOString();
+      out.stale = botSyncIssues().length === 1 && /not picked up/.test(botSyncIssues()[0]);
+      state.ui.botSaved.at = new Date(Date.now() - 60000).toISOString(); state.ui.botSaved.settings = { risk: 2 };
+      out.fresh = botSyncIssues().length === 0;                        // saved a minute ago: give the bot its tick
+      state.ui.botLive = null; out.noReport = botSyncIssues().length === 0;
+      // the bot's custom specs survive a reload of the device copy
+      out.clean = JSON.stringify(cleanBotLive(Object.assign(botLiveOf({ config: { risk: 1, custom: [spec] } }), {})).custom[0].dow) === '["mon"]';
+      state.ui.botLive = keep.live; state.ui.botSaved = keep.saved;
+      return out;
+    });
+    check(v282.ov && v282.ovNone && v282.same && v282.sync && v282.stale && v282.fresh && v282.noReport && v282.clean, 'v.282 overlap / sync: ' + JSON.stringify(v282));
+    const vs = await page.evaluate(async () => {
+      setSigKind('auto');
+      const { S, c } = botSetups(), o = botOpt();
+      let v = botVsBacktest(S, c, o, 400);
+      for (let i = 0; i < 120 && v.wait; i++) { await new Promise(r => setTimeout(r, 250)); v = botVsBacktest(S, c, o, 400); }
+      const keep = state.ui.botOrders, done = v.rows.filter(r => typeof r.bt === 'number');
+      const out = { btN: v.btN, missed: v.n.missed, rows: v.rows.length, done: done.length };
+      const now = Date.now() / 1000, mk = (id, r) => ({ id, pair: 'B-X_USDT', side: 'long', placed: now - 3600 * 24 * 30, fill: now - 3000, exit: now - 600, status: 'closed', r, kind: 'TL' });
+      const list = [mk('nope|1', 1)];
+      if (done[0]) list.push(mk(done[0].key, done[0].bt));
+      if (done[1]) list.push(mk(done[1].key, done[1].bt + 1));
+      state.ui.botOrders = Object.assign({}, keep, { list });
+      const w = botVsBacktest(S, c, o, 400);
+      out.after = w.n; out.botN = w.botN; out.html = /Bot vs backtest, last 7 days/.test(botVsHtml(w)) && /last 30 days/.test(botVsHtml(w, 30)) && /Not in the backtest/.test(botVsHtml(w));
+      out.want = { extra: 1, same: done[0] ? 1 : 0, diff: done[1] ? 1 : 0, missed: v.n.missed - Math.min(2, done.length) };
+      state.ui.botOrders = keep; renderSignalsTable();
+      out.card = !!document.getElementById('botVsBt');
+      return out;
+    });
+    check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
     // A slot synced from another device with values of the wrong shape: picking it must not break the tab, and a
     // device that already took such a value (before v.228) gets the tab back after a reload (weekly audit 2026-12-06).
     const junk = await page.evaluate(() => {
@@ -8336,6 +8630,198 @@ async function fallRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push(e); });
 }
 // Multi-pick filters and Best settings "Compare my picks" (lakky, 2026-12-09).
+async function weekdayRun() {
+  // v.275: Weekday row (only alerts on the picked days) + Backtest report Month x weekday and Type x BTC trend.
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100)); try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    const r = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTlType: '', sigTgt: '', sigDow: '', sigSec: 'report' });
+      switchTab('signals'); renderSignalsTable();
+      // helpers
+      state.ui.sigDow = 'sun,mon,junk,mon'; eq(sigDowKey(), 'mon,sun', 'order, junk, repeat');
+      state.ui.sigDow = 'mon,tue,wed,thu,fri,sat,sun'; eq(sigDowKey(), '', 'all seven = every day');
+      eq(sigDowLabel('mon,tue,wed,thu,fri'), 'Mon – Fri', 'weekdays label'); eq(sigDowLabel('sun,sat'), 'Sat – Sun', 'weekend label'); eq(sigDowLabel('wed,mon'), 'Mon + Wed', 'pick label');
+      eq(sigDowOf({ date: '2026-12-11' }), 'fri', '11 Dec 2026 is a Friday');
+      const n = k => { state.ui.sigDow = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n(''), days = SIG_DOW_ORDER.map(n);
+      if (!all) bad.push('no alerts in the fixture view');
+      eq(days.reduce((a, b) => a + b, 0), all, 'the seven days add up to all');
+      eq(n('mon,thu'), days[0] + days[3], 'Mon + Thu = each added');
+      n('sat,sun'); if (!sigView.pairs.every(pr => ['sat', 'sun'].indexOf(sigDowOf(pr.signal)) !== -1)) bad.push('a weekday alert left in Sat – Sun');
+      // bar counts = what each day keeps; the picked ones look on
+      const btn = k => document.querySelector('#sigDowBar button[data-dow="' + k + '"]');
+      n('');
+      SIG_DOW_ORDER.forEach((k, i) => { const t = (btn(k) || {}).innerText || ''; if (t !== SIG_DOWS[i][1] + ' ' + days[i]) bad.push('button ' + k + ' reads ' + t); });
+      setSigDow('mon'); setSigDow('fri'); eq(sigDowKey(), 'mon,fri', 'tap two');
+      if (!/amber/.test(btn('mon').className) || !/amber/.test(btn('fri').className) || /amber/.test(btn('').className)) bad.push('bar shows the picks');
+      if (!/Mon \+ Fri only/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line: ' + document.getElementById('sigWhichSum').innerText);
+      if (!document.querySelector('#view-signals .sig-row[data-k="dow"]').classList.contains('chg')) bad.push('row dot');
+      setSigDow('mon,tue,wed,thu,fri', 1); eq(sigDowKey(), 'mon,tue,wed,thu,fri', 'Mon – Fri button');
+      if (!document.querySelector('#sigRulesPanel .sig-row[data-k="dow"]')) bad.push('Weekday row not in the How each trade is played panel');
+      // Best settings filter chain keeps the same alerts
+      const bsN = inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length);
+      eq(bsN, sigView.pairs.length, 'Best settings sees the Weekday filter');
+      // slots keep it
+      eq(slotSnap('trendline').sigDow, 'mon,tue,wed,thu,fri', 'saved slot keeps the weekday pick');
+      resetSigWhich(); eq(sigDowKey(), '', 'Reset clears it');
+      return bad;
+    });
+    check(!r.length, 'weekday filter: ' + r.join(' | '));
+    // The two new report blocks: month x weekday totals add up; type x trend splits the graded crypto alerts.
+    const t = await page.evaluate(() => {
+      const bad = [];
+      const real = mktBiasOn, kinds = ['bull', 'bear', 'side']; let i = 0; const memo = {};
+      mktBiasOn = (date, time) => kinds[(memo[date + time] ??= i++) % 3];
+      try {
+        state.ui.sigDow = ''; setSigSec('report'); renderSignalsTable();
+        const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
+        const host = document.getElementById('pl_report'), txt = host ? host.innerText : '';
+        if (!/Month × weekday/.test(txt) || !/Type × BTC trend/.test(txt)) bad.push('sections missing: ' + txt.slice(0, 120));
+        const mwT = document.getElementById('plMwT');
+        if (!mwT) bad.push('no month x weekday table'); else {
+          state.ui.plMw = 'n'; plMwSet('n');
+          const T = document.getElementById('plMwT'), last = [...T.querySelectorAll('tbody tr')].pop(), cells = [...last.querySelectorAll('td')].map(td => td.innerText.trim());
+          const cols = cells.slice(1, 8).map(x => +x || 0), totalCell = +cells[8];
+          if (cols.reduce((a, b) => a + b, 0) !== g.length || totalCell !== g.length) bad.push('trades by weekday ' + cols + ' total ' + totalCell + ' not ' + g.length);
+          plMwSet('net');
+        }
+        const tt = document.getElementById('plTtT');
+        if (!tt) bad.push('no type x trend table'); else {
+          const crypto = g.filter(x => !isNseSig(x.pr.signal));
+          const tot = [...tt.querySelectorAll('tbody tr')].pop(), any = tot.querySelectorAll('td')[4].innerText;
+          if (!new RegExp('^\\S*\\s*\\S+\\n?\\s*' + crypto.length + ' · ').test(any.replace(/^[✅❌➖❔]\s*/, '').replace(/^[^\n]*\n/, '') + '') && any.indexOf(crypto.length + ' · ') === -1) bad.push('All types / Any day cell ' + JSON.stringify(any) + ' not ' + crypto.length + ' trades');
+          const per = kinds.map(k => crypto.filter(x => mktBiasOn(x.pr.signal.date, x.pr.signal.time) === k).length);
+          [1, 2, 3].forEach((c, j) => { const v = tot.querySelectorAll('td')[c].innerText; if (per[j] && v.indexOf(per[j] + ' · ') === -1) bad.push(kinds[j] + ' cell ' + JSON.stringify(v) + ' not ' + per[j]); });
+          if (!document.querySelectorAll('#plTtWords li').length) bad.push('no words per trend');
+          plTtSet('month');
+          if (!/With trend/.test(document.getElementById('plTtT').innerText)) bad.push('By month view lacks With trend');
+          plTtSet('type');
+        }
+      } finally { mktBiasOn = real; }
+      return bad;
+    });
+    check(!t.length, 'reports: ' + t.join(' | '));
+  } catch (e) { errs.push('weekdayRun threw: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekday filter, Month x weekday and Type x BTC trend reports');
+  errs.forEach(e => { console.log('     ' + e); failures.push(e); });
+}
+
+// v.278: Score only on zone alerts; trendline alerts get Grade A / B / C (row + Break down by).
+async function gradeRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100)); try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    const r = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      const real = mktBiasOn, kinds = ['bull', 'bear', 'side']; let i = 0; const memo = {};
+      try {
+        // the points, by hand
+        mktBiasOn = () => 'bull';
+        const tl = (o) => Object.assign({ kind: 'trendline', key: 'tl|BTCUSD|1d|1|1|2', market: 'CRYPTO', date: '2026-12-01', time: '10:00', side: 'long', entry: 100, stop: 97 }, o);
+        eq(sigGradeOf(tl({ key: 'tl|BTCUSD|1d|1|1|2|br' })), 'A', 'break +1, 3% stop +1, with BTC +1 = 3');
+        eq(sigGradeOf(tl({})), 'B', 'touch -1, 3% stop +1, with BTC +1 = 1');
+        eq(sigGradeOf(tl({ side: 'short', stop: 100.5 })), 'C', 'touch -1, 0.5% stop -1, against BTC -1 = -3');
+        eq(sigGradeOf(tl({ key: 'tl|BTCUSD|1d|1|1|2|br', side: 'short', stop: 101.5 })), 'B', 'break +1, 1.5% stop 0, against BTC -1 = 0');
+        eq(sigGradeOf(tl({ market: 'NSE', stop: 98.5 })), 'C', 'NSE touch, 1.5% stop, no BTC = -1');
+        eq(sigGradeOf(tl({ market: 'NSE', key: 'tl|X|1d|1|1|2|br', stop: 98.5 })), 'B', 'NSE break, 1.5% stop = 1');
+        eq(sigGradeOf(tl({ key: 'tl|BTCUSD|1d|1|1|2|br', stop: 99.5 })), 'B', 'break +1, 0.5% stop -1, with BTC +1 = 1');
+        eq(sigGradeOf({ kind: 'fib', entry: 100, stop: 97 }), '', 'fibs have no grade');
+        // a what-if SL copy keeps the alert's own grade
+        const base = tl({ key: 'tl|BTCUSD|1d|1|1|2|br' });
+        eq(sigGradeOf(Object.assign({}, base, { stop: 99.9, slFrom: base })), 'A', 'SL what-if copy grades the alert');
+        // the view: counts add up, filter keeps only the picks
+        mktBiasOn = (date, time) => kinds[(memo[date + time] ??= i++) % 3];
+        Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTlType: '', sigTgt: '', sigDow: '', sigGrade: '', sigSec: 'report', sigBtDim: 'score' });
+        switchTab('signals'); renderSignalsTable();
+        state.ui.sigGrade = 'C,junk,A,A'; eq(sigGradeKey(), 'A,C', 'order, junk, repeat');
+        state.ui.sigGrade = 'A,B,C'; eq(sigGradeKey(), '', 'all three = every grade');
+        const n = k => { state.ui.sigGrade = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+        const all = n(''), per = SIG_GRADES.map(n);
+        if (!all) bad.push('no alerts in the fixture view');
+        eq(per.reduce((a, b) => a + b, 0), all, 'A + B + C = all');
+        if (per.filter(x => x > 0).length < 2) bad.push('fixture spreads over one grade only: ' + per);
+        n('A,C'); if (!sigView.pairs.every(pr => ['A', 'C'].indexOf(sigGradeOf(pr.signal)) !== -1)) bad.push('a B left in A + C');
+        eq(sigView.pairs.length, per[0] + per[2], 'A + C = each added');
+        const btn = k => document.querySelector('#sigGradeBar button[data-grade="' + k + '"]');
+        n('');
+        SIG_GRADES.forEach((k, j) => { const t = (btn(k) || {}).innerText || ''; if (t !== k + ' ' + per[j]) bad.push('button ' + k + ' reads ' + t); });
+        setSigGrade('A'); eq(sigGradeKey(), 'A', 'tap A');
+        if (!/Grade A/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line: ' + document.getElementById('sigWhichSum').innerText);
+        if (!document.querySelector('#view-signals .sig-row[data-k="grade"]').classList.contains('chg')) bad.push('row dot');
+        eq(inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length), sigView.pairs.length, 'Best settings sees the Grade filter');
+        eq(slotSnap('trendline').sigGrade, 'A', 'saved slot keeps the grade');
+        eq(slotSnap('fib').sigGrade, undefined, 'a fib slot leaves Grade out');
+        // v.282: Grade and Weekday go to the live bot (coindcx_live.custom_grade_ok / alert_dow)
+        const sp = botSpecOf('trendline', { sigGrade: 'B,A', sigTgt: '2R' }, 'cabcde', 'x');
+        if (!sp.bot || sp.bot.grade.join() !== 'A,B' || sp.why.length) bad.push('bot spec Grade: ' + JSON.stringify(sp));
+        const sp2 = botSpecOf('trendline', { sigDow: 'sun,mon', sigTgt: '2R' }, 'cabcde', 'x');
+        if (!sp2.bot || sp2.bot.dow.join() !== 'mon,sun' || sp2.why.length) bad.push('bot spec Weekday: ' + JSON.stringify(sp2));
+        const sp3 = botSpecOf('fib', { sigGrade: 'A', sigDow: 'mon,tue,wed,thu,fri,sat,sun', sigTgt: '2R' }, 'cabcde', 'x');
+        if (!sp3.bot || sp3.bot.grade.length || sp3.bot.dow.length) bad.push('fib: no grade, all days = none: ' + JSON.stringify(sp3.bot));
+        resetSigWhich(); eq(sigGradeKey(), '', 'Reset clears it');
+        // Break down by: Grade, no Score on trendlines; neither on fibs; Score on zones
+        const host = () => document.getElementById('pl_report');
+        const has = k => !!(host() && host().querySelector('[data-bt="' + k + '"]'));
+        state.ui.sigBtDim = 'score'; renderSignalsTable();
+        if (has('score') || !has('grade')) bad.push('trendline Break down by: score ' + has('score') + ' grade ' + has('grade'));
+        eq(btDim().k, 'channel', 'a Score pick falls back to Channel on trendlines');
+        setSigBtDim('grade');
+        const txt = host() ? host().innerText : '';
+        if (!/Grade A/.test(txt) || /No grade/.test(txt)) bad.push('grade table rows: ' + txt.slice(0, 80));
+        state.ui.sigKind = 'fib'; renderSignalsTable();
+        if (has('score') || has('grade')) bad.push('fib Break down by: score ' + has('score') + ' grade ' + has('grade'));
+        if (!document.getElementById('sigGradeWrap').classList.contains('hidden')) bad.push('Grade row shows on fibs');
+        eq(btDims().some(d => d.k === 'score'), false, 'fib dims have no score');
+        state.ui.sigKind = 'zone';
+        eq(btDims().some(d => d.k === 'score') && !btDims().some(d => d.k === 'grade'), true, 'zone dims: score, no grade');
+        state.ui.sigKind = 'trendline'; state.ui.sigBtDim = ''; save();
+      } finally { mktBiasOn = real; }
+      return bad;
+    });
+    check(!r.length, 'grade: ' + r.join(' | '));
+  } catch (e) { errs.push('gradeRun threw: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Grade A / B / C on trendline alerts, Score only on zones');
+  errs.forEach(e => { console.log('     ' + e); failures.push(e); });
+}
+
 async function multiPickRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -8682,7 +9168,7 @@ async function bestSettingsRun() {
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
         if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
         // Fast == exact on every mix the search scored (up to 300).
-        const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), [])), fresh = bsCtx(bsSnap());
+        const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), []), base0.slice(0, 60).map(c => Object.assign({}, c, { sigOne: true })), base0.slice(0, 6).map(c => Object.assign({}, c, { sigOne: true, sigCap: 2, sigCapWin: '1d' }))), fresh = bsCtx(bsSnap());
         fresh.cut = ctx.cut; fresh.cut2 = ctx.cut2; let n = 0;
         for (const c of cfgs) {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
@@ -8694,7 +9180,7 @@ async function bestSettingsRun() {
         out.parity = n;
         return out;
       });
-      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Estimator') + 1, 'Best settings has its own section, after Estimator: ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
+      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Goal planner') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Goal planner') + 1, 'Best settings has its own section, after Estimator and Goal planner: ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
       check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Holds up|Likely luck|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
       check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
@@ -9466,6 +9952,16 @@ async function botSettingsRun(seed) {
     await page.click('#botSetCard [data-botlv="L3"]');
     await setNum('fibRisk', 3);
     ch = await txt('#botSetChanges');
+    // Remove on the Settings cards (lakky, 2026-12-11): a removed built-in leaves the list for an Add back button; an added strategy has its own card and Remove
+    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a removed built-in leaves the cards, Add back shows');
+    await page.evaluate(() => botDraftPut('custom', [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }]));
+    const cTxt = await txt('#botStrats [data-botcustom="cabcdef"]');
+    check(/Trendline slot 2/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
+    await page.click('#botStrats [data-botsetrem="cabcdef"]');
+    check(/Tap again/.test(await txt('#botStrats [data-botsetrem="cabcdef"]')), 'Remove asks once');
+    await page.click('#botStrats [data-botsetrem="cabcdef"]');
+    check(!(await page.$('#botStrats [data-botcustom="cabcdef"]')) && await page.evaluate(() => (botDraftSet().custom || []).length === 0), 'Remove takes it out of the draft');
+    await page.evaluate(() => { const d = Object.assign({}, botDraftSet()); delete d.custom; state.ui.botDraft = { settings: d }; botSetMemo = null; save(); renderBotSettings(); });
     check(/TL breaks: on → off/.test(ch) && /Fib levels: L2 \+ L4 → L2 \+ L3 \+ L4/.test(ch) && /Fib risk a trade: the account's → \$3\.00/.test(ch), 'on / off, levels and a strategy\'s own risk in the draft: ' + ch);
     check(/Risk \$3\.00 a trade\. At its typical stop of 5%: a position of ≈ \$60\.00/.test(await txt('#botStrats [data-botsize="fib"]')) && /Risk \$2\.00 a trade \(the account's\)/.test(await txt('#botStrats [data-botsize="trend"]')), 'each card sizes on its own risk: ' + await txt('#botStrats [data-botsize="fib"]'));
     check(await page.evaluate(() => [botStratRisk(botCfg(), 'fib'), botStratRisk(botCfg(), 'brk'), botStratRisk(botCfg(), 'trend')].join(' ')) === '3 2 2', 'the Auto trade tab plays each strategy at its own risk');
@@ -9495,7 +9991,8 @@ async function botSettingsRun(seed) {
     check(await page.evaluate(() => !state.ui.botDraft && !document.querySelector('#botSetChanges')), 'saved: no draft left');
     // Each part's own change time: risk -> account, slGap + breaks -> TL breaks, fibLevels + fibRisk -> 1D fib; the trend one was not touched.
     check(JSON.stringify(Object.keys(doc.changed || {}).sort()) === '["account","fib","tl"]' && Object.values(doc.changed).every(v => v === doc.at), 'changed times per part: ' + JSON.stringify(doc.changed));
-    const chg = await page.evaluate(() => ['tl', 'fib', 'trend', 'account'].map(k => document.querySelector('[data-botchanged="' + k + '"]').textContent).join(' | '));
+    const chg = await page.evaluate(() => ['tl', 'fib', 'trend', 'account'].map(k => { const el = document.querySelector('[data-botchanged="' + k + '"]'); if (el) return el.textContent; const d = document.createElement('div'); d.innerHTML = botChangedLine(k); return d.textContent; }).join(' | '));
+    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'saved with TL breaks removed: its card stays out, Add back shows');
     check(/Settings changed: \d+ \w{3}, \d+:\d\d [AP]M \| Settings changed: .* \| .*(last file save|never).* \| Settings changed: /.test(chg) || /\|.*\|.*\|/.test(chg) && /changed: \d/.test(chg.split(' | ')[0]) && !/changed: \d/.test(chg.split(' | ')[2]), 'the cards show when each part changed: ' + chg);
     check(/waiting for the bot to read them/.test(await txt('#botSetStatus')), 'waits for the bot: ' + await txt('#botSetStatus'));
     // 4. The bot read it: it runs with them, and names what it refused.
@@ -10492,8 +10989,11 @@ await droppedCoinsRun(data);
 await nseSinceRun(data);
 await fallRun();
 await multiPickRun();
+await weekdayRun();
+await gradeRun();
 await bestSettingsRun();
 await autoTradeRun();
+await proLapRun();
 await sigLightRun(data);
 await botTagRun(data);
 await botSettingsRun(data);
