@@ -7796,13 +7796,27 @@ async function proLapRun() {
     check(await page.evaluate(() => document.querySelector('#view-signals .sig-panels').offsetParent !== null), 'All filters opens the panels');
     await page.click('#plAllFilters');
     // Every section draws its pro view without errors; Demo, Estimator and Best settings keep theirs.
-    for (const k of ['alerts', 'report', 'demo', 'est', 'best', 'fall', 'edge', 'vsme', 'market']) {
+    for (const k of ['alerts', 'report', 'demo', 'est', 'goal', 'best', 'fall', 'edge', 'vsme', 'market']) {
       await page.evaluate(k => setSigSec(k), k);
       await page.waitForTimeout(250);
       const r = await page.evaluate(k => { const h = document.getElementById('pl_' + k), sec = document.querySelector('[data-sigsec="' + k + '"]'); return { pl: h ? h.innerText.length : -1, vis: sec && sec.offsetParent !== null, txt: sec ? sec.innerText.length : 0 }; }, k);
       check(r.vis && r.txt > 50, k + ' section shows (' + JSON.stringify(r) + ')');
       if (['alerts', 'report', 'fall', 'edge', 'vsme', 'market'].includes(k)) check(r.pl > 20, k + ' has its pro view');
     }
+    // Goal planner on Signals: the alerts in view at 1 USDT a trade, scaled to Want a month; same inputs as the Account manager.
+    const sg = await page.evaluate(() => {
+      const keep = state.ui.botAcct; setSigSec('goal');
+      const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0);
+      const a0 = sigGoalLast.a, want = Math.max(1, Math.abs(a0.avgMonth) * 3);
+      state.ui.botAcct = { target: want, dd: 20 }; renderSignalsTable(); setSigSec('goal');
+      const a = sigGoalLast.a, G = a.goal, el = document.getElementById('sigGoal');
+      const out = { n: a.n === g.length, tot: Math.abs(a.total - tot) < 1e-6, hint: !!document.getElementById('sigGoalIn'), avg: a.avgMonth };
+      if (a.avgMonth > 0) Object.assign(out, { goal: !!G && Math.abs(G.target - want) < 1e-6 && Math.abs(G.risk - want / a.avgMonth) < 1e-9 && !!el.querySelector('#botAcctGoalBad'), dd: G && Math.abs(G.rows.find(x => x.k === 'dd').loss + a.dd * G.f) < 1e-9 });
+      else out.loss = !!document.getElementById('sigGoalLoss') && !a.goal;
+      state.ui.botAcct = keep; if (!keep) delete state.ui.botAcct; renderSignalsTable();
+      return out;
+    });
+    check(sg.n && sg.tot && sg.hint && (sg.avg > 0 ? sg.goal && sg.dd : sg.loss), 'Signals goal planner by hand: ' + JSON.stringify(sg));
     // Report: Total R = the old report's, Break down by switches the dimension.
     await page.evaluate(() => setSigSec('report'));
     const rep = await page.evaluate(() => { const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); const tot = g.reduce((a, x) => a + x.o.r, 0); setSigBtDim('side'); return { txt: document.getElementById('pl_report').textContent, tot: rfmt(tot).replace('-', '−'), rows: document.querySelectorAll('#plBdT tbody tr').length }; });
@@ -8025,10 +8039,17 @@ async function autoTradeRun() {
       out.rec = r.k === 'limit' ? r.dip <= 200 + 1e-6 : r.k === 'target' && !r.over;
       out.careful = pl.find(x => x.k === 'careful').risk <= pl.find(x => x.k === 'limit').risk && pl.find(x => x.k === 'limit').risk <= pl.find(x => x.k === 'bold').risk;
       out.btn = !!document.getElementById('botAcctPlans') && document.querySelectorAll('[data-botplanapply]').length === 4 && /Save to bot/.test(document.getElementById('botAcctRec').textContent);
+      // monthly income goal: every number at the target's risk, recovery time = loss / target a month
+      const g = b.goal, tp = pl.find(x => x.k === 'target'), T = b.avgMonth * tp.f, wkR = g && g.rows.find(x => x.k === 'week');
+      out.goal = !!g && Math.abs(g.target - T) < 1e-9 && g.risk === tp.risk && Math.abs(wkR.loss - b.worstWeek.v * tp.f) < 1e-9
+        && (wkR.loss >= 0 || Math.abs(wkR.days - Math.abs(wkR.loss) / T * 30.44) < 1e-6) && Math.abs(g.cap - Math.max(tp.dip / 0.2, g.capMargin)) < 1e-6
+        && Math.abs(g.rows.find(x => x.k === 'dd').loss + b.dd * tp.f) < 1e-9 && [g.hit1, g.hit3, g.loss1, g.loss3].every(x => x >= 0 && x <= 1)
+        && g.underDays >= 0 && g.underDays <= b.days + 1 && g.moN === b.monthsN
+        && document.querySelectorAll('#botAcctGoalBad [data-botgoalrow]').length === g.rows.length && document.querySelectorAll('#botAcctGoal [data-botgoal]').length === 6;
       botAcctApply(pl.indexOf(r)); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
       // the dip as an amount: no capital needed, the limit is the amount
       state.ui.botAcct = { cap: 0, target: 0, dd: 20, ddAmt: 150, mode: 'amt' }; renderSignalsTable();
-      const am2 = botAcctLast.a; out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
+      const am2 = botAcctLast.a; out.noGoal = !am2.goal && !document.getElementById('botAcctGoal'); out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
       state.ui.botAcct = { cap: 1, target: 0, dd: 20 }; renderSignalsTable(); out.tiny = !!botAcctLast.a.plans.find(x => x.k === 'limit').tooSmall;
       // stops and exits test: the row that is "now" is the setup's own result
       botSweepOn = true; botSweepMemo = null; renderSignalsTable();
@@ -9159,7 +9180,7 @@ async function bestSettingsRun() {
         out.parity = n;
         return out;
       });
-      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Estimator') + 1, 'Best settings has its own section, after Estimator: ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
+      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Goal planner') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Goal planner') + 1, 'Best settings has its own section, after Estimator and Goal planner: ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
       check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Holds up|Likely luck|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
       check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
