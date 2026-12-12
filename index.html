@@ -18342,7 +18342,7 @@
     function botAcctTime(days) {
       if (!isFinite(days)) return 'never at this pace';
       if (days < 1) return 'under a day';
-      return days < 45 ? '~' + Math.round(days) + ' days' : '~' + (days / 30.44).toFixed(1) + ' months';
+      return days < 45 ? '~' + Math.round(days) + (Math.round(days) === 1 ? ' day' : ' days') : '~' + (days / 30.44).toFixed(1) + ' months';
     }
     function botAcctGoalHtml(g, u, M, Sg) {
       const pct = x => (x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0) + '%', chance = x => '<b class="' + (x >= 0.6 ? 'text-emerald-400' : x >= 0.4 ? 'text-amber-300' : 'text-rose-400') + '">' + pct(x) + '</b>';
@@ -18364,7 +18364,7 @@
       const lines = [
         'Chance a month makes the goal: ' + chance(g.hit1) + ' · 3 months make 3× the goal (' + M(g.target * 3) + '): ' + chance(g.hit3) + '.',
         'Chance a month ends in a loss: <b>' + pct(g.loss1) + '</b> · 3 months in a loss: <b>' + pct(g.loss3) + '</b>.',
-        'In the past: ' + g.moHit + ' of ' + g.moN + ' months reached the goal, ' + g.moLoss + ' lost money; ' + g.wkLoss + ' of ' + g.wkN + ' weeks lost money.',
+        'In the past: ' + g.moHit + ' of ' + g.moN + (g.moN === 1 ? ' month' : ' months') + ' reached the goal, ' + g.moLoss + ' lost money; ' + g.wkLoss + ' of ' + g.wkN + ' weeks lost money.',
         'Longest time under the last high: <b>' + botAcctTime(g.underDays) + '</b>' + (g.underNowDays > 0 ? ' · under it now for ' + botAcctTime(g.underNowDays) : ' · at a new high now') + '.'
       ];
       h += '<ul id="botAcctGoalOdds" class="list-disc pl-4 space-y-0.5 mt-2">' + lines.map(x => '<li>' + x + '</li>').join('') + '</ul>';
