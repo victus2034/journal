@@ -1357,7 +1357,7 @@ async function cdxSizeRun(seed) {
       // No fills yet (CoinDCX lists them a day late): Signals still holds the trade
       // against the alerts, on the side its fees give, dated when it opened.
       const sigT = {}; signalTrades().filter(t => t.rep).forEach(t => { sigT[t.symbol.split('X/')[0]] = [t.direction, t.date, t.time]; });
-      return { sizes, flat, fills, overview, checks, table, rows: rows2, strip, onePair, journal, sigT, k: fxk(book, 'USD') };
+      return { sizes, flat, fills, overview, checks, table, rows: rows2, strip, n: +document.getElementById('anStrip').dataset.n, onePair, journal, sigT, k: fxk(book, 'USD') };
     }, { T, WALLET });
     for (const t of T) {
       const got = v.sizes[t.id];
@@ -1382,7 +1382,7 @@ async function cdxSizeRun(seed) {
     const side = id => String(line(id)[2] || '').split(/\s+/);
     check(side('L').join(' ') === 'LONG MANUAL' && side('S').join(' ') === 'SHORT MANUAL' && side('U').join(' ') === 'REPORT MANUAL', 'side column: ' + JSON.stringify(v.table.map(r => r.slice(1, 3))));
     check(line('L')[4] === '₹10,000.00' && line('U')[4] === '—' && line('U')[5] === '—', 'position column: ' + JSON.stringify(v.table.map(r => r.slice(1, 6))));
-    check(/(^| \| )TRADES CHECKED 4 \|/i.test(v.strip), 'headline: ' + v.strip);
+    check(/(^| \| )RETURN [+-]?(\d|—)/i.test(v.strip) && v.n === 4, 'headline: ' + v.strip + ' n ' + v.n);
     check(v.onePair === 1, 'pair filter in the analysis: ' + v.onePair + ' rows');
     check(JSON.stringify(v.sigT) === JSON.stringify({ O: ['long', '2024-12-10', '10:00'], L: ['long', '2026-09-10', '10:00'], S: ['short', '2026-09-11', '09:00'] }), 'report trades on Signals, side from fees: ' + JSON.stringify(v.sigT));
   } catch (e) {
@@ -4524,10 +4524,10 @@ async function analysisFiltersRun(seed) {
       Object.assign(state.ui, { anKind: '', anLvl: '', anTlType: '', anChan: '', anNoFee: false, anPeriod: 'all' }, u);
       renderAnalysis();
       const card = k => { const c = document.querySelector('#anStrip [data-ancard="' + k + '"]'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; };
-      const checked = [...document.querySelectorAll('#anStrip > div')].find(x => /Trades checked/i.test(x.innerText));
+      const checked = document.getElementById('anStrip').dataset.n;
       const cnt = {}; document.querySelectorAll('#anKindBar button').forEach(b => { cnt[b.dataset.ankind || 'all'] = +b.querySelector('.cnt').innerText; });
       const brk = document.querySelector('#anBrokers tr[data-anbroker="acct:acc_cry"]');
-      return { n: checked ? +checked.querySelector('.mono-num').innerText : 0, net: card('net'), cnt, brk: brk ? brk.children[2].innerText.trim() : '',
+      return { n: checked ? +checked : 0, net: card('net'), cnt, brk: brk ? brk.children[2].innerText.trim() : '',
         lvl: !document.getElementById('anLvlWrap').classList.contains('hidden'), tl: !document.getElementById('anTlWrap').classList.contains('hidden'),
         chans: [...document.querySelectorAll('#anChanSel option')].map(o => o.innerText), hint: document.getElementById('anFilterHint').innerText, rules: document.getElementById('anRulesSum').innerText };
     }, ui);
@@ -4580,7 +4580,7 @@ async function analysisFiltersRun(seed) {
       return { head: !document.getElementById('anRepHead').classList.contains('hidden'), net: card('net'), win: card('win'), fees: document.getElementById('anRepSub').innerText, bw: card('bw'), n: document.querySelectorAll('#anStrip > div').length,
         pairs: [...document.querySelectorAll('#btPairs [data-anpair]')].map(b => b.getAttribute('data-anpair')), days: document.querySelectorAll('#btDays > div').length, sel: [...document.querySelectorAll('#anPairSel option')].map(o => o.value) }; });
     check(rep.head && rep.n === 8 && /\+\$1\.40/.test(rep.net) && rep.win === '100%' && /fees \$0\.10/.test(rep.fees) && /^\+\$0\.80 TLAUSD \+\$0\.60 TLAUSD$/.test(rep.bw.replace(/\s+/g, ' ')) && rep.pairs.join() === 'TLAUSD' && rep.days === 1 && rep.sel.indexOf('TLAUSD') !== -1, 'journal report: ' + JSON.stringify(rep));
-    const onePair = await page.evaluate(() => { state.ui.anKind = ''; state.ui.anTlType = ''; state.ui.anPair = 'ZZUSD'; renderAnalysis(); const n = +[...document.querySelectorAll('#anStrip > div')].find(x => /Trades checked/i.test(x.innerText)).querySelector('.mono-num').innerText; state.ui.anPair = ''; return n; });
+    const onePair = await page.evaluate(() => { state.ui.anKind = ''; state.ui.anTlType = ''; state.ui.anPair = 'ZZUSD'; renderAnalysis(); const n = +document.getElementById('anStrip').dataset.n; state.ui.anPair = ''; return n; });
     check(onePair === 1, 'pair filter on a journal book: ' + onePair);
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
@@ -4767,7 +4767,7 @@ async function anDemoRun(seed) {
     await page.waitForFunction(() => !anDemoBusy, null, { timeout: 15000 });
     // Reset puts back My exit: no demo line, the usual cards.
     await page.click('#anRulesResetBtn');
-    const off = await page.evaluate(() => ({ line: document.getElementById('anDemoLine').classList.contains('hidden'), checked: [...document.querySelectorAll('#anStrip > div')].some(d => /Trades checked/.test(d.innerText)), tgt: anTgt(), quick: document.querySelectorAll('#anDemoQuick button').length }));
+    const off = await page.evaluate(() => ({ line: document.getElementById('anDemoLine').classList.contains('hidden'), checked: [...document.querySelectorAll('#anStrip > div')].some(d => /^Return/i.test(d.innerText)), tgt: anTgt(), quick: document.querySelectorAll('#anDemoQuick button').length }));
     check(off.line && off.checked && !off.tgt && off.quick === 7, 'reset to my exits: ' + JSON.stringify(off));
     // Pure: the walk across candle sizes. 1m then 15m candles; the fill is the candle the entry is in.
     const pure = await page.evaluate(() => {
@@ -5233,7 +5233,7 @@ async function layoutRun(seed) {
       out.aiShown = shown(document.getElementById('aiReviewCard'));
       out.brokersShown = shown(document.getElementById('anBrokers'));
       // The strip's "broke a rule" is the scorecard's count.
-      out.strip = [...document.querySelectorAll('#anStrip > div')].find(d => /Trades checked/i.test(d.textContent)).textContent.replace(/\s+/g, ' ');
+      out.strip = document.getElementById('anStrip').dataset.broke;
       out.score = (document.getElementById('anRules').textContent.match(/Broke at least one\S*\s*[^·]*·\s*(\d+) trades/) || [])[1];
       setAnSec('ai'); out.aiOnly = shown(document.getElementById('aiReviewCard')) && !shown(document.getElementById('anBrokers'));
       setAnSec('trades'); out.allTrades = { here: shown(document.getElementById('anAllTrades')), closed: !document.getElementById('anAllTrades').open };
@@ -5269,7 +5269,7 @@ async function layoutRun(seed) {
     check(v.bar === 'All books|Test NSE|Test Crypto' && v.lines.join(',') === 'Test 8,Test 8', 'empty book left out of Analysis: ' + JSON.stringify([v.bar, v.lines]));
     check(v.total[0] === 'Total' && v.total[1] === v.want.net && v.total[2] === v.want.n, 'results by broker total: ' + JSON.stringify([v.total, v.want]));
     check(v.brokersShown && !v.aiShown && v.aiOnly, 'AI review has its own section: ' + JSON.stringify([v.brokersShown, v.aiShown, v.aiOnly]));
-    check(v.score && v.strip.includes(v.score + ' (') && v.strip.includes('broke a rule'), 'strip and scorecard agree: ' + JSON.stringify([v.strip, v.score]));
+    check(v.score && v.strip === v.score, 'strip and scorecard agree: ' + JSON.stringify([v.strip, v.score]));
     check(v.allTrades.here && v.allTrades.closed, 'All trades folded under Trades: ' + JSON.stringify(v.allTrades));
     check(v.labels === null || (/^25-01-15/.test(v.labels[0]) && /^\d\d-\d\d-\d\d/.test(v.labels[1])), 'size chart labels over two years: ' + JSON.stringify(v.labels));
     check(v.set === 'Books & rules|Auto trade|Connections|Backup' && v.setBooks && v.setConnect && v.setBackup && v.nav === 'Settings', 'settings groups: ' + JSON.stringify([v.set, v.setBooks, v.setConnect, v.setBackup, v.nav]));

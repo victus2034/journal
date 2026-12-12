@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.288">
+  <meta name="app-version" content="2026-12-12.289">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -5820,6 +5820,18 @@
         + '<span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + esc(c.label) + '</span>'
         + '<div class="my-0.5"><div class="text-base sm:text-lg font-bold ' + c.color + ' mono-num">' + c.val + '</div>' + (c.sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(esc(c.sub)) + '</div>' : '') + '</div></div>';
     }
+    // Return on capital (lakky, 12 Dec: in place of "Trades checked"): net P&L of the trades shown over the
+    // books' balance at the period's start (clamped at 0) plus money put in during it, like the Dashboard's Return.
+    function retCard(net, rg, cur) {
+      const from = (rg && rg.from) || "", to = (rg && rg.to) || "";
+      const opening = sum(viewBooks().map(a => Math.max(0, balanceAtStart(a, from)) * fxk(a, cur)));
+      const dep = bookDeposited(viewBooks(), from, to, cur), capital = opening + dep;
+      const r = capital > 0 ? net / capital * 100 : null;
+      return { label: "Return", id: "ret", val: r == null ? "—" : (r >= 0 ? "+" : "") + r.toFixed(2) + "%",
+        sub: r == null ? "no balance to measure against" : `${signedMoney(net, cur)} on ${money(capital, cur)}`,
+        tip: r == null ? "" : `Net P&L ÷ capital: ${money(opening, cur)} balance at the start` + (dep > 0.005 ? ` + ${money(dep, cur)} put in` : ""),
+        color: r == null ? "text-slate-200" : r >= 0 ? "text-emerald-400" : "text-rose-400" };
+    }
     // Money results in the order they closed: total, wins, drawdown, streaks.
     function anMoneyRun(vals) { return sigRunStats(vals); }
     function renderAnStrip(rows, cur, extra) {
@@ -5836,6 +5848,8 @@
         const run = anMoneyRun(byClose.map(z => z.x.t.pnl || 0)), wins = rows.filter(x => x.t.pnl > 0), losses = rows.filter(x => x.t.pnl < 0);
         const best = rows.reduce((b, x) => !b || x.t.pnl > b.t.pnl ? x : b, null), worst = rows.reduce((b, x) => !b || x.t.pnl < b.t.pnl ? x : b, null);
         const { brokeOne, over, xs } = extra;
+        // The trade count and rule breaks left the strip for Return; kept here for the checks (and the rules card shows them).
+        strip.dataset.n = rows.length; strip.dataset.broke = brokeOne.length;
         strip.innerHTML = [
           { label: "Net P&L" + (anNoFee() ? " (no fees)" : ""), val: sm(res.net), sub: `${res.wins}W / ${res.losses}L` + (anNoFee() ? " · before fees" : " · fees " + money(sum(rows.map(x => x.t.fees || 0)), cur)), color: pos(res.net), id: "net" },
           { label: "Win rate", val: pct(res.winRate), sub: `avg ${wins.length ? signedMoney(avg(wins.map(x => x.t.pnl)), cur) : "—"} / ${losses.length ? signedMoney(avg(losses.map(x => x.t.pnl)), cur) : "—"}`, tip: "Average win / average loss", color: res.winRate >= 50 ? "text-emerald-400" : "text-amber-400", id: "win" },
@@ -5843,7 +5857,7 @@
           { label: "Profit factor", val: !res.n ? "—" : res.pf === Infinity ? "∞" : res.pf.toFixed(2), sub: "won ÷ lost", tip: "Money won ÷ money lost: above 1 makes money", color: res.pf >= 1 ? "text-emerald-400" : "text-rose-400", id: "pf" },
           { label: "Max drawdown", val: esc(money(-run.maxDD, cur)), sub: `worst run: ${run.maxLs} loss${run.maxLs === 1 ? "" : "es"} in a row`, color: run.maxDD > 0 ? "text-rose-400" : "text-slate-200", id: "dd", tip: "The deepest fall of your running P&L from a high, trades in the order you took them." },
           { label: "Best / worst", val: statPair([sm(best.t.pnl), "text-emerald-400", esc(btSym(best.t.symbol))], [sm(worst.t.pnl), "text-rose-400", esc(btSym(worst.t.symbol))]), sub: "", color: "text-slate-200", id: "bw", tip: "Best and worst single trade" },
-          { label: "Trades checked", val: String(rows.length), sub: `${brokeOne.length} (${pct(brokeOne.length / rows.length * 100)}) broke a rule`, color: "text-slate-200" },
+          retCard(res.net, extra.rg, cur),
           { label: "Oversized", val: String(over.length), sub: `${pct(over.length / rows.length * 100)} · biggest ${xs.length ? Math.max(...xs).toFixed(1) + "×" : "—"}`, color: over.length ? "text-rose-400" : "text-emerald-400" }
         ].map(anCard).join('');
         return;
@@ -6698,7 +6712,7 @@
       const brokeOne = rows.filter(x => AN_RULES.some(r => (!r.applies || r.applies(x)) && r.broke(x)));
       const over = rows.filter(x => x.flags.indexOf("oversize") !== -1);
       const xs = rows.map(x => x.xBal).filter(v => v != null);
-      renderAnStrip(rows, cur, { brokeOne, over, xs });
+      renderAnStrip(rows, cur, { brokeOne, over, xs, rg: anRg });
       renderAnDemo(rows, cur);
       // Demo: read the candles of the trades in view that have none yet.
       if (anDemoOn()) setTimeout(() => anDemoLoad(rows), 0);
@@ -21937,6 +21951,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.289', pr: 0, title: 'Analysis shows your return on capital', pts: ['The Trades checked card at the top of Analysis is now Return: net P&L as a % of your capital (balance at the start of the period + money put in)', 'Below it, the ₹ / $ net and the capital it was measured on, following the ₹ / $ switch'] },
       { v: '2026-12-12.288', pr: 198, title: 'Auto trade strategies the same on every device', pts: ['Strategies added or removed and saved on one device now show on the iPad and iPhone too: a Save made later on another device replaces this device\'s older unsaved changes', 'The Auto trade tab reads the saved bot settings when opened and at start, and redraws when they change (it waited up to 10 minutes and did not redraw)'] },
       { v: '2026-12-12.286', pr: 196, title: 'Clear headings: what sits under what', pts: ['A folded section\'s contents now hang under its title on a left line, and the tables inside it get smaller headings with a dot, so they no longer look like new sections (Backtest report: Outcomes, thin stops, stop width, time of day)', 'Group titles (Exits and setups compared, More detail) are a small label with a line, over the sections they lead', 'If you skip thin stops leaves out rows that cut nothing and names them'] },
       { v: '2026-12-12.285', pr: 195, title: 'Goal planner: capital and return show their maths', pts: ['Capital needed names the drop it used (max drawdown or bad-case dip, the bigger) ÷ the dip you accept', 'Return a month shows want ÷ capital: it comes from the strategy and your dip %, not a fixed number'] },
