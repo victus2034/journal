@@ -56,7 +56,7 @@ Exit at (1R-3R, 1-3%):
   only its close. Move SL (BE / SL shift) and Trail TP move the stop from the next candle, the
   higher stop wins; a Move SL trigger at or past the target never fires; Trail TP locks the
   first target. Hold: till TP / SL, or 20 candles after the fill (closed at the last close).
-  Costs: 0.0826% round trip (NSE 0.1063%; off with no fees), every stop fills 0.05% past it.
+  Costs: 0.0826% round trip (crypto TL breaks 0.118%, market in, v.294; NSE 0.1063%; off with no fees), every stop fills 0.05% past it.
 - NSE: played on the NSE job's 60m candles (Yahoo); "20 candles" counts NSE candles of the
   alert's timeframe (4H = 09:15-13:15 and 13:15-15:30 IST, days, Monday weeks, months), so nights,
   weekends and holidays don't count. The candle SL looks at the job's own 4H / 1D / 1W / 1M
@@ -91,6 +91,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 TFM = {"4h": 240, "1d": 1440, "1w": 10080, "1M": 43200}
 CHAN = {"4h": "4H", "1d": "1D", "1w": "1W", "1M": "1MO"}
 COST, SLIP, BARS, RESM = {"crypto": 0.0826, "nse": 0.1063}, 0.05, 20, 15
+COST_BREAK = 0.118  # (0.05 + 0.05) x 1.18: a TL break enters at market
 BE_PCT = {"crypto": 0.0933, "nse": 0.120}
 NSE_TF = {"4h": "4H", "1d": "1D", "1w": "1W", "1M": "1M"}
 NSE_SINCE = "2026-09-01"
@@ -656,7 +657,9 @@ def main(argv):
         tfms, rk = TFM[tf] * 60000, abs(entry - stop) / entry
         risk = rk * 100
         adv = s * (fill - entry) / entry * 100
-        cost = 0 if c.get("nofee") else COST[mkt] / (abs(fill - stop) / fill * 100)
+        # v.294: a crypto TL break enters at market, taker in and out (0.118%); the rest a limit in (0.0826%)
+        fee = COST_BREAK if (mkt == "crypto" and a.get("brk")) else COST[mkt]
+        cost = 0 if c.get("nofee") else fee / (abs(fill - stop) / fill * 100)
         real = lambda g: (g * risk - adv) / (risk + adv) - cost
         tg = c["tgt"]
         pc = tg.endswith("%")
