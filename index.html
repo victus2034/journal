@@ -15641,7 +15641,8 @@
       return e;
     }
     // Works out the results at places idx not done yet (or done while a walk was unread). s per alert: 0 not done,
-    // else 1 + 2 (has a result) + 4 (a tiny stop, left out with Skip tiny stops on) + 8 (a walk or SL candles unread).
+    // else 1 + 2 (has a result) + 4 (a tiny stop, left out with Skip tiny stops on) + 8 (a walk or SL candles unread)
+    // + 16 (no order: no stop, or a stop past the entry).
     // The same steps as bsEval on the same alert: its SL copy, then its early-entry copy, then outcomeOf.
     function bsFill(c, ctx, e, idx) {
       const u = bsUni(ctx, c.sigLvl), todo = [];
@@ -15654,8 +15655,10 @@
           const i = todo[j], g = pr.signal;
           // the trade's exit (One trade per coin): NaN = no result, -Infinity = ends at the alert (sigCapPairs' rule)
           const xOf = o => { if (!o) return NaN; const tm = demoTimesOf(o, g); return isFinite(tm.xt) ? tm.xt : -Infinity; };
-          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4; return; } }
-          let s = 1;
+          // 16: no order (no stop this way, or a stop past the entry) - takes no Max trades / coin place (sigCapPairs).
+          const no = g.slNone || badStop(g) ? 16 : 0;
+          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4 | no; return; } }
+          let s = 1 | no;
           if (on) {
             if (g.slWait) { need.push({ t: "slc", g: g.slFrom }); s |= 8; }
             else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr)) && !tgtPath(g, hold)) { need.push({ t: "walk", g, hold }); s |= 8; }
@@ -15692,15 +15695,16 @@
     // Max trades + One trade per coin on the places f, for one set of rules: the same steps as sigCapPairs (alert
     // order, a coin is busy until its trade's exit, a skipped alert takes no Max trades slot).
     function bsLimit(c, u, e, f) {
-      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); }
+      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); u.kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || "")); }
       const n = Number.isInteger(c.sigCap) && c.sigCap >= 1 && c.sigCap <= 10 ? c.sigCap : 0;
       const ms = (SIG_CAP_WINS.find(w => w.k === c.sigCapWin) || SIG_CAP_WINS.find(w => w.k === "1d")).ms;
-      const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.j[a] - u.j[b]));   // ties: the tab's order
+      // ties: key order, then the tab's order (as sigCapPairs)
+      const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.kk[a] < u.kk[b] ? -1 : u.kk[a] > u.kk[b] ? 1 : u.j[a] - u.j[b]));
       const keep = new Set(), kept = [], busy = {};
       let from = 0;
       for (const i of order) {
         const t = u.tms[i];
-        if (!isFinite(t)) { keep.add(i); continue; }
+        if (!isFinite(t) || e.s[i] & 16) { keep.add(i); continue; }
         const x = e.x[i], coin = x === x ? u.coin[i] : "";
         if (coin && busy[coin] > t) continue;
         if (n) { while (from < kept.length && kept[from] <= t - ms) from++; if (kept.length - from >= n) continue; kept.push(t); }
