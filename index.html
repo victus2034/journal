@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.289">
+  <meta name="app-version" content="2026-12-12.290">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -4917,6 +4917,10 @@
       renderSigGradeBar(kind, sigGradeCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
       if (grK) { pairs = pairs.filter(pr => sigGradePass(pr.signal, grK)); preCoin = preCoin.filter(pr => sigGradePass(pr.signal, grK)); }
       renderSigCapBar(); renderSigOneBar();
+      // Max trades / One trade per coin pick from what every alert did: price all of them, not only those kept
+      // (2026-12-10 audit: an alert dropped while its neighbours were still loading was never priced, so whether it
+      // blocked its coin, and what the cap kept after it, depended on load order - 5-15R off on lakky's setup).
+      const preLimit = pairs;
       if (sigLimitOn()) { pairs = sigCapPairs(pairs); preCoin = sigCapPairs(preCoin); }
 
       // Alerts whose stop is under 0.2% cannot be traded profitably: the 0.10% round-trip
@@ -4949,7 +4953,7 @@
       sigView.preCoin = coinKeep ? (skipTiny ? preCoin.filter(pr => !isTiny(pr)) : preCoin) : sigView.pairs;
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
-      if (sigTgt()) { const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
+      if (sigTgt()) { const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
       renderSignalEdgeAnalysis(sigView.pairs);
       if (plOn()) { plSigHead(sigView.pairs); plAlerts(sigView.pairs); plVsMe(sigView.pairs); }
       drawSigSec(sigCurSec());
@@ -10898,7 +10902,7 @@
     }
     // "slc2|": the 300 candles closed before the alert (v.210). An "slc|" one read from 300 candles
     // back to the alert, so the candle forming then left 299 (lakky, 2026-11-23 audit): dropped, read again.
-    function slcKey(sig) { return "slc2|" + [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side === "short" ? "short" : "long", sig.timeframe].join("|"); }
+    function slcKey(sig) { return "slc2|" + [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side === "short" ? "short" : "long", sig.timeframe].join("|") + (sigCandleSrc(sig) ? "|dcx" : ""); }
     // Pure: the stop rule r gives this alert: a price, null (none this way) or undefined
     // (its candles are not read yet). st = its kept candle steps (slcStairs).
     function slStopFor(sig, r, st) {
@@ -10960,12 +10964,14 @@
       const res = AI_RES.slice().reverse().find(x => tf % x[0] === 0) || AI_RES[0];
       // One candle more than SLC_BARS: the one forming at the alert is not closed yet.
       const n = Math.min(1900, Math.ceil((SLC_BARS + 1) * tf / res[0]));
-      const rows = await tgtRead(tgtSym(sig.symbol), res[1], t0 - n * res[0] * 60000, t0);
+      const rows = await tgtRead(tgtSym(sig.symbol), res[1], t0 - n * res[0] * 60000, t0, sigCandleSrc(sig));
       const bars = slcBars(rows, tf, res[0], t0).slice(-SLC_BARS);
-      return bars.length ? Object.assign({ n: bars.length }, slcStairs(bars, s)) : { none: "no candles on Delta" };
+      return bars.length ? Object.assign({ n: bars.length }, slcStairs(bars, s)) : { none: sigCandleSrc(sig) ? "no CoinDCX candles yet" : "no candles on Delta" };
     }
     async function slcLoad(sigs) {
       if (!tgtReady || navigator.onLine === false) return;
+      // The CoinDCX file list first: it decides each alert's source (and key).
+      if (dcxPending()) { dcxTree().then(() => renderSignalsTable(), () => {}); return; }
       const seen = {}, todo = sigs.filter(g => {
         const k = slcKey(g);
         tgtWant[k] = tgtGen;
@@ -10986,7 +10992,7 @@
           delete slcQIn[k];
           if ((tgtWant[k] || 0) < tgtGen - 1) { slcProg.total--; continue; }
           slcTried[k] = 1;
-          try { const st = await slcOne(g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; ok++; } catch (e) { slcFail++; missed++; }
+          try { const st = await slcOne(g); if (st.none === "no NSE candles" || st.none === "no CoinDCX candles yet") slcLive[k] = st; else tgtCache()[k] = st; ok++; } catch (e) { slcFail++; missed++; }
           slcProg.done++;
           if (sigRedrawDue(drawn)) { drawn = Date.now(); tgtSave(); renderSignalsTable(); }
         }
@@ -11103,11 +11109,11 @@
     // A "no candles" kept from before the bStocks names were known is read again once.
     // No candles at all (Delta doesn't list the coin, or the NSE job has none for the stock
     // yet): kept for this visit only, so it is read again next time.
-    function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles"); }
+    function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles" || w.none === "no CoinDCX candles yet"); }
     function tgtStale(sig, w) { return !!w && w.none === "no candles on Delta" && !w.via && tgtSym(sig.symbol) !== tgtPlain(sig.symbol); }
     function tgtKey(sig) { return [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side, signalEntry(sig), sig.stop].join("|"); }
     // Each hold has its own walk: the 20-candle one (kept under the plain key) and "|tp".
-    function tgtHoldKey(sig, hold) { return tgtKey(sig) + ((hold || sigHold()) === "tp" ? "|tp" : "") + (tgtLate(sig) ? "|ab" : ""); }
+    function tgtHoldKey(sig, hold) { return tgtKey(sig) + ((hold || sigHold()) === "tp" ? "|tp" : "") + (tgtLate(sig) ? "|ab" : "") + (sigCandleSrc(sig) ? "|dcx" : ""); }
     // A rebuilt history row (fib or trendline touch) is stamped at the open of the candle
     // the scanner's replay checked (4h for a 1D alert, a day for 1W / 1M), not the minute
     // the alert went out: price came into the alert band some time inside that candle,
@@ -11453,6 +11459,132 @@
       if (tf === 10080) return ms + 7 * 864e5;
       return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) + (555 - 330) * 60000;
     }
+    // ---- CoinDCX candles (lakky, 2026-12-10: "delta makes some random candles so avoid for now") ----
+    // A 30-day check of 45 coins found Delta's 15m candles with 32.6 bad wicks and 328 flat candles per
+    // 1,000, where CoinDCX, Bitunix and OKX agree (~0.02% close gap). He picked CoinDCX (decision card
+    // "CoinDCX candles via sync job"). CoinDCX doesn't answer web pages, so a GitHub job in the sync repo
+    // (tools/dcx-candles.mjs, every hour) publishes every crypto coin's closed 15m and daily candles as the
+    // sync repo's "dcx-candles" branch: BASE.15m.YYYY-MM.json (one UTC month), BASE.1d.json, index.json.
+    // Read here with the sync token like the NSE candles (file list at most every 10 min, each file by blob
+    // sha, kept on this device). Every Signals walk, candle SL and BTC filter of a coin the branch has reads
+    // these; 1h / 4h are built from the 15m (UTC hours, closed candles only). A coin the branch lacks, or
+    // no sync set up, reads Delta as before. Walks and candle SLs read this way are kept under their own
+    // keys ("|dcx"), so the Delta ones are never mixed in. The newest candle is up to ~1 hour old.
+    const DCX_BRANCH = "dcx-candles", DCX_TREE_MS = 10 * 60000;
+    let dcxIx = null, dcxIxAt = 0, dcxIxP = null, dcxMeta = null, dcxErr = "";
+    const dcxMem = {};
+    // The branch's files (path -> sha) and its index.json; {} when there is none (Delta then).
+    function dcxTree() {
+      if (!syncReady()) return Promise.resolve(null);
+      if (dcxIx && Date.now() - dcxIxAt < DCX_TREE_MS) return Promise.resolve(dcxIx);
+      if (!dcxIxP) dcxIxP = (async () => {
+        try {
+          const res = await syncApi("/git/trees/" + DCX_BRANCH);
+          const ix = {};
+          if (res.status === 404 || res.status === 409) dcxErr = "the CoinDCX candle job hasn't run yet (Actions → CoinDCX candles in the sync repo): Delta candles for now";
+          else if (!res.ok) throw new Error("GitHub " + res.status);
+          else { const j = await res.json(); (j && Array.isArray(j.tree) ? j.tree : []).forEach(e => { if (e && e.type === "blob" && e.path && e.sha) ix[e.path] = e.sha; }); dcxErr = ""; }
+          const meta = ix["index.json"] ? JSON.parse(await dcxText("index.json", ix["index.json"])) : null;
+          dcxMeta = meta && meta.coins && typeof meta.coins === "object" ? meta : null;
+          Object.keys(dcxMem).forEach(p => { if (dcxMem[p].sha !== ix[p]) delete dcxMem[p]; });
+          dcxIx = ix; dcxIxAt = Date.now();
+          return ix;
+        } catch (e) {
+          // Unreachable: Delta for the next few minutes (a kept list is kept).
+          dcxErr = "could not read the CoinDCX candles (" + (e.message || e) + "): Delta candles for now";
+          if (!dcxIx) { dcxIx = {}; dcxMeta = null; }
+          dcxIxAt = Date.now() - DCX_TREE_MS + 3 * 60000;
+          return dcxIx;
+        } finally { dcxIxP = null; }
+      })();
+      return dcxIxP;
+    }
+    // Waiting for the file list before the first read (else a walk would go to Delta, under Delta's key).
+    function dcxPending() { return syncReady() && !dcxIx; }
+    async function dcxText(path, sha) {
+      const k = "dcxc|" + path;
+      if (sigIdbOk) { const v = await idbGet(k).catch(() => null); if (v && v.sha === sha && typeof v.t === "string") return v.t; }
+      const res = await syncApi("/git/blobs/" + sha, { headers: { Accept: "application/vnd.github.raw" } });
+      if (!res.ok) throw new Error("GitHub " + res.status);
+      const t = await res.text();
+      if (sigIdbOk) idbPut(k, { sha, t }).catch(() => {});
+      return t;
+    }
+    // One file's rows packed [t, o, h, l, c, ...] (s), oldest first.
+    function dcxFile(path) {
+      const sha = dcxIx && dcxIx[path];
+      if (!sha) return Promise.resolve(null);
+      const m = dcxMem[path];
+      if (m && m.sha === sha) return m.p;
+      const p = dcxText(path, sha).then(dcxDecode);
+      dcxMem[path] = { sha, p };
+      p.catch(() => { if (dcxMem[path] && dcxMem[path].p === p) delete dcxMem[path]; });
+      return p;
+    }
+    // Pure: a file's text -> Float64Array of [t, o, h, l, c] rows, good prices only, oldest first.
+    function dcxDecode(text) {
+      let j = null; try { j = JSON.parse(text); } catch (e) { return new Float64Array(0); }
+      const rows = (j && Array.isArray(j.s) ? j.s : []).filter(r => Array.isArray(r) && r.length === 5 && r[0] > 0 && r[1] > 0 && r[2] > 0 && r[3] > 0 && r[4] > 0).sort((a, b) => a[0] - b[0]);
+      const d = new Float64Array(rows.length * 5);
+      rows.forEach((r, i) => { for (let x = 0; x < 5; x++) d[i * 5 + x] = +r[x]; });
+      return d;
+    }
+    // The branch's entry for a Delta-style symbol (BTCUSD -> BTC), or null.
+    function dcxCoin(sym) {
+      if (!dcxMeta) return null;
+      const b = String(sym || "").toUpperCase().replace(/USDT?$/, "");
+      const c = dcxMeta.coins[b];
+      return c && c.last > 0 ? Object.assign({ base: b }, c) : null;
+    }
+    // "dcx" when this alert's candles come from CoinDCX, "" for Delta (and NSE). An alert from before
+    // the coin's first CoinDCX day (HYPE was listed there in Oct 2025) stays on Delta.
+    function sigCandleSrc(sig) {
+      if (isNseSig(sig)) return "";
+      const c = dcxCoin(tgtSym(sig.symbol)), t = tgtAlertMs(sig);
+      return c && isFinite(t) && t >= (c.first + 86400) * 1000 ? "dcx" : "";
+    }
+    // Pure: 15m rows (packed) -> candles of m minutes on UTC boundaries, closed by `until` (s) only.
+    function dcxBuild(d, m, until) {
+      const out = [], size = m * 60;
+      for (let i = 0; i < d.length; i += 5) {
+        const b = Math.floor(d[i] / size) * size, last = out[out.length - 1];
+        if (last && last.time === b) { last.high = Math.max(last.high, d[i + 2]); last.low = Math.min(last.low, d[i + 3]); last.close = d[i + 4]; }
+        else out.push({ time: b, open: d[i + 1], high: d[i + 2], low: d[i + 3], close: d[i + 4] });
+      }
+      return out.filter(k => k.time + size <= until);
+    }
+    // Candles of sym / res from start to end (s, both included), like Delta's answer (oldest first);
+    // null when CoinDCX can't serve them (coin not on the branch, 1m / 5m): read Delta then.
+    async function dcxRows(sym, res, start, end) {
+      if (!syncReady()) return null;
+      await dcxTree();
+      const c = dcxCoin(sym), m = { "15m": 15, "1h": 60, "4h": 240, "1d": 1440 }[res];
+      if (!c || !m) return null;
+      // Like Delta: the candle start falls in counts too (paged reads from an unaligned start lost one a page).
+      const from = Math.floor(start / (m * 60)) * m * 60;
+      const pick = d => { const out = []; for (let i = 0; i < d.length; i += 5) if (d[i] >= from && d[i] <= end) out.push({ time: d[i], open: d[i + 1], high: d[i + 2], low: d[i + 3], close: d[i + 4] }); return out; };
+      if (m === 1440) { const d = await dcxFile(c.base + ".1d.json"); return d ? pick(d) : []; }
+      // The months the window touches (from the bucket start, so a 4h candle gets all its 15m).
+      const months = [];
+      for (let t = Date.UTC(new Date(from * 1000).getUTCFullYear(), new Date(from * 1000).getUTCMonth(), 1) / 1000; t <= end; t = Date.UTC(new Date(t * 1000).getUTCFullYear(), new Date(t * 1000).getUTCMonth() + 1, 1) / 1000)
+        months.push(c.base + ".15m." + new Date(t * 1000).toISOString().slice(0, 7) + ".json");
+      const ds = await Promise.all(months.map(dcxFile));
+      let n = 0; ds.forEach(d => { if (d) n += d.length; });
+      const all = new Float64Array(n); let at = 0;
+      ds.forEach(d => { if (d) { all.set(d, at); at += d.length; } });
+      if (m === 15) return pick(all);
+      const win = []; for (let i = 0; i < all.length; i += 5) if (all[i] >= from && all[i] <= end + m * 60) for (let x = 0; x < 5; x++) win.push(all[i + x]);
+      return dcxBuild(win, m, c.last + 900).filter(k => k.time >= from && k.time <= end);
+    }
+    // Delta's candle answer ({ success, result }) for sym / res, from the CoinDCX branch when it has them.
+    async function candleJson(sym, res, start, end) {
+      const rows = await dcxRows(sym, res, start, end).catch(() => null);
+      if (rows) return { success: true, result: rows, src: "dcx" };
+      const r = await fetch(DELTA_BASE + "/v2/history/candles?resolution=" + res + "&symbol=" + encodeURIComponent(sym) + "&start=" + start + "&end=" + end);
+      return r.json();
+    }
+    // Where the BTC filters' candles come from now ("dcx" / ""); null while not known yet.
+    function mktSrc() { return dcxPending() ? null : (dcxCoin(MKT_SYMBOL) ? "dcx" : ""); }
     // ---- The candles behind every walk (lakky, 2026-11-12: "i told you to recheck backtest
     // result of journal and most of the times its differ") ----
     // Every walk reads Delta's 15m candles, whatever the alert's age. Until v.186 the size
@@ -11553,7 +11685,9 @@
     }
     // rows.hole: a block came back empty after one with candles (Delta answered empty for a
     // stretch it has, a hiccup); a walk read from it is not kept, so it is read again.
-    async function tgtRead(sym, res, from, to) {
+    async function tgtRead(sym, res, from, to, src) {
+      // An alert on CoinDCX candles (sigCandleSrc): those, never Delta's.
+      if (src === "dcx") { const rows = await dcxRows(sym, res, Math.floor(from / 1000), Math.ceil(to / 1000)); if (rows) return rows; }
       const rm = (AI_RES.find(x => x[1] === res) || [])[0];
       if (!rm) return tgtReadRaw(sym, res, from, to);
       const step = TGT_CHUNK * rm * 60000, a = Math.floor(from / 1000), b = Math.ceil(to / 1000), now = Date.now(), ms = [];
@@ -11581,16 +11715,20 @@
       // Block by block: most walks end (SL, target settled, window over) in the first one
       // or two, so only those are read; a walk still going reads the next block and is
       // walked again from the start (the same result as one read of everything).
-      const t0 = tgtAlertMs(sig), end = tgtEnd(sig, hold, Date.now()), sym = tgtSym(sig.symbol);
+      const t0 = tgtAlertMs(sig), end = tgtEnd(sig, hold, Date.now()), sym = tgtSym(sig.symbol), src = sigCandleSrc(sig);
       const from = t0 - TGT_RES * 60000, step = TGT_CHUNK * TGT_RES * 60000;
+      // CoinDCX has holes (FET: none from 30 Jun to 7 Nov 2025): an alert with no candle in the day
+      // before it is a miss (the price there was never seen), not a fill weeks later when candles resume.
+      if (src && t0 < Date.now() - 86400000 && !(await tgtRead(sym, TGT_RES_K, t0 - 86400000, t0, src)).length) return { none: "entry not reached", gap: 1, v: TGT_WALK_V };
       let to = Math.min(end, (Math.floor(from / step) + 1) * step - 1), w = null, hole = false;
       for (;;) {
-        const rows = await tgtRead(sym, TGT_RES_K, from, to);
+        const rows = await tgtRead(sym, TGT_RES_K, from, to, src);
         if (rows.hole) hole = true;
         w = rows.length ? tgtWalk(sig, rows, TGT_RES, hold) : null;
         if (to >= end || (w && (w.sl || w.done || (w.none && !w.wait)))) break;
         to = Math.min(end, to + step);
       }
+      if (!w && src) return { none: "no CoinDCX candles yet", v: TGT_WALK_V };
       if (!w) return Object.assign({ none: "no candles on Delta", v: TGT_WALK_V }, sym !== tgtPlain(sig.symbol) ? { via: sym } : {});
       return Object.assign(w, { v: TGT_WALK_V }, hole ? { hole: 1 } : {});
     }
@@ -11602,6 +11740,9 @@
     async function tgtLoad(pairs) {
       // Offline, every read would fail: wait for the connection (the "online" event redraws).
       if (!tgtReady || navigator.onLine === false) return;
+      if (dcxPending()) { dcxTree().then(() => renderSignalsTable(), () => {}); return; }
+      // A new file list (the hourly job ran): open walks read the new candles.
+      if (syncReady() && Date.now() - dcxIxAt > DCX_TREE_MS) dcxTree();
       const seen = {}, hold = sigHold(), times = tgtWantTimes();
       const todo = pairs.map(pr => pr.signal).filter(g => {
         const k = tgtHoldKey(g, hold), c = tgtCache()[k];
@@ -11662,7 +11803,7 @@
     function tgtPrefetch(items) {
       const step = TGT_CHUNK * TGT_RES * 60000;
       items.forEach(it => {
-        if (isNseSig(it.g)) return;
+        if (isNseSig(it.g) || sigCandleSrc(it.g)) return;
         const from = tgtAlertMs(it.g) - TGT_RES * 60000;
         if (isFinite(from) && from <= Date.now()) tgtChunk(tgtSym(it.g.symbol), TGT_RES_K, Math.floor(from / step), step, Date.now());
       });
@@ -12070,18 +12211,23 @@
     function sigCapWin() { return SIG_CAP_WINS.some(w => w.k === state.ui.sigCapWin) ? state.ui.sigCapWin : "1d"; }
     // One trade per coin (lakky, 2026-12-09): the Auto trade tab's rule - a coin with a trade still open takes no new alert.
     // A trade is open from its alert until its exit (the walk's exit candle, or the scanner's close); an alert with no result
-    // yet (not filled / still loading) keeps its place and blocks nothing. Cap and coin rule run in one pass like the bot's:
+    // yet (not filled / still loading) keeps its place and blocks nothing; one with no stop takes no place at all. Cap and coin rule run in one pass like the bot's:
     // an alert the coin rule skips does not count toward the cap.
     function sigOneOn() { return state.ui.sigOne === true; }
     function sigLimitOn() { return sigCapN() > 0 || sigOneOn(); }
     function sigCapPairs(pairs) {
       const n = sigCapN(), ms = SIG_CAP_WINS.find(w => w.k === sigCapWin()).ms, one = sigOneOn();
       if (!n && !one) return pairs;
-      const order = pairs.map((pr, i) => ({ i, pr, t: tgtAlertMs(pr.signal) })).sort((a, b) => (a.t - b.t) || (a.i - b.i));
+      // Alerts of one minute (most 1D breaks go out at the 05:30 IST close) in key order, so every device keeps the
+      // same N whatever order its alerts were stored in (2026-12-10 audit; until v.259 storage order decided).
+      const kk = pr => String(pr.signal.key || pr.signal.id || "");
+      const order = pairs.map((pr, i) => ({ i, pr, t: tgtAlertMs(pr.signal) })).sort((a, b) => (a.t - b.t) || (kk(a.pr) < kk(b.pr) ? -1 : kk(a.pr) > kk(b.pr) ? 1 : a.i - b.i));
       const kept = [], keep = new Set(), busy = {};
       let from = 0;
       order.forEach(o => {
-        if (!isFinite(o.t)) { keep.add(o.i); return; }
+        // An alert the SL picked finds no stop for (or a stop past the entry) is no order: the bot places nothing, so it
+        // takes no place in the cap (2026-12-10 audit: 449 of 2,214 alerts in lakky's view did, Jan 2025 - now).
+        if (!isFinite(o.t) || o.pr.signal.slNone || badStop(o.pr.signal)) { keep.add(o.i); return; }
         let coin = "", end = o.t;
         if (one) {
           const sig = o.pr.signal, oc = outcomeOf(o.pr);
@@ -12389,7 +12535,9 @@
       const out = [];
       let lists = 0;
       [["CRYPTO_WATCHLIST", false], ["OTHER_WATCHLIST", false], ["XSTOCK_WATCHLIST", true]].forEach(([name, stock]) => {
-        const m = String(text || "").match(new RegExp("^" + name + "\\s*(?::[^=\\n]*)?=\\s*\\[([\\s\\S]*?)^\\]", "m"));
+        // A list closed on its own line ("XSTOCK_WATCHLIST: list[str] = []" since 9 Dec) ends there: the old pattern ran on to
+        // the next line starting "]" and took DELTA_LISTED_SYMBOLS and the Bitunix xStock names in (2026-12-10 audit).
+        const m = String(text || "").match(new RegExp("^" + name + "\\s*(?::[^=\\n]*)?=\\s*\\[([^\\n\\]]*\\]|[\\s\\S]*?^\\])", "m"));
         if (!m) return;
         lists++;
         m[1].split("\n").forEach(line => (line.replace(/#.*$/, "").match(/["']([A-Za-z0-9]+)["']/g) || []).forEach(q => {
@@ -15508,7 +15656,8 @@
       return e;
     }
     // Works out the results at places idx not done yet (or done while a walk was unread). s per alert: 0 not done,
-    // else 1 + 2 (has a result) + 4 (a tiny stop, left out with Skip tiny stops on) + 8 (a walk or SL candles unread).
+    // else 1 + 2 (has a result) + 4 (a tiny stop, left out with Skip tiny stops on) + 8 (a walk or SL candles unread)
+    // + 16 (no order: no stop, or a stop past the entry).
     // The same steps as bsEval on the same alert: its SL copy, then its early-entry copy, then outcomeOf.
     function bsFill(c, ctx, e, idx) {
       const u = bsUni(ctx, c.sigLvl), todo = [];
@@ -15521,8 +15670,10 @@
           const i = todo[j], g = pr.signal;
           // the trade's exit (One trade per coin): NaN = no result, -Infinity = ends at the alert (sigCapPairs' rule)
           const xOf = o => { if (!o) return NaN; const tm = demoTimesOf(o, g); return isFinite(tm.xt) ? tm.xt : -Infinity; };
-          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4; return; } }
-          let s = 1;
+          // 16: no order (no stop this way, or a stop past the entry) - takes no Max trades / coin place (sigCapPairs).
+          const no = g.slNone || badStop(g) ? 16 : 0;
+          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4 | no; return; } }
+          let s = 1 | no;
           if (on) {
             if (g.slWait) { need.push({ t: "slc", g: g.slFrom }); s |= 8; }
             else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr)) && !tgtPath(g, hold)) { need.push({ t: "walk", g, hold }); s |= 8; }
@@ -15559,15 +15710,16 @@
     // Max trades + One trade per coin on the places f, for one set of rules: the same steps as sigCapPairs (alert
     // order, a coin is busy until its trade's exit, a skipped alert takes no Max trades slot).
     function bsLimit(c, u, e, f) {
-      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); }
+      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); u.kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || "")); }
       const n = Number.isInteger(c.sigCap) && c.sigCap >= 1 && c.sigCap <= 10 ? c.sigCap : 0;
       const ms = (SIG_CAP_WINS.find(w => w.k === c.sigCapWin) || SIG_CAP_WINS.find(w => w.k === "1d")).ms;
-      const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.j[a] - u.j[b]));   // ties: the tab's order
+      // ties: key order, then the tab's order (as sigCapPairs)
+      const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.kk[a] < u.kk[b] ? -1 : u.kk[a] > u.kk[b] ? 1 : u.j[a] - u.j[b]));
       const keep = new Set(), kept = [], busy = {};
       let from = 0;
       for (const i of order) {
         const t = u.tms[i];
-        if (!isFinite(t)) { keep.add(i); continue; }
+        if (!isFinite(t) || e.s[i] & 16) { keep.add(i); continue; }
         const x = e.x[i], coin = x === x ? u.coin[i] : "";
         if (coin && busy[coin] > t) continue;
         if (n) { while (from < kept.length && kept[from] <= t - ms) from++; if (kept.length - from >= n) continue; kept.push(t); }
@@ -16953,38 +17105,69 @@
       return "BTC closed " + Math.abs(t.dist).toFixed(2) + " ATR " + side + " its 20-day EMA on " + fmtDay(t.asOf) + ", EMA " + ema
         + (t.bias === "side" ? (Math.abs(t.dist) < MKT_BAND_ATR ? " (inside " + MKT_BAND_ATR + " ATR)" : " (price and EMA disagree)") : "");
     }
-    const MKT_4H_DAYS = 300, MKT_4H_KEEP_DAYS = 420; // 1,800 4h candles a call; older ones kept up to ~14 months
-    const MKT_LOOKBACK_DAYS = 400; // covers just over a year, enough for "All" and any custom range so far
+    const MKT_4H_DAYS = 300; // 1,800 4h candles a call
+    // How far back BTC's candles are read (daily, 4h, 15m): at least 400 days, and back to 60 days before the oldest
+    // crypto alert this device holds (lakky, 2026-12-10 audit: with the 1 Jan 2025 history loaded, alerts older than
+    // 400 days had no BTC move and no BTC day - left out under every BTC filter - and those older than ~14 months
+    // fell back from the 4h trend to the day's). The 60 days are the trend's 40-candle warm-up. Never before 1 Nov 2024.
+    const MKT_MIN_DAYS = 400, MKT_FLOOR_S = Date.UTC(2024, 10, 1) / 1000;
+    let mktOldMemo = { list: null, n: -1, d: "" };
+    function mktOldestDay() {
+      const list = (state && state.signals) || [];
+      if (mktOldMemo.list !== list || mktOldMemo.n !== list.length) {
+        let d = "";
+        list.forEach(g => { if (g.date && !isNseSig(g) && (!d || g.date < d)) d = g.date; });
+        mktOldMemo = { list, n: list.length, d };
+      }
+      return mktOldMemo.d;
+    }
+    // Days of BTC history wanted, from now.
+    function mktLookbackDays() {
+      const now = Date.now() / 1000, d = mktOldestDay();
+      const want = d && DATE_RE.test(d) ? Math.max(MKT_FLOOR_S, Date.parse(d + "T00:00:00Z") / 1000 - 60 * 86400) : now;
+      return Math.max(MKT_MIN_DAYS, Math.ceil((now - want) / 86400));
+    }
     let mktLoading = false, mktLoadErr = "", mktFailedAt = 0;
     function mktNeedsFetch() {
       // After a failure, wait a minute before trying again on its own, or a dead
       // connection would refetch on every re-render. The Retry button skips the wait.
       if (mktFailedAt && Date.now() - mktFailedAt < 60000) return false;
-      const c = mktCache();
+      const c = mktCache(), src = mktSrc();
+      // The candles' source changed (CoinDCX branch found, or gone): all read again from it.
+      if (src !== null && (c.src || "") !== src) return true;
       // Today's candle is still forming, so refresh every half hour; older days never change.
-      return !Object.keys(c.byDate).length || Date.now() - (c.fetchedAt || 0) > 30 * 60000;
+      if (!Object.keys(c.byDate).length || Date.now() - (c.fetchedAt || 0) > 30 * 60000) return true;
+      // Older alerts came in (the 2025 history): read back to them now, not in half an hour (once per lookback asked).
+      return mktLookbackDays() > (c.lookback || MKT_MIN_DAYS) + 2;
     }
     // One call for the whole lookback window; a day already cached with today's date
     // is refetched anyway since it's still forming, everything older is kept.
     function mktFetch() {
       if (mktLoading) return Promise.resolve();
       mktLoading = true; mktLoadErr = "";
+      return dcxTree().catch(() => null).then(mktFetchNow);
+    }
+    // BTC's candles from CoinDCX when the sync repo's branch has them (candleJson), else Delta.
+    function mktFetchNow() {
+      const src = mktSrc() || "", cs = mktCache();
+      if ((cs.src || "") !== src) { cs.byDate = {}; cs.h4 = {}; cs.src = src; cs.fetchedAt = 0; }
       const end = Math.floor(Date.now() / 1000);
-      const start = end - MKT_LOOKBACK_DAYS * 86400;
-      // BTC 4h candles for the 4h trend (v.224): the last MKT_4H_DAYS, one call (Delta serves up to 2,000 a call).
-      const h4 = fetch(DELTA_BASE + "/v2/history/candles?resolution=4h&symbol=" + MKT_SYMBOL + "&start=" + (end - MKT_4H_DAYS * 86400) + "&end=" + end)
-        .then(res => res.json())
+      const days = mktLookbackDays(), start = end - days * 86400;
+      // BTC 4h candles for the 4h trend (v.224): the whole lookback, MKT_4H_DAYS a call (Delta serves up to 2,000 a
+      // call); the last call only once the older ones are on the device.
+      const c0 = mktCache(), have = Object.keys(c0.h4 || {}).map(Number).sort((a, b) => a - b);
+      const h4From = have.length && have[0] <= start + 4 * 3600 ? Math.max(start, have[have.length - 1] - 4 * 3600) : start;
+      const h4Page = from => from > end ? Promise.resolve() : candleJson(MKT_SYMBOL, "4h", from, Math.min(end, from + MKT_4H_DAYS * 86400))
         .then(j => {
           if (!j || j.success !== true || !Array.isArray(j.result)) return;
           const c = mktCache(), m = Object.assign({}, c.h4 || {});
           j.result.forEach(k => { m[k.time] = [+k.open, +k.high, +k.low, +k.close]; });
-          const keep = end - MKT_4H_KEEP_DAYS * 86400;
-          Object.keys(m).forEach(t => { if (+t < keep) delete m[t]; });
+          Object.keys(m).forEach(t => { if (+t < start) delete m[t]; });
           c.h4 = m;
-        })
-        .catch(() => {});
-      return fetch(DELTA_BASE + "/v2/history/candles?resolution=1d&symbol=" + MKT_SYMBOL + "&start=" + start + "&end=" + end)
-        .then(res => res.json())
+          return h4Page(from + MKT_4H_DAYS * 86400 + 4 * 3600);
+        });
+      const h4 = h4Page(h4From).catch(() => {});
+      return candleJson(MKT_SYMBOL, "1d", start, end)
         .then(j => h4.then(() => j))
         .then(j => {
           if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response");
@@ -16994,7 +17177,7 @@
             const pct = k.open > 0 ? (k.close - k.open) / k.open * 100 : 0;
             c.byDate[d] = { o: k.open, c: k.close, h: k.high, l: k.low, pct: +pct.toFixed(2) };
           });
-          c.fetchedAt = Date.now();
+          c.fetchedAt = Date.now(); c.lookback = days;
           // An empty answer waits a minute too: with no day kept, every redraw asked again (~70 a second).
           mktFailedAt = j.result.length ? 0 : Date.now();
           save();
@@ -17189,24 +17372,29 @@
     }
     function mvNeedsFetch() {
       if (mvLoading || (mvFailedAt && Date.now() - mvFailedAt < 60000)) return false;
-      const c = mvCache();
-      return !c.c.length || Date.now() - (c.fetchedAt || 0) > 15 * 60000;
+      const c = mvCache(), src = mktSrc();
+      if (src !== null && (c.src || "") !== src) return true;
+      return !c.c.length || Date.now() - (c.fetchedAt || 0) > 15 * 60000 || mktLookbackDays() > (c.lookback || MKT_MIN_DAYS) + 2;
     }
     // From the last candle kept (it may have been forming) to now, a page of 1800 candles at a time;
     // the first time, as far back as the daily candles go. Each page is kept as it lands.
     function mvFetch() {
       if (mvLoading) return Promise.resolve();
       mvLoading = true; mvErr = "";
-      const c = mvCache(), now = Math.floor(Date.now() / 1000);
-      const first = Math.floor((now - MKT_LOOKBACK_DAYS * 86400) / MV_STEP) * MV_STEP;
+      return dcxTree().catch(() => null).then(mvFetchNow);
+    }
+    function mvFetchNow() {
+      const c = mvCache(), src = mktSrc() || "";
+      if ((c.src || "") !== src) { c.c = []; c.t0 = 0; c.src = src; }
+      const now = Math.floor(Date.now() / 1000);
+      const first = Math.floor((now - mktLookbackDays() * 86400) / MV_STEP) * MV_STEP;
       if (!c.c.length || c.t0 > first + 86400) { c.t0 = first; c.c = []; }
       else if (c.t0 < first) { c.c = c.c.slice((first - c.t0) / MV_STEP); c.t0 = first; }
       let from = c.t0 + Math.max(0, c.c.length - 1) * MV_STEP;
       const page = () => {
         if (from > now) return Promise.resolve();
         const to = Math.min(now, from + MV_PAGE * MV_STEP);
-        return fetch(DELTA_BASE + "/v2/history/candles?resolution=15m&symbol=" + MKT_SYMBOL + "&start=" + from + "&end=" + to)
-          .then(res => res.json())
+        return candleJson(MKT_SYMBOL, "15m", from, to)
           .then(j => {
             if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response");
             j.result.forEach(k => {
@@ -17219,7 +17407,7 @@
           });
       };
       return page()
-        .then(() => { c.fetchedAt = Date.now(); mvFailedAt = 0; try { localStorage.setItem(MV_KEY, JSON.stringify(c)); } catch (e) {} })
+        .then(() => { c.fetchedAt = Date.now(); c.lookback = mktLookbackDays(); mvFailedAt = 0; try { localStorage.setItem(MV_KEY, JSON.stringify(c)); } catch (e) {} })
         .catch(e => { mvFailedAt = Date.now(); mvErr = "Could not load BTC 15m prices (" + (e.message || e) + ")."; })
         .finally(() => { mvLoading = false; });
     }
@@ -17511,15 +17699,20 @@
     }
     function mktHrNeedsFetch() {
       if (mktHrLoading || (mktHrFailedAt && Date.now() - mktHrFailedAt < 60000)) return false;
-      const c = mktHrCache();
+      const c = mktHrCache(), src = mktSrc();
+      if (src !== null && (c.src || "") !== src) return true;
       return !Object.keys(c.bars).length || Date.now() - (c.fetchedAt || 0) > 30 * 60000;
     }
     function mktHrFetch() {
       if (mktHrLoading) return Promise.resolve();
       mktHrLoading = true; mktHrErr = "";
+      return dcxTree().catch(() => null).then(mktHrFetchNow);
+    }
+    function mktHrFetchNow() {
+      const src = mktSrc() || "", c0 = mktHrCache();
+      if ((c0.src || "") !== src) { c0.bars = {}; c0.src = src; }
       const end = Math.floor(Date.now() / 1000), start = end - MKT_HR_DAYS * 86400;
-      return fetch(DELTA_BASE + "/v2/history/candles?resolution=1h&symbol=" + MKT_SYMBOL + "&start=" + start + "&end=" + end)
-        .then(res => res.json())
+      return candleJson(MKT_SYMBOL, "1h", start, end)
         .then(j => {
           if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response");
           const c = mktHrCache(), cutoff = start;
@@ -21952,6 +22145,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.290', pr: 0, title: 'Period counts right: All and 12 Months', pts: ['BTC day, 4h trend and BTC move now cover all alerts loaded (back to Jan 2025): before, alerts older than ~13 months had no BTC data and every BTC filter dropped them, so All showed about the same as 12 Months', 'Signals backtest on CoinDCX candles (hourly sync job), Delta only where CoinDCX has none', 'Max trades / One trade per coin price every alert first, so results no longer depend on load order'] },
       { v: '2026-12-12.289', pr: 199, title: 'Analysis shows your return on capital', pts: ['The Trades checked card at the top of Analysis is now Return: net P&L as a % of your capital (balance at the start of the period + money put in)', 'Below it, the ₹ / $ net and the capital it was measured on, following the ₹ / $ switch'] },
       { v: '2026-12-12.288', pr: 198, title: 'Auto trade strategies the same on every device', pts: ['Strategies added or removed and saved on one device now show on the iPad and iPhone too: a Save made later on another device replaces this device\'s older unsaved changes', 'The Auto trade tab reads the saved bot settings when opened and at start, and redraws when they change (it waited up to 10 minutes and did not redraw)'] },
       { v: '2026-12-12.286', pr: 196, title: 'Clear headings: what sits under what', pts: ['A folded section\'s contents now hang under its title on a left line, and the tables inside it get smaller headings with a dot, so they no longer look like new sections (Backtest report: Outcomes, thin stops, stop width, time of day)', 'Group titles (Exits and setups compared, More detail) are a small label with a line, over the sections they lead', 'If you skip thin stops leaves out rows that cut nothing and names them'] },

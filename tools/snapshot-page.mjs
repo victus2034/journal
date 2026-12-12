@@ -15,7 +15,7 @@ import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const gz = f => zlib.gunzipSync(fs.readFileSync(f)).toString('utf8');
 
-export async function openSnapshot({ data, nse, config }) {
+export async function openSnapshot({ data, nse, config, from, dcx }) {
   const meta = JSON.parse(fs.readFileSync(path.join(data, 'meta.json'), 'utf8'));
   const stateFiles = {};
   fs.readdirSync(path.join(data, 'state')).forEach(f => { stateFiles[f.replace(/\.gz$/, '')] = gz(path.join(data, 'state', f)); });
@@ -28,6 +28,28 @@ export async function openSnapshot({ data, nse, config }) {
     const text = fs.readFileSync(path.join(nse, f), 'utf8');
     nseBlobs[crypto.createHash('sha1').update(text).digest('hex')] = { path: f, text };
   });
+  // dcx: also the sync repo's dcx-candles branch (tools/dcx-candles.mjs's files), built from the
+  // snapshot's own 15m / 1d candles, so the page reads its crypto candles there instead of Delta.
+  const dcxBlobs = {};
+  if (dcx) {
+    const add = (p, o) => { const text = JSON.stringify(o); dcxBlobs[crypto.createHash('sha1').update(text).digest('hex')] = { path: p, text }; };
+    const coins = {};
+    Object.keys(candles).forEach(k => {
+      const [sym, res] = k.split('_'), b = sym.replace(/USD$/, '');
+      if (res === '15m') {
+        const rows = candles[k].filter(r => r[0] + 900 <= meta.end).map(r => r.slice(0, 5)), months = {};
+        if (!rows.length) return;
+        rows.forEach(r => { const m = new Date(r[0] * 1000).toISOString().slice(0, 7); (months[m] = months[m] || []).push(r); });
+        Object.keys(months).forEach(m => add(b + '.15m.' + m + '.json', { v: 1, sym: b, res: '15m', s: months[m] }));
+        coins[b] = Object.assign(coins[b] || {}, { pair: 'B-' + b + '_USDT', first: rows[0][0], last: rows[rows.length - 1][0] });
+      }
+      if (res === '1d') {
+        const rows = candles[k].filter(r => r[0] + 86400 <= meta.end).map(r => r.slice(0, 5));
+        if (rows.length) add(b + '.1d.json', { v: 1, sym: b, res: '1d', s: rows });
+      }
+    });
+    add('index.json', { v: 1, builtAt: new Date(meta.end * 1000).toISOString(), coins });
+  }
   const server = http.createServer((req, res) => {
     const file = path.join(ROOT, req.url.split('?')[0] === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0]));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
@@ -48,8 +70,12 @@ export async function openSnapshot({ data, nse, config }) {
     }
     if (u.includes('/victus-indicator-strategy/main/config.py')) return configPy ? r.fulfill({ status: 200, contentType: 'text/plain', body: configPy }) : r.fulfill({ status: 404, body: '' });
     if (u.startsWith('https://api.github.com/repos/victus/sync/git/trees/nse-candles')) { reads++; return json(r, JSON.stringify({ tree: Object.keys(nseBlobs).map(sha => ({ path: nseBlobs[sha].path, type: 'blob', sha })) })); }
+    if (u.startsWith('https://api.github.com/repos/victus/sync/git/trees/dcx-candles')) {
+      reads++;
+      return dcx ? json(r, JSON.stringify({ tree: Object.keys(dcxBlobs).map(sha => ({ path: dcxBlobs[sha].path, type: 'blob', sha })) })) : r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' });
+    }
     if (u.startsWith('https://api.github.com/repos/victus/sync/git/blobs/')) {
-      const b = nseBlobs[u.split('/').pop()];
+      const b = nseBlobs[u.split('/').pop()] || dcxBlobs[u.split('/').pop()];
       reads++;
       return r.fulfill({ status: b ? 200 : 404, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/plain' }, body: b ? b.text : '{}' });
     }
@@ -77,6 +103,15 @@ export async function openSnapshot({ data, nse, config }) {
     state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
     await autoRefreshAlerts(true); switchTab('signals');
   });
+  // from (YYYY-MM-DD, before 1 Jun 2026): also the 1 Jan 2025 history, as Load scanner alerts with that range does.
+  if (from) await page.evaluate(async from => {
+    const keys = ['fin', 'pen', 'ft', 'ftr', 'flv', 'zr4h', 'zrHtf', 'zrHtfRes', 'zrMeta', 'ftrRec', 'ftrRes', 'ftrMeta', 'ftr25Rec', 'ftr25Res', 'c4'];
+    const name = { fin: 'finalized', pen: 'pending', ft: 'fibtl', ftr: 'fibtlRes', flv: 'fibLv', c4: 'cryptoLive4h' };
+    const got = {};
+    await Promise.all(keys.map(async k => { try { const r = await fetch(SCANNER_BASE + SCANNER_FILES[name[k] || k]); got[k] = r.ok ? await r.text() : ''; } catch (e) { got[k] = ''; } }));
+    const plan = buildScannerPlan(got, from, r => !/^NSE$/i.test(r.market), true, false);
+    applyScannerPlan(plan); save(); renderAll();
+  }, from);
   const busy = () => page.evaluate(() => tgtBusy || slcBusy || tgtQ.length > 0 || slcQ.length > 0 || (typeof nseBusy !== 'undefined' && nseBusy) || mktLoading || mvLoading || demoLiveBusy);
   // Until the tab's own reads settle and a redraw asks for nothing more.
   const settle = async () => {
