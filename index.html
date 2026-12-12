@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-11.283">
+  <meta name="app-version" content="2026-12-12.284">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18141,6 +18141,12 @@
         eq += x.usd; pk = Math.max(pk, eq); dd = Math.max(dd, pk - eq);
         if (x.usd < 0) { cur += x.usd; curN++; if (cur < worstRun) worstRun = cur; if (curN > worstRunN) worstRunN = curN; } else { cur = 0; curN = 0; }
       });
+      // Longest time under the last high (days from the high to the trade that got back to it; still under = up to the last trade).
+      let uwPk = 0, uwT = done[0].t0, uwLong = 0, uwNow = 0; eq = 0;
+      let under = false;
+      done.forEach(x => { eq += x.usd; if (eq >= uwPk - 1e-9) { if (under) uwLong = Math.max(uwLong, x.t1 - uwT); under = false; uwPk = eq; uwT = x.t1; } else under = true; });
+      if (eq < uwPk - 1e-9) { uwNow = done[done.length - 1].t1 - uwT; uwLong = Math.max(uwLong, uwNow); }
+      out.underDays = uwLong / 864e5; out.underNowDays = uwNow / 864e5;
       const bucket = keyOf => { const m = {}; done.forEach(x => { const k = keyOf(x.t1); m[k] = (m[k] || 0) + x.usd; }); return Object.keys(m).map(k => ({ k, v: m[k] })).sort((a, b) => a.v - b.v); };
       const wk = bucket(t => { const di = Math.floor(t / 864e5); return new Date((di - ((di + 3) % 7)) * 864e5).toISOString().slice(0, 10); }), mo = bucket(t => new Date(t).toISOString().slice(0, 7));
       Object.assign(out, { total, days: Math.round((done[done.length - 1].t1 - done[0].t0) / 864e5), months, avgMonth: total / months, perMonth: done.length / months, dd, worstRun, worstRunN, worstWeek: wk[0], bestWeek: wk[wk.length - 1], worstMonth: mo[0], bestMonth: mo[mo.length - 1], weeks: wk.length, monthsN: mo.length, wins: usd.filter(v => v > 0).length });
@@ -18159,6 +18165,7 @@
       }
       const pc = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
       out.proj = [1, 3, 6].map(h => ({ h, bad: pc(fin[h], 0.2), avg: pc(fin[h], 0.5), good: pc(fin[h], 0.8) }));
+      out.fin = fin; out.dds = dds; out.mo = mo; out.wk = wk;
       out.ddBad = pc(dds, 0.95); out.ddRef = Math.max(dd, out.ddBad); out.killUsd = killUsd; out.killHist = killUsd > 0 && dd >= killUsd - 1e-9; out.killProb = killUsd ? kills / BOT_ACCT_RUNS : null;
       out.strat = BOT_STRATS.map(s => {
         const mine = done.filter(x => x.s === s.s); let e = 0, p = 0, d = 0;
@@ -18185,7 +18192,33 @@
       const tp = out.plans.find(x => x.k === "target"), lp = out.plans.find(x => x.k === "limit");
       out.rec = tp && !tp.over ? tp : lp || tp || null;
       if (tp && u.mode === "pct" && u.dd > 0) tp.capNeed = tp.dip / (u.dd / 100);
+      if (tp) out.goal = botAcctGoal(out, trades, c, u, tp, done);
       return out;
+    }
+    // Monthly income goal: everything at the risk that earns the target a month on average (plan "Your target").
+    // Money scales with the risk, so a loss takes |loss| / target months to earn back at the average pace.
+    function botAcctGoal(a, trades, c, u, tp, done) {
+      const f = tp.f, T = a.avgMonth * f, ddPct = u.dd > 0 ? u.dd : 20, perTrade = a.total / a.n * f;
+      const ps = done.map(x => x.p).sort((x, y) => x - y), stop = ps.length ? ps[Math.floor(ps.length / 2)] : 0;
+      const mg = botAcctMargin(trades, c, f, c.maxLev).peak, capDip = tp.dip / (ddPct / 100), capMargin = mg / BOT_ACCT_FIT, cap = Math.max(capDip, capMargin);
+      const back = loss => { const m = T > 0 ? Math.abs(loss) / T : Infinity; return { loss, m, days: m * 30.44, trades: perTrade > 0 ? Math.ceil(Math.abs(loss) / perTrade) : Infinity, pct: cap > 0 ? Math.abs(loss) / cap * 100 : 0 }; };
+      const share = (arr, ok) => arr.length ? arr.filter(ok).length / arr.length : 0, base = a.avgMonth;
+      const g = {
+        target: T, risk: tp.risk, f, stop, size: stop > 0 ? tp.risk / (stop / 100) : 0, perTrade, perMonth: a.perMonth, win: a.wins / a.n * 100,
+        capDip, capMargin, cap, ddPct, yr: T * 12, retPct: cap > 0 ? T / cap * 100 : 0, margin: mg,
+        rows: [
+          { k: 'week', label: 'Worst week', when: a.worstWeek.k, ...back(a.worstWeek.v * f) },
+          a.monthsN > 1 ? { k: 'month', label: 'Worst month', when: a.worstMonth.k, ...back(a.worstMonth.v * f) } : null,
+          { k: 'run', label: 'Worst losing run', when: a.worstRunN + ' losses in a row', ...back(a.worstRun * f) },
+          { k: 'dd', label: 'Max drawdown', when: 'past, from the best point', ...back(-a.dd * f) },
+          { k: 'bad', label: 'Bad-case dip', when: '1 in 20 runs of 6 months', ...back(-a.ddBad * f) }
+        ].filter(Boolean),
+        hit1: share(a.fin[1], v => v >= base - 1e-9), hit3: share(a.fin[3], v => v >= base * 3 - 1e-9), loss1: share(a.fin[1], v => v < 0), loss3: share(a.fin[3], v => v < 0),
+        moHit: a.mo.filter(m => m.v * f >= T - 1e-9).length, moLoss: a.mo.filter(m => m.v < 0).length, moN: a.mo.length,
+        wkLoss: a.wk.filter(w => w.v < 0).length, wkN: a.wk.length,
+        underDays: a.underDays, underNowDays: a.underNowDays
+      };
+      return g;
     }
     // The settings a plan would put in the draft: base risk, each strategy's own risk x the same step, and a leverage cap when the margin does not fit.
     function botAcctDraft(pl, c) {
@@ -18288,6 +18321,7 @@
         h += '<p class="text-[10.5px] text-slate-400 mt-1.5">Use = a draft in Settings → Auto trade (risk, each strategy\'s own risk in the same step, and a leverage cap only when the margin does not fit). Nothing goes to the live bot until you press Save to bot there. ↑ = higher than now.</p>';
       }
       h += '</div>';
+      if (a.goal) h += botAcctGoalHtml(a.goal, u, M, Sg);
       // Margin now, kill switch
       const mg = a.margin, lines = [];
       lines.push('<li id="botAcctMargin">Margin with the settings now: at most ≈ <b>' + M(mg.peak) + '</b> with ' + mg.most + ' trades open at once' + (u.cap > 0 ? ', <span class="' + (mg.peak <= u.cap ? 'text-emerald-400' : 'text-rose-400') + '">' + (mg.peak <= u.cap ? 'fits' : 'does not fit') + '</span> your ' + M(u.cap) : ' (type a capital to compare)') + '.</li>');
@@ -18304,6 +18338,38 @@
         + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Profit per dip: how much it earned for each unit of its worst drop. A strategy with a big share of the dip but a small share of the profit is the one to give less risk (Settings → Auto trade).</p>';
       h += botSweepHtml(c, o, range, a, S);
       return h + '</details>';
+    }
+    function botAcctTime(days) {
+      if (!isFinite(days)) return 'never at this pace';
+      if (days < 1) return 'under a day';
+      return days < 45 ? '~' + Math.round(days) + ' days' : '~' + (days / 30.44).toFixed(1) + ' months';
+    }
+    function botAcctGoalHtml(g, u, M, Sg) {
+      const pct = x => (x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0) + '%', chance = x => '<b class="' + (x >= 0.6 ? 'text-emerald-400' : x >= 0.4 ? 'text-amber-300' : 'text-rose-400') + '">' + pct(x) + '</b>';
+      const card = (k, l, v, sub, col) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botgoal="' + k + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400">' + sub + '</div>' : '') + '</div></div>';
+      let h = '<div id="botAcctGoal" class="mt-3 border border-emerald-500/30 bg-emerald-500/5 rounded-lg p-2.5 text-[11.5px] leading-relaxed text-slate-200">';
+      h += '<div class="text-white font-semibold">Monthly income goal <span class="text-[10.5px] text-slate-400 font-normal">' + M(g.target) + ' a month on average · ' + M(g.yr) + ' a year</span></div>';
+      h += '<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 statrow mt-1.5">'
+        + card('cap', 'Capital needed', M(g.cap), g.capDip >= g.capMargin ? 'keeps the bad-case dip inside ' + g.ddPct + '%' : 'for the margin (dip rule: ' + M(g.capDip) + ')')
+        + card('risk', 'Risk a trade (SL)', M(g.risk), 'the loss when a stop hits')
+        + card('stop', 'Typical stop', g.stop > 0 ? g.stop.toFixed(2) + '%' : '—', g.size > 0 ? 'position ≈ ' + M(g.size) + ' at that stop' : '')
+        + card('ret', 'Return a month', g.retPct.toFixed(1) + '%', 'of the capital needed', 'text-emerald-400')
+        + card('pace', 'Per trade', Sg(g.perTrade), g.perMonth.toFixed(0) + ' trades a month · ' + g.win.toFixed(0) + '% win', g.perTrade >= 0 ? 'text-emerald-400' : 'text-rose-400')
+        + card('margin', 'Margin at peak', M(g.margin), 'most held at once')
+        + '</section>';
+      h += '<div class="text-slate-300 font-semibold mt-2 mb-1">If a bad stretch hits <span class="text-[10.5px] text-slate-500 font-normal">at this risk; time to earn it back at ' + M(g.target) + ' a month</span></div>';
+      h += '<div class="overflow-x-auto"><table id="botAcctGoalBad" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">What</th><th class="text-right pr-2">Money lost</th><th class="text-right pr-2">Of capital</th><th class="text-right pr-2">Time to earn back</th><th class="text-right pr-2">Trades to earn back</th><th class="text-right">When / how</th></tr></thead><tbody>'
+        + g.rows.map(r => '<tr class="border-t border-emerald-500/20" data-botgoalrow="' + r.k + '"><td class="py-0.5 pr-2 text-white">' + r.label + '</td><td class="text-right pr-2 ' + (r.loss < 0 ? 'text-rose-400' : 'text-emerald-400') + '">' + Sg(r.loss) + '</td><td class="text-right pr-2">' + (r.loss < 0 ? r.pct.toFixed(1) + '%' : '—') + '</td><td class="text-right pr-2">' + (r.loss < 0 ? botAcctTime(r.days) : '—') + '</td><td class="text-right pr-2">' + (r.loss < 0 && isFinite(r.trades) ? r.trades : '—') + '</td><td class="text-right text-slate-400">' + esc(r.when) + '</td></tr>').join('')
+        + '</tbody></table></div>';
+      const lines = [
+        'Chance a month makes the goal: ' + chance(g.hit1) + ' · 3 months make 3× the goal (' + M(g.target * 3) + '): ' + chance(g.hit3) + '.',
+        'Chance a month ends in a loss: <b>' + pct(g.loss1) + '</b> · 3 months in a loss: <b>' + pct(g.loss3) + '</b>.',
+        'In the past: ' + g.moHit + ' of ' + g.moN + ' months reached the goal, ' + g.moLoss + ' lost money; ' + g.wkLoss + ' of ' + g.wkN + ' weeks lost money.',
+        'Longest time under the last high: <b>' + botAcctTime(g.underDays) + '</b>' + (g.underNowDays > 0 ? ' · under it now for ' + botAcctTime(g.underNowDays) : ' · at a new high now') + '.'
+      ];
+      h += '<ul id="botAcctGoalOdds" class="list-disc pl-4 space-y-0.5 mt-2">' + lines.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+      h += '<p class="text-[10px] text-slate-400 mt-1.5">From the trades in the Period above at this risk (chances from ' + BOT_ACCT_RUNS + ' random draws, no compounding). Capital needed = the larger of the dip rule (Worst dip I accept' + (u.mode === 'amt' ? ', ' + g.ddPct + '% here' : '') + ') and the margin with ' + Math.round((1 - BOT_ACCT_FIT) * 100) + '% spare. Use "Your target" above to put this risk in the draft.</p>';
+      return h + '</div>';
     }
     let botLast = null;
     // Dashboard desk (v.262, B Pro): what happened lately at a glance. Daily P&L of the last 7 days that had
@@ -21814,6 +21880,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.284', pr: 193, title: 'Monthly income goal planner', pts: ['Auto trade → Account manager: type Want a month and see the capital needed, risk a trade (SL), typical stop and position, return a month', 'If a bad stretch hits: worst week, month, losing run, drawdown and bad-case dip in money, % of capital and time / trades to earn it back', 'Chance a month (or 3) makes the goal or loses, past months that hit it, longest time under the last high'] },
       { v: '2026-12-11.283', pr: 192, title: 'Faster report, Live bot button, older alerts on request', pts: ['Backtest report: about twice as fast per click; it opens with the numbers the header does not show, the rest folded (More numbers, How sure, Outcomes, Top coins)', 'Live bot button on Fib / Trendline: one tap sets every filter to a live bot setup; Open in no longer keeps an old Weekday / Grade / Max filter', 'A Period before 1 Jun 2026 offers to load the older alerts (Jan 2025 on) instead of nothing'] },
       { v: '2026-12-11.282', pr: 191, title: 'Auto trade: Grade + Weekday live, overlap, sync and bot vs backtest checks', pts: ['Added strategies with Grade or Weekday now trade live (were Backtest only): Save in Settings → Auto trade', 'Warns when two strategies want the same alerts, and when your saved settings differ from what the bot runs', 'New "Bot vs backtest, last 7 days": each real bot trade next to what the backtest says (missed, extra, different exit)'] },
       { v: '2026-12-11.281', pr: 190, title: 'Settings → Auto trade: Remove strategies', pts: ['Each strategy card has Remove (was On / Off); a removed one leaves the list and gets an Add back button', 'Strategies added from a saved slot now show in Settings too, with Remove (tap twice)'] },

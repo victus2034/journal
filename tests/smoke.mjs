@@ -8025,10 +8025,17 @@ async function autoTradeRun() {
       out.rec = r.k === 'limit' ? r.dip <= 200 + 1e-6 : r.k === 'target' && !r.over;
       out.careful = pl.find(x => x.k === 'careful').risk <= pl.find(x => x.k === 'limit').risk && pl.find(x => x.k === 'limit').risk <= pl.find(x => x.k === 'bold').risk;
       out.btn = !!document.getElementById('botAcctPlans') && document.querySelectorAll('[data-botplanapply]').length === 4 && /Save to bot/.test(document.getElementById('botAcctRec').textContent);
+      // monthly income goal: every number at the target's risk, recovery time = loss / target a month
+      const g = b.goal, tp = pl.find(x => x.k === 'target'), T = b.avgMonth * tp.f, wkR = g && g.rows.find(x => x.k === 'week');
+      out.goal = !!g && Math.abs(g.target - T) < 1e-9 && g.risk === tp.risk && Math.abs(wkR.loss - b.worstWeek.v * tp.f) < 1e-9
+        && (wkR.loss >= 0 || Math.abs(wkR.days - Math.abs(wkR.loss) / T * 30.44) < 1e-6) && Math.abs(g.cap - Math.max(tp.dip / 0.2, g.capMargin)) < 1e-6
+        && Math.abs(g.rows.find(x => x.k === 'dd').loss + b.dd * tp.f) < 1e-9 && [g.hit1, g.hit3, g.loss1, g.loss3].every(x => x >= 0 && x <= 1)
+        && g.underDays >= 0 && g.underDays <= b.days + 1 && g.moN === b.monthsN
+        && document.querySelectorAll('#botAcctGoalBad [data-botgoalrow]').length === g.rows.length && document.querySelectorAll('#botAcctGoal [data-botgoal]').length === 6;
       botAcctApply(pl.indexOf(r)); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
       // the dip as an amount: no capital needed, the limit is the amount
       state.ui.botAcct = { cap: 0, target: 0, dd: 20, ddAmt: 150, mode: 'amt' }; renderSignalsTable();
-      const am2 = botAcctLast.a; out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
+      const am2 = botAcctLast.a; out.noGoal = !am2.goal && !document.getElementById('botAcctGoal'); out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
       state.ui.botAcct = { cap: 1, target: 0, dd: 20 }; renderSignalsTable(); out.tiny = !!botAcctLast.a.plans.find(x => x.k === 'limit').tooSmall;
       // stops and exits test: the row that is "now" is the setup's own result
       botSweepOn = true; botSweepMemo = null; renderSignalsTable();
