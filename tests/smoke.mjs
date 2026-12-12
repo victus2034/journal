@@ -90,10 +90,14 @@ async function lockedRun() {
   if (left.n || left.ls) errs.push('alerts left from an earlier visit were not wiped: ' + JSON.stringify(left));
   const got = await page.evaluate(async () => {
     switchTab('signals'); await autoRefreshAlerts(true); openScannerImport();
-    return { locked: scannerLocked(), sigs: state.signals.length, note: !document.getElementById('sigLockedNote').classList.contains('hidden') };
+    const vis = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'; };
+    // The whole journal is locked (v.291): Signals asked for, Settings shown; the other tabs, books bar and balance hidden.
+    return { locked: scannerLocked(), sigs: state.signals.length, note: vis('journalLockNote') && vis('view-data') && !vis('view-signals') && !vis('view-dashboard'),
+      nav: ['navTab-dashboard', 'navTab-signals', 'navTab-analysis', 'navTab-calculator', 'accountsBar'].filter(vis).concat(vis('navTab-data') ? [] : ['no settings']) };
   });
   await page.waitForTimeout(500);
   if (scanner) errs.push('stranger fetched scanner data ' + scanner + ' times');
+  if (got.nav.length) errs.push('stranger sees ' + got.nav.join(', '));
   if (!got.locked || got.sigs || !got.note) errs.push('stranger not locked: ' + JSON.stringify(got));
   // Auto trade (Signals tab and Settings) shows only a lock note: no setups, rules, limits or Account manager.
   const bot = await page.evaluate(() => {
@@ -102,8 +106,9 @@ async function lockedRun() {
     return { tabNote: !!document.getElementById('botLockedTab'), setNote: !!document.getElementById('botLockedSet'), leak: /TL break|Fib L2|BTC trend|Account manager|Kill switch|Add strategy/i.test(t + ' ' + st) };
   });
   if (!bot.tabNote || !bot.setNote || bot.leak) errs.push('stranger sees Auto trade: ' + JSON.stringify(bot));
-  const open = await page.evaluate(() => { state.sync = { token: 'x', repo: 'a/b', branch: 'main', auto: false }; return scannerLocked(); });
-  if (open) errs.push('sync token does not unlock');
+  const open = await page.evaluate(() => { state.sync = { token: 'x', repo: 'a/b', branch: 'main', auto: false }; renderAll(); switchTab('dashboard');
+    return { locked: scannerLocked(), dash: !document.getElementById('view-dashboard').classList.contains('hidden'), cls: document.body.classList.contains('vj-locked') }; });
+  if (open.locked || !open.dash || open.cls) errs.push('sync token does not unlock: ' + JSON.stringify(open));
   console.log(errs.length ? 'FAIL stranger sees nothing until sync or a trade' : 'ok   stranger sees nothing until sync or a trade (locked, 0 scanner reads, Auto trade hidden)');
   errs.forEach(e => console.log('     ' + e)); if (errs.length) failures.push('locked');
   await ctx.close();
