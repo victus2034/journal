@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.293">
+  <meta name="app-version" content="2026-12-12.294">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -10597,14 +10597,20 @@
     // Fees: the scanner's results are after its round-trip fee, Delta's 0.02% maker in
     // + 0.05% taker out + 18% GST = 0.0826% (NSE 0.1063%), the same rates lakky's fills
     // show. "No fees" on the Signals tab adds that back; stop slippage stays either way.
-    function sigFeePct(sig) { return /^nse$/i.test(sig.market || "") ? 0.1063 : 0.0826; }
+    // v.294 (lakky, 2026-12-12): a TL break enters at market, so a crypto break pays taker in and out:
+    // (0.05% + 0.05%) + 18% GST = 0.118% (it was charged the limit-entry 0.0826%). Touches and fibs still enter on a limit.
+    // This is the fee of the price walks (Exit at) and the Demo account; the scanner's own results keep its 0.0826%.
+    const SIG_FEE_BREAK = 0.118;
+    function sigScanFeePct(sig) { return /^nse$/i.test(sig.market || "") ? 0.1063 : 0.0826; }
+    function sigFeePct(sig) { return /^nse$/i.test(sig.market || "") ? 0.1063 : sigIsBreak(sig) ? SIG_FEE_BREAK : 0.0826; }
     function sigFeeR(sig) { const p = slPct(sig); return p > 0 ? sigFeePct(sig) / p : 0; }
+    function sigScanFeeR(sig) { const p = slPct(sig); return p > 0 ? sigScanFeePct(sig) / p : 0; }
     function sigNoFee() { return tgtScope && state.ui.sigNoFee === true; }
     function setSigNoFee(v) { state.ui.sigNoFee = !!v; save(); renderSignalsTable(); }
     // The scanner's own result, with or without its fee.
     function scanR(pair, nf) {
       const b = outcomeBase(pair);
-      return b && nf && b.source === "scanner" ? { r: b.r + sigFeeR(pair.signal), source: "scanner" } : b;
+      return b && nf && b.source === "scanner" ? { r: b.r + sigScanFeeR(pair.signal), source: "scanner" } : b;
     }
     // With an Exit at target the walk's own fill window (TGT_BARS candles) decides
     // whether a crypto alert filled, not the scanner's shorter wait (5 candles on
@@ -12131,7 +12137,7 @@
         part: () => partRaw(), fn: { tgt: "setSigTgt", stop: "setSigStop", trail: "setSigTrail", hold: "setSigHold", fee: "setSigNoFee", part: "setSigPart" },
         tgtTip: "What if every alert closed at one fixed target, with its own stop (moved only if Move SL is on)? Scanner = the scanner's own result. Crypto from Delta's candles; NSE from the sync repo's price job.",
         holdTip: "Till TP / SL: each trade stays open until its target or stop, however long it takes; one with neither yet has no result. 20 candles: the scanner's window, closed at the 20th candle of the alert's timeframe (Time exit). Works with every fixed Exit at.",
-        feeTip: "With fees: the scanner's 0.0826% round trip (0.02% maker in + 0.05% taker out + 18% GST; NSE 0.1063%). No fees: the same results with that added back. Stop slippage (0.05%) counts in both.",
+        feeTip: "With fees: 0.0826% round trip (0.02% maker in + 0.05% taker out + 18% GST; TL breaks enter at market: 0.05% + 0.05% + GST = 0.118%; NSE 0.1063%). No fees: the same results with that added back. Stop slippage (0.05%) counts in both.",
         offWhat: "Scanner keeps the scanner's own rules" },
       an: { id: "an", tgts: AN_TGTS, holds: AN_HOLDS, tgt: () => anTgt(), stop: () => anStopRaw(), trail: () => anTrailRaw(), hold: () => anHold(), noFee: () => anNoFee(),
         fn: { tgt: "setAnTgt", stop: "setAnStop", trail: "setAnTrail", hold: "setAnHold", fee: "setAnNoFee" },
@@ -13946,6 +13952,7 @@
     function demoOrders(k) { return DEMO_ORDERS.find(o => o.k === k) || DEMO_ORDERS[0]; }
     // Round trip in % of the position: the two legs' rates + GST on them.
     function demoFeePct(mk, tk, orders) { const r = { mk, tk }; return demoOrders(orders).legs.reduce((a, l) => a + r[l], 0) * (1 + DEMO_GST / 100); }
+    function demoFeePctBreak(mk, tk, orders) { const r = { mk, tk }, legs = demoOrders(orders).legs; return (tk + r[legs[1]]) * (1 + DEMO_GST / 100); }
     function demoRaw() { const d = state.ui.sigDemo; return Object.assign({}, DEMO_DEF, d && typeof d === "object" ? d : {}); }
     // The settings as numbers, and what is wrong with them.
     function demoCfg() {
@@ -13979,7 +13986,9 @@
       }
       // The round trip at the broker's rates, also worked out with fees off for the "with fees" line.
       const feePct = feeOk ? demoFeePct(mk, tk, orders) : null;
-      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, wd, wdErr, err, warn, timing: d.timing === "seq" ? "seq" : "real" };
+      // A TL break enters at market whatever the Orders pick: its entry leg is the taker rate (v.294).
+      const feePctBreak = feeOk ? demoFeePctBreak(mk, tk, orders) : null;
+      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, feePctBreak, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, wd, wdErr, err, warn, timing: d.timing === "seq" ? "seq" : "real" };
     }
     // rows: [{ r, slp, fee, spec }] in time order: r = the result in R before fees, slp =
     // stop distance in %, fee = the round trip in R (fee % ÷ stop %, 0 = none), spec = how
@@ -14182,8 +14191,10 @@
     // Each alert's result before fees (g): the scanner's and Exit at's results carry the
     // scanner's fee, so it is added back here and the broker's is charged in demoRun.
     function demoRowOf(x, nf) {
-      const sig = x.pr.signal, g = x.o.source === "recorded" || nf ? x.o.r : x.o.r + sigFeeR(sig);
-      return Object.assign({ g, slp: slPct(sig), nse: isNseSig(sig), pr: x.pr, label: x.o.label || sig.outcome || "", hold: demoHoldOf(x.o, sig) }, demoTimesOf(x.o, sig));
+      // Gross R: add back the fee that result was charged (a walk: sigFeePct; the scanner's own: its 0.0826%).
+      const sig = x.pr.signal, sp = slPct(sig), paid = x.o.source === "target" ? sigFeeR(sig) : sigScanFeeR(sig);
+      const g = x.o.source === "recorded" || nf ? x.o.r : x.o.r + paid;
+      return Object.assign({ g, slp: sp, nse: isNseSig(sig), brk: sigIsBreak(sig), pr: x.pr, label: x.o.label || sig.outcome || "", hold: demoHoldOf(x.o, sig) }, demoTimesOf(x.o, sig));
     }
     // When a trade filled and when it closed (ms), for the Demo account's "as they happen" (v.221). Exit at: the walk's
     // fill candle, and its exit candle's end (an exit is known only once its candle is over, so a trade filling in that
@@ -14217,7 +14228,7 @@
     }
     // The rows demoRun plays, with this fee setting (on = charge fees).
     function demoPlay(cfg, on, rows) {
-      return (rows || demoRows).map(x => Object.assign({}, x, { r: x.g, fee: on && x.slp > 0 ? (x.nse ? DEMO_NSE_FEE : cfg.feePct) / x.slp : 0, spec: x.pr ? demoSpec(x.pr.signal, cfg) : x.spec }));
+      return (rows || demoRows).map(x => Object.assign({}, x, { r: x.g, fee: on && x.slp > 0 ? (x.nse ? DEMO_NSE_FEE : x.brk ? cfg.feePctBreak : cfg.feePct) / x.slp : 0, spec: x.pr ? demoSpec(x.pr.signal, cfg) : x.spec }));
     }
     function demoFees(k) {
       const d = demoRaw();
@@ -14806,7 +14817,7 @@
           demoRow('Rate', cfg.feePct.toFixed(4) + '%', '', '(' + esc(ord.label.toLowerCase()) + ')')
           + (n ? demoRow('Per trade', 'about ' + m(run.fees / n), '', '(' + cnt(n) + ' trade' + (n === 1 ? '' : 's') + ')') : '')
           + (alt ? demoRow('Without fees', altTxt(alt)) : ''),
-          [esc(ord.label) + ': ' + legs + ' = ' + cfg.feePct.toFixed(4) + '% of each position', nNse ? 'NSE alerts pay ' + DEMO_NSE_FEE + '% (Indian broker), whatever the broker' : '',
+          [esc(ord.label) + ': ' + legs + ' = ' + cfg.feePct.toFixed(4) + '% of each position', cfg.feePctBreak != null && Math.abs(cfg.feePctBreak - cfg.feePct) > 1e-9 ? 'TL breaks enter at market: ' + cfg.feePctBreak.toFixed(4) + '% (taker in)' : '', nNse ? 'NSE alerts pay ' + DEMO_NSE_FEE + '% (Indian broker), whatever the broker' : '',
             noStop ? noStop + ' trade' + (noStop === 1 ? ' has' : 's have') + ' no stop, so no position size and no fee' : ''])
         : demoNote('sigDemoFeeLine', 'fee', 'warn', 'Fees off', '',
           (alt ? demoRow('With ' + esc(bkl) + '\'s fees', altTxt(alt), '', '(' + esc(ord.label.toLowerCase()) + ', ' + cfg.feePct.toFixed(4) + '%)') + demoRow('Fees it would pay', m(alt.fees), 'text-rose-400') : '')
@@ -22178,6 +22189,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.294', pr: 204, title: 'TL breaks pay the market-order fee', pts: ['A trendline break enters at market, so it now pays taker in and out: 0.05% + 0.05% + 18% GST = 0.118% (it was charged the limit-entry 0.0826%)', 'Signals Exit at results and the Demo account both use it; touches and fibs unchanged', 'lakky\'s 1D TL setup, All: +93.14R → +86.96R'] },
       { v: '2026-12-12.293', pr: 203, title: 'Period shows its dates', pts: ['Signals: All now shows the first → last alert day (e.g. All · 1 Jun → 12 Dec 2026), in Which alerts and the filter strip; other periods show years too', 'Net result card adds the span and its number of days', 'Auto trade tab: same dates under Period'] },
       { v: '2026-12-12.292', pr: 202, title: 'Period counts right: All and 12 Months', pts: ['BTC day, 4h trend and BTC move now cover all alerts loaded (back to Jan 2025): before, alerts older than ~13 months had no BTC data and every BTC filter dropped them, so All showed about the same as 12 Months', 'Signals backtest on CoinDCX candles (hourly sync job), Delta only where CoinDCX has none', 'Max trades / One trade per coin price every alert first, so results no longer depend on load order'] },
       { v: '2026-12-12.291', pr: 201, title: 'Whole journal locked for strangers', pts: ['With no GitHub sync (and no trades on the device) only Settings opens: Dashboard, Signals, Analysis, Calculator, the books bar and balance are hidden', 'Connect sync in Settings → Connections to open everything'] },
@@ -22732,7 +22744,7 @@
       if (losers.length) out.push([losers.length + ' coin' + (losers.length === 1 ? ' loses' : 's lose') + ' over ' + sum(losers.map(c => c.st.n)) + ' trades', losers.map(c => c.k).join(', '), sum(losers.map(c => c.st.tot))]);
       const mons = plGroups(graded, g => String(g.date || '').slice(0, 7)), mneg = mons.filter(m => m.st.tot < 0);
       if (mneg.length) { const w = mneg.sort((a, b) => a.st.tot - b.st.tot)[0]; out.push([fmtMonth(w.k) + ' lost', mneg.length === 1 ? 'only losing month · ' + pct(w.st.win) + ' win' : mneg.length + ' of ' + mons.length + ' months lost', w.st.tot]); }
-      if (state.ui.sigNoFee !== true) { const fee = sum(graded.map(x => x.o.source === 'recorded' ? 0 : sigFeeR(x.pr.signal))); if (fee > 0) out.push(['Fees take a share', fee.toFixed(2) + 'R over ' + graded.length + ' trades', -fee]); }
+      if (state.ui.sigNoFee !== true) { const fee = sum(graded.map(x => x.o.source === 'recorded' ? 0 : x.o.source === 'target' ? sigFeeR(x.pr.signal) : sigScanFeeR(x.pr.signal))); if (fee > 0) out.push(['Fees take a share', fee.toFixed(2) + 'R over ' + graded.length + ' trades', -fee]); }
       const stand = out.length ? '<div class="pl-box pl-list">' + out.map(x => '<div class="' + (x[2] > 0 ? 'up' : x[2] < 0 ? 'dn' : '') + '"><div><span>' + x[0] + '</span><small>' + x[1] + '</small></div><b class="' + plTone(x[2]) + '">' + plRR(x[2]).replace(/R$/, 'R') + '</b></div>').join('') + '</div>' : '<div class="pl-box pl-empty">Nothing stands out yet.</div>';
       const low = '<div class="pl-g pl-g2">' + plSec('Latest alerts', plLink('alerts', 'All alerts'), latest) + plSec('What stands out', '', stand) + '</div>';
       host.innerHTML = top + byPer + cards + mid + low;
