@@ -98,6 +98,7 @@ FIB = {"L1": 0.34, "L2": 0.45, "L3": 0.55, "L4": 0.66}
 TOP_CAP = ["BTC", "ETH", "XRP", "BNB", "SOL", "TRX", "ZEC", "HYPE", "DOGE", "LINK", "XMR", "ADA", "NEAR", "BCH", "XLM",
            "LTC", "AVAX", "SUI", "UNI", "BTW", "HBAR", "1000SHIB", "TAO", "QNT", "AAVE", "1000PEPE", "ENA", "ONDO", "VVV", "ASTER"]  # = SIG_TOP_CAP (4 Dec 2026)
 TOL = 2e-3
+LOOKBACK = 400  # days of BTC candles read; --lookback N (the journal reads 400 until v.259)
 
 
 def r4(v):
@@ -320,7 +321,7 @@ def watch_lists(config_text):
     """The scanner's config.py lists -> {base: "coin" | "other" | "stock"}."""
     kinds = {}
     for name, kind in (("CRYPTO_WATCHLIST", "coin"), ("OTHER_WATCHLIST", "other"), ("XSTOCK_WATCHLIST", "stock")):
-        m = re.search(r"^" + name + r"\s*(?::[^=\n]*)?=\s*\[([\s\S]*?)^\]", config_text or "", re.M)
+        m = re.search(r"^" + name + r"\s*(?::[^=\n]*)?=\s*\[([^\n\]]*\]|[\s\S]*?^\])", config_text or "", re.M)
         if not m:
             continue
         for q in re.findall(r"[\"']([A-Za-z0-9]+)[\"']", re.sub(r"#.*", "", m.group(1))):
@@ -405,6 +406,12 @@ def load_snapshot(data, nse_dir, config, research):
             a = fibtl_alert(r, res_rb, None, None)
             if a:
                 alerts[a["key"]] = a
+    # 1 Jan 2025 - 31 May 2026 (the journal's RB25_BEFORE): only what the base rebuild does not hold.
+    res25 = json.loads(files.get("fibtl_rebuild_2025_results.json") or "{}")
+    for r in jl(files.get("fibtl_rebuild_2025_records.jsonl")):
+        a = fibtl_alert(r, res25, None, None)
+        if a and a["date"] < "2026-06-01" and a["key"] not in alerts:
+            alerts[a["key"]] = a
     for a in zone_alerts(files, zr, None):
         alerts[a["key"]] = a
     out = []
@@ -431,6 +438,8 @@ def main(argv):
         D = load_fixture(pos[0])
         combos, out_path = load(pos[1]), pos[2]
     app = load(opt("--app")) if opt("--app") else None
+    global LOOKBACK
+    LOOKBACK = int(opt("--lookback") or LOOKBACK)
     now = D.now
     series = D.series
     # NSE: each symbol's two files, laid together; "NSE:SYM_60", "NSE:SYM_4H", ...
@@ -480,7 +489,7 @@ def main(argv):
     btc_days = {}
     t1d, rows1d = series.get("BTCUSD_1d", ([], []))
     for r in rows1d:
-        if r[0] >= now - 400 * 86400:
+        if r[0] >= now - LOOKBACK * 86400:
             btc_days[datetime.fromtimestamp(r[0], timezone.utc).strftime("%Y-%m-%d")] = r
     today = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d")
     trend = {}
@@ -498,7 +507,25 @@ def main(argv):
         dist, slope = (rows[i][1] - rows[i][2]) / atr, (rows[i][2] - rows[i - 5][2]) / atr
         nxt = (datetime.strptime(rows[i][0], "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
         trend[nxt] = "bull" if dist >= 0.75 and slope > 0 else "bear" if dist <= -0.75 and slope < 0 else "side"
-    btc15 = {r[0]: r[4] for r in series.get("BTCUSD_15m", ([], []))[1] if r[0] >= now - 400 * 86400}
+    btc15 = {r[0]: r[4] for r in series.get("BTCUSD_15m", ([], []))[1] if r[0] >= now - LOOKBACK * 86400}
+
+    # ---- BTC 4h trend (journal v.224, lakky 2026-12-05 "go with 4h"; the live bot's btc_trend_at): the BTC day's calc
+    # (EMA20, ATR14, 5-candle slope, 0.75 ATR, 40 candles first) on BTC 4h candles closed by the alert; with no 4h
+    # trend for a moment, the day's.
+    h4 = [r for r in series.get("BTCUSD_4h", ([], []))[1] if r[0] + 14400 <= now and r[0] >= now - LOOKBACK * 86400]
+    h4rows, ema = [], None
+    for i, r in enumerate(h4):
+        pc = h4[i - 1][4] if i else r[1]
+        ema = r[4] if ema is None else r[4] * (2 / 21) + ema * (1 - 2 / 21)
+        h4rows.append((r[0], r[4], ema, max(r[2], pc) - min(r[3], pc)))
+    h4trend = []
+    for i in range(39, len(h4rows)):
+        atr = sum(x[3] for x in h4rows[i - 13:i + 1]) / 14
+        if not atr > 0:
+            continue
+        dist, slope = (h4rows[i][1] - h4rows[i][2]) / atr, (h4rows[i][2] - h4rows[i - 5][2]) / atr
+        h4trend.append((h4rows[i][0] + 14400, "bull" if dist >= 0.75 and slope > 0 else "bear" if dist <= -0.75 and slope < 0 else "side"))
+    h4from = [x[0] for x in h4trend]
 
     # ---- Nifty day (lakky, 2026-12-06): the BTC day's rule on the Nifty 50's own daily candles (NSE file NIFTY50,
     # Yahoo ^NSEI), for Indian alerts. An alert's day is its IST date; the market going into it comes from the
@@ -534,11 +561,17 @@ def main(argv):
             return ("wtr" if (day == "bull") == (a["side"] == "long") else "atr") == want
         return day == want
 
-    def btc_day(a):
+    def btc_day(a, tf="1d"):
+        if tf == "4h" and h4trend:
+            ts = a["t0"] // 1000
+            if h4from[0] <= ts <= h4from[-1] + 14400:
+                return h4trend[bisect_right(h4from, ts) - 1][1]
         return trend.get(datetime.fromtimestamp(a["t0"] / 1000, timezone.utc).strftime("%Y-%m-%d"))
 
-    def btc_day_pass(a, want):
-        day = btc_day(a)
+    def btc_day_pass(a, want, tf="1d"):
+        if "," in want:  # several picked (journal v.251): a day passes when it fits any
+            return any(btc_day_pass(a, w, tf) for w in want.split(",") if w)
+        day = btc_day(a, tf)
         if want in ("wtr", "atr"):
             # With trend: a long on a bullish day or a short on a bearish one; sideways days are neither.
             if day not in ("bull", "bear"):
@@ -591,7 +624,7 @@ def main(argv):
         w = b = None
         ks = nse_candles_before(a["sym"], a["tf"], a["t0"]) if a["mkt"] == "nse" else tf_candles_before(dsym(a), a["tf"], a["t0"])
         if not ks:
-            return None
+            return "nodata"  # no candles for the coin at all (not on Delta): no stop, as the journal reads it
         for k in reversed(ks):
             lw = k[3] if s > 0 else k[2]
             bd = min(k[1], k[4]) if s > 0 else max(k[1], k[4])
@@ -659,10 +692,12 @@ def main(argv):
                     p.append(1)
             return bk["left"] <= 1e-9
 
-        def done(r, label):
+        def done(r, label, b=None):
+            # xt: when the trade is out (ms) - the close of the candle it ended on; One trade per coin reads it.
+            xt = (b[0] * 1000 + resms) if b is not None else None
             if label == "Partial":
-                return {"filled": True, "r": real(bk["got"]), "label": label}
-            return {"filled": True, "r": real(bk["got"] + bk["left"] * r), "label": ("Part + " if bk["n"] else "") + label}
+                return {"filled": True, "r": real(bk["got"]), "label": label, "xt": xt}
+            return {"filled": True, "r": real(bk["got"] + bk["left"] * r), "label": ("Part + " if bk["n"] else "") + label, "xt": xt}
         if mkt == "nse":
             resms = 60 * 60000
             bars = [b for b in series.get("NSE:" + sym + "_60", ([], []))[1] if b[0] * 1000 + resms > t0]
@@ -702,13 +737,13 @@ def main(argv):
         f = bars[fi]
         hit = lambda b, p: (b[3] <= p if s > 0 else b[2] >= p)
         if hit(f, stop):
-            return done(sl_r, "SL")
+            return done(sl_r, "SL", f)
         moved, why, tgt = None, "", tR
         best = max(0.0, R(f[4]))
         if book_at(best):
-            return done(0, "Partial")
+            return done(0, "Partial", f)
         if best >= tR - 1e-9 and step is None:
-            return done(tR, "Target")
+            return done(tR, "Target", f)
 
         def events(fav):
             nonlocal tgt
@@ -731,16 +766,16 @@ def main(argv):
             pend, last = [], b
             lo, hi = R(b[3] if s > 0 else b[2]), R(b[2] if s > 0 else b[3])
             if hit(b, stop) and moved is None:
-                return done(sl_r, "SL")
+                return done(sl_r, "SL", b)
             if moved is not None and lo <= moved + 1e-9:
-                return done(exit_at(moved), why)
+                return done(exit_at(moved), why, b)
             if book_at(hi):
-                return done(0, "Partial")
+                return done(0, "Partial", b)
             if step is None and hi >= tR - 1e-9:
-                return done(tR, "Target")
+                return done(tR, "Target", b)
             pend = events(hi)
         if (end != math.inf and last[0] * 1000 + resms >= end) or nse_over:
-            return done(R(last[4]), "Time exit")
+            return done(R(last[4]), "Time exit", last)
         return {"filled": True, "r": None, "label": "open"}
 
     # ---- one setting
@@ -803,6 +838,8 @@ def main(argv):
                     v = None
                 else:
                     v = candle_stop(a, e, m, sl.get("gap", 0.75))
+                x["nodata"] = v == "nodata"
+                v = None if x["nodata"] else v
                 x["stop"] = v if v is not None and v > 0 and (v < e if a["s"] > 0 else v > e) else None
                 x["slx"] = True
         for x in rows:
@@ -853,9 +890,9 @@ def main(argv):
         # BTC day / BTC move: crypto filters (journal v.217). An Indian alert is left out while one is on, and
         # with only Indian alerts in view (Market Indian, an NSE channel) both are off.
         if crypto_here and c.get("btc"):
-            out = [x for x in out if x["a"]["mkt"] != "nse" and btc_day_pass(x["a"], c["btc"])]
+            out = [x for x in out if x["a"]["mkt"] != "nse" and btc_day_pass(x["a"], c["btc"], c.get("btcTf") or "1d")]
         if crypto_here and c.get("mv"):
-            out = [x for x in out if x["a"]["mkt"] != "nse" and btc_move(x["a"]) == c["mv"]]
+            out = [x for x in out if x["a"]["mkt"] != "nse" and btc_move(x["a"]) in c["mv"].split(",")]
         # Nifty day: Indian filter (journal v.239). A crypto alert is left out while it is on.
         if c.get("nifty"):
             out = [x for x in out if x["a"]["mkt"] == "nse" and nifty_pass(x["a"], c["nifty"])]
@@ -872,7 +909,7 @@ def main(argv):
                 r += COST[a["mkt"]] / (abs(x["entry"] - x["stop"]) / x["entry"] * 100)
             return {"filled": filled, "r": r, "label": "scanner"}
         if x["stop"] is None:
-            return {"filled": x["scan"][0], "r": None, "label": "no stop"}
+            return {"filled": x["scan"][0], "r": None, "label": "no candles" if x.get("nodata") else "no stop"}
         if a["mkt"] == "nse" and a["sym"] not in nse_syms:
             return {"filled": x["scan"][0], "r": None, "label": "no NSE candles"}
         if a["tf"] not in TFM:
@@ -886,6 +923,35 @@ def main(argv):
         if o["label"] == "no candles":
             o["filled"] = x["scan"][0]
         return o
+
+    def limit(rows, c):
+        """Max trades (keep the first N alerts in any rolling hour / 4 hours / day; journal v.247) and One trade per
+        coin (a coin with a trade still open, alert to exit, takes no new alert; v.254), in one pass in alert order
+        like the bot: an alert the coin rule skips does not count toward the cap. An alert with no result (no fill,
+        waiting) blocks no coin but does take a place in the cap; one with no stop (or a stop past the entry) takes none. Same-minute alerts in key order."""
+        n, ms = int(c.get("cap") or 0), {"1h": 3600000, "4h": 14400000, "1d": 86400000}[c.get("capWin") or "1d"]
+        kept, busy, out = [], {}, []
+        for x in sorted(rows, key=lambda x: (x["a"]["t0"], x["a"]["key"])):
+            a, r = x["a"], x["res"]
+            if r.get("label") in ("no stop", "bad stop", "no candles"):
+                out.append(x)  # no order: no place in the cap, blocks no coin
+                continue
+            coin, end = "", a["t0"]
+            if c.get("one"):
+                if r.get("r") is not None:
+                    coin = coin_of(a) or str(a["raw"] or "")
+                    end = max(r.get("xt") or a["t0"], a["t0"])
+                if coin and busy.get(coin, 0) > a["t0"]:
+                    continue
+            if n:
+                recent = [t for t in kept if t > a["t0"] - ms]
+                if len(recent) >= n:
+                    continue
+                kept.append(a["t0"])
+            out.append(x)
+            if coin:
+                busy[coin] = end
+        return out
 
     def stats(rows):
         g = sorted(((x["a"]["date"] + " " + x["a"]["time"] + "\0" + x["a"]["key"], x["res"]["r"], x) for x in rows if x["res"]["r"] is not None), key=lambda y: y[0])
@@ -956,7 +1022,11 @@ def main(argv):
         rows = view(c)
         for x in rows:
             x["res"] = result(x, c)
-        res = {x["a"]["key"]: x["res"] for x in rows}
+        if c.get("cap") or c.get("one"):
+            rows = limit(rows, c)
+        res = {x["a"]["key"]: dict(x["res"], tf=x["a"]["tf"], date=x["a"]["date"], sym=x["a"]["sym"], brk=x["a"]["brk"],
+                                   pct=(x["res"]["r"] * abs(x["fill"] - x["stop"]) / x["fill"] * 100) if x["res"].get("r") is not None and x.get("stop") else None)
+               for x in rows}
         st = stats(rows)
         report[c["name"]] = {"rows": res, "stats": {k: v for k, v in st.items() if k != "order"}}
         line = f"{c['name']}: {len(res)} alerts, {st['n']} with a result, {st['total']:+.2f}R"
