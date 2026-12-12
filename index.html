@@ -6691,6 +6691,7 @@
         if (anChartInstance) { anChartInstance.destroy(); anChartInstance = null; }
         // Say which filter left nothing, with the way back (not a blank strip).
         const ew = anEmptyWhy(anEmptyCtx);
+        strip.dataset.n = 0; strip.dataset.broke = 0;
         strip.innerHTML = '<div id="anEmpty" data-why="' + ew.why + '" class="col-span-full flex flex-wrap items-center gap-2 text-[12px] font-mono px-3 py-3"><div class="text-amber-200">' + esc(ew.msg) + '</div>' + ew.fix + '</div>';
         document.getElementById('anBuckets').innerHTML = '<div class="text-slate-500 text-center py-4">No trades in this period.</div>';
         document.getElementById('anFlags').innerHTML = '';

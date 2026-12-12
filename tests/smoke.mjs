@@ -1347,6 +1347,7 @@ async function cdxSizeRun(seed) {
       const table = [...document.querySelectorAll('#anBody tr')].map(tr => [...tr.children].map(td => td.innerText.trim()));
       const rows2 = analyzeTrades(statScoped()).map(x => ({ id: x.t.symbol.split('X/')[0], side: tradeSide(x.t), before: x.before, x: x.xBal, flags: x.flags }));
       const strip = [...document.querySelectorAll('#anStrip > div')].map(d => d.firstElementChild.textContent + ' ' + d.querySelector('.mono-num').textContent).join(' | ');
+      const stripN = +document.getElementById('anStrip').dataset.n;
       // The pair picked in the report narrows the analysis too.
       state.ui.btPair = 'B-LX_USDT'; renderAnalysis();
       const onePair = document.querySelectorAll('#anBody tr').length;
@@ -1357,7 +1358,7 @@ async function cdxSizeRun(seed) {
       // No fills yet (CoinDCX lists them a day late): Signals still holds the trade
       // against the alerts, on the side its fees give, dated when it opened.
       const sigT = {}; signalTrades().filter(t => t.rep).forEach(t => { sigT[t.symbol.split('X/')[0]] = [t.direction, t.date, t.time]; });
-      return { sizes, flat, fills, overview, checks, table, rows: rows2, strip, n: +document.getElementById('anStrip').dataset.n, onePair, journal, sigT, k: fxk(book, 'USD') };
+      return { sizes, flat, fills, overview, checks, table, rows: rows2, strip, n: stripN, onePair, journal, sigT, k: fxk(book, 'USD') };
     }, { T, WALLET });
     for (const t of T) {
       const got = v.sizes[t.id];
