@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.285">
+  <meta name="app-version" content="2026-12-12.286">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -784,6 +784,16 @@
     .pl-sh h3{font-family:var(--serif);font-size:16px;font-weight:600;color:var(--txt);margin:0}
     .pl-note{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
     .pl-sub{border-top:2px solid var(--ink);padding-top:.6rem;margin-top:.5rem}
+    /* Hierarchy (v.285, lakky: "hard to understand what comes under the headline"): a fold's body hangs under its headline on a left rule;
+       a section inside a section is a smaller sans heading on a thin rule; a group header (.pl-sub) is a small caps label with a line, over what follows. */
+    .pl-fb{border-left:2px solid var(--line2);padding-left:1rem;margin-left:.3rem}.pl-fb>.pl-g+.pl-g{margin-top:1.2rem}@media(max-width:640px){.pl-fb{padding-left:.6rem;margin-left:0}}
+    .pl-sec .pl-sec{border-top:1px solid var(--line2);padding-top:.45rem}
+    .pl-sec .pl-sec>.pl-sh{min-height:22px;margin-bottom:.5rem}
+    .pl-sec .pl-sec>.pl-sh h3,body.pro-lap .pl-sec .pl-sec>.pl-sh h3{font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.01em}
+    .pl-sec .pl-sec>.pl-sh h3::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dim);margin-right:.45rem;vertical-align:middle}
+    .pl-sh.pl-sub{border-top:0;padding-top:0;margin-top:1.4rem;min-height:0}
+    .pl-sh.pl-sub h3,body.pro-lap .pl-sh.pl-sub h3{font-family:inherit;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:.6rem;flex:1;white-space:nowrap}
+    .pl-sh.pl-sub h3::after{content:'';flex:1;height:1px;background:var(--line2)}
     .pl-g{display:grid;gap:1.5rem;align-items:start}
     .pl-g2{grid-template-columns:repeat(2,minmax(0,1fr))}
     .pl-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -21917,6 +21927,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-12.286', pr: 196, title: 'Clear headings: what sits under what', pts: ['A folded section\'s contents now hang under its title on a left line, and the tables inside it get smaller headings with a dot, so they no longer look like new sections (Backtest report: Outcomes, thin stops, stop width, time of day)', 'Group titles (Exits and setups compared, More detail) are a small label with a line, over the sections they lead', 'If you skip thin stops leaves out rows that cut nothing and names them'] },
       { v: '2026-12-12.285', pr: 195, title: 'Goal planner: capital and return show their maths', pts: ['Capital needed names the drop it used (max drawdown or bad-case dip, the bigger) ÷ the dip you accept', 'Return a month shows want ÷ capital: it comes from the strategy and your dip %, not a fixed number'] },
       { v: '2026-12-12.284', pr: 194, title: 'Monthly income goal planner', pts: ['New Signals → Goal planner (from the alerts in view) and Auto trade → Account manager: type Want a month and see the capital needed, risk a trade (SL), typical stop and position, return a month', 'If a bad stretch hits: worst week, month, losing run, drawdown and bad-case dip in money, % of capital and time / trades to earn it back', 'Chance a month (or 3) makes the goal or loses, past months that hit it, longest time under the last high'] },
       { v: '2026-12-11.283', pr: 192, title: 'Faster report, Live bot button, older alerts on request', pts: ['Backtest report: about twice as fast per click; it opens with the numbers the header does not show, the rest folded (More numbers, How sure, Outcomes, Top coins)', 'Live bot button on Fib / Trendline: one tap sets every filter to a live bot setup; Open in no longer keeps an old Weekday / Grade / Max filter', 'A Period before 1 Jun 2026 offers to load the older alerts (Jan 2025 on) instead of nothing'] },
@@ -22206,7 +22217,7 @@
     // closed by default unless opened before (state.ui.plFold[key], kept on this device).
     function plFold(key, title, note, body, open) {
       const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : {}, o = key in f ? !!f[key] : !!open;
-      return '<details class="pl-sec pl-fold" data-plfold="' + key + '"' + (o ? ' open' : '') + ' ontoggle="plFoldSet(this)"><summary class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</summary>' + body + '</details>';
+      return '<details class="pl-sec pl-fold" data-plfold="' + key + '"' + (o ? ' open' : '') + ' ontoggle="plFoldSet(this)"><summary class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</summary><div class="pl-fb">' + body + '</div></details>';
     }
     function plFoldSet(el) { const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : (state.ui.plFold = {}); f[el.dataset.plfold] = el.open; save(); }
     function plSec(title, note, body, cls) { return '<section class="pl-sec' + (cls ? ' ' + cls : '') + '"><div class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>' + body + '</section>'; }
@@ -22559,8 +22570,12 @@
       const mix = plGroups(graded, (g, o) => { const l = String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat')); return l; });
       const ended = plSec('How they ended', '', plTbl([['Outcome'], ['Alerts', 1], ['Share', 1], ['Avg R', 1], ['Net R', 1]], mix.map(g => [esc(({ '+2R': 'Hit +2R', '+1R': 'Hit +1R', 'BE': 'Breakeven (stop moved)', 'SL': 'Stopped out' })[g.k] || g.k), g.st.n, pct(g.st.n / st.n * 100), plRv(g.st.avg), plRv(g.st.tot)])));
       const thr = [0, 0.2, 0.3, 0.5, 0.75, 1];
-      const sweep = thr.map(t => { const s = plStat(graded.filter(x => { const p = slPct(x.pr.signal); return !t || (p != null && p >= t); })); return [t ? t + '%' : 'Any (now)', s.n, s.n ? plRv(s.tot) : '—', s.n ? plRv(s.avg) : '—', s.n ? '−' + s.maxDD.toFixed(2) : '—']; });
-      const thin = plSec('If you skip thin stops', 'Stop at least …', plTbl([['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], sweep));
+      // A row that keeps the same alerts as the row above it changes nothing: left out, named in the note.
+      const same = [];
+      const sweep = thr.map(t => ({ t, s: plStat(graded.filter(x => { const p = slPct(x.pr.signal); return !t || (p != null && p >= t); })) }))
+        .filter((r, i, a) => { if (i && r.s.n === a[i - 1].s.n) { same.push(r.t + '%'); return false; } return true; })
+        .map(({ t, s }) => [t ? t + '%' : 'Any (now)', s.n, s.n ? plRv(s.tot) : '—', s.n ? plRv(s.avg) : '—', s.n ? '−' + s.maxDD.toFixed(2) : '—']);
+      const thin = plSec('If you skip thin stops', same.length ? esc(same.join(', ')) + ' cut nothing, left out' : 'Stop at least …', plTbl([['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], sweep));
       const sw = plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded']));
       const tod = plGroups(graded, g => plHour(g), PL_HOURS);
       const r2 = '<div class="pl-g pl-g2">' + ended + thin + '</div><div class="pl-g pl-g2">' + plSec('Stop width', '', plTbl(PL_GCOLS('Stop'), plGrpRows(sw))) + plSec('Time of day (IST)', '', plTbl(PL_GCOLS('Hour'), plGrpRows(tod))) + '</div>';
