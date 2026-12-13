@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.297">
+  <meta name="app-version" content="2026-12-13.298">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -460,7 +460,7 @@
     .sig-slots .seg button .sl-lk,.scm .sl-lk{display:inline-flex;margin-left:.25rem;vertical-align:-1px;color:var(--acc)}
     .sig-slots .sl-act.sl-ico{display:inline-flex;align-items:center;justify-content:center;padding:.35rem .55rem}
     .sig-slots .sl-act.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
-    /* Compare saved slots (v.297) */
+    /* Compare saved slots (v.298) */
     body.scm-on{overflow:hidden}
     .scm-wrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:3vh 1rem}
     .scm{background:var(--surface);color:var(--txt);border:1px solid var(--line);border-radius:10px;width:min(1100px,100%);max-height:94vh;overflow:auto;padding:1.1rem 1.25rem;box-shadow:0 12px 40px rgba(0,0,0,.3)}
@@ -6746,7 +6746,7 @@
       renderJournalArchive();
       renderMarketCalendar('mktCalAnalysis', { pairs: matchSignals().filter(pr => anInRange(pr.signal.date, anRg)), trades: inPeriod.map(x => x.t), cur, rerender: renderAnalysis, scope: from || anRg.to ? (from || 'start') + ' to ' + (anRg.to || 'now') : 'all history' });
       if (anBtcHere && mktFilter()) assume.innerText += ` Showing trades ${mktOnTxt()} only.`;
-      if (anBtcHere && mvFilter()) assume.innerText += ` Showing trades opened ${{ with: "with BTC's move", against: "against BTC's move", flat: "with BTC flat" }[mvFilter()]} only.`;
+      if (anBtcHere && mvFilter()) assume.innerText += ` Showing trades opened ${mvOnTxt(mvFilter())} only.`;
       if (!rows.length) {
         if (anChartInstance) { anChartInstance.destroy(); anChartInstance = null; }
         // Say which filter left nothing, with the way back (not a blank strip).
@@ -17333,6 +17333,8 @@
     function mktFilterLabel(k) { return String(k || "").split(",").map(x => MKT_LABEL[x] || MKT_REL_LABEL[x] || "").filter(Boolean).join(" + "); }
     function mktRelOnly(mf) { const a = String(mf || "").split(",").filter(Boolean); return a.length > 0 && a.every(k => k === "wtr" || k === "atr"); }
     function mktAnyCnt(dc, mf) { return String(mf || "").split(",").some(k => dc[k]); }
+    // Analysis note words for the BTC move pick; several picks join with "or".
+    function mvOnTxt(v) { return String(v || "").split(",").map(k => ({ with: "with BTC's move", against: "against BTC's move", flat: "with BTC flat" })[k]).filter(Boolean).join(" or "); }
     function mvLabel(v) { return String(v || "").split(",").map(k => MV_LABEL[k] || "").filter(Boolean).join(" or "); }
     // "wtr" / "atr" for a long / short on a day of this bias; null on a sideways day or with no BTC data.
     function mktDayRel(bias, side) { return (bias === "bull" || bias === "bear") && (side === "long" || side === "short") ? ((bias === "bull") === (side !== "short") ? "wtr" : "atr") : null; }
@@ -19020,8 +19022,8 @@
     // Coins, Levels / Type, BTC rows, Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Fees). A tap on a
     // filled slot puts its settings on the tab; Save keeps the settings now in the picked slot. They travel with the
     // sync (journal.json "sigSlots"), each slot's newer save winning, so the iPad and the iPhone share them.
-    // v.297 (lakky, 2026-12-12: "add more slots", "add max 5 slot"): 5 slots a tab. Slots 1-3 keep their places, so a strategy added from
-    // "Trendline slot 2" still reads slot 2; a build before v.297 reads (and syncs) slots 1-3 only, and the newer device's
+    // v.298 (lakky, 2026-12-12: "add more slots", "add max 5 slot"): 5 slots a tab. Slots 1-3 keep their places, so a strategy added from
+    // "Trendline slot 2" still reads slot 2; a build before v.298 reads (and syncs) slots 1-3 only, and the newer device's
     // 4-5 come back on its next merge (an empty slot never wins over a saved one).
     const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N }, (_, i) => i);
     const slotEmpty = () => SLOT_IDX.map(() => null);
@@ -22414,7 +22416,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-12.297', pr: 207, title: 'Saved slots: 5 slots, lock and compare', pts: ['Fib and Trendline tabs have 5 saved slots each (1-3 stay where they were, so the bot\'s "Trendline slot 2" is the same slot)', 'Lock a slot (padlock beside Save): Save and Clear are off for it until you unlock it; the lock syncs to your other devices', 'Compare: up to 4 columns (slots and Now) with every filter and rule side by side (differences marked), the results (net R and %, trades, win rate, avg R and %, profit factor, max drawdown and more, best in green) in each slot\'s own period or one for all, and Net R by period'] },
+      { v: '2026-12-13.298', pr: 207, title: 'Saved slots: 5 slots, lock and compare', pts: ['Fib and Trendline tabs have 5 saved slots each (1-3 stay where they were, so the bot\'s "Trendline slot 2" is the same slot)', 'Lock a slot (padlock beside Save): Save and Clear are off for it until you unlock it; the lock syncs to your other devices', 'Compare: up to 4 columns (slots and Now) with every filter and rule side by side (differences marked), the results (net R and %, trades, win rate, avg R and %, profit factor, max drawdown and more, best in green) in each slot\'s own period or one for all, and Net R by period'] },
+      { v: '2026-12-13.297', pr: 208, title: 'Weekly audit: BTC move note', pts: ['Analysis: with two BTC move picks (e.g. With BTC + Against BTC) the note under the report said "Showing trades opened undefined only"; it now reads "with BTC\'s move or against BTC\'s move".'] },
       { v: '2026-12-12.296', pr: 206, title: 'Saved slots: new filters save properly', pts: ['A slot saved before Grade / Weekday / Max trades existed now reads them as off, so picking Grade A on it shows Save changes (it showed Saved and could not be saved)', 'Picking such a slot puts those filters back to off instead of leaving what was on the tab'] },
       { v: '2026-12-12.295', pr: 205, title: 'Grade row moves to the right panel', pts: ['The trendline Grade filter (A / B / C) now sits in How each trade is played, under Weekday, so both panels end level', 'Same filter, same counts and results'] },
       { v: '2026-12-12.294', pr: 204, title: 'TL breaks pay the market-order fee', pts: ['A trendline break enters at market, so it now pays taker in and out: 0.05% + 0.05% + 18% GST = 0.118% (it was charged the limit-entry 0.0826%)', 'Signals Exit at results and the Demo account both use it; touches and fibs unchanged', 'lakky\'s 1D TL setup, All: +93.14R → +86.96R'] },

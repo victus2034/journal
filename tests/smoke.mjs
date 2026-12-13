@@ -8164,7 +8164,7 @@ async function autoTradeRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
     const re = await page.evaluate(() => { switchTab('signals'); setSigKind('fib'); return { fib2: slotsOf('fib')[1] && slotsOf('fib')[1].cfg.sigTgt, tl1: !!slotsOf('trendline')[0], picked: slotPicked('fib'), bar: document.querySelectorAll('#sigSlotSeg [data-slot]').length }; });
     check(re.fib2 === '1R' && re.tl1 && re.picked === 1 && re.bar === 5, 'slots after a reload: ' + JSON.stringify(re));
-    // v.297 (lakky, 2026-12-12): 5 slots, a lock per slot, and Compare (settings side by side + the tab's own numbers).
+    // v.298 (lakky, 2026-12-12): 5 slots, a lock per slot, and Compare (settings side by side + the tab's own numbers).
     const lc = await page.evaluate(() => {
       const out = {}, keep = JSON.parse(JSON.stringify(state.sigSlots)), btn = id => document.getElementById(id);
       switchTab('signals'); setSigKind('fib');
@@ -8177,7 +8177,7 @@ async function autoTradeRun() {
       out.kept = slotsOf('fib')[4].cfg.sigTgt === '1.5R' && slotLocked('fib', 5) && /changed since \(locked/.test(btn('sigSlotNote').textContent);
       const p = syncPayload(state), c = cleanSlots(p.sigSlots), m = mergeSlots({ fib: [null, null, null], trendline: [] }, p.sigSlots);
       out.sync = c.fib[4].lock === true && m.fib[4].lock === true && m.fib.length === 5;
-      // A build before v.297 sends 3 slots and no lock: slots 4-5 and the lock stay.
+      // A build before v.298 sends 3 slots and no lock: slots 4-5 and the lock stay.
       const old = { fib: [null, { at: '2020-01-01T00:00:00Z', cfg: { sigTgt: '3R' } }, null], trendline: [null, null, null] }, m2 = mergeSlots(state.sigSlots, old);
       out.oldDevice = m2.fib[4] && m2.fib[4].lock === true && m2.fib[1].cfg.sigTgt === '1R';
       btn('sigSlotLock').click(); out.unlocked = !slotLocked('fib', 5) && !!btn('sigSlotClear') && btn('sigSlotSave').textContent === 'Save changes';
@@ -10933,6 +10933,9 @@ async function auditFixRun(seed) {
     try {
       await page.goto(base, { waitUntil: 'load' });
       await page.waitForTimeout(200);
+      // Analysis note with several BTC move picks (v.297): no "undefined".
+      const mvTxt = await page.evaluate(() => [mvOnTxt('with,against'), mvOnTxt('flat'), mvOnTxt('')]);
+      check(mvTxt[0] === "with BTC's move or against BTC's move" && mvTxt[1] === 'with BTC flat' && mvTxt[2] === '', name + ': BTC move note: ' + JSON.stringify(mvTxt));
       // Empty journal: Profit factor has nothing to divide.
       const pf = await page.evaluate(() => { const c = [...document.getElementById('kpiRibbon').children].find(x => /^profit factor/i.test(x.innerText.trim())); return c ? c.innerText.replace(/\s+/g, ' ').trim() : ''; });
       check(/^Profit factor — no trades yet/i.test(pf) && !/losses outweigh/.test(pf), name + ': empty profit factor: ' + pf);
