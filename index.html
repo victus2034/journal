@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-13.298">
+  <meta name="app-version" content="2026-12-13.299">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -17177,8 +17177,8 @@
     // How far back BTC's candles are read (daily, 4h, 15m): at least 400 days, and back to 60 days before the oldest
     // crypto alert this device holds (lakky, 2026-12-10 audit: with the 1 Jan 2025 history loaded, alerts older than
     // 400 days had no BTC move and no BTC day - left out under every BTC filter - and those older than ~14 months
-    // fell back from the 4h trend to the day's). The 60 days are the trend's 40-candle warm-up. Never before 1 Nov 2024.
-    const MKT_MIN_DAYS = 400, MKT_FLOOR_S = Date.UTC(2024, 10, 1) / 1000;
+    // fell back from the 4h trend to the day's). The 60 days are the trend's 40-candle warm-up. Never before 1 Feb 2023.
+    const MKT_MIN_DAYS = 400, MKT_FLOOR_S = Date.UTC(2023, 1, 1) / 1000; // 1 Feb 2023 (the Apr 2023 history's warm-up; was 1 Nov 2024)
     let mktOldMemo = { list: null, n: -1, d: "" };
     function mktOldestDay() {
       const list = (state && state.signals) || [];
@@ -19576,9 +19576,13 @@
       // files (~70 MB): read only when the range reaches before RB25_BEFORE, and only the alerts before it are taken
       // (the files above hold everything from 1 Jun 2026).
       ftr25Rec: "fibtl_rebuild_2025_records.jsonl",
-      ftr25Res: "fibtl_rebuild_2025_results.json"
+      ftr25Res: "fibtl_rebuild_2025_results.json",
+      // And from 1 Apr 2023 to 31 Dec 2024 (lakky, 2026-12-13: "increase the backtest data from 2 years to 4 years";
+      // CoinDCX's 15m candles start ~Apr 2023): its own files, read only when the range reaches before RB23_BEFORE.
+      ftr23Rec: "fibtl_rebuild_2023_records.jsonl",
+      ftr23Res: "fibtl_rebuild_2023_results.json"
     };
-    const RB25_BEFORE = "2026-06-01";
+    const RB25_BEFORE = "2026-06-01", RB23_BEFORE = "2025-01-01", RB23_FROM = "2023-04-01";
     // 30m S/R zones are off in the scanner (since 2026-10-16) and their history is
     // dropped here (lakky, 2026-10-27): no 30m zone alert is loaded or kept.
     const isZoneSig = g => !g.kind;
@@ -19829,11 +19833,12 @@
     }
     const impTfKey = tfs => (tfs || impTfs()).join(",") || "all";
     const impTfTest = tfs => tfs.length ? (r => tfs.indexOf(normTf(r.timeframe)) !== -1) : (() => true);
-    // How far back, from the dropdown value: 7d / 1 / 3 / 6 / 12 months, "2025" (1 Jan 2025), "0" (no limit).
-    const IMP_BACK = ["7d", "1", "3", "6", "12", "2025", "0"];
+    // How far back, from the dropdown value: 7d / 1 / 3 / 6 / 12 months, "2025" (1 Jan 2025), "2023" (1 Apr 2023), "0" (no limit).
+    const IMP_BACK = ["7d", "1", "3", "6", "12", "2025", "2023", "0"];
     function impCutoff(v) {
       if (v === "0") return null;
       if (v === "2025") return "2025-01-01";
+      if (v === "2023") return RB23_FROM;
       const d = new Date(); d.setHours(0, 0, 0, 0);
       if (/d$/.test(v)) d.setDate(d.getDate() - parseInt(v, 10)); else d.setMonth(d.getMonth() - parseInt(v, 10));
       return iso(d);
@@ -19875,7 +19880,9 @@
       const fr = rebuildInfo(got.ftrMeta);
       if (fr) all.push(...parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}").records);
       // 1 Jan 2025 to 31 May 2026, when the range asked for it: only what the base rebuild above does not hold.
-      if (got.ftr25Rec) all.push(...parseFibTl(got.ftr25Rec, got.ftr25Res || "{}", "{}").records.filter(r => r.date < RB25_BEFORE));
+      if (got.ftr25Rec) all.push(...parseFibTl(got.ftr25Rec, got.ftr25Res || "{}", "{}").records.filter(r => r.date < RB25_BEFORE && r.date >= RB23_BEFORE));
+      // 1 Apr 2023 to 31 Dec 2024, the same way: only what the 2025 history does not hold.
+      if (got.ftr23Rec) all.push(...parseFibTl(got.ftr23Rec, got.ftr23Res || "{}", "{}").records.filter(r => r.date < RB23_BEFORE));
       const whenKey = r => (r.date || "") + " " + (r.time || "");
       const oldZone = r => isZoneSig(r) ? (is30m(r) || (zr && !r.rb && whenKey(r) < zr.cutoff))
         : (fr && !r.rb && whenKey(r) < fr.cutoff);
@@ -20111,6 +20118,7 @@
                 <option value="6">Last 6 months</option>
                 <option value="12">Last 12 months</option>
                 <option value="2025">Since 1 Jan 2025</option>
+                <option value="2023">Since 1 Apr 2023</option>
                 <option value="0">From the start (all available)</option>
               </select>
             </div>
@@ -20140,7 +20148,7 @@
         const cutoffOf = () => impCutoff(back.value);
         // The pick is remembered (state.ui.sigImpBack / sigImpTf) and used by the quiet refresh too.
         back.value = IMP_BACK.indexOf(preset) !== -1 ? preset : IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1";
-        if (preset === "2025" && mkt.value === "nse") mkt.value = "crypto";
+        if ((preset === "2025" || preset === "2023") && mkt.value === "nse") mkt.value = "crypto";
         let picked = impTfs();
         const tfBox = body.querySelector('#scanTf');
         const paintTf = () => tfBox.querySelectorAll('button').forEach(b => {
@@ -20170,6 +20178,7 @@
             // The 2025 history (large) only when the range reaches before the base rebuild.
             const cut0 = cutoffOf();
             if (wantCrypto && (cut0 === null || cut0 < RB25_BEFORE)) jobs.push(["ftr25Rec", fetchText("ftr25Rec").catch(() => "")], ["ftr25Res", fetchText("ftr25Res").catch(() => "{}")]);
+            if (wantCrypto && (cut0 === null || cut0 < RB23_BEFORE)) jobs.push(["ftr23Rec", fetchText("ftr23Rec").catch(() => "")], ["ftr23Res", fetchText("ftr23Res").catch(() => "{}")]);
             if (wantCrypto) jobs.push(["c4", fetchText("cryptoLive4h")]);
             if (wantNse) jobs.push(["n4", fetchText("nseLive4h")]);
             const got = {}; const texts = await Promise.all(jobs.map(j => j[1]));
@@ -22416,6 +22425,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-13.299', pr: 209, title: 'Load scanner alerts: crypto history from Apr 2023', pts: ['New How far back option: Since 1 Apr 2023 brings the scanner\'s rebuilt fib and trendline alerts back to April 2023 (crypto), about 3 years 8 months.', 'All periods offer the Apr 2023 history once the Jan 2025 one is on the device; BTC filters read back to Feb 2023.', 'CoinDCX candles now start Feb 2023 (CoinDCX has none before ~Apr 2023). Fewer coins in older months: only 20 of 45 traded then.'] },
       { v: '2026-12-13.298', pr: 207, title: 'Saved slots: 5 slots, lock and compare', pts: ['Fib and Trendline tabs have 5 saved slots each (1-3 stay where they were, so the bot\'s "Trendline slot 2" is the same slot)', 'Lock a slot (padlock beside Save): Save and Clear are off for it until you unlock it; the lock syncs to your other devices', 'Compare: up to 4 columns (slots and Now) with every filter and rule side by side (differences marked), the results (net R and %, trades, win rate, avg R and %, profit factor, max drawdown and more, best in green) in each slot\'s own period or one for all, and Net R by period'] },
       { v: '2026-12-13.297', pr: 208, title: 'Weekly audit: BTC move note', pts: ['Analysis: with two BTC move picks (e.g. With BTC + Against BTC) the note under the report said "Showing trades opened undefined only"; it now reads "with BTC\'s move or against BTC\'s move".'] },
       { v: '2026-12-12.296', pr: 206, title: 'Saved slots: new filters save properly', pts: ['A slot saved before Grade / Weekday / Max trades existed now reads them as off, so picking Grade A on it shows Save changes (it showed Saved and could not be saved)', 'Picking such a slot puts those filters back to off instead of leaving what was on the tab'] },
@@ -22847,15 +22857,19 @@
         + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + '</div>' + plOlderNote();
     }
     // Older alerts load only when asked (lakky, 2026-12-11: "load old alerts only when a long Period is picked"): the device
-    // keeps alerts from 1 Jun 2026; the fib / trendline history before it (Jan 2025 on, ~70 MB) is offered once the Period
-    // reaches back past that and none of it is on this device.
+    // keeps alerts from 1 Jun 2026; the fib / trendline history before it (Jan 2025 on, ~70 MB; Apr 2023 on since v.299) is
+    // offered once the Period reaches back past that and none of it is on this device.
     function plOlderNote() {
       const kind = sigKind();
       if ((kind !== 'fib' && kind !== 'trendline') || sigMarketMode() === 'nse' || scannerLocked()) return '';
       const p = sigPeriod(), r = sigPeriodRange();
       if (state.ui.sigDay || (r.from && r.from >= RB25_BEFORE) || (!r.from && p.mode !== 'all' && p.mode !== 'custom')) return '';
-      if ((state.signals || []).some(g => g.kind === kind && g.date < RB25_BEFORE)) return '';
-      return '<div id="plOlder" class="pl-older">This Period starts before ' + fmtDay(RB25_BEFORE) + ', and older alerts are not on this device. <button type="button" class="pl-a" onclick="openScannerImport(\'2025\')">Load Jan 2025 – May 2026 (~70 MB)</button></div>';
+      const held = d => (state.signals || []).some(g => g.kind === kind && g.date < d);
+      const b23 = '<button type="button" class="pl-a" onclick="openScannerImport(\'2023\')">Load Apr 2023 – May 2026 (~95 MB)</button>';
+      if (!held(RB25_BEFORE)) return '<div id="plOlder" class="pl-older">This Period starts before ' + fmtDay(RB25_BEFORE) + ', and older alerts are not on this device. <button type="button" class="pl-a" onclick="openScannerImport(\'2025\')">Load Jan 2025 – May 2026 (~70 MB)</button> ' + b23 + '</div>';
+      // The 2025 history is here: the Apr 2023 - Dec 2024 one is offered once the Period reaches before it (lakky, 2026-12-13).
+      if ((r.from && r.from >= RB23_BEFORE) || held(RB23_BEFORE)) return '';
+      return '<div id="plOlder" class="pl-older">This Period starts before ' + fmtDay(RB23_BEFORE) + ', and older alerts are not on this device. ' + b23 + '</div>';
     }
     // One tap back to what the live bot plays (lakky, 2026-12-11: "one-tap reset to live bot settings"): the bot's setups of
     // this tab's kind that are on, each opening its exact settings (botOpenIn). One setup = one button, more = a short menu.
