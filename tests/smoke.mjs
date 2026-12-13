@@ -10889,6 +10889,9 @@ async function auditFixRun(seed) {
     try {
       await page.goto(base, { waitUntil: 'load' });
       await page.waitForTimeout(200);
+      // Analysis note with several BTC move picks (v.297): no "undefined".
+      const mvTxt = await page.evaluate(() => [mvOnTxt('with,against'), mvOnTxt('flat'), mvOnTxt('')]);
+      check(mvTxt[0] === "with BTC's move or against BTC's move" && mvTxt[1] === 'with BTC flat' && mvTxt[2] === '', name + ': BTC move note: ' + JSON.stringify(mvTxt));
       // Empty journal: Profit factor has nothing to divide.
       const pf = await page.evaluate(() => { const c = [...document.getElementById('kpiRibbon').children].find(x => /^profit factor/i.test(x.innerText.trim())); return c ? c.innerText.replace(/\s+/g, ' ').trim() : ''; });
       check(/^Profit factor — no trades yet/i.test(pf) && !/losses outweigh/.test(pf), name + ': empty profit factor: ' + pf);

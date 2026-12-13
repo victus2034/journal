@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-12.296">
+  <meta name="app-version" content="2026-12-13.297">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -6715,7 +6715,7 @@
       renderJournalArchive();
       renderMarketCalendar('mktCalAnalysis', { pairs: matchSignals().filter(pr => anInRange(pr.signal.date, anRg)), trades: inPeriod.map(x => x.t), cur, rerender: renderAnalysis, scope: from || anRg.to ? (from || 'start') + ' to ' + (anRg.to || 'now') : 'all history' });
       if (anBtcHere && mktFilter()) assume.innerText += ` Showing trades ${mktOnTxt()} only.`;
-      if (anBtcHere && mvFilter()) assume.innerText += ` Showing trades opened ${{ with: "with BTC's move", against: "against BTC's move", flat: "with BTC flat" }[mvFilter()]} only.`;
+      if (anBtcHere && mvFilter()) assume.innerText += ` Showing trades opened ${mvOnTxt(mvFilter())} only.`;
       if (!rows.length) {
         if (anChartInstance) { anChartInstance.destroy(); anChartInstance = null; }
         // Say which filter left nothing, with the way back (not a blank strip).
@@ -17302,6 +17302,8 @@
     function mktFilterLabel(k) { return String(k || "").split(",").map(x => MKT_LABEL[x] || MKT_REL_LABEL[x] || "").filter(Boolean).join(" + "); }
     function mktRelOnly(mf) { const a = String(mf || "").split(",").filter(Boolean); return a.length > 0 && a.every(k => k === "wtr" || k === "atr"); }
     function mktAnyCnt(dc, mf) { return String(mf || "").split(",").some(k => dc[k]); }
+    // Analysis note words for the BTC move pick; several picks join with "or".
+    function mvOnTxt(v) { return String(v || "").split(",").map(k => ({ with: "with BTC's move", against: "against BTC's move", flat: "with BTC flat" })[k]).filter(Boolean).join(" or "); }
     function mvLabel(v) { return String(v || "").split(",").map(k => MV_LABEL[k] || "").filter(Boolean).join(" or "); }
     // "wtr" / "atr" for a long / short on a day of this bias; null on a sideways day or with no BTC data.
     function mktDayRel(bias, side) { return (bias === "bull" || bias === "bear") && (side === "long" || side === "short") ? ((bias === "bull") === (side !== "short") ? "wtr" : "atr") : null; }
@@ -22199,6 +22201,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-13.297', pr: 208, title: 'Weekly audit: BTC move note', pts: ['Analysis: with two BTC move picks (e.g. With BTC + Against BTC) the note under the report said "Showing trades opened undefined only"; it now reads "with BTC\'s move or against BTC\'s move".'] },
       { v: '2026-12-12.296', pr: 206, title: 'Saved slots: new filters save properly', pts: ['A slot saved before Grade / Weekday / Max trades existed now reads them as off, so picking Grade A on it shows Save changes (it showed Saved and could not be saved)', 'Picking such a slot puts those filters back to off instead of leaving what was on the tab'] },
       { v: '2026-12-12.295', pr: 205, title: 'Grade row moves to the right panel', pts: ['The trendline Grade filter (A / B / C) now sits in How each trade is played, under Weekday, so both panels end level', 'Same filter, same counts and results'] },
       { v: '2026-12-12.294', pr: 204, title: 'TL breaks pay the market-order fee', pts: ['A trendline break enters at market, so it now pays taker in and out: 0.05% + 0.05% + 18% GST = 0.118% (it was charged the limit-entry 0.0826%)', 'Signals Exit at results and the Demo account both use it; touches and fibs unchanged', 'lakky\'s 1D TL setup, All: +93.14R → +86.96R'] },
