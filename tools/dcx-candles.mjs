@@ -12,7 +12,7 @@
 // Files (flat, so the branch's top tree lists them all):
 //   BASE.15m.YYYY-MM.json  that UTC month's closed 15m candles (a past month never changes)
 //   BASE.1d.json           every closed UTC day since CoinDCX's first (2021)
-//   index.json             { v, builtAt, starts, coins: { BASE: { pair, first, last, d1First, d1Last } } }
+//   index.json             { v, builtAt, starts, coins: { BASE: { pair, from, first, last, d1First, d1Last } } }
 // BASE is the scanner's name without "USD" (BTC, 1000PEPE); the pair is B-BASE_USDT.
 // Each data file: { v, sym, res, s: [[open time (s), open, high, low, close], ...] }, oldest first.
 // first / last: open times (s) of the first / last 15m candle kept; last + 900 is the
@@ -33,10 +33,14 @@ const env = process.env;
 const DCX_BASE = (env.DCX_BASE || 'https://public.coindcx.com').replace(/\/+$/, '');
 const SCANNER_BASE = (env.SCANNER_BASE || 'https://raw.githubusercontent.com/victus2034/victus-indicator-strategy').replace(/\/+$/, '');
 const DAY = 86400, M15 = 900;
-// 15m: two months before the first alert the journal has (1 Jan 2025): the BTC 4h trend
-// warms up on 40 candles and a 4H candle SL looks back 300 candles (50 days).
+// 15m: two months before the first alert the journal has (1 Apr 2023 since v.299, lakky 2026-12-13:
+// "increase the backtest data from 2 years to 4 years"; CoinDCX's 15m start ~Apr 2023): the BTC 4h
+// trend warms up on 40 candles and a 4H candle SL looks back 300 candles (50 days).
 // 1d: from CoinDCX's first day (a 1W candle SL looks back 300 weeks).
-export const STARTS = { '15m': '2024-11-01', '1d': '2021-01-01' };
+export const STARTS = { '15m': '2023-02-01', '1d': '2021-01-01' };
+// Coins first read before STARTS moved back were read from here: their older months are read once
+// (backfill), and index.json's per-coin `from` then says how far back a coin was asked.
+const OLD_15M_START = '2024-11-01';
 const sec = d => Date.parse(d + 'T00:00:00Z') / 1000;
 export const monthOf = t => new Date(t * 1000).toISOString().slice(0, 7);
 
@@ -106,7 +110,7 @@ export async function main(nowMs = Date.now()) {
   const dir = path.resolve(env.DCX_CANDLES_DIR || 'dcx-candles'), now = Math.floor(nowMs / 1000);
   fs.mkdirSync(dir, { recursive: true });
   const get = async f => { const r = await fetch(SCANNER_BASE + '/' + f); return r.ok ? r.text() : ''; };
-  const [py, ...texts] = await Promise.all(['main/config.py', 'scanner-runtime-state/fib_trendline_alert_records.jsonl', 'scanner-runtime-state/fibtl_rebuild_records.jsonl', 'scanner-runtime-state/fibtl_rebuild_2025_records.jsonl'].map(get));
+  const [py, ...texts] = await Promise.all(['main/config.py', 'scanner-runtime-state/fib_trendline_alert_records.jsonl', 'scanner-runtime-state/fibtl_rebuild_records.jsonl', 'scanner-runtime-state/fibtl_rebuild_2025_records.jsonl', 'scanner-runtime-state/fibtl_rebuild_2023_records.jsonl'].map(get));
   let coins = [...new Set(['BTC', ...configCoins(py), ...recordCoins(texts)])].sort();
   if (env.DCX_ONLY) coins = env.DCX_ONLY.split(',').map(baseOf).filter(Boolean);
   const old = readJson(dir, 'index.json'), idx = { v: 1, builtAt: '', starts: STARTS, coins: Object.assign({}, old && old.coins) };
@@ -119,10 +123,18 @@ export async function main(nowMs = Date.now()) {
         // 15m: from the last candle kept (asked again, laid over it) or STARTS.
         const from15 = was.last ? was.last : sec(STARTS['15m']);
         const rows = await readAll(pair, '15m', from15, now);
+        // Backfill: a coin asked only from a later start gets the months before it, once. Those
+        // months are new files (never checked out), and the backfill ends where the kept ones start.
+        const asked = was.last ? (was.from || sec(OLD_15M_START)) : sec(STARTS['15m']);
+        const older = was.last && asked > sec(STARTS['15m']) ? (await readAll(pair, '15m', sec(STARTS['15m']), asked)).filter(r => r[0] < asked) : [];
         const d1From = was.d1Last ? was.d1Last : sec(STARTS['1d']);
         const days = await readAll(pair, '1d', d1From, now);
         if (!rows.length && !days.length && !was.last) { none++; continue; }
         const months = byMonth(rows);
+        Object.entries(byMonth(older)).forEach(([m, r]) => {
+          const f = b + '.15m.' + m + '.json';
+          if (!fs.existsSync(file(dir, f))) write(dir, f, b, '15m', clean(r));
+        });
         // The month of the last candle kept must be here to add to (the workflow checks it
         // out): writing it from the new candles alone would drop the older ones.
         if (was.last && months[monthOf(was.last)] && !fs.existsSync(file(dir, b + '.15m.' + monthOf(was.last) + '.json'))) throw new Error(b + '.15m.' + monthOf(was.last) + '.json not checked out');
@@ -133,6 +145,8 @@ export async function main(nowMs = Date.now()) {
         });
         if (days.length) write(dir, b + '.1d.json', b, '1d', clean(rowsOf(readJson(dir, b + '.1d.json')).concat(days)));
         const c = Object.assign({ pair }, was);
+        c.from = sec(STARTS['15m']);
+        if (older.length) c.first = Math.min(c.first || Infinity, older[0][0]);
         if (rows.length) { c.first = Math.min(c.first || Infinity, rows[0][0]); c.last = Math.max(c.last || 0, rows[rows.length - 1][0]); }
         if (days.length) { c.d1First = Math.min(c.d1First || Infinity, days[0][0]); c.d1Last = Math.max(c.d1Last || 0, days[days.length - 1][0]); }
         idx.coins[b] = c;

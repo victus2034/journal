@@ -2841,7 +2841,7 @@ async function sigRedesignRun(seed) {
     await page.waitForFunction(() => /alerts/.test((document.getElementById('scanStatus') || {}).innerText || '') && !/Fetching/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
     const dlg = await page.evaluate(() => [document.getElementById('scanBack').value, [...document.querySelectorAll('#scanTf button[aria-pressed="true"]')].map(b => b.dataset.tf).join(','),
       [...document.getElementById('scanBack').options].map(o => o.value).join(','), document.getElementById('scanStatus').innerText]);
-    check(dlg[0] === '12' && dlg[1] === '1D' && dlg[2] === '7d,1,3,6,12,2025,0' && /1D · earliest/.test(dlg[3]) && /^2 alerts/.test(dlg[3]), 'dialog remembers 12 months + 1D, lists the ranges: ' + JSON.stringify(dlg));
+    check(dlg[0] === '12' && dlg[1] === '1D' && dlg[2] === '7d,1,3,6,12,2025,2023,0' && /1D · earliest/.test(dlg[3]) && /^2 alerts/.test(dlg[3]), 'dialog remembers 12 months + 1D, lists the ranges: ' + JSON.stringify(dlg));
     await page.click('#scanTf button[data-tf="4H"]');
     await page.selectOption('#scanBack', '2025');
     await page.waitForFunction(() => /4H \+ 1D/.test(document.getElementById('scanStatus').innerText) && /no alerts before/.test(document.getElementById('scanOut').innerText), null, { timeout: 8000 });
@@ -7927,9 +7927,16 @@ async function proLapRun() {
     // Live bot: one tap back to the bot's setups of this kind (Trendline: TL breaks, TL with BTC trend).
     const lb = await page.evaluate(() => { setSigKind('trendline'); plHeadPaint(); const b = document.getElementById('plBotReset'); if (!b) return null; const ks = [...b.querySelectorAll('[data-botopen]')].map(x => x.dataset.botopen); setSigDow('sat'); (b.querySelector('[data-botopen]') || b).click(); return { ks, dow: state.ui.sigDow, kind: sigKind() }; });
     check(lb && lb.ks.join() === 'brk,trend' && lb.dow === '' && lb.kind === 'trendline', 'Live bot button: ' + JSON.stringify(lb));
-    // Older alerts: offered (not loaded) once the Period reaches before 1 Jun 2026 and none are on the device.
-    const old = await page.evaluate(() => { const has = (state.signals || []).some(g => g.kind === 'trendline' && g.date < RB25_BEFORE); const p = sigPeriod().mode; setSigPeriod('all'); const all = !!document.getElementById('plOlder'); setSigPeriod('7d'); const wk = !!document.getElementById('plOlder'); setSigPeriod(p); return { has, all, wk }; });
+    // Older alerts: offered (not loaded) once the Period reaches before 1 Jun 2026 (or 1 Jan 2025) and none are on the device.
+    const old = await page.evaluate(() => { const has = (state.signals || []).some(g => g.kind === 'trendline' && g.date < RB25_BEFORE) && (state.signals || []).some(g => g.kind === 'trendline' && g.date < RB23_BEFORE); const p = sigPeriod().mode; setSigPeriod('all'); const all = !!document.getElementById('plOlder'); setSigPeriod('7d'); const wk = !!document.getElementById('plOlder'); setSigPeriod(p); return { has, all, wk }; });
     check(old.all === !old.has && !old.wk, 'older alerts note on All only when none are held: ' + JSON.stringify(old));
+    // 4-year history (v.299): Since 1 Apr 2023 and the Apr 2023 - Dec 2024 files, only alerts before 2025 taken from them.
+    const h23 = await page.evaluate(() => {
+      const line = (d, k) => JSON.stringify({ from: [32427.5, '2022-05-31 05:30'], id: 'tl|BTCUSD|1d|0|' + k + '@1|rb', key: 'tl|BTCUSD|1d|0|' + k, kind: 'trendline', line: 0, market: 'crypto', plan: { entry: 29067.08, side: 'long', sl: 28700, target_r: 1 }, price: 29100, rebuild: true, sent_ts: Date.parse(d + 'T06:00:00Z') / 1000, symbol: 'BTCUSD', tf: '1d', to: [29184.8, '2023-03-30 05:30'] });
+      const plan = buildScannerPlan({ fin: '', pen: '', ft: '', ftr: '{}', flv: '{}', ftr23Rec: [line('2023-05-02', 1), line('2025-02-01', 2)].join('\n'), ftr23Res: '{}' }, null, () => true, false, false);
+      return { cut: impCutoff('2023'), back: IMP_BACK.indexOf('2023') !== -1, dates: plan.incoming.filter(r => /^tl\|BTCUSD\|1d\|0\|/.test(r.key)).map(r => r.date) };
+    });
+    check(h23.cut === '2023-04-01' && h23.back && h23.dates.join() === '2023-05-02', 'Apr 2023 history: ' + JSON.stringify(h23));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
