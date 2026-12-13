@@ -201,6 +201,52 @@ def book(x, entry, sl, mkt, side, tp1):
     return True, "timeout" if o == "timeout" else "open", None
 
 
+# ---------------------------------------------------------------- news (journal v.300, News trades)
+# Same dates as the journal's NEWS_CPI / NEWS_PPI / NEWS_FOMC: CPI / PPI at 08:30 and FOMC at 14:00 New York time.
+NEWS_CPI = ["2023-01-12", "2023-02-14", "2023-03-14", "2023-04-12", "2023-05-10", "2023-06-13", "2023-07-12", "2023-08-10", "2023-09-13", "2023-10-12", "2023-11-14", "2023-12-12", "2024-01-11", "2024-02-13", "2024-03-12", "2024-04-10", "2024-05-15", "2024-06-12", "2024-07-11", "2024-08-14", "2024-09-11", "2024-10-10", "2024-11-13", "2024-12-11", "2025-01-15", "2025-02-12", "2025-03-12", "2025-04-10", "2025-05-13", "2025-06-11", "2025-07-15", "2025-08-12", "2025-09-11", "2025-10-24", "2025-12-18", "2026-01-13", "2026-02-13", "2026-03-11", "2026-04-10", "2026-05-12", "2026-06-10", "2026-07-14", "2026-08-12", "2026-09-11", "2026-10-14", "2026-11-10", "2026-12-10", "2027-01-13", "2027-02-11", "2027-03-10", "2027-04-13", "2027-05-12", "2027-06-10", "2027-07-14", "2027-08-11", "2027-09-14", "2027-10-14", "2027-11-10", "2027-12-10"]
+NEWS_PPI = ["2023-01-18", "2023-02-16", "2023-03-15", "2023-04-13", "2023-05-11", "2023-06-14", "2023-07-13", "2023-08-11", "2023-09-14", "2023-10-11", "2023-11-15", "2023-12-13", "2024-01-12", "2024-02-16", "2024-03-14", "2024-04-11", "2024-05-14", "2024-06-13", "2024-07-12", "2024-08-13", "2024-09-12", "2024-10-11", "2024-11-14", "2024-12-12", "2025-01-14", "2025-02-13", "2025-03-13", "2025-04-11", "2025-05-15", "2025-06-12", "2025-07-16", "2025-08-14", "2025-09-10", "2025-11-25", "2026-01-14", "2026-01-30", "2026-02-27", "2026-03-18", "2026-04-14", "2026-05-13", "2026-06-11", "2026-07-15", "2026-08-13", "2026-09-10", "2026-10-15", "2026-11-13", "2026-12-15", "2027-01-14"]
+NEWS_FOMC = ["2023-02-01", "2023-03-22", "2023-05-03", "2023-06-14", "2023-07-26", "2023-09-20", "2023-11-01", "2023-12-13", "2024-01-31", "2024-03-20", "2024-05-01", "2024-06-12", "2024-07-31", "2024-09-18", "2024-11-07", "2024-12-18", "2025-01-29", "2025-03-19", "2025-05-07", "2025-06-18", "2025-07-30", "2025-09-17", "2025-10-29", "2025-12-10", "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09"]
+
+
+def ny_ms(d, hh, mm):
+    """New York wall time -> UTC ms (daylight time: second Sunday of March to first Sunday of November)."""
+    y, mo, da = (int(v) for v in d.split("-"))
+    def sun(m, nth):
+        f = (date(y, m, 1).weekday() + 1) % 7  # 0 = Sunday
+        return 1 + (7 - f) % 7 + 7 * (nth - 1)
+    dst = 3 < mo < 11 or (mo == 3 and da >= sun(3, 2)) or (mo == 11 and da < sun(11, 1))
+    return int(datetime(y, mo, da, hh + (4 if dst else 5), mm, tzinfo=timezone.utc).timestamp() * 1000)
+
+
+NEWS_MS = sorted([ny_ms(d, 8, 30) for d in NEWS_CPI + NEWS_PPI] + [ny_ms(d, 14, 0) for d in NEWS_FOMC])
+NEWS_EVAL_MIN = {"crypto": {"4H": 60, "1D": 240, "1W": 1440, "1M": 1440}, "nse": {"4H": 60, "1D": 60, "1W": 1440, "1M": 1440}}
+
+
+def news_parse(v):
+    """"" = leave out fills within 15 min (default), "keep", "skip:N" / "only:N"."""
+    m = re.match(r"^(skip|only):(\d+)$", str(v or ""))
+    if v == "keep":
+        return ("keep", 15)
+    return (m.group(1), int(m.group(2))) if m else ("skip", 15)
+
+
+def news_dist(a, b):
+    """Minutes from the nearest release to [a, b) ms; 0 inside it."""
+    i = bisect_left(NEWS_MS, a)
+    best = math.inf
+    for t in NEWS_MS[max(0, i - 1):i + 1]:
+        best = min(best, a - t if t < a else t - b if t >= b else 0)
+    return best / 60000
+
+
+def news_keep(dist, rule):
+    mode, mins = rule
+    if mode == "keep":
+        return True
+    near = dist is not None and dist <= mins
+    return not near if mode == "skip" else near
+
+
 # ---------------------------------------------------------------- loading
 class Data:
     pass
@@ -213,8 +259,7 @@ def fibtl_alert(r, res, lv, mkt_ok):
     if not r.get("id") or not r.get("sent_ts") or entry is None or sl is None:
         return None
     x = res.get(r["id"])
-    if r.get("rebuild") and x and x.get("news_window"):
-        return None
+    # News fills stay in (journal v.300): the News trades rule picks them, by the fill below.
     mkt = "nse" if r.get("market") == "nse" else "crypto"
     d, hm, t0 = ist(r["sent_ts"])
     kind = {"trendline": "trendline", "zone": "zone"}.get(r.get("kind"), "fib")
@@ -228,6 +273,7 @@ def fibtl_alert(r, res, lv, mkt_ok):
              side="short" if plan.get("side") == "short" else "long", entry=entry, stop=sl, t0=t0, date=d, time=hm,
              rb=bool(r.get("rebuild")), brk=bool(r.get("broken")) or key.startswith("tlbreak|"), scan=(filled, outcome, rr), tp1=tp1)
     a["s"] = -1 if a["side"] == "short" else 1
+    a["fts"] = num(x.get("fill_ts")) if x and x.get("filled") else None
     if kind == "trendline":
         a["line"] = r["line"] if r.get("line") in (0, 1) else (int(parts[3]) if len(parts) > 3 and parts[3] in ("0", "1") else (1 if a["side"] == "short" else 0))
     if kind == "fib":
@@ -695,12 +741,14 @@ def main(argv):
                     p.append(1)
             return bk["left"] <= 1e-9
 
+        fx = {}
+
         def done(r, label, b=None):
             # xt: when the trade is out (ms) - the close of the candle it ended on; One trade per coin reads it.
             xt = (b[0] * 1000 + resms) if b is not None else None
             if label == "Partial":
-                return {"filled": True, "r": real(bk["got"]), "label": label, "xt": xt}
-            return {"filled": True, "r": real(bk["got"] + bk["left"] * r), "label": ("Part + " if bk["n"] else "") + label, "xt": xt}
+                return {"filled": True, "r": real(bk["got"]), "label": label, "xt": xt, "ft": fx.get("ft")}
+            return {"filled": True, "r": real(bk["got"] + bk["left"] * r), "label": ("Part + " if bk["n"] else "") + label, "xt": xt, "ft": fx.get("ft")}
         if mkt == "nse":
             resms = 60 * 60000
             bars = [b for b in series.get("NSE:" + sym + "_60", ([], []))[1] if b[0] * 1000 + resms > t0]
@@ -738,6 +786,7 @@ def main(argv):
             eb = next((b for i, b in enumerate(bars) if idx[i] >= idx[fi] + BARS), None)
             end, nse_over = (eb[0] * 1000, True) if eb else (math.inf, False)
         f = bars[fi]
+        fx["ft"] = f[0] * 1000
         hit = lambda b, p: (b[3] <= p if s > 0 else b[2] >= p)
         if hit(f, stop):
             return done(sl_r, "SL", f)
@@ -910,7 +959,7 @@ def main(argv):
             filled, _, r = x["scan"]
             if r is not None and c.get("nofee"):
                 r += COST[a["mkt"]] / (abs(x["entry"] - x["stop"]) / x["entry"] * 100)
-            return {"filled": filled, "r": r, "label": "scanner"}
+            return {"filled": filled, "r": r, "label": "scanner", "src": "scanner"}
         if x["stop"] is None:
             return {"filled": x["scan"][0], "r": None, "label": "no candles" if x.get("nodata") else "no stop"}
         if a["mkt"] == "nse" and a["sym"] not in nse_syms:
@@ -926,6 +975,26 @@ def main(argv):
         if o["label"] == "no candles":
             o["filled"] = x["scan"][0]
         return o
+
+    def news_rows(rows, c):
+        """News trades (journal v.300, sigNewsDist): a trade's fill near a CPI / PPI / FOMC release. Target walks use the
+        fill candle (15m, NSE 1h); the scanner's own result its fill_ts plus its fill candle. No result = kept."""
+        rule = news_parse(c.get("news", ""))
+        if rule[0] == "keep":
+            return rows
+        out = []
+        for x in rows:
+            a, r, d = x["a"], x["res"], None
+            if r.get("r") is not None:
+                if r.get("src") == "scanner":
+                    if a.get("fts") is not None:
+                        t = a["fts"] * 1000
+                        d = news_dist(t, t + NEWS_EVAL_MIN[a["mkt"]].get({"1MO": "1M"}.get(str(a["tf"] or "").strip().upper(), str(a["tf"] or "").strip().upper()), 60) * 60000)
+                elif r.get("ft") is not None:
+                    d = news_dist(r["ft"], r["ft"] + (60 if a["mkt"] == "nse" else RESM) * 60000)
+            if news_keep(d, rule):
+                out.append(x)
+        return out
 
     def limit(rows, c):
         """Max trades (keep the first N alerts in any rolling hour / 4 hours / day; journal v.247) and One trade per
@@ -1025,6 +1094,7 @@ def main(argv):
         rows = view(c)
         for x in rows:
             x["res"] = result(x, c)
+        rows = news_rows(rows, c)
         if c.get("cap") or c.get("one"):
             rows = limit(rows, c)
         res = {x["a"]["key"]: dict(x["res"], tf=x["a"]["tf"], date=x["a"]["date"], sym=x["a"]["sym"], brk=x["a"]["brk"],
