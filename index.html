@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-13.299">
+  <meta name="app-version" content="2026-12-13.300">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1415,6 +1415,7 @@
           <div class="sig-row" data-k="btc"><span class="sig-lab">BTC day</span><div class="sig-ctl"><div id="sigMktBar"></div></div></div>
           <div class="sig-row" data-k="btcmv"><span class="sig-lab">BTC move</span><div class="sig-ctl"><div id="sigMvBar"></div></div></div>
           <div class="sig-row" data-k="dow"><span class="sig-lab">Weekday</span><div class="sig-ctl"><div id="sigDowBar"></div></div></div>
+          <div class="sig-row" data-k="news"><span class="sig-lab">News trades</span><div class="sig-ctl"><div id="sigNewsBar"></div></div></div>
           <div class="sig-row hidden" data-k="nifty"><span class="sig-lab">Nifty day</span><div class="sig-ctl"><div id="sigNiftyBar"></div></div></div>
           <div class="sig-row" data-k="cap"><span class="sig-lab">Max trades</span><div class="sig-ctl"><div id="sigCapBar"></div></div></div>
           <div class="sig-row" data-k="one"><span class="sig-lab">One trade per coin</span><div class="sig-ctl"><div id="sigOneBar"></div></div></div>
@@ -4963,6 +4964,9 @@
       renderSlotBar(kind);
       if (mfSig) { pairs = pairs.filter(pr => mktPassSig(pr.signal)); preCoin = preCoin.filter(pr => mktPassSig(pr.signal)); }
       if (niftyHere && niftyFilter()) { pairs = pairs.filter(pr => niftyPassSig(pr.signal)); preCoin = preCoin.filter(pr => niftyPassSig(pr.signal)); }
+      // News trades: by each trade's fill, so before Max trades / One trade per coin (a left-out trade takes no place).
+      renderSigNewsBar(pairs);
+      pairs = sigNewsPairs(pairs); preCoin = sigNewsPairs(preCoin);
       const dowK = sigDowKey(), dowN0 = pairs.length;
       renderSigDowBar(sigDowCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
       if (dowK) { pairs = pairs.filter(pr => sigDowPass(pr.signal, dowK)); preCoin = preCoin.filter(pr => sigDowPass(pr.signal, dowK)); }
@@ -12445,6 +12449,97 @@
       mk('Mon – Fri', 'wk', cur === 'mon,tue,wed,thu,fri', () => setSigDow('mon,tue,wed,thu,fri', 1));
       mk('Sat – Sun', 'we', cur === 'sat,sun', () => setSigDow('sat,sun', 1));
     }
+    // News trades (lakky, 2026-12-13: "add a filter of adding news trades on or off ... 30m before and after news or 15m
+    // ... 5,10,15,30,45,60m"): trades that filled near a US CPI / PPI release (08:30 New York) or an FOMC decision
+    // (14:00 New York). The trade's fill counts: with Exit at, the 15m candle (1h on NSE) the walk filled in; else the
+    // scanner's own fill candle (crypto 1D: a 4h candle, so wider than the minutes picked). An alert that never filled
+    // is no trade and stays. Stored as state.ui.sigNews: "" = Skip ±15 min (the backtest standard until v.300, when the
+    // rebuilt history left those fills out), "keep" = every trade, "skip:N" / "only:N" = leave out / only trades within
+    // N minutes. Dates: BLS release calendar (with the 2025 shutdown changes) and the Fed's FOMC calendar; the scanner
+    // keeps the same list (research/zone_rebuild.py NEWS_TS).
+    const NEWS_CPI = ["2023-01-12", "2023-02-14", "2023-03-14", "2023-04-12", "2023-05-10", "2023-06-13", "2023-07-12", "2023-08-10", "2023-09-13", "2023-10-12", "2023-11-14", "2023-12-12",
+      "2024-01-11", "2024-02-13", "2024-03-12", "2024-04-10", "2024-05-15", "2024-06-12", "2024-07-11", "2024-08-14", "2024-09-11", "2024-10-10", "2024-11-13", "2024-12-11",
+      "2025-01-15", "2025-02-12", "2025-03-12", "2025-04-10", "2025-05-13", "2025-06-11", "2025-07-15", "2025-08-12", "2025-09-11", "2025-10-24", "2025-12-18",
+      "2026-01-13", "2026-02-13", "2026-03-11", "2026-04-10", "2026-05-12", "2026-06-10", "2026-07-14", "2026-08-12", "2026-09-11", "2026-10-14", "2026-11-10", "2026-12-10",
+      "2027-01-13", "2027-02-11", "2027-03-10", "2027-04-13", "2027-05-12", "2027-06-10", "2027-07-14", "2027-08-11", "2027-09-14", "2027-10-14", "2027-11-10", "2027-12-10"];
+    const NEWS_PPI = ["2023-01-18", "2023-02-16", "2023-03-15", "2023-04-13", "2023-05-11", "2023-06-14", "2023-07-13", "2023-08-11", "2023-09-14", "2023-10-11", "2023-11-15", "2023-12-13",
+      "2024-01-12", "2024-02-16", "2024-03-14", "2024-04-11", "2024-05-14", "2024-06-13", "2024-07-12", "2024-08-13", "2024-09-12", "2024-10-11", "2024-11-14", "2024-12-12",
+      "2025-01-14", "2025-02-13", "2025-03-13", "2025-04-11", "2025-05-15", "2025-06-12", "2025-07-16", "2025-08-14", "2025-09-10", "2025-11-25",
+      "2026-01-14", "2026-01-30", "2026-02-27", "2026-03-18", "2026-04-14", "2026-05-13", "2026-06-11", "2026-07-15", "2026-08-13", "2026-09-10", "2026-10-15", "2026-11-13", "2026-12-15", "2027-01-14"];
+    const NEWS_FOMC = ["2023-02-01", "2023-03-22", "2023-05-03", "2023-06-14", "2023-07-26", "2023-09-20", "2023-11-01", "2023-12-13",
+      "2024-01-31", "2024-03-20", "2024-05-01", "2024-06-12", "2024-07-31", "2024-09-18", "2024-11-07", "2024-12-18",
+      "2025-01-29", "2025-03-19", "2025-05-07", "2025-06-18", "2025-07-30", "2025-09-17", "2025-10-29", "2025-12-10",
+      "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09"];
+    // A New York wall time -> UTC ms (US daylight time: second Sunday of March to first Sunday of November).
+    function nyMs(d, hh, mm) {
+      const [y, mo, da] = d.split("-").map(Number), sun = (m, nth) => { const f = new Date(Date.UTC(y, m, 1)).getUTCDay(); return 1 + (7 - f) % 7 + 7 * (nth - 1); };
+      const dst = (mo > 3 && mo < 11) || (mo === 3 && da >= sun(2, 2)) || (mo === 11 && da < sun(10, 1));
+      return Date.UTC(y, mo - 1, da, hh + (dst ? 4 : 5), mm);
+    }
+    const NEWS_MS = NEWS_CPI.concat(NEWS_PPI).map(d => nyMs(d, 8, 30)).concat(NEWS_FOMC.map(d => nyMs(d, 14, 0))).sort((a, b) => a - b);
+    const SIG_NEWS_MINS = [5, 10, 15, 30, 45, 60], SIG_NEWS_DEF = 15;
+    function sigNewsParse(v) {
+      v = String(v || "");
+      if (v === "keep") return { mode: "keep", min: SIG_NEWS_DEF };
+      const m = /^(skip|only):(\d+)$/.exec(v), n = m ? +m[2] : SIG_NEWS_DEF;
+      return { mode: m ? m[1] : "skip", min: SIG_NEWS_MINS.indexOf(n) !== -1 ? n : SIG_NEWS_DEF };
+    }
+    function sigNewsRaw() { return sigNewsParse(state.ui.sigNews); }
+    // The key as stored ("" for the default, Off ±15 min).
+    function sigNewsKey() { const r = sigNewsRaw(); return r.mode === "keep" ? "keep" : r.mode === "skip" && r.min === SIG_NEWS_DEF ? "" : r.mode + ":" + r.min; }
+    function sigNewsLabel(k) {
+      const r = sigNewsParse(k === undefined ? state.ui.sigNews : k);
+      return r.mode === "keep" ? "News trades in" : (r.mode === "skip" ? "No trades" : "Only trades") + " ±" + r.min + " min of news";
+    }
+    // Minutes between a trade's fill candle and the nearest release (0: the release falls inside it); null: no fill known.
+    const NEWS_EVAL_MIN = { crypto: { "4H": 60, "1D": 240, "1W": 1440, "1M": 1440 }, nse: { "4H": 60, "1D": 60, "1W": 1440, "1M": 1440 } };
+    function sigNewsDist(pr) {
+      const sig = pr && pr.signal, o = sig ? outcomeOf(pr) : null;
+      if (!o || o.r == null) return null;
+      let a, b;
+      if (o.source === "target") { const w = tgtPath(sig); if (!w || w.none || !isFinite(w.ft)) return null; a = w.ft; b = a + (isNseSig(sig) ? NSE_RES : TGT_RES) * 60000; }
+      else if (sig.fillTs != null && isFinite(sig.fillTs)) { a = sig.fillTs * 1000; b = a + ((NEWS_EVAL_MIN[isNseSig(sig) ? "nse" : "crypto"][normTf(sig.timeframe)] || 60) * 60000); }
+      else return null;
+      // nearest release to [a, b)
+      let lo = 0, hi = NEWS_MS.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (NEWS_MS[mid] < a) lo = mid + 1; else hi = mid; }
+      let best = Infinity;
+      [lo - 1, lo].forEach(i => { const t = NEWS_MS[i]; if (t === undefined) return; const d = t < a ? a - t : t >= b ? t - b : 0; if (d < best) best = d; });
+      return best / 60000;
+    }
+    // Whether a trade stays under news setting r ({ mode, min }); dist from sigNewsDist.
+    function sigNewsKeep(dist, r) {
+      if (r.mode === "keep") return true;
+      const near = dist != null && dist <= r.min;
+      return r.mode === "skip" ? !near : near;
+    }
+    function sigNewsPairs(pairs) { const r = sigNewsRaw(); return r.mode === "keep" ? pairs : pairs.filter(pr => sigNewsKeep(sigNewsDist(pr), r)); }
+    function setSigNews(mode, min) {
+      const r = sigNewsRaw(), m = mode || r.mode, n = min || r.min;
+      state.ui.sigNews = m === "keep" ? "keep" : m === "skip" && n === SIG_NEWS_DEF ? "" : m + ":" + n;
+      sigVisible = SIG_PAGE; save(); renderSignalsTable();
+    }
+    // cnt: { all, near: { min: trades within min } } before the News row.
+    function renderSigNewsBar(pairs) {
+      const bar = document.getElementById('sigNewsBar');
+      if (!bar) return;
+      const r = sigNewsRaw(), ds = pairs.map(sigNewsDist), trades = ds.filter(d => d != null).length;
+      const near = m => ds.filter(d => d != null && d <= m).length;
+      bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
+      bar.title = "US CPI / PPI (08:30 New York) and FOMC (14:00 New York) releases. In: every trade counts. No trades: leave out trades that filled within the minutes picked, before or after a release. Only: just those trades. The fill is the walk's 15m candle with Exit at, else the scanner's fill candle (wider).";
+      bar.innerHTML = '';
+      const mk = (label, key, act, js) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.news = key;
+        b.className = 'px-2 py-1 rounded-md font-semibold ' + (act ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.innerText = label; b.onclick = js; bar.appendChild(b);
+      };
+      mk('In ' + trades, 'keep', r.mode === 'keep', () => setSigNews('keep'));
+      mk('Off', 'skip', r.mode === 'skip', () => setSigNews('skip'));
+      mk('Only', 'only', r.mode === 'only', () => setSigNews('only'));
+      if (r.mode === 'keep') return;
+      const sep = document.createElement('span'); sep.className = 'text-slate-600 px-1'; sep.innerText = '±'; bar.appendChild(sep);
+      SIG_NEWS_MINS.forEach(m => mk(m + 'm ' + near(m), 'm' + m, r.min === m, () => setSigNews(r.mode, m)));
+    }
     // Grade (lakky, 2026-12-11: "it does not make any sense of score ... any scoring way to mark"): Score only exists on zone
     // alerts, so trendline alerts get an A / B / C mark instead, from what was known when the alert fired: a break +1 / a
     // touch -1, the alert's own stop under 1% -1 / 2% or wider +1, a crypto alert with BTC's trend +1 / against it -1 (the
@@ -12954,17 +13049,17 @@
     }
     function toggleSigRows() { state.ui.sigAllRows = !sigRowsAll(); save(); paintSigMore(); }
     function resetSigWhich() {
-      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "" });
+      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "" });
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
     // Which rows are set away from their default (a dot on the label). Period is left out: any
     // period is a normal pick.
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), dow: !!sigDowKey(), grade: !!sigGradeKey(),
+      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), dow: !!sigDowKey(), news: !!sigNewsKey(), grade: !!sigGradeKey(),
         tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
     }
-    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "nifty", "cap", "one"];
+    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "news", "nifty", "cap", "one"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
     function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
@@ -12992,6 +13087,7 @@
         if (btcHere !== false && mvFilter()) bits.push(mvHint());
         if (niftyHere && niftyFilter()) bits.push(niftyDaysTxt());
         if (sigDowKey()) bits.push(sigDowLabel(sigDowKey()) + ' only');
+        if (sigNewsKey()) bits.push(sigNewsLabel());
         if (sigCapN()) bits.push('max ' + sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word);
         if (sigOneOn()) bits.push('one trade per coin');
         which.innerText = bits.join(' · ');
@@ -15535,14 +15631,14 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey() }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey() }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -15579,6 +15675,7 @@
       if (state.ui.bsPhase) pairs = pairs.filter(pr => bsPhaseOf(pr.signal) === state.ui.bsPhase);
       { const dk = sigDowKey(); if (dk) pairs = pairs.filter(pr => sigDowPass(pr.signal, dk)); }
       { const gk = sigGradeKey(); if (gk) pairs = pairs.filter(pr => sigGradePass(pr.signal, gk)); }
+      pairs = sigNewsPairs(pairs);
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
@@ -15596,7 +15693,7 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
@@ -15688,7 +15785,7 @@
     function bsUni(ctx, lvl) {
       lvl = lvl || "";
       if (ctx.U[lvl]) return ctx.U[lvl];
-      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0 });
+      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep" });
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
       const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
@@ -15704,7 +15801,9 @@
       let ok = u.ok;
       // One trade per coin hangs on each trade's exit, so it (and Max trades, which counts only kept alerts) is
       // applied per set of rules in bsFast (bsLimit); the set itself is taken with both off.
-      const lim = c.sigOne === true ? { sigCap: 0, sigOne: false } : {};
+      // News trades hang on each trade's fill the same way: the set is taken with every trade in (bsFill keeps each
+      // trade's minutes from news, bsLimit leaves them out before Max trades / One trade per coin).
+      const lim = Object.assign(bsLimited(c) ? { sigCap: 0, sigOne: false } : {}, { sigNews: "keep" });
       if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0 }, lim)), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs))
         .forEach(pr => { const i = u.at.get(bsId(pr.signal)); if (i === undefined) ok = false; else idx.push(i); });
       const f = ok ? Int32Array.from(idx).sort() : null;
@@ -15718,7 +15817,7 @@
       let e = ctx.R.get(k);
       if (e) { ctx.R.delete(k); ctx.R.set(k, e); return e; }
       const n = bsUni(ctx, c.sigLvl).pairs.length;
-      e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n), x: new Float64Array(n).fill(NaN) };
+      e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n), x: new Float64Array(n).fill(NaN), nw: new Float64Array(n).fill(NaN) };
       ctx.R.set(k, e);
       if (ctx.R.size > BS_RULE_CACHE) ctx.R.delete(ctx.R.keys().next().value);
       return e;
@@ -15740,6 +15839,7 @@
           const xOf = o => { if (!o) return NaN; const tm = demoTimesOf(o, g); return isFinite(tm.xt) ? tm.xt : -Infinity; };
           // 16: no order (no stop this way, or a stop past the entry) - takes no Max trades / coin place (sigCapPairs).
           const no = g.slNone || badStop(g) ? 16 : 0;
+          { const d = sigNewsDist(pr); e.nw[i] = d == null ? NaN : d; }
           if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4 | no; return; } }
           let s = 1 | no;
           if (on) {
@@ -15761,7 +15861,7 @@
       if (!u.ok) return null;
       const f0 = bsSet(c, ctx);
       if (!f0) return null;
-      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f0), f = c.sigOne === true ? bsLimit(c, u, e, f0) : f0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
+      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f0), f = bsLimited(c) ? bsLimit(c, u, e, f0) : f0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
       let alerts = 0;
       for (let j = 0; j < f.length; j++) {
         const i = f[j], s = e.s[i];
@@ -15777,18 +15877,23 @@
     }
     // Max trades + One trade per coin on the places f, for one set of rules: the same steps as sigCapPairs (alert
     // order, a coin is busy until its trade's exit, a skipped alert takes no Max trades slot).
+    // Whether a mix's set is taken whole and cut per set of rules (bsLimit): One trade per coin, or News trades not In.
+    function bsLimited(c) { return c.sigOne === true || sigNewsParse(c.sigNews).mode !== "keep"; }
     function bsLimit(c, u, e, f) {
       if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); u.kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || "")); }
       const n = Number.isInteger(c.sigCap) && c.sigCap >= 1 && c.sigCap <= 10 ? c.sigCap : 0;
       const ms = (SIG_CAP_WINS.find(w => w.k === c.sigCapWin) || SIG_CAP_WINS.find(w => w.k === "1d")).ms;
       // ties: key order, then the tab's order (as sigCapPairs)
       const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.kk[a] < u.kk[b] ? -1 : u.kk[a] > u.kk[b] ? 1 : u.j[a] - u.j[b]));
-      const keep = new Set(), kept = [], busy = {};
+      const keep = new Set(), kept = [], busy = {}, nr = sigNewsParse(c.sigNews), one = c.sigOne === true;
       let from = 0;
       for (const i of order) {
         const t = u.tms[i];
+        // News trades first (sigNewsPairs runs before sigCapPairs on the tab).
+        if (!sigNewsKeep(e.nw[i] === e.nw[i] ? e.nw[i] : null, nr)) continue;
+        if (!one && !n) { keep.add(i); continue; }
         if (!isFinite(t) || e.s[i] & 16) { keep.add(i); continue; }
-        const x = e.x[i], coin = x === x ? u.coin[i] : "";
+        const x = e.x[i], coin = one && x === x ? u.coin[i] : "";
         if (coin && busy[coin] > t) continue;
         if (n) { while (from < kept.length && kept[from] <= t - ms) from++; if (kept.length - from >= n) continue; kept.push(t); }
         keep.add(i);
@@ -18112,7 +18217,7 @@
         sigEarly: r.early > 0 ? botPick(r.early, EARLY_PCTS, name + " early entry %", warn) : 0, sigStop: st, sigPart: { q: 0, at: 1, atP: 0.5, beQ: 0 }, sigTrail: tr, sigHold: r.hold > 0 ? "20" : "tp" };
     }
     const BOT_BASE = { sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "", sigCoins: "", sigLvl: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "" };
-    const BOT_OPEN_RESET = { niftyFilter: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigCoinRank: "" };
+    const BOT_OPEN_RESET = { niftyFilter: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigCoinRank: "", sigNews: "keep" }; // the bot trades through news
     let botSetMemo = null;
     function botSetups(cfg) {
       const c = cfg || botCfg(), key = JSON.stringify(c);
@@ -18293,7 +18398,7 @@
     // The Signals settings a setup is played with, on state for fn (never saved), and back after it.
     const BOT_UI_KEYS = BS_KEYS.concat(["sigKind", "sigNoFee", "sigSkipTiny", "mktTf", "sigDay", "sigCoinPicks", "sigCoinRank"]);
     function botWith(s, c, fn) {
-      const put = Object.assign({}, s.cfg, { sigKind: s.kind, sigNoFee: false, sigSkipTiny: false, mktTf: s.custom && s.cfg.mktTf ? s.cfg.mktTf : c.trendTf, sigDay: "" }), was = {};
+      const put = Object.assign({}, s.cfg, { sigKind: s.kind, sigNoFee: false, sigSkipTiny: false, mktTf: s.custom && s.cfg.mktTf ? s.cfg.mktTf : c.trendTf, sigDay: "", sigNews: "keep" }), was = {}; // the bot trades through news (no News trades rule yet)
       BOT_UI_KEYS.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (put[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(put[k])); });
       const memo = sigOutMemo; sigOutMemo = null;
       try { return fn(); } finally { sigOutMemo = memo; BOT_UI_KEYS.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
@@ -19028,7 +19133,7 @@
     const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N }, (_, i) => i);
     const slotEmpty = () => SLOT_IDX.map(() => null);
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
-      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade"];
+      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
     const SLOT_SKIP = { fib: ["sigTlType", "sigGrade"], trendline: ["sigLvlOff", "sigLvl"] };
     // The settings now, read the way the tab reads them.
@@ -19044,7 +19149,7 @@
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
     const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
       sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s",
-      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s" };
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s", sigNews: "s" };
     function slotValOk(k, v) {
       const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
       if (t === "s") return typeof v === "string" && v.length <= 120;
@@ -19089,7 +19194,7 @@
     // Filters added after a slot was saved (Max trades, One trade per coin, Weekday, Grade...) are not in it: such a slot
     // means them off. A missing key used to count as "same as now", so Grade A on an older slot showed Saved and could not
     // be saved, and picking the slot left the tab's Grade as it was (lakky, 2026-12-12, v.296).
-    const SLOT_DEFAULTS = { sigCoinRank: "", niftyFilter: "", sigNoFee: false, sigSkipTiny: false, sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "" };
+    const SLOT_DEFAULTS = { sigCoinRank: "", niftyFilter: "", sigNoFee: false, sigSkipTiny: false, sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigNews: "" };
     function slotFull(kind, cfg) {
       const o = {};
       Object.keys(SLOT_DEFAULTS).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && cfg[k] === undefined) o[k] = SLOT_DEFAULTS[k]; });
@@ -19264,7 +19369,7 @@
       if (kind === "fib") f.push(["Levels", t("lvls")], ["Level", t("lvl")]);
       if (kind === "trendline") f.push(["Type", t("type")], ["Grade", sigGradeKey() ? sigGradeLabel(sigGradeKey()) : "All"]);
       f.push(["BTC day", t("btc")], ["BTC trend on", mktTf() === "1d" ? "Daily candles" : "4h candles"], ["BTC move", t("btcmv")], ["Nifty day", niftyFilter() ? mktFilterLabel(niftyFilter()) : "All days"],
-        ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
+        ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["News trades", sigNewsKey() ? sigNewsLabel() : "Off ±15 min"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
       const r = [["Exit at", t("tgt")], ["SL", t("sl")], ["Early entry", t("early")], ["Move SL", t("stop")], ["Partial", t("part")], ["Trail TP", t("trail")], ["Hold", t("hold")], ["Fees", state.ui.sigNoFee === true ? "Off" : "On"]];
       return { f, r };
     }
@@ -19651,8 +19756,7 @@
       rows.forEach(r => {
         const entry = r && r.plan ? n(r.plan.entry) : null, sl = r && r.plan ? n(r.plan.sl) : null;
         if (!r || !r.id || !r.sent_ts || entry == null || sl == null) { bad++; return; }
-        // Rebuilt rows: a fill within 15 min of US CPI/PPI/FOMC is left out of every backtest.
-        if (r.rebuild && res[r.id] && res[r.id].news_window) return;
+        // Rebuilt rows near US CPI/PPI/FOMC are kept since v.300: the News trades filter decides (default Off ±15 min).
         const ip = istParts(new Date(r.sent_ts * 1000));
         const tp1 = r.plan.target_r === 1 || r.kind === "fib" || r.kind === "trendline";
         const { filled, outcome, resultR, rank } = price(res[r.id] || null, entry, sl, r.market, r.plan.side, tp1);
@@ -22425,6 +22529,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-13.300', pr: 210, title: 'Signals: News trades filter', pts: ['New News trades row: In (every trade), Off (leave out trades filled near US CPI / PPI / FOMC) or Only (just those), with ±5 / 10 / 15 / 30 / 45 / 60 min.', 'Default Off ±15 min, the old backtest standard; it now goes by each trade\'s own fill (the 15m candle with Exit at), so live alerts count too.', 'Saved in slots and Compare; the Auto trade tab keeps news trades in, as the bot does.'] },
       { v: '2026-12-13.299', pr: 209, title: 'Load scanner alerts: crypto history from Apr 2023', pts: ['New How far back option: Since 1 Apr 2023 brings the scanner\'s rebuilt fib and trendline alerts back to April 2023 (crypto), about 3 years 8 months.', 'All periods offer the Apr 2023 history once the Jan 2025 one is on the device; BTC filters read back to Feb 2023.', 'CoinDCX candles now start Feb 2023 (CoinDCX has none before ~Apr 2023). Fewer coins in older months: only 20 of 45 traded then.'] },
       { v: '2026-12-13.298', pr: 207, title: 'Saved slots: 5 slots, lock and compare', pts: ['Fib and Trendline tabs have 5 saved slots each (1-3 stay where they were, so the bot\'s "Trendline slot 2" is the same slot)', 'Lock a slot (padlock beside Save): Save and Clear are off for it until you unlock it; the lock syncs to your other devices', 'Compare: up to 4 columns (slots and Now) with every filter and rule side by side (differences marked), the results (net R and %, trades, win rate, avg R and %, profit factor, max drawdown and more, best in green) in each slot\'s own period or one for all, and Net R by period'] },
       { v: '2026-12-13.297', pr: 208, title: 'Weekly audit: BTC move note', pts: ['Analysis: with two BTC move picks (e.g. With BTC + Against BTC) the note under the report said "Showing trades opened undefined only"; it now reads "with BTC\'s move or against BTC\'s move".'] },
@@ -22843,6 +22948,7 @@
       if (btcHere !== false && mvFilter()) out.push(['BTC move', mvHint(), true]);
       if (sigGradeKey()) out.push(['Grade', selOf(sigGradeKey(), SIG_GRADES).join(' + '), true]);
       if (sigDowKey()) out.push(['Weekday', sigDowLabel(sigDowKey()), true]);
+      if (sigNewsKey()) out.push(['News trades', sigNewsLabel(), true]);
       if (sigCapN()) out.push(['Max', sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word, true]);
       if (sigOneOn()) out.push(['One per coin', 'On', true]);
       if (tg) out.push(['Hold', sigHold() === 'tp' ? 'Till TP / SL' : '20 candles', chg.hold]);

@@ -8750,6 +8750,42 @@ async function weekdayRun() {
       return bad;
     });
     check(!r.length, 'weekday filter: ' + r.join(' | '));
+    // News trades (v.300): In / Off / Only by each trade's fill, ±5-60 min of US CPI / PPI / FOMC.
+    const nw = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + a + ' != ' + b); };
+      eq(nyMs('2026-12-10', 8, 30), Date.UTC(2026, 11, 10, 13, 30), 'CPI in winter = 13:30 UTC');
+      eq(nyMs('2026-06-10', 8, 30), Date.UTC(2026, 5, 10, 12, 30), 'CPI in summer = 12:30 UTC');
+      eq(nyMs('2024-03-12', 8, 30), Date.UTC(2024, 2, 12, 12, 30), 'two days after the March switch');
+      eq(nyMs('2024-11-07', 14, 0), Date.UTC(2024, 10, 7, 19, 0), 'FOMC after the November switch');
+      eq(sigNewsKey(), '', 'default'); eq(sigNewsRaw().mode + sigNewsRaw().min, 'skip15', 'default = Off ±15 min');
+      eq(sigNewsKeep(3, { mode: 'skip', min: 5 }), false, 'Off drops a near trade'); eq(sigNewsKeep(null, { mode: 'only', min: 60 }), false, 'Only drops a no-fill');
+      const n = k => { state.ui.sigNews = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n('keep');
+      SIG_NEWS_MINS.forEach(m => eq(n('skip:' + m) + n('only:' + m), all, 'Off + Only = In at ' + m + ' min'));
+      if (n('only:5') > n('only:60')) bad.push('Only ±5 keeps more than ±60');
+      n('only:60');
+      const ds = withOutcomeCache(() => inSigScope(() => sigView.pairs.map(sigNewsDist)));
+      if (ds.some(d => d == null || d > 60)) bad.push('Only ±60 kept a trade further away');
+      eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings sees News trades');
+      // the distance by hand on one trade
+      n('keep');
+      const one = withOutcomeCache(() => inSigScope(() => sigView.pairs.find(pr => sigNewsDist(pr) != null)));
+      if (one) {
+        const d = withOutcomeCache(() => inSigScope(() => sigNewsDist(one))), g = one.signal, o = withOutcomeCache(() => inSigScope(() => outcomeOf(one)));
+        let a0, b0; if (o.source === 'target') { a0 = tgtPath(g).ft; b0 = a0 + 15 * 60000; } else { a0 = g.fillTs * 1000; b0 = a0 + (NEWS_EVAL_MIN[isNseSig(g) ? 'nse' : 'crypto'][normTf(g.timeframe)] || 60) * 60000; }
+        const hand = Math.min(...NEWS_MS.map(t => t < a0 ? a0 - t : t >= b0 ? t - b0 : 0)) / 60000;
+        eq(d, hand, 'distance by hand');
+      } else bad.push('no filled trade in the fixture view');
+      setSigNews('only', 30); eq(sigNewsKey(), 'only:30', 'Only ±30 button');
+      const btn = k => document.querySelector('#sigNewsBar button[data-news="' + k + '"]');
+      if (!btn('only') || !/amber/.test(btn('only').className) || !/amber/.test((btn('m30') || {}).className || '')) bad.push('bar shows the pick');
+      if (!document.querySelector('#view-signals .sig-row[data-k="news"]').classList.contains('chg')) bad.push('row dot');
+      eq(slotSnap('trendline').sigNews, 'only:30', 'saved slot keeps it');
+      setSigNews('keep'); if (btn('m15')) bad.push('In hides the minutes');
+      resetSigWhich(); eq(sigNewsKey(), '', 'Reset = Off ±15 min');
+      return bad;
+    });
+    check(!nw.length, 'news trades filter: ' + nw.join(' | '));
     // The two new report blocks: month x weekday totals add up; type x trend splits the graded crypto alerts.
     const t = await page.evaluate(() => {
       const bad = [];
