@@ -4577,7 +4577,8 @@ async function analysisFiltersRun(seed) {
     check(mos.feb.map(m => m.label).join() === "Feb '27,Jan,Dec '26,Nov,Oct,Sep" && mos.feb[0].to === '2027-02-10' && mos.feb[1].to === '2027-01-31' && mos.feb[2].full === 'Dec 2026', 'month picks across a new year: ' + mos.feb.map(m => m.label).join());
     check(mos.now.length === 6 && mos.now[0].to === await page.evaluate(() => todayDay()) && mos.now[0].from === mos.now[0].to.slice(0, 8) + '01', 'this month comes first: ' + JSON.stringify(mos.now[0]));
     const dMo = mos.now.find(m => d >= m.from && d <= m.to);
-    const moRd = await read({ anPeriod: dMo.k }), moCust = await read({ anPeriod: 'custom', anCustom: { from: dMo.from, to: dMo.to } });
+    // Custom first, so the month pick is what stays on screen for the bar check below.
+    const moCust = await read({ anPeriod: 'custom', anCustom: { from: dMo.from, to: dMo.to } }), moRd = await read({ anPeriod: dMo.k });
     check(moRd.cnt.all >= 9 && JSON.stringify(moRd.cnt) === JSON.stringify(moCust.cnt) && moRd.n === moCust.n && moRd.hint.indexOf(dMo.from + ' → ' + dMo.to) === 0,
       'a month pick counts the same trades as that month typed into Custom: ' + JSON.stringify([moRd.cnt, moCust.cnt, moRd.hint]));
     const moUi = await page.evaluate(k => ({ on: [...document.querySelectorAll('#anMonthBar button')].filter(b => /amber/.test(b.className)).map(b => b.dataset.anmonth), n: document.querySelectorAll('#anMonthBar button').length,
