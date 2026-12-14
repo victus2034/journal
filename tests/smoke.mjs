@@ -10834,6 +10834,107 @@ async function botStopRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Bot stops: Auto trades take the stop the bot placed (AVAX +13R -> +0.68R), typed stops and Manual kept');
 }
 
+// v.306 (lakky, 2026-12-14: "Build 1 and 2"): Live vs backtest card and the drawdown alert, on the bot's own order
+// log. Numbers worked by hand: 12 closed trades [+0.5, -1, +0.3, +0.8, -1, +0.2, +0.6, -1, +1.0, +0.4, -1, -1]
+// = -1.20R. The bot's settings now match the "slot 2 every grade + with-trend + breaks" backtest (+0.075R a trade,
+// 54.9% wins): expected 12 x 0.075 = +0.90R; spread (sample sd) 0.8213R, range +0.90 -/+ 2 x 0.8213 x sqrt(12)
+// = -4.79R to +6.59R -> on track. Running total peaks at +0.80R after trade 10 and ends at -1.20R: 2.00R down,
+// 2 losses in a row; money at 2 USDT a 1R = 4 USDT under the best point.
+async function liveVsBtRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const RS = [0.5, -1, 0.3, 0.8, -1, 0.2, 0.6, -1, 1.0, 0.4, -1, -1];
+  const t0 = Math.floor(Date.now() / 1000) - 21 * 86400;
+  const spec = { id: 'cmxj21sab9uv', name: 'Trendline slot 2', kind: 'trendline', tf: '1d', levels: [], tl: [], coins: ['BTC', 'ETH'], btc: ['wtr'], mv: ['with', 'flat'], grade: [], dow: [], cap: 5, capWin: '1d', btcTf: '4h', sl: 'near', slGap: 0.75, slPct: 0, early: 0.2, target: 1.5, step: 0.5, gap: 0, shAt: 1, shTo: 0.25, hold: 0, risk: 0 };
+  const cfg = extra => Object.assign({ breaks: true, trend: true, touches: false, fib: false, killR: 15, risk: 2, custom: [spec] }, extra || {});
+  const ord = (i, r, pre) => ({ id: (pre || 'tlbreak') + '|C' + i + 'USD|1d|0|1|2@' + (t0 + i * 3600), pair: 'B-C' + i + '_USDT', symbol: 'C' + i + 'USD', side: 'long', qty: 1, status: 'closed', exchange_id: 'x' + i,
+    placed_ts: t0 + i * 86400, sent_ts: t0 + i * 86400, fill_ts: t0 + i * 86400 + 60, exit_ts: t0 + i * 86400 + 7200, r, pnl: r * 2, risk: 2, broken: true });
+  const file = (rs, c, pre) => JSON.stringify({ version: 1, realized: rs.reduce((a, b) => a + b, 0) * 2, config: c, kill: { down: 4, limit: 30, from: 0, tripped: false },
+    orders: Object.fromEntries(rs.map((r, i) => ord(i, r, pre)).concat([Object.assign(ord(20, null), { status: 'open', exit_ts: 0, r: null, pnl: null })]).map(o => [o.id, o])) });
+  const seeded = JSON.parse(JSON.stringify(seed));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const take = (f, fresh) => page.evaluate(([f, fresh]) => { if (fresh) delete state.ui.botOrders; botOrdersTake(f); save(); state.ui.sigKind = 'auto'; switchTab('signals'); renderAll(); }, [f, fresh]);
+  const card = () => page.evaluate(() => {
+    const t = id => (document.getElementById(id) || {}).innerText || '';
+    const lv = document.getElementById('botLvb'), dd = document.getElementById('botDDCard');
+    return { lvb: lv ? lv.dataset.lvb : '', verdict: t('botLvbVerdict'), kpi: t('botLvbKpi'), src: t('botLvbSrc'), mix: t('botLvbMix'), dd: dd ? dd.dataset.botddLevel : '', ddNow: t('botDDNow'), warn: t('botDDWarn'),
+      selR: (document.querySelector('[data-botdd="r"]') || {}).value, selLs: (document.querySelector('[data-botdd="ls"]') || {}).value };
+  });
+  const dash = () => page.evaluate(() => { switchTab('dashboard'); renderAll(); const t = id => (document.getElementById(id) || {}).innerText || ''; const r = { dd: t('dashDDAlert'), lvb: t('dashLvbAlert') }; state.ui.sigKind = 'auto'; switchTab('signals'); renderAll(); return r; });
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await take(file(RS, cfg()), true);
+    let c = await card();
+    check(c.lvb === 'ontrack' && /On track/.test(c.verdict), 'on track: ' + JSON.stringify(c));
+    check(/-1\.20R/.test(c.kpi) && /expects \+0\.90R/.test(c.kpi) && /normal -4\.79R to \+6\.59R/.test(c.kpi), 'total R, expected and range by hand: ' + c.kpi);
+    check(/-0\.100R/.test(c.kpi) && /backtest \+0\.075R a trade/.test(c.kpi) && /58%/.test(c.kpi) && /backtest 54\.9%/.test(c.kpi) && /normal 26–84%/.test(c.kpi), 'average R and win rate: ' + c.kpi);
+    check(/-2\.00R/.test(c.kpi) && /backtest worst -27\.60R/.test(c.kpi), 'max drawdown: ' + c.kpi);
+    check(/Trendline slot 2 \(every grade\) \+ TL with BTC trend \+ TL breaks/.test(c.src) && /1646 trades/.test(c.src), 'names the backtest it used: ' + c.src);
+    // Drawdown alert: off until picked; nothing on the Dashboard.
+    check(c.dd === 'off' && c.selR === '0' && c.selLs === '0' && /2\.00R under the best point · 2 losses in a row/.test(c.ddNow), 'alert starts off: ' + JSON.stringify(c));
+    let d = await dash();
+    check(!d.dd && !d.lvb, 'no Dashboard line while off and on track: ' + JSON.stringify(d));
+    // 3R: 2.00 of 3 = 67%, under 75%: inside. 3 losses in a row: 2 is one short -> close.
+    await page.selectOption('[data-botdd="r"]', '3');
+    c = await card();
+    check(c.dd === 'ok' && c.selR === '3', '3R limit, 2R down: inside: ' + JSON.stringify(c));
+    await page.selectOption('[data-botdd="ls"]', '3');
+    c = await card();
+    check(c.dd === 'near' && /Close to your limit/.test(c.warn) && /2 losses in a row of your 3/.test(c.warn), '3 losses limit, 2 in a row: close: ' + JSON.stringify(c));
+    d = await dash();
+    check(/close to your drawdown limit/.test(d.dd), 'Dashboard says close: ' + JSON.stringify(d));
+    // 2 losses in a row of a 2 limit: exactly at it = passed, on the card and the Dashboard, with the money (4 USDT).
+    await page.selectOption('[data-botdd="ls"]', '2');
+    c = await card();
+    check(c.dd === 'over' && /past your drawdown limit/.test(c.warn) && /2\.00R down of your 3R limit · 2 losses in a row of your 2/.test(c.warn) && /kill switch/.test(c.warn), 'at the limit = passed: ' + JSON.stringify(c));
+    d = await dash();
+    check(/past your drawdown limit/.test(d.dd) && /2 losses in a row of your 2/.test(d.dd), 'Dashboard warns: ' + JSON.stringify(d));
+    // The R limit the same way (2R is under the smallest pick, 3R): 2.00R down of a 2R limit = passed.
+    const at = await page.evaluate(() => { const d = botDDOf(botClosedLive(0), { r: 2, ls: 0, from: 0 }); return d.level + ' ' + d.down.toFixed(2); });
+    check(at === 'over 2.00', 'exactly at the R limit = passed: ' + at);
+    // Kept through a reload; the bot's file is untouched (nothing is written anywhere).
+    await page.reload({ waitUntil: 'load' });
+    await page.evaluate(() => { state.ui.sigKind = 'auto'; switchTab('signals'); renderAll(); });
+    c = await card();
+    check(c.selR === '3' && c.selLs === '2' && c.dd === 'over', 'limits kept after a reload: ' + JSON.stringify(c));
+    // Start counting from now: nothing closed since, so 0R down and inside.
+    await page.click('[data-botdd="reset"]');
+    c = await card();
+    check(c.dd === 'ok' && /0\.00R under the best point · 0 losses in a row/.test(c.ddNow) && /0 closed trades since/.test(c.ddNow), 'start again from now: ' + JSON.stringify(c));
+    await page.click('[data-botdd="start"]');
+    c = await card();
+    check(c.dd === 'over', 'count from the start again: ' + c.dd);
+    // A bad value in storage is cleaned on load.
+    const clean = await page.evaluate(() => JSON.stringify(cleanBotDDAlert({ r: -3, ls: 2.5, from: 'x' })));
+    check(clean === '{"r":0,"ls":0,"from":0}', 'bad limits cleaned: ' + clean);
+    // Behind: 12 losses of 1R. Expected +0.90R, spread at least 0.5R: range +0.90 - 2 x 0.5 x sqrt(12) = -2.56R; -12R is below.
+    await take(file(Array(12).fill(-1), cfg(), 'tl'), true);
+    c = await card();
+    check(c.lvb === 'behind' && /Behind the backtest/.test(c.verdict) && /normal -2\.56R to \+4\.36R/.test(c.kpi), 'behind: ' + JSON.stringify(c));
+    d = await dash();
+    check(/behind its backtest/.test(d.lvb) && /-12\.00R on 12 trades/.test(d.lvb) && /\+0\.90R/.test(d.lvb), 'Dashboard says behind: ' + JSON.stringify(d));
+    // Grade A + with-trend off: the Grade A baseline. Touches on: no baseline, no verdict.
+    await take(file(RS, cfg({ trend: false, custom: [Object.assign({}, spec, { grade: ['A'] })] })), true);
+    c = await card();
+    check(/Grade A \+ TL breaks/.test(c.src) && /expects \+1\.55R/.test(c.kpi), 'Grade A baseline (12 x 0.129 = +1.55R): ' + JSON.stringify(c));
+    await take(file(RS, cfg({ touches: true })), true);
+    c = await card();
+    check(c.lvb === 'nobase' && /No backtest for these settings/.test(c.verdict) && !c.kpi, 'touches on: no baseline: ' + JSON.stringify(c));
+    // Under 10 trades: too early, numbers still shown.
+    await take(file(RS.slice(0, 6), cfg()), true);
+    c = await card();
+    check(c.lvb === 'early' && /Needs 10 closed trades; 6 so far/.test(await page.evaluate(() => document.getElementById('botLvbWhy').innerText)), 'early: ' + JSON.stringify(c));
+  } catch (e) { errs.push('threw: ' + e.message); }
+  await ctx.close();
+  const label = 'Live vs backtest (-1.20R vs +0.90R expected: on track; 12 losses: behind) and drawdown alert (off until set, close at 3 losses, passed at 2 in a row, Dashboard line, kept, start again)';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('live vs backtest: ' + e); });
+}
+
 // Phone alerts (v.208): the Delta and CoinDCX imports read `push` from journal.json
 // and send to a fake ntfy once they saved; the Settings card makes the topic, sends a
 // test straight to ntfy and syncs the picks; what the imports remember (`pushSent`)
@@ -11238,6 +11339,7 @@ await btcMoveRun(data);
 await onePerCoinRun(data);
 await btcDayCountsRun(data);
 await botStopRun(data);
+await liveVsBtRun(data);
 await walletMainRun(data);
 await pushRun(data);
 await backupRestoreRun(data);
