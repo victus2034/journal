@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-14.306">
+  <meta name="app-version" content="2026-12-14.307">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1348,7 +1348,7 @@
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4 mt-3">
-              <div>
+              <div id="confidenceCol">
                 <div class="text-xs text-slate-500 mb-1">Confidence <span id="confidenceNote"></span></div>
                 <div id="confidenceStrip" class="habit-list"></div>
               </div>
@@ -1507,10 +1507,6 @@
         <div id="sigEst" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
       </section>
 
-      <section data-sigsec="goal" class="space-y-4 hidden">
-        <div id="sigGoal" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
-      </section>
-
       <section data-sigsec="fall" class="space-y-4 hidden">
         <div id="sigFall" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
       </section>
@@ -1612,96 +1608,6 @@
           </div>
         </div>
         <p class="text-[11px] text-slate-400 mt-2.5 leading-relaxed" id="quickNote"></p>
-      </div>
-
-      <!-- Nifty options: a Nifty entry and stop in; the CALL or PUT to buy, its strike, expiry and lots out,
-           with what the premium does at the stop and the target. Always in rupees. -->
-      <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs hidden" id="optCard" data-calcsec="options">
-        <div class="flex flex-wrap items-center gap-2 mb-3">
-          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-          <h3 class="font-bold text-white uppercase tracking-wider">Nifty options</h3>
-          <span class="text-slate-500 text-[11px]">Type the entry and stop from your Nifty chart and your account size; get the CALL or PUT to buy, its strike, expiry and the lots you can afford. Option prices are in ₹</span>
-        </div>
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
-          <div>
-            <label for="optEntry" class="text-slate-400 block mb-1">Nifty entry</label>
-            <input type="number" id="optEntry" step="any" min="0" placeholder="e.g. 25600" oninput="optSet('optEntry', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500 text-base font-bold">
-          </div>
-          <div>
-            <label for="optSl" class="text-slate-400 block mb-1">Stop-loss (Nifty)</label>
-            <input type="number" id="optSl" step="any" min="0" placeholder="e.g. 25500" oninput="optSet('optSl', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500 text-base font-bold">
-          </div>
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <label for="optTarget" class="text-slate-400">Target (Nifty)</label>
-              <select id="optTgtR" onchange="optSet('optTgtR', this.value)" title="Target when none is typed" class="bg-[#070A11] border border-terminal-border px-1 rounded text-slate-300 text-[10px] focus:outline-none focus:border-amber-500">
-                <option value="1">1R</option><option value="1.5">1.5R</option><option value="2">2R</option><option value="3">3R</option>
-              </select>
-            </div>
-            <input type="number" id="optTarget" step="any" min="0" placeholder="or type a level" oninput="optSet('optTarget', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500 text-base font-bold">
-          </div>
-          <div>
-            <label for="optCap" class="text-slate-400 block mb-1">Account size (₹)</label>
-            <input type="number" id="optCap" step="any" min="0" placeholder="e.g. 50000" oninput="optSet('optCap', this.value)" title="The money you have to buy options with; a bought option costs its whole premium up front" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500 text-base font-bold">
-          </div>
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <label for="optRisk" class="text-slate-400">Risk (₹)</label>
-              <select id="optRiskPct" onchange="optSet('optRiskPct', this.value)" title="Risk as a % of the account, when no amount is typed" class="bg-[#070A11] border border-terminal-border px-1 rounded text-slate-300 text-[10px] focus:outline-none focus:border-amber-500"></select>
-            </div>
-            <input type="number" id="optRisk" step="any" min="0" placeholder="auto" oninput="optSet('optRisk', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500 text-base font-bold">
-          </div>
-        </div>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 items-end mt-3">
-          <div>
-            <label for="optTf" class="text-slate-400 block mb-1">Chart timeframe</label>
-            <select id="optTf" onchange="optSet('optTf', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500"></select>
-          </div>
-          <div>
-            <label for="optHold" class="text-slate-400 block mb-1">Expect to hold</label>
-            <select id="optHold" onchange="optSet('optHold', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500"></select>
-          </div>
-          <div>
-            <label for="optExp" class="text-slate-400 block mb-1">Expiry</label>
-            <select id="optExp" onchange="optSet('optExp', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500"></select>
-          </div>
-          <div>
-            <label for="optVix" class="text-slate-400 block mb-1">India VIX (%)</label>
-            <input type="number" id="optVix" step="any" min="0" placeholder="14" oninput="optSet('optVix', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500">
-          </div>
-        </div>
-        <div id="optOut" class="mt-4"></div>
-        <!-- The price the broker's app shows for one strike: the volatility is read back from it,
-             so every premium here matches the app instead of a VIX estimate. -->
-        <div class="mt-3 p-2.5 rounded-lg border border-terminal-border bg-black/30">
-          <div class="text-slate-400 mb-2">Premium on your app looks different? Type it and everything above re-prices from it.</div>
-          <div class="flex flex-wrap items-end gap-3">
-            <div>
-              <label for="optCalPrem" class="text-slate-500 block mb-1">Price of <b id="optCalLbl" class="text-slate-200">the strike above</b> (₹)</label>
-              <input type="number" id="optCalPrem" step="any" min="0" placeholder="e.g. 142.5" oninput="optCalSet()" class="w-32 bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500">
-            </div>
-            <div>
-              <label for="optCalSpot" class="text-slate-500 block mb-1">while Nifty is at</label>
-              <input type="number" id="optCalSpot" step="any" min="0" placeholder="entry" oninput="optCalSet()" class="w-32 bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500">
-            </div>
-            <button type="button" id="optCalClear" onclick="optCalSet(true)" class="px-3 py-2 rounded-md bg-terminal-surface border border-terminal-border hover:border-amber-500 text-slate-300 text-[11px]">Clear</button>
-            <span id="optCalNote" class="text-[11px] text-slate-400 pb-2"></span>
-          </div>
-        </div>
-        <details id="optMore" class="mt-3 border-t border-terminal-border/60 pt-3">
-          <summary class="cursor-pointer text-slate-400 hover:text-white select-none">Contract and charges: lot size, brokerage</summary>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 items-end mt-3">
-            <div>
-              <label for="optLot" class="text-slate-400 block mb-1">Lot size (units)</label>
-              <input type="number" id="optLot" step="1" min="1" placeholder="65" oninput="optSet('optLot', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500">
-            </div>
-            <div>
-              <label for="optBrok" class="text-slate-400 block mb-1">Brokerage per order (₹)</label>
-              <input type="number" id="optBrok" step="any" min="0" placeholder="20" oninput="optSet('optBrok', this.value)" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500">
-            </div>
-          </div>
-          <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">Nifty: lot 65 since the January 2026 series, strikes every 50, weekly expiry on Tuesday (the last Tuesday of the month is the monthly); when that Tuesday is an NSE holiday it expires the trading day before. Holidays are known to the end of 2026. Charges: brokerage on the buy and the sell, STT 0.15% of the sell premium, exchange 0.03553%, SEBI ₹10 a crore, stamp 0.003% of the buy, 18% GST on brokerage, exchange and SEBI.</p>
-        </details>
       </div>
 
       <!-- Goal planner: target, days and trades a day in; what each day and each trade must earn out.
@@ -4407,6 +4313,10 @@
         { label: "Level 4", test: c => c === 4 }, { label: "Level 5", test: c => c === 5 }
       ];
       const rated = ts.filter(t => tradeConfidence(t) != null).length;
+      // No trade rated: the column is four rows of "none", so it stays out until one is (v.307).
+      const col = document.getElementById('confidenceCol');
+      if (col) col.classList.toggle('hidden', !rated);
+      if (!rated) return;
       const noteEl = document.getElementById('confidenceNote');
       if (noteEl) noteEl.innerText = rated ? `· ${rated} of ${ts.length} rated` : `· none rated yet`;
       const per = buckets.map(b => { const inB = ts.filter(t => { const c = tradeConfidence(t); return c != null && b.test(c); }); return { b, inB, net: sum(inB.map(t => t.pnl)) }; });
@@ -5223,8 +5133,8 @@
 
     /* =================== TRADE ANALYSIS: POSITION SIZE AND MISTAKES =================== */
     const AN_FLAGS = {
-      oversize:  { label: "Oversized position", note: false, why: "The stop would have cost more than your max risk % of balance, or (no stop known) the position was bigger than your 'biggest position × balance' setting." },
-      lossOver:  { label: "Loss over risk limit", note: false, why: "The trade lost more than your max risk % of the balance you had when you entered." },
+      oversize:  { label: "Oversized position", note: false, why: "The stop would have cost more than your max risk % of balance, or (no stop known) the position was bigger than your 'biggest position × balance' setting. Live bot (Auto) trades size by the bot's own risk a trade, so they are not judged by it." },
+      lossOver:  { label: "Loss over risk limit", note: false, why: "The trade lost more than your max risk % of the balance you had when you entered. A live bot (Auto) trade: it lost more than 1.3x what the bot's own stop would have lost." },
       pastStop:  { label: "Held past the stop", note: false, why: "Against the stop (yours, or the alert's) the trade lost 1.3R or more: it was held beyond the stop." },
       revenge:   { label: "Re-entered within 15 min of a loss", note: false, why: "Opened less than 15 minutes after the previous trade closed at a loss." },
       sizeUp:    { label: "Sized up after a loss", note: false, why: "Right after a losing trade, the position was more than 1.5× the size of that trade." },
@@ -5589,7 +5499,15 @@
           const lossPct = (o.pnl < 0 && before > 0) ? -o.pnl / before * 100 : 0;
           const r = riskAmt > 0 ? o.pnl / riskAmt : null;
           const flags = [];
-          if (before > 0) {
+          // A live bot trade is judged by the bot's own plan, not the book's max risk %: the bot sizes by its
+          // own risk a trade (Auto trade), so the book's % called every one of its trades oversized (review, 14 Dec).
+          // Its loss is over the limit only past 1.3x what its own stop would have lost.
+          const bo = tradeBy(o) === "auto" ? botMatches()[o.id] : null;
+          if (bo) {
+            const conv = o.rep ? (notional != null && o.px && o.px.entry * o.px.qty > 0 ? notional / (o.px.entry * o.px.qty) : 1 / fxk(a, "USD")) : 1;
+            const botRisk = bo.price > 0 && bo.sl > 0 && bo.qty > 0 ? Math.abs(bo.price - bo.sl) * bo.qty * conv : null;
+            if (botRisk != null && o.pnl < 0 && -o.pnl > botRisk * 1.3) flags.push("lossOver");
+          } else if (before > 0) {
             if (riskPct != null ? riskPct > maxRisk : (xBal != null && xBal > maxX)) flags.push("oversize");
             if (lossPct > maxRisk) flags.push("lossOver");
           }
@@ -6687,7 +6605,7 @@
         return `<div class="py-2" data-aitrade="${esc(t.id)}" data-mark="${m}">
           <button type="button" onclick="openQueued('${esc(t.id)}')" title="Open this trade" class="w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 text-left hover:text-white">
             <span class="w-5 h-5 shrink-0 inline-flex items-center justify-center rounded border ${u[3]} ${u[2]} font-bold" title="${esc(u[1])}">${u[0]}</span>
-            <span class="text-slate-500">${esc(fmtDay(dayOf(t)))} ${esc(t.time || "")}</span>
+            <span class="text-slate-500" title="${esc(dayOf(t) !== t.date ? "Counts for the trading day " + fmtDay(dayOf(t)) + " (Settings → Trading Day)" : "")}">${esc(fmtDay(t.date || dayOf(t)))} ${esc(t.time || "")}</span>
             <span class="font-bold text-slate-200">${esc(t.symbol || "")}</span>
             <span class="text-[10px] ${side === "long" ? "text-emerald-400" : side === "short" ? "text-rose-400" : "text-slate-500"}">${side === "long" ? "LONG" : side === "short" ? "SHORT" : ""}</span>
             <span class="${pnl >= 0 ? "text-emerald-400" : "text-rose-400"}">${signedMoney(pnl, cur)}</span>
@@ -12947,7 +12865,8 @@
     function renderMarketBar(id, cur, n, has, fn, what) {
       const wrap = document.getElementById(id + 'MarketWrap'), bar = document.getElementById(id + 'MarketBar');
       if (!wrap || !bar) return;
-      wrap.classList.toggle('hidden', !n.all && !has.crypto && !has.nse && !cur);
+      // No Indian (NSE) ones at all and no market picked: All and Crypto are the same, so the row stays out (v.307).
+      wrap.classList.toggle('hidden', !cur && !has.nse);
       const none = { crypto: 'No crypto ' + what + ' here yet', nse: 'No Indian (NSE) ' + what + ' here yet' + (what === 'alerts' ? ': Load scanner alerts with market NSE or All' : '') };
       bar.innerHTML = '<div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono" title="Crypto: coins, xStocks, gold and silver (alerts from 1 Jun). Indian: the scanner\'s 200 NSE stocks (alerts from 1 Sep). The Channel list below then shows only that market\'s channels.">'
         + SIG_MARKETS.map(x => {
@@ -15200,38 +15119,6 @@
         up: r.filter(v => v > 0).length / r.length * 100,
         end: ends ? estQ(ends, 0.5) : null, end10: ends ? estQ(ends, 0.1) : null, end90: ends ? estQ(ends, 0.9) : null
       };
-    }
-    // Goal planner on Signals (v.284): the Account manager's monthly income goal over every alert in view - each graded
-    // alert a trade at 1 USDT risk with the Backtest report's R, then scaled to the risk that earns Want a month.
-    // Want a month and Worst dip are the Account manager's own (state.ui.botAcct), so both places agree.
-    let sigGoalLast = null;
-    function renderSigGoal(pairs) {
-      const host = document.getElementById('sigGoal');
-      if (!host) return;
-      const u = botAcctUi(), cur = curSym(viewCur()), M = v => botMoney(v), Sg = v => botSMoney(v);
-      const trades = sigGraded(pairs).map(x => {
-        const sig = x.pr.signal, tm = demoTimesOf(x.o, sig), t = tgtAlertMs(sig), t0 = isFinite(tm.ft) ? tm.ft : t, t1 = isFinite(tm.xt) ? tm.xt : t0;
-        return { s: 'sig', p: slPct(sig), risk: 1, r: x.o.r, usd: x.o.r, t0, t1 };
-      }).filter(x => isFinite(x.t0) && isFinite(x.t1) && isFinite(x.r));
-      const ps = trades.map(x => x.p).filter(p => p > 0).sort((a, b) => a - b), med = ps.length ? ps[Math.floor(ps.length / 2)] : 2;
-      trades.forEach(x => { if (!(x.p > 0)) x.p = med; });
-      const dc = demoCfg(), c = { risk: 1, killR: 0, maxLev: dc.lev > 0 ? dc.lev : 20 }, a = botAcctCalc(trades, c, u, true);
-      sigGoalLast = { a, trades, c, u };
-      const inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24', fval = v => v > 0 ? +(v * botFx()).toFixed(2) : '';
-      let h = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Goal planner</h3></div>'
-        + '<p class="text-slate-500 text-[11px] mb-3">Type what you want a month: the capital, risk a trade (SL) and the bad cases it takes, from the alerts in view. Follows every filter above; the same numbers sit in Auto trade → Account manager.</p>'
-        + '<div id="sigGoalIn" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-2">'
-        + '<label class="flex items-center gap-1.5 text-[11px] text-slate-400">Want a month <input type="number" step="any" min="0" inputmode="decimal" data-siggoal="target" value="' + fval(u.target) + '" onchange="botAcctSet(\'target\',this.value)" class="' + inp + '"><span class="text-slate-500">' + esc(cur) + '</span></label>'
-        + '<label class="flex items-center gap-1.5 text-[11px] text-slate-400">Worst dip I accept <input type="number" step="any" min="1" max="90" inputmode="decimal" data-siggoal="dd" value="' + u.dd + '" onchange="botAcctSet(\'dd\',this.value)" class="' + inp + '"><span class="text-slate-500">% of capital</span></label></div>';
-      if (!a.n || a.n < 2 || !a.proj) h += '<p class="text-slate-500">Needs at least 2 alerts with a result in this view.</p>';
-      else {
-        h += '<p class="text-[10.5px] text-slate-500 mb-1">' + a.n + ' alerts with a result over ' + a.days + ' days · average ' + (a.total / a.n).toFixed(2) + 'R a trade · ' + a.perMonth.toFixed(0) + ' a month.</p>';
-        if (a.days < 90 || a.n < 60) h += '<p id="sigGoalThin" class="text-[11px] text-amber-300 mb-1">Only ' + a.days + ' days and ' + a.n + ' alerts: the bad cases are probably too kind. Pick a longer Period for a safer read.</p>';
-        if (!(u.target > 0)) h += '<p id="sigGoalHint" class="text-slate-400">Type <b>Want a month</b> above.</p>';
-        else if (!(a.avgMonth > 0)) h += '<p id="sigGoalLoss" class="text-rose-300">These alerts lose money on average (' + (a.total / a.n).toFixed(2) + 'R a trade): no risk reaches a goal. Change the filters or pick Best settings.</p>';
-        else if (a.goal) h += botAcctGoalHtml(a.goal, u, M, Sg, true);
-      }
-      host.innerHTML = h;
     }
     function renderSigEst(pairs) {
       const nf = sigNoFee(), graded = sigGraded(pairs).filter(x => estDayN(x.pr.signal.date) != null);
@@ -18080,8 +17967,8 @@
       return h;
     }
     /* =================== SECTION TABS (Signals and Analysis) =================== */
-    const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "goal", label: "Goal planner", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
-    const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "options", label: "Nifty options" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
+    const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
+    const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
     function dashSecList() { return DASH_SECS; }
     function setDashSec(k) { state.ui.dashSec = k; save(); renderDashboard(); }
@@ -18125,7 +18012,6 @@
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
-      goal: pairs => renderSigGoal(pairs),
       fall: pairs => { renderSigFall(pairs); if (plOn()) plFall(pairs); },
       best: () => renderBestCard(),
       edge: pairs => { renderSigEdge(pairs); if (plOn()) plEdge(pairs); },
@@ -22902,6 +22788,9 @@
       return out;
     }
     function behaviourHtml(rowsAll, days, cur) {
+      // The grade is about how you trade: live bot trades follow the bot's plan, so they are left out,
+      // and a week with no trade of your own (and no revenge sizing in the last 30 days) shows no block (v.307).
+      rowsAll = rowsAll.filter(x => tradeBy(x.t) !== "auto");
       const inWeek = (from, to) => rowsAll.filter(x => { const d = dayOf(x.t); return d >= from && d <= to; });
       const b = behaviourScore(inWeek(days[0], days[6]));
       const cls = v => v >= 0 ? "text-emerald-400" : "text-rose-400";
@@ -22932,6 +22821,7 @@
       // Revenge sizing over the last 30 days, for the running cost.
       const from30 = iso(new Date(parseDay(todayDay()).getTime() - 30 * 864e5));
       const rev30 = rowsAll.filter(x => x.revenge && dayOf(x.t) >= from30);
+      if (!b.n && !rev30.length) return "";
       return `<div class="border-t border-terminal-border pt-3 mt-3" id="processGrade">
         <div class="flex items-center gap-2 mb-2"><span class="w-2.5 h-2.5 rounded" style="background:#a78bfa"></span><h2 class="text-sm font-bold text-white uppercase tracking-wider">Process grade</h2>
           <span class="text-slate-500 text-[11px]">How you traded, not what you made</span></div>
@@ -23004,7 +22894,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           ${card("Net P&L", `<span class="${cls(s.net)}">${signedMoney(s.net, cur)}</span>`, `${ts.length} trade${ts.length === 1 ? '' : 's'}`)}
           ${card("Win rate", `${(ts.filter(t => t.pnl > 0).length / ts.length * 100).toFixed(0)}%`, `${ts.filter(t => t.pnl > 0).length} won · ${ts.filter(t => t.pnl < 0).length} lost`)}
-          ${card("Avg R", rs.length ? `<span class="${cls(avg(rs))}">${rfmt(avg(rs))}</span>${pTag((p => p.length ? avg(p) : null)(ts.filter(t => t.r != null && isFinite(t.r)).map(tradePct).filter(v => v != null)))}` : '<span class="text-slate-500">—</span>', rs.length ? `${rs.length} with a stop` : 'no stops set')}
+          ${card("Avg R", rs.length ? `<span class="${cls(avg(rs))}">${rfmt(avg(rs))}</span>${pTag((p => p.length ? avg(p) : null)(ts.filter(t => t.r != null && isFinite(t.r)).map(tradePct).filter(v => v != null)))}` : '<span class="text-slate-500">—</span>', rs.length ? `${rs.length} with a stop` : 'no R: no stop on these trades')}
           ${card("Rules broken", rated.length ? `<span class="${broke.length ? 'text-rose-400' : 'text-emerald-400'}">${broke.length} of ${rated.length}</span>` : '<span class="text-slate-500">—</span>', rated.length ? 'trades with rules ticked' : 'tick rules when logging')}
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
@@ -23082,6 +22972,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-14.307', pr: 217, title: 'Journal tidy: right numbers, fewer repeats', pts: ['Fixed: the Signals alert log shows My P&L in your view currency (a ₹404 CoinDCX win showed as $404); live bot trades are judged by the bot\'s own stop, not flagged Oversized or Loss over risk limit for the book\'s 1%; AI review shows the trade\'s real date.', 'Cut: Signals > Goal planner (the Auto trade Account manager has the same goal), the Nifty options calculator (no Indian trades yet), and the Market row when there is nothing Indian.', 'Week & grade grades only your own trades and hides when there are none; the Confidence column shows once a trade is rated.'] },
       { v: '2026-12-14.306', pr: 216, title: 'Live vs backtest and a drawdown alert', pts: ['Signals > Auto trade: new Live vs backtest card. The live bot\'s real R, win rate, trades a week and drawdown next to what the backtest of its current settings expects, with a normal range, and a plain verdict: too early, on track, ahead or behind.', 'New Drawdown alert: set a limit in R down and / or losses in a row (both off until you pick). Close to it or past it, a warning shows on the card and at the top of the Dashboard. A warning only: nothing changes on the live bot.'] },
       { v: '2026-12-14.305', pr: 215, title: 'Skipped trades log and settings marks', pts: ['Signals > Auto trade: new Skipped by the bot card. Every alert the live bot passed on (BTC filter, news window, full slots, coin busy, trade caps, order size, failed order and more), with its reason and what it would have made in R, played like the rest of the tab. Tap a reason to see only those.', 'Dashboard: the equity curve marks each day a live bot setting changed (a dashed line with a gear), with what changed under the chart and in the tip, from the saved versions of bot_settings.json.'] },
       { v: '2026-12-14.304', pr: 214, title: 'Analysis: pick a month in one tap', pts: ['Period has the latest 6 months under 1 Day ... Custom (e.g. Dec \'26, Nov, Oct, Sep, Aug, Jul): one tap shows that month from the 1st to its last day; this month runs from the 1st to today (e.g. 1-14 Dec).', 'Works with every other filter; Clear puts it back to All.'] },
@@ -23698,11 +23589,11 @@
       const exitPx = (g, o) => { if (!o) return '—'; const e = signalEntry(g), s = g.stop; if (!isFinite(e) || !isFinite(s)) return '—'; return px(g, e + (g.side === 'short' ? -1 : 1) * Math.abs(e - s) * o.r); };
       const fibOn = plLog.pairs.some(pr => pr.signal.kind === 'fib'), EXN = { SL: 'Stop', '+1R': 'Target 1R', '+2R': 'Target 2R', BE: 'Break-even', TP: 'Target' };
       const rows = shown.map(x => {
-        const g = x.pr.signal, mo = myOutcome(x.pr), t = x.pr.trade, pnl = t ? derive(t).pnl : null;
+        const g = x.pr.signal, mo = myOutcome(x.pr), t = x.pr.trade, pnl = t ? pnlIn(t, viewCur()) : null;
         const lb = x.o ? x.o.label || g.outcome || '' : x.s[0] === 'unf' ? 'Expired' : '—';
         return [esc(fmtDay(g.date) + ' ' + (g.time || '')), '<b>' + plSym(g.symbol) + '</b>', plTf(g), esc(plSetup(g).replace(/ L\d$/, ''))].concat(fibOn ? [esc((g.kind === 'fib' && (fibGeom(g) || {}).entryLevel) || '—')] : []).concat([plSide(g),
           px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), esc(fillOf(x.pr)), exitPx(g, x.o), esc(EXN[lb] || lb), plDot(x.s),
-          x.o ? plRv(x.o.r) : '—', t ? '<span class="' + plTone(pnl) + '" title="Your trade' + (mo ? ': ' + rfmt(mo.r) : '') + '">' + (pnl == null ? 'taken' : signedMoney(pnl, (t.orig || t).currency || 'USD')) + '</span>' : '—']);
+          x.o ? plRv(x.o.r) : '—', t ? '<span class="' + plTone(pnl) + '" title="Your trade' + (mo ? ': ' + rfmt(mo.r) : '') + '">' + (pnl == null || !isFinite(pnl) ? 'taken' : signedMoney(pnl, viewCur())) + '</span>' : '—']);
       });
       host.innerHTML = plSec('Alert log', all.length + ' alerts · showing ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length),
         '<div class="pl-box pl-ctl"><div class="pl-seg">' + F.map(f => plChip(plLog.f === f[0], f[1] + ' ' + n(f[0]), "plLogSet('f','" + f[0] + "')", 'data-plf="' + f[0] + '"')).join('') + '</div>'
@@ -24111,6 +24002,7 @@
       host.innerHTML = plSec('By BTC day', '', plTbl([['Day'], ['Days', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], btc.map(g => [esc(g.k), days[g.k] ? days[g.k].size : 0, g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { empty: 'No BTC days on this device yet.' }))
         + plSec('By BTC move, last 24h', 'At each alert, with or against the trade', plTbl([['Move'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], mvs.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { empty: 'No BTC moves on this device yet.' }));
     }
+
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp); else startApp();
   </script>
