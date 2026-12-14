@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-14.304">
+  <meta name="app-version" content="2026-12-14.305">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1203,6 +1203,7 @@
             <div class="relative w-full flex-1 min-h-[260px] mt-3">
               <canvas id="mainEquityChart" class="absolute inset-0 w-full h-full"></canvas>
             </div>
+            <div id="eqBotMarks" class="hidden mt-2 text-[11px] font-mono text-slate-400 leading-relaxed"></div>
 
             <div class="mt-2.5 pt-2 border-t border-terminal-border flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-400 gap-2">
               <div class="flex items-center gap-3">
@@ -2879,6 +2880,10 @@
       if (s.ui.sigLive !== undefined && !(s.ui.sigLive && Array.isArray(s.ui.sigLive.list) && s.ui.sigLive.list.every(b => typeof b === "string" && b.length <= 20))) delete s.ui.sigLive;
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
+      // The alerts it passed on and the saved versions of its settings (v.305).
+      if (s.ui.botSkips !== undefined) { const bk = cleanBotSkips(s.ui.botSkips); if (bk) s.ui.botSkips = bk; else delete s.ui.botSkips; }
+      if (s.ui.botHist !== undefined) { const bh = cleanBotHist(s.ui.botHist); if (bh) s.ui.botHist = bh; else delete s.ui.botHist; }
+      if (s.ui.botSkipCat !== undefined && !BOT_SKIP_CATS.some(c => c[0] === s.ui.botSkipCat)) delete s.ui.botSkipCat;
       if (s.ui.anBy !== undefined && s.ui.anBy !== "auto" && s.ui.anBy !== "manual") delete s.ui.anBy;
       // The bot's report (what it runs with), your settings file as read, and changes not saved yet (v.233).
       if (s.ui.botLive !== undefined) { const bl = cleanBotLive(s.ui.botLive); if (bl) s.ui.botLive = bl; else delete s.ui.botLive; }
@@ -4178,10 +4183,17 @@
 
       if (mainEquityChartInstance) { mainEquityChartInstance.destroy(); mainEquityChartInstance = null; }
 
+      // Each live bot setting change in view: a dashed line on the day it took effect, its words in the tip and under
+      // the curve (v.305).
+      const marks = botSetMarks(days), marksEl = document.getElementById('eqBotMarks');
+      if (marksEl) { marksEl.innerHTML = botMarksHtml(marks); marksEl.classList.toggle('hidden', !marks.length); }
+      const markTip = j => [].concat(...marks.filter(m => m.i === j || (j === days.length - 1 && m.i === days.length)).map(m => m.changes.map(ch => '⚙ ' + (m.i === days.length ? 'After this day, ' : '') + botMarkTime(ch.at) + ': ' + ch.lines.join(' · '))));
+
       // Chart.js comes from a CDN. Offline or blocked, the rest of the dashboard
       // (balance, KPIs, calendar, ledger) still has to draw.
       if (typeof Chart !== 'undefined') mainEquityChartInstance = new Chart(ctx, {
         type: 'line',
+        plugins: [botMarkPlugin(marks)],
         data: {
           labels: labels.length ? labels : ['Start'],
           datasets: [{
@@ -4210,7 +4222,7 @@
             tooltip: Object.assign(chartTip(), {
               callbacks: {
                 title: items => { const d = days[items[0].dataIndex]; return d ? longDay(d.date) : ''; },
-                label: c => eqTipLines(days[c.dataIndex], activeChartMetric, cur)
+                label: c => [].concat(eqTipLines(days[c.dataIndex], activeChartMetric, cur) || [], markTip(c.dataIndex))
               }
             })
           },
@@ -4700,7 +4712,7 @@
       // Channels, days and pages belong to one family, so they start fresh.
       state.ui.sigKind = k; state.ui.sigChan = ""; state.ui.sigDay = ""; sigVisible = SIG_PAGE; vsVisible = VS_PAGE;
       save(); renderSignalsTable();
-      if (k === "auto") { botRunKick(true); botOrdersKick(true); botSetKick(true); }
+      if (k === "auto") { botRunKick(true); botOrdersKick(true); botSetKick(true); botHistKick(true); }
     }
     function renderSigKindBar(kind) {
       const bar = document.getElementById('sigKindBar');
@@ -19180,6 +19192,7 @@
       botAcctLast = { a: acct, c, u: acctU };
       h += botAcctHtml(acct, c, acctU, o, range, S);
       h += botVsHtml(botVsBacktest(S, c, o, botVsDays()), botVsDays());
+      h += botSkipHtml(botSkipReplay(S, c, range, true));
       // The setups
       h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Setups</div><div id="botSetups" class="bot-setups">' + sets.map(x => {
         const s = x.s, inc = s.on && o.off.indexOf(s.k) === -1, mine = rows.filter(it => it.s === s.k), ms = sigRunStats(mine.map(it => it.o.r));
@@ -20274,6 +20287,7 @@
       botOrdersKick();
       botSetKick();
       botRunKick();
+      botHistKick();
     }
     setInterval(autoTick, 60e3);
     document.addEventListener("visibilitychange", autoTick);
@@ -21337,6 +21351,8 @@
         if (!byId[o.id]) order.push(o.id);
         if (JSON.stringify(byId[o.id]) !== JSON.stringify(o)) { byId[o.id] = o; changed = true; }
       });
+      // The orders it skipped (the Auto trade tab's Skipped by the bot list, v.305).
+      const skipCh = botSkipsTake(src);
       const c = state.ui.botOrders || {};
       // The bot's rules line (what it trades now) is kept for the Auto trade tab.
       const rules = typeof j.rules === "string" ? cText(j.rules, 600) : (c.rules || "");
@@ -21347,7 +21363,7 @@
       const live = botLiveOf(j), was = state.ui.botLive;
       if (JSON.stringify(Object.assign({}, live, { read: 0 })) !== JSON.stringify(Object.assign({}, was, { read: 0 }))) { botSetMemo = null; changed = true; }
       state.ui.botLive = live;
-      return changed;
+      return changed || skipCh;
     }
     // Reads the bot's file when it is due (with the sync token, from the sync repo), then redraws if any order changed.
     let botReadBusy = false;
@@ -21367,6 +21383,268 @@
         if (changed) renderAll();
       } catch (e) { /* offline: tried again on the next check */ }
       finally { botReadBusy = false; }
+    }
+
+    /* =================== SKIPPED TRADES LOG + SETTINGS TIMELINE (v.305) =================== */
+    // lakky, 2026-12-14: "Build 1 and 2" (a log of every alert the live bot passed on, with what it would have made,
+    // and a mark on the P&L chart each time a bot setting changed). The bot already writes why it passed on an alert
+    // into its state file: an order with status skipped / error / cancelled and a "reason" (coindcx_live.blocked and
+    // place). botOrderOf keeps only orders that traded, so the skipped ones are kept here, on this device, merged
+    // read by read like the orders: { list: [{ id, pair, sym, side, t (s), status, why, kind, setup, cid, cname, lvl }] }.
+    // Not in the file (so not here): alerts the bot never looks at (other timeframes and markets, and touches on coins
+    // off its lists when no added strategy wants them).
+    const BOT_SKIP_MAX = 1500;
+    function botSkipOf(o) {
+      if (!o || typeof o !== "object" || typeof o.pair !== "string" || !o.pair || (o.side !== "long" && o.side !== "short")) return null;
+      if (["skipped", "error", "cancelled"].indexOf(o.status) === -1 || botNum(o.fill_ts)) return null;
+      const id = String(o.id || ""), t = botNum(o.sent_ts) || botNum(o.placed_ts);
+      if (!id || !t) return null;
+      return { id: cText(id, 160), pair: cText(o.pair, 40), sym: botCoinOf(o.symbol || o.pair), side: o.side, t, status: o.status,
+        why: cText(String(o.reason || "").replace(/^CoinDCX \/[^:]*: /, ""), 200),
+        kind: /^tlbreak\|/.test(id) || (o.broken === true && !/^fib\|/.test(id)) ? "TL BR" : /^fib\|/.test(id) || o.kind === "fib" ? "FIB" : "TL",
+        setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cid: o.setup === "custom" ? cText(o.custom_id || "", 30) : "",
+        cname: o.setup === "custom" ? cText(o.setup_name || "", 40) : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "" };
+    }
+    function botCoinOf(s) { return cText(String(s || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, ""), 20); }
+    function cleanBotSkips(c) {
+      if (!c || typeof c !== "object" || !Array.isArray(c.list)) return null;
+      const list = c.list.filter(x => x && typeof x === "object" && typeof x.id === "string" && typeof x.pair === "string").map(x => botSkipOf({
+        id: x.id, pair: x.pair, symbol: x.sym, side: x.side, sent_ts: x.t, status: x.status, reason: x.why, broken: x.kind === "TL BR", kind: x.kind === "FIB" ? "fib" : "",
+        setup: x.setup, custom_id: x.cid, setup_name: x.cname, level: x.lvl })).filter(Boolean);
+      return { list: list.sort((a, b) => a.t - b.t).slice(-BOT_SKIP_MAX) };
+    }
+    function botSkips() { const c = state.ui.botSkips; return c && Array.isArray(c.list) ? c.list : []; }
+    // Part of botOrdersTake: the skipped orders of one read added to what this device has. A skipped alert the bot later
+    // traded (it waited a tick) leaves the list. True when something changed.
+    function botSkipsTake(src) {
+      const byId = {};
+      botSkips().forEach(x => { byId[x.id] = x; });
+      let changed = false;
+      Object.keys(src).forEach(k => {
+        const o = src[k];
+        if (!o || typeof o !== "object") return;
+        const x = botSkipOf(Object.assign({ id: k }, o));
+        if (x) { if (JSON.stringify(byId[x.id]) !== JSON.stringify(x)) { byId[x.id] = x; changed = true; } }
+        else if (byId[k] && (botNum(o.fill_ts) || o.status === "open" || o.status === "pending" || o.status === "closed")) { delete byId[k]; changed = true; }
+      });
+      if (changed) state.ui.botSkips = { list: Object.values(byId).sort((a, b) => a.t - b.t).slice(-BOT_SKIP_MAX) };
+      return changed;
+    }
+    // Why it was skipped, as a group: [key, label]. The bot's own words stay on each row.
+    const BOT_SKIP_CATS = [["btc", "BTC filter"], ["news", "News window"], ["slots", "Full slots"], ["coin", "Coin busy"], ["caps", "Trade caps"],
+      ["kill", "Kill switch"], ["size", "Order size"], ["stop", "Stop"], ["error", "Order failed"], ["other", "Setup off / other"]];
+    function botSkipCat(x) {
+      const w = String(x.why || "");
+      if (x.status === "error") return "error";
+      if (/^kill switch/i.test(w)) return "kill";
+      if (/^news\b|CPI|FOMC/i.test(w)) return "news";
+      if (/trades already active/.test(w)) return "slots";
+      if (/already has a bot trade/.test(w)) return "coin";
+      if (/already today|in the last .* already|max \d+ trades a/.test(w)) return "caps";
+      if (/BTC/.test(w)) return "btc";
+      if (/min order|risks .* plan|margin|insufficient/i.test(w)) return "size";
+      if (/past (the )?entry|past the stop|SL past/i.test(w)) return "stop";
+      return "other";
+    }
+    function botSkipCatLabel(k) { const c = BOT_SKIP_CATS.find(x => x[0] === k); return c ? c[1] : k; }
+    // The setup a skipped alert would have traded with: the added strategy it names, else the bot's own one for its kind
+    // (a fib: 1D fib; a touch: TL with BTC trend, the only one that takes touches; a break: with trend when the bot
+    // read it so, else TL breaks). Null when the tab has none of them.
+    function botSkipSetup(x, S) {
+      const cs = S.filter(s => s.custom);
+      if (x.setup === "custom") { const m = cs.find(s => s.k === x.cid) || cs.find(s => s.label === x.cname); if (m) return m; }
+      if (/^not taken \(/.test(x.why)) { const m = cs.find(s => x.why.indexOf(s.label + ":") !== -1); if (m) return m; }
+      const k = x.kind === "FIB" ? "fib" : x.kind === "TL" || x.setup === "trend" ? "trend" : "brk";
+      return S.find(s => s.k === k) || null;
+    }
+    // A setup's rules with every alert filter off: the skipped alert is played as if the bot had taken it.
+    const BOT_SKIP_OPEN = { mktFilter: "", mvFilter: "", niftyFilter: "", sigCoins: "", sigCoinPicks: [], sigCoinRank: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigLvl: "", sigLvlOff: [], sigTlType: "", sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "" };
+    // Every skipped alert in the period with what it would have made: { rows: [{ x, cat, set, st, r, label }], wait }.
+    // st: closed (r = its result in R, fees in, the Auto trade tab's replay), open, nofill, none (no prices / no SL:
+    // nothing to play), wait (prices being read), nosig (the alert is not on this device), noset (no setup for it).
+    function botSkipReplay(S, c, range, load) {
+      const lo = range && range.from ? Date.parse(range.from + "T00:00:00") : -Infinity, hi = range && range.to ? Date.parse(range.to + "T23:59:59") : Infinity;
+      const list = botSkips().filter(x => x.t * 1000 >= lo && x.t * 1000 <= hi);
+      const bySet = {}, rows = list.map(x => {
+        const s = botSkipSetup(x, S), row = { x, cat: botSkipCat(x), set: s ? s.label : "", st: s ? "nosig" : "noset", r: null, label: "" };
+        if (s) (bySet[s.k] || (bySet[s.k] = { s, ids: {}, rows: [] })).rows.push(row);
+        if (s) bySet[s.k].ids[x.id] = 1;
+        return row;
+      });
+      let wait = 0;
+      Object.values(bySet).forEach(g => {
+        const s2 = Object.assign({}, g.s, { cfg: Object.assign({}, g.s.cfg, BOT_SKIP_OPEN), keep: sig => !!g.ids[String(sig.key || sig.id || "")] });
+        let items = [];
+        try { items = botSetItems(s2, c, botSkipWide(range), load); } catch (e) { items = []; }
+        const byKey = {}; items.forEach(it => { if (it.key && !byKey[it.key]) byKey[it.key] = it; });
+        g.rows.forEach(row => {
+          const it = byKey[row.x.id];
+          if (!it) return;
+          row.st = it.st;
+          if (it.st === "closed" && it.o) { row.r = it.o.r; row.label = demoExitOf(it.o.label || ""); }
+          if (it.st === "wait") wait++;
+        });
+      });
+      return { rows: rows.sort((a, b) => b.x.t - a.x.t), wait };
+    }
+    // The period with a day more on each side: an alert's day (IST) can differ from its send time's.
+    function botSkipWide(range) {
+      const sh = (d, n) => { if (!d) return ""; const x = parseDay(d); x.setDate(x.getDate() + n); return iso(x); };
+      return { from: sh(range && range.from, -1), to: sh(range && range.to, 1) };
+    }
+    let botSkipShowAll = false, botSkipOpen = false;
+    function botSkipPick(k) { state.ui.botSkipCat = k || ""; botSkipOpen = true; save(); renderSignalsTable(); }
+    function botSkipHtml(v) {
+      const tone = x => x >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      const cur = BOT_SKIP_CATS.some(c => c[0] === state.ui.botSkipCat) ? state.ui.botSkipCat : "";
+      const sumOf = rows => { const d = rows.filter(r => r.r != null); return { n: rows.length, d: d.length, r: d.reduce((t, r) => t + r.r, 0), w: d.filter(r => r.r > 0).length, l: d.filter(r => r.r <= 0).length }; };
+      const all = sumOf(v.rows), rows = cur ? v.rows.filter(r => r.cat === cur) : v.rows, sel = sumOf(rows);
+      const verdict = s => !s.d ? '' : s.r >= 0 ? 'would have made <b class="text-emerald-400">' + rfmt(s.r) + '</b> (' + s.w + 'W / ' + s.l + 'L): these skips cost you that' : 'would have lost <b class="text-rose-400">' + rfmt(s.r) + '</b> (' + s.w + 'W / ' + s.l + 'L): these skips saved you that';
+      const head = !v.rows.length ? 'none in this period' : all.n + ' alert' + (all.n === 1 ? '' : 's') + (all.d ? ' · ' + verdict(all) : '');
+      let h = '<details id="botSkips" class="mt-3 bg-terminal-surface border border-terminal-border rounded-lg p-2.5"' + (botSkipOpen ? ' open' : '') + ' ontoggle="botSkipOpen=this.open"><summary class="cursor-pointer text-[11px]"><b class="text-slate-200">Skipped by the bot</b> · <span data-botskiphead="1">' + head + '</span></summary>';
+      if (!v.rows.length) {
+        h += '<p class="text-[11px] text-slate-500 mt-2">' + (botSkips().length ? 'No alert the live bot passed on in this period. Pick a longer Period above.' : 'The live bot has not passed on an alert yet, or its order log has not been read (it is read with the sync token every 10 minutes).') + '</p></details>';
+        return h;
+      }
+      const cats = BOT_SKIP_CATS.map(c => [c[0], c[1], sumOf(v.rows.filter(r => r.cat === c[0]))]).filter(c => c[2].n);
+      h += '<div id="botSkipCats" class="seg mt-2 flex-wrap">' + '<button type="button" data-botskipcat="" class="' + (!cur ? 'on' : '') + '" onclick="botSkipPick(\'\')">All ' + all.n + '</button>'
+        + cats.map(c => '<button type="button" data-botskipcat="' + c[0] + '" class="' + (cur === c[0] ? 'on' : '') + '" onclick="botSkipPick(\'' + c[0] + '\')">' + esc(c[1]) + ' ' + c[2].n + (c[2].d ? ' <span class="' + tone(c[2].r) + '">' + rfmt(c[2].r) + '</span>' : '') + '</button>').join('') + '</div>';
+      if (cur) h += '<p class="text-[11px] text-slate-300 mt-1.5" data-botskipsel="1">' + esc(botSkipCatLabel(cur)) + ': ' + sel.n + ' alert' + (sel.n === 1 ? '' : 's') + (sel.d ? ' · ' + verdict(sel) : ' · no result yet') + '</p>';
+      if (v.wait) h += '<p class="text-[10.5px] text-amber-300 mt-1">Reading prices for ' + v.wait + ' alert' + (v.wait === 1 ? '' : 's') + ': results fill in as they come.</p>';
+      const ST = { open: 'still running', nofill: 'would not fill', none: 'no prices to play', wait: 'reading…', nosig: 'alert not loaded', noset: 'no setup for it' };
+      const lim = botSkipShowAll ? rows.length : Math.min(rows.length, 20);
+      h += '<div class="overflow-x-auto mt-2"><table id="botSkipTable" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Alert</th><th class="pr-2">Coin</th><th class="pr-2">Setup</th><th class="pr-2">Why skipped</th><th class="text-right">Would have made</th></tr></thead><tbody>'
+        + rows.slice(0, lim).map(r => '<tr class="border-t border-terminal-border/50" data-botskip="' + esc(r.cat) + '"><td class="py-0.5 pr-2 text-slate-400 whitespace-nowrap">' + esc(balTimeText(r.x.t * 1000)) + '</td><td class="pr-2 text-white">' + esc(r.x.sym) + '</td>'
+          + '<td class="pr-2 text-slate-400">' + esc(r.x.kind + (r.x.lvl ? ' ' + r.x.lvl : '') + ' ' + (r.x.side === 'short' ? 'sell' : 'buy') + (r.set ? ' · ' + r.set : '')) + '</td>'
+          + '<td class="pr-2"><span class="text-amber-300">' + esc(botSkipCatLabel(r.cat)) + '</span> <span class="text-slate-500">' + esc(r.x.why || r.x.status) + '</span></td>'
+          + '<td class="text-right whitespace-nowrap">' + (r.r != null ? '<span class="' + tone(r.r) + '" title="' + esc(r.label) + '">' + rfmt(r.r) + '</span>' : '<span class="text-slate-500">' + esc(ST[r.st] || r.st) + '</span>') + '</td></tr>').join('')
+        + '</tbody></table></div>' + (rows.length > lim ? '<button type="button" class="mt-2 px-3 py-1.5 rounded-md bg-terminal-card border border-terminal-border text-slate-200" onclick="botSkipShowAll=true;botSkipOpen=true;renderSignalsTable()">Show all ' + rows.length + '</button>' : '')
+        + '<p class="text-[10px] text-slate-500 mt-1.5">Every alert the live bot passed on (its order log), in the Period above. Would have made = the alert played with the rules of the setup that would have taken it, every filter off, 1R a trade, fees in, on Delta 15m prices, like the rest of this tab. Alerts the bot never looks at (other timeframes, touches on coins off its lists) are not in its log.</p></details>';
+      return h;
+    }
+
+    // ---- Settings timeline: each saved version of bot_settings.json (the sync repo's commits of it), oldest first,
+    // as { list: [{ sha, at (ms), by, set }], read, err }. The journal reads the commit list at most every 30 minutes,
+    // and each version's file once (a commit never changes). A version where the file was deleted is set {}: the bot's
+    // own settings. The Dashboard's equity curve marks the day of each change.
+    const BOT_HIST_MS = 30 * 60000, BOT_HIST_MAX = 40;
+    function cleanBotHist(c) {
+      if (!c || typeof c !== "object" || !Array.isArray(c.list)) return null;
+      const list = c.list.filter(x => x && typeof x === "object" && typeof x.sha === "string" && /^[0-9a-f]{7,64}$/.test(x.sha) && Number(x.at) > 0)
+        .slice(-BOT_HIST_MAX).map(x => ({ sha: x.sha, at: Number(x.at), by: cText(x.by || "", 60), set: cleanBotSet(x.set) || {} }));
+      return { list: list.sort((a, b) => a.at - b.at), read: Number(c.read) > 0 ? Number(c.read) : 0, err: cText(c.err || "", 80) };
+    }
+    let botHistBusy = false;
+    async function botHistKick(force) {
+      if (botHistBusy || !state || !syncReady() || (!force && document.hidden)) return;
+      const c = state.ui.botHist;
+      if (!force && c && Date.now() - (c.read || 0) < BOT_HIST_MS) return;
+      botHistBusy = true;
+      try {
+        const br = syncCfg().branch || "main";
+        const res = await syncApi("/commits?path=" + encodeURIComponent(BOT_SET_PATH) + "&sha=" + encodeURIComponent(br) + "&per_page=" + BOT_HIST_MAX);
+        if (!res.ok) { state.ui.botHist = Object.assign(cleanBotHist(c) || { list: [] }, { read: Date.now(), err: "GitHub " + res.status }); save(); return; }
+        const commits = (await res.json() || []).filter(x => x && typeof x.sha === "string").reverse();
+        const had = {}; ((c && c.list) || []).forEach(x => { had[x.sha] = x; });
+        const list = [];
+        for (const cm of commits) {
+          if (had[cm.sha]) { list.push(had[cm.sha]); continue; }
+          const r = await syncApi("/contents/" + BOT_SET_PATH + "?ref=" + cm.sha, { headers: { Accept: "application/vnd.github.raw" } });
+          const when = Date.parse(((cm.commit || {}).committer || {}).date || "") || 0;
+          if (r.status === 404) { if (when) list.push({ sha: cm.sha, at: when, by: "deleted", set: {} }); continue; }
+          if (!r.ok) throw new Error("GitHub " + r.status);
+          let doc = null; try { doc = JSON.parse(await r.text()); } catch (e) { doc = null; }
+          const at = doc && Date.parse(doc.at || "") || when;
+          if (at) list.push({ sha: cm.sha, at, by: doc && typeof doc.by === "string" ? cText(doc.by, 60) : "", set: cleanBotSet(doc && doc.settings) || {} });
+        }
+        const was = JSON.stringify((c && c.list) || []);
+        state.ui.botHist = cleanBotHist({ list, read: Date.now(), err: "" });
+        save();
+        if (JSON.stringify(state.ui.botHist.list) !== was) renderAll();
+      } catch (e) { if (state.ui.botHist) state.ui.botHist.err = cText(e.message || "offline", 80); }
+      finally { botHistBusy = false; }
+    }
+    // What changed from one saved version to the next, in words ("No new trade near news: 0 min → 30 min").
+    function botHistLines(prev, cur) {
+      // A key not in the file: the bot's own value as it reports it now, else "bot default".
+      let own = null; try { own = botOwnCfg(); } catch (e) { own = null; }
+      const dflt = k => own && own[k] !== undefined && own[k] !== null ? botVal(k, own[k]) : "bot default";
+      const out = [];
+      BOT_SET_KEYS.forEach(k => {
+        const a = prev[k], b = cur[k];
+        if (JSON.stringify(a) === JSON.stringify(b)) return;
+        if (k === "killFrom") { out.push(b ? "Kill switch counted from " + botVal(k, b) : "Kill switch counted from the start"); return; }
+        if (k === "custom") {
+          const na = Array.isArray(a) ? a.map(x => x.name) : [], nb = Array.isArray(b) ? b.map(x => x.name) : [];
+          const add = nb.filter(n => na.indexOf(n) === -1), gone = na.filter(n => nb.indexOf(n) === -1);
+          if (add.length) out.push("Added strategy: " + add.join(", "));
+          if (gone.length) out.push("Removed strategy: " + gone.join(", "));
+          if (!add.length && !gone.length) out.push("Added strategies changed: " + (nb.join(", ") || "none"));
+          return;
+        }
+        out.push((BOT_LABEL[k] || k) + ": " + (a === undefined ? dflt(k) : botVal(k, a)) + " → " + (b === undefined ? dflt(k) : botVal(k, b)));
+      });
+      return out;
+    }
+    // Every change, oldest first: { at (ms), day (the journal's trading day), lines }. Versions that changed nothing
+    // (a re-save) are left out.
+    // Saves within 5 minutes of each other are one change (a quick fix right after a save), from what was before them.
+    function botSetChanges() {
+      const c = state.ui.botHist, list = c && Array.isArray(c.list) ? c.list : [], out = [];
+      let prev = {}, base = {}, last = null;
+      list.forEach(v => {
+        const set = v.set || {}, join = last && v.at - last.at < 5 * 60000;
+        if (!join) base = prev;
+        const lines = botHistLines(base, set);
+        prev = set;
+        const d = new Date(v.at), ch = { at: v.at, day: tradeDay(iso(d), hhmm(d.getHours() * 60 + d.getMinutes())), lines: v.by === "deleted" && lines.length ? ["Back to the bot's own settings"].concat(lines) : lines };
+        if (join) { out.pop(); last = null; }
+        if (!lines.length) return;
+        out.push(ch); last = ch;
+      });
+      return out;
+    }
+    // The changes that fall on an equity curve of daily points (days: [{ date }], oldest first). A change sits at the
+    // first day on or after it (i); one after the last day but in its month sits at the right edge (i = days.length).
+    // Changes on the same point are one mark.
+    function botSetMarks(days) {
+      if (!days || !days.length) return [];
+      const first = days[0].date, last = days[days.length - 1].date, marks = [];
+      botSetChanges().forEach(ch => {
+        if (ch.day < first) return;
+        let i = days.findIndex(d => d.date >= ch.day);
+        if (i === -1) { if (ch.day.slice(0, 7) !== last.slice(0, 7)) return; i = days.length; }
+        const m = marks.find(x => x.i === i);
+        if (m) { m.changes.push(ch); return; }
+        marks.push({ i, changes: [ch] });
+      });
+      return marks;
+    }
+    // Chart.js plugin: a dashed amber line and a gear at each mark (between the day before and the day it falls on).
+    function botMarkPlugin(marks) {
+      return {
+        id: 'botSetMarks',
+        afterDatasetsDraw(chart) {
+          if (!marks.length) return;
+          const x = chart.scales.x, a = chart.chartArea, cx = chart.ctx, n = chart.data.labels.length;
+          cx.save();
+          marks.forEach(m => {
+            const px = m.i >= n ? a.right - 1 : m.i > 0 ? (x.getPixelForValue(m.i - 1) + x.getPixelForValue(m.i)) / 2 : x.getPixelForValue(0);
+            if (!isFinite(px)) return;
+            cx.strokeStyle = 'rgba(251, 191, 36, 0.85)'; cx.lineWidth = 1.5; cx.setLineDash([4, 3]);
+            cx.beginPath(); cx.moveTo(px, a.top); cx.lineTo(px, a.bottom); cx.stroke();
+            cx.setLineDash([]); cx.fillStyle = '#FBBF24'; cx.font = '11px Inter, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top';
+            cx.fillText('⚙', Math.min(Math.max(px, a.left + 6), a.right - 6), a.top + 1);
+          });
+          cx.restore();
+        }
+      };
+    }
+    function botMarkTime(ms) { return new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('Sept', 'Sep'); }
+    // The lines under the curve: each mark of the view, its time and what changed.
+    function botMarksHtml(marks) {
+      if (!marks.length) return '';
+      return '<span class="text-amber-300">⚙ Bot settings changed</span> ' + marks.map(m => m.changes.map(ch => '<span data-botmark="' + ch.at + '" class="block sm:inline sm:mr-3"><b class="text-slate-200">' + esc(botMarkTime(ch.at)) + '</b> ' + esc(ch.lines.join(' · ')) + '</span>').join('')).join('');
     }
 
     /* =================== IS THE BOT ONLINE? (v.236) =================== */
@@ -22628,6 +22906,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-14.305', pr: 215, title: 'Skipped trades log and settings marks', pts: ['Signals > Auto trade: new Skipped by the bot card. Every alert the live bot passed on (BTC filter, news window, full slots, coin busy, trade caps, order size, failed order and more), with its reason and what it would have made in R, played like the rest of the tab. Tap a reason to see only those.', 'Dashboard: the equity curve marks each day a live bot setting changed (a dashed line with a gear), with what changed under the chart and in the tip, from the saved versions of bot_settings.json.'] },
       { v: '2026-12-14.304', pr: 214, title: 'Analysis: pick a month in one tap', pts: ['Period has the latest 6 months under 1 Day ... Custom (e.g. Dec \'26, Nov, Oct, Sep, Aug, Jul): one tap shows that month from the 1st to its last day; this month runs from the 1st to today (e.g. 1-14 Dec).', 'Works with every other filter; Clear puts it back to All.'] },
       { v: '2026-12-14.303', pr: 213, title: 'Demo: your net on every trade', pts: ['Analysis demo: the first card is now Your net P&L, your real result on every closed trade in view, not only the few the plan has finished (it showed only the plan\'s count).', 'A trade the plan has not finished yet reads "still running on the plan", not "open": you closed it, it is not an open position. Its plan result at the last price is in the card tip and the line under the rules, not counted.', 'Demo net P&L says how many trades it covers: "you +₹90 on these 4".'] },
       { v: '2026-12-14.302', pr: 212, title: 'Balance read every 15 minutes', pts: ['While the live bot runs, the server reads your CoinDCX and Delta wallets every 15 minutes (it was every few hours: GitHub skipped most of its scheduled imports).', 'The balance time in the sidebar is the last read, even when the wallet did not change.'] },
