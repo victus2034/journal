@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-14.302">
+  <meta name="app-version" content="2026-12-14.303">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -5935,10 +5935,14 @@
       const pf = st => st.pf == null ? "—" : st.pf === Infinity ? "∞" : st.pf.toFixed(2);
       const better = played.filter(z => z.d.diff > 0).length, worse = played.filter(z => z.d.diff < 0).length;
       const bestZ = played.reduce((b, z) => !b || z.d.money > b.d.money ? z : b, null), worstZ = played.reduce((b, z) => !b || z.d.money < b.d.money ? z : b, null);
+      // Your real result on every trade in view (lakky, 14 Dec: "+90 on these does not make sense, i made more"):
+      // the demo's figures cover only the trades the plan has finished, so yours on all of them leads the strip.
+      const all = anDemoYouAll(rows), run = anDemoRunning(rows), nT = k => k + " trade" + (k === 1 ? "" : "s");
+      const runTip = run.n ? `${nT(run.n)} still running on the plan (you closed them): ` + (run.priced ? `at the last price read the plan would be at ${signedMoney(run.money, cur)} on ${run.priced === run.n ? "them" : run.priced + " of them"}, not counted until each hits its TP or SL.` : "no price read yet, so not counted.") : "";
       strip.innerHTML = [
-        { label: "Replayed", val: String(n), sub: `of ${rows.length} trade${rows.length === 1 ? "" : "s"}` + (note.n.open ? ` · ${note.n.open} open` : "") + (note.n.nostop ? ` · ${note.n.nostop} no stop` : ""), color: "text-slate-200", id: "demo-n", tip: note.text + (note.tip ? ". " + note.tip : "") },
+        { label: "Your net P&L", val: sm(all), sub: `all ${nT(rows.length)} · ${n} replayed` + (note.n.open ? ` · ${note.n.open} running` : "") + (note.n.nostop ? ` · ${note.n.nostop} no stop` : ""), color: pos(all), id: "demo-n", tip: `Your real result on all ${nT(rows.length)} in view, as you closed them. The demo's figures beside it cover only the ${n} the plan has finished. ` + note.text + (note.tip ? ". " + note.tip : "") },
         // None closed yet (lakky, 6 Dec: 8 bot shorts at 1.5R "not showing data"): say why, not "no trade replayed".
-        { label: "Demo net P&L", val: n ? sm(P.tot) : "—", sub: n ? `you ${signedMoney(Y.tot, cur)} on these` : note.n.open ? `${note.n.open} open: none at ${tg.k} or its SL yet` : "no trade replayed yet", color: pos(P.tot), id: "net", tip: !n && note.n.open ? "Each trade is replayed from its entry on Delta's candles: none has reached " + tg.k + " or its stop yet, so none has a result. Pick My exit to see them as you closed them." : "" },
+        { label: "Demo net P&L", val: n ? sm(P.tot) : "—", sub: n ? `you ${signedMoney(Y.tot, cur)} on these ${n}` : note.n.open ? `${note.n.open} running on the plan: none at ${tg.k} or its SL yet` : "no trade replayed yet", color: pos(P.tot), id: "net", tip: (!n && note.n.open ? "Each trade is replayed from its entry on Delta's candles: none has reached " + tg.k + " or its stop yet, so none has a result. Pick My exit to see them as you closed them. " : n ? `The plan on the ${nT(n)} it has finished, beside what you made on the same ${nT(n)}. ` : "") + runTip },
         { label: "Plan vs you", val: n ? sm(diff) : "—", sub: n ? (diff >= 0 ? "what your exits cost" : "your exits made more") : "", color: !n ? "text-slate-200" : diff > 0 ? "text-rose-400" : "text-emerald-400", id: "diff", tip: "The demo's P&L minus yours on the same trades. Above zero: your exits cost that much against the plan. " + better + " trades did better on the plan, " + worse + " did better your way." },
         { label: "Win rate", val: n ? pct(P.win) : "—", sub: n ? `you ${pct(Y.win)} · ${P.wins}W / ${P.losses}L` : "", color: n && P.win >= 50 ? "text-emerald-400" : "text-amber-400", id: "win" },
         { label: "Average R", val: n ? rfmt(avg(pr)) : "—", sub: n ? `you ${rfmt(avg(yr))} · total ${rfmt(sum(pr))}` : "", color: n ? pos(avg(pr)) : "text-slate-200", id: "avgr" },
@@ -5951,6 +5955,7 @@
       line.innerHTML = '<div class="demo-rules"><b class="text-amber-300 font-semibold mr-1">Demo</b>' + anDemoChips(tg, mv, tr)
         + '<button type="button" class="ml-1" onclick="setAnTgt(\'\')">Back to my exits</button></div>'
         + '<div class="demo-cover"' + (note.tip ? ' title="' + esc(note.tip) + '"' : '') + '>Your trades with a stop, replayed with these rules instead of your exit · ' + esc(note.text)
+        + (run.priced ? ' <span data-demorun>(plan at ' + esc(signedMoney(run.money, cur)) + ' on ' + (run.priced === run.n ? 'them' : run.priced) + ' at the last price, not counted)</span>' : '')
         + (note.fail ? ' · ' + note.fail + ' could not be read <button type="button" onclick="anDemoRetry()">Retry</button>' : '') + '</div>';
     }
     // The demo's rules as short chips: "Exit 1.5R", "SL to +0.75R at 1R", "Trail TP …", "Held till TP or SL".
@@ -12193,15 +12198,36 @@
       rows.forEach(x => { const d = anDemoOf(x); if (d) n[d.why || "ok"]++; });
       const bits = [n.ok + " of " + rows.length + " trades replayed"];
       if (n.nostop) bits.push(n.nostop + " with no stop");
-      if (n.open) bits.push(n.open + " still open");
+      // Still running on the plan (lakky, 14 Dec: "it said 10 open trades, is it true?"): you closed these;
+      // only the replay has reached neither its TP nor its SL yet. Not open positions.
+      if (n.open) bits.push(n.open + " still running on the plan");
       if (n.nse) bits.push(n.nse + " NSE (no candles)");
       if (n.noprice) bits.push(n.noprice + " without prices");
       if (n.nodata) bits.push(n.nodata + " with no Delta candles");
       if (anDemoProg) bits.push("reading prices " + anDemoProg.done + "/" + anDemoProg.total + "…");
       else if (n.loading && navigator.onLine === false) bits.push("offline: prices load once the connection is back");
       else if (n.loading) bits.push(n.loading + " waiting for prices");
-      const tip = [n.nostop ? "No stop: neither you nor its alert set one, so there is nothing to replay." : "", n.open ? "Still open: price has reached neither the TP nor the SL yet." : ""].filter(Boolean).join(" ");
+      const tip = [n.nostop ? "No stop: neither you nor its alert set one, so there is nothing to replay." : "", n.open ? "Still running on the plan: you closed these trades, but on the candles since their entry price has reached neither the plan's TP nor its SL yet, so the plan has no result for them." : ""].filter(Boolean).join(" ");
       return { n, text: bits.join(" · "), tip, fail: !anDemoProg && anDemoFail ? anDemoFail : 0 };
+    }
+    // Your real P&L on every trade in view (closed trades, as you closed them), in the currency on screen.
+    function anDemoYouAll(rows) { return sum(rows.map(x => ((x.t.orig || x.t).pnl || 0) * x.k)); }
+    // The trades still running on the plan (you closed them; the replay has no TP or SL yet), priced at the
+    // last close read (fees counted, like Signals' open trades). n = how many, priced = how many have a price.
+    function anDemoRunning(rows) {
+      const tg = anTgt(), out = { n: 0, priced: 0, money: 0 };
+      if (!tg) return out;
+      rows.forEach(x => {
+        const d = anDemoOf(x);
+        if (!d || d.why !== "open") return;
+        out.n++;
+        const px = anDemoPx(x), w = tgtCache()[anDemoKey(x, px)] || tgtLive[anDemoKey(x, px)];
+        const o = w && !w.none ? tgtScore({ entry: px.entry, stop: px.stop, side: px.side, market: "" }, w, tg, true, anStopRule(), anTrailRule(), null, true) : null;
+        if (!o || !isFinite(o.r)) return;
+        const orig = x.t.orig || x.t;
+        out.priced++; out.money += (o.r * x.riskAmt - (orig.fees || 0)) * x.k;
+      });
+      return out;
     }
     // ---- The "How each trade is played" controls, shared by Signals and Analysis ----
     // P: whose settings (PLAY.sig / PLAY.an) and the functions that change them.
@@ -22571,6 +22597,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-14.303', pr: 213, title: 'Demo: your net on every trade', pts: ['Analysis demo: the first card is now Your net P&L, your real result on every closed trade in view, not only the few the plan has finished (it showed only the plan\'s count).', 'A trade the plan has not finished yet reads "still running on the plan", not "open": you closed it, it is not an open position. Its plan result at the last price is in the card tip and the line under the rules, not counted.', 'Demo net P&L says how many trades it covers: "you +₹90 on these 4".'] },
       { v: '2026-12-14.302', pr: 212, title: 'Balance read every 15 minutes', pts: ['While the live bot runs, the server reads your CoinDCX and Delta wallets every 15 minutes (it was every few hours: GitHub skipped most of its scheduled imports).', 'The balance time in the sidebar is the last read, even when the wallet did not change.'] },
       { v: '2026-12-13.301', pr: 211, title: 'Auto trade: no new trade near news', pts: ['Settings > Auto trade: New trades near news (min). The live bot places no new order within that many minutes of a US CPI / PPI / FOMC release; 0 = off (default).', 'A limit order already resting can still fill; the Auto trade backtest still trades through news.'] },
       { v: '2026-12-13.300', pr: 210, title: 'Signals: News trades filter', pts: ['New News trades row: In (every trade), Off (leave out trades filled near US CPI / PPI / FOMC) or Only (just those), with ±5 / 10 / 15 / 30 / 45 / 60 min.', 'Default Off ±15 min, the old backtest standard; it now goes by each trade\'s own fill (the 15m candle with Exit at), so live alerts count too.', 'Saved in slots and Compare; the Auto trade tab keeps news trades in, as the bot does.'] },
