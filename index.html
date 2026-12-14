@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-14.303">
+  <meta name="app-version" content="2026-12-14.304">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1921,6 +1921,7 @@
           <summary><span class="sig-chev">&#9662;</span><h3>Which trades</h3><span id="anWhichSum" class="sig-sum"></span><span class="sig-ph-r"><span id="anFilterHint"></span> <button type="button" id="anReset" class="hidden" onclick="event.preventDefault();event.stopPropagation();anResetFilters()" title="Back to every trade: all history, auto and manual, every alert type, channel and coin, all days">Clear</button></span></summary>
           <div class="sig-row"><span class="sig-lab">Period</span><div class="sig-ctl">
             <div id="anPeriodBar" class="flex gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px]"></div>
+            <div id="anMonthBar" title="One calendar month: this month and the 5 before it" class="flex gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px]"></div>
             <div id="anCustomRange" class="hidden flex flex-wrap items-center gap-1.5">
               <input type="date" id="anCustomFrom" onchange="setAnPeriod('custom')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono">
               <span class="text-slate-500 text-xs">to</span>
@@ -5225,10 +5226,29 @@
     const AN_PERIODS = [{ k: "1d", label: "1 Day" }, { k: "7d", label: "7 Days" }, { k: "1m", label: "1 Month" }, { k: "all", label: "All" }, { k: "custom", label: "Custom" }];
     const AN_PAGE = 10;
     let anVisible = AN_PAGE, anFilter = null, anDemoVisible = AN_PAGE, anDemoPick = null;
-    function anPeriodMode() { return AN_PERIODS.some(p => p.k === state.ui.anPeriod) ? state.ui.anPeriod : "all"; }
+    // The latest 6 calendar months as one-tap picks, newest first, this month included
+    // (lakky, 2026-12-14: Custom took too many taps for one month). A past month runs 1st to
+    // its last day; this month runs 1st to today ("dec 1-14, nov 1-30"). Key "mo:YYYY-MM";
+    // the year shows on the first month and where it changes ("Dec '26", "Nov" ... "Jan '27", "Dec '26").
+    const AN_MONTHS_N = 6;
+    function anMonths(today) {
+      const t = parseDay(today || todayDay()), out = [];
+      for (let i = 0; i < AN_MONTHS_N; i++) {
+        const d = new Date(t.getFullYear(), t.getMonth() - i, 1), y = d.getFullYear(), m = d.getMonth();
+        const name = d.toLocaleDateString("en-GB", { month: "short" }).replace("Sept", "Sep"), prev = out[out.length - 1];
+        out.push({ k: "mo:" + y + "-" + String(m + 1).padStart(2, "0"), y, label: name + (!prev || prev.y !== y ? " '" + String(y).slice(2) : ""),
+          full: name + " " + y, from: iso(d), to: i === 0 ? iso(t) : iso(new Date(y, m + 1, 0)) });
+      }
+      return out;
+    }
+    function anMonthOf(k) { return typeof k === "string" && k.indexOf("mo:") === 0 ? anMonths().find(p => p.k === k) || null : null; }
+    // A month that has dropped out of the latest 6 goes back to All.
+    function anPeriodMode() { return AN_PERIODS.some(p => p.k === state.ui.anPeriod) || anMonthOf(state.ui.anPeriod) ? state.ui.anPeriod : "all"; }
+    function anPeriodLabel(m) { const mo = anMonthOf(m); return mo ? mo.full : (AN_PERIODS.find(p => p.k === m) || AN_PERIODS[3]).label; }
     // First and last trading day in view ("" = open ended).
     function anRangeFull() {
-      const m = anPeriodMode(), t = todayDay(), d = parseDay(t);
+      const m = anPeriodMode(), t = todayDay(), d = parseDay(t), mo = anMonthOf(m);
+      if (mo) return { from: mo.from, to: mo.to };
       if (m === "1d") return { from: t, to: t };
       if (m === "7d") { d.setDate(d.getDate() - 6); return { from: iso(d), to: "" }; }
       if (m === "1m") { d.setMonth(d.getMonth() - 1); return { from: iso(d), to: "" }; }
@@ -5470,7 +5490,7 @@
       const ws = document.getElementById('anWhichSum');
       if (ws) {
         const cm = SIG_COIN_MODES.find(x => x.k === anCoinMode());
-        const bits = [(AN_KINDS.find(x => x.k === kind) || AN_KINDS[0]).label, (AN_PERIODS.find(p => p.k === mode) || AN_PERIODS[3]).label];
+        const bits = [(AN_KINDS.find(x => x.k === kind) || AN_KINDS[0]).label, anPeriodLabel(mode)];
         if (anByMode()) bits.push(anByMode() === "auto" ? "Auto (bot)" : "Manual");
         if (mkt) bits.push(marketOf(mkt).label + " market");
         bits.push(state.ui.anChan ? chanLabel(state.ui.anChan) : "all channels");
@@ -5657,6 +5677,17 @@
         b.innerText = p.label;
         b.onclick = () => setAnPeriod(p.k);
         bar.appendChild(b);
+      });
+      const mb = document.getElementById('anMonthBar');
+      if (!mb) return;
+      mb.innerHTML = '';
+      anMonths().forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.anmonth = p.k; b.title = p.full;
+        b.className = 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (p.k === anPeriodMode() ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.innerText = p.label;
+        b.onclick = () => setAnPeriod(p.k);
+        mb.appendChild(b);
       });
     }
     // Brokers: each journal book (Delta, Dhan ...) and each broker with an
@@ -22597,6 +22628,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-14.304', pr: 214, title: 'Analysis: pick a month in one tap', pts: ['Period has the latest 6 months under 1 Day ... Custom (e.g. Dec \'26, Nov, Oct, Sep, Aug, Jul): one tap shows that month from the 1st to its last day; this month runs from the 1st to today (e.g. 1-14 Dec).', 'Works with every other filter; Clear puts it back to All.'] },
       { v: '2026-12-14.303', pr: 213, title: 'Demo: your net on every trade', pts: ['Analysis demo: the first card is now Your net P&L, your real result on every closed trade in view, not only the few the plan has finished (it showed only the plan\'s count).', 'A trade the plan has not finished yet reads "still running on the plan", not "open": you closed it, it is not an open position. Its plan result at the last price is in the card tip and the line under the rules, not counted.', 'Demo net P&L says how many trades it covers: "you +₹90 on these 4".'] },
       { v: '2026-12-14.302', pr: 212, title: 'Balance read every 15 minutes', pts: ['While the live bot runs, the server reads your CoinDCX and Delta wallets every 15 minutes (it was every few hours: GitHub skipped most of its scheduled imports).', 'The balance time in the sidebar is the last read, even when the wallet did not change.'] },
       { v: '2026-12-13.301', pr: 211, title: 'Auto trade: no new trade near news', pts: ['Settings > Auto trade: New trades near news (min). The live bot places no new order within that many minutes of a US CPI / PPI / FOMC release; 0 = off (default).', 'A limit order already resting can still fill; the Auto trade backtest still trades through news.'] },
