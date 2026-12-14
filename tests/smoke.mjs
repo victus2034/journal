@@ -4708,13 +4708,19 @@ async function anDemoRun(seed) {
         rules: document.getElementById('anRulesSum').innerText };
     });
     check(v.sec === 'demo' && v.shown, 'picking a target opens Demo vs you: ' + v.sec);
-    check(/2 with no stop|1 with no stop/.test(v.line) && /1 still open/.test(v.line), 'demo line counts the trades it could not play: ' + v.line);
+    check(/2 with no stop|1 with no stop/.test(v.line) && /1 still running on the plan/.test(v.line) && !/still open/.test(v.line), 'demo line counts the trades it could not play: ' + v.line);
+    // Your net on every trade, not only the replayed ones (lakky, 14 Dec: "+90 on these does not make sense, i made more"):
+    // +0.90 -3.10 -0.90 +0.30 + ADA (+0.05 - 0.10 fee = -0.05) + DOGE (+1.00 - 0.10 = +0.90) = -1.95.
+    check(/^Your net P&L -\$1\.95 all 6 trades · 4 replayed · 1 running · 1 no stop$/i.test(v.n.replace(/\s+/g, ' ').trim()), 'your net on all trades: ' + v.n);
+    check(/you -\$2\.80 on these 4/.test(v.net), 'demo net says how many trades it covers: ' + v.net);
+    // ADA still running on the plan: flat at its entry, so 0R less its $0.10 fee, shown but not counted.
+    check(/\(plan at -\$0\.10 on them at the last price, not counted\)/.test(v.line), 'plan still running, priced at the last close: ' + v.line);
     // Only open trades in view (lakky, 6 Dec: 8 bot shorts at 1.5R showed no data): the card says why.
     const openOnly = await page.evaluate(() => {
       const keep = state.ui.anPair, card = k => ((document.querySelector('#anStrip [data-ancard="' + k + '"]') || {}).innerText || '').replace(/\s+/g, ' ').trim();
       state.ui.anPair = 'ADAUSD'; renderAnalysis(); const r = card('demo-n') + ' | ' + card('net'); state.ui.anPair = keep; renderAnalysis(); return r;
     });
-    check(/^Replayed 0 of 1 trade · 1 open \| Demo net P&L — 1 open: none at 1\.5R or its SL yet$/i.test(openOnly), 'all open: the card says why there is no result: ' + openOnly);
+    check(/^Your net P&L -\$0\.05 all 1 trade · 0 replayed · 1 running \| Demo net P&L — 1 running on the plan: none at 1\.5R or its SL yet$/i.test(openOnly), 'all open: the card says why there is no result: ' + openOnly);
     // Plan: +2.90 -2.201 -2.149 +1.40 = -0.05; you: +0.90 -3.10 -0.90 +0.30 = -2.80; plan vs you +2.75.
     check(/-\$0\.05/.test(v.net) && /you -\$2\.80/.test(v.net), 'demo net vs yours: ' + v.net);
     check(/\+\$2\.75/.test(v.diff) && /what your exits cost/.test(v.diff), 'plan vs you: ' + v.diff);
@@ -4766,10 +4772,10 @@ async function anDemoRun(seed) {
     // 3R: BTC's walk stopped at 1.5R, so it is read on (to now, still open); XRP's already
     // runs to now and ADA's is fresh. ETH and SOL stay stopped.
     await page.click('#anTgtBar button[data-tgt="3R"]');
-    // "3 still open" only once BTC's later candles are in (until then it is waiting for prices).
-    await page.waitForFunction(() => !anDemoBusy && /2 of 6 trades replayed.*3 still open/.test(document.getElementById('anDemoLine').innerText), null, { timeout: 15000 });
+    // "3 still running" only once BTC's later candles are in (until then it is waiting for prices).
+    await page.waitForFunction(() => !anDemoBusy && /2 of 6 trades replayed.*3 still running on the plan/.test(document.getElementById('anDemoLine').innerText), null, { timeout: 15000 });
     const r3 = await page.evaluate(() => ({ line: document.getElementById('anDemoLine').innerText, ids: [...document.querySelectorAll('#anDemoTable tbody tr')].map(tr => tr.getAttribute('data-demorow')).sort().join() }));
-    check(reads.slice(before).join() === 'BTCUSD 1m,BTCUSD 15m' && /3 still open/.test(r3.line) && r3.ids === 'dETH,dSOL', '3R reads only BTC on: ' + reads.slice(before).join() + ' ' + JSON.stringify(r3));
+    check(reads.slice(before).join() === 'BTCUSD 1m,BTCUSD 15m' && /3 still running on the plan/.test(r3.line) && r3.ids === 'dETH,dSOL', '3R reads only BTC on: ' + reads.slice(before).join() + ' ' + JSON.stringify(r3));
     // Back to 1.5R: nothing read, the same figures.
     const b15 = reads.length;
     await page.click('#anTgtBar button[data-tgt="1.5R"]');
