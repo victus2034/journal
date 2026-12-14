@@ -10887,17 +10887,20 @@ async function liveVsBtRun(seed) {
     check(c.dd === 'near' && /Close to your limit/.test(c.warn) && /2 losses in a row of your 3/.test(c.warn), '3 losses limit, 2 in a row: close: ' + JSON.stringify(c));
     d = await dash();
     check(/close to your drawdown limit/.test(d.dd), 'Dashboard says close: ' + JSON.stringify(d));
-    // 2R: exactly at it = passed, on the card and the Dashboard, with the money (4 USDT).
-    await page.selectOption('[data-botdd="r"]', '2');
+    // 2 losses in a row of a 2 limit: exactly at it = passed, on the card and the Dashboard, with the money (4 USDT).
+    await page.selectOption('[data-botdd="ls"]', '2');
     c = await card();
-    check(c.dd === 'over' && /past your drawdown limit/.test(c.warn) && /2\.00R down of your 2R limit/.test(c.warn) && /changes|kill switch/.test(c.warn), 'at the limit = passed: ' + JSON.stringify(c));
+    check(c.dd === 'over' && /past your drawdown limit/.test(c.warn) && /2\.00R down of your 3R limit · 2 losses in a row of your 2/.test(c.warn) && /kill switch/.test(c.warn), 'at the limit = passed: ' + JSON.stringify(c));
     d = await dash();
-    check(/past your drawdown limit/.test(d.dd) && /2\.00R down of your 2R limit/.test(d.dd), 'Dashboard warns: ' + JSON.stringify(d));
+    check(/past your drawdown limit/.test(d.dd) && /2 losses in a row of your 2/.test(d.dd), 'Dashboard warns: ' + JSON.stringify(d));
+    // The R limit the same way (2R is under the smallest pick, 3R): 2.00R down of a 2R limit = passed.
+    const at = await page.evaluate(() => { const d = botDDOf(botClosedLive(0), { r: 2, ls: 0, from: 0 }); return d.level + ' ' + d.down.toFixed(2); });
+    check(at === 'over 2.00', 'exactly at the R limit = passed: ' + at);
     // Kept through a reload; the bot's file is untouched (nothing is written anywhere).
     await page.reload({ waitUntil: 'load' });
     await page.evaluate(() => { state.ui.sigKind = 'auto'; switchTab('signals'); renderAll(); });
     c = await card();
-    check(c.selR === '2' && c.selLs === '3' && c.dd === 'over', 'limits kept after a reload: ' + JSON.stringify(c));
+    check(c.selR === '3' && c.selLs === '2' && c.dd === 'over', 'limits kept after a reload: ' + JSON.stringify(c));
     // Start counting from now: nothing closed since, so 0R down and inside.
     await page.click('[data-botdd="reset"]');
     c = await card();
@@ -10927,8 +10930,9 @@ async function liveVsBtRun(seed) {
     check(c.lvb === 'early' && /Needs 10 closed trades; 6 so far/.test(await page.evaluate(() => document.getElementById('botLvbWhy').innerText)), 'early: ' + JSON.stringify(c));
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
-  if (errs.length) failures.push('Live vs backtest + drawdown alert:\n     ' + errs.join('\n     '));
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Live vs backtest (-1.20R vs +0.90R expected: on track; 12 losses: behind) and drawdown alert (off until set, close at 3 losses, passed at 2R, Dashboard line, kept, start again)');
+  const label = 'Live vs backtest (-1.20R vs +0.90R expected: on track; 12 losses: behind) and drawdown alert (off until set, close at 3 losses, passed at 2 in a row, Dashboard line, kept, start again)';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('live vs backtest: ' + e); });
 }
 
 // Phone alerts (v.208): the Delta and CoinDCX imports read `push` from journal.json
