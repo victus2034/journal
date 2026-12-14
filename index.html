@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-13.301">
+  <meta name="app-version" content="2026-12-14.302">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2883,6 +2883,7 @@
       if (s.ui.botLive !== undefined) { const bl = cleanBotLive(s.ui.botLive); if (bl) s.ui.botLive = bl; else delete s.ui.botLive; }
       if (s.ui.botSaved !== undefined) { const bs = cleanBotSaved(s.ui.botSaved); if (bs) s.ui.botSaved = bs; else delete s.ui.botSaved; }
       if (s.ui.botRun !== undefined) { const br = cleanBotRun(s.ui.botRun); if (br) s.ui.botRun = br; else delete s.ui.botRun; }
+      if (s.ui.impReads !== undefined) { const ir = cleanImportReads(s.ui.impReads); if (ir) s.ui.impReads = ir; else delete s.ui.impReads; }
       if (s.ui.botDraft !== undefined) { const bd = cleanBotDraft(s.ui.botDraft); if (bd) s.ui.botDraft = bd; else delete s.ui.botDraft; }
       // Best settings options saved before v.219: Channel, Market and Type now stay unless you let them change (once).
       if (s.ui.bsOpt && typeof s.ui.bsOpt === "object" && s.ui.bsOpt.v !== 2) s.ui.bsOpt = Object.assign({}, s.ui.bsOpt, { v: 2, off: (Array.isArray(s.ui.bsOpt.off) ? s.ui.bsOpt.off : []).filter(k => ["chan", "mkt", "type"].indexOf(k) === -1).concat(["chan", "mkt", "type"]) });
@@ -6885,7 +6886,7 @@
     // last figure; it does not clear.
     // The PC's import writes the figure at least hourly while the PC is on, so two hours is "still coming in".
     const DELTA_FRESH_MS = 2 * 3600e3;
-    function deltaLiveFresh() { return liveDeltaBalance && liveDeltaBalance.value != null && Date.now() - liveDeltaBalance.at < DELTA_FRESH_MS; }
+    function deltaLiveFresh() { return liveDeltaBalance && liveDeltaBalance.value != null && Date.now() - Math.max(liveDeltaBalance.at, importReadAt("delta")) < DELTA_FRESH_MS; }
     // A CoinDCX book's balance is CoinDCX's own futures wallet (rupee or USDT),
     // as GitHub's hourly import last read it: deposits, withdrawals and fees are
     // in it, which a balance worked out from the trades can't know. While the
@@ -9196,7 +9197,7 @@
         // as old as its oldest stale part (amber); with none stale, the newest read (green).
         // CoinDCX dates its wallet by when it last changed, so a working import also counts its last update.
         const ms = v => typeof v === "number" ? v : Date.parse(v) || 0;
-        const reads = (deltaIn ? [{ t: ms(liveDeltaBalance.at), stale: !fresh, who: "Delta" }] : [])
+        const reads = (deltaIn ? [{ t: fresh ? Math.max(ms(liveDeltaBalance.at), importReadAt("delta")) : ms(liveDeltaBalance.at), stale: !fresh, who: "Delta" }] : [])
           .concat(wallets.map(w => ({ t: w.old ? ms(w.at) : Math.max(ms(w.at), ms(w.seen), cdxReadAt()), stale: w.old, who: "CoinDCX" }))).filter(x => x.t > 0);
         const staleReads = reads.filter(x => x.stale), asOf = staleReads.length ? Math.min(...staleReads.map(x => x.t)) : reads.length ? Math.max(...reads.map(x => x.t)) : 0;
         // An amber tag never shows a fresh part's time: no date on the stale part keeps the words.
@@ -9280,6 +9281,8 @@
           const r = await syncApi(job.wf + "/runs?per_page=1");
           if (r.ok) { const run = ((await r.json()).workflow_runs || [])[0]; if (run) { last = Date.parse(run.created_at) || 0; state.ui[k + "LastRun"] = cdxRunInfo(run); } }
         } catch (e) {}
+        // The live bot's loop also runs the imports (every 15 minutes, no run of their own): a read there counts too.
+        last = Math.max(last, importReadAt(k === "cdx" ? "coindcx" : "delta", true));
         if (Date.now() - last < CDX_KICK_MS) { state.ui[k + "KickAt"] = last; state.ui[k + "KickErr"] = ""; save(); return; }
         const r = await syncApi(job.wf + "/dispatches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: syncCfg().branch || "main" }) });
         state.ui[k + "KickAt"] = Date.now();
@@ -9301,7 +9304,42 @@
     // balance but it shows date outdated"). A failed read is a note on the file: that wallet is stale either way.
     function cdxReadAt() {
       const r = state.ui.cdxLastRun, pulled = Date.parse(syncCfg().lastAt) || 0;
-      return r && r.conclusion === "success" && r.done > 0 && r.done <= pulled ? r.done : 0;
+      return Math.max(r && r.conclusion === "success" && r.done > 0 && r.done <= pulled ? r.done : 0, importReadAt("coindcx"));
+    }
+    // lakky, 14 Dec: "it shows the data of 5:01 then it shows 9:16 ... update data every 15 or 30 minute". GitHub ran the
+    // import's own schedule once or twice a day, and a run the journal started waited for the live bot to free the server.
+    // Since v.302 the live bot's loop (trading-journal's coindcx-live.yml) runs both imports every 15 minutes and notes
+    // each good read in import_reads.json ({ coindcx: ms, delta: ms }). This device reads that file every 5 minutes.
+    const IMPORT_READS_PATH = "import_reads.json", IMPORT_READS_MS = 5 * 60e3;
+    let impReadsBusy = false;
+    function cleanImportReads(o) {
+      if (!o || typeof o !== "object") return null;
+      const r = { read: Number(o.read) || 0 };
+      ["coindcx", "delta"].forEach(k => { const t = Number(o[k]); if (isFinite(t) && t > 0 && t < Date.now() + 864e5) r[k] = t; });
+      return r;
+    }
+    // When the bot's loop last read that exchange well, in ms, else 0. Without `any`, only a read this device has
+    // synced since (what it left in journal.json is here), as cdxReadAt asks of a run.
+    function importReadAt(job, any) {
+      const r = state && state.ui && state.ui.impReads, t = r ? Number(r[job]) || 0 : 0;
+      return t > 0 && (any || t <= (Date.parse(syncCfg().lastAt) || 0)) ? t : 0;
+    }
+    async function importReadsKick(force) {
+      if (impReadsBusy || !state || !syncReady() || (!force && document.hidden)) return;
+      const c = state.ui.impReads;
+      if (!force && c && Date.now() - (c.read || 0) < IMPORT_READS_MS) return;
+      impReadsBusy = true;
+      try {
+        const res = await syncApi("/contents/" + IMPORT_READS_PATH + "?ref=" + encodeURIComponent(syncCfg().branch || "main"), { headers: { Accept: "application/vnd.github.raw" } });
+        let got = null;
+        if (res.ok) { try { got = cleanImportReads(JSON.parse(await res.text())); } catch (e) {} }
+        // 404: the bot's loop has not read yet (or the bot is off); keep what this device had and ask again later.
+        const before = cleanImportReads(c) || {};
+        state.ui.impReads = Object.assign({}, before, got || {}, { read: Date.now() });
+        save();
+        if (state.ui.impReads.coindcx !== before.coindcx || state.ui.impReads.delta !== before.delta) applyLiveBalance();
+      } catch (e) { /* offline: asked again on the next check */ }
+      finally { impReadsBusy = false; }
     }
     // Not started or not finished. A run that waits is waiting for the PC: the
     // imports run there, and GitHub holds a run until the PC and its runner are
@@ -9465,7 +9503,7 @@
       const when = w.at ? new Date(w.at).toLocaleString() : "";
       return w.old
         ? "Last known CoinDCX futures wallet" + (when ? " (last changed " + when + ")" : "") + ". GitHub's import is failing, so deposits, transfers and trades since then are not in it; it updates on the first run that works. Why: " + w.note.replace(/\.?\s*$/, "")
-        : "CoinDCX futures wallet, read by GitHub's hourly import" + (when ? "; last changed " + when : "");
+        : "CoinDCX futures wallet, read by your server's import (every 15 minutes while the live bot runs)" + (when ? "; last changed " + when : "");
     }
     function renderCdxCard() {
       const badge = document.getElementById("cdxStatusBadge"), status = document.getElementById("cdxStatus"), steps = document.getElementById("cdxSteps");
@@ -20174,6 +20212,7 @@
       if (!state || document.hidden) return;
       if (sigRenderLater && !typingNow()) { sigRenderLater = false; renderAll(); }
       autoRefreshAlerts();
+      importReadsKick();
       cdxKick();
       botOrdersKick();
       botSetKick();
@@ -22532,6 +22571,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-14.302', pr: 212, title: 'Balance read every 15 minutes', pts: ['While the live bot runs, the server reads your CoinDCX and Delta wallets every 15 minutes (it was every few hours: GitHub skipped most of its scheduled imports).', 'The balance time in the sidebar is the last read, even when the wallet did not change.'] },
       { v: '2026-12-13.301', pr: 211, title: 'Auto trade: no new trade near news', pts: ['Settings > Auto trade: New trades near news (min). The live bot places no new order within that many minutes of a US CPI / PPI / FOMC release; 0 = off (default).', 'A limit order already resting can still fill; the Auto trade backtest still trades through news.'] },
       { v: '2026-12-13.300', pr: 210, title: 'Signals: News trades filter', pts: ['New News trades row: In (every trade), Off (leave out trades filled near US CPI / PPI / FOMC) or Only (just those), with ±5 / 10 / 15 / 30 / 45 / 60 min.', 'Default Off ±15 min, the old backtest standard; it now goes by each trade\'s own fill (the 15m candle with Exit at), so live alerts count too.', 'Saved in slots and Compare; the Auto trade tab keeps news trades in, as the bot does.'] },
       { v: '2026-12-13.299', pr: 209, title: 'Load scanner alerts: crypto history from Apr 2023', pts: ['New How far back option: Since 1 Apr 2023 brings the scanner\'s rebuilt fib and trendline alerts back to April 2023 (crypto), about 3 years 8 months.', 'All periods offer the Apr 2023 history once the Jan 2025 one is on the device; BTC filters read back to Feb 2023.', 'CoinDCX candles now start Feb 2023 (CoinDCX has none before ~Apr 2023). Fewer coins in older months: only 20 of 45 traded then.'] },
@@ -22784,6 +22824,7 @@
       setTimeout(syncPull, 1500);
       // A device that never kept the alerts Discord sent reads the scanner now, not in 10 minutes.
       setTimeout(() => signalsReady.then(() => autoRefreshAlerts(!sentStored && sigIdbOk)), 2500);
+      setTimeout(() => importReadsKick(true), 3800);
       setTimeout(cdxKick, 4000);
       setTimeout(botOrdersKick, 3000); // the live bot's orders: which trades are Auto
       setTimeout(() => botSetKick(true), 3500); // the bot settings file: added / removed strategies saved on another device
