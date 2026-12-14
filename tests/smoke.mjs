@@ -4570,12 +4570,12 @@ async function analysisFiltersRun(seed) {
     const own = await page.evaluate(day => state.trades.filter(t => t.accountId === 'acc_cry' && /^tr\d/.test(t.id) && dayOf(t) === day).length, d);
     check(cust.cnt.all === 9 + own && cust.n === 9 + own && cust.hint.indexOf(d + ' → ' + d) === 0, 'custom range: ' + JSON.stringify([cust.cnt, cust.n, cust.hint]));
     check(swap.cnt.all > 9 + own, 'custom range given backwards still reads from 2000 to the day: ' + JSON.stringify(swap.cnt));
-    // Month picks (v.304): the latest 6 calendar months, newest first, this month in; one tap = that whole month.
+    // Month picks (v.304): the latest 6 calendar months, newest first; a past month 1st to its last day, this month 1st to today.
     const mos = await page.evaluate(() => ({ dec: anMonths('2026-12-14'), feb: anMonths('2027-02-10'), now: anMonths() }));
-    check(mos.dec.map(m => m.label).join() === "Dec '26,Nov,Oct,Sep,Aug,Jul" && mos.dec[0].from === '2026-12-01' && mos.dec[0].to === '2026-12-31' && mos.dec[5].k === 'mo:2026-07',
+    check(mos.dec.map(m => m.label).join() === "Dec '26,Nov,Oct,Sep,Aug,Jul" && mos.dec[0].from === '2026-12-01' && mos.dec[0].to === '2026-12-14' && mos.dec[1].to === '2026-11-30' && mos.dec[5].k === 'mo:2026-07',
       'month picks from 14 Dec 2026: ' + JSON.stringify(mos.dec.map(m => [m.label, m.from, m.to])));
-    check(mos.feb.map(m => m.label).join() === "Feb '27,Jan,Dec '26,Nov,Oct,Sep" && mos.feb[0].to === '2027-02-28' && mos.feb[2].full === 'Dec 2026', 'month picks across a new year: ' + mos.feb.map(m => m.label).join());
-    check(mos.now.length === 6 && mos.now[0].from <= await page.evaluate(() => todayDay()) && await page.evaluate(() => todayDay()) <= mos.now[0].to, 'this month comes first: ' + JSON.stringify(mos.now[0]));
+    check(mos.feb.map(m => m.label).join() === "Feb '27,Jan,Dec '26,Nov,Oct,Sep" && mos.feb[0].to === '2027-02-10' && mos.feb[1].to === '2027-01-31' && mos.feb[2].full === 'Dec 2026', 'month picks across a new year: ' + mos.feb.map(m => m.label).join());
+    check(mos.now.length === 6 && mos.now[0].to === await page.evaluate(() => todayDay()) && mos.now[0].from === mos.now[0].to.slice(0, 8) + '01', 'this month comes first: ' + JSON.stringify(mos.now[0]));
     const dMo = mos.now.find(m => d >= m.from && d <= m.to);
     const moRd = await read({ anPeriod: dMo.k }), moCust = await read({ anPeriod: 'custom', anCustom: { from: dMo.from, to: dMo.to } });
     check(moRd.cnt.all >= 9 && JSON.stringify(moRd.cnt) === JSON.stringify(moCust.cnt) && moRd.n === moCust.n && moRd.hint.indexOf(dMo.from + ' → ' + dMo.to) === 0,

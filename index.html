@@ -5227,7 +5227,8 @@
     const AN_PAGE = 10;
     let anVisible = AN_PAGE, anFilter = null, anDemoVisible = AN_PAGE, anDemoPick = null;
     // The latest 6 calendar months as one-tap picks, newest first, this month included
-    // (lakky, 2026-12-14: Custom took too many taps for one month). Key "mo:YYYY-MM";
+    // (lakky, 2026-12-14: Custom took too many taps for one month). A past month runs 1st to
+    // its last day; this month runs 1st to today ("dec 1-14, nov 1-30"). Key "mo:YYYY-MM";
     // the year shows on the first month and where it changes ("Dec '26", "Nov" ... "Jan '27", "Dec '26").
     const AN_MONTHS_N = 6;
     function anMonths(today) {
@@ -5236,7 +5237,7 @@
         const d = new Date(t.getFullYear(), t.getMonth() - i, 1), y = d.getFullYear(), m = d.getMonth();
         const name = d.toLocaleDateString("en-GB", { month: "short" }).replace("Sept", "Sep"), prev = out[out.length - 1];
         out.push({ k: "mo:" + y + "-" + String(m + 1).padStart(2, "0"), y, label: name + (!prev || prev.y !== y ? " '" + String(y).slice(2) : ""),
-          full: name + " " + y, from: iso(d), to: iso(new Date(y, m + 1, 0)) });
+          full: name + " " + y, from: iso(d), to: i === 0 ? iso(t) : iso(new Date(y, m + 1, 0)) });
       }
       return out;
     }
@@ -22601,7 +22602,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-14.304', pr: 214, title: 'Analysis: pick a month in one tap', pts: ['Period has the latest 6 months under 1 Day ... Custom (e.g. Dec \'26, Nov, Oct, Sep, Aug, Jul): one tap shows that whole calendar month, this month included.', 'Works with every other filter; Clear puts it back to All.'] },
+      { v: '2026-12-14.304', pr: 214, title: 'Analysis: pick a month in one tap', pts: ['Period has the latest 6 months under 1 Day ... Custom (e.g. Dec \'26, Nov, Oct, Sep, Aug, Jul): one tap shows that month from the 1st to its last day; this month runs from the 1st to today (e.g. 1-14 Dec).', 'Works with every other filter; Clear puts it back to All.'] },
       { v: '2026-12-14.302', pr: 212, title: 'Balance read every 15 minutes', pts: ['While the live bot runs, the server reads your CoinDCX and Delta wallets every 15 minutes (it was every few hours: GitHub skipped most of its scheduled imports).', 'The balance time in the sidebar is the last read, even when the wallet did not change.'] },
       { v: '2026-12-13.301', pr: 211, title: 'Auto trade: no new trade near news', pts: ['Settings > Auto trade: New trades near news (min). The live bot places no new order within that many minutes of a US CPI / PPI / FOMC release; 0 = off (default).', 'A limit order already resting can still fill; the Auto trade backtest still trades through news.'] },
       { v: '2026-12-13.300', pr: 210, title: 'Signals: News trades filter', pts: ['New News trades row: In (every trade), Off (leave out trades filled near US CPI / PPI / FOMC) or Only (just those), with ±5 / 10 / 15 / 30 / 45 / 60 min.', 'Default Off ±15 min, the old backtest standard; it now goes by each trade\'s own fill (the 15m candle with Exit at), so live alerts count too.', 'Saved in slots and Compare; the Auto trade tab keeps news trades in, as the bot does.'] },
