@@ -8313,6 +8313,55 @@ async function autoTradeRun() {
       return out;
     });
     check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
+    // v.305: Skipped by the bot (lakky, 2026-12-14: "Build 1 and 2"). Alerts the live bot passed on, played with the
+    // rules of the setup that would have taken them: the same result as the setup's own replay.
+    const skp = await page.evaluate(async () => {
+      setSigKind('auto'); renderSignalsTable();
+      const { S, c } = botSetups(), range = sigPeriodRange(), out = {};
+      const pick = k => { const g = botLast.sets.find(x => x.s.k === k); return g ? g.items.find(i => i.st === 'closed' && i.o && i.key) : null; };
+      const kindOf = { trend: 'TL', brk: 'TL BR', fib: 'FIB' }, why = { trend: 'touch not with BTC trend (BTC bearish)', brk: 'news: a CPI release is 20 min away', fib: '3 trades already active' };
+      const want = {}, list = [];
+      ['trend', 'brk', 'fib'].forEach(k => {
+        const it = pick(k);
+        if (!it) return;
+        want[it.key] = { r: it.o.r, set: S.find(s => s.k === k).label };
+        list.push({ id: it.key, pair: 'B-' + it.coin + '_USDT', sym: it.coin, side: it.pr.signal.side === 'short' ? 'short' : 'long', t: Math.round(it.t / 1000), status: 'skipped', why: why[k], kind: kindOf[k], setup: '', cid: '', cname: '', lvl: '' });
+      });
+      const t0 = list.length ? list[0].t : Math.round(Date.now() / 1000) - 3600;
+      list.push({ id: 'nope|1', pair: 'B-ZZZ_USDT', sym: 'ZZZ', side: 'long', t: t0, status: 'error', why: 'CoinDCX said no', kind: 'TL', setup: '', cid: '', cname: '', lvl: '' });
+      const keep = state.ui.botSkips, keepCat = state.ui.botSkipCat;
+      state.ui.botSkips = cleanBotSkips({ list });
+      out.n = state.ui.botSkips.list.length; out.want = Object.keys(want).length;
+      let v = botSkipReplay(S, c, range, true);
+      for (let i = 0; i < 120 && v.wait; i++) { await new Promise(r => setTimeout(r, 250)); v = botSkipReplay(S, c, range, true); }
+      out.wait = v.wait;
+      out.same = v.rows.filter(r => want[r.x.id]).every(r => r.st === 'closed' && Math.abs(r.r - want[r.x.id].r) < 1e-9 && r.set === want[r.x.id].set);
+      out.rows = v.rows.map(r => r.x.sym + ':' + r.cat + ':' + r.st + ':' + r.r);
+      const nope = v.rows.find(r => r.x.id === 'nope|1');
+      out.nope = !!nope && nope.st === 'nosig' && nope.r == null && nope.cat === 'error';
+      out.cats = v.rows.filter(r => want[r.x.id]).map(r => r.cat).sort().join(',');
+      // The card on the tab, then the News window chip: only its rows.
+      renderSignalsTable();
+      out.card = !!document.getElementById('botSkips') && document.querySelectorAll('#botSkipTable [data-botskip]').length === v.rows.length;
+      out.head = (document.querySelector('[data-botskiphead]') || {}).innerText || '';
+      botSkipPick('news');
+      out.chip = !!document.querySelector('#botSkipCats [data-botskipcat="news"].on');
+      out.filtered = [...document.querySelectorAll('#botSkipTable [data-botskip]')].map(x => x.getAttribute('data-botskip'));
+      out.open = !!(document.getElementById('botSkips') || {}).open;
+      botSkipPick('');
+      state.ui.botSkips = keep; state.ui.botSkipCat = keepCat; save(); renderSignalsTable();
+      return out;
+    });
+    const skNews = skp.cats.split(',').filter(x => x === 'news').length;
+    check(skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && /\d+ alerts/.test(skp.head)
+      && skp.chip && skp.open && skp.filtered.length === skNews && skp.filtered.every(x => x === 'news'), 'skipped by the bot: ' + JSON.stringify(skp));
+    // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
+    const skCat = await page.evaluate(() => [
+      ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
+      ['this coin already has a bot trade', 'coin'], ['max 2 trades a day', 'caps'], ['BTC not flat (BTC moved 2.1% today)', 'btc'],
+      ['min order 5 USDT', 'size'], ['price already past the entry', 'stop'], ['not taken (TL slot 1: grade B)', 'other']
+    ].filter(([w, k]) => botSkipCat({ why: w, status: 'skipped' }) !== k).map(x => x[0]).concat(botSkipCat({ why: 'BTC', status: 'error' }) === 'error' ? [] : ['error first']));
+    check(!skCat.length, 'skip reasons in groups: ' + JSON.stringify(skCat));
     // A slot synced from another device with values of the wrong shape: picking it must not break the tab, and a
     // device that already took such a value (before v.228) gets the tab back after a reload (weekly audit 2026-12-06).
     const junk = await page.evaluate(() => {
@@ -9780,8 +9829,17 @@ async function botTagRun(seed) {
   let reads = 0, drop = '', status = 200;
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => r.abort());
+  // v.305: three saves of bot_settings.json (newest first, as GitHub lists them); the first two 2 minutes apart.
+  const saves = [['ccc3333', '2026-11-20T06:00:00Z', { risk: 2, newsMin: 30 }], ['bbb2222', '2026-11-18T04:32:00Z', { risk: 2 }], ['aaa1111', '2026-11-18T04:30:00Z', { risk: 1.5 }]];
+  let setReads = 0, listReads = 0;
   await ctx.route('https://api.github.com/**', route => {
     const u = route.request().url(), h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+    if (/\/repos\/victus\/sync\/commits\?path=bot_settings\.json&sha=main&per_page=40$/.test(u)) {
+      listReads++;
+      return route.fulfill({ status: 200, headers: h, body: JSON.stringify(saves.map(([sha, date]) => ({ sha, commit: { committer: { date } } }))) });
+    }
+    const sv = /\/repos\/victus\/sync\/contents\/bot_settings\.json\?ref=([0-9a-f]+)$/.exec(u), one = sv && saves.find(x => x[0] === sv[1]);
+    if (one) { setReads++; return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ at: one[1], by: 'journal', settings: one[2] }) }); }
     if (/\/repos\/victus\/sync\/contents\/coindcx_live_state\.json\?ref=main$/.test(u)) {
       reads++;
       if (!/raw/.test(route.request().headers()['accept'] || '')) return route.fulfill({ status: 400, headers: h, body: '{"message":"ask for the raw file"}' });
@@ -9831,6 +9889,39 @@ async function botTagRun(seed) {
     got = await tags();
     check(!diff(got).length && await page.evaluate(() => state.ui.botOrders.err) === 'GitHub 500', 'a failed read keeps the tags: ' + diff(got).join(', '));
     status = 200; drop = '';
+    // v.305: the skipped orders are kept apart from the traded ones, and leave once the bot trades them.
+    const skBot = await page.evaluate(() => {
+      const l = (state.ui.botSkips || {}).list || [];
+      const b = l.find(x => x.sym === 'BTC');
+      return { n: l.length, btc: !!b && b.kind === 'TL BR' && b.side === 'short' && b.why === 'min order' && botSkipCat(b) === 'size', doge: l.some(x => x.sym === 'DOGE'),
+        clean: JSON.stringify(cleanBotSkips(JSON.parse(JSON.stringify(state.ui.botSkips)))) === JSON.stringify(state.ui.botSkips),
+        again: botSkipsTake({ [b ? b.id : 'x']: { pair: 'B-BTC_USDT', side: 'short', status: 'skipped', reason: 'min order', sent_ts: b ? b.t : 0, broken: true, symbol: 'BTCUSD' } }),
+        filled: (botSkipsTake({ [b ? b.id : 'x']: { pair: 'B-BTC_USDT', side: 'short', status: 'closed', fill_ts: 1794710606 } }) && !(state.ui.botSkips.list || []).some(x => x.sym === 'BTC')) };
+    });
+    check(skBot.n === 1 && skBot.btc && !skBot.doge && skBot.clean && !skBot.again && skBot.filled, 'the bot\'s skipped orders kept apart: ' + JSON.stringify(skBot));
+    // v.305: the settings timeline, from the commits of bot_settings.json.
+    await page.evaluate(() => botHistKick(true));
+    await page.waitForFunction(() => !botHistBusy && state.ui.botHist && state.ui.botHist.list.length === 3, null, { timeout: 10000 });
+    const hist = await page.evaluate(() => ({ ch: botSetChanges().map(ch => ch.day + ' ' + ch.lines.join(' | ')), clean: JSON.stringify(cleanBotHist(JSON.parse(JSON.stringify(state.ui.botHist)))) === JSON.stringify(state.ui.botHist) }));
+    check(hist.clean && hist.ch.length === 2 && /^2026-11-18 Risk a trade: .*→ \$?2(\.0+)?$/.test(hist.ch[0]) && /^2026-11-20 No new trade near news: .*→ 30 min$/.test(hist.ch[1]), 'settings changes (two saves 2 minutes apart are one): ' + JSON.stringify(hist));
+    const histReads = setReads, listWas = listReads;
+    await page.evaluate(() => botHistKick(true));
+    await page.waitForFunction(() => !botHistBusy);
+    check(setReads === histReads && setReads === 3 && listReads === listWas + 1, 'a saved version is read once: ' + setReads + ' file reads, ' + listReads + ' list reads');
+    const keepMonth = await page.evaluate(() => { const k = state.ui.month; state.ui.month = 'all'; switchTab('dashboard'); renderAll(); return k === undefined ? null : k; });
+    const eqm = await page.evaluate(() => {
+      const el = document.getElementById('eqBotMarks');
+      const marks = botSetMarks([{ date: '2026-11-17' }, { date: '2026-11-19' }, { date: '2026-11-19' }].slice(0, 2));
+      const calls = [];
+      const fake = { scales: { x: { getPixelForValue: i => 100 + i * 50 } }, chartArea: { top: 0, bottom: 100, left: 0, right: 300 }, data: { labels: ['a', 'b'] },
+        ctx: new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push(k + (k === 'moveTo' ? ':' + a[0] : '')), set: (o, k, v) => { o[k] = v; return true; } }) };
+      botMarkPlugin(marks).afterDatasetsDraw(fake);
+      return { shown: !!el && !el.classList.contains('hidden'), txt: el ? el.innerText : '', n: el ? el.querySelectorAll('[data-botmark]').length : 0,
+        marks: marks.map(m => m.i + ':' + m.changes.length), draw: calls.filter(x => /^moveTo/.test(x)) };
+    });
+    check(eqm.shown && eqm.n === 2 && /Bot settings changed/.test(eqm.txt) && /No new trade near news/.test(eqm.txt)
+      && JSON.stringify(eqm.marks) === '["1:1","2:1"]' && JSON.stringify(eqm.draw) === '["moveTo:125","moveTo:299"]', 'settings marks on the equity curve: ' + JSON.stringify(eqm));
+    await page.evaluate(k => { if (k === null) delete state.ui.month; else state.ui.month = k; save(); }, keepMonth);
 
     // Analysis: Placed by row, counts, filter, Clear.
     await page.evaluate(() => { switchTab('analysis'); renderAll(); });
