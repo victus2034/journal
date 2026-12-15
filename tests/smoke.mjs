@@ -7780,6 +7780,30 @@ async function proLapRun() {
     check(head.trades.indexOf(String(head.sum.n)) !== -1, 'header Trades shows ' + head.sum.n + ': ' + JSON.stringify(head.trades));
     check(head.panelsHidden && head.chips >= 5, 'filters folded into the summary bar: ' + head.chips + ' chips');
     check(head.kindMoved, 'kind bar beside the title');
+    // v.316 (lakky: "make that trend tab permeant ... for everyone"): every kind tab has the Trendline header:
+    // title + line across the page, kind bar (+ Saved) row under it from the left, Load / More under that on the right,
+    // and the title's line wraps the same on every tab.
+    for (const [w, h] of [[1920, 1000], [1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(300);
+      const lay = {};
+      for (const k of ['zone', 'fib', 'trendline', 'auto']) {
+        lay[k] = await page.evaluate(async k => {
+          setSigKind(k); await new Promise(r => setTimeout(r, 250));
+          const hd = document.querySelector('#view-signals .pagehead'), ttl = hd.children[0], r = document.getElementById('plHeadR'),
+            btn = [...hd.children].find(x => x !== ttl && x !== r), b = el => el.getBoundingClientRect();
+          const H = b(hd), T = b(ttl), R = b(r), B = b(btn), P = b(ttl.querySelector('p'));
+          return { below: R.top >= T.bottom - 1, left: Math.abs(R.left - H.left) <= 2, btnBelow: B.top >= R.bottom - 1, btnRight: Math.abs(B.right - H.right) <= 2,
+            fullTitle: T.width >= H.width - 2, pH: Math.round(P.height), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+        }, k);
+        const L = lay[k];
+        check(L.below && L.left && L.btnBelow && L.btnRight && L.fullTitle && L.wide <= 1, w + 'px ' + k + ': Trendline header layout ' + JSON.stringify(L));
+      }
+      check(new Set(Object.values(lay).map(x => x.pH)).size === 1, w + 'px: title line the same height on every tab ' + JSON.stringify(Object.fromEntries(Object.entries(lay).map(([k, x]) => [k, x.pH]))));
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => { setSigKind('trendline'); state.ui.sigSec = 'overview'; renderSignalsTable(); });
+    await page.waitForTimeout(300);
     check(!head.oldOv && /Equity/.test(head.ov) && /By period/.test(head.ov) && /Right now/.test(head.ov) && /What stands out/.test(head.ov), 'Overview is the pro one: ' + head.ov.slice(0, 80));
     // All filters opens the panels; Reset shows once a filter is changed.
     await page.click('#plAllFilters');

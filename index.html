@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.315">
+  <meta name="app-version" content="2026-12-15.316">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -782,6 +782,11 @@
     @media (max-width:639px){body.pro-lap #view-signals #plHeadR,body.pro-lap #view-signals #plHeadR #sigSlotBar{flex-wrap:wrap!important;justify-content:flex-start!important;max-width:100%!important}body.pro-lap #view-signals #plHeadR #sigSlotBar{width:100%}#sigSlotSeg{flex:0 0 auto}}
     body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){display:flex;align-items:center;gap:.4rem}
     body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR) button{height:34px}
+    /* One header for every kind tab (v.316, lakky 2026-12-15: "make that trend tab permeant ... for everyone"): the Trendline
+       tab's layout. Title and its line across the page, the kind bar + Saved row under it, Load scanner alerts / More on the
+       right below. Before, a shorter row (Fib: no Clear, Auto trade: no slots) squeezed in beside the title and wrapped its line. */
+    body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 100%!important;min-width:0!important}
+    body.pro-lap #view-signals .pagehead>#plHeadR{flex:1 1 100%;max-width:100%!important;justify-content:flex-start!important;flex-wrap:wrap!important;row-gap:.5rem}
     /* Filter summary */
     #plHead{display:flex;flex-direction:column;gap:1rem}
     .pl-fbar{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.6rem}
@@ -23246,6 +23251,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.316', pr: 226, title: 'Signals: the same header on every tab', pts: ['Zone, Fib, Trendline and Auto trade now share the Trendline tab\'s header: the title and its line across the page, the tabs and Saved 1-5 in one row under it, Load scanner alerts and More on the right below', 'Fib and Auto trade no longer squeeze the tabs in beside the title, which wrapped its line onto three rows'] },
       { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
       { v: '2026-12-15.314', pr: 224, title: 'Load scanner alerts: pick the alert type', pts: ['Signals > Load scanner alerts: new Alert type row (All · Zones · Fib · Trendline, several can be on). Only the picked types are loaded, and files only other types need are skipped, so it is faster', 'The pick is remembered and the 10-minute refresh uses it too, like Timeframe. Alerts of other types already on this device stay'] },
       { v: '2026-12-15.313', pr: 223, title: 'A removal left on one device: send it to the bot', pts: ['Settings → Auto trade and Signals → Auto trade: a strategy removed (or added back) on this device only, from before v.310 or a save that failed, now says so: "removed on this device only: the live bot still trades it"', 'Remove from the bot sends just that change (one confirm); Keep it on drops it from this device. Its card no longer shows a misleading Add back', 'Same for an added strategy (from a saved slot) taken out on this device only'] },
