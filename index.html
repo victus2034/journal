@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-14.307">
+  <meta name="app-version" content="2026-12-15.308">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1828,8 +1828,7 @@
         <details id="anWhichPanel" class="card sig-panel" data-fold="anWhich" open>
           <summary><span class="sig-chev">&#9662;</span><h3>Which trades</h3><span id="anWhichSum" class="sig-sum"></span><span class="sig-ph-r"><span id="anFilterHint"></span> <button type="button" id="anReset" class="hidden" onclick="event.preventDefault();event.stopPropagation();anResetFilters()" title="Back to every trade: all history, auto and manual, every alert type, channel and coin, all days">Clear</button></span></summary>
           <div class="sig-row"><span class="sig-lab">Period</span><div class="sig-ctl">
-            <div id="anPeriodBar" class="flex gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px]"></div>
-            <div id="anMonthBar" title="One calendar month: this month and the 5 before it" class="flex gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px]"></div>
+            <div id="anPeriodBar" class="flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px]"></div>
             <div id="anCustomRange" class="hidden flex flex-wrap items-center gap-1.5">
               <input type="date" id="anCustomFrom" onchange="setAnPeriod('custom')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono">
               <span class="text-slate-500 text-xs">to</span>
@@ -4771,7 +4770,7 @@
           b.onclick = () => setSigPeriod(p.k);
           periodBar.appendChild(b);
         });
-        periodBar.insertAdjacentHTML('beforeend', sigMonthPicker(state.ui.sigDay ? '' : curMode, 'setSigPeriod'));
+        periodBar.insertAdjacentHTML('beforeend', sigMonthPicker(state.ui.sigDay ? '' : curMode, 'setSigPeriod') + monthPicker(state.ui.sigDay ? '' : curMode, sigMonths(), 'setSigMonth', 'sigMonthPick'));
       }
       document.getElementById('sigCustomRange').classList.toggle('hidden', curMode !== 'custom');
       if (curMode === 'custom') {
@@ -5151,23 +5150,40 @@
     const AN_PERIODS = [{ k: "1d", label: "1 Day" }, { k: "7d", label: "7 Days" }, { k: "1m", label: "1 Month" }, { k: "all", label: "All" }, { k: "custom", label: "Custom" }];
     const AN_PAGE = 10;
     let anVisible = AN_PAGE, anFilter = null, anDemoVisible = AN_PAGE, anDemoPick = null;
-    // The latest 6 calendar months as one-tap picks, newest first, this month included
-    // (lakky, 2026-12-14: Custom took too many taps for one month). A past month runs 1st to
-    // its last day; this month runs 1st to today ("dec 1-14, nov 1-30"). Key "mo:YYYY-MM";
-    // the year shows on the first month and where it changes ("Dec '26", "Nov" ... "Jan '27", "Dec '26").
-    const AN_MONTHS_N = 6;
-    function anMonths(today) {
-      const t = parseDay(today || todayDay()), out = [];
-      for (let i = 0; i < AN_MONTHS_N; i++) {
-        const d = new Date(t.getFullYear(), t.getMonth() - i, 1), y = d.getFullYear(), m = d.getMonth();
-        const name = d.toLocaleDateString("en-GB", { month: "short" }).replace("Sept", "Sep"), prev = out[out.length - 1];
-        out.push({ k: "mo:" + y + "-" + String(m + 1).padStart(2, "0"), y, label: name + (!prev || prev.y !== y ? " '" + String(y).slice(2) : ""),
-          full: name + " " + y, from: iso(d), to: i === 0 ? iso(t) : iso(new Date(y, m + 1, 0)) });
+    // One Month pick (lakky, 2026-12-15: one compact Month filter, not a row of 6, on Analysis and on
+    // Signals, covering every month the data spans). Key "mo:YYYY-MM", label "Dec '26". A past month
+    // runs 1st to its last day; this month runs 1st to today (lakky, 2026-12-14). A future month is no month.
+    function monthOfKey(k, today) {
+      const m = /^mo:(\d{4})-(0[1-9]|1[0-2])$/.exec(String(k || ""));
+      if (!m) return null;
+      const t = today || todayDay(), y = +m[1], mi = +m[2] - 1, d = new Date(y, mi, 1), from = iso(d);
+      if (from > t) return null;
+      const last = iso(new Date(y, mi + 1, 0)), name = d.toLocaleDateString("en-GB", { month: "short" }).replace("Sept", "Sep");
+      return { k: "mo:" + m[1] + "-" + m[2], y, label: name + " '" + m[1].slice(2), full: name + " " + y, from, to: last < t ? last : t };
+    }
+    // Every month from today's back to the month of the first day with data, newest first (this month alone with no data).
+    function monthsBack(first, today) {
+      const t = today || todayDay(), td = parseDay(t), stop = /^\d{4}-\d{2}/.test(first || "") && first < t ? first.slice(0, 7) : t.slice(0, 7), out = [];
+      for (let i = 0; i < 1200; i++) {
+        const k = "mo:" + iso(new Date(td.getFullYear(), td.getMonth() - i, 1)).slice(0, 7);
+        out.push(monthOfKey(k, t));
+        if (k.slice(3) <= stop) break;
       }
       return out;
     }
-    function anMonthOf(k) { return typeof k === "string" && k.indexOf("mo:") === 0 ? anMonths().find(p => p.k === k) || null : null; }
-    // A month that has dropped out of the latest 6 goes back to All.
+    // The Month select: "Month" until one is picked; a picked month outside the list still shows.
+    function monthPicker(cur, list, fn, id) {
+      const on = monthOfKey(cur, list.length ? list[0].to : undefined);
+      if (on && !list.some(x => x.k === on.k)) list = list.concat([on]).sort((a, b) => a.k < b.k ? 1 : -1);
+      return '<select' + (id ? ' id="' + id + '"' : '') + ' class="mo-pick bg-[#070A11] border border-terminal-border text-[11px] px-1.5 py-1 rounded-md ' + (on ? 'text-amber-400 font-semibold' : 'text-slate-300') + '" title="One calendar month: this month runs to today" aria-label="Pick a month" onchange="' + fn + '(this.value || \'all\')">'
+        + '<option value=""' + (on ? '' : ' selected') + '>Month</option>'
+        + list.map(x => '<option value="' + x.k + '"' + (on && on.k === x.k ? ' selected' : '') + '>' + x.label + '</option>').join('') + '</select>';
+    }
+    // Analysis: the months of every trade in the journal and the broker reports.
+    function anFirstDay() { let f = ""; allTrades().forEach(t => { const d = dayOf(t); if (d && (!f || d < f)) f = d; }); return f; }
+    function anMonths(today, first) { return monthsBack(first === undefined ? anFirstDay() : first, today || todayDay()); }
+    function anMonthOf(k) { return monthOfKey(k, todayDay()); }
+    // A month not yet begun goes back to All.
     function anPeriodMode() { return AN_PERIODS.some(p => p.k === state.ui.anPeriod) || anMonthOf(state.ui.anPeriod) ? state.ui.anPeriod : "all"; }
     function anPeriodLabel(m) { const mo = anMonthOf(m); return mo ? mo.full : (AN_PERIODS.find(p => p.k === m) || AN_PERIODS[3]).label; }
     // First and last trading day in view ("" = open ended).
@@ -5188,6 +5204,7 @@
     function anRange() { return anRangeFull().from; }
     function anInRange(day, r) { r = r || anRangeFull(); return (!r.from || day >= r.from) && (!r.to || day <= r.to); }
     function setAnPeriod(k) {
+      k = k || "all"; // "Month" picked again: back to All
       if (k === "custom") {
         const f = document.getElementById('anCustomFrom'), t = document.getElementById('anCustomTo');
         const c = state.ui.anCustom || {};
@@ -5611,17 +5628,7 @@
         b.onclick = () => setAnPeriod(p.k);
         bar.appendChild(b);
       });
-      const mb = document.getElementById('anMonthBar');
-      if (!mb) return;
-      mb.innerHTML = '';
-      anMonths().forEach(p => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.dataset.anmonth = p.k; b.title = p.full;
-        b.className = 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (p.k === anPeriodMode() ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
-        b.innerText = p.label;
-        b.onclick = () => setAnPeriod(p.k);
-        mb.appendChild(b);
-      });
+      bar.insertAdjacentHTML('beforeend', monthPicker(anPeriodMode(), anMonths(), 'setAnPeriod', 'anMonthPick'));
     }
     // Brokers: each journal book (Delta, Dhan ...) and each broker with an
     // uploaded report (CoinDCX ...), which is a book of its own. It is the same
@@ -15309,7 +15316,7 @@
       // The period emptied it: say which days, when the last alert was, and that a BTC row is not the cause.
       if (!st.rangeN) {
         const r = st.range || {}, pm = sigPeriod().mode;
-        const when = state.ui.sigDay ? 'on ' + fmtDay(state.ui.sigDay) : pm === '1d' ? 'today' : pm === '7d' ? 'in the last 7 days' : pm === '1m' ? 'in the last month' : sigMonthsOf(pm) ? 'in the last ' + sigMonthsOf(pm) + ' months'
+        const when = state.ui.sigDay ? 'on ' + fmtDay(state.ui.sigDay) : pm === '1d' ? 'today' : pm === '7d' ? 'in the last 7 days' : pm === '1m' ? 'in the last month' : sigMonthOf(pm) ? 'in ' + sigMonthOf(pm).full : sigMonthsOf(pm) ? 'in the last ' + sigMonthsOf(pm) + ' months'
           : (r.from || r.to) ? 'from ' + (r.from ? fmtDay(r.from) : 'the start') + ' to ' + (r.to ? fmtDay(r.to) : 'now') : 'in this period';
         return { why: 'period', msg: 'No ' + (st.mkt ? marketOf(st.mkt).label + ' ' : '') + kl + (st.chan ? ' on ' + chanLabel(st.chan) : '') + ' ' + when + (st.lastDate ? ' (the last was on ' + fmtDay(st.lastDate) + ')' : '') + '.'
           + (st.mf || st.mv ? ' The period empties it, not the BTC ' + (st.mf ? 'day' : 'move') + ' row.' : ''), fix: btn('All history', "setSigPeriod('all')") };
@@ -19197,7 +19204,7 @@
         + '<p class="text-slate-500 text-[11px] mb-3">The setups the live bot trades now, backtested on the scanner\'s alerts: each one played with its own rules (the Fib / Trendline tabs\' way: Delta 15m prices, fees in), then the bot\'s limits over all of them in time order.</p>';
       // Period
       h += '<div class="sig-row" style="border-top:0"><span class="sig-lab">Period</span><div class="sig-ctl"><div id="botPeriodBar" class="seg">'
-        + SIG_PERIODS.map(p => '<button type="button" data-botper="' + p.k + '" class="' + (p.k === per.mode && !state.ui.sigDay ? 'on' : '') + '" onclick="botSetPeriod(\'' + p.k + '\')">' + esc(p.label) + '</button>').join('') + sigMonthPicker(state.ui.sigDay ? '' : per.mode, 'botSetPeriod') + '</div>'
+        + SIG_PERIODS.map(p => '<button type="button" data-botper="' + p.k + '" class="' + (p.k === per.mode && !state.ui.sigDay ? 'on' : '') + '" onclick="botSetPeriod(\'' + p.k + '\')">' + esc(p.label) + '</button>').join('') + sigMonthPicker(state.ui.sigDay ? '' : per.mode, 'botSetPeriod') + monthPicker(state.ui.sigDay ? '' : per.mode, sigMonths(), 'botSetPeriod') + '</div>'
         + (per.mode === 'custom' ? '<span class="flex flex-wrap items-center gap-1.5"><input type="date" id="botFrom" value="' + esc(per.from || '') + '" onchange="botSetPeriod(\'custom\')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono"><span class="text-slate-500">to</span><input type="date" id="botTo" value="' + esc(per.to || '') + '" onchange="botSetPeriod(\'custom\')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono"></span>' : '')
         + '<span class="text-[11px] text-slate-500" id="botSpan">' + esc((per.mode === 'all' ? 'All · ' : '') + (sigSpanText(range, botSpan) || 'no alerts')) + '</span></div></div>';
       // The bot's limits
@@ -19649,7 +19656,16 @@
     ];
     // Months picked by hand (lakky, 2026-12-09: "choose from 1 to 12 months"): any "Nm" mode, N 1-12, is the last N calendar months.
     function sigMonthsOf(mode) { const m = /^(\d{1,2})m$/.exec(String(mode || "")); const n = m ? +m[1] : 0; return n >= 1 && n <= 12 ? n : 0; }
-    function sigPeriodLabel(mode) { const n = sigMonthsOf(mode); if (n) return n === 1 ? "1 Month" : n + " Months"; return (SIG_PERIODS.find(x => x.k === mode) || SIG_PERIODS.find(x => x.k === "all")).label; }
+    // One calendar month (lakky, 2026-12-15): mode "mo:YYYY-MM", as in Analysis; today here is the calendar day.
+    function sigMonthOf(mode) { return monthOfKey(mode, iso(new Date())); }
+    // Every month back to the first alert loaded (all types), newest first; kept until the alerts change.
+    let sigMonthsMemo = { ref: null, first: "" };
+    function sigMonths() {
+      const L = state.signals || [];
+      if (sigMonthsMemo.ref !== state.signals || sigMonthsMemo.n !== L.length) { let f = ""; L.forEach(g => { if (g.date && (!f || g.date < f)) f = g.date; }); sigMonthsMemo = { ref: state.signals, n: L.length, first: f }; }
+      return monthsBack(sigMonthsMemo.first, iso(new Date()));
+    }
+    function sigPeriodLabel(mode) { const mo = sigMonthOf(mode); if (mo) return mo.full; const n = sigMonthsOf(mode); if (n) return n === 1 ? "1 Month" : n + " Months"; return (SIG_PERIODS.find(x => x.k === mode) || SIG_PERIODS.find(x => x.k === "all")).label; }
     function sigMonthPicker(cur, fn) {
       const n = sigMonthsOf(cur);
       return '<select class="sig-monthpick bg-[#070A11] border border-terminal-border text-[11px] px-1.5 py-1 rounded-md text-slate-300" title="Pick 1 to 12 months" aria-label="Pick 1 to 12 months" onchange="' + fn + '(this.value)"><option value="">1-12 months</option>'
@@ -19665,6 +19681,8 @@
       if (state.ui.sigDay) return { from: state.ui.sigDay, to: state.ui.sigDay };
       if (p.mode === "1d") return { from: today, to: today };
       if (p.mode === "7d") { const d = new Date(); d.setDate(d.getDate() - 6); return { from: iso(d), to: today }; }
+      const mo = sigMonthOf(p.mode);
+      if (mo) return { from: mo.from, to: mo.to };
       if (sigMonthsOf(p.mode)) { const d = new Date(); d.setMonth(d.getMonth() - sigMonthsOf(p.mode)); return { from: iso(d), to: today }; }
       if (p.mode === "custom") { const f = p.from || "", t = p.to || ""; return f && t && f > t ? { from: t, to: f } : { from: f, to: t }; } // picked backwards: same days
       return { from: "", to: "" };
@@ -19688,6 +19706,8 @@
       save();
       renderSignalsTable();
     }
+    // The Month select: a month, or "Month" again for All.
+    function setSigMonth(k) { setSigPeriod(k || "all"); }
     function setSigMode(mode) {
       sigVisible = SIG_PAGE;
       state.ui.sigFilter = mode;
@@ -22972,6 +22992,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.308', pr: 218, title: 'One Month pick on Analysis and Signals', pts: ['Analysis > Which trades > Period: the row of 6 month chips is now one Month dropdown with every month that has trades, newest first ("Dec \'26", "Jul \'26", "Mar \'25"). This month runs from the 1st to today.', 'Signals > Which alerts > Period has the same Month dropdown, back to the first alert loaded (Apr 2023), and it works with every other filter. The Auto trade tab has it too.'] },
       { v: '2026-12-14.307', pr: 217, title: 'Journal tidy: right numbers, fewer repeats', pts: ['Fixed: the Signals alert log shows My P&L in your view currency (a ₹404 CoinDCX win showed as $404); live bot trades are judged by the bot\'s own stop, not flagged Oversized or Loss over risk limit for the book\'s 1%; AI review shows the trade\'s real date.', 'Cut: Signals > Goal planner (the Auto trade Account manager has the same goal), the Nifty options calculator (no Indian trades yet), and the Market row when there is nothing Indian.', 'Week & grade grades only your own trades and hides when there are none; the Confidence column shows once a trade is rated.'] },
       { v: '2026-12-14.306', pr: 216, title: 'Live vs backtest and a drawdown alert', pts: ['Signals > Auto trade: new Live vs backtest card. The live bot\'s real R, win rate, trades a week and drawdown next to what the backtest of its current settings expects, with a normal range, and a plain verdict: too early, on track, ahead or behind.', 'New Drawdown alert: set a limit in R down and / or losses in a row (both off until you pick). Close to it or past it, a warning shows on the card and at the top of the Dashboard. A warning only: nothing changes on the live bot.'] },
       { v: '2026-12-14.305', pr: 215, title: 'Skipped trades log and settings marks', pts: ['Signals > Auto trade: new Skipped by the bot card. Every alert the live bot passed on (BTC filter, news window, full slots, coin busy, trade caps, order size, failed order and more), with its reason and what it would have made in R, played like the rest of the tab. Tap a reason to see only those.', 'Dashboard: the equity curve marks each day a live bot setting changed (a dashed line with a gear), with what changed under the chart and in the tip, from the saved versions of bot_settings.json.'] },

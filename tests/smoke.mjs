@@ -2734,6 +2734,29 @@ async function worstSpanRun(seed) {
     await page.evaluate(() => setSigPeriod('all'));
     v = await view();
     check(v.p[0] === 'all' && !v.p[3] && v.note === '', 'a period picked by hand: ' + JSON.stringify(v));
+    // Month select (v.308): every month back to the first alert, newest first; one month with the other filters on.
+    // The panel may be folded away in this layout, so the select is set and its change fired, as a tap would.
+    const pickSigMonth = k => page.evaluate(k => { const sel = document.getElementById('sigMonthPick'); sel.value = k; sel.dispatchEvent(new Event('change')); }, k);
+    const mOpts = await page.evaluate(() => { const sel = document.getElementById('sigMonthPick'); return sel ? [['now', iso(new Date()).slice(0, 7)]].concat([...sel.options].map(o => [o.value, o.textContent])) : []; });
+    const mNow = mOpts.shift();
+    check(mOpts.length >= 3 && mOpts[0][1] === 'Month' && mOpts[1][0] === 'mo:' + (mNow && mNow[1]) && JSON.stringify(mOpts[mOpts.length - 1]) === '["mo:2026-10","Oct \'26"]'
+      && mOpts.some(o => o[0] === 'mo:2026-11' && o[1] === "Nov '26"), 'Signals Month options: ' + JSON.stringify(mOpts));
+    await pickSigMonth('mo:2026-10');
+    v = await view();
+    check(v.p[0] === 'mo:2026-10' && /Alerts 6 /i.test(v.strip) && /Total R -6\.00R/i.test(v.strip) && !v.p[3], 'Month Oct 26: ' + JSON.stringify(v));
+    const moRange = await page.evaluate(() => [sigPeriodRange(), sigPeriodLabel('mo:2026-10'), document.getElementById('sigMonthPick').value]);
+    check(JSON.stringify(moRange) === '[{"from":"2026-10-01","to":"2026-10-31"},"Oct 2026","mo:2026-10"]', 'Month Oct 26 range: ' + JSON.stringify(moRange));
+    await page.evaluate(() => { state.ui.sigChan = 'CRYPTO 4H'; state.ui.sigMarket = 'crypto'; save(); renderSignalsTable(); });
+    await pickSigMonth('mo:2026-11');
+    v = await view();
+    check(v.p[0] === 'mo:2026-11' && /Alerts 4 /i.test(v.strip) && /Total R \+5\.00R/i.test(v.strip), 'Month Nov 26 with Market and Channel on: ' + JSON.stringify(v));
+    await page.evaluate(() => { state.ui.sigChan = 'CRYPTO 1D'; save(); renderSignalsTable(); });
+    v = await view();
+    check(v.p[0] === 'mo:2026-11' && !/Alerts [1-9]/i.test(v.strip), 'Month with a channel that has none there: ' + JSON.stringify(v));
+    await page.evaluate(() => { state.ui.sigChan = ''; state.ui.sigMarket = ''; save(); renderSignalsTable(); });
+    await pickSigMonth('');
+    v = await view();
+    check(v.p[0] === 'all' && /Total R -1\.00R/i.test(v.strip), 'Month picked again = All: ' + JSON.stringify(v));
 
     // ---- Demo account: the same weeks and months in money ----
     await page.evaluate(() => setSigSec('demo'));
@@ -4570,29 +4593,37 @@ async function analysisFiltersRun(seed) {
     const own = await page.evaluate(day => state.trades.filter(t => t.accountId === 'acc_cry' && /^tr\d/.test(t.id) && dayOf(t) === day).length, d);
     check(cust.cnt.all === 9 + own && cust.n === 9 + own && cust.hint.indexOf(d + ' → ' + d) === 0, 'custom range: ' + JSON.stringify([cust.cnt, cust.n, cust.hint]));
     check(swap.cnt.all > 9 + own, 'custom range given backwards still reads from 2000 to the day: ' + JSON.stringify(swap.cnt));
-    // Month picks (v.304): the latest 6 calendar months, newest first; a past month 1st to its last day, this month 1st to today.
-    const mos = await page.evaluate(() => ({ dec: anMonths('2026-12-14'), feb: anMonths('2027-02-10'), now: anMonths() }));
-    check(mos.dec.map(m => m.label).join() === "Dec '26,Nov,Oct,Sep,Aug,Jul" && mos.dec[0].from === '2026-12-01' && mos.dec[0].to === '2026-12-14' && mos.dec[1].to === '2026-11-30' && mos.dec[5].k === 'mo:2026-07',
-      'month picks from 14 Dec 2026: ' + JSON.stringify(mos.dec.map(m => [m.label, m.from, m.to])));
-    check(mos.feb.map(m => m.label).join() === "Feb '27,Jan,Dec '26,Nov,Oct,Sep" && mos.feb[0].to === '2027-02-10' && mos.feb[1].to === '2027-01-31' && mos.feb[2].full === 'Dec 2026', 'month picks across a new year: ' + mos.feb.map(m => m.label).join());
-    check(mos.now.length === 6 && mos.now[0].to === await page.evaluate(() => todayDay()) && mos.now[0].from === mos.now[0].to.slice(0, 8) + '01', 'this month comes first: ' + JSON.stringify(mos.now[0]));
+    // Month select (v.308, replaced v.304's 6 chips): every month back to the first trade, newest first;
+    // a past month 1st to its last day, this month 1st to today; labels "Dec '26".
+    const mos = await page.evaluate(() => ({ dec: anMonths('2026-12-14', '2025-03-09'), feb: anMonths('2027-02-10', '2026-11-20'), none: anMonths('2026-12-14', ''), now: anMonths(), first: anFirstDay(),
+      fut: monthOfKey('mo:2027-01', '2026-12-14'), bad: [monthOfKey('mo:2026-13', '2026-12-14'), monthOfKey('2026-12', '2026-12-14')] }));
+    check(mos.dec.length === 22 && mos.dec[0].label === "Dec '26" && mos.dec[0].from === '2026-12-01' && mos.dec[0].to === '2026-12-14' && mos.dec[1].to === '2026-11-30'
+      && mos.dec[5].k === 'mo:2026-07' && mos.dec[5].label === "Jul '26" && mos.dec[11].label === "Jan '26" && mos.dec[21].label === "Mar '25" && mos.dec[21].from === '2025-03-01' && mos.dec[21].to === '2025-03-31',
+      'months from 14 Dec 2026 back to Mar 2025: ' + JSON.stringify(mos.dec.map(m => [m.label, m.from, m.to])));
+    check(mos.feb.map(m => m.label).join() === "Feb '27,Jan '27,Dec '26,Nov '26" && mos.feb[0].to === '2027-02-10' && mos.feb[1].to === '2027-01-31' && mos.feb[2].full === 'Dec 2026', 'months across a new year: ' + mos.feb.map(m => m.label).join());
+    check(mos.none.length === 1 && mos.none[0].k === 'mo:2026-12' && mos.fut === null && mos.bad.every(x => x === null), 'no data = this month only; a future or broken key is no month: ' + JSON.stringify([mos.none, mos.fut, mos.bad]));
+    check(mos.now[0].to === await page.evaluate(() => todayDay()) && mos.now[0].from === mos.now[0].to.slice(0, 8) + '01' && mos.now[mos.now.length - 1].k === 'mo:' + mos.first.slice(0, 7), 'this month first, the first trade\'s month last: ' + JSON.stringify([mos.now[0], mos.now[mos.now.length - 1], mos.first]));
     const dMo = mos.now.find(m => d >= m.from && d <= m.to);
-    // Custom first, so the month pick is what stays on screen for the bar check below.
+    // Custom first, so the month pick is what stays on screen for the select check below.
     const moCust = await read({ anPeriod: 'custom', anCustom: { from: dMo.from, to: dMo.to } }), moRd = await read({ anPeriod: dMo.k });
     check(moRd.cnt.all >= 9 && JSON.stringify(moRd.cnt) === JSON.stringify(moCust.cnt) && moRd.n === moCust.n && moRd.hint.indexOf(dMo.from + ' → ' + dMo.to) === 0,
       'a month pick counts the same trades as that month typed into Custom: ' + JSON.stringify([moRd.cnt, moCust.cnt, moRd.hint]));
-    const moUi = await page.evaluate(k => ({ on: [...document.querySelectorAll('#anMonthBar button')].filter(b => /amber/.test(b.className)).map(b => b.dataset.anmonth), n: document.querySelectorAll('#anMonthBar button').length,
-      sum: document.getElementById('anWhichSum').innerText, reset: !document.getElementById('anReset').classList.contains('hidden'), custom: !document.getElementById('anCustomRange').classList.contains('hidden') }), dMo.k);
-    check(moUi.n === 6 && moUi.on.join() === dMo.k && moUi.sum.indexOf(dMo.full) !== -1 && moUi.reset && !moUi.custom, 'month bar shows the pick: ' + JSON.stringify(moUi));
-    const stale = await read({ anPeriod: 'mo:2000-01' });
-    check(JSON.stringify(stale.cnt) === JSON.stringify(all.cnt) && stale.hint.indexOf('All history') === 0, 'a month older than the 6 reads as All: ' + JSON.stringify(stale.cnt));
+    const moUi = await page.evaluate(() => { const sel = document.getElementById('anMonthPick'); return { val: sel && sel.value, opts: sel ? [...sel.options].map(o => o.value) : [], first: sel ? sel.options[0].textContent : '', chips: document.querySelectorAll('#anMonthBar').length,
+      inBar: !!document.querySelector('#anPeriodBar #anMonthPick'), sum: document.getElementById('anWhichSum').innerText, reset: !document.getElementById('anReset').classList.contains('hidden'), custom: !document.getElementById('anCustomRange').classList.contains('hidden') }; });
+    check(moUi.val === dMo.k && moUi.first === 'Month' && moUi.opts.length === mos.now.length + 1 && moUi.chips === 0 && moUi.inBar && moUi.sum.indexOf(dMo.full) !== -1 && moUi.reset && !moUi.custom, 'Month select shows the pick: ' + JSON.stringify(moUi));
+    const old = await read({ anPeriod: 'mo:2000-01' }), fut = await read({ anPeriod: 'mo:2099-01' });
+    check(old.cnt.all === 0 && old.hint.indexOf('2000-01-01 → 2000-01-31') === 0 && JSON.stringify(fut.cnt) === JSON.stringify(all.cnt) && fut.hint.indexOf('All history') === 0, 'a month before the data is that month; a future month reads as All: ' + JSON.stringify([old.cnt, old.hint, fut.cnt]));
     // Tapping one sets the Period; Clear puts it back to All.
     await page.evaluate(() => { Object.assign(state.ui, { anKind: '', anPeriod: 'all' }); renderAnalysis(); });
-    await page.click('#anMonthBar button[data-anmonth="' + dMo.k + '"]');
+    await page.selectOption('#anMonthPick', dMo.k);
     const tapped = await page.evaluate(() => state.ui.anPeriod);
     await page.click('#anReset');
     const cleared = await page.evaluate(() => state.ui.anPeriod);
     check(tapped === dMo.k && cleared === 'all', 'tap a month, then Clear: ' + JSON.stringify([tapped, cleared]));
+    await page.selectOption('#anMonthPick', dMo.k);
+    await page.selectOption('#anMonthPick', '');
+    const backAll = await page.evaluate(() => [state.ui.anPeriod, document.getElementById('anMonthPick').value]);
+    check(backAll[0] === 'all' && backAll[1] === '', 'Month picked again goes back to All: ' + JSON.stringify(backAll));
     // Clicking through the bar works too.
     await page.evaluate(() => { Object.assign(state.ui, { anKind: '', anPeriod: 'all' }); renderAnalysis(); });
     await page.click('#anKindBar button[data-ankind="fib"]');
