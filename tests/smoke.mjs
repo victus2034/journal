@@ -7800,8 +7800,11 @@ async function proLapRun() {
     const best = await page.evaluate(() => { const r = BS.res, tot = [...document.querySelectorAll('#plBestNums tbody tr')].find(tr => tr.cells[0].innerText === 'Total R');
       return { has: !!document.getElementById('plBest'), tot: tot && tot.cells[1].innerText, want: r && r.combo && r.combo.st && r.combo.st.n ? (r.combo.st.tot >= 0 ? '+' : '−') + Math.abs(r.combo.st.tot).toFixed(2) : null,
         top: document.querySelectorAll('#plBestTop tbody tr').length, wantTop: r && r.top ? Math.min(5, r.top.length) : -1, oldHidden: (document.getElementById('sigBestAnswer') || {}).offsetParent === null,
-        kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept') }; });
+        kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept'),
+        scope: (document.querySelector('#plBestCall #plBestScope') || {}).offsetParent ? document.getElementById('plBestScope').innerText : '' }; });
     check(best.has && best.tot === best.want && best.top === best.wantTop && best.oldHidden && best.kept, 'best settings summary = the search result: ' + JSON.stringify(best));
+    // Under the settings to change, the card says what its numbers cover (v.312): all dates, not the Period.
+    check(/^These numbers are over all dates \(.+\), (the same as your Period\.|not your Period\..*Use sets Period to All)/.test(best.scope), 'the laptop card says its numbers cover all dates: ' + JSON.stringify(best.scope));
     // Dashboard: its 6 numbers on the dashboard only.
     await page.evaluate(() => switchTab('dashboard'));
     await page.waitForTimeout(300);
