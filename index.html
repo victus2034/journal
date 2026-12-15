@@ -16599,7 +16599,6 @@
       // Every number the search shows is over all dates (bsCtx), so Use puts the tab on all dates too: with a shorter
       // Period the tab showed only part of the card's trades (lakky, 2026-12-15: the card said +161.07R on 841 trades,
       // the tab +29.79R on 184 in 12 Months). The card says so next to the numbers and gives the Period's own result.
-      state.ui.sigDay = ""; { const p = sigPeriod(); p.mode = "all"; delete p.worst; }
       // Settings found by a search: the tab shows the search's fair test verdict on them until they change (v.217).
       // The settings are read back as the tab keeps them on its next draw (sigLuckNow), so Coins fixed by the tab match.
       const r = BS.res, v = fair ? fair.v : r && r.oos ? bsVerdict(r) : null, te = fair ? fair.test : r && r.oos ? r.oos.test : null;
