@@ -2735,24 +2735,26 @@ async function worstSpanRun(seed) {
     v = await view();
     check(v.p[0] === 'all' && !v.p[3] && v.note === '', 'a period picked by hand: ' + JSON.stringify(v));
     // Month select (v.308): every month back to the first alert, newest first; one month with the other filters on.
-    const mOpts = await page.evaluate(() => { const sel = document.getElementById('sigMonthPick'); return sel ? [['now', iso(new Date()).slice(0, 7)]].concat([...sel.options].map(o => [o.value, o.innerText])) : []; });
+    // The panel may be folded away in this layout, so the select is set and its change fired, as a tap would.
+    const pickSigMonth = k => page.evaluate(k => { const sel = document.getElementById('sigMonthPick'); sel.value = k; sel.dispatchEvent(new Event('change')); }, k);
+    const mOpts = await page.evaluate(() => { const sel = document.getElementById('sigMonthPick'); return sel ? [['now', iso(new Date()).slice(0, 7)]].concat([...sel.options].map(o => [o.value, o.textContent])) : []; });
     const mNow = mOpts.shift();
     check(mOpts.length >= 3 && mOpts[0][1] === 'Month' && mOpts[1][0] === 'mo:' + (mNow && mNow[1]) && JSON.stringify(mOpts[mOpts.length - 1]) === '["mo:2026-10","Oct \'26"]'
       && mOpts.some(o => o[0] === 'mo:2026-11' && o[1] === "Nov '26"), 'Signals Month options: ' + JSON.stringify(mOpts));
-    await page.selectOption('#sigMonthPick', 'mo:2026-10');
+    await pickSigMonth('mo:2026-10');
     v = await view();
     check(v.p[0] === 'mo:2026-10' && /Alerts 6 /i.test(v.strip) && /Total R -6\.00R/i.test(v.strip) && !v.p[3], 'Month Oct 26: ' + JSON.stringify(v));
     const moRange = await page.evaluate(() => [sigPeriodRange(), sigPeriodLabel('mo:2026-10'), document.getElementById('sigMonthPick').value]);
     check(JSON.stringify(moRange) === '[{"from":"2026-10-01","to":"2026-10-31"},"Oct 2026","mo:2026-10"]', 'Month Oct 26 range: ' + JSON.stringify(moRange));
     await page.evaluate(() => { state.ui.sigChan = 'CRYPTO 4H'; state.ui.sigMarket = 'crypto'; save(); renderSignalsTable(); });
-    await page.selectOption('#sigMonthPick', 'mo:2026-11');
+    await pickSigMonth('mo:2026-11');
     v = await view();
     check(v.p[0] === 'mo:2026-11' && /Alerts 4 /i.test(v.strip) && /Total R \+5\.00R/i.test(v.strip), 'Month Nov 26 with Market and Channel on: ' + JSON.stringify(v));
     await page.evaluate(() => { state.ui.sigChan = 'CRYPTO 1D'; save(); renderSignalsTable(); });
     v = await view();
     check(v.p[0] === 'mo:2026-11' && !/Alerts [1-9]/i.test(v.strip), 'Month with a channel that has none there: ' + JSON.stringify(v));
     await page.evaluate(() => { state.ui.sigChan = ''; state.ui.sigMarket = ''; save(); renderSignalsTable(); });
-    await page.selectOption('#sigMonthPick', '');
+    await pickSigMonth('');
     v = await view();
     check(v.p[0] === 'all' && /Total R -1\.00R/i.test(v.strip), 'Month picked again = All: ' + JSON.stringify(v));
 
@@ -4606,7 +4608,7 @@ async function analysisFiltersRun(seed) {
     const moCust = await read({ anPeriod: 'custom', anCustom: { from: dMo.from, to: dMo.to } }), moRd = await read({ anPeriod: dMo.k });
     check(moRd.cnt.all >= 9 && JSON.stringify(moRd.cnt) === JSON.stringify(moCust.cnt) && moRd.n === moCust.n && moRd.hint.indexOf(dMo.from + ' → ' + dMo.to) === 0,
       'a month pick counts the same trades as that month typed into Custom: ' + JSON.stringify([moRd.cnt, moCust.cnt, moRd.hint]));
-    const moUi = await page.evaluate(() => { const sel = document.getElementById('anMonthPick'); return { val: sel && sel.value, opts: sel ? [...sel.options].map(o => o.value) : [], first: sel ? sel.options[0].innerText : '', chips: document.querySelectorAll('#anMonthBar').length,
+    const moUi = await page.evaluate(() => { const sel = document.getElementById('anMonthPick'); return { val: sel && sel.value, opts: sel ? [...sel.options].map(o => o.value) : [], first: sel ? sel.options[0].textContent : '', chips: document.querySelectorAll('#anMonthBar').length,
       inBar: !!document.querySelector('#anPeriodBar #anMonthPick'), sum: document.getElementById('anWhichSum').innerText, reset: !document.getElementById('anReset').classList.contains('hidden'), custom: !document.getElementById('anCustomRange').classList.contains('hidden') }; });
     check(moUi.val === dMo.k && moUi.first === 'Month' && moUi.opts.length === mos.now.length + 1 && moUi.chips === 0 && moUi.inBar && moUi.sum.indexOf(dMo.full) !== -1 && moUi.reset && !moUi.custom, 'Month select shows the pick: ' + JSON.stringify(moUi));
     const old = await read({ anPeriod: 'mo:2000-01' }), fut = await read({ anPeriod: 'mo:2099-01' });
