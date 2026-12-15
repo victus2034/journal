@@ -9727,7 +9727,7 @@ async function botTagRun(seed) {
   ];
   const stateFile = drop => JSON.stringify({ version: 1, realized: -4.3, started_ts: 1794560717, until_ts: 0, events: [], orders: Object.fromEntries(orders.filter(o => o.symbol !== drop).map(o => [o.id, o])) });
   const now = new Date().toISOString();
-  const dx = { id: 'acc_dx', name: 'Delta', market: 'crypto', currency: 'USD', startBalance: 50, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now };
+  const dx = { id: 'acc_dx', name: 'Delta', hidden: false, market: 'crypto', currency: 'USD', startBalance: 50, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now };
   const tr = (id, symbol, direction, date, time, exitDate, exitTime, qty, entry, exit, src) => ({ id, accountId: 'acc_dx', date, time, exitDate, exitTime, symbol, direction, entry, exit, stop: 0, qty, fees: 0.01, leverage: 10, setup: '', rules: [false, false, false, false, false], notes: '', updatedAt: now, ...(src ? { src } : {}) });
   const mine = [
     tr('b1', 'AVAXUSD', 'long', '2026-11-18', '21:32', '2026-11-19', '20:23', 5, 6.968, 7.106, 'delta:1696157497'), // the bot's
@@ -10648,6 +10648,99 @@ async function onePerCoinRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'One trade per coin: Signals row, rule shared with Max trades, Reset, slot');
 }
 
+// lakky (2026-12-15): "add an option to remove or hide the broker like for now i dont want delta to show so hide
+// delta from every where also from signals". Settings → Trading Books has Hide / Show per book; a hidden book
+// keeps its trades but leaves the book bar, every total, the pickers and Signals. The Delta book from before
+// starts hidden once; a Show sticks across reloads and syncs.
+async function hideBookRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const now = new Date().toISOString();
+  const seeded = JSON.parse(JSON.stringify(seed));
+  const day = '2026-12-01';
+  seeded.accounts.push({ id: 'acc_dx', name: 'Delta', market: 'crypto', currency: 'USD', startBalance: 50, maxRiskPct: 1, dailyLossLimit: 0, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: '2026-12-01T00:00:00.000Z' });
+  const dtr = (id, exit) => ({ id, accountId: 'acc_dx', date: day, time: '12:00', exitDate: day, exitTime: '13:00', symbol: 'BTCUSD', direction: 'long', entry: 100, exit, stop: 99, qty: 1, fees: 0, leverage: 1, setup: 'Breakout', rules: [false, false, false, false, false], notes: '', updatedAt: now });
+  seeded.trades = seeded.trades.concat([dtr('dx1', 150), dtr('dx2', 140)]);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  page.on('dialog', d => d.accept());
+  // What every tab shows of Delta right now.
+  const look = () => page.evaluate(() => {
+    state.signals = [{ id: 'hs1', date: '2026-12-01', time: '11:55', symbol: 'BTCUSD', side: 'long', entry: 100, stop: 99, timeframe: '1D', channel: 'CRYPTO 1D', market: 'crypto', kind: 'zone' }];
+    state.ui.account = 'all'; switchTab('dashboard'); renderAll();
+    const bar = document.getElementById('accountsBar').textContent;
+    const n = scoped().length, bal = viewBooks().map(a => a.id).join(',');
+    switchTab('analysis'); renderAll();
+    const an = document.getElementById('anBrokerBar').innerText;
+    switchTab('calculator'); renderAll();
+    const calc = [...document.querySelectorAll('#calcAccount option')].map(o => o.innerText).join('|');
+    switchTab('signals'); renderAll();
+    const coins = [...document.querySelectorAll('#sigCoinBar [data-coins]')].map(b => b.getAttribute('data-coins')).join(',');
+    const paired = matchSignals('zone').some(p => p.trade && p.trade.accountId === 'acc_dx');
+    openTrade(null);
+    const form = [...document.querySelectorAll('#mAcc option')].map(o => o.innerText).join('|');
+    if (typeof closeModalSheet === 'function') closeModalSheet(); else document.querySelectorAll('.modal-sheet, #modalSheet').forEach(m => m.remove());
+    openSettings('books'); renderAll();
+    const books = document.getElementById('booksList').innerText.replace(/\s+/g, ' ');
+    const btn = document.querySelector('#booksList [data-hidebook="acc_dx"]');
+    const a = acct('acc_dx');
+    return { hidden: a.hidden, stamp: a.updatedAt, bar, n, bal, an, calc, coins, paired, form, books, btn: btn ? btn.innerText.trim() : '', demo: demoBroker('delta').k, kept: state.trades.filter(t => t.accountId === 'acc_dx').length };
+  });
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    let v = await look();
+    // Hidden once by itself, stamped at that moment (the seed's stamp was older).
+    check(v.hidden === true && v.stamp === '2026-12-15T14:00:00.000Z', 'Delta starts hidden: ' + v.hidden + ' ' + v.stamp);
+    check(!/Delta/.test(v.bar) && /2 BOOKS/.test(v.bar), 'book bar leaves Delta out: ' + v.bar);
+    check(v.n === 16 && v.bal === 'acc_nse,acc_cry', 'All accounts counts the 16 other trades and two balances: ' + v.n + ' ' + v.bal);
+    check(!/Delta/.test(v.an), 'Analysis brokers leave Delta out: ' + v.an);
+    check(!/Delta/.test(v.calc), 'Calculator accounts leave Delta out: ' + v.calc);
+    check(v.coins.indexOf('delta') === -1 && v.coins.indexOf('dcx') !== -1, 'Signals Coins has no Delta chip: ' + v.coins);
+    check(!v.paired, 'Signals pairs no alert with a Delta trade');
+    check(v.demo === 'coindcx', 'Demo account plays on CoinDCX: ' + v.demo);
+    check(!/Delta/.test(v.form), 'trade form leaves Delta out: ' + v.form);
+    check(/Delta USD · hidden everywhere/.test(v.books) && v.btn === 'Show', 'Trading Books lists Delta, hidden, with Show: ' + v.books.slice(0, 200) + ' / ' + v.btn);
+    check(v.kept === 2, 'Delta trades kept: ' + v.kept);
+    // Show: everything comes back, and a reload keeps it shown (the one-time hide does not come back).
+    await page.click('#booksList [data-hidebook="acc_dx"]');
+    await page.reload({ waitUntil: 'load' });
+    v = await look();
+    check(v.hidden === false, 'Show sticks across a reload: ' + v.hidden);
+    check(/Delta/.test(v.bar) && /3 BOOKS/.test(v.bar) && v.n === 18, 'Delta back on the bar and in All: ' + v.bar + ' ' + v.n);
+    check(/Delta/.test(v.an) && /Delta/.test(v.calc) && /Delta/.test(v.form), 'Delta back in Analysis, Calculator, trade form');
+    check(v.coins.indexOf('delta') !== -1 && v.paired && v.demo === 'delta', 'Delta back in Signals: ' + v.coins + ' ' + v.paired + ' ' + v.demo);
+    check(v.btn === 'Hide', 'button reads Hide: ' + v.btn);
+    // Hide by hand while Delta is the book picked: the header falls back to All; a reload keeps it hidden.
+    await page.evaluate(() => { state.ui.account = 'acc_dx'; save(); });
+    await page.click('#booksList [data-hidebook="acc_dx"]');
+    const picked = await page.evaluate(() => [selected(), state.ui.account]);
+    check(picked[0] === 'all' && picked[1] === 'all', 'hiding the picked book shows All: ' + picked);
+    await page.reload({ waitUntil: 'load' });
+    v = await look();
+    check(v.hidden === true && !/Delta/.test(v.bar), 'Hide sticks across a reload: ' + v.hidden);
+    // A Show on another device (newer stamp) wins the sync over this hidden copy; an older copy with no pick does not unhide it.
+    const merged = await page.evaluate(() => {
+      const loc = JSON.parse(JSON.stringify(state)), rem = JSON.parse(JSON.stringify(state));
+      const ra = rem.accounts.find(a => a.id === 'acc_dx'); ra.hidden = false; ra.updatedAt = new Date(Date.now() + 60000).toISOString();
+      const old = JSON.parse(JSON.stringify(state)), oa = old.accounts.find(a => a.id === 'acc_dx'); delete oa.hidden; oa.updatedAt = '2026-12-02T00:00:00.000Z';
+      return [mergeState(loc, rem).accounts.find(a => a.id === 'acc_dx').hidden, mergeState(JSON.parse(JSON.stringify(state)), old).accounts.find(a => a.id === 'acc_dx').hidden];
+    });
+    check(merged[0] === false && merged[1] === true, 'sync: newer Show wins, an old copy stays hidden: ' + merged);
+    // At least one book stays on show.
+    const last = await page.evaluate(() => { setBookHidden('acc_nse', true); setBookHidden('acc_cry', true); return shownBooks().map(a => a.id).join(','); });
+    check(last === 'acc_cry', 'the last book on show cannot be hidden: ' + last);
+  } catch (e) {
+    errs.push('threw: ' + e.message);
+  } finally {
+    await ctx.close();
+  }
+  errs.forEach(e => { console.log('     ' + e); failures.push('hide book: ' + e); });
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Hide a book: Delta hidden everywhere, Signals included, Show brings it back');
+}
+
 // lakky (21 Nov): "make the wallet balance main". The wallet is the balance; Delta's own deposits and
 // withdrawals (the import brings them) and ones logged by hand date its changes, so Return, past
 // balances and the books line stay right without logging anything.
@@ -10656,7 +10749,7 @@ async function walletMainRun(seed) {
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   const now = new Date().toISOString();
   const seeded = JSON.parse(JSON.stringify(seed));
-  seeded.accounts = [{ id: 'dx', name: 'Delta', market: 'crypto', currency: 'USD', startBalance: 100, maxRiskPct: 1, dailyLossLimit: 0, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now }];
+  seeded.accounts = [{ id: 'dx', name: 'Delta', hidden: false, market: 'crypto', currency: 'USD', startBalance: 100, maxRiskPct: 1, dailyLossLimit: 0, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now }];
   const tr = (id, date, exit) => ({ id, accountId: 'dx', date, time: '12:00', exitDate: date, exitTime: '13:00', symbol: 'BTCUSD', direction: 'long', entry: 100, exit, stop: 99, qty: 1, fees: 0, leverage: 1, setup: '', rules: [false, false, false, false, false], notes: '', updatedAt: now });
   seeded.trades = [tr('t1', '2026-10-10', 110), tr('t2', '2026-10-20', 95), tr('t3', '2026-11-05', 102)];
   seeded.withdrawals = [
@@ -10755,7 +10848,7 @@ async function botStopRun(seed) {
     order({ id: 'tl|SUIUSD|1d|0|1|2@1795124000', pair: 'DELTA:SUIUSD', symbol: 'SUIUSD', side: 'long', qty: 10, placed_ts: 1795124255, sent_ts: 1795124000, fill_ts: 1795129385, exit_ts: 1795232057, entry: 0.7, sl: 0.65 }),
     order({ id: 'tl|DOGEUSD|1d|0|1|2@1795124000', pair: 'DELTA:DOGEUSD', symbol: 'DOGEUSD', side: 'long', qty: 100, placed_ts: 1795124255, sent_ts: 1795124000, fill_ts: 1795129385, exit_ts: 1795232057, entry: 0.2, sl: 0.19 })
   ];
-  const dx = { id: 'acc_dx', name: 'Delta', market: 'crypto', currency: 'USD', startBalance: 50, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now };
+  const dx = { id: 'acc_dx', name: 'Delta', hidden: false, market: 'crypto', currency: 'USD', startBalance: 50, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now };
   const tr = (id, symbol, date, time, exitDate, exitTime, qty, entry, exit, stop, extra) => Object.assign({ id, accountId: 'acc_dx', date, time, exitDate, exitTime, symbol, direction: 'long', entry, exit, stop, qty, fees: 0.041518, leverage: 10, setup: '', rules: [false, false, false, false, false], notes: '', updatedAt: now }, extra || {});
   const seeded = JSON.parse(JSON.stringify(seed));
   seeded.accounts.push(dx);
@@ -10976,7 +11069,7 @@ async function pushRun(seed) {
   const titles = r => JSON.stringify(r.sent.map(x => x && x.title));
 
   // ---- the imports ----
-  gh.files[REPO] = (() => { const t = JSON.stringify({ version: 1, savedAt: '2026-11-22T10:00:00.000Z', accounts: [{ id: 'acc_dx', name: 'Delta', market: 'crypto', currency: 'USD', startBalance: 100, startAt: '2026-10-01T00:00:00.000Z' }], trades: [], tombstones: {}, push: { topic: TOPIC, on: true, trades: true, money: true, problems: true, updatedAt: '2026-11-22T10:00:00.000Z' } }); return { text: t, sha: crypto.createHash('sha1').update(t).digest('hex') }; })();
+  gh.files[REPO] = (() => { const t = JSON.stringify({ version: 1, savedAt: '2026-11-22T10:00:00.000Z', accounts: [{ id: 'acc_dx', name: 'Delta', hidden: false, market: 'crypto', currency: 'USD', startBalance: 100, startAt: '2026-10-01T00:00:00.000Z' }], trades: [], tombstones: {}, push: { topic: TOPIC, on: true, trades: true, money: true, problems: true, updatedAt: '2026-11-22T10:00:00.000Z' } }); return { text: t, sha: crypto.createHash('sha1').update(t).digest('hex') }; })();
   try {
     // Delta, first run: the whole history is no news.
     dx.fills = [fill(1, 'BTCUSD', 'buy', 10, 60000, '2026-11-01T04:00:00Z', 'o1'), fill(2, 'BTCUSD', 'sell', 10, 61000, '2026-11-01T06:00:00Z', 'o2')];
@@ -11301,6 +11394,7 @@ await btcDayCountsRun(data);
 await botStopRun(data);
 await liveVsBtRun(data);
 await walletMainRun(data);
+await hideBookRun(data);
 await pushRun(data);
 await backupRestoreRun(data);
 await iphoneRun(data);
