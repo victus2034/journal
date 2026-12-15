@@ -10085,8 +10085,9 @@ async function botSettingsRun(seed) {
     await page.click('#botSetCard [data-botlv="L3"]');
     await setNum('fibRisk', 3);
     ch = await txt('#botSetChanges');
-    // Remove on the Settings cards (lakky, 2026-12-11): a removed built-in leaves the list for an Add back button; an added strategy has its own card and Remove
-    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a removed built-in leaves the cards, Add back shows');
+    // Remove on the Settings cards (lakky, 2026-12-11): a removed built-in leaves the list; an added strategy has its own card and Remove.
+    // Off in this device's draft only (sync on): it says so with Remove from the bot, not Add back (v.313)
+    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botPend [data-botpendsend="breaks"]')) && !(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a built-in off in the draft only leaves the cards, with Remove from the bot');
     await page.evaluate(() => botDraftPut('custom', [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }]));
     const cTxt = await txt('#botStrats [data-botcustom="cabcdef"]');
     check(/Trendline slot 2/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);

@@ -22218,10 +22218,11 @@
        BTC trend: on → off so fix this issue"). A draft made before v.310, or kept when a write failed, held trend off: the
        card showed Add back, so there was no Remove to tap and it never reached the bot. Each such change now says so and
        has its own button that sends just it to the bot (one confirm), or keeps the bot's as it is. ---- */
-    // The draft's on / off for strategy k when it differs from what is saved, else undefined.
-    function botStratPend(k) { const d = botDraftSet(); if (!(k in d) || d[k] === null) return undefined; return JSON.stringify(d[k]) === JSON.stringify(botWanted(false).cfg[k]) ? undefined : d[k]; }
+    // The draft's on / off for strategy k when it differs from what is saved, else undefined. With no sync the draft is all
+    // there is (nothing to send it to), so it stays the plain Remove / Add back.
+    function botStratPend(k) { const d = botDraftSet(); if (!syncReady() || !(k in d) || d[k] === null) return undefined; return JSON.stringify(d[k]) === JSON.stringify(botWanted(false).cfg[k]) ? undefined : d[k]; }
     // Added strategies the bot has (saved) that this device's draft took out.
-    function botCustomPend() { if (!("custom" in botDraftSet())) return []; const dr = botStratList(botWanted(true).cfg); return botStratList(botWanted(false).cfg).filter(x => !dr.some(y => y.id === x.id)); }
+    function botCustomPend() { if (!syncReady() || !("custom" in botDraftSet())) return []; const dr = botStratList(botWanted(true).cfg); return botStratList(botWanted(false).cfg).filter(x => !dr.some(y => y.id === x.id)); }
     function botPendRedraw() { renderBotSettings(); try { if (state.ui.tab === "signals") renderSignalsTable(); } catch (e) { } }
     async function botStratPendSend(k) { const v = botStratPend(k); if (v === undefined) return false; const ok = await botStratOnOff(k, v); botPendRedraw(); return ok; }
     function botStratPendKeep(k) { botDraftKeep(k); botPendRedraw(); }
