@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.311">
+  <meta name="app-version" content="2026-12-15.312">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -996,6 +996,7 @@
     .pl-bbtn{display:flex;gap:.5rem;margin-top:.6rem;align-items:flex-start;flex-wrap:wrap}
     .pl-bhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem}
     .pl-bchips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.7rem}
+    .pl-bcall .pl-bscope{font-size:12.5px;color:var(--mut);margin:-.3rem 0 .6rem}
     .pl-bchip{font-size:13px;padding:.25rem .6rem;border:1px solid var(--line2);border-radius:4px;background:var(--inset);color:var(--txt)}.pl-bchip i{font-style:normal;color:var(--mut)}
     .pl-bkpi{margin-bottom:.6rem}.pl-bkpi b{font-size:20px}
     .pl-bdet{margin:0 0 0 .4rem;align-self:center}.pl-bdet[open]{flex-basis:100%;margin:.4rem 0 0}
@@ -16644,6 +16645,10 @@
     function bsUseCfg(o, fair) {
       if (!o) return;
       BS_KEYS.forEach(k => { if (o[k] === null || o[k] === undefined || k === "bsPhase") delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(o[k])); });
+      // Every number the search shows is over all dates (bsCtx), so Use puts the tab on all dates too: with a shorter
+      // Period the tab showed only part of the card's trades (lakky, 2026-12-15: the card said +161.07R on 841 trades,
+      // the tab +29.79R on 184 in 12 Months). The card says so next to the numbers and gives the Period's own result.
+      state.ui.sigDay = ""; { const p = sigPeriod(); p.mode = "all"; delete p.worst; }
       // Settings found by a search: the tab shows the search's fair test verdict on them until they change (v.217).
       // The settings are read back as the tab keeps them on its next draw (sigLuckNow), so Coins fixed by the tab match.
       const r = BS.res, v = fair ? fair.v : r && r.oos ? bsVerdict(r) : null, te = fair ? fair.test : r && r.oos ? r.oos.test : null;
@@ -16944,6 +16949,16 @@
       const badge = { ok: ['✅ Holds up', 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'], weak: ['⚠️ Holds up weakly', 'border-amber-500/40 bg-amber-500/10 text-amber-300'], luck: ['❌ Likely luck', 'border-rose-500/40 bg-rose-500/10 text-rose-300'], none: ['❔ Cannot check', 'border-terminal-border bg-black/30 text-slate-300'] }[k];
       return { tone, text, k, badge: badge[0], badgeCls: badge[1] };
     }
+    // What the card's numbers cover, said next to them: all dates (not the Period), the Period's own result, and that
+    // Use moves the Period to All so the tab shows the card's numbers.
+    function bsScopeTxt(r) {
+      const sp = r.split, rg = sigPeriodRange(), per = bsInPeriod(r), pc = x => x && x.n ? rfmt(x.tot) + ' on ' + x.n.toLocaleString() + ' trade' + (x.n === 1 ? '' : 's') : 'no trades';
+      const dates = 'These numbers are over all dates' + (sp && sp.from ? ' (' + fmtDayY(sp.from) + ' to ' + fmtDayY(sp.to) + ')' : '');
+      if (!rg.from && !rg.to) return dates + ', the same as your Period.';
+      let t = dates + ', not your Period.';
+      if (per) t += ' In your ' + per.label + ' only: ' + (per.reading ? 'reading prices…' : 'best mix ' + pc(per.best) + '.');
+      return t + ' Use sets Period to All, so Signals shows the same numbers.';
+    }
     // The best mix and your settings in the tab's Period only (worked out when drawn, so it follows the Period).
     function bsInPeriod(r) {
       if (BS.busy) return null;   // drawn once the search is over (it reads prices of its own)
@@ -17181,6 +17196,7 @@
       if (cb.same) h += '<p class="text-[10px] text-slate-500 mt-1">' + cb.same.toLocaleString() + ' other mix' + (cb.same === 1 ? ' gives' : 'es give') + ' the same trades (' + esc(cb.vary.join(', ')) + ' change' + (cb.vary.length === 1 ? 's' : '') + ' nothing here).</p>';
       // Close mixes: the same result give or take noise, so it does not hang on one exact number (the top list has them).
       if (cb.closeMixes) h += '<p id="sigBestClose" class="text-[10px] text-slate-500 mt-1">≈ ' + cb.closeMixes.toLocaleString() + ' close mix' + (cb.closeMixes === 1 ? ' is' : 'es are') + ' within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it' + (cb.closeVary.length ? ' (' + esc(cb.closeVary.join(', ')) + ' change little here)' : '') + ': the result does not hang on one exact number.</p>';
+      h += '<p id="sigBestScope" class="text-[11px] text-sky-300 mt-1.5">' + esc(bsScopeTxt(r)) + '</p>';
       h += '<div class="flex flex-wrap gap-2 mt-3">' + (cb.diff && cb.diff.length ? '<button type="button" id="sigBestUse" onclick="bsUse(\'combo.cfg\')" class="px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/60 text-amber-200 font-semibold text-[12px]">Use these settings</button>' : '') + '<button type="button" onclick="bsPick1(0)" class="px-3 py-1.5 rounded-md border border-terminal-border text-slate-300 text-[12px]">Report ↓</button></div>';
       h += '<p class="text-[11px] mt-3 ' + v.tone + '"><b>Fair test:</b> ' + (r.oos.test && r.oos.test.n ? 'found on the older 60% only, it made <b>' + rfmt(r.oos.test.avg) + '</b> a trade on the newest 40% (' + r.oos.test.n + ' trades). ' : '') + esc(v.text) + '</p>';
       h += '<details id="sigBestMore" class="mt-2"><summary class="cursor-pointer text-[11px] text-slate-400 hover:text-amber-300 select-none">Every number, next to your settings</summary>'
@@ -23153,6 +23169,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.312', pr: 222, title: 'Best settings: Use shows the same numbers', pts: ['The best mix\'s numbers are over all dates, and the card now says so next to them, with the dates and what the mix makes in your Period', 'Use these settings also sets Period to All, so Signals shows the same Total R, trades and win rate as the card (before, a 12 Months Period showed only part of them)'] },
       { v: '2026-12-15.311', pr: 221, title: 'Hide a book', pts: ['Settings > Books & rules > Trading Books: Hide / Show on each book. A hidden book keeps its trades and balance but leaves every tab: the book bar, All accounts totals, Dashboard, Analysis, Calculator, goals', 'Delta is hidden for now: Signals has no Delta coin chip or Delta trades, and the Demo account plays on CoinDCX', 'Show brings it all back; the live bot is not touched'] },
       { v: '2026-12-15.310', pr: 220, title: 'Remove a strategy: it stays removed', pts: ['Remove and Add back on a strategy (Settings → Auto trade, and Signals → Auto trade) now go to the live bot at once, after one OK: it takes no new trades of a removed strategy from its next tick, and every device shows it removed', 'Before, Remove only changed this device until Save to bot; a later save of the bot settings (another device, or the 14 Dec settings change) threw it away, so removed strategies came back and the bot kept trading them', 'A Save to bot that fails now keeps your changes instead of dropping them'] },
       { v: '2026-12-15.309', pr: 219, title: 'Backtest: months up and down', pts: ['Signals > Backtest report: new Months up and down. How many months of the Period made money and how many lost, the longest run of up months and of down months, and the run now', 'Every month as a small tag (e.g. Mar \'25 +4.2R), green up, red down; all filters count', 'Same block in Auto trade (above Month by month) and in the Best settings report'] },
@@ -24097,6 +24114,7 @@
       const yours = (a, f) => cur && cur.n && a != null ? 'yours ' + f(a) : '';
       let h = '<div class="pl-box pl-bcall ' + v.k + '" id="plBestCall"><div class="pl-bhead"><span class="pl-l">Best mix</span><span class="pl-badge">' + esc(v.badge) + '</span></div>'
         + '<div class="pl-bchips">' + chips + '</div>'
+        + '<p class="pl-bscope" id="plBestScope">' + esc(bsScopeTxt(r)) + '</p>'
         + plKpi([
           { l: 'Total R', v: plRv(st.tot) + 'R', sub: yours(cur && cur.tot, x => plNum(x) + 'R') },
           { l: 'Avg a trade', v: plRv(st.avg) + 'R', sub: yours(cur && cur.avg, x => plNum(x) + 'R') },
