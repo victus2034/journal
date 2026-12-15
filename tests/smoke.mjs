@@ -10114,8 +10114,9 @@ async function botSettingsRun(seed) {
     await page.click('#botSetCard [data-botlv="L3"]');
     await setNum('fibRisk', 3);
     ch = await txt('#botSetChanges');
-    // Remove on the Settings cards (lakky, 2026-12-11): a removed built-in leaves the list for an Add back button; an added strategy has its own card and Remove
-    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a removed built-in leaves the cards, Add back shows');
+    // Remove on the Settings cards (lakky, 2026-12-11): a removed built-in leaves the list; an added strategy has its own card and Remove.
+    // Off in this device's draft only (sync on): it says so with Remove from the bot, not Add back (v.313)
+    check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botPend [data-botpendsend="breaks"]')) && !(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a built-in off in the draft only leaves the cards, with Remove from the bot');
     await page.evaluate(() => botDraftPut('custom', [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }]));
     const cTxt = await txt('#botStrats [data-botcustom="cabcdef"]');
     check(/Trendline slot 2/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
@@ -10250,6 +10251,25 @@ async function botSettingsRun(seed) {
     const tab = await page.evaluate(async () => { botSetDiscard(); switchTab('signals'); setSigKind('auto'); botStratRemove('brk'); await botStratRemove('brk'); return [botCfg().breaks, 'breaks' in botDraftSet()].join(' '); });
     await putsNow(n0 + 3);
     check(puts.length === n0 + 3 && (puts[n0 + 2] || { settings: {} }).settings.breaks === false && tab === 'false false', 'Auto trade tab Remove writes the file: ' + tab);
+    // 6d. A removal that only this device's draft has (made before v.310, or a write that failed) says so and can be sent
+    // (v.313; lakky, 15 Dec: "it shows Not saved yet ... TL with BTC trend: on → off so fix this issue"): it showed Add back
+    // and had no Remove, so it never reached the bot.
+    await page.evaluate(async () => { botSetDiscard(); openSettings('bot'); await botStratOnOff('trend', true); });
+    await putsNow(n0 + 4);
+    check((puts[n0 + 3] || { settings: {} }).settings.trend !== false, 'trend is back on in the file for the next check');
+    await page.evaluate(() => { state.ui.botDraft = { settings: { trend: false, risk: 3 }, at: Date.now() }; save(); renderBotSettings(); });
+    const pend = await page.evaluate(() => [(document.querySelector('#botPend [data-botpend="trend"]') || {}).innerText || '', !!document.querySelector('#botSetAddBar [data-botsetback="trend"]')].join(' | '));
+    check(/removed on this device only: the live bot still trades it/.test(pend) && /Remove from the bot/.test(pend) && / \| false$/.test(pend), 'a device-only removal says so, with Remove from the bot, not Add back: ' + pend);
+    answer = true; dialogs = [];
+    await page.click('#botPend [data-botpendsend="trend"]');
+    await putsNow(n0 + 5);
+    const sent = puts[n0 + 4] || { settings: {} };
+    const sentUi = await page.evaluate(() => [JSON.stringify(botDraftSet()), !!document.querySelector('#botPend')].join(' '));
+    check(/^Remove TL with BTC trend from the LIVE bot/.test(dialogs[0] || '') && sent.settings.trend === false && !('risk' in sent.settings) && sentUi === '{"risk":3} false', 'Remove from the bot writes just that, the rest stays a draft: ' + JSON.stringify(sent.settings).slice(0, 160) + ' ' + sentUi);
+    await page.evaluate(() => { state.ui.botDraft = { settings: { fib: true }, at: Date.now() }; save(); renderBotSettings(); });
+    await page.click('#botPend [data-botpendkeep="fib"]');
+    const kept = await page.evaluate(() => [!state.ui.botDraft, botCfg().fib, !!document.querySelector('#botPend')].join(' '));
+    check(kept === 'true false false' && puts.length === n0 + 5, 'Keep it off drops the device-only change and sends nothing: ' + kept);
     await page.evaluate(() => openSettings('bot'));
     // 7. Phone: the card fits.
     await page.setViewportSize({ width: 390, height: 844 });
