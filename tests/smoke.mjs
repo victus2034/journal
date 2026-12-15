@@ -7800,8 +7800,11 @@ async function proLapRun() {
     const best = await page.evaluate(() => { const r = BS.res, tot = [...document.querySelectorAll('#plBestNums tbody tr')].find(tr => tr.cells[0].innerText === 'Total R');
       return { has: !!document.getElementById('plBest'), tot: tot && tot.cells[1].innerText, want: r && r.combo && r.combo.st && r.combo.st.n ? (r.combo.st.tot >= 0 ? '+' : '−') + Math.abs(r.combo.st.tot).toFixed(2) : null,
         top: document.querySelectorAll('#plBestTop tbody tr').length, wantTop: r && r.top ? Math.min(5, r.top.length) : -1, oldHidden: (document.getElementById('sigBestAnswer') || {}).offsetParent === null,
-        kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept') }; });
+        kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept'),
+        scope: (document.querySelector('#plBestCall #plBestScope') || {}).offsetParent ? document.getElementById('plBestScope').innerText : '' }; });
     check(best.has && best.tot === best.want && best.top === best.wantTop && best.oldHidden && best.kept, 'best settings summary = the search result: ' + JSON.stringify(best));
+    // Under the settings to change, the card says what its numbers cover (v.312): all dates, not the Period.
+    check(/^These numbers are over all dates \(.+\), (the same as your Period\.|not your Period\..*Use sets Period to All)/.test(best.scope), 'the laptop card says its numbers cover all dates: ' + JSON.stringify(best.scope));
     // Dashboard: its 6 numbers on the dashboard only.
     await page.evaluate(() => switchTab('dashboard'));
     await page.waitForTimeout(300);
@@ -9332,6 +9335,32 @@ async function bestSettingsRun() {
       });
       check(useClose.btn && useClose.same === true, 'Use on a close mix puts that mix on the tab: ' + JSON.stringify(useClose));
       check(use.picked.k === use.picked.want && /picked by Best settings/.test(use.picked.txt) && !/picked by Best settings/.test(use.picked.after) && /picked by Best settings/.test(use.picked.back), 'after Use the numbers on top say the fair test verdict, until a setting moves: ' + JSON.stringify(use.picked).slice(0, 300));
+      // 4a) The card's numbers are over all dates, so Use puts the tab on all dates (lakky, 2026-12-15: the card said
+      // +161.07R on 841 trades, Signals +29.79R on 184 after Use, the tab still on 12 Months). With a Period shorter than
+      // the alerts: the card says what its numbers cover and the Period's own result (= the tab with the mix in that
+      // Period); Use moves Period to All and the tab then shows the card's numbers.
+      const scope = await page.evaluate(async () => {
+        const r = BS.res, J = JSON.stringify;
+        const wait = async () => { for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) { await new Promise(res => setTimeout(res, 150)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { quiet = 0; continue; } quiet++; renderSignalsTable(); } };
+        const tab = () => { const rows = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); return { n: rows.length, tot: rows.reduce((t, x) => t + x.o.r, 0) }; };
+        Object.assign(state.ui, { sigDay: '', sigPeriod: { mode: 'custom', from: '2026-10-18', to: '2026-10-25' } }); BS.per = null; save(); renderSignalsTable(); await wait();
+        renderBestCard(); await wait(); renderBestCard();
+        const el = document.getElementById('plBestScope') || document.getElementById('sigBestScope');
+        const out = { line: el ? el.textContent : '', per: bsInPeriod(r) };
+        out.per = out.per && out.per.best ? { n: out.per.best.n, tot: out.per.best.tot, reading: !!out.per.reading } : null;
+        BS_KEYS.forEach(k => { if (r.combo.cfg[k] === undefined || k === 'bsPhase') delete state.ui[k]; else state.ui[k] = JSON.parse(J(r.combo.cfg[k])); });
+        sigFixCoins = true; renderSignalsTable(); await wait();
+        out.inPer = tab();
+        out.inPerTxt = rfmt(out.inPer.tot) + ' on ' + out.inPer.n.toLocaleString() + ' trade';
+        bsUse('combo.cfg'); await wait();
+        out.mode = sigPeriod().mode; out.day = state.ui.sigDay; out.after = tab(); out.card = { n: r.combo.st.n, tot: r.combo.st.tot };
+        out.strip = +((document.getElementById('sigEdgeStrip').innerText.match(/Total R\s*([+-]?[\d.]+)R/) || [])[1]);
+        return out;
+      });
+      check(scope.inPer.n > 0 && scope.inPer.n < scope.card.n, 'a Period shorter than the alerts keeps fewer trades than the card: ' + JSON.stringify([scope.inPer, scope.card]));
+      check(!!scope.line && /over all dates \(\d+ \w+ \d{4} to \d+ \w+ \d{4}\), not your Period/.test(scope.line) && scope.line.includes('In your Period') && scope.line.includes(scope.inPerTxt) && /Use sets Period to All/.test(scope.line)
+        && scope.per && !scope.per.reading && scope.per.n === scope.inPer.n && Math.abs(scope.per.tot - scope.inPer.tot) < 1e-6, 'the card says its numbers are over all dates and gives the Period\'s own result (= the tab): ' + JSON.stringify([scope.line, scope.per, scope.inPerTxt]));
+      check(scope.mode === 'all' && !scope.day && scope.after.n === scope.card.n && Math.abs(scope.after.tot - scope.card.tot) < 1e-6 && Math.abs(scope.strip - scope.card.tot) < 0.006, 'Use puts Period on All and the tab shows the card\'s numbers: ' + JSON.stringify([scope.mode, scope.after, scope.card, scope.strip]));
       // 4b) Search options: the settings it may change (crossed out = kept as they are), Every mix (each mix tried:
       // nothing may beat it, Deep included), Quick, and what "best" means.
       const modes = await page.evaluate(async () => {
