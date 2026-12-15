@@ -2572,6 +2572,57 @@ async function fibTlRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('fib/tl results: ' + e); });
 }
 
+// v.309 (lakky, 2026-12-15): Months up and down in the backtest report: up / down months, the longest run of each and the run now,
+// counted by hand on eight months, in the older look and the laptop look, and the Period filter narrowing it.
+async function monthRunTest(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  // Jan +2 up | Feb +1 -1 = 0 flat | Mar -1 down | Apr -1 down | May no trades | Jun +2 up | Jul +1 up | Aug -1 +2 = +1 up
+  const plan = [['2026-01-10', 2], ['2026-02-03', 1], ['2026-02-20', -1], ['2026-03-04', -1], ['2026-04-07', -1], ['2026-06-09', 2], ['2026-07-14', 1], ['2026-08-05', -1], ['2026-08-21', 2]];
+  for (const old of [true, false]) {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+    if (!old) await ctx.addInitScript(() => { window.__oldLook = false; });
+    await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errs.push((old ? 'old look' : 'laptop look') + ' page error: ' + e.message));
+    try {
+      await page.goto(base, { waitUntil: 'load' });
+      await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
+      const v = await page.evaluate(({ plan, old }) => {
+        const sg = (i, date, r) => ({ id: 'mr' + i, key: 'mk' + i, kind: 'trendline', date, time: '10:00', symbol: 'S' + i + 'USD', side: i % 2 ? 'short' : 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
+          filled: true, outcome: r > 0 ? (r === 2 ? '+2R' : '+1R') : 'SL', resultR: r, hasReportR: true, price: 100, stop: 99, entry: 100 });
+        state.signals = plan.map(([d, r], i) => sg(i, d, r));
+        Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'alerts', mktFilter: '', sigBtDim: 'channel', sigBtSort: null });
+        switchTab('signals'); renderAll(); setSigSec('report'); renderSignalsTable();
+        const pre = old ? '#sigBtMonthRun [data-mr="' : '#plMr_', post = old ? '"]' : '';
+        const read = () => {
+          const cell = k => { const el = document.querySelector(pre + k + post); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; };
+          const chips = [...document.querySelectorAll(old ? '#sigBtMonthRunG .mrun-m' : '#plMrG .mrun-m')].map(x => x.dataset.mo + ':' + x.className.split(' ').pop() + ':' + x.querySelector('b').textContent);
+          return { up: cell('up'), down: cell('down'), uprun: cell('uprun'), downrun: cell('downrun'), now: cell('now'), chips, host: !!document.getElementById(old ? 'sigBtMonthRun' : 'plMonthRun') };
+        };
+        const all = read();
+        state.ui.sigPeriod = { mode: 'custom', from: '2026-06-01', to: '2026-08-31' }; renderSignalsTable();
+        const jun = read();
+        return { all, jun };
+      }, { plan, old });
+      const L = old ? 'old look: ' : 'laptop look: ', a = v.all, has = (t, re) => t != null && re.test(t);
+      check(a.host, L + 'no Months up and down block');
+      check(has(a.up, /Up months 4 of 8 50% made money/i), L + 'up months: ' + a.up);
+      check(has(a.down, /Down months 2 of 8 25% lost · 1 at 0R · 1 with no trades/i), L + 'down months: ' + a.down);
+      check(has(a.uprun, /Longest up run 3 months Jun '26 – Aug '26/i), L + 'longest up run: ' + a.uprun);
+      check(has(a.downrun, /Longest down run 2 months Mar '26 – Apr '26/i), L + 'longest down run: ' + a.downrun);
+      check(has(a.now, /Run now 3 months up to Aug '26/i), L + 'run now: ' + a.now);
+      check(a.chips.join(' ') === "2026-01:up:+2.0R 2026-02:fl:0.0R 2026-03:dn:−1.0R 2026-04:dn:−1.0R 2026-05:fl:— 2026-06:up:+2.0R 2026-07:up:+1.0R 2026-08:up:+1.0R", L + 'month tags: ' + a.chips.join(' '));
+      const j = v.jun;
+      check(has(j.up, /Up months 3 of 3/i) && has(j.down, /Down months 0 of 3/i) && has(j.uprun, /3 months Jun '26 – Aug '26/) && has(j.downrun, /— no down month/) && j.chips.length === 3, L + 'Period Jun-Aug: ' + JSON.stringify(j));
+    } catch (e) { errs.push((old ? 'old look' : 'laptop look') + ' threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+    await ctx.close();
+  }
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Backtest report: months up and down, month runs');
+  errs.forEach(e => { console.log('     ' + e); failures.push('month runs: ' + e); });
+}
+
 // The Signals backtest report: drawn only once its section is open, and its
 // numbers checked against a hand-worked run of seven results.
 async function sigBacktestRun(seed) {
@@ -7923,6 +7974,14 @@ async function autoTradeRun() {
     check(tab.n === tab.closed && tab.closed >= 5 && Math.abs(tab.tot - tab.stTot) < 1e-9 && tab.trades === String(tab.n) && tab.totR === tab.fmtTot, 'total = the closed trades taken: ' + JSON.stringify(tab));
     check(!tab.waiting && !tab.noneTaken && !tab.busy, 'every price read, nothing unplaced taken, one trade per coin: ' + JSON.stringify(tab));
     check(tab.per.split(' ').every(x => +x.split(':')[1].split('/')[1] > 0), 'every setup has graded alerts on the fixture: ' + tab.per);
+    // v.309: Months up and down above Month by month agrees with that table.
+    const bm = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#botMonths tbody tr')].map(tr => tr.querySelectorAll('td')[3].textContent.trim());
+      const up = (document.querySelector('#botMonthRun [data-mr="up"] .mono-num') || {}).textContent || '';
+      return { rows, up, tags: [...document.querySelectorAll('#botMonthRunG .mrun-m')].filter(x => x.querySelector('b').textContent !== '—').length };
+    });
+    const bmUp = bm.rows.filter(t => /^\+/.test(t) && !/^\+0\.00R$/.test(t)).length;
+    check(bm.rows.length > 0 && bm.up === bmUp + ' of ' + bm.up.split(' of ')[1] && bm.tags === bm.rows.length, 'Auto trade months up and down vs Month by month: ' + JSON.stringify(bm));
     // Account manager: worst cases recomputed by hand from the same trades; the suggestion lands in the draft only.
     const am = await page.evaluate(() => {
       const c = botSetups().c, rows = botLast.rows.slice().sort((x, y) => (isFinite(x.xt) ? x.xt : x.t) - (isFinite(y.xt) ? y.xt : y.t));
@@ -11136,6 +11195,7 @@ await importNowRun(data);
 await deltaImportRun(data);
 await fibTlRun(data);
 await sigBacktestRun(data);
+await monthRunTest(data);
 await worstSpanRun(data);
 await sigRedesignRun(data);
 await demoAccountRun(data);

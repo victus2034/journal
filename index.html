@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.308">
+  <meta name="app-version" content="2026-12-15.309">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -794,6 +794,11 @@
     .pl-btn.ink{background:var(--ink);color:var(--paper);border-color:var(--ink)}
     .pl-a{font-size:12.5px;color:var(--txt);text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;cursor:pointer}
     /* KPI grids */
+    /* Months up and down (v.309): one small tag a month */
+    .mrun-g{display:flex;flex-wrap:wrap;gap:4px;margin-top:.5rem}
+    .mrun-m{font-size:11px;line-height:1.5;padding:1px 6px;border-radius:4px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);white-space:nowrap;font-variant-numeric:tabular-nums}
+    .mrun-m b{font-weight:600}
+    .mrun-m.up{color:var(--pos,#34d399)}.mrun-m.dn{color:var(--neg,#fb7185)}.mrun-m.fl{color:var(--dim,#94a3b8)}
     .pl-kpi{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
     .pl-kpi>div{padding:.8rem 1rem;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:.15rem;min-width:0}
     .pl-kpi>div:first-child{border-left:0}
@@ -13974,7 +13979,7 @@
         + (lcut !== undefined ? '<p class="luck-legend text-[10px] text-slate-400 mt-1">' + LUCK_LEGEND + '.</p>' : '') + '<p class="text-[10px] text-slate-500 mt-1">Click a column to sort. Max DD is the deepest fall inside that group, its alerts in order at 1R. Taken = alerts you traded.</p></div>';
 
       host.innerHTML = head + '<p class="text-slate-500 text-[11px] mb-3">Every graded alert in view at 1R, in the order they fired, after fees.</p>'
-        + stats + sigSureHtml(graded, pairs, st) + curve + sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs)
+        + stats + monthRunPlain(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })), 'sigBtMonthRun') + sigSureHtml(graded, pairs, st) + curve + sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs)
         + '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-3">' + hist + mix + '</div>'
         + '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-3">' + cutHtml + sweepHtml + '</div>'
         + table;
@@ -16758,6 +16763,58 @@
       rows.forEach(x => { const k = keyOf(x); let g = m.get(k); if (!g) m.set(k, g = { k, n: 0, w: 0, tot: 0 }); g.n++; if (x.r > 0) g.w++; g.tot += x.r; });
       return [...m.values()];
     }
+    /* ---- Months up / down and month runs (lakky, 2026-12-15: "how many months in positive and how many months in negative and in a
+       streak positive months and negative months streak"). rows: { d: 'YYYY-MM-DD', r } for every trade the view counts.
+       Every calendar month from the first trade's to the last trade's is a month: up if its R adds to more than 0, down if less,
+       flat if it adds to 0R (to 2 dp) or has no trades. A flat month breaks a run. The month in progress counts as it stands. */
+    function monthRunOf(rows) {
+      const by = new Map();
+      (rows || []).forEach(x => { const mo = String(x.d || '').slice(0, 7); if (!/^\d{4}-\d{2}$/.test(mo) || x.r == null || !isFinite(x.r)) return; const g = by.get(mo) || { n: 0, tot: 0 }; g.n++; g.tot += x.r; by.set(mo, g); });
+      const keys = [...by.keys()].sort();
+      if (!keys.length) return null;
+      const months = [], end = keys[keys.length - 1];
+      let [y, m] = keys[0].split('-').map(Number);
+      for (let guard = 0; guard < 2400; guard++) {
+        const k = y + '-' + String(m).padStart(2, '0'), g = by.get(k) || { n: 0, tot: 0 }, t = Math.round(g.tot * 100) / 100;
+        months.push({ k, n: g.n, tot: g.tot, s: t > 0 ? 1 : t < 0 ? -1 : 0 });
+        if (k >= end) break;
+        if (++m > 12) { m = 1; y++; }
+      }
+      const run = s => { let best = null, cur = 0, from = 0; months.forEach((x, i) => { if (x.s === s) { if (!cur) from = i; cur++; if (!best || cur > best.n) best = { n: cur, from: months[from].k, to: x.k }; } else cur = 0; }); return best; };
+      const last = months[months.length - 1]; let nowN = 0;
+      for (let i = months.length - 1; i >= 0 && months[i].s === last.s; i--) nowN++;
+      return { months, up: months.filter(x => x.s > 0).length, down: months.filter(x => x.s < 0).length, flat: months.filter(x => !x.s && x.n).length, empty: months.filter(x => !x.n).length,
+        upRun: run(1), downRun: run(-1), now: { s: last.s, n: nowN, k: last.k } };
+    }
+    const monthShort = k => fmtMonth(k).slice(0, 3) + " '" + k.slice(2, 4);
+    const monthRunSpan = r => !r ? '' : r.from === r.to ? monthShort(r.from) : monthShort(r.from) + ' – ' + monthShort(r.to);
+    // The five numbers, the same in every place they show: { l, v, sub, t ('up' | 'dn' | ''), id }.
+    function monthRunCells(mr) {
+      const N = mr.months.length, pc = v => N ? Math.round(v / N * 100) + '%' : '—', mo = n => n + ' month' + (n === 1 ? '' : 's');
+      const fl = [mr.flat ? mr.flat + ' at 0R' : '', mr.empty ? mr.empty + ' with no trades' : ''].filter(Boolean).join(' · ');
+      const nw = mr.now;
+      return [
+        { id: 'up', l: 'Up months', v: mr.up + ' of ' + N, sub: pc(mr.up) + ' made money', t: mr.up ? 'up' : '' },
+        { id: 'down', l: 'Down months', v: mr.down + ' of ' + N, sub: pc(mr.down) + ' lost' + (fl ? ' · ' + fl : ''), t: mr.down ? 'dn' : '' },
+        { id: 'uprun', l: 'Longest up run', v: mr.upRun ? mo(mr.upRun.n) : '—', sub: mr.upRun ? monthRunSpan(mr.upRun) : 'no up month', t: mr.upRun ? 'up' : '' },
+        { id: 'downrun', l: 'Longest down run', v: mr.downRun ? mo(mr.downRun.n) : '—', sub: mr.downRun ? monthRunSpan(mr.downRun) : 'no down month', t: mr.downRun ? 'dn' : '' },
+        { id: 'now', l: 'Run now', v: nw.s ? mo(nw.n) + (nw.s > 0 ? ' up' : ' down') : 'flat', sub: nw.s ? 'to ' + monthShort(nw.k) : monthShort(nw.k) + ' at 0R', t: nw.s > 0 ? 'up' : nw.s < 0 ? 'dn' : '' }
+      ];
+    }
+    // Every month as one small tag: "Mar '25 +4.2R", green up, red down, grey flat. Tap / hover tells the trades.
+    function monthRunChips(mr, id) {
+      return '<div class="mrun-g"' + (id ? ' id="' + id + '"' : '') + '>' + mr.months.map(x => '<span class="mrun-m ' + (x.s > 0 ? 'up' : x.s < 0 ? 'dn' : 'fl') + '" data-mo="' + x.k + '" title="' + esc(fmtMonth(x.k) + ' ' + x.k.slice(0, 4) + ' · ' + x.n + ' trade' + (x.n === 1 ? '' : 's') + ' · ' + rfmt(x.tot)) + '">' + monthShort(x.k) + ' <b>' + (x.n ? (x.tot > 0.005 ? '+' : x.tot < -0.005 ? '−' : '') + Math.abs(x.tot).toFixed(1) + 'R' : '—') + '</b></span>').join('') + '</div>';
+    }
+    const MONTH_RUN_NOTE = 'Each month by its total R · 0R or no trades = flat, and it breaks a run · this month counts as it stands';
+    // The older (dark) look: Signals backtest report when the laptop look is off, Auto trade, Best settings report.
+    function monthRunPlain(rows, id) {
+      const mr = monthRunOf(rows);
+      if (!mr) return '';
+      const tc = t => t === 'up' ? 'text-emerald-400' : t === 'dn' ? 'text-rose-400' : 'text-slate-100';
+      return '<div id="' + id + '" class="mrun mb-3"><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Months up and down</div>'
+        + '<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-2">' + monthRunCells(mr).map(c => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2" data-mr="' + c.id + '"><div class="text-[10px] uppercase tracking-wider text-slate-500">' + c.l + '</div><div class="text-sm font-bold mono-num ' + tc(c.t) + '">' + c.v + '</div><div class="text-[10px] text-slate-500">' + esc(c.sub) + '</div></div>').join('') + '</div>'
+        + monthRunChips(mr, id + 'G') + '<p class="text-[10px] text-slate-500 mt-1">' + MONTH_RUN_NOTE + '.</p></div>';
+    }
     function bsGroupTable(id, title, list, extra) {
       if (!list.length) return '';
       return '<div class="min-w-0"><div class="text-slate-300 font-semibold mb-1">' + esc(title) + '</div><table id="' + id + '" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2"></th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Total R</th><th class="text-right">Avg R</th>' + (extra ? '<th class="text-right">' + extra.head + '</th>' : '') + '</tr></thead><tbody>'
@@ -16795,8 +16852,8 @@
           + mk.map(m => { const g = months.find(x => x.k === m) || { n: 0, w: 0, tot: 0 }, o = nowM[m] || { n: 0, tot: 0 }; cum.v += g.tot; const d = g.tot - o.tot;
             return '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 text-slate-300">' + esc(m) + '</td><td class="text-right">' + g.n + '</td><td class="text-right">' + (g.n ? pct(g.w / g.n * 100) : '—') + '</td><td class="text-right ' + bsTone(g.tot) + '">' + rfmt(g.tot) + '</td><td class="text-right ' + bsTone(cum.v) + '">' + rfmt(cum.v) + '</td><td class="text-right text-slate-400">' + (o.n ? rfmt(o.tot) + ' <span class="text-slate-600">(' + o.n + ')</span>' : '—') + '</td><td class="text-right ' + bsTone(d) + '">' + rfmt(d) + '</td></tr>'; }).join('')
           + '</tbody></table></div>';
-        const up = months.filter(g => g.tot > 0).length;
-        h += '<p class="text-[10px] text-slate-500 mt-1">' + up + ' of ' + months.length + ' months made money; better than your settings now in ' + mk.filter(m => (months.find(x => x.k === m) || { tot: 0 }).tot > (nowM[m] || { tot: 0 }).tot + 1e-9).length + ' of ' + mk.length + '.</p>';
+        h += '<div class="mt-3">' + monthRunPlain(rows, 'sigBestMonthRun') + '</div>';
+        h += '<p class="text-[10px] text-slate-500 mt-1">Better than your settings now in ' + mk.filter(m => (months.find(x => x.k === m) || { tot: 0 }).tot > (nowM[m] || { tot: 0 }).tot + 1e-9).length + ' of ' + mk.length + '.</p>';
       }
       // Where it makes and loses its R.
       const byTot = l => l.sort((a, b) => b.tot - a.tot);
@@ -19279,6 +19336,7 @@
       const months = bsGroups(rows.map(it => ({ d: it.pr.signal.date, r: it.o.r })), x => x.d.slice(0, 7)).sort((a, b) => a.k < b.k ? -1 : 1);
       if (months.length) {
         let cum = 0;
+        h += '<div class="mt-3">' + monthRunPlain(rows.map(it => ({ d: it.pr.signal.date, r: it.o.r })), 'botMonthRun') + '</div>';
         h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Month by month</div><div class="overflow-x-auto"><table id="botMonths" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Month</th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Total R</th><th class="text-right">Running</th></tr></thead><tbody>'
           + months.map(g => { cum += g.tot; return '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 text-slate-300">' + esc(g.k) + '</td><td class="text-right">' + g.n + '</td><td class="text-right">' + pct(g.w / g.n * 100) + '</td><td class="text-right ' + tone(g.tot) + '">' + rfmt(g.tot) + '</td><td class="text-right ' + tone(cum) + '">' + rfmt(cum) + '</td></tr>'; }).join('')
           + '</tbody></table></div>';
@@ -22992,6 +23050,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.309', pr: 219, title: 'Backtest: months up and down', pts: ['Signals > Backtest report: new Months up and down. How many months of the Period made money and how many lost, the longest run of up months and of down months, and the run now', 'Every month as a small tag (e.g. Mar \'25 +4.2R), green up, red down; all filters count', 'Same block in Auto trade (above Month by month) and in the Best settings report'] },
       { v: '2026-12-15.308', pr: 218, title: 'One Month pick on Analysis and Signals', pts: ['Analysis > Which trades > Period: the row of 6 month chips is now one Month dropdown with every month that has trades, newest first ("Dec \'26", "Jul \'26", "Mar \'25"). This month runs from the 1st to today.', 'Signals > Which alerts > Period has the same Month dropdown, back to the first alert loaded (Apr 2023), and it works with every other filter. The Auto trade tab has it too.'] },
       { v: '2026-12-14.307', pr: 217, title: 'Journal tidy: right numbers, fewer repeats', pts: ['Fixed: the Signals alert log shows My P&L in your view currency (a ₹404 CoinDCX win showed as $404); live bot trades are judged by the bot\'s own stop, not flagged Oversized or Loss over risk limit for the book\'s 1%; AI review shows the trade\'s real date.', 'Cut: Signals > Goal planner (the Auto trade Account manager has the same goal), the Nifty options calculator (no Indian trades yet), and the Market row when there is nothing Indian.', 'Week & grade grades only your own trades and hides when there are none; the Confidence column shows once a trade is rated.'] },
       { v: '2026-12-14.306', pr: 216, title: 'Live vs backtest and a drawdown alert', pts: ['Signals > Auto trade: new Live vs backtest card. The live bot\'s real R, win rate, trades a week and drawdown next to what the backtest of its current settings expects, with a normal range, and a plain verdict: too early, on track, ahead or behind.', 'New Drawdown alert: set a limit in R down and / or losses in a row (both off until you pick). Close to it or past it, a warning shows on the card and at the top of the Dashboard. A warning only: nothing changes on the live bot.'] },
@@ -23702,18 +23761,26 @@
         shown.map(r => [esc(dim.show ? dim.show(r.key) : r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
         + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
       const bd = plSec('Break down by', '<div class="pl-seg sm">' + btDims().map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
-      const mw = plMonthDow(graded), tt = plTypeTrend(graded);
+      const mw = plMonthDow(graded), tt = plTypeTrend(graded), mrun = plMonthRun(graded);
       // Kept from the older report: how sure, and Top coins vs all.
       let sure = '', cmp = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
       try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
-      host.innerHTML = plSec('Backtest report', head, kpi) + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
+      host.innerHTML = plSec('Backtest report', head, kpi) + mrun + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
         + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts
         + plFold('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2) + cutT + bd + mw + tt
         + (cmp ? plFold('rpCmp', 'Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
     }
 
+    // ---- Months up and down (v.309): the laptop look of monthRunOf, right under the report's numbers.
+    function plMonthRun(graded) {
+      const mr = monthRunOf(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })));
+      if (!mr) return '';
+      const cells = monthRunCells(mr).map(c => ({ l: c.l, v: c.v, sub: esc(c.sub), t: c.t === 'up' ? 'pl-pos' : c.t === 'dn' ? 'pl-neg' : '', id: 'plMr_' + c.id }));
+      return '<div id="plMonthRun">' + plSec('Months up and down', esc(mr.months.length + ' month' + (mr.months.length === 1 ? '' : 's') + ' · ' + monthShort(mr.months[0].k) + ' to ' + monthShort(mr.months[mr.months.length - 1].k)), plKpi(cells)
+        + monthRunChips(mr, 'plMrG') + '<div class="pl-pager"><span>' + esc(MONTH_RUN_NOTE) + '</span><span></span></div>') + '</div>';
+    }
     // ---- Month x weekday (lakky, 2026-12-11: "on a selective period for ex 1 year in each month each day report") ----
     // Every month of the view down the side, Mon-Sun across; pick what the cells show. Days by the alert's own date (IST).
     const PL_MW = [['net', 'Net R'], ['avg', 'Avg R'], ['win', 'Win %'], ['n', 'Trades']];
