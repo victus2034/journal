@@ -20251,6 +20251,24 @@
     }
     const impTfKey = tfs => (tfs || impTfs()).join(",") || "all";
     const impTfTest = tfs => tfs.length ? (r => tfs.indexOf(normTf(r.timeframe)) !== -1) : (() => true);
+    // Which alert types they take (lakky, 2026-12-15: "select what type of alert i want to load like of trendline
+    // or fib"). Empty = all of them. Kept in state.ui.sigImpType, used by the dialog and the quiet refresh like the
+    // timeframe pick: a type left out is not read (its files are skipped where they hold nothing else) and not
+    // taken, and alerts of it already on the device stay.
+    const IMP_TYPES = ["zone", "fib", "trendline"], IMP_TYPE_LABEL = { zone: "Zones", fib: "Fib", trendline: "Trendline" };
+    const sigTypeOf = r => r.kind === "fib" ? "fib" : r.kind === "trendline" ? "trendline" : "zone";
+    function impTypes() {
+      const a = state.ui && Array.isArray(state.ui.sigImpType) ? IMP_TYPES.filter(x => state.ui.sigImpType.indexOf(x) !== -1) : [];
+      return a.length >= IMP_TYPES.length ? [] : a;
+    }
+    const impTypeKey = ts => (ts || impTypes()).join(",") || "all";
+    const impTypeTest = ts => ts.length ? (r => ts.indexOf(sigTypeOf(r)) !== -1) : (() => true);
+    // Which of the scanner's files a type pick needs. The fib / trendline live file also holds 1D+ zone alerts,
+    // so zones read it too; the small rebuild meta files are always read (they keep the rebuild stamp steady).
+    function impTypeFiles(ts) {
+      const on = t => !ts.length || ts.indexOf(t) !== -1, zone = on("zone"), fib = on("fib"), ft = fib || on("trendline");
+      return { zone, fib, ft, live: zone || ft };
+    }
     // How far back, from the dropdown value: 7d / 1 / 3 / 6 / 12 months, "2025" (1 Jan 2025), "2023" (1 Apr 2023), "0" (no limit).
     const IMP_BACK = ["7d", "1", "3", "6", "12", "2025", "2023", "0"];
     function impCutoff(v) {
@@ -20266,11 +20284,11 @@
     function rbMissing(rb, mks) {
       const h = state.ui.rbHeld;
       // a different timeframe pick means the rebuilt history is read again under it (older stamps had no pick = all)
-      return !h || typeof h !== "object" || h.stamp !== rb || (h.tf || "all") !== impTfKey() || mks.some(m => typeof h[m] !== "number" || rbCount(m) < h[m] * 0.9);
+      return !h || typeof h !== "object" || h.stamp !== rb || (h.tf || "all") !== impTfKey() || (h.ty || "all") !== impTypeKey() || mks.some(m => typeof h[m] !== "number" || rbCount(m) < h[m] * 0.9);
     }
     function noteRbHeld(rb, mks) {
       const h = state.ui.rbHeld && state.ui.rbHeld.stamp === rb ? state.ui.rbHeld : { stamp: rb };
-      h.tf = impTfKey();
+      h.tf = impTfKey(); h.ty = impTypeKey();
       mks.forEach(m => { h[m] = rbCount(m); });
       state.ui.rbHeld = h;
     }
@@ -20281,13 +20299,14 @@
     // reprice: the first read after an app update. Results this build prices itself (fib,
     // trendline and 1D+ zone) then update the copies the device holds, whatever the date
     // window, so a pricing change reaches old alerts too (before v.180 only the last week did).
-    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice, tfOk) {
+    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice, tfOk, typeOk) {
       tfOk = tfOk || (() => true);
+      typeOk = typeOk || (() => true);
       const all = [];
       if (got.c4) all.push(...parseLiveAlerts(got.c4, "CRYPTO").records);
       if (got.n4) all.push(...parseLiveAlerts(got.n4, "NSE").records);
-      all.push(...parseScannerRecords(got.pen, 2).records);
-      all.push(...parseScannerRecords(got.fin, 3).records);
+      all.push(...parseScannerRecords(got.pen || "", 2).records);
+      all.push(...parseScannerRecords(got.fin || "", 3).records);
       all.push(...parseFibTl(got.ft, got.ftr, got.flv).records);
       // The rebuilt zone backtest replaces every live zone alert before its cutoff.
       const zr = rebuildInfo(got.zrMeta);
@@ -20311,7 +20330,8 @@
       // alert one of your trades could have come from is kept as a trade copy. Copies kept earlier carry over
       // (a refresh that skips the rebuilt history does not read them again).
       const near = tradeNearTest();
-      sentSigs.forEach(g => { if (isTradeCopy(g) && sigGone(g)) sent.set(g.key, g); });
+      // So do the ones of an alert type the pick leaves out: its files may not have been read.
+      sentSigs.forEach(g => { if ((isTradeCopy(g) && sigGone(g)) || !typeOk(g)) sent.set(g.key, g); });
       all.forEach(r => {
         const dropped = sigDropped(r);
         if (oldZone(r)) {
@@ -20328,7 +20348,7 @@
           held.add(r.key); // only to update a copy the device has
         }
         if (r.market && !marketOk(r)) return;
-        if (!tfOk(r)) return; // a timeframe the pick leaves out is never taken
+        if (!tfOk(r) || !typeOk(r)) return; // a timeframe or alert type the pick leaves out is never taken
         const cur = best.get(r.key);
         best.set(r.key, cur ? combineAlert(cur, r) : r);
       });
@@ -20415,11 +20435,15 @@
       try {
         const mk = ["crypto", "nse", "all"].indexOf(state.ui.sigMkt) !== -1 ? state.ui.sigMkt : "crypto";
         // [key, file, what to use if it is missing]: fib and trendline files are optional.
-        const files = [["fin", "finalized"], ["pen", "pending"], ["ft", "fibtl", ""], ["ftr", "fibtlRes", "{}"], ["flv", "fibLv", "{}"],
-          ["zr4h", "zr4h", ""], ["zrHtf", "zrHtf", ""], ["zrHtfRes", "zrHtfRes", "{}"], ["zrMeta", "zrMeta", ""],
-          ["ftrRec", "ftrRec", ""], ["ftrRes", "ftrRes", "{}"], ["ftrMeta", "ftrMeta", ""]];
-        if (mk !== "nse") files.push(["c4", "cryptoLive4h"]);
-        if (mk !== "crypto") files.push(["n4", "nseLive4h"]);
+        // Only the files the alert type pick needs (the meta files always).
+        const need = impTypeFiles(impTypes());
+        const files = [["zrMeta", "zrMeta", ""], ["ftrMeta", "ftrMeta", ""]];
+        if (need.zone) files.push(["fin", "finalized"], ["pen", "pending"], ["zr4h", "zr4h", ""], ["zrHtf", "zrHtf", ""], ["zrHtfRes", "zrHtfRes", "{}"]);
+        if (need.live) files.push(["ft", "fibtl", ""], ["ftr", "fibtlRes", "{}"]);
+        if (need.fib) files.push(["flv", "fibLv", "{}"]);
+        if (need.ft) files.push(["ftrRec", "ftrRec", ""], ["ftrRes", "ftrRes", "{}"]);
+        if (need.zone && mk !== "nse") files.push(["c4", "cryptoLive4h"]);
+        if (need.zone && mk !== "crypto") files.push(["n4", "nseLive4h"]);
         const got = {};
         const read = async ([k, f, dflt]) => {
           try {
@@ -20461,7 +20485,7 @@
         const marketOk = r => { const isNse = /^NSE$/i.test(r.market); return mk === "all" || (mk === "nse" ? isNse : !isNse); };
         // A rebuild is taken in whole once (and again whenever the device lost part of it),
         // then only the usual window.
-        const plan = buildScannerPlan(got, iso(d), marketOk, whole, reprice, impTfTest(impTfs()));
+        const plan = buildScannerPlan(got, iso(d), marketOk, whole, reprice, impTfTest(impTfs()), impTypeTest(impTypes()));
         if (rbNow && !skipRb) state.ui.rbReadAt = rbVer;
         state.ui.sigPriceVer = appVersion();
         let n = plan.fresh.length + plan.upgrades.length + plan.staleIds.size;
@@ -20550,6 +20574,13 @@
               ${IMP_TFS.map(t => `<button type="button" data-tf="${t}" class="px-3 py-1.5 rounded border border-terminal-border text-xs font-mono">${t}</button>`).join("")}
             </div>
           </div>
+          <div class="mt-3">
+            <label class="text-slate-400 block mb-1">Alert type <span class="text-slate-500">(only these are loaded: faster)</span></label>
+            <div id="scanType" class="flex flex-wrap gap-2">
+              <button type="button" data-ty="" class="px-3 py-1.5 rounded border border-terminal-border text-xs font-mono">All</button>
+              ${IMP_TYPES.map(t => `<button type="button" data-ty="${t}" class="px-3 py-1.5 rounded border border-terminal-border text-xs font-mono">${IMP_TYPE_LABEL[t]}</button>`).join("")}
+            </div>
+          </div>
           <p id="scanStatus" class="text-slate-400 text-[11px] mt-3">Fetching...</p>
           <div id="scanOut" class="text-[11px] text-slate-400 mt-1"></div>
         `;
@@ -20578,6 +20609,14 @@
         });
         paintTf();
         const tfOkNow = () => impTfTest(picked);
+        let pickedTy = impTypes();
+        const tyBox = body.querySelector('#scanType');
+        const paintTy = () => tyBox.querySelectorAll('button').forEach(b => {
+          const on = b.dataset.ty ? pickedTy.indexOf(b.dataset.ty) !== -1 : !pickedTy.length;
+          b.className = "px-3 py-1.5 rounded border text-xs font-mono " + (on ? "border-amber-500 bg-amber-500/20 text-amber-300 font-bold" : "border-terminal-border text-slate-400");
+          b.setAttribute('aria-pressed', on ? "true" : "false");
+        });
+        paintTy();
         const marketOk = r => {
           const isNse = /^NSE$/i.test(r.market);
           return mkt.value === "all" || (mkt.value === "nse" ? isNse : !isNse);
@@ -20589,18 +20628,21 @@
           status.className = "text-slate-400 text-[11px] mt-3"; status.innerText = "Fetching..."; out.innerHTML = "";
           try {
             const wantCrypto = mkt.value !== "nse", wantNse = mkt.value !== "crypto";
-            const jobs = [["fin", fetchText("finalized")], ["pen", fetchText("pending")],
-              // Fib and trendline files are newer; if one is missing the zone alerts still load.
-              ["ft", fetchText("fibtl").catch(() => "")], ["ftr", fetchText("fibtlRes").catch(() => "{}")], ["flv", fetchText("fibLv").catch(() => "{}")],
-              ["zr4h", fetchText("zr4h").catch(() => "")], ["zrHtf", fetchText("zrHtf").catch(() => "")],
-              ["zrHtfRes", fetchText("zrHtfRes").catch(() => "{}")], ["zrMeta", fetchText("zrMeta").catch(() => "")],
-              ["ftrRec", fetchText("ftrRec").catch(() => "")], ["ftrRes", fetchText("ftrRes").catch(() => "{}")], ["ftrMeta", fetchText("ftrMeta").catch(() => "")]];
+            // Only the files the alert type pick needs (the small meta files always).
+            const need = impTypeFiles(pickedTy);
+            const jobs = [["zrMeta", fetchText("zrMeta").catch(() => "")], ["ftrMeta", fetchText("ftrMeta").catch(() => "")]];
+            if (need.zone) jobs.push(["fin", fetchText("finalized")], ["pen", fetchText("pending")],
+              ["zr4h", fetchText("zr4h").catch(() => "")], ["zrHtf", fetchText("zrHtf").catch(() => "")], ["zrHtfRes", fetchText("zrHtfRes").catch(() => "{}")]);
+            // Fib and trendline files are newer; if one is missing the zone alerts still load.
+            if (need.live) jobs.push(["ft", fetchText("fibtl").catch(() => "")], ["ftr", fetchText("fibtlRes").catch(() => "{}")]);
+            if (need.fib) jobs.push(["flv", fetchText("fibLv").catch(() => "{}")]);
+            if (need.ft) jobs.push(["ftrRec", fetchText("ftrRec").catch(() => "")], ["ftrRes", fetchText("ftrRes").catch(() => "{}")]);
             // The 2025 history (large) only when the range reaches before the base rebuild.
             const cut0 = cutoffOf();
-            if (wantCrypto && (cut0 === null || cut0 < RB25_BEFORE)) jobs.push(["ftr25Rec", fetchText("ftr25Rec").catch(() => "")], ["ftr25Res", fetchText("ftr25Res").catch(() => "{}")]);
-            if (wantCrypto && (cut0 === null || cut0 < RB23_BEFORE)) jobs.push(["ftr23Rec", fetchText("ftr23Rec").catch(() => "")], ["ftr23Res", fetchText("ftr23Res").catch(() => "{}")]);
-            if (wantCrypto) jobs.push(["c4", fetchText("cryptoLive4h")]);
-            if (wantNse) jobs.push(["n4", fetchText("nseLive4h")]);
+            if (need.ft && wantCrypto && (cut0 === null || cut0 < RB25_BEFORE)) jobs.push(["ftr25Rec", fetchText("ftr25Rec").catch(() => "")], ["ftr25Res", fetchText("ftr25Res").catch(() => "{}")]);
+            if (need.ft && wantCrypto && (cut0 === null || cut0 < RB23_BEFORE)) jobs.push(["ftr23Rec", fetchText("ftr23Rec").catch(() => "")], ["ftr23Res", fetchText("ftr23Res").catch(() => "{}")]);
+            if (need.zone && wantCrypto) jobs.push(["c4", fetchText("cryptoLive4h")]);
+            if (need.zone && wantNse) jobs.push(["n4", fetchText("nseLive4h")]);
             const got = {}; const texts = await Promise.all(jobs.map(j => j[1]));
             jobs.forEach((j, i) => { got[j[0]] = texts[i]; });
             if (my !== runId) return;
@@ -20608,19 +20650,19 @@
             // The rebuilt history comes in whole whatever the range, if this device lacks it.
             const mks = mkt.value === "all" ? ["crypto", "nse"] : [mkt.value];
             // rbMissing reads the saved pick, so the dialog's pick is set first (kept for good only on Import).
-            const savedTf = state.ui.sigImpTf; state.ui.sigImpTf = picked;
+            const savedTf = state.ui.sigImpTf, savedTy = state.ui.sigImpType; state.ui.sigImpTf = picked; state.ui.sigImpType = pickedTy;
             let rbNow, whole;
-            try { rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)); whole = !!rbNow && rbMissing(rbNow, mks); } finally { state.ui.sigImpTf = savedTf; }
-            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole, false, tfOkNow());
+            try { rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)); whole = !!rbNow && rbMissing(rbNow, mks); } finally { state.ui.sigImpTf = savedTf; state.ui.sigImpType = savedTy; }
+            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole, false, tfOkNow(), impTypeTest(pickedTy));
             const incoming = built.incoming, fresh = built.fresh, upgrades = built.upgrades;
-            plan = Object.assign(built, { whole, mks, tfs: picked.slice() });
+            plan = Object.assign(built, { whole, mks, tfs: picked.slice(), types: pickedTy.slice() });
             const legacy = (state.signals || []).filter(g => !g.key && g.tradeId).length;
 
             const filled = incoming.filter(r => r.filled === true && typeof r.resultR === "number");
             const latest = incoming.map(r => r.date + " " + (r.time || "")).sort().pop();
             const graded = incoming.filter(r => r.filled === true || r.filled === false).map(r => r.date + " " + (r.time || "")).sort().pop();
             const earliest = incoming.map(r => r.date).filter(Boolean).sort()[0];
-            status.innerText = `${incoming.length} alerts${whole ? ", with the scanner's rebuilt history" : " in range"} · ${picked.length ? picked.join(" + ") : "all timeframes"} · earliest ${earliest || "—"} · latest ${latest || "—"} · latest graded by the scanner ${graded || "none"}`
+            status.innerText = `${incoming.length} alerts${whole ? ", with the scanner's rebuilt history" : " in range"} · ${pickedTy.length ? pickedTy.map(t => IMP_TYPE_LABEL[t]).join(" + ") : "all types"} · ${picked.length ? picked.join(" + ") : "all timeframes"} · earliest ${earliest || "—"} · latest ${latest || "—"} · latest graded by the scanner ${graded || "none"}`
               + (filled.length ? ` · ${Math.round(filled.filter(r => r.resultR > 0).length / filled.length * 100)}% of ${filled.length} resolved won` : "");
             const ftN = incoming.filter(r => r.kind).length;
             // Be plain when the range asks for more than the scanner has stored.
@@ -20632,7 +20674,7 @@
             out.innerHTML = "";
             out.appendChild(Object.assign(document.createElement("div"), { innerText: msgOut }));
             out.insertAdjacentHTML("beforeend", thin);
-            const pickChanged = impTfKey(picked) !== impTfKey() || back.value !== (IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1");
+            const pickChanged = impTfKey(picked) !== impTfKey() || impTypeKey(pickedTy) !== impTypeKey() || back.value !== (IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1");
             setBtn(fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : pickChanged ? "Save choice" : "Import", !!(fresh.length || upgrades.length) || pickChanged);
           } catch (err) {
             if (my !== runId) return;
@@ -20649,12 +20691,20 @@
           else { picked = picked.indexOf(t) !== -1 ? picked.filter(x => x !== t) : IMP_TFS.filter(x => x === t || picked.indexOf(x) !== -1); if (picked.length >= IMP_TFS.length) picked = []; }
           paintTf(); refresh();
         });
+        tyBox.addEventListener('click', e => {
+          const b = e.target.closest('button[data-ty]'); if (!b) return;
+          const t = b.dataset.ty;
+          if (!t) pickedTy = [];
+          else { pickedTy = pickedTy.indexOf(t) !== -1 ? pickedTy.filter(x => x !== t) : IMP_TYPES.filter(x => x === t || pickedTy.indexOf(x) !== -1); if (pickedTy.length >= IMP_TYPES.length) pickedTy = []; }
+          paintTy(); refresh();
+        });
         refresh();
       }, () => {
         const n = plan.fresh.length + plan.upgrades.length;
         // The pick stays: the next dialog and the quiet refresh use it. Set before the rebuilt history is noted as held.
         const bk = document.getElementById('scanBack'); if (bk) state.ui.sigImpBack = bk.value;
         state.ui.sigImpTf = plan.tfs || [];
+        state.ui.sigImpType = plan.types || [];
         if (!n) { save(); toast("Choice saved. Nothing new to import"); return true; }
         applyScannerPlan(plan);
         state.ui.sigAutoAt = Date.now();
@@ -23197,6 +23247,7 @@
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
       { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
+      { v: '2026-12-15.314', pr: 224, title: 'Load scanner alerts: pick the alert type', pts: ['Signals > Load scanner alerts: new Alert type row (All · Zones · Fib · Trendline, several can be on). Only the picked types are loaded, and files only other types need are skipped, so it is faster', 'The pick is remembered and the 10-minute refresh uses it too, like Timeframe. Alerts of other types already on this device stay'] },
       { v: '2026-12-15.313', pr: 223, title: 'A removal left on one device: send it to the bot', pts: ['Settings → Auto trade and Signals → Auto trade: a strategy removed (or added back) on this device only, from before v.310 or a save that failed, now says so: "removed on this device only: the live bot still trades it"', 'Remove from the bot sends just that change (one confirm); Keep it on drops it from this device. Its card no longer shows a misleading Add back', 'Same for an added strategy (from a saved slot) taken out on this device only'] },
       { v: '2026-12-15.312', pr: 222, title: 'Best settings: Use shows the same numbers', pts: ['The best mix\'s numbers are over all dates, and the card now says so next to them, with the dates and what the mix makes in your Period', 'Use these settings also sets Period to All, so Signals shows the same Total R, trades and win rate as the card (before, a 12 Months Period showed only part of them)'] },
       { v: '2026-12-15.311', pr: 221, title: 'Hide a book', pts: ['Settings > Books & rules > Trading Books: Hide / Show on each book. A hidden book keeps its trades and balance but leaves every tab: the book bar, All accounts totals, Dashboard, Analysis, Calculator, goals', 'Delta is hidden for now: Signals has no Delta coin chip or Delta trades, and the Demo account plays on CoinDCX', 'Show brings it all back; the live bot is not touched'] },

@@ -2924,6 +2924,37 @@ async function sigRedesignRun(seed) {
     check(await syms() === 'RB4HUSD,RBFIBUSD,RBOLDUSD' && kept[0] === '["4H","1D"]' && kept[1] === '2025', 'Import takes 1D + 4H and keeps the pick: ' + await syms() + ' ' + kept);
     await page.evaluate(() => { state.ui.sigImpTf = []; state.ui.sigImpBack = '1'; save(); });
 
+    // lakky, 2026-12-15: pick the alert types to load ("like of trendline or fib"). A live zone alert and a
+    // rebuilt trendline join; a type left out is not taken and its own files are not read, alerts held stay.
+    files['crypto_alert_records.jsonl'] = JSON.stringify({ delivered_at_utc: isoAt(Date.now() - 24 * H), symbol: 'ZNUSD', timeframe: '4h', side: 'long',
+      alert_price: 101, stop_price: 99, zone_bottom: 99.5, zone_top: 100.5, score: 7 });
+    files['fibtl_rebuild_records.jsonl'] += '\n' + JSON.stringify({ market: 'crypto', symbol: 'RBTLUSD', tf: '1d', price: 101, kind: 'trendline', plan: { side: 'long', entry: 100, sl: 99 },
+      id: 'tl|RBTLUSD@1|rb', key: 'tl|RBTLUSD', sent_ts: sent, rebuild: true });
+    files['fibtl_rebuild_meta.json'] = JSON.stringify({ cutoff: isoAt(cutoff), built_at: isoAt(cutoff + 180e3) });
+    const tySyms = () => page.evaluate(() => (state.signals || []).filter(g => /^(RBFIB|RBTL|ZN)USD$/.test(g.symbol)).map(g => g.symbol).sort().join(','));
+    const hz = () => (hits['crypto_alert_records.jsonl'] || 0) + (hits['daily_backtest_finalized_records.jsonl'] || 0), hr = () => hits['fibtl_rebuild_records.jsonl'] || 0;
+    let hz0 = hz(), hr0 = hr();
+    await page.evaluate(() => { state.signals = []; state.ui.sigImpType = ['fib']; save(); return autoRefreshAlerts(true); });
+    check(await tySyms() === 'RBFIBUSD' && hz() === hz0 && hr() > hr0, 'with Fib picked the quiet refresh takes only fib alerts and skips the zone files: ' + await tySyms() + ' ' + JSON.stringify(hits));
+    hz0 = hz(); hr0 = hr();
+    await page.evaluate(() => { state.ui.sigImpType = ['zone']; return autoRefreshAlerts(true); });
+    check(await tySyms() === 'RBFIBUSD,ZNUSD' && hz() > hz0 && hr() === hr0, 'Zones picked: the zone alert comes in, the fib alerts held stay, the fib/trendline rebuild is not read: ' + await tySyms() + ' ' + JSON.stringify(hits));
+    await page.evaluate(() => { state.signals = []; state.ui.sigImpType = ['trendline']; save(); openScannerImport(); });
+    await page.waitForFunction(() => /alerts/.test((document.getElementById('scanStatus') || {}).innerText || '') && !/Fetching/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
+    const tyDlg = await page.evaluate(() => [[...document.querySelectorAll('#scanType button')].map(b => b.innerText).join(','),
+      [...document.querySelectorAll('#scanType button[aria-pressed="true"]')].map(b => b.dataset.ty).join(','), document.getElementById('scanStatus').innerText]);
+    check(tyDlg[0] === 'All,Zones,Fib,Trendline' && tyDlg[1] === 'trendline' && /^1 alerts.* · Trendline · all timeframes/.test(tyDlg[2]), 'dialog remembers Trendline: ' + JSON.stringify(tyDlg));
+    await page.click('#scanType button[data-ty="fib"]');
+    await page.waitForFunction(() => /Fib \+ Trendline/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
+    await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
+    const tyKept = await page.evaluate(() => JSON.stringify(state.ui.sigImpType));
+    check(await tySyms() === 'RBFIBUSD,RBTLUSD' && tyKept === '["fib","trendline"]', 'Import takes Fib + Trendline, no zone, and keeps the pick: ' + await tySyms() + ' ' + tyKept);
+    await page.evaluate(() => { state.signals = []; state.ui.sigImpType = []; save(); openScannerImport(); });
+    await page.waitForFunction(() => /all types/.test((document.getElementById('scanStatus') || {}).innerText || ''), null, { timeout: 8000 });
+    await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
+    check(await tySyms() === 'RBFIBUSD,RBTLUSD,ZNUSD', 'All types takes every one: ' + await tySyms());
+    await page.evaluate(() => { state.ui.sigImpType = []; save(); });
+
     // The 2025 history (own files): read only when the range reaches before 1 Jun 2026, and not by the quiet refresh.
     const ts25 = Math.floor(Date.parse('2025-03-10T10:00:00+05:30') / 1000);
     files['fibtl_rebuild_2025_records.jsonl'] = JSON.stringify({ market: 'crypto', symbol: 'RB25USD', tf: '1d', price: 101, kind: 'fib', plan: { side: 'long', entry: 100, sl: 99 },
