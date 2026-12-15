@@ -10671,7 +10671,7 @@ async function hideBookRun(seed) {
   const look = () => page.evaluate(() => {
     state.signals = [{ id: 'hs1', date: '2026-12-01', time: '11:55', symbol: 'BTCUSD', side: 'long', entry: 100, stop: 99, timeframe: '1D', channel: 'CRYPTO 1D', market: 'crypto', kind: 'zone' }];
     state.ui.account = 'all'; switchTab('dashboard'); renderAll();
-    const bar = document.getElementById('accountsBar').innerText;
+    const bar = document.getElementById('accountsBar').textContent;
     const n = scoped().length, bal = viewBooks().map(a => a.id).join(',');
     switchTab('analysis'); renderAll();
     const an = document.getElementById('anBrokerBar').innerText;
