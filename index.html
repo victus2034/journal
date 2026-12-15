@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.309">
+  <meta name="app-version" content="2026-12-15.310">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18422,11 +18422,12 @@
       if (botRemAsk !== id) { botRemAsk = id; renderSignalsTable(); setTimeout(() => { if (botRemAsk === id) { botRemAsk = ""; renderSignalsTable(); } }, 4000); return; }
       botRemAsk = "";
       const o = botOpt(), i = o.off.indexOf(id); if (i !== -1) { o.off.splice(i, 1); state.ui.botBt = o; }
-      if (BOT_ON_KEY[id]) botDraftPut(BOT_ON_KEY[id], false);
-      else botDraftPut("custom", botStratList().filter(x => x.id !== id));
-      renderSignalsTable(); toast("Removed: Save in Settings → Auto trade to send it to the bot");
+      // v.310: a removal goes to the bot file at once (botStratOnOff / botCustomOff), not only into this device's draft
+      const p = BOT_ON_KEY[id] ? botStratOnOff(BOT_ON_KEY[id], false) : botCustomOff(id);
+      renderSignalsTable();
+      return p.then(() => renderSignalsTable());
     }
-    function botStratBack(id) { if (BOT_ON_KEY[id]) { botDraftPut(BOT_ON_KEY[id], true); renderSignalsTable(); toast("Added back: Save in Settings → Auto trade to send it to the bot"); } }
+    function botStratBack(id) { if (!BOT_ON_KEY[id]) return; const p = botStratOnOff(BOT_ON_KEY[id], true); renderSignalsTable(); return p.then(() => renderSignalsTable()); }
     // The add bar under the setups: every saved slot of both tabs, and the removed built-ins to bring back.
     function botAddHtml(S) {
       const gone = S.filter(s => s.gone && !s.custom), slots = [];
@@ -22119,12 +22120,63 @@
     }
     let botSetRemAsk = "";
     function botSetCustomRemove(id) {
-      if (botSetRemAsk !== id) { botSetRemAsk = id; renderBotSettings(); setTimeout(() => { if (botSetRemAsk === id) { botSetRemAsk = ""; renderBotSettings(); } }, 4000); return; }
+      // one the bot has (in the saved file) asks with a confirm instead; one only in this draft asks with a second tap
+      const saved = botStratList(botWanted(false).cfg).some(x => x.id === id);
+      if (!saved && botSetRemAsk !== id) { botSetRemAsk = id; renderBotSettings(); setTimeout(() => { if (botSetRemAsk === id) { botSetRemAsk = ""; renderBotSettings(); } }, 4000); return; }
       botSetRemAsk = "";
-      botDraftPut("custom", botStratList(botWanted(true).cfg).filter(x => x.id !== id));
-      toast("Removed: Save to bot to send it");
+      return botCustomOff(id);
     }
     function botSetFlip(k) { botDraftPut(k, !botWanted(true).cfg[k]); }
+    /* ---- Remove / Add back go to the bot at once (v.310; lakky, 2026-12-15: "it still shows strategies which i already
+       removed ... it still show up every time"). They used to be a change in this device's draft only: the live bot kept
+       trading the strategy until Save to bot, other devices never saw it, and the draft was thrown away by any later save
+       of bot_settings.json (another device, a direct edit, e.g. 14 Dec 21:45) or by a Save that failed. Now one confirm
+       writes just that change on top of what is saved; the rest of the draft stays a draft. No sync, or the write fails:
+       it stays in the draft (Not saved yet) and says so. ---- */
+    function botStratLabel(k) { const s = BOT_STRATS.find(x => x.on === k); return s ? s.label : k; }
+    // The draft without key k, or with k as v when that still differs from what is saved. Re-stamped, so the file just
+    // written (a newer time) does not count as "saved on another device" and replace the rest of the draft.
+    function botDraftKeep(k, v) {
+      const d = Object.assign({}, botDraftSet());
+      if (v === undefined || JSON.stringify(v) === JSON.stringify(botWanted(false).cfg[k])) delete d[k]; else d[k] = v;
+      if (Object.keys(d).length) botDraftSave(d); else delete state.ui.botDraft;
+      botSetMemo = null; save();
+    }
+    // Write key k = v to the bot file now (after a confirm). true = saved (or nothing to save).
+    async function botStratWrite(k, v, ask, done, here) {
+      if (!syncReady()) { botDraftPut(k, v); toast(here + ": connect GitHub sync (Settings → Connections) to send it to the bot"); return false; }
+      const saved = botWanted(false), set = Object.assign({}, saved.set);
+      set[k] = v;
+      if (JSON.stringify(v) === JSON.stringify(botOwnCfg()[k])) delete set[k];
+      if (JSON.stringify(set) === JSON.stringify(saved.set)) return true;
+      if (!confirm(ask)) return false;
+      const ok = await botSetWrite(set, done);
+      if (!ok) { botDraftPut(k, v); return false; }
+      return true;
+    }
+    // A built-in strategy off (Remove) or on (Add back): breaks / fib / trend.
+    async function botStratOnOff(k, on) {
+      const lab = botStratLabel(k);
+      const ask = on ? "Add " + lab + " back to the LIVE bot (real money)?\n\nIt takes new " + lab + " trades from its next tick (about 2 minutes), with the settings on its card."
+        : "Remove " + lab + " from the LIVE bot (real money)?\n\nIt takes no new " + lab + " trades from its next tick (about 2 minutes). Open trades keep their own stops and exits. Add back brings it back.";
+      const ok = await botStratWrite(k, on, ask, on ? lab + " added back: the bot takes its trades from its next tick" : lab + " removed: the bot takes no new ones from its next tick", on ? "Added back here only" : "Removed here only");
+      if (ok) botDraftKeep(k);
+      renderBotSettings();
+      return ok;
+    }
+    function botSetStratFlip(k) { return botStratOnOff(k, !botWanted(true).cfg[k]); }
+    // An added strategy (from a saved slot) out: from the bot file when it is there, and from the draft.
+    async function botCustomOff(id) {
+      const savedL = botStratList(botWanted(false).cfg), x = savedL.concat(botStratList(botWanted(true).cfg)).find(y => y.id === id);
+      const draftL = "custom" in botDraftSet() ? botStratList(botWanted(true).cfg).filter(y => y.id !== id) : undefined;
+      if (!savedL.some(y => y.id === id)) { botDraftPut("custom", botStratList(botWanted(true).cfg).filter(y => y.id !== id)); toast("Removed"); return true; }
+      const lab = x && x.name ? x.name : "this strategy";
+      const ok = await botStratWrite("custom", savedL.filter(y => y.id !== id), "Remove " + lab + " from the LIVE bot (real money)?\n\nIt takes no new " + lab + " trades from its next tick (about 2 minutes). Open trades keep their own stops and exits.",
+        lab + " removed: the bot takes no new ones from its next tick", "Removed here only");
+      if (ok) botDraftKeep("custom", draftL);
+      renderBotSettings();
+      return ok;
+    }
     function botSetPick(k, v) { botDraftPut(k, v); }
     function botSetLevel(lv, on) { const cur = botWanted(true).cfg.fibLevels || []; botDraftPut("fibLevels", FIB_LEVEL_KEYS.filter(x => x === lv ? on : cur.indexOf(x) !== -1)); }
     function botSetOwn(k) { botDraftPut(k, null); }
@@ -22148,22 +22200,24 @@
       const before = botWanted(false), after = botWanted(true), lines = botChanges(before.cfg, after.cfg);
       if (!lines.length) { botSetDiscard(); return; }
       if (!confirm("Send these to the LIVE bot (real money)?\n\n" + lines.join("\n") + "\n\nNew trades use them from the bot's next tick (about 2 minutes). Open trades keep their own stops and exits.")) return;
-      await botSetWrite(after.set, "Saved. The bot uses them from its next tick (about 2 minutes)");
+      // a Save that failed keeps the draft (it used to be thrown away, so a removal came back)
+      if (!(await botSetWrite(after.set, "Saved. The bot uses them from its next tick (about 2 minutes)"))) return;
       delete state.ui.botDraft; botSetMemo = null; save(); renderBotSettings();
     }
     async function botSetWrite(set, done) {
       const btns = document.querySelectorAll('#botSetCard button'); btns.forEach(b => { b.disabled = true; });
       const was = botWanted(false).cfg, next = Object.assign({}, botOwnCfg(), set), keys = BOT_SET_KEYS.filter(k => JSON.stringify(was[k]) !== JSON.stringify(next[k]));
-      try { await botSetPut(set, keys); toast(done); setTimeout(() => botOrdersKick(true), 150e3); }
+      let ok = false;
+      try { await botSetPut(set, keys); ok = true; toast(done); setTimeout(() => botOrdersKick(true), 150e3); }
       catch (e) { toast("Not saved: " + e.message); if (state.ui.botSaved) state.ui.botSaved.err = cText(e.message, 160); }
       finally { renderBotSettings(); }
+      return ok;
     }
     async function botSetDefaults() {
       if (!syncReady()) { toast("Connect GitHub sync first (Settings → Connections)"); return; }
       const now = botWanted(false), keep = now.set.killFrom ? { killFrom: now.set.killFrom } : {}, lines = botChanges(now.cfg, Object.assign({}, botOwnCfg(), keep));
       if (!confirm("Put the LIVE bot back on its own settings (its config and GitHub variables)?" + (lines.length ? "\n\n" + lines.join("\n") : "") + (keep.killFrom ? "\n\nThe kill switch restart is kept." : ""))) return;
-      delete state.ui.botDraft; botSetMemo = null;
-      await botSetWrite(keep, "Back to the bot's own settings from its next tick");
+      if (await botSetWrite(keep, "Back to the bot's own settings from its next tick")) { delete state.ui.botDraft; botSetMemo = null; save(); renderBotSettings(); }
     }
     async function botKillRestart() {
       if (!syncReady()) { toast("Connect GitHub sync first (Settings → Connections)"); return; }
@@ -22317,7 +22371,7 @@
         const typ = botMedian(x.stops.slice(-20)) || typAll, sz = botSize(w.cfg, typ, r);
         h += '<div class="bot-setup' + (on ? '' : ' off') + '" data-botstrat="' + s.k + '" data-botgroup="' + s.k + '">'
           + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(s.label) + '</div><div class="text-[10.5px] text-slate-500">' + esc(setup.what || '') + '</div></div>'
-          + '<div data-botrow="' + s.on + '"' + (s.on in draft ? ' class="bot-draft"' : '') + '><button type="button" class="bot-tog" data-botfield="' + s.on + '" onclick="botSetFlip(\'' + s.on + '\')">Remove</button></div></div>'
+          + '<div data-botrow="' + s.on + '"' + (s.on in draft ? ' class="bot-draft"' : '') + '><button type="button" class="bot-tog" data-botfield="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Remove</button></div></div>'
           + '<div class="bs-nums" data-botres="' + s.k + '">'
           + '<div><b class="mono-num">' + x.n + (x.open ? ' <span class="text-[10px] text-amber-300">+' + x.open + ' open</span>' : '') + '</b><i>closed</i></div>'
           + '<div><b class="mono-num">' + (x.n ? x.w + 'W ' + x.l + 'L' : '—') + '</b><i>wins</i></div>'
@@ -22331,7 +22385,7 @@
       });
       h += botSetCustomHtml(w.cfg, stats) + '</div>';
       const goneB = BOT_STRATS.filter(s => !w.cfg[s.on]);
-      h += '<div id="botSetAddBar" class="flex flex-wrap items-center gap-2">' + goneB.map(s => '<button type="button" class="bot-tog" data-botsetback="' + s.on + '" onclick="botSetFlip(\'' + s.on + '\')">Add back ' + esc(s.label) + '</button>').join('')
+      h += '<div id="botSetAddBar" class="flex flex-wrap items-center gap-2">' + goneB.map(s => '<button type="button" class="bot-tog" data-botsetback="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Add back ' + esc(s.label) + '</button>').join('')
         + '<span class="text-[10.5px] text-slate-500">Add a strategy from a saved slot: Signals → Auto trade → + Add strategy.</span></div>';
       // 4. The account: default risk, leverage, smallest order, open cap, kill switch
       const acc = BOT_FIELDS.find(x => x.k === "money");
@@ -23050,6 +23104,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.310', pr: 0, title: 'Remove a strategy: it stays removed', pts: ['Remove and Add back on a strategy (Settings → Auto trade, and Signals → Auto trade) now go to the live bot at once, after one OK: it takes no new trades of a removed strategy from its next tick, and every device shows it removed', 'Before, Remove only changed this device until Save to bot; a later save of the bot settings (another device, or the 14 Dec settings change) threw it away, so removed strategies came back and the bot kept trading them', 'A Save to bot that fails now keeps your changes instead of dropping them'] },
       { v: '2026-12-15.309', pr: 219, title: 'Backtest: months up and down', pts: ['Signals > Backtest report: new Months up and down. How many months of the Period made money and how many lost, the longest run of up months and of down months, and the run now', 'Every month as a small tag (e.g. Mar \'25 +4.2R), green up, red down; all filters count', 'Same block in Auto trade (above Month by month) and in the Best settings report'] },
       { v: '2026-12-15.308', pr: 218, title: 'One Month pick on Analysis and Signals', pts: ['Analysis > Which trades > Period: the row of 6 month chips is now one Month dropdown with every month that has trades, newest first ("Dec \'26", "Jul \'26", "Mar \'25"). This month runs from the 1st to today.', 'Signals > Which alerts > Period has the same Month dropdown, back to the first alert loaded (Apr 2023), and it works with every other filter. The Auto trade tab has it too.'] },
       { v: '2026-12-14.307', pr: 217, title: 'Journal tidy: right numbers, fewer repeats', pts: ['Fixed: the Signals alert log shows My P&L in your view currency (a ₹404 CoinDCX win showed as $404); live bot trades are judged by the bot\'s own stop, not flagged Oversized or Loss over risk limit for the book\'s 1%; AI review shows the trade\'s real date.', 'Cut: Signals > Goal planner (the Auto trade Account manager has the same goal), the Nifty options calculator (no Indian trades yet), and the Market row when there is nothing Indian.', 'Week & grade grades only your own trades and hides when there are none; the Confidence column shows once a trade is rated.'] },

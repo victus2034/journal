@@ -9976,7 +9976,7 @@ async function botSettingsRun(seed) {
       ord('HYPE', { status: 'skipped', kind: 'fib', level: 'L2', symbol: 'HYPEUSD', sent_ts: NOW - 3600, placed_ts: undefined, reason: 'BTC not flat at the alert (+4.09% since 05:30 IST)' }),
       ord('BNB', { status: 'closed', setup: 'trend', qty: 0.1, entry: 600, sl: 636, leverage: 12, risk: 1, stop_pct: 6, fill_ts: NOW - 70000, exit_ts: NOW - 60000, exchange_id: 'x3', r: -1.009, pnl: -1.009 })
     ]) }, report));
-  let file = null, sha = 0, puts = [], gets = 0, conflictOnce = false;
+  let file = null, sha = 0, puts = [], gets = 0, conflictOnce = false, putFail = false;
   let botRun = { created_at: new Date(Date.now() - 600e3).toISOString(), updated_at: new Date(Date.now() - 60e3).toISOString(), status: 'in_progress', conclusion: null, html_url: 'https://github.com/victus/sync/actions/runs/1' };
   const seeded = JSON.parse(JSON.stringify(seed));
   seeded.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
@@ -9993,6 +9993,7 @@ async function botSettingsRun(seed) {
     if (/\/repos\/victus\/sync\/contents\/bot_settings\.json$/.test(u) && req.method() === 'PUT') {
       const b = JSON.parse(req.postData());
       if (conflictOnce) { conflictOnce = false; return route.fulfill({ status: 409, headers: h, body: '{"message":"sha does not match"}' }); }
+      if (putFail) return route.fulfill({ status: 500, headers: h, body: '{"message":"server error"}' });
       if ((file ? 'sha' + sha : undefined) !== b.sha || b.branch !== 'main') return route.fulfill({ status: 422, headers: h, body: '{"message":"wrong sha"}' });
       file = Buffer.from(b.content, 'base64').toString('utf8'); sha++; puts.push(JSON.parse(file));
       return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ content: { sha: 'sha' + sha } }) });
@@ -10079,7 +10080,8 @@ async function botSettingsRun(seed) {
     check(await page.evaluate(() => botCfg().maxOpen) === 5, 'open trades On = 5');
     await page.click('#botSetCard [data-botoff="maxOpen"]');
     check(await page.evaluate(() => botCfg().maxOpen) === 0, 'open trades Off = 0');
-    await page.click('#botSetCard [data-botfield="breaks"]');
+    // TL breaks off as a draft (no sync then, or a Save that failed): Remove itself writes the file at once, see 6c (v.310)
+    await page.evaluate(() => botDraftPut('breaks', false));
     await page.click('#botSetCard [data-botlv="L3"]');
     await setNum('fibRisk', 3);
     ch = await txt('#botSetChanges');
@@ -10174,6 +10176,52 @@ async function botSettingsRun(seed) {
     check(keep === 3, 'a draft made after that save stays: ' + keep);
     const oldNoAt = await page.evaluate(async () => { state.ui.botDraft = sanitizeState(Object.assign(JSON.parse(JSON.stringify(state)), { ui: Object.assign({}, state.ui, { botDraft: { settings: { fib: true } } }) })).ui.botDraft; await botSetKick(true); return !state.ui.botDraft; });
     check(oldNoAt, 'a draft from an older build (no time) gives way to the saved file');
+    // 6c. Remove / Add back go to the bot file at once (v.310; lakky, 15 Dec: "it still shows strategies which i already
+    // removed ... every time"). One confirm; only that change is written, on top of the saved file; the rest of the draft
+    // stays; a reload, a new read of the file and another device all keep it; a write that fails keeps it as a draft.
+    await page.evaluate(() => { openSettings('bot'); botDraftPut('risk', 3); });
+    const n0 = puts.length;
+    answer = false; dialogs = [];
+    await page.click('#botSetCard [data-botfield="trend"]');
+    await page.waitForTimeout(300);
+    check(dialogs.length === 1 && /^Remove TL with BTC trend from the LIVE bot \(real money\)\?/.test(dialogs[0]) && puts.length === n0 && !!(await page.$('#botStrats [data-botstrat="trend"]')), 'Remove asks first, Cancel keeps it: ' + dialogs.join(' / '));
+    answer = true; dialogs = [];
+    await page.click('#botSetCard [data-botfield="trend"]');
+    await putsNow(n0 + 1);
+    const rm = puts[n0] || { settings: {} };
+    check(puts.length === n0 + 1 && rm.settings.trend === false && rm.settings.fib === false && (rm.settings.custom || []).map(x => x.id).join() === 'cother1' && !('risk' in rm.settings), 'Remove writes just that, on top of the saved file: ' + JSON.stringify(rm.settings).slice(0, 200));
+    const after = async () => page.evaluate(() => [botDraftSet().risk, 'trend' in botDraftSet(), !!document.querySelector('#botStrats [data-botstrat="trend"]'), !!document.querySelector('#botSetAddBar [data-botsetback="trend"]'), botCfg().trend].join(' '));
+    check(await after() === '3 false false true false', 'removed: card gone, Add back shows, the rest of the draft stays: ' + await after());
+    await page.evaluate(() => botSetKick(true));
+    check(await after() === '3 false false true false', 'a new read of the file keeps both the removal and the draft: ' + await after());
+    await page.reload({ waitUntil: 'load' });
+    await page.evaluate(() => openSettings('bot'));
+    await page.waitForFunction(() => state.ui.botSaved && state.ui.botSaved.read && document.querySelector('#botStrats'), null, { timeout: 10000 });
+    check(await after() === '3 false false true false', 'a reload keeps it: ' + await after());
+    const other = await page.evaluate(async () => { delete state.ui.botDraft; delete state.ui.botSaved; botSetMemo = null; await botSetKick(true); renderBotSettings(); return [botCfg().trend, !!document.querySelector('#botStrats [data-botstrat="trend"]')].join(' '); });
+    check(other === 'false false', 'another device (no draft, reads the file) has it removed too: ' + other);
+    // an added strategy the bot has: Remove = one confirm, the file loses it
+    dialogs = [];
+    await page.click('#botStrats [data-botsetrem="cother1"]');
+    await putsNow(n0 + 2);
+    const rm2 = puts[n0 + 1] || { settings: {} };
+    check(dialogs.length === 1 && /^Remove Trendline slot 2 from the LIVE bot/.test(dialogs[0]) && !(rm2.settings.custom || []).length && rm2.settings.trend === false && !(await page.$('#botStrats [data-botcustom="cother1"]')), 'an added strategy is removed from the file: ' + JSON.stringify(rm2.settings));
+    // the write fails: Add back stays in the draft, Not saved yet; Save failing keeps the draft too
+    putFail = true; dialogs = [];
+    await page.click('#botSetAddBar [data-botsetback="trend"]');
+    await page.waitForTimeout(500);
+    const failed = await page.evaluate(() => [botDraftSet().trend, !!document.querySelector('#botStrats [data-botstrat="trend"]'), /Not saved yet/.test(document.querySelector('#botSetCard').innerText)].join(' '));
+    check(puts.length === n0 + 2 && /^Add TL with BTC trend back to the LIVE bot/.test(dialogs[0] || '') && failed === 'true true true', 'a failed write keeps Add back as a draft: ' + failed);
+    await page.evaluate(() => botDraftPut('breaks', false));
+    await page.click('#botSaveBtn');
+    await page.waitForTimeout(500);
+    check(await page.evaluate(() => botDraftSet().breaks === false && botDraftSet().trend === true), 'a Save that fails keeps the draft (it was thrown away)');
+    putFail = false;
+    // the Auto trade tab's Remove writes the file too
+    const tab = await page.evaluate(async () => { botSetDiscard(); switchTab('signals'); setSigKind('auto'); botStratRemove('brk'); await botStratRemove('brk'); return [botCfg().breaks, 'breaks' in botDraftSet()].join(' '); });
+    await putsNow(n0 + 3);
+    check(puts.length === n0 + 3 && (puts[n0 + 2] || { settings: {} }).settings.breaks === false && tab === 'false false', 'Auto trade tab Remove writes the file: ' + tab);
+    await page.evaluate(() => openSettings('bot'));
     // 7. Phone: the card fits.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => renderBotSettings());
