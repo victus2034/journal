@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.311">
+  <meta name="app-version" content="2026-12-15.313">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18479,9 +18479,9 @@
     function botStratBack(id) { if (!BOT_ON_KEY[id]) return; const p = botStratOnOff(BOT_ON_KEY[id], true); renderSignalsTable(); return p.then(() => renderSignalsTable()); }
     // The add bar under the setups: every saved slot of both tabs, and the removed built-ins to bring back.
     function botAddHtml(S) {
-      const gone = S.filter(s => s.gone && !s.custom), slots = [];
+      const gone = S.filter(s => s.gone && !s.custom && !(BOT_ON_KEY[s.k] && botStratPend(BOT_ON_KEY[s.k]) !== undefined)), slots = [];
       SLOT_KINDS.forEach(kind => slotsOf(kind).forEach((s, i) => { if (s) slots.push({ kind, n: i + 1, s }); }));
-      let h = '<div id="botAddBar" class="flex flex-wrap items-center gap-2 mt-2">'
+      let h = botPendHtml().replace('id="botPend" class="', 'id="botPendSig" class="mt-2 ') + '<div id="botAddBar" class="flex flex-wrap items-center gap-2 mt-2">'
         + '<button type="button" id="botAddBtn" class="bot-tog' + (botAddOpen ? ' on' : '') + '" onclick="botAddOpen=!botAddOpen;renderSignalsTable()">+ Add strategy from a saved slot</button>'
         + gone.map(s => '<button type="button" class="bot-tog" data-botback="' + s.k + '" onclick="botStratBack(\'' + s.k + '\')">Add back ' + esc(s.label) + '</button>').join('') + '</div>';
       if (botAddOpen) {
@@ -22214,6 +22214,30 @@
       return ok;
     }
     function botSetStratFlip(k) { return botStratOnOff(k, !botWanted(true).cfg[k]); }
+    /* ---- A removal (or add back) still only on this device (v.312; lakky, 2026-12-15: "it shows Not saved yet ... TL with
+       BTC trend: on → off so fix this issue"). A draft made before v.310, or kept when a write failed, held trend off: the
+       card showed Add back, so there was no Remove to tap and it never reached the bot. Each such change now says so and
+       has its own button that sends just it to the bot (one confirm), or keeps the bot's as it is. ---- */
+    // The draft's on / off for strategy k when it differs from what is saved, else undefined.
+    function botStratPend(k) { const d = botDraftSet(); if (!(k in d) || d[k] === null) return undefined; return JSON.stringify(d[k]) === JSON.stringify(botWanted(false).cfg[k]) ? undefined : d[k]; }
+    // Added strategies the bot has (saved) that this device's draft took out.
+    function botCustomPend() { if (!("custom" in botDraftSet())) return []; const dr = botStratList(botWanted(true).cfg); return botStratList(botWanted(false).cfg).filter(x => !dr.some(y => y.id === x.id)); }
+    function botPendRedraw() { renderBotSettings(); try { if (state.ui.tab === "signals") renderSignalsTable(); } catch (e) { } }
+    async function botStratPendSend(k) { const v = botStratPend(k); if (v === undefined) return false; const ok = await botStratOnOff(k, v); botPendRedraw(); return ok; }
+    function botStratPendKeep(k) { botDraftKeep(k); botPendRedraw(); }
+    async function botCustomPendSend(id) { const ok = await botCustomOff(id); botPendRedraw(); return ok; }
+    function botCustomPendKeep(id) { const x = botCustomPend().find(y => y.id === id); if (x) botDraftKeep("custom", botStratList(botWanted(true).cfg).concat([x])); botPendRedraw(); }
+    function botPendHtml() {
+      const line = (key, txt, send, keep, sendL, keepL) => '<div class="flex flex-wrap items-center gap-2 text-[11px]" data-botpend="' + esc(key) + '"><span class="text-amber-300">' + txt + '</span>'
+        + '<button type="button" class="bot-tog on" data-botpendsend="' + esc(key) + '" onclick="' + send + '">' + sendL + '</button>'
+        + '<button type="button" class="bot-tog" data-botpendkeep="' + esc(key) + '" onclick="' + keep + '">' + keepL + '</button></div>';
+      const h = BOT_STRATS.map(s => { const v = botStratPend(s.on); if (v === undefined) return '';
+        return line(s.on, '<b>' + esc(s.label) + '</b> ' + (v ? 'added back on this device only: the live bot does not trade it' : 'removed on this device only: the live bot still trades it'),
+          "botStratPendSend('" + s.on + "')", "botStratPendKeep('" + s.on + "')", v ? 'Add back on the bot' : 'Remove from the bot', v ? 'Keep it off' : 'Keep it on'); }).join('')
+        + botCustomPend().map(x => line(x.id, '<b>' + esc(x.name || 'Added strategy') + '</b> removed on this device only: the live bot still trades it',
+          "botCustomPendSend('" + esc(x.id) + "')", "botCustomPendKeep('" + esc(x.id) + "')", 'Remove from the bot', 'Keep it on')).join('');
+      return h ? '<div id="botPend" class="space-y-1.5">' + h + '</div>' : '';
+    }
     // An added strategy (from a saved slot) out: from the bot file when it is there, and from the draft.
     async function botCustomOff(id) {
       const savedL = botStratList(botWanted(false).cfg), x = savedL.concat(botStratList(botWanted(true).cfg)).find(y => y.id === id);
@@ -22420,7 +22444,7 @@
         const typ = botMedian(x.stops.slice(-20)) || typAll, sz = botSize(w.cfg, typ, r);
         h += '<div class="bot-setup' + (on ? '' : ' off') + '" data-botstrat="' + s.k + '" data-botgroup="' + s.k + '">'
           + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(s.label) + '</div><div class="text-[10.5px] text-slate-500">' + esc(setup.what || '') + '</div></div>'
-          + '<div data-botrow="' + s.on + '"' + (s.on in draft ? ' class="bot-draft"' : '') + '><button type="button" class="bot-tog" data-botfield="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Remove</button></div></div>'
+          + '<div data-botrow="' + s.on + '"' + (s.on in draft ? ' class="bot-draft"' : '') + '>' + (botStratPend(s.on) === undefined ? '<button type="button" class="bot-tog" data-botfield="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Remove</button>' : '<span class="text-[10.5px] text-amber-300">On this device only</span>') + '</div></div>'
           + '<div class="bs-nums" data-botres="' + s.k + '">'
           + '<div><b class="mono-num">' + x.n + (x.open ? ' <span class="text-[10px] text-amber-300">+' + x.open + ' open</span>' : '') + '</b><i>closed</i></div>'
           + '<div><b class="mono-num">' + (x.n ? x.w + 'W ' + x.l + 'L' : '—') + '</b><i>wins</i></div>'
@@ -22433,7 +22457,8 @@
           + '<p class="bs-last" style="margin-top:.3rem;padding-top:0;border-top:0" data-botlast="' + s.k + '">Last trade: ' + (x.last ? '<b>' + esc(balTimeText(x.last.t * 1000)) + '</b> · ' + esc(x.last.sym + ' ' + (x.last.side === 'short' ? 'short' : 'long')) : '<b>No trades yet</b>') + '</p></div>';
       });
       h += botSetCustomHtml(w.cfg, stats) + '</div>';
-      const goneB = BOT_STRATS.filter(s => !w.cfg[s.on]);
+      const goneB = BOT_STRATS.filter(s => !w.cfg[s.on] && botStratPend(s.on) === undefined);
+      h += botPendHtml();
       h += '<div id="botSetAddBar" class="flex flex-wrap items-center gap-2">' + goneB.map(s => '<button type="button" class="bot-tog" data-botsetback="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Add back ' + esc(s.label) + '</button>').join('')
         + '<span class="text-[10.5px] text-slate-500">Add a strategy from a saved slot: Signals → Auto trade → + Add strategy.</span></div>';
       // 4. The account: default risk, leverage, smallest order, open cap, kill switch
@@ -23153,6 +23178,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.313', pr: 223, title: 'A removal left on one device: send it to the bot', pts: ['Settings → Auto trade and Signals → Auto trade: a strategy removed (or added back) on this device only, from before v.310 or a save that failed, now says so: "removed on this device only: the live bot still trades it"', 'Remove from the bot sends just that change (one confirm); Keep it on drops it from this device. Its card no longer shows a misleading Add back', 'Same for an added strategy (from a saved slot) taken out on this device only'] },
       { v: '2026-12-15.311', pr: 221, title: 'Hide a book', pts: ['Settings > Books & rules > Trading Books: Hide / Show on each book. A hidden book keeps its trades and balance but leaves every tab: the book bar, All accounts totals, Dashboard, Analysis, Calculator, goals', 'Delta is hidden for now: Signals has no Delta coin chip or Delta trades, and the Demo account plays on CoinDCX', 'Show brings it all back; the live bot is not touched'] },
       { v: '2026-12-15.310', pr: 220, title: 'Remove a strategy: it stays removed', pts: ['Remove and Add back on a strategy (Settings → Auto trade, and Signals → Auto trade) now go to the live bot at once, after one OK: it takes no new trades of a removed strategy from its next tick, and every device shows it removed', 'Before, Remove only changed this device until Save to bot; a later save of the bot settings (another device, or the 14 Dec settings change) threw it away, so removed strategies came back and the bot kept trading them', 'A Save to bot that fails now keeps your changes instead of dropping them'] },
       { v: '2026-12-15.309', pr: 219, title: 'Backtest: months up and down', pts: ['Signals > Backtest report: new Months up and down. How many months of the Period made money and how many lost, the longest run of up months and of down months, and the run now', 'Every month as a small tag (e.g. Mar \'25 +4.2R), green up, red down; all filters count', 'Same block in Auto trade (above Month by month) and in the Best settings report'] },
