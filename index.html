@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.310">
+  <meta name="app-version" content="2026-12-15.311">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2668,6 +2668,7 @@
       if (t.by === "auto" || t.by === "manual") o.by = t.by; else delete o.by;
       return o;
     }
+    const HIDE_DELTA_AT = "2026-12-15T14:00:00.000Z";
     function cleanAccount(a) {
       if (!a || typeof a !== "object" || !a.id) return null;
       const o = Object.assign({}, a);
@@ -2681,6 +2682,14 @@
       o.maxNotionalX = pos(a.maxNotionalX, 3); // biggest position, as a multiple of balance, before it counts as oversized
       if (a.reportBroker !== undefined) { o.reportBroker = cText(a.reportBroker, 40).trim(); if (!o.reportBroker) delete o.reportBroker; }
       if (a.fxRate !== undefined) { if (cNum(a.fxRate) > 0) o.fxRate = cNum(a.fxRate); else delete o.fxRate; } // rupees per dollar, when changed from the default
+      // Hidden from every tab (bookHidden): true, or false once shown again by hand (so the one-time hide below never comes back).
+      if (a.hidden === true || a.hidden === false) o.hidden = a.hidden; else delete o.hidden;
+      // One time (lakky, 2026-12-15: "for now i dont want delta to show"): a Delta book that was never hidden
+      // or shown starts hidden. Its stamp moves up to that day at most, so a Show pressed later on any device wins the sync.
+      if (o.hidden === undefined && !o.reportBroker && o.market === "crypto" && /delta/i.test(o.name)) {
+        o.hidden = true;
+        if (!((o.updatedAt || "") > HIDE_DELTA_AT)) o.updatedAt = HIDE_DELTA_AT;
+      }
       return o;
     }
     function cleanWithdrawal(w) {
@@ -3118,7 +3127,22 @@
       return state.accounts[0] || { name: "General", currency: "USD", startBalance: 5000, market: "crypto", defaultLeverage: 10 };
     }
     // A book removed elsewhere (a deleted broker report, a sync) falls back to All.
-    function selected() { const id = state.ui.account || "all"; return id === "all" || state.accounts.some(a => a.id === id) ? id : "all"; }
+    function selected() { const id = state.ui.account || "all"; return id === "all" || state.accounts.some(a => a.id === id && !bookHidden(a)) ? id : "all"; }
+    // Hidden books (lakky, 2026-12-15: "add an option to remove or hide the broker like for now i dont want
+    // delta to show so hide delta from every where also from signals"). Settings → Books & rules → Trading
+    // Books has Hide / Show on each book. A hidden book keeps every trade, balance and import (Delta's
+    // import still files trades in it), but no tab shows it: not the book bar, Dashboard, Analysis,
+    // Calculator, goals or Signals, and All accounts leaves its money out. The live bot is not touched.
+    // Never every book: with all of them hidden, all show (an old copy with Delta its only book stays usable).
+    function bookHidden(a) { return !!(a && a.hidden === true) && state.accounts.some(x => x.hidden !== true); }
+    function shownBooks() { return state.accounts.filter(a => !bookHidden(a)); }
+    function hiddenBookIds() { const o = {}; state.accounts.forEach(a => { if (bookHidden(a)) o[a.id] = 1; }); return o; }
+    // A book by id, or null when it is gone or hidden (the calculator's link, a goal's book).
+    function shownAcct(id) { const a = id ? state.accounts.find(x => x.id === id) : null; return a && !bookHidden(a) ? a : null; }
+    // Every trade of the books on show.
+    function shownTrades() { const h = hiddenBookIds(); return allTrades().filter(t => !h[t.accountId]); }
+    // Delta's book is hidden: Signals drops its Delta coin chip and the Demo account trades on CoinDCX.
+    function deltaHidden() { return state.accounts.some(a => bookHidden(a) && a.market === "crypto" && !a.reportBroker && /delta/i.test(a.name || "")); }
     function isAll() { return selected() === "all"; }
 
     // A stop only counts if it sits on the losing side of the entry (below a
@@ -3179,7 +3203,7 @@
     // A book's balance in the given currency.
     function balIn(a, cur) { return bookBalance(a) * fxk(a, cur); }
     // The books in view: every book on All accounts, else the one picked.
-    function viewBooks() { return isAll() ? state.accounts.slice() : [acct(selected())]; }
+    function viewBooks() { return isAll() ? shownBooks() : [acct(selected())]; }
     // Every figure on screen is in this currency. One switch in the accounts bar
     // sets it for every book and tab; until it is used a book shows its own.
     function viewCur() {
@@ -3189,8 +3213,8 @@
       return "USD";
     }
     function scoped() {
-      const ts = allTrades(), cur = viewCur();
-      return (isAll() ? ts : ts.filter(t => t.accountId === selected())).map(t => toView(t, cur));
+      const ts = isAll() ? shownTrades() : allTrades().filter(t => t.accountId === selected()), cur = viewCur();
+      return ts.map(t => toView(t, cur));
     }
     // Rupee and dollar books are added up after converting each at its own rate.
     function statScoped() { return scoped(); }
@@ -3376,7 +3400,7 @@
       const sw = document.createElement('span');
       sw.id = 'allCurSwitch';
       sw.className = 'flex items-center gap-1 shrink-0 mr-1';
-      sw.title = 'Show every amount in rupees or dollars. Rates: ' + state.accounts.map(a => a.name + ' ₹' + cleanNum(fxRate(a)) + '/$').join(', ');
+      sw.title = 'Show every amount in rupees or dollars. Rates: ' + shownBooks().map(a => a.name + ' ₹' + cleanNum(fxRate(a)) + '/$').join(', ');
       ['INR', 'USD'].forEach(c => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -3390,12 +3414,14 @@
       bar.appendChild(sw);
       // A book with nothing in it (no trades, balance or withdrawals) stays off the
       // bar; Settings → Trading Books still lists it, and picking it there shows it.
-      const empty = emptyBooks();
-      const shown = state.accounts.filter(a => !empty[a.id] || a.id === selected());
-      const hidden = state.accounts.length - shown.length;
+      // A book hidden in Settings (bookHidden) stays off too.
+      const empty = emptyBooks(), books = shownBooks();
+      const shown = books.filter(a => !empty[a.id] || a.id === selected());
+      const hidden = books.length - shown.length, off = state.accounts.filter(bookHidden);
       bar.appendChild(createBtn('all', `All accounts <span class="text-amber-400 font-bold ml-1 hdr-wide">${shown.length} BOOKS</span>`, selected() === 'all'));
-      if (hidden) bar.title = hidden + ' empty book' + (hidden === 1 ? '' : 's') + ' hidden (no trades yet): ' + state.accounts.filter(a => shown.indexOf(a) === -1).map(a => a.name).join(', ');
-      else bar.removeAttribute('title');
+      const why = (hidden ? hidden + ' empty book' + (hidden === 1 ? '' : 's') + ' hidden (no trades yet): ' + books.filter(a => shown.indexOf(a) === -1).map(a => a.name).join(', ') : '')
+        + (off.length ? (hidden ? '. ' : '') + 'Hidden in Settings: ' + off.map(a => a.name).join(', ') : '');
+      if (why) bar.title = why; else bar.removeAttribute('title');
       shown.forEach(a => {
         bar.appendChild(createBtn(a.id, `${esc(a.name)} <span class="text-slate-500">${a.reportBroker ? 'report' : esc(a.defaultLeverage || 1) + 'x'}</span>`, selected() === a.id));
       });
@@ -3526,7 +3552,7 @@
     function goalCur(g) {
       if (g && g.accountId && g.accountId !== "all" && state.accounts.some(a => a.id === g.accountId)) return acct(g.accountId).currency;
       if (g && (g.cur === "INR" || g.cur === "USD")) return g.cur;
-      return state.accounts.some(a => a.currency === "INR") ? "INR" : "USD";
+      return shownBooks().some(a => a.currency === "INR") ? "INR" : "USD";
     }
     // Multiplier taking a goal's money targets into the given currency: a book's
     // goal at that book's rate, an all-books goal at ₹85 a dollar.
@@ -3541,7 +3567,7 @@
       const start = iso(goalWindowStart(g)), end = iso(goalPeriodEnd(g));
       const book = g.accountId && g.accountId !== "all" && state.accounts.some(a => a.id === g.accountId) ? g.accountId : null;
       const cur = inCur === "INR" || inCur === "USD" ? inCur : viewCur();
-      const ts = allTrades().filter(t => dayOf(t) >= start && dayOf(t) <= end
+      const ts = (book ? allTrades() : shownTrades()).filter(t => dayOf(t) >= start && dayOf(t) <= end
         && (!book || t.accountId === book)).map(t => toView(t, cur));
       const byDay = {};
       ts.forEach(t => { byDay[dayOf(t)] = (byDay[dayOf(t)] || 0) + (t.pnl || 0); });
@@ -3651,7 +3677,7 @@
     }
     function openWithdraw() {
       const g = state.goals[Math.min(state.ui.goalIdx || 0, state.goals.length - 1)];
-      const defBook = g && g.accountId && g.accountId !== "all" && state.accounts.some(a => a.id === g.accountId) ? g.accountId : (!isAll() ? selected() : state.accounts[0].id);
+      const defBook = g && g.accountId && g.accountId !== "all" && shownAcct(g.accountId) ? g.accountId : (!isAll() ? selected() : (shownBooks()[0] || state.accounts[0]).id);
       const list = (state.withdrawals || []).slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
       openModalSheet("Money in / out", body => {
         body.innerHTML = `
@@ -3666,7 +3692,7 @@
           <div>
             <label class="text-slate-400 block mb-1">Book</label>
             <select id="wdAcc" class="w-full bg-[#080D15] border border-terminal-border p-2 rounded text-white">
-              ${state.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === defBook ? 'selected' : ''}>${esc(a.name)} (${esc(a.currency)})</option>`).join('')}
+              ${shownBooks().map(a => `<option value="${esc(a.id)}" ${a.id === defBook ? 'selected' : ''}>${esc(a.name)} (${esc(a.currency)})</option>`).join('')}
             </select>
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -3714,7 +3740,7 @@
     }
     // The books a goal counts, same choice the profit goal uses.
     function goalBooksOf(g) {
-      return (g.accountId && g.accountId !== "all" && state.accounts.some(a => a.id === g.accountId)) ? [acct(g.accountId)] : state.accounts.slice();
+      return (g.accountId && g.accountId !== "all" && state.accounts.some(a => a.id === g.accountId)) ? [acct(g.accountId)] : shownBooks();
     }
     // Share of trades in the goal's window that broke none of the five rules.
     function goalRuleStats(g, cur) {
@@ -4862,7 +4888,8 @@
       // Market-day filter (bullish / bearish / sideways BTC days) comes last, after the card has seen everything.
       {
         const cur0 = viewCur();
-        const tradesInRange = state.trades.filter(t => (!range.from || t.date >= range.from) && (!range.to || t.date <= range.to)).map(hydrate).map(t => toView(t, cur0));
+        const hid = hiddenBookIds();
+        const tradesInRange = state.trades.filter(t => !hid[t.accountId] && (!range.from || t.date >= range.from) && (!range.to || t.date <= range.to)).map(hydrate).map(t => toView(t, cur0));
         sigView.mkt = { pairs, trades: tradesInRange, cur: cur0, rerender: renderSignalsTable, scope: ((range.from || range.to) ? (range.from || 'start') + ' to ' + (range.to || 'now') : 'all history') + (mkt && !chan ? ', ' + marketOf(mkt).label + ' market' : '') + (chan ? ', ' + chanLabel(chan) : '') };
         // The card itself is drawn when Market days is open, but the BTC days behind
         // the BTC-day filter are loaded either way.
@@ -4957,7 +4984,8 @@
       // alert onwards can be judged: before that there is simply no alert data.
       const matchedIds = new Set(rawPairs.filter(p => p.trade).map(p => p.trade.id));
       const firstSigDate = (state.signals || []).filter(g => (g.kind || "zone") === kind).map(g => g.date).sort()[0] || null;
-      let orphans = firstSigDate ? signalTrades().filter(t => t.date >= firstSigDate && !matchedIds.has(t.id)) : [];
+      const hid = hiddenBookIds();
+      let orphans = firstSigDate ? signalTrades().filter(t => t.date >= firstSigDate && !matchedIds.has(t.id) && !hid[t.accountId]) : [];
       if (chan) orphans = []; // your own trades carry no channel
       if (range.from) orphans = orphans.filter(t => t.date >= range.from);
       if (range.to) orphans = orphans.filter(t => t.date <= range.to);
@@ -5185,7 +5213,7 @@
         + list.map(x => '<option value="' + x.k + '"' + (on && on.k === x.k ? ' selected' : '') + '>' + x.label + '</option>').join('') + '</select>';
     }
     // Analysis: the months of every trade in the journal and the broker reports.
-    function anFirstDay() { let f = ""; allTrades().forEach(t => { const d = dayOf(t); if (d && (!f || d < f)) f = d; }); return f; }
+    function anFirstDay() { let f = ""; shownTrades().forEach(t => { const d = dayOf(t); if (d && (!f || d < f)) f = d; }); return f; }
     function anMonths(today, first) { return monthsBack(first === undefined ? anFirstDay() : first, today || todayDay()); }
     function anMonthOf(k) { return monthOfKey(k, todayDay()); }
     // A month not yet begun goes back to All.
@@ -5281,10 +5309,10 @@
     // NSE, gold, silver and US stocks are not coins.
     function anSigOf(t) { const a = acct(t.accountId); return { symbol: aiDeltaSym(t.symbol), market: a && a.market === "nse" ? "NSE" : "" }; }
     function anCoinOf(t) { return coinOf(anSigOf(t)); }
-    function anCoinMode() { return SIG_COIN_MODES.some(x => x.k === state.ui.anCoins) ? state.ui.anCoins : ""; }
+    function anCoinMode() { return sigCoinModes().some(x => x.k === state.ui.anCoins) ? state.ui.anCoins : ""; }
     function anCoinRank() { return state.ui.anCoinRank === "alerts" ? "alerts" : state.ui.anCoinRank === "vol" ? "vol" : "cap"; }
     function anCoinPicks() { return Array.isArray(state.ui.anCoinPicks) ? state.ui.anCoinPicks.filter(x => typeof x === "string" && x) : SIG_COIN_PICKS.slice(); }
-    function setAnCoins(k) { anSet('anCoins', SIG_COIN_MODES.some(x => x.k === k) ? k : ""); }
+    function setAnCoins(k) { anSet('anCoins', sigCoinModes().some(x => x.k === k) ? k : ""); }
     function setAnCoinRank(v) { anSet('anCoinRank', v === "alerts" ? "alerts" : v === "vol" ? "vol" : "cap"); }
     function toggleAnCoinPick(c) { const p = anCoinPicks(), i = p.indexOf(c); if (i === -1) p.push(c); else p.splice(i, 1); anSet('anCoinPicks', p); }
     // The coins the Coins row keeps (null: every trade), from the trades in view.
@@ -5659,7 +5687,7 @@
       map = map || anAlertMap();
       const current = isAll() ? "all" : "acct:" + selected();
       // An empty book (an unused Dhan) stays off here too, as on the header's bar.
-      const empty = emptyBooks(), books = state.accounts.filter(a => !empty[a.id] || a.id === selected());
+      const empty = emptyBooks(), books = shownBooks().filter(a => !empty[a.id] || a.id === selected());
       const list = [{ k: "all", label: "All books", tip: "Your books together, each converted into the currency picked at the top" }]
         .concat(books.map(a => ({ k: "acct:" + a.id, label: a.name, tip: a.reportBroker ? "Trades from " + a.reportBroker + ", from an uploaded report or its API (" + a.currency + ")" : "Journal book (" + a.currency + ")" })));
       const bar = document.getElementById("anBrokerBar");
@@ -6200,7 +6228,7 @@
     // playbook, totals worked out here (so it never has to add up), then one line per trade.
     function aiPeriodRows(k) {
       const { from, to } = aiRange(k);
-      return analyzeTrades(allTrades()).filter(x => { const d = dayOf(x.t); return d >= from && d <= to; }).sort((a, b) => byWhen(a.t, b.t));
+      return analyzeTrades(shownTrades()).filter(x => { const d = dayOf(x.t); return d >= from && d <= to; }).sort((a, b) => byWhen(a.t, b.t));
     }
     function aiReviewPrompt(k, pxm, rowsIn) { return withOutcomeCache(() => aiReviewPromptNow(k, pxm, rowsIn)); }
     function aiReviewPromptNow(k, pxm, rowsIn) {
@@ -6509,7 +6537,7 @@
     // The AI period's trades (newest first) and those Gemini has not marked yet (the AI review tab's count).
     function aiPeriodTrades() {
       const { from, to } = aiRange(state.ui.aiPeriod || "tm");
-      return allTrades().filter(t => { const d = dayOf(t); return d >= from && d <= to; }).sort((a, b) => byWhen(b, a));
+      return shownTrades().filter(t => { const d = dayOf(t); return d >= from && d <= to; }).sort((a, b) => byWhen(b, a));
     }
     function aiUnmarked() { const m = aiMarks(); return aiPeriodTrades().filter(t => !m[t.id]); }
     async function runAiReview() {
@@ -6721,7 +6749,7 @@
       document.getElementById('anRepHead').classList.toggle('hidden', !!rep);
 
       const assume = document.getElementById('anAssumptions');
-      const book = isAll() ? (state.accounts.find(a => a.market === "crypto" && !a.reportBroker) || state.accounts[0] || {}) : acct(selected());
+      const book = isAll() ? (shownBooks().find(a => a.market === "crypto" && !a.reportBroker) || shownBooks()[0] || {}) : acct(selected());
       assume.innerText = (rows.anchored ? "Balances before each trade are rebuilt from your trades and anchored to the broker's balance today (Delta's and CoinDCX's wallets, read by your server's imports). " : "Balances before each trade are your starting balance plus the trades before it; once your server imports Delta, they're anchored to its wallet. ")
         + "Deposits and withdrawals count from their day (Delta's come in by themselves); funding can't be seen, so older balances are close estimates. "
         + "Auto = placed by the live bot: a trade one of its orders fits (its order log, coindcx_live_state.json in your sync repo: same broker, coin and side, opened between the order going in and the bot seeing the fill, closed by the time it saw the close, same size). Every other trade is Manual. Change one in its inspector. "
@@ -6921,12 +6949,27 @@
           ? `<div class="text-[10px] text-slate-500 mt-0.5" data-gap="${esc(a.id)}">The wallet is the balance. Your trades and logged money in / out add up to ${esc(money(comp, a.currency))}: the wallet has ${esc(money(Math.abs(gap), a.currency))} ${gap < 0 ? 'less' : 'more'}${live ? ' (funding, or money moved before the import could see it)' : ' (a deposit or withdrawal not logged)'}.</div>` : '';
         row.innerHTML = `
           <div>
-            <div class="text-white font-bold flex items-center gap-1.5">${esc(a.name)} <span class="text-slate-500 font-normal">${esc(a.currency)}</span>${empty[a.id] ? ' <span class="text-[10px] font-normal text-slate-500" title="Not on the book bar until it has a trade or a starting balance">· hidden from the bar (empty)</span>' : ''}${live ? `<span class="w-1.5 h-1.5 rounded-full ${dotCls}" title="${fresh ? 'Delta wallet, from your server\'s import' : 'Last known Delta wallet — nothing newer from your server\'s import'}"></span>` : ''}</div>
+            <div class="text-white font-bold flex items-center gap-1.5">${esc(a.name)} <span class="text-slate-500 font-normal">${esc(a.currency)}</span>${bookHidden(a) ? ' <span class="text-[10px] font-normal text-amber-400" data-hiddenbook="' + esc(a.id) + '" title="Hidden from every tab (Dashboard, Signals, Analysis, Calculator, goals and totals). Its trades and balance are kept; Show brings it back.">· hidden everywhere</span>' : empty[a.id] ? ' <span class="text-[10px] font-normal text-slate-500" title="Not on the book bar until it has a trade or a starting balance">· hidden from the bar (empty)</span>' : ''}${live ? `<span class="w-1.5 h-1.5 rounded-full ${dotCls}" title="${fresh ? 'Delta wallet, from your server\'s import' : 'Last known Delta wallet — nothing newer from your server\'s import'}"></span>` : ''}</div>
             <div class="text-[11px] text-slate-400">Balance <span class="text-slate-200" title="${liveTitle}">${money(bookBalance(a), a.currency)}</span>${a.currency !== viewCur() ? ` <span class="text-slate-500">(${money(balIn(a, viewCur()), viewCur())})</span>` : ''}${live ? ` <span class="${wordCls}">· ${fresh ? 'Delta wallet' : esc('Delta wallet from ' + (balTimeText(liveDeltaBalance.at) || 'before'))}</span>` : wallet ? (wallet.old ? ` <span class="text-amber-400">· CoinDCX wallet from ${esc(balTimeText(wallet.at) || 'before')} (import failing)</span>` : ` <span class="text-emerald-400">· CoinDCX wallet</span>`) : ''} · Rate <span class="text-slate-200" title="Rupees per dollar used to show this book in ₹ or $">₹${esc(cleanNum(fxRate(a)))}/$</span> · Daily loss limit <span class="text-slate-200">${a.dailyLossLimit > 0 ? money(a.dailyLossLimit, a.currency) : 'off'}</span> · Max risk <span class="text-slate-200">${esc(a.maxRiskPct || 1)}%</span></div>${gapLine}
           </div>
-          <button data-id="${esc(a.id)}" onclick="openBookEditor(this.dataset.id)" class="px-3 py-1 rounded bg-terminal-card border border-terminal-borderLight hover:border-amber-500/50 text-slate-200 text-[11px]">Edit</button>`;
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-hidebook="${esc(a.id)}" onclick="setBookHidden(this.dataset.hidebook, ${bookHidden(a) ? 'false' : 'true'})" title="${bookHidden(a) ? 'Show this book on every tab again' : 'Hide this book from every tab, Signals included. Nothing is deleted.'}" class="px-3 py-1 rounded bg-terminal-card border border-terminal-borderLight hover:border-amber-500/50 ${bookHidden(a) ? 'text-amber-300' : 'text-slate-400'} text-[11px]">${bookHidden(a) ? 'Show' : 'Hide'}</button>
+            <button data-id="${esc(a.id)}" onclick="openBookEditor(this.dataset.id)" class="px-3 py-1 rounded bg-terminal-card border border-terminal-borderLight hover:border-amber-500/50 text-slate-200 text-[11px]">Edit</button>
+          </div>`;
+        if (bookHidden(a)) row.classList.add('opacity-70');
         host.appendChild(row);
       });
+    }
+    // Hide or show a book everywhere (bookHidden). The data stays; at least one book stays on show.
+    function setBookHidden(id, hide) {
+      const a = state.accounts.find(x => x.id === id);
+      if (!a) return;
+      if (hide && shownBooks().filter(x => x.id !== id).length === 0) { toast("Keep at least one book on show"); return; }
+      a.hidden = !!hide;
+      stamp(a);
+      if (hide && state.ui.account === id) state.ui.account = "all";
+      save(); renderAll(); renderBooks();
+      toast(hide ? `${a.name} hidden everywhere. Its trades stay; Show brings it back.` : `${a.name} is back on every tab`);
     }
     function openBookEditor(id) {
       const a = state.accounts.find(x => x.id === id);
@@ -7178,12 +7221,12 @@
         // Rebuilt on every render; the book picked in it stays picked.
         const keep = accFilterSel.value;
         accFilterSel.innerHTML = '<option value="ALL">All Accounts</option>';
-        state.accounts.forEach(a => {
+        shownBooks().forEach(a => {
           const opt = document.createElement('option');
           opt.value = a.id; opt.innerText = a.name;
           accFilterSel.appendChild(opt);
         });
-        accFilterSel.value = state.accounts.some(a => a.id === keep) ? keep : 'ALL';
+        accFilterSel.value = shownAcct(keep) ? keep : 'ALL';
       }
 
       renderKPIRibbon(s, days, cur);
@@ -7545,7 +7588,7 @@
     // closest to its entry when several alert types paired it.
     function tradeAlertMap() {
       const pair = {}, copies = sentSigs.filter(isTradeCopy);
-      Object.keys(KIND_SETUP).forEach(kind => matchSignals(kind, copies).forEach(p => {
+      Object.keys(KIND_SETUP).forEach(kind => matchSignals(kind, copies, true).forEach(p => {
         if (!p.trade) return;
         const gap = priceGap(p.trade.entry, signalEntry(p.signal)), cur = pair[p.trade.id];
         if (!cur || gap < cur.gap) pair[p.trade.id] = { kind, sig: p.signal, gap };
@@ -7632,7 +7675,7 @@
     }
     // How many trades have a setup, and a level, for the Playbook card.
     function setupCoverage() {
-      const ts = allTrades();
+      const ts = shownTrades();
       const withSetup = ts.filter(t => String(t.setup || "").trim());
       const withLevel = withSetup.filter(t => t.playRules && Object.keys(t.playRules).some(k => t.playRules[k]));
       return { n: ts.length, setup: withSetup.length, level: withLevel.length, auto: withSetup.filter(t => t.setupAuto).length };
@@ -7741,7 +7784,7 @@
     function openTrade(id, preset) {
       const existing = id ? state.trades.find(x => x.id === id) : null;
       const today = iso(new Date());
-      const logBooks = state.accounts.filter(a => !a.reportBroker);
+      const logBooks = state.accounts.filter(a => !a.reportBroker && !bookHidden(a));
       const defAcct = !isAll() && logBooks.some(a => a.id === selected()) ? selected() : (logBooks[0] || state.accounts[0]).id;
       if (!existing) {
         const lim = dailyLimitState(preset && preset.accountId ? acct(preset.accountId).currency : viewCur(), preset && preset.accountId);
@@ -7757,7 +7800,7 @@
           <div>
             <label class="text-slate-400 block mb-1">Account Book</label>
             <select id="mAcc" class="w-full bg-[#080D15] border border-terminal-border p-2 rounded text-white focus:outline-none">
-              ${state.accounts.filter(a => !a.reportBroker || a.id === v.accountId).map(a => `<option value="${esc(a.id)}" ${a.id === v.accountId ? 'selected' : ''}>${esc(a.name)} (${esc(a.market)})</option>`).join('')}
+              ${state.accounts.filter(a => (!a.reportBroker && !bookHidden(a)) || a.id === v.accountId).map(a => `<option value="${esc(a.id)}" ${a.id === v.accountId ? 'selected' : ''}>${esc(a.name)} (${esc(a.market)})</option>`).join('')}
             </select>
           </div>
           <div class="grid grid-cols-3 gap-2 trade-dt">
@@ -7960,7 +8003,7 @@
     // Trades logged under the setup with its checklist filled: kept every rule vs broke
     // one. For a levels setup, each level's trades, win rate and P&L instead.
     function playStats(play) {
-      const ts = allTrades().filter(t => (t.setup || "").trim().toLowerCase() === play.name.toLowerCase());
+      const ts = shownTrades().filter(t => (t.setup || "").trim().toLowerCase() === play.name.toLowerCase());
       const rated = ts.filter(t => t.playRules && Object.keys(t.playRules).length);
       const kept = rated.filter(t => Object.keys(t.playRules).every(k => t.playRules[k]));
       const broke = rated.filter(t => !Object.keys(t.playRules).every(k => t.playRules[k]));
@@ -8094,7 +8137,7 @@
             <label class="text-slate-400 block mb-1">Counts results from</label>
             <select id="gAccount" onchange="goalPctHint()" class="w-full bg-[#080D15] border border-terminal-border p-2 rounded text-white">
               <option value="all">All books (each converted to ${esc(symCur === "INR" ? "₹" : "$")})</option>
-              ${state.accounts.map(a => `<option value="${esc(a.id)}" ${existing && existing.accountId === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+              ${state.accounts.filter(a => !bookHidden(a) || (existing && existing.accountId === a.id)).map(a => `<option value="${esc(a.id)}" ${existing && existing.accountId === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
             </select>
           </div>
           ${existing ? `<div class="pt-2 border-t border-terminal-border"><button type="button" onclick="removeGoal('${esc(existing.id)}')" class="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-400 hover:bg-rose-500/10 text-xs">Remove this goal</button></div>` : ""}
@@ -9690,7 +9733,7 @@
       if (g) books = goalBooksOf(g);
       else {
         // Own target: the book linked in the calculator, else the books in view on the dashboard.
-        const linked = state.accounts.find(a => a.id === s.accountId);
+        const linked = shownAcct(s.accountId);
         books = linked ? [linked] : viewBooks().filter(Boolean);
       }
       const balance = books.length ? sum(books.map(a => balIn(a, cur))) : (Number(s.capital) || 0);
@@ -9698,7 +9741,7 @@
     }
     // What the trades so far say about you, from the same analysis as the Analysis tab.
     function gpStats(ctx) {
-      const ids = ctx.books.length ? ctx.books.map(a => a.id) : state.accounts.filter(a => a.currency === ctx.cur).map(a => a.id);
+      const ids = ctx.books.length ? ctx.books.map(a => a.id) : shownBooks().filter(a => a.currency === ctx.cur).map(a => a.id);
       const ts = allTrades().filter(t => ids.indexOf(t.accountId) !== -1);
       if (ts.length < 5) return null;
       const rows = analyzeTrades(ts);
@@ -10077,9 +10120,9 @@
     // The NSE book the risk comes from: the calculator's own when it is an NSE one, else the first NSE book.
     function optBook() {
       const s = calcSettings();
-      const linked = state.accounts.find(a => a.id === s.accountId);
+      const linked = shownAcct(s.accountId);
       if (linked && linked.market === 'nse') return linked;
-      return state.accounts.find(a => a.market === 'nse' && !a.reportBroker) || null;
+      return shownBooks().find(a => a.market === 'nse' && !a.reportBroker) || null;
     }
     // Account size: typed, else the NSE book's balance. Risk: typed, else that account x the risk %
     // (picked here, else the book's max risk, else 1%).
@@ -10243,7 +10286,7 @@
     function renderQuickSize(s, levHtml) {
       const el = id => document.getElementById(id);
       if (!el('quickMargin')) return;
-      const linked = state.accounts.find(a => a.id === s.accountId);
+      const linked = shownAcct(s.accountId);
       const cur = viewCur();
       const capital = linked ? calcAccountBalance(linked) * fxk(linked, cur) : (Number(s.capital) || 0);
       const typedRisk = calcPositive(s.quickRisk);
@@ -10278,7 +10321,7 @@
         ? `<br><span class="text-amber-300">Your whole balance is the limit here: at a ${slPct}% stop and ${esc(s.leverage)}× you can only risk ${esc(calcMoney(r.totalLoss, cur))}, below the ${esc(calcMoney(riskAmount, cur))} you wanted. Raise the leverage to use more of the risk budget.</span>` : '');
     }
     function calcFollowCur(v) {
-      const s = calcSettings(), linked = state.accounts.find(a => a.id === s.accountId);
+      const s = calcSettings(), linked = shownAcct(s.accountId);
       const k = v === "INR" ? fxRate(linked || null) : 1 / fxRate(linked || null);
       const conv = (x, dp = 2) => (x === "" || x == null || !isFinite(Number(x))) ? x : +(Number(x) * k).toFixed(dp);
       // A typed "risk to take" is money in the old currency: convert it at the book's rate (₹150 -> $ at 85 = $1.7647; 4 places so switching back gives ₹150 again).
@@ -10293,9 +10336,9 @@
     // so it never sizes from a made-up $5,000.
     function calcPickAccount(id) { state.calculatorSettings = Object.assign(calcSettings(), { accountPicked: true }); calcApplyAccount(id); }
     function calcAutoBook() {
-      if (!isAll()) { const a = state.accounts.find(x => x.id === selected()); if (a) return a; }
-      const last = allTrades().slice().sort((a, b) => -byWhen(a, b))[0];
-      return last ? state.accounts.find(x => x.id === last.accountId) || null : null;
+      if (!isAll()) { const a = shownAcct(selected()); if (a) return a; }
+      const last = shownTrades().slice().sort((a, b) => -byWhen(a, b))[0];
+      return last ? shownAcct(last.accountId) : null;
     }
     function calcApplyAccount(accountId, quiet) {
       if (!accountId) { calcUpdate({ accountId: "" }); return; }
@@ -10406,8 +10449,8 @@
 
       if (document.activeElement !== accSel) {
         accSel.innerHTML = '<option value="">Custom — not linked to an account</option>'
-          + state.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("");
-        accSel.value = state.accounts.some(a => a.id === s.accountId) ? s.accountId : "";
+          + shownBooks().map(a => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("");
+        accSel.value = shownAcct(s.accountId) ? s.accountId : "";
       }
 
       renderSecBar('calcViewSeg', CALC_SECS, 'data-calcsec', s.view, v => calcUpdate({ view: v }));
@@ -10564,9 +10607,11 @@
     // on USDT prices, so its P&L is turned into dollars at the book's rate.
     function pricePnl(t) { return t.rep ? (derive(t).pnl || 0) * fxk(acct(t.accountId), "USD") : derive(t).pnl; }
     // extra: more alerts to pair with (tradeAlertMap's trade copies of dropped symbols).
-    function matchSignals(kind, extra) {
-      const want = kind || "zone";
-      const trades = signalTrades().sort(byWhen);
+    // A hidden book's trades are left out (Signals shows no Delta trade while Delta is hidden);
+    // allBooks keeps them, for tradeAlertMap, which fills in every trade's setup.
+    function matchSignals(kind, extra, allBooks) {
+      const want = kind || "zone", h = allBooks ? {} : hiddenBookIds();
+      const trades = signalTrades().filter(t => !h[t.accountId]).sort(byWhen);
       const sigs = (extra && extra.length ? (state.signals || []).concat(extra) : (state.signals || [])).filter(g => (g.kind || "zone") === want);
       const taken = {}; // signal id -> trade
       // Bucket alerts by day and side once, so each trade only looks at its own
@@ -12937,7 +12982,9 @@
     function coinModeTest(m) { return m && m.venue ? (sig => onVenue(sig, m.venue)) : null; }
     // The name a symbol shows under in the Coins row: the coin, else the chart's name.
     function coinNameOf(sig) { return coinOf(sig) || String(sig && sig.symbol || "").toUpperCase().split(/[\/:]/)[0].replace(/(USDT|USDC|USD)$/, "").replace(/\.NS$/, "") || String(sig && sig.symbol || ""); }
-    function sigCoinMode() { return SIG_COIN_MODES.some(x => x.k === state.ui.sigCoins) ? state.ui.sigCoins : ""; }
+    // The Coins row's choices: no Delta chip while Delta's book is hidden (a saved Delta pick reads as All, and comes back with it).
+    function sigCoinModes() { return deltaHidden() ? SIG_COIN_MODES.filter(x => x.venue !== "delta") : SIG_COIN_MODES; }
+    function sigCoinMode() { return sigCoinModes().some(x => x.k === state.ui.sigCoins) ? state.ui.sigCoins : ""; }
     function sigCoinRank() { return state.ui.sigCoinRank === "alerts" ? "alerts" : state.ui.sigCoinRank === "vol" ? "vol" : "cap"; }
     function sigCoinPicks() { return Array.isArray(state.ui.sigCoinPicks) ? state.ui.sigCoinPicks.filter(x => typeof x === "string" && x) : SIG_COIN_PICKS.slice(); }
     // Alerts per coin in these pairs.
@@ -12992,7 +13039,7 @@
       return '<span id="' + C.id + 'CoinTest" class="text-[11px] text-slate-400 font-mono">' + n + ' ' + (n === 1 ? C.what.replace(/s$/, '') : C.what) + ' ' + esc(where) + ', ' + set.length + ' symbol' + (set.length === 1 ? '' : 's')
         + (o ? ' · <span class="text-amber-300">left out ' + o + '</span>: ' + esc(outs.slice(0, 6).map(k => k + ' ' + set.out[k]).join(', ') + (outs.length > 6 ? ', +' + (outs.length - 6) + ' more' : '')) : ' · none left out') + '</span>';
     }
-    function setSigCoins(k) { state.ui.sigCoins = k; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    function setSigCoins(k) { state.ui.sigCoins = sigCoinModes().some(x => x.k === k) ? k : ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
     function setSigCoinRank(v) { state.ui.sigCoinRank = v === "alerts" ? "alerts" : v === "vol" ? "vol" : "cap"; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
     function toggleSigCoinPick(c) {
       const p = sigCoinPicks(), i = p.indexOf(c);
@@ -13017,7 +13064,7 @@
       const cur = C.mode(), coins = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b)), mode = SIG_COIN_MODES.find(x => x.k === cur);
       wrap.classList.toggle('hidden', !!hide);
       let h = '<div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono" title="' + esc(C.tip) + '">'
-        + SIG_COIN_MODES.map(x => {
+        + sigCoinModes().map(x => {
           const off = x.k !== cur && blocks[x.k];
           return '<button type="button" data-coins="' + x.k + '" onclick="' + (off ? 'toast(this.title)' : C.fn.mode + '(\'' + x.k + '\')') + '"' + (off ? ' aria-disabled="true" title="' + esc(blocks[x.k].charAt(0).toUpperCase() + blocks[x.k].slice(1)) + '"' : '')
             + ' class="px-2 py-1 rounded-md font-semibold ' + (x.k === cur ? SEG_ON : off ? SEG_DIS : SEG_OFF) + '">' + x.label + '</button>';
@@ -14116,7 +14163,9 @@
       const k = cfg.cur === "INR" ? FX_DEFAULT : 1;
       return { venue: "Delta", sym, step: d[0] * entry * k, min: d[0] * entry * k, qty: d[0], unit: sym.replace(/USD$/, ""), maxLev: d[2] || 0, tickPct: d[1] / entry * 100 };
     }
-    function demoBroker(k) { return DEMO_BROKERS.find(b => b.k === k) || DEMO_BROKERS[0]; }
+    // While Delta's book is hidden the Demo account offers CoinDCX only, and a Delta pick plays on CoinDCX (the pick is kept for when Delta shows again).
+    function demoBrokers() { return deltaHidden() ? DEMO_BROKERS.filter(b => b.k !== "delta") : DEMO_BROKERS; }
+    function demoBroker(k) { const L = demoBrokers(); return L.find(b => b.k === k) || L[0]; }
     function demoOrders(k) { return DEMO_ORDERS.find(o => o.k === k) || DEMO_ORDERS[0]; }
     // Round trip in % of the position: the two legs' rates + GST on them.
     function demoFeePct(mk, tk, orders) { const r = { mk, tk }; return demoOrders(orders).legs.reduce((a, l) => a + r[l], 0) * (1 + DEMO_GST / 100); }
@@ -14446,7 +14495,7 @@
       // Fees: which broker the trades are on (or none), how orders fill, and its rates.
       const bk = cfg.broker, on = cfg.feesOn;
       const fees = '<div id="sigDemoFeeForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
-        + '<div>' + lab('Fees: trades on') + seg(DEMO_BROKERS.map(b => segBtn(on && bk === b.k, b.label, "demoFees('" + b.k + "')", 'data-broker="' + b.k + '"')).join('') + segBtn(!on, 'No fees', "demoFees('off')", 'data-broker="off"')) + '</div>'
+        + '<div>' + lab('Fees: trades on') + seg(demoBrokers().map(b => segBtn(on && bk === b.k, b.label, "demoFees('" + b.k + "')", 'data-broker="' + b.k + '"')).join('') + segBtn(!on, 'No fees', "demoFees('off')", 'data-broker="off"')) + '</div>'
         + (on ? '<div>' + lab('Orders') + '<select id="sigDemoOrders" onchange="demoSet(\'orders\', this.value)" class="' + box + '">'
           + DEMO_ORDERS.map(o => '<option value="' + o.k + '"' + (cfg.orders === o.k ? ' selected' : '') + '>' + o.label + '</option>').join('') + '</select></div>'
           + '<div>' + lab(esc(demoBroker(bk).label) + ' fee, % of position') + '<div class="flex flex-wrap items-center gap-1.5 text-slate-500">maker'
@@ -15992,7 +16041,7 @@
       // Coins: a crypto filter. With the Indian market or an NSE channel it does nothing, so there is nothing to try.
       { id: "coins", k: "sigCoins", label: "Coins", crypto: true, key: c => c.sigCoins, text: c => (SIG_COIN_MODES.find(m => m.k === c.sigCoins) || SIG_COIN_MODES[0]).label,
         why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other Coins option keeps other alerts here" : "not used: no crypto alerts in this view",
-        opts: (c, ctx) => bsView(c, ctx).cryptoHere ? SIG_COIN_MODES.map(m => ({ label: m.label, patch: { sigCoins: m.k } })) : [] },
+        opts: (c, ctx) => bsView(c, ctx).cryptoHere ? sigCoinModes().map(m => ({ label: m.label, patch: { sigCoins: m.k } })) : [] },
       { id: "lvls", k: "sigLvlOff", label: "Levels", fib: true, key: c => c.sigLvlOff.join(","), text: c => { const on = FIB_LEVEL_KEYS.filter(k => c.sigLvlOff.indexOf(k) === -1); return on.length === 4 ? "all four" : on.join(" + "); },
         why: () => "only one level has alerts here",
         // Sets of the levels that have alerts here (L1 has none since the scanner dropped it: "L1 + L3" was just L3).
@@ -22860,7 +22909,7 @@
       const sig = (state.signals || []).find(g => g.id === id);
       if (!sig) return;
       const nse = sig.market === "nse" || /^NSE/.test(chanKey(sig)) || /\.(NS|BO)$/.test(sig.symbol);
-      const book = state.accounts.find(a => a.market === (nse ? "nse" : "crypto")) || state.accounts[0];
+      const book = shownBooks().find(a => a.market === (nse ? "nse" : "crypto") && !a.reportBroker) || shownBooks().find(a => a.market === (nse ? "nse" : "crypto")) || state.accounts[0];
       const today = iso(new Date()), now = new Date();
       const entry = signalEntry(sig);
       openTrade(null, {
@@ -23104,6 +23153,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.311', pr: 221, title: 'Hide a book', pts: ['Settings > Books & rules > Trading Books: Hide / Show on each book. A hidden book keeps its trades and balance but leaves every tab: the book bar, All accounts totals, Dashboard, Analysis, Calculator, goals', 'Delta is hidden for now: Signals has no Delta coin chip or Delta trades, and the Demo account plays on CoinDCX', 'Show brings it all back; the live bot is not touched'] },
       { v: '2026-12-15.310', pr: 220, title: 'Remove a strategy: it stays removed', pts: ['Remove and Add back on a strategy (Settings → Auto trade, and Signals → Auto trade) now go to the live bot at once, after one OK: it takes no new trades of a removed strategy from its next tick, and every device shows it removed', 'Before, Remove only changed this device until Save to bot; a later save of the bot settings (another device, or the 14 Dec settings change) threw it away, so removed strategies came back and the bot kept trading them', 'A Save to bot that fails now keeps your changes instead of dropping them'] },
       { v: '2026-12-15.309', pr: 219, title: 'Backtest: months up and down', pts: ['Signals > Backtest report: new Months up and down. How many months of the Period made money and how many lost, the longest run of up months and of down months, and the run now', 'Every month as a small tag (e.g. Mar \'25 +4.2R), green up, red down; all filters count', 'Same block in Auto trade (above Month by month) and in the Best settings report'] },
       { v: '2026-12-15.308', pr: 218, title: 'One Month pick on Analysis and Signals', pts: ['Analysis > Which trades > Period: the row of 6 month chips is now one Month dropdown with every month that has trades, newest first ("Dec \'26", "Jul \'26", "Mar \'25"). This month runs from the 1st to today.', 'Signals > Which alerts > Period has the same Month dropdown, back to the first alert loaded (Apr 2023), and it works with every other filter. The Auto trade tab has it too.'] },
