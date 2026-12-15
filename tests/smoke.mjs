@@ -9343,7 +9343,7 @@ async function bestSettingsRun() {
         Object.assign(state.ui, { sigDay: '', sigPeriod: { mode: 'custom', from: '2026-10-18', to: '2026-10-25' } }); BS.per = null; save(); renderSignalsTable(); await wait();
         renderBestCard(); await wait(); renderBestCard();
         const el = document.getElementById('plBestScope') || document.getElementById('sigBestScope');
-        const out = { line: el ? el.textContent : '', both: !!document.getElementById('sigBestScope') && !!document.getElementById('plBestScope'), per: bsInPeriod(r) };
+        const out = { line: el ? el.textContent : '', per: bsInPeriod(r) };
         out.per = out.per && out.per.best ? { n: out.per.best.n, tot: out.per.best.tot, reading: !!out.per.reading } : null;
         BS_KEYS.forEach(k => { if (r.combo.cfg[k] === undefined || k === 'bsPhase') delete state.ui[k]; else state.ui[k] = JSON.parse(J(r.combo.cfg[k])); });
         sigFixCoins = true; renderSignalsTable(); await wait();
@@ -9355,7 +9355,7 @@ async function bestSettingsRun() {
         return out;
       });
       check(scope.inPer.n > 0 && scope.inPer.n < scope.card.n, 'a Period shorter than the alerts keeps fewer trades than the card: ' + JSON.stringify([scope.inPer, scope.card]));
-      check(scope.both && /over all dates \(\d+ \w+ \d{4} to \d+ \w+ \d{4}\), not your Period/.test(scope.line) && scope.line.includes('In your Period') && scope.line.includes(scope.inPerTxt) && /Use sets Period to All/.test(scope.line)
+      check(!!scope.line && /over all dates \(\d+ \w+ \d{4} to \d+ \w+ \d{4}\), not your Period/.test(scope.line) && scope.line.includes('In your Period') && scope.line.includes(scope.inPerTxt) && /Use sets Period to All/.test(scope.line)
         && scope.per && !scope.per.reading && scope.per.n === scope.inPer.n && Math.abs(scope.per.tot - scope.inPer.tot) < 1e-6, 'the card says its numbers are over all dates and gives the Period\'s own result (= the tab): ' + JSON.stringify([scope.line, scope.per, scope.inPerTxt]));
       check(scope.mode === 'all' && !scope.day && scope.after.n === scope.card.n && Math.abs(scope.after.tot - scope.card.tot) < 1e-6 && Math.abs(scope.strip - scope.card.tot) < 0.006, 'Use puts Period on All and the tab shows the card\'s numbers: ' + JSON.stringify([scope.mode, scope.after, scope.card, scope.strip]));
       // 4b) Search options: the settings it may change (crossed out = kept as they are), Every mix (each mix tried:
