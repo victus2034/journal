@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.313">
+  <meta name="app-version" content="2026-12-15.315">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -13653,6 +13653,7 @@
       { k: "weekday", label: "Weekday", fn: g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : "?"; }, order: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] },
       { k: "week", label: "Week", fn: g => btWeekOf(g.date), sortKey: -1 },
       { k: "month", label: "Month", fn: g => String(g.date || "").slice(0, 7) || "?", sortKey: -1, show: k => /^\d{4}-\d{2}$/.test(k) ? fmtMonth(k) + " " + k.slice(0, 4) : k },
+      { k: "year", label: "Year", fn: g => /^\d{4}/.test(String(g.date || "")) ? String(g.date).slice(0, 4) : "?", sortKey: -1 },
       // BTC rows are crypto only: an Indian alert is its own group.
       { k: "btc", label: "BTC day", fn: g => { if (isNseSig(g)) return BTC_NSE; const b = mktBiasOn(g.date, g.time); return b ? MKT_LABEL[b] : "No BTC data"; }, order: ["Bullish", "Bearish", "Sideways", "No BTC data", BTC_NSE] },
       { k: "btctr", label: "BTC day trend", fn: g => { if (isNseSig(g)) return BTC_NSE; const b = mktBiasOn(g.date, g.time), r = mktDayRel(b, g.side === "short" ? "short" : "long"); return !b ? "No BTC data" : r ? MKT_REL_LABEL[r] : "Sideways day"; }, order: ["With trend", "Against trend", "Sideways day", "No BTC data", BTC_NSE] },
@@ -14003,8 +14004,8 @@
       const groups = {};
       pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [], lr: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
       graded.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; g.rs.push(x.o.r); g.lr.push({ d: x.pr.signal.date, r: x.o.r }); });
-      // A week or a month sits in one part of the alerts, so it gets no holds-up mark.
-      const lcut = dim.k === 'week' || dim.k === 'month' ? undefined : luckCut(pairs);
+      // A week, a month or a year sits in one part of the alerts, so it gets no holds-up mark.
+      const lcut = dim.k === 'week' || dim.k === 'month' || dim.k === 'year' ? undefined : luckCut(pairs);
       let rows = Object.keys(groups).map(k => { const g = groups[k], s = sigRunStats(g.rs); return { key: k, alerts: g.alerts, taken: g.taken, fill: (g.filled + g.nofill) ? g.filled / (g.filled + g.nofill) * 100 : null, n: s.n, win: s.win, avg: s.avg, tot: g.rs.length ? s.tot : null, pf: s.pf, dd: g.rs.length ? s.maxDD : null, best: s.best, worst: s.worst, lk: lcut === undefined || !g.rs.length ? null : luckOf(g.lr, lcut) }; });
       const COLS = [["key", dim.label], ["alerts", "Alerts"], ["fill", "Fill %"], ["n", "Graded"], ["win", "Win %"], ["avg", "Avg R"], ["tot", "Total R"], ["pf", "PF"], ["dd", "Max DD"], ["best", "Best"], ["worst", "Worst"], ["taken", "Taken"]];
       const so = state.ui.sigBtSort && COLS.some(c => c[0] === state.ui.sigBtSort.k) ? state.ui.sigBtSort : null;
@@ -23195,6 +23196,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
       { v: '2026-12-15.313', pr: 223, title: 'A removal left on one device: send it to the bot', pts: ['Settings → Auto trade and Signals → Auto trade: a strategy removed (or added back) on this device only, from before v.310 or a save that failed, now says so: "removed on this device only: the live bot still trades it"', 'Remove from the bot sends just that change (one confirm); Keep it on drops it from this device. Its card no longer shows a misleading Add back', 'Same for an added strategy (from a saved slot) taken out on this device only'] },
       { v: '2026-12-15.312', pr: 222, title: 'Best settings: Use shows the same numbers', pts: ['The best mix\'s numbers are over all dates, and the card now says so next to them, with the dates and what the mix makes in your Period', 'Use these settings also sets Period to All, so Signals shows the same Total R, trades and win rate as the card (before, a 12 Months Period showed only part of them)'] },
       { v: '2026-12-15.311', pr: 221, title: 'Hide a book', pts: ['Settings > Books & rules > Trading Books: Hide / Show on each book. A hidden book keeps its trades and balance but leaves every tab: the book bar, All accounts totals, Dashboard, Analysis, Calculator, goals', 'Delta is hidden for now: Signals has no Delta coin chip or Delta trades, and the Demo account plays on CoinDCX', 'Show brings it all back; the live bot is not touched'] },
