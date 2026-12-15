@@ -8934,6 +8934,17 @@ async function gradeRun() {
         eq(btDims().some(d => d.k === 'score'), false, 'fib dims have no score');
         state.ui.sigKind = 'zone';
         eq(btDims().some(d => d.k === 'score') && !btDims().some(d => d.k === 'grade'), true, 'zone dims: score, no grade');
+        // Break down by Year (v.315): right after Month, one row per year, newest first, alerts add up.
+        state.ui.sigKind = 'trendline';
+        const ks = btDims().map(d => d.k);
+        if (ks.indexOf('year') !== ks.indexOf('month') + 1) bad.push('Year not after Month: ' + ks.join(','));
+        setSigBtDim('year');
+        if (!has('year')) bad.push('no Year button');
+        const yRows = [...document.querySelectorAll('#plBdT tbody tr')].map(tr => tr.cells[0].textContent.trim());
+        if (!yRows.length || yRows.some(y => !/^\d{4}$/.test(y))) bad.push('year rows: ' + yRows.join(','));
+        if (yRows.join() !== yRows.slice().sort().reverse().join()) bad.push('years not newest first: ' + yRows.join(','));
+        const yAlerts = sum([...document.querySelectorAll('#plBdT tbody tr')].map(tr => +tr.cells[1].textContent));
+        eq(yAlerts, sigView.pairs.length, 'Year rows add up to every alert in view');
         state.ui.sigKind = 'trendline'; state.ui.sigBtDim = ''; save();
       } finally { mktBiasOn = real; }
       return bad;
