@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.316">
+  <meta name="app-version" content="2026-12-15.317">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -22146,12 +22146,19 @@
       return (typeof v === "number" ? String(+v.toFixed(4)) : String(v)) + (u ? (u === "x" ? "x" : " " + u.replace(/^\+/, "")) : "");
     }
     // ---- reading and writing bot_settings.json (sync token, sync repo) ----
-    let botSetBusy = false;
+    let botSetBusy = false, botSetP = null;
     async function botSetKick(force) {
-      if (botSetBusy || !state || !syncReady() || (!force && document.hidden)) return;
+      // A read already running: a quiet kick leaves it at that; a forced one (Read again, opening the tab, the 3.5 s
+      // after load) waits for it and reads again, so its caller sees the file as it is now. It used to return at
+      // once with nothing read (smoke test 15 Dec: a forced read right after a reload saw no file at all).
+      if (botSetBusy) { if (!force || !botSetP) return; try { await botSetP; } catch (e) { /* reported below */ } if (botSetBusy) return botSetP; }
+      if (!state || !syncReady() || (!force && document.hidden)) return;
       const c = state.ui.botSaved;
       if (!force && c && Date.now() - (c.read || 0) < BOT_READ_MS) return;
       botSetBusy = true;
+      return (botSetP = botSetRead());
+    }
+    async function botSetRead() {
       try {
         const got = await botSetGet(), was = state.ui.botSaved;
         const changed = !was || !was.read || was.sha !== got.sha || JSON.stringify(was.settings || {}) !== JSON.stringify(got.settings || {});
@@ -23251,6 +23258,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-15.317', pr: 227, title: 'Auto trade settings: a second read waits for the first', pts: ['Opening Settings → Auto trade, Read again or the Auto trade tab while the bot settings file was already being read did nothing. Now it waits for that read and reads the file again, so it always shows the file as it is now'] },
       { v: '2026-12-15.316', pr: 226, title: 'Signals: the same header on every tab', pts: ['Zone, Fib, Trendline and Auto trade now share the Trendline tab\'s header: the title and its line across the page, the tabs and Saved 1-5 in one row under it, Load scanner alerts and More on the right below', 'Fib and Auto trade no longer squeeze the tabs in beside the title, which wrapped its line onto three rows'] },
       { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
       { v: '2026-12-15.314', pr: 224, title: 'Load scanner alerts: pick the alert type', pts: ['Signals > Load scanner alerts: new Alert type row (All · Zones · Fib · Trendline, several can be on). Only the picked types are loaded, and files only other types need are skipped, so it is faster', 'The pick is remembered and the 10-minute refresh uses it too, like Timeframe. Alerts of other types already on this device stay'] },
