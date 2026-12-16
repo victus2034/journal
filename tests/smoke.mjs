@@ -8920,8 +8920,8 @@ async function weekdayRun() {
       eq(sigAdxParse('gt|30').k, 'gt|30', 'parse gt'); eq(sigAdxParse('lt|77').k, 'lt|20', 'odd level = 20'); eq(sigAdxParse('junk'), null, 'junk = off');
       eq(sigAdxLabel('gt|35'), 'skip coin ADX over 35', 'adx label');
       eq(Array.from(sigWilder([1, 2, 3, 4], 2)).map(v => isNaN(v) ? 'x' : v).join(','), 'x,1.5,2.25,3.125', 'Wilder by hand');
-      // a steady climb: one-way trend (ADX near 100) and an even swing (volatility near its usual)
-      { const N = 300, c = [], h = [], l = []; for (let i = 0; i < N; i++) { c.push(100 + i); h.push(101 + i); l.push(99 + i); }
+      // a steady 1%-a-day climb with a 1% range: one-way trend (ADX near 100), an even swing (volatility at its usual)
+      { const N = 300, c = [], h = [], l = []; for (let i = 0; i < N; i++) { const x = 100 * Math.pow(1.01, i); c.push(x); h.push(x * 1.01); l.push(x * 0.99); }
         const x = sigIndOf({ c: Float64Array.from(c), h: Float64Array.from(h), l: Float64Array.from(l) });
         if (!(x.adx[N - 1] > 95)) bad.push('steady climb ADX ' + x.adx[N - 1]);
         if (!(Math.abs(x.atrRel[N - 1] - 1) < 0.1)) bad.push('steady climb volatility ' + x.atrRel[N - 1]);
