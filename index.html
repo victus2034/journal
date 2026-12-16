@@ -18703,7 +18703,7 @@
     let botLpMemo = null;
     function botLpStats(sim) {
       const rows = sim.taken.filter(it => it.o).sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1)), st = sigRunStats(rows.map(it => it.o.r));
-      return { n: st.n, tot: st.tot, avg: st.avg, win: st.win, dd: st.maxDD, ls: st.maxLs, rdd: st.maxDD > 0 ? st.tot / st.maxDD : null, ph: sim.phases.length };
+      return { trades: st.n, tot: st.tot, avg: st.avg, win: st.win, dd: st.maxDD, ls: st.maxLs, rdd: st.maxDD > 0 ? st.tot / st.maxDD : null, ph: sim.phases.length };
     }
     function botLpReport(items, c, o, lp, S) {
       const lim = { coin: o.coin, kill: o.kill, rate: o.rate };
@@ -18774,9 +18774,9 @@
       const d = (x, y, good) => x == null || y == null ? '' : '<span class="' + ((y - x) * good > 1e-9 ? 'text-emerald-400' : (y - x) * good < -1e-9 ? 'text-rose-400' : 'text-slate-500') + '">' + (y - x > 0 ? '+' : '') + (Math.abs(y - x) < 0.005 ? '0' : (y - x).toFixed(2)) + '</span>';
       const lines = [
         ['Total R', rfmt(b.tot), rfmt(w.tot), d(b.tot, w.tot, 1)],
-        ['Trades', String(b.n), String(w.n), d(b.n, w.n, 0)],
-        ['Win rate', b.n ? pct(b.win) : '—', w.n ? pct(w.win) : '—', d(b.win, w.win, 1)],
-        ['Average R', b.n ? rfmt(b.avg) : '—', w.n ? rfmt(w.avg) : '—', d(b.avg, w.avg, 1)],
+        ['Trades', String(b.trades), String(w.trades), d(b.trades, w.trades, 0)],
+        ['Win rate', b.trades ? pct(b.win) : '—', w.trades ? pct(w.win) : '—', d(b.win, w.win, 1)],
+        ['Average R', b.trades ? rfmt(b.avg) : '—', w.trades ? rfmt(w.avg) : '—', d(b.avg, w.avg, 1)],
         ['Max drawdown', b.dd ? '-' + b.dd.toFixed(2) + 'R' : '0R', w.dd ? '-' + w.dd.toFixed(2) + 'R' : '0R', d(b.dd, w.dd, -1)],
         ['Worst losing run', String(b.ls), String(w.ls), d(b.ls, w.ls, -1)],
         ['R ÷ drawdown', f2(b.rdd), f2(w.rdd), d(b.rdd, w.rdd, 1)]
@@ -18794,7 +18794,7 @@
           ? rep.phases.length + ' losing phase' + (rep.phases.length === 1 ? '' : 's') + ', ' + Math.round(days) + ' days in all. In them ' + kept + ' trade' + (kept === 1 ? '' : 's') + ' went in (<span class="' + tone(rK) + '">' + rfmt(rK) + '</span>) and ' + skN + ' were skipped (they would have made <span class="' + tone(rS) + '">' + rfmt(rS) + '</span>' + (skN ? (rS < 0 ? ', so the filter saved ' + rfmt(-rS).replace('+', '') : ', so the filter cost ' + rfmt(rS).replace('+', '')) : '') + ').'
           : 'No losing phase in this period with this start.') + '</p>';
       // Every start
-      const best = arr => { let bi = -1, bv = -Infinity; arr.forEach((r, i) => { if (r.n >= 10 && r.rdd != null && r.rdd > bv) { bv = r.rdd; bi = i; } }); return bi; };
+      const best = arr => { let bi = -1, bv = -Infinity; arr.forEach((r, i) => { if (r.trades >= 10 && r.rdd != null && r.rdd > bv) { bv = r.rdd; bi = i; } }); return bi; };
       const tbl = (id, head, rows, lab, cur, click) => {
         const bi = best(rows);
         return '<div class="overflow-x-auto mt-1"><table id="' + id + '" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">' + head + '</th><th class="text-right">Phases</th><th class="text-right">Total R</th><th class="text-right">vs normal</th><th class="text-right">Max DD</th><th class="text-right">R ÷ DD</th></tr></thead><tbody>'

@@ -8052,7 +8052,7 @@ async function autoTradeRun() {
       out.card = vis(document.getElementById('botLpCard')); out.rule = (document.getElementById('botLpRule') || {}).textContent || '';
       out.starts = document.querySelectorAll('#botLpStarts tbody tr').length; out.holds = document.querySelectorAll('#botLpHolds tbody tr').length;
       out.keep = [...document.querySelectorAll('#botLpKeep [data-botlpkeep].on')].map(x => x.dataset.botlpkeep).join();
-      out.now = rep && Math.abs(rep.now.tot - botLast.st.tot) < 1e-9 && rep.now.n === botLast.st.n;
+      out.now = rep && Math.abs(rep.now.tot - botLast.st.tot) < 1e-9 && rep.now.trades === botLast.st.n;
       out.cur = rep && (() => { const r = rep.starts.find(x => x.by === 'trades' && x.n === 5); return !!r && Math.abs(r.tot - rep.now.tot) < 1e-9; })();
       out.baseTot = rep ? rep.base.tot : null; out.skips = botLast.sim.skip.lp; out.ph = rep ? rep.phases.length : -1;
       out.lpOnly = botLast.sim.all.filter(it => it.skip === 'lp').every(it => it.lp && ['brk', 'L3', 'L4'].indexOf(botLpType(it.pr.signal)) === -1);
