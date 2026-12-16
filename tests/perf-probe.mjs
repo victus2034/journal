@@ -137,7 +137,14 @@ async function cmp(file, kind) {
     slotPick(1); const txt = id => ((document.getElementById(id) || {}).innerText || '').replace(/\s+/g, ' ').trim();
     const shown = ['sigEdgeStrip', 'signalsTableBody', 'sigChanBar', 'sigCalendar'].map(txt).join(' | ');
     let h = 0; for (let i = 0; i < shown.length; i++) h = (h * 31 + shown.charCodeAt(i)) | 0;
-    return { click: med(t), clicks: t, sw: med(sw), hash: h, len: shown.length, sample: shown.slice(0, 160), v: document.querySelector('meta[name=app-version]').content };
+    await new Promise(x => setTimeout(x, 4000));
+    const q = { prog: tgtProg ? tgtProg.done + '/' + tgtProg.total : '-', qlen: tgtQ.length, wanted: tgtQ.filter(it => (tgtWant[it.k] || 0) >= tgtGen - 1).length, kinds: tgtQ.reduce((a, it) => { a[it.g.kind] = (a[it.g.kind] || 0) + 1; return a; }, {}) };
+    let bad = 0, n = 0;
+    if (typeof tgtHoldKeyNow === 'function') {
+      const all = state.signals.concat(sigView.pairs.map(p => p.signal));
+      all.forEach(g => { ['tp', '20'].forEach(h => { n++; if (tgtHoldKey(g, h) !== tgtHoldKeyNow(g, h === 'tp')) bad++; }); if (tgtKey(g) !== tgtKeyNow(g) || sigCandleSrc(g) !== sigCandleSrcNow(g)) bad++; });
+    }
+    return { q, keyCheck: n + ' checked, ' + bad + ' differ', demoLive: !!demoLive, click: med(t), clicks: t, sw: med(sw), hash: h, len: shown.length, sample: shown.slice(0, 160), v: document.querySelector('meta[name=app-version]').content };
   }, kind);
   console.log('CMP', file || 'index.html', kind, JSON.stringify(r), errs.length ? 'ERR ' + errs.slice(0, 3).join(' | ') : '');
   await ctx.close();
