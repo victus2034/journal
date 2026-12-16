@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.323">
+  <meta name="app-version" content="2026-12-16.326">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -4993,7 +4993,7 @@
       const grK = sigGradeKey(), grN0 = pairs.length;
       renderSigGradeBar(kind, sigGradeCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
       if (grK) { pairs = pairs.filter(pr => sigGradePass(pr.signal, grK)); preCoin = preCoin.filter(pr => sigGradePass(pr.signal, grK)); }
-      // EMA (v.323): crypto only, like the BTC rows; the daily candles load in the background and the tab redraws.
+      // EMA (v.326): crypto only, like the BTC rows; the daily candles load in the background and the tab redraws.
       const emaO = btcHere ? sigEmaOpt() : null, emaN0 = pairs.length;
       document.querySelectorAll('#view-signals .sig-row[data-k="ema"]').forEach(r => r.classList.toggle('hidden', !btcHere));
       if (emaO) {
@@ -5609,12 +5609,15 @@
           const dayPnlBefore = dayPnl;
           const sig = sigOf[t.id] || null;
           let stopUsed = null, stopSrc = null, riskAmt = null;
+          const bo = tradeBy(o) === "auto" ? botMatches()[o.id] : null;
           if (o.rep) {
-            // Only an alert's stop, on the fills' prices (in dollars), taken into the book's money.
-            const px = o.px;
-            if (px && sig && typeof sig.stop === "number" && stopOk({ entry: px.entry, direction: px.direction, stop: sig.stop })) {
-              stopSrc = "alert stop"; stopUsed = sig.stop;
-              riskAmt = Math.abs(px.entry - sig.stop) * px.qty * (notional != null ? notional / (px.entry * px.qty) : 1 / fxk(a, "USD"));
+            // The bot's own stop for a trade it placed (lakky, 16 Dec: NEAR's 1D break went in with a wick stop
+            // at 2.808, the alert's was 2.997), else the alert's, on the fills' prices (in dollars), in the book's money.
+            const px = o.px, botSl = bo && px && bo.sl > 0 && stopOk({ entry: px.entry, direction: px.direction, stop: bo.sl }) ? bo.sl : 0;
+            if (botSl) { stopSrc = "bot's stop"; stopUsed = botSl; }
+            else if (px && sig && typeof sig.stop === "number" && stopOk({ entry: px.entry, direction: px.direction, stop: sig.stop })) { stopSrc = "alert stop"; stopUsed = sig.stop; }
+            if (stopUsed != null) {
+              riskAmt = Math.abs(px.entry - stopUsed) * px.qty * (notional != null ? notional / (px.entry * px.qty) : 1 / fxk(a, "USD"));
             }
           } else {
             if (stopOk(t)) { stopUsed = t.stop; stopSrc = t.stopSrc === "alert" ? "alert stop" : t.stopSrc === "bot" ? "bot's stop" : "your stop"; }
@@ -5628,7 +5631,6 @@
           // A live bot trade is judged by the bot's own plan, not the book's max risk %: the bot sizes by its
           // own risk a trade (Auto trade), so the book's % called every one of its trades oversized (review, 14 Dec).
           // Its loss is over the limit only past 1.3x what its own stop would have lost.
-          const bo = tradeBy(o) === "auto" ? botMatches()[o.id] : null;
           if (bo) {
             const conv = o.rep ? (notional != null && o.px && o.px.entry * o.px.qty > 0 ? notional / (o.px.entry * o.px.qty) : 1 / fxk(a, "USD")) : 1;
             const botRisk = bo.price > 0 && bo.sl > 0 && bo.qty > 0 ? Math.abs(bo.price - bo.sl) * bo.qty * conv : null;
@@ -6102,7 +6104,7 @@
             + '<div class="text-[10px] text-slate-500" data-out="in">' + esc(istStamp(d.px.inMs)) + ' · in ' + dp(d.px.entry) + ' · SL ' + dp(d.px.stop) + '</div></td>'
             + '<td class="py-2 px-2 text-right whitespace-nowrap"><div class="' + (d.you >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(signedMoney(d.you, cur)) + '</div><div class="text-[10px] text-slate-500">' + rfmt(d.youR) + (exitPx > 0 ? ' · out ' + dp(exitPx) : '') + '</div>'
             + (isFinite(d.youOut) ? '<div class="text-[10px] text-slate-500" data-out="you" title="When you closed (IST)">' + esc(istStamp(d.youOut)) + '</div>' : '') + '</td>'
-            + '<td class="py-2 px-2 text-right whitespace-nowrap"><div class="' + (d.money >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(signedMoney(d.money, cur)) + '</div><div class="text-[10px] text-slate-500">' + rfmt(d.r) + ' · ' + esc(d.label) + '</div>' + anPlanOutHtml(d) + '</td>'
+            + '<td class="py-2 px-2 text-right whitespace-nowrap"><div class="' + (d.money >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(signedMoney(d.money, cur)) + '</div><div class="text-[10px] text-slate-500">' + rfmt(d.r) + ' · ' + esc(d.label) + (d.bot ? ' <span data-planrules="bot" class="text-violet-300" title="' + esc(d.bot) + '">· bot</span>' : '') + '</div>' + anPlanOutHtml(d) + '</td>'
             + '<td class="py-2 px-2 text-right font-semibold whitespace-nowrap ' + (d.diff > 0 ? 'text-rose-300' : d.diff < 0 ? 'text-emerald-300' : 'text-slate-400') + '">' + esc(signedMoney(d.diff, cur)) + '</td>'
             + '<td class="py-2 px-2 whitespace-nowrap ' + (v.bad > 0 ? 'text-rose-300' : v.bad < 0 ? 'text-emerald-300' : 'text-slate-400') + '" title="' + esc(v.why) + '">' + esc(v.label) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -12163,6 +12165,29 @@
       return { side, entry, stop: x.stopPx, inMs, sym: tgtSym(o.symbol) };
     }
     function anDemoKey(x, px, hold) { return ["an", x.t.id, px.sym, px.side, px.entry, px.stop, px.inMs, hold || anHold()].join("|"); }
+    // The rules one trade is replayed with (lakky, 16 Dec: "auto trade itself shift the sl and it got hit"). A trade
+    // the live bot placed is played with the exits the bot ran it with (its order's target, Trail TP, SL shift and
+    // hold: botRulesOf), so the plan is what the bot itself does from that fill; every other trade with How each
+    // trade is played. bot: the bot's rules, or null. ck: what the result depends on. null while the demo is off.
+    function anDemoRules(x) {
+      const tg = anTgt();
+      if (!tg) return null;
+      const o = x.t.orig || x.t, m = tradeBy(o) === "auto" ? botMatches()[o.id] : null;
+      const b = m && m.rules != null ? m.rules || BOT_DEMO_RULES : null;
+      if (!b) return { tg, mv: anStopRule(), tr: anTrailRule(), hold: anHold(), bot: null, ck: "" };
+      const btg = SIG_TGTS.find(q => q.r === b.target) || { k: b.target + "R", r: b.target };
+      // The bot's own checks (coindcx_live.apply_best): a shift fires only under the first target; no step, no trail.
+      const mv = b.shAt > 0 && b.shAt < b.target ? (b.shTo === 0 ? stopMove("be", b.shAt) : stopMove("shift", b.shAt, b.shTo)) : null;
+      const tr = b.step > 0 ? trailMove("R", b.step, b.gap) : null;
+      return { tg: btg, mv, tr, hold: b.hold > 0 ? "bd" + b.hold : "tp", bot: b, ck: "bot:" + [b.target, b.step, b.gap, b.shAt, b.shTo, b.hold].join(",") };
+    }
+    // The bot's rules in a line, for the plan cell's tip: "Replayed with the bot's own stop and exits for this trade: Exit 1.5R · SL to +0.25R at 1R · Trail TP …".
+    function anBotRulesTxt(R) { return R && R.bot ? "Replayed with the bot's own stop and exits for this trade: " + ["Exit " + R.tg.k, R.mv ? R.mv.label : "stop stays", R.tr && R.tr.label, R.bot.hold > 0 ? "closed after " + R.bot.hold + " days" : "held till TP or SL"].filter(Boolean).join(" · ") : ""; }
+    // A hold's length in ms (Infinity: till TP / SL). "bd<days>" is a bot order's hold.
+    function anHoldMs(hold) {
+      const h = AN_HOLDS.find(x => x.k === hold), m = /^bd(\d+(?:\.\d+)?)$/.exec(String(hold || ""));
+      return h && h.ms ? h.ms : m ? Number(m[1]) * 864e5 : Infinity;
+    }
     // Pure: one trade replayed from its entry. bars = [{ t, h, l, c, r }] (ms; any mix
     // of candle sizes, in time order, no overlaps); the fill is the candle the entry
     // falls in. end = when Hold closes it (Infinity: till TP or SL).
@@ -12178,7 +12203,7 @@
     // (part: read again only if the rules change).
     const AN_SEGS = [[1, "1m", 15], [15, "15m", 240], [240, "4h", 0]];
     async function anDemoRead(px, hold, settled) {
-      const h = AN_HOLDS.find(x => x.k === hold), end = h && h.ms ? px.inMs + h.ms : Infinity, now = Date.now();
+      const end = px.inMs + anHoldMs(hold), now = Date.now();
       let bars = [], from = Math.floor(px.inMs / 60000) * 60000 - 60000, w = null;
       for (let i = 0; i < AN_SEGS.length; i++) {
         const [m, res, nx] = AN_SEGS[i], ms = m * 60000;
@@ -12208,21 +12233,21 @@
     let anDemoBusy = false, anDemoProg = null, anDemoFail = 0;
     async function anDemoLoad(rows) {
       if (anDemoBusy || !tgtReady || navigator.onLine === false) return;
-      const hold = anHold(), seen = {}, now = Date.now(), tg = anTgt(), mv = anStopRule(), tr = anTrailRule();
-      if (!tg) return;
+      const seen = {}, now = Date.now();
+      if (!anTgt()) return;
       // With Trail TP on, "Target" only means the walk stopped a hair short of the target's
-      // rounded level: not final, read on (a longer walk ends it as Trail TP).
-      const settled = (px, w) => { const o = tgtScore({ entry: px.entry, stop: px.stop, side: px.side, market: "" }, w, tg, true, mv, tr); return !!o && !(tr && tr.step > 0 && o.label === "Target"); };
+      // rounded level: not final, read on (a longer walk ends it as Trail TP). R: the trade's rules (anDemoRules).
+      const settled = (px, w, R) => { const o = tgtScore({ entry: px.entry, stop: px.stop, side: px.side, market: "" }, w, R.tg, true, R.mv, R.tr); return !!o && !(R.tr && R.tr.step > 0 && o.label === "Target"); };
       const todo = [];
       rows.forEach(x => {
         const px = anDemoPx(x);
         if (px.why) return;
-        const k = anDemoKey(x, px, hold), c = tgtCache()[k];
+        const R = anDemoRules(x), k = anDemoKey(x, px, R.hold), c = tgtCache()[k];
         // Kept: finished, closed by these rules, or open and read in the last 15 minutes. A walk kept
         // before it carried the plan's exit time (v.230: shown under Plan) is read once more.
         const timed = c && (c.none || (c.ft != null && Array.isArray(c.pt) && c.ps));
-        if (seen[k] || tgtTried[k] || (timed && (c.none || c.sl || c.done || settled(px, c) || (!c.part && now - (c.at || 0) < AN_OPEN_MS)))) return;
-        seen[k] = 1; todo.push({ px, k });
+        if (seen[k] || tgtTried[k] || (timed && (c.none || c.sl || c.done || settled(px, c, R) || (!c.part && now - (c.at || 0) < AN_OPEN_MS)))) return;
+        seen[k] = 1; todo.push({ px, k, R });
       });
       if (!todo.length) return;
       anDemoBusy = true; anDemoProg = { done: 0, total: todo.length };
@@ -12233,7 +12258,7 @@
           const it = todo.shift();
           tgtTried[it.k] = 1;
           try {
-            const w = await anDemoRead(it.px, hold, w => settled(it.px, w));
+            const w = await anDemoRead(it.px, it.R.hold, w => settled(it.px, w, it.R));
             ok++;
             // Kept on this device: a finished walk for good, an open one with when it was
             // read, one cut short (part) until other rules need more of it.
@@ -12260,20 +12285,20 @@
       if (!tg) return null;
       const px = anDemoPx(x);
       if (px.why) return { why: px.why };
-      const k = anDemoKey(x, px), w = tgtCache()[k] || tgtLive[k];
+      const R = anDemoRules(x), k = anDemoKey(x, px, R.hold), w = tgtCache()[k] || tgtLive[k];
       if (!w) return { why: tgtTried[k] && !anDemoBusy ? "nodata" : "loading" };
       if (w.none) return { why: "nodata", none: w.none };
-      const ck = [k, tg.k, JSON.stringify(anPlayRaw().stop || null), JSON.stringify(anPlayRaw().trail || null), anNoFee(), w.m, w.sl, w.done, w.part, w.at, (w.p || []).length].join("|");
+      const ck = [k, tg.k, JSON.stringify(anPlayRaw().stop || null), JSON.stringify(anPlayRaw().trail || null), R.ck, anNoFee(), w.m, w.sl, w.done, w.part, w.at, (w.p || []).length].join("|");
       const hit = anDemoMemo.get(x);
       if (hit && hit.ck === ck) return hit.v;
-      const o = tgtScore({ entry: px.entry, stop: px.stop, side: px.side, market: "" }, w, tg, true, anStopRule(), anTrailRule());
+      const o = tgtScore({ entry: px.entry, stop: px.stop, side: px.side, market: "" }, w, R.tg, true, R.mv, R.tr);
       let v;
       // Cut short for other rules: its later candles are on the way.
-      if (!o) v = { why: w.part && !(tgtTried[k] && !anDemoBusy) ? "loading" : "open" };
+      if (!o) v = { why: w.part && !(tgtTried[k] && !anDemoBusy) ? "loading" : "open", bot: R.bot ? 1 : 0 };
       else {
         const t = x.t, orig = t.orig || t, risk = x.riskAmt, fees = orig.fees || 0;
         const plan = o.r * risk - fees, you = orig.pnl || 0;
-        v = { label: o.label, r: plan / risk, youR: you / risk, money: plan * x.k, you: you * x.k, diff: (plan - you) * x.k, px };
+        v = { label: o.label, r: plan / risk, youR: you / risk, money: plan * x.k, you: you * x.k, diff: (plan - you) * x.k, px, bot: R.bot ? anBotRulesTxt(R) : "" };
         v.verdict = anVerdict(v);
         // When you closed, and when the plan hit its TP / SL (the open of the candle it happened in; Time exit: the hold's end).
         v.youOut = anYouOutMs(orig, px.inMs);
@@ -12324,9 +12349,11 @@
     }
     // One line on what the demo covers, for the strip and the Demo section.
     function anDemoNote(rows) {
-      const n = { nse: 0, nostop: 0, noprice: 0, loading: 0, nodata: 0, open: 0, ok: 0 };
-      rows.forEach(x => { const d = anDemoOf(x); if (d) n[d.why || "ok"]++; });
+      const n = { nse: 0, nostop: 0, noprice: 0, loading: 0, nodata: 0, open: 0, ok: 0, bot: 0 };
+      rows.forEach(x => { const d = anDemoOf(x); if (d) { n[d.why || "ok"]++; if (d.bot) n.bot++; } });
       const bits = [n.ok + " of " + rows.length + " trades replayed"];
+      // Auto trades are played on the bot's own exits, not these rules (anDemoRules).
+      if (n.bot) bits.push(n.bot + " Auto on the bot's own exits");
       if (n.nostop) bits.push(n.nostop + " with no stop");
       // Still running on the plan (lakky, 14 Dec: "it said 10 open trades, is it true?"): you closed these;
       // only the replay has reached neither its TP nor its SL yet. Not open positions.
@@ -12337,7 +12364,7 @@
       if (anDemoProg) bits.push("reading prices " + anDemoProg.done + "/" + anDemoProg.total + "…");
       else if (n.loading && navigator.onLine === false) bits.push("offline: prices load once the connection is back");
       else if (n.loading) bits.push(n.loading + " waiting for prices");
-      const tip = [n.nostop ? "No stop: neither you nor its alert set one, so there is nothing to replay." : "", n.open ? "Still running on the plan: you closed these trades, but on the candles since their entry price has reached neither the plan's TP nor its SL yet, so the plan has no result for them." : ""].filter(Boolean).join(" ");
+      const tip = [n.bot ? "Auto: a trade the live bot placed is replayed from its fill with the bot's own stop and the exits it ran that trade with (its target, Trail TP, SL shift), so the plan is what the bot itself would do. The rules above are for your own trades." : "", n.nostop ? "No stop: neither you nor its alert set one, so there is nothing to replay." : "", n.open ? "Still running on the plan: you closed these trades, but on the candles since their entry price has reached neither the plan's TP nor its SL yet, so the plan has no result for them." : ""].filter(Boolean).join(" ");
       return { n, text: bits.join(" · "), tip, fail: !anDemoProg && anDemoFail ? anDemoFail : 0 };
     }
     // Your real P&L on every trade in view (closed trades, as you closed them), in the currency on screen.
@@ -12351,8 +12378,8 @@
         const d = anDemoOf(x);
         if (!d || d.why !== "open") return;
         out.n++;
-        const px = anDemoPx(x), w = tgtCache()[anDemoKey(x, px)] || tgtLive[anDemoKey(x, px)];
-        const o = w && !w.none ? tgtScore({ entry: px.entry, stop: px.stop, side: px.side, market: "" }, w, tg, true, anStopRule(), anTrailRule(), null, true) : null;
+        const px = anDemoPx(x), R = anDemoRules(x), k = anDemoKey(x, px, R.hold), w = tgtCache()[k] || tgtLive[k];
+        const o = w && !w.none ? tgtScore({ entry: px.entry, stop: px.stop, side: px.side, market: "" }, w, R.tg, true, R.mv, R.tr, null, true) : null;
         if (!o || !isFinite(o.r)) return;
         const orig = x.t.orig || x.t;
         out.priced++; out.money += (o.r * x.riskAmt - (orig.fees || 0)) * x.k;
@@ -18714,7 +18741,7 @@
       if (tr.on) { b.step = +tr.step; b.gap = +tr.gap; }
       if (cfg.sigPart && cfg.sigPart.q > 0) why.push("partial exits have no live version");
       if (cfg.sigHold && cfg.sigHold !== "tp") { const d = parseInt(cfg.sigHold, 10); if (/^\d+d$/.test(cfg.sigHold) && d > 0 && d <= 60) b.hold = d; else why.push("Hold " + cfg.sigHold + " has no live version"); }
-      // EMA (v.323): a backtest filter only (lakky, 2026-12-16: "i want it for long term test"); the bot cannot read it.
+      // EMA (v.326): a backtest filter only (lakky, 2026-12-16: "i want it for long term test"); the bot cannot read it.
       if (sigEmaParse(cfg.sigEma)) why.push("the EMA filter (" + sigEmaLabel(cfg.sigEma) + ") is backtest only, the bot has no live version");
       if (b.target && b.shAt > 0 && !(b.shTo < b.shAt && b.shAt < b.target)) why.push("SL shift to +" + b.shTo + "R at +" + b.shAt + "R does not fit a " + b.target + "R target");
       // the channel note is only a note: the backtest plays 1D too
@@ -22256,7 +22283,20 @@
       return { id: cText(id || o.pair + "@" + placed, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed, fill, exit,
         status: cText(o.status || "", 12), price: botNum(o.fill_price) || botNum(o.entry), sl: botNum(o.sl),
         kind: /^tlbreak\|/.test(id) ? "TL BR" : /^tl\|/.test(id) ? "TL" : o.kind === "fib" || /^fib\|/.test(id) ? "FIB" : "", why: cText(o.exit_why || "", 40),
-        setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.setup_name || "", 40) : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "", plan: botNum(o.plan_entry), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk) };
+        setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.setup_name || "", 40) : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "", plan: botNum(o.plan_entry), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk), rules: botRulesOf(o.rules == null ? 0 : o.rules) };
+    }
+    // The exits the bot ran a trade with: its order's rules (target, Trail TP step and gap, SL shift, hold days),
+    // for Demo vs you (lakky, 16 Dec: ARB's plan made +0.65R on a +0.75R SL shift while the bot shifted to +0.25R
+    // and was closed there). 0: the order has none in the file (orders before 5 Dec), and the bot ran those on
+    // its demo's rules (BOT_DEMO_RULES = coindcx_demo.py's). null: rules it can't read.
+    const BOT_DEMO_RULES = { target: 1.5, step: 0.25, gap: 0.5, shAt: 1, shTo: 0.75, hold: 0 };
+    function botRulesOf(r) {
+      if (r === 0 || r === null) return 0;
+      if (!r || typeof r !== "object") return null;
+      const n = (v, lo, hi) => { const x = v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); return isFinite(x) && x >= lo && x <= hi ? x : NaN; };
+      const pick = (a, b) => r[a] !== undefined ? r[a] : r[b];
+      const o = { target: n(r.target, 0.1, 20), step: n(r.step, 0, 5), gap: n(r.gap, 0, 5), shAt: n(pick("shift_at", "shAt"), 0, 20), shTo: n(pick("shift_to", "shTo"), -5, 20), hold: n(pick("hold_days", "hold"), 0, 365) };
+      return Object.keys(o).every(k => !isNaN(o[k])) ? o : null;
     }
     function botR(v) { const x = v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); return isFinite(x) && Math.abs(x) < 1000 ? x : null; }
     // a trade's money result (USDT, signed), null when the file has none
@@ -22267,7 +22307,7 @@
       const list = c.list.filter(o => o && typeof o === "object" && typeof o.id === "string" && typeof o.pair === "string" && (o.side === "long" || o.side === "short") && botNum(o.placed) && (botNum(o.fill) || botNum(o.exit)))
         .slice(-2000).map(o => ({ id: cText(o.id, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed: botNum(o.placed), fill: botNum(o.fill), exit: botNum(o.exit),
           status: cText(o.status || "", 12), price: botNum(o.price), sl: botNum(o.sl), kind: cText(o.kind || "", 6), why: cText(o.why || "", 40),
-          setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.cname || "", 40) : "", lvl: /^L[1-4]$/.test(String(o.lvl || "")) ? String(o.lvl) : "", plan: botNum(o.plan), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk) }));
+          setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.cname || "", 40) : "", lvl: /^L[1-4]$/.test(String(o.lvl || "")) ? String(o.lvl) : "", plan: botNum(o.plan), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk), rules: o.rules === undefined ? null : botRulesOf(o.rules) }));
       return { list, at: Number(c.at) > 0 ? Number(c.at) : 0, read: Number(c.read) > 0 ? Number(c.read) : 0, err: cText(c.err || "", 120), rules: typeof c.rules === "string" ? cText(c.rules, 600) : "" };
     }
     function botOrders() { const c = state.ui.botOrders; return c && Array.isArray(c.list) ? c.list : []; }
@@ -23933,7 +23973,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-16.323', pr: 232, title: 'EMA filter for backtests', pts: ['Signals > Fib and Trendline: an EMA row under News trades. Off, With trend, Against trend or Not stretched, on the coin\'s or BTC\'s 20, 50, 100 or 200 day EMA (the average price of the last N days, newer days counting more)', 'Not stretched leaves out trades that start too far past the EMA (10% to 30%). On Trendline slot 2 (2023-26), leaving out trades over 20% past the coin\'s 50 day EMA made +186R instead of +162R, with a 20R worst drawdown instead of 26R', 'Backtest only: Saved slots, Best settings and Compare follow it, the live bot and Auto trade never read it'] },
+      { v: '2026-12-16.326', pr: 232, title: 'EMA filter for backtests', pts: ['Signals > Fib and Trendline: an EMA row under News trades. Off, With trend, Against trend or Not stretched, on the coin\'s or BTC\'s 20, 50, 100 or 200 day EMA (the average price of the last N days, newer days counting more)', 'Not stretched leaves out trades that start too far past the EMA (10% to 30%). On Trendline slot 2 (2023-26), leaving out trades over 20% past the coin\'s 50 day EMA made +186R instead of +162R, with a 20R worst drawdown instead of 26R', 'Backtest only: Saved slots, Best settings and Compare follow it, the live bot and Auto trade never read it'] },
+      { v: '2026-12-16.325', pr: 234, title: 'Demo vs you: Auto trades follow the bot\'s own exits', pts: ['Analysis > Demo vs you: a trade the live bot placed is now replayed with that bot order\'s own rules (its SL shift, Trail TP and target), not the panel\'s Move SL. ARB showed Plan +$0.86 from a +0.75R shift; the bot\'s rule was +0.25R, and the plan now ends near the bot\'s real exit', 'CoinDCX report trades use the bot\'s stop for R when it differs from the alert\'s, so You R and Plan R match the real risk. A small · bot mark shows which rows use the bot\'s rules. The live bot is not changed'] },
       { v: '2026-12-16.322', pr: 227, title: 'Auto trade settings: a second read waits for the first', pts: ['Opening Settings → Auto trade, Read again or the Auto trade tab while the bot settings file was already being read did nothing. Now it waits for that read and reads the file again, so it always shows the file as it is now'] },
       { v: '2026-12-16.321', pr: 231, title: 'Losing phase on Fib and Trendline', pts: ['Signals > Fib and Trendline: a Losing phase filter row and a Losing phase section (Improve). Each tab keeps its own; while On with types picked, every section follows it. The live bot is not changed', 'Then trade lists the four trendline types (Support TL, Resistance TL, SP TL BR, RS TL BR) or Fib L1-L4, only those in view, and nothing is picked until you pick. The card tests every mix and suggests the best five by R ÷ drawdown; Use turns one on', 'Auto trade says loading BTC prices and fills in by itself, instead of no alerts and zeros'] },
       { v: '2026-12-16.320', pr: 230, title: 'Signals taps faster', pts: ['Signals > Fib and Trendline: tapping a slot or switching tabs redraws 25 to 30% faster (13,846 alerts: Trendline about 0.41 s to 0.31 s a tap, Fib 0.21 s to 0.14 s). Each alert\'s price key is now worked out once and kept, not rebuilt many times a draw. Every number stays the same', 'Hiding Zone was not the cause: v.318 drew as fast as v.316'] },
