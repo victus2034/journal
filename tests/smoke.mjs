@@ -8034,28 +8034,49 @@ async function autoTradeRun() {
     check(tab.per.split(' ').every(x => +x.split(':')[1].split('/')[1] > 0), 'every setup has graded alerts on the fixture: ' + tab.per);
     // v.319 Losing phase test (backtest only): by hand, then on the tab.
     const lpHand = await page.evaluate(() => {
-      const D = 864e5, H = 36e5, br = { kind: 'trendline', key: 'tlbreak|X|1d|0|1|2' }, tc = { kind: 'trendline', key: 'tl|X|1d|0|1|2' };
+      // v.321: types are the Type row's (by line and side): line 1 long = RS TL BR, line 0 long = Support TL.
+      const D = 864e5, H = 36e5, br = { kind: 'trendline', key: 'tlbreak|X|1d|1|1|2' }, tc = { kind: 'trendline', key: 'tl|X|1d|0|1|2' };
       const mk = (i, t, sig, r) => ({ pr: { signal: Object.assign({ side: 'long' }, sig) }, st: 'closed', o: { r }, t, xt: t + H, coin: 'C' + i, key: 'k' + i, s: 'brk' });
       const c = { fillDays: 20, killR: 0, maxOpen: 0, custom: [] }, lim = { coin: true, kill: false, rate: false };
       const its = [mk(0, 0, br, -1), mk(1, D, br, -1), mk(2, 2 * D, br, -1), mk(3, 3 * D, tc, 1), mk(4, 4 * D, br, 2), mk(5, 5 * D, tc, -1), mk(6, 6 * D, tc, 1)];
       const run = lp => { const s = botSim(its, c, Object.assign({}, lim, { lp })); return s.all.map(x => x.skip || '-').join('') + '|' + s.phases.length; };
-      const lp = { on: true, by: 'trades', n: 3, keep: ['brk'], sets: null };
+      const lp = { on: true, by: 'trades', n: 3, keep: ['rsbr'], sets: null };
       // days: 2 losing IST days, then 1 day of breaks only
       const its2 = [mk(0, 0, tc, -1), mk(1, D, tc, -1), mk(2, 2 * D, tc, 1), mk(3, 3 * D, tc, 1)];
-      const d = botSim(its2, c, Object.assign({}, lim, { lp: { on: true, by: 'days', n: 2, keep: ['brk'], sets: null, hold: '1d' } }));
-      return { win: run(Object.assign({ hold: 'win' }, lp)), wk: run(Object.assign({ hold: '3d' }, lp)), off: run(null), days: d.all.map(x => x.skip || '-').join('') + '|' + d.phases.length };
+      const d = botSim(its2, c, Object.assign({}, lim, { lp: { on: true, by: 'days', n: 2, keep: ['rsbr'], sets: null, hold: '1d' } }));
+      // no types picked (keep null): the phase does nothing
+      const none = botSim(its, c, Object.assign({}, lim, { lp: Object.assign({ hold: 'win' }, lp, { keep: null }) }));
+      const types = [br, tc, { kind: 'trendline', key: 'tl|X|1d|1|1|2', side: 'short' }, { kind: 'trendline', key: 'tlbreak|X|1d|0|1|2', side: 'short' }, { kind: 'fib', lvlWhatIf: 'L3' }].map(g => botLpType(Object.assign({ side: 'long' }, g))).join();
+      const mig = [lpNorm({ keep: ['brk', 'L3', 'L4'] }).keep, lpNorm({ keep: ['tch', 'L2'] }).keep, lpNorm({ keep: [] }).keep, lpNorm({}).keep];
+      return { none: none.all.map(x => x.skip || '-').join('') + '|' + none.phases.length, types, mig: JSON.stringify(mig), win: run(Object.assign({ hold: 'win' }, lp)), wk: run(Object.assign({ hold: '3d' }, lp)), off: run(null), days: d.all.map(x => x.skip || '-').join('') + '|' + d.phases.length };
     });
     check(lpHand.win === '---lp---|1' && lpHand.wk === '---lp-lp-|1' && lpHand.off === '-------|0' && lpHand.days === '--lp-|1', 'losing phase by hand: ' + JSON.stringify(lpHand));
+    check(lpHand.none === '-------|0' && lpHand.types === 'rsbr,support,resistance,spbr,L3' && lpHand.mig === '[null,["support","resistance","L2"],[],null]', 'losing phase: no pick does nothing, the four TL types, old picks read: ' + JSON.stringify(lpHand));
     const lpTab = await page.evaluate(() => {
       delete state.ui.botLp; botLpSet('on');
-      const vis = el => !!el && el.getClientRects().length > 0, rep = botLpMemo && botLpMemo.rep, out = {};
+      const vis = el => !!el && el.getClientRects().length > 0, out = {};
+      let rep = botLpMemo && botLpMemo.rep;
+      // On with nothing picked: the card suggests, the tab is unchanged.
+      out.card0 = vis(document.getElementById('botLpCard')); out.rule0 = (document.getElementById('botLpRule') || {}).textContent || '';
+      out.cmp0 = !!document.getElementById('botLpCmp'); out.tot0 = botLast.st.tot; out.skip0 = botLast.sim.skip.lp;
+      out.types = rep ? rep.types.join() : ''; out.chips = [...document.querySelectorAll('#botLpKeep [data-botlpkeep]')].map(x => x.dataset.botlpkeep).join();
+      out.mixes = rep ? rep.mixes.length : 0;
+      // every suggestion = a run of its own, best R ÷ drawdown first, 10+ trades
+      const lim = { coin: botOpt().coin, kill: botOpt().kill, rate: botOpt().rate }, items = [].concat(...botLast.sets.filter(x => x.s.on && botOpt().off.indexOf(x.s.k) === -1).map(x => x.items));
+      const sug = rep ? lpSuggest(rep) : [];
+      out.sugN = sug.length; out.baseN = rep ? rep.base.trades : 0; out.sugRows = document.querySelectorAll('#botLpMix tbody tr[data-botlpmix]:not([data-botlpmix="normal"])').length;
+      out.sugOk = sug.every((x, i) => { const st = botLpStats(botSim(items, botSetups().c, Object.assign({}, lim, { lp: Object.assign({}, botLpOpt(), { on: true, keep: x.keep }) }))); return x.trades >= 10 && Math.abs(st.tot - x.tot) < 1e-9 && (!i || sug[i - 1].rdd >= x.rdd); });
+      // Use a mix: on with those types
+      const pick = rep.types.filter(k => ['spbr', 'rsbr', 'L3', 'L4'].indexOf(k) !== -1);
+      botLpSet('mix', pick.join()); rep = botLpMemo.rep;
       out.card = vis(document.getElementById('botLpCard')); out.rule = (document.getElementById('botLpRule') || {}).textContent || '';
       out.starts = document.querySelectorAll('#botLpStarts tbody tr').length; out.holds = document.querySelectorAll('#botLpHolds tbody tr').length;
-      out.keep = [...document.querySelectorAll('#botLpKeep [data-botlpkeep].on')].map(x => x.dataset.botlpkeep).join();
+      out.keep = [...document.querySelectorAll('#botLpKeep [data-botlpkeep].on')].map(x => x.dataset.botlpkeep).join(); out.pick = pick.join();
       out.now = rep && Math.abs(rep.now.tot - botLast.st.tot) < 1e-9 && rep.now.trades === botLast.st.n;
       out.cur = rep && (() => { const r = rep.starts.find(x => x.by === 'trades' && x.n === 5); return !!r && Math.abs(r.tot - rep.now.tot) < 1e-9; })();
+      out.mixCur = rep && (() => { const m = rep.mixes.find(x => x.keep.join() === pick.join()); return !!m && Math.abs(m.tot - rep.now.tot) < 1e-9; })();
       out.baseTot = rep ? rep.base.tot : null; out.skips = botLast.sim.skip.lp; out.ph = rep ? rep.phases.length : -1;
-      out.lpOnly = botLast.sim.all.filter(it => it.skip === 'lp').every(it => it.lp && ['brk', 'L3', 'L4'].indexOf(botLpType(it.pr.signal)) === -1);
+      out.lpOnly = botLast.sim.all.filter(it => it.skip === 'lp').every(it => it.lp && pick.indexOf(botLpType(it.pr.signal)) === -1);
       // a start row: 3 losing days
       const row = document.querySelector('#botLpStarts [data-botlpopt="3 losing days"]'); if (row) row.click();
       out.days = JSON.stringify([botLpOpt().by, botLpOpt().n]);
@@ -8063,7 +8084,9 @@ async function autoTradeRun() {
       delete state.ui.botLp; save(); renderSignalsTable();
       return out;
     });
-    check(lpTab.card && /^After 5 losses in a row, trade only TL breaks, Fib L3, Fib L4 for 1 week/.test(lpTab.rule) && lpTab.starts === 15 && lpTab.holds === 5 && lpTab.keep === 'brk,L3,L4', 'losing phase card: ' + JSON.stringify(lpTab));
+    check(lpTab.card0 && /^After 5 losses in a row: no types picked yet/.test(lpTab.rule0) && !lpTab.cmp0 && Math.abs(lpTab.tot0 - tab.stTot) < 1e-9 && !lpTab.skip0, 'losing phase on, nothing picked: suggests only, the tab unchanged: ' + JSON.stringify(lpTab));
+    check(lpTab.types && lpTab.chips === lpTab.types && lpTab.mixes === Math.pow(2, lpTab.types.split(',').length) && (lpTab.baseN < 10 || lpTab.sugN >= 1) && lpTab.sugRows === lpTab.sugN && lpTab.sugOk, 'losing phase: chips = the types here, every mix tested, suggestions = their own runs, best first: ' + JSON.stringify(lpTab));
+    check(lpTab.card && /^After 5 losses in a row, trade only .* for 1 week/.test(lpTab.rule) && lpTab.starts === 15 && lpTab.holds === 5 && lpTab.keep === lpTab.pick && lpTab.mixCur, 'losing phase card after Use: ' + JSON.stringify(lpTab));
     check(lpTab.now && lpTab.cur && Math.abs(lpTab.baseTot - tab.stTot) < 1e-9 && lpTab.lpOnly, 'losing phase: With = the tab, Normal = the tab with it off, only left-out types skipped: ' + JSON.stringify(lpTab));
     check(lpTab.days === '["days",3]' && !lpTab.offCard && !lpTab.offRows && Math.abs(lpTab.offTot - tab.stTot) < 1e-9, 'losing phase: a start row sets it, Off puts the tab back: ' + JSON.stringify(lpTab));
     // v.309: Months up and down above Month by month agrees with that table.
@@ -8867,6 +8890,45 @@ async function weekdayRun() {
       return bad;
     });
     check(!nw.length, 'news trades filter: ' + nw.join(' | '));
+    // v.321 Losing phase on the Fib and Trendline tabs: a filter row and a section, the same test as Auto trade's.
+    const lpt = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      Object.assign(state.ui, { sigKind: 'trendline', sigNews: '', sigDow: '', sigCap: 0, sigOne: false, sigSec: 'lp' }); delete state.ui.sigLp;
+      sigVisible = SIG_PAGE; renderSignalsTable();
+      const row = document.querySelector('#view-signals .sig-row[data-k="lp"]'), all = sigView.pairs.length;
+      if (!row || row.classList.contains('hidden')) bad.push('row shown on Trendline');
+      if (!SIG_SECS.some(x => x.k === 'lp') || !document.querySelector('section[data-sigsec="lp"] #sigLp')) bad.push('Losing phase section');
+      if (!document.getElementById('sigLpCard')) bad.push('the section tests even while the filter is off');
+      if (document.querySelector('#sigLpBar [data-siglpkeep]')) bad.push('Off hides the type chips');
+      sigLpSet('on'); eq(sigView.pairs.length, all, 'on with nothing picked keeps every alert');
+      if (!row.classList.contains('chg')) bad.push('row dot');
+      const chips = [...document.querySelectorAll('#sigLpBar [data-siglpkeep]')].map(b => b.dataset.siglpkeep);
+      const items = withOutcomeCache(() => inSigScope(() => sigLpItems(sigView.preLp))), types = lpTypesOf(items);
+      eq(chips.join(), types.join(), 'chips = the trendline types in view');
+      if (types.some(k => /^L/.test(k))) bad.push('a fib level on the Trendline tab');
+      const rep = Object.assign({}, lpMemo.sig.a, lpMemo.sig.b);
+      eq(rep.mixes.length, Math.pow(2, types.length), 'every mix tested');
+      eq(rep.base.trades, items.filter(it => it.o).length, 'Normal = the graded alerts in view');
+      // pick one type: the phase drops only the others, and only in a phase
+      sigLpSet('keep', types[0]);
+      const lp = sigLpOpt(), sim = withOutcomeCache(() => inSigScope(() => sigLpRun(sigLpItems(sigView.preLp), lp))), dropped = sim.all.filter(it => it.skip === 'lp');
+      eq(sigView.pairs.length, sigView.preLp.length - dropped.length, 'the view = the alerts the phase keeps');
+      if (dropped.some(it => !it.lp || botLpType(it.pr.signal) === types[0])) bad.push('dropped a kept type or outside a phase');
+      if (!document.getElementById('sigLpCmp') || document.querySelectorAll('#sigLpStarts tbody tr').length !== 15) bad.push('the card after a pick');
+      if (!/losing phase: /.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line');
+      eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings sees the Losing phase');
+      eq(inSigScope(() => botWith({ cfg: {}, kind: 'trendline', custom: false }, botSetups().c, () => sigLpOpt().on)), false, 'the bot\'s setups never use it');
+      // Fib keeps its own: off there
+      state.ui.sigKind = 'fib'; renderSignalsTable();
+      eq(sigLpOpt().on, false, 'Fib has its own (off)');
+      if (document.querySelector('#view-signals .sig-row[data-k="lp"]').classList.contains('hidden')) bad.push('row shown on Fib');
+      state.ui.sigKind = 'trendline'; renderSignalsTable();
+      resetSigWhich(); eq(sigLpOpt().on, false, 'Reset turns it off'); eq(sigLpOpt().keep.join(), types[0], 'and keeps the pick');
+      eq(sigView.pairs.length, sigView.preLp.length, 'off: the phase drops nothing');
+      delete state.ui.sigLp; state.ui.sigSec = 'report'; save(); renderSignalsTable();
+      return bad;
+    });
+    check(!lpt.length, 'losing phase on the Trendline tab: ' + lpt.join(' | '));
     // The two new report blocks: month x weekday totals add up; type x trend splits the graded crypto alerts.
     const t = await page.evaluate(() => {
       const bad = [];
@@ -10330,7 +10392,7 @@ async function botSettingsRun(seed) {
     check(await after() === '3 false false true false', 'a reload keeps it: ' + await after());
     const other = await page.evaluate(async () => { delete state.ui.botDraft; delete state.ui.botSaved; botSetMemo = null; await botSetKick(true); renderBotSettings(); return [botCfg().trend, !!document.querySelector('#botStrats [data-botstrat="trend"]')].join(' '); });
     check(other === 'false false', 'another device (no draft, reads the file) has it removed too: ' + other);
-    // A forced read while another is running waits for it and reads again (v.321; main's smoke test failed once here on
+    // A forced read while another is running waits for it and reads again (v.322; main's smoke test failed once here on
     // 15 Dec: the 3.5 s read after the reload was running, so the forced read above returned with nothing read).
     const overlap = await page.evaluate(async () => { delete state.ui.botSaved; botSetMemo = null; const first = botSetKick(true); delete state.ui.botSaved;
       await botSetKick(true); const r = [!!(state.ui.botSaved && state.ui.botSaved.read), botCfg().trend].join(' '); await first; return r; });
