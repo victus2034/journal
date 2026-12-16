@@ -7818,6 +7818,7 @@ async function filterLookRun() {
       });
       await page.waitForTimeout(300);
       const m = await page.evaluate(measure);
+      check(await page.evaluate(() => !!document.querySelector('#sigRulesPanel .sig-row[data-k="news"]')), w + 'px: News trades not in the right panel');
       const want = phone ? 32 : 30, tag = w + 'px: ';
       check(m.rows >= 20, tag + 'only ' + m.rows + ' filter rows');
       check(m.heights.length === 1 && m.heights[0] === want, tag + 'chip heights ' + m.heights.join('/') + ', want ' + want);

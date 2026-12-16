@@ -24211,7 +24211,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-16.329', pr: 237, title: 'Cleaner filter rows', pts: ['Signals and Analysis filters: every option is its own button of one height, the boxed groups that wrapped unevenly are gone, and drop-downs match the buttons', 'Row names line up with the first line of buttons; the dot on a changed row sits left of the name, so names no longer shift', 'BTC day puts trend type and 4h / Day on their own lines; on phones the name sits above its buttons'] },
+      { v: '2026-12-16.329', pr: 237, title: 'Cleaner filter rows', pts: ['Signals and Analysis filters: every option is its own button of one height, the boxed groups that wrapped unevenly are gone, and drop-downs match the buttons', 'Row names line up with the first line of buttons; the dot on a changed row sits left of the name, so names no longer shift', 'BTC day puts trend type and 4h / Day on their own lines; on phones the name sits above its buttons', 'News trades moved to the right panel, under Grade'] },
       { v: '2026-12-16.328', pr: 235, title: 'Left menu shrinks to icons', pts: ['Laptop: the ‹ button at the top of the left menu shrinks it to a thin strip of icons; each icon still opens its tab, and its name shows on hover', 'In icon mode › opens the full menu over the page (accounts, balance, theme); picking a tab or tapping outside closes it', 'Keep menu open brings the full menu back. Remembered on this device'] },
       { v: '2026-12-16.327', pr: 233, title: 'BTC volatility and ADX filters for backtests', pts: ['Signals > Fib and Trendline: a BTC volatility row (skip every trade while BTC swings over 1.1 / 1.2 / 1.3 / 1.5x its usual daily size) and an ADX row (skip coins in a strong trend, or in no real trend, at ADX 20-40)', 'Both read the last daily candle closed before each alert, keep alerts with no value, and follow Best settings, slots and Compare', 'Backtest only: the bot and auto trade never read them. Research: skipping over 1.2x took Trendline slot 2 from +162R to +183R, max drawdown 26R to 19R'] },
       { v: '2026-12-16.326', pr: 232, title: 'EMA filter for backtests', pts: ['Signals > Fib and Trendline: an EMA row under News trades. Off, With trend, Against trend or Not stretched, on the coin\'s or BTC\'s 20, 50, 100 or 200 day EMA (the average price of the last N days, newer days counting more)', 'Not stretched leaves out trades that start too far past the EMA (10% to 30%). On Trendline slot 2 (2023-26), leaving out trades over 20% past the coin\'s 50 day EMA made +186R instead of +162R, with a 20R worst drawdown instead of 26R', 'Backtest only: Saved slots, Best settings and Compare follow it, the live bot and Auto trade never read it'] },
@@ -24522,7 +24522,8 @@
       // Max trades, One trade per coin, Weekday (v.277, lakky: "shift weekday to other side") and Grade (v.295, "shift the grade
       // to other side") sit in the rules panel, so both panels end level.
       const rules = document.getElementById('sigRulesPanel'), which = document.getElementById('sigWhichPanel');
-      if (rules && which) ['cap', 'one', 'lp', 'dow', 'grade'].forEach(k => {
+      // News trades too (v.329, lakky: "switch new trades to right side").
+      if (rules && which) ['cap', 'one', 'lp', 'dow', 'grade', 'news'].forEach(k => {
         const row = document.querySelector('#view-signals .sig-row[data-k="' + k + '"]');
         if (!row) return;
         const home = on ? rules : which, at = home.querySelector(':scope > .sig-more');
