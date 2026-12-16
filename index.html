@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.318">
+  <meta name="app-version" content="2026-12-16.320">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -10737,10 +10737,10 @@
     // breakdowns), so while a render runs each alert's result is worked out once.
     let sigOutMemo = null;
     // Each alert's candle-walk key (tgtKey, tgtHoldKey, sigCandleSrc) was built again many times a draw: about 40% of
-    // a Signals draw with 13k alerts (v.320). It is kept with the alert object: alerts are never changed in place (a
-    // scanner read, a sync or an SL / early-entry copy makes new objects), so only the CoinDCX list and Delta's
-    // product list, which pick the candle source, start it again.
-    const sigKeyKeep = new WeakMap();
+    // a Signals draw with 13k alerts (v.320). It is kept with the alert object and starts again when a field it is
+    // built from changes (a scanner read, a sync or an SL / early-entry copy makes new objects anyway; a stop changed
+    // in place is caught too), or when the CoinDCX list or Delta's product list, which pick the candle source, change.
+    const sigKeyKeep = new WeakMap(), SIG_KEY_FIELDS = ["key", "symbol", "date", "time", "side", "entry", "zoneLow", "zoneHigh", "stop", "rb", "kind", "market"];
     function withOutcomeCache(fn) {
       const own = !sigOutMemo;
       if (own) sigOutMemo = new Map();
@@ -10749,7 +10749,7 @@
     function sigKeyBox(sig) {
       if (!sig || typeof sig !== "object") return null;
       let m = sigKeyKeep.get(sig);
-      if (!m) { m = {}; sigKeyKeep.set(sig, m); }
+      if (!m || SIG_KEY_FIELDS.some((f, i) => m.f[i] !== sig[f])) { m = { f: SIG_KEY_FIELDS.map(f => sig[f]) }; sigKeyKeep.set(sig, m); }
       if (m.src !== undefined && (m.dm !== dcxMeta || m.dl !== demoLive)) { delete m.src; delete m.htp; delete m.h20; }
       return m;
     }
@@ -23370,6 +23370,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.320', pr: 230, title: 'Signals taps faster', pts: ['Signals > Fib and Trendline: tapping a slot or switching tabs redraws about a third faster (13,846 alerts: Trendline 0.40 s to about 0.27 s a tap). Each alert\'s price key is now worked out once and kept, not rebuilt many times a draw. Every number stays the same', 'Hiding Zone was not the cause: v.318 drew as fast as v.316'] },
       { v: '2026-12-16.318', pr: 228, title: 'Auto trade tag on the slot, and hide Zone', pts: ['Signals > Fib and Trendline: the saved slot the live bot trades has a green Auto trade tag (amber Auto trade? when it is added here but not sent yet). The bot\'s own setups, when on, are named beside the slots', 'Settings > Books & rules > Alert types: Hide Zone, like hiding a book. The Zone tab and Analysis\'s Zone chip go; its alerts stay and Show brings it back. Syncs to your other devices'] },
       { v: '2026-12-15.316', pr: 226, title: 'Signals: the same header on every tab', pts: ['Zone, Fib, Trendline and Auto trade now share the Trendline tab\'s header: the title and its line across the page, the tabs and Saved 1-5 in one row under it, Load scanner alerts and More on the right below', 'Fib and Auto trade no longer squeeze the tabs in beside the title, which wrapped its line onto three rows'] },
       { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
