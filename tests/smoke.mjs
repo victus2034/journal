@@ -7763,6 +7763,80 @@ COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 `;
 // Laptop pro layout (v.264, lakky 2026-12-11: "make it same as the image"): at 1440px each Signals section is
 // drawn as the B Pro mocks, from the same numbers as the older views; under 1280px the older layout stays.
+// Filter rows, one look (v.331, lakky: "redesign the filters ... not properly match or align"): in both Signals panels
+// every option is a chip of one height with no boxed group around it, drop-downs match, each label sits on its row's
+// first chip line, and a changed row's dot does not move its label. On a phone the label sits above its chips.
+async function filterLookRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = {
+    'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n',
+    'fibtl_rebuild_results.json': JSON.stringify(fx.results),
+    'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
+  };
+  const measure = () => {
+    const rows = [...document.querySelectorAll('#view-signals .sig-panel .sig-row')].filter(r => r.offsetHeight);
+    const out = { rows: rows.length, heights: new Set(), boxed: 0, misaligned: [], lefts: new Set(), stacked: 0, chg: 0 };
+    rows.forEach(r => {
+      const lab = r.querySelector('.sig-lab'), ctl = r.querySelector('.sig-ctl');
+      const chips = [...ctl.querySelectorAll('button, select')].filter(b => b.offsetHeight);
+      chips.forEach(b => out.heights.add(Math.round(b.getBoundingClientRect().height)));
+      ctl.querySelectorAll('div.border').forEach(d => { const cs = getComputedStyle(d); if (parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.paddingTop) > 0) out.boxed++; });
+      if (r.classList.contains('chg')) out.chg++;
+      const lr = lab.getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(lab);
+      out.lefts.add(Math.round(range.getBoundingClientRect().left));
+      if (!chips.length) return;
+      const c = chips[0].getBoundingClientRect();
+      if (lr.bottom <= c.top + 1) { out.stacked++; return; }
+      const labMid = lr.top + parseFloat(getComputedStyle(lab).paddingTop) + parseFloat(getComputedStyle(lab).lineHeight) / 2;
+      if (Math.abs(labMid - (c.top + c.height / 2)) > 2) out.misaligned.push(r.dataset.k || 'period');
+    });
+    out.heights = [...out.heights]; out.lefts = [...out.lefts];
+    return out;
+  };
+  for (const [w, h, phone] of [[1440, 900, false], [390, 844, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Asia/Kolkata' });
+    await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = true; try { localStorage.setItem('tapeAndTarget.theme', 'light'); } catch (e) { /* none */ } });
+    await ctx.route(url => !url.href.startsWith(base), r => {
+      const u = r.request().url();
+      if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+      return r.abort();
+    });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errs.push(w + 'px page error: ' + e.message));
+    try {
+      await page.clock.install({ time: new Date(fx.now * 1000) });
+      await page.clock.resume();
+      await page.goto(base, { waitUntil: 'load' });
+      await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+      await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+      await page.evaluate(() => {
+        state.ui.sigKind = 'trendline'; state.ui.sigAllRows = true; state.ui.plFilters = true; switchTab('signals');
+        setSigTgt('1.5R'); setSigStop('mode', 'shift'); setSigTrail('on', true); setSigEma({ rule: 'ext' });
+        renderSignalsTable(); document.body.classList.add('pl-fopen'); document.querySelectorAll('#view-signals .sig-panel').forEach(d => { d.open = true; });
+      });
+      await page.waitForTimeout(300);
+      const m = await page.evaluate(measure);
+      check(await page.evaluate(() => !!document.querySelector('#sigRulesPanel .sig-row[data-k="news"]')), w + 'px: News trades not in the right panel');
+      const want = phone ? 32 : 30, tag = w + 'px: ';
+      check(m.rows >= 20, tag + 'only ' + m.rows + ' filter rows');
+      check(m.heights.length === 1 && m.heights[0] === want, tag + 'chip heights ' + m.heights.join('/') + ', want ' + want);
+      check(!m.boxed, tag + m.boxed + ' option groups still boxed');
+      check(m.chg >= 3, tag + 'only ' + m.chg + ' changed rows');
+      check(m.lefts.length <= 2, tag + 'label text starts at ' + m.lefts.join('/') + ' (a changed-row dot moved it)');
+      if (phone) check(m.stacked === m.rows - 1 || m.stacked >= m.rows - 2, tag + 'labels above chips on ' + m.stacked + ' of ' + m.rows);
+      else check(!m.misaligned.length && !m.stacked, tag + 'label off its first chip line: ' + m.misaligned.join(', ') + (m.stacked ? ' / stacked ' + m.stacked : ''));
+    } catch (e) {
+      errs.push(w + 'px threw: ' + e.message.split('\n').slice(0, 3).join(' | '));
+    }
+    await ctx.close();
+  }
+  const label = 'Filter rows (one chip height, no boxed groups, labels on the first chip line; stacked on phones)';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('filter look: ' + e); });
+}
+
 async function proLapRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -8699,7 +8773,8 @@ async function sigLightRun(seed) {
       reset: document.getElementById('sigWhichReset').innerText, score: getComputedStyle(document.querySelector('#sigTable th.c-score')).display,
       px: Array.from(document.querySelectorAll('#signalsTableBody tr')).map(tr => tr.cells[5] && tr.cells[5].innerText).filter(Boolean)
     }));
-    check(v.rows.length >= 6 && Math.max(...v.rows) <= 40, 'rule rows are one tight line each: ' + JSON.stringify(v.rows));
+    // One line of 30px chips (v.331 filter look) is ~47px with the row's padding and border; two lines would be 83+.
+    check(v.rows.length >= 6 && Math.max(...v.rows) <= 50, 'rule rows are one tight line each: ' + JSON.stringify(v.rows));
     check(!v.chg.length && !v.reset, 'nothing set: no dot, no Reset: ' + JSON.stringify(v));
     check(v.score !== 'none', 'zone alerts keep their Score column');
     check(v.px.includes('64699.8') && v.px.includes('100') && !v.px.some(x => /\.\d*0$/.test(x)), 'prices without trailing zeros: ' + JSON.stringify(v.px));
@@ -11945,6 +12020,7 @@ await gradeRun();
 await bestSettingsRun();
 await autoTradeRun();
 await proLapRun();
+await filterLookRun();
 await sigLightRun(data);
 await botTagRun(data);
 await botSettingsRun(data);
