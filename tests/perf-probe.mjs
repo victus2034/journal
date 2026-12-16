@@ -142,5 +142,5 @@ async function cmp(file, kind) {
   console.log('CMP', file || 'index.html', kind, JSON.stringify(r), errs.length ? 'ERR ' + errs.slice(0, 3).join(' | ') : '');
   await ctx.close();
 }
-for (const k of ['trendline', 'fib']) for (const f of ['tests/.perf-old.html', '', 'tests/.perf-old.html', '']) { try { await cmp(f, k); } catch (e) { console.log('CMP fail', f, k, e.message); } }
+try { await prof('', 'trendline'); } catch (e) { console.log('PROF fail', e.message); }
 await browser.close(); server.close();
