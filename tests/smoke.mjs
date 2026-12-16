@@ -7763,7 +7763,7 @@ COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 `;
 // Laptop pro layout (v.264, lakky 2026-12-11: "make it same as the image"): at 1440px each Signals section is
 // drawn as the B Pro mocks, from the same numbers as the older views; under 1280px the older layout stays.
-// Filter rows, one look (v.329, lakky: "redesign the filters ... not properly match or align"): in both Signals panels
+// Filter rows, one look (v.330, lakky: "redesign the filters ... not properly match or align"): in both Signals panels
 // every option is a chip of one height with no boxed group around it, drop-downs match, each label sits on its row's
 // first chip line, and a changed row's dot does not move its label. On a phone the label sits above its chips.
 async function filterLookRun() {
@@ -8249,6 +8249,18 @@ async function autoTradeRun() {
       return { t1: r1.taken.map(x => x.key).join(), s1: r1.skip.rate, t2: r2.taken.length, t3: r3.taken.map(x => x.key).join(), s3: r3.skip.rate, off: botSim(rows, Object.assign({}, c, { maxPerHour: 0, maxPer4h: 0, maxPerDay: 0 }), { coin: true, kill: false }).taken.length };
     });
     check(caps.t1 === 'a,b,d,f,g' && caps.s1 === 3 && caps.t2 === 8 && caps.off === 8 && caps.t3 === 's1,s2,l1,s4' && caps.s3 === 1, 'trade caps by hand: ' + JSON.stringify(caps));
+    // Settings → Auto trade "No new trade near news" (16 Dec audit): the backtest skips what the bot skips, by alert
+    // time, either side of a release; 0 = off. A slot's News trades Only has no live version.
+    const news = await page.evaluate(() => {
+      const M = 6e4, cpi = nyMs('2026-12-10', 8, 30), mk = (key, at) => ({ key, t: cpi + at, st: 'closed', o: { r: 1 }, coin: key, pr: { signal: { side: 'long' } } });
+      const rows = [mk('pre', -25 * M), mk('in', 29 * M), mk('out', 45 * M), mk('far', 600 * M)];
+      const c = { fillDays: 20, maxOpen: 0, killR: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0, newsMin: 30 };
+      const on = botSim(rows, c, { coin: true, kill: false }), why = on.all.filter(x => x.skip === 'news').map(x => x.key).join(), off = botSim(rows, Object.assign({}, c, { newsMin: 0 }), { coin: true, kill: false });
+      const spec = k => botSpecOf('trendline', { sigTgt: '1.5R', sigNews: k }, 'cabcd1', 'x').bot ? 'live' : 'bt';
+      return { on: on.taken.map(x => x.key).join(), sk: on.skip.news, why, off: off.taken.length,
+        gap: Math.round(newsGapMin(cpi + 10 * M)), only: spec('only:15'), skip: spec('skip:30'), keep: spec('keep'), def: spec('') };
+    });
+    check(news.on === 'out,far' && news.sk === 2 && news.why === 'pre,in' && news.off === 4 && news.gap === 10 && news.only === 'bt' && news.skip === 'live' && news.keep === 'live' && news.def === 'live', 'bot news window in the Auto trade backtest: ' + JSON.stringify(news));
     const amBad = Object.entries(am).filter(([k, v]) => v !== true && !['cards', 'n', 'nWant'].includes(k)).map(([k]) => k);
     check(am.cards === 6 && am.n === am.nWant && !amBad.length, 'Account manager checks failed: ' + amBad.join() + ' ' + JSON.stringify(am));
     // A setup Out leaves the account; the coin limit off takes every graded alert.
@@ -8761,7 +8773,7 @@ async function sigLightRun(seed) {
       reset: document.getElementById('sigWhichReset').innerText, score: getComputedStyle(document.querySelector('#sigTable th.c-score')).display,
       px: Array.from(document.querySelectorAll('#signalsTableBody tr')).map(tr => tr.cells[5] && tr.cells[5].innerText).filter(Boolean)
     }));
-    // One line of 30px chips (v.329 filter look) is ~47px with the row's padding and border; two lines would be 83+.
+    // One line of 30px chips (v.330 filter look) is ~47px with the row's padding and border; two lines would be 83+.
     check(v.rows.length >= 6 && Math.max(...v.rows) <= 50, 'rule rows are one tight line each: ' + JSON.stringify(v.rows));
     check(!v.chg.length && !v.reset, 'nothing set: no dot, no Reset: ' + JSON.stringify(v));
     check(v.score !== 'none', 'zone alerts keep their Score column');
