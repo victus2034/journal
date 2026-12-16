@@ -10060,7 +10060,7 @@ async function botSettingsRun(seed) {
     fibShTo: 0.25, fibHold: 20, trendTf: '4h', trendEarly: 0.2, trendTgt: 1.5, trendStep: 0.5, trendGap: 0.5, trendShAt: 1, trendShTo: 0.5 };
   // Two open trades (stops 4% and 8%), one waiting, closed ones for the median stop; the 5 Dec mis-booking tripped the kill switch.
   const ord = (id, o) => [id, Object.assign({ id, pair: 'B-' + id + '_USDT', side: 'short', placed_ts: NOW - 86400, sent_ts: NOW - 86400 }, o)];
-  let report = { config: own, settings: null, kill: { down: 23.77, limit: 15, from: 0, tripped: true } };
+  let report = { config: own, settings: null, kill: { down: 23.77, limit: 15, from: 0, tripped: true }, safe: { on: true, losses: 3, need: 3, since: NOW - 600 } };
   const stateFile = () => JSON.stringify(Object.assign({ version: 1, realized: -23.7657, started_ts: NOW - 30 * 86400, until_ts: 0, events: [],
     rules: '1D TL breaks only, wick/body SL on breaks, kill switch 15R from the best point; 1D fib L2+L4 when BTC flat, body 1% SL, 2R + trail, 20d hold; 1D TL with BTC trend, top 30: touches 0.2% early + breaks, wick/body SL, 1.5R + trail 0.5R, SL shift +1R -> +0.5R',
     orders: Object.fromEntries([
@@ -10119,6 +10119,18 @@ async function botSettingsRun(seed) {
     check(/Realized -\$23\.77 2 closed · 1W 1L · all strategies/.test(cards), 'realized: ' + cards);
     check(!/USDT/.test(await txt('#botSetCard')), 'no USDT left on the card in dollars');
     check(/New trades are stopped\. The bot's closed trades are \$23\.77 under their best point, past its kill switch \(\$15\.00 = 15R x \$1\.00\)/.test(await txt('#botKillStop')) && (await txt('#botSetBadge')) === 'Stopped: kill switch', 'a tripped kill switch says so with a Restart: ' + await txt('#botKillStop'));
+    // Safe mode (v.319): the bot's report says it is on; the backtest plays it the bot's way (coindcx_live.blocked).
+    check(/^Safe mode is on: the last 3 trades were losses\. Only TL breaks and fib L3 \/ L4 go in; touches and other fib levels are skipped\. The next win turns it off/.test(await txt('#botSafe')), 'safe mode on from the bot report: ' + await txt('#botSafe'));
+    check(/Safe mode: after 3 losses in a row only TL breaks and fib L3 \/ L4 go in/.test(await txt('#botSafeNote')) && !!(await page.$('#botSetCard [data-botfield="safe"]')), 'safe mode setting in Account (default 3): ' + await txt('#botSafeNote'));
+    const safeSim = await page.evaluate(() => {
+      const mk = (i, sig, r) => ({ pr: { signal: Object.assign({ side: 'long' }, sig) }, st: 'closed', o: { r }, t: i * 864e5, xt: i * 864e5 + 1000, coin: 'C' + i, key: 'k' + i, s: 'tl' });
+      const br = { kind: 'trendline', key: 'tlbreak|X|1d|0|1|2' }, touch = { kind: 'trendline', key: 'tl|X|1d|0|1|2' };
+      const items = [mk(0, br, -1), mk(1, br, -1), mk(2, br, -1), mk(3, touch, 1), mk(4, { kind: 'fib', lvlWhatIf: 'L2' }, 1), mk(5, { kind: 'fib', lvlWhatIf: 'L4' }, 2), mk(6, touch, -1), mk(7, br, -1)];
+      const c = Object.assign({}, BOT_CFG_DEF, { safe: 3, killR: 0, maxSidePerDay: 0 });
+      const on = botSim(items, c, { coin: true, kill: false, rate: false, safe: true }), got = on.all.map(it => it.skip || '-').join(' '), off = botSim(items, c, { coin: true, kill: false, rate: false, safe: false });
+      return got + ' | ' + on.skip.safe + ' | ' + off.skip.safe;
+    });
+    check(safeSim === '- - - safe safe - - - | 2 | 0', 'backtest: after 3 losses a touch and a fib L2 are skipped, a fib L4 goes in and its win ends safe mode: ' + safeSim);
     // Each strategy its own card: on / off, results from the bot's trades, its risk and what a trade uses, its rules.
     const strats = await page.$$eval('#botStrats [data-botstrat]', c => c.map(x => x.dataset.botstrat).join(' '));
     check(strats === 'tl fib trend', 'a card per strategy: ' + strats);

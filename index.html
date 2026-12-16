@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.316">
+  <meta name="app-version" content="2026-12-16.319">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -6264,7 +6264,7 @@
           const bs = botSetups(), c = bs.c;
           L.push("BOT RULES (the live bot trades the scanner's 1D crypto alerts on Delta / CoinDCX by these rules; judge AUTO trades against them):");
           bs.S.filter(x => x.on && !x.gone && !x.custom).forEach(x => L.push(`- ${x.label}: ${x.what}. ${x.chips.join(", ")}.`));
-          L.push(`- Account: one trade per coin; ${c.killR ? "no new trade while the closed trades sit " + c.killR + "R or more under their best point" : "no kill switch"}; an order not filled in ${c.fillDays} days is cancelled.`);
+          L.push(`- Account: one trade per coin; ${c.killR ? "no new trade while the closed trades sit " + c.killR + "R or more under their best point" : "no kill switch"}; ${c.safe > 0 ? "safe mode after " + c.safe + " losses in a row: only TL breaks and fib L3 / L4 until a win" : "no safe mode"}; an order not filled in ${c.fillDays} days is cancelled.`);
           L.push("bot_* columns come from the bot's own order log: setup, the alert's entry, the bot's fill, its stop, why it closed, and its own R (fees in).");
         } catch (e) { L.push("BOT RULES: could not be read on this device."); }
       }
@@ -18245,6 +18245,8 @@
       maxSidePerDay: 5, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0,
       // no new order within N minutes of a CPI / PPI / FOMC release (v.301; 0 = off, the bot trades through news)
       newsMin: 0,
+      // safe mode (v.319): after N losses in a row only TL breaks and fib L3 / L4, until a win (0 = off)
+      safe: 3,
       // the money side (Settings → Auto trade, v.233): USDT lost at the stop, leverage cap, smallest order up to N x the
       // risk, TL breaks on / off and the kill switch restart (only trades closed since then count; 0 = since the start)
       risk: 1, maxLev: 20, minOrderX: 5, breaks: true, killFrom: 0,
@@ -18259,7 +18261,7 @@
       trend: "COINDCX_LIVE_TREND_TL", trendTf: "COINDCX_LIVE_TREND_TF", trendEarly: "COINDCX_LIVE_TREND_EARLY_PCT", trendTgt: "COINDCX_LIVE_TREND_TARGET_R",
       trendStep: "COINDCX_LIVE_TREND_TRAIL_STEP_R", trendGap: "COINDCX_LIVE_TREND_TRAIL_GAP_R", trendShAt: "COINDCX_LIVE_TREND_SHIFT_AT_R", trendShTo: "COINDCX_LIVE_TREND_SHIFT_TO_R",
       trendCoins: "COINDCX_LIVE_TREND_COINS", killR: "COINDCX_LIVE_MAX_DRAWDOWN_R", maxOpen: "COINDCX_LIVE_MAX_OPEN",
-      maxSidePerDay: "COINDCX_LIVE_MAX_SIDE_PER_DAY", maxPerHour: "COINDCX_LIVE_MAX_PER_HOUR", maxPer4h: "COINDCX_LIVE_MAX_PER_4H", maxPerDay: "COINDCX_LIVE_MAX_PER_DAY", newsMin: "COINDCX_LIVE_NEWS_MIN",
+      maxSidePerDay: "COINDCX_LIVE_MAX_SIDE_PER_DAY", maxPerHour: "COINDCX_LIVE_MAX_PER_HOUR", maxPer4h: "COINDCX_LIVE_MAX_PER_4H", maxPerDay: "COINDCX_LIVE_MAX_PER_DAY", newsMin: "COINDCX_LIVE_NEWS_MIN", safe: "COINDCX_LIVE_SAFE_LOSSES",
       risk: "COINDCX_LIVE_RISK", maxLev: "COINDCX_LIVE_MAX_LEVERAGE", minOrderX: "COINDCX_LIVE_MIN_ORDER_MAX_X", breaks: "COINDCX_LIVE_BREAKS", killFrom: "COINDCX_LIVE_KILL_FROM",
       tlRisk: "COINDCX_LIVE_TL_RISK", fibRisk: "COINDCX_LIVE_FIB_RISK", trendRisk: "COINDCX_LIVE_TREND_RISK"
     };
@@ -18577,6 +18579,20 @@
       if (c.maxSidePerDay > 0 && taken.filter(a => (((a.pr || {}).signal || {}).side === "short" ? "short" : "long") === side && Math.floor(a.t / 864e5) === Math.floor(t / 864e5)).length >= c.maxSidePerDay) return "side";
       return "";
     }
+    const BOT_SAFE_LEVELS = ["L3", "L4"];
+    // What safe mode leaves out: a trendline touch, or a fib not at L3 / L4.
+    function botSafeSkips(g) {
+      if (!g) return false;
+      if (g.kind === "fib") return BOT_SAFE_LEVELS.indexOf(g.lvlWhatIf || (fibGeom(g) || {}).entryLevel) === -1;
+      return !sigIsBreak(g);
+    }
+    // Losses in a row among the taken trades closed by time t (ms), newest first.
+    function botLossRun(taken, t) {
+      let n = 0;
+      const done = taken.filter(a => a.o && a.end <= t).sort((a, b) => b.end - a.end);
+      for (const a of done) { if (a.o.r > 0) break; if (a.o.r < 0) n++; }
+      return n;
+    }
     function botSim(items, c, lim) {
       // Same alert time: the live bot tries added strategies first, in their list order, then its own setups
       // (coindcx_live.place), so an alert both want goes to the added one.
@@ -18584,7 +18600,7 @@
       (Array.isArray(c.custom) ? c.custom : []).forEach((x, i) => { if (x && x.id) ord[x.id] = i; });
       const rank = it => it.s in ord ? ord[it.s] : 100;
       const all = items.slice().sort((a, b) => a.t - b.t || rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-      const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0 }, busy = {};
+      const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0, safe: 0 }, busy = {};
       let killFrom = null;
       all.forEach(it => {
         it.skip = "";
@@ -18603,6 +18619,9 @@
           taken.filter(a => a.o && a.end <= it.t).sort((a, b) => a.end - b.end).forEach(a => { eq += a.o.r; pk = Math.max(pk, eq); });
           if (pk - eq >= c.killR - 1e-9) { it.skip = "kill"; skip.kill++; if (!killFrom) killFrom = it; return; }
         }
+        // Safe mode (coindcx_live.blocked, v.319): after c.safe losses in a row (closed trades, newest first; a win ends
+        // the run, a 0R close neither adds nor ends it) only TL breaks and fib L3 / L4 go in.
+        if (lim.safe && c.safe > 0 && botSafeSkips(it.pr.signal) && botLossRun(taken, it.t) >= c.safe) { it.skip = "safe"; skip.safe++; return; }
         busy[it.coin] = it.end;
         taken.push(it);
       });
@@ -18611,12 +18630,12 @@
     // Which setups count (all of the bot's by default) and the limits (on by default), kept on this device.
     function botOpt() {
       const o = state.ui.botBt && typeof state.ui.botBt === "object" ? state.ui.botBt : {};
-      return { off: Array.isArray(o.off) ? o.off.filter(k => typeof k === "string" && (BOT_BUILTIN.indexOf(k) !== -1 || /^c[0-9a-z]{4,20}$/.test(k))) : [], coin: o.coin !== false, kill: o.kill !== false, rate: o.rate !== false, open: o.open === true };
+      return { off: Array.isArray(o.off) ? o.off.filter(k => typeof k === "string" && (BOT_BUILTIN.indexOf(k) !== -1 || /^c[0-9a-z]{4,20}$/.test(k))) : [], coin: o.coin !== false, kill: o.kill !== false, rate: o.rate !== false, safe: o.safe !== false, open: o.open === true };
     }
     function botSetOpt(k, v) {
       const o = botOpt();
       if (k === "set") { const i = o.off.indexOf(v); if (i === -1) o.off.push(v); else o.off.splice(i, 1); }
-      else if (k === "coin" || k === "kill" || k === "rate") o[k] = !o[k];
+      else if (k === "coin" || k === "kill" || k === "rate" || k === "safe") o[k] = !o[k];
       else if (k === "open") o.open = !o.open;
       state.ui.botBt = o; save(); renderSignalsTable();
     }
@@ -19318,7 +19337,7 @@
       const sets = S.filter(s => !s.gone).map(s => ({ s, items: botSetItems(s, c, range, true) }));
       const on = sets.filter(x => x.s.on && o.off.indexOf(x.s.k) === -1);
       const botSpan = sigSpanOf([].concat(...on.map(x => x.items)).map(it => it.pr));
-      const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill, rate: o.rate });
+      const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill, rate: o.rate, safe: o.safe });
       const closed = sim.taken.filter(it => it.o), rows = closed.slice().sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
       const st = sigRunStats(rows.map(it => it.o.r)), openN = sim.taken.filter(it => it.st === "open").length;
       // money: each trade at its strategy's risk (Settings → Auto trade), in the journal's currency
@@ -19341,6 +19360,7 @@
         + chip(o.coin, 'One trade per coin', "botSetOpt('coin')", ' data-botlim="coin" title="As the bot: a coin with a working order or an open trade takes no new one. An order not filled is cancelled after ' + c.fillDays + ' days."')
         + (c.killR > 0 ? chip(o.kill, 'Kill switch ' + c.killR + 'R', "botSetOpt('kill')", ' data-botlim="kill" title="As the bot: no new trade while the closed trades are ' + c.killR + 'R or more under their best point (0 at the start)."') : '<span class="text-[11px] text-slate-500">Kill switch off in the bot</span>')
         + (c.maxPerHour > 0 || c.maxPer4h > 0 || c.maxPerDay > 0 || c.maxSidePerDay > 0 ? chip(o.rate, 'Trade caps ' + [c.maxPerHour > 0 ? c.maxPerHour + '/hour' : '', c.maxPer4h > 0 ? c.maxPer4h + '/4h' : '', c.maxPerDay > 0 ? c.maxPerDay + '/day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side/day' : ''].filter(Boolean).join(' · '), "botSetOpt('rate')", ' data-botlim="rate" title="As the bot: no new trade once that many went in during the last hour / 4 hours / 24 hours (or one side in a UTC day)."') : '')
+        + (c.safe > 0 ? chip(o.safe, 'Safe mode after ' + c.safe + ' losses', "botSetOpt('safe')", ' data-botlim="safe" title="As the bot: after ' + c.safe + ' losses in a row only TL breaks and fib L3 / L4 go in, until a win."') : '')
         + '</div></div>';
       const live = state.ui.botLive && state.ui.botLive.config;
       h += '<p id="botSource" class="text-[10px] text-slate-500 mt-1">Rules: ' + (live ? 'the bot\'s own report of what it runs with, read ' + esc(new Date(state.ui.botLive.read).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + (Object.keys(botWanted(false).set).length ? ' + your saved settings' : '') : state.ui.botCfg && state.ui.botCfg.at ? 'the bot\'s config.py, read ' + esc(new Date(state.ui.botCfg.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : 'the bot\'s config of ' + BOT_CFG_AT + ' (load the scanner alerts to read it again)')
@@ -19363,7 +19383,7 @@
         ['Average R', st.n ? rfmt(st.avg) : '—', 'a trade', tone(st.n ? st.avg : null)],
         ['Profit factor', pfFmt(st.pf), st.n ? (st.pf >= 1.5 ? 'healthy' : 'thin') : '', st.pf != null && st.pf >= 1 ? 'text-emerald-400' : 'text-rose-400'],
         ['Max drawdown', st.n ? (st.maxDD ? '-' + st.maxDD.toFixed(2) + 'R' : '0R') : '—', st.n ? 'worst run ' + st.maxLs + ' loss' + (st.maxLs === 1 ? '' : 'es') : '', 'text-rose-400'],
-        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open + sim.skip.rate), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.rate ? ' · ' + sim.skip.rate + ' trade caps' : '') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
+        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open + sim.skip.rate + sim.skip.safe), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.rate ? ' · ' + sim.skip.rate + ' trade caps' : '') + (sim.skip.safe ? ' · ' + sim.skip.safe + ' safe mode' : '') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
         ['Kill switch', !o.kill || !c.killR ? 'off' : sim.killFrom ? 'tripped' : 'never hit', sim.killFrom ? kills : c.killR ? c.killR + 'R from the best point' : '', sim.killFrom ? 'text-rose-400' : 'text-emerald-400']
       ];
       h += '<section id="botStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow mt-3">' + cards.map(([l, v, sub, col]) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botcard="' + esc(l) + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + esc(sub) + '</div>' : '') + '</div></div>').join('') + '</section>';
@@ -19383,7 +19403,7 @@
           tip: j => !j ? '<b>Start</b><div>0R</div>' : curveTipHead(j, rows[j - 1].pr.signal) + '<div class="text-slate-400">' + esc(setLab(rows[j - 1].s)) + '</div><div><span class="' + tone(rows[j - 1].o.r) + ' font-semibold">' + rfmt(rows[j - 1].o.r) + '</span> <span class="text-slate-400">' + esc(demoExitOf(rows[j - 1].o.label || '')) + '</span></div><div class="text-slate-300">Total ' + rfmt(EQ[j]) + (DD[j] < 0 ? ' <span class="text-rose-400">' + rfmt(DD[j]) + ' from the high</span>' : '') + '</div>' }) + '</div>';
       }
       // Account manager: the same trades with the kill switch left out, so the worst cases are whole
-      const acctSim = o.kill && c.killR > 0 ? botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: false, rate: o.rate }) : sim, acctU = botAcctUi(), acct = botAcctCalc(botAcctTrades(acctSim.taken, c), c, acctU);
+      const acctSim = o.kill && c.killR > 0 ? botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: false, rate: o.rate, safe: o.safe }) : sim, acctU = botAcctUi(), acct = botAcctCalc(botAcctTrades(acctSim.taken, c), c, acctU);
       botAcctLast = { a: acct, c, u: acctU };
       h += botAcctHtml(acct, c, acctU, o, range, S);
       h += botVsHtml(botVsBacktest(S, c, o, botVsDays()), botVsDays());
@@ -19391,7 +19411,7 @@
       // The setups
       h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Setups</div><div id="botSetups" class="bot-setups">' + sets.map(x => {
         const s = x.s, inc = s.on && o.off.indexOf(s.k) === -1, mine = rows.filter(it => it.s === s.k), ms = sigRunStats(mine.map(it => it.o.r));
-        const own = x.items.filter(it => it.o).length, sk = sim.all.filter(it => it.s === s.k && (it.skip === "coin" || it.skip === "kill" || it.skip === "open")).length, nn = x.items.filter(it => it.st === "none").length;
+        const own = x.items.filter(it => it.o).length, sk = sim.all.filter(it => it.s === s.k && (it.skip === "coin" || it.skip === "kill" || it.skip === "open" || it.skip === "safe")).length, nn = x.items.filter(it => it.st === "none").length;
         const lk = mine.length >= 2 ? luckOf(mine.map(it => ({ d: it.pr.signal.date, r: it.o.r })), luckCut(mine.map(it => it.pr))) : null;
         const num = (v, l, cl) => '<div><b class="mono-num ' + (cl || 'text-slate-100') + '">' + v + '</b><i>' + l + '</i></div>';
         return '<div class="bot-setup' + (inc ? '' : ' off') + '" data-botset="' + s.k + '">'
@@ -21691,11 +21711,12 @@
     }
     // Why it was skipped, as a group: [key, label]. The bot's own words stay on each row.
     const BOT_SKIP_CATS = [["btc", "BTC filter"], ["news", "News window"], ["slots", "Full slots"], ["coin", "Coin busy"], ["caps", "Trade caps"],
-      ["kill", "Kill switch"], ["size", "Order size"], ["stop", "Stop"], ["error", "Order failed"], ["other", "Setup off / other"]];
+      ["kill", "Kill switch"], ["safe", "Safe mode"], ["size", "Order size"], ["stop", "Stop"], ["error", "Order failed"], ["other", "Setup off / other"]];
     function botSkipCat(x) {
       const w = String(x.why || "");
       if (x.status === "error") return "error";
       if (/^kill switch/i.test(w)) return "kill";
+      if (/^safe mode/i.test(w)) return "safe";
       if (/^news\b|CPI|FOMC/i.test(w)) return "news";
       if (/trades already active/.test(w)) return "slots";
       if (/already has a bot trade/.test(w)) return "coin";
@@ -21983,7 +22004,7 @@
     const BOT_SET_PATH = "bot_settings.json";
     // [lowest, highest, step, whole number] - the same as coindcx_live.SETTINGS
     const BOT_LIMITS = {
-      risk: [0.1, 25, 0.1], maxLev: [1, 50, 1, 1], minOrderX: [1, 10, 0.5], maxOpen: [0, 50, 1, 1], killR: [0, 100, 1], maxSidePerDay: [0, 50, 1, 1], maxPerHour: [0, 50, 1, 1], maxPer4h: [0, 50, 1, 1], maxPerDay: [0, 100, 1, 1], newsMin: [0, 120, 1, 1],
+      risk: [0.1, 25, 0.1], maxLev: [1, 50, 1, 1], minOrderX: [1, 10, 0.5], maxOpen: [0, 50, 1, 1], killR: [0, 100, 1], maxSidePerDay: [0, 50, 1, 1], maxPerHour: [0, 50, 1, 1], maxPer4h: [0, 50, 1, 1], maxPerDay: [0, 100, 1, 1], newsMin: [0, 120, 1, 1], safe: [0, 20, 1, 1],
       tlRisk: [0, 25, 0.1], fibRisk: [0, 25, 0.1], trendRisk: [0, 25, 0.1],
       slGap: [0.1, 10, 0.05], tgt: [0.5, 10, 0.25], step: [0.05, 5, 0.05], gap: [0.05, 5, 0.05], shAt: [0, 10, 0.25], shTo: [-0.9, 10, 0.05], fillDays: [1, 60, 1, 1],
       fibFlat: [0.1, 20, 0.1], fibSlGap: [0.1, 10, 0.05], fibEarly: [0, 2, 0.01], fibTgt: [0.5, 10, 0.25], fibStep: [0.05, 5, 0.05], fibGap: [0.05, 5, 0.05], fibShAt: [0, 10, 0.25], fibShTo: [-0.9, 10, 0.05], fibHold: [0, 60, 1, 1],
@@ -22008,7 +22029,8 @@
         ["maxPer4h", "New trades at most, per 4 hours", "", "In the last 4 hours. 0 = no limit"],
         ["maxPerDay", "New trades at most, per day", "", "In the last 24 hours. 0 = no limit"],
         ["newsMin", "No new trade near news", "min", "Within this many minutes before / after a US CPI, PPI or FOMC release. 0 = off. A limit already resting can still fill; the Auto trade backtest still trades through news"],
-        ["maxSidePerDay", "New buys (or sells) at most, per day", "", "One side only, per UTC day (5 a day since 5 Dec). 0 = no limit"]] },
+        ["maxSidePerDay", "New buys (or sells) at most, per day", "", "One side only, per UTC day (5 a day since 5 Dec). 0 = no limit"],
+        ["safe", "Safe mode after", "losses in a row", "Then only TL breaks and fib L3 / L4 go in, every strategy; touches and fib L1 / L2 are skipped. The next win turns it off. 0 = off"]] },
       { g: "TL breaks", k: "tl", f: [["tlRisk", "Risk a trade", "", "Empty = the account's risk"], ["touches", "Touches off the trend (1h confirm)"], ["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
         ["tgt", "Exit at", "R"], ["step", "Trail step", "R"], ["gap", "Trail stop behind", "R"], ["shAt", "SL shift at", "+R", "0 = no shift"], ["shTo", "SL shift to", "+R"], ["fillDays", "Unfilled order kept", "days"]] },
       { g: "1D fib", k: "fib", f: [["fibRisk", "Risk a trade", "", "Empty = the account's risk"], ["fibLevels", "Levels"], ["fibFlat", "BTC flat within", "%"], ["fibSlGap", "Body SL at least", "% past entry"], ["fibEarly", "Limit early by", "%"],
@@ -22059,7 +22081,12 @@
       return { config: j.config && typeof j.config === "object" ? cleanBotSet(j.config) : null,
         settings: st ? { at: typeof st.at === "string" ? cText(st.at, 40) : "", used: Array.isArray(st.used) ? st.used.filter(x => BOT_SET_KEYS.indexOf(x) !== -1) : [], bad: Array.isArray(st.bad) ? st.bad.map(x => cText(x, 200)).slice(0, 40) : [], own: cleanBotSet(st.own) } : null,
         kill: k && botNumOk(k.down) && botNumOk(k.limit) ? { down: k.down, limit: k.limit, from: botNumOk(k.from) ? k.from : 0, tripped: k.tripped === true } : null,
-        realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), custom: botLiveCustom(j.config && j.config.custom), read: Date.now() };
+        safe: botSafeOf(j.safe), realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), custom: botLiveCustom(j.config && j.config.custom), read: Date.now() };
+    }
+    // The bot's safe mode (coindcx_live.note_safe): on or off, losses in a row now, how many turn it on, since / ended (s).
+    function botSafeOf(x) {
+      if (!x || typeof x !== "object" || !botNumOk(x.losses) || !botNumOk(x.need)) return null;
+      return { on: x.on === true, losses: Math.max(0, Math.round(x.losses)), need: Math.max(0, Math.round(x.need)), since: botNumOk(x.since) ? x.since : 0, ended: botNumOk(x.ended) ? x.ended : 0 };
     }
     // The added strategies as the bot runs them (its config's "custom" specs), kept short: for the journal-vs-bot check.
     function botLiveCustom(v) {
@@ -22087,9 +22114,17 @@
         return { t, sym: cText(String(o.symbol || o.pair || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, ""), 20), what, status: st, why: cText(String(why).replace(/^CoinDCX \/[^:]*: /, ""), 120), traded: fill || st === "open" || st === "closed" && fill };
       }).filter(x => x.t > 0).sort((a, b) => b.t - a.t).slice(0, 10);
     }
+    // Safe mode on the bot desk: on (a banner), or how close the losing run is to it.
+    function botSafeLine(sf, live) {
+      const need = sf ? sf.need : live && live.safe || 0, lv = BOT_SAFE_LEVELS.join(' / ');
+      if (!need) return '<p id="botSafe" data-botsafe="off" class="text-[11px] text-slate-500">Safe mode off: a losing run changes nothing.</p>';
+      if (sf && sf.on) return '<div id="botSafe" data-botsafe="on" class="border border-amber-500/40 bg-amber-500/10 rounded-lg p-2.5 text-[11px] text-amber-200 leading-relaxed"><b>Safe mode is on:</b> the last ' + sf.losses + ' trades were losses. Only TL breaks and fib ' + lv + ' go in; touches and other fib levels are skipped. The next win turns it off and every strategy trades again.</div>';
+      return '<p id="botSafe" data-botsafe="ready" class="text-[11px] text-slate-400">Safe mode: on after ' + need + ' losses in a row' + (sf ? ' (now ' + sf.losses + ')' : '') + ', then only TL breaks and fib ' + lv + ' until a win.</p>';
+    }
     function cleanBotLive(l) {
       if (!l || typeof l !== "object") return null;
       const c = botLiveOf({ config: l.config, settings: l.settings, kill: l.kill, realized: l.realized });
+      c.safe = botSafeOf(l.safe);
       c.custom = botLiveCustom(l.custom);
       c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(o => ({ pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status === "open" ? "open" : "pending",
         qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.lev), risk: botNum(o.risk), stopPct: botNum(o.stopPct) })) : [];
@@ -22483,7 +22518,8 @@
       const allStops = ((l && l.stops) || []).slice(), typAll = botMedian(allStops) || 5;
       const closedN = BOT_STRATS.reduce((t, s) => t + stats[s.k].n, 0), winN = BOT_STRATS.reduce((t, s) => t + stats[s.k].w, 0);
       let h = '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Auto trade bot</h3></div>';
-      const badge = !l ? ['No report yet', 'bg-slate-800 text-slate-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
+      const sf = l && l.safe;
+      const badge = !l ? ['No report yet', 'bg-slate-800 text-slate-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : sf && sf.on ? ['Safe mode', 'bg-amber-500/15 text-amber-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
       h += '<div class="flex items-center gap-1.5"><span id="botCurSwitch" class="flex gap-1" title="Every amount here in rupees or dollars (the same switch as the top bar). Rupees at ₹' + cleanNum(botFxInr()) + ' a USDT">'
         + ['INR', 'USD'].map(c => '<button type="button" data-botcur="' + c + '" onclick="botSetCur(\'' + c + '\')" class="px-1.5 py-0.5 rounded text-[10px] ' + (c === cur ? 'font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40' : 'text-slate-400 border border-terminal-border') + '">' + curSym(c) + ' ' + c + '</button>').join('') + '</span>'
         + '<span id="botSetBadge" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div></div>';
@@ -22492,6 +22528,7 @@
       if (!ready) h += '<p class="text-amber-300 text-[11px]">Connect GitHub sync first (Settings → Connections): the bot\'s report and your settings live in your sync repo.</p>';
       if (k && k.tripped) h += '<div id="botKillStop" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[11px] text-rose-200 leading-relaxed"><b>New trades are stopped.</b> The bot\'s closed trades are ' + botMoney(k.down) + ' under their best point, past its kill switch (' + botMoney(k.limit) + ' = ' + live.killR + 'R x ' + botMoney(live.risk) + '). It skips every new alert; open trades keep being managed. Restart counts from now.'
         + ' <button type="button" id="botKillBtn" onclick="botKillRestart()" class="ml-1 px-2 py-1 bg-rose-500 text-black font-bold rounded">Restart kill switch</button></div>';
+      h += botSafeLine(sf, live);
       h += '<section id="botNow" class="grid grid-cols-2 sm:grid-cols-4 statrow">'
         + card('Realized', l && l.realized != null ? botSMoney(l.realized) : '—', closedN ? closedN + ' closed · ' + winN + 'W ' + (closedN - winN) + 'L · all strategies' : 'all strategies', l && l.realized != null ? tone(l.realized) : '')
         + card('Open trades', String(open.length) + (act.length > open.length ? ' + ' + (act.length - open.length) + ' waiting' : ''), act.length ? 'margin ≈ ' + botMoney(margin) + ' · at risk ' + botMoney(atRisk) : live.maxOpen ? 'at most ' + live.maxOpen : 'no cap · one per coin')
@@ -22538,9 +22575,10 @@
       const acc = BOT_FIELDS.find(x => x.k === "money");
       const part = (title, keys) => '<div class="bot-acc-part min-w-0"><div class="bs-sub">' + title + '</div><div class="grid grid-cols-1 gap-y-2">' + keys.map(key => row(key === 'cap' ? ['cap', 'New trades', '', 'Buys and sells together, in any rolling window. Off = no limit'] : acc.f.find(f => f[0] === key), acc)).join('') + '</div></div>';
       h += '<div data-botgroup="money" class="bot-acc"><div class="text-white font-bold">' + esc(acc.g) + '</div><div class="text-[10.5px] text-slate-500 mb-2">Applies to all three strategies. <span data-botchanged="account">' + botChangedLine('account') + '</span></div>'
-        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR']) + part('New trades at most', ['cap', 'maxSidePerDay']) + '</div>'
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR', 'safe']) + part('New trades at most', ['cap', 'maxSidePerDay']) + '</div>'
         + '<ul id="botSizing" class="bot-acc-notes"><li>Size = risk ÷ stop distance, so a wider stop means a smaller position, never a bigger loss.</li>'
-        + '<li>Kill switch now: ' + (w.cfg.killR ? w.cfg.killR + 'R × ' + botMoney(w.cfg.risk) + ' = <b>' + botMoney(w.cfg.killR * w.cfg.risk) + '</b> down from the best point, whatever each strategy risks.' : '<b>off</b>.') + '</li></ul></div>';
+        + '<li>Kill switch now: ' + (w.cfg.killR ? w.cfg.killR + 'R × ' + botMoney(w.cfg.risk) + ' = <b>' + botMoney(w.cfg.killR * w.cfg.risk) + '</b> down from the best point, whatever each strategy risks.' : '<b>off</b>.') + '</li>'
+        + '<li id="botSafeNote">Safe mode: ' + (w.cfg.safe ? 'after <b>' + w.cfg.safe + ' losses in a row</b> only TL breaks and fib L3 / L4 go in, for every strategy, until the next win.' : '<b>off</b>.') + '</li></ul></div>';
       h += '</div>';
       if (w.cfg.killR === 0) h += '<p class="text-[11px] text-amber-300">Kill switch off: nothing stops a losing run.</p>';
       BOT_STRATS.map(s => [s, botStratRisk(w.cfg, s.k), botStratRisk(live, s.k)]).filter(([s, a, b]) => w.cfg[s.on] && a >= b * 3 && a > b).forEach(([s, a, b]) => {
@@ -23251,6 +23289,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.319', pr: 229, title: 'Auto trade: safe mode after a losing run', pts: ['Settings → Auto trade → Safety has Safe mode after N losses in a row (3 by default, 0 = off). Then the live bot takes only TL breaks and fib L3 / L4, for every strategy, and skips touches and fib L1 / L2', 'The next win turns it off and every strategy trades again. The bot desk shows a Safe mode line while it is on, and skips say "Safe mode"', 'Signals → Auto trade backtests it too (Limits: Safe mode after N losses, can be switched off)'] },
       { v: '2026-12-15.316', pr: 226, title: 'Signals: the same header on every tab', pts: ['Zone, Fib, Trendline and Auto trade now share the Trendline tab\'s header: the title and its line across the page, the tabs and Saved 1-5 in one row under it, Load scanner alerts and More on the right below', 'Fib and Auto trade no longer squeeze the tabs in beside the title, which wrapped its line onto three rows'] },
       { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
       { v: '2026-12-15.314', pr: 224, title: 'Load scanner alerts: pick the alert type', pts: ['Signals > Load scanner alerts: new Alert type row (All · Zones · Fib · Trendline, several can be on). Only the picked types are loaded, and files only other types need are skipped, so it is faster', 'The pick is remembered and the 10-minute refresh uses it too, like Timeframe. Alerts of other types already on this device stay'] },
