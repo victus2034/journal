@@ -10890,6 +10890,101 @@ async function hideBookRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Hide a book: Delta hidden everywhere, Signals included, Show brings it back');
 }
 
+// lakky (16 Dec): "add a tag beside the strategy which is under the use of auto trade ... for both fib and trend and
+// also just like we hide broker name ... an option in settings where i can remove/hide zone".
+async function hideZoneRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const seeded = JSON.parse(JSON.stringify(seed));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  page.on('dialog', d => d.accept());
+  const sigs = () => { state.signals = [
+    { id: 'hz1', date: '2026-12-01', time: '11:55', symbol: 'BTCUSD', side: 'long', entry: 100, stop: 99, timeframe: '1D', channel: 'CRYPTO 1D', market: 'crypto' },
+    { id: 'hz2', date: '2026-12-02', time: '11:55', symbol: 'ETHUSD', side: 'long', entry: 100, stop: 99, timeframe: '1D', channel: 'CRYPTO 1D', market: 'crypto', kind: 'fib', level: 'L2' },
+    { id: 'hz3', date: '2026-12-03', time: '11:55', symbol: 'SOLUSD', side: 'short', entry: 100, stop: 101, timeframe: '1D', channel: 'CRYPTO 1D', market: 'crypto', kind: 'trendline' }]; };
+  const look = () => page.evaluate(sg => {
+    (new Function('return ' + sg)())();
+    state.ui.sigKind = 'zone'; state.ui.anKind = 'zone';
+    switchTab('signals'); renderAll();
+    const kinds = [...document.querySelectorAll('#sigKindBar button')].map(b => b.dataset.kind).join(',');
+    const tab = sigKind();
+    switchTab('analysis'); renderAll();
+    const an = [...document.querySelectorAll('#anKindBar button')].map(b => b.dataset.ankind).join(','), ak = anKind();
+    openSettings('books'); renderAll();
+    const card = (document.getElementById('sigHideList') || {}).innerText || '', btn = document.getElementById('sigHideZone');
+    return { hidden: kindHidden('zone'), kinds, tab, an, ak, card: card.replace(/\s+/g, ' '), btn: btn ? btn.innerText.trim() : '', zones: state.signals.filter(g => !g.kind).length, sync: JSON.stringify(syncPayload(state).sigHide || null) };
+  }, sigs.toString());
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    let v = await look();
+    check(!v.hidden && v.kinds === 'zone,fib,trendline,auto' && v.tab === 'zone' && /zone/.test(v.an) && v.ak === 'zone', 'Zone on show to start: ' + JSON.stringify(v));
+    check(/Zone alerts/.test(v.card) && v.btn === 'Hide' && v.sync === 'null', 'Settings card offers Hide: ' + v.card + ' / ' + v.btn + ' ' + v.sync);
+    await page.click('#sigHideZone');
+    v = await look();
+    check(v.hidden && v.kinds === 'fib,trendline,auto', 'Signals tabs leave Zone out: ' + v.kinds);
+    check(v.tab === 'fib', 'a Zone pick opens Fib: ' + v.tab);
+    check(v.an.indexOf('zone') === -1 && /fib/.test(v.an) && v.ak === '', 'Analysis alert type has no Zone chip: ' + v.an + ' / ' + v.ak);
+    check(/hidden everywhere/.test(v.card) && v.btn === 'Show' && v.zones === 1, 'card says hidden, Show, zone alerts kept: ' + v.card + ' ' + v.zones);
+    check(/"zone":true/.test(v.sync), 'hide travels in the sync: ' + v.sync);
+    await page.reload({ waitUntil: 'load' });
+    v = await look();
+    check(v.hidden && v.kinds === 'fib,trendline,auto', 'hide sticks across a reload: ' + v.kinds);
+    // A newer Show on another device wins; an older copy without the pick does not undo the hide. A backup carries it.
+    const m = await page.evaluate(() => {
+      const rem = JSON.parse(JSON.stringify(syncPayload(state)));
+      rem.sigHide = { zone: false, at: new Date(Date.now() + 60000).toISOString() };
+      const old = JSON.parse(JSON.stringify(syncPayload(state))); delete old.sigHide;
+      const bad = sanitizeState(Object.assign(JSON.parse(JSON.stringify(state)), { sigHide: { zone: 'yes', evil: 1 } }));
+      return [mergeState(JSON.parse(JSON.stringify(state)), rem).sigHide.zone, mergeState(JSON.parse(JSON.stringify(state)), old).sigHide.zone, bad.sigHide === undefined, backupPayload(state).sigHide && backupPayload(state).sigHide.zone];
+    });
+    check(m[0] === false && m[1] === true && m[2] && m[3] === true, 'sync merge / clean / backup: ' + m);
+    await page.click('#sigHideZone');
+    v = await look();
+    check(!v.hidden && v.kinds === 'zone,fib,trendline,auto' && v.tab === 'zone' && v.btn === 'Hide', 'Show brings Zone back: ' + JSON.stringify(v));
+
+    // Auto trade tag on the saved slot the live bot trades.
+    const t = await page.evaluate(() => {
+      const out = {}, keep = { live: state.ui.botLive, saved: state.ui.botSaved, draft: state.ui.botDraft };
+      const at = new Date(Date.now() - 3600e3).toISOString();
+      const spec = botSpecOf('trendline', { sigTgt: '1.5R' }, 'ctlslot2', 'Trendline slot 2').bot;
+      const tl2 = { id: 'ctlslot2', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at, cfg: { sigTgt: '1.5R' }, bot: spec };
+      const bt = { id: 'cbtonly1', name: 'Trendline slot 4', kind: 'trendline', slot: 4, at, cfg: { sigTgt: '' }, bot: null, why: ['Scanner exits'] };
+      state.ui.botSaved = null; state.ui.botLive = null; delete state.ui.botDraft; botSetMemo = null;
+      switchTab('signals'); setSigKind('trendline'); renderAll();
+      out.unknown = !document.querySelector('#sigSlotSeg .sl-bot') && !document.getElementById('sigSlotBotOwn');
+      state.ui.botLive = { config: { breaks: false, trend: false, fib: true }, settings: null, read: Date.now() };
+      state.ui.botSaved = { read: Date.now(), at, settings: { custom: [tl2, bt] } };
+      botSetMemo = null; renderAll();
+      const tag = n => document.querySelector('#sigSlotSeg [data-slot="' + n + '"] .sl-bot');
+      out.tl = !!tag(2) && tag(2).textContent === 'Auto trade' && !tag(2).classList.contains('pend') && !tag(1) && !tag(3) && !tag(4) && !tag(5);
+      out.tlTip = /live bot trades Trendline slot 2/.test(document.querySelector('#sigSlotSeg [data-slot="2"]').title);
+      out.tlOwn = !document.getElementById('sigSlotBotOwn');
+      setSigKind('fib'); renderAll();
+      out.fib = !document.querySelector('#sigSlotSeg .sl-bot');
+      out.fibOwn = ((document.getElementById('sigSlotBotOwn') || {}).textContent || '') === 'Auto trade: 1D fib';
+      // added here, not sent yet: amber
+      const f3 = { id: 'cfibs3x', name: 'Fib slot 3', kind: 'fib', slot: 3, at: new Date().toISOString(), cfg: { sigTgt: '2R' }, bot: botSpecOf('fib', { sigTgt: '2R' }, 'cfibs3x', 'Fib slot 3').bot };
+      state.ui.botDraft = { settings: { custom: [tl2, bt, f3] }, at: Date.now() }; botSetMemo = null; renderAll();
+      out.pend = !!tag(3) && tag(3).classList.contains('pend') && tag(3).textContent === 'Auto trade?';
+      setSigKind('zone'); renderAll();
+      out.zone = !document.querySelector('.sl-bot');
+      state.ui.botLive = keep.live; state.ui.botSaved = keep.saved; if (keep.draft) state.ui.botDraft = keep.draft; else delete state.ui.botDraft; botSetMemo = null;
+      return out;
+    });
+    check(t.unknown && t.tl && t.tlTip && t.tlOwn && t.fib && t.fibOwn && t.pend && t.zone, 'Auto trade tag: ' + JSON.stringify(t));
+  } catch (e) {
+    errs.push('threw: ' + e.message);
+  } finally {
+    await ctx.close();
+  }
+  errs.forEach(e => { console.log('     ' + e); failures.push('hide zone / bot tag: ' + e); });
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Hide Zone from every tab, and the Auto trade tag on the live slot');
+}
+
 // lakky (21 Nov): "make the wallet balance main". The wallet is the balance; Delta's own deposits and
 // withdrawals (the import brings them) and ones logged by hand date its changes, so Return, past
 // balances and the books line stay right without logging anything.
@@ -11544,6 +11639,7 @@ await botStopRun(data);
 await liveVsBtRun(data);
 await walletMainRun(data);
 await hideBookRun(data);
+await hideZoneRun(data);
 await pushRun(data);
 await backupRestoreRun(data);
 await iphoneRun(data);
