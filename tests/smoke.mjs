@@ -11145,6 +11145,58 @@ async function sigKeyKeepRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals keeps each alert\'s candle key (same as a fresh one, renewed when the CoinDCX list changes)');
 }
 
+// Left menu shrinks to icons (v.328): ‹ makes a 64px icon strip, each icon still opens its tab, › opens the
+// full menu over the page, a tab pick / the shade / Esc closes it, the choice survives a reload, and
+// "Keep menu open" brings the full sidebar back. Under 1440px (no sidebar) the button never shows.
+async function sideMenuRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    const look = async () => { await page.waitForTimeout(350); return page.evaluate(() => {
+      const h = document.querySelector('header').getBoundingClientRect(), b = document.body.classList;
+      return { w: Math.round(h.width), pad: parseInt(getComputedStyle(document.body).paddingLeft), min: b.contains('side-min'), open: b.contains('side-open'),
+        shade: getComputedStyle(document.getElementById('sideShade')).display, h1: document.querySelector('header h1').offsetWidth,
+        bal: document.querySelector('.hdr-balbox').offsetWidth, txt: document.getElementById('navTab-analysis').innerText.trim(),
+        tab: [...document.querySelectorAll('[id^="view-"]')].filter(x => !x.classList.contains('hidden')).map(x => x.id).join(',') };
+    }); };
+    let a = await look();
+    check(!a.min && a.w > 200 && a.pad > 200 && a.h1 > 0, 'starts as the full sidebar ' + JSON.stringify(a));
+    await page.click('#sideTgl'); a = await look();
+    check(a.min && !a.open && a.w === 64 && a.pad === 64 && a.h1 === 0 && a.bal === 0, '‹ did not shrink to the icon strip ' + JSON.stringify(a));
+    check(a.txt === 'Analysis', 'tab name gone from innerText: ' + a.txt);
+    await page.click('#navTab-analysis'); a = await look();
+    check(/view-analysis/.test(a.tab) && a.min && !a.open, 'icon did not open Analysis ' + JSON.stringify(a));
+    await page.click('#sideTgl'); a = await look();
+    check(a.open && a.w > 200 && a.pad === 64 && a.shade === 'block' && a.h1 > 0 && a.bal > 0, '› did not open the full menu over the page ' + JSON.stringify(a));
+    await page.click('#navTab-calculator'); a = await look();
+    check(!a.open && a.min && /view-calculator/.test(a.tab), 'picking a tab did not close the menu ' + JSON.stringify(a));
+    await page.click('#sideTgl'); await page.mouse.click(1200, 600); a = await look();
+    check(!a.open && a.min, 'tapping outside did not close the menu');
+    await page.click('#sideTgl'); await page.keyboard.press('Escape'); a = await look();
+    check(!a.open, 'Esc did not close the menu');
+    await page.reload({ waitUntil: 'load' }); a = await look();
+    check(a.min && a.w === 64, 'icon strip not remembered after reload ' + JSON.stringify(a));
+    await page.click('#sideTgl'); await page.click('#sideKeep'); a = await look();
+    check(!a.min && !a.open && a.w > 200 && a.pad > 200, 'Keep menu open did not bring the sidebar back ' + JSON.stringify(a));
+    await page.reload({ waitUntil: 'load' }); a = await look();
+    check(!a.min, 'full sidebar not remembered');
+    await page.setViewportSize({ width: 1200, height: 800 });
+    check(await page.evaluate(() => getComputedStyle(document.getElementById('sideTgl')).display) === 'none', 'menu button shows without a sidebar');
+  } catch (e) {
+    errs.push('threw: ' + e.message);
+  } finally {
+    await ctx.close();
+  }
+  errs.forEach(e => { console.log('     ' + e); failures.push('side menu: ' + e); });
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Left menu shrinks to icons, › opens it over the page');
+}
+
 async function hideZoneRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -11893,6 +11945,7 @@ await liveVsBtRun(data);
 await walletMainRun(data);
 await hideBookRun(data);
 await hideZoneRun(data);
+await sideMenuRun(data);
 await sigKeyKeepRun(data);
 await pushRun(data);
 await backupRestoreRun(data);
