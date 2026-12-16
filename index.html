@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.328">
+  <meta name="app-version" content="2026-12-16.329">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -13092,6 +13092,13 @@
       [lo - 1, lo].forEach(i => { const t = NEWS_MS[i]; if (t === undefined) return; const d = t < a ? a - t : t >= b ? t - b : 0; if (d < best) best = d; });
       return best / 60000;
     }
+    // Minutes from ms to the nearest release, either side (the live bot's news_calendar.minutes_to_news); null past the list.
+    function newsGapMin(ms) {
+      if (!isFinite(ms) || !NEWS_MS.length || ms < NEWS_MS[0] - 864e5 || ms > NEWS_MS[NEWS_MS.length - 1] + 864e5) return null;
+      let lo = 0, hi = NEWS_MS.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (NEWS_MS[mid] < ms) lo = mid + 1; else hi = mid; }
+      return Math.min(...[lo - 1, lo].filter(i => i >= 0 && i < NEWS_MS.length).map(i => Math.abs(ms - NEWS_MS[i]))) / 60000;
+    }
     // Whether a trade stays under news setting r ({ mode, min }); dist from sigNewsDist.
     function sigNewsKeep(dist, r) {
       if (r.mode === "keep") return true;
@@ -18943,6 +18950,9 @@
       // test"); the bot cannot read them.
       if (sigEmaParse(cfg.sigEma)) why.push("the EMA filter (" + sigEmaLabel(cfg.sigEma) + ") is backtest only, the bot has no live version");
       if (sigVolParse(cfg.sigVol)) why.push("the BTC volatility filter (" + sigVolLabel(cfg.sigVol) + ") is backtest only, the bot has no live version");
+      // News trades Only (trades near a release, nothing else): the bot has no such rule. Off / In are fine: the bot's
+      // own news window is Settings → Auto trade "No new trade near news", for every strategy (16 Dec audit).
+      if (sigNewsParse(cfg.sigNews).mode === "only") why.push("News trades Only (" + sigNewsLabel(cfg.sigNews) + ") has no live version: the bot's news rule only skips trades");
       if (sigAdxParse(cfg.sigAdx)) why.push("the ADX filter (" + sigAdxLabel(cfg.sigAdx) + ") is backtest only, the bot has no live version");
       if (b.target && b.shAt > 0 && !(b.shTo < b.shAt && b.shAt < b.target)) why.push("SL shift to +" + b.shTo + "R at +" + b.shAt + "R does not fit a " + b.target + "R target");
       // the channel note is only a note: the backtest plays 1D too
@@ -19088,6 +19098,10 @@
         if (cap > 0 && taken.filter(a => a.t > t - span && a.t <= t).length >= cap) return "rate";
       }
       if (c.maxSidePerDay > 0 && taken.filter(a => (((a.pr || {}).signal || {}).side === "short" ? "short" : "long") === side && Math.floor(a.t / 864e5) === Math.floor(t / 864e5)).length >= c.maxSidePerDay) return "side";
+      // Settings → Auto trade "No new trade near news" (v.301): the bot places no order within newsMin of a release
+      // (coindcx_live: news_calendar.near_news at the tick, a minute or two after the alert). Until v.329 the backtest
+      // traded through it, so it showed trades the bot never placed (16 Dec audit).
+      if (c.newsMin > 0) { const g = newsGapMin(t); if (g != null && g <= c.newsMin) return "news"; }
       return "";
     }
     // ---- Losing phase test (v.319, lakky 2026-12-16: "a filter ... so i can see what strategy work in losing phase ...
@@ -19195,7 +19209,7 @@
       (Array.isArray(c.custom) ? c.custom : []).forEach((x, i) => { if (x && x.id) ord[x.id] = i; });
       const rank = it => it.s in ord ? ord[it.s] : 100;
       const all = items.slice().sort((a, b) => a.t - b.t || rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-      const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0, lp: 0 }, busy = {};
+      const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0, news: 0, lp: 0 }, busy = {};
       const lp = lim.lp && lim.lp.on && lim.lp.keep ? lim.lp : null, clock = lp ? botLpClock(lp) : null;
       let killFrom = null;
       all.forEach(it => {
@@ -19208,6 +19222,7 @@
         if (lim.coin && c.maxOpen > 0 && taken.filter(a => a.end > it.t).length >= c.maxOpen) { it.skip = "open"; skip.open++; return; }
         if (lim.rate !== false) {
           const why = botRateWhy(it, taken, c);
+          if (why === "news") { it.skip = "news"; skip.news++; return; }
           if (why) { it.skip = "rate"; skip.rate++; return; }
         }
         if (lim.kill && c.killR > 0) {
@@ -20205,7 +20220,7 @@
       h += '<div class="sig-row"><span class="sig-lab">Limits</span><div class="sig-ctl" id="botLimBar">'
         + chip(o.coin, 'One trade per coin', "botSetOpt('coin')", ' data-botlim="coin" title="As the bot: a coin with a working order or an open trade takes no new one. An order not filled is cancelled after ' + c.fillDays + ' days."')
         + (c.killR > 0 ? chip(o.kill, 'Kill switch ' + c.killR + 'R', "botSetOpt('kill')", ' data-botlim="kill" title="As the bot: no new trade while the closed trades are ' + c.killR + 'R or more under their best point (0 at the start)."') : '<span class="text-[11px] text-slate-500">Kill switch off in the bot</span>')
-        + (c.maxPerHour > 0 || c.maxPer4h > 0 || c.maxPerDay > 0 || c.maxSidePerDay > 0 ? chip(o.rate, 'Trade caps ' + [c.maxPerHour > 0 ? c.maxPerHour + '/hour' : '', c.maxPer4h > 0 ? c.maxPer4h + '/4h' : '', c.maxPerDay > 0 ? c.maxPerDay + '/day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side/day' : ''].filter(Boolean).join(' · '), "botSetOpt('rate')", ' data-botlim="rate" title="As the bot: no new trade once that many went in during the last hour / 4 hours / 24 hours (or one side in a UTC day)."') : '')
+        + (c.maxPerHour > 0 || c.maxPer4h > 0 || c.maxPerDay > 0 || c.maxSidePerDay > 0 || c.newsMin > 0 ? chip(o.rate, 'Trade caps ' + [c.maxPerHour > 0 ? c.maxPerHour + '/hour' : '', c.maxPer4h > 0 ? c.maxPer4h + '/4h' : '', c.maxPerDay > 0 ? c.maxPerDay + '/day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side/day' : '', c.newsMin > 0 ? 'none ±' + c.newsMin + ' min of news' : ''].filter(Boolean).join(' · '), "botSetOpt('rate')", ' data-botlim="rate" title="As the bot: no new trade once that many went in during the last hour / 4 hours / 24 hours (or one side in a UTC day)."') : '')
         + '</div></div>';
       h += botLpRowsHtml(lp, S, chip, lpTypes);
       const live = state.ui.botLive && state.ui.botLive.config;
@@ -20229,7 +20244,7 @@
         ['Average R', st.n ? rfmt(st.avg) : '—', 'a trade', tone(st.n ? st.avg : null)],
         ['Profit factor', pfFmt(st.pf), st.n ? (st.pf >= 1.5 ? 'healthy' : 'thin') : '', st.pf != null && st.pf >= 1 ? 'text-emerald-400' : 'text-rose-400'],
         ['Max drawdown', st.n ? (st.maxDD ? '-' + st.maxDD.toFixed(2) + 'R' : '0R') : '—', st.n ? 'worst run ' + st.maxLs + ' loss' + (st.maxLs === 1 ? '' : 'es') : '', 'text-rose-400'],
-        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open + sim.skip.rate + sim.skip.lp), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.rate ? ' · ' + sim.skip.rate + ' trade caps' : '') + (sim.skip.lp ? ' · ' + sim.skip.lp + ' losing phase' : '') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
+        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open + sim.skip.rate + sim.skip.news + sim.skip.lp), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.rate ? ' · ' + sim.skip.rate + ' trade caps' : '') + (sim.skip.news ? ' · ' + sim.skip.news + ' near news' : '') + (sim.skip.lp ? ' · ' + sim.skip.lp + ' losing phase' : '') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
         ['Kill switch', !o.kill || !c.killR ? 'off' : sim.killFrom ? 'tripped' : 'never hit', sim.killFrom ? kills : c.killR ? c.killR + 'R from the best point' : '', sim.killFrom ? 'text-rose-400' : 'text-emerald-400']
       ];
       h += '<section id="botStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow mt-3">' + cards.map(([l, v, sub, col]) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botcard="' + esc(l) + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + esc(sub) + '</div>' : '') + '</div></div>').join('') + '</section>';
@@ -20258,7 +20273,7 @@
       // The setups
       h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Setups</div><div id="botSetups" class="bot-setups">' + sets.map(x => {
         const s = x.s, inc = s.on && o.off.indexOf(s.k) === -1, mine = rows.filter(it => it.s === s.k), ms = sigRunStats(mine.map(it => it.o.r));
-        const own = x.items.filter(it => it.o).length, sk = sim.all.filter(it => it.s === s.k && (it.skip === "coin" || it.skip === "kill" || it.skip === "open" || it.skip === "lp")).length, nn = x.items.filter(it => it.st === "none").length;
+        const own = x.items.filter(it => it.o).length, sk = sim.all.filter(it => it.s === s.k && it.skip && it.skip !== "wait" && it.skip !== "none").length, nn = x.items.filter(it => it.st === "none").length;
         const lk = mine.length >= 2 ? luckOf(mine.map(it => ({ d: it.pr.signal.date, r: it.o.r })), luckCut(mine.map(it => it.pr))) : null;
         const num = (v, l, cl) => '<div><b class="mono-num ' + (cl || 'text-slate-100') + '">' + v + '</b><i>' + l + '</i></div>';
         return '<div class="bot-setup' + (inc ? '' : ' off') + '" data-botset="' + s.k + '">'
@@ -22925,7 +22940,7 @@
         ["maxPerHour", "New trades at most, per hour", "", "In the last 60 minutes, buys and sells together. 0 = no limit"],
         ["maxPer4h", "New trades at most, per 4 hours", "", "In the last 4 hours. 0 = no limit"],
         ["maxPerDay", "New trades at most, per day", "", "In the last 24 hours. 0 = no limit"],
-        ["newsMin", "No new trade near news", "min", "Within this many minutes before / after a US CPI, PPI or FOMC release. 0 = off. A limit already resting can still fill; the Auto trade backtest still trades through news"],
+        ["newsMin", "No new trade near news", "min", "Within this many minutes before / after a US CPI, PPI or FOMC release. 0 = off. A limit already resting can still fill. The Auto trade backtest skips the same alerts (by alert time)"],
         ["maxSidePerDay", "New buys (or sells) at most, per day", "", "One side only, per UTC day (5 a day since 5 Dec). 0 = no limit"]] },
       { g: "TL breaks", k: "tl", f: [["tlRisk", "Risk a trade", "", "Empty = the account's risk"], ["touches", "Touches off the trend (1h confirm)"], ["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
         ["tgt", "Exit at", "R"], ["step", "Trail step", "R"], ["gap", "Trail stop behind", "R"], ["shAt", "SL shift at", "+R", "0 = no shift"], ["shTo", "SL shift to", "+R"], ["fillDays", "Unfilled order kept", "days"]] },
@@ -24176,6 +24191,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.329', pr: 238, title: 'Auto trade backtest skips news like the bot', pts: ['Signals > Auto trade: the bot\'s No new trade near news setting (yours is 30 min) now skips the same alerts in the backtest; it used to count trades the bot never placed', 'Skipped by the limits on each setup now counts trade caps and news too', 'A saved slot with News trades Only is Backtest only: the bot has no such rule'] },
       { v: '2026-12-16.328', pr: 235, title: 'Left menu shrinks to icons', pts: ['Laptop: the ‹ button at the top of the left menu shrinks it to a thin strip of icons; each icon still opens its tab, and its name shows on hover', 'In icon mode › opens the full menu over the page (accounts, balance, theme); picking a tab or tapping outside closes it', 'Keep menu open brings the full menu back. Remembered on this device'] },
       { v: '2026-12-16.327', pr: 233, title: 'BTC volatility and ADX filters for backtests', pts: ['Signals > Fib and Trendline: a BTC volatility row (skip every trade while BTC swings over 1.1 / 1.2 / 1.3 / 1.5x its usual daily size) and an ADX row (skip coins in a strong trend, or in no real trend, at ADX 20-40)', 'Both read the last daily candle closed before each alert, keep alerts with no value, and follow Best settings, slots and Compare', 'Backtest only: the bot and auto trade never read them. Research: skipping over 1.2x took Trendline slot 2 from +162R to +183R, max drawdown 26R to 19R'] },
       { v: '2026-12-16.326', pr: 232, title: 'EMA filter for backtests', pts: ['Signals > Fib and Trendline: an EMA row under News trades. Off, With trend, Against trend or Not stretched, on the coin\'s or BTC\'s 20, 50, 100 or 200 day EMA (the average price of the last N days, newer days counting more)', 'Not stretched leaves out trades that start too far past the EMA (10% to 30%). On Trendline slot 2 (2023-26), leaving out trades over 20% past the coin\'s 50 day EMA made +186R instead of +162R, with a 20R worst drawdown instead of 26R', 'Backtest only: Saved slots, Best settings and Compare follow it, the live bot and Auto trade never read it'] },

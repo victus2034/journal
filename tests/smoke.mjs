@@ -8175,6 +8175,18 @@ async function autoTradeRun() {
       return { t1: r1.taken.map(x => x.key).join(), s1: r1.skip.rate, t2: r2.taken.length, t3: r3.taken.map(x => x.key).join(), s3: r3.skip.rate, off: botSim(rows, Object.assign({}, c, { maxPerHour: 0, maxPer4h: 0, maxPerDay: 0 }), { coin: true, kill: false }).taken.length };
     });
     check(caps.t1 === 'a,b,d,f,g' && caps.s1 === 3 && caps.t2 === 8 && caps.off === 8 && caps.t3 === 's1,s2,l1,s4' && caps.s3 === 1, 'trade caps by hand: ' + JSON.stringify(caps));
+    // Settings → Auto trade "No new trade near news" (16 Dec audit): the backtest skips what the bot skips, by alert
+    // time, either side of a release; 0 = off. A slot's News trades Only has no live version.
+    const news = await page.evaluate(() => {
+      const M = 6e4, cpi = nyMs('2026-12-10', 8, 30), mk = (key, at) => ({ key, t: cpi + at, st: 'closed', o: { r: 1 }, coin: key, pr: { signal: { side: 'long' } } });
+      const rows = [mk('pre', -25 * M), mk('in', 29 * M), mk('out', 45 * M), mk('far', 600 * M)];
+      const c = { fillDays: 20, maxOpen: 0, killR: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0, newsMin: 30 };
+      const on = botSim(rows, c, { coin: true, kill: false }), why = on.all.filter(x => x.skip === 'news').map(x => x.key).join(), off = botSim(rows, Object.assign({}, c, { newsMin: 0 }), { coin: true, kill: false });
+      const spec = k => botSpecOf('trendline', { sigTgt: '1.5R', sigNews: k }, 'cabcd1', 'x').bot ? 'live' : 'bt';
+      return { on: on.taken.map(x => x.key).join(), sk: on.skip.news, why, off: off.taken.length,
+        gap: Math.round(newsGapMin(cpi + 10 * M)), only: spec('only:15'), skip: spec('skip:30'), keep: spec('keep'), def: spec('') };
+    });
+    check(news.on === 'out,far' && news.sk === 2 && news.why === 'pre,in' && news.off === 4 && news.gap === 10 && news.only === 'bt' && news.skip === 'live' && news.keep === 'live' && news.def === 'live', 'bot news window in the Auto trade backtest: ' + JSON.stringify(news));
     const amBad = Object.entries(am).filter(([k, v]) => v !== true && !['cards', 'n', 'nWant'].includes(k)).map(([k]) => k);
     check(am.cards === 6 && am.n === am.nWant && !amBad.length, 'Account manager checks failed: ' + amBad.join() + ' ' + JSON.stringify(am));
     // A setup Out leaves the account; the coin limit off takes every graded alert.
