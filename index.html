@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.326">
+  <meta name="app-version" content="2026-12-16.327">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1437,6 +1437,8 @@
           <div class="sig-row" data-k="dow"><span class="sig-lab">Weekday</span><div class="sig-ctl"><div id="sigDowBar"></div></div></div>
           <div class="sig-row" data-k="news"><span class="sig-lab">News trades</span><div class="sig-ctl"><div id="sigNewsBar"></div></div></div>
           <div class="sig-row" data-k="ema"><span class="sig-lab">EMA</span><div class="sig-ctl"><div id="sigEmaBar"></div></div></div>
+          <div class="sig-row" data-k="vol"><span class="sig-lab">BTC volatility</span><div class="sig-ctl"><div id="sigVolBar"></div></div></div>
+          <div class="sig-row" data-k="adx"><span class="sig-lab">ADX</span><div class="sig-ctl"><div id="sigAdxBar"></div></div></div>
           <div class="sig-row hidden" data-k="nifty"><span class="sig-lab">Nifty day</span><div class="sig-ctl"><div id="sigNiftyBar"></div></div></div>
           <div class="sig-row" data-k="cap"><span class="sig-lab">Max trades</span><div class="sig-ctl"><div id="sigCapBar"></div></div></div>
           <div class="sig-row" data-k="one"><span class="sig-lab">One trade per coin</span><div class="sig-ctl"><div id="sigOneBar"></div></div></div>
@@ -5001,6 +5003,20 @@
         renderSigEmaBar(sigEmaCounts(pairs, emaO));
         pairs = pairs.filter(pr => sigEmaPass(pr.signal, emaO)); preCoin = preCoin.filter(pr => sigEmaPass(pr.signal, emaO));
       } else renderSigEmaBar(null);
+      // BTC volatility and ADX (v.327): crypto only, read on the same daily candles as EMA.
+      const volX = btcHere ? sigVolParse(state.ui.sigVol) : 0, adxO = btcHere ? sigAdxParse(state.ui.sigAdx) : null, volN0 = pairs.length;
+      document.querySelectorAll('#view-signals .sig-row[data-k="vol"], #view-signals .sig-row[data-k="adx"]').forEach(r => r.classList.toggle('hidden', !btcHere));
+      if (volX) {
+        sigEmaLoad(preCoin, { src: "btc" }, renderSignalsTable);
+        renderSigVolBar(sigIndCounts(pairs, "btc", "atrRel", sig => sigVolPass(sig, volX)));
+        pairs = pairs.filter(pr => sigVolPass(pr.signal, volX)); preCoin = preCoin.filter(pr => sigVolPass(pr.signal, volX));
+      } else renderSigVolBar(null);
+      const adxN0 = pairs.length;
+      if (adxO) {
+        sigEmaLoad(preCoin, { src: "coin" }, renderSignalsTable);
+        renderSigAdxBar(sigIndCounts(pairs, "coin", "adx", sig => sigAdxPass(sig, adxO)));
+        pairs = pairs.filter(pr => sigAdxPass(pr.signal, adxO)); preCoin = preCoin.filter(pr => sigAdxPass(pr.signal, adxO));
+      } else renderSigAdxBar(null);
       renderSigCapBar(); renderSigOneBar();
       // Max trades / One trade per coin pick from what every alert did: price all of them, not only those kept
       // (2026-12-10 audit: an alert dropped while its neighbours were still loading was never priced, so whether it
@@ -5039,7 +5055,7 @@
       sigView.empty = sigView.pairs.length ? null : sigEmptyWhy({ kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
         range, lastDate: chanPairs.reduce((m, pr) => pr.signal.date > m && (!range.from || pr.signal.date < range.from) ? pr.signal.date : m, ""),
         asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move,
-        nf: niftyHere ? niftyFilter() : "", nfCnt, dow: dowK, dowN0, grade: grK, gradeN0: grN0, ema: emaO ? emaO.k : "", emaN0 });
+        nf: niftyHere ? niftyFilter() : "", nfCnt, dow: dowK, dowN0, grade: grK, gradeN0: grN0, ema: emaO ? emaO.k : "", emaN0, vol: volX ? String(volX) : "", volN0, adx: adxO ? adxO.k : "", adxN0 });
       sigView.preCoin = coinKeep ? (skipTiny ? preCoin.filter(pr => !isTiny(pr)) : preCoin) : sigView.pairs;
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
@@ -12700,7 +12716,8 @@
       const of = (o.src === "btc" ? "BTC" : "coin") + " EMA" + o.n;
       return o.rule === "with" ? "with " + of + " trend" : o.rule === "against" ? "against " + of + " trend" : "not over " + o.pct + "% past " + of;
     }
-    // Daily candles per symbol and source: { t: open times (s), c: closes, from, e: { n: EMA } }, null = none.
+    // Daily candles per symbol and source: { t: open times (s), c / h / l: close, high, low, from, e: { n: EMA },
+    // x: ATR / ADX (v.327) }, null = none. The BTC volatility and ADX rows read the same candles.
     const sigEmaData = new Map(), sigEmaBusy = new Set(), sigEmaMemo = new Map();
     let sigEmaQ = [], sigEmaReading = 0, sigEmaDrawT = 0, sigEmaErr = "";
     function sigEmaSym(sig, src) { return src === "btc" ? MKT_SYMBOL : isNseSig(sig) ? "" : tgtSym(sig.symbol); }
@@ -12714,9 +12731,9 @@
     // Pure: Delta-style candles ({ time, close }) -> the kept form, oldest first, one per day.
     function sigEmaPut(key, rows, from) {
       const m = new Map();
-      (rows || []).forEach(k => { const t = +k.time, c = +k.close; if (t > 0 && c > 0) m.set(t, c); });
-      const ts = [...m.keys()].sort((a, b) => a - b);
-      const d = ts.length ? { t: Float64Array.from(ts), c: Float64Array.from(ts.map(t => m.get(t))), from: from >= 0 ? from : ts[0], e: {} } : null;
+      (rows || []).forEach(k => { const t = +k.time, c = +k.close; if (t > 0 && c > 0) m.set(t, [c, +k.high > 0 ? +k.high : c, +k.low > 0 ? +k.low : c]); });
+      const ts = [...m.keys()].sort((a, b) => a - b), col = j => Float64Array.from(ts.map(t => m.get(t)[j]));
+      const d = ts.length ? { t: Float64Array.from(ts), c: col(0), h: col(1), l: col(2), from: from >= 0 ? from : ts[0], e: {} } : null;
       sigEmaData.set(key, d); sigEmaMemo.clear();
       return d;
     }
@@ -12841,6 +12858,151 @@
       const c = { all: pairs.length, keep: 0, none: 0, wait: 0 };
       pairs.forEach(pr => { const v = sigEmaDist(pr.signal, o); if (v === undefined) c.wait++; else if (v === null) c.none++; if (sigEmaPass(pr.signal, o)) c.keep++; });
       return c;
+    }
+    // BTC volatility and ADX (v.327, lakky, 2026-12-16: "Add both", after the indicator research in
+    // research-indicators/RESULTS.md). Backtest only, like EMA: no bot or auto-trade setup reads them (botSpecOf says so).
+    // Both read the daily candles the EMA row loads, and only the last daily candle closed by the alert.
+    //   sigVol "1.2" = skip every trade while BTC's daily swing (ATR14 as % of price) is over 1.2x its own average of
+    //     the last 100 days. Research, Trendline slot 2 2023-26: +183R max drawdown 19R vs +162R / 26R (bot pricing),
+    //     +87R vs +68R (scanner pricing); helped in 2023-25 and in 2026. 1.3 kept less of the gain, 1.1 was worse.
+    //   sigAdx "gt|30" = skip coins whose ADX14 (trend strength, 0-100, any direction) is over 30; "lt|20" = skip
+    //     coins under 20 (no trend). Research: slot 2 over 30 +97R vs +68R scanner pricing but +158R vs +162R bot
+    //     pricing (mixed); fib under 20 roughly halved the loss and the drawdown, though 2026 still lost.
+    // An alert with no value (NSE, a coin with too few daily candles, candles still loading) is kept: both only skip.
+    const SIG_VOL_XS = [1.1, 1.2, 1.3, 1.5], SIG_ADX_LVLS = [20, 25, 30, 35, 40], SIG_IND_MIN = 110;
+    function sigVolParse(v) { const x = +v; return SIG_VOL_XS.indexOf(x) !== -1 ? x : 0; }
+    function sigVolKey() { const x = sigVolParse(state.ui.sigVol); return x ? String(x) : ""; }
+    function sigVolLabel(k) { const x = sigVolParse(k); return x ? "skip when BTC swings over " + x + "x usual" : ""; }
+    function sigAdxParse(v) {
+      const a = String(v || "").split("|"), rule = a[0] === "gt" || a[0] === "lt" ? a[0] : "";
+      if (!rule) return null;
+      const lvl = SIG_ADX_LVLS.indexOf(+a[1]) !== -1 ? +a[1] : (rule === "gt" ? 30 : 20);
+      return { rule, lvl, k: rule + "|" + lvl };
+    }
+    function sigAdxKey() { const o = sigAdxParse(state.ui.sigAdx); return o ? o.k : ""; }
+    function sigAdxLabel(k) { const o = sigAdxParse(k); return !o ? "" : "skip coin ADX " + (o.rule === "gt" ? "over " : "under ") + o.lvl; }
+    // Pure: Wilder's average, seeded with the plain mean of the first n values (NaN before).
+    function sigWilder(x, n) {
+      const o = new Float64Array(x.length).fill(NaN);
+      if (x.length < n) return o;
+      let s = 0; for (let i = 0; i < n; i++) s += x[i];
+      o[n - 1] = s / n;
+      for (let i = n; i < x.length; i++) o[i] = (o[i - 1] * (n - 1) + x[i]) / n;
+      return o;
+    }
+    // Pure: daily candles -> { atrRel: ATR14% / its last-100-day mean, adx: ADX14 }, as research-indicators/ind.py.
+    function sigIndOf(d) {
+      const { c, h, l } = d, N = c.length, tr = new Float64Array(N), pdm = new Float64Array(N), mdm = new Float64Array(N);
+      for (let i = 0; i < N; i++) {
+        const pc = c[i ? i - 1 : 0], ph = h[i ? i - 1 : 0], pl = l[i ? i - 1 : 0];
+        tr[i] = Math.max(h[i] - l[i], Math.abs(h[i] - pc), Math.abs(l[i] - pc));
+        const um = h[i] - ph, dm = pl - l[i];
+        pdm[i] = um > dm && um > 0 ? um : 0; mdm[i] = dm > um && dm > 0 ? dm : 0;
+      }
+      const atr = sigWilder(tr, 14), pw = sigWilder(pdm, 14), mw = sigWilder(mdm, 14), dx = new Float64Array(N);
+      for (let i = 0; i < N; i++) {
+        const p = 100 * pw[i] / atr[i], m = 100 * mw[i] / atr[i], v = 100 * Math.abs(p - m) / (p + m === 0 ? 1e-12 : p + m);
+        dx[i] = isFinite(v) ? v : 0;
+      }
+      const adx = sigWilder(dx, 14), atrp = new Float64Array(N), atrRel = new Float64Array(N);
+      for (let i = 0; i < N; i++) { atrp[i] = atr[i] / c[i] * 100; if (i < 27) adx[i] = NaN; }
+      for (let i = 0; i < N; i++) {
+        let s = 0, k = 0; for (let j = Math.max(0, i - 99); j <= i; j++) if (isFinite(atrp[j])) { s += atrp[j]; k++; }
+        atrRel[i] = k ? atrp[i] / (s / k) : NaN;
+      }
+      return { atrRel, adx };
+    }
+    // { atrRel, adx } of the last daily candle closed by ms, or null (no candles, too few, or a gap over 3 days).
+    function sigIndAt(d, ms) {
+      if (!d || !isFinite(ms)) return null;
+      const s = ms / 1000 - 86400;
+      let lo = 0, hi = d.t.length - 1, i = -1;
+      while (lo <= hi) { const mid = (lo + hi) >> 1; if (d.t[mid] <= s) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+      if (i < SIG_IND_MIN || d.t[i] < s - 3 * 86400) return null;
+      const x = d.x || (d.x = sigIndOf(d));
+      return { atrRel: x.atrRel[i], adx: x.adx[i] };
+    }
+    // The value one row reads for an alert: BTC's volatility ratio (src "btc", f "atrRel") or the coin's ADX
+    // (src "coin", f "adx"); null with none, undefined while the candles are still loading.
+    function sigIndVal(sig, src, f) {
+      const sym = sigEmaSym(sig, src);
+      if (!sym) return null;
+      const key = sigEmaDataKey(sym), ms = tgtAlertMs(sig);
+      if (!sigEmaData.has(key)) return undefined;
+      const d = sigEmaData.get(key);
+      if (!sigEmaEnough(d, ms)) return undefined;
+      const x = sigIndAt(d, ms), v = x ? x[f] : null;
+      return v != null && isFinite(v) ? v : null;
+    }
+    function sigVolPass(sig, x) {
+      if (!x) return true;
+      const v = sigIndVal(sig, "btc", "atrRel");
+      return v == null || v <= x;
+    }
+    function sigAdxPass(sig, o) {
+      if (!o) return true;
+      const v = sigIndVal(sig, "coin", "adx");
+      return v == null || (o.rule === "gt" ? v <= o.lvl : v >= o.lvl);
+    }
+    function setSigVol(x) { state.ui.sigVol = sigVolParse(x) ? String(sigVolParse(x)) : ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    function setSigAdx(patch) {
+      const o = sigAdxParse(state.ui.sigAdx) || { rule: "", lvl: 30 }, x = Object.assign({}, o, patch);
+      if (patch.rule && !patch.lvl && (!o.rule || o.rule !== patch.rule)) x.lvl = patch.rule === "gt" ? 30 : 20;
+      state.ui.sigAdx = x.rule ? (sigAdxParse(x.rule + "|" + x.lvl) || {}).k || "" : "";
+      sigVisible = SIG_PAGE; save(); renderSignalsTable();
+    }
+    // cnt: { all, keep, none, wait } before / after the row.
+    function sigIndCounts(pairs, src, f, pass) {
+      const c = { all: pairs.length, keep: 0, none: 0, wait: 0 };
+      pairs.forEach(pr => { const v = sigIndVal(pr.signal, src, f); if (v === undefined) c.wait++; else if (v === null) c.none++; if (pass(pr.signal)) c.keep++; });
+      return c;
+    }
+    function sigIndNote(bar, id, cnt) {
+      const note = document.createElement('div'); note.id = id; note.className = 'text-[10px] text-slate-500';
+      const bits = [];
+      if (cnt) bits.push('keeps ' + cnt.keep + ' of ' + cnt.all + ' alerts');
+      if (cnt && cnt.wait) bits.push('loading daily candles (' + cnt.wait + ' to go)');
+      if (cnt && cnt.none) bits.push(cnt.none + ' with no value yet (kept)');
+      if (sigEmaErr && !(cnt && cnt.wait)) bits.push(sigEmaErr);
+      note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Backtest only, the bot never reads it.';
+      bar.appendChild(note);
+    }
+    function sigIndBtn(g, attr, label, data, act, js, tip) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset[attr] = data;
+      b.className = 'px-2 py-1 rounded-md font-semibold ' + (act ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+      b.innerText = label; if (tip) b.title = tip; b.onclick = js; g.appendChild(b);
+    }
+    function sigIndGroup() { const g = document.createElement('div'); g.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono'; return g; }
+    function renderSigVolBar(cnt) {
+      const bar = document.getElementById('sigVolBar');
+      if (!bar) return;
+      const x = sigVolParse(state.ui.sigVol);
+      bar.className = 'flex flex-col gap-1';
+      bar.title = "BTC volatility = how big BTC's daily swings are (ATR14, as % of price) next to its own average of the last 100 days. Over 1.2x means BTC is swinging 20% more than usual. Uses BTC's last daily candle closed before the alert. Backtest only: it never changes the bot.";
+      bar.innerHTML = '';
+      const g = sigIndGroup();
+      sigIndBtn(g, 'vol', 'Off', 'off', !x, () => setSigVol(0));
+      SIG_VOL_XS.forEach(v => sigIndBtn(g, 'vol', 'Skip over ' + v + 'x', 'v' + v, x === v, () => setSigVol(v), "Skip every trade while BTC's daily swings are over " + v + " times their usual size"));
+      const l = document.createElement('div'); l.className = 'flex flex-wrap items-center gap-1.5'; l.appendChild(g); bar.appendChild(l);
+      if (x) sigIndNote(bar, 'sigVolNote', cnt);
+    }
+    function renderSigAdxBar(cnt) {
+      const bar = document.getElementById('sigAdxBar');
+      if (!bar) return;
+      const o = sigAdxParse(state.ui.sigAdx);
+      bar.className = 'flex flex-col gap-1';
+      bar.title = "ADX = how strong the coin's trend is, up or down, from 0 to 100 (14 days). Under 20 is no real trend, over 30 a strong one. Uses the coin's last daily candle closed before the alert. Backtest only: it never changes the bot.";
+      bar.innerHTML = '';
+      const line = () => { const l = document.createElement('div'); l.className = 'flex flex-wrap items-center gap-1.5'; bar.appendChild(l); return l; };
+      const g1 = sigIndGroup();
+      sigIndBtn(g1, 'adx', 'Off', 'off', !o, () => setSigAdx({ rule: "" }));
+      sigIndBtn(g1, 'adx', 'Skip strong trend', 'gt', o && o.rule === 'gt', () => setSigAdx({ rule: "gt" }), "Leave out coins whose ADX is over the level (a trend that may already be late)");
+      sigIndBtn(g1, 'adx', 'Skip weak trend', 'lt', o && o.rule === 'lt', () => setSigAdx({ rule: "lt" }), "Leave out coins whose ADX is under the level (no real trend, price going sideways)");
+      line().appendChild(g1);
+      if (!o) return;
+      const l2 = line(), lab = document.createElement('span'); lab.className = 'text-[10px] text-slate-500'; lab.innerText = o.rule === 'gt' ? 'ADX over' : 'ADX under'; l2.appendChild(lab);
+      const g2 = sigIndGroup(); SIG_ADX_LVLS.forEach(v => sigIndBtn(g2, 'adx', String(v), 'a' + v, o.lvl === v, () => setSigAdx({ lvl: v }))); l2.appendChild(g2);
+      sigIndNote(bar, 'sigAdxNote', cnt);
     }
     // News trades (lakky, 2026-12-13: "add a filter of adding news trades on or off ... 30m before and after news or 15m
     // ... 5,10,15,30,45,60m"): trades that filled near a US CPI / PPI release (08:30 New York) or an FOMC decision
@@ -13445,7 +13607,7 @@
     }
     function toggleSigRows() { state.ui.sigAllRows = !sigRowsAll(); save(); paintSigMore(); }
     function resetSigWhich() {
-      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "", sigEma: "" });
+      Object.assign(state.ui, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigDay: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "", sigEma: "", sigVol: "", sigAdx: "" });
       // The Losing phase goes off; its start, types and length stay for the next time.
       if (state.ui.sigLp && typeof state.ui.sigLp === "object") { const all = Object.assign({}, state.ui.sigLp); Object.keys(all).forEach(k => { if (all[k] && typeof all[k] === "object") all[k] = Object.assign({}, all[k], { on: false }); }); state.ui.sigLp = all; }
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
@@ -13454,10 +13616,10 @@
     // period is a normal pick.
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), lp: sigLpHere(sigKind()) && sigLpOpt().on, dow: !!sigDowKey(), news: !!sigNewsKey(), grade: !!sigGradeKey(), ema: btcOn && !!sigEmaKey(),
+      return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), lp: sigLpHere(sigKind()) && sigLpOpt().on, dow: !!sigDowKey(), news: !!sigNewsKey(), grade: !!sigGradeKey(), ema: btcOn && !!sigEmaKey(), vol: btcOn && !!sigVolKey(), adx: btcOn && !!sigAdxKey(),
         tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
     }
-    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "news", "ema", "nifty", "cap", "one", "lp"];
+    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "news", "ema", "vol", "adx", "nifty", "cap", "one", "lp"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
     function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
@@ -13487,6 +13649,8 @@
         if (sigDowKey()) bits.push(sigDowLabel(sigDowKey()) + ' only');
         if (sigNewsKey()) bits.push(sigNewsLabel());
         if (btcHere !== false && sigEmaKey()) bits.push(sigEmaLabel(sigEmaKey()));
+        if (btcHere !== false && sigVolKey()) bits.push(sigVolLabel(sigVolKey()));
+        if (btcHere !== false && sigAdxKey()) bits.push(sigAdxLabel(sigAdxKey()));
         if (sigCapN()) bits.push('max ' + sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word);
         if (sigOneOn()) bits.push('one trade per coin');
         if (sigLpHere(kind) && sigLpOpt(kind).on) bits.push('losing phase: ' + lpShort(sigLpOpt(kind)));
@@ -15694,6 +15858,8 @@
         const why = st.blocks[cm.k] || (cm.venue ? cm.label + ' lists none of these ' + al + 'alerts' : 'none of these ' + al + 'alerts are on ' + coinSetTxt(st.coinSet, cm.label));
         return { why: 'coins', msg: 'No alerts left: ' + why + '. ' + st.assetN + ' ' + al + 'alert' + (st.assetN === 1 ? '' : 's') + ' before Coins.', fix: btn('Coins: All (' + st.assetN + ')', "setSigCoins('')") + (st.asset ? ' ' + btn('Assets: Both', "setSigAsset('')") : '') };
       }
+      if (!st.dayN && st.adx && st.adxN0) return { why: 'adx', msg: 'No alerts here with the ADX filter (' + sigAdxLabel(st.adx) + '); ' + st.adxN0 + ' without it.', fix: btn('ADX off (' + st.adxN0 + ')', "setSigAdx({ rule: '' })") };
+      if (!st.dayN && st.vol && st.volN0) return { why: 'vol', msg: 'No alerts here with the BTC volatility filter (' + sigVolLabel(st.vol) + '); ' + st.volN0 + ' without it.', fix: btn('BTC volatility off (' + st.volN0 + ')', "setSigVol(0)") };
       if (!st.dayN && st.ema && st.emaN0) return { why: 'ema', msg: 'No alerts here ' + sigEmaLabel(st.ema) + ' (' + st.emaN0 + ' without the EMA filter).', fix: btn('EMA off (' + st.emaN0 + ')', "setSigEma({ rule: '' })") };
       if (!st.dayN && st.grade && st.gradeN0) return { why: 'grade', msg: 'No ' + sigGradeLabel(st.grade) + ' alerts here (' + st.gradeN0 + ' with another grade).', fix: btn('All grades (' + st.gradeN0 + ')', "setSigGrade('')") };
       // The Weekday row emptied it.
@@ -16003,14 +16169,14 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey(), sigEma: sigEmaKey() }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey(), sigEma: sigEmaKey(), sigVol: sigVolKey(), sigAdx: sigAdxKey() }));
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -16048,6 +16214,8 @@
       { const dk = sigDowKey(); if (dk) pairs = pairs.filter(pr => sigDowPass(pr.signal, dk)); }
       { const gk = sigGradeKey(); if (gk) pairs = pairs.filter(pr => sigGradePass(pr.signal, gk)); }
       { const eo = cryptoHere ? sigEmaOpt() : null; if (eo) pairs = pairs.filter(pr => sigEmaPass(pr.signal, eo)); }
+      { const vx = cryptoHere ? sigVolParse(state.ui.sigVol) : 0; if (vx) pairs = pairs.filter(pr => sigVolPass(pr.signal, vx)); }
+      { const ao = cryptoHere ? sigAdxParse(state.ui.sigAdx) : null; if (ao) pairs = pairs.filter(pr => sigAdxPass(pr.signal, ao)); }
       pairs = sigNewsPairs(pairs);
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
       pairs = sigLpPairs(pairs, sigKind());           // and the Losing phase row (off for the bot's setups: botWith clears it)
@@ -16067,7 +16235,7 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
@@ -16159,7 +16327,7 @@
     function bsUni(ctx, lvl) {
       lvl = lvl || "";
       if (ctx.U[lvl]) return ctx.U[lvl];
-      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "" });
+      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "" });
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
       const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
@@ -18660,7 +18828,7 @@
         sigEarly: r.early > 0 ? botPick(r.early, EARLY_PCTS, name + " early entry %", warn) : 0, sigStop: st, sigPart: { q: 0, at: 1, atP: 0.5, beQ: 0 }, sigTrail: tr, sigHold: r.hold > 0 ? "20" : "tp" };
     }
     const BOT_BASE = { sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "", sigCoins: "", sigLvl: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "" };
-    const BOT_OPEN_RESET = { niftyFilter: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigCoinRank: "", sigNews: "keep", sigEma: "" }; // the bot trades through news
+    const BOT_OPEN_RESET = { niftyFilter: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigCoinRank: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "" }; // the bot trades through news
     let botSetMemo = null;
     function botSetups(cfg) {
       const c = cfg || botCfg(), key = JSON.stringify(c);
@@ -18741,8 +18909,11 @@
       if (tr.on) { b.step = +tr.step; b.gap = +tr.gap; }
       if (cfg.sigPart && cfg.sigPart.q > 0) why.push("partial exits have no live version");
       if (cfg.sigHold && cfg.sigHold !== "tp") { const d = parseInt(cfg.sigHold, 10); if (/^\d+d$/.test(cfg.sigHold) && d > 0 && d <= 60) b.hold = d; else why.push("Hold " + cfg.sigHold + " has no live version"); }
-      // EMA (v.326): a backtest filter only (lakky, 2026-12-16: "i want it for long term test"); the bot cannot read it.
+      // EMA (v.326), BTC volatility and ADX (v.327): backtest filters only (lakky, 2026-12-16: "i want it for long term
+      // test"); the bot cannot read them.
       if (sigEmaParse(cfg.sigEma)) why.push("the EMA filter (" + sigEmaLabel(cfg.sigEma) + ") is backtest only, the bot has no live version");
+      if (sigVolParse(cfg.sigVol)) why.push("the BTC volatility filter (" + sigVolLabel(cfg.sigVol) + ") is backtest only, the bot has no live version");
+      if (sigAdxParse(cfg.sigAdx)) why.push("the ADX filter (" + sigAdxLabel(cfg.sigAdx) + ") is backtest only, the bot has no live version");
       if (b.target && b.shAt > 0 && !(b.shTo < b.shAt && b.shAt < b.target)) why.push("SL shift to +" + b.shTo + "R at +" + b.shAt + "R does not fit a " + b.target + "R target");
       // the channel note is only a note: the backtest plays 1D too
       const hard = why.filter(w => !/played on 1D$/.test(w));
@@ -20105,7 +20276,7 @@
     const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N }, (_, i) => i);
     const slotEmpty = () => SLOT_IDX.map(() => null);
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
-      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma"];
+      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
     const SLOT_SKIP = { fib: ["sigTlType", "sigGrade"], trendline: ["sigLvlOff", "sigLvl"] };
     // The settings now, read the way the tab reads them.
@@ -20121,7 +20292,7 @@
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
     const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
       sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s",
-      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s", sigNews: "s", sigEma: "s" };
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s", sigNews: "s", sigEma: "s", sigVol: "s", sigAdx: "s" };
     function slotValOk(k, v) {
       const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
       if (t === "s") return typeof v === "string" && v.length <= 120;
@@ -20166,7 +20337,7 @@
     // Filters added after a slot was saved (Max trades, One trade per coin, Weekday, Grade...) are not in it: such a slot
     // means them off. A missing key used to count as "same as now", so Grade A on an older slot showed Saved and could not
     // be saved, and picking the slot left the tab's Grade as it was (lakky, 2026-12-12, v.296).
-    const SLOT_DEFAULTS = { sigCoinRank: "", niftyFilter: "", sigNoFee: false, sigSkipTiny: false, sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigNews: "", sigEma: "" };
+    const SLOT_DEFAULTS = { sigCoinRank: "", niftyFilter: "", sigNoFee: false, sigSkipTiny: false, sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigNews: "", sigEma: "", sigVol: "", sigAdx: "" };
     function slotFull(kind, cfg) {
       const o = {};
       Object.keys(SLOT_DEFAULTS).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && cfg[k] === undefined) o[k] = SLOT_DEFAULTS[k]; });
@@ -20240,6 +20411,8 @@
       if (cfg.niftyFilter) bits.push("Nifty " + mktFilterLabel(cfg.niftyFilter).toLowerCase());
       if (cfg.sigTlType) bits.push(sigTlLabel(cfg.sigTlType));
       if (sigEmaParse(cfg.sigEma)) bits.push("EMA " + sigEmaLabel(cfg.sigEma));
+      if (sigVolParse(cfg.sigVol)) bits.push("BTC volatility " + sigVolLabel(cfg.sigVol));
+      if (sigAdxParse(cfg.sigAdx)) bits.push("ADX " + sigAdxLabel(cfg.sigAdx));
       if (Array.isArray(cfg.sigLvlOff) && cfg.sigLvlOff.length) bits.push(FIB_LEVEL_KEYS.filter(k => cfg.sigLvlOff.indexOf(k) === -1).join("+"));
       if (cfg.sigPeriod && cfg.sigPeriod.mode && cfg.sigPeriod.mode !== "all") bits.push(sigPeriodLabel(cfg.sigPeriod.mode));
       return bits.filter(Boolean).join(" · ");
@@ -20376,7 +20549,7 @@
       if (kind === "fib") f.push(["Levels", t("lvls")], ["Level", t("lvl")]);
       if (kind === "trendline") f.push(["Type", t("type")], ["Grade", sigGradeKey() ? sigGradeLabel(sigGradeKey()) : "All"]);
       f.push(["BTC day", t("btc")], ["BTC trend on", mktTf() === "1d" ? "Daily candles" : "4h candles"], ["BTC move", t("btcmv")], ["Nifty day", niftyFilter() ? mktFilterLabel(niftyFilter()) : "All days"],
-        ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["News trades", sigNewsKey() ? sigNewsLabel() : "Off ±15 min"], ["EMA", sigEmaKey() ? sigEmaLabel(sigEmaKey()) : "Off"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
+        ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["News trades", sigNewsKey() ? sigNewsLabel() : "Off ±15 min"], ["EMA", sigEmaKey() ? sigEmaLabel(sigEmaKey()) : "Off"], ["BTC volatility", sigVolKey() ? sigVolLabel(sigVolKey()) : "Off"], ["ADX", sigAdxKey() ? sigAdxLabel(sigAdxKey()) : "Off"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
       const r = [["Exit at", t("tgt")], ["SL", t("sl")], ["Early entry", t("early")], ["Move SL", t("stop")], ["Partial", t("part")], ["Trail TP", t("trail")], ["Hold", t("hold")], ["Fees", state.ui.sigNoFee === true ? "Off" : "On"]];
       return { f, r };
     }
@@ -22432,7 +22605,7 @@
       return S.find(s => s.k === k) || null;
     }
     // A setup's rules with every alert filter off: the skipped alert is played as if the bot had taken it.
-    const BOT_SKIP_OPEN = { mktFilter: "", mvFilter: "", niftyFilter: "", sigCoins: "", sigCoinPicks: [], sigCoinRank: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigEma: "", sigLvl: "", sigLvlOff: [], sigTlType: "", sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "" };
+    const BOT_SKIP_OPEN = { mktFilter: "", mvFilter: "", niftyFilter: "", sigCoins: "", sigCoinPicks: [], sigCoinRank: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigEma: "", sigVol: "", sigAdx: "", sigLvl: "", sigLvlOff: [], sigTlType: "", sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "" };
     // Every skipped alert in the period with what it would have made: { rows: [{ x, cat, set, st, r, label }], wait }.
     // st: closed (r = its result in R, fees in, the Auto trade tab's replay), open, nofill, none (no prices / no SL:
     // nothing to play), wait (prices being read), nosig (the alert is not on this device), noset (no setup for it).
@@ -23973,6 +24146,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.327', pr: 233, title: 'BTC volatility and ADX filters for backtests', pts: ['Signals > Fib and Trendline: a BTC volatility row (skip every trade while BTC swings over 1.1 / 1.2 / 1.3 / 1.5x its usual daily size) and an ADX row (skip coins in a strong trend, or in no real trend, at ADX 20-40)', 'Both read the last daily candle closed before each alert, keep alerts with no value, and follow Best settings, slots and Compare', 'Backtest only: the bot and auto trade never read them. Research: skipping over 1.2x took Trendline slot 2 from +162R to +183R, max drawdown 26R to 19R'] },
       { v: '2026-12-16.326', pr: 232, title: 'EMA filter for backtests', pts: ['Signals > Fib and Trendline: an EMA row under News trades. Off, With trend, Against trend or Not stretched, on the coin\'s or BTC\'s 20, 50, 100 or 200 day EMA (the average price of the last N days, newer days counting more)', 'Not stretched leaves out trades that start too far past the EMA (10% to 30%). On Trendline slot 2 (2023-26), leaving out trades over 20% past the coin\'s 50 day EMA made +186R instead of +162R, with a 20R worst drawdown instead of 26R', 'Backtest only: Saved slots, Best settings and Compare follow it, the live bot and Auto trade never read it'] },
       { v: '2026-12-16.325', pr: 234, title: 'Demo vs you: Auto trades follow the bot\'s own exits', pts: ['Analysis > Demo vs you: a trade the live bot placed is now replayed with that bot order\'s own rules (its SL shift, Trail TP and target), not the panel\'s Move SL. ARB showed Plan +$0.86 from a +0.75R shift; the bot\'s rule was +0.25R, and the plan now ends near the bot\'s real exit', 'CoinDCX report trades use the bot\'s stop for R when it differs from the alert\'s, so You R and Plan R match the real risk. A small · bot mark shows which rows use the bot\'s rules. The live bot is not changed'] },
       { v: '2026-12-16.322', pr: 227, title: 'Auto trade settings: a second read waits for the first', pts: ['Opening Settings → Auto trade, Read again or the Auto trade tab while the bot settings file was already being read did nothing. Now it waits for that read and reads the file again, so it always shows the file as it is now'] },
@@ -24418,6 +24592,8 @@
       if (sigDowKey()) out.push(['Weekday', sigDowLabel(sigDowKey()), true]);
       if (sigNewsKey()) out.push(['News trades', sigNewsLabel(), true]);
       if (btcHere !== false && sigEmaKey()) out.push(['EMA', sigEmaLabel(sigEmaKey()), true]);
+      if (btcHere !== false && sigVolKey()) out.push(['BTC volatility', sigVolLabel(sigVolKey()), true]);
+      if (btcHere !== false && sigAdxKey()) out.push(['ADX', sigAdxLabel(sigAdxKey()), true]);
       if (sigCapN()) out.push(['Max', sigCapN() + ' per ' + SIG_CAP_WINS.find(w => w.k === sigCapWin()).word, true]);
       if (sigOneOn()) out.push(['One per coin', 'On', true]);
       if (sigLpHere(kind) && sigLpOpt(kind).on) out.push(['Losing phase', lpShort(sigLpOpt(kind)), true]);

@@ -8939,6 +8939,70 @@ async function weekdayRun() {
       return bad;
     });
     check(!em.length, 'EMA filter: ' + em.join(' | '));
+    // BTC volatility and ADX rows (v.327): skip-only filters on the same daily candles, backtest only.
+    const va = await page.evaluate(async () => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigCap: 0, sigOne: false });
+      eq(sigVolParse('1.2'), 1.2, 'parse 1.2'); eq(sigVolParse('9'), 0, 'odd = off'); eq(sigVolLabel('1.2'), 'skip when BTC swings over 1.2x usual', 'vol label');
+      eq(sigAdxParse('gt|30').k, 'gt|30', 'parse gt'); eq(sigAdxParse('lt|77').k, 'lt|20', 'odd level = 20'); eq(sigAdxParse('junk'), null, 'junk = off');
+      eq(sigAdxLabel('gt|35'), 'skip coin ADX over 35', 'adx label');
+      eq(Array.from(sigWilder([1, 2, 3, 4], 2)).map(v => isNaN(v) ? 'x' : v).join(','), 'x,1.5,2.25,3.125', 'Wilder by hand');
+      // a steady 1%-a-day climb with a 1% range: one-way trend (ADX near 100), an even swing (volatility at its usual)
+      { const N = 300, c = [], h = [], l = []; for (let i = 0; i < N; i++) { const x = 100 * Math.pow(1.01, i); c.push(x); h.push(x * 1.01); l.push(x * 0.99); }
+        const x = sigIndOf({ c: Float64Array.from(c), h: Float64Array.from(h), l: Float64Array.from(l) });
+        if (!(x.adx[N - 1] > 95)) bad.push('steady climb ADX ' + x.adx[N - 1]);
+        if (!(Math.abs(x.atrRel[N - 1] - 1) < 0.1)) bad.push('steady climb volatility ' + x.atrRel[N - 1]);
+        if (!isNaN(x.adx[26]) || isNaN(x.adx[27])) bad.push('ADX starts on day 28'); }
+      const n = (k, v) => { state.ui[k] = v; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n('sigVol', '');
+      if (!all) bad.push('no alerts in the fixture view');
+      // No candles here: no value anywhere, both rows keep every alert.
+      sigEmaData.clear(); sigEmaMemo.clear();
+      n('sigVol', '1.2'); n('sigAdx', 'gt|30');
+      for (let i = 0; i < 100 && sigEmaBusy.size; i++) await new Promise(r => setTimeout(r, 50));
+      eq(sigEmaBusy.size, 0, 'candle reads finished'); eq(n('sigAdx', 'gt|30'), all, 'no candles: all kept');
+      if (!/no value yet \(kept\)/.test((document.getElementById('sigVolNote') || {}).innerText || '')) bad.push('note: ' + ((document.getElementById('sigVolNote') || {}).innerText));
+      n('sigVol', ''); n('sigAdx', '');
+      // Made-up daily candles for every coin in view (and BTC), with swings that grow and shrink.
+      const syms = [...new Set(sigView.pairs.map(pr => sigEmaSym(pr.signal, 'coin')).concat([MKT_SYMBOL]))];
+      const t0 = Date.UTC(2022, 0, 1) / 1000, days = Math.floor((Date.now() / 1000 - t0) / 86400);
+      const rnd = (i, j) => { const x = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return x - Math.floor(x) - 0.5; };
+      syms.forEach((s, j) => { const rows = []; let c = 100; for (let i = 0; i < days; i++) {
+        const w = 0.02 * (1 + 0.8 * Math.sin(i / (15 + j % 7))); c *= 1 + 2 * w * rnd(i, j) + 0.004 * Math.sin(i / (40 + j % 11));
+        rows.push({ time: t0 + i * 86400, close: c, high: c * (1 + w), low: c * (1 - w) }); } sigEmaPut(sigEmaDataKey(s), rows, 0); });
+      const v11 = n('sigVol', '1.1'), v15 = n('sigVol', '1.5');
+      if (!(v11 <= v15 && v15 <= all && v11 < all)) bad.push('volatility counts ' + v11 + ' / ' + v15 + ' / ' + all);
+      n('sigVol', '1.1'); if (!sigView.pairs.every(pr => { const v = sigIndVal(pr.signal, 'btc', 'atrRel'); return v == null || v <= 1.1; })) bad.push('kept one over 1.1x');
+      n('sigVol', '');
+      const gt = n('sigAdx', 'gt|30'), lt = n('sigAdx', 'lt|30'), none = sigView.pairs.filter(pr => sigIndVal(pr.signal, 'coin', 'adx') == null).length;
+      eq(gt + lt - none, all, 'ADX: over + under = all');
+      if (!gt || !lt || gt === all) bad.push('ADX sides ' + gt + ' / ' + lt);
+      n('sigAdx', 'gt|30'); if (!sigView.pairs.every(pr => { const v = sigIndVal(pr.signal, 'coin', 'adx'); return v == null || v <= 30; })) bad.push('kept one over ADX 30');
+      // one alert by hand: the value of the last daily candle closed by the alert
+      const pr = sigView.pairs[0], g = pr.signal, dd = sigEmaData.get(sigEmaDataKey(sigEmaSym(g, 'coin'))), ms = tgtAlertMs(g);
+      let i = -1; for (let k = 0; k < dd.t.length; k++) if (dd.t[k] + 86400 <= ms / 1000) i = k;
+      const hand = sigIndOf(dd).adx[i], got = sigIndVal(g, 'coin', 'adx');
+      if (!(i >= SIG_IND_MIN && Math.abs(hand - got) < 1e-9)) bad.push('by hand ' + hand + ' vs ' + got + ' at ' + i);
+      // the rest of the tab follows them
+      n('sigVol', '1.2');
+      eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings sees both filters');
+      eq(slotSnap('trendline').sigVol, '1.2', 'saved slot keeps volatility'); eq(slotSnap('trendline').sigAdx, 'gt|30', 'saved slot keeps ADX');
+      eq(slotFull('trendline', {}).sigVol, '', 'an older slot means volatility off'); eq(slotFull('trendline', {}).sigAdx, '', 'an older slot means ADX off');
+      const spec = botSpecOf('trendline', { sigTgt: '2R', sigVol: '1.2', sigAdx: 'gt|30' }, 'cvol', 'TL slot');
+      if (spec.bot || !spec.why.some(x => /volatility filter/.test(x)) || !spec.why.some(x => /ADX filter/.test(x))) bad.push('bot spec: ' + JSON.stringify(spec.why));
+      ['vol', 'adx'].forEach(k => { if (!document.querySelector('#view-signals .sig-row[data-k="' + k + '"]').classList.contains('chg')) bad.push('row dot ' + k); });
+      const sum = document.getElementById('sigWhichSum').innerText;
+      if (!/over 1\.2x usual/.test(sum) || !/ADX over 30/.test(sum)) bad.push('summary: ' + sum);
+      document.querySelector('#sigVolBar button[data-vol="v1.3"]').click(); eq(state.ui.sigVol, '1.3', 'tap 1.3x');
+      document.querySelector('#sigAdxBar button[data-adx="lt"]').click(); eq(state.ui.sigAdx, 'lt|20', 'tap weak trend');
+      document.querySelector('#sigAdxBar button[data-adx="a25"]').click(); eq(state.ui.sigAdx, 'lt|25', 'tap 25');
+      document.querySelector('#sigAdxBar button[data-adx="off"]').click(); eq(state.ui.sigAdx, '', 'tap ADX off');
+      document.querySelector('#sigVolBar button[data-vol="off"]').click(); eq(state.ui.sigVol, '', 'tap volatility off'); eq(sigView.pairs.length, all, 'off = all');
+      n('sigVol', '1.2'); n('sigAdx', 'lt|20'); resetSigWhich(); eq(sigVolKey() + sigAdxKey(), '', 'Reset clears both');
+      sigEmaData.clear(); sigEmaMemo.clear(); renderSignalsTable();
+      return bad;
+    });
+    check(!va.length, 'BTC volatility / ADX filters: ' + va.join(' | '));
     // News trades (v.300): In / Off / Only by each trade's fill, ±5-60 min of US CPI / PPI / FOMC.
     const nw = await page.evaluate(() => {
       const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + a + ' != ' + b); };
