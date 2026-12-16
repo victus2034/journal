@@ -185,5 +185,5 @@ async function prof(file, kind) {
   await ctx.close();
 }
 
-try { await prof('', 'trendline'); } catch (e) { console.log('PROF fail', e.message); }
+for (const k of ['trendline', 'fib']) for (const f of ['tests/.perf-old.html', '', 'tests/.perf-old.html', '']) { try { await cmp(f, k); } catch (e) { console.log('CMP fail', f, k, e.message); } }
 await browser.close(); server.close();

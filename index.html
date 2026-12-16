@@ -10736,17 +10736,23 @@
     // One render looks up the same alert's result many times (strip, calendar,
     // breakdowns), so while a render runs each alert's result is worked out once.
     let sigOutMemo = null;
-    // The same render also builds each alert's candle-walk key many times (tgtKey, tgtHoldKey, sigCandleSrc: about
-    // 40% of a Signals draw with 13k alerts, v.319): worked out once per alert per render too. Keyed by the alert
-    // object, so an SL / early-entry copy has its own; the hold is part of the key, so a slot or Best settings
-    // config put on the state inside the render still gets its own walk.
-    let sigKeyMemo = null;
+    // Each alert's candle-walk key (tgtKey, tgtHoldKey, sigCandleSrc) was built again many times a draw: about 40% of
+    // a Signals draw with 13k alerts (v.320). It is kept with the alert object: alerts are never changed in place (a
+    // scanner read, a sync or an SL / early-entry copy makes new objects), so only the CoinDCX list and Delta's
+    // product list, which pick the candle source, start it again.
+    const sigKeyKeep = new WeakMap();
     function withOutcomeCache(fn) {
       const own = !sigOutMemo;
-      if (own) { sigOutMemo = new Map(); sigKeyMemo = new Map(); }
-      try { return fn(); } finally { if (own) { sigOutMemo = null; sigKeyMemo = null; } }
+      if (own) sigOutMemo = new Map();
+      try { return fn(); } finally { if (own) sigOutMemo = null; }
     }
-    function sigKeyBox(sig) { let m = sigKeyMemo.get(sig); if (!m) { m = {}; sigKeyMemo.set(sig, m); } return m; }
+    function sigKeyBox(sig) {
+      if (!sig || typeof sig !== "object") return null;
+      let m = sigKeyKeep.get(sig);
+      if (!m) { m = {}; sigKeyKeep.set(sig, m); }
+      if (m.src !== undefined && (m.dm !== dcxMeta || m.dl !== demoLive)) { delete m.src; delete m.htp; delete m.h20; }
+      return m;
+    }
     function outcomeOf(pair) {
       if (!sigOutMemo) return outcomeNow(pair);
       const sig = pair.signal;
@@ -11312,15 +11318,15 @@
     function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles" || w.none === "no CoinDCX candles yet"); }
     function tgtStale(sig, w) { return !!w && w.none === "no candles on Delta" && !w.via && tgtSym(sig.symbol) !== tgtPlain(sig.symbol); }
     function tgtKey(sig) {
-      if (sigKeyMemo && sig) { const m = sigKeyBox(sig); return m.k !== undefined ? m.k : (m.k = tgtKeyNow(sig)); }
-      return tgtKeyNow(sig);
+      const m = sigKeyBox(sig);
+      return !m ? tgtKeyNow(sig) : m.k !== undefined ? m.k : (m.k = tgtKeyNow(sig));
     }
     function tgtKeyNow(sig) { return [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side, signalEntry(sig), sig.stop].join("|"); }
     // Each hold has its own walk: the 20-candle one (kept under the plain key) and "|tp".
     function tgtHoldKey(sig, hold) {
       const tp = (hold || sigHold()) === "tp";
-      if (sigKeyMemo && sig) { const m = sigKeyBox(sig), f = tp ? "htp" : "h20"; return m[f] !== undefined ? m[f] : (m[f] = tgtHoldKeyNow(sig, tp)); }
-      return tgtHoldKeyNow(sig, tp);
+      const m = sigKeyBox(sig), f = tp ? "htp" : "h20";
+      return !m ? tgtHoldKeyNow(sig, tp) : m[f] !== undefined ? m[f] : (m[f] = tgtHoldKeyNow(sig, tp));
     }
     function tgtHoldKeyNow(sig, tp) { return tgtKey(sig) + (tp ? "|tp" : "") + (tgtLate(sig) ? "|ab" : "") + (sigCandleSrc(sig) ? "|dcx" : ""); }
     // A rebuilt history row (fib or trendline touch) is stamped at the open of the candle
@@ -11748,8 +11754,10 @@
     // "dcx" when this alert's candles come from CoinDCX, "" for Delta (and NSE). An alert from before
     // the coin's first CoinDCX day (HYPE was listed there in Oct 2025) stays on Delta.
     function sigCandleSrc(sig) {
-      if (sigKeyMemo && sig) { const m = sigKeyBox(sig); return m.src !== undefined ? m.src : (m.src = sigCandleSrcNow(sig)); }
-      return sigCandleSrcNow(sig);
+      const m = sigKeyBox(sig);
+      if (!m) return sigCandleSrcNow(sig);
+      if (m.src === undefined) { m.src = sigCandleSrcNow(sig); m.dm = dcxMeta; m.dl = demoLive; }
+      return m.src;
     }
     function sigCandleSrcNow(sig) {
       if (isNseSig(sig)) return "";
