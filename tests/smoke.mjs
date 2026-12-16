@@ -8032,6 +8032,40 @@ async function autoTradeRun() {
     check(tab.n === tab.closed && tab.closed >= 5 && Math.abs(tab.tot - tab.stTot) < 1e-9 && tab.trades === String(tab.n) && tab.totR === tab.fmtTot, 'total = the closed trades taken: ' + JSON.stringify(tab));
     check(!tab.waiting && !tab.noneTaken && !tab.busy, 'every price read, nothing unplaced taken, one trade per coin: ' + JSON.stringify(tab));
     check(tab.per.split(' ').every(x => +x.split(':')[1].split('/')[1] > 0), 'every setup has graded alerts on the fixture: ' + tab.per);
+    // v.319 Losing phase test (backtest only): by hand, then on the tab.
+    const lpHand = await page.evaluate(() => {
+      const D = 864e5, H = 36e5, br = { kind: 'trendline', key: 'tlbreak|X|1d|0|1|2' }, tc = { kind: 'trendline', key: 'tl|X|1d|0|1|2' };
+      const mk = (i, t, sig, r) => ({ pr: { signal: Object.assign({ side: 'long' }, sig) }, st: 'closed', o: { r }, t, xt: t + H, coin: 'C' + i, key: 'k' + i, s: 'brk' });
+      const c = { fillDays: 20, killR: 0, maxOpen: 0, custom: [] }, lim = { coin: true, kill: false, rate: false };
+      const its = [mk(0, 0, br, -1), mk(1, D, br, -1), mk(2, 2 * D, br, -1), mk(3, 3 * D, tc, 1), mk(4, 4 * D, br, 2), mk(5, 5 * D, tc, -1), mk(6, 6 * D, tc, 1)];
+      const run = lp => { const s = botSim(its, c, Object.assign({}, lim, { lp })); return s.all.map(x => x.skip || '-').join('') + '|' + s.phases.length; };
+      const lp = { on: true, by: 'trades', n: 3, keep: ['brk'], sets: null };
+      // days: 2 losing IST days, then 1 day of breaks only
+      const its2 = [mk(0, 0, tc, -1), mk(1, D, tc, -1), mk(2, 2 * D, tc, 1), mk(3, 3 * D, tc, 1)];
+      const d = botSim(its2, c, Object.assign({}, lim, { lp: { on: true, by: 'days', n: 2, keep: ['brk'], sets: null, hold: '1d' } }));
+      return { win: run(Object.assign({ hold: 'win' }, lp)), wk: run(Object.assign({ hold: '3d' }, lp)), off: run(null), days: d.all.map(x => x.skip || '-').join('') + '|' + d.phases.length };
+    });
+    check(lpHand.win === '---lp---|1' && lpHand.wk === '---lp-lp-|1' && lpHand.off === '-------|0' && lpHand.days === '--lp-|1', 'losing phase by hand: ' + JSON.stringify(lpHand));
+    const lpTab = await page.evaluate(() => {
+      delete state.ui.botLp; botLpSet('on');
+      const vis = el => !!el && el.getClientRects().length > 0, rep = botLpMemo && botLpMemo.rep, out = {};
+      out.card = vis(document.getElementById('botLpCard')); out.rule = (document.getElementById('botLpRule') || {}).textContent || '';
+      out.starts = document.querySelectorAll('#botLpStarts tbody tr').length; out.holds = document.querySelectorAll('#botLpHolds tbody tr').length;
+      out.keep = [...document.querySelectorAll('#botLpKeep [data-botlpkeep].on')].map(x => x.dataset.botlpkeep).join();
+      out.now = rep && Math.abs(rep.now.tot - botLast.st.tot) < 1e-9 && rep.now.n === botLast.st.n;
+      out.cur = rep && (() => { const r = rep.starts.find(x => x.by === 'trades' && x.n === 5); return !!r && Math.abs(r.tot - rep.now.tot) < 1e-9; })();
+      out.baseTot = rep ? rep.base.tot : null; out.skips = botLast.sim.skip.lp; out.ph = rep ? rep.phases.length : -1;
+      out.lpOnly = botLast.sim.all.filter(it => it.skip === 'lp').every(it => it.lp && ['brk', 'L3', 'L4'].indexOf(botLpType(it.pr.signal)) === -1);
+      // a start row: 3 losing days
+      const row = document.querySelector('#botLpStarts [data-botlpopt="3 losing days"]'); if (row) row.click();
+      out.days = JSON.stringify([botLpOpt().by, botLpOpt().n]);
+      botLpSet('on'); out.offCard = !!document.getElementById('botLpCard'); out.offTot = botLast.st.tot; out.offRows = !!document.getElementById('botLpKeep');
+      delete state.ui.botLp; save(); renderSignalsTable();
+      return out;
+    });
+    check(lpTab.card && /^After 5 losses in a row, trade only TL breaks, Fib L3, Fib L4 for 1 week/.test(lpTab.rule) && lpTab.starts === 15 && lpTab.holds === 5 && lpTab.keep === 'brk,L3,L4', 'losing phase card: ' + JSON.stringify(lpTab));
+    check(lpTab.now && lpTab.cur && Math.abs(lpTab.baseTot - tab.stTot) < 1e-9 && lpTab.lpOnly, 'losing phase: With = the tab, Normal = the tab with it off, only left-out types skipped: ' + JSON.stringify(lpTab));
+    check(lpTab.days === '["days",3]' && !lpTab.offCard && !lpTab.offRows && Math.abs(lpTab.offTot - tab.stTot) < 1e-9, 'losing phase: a start row sets it, Off puts the tab back: ' + JSON.stringify(lpTab));
     // v.309: Months up and down above Month by month agrees with that table.
     const bm = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('#botMonths tbody tr')].map(tr => tr.querySelectorAll('td')[3].textContent.trim());
@@ -10060,7 +10094,7 @@ async function botSettingsRun(seed) {
     fibShTo: 0.25, fibHold: 20, trendTf: '4h', trendEarly: 0.2, trendTgt: 1.5, trendStep: 0.5, trendGap: 0.5, trendShAt: 1, trendShTo: 0.5 };
   // Two open trades (stops 4% and 8%), one waiting, closed ones for the median stop; the 5 Dec mis-booking tripped the kill switch.
   const ord = (id, o) => [id, Object.assign({ id, pair: 'B-' + id + '_USDT', side: 'short', placed_ts: NOW - 86400, sent_ts: NOW - 86400 }, o)];
-  let report = { config: own, settings: null, kill: { down: 23.77, limit: 15, from: 0, tripped: true }, safe: { on: true, losses: 3, need: 3, since: NOW - 600 } };
+  let report = { config: own, settings: null, kill: { down: 23.77, limit: 15, from: 0, tripped: true } };
   const stateFile = () => JSON.stringify(Object.assign({ version: 1, realized: -23.7657, started_ts: NOW - 30 * 86400, until_ts: 0, events: [],
     rules: '1D TL breaks only, wick/body SL on breaks, kill switch 15R from the best point; 1D fib L2+L4 when BTC flat, body 1% SL, 2R + trail, 20d hold; 1D TL with BTC trend, top 30: touches 0.2% early + breaks, wick/body SL, 1.5R + trail 0.5R, SL shift +1R -> +0.5R',
     orders: Object.fromEntries([
@@ -10119,18 +10153,6 @@ async function botSettingsRun(seed) {
     check(/Realized -\$23\.77 2 closed · 1W 1L · all strategies/.test(cards), 'realized: ' + cards);
     check(!/USDT/.test(await txt('#botSetCard')), 'no USDT left on the card in dollars');
     check(/New trades are stopped\. The bot's closed trades are \$23\.77 under their best point, past its kill switch \(\$15\.00 = 15R x \$1\.00\)/.test(await txt('#botKillStop')) && (await txt('#botSetBadge')) === 'Stopped: kill switch', 'a tripped kill switch says so with a Restart: ' + await txt('#botKillStop'));
-    // Safe mode (v.319): the bot's report says it is on; the backtest plays it the bot's way (coindcx_live.blocked).
-    check(/^Safe mode is on: the last 3 trades were losses\. Only TL breaks and fib L3 \/ L4 go in; touches and other fib levels are skipped\. The next win turns it off/.test(await txt('#botSafe')), 'safe mode on from the bot report: ' + await txt('#botSafe'));
-    check(/Safe mode: after 3 losses in a row only TL breaks and fib L3 \/ L4 go in/.test(await txt('#botSafeNote')) && !!(await page.$('#botSetCard [data-botfield="safe"]')), 'safe mode setting in Account (default 3): ' + await txt('#botSafeNote'));
-    const safeSim = await page.evaluate(() => {
-      const mk = (i, sig, r) => ({ pr: { signal: Object.assign({ side: 'long' }, sig) }, st: 'closed', o: { r }, t: i * 864e5, xt: i * 864e5 + 1000, coin: 'C' + i, key: 'k' + i, s: 'tl' });
-      const br = { kind: 'trendline', key: 'tlbreak|X|1d|0|1|2' }, touch = { kind: 'trendline', key: 'tl|X|1d|0|1|2' };
-      const items = [mk(0, br, -1), mk(1, br, -1), mk(2, br, -1), mk(3, touch, 1), mk(4, { kind: 'fib', lvlWhatIf: 'L2' }, 1), mk(5, { kind: 'fib', lvlWhatIf: 'L4' }, 2), mk(6, touch, -1), mk(7, br, -1)];
-      const c = Object.assign({}, BOT_CFG_DEF, { safe: 3, killR: 0, maxSidePerDay: 0 });
-      const on = botSim(items, c, { coin: true, kill: false, rate: false, safe: true }), got = on.all.map(it => it.skip || '-').join(' '), off = botSim(items, c, { coin: true, kill: false, rate: false, safe: false });
-      return got + ' | ' + on.skip.safe + ' | ' + off.skip.safe;
-    });
-    check(safeSim === '- - - safe safe - - - | 2 | 0', 'backtest: after 3 losses a touch and a fib L2 are skipped, a fib L4 goes in and its win ends safe mode: ' + safeSim);
     // Each strategy its own card: on / off, results from the bot's trades, its risk and what a trade uses, its rules.
     const strats = await page.$$eval('#botStrats [data-botstrat]', c => c.map(x => x.dataset.botstrat).join(' '));
     check(strats === 'tl fib trend', 'a card per strategy: ' + strats);
