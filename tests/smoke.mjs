@@ -10392,6 +10392,11 @@ async function botSettingsRun(seed) {
     check(await after() === '3 false false true false', 'a reload keeps it: ' + await after());
     const other = await page.evaluate(async () => { delete state.ui.botDraft; delete state.ui.botSaved; botSetMemo = null; await botSetKick(true); renderBotSettings(); return [botCfg().trend, !!document.querySelector('#botStrats [data-botstrat="trend"]')].join(' '); });
     check(other === 'false false', 'another device (no draft, reads the file) has it removed too: ' + other);
+    // A forced read while another is running waits for it and reads again (v.322; main's smoke test failed once here on
+    // 15 Dec: the 3.5 s read after the reload was running, so the forced read above returned with nothing read).
+    const overlap = await page.evaluate(async () => { delete state.ui.botSaved; botSetMemo = null; const first = botSetKick(true); delete state.ui.botSaved;
+      await botSetKick(true); const r = [!!(state.ui.botSaved && state.ui.botSaved.read), botCfg().trend].join(' '); await first; return r; });
+    check(overlap === 'true false', 'a forced read during another read waits and reads the file: ' + overlap);
     // an added strategy the bot has: Remove = one confirm, the file loses it
     dialogs = [];
     await page.click('#botStrats [data-botsetrem="cother1"]');

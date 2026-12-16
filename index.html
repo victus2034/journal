@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.321">
+  <meta name="app-version" content="2026-12-16.322">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -22634,12 +22634,19 @@
       return (typeof v === "number" ? String(+v.toFixed(4)) : String(v)) + (u ? (u === "x" ? "x" : " " + u.replace(/^\+/, "")) : "");
     }
     // ---- reading and writing bot_settings.json (sync token, sync repo) ----
-    let botSetBusy = false;
+    let botSetBusy = false, botSetP = null;
     async function botSetKick(force) {
-      if (botSetBusy || !state || !syncReady() || (!force && document.hidden)) return;
+      // A read already running: a quiet kick leaves it at that; a forced one (Read again, opening the tab, the 3.5 s
+      // after load) waits for it and reads again, so its caller sees the file as it is now. It used to return at
+      // once with nothing read (smoke test 15 Dec: a forced read right after a reload saw no file at all).
+      if (botSetBusy) { if (!force || !botSetP) return; try { await botSetP; } catch (e) { /* reported below */ } if (botSetBusy) return botSetP; }
+      if (!state || !syncReady() || (!force && document.hidden)) return;
       const c = state.ui.botSaved;
       if (!force && c && Date.now() - (c.read || 0) < BOT_READ_MS) return;
       botSetBusy = true;
+      return (botSetP = botSetRead());
+    }
+    async function botSetRead() {
       try {
         const got = await botSetGet(), was = state.ui.botSaved;
         const changed = !was || !was.read || was.sha !== got.sha || JSON.stringify(was.settings || {}) !== JSON.stringify(got.settings || {});
@@ -23739,6 +23746,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.322', pr: 227, title: 'Auto trade settings: a second read waits for the first', pts: ['Opening Settings → Auto trade, Read again or the Auto trade tab while the bot settings file was already being read did nothing. Now it waits for that read and reads the file again, so it always shows the file as it is now'] },
       { v: '2026-12-16.321', pr: 231, title: 'Losing phase on Fib and Trendline', pts: ['Signals > Fib and Trendline: a Losing phase filter row and a Losing phase section (Improve). Each tab keeps its own; while On with types picked, every section follows it. The live bot is not changed', 'Then trade lists the four trendline types (Support TL, Resistance TL, SP TL BR, RS TL BR) or Fib L1-L4, only those in view, and nothing is picked until you pick. The card tests every mix and suggests the best five by R ÷ drawdown; Use turns one on', 'Auto trade says loading BTC prices and fills in by itself, instead of no alerts and zeros'] },
       { v: '2026-12-16.320', pr: 230, title: 'Signals taps faster', pts: ['Signals > Fib and Trendline: tapping a slot or switching tabs redraws 25 to 30% faster (13,846 alerts: Trendline about 0.41 s to 0.31 s a tap, Fib 0.21 s to 0.14 s). Each alert\'s price key is now worked out once and kept, not rebuilt many times a draw. Every number stays the same', 'Hiding Zone was not the cause: v.318 drew as fast as v.316'] },
       { v: '2026-12-16.319', pr: 229, title: 'Auto trade: losing phase test', pts: ['Signals → Auto trade → Losing phase (backtest only): after N losses in a row or N losing days in a row, trade only the types you pick (TL breaks / touches, fib L1-L4, of any strategy) until a win or for 1 day to 2 weeks, then every strategy again', 'The card shows normal vs with the phase (Total R, drawdown, losing run, R ÷ drawdown), every start from 3 to 9 losses and 2 to 9 days, every length, what each type and strategy did in losing phases, and every phase', 'The live bot is not changed'] },
