@@ -10892,6 +10892,43 @@ async function hideBookRun(seed) {
 
 // lakky (16 Dec): "add a tag beside the strategy which is under the use of auto trade ... for both fib and trend and
 // also just like we hide broker name ... an option in settings where i can remove/hide zone".
+// v.320 (lakky, 16 Dec: "signals feels laggy alot"): each alert's candle key is kept with the alert, not rebuilt
+// many times a draw. The kept key must equal a fresh one, for both holds, an SL copy, and a CoinDCX list that changes.
+async function sigKeyKeepRun(seed) {
+  const errs = [];
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    const r = await page.evaluate(() => {
+      const out = {}, sig = { id: 'kk1', symbol: 'BTCUSD', date: '2026-12-01', time: '10:00', side: 'long', entry: 100, stop: 99, timeframe: '1D', channel: 'CRYPTO 1D', market: 'crypto', kind: 'fib', level: 'L2', rb: true };
+      const keepDm = dcxMeta;
+      dcxMeta = null;
+      const tp = tgtHoldKey(sig, 'tp'), h20 = tgtHoldKey(sig, '20');
+      out.same = tp === tgtHoldKeyNow(sig, true) && h20 === tgtHoldKeyNow(sig, false) && tp !== h20 && tgtHoldKey(sig, 'tp') === tp && tgtKey(sig) === tgtKeyNow(sig);
+      out.ab = /\|tp\|ab$/.test(tp) && !/\|dcx/.test(tp);
+      const cp = Object.assign({}, sig, { stop: 98 });
+      out.copy = tgtKey(cp) !== tgtKey(sig) && /\|98$/.test(tgtKey(cp));
+      // A stop changed in place starts the key again.
+      const was = sig.stop; sig.stop = 97; out.inPlace = /\|97$/.test(tgtKey(sig)) && tgtHoldKey(sig, 'tp') === tgtHoldKeyNow(sig, true); sig.stop = was;
+      out.backStop = tgtKey(sig) === tgtKeyNow(sig);
+      dcxMeta = { coins: { BTC: { first: 0, last: 1 } } };
+      out.dcx = sigCandleSrc(sig) === 'dcx' && /\|dcx$/.test(tgtHoldKey(sig, 'tp')) && tgtHoldKey(sig, '20') === tgtHoldKeyNow(sig, false);
+      dcxMeta = keepDm;
+      out.back = sigCandleSrc(sig) === sigCandleSrcNow(sig) && tgtHoldKey(sig, 'tp') === tgtHoldKeyNow(sig, true);
+      out.odd = tgtKey({ symbol: 'X', date: 'd', time: 't', side: 'long', entry: 1, stop: 2 }) === 'X|d|t|long|1|2';
+      return out;
+    });
+    Object.keys(r).forEach(k => { if (!r[k]) errs.push('kept key wrong: ' + k + ' ' + JSON.stringify(r)); });
+  } catch (e) { errs.push('threw: ' + e.message); }
+  finally { await ctx.close(); }
+  errs.forEach(e => { console.log('     ' + e); failures.push('kept key: ' + e); });
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals keeps each alert\'s candle key (same as a fresh one, renewed when the CoinDCX list changes)');
+}
+
 async function hideZoneRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -11640,6 +11677,7 @@ await liveVsBtRun(data);
 await walletMainRun(data);
 await hideBookRun(data);
 await hideZoneRun(data);
+await sigKeyKeepRun(data);
 await pushRun(data);
 await backupRestoreRun(data);
 await iphoneRun(data);
