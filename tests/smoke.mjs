@@ -8854,6 +8854,64 @@ async function weekdayRun() {
       return bad;
     });
     check(!r.length, 'weekday filter: ' + r.join(' | '));
+    // EMA row (v.323): With / Against / Not stretched on the coin's or BTC's daily EMA, backtest only.
+    const em = await page.evaluate(async () => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigCap: 0, sigOne: false });
+      eq(sigEmaParse('ext|coin|50|20').k, 'ext|coin|50|20', 'parse ext'); eq(sigEmaParse('with|btc|77').k, 'with|btc|50', 'odd days = 50');
+      eq(sigEmaParse('junk'), null, 'junk = off'); eq(sigEmaParse('ext|coin|20|99').pct, 20, 'odd % = 20');
+      eq(Array.from(sigEmaOf([1, 2, 3], 3)).join(','), '1,1.5,2.25', 'EMA by hand');
+      eq(sigEmaLabel('ext|coin|50|20'), 'not over 20% past coin EMA50', 'label');
+      // the last daily candle closed by the alert, and N candles first
+      const d0 = { t: Float64Array.from([0, 1, 2, 3, 4].map(i => i * 86400)), c: Float64Array.from([10, 20, 30, 40, 50]), from: 0, e: {} };
+      eq(sigEmaAt(d0, (3 * 86400 + 3600) * 1000, 2).c, 30, 'day 3 still open: day 2 read');
+      eq(sigEmaAt(d0, (4 * 86400) * 1000, 2).c, 40, 'day 3 closed at midnight');
+      eq(sigEmaAt(d0, (2 * 86400) * 1000, 2), null, 'under N candles: none');
+      const n = k => { state.ui.sigEma = k; sigVisible = SIG_PAGE; renderSignalsTable(); return sigView.pairs.length; };
+      const all = n('');
+      if (!all) bad.push('no alerts in the fixture view');
+      // No candles here (outside reads are blocked): every coin reads none, With keeps nothing, Not stretched all.
+      sigEmaData.clear(); sigEmaMemo.clear();
+      n('with|coin|50');
+      for (let i = 0; i < 100 && sigEmaBusy.size; i++) await new Promise(r => setTimeout(r, 50));
+      eq(sigEmaBusy.size, 0, 'candle reads finished'); eq(n('with|coin|50'), 0, 'no candles: With keeps nothing'); eq(n('ext|coin|50|20'), all, 'no candles: Not stretched keeps all');
+      if (!/no EMA yet \(kept\)/.test((document.getElementById('sigEmaNote') || {}).innerText || '')) bad.push('note: ' + ((document.getElementById('sigEmaNote') || {}).innerText));
+      // Made-up daily closes for every coin in view (and BTC), from 2022.
+      const syms = [...new Set(sigView.pairs.map(pr => sigEmaSym(pr.signal, 'coin')).concat([MKT_SYMBOL]))];
+      const t0 = Date.UTC(2022, 0, 1) / 1000, days = Math.floor((Date.now() / 1000 - t0) / 86400);
+      syms.forEach((s, j) => { const rows = []; for (let i = 0; i < days; i++) rows.push({ time: t0 + i * 86400, close: 100 * (1 + 0.35 * Math.sin(i / (20 + j % 17) + j)) + i * 0.01 }); sigEmaPut(sigEmaDataKey(s), rows, 0); });
+      const w = n('with|coin|20'), a = n('against|coin|20');
+      n('ext|coin|20|30'); const none = sigView.pairs.filter(pr => sigEmaDist(pr.signal, sigEmaOpt()) == null).length;
+      eq(w + a + none, all, 'With + Against + no EMA = all');
+      if (!w || !a) bad.push('one side empty: ' + w + ' / ' + a);
+      n('with|coin|20'); if (!sigView.pairs.every(pr => sigEmaDist(pr.signal, sigEmaOpt()) > 0)) bad.push('With kept one under the trend');
+      const e10 = n('ext|coin|50|10'), e30 = n('ext|coin|50|30');
+      if (!(e10 <= e30 && e30 <= all && e10 < all)) bad.push('stretch counts ' + e10 + ' / ' + e30 + ' / ' + all);
+      n('ext|coin|50|10'); if (!sigView.pairs.every(pr => { const v = sigEmaDist(pr.signal, sigEmaOpt()); return v == null || v <= 10; })) bad.push('Not stretched kept one over 10%');
+      { const wb = n('with|btc|50'), ab = n('against|btc|50'); n('ext|btc|50|30'); const nb = sigView.pairs.filter(pr => sigEmaDist(pr.signal, sigEmaOpt()) == null).length; eq(wb + ab + nb, all, 'BTC: With + Against + no EMA = all'); }
+      // one alert by hand: the EMA50 of the closes up to the last daily candle closed by the alert
+      const pr = sigView.pairs[0], g = pr.signal, s = sigEmaSym(g, 'coin'), dd = sigEmaData.get(sigEmaDataKey(s)), ms = tgtAlertMs(g);
+      let i = -1; for (let k = 0; k < dd.t.length; k++) if (dd.t[k] + 86400 <= ms / 1000) i = k;
+      let e = dd.c[0]; for (let k = 1; k <= i; k++) e = dd.c[k] * 2 / 51 + e * 49 / 51;
+      const hand = (dd.c[i] / e - 1) * 100 * (g.side === 'short' ? -1 : 1), got = sigEmaDist(g, sigEmaParse('ext|coin|50|10'));
+      if (!(Math.abs(hand - got) < 1e-6)) bad.push('by hand ' + hand + ' vs ' + got);
+      // the rest of the tab follows it
+      n('ext|coin|50|20');
+      eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings sees the EMA filter');
+      eq(slotSnap('trendline').sigEma, 'ext|coin|50|20', 'saved slot keeps it');
+      eq(slotFull('trendline', {}).sigEma, '', 'an older slot means it off');
+      const spec = botSpecOf('trendline', { sigTgt: '2R', sigEma: 'ext|coin|50|20' }, 'cema', 'TL slot');
+      if (spec.bot || !spec.why.some(x => /EMA filter/.test(x))) bad.push('bot spec: ' + JSON.stringify(spec.why));
+      if (!document.querySelector('#view-signals .sig-row[data-k="ema"]').classList.contains('chg')) bad.push('row dot');
+      if (!/not over 20% past coin EMA50/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary: ' + document.getElementById('sigWhichSum').innerText);
+      document.querySelector('#sigEmaBar button[data-ema="n100"]').click(); eq(state.ui.sigEma, 'ext|coin|100|20', 'tap 100');
+      document.querySelector('#sigEmaBar button[data-ema="p25"]').click(); eq(state.ui.sigEma, 'ext|coin|100|25', 'tap 25%');
+      document.querySelector('#sigEmaBar button[data-ema="with"]').click(); eq(state.ui.sigEma, 'with|coin|100', 'tap With');
+      document.querySelector('#sigEmaBar button[data-ema="off"]').click(); eq(state.ui.sigEma, '', 'tap Off'); eq(sigView.pairs.length, all, 'off = all');
+      n('with|coin|50'); resetSigWhich(); eq(sigEmaKey(), '', 'Reset clears it');
+      return bad;
+    });
+    check(!em.length, 'EMA filter: ' + em.join(' | '));
     // News trades (v.300): In / Off / Only by each trade's fill, ±5-60 min of US CPI / PPI / FOMC.
     const nw = await page.evaluate(() => {
       const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + a + ' != ' + b); };
