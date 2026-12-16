@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.317">
+  <meta name="app-version" content="2026-12-16.321">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -460,6 +460,13 @@
     .sig-slots .seg button .sl-lk,.scm .sl-lk{display:inline-flex;margin-left:.25rem;vertical-align:-1px;color:var(--acc)}
     .sig-slots .sl-act.sl-ico{display:inline-flex;align-items:center;justify-content:center;padding:.35rem .55rem}
     .sig-slots .sl-act.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+    /* Auto trade tag: the slot (or the bot's own setup) the live bot trades (v.318) */
+    .sig-slots .sl-bot{display:inline-flex;align-items:center;margin-left:.35rem;padding:0 .35rem;border-radius:99px;font-size:10px;line-height:15px;font-weight:600;letter-spacing:.01em;white-space:nowrap;vertical-align:1px;color:var(--pos);background:color-mix(in srgb,var(--pos) 16%,transparent);border:1px solid color-mix(in srgb,var(--pos) 45%,transparent)}
+    .sig-slots .sl-bot.pend{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
+    .sig-slots .sl-bot-own{margin-left:0;font-size:11px;line-height:20px;padding:0 .55rem}
+    .sig-slots .seg button.sl-bot-on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pos) 55%,transparent)}
+    .sig-slots .seg button.sl-bot-on.pend{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent)}
+    body.pro-lap #plHeadR :is(.seg,#sigSlotSeg)>button .sl-bot{line-height:15px}
     /* Compare saved slots (v.298) */
     body.scm-on{overflow:hidden}
     .scm-wrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:3vh 1rem}
@@ -2121,6 +2128,13 @@
           <div id="booksList" class="space-y-2"></div>
         </div>
 
+        <!-- Alert types: hide one from every tab, like a book (v.318) -->
+        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+          <h3 class="font-bold text-white uppercase tracking-wider border-b border-terminal-border pb-2">Alert types</h3>
+          <p class="text-slate-400 text-[11px] leading-relaxed">Hide an alert type you don't use. It leaves the Signals tabs and Analysis's alert type row; its alerts stay on this device and trades taken on them stay in every total. Show brings it back. Syncs to your other devices.</p>
+          <div id="sigHideList" class="space-y-2"></div>
+        </div>
+
         <!-- Setup Playbook -->
         <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
           <div class="flex items-center justify-between border-b border-terminal-border pb-2">
@@ -2781,6 +2795,7 @@
       s.backtest = cleanBacktest(s.backtest);
       s.repReviews = cleanRepReviews(s.repReviews);
       { const ss = cleanSlots(s.sigSlots); if (ss) s.sigSlots = ss; else delete s.sigSlots; }
+      if (s.sigHide !== undefined) { const h = cleanSigHide(s.sigHide); if (h) s.sigHide = h; else delete s.sigHide; }
       s.tombstones = cleanTombstones(s.tombstones);
       // Where the PC's Delta import left off (tools/delta-import.mjs writes it).
       if (s.deltaImport !== undefined) { const di = cleanDeltaImport(s.deltaImport); if (di) s.deltaImport = di; else delete s.deltaImport; }
@@ -4655,13 +4670,47 @@
     function chanLabel(k) { return k.replace(/ (\d+)([MH])$/, (m, n, u) => " " + n + u.toLowerCase()).replace(/ 1MO$/, " 1M"); }
     const FIBTL_CHANNELS = ["CRYPTO 4H", "CRYPTO 1D", "CRYPTO 1W", "CRYPTO 1MO", "NSE 4H", "NSE 1D", "NSE 1W", "NSE 1MO"];
     const SIG_KINDS = [{ k: "zone", label: "Zone alerts" }, { k: "fib", label: "Fib alerts" }, { k: "trendline", label: "Trendline alerts" }, { k: "auto", label: "Auto trade" }];
-    function sigKind() { return SIG_KINDS.some(x => x.k === state.ui.sigKind) ? state.ui.sigKind : "zone"; }
+    // A hidden alert type (kindHidden: Zone, from Settings) is never the tab on show: Fib takes its place.
+    function sigKind() { const k = SIG_KINDS.some(x => x.k === state.ui.sigKind) ? state.ui.sigKind : "zone"; return kindHidden(k) ? "fib" : k; }
+    /* ---- Hidden alert types (lakky, 2026-12-16: "just like we hide broker name i want you to add an option in settings
+       where i can remove/hide zone from strategy"). Settings → Books & rules → Alert types has Hide / Show for Zone, like
+       a hidden book: every zone alert stays on this device and the scanner load still brings them in, but no tab shows
+       Zone: not the Signals tabs (Fib opens in its place), not Analysis's alert type row. Trades taken on a zone alert
+       stay in every total. Synced (journal.json "sigHide", the newer change wins), so every device hides it. ---- */
+    const SIG_HIDEABLE = ["zone"];
+    function kindHidden(k) { return SIG_HIDEABLE.indexOf(k) !== -1 && !!(state && state.sigHide && state.sigHide[k] === true); }
+    function cleanSigHide(h) {
+      if (!h || typeof h !== "object" || Array.isArray(h)) return null;
+      const o = {}; let any = false;
+      SIG_HIDEABLE.forEach(k => { if (typeof h[k] === "boolean") { o[k] = h[k]; any = true; } });
+      if (!any) return null;
+      o.at = typeof h.at === "string" ? cText(h.at, 40) : "";
+      return o;
+    }
+    function setKindHidden(k, hide) {
+      if (SIG_HIDEABLE.indexOf(k) === -1) return;
+      state.sigHide = Object.assign({}, cleanSigHide(state.sigHide) || {}, { [k]: !!hide, at: new Date().toISOString() });
+      if (hide && state.ui.sigKind === k) { state.ui.sigKind = "fib"; state.ui.sigChan = ""; state.ui.sigDay = ""; }
+      if (hide && state.ui.anKind === k) { state.ui.anKind = ""; state.ui.anChan = ""; }
+      save(); renderAll(); renderSigHide();
+      toast(hide ? "Zone hidden everywhere. Its alerts stay; Show brings it back." : "Zone is back on every tab");
+    }
+    function renderSigHide() {
+      const host = document.getElementById('sigHideList');
+      if (!host) return;
+      const n = (state.signals || []).filter(g => (g.kind || "zone") === "zone").length, h = kindHidden("zone");
+      host.innerHTML = '<div class="flex items-center justify-between gap-3 bg-terminal-surface border border-terminal-border rounded-lg p-3' + (h ? ' opacity-70' : '') + '">'
+        + '<div><div class="text-white font-bold">Zone alerts' + (h ? ' <span class="text-[10px] font-normal text-amber-400" data-hiddenkind="zone">· hidden everywhere</span>' : '') + '</div>'
+        + '<div class="text-[11px] text-slate-500">' + n.toLocaleString() + ' on this device' + (h ? ', kept' : '') + '</div></div>'
+        + '<button type="button" id="sigHideZone" data-hidekind="zone" onclick="setKindHidden(\'zone\', ' + (h ? 'false' : 'true') + ')" title="' + (h ? 'Show Zone on every tab again' : 'Hide Zone from every tab, Signals and Analysis included. Nothing is deleted.') + '" class="px-3 py-1 rounded bg-terminal-card border border-terminal-borderLight hover:border-amber-500/50 ' + (h ? 'text-amber-300' : 'text-slate-400') + ' text-[11px]">' + (h ? 'Show' : 'Hide') + '</button></div>';
+    }
     function setSigKind(k) {
       if (k === sigKind()) return;
       // Channels, days and pages belong to one family, so they start fresh.
       state.ui.sigKind = k; state.ui.sigChan = ""; state.ui.sigDay = ""; sigVisible = SIG_PAGE; vsVisible = VS_PAGE;
       save(); renderSignalsTable();
       if (k === "auto") { botRunKick(true); botOrdersKick(true); botSetKick(true); botHistKick(true); }
+      else if (SLOT_KINDS.indexOf(k) !== -1) botSetKick(false); // the Auto trade tag on the saved slots
     }
     function renderSigKindBar(kind) {
       const bar = document.getElementById('sigKindBar');
@@ -4669,6 +4718,7 @@
       const m = sigMarketMode(), n = {}; (state.signals || []).forEach(g => { if (m && mktOfSig(g) !== m) return; const k = g.kind || "zone"; n[k] = (n[k] || 0) + 1; });
       bar.innerHTML = '';
       SIG_KINDS.forEach(x => {
+        if (kindHidden(x.k)) return;
         const b = document.createElement('button'); b.type = 'button';
         b.className = x.k === kind ? 'on' : '';
         b.dataset.kind = x.k;
@@ -5259,7 +5309,7 @@
     // (FIB / TRENDLINE / ZONE, so a level you ticked by hand counts); a setup of your
     // own, or "None", means no alert type. The channel comes from the alert itself.
     const AN_KINDS = [{ k: "", label: "All trades" }, { k: "zone", label: "Zone" }, { k: "fib", label: "Fib" }, { k: "trendline", label: "Trendline" }, { k: "none", label: "No alert" }];
-    function anKind() { return AN_KINDS.some(x => x.k === state.ui.anKind) ? state.ui.anKind : ""; }
+    function anKind() { return AN_KINDS.some(x => x.k === state.ui.anKind) && !kindHidden(state.ui.anKind) ? state.ui.anKind : ""; }
     function anLvl() { return anKind() === "fib" && FIB_LEVEL_KEYS.indexOf(state.ui.anLvl) !== -1 ? state.ui.anLvl : ""; }
     function anTlType() { return anKind() === "trendline" ? SIG_TL_TYPES.find(x => x.k && x.k === state.ui.anTlType) || null : null; }
     function anNoFee() { return state.ui.anNoFee === true; }
@@ -5383,6 +5433,7 @@
         const n = { "": base.length }; base.forEach(x => { const k = x.s.kind || "none"; n[k] = (n[k] || 0) + 1; });
         kb.innerHTML = '';
         AN_KINDS.forEach(x => {
+          if (kindHidden(x.k)) return;
           const b = document.createElement('button'); b.type = 'button'; b.dataset.ankind = x.k;
           b.className = x.k === kind ? 'on' : '';
           b.innerHTML = esc(x.label) + ' <span class="cnt">' + (n[x.k] || 0) + '</span>';
@@ -7151,6 +7202,7 @@
     function renderDataView() {
       renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec);
       renderBooks();
+      renderSigHide();
       renderAiKeyCard();
       renderPushCard();
       const dcSel = document.getElementById('dayCutoffSel');
@@ -8388,6 +8440,9 @@
       // Saved Signals settings: each slot's newer save (or clear) wins.
       const ss = mergeSlots(local.sigSlots, remote.sigSlots);
       if (ss) merged.sigSlots = ss; else delete merged.sigSlots;
+      // Hidden alert types: the newer change wins.
+      { const a = cleanSigHide(local.sigHide), b = cleanSigHide(remote.sigHide), h = !a ? b : !b ? a : (b.at || "") > (a.at || "") ? b : a;
+        if (h) merged.sigHide = h; else delete merged.sigHide; }
       ensureReportBooks(merged);
       return merged;
     }
@@ -8454,6 +8509,8 @@
       // Saved Signals settings (slots 1-3 of Fib and Trendline), once one was saved.
       const slots = cleanSlots(st.sigSlots);
       if (slots) p.sigSlots = slots;
+      const sh = cleanSigHide(st.sigHide);
+      if (sh) p.sigHide = sh;
       return p;
     }
     // Backup files leave the locked keys out, even sealed: they get copied around.
@@ -10679,10 +10736,22 @@
     // One render looks up the same alert's result many times (strip, calendar,
     // breakdowns), so while a render runs each alert's result is worked out once.
     let sigOutMemo = null;
+    // Each alert's candle-walk key (tgtKey, tgtHoldKey, sigCandleSrc) was built again many times a draw: about 40% of
+    // a Signals draw with 13k alerts (v.320). It is kept with the alert object and starts again when a field it is
+    // built from changes (a scanner read, a sync or an SL / early-entry copy makes new objects anyway; a stop changed
+    // in place is caught too), or when the CoinDCX list or Delta's product list, which pick the candle source, change.
+    const sigKeyKeep = new WeakMap(), SIG_KEY_FIELDS = ["key", "symbol", "date", "time", "side", "entry", "zoneLow", "zoneHigh", "stop", "rb", "kind", "market"];
     function withOutcomeCache(fn) {
       const own = !sigOutMemo;
       if (own) sigOutMemo = new Map();
       try { return fn(); } finally { if (own) sigOutMemo = null; }
+    }
+    function sigKeyBox(sig) {
+      if (!sig || typeof sig !== "object") return null;
+      let m = sigKeyKeep.get(sig);
+      if (!m || SIG_KEY_FIELDS.some((f, i) => m.f[i] !== sig[f])) { m = { f: SIG_KEY_FIELDS.map(f => sig[f]) }; sigKeyKeep.set(sig, m); }
+      if (m.src !== undefined && (m.dm !== dcxMeta || m.dl !== demoLive)) { delete m.src; delete m.htp; delete m.h20; }
+      return m;
     }
     function outcomeOf(pair) {
       if (!sigOutMemo) return outcomeNow(pair);
@@ -11248,9 +11317,18 @@
     // yet): kept for this visit only, so it is read again next time.
     function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles" || w.none === "no CoinDCX candles yet"); }
     function tgtStale(sig, w) { return !!w && w.none === "no candles on Delta" && !w.via && tgtSym(sig.symbol) !== tgtPlain(sig.symbol); }
-    function tgtKey(sig) { return [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side, signalEntry(sig), sig.stop].join("|"); }
+    function tgtKey(sig) {
+      const m = sigKeyBox(sig);
+      return !m ? tgtKeyNow(sig) : m.k !== undefined ? m.k : (m.k = tgtKeyNow(sig));
+    }
+    function tgtKeyNow(sig) { return [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side, signalEntry(sig), sig.stop].join("|"); }
     // Each hold has its own walk: the 20-candle one (kept under the plain key) and "|tp".
-    function tgtHoldKey(sig, hold) { return tgtKey(sig) + ((hold || sigHold()) === "tp" ? "|tp" : "") + (tgtLate(sig) ? "|ab" : "") + (sigCandleSrc(sig) ? "|dcx" : ""); }
+    function tgtHoldKey(sig, hold) {
+      const tp = (hold || sigHold()) === "tp";
+      const m = sigKeyBox(sig), f = tp ? "htp" : "h20";
+      return !m ? tgtHoldKeyNow(sig, tp) : m[f] !== undefined ? m[f] : (m[f] = tgtHoldKeyNow(sig, tp));
+    }
+    function tgtHoldKeyNow(sig, tp) { return tgtKey(sig) + (tp ? "|tp" : "") + (tgtLate(sig) ? "|ab" : "") + (sigCandleSrc(sig) ? "|dcx" : ""); }
     // A rebuilt history row (fib or trendline touch) is stamped at the open of the candle
     // the scanner's replay checked (4h for a 1D alert, a day for 1W / 1M), not the minute
     // the alert went out: price came into the alert band some time inside that candle,
@@ -11676,6 +11754,12 @@
     // "dcx" when this alert's candles come from CoinDCX, "" for Delta (and NSE). An alert from before
     // the coin's first CoinDCX day (HYPE was listed there in Oct 2025) stays on Delta.
     function sigCandleSrc(sig) {
+      const m = sigKeyBox(sig);
+      if (!m) return sigCandleSrcNow(sig);
+      if (m.src === undefined) { m.src = sigCandleSrcNow(sig); m.dm = dcxMeta; m.dl = demoLive; }
+      return m.src;
+    }
+    function sigCandleSrcNow(sig) {
       if (isNseSig(sig)) return "";
       const c = dcxCoin(tgtSym(sig.symbol)), t = tgtAlertMs(sig);
       return c && isFinite(t) && t >= (c.first + 86400) * 1000 ? "dcx" : "";
@@ -18577,6 +18661,87 @@
       if (c.maxSidePerDay > 0 && taken.filter(a => (((a.pr || {}).signal || {}).side === "short" ? "short" : "long") === side && Math.floor(a.t / 864e5) === Math.floor(t / 864e5)).length >= c.maxSidePerDay) return "side";
       return "";
     }
+    // ---- Losing phase test (v.319, lakky 2026-12-16: "a filter ... so i can see what strategy work in losing phase ...
+    // if losing streak of 5 trades or 3 days continues loosing if we switch to just speicify type of strategy of a week and
+    // then enable all ... change 5 to 9 trades and same for days ... backtest it for a long term"). Backtest only: the live
+    // bot is not touched. A phase starts after N losses in a row (closed trades, newest first; a win ends the run, a 0R close
+    // neither adds nor ends it) or N losing days in a row (IST days with closed trades, their R added; days with no close are
+    // passed over, a day at 0R or better ends the run; only days already over count). In the phase only the picked types
+    // (TL break / touch, fib L1-L4) of the picked strategies go in, for the picked time (or until a taken trade wins); then
+    // every strategy again, and the count starts over from the end of the phase.
+    const BOT_LP_TYPES = [["brk", "TL breaks"], ["tch", "TL touches"], ["L1", "Fib L1"], ["L2", "Fib L2"], ["L3", "Fib L3"], ["L4", "Fib L4"]];
+    const BOT_LP_HOLD = [["win", "Until a win"], ["1d", "1 day"], ["3d", "3 days"], ["7d", "1 week"], ["14d", "2 weeks"]];
+    const BOT_LP_MS = { "1d": 864e5, "3d": 3 * 864e5, "7d": 7 * 864e5, "14d": 14 * 864e5 };
+    const BOT_LP_MAX = { trades: 15, days: 10 };
+    function botLpOpt() {
+      const o = state.ui.botLp && typeof state.ui.botLp === "object" ? state.ui.botLp : {};
+      const by = o.by === "days" ? "days" : "trades", n = Math.round(+o.n), tk = BOT_LP_TYPES.map(x => x[0]);
+      return {
+        on: o.on === true, by, n: n >= 2 && n <= BOT_LP_MAX[by] ? n : by === "days" ? 3 : 5,
+        keep: Array.isArray(o.keep) ? o.keep.filter(k => tk.indexOf(k) !== -1) : ["brk", "L3", "L4"],
+        sets: Array.isArray(o.sets) ? o.sets.filter(k => typeof k === "string" && k.length <= 24) : null,
+        hold: BOT_LP_HOLD.some(x => x[0] === o.hold) ? o.hold : "7d"
+      };
+    }
+    // An alert's type for the phase: brk / tch for a trendline, its entry level for a fib.
+    function botLpType(g) {
+      if (!g) return "";
+      if (g.kind === "fib") return g.lvlWhatIf || (fibGeom(g) || {}).entryLevel || "";
+      return sigIsBreak(g) ? "brk" : "tch";
+    }
+    function botLpKeeps(lp, it) { return lp.keep.indexOf(botLpType(it.pr && it.pr.signal)) !== -1 && (!lp.sets || lp.sets.indexOf(it.s) !== -1); }
+    const botLpDayOf = ms => Math.floor((ms + 19800000) / 864e5), botLpDayStart = d => d * 864e5 - 19800000;
+    // The losing-phase clock over the taken trades: done = closed trades with a result, by close time (oldest first).
+    function botLpClock(lp) {
+      const done = [], phases = [];
+      let ph = null, from = -Infinity;
+      const add = it => { let lo = 0, hi = done.length; while (lo < hi) { const m = (lo + hi) >> 1; if (done[m].end <= it.end) lo = m + 1; else hi = m; } done.splice(lo, 0, it); };
+      const lastAt = t => { let lo = 0, hi = done.length; while (lo < hi) { const m = (lo + hi) >> 1; if (done[m].end <= t) lo = m + 1; else hi = m; } return lo - 1; };
+      // A new phase by time t, or null: { s (its start), why }.
+      const trigger = t => {
+        if (lp.by === "trades") {
+          let n = 0, s = null;
+          for (let i = lastAt(t); i >= 0 && done[i].end > from; i--) {
+            const r = done[i].o.r;
+            if (r > 0) return null;
+            if (r < 0) { if (s == null) s = done[i].end; if (++n >= lp.n) return { s, why: lp.n + " losses in a row" }; }
+          }
+          return null;
+        }
+        const today = botLpDayOf(t);
+        let n = 0, day = null, sum = 0, last = null;
+        const close = () => { if (day == null) return 0; if (!(sum < -1e-9)) return -1; if (last == null) last = day; return ++n >= lp.n ? 1 : 0; };
+        for (let i = lastAt(t); i >= 0 && done[i].end > from; i--) {
+          const d = botLpDayOf(done[i].end);
+          if (d >= today) continue;
+          if (d !== day) { const k = close(); if (k === -1) return null; if (k === 1) return { s: botLpDayStart(last + 1), why: lp.n + " losing days in a row" }; day = d; sum = 0; }
+          sum += done[i].o.r;
+        }
+        const k = close();
+        return k === 1 ? { s: botLpDayStart(last + 1), why: lp.n + " losing days in a row" } : null;
+      };
+      // The end of the running phase if it is over by t, else Infinity.
+      const endOf = t => {
+        if (lp.hold !== "win") return ph.s + BOT_LP_MS[lp.hold] <= t ? ph.s + BOT_LP_MS[lp.hold] : Infinity;
+        let lo = 0, hi = done.length; while (lo < hi) { const m = (lo + hi) >> 1; if (done[m].end <= ph.s) lo = m + 1; else hi = m; }
+        for (let i = lo; i < done.length && done[i].end <= t; i++) if (done[i].o.r > 0) return done[i].end;
+        return Infinity;
+      };
+      return {
+        phases, add,
+        // Is a phase on at time t? Ends the one that is over and starts a new one when the count says so.
+        at(t) {
+          for (let guard = 0; guard < 1e4; guard++) {
+            if (ph) { const e = endOf(t); if (e === Infinity) return ph; ph.e = e; phases.push(ph); from = e; ph = null; }
+            const g = trigger(t);
+            if (!g) return null;
+            ph = { s: Math.max(g.s, from), why: g.why, e: Infinity, kept: 0, skipped: 0, rKept: 0, rSkip: 0 };
+          }
+          return ph;
+        },
+        finish() { if (ph) { phases.push(ph); ph = null; } return phases; }
+      };
+    }
     function botSim(items, c, lim) {
       // Same alert time: the live bot tries added strategies first, in their list order, then its own setups
       // (coindcx_live.place), so an alert both want goes to the added one.
@@ -18584,10 +18749,11 @@
       (Array.isArray(c.custom) ? c.custom : []).forEach((x, i) => { if (x && x.id) ord[x.id] = i; });
       const rank = it => it.s in ord ? ord[it.s] : 100;
       const all = items.slice().sort((a, b) => a.t - b.t || rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-      const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0 }, busy = {};
+      const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0, lp: 0 }, busy = {};
+      const lp = lim.lp && lim.lp.on ? lim.lp : null, clock = lp ? botLpClock(lp) : null;
       let killFrom = null;
       all.forEach(it => {
-        it.skip = "";
+        it.skip = ""; it.lp = false;
         if (it.st === "wait" || it.st === "none") { it.skip = it.st; return; }
         if (it.st === "closed") it.end = isFinite(it.xt) ? it.xt : it.t;
         else if (it.st === "open") it.end = Infinity;
@@ -18603,10 +18769,141 @@
           taken.filter(a => a.o && a.end <= it.t).sort((a, b) => a.end - b.end).forEach(a => { eq += a.o.r; pk = Math.max(pk, eq); });
           if (pk - eq >= c.killR - 1e-9) { it.skip = "kill"; skip.kill++; if (!killFrom) killFrom = it; return; }
         }
+        // Losing phase test (backtest only, v.319): in a phase only the picked types of the picked strategies go in.
+        const ph = clock ? clock.at(it.t) : null;
+        if (ph) {
+          it.lp = true;
+          if (!botLpKeeps(lp, it)) { it.skip = "lp"; skip.lp++; ph.skipped++; if (it.o) ph.rSkip += it.o.r; return; }
+          ph.kept++; if (it.o) ph.rKept += it.o.r;
+        }
         busy[it.coin] = it.end;
         taken.push(it);
+        if (clock && it.o && isFinite(it.end)) clock.add(it);
       });
-      return { all, taken, skip, killFrom };
+      return { all, taken, skip, killFrom, phases: clock ? clock.finish() : [] };
+    }
+    // The losing phase test's numbers, worked out before the tab's own run (the runs share the alert objects) and kept
+    // as plain values; the same inputs give the same answer, so the 1.5 s redraws while prices load reuse it.
+    let botLpMemo = null;
+    function botLpStats(sim) {
+      const rows = sim.taken.filter(it => it.o).sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1)), st = sigRunStats(rows.map(it => it.o.r));
+      return { trades: st.n, tot: st.tot, avg: st.avg, win: st.win, dd: st.maxDD, ls: st.maxLs, rdd: st.maxDD > 0 ? st.tot / st.maxDD : null, ph: sim.phases.length };
+    }
+    function botLpReport(items, c, o, lp, S) {
+      const lim = { coin: o.coin, kill: o.kill, rate: o.rate };
+      const key = JSON.stringify([lp, lim, c, items.length, items.reduce((a, it) => a + (it.o ? it.o.r * 7 + it.t / 1e9 : it.t / 1e10) + (it.st === "open" ? 3 : 0), 0)]);
+      if (botLpMemo && botLpMemo.key === key) return botLpMemo.rep;
+      const run = l => botSim(items, c, Object.assign({}, lim, { lp: l }));
+      const base = botLpStats(run(null));
+      const withLp = run(lp), now = botLpStats(withLp);
+      const phases = withLp.phases.map(p => ({ s: p.s, e: p.e, why: p.why, kept: p.kept, skipped: p.skipped, rKept: p.rKept, rSkip: p.rSkip }));
+      // Start after 3-9 losses / 2-9 losing days, with this Then trade and For.
+      const starts = [];
+      for (let n = 3; n <= 9; n++) starts.push(Object.assign({ by: "trades", n }, botLpStats(run(Object.assign({}, lp, { by: "trades", n })))));
+      for (let n = 2; n <= 9; n++) starts.push(Object.assign({ by: "days", n }, botLpStats(run(Object.assign({}, lp, { by: "days", n })))));
+      const holds = BOT_LP_HOLD.map(([h]) => Object.assign({ hold: h }, botLpStats(run(Object.assign({}, lp, { hold: h })))));
+      // What each type and strategy did in the phases when nothing is left out (same start and length).
+      const all = BOT_LP_TYPES.map(x => x[0]), seen = run(Object.assign({}, lp, { keep: all, sets: null }));
+      const grp = (f, lab) => {
+        const m = {};
+        seen.taken.filter(it => it.o).forEach(it => { const k = f(it); if (!k) return; const g = m[k] || (m[k] = { k, lab: lab(k), inR: [], outR: [] }); (it.lp ? g.inR : g.outR).push(it.o.r); });
+        return Object.values(m).map(g => ({ k: g.k, lab: g.lab, inN: g.inR.length, inW: g.inR.filter(r => r > 0).length, inTot: sum(g.inR), outN: g.outR.length, outAvg: g.outR.length ? sum(g.outR) / g.outR.length : null }))
+          .filter(g => g.inN || g.outN).sort((a, b) => b.inN - a.inN);
+      };
+      const typeLab = k => (BOT_LP_TYPES.find(x => x[0] === k) || [k, k])[1], setLab = k => ((S || []).find(x => x.k === k) || {}).label || k;
+      const rep = { base, now, phases, starts, holds, byType: grp(it => botLpType(it.pr && it.pr.signal), typeLab), bySet: grp(it => it.s, setLab), seenPh: seen.phases.length };
+      botLpMemo = { key, rep };
+      return rep;
+    }
+    function botLpSet(k, v) {
+      const lp = botLpOpt();
+      if (k === "on") lp.on = !lp.on;
+      else if (k === "by") { if (lp.by !== v) { lp.by = v === "days" ? "days" : "trades"; lp.n = lp.by === "days" ? 3 : 5; } }
+      else if (k === "n") { const n = Math.round(+v); if (n >= 2 && n <= BOT_LP_MAX[lp.by]) lp.n = n; }
+      else if (k === "start") { const [by, n] = String(v).split(":"); lp.by = by === "days" ? "days" : "trades"; lp.n = Math.round(+n) || lp.n; }
+      else if (k === "keep") { const i = lp.keep.indexOf(v); if (i === -1) lp.keep.push(v); else lp.keep.splice(i, 1); }
+      else if (k === "set") { const ks = botSetups().S.filter(s => !s.gone).map(s => s.k); const cur = lp.sets ? lp.sets.slice() : ks.slice(); const i = cur.indexOf(v); if (i === -1) cur.push(v); else cur.splice(i, 1); lp.sets = ks.every(x => cur.indexOf(x) !== -1) ? null : cur; }
+      else if (k === "hold") { if (BOT_LP_HOLD.some(x => x[0] === v)) lp.hold = v; }
+      state.ui.botLp = lp; save(); renderSignalsTable();
+    }
+    // The controls: one row with On / Off and, when on, the start, what goes in and for how long.
+    function botLpRowsHtml(lp, S, chip) {
+      let h = '<div class="sig-row"><span class="sig-lab">Losing phase</span><div class="sig-ctl" id="botLpBar">'
+        + chip(lp.on, lp.on ? 'On' : 'Off', "botLpSet('on')", ' data-botlp="on" title="Backtest only: after a losing run, trade only the types you pick for a while, then every strategy again. The live bot is not changed."')
+        + '<span class="text-[11px] text-slate-500">' + (lp.on ? 'backtest only, the live bot is not changed' : 'test what to trade after a losing run') + '</span></div></div>';
+      if (!lp.on) return h;
+      const max = BOT_LP_MAX[lp.by];
+      h += '<div class="sig-row"><span class="sig-lab">Starts after</span><div class="sig-ctl"><select id="botLpN" onchange="botLpSet(\'n\',this.value)" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200">'
+        + Array.from({ length: max - 1 }, (_, i) => i + 2).map(n => '<option value="' + n + '"' + (n === lp.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>'
+        + '<div class="seg" id="botLpBy">' + [["trades", "losing trades in a row"], ["days", "losing days in a row"]].map(([k, l]) => '<button type="button" data-botlpby="' + k + '" class="' + (lp.by === k ? 'on' : '') + '" onclick="botLpSet(\'by\',\'' + k + '\')">' + l + '</button>').join('') + '</div></div></div>';
+      h += '<div class="sig-row"><span class="sig-lab">Then trade</span><div class="sig-ctl" id="botLpKeep">'
+        + BOT_LP_TYPES.map(([k, l]) => chip(lp.keep.indexOf(k) !== -1, l, "botLpSet('keep','" + k + "')", ' data-botlpkeep="' + k + '"')).join('')
+        + '<span class="text-[11px] text-slate-500">' + (lp.keep.length ? '' : 'nothing: no trades in the phase') + '</span></div></div>';
+      const live = S.filter(s => !s.gone);
+      if (live.length > 1) h += '<div class="sig-row"><span class="sig-lab">Of</span><div class="sig-ctl" id="botLpSets">'
+        + live.map(s => chip(!lp.sets || lp.sets.indexOf(s.k) !== -1, esc(s.label), "botLpSet('set','" + s.k + "')", ' data-botlpset="' + s.k + '"')).join('') + '</div></div>';
+      h += '<div class="sig-row"><span class="sig-lab">For</span><div class="sig-ctl"><div class="seg" id="botLpHold">'
+        + BOT_LP_HOLD.map(([k, l]) => '<button type="button" data-botlphold="' + k + '" class="' + (lp.hold === k ? 'on' : '') + '" onclick="botLpSet(\'hold\',\'' + k + '\')">' + l + '</button>').join('') + '</div><span class="text-[11px] text-slate-500">then every strategy again</span></div></div>';
+      return h;
+    }
+    function botLpRule(lp, S) {
+      const types = lp.keep.length ? lp.keep.map(k => (BOT_LP_TYPES.find(x => x[0] === k) || [k, k])[1]).join(', ') : 'nothing';
+      const sets = lp.sets ? ' of ' + (lp.sets.map(k => (S.find(x => x.k === k) || {}).label || k).join(', ') || 'no strategy') : '';
+      return 'After ' + lp.n + (lp.by === 'days' ? ' losing days' : ' losses') + ' in a row, trade only ' + types + sets + ' ' + (lp.hold === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]) + ', then every strategy again.';
+    }
+    // The result card: normal vs with the phase, every start, every length, what worked in the phases, the phases.
+    function botLpCardHtml(rep, lp, S, per) {
+      const tone = v => v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      const f2 = v => v == null ? '—' : v.toFixed(2), b = rep.base, w = rep.now;
+      const d = (x, y, good) => x == null || y == null ? '' : '<span class="' + ((y - x) * good > 1e-9 ? 'text-emerald-400' : (y - x) * good < -1e-9 ? 'text-rose-400' : 'text-slate-500') + '">' + (y - x > 0 ? '+' : '') + (Math.abs(y - x) < 0.005 ? '0' : (y - x).toFixed(2)) + '</span>';
+      const lines = [
+        ['Total R', rfmt(b.tot), rfmt(w.tot), d(b.tot, w.tot, 1)],
+        ['Trades', String(b.trades), String(w.trades), d(b.trades, w.trades, 0)],
+        ['Win rate', b.trades ? pct(b.win) : '—', w.trades ? pct(w.win) : '—', d(b.win, w.win, 1)],
+        ['Average R', b.trades ? rfmt(b.avg) : '—', w.trades ? rfmt(w.avg) : '—', d(b.avg, w.avg, 1)],
+        ['Max drawdown', b.dd ? '-' + b.dd.toFixed(2) + 'R' : '0R', w.dd ? '-' + w.dd.toFixed(2) + 'R' : '0R', d(b.dd, w.dd, -1)],
+        ['Worst losing run', String(b.ls), String(w.ls), d(b.ls, w.ls, -1)],
+        ['R ÷ drawdown', f2(b.rdd), f2(w.rdd), d(b.rdd, w.rdd, 1)]
+      ];
+      const kept = rep.phases.reduce((a, p) => a + p.kept, 0), skN = rep.phases.reduce((a, p) => a + p.skipped, 0);
+      const rK = rep.phases.reduce((a, p) => a + p.rKept, 0), rS = rep.phases.reduce((a, p) => a + p.rSkip, 0);
+      const days = rep.phases.reduce((a, p) => a + Math.max(0, (isFinite(p.e) ? p.e : Date.now()) - p.s), 0) / 864e5;
+      let h = '<section id="botLpCard" class="bg-terminal-card border border-terminal-border rounded-lg p-3 mt-3">'
+        + '<div class="flex flex-wrap items-baseline justify-between gap-2"><div class="text-white font-bold">Losing phase test</div><div class="text-[10.5px] text-slate-500">' + (per.mode === 'all' ? 'all dates' : 'this Period only: pick All for the long run') + '</div></div>'
+        + '<p id="botLpRule" class="text-[11px] text-slate-300 mt-0.5">' + esc(botLpRule(lp, S)) + '</p>'
+        + '<div class="overflow-x-auto mt-2"><table id="botLpCmp" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2"></th><th class="text-right">Normal</th><th class="text-right">With the phase</th><th class="text-right">Change</th></tr></thead><tbody>'
+        + lines.map(([l, x, y, z]) => '<tr class="border-t border-terminal-border/50" data-botlprow="' + esc(l) + '"><td class="py-0.5 pr-2 text-slate-300">' + l + '</td><td class="text-right">' + x + '</td><td class="text-right text-white">' + y + '</td><td class="text-right">' + z + '</td></tr>').join('')
+        + '</tbody></table></div>'
+        + '<p id="botLpPhases" class="text-[11px] text-slate-400 mt-2">' + (rep.phases.length
+          ? rep.phases.length + ' losing phase' + (rep.phases.length === 1 ? '' : 's') + ', ' + Math.round(days) + ' days in all. In them ' + kept + ' trade' + (kept === 1 ? '' : 's') + ' went in (<span class="' + tone(rK) + '">' + rfmt(rK) + '</span>) and ' + skN + ' were skipped (they would have made <span class="' + tone(rS) + '">' + rfmt(rS) + '</span>' + (skN ? (rS < 0 ? ', so the filter saved ' + rfmt(-rS).replace('+', '') : ', so the filter cost ' + rfmt(rS).replace('+', '')) : '') + ').'
+          : 'No losing phase in this period with this start.') + '</p>';
+      // Every start
+      const best = arr => { let bi = -1, bv = -Infinity; arr.forEach((r, i) => { if (r.trades >= 10 && r.rdd != null && r.rdd > bv) { bv = r.rdd; bi = i; } }); return bi; };
+      const tbl = (id, head, rows, lab, cur, click) => {
+        const bi = best(rows);
+        return '<div class="overflow-x-auto mt-1"><table id="' + id + '" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">' + head + '</th><th class="text-right">Phases</th><th class="text-right">Total R</th><th class="text-right">vs normal</th><th class="text-right">Max DD</th><th class="text-right">R ÷ DD</th></tr></thead><tbody>'
+          + rows.map((r, i) => '<tr class="border-t border-terminal-border/50 cursor-pointer hover:bg-white/5' + (cur(r) ? ' text-white font-semibold' : '') + '" onclick="' + click(r) + '" data-botlpopt="' + esc(lab(r)) + '"><td class="py-0.5 pr-2">' + esc(lab(r)) + (cur(r) ? ' ◀' : '') + (i === bi ? ' <span class="text-amber-300" title="Best R ÷ drawdown">★</span>' : '') + '</td><td class="text-right">' + r.ph + '</td><td class="text-right ' + tone(r.tot) + '">' + rfmt(r.tot) + '</td><td class="text-right">' + d(b.tot, r.tot, 1) + '</td><td class="text-right">' + (r.dd ? '-' + r.dd.toFixed(1) + 'R' : '0R') + '</td><td class="text-right">' + f2(r.rdd) + '</td></tr>').join('')
+          + '</tbody></table></div>';
+      };
+      h += '<div class="text-slate-300 font-semibold mt-3">Try every start <span class="text-[10.5px] text-slate-500 font-normal">(same Then trade and For; tap a row to use it; ★ best R ÷ drawdown)</span></div>'
+        + tbl('botLpStarts', 'Start after', rep.starts, r => r.n + (r.by === 'days' ? ' losing days' : ' losses'), r => r.by === lp.by && r.n === lp.n, r => "botLpSet('start','" + r.by + ":" + r.n + "')");
+      h += '<div class="text-slate-300 font-semibold mt-3">Try every length <span class="text-[10.5px] text-slate-500 font-normal">(start after ' + lp.n + (lp.by === 'days' ? ' losing days' : ' losses') + ')</span></div>'
+        + tbl('botLpHolds', 'For', rep.holds, r => BOT_LP_HOLD.find(x => x[0] === r.hold)[1], r => r.hold === lp.hold, r => "botLpSet('hold','" + r.hold + "')");
+      // What worked in the phases
+      const wk = (id, head, gs) => '<div class="overflow-x-auto mt-1"><table id="' + id + '" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">' + head + '</th><th class="text-right">In phases</th><th class="text-right">Win %</th><th class="text-right">Avg R</th><th class="text-right">Total R</th><th class="text-right">Avg R other times</th></tr></thead><tbody>'
+        + gs.map(g => '<tr class="border-t border-terminal-border/50" data-botlpwk="' + esc(g.k) + '"><td class="py-0.5 pr-2 text-slate-300">' + esc(g.lab) + '</td><td class="text-right">' + g.inN + '</td><td class="text-right">' + (g.inN ? pct(g.inW / g.inN * 100) : '—') + '</td><td class="text-right ' + tone(g.inN ? g.inTot / g.inN : null) + '">' + (g.inN ? rfmt(g.inTot / g.inN) : '—') + '</td><td class="text-right ' + tone(g.inN ? g.inTot : null) + '">' + (g.inN ? rfmt(g.inTot) : '—') + '</td><td class="text-right ' + tone(g.outAvg) + '">' + (g.outAvg == null ? '—' : rfmt(g.outAvg)) + '</td></tr>').join('')
+        + '</tbody></table></div>';
+      h += '<div class="text-slate-300 font-semibold mt-3">What worked in losing phases <span class="text-[10.5px] text-slate-500 font-normal">(every trade in the ' + rep.seenPh + ' phases with nothing left out, same start and length)</span></div>'
+        + wk('botLpTypes', 'Type', rep.byType) + (rep.bySet.length > 1 ? wk('botLpSetsWk', 'Strategy', rep.bySet) : '');
+      // The phases, newest first
+      if (rep.phases.length) {
+        const dt = ms => fmtDayY(istDay(ms));
+        h += '<details id="botLpList" class="mt-3"><summary class="text-slate-300 font-semibold cursor-pointer">Every phase (' + rep.phases.length + ')</summary><div class="overflow-x-auto mt-1"><table class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">From</th><th class="pr-2">To</th><th class="pr-2">Why</th><th class="text-right">Went in</th><th class="text-right">Skipped</th></tr></thead><tbody>'
+          + rep.phases.slice().reverse().map(p => '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 text-slate-300">' + esc(dt(p.s)) + '</td><td class="pr-2 text-slate-300">' + (isFinite(p.e) ? esc(dt(p.e)) : 'still on') + '</td><td class="pr-2 text-slate-400">' + esc(p.why) + '</td><td class="text-right ' + tone(p.kept ? p.rKept : null) + '">' + p.kept + (p.kept ? ' · ' + rfmt(p.rKept) : '') + '</td><td class="text-right ' + tone(p.skipped ? p.rSkip : null) + '">' + p.skipped + (p.skipped ? ' · ' + rfmt(p.rSkip) : '') + '</td></tr>').join('')
+          + '</tbody></table></div></details>';
+      }
+      h += '<p class="text-[10px] text-slate-500 mt-2">Backtest only: the live bot trades as before. The phase counts the trades this tab takes, closed in time order; a losing day is an IST day whose closed trades add up under 0R, and it counts once the day is over. The headline numbers above include the phase while it is On.</p></section>';
+      return h;
     }
     // Which setups count (all of the bot's by default) and the limits (on by default), kept on this device.
     function botOpt() {
@@ -19318,7 +19615,9 @@
       const sets = S.filter(s => !s.gone).map(s => ({ s, items: botSetItems(s, c, range, true) }));
       const on = sets.filter(x => x.s.on && o.off.indexOf(x.s.k) === -1);
       const botSpan = sigSpanOf([].concat(...on.map(x => x.items)).map(it => it.pr));
-      const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill, rate: o.rate });
+      // Losing phase test (backtest only): its numbers first, then the tab's own run with the phase in while it is On.
+      const lp = botLpOpt(), lpRep = lp.on ? botLpReport([].concat(...on.map(x => x.items)), c, o, lp, S) : null;
+      const sim = botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: o.kill, rate: o.rate, lp });
       const closed = sim.taken.filter(it => it.o), rows = closed.slice().sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
       const st = sigRunStats(rows.map(it => it.o.r)), openN = sim.taken.filter(it => it.st === "open").length;
       // money: each trade at its strategy's risk (Settings → Auto trade), in the journal's currency
@@ -19342,6 +19641,7 @@
         + (c.killR > 0 ? chip(o.kill, 'Kill switch ' + c.killR + 'R', "botSetOpt('kill')", ' data-botlim="kill" title="As the bot: no new trade while the closed trades are ' + c.killR + 'R or more under their best point (0 at the start)."') : '<span class="text-[11px] text-slate-500">Kill switch off in the bot</span>')
         + (c.maxPerHour > 0 || c.maxPer4h > 0 || c.maxPerDay > 0 || c.maxSidePerDay > 0 ? chip(o.rate, 'Trade caps ' + [c.maxPerHour > 0 ? c.maxPerHour + '/hour' : '', c.maxPer4h > 0 ? c.maxPer4h + '/4h' : '', c.maxPerDay > 0 ? c.maxPerDay + '/day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side/day' : ''].filter(Boolean).join(' · '), "botSetOpt('rate')", ' data-botlim="rate" title="As the bot: no new trade once that many went in during the last hour / 4 hours / 24 hours (or one side in a UTC day)."') : '')
         + '</div></div>';
+      h += botLpRowsHtml(lp, S, chip);
       const live = state.ui.botLive && state.ui.botLive.config;
       h += '<p id="botSource" class="text-[10px] text-slate-500 mt-1">Rules: ' + (live ? 'the bot\'s own report of what it runs with, read ' + esc(new Date(state.ui.botLive.read).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + (Object.keys(botWanted(false).set).length ? ' + your saved settings' : '') : state.ui.botCfg && state.ui.botCfg.at ? 'the bot\'s config.py, read ' + esc(new Date(state.ui.botCfg.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : 'the bot\'s config of ' + BOT_CFG_AT + ' (load the scanner alerts to read it again)')
         + (botRulesLine() ? ' · the bot says: <span class="text-slate-400">' + esc(botRulesLine()) + '</span>' : '')
@@ -19363,7 +19663,7 @@
         ['Average R', st.n ? rfmt(st.avg) : '—', 'a trade', tone(st.n ? st.avg : null)],
         ['Profit factor', pfFmt(st.pf), st.n ? (st.pf >= 1.5 ? 'healthy' : 'thin') : '', st.pf != null && st.pf >= 1 ? 'text-emerald-400' : 'text-rose-400'],
         ['Max drawdown', st.n ? (st.maxDD ? '-' + st.maxDD.toFixed(2) + 'R' : '0R') : '—', st.n ? 'worst run ' + st.maxLs + ' loss' + (st.maxLs === 1 ? '' : 'es') : '', 'text-rose-400'],
-        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open + sim.skip.rate), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.rate ? ' · ' + sim.skip.rate + ' trade caps' : '') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
+        ['Skipped', String(sim.skip.coin + sim.skip.kill + sim.skip.open + sim.skip.rate + sim.skip.lp), (o.coin ? sim.skip.coin + ' coin busy' : 'no coin limit') + (sim.skip.rate ? ' · ' + sim.skip.rate + ' trade caps' : '') + (sim.skip.lp ? ' · ' + sim.skip.lp + ' losing phase' : '') + (sim.skip.kill ? ' · ' + sim.skip.kill + ' kill switch' : ''), sim.skip.kill ? 'text-amber-300' : 'text-slate-200'],
         ['Kill switch', !o.kill || !c.killR ? 'off' : sim.killFrom ? 'tripped' : 'never hit', sim.killFrom ? kills : c.killR ? c.killR + 'R from the best point' : '', sim.killFrom ? 'text-rose-400' : 'text-emerald-400']
       ];
       h += '<section id="botStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow mt-3">' + cards.map(([l, v, sub, col]) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-botcard="' + esc(l) + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + esc(sub) + '</div>' : '') + '</div></div>').join('') + '</section>';
@@ -19371,6 +19671,7 @@
         const lk = luckOf(rows.map(it => ({ d: it.pr.signal.date, r: it.o.r })), luckCut(rows.map(it => it.pr)));
         h += '<p id="botLuck" class="text-[11px] mt-2 ' + lk.tone + '">' + lk.icon + ' ' + esc(lk.label) + ': ' + esc(lk.why) + ' <span class="text-slate-500">(' + esc(lk.part) + ')</span></p>';
       }
+      if (lpRep) h += botLpCardHtml(lpRep, lp, S, per);
       // R curve, trade by trade
       if (rows.length > 1) {
         let eq = 0, pk = 0;
@@ -19383,7 +19684,7 @@
           tip: j => !j ? '<b>Start</b><div>0R</div>' : curveTipHead(j, rows[j - 1].pr.signal) + '<div class="text-slate-400">' + esc(setLab(rows[j - 1].s)) + '</div><div><span class="' + tone(rows[j - 1].o.r) + ' font-semibold">' + rfmt(rows[j - 1].o.r) + '</span> <span class="text-slate-400">' + esc(demoExitOf(rows[j - 1].o.label || '')) + '</span></div><div class="text-slate-300">Total ' + rfmt(EQ[j]) + (DD[j] < 0 ? ' <span class="text-rose-400">' + rfmt(DD[j]) + ' from the high</span>' : '') + '</div>' }) + '</div>';
       }
       // Account manager: the same trades with the kill switch left out, so the worst cases are whole
-      const acctSim = o.kill && c.killR > 0 ? botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: false, rate: o.rate }) : sim, acctU = botAcctUi(), acct = botAcctCalc(botAcctTrades(acctSim.taken, c), c, acctU);
+      const acctSim = o.kill && c.killR > 0 ? botSim([].concat(...on.map(x => x.items)), c, { coin: o.coin, kill: false, rate: o.rate, lp }) : sim, acctU = botAcctUi(), acct = botAcctCalc(botAcctTrades(acctSim.taken, c), c, acctU);
       botAcctLast = { a: acct, c, u: acctU };
       h += botAcctHtml(acct, c, acctU, o, range, S);
       h += botVsHtml(botVsBacktest(S, c, o, botVsDays()), botVsDays());
@@ -19391,7 +19692,7 @@
       // The setups
       h += '<div class="text-slate-300 font-semibold mt-3 mb-1">Setups</div><div id="botSetups" class="bot-setups">' + sets.map(x => {
         const s = x.s, inc = s.on && o.off.indexOf(s.k) === -1, mine = rows.filter(it => it.s === s.k), ms = sigRunStats(mine.map(it => it.o.r));
-        const own = x.items.filter(it => it.o).length, sk = sim.all.filter(it => it.s === s.k && (it.skip === "coin" || it.skip === "kill" || it.skip === "open")).length, nn = x.items.filter(it => it.st === "none").length;
+        const own = x.items.filter(it => it.o).length, sk = sim.all.filter(it => it.s === s.k && (it.skip === "coin" || it.skip === "kill" || it.skip === "open" || it.skip === "lp")).length, nn = x.items.filter(it => it.st === "none").length;
         const lk = mine.length >= 2 ? luckOf(mine.map(it => ({ d: it.pr.signal.date, r: it.o.r })), luckCut(mine.map(it => it.pr))) : null;
         const num = (v, l, cl) => '<div><b class="mono-num ' + (cl || 'text-slate-100') + '">' + v + '</b><i>' + l + '</i></div>';
         return '<div class="bot-setup' + (inc ? '' : ' off') + '" data-botset="' + s.k + '">'
@@ -19418,7 +19719,7 @@
       if (list.length) {
         const setLab = k => (S.find(x => x.k === k) || {}).label || k;
         h += '<details id="botTrades" class="mt-3"' + (botTradesOpen ? ' open' : '') + ' ontoggle="botTradesOpen=this.open"><summary class="text-slate-300 font-semibold cursor-pointer">Trades (' + list.length + ')</summary><div class="overflow-x-auto mt-1"><table class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Date</th><th class="pr-2">Coin</th><th class="pr-2">Setup</th><th class="pr-2">Side</th><th class="pr-2">Exit</th><th class="text-right">R</th></tr></thead><tbody>'
-          + list.slice(0, lim).map(it => { const g = it.pr.signal; return '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 text-slate-300">' + esc(g.date + ' ' + (g.time || '')) + '</td><td class="pr-2 text-white">' + esc(it.coin) + '</td><td class="pr-2 text-slate-400">' + esc(setLab(it.s)) + (sigIsBreak(g) ? ' <span class="text-slate-500">break</span>' : '') + '</td><td class="pr-2 ' + (g.side === 'short' ? 'text-rose-400' : 'text-emerald-400') + '">' + (g.side === 'short' ? 'Sell' : 'Buy') + '</td><td class="pr-2 text-slate-400">' + esc(it.o ? demoExitOf(it.o.label || '') : it.f === false ? 'No fill' : 'Open') + '</td><td class="text-right ' + tone(it.o ? it.o.r : null) + '">' + (it.o ? rfmt(it.o.r) : '—') + '</td></tr>'; }).join('')
+          + list.slice(0, lim).map(it => { const g = it.pr.signal; return '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 text-slate-300">' + esc(g.date + ' ' + (g.time || '')) + '</td><td class="pr-2 text-white">' + esc(it.coin) + '</td><td class="pr-2 text-slate-400">' + esc(setLab(it.s)) + (sigIsBreak(g) ? ' <span class="text-slate-500">break</span>' : '') + (it.lp ? ' <span class="text-amber-300" title="Went in during a losing phase">phase</span>' : '') + '</td><td class="pr-2 ' + (g.side === 'short' ? 'text-rose-400' : 'text-emerald-400') + '">' + (g.side === 'short' ? 'Sell' : 'Buy') + '</td><td class="pr-2 text-slate-400">' + esc(it.o ? demoExitOf(it.o.label || '') : it.f === false ? 'No fill' : 'Open') + '</td><td class="text-right ' + tone(it.o ? it.o.r : null) + '">' + (it.o ? rfmt(it.o.r) : '—') + '</td></tr>'; }).join('')
           + '</tbody></table></div>' + (list.length > lim ? '<button type="button" class="mt-2 px-3 py-1.5 rounded-md bg-terminal-surface border border-terminal-border text-slate-200" onclick="botShowAll=true;renderSignalsTable()">Show all ' + list.length + '</button>' : '') + '</details>';
       } else if (!waitN) h += '<p class="text-slate-500 mt-3">No trades in this period' + (on.length ? '' : ': every setup is Out') + '.</p>';
       h += '<p class="text-[10px] text-slate-500 mt-3">How it differs from the live bot: prices are Delta\'s 15m candles (the bot fills on the exchange), BTC\'s move and trend come from Delta too, every trade is 1R (the bot\'s smallest order can risk up to 5x its plan), an alert is placed as it was sent (the bot can be a tick late), and coins Delta does not list (ATOM, AERO, CRV, ICP, FET: the bot trades them on CoinDCX) have no prices here, so they show as not placed.</p>';
@@ -19597,6 +19898,38 @@
       clearTimeout(syncTimer); syncTimer = null;
       syncNow({ quiet: true }).then(() => { if (SLOT_KINDS.indexOf(sigKind()) !== -1) renderSlotBar(sigKind()); });
     }
+    /* ---- Auto trade tag on the saved slot the live bot trades (lakky, 2026-12-16: "add a tag beside the strategy which is
+       under the use of auto trade and it is for both fib and trend"). The bot trades a slot once it is an added strategy
+       (Settings / Signals → Auto trade: { kind, slot, bot }) in the saved bot_settings.json: that slot's button on the
+       Fib or Trendline tab gets a green Auto trade tag. One added here and not sent yet gets an amber "Auto trade?".
+       One with no live version (bot null, backtest only) gets none. The bot's own setups (TL breaks, 1D fib, TL with
+       the BTC trend) are no slot: when on, a tag beside the slots names them. Nothing shows until the bot's settings
+       or its report were read once (no guessing from the defaults). ---- */
+    function slotBotTags(kind) {
+      const out = { slots: {}, own: [] };
+      const sv = state.ui.botSaved, l = state.ui.botLive;
+      if (!((sv && sv.read) || (l && l.config))) return out;
+      let live, draft;
+      try { live = botWanted(false).cfg; draft = botCfg(); } catch (e) { return out; }
+      const tab = kind === "fib" ? "Fib" : "Trendline", ids = {};
+      const fit = x => x && x.kind === kind && x.bot && Number.isInteger(x.slot) && x.slot >= 1 && x.slot <= SLOT_N;
+      botStratList(live).forEach(x => {
+        if (!fit(x)) return;
+        ids[x.id] = 1;
+        const sl = slotsOf(kind)[x.slot - 1], moved = !!(sl && sl.at && x.at && sl.at > x.at && JSON.stringify(sl.cfg) !== JSON.stringify(x.cfg));
+        const gone = !botStratList(draft).some(y => y.id === x.id);
+        out.slots[x.slot] = { live: true, tip: "Auto trade: the live bot trades " + tab + " slot " + x.slot + (x.name && x.name !== tab + " slot " + x.slot ? " (" + x.name + ")" : "")
+          + (moved ? ". The slot changed after it was added: the bot trades the version added " + fmtDay(x.at.slice(0, 10)) : "") + (gone ? ". Removed here, not sent to the bot yet" : "") };
+      });
+      botStratList(draft).forEach(x => {
+        if (!fit(x) || ids[x.id] || out.slots[x.slot]) return;
+        out.slots[x.slot] = { live: false, tip: "Added to Auto trade here, not sent to the live bot yet: Save in Settings → Auto trade sends it" };
+      });
+      (kind === "fib" ? [["fib", "1D fib"]] : [["breaks", "TL breaks"], ["trend", "TL with BTC trend"]]).forEach(([k, lab]) => {
+        if (k === "breaks" ? live.breaks !== false : live[k] === true) out.own.push(lab);
+      });
+      return out;
+    }
     function renderSlotBar(kind) {
       const bar = document.getElementById('sigSlotBar');
       if (!bar) return;
@@ -19611,8 +19944,10 @@
       else note = 'Slot ' + n + (s.lock ? ' · locked' : '') + ' · saved ' + at(s) + (same ? '' : s.lock ? ' · <span class="text-amber-300">changed since (locked: the slot keeps its settings)</span>' : ' · <span class="text-amber-300">changed since</span>') + ' · ' + esc(slotTxt(s.cfg));
       note += slotWhere(kind, slots, s);
       const asking = slotClearAsk && Date.now() - slotClearAsk < 4000;
-      const lk = !!(s && s.lock), filled = slots.filter(Boolean).length;
-      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + (i === n ? 'on' : '') + '" title="' + (slots[i - 1] ? esc((slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg)) : 'Empty') + '" onclick="slotPick(' + i + ')">' + i + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + '</button>').join('') + '</div>'
+      const lk = !!(s && s.lock), filled = slots.filter(Boolean).length, bt = slotBotTags(kind);
+      const btTip = i => bt.slots[i] ? ' · ' + bt.slots[i].tip : '';
+      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? '' : ' pend') : ''].filter(Boolean).join(' ') + '" title="' + (slots[i - 1] ? esc((slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')">' + i + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>').join('') + '</div>'
+        + (bt.own.length ? '<span id="sigSlotBotOwn" class="sl-bot sl-bot-own" title="' + esc('The live bot also trades its own ' + bt.own.join(' and ') + ' setup' + (bt.own.length > 1 ? 's' : '') + ' on this tab (not a saved slot): Signals → Auto trade shows ' + (bt.own.length > 1 ? 'them' : 'it')) + '">Auto trade: ' + esc(bt.own.join(', ')) + '</span>' : '')
         + (lk ? '<button type="button" id="sigSlotSave" class="sl-act" disabled title="Unlock the slot to save over it">Locked</button>'
           : '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>')
         + (s ? '<button type="button" id="sigSlotLock" class="sl-act sl-ico' + (lk ? ' on' : '') + '" onclick="slotLock()" title="' + (lk ? 'Unlock slot ' + n : 'Lock slot ' + n + ': no Save or Clear by mistake') + '" aria-label="' + (lk ? 'Unlock' : 'Lock') + ' slot ' + n + '">' + (lk ? SLOT_LOCK_SVG : SLOT_UNLOCK_SVG) + '</button>' : '')
@@ -20775,6 +21110,7 @@
           if (Array.isArray(p.playbook)) state.playbook = p.playbook;
           // Saved Signals settings (slots 1-3) too, when the backup has them.
           if (p.sigSlots) state.sigSlots = cleanSlots(p.sigSlots) || state.sigSlots;
+          if (p.sigHide) state.sigHide = cleanSigHide(p.sigHide) || state.sigHide;
           sanitizeState(state);
           save();
           renderAll();
@@ -23258,7 +23594,10 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-15.317', pr: 227, title: 'Auto trade settings: a second read waits for the first', pts: ['Opening Settings → Auto trade, Read again or the Auto trade tab while the bot settings file was already being read did nothing. Now it waits for that read and reads the file again, so it always shows the file as it is now'] },
+      { v: '2026-12-16.321', pr: 227, title: 'Auto trade settings: a second read waits for the first', pts: ['Opening Settings → Auto trade, Read again or the Auto trade tab while the bot settings file was already being read did nothing. Now it waits for that read and reads the file again, so it always shows the file as it is now'] },
+      { v: '2026-12-16.320', pr: 230, title: 'Signals taps faster', pts: ['Signals > Fib and Trendline: tapping a slot or switching tabs redraws 25 to 30% faster (13,846 alerts: Trendline about 0.41 s to 0.31 s a tap, Fib 0.21 s to 0.14 s). Each alert\'s price key is now worked out once and kept, not rebuilt many times a draw. Every number stays the same', 'Hiding Zone was not the cause: v.318 drew as fast as v.316'] },
+      { v: '2026-12-16.319', pr: 229, title: 'Auto trade: losing phase test', pts: ['Signals → Auto trade → Losing phase (backtest only): after N losses in a row or N losing days in a row, trade only the types you pick (TL breaks / touches, fib L1-L4, of any strategy) until a win or for 1 day to 2 weeks, then every strategy again', 'The card shows normal vs with the phase (Total R, drawdown, losing run, R ÷ drawdown), every start from 3 to 9 losses and 2 to 9 days, every length, what each type and strategy did in losing phases, and every phase', 'The live bot is not changed'] },
+      { v: '2026-12-16.318', pr: 228, title: 'Auto trade tag on the slot, and hide Zone', pts: ['Signals > Fib and Trendline: the saved slot the live bot trades has a green Auto trade tag (amber Auto trade? when it is added here but not sent yet). The bot\'s own setups, when on, are named beside the slots', 'Settings > Books & rules > Alert types: Hide Zone, like hiding a book. The Zone tab and Analysis\'s Zone chip go; its alerts stay and Show brings it back. Syncs to your other devices'] },
       { v: '2026-12-15.316', pr: 226, title: 'Signals: the same header on every tab', pts: ['Zone, Fib, Trendline and Auto trade now share the Trendline tab\'s header: the title and its line across the page, the tabs and Saved 1-5 in one row under it, Load scanner alerts and More on the right below', 'Fib and Auto trade no longer squeeze the tabs in beside the title, which wrapped its line onto three rows'] },
       { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
       { v: '2026-12-15.314', pr: 224, title: 'Load scanner alerts: pick the alert type', pts: ['Signals > Load scanner alerts: new Alert type row (All · Zones · Fib · Trendline, several can be on). Only the picked types are loaded, and files only other types need are skipped, so it is faster', 'The pick is remembered and the 10-minute refresh uses it too, like Timeframe. Alerts of other types already on this device stay'] },
