@@ -4756,7 +4756,8 @@ async function anDemoRun(seed) {
     ETHUSD: { base: 200, ev: [[0.3 * H, 'h', 202.5]] },               // short 200 / 202: stopped at 10:18
     SOLUSD: { base: 50, ev: [[0.6 * H, 'l', 48.9]] },                 // long 50 / 49: stopped at 10:36
     XRPUSD: { base: 1, ev: [[40 * H, 'h', 1.016]] },                  // long 1 / 0.99: 1.5R only after 40 h (15m candles)
-    ADAUSD: { base: 10, ev: [] }                                      // long 10 / 9.9: never moves, still open
+    ADAUSD: { base: 10, ev: [] },                                     // long 10 / 9.9: never moves, still open
+    LINKUSD: { base: 10, ev: [[1 * H, 'h', 10.11], [2 * H, 'l', 9.95]] } // long 10 / 9.9: +1.1R at 11:00, back to 9.95 at 12:00 (the Auto trade below)
   };
   const reads = [];
   await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.india.delta.exchange/'), r => r.abort());
@@ -4924,6 +4925,32 @@ async function anDemoRun(seed) {
     await page.click('#anRulesResetBtn');
     const off = await page.evaluate(() => ({ line: document.getElementById('anDemoLine').classList.contains('hidden'), checked: [...document.querySelectorAll('#anStrip > div')].some(d => /^Return/i.test(d.innerText)), tgt: anTgt(), quick: document.querySelectorAll('#anDemoQuick button').length }));
     check(off.line && off.checked && !off.tgt && off.quick === 7, 'reset to my exits: ' + JSON.stringify(off));
+    // An Auto trade is replayed with the bot's own stop and exits (lakky, 16 Dec: ARB's plan kept +0.65R on the panel's
+    // SL shift to +0.75R, while the bot shifts to +0.25R and was closed there). LINK long 10 / 9.9, qty 10, risk $1:
+    // +1.1R at 11:00, 9.95 at 12:00. You (the bot) closed at 10.025: +0.25 - 0.10 fee = +$0.15.
+    // Bot's rules, SL to +0.25R at 1R: 0.25 - 1.0025 x 0.05 slip = +0.1999R, less the fee = +$0.10, About the same.
+    // The panel's SL to +0.75R at 1R: 0.75 - 1.0075 x 0.05 = +0.6996R, less the fee = +$0.60, Plan kept more.
+    await page.evaluate(d => {
+      const T = Date.parse(d + 'T10:00:00+05:30') / 1000;
+      state.trades.push({ id: 'dLINK', accountId: 'acc_cry', date: d, time: '10:00', exitDate: d, exitTime: '12:00', symbol: 'LINKUSD', direction: 'long', entry: 10, exit: 10.025, stop: 9.9, qty: 10, fees: 0.1, setup: '', rules: [], notes: '' });
+      state.ui.botOrders = { list: [{ id: 'tl|LINKUSD|test', pair: 'DELTA:LINKUSD', side: 'long', qty: 10, placed: T - 60, fill: T + 30, exit: T + 2 * 3600 + 60, status: 'closed', price: 10, sl: 9.9, kind: 'TL', why: 'SL shift',
+        setup: 'custom', cname: 'Trendline slot 2', lvl: '', plan: 0, r: 0.2, pnl: 0.2, risk: 1, rules: { target: 1.5, step: 0.5, gap: 0, shAt: 1, shTo: 0.25, hold: 0 } }], at: Date.now(), read: Date.now(), err: '', rules: '' };
+      Object.assign(state.ui, { anCoins: '', anAsset: '', anPair: 'LINKUSD' });
+      state.ui.anPlay = { tgt: '1.5R', stop: { mode: 'shift', shAt: 1, shTo: 0.75 }, trail: { on: false }, hold: 'tp' };
+      save(); renderAnalysis();
+    }, d0);
+    await page.waitForFunction(() => !anDemoBusy && document.querySelector('#anDemoTable tr[data-demorow="dLINK"]'), null, { timeout: 15000 });
+    const linkRow = () => page.evaluate(() => { const tr = document.querySelector('#anDemoTable tr[data-demorow="dLINK"]'), b = tr && tr.querySelector('[data-planrules="bot"]');
+      return { cells: tr ? [...tr.children].map(td => td.innerText.replace(/\s+/g, ' ').trim()) : [], bot: b ? b.title : '', by: tradeBy(state.trades.find(t => t.id === 'dLINK')), line: document.getElementById('anDemoLine').innerText }; });
+    const lb = await linkRow();
+    check(lb.by === 'auto' && lb.cells[1].indexOf('+$0.15') === 0 && lb.cells[2].indexOf('+$0.10') === 0 && /SL shift/.test(lb.cells[2]) && lb.cells[4] === 'About the same'
+      && /SL to \+0\.25R at 1R/.test(lb.bot) && /Exit 1\.5R/.test(lb.bot) && /1 Auto on the bot's own exits/.test(lb.line), 'Auto trade on the bot\'s own exits: ' + JSON.stringify(lb));
+    // The same trade with no bot order (a trade of yours): the panel's rules, SL to +0.75R.
+    await page.evaluate(() => { state.ui.botOrders = { list: [], at: Date.now(), read: Date.now(), err: '', rules: '' }; save(); renderAnalysis(); });
+    await page.waitForFunction(() => !anDemoBusy && document.querySelector('#anDemoTable tr[data-demorow="dLINK"]'), null, { timeout: 15000 });
+    const lm = await linkRow();
+    check(lm.by === 'manual' && lm.cells[2].indexOf('+$0.60') === 0 && /SL shift/.test(lm.cells[2]) && !lm.bot && lm.cells[4] === 'Plan kept more' && !/Auto on the bot/.test(lm.line), 'your own trade on the panel\'s rules: ' + JSON.stringify(lm));
+    await page.evaluate(() => { state.trades = state.trades.filter(t => t.id !== 'dLINK'); delete state.ui.botOrders; delete state.ui.anPlay; state.ui.anPair = ''; save(); renderAnalysis(); });
     // Pure: the walk across candle sizes. 1m then 15m candles; the fill is the candle the entry is in.
     const pure = await page.evaluate(() => {
       const px = { side: 'long', entry: 100, stop: 99, inMs: 600000 };
@@ -8854,7 +8881,7 @@ async function weekdayRun() {
       return bad;
     });
     check(!r.length, 'weekday filter: ' + r.join(' | '));
-    // EMA row (v.323): With / Against / Not stretched on the coin's or BTC's daily EMA, backtest only.
+    // EMA row (v.326): With / Against / Not stretched on the coin's or BTC's daily EMA, backtest only.
     const em = await page.evaluate(async () => {
       const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigCap: 0, sigOne: false });
@@ -8912,7 +8939,7 @@ async function weekdayRun() {
       return bad;
     });
     check(!em.length, 'EMA filter: ' + em.join(' | '));
-    // BTC volatility and ADX rows (v.324): skip-only filters on the same daily candles, backtest only.
+    // BTC volatility and ADX rows (v.327): skip-only filters on the same daily candles, backtest only.
     const va = await page.evaluate(async () => {
       const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigCap: 0, sigOne: false });
