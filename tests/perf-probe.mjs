@@ -112,5 +112,47 @@ async function real(file, hide, kind) {
   await ctx.close();
   console.log('REAL', file || 'index.html', hide ? 'zone-hidden' : 'zone-shown', kind, Math.round((Date.now() - t0) / 1000) + 's', JSON.stringify(out), errs.length ? 'ERR ' + errs.slice(0, 3).join(' | ') : '');
 }
-for (const [f, h, k] of [['tests/.perf-old.html', false, 'trendline'], ['', false, 'trendline'], ['', true, 'trendline'], ['tests/.perf-old.html', false, 'fib'], ['', true, 'fib']]) { try { await real(f, h, k); } catch (e) { console.log('REAL fail', f, h, k, e.message); } }
+async function prof(file, kind) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__scannerOpen = true; });
+  await ctx.route(url => /api\.github\.com/.test(url.href), r => r.abort());
+  const now = new Date().toISOString();
+  const s = { version: 1, savedAt: now, accounts: [{ id: 'acc_cry', name: 'Test Crypto', market: 'crypto', currency: 'USD', startBalance: 100, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now }],
+    trades: [], signals: [], goals: [], playbook: [], aliases: [], tombstones: [], reviews: [], reviewsAt: [], ui: { sigKind: kind, sigTgt: '1.5R' }, sigHide: { zone: true, at: now } };
+  await ctx.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', v); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(s));
+  const page = await ctx.newPage();
+  await page.goto(base + file, { waitUntil: 'load' });
+  await page.evaluate(async kind => {
+    await autoRefreshAlerts(true); switchTab('signals'); if (sigKind() !== kind) setSigKind(kind);
+    for (let i = 0; i < 150; i++) { await new Promise(x => setTimeout(x, 1000)); if (!tgtBusy && i > 10) break; }
+    // two saved slots that differ
+    setSigTgt('1.5R'); slotPick(1); slotSave(); setSigTgt('2R'); slotPick(2); slotSave();
+    await new Promise(x => setTimeout(x, 3000));
+  }, kind);
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
+  const ms = await page.evaluate(async () => {
+    const t = []; 
+    for (let i = 0; i < 8; i++) { const a = performance.now(); document.querySelector('#sigSlotSeg [data-slot="' + (1 + i % 2) + '"]').click(); t.push(Math.round(performance.now() - a)); await new Promise(x => setTimeout(x, 300)); }
+    // pieces
+    const m = {}; const tm = (k, f) => { const a = performance.now(); f(); m[k] = Math.round(performance.now() - a); };
+    tm('save', () => save()); tm('stateJson', () => JSON.stringify(Object.assign({}, state, { signals: [] })));
+    tm('render', () => renderSignalsTable()); tm('render2', () => renderSignalsTable());
+    return { clicks: t, m, stateKB: Math.round(JSON.stringify(Object.assign({}, state, { signals: [] })).length / 1024), sigKB: Math.round(JSON.stringify(state.signals).length / 1024), lsKB: Math.round(Object.keys(localStorage).reduce((a, k) => a + (localStorage.getItem(k) || '').length, 0) / 1024) };
+  });
+  const { profile } = await cdp.send('Profiler.stop');
+  const byId = {}; profile.nodes.forEach(n => { byId[n.id] = n; });
+  const dt = {}; profile.samples.forEach((id, i) => { dt[id] = (dt[id] || 0) + (profile.timeDeltas[i] || 0); });
+  const self = {}, incl = {};
+  const parent = {}; profile.nodes.forEach(n => (n.children || []).forEach(c => { parent[c] = n.id; }));
+  const name = n => (n.callFrame.functionName || '(anon)') + ':' + n.callFrame.lineNumber;
+  Object.keys(dt).forEach(id => { const n = byId[id], us = dt[id]; self[name(n)] = (self[name(n)] || 0) + us;
+    const seen = {}; let c = +id; while (c != null) { const nm = name(byId[c]); if (!seen[nm]) { seen[nm] = 1; incl[nm] = (incl[nm] || 0) + us; } c = parent[c]; } });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => k + '=' + Math.round(v / 1000)).join('  ');
+  console.log('PROF', file || 'index.html', kind, JSON.stringify(ms));
+  console.log('PROF-SELF', top(self));
+  console.log('PROF-INCL', top(incl));
+  await ctx.close();
+}
+for (const k of ['trendline', 'fib']) { try { await prof('', k); } catch (e) { console.log('PROF fail', k, e.message); } }
 await browser.close(); server.close();
