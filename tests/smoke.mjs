@@ -7763,7 +7763,7 @@ COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 `;
 // Laptop pro layout (v.264, lakky 2026-12-11: "make it same as the image"): at 1440px each Signals section is
 // drawn as the B Pro mocks, from the same numbers as the older views; under 1280px the older layout stays.
-// Filter rows, one look (v.330, lakky: "redesign the filters ... not properly match or align"): in both Signals panels
+// Filter rows, one look (v.331, lakky: "redesign the filters ... not properly match or align"): in both Signals panels
 // every option is a chip of one height with no boxed group around it, drop-downs match, each label sits on its row's
 // first chip line, and a changed row's dot does not move its label. On a phone the label sits above its chips.
 async function filterLookRun() {
@@ -8773,7 +8773,7 @@ async function sigLightRun(seed) {
       reset: document.getElementById('sigWhichReset').innerText, score: getComputedStyle(document.querySelector('#sigTable th.c-score')).display,
       px: Array.from(document.querySelectorAll('#signalsTableBody tr')).map(tr => tr.cells[5] && tr.cells[5].innerText).filter(Boolean)
     }));
-    // One line of 30px chips (v.330 filter look) is ~47px with the row's padding and border; two lines would be 83+.
+    // One line of 30px chips (v.331 filter look) is ~47px with the row's padding and border; two lines would be 83+.
     check(v.rows.length >= 6 && Math.max(...v.rows) <= 50, 'rule rows are one tight line each: ' + JSON.stringify(v.rows));
     check(!v.chg.length && !v.reset, 'nothing set: no dot, no Reset: ' + JSON.stringify(v));
     check(v.score !== 'none', 'zone alerts keep their Score column');
