@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node tests/smoke.mjs",
-    "test:twice": "node tests/smoke.mjs && node tests/smoke.mjs"
+    "test:twice": "node tests/perf-probe.mjs"
   },
   "devDependencies": {
     "chart.js": "4.4.7",
