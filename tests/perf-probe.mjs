@@ -70,5 +70,47 @@ async function probe(file, hide, bot) {
   await ctx.close();
   console.log('PERF', file || 'index.html', hide ? 'zone-hidden' : 'zone-shown', bot ? 'bot' : 'nobot', JSON.stringify(out), errs.length ? 'ERR ' + errs.slice(0, 3).join(' | ') : '');
 }
-for (const f of ['tests/.perf-old.html', '']) for (const h of [false, true]) for (const b of [false, true]) { if (f && h) continue; try { await probe(f, h, b); } catch (e) { console.log('PERF fail', f, h, b, e.message); } }
+async function real(file, hide, kind) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__scannerOpen = true; });
+  await ctx.route(url => /api\.github\.com/.test(url.href), r => r.abort());
+  const now = new Date().toISOString();
+  const s = { version: 1, savedAt: now, accounts: [{ id: 'acc_cry', name: 'Test Crypto', market: 'crypto', currency: 'USD', startBalance: 100, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now }],
+    trades: [], signals: [], goals: [], playbook: [], aliases: [], tombstones: [], reviews: [], reviewsAt: [], ui: { sigKind: kind, sigTgt: '1.5R', sigChan: 'CRYPTO 1D' } };
+  if (hide) s.sigHide = { zone: true, at: now };
+  await ctx.addInitScript(v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', v); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(s));
+  const page = await ctx.newPage();
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await page.goto(base + file, { waitUntil: 'load' });
+  const t0 = Date.now();
+  const out = await page.evaluate(async kind => {
+    const lt = []; const po = new PerformanceObserver(l => l.getEntries().forEach(e => lt.push(Math.round(e.duration)))); po.observe({ entryTypes: ['longtask'] });
+    await autoRefreshAlerts(true);
+    switchTab('signals'); if (sigKind() !== kind) setSigKind(kind);
+    const r = { n: state.signals.length, kinds: {} };
+    state.signals.forEach(g => { const k = g.kind || 'zone'; r.kinds[k] = (r.kinds[k] || 0) + 1; });
+    // candles: wait up to 150 s
+    for (let i = 0; i < 150; i++) { await new Promise(x => setTimeout(x, 1000)); if (typeof tgtBusy !== 'undefined' && !tgtBusy && i > 10) break; }
+    r.loadLong = { n: lt.length, sum: lt.reduce((a, b) => a + b, 0), max: Math.max(0, ...lt) };
+    lt.length = 0;
+    const med = a => a.slice().sort((p, q) => p - q)[a.length >> 1];
+    const time = (fn, n = 5) => { const a = []; for (let i = 0; i < n; i++) { const t = performance.now(); fn(); a.push(performance.now() - t); } return +med(a).toFixed(0); };
+    r.render = time(() => renderSignalsTable());
+    r.all = time(() => renderAll(), 3);
+    r.sw = time(() => { setSigKind(kind === 'fib' ? 'trendline' : 'fib'); setSigKind(kind); }, 3);
+    await new Promise(x => setTimeout(x, 300)); lt.length = 0;
+    // a user clicking around: slot picks and tab switches, 10 s
+    const t1 = performance.now(); let clicks = 0;
+    while (performance.now() - t1 < 10000) { const b = document.querySelector('#sigSlotSeg [data-slot="' + (1 + clicks % 2) + '"]'); if (b) b.click(); clicks++; await new Promise(x => setTimeout(x, 400)); }
+    r.clickLong = { clicks, n: lt.length, sum: lt.reduce((a, b) => a + b, 0), max: Math.max(0, ...lt) };
+    lt.length = 0; await new Promise(x => setTimeout(x, 8000));
+    r.idleLong = { n: lt.length, sum: lt.reduce((a, b) => a + b, 0), max: Math.max(0, ...lt) };
+    po.disconnect();
+    r.kind = sigKind(); r.chan = state.ui.sigChan; r.drawMs = Math.round(sigDrawMs); r.v = document.querySelector('meta[name=app-version]').content;
+    return r;
+  }, kind);
+  await ctx.close();
+  console.log('REAL', file || 'index.html', hide ? 'zone-hidden' : 'zone-shown', kind, Math.round((Date.now() - t0) / 1000) + 's', JSON.stringify(out), errs.length ? 'ERR ' + errs.slice(0, 3).join(' | ') : '');
+}
+for (const [f, h, k] of [['tests/.perf-old.html', false, 'trendline'], ['', false, 'trendline'], ['', true, 'trendline'], ['tests/.perf-old.html', false, 'fib'], ['', true, 'fib']]) { try { await real(f, h, k); } catch (e) { console.log('REAL fail', f, h, k, e.message); } }
 await browser.close(); server.close();
