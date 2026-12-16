@@ -8032,6 +8032,40 @@ async function autoTradeRun() {
     check(tab.n === tab.closed && tab.closed >= 5 && Math.abs(tab.tot - tab.stTot) < 1e-9 && tab.trades === String(tab.n) && tab.totR === tab.fmtTot, 'total = the closed trades taken: ' + JSON.stringify(tab));
     check(!tab.waiting && !tab.noneTaken && !tab.busy, 'every price read, nothing unplaced taken, one trade per coin: ' + JSON.stringify(tab));
     check(tab.per.split(' ').every(x => +x.split(':')[1].split('/')[1] > 0), 'every setup has graded alerts on the fixture: ' + tab.per);
+    // v.319 Losing phase test (backtest only): by hand, then on the tab.
+    const lpHand = await page.evaluate(() => {
+      const D = 864e5, H = 36e5, br = { kind: 'trendline', key: 'tlbreak|X|1d|0|1|2' }, tc = { kind: 'trendline', key: 'tl|X|1d|0|1|2' };
+      const mk = (i, t, sig, r) => ({ pr: { signal: Object.assign({ side: 'long' }, sig) }, st: 'closed', o: { r }, t, xt: t + H, coin: 'C' + i, key: 'k' + i, s: 'brk' });
+      const c = { fillDays: 20, killR: 0, maxOpen: 0, custom: [] }, lim = { coin: true, kill: false, rate: false };
+      const its = [mk(0, 0, br, -1), mk(1, D, br, -1), mk(2, 2 * D, br, -1), mk(3, 3 * D, tc, 1), mk(4, 4 * D, br, 2), mk(5, 5 * D, tc, -1), mk(6, 6 * D, tc, 1)];
+      const run = lp => { const s = botSim(its, c, Object.assign({}, lim, { lp })); return s.all.map(x => x.skip || '-').join('') + '|' + s.phases.length; };
+      const lp = { on: true, by: 'trades', n: 3, keep: ['brk'], sets: null };
+      // days: 2 losing IST days, then 1 day of breaks only
+      const its2 = [mk(0, 0, tc, -1), mk(1, D, tc, -1), mk(2, 2 * D, tc, 1), mk(3, 3 * D, tc, 1)];
+      const d = botSim(its2, c, Object.assign({}, lim, { lp: { on: true, by: 'days', n: 2, keep: ['brk'], sets: null, hold: '1d' } }));
+      return { win: run(Object.assign({ hold: 'win' }, lp)), wk: run(Object.assign({ hold: '3d' }, lp)), off: run(null), days: d.all.map(x => x.skip || '-').join('') + '|' + d.phases.length };
+    });
+    check(lpHand.win === '---lp---|1' && lpHand.wk === '---lp-lp-|1' && lpHand.off === '-------|0' && lpHand.days === '--lp-|1', 'losing phase by hand: ' + JSON.stringify(lpHand));
+    const lpTab = await page.evaluate(() => {
+      delete state.ui.botLp; botLpSet('on');
+      const vis = el => !!el && el.getClientRects().length > 0, rep = botLpMemo && botLpMemo.rep, out = {};
+      out.card = vis(document.getElementById('botLpCard')); out.rule = (document.getElementById('botLpRule') || {}).textContent || '';
+      out.starts = document.querySelectorAll('#botLpStarts tbody tr').length; out.holds = document.querySelectorAll('#botLpHolds tbody tr').length;
+      out.keep = [...document.querySelectorAll('#botLpKeep [data-botlpkeep].on')].map(x => x.dataset.botlpkeep).join();
+      out.now = rep && Math.abs(rep.now.tot - botLast.st.tot) < 1e-9 && rep.now.trades === botLast.st.n;
+      out.cur = rep && (() => { const r = rep.starts.find(x => x.by === 'trades' && x.n === 5); return !!r && Math.abs(r.tot - rep.now.tot) < 1e-9; })();
+      out.baseTot = rep ? rep.base.tot : null; out.skips = botLast.sim.skip.lp; out.ph = rep ? rep.phases.length : -1;
+      out.lpOnly = botLast.sim.all.filter(it => it.skip === 'lp').every(it => it.lp && ['brk', 'L3', 'L4'].indexOf(botLpType(it.pr.signal)) === -1);
+      // a start row: 3 losing days
+      const row = document.querySelector('#botLpStarts [data-botlpopt="3 losing days"]'); if (row) row.click();
+      out.days = JSON.stringify([botLpOpt().by, botLpOpt().n]);
+      botLpSet('on'); out.offCard = !!document.getElementById('botLpCard'); out.offTot = botLast.st.tot; out.offRows = !!document.getElementById('botLpKeep');
+      delete state.ui.botLp; save(); renderSignalsTable();
+      return out;
+    });
+    check(lpTab.card && /^After 5 losses in a row, trade only TL breaks, Fib L3, Fib L4 for 1 week/.test(lpTab.rule) && lpTab.starts === 15 && lpTab.holds === 5 && lpTab.keep === 'brk,L3,L4', 'losing phase card: ' + JSON.stringify(lpTab));
+    check(lpTab.now && lpTab.cur && Math.abs(lpTab.baseTot - tab.stTot) < 1e-9 && lpTab.lpOnly, 'losing phase: With = the tab, Normal = the tab with it off, only left-out types skipped: ' + JSON.stringify(lpTab));
+    check(lpTab.days === '["days",3]' && !lpTab.offCard && !lpTab.offRows && Math.abs(lpTab.offTot - tab.stTot) < 1e-9, 'losing phase: a start row sets it, Off puts the tab back: ' + JSON.stringify(lpTab));
     // v.309: Months up and down above Month by month agrees with that table.
     const bm = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('#botMonths tbody tr')].map(tr => tr.querySelectorAll('td')[3].textContent.trim());
