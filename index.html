@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.327">
+  <meta name="app-version" content="2026-12-16.328">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -679,7 +679,7 @@
       header.sticky{position:fixed!important;top:0;bottom:0;left:0;width:224px;padding:18px 12px!important;border-bottom:0!important;border-right:1px solid var(--line)!important;overflow-y:auto;background:var(--bg)!important;backdrop-filter:none!important}
       header .hdr-row{flex-direction:column;align-items:stretch!important;justify-content:flex-start!important;gap:14px!important;max-width:none!important}
       header .hdr-left,header .hdr-right{flex-direction:column;align-items:stretch!important;gap:12px!important;width:100%}
-      header .hdr-left>div:first-child{padding:0 8px}
+      header .hdr-left>div:first-child{padding:0 34px 0 8px}
       header .hdr-left>div:first-child{flex-shrink:1!important;min-width:0}header .hdr-left>div:first-child>div>div:first-child{flex-wrap:wrap;row-gap:4px} /* the version pill went past the sidebar's edge */
       header .hdr-left .h-6.w-\[1px\]{display:none!important}
       #accountsBar{flex-wrap:wrap;padding:0!important}
@@ -689,6 +689,33 @@
       .hdr-balbox{justify-content:space-between}
       #themeBtn{align-self:flex-start}
       main,body>div.max-w-\[1600px\]{max-width:1600px!important}
+    }
+    /* Left menu: shrink to icons, › opens the full menu over the page (v.328) */
+    #sideTgl,#sideShade,#sideKeep{display:none}
+    .top-nav button:before{content:"";display:none;width:20px;height:20px;flex-shrink:0;background:currentColor;-webkit-mask:var(--ic) center/18px no-repeat;mask:var(--ic) center/18px no-repeat}
+    #navTab-dashboard{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E")}
+    #navTab-signals{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E")}
+    #navTab-analysis{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='m7 15 4-4 3 3 6-7'/%3E%3C/svg%3E")}
+    #navTab-calculator{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='5' y='2' width='14' height='20' rx='2'/%3E%3Cpath d='M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2'/%3E%3C/svg%3E")}
+    #navTab-data{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1'/%3E%3C/svg%3E")}
+    @media (min-width:1440px){
+      .top-nav button{display:flex;align-items:center;gap:10px}
+      .top-nav button:before{display:block}
+      #sideTgl{display:grid;place-items:center;position:absolute;top:22px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--txt);font-size:15px;line-height:1;z-index:2}
+      header.sticky{transition:width .18s ease,box-shadow .18s ease}
+      body.side-min{padding-left:64px}
+      body.side-min:not(.side-open) header.sticky{width:64px;padding:18px 8px!important;overflow-x:hidden}
+      body.side-min:not(.side-open) header :is(h1,#appVerPill,#syncPulse,#accountsBar,.hdr-balbox){display:none!important}
+      body.side-min:not(.side-open) header .hdr-left>div:first-child{padding:0;justify-content:center}
+      body.side-min:not(.side-open) .top-nav{order:0;margin-top:44px}
+      body.side-min:not(.side-open) .top-nav:before{display:none}
+      body.side-min:not(.side-open) .top-nav button{justify-content:center;font-size:0!important;padding:10px 0!important;position:relative}
+      body.side-min:not(.side-open) .top-nav button:hover:after{content:attr(data-name);position:fixed;left:62px;margin-top:-2px;font-size:12px;background:var(--ink,#1d1b16);color:var(--paper,#fff);padding:4px 9px;border-radius:6px;white-space:nowrap;z-index:60}
+      body.side-min:not(.side-open) #themeBtn{align-self:center}
+      body.side-min:not(.side-open) #sideTgl{top:64px;right:auto;left:18px}
+      body.side-open header.sticky{width:224px;box-shadow:8px 0 30px rgba(0,0,0,.18);z-index:55}
+      body.side-open #sideShade{display:block;position:fixed;inset:0;background:rgba(20,19,15,.28);z-index:50}
+      body.side-open #sideKeep{display:block;margin-top:6px;font-size:12px;color:var(--dim);text-decoration:underline;text-align:left;padding:4px 8px}
     }
       /* Signals Overview (v.261) */
     #sigOverview{display:flex;flex-direction:column;gap:16px}
@@ -1058,6 +1085,7 @@
 
   <!-- Top Terminal Header & Command Bar -->
   <header class="bg-terminal-surface border-b border-terminal-border sticky top-0 z-40 px-3 sm:px-6 py-2.5 shadow-subtle">
+    <button type="button" id="sideTgl" onclick="sideToggle()" aria-label="Shrink menu" title="Shrink menu to icons">&#8249;</button>
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3 hdr-row">
       
       <!-- Brand & Book Switcher -->
@@ -1083,21 +1111,23 @@
       <!-- Navigation & Action Controls -->
       <div class="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0 max-w-full hdr-right">
         <nav class="top-nav flex items-center bg-black/40 p-0.5 rounded-lg border border-terminal-border text-xs font-mono max-w-full overflow-x-auto">
-          <button onclick="switchTab('dashboard')" id="navTab-dashboard" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-terminal-card border border-terminal-borderLight text-amber-400 transition-all">Dashboard</button>
-          <button onclick="switchTab('signals')" id="navTab-signals" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Signals</button>
-          <button onclick="switchTab('analysis')" id="navTab-analysis" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Analysis</button>
-          <button onclick="switchTab('calculator')" id="navTab-calculator" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Calculator</button>
-          <button onclick="switchTab('data')" id="navTab-data" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Settings</button>
+          <button onclick="switchTab('dashboard')" id="navTab-dashboard" data-name="Dashboard" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-terminal-card border border-terminal-borderLight text-amber-400 transition-all">Dashboard</button>
+          <button onclick="switchTab('signals')" id="navTab-signals" data-name="Signals" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Signals</button>
+          <button onclick="switchTab('analysis')" id="navTab-analysis" data-name="Analysis" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Analysis</button>
+          <button onclick="switchTab('calculator')" id="navTab-calculator" data-name="Calculator" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Calculator</button>
+          <button onclick="switchTab('data')" id="navTab-data" data-name="Settings" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition-all">Settings</button>
         </nav>
 
         <button type="button" id="themeBtn" onclick="toggleTheme()" title="Switch light / dark" class="inline-flex items-center justify-center px-2 py-1.5 rounded-lg border border-terminal-border bg-black/40 text-slate-300 hover:text-white text-xs font-mono">☀</button>
         <div class="flex items-center gap-2 text-xs font-mono text-slate-400 bg-black/40 px-3 py-1.5 rounded-lg border border-terminal-border whitespace-nowrap hdr-balbox">
           <span><span class="hdr-bal">Balance: </span> <strong id="topBalVal" title="Balance" class="text-amber-400">$29.45</strong> <span id="topBalLive" class="hidden text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 align-middle" title="">LIVE</span></span>
         </div>
+        <button type="button" id="sideKeep" onclick="sideKeepOpen()">Keep menu open</button>
       </div>
 
     </div>
   </header>
+  <div id="sideShade" onclick="sideClose()"></div>
 
   <nav class="mnav" id="mobileNav">
     <button type="button" class="mnav-btn on" data-tab="dashboard" onclick="switchTab('dashboard')"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10h14V10"/></svg>Home</button>
@@ -24146,6 +24176,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.328', pr: 235, title: 'Left menu shrinks to icons', pts: ['Laptop: the ‹ button at the top of the left menu shrinks it to a thin strip of icons; each icon still opens its tab, and its name shows on hover', 'In icon mode › opens the full menu over the page (accounts, balance, theme); picking a tab or tapping outside closes it', 'Keep menu open brings the full menu back. Remembered on this device'] },
       { v: '2026-12-16.327', pr: 233, title: 'BTC volatility and ADX filters for backtests', pts: ['Signals > Fib and Trendline: a BTC volatility row (skip every trade while BTC swings over 1.1 / 1.2 / 1.3 / 1.5x its usual daily size) and an ADX row (skip coins in a strong trend, or in no real trend, at ADX 20-40)', 'Both read the last daily candle closed before each alert, keep alerts with no value, and follow Best settings, slots and Compare', 'Backtest only: the bot and auto trade never read them. Research: skipping over 1.2x took Trendline slot 2 from +162R to +183R, max drawdown 26R to 19R'] },
       { v: '2026-12-16.326', pr: 232, title: 'EMA filter for backtests', pts: ['Signals > Fib and Trendline: an EMA row under News trades. Off, With trend, Against trend or Not stretched, on the coin\'s or BTC\'s 20, 50, 100 or 200 day EMA (the average price of the last N days, newer days counting more)', 'Not stretched leaves out trades that start too far past the EMA (10% to 30%). On Trendline slot 2 (2023-26), leaving out trades over 20% past the coin\'s 50 day EMA made +186R instead of +162R, with a 20R worst drawdown instead of 26R', 'Backtest only: Saved slots, Best settings and Compare follow it, the live bot and Auto trade never read it'] },
       { v: '2026-12-16.325', pr: 234, title: 'Demo vs you: Auto trades follow the bot\'s own exits', pts: ['Analysis > Demo vs you: a trade the live bot placed is now replayed with that bot order\'s own rules (its SL shift, Trail TP and target), not the panel\'s Move SL. ARB showed Plan +$0.86 from a +0.75R shift; the bot\'s rule was +0.25R, and the plan now ends near the bot\'s real exit', 'CoinDCX report trades use the bot\'s stop for R when it differs from the alert\'s, so You R and Plan R match the real risk. A small · bot mark shows which rows use the bot\'s rules. The live bot is not changed'] },
@@ -25210,5 +25241,28 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp); else startApp();
   </script>
+<script>
+  // Left menu (v.328): ‹ shrinks it to icons (remembered on this device); in icon mode › opens the
+  // full menu over the page, and picking a tab or tapping outside closes it again.
+  function sideSet(min, open) {
+    document.body.classList.toggle('side-min', !!min);
+    document.body.classList.toggle('side-open', !!(min && open));
+    const b = document.getElementById('sideTgl'); if (!b) return;
+    const lbl = !min ? 'Shrink menu to icons' : open ? 'Close menu' : 'Open menu';
+    b.innerHTML = !min ? '&#8249;' : open ? '&#10005;' : '&#8250;'; b.title = lbl; b.setAttribute('aria-label', lbl);
+  }
+  function sideMinSaved() { try { return localStorage.getItem('vj.sideMin') === '1'; } catch (e) { return false; } }
+  function sideSave(v) { try { localStorage.setItem('vj.sideMin', v ? '1' : '0'); } catch (e) {} }
+  function sideToggle() {
+    const b = document.body.classList;
+    if (!b.contains('side-min')) { sideSave(true); sideSet(true, false); }
+    else sideSet(true, !b.contains('side-open'));
+  }
+  function sideClose() { if (document.body.classList.contains('side-open')) sideSet(true, false); }
+  function sideKeepOpen() { sideSave(false); sideSet(false, false); }
+  sideSet(sideMinSaved(), false);
+  document.querySelectorAll('.top-nav button').forEach(x => x.addEventListener('click', sideClose));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') sideClose(); });
+</script>
 </body>
 </html>
