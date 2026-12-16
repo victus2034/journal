@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-15.316">
+  <meta name="app-version" content="2026-12-16.318">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -460,6 +460,13 @@
     .sig-slots .seg button .sl-lk,.scm .sl-lk{display:inline-flex;margin-left:.25rem;vertical-align:-1px;color:var(--acc)}
     .sig-slots .sl-act.sl-ico{display:inline-flex;align-items:center;justify-content:center;padding:.35rem .55rem}
     .sig-slots .sl-act.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+    /* Auto trade tag: the slot (or the bot's own setup) the live bot trades (v.318) */
+    .sig-slots .sl-bot{display:inline-flex;align-items:center;margin-left:.35rem;padding:0 .35rem;border-radius:99px;font-size:10px;line-height:15px;font-weight:600;letter-spacing:.01em;white-space:nowrap;vertical-align:1px;color:var(--pos);background:color-mix(in srgb,var(--pos) 16%,transparent);border:1px solid color-mix(in srgb,var(--pos) 45%,transparent)}
+    .sig-slots .sl-bot.pend{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
+    .sig-slots .sl-bot-own{margin-left:0;font-size:11px;line-height:20px;padding:0 .55rem}
+    .sig-slots .seg button.sl-bot-on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pos) 55%,transparent)}
+    .sig-slots .seg button.sl-bot-on.pend{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent)}
+    body.pro-lap #plHeadR :is(.seg,#sigSlotSeg)>button .sl-bot{line-height:15px}
     /* Compare saved slots (v.298) */
     body.scm-on{overflow:hidden}
     .scm-wrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:3vh 1rem}
@@ -2121,6 +2128,13 @@
           <div id="booksList" class="space-y-2"></div>
         </div>
 
+        <!-- Alert types: hide one from every tab, like a book (v.318) -->
+        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+          <h3 class="font-bold text-white uppercase tracking-wider border-b border-terminal-border pb-2">Alert types</h3>
+          <p class="text-slate-400 text-[11px] leading-relaxed">Hide an alert type you don't use. It leaves the Signals tabs and Analysis's alert type row; its alerts stay on this device and trades taken on them stay in every total. Show brings it back. Syncs to your other devices.</p>
+          <div id="sigHideList" class="space-y-2"></div>
+        </div>
+
         <!-- Setup Playbook -->
         <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
           <div class="flex items-center justify-between border-b border-terminal-border pb-2">
@@ -2781,6 +2795,7 @@
       s.backtest = cleanBacktest(s.backtest);
       s.repReviews = cleanRepReviews(s.repReviews);
       { const ss = cleanSlots(s.sigSlots); if (ss) s.sigSlots = ss; else delete s.sigSlots; }
+      if (s.sigHide !== undefined) { const h = cleanSigHide(s.sigHide); if (h) s.sigHide = h; else delete s.sigHide; }
       s.tombstones = cleanTombstones(s.tombstones);
       // Where the PC's Delta import left off (tools/delta-import.mjs writes it).
       if (s.deltaImport !== undefined) { const di = cleanDeltaImport(s.deltaImport); if (di) s.deltaImport = di; else delete s.deltaImport; }
@@ -4655,13 +4670,47 @@
     function chanLabel(k) { return k.replace(/ (\d+)([MH])$/, (m, n, u) => " " + n + u.toLowerCase()).replace(/ 1MO$/, " 1M"); }
     const FIBTL_CHANNELS = ["CRYPTO 4H", "CRYPTO 1D", "CRYPTO 1W", "CRYPTO 1MO", "NSE 4H", "NSE 1D", "NSE 1W", "NSE 1MO"];
     const SIG_KINDS = [{ k: "zone", label: "Zone alerts" }, { k: "fib", label: "Fib alerts" }, { k: "trendline", label: "Trendline alerts" }, { k: "auto", label: "Auto trade" }];
-    function sigKind() { return SIG_KINDS.some(x => x.k === state.ui.sigKind) ? state.ui.sigKind : "zone"; }
+    // A hidden alert type (kindHidden: Zone, from Settings) is never the tab on show: Fib takes its place.
+    function sigKind() { const k = SIG_KINDS.some(x => x.k === state.ui.sigKind) ? state.ui.sigKind : "zone"; return kindHidden(k) ? "fib" : k; }
+    /* ---- Hidden alert types (lakky, 2026-12-16: "just like we hide broker name i want you to add an option in settings
+       where i can remove/hide zone from strategy"). Settings → Books & rules → Alert types has Hide / Show for Zone, like
+       a hidden book: every zone alert stays on this device and the scanner load still brings them in, but no tab shows
+       Zone: not the Signals tabs (Fib opens in its place), not Analysis's alert type row. Trades taken on a zone alert
+       stay in every total. Synced (journal.json "sigHide", the newer change wins), so every device hides it. ---- */
+    const SIG_HIDEABLE = ["zone"];
+    function kindHidden(k) { return SIG_HIDEABLE.indexOf(k) !== -1 && !!(state && state.sigHide && state.sigHide[k] === true); }
+    function cleanSigHide(h) {
+      if (!h || typeof h !== "object" || Array.isArray(h)) return null;
+      const o = {}; let any = false;
+      SIG_HIDEABLE.forEach(k => { if (typeof h[k] === "boolean") { o[k] = h[k]; any = true; } });
+      if (!any) return null;
+      o.at = typeof h.at === "string" ? cText(h.at, 40) : "";
+      return o;
+    }
+    function setKindHidden(k, hide) {
+      if (SIG_HIDEABLE.indexOf(k) === -1) return;
+      state.sigHide = Object.assign({}, cleanSigHide(state.sigHide) || {}, { [k]: !!hide, at: new Date().toISOString() });
+      if (hide && state.ui.sigKind === k) { state.ui.sigKind = "fib"; state.ui.sigChan = ""; state.ui.sigDay = ""; }
+      if (hide && state.ui.anKind === k) { state.ui.anKind = ""; state.ui.anChan = ""; }
+      save(); renderAll(); renderSigHide();
+      toast(hide ? "Zone hidden everywhere. Its alerts stay; Show brings it back." : "Zone is back on every tab");
+    }
+    function renderSigHide() {
+      const host = document.getElementById('sigHideList');
+      if (!host) return;
+      const n = (state.signals || []).filter(g => (g.kind || "zone") === "zone").length, h = kindHidden("zone");
+      host.innerHTML = '<div class="flex items-center justify-between gap-3 bg-terminal-surface border border-terminal-border rounded-lg p-3' + (h ? ' opacity-70' : '') + '">'
+        + '<div><div class="text-white font-bold">Zone alerts' + (h ? ' <span class="text-[10px] font-normal text-amber-400" data-hiddenkind="zone">· hidden everywhere</span>' : '') + '</div>'
+        + '<div class="text-[11px] text-slate-500">' + n.toLocaleString() + ' on this device' + (h ? ', kept' : '') + '</div></div>'
+        + '<button type="button" id="sigHideZone" data-hidekind="zone" onclick="setKindHidden(\'zone\', ' + (h ? 'false' : 'true') + ')" title="' + (h ? 'Show Zone on every tab again' : 'Hide Zone from every tab, Signals and Analysis included. Nothing is deleted.') + '" class="px-3 py-1 rounded bg-terminal-card border border-terminal-borderLight hover:border-amber-500/50 ' + (h ? 'text-amber-300' : 'text-slate-400') + ' text-[11px]">' + (h ? 'Show' : 'Hide') + '</button></div>';
+    }
     function setSigKind(k) {
       if (k === sigKind()) return;
       // Channels, days and pages belong to one family, so they start fresh.
       state.ui.sigKind = k; state.ui.sigChan = ""; state.ui.sigDay = ""; sigVisible = SIG_PAGE; vsVisible = VS_PAGE;
       save(); renderSignalsTable();
       if (k === "auto") { botRunKick(true); botOrdersKick(true); botSetKick(true); botHistKick(true); }
+      else if (SLOT_KINDS.indexOf(k) !== -1) botSetKick(false); // the Auto trade tag on the saved slots
     }
     function renderSigKindBar(kind) {
       const bar = document.getElementById('sigKindBar');
@@ -4669,6 +4718,7 @@
       const m = sigMarketMode(), n = {}; (state.signals || []).forEach(g => { if (m && mktOfSig(g) !== m) return; const k = g.kind || "zone"; n[k] = (n[k] || 0) + 1; });
       bar.innerHTML = '';
       SIG_KINDS.forEach(x => {
+        if (kindHidden(x.k)) return;
         const b = document.createElement('button'); b.type = 'button';
         b.className = x.k === kind ? 'on' : '';
         b.dataset.kind = x.k;
@@ -5259,7 +5309,7 @@
     // (FIB / TRENDLINE / ZONE, so a level you ticked by hand counts); a setup of your
     // own, or "None", means no alert type. The channel comes from the alert itself.
     const AN_KINDS = [{ k: "", label: "All trades" }, { k: "zone", label: "Zone" }, { k: "fib", label: "Fib" }, { k: "trendline", label: "Trendline" }, { k: "none", label: "No alert" }];
-    function anKind() { return AN_KINDS.some(x => x.k === state.ui.anKind) ? state.ui.anKind : ""; }
+    function anKind() { return AN_KINDS.some(x => x.k === state.ui.anKind) && !kindHidden(state.ui.anKind) ? state.ui.anKind : ""; }
     function anLvl() { return anKind() === "fib" && FIB_LEVEL_KEYS.indexOf(state.ui.anLvl) !== -1 ? state.ui.anLvl : ""; }
     function anTlType() { return anKind() === "trendline" ? SIG_TL_TYPES.find(x => x.k && x.k === state.ui.anTlType) || null : null; }
     function anNoFee() { return state.ui.anNoFee === true; }
@@ -5383,6 +5433,7 @@
         const n = { "": base.length }; base.forEach(x => { const k = x.s.kind || "none"; n[k] = (n[k] || 0) + 1; });
         kb.innerHTML = '';
         AN_KINDS.forEach(x => {
+          if (kindHidden(x.k)) return;
           const b = document.createElement('button'); b.type = 'button'; b.dataset.ankind = x.k;
           b.className = x.k === kind ? 'on' : '';
           b.innerHTML = esc(x.label) + ' <span class="cnt">' + (n[x.k] || 0) + '</span>';
@@ -7151,6 +7202,7 @@
     function renderDataView() {
       renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec);
       renderBooks();
+      renderSigHide();
       renderAiKeyCard();
       renderPushCard();
       const dcSel = document.getElementById('dayCutoffSel');
@@ -8388,6 +8440,9 @@
       // Saved Signals settings: each slot's newer save (or clear) wins.
       const ss = mergeSlots(local.sigSlots, remote.sigSlots);
       if (ss) merged.sigSlots = ss; else delete merged.sigSlots;
+      // Hidden alert types: the newer change wins.
+      { const a = cleanSigHide(local.sigHide), b = cleanSigHide(remote.sigHide), h = !a ? b : !b ? a : (b.at || "") > (a.at || "") ? b : a;
+        if (h) merged.sigHide = h; else delete merged.sigHide; }
       ensureReportBooks(merged);
       return merged;
     }
@@ -8454,6 +8509,8 @@
       // Saved Signals settings (slots 1-3 of Fib and Trendline), once one was saved.
       const slots = cleanSlots(st.sigSlots);
       if (slots) p.sigSlots = slots;
+      const sh = cleanSigHide(st.sigHide);
+      if (sh) p.sigHide = sh;
       return p;
     }
     // Backup files leave the locked keys out, even sealed: they get copied around.
@@ -19597,6 +19654,38 @@
       clearTimeout(syncTimer); syncTimer = null;
       syncNow({ quiet: true }).then(() => { if (SLOT_KINDS.indexOf(sigKind()) !== -1) renderSlotBar(sigKind()); });
     }
+    /* ---- Auto trade tag on the saved slot the live bot trades (lakky, 2026-12-16: "add a tag beside the strategy which is
+       under the use of auto trade and it is for both fib and trend"). The bot trades a slot once it is an added strategy
+       (Settings / Signals → Auto trade: { kind, slot, bot }) in the saved bot_settings.json: that slot's button on the
+       Fib or Trendline tab gets a green Auto trade tag. One added here and not sent yet gets an amber "Auto trade?".
+       One with no live version (bot null, backtest only) gets none. The bot's own setups (TL breaks, 1D fib, TL with
+       the BTC trend) are no slot: when on, a tag beside the slots names them. Nothing shows until the bot's settings
+       or its report were read once (no guessing from the defaults). ---- */
+    function slotBotTags(kind) {
+      const out = { slots: {}, own: [] };
+      const sv = state.ui.botSaved, l = state.ui.botLive;
+      if (!((sv && sv.read) || (l && l.config))) return out;
+      let live, draft;
+      try { live = botWanted(false).cfg; draft = botCfg(); } catch (e) { return out; }
+      const tab = kind === "fib" ? "Fib" : "Trendline", ids = {};
+      const fit = x => x && x.kind === kind && x.bot && Number.isInteger(x.slot) && x.slot >= 1 && x.slot <= SLOT_N;
+      botStratList(live).forEach(x => {
+        if (!fit(x)) return;
+        ids[x.id] = 1;
+        const sl = slotsOf(kind)[x.slot - 1], moved = !!(sl && sl.at && x.at && sl.at > x.at && JSON.stringify(sl.cfg) !== JSON.stringify(x.cfg));
+        const gone = !botStratList(draft).some(y => y.id === x.id);
+        out.slots[x.slot] = { live: true, tip: "Auto trade: the live bot trades " + tab + " slot " + x.slot + (x.name && x.name !== tab + " slot " + x.slot ? " (" + x.name + ")" : "")
+          + (moved ? ". The slot changed after it was added: the bot trades the version added " + fmtDay(x.at.slice(0, 10)) : "") + (gone ? ". Removed here, not sent to the bot yet" : "") };
+      });
+      botStratList(draft).forEach(x => {
+        if (!fit(x) || ids[x.id] || out.slots[x.slot]) return;
+        out.slots[x.slot] = { live: false, tip: "Added to Auto trade here, not sent to the live bot yet: Save in Settings → Auto trade sends it" };
+      });
+      (kind === "fib" ? [["fib", "1D fib"]] : [["breaks", "TL breaks"], ["trend", "TL with BTC trend"]]).forEach(([k, lab]) => {
+        if (k === "breaks" ? live.breaks !== false : live[k] === true) out.own.push(lab);
+      });
+      return out;
+    }
     function renderSlotBar(kind) {
       const bar = document.getElementById('sigSlotBar');
       if (!bar) return;
@@ -19611,8 +19700,10 @@
       else note = 'Slot ' + n + (s.lock ? ' · locked' : '') + ' · saved ' + at(s) + (same ? '' : s.lock ? ' · <span class="text-amber-300">changed since (locked: the slot keeps its settings)</span>' : ' · <span class="text-amber-300">changed since</span>') + ' · ' + esc(slotTxt(s.cfg));
       note += slotWhere(kind, slots, s);
       const asking = slotClearAsk && Date.now() - slotClearAsk < 4000;
-      const lk = !!(s && s.lock), filled = slots.filter(Boolean).length;
-      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + (i === n ? 'on' : '') + '" title="' + (slots[i - 1] ? esc((slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg)) : 'Empty') + '" onclick="slotPick(' + i + ')">' + i + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + '</button>').join('') + '</div>'
+      const lk = !!(s && s.lock), filled = slots.filter(Boolean).length, bt = slotBotTags(kind);
+      const btTip = i => bt.slots[i] ? ' · ' + bt.slots[i].tip : '';
+      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? '' : ' pend') : ''].filter(Boolean).join(' ') + '" title="' + (slots[i - 1] ? esc((slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')">' + i + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>').join('') + '</div>'
+        + (bt.own.length ? '<span id="sigSlotBotOwn" class="sl-bot sl-bot-own" title="' + esc('The live bot also trades its own ' + bt.own.join(' and ') + ' setup' + (bt.own.length > 1 ? 's' : '') + ' on this tab (not a saved slot): Signals → Auto trade shows ' + (bt.own.length > 1 ? 'them' : 'it')) + '">Auto trade: ' + esc(bt.own.join(', ')) + '</span>' : '')
         + (lk ? '<button type="button" id="sigSlotSave" class="sl-act" disabled title="Unlock the slot to save over it">Locked</button>'
           : '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>')
         + (s ? '<button type="button" id="sigSlotLock" class="sl-act sl-ico' + (lk ? ' on' : '') + '" onclick="slotLock()" title="' + (lk ? 'Unlock slot ' + n : 'Lock slot ' + n + ': no Save or Clear by mistake') + '" aria-label="' + (lk ? 'Unlock' : 'Lock') + ' slot ' + n + '">' + (lk ? SLOT_LOCK_SVG : SLOT_UNLOCK_SVG) + '</button>' : '')
@@ -20775,6 +20866,7 @@
           if (Array.isArray(p.playbook)) state.playbook = p.playbook;
           // Saved Signals settings (slots 1-3) too, when the backup has them.
           if (p.sigSlots) state.sigSlots = cleanSlots(p.sigSlots) || state.sigSlots;
+          if (p.sigHide) state.sigHide = cleanSigHide(p.sigHide) || state.sigHide;
           sanitizeState(state);
           save();
           renderAll();
@@ -23251,6 +23343,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.318', pr: 228, title: 'Auto trade tag on the slot, and hide Zone', pts: ['Signals > Fib and Trendline: the saved slot the live bot trades has a green Auto trade tag (amber Auto trade? when it is added here but not sent yet). The bot\'s own setups, when on, are named beside the slots', 'Settings > Books & rules > Alert types: Hide Zone, like hiding a book. The Zone tab and Analysis\'s Zone chip go; its alerts stay and Show brings it back. Syncs to your other devices'] },
       { v: '2026-12-15.316', pr: 226, title: 'Signals: the same header on every tab', pts: ['Zone, Fib, Trendline and Auto trade now share the Trendline tab\'s header: the title and its line across the page, the tabs and Saved 1-5 in one row under it, Load scanner alerts and More on the right below', 'Fib and Auto trade no longer squeeze the tabs in beside the title, which wrapped its line onto three rows'] },
       { v: '2026-12-15.315', pr: 225, title: 'Break down by Year', pts: ['Signals > Backtest report: Break down by has a Year option after Month, one row per year (2026 first) with the same columns: alerts, graded, fill, win, avg R, total, PF, max DD, best, worst, taken', 'Every filter counts, and the columns sort like the other options'] },
       { v: '2026-12-15.314', pr: 224, title: 'Load scanner alerts: pick the alert type', pts: ['Signals > Load scanner alerts: new Alert type row (All · Zones · Fib · Trendline, several can be on). Only the picked types are loaded, and files only other types need are skipped, so it is faster', 'The pick is remembered and the 10-minute refresh uses it too, like Timeframe. Alerts of other types already on this device stay'] },
