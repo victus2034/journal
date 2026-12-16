@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.328">
+  <meta name="app-version" content="2026-12-16.329">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1079,6 +1079,41 @@
     /* Locked journal (v.291): a stranger sees Settings only */
     body.vj-locked :is(#navTab-dashboard,#navTab-signals,#navTab-analysis,#navTab-calculator,#accountsBar,.hdr-balbox,#allCurSwitch),
     body.vj-locked .mnav-btn:not([data-tab="data"]){display:none!important}
+  </style>
+  <style id="sig-filters">
+    /* Filter panels, one look (v.329, lakky: "redesign the filters ... not properly match or align"). Signals and Analysis.
+       Every option is its own chip of one height, no boxed groups that wrap ragged; labels sit on the first chip line and
+       the changed-row dot hangs left of the label so the text never moves; "|" in BTC day starts a new line. */
+    .sig-panel{--fh:30px}
+    .sig-panel .sig-row{align-items:start!important;padding:.3rem 0!important;column-gap:.9rem!important}
+    .sig-panel .sig-lab{position:relative;line-height:var(--fh)!important;font-size:12.5px;padding-top:3px!important;white-space:nowrap!important}
+    .sig-panel .sig-row.chg .sig-lab:before{position:absolute;left:-9px;top:calc(3px + var(--fh) / 2);margin:-2.5px 0 0!important}
+    .sig-panel .sig-ctl{gap:0 14px!important;align-items:center!important;min-height:calc(var(--fh) + 6px)}
+    .sig-panel .sig-ctl .flex:not(.flex-col){gap:0 14px!important;align-items:center!important;flex-wrap:wrap!important}
+    .sig-panel .sig-ctl .flex-col{gap:0!important;align-items:flex-start!important}
+    .sig-panel .sig-ctl div.flex.border,.sig-panel .sig-ctl div.border{background:none!important;border:0!important;padding:0!important;border-radius:0!important;box-shadow:none!important;gap:0 6px!important;max-width:100%}
+    .sig-panel .sig-ctl :is(button,select,input){margin-top:3px!important;margin-bottom:3px!important}
+    .sig-panel .sig-ctl button{height:var(--fh);display:inline-flex;align-items:center;gap:4px;padding:0 11px!important;border-radius:8px!important;border-width:1px!important;border-style:solid!important;font-size:12px!important;font-weight:500!important;line-height:1!important;white-space:nowrap;transition:border-color .12s,background-color .12s,color .12s}
+    .sig-panel .sig-ctl button:not(.border),.sig-panel .sig-ctl button[data-siglp]{border-color:var(--line2)!important;background:var(--surface)!important;color:var(--mut)!important}
+    .sig-panel .sig-ctl button:not(.border):hover:not(:disabled){border-color:var(--dim)!important;color:var(--txt)!important}
+    .sig-panel .sig-ctl button.border:not([data-siglp]){font-weight:600!important}
+    .sig-panel .sig-ctl button.border.bg-terminal-card{background:color-mix(in srgb,var(--acc) 10%,var(--surface))!important;border-color:var(--acc)!important;color:var(--acc)!important}
+    .sig-panel .sig-ctl button>span{margin-left:0!important;font-size:11px!important;font-weight:500}
+    .sig-panel .sig-ctl :is(select,input){height:var(--fh)!important;border-radius:8px!important;border:1px solid var(--line2)!important;background-color:var(--surface)!important;font-size:12px!important;padding-top:0!important;padding-bottom:0!important}
+    .sig-panel .sig-ctl select{padding-left:10px!important}
+    .sig-panel .sig-ctl input[type=date]{padding:0 8px!important}
+    .sig-panel .sig-ctl span:not(button span){line-height:1.35;font-size:12px;color:var(--dim)}
+    .sig-panel .sig-ctl span[aria-hidden="true"]{flex-basis:100%;height:0;font-size:0;padding:0!important;margin:0;overflow:hidden}
+    .sig-panel .sig-ctl :is(p,.text-\[10px\],.text-\[10\.5px\],.text-\[11px\]):not(button):not(div.border){font-size:11.5px!important}
+    .sig-panel .sig-more{margin-top:.6rem}
+    @media (max-width:639px){
+      .sig-panel{--fh:32px}
+      .sig-panel .sig-ctl button{padding:0 9px!important}
+      .sig-panel .sig-ctl :is(select,input){font-size:16px!important}
+      body .sig-panel .sig-row{grid-template-columns:minmax(0,1fr)!important;row-gap:0!important;padding:.4rem 0 .3rem!important}
+      .sig-panel .sig-lab{white-space:normal!important;line-height:1.3!important;padding-top:0!important;font-size:12px}
+      .sig-panel .sig-row.chg .sig-lab:before{top:50%}
+    }
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -24176,6 +24211,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-16.329', pr: 236, title: 'Cleaner filter rows', pts: ['Signals and Analysis filters: every option is its own button of one height, the boxed groups that wrapped unevenly are gone, and drop-downs match the buttons', 'Row names line up with the first line of buttons; the dot on a changed row sits left of the name, so names no longer shift', 'BTC day puts trend type and 4h / Day on their own lines; on phones the name sits above its buttons'] },
       { v: '2026-12-16.328', pr: 235, title: 'Left menu shrinks to icons', pts: ['Laptop: the ‹ button at the top of the left menu shrinks it to a thin strip of icons; each icon still opens its tab, and its name shows on hover', 'In icon mode › opens the full menu over the page (accounts, balance, theme); picking a tab or tapping outside closes it', 'Keep menu open brings the full menu back. Remembered on this device'] },
       { v: '2026-12-16.327', pr: 233, title: 'BTC volatility and ADX filters for backtests', pts: ['Signals > Fib and Trendline: a BTC volatility row (skip every trade while BTC swings over 1.1 / 1.2 / 1.3 / 1.5x its usual daily size) and an ADX row (skip coins in a strong trend, or in no real trend, at ADX 20-40)', 'Both read the last daily candle closed before each alert, keep alerts with no value, and follow Best settings, slots and Compare', 'Backtest only: the bot and auto trade never read them. Research: skipping over 1.2x took Trendline slot 2 from +162R to +183R, max drawdown 26R to 19R'] },
       { v: '2026-12-16.326', pr: 232, title: 'EMA filter for backtests', pts: ['Signals > Fib and Trendline: an EMA row under News trades. Off, With trend, Against trend or Not stretched, on the coin\'s or BTC\'s 20, 50, 100 or 200 day EMA (the average price of the last N days, newer days counting more)', 'Not stretched leaves out trades that start too far past the EMA (10% to 30%). On Trendline slot 2 (2023-26), leaving out trades over 20% past the coin\'s 50 day EMA made +186R instead of +162R, with a 20R worst drawdown instead of 26R', 'Backtest only: Saved slots, Best settings and Compare follow it, the live bot and Auto trade never read it'] },
