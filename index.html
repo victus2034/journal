@@ -10736,11 +10736,17 @@
     // One render looks up the same alert's result many times (strip, calendar,
     // breakdowns), so while a render runs each alert's result is worked out once.
     let sigOutMemo = null;
+    // The same render also builds each alert's candle-walk key many times (tgtKey, tgtHoldKey, sigCandleSrc: about
+    // 40% of a Signals draw with 13k alerts, v.319): worked out once per alert per render too. Keyed by the alert
+    // object, so an SL / early-entry copy has its own; the hold is part of the key, so a slot or Best settings
+    // config put on the state inside the render still gets its own walk.
+    let sigKeyMemo = null;
     function withOutcomeCache(fn) {
       const own = !sigOutMemo;
-      if (own) sigOutMemo = new Map();
-      try { return fn(); } finally { if (own) sigOutMemo = null; }
+      if (own) { sigOutMemo = new Map(); sigKeyMemo = new Map(); }
+      try { return fn(); } finally { if (own) { sigOutMemo = null; sigKeyMemo = null; } }
     }
+    function sigKeyBox(sig) { let m = sigKeyMemo.get(sig); if (!m) { m = {}; sigKeyMemo.set(sig, m); } return m; }
     function outcomeOf(pair) {
       if (!sigOutMemo) return outcomeNow(pair);
       const sig = pair.signal;
@@ -11305,9 +11311,18 @@
     // yet): kept for this visit only, so it is read again next time.
     function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles" || w.none === "no CoinDCX candles yet"); }
     function tgtStale(sig, w) { return !!w && w.none === "no candles on Delta" && !w.via && tgtSym(sig.symbol) !== tgtPlain(sig.symbol); }
-    function tgtKey(sig) { return [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side, signalEntry(sig), sig.stop].join("|"); }
+    function tgtKey(sig) {
+      if (sigKeyMemo && sig) { const m = sigKeyBox(sig); return m.k !== undefined ? m.k : (m.k = tgtKeyNow(sig)); }
+      return tgtKeyNow(sig);
+    }
+    function tgtKeyNow(sig) { return [sig.key || sig.symbol + "|" + sig.date + "|" + sig.time, sig.side, signalEntry(sig), sig.stop].join("|"); }
     // Each hold has its own walk: the 20-candle one (kept under the plain key) and "|tp".
-    function tgtHoldKey(sig, hold) { return tgtKey(sig) + ((hold || sigHold()) === "tp" ? "|tp" : "") + (tgtLate(sig) ? "|ab" : "") + (sigCandleSrc(sig) ? "|dcx" : ""); }
+    function tgtHoldKey(sig, hold) {
+      const tp = (hold || sigHold()) === "tp";
+      if (sigKeyMemo && sig) { const m = sigKeyBox(sig), f = tp ? "htp" : "h20"; return m[f] !== undefined ? m[f] : (m[f] = tgtHoldKeyNow(sig, tp)); }
+      return tgtHoldKeyNow(sig, tp);
+    }
+    function tgtHoldKeyNow(sig, tp) { return tgtKey(sig) + (tp ? "|tp" : "") + (tgtLate(sig) ? "|ab" : "") + (sigCandleSrc(sig) ? "|dcx" : ""); }
     // A rebuilt history row (fib or trendline touch) is stamped at the open of the candle
     // the scanner's replay checked (4h for a 1D alert, a day for 1W / 1M), not the minute
     // the alert went out: price came into the alert band some time inside that candle,
@@ -11733,6 +11748,10 @@
     // "dcx" when this alert's candles come from CoinDCX, "" for Delta (and NSE). An alert from before
     // the coin's first CoinDCX day (HYPE was listed there in Oct 2025) stays on Delta.
     function sigCandleSrc(sig) {
+      if (sigKeyMemo && sig) { const m = sigKeyBox(sig); return m.src !== undefined ? m.src : (m.src = sigCandleSrcNow(sig)); }
+      return sigCandleSrcNow(sig);
+    }
+    function sigCandleSrcNow(sig) {
       if (isNseSig(sig)) return "";
       const c = dcxCoin(tgtSym(sig.symbol)), t = tgtAlertMs(sig);
       return c && isFinite(t) && t >= (c.first + 86400) * 1000 ? "dcx" : "";
