@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-16.331">
+  <meta name="app-version" content="2026-12-17.332">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2908,7 +2908,9 @@
       if (s.ui.impReads !== undefined) { const ir = cleanImportReads(s.ui.impReads); if (ir) s.ui.impReads = ir; else delete s.ui.impReads; }
       if (s.ui.botDraft !== undefined) { const bd = cleanBotDraft(s.ui.botDraft); if (bd) s.ui.botDraft = bd; else delete s.ui.botDraft; }
       // Best settings options saved before v.219: Channel, Market and Type now stay unless you let them change (once).
-      if (s.ui.bsOpt && typeof s.ui.bsOpt === "object" && s.ui.bsOpt.v !== 2) s.ui.bsOpt = Object.assign({}, s.ui.bsOpt, { v: 2, off: (Array.isArray(s.ui.bsOpt.off) ? s.ui.bsOpt.off : []).filter(k => ["chan", "mkt", "type"].indexOf(k) === -1).concat(["chan", "mkt", "type"]) });
+      if (s.ui.bsOpt && typeof s.ui.bsOpt === "object" && s.ui.bsOpt.v !== 2 && s.ui.bsOpt.v !== 3) s.ui.bsOpt = Object.assign({}, s.ui.bsOpt, { v: 2, off: (Array.isArray(s.ui.bsOpt.off) ? s.ui.bsOpt.off : []).filter(k => ["chan", "mkt", "type"].indexOf(k) === -1).concat(["chan", "mkt", "type"]) });
+      // Saved before v.332: Weekday, Grade, News trades, EMA, BTC volatility and ADX joined the card as Stays (once).
+      if (s.ui.bsOpt && typeof s.ui.bsOpt === "object" && s.ui.bsOpt.v !== 3) { const nw = ["dow", "grade", "news", "ema", "vol", "adx"]; s.ui.bsOpt = Object.assign({}, s.ui.bsOpt, { v: 3, off: (Array.isArray(s.ui.bsOpt.off) ? s.ui.bsOpt.off : []).filter(k => nw.indexOf(k) === -1).concat(nw) }); }
       s.ui.account = cText(s.ui.account || "all", 40);
       if (s.ui.account !== "all" && !s.accounts.some(a => a.id === s.ui.account)) s.ui.account = "all";
       s.ui.month = cText(s.ui.month || "current", 10);
@@ -16225,6 +16227,8 @@
     const BS_FIRM = 60;             // fewer than this in view: the card says the sample is small
     const BS_MIN_SMALL = 8;         // fewest trades a pick needs, however small the view
     const BS_HALF_MIN = 3;          // fewest trades a pick needs in each part (older 60%, newest 40%)
+    const BS_IND_DIMS = ["ema", "vol", "adx"];   // the settings that need daily candles first
+    const BS_IND_WAIT = 120000;     // ms at most to read them before a search
     const BS_BEAM = 5;              // Deep: the mixes kept from one round to the next
     const BS_ROUNDS = 10;           // Deep: rounds at most (it stops sooner once the best 5 stay the same)
     const BS_STARTS = 4;            // Deep: random starting mixes, besides yours and each setting's own best
@@ -16313,8 +16317,9 @@
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
-    function bsView(c, ctx) {
-      const key = JSON.stringify(BS_VIEW_KEYS.map(k => c[k])) + (state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
+    // rules: the rules in force are part of the key (News trades reads each trade's fill).
+    function bsView(c, ctx, rules) {
+      const key = JSON.stringify(BS_VIEW_KEYS.map(k => c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
       if (ctx.views[key]) return ctx.views[key];
       return (ctx.views[key] = bsWith(c, () => inSigScope(() => {
         const v = bsPairs(ctx.raw, ctx.range), lv = {};
@@ -16401,7 +16406,7 @@
     function bsUni(ctx, lvl) {
       lvl = lvl || "";
       if (ctx.U[lvl]) return ctx.U[lvl];
-      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "" });
+      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigDow: "", sigGrade: "" });
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
       const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
@@ -16622,8 +16627,44 @@
         opts: () => [{ label: "Off", patch: { sigOne: false } }, { label: "On", patch: { sigOne: true } }] },
       { id: "btcmv", k: "mvFilter", label: "BTC move", crypto: true, key: c => c.mvFilter, text: c => c.mvFilter ? mvLabel(c.mvFilter) : "All",
         why: (c, ctx) => !bsView(c, ctx).cryptoHere ? "not used: no crypto alerts in this view" : "no BTC 15m prices loaded yet",
-        opts: (c, ctx) => mvCache().c.length && bsView(c, ctx).cryptoHere ? [["", "All"], ["with", "With BTC"], ["against", "Against BTC"], ["flat", "BTC flat"]].map(x => ({ label: x[1], patch: { mvFilter: x[0] } })) : [] }
+        opts: (c, ctx) => mvCache().c.length && bsView(c, ctx).cryptoHere ? [["", "All"], ["with", "With BTC"], ["against", "Against BTC"], ["flat", "BTC flat"]].map(x => ({ label: x[1], patch: { mvFilter: x[0] } })) : [] },
+      // The newer Which alerts rows (lakky, 2026-12-17: "its not showing ema volatilty and other filters in best settigns"):
+      // Weekday, Grade, News trades, EMA, BTC volatility and ADX, each the Signals row itself. Weekday tries all days,
+      // weekdays / weekends, one day, and every day but one (not all 127 sets of days).
+      { id: "dow", k: "sigDow", label: "Weekday", key: c => c.sigDow || "", text: c => c.sigDow ? sigDowLabel(c.sigDow) : "All days",
+        why: () => "no other day keeps other alerts here",
+        opts: () => { const all = SIG_DOW_ORDER, out = [{ label: "All days", patch: { sigDow: "" } }, { label: "Mon – Fri", patch: { sigDow: "mon,tue,wed,thu,fri" } }, { label: "Sat – Sun", patch: { sigDow: "sat,sun" } }];
+          all.forEach(d => out.push({ label: sigDowLabel(d), patch: { sigDow: d } }));
+          all.forEach(d => out.push({ label: "All but " + sigDowLabel(d), patch: { sigDow: all.filter(x => x !== d).join(",") } }));
+          return out; } },
+      { id: "grade", k: "sigGrade", label: "Grade", tl: true, key: c => c.sigGrade || "", text: c => c.sigGrade ? sigGradeLabel(c.sigGrade) : "All grades",
+        why: () => "no other grade keeps other alerts here",
+        opts: () => { const out = [{ label: "All grades", patch: { sigGrade: "" } }];
+          for (let m = 1; m < 7; m++) { const on = SIG_GRADES.filter((g, i) => m & (1 << i)); out.push({ label: sigGradeLabel(on.join(",")), patch: { sigGrade: on.join(",") } }); }
+          return out; } },
+      // News trades hang on each trade's fill (bsLimit applies it per set of rules, like One trade per coin), so which
+      // alerts an option keeps depends on the rules: its options are compared on the view under the rules in force.
+      { id: "news", k: "sigNews", label: "News trades", byRules: true, key: c => c.sigNews || "", text: c => sigNewsLabel(c.sigNews || ""),
+        why: () => "no trade fills near news here",
+        opts: () => [{ label: sigNewsLabel("keep"), patch: { sigNews: "keep" } }].concat(["skip", "only"].reduce((a, m) => a.concat(SIG_NEWS_MINS.map(n => { const k = m === "skip" && n === SIG_NEWS_DEF ? "" : m + ":" + n; return { label: sigNewsLabel(k), patch: { sigNews: k } }; })), [])) },
+      // EMA, BTC volatility and ADX read daily candles (crypto only); bsRun loads them for every coin before it searches.
+      { id: "ema", k: "sigEma", label: "EMA", crypto: true, key: c => c.sigEma || "", text: c => bsEmaTxt(c.sigEma),
+        why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other EMA option keeps other alerts here" : "not used: no crypto alerts in this view",
+        opts: (c, ctx) => { if (!bsView(c, ctx).cryptoHere) return []; const out = [{ label: "Off", patch: { sigEma: "" } }];
+          ["with", "against"].forEach(r => ["coin", "btc"].forEach(src => SIG_EMA_NS.forEach(n => { const k = r + "|" + src + "|" + n; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); })));
+          SIG_EMA_NS.forEach(n => SIG_EMA_PCTS.forEach(p => { const k = "ext|coin|" + n + "|" + p; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); }));
+          SIG_EMA_PCTS.forEach(p => { const k = "ext|btc|50|" + p; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); });
+          return out; } },
+      { id: "vol", k: "sigVol", label: "BTC volatility", crypto: true, key: c => c.sigVol || "", text: c => sigVolParse(c.sigVol) ? "Skip over " + sigVolParse(c.sigVol) + "x" : "Off",
+        why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other BTC volatility option keeps other alerts here" : "not used: no crypto alerts in this view",
+        opts: (c, ctx) => bsView(c, ctx).cryptoHere ? [{ label: "Off", patch: { sigVol: "" } }].concat(SIG_VOL_XS.map(x => ({ label: "Skip over " + x + "x", patch: { sigVol: String(x) } }))) : [] },
+      { id: "adx", k: "sigAdx", label: "ADX", crypto: true, key: c => c.sigAdx || "", text: c => bsAdxTxt(c.sigAdx),
+        why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other ADX option keeps other alerts here" : "not used: no crypto alerts in this view",
+        opts: (c, ctx) => bsView(c, ctx).cryptoHere ? [{ label: "Off", patch: { sigAdx: "" } }].concat(["gt", "lt"].reduce((a, r) => a.concat(SIG_ADX_LVLS.map(v => ({ label: bsAdxTxt(r + "|" + v), patch: { sigAdx: r + "|" + v } }))), [])) : [] }
     ];
+    // EMA / ADX the way the card writes them: "With trend · coin EMA50", "Not stretched · coin EMA50 · max 20% past", "Skip over 30".
+    function bsEmaTxt(k) { const o = sigEmaParse(k); if (!o) return "Off"; const r = SIG_EMA_RULES.find(x => x[0] === o.rule)[1]; return r + " · " + (o.src === "btc" ? "BTC" : "coin") + " EMA" + o.n + (o.rule === "ext" ? " · max " + o.pct + "% past" : ""); }
+    function bsAdxTxt(k) { const o = sigAdxParse(k); return !o ? "Off" : (o.rule === "gt" ? "Skip over " : "Skip under ") + o.lvl; }
     const bsDimsFor = kind => BS_DIMS.filter(d => !(d.fib && kind !== "fib") && !(d.tl && kind !== "trendline"));
     // Options of one setting for settings c, each with its full settings (bsFix: as the tab keeps them) and key.
     // Only what is possible: an option that shows no alerts is dropped, and options that come to the same thing are
@@ -16634,11 +16675,11 @@
       let at = list.findIndex(o => dim.key(o.cfg) === nowKey);
       if (at === -1) { list.unshift({ i: -1, label: dim.text(c), cfg: bsFix(c, ctx) }); at = 0; }
       list.unshift(list.splice(at, 1)[0]);
-      const seen = {}, out = [], base = dim.rule ? null : bsView(c, ctx);
+      const seen = {}, out = [], base = dim.rule ? null : bsView(c, ctx, dim.byRules);
       list.forEach((o, j) => {
         let k = dim.key(o.cfg), label = o.label;
         if (!dim.rule) {
-          const v = bsView(o.cfg, ctx);
+          const v = bsView(o.cfg, ctx, dim.byRules);
           if (j && !v.n) return;
           k = v.fp;
           // A Market or Channel that brings crypto into view also switches your Assets and Coins picks back on: say so.
@@ -16680,14 +16721,16 @@
     // Channel, Market and Type stay as you have them unless you say (lakky, 2026-12-03: "i want it to test on 1d and
     // but do not fix with specific type"): the search moved a CRYPTO 1D view to all crypto channels, or picked one
     // trendline type (SP TL BR). Options saved before that get them once (sanitizeState).
-    const BS_KEEP_DEFAULT = ["chan", "mkt", "type", "cap", "one"];
+    // Weekday, Grade, News trades, EMA, BTC volatility and ADX (v.332) stay too: tap one to let the search try it (EMA,
+    // volatility and ADX read every coin's daily candles first, and six more free filters push Every mix over its limit).
+    const BS_KEEP_DEFAULT = ["chan", "mkt", "type", "cap", "one", "dow", "grade", "news", "ema", "vol", "adx"];
     function bsOpt() {
       const o = state.ui.bsOpt && typeof state.ui.bsOpt === "object" ? state.ui.bsOpt : null, off = o ? (Array.isArray(o.off) ? o.off : []) : BS_KEEP_DEFAULT;
       const offBase = off.filter((k, i, a) => BS_DIMS.some(d => d.id === k) && a.indexOf(k) === i);
       // Compare my picks (lakky, 2026-12-09): the options ticked per setting; a setting with none stays as it is.
       const pick = {}; BS_DIMS.forEach(d => { const a = o && o.pick && typeof o.pick === "object" ? o.pick[d.id] : null; if (Array.isArray(a)) { const u = a.filter((x, i) => typeof x === "string" && a.indexOf(x) === i); if (u.length) pick[d.id] = u; } });
       const cmp = !!(o && o.cmp);
-      return { v: 2, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, fall: o && BS_FALLS.indexOf(o.fall) !== -1 ? o.fall : BS_FALL_DEF, mpos: !!(o && o.mpos), cmp, pick, offBase, off: cmp ? BS_DIMS.filter(d => !pick[d.id]).map(d => d.id) : offBase };
+      return { v: 3, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, fall: o && BS_FALLS.indexOf(o.fall) !== -1 ? o.fall : BS_FALL_DEF, mpos: !!(o && o.mpos), cmp, pick, offBase, off: cmp ? BS_DIMS.filter(d => !pick[d.id]).map(d => d.id) : offBase };
     }
     function bsSetOpt(p) { if (BS.busy) return; const b = bsOpt(); state.ui.bsOpt = Object.assign(b, p); if (!("off" in p)) state.ui.bsOpt.off = b.offBase; delete state.ui.bsOpt.offBase; BS.count = null; save(); renderBestCard(); }
     // Tick / untick one option of one setting (an option is told by its key).
@@ -16703,7 +16746,7 @@
       if (!opt.cmp) return cur;
       const ctx = bsCtx(cur); let c = bsFix(cur, ctx);
       if (!c.sigTgt && !opt.pick.tgt && Object.keys(opt.pick).some(id => ctx.dims.some(d => d.id === id && d.rule))) c = bsFix(bsPick(c, { sigTgt: "1R" }), ctx);
-      BS_RULE_ORDER.concat(BS_SET_ORDER, ["cap", "one"]).forEach(id => {
+      BS_RULE_ORDER.concat(BS_SET_ORDER, ["cap", "one", "news"]).forEach(id => {
         const d = ctx.dims.find(x => x.id === id), p = opt.pick[id];
         if (!d || !p) return;
         const o = bsOptions(d, c, ctx).find(x => p.indexOf(x.key) !== -1 && !(id === "tgt" && !x.cfg.sigTgt));
@@ -16815,7 +16858,8 @@
     // a mix only adds those up, so it takes a moment each. Over the limits nothing is tried: it says why (and the run
     // goes on with Deep).
     const BS_RULE_ORDER = ["tgt", "trail", "stop", "part", "sl", "early", "hold"];     // a rule's options depend on the ones before
-    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "lvl", "type", "btc", "btcmv"];
+    // News trades, Max trades and One trade per coin hang on each trade (bsLimit): Every mix keeps them as they are.
+    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "lvl", "type", "btc", "btcmv", "dow", "grade", "ema", "vol", "adx"];
     function bsEnum(dims, start, ctx, keyOf, cap) {
       const out = [], seen = new Set();
       const go = (i, c) => {
@@ -16915,7 +16959,7 @@
     const BS_ALL_DATES = Object.freeze({ from: "", to: "" });
     function bsCtx(cur0) {
       const kind = sigKind(), ctx = { kind, range: BS_ALL_DATES, raw: matchSignals(kind), dims: bsDimsFor(kind), memo: {}, views: {}, chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
-      ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigCap: 0, sigOne: false }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
+      ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "" }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
         .forEach(pr => { const k = chanKey(pr.signal); cc[k] = 1; ctx.chanMkt[k] = m; ctx.mkts[m] = 1; }));
       ctx.chans = FIBTL_CHANNELS.filter(k => cc[k]).concat(Object.keys(cc).filter(k => FIBTL_CHANNELS.indexOf(k) === -1));
       return ctx;
@@ -17016,11 +17060,25 @@
         const tgtLocked = opt.off.indexOf("tgt") !== -1;
         const ref = cur0.sigTgt || tgtLocked ? cur0 : bsFix(bsPick(cur0, { sigTgt: "1R" }), ctx);
         const inc = dims.filter(d => opt.off.indexOf(d.id) === -1 && !(d.rule && !ref.sigTgt));
+        // EMA, BTC volatility and ADX read daily candles the tab loads only for the row in use: every crypto coin's and
+        // BTC's are read first (at most BS_IND_WAIT ms; then those three stay as they are and the card says why).
+        // Each setting on its own is tried even when it stays, so they are read whenever crypto alerts are in view.
+        const indDims = inc.filter(d => BS_IND_DIMS.indexOf(d.id) !== -1), indNote = [];
+        if (dims.some(d => BS_IND_DIMS.indexOf(d.id) !== -1) && bsView(cur0, ctx).cryptoHere) {
+          const cp = raw.filter(pr => !isNseSig(pr.signal));
+          if (cp.length) {
+            BS.prog.step = "Reading daily candles for EMA, BTC volatility and ADX";
+            renderBestCard();
+            sigEmaLoad(cp, { src: "coin" }); sigEmaLoad(cp, { src: "btc" });
+            for (let t = 0; sigEmaBusy.size && !BS.stop && t < BS_IND_WAIT; t += 250) await new Promise(res => setTimeout(res, 250));
+            if (sigEmaBusy.size) { indDims.forEach(d => inc.splice(inc.indexOf(d), 1)); indNote.push((indDims.length ? indDims.map(d => d.label).join(", ") + " stayed as they are, and their" : "The EMA, BTC volatility and ADX") + " rows below are partly read: daily candles still loading (" + sigEmaBusy.size + " coins to go). Run it again in a minute."); }
+          }
+        }
         // The alerts in view now: they set the older 60% / newest 40% date cut and the fewest trades an option needs
         // (it was every alert of the kind: on NSE 1D the "older 60%" was mostly crypto dates before NSE alerts began).
         const all = bsWith(cur0, () => inSigScope(() => bsPairs(raw, range).pairs));
         const dates = all.map(pr => pr.signal.date).sort();
-        const res = { at: Date.now(), kind, universe: all.length, range, dims: [], notes: [], opt, safe: { lim: BS_SAFE.lim, mpos: BS_SAFE.mpos, f: BS_SAFE.f }, inc: inc.map(d => d.id) };
+        const res = { at: Date.now(), kind, universe: all.length, range, dims: [], notes: indNote, opt, safe: { lim: BS_SAFE.lim, mpos: BS_SAFE.mpos, f: BS_SAFE.f }, inc: inc.map(d => d.id) };
         res.locked = dims.filter(d => inc.indexOf(d) === -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => d.label);
         res.kept = dims.filter(d => opt.off.indexOf(d.id) !== -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => ({ id: d.id, label: d.label, text: d.text(cur0) }));
         res.sig = bsSig();
@@ -24228,6 +24286,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-17.332', pr: 239, title: 'Best settings: EMA, volatility and more', pts: ['Signals > Best settings now lists Weekday, Grade (trendlines), News trades, EMA, BTC volatility and ADX with the other Which alerts rows', 'They start as Stays; tap one to let the search try its options (EMA tries with / against trend on coin or BTC EMA 20-200 and Not stretched 10-30%)', 'Before a search it reads every coin\'s and BTC\'s daily candles once, so EMA / volatility / ADX results are complete'] },
       { v: '2026-12-16.331', pr: 237, title: 'Cleaner filter rows', pts: ['Signals and Analysis filters: every option is its own button of one height, the boxed groups that wrapped unevenly are gone, and drop-downs match the buttons', 'Row names line up with the first line of buttons; the dot on a changed row sits left of the name, so names no longer shift', 'BTC day puts trend type and 4h / Day on their own lines; on phones the name sits above its buttons', 'News trades moved to the right panel, under Grade'] },
       { v: '2026-12-16.330', pr: 236, title: 'News trades: 2027 dates', pts: ['Signals News trades row: FOMC and PPI release days for 2027 added (the lists stopped at Dec 2026 / Jan 2027), same as the live bot.'] },
       { v: '2026-12-16.329', pr: 238, title: 'Auto trade backtest skips news like the bot', pts: ['Signals > Auto trade: the bot\'s No new trade near news setting (yours is 30 min) now skips the same alerts in the backtest; it used to count trades the bot never placed', 'Skipped by the limits on each setup now counts trade caps and news too', 'A saved slot with News trades Only is Backtest only: the bot has no such rule'] },
