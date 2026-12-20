@@ -9528,15 +9528,6 @@ async function bestSettingsRun() {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
-  // TEMP-DBG (PR 243): where the page is, every 20 s; when it does not answer, the stack it is stuck in.
-  const cdp = await ctx.newCDPSession(page); await cdp.send('Debugger.enable');
-  cdp.on('Debugger.paused', ev => { console.log('DBG stack ' + ev.callFrames.slice(0, 25).map(f => (f.functionName || '?') + ':' + f.location.lineNumber).join(' < ')); cdp.send('Debugger.resume').catch(() => {}); });
-  let dbgWait = 0;
-  const dbgT = setInterval(() => {
-    if (dbgWait && Date.now() - dbgWait > 15000) { cdp.send('Debugger.pause').catch(e => console.log('DBG pause err ' + e.message)); return; }
-    dbgWait = Date.now();
-    page.evaluate(() => JSON.stringify({ s: BS.prog && BS.prog.step, e: BS.prog && BS.prog.evals, busy: BS.busy, sec: state.ui.sigSec })).then(x => { dbgWait = 0; console.log('DBG best ' + new Date().toISOString() + ' ' + x); }).catch(e => { dbgWait = 0; console.log('DBG err ' + e.message.slice(0, 80)); });
-  }, 20000);
   try {
     await page.clock.install({ time: new Date(fx.now * 1000) });
     await page.clock.resume();
@@ -10223,7 +10214,6 @@ async function bestSettingsRun() {
       check(!nse.err && nse.why === 'nse' && /crypto alerts only/.test(nse.txt), 'Indian view: bull / bear / sideways is crypto only: ' + JSON.stringify(nse));
     }
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
-  clearInterval(dbgT);
   await ctx.close();
   const label = 'Signals best settings: every setting tried, best combination, out-of-sample check, numbers = the tab';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
