@@ -7856,6 +7856,8 @@ async function proLapRun() {
       const rows = (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b);
       return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
     }
+    if (u.startsWith('https://api.india.delta.exchange/v2/tickers')) return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ success: true, result: [{ symbol: 'DOGEUSD', mark_price: '0.052', close: 0.05 }, { symbol: 'ZECUSD', mark_price: '600', close: 600 }, { symbol: 'PEPEUSD', mark_price: '0.00001', close: 0.00001 }, { symbol: 'C-BTC-90000-201226', mark_price: '5' }] }) });
     return r.abort();
   });
   const page = await ctx.newPage();
@@ -8036,6 +8038,73 @@ async function proLapRun() {
       return { cut: impCutoff('2023'), back: IMP_BACK.indexOf('2023') !== -1, dates: plan.incoming.filter(r => /^tl\|BTCUSD\|1d\|0\|/.test(r.key)).map(r => r.date) };
     });
     check(h23.cut === '2023-04-01' && h23.back && h23.dates.join() === '2023-05-02', 'Apr 2023 history: ' + JSON.stringify(h23));
+    // v.342 (lakky: "organize the backtest report, breakdown, overview ... tables which are long more than 10 rows add an
+    // option to full it and minimize it ... in open positions add current status of trades with the time of updated pnl").
+    const grp = await page.evaluate(async () => {
+      const out = {};
+      for (const k of ['overview', 'report', 'edge']) {
+        setSigSec(k); await new Promise(r => setTimeout(r, 250));
+        const h = document.getElementById('pl_' + k);
+        out[k] = { jump: [...h.querySelectorAll('.pl-jump [data-jump]')].map(b => b.dataset.jump), found: [...h.querySelectorAll('.pl-jump [data-jump]')].every(b => !!document.getElementById(b.dataset.jump)), grp: h.querySelectorAll('.pl-grp').length };
+      }
+      // Report: charts sit under Charts and graphs, Break down by under Where it wins and loses.
+      setSigSec('report'); await new Promise(r => setTimeout(r, 250));
+      const after = (a, b) => !!(document.getElementById(a).compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const sec = t => [...document.querySelectorAll('#pl_report .pl-sec h3')].find(h => h.textContent.trim() === t);
+      out.order = after('rpgCharts', sec('Equity curve')) && after('rpgWhere', document.getElementById('plBdT')) && after('rpgCharts', document.getElementById('rpgWhere'));
+      return out;
+    });
+    check(grp.overview.jump.join() === 'ovgNow,ovgRes,ovgMoney,ovgBig,ovgLatest' || grp.overview.jump.join() === 'ovgNow,ovgRes,ovgMoney,ovgLatest', 'Overview groups ' + JSON.stringify(grp.overview));
+    check(grp.report.jump.join() === 'rpgNum,rpgCharts,rpgWhere,rpgCal' && grp.report.found && grp.report.grp === 4 && grp.order, 'Backtest report groups ' + JSON.stringify(grp.report) + ' order ' + grp.order);
+    check(grp.edge.jump.join() === 'edgTrade,edgWhen,edgWhere,edgExits' && grp.edge.found, 'Breakdowns groups ' + JSON.stringify(grp.edge));
+    // Long tables: 10 rows, Show all opens every row and is kept after a redraw, Show less folds it back; short tables get no bar.
+    const tf = await page.evaluate(async () => {
+      const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+      const host = document.getElementById('pl_report');
+      const box = document.createElement('div'); box.className = 'pl-sec'; box.id = 'tfProbe';
+      box.innerHTML = '<h3>Probe</h3><div class="pl-box"><table class="pl-t" id="tfLong"><tbody>' + Array.from({ length: 15 }, (_, i) => '<tr><td>r' + i + '</td></tr>').join('') + '</tbody></table></div><div class="pl-box"><table class="pl-t" id="tfShort"><tbody>' + Array.from({ length: 10 }, (_, i) => '<tr><td>s' + i + '</td></tr>').join('') + '</tbody></table></div>';
+      host.appendChild(box); await wait();
+      const t = document.getElementById('tfLong'), vis = () => [...t.tBodies[0].rows].filter(r => r.offsetParent !== null).length, bar = t.parentElement.nextElementSibling;
+      const o = { bar: !!bar && bar.classList.contains('tf-bar'), txt: bar && bar.innerText, vis0: vis(), short: !!document.getElementById('tfShort').parentElement.nextElementSibling };
+      bar.querySelector('button').click(); o.vis1 = vis(); o.txt1 = bar.innerText; o.kept = (state.ui.tfOpen || []).indexOf('#tfLong') !== -1;
+      box.remove(); host.appendChild(box.cloneNode(true)); // a redraw: a new table, same id
+      document.getElementById('tfProbe').querySelectorAll('.tf-bar').forEach(b => b.remove()); await wait();
+      const t2 = document.getElementById('tfLong'); o.vis2 = [...t2.tBodies[0].rows].filter(r => r.offsetParent !== null).length;
+      t2.parentElement.nextElementSibling.querySelector('button').click(); o.vis3 = [...t2.tBodies[0].rows].filter(r => r.offsetParent !== null).length;
+      document.getElementById('tfProbe').remove();
+      // A real one: the report's own pager table (Break down by) is left alone.
+      setSigBtDim('symbol'); await wait();
+      const bd = document.getElementById('plBdT'); o.bdBar = !!bd && !!bd.parentElement.nextElementSibling && bd.parentElement.nextElementSibling.classList.contains('tf-bar');
+      return o;
+    });
+    check(tf.bar && tf.vis0 === 10 && /Showing 10 of 15/.test(tf.txt) && /Show all 15/.test(tf.txt) && !tf.short, 'long table folds to 10 rows: ' + JSON.stringify(tf));
+    check(tf.vis1 === 15 && /Show less/.test(tf.txt1) && tf.kept && tf.vis2 === 15 && tf.vis3 === 10, 'Show all / Show less, kept after a redraw: ' + JSON.stringify(tf));
+    check(!tf.bdBar, 'Break down by keeps its own pager, no second bar');
+    // Open positions: Price now, status and P&L with the time it was read (Delta tickers, mocked here).
+    const pos = await page.evaluate(async () => {
+      const keep = state.ui.botLive;
+      state.ui.botLive = cleanBotLive({ active: [
+        { pair: 'B-DOGE_USDT', side: 'long', status: 'open', qty: 968, entry: 0.05, lev: 10, risk: 2, stopPct: 4, stopR: 0.25, bestR: 1.1 },
+        { pair: 'B-ZEC_USDT', side: 'short', status: 'open', qty: 0.023, entry: 634.31, lev: 5, risk: 2, stopPct: 13.79 },
+        { pair: 'B-1000PEPE_USDT', side: 'long', status: 'pending', qty: 1, entry: 0.0098, risk: 2, stopPct: 3 },
+        { pair: 'B-XAU_USDT', side: 'long', status: 'open', qty: 1, entry: 2000, risk: 2, stopPct: 1 }], read: Date.now() });
+      botPx = { at: 0, map: null, busy: false, tried: 0 };
+      switchTab('dashboard'); await botPxKick(true); await new Promise(r => setTimeout(r, 50));
+      const c = document.getElementById('dashBotOpen'), row = k => { const r = c.querySelector('[data-botpos="' + k + '"]'); return r ? [...r.cells].map(x => x.innerText.replace(/\s+/g, ' ').trim()) : null; };
+      const o = { head: [...c.querySelectorAll('thead th')].map(x => x.innerText.trim()), doge: row('DOGE'), zec: row('ZEC'), pepe: row('1000PEPE'), xau: row('XAU'), h: c.querySelector('.pro-h').innerText, note: c.querySelector('p').innerText,
+        px: botPxOf('B-1000PEPE_USDT'), opt: botPxOf('C-BTC-90000-201226') };
+      state.ui.botLive = keep; switchTab('signals');
+      return o;
+    });
+    const R = s => (s || '').replace(/\s+/g, ' ');
+    check(pos.head.join('|').toUpperCase() === 'COIN|SIDE|STATUS|ENTRY|PRICE NOW|QTY|STOP|RISK|P&L', 'Open positions columns ' + JSON.stringify(pos.head));
+    // DOGE long 0.05 -> 0.052 = +4% at a 4% stop = +1R; stop moved to +0.25R, best +1.1R.
+    check(pos.doge && /In profit/.test(pos.doge[2]) && /stop locked at \+0\.25R/.test(pos.doge[2]) && /best \+1\.10R/.test(pos.doge[2]) && /0\.052/.test(pos.doge[4]) && /\(\+1\.00R\)/.test(pos.doge[8]) && /at \d\d:\d\d/.test(pos.doge[8]), 'DOGE in profit +1R with the time: ' + JSON.stringify(pos.doge));
+    // ZEC short 634.31 -> 600 = +5.41% / 13.79% = +0.39R.
+    check(pos.zec && /In profit/.test(pos.zec[2]) && /\(\+0\.39R\)/.test(pos.zec[8]), 'ZEC short +0.39R: ' + JSON.stringify(pos.zec));
+    check(pos.pepe && /Order placed · 2\.04% to entry/.test(R(pos.pepe[2])) && Math.abs(pos.px - 0.01) < 1e-9 && pos.opt === null, '1000PEPE from Delta PEPE x1000, order waiting: ' + JSON.stringify(pos.pepe) + ' ' + pos.px);
+    check(pos.xau && pos.xau[4] === '—' && pos.xau[8] === '—' && pos.xau[2] === 'Open', 'no Delta price: dashes: ' + JSON.stringify(pos.xau));
+    check(/P&L/.test(pos.h) && /at \d\d:\d\d/.test(pos.h) && /Delta's live price, read \d\d:\d\d/.test(pos.note), 'header P&L total and note: ' + JSON.stringify([pos.h, pos.note]));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }

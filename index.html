@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.341">
+  <meta name="app-version" content="2026-12-20.342">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -912,6 +912,14 @@
     .pl-dot.won::before{background:var(--pos)}.pl-dot.lost::before{background:var(--neg)}.pl-dot.open::before,.pl-dot.wait::before{background:var(--ink)}
     .pl-pager{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin-top:.5rem}
     .pl-pager .pl-a{font-size:12px}
+    /* Report groups' jump row (v.342) and long tables folded to 10 rows with Show all / Show less (v.342). */
+    .pl-jump{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem 1rem;font-size:12.5px;color:var(--dim);margin:.6rem 0 .2rem}
+    .pl-jump>span{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+    .pl-grp{scroll-margin-top:4.5rem}
+    table.tf-fold:not(.tf-open)>tbody>tr:nth-child(n+11){display:none}
+    .tf-bar{display:flex;justify-content:space-between;align-items:center;gap:.6rem;font-size:12px;color:var(--dim,#94a3b8);margin:.35rem 0 .2rem}
+    .tf-btn{font-size:12px;color:var(--txt,#e2e8f0);background:none;border:1px solid var(--line2,#334155);border-radius:5px;padding:.2rem .7rem;cursor:pointer;white-space:nowrap}
+    .tf-btn:hover{border-color:var(--txt,#e2e8f0)}
     /* Controls */
     .pl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.7rem 1rem;margin-bottom:.9rem}
     .pl-seg{display:inline-flex;border:1px solid var(--line2);border-radius:5px;overflow:hidden}
@@ -20428,20 +20436,88 @@
     // trades, the latest trades with Auto / Manual, and the live bot's open positions (from its state file).
     const proTag = side => '<span class="pro-tag ' + (side === 'short' ? 'short' : 'long') + '">' + (side === 'short' ? 'SHORT' : 'LONG') + '</span>';
     const proCoin = p => String(p || '').replace(/^DELTA:/, '').replace(/^B-/, '').replace(/_?USDT?$/, '');
+    // Live prices for the bot's open trades (lakky, 2026-12-20: "in open positions add current status of trades with the
+    // time of updated pnl"): Delta's public tickers, one read for every coin, at most once a minute while open trades show.
+    const BOT_PX_MS = 60e3;
+    let botPx = { at: 0, map: null, busy: false, tried: 0 };
+    function botPxParse(j) {
+      const xs = j && Array.isArray(j.result) ? j.result : null;
+      if (!xs) return null;
+      const m = {};
+      xs.forEach(t => {
+        if (!t || typeof t.symbol !== "string" || !/USDT?$/.test(t.symbol)) return;
+        const v = Number(t.mark_price) > 0 ? Number(t.mark_price) : Number(t.close);
+        if (isFinite(v) && v > 0) m[t.symbol.replace(/USDT?$/, "")] = v;
+      });
+      return Object.keys(m).length ? m : null;
+    }
+    // The live price of a bot pair ("B-DOGE_USDT", "DELTA:DOGEUSD"), or null when Delta has none.
+    function botPxOf(pair) {
+      const m = botPx.map, c = proCoin(pair).toUpperCase();
+      if (!m) return null;
+      if (m[c]) return m[c];
+      if (/^1000/.test(c) && m[c.slice(4)]) return m[c.slice(4)] * 1000; // CoinDCX 1000PEPE, Delta PEPE
+      return m["1000" + c] ? m["1000" + c] / 1000 : null;
+    }
+    async function botPxKick(force) {
+      const l = state && state.ui.botLive, act = l && Array.isArray(l.active) ? l.active : [];
+      if (!act.length || botPx.busy || (!force && document.hidden)) return;
+      if (Date.now() - Math.max(botPx.at, botPx.tried) < BOT_PX_MS) return;
+      botPx.busy = true; botPx.tried = Date.now();
+      try {
+        const r = await fetch(DELTA_BASE + "/v2/tickers?contract_types=perpetual_futures");
+        const m = r.ok ? botPxParse(await r.json().catch(() => null)) : null;
+        if (m) { botPx.map = m; botPx.at = Date.now(); }
+      } catch (e) { /* offline: the last prices stay, with their time */ }
+      finally { botPx.busy = false; }
+      botOpenRedraw();
+    }
+    // Redraws only the Open positions cards (Dashboard and Auto trade), not the whole page.
+    function botOpenRedraw() {
+      [['dashBotOpen', 'dash'], ['botDeskOpen', 'bot']].forEach(([id, k]) => {
+        const el = document.getElementById(id); if (!el) return;
+        const tmp = document.createElement('div'); tmp.innerHTML = proBotOpenHtml(k, el.dataset.link ? decodeURIComponent(el.dataset.link) : '');
+        if (tmp.firstElementChild) el.replaceWith(tmp.firstElementChild);
+      });
+    }
+    // Where one open trade stands at price px: R now (before fees), money, and a status in words.
+    function botPosNow(o, px) {
+      if (o.status !== 'open') {
+        const away = px > 0 && o.entry > 0 ? Math.abs(px - o.entry) / o.entry * 100 : null;
+        return { r: null, pnl: null, status: 'Order placed' + (away != null ? ' · ' + away.toFixed(2) + '% to entry' : ''), tone: '' };
+      }
+      if (!(px > 0) || !(o.entry > 0) || !(o.stopPct > 0)) return { r: null, pnl: null, status: 'Open', tone: '' };
+      const sign = o.side === 'short' ? -1 : 1, r = sign * (px - o.entry) / o.entry * 100 / o.stopPct, pnl = o.risk ? r * o.risk : null;
+      const stop = o.stopR != null ? (o.stopR >= 0 ? 'stop locked at ' : 'stop at ') + (o.stopR > 0 ? '+' : '') + o.stopR.toFixed(2) + 'R' : '';
+      const sl = o.stopR != null ? o.stopR : -1;
+      const word = r - sl <= 0.25 ? 'Near stop' : r >= 0.05 ? 'In profit' : r <= -0.05 ? 'In loss' : 'At entry';
+      return { r, pnl, status: word + (stop ? ' · ' + stop : '') + (o.bestR > 0 ? ' · best +' + o.bestR.toFixed(2) + 'R' : ''), tone: word === 'In profit' ? 'pos' : word === 'Near stop' || word === 'In loss' ? 'neg' : '' };
+    }
     function proBotOpenHtml(title, link) {
       const l = state.ui.botLive, act = l && Array.isArray(l.active) ? l.active : [];
       const open = act.filter(o => o.status === 'open'), pend = act.filter(o => o.status !== 'open');
       if (!act.length) return '';
-      const row = o => '<tr><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="pro-x">' + (o.status === 'open' ? 'Open' : 'Order placed') + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? botMoney(o.risk, 2) : '—') + '</td></tr>';
-      return '<div class="pro-card" id="' + (title === 'dash' ? 'dashBotOpen' : 'botDeskOpen') + '"><div class="pro-h"><h3>Open positions</h3><span class="pro-dim">' + open.length + ' open' + (pend.length ? ' · ' + pend.length + ' order' + (pend.length === 1 ? '' : 's') + ' waiting' : '') + (link ? ' · ' + link : '') + '</span></div>'
-        + '<div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Coin</th><th>Side</th><th class="pro-x">Status</th><th class="num">Entry</th><th class="num pro-x">Qty</th><th class="num">Stop</th><th class="num">Risk</th></tr></thead><tbody>'
-        + open.concat(pend).map(row).join('') + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + new Date(l.read).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '.</p></div>';
+      if (!botPx.busy && Date.now() - Math.max(botPx.at, botPx.tried) >= BOT_PX_MS) setTimeout(() => botPxKick(), 0);
+      const hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      const pxAt = botPx.at ? hm(botPx.at) : '', stale = botPx.at && Date.now() - botPx.at > 5 * BOT_PX_MS;
+      let tot = 0, totN = 0;
+      const row = o => {
+        const px = botPxOf(o.pair), now = botPosNow(o, px), tc = now.tone === 'pos' ? 'text-emerald-400' : now.tone === 'neg' ? 'text-rose-400' : '';
+        if (now.pnl != null) { tot += now.pnl; totN++; }
+        const pl = now.pnl != null ? '<b class="' + (now.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + botSMoney(now.pnl) + '</b> <span class="pro-dim">(' + (now.r >= 0 ? '+' : '−') + Math.abs(now.r).toFixed(2) + 'R)</span><div class="pro-dim text-[10px]" data-pxat>' + (stale ? 'price from ' : 'at ') + pxAt + '</div>' : '<span class="pro-dim">—</span>';
+        return '<tr data-botpos="' + esc(proCoin(o.pair)) + '"><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="' + tc + '" data-botstatus>' + esc(now.status) + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num">' + (px ? sigPx(px) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? botMoney(o.risk, 2) : '—') + '</td><td class="num" data-botpnl>' + pl + '</td></tr>';
+      };
+      const body = open.concat(pend).map(row).join('');
+      const head = open.length + ' open' + (pend.length ? ' · ' + pend.length + ' order' + (pend.length === 1 ? '' : 's') + ' waiting' : '') + (totN ? ' · P&amp;L <b class="' + (tot >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + botSMoney(tot) + '</b> at ' + pxAt : '');
+      return '<div class="pro-card" id="' + (title === 'dash' ? 'dashBotOpen' : 'botDeskOpen') + '" data-link="' + encodeURIComponent(link || '') + '"><div class="pro-h"><h3>Open positions</h3><span class="pro-dim">' + head + (link ? ' · ' + link : '') + '</span></div>'
+        + '<div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Coin</th><th>Side</th><th>Status</th><th class="num">Entry</th><th class="num">Price now</th><th class="num pro-x">Qty</th><th class="num">Stop</th><th class="num">Risk</th><th class="num">P&amp;L</th></tr></thead><tbody>'
+        + body + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + hm(l.read) + ')' : '') + '. Price now = Delta\'s live price' + (pxAt ? ', read ' + pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? ' (could not be read)' : ' (reading…)') + ', updated every minute; P&amp;L before fees, from the bot\'s entry, stop and risk.</p></div>';
     }
     function renderDashDesk(all, cur) {
       const host = document.getElementById('dashDesk');
       if (!host) return;
       const alert = botAlertBannerHtml();
-      if (!all.length) { host.innerHTML = alert; return; }
+      if (!all.length) { host.innerHTML = alert + proBotOpenHtml('dash', ''); return; } // the bot's open trades show before any trade is logged
       // Daily P&L: the 7 latest days with trades.
       const byDay = new Map();
       all.forEach(t => { const d = dayOf(t); if (!d) return; const x = byDay.get(d) || { pnl: 0, n: 0 }; x.pnl += t.pnl || 0; x.n++; byDay.set(d, x); });
@@ -22060,8 +22136,57 @@
       botSetKick();
       botRunKick();
       botHistKick();
+      botPxKick();
     }
     setInterval(autoTick, 60e3);
+    // Long tables (lakky, 2026-12-20: "all those tables which are long more than 10 rows add an option to full it and
+    // minimize it"): any table with more than 10 rows shows its first 10 and a Show all / Show less button under it.
+    // Whether a table is open is kept on this device by its id, else its heading, so a redraw keeps it.
+    // Tables with their own pager (Alert log, Break down by) or data-nofold are left alone.
+    const TF_ROWS = 10;
+    function tfOpenSet() { const v = state && state.ui && Array.isArray(state.ui.tfOpen) ? state.ui.tfOpen : []; return v; }
+    function tfKeyOf(t) {
+      if (t.id) return '#' + t.id;
+      const box = t.closest('.pl-sec,.pro-card,details,section,.card,[data-sigsec],[id]');
+      const h = box && box.querySelector('h3,h2,summary,h4');
+      const all = box ? [...box.querySelectorAll('table')] : [];
+      return (box && box.id ? box.id + ':' : '') + (h ? h.textContent.trim().slice(0, 60) : 'table') + ':' + Math.max(0, all.indexOf(t));
+    }
+    function tfAnchor(t) { const p = t.parentElement; return p && p.children.length === 1 && /(^|\s)(pl-box|overflow-x-auto|overflow-auto)(\s|$)/.test(p.className) ? p : t; }
+    function tfLabel(t, bar) {
+      const n = t.tBodies[0] ? t.tBodies[0].rows.length : 0, open = t.classList.contains('tf-open');
+      bar.firstChild.textContent = open ? 'All ' + n + ' rows' : 'Showing ' + TF_ROWS + ' of ' + n + ' rows';
+      bar.lastChild.textContent = open ? 'Show less ▴' : 'Show all ' + n + ' ▾';
+      bar.lastChild.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function tfToggle(btn) {
+      const bar = btn.parentElement, t = bar && bar._tfTable; if (!t) return;
+      const open = !t.classList.contains('tf-open'), k = tfKeyOf(t), v = tfOpenSet().filter(x => x !== k);
+      if (open) v.push(k);
+      t.classList.toggle('tf-open', open);
+      if (state && state.ui) { state.ui.tfOpen = v.slice(-200); save(); }
+      tfLabel(t, bar);
+      if (!open) { const a = tfAnchor(t); if (a.getBoundingClientRect().top < 0) a.scrollIntoView({ block: 'start' }); }
+    }
+    function foldLongTables(root) {
+      (root || document).querySelectorAll('table').forEach(t => {
+        const body = t.tBodies[0], n = body ? body.rows.length : 0;
+        if (t._tfBar) { if (n > TF_ROWS) tfLabel(t, t._tfBar); t._tfBar.hidden = n <= TF_ROWS; t.classList.toggle('tf-fold', n > TF_ROWS); return; }
+        if (n <= TF_ROWS || t.closest('[data-nofold]')) return;
+        const a = tfAnchor(t), next = a.nextElementSibling;
+        if (next && next.classList.contains('pl-pager')) return; // its own Show all / pages
+        const bar = document.createElement('div');
+        bar.className = 'tf-bar'; bar.innerHTML = '<span></span><button type="button" class="tf-btn" onclick="tfToggle(this)"></button>';
+        bar._tfTable = t; t._tfBar = bar;
+        t.classList.add('tf-fold');
+        if (tfOpenSet().indexOf(tfKeyOf(t)) !== -1) t.classList.add('tf-open');
+        a.after(bar);
+        tfLabel(t, bar);
+      });
+    }
+    let tfQueued = false;
+    new MutationObserver(() => { if (tfQueued) return; tfQueued = true; requestAnimationFrame(() => { tfQueued = false; foldLongTables(document); }); })
+      .observe(document.body, { childList: true, subtree: true });
     document.addEventListener("visibilitychange", autoTick);
     // Under the Signals title: how current this device's alerts are.
     // The newest alert's time, worked out again only when the alerts change (it read every alert on each draw).
@@ -23605,8 +23730,8 @@
     function botLiveOf(j) {
       if (!j || typeof j !== "object") return null;
       const orders = j.orders && typeof j.orders === "object" ? Object.values(j.orders).filter(o => o && typeof o === "object") : [];
-      const active = orders.filter(o => o.status === "pending" || o.status === "open").map(o => ({ pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status,
-        qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.leverage), risk: botNum(o.risk), stopPct: botNum(o.stop_pct) })).slice(0, 200);
+      const active = orders.filter(o => o.status === "pending" || o.status === "open").map(o => botActiveOf({ pair: o.pair, side: o.side, status: o.status, qty: o.qty, entry: o.entry, lev: o.leverage, risk: o.risk, stopPct: o.stop_pct,
+        sl: o.sl, stopR: o.stop_r, bestR: o.best_r, fill: o.fill_ts })).slice(0, 200);
       const stops = orders.filter(o => botNum(o.stop_pct) && botNum(o.placed_ts)).sort((a, b) => a.placed_ts - b.placed_ts).slice(-30).map(o => +Number(o.stop_pct).toFixed(3));
       const k = j.kill && typeof j.kill === "object" ? j.kill : null, st = j.settings && typeof j.settings === "object" ? j.settings : null;
       return { config: j.config && typeof j.config === "object" ? cleanBotSet(j.config) : null,
@@ -23640,12 +23765,19 @@
         return { t, sym: cText(String(o.symbol || o.pair || "").replace(/^DELTA:/, "").replace(/^B-/, "").replace(/_?USDT?$/, ""), 20), what, status: st, why: cText(String(why).replace(/^CoinDCX \/[^:]*: /, ""), 120), traded: fill || st === "open" || st === "closed" && fill };
       }).filter(x => x.t > 0).sort((a, b) => b.t - a.t).slice(0, 10);
     }
+    // One open trade or waiting order of the bot, checked. stopR = the R its stop was moved to (null = first stop),
+    // bestR = the best R it reached, fill = when it filled (s): for the Open positions status (v.342).
+    function botActiveOf(o) {
+      const r = v => { const x = botMoneyOf(v); return x == null ? null : +x.toFixed(4); };
+      return { pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status === "open" ? "open" : "pending",
+        qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.lev), risk: botNum(o.risk), stopPct: botNum(o.stopPct),
+        sl: botNum(o.sl), stopR: r(o.stopR), bestR: r(o.bestR), fill: botNum(o.fill) };
+    }
     function cleanBotLive(l) {
       if (!l || typeof l !== "object") return null;
       const c = botLiveOf({ config: l.config, settings: l.settings, kill: l.kill, realized: l.realized });
       c.custom = botLiveCustom(l.custom);
-      c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(o => ({ pair: cText(o.pair || "", 40), side: o.side === "short" ? "short" : "long", status: o.status === "open" ? "open" : "pending",
-        qty: botNum(o.qty), entry: botNum(o.entry), lev: botNum(o.lev), risk: botNum(o.risk), stopPct: botNum(o.stopPct) })) : [];
+      c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(botActiveOf) : [];
       c.stops = Array.isArray(l.stops) ? l.stops.filter(x => botNum(x)).slice(-30) : [];
       c.seen = Array.isArray(l.seen) ? l.seen.filter(x => x && typeof x === "object" && Number(x.t) > 0).slice(0, 10).map(x => ({ t: Number(x.t), sym: cText(x.sym || "", 20), what: cText(x.what || "", 40), status: cText(x.status || "", 12), why: cText(x.why || "", 120), traded: x.traded === true })) : [];
       c.read = Number(l.read) > 0 ? Number(l.read) : 0;
@@ -24811,6 +24943,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.342', pr: 248, title: 'Tidier reports, foldable long tables, live P&L on open positions', pts: ['Overview, Backtest report and Breakdowns are split into groups (Numbers, Charts and graphs, Where it wins and loses, Calendar and coins …) with a Jump to row at the top', 'Any table with more than 10 rows shows its first 10, with Show all / Show less under it (remembered per table)', 'Open positions: Price now, a status (In profit / In loss / Near stop, stop locked, best R) and P&L with the time it was updated, refreshed every minute'] },
       { v: '2026-12-20.341', pr: 247, title: 'Big wins: how much a few trades carry', pts: ['Overview and Backtest report show how many of the best trades make the whole net R, what the top 5% made, and what the rest does without them', 'New Big wins row: leave out wins over 2R, 2.5R, 3R … 5R to test the result without its big runners (what-if only; Best settings and the bot ignore it)'] },
       { v: '2026-12-20.340', pr: 246, title: 'Best settings: Win rate', pts: ['Best means has Win rate: the mix that wins the most trades, read in a bad-luck case so a few lucky trades cannot win it', 'Compare every way shows each way\'s win rate next to its trades, and runs a Win rate row'] },
       { v: '2026-12-20.339', pr: 245, title: 'Best settings: clearer tables', pts: ['What the search may change is its own full-width table, like Every number, with the settings the best mix changes marked', 'Fair test & luck check is full width, so no column is cut off', 'On a laptop or iPad, long words in tables wrap instead of hiding columns behind a sideways scroll'] },
@@ -25159,6 +25292,11 @@
       return '<details class="pl-sec pl-fold" data-plfold="' + key + '"' + (o ? ' open' : '') + ' ontoggle="plFoldSet(this)"><summary class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</summary><div class="pl-fb">' + body + '</div></details>';
     }
     function plFoldSet(el) { const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : (state.ui.plFold = {}); f[el.dataset.plfold] = el.open; save(); }
+    // Report groups (lakky, 2026-12-20: "organize the backtest report, breakdown, overview, charts and graphs"): a group
+    // header with an id, and a jump row at the top of the page that scrolls to each group.
+    const plGrp = (id, title, note) => '<div class="pl-sh pl-sub pl-grp" id="' + id + '"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>';
+    const plJump = gs => '<nav class="pl-jump" aria-label="Jump to"><span>Jump to</span>' + gs.map(g => '<button type="button" class="pl-a" data-jump="' + g[0] + '" onclick="plJumpTo(\'' + g[0] + '\')">' + g[1] + '</button>').join('') + '</nav>';
+    function plJumpTo(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     function plSec(title, note, body, cls) { return '<section class="pl-sec' + (cls ? ' ' + cls : '') + '"><div class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>' + body + '</section>'; }
     // cols: [label, num?]; rows: arrays of cell html (or { cells, cls }).
     function plTbl(cols, rows, o) {
@@ -25428,7 +25566,12 @@
       const low = '<div class="pl-g pl-g2">' + plSec('Latest alerts', plLink('alerts', 'All alerts'), latest) + plSec('What stands out', '', stand) + '</div>';
       const bw = bigWinsOf(sigBigG(pairs));
       const big = bw ? '<div id="plOvBig">' + plSec('Big wins', plLink('report', 'Full table'), '<div class="pl-g pl-g21">' + plBigKpi(bw) + plBigCallout(bw) + '</div>') + '</div>' : '';
-      host.innerHTML = top + byPer + cards + big + mid + low;
+      const G = [['ovgNow', 'Now'], ['ovgRes', 'Results'], ['ovgMoney', 'Money and next steps']].concat(big ? [['ovgBig', 'Big wins']] : []).concat([['ovgLatest', 'Latest']]);
+      host.innerHTML = plJump(G) + plGrp('ovgNow', 'Now', 'equity and today') + top
+        + plGrp('ovgRes', 'Results', 'by period, where it comes from, by market') + byPer + mid
+        + plGrp('ovgMoney', 'Money and next steps', 'demo account, next month, best settings') + cards
+        + (big ? plGrp('ovgBig', 'Big wins', 'how much a few trades carry') + big : '')
+        + plGrp('ovgLatest', 'Latest', 'newest alerts and what stands out') + low;
       curveBind('plOvEq');
     }
     // The graded alerts from before the Big wins filter (the same view when it is off).
@@ -25566,9 +25709,15 @@
       let sure = '', cmp = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
       try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
-      host.innerHTML = plSec('Backtest report', head, kpi) + mrun + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
-        + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + plBigWins(sigBigG(pairs))
-        + plFold('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2) + cutT + bd + mw + tt
+      // Four groups, in the order a check goes: the numbers, the charts, where it wins and loses, then by calendar and coins.
+      const G = [['rpgNum', 'Numbers'], ['rpgCharts', 'Charts and graphs'], ['rpgWhere', 'Where it wins and loses'], ['rpgCal', 'Calendar and coins']];
+      host.innerHTML = plSec('Backtest report', head, kpi) + plJump(G)
+        + plGrp('rpgNum', 'Numbers', 'totals, spread and how sure') + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
+        + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '')
+        + plGrp('rpgCharts', 'Charts and graphs', 'equity, spread, months, big wins') + charts + mrun + plBigWins(sigBigG(pairs))
+        + plGrp('rpgWhere', 'Where it wins and loses', 'groups, what to cut, how trades ended') + bd + cutT
+        + plFold('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2)
+        + plGrp('rpgCal', 'Calendar and coins', 'months × weekdays, BTC trend, top coins') + mw + tt
         + (cmp ? plFold('rpCmp', 'Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
     }
@@ -25767,18 +25916,22 @@
       const t = (title, rows, col) => plSec(title, '', plTbl(PL_GCOLS(col || title.replace(/^By /, '')), plGrpRows(rows)));
       const coins = plGroups(graded, plCoin), allC = state.ui.plAllCoins === true;
       const wd = g => { const x = btDate(g.date); if (!x) return null; const d = x.getDay(); return d >= 1 && d <= 3 ? 'Mon – Wed' : d >= 4 && d <= 5 ? 'Thu – Fri' : 'Sat – Sun'; };
-      const blocks = [
-        t('By type', plGroups(graded, g => plSetup(g)), 'Type'), t('By timeframe', plGroups(graded, g => plTf(g) || '—'), 'Timeframe'),
-        t('By side', plGroups(graded, g => g.side === 'short' ? 'Short' : 'Long', ['Long', 'Short']), 'Side'), t('By BTC day', plGroups(graded, plBtc, ['Bullish', 'Bearish', 'Sideways']), 'BTC day'),
-        t('By hour (IST)', plGroups(graded, plHour, PL_HOURS), 'Hour (IST)'), t('By weekday', plGroups(graded, wd, ['Mon – Wed', 'Thu – Fri', 'Sat – Sun']), 'Weekday'),
-        t('By outcome', plGroups(graded, (g, o) => o.label || g.outcome || 'Not stated'), 'Outcome'), t('By stop distance', plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded'])), 'Stop'),
-        t('By channel', plGroups(graded, g => g.channel || 'No channel'), 'Channel'), t('By sector or market', plGroups(graded, g => g.sector || g.market || 'No sector'), 'Sector'),
-        allC ? '' : t('By coin, best', coins.slice(0, 3), 'Coin, best'), allC ? '' : t('By coin, worst', coins.length > 3 ? coins.slice(-Math.min(3, coins.length - 3)).reverse() : [], 'Coin, worst')
-      ];
-      if (graded.some(x => scoreBand(x.pr.signal) !== 'No score')) blocks.push(t('By signal score', plGroups(graded, g => scoreBand(g)), 'Score'));
-      host.innerHTML = '<div class="pl-g pl-g2">' + blocks.filter(Boolean).join('') + '</div>'
+      // Three groups (lakky, 2026-12-20: "organize ... breakdown"): the trade itself, when it came, where it came from.
+      const trade = [t('By type', plGroups(graded, g => plSetup(g)), 'Type'), t('By timeframe', plGroups(graded, g => plTf(g) || '—'), 'Timeframe'),
+        t('By side', plGroups(graded, g => g.side === 'short' ? 'Short' : 'Long', ['Long', 'Short']), 'Side'), t('By outcome', plGroups(graded, (g, o) => o.label || g.outcome || 'Not stated'), 'Outcome'),
+        t('By stop distance', plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded'])), 'Stop')];
+      if (graded.some(x => scoreBand(x.pr.signal) !== 'No score')) trade.push(t('By signal score', plGroups(graded, g => scoreBand(g)), 'Score'));
+      const when = [t('By BTC day', plGroups(graded, plBtc, ['Bullish', 'Bearish', 'Sideways']), 'BTC day'), t('By weekday', plGroups(graded, wd, ['Mon – Wed', 'Thu – Fri', 'Sat – Sun']), 'Weekday'),
+        t('By hour (IST)', plGroups(graded, plHour, PL_HOURS), 'Hour (IST)')];
+      const where = [t('By channel', plGroups(graded, g => g.channel || 'No channel'), 'Channel'), t('By sector or market', plGroups(graded, g => g.sector || g.market || 'No sector'), 'Sector'),
+        allC ? '' : t('By coin, best', coins.slice(0, 3), 'Coin, best'), allC ? '' : t('By coin, worst', coins.length > 3 ? coins.slice(-Math.min(3, coins.length - 3)).reverse() : [], 'Coin, worst')];
+      const grid = xs => '<div class="pl-g pl-g2">' + xs.filter(Boolean).join('') + '</div>';
+      host.innerHTML = plJump([['edgTrade', 'The trade'], ['edgWhen', 'When'], ['edgWhere', 'Where'], ['edgExits', 'Exits and setups']])
+        + plGrp('edgTrade', 'The trade', 'type, timeframe, side, outcome, stop') + grid(trade)
+        + plGrp('edgWhen', 'When', 'BTC day, weekday, hour') + grid(when)
+        + plGrp('edgWhere', 'Where', 'channel, sector, coins') + grid(where)
         + (allC ? plSec('By coin', coins.length + ' coins · best first <button type="button" class="pl-a" onclick="state.ui.plAllCoins=false;save();plEdge(sigView.pairs)">Best and worst 3</button>', plTbl(PL_GCOLS('Coin'), plGrpRows(coins))) : '<div class="pl-pager"><span></span><button type="button" class="pl-a" onclick="state.ui.plAllCoins=true;save();withOutcomeCache(()=>inSigScope(()=>plEdge(sigView.pairs)))">Every coin (' + coins.length + ')</button></div>')
-        + '<div class="pl-sh pl-sub"><h3>Exits and setups compared</h3><div class="pl-note">The same alerts at every exit, and each setup</div></div>';
+        + '<div class="pl-sh pl-sub" id="edgExits"><h3>Exits and setups compared</h3><div class="pl-note">The same alerts at every exit, and each setup</div></div>';
     }
 
     // ---- Alert vs my trade ----
