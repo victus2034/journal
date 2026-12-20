@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.336">
+  <meta name="app-version" content="2026-12-20.337">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1113,6 +1113,67 @@
       body .sig-panel .sig-row{grid-template-columns:minmax(0,1fr)!important;row-gap:0!important;padding:.4rem 0 .3rem!important}
       .sig-panel .sig-lab{white-space:normal!important;line-height:1.3!important;padding-top:0!important;font-size:12px}
       .sig-panel .sig-row.chg .sig-lab:before{top:50%}
+    }
+  </style>
+  <style id="bs-ctl">
+    /* Best settings > Search options as one settings sheet (v.337, lakky: "make it more professional and cleaner"):
+       label column + control column, hairline rows, segmented controls, search kinds as cards. Theme tokens only. */
+    .bs-ctl{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden;font-size:12.5px;color:var(--txt)}
+    .bs-row{display:grid;grid-template-columns:168px minmax(0,1fr);column-gap:20px;padding:12px 16px;border-top:1px solid var(--line)}
+    .bs-row:first-child{border-top:0}
+    .bs-lab{font-weight:600;font-size:12.5px;padding-top:6px;color:var(--txt)}
+    .bs-lab span{display:block;font-weight:400;font-size:11px;color:var(--dim);margin-top:1px}
+    .bs-val{min-width:0}
+    .bs-hint{font-size:11.5px;color:var(--dim);margin-top:6px;line-height:1.45}
+    .bs-ok{color:var(--pos);font-weight:600}.bs-acc{color:var(--acc)!important}.bs-mut{color:var(--dim)}
+    .bs-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+    .bs-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--line2);border-radius:8px;background:var(--inset);max-width:100%}
+    .bs-seg button{height:28px;padding:0 12px;border-radius:6px;font-size:12px;font-weight:500;color:var(--mut);white-space:nowrap;transition:background-color .12s,color .12s}
+    .bs-seg button:hover:not(:disabled):not(.on){color:var(--txt);background:var(--hover)}
+    .bs-seg button.on{background:var(--ink);color:var(--paper);font-weight:600}
+    .bs-seg.sm button{height:22px;padding:0 8px;font-size:11px}
+    .bs-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:640px}
+    .bs-modes button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);transition:border-color .12s,background-color .12s}
+    .bs-modes button:hover:not(:disabled):not(.on){border-color:var(--dim)}
+    .bs-modes button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--hover)}
+    .bs-modes b{font-size:13px;font-weight:600;color:var(--txt);display:flex;align-items:center;gap:6px}
+    .bs-modes i{font-style:normal;font-size:9.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--pos);border:1px solid color-mix(in srgb,var(--pos) 40%,transparent);border-radius:4px;padding:0 4px;line-height:15px}
+    .bs-modes span{font-size:11.5px;color:var(--mut)}
+    .bs-modes em{font-style:normal;font-size:11px;color:var(--dim)}
+    .bs-sel{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+    .bs-sel select{height:32px;padding:0 8px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--txt);font-size:12px}
+    .bs-block{padding:14px 16px;border-top:1px solid var(--line)}
+    .bs-bh{font-weight:600;font-size:12.5px;margin-bottom:8px}
+    .bs-bh span{display:block;font-weight:400;font-size:11px;color:var(--dim);margin-top:1px}
+    .bs-sum{border:1px solid var(--line);border-radius:8px;background:var(--inset);padding:8px 12px;margin-bottom:12px;font-size:12px;line-height:1.6;color:var(--mut)}
+    .bs-sum b{color:var(--txt);font-weight:600}
+    .bs-grp{margin-bottom:12px}
+    .bs-gh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
+    .bs-gh b{font-size:12px;font-weight:600;font-variant-caps:all-small-caps;letter-spacing:.04em;color:var(--mut)}
+    .bs-gh>span{font-size:11px;color:var(--dim)}
+    .bs-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--line);gap:1px}
+    .bs-items>.bs-item:last-child:nth-child(odd){grid-column:1/-1}
+    .bs-item{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;padding:7px 12px;background:var(--surface);transition:background-color .12s}
+    .bs-item:hover:not(:disabled){background:var(--hover)}
+    .bs-item b{font-size:12px;font-weight:600;color:var(--txt);flex-shrink:0}
+    .bs-item span{flex:1;min-width:0;font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bs-item i{font-style:normal;flex-shrink:0;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--dim)}
+    .bs-item.free i{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 50%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+    .bs-pick{margin-bottom:8px}
+    .bs-pl{font-size:11.5px;color:var(--mut);margin-bottom:4px}.bs-pl span{color:var(--dim)}
+    .bs-chips{display:flex;flex-wrap:wrap;gap:4px}
+    .bs-chips button{height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;font-size:11.5px;color:var(--mut);background:var(--surface)}
+    .bs-chips button.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--surface));font-weight:600}
+    .bs-link{font-size:11.5px;color:var(--mut);text-decoration:underline;text-underline-offset:2px}
+    .bs-foot{padding:10px 16px;border-top:1px solid var(--line);background:var(--inset);font-size:11.5px;color:var(--mut);line-height:1.5}
+    .bs-ctl button:disabled{opacity:.5;cursor:not-allowed}
+    @media (max-width:767px){
+      .bs-row{grid-template-columns:minmax(0,1fr);row-gap:6px;padding:10px 12px}
+      .bs-lab{padding-top:0}.bs-lab span{display:inline;margin-left:6px}
+      .bs-block{padding:12px}.bs-foot{padding:10px 12px}
+      .bs-items{grid-template-columns:minmax(0,1fr)}
+      .bs-modes{grid-template-columns:minmax(0,1fr);gap:6px}.bs-modes button{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;padding:8px 10px}.bs-modes b{grid-row:span 2}
+      .bs-sel select{font-size:16px}
     }
   </style>
 </head>
@@ -16839,9 +16900,9 @@
     // ---- what to search, and how (lakky, 2026-12-02: "add an option to make sure it includes those things") ----
     // Kept on this device: the search, what best means, and the settings it must leave as they are.
     const BS_MODES = [
-      { k: "quick", label: "Quick", tip: "One setting at a time · seconds" },
-      { k: "deep", label: "Deep", tip: "Settings changed together · best for most searches · 1-4 min the first time" },
-      { k: "all", label: "Every mix", tip: "Tries every combination · only when few settings may change" }];
+      { k: "quick", label: "Quick", what: "One setting at a time", time: "Seconds", tip: "One setting at a time · seconds" },
+      { k: "deep", label: "Deep", rec: true, what: "Settings changed together", time: "1-4 min the first time", tip: "Settings changed together · best for most searches · 1-4 min the first time" },
+      { k: "all", label: "Every mix", what: "Every combination, exact", time: "Only when few settings may change", tip: "Tries every combination · only when few settings may change" }];
     // Steady (lakky, 2026-12-03: "make it ... effective"): good in both halves of the alerts, not one lucky stretch.
     // Its value is the trades times the weaker half's average R; a half under BS_HALF_MIN trades counts as nothing.
     // On every alert the halves are the older 60% / newest 40%; on the older 60% alone (the fair test) that part is
@@ -17499,54 +17560,55 @@
     // 2026-12-03: "make it ... friendly to understand and use"): short labels, one line of help each, the settings
     // in two groups with All / None, the details under How it works.
     function bsCtlHtml() {
+      // v.337 (lakky, 2026-12-20: "make it more professional and cleaner"): one settings sheet, a label column and a
+      // control column per row (style#bs-ctl), the search kinds as three cards that say what each does and how long.
       const o = bsOpt(), dims = bsDimsFor(sigKind()), dis = BS.busy ? ' disabled' : '';
-      const seg = (on, attr, fn, label, tip) => '<button type="button" ' + attr + ' onclick="' + fn + '" title="' + esc(tip || '') + '" class="px-3 py-1.5 rounded-md text-[12px] font-semibold ' + (on ? PLAY_ON : PLAY_OFF) + '"' + dis + '>' + label + '</button>';
-      const wrap = inner => '<div class="inline-flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border">' + inner + '</div>';
-      const head = t => '<div class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1">' + t + '</div>';
-      const hint = t => '<p class="text-[11px] text-slate-400 mt-1">' + t + '</p>';
-      let h = '<div id="sigBestCtl" class="space-y-3">';
-      h += '<div>' + head('Search') + wrap(BS_MODES.map(m => seg(m.k === o.mode, 'data-bsmode="' + m.k + '"', "bsSetOpt({mode:'" + m.k + "'})", m.label, m.tip)).join('')) + hint(esc(bsModeOf(o.mode).tip)) + '</div>';
-      h += '<div>' + head('Best means') + wrap(BS_RANKS.map(x => seg(x.k === o.rank, 'data-bsrank="' + x.k + '"', "bsSetOpt({rank:'" + x.k + "'})", x.label, x.tip)).join('')) + hint(esc(bsRankOf(o.rank).tip) + (o.rank === 'steady' ? ' <span class="text-emerald-300">(recommended)</span>' : '')) + '</div>';
+      const seg = (on, attr, fn, label, tip) => '<button type="button" ' + attr + ' onclick="' + fn + '" title="' + esc(tip || '') + '"' + (on ? ' class="on"' : '') + dis + '>' + label + '</button>';
+      const wrap = inner => '<div class="bs-seg">' + inner + '</div>';
+      const hint = t => '<p class="bs-hint">' + t + '</p>';
+      const row = (lab, sub, inner, id) => '<div class="bs-row"' + (id ? ' id="' + id + '"' : '') + '><div class="bs-lab">' + lab + (sub ? '<span>' + sub + '</span>' : '') + '</div><div class="bs-val">' + inner + '</div></div>';
+      let h = '<div id="sigBestCtl" class="bs-ctl">';
+      h += row('Search', 'how hard it looks', '<div class="bs-modes">' + BS_MODES.map(m => '<button type="button" data-bsmode="' + m.k + '" onclick="bsSetOpt({mode:\'' + m.k + '\'})" title="' + esc(m.tip) + '"' + (m.k === o.mode ? ' class="on"' : '') + dis + '><b>' + m.label + (m.rec ? ' <i>Recommended</i>' : '') + '</b><span>' + m.what + '</span><em>' + m.time + '</em></button>').join('') + '</div>');
+      h += row('Best means', 'how mixes are ranked', wrap(BS_RANKS.map(x => seg(x.k === o.rank, 'data-bsrank="' + x.k + '"', "bsSetOpt({rank:'" + x.k + "'})", x.label, x.tip)).join('')) + hint(esc(bsRankOf(o.rank).tip) + (o.rank === 'steady' ? ' · <span class="bs-ok">recommended</span>' : '')));
       // Safety (lakky, 2026-12-09): the deepest fall a pick may have, and every month positive.
-      const fNow = fallRisk();
-      h += '<div id="sigBestSafeCtl">' + head('Safety') + '<div class="flex flex-wrap items-center gap-2"><label class="text-[12px] text-slate-300">Max fall <select id="bsFall" onchange="bsSetOpt({fall:+this.value})" class="bg-[#070A11] border border-terminal-border text-[12px] px-2 py-1 rounded-md text-slate-200"' + dis + '>'
+      const fNow = fallRisk(), fTxt = (fNow * 100).toFixed(fNow * 100 % 1 ? 1 : 0);
+      h += row('Safety', 'limits a pick must pass', '<div class="bs-line"><label class="bs-sel" title="' + esc('The worst drop from a peak the pick may have, at your Demo account risk (' + fTxt + '% a trade). A mix deeper than this ranks below every mix inside it.') + '">Max fall <select id="bsFall" onchange="bsSetOpt({fall:+this.value})"' + dis + '>'
         + BS_FALLS.map(v => '<option value="' + v + '"' + (v === o.fall ? ' selected' : '') + '>' + (v ? v + '%' : 'Off') + '</option>').join('') + '</select></label>'
-        + wrap(seg(o.mpos, 'data-bsmpos="' + (o.mpos ? 1 : 0) + '"', "bsSetOpt({mpos:" + (!o.mpos) + "})", 'Positive every month', 'A mix that loses any calendar month ranks below every mix that does not')) + '</div>'
-        + hint('Max fall: the worst drop from a peak the pick may have, at your Demo account risk (' + (fNow * 100).toFixed(fNow * 100 % 1 ? 1 : 0) + '% a trade). A mix deeper than this ranks below every mix inside it. Positive every month: a mix that loses any month ranks below those that win every month. Both only re-rank; if nothing passes, the card says so.') + '</div>';
+        + wrap(seg(o.mpos, 'data-bsmpos="' + (o.mpos ? 1 : 0) + '"', "bsSetOpt({mpos:" + (!o.mpos) + "})", (o.mpos ? '✓ ' : '') + 'Positive every month', 'A mix that loses any calendar month ranks below every mix that does not')) + '</div>'
+        + hint('Max fall is at your Demo risk (' + fTxt + '% a trade). A mix past a limit ranks below every mix that passes; if none passes, the card says so.'), 'sigBestSafeCtl');
       // Compare my picks (lakky, 2026-12-09: "test between 1r and 1.5r, compare wick and body ... and many more"):
       // tick the options of each setting to compare; only those are tried together, every other setting stays.
-      h += '<div id="sigBestCmpCtl">' + head('What to test') + wrap(seg(!o.cmp, 'data-bscmp="0"', "bsSetOpt({cmp:false})", 'Any settings', 'The search chooses freely among the settings set to May change') + seg(o.cmp, 'data-bscmp="1"', "bsSetOpt({cmp:true})", 'Compare my picks', 'Tick the options to compare: only those are tried, every other setting stays'))
-        + hint(o.cmp ? 'Tick two or more options of any setting (Exit 1R and 1.5R, SL Wick and Body, …). Only those mixes are tried and ranked; a setting with no tick stays as you have it.' : 'Or switch to Compare my picks to test only the options you choose.') + '</div>';
+      h += row('What to test', '', wrap(seg(!o.cmp, 'data-bscmp="0"', "bsSetOpt({cmp:false})", 'Any settings', 'The search chooses freely among the settings set to May change') + seg(o.cmp, 'data-bscmp="1"', "bsSetOpt({cmp:true})", 'Compare my picks', 'Tick the options to compare: only those are tried, every other setting stays'))
+        + hint(o.cmp ? 'Tick two or more options of any setting (Exit 1R and 1.5R, SL Wick and Body, …). A setting with no tick stays as you have it.' : 'The search picks freely from the settings that may change.'), 'sigBestCmpCtl');
       if (o.cmp) {
         const list = bsCmpUi(), nPick = Object.keys(o.pick).length;
-        const grp = (rule, title) => { const g = list.filter(x => x.rule === rule); return g.length ? '<div class="mb-2"><div class="text-[11px] text-slate-300 font-semibold mb-1">' + title + '</div>' + g.map(x => '<div class="mb-1.5" data-bspickrow="' + x.id + '"><div class="text-[11px] text-slate-400 mb-0.5">' + esc(x.label) + (o.pick[x.id] ? ' <span class="text-amber-300">· ' + o.pick[x.id].length + ' ticked</span>' : ' <span class="text-slate-500">· stays as now</span>') + '</div><div class="flex flex-wrap gap-1">'
-          + x.opts.map(op => { const on = (o.pick[x.id] || []).indexOf(op.key) !== -1; return '<button type="button" data-d="' + x.id + '" data-k="' + esc(op.key) + '" data-on="' + (on ? 1 : 0) + '" onclick="bsPickToggle(this)" class="px-2 py-1 rounded-md text-[11px] border ' + (on ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 font-semibold' : 'border-terminal-border text-slate-400 hover:text-white') + '"' + dis + '>' + (on ? '✓ ' : '') + esc(op.label) + '</button>'; }).join('') + '</div></div>').join('') + '</div>' : ''; };
-        h += '<div id="sigBestPicks">' + head('Tick the options to compare') + grp(true, 'How each trade is played') + grp(false, 'Which alerts')
-          + '<div class="flex items-center gap-2"><span class="text-[10px] text-slate-500">' + nPick + ' setting' + (nPick === 1 ? '' : 's') + ' with ticks</span>' + (nPick ? '<button type="button" data-bspickclear="1" onclick="bsSetOpt({pick:{}})" class="px-2 py-0.5 rounded border border-terminal-border text-[11px] text-slate-400 hover:text-amber-300"' + dis + '>Clear ticks</button>' : '') + '</div></div>';
+        const grp = (rule, title) => { const g = list.filter(x => x.rule === rule); return g.length ? '<div class="bs-grp"><div class="bs-gh"><b>' + title + '</b></div>' + g.map(x => '<div class="bs-pick" data-bspickrow="' + x.id + '"><div class="bs-pl">' + esc(x.label) + (o.pick[x.id] ? ' <span class="bs-acc">· ' + o.pick[x.id].length + ' ticked</span>' : ' <span>· stays as now</span>') + '</div><div class="bs-chips">'
+          + x.opts.map(op => { const on = (o.pick[x.id] || []).indexOf(op.key) !== -1; return '<button type="button" data-d="' + x.id + '" data-k="' + esc(op.key) + '" data-on="' + (on ? 1 : 0) + '" onclick="bsPickToggle(this)"' + (on ? ' class="on"' : '') + dis + '>' + (on ? '✓ ' : '') + esc(op.label) + '</button>'; }).join('') + '</div></div>').join('') + '</div>' : ''; };
+        h += '<div id="sigBestPicks" class="bs-block"><div class="bs-bh">Tick the options to compare</div>' + grp(true, 'How each trade is played') + grp(false, 'Which alerts')
+          + '<div class="bs-line"><span class="bs-mut">' + nPick + ' setting' + (nPick === 1 ? '' : 's') + ' with ticks</span>' + (nPick ? '<button type="button" class="bs-link" data-bspickclear="1" onclick="bsSetOpt({pick:{}})"' + dis + '>Clear ticks</button>' : '') + '</div></div>';
       }
       // What the search may change (lakky, 2026-12-03: "more simple like what will change and what not"): one row per
       // setting with what you have now and Stays / May change, and the two lists in words above them.
       const cur0 = bsSnap(), cryptoNow = sigMarketMode() !== "nse" && !/^NSE\b/.test(state.ui.sigChan || "");
       const naHere = d => d.crypto && !cryptoNow, keep = d => o.off.indexOf(d.id) !== -1;
       const nowTxt = d => naHere(d) ? 'not used here (no crypto)' : d.text(cur0) || '—';
-      const row = d => { const k = keep(d); return '<button type="button" data-bsinc="' + d.id + '" data-keep="' + (k ? 1 : 0) + '" onclick="bsToggle(\'' + d.id + '\')" title="' + esc(k ? d.label + ' stays as you have it now (' + nowTxt(d) + '). Tap to let the search change it.' : 'The search may change ' + d.label + ' (now ' + nowTxt(d) + '). Tap to keep it as it is.') + '" class="flex items-center gap-2 w-full text-left px-2.5 py-1.5 rounded-md border ' + (k ? 'border-terminal-border bg-black/30' : 'border-amber-500/40 bg-amber-500/10') + '"' + dis + '>'
-        + '<span class="text-[12px] text-slate-200 font-semibold shrink-0">' + esc(d.label) + '</span><span class="text-[11px] text-slate-400 flex-1 min-w-0 truncate">' + esc(nowTxt(d)) + '</span>'
-        + '<span class="text-[11px] font-semibold shrink-0 ' + (k ? 'text-slate-300' : 'text-amber-300') + '">' + (k ? '🔒 Stays' : '↻ May change') + '</span></button>'; };
+      const item = d => { const k = keep(d); return '<button type="button" data-bsinc="' + d.id + '" data-keep="' + (k ? 1 : 0) + '" onclick="bsToggle(\'' + d.id + '\')" title="' + esc(k ? d.label + ' stays as you have it now (' + nowTxt(d) + '). Tap to let the search change it.' : 'The search may change ' + d.label + ' (now ' + nowTxt(d) + '). Tap to keep it as it is.') + '" class="bs-item' + (k ? '' : ' free') + '"' + dis + '>'
+        + '<b>' + esc(d.label) + '</b><span>' + esc(nowTxt(d)) + '</span><i>' + (k ? 'Stays' : 'May change') + '</i></button>'; };
       const group = (g, title) => {
         const list = dims.filter(d => !!d.rule === (g === 'rules')), nOn = list.filter(d => !keep(d)).length;
-        const btn = (on, label) => '<button type="button" data-bsgrp="' + g + '" data-on="' + (on ? 1 : 0) + '" onclick="bsIncGroup(\'' + g + '\',' + (on ? 1 : 0) + ')" class="px-2 py-0.5 rounded border border-terminal-border text-[11px] ' + ((on ? nOn === list.length : !nOn) ? 'text-amber-300' : 'text-slate-400 hover:text-amber-300') + '"' + dis + '>' + label + '</button>';
-        return '<div class="mb-2"><div class="flex flex-wrap items-center gap-2 mb-1"><span class="text-[11px] text-slate-300 font-semibold">' + title + '</span><span class="text-[10px] text-slate-500">' + nOn + ' of ' + list.length + ' may change</span>' + btn(true, 'All may change') + btn(false, 'All stay') + '</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">' + list.map(row).join('') + '</div></div>';
+        const btn = (on, label) => '<button type="button" data-bsgrp="' + g + '" data-on="' + (on ? 1 : 0) + '" onclick="bsIncGroup(\'' + g + '\',' + (on ? 1 : 0) + ')"' + ((on ? nOn === list.length : !nOn) ? ' class="on"' : '') + dis + '>' + label + '</button>';
+        return '<div class="bs-grp"><div class="bs-gh"><b>' + title + '</b><span>' + nOn + ' of ' + list.length + ' may change</span><div class="bs-seg sm">' + btn(true, 'All may change') + btn(false, 'All stay') + '</div></div><div class="bs-items">' + list.map(item).join('') + '</div></div>';
       };
       const kept = dims.filter(d => keep(d) && !naHere(d)), free = dims.filter(d => !keep(d) && !naHere(d));
-      const sumLine = '<div id="sigBestKeepSum" class="rounded-md border border-terminal-border bg-black/30 px-2.5 py-2 mb-2 text-[12px] leading-relaxed">'
-        + '<div><span class="text-slate-300 font-semibold">🔒 Stays as now:</span> ' + (kept.length ? kept.map(d => '<span class="whitespace-nowrap"><span class="text-slate-500">' + esc(d.label) + '</span> <span class="text-slate-200">' + esc(nowTxt(d)) + '</span></span>').join(' · ') : '<span class="text-slate-400">nothing, every setting may change</span>') + '</div>'
-        + '<div><span class="text-amber-300 font-semibold">↻ May change:</span> ' + (free.length ? '<span class="text-slate-300">' + esc(free.map(d => d.label).join(', ')) + '</span>' : '<span class="text-slate-400">nothing, so there is nothing to search</span>') + '</div></div>';
-      if (!o.cmp) h += '<div>' + head('What the search may change') + sumLine + group('rules', 'How each trade is played') + group('filters', 'Which alerts') + '<p class="text-[10px] text-slate-500">Tap a setting to switch it. Stays = the search never changes it (e.g. Channel stays on your timeframe) · May change = it tries every option.</p></div>';
+      const sumLine = '<div id="sigBestKeepSum" class="bs-sum">'
+        + '<div><b>Stays as now:</b> ' + (kept.length ? kept.map(d => '<span class="whitespace-nowrap"><span class="bs-mut">' + esc(d.label) + '</span> ' + esc(nowTxt(d)) + '</span>').join(' · ') : '<span class="bs-mut">nothing, every setting may change</span>') + '</div>'
+        + '<div><b class="bs-acc">May change:</b> ' + (free.length ? esc(free.map(d => d.label).join(', ')) : '<span class="bs-mut">nothing, so there is nothing to search</span>') + '</div></div>';
+      if (!o.cmp) h += '<div class="bs-block"><div class="bs-bh">What the search may change <span>Tap a setting to switch it · Stays = never changed · May change = every option is tried</span></div>' + sumLine + group('rules', 'How each trade is played') + group('filters', 'Which alerts') + '</div>';
       // The count is worked out after the card is drawn (it lists every way to play a trade, up to the cap), so a
       // redraw while settings change never waits for it; a cached count is shown at once.
       if (!BS.busy) {
         const c = BS.count && BS.count.key === bsSig() + "|" + JSON.stringify(o) ? BS.count : null;
-        h += '<p id="sigBestCount" class="text-[11px] text-slate-400 leading-relaxed">' + (c ? bsCountTxt(c, o) : 'Counting the mixes…') + '</p>';
+        h += '<p id="sigBestCount" class="bs-foot">' + (c ? bsCountTxt(c, o) : 'Counting the mixes…') + '</p>';
         if (!c) bsCountLater();
       }
       return h + '</div>';
@@ -17555,7 +17617,8 @@
     function bsOptLine() {
       const o = bsOpt(), dims = bsDimsFor(sigKind()), n = dims.filter(d => o.off.indexOf(d.id) === -1).length, kept = dims.filter(d => o.off.indexOf(d.id) !== -1).map(d => d.label);
       if (o.cmp) return 'Compare my picks · ' + Object.keys(o.pick).length + ' setting(s) ticked · ' + bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '');
-      return bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + ' · ' + n + ' of ' + dims.length + ' may change' + (kept.length ? ' · stays: ' + kept.join(', ') : '');
+      // v.337: the stays list is in the panel and the answer, so the title stays one short line.
+      return bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + ' · ' + n + ' of ' + dims.length + ' may change' + (kept.length ? '' : ' · nothing stays');
     }
     // Only a tap is kept: the toggle the browser fires for a block drawn open changes nothing (its default stays).
     function bsFoldToggle(el, lazy) { const id = el.dataset.fold, was = !!BS.fold[id]; if (BS.fold[id] == null && el.open === (el.dataset.o === '1')) return; BS.fold[id] = el.open; if (lazy && el.open && !was) renderBestCard(); }
@@ -24477,6 +24540,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.337', pr: 244, title: 'Best settings: cleaner Search options', pts: ['Search options is one neat sheet: a label and its control on each row, short one-line help', 'Quick, Deep and Every mix are cards that say what each does and how long it takes', 'The folded title is one short line; the settings list has clear Stays / May change tags'] },
       { v: '2026-12-20.336', pr: 243, title: 'Best settings tries the Losing phase', pts: ['Best settings > What the search may change has a Losing phase row (Fib / Trendline): Off, every mix of the types, every start and length, and EMA / volatility / ADX in or out of the phase', 'The Losing phase card\'s Normal now leaves tiny stops out when the stats do, so it matches the tab\'s Total R', 'Backtest only: the live bot is not changed'] },
       { v: '2026-12-20.335', pr: 242, title: 'Losing phase: EMA / volatility / ADX only in the phase', pts: ['Signals > Losing phase row has a new Filters line: EMA, BTC volatility, ADX', 'Pick one and it works only in a losing phase (off the rest of the time); leave it unpicked and it works every time as before', 'The Losing phase card, suggestions and Best settings follow it'] },
       { v: '2026-12-20.334', pr: 241, title: 'Best settings search much faster', pts: ['Signals > Best settings: the same search, same answer, in a fraction of the time (a CRYPTO 1D trendline Deep search with BTC day, BTC move, News, EMA, volatility and ADX free: 294 s before, 14 s now)', 'Each setting\'s option list is no longer worked out from scratch for every mix: the alerts per filter and each trade\'s result are kept for the whole search', 'A price read that fails (a coin the exchange does not answer for) is tried twice per search, not again for every mix'] },
