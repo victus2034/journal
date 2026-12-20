@@ -12749,7 +12749,7 @@
       bar.className = 'flex flex-wrap items-center gap-2 text-[11px] font-mono';
       bar.title = "Leave out every win bigger than the R you pick, to see how much the result leans on a few big runners. Backtest what-if only: Best settings, Compare and the bot ignore it.";
       const d = document.createElement('div'); d.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border';
-      [[0, 'Keep all']].concat(SIG_BIG_RS.map(v => [v, 'Over ' + v + 'R'])).forEach(([v, t]) => {
+      [[0, 'Keep all']].concat(SIG_BIG_RS.map(v => [v, '> ' + v + 'R'])).forEach(([v, t]) => {
         const b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-big', String(v));
         b.className = 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (v === x ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
         b.innerText = t; b.onclick = () => setSigBig(v);
@@ -12757,12 +12757,13 @@
       });
       bar.innerHTML = '';
       bar.appendChild(d);
-      const n = document.createElement('span'); n.id = 'sigBigNote'; n.className = 'text-slate-500 font-sans';
+      // The note shows only while on, so the row stays one chip line by default.
       if (x) {
+        const n = document.createElement('span'); n.id = 'sigBigNote'; n.className = 'text-slate-500 font-sans';
         const big = sigGraded(pairs).filter(g => g.o.r > x);
         n.innerText = big.length ? big.length + ' win' + (big.length === 1 ? '' : 's') + ' over ' + x + 'R left out (' + plRR(sum(big.map(g => g.o.r))) + ') · what-if only' : 'no win over ' + x + 'R here';
-      } else n.innerText = 'leave out the biggest wins to see what the rest made';
-      bar.appendChild(n);
+        bar.appendChild(n);
+      }
     }
     function renderSigCapBar() {
       const bar = document.getElementById('sigCapBar');

@@ -8773,7 +8773,7 @@ async function sigLightRun(seed) {
     let cp = await page.evaluate(() => { window.__sigAllRows = false; state.ui.sigAllRows = false; renderSignalsTable(); const vis = id => Array.from(document.querySelectorAll('#' + id + ' .sig-row')).filter(r => r.offsetHeight).map(r => r.dataset.k || 'period');
       const o = { which: vis('sigWhichPanel'), rules: vis('sigRulesPanel'), btn: document.querySelector('#sigRulesPanel .sig-more').innerText }; toggleSigRows();
       o.allRules = vis('sigRulesPanel').length; o.btnAll = document.querySelector('#sigRulesPanel .sig-more').innerText; toggleSigRows(); window.__sigAllRows = true; state.ui.sigAllRows = false; renderSignalsTable(); return o; });
-    check(cp.which.join() === 'period' && cp.rules.join() === 'tgt' && /^All filters \(7 more\)$/.test(cp.btn) && cp.allRules === 8 && /fewer/.test(cp.btnAll), 'compact filters: ' + JSON.stringify(cp));
+    check(cp.which.join() === 'period' && cp.rules.join() === 'tgt' && /^All filters \(8 more\)$/.test(cp.btn) && cp.allRules === 9 && /fewer/.test(cp.btnAll), 'compact filters: ' + JSON.stringify(cp));
     const before = await strip();
     let v = await page.evaluate(() => ({
       rows: Array.from(document.querySelectorAll('#sigRulesPanel .sig-row')).filter(r => r.offsetHeight).map(r => r.offsetHeight),
