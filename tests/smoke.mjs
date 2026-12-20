@@ -9676,6 +9676,13 @@ async function bestSettingsRun() {
           for (const h of ['tr', 'te', 't1', 't2']) if (!f[h] || !e[h] || f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + J(f[h]) + ' vs exact ' + J(e[h]));
         }
         out.parity = n;
+        // v.334 (lakky, 2026-12-20: "it takes soo much time"): the search's memo (the first part of the filter chain per
+        // Level / SL / Market / Coins set, each filter's answer per alert, outcomes per set of rules) gives the very same
+        // alerts as the chain worked out afresh, and new daily candles drop it.
+        const ids = (c, memo) => bsWith(c, () => inSigScope(() => { const v = bsPairs(fresh.raw, fresh.range, null, false, memo); return v.pairs.map(pr => bsId(pr.signal)).join('|') + '#' + v.cryptoHere + v.assetMode + J(v.blocked); }));
+        out.memoN = 0;
+        for (const c of cfgs.concat(cfgs.slice(0, 40).map(c => Object.assign({}, c, { sigOne: true, sigNews: 'skip:15', sigCap: 2, sigCapWin: '4h' })))) { out.memoN++; if (ids(c, fresh) !== ids(c, null)) out.bad.push('memo chain differs: ' + J(c).slice(0, 120)); }
+        { const m0 = fresh.P; sigEmaPut('ZZZ|', [], 0); sigEmaData.delete('ZZZ|'); bsPairs(fresh.raw, fresh.range, null, false, fresh); out.memoDrop = fresh.P !== m0; }
         sigEmaData.clear(); emaWas.forEach((v, k) => sigEmaData.set(k, v)); sigEmaMemo.clear();   // the made-up candles go: the card's results were read without them
         return out;
       });
@@ -9687,6 +9694,16 @@ async function bestSettingsRun() {
       check(deep.closeRows >= 1 && deep.closeDom === deep.closeRows && deep.closeUse === deep.closeWant && (deep.closeHead ? /close mix(es)? (is|are) within 0\.02R a trade of it/.test(deep.closeAns) : !deep.closeAns) && deep.closeFn === 'true,false,true,false,true,false',
         'close mixes fold under their row, each with Use, and the answer says how many: ' + JSON.stringify([deep.closeRows, deep.closeDom, deep.closeUse, deep.closeWant, deep.closeHead, deep.closeAns, deep.closeFn]));
       check(deep.newOpts.dow >= 5 && deep.newOpts.news >= 3 && deep.newOpts.ema >= 10 && deep.newOpts.vol >= 2 && deep.newOpts.adx >= 3, 'Weekday, News trades, EMA, BTC volatility and ADX offer options that change the alerts: ' + JSON.stringify(deep.newOpts));
+      check(deep.memoN >= 200 && deep.memoDrop, 'search memo checked on ' + deep.memoN + ' mixes, dropped by new candles: ' + deep.memoDrop);
+      // A read that fails is asked at most BS_READ_TRIES times in one search (it was 3 times for every mix).
+      const rd = await page.evaluate(async () => {
+        const was = tgtOne, g = BS.ctx.raw[0].signal, gen0 = bsReadGen; let calls = 0;
+        tgtOne = async () => { calls++; throw new Error('down'); };
+        BS.fails = {};
+        try { for (let i = 0; i < 5; i++) await bsRead([{ t: 'walk', g: Object.assign({}, g, { id: 'zz-fail', key: 'zz-fail-key' }), hold: 'tp' }]); } finally { tgtOne = was; }
+        return { calls, tries: BS_READ_TRIES, gen: bsReadGen - gen0 };
+      });
+      check(rd.calls === rd.tries && rd.gen === 0, 'a failed price read is asked ' + rd.tries + ' times in a search, no more, and changes no memo: ' + JSON.stringify(rd));
       check(deep.parity >= 200 && !deep.bad.length, 'top list in order, one row per mix, fast way = exact way (' + deep.parity + ' mixes): ' + JSON.stringify(deep.bad.slice(0, 5)));
       // 2) bsPairs = the tab's own filter chain, on every option of every setting.
       const chain = await page.evaluate(async () => {
