@@ -9912,6 +9912,18 @@ async function bestSettingsRun() {
           state.ui.bsOpt = { mode: 'quick', rank: 'sure', off }; await bsRun();
           const su = st => st.n > 1 && st.sd != null ? st.tot - 1.645 * st.sd * Math.sqrt(st.n) : -Infinity;
           out.sure = { got: su(BS.res.combo.st), top: BS.res.top.map(t => su(t.st)) }; }
+        // v.340 Win rate (the 95% low end, Wilson) by hand on every mix: Every mix's answer is the best of them (its wins
+        // are counted in bsLean), the top list goes by it, and 9 wins in 10 rank below 700 in 1,000.
+        { const wl = st => { if (!st.n) return -Infinity; const n = st.n, p = st.wins / n, z = 1.645, z2 = z * z; return (p + z2 / (2 * n) - z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n) * 100; };
+          let bw = -Infinity;
+          for (const rc of rules) for (const sc of sets) {
+            const c = Object.assign(JSON.parse(J(rc)), JSON.parse(J(BS_KEYS.filter(k => !BS_RULE_KEYS.includes(k)).reduce((o, k) => (o[k] = sc[k], o), {}))));
+            const f = bsFast(c, ctx); if (!f) continue;
+            if (f.st.n >= a.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN && !f.need.length) bw = Math.max(bw, wl(f.st));
+          }
+          state.ui.bsOpt = { mode: 'all', rank: 'win', off }; await bsRun();
+          const R = BS_RANKS_BASE.find(x => x.k === 'win');
+          out.win = { mode: BS.res.mode, byHand: bw, got: wl(BS.res.combo.st), top: BS.res.top.map(t => wl(t.st)), small: [R.v({ n: 10, wins: 9 }), R.v({ n: 1000, wins: 700 })], label: R.label }; }
         // v.336 Every mix with the Losing phase: only Exit at and the Losing phase may change; its answer = the best by hand.
         { const offL = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt' && id !== 'lp');
           state.ui.bsOpt = { mode: 'all', rank: 'tot', off: offL }; await bsRun(); const L = BS.res;
@@ -9935,6 +9947,7 @@ async function bestSettingsRun() {
         return out;
       });
       check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
+      check(modes.win && modes.win.mode === 'all' && modes.win.label === 'Win rate' && isFinite(modes.win.got) && Math.abs(modes.win.got - modes.win.byHand) < 1e-6 && modes.win.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9) && modes.win.small[0] < modes.win.small[1], 'Win rate: Every mix = the best by hand, the top list in its order, a few lucky trades rank low: ' + JSON.stringify(modes.win));
       check(modes.sure && isFinite(modes.sure.got) && modes.sure.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Sure R: the top list in its order: ' + JSON.stringify(modes.sure));
       check(modes.keep0 === 'chan=ChannelAll channelsStays | mkt=MarketAllStays | cap=Max tradesOffStays | one=One trade per coinOffStays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
         && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
@@ -10278,11 +10291,13 @@ async function bestSettingsRun() {
       // Compare every way: one run per Best means and per search kind (a pair run once), the card back on your options,
       // each row = a run of its own with those options, Use puts a row's mix on the tab.
       const all = await page.evaluate(async () => {
-        // Only Exit at free: 8 Best means and 4 search kinds stay quick.
+        // Only Exit at free: 9 Best means and 4 search kinds stay quick.
         const off = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt');
         state.ui.bsOpt = { mode: 'quick', rank: 'steady', off }; renderSignalsTable();
         await bsRunAll();
         const rows = BS.all.rows, out = { n: rows.length, keys: rows.map(x => x.grp + ':' + x.k).join(), back: [BS.res.opt.mode, BS.res.opt.rank, state.ui.bsOpt.mode, state.ui.bsOpt.rank].join(), dom: document.querySelectorAll('#sigBestAllT tr[data-bsall]').length, phases: (p => !!p && (p.rows.length > 0 || !!p.why))(BS.res.phases) };
+        out.head = Array.from(document.querySelectorAll('#sigBestAllT thead th')).map(t => t.textContent.trim()).join('|');
+        out.winBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[4]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? x.st.win.toFixed(1) + '%' : '—') && Math.abs(x.st.win - x.st.wins / x.st.n * 100) < 1e-9 ? null : x.k + ':' + (c && c.textContent); }).filter(Boolean);
         const pf = rows.find(x => x.k === 'pf');
         state.ui.bsOpt = { mode: 'quick', rank: 'pf', off }; await bsRun(); out.pf = [pf.st.n, pf.st.tot, BS.res.combo.st.n, BS.res.combo.st.tot];
         const q = rows.findIndex(x => x.cfg && x.diff.length);
@@ -10290,7 +10305,7 @@ async function bestSettingsRun() {
         delete state.ui.bsOpt; BS.all = null; save();
         return out;
       });
-      check(all.n === 12 && /^rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]), 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
+      check(all.n === 13 && /^rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
       // Indian alerts only: no kind of day (BTC says nothing about them).
       const nse = await page.evaluate(async () => {
         Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'trendline', sigMarket: 'nse', sigChan: '', sigCoins: '', sigAsset: '', mktFilter: '', mvFilter: '', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); sigFixCoins = true; renderSignalsTable();
