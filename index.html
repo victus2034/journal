@@ -16383,10 +16383,13 @@
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
     // rules: the rules in force are part of the key (News trades reads each trade's fill).
     function bsView(c, ctx, rules) {
-      const key = JSON.stringify(BS_VIEW_KEYS.map(k => c[k])) + (rules || bsLpOn(c, ctx) ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
+      // The Losing phase is left out (v.336): it hangs on each trade's result, so it is taken per set of rules when a mix
+      // is scored (bsLpCut); here only the indicators it keeps for itself count. With it in, every option of every filter
+      // under a mix with a phase on ran the whole chain and the phase again (the search took minutes more).
+      const key = JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
       if (ctx.views[key]) return ctx.views[key];
       return (ctx.views[key] = bsWith(c, () => inSigScope(() => {
-        const v = bsPairs(ctx.raw, ctx.range, null, false, ctx), lv = {};
+        const v = bsPairs(ctx.raw, ctx.range, null, false, ctx, true), lv = {};
         v.pairs.forEach(pr => { const g = fibGeom(pr.signal); if (g && g.entryLevel) lv[g.entryLevel] = 1; });
         const ids = v.pairs.map(pr => pr.signal.id + (pr.signal.lvlWhatIf ? "@" + pr.signal.lvlWhatIf : "")).sort();
         return { n: ids.length, fp: ids.length + ":" + bsHash(ids.join("|")), cryptoHere: v.cryptoHere, assetMode: v.assetMode, blocked: v.blocked, levels: FIB_LEVEL_KEYS.filter(k => lv[k]) };
@@ -16580,7 +16583,7 @@
       if (!bsLpOn(c, ctx)) return null;
       const k = JSON.stringify([c.sigLp[ctx.kind], c.sigEma, c.sigVol, c.sigAdx, c.sigMarket, c.sigChan]), mm = ctx.LP || (ctx.LP = new Map());
       if (mm.has(k)) return mm.get(k);
-      const ch = bsLpOf(c, ctx.kind).ind.length ? bsView(bsPick(c, { sigLp: null }), ctx).cryptoHere : false;
+      const ch = bsLpOf(c, ctx.kind).ind.length ? bsView(c, ctx).cryptoHere : false;
       const lp = bsWith(c, () => sigLpFull(ctx.kind, ch)), out = lpActive(lp) ? lp : null;
       mm.set(k, out);
       return out;
@@ -16623,7 +16626,7 @@
       const types = bsLpTypes(ctx);
       for (let m = (1 << types.length) - 1; m >= 0; m--) out.push(put({ on: true, keep: types.filter((k, i) => m & (1 << i)) }));
       if (!bsLpOn(c, ctx)) return out;
-      const ind = bsView(bsPick(c, { sigLp: null }), ctx).cryptoHere ? LP_IND.map(x => x[0]).filter(k => bsLpIndOn(c, { ind: [k] }).length) : [];
+      const ind = bsView(c, ctx).cryptoHere ? LP_IND.map(x => x[0]).filter(k => bsLpIndOn(c, { ind: [k] }).length) : [];
       if (ind.length && lp.keep != null) out.push(put({ keep: null }));
       for (let n = 3; n <= 9; n++) out.push(put({ by: "trades", n }));
       for (let n = 2; n <= 9; n++) out.push(put({ by: "days", n }));

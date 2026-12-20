@@ -9089,14 +9089,15 @@ async function weekdayRun() {
       // v.335 (lakky: "ema to work only in lossing phase only and in adx to work evertime"): volatility only in a losing phase, ADX always.
       { const k0 = state.ui.sigKind; state.ui.sigKind = 'trendline'; delete state.ui.sigLp;
         const adxAll = n('sigAdx', 'gt|30'), both = n('sigVol', '1.1');
-        // v.336: with the phase off, the card's Normal is the tab's own Total R with every filter in (EMA too), tiny stops
-        // left out of both when the stats leave them out.
-        { const sec0 = state.ui.sigSec, ema0 = state.ui.sigEma; state.ui.sigSec = 'lp';
+        // v.336: with the phase off, the card's Normal is the tab's own Total R with every filter in (volatility and ADX
+        // here), tiny stops left out of both when the stats leave them out.
+        { const sec0 = state.ui.sigSec; state.ui.sigSec = 'lp';
           for (const tiny of [false, true]) {
-            state.ui.sigSkipTiny = tiny; state.ui.sigEma = 'ext|coin|50|20'; renderSignalsTable();
+            state.ui.sigSkipTiny = tiny; renderSignalsTable();
             const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0), b = (lpMemo.sig.a || {}).base || {};
-            if (b.trades !== g.length || !(Math.abs(b.tot - tot) < 1e-9)) bad.push('Normal ' + b.trades + ' / ' + b.tot + ' vs the tab ' + g.length + ' / ' + tot + (tiny ? ' (tiny left out)' : '')); }
-          state.ui.sigSkipTiny = false; state.ui.sigEma = ema0; state.ui.sigSec = sec0; renderSignalsTable(); }
+            if (!g.length) bad.push('no graded alerts with both filters on');
+            else if (b.trades !== g.length || !(Math.abs(b.tot - tot) < 1e-9)) bad.push('Normal ' + b.trades + ' / ' + b.tot + ' vs the tab ' + g.length + ' / ' + tot + (tiny ? ' (tiny left out)' : '')); }
+          state.ui.sigSkipTiny = false; state.ui.sigSec = sec0; renderSignalsTable(); }
         sigLpSet('on'); eq(sigView.pairs.length, both, 'phase on, nothing picked: both filters every time');
         if (!document.querySelector('#sigLpInd [data-siglpind="vol"]') || !document.querySelector('#sigLpInd [data-siglpind="adx"]')) bad.push('Filters chips in the Losing phase row');
         sigLpSet('ind', 'vol');
