@@ -8773,7 +8773,7 @@ async function sigLightRun(seed) {
     let cp = await page.evaluate(() => { window.__sigAllRows = false; state.ui.sigAllRows = false; renderSignalsTable(); const vis = id => Array.from(document.querySelectorAll('#' + id + ' .sig-row')).filter(r => r.offsetHeight).map(r => r.dataset.k || 'period');
       const o = { which: vis('sigWhichPanel'), rules: vis('sigRulesPanel'), btn: document.querySelector('#sigRulesPanel .sig-more').innerText }; toggleSigRows();
       o.allRules = vis('sigRulesPanel').length; o.btnAll = document.querySelector('#sigRulesPanel .sig-more').innerText; toggleSigRows(); window.__sigAllRows = true; state.ui.sigAllRows = false; renderSignalsTable(); return o; });
-    check(cp.which.join() === 'period' && cp.rules.join() === 'tgt' && /^All filters \(7 more\)$/.test(cp.btn) && cp.allRules === 8 && /fewer/.test(cp.btnAll), 'compact filters: ' + JSON.stringify(cp));
+    check(cp.which.join() === 'period' && cp.rules.join() === 'tgt' && /^All filters \(8 more\)$/.test(cp.btn) && cp.allRules === 9 && /fewer/.test(cp.btnAll), 'compact filters: ' + JSON.stringify(cp));
     const before = await strip();
     let v = await page.evaluate(() => ({
       rows: Array.from(document.querySelectorAll('#sigRulesPanel .sig-row')).filter(r => r.offsetHeight).map(r => r.offsetHeight),
@@ -8976,6 +8976,41 @@ async function weekdayRun() {
       return bad;
     });
     check(!r.length, 'weekday filter: ' + r.join(' | '));
+    // v.341 Big wins: the report / overview block (by hand) and the filter row.
+    const bw = await page.evaluate(() => {
+      const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
+      const G = rs => rs.map((r, i) => ({ o: { r }, pr: { signal: { date: '2026-11-' + String(10 + i).padStart(2, '0') } } }));
+      const b = bigWinsOf(G([5, 3, 1, 1, -1, -1, -1, -1, -1, -1]));
+      eq(b.carry, 1, 'one trade makes all 4R'); eq(Math.round(b.t5.share), 125, 'top 5% (1 trade) = 125% of net'); eq(b.t5.left.tot, -1, 'rest loses 1R');
+      eq(b.rows.map(r => r.l).join(','), 'Nothing (all trades),The best trade,Wins over 2R,Wins over 3R', 'rows: repeats left out');
+      eq(b.rows[2].left.tot, -4, 'without wins over 2R'); eq(b.v.c, 'bad', 'verdict: rests on a few'); eq(b.curve.map(c => c.v).join(','), '4,-1', 'net left curve');
+      const b2 = bigWinsOf(G([2, 1, 1, 1, 1, -1, -1, -1, 1, 1]));
+      eq(b2.carry, 4, 'four best make all 5R'); eq(b2.v.c, '', 'verdict: spread out'); eq(b2.t5.left.avg, 3 / 9, 'avg without top');
+      eq(bigWinsOf(G([1, 2, 3])), null, 'under 5 trades: none');
+      // the row: real fixture, scanner exits; make a big win by hand to see it leave
+      Object.assign(state.ui, { sigDow: '', sigBig: 0, sigSec: 'report' }); sigVisible = SIG_PAGE; renderSignalsTable();
+      // The fixture's scanner exits stop at +1R: every win counts 3x here, so some are over 2R.
+      const was = window.outcomeOf; window.outcomeOf = pr => { const o = was(pr); return o && o.r > 0 ? Object.assign({}, o, { r: o.r * 3 }) : o; };
+      renderSignalsTable();
+      const all = sigView.pairs.length, g = sigGraded(sigView.pairs);
+      if (g.length < 5) bad.push('fixture has few graded');
+      const big = g.filter(x => x.o.r > 2).length;
+      if (!big) bad.push('no win over 2R to leave out');
+      setSigBig(2); eq(sigView.pairs.length, all - big, 'wins over 2R left out');
+      if (!sigGraded(sigView.pairs).every(x => x.o.r <= 2)) bad.push('a win over 2R kept');
+      if (!document.querySelector('#sigRulesPanel .sig-row[data-k="big"]').classList.contains('chg')) bad.push('row dot');
+      if (!/wins over 2R left out/.test(document.getElementById('sigRulesSum').innerText)) bad.push('rules summary');
+      if (!/amber/.test(document.querySelector('#sigBigBar button[data-big="2"]').className)) bad.push('bar shows the pick');
+      if (!document.getElementById('sigBigNote')) bad.push('no note');
+      eq(inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length), all, 'Best settings ignores Big wins');
+      if (!document.getElementById('plBigWins') || !document.getElementById('plBigT')) bad.push('report block missing');
+      eq(sigBigG(sigView.pairs).length, g.length, 'report block reads the alerts before the filter');
+      setSigBig(7); eq(sigBigR(), 0, 'odd value = off'); window.outcomeOf = was;
+      setSigBig(3); resetSigRules(); eq(sigBigR(), 0, 'Reset clears it');
+      state.ui.sigSec = 'overview'; renderSignalsTable(); if (!document.getElementById('plOvBig')) bad.push('overview block missing');
+      return bad;
+    });
+    check(!bw.length, 'big wins: ' + bw.join(' | '));
     // EMA row (v.326): With / Against / Not stretched on the coin's or BTC's daily EMA, backtest only.
     const em = await page.evaluate(async () => {
       const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };

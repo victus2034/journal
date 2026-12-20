@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.340">
+  <meta name="app-version" content="2026-12-20.341">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -931,6 +931,7 @@
     .pl-list>div.up{border-left-color:var(--pos)}.pl-list>div.dn{border-left-color:var(--neg)}
     .pl-callout{padding:1rem 1.1rem;border-left:3px solid var(--pos);display:flex;flex-direction:column;gap:.25rem}
     .pl-callout b{font-family:var(--serif);font-size:15px;font-weight:600}
+    .pl-callout.warn{border-left-color:#d97706}.pl-callout.bad{border-left-color:var(--neg)}
     /* Charts */
     .pl-chart .dc{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.7rem .8rem .4rem;margin:0!important}
     .pl-chart .dc-head{display:none}
@@ -944,6 +945,11 @@
     .pl-bar i{display:block;width:100%;background:color-mix(in srgb,var(--txt) 40%,transparent);min-height:1px}
     .pl-bar i.neg{background:color-mix(in srgb,var(--neg) 65%,transparent)}
     .pl-bar i.pos{background:color-mix(in srgb,var(--pos) 65%,transparent)}
+    .pl-bz{display:flex;gap:6px;height:150px;position:relative}
+    .pl-bz>div{flex:1;display:flex;flex-direction:column}
+    .pl-bz .up,.pl-bz .dn{flex:var(--u) 1 0;display:flex;min-height:0}.pl-bz .dn{flex-grow:var(--d)}
+    .pl-bz .up{align-items:flex-end;border-bottom:1px solid var(--line)}.pl-bz .dn{align-items:flex-start}
+    .pl-bz i{display:block;width:100%;border-radius:2px}.pl-bz i.pos{background:var(--pos)}.pl-bz i.neg{background:var(--neg)}
     .pl-bars-x{display:flex;gap:6px;font-size:11px;color:var(--dim);margin-top:.3rem}
     .pl-bars-x span{flex:1;text-align:center;white-space:nowrap}
     /* Section tabs on one line */
@@ -1604,6 +1610,7 @@
           <div class="sig-row" data-k="trail"><span class="sig-lab">Trail TP</span><div class="sig-ctl"><div id="sigTrailBar"></div></div></div>
           <div class="sig-row" data-k="hold"><span class="sig-lab">Hold</span><div class="sig-ctl"><div id="sigHoldBar"></div></div></div>
           <div class="sig-row" data-k="fee"><span class="sig-lab">Fees</span><div class="sig-ctl"><div id="sigFeeBar"></div></div></div>
+          <div class="sig-row" data-k="big"><span class="sig-lab">Big wins</span><div class="sig-ctl"><div id="sigBigBar"></div></div></div>
           <button type="button" class="sig-more" onclick="toggleSigRows()"></button>
         </details>
       </div>
@@ -5185,6 +5192,11 @@
       sigView.preLp = preLp;
       renderSigLpBar(kind, preLp, btcHere);
       if (lpOnT) { pairs = sigLpPairs(pairs, kind, btcHere); preCoin = sigLpPairs(preCoin, kind, btcHere); }
+      // Big wins (v.341): last of all, a what-if on the results (the report's Big wins block reads the alerts from before it).
+      const bigX = sigBigR();
+      sigView.preBig = pairs;
+      renderSigBigBar(pairs);
+      if (bigX) { pairs = pairs.filter(pr => !sigIsBig(pr, bigX)); preCoin = preCoin.filter(pr => !sigIsBig(pr, bigX)); }
 
       // Alerts whose stop is under 0.2% cannot be traded profitably: the 0.10% round-trip
       // fee alone is over half of R, and stop slippage adds more. They swing the
@@ -12722,6 +12734,37 @@
       });
       bar.appendChild(d);
     }
+    // Big wins (lakky, 2026-12-20: "a filter to turn off big trades ... more than 2r, 2.5r ... 5r"): leave out every win over
+    // N R from the results, to see what the rest made on its own. A what-if on results only: it runs last, after Max trades /
+    // One trade per coin / Losing phase (a left-out win still took its place), and Best settings, Compare and the bot ignore it.
+    const SIG_BIG_RS = [2, 2.5, 3, 3.5, 4, 4.5, 5];
+    function sigBigR() { const v = +state.ui.sigBig; return SIG_BIG_RS.indexOf(v) !== -1 ? v : 0; }
+    function sigBigLabel(v) { return 'wins over ' + v + 'R left out'; }
+    function sigIsBig(pr, x) { const o = outcomeOf(pr); return !!o && o.r > x; }
+    function setSigBig(v) { state.ui.sigBig = SIG_BIG_RS.indexOf(+v) !== -1 ? +v : 0; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
+    function renderSigBigBar(pairs) {
+      const bar = document.getElementById('sigBigBar');
+      if (!bar) return;
+      const x = sigBigR();
+      bar.className = 'flex flex-wrap items-center gap-2 text-[11px] font-mono';
+      bar.title = "Leave out every win bigger than the R you pick, to see how much the result leans on a few big runners. Backtest what-if only: Best settings, Compare and the bot ignore it.";
+      const d = document.createElement('div'); d.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border';
+      [[0, 'Keep all']].concat(SIG_BIG_RS.map(v => [v, '> ' + v + 'R'])).forEach(([v, t]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-big', String(v));
+        b.className = 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (v === x ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        b.innerText = t; b.onclick = () => setSigBig(v);
+        d.appendChild(b);
+      });
+      bar.innerHTML = '';
+      bar.appendChild(d);
+      // The note shows only while on, so the row stays one chip line by default.
+      if (x) {
+        const n = document.createElement('span'); n.id = 'sigBigNote'; n.className = 'text-slate-500 font-sans';
+        const big = sigGraded(pairs).filter(g => g.o.r > x);
+        n.innerText = big.length ? big.length + ' win' + (big.length === 1 ? '' : 's') + ' over ' + x + 'R left out (' + plRR(sum(big.map(g => g.o.r))) + ') · what-if only' : 'no win over ' + x + 'R here';
+        bar.appendChild(n);
+      }
+    }
     function renderSigCapBar() {
       const bar = document.getElementById('sigCapBar');
       if (!bar) return;
@@ -13732,14 +13775,14 @@
     function coinNamesBtn() { return ' <button type="button" class="coin-names-btn underline text-slate-300 text-[11px]" onclick="toggleCoinNames()">' + (state.ui.coinNames ? 'Hide coin names' : 'Show coin names') + '</button>'; }
     function toggleCoinNames() { state.ui.coinNames = !state.ui.coinNames; save(); renderSignalsTable(); if (typeof renderAnalysis === 'function') { try { renderAnalysis(); } catch (e) { /* tab not drawn */ } } }
     // Back to the scanner's own results: no fixed target, stop moves, trail or fee change.
-    function sigRulesDefault() { const d = stopRaw(), p = partRaw(); return !sigTgt() && d.mode === "off" && !slRaw().mode && !earlyRaw() && !trailRaw().on && !p.q && !p.beQ && sigHold() === "tp" && state.ui.sigNoFee !== true; }
+    function sigRulesDefault() { const d = stopRaw(), p = partRaw(); return !sigTgt() && d.mode === "off" && !slRaw().mode && !earlyRaw() && !trailRaw().on && !p.q && !p.beQ && sigHold() === "tp" && state.ui.sigNoFee !== true && !sigBigR(); }
     function resetSigRules() {
       const d = stopRaw(); d.mode = "off"; state.ui.sigStop = d;
       const l = slRaw(); l.mode = ""; state.ui.sigSl = l;
       state.ui.sigEarly = 0;
       const t = trailRaw(); t.on = false; state.ui.sigTrail = t;
       const p = partRaw(); p.q = 0; p.beQ = 0; state.ui.sigPart = p;
-      state.ui.sigTgt = ""; state.ui.sigHold = "tp"; state.ui.sigNoFee = false;
+      state.ui.sigTgt = ""; state.ui.sigHold = "tp"; state.ui.sigNoFee = false; state.ui.sigBig = 0;
       save(); renderSignalsTable();
     }
     // Folded or open, per panel (Signals' and Analysis's), kept on this device.
@@ -13786,7 +13829,7 @@
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
       return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), cap: sigCapN() > 0, one: sigOneOn(), lp: sigLpHere(sigKind()) && sigLpOpt().on, dow: !!sigDowKey(), news: !!sigNewsKey(), grade: !!sigGradeKey(), ema: btcOn && !!sigEmaKey(), vol: btcOn && !!sigVolKey(), adx: btcOn && !!sigAdxKey(),
-        tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true };
+        tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true, big: !!sigBigR() };
     }
     const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "news", "ema", "vol", "adx", "nifty", "cap", "one", "lp"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
@@ -13839,6 +13882,7 @@
           bits.push(holdTxt());
         } else bits.push("scanner's own exits");
         bits.push(state.ui.sigNoFee === true ? 'no fees' : 'with fees');
+        if (sigBigR()) bits.push(sigBigLabel(sigBigR()));
         rules.innerText = bits.join(' · ');
       }
       const reset = document.getElementById('sigRulesReset');
@@ -19399,7 +19443,7 @@
         sigEarly: r.early > 0 ? botPick(r.early, EARLY_PCTS, name + " early entry %", warn) : 0, sigStop: st, sigPart: { q: 0, at: 1, atP: 0.5, beQ: 0 }, sigTrail: tr, sigHold: r.hold > 0 ? "20" : "tp" };
     }
     const BOT_BASE = { sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "", sigCoins: "", sigLvl: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "" };
-    const BOT_OPEN_RESET = { niftyFilter: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigCoinRank: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "" }; // the bot trades through news
+    const BOT_OPEN_RESET = { sigBig: 0, niftyFilter: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigCoinRank: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "" }; // the bot trades through news
     let botSetMemo = null;
     function botSetups(cfg) {
       const c = cfg || botCfg(), key = JSON.stringify(c);
@@ -23226,7 +23270,7 @@
       return S.find(s => s.k === k) || null;
     }
     // A setup's rules with every alert filter off: the skipped alert is played as if the bot had taken it.
-    const BOT_SKIP_OPEN = { mktFilter: "", mvFilter: "", niftyFilter: "", sigCoins: "", sigCoinPicks: [], sigCoinRank: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigEma: "", sigVol: "", sigAdx: "", sigLvl: "", sigLvlOff: [], sigTlType: "", sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "" };
+    const BOT_SKIP_OPEN = { sigBig: 0, mktFilter: "", mvFilter: "", niftyFilter: "", sigCoins: "", sigCoinPicks: [], sigCoinRank: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigEma: "", sigVol: "", sigAdx: "", sigLvl: "", sigLvlOff: [], sigTlType: "", sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "" };
     // Every skipped alert in the period with what it would have made: { rows: [{ x, cat, set, st, r, label }], wait }.
     // st: closed (r = its result in R, fees in, the Auto trade tab's replay), open, nofill, none (no prices / no SL:
     // nothing to play), wait (prices being read), nosig (the alert is not on this device), noset (no setup for it).
@@ -24767,6 +24811,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.341', pr: 247, title: 'Big wins: how much a few trades carry', pts: ['Overview and Backtest report show how many of the best trades make the whole net R, what the top 5% made, and what the rest does without them', 'New Big wins row: leave out wins over 2R, 2.5R, 3R … 5R to test the result without its big runners (what-if only; Best settings and the bot ignore it)'] },
       { v: '2026-12-20.340', pr: 246, title: 'Best settings: Win rate', pts: ['Best means has Win rate: the mix that wins the most trades, read in a bad-luck case so a few lucky trades cannot win it', 'Compare every way shows each way\'s win rate next to its trades, and runs a Win rate row'] },
       { v: '2026-12-20.339', pr: 245, title: 'Best settings: clearer tables', pts: ['What the search may change is its own full-width table, like Every number, with the settings the best mix changes marked', 'Fair test & luck check is full width, so no column is cut off', 'On a laptop or iPad, long words in tables wrap instead of hiding columns behind a sideways scroll'] },
       { v: '2026-12-20.338', pr: 244, title: 'Best settings: honest search + compare every way', pts: ['New Thorough search (more starts, wider) and Honest checks, on by default: Robust pick (nearby settings must win too) and a Walk-forward test (4 searches on the past only, each traded on what came next)', 'Best means: a short line on each, plus Sure R (total R in a bad-luck case) and Quality (SQN)', 'Compare every way runs the search for each Best means and each search kind and lists them side by side, with Use'] },
@@ -25234,6 +25279,7 @@
       if (sigLpHere(kind) && sigLpOpt(kind).on) out.push(['Losing phase', lpShort(sigLpOpt(kind)), true]);
       if (tg) out.push(['Hold', sigHold() === 'tp' ? 'Till TP / SL' : '20 candles', chg.hold]);
       out.push(['Fees', state.ui.sigNoFee === true ? 'Off' : 'On', chg.fee]);
+      if (sigBigR()) out.push(['Big wins', 'over ' + sigBigR() + 'R left out', true]);
       return out;
     }
     function plHeadPaint() {
@@ -25380,9 +25426,13 @@
       if (state.ui.sigNoFee !== true) { const fee = sum(graded.map(x => x.o.source === 'recorded' ? 0 : x.o.source === 'target' ? sigFeeR(x.pr.signal) : sigScanFeeR(x.pr.signal))); if (fee > 0) out.push(['Fees take a share', fee.toFixed(2) + 'R over ' + graded.length + ' trades', -fee]); }
       const stand = out.length ? '<div class="pl-box pl-list">' + out.map(x => '<div class="' + (x[2] > 0 ? 'up' : x[2] < 0 ? 'dn' : '') + '"><div><span>' + x[0] + '</span><small>' + x[1] + '</small></div><b class="' + plTone(x[2]) + '">' + plRR(x[2]).replace(/R$/, 'R') + '</b></div>').join('') + '</div>' : '<div class="pl-box pl-empty">Nothing stands out yet.</div>';
       const low = '<div class="pl-g pl-g2">' + plSec('Latest alerts', plLink('alerts', 'All alerts'), latest) + plSec('What stands out', '', stand) + '</div>';
-      host.innerHTML = top + byPer + cards + mid + low;
+      const bw = bigWinsOf(sigBigG(pairs));
+      const big = bw ? '<div id="plOvBig">' + plSec('Big wins', plLink('report', 'Full table'), '<div class="pl-g pl-g21">' + plBigKpi(bw) + plBigCallout(bw) + '</div>') + '</div>' : '';
+      host.innerHTML = top + byPer + cards + big + mid + low;
       curveBind('plOvEq');
     }
+    // The graded alerts from before the Big wins filter (the same view when it is off).
+    function sigBigG(pairs) { return sigGraded(sigBigR() && sigView && sigView.preBig ? sigView.preBig : pairs); }
     function plWeekTxt(k, xs) { const ds = xs.map(x => x.pr.signal.date).sort(), a = btDate(ds[0]); if (!a) return k; const m = new Date(a); m.setDate(a.getDate() - (a.getDay() + 6) % 7); const e = new Date(m); e.setDate(m.getDate() + 6); return fmtDay(iso(m)) + ' – ' + fmtDay(iso(e)); }
     function st0(graded) { return sum(graded.map(x => x.o.r)); }
     function fmtMonth(ym) { const d = btDate(ym + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long' }) : ym; }
@@ -25517,12 +25567,57 @@
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
       try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
       host.innerHTML = plSec('Backtest report', head, kpi) + mrun + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
-        + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts
+        + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '') + charts + plBigWins(sigBigG(pairs))
         + plFold('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2) + cutT + bd + mw + tt
         + (cmp ? plFold('rpCmp', 'Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
     }
 
+    // ---- Big wins (lakky, 2026-12-20: "how many trades give a push in boosting the overall r and avg r ... Most of the gain
+    // comes from a few big runners"): how much of the net R the best trades made, and what the rest does without them.
+    // Read on the alerts from before the Big wins filter, so the table always shows what leaving them out changes.
+    function bigWinsOf(graded) {
+      const n = graded.length; if (n < 5) return null;
+      const st = plStat(graded), ord = graded.map((x, i) => i).sort((a, b) => graded[b].o.r - graded[a].o.r || a - b);
+      let carry = null;
+      if (st.tot > 0) { let c = 0; for (let i = 0; i < n; i++) { c += graded[ord[i]].o.r; if (c >= st.tot - 1e-9) { carry = i + 1; break; } } }
+      const drop = set => { const out = graded.filter((x, i) => !set.has(i)), their = sum([...set].map(i => graded[i].o.r)); return { k: set.size, their, share: st.tot > 0 ? their / st.tot * 100 : null, left: plStat(out) }; };
+      const top = k => drop(new Set(ord.slice(0, k)));
+      const kOf = f => Math.max(1, Math.round(n * f)), k1 = kOf(0.01), k5 = kOf(0.05), k10 = kOf(0.1);
+      const rows = [{ l: 'Nothing (all trades)', ...drop(new Set()) }];
+      [['The best trade', 1], ['Top 1% of trades', k1], ['Top 5% of trades', k5], ['Top 10% of trades', k10]].forEach(([l, k]) => { if (k < n && !rows.some(r => r.top && r.k === k)) rows.push({ l: l + (k > 1 ? ' (' + k + ')' : ''), top: 1, ...top(k) }); });
+      let prev = -1;
+      SIG_BIG_RS.forEach(x => { const set = new Set(graded.map((g, i) => g.o.r > x ? i : -1).filter(i => i >= 0)); if (!set.size || set.size === prev || set.size >= n) return; prev = set.size; rows.push({ l: 'Wins over ' + x + 'R', x, ...drop(set) }); });
+      const t1 = top(k1), t5 = top(k5);
+      const v = st.tot <= 0 ? { c: 'bad', t: 'Losing overall', s: 'Net ' + plRR(st.tot) + ': big wins do not carry this view.' }
+        : t1.left.tot <= 0 ? { c: 'bad', t: '⚠️ The result rests on a few big runners', s: 'Without the best ' + k1 + ' trade' + (k1 === 1 ? '' : 's') + ' (top 1%) the rest makes ' + plRR(t1.left.tot) + '.' }
+        : t5.left.tot <= 0 ? { c: 'warn', t: '⚠️ Most of the gain comes from a few big runners', s: 'Without the top 5% (' + k5 + ' trades) the rest makes ' + plRR(t5.left.tot) + '.' }
+        : { c: '', t: '✅ The gain is spread out', s: 'Without the top 5% (' + k5 + ' trades) the rest still makes ' + plRR(t5.left.tot) + ', ' + plRR(t5.left.avg) + ' a trade.' };
+      // Net R left after dropping the best 0, 1, 2 ... trades, up to the top 10% (at most ~24 bars).
+      const step = Math.max(1, Math.ceil(k10 / 24)), curve = [];
+      let left = st.tot; for (let k = 0; k <= k10; k++) { if (k) left -= graded[ord[k - 1]].o.r; if (k % step === 0) curve.push({ k, v: left }); }
+      return { n, st, carry, k5, t5, rows, v, curve };
+    }
+    function plBigKpi(b) {
+      return plKpi([
+        { l: 'Trades that make the net R', v: b.carry ? b.carry + ' of ' + b.n : '—', sub: b.carry ? 'best ' + plPct(b.carry / b.n * 100) + ' add up to all ' + plRR(b.st.tot) : 'no net gain to make', id: 'plBigCarry' },
+        { l: 'Top 5% made', v: b.t5.share != null ? Math.round(b.t5.share) + '%' : '—', sub: 'of net R · ' + b.k5 + ' trades, ' + plRR(b.t5.their), id: 'plBigShare' },
+        { l: 'Net without top 5%', v: plRR(b.t5.left.tot), t: plTone(b.t5.left.tot), sub: 'now ' + plRR(b.st.tot) },
+        { l: 'Avg without top 5%', v: plRR(b.t5.left.avg), t: plTone(b.t5.left.avg), sub: 'now ' + plRR(b.st.avg) + ' a trade' }]);
+    }
+    const plBigCallout = b => '<div class="pl-box pl-callout ' + b.v.c + '" id="plBigVerdict"><span class="pl-l">Big wins</span><b>' + esc(b.v.t) + '</b><span class="pl-s">' + esc(b.v.s) + '</span></div>';
+    function plBigWins(graded) {
+      const b = bigWinsOf(graded); if (!b) return '';
+      const on = sigBigR();
+      const rows = b.rows.map(r => ({ cells: [esc(r.l) + (on && r.x === on ? ' <i class="pl-s">· filter on</i>' : ''), r.k || '—', r.k ? plRv(r.their) : '—', r.share == null || !r.k ? '—' : Math.round(r.share) + '%', '<b>' + plRv(r.left.tot) + '</b>', plRv(r.left.avg), r.left.n ? pct(r.left.win) : '—', r.left.n ? '−' + r.left.maxDD.toFixed(2) : '—'], cls: on && r.x === on ? 'pl-tot' : '' }));
+      const tbl = plTbl([['Leave out'], ['Trades', 1], ['Their R', 1], ['Share of net', 1], ['Net R left', 1], ['Avg left', 1], ['Win left', 1], ['Max DD left', 1]], rows, { id: 'plBigT' });
+      // Bars up from a zero line for a gain, down for a loss (the shared plBars draws every bar up).
+      const hi = Math.max(0, ...b.curve.map(c => c.v)), lo = Math.max(0, ...b.curve.map(c => -c.v)), span = hi + lo || 1, ev = Math.max(1, Math.ceil(b.curve.length / 6));
+      const bars = '<div class="pl-box pl-bars"><div class="pl-bz" id="plBigBars" style="--u:' + (hi / span).toFixed(3) + ';--d:' + (lo / span).toFixed(3) + '">' + b.curve.map(c => '<div title="' + esc((c.k ? 'without the best ' + c.k : 'all trades') + ': ' + plRR(c.v)) + '"><div class="up">' + (c.v > 0 ? '<i class="pos" style="height:' + (c.v / (hi || 1) * 100).toFixed(1) + '%"></i>' : '') + '</div><div class="dn">' + (c.v < 0 ? '<i class="neg" style="height:' + (-c.v / (lo || 1) * 100).toFixed(1) + '%"></i>' : '') + '</div></div>').join('') + '</div>'
+        + '<div class="pl-bars-x">' + b.curve.map((c, i) => '<span>' + (i % ev ? '' : c.k ? '−' + c.k : 'all') + '</span>').join('') + '</div></div>';
+      return '<div id="plBigWins">' + plSec('Big wins: how much a few trades carry', (on ? 'Big wins filter on: the numbers above leave out wins over ' + on + 'R · ' : '') + 'all ' + b.n + ' graded trades',
+        plBigCallout(b) + plBigKpi(b)) + '<div class="pl-g pl-g21">' + plSec('Leave out the best trades', 'what the rest makes', tbl) + plSec('Net R left', 'dropping the best 1, 2, 3 … trades', bars) + '</div></div>';
+    }
     // ---- Months up and down (v.309): the laptop look of monthRunOf, right under the report's numbers.
     function plMonthRun(graded) {
       const mr = monthRunOf(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })));
