@@ -16889,7 +16889,7 @@
       if (!opt.cmp) return cur;
       const ctx = bsCtx(cur); let c = bsFix(cur, ctx);
       if (!c.sigTgt && !opt.pick.tgt && Object.keys(opt.pick).some(id => ctx.dims.some(d => d.id === id && d.rule))) c = bsFix(bsPick(c, { sigTgt: "1R" }), ctx);
-      BS_RULE_ORDER.concat(BS_SET_ORDER, ["cap", "one", "news", "lp"]).forEach(id => {
+      BS_RULE_ORDER.concat(BS_SET_ORDER, ["cap", "one", "news"]).forEach(id => {
         const d = ctx.dims.find(x => x.id === id), p = opt.pick[id];
         if (!d || !p) return;
         const o = bsOptions(d, c, ctx).find(x => p.indexOf(x.key) !== -1 && !(id === "tgt" && !x.cfg.sigTgt));
@@ -17002,7 +17002,9 @@
     // goes on with Deep).
     const BS_RULE_ORDER = ["tgt", "trail", "stop", "part", "sl", "early", "hold"];     // a rule's options depend on the ones before
     // News trades, Max trades and One trade per coin hang on each trade (bsLimit): Every mix keeps them as they are.
-    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "lvl", "type", "btc", "btcmv", "dow", "grade", "ema", "vol", "adx"];
+    // The Losing phase (v.336) is tried, last (its options read the indicator rows): a set with a phase on is cut per set
+    // of rules (bsLpCut), as the search scores it.
+    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "lvl", "type", "btc", "btcmv", "dow", "grade", "ema", "vol", "adx", "lp"];
     function bsEnum(dims, start, ctx, keyOf, cap) {
       const out = [], seen = new Set();
       const go = (i, c) => {
@@ -17018,7 +17020,7 @@
     function bsAllCount(inc, start, ctx) {
       const rd = BS_RULE_ORDER.map(id => inc.find(d => d.id === id)).filter(Boolean), fd = BS_SET_ORDER.map(id => inc.find(d => d.id === id)).filter(Boolean);
       const rules = rd.length ? bsEnum(rd, start, ctx, c => JSON.stringify(rd.map(d => d.key(c))), BS_ALL_RULES) : [start];
-      const sets = fd.length ? bsEnum(fd, start, ctx, c => bsView(c, ctx).fp, BS_ALL_SETS).filter(c => bsView(c, ctx).n) : [start];
+      const sets = fd.length ? bsEnum(fd, start, ctx, c => bsView(c, ctx).fp + "|" + bsLpKey(c), BS_ALL_SETS).filter(c => bsView(c, ctx).n) : [start];
       return { rd, fd, rules, sets };
     }
     // The numbers a rank reads, from Every mix's running sums (the same as sigRunStats gives for them).
@@ -17036,7 +17038,7 @@
         if (!f) { out.over = "a set of alerts the quick way cannot read"; return out; }
         let at = f.length, at2 = f.length; if (ctx.cut) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut) { at = j; break; }
         if (ctx.cut2) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut2) { at2 = j; break; }
-        (byLvl[c.sigLvl || ""] = byLvl[c.sigLvl || ""] || []).push({ c, f, at, at2 });
+        (byLvl[c.sigLvl || ""] = byLvl[c.sigLvl || ""] || []).push({ c, f, at, at2, lp: bsLpFull(c, ctx) });
       }
       const ops = Object.values(byLvl).reduce((t, l) => t + l.reduce((x, s) => x + s.f.length, 0), 0) * rules.length;
       out.ops = ops; out.mixes = rules.length * sets.length;
@@ -17053,11 +17055,14 @@
           // Rules on every alert any set holds, walks read first (three tries, as bsScore).
           for (let pass = 0; pass < 4; pass++) { const need = bsFill(rc, ctx, e, union); if (!need.length || pass === 3 || BS.stop) break; await bsRead(need); }
           for (const s of list) {
-            const f = s.f;
+            // A set with a Losing phase on: what the phase leaves under these rules (and where the halves start in it).
+            const f = s.lp ? bsLpCut(s.lp, u, e, s.f) : s.f;
+            let at = s.at, at2 = s.at2;
+            if (s.lp) { at = at2 = f.length; if (ctx.cut) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut) { at = j; break; } if (ctx.cut2) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut2) { at2 = j; break; } }
             let n = 0, tot = 0, gw = 0, gl = 0, pc = 0, pn = 0, eq = 0, peak = 0, dd = 0, left = 0, tn = 0, tt = 0, tgw = 0, tgl = 0, tpc = 0, tpn = 0, tdd = 0, n1 = 0, s1 = 0, q = 1, qp = 1, ddq = 0, tddq = 0, mk = "", mt = 0, mneg = 0, tmneg = 0;
             for (let j = 0; j < f.length; j++) {
-              if (j === s.at2) { n1 = n; s1 = tot; }
-              if (j === s.at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); }
+              if (j === at2) { n1 = n; s1 = tot; }
+              if (j === at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); }
               const i = f[j], st = e.s[i];
               if (st & 4) continue;
               if (st & 8) left++;
@@ -17070,8 +17075,8 @@
               const mm = u.mon[i]; if (mm !== mk) { if (mt < -1e-9) mneg++; mk = mm; mt = 0; } mt += r;
             }
             const mnegF = mneg + (mt < -1e-9 ? 1 : 0);
-            if (s.at2 === f.length) { n1 = n; s1 = tot; }
-            if (s.at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mnegF; }
+            if (at2 === f.length) { n1 = n; s1 = tot; }
+            if (at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mnegF; }
             if (BS.prog) BS.prog.done++;
             if (left) continue;
             if (n >= minN && tn >= BS_HALF_MIN && n - tn >= BS_HALF_MIN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd, ddq * 100, mnegF), { n: tn, tot: tt }, { n: n - tn, tot: tot - tt }), { ri, s });
