@@ -9529,6 +9529,8 @@ async function bestSettingsRun() {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
+  // TEMP-DBG (PR 243): where the search is, every 20 s
+  const dbgT = setInterval(() => { page.evaluate(() => JSON.stringify({ s: BS.prog && BS.prog.step, e: BS.prog && BS.prog.evals, r: BS.prog && BS.prog.round, busy: BS.busy, at: (new Error().stack || '').length })).then(x => console.log('DBG best ' + new Date().toISOString() + ' ' + x)).catch(e => console.log('DBG err ' + e.message.slice(0, 80))); }, 20000);
   try {
     await page.clock.install({ time: new Date(fx.now * 1000) });
     await page.clock.resume();
@@ -10200,6 +10202,7 @@ async function bestSettingsRun() {
       check(!nse.err && nse.why === 'nse' && /crypto alerts only/.test(nse.txt), 'Indian view: bull / bear / sideways is crypto only: ' + JSON.stringify(nse));
     }
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  clearInterval(dbgT);
   await ctx.close();
   const label = 'Signals best settings: every setting tried, best combination, out-of-sample check, numbers = the tab';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
