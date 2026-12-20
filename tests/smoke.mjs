@@ -9959,12 +9959,14 @@ async function bestSettingsRun() {
           for (const coins of ['', 'top3', 'dcx']) for (const lv of kind === 'fib' ? [[[], ''], [['L1'], 'L3']] : [[[], '']]) {
             if (asset && (lv[0].length || chan === 'NSE 4H')) continue;
             Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: kind, sigAsset: asset, sigMarket: mkt, sigChan: chan, sigCoins: coins, sigLvlOff: lv[0], sigLvl: lv[1], sigTlType: '', mktFilter: '', sigTgt: '1R', sigSl: { mode: '' }, sigStop: { mode: 'off' }, sigPart: { q: 0, beQ: 0 }, sigTrail: { on: false }, sigHold: 'tp' });
-            sigFixCoins = true; renderSignalsTable();
+            delete state.ui.sigLp; sigFixCoins = true; renderSignalsTable();
             const base = bsSnap(), tag = kind + '|' + asset + '|' + snapOf(base);
             if (done[tag]) continue;
             done[tag] = 1; n.bases++;
             const ctx = bsCtx(base), name = [kind, asset || 'both', base.sigMarket || 'all', base.sigChan || 'all ch', base.sigCoins || 'all coins', base.sigLvlOff.join('+'), base.sigLvl].join(' / ');
-            for (const dim of ctx.dims.filter(d => !d.rule)) {
+            // The Losing phase (v.336) is told apart by what it is, not by the alerts in view (it reads each trade's
+            // result): on the first two views only, the tab must keep each of its options.
+            for (const dim of ctx.dims.filter(d => !d.rule && (!d.noView || n.bases <= 2))) {
               const opts = bsOptions(dim, base, ctx), fps = {};
               if (opts.filter(o => o.now).length !== 1) bad.push(name + ' ' + dim.id + ': now x' + opts.filter(o => o.now).length);
               if (opts.length < 2) n.only[dim.id] = (n.only[dim.id] || 0) + 1;
@@ -9973,6 +9975,7 @@ async function bestSettingsRun() {
                 n.opts++;
                 const v = bsView(o.cfg, ctx), c = o.cfg, where = name + ' -> ' + dim.id + ' ' + o.label;
                 if (J(bsFix(c, ctx)) !== J(c)) bad.push(where + ': not as the tab keeps it');
+                if (dim.noView) { n.lp = (n.lp || 0) + 1; put(c); if (snapOf(bsSnap()) !== snapOf(c)) bad.push(where + ': the tab changed it to ' + snapOf(bsSnap())); continue; }
                 if (!o.now && !v.n) bad.push(where + ': no alerts');
                 if (fps[v.fp]) bad.push(where + ': same alerts as ' + fps[v.fp]); fps[v.fp] = o.label;
                 if (c.sigChan && c.sigMarket && ctx.chanMkt[c.sigChan] !== c.sigMarket) bad.push(where + ': channel of another market');
@@ -9985,7 +9988,7 @@ async function bestSettingsRun() {
           }
         return { bad: bad.slice(0, 8), nBad: bad.length, n, shape };
       });
-      check(audit.n.bases >= 40 && audit.n.opts >= 600 && audit.nBad === 0, 'every filter option is possible on the tab (' + audit.n.bases + ' views, ' + audit.n.opts + ' options): ' + audit.nBad + ' bad ' + JSON.stringify(audit.bad));
+      check(audit.n.bases >= 40 && audit.n.opts >= 600 && audit.n.lp >= 10 && audit.nBad === 0, 'every filter option is possible on the tab (' + audit.n.bases + ' views, ' + audit.n.opts + ' options): ' + audit.nBad + ' bad ' + JSON.stringify(audit.bad));
       const sh = audit.shape;
       // The screenshot's view: Indian market on an NSE channel, Coins left on CoinDCX.
       check(sh['nse|NSE 4H|dcx|mkt'] === '*Indian' && sh['nse|NSE 4H|dcx|coins'] === '*CoinDCX', 'NSE channel: no other Market, no Coins to try: ' + JSON.stringify([sh['nse|NSE 4H|dcx|mkt'], sh['nse|NSE 4H|dcx|coins']]));
