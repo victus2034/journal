@@ -24,6 +24,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
       - run: npx playwright install --with-deps chromium
         timeout-minutes: 15
-      # Two full runs, about 7 min each by v.304 (main took 13 min 56 s of the old 14 min cap on 2026-12-14).
+      # Two full runs, about 7 min each by v.304 (main took 13 min 56 s of the old 14 min cap on 2026-12-14); about
+      # 9 min each by v.338 (Best settings' honest checks and Compare every way), so 25 min (the job allows 30).
       - run: npm run test:twice
-        timeout-minutes: 20
+        timeout-minutes: 25
