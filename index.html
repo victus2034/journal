@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.333">
+  <meta name="app-version" content="2026-12-20.334">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2891,6 +2891,9 @@
       delete s.ui.sigDropped; // v.193's Hidden / Shown switch: dropped symbols are deleted now
       // A setting of the wrong shape (a bad saved slot picked before v.228) broke every Signals draw: back to its default.
       SLOT_KEYS.forEach(k => { if (s.ui[k] !== undefined && s.ui[k] !== null && !slotValOk(k, s.ui[k])) delete s.ui[k]; });
+      // A picked day or the last auto check of the wrong shape (hand-edited backup) broke every Signals draw / showed NaN:NaN (v.333).
+      if (s.ui.sigDay !== undefined && !(typeof s.ui.sigDay === "string" && /^(\d{4}-\d{2}-\d{2})?$/.test(s.ui.sigDay))) delete s.ui.sigDay;
+      if (s.ui.sigAutoAt !== undefined && !(typeof s.ui.sigAutoAt === "number" && isFinite(s.ui.sigAutoAt) && s.ui.sigAutoAt >= 0)) delete s.ui.sigAutoAt;
       if (s.ui.sigLive !== undefined && !(s.ui.sigLive && Array.isArray(s.ui.sigLive.list) && s.ui.sigLive.list.every(b => typeof b === "string" && b.length <= 20))) delete s.ui.sigLive;
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
@@ -21601,7 +21604,7 @@
         sigFreshMemo = { list, n: list.length, last: newest };
       }
       const last = sigFreshMemo.last;
-      const at = state.ui.sigAutoAt ? new Date(state.ui.sigAutoAt) : null;
+      const at = isFinite(new Date(state.ui.sigAutoAt || NaN)) ? new Date(state.ui.sigAutoAt) : null;
       el.innerText = (last ? "Newest alert " + last.trim() + (at ? " · checked " + hhmm(at.getHours() * 60 + at.getMinutes()) : "") : "")
         + (sigAutoFailAt ? (last ? " · " : "") + "couldn't reach the scanner, trying again in 2 min" : last ? " · auto every 10 min" : "");
     }
@@ -24336,7 +24339,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-20.333', pr: 241, title: 'Best settings search much faster', pts: ['Signals > Best settings: the same search, same answer, in a fraction of the time (a CRYPTO 1D trendline Deep search with BTC day, BTC move, News, EMA, volatility and ADX free: 294 s before, 14 s now)', 'Each setting\'s option list is no longer worked out from scratch for every mix: the alerts per filter and each trade\'s result are kept for the whole search', 'A price read that fails (a coin the exchange does not answer for) is tried twice per search, not again for every mix'] },
+      { v: '2026-12-20.334', pr: 241, title: 'Best settings search much faster', pts: ['Signals > Best settings: the same search, same answer, in a fraction of the time (a CRYPTO 1D trendline Deep search with BTC day, BTC move, News, EMA, volatility and ADX free: 294 s before, 14 s now)', 'Each setting\'s option list is no longer worked out from scratch for every mix: the alerts per filter and each trade\'s result are kept for the whole search', 'A price read that fails (a coin the exchange does not answer for) is tried twice per search, not again for every mix'] },
+      { v: '2026-12-20.333', pr: 240, title: 'Weekly audit: bad saved picks', pts: ['A picked day of the wrong shape (from a hand-edited backup) no longer breaks every Signals section: it is dropped on load.', 'The "checked" time beside Newest alert no longer reads NaN:NaN when its saved value is bad.'] },
       { v: '2026-12-17.332', pr: 239, title: 'Best settings: EMA, volatility and more', pts: ['Signals > Best settings now lists Weekday, Grade (trendlines), News trades, EMA, BTC volatility and ADX with the other Which alerts rows', 'They start as Stays; tap one to let the search try its options (EMA tries with / against trend on coin or BTC EMA 20-200 and Not stretched 10-30%)', 'Before a search it reads every coin\'s and BTC\'s daily candles once, so EMA / volatility / ADX results are complete'] },
       { v: '2026-12-16.331', pr: 237, title: 'Cleaner filter rows', pts: ['Signals and Analysis filters: every option is its own button of one height, the boxed groups that wrapped unevenly are gone, and drop-downs match the buttons', 'Row names line up with the first line of buttons; the dot on a changed row sits left of the name, so names no longer shift', 'BTC day puts trend type and 4h / Day on their own lines; on phones the name sits above its buttons', 'News trades moved to the right panel, under Grade'] },
       { v: '2026-12-16.330', pr: 236, title: 'News trades: 2027 dates', pts: ['Signals News trades row: FOMC and PPI release days for 2027 added (the lists stopped at Dec 2026 / Jan 2027), same as the live bot.'] },

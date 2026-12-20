@@ -9676,7 +9676,7 @@ async function bestSettingsRun() {
           for (const h of ['tr', 'te', 't1', 't2']) if (!f[h] || !e[h] || f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + J(f[h]) + ' vs exact ' + J(e[h]));
         }
         out.parity = n;
-        // v.333 (lakky, 2026-12-20: "it takes soo much time"): the search's memo (the first part of the filter chain per
+        // v.334 (lakky, 2026-12-20: "it takes soo much time"): the search's memo (the first part of the filter chain per
         // Level / SL / Market / Coins set, each filter's answer per alert, outcomes per set of rules) gives the very same
         // alerts as the chain worked out afresh, and new daily candles drop it.
         const ids = (c, memo) => bsWith(c, () => inSigScope(() => { const v = bsPairs(fresh.raw, fresh.range, null, false, memo); return v.pairs.map(pr => bsId(pr.signal)).join('|') + '#' + v.cryptoHere + v.assetMode + J(v.blocked); }));
@@ -11912,6 +11912,9 @@ async function auditFixRun(seed) {
     try {
       await page.goto(base, { waitUntil: 'load' });
       await page.waitForTimeout(200);
+      // A picked day / last auto check of the wrong shape (hand-edited backup) is dropped on load (v.333).
+      const badUi = await page.evaluate(() => { const o = sanitizeState({ trades: [], accounts: [], ui: { sigDay: 42, sigAutoAt: 'zzz' } }) || {}; const u = o.ui || {}; const g = sanitizeState({ trades: [], accounts: [], ui: { sigDay: '2026-12-01', sigAutoAt: 5 } }) || {}; return [u.sigDay, u.sigAutoAt, (g.ui || {}).sigDay, (g.ui || {}).sigAutoAt]; });
+      check(badUi[0] === undefined && badUi[1] === undefined && badUi[2] === '2026-12-01' && badUi[3] === 5, name + ': bad sigDay / sigAutoAt kept: ' + JSON.stringify(badUi));
       // Analysis note with several BTC move picks (v.297): no "undefined".
       const mvTxt = await page.evaluate(() => [mvOnTxt('with,against'), mvOnTxt('flat'), mvOnTxt('')]);
       check(mvTxt[0] === "with BTC's move or against BTC's move" && mvTxt[1] === 'with BTC flat' && mvTxt[2] === '', name + ': BTC move note: ' + JSON.stringify(mvTxt));
