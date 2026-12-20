@@ -11895,6 +11895,9 @@ async function auditFixRun(seed) {
     try {
       await page.goto(base, { waitUntil: 'load' });
       await page.waitForTimeout(200);
+      // A picked day / last auto check of the wrong shape (hand-edited backup) is dropped on load (v.333).
+      const badUi = await page.evaluate(() => { const o = sanitizeState({ trades: [], accounts: [], ui: { sigDay: 42, sigAutoAt: 'zzz' } }) || {}; const u = o.ui || {}; const g = sanitizeState({ trades: [], accounts: [], ui: { sigDay: '2026-12-01', sigAutoAt: 5 } }) || {}; return [u.sigDay, u.sigAutoAt, (g.ui || {}).sigDay, (g.ui || {}).sigAutoAt]; });
+      check(badUi[0] === undefined && badUi[1] === undefined && badUi[2] === '2026-12-01' && badUi[3] === 5, name + ': bad sigDay / sigAutoAt kept: ' + JSON.stringify(badUi));
       // Analysis note with several BTC move picks (v.297): no "undefined".
       const mvTxt = await page.evaluate(() => [mvOnTxt('with,against'), mvOnTxt('flat'), mvOnTxt('')]);
       check(mvTxt[0] === "with BTC's move or against BTC's move" && mvTxt[1] === 'with BTC flat' && mvTxt[2] === '', name + ': BTC move note: ' + JSON.stringify(mvTxt));
