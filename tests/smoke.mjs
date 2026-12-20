@@ -9089,15 +9089,6 @@ async function weekdayRun() {
       // v.335 (lakky: "ema to work only in lossing phase only and in adx to work evertime"): volatility only in a losing phase, ADX always.
       { const k0 = state.ui.sigKind; state.ui.sigKind = 'trendline'; delete state.ui.sigLp;
         const adxAll = n('sigAdx', 'gt|30'), both = n('sigVol', '1.1');
-        // v.336: with the phase off, the card's Normal is the tab's own Total R with every filter in (volatility and ADX
-        // here), tiny stops left out of both when the stats leave them out.
-        { const sec0 = state.ui.sigSec; state.ui.sigSec = 'lp';
-          for (const tiny of [false, true]) {
-            state.ui.sigSkipTiny = tiny; renderSignalsTable();
-            const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0), b = (lpMemo.sig.a || {}).base || {};
-            if (!g.length) bad.push('no graded alerts with both filters on');
-            else if (b.trades !== g.length || !(Math.abs(b.tot - tot) < 1e-9)) bad.push('Normal ' + b.trades + ' / ' + b.tot + ' vs the tab ' + g.length + ' / ' + tot + (tiny ? ' (tiny left out)' : '')); }
-          state.ui.sigSkipTiny = false; state.ui.sigSec = sec0; renderSignalsTable(); }
         sigLpSet('on'); eq(sigView.pairs.length, both, 'phase on, nothing picked: both filters every time');
         if (!document.querySelector('#sigLpInd [data-siglpind="vol"]') || !document.querySelector('#sigLpInd [data-siglpind="adx"]')) bad.push('Filters chips in the Losing phase row');
         sigLpSet('ind', 'vol');
@@ -9175,6 +9166,14 @@ async function weekdayRun() {
       if (!SIG_SECS.some(x => x.k === 'lp') || !document.querySelector('section[data-sigsec="lp"] #sigLp')) bad.push('Losing phase section');
       if (!document.getElementById('sigLpCard')) bad.push('the section tests even while the filter is off');
       if (document.querySelector('#sigLpBar [data-siglpkeep]')) bad.push('Off hides the type chips');
+      // v.336: the card's Normal = the tab's own Total R (every filter in), tiny stops left out of both when the stats leave them out.
+      for (const tiny of [false, true]) {
+        state.ui.sigSkipTiny = tiny; renderSignalsTable();
+        const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0), b = (lpMemo.sig.a || {}).base || {};
+        if (!g.length) bad.push('no graded alerts');
+        else if (b.trades !== g.length || !(Math.abs(b.tot - tot) < 1e-9)) bad.push('Normal ' + b.trades + ' / ' + b.tot + ' vs the tab ' + g.length + ' / ' + tot + (tiny ? ' (tiny left out)' : ''));
+      }
+      state.ui.sigSkipTiny = false; renderSignalsTable();
       sigLpSet('on'); eq(sigView.pairs.length, all, 'on with nothing picked keeps every alert');
       if (!row.classList.contains('chg')) bad.push('row dot');
       const chips = [...document.querySelectorAll('#sigLpBar [data-siglpkeep]')].map(b => b.dataset.siglpkeep);
@@ -9529,8 +9528,15 @@ async function bestSettingsRun() {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
-  // TEMP-DBG (PR 243): where the search is, every 20 s
-  const dbgT = setInterval(() => { page.evaluate(() => JSON.stringify({ s: BS.prog && BS.prog.step, e: BS.prog && BS.prog.evals, r: BS.prog && BS.prog.round, busy: BS.busy, at: (new Error().stack || '').length })).then(x => console.log('DBG best ' + new Date().toISOString() + ' ' + x)).catch(e => console.log('DBG err ' + e.message.slice(0, 80))); }, 20000);
+  // TEMP-DBG (PR 243): where the page is, every 20 s; when it does not answer, the stack it is stuck in.
+  const cdp = await ctx.newCDPSession(page); await cdp.send('Debugger.enable');
+  cdp.on('Debugger.paused', ev => { console.log('DBG stack ' + ev.callFrames.slice(0, 25).map(f => (f.functionName || '?') + ':' + f.location.lineNumber).join(' < ')); cdp.send('Debugger.resume').catch(() => {}); });
+  let dbgWait = 0;
+  const dbgT = setInterval(() => {
+    if (dbgWait && Date.now() - dbgWait > 15000) { cdp.send('Debugger.pause').catch(e => console.log('DBG pause err ' + e.message)); return; }
+    dbgWait = Date.now();
+    page.evaluate(() => JSON.stringify({ s: BS.prog && BS.prog.step, e: BS.prog && BS.prog.evals, busy: BS.busy, sec: state.ui.sigSec })).then(x => { dbgWait = 0; console.log('DBG best ' + new Date().toISOString() + ' ' + x); }).catch(e => { dbgWait = 0; console.log('DBG err ' + e.message.slice(0, 80)); });
+  }, 20000);
   try {
     await page.clock.install({ time: new Date(fx.now * 1000) });
     await page.clock.resume();
