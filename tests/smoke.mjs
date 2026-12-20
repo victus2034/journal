@@ -9166,6 +9166,14 @@ async function weekdayRun() {
       if (!SIG_SECS.some(x => x.k === 'lp') || !document.querySelector('section[data-sigsec="lp"] #sigLp')) bad.push('Losing phase section');
       if (!document.getElementById('sigLpCard')) bad.push('the section tests even while the filter is off');
       if (document.querySelector('#sigLpBar [data-siglpkeep]')) bad.push('Off hides the type chips');
+      // v.336: the card's Normal = the tab's own Total R (every filter in), tiny stops left out of both when the stats leave them out.
+      for (const tiny of [false, true]) {
+        state.ui.sigSkipTiny = tiny; renderSignalsTable();
+        const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0), b = (lpMemo.sig.a || {}).base || {};
+        if (!g.length) bad.push('no graded alerts');
+        else if (b.trades !== g.length || !(Math.abs(b.tot - tot) < 1e-9)) bad.push('Normal ' + b.trades + ' / ' + b.tot + ' vs the tab ' + g.length + ' / ' + tot + (tiny ? ' (tiny left out)' : ''));
+      }
+      state.ui.sigSkipTiny = false; renderSignalsTable();
       sigLpSet('on'); eq(sigView.pairs.length, all, 'on with nothing picked keeps every alert');
       if (!row.classList.contains('chg')) bad.push('row dot');
       const chips = [...document.querySelectorAll('#sigLpBar [data-siglpkeep]')].map(b => b.dataset.siglpkeep);
@@ -9615,8 +9623,8 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx', 'a row for every setting a fib tab has: ' + out.ids);
-      check(out.rows === 22 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
+      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.rows === 23 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
       check(out.rnd && out.rnd.k >= 0, 'random settings tried: ' + JSON.stringify(out.rnd));
@@ -9698,6 +9706,15 @@ async function bestSettingsRun() {
           sigEmaPut(sigEmaDataKey(sym), rows, 0); });
         out.newOpts = {};
         base0.slice(0, 2).forEach(c => ['dow', 'news', 'ema', 'vol', 'adx'].forEach(id => { const os = bsOptions(BS_DIMS.find(d => d.id === id), c, fresh); out.newOpts[id] = Math.max(out.newOpts[id] || 0, os.length); os.forEach(o => cfgs.push(o.cfg)); }));
+        // v.336 Losing phase: every option on two mixes, then the starts / lengths / indicator options of a mix with a phase
+        // on (BTC volatility set, so it can go in the phase), and a phase that pauses after 2 losses, so some really cut.
+        { const lpd = BS_DIMS.find(d => d.id === 'lp'), kind = fresh.kind, lps = [];
+          base0.slice(0, 2).forEach(c => { const os = bsOptions(lpd, c, fresh); out.newOpts.lp = Math.max(out.newOpts.lp || 0, os.length); os.forEach(o => lps.push(o.cfg)); });
+          const one = lps.find(c => bsLpOn(c, fresh) && bsLpOf(c, kind).keep.length === 1);
+          if (one) { const os = bsOptions(lpd, Object.assign({}, one, { sigVol: '1.1' }), fresh); out.newOpts.lpOn = os.length; out.lpInd = os.some(o => bsLpOf(o.cfg, kind).ind.join() === 'vol'); os.forEach(o => lps.push(o.cfg)); }
+          base0.slice(0, 3).forEach(c => lps.push(Object.assign({}, c, { sigLp: { [kind]: lpNorm({ on: true, by: 'trades', n: 2, keep: [], hold: '7d' }) } })));
+          out.lpCut = 0; out.lpN = lps.length;
+          lps.forEach(c => { const a = bsFast(c, fresh), b = bsFast(Object.assign({}, c, { sigLp: null }), fresh); if (a && b && a.st.alerts !== b.st.alerts) out.lpCut++; cfgs.push(c); }); }
         for (const c of cfgs) {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
           if (!f) { out.bad.push('the fast way could not score ' + J(c).slice(0, 80)); continue; }
@@ -9724,6 +9741,7 @@ async function bestSettingsRun() {
       check(deep.closeRows >= 1 && deep.closeDom === deep.closeRows && deep.closeUse === deep.closeWant && (deep.closeHead ? /close mix(es)? (is|are) within 0\.02R a trade of it/.test(deep.closeAns) : !deep.closeAns) && deep.closeFn === 'true,false,true,false,true,false',
         'close mixes fold under their row, each with Use, and the answer says how many: ' + JSON.stringify([deep.closeRows, deep.closeDom, deep.closeUse, deep.closeWant, deep.closeHead, deep.closeAns, deep.closeFn]));
       check(deep.newOpts.dow >= 5 && deep.newOpts.news >= 3 && deep.newOpts.ema >= 10 && deep.newOpts.vol >= 2 && deep.newOpts.adx >= 3, 'Weekday, News trades, EMA, BTC volatility and ADX offer options that change the alerts: ' + JSON.stringify(deep.newOpts));
+      check(deep.newOpts.lp >= 9 && deep.newOpts.lpOn >= 30 && deep.lpInd && deep.lpCut >= 1, 'Best settings tries the Losing phase: Off, every mix of the levels, every start, length and the indicator in the phase, and some cut trades: ' + JSON.stringify([deep.newOpts, deep.lpInd, deep.lpCut, deep.lpN]));
       check(deep.memoN >= 200 && deep.memoDrop, 'search memo checked on ' + deep.memoN + ' mixes, dropped by new candles: ' + deep.memoDrop);
       // A read that fails is asked at most BS_READ_TRIES times in one search (it was 3 times for every mix).
       const rd = await page.evaluate(async () => {
@@ -9845,7 +9863,7 @@ async function bestSettingsRun() {
         document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="0"]').click(); out.offRules2 = bsOpt().off.join();
         document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="1"]').click();
         out.sum1 = (document.getElementById('sigBestKeepSum') || {}).textContent || '';
-        const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], base = bsSnap();
+        const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx', 'lp'], base = bsSnap();
         state.ui.bsOpt = { mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
         // The count is filled in just after the card is drawn (a redraw never waits for it).
         out.counting = (document.getElementById('sigBestCount') || {}).textContent || '';
@@ -9873,6 +9891,17 @@ async function bestSettingsRun() {
           if (f.tr.n >= a.minTrain) trBest = Math.max(trBest, steady(f.tr.n, f.t1, f.t2));
         }
         out.byHand = { tried, best };
+        // v.336 Every mix with the Losing phase: only Exit at and the Losing phase may change; its answer = the best by hand.
+        { const offL = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt' && id !== 'lp');
+          state.ui.bsOpt = { mode: 'all', rank: 'tot', off: offL }; await bsRun(); const L = BS.res;
+          const incL = BS_DIMS.filter(d => offL.indexOf(d.id) === -1 && ctx.dims.indexOf(d) !== -1), cL = bsAllCount(incL, ref, ctx);
+          let bestL = -Infinity, triedL = 0;
+          for (const rc of cL.rules) for (const sc of cL.sets) {
+            const c = Object.assign(JSON.parse(J(rc)), JSON.parse(J(BS_KEYS.filter(k => !BS_RULE_KEYS.includes(k)).reduce((o, k) => (o[k] = sc[k], o), {}))));
+            const f = bsFast(c, ctx); if (!f) continue; triedL++;
+            if (f.st.n >= L.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN && f.st.tot > bestL) bestL = f.st.tot;
+          }
+          out.lpEvery = { mode: L.mode, over: L.every && L.every.over, mixes: L.every && L.every.mixes, tried: triedL, sets: cL.sets.length, lpSets: cL.sets.filter(c => bsLpOn(c, ctx)).length, best: bestL, got: L.combo && L.combo.st.tot }; }
         state.ui.bsOpt = { mode: 'all', rank: 'steady', off }; await bsRun(); const sv = BS.res, so = bsFast(sv.oos.cfg, ctx);
         out.steady = { byHand: stBest, got: steady(sv.combo.st.n, sv.combo.tr, sv.combo.te), trByHand: trBest, trGot: steady(so.tr.n, so.t1, so.t2), cut2: ctx.cut2 < ctx.cut, totOfTot: a.combo.st.tot, tot: sv.combo.st.tot };
         state.ui.bsOpt = { mode: 'deep', rank: 'tot', off }; await bsRun(); out.deep = BS.res.combo.st.tot;
@@ -9884,15 +9913,16 @@ async function bestSettingsRun() {
         delete state.ui.bsOpt; BS.count = null; save();
         return out;
       });
-      check(modes.keep0 === 'chan=ChannelAll channels🔒 Stays | mkt=MarketAll🔒 Stays | cap=Max tradesOff🔒 Stays | one=One trade per coinOff🔒 Stays | dow=WeekdayAll days🔒 Stays | news=News tradesNo trades ±15 min of news🔒 Stays | ema=EMAOff🔒 Stays | vol=BTC volatilityOff🔒 Stays | adx=ADXOff🔒 Stays' && /🔒 Stays as now:\s*Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off\s*↻ May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
+      check(modes.keep0 === 'chan=ChannelAll channels🔒 Stays | mkt=MarketAll🔒 Stays | cap=Max tradesOff🔒 Stays | one=One trade per coinOff🔒 Stays | dow=WeekdayAll days🔒 Stays | news=News tradesNo trades ±15 min of news🔒 Stays | ema=EMAOff🔒 Stays | vol=BTC volatilityOff🔒 Stays | adx=ADXOff🔒 Stays | lp=Losing phaseOff🔒 Stays' && /🔒 Stays as now:\s*Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*↻ May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
         && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
-        && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3 }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx',
+        && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3 }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp',
         'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
-      check(/^🔒 Stayed as you have it: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+$/.test(modes.kept) && /may change · stays: SL, Early entry, Move SL, Partial, Channel, Assets, Coins, Level, Max trades, One trade per coin, BTC move, Weekday, News trades, EMA, BTC volatility, ADX$/.test(modes.optLine),
+      check(/^🔒 Stayed as you have it: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+$/.test(modes.kept) && /may change · stays: SL, Early entry, Move SL, Partial, Channel, Assets, Coins, Level, Max trades, One trade per coin, BTC move, Weekday, News trades, EMA, BTC volatility, ADX, Losing phase$/.test(modes.optLine),
         'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
-      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx' && modes.off1 === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,part' && modes.off2 === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx' && modes.offRules === 'type,grade,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx' && modes.offBack === 'type,grade' && modes.offRules2 === 'type,grade,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 15/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+      check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.off1 === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp,part' && modes.off2 === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp' && modes.offRules === 'type,grade,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.offBack === 'type,grade' && modes.offRules2 === 'type,grade,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 16/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
       check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
       check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
+      check(modes.lpEvery.mode === 'all' && !modes.lpEvery.over && modes.lpEvery.mixes === modes.lpEvery.tried && modes.lpEvery.lpSets >= 3 && isFinite(modes.lpEvery.best) && Math.abs(modes.lpEvery.best - modes.lpEvery.got) < 1e-9, 'Every mix tries the Losing phase too, = the best by hand: ' + JSON.stringify(modes.lpEvery));
       check(isFinite(modes.steady.byHand) && Math.abs(modes.steady.got - modes.steady.byHand) < 1e-9 && Math.abs(modes.steady.trGot - modes.steady.trByHand) < 1e-9 && modes.steady.cut2 && modes.steady.tot <= modes.steady.totOfTot + 1e-9, 'Every mix on Steady = the steadiest mix by hand, on all alerts and in the fair test (older 60% only): ' + JSON.stringify(modes.steady));
       check(modes.avg.first >= modes.avg.totFirst - 1e-9 && /best = Avg R/.test(modes.avg.head) && !modes.bad.length, 'crossed out settings kept, Best means Avg R: ' + JSON.stringify([modes.avg.first, modes.avg.totFirst, modes.avg.head.slice(0, 120), modes.bad.slice(0, 4)]));
       // 5) The search reads all dates (lakky, 2026-12-04: "if i choose 1month then it gives me results based on that
@@ -9932,12 +9962,14 @@ async function bestSettingsRun() {
           for (const coins of ['', 'top3', 'dcx']) for (const lv of kind === 'fib' ? [[[], ''], [['L1'], 'L3']] : [[[], '']]) {
             if (asset && (lv[0].length || chan === 'NSE 4H')) continue;
             Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: kind, sigAsset: asset, sigMarket: mkt, sigChan: chan, sigCoins: coins, sigLvlOff: lv[0], sigLvl: lv[1], sigTlType: '', mktFilter: '', sigTgt: '1R', sigSl: { mode: '' }, sigStop: { mode: 'off' }, sigPart: { q: 0, beQ: 0 }, sigTrail: { on: false }, sigHold: 'tp' });
-            sigFixCoins = true; renderSignalsTable();
+            delete state.ui.sigLp; sigFixCoins = true; renderSignalsTable();
             const base = bsSnap(), tag = kind + '|' + asset + '|' + snapOf(base);
             if (done[tag]) continue;
             done[tag] = 1; n.bases++;
             const ctx = bsCtx(base), name = [kind, asset || 'both', base.sigMarket || 'all', base.sigChan || 'all ch', base.sigCoins || 'all coins', base.sigLvlOff.join('+'), base.sigLvl].join(' / ');
-            for (const dim of ctx.dims.filter(d => !d.rule)) {
+            // The Losing phase (v.336) is told apart by what it is, not by the alerts in view (it reads each trade's
+            // result): on the first two views only, the tab must keep each of its options.
+            for (const dim of ctx.dims.filter(d => !d.rule && (!d.noView || n.bases <= 2))) {
               const opts = bsOptions(dim, base, ctx), fps = {};
               if (opts.filter(o => o.now).length !== 1) bad.push(name + ' ' + dim.id + ': now x' + opts.filter(o => o.now).length);
               if (opts.length < 2) n.only[dim.id] = (n.only[dim.id] || 0) + 1;
@@ -9946,6 +9978,7 @@ async function bestSettingsRun() {
                 n.opts++;
                 const v = bsView(o.cfg, ctx), c = o.cfg, where = name + ' -> ' + dim.id + ' ' + o.label;
                 if (J(bsFix(c, ctx)) !== J(c)) bad.push(where + ': not as the tab keeps it');
+                if (dim.noView) { n.lp = (n.lp || 0) + 1; put(c); if (snapOf(bsSnap()) !== snapOf(c)) bad.push(where + ': the tab changed it to ' + snapOf(bsSnap())); continue; }
                 if (!o.now && !v.n) bad.push(where + ': no alerts');
                 if (fps[v.fp]) bad.push(where + ': same alerts as ' + fps[v.fp]); fps[v.fp] = o.label;
                 if (c.sigChan && c.sigMarket && ctx.chanMkt[c.sigChan] !== c.sigMarket) bad.push(where + ': channel of another market');
@@ -9958,7 +9991,7 @@ async function bestSettingsRun() {
           }
         return { bad: bad.slice(0, 8), nBad: bad.length, n, shape };
       });
-      check(audit.n.bases >= 40 && audit.n.opts >= 600 && audit.nBad === 0, 'every filter option is possible on the tab (' + audit.n.bases + ' views, ' + audit.n.opts + ' options): ' + audit.nBad + ' bad ' + JSON.stringify(audit.bad));
+      check(audit.n.bases >= 40 && audit.n.opts >= 600 && audit.n.lp >= 10 && audit.nBad === 0, 'every filter option is possible on the tab (' + audit.n.bases + ' views, ' + audit.n.opts + ' options): ' + audit.nBad + ' bad ' + JSON.stringify(audit.bad));
       const sh = audit.shape;
       // The screenshot's view: Indian market on an NSE channel, Coins left on CoinDCX.
       check(sh['nse|NSE 4H|dcx|mkt'] === '*Indian' && sh['nse|NSE 4H|dcx|coins'] === '*CoinDCX', 'NSE channel: no other Market, no Coins to try: ' + JSON.stringify([sh['nse|NSE 4H|dcx|mkt'], sh['nse|NSE 4H|dcx|coins']]));
@@ -10065,7 +10098,7 @@ async function bestSettingsRun() {
         const half = Math.max(8, Math.round(small.universe / 2));
         check(small.universe === small.allN && small.inView < small.universe && small.universe >= 20 && small.universe < 60 && small.small && !small.widen, 'a 20-59 alert view is searched, over all dates (not the Period\'s ' + small.inView + '): ' + JSON.stringify([small.inView, small.allN, small.universe, small.small]));
         check(small.minN === half && small.minTrain === Math.max(8, Math.round(small.split.nTrain / 2)) && small.luckMin === Math.min(15, Math.max(5, Math.round(Math.min(small.split.nTrain, small.split.nTest) / 2))), 'bars scaled to the view (half the alerts): ' + JSON.stringify([small.minN, half, small.minTrain, small.luckMin, small.split]));
-        check(small.rows === 22 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
+        check(small.rows === 23 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
         check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && /all dates \(2026-10-\d\d to 2026-10-\d\d\)/.test(small.note), 'small-sample note: ' + small.note);
         // The Scanner row of Exit targets compared with Early entry on: the scanner's own results (it read 0 alerts,
         // "no scanner result for these alerts", because the early copies have none). Expected from the raw alerts.

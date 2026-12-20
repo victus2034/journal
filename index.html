@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.335">
+  <meta name="app-version" content="2026-12-20.336">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -16256,14 +16256,21 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx"];
+    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
     const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey(), sigEma: sigEmaKey(), sigVol: sigVolKey(), sigAdx: sigAdxKey() }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey(), sigEma: sigEmaKey(), sigVol: sigVolKey(), sigAdx: sigAdxKey(), sigLp: bsLpSnap() }));
+    }
+    // The Losing phase as Best settings holds it (v.336): the whole sigLp object, this tab's own one read the way the tab
+    // reads it (the other tab's stays as it is, so Use never changes it).
+    function bsLpSnap() {
+      const all = state.ui.sigLp && typeof state.ui.sigLp === "object" ? JSON.parse(JSON.stringify(state.ui.sigLp)) : {}, k = sigKind();
+      if (sigLpHere(k)) all[k] = sigLpOpt(k);
+      return Object.keys(all).length ? all : null;
     }
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
@@ -16282,12 +16289,12 @@
     // Early entry / Market / Channel / Assets / Coins settings, is worked out once per such set (it was again for every
     // option of every setting: lakky, 2026-12-20, an hour at the luck check), and outcomes once per set of rules
     // (News trades and One trade per coin read them). Both are dropped once a read brings new prices (bsReadGen).
-    function bsPairs(raw, range, when, noTiny, memo) {
+    function bsPairs(raw, range, when, noTiny, memo, noLp) {
       const m = memo ? bsMemoOf(memo) : null, om = m && !sigOutMemo ? bsOutMemoOf(m) : null;
       if (om) sigOutMemo = om;
-      try { return bsPairsIn(raw, range, when, noTiny, m); } finally { if (om) sigOutMemo = null; }
+      try { return bsPairsIn(raw, range, when, noTiny, m, noLp); } finally { if (om) sigOutMemo = null; }
     }
-    function bsPairsIn(raw, range, when, noTiny, m) {
+    function bsPairsIn(raw, range, when, noTiny, m, noLp) {
       const ak = m ? JSON.stringify(BS_A_KEYS.map(k => state.ui[k])) + "|" + range.from + "|" + range.to : "";
       let a = m ? m.A.get(ak) : null;
       if (!a) a = bsPairsA(raw, range);
@@ -16312,7 +16319,9 @@
       }
       pairs = sigNewsPairs(pairs);
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
-      pairs = sigLpPairs(pairs, sigKind(), cryptoHere); // and the Losing phase row (off for the bot's setups: botWith clears it)
+      // and the Losing phase row (off for the bot's setups: botWith clears it). noLp: Best settings' sets of alerts, which
+      // take it after Max trades / One trade per coin under each set of rules (bsLpCut), as it reads each trade's result.
+      if (!noLp) pairs = sigLpPairs(pairs, sigKind(), cryptoHere);
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
       // blocked: the Coins options the tab greys here (they keep nothing); a pick among them goes back to All on Use.
@@ -16368,16 +16377,19 @@
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return 4294967296 * (2097151 & b) + (a >>> 0);
     }
-    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx"];
+    const BS_VIEW_KEYS = ["sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
     // What the tab shows with settings c: how many alerts, a fingerprint of exactly which ones (and at which fib
     // level they are entered), whether the crypto filters (Assets, Coins) act, the Coins options that keep nothing
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
     // rules: the rules in force are part of the key (News trades reads each trade's fill).
     function bsView(c, ctx, rules) {
-      const key = JSON.stringify(BS_VIEW_KEYS.map(k => c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
+      // The Losing phase is left out (v.336): it hangs on each trade's result, so it is taken per set of rules when a mix
+      // is scored (bsLpCut); here only the indicators it keeps for itself count. With it in, every option of every filter
+      // under a mix with a phase on ran the whole chain and the phase again (the search took minutes more).
+      const key = JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
       if (ctx.views[key]) return ctx.views[key];
       return (ctx.views[key] = bsWith(c, () => inSigScope(() => {
-        const v = bsPairs(ctx.raw, ctx.range, null, false, ctx), lv = {};
+        const v = bsPairs(ctx.raw, ctx.range, null, false, ctx, true), lv = {};
         v.pairs.forEach(pr => { const g = fibGeom(pr.signal); if (g && g.entryLevel) lv[g.entryLevel] = 1; });
         const ids = v.pairs.map(pr => pr.signal.id + (pr.signal.lvlWhatIf ? "@" + pr.signal.lvlWhatIf : "")).sort();
         return { n: ids.length, fp: ids.length + ":" + bsHash(ids.join("|")), cryptoHere: v.cryptoHere, assetMode: v.assetMode, blocked: v.blocked, levels: FIB_LEVEL_KEYS.filter(k => lv[k]) };
@@ -16466,8 +16478,8 @@
     function bsUni(ctx, lvl) {
       lvl = lvl || "";
       if (ctx.U[lvl]) return ctx.U[lvl];
-      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigDow: "", sigGrade: "" });
-      const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs));
+      const c = bsPick(ctx.start, { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigDow: "", sigGrade: "", sigLp: null });
+      const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
       const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), at: new Map() };
       rows.forEach((x, i) => u.at.set(bsId(x.pr.signal), i));
@@ -16476,7 +16488,8 @@
     }
     // The alerts one set of filters keeps, as places in bsUni, in order. null: one is not there (the exact way then).
     function bsSet(c, ctx) {
-      const vk = JSON.stringify(BS_VIEW_KEYS.map(k => c[k]));
+      // The Losing phase is not in the set (bsLpCut takes it per set of rules); only the indicators it keeps for itself are.
+      const vk = JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k]));
       if (ctx.F.has(vk)) return ctx.F.get(vk);
       const u = bsUni(ctx, c.sigLvl), idx = [];
       let ok = u.ok;
@@ -16485,7 +16498,7 @@
       // News trades hang on each trade's fill the same way: the set is taken with every trade in (bsFill keeps each
       // trade's minutes from news, bsLimit leaves them out before Max trades / One trade per coin).
       const lim = Object.assign(bsLimited(c) ? { sigCap: 0, sigOne: false } : {}, { sigNews: "keep" });
-      if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0 }, lim)), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true, ctx).pairs))
+      if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0 }, lim)), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true, ctx, true).pairs))
         .forEach(pr => { const i = u.at.get(bsId(pr.signal)); if (i === undefined) ok = false; else idx.push(i); });
       const f = ok ? Int32Array.from(idx).sort() : null;
       ctx.F.set(vk, f);
@@ -16542,7 +16555,7 @@
       if (!u.ok) return null;
       const f0 = bsSet(c, ctx);
       if (!f0) return null;
-      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f0), f = bsLimited(c) ? bsLimit(c, u, e, f0) : f0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
+      const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f0), f1 = bsLimited(c) ? bsLimit(c, u, e, f0) : f0, lpc = bsLpFull(c, ctx), f = lpc ? bsLpCut(lpc, u, e, f1) : f1, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
       let alerts = 0;
       for (let j = 0; j < f.length; j++) {
         const i = f[j], s = e.s[i];
@@ -16555,6 +16568,71 @@
         if (p === p) { ps.push(p); h[1].push(p); }
       }
       return { need, st: bsStats(rs, ps, alerts, ds), tr: cut ? bsStats(a[0], a[1], null, a[2]) : null, te: cut ? bsStats(b[0], b[1], null, b[2]) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
+    }
+    // ---- the Losing phase in Best settings (v.336, lakky 2026-12-20: "in best settings loosing phase does not include") ----
+    // The phase reads each taken trade's result, so like One trade per coin it is taken per set of rules: after
+    // News trades / Max trades / One trade per coin, on the trades' own results and exits (the tab's order).
+    const bsLpOf = (c, kind) => lpNorm(c && c.sigLp && typeof c.sigLp === "object" ? c.sigLp[kind || sigKind()] : null);
+    // The indicators the phase keeps for itself that have a row set in c (only those act).
+    const bsLpIndOn = (c, lp) => lp.ind.filter(k => k === "ema" ? !!sigEmaParse(c.sigEma) : k === "vol" ? !!sigVolParse(c.sigVol) : !!sigAdxParse(c.sigAdx));
+    function bsLpOn(c, ctx) { const k = ctx ? ctx.kind : sigKind(), lp = bsLpOf(c, k); return sigLpHere(k) && lp.on && (lp.keep != null || bsLpIndOn(c, lp).length > 0); }
+    // What a set of alerts hangs on from the phase: the indicators it keeps for itself are left out of the chain.
+    function bsLpSkipKey(c) { const lp = bsLpOf(c); return lp.on ? lp.ind.join() : ""; }
+    // The phase as the tab plays it with settings c (its indicator test too), or null when it changes nothing.
+    function bsLpFull(c, ctx) {
+      if (!bsLpOn(c, ctx)) return null;
+      const k = JSON.stringify([c.sigLp[ctx.kind], c.sigEma, c.sigVol, c.sigAdx, c.sigMarket, c.sigChan]), mm = ctx.LP || (ctx.LP = new Map());
+      if (mm.has(k)) return mm.get(k);
+      const ch = bsLpOf(c, ctx.kind).ind.length ? bsView(c, ctx).cryptoHere : false;
+      const lp = bsWith(c, () => sigLpFull(ctx.kind, ch)), out = lpActive(lp) ? lp : null;
+      mm.set(k, out);
+      return out;
+    }
+    // The places f without the alerts the phase leaves out: sigLpItems' trades from the kept results (a tiny stop left
+    // out of the stats counts for nothing, as on the tab), then the tab's own run (sigLpRun).
+    function bsLpCut(lp, u, e, f) {
+      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); u.kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || "")); }
+      const items = [];
+      for (let j = 0; j < f.length; j++) {
+        const i = f[j], t = u.tms[i];
+        if (!isFinite(t)) continue;
+        const s = e.s[i], has = !!(s & 2) && !(s & 4), x = e.x[i];
+        items.push({ i, pr: u.pairs[i], o: has ? { r: e.r[i] } : null, st: has ? "closed" : "nores", s: "", t, xt: has && isFinite(x) ? Math.max(x, t) : t, coin: "", key: u.kk[i] });
+      }
+      const drop = new Set(sigLpRun(items, lp).all.filter(it => it.skip === "lp").map(it => it.i));
+      return drop.size ? Int32Array.from(Array.from(f).filter(i => !drop.has(i))) : f;
+    }
+    // The types this kind's alerts have (the card's Then trade list), once per search.
+    function bsLpTypes(ctx) {
+      if (ctx.lpTypes) return ctx.lpTypes;
+      const has = {}; ctx.raw.forEach(pr => { has[botLpType(pr.signal)] = 1; });
+      return (ctx.lpTypes = BOT_LP_TYPES.map(x => x[0]).filter(k => has[k]));
+    }
+    function bsLpKey(c) { const lp = bsLpOf(c), it = bsLpIndOn(c, lp); return !lp.on || (lp.keep == null && !it.length) ? "" : JSON.stringify([lp.by, lp.n, lp.keep, lp.hold, it]); }
+    function bsLpTxt(c, kind) {
+      const lp = bsLpOf(c, kind), it = bsLpIndOn(c, lp).map(k => LP_IND.find(x => x[0] === k)[1]).join(" + ");
+      if (!lp.on) return "Off";
+      if (lp.keep == null && !it) return "On, nothing picked (changes nothing)";
+      const what = lp.keep == null ? "every type" : lp.keep.length ? lp.keep.map(lpTypeLab).join(" + ") : "nothing (pause)";
+      return "After " + lp.n + (lp.by === "days" ? " losing days" : " losses") + ": " + what + (it && !(lp.keep && !lp.keep.length) ? " that pass " + it : "")
+        + " · " + (lp.hold === "win" ? "until a win" : "for " + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]);
+    }
+    // The options: Off; every mix of the types (nothing too) at the start and length in force; and with a phase on,
+    // every start the card tries (3-9 losses, 2-9 losing days), every length, and each indicator in or out of the phase.
+    function bsLpOpts(c, ctx) {
+      const kind = ctx.kind, lp = bsLpOf(c, kind), out = [];
+      const put = o => { const all = Object.assign({}, c.sigLp || {}); all[kind] = Object.assign({}, lp, o); const cfg = Object.assign({}, c, { sigLp: all }); return { label: bsLpTxt(cfg, kind), patch: { sigLp: all } }; };
+      out.push(put({ on: false }));
+      const types = bsLpTypes(ctx);
+      for (let m = (1 << types.length) - 1; m >= 0; m--) out.push(put({ on: true, keep: types.filter((k, i) => m & (1 << i)) }));
+      if (!bsLpOn(c, ctx)) return out;
+      const ind = bsView(c, ctx).cryptoHere ? LP_IND.map(x => x[0]).filter(k => bsLpIndOn(c, { ind: [k] }).length) : [];
+      if (ind.length && lp.keep != null) out.push(put({ keep: null }));
+      for (let n = 3; n <= 9; n++) out.push(put({ by: "trades", n }));
+      for (let n = 2; n <= 9; n++) out.push(put({ by: "days", n }));
+      BOT_LP_HOLD.forEach(h => out.push(put({ hold: h[0] })));
+      ind.forEach(k => out.push(put({ ind: LP_IND.map(x => x[0]).filter(x => x === k ? lp.ind.indexOf(k) === -1 : lp.ind.indexOf(x) !== -1) })));
+      return out;
     }
     // Max trades + One trade per coin on the places f, for one set of rules: the same steps as sigCapPairs (alert
     // order, a coin is busy until its trade's exit, a skipped alert takes no Max trades slot).
@@ -16720,12 +16798,17 @@
         opts: (c, ctx) => bsView(c, ctx).cryptoHere ? [{ label: "Off", patch: { sigVol: "" } }].concat(SIG_VOL_XS.map(x => ({ label: "Skip over " + x + "x", patch: { sigVol: String(x) } }))) : [] },
       { id: "adx", k: "sigAdx", label: "ADX", crypto: true, key: c => c.sigAdx || "", text: c => bsAdxTxt(c.sigAdx),
         why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other ADX option keeps other alerts here" : "not used: no crypto alerts in this view",
-        opts: (c, ctx) => bsView(c, ctx).cryptoHere ? [{ label: "Off", patch: { sigAdx: "" } }].concat(["gt", "lt"].reduce((a, r) => a.concat(SIG_ADX_LVLS.map(v => ({ label: bsAdxTxt(r + "|" + v), patch: { sigAdx: r + "|" + v } }))), [])) : [] }
+        opts: (c, ctx) => bsView(c, ctx).cryptoHere ? [{ label: "Off", patch: { sigAdx: "" } }].concat(["gt", "lt"].reduce((a, r) => a.concat(SIG_ADX_LVLS.map(v => ({ label: bsAdxTxt(r + "|" + v), patch: { sigAdx: r + "|" + v } }))), [])) : [] },
+      // Losing phase (v.336): Fib and Trendline only, as the tab's row. Its options read each trade's result, so two are
+      // told apart by what they are (noView), not by the alerts in view (that hangs on the rules).
+      { id: "lp", k: "sigLp", label: "Losing phase", lp: true, noView: true, key: c => bsLpKey(c), text: c => bsLpTxt(c),
+        why: () => "no losing phase option changes the trades here",
+        opts: (c, ctx) => bsLpOpts(c, ctx) }
     ];
     // EMA / ADX the way the card writes them: "With trend · coin EMA50", "Not stretched · coin EMA50 · max 20% past", "Skip over 30".
     function bsEmaTxt(k) { const o = sigEmaParse(k); if (!o) return "Off"; const r = SIG_EMA_RULES.find(x => x[0] === o.rule)[1]; return r + " · " + (o.src === "btc" ? "BTC" : "coin") + " EMA" + o.n + (o.rule === "ext" ? " · max " + o.pct + "% past" : ""); }
     function bsAdxTxt(k) { const o = sigAdxParse(k); return !o ? "Off" : (o.rule === "gt" ? "Skip over " : "Skip under ") + o.lvl; }
-    const bsDimsFor = kind => BS_DIMS.filter(d => !(d.fib && kind !== "fib") && !(d.tl && kind !== "trendline"));
+    const bsDimsFor = kind => BS_DIMS.filter(d => !(d.fib && kind !== "fib") && !(d.tl && kind !== "trendline") && !(d.lp && !sigLpHere(kind)));
     // Options of one setting for settings c, each with its full settings (bsFix: as the tab keeps them) and key.
     // Only what is possible: an option that shows no alerts is dropped, and options that come to the same thing are
     // one (rules: the same rule in force; filters: the very same alerts in view). now: the settings as they are -
@@ -16735,10 +16818,10 @@
       let at = list.findIndex(o => dim.key(o.cfg) === nowKey);
       if (at === -1) { list.unshift({ i: -1, label: dim.text(c), cfg: bsFix(c, ctx) }); at = 0; }
       list.unshift(list.splice(at, 1)[0]);
-      const seen = {}, out = [], base = dim.rule ? null : bsView(c, ctx, dim.byRules);
+      const seen = {}, out = [], base = dim.rule || dim.noView ? null : bsView(c, ctx, dim.byRules);
       list.forEach((o, j) => {
         let k = dim.key(o.cfg), label = o.label;
-        if (!dim.rule) {
+        if (!dim.rule && !dim.noView) {
           const v = bsView(o.cfg, ctx, dim.byRules);
           if (j && !v.n) return;
           k = v.fp;
@@ -16783,7 +16866,7 @@
     // trendline type (SP TL BR). Options saved before that get them once (sanitizeState).
     // Weekday, Grade, News trades, EMA, BTC volatility and ADX (v.332) stay too: tap one to let the search try it (EMA,
     // volatility and ADX read every coin's daily candles first, and six more free filters push Every mix over its limit).
-    const BS_KEEP_DEFAULT = ["chan", "mkt", "type", "cap", "one", "dow", "grade", "news", "ema", "vol", "adx"];
+    const BS_KEEP_DEFAULT = ["chan", "mkt", "type", "cap", "one", "dow", "grade", "news", "ema", "vol", "adx", "lp"];
     function bsOpt() {
       const o = state.ui.bsOpt && typeof state.ui.bsOpt === "object" ? state.ui.bsOpt : null, off = o ? (Array.isArray(o.off) ? o.off : []) : BS_KEEP_DEFAULT;
       const offBase = off.filter((k, i, a) => BS_DIMS.some(d => d.id === k) && a.indexOf(k) === i);
@@ -16919,7 +17002,9 @@
     // goes on with Deep).
     const BS_RULE_ORDER = ["tgt", "trail", "stop", "part", "sl", "early", "hold"];     // a rule's options depend on the ones before
     // News trades, Max trades and One trade per coin hang on each trade (bsLimit): Every mix keeps them as they are.
-    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "lvl", "type", "btc", "btcmv", "dow", "grade", "ema", "vol", "adx"];
+    // The Losing phase (v.336) is tried, last (its options read the indicator rows): a set with a phase on is cut per set
+    // of rules (bsLpCut), as the search scores it.
+    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "lvl", "type", "btc", "btcmv", "dow", "grade", "ema", "vol", "adx", "lp"];
     function bsEnum(dims, start, ctx, keyOf, cap) {
       const out = [], seen = new Set();
       const go = (i, c) => {
@@ -16935,7 +17020,7 @@
     function bsAllCount(inc, start, ctx) {
       const rd = BS_RULE_ORDER.map(id => inc.find(d => d.id === id)).filter(Boolean), fd = BS_SET_ORDER.map(id => inc.find(d => d.id === id)).filter(Boolean);
       const rules = rd.length ? bsEnum(rd, start, ctx, c => JSON.stringify(rd.map(d => d.key(c))), BS_ALL_RULES) : [start];
-      const sets = fd.length ? bsEnum(fd, start, ctx, c => bsView(c, ctx).fp, BS_ALL_SETS).filter(c => bsView(c, ctx).n) : [start];
+      const sets = fd.length ? bsEnum(fd, start, ctx, c => bsView(c, ctx).fp + "|" + bsLpKey(c), BS_ALL_SETS).filter(c => bsView(c, ctx).n) : [start];
       return { rd, fd, rules, sets };
     }
     // The numbers a rank reads, from Every mix's running sums (the same as sigRunStats gives for them).
@@ -16953,7 +17038,7 @@
         if (!f) { out.over = "a set of alerts the quick way cannot read"; return out; }
         let at = f.length, at2 = f.length; if (ctx.cut) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut) { at = j; break; }
         if (ctx.cut2) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut2) { at2 = j; break; }
-        (byLvl[c.sigLvl || ""] = byLvl[c.sigLvl || ""] || []).push({ c, f, at, at2 });
+        (byLvl[c.sigLvl || ""] = byLvl[c.sigLvl || ""] || []).push({ c, f, at, at2, lp: bsLpFull(c, ctx) });
       }
       const ops = Object.values(byLvl).reduce((t, l) => t + l.reduce((x, s) => x + s.f.length, 0), 0) * rules.length;
       out.ops = ops; out.mixes = rules.length * sets.length;
@@ -16970,11 +17055,14 @@
           // Rules on every alert any set holds, walks read first (three tries, as bsScore).
           for (let pass = 0; pass < 4; pass++) { const need = bsFill(rc, ctx, e, union); if (!need.length || pass === 3 || BS.stop) break; await bsRead(need); }
           for (const s of list) {
-            const f = s.f;
+            // A set with a Losing phase on: what the phase leaves under these rules (and where the halves start in it).
+            const f = s.lp ? bsLpCut(s.lp, u, e, s.f) : s.f;
+            let at = s.at, at2 = s.at2;
+            if (s.lp) { at = at2 = f.length; if (ctx.cut) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut) { at = j; break; } if (ctx.cut2) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut2) { at2 = j; break; } }
             let n = 0, tot = 0, gw = 0, gl = 0, pc = 0, pn = 0, eq = 0, peak = 0, dd = 0, left = 0, tn = 0, tt = 0, tgw = 0, tgl = 0, tpc = 0, tpn = 0, tdd = 0, n1 = 0, s1 = 0, q = 1, qp = 1, ddq = 0, tddq = 0, mk = "", mt = 0, mneg = 0, tmneg = 0;
             for (let j = 0; j < f.length; j++) {
-              if (j === s.at2) { n1 = n; s1 = tot; }
-              if (j === s.at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); }
+              if (j === at2) { n1 = n; s1 = tot; }
+              if (j === at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); }
               const i = f[j], st = e.s[i];
               if (st & 4) continue;
               if (st & 8) left++;
@@ -16987,8 +17075,8 @@
               const mm = u.mon[i]; if (mm !== mk) { if (mt < -1e-9) mneg++; mk = mm; mt = 0; } mt += r;
             }
             const mnegF = mneg + (mt < -1e-9 ? 1 : 0);
-            if (s.at2 === f.length) { n1 = n; s1 = tot; }
-            if (s.at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mnegF; }
+            if (at2 === f.length) { n1 = n; s1 = tot; }
+            if (at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mnegF; }
             if (BS.prog) BS.prog.done++;
             if (left) continue;
             if (n >= minN && tn >= BS_HALF_MIN && n - tn >= BS_HALF_MIN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd, ddq * 100, mnegF), { n: tn, tot: tt }, { n: n - tn, tot: tot - tt }), { ri, s });
@@ -17019,7 +17107,7 @@
     const BS_ALL_DATES = Object.freeze({ from: "", to: "" });
     function bsCtx(cur0) {
       const kind = sigKind(), ctx = { kind, range: BS_ALL_DATES, raw: matchSignals(kind), dims: bsDimsFor(kind), memo: {}, views: {}, chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
-      ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "" }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
+      ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigLp: null }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
         .forEach(pr => { const k = chanKey(pr.signal); cc[k] = 1; ctx.chanMkt[k] = m; ctx.mkts[m] = 1; }));
       ctx.chans = FIBTL_CHANNELS.filter(k => cc[k]).concat(Object.keys(cc).filter(k => FIBTL_CHANNELS.indexOf(k) === -1));
       return ctx;
@@ -17319,7 +17407,8 @@
     // fair: { v, test } of a pick with a fair test of its own (a kind of BTC day); else the search's.
     function bsUseCfg(o, fair) {
       if (!o) return;
-      BS_KEYS.forEach(k => { if (o[k] === null || o[k] === undefined || k === "bsPhase") delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(o[k])); });
+      // A result without a Losing phase (one from before v.336) leaves the tab's as it is.
+      BS_KEYS.forEach(k => { if (k === "sigLp" && o[k] == null) return; if (o[k] === null || o[k] === undefined || k === "bsPhase") delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(o[k])); });
       // Every number the search shows is over all dates (bsCtx), so Use puts the tab on all dates too: with a shorter
       // Period the tab showed only part of the card's trades (lakky, 2026-12-15: the card said +161.07R on 841 trades,
       // the tab +29.79R on 184 in 12 Months). The card says so next to the numbers and gives the Period's own result.
@@ -19208,7 +19297,8 @@
       return sigIsBreak(sig) && !botWithTrend(sig, ctx);
     }
     // The Signals settings a setup is played with, on state for fn (never saved), and back after it.
-    const BOT_UI_KEYS = BS_KEYS.concat(["sigKind", "sigNoFee", "sigSkipTiny", "mktTf", "sigDay", "sigCoinPicks", "sigCoinRank", "sigLp"]);
+    // Each key once (sigLp is in BS_KEYS since v.336: twice, the second save read the first one's value and the undo lost it).
+    const BOT_UI_KEYS = uniq(BS_KEYS.concat(["sigKind", "sigNoFee", "sigSkipTiny", "mktTf", "sigDay", "sigCoinPicks", "sigCoinRank", "sigLp"]));
     function botWith(s, c, fn) {
       const put = Object.assign({}, s.cfg, { sigKind: s.kind, sigNoFee: false, sigSkipTiny: false, mktTf: s.custom && s.cfg.mktTf ? s.cfg.mktTf : c.trendTf, sigDay: "", sigNews: "keep" }), was = {}; // the bot trades through news (no News trades rule yet)
       BOT_UI_KEYS.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (put[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(put[k])); });
@@ -19601,12 +19691,14 @@
     // at its exit, are the trades; an alert with no result yet stays in and counts for nothing.
     const SIG_LP_C = { custom: [], fillDays: 0 };
     function sigLpHere(kind) { return kind === "fib" || kind === "trendline"; }
+    // A tiny stop left out of the stats (Tiny stops left out) counts for nothing here too (v.336), so the card's Normal
+    // is the tab's own Total R with every filter in.
     function sigLpItems(pairs) {
-      const out = [];
+      const out = [], tiny = state.ui.sigSkipTiny === true;
       pairs.forEach(pr => {
         const g = pr.signal, t = tgtAlertMs(g);
         if (!isFinite(t)) return;
-        const o = outcomeOf(pr), tm = o && isFinite(o.r) ? demoTimesOf(o, g) : {};
+        const sp = tiny ? slPct(g) : null, o = sp != null && sp < TINY_STOP_PCT ? null : outcomeOf(pr), tm = o && isFinite(o.r) ? demoTimesOf(o, g) : {};
         out.push({ pr, o: o && isFinite(o.r) ? o : null, st: o && isFinite(o.r) ? "closed" : "nores", s: "", t, xt: isFinite(tm.xt) ? Math.max(tm.xt, t) : t, coin: "", key: String(g.key || g.id || "") });
       });
       return out;
@@ -24385,6 +24477,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.336', pr: 243, title: 'Best settings tries the Losing phase', pts: ['Best settings > What the search may change has a Losing phase row (Fib / Trendline): Off, every mix of the types, every start and length, and EMA / volatility / ADX in or out of the phase', 'The Losing phase card\'s Normal now leaves tiny stops out when the stats do, so it matches the tab\'s Total R', 'Backtest only: the live bot is not changed'] },
       { v: '2026-12-20.335', pr: 242, title: 'Losing phase: EMA / volatility / ADX only in the phase', pts: ['Signals > Losing phase row has a new Filters line: EMA, BTC volatility, ADX', 'Pick one and it works only in a losing phase (off the rest of the time); leave it unpicked and it works every time as before', 'The Losing phase card, suggestions and Best settings follow it'] },
       { v: '2026-12-20.334', pr: 241, title: 'Best settings search much faster', pts: ['Signals > Best settings: the same search, same answer, in a fraction of the time (a CRYPTO 1D trendline Deep search with BTC day, BTC move, News, EMA, volatility and ADX free: 294 s before, 14 s now)', 'Each setting\'s option list is no longer worked out from scratch for every mix: the alerts per filter and each trade\'s result are kept for the whole search', 'A price read that fails (a coin the exchange does not answer for) is tried twice per search, not again for every mix'] },
       { v: '2026-12-20.333', pr: 240, title: 'Weekly audit: bad saved picks', pts: ['A picked day of the wrong shape (from a hand-edited backup) no longer breaks every Signals section: it is dropped on load.', 'The "checked" time beside Newest alert no longer reads NaN:NaN when its saved value is bad.'] },
