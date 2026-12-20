@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.338">
+  <meta name="app-version" content="2026-12-20.339">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -898,6 +898,14 @@
     .pl-t.tight{font-size:13px}.pl-t.tight td,.pl-t.tight th{padding-left:.55rem;padding-right:.55rem}
     .pl-box{overflow-x:auto!important}
     .pl-t tbody tr:hover td{background:var(--hover)}
+    /* Tables in a half-width box (v.339, lakky: "hard to see data ... find these types of rows and column"): words in text cells
+       wrap when the box is too narrow, so no column runs off the box behind a scroll; numbers, tags and buttons stay on one line.
+       Phones keep one-line rows that scroll (iPhone rules). */
+    @media (min-width:640px){.pl-t td:not(.num){white-space:normal}.pl-t td :is(.pl-acts,.pl-tag,.pl-btn,.mono-num){white-space:nowrap}}
+    .pl-t.pl-ch td:first-child{width:28%}.pl-t.pl-ch td:nth-child(2),.pl-t.pl-ch td:nth-child(3){width:30%}
+    .pl-t tr.pl-diffr td{background:color-mix(in srgb,var(--acc) 9%,transparent)}.pl-t tr.pl-diffr td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+    @media (min-width:640px) and (max-width:1279.98px){.pl-t :is(td,th){padding-left:.55rem;padding-right:.55rem}}
+    .pl-chg2{gap:1.5rem}.pl-chg2>.pl-sec{min-width:0}
     .pl-tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:1px 6px;border:1px solid currentColor;border-radius:3px}
     .pl-tag.pos{color:var(--pos)}.pl-tag.neg{color:var(--neg)}
     .pl-dot{font-size:12px;white-space:nowrap}
@@ -17388,7 +17396,7 @@
         const dates = all.map(pr => pr.signal.date).sort();
         const res = { at: Date.now(), kind, universe: all.length, range, dims: [], notes: indNote, opt, safe: { lim: BS_SAFE.lim, mpos: BS_SAFE.mpos, f: BS_SAFE.f }, inc: inc.map(d => d.id) };
         res.locked = dims.filter(d => inc.indexOf(d) === -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => d.label);
-        res.kept = dims.filter(d => opt.off.indexOf(d.id) !== -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => ({ id: d.id, label: d.label, text: d.text(cur0) }));
+        res.kept = dims.filter(d => opt.off.indexOf(d.id) !== -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => ({ id: d.id, label: d.label, text: d.text(cur0), rule: !!d.rule }));
         res.sig = bsSig();
         res.view = dims.filter(d => !d.rule && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).filter(d => !/^(All|All channels|All days|Both|all four|As entered)$/.test(d.text(cur0))).map(d => d.label + " " + d.text(cur0)).join(" · ");
         res.per = "all dates" + (dates.length ? " (" + dates[0] + " to " + dates[dates.length - 1] + ")" : "");
@@ -24755,6 +24763,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.339', pr: 245, title: 'Best settings: clearer tables', pts: ['What the search may change is its own full-width block, split into How each trade is played and Which alerts, with the settings the best mix changes marked', 'Fair test & luck check is full width, so no column is cut off', 'On a laptop or iPad, long words in tables wrap instead of hiding columns behind a sideways scroll'] },
       { v: '2026-12-20.338', pr: 244, title: 'Best settings: honest search + compare every way', pts: ['New Thorough search (more starts, wider) and Honest checks, on by default: Robust pick (nearby settings must win too) and a Walk-forward test (4 searches on the past only, each traded on what came next)', 'Best means: a short line on each, plus Sure R (total R in a bad-luck case) and Quality (SQN)', 'Compare every way runs the search for each Best means and each search kind and lists them side by side, with Use'] },
       { v: '2026-12-20.337', pr: 244, title: 'Best settings: cleaner Search options', pts: ['Search options is one neat sheet: a label and its control on each row, short one-line help', 'Quick, Deep and Every mix are cards that say what each does and how long it takes', 'The folded title is one short line; the settings list has clear Stays / May change tags'] },
       { v: '2026-12-20.336', pr: 243, title: 'Best settings tries the Losing phase', pts: ['Best settings > What the search may change has a Losing phase row (Fib / Trendline): Off, every mix of the types, every start and length, and EMA / volatility / ADX in or out of the phase', 'The Losing phase card\'s Normal now leaves tiny stops out when the stats do, so it matches the tab\'s Total R', 'Backtest only: the live bot is not changed'] },
@@ -25762,11 +25771,17 @@
       const wf = r.wf && !r.wf.pending && r.wf.used ? r.wf : null;
       if (wf) ft.push(['Walk-forward: ' + wf.used + ' searches on the past, traded on what came next', wf.n, plRv(wf.avg), wf.cur.n ? plRv(wf.cur.avg) : '—']);
       const fairBox = plSec('Fair test &amp; luck check', '<span class="' + v.tone + '">' + esc(v.badge) + '</span>', plTbl([['Part'], ['Trades', 1], ['Best mix', 1], ['Yours', 1]], ft, { id: 'plBestFair' }) + '<p class="pl-foot">R a trade. ' + esc(v.text) + '</p>' + (wf ? '<details class="pl-det"><summary>Walk-forward stretches</summary><div class="text-[11px]">' + bsWalkHtml(wf) + '</div></details>' : ''));
+      // What the search may change (lakky, 2026-12-20: "make a separate block ... hard to see data"): its own full-width
+      // block under the fair test, split like the search options (how each trade is played | which alerts), changed rows
+      // marked, long values wrap instead of running off the box.
       const line = id => (cb.lines || []).find(x => x.id === id), inDiff = id => diff.some(x => x.id === id);
-      const ch = (r.dims || []).map(d => { const l = line(d.id); return [esc(d.label), esc(d.now), l ? (inDiff(d.id) ? '<b>' + esc(bsShort(l)) + '</b>' : 'same') : '—', d.locked ? '<span class="pl-mut">Stays</span>' : 'May change']; })
-        .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => [esc(x.label), esc(x.text), 'same', '<span class="pl-mut">Stays</span>']));
-      const chBox = plSec('What the search may change', 'Search options set what stays', plTbl([['Setting'], ['Now'], ['Best mix'], ['Rule', 1]], ch, { id: 'plBestCh' }));
-      h += '<div class="pl-g pl-g2">' + fairBox + chBox + '</div>';
+      const chRows = (r.dims || []).map(d => { const l = line(d.id), on = l && inDiff(d.id); return { rule: !!d.rule, cls: on ? 'pl-diffr' : '', cells: [esc(d.label), esc(d.now), l ? (on ? '<b>' + esc(bsShort(l)) + '</b>' : '<span class="pl-mut">same</span>') : '<span class="pl-mut">—</span>', d.locked ? '<span class="pl-mut">Stays</span>' : 'May change'] }; })
+        .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => ({ rule: !!x.rule, cls: '', cells: [esc(x.label), esc(x.text), '<span class="pl-mut">same</span>', '<span class="pl-mut">Stays</span>'] })));
+      const chCols = [['Setting'], ['Now'], ['Best mix'], ['Rule', 1]], nChg = chRows.filter(x => x.cls).length;
+      const chPart = (rule, title, id) => { const rows = chRows.filter(x => x.rule === rule); return rows.length ? plSec(title, rows.filter(x => x.cls).length + ' changed', plTbl(chCols, rows, { id, cls: 'pl-ch' })) : ''; };
+      const chBox = plSec('What the search may change', nChg + ' of ' + chRows.length + ' settings changed by the best mix · Search options set what stays',
+        '<div class="pl-g pl-g2 pl-chg2" id="plBestCh">' + chPart(true, 'How each trade is played', 'plBestChRules') + chPart(false, 'Which alerts', 'plBestChFilters') + '</div>', 'pl-blk');
+      h += fairBox + chBox;
       // Top 5 different mixes.
       const first = r.top && r.top[0];
       const vs1 = t => t.lines.filter(x => { const y = first.lines.find(z => z.id === x.id); return !y || y.text !== x.text; });

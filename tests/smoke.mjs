@@ -7957,7 +7957,15 @@ async function proLapRun() {
       return { has: !!document.getElementById('plBest'), tot: tot && tot.cells[1].innerText, want: r && r.combo && r.combo.st && r.combo.st.n ? (r.combo.st.tot >= 0 ? '+' : '−') + Math.abs(r.combo.st.tot).toFixed(2) : null,
         top: document.querySelectorAll('#plBestTop tbody tr').length, wantTop: r && r.top ? Math.min(5, r.top.length) : -1, oldHidden: (document.getElementById('sigBestAnswer') || {}).offsetParent === null,
         kept: !document.getElementById('sigBestKept') || !!document.querySelector('#plBestCall #sigBestKept'),
-        scope: (document.querySelector('#plBestCall #plBestScope') || {}).offsetParent ? document.getElementById('plBestScope').innerText : '' }; });
+        scope: (document.querySelector('#plBestCall #plBestScope') || {}).offsetParent ? document.getElementById('plBestScope').innerText : '',
+        // v.339: What the search may change is its own full-width block (two tables), and no Best settings table runs off its box.
+        ch: (() => { const c = document.getElementById('plBestCh'), f = document.getElementById('plBestFair'); if (!c || !f) return null;
+          const blk = c.closest('section'), wide = blk.getBoundingClientRect().width, fw = f.closest('section').getBoundingClientRect().width;
+          const over = [...document.querySelectorAll('#plBest table.pl-t')].filter(t => t.offsetParent && t.scrollWidth > t.parentElement.clientWidth + 2).map(t => t.id || 'table');
+          const nDiff = r && r.combo && r.combo.diff ? r.combo.diff.length : -1;
+          return { tables: c.querySelectorAll('table.pl-t').length, inG2: !!blk.closest('.pl-g2'), full: wide > 0.9 * document.getElementById('plBest').getBoundingClientRect().width && fw > 0.9 * wide,
+            marked: document.querySelectorAll('#plBestCh tr.pl-diffr').length, nDiff, over }; })() }; });
+    check(best.ch && best.ch.tables === 2 && !best.ch.inG2 && best.ch.full && best.ch.over.length === 0 && best.ch.marked <= best.ch.nDiff, 'What the search may change: own full-width block, two tables, nothing cut off: ' + JSON.stringify(best.ch));
     check(best.has && best.tot === best.want && best.top === best.wantTop && best.oldHidden && best.kept, 'best settings summary = the search result: ' + JSON.stringify(best));
     // Under the settings to change, the card says what its numbers cover (v.312): all dates, not the Period.
     check(/^These numbers are over all dates \(.+\), (the same as your Period\.|not your Period\..*Use sets Period to All)/.test(best.scope), 'the laptop card says its numbers cover all dates: ' + JSON.stringify(best.scope));
