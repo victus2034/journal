@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-17.332">
+  <meta name="app-version" content="2026-12-20.333">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -12786,7 +12786,7 @@
     // Daily candles per symbol and source: { t: open times (s), c / h / l: close, high, low, from, e: { n: EMA },
     // x: ATR / ADX (v.327) }, null = none. The BTC volatility and ADX rows read the same candles.
     const sigEmaData = new Map(), sigEmaBusy = new Set(), sigEmaMemo = new Map();
-    let sigEmaQ = [], sigEmaReading = 0, sigEmaDrawT = 0, sigEmaErr = "";
+    let sigEmaQ = [], sigEmaReading = 0, sigEmaDrawT = 0, sigEmaErr = "", sigEmaGen = 0;   // gen: candles put (bsPairs' memo)
     function sigEmaSym(sig, src) { return src === "btc" ? MKT_SYMBOL : isNseSig(sig) ? "" : tgtSym(sig.symbol); }
     function sigEmaDataKey(sym) { return sym + "|" + (dcxCoin(sym) ? "dcx" : ""); }
     // Pure: closes -> EMA, seeded with the first close.
@@ -12801,7 +12801,7 @@
       (rows || []).forEach(k => { const t = +k.time, c = +k.close; if (t > 0 && c > 0) m.set(t, [c, +k.high > 0 ? +k.high : c, +k.low > 0 ? +k.low : c]); });
       const ts = [...m.keys()].sort((a, b) => a - b), col = j => Float64Array.from(ts.map(t => m.get(t)[j]));
       const d = ts.length ? { t: Float64Array.from(ts), c: col(0), h: col(1), l: col(2), from: from >= 0 ? from : ts[0], e: {} } : null;
-      sigEmaData.set(key, d); sigEmaMemo.clear();
+      sigEmaData.set(key, d); sigEmaMemo.clear(); sigEmaGen++;
       return d;
     }
     // The first day an alert at ms needs (EMA200 settles in a few hundred days); candles read from before it are enough.
@@ -16269,7 +16269,49 @@
     // renderSignalsNow's filter chain, without the drawing: market, channel, period, assets, coins, BTC day,
     // tiny stops (and, for the out-of-sample check, a date cut). The settings must already be on state.ui.
     // noTiny: keep tiny stops (bsFast leaves them out per set of rules, since the SL sets the stop).
-    function bsPairs(raw, range, when, noTiny) {
+    // memo (a search's ctx, for bsView / bsSet only): the first part, which hangs only on the alerts and the Level / SL /
+    // Early entry / Market / Channel / Assets / Coins settings, is worked out once per such set (it was again for every
+    // option of every setting: lakky, 2026-12-20, an hour at the luck check), and outcomes once per set of rules
+    // (News trades and One trade per coin read them). Both are dropped once a read brings new prices (bsReadGen).
+    function bsPairs(raw, range, when, noTiny, memo) {
+      const m = memo ? bsMemoOf(memo) : null, om = m && !sigOutMemo ? bsOutMemoOf(m) : null;
+      if (om) sigOutMemo = om;
+      try { return bsPairsIn(raw, range, when, noTiny, m); } finally { if (om) sigOutMemo = null; }
+    }
+    function bsPairsIn(raw, range, when, noTiny, m) {
+      const ak = m ? JSON.stringify(BS_A_KEYS.map(k => state.ui[k])) + "|" + range.from + "|" + range.to : "";
+      let a = m ? m.A.get(ak) : null;
+      if (!a) a = bsPairsA(raw, range);
+      if (m && !m.A.has(ak)) m.A.set(ak, a);
+      const { mkt, chan, cryptoHere, assetMode, coinPool, coinKeep } = a;
+      // Filters that read each alert on its own: [key, test]. With a memo each one's answer per alert is kept.
+      const steps = [];
+      if (cryptoHere && mktFiltersOn()) steps.push(["m|" + mktFilter() + "|" + mvFilter(), g => mktPassSig(g)]);
+      if (niftyFilter() && a.hasNse && !cryptoHere && mkt !== "crypto") steps.push(["n|" + JSON.stringify(niftyFilter()), g => niftyPassSig(g)]);
+      if (state.ui.bsPhase) { const ph = state.ui.bsPhase; steps.push(["p|" + ph, g => bsPhaseOf(g) === ph]); }
+      { const dk = sigDowKey(); if (dk) steps.push(["d|" + dk, g => sigDowPass(g, dk)]); }
+      { const gk = sigGradeKey(); if (gk) steps.push(["g|" + gk, g => sigGradePass(g, gk)]); }
+      { const eo = cryptoHere ? sigEmaOpt() : null; if (eo) steps.push(["e|" + JSON.stringify(eo), g => sigEmaPass(g, eo)]); }
+      { const vx = cryptoHere ? sigVolParse(state.ui.sigVol) : 0; if (vx) steps.push(["v|" + vx, g => sigVolPass(g, vx)]); }
+      { const ao = cryptoHere ? sigAdxParse(state.ui.sigAdx) : null; if (ao) steps.push(["a|" + JSON.stringify(ao), g => sigAdxPass(g, ao)]); }
+      let pairs = a.pairs;
+      if (!m) steps.forEach(([, t]) => { pairs = pairs.filter(pr => t(pr.signal)); });
+      else if (steps.length) {
+        const f = a.f || (a.f = new Map()), ok = steps.map(([k, t]) => { let v = f.get(k); if (!v) f.set(k, v = Uint8Array.from(a.pairs, pr => t(pr.signal) ? 1 : 0)); return v; });
+        pairs = a.pairs.filter((pr, i) => ok.every(v => v[i]));
+      }
+      pairs = sigNewsPairs(pairs);
+      if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
+      pairs = sigLpPairs(pairs, sigKind());           // and the Losing phase row (off for the bot's setups: botWith clears it)
+      if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
+      if (when) pairs = pairs.filter(pr => when(pr.signal));
+      // blocked: the Coins options the tab greys here (they keep nothing); a pick among them goes back to All on Use.
+      if (!a.blocked) a.blocked = cryptoHere ? coinBlocks(coinPool, pr => pr.signal, assetMode, 'alerts') : {};
+      return { pairs, mkt, chan, cryptoHere, assetMode, blocked: a.blocked, coinKeepN: coinKeep ? pairs.length : null };
+    }
+    // The settings bsPairsA reads (with the alerts and the date range).
+    const BS_A_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigSl", "sigEarly", "sigMarket", "sigChan", "sigAsset", "sigCoins", "sigCoinRank", "sigCoinPicks"];
+    function bsPairsA(raw, range) {
       const all = sigEarlyPairs(sigSlPairs(sigLvlPairs(raw)));
       const inPer = pr => (!range.from || pr.signal.date >= range.from) && (!range.to || pr.signal.date <= range.to);
       const mkt = sigMarketMode(), mktKeep = marketTestOf(mkt);
@@ -16284,23 +16326,26 @@
       const coinPool = assetKeep ? inRange.filter(pr => assetKeep(pr.signal)) : inRange;
       const coinSet = cryptoHere ? coinSetFor(COINS.sig, sigCoinCounts(coinPool), coinPool, pr => pr.signal) : null;
       const coinKeep = bothKeep(assetKeep, coinKeepOf(coinSet));
-      let pairs = inRange;
-      if (coinKeep) pairs = pairs.filter(pr => coinKeep(pr.signal));
-      if (cryptoHere && mktFiltersOn()) pairs = pairs.filter(pr => mktPassSig(pr.signal));
-      if (niftyFilter() && all.some(pr => isNseSig(pr.signal)) && !cryptoHere && mkt !== "crypto") pairs = pairs.filter(pr => niftyPassSig(pr.signal));
-      if (state.ui.bsPhase) pairs = pairs.filter(pr => bsPhaseOf(pr.signal) === state.ui.bsPhase);
-      { const dk = sigDowKey(); if (dk) pairs = pairs.filter(pr => sigDowPass(pr.signal, dk)); }
-      { const gk = sigGradeKey(); if (gk) pairs = pairs.filter(pr => sigGradePass(pr.signal, gk)); }
-      { const eo = cryptoHere ? sigEmaOpt() : null; if (eo) pairs = pairs.filter(pr => sigEmaPass(pr.signal, eo)); }
-      { const vx = cryptoHere ? sigVolParse(state.ui.sigVol) : 0; if (vx) pairs = pairs.filter(pr => sigVolPass(pr.signal, vx)); }
-      { const ao = cryptoHere ? sigAdxParse(state.ui.sigAdx) : null; if (ao) pairs = pairs.filter(pr => sigAdxPass(pr.signal, ao)); }
-      pairs = sigNewsPairs(pairs);
-      if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
-      pairs = sigLpPairs(pairs, sigKind());           // and the Losing phase row (off for the bot's setups: botWith clears it)
-      if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
-      if (when) pairs = pairs.filter(pr => when(pr.signal));
-      // blocked: the Coins options the tab greys here (they keep nothing); a pick among them goes back to All on Use.
-      return { pairs, mkt, chan, cryptoHere, assetMode, blocked: cryptoHere ? coinBlocks(coinPool, pr => pr.signal, assetMode, 'alerts') : {}, coinKeepN: coinKeep ? pairs.length : null };
+      const pairs = coinKeep ? inRange.filter(pr => coinKeep(pr.signal)) : inRange;
+      return { all, mkt, chan, cryptoHere, assetMode, coinPool, coinKeep, pairs, hasNse: all.some(pr => isNseSig(pr.signal)) };
+    }
+    // A search's memos (bsPairs): new prices read (bsReadGen) drop them, since SL copies and outcomes change.
+    let bsReadGen = 0;
+    // So do new BTC candles (BTC day, BTC move, bull / bear / sideways) and new daily candles (EMA, volatility, ADX).
+    function bsMemoOf(ctx) {
+      const mc = mktCache(), st = [bsReadGen, mc.byDate, mc.h4, mc.fetchedAt, mktTf(), utcDay(), mvCache(), mvCache().fetchedAt, sigEmaGen];
+      let m = ctx.P;
+      if (!m || m.st.some((v, i) => v !== st[i])) m = ctx.P = { st, A: new Map(), O: new Map() };
+      return m;
+    }
+    // Outcomes under the rules in force (the SL and Early entry are in the alert copies already), the last 40 sets kept.
+    function bsOutMemoOf(m) {
+      const k = JSON.stringify(BS_RULE_KEYS.map(k => state.ui[k])) + "|" + (state.ui.sigNoFee === true ? 1 : 0);
+      let o = m.O.get(k);
+      if (o) { m.O.delete(k); m.O.set(k, o); return o; }
+      o = new Map(); m.O.set(k, o);
+      if (m.O.size > 40) m.O.delete(m.O.keys().next().value);
+      return o;
     }
     // ---- only settings the tab can really show (lakky, 2026-11-14: "it still shows things which is not possible") ----
     // The card used to offer Market Crypto on an NSE channel, a Coins pick with the Indian market (Coins does nothing
@@ -16322,7 +16367,7 @@
       const key = JSON.stringify(BS_VIEW_KEYS.map(k => c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
       if (ctx.views[key]) return ctx.views[key];
       return (ctx.views[key] = bsWith(c, () => inSigScope(() => {
-        const v = bsPairs(ctx.raw, ctx.range), lv = {};
+        const v = bsPairs(ctx.raw, ctx.range, null, false, ctx), lv = {};
         v.pairs.forEach(pr => { const g = fibGeom(pr.signal); if (g && g.entryLevel) lv[g.entryLevel] = 1; });
         const ids = v.pairs.map(pr => pr.signal.id + (pr.signal.lvlWhatIf ? "@" + pr.signal.lvlWhatIf : "")).sort();
         return { n: ids.length, fp: ids.length + ":" + bsHash(ids.join("|")), cryptoHere: v.cryptoHere, assetMode: v.assetMode, blocked: v.blocked, levels: FIB_LEVEL_KEYS.filter(k => lv[k]) };
@@ -16382,17 +16427,22 @@
       })));
     }
     // Reads what bsEval said is missing (candles around each alert for the SL, then the price walks), four at a time.
+    // A read that failed twice in this search (a coin the exchange does not answer for) is not asked again in it: it
+    // was asked again for every mix, three times (lakky, 2026-12-20: 14,166 price reads for 3,680 mixes, an hour).
+    const BS_READ_TRIES = 2;
     async function bsRead(need) {
-      const seen = {}, todo = need.filter(it => { const k = it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold); return seen[k] ? false : (seen[k] = true); });
-      let i = 0;
+      const fails = BS.fails || (BS.fails = {}), kOf = it => it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold);
+      const seen = {}, todo = need.filter(it => { const k = kOf(it); return seen[k] || (fails[k] || 0) >= BS_READ_TRIES ? false : (seen[k] = true); });
+      let i = 0, got = 0;
       const one = async it => {
-        if (it.t === "slc") { const k = slcKey(it.g); if (tgtCache()[k] || slcLive[k]) return; const st = await slcOne(it.g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; return; }
+        if (it.t === "slc") { const k = slcKey(it.g); if (tgtCache()[k] || slcLive[k]) return; const st = await slcOne(it.g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; got++; return; }
         if (tgtPath(it.g, it.hold)) return;
         const k = tgtHoldKey(it.g, it.hold), w = await tgtOne(it.g, it.hold);
-        tgtLive[k] = Object.assign(w, { at: Date.now() });
+        tgtLive[k] = Object.assign(w, { at: Date.now() }); got++;
       };
-      const worker = async () => { while (i < todo.length) { if (BS.stop) return; const it = todo[i++]; try { await one(it); } catch (e) { /* left unread: the alert has no result, the card says how many */ } if (BS.prog) BS.prog.reads++; } };
+      const worker = async () => { while (i < todo.length) { if (BS.stop) return; const it = todo[i++]; try { await one(it); } catch (e) { /* left unread: the alert has no result, the card says how many */ const k = kOf(it); fails[k] = (fails[k] || 0) + 1; } if (BS.prog) BS.prog.reads++; } };
       await Promise.all([1, 2, 3, 4].map(worker));
+      if (got) bsReadGen++;
       return todo.length;
     }
     // ---- the fast way (same numbers): results kept per alert ----
@@ -16425,7 +16475,7 @@
       // News trades hang on each trade's fill the same way: the set is taken with every trade in (bsFill keeps each
       // trade's minutes from news, bsLimit leaves them out before Max trades / One trade per coin).
       const lim = Object.assign(bsLimited(c) ? { sigCap: 0, sigOne: false } : {}, { sigNews: "keep" });
-      if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0 }, lim)), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true).pairs))
+      if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0 }, lim)), () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true, ctx).pairs))
         .forEach(pr => { const i = u.at.get(bsId(pr.signal)); if (i === undefined) ok = false; else idx.push(i); });
       const f = ok ? Int32Array.from(idx).sort() : null;
       ctx.F.set(vk, f);
@@ -17041,7 +17091,7 @@
     // off the best costs.
     async function bsRun() {
       if (BS.busy) return;
-      BS.busy = true; BS.stop = false; BS.drawn = 0; BS.pick = 0; BS.rep = {}; delete BS.fold.opts; delete BS.fold.rep; delete BS.fold.topAll;
+      BS.busy = true; BS.stop = false; BS.drawn = 0; BS.pick = 0; BS.rep = {}; BS.fails = {}; delete BS.fold.opts; delete BS.fold.rep; delete BS.fold.topAll;
       BS.prog = { evals: 0, reads: 0, step: "Starting", t0: Date.now() };
       // How long each step took (shown under the result, and read by tools/best-settings.mjs).
       const laps = []; let lapName = "Starting", lapAt = Date.now();
@@ -17244,7 +17294,7 @@
         res.secs = Math.round((Date.now() - BS.prog.t0) / 1000);
         res.stopped = BS.stop;
         // The per-alert results are not needed any more (the report reads the exact way); the rest stays for it.
-        ctx.R.clear(); ctx.F.clear(); ctx.U = {};
+        ctx.R.clear(); ctx.F.clear(); ctx.U = {}; ctx.P = null;
         BS.ctx = ctx;
         BS.res = res;
       } catch (e) {
@@ -24286,6 +24336,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.333', pr: 241, title: 'Best settings search much faster', pts: ['Signals > Best settings: the same search, same answer, in a fraction of the time (a CRYPTO 1D trendline Deep search with BTC day, BTC move, News, EMA, volatility and ADX free: 294 s before, 14 s now)', 'Each setting\'s option list is no longer worked out from scratch for every mix: the alerts per filter and each trade\'s result are kept for the whole search', 'A price read that fails (a coin the exchange does not answer for) is tried twice per search, not again for every mix'] },
       { v: '2026-12-17.332', pr: 239, title: 'Best settings: EMA, volatility and more', pts: ['Signals > Best settings now lists Weekday, Grade (trendlines), News trades, EMA, BTC volatility and ADX with the other Which alerts rows', 'They start as Stays; tap one to let the search try its options (EMA tries with / against trend on coin or BTC EMA 20-200 and Not stretched 10-30%)', 'Before a search it reads every coin\'s and BTC\'s daily candles once, so EMA / volatility / ADX results are complete'] },
       { v: '2026-12-16.331', pr: 237, title: 'Cleaner filter rows', pts: ['Signals and Analysis filters: every option is its own button of one height, the boxed groups that wrapped unevenly are gone, and drop-downs match the buttons', 'Row names line up with the first line of buttons; the dot on a changed row sits left of the name, so names no longer shift', 'BTC day puts trend type and 4h / Day on their own lines; on phones the name sits above its buttons', 'News trades moved to the right panel, under Grade'] },
       { v: '2026-12-16.330', pr: 236, title: 'News trades: 2027 dates', pts: ['Signals News trades row: FOMC and PPI release days for 2027 added (the lists stopped at Dec 2026 / Jan 2027), same as the live bot.'] },
