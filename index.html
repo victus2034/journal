@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.339">
+  <meta name="app-version" content="2026-12-20.340">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1143,7 +1143,7 @@
     .bs-modes button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);transition:border-color .12s,background-color .12s}
     .bs-modes button:hover:not(:disabled):not(.on){border-color:var(--dim)}
     .bs-modes button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--hover)}
-    .bs-ranks{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none}
+    .bs-ranks{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
     .bs-modes b{font-size:13px;font-weight:600;color:var(--txt);display:flex;align-items:center;gap:6px}
     .bs-modes i{font-style:normal;font-size:9.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--pos);border:1px solid color-mix(in srgb,var(--pos) 40%,transparent);border-radius:4px;padding:0 4px;line-height:15px}
     .bs-modes span{font-size:11.5px;color:var(--mut)}
@@ -16941,6 +16941,8 @@
     // On every alert the halves are the older 60% / newest 40%; on the older 60% alone (the fair test) that part is
     // split the same way again (ctx.cut2), so the fair test never looks at the newest 40%.
     const bsSteady = (s, a, b) => !s || !a || !b || a.n < BS_HALF_MIN || b.n < BS_HALF_MIN ? -Infinity : s.n * Math.min(a.tot / a.n, b.tot / b.n);
+    // Win rate in a bad-luck case: the 95% low end of won ÷ trades (Wilson score, one-sided, as Sure R), in %.
+    const bsWinLo = s => { if (!s || !s.n || s.wins == null) return -Infinity; const n = s.n, p = s.wins / n, z = 1.645, z2 = z * z; return (p + z2 / (2 * n) - z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n) * 100; };
     const BS_RANKS_BASE = [
       { k: "steady", sub: "Wins in both halves", label: "Steady", tip: "Wins in both halves of the alerts, not one lucky stretch", v: bsSteady },
       // Sure R and Quality (lakky, 2026-12-20: "is there any alternate of best means"): both read how much the trades swing.
@@ -16952,7 +16954,10 @@
       { k: "avg", sub: "Most R a trade", label: "Avg R", tip: "Most R a trade", v: s => s.avg == null ? -Infinity : s.avg },
       { k: "pct", sub: "Most price move", label: "Total %", tip: "Most price move in total, the same for every stop type", v: s => s.totPct == null ? -Infinity : s.totPct },
       { k: "pf", sub: "R won per R lost", label: "Profit factor", tip: "Most R won for each R lost", v: s => s.pf == null ? -Infinity : s.pf },
-      { k: "rf", sub: "Most R for its fall", label: "R ÷ DD", tip: "Most Total R for its deepest fall", v: s => s.tot / Math.max(s.dd || 0, 1) }];
+      { k: "rf", sub: "Most R for its fall", label: "R ÷ DD", tip: "Most Total R for its deepest fall", v: s => s.tot / Math.max(s.dd || 0, 1) },
+      // Win rate (lakky, 2026-12-20: "add win rate in best means"): won trades (R above 0, as every win rate here) out of
+      // all, read in a bad-luck case like Sure R (the 95% low end, Wilson), so 9 wins in 10 trades (90%) ranks below 700 in 1,000 (70%).
+      { k: "win", sub: "Most trades won", label: "Win rate", tip: "Most trades won, in a bad-luck case (95% low end) and 30+ trades: 9 wins in 10 ranks below 700 in 1,000", v: bsWinLo }];
     // Every rank also reads the Safety limits (bsPen).
     const BS_RANKS = BS_RANKS_BASE.map(x => Object.assign({}, x, { v: (s, a, b) => x.v(s, a, b) + bsPen(s) }));
     // The two halves a rank reads for one mix: older 60% / newest 40% on every alert, the two parts of the older 60% on it.
@@ -17147,7 +17152,7 @@
       return { rd, fd, rules, sets };
     }
     // The numbers a rank reads, from Every mix's running sums (the same as sigRunStats gives for them).
-    const bsLean = (n, tot, gw, gl, pc, pn, dd, ddp, mneg, sq) => ({ n, tot, avg: n ? tot / n : null, sd: n > 1 && sq != null ? Math.sqrt(Math.max(0, sq - tot * tot / n) / (n - 1)) : null, totPct: pn ? pc : null, pf: gl > 0 ? gw / gl : gw > 0 ? 1e9 : null, dd, ddp, mneg });
+    const bsLean = (n, tot, gw, gl, pc, pn, dd, ddp, mneg, sq, wins) => ({ n, wins, win: n ? wins / n * 100 : null, tot, avg: n ? tot / n : null, sd: n > 1 && sq != null ? Math.sqrt(Math.max(0, sq - tot * tot / n) / (n - 1)) : null, totPct: pn ? pc : null, pf: gl > 0 ? gw / gl : gw > 0 ? 1e9 : null, dd, ddp, mneg });
     async function bsEvery(start, ctx, inc, minN, minTr, rank) {
       const { rd, fd, rules, sets } = bsAllCount(inc, start, ctx);
       const out = { nRules: rules.length, nSets: sets.length };
@@ -17182,16 +17187,16 @@
             const f = s.lp ? bsLpCut(s.lp, u, e, s.f) : s.f;
             let at = s.at, at2 = s.at2;
             if (s.lp) { at = at2 = f.length; if (ctx.cut) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut) { at = j; break; } if (ctx.cut2) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut2) { at2 = j; break; } }
-            let n = 0, tot = 0, gw = 0, gl = 0, pc = 0, pn = 0, eq = 0, peak = 0, dd = 0, left = 0, tn = 0, tt = 0, tgw = 0, tgl = 0, tpc = 0, tpn = 0, tdd = 0, n1 = 0, s1 = 0, q = 1, qp = 1, ddq = 0, tddq = 0, mk = "", mt = 0, mneg = 0, tmneg = 0, sq = 0, tsq = 0;
+            let n = 0, tot = 0, gw = 0, gl = 0, pc = 0, pn = 0, eq = 0, peak = 0, dd = 0, left = 0, tn = 0, tt = 0, tgw = 0, tgl = 0, tpc = 0, tpn = 0, tdd = 0, n1 = 0, s1 = 0, q = 1, qp = 1, ddq = 0, tddq = 0, mk = "", mt = 0, mneg = 0, tmneg = 0, sq = 0, tsq = 0, nw = 0, tnw = 0;
             for (let j = 0; j < f.length; j++) {
               if (j === at2) { n1 = n; s1 = tot; }
-              if (j === at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); tsq = sq; }
+              if (j === at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); tsq = sq; tnw = nw; }
               const i = f[j], st = e.s[i];
               if (st & 4) continue;
               if (st & 8) left++;
               if (!(st & 2)) continue;
               const r = e.r[i], p = e.p[i];
-              n++; tot += r; sq += r * r; if (r > 0) gw += r; else if (r < 0) gl -= r;
+              n++; tot += r; sq += r * r; if (r > 0) { gw += r; nw++; } else if (r < 0) gl -= r;
               if (p === p) { pc += p; pn++; }
               eq += r; if (eq >= peak) peak = eq; else if (peak - eq > dd) dd = peak - eq;
               q *= Math.max(0, 1 + ff * r); if (q >= qp) qp = q; else if (1 - q / qp > ddq) ddq = 1 - q / qp;
@@ -17199,11 +17204,11 @@
             }
             const mnegF = mneg + (mt < -1e-9 ? 1 : 0);
             if (at2 === f.length) { n1 = n; s1 = tot; }
-            if (at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mnegF; tsq = sq; }
+            if (at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mnegF; tsq = sq; tnw = nw; }
             if (BS.prog) BS.prog.done++;
             if (left) continue;
-            if (n >= minN && tn >= BS_HALF_MIN && n - tn >= BS_HALF_MIN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd, ddq * 100, mnegF, sq), { n: tn, tot: tt }, { n: n - tn, tot: tot - tt }), { ri, s });
-            if (tn >= minTr) keep(bestTr, R.v(bsLean(tn, tt, tgw, tgl, tpc, tpn, tdd, tddq * 100, tmneg, tsq), { n: n1, tot: s1 }, { n: tn - n1, tot: tt - s1 }), { ri, s });
+            if (n >= minN && tn >= BS_HALF_MIN && n - tn >= BS_HALF_MIN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd, ddq * 100, mnegF, sq, nw), { n: tn, tot: tt }, { n: n - tn, tot: tot - tt }), { ri, s });
+            if (tn >= minTr) keep(bestTr, R.v(bsLean(tn, tt, tgw, tgl, tpc, tpn, tdd, tddq * 100, tmneg, tsq, tnw), { n: n1, tot: s1 }, { n: tn - n1, tot: tt - s1 }), { ri, s });
           }
           await bsTick();
         }
@@ -17661,15 +17666,15 @@
       const tn = v => v == null || !isFinite(v) ? '' : v > 0 ? ' class="g"' : v < 0 ? ' class="r"' : '';
       const grpName = { rank: 'Each Best means (search: ' + esc(bsModeOf(a.mode).label) + ')', mode: 'Each search (Best means: ' + esc(bsRankOf(a.rank).label) + ')' };
       let g = '';
-      h += '<div class="overflow-x-auto"><table id="sigBestAllT"><thead><tr><th>Way</th><th>Best mix it found</th><th>Total R</th><th>Trades</th><th>R a trade</th><th>Fair test</th><th>Walk-forward</th><th>Stretches up</th><th>Verdict</th><th></th></tr></thead><tbody>';
+      h += '<div class="overflow-x-auto"><table id="sigBestAllT"><thead><tr><th>Way</th><th>Best mix it found</th><th>Total R</th><th>Trades</th><th>Win rate</th><th>R a trade</th><th>Fair test</th><th>Walk-forward</th><th>Stretches up</th><th>Verdict</th><th></th></tr></thead><tbody>';
       a.rows.forEach((x, i) => {
-        if (x.grp !== g) { g = x.grp; h += '<tr class="grp"><td colspan="10">' + grpName[g] + '</td></tr>'; }
+        if (x.grp !== g) { g = x.grp; h += '<tr class="grp"><td colspan="11">' + grpName[g] + '</td></tr>'; }
         const best = top && x.key === top.key;
         h += '<tr data-bsall="' + x.grp + ':' + x.k + '"' + (best ? ' class="best"' : '') + '><td><b>' + esc(x.label) + '</b>' + (best ? ' <i>Best fair test</i>' : '') + (x.ran && x.ran !== x.mode ? '<div class="d">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</div>' : '') + (x.stopped ? '<div class="d">stopped early</div>' : '') + '</td>';
-        if (x.err) { h += '<td class="d" colspan="9">' + esc(x.err) + '</td></tr>'; return; }
+        if (x.err) { h += '<td class="d" colspan="10">' + esc(x.err) + '</td></tr>'; return; }
         const st = x.st || {}, f = x.fair, w = x.wf;
         h += '<td class="d">' + (x.diff.length ? x.diff.map(d => esc(d.label) + ' ' + esc(bsShort(d))).join(' · ') : 'your settings now') + '</td>'
-          + '<td' + tn(st.tot) + '>' + (st.n ? rfmt(st.tot) : '—') + '</td><td>' + (st.n || 0) + '</td><td' + tn(st.avg) + '>' + (st.n ? rfmt(st.avg) : '—') + '</td>'
+          + '<td' + tn(st.tot) + '>' + (st.n ? rfmt(st.tot) : '—') + '</td><td>' + (st.n || 0) + '</td><td>' + (st.n && st.win != null ? st.win.toFixed(1) + '%' : '—') + '</td><td' + tn(st.avg) + '>' + (st.n ? rfmt(st.avg) : '—') + '</td>'
           + '<td' + tn(f && f.n ? f.avg : null) + '><b>' + (f && f.n ? rfmt(f.avg) : '—') + '</b></td>'
           + '<td' + tn(w ? w.tot : null) + '>' + (w ? rfmt(w.tot) : '—') + '</td><td>' + (w ? w.up + ' of ' + w.used : '—') + '</td>'
           + '<td>' + (x.v ? esc(x.v.badge) : '—') + '</td><td>' + (x.cfg && x.diff.length ? '<button type="button" class="bs-use" onclick="bsUseAll(' + i + ')">Use</button>' : '') + '</td></tr>';
@@ -24762,6 +24767,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.340', pr: 246, title: 'Best settings: Win rate', pts: ['Best means has Win rate: the mix that wins the most trades, read in a bad-luck case so a few lucky trades cannot win it', 'Compare every way shows each way\'s win rate next to its trades, and runs a Win rate row'] },
       { v: '2026-12-20.339', pr: 245, title: 'Best settings: clearer tables', pts: ['What the search may change is its own full-width table, like Every number, with the settings the best mix changes marked', 'Fair test & luck check is full width, so no column is cut off', 'On a laptop or iPad, long words in tables wrap instead of hiding columns behind a sideways scroll'] },
       { v: '2026-12-20.338', pr: 244, title: 'Best settings: honest search + compare every way', pts: ['New Thorough search (more starts, wider) and Honest checks, on by default: Robust pick (nearby settings must win too) and a Walk-forward test (4 searches on the past only, each traded on what came next)', 'Best means: a short line on each, plus Sure R (total R in a bad-luck case) and Quality (SQN)', 'Compare every way runs the search for each Best means and each search kind and lists them side by side, with Use'] },
       { v: '2026-12-20.337', pr: 244, title: 'Best settings: cleaner Search options', pts: ['Search options is one neat sheet: a label and its control on each row, short one-line help', 'Quick, Deep and Every mix are cards that say what each does and how long it takes', 'The folded title is one short line; the settings list has clear Stays / May change tags'] },
