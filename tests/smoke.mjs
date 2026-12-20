@@ -9089,6 +9089,14 @@ async function weekdayRun() {
       // v.335 (lakky: "ema to work only in lossing phase only and in adx to work evertime"): volatility only in a losing phase, ADX always.
       { const k0 = state.ui.sigKind; state.ui.sigKind = 'trendline'; delete state.ui.sigLp;
         const adxAll = n('sigAdx', 'gt|30'), both = n('sigVol', '1.1');
+        // v.336: with the phase off, the card's Normal is the tab's own Total R with every filter in (EMA too), tiny stops
+        // left out of both when the stats leave them out.
+        { const sec0 = state.ui.sigSec, ema0 = state.ui.sigEma; state.ui.sigSec = 'lp';
+          for (const tiny of [false, true]) {
+            state.ui.sigSkipTiny = tiny; state.ui.sigEma = 'ext|coin|50|20'; renderSignalsTable();
+            const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0), b = (lpMemo.sig.a || {}).base || {};
+            if (b.trades !== g.length || !(Math.abs(b.tot - tot) < 1e-9)) bad.push('Normal ' + b.trades + ' / ' + b.tot + ' vs the tab ' + g.length + ' / ' + tot + (tiny ? ' (tiny left out)' : '')); }
+          state.ui.sigSkipTiny = false; state.ui.sigEma = ema0; state.ui.sigSec = sec0; renderSignalsTable(); }
         sigLpSet('on'); eq(sigView.pairs.length, both, 'phase on, nothing picked: both filters every time');
         if (!document.querySelector('#sigLpInd [data-siglpind="vol"]') || !document.querySelector('#sigLpInd [data-siglpind="adx"]')) bad.push('Filters chips in the Losing phase row');
         sigLpSet('ind', 'vol');
@@ -9615,7 +9623,7 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
       check(out.rows === 22 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
@@ -9698,6 +9706,15 @@ async function bestSettingsRun() {
           sigEmaPut(sigEmaDataKey(sym), rows, 0); });
         out.newOpts = {};
         base0.slice(0, 2).forEach(c => ['dow', 'news', 'ema', 'vol', 'adx'].forEach(id => { const os = bsOptions(BS_DIMS.find(d => d.id === id), c, fresh); out.newOpts[id] = Math.max(out.newOpts[id] || 0, os.length); os.forEach(o => cfgs.push(o.cfg)); }));
+        // v.336 Losing phase: every option on two mixes, then the starts / lengths / indicator options of a mix with a phase
+        // on (BTC volatility set, so it can go in the phase), and a phase that pauses after 2 losses, so some really cut.
+        { const lpd = BS_DIMS.find(d => d.id === 'lp'), kind = fresh.kind, lps = [];
+          base0.slice(0, 2).forEach(c => { const os = bsOptions(lpd, c, fresh); out.newOpts.lp = Math.max(out.newOpts.lp || 0, os.length); os.forEach(o => lps.push(o.cfg)); });
+          const one = lps.find(c => bsLpOn(c, fresh) && bsLpOf(c, kind).keep.length === 1);
+          if (one) { const os = bsOptions(lpd, Object.assign({}, one, { sigVol: '1.1' }), fresh); out.newOpts.lpOn = os.length; out.lpInd = os.some(o => bsLpOf(o.cfg, kind).ind.join() === 'vol'); os.forEach(o => lps.push(o.cfg)); }
+          base0.slice(0, 3).forEach(c => lps.push(Object.assign({}, c, { sigLp: { [kind]: lpNorm({ on: true, by: 'trades', n: 2, keep: [], hold: '7d' }) } })));
+          out.lpCut = 0; out.lpN = lps.length;
+          lps.forEach(c => { const a = bsFast(c, fresh), b = bsFast(Object.assign({}, c, { sigLp: null }), fresh); if (a && b && a.st.alerts !== b.st.alerts) out.lpCut++; cfgs.push(c); }); }
         for (const c of cfgs) {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
           if (!f) { out.bad.push('the fast way could not score ' + J(c).slice(0, 80)); continue; }
@@ -9724,6 +9741,7 @@ async function bestSettingsRun() {
       check(deep.closeRows >= 1 && deep.closeDom === deep.closeRows && deep.closeUse === deep.closeWant && (deep.closeHead ? /close mix(es)? (is|are) within 0\.02R a trade of it/.test(deep.closeAns) : !deep.closeAns) && deep.closeFn === 'true,false,true,false,true,false',
         'close mixes fold under their row, each with Use, and the answer says how many: ' + JSON.stringify([deep.closeRows, deep.closeDom, deep.closeUse, deep.closeWant, deep.closeHead, deep.closeAns, deep.closeFn]));
       check(deep.newOpts.dow >= 5 && deep.newOpts.news >= 3 && deep.newOpts.ema >= 10 && deep.newOpts.vol >= 2 && deep.newOpts.adx >= 3, 'Weekday, News trades, EMA, BTC volatility and ADX offer options that change the alerts: ' + JSON.stringify(deep.newOpts));
+      check(deep.newOpts.lp >= 9 && deep.newOpts.lpOn >= 30 && deep.lpInd && deep.lpCut >= 1, 'Best settings tries the Losing phase: Off, every mix of the levels, every start, length and the indicator in the phase, and some cut trades: ' + JSON.stringify([deep.newOpts, deep.lpInd, deep.lpCut, deep.lpN]));
       check(deep.memoN >= 200 && deep.memoDrop, 'search memo checked on ' + deep.memoN + ' mixes, dropped by new candles: ' + deep.memoDrop);
       // A read that fails is asked at most BS_READ_TRIES times in one search (it was 3 times for every mix).
       const rd = await page.evaluate(async () => {
