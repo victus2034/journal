@@ -9086,6 +9086,36 @@ async function weekdayRun() {
       document.querySelector('#sigAdxBar button[data-adx="off"]').click(); eq(state.ui.sigAdx, '', 'tap ADX off');
       document.querySelector('#sigVolBar button[data-vol="off"]').click(); eq(state.ui.sigVol, '', 'tap volatility off'); eq(sigView.pairs.length, all, 'off = all');
       n('sigVol', '1.2'); n('sigAdx', 'lt|20'); resetSigWhich(); eq(sigVolKey() + sigAdxKey(), '', 'Reset clears both');
+      // v.335 (lakky: "ema to work only in lossing phase only and in adx to work evertime"): volatility only in a losing phase, ADX always.
+      { const k0 = state.ui.sigKind; state.ui.sigKind = 'trendline'; delete state.ui.sigLp;
+        const adxAll = n('sigAdx', 'gt|30'), both = n('sigVol', '1.1');
+        sigLpSet('on'); eq(sigView.pairs.length, both, 'phase on, nothing picked: both filters every time');
+        if (!document.querySelector('#sigLpInd [data-siglpind="vol"]') || !document.querySelector('#sigLpInd [data-siglpind="adx"]')) bad.push('Filters chips in the Losing phase row');
+        sigLpSet('ind', 'vol');
+        eq(sigLpOpt().ind.join(), 'vol', 'saved pick');
+        eq(sigView.preLp.length, adxAll, 'volatility left out of the chain, ADX still in');
+        const vo = 1.1, ao = sigAdxParse('gt|30'), lp = sigLpFull('trendline', true);
+        if (!lp.pass) bad.push('phase has no indicator test');
+        const sim = withOutcomeCache(() => inSigScope(() => sigLpRun(sigLpItems(sigView.preLp), lp))), dropped = sim.all.filter(it => it.skip === 'lp');
+        eq(sigView.pairs.length, sigView.preLp.length - dropped.length, 'view = what the phase keeps');
+        if (!sim.phases.length) bad.push('no losing phase in the fixture');
+        if (dropped.some(it => !it.lp || sigVolPass(it.pr.signal, vo))) bad.push('dropped one outside a phase or one that passes');
+        if (sim.all.some(it => it.lp && !it.skip && !sigVolPass(it.pr.signal, vo))) bad.push('one over 1.1x went in during a phase');
+        if (!sigView.pairs.every(pr => sigAdxPass(pr.signal, ao))) bad.push('ADX not used every time');
+        if (!(sigView.pairs.length >= both && sigView.pairs.length <= adxAll)) bad.push('counts ' + both + ' / ' + sigView.pairs.length + ' / ' + adxAll);
+        // by hand: everything outside a phase stays; inside, only what passes
+        const hand = sim.all.filter(it => !it.lp || sigVolPass(it.pr.signal, vo)).length;
+        eq(sigView.pairs.length, hand, 'by hand');
+        if (!/only in a losing phase/.test((document.getElementById('sigVolNote') || {}).innerText || '')) bad.push('volatility note');
+        if (/only in a losing phase/.test((document.getElementById('sigAdxNote') || {}).innerText || '')) bad.push('ADX note says phase only');
+        if (!/with BTC volatility/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary: ' + document.getElementById('sigWhichSum').innerText);
+        eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings follows the phase-only filter');
+        { const sec0 = state.ui.sigSec; state.ui.sigSec = 'lp'; renderSignalsTable();
+          if (!/trade only what passes BTC volatility/.test((document.getElementById('sigLpRule') || {}).innerText || '')) bad.push('card rule line: ' + ((document.getElementById('sigLpRule') || {}).innerText));
+          if (!document.getElementById('sigLpCmp')) bad.push('card compares with the phase');
+          state.ui.sigSec = sec0; renderSignalsTable(); }
+        sigLpSet('ind', 'vol'); eq(sigView.pairs.length, both, 'unpicked: every time again');
+        sigLpSet('on'); n('sigVol', ''); n('sigAdx', ''); delete state.ui.sigLp; state.ui.sigKind = k0; renderSignalsTable(); }
       sigEmaData.clear(); sigEmaMemo.clear(); renderSignalsTable();
       return bad;
     });
