@@ -10227,7 +10227,8 @@ async function bestSettingsRun() {
         const out = { bad: [] };
         Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '', sigChan: '', sigMarket: '', sigAsset: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigPart: { q: 0, beQ: 0 }, sigTrail: { on: false }, sigLvl: '', sigLvlOff: [], sigTlType: '' });
         sigFixCoins = true; renderSignalsTable();
-        const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx', 'lp'];
+        // Few settings free (CI time: two full runs must fit the step's limit): Exit at, Trail TP and BTC day.
+        const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'trail', 'btc'].indexOf(id) === -1);
         const val = (r, rank) => { const c = r.combo; return bsRankOf(rank).v(c.st, c.tr, c.te); };
         state.ui.bsOpt = { mode: 'deep', rank: 'steady', off }; await bsRun(); const dv = val(BS.res, 'steady');
         state.ui.bsOpt = { mode: 'thor', rank: 'steady', off }; await bsRun(); out.thor = { mode: BS.res.mode, deep: dv, thor: val(BS.res, 'steady'), err: BS.res.err || '' };
@@ -10269,7 +10270,8 @@ async function bestSettingsRun() {
       // Compare every way: one run per Best means and per search kind (a pair run once), the card back on your options,
       // each row = a run of its own with those options, Use puts a row's mix on the tab.
       const all = await page.evaluate(async () => {
-        const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx', 'lp'];
+        // Only Exit at free: 8 Best means and 4 search kinds stay quick.
+        const off = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt');
         state.ui.bsOpt = { mode: 'quick', rank: 'steady', off }; renderSignalsTable();
         await bsRunAll();
         const rows = BS.all.rows, out = { n: rows.length, keys: rows.map(x => x.grp + ':' + x.k).join(), back: [BS.res.opt.mode, BS.res.opt.rank, state.ui.bsOpt.mode, state.ui.bsOpt.rank].join(), dom: document.querySelectorAll('#sigBestAllT tr[data-bsall]').length, phases: (p => !!p && (p.rows.length > 0 || !!p.why))(BS.res.phases) };
