@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.334">
+  <meta name="app-version" content="2026-12-20.335">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -5066,12 +5066,15 @@
       renderSigGradeBar(kind, sigGradeCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
       if (grK) { pairs = pairs.filter(pr => sigGradePass(pr.signal, grK)); preCoin = preCoin.filter(pr => sigGradePass(pr.signal, grK)); }
       // EMA (v.326): crypto only, like the BTC rows; the daily candles load in the background and the tab redraws.
+      // Losing phase only (v.335, lakky 2026-12-20: "i want ema to work only in lossing phase only and in adx to work
+      // evertime"): an indicator picked in the Losing phase row is not used here; the phase uses it on its own trades.
+      const lpInd = sigLpInd(kind, btcHere); sigLpOnlyNow = lpInd.skip; sigView.lpCrypto = btcHere;
       const emaO = btcHere ? sigEmaOpt() : null, emaN0 = pairs.length;
       document.querySelectorAll('#view-signals .sig-row[data-k="ema"]').forEach(r => r.classList.toggle('hidden', !btcHere));
       if (emaO) {
         sigEmaLoad(preCoin, emaO, renderSignalsTable);
         renderSigEmaBar(sigEmaCounts(pairs, emaO));
-        pairs = pairs.filter(pr => sigEmaPass(pr.signal, emaO)); preCoin = preCoin.filter(pr => sigEmaPass(pr.signal, emaO));
+        if (!lpInd.skip.ema) { pairs = pairs.filter(pr => sigEmaPass(pr.signal, emaO)); preCoin = preCoin.filter(pr => sigEmaPass(pr.signal, emaO)); }
       } else renderSigEmaBar(null);
       // BTC volatility and ADX (v.327): crypto only, read on the same daily candles as EMA.
       const volX = btcHere ? sigVolParse(state.ui.sigVol) : 0, adxO = btcHere ? sigAdxParse(state.ui.sigAdx) : null, volN0 = pairs.length;
@@ -5079,13 +5082,13 @@
       if (volX) {
         sigEmaLoad(preCoin, { src: "btc" }, renderSignalsTable);
         renderSigVolBar(sigIndCounts(pairs, "btc", "atrRel", sig => sigVolPass(sig, volX)));
-        pairs = pairs.filter(pr => sigVolPass(pr.signal, volX)); preCoin = preCoin.filter(pr => sigVolPass(pr.signal, volX));
+        if (!lpInd.skip.vol) { pairs = pairs.filter(pr => sigVolPass(pr.signal, volX)); preCoin = preCoin.filter(pr => sigVolPass(pr.signal, volX)); }
       } else renderSigVolBar(null);
       const adxN0 = pairs.length;
       if (adxO) {
         sigEmaLoad(preCoin, { src: "coin" }, renderSignalsTable);
         renderSigAdxBar(sigIndCounts(pairs, "coin", "adx", sig => sigAdxPass(sig, adxO)));
-        pairs = pairs.filter(pr => sigAdxPass(pr.signal, adxO)); preCoin = preCoin.filter(pr => sigAdxPass(pr.signal, adxO));
+        if (!lpInd.skip.adx) { pairs = pairs.filter(pr => sigAdxPass(pr.signal, adxO)); preCoin = preCoin.filter(pr => sigAdxPass(pr.signal, adxO)); }
       } else renderSigAdxBar(null);
       renderSigCapBar(); renderSigOneBar();
       // Max trades / One trade per coin pick from what every alert did: price all of them, not only those kept
@@ -5094,10 +5097,10 @@
       const preLimit = pairs;
       if (sigLimitOn()) { pairs = sigCapPairs(pairs); preCoin = sigCapPairs(preCoin); }
       // Losing phase (v.321): after Max trades / One trade per coin, as the bot would only count trades it took.
-      const preLp = pairs, lpOnT = sigLpHere(kind) && sigLpOpt(kind).on && !!sigLpOpt(kind).keep;
+      const preLp = pairs, lpOnT = sigLpHere(kind) && lpActive(sigLpFull(kind, btcHere));
       sigView.preLp = preLp;
-      renderSigLpBar(kind, preLp);
-      if (lpOnT) { pairs = sigLpPairs(pairs, kind); preCoin = sigLpPairs(preCoin, kind); }
+      renderSigLpBar(kind, preLp, btcHere);
+      if (lpOnT) { pairs = sigLpPairs(pairs, kind, btcHere); preCoin = sigLpPairs(preCoin, kind, btcHere); }
 
       // Alerts whose stop is under 0.2% cannot be traded profitably: the 0.10% round-trip
       // fee alone is over half of R, and stop slippage adds more. They swing the
@@ -12921,6 +12924,7 @@
       if (cnt && cnt.wait) bits.push('loading daily candles (' + cnt.wait + ' to go)');
       if (cnt && cnt.none) bits.push(cnt.none + ' with no EMA yet (' + (o.rule === 'ext' ? 'kept' : 'left out') + ')');
       if (sigEmaErr && !(cnt && cnt.wait)) bits.push(sigEmaErr);
+      if (sigLpOnlyNow.ema) bits.push('used only in a losing phase (Losing phase row)');
       note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Backtest only, the bot never reads it.';
       bar.appendChild(note);
     }
@@ -13028,12 +13032,14 @@
       return c;
     }
     function sigIndNote(bar, id, cnt) {
+      const lpOnly = id === 'sigVolNote' ? sigLpOnlyNow.vol : id === 'sigAdxNote' ? sigLpOnlyNow.adx : false;
       const note = document.createElement('div'); note.id = id; note.className = 'text-[10px] text-slate-500';
       const bits = [];
       if (cnt) bits.push('keeps ' + cnt.keep + ' of ' + cnt.all + ' alerts');
       if (cnt && cnt.wait) bits.push('loading daily candles (' + cnt.wait + ' to go)');
       if (cnt && cnt.none) bits.push(cnt.none + ' with no value yet (kept)');
       if (sigEmaErr && !(cnt && cnt.wait)) bits.push(sigEmaErr);
+      if (lpOnly) bits.push('used only in a losing phase (Losing phase row)');
       note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Backtest only, the bot never reads it.';
       bar.appendChild(note);
     }
@@ -16294,9 +16300,10 @@
       if (state.ui.bsPhase) { const ph = state.ui.bsPhase; steps.push(["p|" + ph, g => bsPhaseOf(g) === ph]); }
       { const dk = sigDowKey(); if (dk) steps.push(["d|" + dk, g => sigDowPass(g, dk)]); }
       { const gk = sigGradeKey(); if (gk) steps.push(["g|" + gk, g => sigGradePass(g, gk)]); }
-      { const eo = cryptoHere ? sigEmaOpt() : null; if (eo) steps.push(["e|" + JSON.stringify(eo), g => sigEmaPass(g, eo)]); }
-      { const vx = cryptoHere ? sigVolParse(state.ui.sigVol) : 0; if (vx) steps.push(["v|" + vx, g => sigVolPass(g, vx)]); }
-      { const ao = cryptoHere ? sigAdxParse(state.ui.sigAdx) : null; if (ao) steps.push(["a|" + JSON.stringify(ao), g => sigAdxPass(g, ao)]); }
+      const lpi = sigLpInd(sigKind(), cryptoHere).skip;   // an indicator kept for the Losing phase only
+      { const eo = cryptoHere && !lpi.ema ? sigEmaOpt() : null; if (eo) steps.push(["e|" + JSON.stringify(eo), g => sigEmaPass(g, eo)]); }
+      { const vx = cryptoHere && !lpi.vol ? sigVolParse(state.ui.sigVol) : 0; if (vx) steps.push(["v|" + vx, g => sigVolPass(g, vx)]); }
+      { const ao = cryptoHere && !lpi.adx ? sigAdxParse(state.ui.sigAdx) : null; if (ao) steps.push(["a|" + JSON.stringify(ao), g => sigAdxPass(g, ao)]); }
       let pairs = a.pairs;
       if (!m) steps.forEach(([, t]) => { pairs = pairs.filter(pr => t(pr.signal)); });
       else if (steps.length) {
@@ -16305,7 +16312,7 @@
       }
       pairs = sigNewsPairs(pairs);
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
-      pairs = sigLpPairs(pairs, sigKind());           // and the Losing phase row (off for the bot's setups: botWith clears it)
+      pairs = sigLpPairs(pairs, sigKind(), cryptoHere); // and the Losing phase row (off for the bot's setups: botWith clears it)
       if (state.ui.sigSkipTiny === true && !noTiny) pairs = pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); });
       if (when) pairs = pairs.filter(pr => when(pr.signal));
       // blocked: the Coins options the tab greys here (they keep nothing); a pick among them goes back to All on Use.
@@ -19268,6 +19275,10 @@
     const BOT_LP_MS = { "1d": 864e5, "3d": 3 * 864e5, "7d": 7 * 864e5, "14d": 14 * 864e5 };
     const BOT_LP_MAX = { trades: 15, days: 10 };
     const BOT_LP_OLD = { brk: ["spbr", "rsbr"], tch: ["support", "resistance"] };
+    // Indicator filters that can wait for a losing phase (v.335, Signals tab only): picked, the row's filter is not
+    // used at other times, and in a phase a trade must also pass it.
+    const LP_IND = [["ema", "EMA"], ["vol", "BTC volatility"], ["adx", "ADX"]];
+    let sigLpOnlyNow = {};
     // A saved losing phase, normalised. keep: the types picked for the phase, null while none is picked (the filter then
     // leaves every trade in and the card only suggests), [] = trade nothing in the phase. v.319's TL breaks + Fib L3 + L4
     // was a default, not lakky's pick, so it reads as not picked; v.319's TL breaks / touches become their two types each.
@@ -19279,7 +19290,8 @@
       return {
         on: o.on === true, by, n: n >= 2 && n <= BOT_LP_MAX[by] ? n : by === "days" ? 3 : 5, keep,
         sets: Array.isArray(o.sets) ? o.sets.filter(k => typeof k === "string" && k.length <= 24) : null,
-        hold: BOT_LP_HOLD.some(x => x[0] === o.hold) ? o.hold : "7d"
+        hold: BOT_LP_HOLD.some(x => x[0] === o.hold) ? o.hold : "7d",
+        ind: Array.isArray(o.ind) ? LP_IND.map(x => x[0]).filter(k => o.ind.indexOf(k) !== -1) : []
       };
     }
     function botLpOpt() { return lpNorm(state.ui.botLp); }
@@ -19297,7 +19309,8 @@
       return sigTlLine(g) === 0 ? (sh ? "spbr" : "support") : (sh ? "resistance" : "rsbr");
     }
     const lpTypeLab = k => (BOT_LP_TYPES.find(x => x[0] === k) || [k, k])[1];
-    function botLpKeeps(lp, it) { return lp.keep.indexOf(botLpType(it.pr && it.pr.signal)) !== -1 && (!lp.sets || lp.sets.indexOf(it.s) !== -1); }
+    function botLpKeeps(lp, it) { const g = it.pr && it.pr.signal; return (!lp.keep || lp.keep.indexOf(botLpType(g)) !== -1) && (!lp.sets || lp.sets.indexOf(it.s) !== -1) && (!lp.pass || lp.pass(g)); }
+    const lpActive = lp => !!lp && lp.on && (!!lp.keep || !!lp.pass);
     const botLpDayOf = ms => Math.floor((ms + 19800000) / 864e5), botLpDayStart = d => d * 864e5 - 19800000;
     // The losing-phase clock over the taken trades: done = closed trades with a result, by close time (oldest first).
     function botLpClock(lp) {
@@ -19358,7 +19371,7 @@
       const rank = it => it.s in ord ? ord[it.s] : 100;
       const all = items.slice().sort((a, b) => a.t - b.t || rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
       const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0, news: 0, lp: 0 }, busy = {};
-      const lp = lim.lp && lim.lp.on && lim.lp.keep ? lim.lp : null, clock = lp ? botLpClock(lp) : null;
+      const lp = lpActive(lim.lp) ? lim.lp : null, clock = lp ? botLpClock(lp) : null;
       let killFrom = null;
       all.forEach(it => {
         it.skip = ""; it.lp = false;
@@ -19407,7 +19420,7 @@
       if (m.ks !== ks) {
         const base = botLpStats(run(null));
         // What each type and strategy did in the phases when nothing is left out (same start and length).
-        const seen = run(Object.assign({}, on, { keep: types, sets: null }));
+        const seen = run(Object.assign({}, on, { keep: types, sets: null, pass: null, indK: "" }));
         const grp = (f, lab) => {
           const g0 = {};
           seen.taken.filter(it => it.o).forEach(it => { const k = f(it); if (!k) return; const g = g0[k] || (g0[k] = { k, lab: lab(k), inR: [], outR: [] }); (it.lp ? g.inR : g.outR).push(it.o.r); });
@@ -19422,11 +19435,11 @@
           mixes.push(Object.assign({ keep }, botLpStats(run(Object.assign({}, on, { keep })))));
         }
         m.ks = ks; m.kk = null;
-        m.a = { base, byType: grp(it => botLpType(it.pr && it.pr.signal), lpTypeLab), bySet: S ? grp(it => it.s, setLab) : [], seenPh: seen.phases.length, mixes, types };
+        m.a = { base, byType: grp(it => botLpType(it.pr && it.pr.signal), lpTypeLab), bySet: S ? grp(it => it.s, setLab) : [], seenPh: seen.phases.length, mixes, types, ind: !!on.pass };
       }
       const kk = JSON.stringify(lp.keep);
       if (m.kk !== kk) {
-        if (!lp.keep) m.b = { now: m.a.base, phases: [], starts: [], holds: [] };
+        if (!lp.keep && !lp.pass) m.b = { now: m.a.base, phases: [], starts: [], holds: [] };
         else {
           const withLp = run(on), starts = [];
           // Start after 3-9 losses / 2-9 losing days, with this Then trade and For.
@@ -19443,7 +19456,7 @@
     }
     // The best mixes to try: at least 10 trades, by R ÷ drawdown (then Total R). Every type is the same as normal, so it is left out.
     function lpSuggest(rep) {
-      return rep.mixes.filter(x => x.keep.length < rep.types.length && x.trades >= 10 && x.rdd != null).sort((a, b) => b.rdd - a.rdd || b.tot - a.tot || a.keep.length - b.keep.length).slice(0, 5);
+      return rep.mixes.filter(x => (rep.ind || x.keep.length < rep.types.length) && x.trades >= 10 && x.rdd != null).sort((a, b) => b.rdd - a.rdd || b.tot - a.tot || a.keep.length - b.keep.length).slice(0, 5);
     }
     function botLpReport(items, c, o, lp, S, types) {
       const lim = { coin: o.coin, kill: o.kill, rate: o.rate };
@@ -19463,6 +19476,7 @@
       // A suggestion's Use: those types, and the phase on (lakky taps it, nothing is switched on by itself).
       else if (k === "mix") { const cur = String(v || "").split(","); lp.keep = tk.filter(x => cur.indexOf(x) !== -1); lp.on = true; }
       else if (k === "clear") lp.keep = null;
+      else if (k === "ind" && LP_IND.some(x => x[0] === v)) { const i = lp.ind.indexOf(v); if (i === -1) lp.ind.push(v); else lp.ind.splice(i, 1); lp.ind = LP_IND.map(x => x[0]).filter(x => lp.ind.indexOf(x) !== -1); }
       else if (k === "set" && where === "bot") { const ks = botSetups().S.filter(s => !s.gone).map(s => s.k); const cur = lp.sets ? lp.sets.slice() : ks.slice(); const i = cur.indexOf(v); if (i === -1) cur.push(v); else cur.splice(i, 1); lp.sets = ks.every(x => cur.indexOf(x) !== -1) ? null : cur; }
       else if (k === "hold") { if (BOT_LP_HOLD.some(x => x[0] === v)) lp.hold = v; }
       if (where === "bot") state.ui.botLp = lp;
@@ -19481,7 +19495,7 @@
       out.start = '<select id="' + p + 'N" onchange="' + fn + '(\'n\',this.value)" class="' + sel + '">' + Array.from({ length: BOT_LP_MAX[lp.by] - 1 }, (_, i) => i + 2).map(n => '<option value="' + n + '"' + (n === lp.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>'
         + seg('By', [["trades", "losing trades in a row"], ["days", "losing days in a row"]], lp.by, 'by');
       out.keep = '<span id="' + p + 'Keep" class="inline-flex flex-wrap items-center gap-1">' + (types.length ? types.map(k => chip(!!lp.keep && lp.keep.indexOf(k) !== -1, lpTypeLab(k), fn + "('keep','" + k + "')", ' ' + dp + 'keep="' + k + '"')).join('') : '<span class="text-[11px] text-slate-500">no alerts in view</span>')
-        + '<span class="text-[11px] text-slate-500">' + (lp.keep == null ? 'none picked yet: every trade stays in. Pick, or use a suggestion in the Losing phase card' : lp.keep.length ? '' : 'nothing: no trades in the phase') + '</span>'
+        + '<span class="text-[11px] text-slate-500">' + (lp.keep == null ? (lp.pass ? 'none picked: every type, if it passes the filters picked below' : 'none picked yet: every trade stays in. Pick, or use a suggestion in the Losing phase card') : lp.keep.length ? '' : 'nothing: no trades in the phase') + '</span>'
         + (lp.keep != null ? '<button type="button" class="text-[11px] text-slate-400 hover:text-white underline" ' + dp + 'clear="1" onclick="' + fn + '(\'clear\')">clear</button>' : '') + '</span>';
       const live = (S || []).filter(s => !s.gone);
       out.sets = where === "bot" && live.length > 1 ? '<span id="botLpSets" class="inline-flex flex-wrap items-center gap-1">' + live.map(s => chip(!lp.sets || lp.sets.indexOf(s.k) !== -1, esc(s.label), "botLpSet('set','" + s.k + "')", ' data-botlpset="' + s.k + '"')).join('') + '</span>' : '';
@@ -19496,21 +19510,27 @@
       if (x.sets) h += row('Of', x.sets);
       return h + row('For', x.hold + '<span class="text-[11px] text-slate-500">then every strategy again</span>');
     }
+    // The indicator filters this phase uses only in it, as words ("" when none is set).
+    function lpIndTxt(lp) { const on = sigLpIndSet(); return (lp.ind || []).filter(k => on[k]).map(k => LP_IND.find(x => x[0] === k)[1]).join(' + '); }
     function lpRule(lp, S) {
-      const start = 'After ' + lp.n + (lp.by === 'days' ? ' losing days' : ' losses') + ' in a row';
+      const start = 'After ' + lp.n + (lp.by === 'days' ? ' losing days' : ' losses') + ' in a row', it = lp.pass ? lpIndTxt(lp) : '';
+      if (lp.keep == null && it) return start + ', trade only what passes ' + it + ' ' + (lp.hold === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]) + ', then every trade again (' + it + ' is not used outside the phase).';
       if (lp.keep == null) return start + ': no types picked yet, so every trade stays in. Pick them in Then trade, or tap Use on a suggestion below.';
       const types = lp.keep.length ? lp.keep.map(lpTypeLab).join(', ') : 'nothing';
       const sets = lp.sets ? ' of ' + (lp.sets.map(k => ((S || []).find(x => x.k === k) || {}).label || k).join(', ') || 'no strategy') : '';
-      return start + ', trade only ' + types + sets + ' ' + (lp.hold === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]) + ', then ' + (S ? 'every strategy' : 'every type') + ' again.';
+      return start + ', trade only ' + types + sets + (it ? ' that pass ' + it : '') + ' ' + (lp.hold === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]) + ', then ' + (S ? 'every strategy' : 'every type') + ' again.';
     }
     function botLpRule(lp, S) { return lpRule(lp, S); }
     // The short form for the filter summary and the laptop chips.
-    function lpShort(lp) { return lp.keep == null ? 'none picked' : (lp.keep.length ? lp.keep.map(lpTypeLab).join(' + ') : 'pause') + ' after ' + lp.n + (lp.by === 'days' ? ' losing days' : ' losses'); }
+    function lpShort(lp) {
+      const it = lpIndTxt(lp), what = lp.keep == null ? (it ? 'every type' : 'none picked') : lp.keep.length ? lp.keep.map(lpTypeLab).join(' + ') : 'pause';
+      return what + (it && (lp.keep == null || lp.keep.length) ? ' with ' + it : '') + (lp.keep == null && !it ? '' : ' after ' + lp.n + (lp.by === 'days' ? ' losing days' : ' losses'));
+    }
     // The result card: normal vs with the phase, the suggested mixes, every start, every length, what worked, the phases.
     function lpCardHtml(where, rep, lp, S, per) {
       const p = where === "bot" ? "botLp" : "sigLp", dp = "data-" + p.toLowerCase(), fn = where === "bot" ? "botLpSet" : "sigLpSet";
       const tone = v => v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
-      const f2 = v => v == null ? '—' : v.toFixed(2), b = rep.base, w = rep.now, has = lp.keep != null;
+      const f2 = v => v == null ? '—' : v.toFixed(2), b = rep.base, w = rep.now, has = lp.keep != null || !!lp.pass;
       const d = (x, y, good) => x == null || y == null ? '' : '<span class="' + ((y - x) * good > 1e-9 ? 'text-emerald-400' : (y - x) * good < -1e-9 ? 'text-rose-400' : 'text-slate-500') + '">' + (y - x > 0 ? '+' : '') + (Math.abs(y - x) < 0.005 ? '0' : (y - x).toFixed(2)) + '</span>';
       let h = '<section id="' + p + 'Card" class="bg-terminal-card border border-terminal-border rounded-lg p-3 mt-3">'
         + '<div class="flex flex-wrap items-baseline justify-between gap-2"><div class="text-white font-bold">Losing phase test</div><div class="text-[10.5px] text-slate-500">' + (per.mode === 'all' ? 'all dates' : 'this Period only: pick All for the long run') + '</div></div>'
@@ -19536,10 +19556,10 @@
             : 'No losing phase in this period with this start.') + '</p>';
       }
       // Suggestions: the best mixes of the types in view. They only show; nothing changes until Use is tapped.
-      const sug = lpSuggest(rep), cur = has ? lp.keep.join() : null;
+      const sug = lpSuggest(rep), cur = lp.keep ? lp.keep.join() : null;
       const mixLab = x => x.keep.length ? x.keep.map(lpTypeLab).join(' + ') : 'Nothing (pause trading)';
       const mixRow = (x, star) => '<tr class="border-t border-terminal-border/50' + (x.keep.join() === cur ? ' text-white font-semibold' : '') + '" ' + dp + 'mix="' + esc(x.keep.join()) + '"><td class="py-0.5 pr-2">' + esc(mixLab(x)) + (x.keep.join() === cur ? ' ◀' : '') + (star ? ' <span class="text-amber-300" title="Best R ÷ drawdown">★</span>' : '') + '</td><td class="text-right">' + x.ph + '</td><td class="text-right ' + tone(x.tot) + '">' + rfmt(x.tot) + '</td><td class="text-right">' + d(b.tot, x.tot, 1) + '</td><td class="text-right">' + (x.dd ? '-' + x.dd.toFixed(1) + 'R' : '0R') + '</td><td class="text-right">' + f2(x.rdd) + '</td><td class="text-right">' + (x.keep.join() === cur && lp.on ? '<span class="text-[10.5px] text-slate-500">in use</span>' : '<button type="button" class="text-amber-300 hover:underline" onclick="' + fn + '(\'mix\',\'' + x.keep.join() + '\')">Use</button>') + '</td></tr>';
-      const curRow = has && !sug.some(x => x.keep.join() === cur) ? rep.mixes.find(x => x.keep.join() === cur) : null;
+      const curRow = cur != null && !sug.some(x => x.keep.join() === cur) ? rep.mixes.find(x => x.keep.join() === cur) : null;
       h += '<div class="text-slate-300 font-semibold mt-3">Suggested: what to trade in the phase <span class="text-[10.5px] text-slate-500 font-normal">(every mix of the ' + rep.types.length + ' type' + (rep.types.length === 1 ? '' : 's') + ' here tested with this start and length; best R ÷ drawdown first, 10+ trades; you pick, Use turns it on)</span></div>'
         + (sug.length || curRow ? '<div class="overflow-x-auto mt-1"><table id="' + p + 'Mix" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">Trade only</th><th class="text-right">Phases</th><th class="text-right">Total R</th><th class="text-right">vs normal</th><th class="text-right">Max DD</th><th class="text-right">R ÷ DD</th><th></th></tr></thead><tbody>'
           + sug.map((x, i) => mixRow(x, i === 0 && x.rdd > (b.rdd == null ? -Infinity : b.rdd))).join('') + (curRow ? mixRow(curRow, false) : '')
@@ -19592,34 +19612,60 @@
       return out;
     }
     function sigLpRun(items, l) { return botSim(items, SIG_LP_C, { coin: false, kill: false, rate: false, lp: l }); }
-    function sigLpPairs(pairs, kind) {
-      const lp = sigLpOpt(kind);
-      if (!lp.on || !lp.keep || !sigLpHere(kind)) return pairs;
+    // Which indicator rows are set now (crypto views only read them).
+    function sigLpIndSet() { return { ema: !!sigEmaOpt(), vol: !!sigVolParse(state.ui.sigVol), adx: !!sigAdxParse(state.ui.sigAdx) }; }
+    // The indicators the Losing phase keeps for itself: skip (rows the chain leaves out), pass (the phase's test), k (memo key).
+    function sigLpInd(kind, cryptoHere) {
+      const out = { skip: {}, pass: null, k: "" }, lp = sigLpOpt(kind);
+      if (!cryptoHere || !sigLpHere(kind) || !lp.on || !lp.ind.length) return out;
+      const eo = sigEmaOpt(), vx = sigVolParse(state.ui.sigVol), ao = sigAdxParse(state.ui.sigAdx);
+      const t = { ema: eo ? g => sigEmaPass(g, eo) : null, vol: vx ? g => sigVolPass(g, vx) : null, adx: ao ? g => sigAdxPass(g, ao) : null };
+      const fs = lp.ind.filter(k => t[k]);
+      if (!fs.length) return out;
+      fs.forEach(k => { out.skip[k] = true; });
+      out.pass = g => fs.every(k => t[k](g));
+      out.k = JSON.stringify([fs, eo && eo.k, vx, ao && ao.k]);
+      return out;
+    }
+    // The tab's losing phase with its indicator test on it.
+    function sigLpFull(kind, cryptoHere) {
+      const lp = sigLpOpt(kind), x = sigLpInd(kind, cryptoHere);
+      if (x.pass) { lp.pass = x.pass; lp.indK = x.k; }
+      return lp;
+    }
+    function sigLpPairs(pairs, kind, cryptoHere) {
+      const lp = sigLpFull(kind, cryptoHere);
+      if (!lpActive(lp) || !sigLpHere(kind)) return pairs;
       const drop = new Set(sigLpRun(sigLpItems(pairs), lp).all.filter(it => it.skip === "lp").map(it => it.pr));
       return drop.size ? pairs.filter(pr => !drop.has(pr)) : pairs;
     }
     // The filter row: On / Off and, when on, the start, the types and the length.
-    function renderSigLpBar(kind, pairs) {
+    function renderSigLpBar(kind, pairs, cryptoHere) {
       const wrap = document.getElementById('sigLpWrap'), bar = document.getElementById('sigLpBar');
       if (!wrap || !bar) return;
       wrap.classList.toggle('hidden', !sigLpHere(kind));
       if (!sigLpHere(kind)) { bar.innerHTML = ''; return; }
-      const lp = sigLpOpt(kind), types = lpTypesOf(sigLpItems(pairs));
+      const lp = sigLpFull(kind, cryptoHere), types = lpTypesOf(sigLpItems(pairs)), set = sigLpIndSet();
       const chip = (on, lab, click, attrs) => '<button type="button"' + (attrs || '') + ' onclick="' + click + '" class="px-2.5 py-1 rounded-md font-semibold border ' + (on ? 'bg-terminal-card border-terminal-borderLight text-amber-400' : 'border-terminal-border text-slate-400 hover:text-white') + '">' + lab + '</button>';
       const x = lpCtl("sig", lp, types, null, chip), line = (lab, body) => '<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 w-20 shrink-0">' + lab + '</span>' + body + '</div>';
       bar.className = 'flex flex-col gap-1.5 text-[11px] font-mono';
-      bar.innerHTML = '<div class="flex flex-wrap items-center gap-2">' + x.on + '<span class="text-slate-500">' + (lp.on ? (lp.keep == null ? 'pick the types to trade after a losing run' : 'backtest only: after a losing run, only these types') : 'after a losing run, trade only some types (Losing phase section)') + '</span></div>'
-        + (lp.on ? line('Starts after', x.start) + line('Then trade', x.keep) + line('For', x.hold + '<span class="text-slate-500">then every type again</span>') : '');
+      // Indicator filters for the phase only: a picked one is not used outside it (crypto views, the rows above set it).
+      const ind = cryptoHere ? '<span id="sigLpInd" class="inline-flex flex-wrap items-center gap-1">' + LP_IND.map(([k, l]) => set[k]
+          ? chip(lp.ind.indexOf(k) !== -1, l, "sigLpSet('ind','" + k + "')", ' data-siglpind="' + k + '" title="Use ' + l + ' only in a losing phase: outside it every trade goes in"')
+          : '<span class="px-2.5 py-1 rounded-md border border-dashed border-terminal-border text-slate-600" data-siglpind="' + k + '" title="Set ' + l + ' in its own row first">' + l + '</span>').join('')
+        + '<span class="text-slate-500">' + (lp.pass ? 'used only in the phase, every time otherwise off' : 'picked = used only in the phase; not picked = used every time') + '</span></span>' : '';
+      bar.innerHTML = '<div class="flex flex-wrap items-center gap-2">' + x.on + '<span class="text-slate-500">' + (lp.on ? (lp.keep == null && !lp.pass ? 'pick the types to trade after a losing run' : 'backtest only: after a losing run, only these') : 'after a losing run, trade only some types (Losing phase section)') + '</span></div>'
+        + (lp.on ? line('Starts after', x.start) + line('Then trade', x.keep) + (ind ? line('Filters', ind) : '') + line('For', x.hold + '<span class="text-slate-500">then every type again</span>') : '');
     }
     function renderSigLp() {
       const host = document.getElementById('sigLp');
       if (!host) return;
       const kind = sigKind();
       if (!sigLpHere(kind)) { host.innerHTML = ''; return; }
-      const lp = sigLpOpt(kind), items = sigLpItems(sigView.preLp || sigView.pairs), types = lpTypesOf(items);
+      const lp = sigLpFull(kind, sigView.lpCrypto), items = sigLpItems(sigView.preLp || sigView.pairs), types = lpTypesOf(items);
       let h = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Losing phase</h3></div>'
         + '<p class="text-[11px] text-slate-400">After a run of losses, trade only some ' + (kind === 'fib' ? 'levels' : 'trendline types') + ' for a while, then every one again. Test it here on the alerts in view (every filter above counts).'
-        + (lp.on && lp.keep ? '' : ' <span class="text-slate-500">The filter is ' + (lp.on ? 'on with no types picked' : 'off') + ', so the other sections are not changed: pick in the filters\' Losing phase row, or tap Use on a suggestion.</span>') + '</p>';
+        + (lpActive(lp) ? '' : ' <span class="text-slate-500">The filter is ' + (lp.on ? 'on with no types picked' : 'off') + ', so the other sections are not changed: pick in the filters\' Losing phase row, or tap Use on a suggestion.</span>') + '</p>';
       if (!items.some(it => it.o)) { host.innerHTML = h + '<p class="text-[11px] text-slate-500 mt-2">No graded alerts in view yet.</p>'; return; }
       const rep = lpReport("sig", [kind, lpItemsSig(items)], l => sigLpRun(items, l), lp, types, null);
       host.innerHTML = h + lpCardHtml("sig", rep, lp, null, sigPeriod());
@@ -24339,6 +24385,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-20.335', pr: 242, title: 'Losing phase: EMA / volatility / ADX only in the phase', pts: ['Signals > Losing phase row has a new Filters line: EMA, BTC volatility, ADX', 'Pick one and it works only in a losing phase (off the rest of the time); leave it unpicked and it works every time as before', 'The Losing phase card, suggestions and Best settings follow it'] },
       { v: '2026-12-20.334', pr: 241, title: 'Best settings search much faster', pts: ['Signals > Best settings: the same search, same answer, in a fraction of the time (a CRYPTO 1D trendline Deep search with BTC day, BTC move, News, EMA, volatility and ADX free: 294 s before, 14 s now)', 'Each setting\'s option list is no longer worked out from scratch for every mix: the alerts per filter and each trade\'s result are kept for the whole search', 'A price read that fails (a coin the exchange does not answer for) is tried twice per search, not again for every mix'] },
       { v: '2026-12-20.333', pr: 240, title: 'Weekly audit: bad saved picks', pts: ['A picked day of the wrong shape (from a hand-edited backup) no longer breaks every Signals section: it is dropped on load.', 'The "checked" time beside Newest alert no longer reads NaN:NaN when its saved value is bad.'] },
       { v: '2026-12-17.332', pr: 239, title: 'Best settings: EMA, volatility and more', pts: ['Signals > Best settings now lists Weekday, Grade (trendlines), News trades, EMA, BTC volatility and ADX with the other Which alerts rows', 'They start as Stays; tap one to let the search try its options (EMA tries with / against trend on coin or BTC EMA 20-200 and Not stretched 10-30%)', 'Before a search it reads every coin\'s and BTC\'s daily candles once, so EMA / volatility / ADX results are complete'] },
