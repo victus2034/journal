@@ -92,5 +92,27 @@ export function speedChecks() {
   withOutcomeCache(() => { const a = sigGraded(pairs), b = sigGraded(pairs); if (a !== b || a.length !== 30) bad.push('sigGraded not kept in a draw'); });
   const c = sigGraded(pairs), d = sigGraded(pairs);
   if (c === d || c.map(x => x.pr.signal.id).join() !== d.map(x => x.pr.signal.id).join()) bad.push('sigGraded outside a draw');
+
+  // v.348: key and market tests without split / regex, the Losing phase bar's types without building every item.
+  const tlOld = sig => { const l = parseInt(String(sig.key || '').split('|')[3], 10); return l === 0 || l === 1 ? l : sig.side === 'short' ? 1 : 0; };
+  const brOld = sig => /^tlbreak\||\|br(@|$)/.test(String(sig && sig.key || ''));
+  const nseOld = sig => /^nse$/i.test(sig.market || '');
+  const bits = ['', '|', 'tlbreak', 'tlbreak|', 'br', '|br', '|br@', '@', '0', '1', '2', ' 1', '01', 'BTC', '1d', 'x'];
+  const keys = [undefined, null, '', 'tl|BTC|1d|0|5|6', 'tlbreak|SOL|4h|1|2|3', 'a|b|c|1|br', 'a|b|c|0|br@2'];
+  for (let k = 0; k < 3000; k++) keys.push(Array.from({ length: 1 + Math.floor(rnd() * 7) }, () => bits[Math.floor(rnd() * bits.length)]).join(rnd() < 0.7 ? '|' : ''));
+  keys.forEach(key => ['long', 'short'].forEach(side => {
+    const g = { key, side };
+    if (sigTlLine(g) !== tlOld(g)) bad.push('sigTlLine ' + JSON.stringify(g));
+    if (sigIsBreak(g) !== brOld(g)) bad.push('sigIsBreak ' + JSON.stringify(g));
+  }));
+  if (sigIsBreak(null) !== brOld(null)) bad.push('sigIsBreak null');
+  ['NSE', 'nse', 'Nse', 'nSE', 'crypto', 'CRYPTO', '', undefined, null, 'NSE ', ' nse', 'nse2'].forEach(m => { if (isNseSig({ market: m }) !== nseOld({ market: m })) bad.push('isNseSig ' + JSON.stringify(m)); });
+  const kinds = ['trendline', 'fib', 'zone'], lvls = ['L1', 'L2', 'L3', 'L4', ''];
+  for (let t = 0; t < 40; t++) {
+    const ps = Array.from({ length: Math.floor(rnd() * 60) }, (_, i) => ({ signal: { kind: kinds[Math.floor(rnd() * 3)], side: rnd() < 0.5 ? 'short' : 'long', key: 'x|y|1d|' + Math.floor(rnd() * 3) + '|' + i,
+      lvlWhatIf: rnd() < 0.5 ? lvls[Math.floor(rnd() * 5)] : '', date: rnd() < 0.15 ? 'bad' : '2026-12-' + String(1 + Math.floor(rnd() * 28)).padStart(2, '0'), time: '10:00' } }));
+    const want = lpTypesOf(ps.filter(pr => isFinite(tgtAlertMs(pr.signal))).map(pr => ({ pr })));
+    if (lpTypesOfPairs(ps).join() !== want.join()) bad.push('lpTypesOfPairs ' + t + ': ' + lpTypesOfPairs(ps).join() + ' vs ' + want.join());
+  }
   return bad;
 }
