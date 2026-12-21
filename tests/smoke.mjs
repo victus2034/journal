@@ -9925,6 +9925,7 @@ async function bestSettingsRun() {
     return r.abort();
   });
   const page = await ctx.newPage();
+  { const ev = page.evaluate.bind(page); let k = 0; page.evaluate = async (...a) => { const i = ++k, t = Date.now(); console.log('  [best settings step ' + i + ' starts ' + new Date().toISOString().slice(11, 19) + ']'); const r = await ev(...a); const s = (Date.now() - t) / 1000; if (s > 20) console.log('  [best settings step ' + i + ': ' + s.toFixed(0) + 's]'); return r; }; }
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
   try {
