@@ -23,6 +23,7 @@ import os from 'node:os';
 import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { EXPECTED, REPORT_ROWS, backtestXlsx, backtestCsv } from './backtest-fixture.mjs';
+import { speedChecks } from './speed-checks.mjs';
 import { createRequire } from 'node:module';
 const jsQR = createRequire(import.meta.url)('jsqr');
 
@@ -7939,6 +7940,19 @@ async function proLapRun() {
     }
     check(+per.b.rows[4][1] === per.b.n && per.b.rows[4][0].indexOf(' – ') !== -1, 'past Period All row = the view (' + per.b.n + '): ' + JSON.stringify(per.b.rows[4]));
     check(per.live.live === true && per.stale.live === false && per.stale.day === '2026-10-01', 'plPeriodAnchor live / stale: ' + JSON.stringify([per.live, per.stale]));
+    // v.348: the Alerts list is drawn when its section opens, not on every redraw behind another section.
+    const lazyLog = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      state.ui.sigKind = 'trendline'; state.ui.sigSec = 'overview'; renderSignalsTable(); await wait(100);
+      const host = document.getElementById('pl_alerts'); if (host) host.innerHTML = '';
+      renderSignalsTable(); await wait(100);
+      const behind = (document.getElementById('pl_alerts') || {}).innerHTML || '';
+      setSigSec('alerts'); await wait(100);
+      const rows = document.querySelectorAll('#pl_alerts tbody tr').length;
+      setSigSec('overview');
+      return { behind: behind.length, rows };
+    });
+    check(lazyLog.behind === 0 && lazyLog.rows > 0, 'Alerts list drawn only when its section opens: ' + JSON.stringify(lazyLog));
     // v.316 (lakky: "make that trend tab permeant ... for everyone"): every kind tab has the Trendline header:
     // title + line across the page, kind bar (+ Saved) row under it from the left, Load / More under that on the right,
     // and the title's line wraps the same on every tab.
@@ -7984,6 +7998,16 @@ async function proLapRun() {
     // Report: the numbers the header already shows are folded away (More numbers), the rest stay open.
     const fold = await page.evaluate(() => { const d = document.querySelector('#pl_report details[data-plfold="rpMore"]'); return { has: !!d, open: d && d.open, main: [...document.querySelectorAll('#pl_report > section .pl-kpi .pl-l')].map(x => x.textContent).slice(0, 8).join() }; });
     check(fold.has && !fold.open && /Fill rate/.test(fold.main) && !/Win rate/.test(fold.main), 'report folds the header repeats: ' + JSON.stringify(fold));
+    // v.347: a shut fold that takes real work (Outcomes / thin stops, Top coins vs all) is drawn when it is opened.
+    const lazy = await page.evaluate(() => {
+      const d = document.querySelector('#pl_report details[data-plfold="rpEnds"]'); if (!d) return { none: true };
+      const before = d.querySelector('.pl-fb').textContent.length;
+      d.open = true; plFoldSet(d);
+      const after = d.querySelector('.pl-fb').textContent;
+      d.open = false; plFoldSet(d);
+      return { before, ends: /How they ended/.test(after) && /If you skip thin stops/.test(after) && /Stop width/.test(after) && /Time of day/.test(after) };
+    });
+    check(lazy.before === 0 && lazy.ends, 'report fold drawn when opened: ' + JSON.stringify(lazy));
     // Alert log: the Won chip lists only wins, the search keeps one coin.
     await page.evaluate(() => setSigSec('alerts'));
     const log = await page.evaluate(() => {
@@ -11852,6 +11876,23 @@ async function sigKeyKeepRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals keeps each alert\'s candle key (same as a fresh one, renewed when the CoinDCX list changes)');
 }
 
+// v.347 / v.348 speed-ups give the same numbers as the code they replaced (tests/speed-checks.mjs: sigRunStats, the fall's
+// chance-again runs, the alerts a trade is matched against, the long equity curve, the graded list kept for a draw).
+async function speedRun() {
+  const errs = [];
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    (await page.evaluate(speedChecks)).forEach(e => errs.push(e));
+  } catch (e) { errs.push('threw: ' + e.message); }
+  finally { await ctx.close(); }
+  errs.forEach(e => { console.log('     ' + e); failures.push('speed: ' + e); });
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Faster stats, fall odds, alert matching and curves give the same numbers as before');
+}
+
 // Left menu shrinks to icons (v.328): ‹ makes a 64px icon strip, each icon still opens its tab, › opens the
 // full menu over the page, a tab pick / the shade / Esc closes it, the choice survives a reload, and
 // "Keep menu open" brings the full sidebar back. Under 1440px (no sidebar) the button never shows.
@@ -12659,6 +12700,7 @@ await hideBookRun(data);
 await hideZoneRun(data);
 await sideMenuRun(data);
 await sigKeyKeepRun(data);
+await speedRun();
 await pushRun(data);
 await backupRestoreRun(data);
 await iphoneRun(data);

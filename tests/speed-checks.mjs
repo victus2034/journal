@@ -1,0 +1,118 @@
+// Checks for the v.347 speed-ups: each faster function against a copy of the code it replaced, on random data, so the
+// numbers stay the same to the last digit. Runs inside the page (smoke.mjs speedRun: page.evaluate(speedChecks)), so it
+// must not use anything from this file's scope. Returns a list of what went wrong (empty = all good).
+export function speedChecks() {
+  const bad = [];
+  let seed = 20261221;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const same = (a, b) => JSON.stringify(a, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : Object.is(v, -0) ? '-0' : v)
+    === JSON.stringify(b, (k, v) => typeof v === 'number' && !isFinite(v) ? String(v) : Object.is(v, -0) ? '-0' : v);
+
+  // sigRunStats: the six-pass version it replaced.
+  const runOld = rs => {
+    const n = rs.length, wins = rs.filter(r => r > 0), losses = rs.filter(r => r < 0);
+    const gw = sum(wins), gl = -sum(losses), tot = sum(rs), mean = n ? tot / n : null;
+    const sd = n > 1 ? Math.sqrt(sum(rs.map(r => (r - mean) * (r - mean))) / (n - 1)) : null;
+    let eq = 0, peak = 0, maxDD = 0, under = 0, longest = 0, ws = 0, ls = 0, maxWs = 0, maxLs = 0;
+    rs.forEach(r => {
+      eq += r;
+      if (eq >= peak) { peak = eq; under = 0; } else { under++; longest = Math.max(longest, under); }
+      maxDD = Math.max(maxDD, peak - eq);
+      if (r > 0) { ws++; ls = 0; } else if (r < 0) { ls++; ws = 0; } else { ws = 0; ls = 0; }
+      maxWs = Math.max(maxWs, ws); maxLs = Math.max(maxLs, ls);
+    });
+    return {
+      n, wins: wins.length, losses: losses.length, win: n ? wins.length / n * 100 : null, tot, avg: mean,
+      avgWin: wins.length ? gw / wins.length : null, avgLoss: losses.length ? -gl / losses.length : null,
+      payoff: wins.length && losses.length ? (gw / wins.length) / (gl / losses.length) : null,
+      pf: gl > 0 ? gw / gl : (gw > 0 ? Infinity : null), sd, sqn: sd ? Math.sqrt(n) * mean / sd : null,
+      maxDD, longestDD: longest, recovery: maxDD > 0 ? tot / maxDD : null, maxWs, maxLs,
+      best: n ? Math.max(...rs) : null, worst: n ? Math.min(...rs) : null
+    };
+  };
+  const lists = [[], [0], [-0], [1], [-1], [0, -0, 0], [2, 2, 2], [-1, -1, 0, 0, 1.5]];
+  for (let k = 0; k < 60; k++) lists.push(Array.from({ length: 1 + Math.floor(rnd() * 400) }, () => rnd() < 0.1 ? 0 : +(rnd() * 4 - 1.6).toFixed(rnd() < 0.5 ? 2 : 6)));
+  lists.forEach((rs, i) => { if (!same(sigRunStats(rs), runOld(rs))) bad.push('sigRunStats list ' + i + ': ' + JSON.stringify(sigRunStats(rs)) + ' vs ' + JSON.stringify(runOld(rs))); });
+  // Past the length Math.max(...) can take, it still works.
+  const big = Array.from({ length: 300000 }, (_, i) => Math.sin(i) * 2);
+  try { const s = sigRunStats(big); if (s.best !== arrMax(big) || s.worst !== arrMin(big) || s.n !== 300000) bad.push('sigRunStats 300k best/worst'); } catch (e) { bad.push('sigRunStats 300k threw ' + e.message); }
+  if (arrMin([]) !== Infinity || arrMax([]) !== -Infinity || arrMin([3, -2, 5]) !== -2 || arrMax([3, -2, 5]) !== 5) bad.push('arrMin / arrMax');
+
+  // fallOdds: the version it replaced (every run walks every day it drew).
+  const oddsOld = (rows, f, obs) => {
+    const t0 = Date.parse(rows[0].d + 'T00:00:00Z'), t1 = Date.parse(rows[rows.length - 1].d + 'T00:00:00Z');
+    if (!isFinite(t0) || !isFinite(t1)) return null;
+    const D = Math.round((t1 - t0) / 864e5) + 1, by = new Map(); rows.forEach(x => { const a = by.get(x.d) || []; a.push(x.r); by.set(x.d, a); });
+    const days = []; for (let i = 0; i < D; i++) days.push(by.get(new Date(t0 + i * 864e5).toISOString().slice(0, 10)) || []);
+    const rr = estRng(20261209 + rows.length), hz = FALL_HORIZONS.concat([[D, 'same length as this history (' + D + ' days)']]), th = [30, 50, obs];
+    const out = hz.map(([H, label]) => {
+      const hit = [0, 0, 0];
+      for (let run = 0; run < FALL_RUNS; run++) {
+        let q = 1, pk = 1, dd = 0;
+        for (let h = 0; h < H; h++) { const a = days[(rr() * D) | 0]; for (let k = 0; k < a.length; k++) { q *= Math.max(0, 1 + f * a[k]); if (q >= pk) pk = q; else if (1 - q / pk > dd) dd = 1 - q / pk; } }
+        for (let k = 0; k < 3; k++) if (dd * 100 >= th[k]) hit[k]++;
+      }
+      return { H, label, p: hit.map(v => v / FALL_RUNS * 100) };
+    });
+    return { rows: out, th, D };
+  };
+  const dstr = n => new Date(Date.UTC(2025, 0, 1 + n)).toISOString().slice(0, 10);
+  [[0.01, 0.55, 40], [0.02, 0.5, 15], [0.1, 0.35, 60], [0.5, 0.3, 30], [1, 0.2, 25], [0.05, 0.62, 120]].forEach(([f, win, days], i) => {
+    const rows = []; for (let d = 0; d < days; d++) { if (rnd() < 0.25) continue; const k = 1 + Math.floor(rnd() * 5); for (let j = 0; j < k; j++) rows.push({ d: dstr(d), r: rnd() < win ? 1 + rnd() : -1 - rnd() * 0.2 }); }
+    if (!rows.length) return;
+    [10, 45, 100].forEach(obs => { if (!same(fallOdds(rows, f, obs), oddsOld(rows, f, obs))) bad.push('fallOdds case ' + i + ' at ' + obs + '%: ' + JSON.stringify(fallOdds(rows, f, obs)) + ' vs ' + JSON.stringify(oddsOld(rows, f, obs))); });
+  });
+
+  // alertsNear: exactly the alerts in the time window classifyTrade can accept, in the list's own order.
+  const list = Array.from({ length: 500 }, (_, i) => ({ id: i, ms: Date.UTC(2026, 0, 1) + Math.floor(rnd() * 200) * 864e5 + Math.floor(rnd() * 1440) * 60e3 }));
+  const ord = list.map((x, i) => i).sort((i, j) => list[i].ms - list[j].ms || i - j); list.byMs = { ord, ms: ord.map(i => list[i].ms) };
+  for (let k = 0; k < 40; k++) {
+    const ms = Date.UTC(2026, 0, 1) + Math.floor(rnd() * 260) * 864e5 + Math.floor(rnd() * 1440) * 60e3;
+    const want = list.filter(x => !(x.ms > ms + 5 * 60e3) && !(ms - x.ms > ALERT_LOOK_MAX)), got = alertsNear(list, ms);
+    if (want.map(x => x.id).join() !== got.map(x => x.id).join()) bad.push('alertsNear at ' + ms);
+  }
+  if (alertsNear([{ ms: 1 }], 5).length !== 1) bad.push('alertsNear without an index keeps the list');
+
+  // The equity curve draws a long list with fewer points: same first and last point, same lowest and highest.
+  try {
+    const vals = [0], dd = [0]; let e = 0, pk = 0; for (let i = 0; i < 200000; i++) { e += Math.sin(i / 50) + (i === 123457 ? -400 : 0) + (i === 54321 ? 300 : 0); vals.push(e); pk = Math.max(pk, e); dd.push(e - pk); }
+    const h = curveHtml({ id: 'spdT', title: 'T', vals, dd, fmt: v => String(v), startLab: () => '', ddFmt: v => String(v), ddLab: '', date: () => '', tip: () => '' });
+    const pts = (/<polyline points="([^"]+)"/.exec(h) || [])[1] || '';
+    const xy = pts.split(' ').map(p => p.split(',').map(Number));
+    if (xy.length > 8100 || xy.length < 1000) bad.push('curve points ' + xy.length);
+    const ys = xy.map(p => p[1]);
+    if (xy[0][0] !== 0 || xy[xy.length - 1][0] !== 1000) bad.push('curve ends ' + xy[0] + ' / ' + xy[xy.length - 1]);
+    const Y = v => +((curveReg.spdT.ax.hi - v) / (curveReg.spdT.ax.hi - curveReg.spdT.ax.lo) * 200).toFixed(1);
+    if (Math.min(...ys) !== Y(arrMax(vals)) || Math.max(...ys) !== Y(arrMin(vals))) bad.push('curve lost its high or low');
+    delete curveReg.spdT;
+  } catch (e) { bad.push('curve 200k threw ' + e.message); }
+
+  // One draw sorts the graded list once; outside a draw each call works it out.
+  const pairs = Array.from({ length: 30 }, (_, i) => ({ signal: { id: 'sp' + i, key: 'k' + i, date: '2026-12-' + String(1 + (i % 20)).padStart(2, '0'), time: '10:00', resultR: i % 3 ? 1 : -1, side: 'long', entry: 100, stop: 99 }, trade: null }));
+  withOutcomeCache(() => { const a = sigGraded(pairs), b = sigGraded(pairs); if (a !== b || a.length !== 30) bad.push('sigGraded not kept in a draw'); });
+  const c = sigGraded(pairs), d = sigGraded(pairs);
+  if (c === d || c.map(x => x.pr.signal.id).join() !== d.map(x => x.pr.signal.id).join()) bad.push('sigGraded outside a draw');
+
+  // v.348: key and market tests without split / regex, the Losing phase bar's types without building every item.
+  const tlOld = sig => { const l = parseInt(String(sig.key || '').split('|')[3], 10); return l === 0 || l === 1 ? l : sig.side === 'short' ? 1 : 0; };
+  const brOld = sig => /^tlbreak\||\|br(@|$)/.test(String(sig && sig.key || ''));
+  const nseOld = sig => /^nse$/i.test(sig.market || '');
+  const bits = ['', '|', 'tlbreak', 'tlbreak|', 'br', '|br', '|br@', '@', '0', '1', '2', ' 1', '01', 'BTC', '1d', 'x'];
+  const keys = [undefined, null, '', 'tl|BTC|1d|0|5|6', 'tlbreak|SOL|4h|1|2|3', 'a|b|c|1|br', 'a|b|c|0|br@2'];
+  for (let k = 0; k < 3000; k++) keys.push(Array.from({ length: 1 + Math.floor(rnd() * 7) }, () => bits[Math.floor(rnd() * bits.length)]).join(rnd() < 0.7 ? '|' : ''));
+  keys.forEach(key => ['long', 'short'].forEach(side => {
+    const g = { key, side };
+    if (sigTlLine(g) !== tlOld(g)) bad.push('sigTlLine ' + JSON.stringify(g));
+    if (sigIsBreak(g) !== brOld(g)) bad.push('sigIsBreak ' + JSON.stringify(g));
+  }));
+  if (sigIsBreak(null) !== brOld(null)) bad.push('sigIsBreak null');
+  ['NSE', 'nse', 'Nse', 'nSE', 'crypto', 'CRYPTO', '', undefined, null, 'NSE ', ' nse', 'nse2'].forEach(m => { if (isNseSig({ market: m }) !== nseOld({ market: m })) bad.push('isNseSig ' + JSON.stringify(m)); });
+  const kinds = ['trendline', 'fib', 'zone'], lvls = ['L1', 'L2', 'L3', 'L4', ''];
+  for (let t = 0; t < 40; t++) {
+    const ps = Array.from({ length: Math.floor(rnd() * 60) }, (_, i) => ({ signal: { kind: kinds[Math.floor(rnd() * 3)], side: rnd() < 0.5 ? 'short' : 'long', key: 'x|y|1d|' + Math.floor(rnd() * 3) + '|' + i,
+      lvlWhatIf: rnd() < 0.5 ? lvls[Math.floor(rnd() * 5)] : '', date: rnd() < 0.15 ? 'bad' : '2026-12-' + String(1 + Math.floor(rnd() * 28)).padStart(2, '0'), time: '10:00' } }));
+    const want = lpTypesOf(ps.filter(pr => isFinite(tgtAlertMs(pr.signal))).map(pr => ({ pr })));
+    if (lpTypesOfPairs(ps).join() !== want.join()) bad.push('lpTypesOfPairs ' + t + ': ' + lpTypesOfPairs(ps).join() + ' vs ' + want.join());
+  }
+  return bad;
+}
