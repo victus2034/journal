@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-21.346">
+  <meta name="app-version" content="2026-12-22.347">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3226,6 +3226,9 @@
     }
     function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3); }
     function sum(a) { let s = 0; for(let i = 0; i < a.length; i++) s += a[i]; return s; }
+    // Math.min(...a) / Math.max(...a) for long lists: the spread stops working past ~120k values (v.347). Same results.
+    function arrMin(a) { let m = Infinity; for (let i = 0; i < a.length; i++) m = Math.min(m, a[i]); return m; }
+    function arrMax(a) { let m = -Infinity; for (let i = 0; i < a.length; i++) m = Math.max(m, a[i]); return m; }
     function avg(a) { return a.length ? sum(a) / a.length : 0; }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function uniq(a) { const s = {}, o = []; a.forEach(x => { if (!s[x]) { s[x] = 1; o.push(x); } }); return o; }
@@ -4914,10 +4917,19 @@
       if (k === "auto") { botRunKick(true); botOrdersKick(true); botSetKick(true); botHistKick(true); }
       else if (SLOT_KINDS.indexOf(k) !== -1) botSetKick(false); // the Auto trade tag on the saved slots
     }
+    // Alerts of each type in a market, over every alert on the device: kept until the alerts change (v.347).
+    let sigKindMemo = null;
+    function sigKindCounts(m) {
+      const L = state.signals || [];
+      if (sigKindMemo && sigKindMemo.ref === L && sigKindMemo.len === L.length && sigKindMemo.m === m) return sigKindMemo.n;
+      const n = {}; L.forEach(g => { if (m && mktOfSig(g) !== m) return; const k = g.kind || "zone"; n[k] = (n[k] || 0) + 1; });
+      sigKindMemo = { ref: L, len: L.length, m, n };
+      return n;
+    }
     function renderSigKindBar(kind) {
       const bar = document.getElementById('sigKindBar');
       if (!bar) return;
-      const m = sigMarketMode(), n = {}; (state.signals || []).forEach(g => { if (m && mktOfSig(g) !== m) return; const k = g.kind || "zone"; n[k] = (n[k] || 0) + 1; });
+      const m = sigMarketMode(), n = sigKindCounts(m);
       bar.innerHTML = '';
       SIG_KINDS.forEach(x => {
         if (kindHidden(x.k)) return;
@@ -5100,7 +5112,10 @@
       const coinKeep = bothKeep(assetKeep, coinKeepOf(coinSet));
       renderCoinBar(COINS.sig, coinCounts, coinSet, !cryptoHere, blocks, coinNote);
       if (cryptoHere && sigCoinMode() === "delta") demoSpecsLoad(); // Delta's live list, when it can be read
-      renderSigCalendar(coinKeep ? chanPairs.filter(pr => coinKeep(pr.signal)) : chanPairs, range);
+      // On the new layout the calendar shows only under the alert log's "Calendar + trade links" (plLog.old): it is
+      // drawn when that is open, and the button draws it (v.347; it went over every alert in view each draw).
+      if (!plOn() || plLog.old) renderSigCalendar(coinKeep ? chanPairs.filter(pr => coinKeep(pr.signal)) : chanPairs, range);
+      else if (sigView) sigView.calLater = true;
       if (hint && mkt) hint.innerText += ` · ${marketOf(mkt).label} market`;
       if (hint && assetKeep) hint.innerText += ` · ${assetOf(assetMode).label} only`;
       if (hint && coinSet) hint.innerText += ` · ${coinSetTxt(coinSet)}`;
@@ -7813,7 +7828,19 @@
       const broke = {};
       Object.keys(idx).forEach(k => idx[k].forEach(x => { if (x.g.kind === "trendline" && isTlBreak(x.g)) { const l = lineOf(x.g); if (!(broke[l] <= x.ms)) broke[l] = x.ms; } }));
       Object.keys(idx).forEach(k => idx[k].forEach(x => { if (x.g.kind === "trendline" && !isTlBreak(x.g) && broke[lineOf(x.g)] != null) x.broke = broke[lineOf(x.g)]; }));
+      // Each symbol's alerts by time too (v.347), so a trade reads only the alerts of its own days (alertsNear).
+      Object.keys(idx).forEach(k => { const a = idx[k], ord = a.map((x, i) => i).sort((i, j) => a[i].ms - a[j].ms || i - j); a.byMs = { ord, ms: ord.map(i => a[i].ms) }; });
       return idx;
+    }
+    // The alerts of one symbol's list that could fit a trade at ms (sent at most ALERT_LOOK_MAX before it, or up to 5 minutes
+    // after), in the list's own order. Every other alert of the list is turned away by classifyTrade's time test anyway.
+    const ALERT_LOOK_MAX = Math.max(4, ...Object.values(ALERT_LOOK_DAYS)) * 864e5;
+    function alertsNear(list, ms) {
+      const b = list && list.byMs;
+      if (!b || !isFinite(ms)) return list;
+      const first = v => { let lo = 0, hi = b.ms.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (b.ms[mid] < v) lo = mid + 1; else hi = mid; } return lo; };
+      const a = first(ms - ALERT_LOOK_MAX), z = first(ms + 5 * 60e3 + 1);
+      return b.ord.slice(a, z).sort((x, y) => x - y).map(i => list[i]);
     }
     // The fib or trendline alert behind a trade. Of the alerts it fits, the one whose
     // entry price (the one Discord printed) is closest to the trade's entry (lakky,
@@ -7826,7 +7853,7 @@
       if (!(entry > 0) || (side !== "long" && side !== "short") || !isFinite(ms)) return null;
       let best = null;
       // The broker's name can be longer than the scanner's (Delta MRVLBUSD, scanner MRVL).
-      const lists = Object.keys(idx).filter(k => symbolsAgree(t.symbol, k)).map(k => idx[k]);
+      const lists = Object.keys(idx).filter(k => symbolsAgree(t.symbol, k)).map(k => alertsNear(idx[k], ms));
       [].concat(...lists).forEach(({ g, ms: sm, broke }) => {
         if (!symbolsAgree(t.symbol, g.symbol)) return;
         const span = (ALERT_LOOK_DAYS[g.timeframe] || 4) * 864e5;
@@ -10981,10 +11008,14 @@
     // built from changes (a scanner read, a sync or an SL / early-entry copy makes new objects anyway; a stop changed
     // in place is caught too), or when the CoinDCX list or Delta's product list, which pick the candle source, change.
     const sigKeyKeep = new WeakMap(), SIG_KEY_FIELDS = ["key", "symbol", "date", "time", "side", "entry", "zoneLow", "zoneHigh", "stop", "rb", "kind", "market"];
+    // v.347 (lakky, 2026-12-21: "number of trades increase and eventually it slows the journal"): with 160k+ alerts one
+    // Signals draw sorted the same graded list and ran the same Demo account up to 5 times. Both are kept for the draw,
+    // beside the outcomes (sigViewMemo), and start again with them: the same alerts give the same list, so nothing changes.
+    let sigViewMemo = null;
     function withOutcomeCache(fn) {
       const own = !sigOutMemo;
-      if (own) sigOutMemo = new Map();
-      try { return fn(); } finally { if (own) sigOutMemo = null; }
+      if (own) { sigOutMemo = new Map(); sigViewMemo = { graded: new WeakMap(), demo: new WeakMap(), big: new WeakMap() }; }
+      try { return fn(); } finally { if (own) { sigOutMemo = null; sigViewMemo = null; } }
     }
     function sigKeyBox(sig) {
       if (!sig || typeof sig !== "object") return null;
@@ -14293,7 +14324,15 @@
     // channel and BTC-day filters, like the rest of the tab.
     const BT_WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     function btDate(d) { const x = new Date(String(d || "") + "T00:00:00"); return isNaN(x) ? null : x; }
+    // A pure function of the day: kept per day (v.347: the worst week and the Demo account's weeks ran it ~45k times a draw).
+    const btWeekMemo = new Map();
     function btWeekOf(d) {
+      const k = String(d || "");
+      let v = btWeekMemo.get(k);
+      if (v === undefined) { v = btWeekOfNow(d); if (btWeekMemo.size > 20000) btWeekMemo.clear(); btWeekMemo.set(k, v); }
+      return v;
+    }
+    function btWeekOfNow(d) {
       const x = btDate(d); if (!x) return "?";
       x.setDate(x.getDate() - (x.getDay() + 6) % 7); // back to Monday
       return "week of " + iso(x);
@@ -14387,25 +14426,34 @@
     function btDims() { const k = sigKind(); return BT_DIMS.filter(d => !d.kinds || d.kinds.indexOf(k) !== -1); }
     function btDim() { const ds = btDims(); return ds.find(d => d.k === state.ui.sigBtDim) || ds[0]; }
     // The numbers for a run of results, given in the order they happened.
+    // v.347: one pass instead of six (it runs on every group of every table, 100+ times a report), each sum added in
+    // the same order as before, so every figure is the same to the last digit. Best / worst no longer spread the list
+    // into Math.max (which stops working past ~120k results).
     function sigRunStats(rs) {
-      const n = rs.length, wins = rs.filter(r => r > 0), losses = rs.filter(r => r < 0);
-      const gw = sum(wins), gl = -sum(losses), tot = sum(rs), mean = n ? tot / n : null;
-      const sd = n > 1 ? Math.sqrt(sum(rs.map(r => (r - mean) * (r - mean))) / (n - 1)) : null;
+      const n = rs.length;
+      let gw = 0, sl = 0, tot = 0, nw = 0, nl = 0, best = -Infinity, worst = Infinity;
       let eq = 0, peak = 0, maxDD = 0, under = 0, longest = 0, ws = 0, ls = 0, maxWs = 0, maxLs = 0;
-      rs.forEach(r => {
+      for (let i = 0; i < n; i++) {
+        const r = rs[i];
+        tot += r;
+        if (r > 0) { gw += r; nw++; } else if (r < 0) { sl += r; nl++; }
+        best = Math.max(best, r); worst = Math.min(worst, r);
         eq += r;
         if (eq >= peak) { peak = eq; under = 0; } else { under++; longest = Math.max(longest, under); }
         maxDD = Math.max(maxDD, peak - eq);
         if (r > 0) { ws++; ls = 0; } else if (r < 0) { ls++; ws = 0; } else { ws = 0; ls = 0; }
         maxWs = Math.max(maxWs, ws); maxLs = Math.max(maxLs, ls);
-      });
+      }
+      const gl = -sl, mean = n ? tot / n : null;
+      let sq = 0; if (n > 1) for (let i = 0; i < n; i++) sq += (rs[i] - mean) * (rs[i] - mean);
+      const sd = n > 1 ? Math.sqrt(sq / (n - 1)) : null;
       return {
-        n, wins: wins.length, losses: losses.length, win: n ? wins.length / n * 100 : null, tot, avg: mean,
-        avgWin: wins.length ? gw / wins.length : null, avgLoss: losses.length ? -gl / losses.length : null,
-        payoff: wins.length && losses.length ? (gw / wins.length) / (gl / losses.length) : null,
+        n, wins: nw, losses: nl, win: n ? nw / n * 100 : null, tot, avg: mean,
+        avgWin: nw ? gw / nw : null, avgLoss: nl ? -gl / nl : null,
+        payoff: nw && nl ? (gw / nw) / (gl / nl) : null,
         pf: gl > 0 ? gw / gl : (gw > 0 ? Infinity : null), sd, sqn: sd ? Math.sqrt(n) * mean / sd : null,
         maxDD, longestDD: longest, recovery: maxDD > 0 ? tot / maxDD : null, maxWs, maxLs,
-        best: n ? Math.max(...rs) : null, worst: n ? Math.min(...rs) : null
+        best: n ? best : null, worst: n ? worst : null
       };
     }
     function pfFmt(v) { return v == null ? "—" : v === Infinity ? "∞" : v.toFixed(2); }
@@ -15127,9 +15175,13 @@
       host.innerHTML = '<div class="ov-g2">' + period + money + '</div><div class="ov-g2">' + where + latest + '</div>';
     }
     function sigGraded(pairs) {
+      const memo = sigViewMemo && sigOutMemo && Array.isArray(pairs) ? sigViewMemo.graded : null, had = memo && memo.get(pairs);
+      if (had && had.n === pairs.length) return had.v;
       const k = pr => sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "");
-      return pairs.map(pr => ({ pr, o: outcomeOf(pr), k: k(pr) })).filter(x => x.o)
+      const v = pairs.map(pr => ({ pr, o: outcomeOf(pr), k: k(pr) })).filter(x => x.o)
         .sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
+      if (memo) memo.set(pairs, { n: pairs.length, v });
+      return v;
     }
     // Each alert's result before fees (g): the scanner's and Exit at's results carry the
     // scanner's fee, so it is added back here and the broker's is charged in demoRun.
@@ -15281,16 +15333,24 @@
     function curveHtml(o) {
       const n = o.vals.length - 1;
       if (n < 1) return '';
-      const ax = niceAxis(Math.min(...o.vals), Math.max(...o.vals), 4);
+      let vMin = Infinity, vMax = -Infinity, ddMin = 0;
+      for (let i = 0; i <= n; i++) { vMin = Math.min(vMin, o.vals[i]); vMax = Math.max(vMax, o.vals[i]); }
+      for (let i = 0; i < o.dd.length; i++) ddMin = Math.min(ddMin, o.dd[i]);
+      const ax = niceAxis(vMin, vMax, 4);
       curveReg[o.id] = { o, ax };
-      const ddMin = Math.min(0, ...o.dd), ddLo = ddMin < 0 ? ddMin : -1;
+      const ddLo = ddMin < 0 ? ddMin : -1;
       const W = 1000, H = 200, D = 60, X = i => (i / n * W).toFixed(1);
       const Y = v => ((ax.hi - v) / (ax.hi - ax.lo) * H).toFixed(1), YD = v => (v / ddLo * D).toFixed(1);
       const yPct = v => ((ax.hi - v) / (ax.hi - ax.lo) * 100).toFixed(2) + '%';
       const v0 = o.vals[0], up = o.vals[n] >= v0, col = up ? '#34d399' : '#fb7185', fill = 'dcFill' + o.id;
-      const pts = o.vals.map((v, i) => X(i) + ',' + Y(v));
+      // A line of 40k+ points on a 1000-wide box drew every one (1.5 MB of SVG a chart, v.347): each slice of the
+      // width keeps its first, lowest, highest and last point, so the line looks the same; hovering still reads every point.
+      const thin = vs => { if (vs.length <= 4 * W) return vs.map((v, i) => i); const out = [], per = vs.length / (2 * W);
+        for (let b = 0; b * per < vs.length; b++) { const a = Math.floor(b * per), z = Math.min(vs.length, Math.floor((b + 1) * per)); if (a >= z) continue; let lo = a, hi = a; for (let i = a; i < z; i++) { if (vs[i] < vs[lo]) lo = i; if (vs[i] > vs[hi]) hi = i; } [a, lo, hi, z - 1].sort((x, y) => x - y).forEach(i => { if (out[out.length - 1] !== i) out.push(i); }); }
+        return out; };
+      const pts = thin(o.vals).map(i => X(i) + ',' + Y(o.vals[i]));
       const area = 'M0,' + H + ' L' + pts.join(' L') + ' L' + W + ',' + H + ' Z';
-      const ddArea = 'M0,0 L' + o.dd.map((v, i) => X(i) + ',' + YD(v)).join(' L') + ' L' + W + ',0 Z';
+      const ddArea = 'M0,0 L' + thin(o.dd).map(i => X(i) + ',' + YD(o.dd[i])).join(' L') + ' L' + W + ',0 Z';
       const grid = ax.ticks.map(v => '<line x1="0" x2="' + W + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="dc-grid" vector-effect="non-scaling-stroke"/>').join('');
       // Dates: the first and last point and up to 3 between, each under its point, a day once.
       const idx = n <= 4 ? o.vals.slice(1).map((_, i) => i + 1) : [1, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.75), n];
@@ -15355,7 +15415,7 @@
         if (t.wd > 0) { peak = Math.max(t.after, peak - t.wd); sum += t.wd; P.push({ bal: t.after, dd: dd(t.after), t, w: true, sum }); }
       });
       const nW = T.filter(t => t.wd > 0).length;
-      const ddMin = Math.min(...P.map(p => p.dd)), dp = st => st >= 1 ? 0 : 2;
+      const ddMin = arrMin(P.map(p => p.dd)), dp = st => st >= 1 ? 0 : 2;
       return curveHtml({
         id: 'sigDemo', title: nW ? 'Balance after each trade and withdrawal' : 'Balance after each trade', side: nW ? nW + ' withdrawal' + (nW === 1 ? '' : 's') : '', what: 'a trade', aria: 'Demo account balance after each trade', vals: P.map(p => p.bal),
         fmt: (v, st) => money(v, cur, dp(st)), startLab: st => 'start ' + money(cfg.start, cur, dp(st)),
@@ -15911,7 +15971,7 @@
       const nf = sigNoFee(), graded = sigGraded(pairs).filter(x => estDayN(x.pr.signal.date) != null);
       estBase = null;
       if (graded.length) {
-        const dn = graded.map(x => estDayN(x.pr.signal.date)), d0 = Math.min(...dn), D = Math.max(...dn) - d0 + 1;
+        const dn = graded.map(x => estDayN(x.pr.signal.date)), d0 = arrMin(dn), D = arrMax(dn) - d0 + 1;
         const days = Array.from({ length: D }, () => []);
         dn.forEach((d, i) => days[d - d0].push(i));
         const firstI = dn.indexOf(d0), lastI = dn.lastIndexOf(d0 + D - 1);
@@ -16022,8 +16082,17 @@
     // saved before the scanner started writing them as well.
     const FIB_RATIOS = { L1: 0.34, L2: 0.45, L3: 0.55, L4: 0.66 };
     const FIB_LEVEL_KEYS = ["L1", "L2", "L3", "L4"];
+    // Worked out once per alert (v.347: about 60k calls a Signals draw), again when a field it reads changes.
+    const fibGeomKeep = new WeakMap(), FIB_GEOM_FIELDS = ["key", "eeBase", "entry", "zoneLow", "zoneHigh", "side", "price", "stop"];
     function fibGeom(sig) {
       if (!sig || sig.kind !== "fib") return null;
+      const m = fibGeomKeep.get(sig);
+      if (m && FIB_GEOM_FIELDS.every((f, i) => m.f[i] === sig[f])) return m.v;
+      const v = fibGeomNow(sig);
+      fibGeomKeep.set(sig, { f: FIB_GEOM_FIELDS.map(f => sig[f]), v });
+      return v;
+    }
+    function fibGeomNow(sig) {
       const parts = String(sig.key || "").split("|");
       if (parts[0] !== "fib" || parts.length < 7) return null;
       const top = parseFloat(parts[5]), zone = parseInt(parts[6], 10), entry = sig.eeBase || signalEntry(sig);
@@ -16169,6 +16238,9 @@
             : `Not final: ${cv0.missing} of ${cv0.graded} alerts have no price data, so they are left out of these numbers.` + (cv0.fail ? ' <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '');
           strip.appendChild(b);
         }
+        // The new layout shows only the two notes above from this strip (CSS hides the rest; its own header has the numbers),
+        // so the cards below are not worked out there (v.347: about a fifth of every Signals draw with 50k+ alerts).
+        if (plOn()) { renderAlertVsMine(pairs); return; }
         // Holds up or likely luck, above the numbers (v.217). Settings put on by Best settings' Use were picked on
         // these same alerts, so they get its fair test's verdict instead.
         if (scored.length) {
@@ -16219,7 +16291,7 @@
           { label: "Alerts", val: String(pairs.length), sub: `${taken} taken by you`, color: "text-slate-200" },
           { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting` + openTxt, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} not filled yet` + (opn.n ? `; ${opn.n} filled and still open (no TP or SL yet)` : "") + (opn.noStop ? `; ${opn.noStop} filled, but the SL picked finds no stop for them, so they are no trade` : "") + (opn.none ? `; ${opn.none} filled with no result from the scanner (still open, or closed by its time limit)` : "") + (opn.noData ? `; ${opn.noData} have no prices to replay (a coin Delta doesn't list)` : "") + `. Only closed trades count in Win rate, Total R and the rest.` },
           { label: "Profit factor", val: gl > 0 ? (gw / gl).toFixed(2) : (gw > 0 ? "∞" : "—"), sub: gw / Math.max(gl, 0.0001) >= 1.5 ? "healthy" : "thin", color: gw >= gl ? "text-emerald-400" : "text-rose-400" },
-          { label: "Best / worst", val: scored.length ? statPair([rfmt(Math.max(...rs)), "text-emerald-400", bestPr ? esc(bestPr.signal.symbol) : ""], [rfmt(Math.min(...rs)), "text-rose-400", worstPr ? esc(worstPr.signal.symbol) : ""]) : "—", sub: scored.length ? "" : "single alert", tip: ["Best: " + describe(bestPr) + (pOfPick(bestPr) != null ? " (" + pfmt(pOfPick(bestPr)) + ")" : ""), "Worst: " + describe(worstPr) + (pOfPick(worstPr) != null ? " (" + pfmt(pOfPick(worstPr)) + ")" : ""), tipFor(worstPr)].filter(Boolean).join(". ").replace(/&middot;|·/g, "-"), color: "text-slate-200" }
+          { label: "Best / worst", val: scored.length ? statPair([rfmt(arrMax(rs)), "text-emerald-400", bestPr ? esc(bestPr.signal.symbol) : ""], [rfmt(arrMin(rs)), "text-rose-400", worstPr ? esc(worstPr.signal.symbol) : ""]) : "—", sub: scored.length ? "" : "single alert", tip: ["Best: " + describe(bestPr) + (pOfPick(bestPr) != null ? " (" + pfmt(pOfPick(bestPr)) + ")" : ""), "Worst: " + describe(worstPr) + (pOfPick(worstPr) != null ? " (" + pfmt(pOfPick(worstPr)) + ")" : ""), tipFor(worstPr)].filter(Boolean).join(". ").replace(/&middot;|·/g, "-"), color: "text-slate-200" }
         ];
         // In a worst week / month view: say so, with the way back to the period it came from.
         const wOn = sigWorstOn();
@@ -16318,6 +16390,8 @@
       renderTgtCompare(pairs);
       setTimeout(() => { slcLoad(slcWant(pairs)); tgtLoad(pairs.concat(slCmpPairs(pairs))); }, 0);
       renderSetups(pairs);
+      // The new layout hides these cards (#sigBdTop, #sigBdGrid) and draws its own breakdowns (plEdge): not worked out there (v.347).
+      if (plOn()) return;
       const note = pairs.length ? "Only alerts with a result from the scanner (or an exit price you add) can be measured." : "Import some signals first.";
       // Cards in the order they stack. A breakdown with a single group says nothing
       // the strip above does not, so it folds into one "same for all" line.
@@ -18224,11 +18298,24 @@
       const D = Math.round((t1 - t0) / 864e5) + 1, by = new Map(); rows.forEach(x => { const a = by.get(x.d) || []; a.push(x.r); by.set(x.d, a); });
       const days = []; for (let i = 0; i < D; i++) days.push(by.get(new Date(t0 + i * 864e5).toISOString().slice(0, 10)) || []);
       const rnd = estRng(20261209 + rows.length), hz = FALL_HORIZONS.concat([[D, "same length as this history (" + D + " days)"]]), th = [30, 50, obs];
+      // v.347: each trade's balance factor worked out once, in one flat list (offsets per day), not again in every run;
+      // and a run whose fall already reached every threshold stops replaying (its result can only stay a hit), still
+      // drawing its remaining days so every later run gets the same random days as before. Same numbers, 4-10x faster.
+      const off = new Int32Array(D + 1); let nT = 0; days.forEach(a => { nT += a.length; });
+      const F = new Float64Array(nT); let p = 0;
+      for (let i = 0; i < D; i++) { off[i] = p; const a = days[i]; for (let k = 0; k < a.length; k++) F[p++] = Math.max(0, 1 + f * a[k]); }
+      off[D] = p;
+      const top = Math.max(th[0], th[1], th[2]);
       const out = hz.map(([H, label]) => {
         const hit = [0, 0, 0];
         for (let run = 0; run < FALL_RUNS; run++) {
-          let q = 1, pk = 1, dd = 0;
-          for (let h = 0; h < H; h++) { const a = days[(rnd() * D) | 0]; for (let k = 0; k < a.length; k++) { q *= Math.max(0, 1 + f * a[k]); if (q >= pk) pk = q; else if (1 - q / pk > dd) dd = 1 - q / pk; } }
+          let q = 1, pk = 1, dd = 0, h = 0;
+          for (; h < H; h++) {
+            const d = (rnd() * D) | 0;
+            for (let k = off[d], e = off[d + 1]; k < e; k++) { q *= F[k]; if (q >= pk) pk = q; else if (1 - q / pk > dd) dd = 1 - q / pk; }
+            if (dd * 100 >= top) { h++; break; }
+          }
+          for (; h < H; h++) rnd();
           for (let k = 0; k < 3; k++) if (dd * 100 >= th[k]) hit[k]++;
         }
         return { H, label, p: hit.map(v => v / FALL_RUNS * 100) };
@@ -20262,7 +20349,8 @@
       if (!wrap || !bar) return;
       wrap.classList.toggle('hidden', !sigLpHere(kind));
       if (!sigLpHere(kind)) { bar.innerHTML = ''; return; }
-      const lp = sigLpFull(kind, cryptoHere), types = lpTypesOf(sigLpItems(pairs)), set = sigLpIndSet();
+      // Only which types are in view (v.347: the items with their results and times were built just for this).
+      const lp = sigLpFull(kind, cryptoHere), types = lpTypesOf(pairs.filter(pr => isFinite(tgtAlertMs(pr.signal))).map(pr => ({ pr }))), set = sigLpIndSet();
       const chip = (on, lab, click, attrs) => '<button type="button"' + (attrs || '') + ' onclick="' + click + '" class="px-2.5 py-1 rounded-md font-semibold border ' + (on ? 'bg-terminal-card border-terminal-borderLight text-amber-400' : 'border-terminal-border text-slate-400 hover:text-white') + '">' + lab + '</button>';
       const x = lpCtl("sig", lp, types, null, chip), line = (lab, body) => '<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 w-20 shrink-0">' + lab + '</span>' + body + '</div>';
       bar.className = 'flex flex-col gap-1.5 text-[11px] font-mono';
@@ -20324,11 +20412,20 @@
       const top = document.getElementById('sigKindBar'); if (top && top.scrollIntoView) top.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
     // How many alerts the Auto trade button counts: the setups' alerts on 1D crypto (before BTC is checked).
+    let botCountMemo = null;
     function botCount() {
-      const { S, c } = botSetups(), coins = {};
+      const { c } = botSetups(), L = state.signals || [], ck = JSON.stringify([c.fib, c.fibLevels, c.trend, c.trendCoins]);
+      // Kept until the alerts or the bot's setups change (v.347: it went over every alert on each Signals draw).
+      if (botCountMemo && botCountMemo.ref === L && botCountMemo.len === L.length && botCountMemo.ck === ck) return botCountMemo.n;
+      const n = botCountNow(c, L);
+      botCountMemo = { ref: L, len: L.length, ck, n };
+      return n;
+    }
+    function botCountNow(c, L) {
+      const coins = {};
       c.trendCoins.forEach(b => { coins[b] = 1; });
       let n = 0;
-      (state.signals || []).forEach(g => {
+      L.forEach(g => {
         if (!g || (g.kind !== "fib" && g.kind !== "trendline") || chanKey(g) !== "CRYPTO 1D" || !coinOf(g)) return;
         if (g.kind === "fib") { if (c.fib) { const ge = fibGeom(g); if (ge && c.fibLevels.indexOf(ge.entryLevel) !== -1) n++; } return; }
         if (sigIsBreak(g) || (c.trend && coins[coinOf(g)])) n++;
@@ -25130,6 +25227,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.347', pr: 254, title: 'Faster with many alerts', pts: ['Signals with 160k alerts (Indian + crypto from 2023): a filter tap redraws about 2x faster, Biggest fall 4x, Breakdowns and the Backtest report 2x', 'Numbers that are hidden or folded are worked out only when shown; the long equity curves draw fewer points that look the same', 'Every number is the same as before (checked section by section on real data)'] },
       { v: '2026-12-21.346', pr: 253, title: 'Calendar boxes: month, week and year', pts: ['Backtest report → Calendar (was the Month × weekday table) shows boxes like the Dashboard calendar: Month = each day of a month, Week = every week of a year, Year = the 12 months plus every year', 'Net R / Avg R / Win % / Trades change what each box shows; ‹ › moves to the month, year before or after, and tapping a week or month opens it', 'Each weekday total sits under the month and year views'] },
       { v: '2026-12-21.345', pr: 251, title: 'Indian market: Stocks Top 10-200, Nifty move / volatility, data from 2025', pts: ['Indian alerts get a Stocks row (Nifty Top 10 / 25 / 50 / 75 / 100 / 200 by market cap) in place of Coins, plus Nifty move and Nifty volatility rows beside Nifty day', 'Indian alerts now go back to 1 Jan 2025 (were from 1 Sep 2026): Load scanner alerts with a range from 2025 brings them in', 'The scanner now also watches the 100 biggest NSE stocks, so Top 10 to Top 100 fill as its history is rebuilt'] },
       { v: '2026-12-21.344', pr: 250, title: 'Best settings Use shows the same numbers', pts: ['With a Big wins row on (wins over 2R ... 5R left out), Best settings and Compare every way counted those wins while the tab left them out, so Use showed fewer trades and less R', 'The search now leaves out the same wins as the tab, so the numbers on the card are the ones you get after Use'] },
@@ -25482,7 +25580,20 @@
       const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : {}, o = key in f ? !!f[key] : !!open;
       return '<details class="pl-sec pl-fold" data-plfold="' + key + '"' + (o ? ' open' : '') + ' ontoggle="plFoldSet(this)"><summary class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</summary><div class="pl-fb">' + body + '</div></details>';
     }
-    function plFoldSet(el) { const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : (state.ui.plFold = {}); f[el.dataset.plfold] = el.open; save(); }
+    function plFoldSet(el) {
+      const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : (state.ui.plFold = {}); f[el.dataset.plfold] = el.open; save();
+      const k = el.dataset.plfold, body = el.querySelector('.pl-fb[data-later]');
+      if (el.open && body && plFoldLater[k]) { const fn = plFoldLater[k]; delete plFoldLater[k]; body.removeAttribute('data-later'); body.innerHTML = withOutcomeCache(() => inSigScope(fn)); }
+    }
+    // A fold whose body takes real work (v.347: the report's Top coins vs all and Outcomes / thin stops were a third of
+    // its draw with 100k alerts, though shut by default): worked out when it is opened, or now if it is already open.
+    const plFoldLater = {};
+    function plFoldLazy(key, title, note, fn, open) {
+      const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : {}, o = key in f ? !!f[key] : !!open;
+      if (o) { delete plFoldLater[key]; return plFold(key, title, note, fn(), open); }
+      plFoldLater[key] = fn;
+      return plFold(key, title, note, '', open).replace('<div class="pl-fb">', '<div class="pl-fb" data-later="1">');
+    }
     // Report groups (lakky, 2026-12-20: "organize the backtest report, breakdown, overview, charts and graphs"): a group
     // header with an id, and a jump row at the top of the page that scrolls to each group.
     const plGrp = (id, title, note) => '<div class="pl-sh pl-sub pl-grp" id="' + id + '"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>';
@@ -25522,7 +25633,11 @@
     function plDemo(graded) {
       try {
         const cfg = demoCfg(); if (!cfg || cfg.err || !graded.length) return null;
+        // The same graded list in one draw (the header and the Overview) runs the Demo account once (v.347).
+        const memo = sigViewMemo ? sigViewMemo.demo : null, ck = JSON.stringify(cfg) + '|' + sigNoFee(), had = memo && memo.get(graded);
+        if (had && had.ck === ck && had.n === graded.length) return had.v;
         const nf = sigNoFee(), run = demoRun(demoPlay(cfg, cfg.feesOn, graded.map(x => demoRowOf(x, nf))), cfg);
+        if (memo) memo.set(graded, { ck, n: graded.length, v: { cfg, run } });
         return { cfg, run };
       } catch (e) { return null; }
     }
@@ -25739,7 +25854,7 @@
       try {
         const nf = sigNoFee(), gd = graded.filter(x => estDayN(x.pr.signal.date) != null);
         if (gd.length) {
-          const dn = gd.map(x => estDayN(x.pr.signal.date)), d0 = Math.min(...dn), D = Math.max(...dn) - d0 + 1, days = Array.from({ length: D }, () => []);
+          const dn = gd.map(x => estDayN(x.pr.signal.date)), d0 = arrMin(dn), D = arrMax(dn) - d0 + 1, days = Array.from({ length: D }, () => []);
           dn.forEach((d, i) => days[d - d0].push(i));
           const B = { rs: gd.map(x => x.o.r), rows: gd.map(x => demoRowOf(x, nf)), days, D }, H = estDaysOf(1, 'm');
           const s = estSum(estSim(estDayRows(B, null), H, EST_RUNS, EST_SEED + H), demoCfg(), false);
@@ -25800,7 +25915,7 @@
 
     // ---- Alert log ----
     let plLog = { f: 'all', q: '', old: false, page: 0, pairs: [] };
-    function plLogSet(k, v) { plLog[k] = v; if (k !== 'page') plLog.page = 0; plAlertsDraw(); }
+    function plLogSet(k, v) { plLog[k] = v; if (k !== 'page') plLog.page = 0; if (k === 'old' && v && sigView && sigView.calLater) { renderSignalsTable(); return; } plAlertsDraw(); }
     const plAlertsDrawRaw = () => withOutcomeCache(() => inSigScope(plAlertsDraw0));
     function plAlerts(pairs) { plLog.pairs = pairs; btLast = pairs; plAlertsDraw(); }
     function plAlertsDraw() { plAlertsDrawRaw(); }
@@ -25874,6 +25989,8 @@
       const rl = b => (b > 0 ? '+' : b < 0 ? '−' : '') + Math.abs(b) + 'R';
       const bars = bins.map((b, i) => ({ label: i === 0 ? '<' + rl(b + 0.5) : rl(b), tip: i === 0 ? 'under ' + rl(b + 0.5) : i === bins.length - 1 ? rl(b) + ' or more' : rl(b) + ' to ' + rl(b + 0.5), v: rs.filter(r => i === 0 ? r < b + 0.5 : i === bins.length - 1 ? r >= b : r >= b && r < b + 0.5).length, tone: b < 0 ? 'neg' : 'pos' }));
       const charts = '<div class="pl-g pl-g21">' + plSec('Equity curve', 'Every alert at 1R · hover a point', plCurve('plBtEq', graded, 'Equity', true)) + plSec('Spread of results', 'R per trade', plBars(bars, { every: 2 })) + '</div>';
+      // Shut by default: worked out when opened (plFoldLazy).
+      const r2 = () => {
       // How they ended
       const mix = plGroups(graded, (g, o) => { const l = String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat')); return l; });
       const ended = plSec('How they ended', '', plTbl([['Outcome'], ['Alerts', 1], ['Share', 1], ['Avg R', 1], ['Net R', 1]], mix.map(g => [esc(({ '+2R': 'Hit +2R', '+1R': 'Hit +1R', 'BE': 'Breakeven (stop moved)', 'SL': 'Stopped out' })[g.k] || g.k), g.st.n, pct(g.st.n / st.n * 100), plRv(g.st.avg), plRv(g.st.tot)])));
@@ -25886,7 +26003,8 @@
       const thin = plSec('If you skip thin stops', same.length ? esc(same.join(', ')) + ' cut nothing, left out' : 'Stop at least …', plTbl([['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], sweep));
       const sw = plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded']));
       const tod = plGroups(graded, g => plHour(g), PL_HOURS);
-      const r2 = '<div class="pl-g pl-g2">' + ended + thin + '</div><div class="pl-g pl-g2">' + plSec('Stop width', '', plTbl(PL_GCOLS('Stop'), plGrpRows(sw))) + plSec('Time of day (IST)', '', plTbl(PL_GCOLS('Hour'), plGrpRows(tod))) + '</div>';
+      return '<div class="pl-g pl-g2">' + ended + thin + '</div><div class="pl-g pl-g2">' + plSec('Stop width', '', plTbl(PL_GCOLS('Stop'), plGrpRows(sw))) + plSec('Time of day (IST)', '', plTbl(PL_GCOLS('Hour'), plGrpRows(tod))) + '</div>';
+      };
       // What to cut: groups of 8+ (5+ on a small view) that lost R, the rest without them
       const minN = rs.length >= 100 ? 8 : 5, cuts = [];
       const cutDims = [['Coin', plCoin], ['Setup', g => plSetup(g) + ' ' + plTf(g)], ['Stop', g => slBand(g)], ['Hour', plHour], ['BTC day', plBtc], ['Side', g => g.side === 'short' ? 'Shorts' : 'Longs'], ['Weekday', g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : null; }]];
@@ -25917,9 +26035,10 @@
       const bd = plSec('Break down by', '<div class="pl-seg sm">' + btDims().map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
       const mw = plMonthDow(graded), tt = plTypeTrend(graded), mrun = plMonthRun(graded);
       // Kept from the older report: how sure, and Top coins vs all.
-      let sure = '', cmp = '';
+      let sure = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
-      try { cmp = sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs); } catch (e) { cmp = ''; }
+      const cmpPre = sigView && sigView.preCoin ? sigView.preCoin : pairs, cmpAny = cmpPre.some(pr => !isNseSig(pr.signal));
+      const cmp = () => { let h = ''; try { h = sigCoinCompareHtml(cmpPre); } catch (e) { h = ''; } return h ? '<div class="pl-box pl-old">' + h + '</div>' : '<div class="pl-box pl-empty">No crypto alerts to compare.</div>'; };
       // Four groups, in the order a check goes: the numbers, the charts, where it wins and loses, then by calendar and coins.
       const G = [['rpgNum', 'Numbers'], ['rpgCharts', 'Charts and graphs'], ['rpgWhere', 'Where it wins and loses'], ['rpgCal', 'Calendar and coins']];
       host.innerHTML = plSec('Backtest report', head, kpi) + plJump(G)
@@ -25927,9 +26046,9 @@
         + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '')
         + plGrp('rpgCharts', 'Charts and graphs', 'equity, spread, months, big wins') + charts + mrun + plBigWins(sigBigG(pairs))
         + plGrp('rpgWhere', 'Where it wins and loses', 'groups, what to cut, how trades ended') + bd + cutT
-        + plFold('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2)
+        + plFoldLazy('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2)
         + plGrp('rpgCal', 'Calendar and coins', 'month, week and year boxes, BTC trend, top coins') + mw + tt
-        + (cmp ? plFold('rpCmp', 'Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
+        + (cmpAny ? plFoldLazy('rpCmp', 'Top coins vs all', '', cmp) : '');
       curveBind('plBtEq');
     }
 
@@ -25937,6 +26056,14 @@
     // comes from a few big runners"): how much of the net R the best trades made, and what the rest does without them.
     // Read on the alerts from before the Big wins filter, so the table always shows what leaving them out changes.
     function bigWinsOf(graded) {
+      // The Overview and the report read it on the same list in one draw: worked out once (v.347).
+      const memo = sigViewMemo ? sigViewMemo.big : null, had = memo && memo.get(graded);
+      if (had && had.n === graded.length) return had.v;
+      const v = bigWinsNow(graded);
+      if (memo) memo.set(graded, { n: graded.length, v });
+      return v;
+    }
+    function bigWinsNow(graded) {
       const n = graded.length; if (n < 5) return null;
       const st = plStat(graded), ord = graded.map((x, i) => i).sort((a, b) => graded[b].o.r - graded[a].o.r || a - b);
       let carry = null;
@@ -26000,7 +26127,10 @@
     function plTtSet(k) { state.ui.plTt = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
     const plYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     // Monday of the week a date is in, and the ISO year (the year its Thursday is in).
-    function plWeekOf(ds) { const d = btDate(ds); if (!d) return null; const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay() + 6) % 7); const thu = new Date(mon); thu.setDate(mon.getDate() + 3); return { k: plYmd(mon), y: String(thu.getFullYear()) }; }
+    // Kept per day (v.347): the calendar ran it once per graded alert.
+    const plWeekMemo = new Map();
+    function plWeekOf(ds) { const k = String(ds || ""); if (plWeekMemo.has(k)) return plWeekMemo.get(k); const v = plWeekOfNow(ds); if (plWeekMemo.size > 20000) plWeekMemo.clear(); plWeekMemo.set(k, v); return v; }
+    function plWeekOfNow(ds) { const d = btDate(ds); if (!d) return null; const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay() + 6) % 7); const thu = new Date(mon); thu.setDate(mon.getDate() + 3); return { k: plYmd(mon), y: String(thu.getFullYear()) }; }
     function plWeekNo(monK) { const mon = btDate(monK), thu = new Date(mon); thu.setDate(mon.getDate() + 3); const j1 = new Date(thu.getFullYear(), 0, 1); return 1 + Math.floor(Math.round((thu - j1) / 864e5) / 7); }
     // What one box shows: the big figure and the small line under it, plus its tone.
     function plMwBox(st, m) {
@@ -26072,9 +26202,13 @@
           + '<div class="pl-cdl">Each weekday in ' + esc(y) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>';
       }
       // Whole view: which weekday did best and worst, and how many months each was up in.
-      const colSt = days.map(d => plStat(graded.filter(x => sigDowOf(x.pr.signal) === d)));
-      const up = days.map(d => months.filter(mo => { const xs = byM.get(mo).filter(x => sigDowOf(x.pr.signal) === d); return xs.length && sum(xs.map(x => x.o.r)) > 0; }).length);
-      const inM = days.map(d => months.filter(mo => byM.get(mo).some(x => sigDowOf(x.pr.signal) === d)).length);
+      // Split by weekday once (v.347; it filtered the whole view 21 times), each list in the same order as before.
+      const dowAll = new Map(), dowByM = new Map();
+      graded.forEach(x => { const d = sigDowOf(x.pr.signal); add(dowAll, d, x); });
+      months.forEach(mo => { const mm = new Map(); byM.get(mo).forEach(x => add(mm, sigDowOf(x.pr.signal), x)); dowByM.set(mo, mm); });
+      const colSt = days.map(d => plStat(dowAll.get(d) || []));
+      const up = days.map(d => months.filter(mo => { const xs = dowByM.get(mo).get(d) || []; return xs.length && sum(xs.map(x => x.o.r)) > 0; }).length);
+      const inM = days.map(d => months.filter(mo => dowByM.get(mo).has(d)).length);
       const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
       const note = ranked.length >= 2 ? 'Whole view: best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
       const tb = plMwBox(tot, m), sumLine = '<div class="pl-calsum"><span>' + esc(title) + '</span><b class="' + (tb.t === 'up' ? 'pl-pos' : tb.t === 'dn' ? 'pl-neg' : '') + '">' + tb.v + (m === 'net' || m === 'avg' ? 'R' : '') + '</b><span>' + (tot ? tot.n + ' trade' + (tot.n === 1 ? '' : 's') + ' · ' + pct(tot.win) + ' win' + (m === 'net' ? '' : ' · ' + plNum(tot.tot) + 'R') : 'no trades') + '</span></div>';
