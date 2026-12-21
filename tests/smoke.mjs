@@ -9324,6 +9324,31 @@ async function weekdayRun() {
       let e = dd.c[0]; for (let k = 1; k <= i; k++) e = dd.c[k] * 2 / 51 + e * 49 / 51;
       const hand = (dd.c[i] / e - 1) * 100 * (g.side === 'short' ? -1 : 1), got = sigEmaDist(g, sigEmaParse('ext|coin|50|10'));
       if (!(Math.abs(hand - got) < 1e-6)) bad.push('by hand ' + hand + ' vs ' + got);
+      // v.346: EMA stack (close > 9 > 21 > 50 for a long, mirrored for a short) and Not choppy (Guppy fast 3-15 vs slow
+      // 30-60 overlap = choppy), each alert worked out by hand from the same made-up candles.
+      { const emaH = (d, ms, k) => { let i = -1; for (let j = 0; j < d.t.length; j++) if (d.t[j] + 86400 <= ms / 1000) i = j; if (i < k) return null;
+          let e = d.c[0]; const a = 2 / (k + 1); for (let j = 1; j <= i; j++) e = d.c[j] * a + e * (1 - a); return { c: d.c[i], e }; };
+        const ofH = (g, src) => { const d = sigEmaData.get(sigEmaDataKey(sigEmaSym(g, src))); return k => emaH(d, tgtAlertMs(g), k); };
+        const stackH = (g, src) => { const at = ofH(g, src), x = [9, 21, 50].map(at); if (!x.every(Boolean)) return null; const c = x[0].c, e = x.map(y => y.e);
+          return (g.side === 'short' ? c < e[0] && e[0] < e[1] && e[1] < e[2] : c > e[0] && e[0] > e[1] && e[1] > e[2]) ? 1 : 0; };
+        const chopH = (g, src) => { const at = ofH(g, src), f = [3, 5, 8, 10, 12, 15].map(at), s = [30, 35, 40, 45, 50, 60].map(at); if (!f.every(Boolean) || !s.every(Boolean)) return null;
+          const fe = f.map(y => y.e), se = s.map(y => y.e); return Math.min(...fe) <= Math.max(...se) && Math.max(...fe) >= Math.min(...se) ? 1 : 0; };
+        n(''); const base = sigView.pairs.map(pr => pr.signal);
+        for (const src of ['coin', 'btc']) {
+          const st = n('stack|' + src), sw = base.filter(g => stackH(g, src) === 1).length;
+          eq(st, sw, 'EMA stack ' + src + ' = by hand'); if (!st || st >= all) bad.push('EMA stack ' + src + ' keeps ' + st + ' of ' + all);
+          const ch = n('nochop|' + src), cw = base.filter(g => chopH(g, src) !== 1).length;
+          eq(ch, cw, 'Not choppy ' + src + ' = by hand'); if (src === 'coin' && (!ch || ch >= all)) bad.push('Not choppy ' + src + ' keeps ' + ch + ' of ' + all);
+        }
+        eq(sigEmaParse('stack|coin|9|30').k, 'stack|coin', 'stack takes no length / %');
+        eq(sigEmaLabel('stack|btc'), 'BTC EMA 9/21/50 stacked with the trade', 'stack label');
+        n('');
+        document.querySelector('#sigEmaBar button[data-ema="stack"]').click(); eq(state.ui.sigEma, 'stack|coin', 'tap EMA stack');
+        if (document.querySelector('#sigEmaBar button[data-ema="n100"]')) bad.push('stack shows the length line');
+        document.querySelector('#sigEmaBar button[data-ema="nochop"]').click(); eq(state.ui.sigEma, 'nochop|coin', 'tap Not choppy');
+        document.querySelector('#sigEmaBar button[data-ema="with"]').click(); document.querySelector('#sigEmaBar button[data-ema="n9"]').click(); eq(state.ui.sigEma, 'with|coin|9', 'tap 9');
+        document.querySelector('#sigEmaBar button[data-ema="n21"]').click(); eq(state.ui.sigEma, 'with|coin|21', 'tap 21');
+        for (const k of [8, 13, 34, 55, 89, 144, 233]) { const b = document.querySelector('#sigEmaBar button[data-ema="n' + k + '"]'); if (!b) { bad.push('no Fibonacci length ' + k); continue; } b.click(); eq(state.ui.sigEma, 'with|coin|' + k, 'tap ' + k); } }
       // the rest of the tab follows it
       n('ext|coin|50|20');
       eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings sees the EMA filter');
