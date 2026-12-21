@@ -9925,6 +9925,7 @@ async function bestSettingsRun() {
     return r.abort();
   });
   const page = await ctx.newPage();
+  page.on('console', m => { if (/^BSDBG/.test(m.text())) console.log('  ' + m.text()); });
   { const ev = page.evaluate.bind(page); let k = 0; page.evaluate = async (...a) => { const i = ++k, t = Date.now(); console.log('  [best settings step ' + i + ' starts ' + new Date().toISOString().slice(11, 19) + ']'); const r = await ev(...a); const s = (Date.now() - t) / 1000; if (s > 20) console.log('  [best settings step ' + i + ': ' + s.toFixed(0) + 's]'); return r; }; }
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
@@ -10055,6 +10056,7 @@ async function bestSettingsRun() {
           repFold: !!document.querySelector('details[data-fold="rep"]'), report0: !!document.getElementById('sigBestReport'), optsOpen: !!(document.querySelector('details[data-fold="opts"]') || {}).open, bad: [] };
         const R = bsRankOf(r.opt.rank);
         if (J(r.top[0].cfg) !== J(r.combo.cfg) || Math.abs(r.top[0].st.tot - r.combo.st.tot) > 1e-9) out.bad.push('the answer is not the first of the top list');
+        const dbgS = Date.now(); console.log('BSDBG deep starts');
         const seen = {};
         r.top.forEach((t, i) => {
           if (t.st.n < r.minN) out.bad.push('#' + (i + 1) + ' has ' + t.st.n + ' trades');
@@ -10092,9 +10094,11 @@ async function bestSettingsRun() {
         out.closeHead = r.combo.closeMixes;
         // bsClose by hand: within 0.02R a trade and 2% of the trades (2 at least).
         out.closeFn = [bsClose({ n: 100, tot: 10 }, { n: 100, tot: 12 }), bsClose({ n: 100, tot: 10 }, { n: 100, tot: 12.01 }), bsClose({ n: 100, tot: 10 }, { n: 102, tot: 10 }), bsClose({ n: 100, tot: 10 }, { n: 103, tot: 10 }), bsClose({ n: 30, tot: 5 }, { n: 32, tot: 5.6 }), bsClose({ n: 0, tot: 0 }, { n: 0, tot: 0 })].join();
+        console.log('BSDBG at before report ' + Math.round((Date.now() - dbgS) / 1000) + 's'); 
         // Report on row 2: the report reads that mix.
         const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
         if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
+        console.log('BSDBG at after report ' + Math.round((Date.now() - dbgS) / 1000) + 's'); 
         // Fast == exact on every mix the search scored (up to 300).
         const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), []), base0.slice(0, 60).map(c => Object.assign({}, c, { sigOne: true })), base0.slice(0, 6).map(c => Object.assign({}, c, { sigOne: true, sigCap: 2, sigCapWin: '1d' }))), fresh = bsCtx(bsSnap());
         fresh.cut = ctx.cut; fresh.cut2 = ctx.cut2; let n = 0;
@@ -10104,8 +10108,10 @@ async function bestSettingsRun() {
         syms.forEach(sym => { let p = 100, seed = [...sym].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7); const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296, rows = [];
           for (let t = Date.UTC(2024, 0, 1) / 1000; t < Date.now() / 1000; t += 86400) { const c = p * (1 + (rnd() - 0.5) * (t >= Date.UTC(2026, 9, 12) / 1000 ? 0.2 : Math.floor(t / 86400 / 60) % 3 ? 0.03 : 0.1)); rows.push({ time: t, close: c, high: Math.max(p, c) * (1 + rnd() * 0.02), low: Math.min(p, c) * (1 - rnd() * 0.02) }); p = c; }
           sigEmaPut(sigEmaDataKey(sym), rows, 0); });
+        console.log('BSDBG at candles made ' + Math.round((Date.now() - dbgS) / 1000) + 's'); 
         out.newOpts = {};
         base0.slice(0, 2).forEach(c => ['dow', 'news', 'ema', 'vol', 'adx'].forEach(id => { const os = bsOptions(BS_DIMS.find(d => d.id === id), c, fresh); out.newOpts[id] = Math.max(out.newOpts[id] || 0, os.length); os.forEach(o => cfgs.push(o.cfg)); }));
+        console.log('BSDBG at new opts ' + Math.round((Date.now() - dbgS) / 1000) + 's'); 
         // v.336 Losing phase: every option on two mixes, then the starts / lengths / indicator options of a mix with a phase
         // on (BTC volatility set, so it can go in the phase), and a phase that pauses after 2 losses, so some really cut.
         { const lpd = BS_DIMS.find(d => d.id === 'lp'), kind = fresh.kind, lps = [];
@@ -10115,13 +10121,16 @@ async function bestSettingsRun() {
           base0.slice(0, 3).forEach(c => lps.push(Object.assign({}, c, { sigLp: { [kind]: lpNorm({ on: true, by: 'trades', n: 2, keep: [], hold: '7d' }) } })));
           out.lpCut = 0; out.lpN = lps.length;
           lps.forEach(c => { const a = bsFast(c, fresh), b = bsFast(Object.assign({}, c, { sigLp: null }), fresh); if (a && b && a.st.alerts !== b.st.alerts) out.lpCut++; cfgs.push(c); }); }
+        const dbg0 = Date.now(); let dbgI = 0; console.log('BSDBG parity ' + cfgs.length + ' mixes, newOpts ' + J(out.newOpts));
         for (const c of cfgs) {
-          const f = bsFast(c, fresh), e = bsEval(c, fresh);
+          const dt0 = Date.now(), f = bsFast(c, fresh), dt1 = Date.now(), e = bsEval(c, fresh), dt2 = Date.now(); dbgI++;
+          if (dt2 - dt0 > 3000 || dbgI % 50 === 0) console.log('BSDBG #' + dbgI + ' fast ' + (dt1 - dt0) + 'ms exact ' + (dt2 - dt1) + 'ms, total ' + Math.round((dt2 - dbg0) / 1000) + 's ' + J({ ema: c.sigEma, vol: c.sigVol, adx: c.sigAdx, lp: c.sigLp ? 1 : 0, tgt: c.sigTgt }));
           if (!f) { out.bad.push('the fast way could not score ' + J(c).slice(0, 80)); continue; }
           n++;
           for (const k of ['n', 'wins', 'tot', 'avg', 'pf', 'dd', 'ls', 'totPct', 'alerts']) { const a = f.st[k], b = e.st[k]; if (!(a === b || (a != null && b != null && Math.abs(a - b) < 1e-9))) { out.bad.push('fast ' + k + ' ' + a + ' vs exact ' + b); break; } }
           for (const h of ['tr', 'te', 't1', 't2']) if (!f[h] || !e[h] || f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + J(f[h]) + ' vs exact ' + J(e[h]));
         }
+        console.log('BSDBG at parity done ' + Math.round((Date.now() - dbgS) / 1000) + 's'); 
         out.parity = n;
         // v.344 (lakky, 2026-12-21: "when i click use ... it does not show same stat as best settings"): with Big wins on,
         // the search leaves out the same wins as the tab. Fast == exact, wins over 2R are gone, and the tab's own numbers
