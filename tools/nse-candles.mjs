@@ -43,7 +43,7 @@ export const KEYS = ['60', '4H', '1D', '1W', '1M'];
 // Fixed first days (IST), so a later run never changes the candles an old alert sees.
 // 60: a week before the first NSE alert the journal has (1 Jun 2026). The rest reach
 // 300 candles of their timeframe (the candle SL's look-back) before that alert.
-export const STARTS = { '60': '2026-05-25', '4H': '2025-10-01', '1D': '2025-01-01', '1W': '2019-06-03', '1M': '2000-01-01' };
+export const STARTS = { '60': '2024-12-23', '4H': '2024-12-23', '1D': '2024-06-03', '1W': '2019-06-03', '1M': '2000-01-01' };
 
 // ---- time on the NSE clock (IST, no daylight saving) ----
 function ist(ms) { const d = new Date(ms + IST); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
@@ -81,7 +81,7 @@ export function nseSymbols(texts) {
 
 // ---- Yahoo ----
 // The Nifty 50 index (lakky, 2026-12-06: Nifty day for Indian alerts, like the BTC day for crypto):
-// its daily candles go in NIFTY50.a/.b.json (1D / 1W / 1M only), read as Yahoo's ^NSEI.
+// its candles go in NIFTY50.a/.b.json, read as Yahoo's ^NSEI (60m too since v.345, for the Nifty move filter).
 export const NIFTY = 'NIFTY50', NIFTY_YAHOO = '^NSEI';
 async function yahoo(symbol, interval, from, to) {
   const url = YAHOO_BASE + '/v8/finance/chart/' + encodeURIComponent(symbol === NIFTY ? NIFTY_YAHOO : symbol + '.NS') + '?interval=' + interval + '&period1=' + Math.floor(from / 1000) + '&period2=' + Math.ceil(to / 1000) + '&includePrePost=false';
@@ -141,7 +141,7 @@ export async function main(now = Date.now()) {
   const dir = path.resolve(env.NSE_CANDLES_DIR || 'nse-candles');
   fs.mkdirSync(dir, { recursive: true });
   const get = async f => { const r = await fetch(SCANNER_BASE + '/' + f); return r.ok ? r.text() : ''; };
-  const texts = await Promise.all(['daily_backtest_finalized_records.jsonl', 'zone_rebuild_4h.jsonl', 'fib_trendline_alert_records.jsonl', 'fibtl_rebuild_records.jsonl', 'zone_rebuild_htf.jsonl'].map(get));
+  const texts = await Promise.all(['daily_backtest_finalized_records.jsonl', 'zone_rebuild_4h.jsonl', 'fib_trendline_alert_records.jsonl', 'fibtl_rebuild_records.jsonl', 'fibtl_rebuild_2025_records.jsonl', 'zone_rebuild_htf.jsonl'].map(get));
   const symbols = nseSymbols(texts);
   if (!symbols.length) throw new Error('no NSE symbols in the scanner records');
   const cut = cutOf(now), todo = symbols.concat(NIFTY), from = {};
@@ -153,7 +153,7 @@ export async function main(now = Date.now()) {
     while (todo.length) {
       const s = todo.shift();
       try {
-        const [h1, d1] = [s === NIFTY ? [] : await yahoo(s, '60m', h1From, now), await yahoo(s, '1d', from['1M'], now)];
+        const [h1, d1] = [await yahoo(s, '60m', h1From, now), await yahoo(s, '1d', from['1M'], now)];
         if (!h1.length && !d1.length) { kept++; continue; }
         const fresh = {
           '60': h1.filter(k => k.t >= from['60']).map(k => [k.t / 1000, k.o, k.h, k.l, k.c]),
