@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-21.345">
+  <meta name="app-version" content="2026-12-21.346">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -927,6 +927,28 @@
     .pl-chip{font-size:13px;padding:.35rem .8rem;background:var(--surface);color:var(--txt);border-left:1px solid var(--line2);white-space:nowrap}
     .pl-seg>.pl-chip:first-child{border-left:0}
     .pl-seg.sm .pl-chip{font-size:12px;padding:.2rem .6rem;border:1px solid var(--line2);border-radius:4px}
+    /* Calendar boxes (Backtest report → Calendar: Month / Week / Year) */
+    .pl-calctl{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
+    .pl-cal{display:flex;flex-direction:column;gap:.55rem}
+    .pl-calsum{display:flex;align-items:baseline;flex-wrap:wrap;gap:.35rem .8rem;font-size:12.5px;color:var(--dim)}.pl-calsum b{font-family:var(--serif);font-weight:500;font-size:20px;color:var(--txt)}.pl-calsum span:first-child{font-weight:600;color:var(--mut)}
+    .pl-calhd{display:flex;align-items:center;justify-content:center;gap:.8rem}.pl-calhd h4{font-family:var(--serif);font-weight:500;font-size:16px;min-width:9.5rem;text-align:center;margin:0}
+    .pl-calnav{font-size:16px!important;line-height:1;padding:.15rem .65rem!important;border:1px solid var(--line2)!important;border-radius:5px!important}.pl-calnav:disabled{opacity:.3;cursor:default}
+    .pl-calg{display:grid;gap:5px}.pl-calg.c7{grid-template-columns:repeat(7,minmax(0,1fr))}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}.pl-calg.mo{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.pl-calg.yr{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+    .pl-cdw{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);text-align:center;padding-bottom:1px}
+    .pl-cdl{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-top:.2rem}
+    .pl-cb{min-width:0;min-height:64px;padding:.35rem .45rem;border:1px solid var(--line);border-radius:6px;background:var(--inset);display:flex;flex-direction:column;justify-content:space-between;gap:2px;overflow:hidden}
+    .pl-cb.blank{background:transparent;border-color:transparent}
+    .pl-cb .pl-cbl{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl-cb .pl-cbl span{font-weight:600;color:var(--mut)}
+    .pl-cb b{font-family:var(--serif);font-weight:500;font-size:16px;line-height:1.15;white-space:nowrap;color:var(--txt)}
+    .pl-cb .pl-cbs{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pl-cb.none b{color:var(--dim);opacity:.6;font-size:13px}
+    .pl-cb.up{background:color-mix(in srgb,var(--pos) 10%,var(--surface));border-color:color-mix(in srgb,var(--pos) 38%,transparent)}.pl-cb.up b{color:var(--pos)}
+    .pl-cb.dn{background:color-mix(in srgb,var(--neg) 9%,var(--surface));border-color:color-mix(in srgb,var(--neg) 36%,transparent)}.pl-cb.dn b{color:var(--neg)}
+    .pl-cb.flat{background:var(--surface);border-color:var(--line2)}
+    .pl-cb.today{box-shadow:inset 0 0 0 1.5px var(--acc)}.pl-cb.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+    .pl-cb.go{cursor:pointer}.pl-cb.go:hover{border-color:var(--ink)}
+    .pl-calg.dow .pl-cb{min-height:54px}
+    @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calctl{justify-content:flex-start}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .pl-chip.on{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)}
     .pl-in{font-size:13px;padding:.35rem .7rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);width:150px}
     /* Right now / lists / callout */
@@ -25108,6 +25130,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-21.346', pr: 252, title: 'Calendar boxes: month, week and year', pts: ['Backtest report → Calendar (was the Month × weekday table) shows boxes like the Dashboard calendar: Month = each day of a month, Week = every week of a year, Year = the 12 months plus every year', 'Net R / Avg R / Win % / Trades change what each box shows; ‹ › moves to the month, year before or after, and tapping a week or month opens it', 'Each weekday total sits under the month and year views'] },
       { v: '2026-12-21.345', pr: 251, title: 'Indian market: Stocks Top 10-200, Nifty move / volatility, data from 2025', pts: ['Indian alerts get a Stocks row (Nifty Top 10 / 25 / 50 / 75 / 100 / 200 by market cap) in place of Coins, plus Nifty move and Nifty volatility rows beside Nifty day', 'Indian alerts now go back to 1 Jan 2025 (were from 1 Sep 2026): Load scanner alerts with a range from 2025 brings them in', 'The scanner now also watches the 100 biggest NSE stocks, so Top 10 to Top 100 fill as its history is rebuilt'] },
       { v: '2026-12-21.344', pr: 250, title: 'Best settings Use shows the same numbers', pts: ['With a Big wins row on (wins over 2R ... 5R left out), Best settings and Compare every way counted those wins while the tab left them out, so Use showed fewer trades and less R', 'The search now leaves out the same wins as the tab, so the numbers on the card are the ones you get after Use'] },
       { v: '2026-12-21.343', pr: 249, title: 'No more empty By period', pts: ['Overview By period counted Today / This week / This month / Last 30 days from today only, so a Period ending earlier (or a view with no new alerts) showed 0 in every row', 'Such a view now counts back from its own last day (Last day, Its week, Its month, 30 days to …, All with its dates) and says so beside the title', 'Losing phase: when every trade is inside the fall, "The rest" says so instead of a row of 0 and dashes'] },
@@ -25905,7 +25928,7 @@
         + plGrp('rpgCharts', 'Charts and graphs', 'equity, spread, months, big wins') + charts + mrun + plBigWins(sigBigG(pairs))
         + plGrp('rpgWhere', 'Where it wins and loses', 'groups, what to cut, how trades ended') + bd + cutT
         + plFold('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2)
-        + plGrp('rpgCal', 'Calendar and coins', 'months × weekdays, BTC trend, top coins') + mw + tt
+        + plGrp('rpgCal', 'Calendar and coins', 'month, week and year boxes, BTC trend, top coins') + mw + tt
         + (cmp ? plFold('rpCmp', 'Top coins vs all', '', '<div class="pl-box pl-old">' + cmp + '</div>') : '');
       curveBind('plBtEq');
     }
@@ -25963,36 +25986,100 @@
       return '<div id="plMonthRun">' + plSec('Months up and down', esc(mr.months.length + ' month' + (mr.months.length === 1 ? '' : 's') + ' · ' + monthShort(mr.months[0].k) + ' to ' + monthShort(mr.months[mr.months.length - 1].k)), plKpi(cells)
         + monthRunChips(mr, 'plMrG') + '<div class="pl-pager"><span>' + esc(MONTH_RUN_NOTE) + '</span><span></span></div>') + '</div>';
     }
-    // ---- Month x weekday (lakky, 2026-12-11: "on a selective period for ex 1 year in each month each day report") ----
-    // Every month of the view down the side, Mon-Sun across; pick what the cells show. Days by the alert's own date (IST).
+    // ---- Calendar boxes: Month / Week / Year (lakky, 2026-12-11 "each month each day report"; 2026-12-21: "change the way
+    // you show Month × weekday into the box design ... as it shows December i want it for each month, week, and year with
+    // all those 4 options"). Month = that month's days as boxes (Mon first, a weekday total under each column); Week = every
+    // Mon-Sun week of a year (ISO weeks: the week's Thursday names the year); Year = the year's 12 months, with every year of
+    // the view as boxes above. Days by the alert's own date (IST). Pick what a box shows: Net R / Avg R / Win % / Trades.
     const PL_MW = [['net', 'Net R'], ['avg', 'Avg R'], ['win', 'Win %'], ['n', 'Trades']];
-    function plMwSet(k) { state.ui.plMw = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    const PL_MV = [['month', 'Month'], ['week', 'Week'], ['year', 'Year']];
+    function plMwRedraw() { save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    function plMwSet(k) { state.ui.plMw = k; plMwRedraw(); }
+    function plMvSet(v, at) { state.ui.plMv = v; if (at) state.ui.plMvAt = at; plMwRedraw(); }
+    function plMvGo(at) { state.ui.plMvAt = at; plMwRedraw(); }
     function plTtSet(k) { state.ui.plTt = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
-    function plMwCell(st, m) {
-      if (!st || !st.n) return '<span class="pl-mute">—</span>';
-      const sub = '<div class="pl-cs">' + st.n + ' trade' + (st.n === 1 ? '' : 's') + '</div>';
-      if (m === 'n') return '<b>' + st.n + '</b>';
-      if (m === 'win') return '<span class="' + (st.win >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(st.win) + '</span>' + sub;
-      if (m === 'avg') return plRv(st.avg) + sub;
-      return '<b>' + plRv(st.tot) + '</b>' + sub;
+    const plYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    // Monday of the week a date is in, and the ISO year (the year its Thursday is in).
+    function plWeekOf(ds) { const d = btDate(ds); if (!d) return null; const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay() + 6) % 7); const thu = new Date(mon); thu.setDate(mon.getDate() + 3); return { k: plYmd(mon), y: String(thu.getFullYear()) }; }
+    function plWeekNo(monK) { const mon = btDate(monK), thu = new Date(mon); thu.setDate(mon.getDate() + 3); const j1 = new Date(thu.getFullYear(), 0, 1); return 1 + Math.floor(Math.round((thu - j1) / 864e5) / 7); }
+    // What one box shows: the big figure and the small line under it, plus its tone.
+    function plMwBox(st, m) {
+      if (!st || !st.n) return { v: '—', s: '', t: '' };
+      const tr = st.n + ' trade' + (st.n === 1 ? '' : 's');
+      const tone = v => v > 0.004 ? 'up' : v < -0.004 ? 'dn' : 'flat';
+      if (m === 'n') return { v: String(st.n), s: plNum(st.tot) + 'R', t: tone(st.tot) };
+      if (m === 'win') return { v: pct(st.win), s: tr, t: st.win >= 50 ? 'up' : 'dn' };
+      if (m === 'avg') return { v: plNum(st.avg), s: tr, t: tone(st.avg) };
+      return { v: plNum(st.tot), s: tr, t: tone(st.tot) };
+    }
+    function plCalCell(lab, st, m, o) {
+      o = o || {};
+      const b = plMwBox(st, m), click = o.click && st && st.n ? ' onclick="' + o.click + '" role="button" tabindex="0"' : '';
+      return '<div class="pl-cb' + (b.t ? ' ' + b.t : ' none') + (o.cls ? ' ' + o.cls : '') + (click ? ' go' : '') + '"' + click + (o.key ? ' data-k="' + o.key + '"' : '') + (o.tip ? ' title="' + esc(o.tip) + '"' : '') + '>'
+        + '<span class="pl-cbl">' + lab + '</span><b>' + b.v + '</b><span class="pl-cbs">' + (b.s || '&nbsp;') + '</span></div>';
     }
     function plMonthDow(graded) {
       const m = PL_MW.some(x => x[0] === state.ui.plMw) ? state.ui.plMw : 'net';
+      const v = PL_MV.some(x => x[0] === state.ui.plMv) ? state.ui.plMv : 'month';
       const days = SIG_DOWS.map(d => d[0]), dl = SIG_DOWS.map(d => d[1]);
-      const byM = new Map();
-      graded.forEach(x => { const mo = String(x.pr.signal.date || '').slice(0, 7), d = sigDowOf(x.pr.signal); if (!/^\d{4}-\d{2}$/.test(mo) || !d) return; if (!byM.has(mo)) byM.set(mo, { all: [] }); const r = byM.get(mo); (r[d] = r[d] || []).push(x); r.all.push(x); });
-      const months = [...byM.keys()].sort();
-      const rows = months.map(mo => { const r = byM.get(mo); return [esc(fmtMonth(mo).slice(0, 3) + ' ' + mo.slice(0, 4))].concat(days.map(d => plMwCell(r[d] && plStat(r[d]), m))).concat([plMwCell(plStat(r.all), m)]); });
+      const byD = new Map(), byM = new Map(), byY = new Map(), byW = new Map();
+      const add = (map, k, x) => { let a = map.get(k); if (!a) map.set(k, a = []); a.push(x); };
+      graded.forEach(x => {
+        const ds = String(x.pr.signal.date || '').slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || !sigDowOf(x.pr.signal)) return;
+        add(byD, ds, x); add(byM, ds.slice(0, 7), x); add(byY, ds.slice(0, 4), x);
+        const w = plWeekOf(ds); if (w) add(byW, w.k, x);
+      });
+      const months = [...byM.keys()].sort(), years = [...byY.keys()].sort();
+      const chips = '<div class="pl-seg sm">' + PL_MW.map(x => plChip(m === x[0], x[1], "plMwSet('" + x[0] + "')", 'data-mw="' + x[0] + '"')).join('') + '</div>';
+      const views = '<div class="pl-seg sm">' + PL_MV.map(x => plChip(v === x[0], x[1], "plMvSet('" + x[0] + "')", 'data-mv="' + x[0] + '"')).join('') + '</div>';
+      const ctl = '<div class="pl-calctl">' + views + chips + '</div>';
+      if (!months.length) return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal"><div class="pl-s">No graded alerts in this view.</div></div>');
+      // Which period is open: kept while it has trades in view, else the newest one.
+      const want = String(state.ui.plMvAt || '');
+      const st = xs => xs && xs.length ? plStat(xs) : null;
+      const nav = (list, cur, lab) => {
+        const i = list.indexOf(cur), prev = i > 0 ? list[i - 1] : '', next = i < list.length - 1 ? list[i + 1] : '';
+        const btn = (to, t, dir) => '<button type="button" class="pl-chip pl-calnav"' + (to ? ' onclick="plMvGo(\'' + to + '\')"' : ' disabled') + ' data-nav="' + dir + '" title="' + t + '">' + (dir === 'prev' ? '‹' : '›') + '</button>';
+        return '<div class="pl-calhd">' + btn(prev, 'Earlier', 'prev') + '<h4>' + lab + '</h4>' + btn(next, 'Later', 'next') + '</div>';
+      };
+      let body = '', tot = null, title = '';
+      if (v === 'month') {
+        const mk = months.indexOf(want.slice(0, 7)) !== -1 ? want.slice(0, 7) : months[months.length - 1];
+        const [Y, M] = mk.split('-').map(Number), lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7, dim = new Date(Y, M, 0).getDate(), today = plYmd(new Date());
+        let cells = '';
+        for (let i = 0; i < lead; i++) cells += '<div class="pl-cb blank"></div>';
+        for (let d = 1; d <= dim; d++) { const ds = mk + '-' + String(d).padStart(2, '0'); cells += plCalCell(String(d), st(byD.get(ds)), m, { key: ds, cls: ds === today ? 'today' : '' }); }
+        const mx = byM.get(mk) || [], dowSt = days.map(d => st(mx.filter(x => sigDowOf(x.pr.signal) === d)));
+        tot = st(mx); title = fmtMonth(mk) + ' ' + Y;
+        body = nav(months, mk, esc(title)) + '<div class="pl-calg c7">' + dl.map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells + '</div>'
+          + '<div class="pl-cdl">Each weekday in ' + esc(fmtMonth(mk)) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>';
+      } else if (v === 'week') {
+        const wy = [...new Set([...byW.keys()].map(k => plWeekOf(k).y))].sort();
+        const y = wy.indexOf(want.slice(0, 4)) !== -1 ? want.slice(0, 4) : wy[wy.length - 1];
+        const wks = [...byW.keys()].filter(k => plWeekOf(k).y === y).sort();
+        // Every week from the first to the last one with trades, empty ones too, so a gap shows.
+        const all = []; if (wks.length) { const end = btDate(wks[wks.length - 1]); for (let d = btDate(wks[0]); d <= end; d.setDate(d.getDate() + 7)) all.push(plYmd(d)); }
+        const span = k => { const a = btDate(k), b = new Date(a); b.setDate(a.getDate() + 6); const f = x => x.getDate() + ' ' + x.toLocaleDateString('en-GB', { month: 'short' }); return f(a) + ' – ' + f(b); };
+        tot = st(wks.flatMap(k => byW.get(k))); title = 'Weeks of ' + y;
+        body = nav(wy, y, esc(title)) + '<div class="pl-calg wk">' + all.map(k => plCalCell('<span>W' + plWeekNo(k) + '</span> ' + esc(span(k)), st(byW.get(k)), m, { key: k, click: "plMvSet('month','" + k.slice(0, 7) + "')", tip: 'Open ' + fmtMonth(k.slice(0, 7)) })).join('') + '</div>';
+      } else {
+        const y = years.indexOf(want.slice(0, 4)) !== -1 ? want.slice(0, 4) : years[years.length - 1];
+        const yx = byY.get(y) || [], dowSt = days.map(d => st(yx.filter(x => sigDowOf(x.pr.signal) === d)));
+        tot = st(yx); title = y;
+        body = (years.length > 1 ? '<div class="pl-cdl">Every year in view</div><div class="pl-calg yr">' + years.map(k => plCalCell(k, st(byY.get(k)), m, { key: k, cls: k === y ? 'sel' : '', click: "plMvGo('" + k + "')" })).join('') + '</div>' : '')
+          + nav(years, y, esc(y)) + '<div class="pl-calg mo">' + Array.from({ length: 12 }, (_, i) => { const k = y + '-' + String(i + 1).padStart(2, '0'); return plCalCell(esc(fmtMonth(k).slice(0, 3)), st(byM.get(k)), m, { key: k, click: "plMvSet('month','" + k + "')", tip: 'Open ' + fmtMonth(k) + ' ' + y }); }).join('') + '</div>'
+          + '<div class="pl-cdl">Each weekday in ' + esc(y) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>';
+      }
+      // Whole view: which weekday did best and worst, and how many months each was up in.
       const colSt = days.map(d => plStat(graded.filter(x => sigDowOf(x.pr.signal) === d)));
-      if (months.length > 1) rows.push({ cells: ['<b>All months</b>'].concat(colSt.map(st => plMwCell(st, m))).concat([plMwCell(plStat(graded), m)]), cls: 'pl-tot' });
-      // Which weekday did best and worst, and how many months each was up in.
-      const up = days.map(d => months.filter(mo => { const xs = byM.get(mo)[d]; return xs && sum(xs.map(x => x.o.r)) > 0; }).length);
-      const inM = days.map(d => months.filter(mo => byM.get(mo)[d]).length);
+      const up = days.map(d => months.filter(mo => { const xs = byM.get(mo).filter(x => sigDowOf(x.pr.signal) === d); return xs.length && sum(xs.map(x => x.o.r)) > 0; }).length);
+      const inM = days.map(d => months.filter(mo => byM.get(mo).some(x => sigDowOf(x.pr.signal) === d)).length);
       const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
-      const note = ranked.length >= 2 ? 'Best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
-      const ctl = '<div class="pl-seg sm">' + PL_MW.map(x => plChip(m === x[0], x[1], "plMwSet('" + x[0] + "')", 'data-mw="' + x[0] + '"')).join('') + '</div>';
-      return plSec('Month × weekday', ctl, plTbl([['Month']].concat(dl.map(d => [d, 1])).concat([['All days', 1]]), rows, { id: 'plMwT', cls: 'tight', empty: 'No graded alerts in this view.' })
-        + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · the Period row sets the months</span></div>');
+      const note = ranked.length >= 2 ? 'Whole view: best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
+      const tb = plMwBox(tot, m), sumLine = '<div class="pl-calsum"><span>' + esc(title) + '</span><b class="' + (tb.t === 'up' ? 'pl-pos' : tb.t === 'dn' ? 'pl-neg' : '') + '">' + tb.v + (m === 'net' || m === 'avg' ? 'R' : '') + '</b><span>' + (tot ? tot.n + ' trade' + (tot.n === 1 ? '' : 's') + ' · ' + pct(tot.win) + ' win' + (m === 'net' ? '' : ' · ' + plNum(tot.tot) + 'R') : 'no trades') + '</span></div>';
+      return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal" data-view="' + v + '" data-m="' + m + '">' + sumLine + body + '</div>'
+        + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · tap a week or month to open it</span></div>');
     }
     // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
     // BTC's trend at the alert (mktBiasOn: 4h by default, the day with Day picked; closed candles, no hindsight). Crypto only.
