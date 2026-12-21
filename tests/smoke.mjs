@@ -9926,7 +9926,7 @@ async function bestSettingsRun() {
   });
   const page = await ctx.newPage();
   page.on('console', m => { if (/^BSDBG/.test(m.text())) console.log('  ' + m.text()); });
-  { const ev = page.evaluate.bind(page); let k = 0; page.evaluate = async (...a) => { const i = ++k, t = Date.now(); console.log('  [best settings step ' + i + ' starts ' + new Date().toISOString().slice(11, 19) + ']'); const r = await ev(...a); const s = (Date.now() - t) / 1000; if (s > 20) console.log('  [best settings step ' + i + ': ' + s.toFixed(0) + 's]'); return r; }; }
+  { const ev = page.evaluate.bind(page); let k = 0; page.evaluate = async (...a) => { const i = ++k, t = Date.now(); console.log('  [best settings step ' + i + ' starts ' + new Date().toISOString().slice(11, 19) + '] ' + String(a[0]).replace(/\s+/g, ' ').slice(0, 140)); const r = await ev(...a); const s = (Date.now() - t) / 1000; if (s > 20) console.log('  [best settings step ' + i + ': ' + s.toFixed(0) + 's]'); return r; }; }
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
   try {
@@ -10415,7 +10415,7 @@ async function bestSettingsRun() {
         const put = cfg => { BS_KEYS.forEach(k => { state.ui[k] = JSON.parse(J(cfg[k])); }); sigFixCoins = true; renderSignalsTable(); };
         const fpTab = () => { const ids = sigView.pairs.map(pr => pr.signal.id + (pr.signal.lvlWhatIf ? '@' + pr.signal.lvlWhatIf : '')).sort(); return ids.length + ':' + bsHash(ids.join('|')); };
         state.ui.sigPeriod = { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }; state.ui.sigDay = '';
-        const done = {}, shape = {};
+        const done = {}, shape = {}, au0 = Date.now();
         for (const kind of ['fib', 'trendline']) for (const asset of kind === 'fib' ? ['', 'crypto'] : ['']) for (const mkt of ['', 'crypto', 'nse']) for (const chan of ['', 'CRYPTO 4H', 'NSE 4H'])
           for (const coins of ['', 'top3', 'dcx']) for (const lv of kind === 'fib' ? [[[], ''], [['L1'], 'L3']] : [[[], '']]) {
             if (asset && (lv[0].length || chan === 'NSE 4H')) continue;
@@ -10423,12 +10423,12 @@ async function bestSettingsRun() {
             delete state.ui.sigLp; sigFixCoins = true; renderSignalsTable();
             const base = bsSnap(), tag = kind + '|' + asset + '|' + snapOf(base);
             if (done[tag]) continue;
-            done[tag] = 1; n.bases++;
+            done[tag] = 1; n.bases++; console.log('BSDBG audit view ' + n.bases + ' ' + tag.slice(0, 60) + ' opts so far ' + n.opts + ' at ' + Math.round((Date.now() - au0) / 1000) + 's');
             const ctx = bsCtx(base), name = [kind, asset || 'both', base.sigMarket || 'all', base.sigChan || 'all ch', base.sigCoins || 'all coins', base.sigLvlOff.join('+'), base.sigLvl].join(' / ');
             // The Losing phase (v.336) is told apart by what it is, not by the alerts in view (it reads each trade's
             // result): on the first two views only, the tab must keep each of its options.
             for (const dim of ctx.dims.filter(d => !d.rule && (!d.noView || n.bases <= 2))) {
-              const opts = bsOptions(dim, base, ctx), fps = {};
+              const ot0 = Date.now(), opts = bsOptions(dim, base, ctx), fps = {}; if (Date.now() - ot0 > 1500) console.log('BSDBG slow options ' + (Date.now() - ot0) + 'ms ' + name + ' ' + dim.id + ' x' + opts.length);
               if (opts.filter(o => o.now).length !== 1) bad.push(name + ' ' + dim.id + ': now x' + opts.filter(o => o.now).length);
               if (opts.length < 2) n.only[dim.id] = (n.only[dim.id] || 0) + 1;
               if (kind === 'fib' && !asset && !lv[0].length) shape[[base.sigMarket, base.sigChan, base.sigCoins, dim.id].join('|')] = opts.map(o => (o.now ? '*' : '') + o.label).join(', ');
@@ -10441,7 +10441,7 @@ async function bestSettingsRun() {
                 if (fps[v.fp]) bad.push(where + ': same alerts as ' + fps[v.fp]); fps[v.fp] = o.label;
                 if (c.sigChan && c.sigMarket && ctx.chanMkt[c.sigChan] !== c.sigMarket) bad.push(where + ': channel of another market');
                 if (dim.id === 'coins' && !v.cryptoHere && opts.length > 1) bad.push(where + ': Coins offered with no crypto in view');
-                put(c);
+                const pt0 = Date.now(); put(c); if (Date.now() - pt0 > 1500) console.log('BSDBG slow put ' + (Date.now() - pt0) + 'ms ' + where.slice(0, 120));
                 if (snapOf(bsSnap()) !== snapOf(c)) bad.push(where + ': the tab changed it to ' + snapOf(bsSnap()));
                 if (fpTab() !== v.fp) bad.push(where + ': tab shows ' + fpTab() + ', search ' + v.fp);
               }
