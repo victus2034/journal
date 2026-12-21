@@ -20488,7 +20488,7 @@
         ex += hint('only for trades in a phase; Move SL, Partial, SL and Hold stay as set');
         exTp = LP_EX_TGTS.map(t => chip(lp.ex.tgt === t, t, "sigLpSet('extgt','" + t + "')", ' data-siglpextgt="' + t + '"')).join('');
         exTr = chip(!lp.ex.trail.on, 'Off', "sigLpSet('extrail','off')", ' data-siglpextrail="off"') + chip(lp.ex.trail.on, 'On', "sigLpSet('extrail','on')", ' data-siglpextrail="on"');
-        if (lp.ex.trail.on) exTr += '<span class="lp-sub text-slate-500">TP +</span>' + sel('sigLpExStep', TRAIL_STEPS, lp.ex.trail.step, 'exstep') + '<span class="lp-sub text-slate-500">SL behind</span>' + sel('sigLpExGap', TRAIL_GAPS, lp.ex.trail.gap, 'exgap');
+        if (lp.ex.trail.on) exTr += '<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="lp-sub text-slate-500">TP +</span>' + sel('sigLpExStep', TRAIL_STEPS, lp.ex.trail.step, 'exstep') + '</span><span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="lp-sub text-slate-500">SL behind</span>' + sel('sigLpExGap', TRAIL_GAPS, lp.ex.trail.gap, 'exgap') + '</span>';
         exTr += hint(lp.ex.trail.on ? 'at ' + lp.ex.tgt + ' the stop locks it, then each +' + lp.ex.trail.step + 'R the TP moves up and the stop follows ' + (lp.ex.trail.gap ? lp.ex.trail.gap + 'R behind' : 'to the TP reached') : 'exit at ' + lp.ex.tgt + ' or the stop');
       } else ex += hint('trades in a phase exit like every other trade');
       bar.innerHTML = '<div class="flex flex-wrap items-center gap-1.5">' + onoff + hint(lp.on ? 'backtest only: after a losing run, trade differently for a while' : 'after a losing run, trade only some types or with other exits (Losing phase section)') + '</div>'
