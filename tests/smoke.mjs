@@ -7091,9 +7091,9 @@ async function nseCandlesRun() {
     await quiet();
     const names = fs.readdirSync(dir).sort();
     check(JSON.stringify(names) === '["ABC.a.json","ABC.b.json","M&M.a.json","M&M.b.json","NIFTY50.a.json","NIFTY50.b.json","index.json"]', 'NSE symbols only + the Nifty 50, two files each + index: ' + JSON.stringify(names));
-    // The Nifty 50 (Nifty day row): Yahoo's ^NSEI, daily candles only.
+    // The Nifty 50 (Nifty day, Nifty move and volatility rows): Yahoo's ^NSEI, 60m (since v.345) and daily candles.
     const nf = tool.decode(read('NIFTY50.a.json')), nfb = tool.decode(read('NIFTY50.b.json'));
-    check(asks.filter(x => /NSEI/.test(x)).join() === '^NSEI 1d' && nf['60'].length + nfb['60'].length === 0 && nf['1D'].length + nfb['1D'].length > 40, 'Nifty 50 read as ^NSEI, 1d only: ' + JSON.stringify(asks.filter(x => /NSEI/.test(x))) + ' ' + (nf['1D'].length + nfb['1D'].length));
+    check(asks.filter(x => /NSEI/.test(x)).sort().join() === '^NSEI 1d,^NSEI 60m' && nf['60'].length + nfb['60'].length > 0 && nf['1D'].length + nfb['1D'].length > 40, 'Nifty 50 read as ^NSEI, 60m + 1d: ' + JSON.stringify(asks.filter(x => /NSEI/.test(x))) + ' ' + (nf['60'].length + nfb['60'].length) + ' / ' + (nf['1D'].length + nfb['1D'].length));
     const a = JSON.parse(read('ABC.a.json')), b = JSON.parse(read('ABC.b.json')), all = {};
     tool.KEYS.forEach(k => { all[k] = tool.decode(read('ABC.a.json'))[k].concat(tool.decode(read('ABC.b.json'))[k]); });
     const ist = t => new Date(t * 1000 + IST).toISOString().slice(0, 16);
@@ -7195,6 +7195,41 @@ async function nseCandlesRun() {
     check(nifty.bull.n === 1 && nifty.wtr.n === 1 && nifty.atr.n === 0 && nifty.atr.why === 'nifty' && nifty.bear.n === 0 && nifty.atrDown.n === 1 && /With trend\s*1/.test(nifty.wtr.bar) && /Against trend\s*0/.test(nifty.wtr.bar) && /with the Nifty trend/.test(nifty.wtr.sum),
       'Nifty day filter: a long on a bull day is With trend, Against empties the view and says why, a falling Nifty flips it: ' + JSON.stringify([nifty.bull.n, nifty.wtr.n, nifty.atr, nifty.bear.n, nifty.atrDown.n]));
     check(nifty.cryptoHidden, 'Nifty day row hidden with the crypto market');
+    // Stocks / Nifty move / Nifty volatility (v.345): Indian rows beside the Nifty day.
+    const ind = await page.evaluate(() => {
+      const r = {}, hr = 3600, t0 = Date.parse('2026-10-19T09:15:00+05:30') / 1000;
+      const d1 = [{ time: Date.parse('2026-10-16T09:15:00+05:30') / 1000, open: 100, high: 101, low: 99, close: 100 }, { time: t0, open: 100, high: 102, low: 99, close: 101 }];
+      const h1 = [0, 1, 2, 3, 4, 5, 6].map(i => ({ time: t0 + i * hr, open: 100, high: 101, low: 99, close: 100 + i * 0.2 }));
+      // 11:30 IST: last closed 60m = 10:15-11:15 (close 100.2) vs Friday's 100 -> +0.2% flat; 15:31: the 15:15 bar (101.2) -> +1.2% up.
+      r.mid = niftyMoveAt(h1, d1, Date.parse('2026-10-19T11:30:00+05:30'));
+      r.late = niftyMoveAt(h1, d1, Date.parse('2026-10-19T15:31:00+05:30'));
+      r.before = niftyMoveAt(h1, d1, Date.parse('2026-10-19T09:20:00+05:30'));
+      // Volatility: 120 calm days then 20 wild ones -> the last x is well over 1, calm days are 1.
+      const days = []; let t = Date.parse('2026-01-01T09:15:00+05:30') / 1000;
+      for (let i = 0; i < 140; i++, t += 86400) { const w = i >= 120 ? 5 : 1; days.push({ time: t, open: 100, high: 100 + w, low: 100 - w, close: 100 }); }
+      const vs = niftyVolSeries(days, '2027-01-01');
+      r.volFirst = vs[0].x; r.volLast = vs[vs.length - 1].x; r.volN = vs.length;
+      r.rank = [stockRankOf({ symbol: 'RELIANCE.NS' }), stockRankOf({ symbol: 'M&M' }), stockRankOf({ symbol: 'NOPE' })];
+      // Filters on the test view (Indian alerts alone in view).
+      state.ui.sigMarket = 'nse'; renderSignalsTable();
+      r.rowsShown = ['stocks', 'niftymv', 'niftyvol'].every(k => !document.querySelector('#view-signals .sig-row[data-k="' + k + '"]').classList.contains('hidden'));
+      const all = sigView.pairs.length, top = sigView.pairs.filter(pr => { const k = stockRankOf(pr.signal); return k && k <= 200; }).length;
+      state.ui.sigStocks = '200'; renderSignalsTable(); r.top200 = [sigView.pairs.length, top, all]; r.bar = document.getElementById('sigStockBar').innerText.replace(/\s+/g, ' ');
+      r.sum = document.getElementById('sigWhichSum').innerText;
+      state.ui.sigStocks = '10'; renderSignalsTable(); r.top10 = sigView.pairs.length; r.why10 = sigView.pairs.length ? '' : sigView.empty && sigView.empty.why;
+      state.ui.sigStocks = ''; niftyH1 = []; state.ui.niftyMove = 'with'; renderSignalsTable(); r.mvNone = sigView.pairs.length;
+      state.ui.niftyMove = ''; niftyVolRows = []; state.ui.niftyVol = '1.2'; renderSignalsTable(); r.volKeep = sigView.pairs.length;
+      state.ui.sigMarket = 'crypto'; renderSignalsTable(); r.cryptoHidden = document.querySelector('#view-signals .sig-row[data-k="stocks"]').classList.contains('hidden');
+      state.ui.niftyVol = ''; state.ui.sigMarket = ''; renderSignalsTable(); r.allBack = sigView.pairs.length;
+      r.all = all;
+      return r;
+    });
+    check(ind.mid && ind.mid.bias === 'side' && Math.abs(ind.mid.pct - 0.2) < 1e-6 && ind.late.bias === 'bull' && Math.abs(ind.late.pct - 1.2) < 1e-6 && ind.before === null,
+      'Nifty move by hand: last closed 60m vs the day before (11:30 flat +0.2%, 15:31 up +1.2%, 09:20 with no closed 60m candle: unknown): ' + JSON.stringify([ind.mid, ind.late, ind.before]));
+    check(Math.abs(ind.volFirst - 1) < 1e-9 && ind.volLast > 2 && ind.volN === 140 - 13 - 99, 'Nifty volatility by hand (calm = 1x, wild days over 2x, warm-up 113 days): ' + JSON.stringify([ind.volFirst, ind.volLast, ind.volN]));
+    check(JSON.stringify(ind.rank) === '[1,15,0]', 'Stocks rank by market cap (RELIANCE 1, M&M 15, unknown 0): ' + JSON.stringify(ind.rank));
+    check(ind.rowsShown && ind.top200[0] === ind.top200[1] && /Top 200/.test(ind.bar) && /Nifty top 200/.test(ind.sum) && (ind.top10 > 0 || ind.why10 === 'indian') && ind.mvNone === 0 && ind.volKeep === ind.all && ind.cryptoHidden,
+      'Indian rows: Top 200 keeps the ranked stocks, empty view says why, no Nifty 60m = Nifty move keeps none, no volatility value keeps all, hidden for crypto: ' + JSON.stringify(ind));
     // Pure walk: "20 candles" count NSE 4H candles (2 a day), not 80 hours.
     const walk = await page.evaluate(() => {
       const day = d => Date.parse(d + 'T00:00:00+05:30'), rows = [];
@@ -8775,7 +8810,7 @@ async function nseSinceRun(seed) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
   const ts = d => Date.parse(d + 'T10:00:00+05:30') / 1000;
   const tl = (sym, mkt, d) => JSON.stringify({ id: 'tl|' + sym + '|1d|0|1|2@' + ts(d) + '|rb', key: 'tl|' + sym + '|1d|0|1|2', kind: 'trendline', line: 0, market: mkt, plan: { entry: 100, side: 'long', sl: 98, target_r: 1 }, price: 100.5, sent_ts: ts(d), symbol: sym, tf: '1d', rebuild: true });
-  // The rebuilt history (from 1 Jun): INFY in August (not taken), WIPRO in September (taken), BTC in August (crypto, taken).
+  // The rebuilt history (from 1 Jun): INFY in August (taken since v.345, NSE from 1 Jan 2025), WIPRO in September, BTC in August.
   const files = { 'fibtl_rebuild_records.jsonl': [tl('INFY.NS', 'nse', '2026-08-20'), tl('WIPRO.NS', 'nse', '2026-09-02'), tl('BTCUSD', 'crypto', '2026-08-20')].join('\n') + '\n',
     'fibtl_rebuild_meta.json': JSON.stringify({ since: '2026-05-31T18:30:00Z', cutoff: '2026-11-10T00:00:00Z', built_at: '2026-11-10T00:00:00Z' }) };
   await ctx.route(url => !url.href.startsWith(base), r => {
@@ -8785,10 +8820,10 @@ async function nseSinceRun(seed) {
   });
   const row = (id, sym, date, r) => ({ id, key: id, kind: 'fib', date, time: '10:00', symbol: sym, side: 'long', score: '', market: /USD$/.test(sym) ? 'CRYPTO' : 'NSE',
     timeframe: '1D', channel: (/USD$/.test(sym) ? 'CRYPTO' : 'NSE') + ' 1D', filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: 98, entry: 100, rb: true });
-  const sigs = [row('ns1', 'RELIANCE', '2026-08-10', 2), row('ns2', 'TCS', '2026-08-31', -1), row('ns3', 'HDFCBANK', '2026-09-01', 2), row('ns4', 'INFY', '2026-10-05', -1),
-    row('ns5', 'ITC', '2026-08-12', 2), row('ns6', 'BTCUSD', '2026-08-10', 2)];
+  const sigs = [row('ns1', 'RELIANCE', '2024-12-10', 2), row('ns2', 'TCS', '2024-12-31', -1), row('ns3', 'HDFCBANK', '2025-01-01', 2), row('ns4', 'INFY', '2026-10-05', -1),
+    row('ns5', 'ITC', '2024-12-12', 2), row('ns6', 'BTCUSD', '2024-12-10', 2)];
   const t0 = seed.trades.find(t => t.accountId === 'acc_nse') || seed.trades[0];
-  const itc = Object.assign({}, t0, { id: 'tritc', accountId: 'acc_nse', date: '2026-08-12', exitDate: '2026-08-12', time: '10:30', exitTime: '12:00', symbol: 'ITC', direction: 'long', entry: 100, stop: 98, exit: 102, setup: '', playRules: undefined });
+  const itc = Object.assign({}, t0, { id: 'tritc', accountId: 'acc_nse', date: '2024-12-12', exitDate: '2024-12-12', time: '10:30', exitTime: '12:00', symbol: 'ITC', direction: 'long', entry: 100, stop: 98, exit: 102, setup: '', playRules: undefined });
   const st = Object.assign({}, seed, { trades: seed.trades.concat([itc]), ui: { sigMkt: 'all', sigKind: 'fib' } });
   await ctx.addInitScript(([s, g]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.signals', g); sessionStorage.setItem('seeded', '1'); } }, [JSON.stringify(st), JSON.stringify(sigs)]);
   const page = await ctx.newPage();
@@ -8804,25 +8839,25 @@ async function nseSinceRun(seed) {
       tl: state.signals.filter(g => g.kind === 'trendline').map(g => g.symbol + '@' + g.date).sort().join(','),
       copies: sentSigs.filter(isTradeCopy).map(g => g.symbol + '@' + g.date).sort().join(','),
       itc: ((tradeAlertMap().tritc || {}).sig || {}).symbol || '',
-      edge: ['2026-08-31', '2026-09-01'].map(d => sigOld({ market: 'NSE', date: d }) ? 'x' : '-').join('') + (sigOld({ market: 'CRYPTO', date: '2026-06-01', symbol: 'BTCUSD' }) ? 'x' : '-') + (sigOld({ market: 'NSE' }) ? 'x' : '-'),
+      edge: ['2024-12-31', '2025-01-01'].map(d => sigOld({ market: 'NSE', date: d }) ? 'x' : '-').join('') + (sigOld({ market: 'CRYPTO', date: '2026-06-01', symbol: 'BTCUSD' }) ? 'x' : '-') + (sigOld({ market: 'NSE' }) ? 'x' : '-'),
       tip: (document.querySelector('#sigMarketBar [title]') || {}).title || ''
     }));
-    check(v.fib === 'BTCUSD,HDFCBANK,INFY', 'NSE fib alerts before 1 Sep deleted, crypto August kept: ' + v.fib);
-    check(v.tl === 'BTCUSD@2026-08-20,WIPRO@2026-09-02', 'scanner read skips NSE before 1 Sep, takes crypto August: ' + v.tl);
-    check(v.copies === 'ITC@2026-08-12' && v.itc === 'ITC', 'your August ITC trade keeps its alert as a trade copy: ' + JSON.stringify([v.copies, v.itc]));
-    check(v.edge === 'x---', '31 Aug goes, 1 Sep stays, crypto and undated NSE never cut: ' + v.edge);
-    check(/200 NSE stocks \(alerts from 1 Sep\)/.test(v.tip), 'Market row says when NSE starts: ' + v.tip);
+    check(v.fib === 'BTCUSD,HDFCBANK,INFY', 'NSE fib alerts before 1 Jan 2025 deleted, crypto December kept: ' + v.fib);
+    check(v.tl === 'BTCUSD@2026-08-20,INFY@2026-08-20,WIPRO@2026-09-02', 'scanner read takes NSE August 2026 (from 1 Jan 2025 now) and crypto: ' + v.tl);
+    check(v.copies === 'ITC@2024-12-12' && v.itc === 'ITC', 'your December ITC trade keeps its alert as a trade copy: ' + JSON.stringify([v.copies, v.itc]));
+    check(v.edge === 'x---', '31 Dec 2024 goes, 1 Jan 2025 stays, crypto and undated NSE never cut: ' + v.edge);
+    check(/300 NSE stocks \(alerts from 1 Jan 2025\)/.test(v.tip), 'Market row says when NSE starts: ' + v.tip);
     for (let i = 0; i < 50 && (await stored()).indexOf('RELIANCE') !== -1; i++) await page.waitForTimeout(100);
     const s1 = await stored();
-    check(!/RELIANCE|TCS|ITC/.test(s1) && /HDFCBANK/.test(s1) && /WIPRO/.test(s1), 'IndexedDB holds no NSE before 1 Sep: ' + s1);
+    check(!/RELIANCE|TCS|ITC/.test(s1) && /HDFCBANK/.test(s1) && /WIPRO/.test(s1), 'IndexedDB holds no NSE before 1 Jan 2025: ' + s1);
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => signalsLoaded, null, { timeout: 10000 });
     await page.waitForTimeout(600);
     const r = await page.evaluate(() => ({ old: state.signals.filter(g => sigOld(g)).length, n: state.signals.length, itc: ((tradeAlertMap().tritc || {}).sig || {}).symbol || '' }));
-    check(r.old === 0 && r.n === 5 && r.itc === 'ITC', 'after reopening: ' + JSON.stringify(r));
+    check(r.old === 0 && r.n === 6 && r.itc === 'ITC', 'after reopening: ' + JSON.stringify(r));
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
   await ctx.close();
-  const label = 'Signals: NSE alerts from 1 Sep (store, scanner reads), crypto from 1 Jun, an old NSE trade keeps its alert';
+  const label = 'Signals: NSE alerts from 1 Jan 2025 (store, scanner reads), crypto from 1 Jun, an old NSE trade keeps its alert';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
