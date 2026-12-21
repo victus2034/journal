@@ -10184,7 +10184,7 @@ async function bestSettingsRun() {
       check(deep.parity >= 200 && !deep.bad.length, 'top list in order, one row per mix, fast way = exact way (' + deep.parity + ' mixes): ' + JSON.stringify(deep.bad.slice(0, 5)));
       // 2) bsPairs = the tab's own filter chain, on every option of every setting.
       const chain = await page.evaluate(async () => {
-        const r = BS.res, bad = []; let n = 0;
+        const r = BS.res, bad = []; let n = 0; const ct0 = Date.now(); let ct1 = ct0; console.log('BSDBG chain ' + r.dims.map(d => d.id + ':' + d.opts.length).join(' '));
         for (const d of r.dims) for (const o of d.opts) {
           BS_KEYS.forEach(k => { state.ui[k] = JSON.parse(JSON.stringify(o.cfg[k])); });
           sigFixCoins = true; renderSignalsTable();
@@ -10193,6 +10193,7 @@ async function bestSettingsRun() {
           const a = sigView.pairs.map(pr => pr.signal.key).sort().join('|');
           const b = bsWith(o.cfg, () => inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.map(pr => pr.signal.key).sort().join('|')));
           n++; if (a !== b) bad.push(d.id + ':' + o.label);
+          if (n % 20 === 0 || Date.now() - ct1 > 3000) console.log('BSDBG chain #' + n + ' ' + d.id + ' ' + (Date.now() - ct1) + 'ms at ' + Math.round((Date.now() - ct0) / 1000) + 's'); ct1 = Date.now();
         }
         return { n, bad };
       });
