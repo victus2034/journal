@@ -9860,6 +9860,25 @@ async function bestSettingsRun() {
           for (const h of ['tr', 'te', 't1', 't2']) if (!f[h] || !e[h] || f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + J(f[h]) + ' vs exact ' + J(e[h]));
         }
         out.parity = n;
+        // v.344 (lakky, 2026-12-21: "when i click use ... it does not show same stat as best settings"): with Big wins on,
+        // the search leaves out the same wins as the tab. Fast == exact, wins over 2R are gone, and the tab's own numbers
+        // with the mix put on (Period all) are the card's.
+        { const bigWas = state.ui.sigBig, perWas = state.ui.sigPeriod, putWas = bsPut(bsSnap()); out.big = { n: 0, cut: 0, tab: 0 };
+          state.ui.sigBig = 2;
+          for (const c of cfgs.slice(0, 80)) {
+            const f = bsFast(c, fresh), e = bsEval(c, fresh); if (!f) continue; out.big.n++;
+            for (const k of ['n', 'wins', 'tot', 'alerts']) if (Math.abs(f.st[k] - e.st[k]) > 1e-9) { out.bad.push('big: fast ' + k + ' ' + f.st[k] + ' vs exact ' + e.st[k]); break; }
+            if (e.st.best > 2 + 1e-9) out.bad.push('big: a win over 2R kept (' + e.st.best + ')');
+            state.ui.sigBig = 0; const o = bsEval(c, fresh); state.ui.sigBig = 2;
+            if (o.st.n > e.st.n) out.big.cut++;
+            if (out.big.tab < 6 && o.st.n > e.st.n) {
+              bsPut(c); state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; state.ui.sigDay = ''; renderSignalsTable();
+              const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), tot = g.reduce((t, x) => t + x.o.r, 0);
+              if (g.length !== e.st.n || Math.abs(tot - e.st.tot) > 1e-6) out.bad.push('big: tab ' + g.length + ' / ' + tot.toFixed(3) + ' vs card ' + e.st.n + ' / ' + e.st.tot.toFixed(3));
+              out.big.tab++;
+            }
+          }
+          state.ui.sigBig = bigWas; state.ui.sigPeriod = perWas; bsUndo(putWas); renderSignalsTable(); }
         // v.334 (lakky, 2026-12-20: "it takes soo much time"): the search's memo (the first part of the filter chain per
         // Level / SL / Market / Coins set, each filter's answer per alert, outcomes per set of rules) gives the very same
         // alerts as the chain worked out afresh, and new daily candles drop it.
@@ -9877,6 +9896,7 @@ async function bestSettingsRun() {
       check(deep.same >= 1, 'same-trade mixes are folded into one row (rows with others: ' + deep.same + ')');
       check(deep.closeRows >= 1 && deep.closeDom === deep.closeRows && deep.closeUse === deep.closeWant && (deep.closeHead ? /close mix(es)? (is|are) within 0\.02R a trade of it/.test(deep.closeAns) : !deep.closeAns) && deep.closeFn === 'true,false,true,false,true,false',
         'close mixes fold under their row, each with Use, and the answer says how many: ' + JSON.stringify([deep.closeRows, deep.closeDom, deep.closeUse, deep.closeWant, deep.closeHead, deep.closeAns, deep.closeFn]));
+      check(deep.big && deep.big.n >= 40 && deep.big.cut >= 1 && deep.big.tab >= 1, 'Big wins on: the search leaves out the same wins as the tab (fast = exact = the tab): ' + JSON.stringify(deep.big));
       check(deep.newOpts.dow >= 5 && deep.newOpts.news >= 3 && deep.newOpts.ema >= 10 && deep.newOpts.vol >= 2 && deep.newOpts.adx >= 3, 'Weekday, News trades, EMA, BTC volatility and ADX offer options that change the alerts: ' + JSON.stringify(deep.newOpts));
       check(deep.newOpts.lp >= 9 && deep.newOpts.lpOn >= 30 && deep.lpInd && deep.lpCut >= 1, 'Best settings tries the Losing phase: Off, every mix of the levels, every start, length and the indicator in the phase, and some cut trades: ' + JSON.stringify([deep.newOpts, deep.lpInd, deep.lpCut, deep.lpN]));
       check(deep.memoN >= 200 && deep.memoDrop, 'search memo checked on ' + deep.memoN + ' mixes, dropped by new candles: ' + deep.memoDrop);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-21.343">
+  <meta name="app-version" content="2026-12-21.344">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -16580,7 +16580,8 @@
           if (g.slNone || tgtWhy(g) || !tgtBase(pr)) return;
           if (!tgtPath(g, hold)) need.push({ t: "walk", g, hold });
         });
-        const rows = sigGraded(pairs), pOf = x => { const v = sigOutPct(x.pr); return v != null && isFinite(v) ? v : null; };
+        // Big wins (v.341) last, as the tab: a win over the row's R is left out of the numbers (lakky, 2026-12-21: Use showed other numbers).
+        const bx = sigBigR(), rows = sigGraded(pairs).filter(x => !(bx && x.o.r > bx)), pOf = x => { const v = sigOutPct(x.pr); return v != null && isFinite(v) ? v : null; };
         const dOf = list => list.map(x => x.pr.signal.date || "");
         const part = list => bsStats(list.map(x => x.o.r), list.map(pOf).filter(v => v != null), null, dOf(list));
         const st = bsStats(rows.map(x => x.o.r), rows.map(pOf).filter(v => v != null), pairs.length, dOf(rows));
@@ -16702,11 +16703,12 @@
       if (!f0) return null;
       const e = bsRule(c, ctx), need = bsFill(c, ctx, e, f0), f1 = bsLimited(c) ? bsLimit(c, u, e, f0) : f0, lpc = bsLpFull(c, ctx), f = lpc ? bsLpCut(lpc, u, e, f1) : f1, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
       let alerts = 0;
+      const bx = sigBigR();   // Big wins left out last, as the tab (bsEval)
       for (let j = 0; j < f.length; j++) {
         const i = f[j], s = e.s[i];
         if (s & 4) continue;
         alerts++;
-        if (!(s & 2)) continue;
+        if (!(s & 2) || (bx && e.r[i] > bx)) continue;
         const r = e.r[i], p = e.p[i], h = cut && u.date[i] > cut ? b : a;
         rs.push(r); h[0].push(r); ds.push(u.date[i]); h[2].push(u.date[i]);
         if (cut2 && h === a) { const t = u.date[i] <= cut2 ? t1 : t2; t.n++; t.tot += r; }
@@ -17228,7 +17230,7 @@
       const keep = (list, v, item) => { if (list.length >= K && v <= list[list.length - 1].v) return; let i = list.length; while (i && list[i - 1].v < v) i--; list.splice(i, 0, Object.assign(item, { v })); if (list.length > K) list.pop(); };
       if (BS.prog) { BS.prog.total = out.mixes; BS.prog.done = 0; }
       for (const [lvl, list] of Object.entries(byLvl)) {
-        const u = bsUni(ctx, lvl), ff = BS_SAFE.f;
+        const u = bsUni(ctx, lvl), ff = BS_SAFE.f, bx = sigBigR();
         const union = new Int32Array([...new Set(list.flatMap(s => Array.from(s.f)))].sort((a, b) => a - b));
         for (let ri = 0; ri < rules.length && !BS.stop; ri++) {
           const rc = bsPick(rules[ri], { sigLvl: lvl }), e = bsRule(rc, ctx);
@@ -17246,7 +17248,7 @@
               const i = f[j], st = e.s[i];
               if (st & 4) continue;
               if (st & 8) left++;
-              if (!(st & 2)) continue;
+              if (!(st & 2) || (bx && e.r[i] > bx)) continue;
               const r = e.r[i], p = e.p[i];
               n++; tot += r; sq += r * r; if (r > 0) { gw += r; nw++; } else if (r < 0) gl -= r;
               if (p === p) { pc += p; pn++; }
@@ -17644,7 +17646,7 @@
     // What the result was made from: a change in kind, alerts or any setting on the tab makes it stale
     // (the Now column and "the others as you have them now" are the settings the search started from).
     // The Period is not in it: the search reads all dates (only its "In your Period" line follows the Period, drawn anew).
-    function bsSig() { return [sigKind(), state.ui.sigAsset || "", state.ui.sigSkipTiny === true ? 1 : 0, state.ui.sigNoFee === true ? 1 : 0, (state.signals || []).length, state.ui.sigCoinRank || "", JSON.stringify(state.ui.sigCoinPicks || []), JSON.stringify(bsSnap())].join("|"); }
+    function bsSig() { return [sigKind(), state.ui.sigAsset || "", state.ui.sigSkipTiny === true ? 1 : 0, state.ui.sigNoFee === true ? 1 : 0, sigBigR(), (state.signals || []).length, state.ui.sigCoinRank || "", JSON.stringify(state.ui.sigCoinPicks || []), JSON.stringify(bsSnap())].join("|"); }
     // Use these settings on the tab.
     // fair: { v, test } of a pick with a fair test of its own (a kind of BTC day); else the search's.
     function bsUseCfg(o, fair) {
@@ -17736,7 +17738,7 @@
     }
     // Every trade one mix makes, the exact way, for its report.
     function bsTrades(c, ctx) {
-      return bsWith(c, () => inSigScope(() => withOutcomeCache(() => sigGraded(bsPairs(ctx.raw, ctx.range).pairs).map(x => {
+      return bsWith(c, () => inSigScope(() => withOutcomeCache(() => sigGraded(bsPairs(ctx.raw, ctx.range).pairs).filter(x => !(sigBigR() && x.o.r > sigBigR())).map(x => {
         const g = x.pr.signal, p = sigOutPct(x.pr);
         return { d: g.date || "", sym: g.symbol || "", coin: coinOf(g) || String(g.symbol || "?").replace(/(USDT?|\.NS)$/, ""), ch: chanKey(g), side: g.side === "short" ? "Sell" : "Buy", r: x.o.r, p: p != null && isFinite(p) ? p : null, ex: demoExitOf(x.o.label || g.outcome || ""), g };
       }))));
@@ -17885,7 +17887,7 @@
         'Rules other than Exit at only act with a fixed target' + (r && r.refTgt ? ': they were tried at Exit ' + esc(r.refTgt) : ', so from Scanner exits they are tried at 1R') + '. The Scanner exit itself is never a pick.',
         'The first search reads prices for each stop type (a few minutes); after that they are kept on this device.'];
       let h = '<ul class="list-disc pl-4 space-y-1 text-[11px] text-slate-400">' + pts.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-      if (r && r.split) h += '<p class="text-[10px] text-slate-500 mt-2">This search: ' + r.universe + ' alerts, ' + r.split.from + ' to ' + r.split.to + ' · older 60% = ' + r.split.nTrain + ' alerts up to ' + r.split.cut + ', newest 40% = ' + r.split.nTest + ' · ' + (r.scored || r.evals || 0).toLocaleString() + ' mixes scored in ' + (r.secs || 0) + 's' + (r.laps && r.laps.length ? ' (' + r.laps.filter(x => x[1] >= 500).map(x => esc(x[0].replace(/:.*$/, '')) + ' ' + Math.round(x[1] / 1000) + 's').join(', ') + ')' : '') + (r.locked && r.locked.length ? ' · kept: ' + esc(r.locked.join(', ')) : '') + ' · fees ' + (state.ui.sigNoFee === true ? 'off' : 'on') + '</p>';
+      if (r && r.split) h += '<p class="text-[10px] text-slate-500 mt-2">This search: ' + r.universe + ' alerts, ' + r.split.from + ' to ' + r.split.to + ' · older 60% = ' + r.split.nTrain + ' alerts up to ' + r.split.cut + ', newest 40% = ' + r.split.nTest + ' · ' + (r.scored || r.evals || 0).toLocaleString() + ' mixes scored in ' + (r.secs || 0) + 's' + (r.laps && r.laps.length ? ' (' + r.laps.filter(x => x[1] >= 500).map(x => esc(x[0].replace(/:.*$/, '')) + ' ' + Math.round(x[1] / 1000) + 's').join(', ') + ')' : '') + (r.locked && r.locked.length ? ' · kept: ' + esc(r.locked.join(', ')) : '') + ' · fees ' + (state.ui.sigNoFee === true ? 'off' : 'on') + (sigBigR() ? ' · ' + sigBigLabel(sigBigR()) : '') + '</p>';
       return h;
     }
     // Trades by one key (month, channel, side, exit, coin): count, win %, total and average R.
@@ -24943,9 +24945,10 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-21.344', pr: 250, title: 'Best settings Use shows the same numbers', pts: ['With a Big wins row on (wins over 2R ... 5R left out), Best settings and Compare every way counted those wins while the tab left them out, so Use showed fewer trades and less R', 'The search now leaves out the same wins as the tab, so the numbers on the card are the ones you get after Use'] },
       { v: '2026-12-21.343', pr: 249, title: 'No more empty By period', pts: ['Overview By period counted Today / This week / This month / Last 30 days from today only, so a Period ending earlier (or a view with no new alerts) showed 0 in every row', 'Such a view now counts back from its own last day (Last day, Its week, Its month, 30 days to …, All with its dates) and says so beside the title', 'Losing phase: when every trade is inside the fall, "The rest" says so instead of a row of 0 and dashes'] },
       { v: '2026-12-20.342', pr: 248, title: 'Tidier reports, foldable long tables, live P&L on open positions', pts: ['Overview, Backtest report and Breakdowns are split into groups (Numbers, Charts and graphs, Where it wins and loses, Calendar and coins …) with a Jump to row at the top', 'Any table with more than 10 rows shows its first 10, with Show all / Show less under it (remembered per table)', 'Open positions: Price now, a status (In profit / In loss / Near stop, stop locked, best R) and P&L with the time it was updated, refreshed every minute'] },
-      { v: '2026-12-20.341', pr: 247, title: 'Big wins: how much a few trades carry', pts: ['Overview and Backtest report show how many of the best trades make the whole net R, what the top 5% made, and what the rest does without them', 'New Big wins row: leave out wins over 2R, 2.5R, 3R … 5R to test the result without its big runners (what-if only; Best settings and the bot ignore it)'] },
+      { v: '2026-12-20.341', pr: 247, title: 'Big wins: how much a few trades carry', pts: ['Overview and Backtest report show how many of the best trades make the whole net R, what the top 5% made, and what the rest does without them', 'New Big wins row: leave out wins over 2R, 2.5R, 3R … 5R to test the result without its big runners (what-if only; the bot ignores it)'] },
       { v: '2026-12-20.340', pr: 246, title: 'Best settings: Win rate', pts: ['Best means has Win rate: the mix that wins the most trades, read in a bad-luck case so a few lucky trades cannot win it', 'Compare every way shows each way\'s win rate next to its trades, and runs a Win rate row'] },
       { v: '2026-12-20.339', pr: 245, title: 'Best settings: clearer tables', pts: ['What the search may change is its own full-width table, like Every number, with the settings the best mix changes marked', 'Fair test & luck check is full width, so no column is cut off', 'On a laptop or iPad, long words in tables wrap instead of hiding columns behind a sideways scroll'] },
       { v: '2026-12-20.338', pr: 244, title: 'Best settings: honest search + compare every way', pts: ['New Thorough search (more starts, wider) and Honest checks, on by default: Robust pick (nearby settings must win too) and a Walk-forward test (4 searches on the past only, each traded on what came next)', 'Best means: a short line on each, plus Sure R (total R in a bad-luck case) and Quality (SQN)', 'Compare every way runs the search for each Best means and each search kind and lists them side by side, with Use'] },
