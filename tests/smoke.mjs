@@ -7883,6 +7883,27 @@ async function proLapRun() {
     check(head.trades.indexOf(String(head.sum.n)) !== -1, 'header Trades shows ' + head.sum.n + ': ' + JSON.stringify(head.trades));
     check(head.panelsHidden && head.chips >= 5, 'filters folded into the summary bar: ' + head.chips + ' chips');
     check(head.kindMoved, 'kind bar beside the title');
+    // By period never reads 0 on a view that ends before today (lakky, 2026-12-21: Today / This week / This month /
+    // Last 30 days all 0 on an older view). The fixture's alerts end ~2 weeks before its clock: counted back from the
+    // newest alert; a past custom Period from its own last day; rows within the view, All the same as the header.
+    const per = await page.evaluate(async () => {
+      const rows = () => [...document.querySelectorAll('#plOvPeriod tbody tr')].map(r => [...r.cells].map(c => c.innerText.trim()));
+      const note = () => (document.getElementById('plOvPeriod').closest('.pl-sec') || document.body).innerText.split('\n').slice(0, 2).join(' ');
+      const a = { rows: rows(), note: note() };
+      const ds = sigView.pairs.map(pr => pr.signal.date).sort(), mid = ds[Math.floor(ds.length / 2)];
+      state.ui.sigPeriod = { mode: 'custom', from: ds[0], to: mid }; renderSignalsTable(); await new Promise(r => setTimeout(r, 300));
+      const b = { rows: rows(), note: note(), mid, n: sigView.pairs.length };
+      state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; renderSignalsTable(); await new Promise(r => setTimeout(r, 300));
+      const today = todayDay(), live = plPeriodAnchor([{ signal: { date: today } }], today), stale = plPeriodAnchor([{ signal: { date: '2026-10-01' } }], '2026-11-09');
+      return { a, b, live, stale };
+    });
+    for (const [k, v] of [['all', per.a], ['past Period', per.b]]) {
+      check(v.rows.length === 5 && /^Last day/.test(v.rows[0][0]) && /^Its week/.test(v.rows[1][0]) && /^All · /.test(v.rows[4][0]), 'By period (' + k + ') counts back from the view\'s last day: ' + JSON.stringify(v.rows.map(r => r[0])));
+      check(v.rows.slice(0, 4).every(r => +r[1] > 0) && v.rows.every(r => +r[1] <= +v.rows[4][1]), 'By period (' + k + ') rows hold alerts, none past All: ' + JSON.stringify(v.rows.map(r => r[1])));
+      check(/counted back/.test(v.note), 'By period (' + k + ') says why: ' + JSON.stringify(v.note));
+    }
+    check(+per.b.rows[4][1] === per.b.n && per.b.rows[4][0].indexOf(' – ') !== -1, 'past Period All row = the view (' + per.b.n + '): ' + JSON.stringify(per.b.rows[4]));
+    check(per.live.live === true && per.stale.live === false && per.stale.day === '2026-10-01', 'plPeriodAnchor live / stale: ' + JSON.stringify([per.live, per.stale]));
     // v.316 (lakky: "make that trend tab permeant ... for everyone"): every kind tab has the Trendline header:
     // title + line across the page, kind bar (+ Saved) row under it from the left, Load / More under that on the right,
     // and the title's line wraps the same on every tab.
@@ -8977,6 +8998,10 @@ async function fallRun() {
       if (ou.rows.some(r => r.p[0] !== 0)) bad.push('odds up ' + JSON.stringify(ou.rows.map(r => r.p)));
       if (od.rows[od.rows.length - 1].p[0] !== 100) bad.push('odds down ' + JSON.stringify(od.rows.map(r => r.p)));
       if (!fallAnalyse(rows.slice(0, 5), 0.1).few) bad.push('few');
+      // Every trade inside the fall: "The rest" says so, not a row of 0 and dashes (2026-12-21 empty-data audit).
+      const allIn = fallAnalyse(rows.slice(12, 32).map((x, i) => Object.assign({}, x, { d: dstr(i), g: Object.assign({}, x.g, { date: dstr(i) }) })), 0.1);
+      if (!allIn || allIn.few || allIn.none || allIn.out.n !== 0) bad.push('all inside ' + JSON.stringify(allIn && allIn.out));
+      else { const h = fallHtml(allIn, 'sigFall'); if (!/The rest: none/.test(h) || />The rest</.test(h)) bad.push('all inside html'); }
       return bad;
     });
     check(!o.length, 'Longer periods, Safety and biggest fall by hand: ' + JSON.stringify(o));
