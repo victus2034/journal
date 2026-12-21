@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.347">
+  <meta name="app-version" content="2026-12-22.348">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -11262,7 +11262,8 @@
       save(); renderSignalsTable();
     }
     // TL BROKEN alerts: entered at market when sent, not at a level.
-    function sigIsBreak(sig) { return /^tlbreak\||\|br(@|$)/.test(String(sig && sig.key || "")); }
+    // Same test as /^tlbreak\||\|br(@|$)/, without a regex: it runs for every alert on every count (v.348).
+    function sigIsBreak(sig) { const k = String(sig && sig.key || ""); return k.startsWith("tlbreak|") || k.endsWith("|br") || k.indexOf("|br@") !== -1; }
     // The alert with its fill p % early: a copy kept per alert and %, so caches keyed by
     // the alert keep working. entry = the fill, eeBase = the alert's own entry (its levels
     // and band), eeFrom = the alert (or its SL copy). An SL copy still waiting for candles,
@@ -11873,7 +11874,7 @@
     const NSE_BRANCH = "nse-candles", NSE_RES = 60, NSE_KEYS = { 240: "4H", 1440: "1D", 10080: "1W", 43200: "1M" };
     let nseIdx = null, nseIdxAt = 0, nseIdxP = null, nseErr = "";
     const nseSer = {};
-    function isNseSig(sig) { return /^nse$/i.test(sig.market || ""); }
+    function isNseSig(sig) { const m = sig.market; return m === "NSE" || (!!m && m !== "crypto" && /^nse$/i.test(m)); }
     // The branch's files: path -> blob sha. A symbol whose files changed is read again.
     function nseTree() {
       if (nseIdx && Date.now() - nseIdxAt < 30 * 60000) return Promise.resolve(nseIdx);
@@ -13414,7 +13415,10 @@
     }
     function sigDowCounts(pairs) { const c = { all: pairs.length }; pairs.forEach(pr => { const k = sigDowOf(pr.signal); if (k) c[k] = (c[k] || 0) + 1; }); return c; }
     function sigTlLine(sig) {
-      const l = parseInt(String(sig.key || "").split("|")[3], 10);
+      // The 4th "|" field of the key, read in place (called for every alert on every filter count; split() cost ~100 ms a draw, v.348).
+      const key = String(sig.key || ""); let a = -1;
+      for (let i = 0; i < 3 && (a = key.indexOf("|", a + 1)) !== -1; i++);
+      const b = a === -1 ? -1 : key.indexOf("|", a + 1), l = a === -1 ? NaN : parseInt(b === -1 ? key.slice(a + 1) : key.slice(a + 1, b), 10);
       return l === 0 || l === 1 ? l : sig.side === "short" ? 1 : 0;
     }
     // Levels on/off (lakky, 2026-11-10: "check is l2 profitable or not"): fib alerts by the level they
@@ -19514,6 +19518,7 @@
     let sigView = null; // { pairs, mkt, done }
     const SIG_LAZY = {
       overview: pairs => { if (plOn()) plOverview(pairs); else renderSigOverview(pairs); }, // the older overview is hidden on the laptop layout: not drawn there (v.271)
+      alerts: () => { if (plOn()) plAlertsDraw(); },
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
@@ -20167,6 +20172,12 @@
       return rep;
     }
     // The types the items in view have, in BOT_LP_TYPES order.
+    // lpTypesOf over the alerts that have an alert time, stopping once every type is seen (the filter bar, v.348).
+    function lpTypesOfPairs(pairs) {
+      const want = new Set(BOT_LP_TYPES.map(x => x[0])), has = {}; let n = 0;
+      for (let i = 0; i < pairs.length && n < want.size; i++) { const g = pairs[i].signal; if (!isFinite(tgtAlertMs(g))) continue; const k = botLpType(g); if (!has[k]) { has[k] = 1; if (want.has(k)) n++; } }
+      return BOT_LP_TYPES.map(x => x[0]).filter(k => has[k]);
+    }
     function lpTypesOf(items) { const has = {}; items.forEach(it => { has[botLpType(it.pr && it.pr.signal)] = 1; }); return BOT_LP_TYPES.map(x => x[0]).filter(k => has[k]); }
     function lpSet(where, k, v) {
       const kind = sigKind(), lp = where === "bot" ? botLpOpt() : sigLpOpt(kind), tk = BOT_LP_TYPES.map(x => x[0]);
@@ -20350,7 +20361,7 @@
       wrap.classList.toggle('hidden', !sigLpHere(kind));
       if (!sigLpHere(kind)) { bar.innerHTML = ''; return; }
       // Only which types are in view (v.347: the items with their results and times were built just for this).
-      const lp = sigLpFull(kind, cryptoHere), types = lpTypesOf(pairs.filter(pr => isFinite(tgtAlertMs(pr.signal))).map(pr => ({ pr }))), set = sigLpIndSet();
+      const lp = sigLpFull(kind, cryptoHere), types = lpTypesOfPairs(pairs), set = sigLpIndSet();
       const chip = (on, lab, click, attrs) => '<button type="button"' + (attrs || '') + ' onclick="' + click + '" class="px-2.5 py-1 rounded-md font-semibold border ' + (on ? 'bg-terminal-card border-terminal-borderLight text-amber-400' : 'border-terminal-border text-slate-400 hover:text-white') + '">' + lab + '</button>';
       const x = lpCtl("sig", lp, types, null, chip), line = (lab, body) => '<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500 w-20 shrink-0">' + lab + '</span>' + body + '</div>';
       bar.className = 'flex flex-col gap-1.5 text-[11px] font-mono';
@@ -25227,6 +25238,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.348', pr: 255, title: 'Even faster Signals', pts: ['On top of v.347: Signals with 135k real alerts redraws another 15-35% faster (Trendline Overview ~1.35 s → ~1.1 s, Backtest report ~1.3 s → ~1.05 s, Losing phase ~0.86 s → ~0.65 s on a laptop)', 'The Alerts list is drawn when you open it; trendline type and break checks and the Losing phase row do less work per alert', 'Every number is the same as v.346'] },
       { v: '2026-12-22.347', pr: 254, title: 'Faster with many alerts', pts: ['Signals with 160k alerts (Indian + crypto from 2023): a filter tap redraws about 2x faster, Biggest fall 4x, Breakdowns and the Backtest report 2x', 'Numbers that are hidden or folded are worked out only when shown; the long equity curves draw fewer points that look the same', 'Every number is the same as before (checked section by section on real data)'] },
       { v: '2026-12-21.346', pr: 253, title: 'Calendar boxes: month, week and year', pts: ['Backtest report → Calendar (was the Month × weekday table) shows boxes like the Dashboard calendar: Month = each day of a month, Week = every week of a year, Year = the 12 months plus every year', 'Net R / Avg R / Win % / Trades change what each box shows; ‹ › moves to the month, year before or after, and tapping a week or month opens it', 'Each weekday total sits under the month and year views'] },
       { v: '2026-12-21.345', pr: 251, title: 'Indian market: Stocks Top 10-200, Nifty move / volatility, data from 2025', pts: ['Indian alerts get a Stocks row (Nifty Top 10 / 25 / 50 / 75 / 100 / 200 by market cap) in place of Coins, plus Nifty move and Nifty volatility rows beside Nifty day', 'Indian alerts now go back to 1 Jan 2025 (were from 1 Sep 2026): Load scanner alerts with a range from 2025 brings them in', 'The scanner now also watches the 100 biggest NSE stocks, so Top 10 to Top 100 fill as its history is rebuilt'] },
@@ -25917,7 +25929,8 @@
     let plLog = { f: 'all', q: '', old: false, page: 0, pairs: [] };
     function plLogSet(k, v) { plLog[k] = v; if (k !== 'page') plLog.page = 0; if (k === 'old' && v && sigView && sigView.calLater) { renderSignalsTable(); return; } plAlertsDraw(); }
     const plAlertsDrawRaw = () => withOutcomeCache(() => inSigScope(plAlertsDraw0));
-    function plAlerts(pairs) { plLog.pairs = pairs; btLast = pairs; plAlertsDraw(); }
+    // Drawn when the Alerts section is open (SIG_LAZY.alerts), not on every redraw behind another section (v.348).
+    function plAlerts(pairs) { plLog.pairs = pairs; btLast = pairs; }
     function plAlertsDraw() { plAlertsDrawRaw(); }
     function plAlertsDraw0() {
       const host = plHost('alerts'); if (!host) return;

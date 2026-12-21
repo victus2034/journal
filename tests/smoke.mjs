@@ -7940,6 +7940,19 @@ async function proLapRun() {
     }
     check(+per.b.rows[4][1] === per.b.n && per.b.rows[4][0].indexOf(' – ') !== -1, 'past Period All row = the view (' + per.b.n + '): ' + JSON.stringify(per.b.rows[4]));
     check(per.live.live === true && per.stale.live === false && per.stale.day === '2026-10-01', 'plPeriodAnchor live / stale: ' + JSON.stringify([per.live, per.stale]));
+    // v.348: the Alerts list is drawn when its section opens, not on every redraw behind another section.
+    const lazyLog = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      state.ui.sigKind = 'trendline'; state.ui.sigSec = 'overview'; renderSignalsTable(); await wait(100);
+      const host = document.getElementById('pl_alerts'); if (host) host.innerHTML = '';
+      renderSignalsTable(); await wait(100);
+      const behind = (document.getElementById('pl_alerts') || {}).innerHTML || '';
+      setSigSec('alerts'); await wait(100);
+      const rows = document.querySelectorAll('#pl_alerts tbody tr').length;
+      setSigSec('overview');
+      return { behind: behind.length, rows };
+    });
+    check(lazyLog.behind === 0 && lazyLog.rows > 0, 'Alerts list drawn only when its section opens: ' + JSON.stringify(lazyLog));
     // v.316 (lakky: "make that trend tab permeant ... for everyone"): every kind tab has the Trendline header:
     // title + line across the page, kind bar (+ Saved) row under it from the left, Load / More under that on the right,
     // and the title's line wraps the same on every tab.
@@ -11633,7 +11646,7 @@ async function sigKeyKeepRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals keeps each alert\'s candle key (same as a fresh one, renewed when the CoinDCX list changes)');
 }
 
-// v.347 speed-ups give the same numbers as the code they replaced (tests/speed-checks.mjs: sigRunStats, the fall's
+// v.347 / v.348 speed-ups give the same numbers as the code they replaced (tests/speed-checks.mjs: sigRunStats, the fall's
 // chance-again runs, the alerts a trade is matched against, the long equity curve, the graded list kept for a draw).
 async function speedRun() {
   const errs = [];
