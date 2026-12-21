@@ -12941,11 +12941,16 @@
     // Neither uses the length or the %; both use EMA of (coin / BTC).
     // Lengths (lakky, same day: "Fibonacci EMAs: 8, 13, 21, 34, 55, 89, 144, 233"): the usual 9 / 20 / 50 / 100 / 200 and the
     // Fibonacci set, so each can be tried on fib and trendline alerts (Best settings tries every one).
-    const SIG_EMA_RULES = [["with", "With trend"], ["against", "Against trend"], ["ext", "Not stretched"], ["stack", "EMA stack"], ["nochop", "Not choppy"]];
+    const SIG_EMA_RULES = [["with", "With trend"], ["against", "Against trend"], ["ext", "Not stretched"], ["stack", "EMA stack"], ["nochop", "Not choppy"], ["cross", "EMA cross"]];
     const SIG_EMA_NS = [8, 9, 13, 20, 21, 34, 50, 55, 89, 100, 144, 200, 233], SIG_EMA_PCTS = [10, 15, 20, 25, 30];
     const SIG_EMA_FIBS = [8, 13, 21, 34, 55, 89, 144, 233];
     const SIG_EMA_STACK = [9, 21, 50], SIG_GMMA_FAST = [3, 5, 8, 10, 12, 15], SIG_GMMA_SLOW = [30, 35, 40, 45, 50, 60];
-    const sigEmaMulti = o => o && (o.rule === "stack" || o.rule === "nochop");
+    // EMA cross (lakky, same day: "ema combination ... as suggestions ... only popular ema solutions"): longs only while the
+    // fast EMA is above the slow one, shorts only below. Only the well-known pairs: 9/21 (fast swing), 12/26 (the MACD pair),
+    // 20/50, 21/55 (Fibonacci) and 50/200 (golden / death cross). No value = left out, like With trend.
+    const SIG_EMA_CROSSES = [[9, 21], [12, 26], [20, 50], [21, 55], [50, 200]];
+    const sigEmaCrossOf = v => SIG_EMA_CROSSES.find(x => x.join("-") === String(v)) || SIG_EMA_CROSSES[0];
+    const sigEmaMulti = o => o && (o.rule === "stack" || o.rule === "nochop" || o.rule === "cross");
     const SIG_EMA_PAGE_D = 1000, SIG_EMA_BACK_D = 700, SIG_EMA_READS = 4;
     function sigEmaParse(v) {
       const a = String(v || "").split("|"), rule = a[0];
@@ -12953,6 +12958,7 @@
       const src = a[1] === "btc" ? "btc" : "coin", n = SIG_EMA_NS.indexOf(+a[2]) !== -1 ? +a[2] : 50;
       const pct = rule === "ext" ? (SIG_EMA_PCTS.indexOf(+a[3]) !== -1 ? +a[3] : 20) : 0;
       if (rule === "stack" || rule === "nochop") return { rule, src, n: 50, pct: 0, k: rule + "|" + src };
+      if (rule === "cross") { const x = sigEmaCrossOf(a[2]); return { rule, src, n: x[0], m: x[1], pct: 0, k: rule + "|" + src + "|" + x.join("-") }; }
       return { rule, src, n, pct, k: rule + "|" + src + "|" + n + (rule === "ext" ? "|" + pct : "") };
     }
     function sigEmaOpt() { return sigEmaParse(state.ui.sigEma); }
@@ -12963,6 +12969,7 @@
       const of = (o.src === "btc" ? "BTC" : "coin") + " EMA" + o.n;
       if (o.rule === "stack") return (o.src === "btc" ? "BTC" : "coin") + " EMA 9/21/50 stacked with the trade";
       if (o.rule === "nochop") return "skip when " + (o.src === "btc" ? "BTC" : "coin") + " EMAs are choppy";
+      if (o.rule === "cross") return (o.src === "btc" ? "BTC" : "coin") + " EMA" + o.n + " over / under EMA" + o.m + " with the trade";
       return o.rule === "with" ? "with " + of + " trend" : o.rule === "against" ? "against " + of + " trend" : "not over " + o.pct + "% past " + of;
     }
     // Daily candles per symbol and source: { t: open times (s), c / h / l: close, high, low, from, e: { n: EMA },
@@ -13025,11 +13032,14 @@
       if (!sigEmaData.has(key)) return undefined;
       const d = sigEmaData.get(key);
       if (!sigEmaEnough(d, ms)) return undefined;
-      const mk = key + "|" + o.rule + "|" + ms + "|" + sig.side;
+      const mk = key + "|" + o.rule + "|" + (o.rule === "cross" ? o.n + "-" + o.m + "|" : "") + ms + "|" + sig.side;
       if (sigEmaMemo.has(mk)) return sigEmaMemo.get(mk);
       const at = n => sigEmaAt(d, ms, n);
       let v = null;
-      if (o.rule === "stack") {
+      if (o.rule === "cross") {
+        const a = at(o.n), b = at(o.m);
+        if (a && b) v = (sig.side === "short" ? a.e < b.e : a.e > b.e) ? 1 : 0;
+      } else if (o.rule === "stack") {
         const xs = SIG_EMA_STACK.map(at);
         if (xs.every(Boolean)) { const c = xs[0].c, e = xs.map(x => x.e), up = c > e[0] && e[0] > e[1] && e[1] > e[2], dn = c < e[0] && e[0] < e[1] && e[1] < e[2]; v = (sig.side === "short" ? dn : up) ? 1 : 0; }
       } else {
@@ -13040,6 +13050,17 @@
       sigEmaMemo.set(mk, v);
       return v;
     }
+    // Suggested EMA setups [key, chip, tip]: the tab's tested best (★) first, then the popular ones.
+    function sigEmaSuggest(kind) {
+      const best = kind === "trendline" ? [["with|coin|21", "★ Coin 21 trend", "Best on trendlines in our test (Apr 2023 - Dec 2026, 1D crypto): trade only with the coin's 21-day EMA trend. Fibonacci EMAs 8 / 13 did about the same."]]
+        : kind === "fib" ? [["with|btc|34", "★ BTC 34 trend", "Best on fibs in our test (Apr 2023 - Dec 2026, 1D crypto): trade only with BTC's 34-day EMA trend (a Fibonacci EMA). BTC 55 / 89 next."]] : [];
+      return best.concat([
+        ["cross|coin|9-21", "9 / 21 cross", "The fast swing pair: longs while EMA9 is over EMA21, shorts while under"],
+        ["cross|coin|12-26", "12 / 26 MACD", "The MACD pair: longs while EMA12 is over EMA26, shorts while under"],
+        ["cross|coin|50-200", "50 / 200 golden", "Golden / death cross: longs while EMA50 is over EMA200, shorts while under"],
+        ["stack|coin", "9 / 21 / 50 stack", "Price over 9 over 21 over 50 for longs (mirror for shorts): every trend lined up"],
+        ["with|coin|200", "Price vs 200", "The big trend: longs only above the 200-day EMA, shorts only below"]]);
+    }
     // The value the row reads for an alert (distance %, or the stack / choppy answer).
     function sigEmaVal(sig, o) { return sigEmaMulti(o) ? sigEmaMultiVal(sig, o) : sigEmaDist(sig, o); }
     function sigEmaPass(sig, o) {
@@ -13047,7 +13068,7 @@
       if (!o) return true;
       const v = sigEmaVal(sig, o);
       if (v == null) return o.rule === "ext" || o.rule === "nochop";
-      if (o.rule === "stack") return v === 1;
+      if (o.rule === "stack" || o.rule === "cross") return v === 1;
       if (o.rule === "nochop") return v === 0;
       return o.rule === "with" ? v > 0 : o.rule === "against" ? v < 0 : v <= o.pct;
     }
@@ -13087,7 +13108,8 @@
     function setSigEma(patch) {
       const o = sigEmaOpt() || { rule: "", src: "coin", n: 50, pct: 20 };
       const x = Object.assign({}, o, patch);
-      state.ui.sigEma = !x.rule ? "" : (sigEmaParse([x.rule, x.src, x.n, x.pct].join("|")) || {}).k || "";
+      const third = x.rule === "cross" ? (x.pair || (o.rule === "cross" ? o.n + "-" + o.m : "")) : x.n;
+      state.ui.sigEma = !x.rule ? "" : (sigEmaParse([x.rule, x.src, third, x.pct].join("|")) || {}).k || "";
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
     // cnt: { all, keep, none, wait } before / after the EMA row.
@@ -13105,19 +13127,31 @@
         b.className = 'px-2 py-1 rounded-md font-semibold ' + (act ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
         b.innerText = label; if (tip) b.title = tip; b.onclick = js; g.appendChild(b);
       };
+      const lab = t => { const s = document.createElement('span'); s.className = 'text-[10px] text-slate-500'; s.innerText = t; return s; };
       const l1 = line(), g1 = group();
       mk(g1, 'Off', 'off', !o, () => setSigEma({ rule: "" }));
       mk(g1, 'With trend', 'with', o && o.rule === 'with', () => setSigEma({ rule: "with" }), "Longs only when price is above the EMA, shorts only when it is below");
       mk(g1, 'Against trend', 'against', o && o.rule === 'against', () => setSigEma({ rule: "against" }), "Longs only below the EMA, shorts only above it (buying dips, selling rips)");
       mk(g1, 'Not stretched', 'ext', o && o.rule === 'ext', () => setSigEma({ rule: "ext" }), "Leave out trades that start too far past the EMA in their own direction (chasing a move that already ran)");
       mk(g1, 'EMA stack', 'stack', o && o.rule === 'stack', () => setSigEma({ rule: "stack" }), "Longs only while price > EMA9 > EMA21 > EMA50, shorts only the other way round: every speed of trend lined up");
+      mk(g1, 'EMA cross', 'cross', o && o.rule === 'cross', () => setSigEma({ rule: "cross" }), "Longs only while a fast EMA is above a slow one (9/21, 12/26, 20/50, 21/55, 50/200), shorts only below");
       mk(g1, 'Not choppy', 'nochop', o && o.rule === 'nochop', () => setSigEma({ rule: "nochop" }), "Skip trades while the fast EMAs (3-15) tangle with the slow ones (30-60): no clear trend");
       l1.appendChild(g1);
+      // Suggested (lakky, same day: "possible ema combination are given as suggestions ... only popular ema solutions"):
+      // one tap puts a well-known EMA setup on. ★ = the one that did best on this tab's own 1D crypto alerts in the
+      // 21 Dec test (Apr 2023 - Dec 2026, 1.5R + trail): coin EMA21 on trendlines, BTC EMA34 on fibs.
+      { const ls = line(), gs = group(), kind = sigKind();
+        ls.appendChild(lab('Suggested'));
+        sigEmaSuggest(kind).forEach(([k, label, tip]) => mk(gs, label, 'sg:' + k, sigEmaKey() === k, () => { state.ui.sigEma = k; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }, tip));
+        ls.appendChild(gs); }
       if (!o) return;
       const l2 = line();
-      const lab = t => { const s = document.createElement('span'); s.className = 'text-[10px] text-slate-500'; s.innerText = t; return s; };
       l2.appendChild(lab('EMA of'));
       const g2 = group(); mk(g2, 'Coin', 'coin', o.src === 'coin', () => setSigEma({ src: "coin" }), "The coin's own daily EMA"); mk(g2, 'BTC', 'btc', o.src === 'btc', () => setSigEma({ src: "btc" }), "BTC's daily EMA: the whole market's trend"); l2.appendChild(g2);
+      if (o.rule === 'cross') {
+        const lx = line(); lx.appendChild(lab('pair'));
+        const gx = group(); SIG_EMA_CROSSES.forEach(x => mk(gx, x.join(' / ') + (x[0] === 12 ? ' MACD' : x[0] === 50 ? ' golden' : ''), 'x' + x.join('-'), o.n === x[0] && o.m === x[1], () => setSigEma({ pair: x.join('-') }), 'EMA' + x[0] + ' over EMA' + x[1])); lx.appendChild(gx);
+      }
       if (!sigEmaMulti(o)) {
       const l3 = line();
       l3.appendChild(lab('length'));
@@ -13265,6 +13299,7 @@
     function sigEmaDesc(o) {
       const who = o.src === "btc" ? "BTC" : "the coin", of = who + "'s " + o.n + "-day EMA";
       if (o.rule === "stack") return "Buys only while " + who + " closes above its 9-day EMA, the 9 above the 21 and the 21 above the 50 (sells the mirror): every speed of trend lined up with the trade.";
+      if (o.rule === "cross") return "Buys only while " + who + "'s " + o.n + "-day EMA is above its " + o.m + "-day EMA, sells only while it is below" + (o.n === 50 && o.m === 200 ? " (the golden / death cross)" : o.n === 12 ? " (the MACD pair)" : "") + ": the faster trend agrees with the slower one.";
       if (o.rule === "nochop") return "Skips a trade while " + who + "'s fast EMAs (3, 5, 8, 10, 12, 15 days) tangle with its slow ones (30-60 days), the Guppy test: no clear trend, price going sideways.";
       if (o.rule === "with") return "Buys only while " + of + " is below the price (uptrend), sells only while it is above (downtrend): trade with the trend.";
       if (o.rule === "against") return "Buys only below " + of + ", sells only above it: buying dips and selling rips, against the trend.";
@@ -13289,14 +13324,14 @@
     // One indicator set to a sensible pick when it is not set yet (the Losing phase row's "+ add"): EMA Not stretched
     // 20% past the coin's EMA50, BTC volatility 1.2x, ADX skip over 30 (the research picks, see above).
     function sigIndPut(k) {
-      if (k === "ema" && !sigEmaOpt()) state.ui.sigEma = "ext|coin|50|20";
+      if (k === "ema" && !sigEmaOpt()) { const sg = sigEmaSuggest(sigKind())[0]; state.ui.sigEma = sigKind() === "fib" || sigKind() === "trendline" ? sg[0] : "ext|coin|50|20"; }
       if (k === "vol" && !sigVolParse(state.ui.sigVol)) state.ui.sigVol = "1.2";
       if (k === "adx" && !sigAdxParse(state.ui.sigAdx)) state.ui.sigAdx = "gt|30";
       delete state.ui.sigIndStash; state.ui.sigIndOn = true;
     }
     // Short words for a chip: "not stretched, coin EMA50 ≤20%", "skip over 1.2x", "skip over 30".
     function sigIndShort(k) {
-      if (k === "ema") { const o = sigEmaOpt(); if (!o) return "off"; const w = o.src === "btc" ? "BTC" : "coin"; return o.rule === "stack" ? w + " 9/21/50 stack" : o.rule === "nochop" ? "not choppy, " + w : (o.rule === "with" ? "with trend" : o.rule === "against" ? "against trend" : "≤" + o.pct + "% past") + ", " + w + " EMA" + o.n; }
+      if (k === "ema") { const o = sigEmaOpt(); if (!o) return "off"; const w = o.src === "btc" ? "BTC" : "coin"; return o.rule === "stack" ? w + " 9/21/50 stack" : o.rule === "nochop" ? "not choppy, " + w : o.rule === "cross" ? w + " " + o.n + "/" + o.m + " cross" : (o.rule === "with" ? "with trend" : o.rule === "against" ? "against trend" : "≤" + o.pct + "% past") + ", " + w + " EMA" + o.n; }
       if (k === "vol") { const x = sigVolParse(state.ui.sigVol); return x ? "skip over " + x + "x" : "off"; }
       const o = sigAdxParse(state.ui.sigAdx); return !o ? "off" : "skip " + (o.rule === "gt" ? "over " : "under ") + o.lvl;
     }
@@ -17110,10 +17145,11 @@
       { id: "ema", k: "sigEma", label: "EMA", crypto: true, key: c => c.sigEma || "", text: c => bsEmaTxt(c.sigEma),
         why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other EMA option keeps other alerts here" : "not used: no crypto alerts in this view",
         opts: (c, ctx) => { if (!bsView(c, ctx).cryptoHere) return []; const out = [{ label: "Off", patch: { sigEma: "" } }];
-          ["with", "against"].forEach(r => ["coin", "btc"].forEach(src => SIG_EMA_NS.forEach(n => { const k = r + "|" + src + "|" + n; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); })));
-          SIG_EMA_NS.forEach(n => SIG_EMA_PCTS.forEach(p => { const k = "ext|coin|" + n + "|" + p; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); }));
+          ["with", "against"].forEach(r => ["coin", "btc"].forEach(src => BS_EMA_NS.forEach(n => { const k = r + "|" + src + "|" + n; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); })));
+          BS_EMA_EXT_NS.forEach(n => SIG_EMA_PCTS.forEach(p => { const k = "ext|coin|" + n + "|" + p; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); }));
           SIG_EMA_PCTS.forEach(p => { const k = "ext|btc|50|" + p; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); });
           ["stack", "nochop"].forEach(r => ["coin", "btc"].forEach(src => { const k = r + "|" + src; out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); }));
+          SIG_EMA_CROSSES.forEach(x => ["coin", "btc"].forEach(src => { const k = "cross|" + src + "|" + x.join("-"); out.push({ label: bsEmaTxt(k), patch: { sigEma: k } }); }));
           return out; } },
       { id: "vol", k: "sigVol", label: "BTC volatility", crypto: true, key: c => c.sigVol || "", text: c => sigVolParse(c.sigVol) ? "Skip over " + sigVolParse(c.sigVol) + "x" : "Off",
         why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other BTC volatility option keeps other alerts here" : "not used: no crypto alerts in this view",
@@ -17128,7 +17164,10 @@
         opts: (c, ctx) => bsLpOpts(c, ctx) }
     ];
     // EMA / ADX the way the card writes them: "With trend · coin EMA50", "Not stretched · coin EMA50 · max 20% past", "Skip over 30".
-    function bsEmaTxt(k) { const o = sigEmaParse(k); if (!o) return "Off"; const r = SIG_EMA_RULES.find(x => x[0] === o.rule)[1]; return r + " · " + (o.src === "btc" ? "BTC" : "coin") + (sigEmaMulti(o) ? (o.rule === "stack" ? " 9/21/50" : " 3-15 vs 30-60") : " EMA" + o.n + (o.rule === "ext" ? " · max " + o.pct + "% past" : "")); }
+    // The lengths Best settings tries (the row offers 13): the popular and the tested ones, so a search takes as long as
+    // before the Fibonacci lengths came in (137 EMA options made a Thorough search ~2x slower; now 63).
+    const BS_EMA_NS = [9, 13, 21, 34, 50, 100, 200], BS_EMA_EXT_NS = [20, 50, 200];
+    function bsEmaTxt(k) { const o = sigEmaParse(k); if (!o) return "Off"; const r = SIG_EMA_RULES.find(x => x[0] === o.rule)[1]; return r + " · " + (o.src === "btc" ? "BTC" : "coin") + (sigEmaMulti(o) ? (o.rule === "stack" ? " 9/21/50" : o.rule === "cross" ? " " + o.n + "/" + o.m : " 3-15 vs 30-60") : " EMA" + o.n + (o.rule === "ext" ? " · max " + o.pct + "% past" : "")); }
     function bsAdxTxt(k) { const o = sigAdxParse(k); return !o ? "Off" : (o.rule === "gt" ? "Skip over " : "Skip under ") + o.lvl; }
     const bsDimsFor = kind => BS_DIMS.filter(d => !(d.fib && kind !== "fib") && !(d.tl && kind !== "trendline") && !(d.lp && !sigLpHere(kind)));
     // Options of one setting for settings c, each with its full settings (bsFix: as the tab keeps them) and key.
@@ -20196,8 +20235,13 @@
     const lpMemo = { bot: {}, sig: {} };
     let botLpMemo = null;
     function botLpStats(sim) {
-      const rows = sim.taken.filter(it => it.o).sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1)), st = sigRunStats(rows.map(it => it.o.r));
-      return { trades: st.n, tot: st.tot, avg: st.avg, win: st.win, dd: st.maxDD, ls: st.maxLs, rdd: st.maxDD > 0 ? st.tot / st.maxDD : null, ph: sim.phases.length };
+      const rows = sim.taken.filter(it => it.o).sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1)), rs = rows.map(it => it.o.r), st = sigRunStats(rs);
+      // v.346 (lakky: "show more data in detail"): profit factor, average win / loss, best / worst trade, and the trades
+      // taken inside the phases on their own (count, win rate, R).
+      const ws = rs.filter(r => r > 0), ls = rs.filter(r => r < 0), gw = sum(ws), gl = -sum(ls), inR = rows.filter(it => it.lp).map(it => it.o.r);
+      return { trades: st.n, tot: st.tot, avg: st.avg, win: st.win, dd: st.maxDD, ls: st.maxLs, rdd: st.maxDD > 0 ? st.tot / st.maxDD : null, ph: sim.phases.length,
+        pf: gl > 0 ? gw / gl : null, avgW: ws.length ? gw / ws.length : null, avgL: ls.length ? -gl / ls.length : null, best: rs.length ? Math.max(...rs) : null, worst: rs.length ? Math.min(...rs) : null,
+        inN: inR.length, inWin: inR.length ? inR.filter(r => r > 0).length / inR.length : null, inTot: sum(inR) };
     }
     const lpItemsSig = items => [items.length, items.reduce((a, it) => a + (it.o ? it.o.r * 7 + it.t / 1e9 : it.t / 1e10) + (it.st === "open" ? 3 : 0), 0)];
     // run(l): the trades with losing phase l (null: none), as { taken, phases }. types: the types in view, in BOT_LP_TYPES order.
@@ -20227,12 +20271,14 @@
       if (m.kk !== kk) {
         if (!lp.keep && !lp.pass && !lp.alt) m.b = { now: m.a.base, phases: [], starts: [], holds: [] };
         else {
-          const withLp = run(on), starts = [];
+          // The phase's own numbers are read before the other runs: botSim reuses the items (it.o / it.lp), so read
+          // after them they told the last run's (v.346 fix: Trades inside phases read 0, own exits the wrong R).
+          const withLp = run(on), now = botLpStats(withLp), phases = withLp.phases.map(p => ({ s: p.s, e: p.e, why: p.why, kept: p.kept, skipped: p.skipped, rKept: p.rKept, rSkip: p.rSkip })), starts = [];
           // Start after 3-9 losses / 2-9 losing days, with this Then trade and For.
           for (let n = 3; n <= 9; n++) starts.push(Object.assign({ by: "trades", n }, botLpStats(run(Object.assign({}, on, { by: "trades", n })))));
           for (let n = 2; n <= 9; n++) starts.push(Object.assign({ by: "days", n }, botLpStats(run(Object.assign({}, on, { by: "days", n })))));
           m.b = {
-            now: botLpStats(withLp), phases: withLp.phases.map(p => ({ s: p.s, e: p.e, why: p.why, kept: p.kept, skipped: p.skipped, rKept: p.rKept, rSkip: p.rSkip })), starts,
+            now, phases, starts,
             holds: BOT_LP_HOLD.map(([h]) => Object.assign({ hold: h }, botLpStats(run(Object.assign({}, on, { hold: h })))))
           };
         }
@@ -20266,6 +20312,12 @@
       else if (k === "set" && where === "bot") { const ks = botSetups().S.filter(s => !s.gone).map(s => s.k); const cur = lp.sets ? lp.sets.slice() : ks.slice(); const i = cur.indexOf(v); if (i === -1) cur.push(v); else cur.splice(i, 1); lp.sets = ks.every(x => cur.indexOf(x) !== -1) ? null : cur; }
       else if (k === "hold") { if (BOT_LP_HOLD.some(x => x[0] === v)) lp.hold = v; }
       else if (k === "onoff") lp.on = v === "on";
+      // A row of Try each EMA in the phase: that EMA setup (none for "") used only in the phase.
+      else if (k === "emause" && where === "sig") {
+        if (v) { state.ui.sigEma = String(v); delete state.ui.sigIndStash; state.ui.sigIndOn = true; if (lp.ind.indexOf("ema") === -1) lp.ind = LP_IND.map(x => x[0]).filter(x => x === "ema" || lp.ind.indexOf(x) !== -1); }
+        else { lp.ind = lp.ind.filter(x => x !== "ema"); state.ui.sigEma = ""; }
+        lp.on = true;
+      }
       // Own exits in the phase (v.346, Signals only): Same as the rules / Own, then TP and Trail TP.
       else if (k === "ex" && where === "sig") lp.ex = v === "own" ? (lp.ex || lpExNorm({ tgt: "2R", trail: { on: true, step: 0.5, gap: 0.5 } })) : null;
       else if (k === "extgt" && lp.ex) lp.ex = lpExNorm({ tgt: v, trail: lp.ex.trail }) || lp.ex;
@@ -20308,11 +20360,12 @@
       return h + row('For', x.hold + '<span class="text-[11px] text-slate-500">then every strategy again</span>');
     }
     // The indicator filters this phase uses only in it, as words ("" when none is set).
-    function lpIndTxt(lp) { const on = sigLpIndSet(); return (lp.ind || []).filter(k => on[k]).map(k => LP_IND.find(x => x[0] === k)[1]).join(' + '); }
+    function lpIndNames(lp) { const on = sigLpIndSet(); return (lp.ind || []).filter(k => on[k]).map(k => LP_IND.find(x => x[0] === k)[1]).join(' + '); }
+    function lpIndTxt(lp) { const on = sigLpIndSet(); return (lp.ind || []).filter(k => on[k]).map(k => LP_IND.find(x => x[0] === k)[1] + ' (' + sigIndShort(k) + ')').join(' + '); }
     function lpRule(lp, S) {
       const start = 'After ' + lp.n + (lp.by === 'days' ? ' losing days' : ' losses') + ' in a row', it = lp.pass ? lpIndTxt(lp) : '', exT = lp.ex ? ', with ' + lpExTxt(lp.ex) : '';
       if (lp.keep == null && !it && lp.ex) return start + ', every type goes in with ' + lpExTxt(lp.ex) + ' ' + (lp.hold === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]) + ', then the normal exits again.';
-      if (lp.keep == null && it) return start + ', trade only what passes ' + it + exT + ' ' + (lp.hold === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]) + ', then every trade again (' + it + ' is not used outside the phase).';
+      if (lp.keep == null && it) return start + ', trade only what passes ' + it + exT + ' ' + (lp.hold === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === lp.hold)[1]) + ', then every trade again (' + lpIndNames(lp) + ' not used outside the phase).';
       if (lp.keep == null) return start + ': no types picked yet, so every trade stays in. Pick them in Then trade, or tap Use on a suggestion below.';
       const types = lp.keep.length ? lp.keep.map(lpTypeLab).join(', ') : 'nothing';
       const sets = lp.sets ? ' of ' + (lp.sets.map(k => ((S || []).find(x => x.k === k) || {}).label || k).join(', ') || 'no strategy') : '';
@@ -20329,24 +20382,30 @@
       const p = where === "bot" ? "botLp" : "sigLp", dp = "data-" + p.toLowerCase(), fn = where === "bot" ? "botLpSet" : "sigLpSet";
       const tone = v => v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
       const f2 = v => v == null ? '—' : v.toFixed(2), b = rep.base, w = rep.now, has = lp.keep != null || !!lp.pass || !!lp.alt;
-      const d = (x, y, good) => x == null || y == null ? '' : '<span class="' + ((y - x) * good > 1e-9 ? 'text-emerald-400' : (y - x) * good < -1e-9 ? 'text-rose-400' : 'text-slate-500') + '">' + (y - x > 0 ? '+' : '') + (Math.abs(y - x) < 0.005 ? '0' : (y - x).toFixed(2)) + '</span>';
+      // The change column: grey when it rounds to nothing (a red "0" read as worse), whole numbers for counts, points for the win rate.
+      const d = (x, y, good, f) => { if (x == null || y == null) return ''; const v = y - x, z = Math.abs(v) < 0.005; return '<span class="' + (!z && v * good > 1e-9 ? 'text-emerald-400' : !z && v * good < -1e-9 ? 'text-rose-400' : 'text-slate-500') + '">' + (z ? '0' : (v > 0 ? '+' : '') + (f ? f(v) : v.toFixed(2))) + '</span>'; };
       let h = '<section id="' + p + 'Card" class="bg-terminal-card border border-terminal-border rounded-lg p-3 mt-3">'
         + '<div class="flex flex-wrap items-baseline justify-between gap-2"><div class="text-white font-bold">Losing phase test</div><div class="text-[10.5px] text-slate-500">' + (per.mode === 'all' ? 'all dates' : 'this Period only: pick All for the long run') + '</div></div>'
         + '<p id="' + p + 'Rule" class="text-[11px] text-slate-300 mt-0.5">' + esc(lpRule(lp, S)) + '</p>';
       if (has) {
         const lines = [
           ['Total R', rfmt(b.tot), rfmt(w.tot), d(b.tot, w.tot, 1)],
-          ['Trades', String(b.trades), String(w.trades), d(b.trades, w.trades, 0)],
-          ['Win rate', b.trades ? pct(b.win) : '—', w.trades ? pct(w.win) : '—', d(b.win, w.win, 1)],
+          ['Trades', String(b.trades), String(w.trades), d(b.trades, w.trades, 0, v => String(Math.round(v)))],
+          ['Win rate', b.trades ? pct(b.win) : '—', w.trades ? pct(w.win) : '—', d(b.win, w.win, 1, v => v.toFixed(1) + ' pts')],
+          ['Worst losing run', String(b.ls), String(w.ls), d(b.ls, w.ls, -1, v => String(Math.round(v)))],
           ['Average R', b.trades ? rfmt(b.avg) : '—', w.trades ? rfmt(w.avg) : '—', d(b.avg, w.avg, 1)],
           ['Max drawdown', b.dd ? '-' + b.dd.toFixed(2) + 'R' : '0R', w.dd ? '-' + w.dd.toFixed(2) + 'R' : '0R', d(b.dd, w.dd, -1)],
-          ['Worst losing run', String(b.ls), String(w.ls), d(b.ls, w.ls, -1)],
-          ['R ÷ drawdown', f2(b.rdd), f2(w.rdd), d(b.rdd, w.rdd, 1)]
+          ['R ÷ drawdown', f2(b.rdd), f2(w.rdd), d(b.rdd, w.rdd, 1)],
+          ['Profit factor', f2(b.pf), f2(w.pf), d(b.pf, w.pf, 1)],
+          ['Average win', b.avgW == null ? '—' : rfmt(b.avgW), w.avgW == null ? '—' : rfmt(w.avgW), d(b.avgW, w.avgW, 1)],
+          ['Average loss', b.avgL == null ? '—' : rfmt(b.avgL), w.avgL == null ? '—' : rfmt(w.avgL), d(b.avgL, w.avgL, 1)],
+          ['Best / worst trade', b.best == null ? '—' : rfmt(b.best) + ' / ' + rfmt(b.worst), w.best == null ? '—' : rfmt(w.best) + ' / ' + rfmt(w.worst), ''],
+          ['Trades inside phases', '—', w.inN + (w.inN ? ' closed (' + pct(w.inWin * 100) + ' won, ' + rfmt(w.inTot) + ')' : ''), '']
         ];
         const kept = rep.phases.reduce((a, q) => a + q.kept, 0), skN = rep.phases.reduce((a, q) => a + q.skipped, 0);
         const rK = rep.phases.reduce((a, q) => a + q.rKept, 0), rS = rep.phases.reduce((a, q) => a + q.rSkip, 0);
         const days = rep.phases.reduce((a, q) => a + Math.max(0, (isFinite(q.e) ? q.e : Date.now()) - q.s), 0) / 864e5;
-        h += '<div class="overflow-x-auto mt-2"><table id="' + p + 'Cmp" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2"></th><th class="text-right">Normal</th><th class="text-right">With the phase</th><th class="text-right">Change</th></tr></thead><tbody>'
+        h += '<div class="overflow-x-auto mt-2"><table id="' + p + 'Cmp" data-nofold="1" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2"></th><th class="text-right">Normal</th><th class="text-right">With the phase</th><th class="text-right">Change</th></tr></thead><tbody>'
           + lines.map(([l, x, y, z]) => '<tr class="border-t border-terminal-border/50" ' + dp + 'row="' + esc(l) + '"><td class="py-0.5 pr-2 text-slate-300">' + l + '</td><td class="text-right">' + x + '</td><td class="text-right text-white">' + y + '</td><td class="text-right">' + z + '</td></tr>').join('')
           + '</tbody></table></div>'
           + '<p id="' + p + 'Phases" class="text-[11px] text-slate-400 mt-2">' + (rep.phases.length
@@ -20381,6 +20440,7 @@
       const wk = (id, head, gs) => '<div class="overflow-x-auto mt-1"><table id="' + p + id + '" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">' + head + '</th><th class="text-right">In phases</th><th class="text-right">Win %</th><th class="text-right">Avg R</th><th class="text-right">Total R</th><th class="text-right">Avg R other times</th></tr></thead><tbody>'
         + gs.map(g => '<tr class="border-t border-terminal-border/50" ' + dp + 'wk="' + esc(g.k) + '"><td class="py-0.5 pr-2 text-slate-300">' + esc(g.lab) + '</td><td class="text-right">' + g.inN + '</td><td class="text-right">' + (g.inN ? pct(g.inW / g.inN * 100) : '—') + '</td><td class="text-right ' + tone(g.inN ? g.inTot / g.inN : null) + '">' + (g.inN ? rfmt(g.inTot / g.inN) : '—') + '</td><td class="text-right ' + tone(g.inN ? g.inTot : null) + '">' + (g.inN ? rfmt(g.inTot) : '—') + '</td><td class="text-right ' + tone(g.outAvg) + '">' + (g.outAvg == null ? '—' : rfmt(g.outAvg)) + '</td></tr>').join('')
         + '</tbody></table></div>';
+      if (rep.emaTry) h += lpEmaTryHtml(rep.emaTry, p, dp);
       h += '<div class="text-slate-300 font-semibold mt-3">What each type did in losing phases <span class="text-[10.5px] text-slate-500 font-normal">(every trade in the ' + rep.seenPh + ' phases with nothing left out, same start and length)</span></div>'
         + wk('Types', 'Type', rep.byType) + (rep.bySet.length > 1 ? wk('SetsWk', 'Strategy', rep.bySet) : '');
       // The phases, newest first
@@ -20392,6 +20452,47 @@
       }
       h += '<p class="text-[10px] text-slate-500 mt-2">Backtest only: the live bot trades as before. The phase counts the trades ' + (where === 'bot' ? 'this tab takes' : 'in view') + ', closed in time order; a losing day is an IST day whose closed trades add up under 0R, and it counts once the day is over. ' + (where === 'bot' ? 'The headline numbers above include the phase while it is On and types are picked.' : 'While it is On with types picked, every section of this tab follows it.') + '</p></section>';
       return h;
+    }
+    // Try each EMA setup in the phase (v.346, lakky: "make sure losing phase also updated with all the new changes"):
+    // the Suggested EMA setups (the tab's ★ first), each used only inside the phase with this start, Then trade, For,
+    // exits and the other phase filters; tap a row to use it.
+    function lpEmaTryHtml(t, p, dp) {
+      const tone = v => v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      let h = '<div class="text-slate-300 font-semibold mt-3">Try each EMA in the phase <span class="text-[10.5px] text-slate-500 font-normal">(the Suggested EMA setups, used only inside the phase; same start, Then trade, For and exits; tap a row to use it; ★ best R ÷ drawdown)</span></div>';
+      if (t.note) return h + '<p id="' + p + 'EmaTry" class="text-[11px] text-slate-500 mt-1">' + esc(t.note) + '</p>';
+      let bi = -1, bv = -Infinity; t.rows.forEach((r, i) => { if (!r.wait && r.st.trades >= 10 && r.st.rdd != null && r.st.rdd > bv) { bv = r.st.rdd; bi = i; } });
+      return h + '<div class="overflow-x-auto mt-1"><table id="' + p + 'EmaTry" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2">EMA in the phase</th><th class="text-right">Trades</th><th class="text-right">In phase</th><th class="text-right">Win</th><th class="text-right">Total R</th><th class="text-right">Avg</th><th class="text-right">Max DD</th><th class="text-right">R ÷ DD</th></tr></thead><tbody>'
+        + t.rows.map((r, i) => '<tr class="border-t border-terminal-border/50 cursor-pointer hover:bg-white/5' + (r.cur ? ' text-white font-semibold' : '') + '" onclick="sigLpSet(\'emause\',\'' + esc(r.k) + '\')" ' + dp + 'ematry="' + esc(r.k) + '"><td class="py-0.5 pr-2 text-slate-300">' + esc(r.label) + (i === bi ? ' ★' : '') + '</td>'
+          + (r.wait ? '<td colspan="7" class="text-right text-slate-500">loading daily candles…</td>'
+            : '<td class="text-right">' + r.st.trades + '</td><td class="text-right">' + r.st.inN + (r.st.inN ? ' <span class="text-slate-500">' + rfmt(r.st.inTot) + '</span>' : '') + '</td><td class="text-right">' + (r.st.trades ? pct(r.st.win) : '—') + '</td><td class="text-right ' + tone(r.st.tot) + '">' + rfmt(r.st.tot) + '</td><td class="text-right">' + (r.st.trades ? rfmt(r.st.avg) : '—') + '</td><td class="text-right">' + (r.st.dd ? '-' + r.st.dd.toFixed(2) + 'R' : '0R') + '</td><td class="text-right">' + (r.st.rdd == null ? '—' : r.st.rdd.toFixed(2)) + '</td>')
+          + '</tr>').join('') + '</tbody></table></div>';
+    }
+    // The rows for lpEmaTryHtml: "" = no EMA in the phase, then each Suggested setup. pass of each = the other phase
+    // filters (BTC volatility / ADX picked for the phase) and that EMA setup.
+    const lpEmaMemo = { k: null, v: null };
+    function sigLpEmaTry(kind, items, lp, cryptoHere, redraw) {
+      if (!cryptoHere || !lp.on) return null;
+      const eo = sigEmaOpt(), inPh = (lp.ind || []).indexOf("ema") !== -1;
+      if (eo && !inPh) return { note: "The EMA row is on for every trade (" + sigEmaLabel(eo.k) + "). Tap EMA in the Filters line above to use it only in the phase, and the EMA setups are compared here." };
+      const vx = sigVolParse(state.ui.sigVol), ao = sigAdxParse(state.ui.sigAdx), others = [];
+      if (vx && lp.ind.indexOf("vol") !== -1) others.push(g => sigVolPass(g, vx));
+      if (ao && lp.ind.indexOf("adx") !== -1) others.push(g => sigAdxPass(g, ao));
+      const sets = [["", "No EMA"]].concat(sigEmaSuggest(kind).map(x => [x[0], /^★ /.test(x[1]) ? x[1].slice(2) + " (tested best)" : x[1]]));
+      const key = JSON.stringify([kind, lpItemsSig(items), sigEmaGen, Object.assign({}, lp, { pass: null, alt: null, indK: null }), vx, ao && ao.k, eo && eo.k, !!lp.alt && items.reduce((a, it) => { const v = lp.alt(it); return a + (v.o ? v.o.r : 0.5); }, 0)]);
+      if (lpEmaMemo.k === key) return lpEmaMemo.v;
+      const pairs = items.map(it => it.pr).filter(Boolean);
+      sigEmaLoad(pairs, { src: "coin" }, redraw); sigEmaLoad(pairs, { src: "btc" }, redraw);
+      const rows = sets.map(([k, label]) => {
+        const o = k ? sigEmaParse(k) : null;
+        const wait = !!o && items.some(it => it.pr && sigEmaVal(it.pr.signal, o) === undefined);
+        if (wait) return { k, label, wait: true, cur: false };
+        const fs = others.concat(o ? [g => sigEmaPass(g, o)] : []);
+        const l = Object.assign({}, lp, { on: true, pass: fs.length ? g => fs.every(f => f(g)) : null, indK: "try:" + k });
+        return { k, label, st: botLpStats(sigLpRun(items, l)), cur: k ? inPh && eo && eo.k === k : !inPh };
+      });
+      const v = { rows };
+      if (!rows.some(r => r.wait)) { lpEmaMemo.k = key; lpEmaMemo.v = v; }
+      return v;
     }
     function botLpCardHtml(rep, lp, S, per) { return lpCardHtml("bot", rep, lp, S, per); }
     // ---- The same losing phase on the Fib and Trendline tabs (v.321, lakky: "show on trendline and fib as a title and
@@ -20514,6 +20615,7 @@
       // The memo also hangs on what loads after the alerts: daily candles (the Filters' test) and the walks the phase's own exits read.
       const altSig = lp.alt ? items.reduce((a, it) => { const v = lp.alt(it); return a + (v.o ? v.o.r * 7 + v.xt / 1e9 : 0.5); }, 0) : 0;
       const rep = lpReport("sig", [kind, lpItemsSig(items), lp.pass ? sigEmaGen : 0, altSig], l => sigLpRun(items, l), lp, types, null);
+      rep.emaTry = sigLpEmaTry(kind, items, lp, sigView.lpCrypto, renderSignalsTable);
       host.innerHTML = h + lpCardHtml("sig", rep, lp, null, sigPeriod());
     }
     // Which setups count (all of the bot's by default) and the limits (on by default), kept on this device.
@@ -25359,7 +25461,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-21.346', pr: 252, title: 'Losing phase: clear picks, own TP / trail; Indicator settings', pts: ['Losing phase: Off / On chips, the picked option lights up, and a Your pick line says the whole rule. New Exits line: in a phase, trade with your own TP (1R-3R) and trail (TP step, SL gap); Best settings tries them too', 'EMA, BTC volatility and ADX sit under one Indicator settings row with Off / On (like Max trades) and say in words what they do; Losing phase Filters chips show each, + add turns one on for the phase only', 'EMA: lengths 8 / 9 / 13 / 20 / 21 / 34 / 50 / 55 / 89 / 100 / 144 / 200 / 233 (the Fibonacci EMAs too), EMA stack (price > 9 > 21 > 50 with the trade) and Not choppy (Guppy: fast EMAs not tangled with slow ones); Best settings tries every one'] },
+      { v: '2026-12-21.346', pr: 252, title: 'Losing phase: clear picks, own TP / trail; Indicator settings', pts: ['Losing phase: Off / On chips, the picked option lights up, and a Your pick line says the whole rule. New Exits line: in a phase, trade with your own TP (1R-3R) and trail (TP step, SL gap); Best settings tries them too', 'EMA, BTC volatility and ADX sit under one Indicator settings row with Off / On (like Max trades) and say in words what they do; Losing phase Filters chips show each, + add turns one on for the phase only', 'EMA: a Suggested line (★ the tab\'s tested best, 9 / 21 and 12 / 26 MACD crosses, 50 / 200 golden, 9 / 21 / 50 stack, price vs 200), lengths 8-233 with the Fibonacci EMAs, EMA cross, EMA stack and Not choppy. Losing phase: Try each EMA in the phase, plus profit factor, average win / loss, best / worst and trades inside phases'] },
       { v: '2026-12-21.345', pr: 251, title: 'Indian market: Stocks Top 10-200, Nifty move / volatility, data from 2025', pts: ['Indian alerts get a Stocks row (Nifty Top 10 / 25 / 50 / 75 / 100 / 200 by market cap) in place of Coins, plus Nifty move and Nifty volatility rows beside Nifty day', 'Indian alerts now go back to 1 Jan 2025 (were from 1 Sep 2026): Load scanner alerts with a range from 2025 brings them in', 'The scanner now also watches the 100 biggest NSE stocks, so Top 10 to Top 100 fill as its history is rebuilt'] },
       { v: '2026-12-21.344', pr: 250, title: 'Best settings Use shows the same numbers', pts: ['With a Big wins row on (wins over 2R ... 5R left out), Best settings and Compare every way counted those wins while the tab left them out, so Use showed fewer trades and less R', 'The search now leaves out the same wins as the tab, so the numbers on the card are the ones you get after Use'] },
       { v: '2026-12-21.343', pr: 249, title: 'No more empty By period', pts: ['Overview By period counted Today / This week / This month / Last 30 days from today only, so a Period ending earlier (or a view with no new alerts) showed 0 in every row', 'Such a view now counts back from its own last day (Last day, Its week, Its month, 30 days to …, All with its dates) and says so beside the title', 'Losing phase: when every trade is inside the fall, "The rest" says so instead of a row of 0 and dashes'] },
