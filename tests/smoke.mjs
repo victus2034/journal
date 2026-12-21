@@ -10156,7 +10156,7 @@ async function bestSettingsRun() {
         // alerts as the chain worked out afresh, and new daily candles drop it.
         const ids = (c, memo) => bsWith(c, () => inSigScope(() => { const v = bsPairs(fresh.raw, fresh.range, null, false, memo); return v.pairs.map(pr => bsId(pr.signal)).join('|') + '#' + v.cryptoHere + v.assetMode + J(v.blocked); }));
         out.memoN = 0;
-        for (const c of cfgs.concat(cfgs.slice(0, 40).map(c => Object.assign({}, c, { sigOne: true, sigNews: 'skip:15', sigCap: 2, sigCapWin: '4h' })))) { out.memoN++; if (ids(c, fresh) !== ids(c, null)) out.bad.push('memo chain differs: ' + J(c).slice(0, 120)); }
+        for (const c of cfgs.concat(cfgs.slice(0, 40).map(c => Object.assign({}, c, { sigOne: true, sigNews: 'skip:15', sigCap: 2, sigCapWin: '4h' })))) { out.memoN++; const mt0 = Date.now(); if (ids(c, fresh) !== ids(c, null)) out.bad.push('memo chain differs: ' + J(c).slice(0, 120)); const mt = Date.now() - mt0; if (mt > 2000 || out.memoN % 100 === 0) console.log('BSDBG memo #' + out.memoN + ' ' + mt + 'ms at ' + Math.round((Date.now() - dbgS) / 1000) + 's ' + J({ ema: c.sigEma, lp: c.sigLp ? 1 : 0, tgt: c.sigTgt })); }
         { const m0 = fresh.P; sigEmaPut('ZZZ|', [], 0); sigEmaData.delete('ZZZ|'); bsPairs(fresh.raw, fresh.range, null, false, fresh); out.memoDrop = fresh.P !== m0; }
         sigEmaData.clear(); emaWas.forEach((v, k) => sigEmaData.set(k, v)); sigEmaMemo.clear();   // the made-up candles go: the card's results were read without them
         return out;
