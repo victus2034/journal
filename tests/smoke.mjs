@@ -9611,14 +9611,28 @@ async function weekdayRun() {
         state.ui.sigDow = ''; setSigSec('report'); renderSignalsTable();
         const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
         const host = document.getElementById('pl_report'), txt = host ? host.innerText : '';
-        if (!/Month × weekday/.test(txt) || !/Type × BTC trend/.test(txt)) bad.push('sections missing: ' + txt.slice(0, 120));
+        if (!/Month × weekday|Calendar/.test(txt) || !/Type × BTC trend/.test(txt)) bad.push('sections missing: ' + txt.slice(0, 120));
         const mwT = document.getElementById('plMwT');
-        if (!mwT) bad.push('no month x weekday table'); else {
-          state.ui.plMw = 'n'; plMwSet('n');
-          const T = document.getElementById('plMwT'), last = [...T.querySelectorAll('tbody tr')].pop(), cells = [...last.querySelectorAll('td')].map(td => td.innerText.trim());
-          const cols = cells.slice(1, 8).map(x => +x || 0), totalCell = +cells[8];
-          if (cols.reduce((a, b) => a + b, 0) !== g.length || totalCell !== g.length) bad.push('trades by weekday ' + cols + ' total ' + totalCell + ' not ' + g.length);
-          plMwSet('net');
+        if (!mwT) bad.push('no calendar boxes'); else {
+          // Calendar boxes (v.346): every view's trade counts add up to the graded alerts.
+          const nums = sel => [...document.querySelectorAll('#plMwT ' + sel + ' .pl-cb:not(.blank) b')].map(b => +b.innerText.trim() || 0).reduce((a, b) => a + b, 0);
+          state.ui.plMvAt = ''; plMvSet('year'); plMwSet('n');
+          const yrs = document.querySelector('#plMwT .pl-calg.yr'), yTot = yrs ? nums('.pl-calg.yr') : nums('.pl-calg.mo');
+          if (yTot !== g.length) bad.push('year boxes count ' + yTot + ' not ' + g.length);
+          if (nums('.pl-calg.mo') !== nums('.pl-calg.dow')) bad.push('year months ' + nums('.pl-calg.mo') + ' vs weekdays ' + nums('.pl-calg.dow'));
+          plMvSet('month');
+          const T = document.getElementById('plMwT'), dayN = nums('.pl-calg.c7:not(.dow)'), dowN = nums('.pl-calg.dow');
+          if (!dayN || dayN !== dowN) bad.push('month days ' + dayN + ' vs weekdays ' + dowN);
+          const latest = g.map(x => String(x.pr.signal.date).slice(0, 7)).sort().pop();
+          if (dayN !== g.filter(x => String(x.pr.signal.date).slice(0, 7) === latest).length) bad.push('month ' + latest + ' boxes ' + dayN);
+          if (T.querySelectorAll('.pl-calg.c7:not(.dow) .pl-cb:not(.blank)').length < 28) bad.push('month has too few day boxes');
+          const prev = T.querySelector('[data-nav="prev"]');
+          if (prev && !prev.disabled) { const h = T.querySelector('.pl-calhd h4').innerText; prev.click(); if (document.querySelector('#plMwT .pl-calhd h4').innerText === h) bad.push('prev month did not move'); }
+          plMvSet('week');
+          const wy = [...new Set(g.map(x => plWeekOf(String(x.pr.signal.date).slice(0, 10)).y))];
+          let wTot = 0; wy.forEach(y => { plMvGo(y); wTot += nums('.pl-calg.wk'); });
+          if (wTot !== g.length) bad.push('week boxes count ' + wTot + ' not ' + g.length);
+          plMwSet('net'); state.ui.plMvAt = ''; plMvSet('month');
         }
         const tt = document.getElementById('plTtT');
         if (!tt) bad.push('no type x trend table'); else {
