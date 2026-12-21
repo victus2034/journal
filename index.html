@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-20.342">
+  <meta name="app-version" content="2026-12-21.343">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18211,7 +18211,7 @@
         + '<p class="text-[11px] text-slate-400 mt-1">A ' + dd.toFixed(0) + '% fall needs <b class="text-slate-200">+' + Math.round(dd / (100 - dd) * 100) + '%</b> to get even.</p></div>';
       const cmp = (lab, x) => '<tr class="border-t border-terminal-border"><td class="py-1 pr-2">' + lab + '</td><td class="text-right">' + x.n + '</td><td class="text-right">' + (x.win == null ? '—' : x.win.toFixed(0) + '%') + '</td><td class="text-right ' + bsTone(x.avg) + '">' + (x.avg == null ? '—' : rfmt(x.avg)) + '</td><td class="text-right ' + bsTone(x.avgLoss) + '">' + (x.avgLoss == null ? '—' : rfmt(x.avgLoss)) + '</td></tr>';
       h += '<div class="mt-3"><div class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1">Why the losses kept coming</div>'
-        + '<div class="overflow-x-auto"><table class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2"></th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Avg R</th><th class="text-right">Avg loss</th></tr></thead><tbody>' + cmp('Inside the fall', a.inS) + cmp('The rest', a.out) + '</tbody></table></div>';
+        + '<div class="overflow-x-auto"><table class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2"></th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Avg R</th><th class="text-right">Avg loss</th></tr></thead><tbody>' + cmp('Inside the fall', a.inS) + (a.out.n ? cmp('The rest', a.out) : '<tr class="border-t border-terminal-border"><td class="py-1 pr-2 text-slate-400" colspan="5">The rest: none, every trade in this view is inside the fall (widen the Period to compare)</td></tr>') + '</tbody></table></div>';
       const bits = [];
       if (a.inS.win != null && a.out.win != null && a.inS.win < a.out.win - 5) bits.push('Wins dropped from ' + a.out.win.toFixed(0) + '% to ' + a.inS.win.toFixed(0) + '%: the same stops, fewer winners.');
       if (a.inS.avgLoss != null && a.out.avgLoss != null && a.inS.avgLoss < a.out.avgLoss - 0.1) bits.push('Losses were bigger: ' + rfmt(a.inS.avgLoss) + ' a loss against ' + rfmt(a.out.avgLoss) + ' the rest of the time.');
@@ -24943,6 +24943,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-21.343', pr: 249, title: 'No more empty By period', pts: ['Overview By period counted Today / This week / This month / Last 30 days from today only, so a Period ending earlier (or a view with no new alerts) showed 0 in every row', 'Such a view now counts back from its own last day (Last day, Its week, Its month, 30 days to …, All with its dates) and says so beside the title', 'Losing phase: when every trade is inside the fall, "The rest" says so instead of a row of 0 and dashes'] },
       { v: '2026-12-20.342', pr: 248, title: 'Tidier reports, foldable long tables, live P&L on open positions', pts: ['Overview, Backtest report and Breakdowns are split into groups (Numbers, Charts and graphs, Where it wins and loses, Calendar and coins …) with a Jump to row at the top', 'Any table with more than 10 rows shows its first 10, with Show all / Show less under it (remembered per table)', 'Open positions: Price now, a status (In profit / In loss / Near stop, stop locked, best R) and P&L with the time it was updated, refreshed every minute'] },
       { v: '2026-12-20.341', pr: 247, title: 'Big wins: how much a few trades carry', pts: ['Overview and Backtest report show how many of the best trades make the whole net R, what the top 5% made, and what the rest does without them', 'New Big wins row: leave out wins over 2R, 2.5R, 3R … 5R to test the result without its big runners (what-if only; Best settings and the bot ignore it)'] },
       { v: '2026-12-20.340', pr: 246, title: 'Best settings: Win rate', pts: ['Best means has Win rate: the mix that wins the most trades, read in a bad-luck case so a few lucky trades cannot win it', 'Compare every way shows each way\'s win rate next to its trades, and runs a Win rate row'] },
@@ -25483,6 +25484,17 @@
       ], 'top');
     }
 
+    // The day the Overview's By period counts back from: today while the view reaches it (live), else the view's own last
+    // day: the Period's end when it ends before today, or the newest alert when none came in the last 7 days (an older view,
+    // alerts not refreshed on this device). Pure but for sigPeriodRange.
+    function plPeriodAnchor(pairs, today) {
+      let last = ""; (pairs || []).forEach(pr => { const d = pr && pr.signal && pr.signal.date; if (d && d > last) last = d; });
+      const rg = (() => { try { return sigPeriodRange(); } catch (e) { return {}; } })(), end = rg.to && rg.to < today ? rg.to : today;
+      if (end < today) return { day: last && last < end ? last : end, live: false, why: 'Period ends ' + fmtDayY(end) + ' · counted back from its last day' };
+      const wk = iso(new Date(btDate(today).getTime() - 7 * 864e5));
+      if (last && last < wk) return { day: last, live: false, why: 'No alert in this view since ' + fmtDayY(last) + ' · counted back from then' };
+      return { day: today, live: true, why: '' };
+    }
     // ---- Overview ----
     function plOverview(pairs) {
       const host = plHost('overview'); if (!host) return;
@@ -25504,19 +25516,24 @@
         + rn('Current streak', streak ? streak + (sk > 0 ? ' win' : ' loss') + (streak === 1 ? '' : sk > 0 ? 's' : 'es') : '—', '', sk > 0 ? 'pl-pos' : sk < 0 ? 'pl-neg' : '')
         + rn('Since last high', eq.atHigh ? 'at a new high' : plRR(eq.sinceHigh), '', eq.atHigh ? '' : 'pl-neg') + '</div>';
       const top = '<div class="pl-g pl-g21">' + plSec('Equity', 'Cumulative R · every graded alert', plCurve('plOvEq', graded, 'Equity', false)) + plSec('Right now', esc(fmtDay(today)) + ', ' + hhmm(now.getHours() * 60 + now.getMinutes()) + ' IST', right) + '</div>';
-      // By period (calendar, from today)
-      const dOf = s => btDate(s), t0 = dOf(today), wd = (t0.getDay() + 6) % 7;
+      // By period (calendar). Counted from today while the view reaches today; a view that ends earlier (a past
+      // Period, a worst week / month, or no alert in it for over a week) is counted back from its own last day, so
+      // its rows never read 0 (lakky, 2026-12-21: Today / This week / This month / Last 30 days all 0 on a view
+      // "since 11 Apr"; the older Overview did this, the v.260 one counted from today only).
+      const pAnc = plPeriodAnchor(pairs, today), anc = pAnc.day;
+      const dOf = s => btDate(s), t0 = dOf(anc), wd = (t0.getDay() + 6) % 7;
       const wkFrom = new Date(t0); wkFrom.setDate(t0.getDate() - wd);
       const moFrom = new Date(t0.getFullYear(), t0.getMonth(), 1), d30 = new Date(t0); d30.setDate(t0.getDate() - 29);
-      const first = graded[0].pr.signal.date;
-      const per = [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + fmtDay(first), '']];
+      const first = graded[0].pr.signal.date, yr = d => d.slice(0, 4) === today.slice(0, 4) ? fmtDay(d) : fmtDayY(d);
+      const per = pAnc.live ? [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + yr(first), '']]
+        : [['Last day · ' + yr(anc), iso(t0)], ['Its week · from ' + fmtDay(iso(wkFrom)), iso(wkFrom)], ['Its month · ' + t0.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep'), iso(moFrom)], ['30 days to ' + fmtDay(anc), iso(d30)], ['All · ' + yr(first) + ' – ' + yr(anc), '']];
       const dmAll = plDemo(graded), cur = dmAll ? dmAll.cfg.cur : 'USD';
       const prow = ([l, from]) => {
-        const ps = from ? pairs.filter(pr => pr.signal.date >= from) : pairs, gs = from ? graded.filter(x => x.pr.signal.date >= from) : graded, s = plStat(gs);
+        const inP = d => d >= from && d <= anc, ps = from ? pairs.filter(pr => inP(pr.signal.date)) : pairs, gs = from ? graded.filter(x => inP(x.pr.signal.date)) : graded, s = plStat(gs);
         const dm = gs.length ? (from ? plDemo(gs) : dmAll) : null, dmv = dm ? dm.run.total - dm.cfg.start : null;
         return { cells: [l, ps.length, s.n, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', s.n ? plRv(s.tot) : '—', dmv == null ? '—' : '<span class="' + plTone(dmv) + '">' + signedMoney(dmv, cur) + '</span>', s.maxDD ? '−' + s.maxDD.toFixed(2) : '—'], cls: from ? '' : 'pl-tot' };
       };
-      const byPer = plSec('By period', 'Same filters', plTbl([['Period'], ['Alerts', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1], ['Demo ' + curSym(cur), 1], ['Max DD', 1]], per.map(prow), { id: 'plOvPeriod' }));
+      const byPer = plSec('By period', pAnc.live ? 'Same filters' : esc(pAnc.why), plTbl([['Period'], ['Alerts', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1], ['Demo ' + curSym(cur), 1], ['Max DD', 1]], per.map(prow), { id: 'plOvPeriod' }));
       // Cards: Demo, Next month, Best settings
       let demo = '<div class="pl-box pl-empty">Demo account can\'t run on these settings.</div>';
       if (dmAll) {
