@@ -7300,7 +7300,10 @@ async function nseCandlesRun() {
     // 4H: 09:15-13:15 and 13:15-15:30. 16 Oct afternoon = its three 60m candles.
     const pm = all['4H'].find(r => ist(r[0]) === '2026-10-16T13:15');
     check(all['4H'].length === 2 * 19 && pm && JSON.stringify(pm.slice(1)) === '[100,100.4000015258789,98.5,99]', '4H from 60m at 09:15 / 13:15 (16 Oct pm o/h/l/c by hand): ' + JSON.stringify(pm));
-    check(all['60'].length === 7 * 19 && all['60'].every(r => Math.fround(r[1]) === r[1]) && a.f32 === 1 && b.f32 === 1 && /,100\.4,/.test(read('ABC.b.json')), '60m kept as Yahoo gave them, float32 written short: ' + read('ABC.b.json').slice(0, 120));
+    // 1 Sep - 12 Oct: Yahoo's days only, so "60" has each day's own candle at 09:15 (not the Nifty's); from 13 Oct seven a day.
+    const early = tradingDays('2026-09-01', '2026-10-12').length, days60 = all['60'].slice(0, early);
+    check(early === 30 && all['60'].length === early + 7 * 19 && JSON.stringify(days60) === JSON.stringify(all['1D'].slice(0, early)) && nf['60'].length + nfb['60'].length === 7 * 19, 'days with no 60m candles have their daily candle, the Nifty 50 has none: ' + [early, all['60'].length, nf['60'].length + nfb['60'].length].join(' / '));
+    check(all['60'].every(r => Math.fround(r[1]) === r[1]) && a.f32 === 1 && b.f32 === 1 && /,100\.4,/.test(read('ABC.b.json')), '60m kept as Yahoo gave them, float32 written short: ' + read('ABC.b.json').slice(0, 120));
     check(all['1W'].every(r => new Date(r[0] * 1000 + IST).getUTCDay() === 1 && ist(r[0]).endsWith('09:15')) && all['1W'].length === 10, 'weeks open Monday 09:15 IST: ' + all['1W'].map(r => ist(r[0])).join(' '));
     check(JSON.stringify(all['1M'].map(r => [ist(r[0]), r[2]])) === '[["2026-09-01T09:15",107],["2026-10-01T09:15",100.5],["2026-11-01T09:15",100.5]]', 'months open the 1st 09:15 IST, Sep high = its 30th: ' + JSON.stringify(all['1M'].map(r => [ist(r[0]), r[2]])));
     // a = before the previous month (1 Oct IST), b = the rest.
@@ -7314,6 +7317,20 @@ async function nseCandlesRun() {
     check(asks.filter(x => /^ABC/.test(x)).sort().join() === 'ABC.NS 1d,ABC.NS 60m', 'two Yahoo reads a symbol: ' + JSON.stringify(asks));
     mode = 'all';
     names.forEach(n => { out[n] = read(n); });
+    // By hand: day k of a week at 09:15 / 10:15, its daily candle 100 / 101 / 99 / 100.
+    const t9 = k => at('2026-10-1' + (2 + k) + 'T09:15:00') / 1000, H = 3600, D = k => [t9(k), 100, 101, 99, 100], hrs = (k, x) => [[t9(k), 100 * x, 101 * x, 99.5 * x, 100 * x], [t9(k) + H, 100 * x, 100.5 * x, 99 * x, 100 * x]];
+    // Yahoo's "last price" ticks go (15:30, 13:12:07), a flat candle on the grid stays.
+    const tick = [[t9(0), 100, 101, 99, 100], [t9(0) + 14227, 200, 200, 200, 200], [t9(0) + 5 * H, 100, 100, 100, 100], [t9(0) + 375 * 60, 200, 200, 200, 200]];
+    check(JSON.stringify(tool.noTicks(tick)) === JSON.stringify([tick[0], tick[2]]), 'price ticks dropped: ' + JSON.stringify(tool.noTicks(tick)));
+    // A day at 5x the daily price (a split) is brought to it; a normal day, and one whose last hour is 12% off, are kept.
+    const odd = [[t9(2), 100, 101, 99.5, 100], [t9(2) + H, 100, 112, 100, 112]], sc = tool.onDailyScale(hrs(0, 5).concat(hrs(1, 1), odd), [D(0), D(1), D(2)]);
+    check(JSON.stringify(sc) === JSON.stringify(hrs(0, 1).concat(hrs(1, 1), odd)), 'a 5x day is scaled, the others kept: ' + JSON.stringify(sc));
+    // Day 0 has its hours; day 1 one lone print; day 2 is a holiday (the last close repeated); day 3 has nothing; day 4 is before the start.
+    const lone = [[t9(1) + 6 * H, 100, 100, 100, 100]], flat = [t9(2), 100, 100, 100, 100], fill = tool.fillDays(hrs(0, 1).concat(lone), [D(0), D(1), flat, D(3)], t9(0));
+    check(JSON.stringify(fill) === JSON.stringify(hrs(0, 1).concat([D(1), D(3)])) && tool.fillDays([], [D(0), D(3)], t9(1)).length === 1, 'missing days filled, a holiday not: ' + JSON.stringify(fill));
+    // The next run starts without the filled days; a first hour that made the whole day's range is no such day.
+    const real = [D(4), [t9(4) + H, 100, 100.5, 99.5, 100]];
+    check(JSON.stringify(tool.unfilled(fill.concat(real), [D(0), D(1), flat, D(3), D(4)])) === JSON.stringify(hrs(0, 1).concat(real)), 'the next run starts without the filled days');
   } catch (e) { errs.push('tool threw: ' + e.message); }
   fake.close();
 
@@ -7370,6 +7387,17 @@ async function nseCandlesRun() {
     await page.evaluate(() => { state.ui.sigTgt = '3R'; renderSignalsTable(); });
     await settle();
     check(/Total R \+2\.89R/.test(await strip()), 'NSE body SL at 3R: ' + await strip());
+    // An alert from before the 60m candles (10 Sep): filled that morning, +7% on 30 Sep. Until v.361 the walk began on
+    // 13 Oct (best +3.1%); one kept by an older build is made once more.
+    const hole = await page.evaluate(async () => {
+      const sig = { id: 'n9', key: 'tl|ABC.NS|1d|1|1|2|br', kind: 'trendline', date: '2026-09-10', time: '00:00', symbol: 'ABC', side: 'long', score: '', market: 'NSE', timeframe: '1D', channel: 'NSE 1D', filled: true, outcome: 'SL', resultR: -1, hasReportR: true, price: 100, stop: 98, entry: 100 };
+      const w = await tgtOne(sig, 'tp'), k = tgtHoldKey(sig, 'tp');
+      tgtCache()[k] = Object.assign({}, w, { v: 4, m: 0.031 });
+      await tgtLoad([{ signal: sig, trade: null }]);
+      const again = tgtCache()[k]; delete tgtCache()[k];
+      return { ft: new Date(w.ft + 330 * 60000).toISOString().slice(0, 16), m: +w.m.toFixed(4), v: w.v, again: again && [again.v, +again.m.toFixed(4)] };
+    });
+    check(JSON.stringify(hole) === '{"ft":"2026-09-10T09:15","m":0.07,"v":5,"again":[5,0.07]}', 'a day without 60m candles is played on its daily candle: ' + JSON.stringify(hole));
     check(treeReads === 1 && blobReads === 4, 'branch list read once, ABC\'s and the Nifty 50\'s two files once: ' + treeReads + ' / ' + blobReads);
     // Nifty day (v.238): the BTC day's rule on the Nifty 50, Indian alerts only, row shown with only Indian alerts in view.
     const nifty = await page.evaluate(() => {
@@ -7458,7 +7486,7 @@ async function nseCandlesRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady);
     const b0 = blobReads, t0r = treeReads;
     const again = await page.evaluate(async sig => { const w = await tgtOne(sig, 'tp'); return [w.sl, w.v]; }, sigA);
-    check(JSON.stringify(again) === '[1,4]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
+    check(JSON.stringify(again) === '[1,5]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
     // No branch yet: says so. No sync: says how.
     branch = false;
     await page.evaluate(sig => { nseIdx = null; Object.keys(nseSer).forEach(k => delete nseSer[k]); tgtRetry(); state.signals = [Object.assign({}, sig, { id: 'n2', key: 'tl|ABC.NS|4h|0|1|3', date: '2026-10-21' })]; Object.assign(state.ui, { sigKind: 'trendline', sigChan: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigSl: { mode: '', gap: 0.75, pct: 1 } }); save(); switchTab('signals'); renderAll(); }, sigA);
@@ -9361,6 +9389,55 @@ async function alertLoadRun(seed) {
       return [state.signals.length, sel, inp, typed].join();
     }, files);
     check(u === '2,false,false,true', 'no doubles, and only unsaved words hold a redraw: ' + u);
+    // The history is priced again (v.361): the alert takes its new entry though its result still reads "open", and a closed
+    // one that is open at the new price keeps nothing of the old result. The same file twice changes nothing.
+    const moved = await page.evaluate(files => {
+      const res = files['fibtl_rebuild_results.json'], open = res.replace(/"1R"/g, '"open"').replace(/"resolved":true/g, '"resolved":false').replace(/,"end_ts":\d+/g, '');
+      const go = (entry, ftrRes) => {
+        const plan = buildScannerPlan({ ftrMeta: files['fibtl_rebuild_meta.json'], ftrRec: files['fibtl_rebuild_records.jsonl'].replace(/"entry":100/g, '"entry":' + entry), ftrRes }, null, () => true, true);
+        applyScannerPlan(plan);
+        return [plan.fresh.length, plan.upgrades.length].concat(state.signals.slice(0, 1).map(g => [g.entry, g.outcome, g.resultR, g.srcRank, g.endTs == null ? 'no end' : 'end'].join('/'))).join();
+      };
+      state.signals = [];
+      return [go(100, open), go(100, open), go(99, open), go(99, res), go(99.5, open)].join(' | ');
+    }, files);
+    check(moved === '2,0,100/open//2/no end | 0,0,100/open//2/no end | 0,2,99/open//2/no end | 0,2,99/+1R/0.9182/3/end | 0,2,99.5/open//2/no end', 'a re-priced alert takes its new entry: ' + moved);
+    // Read whole, the rebuilt history is the list (v.361): an alert of its own it no longer has goes. The scanner's own alerts, the
+    // older history and a market the file has nothing of stay, and a read that is not whole takes nothing away.
+    const gone = await page.evaluate(([files, today]) => {
+      const take = whole => {
+        applyScannerPlan(buildScannerPlan({ ftrMeta: files['fibtl_rebuild_meta.json'], ftrRec: files['fibtl_rebuild_records.jsonl'], ftrRes: files['fibtl_rebuild_results.json'] }, null, () => true, whole));
+        return state.signals.map(g => g.id.length > 4 ? 'file' : g.id).sort().join(' ');
+      };
+      state.signals = []; take(true);
+      const like = (id, o) => state.signals.push(Object.assign({}, state.signals[0], { id, key: 'tl|' + id + '|1d|0|1@5|rb' }, o));
+      like('past'); like('nse', { market: 'NSE' }); like('may', { date: '2026-05-20' }); like('live', { rb: undefined, date: today });
+      return take(false) + ' | ' + take(true);
+    }, [files, at(t0).slice(0, 10)]);
+    check(gone === 'file file live may nse past | file file live may nse', 'a rebuilt alert the new history no longer has goes: ' + gone);
+    // The history rebuilt on Tue 22 Dec 10:56 IST has no alert of a candle still open then (v.361): the scanner's own 1M ones since
+    // the 1st, 1W since Monday and that morning's 1D ones stay, the older ones and the breaks are swapped. A rebuild that does
+    // not say so swaps up to its cutoff.
+    const ist = t => Date.parse('2026-' + t + ':00+05:30') / 1000, meta = closed => JSON.stringify({ cutoff: at(ist('12-22T10:56') * 1000), built_at: 'b1', closed });
+    const own = (tf, t, br, sym = 'INFY.NS') => ({ id: (br ? 'tlbreak|' : 'tl|') + sym + '|' + tf + '|0|1|2@' + ist(t), kind: 'trendline', market: /NS$/.test(sym) ? 'nse' : 'crypto', tf, symbol: sym, broken: br || undefined, price: 100.5, sent_ts: ist(t), plan: { entry: 100, side: 'long', sl: 98, target_r: 1 } });
+    const ft = [own('1M', '11-30T14:00'), own('1M', '12-01T09:20', true), own('1M', '12-05T10:00'), own('1w', '12-18T10:00'), own('1w', '12-21T10:00'), own('1d', '12-21T11:00'), own('1d', '12-22T09:20', true), own('1d', '12-22T09:20'), own('1d', '12-22T09:20', false, 'BTCUSD'), own('4h', '12-22T11:00')].map(x => JSON.stringify(x)).join('\n');
+    const upTo = { 'nse|1d': at(ist('12-22T00:00') * 1000), 'nse|1w': at(ist('12-21T00:00') * 1000), 'nse|1M': at(ist('12-01T00:00') * 1000), 'nse|1d|br': at(ist('12-22T10:56') * 1000), 'nse|1M|br': at(ist('12-22T10:56') * 1000) };
+    const kept = await page.evaluate(([ft, metas]) => metas.map(ftrMeta => {
+      const plan = buildScannerPlan({ ft, ftr: '{}', ftrMeta, ftrRec: '', ftrRes: '{}' }, null, () => true, true);
+      return plan.fresh.map(g => g.timeframe + g.date.slice(8)).sort().join(' ') + ' (' + plan.sent.length + ' aside) from ' + rebuildInfo(ftrMeta).from;
+    }).join(' | '), [ft, [meta(upTo), meta()]]);
+    check(kept === '1D22 1MO05 1W21 4H22 (6 aside) from 2026-12-01 00:00 | 4H22 (9 aside) from 2026-12-22 10:56', 'a rebuild swaps only the alerts it has: ' + kept);
+    // A device that took that rebuild with an older build of the page gets them at its first read in this one, though they are
+    // older than the week a read looks back.
+    const own5 = JSON.stringify(Object.assign(own('1M', '12-05T10:00', false, 'BTCUSD'), { id: 'tl|BTCUSD|1M|0|1|2@' + (t0 - 15 * D) / 1000, sent_ts: (t0 - 15 * D) / 1000 }));
+    files['fib_trendline_alert_records.jsonl'] = own5 + '\n';
+    files['fibtl_rebuild_meta.json'] = JSON.stringify({ cutoff: at(t0 - 2 * D), built_at: 'b2', closed: { 'crypto|1M': at(t0 - 18 * D) } });
+    const back = await page.evaluate(async today => {
+      state.ui.sigImpType = []; state.signals = [Object.assign({}, state.signals[0], { id: 'new', key: 'new|1|2|3', date: today, resultR: 1, outcome: '+1R' })];
+      const read = async ver => { state.ui.rbHeld = { stamp: '|b2', tf: 'all', ty: 'all', crypto: 0, nse: 0 }; state.ui.sigPriceVer = ver; await autoRefreshAlerts(true); return state.signals.filter(g => g.timeframe === '1MO').length; };
+      return [await read(appVersion()), await read('an older build')].join();
+    }, at(t0).slice(0, 10));
+    check(back === '0,1', 'the first read after an update brings the open month back: ' + back);
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
   await ctx.close();
   const label = 'Signals: alerts load by themselves, older ones too, nothing saved is lost, an empty tab says why';
@@ -9376,8 +9453,10 @@ async function nseSinceRun(seed) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
   const ts = d => Date.parse(d + 'T10:00:00+05:30') / 1000;
   const tl = (sym, mkt, d) => JSON.stringify({ id: 'tl|' + sym + '|1d|0|1|2@' + ts(d) + '|rb', key: 'tl|' + sym + '|1d|0|1|2', kind: 'trendline', line: 0, market: mkt, plan: { entry: 100, side: 'long', sl: 98, target_r: 1 }, price: 100.5, sent_ts: ts(d), symbol: sym, tf: '1d', rebuild: true });
-  // The rebuilt history (from 1 Jun): INFY in August (taken since v.345, NSE from 1 Jan 2025), WIPRO in September, BTC in August.
-  const files = { 'fibtl_rebuild_records.jsonl': [tl('INFY.NS', 'nse', '2026-08-20'), tl('WIPRO.NS', 'nse', '2026-09-02'), tl('BTCUSD', 'crypto', '2026-08-20')].join('\n') + '\n',
+  // The rebuilt history (from 1 Jun): INFY in August (taken since v.345, NSE from 1 Jan 2025), WIPRO in September, BTC in August,
+  // and the INFY fib of October this device already has (one the history lacks goes, v.361).
+  const files = { 'fibtl_rebuild_records.jsonl': [tl('INFY.NS', 'nse', '2026-08-20'), tl('WIPRO.NS', 'nse', '2026-09-02'), tl('BTCUSD', 'crypto', '2026-08-20'),
+    JSON.stringify(Object.assign(JSON.parse(tl('INFY.NS', 'nse', '2026-10-05')), { id: 'ns4', key: 'ns4', kind: 'fib' }))].join('\n') + '\n',
     'fibtl_rebuild_meta.json': JSON.stringify({ since: '2026-05-31T18:30:00Z', cutoff: '2026-11-10T00:00:00Z', built_at: '2026-11-10T00:00:00Z' }) };
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();

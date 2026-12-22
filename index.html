@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.360">
+  <meta name="app-version" content="2026-12-22.361">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -12417,7 +12417,9 @@
     // invisible, one inside a 5m candle is not). TGT_WALK_V marks a walk made this way: one
     // kept by an older build is walked again once. tools/signals-retest.py replays the same
     // rules on its own, and the smoke test holds the two equal on real alerts and candles.
-    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 4;
+    // NSE_WALK_V: the same for NSE walks. 5 = made since "60" covers the days Yahoo has no 60m candles for (tools/nse-candles.mjs,
+    // lakky 2026-12-22): an older walk could go from the alert to a candle months later, and is made once more.
+    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 4, NSE_WALK_V = 5;
     // A walk still open (no TP or SL yet) is walked again after this long, as new candles come in.
     const TGT_LIVE_MS = 5 * 60000;
     // One read from Delta. Busy (429) or a server error: asked again, twice, a little later.
@@ -12531,8 +12533,8 @@
       // NSE: the job's 60m candles, all in one read per symbol (nseSeries).
       if (isNseSig(sig)) {
         const c = await nseSeries(sig.symbol), rows = c && c["60"];
-        if (!rows || !rows.length) return { none: "no NSE candles", v: TGT_WALK_V };
-        return Object.assign(tgtWalkNse(sig, rows, hold), { v: TGT_WALK_V });
+        if (!rows || !rows.length) return { none: "no NSE candles", v: NSE_WALK_V };
+        return Object.assign(tgtWalkNse(sig, rows, hold), { v: NSE_WALK_V });
       }
       // Block by block: most walks end (SL, target settled, window over) in the first one
       // or two, so only those are read; a walk still going reads the next block and is
@@ -12577,7 +12579,7 @@
         // A walk kept by a build before v.186 (no v: its candle size came from the alert's age) is walked again on 15m.
         // A walk still open is walked again after TGT_LIVE_MS, as new candles come in.
         const live = tgtLive[k], again = !!live && !tgtNoData(live) && Date.now() - (live.at || 0) > TGT_LIVE_MS;
-        if (seen[k] || (c && c.v === TGT_WALK_V && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && ((c.ft != null && c.ps) || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !tgtBase({ signal: g })) return false;
+        if (seen[k] || (c && c.v === (isNseSig(g) ? NSE_WALK_V : TGT_WALK_V) && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && ((c.ft != null && c.ps) || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !tgtBase({ signal: g })) return false;
         return (seen[k] = true);
       });
       // Already reading: what this view needs goes to the front of the line (a setting
@@ -22995,13 +22997,17 @@
       state.signals.sort((a, b) => ((a.date || "") + " " + (a.time || "")) < ((b.date || "") + " " + (b.time || "")) ? -1 : 1);
     }
 
-    // zone_rebuild_meta.json -> { cutoff: "YYYY-MM-DD HH:MM" IST, builtAt } or null.
+    // zone_rebuild_meta.json / fibtl_rebuild_meta.json -> { cutoff: "YYYY-MM-DD HH:MM" IST, closed, from, builtAt } or null.
+    // closed (v.361): a rebuild plays closed candles, so the alerts of the one still forming are not in it, on 1M those of a
+    // whole month. "nse|1M" ("nse|1M|br" for breaks) says up to when it has them all, where that is before its cutoff: the
+    // scanner's own alerts stay from then on. from: the earliest of those, or the cutoff.
     function rebuildInfo(text) {
       let m; try { m = JSON.parse(text || "null"); } catch (e) { m = null; }
-      const d = m && m.cutoff ? new Date(m.cutoff) : null;
-      if (!d || isNaN(d)) return null;
-      const p = istParts(d);
-      return { cutoff: `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`, builtAt: String(m.built_at || m.cutoff) };
+      const at = v => { const d = new Date(v || NaN), p = isNaN(d) ? null : istParts(d); return p ? `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}` : ""; };
+      const cutoff = at(m && m.cutoff), closed = {};
+      if (!cutoff) return null;
+      Object.entries(m.closed || {}).forEach(([k, v]) => { const p = k.split("|"), t = at(v); p[1] = normTf(p[1]); if (t && t < cutoff) closed[p.join("|")] = t; });
+      return { cutoff, closed, from: Object.values(closed).concat(cutoff).sort()[0], builtAt: String(m.built_at || m.cutoff) };
     }
     // Which rebuilds this device has taken in whole: one stamp for both.
     function rebuildStamp(zr, fr) { return zr || fr ? (zr ? zr.builtAt : "") + "|" + (fr ? fr.builtAt : "") : null; }
@@ -23195,13 +23201,21 @@
         add(parseFibTl(got.zrHtf || "", got.zrHtfRes || "{}", "{}"));
       }
       const fr = rebuildInfo(got.ftrMeta);
-      if (fr) add(parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}"));
+      // Read whole, it is the list, as the older files are (oldStale): the rebuilt alerts it no longer has go. A break it now
+      // enters on another day (November's: 1 Dec, not 2 Dec) would stand there twice (v.361). hist: its alerts and markets.
+      const hist = new Set();
+      if (fr) {
+        const x = parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}");
+        add(x);
+        if (rebuildAll) x.records.forEach(r => hist.add(r.key).add(rbMkt(r)));
+      }
+      const notInHist = g => g.rb && g.kind && g.date >= RB25_BEFORE && hist.has(rbMkt(g)) && !hist.has(g.key) && marketOk(g) && tfOk(g) && typeOk(g);
       // The older alerts, when the read brought them (oldRead): of each history only its own dates, the base rebuild above
       // and the 2025 history hold the rest.
       OLD_SETS.forEach(set => { if (got[set.k + "Rec"]) parseFibTl(got[set.k + "Rec"], got[set.k + "Res"] || {}, "{}").records.forEach(r => { if (r.date >= set.from && r.date < set.to) all.push(r); }); });
       const whenKey = r => (r.date || "") + " " + (r.time || "");
       const oldZone = r => isZoneSig(r) ? (is30m(r) || (zr && !r.rb && whenKey(r) < zr.cutoff))
-        : (fr && !r.rb && whenKey(r) < fr.cutoff);
+        : (fr && !r.rb && whenKey(r) < (fr.closed[rbMkt(r) + "|" + normTf(r.timeframe) + (sigIsBreak(r) ? "|br" : "")] || fr.cutoff));
 
       // one record per alert: the most resolved version wins
       const best = new Map(), sent = new Map(), held = new Set();
@@ -23214,7 +23228,7 @@
       all.forEach(r => {
         const dropped = sigDropped(r);
         if (oldZone(r)) {
-          // A fib or trendline alert Discord sent before the rebuild's cutoff: kept aside
+          // A fib or trendline alert Discord sent before the rebuild took over: kept aside
           // (whatever the date window) only to match your trades.
           const gone = dropped || sigOld(r);
           if (r.kind && (!r.market || marketOk(r)) && (!gone || near(r))) sent.set(r.key, gone ? tradeCopy(r) : sentCopy(r));
@@ -23257,7 +23271,7 @@
       const incomingOld = {}; incoming.forEach(r => { if (!held.has(r.key)) incomingOld[oldKey(r)] = 1; });
       const staleIds = new Set((state.signals || []).filter(g => (g.key && g.key.split("|").length < 4 && incomingOld[g.key])
         // 30m zone alerts, and zone alerts graded under old rules that the rebuild replaces
-        || (g.key && oldZone(g))).map(g => g.id));
+        || (g.key && (oldZone(g) || notInHist(g)))).map(g => g.id));
       const have = {};
       (state.signals || []).forEach(g => { if (g.key && !staleIds.has(g.id)) have[g.key] = g; });
       const fresh = [], upgrades = [];
@@ -23276,16 +23290,22 @@
           // a trendline's anchors, for alerts saved before they were kept
           || (r.tl && !ex.tl)
           // when it filled and closed, for alerts saved before those were kept
-          || (r.endTs != null && ex.endTs == null)) upgrades.push({ ex, r });
+          || (r.endTs != null && ex.endTs == null)
+          // the history priced it again: another entry or stop, even where the result still reads the same
+          || sigRepriced(ex, r)) upgrades.push({ ex, r });
       });
       return { incoming, fresh, upgrades, staleIds, zrBuiltAt: rebuildStamp(zr, fr), sent: [...sent.values()] };
     }
+    // The same history alert at another entry or stop (v.361, lakky 2026-12-22: wrong Indian entry prices). Its old result
+    // was that of the old price, so nothing of it is kept, even where it was closed and the new one is still open.
+    function sigRepriced(ex, r) { return !!(r.rb && ex.rb && (r.entry !== ex.entry || r.stop !== ex.stop)); }
     // Held against the alerts on the device now, not when the plan was made: another read may have landed in between (v.360:
     // an Import while the 10-minute read ran put 550 alerts in twice).
     function applyScannerPlan(plan) {
       const list = (state.signals || []).filter(g => !(plan.staleIds && plan.staleIds.has(g.id))), have = new Map();
       list.forEach(g => { if (g.key) have.set(g.key, g); });
-      const update = (ex, r) => { Object.assign(ex, combineAlert(ex, r), { id: ex.id }); stamp(ex); };
+      const unpriced = { srcRank: 0, filled: undefined, outcome: "", resultR: null, fillTs: undefined, endTs: undefined };
+      const update = (ex, r) => { Object.assign(ex, combineAlert(sigRepriced(ex, r) ? Object.assign({}, ex, unpriced) : ex, r), { id: ex.id }); stamp(ex); };
       plan.upgrades.forEach(({ ex, r }) => update(have.get(r.key) || ex, r));
       plan.fresh.forEach(r => {
         const ex = have.get(r.key);
@@ -23410,8 +23430,9 @@
           && typeof g.resultR !== "number" && g.outcome !== "timeout" && g.date >= iso(floor)).map(g => g.date).sort()[0];
         if (openFrom && openFrom < iso(d)) { d.setTime(new Date(openFrom + "T00:00:00").getTime()); }
         // Taken in whole, the live alerts since the rebuild was made are missing here too, not only the last week's (v.360).
-        const rbEnd = [rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)].filter(Boolean).map(x => x.cutoff.slice(0, 10)).sort()[0];
-        if (whole && rbEnd < iso(d)) d.setTime(new Date(rbEnd + "T00:00:00").getTime());
+        // The first read after an app update looks that far back too: v.360 hid those of the open 1W / 1M candle (v.361).
+        const rbEnd = [rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)].filter(Boolean).map(x => x.from.slice(0, 10)).sort()[0];
+        if ((whole || reprice) && rbEnd < iso(d)) d.setTime(new Date(rbEnd + "T00:00:00").getTime());
         const marketOk = r => { const isNse = /^NSE$/i.test(r.market); return mk === "all" || (mk === "nse" ? isNse : !isNse); };
         // A rebuild is taken in whole once (and again whenever the device lost part of it),
         // then only the usual window.
@@ -26490,6 +26511,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.361', pr: 267, title: 'Indian alerts: no more skipped days', pts: ['A day with no hourly candles (months of ICICIGI, APARINDS and IIFL, the budget sessions for every stock) is played on its own daily candle, so an Indian result no longer jumps to a price weeks or months later; the first look takes a little longer, once', 'The scanner\'s history is fixed the same way: 338 Indian and over 100 crypto (2023) trendline breaks had their entry from a later day', 'Live 1M alerts since 1 Dec, and 1W ones since Monday, show again: the last rebuild of the history had hidden them'] },
       { v: '2026-12-22.360', pr: 266, title: 'Alerts load by themselves, older ones too', pts: ['The two Load links under the filters are gone: older alerts (from Apr 2023) come in by themselves when your Period reaches them, only the ones the tab shows', 'Load scanner alerts and Period: Last 24 months, Last 36 months and All period; the two "Since" choices are out', 'Signals no longer opens at 0 alerts: saved alerts are never lost, a failed read is tried again by itself, and an empty tab says why with a button that fixes it'] },
       { v: '2026-12-22.359', pr: 265, title: 'Backtest report: nine easy charts', pts: ['Charts and graphs has buttons on top, like Break down by: Growth, Falls, Win / loss sizes, Big wins, Losing runs, or split by Year, Month, Weekday, Long / short', 'Each chart asks one question, answers it in one line, shows its main numbers and says how to read it; tap a bar or the line for the details', 'Show the numbers behind it opens the table. Equity curve, Spread of results and Big wins moved into these charts'] },
       { v: '2026-12-22.358', pr: 264, title: 'Market section redesigned', pts: ['Signals → Market and Analysis → Market days: BTC now on top (price, 4h trend, day trend, last 24 hours), then two clear tables, By BTC trend and By BTC move, each with its answer in one line; tap a row to show only those', 'One calendar of BTC days beside an hour chart: a box is BTC\'s move that day, the line in it the trend going in; tap a day to see its hours. Today has its number too', 'Each row now reads exactly what the numbers on top read once you pick it, and My trades counts your CoinDCX trades'] },
