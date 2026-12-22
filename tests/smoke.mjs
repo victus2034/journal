@@ -9552,13 +9552,13 @@ async function fallRun() {
     const o = await page.evaluate(() => {
       const bad = [], near = (a, b) => Math.abs(a - b) < 1e-6;
       // Period: N months back, labels, the picker's modes.
-      [['3m', 3], ['6m', 6], ['9m', 9], ['12m', 12], ['5m', 5]].forEach(([m, n]) => {
+      [['3m', 3], ['6m', 6], ['9m', 9], ['12m', 12], ['5m', 5], ['24m', 24], ['36m', 36]].forEach(([m, n]) => {
         state.ui.sigDay = ''; state.ui.sigPeriod = { mode: m, from: '', to: '' };
         const d = new Date(); d.setMonth(d.getMonth() - n); const r = sigPeriodRange();
         if (r.from !== iso(d) || r.to !== iso(new Date())) bad.push('range ' + m + ' ' + JSON.stringify(r));
         if (sigPeriodLabel(m) !== n + ' Months') bad.push('label ' + m + ' ' + sigPeriodLabel(m));
       });
-      if (sigMonthsOf('13m') || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
+      if (sigMonthsOf('13m') || sigMonthsOf('35m') || sigMonthsOf('48m') || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
       // Fall by hand: f 10%, +1 -1 -1 +1 -> 1.1, .99, .891, .9801: peak 1.1, low .891 = 19%.
       if (!near(fallPct([1, -1, -1, 1], 0.1), 100 * (1 - 0.891 / 1.1))) bad.push('fallPct ' + fallPct([1, -1, -1, 1], 0.1));
       const m = bsMonths(['2026-01-02', '2026-01-09', '2026-02-01', '2026-03-01', '2026-03-05'], [1, -0.5, -1, 2, -1]);

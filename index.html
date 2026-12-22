@@ -22528,9 +22528,9 @@
       { k: "1m", label: "1 Month" }, { k: "3m", label: "3 Months" }, { k: "6m", label: "6 Months" }, { k: "9m", label: "9 Months" }, { k: "12m", label: "12 Months" },
       { k: "24m", label: "24 Months" }, { k: "36m", label: "36 Months" }, { k: "all", label: "All" }, { k: "custom", label: "Custom" }
     ];
-    // Months picked by hand (lakky, 2026-12-09: "choose from 1 to 12 months"): any "Nm" mode, N 1-36, is the last N calendar months
-    // (24 and 36 since v.360: the scanner's history starts in April 2023).
-    function sigMonthsOf(mode) { const m = /^(\d{1,2})m$/.exec(String(mode || "")); const n = m ? +m[1] : 0; return n >= 1 && n <= 36 ? n : 0; }
+    // Months picked by hand (lakky, 2026-12-09: "choose from 1 to 12 months"): an "Nm" mode, N 1-12, is the last N calendar months;
+    // 24 and 36 since v.360 (the scanner's history starts in April 2023).
+    function sigMonthsOf(mode) { const m = /^(\d{1,2})m$/.exec(String(mode || "")); const n = m ? +m[1] : 0; return (n >= 1 && n <= 12) || n === 24 || n === 36 ? n : 0; }
     // One calendar month (lakky, 2026-12-15): mode "mo:YYYY-MM", as in Analysis; today here is the calendar day.
     function sigMonthOf(mode) { return monthOfKey(mode, iso(new Date())); }
     // Every month back to the first alert loaded (all types), newest first; kept until the alerts change.
