@@ -271,8 +271,8 @@ function deltaWhy(r, ip) {
   if (r && r.network) return `Could not reach Delta (${oneLine(r.network)}). If this keeps happening, check the server's internet.`;
   const err = r && r.body && r.body.error, code = err && (err.code || (typeof err === 'string' ? err : ''));
   if (code === 'ip_not_whitelisted_for_api_key') return ip
-    ? `Delta refused this server's IP ${ip}: it isn't whitelisted on the key. On Delta, add ${ip} to the key's IPs (or make a Read Data key for it and update the two secrets).`
-    : "Delta refused this server's IP: it isn't whitelisted on the key. Add the server's IP (setup-runner.sh printed it) to the key on Delta.";
+    ? `Delta refused this server's IP ${ip}: it isn't on the key. Delta only takes IPs in India (Read Data keys too), so it can't be read from a server elsewhere. If this server is in India, add ${ip} to the key's IPs on Delta.`
+    : "Delta refused this server's IP: it isn't on the key. Delta only takes IPs in India (Read Data keys too), so it can't be read from a server elsewhere. If this server is in India, add its IP (setup-runner.sh printed it) to the key on Delta.";
   if (code === 'invalid_api_key') return 'Delta refused the key. Check DELTA_API_KEY and DELTA_API_SECRET were copied in full.';
   if (code === 'insufficient_permissions') return "This Delta key doesn't have Read Data permission.";
   if (code === 'expired_signature' || code === 'signature_expired') return "Delta says the request was too old: check the server's clock is right.";
