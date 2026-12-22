@@ -1967,6 +1967,9 @@ async function autoKeepRun(seed) {
     // A token without Actions access: the CoinDCX card says what to give it.
     dispatchStatus = 403;
     await page.clock.runFor(15 * 60e3);
+    // The first start notes its time when GitHub's answer lands. The 30 minutes above run through in an instant, so
+    // on a busy runner that is up to 15 minutes late on the page's clock, and the next hour ends after this one.
+    for (let i = 0; i < 10 && dispatched.length < 2; i++) { await page.clock.runFor(60e3); await page.waitForTimeout(100); }
     // The start is a few fetches through the test's routes: on a busy runner 300 ms was not
     // always enough for the second one to land. Wait for it (up to 5 s), then for the card.
     for (let i = 0; i < 50 && dispatched.length < 2; i++) await page.waitForTimeout(100);
