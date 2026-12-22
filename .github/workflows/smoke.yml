@@ -1,8 +1,16 @@
 name: Smoke test
 
 on:
+  # PR pushes run once (pull_request); main runs after each merge. Before, every
+  # push to a PR branch ran twice (push + pull_request) and mailed twice on a fail.
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to the same PR cancels its older run still going (main runs always finish).
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   smoke:
