@@ -2165,7 +2165,7 @@ async function deltaImportRun(seed) {
     // The PC's IP moved: Delta names it, the run says so, the phone shows it in red with the steps.
     mock.refuse = 'ip';
     r = await runImport();
-    const why = "Delta refused this server's IP 198.51.100.4: it isn't whitelisted on the key. On Delta, add 198.51.100.4 to the key's IPs (or make a Read Data key for it and update the two secrets).";
+    const why = "Delta refused this server's IP 198.51.100.4: it isn't on the key. Delta only takes IPs in India (Read Data keys too), so it can't be read from a server elsewhere. If this server is in India, add 198.51.100.4 to the key's IPs on Delta.";
     check(r.code === 1 && r.out === '::error::' + why && JSON.stringify(r.puts) === '["Delta import failed"]' && stored().deltaImport.note === why && stored().deltaImport.lastFillTime === j.deltaImport.lastFillTime, 'IP refused: ' + JSON.stringify(r));
     await sync();
     c = await card();
@@ -13115,9 +13115,9 @@ async function liveVsBtRun(seed) {
 }
 
 // Phone alerts (v.208): the Delta and CoinDCX imports read `push` from journal.json
-// and send to a fake ntfy once they saved; the Settings card makes the topic, sends a
-// test straight to ntfy and syncs the picks; what the imports remember (`pushSent`)
-// rides through the journal's sync untouched.
+// and send to a fake ntfy once they saved; the Settings card makes the topic, syncs the picks
+// and has GitHub send the test (v.364: ntfy.sh takes no message from a web page, so the page
+// must never ask it); what the imports remember (`pushSent`) rides through the sync untouched.
 async function pushRun(seed) {
   const REPO = 'victus/sync', TOPIC = 'victus-abcdefghij0123456789';
   const errs = [];
@@ -13194,6 +13194,14 @@ async function pushRun(seed) {
   const stored = () => JSON.parse(gh.files[REPO].text);
   const edit = fn => { const j = stored(); fn(j); const t = JSON.stringify(j); gh.files[REPO] = { text: t, sha: crypto.createHash('sha1').update(t).digest('hex') }; };
   const titles = r => JSON.stringify(r.sent.map(x => x && x.title));
+  // What push-test.yml does: tools/push-test.mjs on the synced file, as it is then.
+  const tdir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-'));
+  const sendTest = text => new Promise(resolve => {
+    const f = path.join(tdir, 'journal.json'), sent = ntfy.posts.length;
+    fs.writeFileSync(f, text);
+    execFile(process.execPath, [path.join(ROOT, 'tools', 'push-test.mjs'), f], { env: { PATH: process.env.PATH, NTFY_URL: fb + '/ntfy' }, timeout: 60000 },
+      (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: (stdout + stderr).trim(), sent: ntfy.posts.slice(sent).map(x => x.j) }));
+  });
 
   // ---- the imports ----
   gh.files[REPO] = (() => { const t = JSON.stringify({ version: 1, savedAt: '2026-11-22T10:00:00.000Z', accounts: [{ id: 'acc_dx', name: 'Delta', hidden: false, market: 'crypto', currency: 'USD', startBalance: 100, startAt: '2026-10-01T00:00:00.000Z' }], trades: [], tombstones: {}, push: { topic: TOPIC, on: true, trades: true, money: true, problems: true, updatedAt: '2026-11-22T10:00:00.000Z' } }); return { text: t, sha: crypto.createHash('sha1').update(t).digest('hex') }; })();
@@ -13279,6 +13287,17 @@ async function pushRun(seed) {
     cdx.refuse = false;
     r = await run('coindcx-import.mjs');
     check(titles(r) === '["CoinDCX import works again"]' && stored().pushSent.delta === undefined && !stored().pushSent.cdx, 'cdx works again: ' + JSON.stringify(r));
+    // Send test's run (push-test.yml): one alert to the topic in the file; off, unreadable or refused fails the run and says why.
+    let t = await sendTest(gh.files[REPO].text);
+    check(t.code === 0 && t.out === 'Test alert sent.' && t.sent.length === 1 && t.sent[0].topic === TOPIC && t.sent[0].title === 'Victus Journal' && /^Test alert/.test(t.sent[0].message), 'send test run: ' + JSON.stringify(t));
+    t = await sendTest(JSON.stringify({ push: { topic: '', on: false } }));
+    check(t.code === 1 && !t.sent.length && t.out === '::error::Test alert not sent: phone alerts are off in journal.json', 'send test with alerts off: ' + JSON.stringify(t));
+    t = await sendTest('{"push":');
+    check(t.code === 1 && !t.sent.length && /::error::Test alert not sent: could not read/.test(t.out), 'send test, broken file: ' + JSON.stringify(t));
+    ntfy.status = 429;
+    t = await sendTest(gh.files[REPO].text);
+    ntfy.status = 200;
+    check(t.code === 1 && t.out === '::error::Test alert not sent: ntfy answered 429' && !t.out.includes(TOPIC), 'send test, ntfy refuses: ' + JSON.stringify(t));
     // Both imports kept the other's part and the journal's own fields.
     check(stored().push.topic === TOPIC && stored().accounts.length === 1, 'fields lost: ' + gh.files[REPO].text.slice(0, 300));
   } catch (e) { errs.push('imports threw: ' + e.message); }
@@ -13286,14 +13305,27 @@ async function pushRun(seed) {
 
   // ---- the Settings card ----
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kolkata' });
-  const tests = [];
-  await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/') && !url.href.startsWith('https://ntfy.sh/'), r => r.abort());
-  await ctx.route(url => url.href.startsWith('https://ntfy.sh/'), async route => { const req = route.request(); tests.push({ method: req.method(), url: req.url(), j: JSON.parse(req.postData() || 'null') }); return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); });
+  // `direct`: anything the page asks ntfy itself. `act`: GitHub's side of Send test; a new run is
+  // listed one look late (as GitHub does), then waits, runs, and ends as the real script did.
+  const direct = [], act = { runs: [], asked: [], refuse: 0, offline: false };
+  await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => { if (/ntfy\.sh/.test(r.request().url())) direct.push(r.request().url()); return r.abort(); });
   await ctx.route('https://api.github.com/**', async route => {
-    const req = route.request(), u = req.url();
-    if (/\/actions\//.test(u)) return route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' });
+    const req = route.request(), u = req.url(), send = (status, d) => route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': 'application/json' }, body: d === undefined ? '' : JSON.stringify(d) });
+    if (act.offline) return route.abort();
+    if (/\/actions\/workflows\/push-test\.yml\/dispatches$/.test(u) && req.method() === 'POST') {
+      act.asked.push({ repo: u.match(/repos\/([^/]+\/[^/]+)/)[1], body: JSON.parse(req.postData() || 'null') });
+      if (act.refuse) return send(act.refuse, { message: 'no' });
+      const t = await sendTest(gh.files[REPO2].text), id = 100 + act.asked.length;
+      act.runs.unshift({ id, looks: 0, end: t.code === 0 ? 'success' : 'failure', sent: t.sent, html_url: 'https://github.com/' + REPO2 + '/actions/runs/' + id, created_at: new Date().toISOString() });
+      return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
+    if (/\/actions\/workflows\/push-test\.yml\/runs\?per_page=1$/.test(u)) {
+      const r = act.runs[0], n = r ? ++r.looks : 0, row = x => ({ id: x.id, created_at: x.created_at, updated_at: x.created_at, html_url: x.html_url, status: x === r && n < 3 ? 'queued' : x === r && n < 4 ? 'in_progress' : 'completed', conclusion: x === r && n < 4 ? null : x.end });
+      return send(200, { workflow_runs: (n < 2 ? act.runs.slice(1) : act.runs).slice(0, 1).map(row) });
+    }
+    if (/\/actions\//.test(u)) return send(404, {});
     const [status, d] = github(req.method(), u, await req.allHeaders(), req.postData() || '');
-    return route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    return send(status, d);
   });
   const REPO2 = 'victus/sync2';
   const seeded = Object.assign({}, seed, { sync: { token: 'gh-token', repo: REPO2, branch: 'main', auto: false, lastAt: '', lastSha: '' } });
@@ -13302,7 +13334,7 @@ async function pushRun(seed) {
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.accept());
   const remote = () => JSON.parse(gh.files[REPO2].text);
-  const card = () => page.evaluate(() => { openSettings('connect'); renderDataView(); const b = document.getElementById('pushBox'); return { badge: document.getElementById('pushBadge').innerText, text: b.innerText, wide: b.scrollWidth > b.clientWidth + 1, topic: (document.getElementById('pushTopic') || {}).innerText || '', status: document.getElementById('pushStatus').innerText }; });
+  const card = () => page.evaluate(() => { openSettings('connect'); renderDataView(); const b = document.getElementById('pushBox'); return { badge: document.getElementById('pushBadge').innerText, text: b.innerText, wide: b.scrollWidth > b.clientWidth + 1, topic: (document.getElementById('pushTopic') || {}).innerText || '', status: document.getElementById('pushStatus').innerText.replace(/ Open the run$/, ''), link: (document.querySelector('#pushStatus a') || {}).href || '', bad: /text-rose/.test(document.getElementById('pushStatus').className) }; });
   const settle = async () => { for (let i = 0; i < 40; i++) { if (await page.evaluate(() => !syncBusy)) break; await page.waitForTimeout(100); } await page.waitForTimeout(200); };
   try {
     await page.goto(base, { waitUntil: 'load' });
@@ -13320,11 +13352,38 @@ async function pushRun(seed) {
     await page.click('input[data-push="money"]');
     await settle();
     check(remote().push.money === false && remote().push.trades === true, 'money switch not synced: ' + JSON.stringify(remote().push));
-    // Send test goes straight to ntfy from the device.
+    // Send test: GitHub runs it (never the page), to the topic in the synced file; the card waits for that very run.
+    await page.evaluate(() => { pushTestPollMs = 40; });
+    const tested = async () => { await page.waitForFunction(() => !pushTestBusy, null, { timeout: 15000 }); return card(); };
+    const btn = () => page.evaluate(() => { const b = document.getElementById('pushTestBtn'); return [b.disabled, b.innerText]; });
     await page.click('#pushTestBtn');
-    await page.waitForTimeout(300);
-    c = await card();
-    check(tests.length === 1 && tests[0].method === 'POST' && tests[0].url === 'https://ntfy.sh/' && tests[0].j.topic === c.topic && /Test alert/.test(tests[0].j.message) && /Test sent/.test(c.status), 'send test: ' + JSON.stringify(tests) + ' ' + c.status);
+    const mid = await btn();
+    await page.evaluate(() => pushTest()); // a second tap while it runs asks for nothing
+    c = await tested();
+    check(JSON.stringify(mid) === '[true,"Sending…"]' && JSON.stringify(await btn()) === '[false,"Send test"]', 'send test button: ' + JSON.stringify([mid, await btn()]));
+    check(act.asked.length === 1 && act.asked[0].repo === REPO2 && act.asked[0].body.ref === 'main' && act.runs[0].sent.length === 1 && act.runs[0].sent[0].topic === c.topic && act.runs[0].looks === 4 && /^Test sent\./.test(c.status) && !c.bad, 'send test: ' + JSON.stringify([act, c.status]));
+    // A new topic, then Send test at once: it goes to the new one, and the older run on GitHub's list is not taken for it.
+    await page.evaluate(() => { pushNewTopic(); return pushTest(); });
+    let c2 = await tested();
+    check(c2.topic !== c.topic && act.asked.length === 2 && act.runs[0].sent[0].topic === c2.topic && act.runs[0].looks === 4 && /^Test sent\./.test(c2.status), 'send test after New topic: ' + JSON.stringify([act.runs, c2]));
+    // ntfy refuses it: red, in words, with the run to open.
+    ntfy.status = 403;
+    await page.click('#pushTestBtn');
+    c = await tested();
+    ntfy.status = 200;
+    check(c.bad && /^The test did not go out/.test(c.status) && c.link === 'https://github.com/' + REPO2 + '/actions/runs/103', 'send test, ntfy refuses: ' + JSON.stringify(c));
+    // GitHub won't start it (the token), the job is missing, the device is offline: each says so and sends nothing.
+    const said = [];
+    for (const code of [403, 404, 500]) { act.refuse = code; await page.click('#pushTestBtn'); c = await tested(); said.push(c.status); check(c.bad && !c.link, 'refused ' + code + ' not red: ' + JSON.stringify(c)); }
+    act.refuse = 0;
+    check(/\(403\).*Actions: Read and write/.test(said[0]) && /push-test\.yml is missing in victus\/sync2/.test(said[1]) && /answered 500/.test(said[2]), 'send test refusals: ' + JSON.stringify(said));
+    act.offline = true;
+    const asked = act.asked.length;
+    await page.click('#pushTestBtn');
+    c = await tested();
+    act.offline = false;
+    check(c.bad && c.status === 'Test not sent, the journal could not sync first. Could not reach GitHub.' && act.asked.length === asked, 'send test offline: ' + JSON.stringify(c));
+    check(act.runs.length === 3 && !direct.length, 'the page asked ntfy itself: ' + JSON.stringify(direct));
   } catch (e) { errs.push('card threw: ' + e.message); }
   try {
     // What the server's imports remember comes in and goes back out untouched.
@@ -13358,8 +13417,9 @@ async function pushRun(seed) {
   } catch (e) { errs.push('card threw: ' + e.message); }
   await ctx.close();
   fake.close();
+  fs.rmSync(tdir, { recursive: true, force: true });
   if (errs.length) failures.push('Phone alerts:\n     ' + errs.join('\n     '));
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Phone alerts: imports push closed trades / money moves / outages to ntfy once saved (2-run rule, carry), Settings card topic, switches, test, sync');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Phone alerts: imports push closed trades / money moves / outages to ntfy once saved (2-run rule, carry), Settings card topic, switches, Send test through GitHub (its run, refusals, offline; never ntfy from the page), sync');
 }
 
 // Fixes from an outside (Gemini) check, 2026-12-06: an empty journal's Dashboard and Analysis say "no trades"
