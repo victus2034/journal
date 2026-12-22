@@ -1124,9 +1124,8 @@
     body.vj-locked .mnav-btn:not([data-tab="data"]){display:none!important}
   </style>
   <style id="phone-fit">
-    /* Closed, the trade inspector is parked just off the right edge: hidden there, so its shadow does not show on the page (v.350). */
-    #tradeInspectorDrawer.translate-x-full{visibility:hidden;box-shadow:none}
-    #tradeInspectorDrawer{transition:transform .2s ease-in-out,visibility .2s}
+    /* Closed, the trade inspector is parked just off the right edge: no shadow there, or it shows on the page (v.350). */
+    #tradeInspectorDrawer.translate-x-full{box-shadow:none}
     /* Phone tables (v.350, lakky's iPhone screenshot of Best settings: "not properly optimised"). Nothing slides the page
        sideways: small tables fit, the widest ones (.pl-stack) turn into cards, the rest scroll in their own box with
        the first column held in place. */

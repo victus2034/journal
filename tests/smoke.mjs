@@ -7853,9 +7853,9 @@ async function phoneFitRun() {
         check(c.grid === 'grid' && c.first && c.label === '"Entry"', 'alert log card: ' + JSON.stringify(c));
       }
     }
-    // The closed trade inspector leaves no shadow at the right edge; open, it shows.
-    const dr = await page.evaluate(async () => { const d = document.getElementById('tradeInspectorDrawer'), v = () => getComputedStyle(d).visibility, a = v(); d.classList.remove('translate-x-full'); await new Promise(r => setTimeout(r, 400)); const b = v(); d.classList.add('translate-x-full'); return [a, b]; });
-    check(dr[0] === 'hidden' && dr[1] === 'visible', 'trade inspector closed / open: ' + dr);
+    // The closed trade inspector leaves no shadow at the right edge; open, it has one.
+    const dr = await page.evaluate(() => { const d = document.getElementById('tradeInspectorDrawer'), v = () => getComputedStyle(d).boxShadow === 'none', a = v(); d.classList.remove('translate-x-full'); const b = v(); d.classList.add('translate-x-full'); return [a, b]; });
+    check(dr[0] && !dr[1], 'trade inspector shadow off when closed / open: ' + dr);
   } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | ')); }
   await ctx.close();
   const label = 'Phone fit: no Signals section runs off a 393px screen, Best settings tables fit, wide lists are cards';
