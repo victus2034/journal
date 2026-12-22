@@ -1265,6 +1265,15 @@
       .vt-gl th:first-child{width:24%}.vt-gl th:nth-child(2){width:32%}.vt-gl th:last-child{padding-left:2.4rem}.vt-gl td:last-child{padding-left:2.4rem}.vt-gl td{height:46px}
       .vt-tg th:first-child{width:36%}.vt-tg th.num{width:13%}.vt-tg th:nth-child(4){width:16%}.vt-tg th:last-child{width:22%}.vt-tg td{height:42px;line-height:1.35}.vt-tg :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-gr th:first-child{width:24%}.vt-gr th:nth-child(2){width:32%}.vt-gr td{height:52px}
     }
+    /* Settings (v.367): one card at a time, its button on top */
+    #plSet{margin:.6rem 0 0}body.pro-lap #setSecBar{display:none}
+    body.pro-lap #view-data [data-setcard]:not(.sv-on){display:none!important}
+    body.pro-lap #view-data [data-setsec]>.grid{display:block}
+    body.pro-lap #view-data .sv-on:is([data-setcard="types"],[data-setcard="day"],[data-setcard="sync"],[data-setcard="delta"],[data-setcard="cdx"],[data-setcard="ai"],[data-setcard="push"],[data-setcard="backup"]){max-width:940px}
+    body.pro-lap #view-data .sv-on h3{font-family:var(--serif)!important;font-size:21px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
+    body.pro-lap #botSetCard[data-bsv="botnow"] #botSetForm,body.pro-lap #botSetCard[data-bsv="strats"] [data-botgroup="money"],body.pro-lap #botSetCard[data-bsv="acct"] #botSetForm>*:not([data-botgroup="money"]){display:none}
+    @media (min-width:1100px){body.pro-lap #botSetCard [data-botgroup="money"]>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    body.pro-lap #botSetCard:not([data-bsv="botnow"])>:is([data-botonlinewrap],[data-botonlinewrap]+p,#botNow,#botNow+p){display:none}
     /* Older blocks kept under a pro section: quiet cards */
     body.pro-lap [data-sigsec].pl-keep-old>:not(.pl-host){margin-top:1rem}
     /* Demo account, Estimator and Best settings: the picked option of a row in ink */
@@ -2539,7 +2548,7 @@
         <div id="btEmpty" class="hidden bg-terminal-card border border-terminal-border rounded-xl p-6 font-mono text-xs text-center space-y-2">
           <p class="text-slate-200 font-bold">No trades in this report yet</p>
           <p class="text-slate-400 text-[11px] leading-relaxed">Upload an Excel (.xlsx) or CSV trade report. It needs a header row with a time column, a pair or symbol column and a P&amp;L column; fee, funding type and transaction ID columns are used when present. Uploading the same report twice adds nothing twice.</p>
-          <p class="text-slate-500 text-[11px]">Upload or remove report files in <button type="button" onclick="openSettings('connect')" class="text-amber-300 hover:text-amber-200 underline">Settings → Connections → Broker Report Files</button>.</p>
+          <p class="text-slate-500 text-[11px]">Upload or remove report files in <button type="button" onclick="openSettings('connect','files')" class="text-amber-300 hover:text-amber-200 underline">Settings → Connections → Broker Report Files</button>.</p>
         </div>
 
         <div id="btMain" class="space-y-4">
@@ -2758,7 +2767,7 @@
 
       <section data-setsec="books" class="space-y-4">
         <!-- Trading books: balance and limits -->
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+        <div data-setcard="books" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
           <div class="flex items-center justify-between border-b border-terminal-border pb-2">
             <h3 class="font-bold text-white uppercase tracking-wider">Trading Books</h3>
             <!-- Trades come in from Delta and CoinDCX; this is for one their APIs don't cover. -->
@@ -2769,14 +2778,14 @@
         </div>
 
         <!-- Alert types: hide one from every tab, like a book (v.318) -->
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+        <div data-setcard="types" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
           <h3 class="font-bold text-white uppercase tracking-wider border-b border-terminal-border pb-2">Alert types</h3>
           <p class="text-slate-400 text-[11px] leading-relaxed">Hide an alert type you don't use. It leaves the Signals tabs and Analysis's alert type row; its alerts stay on this device and trades taken on them stay in every total. Show brings it back. Syncs to your other devices.</p>
           <div id="sigHideList" class="space-y-2"></div>
         </div>
 
         <!-- Setup Playbook -->
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+        <div data-setcard="play" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
           <div class="flex items-center justify-between border-b border-terminal-border pb-2">
             <div class="flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -2790,7 +2799,7 @@
 
 
         <!-- Trading Day -->
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+        <div data-setcard="day" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
           <h3 class="font-bold text-white uppercase tracking-wider border-b border-terminal-border pb-2">Trading Day</h3>
           <p class="text-slate-400 text-[11px] leading-relaxed">A new trading day starts at this time, not at midnight. 05:30 IST is 00:00 UTC, when exchanges reset their day. A trade before it counts for the day before on the dashboard, calendar, daily limits, goals and Analysis. Each trade keeps its real date and time. Saved on this device.</p>
           <label class="flex flex-wrap items-center gap-2 text-slate-300">New day starts at
@@ -2812,14 +2821,14 @@
 
       <section data-setsec="bot" class="space-y-4 hidden">
         <!-- The live auto trade bot: what it trades with now, and your settings for it (v.233). -->
-        <div id="botSetCard" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs"></div>
+        <div id="botSetCard" data-setcard="bot" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs"></div>
       </section>
 
       <section data-setsec="connect" class="space-y-4 hidden">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         
           <!-- GitHub Sync Configuration -->
-          <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+          <div data-setcard="sync" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
             <div class="flex items-center justify-between border-b border-terminal-border pb-2">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -2857,7 +2866,7 @@
           </div>
 
           <!-- Delta Exchange Import: a GitHub job on your server (the IP the key is whitelisted for) imports for every device. No Delta key in the journal. -->
-          <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+          <div data-setcard="delta" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
             <div class="flex items-center justify-between border-b border-terminal-border pb-2">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
@@ -2881,7 +2890,7 @@
           </div>
 
           <!-- CoinDCX Futures Import -->
-          <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+          <div data-setcard="cdx" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
             <div class="flex items-center justify-between border-b border-terminal-border pb-2">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-violet-500"></span>
@@ -2906,7 +2915,7 @@
           </div>
 
           <!-- AI review: Gemini key, kept in this browser only -->
-          <div id="aiKeyCard" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+          <div id="aiKeyCard" data-setcard="ai" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
             <div class="flex items-center justify-between border-b border-terminal-border pb-2">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-sky-400"></span>
@@ -2942,7 +2951,7 @@
           </div>
 
           <!-- Phone alerts: the Delta and CoinDCX imports on your server push to the ntfy app (tools/push.mjs). Filled by renderPushCard. -->
-          <div id="pushCard" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+          <div id="pushCard" data-setcard="push" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
             <div class="flex items-center justify-between border-b border-terminal-border pb-2">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -2961,7 +2970,7 @@
 
 
         <!-- Broker report files: every upload (and the CoinDCX API import), by broker -->
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs" id="repFilesCard">
+        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs" id="repFilesCard" data-setcard="files">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-2">
             <h3 class="font-bold text-white uppercase tracking-wider">Broker Report Files</h3>
             <button onclick="pickBacktestFile()" title="Upload a broker's Excel or CSV trade report, such as CoinDCX. Its trades go into a book for that broker and count on the Dashboard." class="px-3 py-1.5 bg-terminal-surface border border-terminal-border hover:border-amber-500 rounded text-slate-200">Upload Broker Report (.XLSX / .CSV)</button>
@@ -2974,7 +2983,7 @@
 
       <section data-setsec="backup" class="space-y-4 hidden">
         <!-- Backup & Restore Panel -->
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+        <div data-setcard="backup" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
           <h3 class="font-bold text-white uppercase tracking-wider border-b border-terminal-border pb-2">Manual Data Backup &amp; Recovery</h3>
           <div class="flex flex-wrap gap-2">
             <button onclick="downloadBackupFile()" class="px-3 py-1.5 bg-terminal-surface border border-terminal-border hover:border-amber-500 rounded text-slate-200">Save Backup File (.JSON)</button>
@@ -7889,8 +7898,28 @@
 
     // Settings in three groups. A link elsewhere can open the right one.
     const SET_SECS = [{ k: "books", label: "Books & rules" }, { k: "bot", label: "Auto trade" }, { k: "connect", label: "Connections" }, { k: "backup", label: "Backup" }];
-    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); if (k === "bot") { renderBotSettings(); botOrdersKick(true); botSetKick(true); botRunKick(true); } }
-    function openSettings(k) { state.ui.setSec = k; switchTab('data'); if (k === "bot") { botOrdersKick(true); botSetKick(true); botRunKick(true); } }
+    // The new look has one card open at a time, its button on top in its section's group (v.367). g: its place in SET_SECS; c: the
+    // card, where the key is not its name (the bot's own card is long: what it does now, its strategies, its account's limits).
+    const SET_VIEWS = [{ k: 'books', g: 0, l: 'Trading books' }, { k: 'types', g: 0, l: 'Alert types' }, { k: 'play', g: 0, l: 'Setup playbook' }, { k: 'day', g: 0, l: 'Trading day' },
+      { k: 'botnow', g: 1, l: 'The bot now', c: 'bot' }, { k: 'strats', g: 1, l: 'Strategies', c: 'bot' }, { k: 'acct', g: 1, l: 'Risk and limits', c: 'bot' },
+      { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }];
+    function setShow() {
+      const v = document.getElementById('view-data'), was = document.getElementById('plSet'); if (!v) return;
+      if (!plOn()) { if (was) was.remove(); return; }
+      const sec = x => SET_SECS[x.g].k, now = SET_SECS.some(x => x.k === state.ui.setSec) ? state.ui.setSec : SET_SECS[0].k, at = SET_VIEWS.find(x => x.k === state.ui.setView && sec(x) === now) || SET_VIEWS.find(x => sec(x) === now);
+      let host = was; if (!host) { host = document.createElement('div'); host.id = 'plSet'; host.className = 'cx pl-only'; document.getElementById('setSecBar').after(host); }
+      host.innerHTML = vwBar(SET_SECS.map(x => x.label), SET_VIEWS, at.k, "setView('$')", 'data-setview');
+      v.querySelectorAll('[data-setcard]').forEach(c => c.classList.toggle('sv-on', c.dataset.setcard === (at.c || at.k)));
+      document.getElementById('botSetCard').dataset.bsv = at.k;
+    }
+    function setView(k) {
+      const x = SET_VIEWS.find(y => y.k === k); if (!x) return;
+      state.ui.setView = k; setSetSec(SET_SECS[x.g].k);
+      const b = document.querySelector('[data-setview="' + k + '"]'); if (b) b.focus({ preventScroll: true });
+    }
+    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); setShow(); if (k === "bot") { renderBotSettings(); botOrdersKick(true); botSetKick(true); botRunKick(true); } }
+    // k: a section, or on the new look the card in it (v).
+    function openSettings(k, v) { state.ui.setSec = k; if (v) state.ui.setView = v; switchTab('data'); if (k === "bot") { botOrdersKick(true); botSetKick(true); botRunKick(true); } }
     // A small menu closes when you tap anywhere else.
     document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
     /* ---- Phone alerts (lakky, 22 Nov: "phone push alerts") ----
@@ -8042,6 +8071,7 @@
 
     function renderDataView() {
       renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec);
+      setShow();
       renderBooks();
       renderSigHide();
       renderAiKeyCard();
@@ -29530,7 +29560,7 @@
       let r = null; try { r = JSON.parse(localStorage.getItem(AI_LAST) || 'null'); } catch (e) {}
       if (!r || !(r.v >= 2)) r = null;
       const act = '<button type="button" id="aiRunBtn" class="pl-btn ink" onclick="runAiReview()"' + (aiBusy ? ' disabled' : '') + '>Review my trades</button><button type="button" class="pl-btn" onclick="copyAiPrompt()" title="Copy the trades and the question, to paste into the Gemini app yourself">Copy for Gemini app</button>';
-      const bar = '<div class="vw-row"><div class="pl-seg sm" id="aiPeriodBar">' + AI_PERIODS.map(p => plChip(p.k === k, esc(p.label), "plAiPeriod('" + p.k + "')", 'data-aiperiod="' + p.k + '"')).join('') + '</div><span class="pl-mut" id="aiCount">' + cxN(T.length, 'closed trade') + ', all books' + (key ? '' : '. ' + plLinkBtn('Add a Gemini key', "openSettings('connect')") + ' to review here') + '</span></div>', st = '<p id="aiStatus" class="' + (aiMsg && aiMsg.bad ? 'pl-warn' : 'pl-mut') + '"' + (aiMsg ? '' : ' hidden') + '>' + esc(aiMsg ? aiMsg.t : '') + '</p>';
+      const bar = '<div class="vw-row"><div class="pl-seg sm" id="aiPeriodBar">' + AI_PERIODS.map(p => plChip(p.k === k, esc(p.label), "plAiPeriod('" + p.k + "')", 'data-aiperiod="' + p.k + '"')).join('') + '</div><span class="pl-mut" id="aiCount">' + cxN(T.length, 'closed trade') + ', all books' + (key ? '' : '. ' + plLinkBtn('Add a Gemini key', "openSettings('connect','ai')") + ' to review here') + '</span></div>', st = '<p id="aiStatus" class="' + (aiMsg && aiMsg.bad ? 'pl-warn' : 'pl-mut') + '"' + (aiMsg ? '' : ' hidden') + '>' + esc(aiMsg ? aiMsg.t : '') + '</p>';
       const facts = [cxF('Right', String(cnt.right), '', cnt.right ? 'pos' : ''), cxF('Wrong', String(cnt.wrong), '', cnt.wrong ? 'neg' : ''), cxF('Mixed', String(cnt.mixed), ''), cxF('Not checked', String(cnt.none), lab.toLowerCase())];
       plAnShow(host, 'ai', {
         res() {
