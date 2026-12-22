@@ -2908,6 +2908,74 @@ async function allDatesRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('all dates: ' + e); });
 }
 
+// Calendar: an empty month says why (v.362, lakky 2026-12-22: "fix the nov 2025 data"): the BTC volatility filter had left out all
+// 158 alerts of Nov 2025 and the box showed only a dash, as if the data was not there. Every number below is worked out by hand.
+async function emptyMonthRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  // What the Calendar shows after js: the boxes by key ("— / 3 left out / tap"), the line under them and the period it is on.
+  const cal = js => page.evaluate(js => {
+    (0, eval)(js);
+    const T = document.getElementById('plMwT'), t = s => ((T.querySelector(s) || {}).innerText || '').replace(/\s+/g, ' ').trim(), box = {};
+    T.querySelectorAll('.pl-calg:not(.dow) .pl-cb:not(.blank)').forEach(e => { box[e.dataset.k] = [e.querySelector('b').innerText, e.querySelector('.pl-cbs').innerText.trim(), e.classList.contains('go') ? 'tap' : ''].filter(Boolean).join(' / '); });
+    const nav = d => !(T.querySelector('[data-nav="' + d + '"]') || { disabled: true }).disabled;
+    return { box, why: t('#plCalWhy'), head: t('.pl-calhd h4'), sum: t('.pl-calsum'), dow: !!T.querySelector('.pl-calg.dow'), nav: [nav('prev'), nav('next')], wide: document.documentElement.scrollWidth };
+  }, js);
+  const pick = (o, ks) => JSON.stringify(ks.map(k => o.box[k]));
+  try {
+    await page.clock.setFixedTime(new Date('2026-12-22T10:00:00+05:30'));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 8000 });
+    // Weekday: Monday only. 2025: Mar +2R; Apr one unfilled Monday and one Tuesday; Jun one unfilled Monday; Oct -1R; Nov three
+    // alerts, none on a Monday. 2026: Nov +2R (and a Tuesday); Dec three, none on a Monday.
+    await page.evaluate(() => {
+      const L = [['2025-03-03', 2], ['2025-04-07', null], ['2025-04-08', 2], ['2025-06-02', null], ['2025-10-06', -1], ['2025-11-04', 2], ['2025-11-05', -1], ['2025-11-20', 2], ['2026-11-02', 2], ['2026-11-10', 2], ['2026-12-10', -1], ['2026-12-19', -1], ['2026-12-20', 2]];
+      state.signals = L.map(([date, r], i) => ({ id: 'em' + i, key: 'em' + i, kind: 'trendline', date, time: '10:00', symbol: 'E' + i + 'USD', side: 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
+        filled: r != null, outcome: r == null ? 'not filled' : r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: r != null, price: 100, entry: 100, stop: 99 }));
+      Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'report', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '', sigMarket: '', sigAsset: '', sigCoins: '', sigChan: '', sigTlType: '', mktFilter: '', mvFilter: '', sigTgt: '', sigNoFee: false,
+        sigSkipTiny: false, sigDow: 'mon', sigGrade: '', sigNews: 'keep', sigEma: '', sigVol: '', sigAdx: '', sigCap: 0, sigOne: false, sigLp: null, sigBig: 0, plMw: 'net', plMv: 'year', plMvAt: '2025' });
+      switchTab('signals');
+    });
+    const y25 = await cal('renderSignalsTable()'), y26 = await cal("plMvGo('2026')");
+    const nov = 'Nov 2025 has no trades: your filters left out all 3 alerts. Weekday 3.';
+    check(pick(y25, ['2025-04', '2025-06', '2025-11', '2025-05', '2025-12']) === '["— / 1 left out / tap","— / 1 no result / tap","— / 3 left out / tap","—","—"]' && /1 trade \/ tap$/.test(y25.box['2025-03']), 'an empty month says what became of its alerts, one with none stays blank: ' + JSON.stringify(y25.box));
+    check(y25.why === 'Apr, Jun and Nov 2025 have no trades: your filters left out 4 of 6 alerts, the other 2 have no result (2 unfilled). Weekday 4.', 'who left them out, 2025: ' + y25.why);
+    check(y26.box['2026-12'] === '— / 3 left out / tap' && y26.why === 'Dec 2026 has no trades: your filters left out all 3 alerts. Weekday 3.', 'the newest month too: ' + JSON.stringify([y26.box['2026-12'], y26.why]));
+    // Its box opens the month: no trades, the reason, the days its alerts came on; the arrows stop there too.
+    const m = await cal("plMvGo('2025'); document.querySelector('#plMwT [data-k=\"2025-11\"]').click()"), pv = await cal("document.querySelector('#plMwT [data-nav=\"prev\"]').click()"), nx = await cal("document.querySelector('#plMwT [data-nav=\"next\"]').click()");
+    check(m.head === 'November 2025' && m.sum === 'November 2025 — no trades' && m.why === nov && !m.dow && pick(m, ['2025-11-04', '2025-11-05', '2025-11-20', '2025-11-06']) === '["— / 1 left out","— / 1 left out","— / 1 left out","—"]', 'a tap opens it: ' + JSON.stringify(m));
+    check(pv.head === 'October 2025' && !pv.why && pv.dow && nx.head === 'November 2025' && nx.nav.join() === 'true,true', 'the arrows go through it: ' + JSON.stringify([pv.head, pv.why, pv.dow, nx.head, nx.nav]));
+    const last = await cal("state.ui.plMvAt = ''; plMvSet('month')"), un = await cal("plMvGo('2025-06')");
+    check(last.head === 'November 2026' && last.box['2026-11-10'] === '— / 1 left out' && last.nav[1], 'opens on the newest month with trades, a day says it too: ' + JSON.stringify([last.head, last.box['2026-11-10'], last.nav]));
+    check(un.why === 'Jun 2025 has no trades: its only alert has no result (1 unfilled).', 'an alert that never filled: ' + un.why);
+    // Weeks: from the first to the last one with alerts. W10 3 Mar, W15 7-13 Apr, W23 2 Jun, W41 6 Oct, W45 4 + 5 Nov, W47 20 Nov.
+    const w = await cal("plMvSet('week', '2025')");
+    check(Object.keys(w.box).length === 38 && pick(w, ['2025-04-07', '2025-06-02', '2025-11-03', '2025-11-17', '2025-11-10']) === '["— / 1 left out / tap","— / 1 no result / tap","— / 2 left out / tap","— / 1 left out / tap","—"]'
+      && w.why === '4 weeks of 2025 have no trades: your filters left out 4 of 6 alerts, the other 2 have no result (2 unfilled). Weekday 4.', 'weeks: ' + JSON.stringify([Object.keys(w.box).length, pick(w, ['2025-04-07', '2025-06-02', '2025-11-03', '2025-11-17', '2025-11-10']), w.why]));
+    // The Months chart says it on a tap; no filter, no reason to give; nothing is claimed while a filter's candles are still read.
+    const tap = await page.evaluate(() => { plCxSet('months'); const at = l => plCx.v.pick(plCx.g ? [...Array(60).keys()].find(i => { try { return plCx.v.pick(i)[0] === l; } catch (e) { return false; } }) : 0)[1]; return [at('Nov 2025'), at('May 2025')]; });
+    check(JSON.stringify(tap) === JSON.stringify(['no trades: your filters left out all 3 alerts. Weekday 3.', 'no trades']), 'the Months chart: ' + JSON.stringify(tap));
+    const off = await cal("state.ui.sigDow = ''; state.ui.plMvAt = '2025'; state.ui.plMv = 'year'; renderSignalsTable()");
+    check(/3 trades \/ tap$/.test(off.box['2025-11']) && off.why === 'Jun 2025 has no trades: its only alert has no result (1 unfilled).', 'with the filter off the month is there: ' + JSON.stringify([off.box['2025-11'], off.why]));
+    const busy = await cal("Object.assign(state.ui, { sigDow: 'mon', sigVol: '1.2' }); sigEmaBusy.add('test'); renderSignalsTable()");
+    check(busy.box['2025-11'] === '—' && !busy.why, 'candles still coming: ' + JSON.stringify([busy.box['2025-11'], busy.why]));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const ph = await cal("state.ui.sigVol = ''; sigEmaBusy.delete('test'); renderSignalsTable(); plMvSet('month', '2025-11')");
+    check(ph.why === nov && ph.wide <= 390, 'phone: ' + JSON.stringify([ph.why, ph.wide]));
+  } catch (e) {
+    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
+  }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Calendar: an empty month / week / day says how many alerts were left out, and by which filter');
+  errs.forEach(e => { console.log('     ' + e); failures.push('empty month: ' + e); });
+}
+
 // Worst week / worst month (v.227, lakky 2026-12-05: "add a filter on worst week and month so i can see what can be
 // the worst output come"): the cards on top of Signals and in the Demo account worked out by hand, and a tap makes
 // the whole tab that week / month (Period Custom) with Back to the period it came from.
@@ -13392,6 +13460,7 @@ await monthRunTest(data);
 await reportChartsRun(data);
 await worstSpanRun(data);
 await allDatesRun(data);
+await emptyMonthRun(data);
 await sigRedesignRun(data);
 await demoAccountRun(data);
 await demoRealRun(data);
