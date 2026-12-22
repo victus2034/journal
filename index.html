@@ -1014,9 +1014,16 @@
     @media (min-width:1100px){.vw,body.pro-lap #view-signals [data-sigsec]{min-height:calc(100vh - 26px)}}
     .cx-fh{flex:0 0 auto!important;min-height:37px;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);background:var(--alt2,var(--inset))}
     .cx-fh+div{border-top:0}
-    @media (min-width:1100px){.cx-m .dc-plot{height:330px}}
-    .vw-g{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.1rem;align-items:stretch}
+    @media (min-width:1100px){.cx-m>:is(.dc,.pl-chart){flex:1 0 auto;display:flex;flex-direction:column;margin:0!important}.cx-m>.pl-chart>.dc{flex:1 0 auto;display:flex;flex-direction:column}
+      .cx-m .dc-body{flex:1 0 auto;grid-template-rows:minmax(330px,1fr)}.cx-m .dc-plot{height:auto;min-height:330px}}
+    #plDemo:has(+#plDemoSet:not(.hidden)) .vw{min-height:0}
+    .vw-g{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.1rem;align-items:stretch}.cx-m>.vw-g{flex:1 0 auto}.vw-card>.pl-box:has(>.vt){display:grid}
     .vw-card{display:flex;flex-direction:column;min-width:0}.vw-card>.pl-box{flex:1 0 auto}
+    .vw-nt{align-items:stretch}.vw-nt>.demo-note{background:var(--surface)!important;border-color:var(--line)!important;padding:.85rem 1rem;font-size:13px}
+    .cx-ctl>.pl-pager{margin:0 0 0 auto;gap:1.2rem;font-size:12.5px}
+    .vw-pg{display:flex;gap:1rem}.vw-pg .pl-a[disabled]{opacity:.35;cursor:default}
+    .vw-sk{margin-top:1.1rem}
+    .cx-ctl>.luck-line{flex:1 1 100%}.cx-ctl>p{flex:1 1 100%;margin:0!important;font-size:13.5px}
     .vw-ch{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;min-height:30px;font-size:12.5px}
     .vw-ch h4,body.pro-lap .vw-ch h4{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--txt);margin:0}
     /* v.367, every long page: the question with what the page can do at its right, its own buttons, then what shows it and its
@@ -1031,6 +1038,7 @@
     .cx-note{font-size:13px;line-height:1.5;color:var(--mut);margin:-.5rem 0 1.1rem;padding-left:.7rem;border-left:3px solid var(--line2);max-width:62em}
     .cx-two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1.1rem;align-items:stretch}
     .cx-two>.cx-facts:first-child{max-width:300px}
+    .cx-two:has(.demo-sub){align-items:start}
     .cx-box{padding:1.15rem 1.3rem 0;display:flex;flex-direction:column}
     .cx-box>.cx-plot{flex:1 0 auto}
     .cx-plot{cursor:pointer;touch-action:pan-y;outline-offset:6px;-webkit-tap-highlight-color:transparent}
@@ -1056,6 +1064,8 @@
       .vt-n th:nth-child(1){width:21%}.vt-n th:nth-child(2){width:23%}.vt-n td{height:46px}
       .vt-5 th:first-child{width:18%}.vt-9 td{height:44px}.vt-7 th:first-child{width:36%}.vt-7 td{height:46px}.vt-e th{width:auto!important}.vt-e td{height:44px}
       .cx-m>.pl-box:first-child:has(>.vt){display:grid}
+      .vt-d th:first-child{width:27%}.vt-d td{height:41px}.vt-tp th:first-child{width:40%}.vt-es th:first-child{width:13%}.vt-es th:nth-child(4){width:17%}.vt-es td{height:46px}
+      .vt-tr th:nth-child(1){width:4%}.vt-tr th:nth-child(2){width:13%}.vt-tr th:nth-child(3){width:15%}.vt-tr th:nth-child(7){width:11.5%}.vt-tr td{height:38px}.vt-tr :is(th,td){padding-left:.55rem;padding-right:.55rem}
       .bk-t.vt-b td{height:41px}.bk-t.vt :is(th,td):last-child{padding-right:.95rem}
       .bk-t.vt th.nm{width:158px}.bk-t.vt th.num{width:76px}.bk-t.vt th.rg{width:150px}.bk-t.vt th.bk-h{width:104px}.bk-t.vt :is(th,td):not(.br){padding-left:.5rem;padding-right:.5rem}
       .bk-t.vt-l td{height:38px}.vt-k.bk-t.vt th.nm{width:215px}.vt-k.bk-t.vt th.num{width:92px}.vt-s th:first-child{width:42%}
@@ -1157,8 +1167,9 @@
     /* Older blocks shown on the laptop layout (Demo, Estimator, Best settings, and the detail under other sections):
        the same ruled look as the new blocks. */
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,#sigBot){background:none!important;border:0!important;border-top:2px solid var(--ink)!important;border-radius:0!important;padding:.7rem 0 0!important;box-shadow:none!important;font-size:13px}
-    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups) h3:first-of-type,body.pro-lap #sigFall>div:first-child>.font-bold:first-child{font-family:var(--serif)!important;font-size:16px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups) h3:first-of-type:not(.cx-q),body.pro-lap #sigFall>div:first-child>.font-bold:first-child{font-family:var(--serif)!important;font-size:16px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important}
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest) .w-2.h-2.rounded-full.bg-amber-400{display:none}
+    body.pro-lap #sigDemo{border-top:0!important;padding-top:0!important}
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,.pl-old) div.text-amber-300.font-bold{display:block;font-family:var(--serif)!important;font-size:15px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;font-variant-caps:normal!important;color:var(--txt)!important;border-top:1px solid var(--line2);padding-top:.6rem;margin-top:1.4rem!important;margin-bottom:.5rem!important}
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,.pl-old) table:not(.pl-t){background:var(--surface);box-shadow:0 0 0 1px var(--line);border-radius:6px;border-collapse:collapse;font-size:13px}
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,.pl-old) table:not(.pl-t) :is(th,td){padding:.5rem .7rem!important}
@@ -1197,44 +1208,21 @@
     @media (max-width:899.98px){.cal-x{display:none}}
     /* Older blocks kept under a pro section: quiet cards */
     body.pro-lap [data-sigsec].pl-keep-old>:not(.pl-host){margin-top:1rem}
-      /* v.265: Demo account, Estimator and Best settings laid out like the mocks (laptop only). */
+    /* Demo account, Estimator and Best settings: the picked option of a row in ink */
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
-    body.pro-lap #sigDemo{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.5rem;align-items:stretch}
-    body.pro-lap #sigDemo>*{grid-column:1/-1}
-    body.pro-lap #sigDemo>#sigDemoForm{grid-column:1;order:1}body.pro-lap #sigDemo>#sigDemoRealForm{grid-column:2;order:2}
-    body.pro-lap #sigDemo>#sigDemoFeeForm{grid-column:1;order:3}body.pro-lap #sigDemo>#sigDemoWdForm{grid-column:2;order:4}
-    body.pro-lap #sigDemo>#sigDemoOut{order:5}
-    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm){display:block!important;background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:0!important;margin:0 0 .75rem!important}
-    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>*{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem .9rem;border-top:1px solid var(--line);margin:0!important}
-    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>*:first-child{border-top:0}
-    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>div>span:first-child{display:inline!important;margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important;font-variant-caps:normal;white-space:nowrap}
-    body.pro-lap #sigDemo>:is(#sigDemoForm,#sigDemoFeeForm,#sigDemoRealForm,#sigDemoWdForm)>p{font-size:12px!important;color:var(--mut)!important;padding-bottom:.5rem!important}
-    body.pro-lap #sigDemoForm>button{justify-content:center;margin:.5rem .9rem!important;width:auto;display:inline-flex!important}
-    body.pro-lap #sigDemoOut{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:1.5rem;align-items:start}
-    body.pro-lap #sigDemoOut>*{grid-column:1/-1;min-width:0}
-    body.pro-lap #sigDemoOut>#sigDemoLuckBox{order:1}body.pro-lap #sigDemoOut>#sigDemoStats{order:2}body.pro-lap #sigDemoOut>#sigDemoChart{order:3}
-    body.pro-lap #sigDemoOut>#sigDemoCmp{order:4;grid-column:1}body.pro-lap #sigDemoOut>#sigDemoKeysBox{order:4;grid-column:2}
-    body.pro-lap #sigDemoOut>#sigDemoBy{order:5}
-    body.pro-lap #sigDemoOut>#sigDemoTips{order:6;grid-column:1}body.pro-lap #sigDemoOut>.demo-notes{order:6;grid-column:2;grid-template-columns:1fr!important}
-    body.pro-lap #sigDemoOut>.demo-notes>#sigDemoRealLine{grid-column:auto!important;grid-row:auto!important}
-    body.pro-lap #sigDemoOut>#sigDemoTradesBox{order:7}body.pro-lap #sigDemoOut>#sigDemoFoot{order:8}
-    body.pro-lap #sigDemoStats{grid-template-columns:repeat(5,minmax(0,1fr))!important}
-    body.pro-lap #sigDemoKeys{grid-template-columns:repeat(4,minmax(0,1fr))!important}
-    body.pro-lap #sigDemoTips :is(.demo-tipcols,.grid){grid-template-columns:1fr!important}
-    body.pro-lap #sigDemoKeysBox>div:first-child{font-family:var(--serif)!important;font-size:15px!important;font-weight:600;color:var(--txt)!important;text-transform:none!important;letter-spacing:0!important;border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.6rem!important}
-    body.pro-lap #sigDemoCmp>div>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.2rem!important}
-    body.pro-lap #sigEstForm{background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:.6rem .9rem!important}
-    body.pro-lap #sigEstStats{grid-template-columns:repeat(8,minmax(0,1fr))!important}
-    body.pro-lap #sigDemoOut>.demo-notes::before{content:'What changed the result';display:block;font-family:var(--serif);font-size:15px;font-weight:600;color:var(--txt);border-top:2px solid var(--ink);padding-top:.6rem;margin-bottom:.1rem}
-    body.pro-lap #sigDemoOut>#sigDemoTips>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem}
-    body.pro-lap #sigDemoOut>:is(#sigDemoCmp,#sigDemoKeysBox,#sigDemoTips,.demo-notes){margin:1.5rem 0 0!important}
-    body.pro-lap #sigDemoOut>#sigDemoBy{margin-top:1.5rem!important}
-    body.pro-lap #sigDemoBy>div:first-child{border-top:2px solid var(--ink);padding-top:.6rem;align-items:center!important}
-    body.pro-lap #sigDemo #sigDemoBy>div:first-child>div.text-amber-300.font-bold{border-top:0!important;padding-top:0!important;margin:0!important}
-    body.pro-lap #sigDemo #sigDemoOut :is(#sigDemoCmp>div>div:first-child,#sigDemoKeysBox>div:first-child,#sigDemoTips>div:first-child),body.pro-lap #sigDemoOut>.demo-notes::before{display:block;border-top:2px solid var(--ink)!important;padding-top:.6rem!important;margin:0 0 .6rem!important;font-family:var(--serif)!important;font-size:15px!important;font-weight:600!important;line-height:1.5!important;color:var(--txt)!important;text-transform:none!important;letter-spacing:0!important;font-variant-caps:normal!important;min-height:2.1rem}
-    body.pro-lap #sigEstForm>div{display:flex;align-items:center;gap:1rem}
-    body.pro-lap #sigEstForm>div>span:first-child{margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--mut)!important}
-    #plEst{margin:1.25rem 0}
+    /* The Demo account's settings (v.367, a view of their own): a box per subject, a line per setting, the lines of two boxes level with each other */
+    .vw-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem;align-content:start}
+    #sigDemo .vw-forms>div{display:block!important;background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:0!important;margin:0!important}
+    #sigDemo .vw-forms>div>*{display:flex;align-items:center;justify-content:space-between;gap:.4rem 1rem;min-height:54px;padding:.5rem .9rem;border-top:1px solid var(--line);margin:0!important}
+    #sigDemo .vw-forms>div>:first-child{border-top:0}
+    #sigDemo .vw-forms>div>div>span:first-child{display:inline!important;margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important;font-variant-caps:normal;white-space:nowrap}
+    #sigDemo .vw-forms>div>p{font-size:12.5px!important;line-height:1.5;color:var(--mut)!important}
+    #plDemoNow{display:flex;min-width:0}#plDemoNow>.cx-facts{flex:1 1 auto}
+    body.pro-lap #sigEst{border-top:0!important;padding-top:0!important}
+    .vw-top .vw{min-height:0}
+    .vw-ask{display:flex;align-items:center;gap:.6rem;font-size:13px;margin:0 0 .9rem}
+    #view-signals .pl-warn{color:#a16207}html:not(.light) #view-signals .pl-warn{color:#d6d6d6}
+    .vw-card>.pl-hist{display:flex;flex-direction:column}.vw-card>.pl-hist .pl-hb{flex:1 1 auto;min-height:150px;height:auto}
     .pl-hist{padding:.9rem 1rem .4rem}
     .pl-hb{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line2)}
     .pl-hb>i{flex:1;background:var(--mut);opacity:.75;min-height:1px}.pl-hb>i.neg{background:var(--neg);opacity:.6}
@@ -1279,8 +1267,6 @@
       body.pro-lap #plHeadR .seg{overflow-x:auto;scrollbar-width:none}
       body.pro-lap #sigSecBar{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;align-items:center}
       body.pro-lap #sigSecBar .tab-grp{font-size:10px!important;padding:0 .2rem!important;margin:0 0 0 .5rem!important;min-height:0;align-self:center;border:0}
-      body.pro-lap #sigDemoStats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
-      body.pro-lap #sigEstStats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
       body.pro-lap :has(>table.pl-t){overflow-x:auto}
     }
     @media (max-width:639.98px){
@@ -1288,9 +1274,7 @@
       body.pro-lap .pl-kpi>div{padding:.65rem .75rem}
       body.pro-lap .pl-kpi b.big,body.pro-lap .pl-kpi.top b.big{font-size:24px}
       body.pro-lap .pl-kpi.top b{font-size:19px}
-      body.pro-lap :is(.pl-g2,.pl-g3,.pl-g21),body.pro-lap #sigDemo,body.pro-lap #sigDemoOut{grid-template-columns:minmax(0,1fr)!important}
-      body.pro-lap #sigDemo>*,body.pro-lap #sigDemoOut>*{grid-column:1!important}
-      body.pro-lap :is(#sigDemoStats,#sigDemoKeys,#sigEstStats){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      body.pro-lap :is(.pl-g2,.pl-g3,.pl-g21){grid-template-columns:minmax(0,1fr)!important}
       body.pro-lap .pl-t{font-size:12.5px}
       body.pro-lap .pl-t :is(td,th){padding:.5rem .55rem}
       body.pro-lap .pl-daily>div{grid-template-columns:84px 1fr 72px;gap:.5rem;padding:.5rem .7rem}
@@ -1599,8 +1583,7 @@
     html:not(.light) .pagehead h2{font-weight:700!important;letter-spacing:-.025em!important}
     html:not(.light) :is(.pl-sec,.pl-sub):not(.pl-sh){border-top-width:1px;border-top-color:var(--line2)}
     html:not(.light) :is(.pro-h,#sigOverview .ov-h){border-bottom:1px solid var(--line2)}
-    html:not(.light) body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,#sigBot,#sigDemoKeysBox>div:first-child,#sigDemoCmp>div>div:first-child,#sigDemoTips>div:first-child,#sigDemoBy>div:first-child){border-top:1px solid var(--line2)!important}
-    html:not(.light) body.pro-lap #sigDemo #sigDemoOut>.demo-notes::before{border-top:1px solid var(--line2)!important}
+    html:not(.light) body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,#sigBot){border-top:1px solid var(--line2)!important}
     /* The main number (Net result, Balance): black on a white card, with darker green / red so they read on white */
     html:not(.light) .pl-kpi>div:first-child:has(>b.big){background:#fff;color:#000;--txt:#000;--mut:#3d3d3d;--dim:#5c5c5c;--pos:#0b7a43;--neg:#c22525}
     /* Open tab in the menu, picked chips: white. The count in a picked tab was grey on white. */
@@ -14968,6 +14951,68 @@
       });
     }
 
+    /* =================== ONE VIEW AT A TIME =================== */
+    // (v.367, lakky 2026-12-22 on the new Breakdowns: "i want that same for all so i dont have to scroll
+    // much so do it for all specially for backtest report and make sure everything align with each other"). A long page has its
+    // buttons on top, in groups, and one view open: the question it answers, the answer in a line, what shows it beside its main
+    // figures (both as tall as each other), and how to read it. Only the view on screen is worked out.
+    // G: the groups' names ('': none). L: [{ k, l (button), g (its group), off (nothing in it here: dimmed) }]. fn: what a tap runs, $ = k.
+    function vwBar(G, L, cur, fn, attr) {
+      return '<div class="cx-sw">' + G.map((l, i) => {
+        const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
+        return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span onclick="vwGrp(this)">' + l + '</span>' : '>')
+          + B.map(x => plChip(x.k === cur, x.l, fn.replace('$', x.k), attr + '="' + x.k + '" aria-pressed="' + (x.k === cur) + '"' + (x.off ? ' title="Nothing to show for this view"' : '')).replace('"pl-chip', x.off ? '"pl-chip bk-one' : '"pl-chip')).join('') + '</div>';
+      }).join('') + '</div>';
+    }
+    // On a phone a group's name is a tab: only the open group's buttons are drawn there, and the name opens the group.
+    function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && window.innerWidth < 640 && !g.classList.contains('in')) b.click(); }
+    // Its main figures: [{ l, v, s (small line), t (pos / neg), id, h (v and s are html), tip }].
+    const vwFacts = (F, cls, head) => '<div class="pl-box cx-facts' + (cls ? ' ' + cls : '') + '">' + (head ? '<div class="cx-fh">' + head + '</div>' : '') + F.map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + (f.h ? f.v : esc(f.v)) + '</b>' + (f.s ? '<span class="s">' + (f.h ? f.s : esc(f.s)) + '</span>' : '') + '</div>').join('') + '</div>';
+    // One view. a: [before, the answer, after]; act: what stands at the right of the question; ctl: its own buttons; main: what
+    // shows it (html); facts beside it (wide: under it); how: plain words; more: html under it all.
+    function vwBody(o) {
+      const F = (o.facts || []).filter(Boolean);
+      return (o.main && F.length && !o.wide ? '<div class="cx-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="cx-m">' + o.main + '</div>' + vwFacts(F, '', o.fh) + '</div>' : (o.main || '') + (!F.length ? '' : o.main ? vwFacts(F, 'cx-row') : '<div class="cx-two">' + vwFacts(F) + '</div>'))
+        + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + esc(o.how) + '</p>' : '') + (o.more || '');
+    }
+    function vwSec(o) {
+      return '<section class="pl-sec cx-sec"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
+        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + (o.note ? '<p class="cx-note">' + esc(o.note) + '</p>' : '')
+        + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + (o.body ? '' : vwBody(o)) + '</section>';
+    }
+    // Boxes side by side, as tall as each other, each with its name and a link: [[name, link, html]].
+    const vwCards = C => '<div class="vw-g" style="--n:' + C.length + '">' + C.map(c => '<div class="vw-card"><div class="vw-ch"><h4>' + c[0] + '</h4>' + (c[1] || '') + '</div>' + c[2] + '</div>').join('') + '</div>';
+    // A long table, a page at a time: { rows: the ones to show, p: the page, html: the line under the table }. fn: onclick with $ = the page.
+    function vwPage(rows, per, pg, fn) {
+      const n = rows.length, last = Math.max(0, Math.ceil(n / per) - 1), p = Math.min(Math.max(0, pg || 0), last);
+      const b = (to, l, on) => '<button type="button" class="pl-a"' + (on ? ' onclick="' + fn.replace('$', to) + '"' : ' disabled') + '>' + l + '</button>';
+      return { rows: rows.slice(p * per, (p + 1) * per), p, html: n > per ? '<div class="pl-pager"><span>' + (p * per + 1) + '–' + Math.min(n, (p + 1) * per) + ' of ' + n + '</span><span class="vw-pg">' + b(0, '« First', p > 0) + b(p - 1, '‹ Prev', p > 0) + b(p + 1, 'Next ›', p < last) + b(last, 'Last »', p < last) + '</span></div>' : '' };
+    }
+    // One minus sign on a page: the older parts write "-3.06", the new ones "−3.06" (as wide as a plus, so the columns line up). Text only, no attributes.
+    const vwMinus = h => h.replace(/>[^<]+</g, t => t.replace(/(^>|[\s(\u00a0])-(?=[₹$]?\d)/g, '$1−'));
+    // A page of views: the picked one (state.ui.vw[page], else the first) drawn into host. f: { key: () => the view }; back: which.
+    // VW_DRAW[page] draws the page again after a tap on one of its buttons.
+    const VW_DRAW = {}, vwKey = (p, L) => { const k = (state.ui.vw || {})[p]; return L.some(x => x.k === k) ? k : L[0].k; };
+    function vwShow(host, p, G, L, f, body) {
+      const k = vwKey(p, L), o = { ...f[k](), body: !!body, attr: ' data-vwon="' + p + ':' + k + '"' };
+      if (body) body.innerHTML = vwMinus(vwBody(o));
+      host.innerHTML = vwMinus('<div class="cx vw">' + vwBar(G, L, k, "vwSet('" + p + "','$')", 'data-vwb') + vwSec(o) + '</div>');
+      return k;
+    }
+    function vwSet(p, k) {
+      state.ui.vw = Object.assign({}, state.ui.vw, { [p]: k }); save();
+      withOutcomeCache(() => inSigScope(VW_DRAW[p]));
+      const s = document.querySelector('[data-vwon^="' + p + ':"]'), h = s && s.closest('.vw'), b = h && h.querySelector('[data-vwb="' + k + '"]'); if (b) b.focus({ preventScroll: true });
+      vwFit(h && (h.closest('[data-sigsec]') || h));
+    }
+    // After a tap: as much of the view as fits comes on the screen, and its buttons (or lim, a bar above them) stay on it.
+    function vwFit(host, lim) {
+      const bar = lim || host && host.querySelector('.cx-sw'); if (!host || !bar || !bar.getClientRects().length) return;
+      const hd = document.querySelector('header'), top = (hd && getComputedStyle(hd).position === 'sticky' ? hd.getBoundingClientRect().bottom : 0) + 10;
+      const b = bar.getBoundingClientRect().top - top, e = host.getBoundingClientRect().bottom + 14 - window.innerHeight, by = b < 0 ? b : Math.min(b, Math.max(0, e));
+      if (Math.abs(by) > 4) window.scrollBy({ top: by, behavior: 'smooth' });
+    }
+
     /* =================== ALERT VS MY TRADE =================== */
     const VS_PAGE = 10;
     let vsVisible = VS_PAGE;
@@ -16028,7 +16073,7 @@
         + DEMO_LEVS.map(l => '<option value="' + l + '"' + (cfg.lev === l ? ' selected' : '') + '>' + (l ? l + 'x' : 'No cap') + '</option>').join('') + '</select></div>'
         + '<div>' + lab('Trades') + seg(segBtn(cfg.timing === 'real', 'As they happen', "demoSet('timing','real')", 'data-timing="real" title="Each trade is sized from the cash on hand when it fills and booked when it closes; open trades hold their margin, so one that does not fit is skipped. What a real account could do."')
           + segBtn(cfg.timing === 'seq', 'One at a time', "demoSet('timing','seq')", 'data-timing="seq" title="Each trade waits for the one before to close (the account before v.221). Overlapping trades compound on results not known yet."')) + '</div>'
-        + '<button type="button" onclick="demoReset()" class="px-2.5 py-1.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Reset</button></div>';
+        + (plOn() ? '' : '<button type="button" onclick="demoReset()" class="px-2.5 py-1.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Reset</button>') + '</div>';
       // Fees: which broker the trades are on (or none), how orders fill, and its rates.
       const bk = cfg.broker, on = cfg.feesOn;
       const fees = '<div id="sigDemoFeeForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
@@ -16064,7 +16109,8 @@
             + '</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Take money out each time the balance reaches a target, then trade on from what is left.</p>')
         + '</div>';
-      host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Demo account</h3></div>'
+      if (plOn()) host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm"><div class="vw-forms">' + form + real + fees + wdForm + '</div><div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div>';
+      else host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Demo account</h3></div>'
         + '<p class="text-slate-500 text-[11px] mb-3" title="Results follow the filters above: Exit at, Type or Level, channel, period and BTC day. With real orders on, each trade is placed as ' + esc(vn) + ' would take it: whole contracts, the coin\'s max leverage, no stop tighter than the min.">A pretend account: every graded alert in view, compounded; by default each trade is sized when it fills and booked when it closes, as a real account would. Follows the filters above; fees are your broker\'s (below).</p>'
         + form + fees + real + wdForm + '<div id="sigDemoOut"></div>';
       if (rl && bk === 'delta') demoSpecsLoad();
@@ -16247,22 +16293,25 @@
       const span = Math.round((btDate(demoLast.last.date) - btDate(demoLast.first.date)) / 864e5) + 1;
       return span <= 14 ? "day" : span <= 120 ? "week" : "month";
     }
-    function demoSetBy(k) { const d = demoRaw(); d.by = k; state.ui.sigDemo = d; demoOpen = {}; save(); demoByDraw(); }
+    // The new look pages the rows (demoByPg); demoWant: the group whose page is to open.
+    let demoByPg = 0, demoWant = null;
+    function demoByPage(p) { demoByPg = p; demoByDraw(); }
+    function demoSetBy(k) { const d = demoRaw(); d.by = k; state.ui.sigDemo = d; demoOpen = {}; demoByPg = 0; save(); demoByDraw(); }
     function demoToggle(k) { demoOpen[k] = !demoOpen[k]; demoByDraw(); }
     // Every coin's own row is folded until tapped (lakky, 2026-12-04: "i dont want specific coin results
     // instead keep it shut and if i want i just click it"); shut again on every visit.
     let demoCoinsOpen = false;
-    function demoCoinsToggle() { demoCoinsOpen = !demoCoinsOpen; demoByDraw(); }
+    function demoCoinsToggle() { demoCoinsOpen = !demoCoinsOpen; demoByPg = 0; demoByDraw(); }
     // Top coins rows under Results by coin, each by the same rank as Top 3 / Top 5.
     const DEMO_TOPS = [3, 5, 10, 15, 20, 30, 50];
-    function demoByDraw() { const el = document.getElementById('sigDemoBy'); if (el) el.innerHTML = demoByHtml(); }
+    function demoByDraw() { if (plOn()) return plDmDraw(); const el = document.getElementById('sigDemoBy'); if (el) el.innerHTML = demoByHtml(); }
     // From What to improve: that split, with the group's trades open.
     function demoJump(by, k) {
       const d = demoRaw(); d.by = by; state.ui.sigDemo = d; save();
       demoOpen = {}; demoOpen[k] = true;
       if (by === 'coin' && k.charAt(0) !== '#') demoCoinsOpen = true;
-      demoByDraw();
-      const row = [...document.querySelectorAll('#sigDemoBy tr[data-demorow]')].find(tr => tr.dataset.demorow === k);
+      if (plOn()) { demoWant = k; vwSet('demo', 'by'); } else demoByDraw();
+      const row = [...document.querySelectorAll('#sigDemo tr[data-demorow]')].find(tr => tr.dataset.demorow === k);
       if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center' });
     }
     // Stats of a set of placed trades: count, won, money, average R and hold.
@@ -16271,12 +16320,24 @@
       const hs = ts.map(t => t.x.hold).filter(h => h != null), rs = ts.map(t => t.x.r - t.x.fee);
       return { n, w, l, pnl, avg: n ? pnl / n : 0, avgR: n ? rs.reduce((a, b) => a + b, 0) / n : null, hold: hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : null, from: n ? ts[0].before : 0, to: n ? ts[n - 1].after : 0 };
     }
+    // Placed trades by day, week or month, oldest first: { k, lab, ts }.
+    function demoPeriods(T, by) {
+      const keyOf = g => by === 'day' ? g.date : by === 'week' ? btWeekOf(g.date) : String(g.date || '').slice(0, 7);
+      const label = k => {
+        if (by === 'day') { const d = btDate(k); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') : k; }
+        if (by === 'week') { const d = btDate(k.replace('week of ', '')); if (!d) return k; const e = new Date(d); e.setDate(e.getDate() + 6); return d.getMonth() === e.getMonth() ? d.getDate() + '–' + fmtDay(iso(e)) : fmtDay(iso(d)) + ' – ' + fmtDay(iso(e)); }
+        const d = btDate(k + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : k;
+      };
+      const byK = {};
+      T.forEach(t => { const k = keyOf(t.x.pr.signal); (byK[k] = byK[k] || { k, ts: [] }).ts.push(t); });
+      return Object.values(byK).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0).map(g => Object.assign(g, { lab: label(g.k) }));
+    }
     function demoByHtml() {
       if (!demoLast) return '';
-      const { T, cfg, held } = demoLast, cur = cfg.cur, by = demoBy(), m = v => money(v, cur), sm = v => signedMoney(v, cur);
+      const { T, cfg, held } = demoLast, cur = cfg.cur, by = demoBy(), m = v => money(v, cur), sm = v => signedMoney(v, cur), pl = plOn();
       const tone = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400', byLab = DEMO_BYS.find(x => x.k === by).label;
       const seg = '<div class="demo-bys flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">' + DEMO_BYS.map(x => '<button type="button" data-demoby="' + x.k + '" onclick="demoSetBy(\'' + x.k + '\')" class="px-2 py-1 rounded-md font-semibold ' + (x.k === by ? SEG_ON : SEG_OFF) + '">' + x.label + '</button>').join('') + '</div>';
-      const head = '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Results by ' + esc(byLab.toLowerCase()) + '</div>' + seg + '</div>'
+      const head = pl ? '' : '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Results by ' + esc(byLab.toLowerCase()) + '</div>' + seg + '</div>'
         + (DEMO_TIME_BYS.indexOf(by) === -1 ? '<p class="luck-legend text-[10px] text-slate-400 mb-2">' + LUCK_LEGEND + '.</p>' : '');
       // A trade on one line, for a row that is open.
       const tradeLine = t => { const g = t.x.pr.signal;
@@ -16284,7 +16345,11 @@
           + '<span><b class="text-slate-200">' + esc(btSym(g.symbol)) + '</b> <span class="' + (g.side === 'long' ? 'text-emerald-400' : 'text-rose-400') + '">' + (g.side === 'long' ? 'Long' : 'Short') + '</span> <span class="text-slate-500">' + esc(g.timeframe || '') + '</span></span>'
           + '<span class="' + tone(t.x.r - t.x.fee) + '">' + rfmt(t.x.r - t.x.fee) + (demoLab(t.x.label) ? ' <span class="text-slate-500">' + esc(demoLab(t.x.label)) + '</span>' : '') + '</span>'
           + '<span class="font-semibold ' + tone(t.pnl) + '">' + esc(sm(t.pnl)) + '</span><span class="text-slate-400">' + (t.x.hold != null ? 'held ' + esc(held(t.x.hold)) : '') + '</span></div>'; };
-      const th = (l, r, opt) => '<th class="py-1.5 pr-3' + (r ? ' text-right' : '') + (opt ? ' demo-opt' : '') + '">' + l + '</th>';
+      const th = (l, r, opt) => '<th class="py-1.5 pr-3' + (r ? ' num text-right' : '') + (opt ? ' demo-opt' : '') + '">' + l + '</th>', TB = pl ? 'demo-tbl pl-t vt vt-d' : 'demo-tbl w-full text-left text-[11px]';
+      // The rows of a table: all of them, or in the new look a page of ten (its line goes to demoLast.more; from What to improve: the page with that group).
+      const body = rs => { if (!pl) return rs.join('');
+        if (demoWant != null) { const i = rs.findIndex(r => r.indexOf('data-demorow="' + esc(demoWant) + '"') !== -1); if (i !== -1) { demoByPg = Math.floor(i / 10); demoWant = null; } }
+        const P = vwPage(rs, 10, demoByPg, 'demoByPage($)'); demoByPg = P.p; demoLast.more = P.html; return P.rows.join(''); };
       const sub = (k, ts) => demoOpen[k] ? '<tr class="demo-sub"><td colspan="7"><div class="demo-tls">' + ts.slice().reverse().map(tradeLine).join('') + '</div></td></tr>' : '';
       // A group's row (any split but day / week / month): trades, won, money, averages; tap for its trades.
       const row = (lab, st, k, extra, ts) => '<tr class="border-t border-terminal-border/60' + (k ? ' cursor-pointer hover:bg-white/5' : '') + '"' + (k ? ' data-demorow="' + esc(k) + '" onclick="demoToggle(this.dataset.demorow)"' : '') + '>'
@@ -16293,8 +16358,8 @@
         + '<td class="pr-3 text-right font-bold ' + tone(st.pnl) + '">' + esc(sm(st.pnl)) + '</td><td class="pr-3 text-right demo-opt ' + tone(st.avg) + '">' + (st.n ? esc(sm(st.avg)) : '—') + '</td>'
         + '<td class="pr-3 text-right ' + (st.avgR == null ? 'text-slate-500' : tone(st.avgR)) + '">' + (st.avgR == null ? '—' : rfmt(st.avgR)) + '</td><td class="text-right text-slate-300">' + held(st.hold) + '</td></tr>'
         + (k ? sub(k, ts || []) : '');
-      const cols = l => '<thead class="text-slate-500 text-[10px] uppercase"><tr>' + th(l) + th('Trades', 1) + th('Won', 1) + th('P&amp;L', 1) + th('Avg a trade', 1, 1) + th('Avg R', 1) + '<th class="text-right">Avg hold</th></tr></thead>';
-      const table = (id, l, body) => '<div class="overflow-x-auto"><table id="' + id + '" class="demo-tbl w-full text-left text-[11px]">' + cols(l) + '<tbody>' + body + '</tbody></table></div>';
+      const cols = l => '<thead class="text-slate-500 text-[10px] uppercase"><tr>' + th(l) + th('Trades', 1) + th('Won', 1) + th('P&amp;L', 1) + th('Avg a trade', 1, 1) + th('Avg R', 1) + '<th class="num text-right">Avg hold</th></tr></thead>';
+      const table = (id, l, trs) => '<div class="' + (pl ? 'pl-box" data-nofold' : 'overflow-x-auto"') + '><table id="' + id + '" class="' + TB + '">' + cols(l) + '<tbody>' + trs + '</tbody></table></div>';
       if (by === 'coin') {
         // Every coin, best first; and Top 3 / Top 5 coins against all (lakky: "avg top 3-5 cryptos").
         const counts = {}; T.forEach(t => { const c = coinOf(t.x.pr.signal); if (c) counts[c] = (counts[c] || 0) + 1; });
@@ -16315,60 +16380,59 @@
         const rkTxt = rank === 'alerts' ? 'most alerts' : (rank === 'vol' ? '30-day volume' : 'market cap · ' + SIG_CAP_AT) + ' · on CoinDCX';
         const cmp = Object.keys(counts).length ? '<div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Top coins vs all · by ' + rkTxt + '</div><div class="mb-3">' + table('sigDemoTop', 'Coins',
           tops + row('All', demoStat(T), '')) + '</div>' : '';
+        if (pl) demoLast.rank = rkTxt;
         // Every coin: folded until tapped.
         const gs = demoGroups(T, 'coin'), up = gs.filter(x => x.st.pnl > 0).length, dn = gs.filter(x => x.st.pnl < 0).length;
         const coinsBtn = '<button type="button" id="sigDemoCoinsBtn" onclick="demoCoinsToggle()" aria-expanded="' + demoCoinsOpen + '" class="demo-trhead"><span class="demo-chev">' + (demoCoinsOpen ? '▾' : '▸') + '</span><b class="text-slate-300 uppercase tracking-wider text-[10px]">Every coin</b>'
           + '<span class="text-slate-400 text-[11px]">' + gs.length + ' coin' + (gs.length === 1 ? '' : 's') + ' · ' + up + ' made money · ' + dn + ' lost</span><span class="text-slate-500 text-[10px] ml-auto">' + (demoCoinsOpen ? 'tap to fold' : 'tap to see each coin') + '</span></button>';
-        return head + cmp + coinsBtn + (demoCoinsOpen ? '<div class="text-[10px] text-slate-500 mb-1">Most money first · tap one for its trades</div>'
-          + table('sigDemoCoins', 'Coin', gs.map(x => row('<b class="text-slate-200">' + esc(x.k) + '</b>', x.st, x.k, '', x.ts)).join('')) : '');
+        const every = () => table('sigDemoCoins', 'Coin', body(gs.map(x => row('<b class="text-slate-200">' + esc(x.k) + '</b>', x.st, x.k, '', x.ts))));
+        // The new look shows one of the two at a time: Top coins, or Every coin once it is tapped.
+        if (pl) return demoCoinsOpen ? every() : table('sigDemoTop', 'Coins', tops + row('All', demoStat(T), ''));
+        return head + cmp + coinsBtn + (demoCoinsOpen ? '<div class="text-[10px] text-slate-500 mb-1">Most money first · tap one for its trades</div>' + every() : '');
       }
       if (DEMO_TIME_BYS.indexOf(by) === -1) {
         const gs = demoGroups(T, by);
-        return head + table('sigDemoGroups', esc(byLab), gs.map(x => row('<b class="text-slate-200">' + esc(x.k) + '</b>', x.st, x.k, '', x.ts)).join(''))
-          + '<p class="text-[10px] text-slate-500 mt-1">' + (demoOrder(by) ? 'In order of ' + esc(byLab.toLowerCase()) : 'Most money first') + '. Tap a row to see its trades.</p>';
+        return head + table('sigDemoGroups', esc(byLab), body(gs.map(x => row('<b class="text-slate-200">' + esc(x.k) + '</b>', x.st, x.k, '', x.ts))))
+          + (pl ? '' : '<p class="text-[10px] text-slate-500 mt-1">' + (demoOrder(by) ? 'In order of ' + esc(byLab.toLowerCase()) : 'Most money first') + '. Tap a row to see its trades.</p>');
       }
       // Day, week or month, newest first.
-      const keyOf = g => by === 'day' ? g.date : by === 'week' ? btWeekOf(g.date) : String(g.date || '').slice(0, 7);
-      const label = k => {
-        if (by === 'day') { const d = btDate(k); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') : k; }
-        if (by === 'week') { const d = btDate(k.replace('week of ', '')); if (!d) return k; const e = new Date(d); e.setDate(e.getDate() + 6); return d.getMonth() === e.getMonth() ? d.getDate() + '–' + fmtDay(iso(e)) : fmtDay(iso(d)) + ' – ' + fmtDay(iso(e)); }
-        const d = btDate(k + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : k;
-      };
-      const byK = {};
-      T.forEach(t => { const k = keyOf(t.x.pr.signal); (byK[k] = byK[k] || { k, ts: [] }).ts.push(t); });
-      const groups = Object.values(byK).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
+      const groups = demoPeriods(T, by);
       const best = groups.reduce((b, g) => { const p = g.ts.reduce((a, t) => a + t.pnl, 0); return !b || p > b.p + 0.005 ? { k: g.k, p } : b; }, null);
       // The worst week / month: the one the Worst week / month cards name (lowest to the cent; a tie goes to the newer).
       const worst = by === 'day' ? null : groups.reduce((b, g) => { const p = g.ts.reduce((a, t) => a + t.pnl, 0); return !b || Math.round(p * 100) <= Math.round(b.p * 100) ? { k: g.k, p } : b; }, null);
-      return head + '<div class="overflow-x-auto"><table id="sigDemoPeriods" class="demo-tbl w-full text-left text-[11px]"><thead class="text-slate-500 text-[10px] uppercase"><tr>' + th(byLab) + th('Trades', 1) + th('W / L', 1) + th('P&amp;L', 1) + th('Return', 1, 1) + th('Avg hold', 1) + '<th class="text-right demo-opt">Balance</th></tr></thead><tbody>'
-        + groups.slice().reverse().map(g => { const st = demoStat(g.ts), k = g.k;
-          return '<tr class="border-t border-terminal-border/60 cursor-pointer hover:bg-white/5" data-demorow="' + esc(k) + '" onclick="demoToggle(this.dataset.demorow)"><td class="py-1.5 pr-3 whitespace-nowrap text-slate-200"><span class="demo-chev">' + (demoOpen[k] ? '▾' : '▸') + '</span>' + esc(label(k)) + (best && best.k === k && groups.length > 1 && best.p > 0 ? ' <span class="text-emerald-400 text-[10px]">best</span>' : '') + (worst && worst.k === k && groups.length > 1 && worst.p < 0 ? ' <span class="text-rose-400 text-[10px]" data-worstrow="1">worst</span>' : '') + '</td>'
+      return head + '<div class="' + (pl ? 'pl-box" data-nofold' : 'overflow-x-auto"') + '><table id="sigDemoPeriods" class="' + TB + '"><thead class="text-slate-500 text-[10px] uppercase"><tr>' + th(byLab) + th('Trades', 1) + th('W / L', 1) + th('P&amp;L', 1) + th('Return', 1, 1) + th('Avg hold', 1) + '<th class="num text-right demo-opt">Balance</th></tr></thead><tbody>'
+        + body(groups.slice().reverse().map(g => { const st = demoStat(g.ts), k = g.k;
+          return '<tr class="border-t border-terminal-border/60 cursor-pointer hover:bg-white/5" data-demorow="' + esc(k) + '" onclick="demoToggle(this.dataset.demorow)"><td class="py-1.5 pr-3 whitespace-nowrap text-slate-200"><span class="demo-chev">' + (demoOpen[k] ? '▾' : '▸') + '</span>' + esc(g.lab) + (best && best.k === k && groups.length > 1 && best.p > 0 ? ' <span class="text-emerald-400 text-[10px]">best</span>' : '') + (worst && worst.k === k && groups.length > 1 && worst.p < 0 ? ' <span class="text-rose-400 text-[10px]" data-worstrow="1">worst</span>' : '') + '</td>'
             + '<td class="pr-3 text-right">' + st.n + '</td><td class="pr-3 text-right text-slate-400">' + st.w + ' / ' + st.l + '</td>'
             + '<td class="pr-3 text-right font-bold ' + tone(st.pnl) + '">' + esc(sm(st.pnl)) + '</td><td class="pr-3 text-right demo-opt ' + tone(st.pnl) + '">' + (st.from > 0 ? pfmt(st.pnl / st.from * 100) : '—') + '</td>'
             + '<td class="pr-3 text-right text-slate-300">' + held(st.hold) + '</td><td class="text-right text-slate-200 demo-opt">' + esc(m(st.to)) + '</td></tr>'
-            + sub(k, g.ts); }).join('')
-        + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Tap a ' + by + ' to see its trades.</p>';
+            + sub(k, g.ts); }))
+        + '</tbody></table></div>' + (pl ? '' : '<p class="text-[10px] text-slate-500 mt-1">Tap a ' + by + ' to see its trades.</p>');
     }
     function demoOrder(by) { return by === "stop" || by === "hold" || by === "dow"; }
     // Worst week / month of the Demo account in money (lakky, 2026-12-05): the same weeks and months as Results by
     // week / month (by the day each alert fired), % of the balance before its first trade, as that table's Return.
     // A tap shows only that week / month on the whole tab (the account then starts from the starting balance there).
-    function demoWorstCard(u, T, cfg) {
+    function demoWorstOf(u, T, cfg) {
       const U = WORST_UNITS[u], ws = worstSpan(T.map(t => ({ date: t.x.pr.signal.date, v: t.pnl, t })), u, sigPeriodRange()), sm = v => signedMoney(v, cfg.cur);
-      const box = (val, sub, sub2, tone, tip, go) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col' + (go ? ' cursor-pointer hover:border-amber-500' : '') + '" data-demo="worst' + u + '"'
-        + (go ? ' role="button" tabindex="0" data-wu="' + u + '" data-wf="' + go.from + '" data-wt="' + go.to + '" data-wx="' + esc(go.txt) + '" onclick="sigShowWorst(this.dataset.wu, this.dataset.wf, this.dataset.wt, this.dataset.wx)" onkeydown="if (event.key === \'Enter\' || event.key === \' \') { event.preventDefault(); this.click(); }"' : '')
-        + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Worst ' + U.word + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (tone || 'text-slate-100') + '">' + val + '</div>'
-        + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + (sub2 ? '<div class="text-[10px] text-slate-500 worst-sub2">' + sub2 + '</div>' : '') + '</div></div>';
-      if (!ws) return box('—', '', '', '', '', null);
+      if (!ws) return { val: '—' };
       const w = ws.worst, txt = worstSpanTxt(ws), before = w.items[0].t.before, pc = before > 0 ? w.v / before * 100 : null, won = w.items.filter(x => x.v > 0).length, go = ws.n >= 2 ? { from: w.from, to: w.to, txt } : null;
       const tip = 'The worst calendar ' + U.word + ' of this account (' + (u === 'w' ? 'Monday to Sunday' : '1st to last day') + ', by the day each alert fired): ' + w.n + ' trade' + (w.n === 1 ? '' : 's') + ', ' + won + 'W / ' + (w.n - won) + 'L, ' + sm(w.v)
         + (pc != null ? ', ' + pfmt(pc) + ' of the ' + money(before, cfg.cur) + ' balance before its first trade' : '') + '. ' + ws.lost + ' of the ' + ws.n + ' ' + U.words + ' with trades lost; an average ' + U.word + ' made ' + sm(ws.avg) + '.'
         + (w.cut ? ' Cut to the period in view.' : '') + (go ? ' Tap to see only that ' + U.word + ' (the account then starts it from ' + money(cfg.start, cfg.cur) + ').' : '');
-      return box(esc(sm(w.v)), txt + (pc != null ? ' · ' + pfmt(pc) : ''), worstSub2(ws), w.v < 0 ? 'text-rose-400' : 'text-emerald-400', tip, go);
+      return { val: esc(sm(w.v)), sub: txt + (pc != null ? ' · ' + pfmt(pc) : ''), sub2: worstSub2(ws), tone: w.v < 0 ? 'text-rose-400' : 'text-emerald-400', tip, go, lost: ws.lost, n: ws.n };
+    }
+    function demoWorstCard(u, T, cfg) {
+      const { val, sub, sub2, tone, tip, go } = demoWorstOf(u, T, cfg), U = WORST_UNITS[u];
+      return '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col' + (go ? ' cursor-pointer hover:border-amber-500' : '') + '" data-demo="worst' + u + '"'
+        + (go ? ' role="button" tabindex="0" data-wu="' + u + '" data-wf="' + go.from + '" data-wt="' + go.to + '" data-wx="' + esc(go.txt) + '" onclick="sigShowWorst(this.dataset.wu, this.dataset.wf, this.dataset.wt, this.dataset.wx)" onkeydown="if (event.key === \'Enter\' || event.key === \' \') { event.preventDefault(); this.click(); }"' : '')
+        + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Worst ' + U.word + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (tone || 'text-slate-100') + '">' + val + '</div>'
+        + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + (sub2 ? '<div class="text-[10px] text-slate-500 worst-sub2">' + sub2 + '</div>' : '') + '</div></div>';
     }
     // ---- What to improve: the groups that cost the most and made the most, and what was skipped ----
     const DEMO_TIP_BYS = ["coin", "setup", "tf", "side", "stop", "dow", "hold"];
-    function demoTipsHtml() {
+    // pl (the new look): takes the groups and what was skipped instead of their cards.
+    function demoTipsHtml(pl) {
       if (!demoLast) return '';
       const { T, cfg, run, one1 } = demoLast, n = T.length, sm = v => signedMoney(v, cfg.cur);
       const lab = by => DEMO_BYS.find(x => x.k === by).label;
@@ -16380,6 +16444,7 @@
         DEMO_TIP_BYS.forEach(by => demoGroups(T, by).forEach(g => { const sig = g.ts.map(t => t.i).join(','); if (g.st.n >= minN && g.st.n < n && !/^(No |Not )/.test(g.k) && !seen[sig]) { seen[sig] = 1; all.push(Object.assign({ by }, g)); } }));
         const bad = all.filter(g => g.st.pnl < -0.005).sort((a, b) => a.st.pnl - b.st.pnl).slice(0, 4);
         const good = all.filter(g => g.st.pnl > 0.005).sort((a, b) => b.st.pnl - a.st.pnl).slice(0, 4);
+        if (pl) Object.assign(pl, { bad, good, minN, name: g => lab(g.by) + ' ' + g.k });
         const line = g => '<button type="button" class="demo-tip" data-tipby="' + g.by + '" data-tipk="' + esc(g.k) + '" onclick="demoJump(this.dataset.tipby, this.dataset.tipk)">'
           + '<span class="demo-tipname"><span class="text-slate-500">' + esc(lab(g.by)) + '</span> <b class="text-slate-100">' + esc(g.k) + '</b></span>'
           + '<b class="' + (g.st.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + esc(sm(g.st.pnl)) + '</b>'
@@ -16391,9 +16456,10 @@
       // Skipped alerts (real orders): what they would have made, by reason.
       const sk = run.skips;
       if (sk.length) {
-        const why = { venue: 'not on ' + demoBroker(cfg.broker).label, lot: cfg.lot1 === 'always' ? 'over the leverage at 1 ' + one1 : 'smaller than 1 ' + one1, big: '1 ' + one1 + ' risks too much', tight: 'stop under ' + cfg.minStop + '%', ticks: 'stop within ' + DEMO_MIN_TICKS + ' ticks' };
+        const why = { venue: 'not on ' + demoBroker(cfg.broker).label, margin: 'no free margin', lot: cfg.lot1 === 'always' ? 'over the leverage at 1 ' + one1 : 'smaller than 1 ' + one1, big: '1 ' + one1 + ' risks too much', tight: 'stop under ' + cfg.minStop + '%', ticks: 'stop within ' + DEMO_MIN_TICKS + ' ticks' };
         const by = {}; sk.forEach(k => { (by[k.why] = by[k.why] || []).push(k.x.r - k.x.fee); });
         const tot = sk.reduce((a, k) => a + k.x.r - k.x.fee, 0), won = sk.filter(k => k.x.r - k.x.fee > 0).length;
+        if (pl) pl.skip = { n: sk.length, tot, won, by: Object.keys(by).map(k => ({ k, why: why[k] || k, n: by[k].length, r: by[k].reduce((a, b) => a + b, 0), won: by[k].filter(v => v > 0).length })) };
         body += '<div id="sigDemoSkips" class="demo-skips"><b class="text-amber-300">Skipped ' + sk.length + '</b> <span class="text-slate-400">would have made</span> <b class="' + (tot >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + rfmt(tot) + '</b> <span class="text-slate-400">(' + won + ' of ' + sk.length + ' won)</span>'
           + Object.keys(by).map(k => '<span class="demo-chip">' + by[k].length + ' ' + esc(why[k] || k) + ' · ' + rfmt(by[k].reduce((a, b) => a + b, 0)) + '</span>').join('') + '</div>';
       }
@@ -16423,10 +16489,11 @@
         + '</div>';
     }
     // ---- Trades: every placed and skipped alert, folded until opened, with Won / Lost / Skipped filters ----
-    let demoTrOpen = false, demoTrF = 'all';
-    function demoTrDraw() { const el = document.getElementById('sigDemoTradesBox'); if (el) el.innerHTML = demoTradesHtml(); }
+    let demoTrOpen = false, demoTrF = 'all', demoTrPg = 0;
+    function demoTrPage(p) { demoTrPg = p; demoTrDraw(); }
+    function demoTrDraw() { if (plOn()) return plDmDraw(); const el = document.getElementById('sigDemoTradesBox'); if (el) el.innerHTML = demoTradesHtml(); }
     function demoTrToggle() { demoTrOpen = !demoTrOpen; demoAll = false; demoTrDraw(); }
-    function demoTrFilter(k) { demoTrF = k; demoAll = false; demoTrDraw(); }
+    function demoTrFilter(k) { demoTrF = k; demoAll = false; demoTrPg = 0; demoTrDraw(); }
     function demoTradesHtml() {
       if (!demoLast) return '';
       const { T, cfg, run, one1 } = demoLast, cur = cfg.cur, m = v => money(v, cur), sm = v => signedMoney(v, cur), bkl = demoBroker(cfg.broker).label;
@@ -16446,17 +16513,17 @@
       };
       const all = T.concat(run.skips).sort((a, b) => b.i - a.i), sk = run.skips.length, won = T.filter(t => t.pnl > 0).length, lost = T.filter(t => t.pnl < 0).length;
       const F = demoTrF === 'skip' && !sk ? 'all' : demoTrF, keep = { all: () => true, won: t => !t.why && t.pnl > 0, lost: t => !t.why && t.pnl < 0, skip: t => !!t.why }[F] || (() => true);
-      const LIMIT = 30, rowsT = all.filter(keep), shown = demoAll ? rowsT : rowsT.slice(0, LIMIT);
+      const pl = plOn(), LIMIT = 30, rowsT = all.filter(keep), P = pl ? vwPage(rowsT, 12, demoTrPg, 'demoTrPage($)') : null, shown = pl ? P.rows : demoAll ? rowsT : rowsT.slice(0, LIMIT);
+      const day = g => esc(pl ? fmtDayYr(g.date) + ' ' + (g.time || '') : g.date + ' ' + (g.time || ''));
       // Folded until opened (lakky: "i dont need to see all trades all time").
       const chip = (k, l, c) => '<button type="button" data-demotf="' + k + '" onclick="demoTrFilter(\'' + k + '\')" class="px-2 py-1 rounded-md font-semibold ' + (F === k ? SEG_ON : SEG_OFF) + '">' + l + ' <span class="text-slate-500">' + c + '</span></button>';
       const headBtn = '<button type="button" id="sigDemoTradesBtn" onclick="demoTrToggle()" aria-expanded="' + demoTrOpen + '" class="demo-trhead"><span class="demo-chev">' + (demoTrOpen ? '▾' : '▸') + '</span><b class="text-amber-300 uppercase tracking-wider text-[10px]">Trades</b>'
         + '<span class="text-slate-400 text-[11px]">' + T.length + ' placed' + (sk ? ' · ' + sk + ' skipped' : '') + ' · ' + won + ' won · ' + lost + ' lost</span><span class="text-slate-500 text-[10px] ml-auto">' + (demoTrOpen ? 'tap to fold' : 'tap to see every trade') + '</span></button>';
-      if (!demoTrOpen) return headBtn;
+      if (!demoTrOpen && !pl) return headBtn;
       const head = (when, alert) => '<td class="py-1.5 pr-3 text-slate-500">' + when + '</td>' + alert;
-      return headBtn + '<div class="demo-trbody"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><span class="text-[10px] text-slate-500">Newest first' + (F !== 'all' ? ' · ' + rowsT.length + ' of ' + all.length : '') + '</span><div id="sigDemoTrF" class="flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">'
-        + chip('all', 'All', all.length) + chip('won', 'Won', won) + chip('lost', 'Lost', lost) + (sk ? chip('skip', 'Skipped', sk) : '') + '</div></div><div class="overflow-x-auto"><table id="sigDemoTrades" class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1.5 pr-3">#</th><th class="pr-3">When</th><th class="pr-3">Alert</th><th class="pr-3 text-right">Stop</th><th class="pr-3 text-right">Result</th><th class="pr-3 text-right">Risk</th><th class="pr-3 text-right">Position</th><th class="pr-3 text-right">Size</th><th class="pr-3 text-right">Fee</th><th class="pr-3 text-right">P&amp;L</th><th class="text-right">Balance</th></tr></thead><tbody>'
+      const table = '<div class="' + (pl ? 'pl-box" data-nofold' : 'overflow-x-auto"') + '><table id="sigDemoTrades" class="' + (pl ? 'pl-t vt vt-tr' : 'w-full text-left') + '"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1.5 pr-3">#</th><th class="pr-3">When</th><th class="pr-3">Alert</th><th class="num pr-3 text-right">Stop</th><th class="num pr-3 text-right">Result</th><th class="num pr-3 text-right">Risk</th><th class="num pr-3 text-right">Position</th><th class="num pr-3 text-right">Size</th><th class="num pr-3 text-right">Fee</th><th class="num pr-3 text-right">P&amp;L</th><th class="num text-right">Balance</th></tr></thead><tbody>'
         + shown.map(t => { const g = t.x.pr.signal;
-          const lead = head(t.i + 1, '<td class="pr-3 whitespace-nowrap text-slate-400">' + esc(g.date + ' ' + (g.time || '')) + '</td>'
+          const lead = head(t.i + 1, '<td class="pr-3 whitespace-nowrap text-slate-400">' + day(g) + '</td>'
             + '<td class="pr-3 whitespace-nowrap text-slate-200">' + esc(g.symbol) + ' <span class="' + (g.side === 'long' ? 'text-emerald-400' : 'text-rose-400') + '">' + (g.side === 'long' ? 'Long' : 'Short') + '</span> <span class="text-slate-500">' + esc(g.timeframe || chanLabel(chanKey(g))) + '</span></td>'
             + '<td class="pr-3 text-right text-slate-400">' + (t.x.slp != null ? t.x.slp.toFixed(2) + '%' : '—') + '</td>');
           if (t.why) return '<tr class="border-t border-terminal-border/60 text-slate-500" data-skip="' + t.why + '">' + lead
@@ -16469,7 +16536,10 @@
             + '<td class="pr-3 text-right text-slate-400">' + (t.fee ? '-' + m(t.fee) : '—') + '</td>'
             + '<td class="pr-3 text-right font-bold ' + tone(t.pnl) + '">' + sm(t.pnl) + '</td><td class="text-right text-slate-200 whitespace-nowrap">' + m(t.bal)
             + (t.wd > 0 ? '<div class="text-[10px] text-amber-300" data-wdout="1">-' + m(t.wd) + ' out → ' + m(t.after) + '</div>' : '') + '</td></tr>'; }).join('')
-        + '</tbody></table></div>'
+        + '</tbody></table></div>';
+      if (pl) return { F, table, more: P.html, all, rowsT, chips: [['all', 'All', all.length], ['won', 'Won', won], ['lost', 'Lost', lost]].concat(sk ? [['skip', 'Skipped', sk]] : []) };
+      return headBtn + '<div class="demo-trbody"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><span class="text-[10px] text-slate-500">Newest first' + (F !== 'all' ? ' · ' + rowsT.length + ' of ' + all.length : '') + '</span><div id="sigDemoTrF" class="flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">'
+        + chip('all', 'All', all.length) + chip('won', 'Won', won) + chip('lost', 'Lost', lost) + (sk ? chip('skip', 'Skipped', sk) : '') + '</div></div>' + table
         + (rowsT.length ? '' : '<p class="text-[11px] text-slate-500 py-2">None in this view.</p>')
         + (rowsT.length > LIMIT ? '<div class="text-center mt-2"><button type="button" onclick="demoShowAll()" class="px-3 py-1 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">' + (demoAll ? 'Show the newest ' + LIMIT : 'Show all ' + rowsT.length) + '</button></div>' : '') + '</div>';
     }
@@ -16483,7 +16553,7 @@
       const T = DEMO_NOTE_TONES[tone] || DEMO_NOTE_TONES.ok, pts = (how || []).filter(Boolean);
       return '<div id="' + id + '" class="demo-note rounded-lg border ' + T[0] + '"><div class="dn-head"><b class="' + T[1] + '">' + title + '</b>' + (head ? '<span class="dn-key">' + head + '</span>' : '') + '</div>'
         + body
-        + (pts.length ? '<details class="dn-how" data-how="' + key + '"' + (demoHow[key] ? ' open' : '') + ' ontoggle="demoHow[\'' + key + '\'] = this.open"><summary onclick="demoHow[\'' + key + '\'] = !this.parentElement.open">Details</summary><ul class="dn-howtxt">' + pts.map(x => '<li>' + x + '</li>').join('') + '</ul>' + (extra || '') + '</details>' : '')
+        + (pts.length ? '<details class="dn-how" data-how="' + key + '"' + ((key in demoHow ? demoHow[key] : plOn()) ? ' open' : '') + ' ontoggle="demoHow[\'' + key + '\'] = this.open"><summary onclick="demoHow[\'' + key + '\'] = !this.parentElement.open">Details</summary><ul class="dn-howtxt">' + pts.map(x => '<li>' + x + '</li>').join('') + '</ul>' + (extra || '') + '</details>' : '')
         + '</div>';
     }
     // label and sub are HTML (escaped by the caller); attrs goes on the row as is.
@@ -16491,10 +16561,12 @@
       return '<div class="dn-row"' + (attrs || '') + '><span class="dn-l">' + label + (sub ? ' <span class="dn-sub">' + sub + '</span>' : '') + '</span>' + (value ? '<span class="dn-v ' + (cls || '') + '">' + value + '</span>' : '') + '</div>';
     }
     function demoDrawOut() {
-      const out = document.getElementById('sigDemoOut');
+      const pl = plOn(), out = document.getElementById(pl ? 'plDemo' : 'sigDemoOut');
       if (!out) return;
       const cfg = demoCfg(), cur = cfg.cur, m = v => money(v, cur), sm = v => signedMoney(v, cur);
       const tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      const bad = cfg.err || cfg.wdErr || (demoRows.length ? '' : 'No alerts with a result in this view yet. Widen the period or pick another channel.');
+      if (pl && bad) { demoLast = null; plDmDraw(bad); return; }
       if (cfg.err || cfg.wdErr) { out.innerHTML = '<p class="text-rose-400">' + esc(cfg.err || cfg.wdErr) + '</p>'; return; }
       if (!demoRows.length) { out.innerHTML = '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
       const rows = demoPlay(cfg, cfg.feesOn), run = demoRun(rows, cfg), T = run.trades, n = T.length;
@@ -16511,102 +16583,109 @@
       const bkl = demoBroker(cfg.broker).label, ord = demoOrders(cfg.orders), rate = { mk: cfg.mk, tk: cfg.tk }, nm = { mk: 'maker', tk: 'taker' };
       const legs = ord.legs.map((l, j) => rate[l] + '% ' + nm[l] + (j ? ' out' : ' in')).join(' + ') + ' + ' + DEMO_GST + '% GST';
       const nNse = T.filter(t => t.x.nse).length, noStop = T.filter(t => !(t.x.slp > 0)).length;
-      const alt = cfg.feePct != null ? demoRun(demoPlay(cfg, !cfg.feesOn), cfg) : null;
-      // With withdrawals, a result is the balance plus what was taken out (total).
-      const altTxt = r => '<span class="' + tone(r.ret) + '">' + m(r.total) + ' (' + (pfmt(r.ret) || '0.00%') + ')</span>';
-      const cnt = v => Number(v).toLocaleString('en-US');
-      const btn = (on, label, c) => ' <button type="button" onclick="' + on + '" class="underline ' + c + '">' + label + '</button>';
-      // Real orders: placed of all, the steps from any size to this result ("What changed the result", lakky 2026-11-13:
-      // Signals +14.51R, the Demo -36% with real CoinDCX orders), what was skipped and why. The rules are under Details.
-      const W = run.why, sk = run.skips.length, dcx = cfg.broker === 'coindcx', one1 = dcx ? 'min order' : 'contract';
-      const other = demoRun(rows, Object.assign({}, cfg, { real: !cfg.real }));
-      const capTxt = cfg.lot1Cap ? cfg.lot1Cap + '×' : '';
-      const skipBits = [W.lot ? cnt(W.lot) + (cfg.lot1 === 'always' ? ' over the leverage at 1 ' + one1 : ' smaller than 1 ' + one1) : '', W.big ? cnt(W.big) + ' where 1 ' + one1 + ' risks over ' + capTxt + ' the plan' : '', W.tight ? cnt(W.tight) + ' stop under ' + cfg.minStop + '%' : '', W.ticks ? cnt(W.ticks) + ' stop within ' + DEMO_MIN_TICKS + ' ticks' : '', W.venue ? cnt(W.venue) + ' not on ' + bkl : '', W.margin ? cnt(W.margin) + ' no free margin' : ''].filter(Boolean);
-      const specTxt = dcx ? 'Min orders and leverage as CoinDCX listed them on ' + DEMO_SPECS_AT + '.' : demoLive ? 'Contract sizes and leverage read live from Delta.' : 'Contract sizes and leverage as Delta listed them on ' + DEMO_SPECS_AT + (demoLiveBusy ? ' (reading Delta now…)' : '') + '.';
-      let realLine;
-      if (cfg.real) {
-        // Each step adds one rule to the ones before, ending at this result; fees are in every step, as in Signals.
-        let why = demoRow('Any size, every alert', altTxt(other));
-        if (cfg.lot1 !== 'always') {
-          const step = parts => demoRun(rows, Object.assign({}, cfg, { parts }));
-          const r1 = step({ stop: false, lev: false, lots: false }), r2 = step({ lev: false, lots: false }), r3 = step({ lots: false });
-          const nStop = (W.tight || 0) + (W.ticks || 0), nLot = (W.lot || 0) + (W.big || 0);
-          const lotBits = [nLot ? cnt(nLot) + ' skipped' : '', run.ones ? cnt(run.ones) + ' at 1 ' + one1 : '', run.rounded ? cnt(run.rounded) + ' rounded down' : ''].filter(Boolean).join(', ');
-          const steps = [
-            ['venue', 'Not on ' + bkl, W.venue ? cnt(W.venue) + ' skipped' : '', other, r1],
-            ['stop', 'Stop too tight', nStop ? cnt(nStop) + ' skipped' : '', r1, r2],
-            ['lev', 'Coin\'s max leverage', run.capCoin ? cnt(run.capCoin) + ' sized down' : '', r2, r3],
-            ['lots', 'Whole ' + one1 + 's', lotBits, r3, run]
-          ].filter(x => x[2] || Math.abs(x[4].total - x[3].total) > cfg.start * 1e-6);
-          const chg = d => '<b class="' + tone(d) + '">' + sm(d) + ' (' + (pfmt(d / cfg.start * 100) || '0.00%') + ')</b>';
-          why = '<div id="sigDemoWhy" class="dn-why">' + why
-            + steps.map(x => demoRow('+ ' + esc(x[1]), chg(x[4].total - x[3].total), '', x[2] ? '(' + esc(x[2]) + ')' : '', ' data-why="' + x[0] + '"')).join('')
-            + demoRow('= Real orders', altTxt(run), 'dn-sum')
-            + (W.venue && sigCoinMode() !== (dcx ? 'dcx' : 'delta') ? '<div class="dn-line">' + btn('setSigCoins(\'' + (dcx ? 'dcx' : 'delta') + '\')', 'Show only ' + esc(bkl) + ' coins on the tab', 'text-sky-300') + ' so Signals counts the same alerts.</div>' : '')
-            + '</div>';
+      const sk = run.skips.length, dcx = cfg.broker === 'coindcx', one1 = dcx ? 'min order' : 'contract';
+      // What changed the result: worked out when it is drawn (each step plays the account again).
+      const lines = () => {
+        const alt = cfg.feePct != null ? demoRun(demoPlay(cfg, !cfg.feesOn), cfg) : null;
+        // With withdrawals, a result is the balance plus what was taken out (total).
+        const altTxt = r => '<span class="' + tone(r.ret) + '">' + m(r.total) + ' (' + (pfmt(r.ret) || '0.00%') + ')</span>';
+        const cnt = v => Number(v).toLocaleString('en-US');
+        const btn = (on, label, c) => ' <button type="button" onclick="' + on + '" class="underline ' + c + '">' + label + '</button>';
+        // Real orders: placed of all, the steps from any size to this result ("What changed the result", lakky 2026-11-13:
+        // Signals +14.51R, the Demo -36% with real CoinDCX orders), what was skipped and why. The rules are under Details.
+        const W = run.why;
+        const other = demoRun(rows, Object.assign({}, cfg, { real: !cfg.real }));
+        const capTxt = cfg.lot1Cap ? cfg.lot1Cap + '×' : '';
+        const skipBits = [W.lot ? cnt(W.lot) + (cfg.lot1 === 'always' ? ' over the leverage at 1 ' + one1 : ' smaller than 1 ' + one1) : '', W.big ? cnt(W.big) + ' where 1 ' + one1 + ' risks over ' + capTxt + ' the plan' : '', W.tight ? cnt(W.tight) + ' stop under ' + cfg.minStop + '%' : '', W.ticks ? cnt(W.ticks) + ' stop within ' + DEMO_MIN_TICKS + ' ticks' : '', W.venue ? cnt(W.venue) + ' not on ' + bkl : '', W.margin ? cnt(W.margin) + ' no free margin' : ''].filter(Boolean);
+        const specTxt = dcx ? 'Min orders and leverage as CoinDCX listed them on ' + DEMO_SPECS_AT + '.' : demoLive ? 'Contract sizes and leverage read live from Delta.' : 'Contract sizes and leverage as Delta listed them on ' + DEMO_SPECS_AT + (demoLiveBusy ? ' (reading Delta now…)' : '') + '.';
+        let realLine;
+        if (cfg.real) {
+          // Each step adds one rule to the ones before, ending at this result; fees are in every step, as in Signals.
+          let why = demoRow('Any size, every alert', altTxt(other));
+          if (cfg.lot1 !== 'always') {
+            const step = parts => demoRun(rows, Object.assign({}, cfg, { parts }));
+            const r1 = step({ stop: false, lev: false, lots: false }), r2 = step({ lev: false, lots: false }), r3 = step({ lots: false });
+            const nStop = (W.tight || 0) + (W.ticks || 0), nLot = (W.lot || 0) + (W.big || 0);
+            const lotBits = [nLot ? cnt(nLot) + ' skipped' : '', run.ones ? cnt(run.ones) + ' at 1 ' + one1 : '', run.rounded ? cnt(run.rounded) + ' rounded down' : ''].filter(Boolean).join(', ');
+            const steps = [
+              ['venue', 'Not on ' + bkl, W.venue ? cnt(W.venue) + ' skipped' : '', other, r1],
+              ['stop', 'Stop too tight', nStop ? cnt(nStop) + ' skipped' : '', r1, r2],
+              ['lev', 'Coin\'s max leverage', run.capCoin ? cnt(run.capCoin) + ' sized down' : '', r2, r3],
+              ['lots', 'Whole ' + one1 + 's', lotBits, r3, run]
+            ].filter(x => x[2] || Math.abs(x[4].total - x[3].total) > cfg.start * 1e-6);
+            const chg = d => '<b class="' + tone(d) + '">' + sm(d) + ' (' + (pfmt(d / cfg.start * 100) || '0.00%') + ')</b>';
+            why = '<div id="sigDemoWhy" class="dn-why">' + why
+              + steps.map(x => demoRow('+ ' + esc(x[1]), chg(x[4].total - x[3].total), '', x[2] ? '(' + esc(x[2]) + ')' : '', ' data-why="' + x[0] + '"')).join('')
+              + demoRow('= Real orders', altTxt(run), 'dn-sum')
+              + (W.venue && sigCoinMode() !== (dcx ? 'dcx' : 'delta') ? '<div class="dn-line">' + btn('setSigCoins(\'' + (dcx ? 'dcx' : 'delta') + '\')', 'Show only ' + esc(bkl) + ' coins on the tab', 'text-sky-300') + ' so Signals counts the same alerts.</div>' : '')
+              + '</div>';
+          }
+          const risky = cfg.lot1 === 'always'
+            ? demoRow('<span class="text-amber-300">Test: every trade is 1 ' + one1 + '</span>', run.ones ? 'up to ' + run.oneMax.toFixed(1) + '% of balance' : '', 'text-rose-400', '(whatever it risks)')
+            : cfg.lot1 === 'one' && run.ones ? demoRow(cnt(run.ones) + ' taken at 1 ' + one1, 'up to ' + run.oneMax.toFixed(1) + '% of balance', 'text-rose-400', '(more than planned' + (capTxt ? ', never over ' + capTxt + ' the plan' : '') + ')') : '';
+          const how = ['Whole ' + one1 + 's, rounded down', 'Each coin\'s max leverage' + (cfg.lev ? ' and your ' + cfg.lev + 'x' : '') + (run.capCoin ? ' (' + cnt(run.capCoin) + ' sized down to the coin\'s max leverage)' : ''),
+            'Stops under ' + cfg.minStop + '% or ' + DEMO_MIN_TICKS + ' ticks skipped',
+            cfg.lot1 === 'always' ? 'Every trade is 1 ' + one1 + ', whatever it risks (risk per trade not used)'
+              : cfg.lot1 === 'one' ? 'Too small for 1 ' + one1 + ': taken at 1 ' + one1 + (capTxt ? ' if it risks up to ' + capTxt + ' the plan' : ', whatever it risks')
+              : 'Each trade is as many ' + one1 + 's as the risk allows, never more risk than planned',
+            cfg.lot1 !== 'always' ? 'Each step above adds one rule to the ones before; fees are in every step, as in Signals' : '',
+            specTxt.replace(/\.$/, ''), nNse || rows.some(x => x.nse) ? 'NSE: 1 share, ' + DEMO_NSE_LEV + 'x' : ''];
+          realLine = demoNote('sigDemoRealLine', 'real', 'info', 'Real orders on · ' + esc(bkl), '<b>' + cnt(n) + '</b> of ' + cnt(n + sk) + ' placed',
+            why + risky + (sk ? '<div class="dn-line">Skipped <b class="text-amber-300">' + cnt(sk) + '</b>: ' + skipBits.join(' · ') + '</div>' : ''), how);
+        } else {
+          realLine = demoNote('sigDemoRealLine', 'real', 'warn', 'Real orders off', '',
+            demoRow('As real ' + esc(bkl) + ' orders', altTxt(other), '', '(' + cnt(other.trades.length) + ' of ' + cnt(rows.length) + ' placed)')
+            + '<div class="dn-line">Any size: every trade at its exact risk ÷ stop size, however small.' + btn('demoSet(\'real\', true)', 'Use real orders', 'text-sky-300') + '</div>');
         }
-        const risky = cfg.lot1 === 'always'
-          ? demoRow('<span class="text-amber-300">Test: every trade is 1 ' + one1 + '</span>', run.ones ? 'up to ' + run.oneMax.toFixed(1) + '% of balance' : '', 'text-rose-400', '(whatever it risks)')
-          : cfg.lot1 === 'one' && run.ones ? demoRow(cnt(run.ones) + ' taken at 1 ' + one1, 'up to ' + run.oneMax.toFixed(1) + '% of balance', 'text-rose-400', '(more than planned' + (capTxt ? ', never over ' + capTxt + ' the plan' : '') + ')') : '';
-        const how = ['Whole ' + one1 + 's, rounded down', 'Each coin\'s max leverage' + (cfg.lev ? ' and your ' + cfg.lev + 'x' : '') + (run.capCoin ? ' (' + cnt(run.capCoin) + ' sized down to the coin\'s max leverage)' : ''),
-          'Stops under ' + cfg.minStop + '% or ' + DEMO_MIN_TICKS + ' ticks skipped',
-          cfg.lot1 === 'always' ? 'Every trade is 1 ' + one1 + ', whatever it risks (risk per trade not used)'
-            : cfg.lot1 === 'one' ? 'Too small for 1 ' + one1 + ': taken at 1 ' + one1 + (capTxt ? ' if it risks up to ' + capTxt + ' the plan' : ', whatever it risks')
-            : 'Each trade is as many ' + one1 + 's as the risk allows, never more risk than planned',
-          cfg.lot1 !== 'always' ? 'Each step above adds one rule to the ones before; fees are in every step, as in Signals' : '',
-          specTxt.replace(/\.$/, ''), nNse || rows.some(x => x.nse) ? 'NSE: 1 share, ' + DEMO_NSE_LEV + 'x' : ''];
-        realLine = demoNote('sigDemoRealLine', 'real', 'info', 'Real orders on · ' + esc(bkl), '<b>' + cnt(n) + '</b> of ' + cnt(n + sk) + ' placed',
-          why + risky + (sk ? '<div class="dn-line">Skipped <b class="text-amber-300">' + cnt(sk) + '</b>: ' + skipBits.join(' · ') + '</div>' : ''), how);
-      } else {
-        realLine = demoNote('sigDemoRealLine', 'real', 'warn', 'Real orders off', '',
-          demoRow('As real ' + esc(bkl) + ' orders', altTxt(other), '', '(' + cnt(other.trades.length) + ' of ' + cnt(rows.length) + ' placed)')
-          + '<div class="dn-line">Any size: every trade at its exact risk ÷ stop size, however small.' + btn('demoSet(\'real\', true)', 'Use real orders', 'text-sky-300') + '</div>');
-      }
-      // Timing (v.221): as they happen, or one at a time, with the other way's result.
-      const seqRun = demoRun(rows, Object.assign({}, cfg, { timing: cfg.timing === 'seq' ? 'real' : 'seq' }));
-      const timeLine = run.timed
-        ? demoNote('sigDemoTimeLine', 'time', 'ok', 'Trades as they happen', 'up to <b>' + cnt(run.maxOpen) + '</b> open at once',
-          (run.marginSkips ? demoRow('Skipped: no free margin', cnt(run.marginSkips), 'text-amber-300') : '') + demoRow('One at a time', altTxt(seqRun)),
-          ['Each trade is sized from the cash on hand when it fills, and booked when it closes', 'Its margin (position ÷ the leverage allowed' + (cfg.lev ? ': your ' + cfg.lev + 'x or the coin\'s max' : '') + ') is held while it is open; a trade that does not fit beside the open ones is skipped',
-            'One at a time: each trade waits for the one before'])
-        : demoNote('sigDemoTimeLine', 'time', 'warn', 'One at a time', '',
-          '<div class="dn-line">Each trade is sized after the one before closes, but trades overlap, so this compounds results before they are known.</div>'
-          + (seqRun.timed ? demoRow('As they happen', altTxt(seqRun), '', '(up to ' + cnt(seqRun.maxOpen) + ' open)') : '')
-          + '<div class="dn-line">' + btn('demoSet(\'timing\', \'real\')', 'As they happen', 'text-emerald-300') + '</div>');
-      // Fees on or off: the money paid and the other way's result; the rates under Details.
-      const feeLine = cfg.feesOn
-        ? demoNote('sigDemoFeeLine', 'fee', 'ok', 'Fees on · ' + esc(bkl), '<b class="text-rose-400">' + m(run.fees) + '</b> paid',
-          demoRow('Rate', cfg.feePct.toFixed(4) + '%', '', '(' + esc(ord.label.toLowerCase()) + ')')
-          + (n ? demoRow('Per trade', 'about ' + m(run.fees / n), '', '(' + cnt(n) + ' trade' + (n === 1 ? '' : 's') + ')') : '')
-          + (alt ? demoRow('Without fees', altTxt(alt)) : ''),
-          [esc(ord.label) + ': ' + legs + ' = ' + cfg.feePct.toFixed(4) + '% of each position', cfg.feePctBreak != null && Math.abs(cfg.feePctBreak - cfg.feePct) > 1e-9 ? 'TL breaks enter at market: ' + cfg.feePctBreak.toFixed(4) + '% (taker in)' : '', nNse ? 'NSE alerts pay ' + DEMO_NSE_FEE + '% (Indian broker), whatever the broker' : '',
-            noStop ? noStop + ' trade' + (noStop === 1 ? ' has' : 's have') + ' no stop, so no position size and no fee' : ''])
-        : demoNote('sigDemoFeeLine', 'fee', 'warn', 'Fees off', '',
-          (alt ? demoRow('With ' + esc(bkl) + '\'s fees', altTxt(alt), '', '(' + esc(ord.label.toLowerCase()) + ', ' + cfg.feePct.toFixed(4) + '%)') + demoRow('Fees it would pay', m(alt.fees), 'text-rose-400') : '')
-          + '<div class="dn-line">Fees above is set to Without, so no trade pays a fee.' + btn('demoFees(\'' + cfg.broker + '\')', 'Charge fees', 'text-amber-300') + '</div>');
-      // Withdrawals on: what was taken out, what is left, the result without them; the rule and the list under Details.
-      let wdLine = '';
-      if (cfg.wd) {
-        const wdR = cfg.wd, noWd = demoRun(rows, Object.assign({}, cfg, { wd: null })), L = run.wds, k = L.length;
-        const what = wdR.mode === 'start' ? 'the profit above ' + m(cfg.start) + ' (back to the start)' : wdR.mode === 'pct' ? cleanNum(wdR.amt) + '% of the balance' : m(wdR.amt);
-        const day = w => esc(fmtDay(w.t.x.pr.signal.date));
-        const list = k ? '<div class="overflow-x-auto mt-2" style="max-height:240px;overflow-y:auto"><table id="sigDemoWds" class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-3">#</th><th class="pr-3">When</th><th class="pr-3 text-right">Taken out</th><th class="pr-3 text-right">Left</th><th class="pr-3 text-right">So far</th><th class="pr-3 text-right">Balance</th><th>After trade</th></tr></thead><tbody>'
-          + L.slice().reverse().map(w => { const g = w.t.x.pr.signal;
-            // Taken out and left first, so a phone sees them without scrolling sideways.
-            return '<tr class="border-t border-terminal-border/60" data-wd="' + w.n + '"><td class="py-1 pr-3 text-slate-500">' + w.n + '</td><td class="pr-3 whitespace-nowrap text-slate-400">' + esc(fmtDay(g.date) + ' ' + (g.time || '')) + '</td>'
-              + '<td class="pr-3 text-right font-bold text-amber-300">-' + m(w.amt) + '</td><td class="pr-3 text-right text-slate-200">' + m(w.left) + '</td><td class="pr-3 text-right text-emerald-400">' + m(w.sum) + '</td>'
-              + '<td class="pr-3 text-right text-slate-400">' + m(w.from) + '</td><td class="whitespace-nowrap text-slate-400">#' + (w.t.i + 1) + ' ' + esc(btSym(g.symbol)) + '</td></tr>'; }).join('')
-          + '</tbody></table></div>' : '';
-        wdLine = demoNote('sigDemoWdLine', 'wd', 'warn', 'Withdrawals on', k ? '<b class="text-emerald-400">' + m(run.wd) + '</b> taken out' : 'none taken out',
-          (k ? demoRow(cnt(k) + ' withdrawal' + (k === 1 ? '' : 's'), k > 1 ? 'about ' + m(run.wd / k) + ' each' : m(run.wd), '', '(' + day(L[0]) + (k > 1 ? ' – ' + day(L[k - 1]) : '') + ')')
-              + demoRow('Left in the account', m(run.end))
-              + demoRow('With what was taken out', m(run.total) + ' (' + (pfmt(run.ret) || '0.00%') + ')', tone(run.ret))
-            : demoRow('Never reached ' + m(wdR.at), 'highest ' + m(run.peak)))
-          + demoRow('Without withdrawals', altTxt(noWd)),
-          ['Each time a trade leaves the balance at ' + m(wdR.at) + ' or more, take out ' + esc(what) + ', then trade on from what is left'], list);
-      }
+        // Timing (v.221): as they happen, or one at a time, with the other way's result.
+        const seqRun = demoRun(rows, Object.assign({}, cfg, { timing: cfg.timing === 'seq' ? 'real' : 'seq' }));
+        const timeLine = run.timed
+          ? demoNote('sigDemoTimeLine', 'time', 'ok', 'Trades as they happen', 'up to <b>' + cnt(run.maxOpen) + '</b> open at once',
+            (run.marginSkips ? demoRow('Skipped: no free margin', cnt(run.marginSkips), 'text-amber-300') : '') + demoRow('One at a time', altTxt(seqRun)),
+            ['Each trade is sized from the cash on hand when it fills, and booked when it closes', 'Its margin (position ÷ the leverage allowed' + (cfg.lev ? ': your ' + cfg.lev + 'x or the coin\'s max' : '') + ') is held while it is open; a trade that does not fit beside the open ones is skipped',
+              'One at a time: each trade waits for the one before'])
+          : demoNote('sigDemoTimeLine', 'time', 'warn', 'One at a time', '',
+            '<div class="dn-line">Each trade is sized after the one before closes, but trades overlap, so this compounds results before they are known.</div>'
+            + (seqRun.timed ? demoRow('As they happen', altTxt(seqRun), '', '(up to ' + cnt(seqRun.maxOpen) + ' open)') : '')
+            + '<div class="dn-line">' + btn('demoSet(\'timing\', \'real\')', 'As they happen', 'text-emerald-300') + '</div>');
+        // Fees on or off: the money paid and the other way's result; the rates under Details.
+        const feeLine = cfg.feesOn
+          ? demoNote('sigDemoFeeLine', 'fee', 'ok', 'Fees on · ' + esc(bkl), '<b class="text-rose-400">' + m(run.fees) + '</b> paid',
+            demoRow('Rate', cfg.feePct.toFixed(4) + '%', '', '(' + esc(ord.label.toLowerCase()) + ')')
+            + (n ? demoRow('Per trade', 'about ' + m(run.fees / n), '', '(' + cnt(n) + ' trade' + (n === 1 ? '' : 's') + ')') : '')
+            + (alt ? demoRow('Without fees', altTxt(alt)) : ''),
+            [esc(ord.label) + ': ' + legs + ' = ' + cfg.feePct.toFixed(4) + '% of each position', cfg.feePctBreak != null && Math.abs(cfg.feePctBreak - cfg.feePct) > 1e-9 ? 'TL breaks enter at market: ' + cfg.feePctBreak.toFixed(4) + '% (taker in)' : '', nNse ? 'NSE alerts pay ' + DEMO_NSE_FEE + '% (Indian broker), whatever the broker' : '',
+              noStop ? noStop + ' trade' + (noStop === 1 ? ' has' : 's have') + ' no stop, so no position size and no fee' : ''])
+          : demoNote('sigDemoFeeLine', 'fee', 'warn', 'Fees off', '',
+            (alt ? demoRow('With ' + esc(bkl) + '\'s fees', altTxt(alt), '', '(' + esc(ord.label.toLowerCase()) + ', ' + cfg.feePct.toFixed(4) + '%)') + demoRow('Fees it would pay', m(alt.fees), 'text-rose-400') : '')
+            + '<div class="dn-line">Fees above is set to Without, so no trade pays a fee.' + btn('demoFees(\'' + cfg.broker + '\')', 'Charge fees', 'text-amber-300') + '</div>');
+        // Withdrawals on: what was taken out, what is left, the result without them; the rule and the list under Details.
+        let wdLine = '';
+        if (cfg.wd) {
+          const wdR = cfg.wd, noWd = demoRun(rows, Object.assign({}, cfg, { wd: null })), L = run.wds, k = L.length;
+          const what = wdR.mode === 'start' ? 'the profit above ' + m(cfg.start) + ' (back to the start)' : wdR.mode === 'pct' ? cleanNum(wdR.amt) + '% of the balance' : m(wdR.amt);
+          const day = w => esc(fmtDay(w.t.x.pr.signal.date));
+          const list = k ? '<div class="overflow-x-auto mt-2" style="max-height:240px;overflow-y:auto"><table id="sigDemoWds" class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-3">#</th><th class="pr-3">When</th><th class="pr-3 text-right">Taken out</th><th class="pr-3 text-right">Left</th><th class="pr-3 text-right">So far</th><th class="pr-3 text-right">Balance</th><th>After trade</th></tr></thead><tbody>'
+            + L.slice().reverse().map(w => { const g = w.t.x.pr.signal;
+              // Taken out and left first, so a phone sees them without scrolling sideways.
+              return '<tr class="border-t border-terminal-border/60" data-wd="' + w.n + '"><td class="py-1 pr-3 text-slate-500">' + w.n + '</td><td class="pr-3 whitespace-nowrap text-slate-400">' + esc(fmtDay(g.date) + ' ' + (g.time || '')) + '</td>'
+                + '<td class="pr-3 text-right font-bold text-amber-300">-' + m(w.amt) + '</td><td class="pr-3 text-right text-slate-200">' + m(w.left) + '</td><td class="pr-3 text-right text-emerald-400">' + m(w.sum) + '</td>'
+                + '<td class="pr-3 text-right text-slate-400">' + m(w.from) + '</td><td class="whitespace-nowrap text-slate-400">#' + (w.t.i + 1) + ' ' + esc(btSym(g.symbol)) + '</td></tr>'; }).join('')
+            + '</tbody></table></div>' : '';
+          wdLine = demoNote('sigDemoWdLine', 'wd', 'warn', 'Withdrawals on', k ? '<b class="text-emerald-400">' + m(run.wd) + '</b> taken out' : 'none taken out',
+            (k ? demoRow(cnt(k) + ' withdrawal' + (k === 1 ? '' : 's'), k > 1 ? 'about ' + m(run.wd / k) + ' each' : m(run.wd), '', '(' + day(L[0]) + (k > 1 ? ' – ' + day(L[k - 1]) : '') + ')')
+                + demoRow('Left in the account', m(run.end))
+                + demoRow('With what was taken out', m(run.total) + ' (' + (pfmt(run.ret) || '0.00%') + ')', tone(run.ret))
+              : demoRow('Never reached ' + m(wdR.at), 'highest ' + m(run.peak)))
+            + demoRow('Without withdrawals', altTxt(noWd)),
+            ['Each time a trade leaves the balance at ' + m(wdR.at) + ' or more, take out ' + esc(what) + ', then trade on from what is left'], list);
+        }
+        return Object.assign([timeLine, realLine, feeLine, wdLine].filter(Boolean), { alt, other, seqRun });
+      };
       // The numbers row, like every other tab's (2 / 4 / 8 across, values fitted, two figures stacked).
-      const card = (l, v, sub, c, tip, id) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col"' + (id ? ' data-demo="' + id + '"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + '</div></div>';
+      const facts = {};
+      const card = pl ? (l, v, s, c, tip, id) => { facts[id] = { l, v, s, t: /emerald/.test(c || '') ? 'pos' : /rose/.test(c || '') ? 'neg' : '', tip, h: 1 }; return ''; }
+        : (l, v, sub, c, tip, id) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col"' + (id ? ' data-demo="' + id + '"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + '</div></div>';
       const holds = T.map(t => t.x.hold).filter(h => h != null), hAvg = holds.length ? holds.reduce((a, b) => a + b, 0) / holds.length : null;
       const hMed = holds.length ? holds.slice().sort((a, b) => a - b)[Math.floor((holds.length - 1) / 2)] : null;
       const held = h => h == null ? '—' : btHeld(Math.round(h));
@@ -16620,27 +16699,119 @@
         + card('Lowest balance', m(run.low), pfmt((run.low - cfg.start) / cfg.start * 100) + ' vs start', tone(run.low - cfg.start), '', 'low')
         + card('Best / worst', statPair([run.best && run.best.pnl > 0 ? esc(sm(run.best.pnl)) : '—', 'text-emerald-400', run.best && run.best.pnl > 0 ? esc(btSym(run.best.x.pr.signal.symbol)) : ''], [run.worst && run.worst.pnl < 0 ? esc(sm(run.worst.pnl)) : '—', 'text-rose-400', run.worst && run.worst.pnl < 0 ? esc(btSym(run.worst.x.pr.signal.symbol)) : '']), '', '', 'Best and worst single trade', 'bw')
         + card('Leverage needed', levTxt(run.maxLev || null), run.capped ? run.capped + ' trade' + (run.capped === 1 ? '' : 's') + ' capped' + (run.capCoin === run.capped ? ' at the coin\'s max' : cfg.lev && !run.capCoin ? ' at ' + cfg.lev + 'x' : '') : cfg.lev ? 'none over ' + cfg.lev + 'x' : 'highest of any trade', run.capped ? 'text-amber-300' : '', 'Position = risk ÷ stop distance. Leverage = position ÷ balance. A trade that needs more than the coin allows' + (cfg.lev ? ' or your cap' : '') + ' is taken at that leverage, so it risks less.', 'lev')
-        + demoWorstCard('w', T, cfg) + demoWorstCard('m', T, cfg)
+        + (pl ? '' : demoWorstCard('w', T, cfg) + demoWorstCard('m', T, cfg))
         + '</div>';
-      const curve = demoChartHtml(T, cfg);
       demoLast = { T, cfg, held, first, last, one1, run };
-      const prog = '<div id="sigDemoBy" class="mb-4">' + demoByHtml() + '</div>';
-      const trades = '<div id="sigDemoTradesBox" class="demo-trbox mb-2">' + demoTradesHtml() + '</div>';
 
       // The same alerts at other risk sizes.
-      const cmp = '<div><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Same alerts, other risk sizes</div><p class="text-[10px] text-slate-500 mb-1">Starting with ' + m(cfg.start) + ', each a share of the balance' + (cfg.lev ? ', leverage capped at ' + cfg.lev + 'x' : '') + (cfg.feesOn ? ', same fees' : ', no fees') + (cfg.wd ? ', same withdrawals' : '') + '.</p><div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-2">Risk a trade</th><th class="pr-2 text-right">Final balance</th>' + (cfg.wd ? '<th class="pr-2 text-right">Taken out</th>' : '') + '<th class="pr-2 text-right">Return</th><th class="pr-2 text-right">Max DD</th><th class="text-right">Lowest</th>' + (cfg.real ? '<th class="pl-2 text-right">Placed</th>' : '') + '</tr></thead><tbody>'
-        + DEMO_CMP.concat(cfg.mode === 'pct' && !DEMO_CMP.some(p => Math.abs(p - cfg.pct) < 1e-9) ? [cfg.pct] : []).sort((a, b) => a - b).map(p => { const r2 = demoRun(rows, Object.assign({}, cfg, { mode: 'pct', pct: p })), mine = cfg.mode === 'pct' && Math.abs(cfg.pct - p) < 1e-9;
+      const sizes = () => DEMO_CMP.concat(cfg.mode === 'pct' && !DEMO_CMP.some(p => Math.abs(p - cfg.pct) < 1e-9) ? [cfg.pct] : []).sort((a, b) => a - b)
+        .map(p => ({ p, mine: cfg.mode === 'pct' && Math.abs(cfg.pct - p) < 1e-9, r: demoRun(rows, Object.assign({}, cfg, { mode: 'pct', pct: p })) }));
+      const cmp = () => '<div><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Same alerts, other risk sizes</div><p class="text-[10px] text-slate-500 mb-1">Starting with ' + m(cfg.start) + ', each a share of the balance' + (cfg.lev ? ', leverage capped at ' + cfg.lev + 'x' : '') + (cfg.feesOn ? ', same fees' : ', no fees') + (cfg.wd ? ', same withdrawals' : '') + '.</p><div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-2">Risk a trade</th><th class="pr-2 text-right">Final balance</th>' + (cfg.wd ? '<th class="pr-2 text-right">Taken out</th>' : '') + '<th class="pr-2 text-right">Return</th><th class="pr-2 text-right">Max DD</th><th class="text-right">Lowest</th>' + (cfg.real ? '<th class="pl-2 text-right">Placed</th>' : '') + '</tr></thead><tbody>'
+        + sizes().map(({ p, mine, r: r2 }) => {
           return '<tr class="border-t border-terminal-border/60' + (mine ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-200">' + p + '%' + (mine ? ' <span class="text-amber-300 text-[10px]">yours</span>' : '') + (r2.blownAt != null ? ' <span class="text-rose-400 text-[10px]">blown</span>' : '') + '</td><td class="pr-2 text-right font-bold ' + tone(r2.ret) + '">' + m(r2.end) + '</td>' + (cfg.wd ? '<td class="pr-2 text-right text-amber-300">' + m(r2.wd) + '</td>' : '') + '<td class="pr-2 text-right ' + tone(r2.ret) + '">' + (pfmt(r2.ret) || '0.00%') + '</td><td class="pr-2 text-right text-rose-400">-' + r2.maxDDPct.toFixed(2) + '%</td><td class="text-right text-slate-300">' + m(r2.low) + '</td>' + (cfg.real ? '<td class="pl-2 text-right text-slate-400" title="Placed as real orders, of the alerts">' + r2.trades.length + ' / ' + (r2.trades.length + r2.skips.length) + '</td>' : '') + '</tr>'; }).join('')
         + '</tbody></table></div></div>';
 
-      const noteBox = '<div class="demo-notes">' + timeLine + realLine + feeLine + wdLine + '</div>';
+      const foot = 'Each trade risks ' + riskTxt + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.';
+      if (pl) { if (n) demoKeysHtml(card); Object.assign(demoLast, { facts, warn: notes, lines, sizes, foot, rows }); plDmDraw(); return; }
+      const curve = demoChartHtml(T, cfg), prog = '<div id="sigDemoBy" class="mb-4">' + demoByHtml() + '</div>';
+      const trades = '<div id="sigDemoTradesBox" class="demo-trbox mb-2">' + demoTradesHtml() + '</div>';
+      const noteBox = '<div class="demo-notes">' + lines().join('') + '</div>';
       if (!n) { out.innerHTML = notes.join('') + noteBox + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
       out.innerHTML = notes.join('') + noteBox + '<div id="sigDemoLuckBox" class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + '<div id="sigDemoKeysBox">' + demoKeysHtml(card) + '</div>' + demoTipsHtml() + prog
-        + (cfg.real && cfg.lot1 === 'always' ? '' : '<div id="sigDemoCmp" class="mb-4">' + cmp + '</div>')
+        + (cfg.real && cfg.lot1 === 'always' ? '' : '<div id="sigDemoCmp" class="mb-4">' + cmp() + '</div>')
         + trades
-        + '<p id="sigDemoFoot" class="text-[10px] text-slate-500 mt-2">Each trade risks ' + esc(riskTxt) + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.</p>';
+        + '<p id="sigDemoFoot" class="text-[10px] text-slate-500 mt-2">' + esc(foot) + '</p>';
       demoChartBind(); watchStatRows(out);
     }
+
+    // ---- Demo account, one view at a time (v.367): what it made first; its settings are a view of their own, with what they make beside them. ----
+    const PL_DMG = ['', 'Trades', 'Why'], PL_DM = [{ k: 'res', l: 'Result' }, { k: 'set', l: 'Settings' }, { k: 'by', l: 'Month, coin, exit…', g: 1 }, { k: 'wl', l: 'Wins and losses', g: 1 }, { k: 'tr', l: 'Every trade', g: 1 },
+      { k: 'why', l: 'What changed it', g: 2 }, { k: 'risk', l: 'Other risk sizes', g: 2 }, { k: 'tips', l: 'What to improve', g: 2 }];
+    // Draws the picked view from the last run (demoLast); bad: why there is none.
+    function plDmDraw(bad) {
+      const host = document.getElementById('plDemo'), set = document.getElementById('plDemoSet'), L = demoLast;
+      if (!host || !set) return;
+      const c = L ? L.cfg : demoCfg(), n = L ? L.T.length : 0, run = L && L.run, m = v => money(v, c.cur), sm = v => signedMoney(v, c.cur), s = k => k === 1 ? '' : 's', bkl = demoBroker(c.broker).label;
+      const T = v => v == null ? '' : v >= 0 ? 'pos' : 'neg', F = (...ks) => ks.map(k => L.facts[k] && Object.assign({ id: 'plDm_' + k }, L.facts[k]));
+      const Q = { res: 'What would the account be worth?', set: 'How should the account trade?', by: 'Where does the money come from?', wl: 'What do wins and losses look like?', tr: 'Which trades did it place?',
+        why: 'What changed the result?', risk: 'What if you risked more or less?', tips: 'What should you look at first?' };
+      const none = !L ? bad || '' : n ? '' : 'None of these ' + L.rows.length + ' alerts can be placed as real ' + bkl + ' orders at this balance and risk. Raise the balance or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.';
+      const say = k => ({ q: Q[k], ctl: '<p class="' + (L ? 'pl-mut' : 'pl-neg') + '">' + esc(none) + '</p>' });
+      // The best and worst single trade, and the worst week and month (a tap shows only that one on the tab).
+      const one = (id, l, t, up) => { const ok = t && (up ? t.pnl > 0 : t.pnl < 0); return { id, l, v: ok ? sm(t.pnl) : '—', s: ok ? btSym(t.x.pr.signal.symbol) + ', ' + fmtDayYr(t.x.pr.signal.date) : up ? 'no wins' : 'no losses', t: ok ? (up ? 'pos' : 'neg') : '' }; };
+      const worst = u => { const w = demoWorstOf(u, L.T, c), g = w.go; return { id: 'plDm_worst' + u, l: 'Worst ' + WORST_UNITS[u].word, h: 1, v: w.val, t: /rose/.test(w.tone || '') ? 'neg' : w.tone ? 'pos' : '', tip: w.tip,
+        s: (w.sub || '') + (w.n > 1 ? '<br>lost in ' + w.lost + ' of ' + w.n + ' ' + WORST_UNITS[u].words : '') + (g ? ' · <button type="button" class="pl-a" onclick="sigShowWorst(\'' + u + "','" + g.from + "','" + g.to + "','" + esc(g.txt) + '\')">see it</button>' : '') }; };
+      const V = {
+        res: () => none ? say('res') : { q: Q.res, a: [m(c.start) + ' became ', m(run.total), ' after ' + n + ' trade' + s(n) + ': ' + (pfmt(run.ret) || '0.00%') + (c.feesOn ? ', fees paid' : ', without fees') + (c.wd && run.wd ? ', ' + m(run.wd) + ' of it taken out' : '') + '.'],
+          act: '<span>' + esc([(c.real && c.lot1 === 'always' ? '1 ' + L.one1 : c.mode === 'pct' ? c.pct + '%' : m(c.fixed)) + ' risk a trade', c.lev ? 'max ' + c.lev + 'x' : 'no leverage cap', c.feesOn ? bkl + ' fees' : 'no fees', c.real ? 'real orders' : 'any size', c.timing === 'seq' ? 'one at a time' : '', c.wd ? 'withdrawals' : ''].filter(Boolean).join(' · ')) + '</span><button type="button" class="pl-btn" onclick="vwSet(\'demo\',\'set\')">Change</button>',
+          ctl: L.warn.join('') + luckLine(demoLuck(L.T), 'sigDemoLuck'), cls: 'cx-sm', main: demoChartHtml(L.T, c), facts: F('end', 'ret', 'n', 'dd', 'low', 'hold', 'lev') },
+        // The forms stay as they are (a box you type in keeps its focus): only the words and figures around them are drawn again.
+        set: () => none ? say('set') : { q: Q.set, a: ['With these settings ' + m(c.start) + ' becomes ', m(run.total), ' (' + (pfmt(run.ret) || '0.00%') + ').'], act: '<button type="button" class="pl-btn" onclick="demoReset()">Reset</button>', ctl: L.warn.join('') },
+        by: () => {
+          if (none) return say('by');
+          const by = demoBy(), time = DEMO_TIME_BYS.indexOf(by) !== -1, coin = by === 'coin', lab = DEMO_BYS.find(x => x.k === by).label.toLowerCase();
+          demoLast.more = '';
+          const main = demoByHtml(), G = time ? demoPeriods(L.T, by).map(g => ({ k: g.lab, st: demoStat(g.ts) })) : demoGroups(L.T, by), hi = G.reduce((a, g) => !a || g.st.pnl > a.st.pnl + 0.005 ? g : a, null), lo = G.reduce((a, g) => !a || g.st.pnl <= a.st.pnl + 0.005 ? g : a, null);
+          const up = G.filter(g => g.st.pnl > 0).length, many = G.length > 1, of = g => g.k + ' · ' + g.st.n + ' trade' + s(g.st.n), names = time ? lab + 's' : coin ? 'coins' : 'groups';
+          return { q: Q.by, a: many ? ['', up + ' of ' + G.length + ' ' + names, ' made money. Best: ' + hi.k + ' (' + sm(hi.st.pnl) + '), ' + (lo.st.pnl < 0 ? 'worst' : 'lowest') + ': ' + lo.k + ' (' + sm(lo.st.pnl) + ').'] : ['Every trade is in one group: ', G[0].k, ', ' + sm(G[0].st.pnl) + '.'],
+            ctl: '<div class="pl-seg sm">' + DEMO_BYS.map(x => plChip(x.k === by, x.label, "demoSetBy('" + x.k + "')", 'data-demoby="' + x.k + '"')).join('') + '</div>' + (coin ? '<button type="button" id="sigDemoCoinsBtn" class="pl-btn" aria-expanded="' + demoCoinsOpen + '" onclick="demoCoinsToggle()">' + (demoCoinsOpen ? 'Top coins' : 'Every coin (' + G.length + ')') + '</button>' : '') + demoLast.more,
+            main, facts: [{ l: 'Best ' + (time ? lab : coin ? 'coin' : 'group'), v: sm(hi.st.pnl), s: of(hi), t: T(hi.st.pnl) }, { l: (lo.st.pnl < 0 ? 'Worst ' : 'Lowest ') + (time ? lab : coin ? 'coin' : 'group'), v: sm(lo.st.pnl), s: of(lo), t: T(lo.st.pnl) }, { l: 'Made money', v: up + ' of ' + G.length, s: names },
+              { l: 'Average ' + (time ? lab : 'a trade'), v: sm((run.total - c.start) / (time ? G.length : n)), s: time ? n + ' trades in ' + G.length + ' ' + names : n + ' trades', t: T(run.total - c.start) }],
+            how: (time ? 'Tap a ' + lab + ' to see its trades. Return is its money on the balance it started with.' : coin && !demoCoinsOpen ? 'Top coins by ' + L.rank + ' against all; a name in grey had no trade here. Tap a row to see its trades.' : (demoOrder(by) ? 'In order of ' + lab : 'Most money first') + '. Tap a row to see its trades.') + (time ? '' : ' ' + LUCK_LEGEND + '.') };
+        },
+        wl: () => {
+          if (none) return say('wl');
+          const f = L.facts, w = run.wins / n * 100, pay = f.payoff && parseFloat(f.payoff.v), be = pay > 0 ? 100 / (1 + pay) : null;
+          return { q: Q.wl, a: be == null ? ['', run.wins + ' won, ' + run.losses + ' lost', '.'] : ['An average win is ', f.payoff.v + ' times', ' an average loss, so ' + pct(be) + ' wins are enough. You have ' + pct(w) + '.'],
+            main: plTbl([['Number'], ['Value', 1], ['What it says']], ['avgw', 'avgl', 'payoff', 'exp', 'pf', 'wstreak', 'lstreak', 'fees'].filter(k => f[k]).map(k => [f[k].l, '<b class="' + (f[k].t ? 'pl-' + f[k].t : '') + '" title="' + esc(f[k].tip || '') + '">' + f[k].v + '</b>', f[k].s]), { id: 'plDmWl', cls: 'vt vt-n' }),
+            facts: [one('plDm_best', 'Best trade', run.best, 1), one('plDm_worst', 'Worst trade', run.worst, 0), worst('w'), worst('m')],
+            how: 'Payoff is the average win ÷ the average loss: the higher it is, the fewer wins you need. Profit factor is the money won ÷ the money lost. Everything is after fees.' };
+        },
+        tr: () => {
+          if (!L) return say('tr');
+          const t = demoTradesHtml(), k = run.skips.length;
+          return { q: Q.tr, a: ['', n + ' placed', ': ' + run.wins + ' won, ' + run.losses + ' lost' + (k ? '. ' + k + ' alert' + s(k) + ' could not be placed' : '') + '.'],
+            ctl: '<div class="pl-seg sm" id="sigDemoTrF">' + t.chips.map(x => plChip(t.F === x[0], x[1] + ' ' + x[2], "demoTrFilter('" + x[0] + "')", 'data-demotf="' + x[0] + '"')).join('') + '</div>' + t.more,
+            main: t.table + (t.rowsT.length ? '' : '<p class="pl-mut">None in this view.</p>'),
+            how: 'Newest first. Risk is what the stop would lose, position is risk ÷ stop distance with the leverage it needs, size is what the broker would take. Result is in R after fees.' };
+        },
+        why: () => {
+          if (!L) return say('why');
+          const X = L.lines(), fee = X.alt ? Math.abs(X.alt.total - run.total) : 0, ord = run.total - X.other.total, bits = [];
+          const a = c.feesOn && X.alt ? ['Fees took ', m(fee), ' off the final balance' + (c.real ? '; real ' + bkl + ' orders ' + (ord < 0 ? 'took ' + m(-ord) : 'added ' + m(ord)) : '') + '.']
+            : c.real ? ['Real ' + bkl + ' orders ', ord < 0 ? 'took ' + m(-ord) : 'added ' + m(ord), (ord < 0 ? ' off' : ' to') + ' the final balance. No fees are charged.'] : ['No fees and no order limits: ', 'every trade at its exact size', '.'];
+          return { q: Q.why, a, ctl: L.warn.join('') + (n ? '' : '<p class="pl-mut">' + esc(none) + '</p>'), main: '<div class="vw-g vw-nt" style="--n:' + X.length + '">' + X.join('') + '</div>' };
+        },
+        risk: () => {
+          if (none) return say('risk');
+          if (c.real && c.lot1 === 'always') return { q: Q.risk, ctl: '<p class="pl-mut">Every trade is exactly 1 ' + L.one1 + ' (a test under Settings), so the risk a trade is not used.</p>' };
+          const X = L.sizes(), hi = X.reduce((a, x) => !a || x.r.total > a.r.total ? x : a, null), me = X.find(x => x.mine);
+          const cell = (v, t) => '<span class="' + (t ? 'pl-' + t : '') + '">' + v + '</span>';
+          return { q: Q.risk, a: [me ? 'Your ' + me.p + '% ends at ' + m(me.r.total) + ' and fell ' + me.r.maxDDPct.toFixed(1) + '% on the way. ' : '', hi.p + '%', ' ends highest, at ' + m(hi.r.total) + ', with a ' + hi.r.maxDDPct.toFixed(1) + '% fall on the way.'],
+            main: plTbl([['Risk a trade'], ['Final balance', 1]].concat(c.wd ? [['Taken out', 1]] : [], [['Return', 1], ['Max drawdown', 1], ['Lowest balance', 1]], c.real ? [['Placed', 1]] : []),
+              X.map(x => ({ cls: x.mine ? 'on' : '', cells: [x.p + '%' + (x.mine ? ' <span class="pl-mut">yours</span>' : '') + (x.r.blownAt != null ? ' <span class="pl-neg">blown</span>' : ''), '<b class="pl-' + T(x.r.ret) + '">' + m(x.r.end) + '</b>'].concat(c.wd ? [m(x.r.wd)] : [], [cell(pfmt(x.r.ret) || '0.00%', T(x.r.ret)), cell('-' + x.r.maxDDPct.toFixed(2) + '%', 'neg'), m(x.r.low)], c.real ? [x.r.trades.length + ' of ' + (x.r.trades.length + x.r.skips.length)] : []) })), { id: 'plDmRisk', cls: 'vt vt-e' }),
+            how: 'The same alerts from ' + m(c.start) + ', each risking a share of the balance' + (c.lev ? ', leverage capped at ' + c.lev + 'x' : '') + (c.feesOn ? ', same fees' : ', no fees') + (c.wd ? ', same withdrawals' : '') + '. More risk grows a good run faster and digs a bad one deeper.' + (c.real ? ' Placed: how many of the alerts fit as real orders.' : '') };
+        },
+        tips: () => {
+          if (!L) return say('tips');
+          const t = {}; demoTipsHtml(t);
+          const bad1 = t.bad && t.bad[0], good1 = t.good && t.good[0], k = t.skip, wide = g => '<button type="button" class="pl-a" onclick="demoJump(this.dataset.tipby, this.dataset.tipk)" data-tipby="' + g.by + '" data-tipk="' + esc(g.k) + '">' + esc(t.name(g)) + '</button>';
+          const tbl = (id, G, none1) => G.length ? plTbl([['Group'], ['Trades', 1], ['Won', 1], ['Avg R', 1], ['Money', 1]], G.map(g => [wide(g), g.st.n, pct(g.st.w / g.st.n * 100), '<span class="pl-' + T(g.st.avgR) + '">' + rfmt(g.st.avgR) + '</span>', '<b class="pl-' + T(g.st.pnl) + '">' + sm(g.st.pnl) + '</b>']), { id, cls: 'vt vt-tp' }) : '<div class="pl-box pl-box-p pl-mut">' + none1 + '</div>';
+          const C = t.bad ? [['Costing you', '', tbl('sigDemoBad', t.bad, 'No group of ' + t.minN + '+ trades lost money.')], ['Working for you', '', tbl('sigDemoGood', t.good, 'No group of ' + t.minN + '+ trades made money.')]] : [];
+          const sk = k ? plTbl([['Skipped, not placed'], ['Alerts', 1], ['Would have won', 1], ['Would have made', 1]], k.by.map(x => [esc(x.why), x.n, x.won, '<span class="pl-' + T(x.r) + '">' + rfmt(x.r) + '</span>']).concat(k.by.length > 1 ? [{ cls: 'pl-tot', cells: ['All skipped', k.n, k.won, '<span class="pl-' + T(k.tot) + '">' + rfmt(k.tot) + '</span>'] }] : []), { id: 'sigDemoSkips', cls: 'vt vt-e' }) : '';
+          return { q: Q.tips, a: bad1 ? ['', t.name(bad1), ' cost the most: ' + sm(bad1.st.pnl) + ' over ' + bad1.st.n + ' trades.'] : good1 ? ['No group lost money. ', t.name(good1), ' made the most: ' + sm(good1.st.pnl) + '.'] : ['', 'Too few trades', ' to compare groups yet (6 or more are needed).'],
+            main: (C.length ? vwCards(C) : '') + (sk ? '<div class="vw-sk">' + sk + '</div>' : ''),
+            how: t.bad ? 'Groups of ' + t.minN + '+ trades by coin, level / type, timeframe, side, stop size, weekday and time held; tap one for its trades. The balance compounds, so leaving a group out would not add back exactly its money: read these as where to look first.' : '' };
+        } };
+      const on = vwShow(host, 'demo', PL_DMG, PL_DM, V);
+      set.classList.toggle('hidden', on !== 'set');
+      if (on === 'set') {
+        document.getElementById('plDemoNow').innerHTML = none ? '' : vwMinus(vwFacts(F('end', 'ret', 'n', 'dd', 'low', 'lev', 'fees').filter(Boolean), 'cx-tight', 'With these settings'));
+        document.getElementById('plDemoFoot').innerHTML = L && n ? '<b>How it works:</b> ' + esc(L.foot) : '';
+      }
+      if (on === 'res' && n) demoChartBind();
+    }
+    VW_DRAW.demo = () => demoLast ? plDmDraw() : demoDrawOut();
 
     /* =================== ESTIMATOR =================== */
     // What the alerts in view would likely make over a coming week, month, 3, 6 or 12
@@ -16746,28 +16917,36 @@
       const e = estRaw(); e[k] = v; state.ui.sigEst = e; save();
       if (k === "p" || k === "u") renderSigEstNow(); else estDrawOut();
     }
-    function estPick(k) { estSet("p", k); }
+    function estPick(k) { if (plOn()) vwSet('est', k); else estSet("p", k); }
+    // The new look (v.367): a button per period, and Every period beside each other.
+    const PL_ESTG = ['How long', 'Compare'], PL_EST = EST_PERIODS.map(p => ({ k: p.k, l: p.label })).concat([{ k: 'custom', l: 'Custom' }, { k: 'all', l: 'Every period', g: 1 }]);
+    const plEstKey = () => (state.ui.vw || {}).est === 'all' ? 'all' : PL_EST.some(x => x.k === estRaw().p) ? estRaw().p : '1m';
+    VW_DRAW.est = () => { const k = vwKey('est', PL_EST); if (k !== 'all') { const e = estRaw(); e.p = k; state.ui.sigEst = e; save(); } renderSigEstNow(); };
     function renderSigEstNow() {
       const host = document.getElementById('sigEst');
       if (!host) return;
       const e = estRaw(), pk = estPicked(), cust = pk.k === 'custom';
       const segBtn = (on, label, click, data) => '<button type="button" ' + data + ' onclick="' + click + '" class="px-2 py-1 rounded-md font-semibold ' + (on ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white') + '">' + label + '</button>';
       const box = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
+      const long = '<input type="number" id="sigEstN" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
+        + '<select id="sigEstU" onchange="estSet(\'u\', this.value)" class="' + box + '">' + EST_UNITS.map(u => '<option value="' + u.k + '"' + (e.u === u.k ? ' selected' : '') + '>' + u.label + '</option>').join('') + '</select>';
+      // The box to type in stands between the words and the figures: neither draws it again.
+      if (plOn()) { host.innerHTML = '<div id="plEstV" class="vw-top"></div>' + (cust && plEstKey() !== 'all' ? '<div id="sigEstForm" class="vw-ask"><span>How long</span>' + long + '</div>' : '') + '<div id="plEst"></div>'; estDrawOut(); return; }
       host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Estimator</h3></div>'
         + '<p class="text-slate-500 text-[11px] mb-3">Pick a period: what the alerts in view would likely make in it, from their own history. Follows every filter above.</p>'
         + '<div id="sigEstForm" class="flex flex-wrap items-end gap-3 mb-3 pb-3 border-b border-terminal-border">'
         + '<div><span class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">Period</span><div class="flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">'
         + EST_PERIODS.map(p => segBtn(pk.k === p.k, p.label, "estPick('" + p.k + "')", 'data-estp="' + p.k + '"')).join('') + segBtn(cust, 'Custom', "estPick('custom')", 'data-estp="custom"') + '</div></div>'
-        + (cust ? '<div><span class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">How long</span><div class="flex items-center gap-1.5">'
-          + '<input type="number" id="sigEstN" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
-          + '<select id="sigEstU" onchange="estSet(\'u\', this.value)" class="' + box + '">' + EST_UNITS.map(u => '<option value="' + u.k + '"' + (e.u === u.k ? ' selected' : '') + '>' + u.label + '</option>').join('') + '</select></div></div>' : '')
+        + (cust ? '<div><span class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">How long</span><div class="flex items-center gap-1.5">' + long + '</div></div>' : '')
         + '</div><div id="sigEstOut"></div>';
       estDrawOut();
     }
     function estDrawOut() {
-      const out = document.getElementById('sigEstOut');
+      const pl = plOn(), out = document.getElementById(pl ? 'plEstV' : 'sigEstOut');
       if (!out) return;
-      const B = estBase;
+      const B = estBase, on = pl ? plEstKey() : '';
+      if (pl) state.ui.vw = Object.assign({}, state.ui.vw, { est: on });
+      if (pl && !B) { const none = () => ({ q: 'What could a period make?', ctl: '<p class="pl-mut">No alerts with a result in this view yet. Widen the period or pick another channel.</p>' }); vwShow(out, 'est', PL_ESTG, PL_EST, Object.fromEntries(PL_EST.map(x => [x.k, none])), document.getElementById('plEst')); return; }
       if (!B) { out.innerHTML = '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
       const pk = estPicked(), cfg = demoCfg(), cur = cfg.cur, m = v => money(v, cur), sm = v => signedMoney(v, cur);
       const tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400', cnt = v => Number(v).toLocaleString('en-US');
@@ -16789,7 +16968,8 @@
         const last = B.D >= H ? estWalk(dr, j => B.D - H + j, H) : null;
         return { k, label, H, s, last, lastEnd: last && mv ? estMoney(cfg, last.M) : null, runs };
       };
-      const list = EST_PERIODS.map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
+      // One period on the screen: only that one is worked out.
+      const list = EST_PERIODS.filter(p => !pl || on === 'all' || on === p.k).map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
       if (pk.k === 'custom' && !pk.err) list.push(one('custom', pk.label, pk.days));
       const sel = pk.err ? null : list.find(x => x.k === pk.k);
       const ret = v => v == null ? null : (v - cfg.start) / cfg.start * 100;
@@ -16806,6 +16986,8 @@
       const notes = [];
       if (st.n < 30) notes.push('Only ' + st.n + ' result' + (st.n === 1 ? '' : 's') + ': a couple of trades swing this, so read it as a rough guess.');
       if (sel && B.D < sel.H) notes.push('The history in view is ' + B.D + ' day' + (B.D === 1 ? '' : 's') + ', shorter than ' + sel.label + ': the runs reuse those days. Set Period to All above for a longer history.');
+      const how = 'the history in view is cut into calendar days (a day keeps all its alerts; quiet days count too). Each run picks that many days at random and adds them up, so busy and quiet stretches both show. Past results, not a promise: markets change. Alerts never filled or still open are not counted.';
+      if (pl) { plEstDraw({ out, on, list, sel, pk, B, st, cfg, mv, moneyWhy, notes, how, m, sm, ret, cnt, riskTxt, bkl, placed: run ? run.trades.length : 0, sk }); return; }
       const card = (l, v, sub, c, tip, id) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col"' + (id ? ' data-est="' + id + '"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + '</div></div>';
       let stats = '';
       if (pk.err) stats = '<p class="text-rose-400 mb-3">' + esc(pk.err) + '</p>';
@@ -16830,9 +17012,49 @@
             + '<td class="pr-3 text-right ' + (s.up >= 50 ? 'text-emerald-400' : 'text-rose-400') + '">' + pct(s.up) + '</td><td class="pr-3 text-right text-rose-400">' + (s.dd ? '-' + s.dd.toFixed(2) + 'R' : '0R') + '</td>'
             + '<td class="text-right ' + (x.last ? tone(x.last.R.e) : 'text-slate-500') + '">' + (x.last ? rfmt(x.last.R.e) : '—') + '</td></tr>'; }).join('')
         + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-1">Tap a row to pick it. Likely = the middle of ' + EST_RUNS.toLocaleString('en-US') + ' runs; 8 in 10 runs land between the two figures. Last, real = what the last days of the history really did.</p></div>';
-      out.innerHTML = moneyLine + basis + notes.map(t => '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>').join('') + stats + (plOn() && sel ? plEstHtml(sel, cfg, mv, ret, m, sm) : '') + table
-        + '<p class="text-[10px] text-slate-500 mt-3">How: the history in view is cut into calendar days (a day keeps all its alerts; quiet days count too). Each run picks that many days at random and adds them up, so busy and quiet stretches both show. Past results, not a promise: markets change. Alerts never filled or still open are not counted.</p>';
+      out.innerHTML = moneyLine + basis + notes.map(t => '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>').join('') + stats + table
+        + '<p class="text-[10px] text-slate-500 mt-3">How: ' + how + '</p>';
       watchStatRows(out);
+    }
+
+    // The new look's views: one period (its range and how the runs spread, the rest beside them) or every period in a table.
+    function plEstDraw(E) {
+      const { on, sel, B, st, cfg, mv, m, sm, ret, cnt } = E, R = v => plNum(v) + 'R', P = v => plNum(v) + '%', T = v => v == null ? '' : v >= 0 ? 'pos' : 'neg', runs = EST_RUNS.toLocaleString('en-US');
+      const span = (v, f) => '<span class="' + plTone(v) + '">' + f(v) + '</span>', back = 'What the alerts in view really did in the last days of the history, ' + fmtDayY(B.last) + ' back.';
+      const ctl = (B.lk ? luckLine(B.lk, 'sigEstLuck', B.lk.k === 'ok' ? '' : '<span class="text-[11px] text-amber-300">The estimate assumes this history repeats, so read it with that in mind.</span>') : '') + E.notes.map(t => '<p class="pl-warn">' + esc(t) + '</p>').join('');
+      // How the money is worked out, and where to change it.
+      const money = '<p class="cx-how" id="sigEstMoney"><b>Money as the Demo account:</b> ' + (cfg.err ? '<span class="pl-neg">' + esc(cfg.err) + '</span>'
+        : m(cfg.start) + ' start · ' + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(E.riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(E.bkl) + (E.sk ? ' (places ' + cnt(E.placed) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '')
+          + (E.moneyWhy ? ' · <span class="pl-warn">' + esc(E.moneyWhy) + '</span>' : '')) + ' <button type="button" class="pl-a" onclick="setSigSec(\'demo\');vwSet(\'demo\',\'set\')">Change</button></p>';
+      const one = () => {
+        const q = 'What would ' + (sel ? sel.label : 'that long') + ' likely make?';
+        if (!sel) return { q, ctl: '<p class="pl-neg">' + esc(E.pk.err) + '</p>' };
+        const s = sel.s, L = sel.last, r = sel.runs.map(p => p.R.e), dd = sel.runs.map(p => p.R.dd), ends = mv ? sel.runs.map(p => estMoney(cfg, p.M)) : null;
+        const row = (l, a, b, c, f) => [l, f(a), '<b>' + f(b) + '</b>', f(c)], rows = [row('Net R', s.r10, s.r, s.r90, v => span(v, R)), row('Trades', s.n10, s.n, s.n90, cnt)];
+        if (ends) rows.push(row('Money', s.end10 - cfg.start, s.end - cfg.start, s.end90 - cfg.start, v => span(v, sm)), row('Return', ret(s.end10), ret(s.end), ret(s.end90), v => span(v, P)));
+        rows.push(row('Worst fall', -s.dd90, -s.dd, -estQ(dd, 0.1), v => '<span class="pl-neg">' + (Math.abs(v) < 0.005 ? '0.00R' : R(v)) + '</span>'));
+        // Spread: how the runs' Net R fell, in up to 24 bars.
+        const lo = arrMin(r), hi = arrMax(r), nb = 24, w = (hi - lo) / nb || 1, bins = new Array(nb).fill(0);
+        r.forEach(v => { bins[Math.min(nb - 1, Math.floor((v - lo) / w))]++; });
+        const top = arrMax(bins), better = L ? Math.round(r.filter(v => v < L.R.e).length / r.length * 100) : null;
+        const bars = bins.map((c, i) => '<i class="' + (lo + (i + 0.5) * w < 0 ? 'neg' : '') + '" style="height:' + (c / top * 100).toFixed(1) + '%" title="' + plRR(lo + i * w) + ' to ' + plRR(lo + (i + 1) * w) + ': ' + c + ' runs"></i>').join('');
+        const at0 = (0 - lo) / (hi - lo) * 100, zero = at0 > 12 && at0 < 88 ? '<span style="left:' + at0.toFixed(1) + '%">0</span>' : '';
+        return { q, ctl, a: ['Most likely ', R(s.r) + (mv ? ' (' + sm(s.end - cfg.start) + ')' : ''), '. 8 in 10 runs land between ' + R(s.r10) + ' and ' + R(s.r90) + '.'],
+          main: vwCards([['Range', '<span class="pl-mut">Bad = 1 run in 10 does worse</span>', plTbl([['Outcome'], ['Bad 10%', 1], ['Likely', 1], ['Good 10%', 1]], rows, { id: 'plEstRange', cls: 'vt vt-9' })],
+            ['Spread of ' + runs + ' runs', '<span class="pl-mut">Net R</span>', '<div class="pl-box pl-hist" id="plEstHist"><div class="pl-hb">' + bars + '</div><div class="pl-hx"><span style="left:0">' + plRR(lo) + '</span>' + zero + '<span style="right:0">' + plRR(hi) + '</span></div></div>']]),
+          facts: [{ l: 'Chance of profit', v: pct(s.up), s: 'runs that ended above 0R', t: s.up >= 50 ? 'pos' : 'neg', id: 'plEst_up' }, { l: 'Wins / losses', v: '<span class="pl-pos">' + cnt(s.w) + 'W</span> / <span class="pl-neg">' + cnt(s.l) + 'L</span>', s: pct(st.win) + ' of past alerts won · ' + cnt(sel.H) + ' days', h: 1, id: 'plEst_wl' },
+            { l: 'Balance', v: mv ? m(s.end) : 'No estimate', s: mv ? 'from ' + m(cfg.start) : 'see the money line below', t: mv ? T(s.end - cfg.start) : '', id: 'plEst_bal' },
+            { l: 'Last ' + sel.label + ', real', v: L ? R(L.R.e) : 'Not long enough', s: L ? cnt(L.n) + ' trades' + (sel.lastEnd != null ? ' · ' + P(ret(sel.lastEnd)) : '') + ' · better than ' + better + '% of runs' : 'history is only ' + B.D + ' day' + (B.D === 1 ? '' : 's'), t: L ? T(L.R.e) : '', tip: back, id: 'plEst_last' },
+            { l: 'History it is from', v: cnt(st.n) + ' alert' + (st.n === 1 ? '' : 's'), s: cnt(B.D) + ' days, ' + (st.n / B.D).toFixed(1) + ' a day · average ' + rfmt(st.avg), tip: fmtSpan(B.first, B.last), id: 'plEst_hist' }],
+          how: E.how.replace(/^t/, 'T'), more: money };
+      };
+      const all = () => {
+        const X = E.list, a = X[0], z = X.reduce((b, x) => x.H > b.H ? x : b, a);
+        return { q: 'What could each period make?', ctl, a: ['The chance of profit goes from ', pct(a.s.up) + ' over ' + a.label + ' to ' + pct(z.s.up) + ' over ' + z.label, '.'],
+          main: plTbl([['Period'], ['Trades', 1], ['Total R', 1], ['8 in 10 runs', 1], ['Balance', 1], ['Return', 1], ['Profit chance', 1], ['Worst fall', 1], ['Last, real', 1]], X.map(x => { const s = x.s; return { attr: 'data-estrow="' + x.k + '" onclick="estPick(\'' + x.k + '\')" style="cursor:pointer"', cells: [esc(x.label), cnt(s.n), '<b>' + span(s.r, R) + '</b>', R(s.r10) + ' to ' + R(s.r90), mv ? span(s.end - cfg.start, () => m(s.end)) : 'no estimate', mv ? span(ret(s.end), P) : 'no estimate', '<span class="' + (s.up >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(s.up) + '</span>', '<span class="pl-neg">' + (s.dd ? '−' + s.dd.toFixed(2) + 'R' : '0R') + '</span>', x.last ? span(x.last.R.e, R) : 'too short'] }; }), { id: 'sigEstTable', cls: 'vt vt-es' }),
+          how: 'Tap a row to open it. Total R is the middle of ' + runs + ' runs, and 8 in 10 runs land between the two figures beside it. Last, real is what the last days of the history really did. ' + E.how.replace(/^t/, 'T'), more: money };
+      };
+      vwShow(E.out, 'est', PL_ESTG, PL_EST, Object.assign(Object.fromEntries(PL_EST.map(x => [x.k, one])), { all }), document.getElementById('plEst'));
     }
 
     /* =================== FIB LEVELS =================== */
@@ -27420,56 +27642,6 @@
       if (last && last < wk) return { day: last, live: false, why: 'No alert in this view since ' + fmtDayY(last) + ' · counted back from then' };
       return { day: today, live: true, why: '' };
     }
-    // ---- One view at a time (v.367, lakky 2026-12-22 on the new Breakdowns: "i want that same for all so i dont have to scroll
-    // much so do it for all specially for backtest report and make sure everything align with each other"). A long page has its
-    // buttons on top, in groups, and one view open: the question it answers, the answer in a line, what shows it beside its main
-    // figures (both as tall as each other), and how to read it. Only the view on screen is worked out.
-    // G: the groups' names ('': none). L: [{ k, l (button), g (its group), off (nothing in it here: dimmed) }]. fn: what a tap runs, $ = k.
-    function vwBar(G, L, cur, fn, attr) {
-      return '<div class="cx-sw">' + G.map((l, i) => {
-        const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
-        return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span onclick="vwGrp(this)">' + l + '</span>' : '>')
-          + B.map(x => plChip(x.k === cur, x.l, fn.replace('$', x.k), attr + '="' + x.k + '" aria-pressed="' + (x.k === cur) + '"' + (x.off ? ' title="Nothing to show for this view"' : '')).replace('"pl-chip', x.off ? '"pl-chip bk-one' : '"pl-chip')).join('') + '</div>';
-      }).join('') + '</div>';
-    }
-    // On a phone a group's name is a tab: only the open group's buttons are drawn there, and the name opens the group.
-    function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && window.innerWidth < 640 && !g.classList.contains('in')) b.click(); }
-    // Its main figures: [{ l, v, s (small line), t (pos / neg), id, h (v and s are html), tip }].
-    const vwFacts = (F, cls, head) => '<div class="pl-box cx-facts' + (cls ? ' ' + cls : '') + '">' + (head ? '<div class="cx-fh">' + head + '</div>' : '') + F.map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + (f.h ? f.v : esc(f.v)) + '</b>' + (f.s ? '<span class="s">' + (f.h ? f.s : esc(f.s)) + '</span>' : '') + '</div>').join('') + '</div>';
-    // One view. a: [before, the answer, after]; act: what stands at the right of the question; ctl: its own buttons; main: what
-    // shows it (html); facts beside it (wide: under it); how: plain words; more: html under it all.
-    function vwSec(o) {
-      const F = (o.facts || []).filter(Boolean);
-      return '<section class="pl-sec cx-sec"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
-        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + (o.note ? '<p class="cx-note">' + esc(o.note) + '</p>' : '')
-        + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '')
-        + (o.main && F.length && !o.wide ? '<div class="cx-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="cx-m">' + o.main + '</div>' + vwFacts(F, '', o.fh) + '</div>' : (o.main || '') + (!F.length ? '' : o.main ? vwFacts(F, 'cx-row') : '<div class="cx-two">' + vwFacts(F) + '</div>'))
-        + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + esc(o.how) + '</p>' : '') + (o.more || '') + '</section>';
-    }
-    // Boxes side by side, as tall as each other, each with its name and a link: [[name, link, html]].
-    const vwCards = C => '<div class="vw-g" style="--n:' + C.length + '">' + C.map(c => '<div class="vw-card"><div class="vw-ch"><h4>' + c[0] + '</h4>' + (c[1] || '') + '</div>' + c[2] + '</div>').join('') + '</div>';
-    // A page of views: the picked one (state.ui.vw[page], else the first) drawn into host. f: { key: () => the view }; back: which.
-    // VW_DRAW[page] draws the page again after a tap on one of its buttons.
-    const VW_DRAW = {}, vwKey = (p, L) => { const k = (state.ui.vw || {})[p]; return L.some(x => x.k === k) ? k : L[0].k; };
-    function vwShow(host, p, G, L, f) {
-      const k = vwKey(p, L);
-      host.innerHTML = '<div class="cx vw">' + vwBar(G, L, k, "vwSet('" + p + "','$')", 'data-vwb') + vwSec({ ...f[k](), attr: ' data-vwon="' + p + ':' + k + '"' }) + '</div>';
-      return k;
-    }
-    function vwSet(p, k) {
-      state.ui.vw = Object.assign({}, state.ui.vw, { [p]: k }); save();
-      withOutcomeCache(() => inSigScope(VW_DRAW[p]));
-      const s = document.querySelector('[data-vwon^="' + p + ':"]'), h = s && s.closest('.vw'), b = h && h.querySelector('[data-vwb="' + k + '"]'); if (b) b.focus({ preventScroll: true });
-      vwFit(h);
-    }
-    // After a tap: as much of the view as fits comes on the screen, and its buttons (or lim, a bar above them) stay on it.
-    function vwFit(host, lim) {
-      const bar = lim || host && host.querySelector('.cx-sw'); if (!host || !bar || !bar.getClientRects().length) return;
-      const hd = document.querySelector('header'), top = (hd && getComputedStyle(hd).position === 'sticky' ? hd.getBoundingClientRect().bottom : 0) + 10;
-      const b = bar.getBoundingClientRect().top - top, e = host.getBoundingClientRect().bottom + 14 - window.innerHeight, by = b < 0 ? b : Math.min(b, Math.max(0, e));
-      if (Math.abs(by) > 4) window.scrollBy({ top: by, behavior: 'smooth' });
-    }
-
     // ---- Overview ----
     // Six views since v.367 (it was a page of four screens): each works out only its own numbers.
     function plOverview(pairs) {
@@ -28791,29 +28963,6 @@
 
     // ---- Dashboard (laptop): balance, month, today, win rate, avg trade, goal; equity + daily P&L ----
     // ---- v.265 laptop: Estimator range + spread, Best settings summary (read the engines' own results) ----
-    function plEstHtml(sel, cfg, mv, ret, m, sm) {
-      if (!sel || !sel.runs || !sel.runs.length) return '';
-      const runs = sel.runs, r = runs.map(p => p.R.e), dd = runs.map(p => p.R.dd), q = (a, p) => estQ(a, p);
-      const ends = mv ? runs.map(p => estMoney(cfg, p.M)) : null, s = sel.s;
-      const row = (l, a, b, c, f) => [l, f(a), f(b), f(c)];
-      const rows = [row('Net R', s.r10, s.r, s.r90, v => plRv(v)), row('Trades', s.n10, s.n, s.n90, v => Number(v).toLocaleString('en-US'))];
-      if (ends) {
-        rows.push(row('Money', q(ends, 0.1) - cfg.start, s.end - cfg.start, q(ends, 0.9) - cfg.start, v => '<span class="' + plTone(v) + '">' + sm(v) + '</span>'));
-        rows.push(row('Return', ret(q(ends, 0.1)), ret(s.end), ret(q(ends, 0.9)), v => '<span class="' + plTone(v) + '">' + plNum(v) + '%</span>'));
-      }
-      rows.push(row('Max fall', -q(dd, 0.9), -q(dd, 0.5), -q(dd, 0.1), v => '<span class="pl-neg">' + (Math.abs(v) < 0.005 ? '0.00' : plNum(v)) + '</span>'));
-      const range = plSec('Range', 'Bad = 1 run in 10 does worse', plTbl([['Outcome'], ['Bad 10%', 1], ['Likely', 1], ['Good 10%', 1]], rows, { id: 'plEstRange' }));
-      // Spread: how the runs' Net R fell, in up to 24 bars.
-      const lo = Math.min(...r), hi = Math.max(...r), nb = 24, w = (hi - lo) / nb || 1, bins = new Array(nb).fill(0);
-      r.forEach(v => { bins[Math.min(nb - 1, Math.floor((v - lo) / w))]++; });
-      const top = Math.max(...bins), L = sel.last;
-      const bars = bins.map((c, i) => { const mid = lo + (i + 0.5) * w; return '<i class="' + (mid < 0 ? 'neg' : '') + '" style="height:' + (c / top * 100).toFixed(1) + '%" title="' + plRR(lo + i * w) + ' to ' + plRR(lo + (i + 1) * w) + ': ' + c + ' runs"></i>'; }).join('');
-      const zero = lo < 0 && hi > 0 ? '<span style="left:' + ((0 - lo) / (hi - lo) * 100).toFixed(1) + '%">0</span>' : '';
-      const better = L ? Math.round(r.filter(v => v < L.R.e).length / r.length * 100) : null;
-      const spread = plSec('Spread of ' + runs.length.toLocaleString('en-US') + ' runs', 'Net R', '<div class="pl-box pl-hist" id="plEstHist"><div class="pl-hb">' + bars + '</div><div class="pl-hx"><span style="left:0">' + plRR(lo) + '</span>' + zero + '<span style="right:0">' + plRR(hi) + '</span></div></div>'
-        + '<p class="pl-foot">' + (L ? 'Last real ' + esc(sel.label) + ': <b>' + plRv(L.R.e) + 'R</b>, better than ' + better + '% of runs.' : 'The history in view is shorter than ' + esc(sel.label) + ', so there is no last real one to compare.') + '</p>');
-      return '<div class="pl-only pl-g pl-g2" id="plEst">' + range + spread + '</div>';
-    }
     function plBest(r) {
       const cb = r.combo, st = cb && cb.st, cur = r.cur, v = bsVerdict(r), rk = r.rnd, oos = r.oos;
       if (!st || !st.n) return '';
