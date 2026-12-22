@@ -7863,6 +7863,14 @@ async function phoneFitRun() {
       return { bad, n: seen.size };
     });
     check(!bars.bad.length && bars.n >= 6, 'tab bars that scroll up and down (' + bars.n + ' seen): ' + bars.bad.join(', '));
+    // The open section's tab is in view, and a redraw does not move the bar.
+    const tab = await page.evaluate(async () => {
+      switchTab('signals'); const bar = document.getElementById('sigSecBar'), out = [];
+      for (const k of ['overview', 'market', 'lp', 'overview']) { setSigSec(k); await new Promise(r => setTimeout(r, 60)); const b = bar.getBoundingClientRect(), t = bar.querySelector('.tab.on').getBoundingClientRect(); if (t.left < b.left - 1 || t.right > b.right + 1) out.push(k + ' ' + Math.round(t.left) + '-' + Math.round(t.right)); }
+      bar.scrollLeft = 150; renderSignalsTable(); await new Promise(r => setTimeout(r, 60)); if (Math.abs(bar.scrollLeft - 150) > 2) out.push('redraw moved the bar to ' + bar.scrollLeft);
+      return out;
+    });
+    check(!tab.length, 'open section tab out of view: ' + tab.join(', '));
     // The closed trade inspector leaves no shadow at the right edge; open, it has one.
     const dr = await page.evaluate(() => { const d = document.getElementById('tradeInspectorDrawer'), v = () => getComputedStyle(d).boxShadow === 'none', a = v(); d.classList.remove('translate-x-full'); const b = v(); d.classList.add('translate-x-full'); return [a, b]; });
     check(dr[0] && !dr[1], 'trade inspector shadow off when closed / open: ' + dr);
