@@ -7853,6 +7853,24 @@ async function phoneFitRun() {
         check(c.grid === 'grid' && c.first && c.label === '"Entry"', 'alert log card: ' + JSON.stringify(c));
       }
     }
+    // Bars that scroll sideways have nothing to scroll up and down (v.352): with 1px spare, iPhone dragged the tabs out of the bar.
+    const bars = await page.evaluate(async () => {
+      const bad = [], seen = new Set();
+      for (const [t, go] of [['signals', () => setSigSec('best')], ['dashboard', () => setDashSec('overview')], ['analysis', () => setAnSec('report')], ['calculator', () => calcUpdate({ view: 'quick' })], ['data', () => openSettings('books')]]) {
+        switchTab(t); go(); await new Promise(r => setTimeout(r, 100));
+        [...document.querySelectorAll('main .tabs, main .seg')].filter(e => e.offsetParent).forEach(e => { seen.add(e.id); e.scrollTop = 99; if (e.scrollTop || e.scrollHeight > e.clientHeight || getComputedStyle(e).overflowY !== 'hidden') bad.push(t + ' #' + e.id + ' ' + e.scrollHeight + '/' + e.clientHeight); });
+      }
+      return { bad, n: seen.size };
+    });
+    check(!bars.bad.length && bars.n >= 6, 'tab bars that scroll up and down (' + bars.n + ' seen): ' + bars.bad.join(', '));
+    // The open section's tab is in view, and a redraw does not move the bar.
+    const tab = await page.evaluate(async () => {
+      switchTab('signals'); const bar = document.getElementById('sigSecBar'), out = [];
+      for (const k of ['overview', 'market', 'lp', 'overview']) { setSigSec(k); await new Promise(r => setTimeout(r, 60)); const b = bar.getBoundingClientRect(), t = bar.querySelector('.tab.on').getBoundingClientRect(); if (t.left < b.left - 1 || t.right > b.right + 1) out.push(k + ' ' + Math.round(t.left) + '-' + Math.round(t.right)); }
+      bar.scrollLeft = 150; renderSignalsTable(); await new Promise(r => setTimeout(r, 60)); if (Math.abs(bar.scrollLeft - 150) > 2) out.push('redraw moved the bar to ' + bar.scrollLeft);
+      return out;
+    });
+    check(!tab.length, 'open section tab out of view: ' + tab.join(', '));
     // The closed trade inspector leaves no shadow at the right edge; open, it has one.
     const dr = await page.evaluate(() => { const d = document.getElementById('tradeInspectorDrawer'), v = () => getComputedStyle(d).boxShadow === 'none', a = v(); d.classList.remove('translate-x-full'); const b = v(); d.classList.add('translate-x-full'); return [a, b]; });
     check(dr[0] && !dr[1], 'trade inspector shadow off when closed / open: ' + dr);

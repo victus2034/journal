@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.351">
+  <meta name="app-version" content="2026-12-22.352">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1126,6 +1126,15 @@
   <style id="phone-fit">
     /* Closed, the trade inspector is parked just off the right edge: no shadow there, or it shows on the page (v.350). */
     #tradeInspectorDrawer.translate-x-full{box-shadow:none}
+    /* A bar that scrolls sideways must not have a pixel to scroll up and down: iPhone then drags its tabs up out of the bar
+       (v.352, lakky: the section tabs vanished on a swipe). So no spare height, and no vertical scrolling. */
+    body.pro-lap #sigSecBar{overflow-y:hidden!important}
+    body.pro-lap #sigSecBar>.tab{margin-bottom:0}
+    @media (max-width:639.98px){
+      .tabs,.seg,#accountsBar{overflow-y:hidden!important}
+      .tabs>.tab{margin-bottom:0}
+      .seg{height:auto!important;min-height:min-content;flex-shrink:0}
+    }
     /* Phone tables (v.350, lakky's iPhone screenshot of Best settings: "not properly optimised"). Nothing slides the page
        sideways: small tables fit, the widest ones (.pl-stack) turn into cards, the rest scroll in their own box with
        the first column held in place. */
@@ -19788,6 +19797,13 @@
         bar.appendChild(b);
       });
       document.querySelectorAll('[' + attr + ']').forEach(el => el.classList.toggle('hidden', el.getAttribute(attr) !== cur));
+      // A newly opened section's tab comes into view in a bar that scrolls sideways (phones); a redraw leaves the bar where it is.
+      const on = bar.querySelector('.tab.on');
+      if (on && bar.dataset.cur !== cur && bar.clientWidth) {
+        bar.dataset.cur = cur;
+        const b = bar.getBoundingClientRect(), t = on.getBoundingClientRect();
+        if (t.left < b.left || t.right > b.right) bar.scrollLeft += t.left - b.left - (b.width - t.width) / 2;
+      }
     }
     // Sections that take real work are drawn only when open, from the alerts the
     // filters last picked, so a filter click redraws one section instead of five.
@@ -25656,6 +25672,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.352', pr: 258, title: 'Phone: section tabs stay in their bar', pts: ['The section tabs (Overview, Best settings, Losing phase...) no longer slide up out of sight on an iPhone: the bar moves sideways only', 'Same fix on the Zone / Fib / Trendline and Saved bars, and the tab bars on Home, Analysis, Calc and Settings', 'Opening a section brings its tab into view in the bar'] },
       { v: '2026-12-22.351', pr: 256, title: 'Best settings waits until the search is done', pts: ['The best mix no longer shows while the search is still running (walk-forward, bull / bear / sideways days): it shows once every step is done', 'Search again hides the older result until the new one is ready; Stop still shows the best found so far'] },
       { v: '2026-12-22.350', pr: 257, title: 'Phone: Signals tables fit the screen', pts: ['The page no longer slides sideways on a phone (Best settings did, with its rows cut off on the left and blank space on the right)', 'Best settings tables fit the screen; Top mixes, the Alert log, By period and Leave out the best trades are cards, each number under its name', 'Wider tables scroll in their own box and keep the first column in view; long notes sit under their title'] },
       { v: '2026-12-22.349', pr: 252, title: 'Losing phase: clear picks, own TP / trail; Indicator settings', pts: ['Losing phase: Off / On chips, the picked option lights up, and a Your pick line says the whole rule. New Exits line: in a phase, trade with your own TP (1R-3R) and trail (TP step, SL gap); Best settings tries them too', 'EMA, BTC volatility and ADX sit under one Indicator settings row with Off / On (like Max trades) and say in words what they do; Losing phase Filters chips show each, + add turns one on for the phase only', 'EMA: a Suggested line (★ the tab\'s tested best, 9 / 21 and 12 / 26 MACD crosses, 50 / 200 golden, 9 / 21 / 50 stack, price vs 200), lengths 8-233 with the Fibonacci EMAs, EMA cross, EMA stack and Not choppy. Losing phase: Try each EMA in the phase, plus profit factor, average win / loss, best / worst and trades inside phases'] },
