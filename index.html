@@ -1151,6 +1151,9 @@
       .pl-sh>.pl-note{justify-content:flex-start;min-width:0}
       .pl-sh.pl-sub{margin-top:.6rem}
       .pl-sh.pl-sub h3,body.pro-lap .pl-sh.pl-sub h3{flex:1 0 auto}
+      /* The Alert log's result chips wrap: in one line the last ones were cut off (v.356). */
+      .pl-ctl>.pl-seg{flex-wrap:wrap;gap:.3rem;border:0;overflow:visible}
+      .pl-ctl>.pl-seg .pl-chip{border:1px solid var(--line2);border-radius:4px}
       /* Words wrap, numbers stay whole. */
       body.pro-lap .pl-t :is(th,td){padding:.5rem .4rem}
       body.pro-lap .pl-t :is(th,td):first-child{padding-left:.65rem}
@@ -1194,6 +1197,7 @@
       #plLogT td[data-l="Alert (IST)"]{order:5;color:var(--dim)}
       #plLogT td[data-l="TF"]{order:6}
       #plLogT td[data-l="Status"]{order:7}
+      #plLogT td[data-l="Status"] .pl-dot{white-space:normal}
       #plLogT td[data-l="My P&L"]{order:8}
       #plLogT td[data-l="Entry"]{order:9}
       #plLogT td[data-l="Stop"]{order:10}
@@ -12466,24 +12470,45 @@
     function tgtNoneEarly(sig) { return tgtAlertMs(sig) + TGT_BARS * tfMinutes(sig.timeframe) * 60000 > Date.now(); }
     function tgtRetry() { Object.keys(tgtTried).forEach(k => delete tgtTried[k]); Object.keys(slcTried).forEach(k => delete slcTried[k]); tgtFail = 0; slcFail = 0; renderSignalsTable(); }
     // One line on what the target covers, for the strip and the compare card.
+    // Why an alert with no result is no open trade: a NO_RES key, or "" when it is open (or still waits for its entry).
+    // One rule for the Alert log, Latest alerts and the open counts (lakky, 2026-12-22: "open shows wrong data it shows
+    // trades of apr are open": Open held four alerts of Apr - Jun 2023, older than their coin's first candles, so with
+    // no SL, no price walk and a target of 3x the entry or below zero).
+    const NO_RES = {
+      timeout: ["Timed out", "Entered, but neither TP nor SL came within the scanner's time limit, so it books no result"],
+      none: ["Not graded", "The scanner gave this alert no result"],
+      unread: ["Prices not read", "Its prices are not read yet: the result comes once they are"],
+      noData: ["No price data", "No candles to play it on: it is older than the coin's first candles, or the coin has none"],
+      noStop: ["No SL", "The SL picked finds no stop for it, so there is no trade"],
+      badStop: ["Bad SL", "Its SL is on the wrong side of the entry, so there is no trade"]
+    };
+    function sigNoRes(sig) {
+      if (!sigTgt()) {
+        if (sig.filled !== true) return /^not /.test(gradingState(sig).label) ? "none" : "";
+        return sig.outcome === "timeout" ? "timeout" : sig.kind || sig.scoredDaily || /pending/i.test(sig.outcome || "") ? "" : "none";
+      }
+      if (sig.slWait) return "unread";
+      if (sig.slNone) {
+        const k = slcKey(sig.slFrom || sig), st = tgtCache()[k] || slcLive[k];
+        return (st && st.none) || (isNseSig(sig) && !syncReady()) ? "noData" : "noStop";
+      }
+      const why = tgtWhy(sig), w = why ? null : tgtPath(sig);
+      return why ? (why === "bad stop" ? "badStop" : "noData") : !w ? "unread" : tgtNoData(w) ? "noData" : "";
+    }
     // Filled alerts with no result yet (lakky, 2026-12-04: "logical means real life results"). The strip's
     // totals are closed trades only, and "Filled 54 · 0 no fill · 1 waiting" hid that 12 of those 54 were still
     // open and 5 had no stop under the SL picked (Wick or body 0.5%: no candle that far, so no trade).
     // n = still open, r = their R if closed at the last price read (fees counted; Exit at only: the scanner's
-    // own open trades have no price here), priced = how many of n that is; noStop = filled, but no stop this way;
-    // none = Scanner exit: filled, but the scanner gave no R (still open, or closed by its time limit); noData = no
-    // candles to replay it on (a coin Delta doesn't list).
+    // own open trades have no price here), priced = how many of n that is; the rest is no open trade (sigNoRes).
     function sigOpenNow(pairs) {
       const tg = sigTgt(), nf = sigNoFee(), mv = sigStopMove(), tr = sigTrail(), px = sigPart();
-      const out = { n: 0, r: 0, priced: 0, noStop: 0, none: 0, noData: 0 };
+      const out = { n: 0, r: 0, priced: 0, noStop: 0, none: 0, noData: 0, unread: 0 };
       pairs.forEach(pr => {
         if (outcomeOf(pr) || tgtFilled(pr) !== true) return;
-        if (pr.signal.slNone) { out.noStop++; return; }
-        if (!tg) { out.none++; return; }
-        const w = tgtPath(pr.signal);
-        if (tgtNoData(w)) { out.noData++; return; }
+        const no = sigNoRes(pr.signal);
+        if (no) { out[no === "timeout" ? "none" : no === "badStop" ? "noStop" : no]++; return; }
         out.n++;
-        const o = w && !w.none ? tgtScore(pr.signal, w, tg, nf, mv, tr, px, true) : null;
+        const w = tg ? tgtPath(pr.signal) : null, o = w && !w.none ? tgtScore(pr.signal, w, tg, nf, mv, tr, px, true) : null;
         if (o && isFinite(o.r)) { out.r += o.r; out.priced++; }
       });
       return out;
@@ -16611,7 +16636,7 @@
         const unfilled = pairs.filter(pr => tgtFilled(pr) === false).length;
         const filledN = pairs.filter(pr => tgtFilled(pr) === true).length;
         const ungraded = pairs.length - filledN - unfilled, opn = sigOpenNow(pairs);
-        const openTxt = (opn.n ? ` · ${opn.n} open` : "") + (opn.noStop ? ` · ${opn.noStop} no stop` : "") + (opn.none ? ` · ${opn.none} no result` : "") + (opn.noData ? ` · ${opn.noData} no price data` : "");
+        const openTxt = (opn.n ? ` · ${opn.n} open` : "") + (opn.noStop ? ` · ${opn.noStop} no stop` : "") + (opn.none ? ` · ${opn.none} no result` : "") + (opn.noData ? ` · ${opn.noData} no price data` : "") + (opn.unread ? ` · ${opn.unread} not read yet` : "");
         const openNow = opn.priced ? `${opn.n} open: ${rfmt(opn.r)} now` : opn.n ? `${opn.n} open, not counted` : "";
         // In the order they fired: the deepest fall and the longest losing run.
         const gradedNow = sigGraded(pairs), run = sigRunStats(gradedNow.map(x => x.o.r));
@@ -16634,7 +16659,7 @@
           { big: 1, label: "Max drawdown", val: scored.length ? (run.maxDD ? "-" + run.maxDD.toFixed(2) + "R" : "0R") : "—", sub: scored.length ? `worst run: ${run.maxLs} loss${run.maxLs === 1 ? "" : "es"} in a row` : "", tip: "The deepest fall from a high of the running total, every alert in the order it fired at 1R. Worst run = the most losses in a row.", color: "text-rose-400" },
           Object.assign(worstItem('w'), { big: 1 }), Object.assign(worstItem('m'), { big: 1 }),
           { label: "Alerts", val: String(pairs.length), sub: `${taken} taken by you`, color: "text-slate-200" },
-          { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting` + openTxt, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} not filled yet` + (opn.n ? `; ${opn.n} filled and still open (no TP or SL yet)` : "") + (opn.noStop ? `; ${opn.noStop} filled, but the SL picked finds no stop for them, so they are no trade` : "") + (opn.none ? `; ${opn.none} filled with no result from the scanner (still open, or closed by its time limit)` : "") + (opn.noData ? `; ${opn.noData} have no prices to replay (a coin Delta doesn't list)` : "") + `. Only closed trades count in Win rate, Total R and the rest.` },
+          { label: "Filled", val: String(filledN), sub: `${unfilled} no fill · ${ungraded} waiting` + openTxt, color: "text-slate-200", tip: `${unfilled} never reached the entry; ${ungraded} not filled yet` + (opn.n ? `; ${opn.n} filled and still open (no TP or SL yet)` : "") + (opn.noStop ? `; ${opn.noStop} filled, but the SL picked finds no stop for them, so they are no trade` : "") + (opn.none ? `; ${opn.none} filled with no result from the scanner (closed by its time limit, or not graded)` : "") + (opn.noData ? `; ${opn.noData} have no prices to replay (older than the coin's first candles, or a coin with none)` : "") + (opn.unread ? `; ${opn.unread} whose prices are not read yet` : "") + `. Only closed trades count in Win rate, Total R and the rest.` },
           { label: "Profit factor", val: gl > 0 ? (gw / gl).toFixed(2) : (gw > 0 ? "∞" : "—"), sub: gw / Math.max(gl, 0.0001) >= 1.5 ? "healthy" : "thin", color: gw >= gl ? "text-emerald-400" : "text-rose-400" },
           { label: "Best / worst", val: scored.length ? statPair([rfmt(arrMax(rs)), "text-emerald-400", bestPr ? esc(bestPr.signal.symbol) : ""], [rfmt(arrMin(rs)), "text-rose-400", worstPr ? esc(worstPr.signal.symbol) : ""]) : "—", sub: scored.length ? "" : "single alert", tip: ["Best: " + describe(bestPr) + (pOfPick(bestPr) != null ? " (" + pfmt(pOfPick(bestPr)) + ")" : ""), "Worst: " + describe(worstPr) + (pOfPick(worstPr) != null ? " (" + pfmt(pOfPick(worstPr)) + ")" : ""), tipFor(worstPr)].filter(Boolean).join(". ").replace(/&middot;|·/g, "-"), color: "text-slate-200" }
         ];
@@ -17877,13 +17902,13 @@
       return bsWith(c, () => inSigScope(() => withOutcomeCache(() => {
         const bp = bsPairs(ctx.raw, ctx.range, null, true), pairs = bp.pairs, tg = sigTgt(), hold = sigHold(), tiny = state.ui.sigSkipTiny === true;
         sigLpOut = bp.lpOut;
-        const n = { alerts: pairs.length, trades: 0, tiny: 0, noFill: 0, open: 0, badStop: 0, noData: 0, unread: 0, dup: 0, from: "", to: "" }, ids = new Set();
+        const n = { alerts: pairs.length, trades: 0, tiny: 0, noFill: 0, open: 0, none: 0, badStop: 0, noData: 0, unread: 0, dup: 0, from: "", to: "" }, ids = new Set();
         pairs.forEach(pr => {
           const g = pr.signal, id = bsId(g);
           if (ids.has(id)) n.dup++; else ids.add(id);
           if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { n.tiny++; return; } }
           if (outcomeOf(pr)) { n.trades++; return; }
-          if (!tg) { if (g.filled === false || tgtFilled(pr) === false) n.noFill++; else n.open++; return; }
+          if (!tg) { if (g.filled === false || tgtFilled(pr) === false) n.noFill++; else if (sigNoRes(g)) n.none++; else n.open++; return; }
           if (g.slWait) { n.unread++; return; }
           if (g.slNone) { n.noData++; return; }
           const why = tgtWhy(g);
@@ -18552,7 +18577,7 @@
     function bsDataHtml(r) {
       const d = r.data;
       if (!d) return '';
-      const n = v => v.toLocaleString(), out = [[d.noFill, 'entry never reached'], [d.open, 'still open'], [d.noData, 'no price data'], [d.unread, 'prices not read'], [d.tiny, 'tiny stop (left out)'], [d.badStop, 'stop on the wrong side (left out)']].filter(x => x[0] > 0);
+      const n = v => v.toLocaleString(), out = [[d.noFill, 'entry never reached'], [d.open, 'still open'], [d.none, 'no result from the scanner'], [d.noData, 'no price data'], [d.unread, 'prices not read'], [d.tiny, 'tiny stop (left out)'], [d.badStop, 'stop on the wrong side (left out)']].filter(x => x[0] > 0);
       return '<p id="sigBestData" class="text-[10px] text-slate-500 mb-2">Data: ' + (d.from ? fmtDayY(d.from) + ' to ' + fmtDayY(d.to) : 'no alerts') + ' · best mix: ' + n(d.alerts) + ' alerts, <span class="text-slate-300">' + n(d.trades) + ' trades with a result</span>'
         + (out.length ? ' · no trade: ' + out.map(x => n(x[0]) + ' ' + x[1]).join(', ') : '') + ' · ' + (d.dup ? '<span class="text-rose-300">' + n(d.dup) + ' alerts twice</span>' : 'no alert twice') + '</p>';
     }
@@ -25881,6 +25906,7 @@
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
       { v: '2026-12-22.357', pr: 263, title: 'Period All runs to today', pts: ['All shows the same end date as 12 Months: from the first alert to today, not to the last trade your filters kept. Same on Auto trade, Compare and Best settings', 'When no trade came for over a week, a line under the filters says since when and which filters left the newer alerts out', 'R a week, Alerts a day and the Estimator count the quiet days up to today, so they read a bit lower; dates of other years show the year'] },
+      { v: '2026-12-22.356', pr: 262, title: 'Alert log: Open shows only open trades', pts: ['Old alerts with no price data (like UNI, 12 Apr 2023) no longer count as open: they are under a new No result chip, with the reason', 'Dates of another year show the year, and an alert with no SL shows no made-up target', 'The chips add up to All now (Break-even has its own) and wrap on a phone instead of being cut off'] },
       { v: '2026-12-22.355', pr: 261, title: 'Months up and down moved into Calendar', pts: ['Backtest report: Months up and down is now one compact row at the top of Calendar, not its own section, so the report is shorter', 'It follows the Calendar view: Month shows months up and down, Week shows weeks, Year shows years (over everything in view)'] },
       { v: '2026-12-22.354', pr: 260, title: 'Delete only the alerts you pick', pts: ['Signals → More → Delete alerts (was Delete all signals): pick the type (Zones, Fib, Trendline), market (Crypto, Indian), timeframe and dates, e.g. only crypto trendlines; it opens on what the tab shows and says how many go', 'Deleted alerts stay away instead of coming back at the next 10-minute check; new ones still arrive, and Load scanner alerts brings back what you pick there', 'Trades taken on a deleted alert keep their setup'] },
       { v: '2026-12-22.353', pr: 259, title: 'Black and white dark mode', pts: ['Dark mode is black and white now: black page, white buttons and picked chips, and the main number (Net result, Balance) on a white card', 'Green and red stay, for profit and loss only; the brown tint, brass, blue and violet are gone', 'Light mode is unchanged'] },
@@ -26285,14 +26311,16 @@
     };
     const plTf = g => esc(String(g.timeframe || '').toUpperCase().replace('1MO', '1M'));
     const plSide = g => g.side === 'short' ? '<span class="pl-tag neg">SHORT</span>' : '<span class="pl-tag pos">LONG</span>';
-    // An alert's state: won / lost / break-even / open / waiting / unfilled.
+    // An alert's state: won / lost / break-even / open / waiting / unfilled / none (no result, and no open trade: sigNoRes).
     function plState(pr) {
       const o = outcomeOf(pr);
       if (o) return o.r > 0.005 ? ['won', 'Win'] : o.r < -0.005 ? ['lost', 'Loss'] : ['be', 'Break-even'];
       const f = tgtFilled(pr);
-      return f === true ? ['open', 'Open'] : f === false ? ['unf', 'Unfilled'] : ['wait', 'Waiting'];
+      if (f === false) return ['unf', 'Unfilled'];
+      const no = sigNoRes(pr.signal);
+      return no ? ['none'].concat(NO_RES[no]) : f === true ? ['open', 'Open'] : ['wait', 'Waiting'];
     }
-    const plDot = s => '<span class="pl-dot ' + s[0] + '">' + s[1] + '</span>';
+    const plDot = s => '<span class="pl-dot ' + s[0] + '"' + (s[2] ? ' title="' + esc(s[2]) + '"' : '') + '>' + s[1] + '</span>';
     // The Demo account on its own settings, over some graded alerts (null when it cannot run).
     function plDemo(graded) {
       try {
@@ -26545,7 +26573,7 @@
         + plSec('By market', plLink('market', 'Market'), plTbl([['Side · BTC day'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], mood.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { id: 'plOvMood' }) + (mood.length < 3 ? '<p class="pl-foot">BTC days not loaded yet: open Market once online for bullish / bearish / sideways rows.</p>' : '')) + '</div>';
       // Latest alerts + what stands out
       const lat = pairs.slice().sort((a, b) => sbtWhen(b.signal) < sbtWhen(a.signal) ? -1 : 1).slice(0, 6);
-      const when = g => g.date === today ? (g.time || '') : fmtDay(g.date) + ' ' + (g.time || '');
+      const when = g => g.date === today ? (g.time || '') : fmtDayYr(g.date) + ' ' + (g.time || '');
       const latest = plTbl([['Time'], ['Symbol'], ['Setup'], ['Status'], ['R', 1]], lat.map(pr => { const g = pr.signal, o = outcomeOf(pr); return [esc(when(g)), '<b>' + plSym(g.symbol) + '</b>', esc(plSetup(g) + ' ' + plTf(g)), plDot(plState(pr)), o ? plRv(o.r) : '—']; }));
       const out = [];
       if (typ.length && st0(graded) > 0) { const g = typ[0]; if (g.st.tot > 0) out.push([esc(g.k) + ' carries the result', pct(g.st.tot / st0(graded) * 100) + ' of net R · ' + g.st.n + ' trades', g.st.tot]); }
@@ -26554,7 +26582,7 @@
       const losers = coins.filter(c => c.st.tot < 0 && c.st.n >= 5).slice(-3);
       if (losers.length) out.push([losers.length + ' coin' + (losers.length === 1 ? ' loses' : 's lose') + ' over ' + sum(losers.map(c => c.st.n)) + ' trades', losers.map(c => c.k).join(', '), sum(losers.map(c => c.st.tot))]);
       const mons = plGroups(graded, g => String(g.date || '').slice(0, 7)), mneg = mons.filter(m => m.st.tot < 0);
-      if (mneg.length) { const w = mneg.sort((a, b) => a.st.tot - b.st.tot)[0]; out.push([fmtMonth(w.k) + ' lost', mneg.length === 1 ? 'only losing month · ' + pct(w.st.win) + ' win' : mneg.length + ' of ' + mons.length + ' months lost', w.st.tot]); }
+      if (mneg.length) { const w = mneg.sort((a, b) => a.st.tot - b.st.tot)[0]; out.push([fmtMonthYr(w.k) + ' lost', mneg.length === 1 ? 'only losing month · ' + pct(w.st.win) + ' win' : mneg.length + ' of ' + mons.length + ' months lost', w.st.tot]); }
       if (state.ui.sigNoFee !== true) { const fee = sum(graded.map(x => x.o.source === 'recorded' ? 0 : x.o.source === 'target' ? sigFeeR(x.pr.signal) : sigScanFeeR(x.pr.signal))); if (fee > 0) out.push(['Fees take a share', fee.toFixed(2) + 'R over ' + graded.length + ' trades', -fee]); }
       const stand = out.length ? '<div class="pl-box pl-list">' + out.map(x => '<div class="' + (x[2] > 0 ? 'up' : x[2] < 0 ? 'dn' : '') + '"><div><span>' + x[0] + '</span><small>' + x[1] + '</small></div><b class="' + plTone(x[2]) + '">' + plRR(x[2]).replace(/R$/, 'R') + '</b></div>').join('') + '</div>' : '<div class="pl-box pl-empty">Nothing stands out yet.</div>';
       const low = '<div class="pl-g pl-g2">' + plSec('Latest alerts', plLink('alerts', 'All alerts'), latest) + plSec('What stands out', '', stand) + '</div>';
@@ -26570,7 +26598,7 @@
     }
     // The graded alerts from before the Big wins filter (the same view when it is off).
     function sigBigG(pairs) { return sigGraded(sigBigR() && sigView && sigView.preBig ? sigView.preBig : pairs); }
-    function plWeekTxt(k, xs) { const ds = xs.map(x => x.pr.signal.date).sort(), a = btDate(ds[0]); if (!a) return k; const m = new Date(a); m.setDate(a.getDate() - (a.getDay() + 6) % 7); const e = new Date(m); e.setDate(m.getDate() + 6); return fmtDay(iso(m)) + ' – ' + fmtDay(iso(e)); }
+    function plWeekTxt(k, xs) { const ds = xs.map(x => x.pr.signal.date).sort(), a = btDate(ds[0]); if (!a) return k; const m = new Date(a); m.setDate(a.getDate() - (a.getDay() + 6) % 7); const e = new Date(m); e.setDate(m.getDate() + 6); return fmtDay(iso(m)) + ' – ' + fmtDayYr(iso(e)); }
     function st0(graded) { return sum(graded.map(x => x.o.r)); }
     function fmtMonth(ym) { const d = btDate(ym + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long' }) : ym; }
     function fmtMonthYr(ym) { return fmtMonth(ym) + (ym.slice(0, 4) === todayDay().slice(0, 4) ? '' : ' ' + ym.slice(0, 4)); }
@@ -26593,16 +26621,19 @@
       const host = plHost('alerts'); if (!host) return;
       document.querySelector('#view-signals [data-sigsec="alerts"]').classList.toggle('pl-old', !!plLog.old);
       const all = plLog.pairs.map(pr => ({ pr, s: plState(pr), o: outcomeOf(pr) }));
-      const n = k => all.filter(x => k === 'all' || (k === 'open' ? x.s[0] === 'open' || x.s[0] === 'wait' : k === 'won' ? x.s[0] === 'won' : k === 'lost' ? x.s[0] === 'lost' : x.s[0] === 'unf')).length;
-      const F = [['all', 'All'], ['open', 'Open'], ['won', 'Won'], ['lost', 'Lost'], ['unf', 'Unfilled']];
+      // Every alert is in one chip besides All (Open: also those waiting for their entry), so the chips add up to it.
+      const inF = (x, k) => k === 'all' || x.s[0] === k || (k === 'open' && x.s[0] === 'wait'), cnt = {};
+      all.forEach(x => { const k = x.s[0] === 'wait' ? 'open' : x.s[0]; cnt[k] = (cnt[k] || 0) + 1; });
+      const n = k => k === 'all' ? all.length : cnt[k] || 0;
+      const F = [['all', 'All'], ['open', 'Open'], ['won', 'Won'], ['lost', 'Lost'], ['be', 'Break-even'], ['unf', 'Unfilled'], ['none', 'No result']].filter(f => (f[0] !== 'be' && f[0] !== 'none') || plLog.f === f[0] || n(f[0]));
       const q = plLog.q.trim().toUpperCase();
-      let xs = all.filter(x => plLog.f === 'all' || (plLog.f === 'open' ? x.s[0] === 'open' || x.s[0] === 'wait' : x.s[0] === (plLog.f === 'won' ? 'won' : plLog.f === 'lost' ? 'lost' : 'unf')));
+      let xs = all.filter(x => inF(x, plLog.f));
       if (q) xs = xs.filter(x => String(x.pr.signal.symbol || '').toUpperCase().indexOf(q) !== -1);
       const asc = state.ui.plLogAsc === true;
       xs.sort((a, b) => { const x = sbtWhen(a.pr.signal), y = sbtWhen(b.pr.signal); return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
       const PER = 25, pages = Math.max(1, Math.ceil(xs.length / PER)), pg = Math.min(plLog.page, pages - 1), shown = xs.slice(pg * PER, pg * PER + PER);
       const tg = sigTgt();
-      const tgtOf = g => { const e = signalEntry(g), s = g.stop; if (!isFinite(e) || !isFinite(s)) return null; const d = g.side === 'short' ? -1 : 1; return tg && tg.p ? e * (1 + d * tg.p / 100) : e + d * Math.abs(e - s) * (tg && tg.r ? tg.r : 1); };
+      const tgtOf = g => { const e = signalEntry(g), s = g.stop; if (s == null || !isFinite(e) || !isFinite(s)) return null; const d = g.side === 'short' ? -1 : 1; return tg && tg.p ? e * (1 + d * tg.p / 100) : e + d * Math.abs(e - s) * (tg && tg.r ? tg.r : 1); };
       const fillOf = pr => { const g = pr.signal; if (tg) { const w = tgtPath(g); if (w && isFinite(w.ft)) { const d = new Date(w.ft + 330 * 60000); return d.toISOString().slice(11, 16); } } return g.fillTs ? new Date(g.fillTs * 1000 + 330 * 60000).toISOString().slice(11, 16) : tgtFilled(pr) === true ? 'yes' : '—'; };
       const dpOf = g => { const v = Math.abs(+signalEntry(g)); return !isFinite(v) || !v ? 2 : v >= 1000 ? 2 : Math.min(6, Math.max(2, 4 - Math.floor(Math.log10(v)))); }, px = (g, v) => v == null || !isFinite(v) ? '—' : (+v).toFixed(dpOf(g));
       const exitPx = (g, o) => { if (!o) return '—'; const e = signalEntry(g), s = g.stop; if (!isFinite(e) || !isFinite(s)) return '—'; return px(g, e + (g.side === 'short' ? -1 : 1) * Math.abs(e - s) * o.r); };
@@ -26610,8 +26641,8 @@
       const rows = shown.map(x => {
         const g = x.pr.signal, mo = myOutcome(x.pr), t = x.pr.trade, pnl = t ? pnlIn(t, viewCur()) : null;
         const lb = x.o ? x.o.label || g.outcome || '' : x.s[0] === 'unf' ? 'Expired' : '—';
-        return [esc(fmtDay(g.date) + ' ' + (g.time || '')), '<b>' + plSym(g.symbol) + '</b>', plTf(g), esc(plSetup(g).replace(/ L\d$/, ''))].concat(fibOn ? [esc((g.kind === 'fib' && (fibGeom(g) || {}).entryLevel) || '—')] : []).concat([plSide(g),
-          px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), esc(fillOf(x.pr)), exitPx(g, x.o), esc(EXN[lb] || lb), plDot(x.s),
+        return [esc(fmtDayYr(g.date).replace(' ', '\u00a0') + ' ' + (g.time || '')), '<b>' + plSym(g.symbol) + '</b>', plTf(g), esc(plSetup(g).replace(/ L\d$/, ''))].concat(fibOn ? [esc((g.kind === 'fib' && (fibGeom(g) || {}).entryLevel) || '—')] : []).concat([plSide(g),
+          px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), tg && x.s[0] === 'none' ? '—' : esc(fillOf(x.pr)), exitPx(g, x.o), esc(EXN[lb] || lb), plDot(x.s),
           x.o ? plRv(x.o.r) : '—', t ? '<span class="' + plTone(pnl) + '" title="Your trade' + (mo ? ': ' + rfmt(mo.r) : '') + '">' + (pnl == null || !isFinite(pnl) ? 'taken' : signedMoney(pnl, viewCur())) + '</span>' : '—']);
       });
       host.innerHTML = plSec('Alert log', all.length + ' alerts · showing ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length),
