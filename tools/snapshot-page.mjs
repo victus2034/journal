@@ -101,6 +101,7 @@ export async function openSnapshot({ data, nse, config, from, dcx }) {
     await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
     state.ui.sigMkt = 'all';
     state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+    oldFailAt = Infinity; // the older histories do not follow by themselves here (oldKick): only from, below, adds one
     await autoRefreshAlerts(true); switchTab('signals');
   });
   // from (YYYY-MM-DD, before 1 Jun 2026): also the 1 Jan 2025 history, as Load scanner alerts with that range does.

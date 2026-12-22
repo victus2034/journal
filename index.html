@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.358">
+  <meta name="app-version" content="2026-12-22.360">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3261,9 +3261,13 @@
     // for the whole site, and the scanner history alone reached that, which put
     // trade saves at risk. IndexedDB gives a site hundreds of MB. localStorage is
     // only the fallback for a browser without IndexedDB.
+    // One bad open used to lose every alert for good (lakky, 2026-12-22: "sometimes it does not show data in all untill
+    // i load it"): that session saved an empty list to localStorage, and the next open put it over the full one. Now an
+    // open that fails or hangs is tried again, a dropped connection is opened again, and the lists a device can hold
+    // (IndexedDB, a localStorage copy, alerts read meanwhile) are joined, never written over each other (joinSignals).
     const SIG_DB = "tapeAndTarget", SIG_STORE = "kv";
     let savedSignalsRef = null, signalsStoreBroken = false, signalsBytes = 0;
-    let sigDbPromise = null, sigIdbOk = typeof indexedDB !== "undefined";
+    let sigDbPromise = null, sigDbNow = null, sigIdbOk = typeof indexedDB !== "undefined";
     let sigChannel = null, signalsLoaded = false, signalsReady = Promise.resolve();
     try { sigChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(SIG_KEY) : null; } catch (e) { sigChannel = null; }
     // Fib and trendline alerts Discord sent that the scanner's rebuilt history replaced
@@ -3296,46 +3300,75 @@
       ["date", "time", "symbol", "side", "entry", "stop", "price", "market", "timeframe", "channel", "tl"].forEach(k => { if (r[k] !== undefined) o[k] = r[k]; });
       return o;
     }
+    // One try at opening it. Safari can leave an open hanging without an answer, so it gives up after 5 seconds.
+    function sigDbTry() {
+      return new Promise((res, rej) => {
+        let req, over = false;
+        const fail = e => { over = true; clearTimeout(t); rej(e || new Error("IndexedDB open failed")); };
+        const t = setTimeout(() => fail(new Error("IndexedDB did not answer")), 5000);
+        try { req = indexedDB.open(SIG_DB, 1); } catch (e) { fail(e); return; }
+        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(SIG_STORE)) req.result.createObjectStore(SIG_STORE); };
+        req.onsuccess = () => { if (over) { req.result.close(); return; } clearTimeout(t); res(req.result); };
+        req.onerror = () => fail(req.error);
+        req.onblocked = () => fail(new Error("IndexedDB blocked"));
+      });
+    }
     function sigDb() {
       if (!sigIdbOk) return Promise.reject(new Error("no IndexedDB"));
-      if (!sigDbPromise) sigDbPromise = new Promise((res, rej) => {
-        let req;
-        try { req = indexedDB.open(SIG_DB, 1); } catch (e) { rej(e); return; }
-        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(SIG_STORE)) req.result.createObjectStore(SIG_STORE); };
-        req.onsuccess = () => res(req.result);
-        req.onerror = () => rej(req.error || new Error("IndexedDB open failed"));
-        req.onblocked = () => rej(new Error("IndexedDB blocked"));
-      }).catch(e => { sigIdbOk = false; throw e; });
+      if (!sigDbPromise) {
+        const again = ms => () => new Promise(r => setTimeout(r, ms)).then(sigDbTry);
+        sigDbPromise = sigDbTry().catch(again(250)).catch(again(1200)).then(db => {
+          sigDbNow = db;
+          // The browser can drop the connection later (a phone's page asleep): the next use opens a new one.
+          db.onclose = db.onversionchange = () => sigDbDrop(db);
+          return db;
+        }, e => { sigIdbOk = false; throw e; });
+      }
       return sigDbPromise;
     }
-    function idbGet(key) {
-      return sigDb().then(db => new Promise((res, rej) => {
-        const r = db.transaction(SIG_STORE, "readonly").objectStore(SIG_STORE).get(key);
-        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    function sigDbDrop(db) {
+      if (sigDbNow === db) { sigDbNow = null; sigDbPromise = null; }
+      try { db.close(); } catch (e) {}
+    }
+    // One read or write; use() starts it and hands back the request whose result is wanted. A connection that died gets
+    // one more go on a new one.
+    function idbRun(mode, use) {
+      const run = db => new Promise((res, rej) => {
+        const tx = db.transaction(SIG_STORE, mode), r = use(tx.objectStore(SIG_STORE));
+        tx.oncomplete = () => res(r ? r.result : undefined);
+        tx.onerror = ev => rej((ev.target && ev.target.error) || tx.error); tx.onabort = () => rej(tx.error || new Error("aborted"));
+      });
+      return sigDb().then(db => run(db).catch(e => {
+        if (e && e.name === "QuotaExceededError") throw e; // no room: a new connection does not help
+        sigDbDrop(db);
+        return sigDb().then(run);
       }));
     }
-    function idbPut(key, val) {
-      return sigDb().then(db => new Promise((res, rej) => {
-        const tx = db.transaction(SIG_STORE, "readwrite");
-        tx.objectStore(SIG_STORE).put(val, key);
-        tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("aborted"));
-      }));
-    }
-    function idbDel(key) {
-      return sigDb().then(db => new Promise((res, rej) => {
-        const tx = db.transaction(SIG_STORE, "readwrite");
-        tx.objectStore(SIG_STORE).delete(key);
-        tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("aborted"));
-      }));
-    }
+    function idbGet(key) { return idbRun("readonly", st => st.get(key)); }
+    function idbPut(key, val) { return idbRun("readwrite", st => { st.put(val, key); }); }
+    function idbDel(key) { return idbRun("readwrite", st => { st.delete(key); }); }
+    // Only when IndexedDB is not there, or did not open this visit: a small list goes to localStorage (past SIG_LOCAL_MAX
+    // it would eat the room the trades need) and the next open joins it with the stored one. An empty list is kept only
+    // where localStorage is the one store there is.
+    const SIG_LOCAL_MAX = 2000000;
     function signalsToLocal(json) {
-      try {
-        localStorage.setItem(SIG_KEY, json);
-        signalsStoreBroken = false;
-      } catch (e) {
-        if (!signalsStoreBroken) toast("Too many alerts to keep on this device. They stay until you close the page; load a shorter range to keep them.");
-        signalsStoreBroken = true;
-      }
+      const only = typeof indexedDB === "undefined";
+      if (!only && json.length < 3) return;
+      let ok = json.length <= SIG_LOCAL_MAX;
+      if (ok) try { localStorage.setItem(SIG_KEY, json); } catch (e) { ok = false; }
+      if (only) signalsFull(!ok);
+    }
+    function signalsFull(on) {
+      if (on && !signalsStoreBroken) toast("Too many alerts to keep on this device. They stay until you close the page; load a shorter range to keep them.");
+      signalsStoreBroken = on;
+    }
+    // Asks the browser not to clear this site's storage when the device runs low. Chrome and Safari decide without a
+    // question; Firefox would pop one up, so it is left alone.
+    let keepAsked = false;
+    function askKeepStorage() {
+      if (keepAsked || !navigator.storage || !navigator.storage.persist || /Firefox/i.test(navigator.userAgent)) return;
+      keepAsked = true;
+      navigator.storage.persisted().then(y => y || navigator.storage.persist()).catch(() => {});
     }
     function writeSignals() {
       // Only rewritten when the list itself was replaced (every change to the
@@ -3350,15 +3383,31 @@
       if (!sigIdbOk) { signalsToLocal(json); return; }
       // Writes on one store complete in the order they start, so the last list wins.
       idbPut(SIG_KEY, json).then(() => {
-        signalsStoreBroken = false;
+        signalsFull(false);
         // The old localStorage copy is dropped only once IndexedDB holds the list.
         try { localStorage.removeItem(SIG_KEY); } catch (e) {}
         if (sigChannel) try { sigChannel.postMessage("saved"); } catch (e) {}
         checkStorageSoon();
-      }).catch(() => { sigIdbOk = false; signalsToLocal(json); });
+        if (json.length > 2) askKeepStorage();
+      }, e => {
+        // The stored list stays as it was. No room: say so. Anything else: the next save writes it again.
+        if (e && e.name === "QuotaExceededError") signalsFull(true); else savedSignalsRef = null;
+        if (!sigIdbOk) signalsToLocal(json);
+      });
     }
-    // Startup: load() already took any alerts left in localStorage by an older
-    // build. This fills in the IndexedDB copy, then moves the old copy across.
+    // Two lists of alerts as one: an alert on both (the same key, or the same id for a pasted one) is kept once, the copy
+    // with its result. It also drops copies a list holds twice.
+    function joinSignals(a, b) {
+      const out = [], at = new Map();
+      [a, b].forEach(L => (L || []).forEach(g => {
+        const k = g.key ? "k" + g.key : "i" + g.id, i = at.get(k);
+        if (i === undefined) { at.set(k, out.length); out.push(g); }
+        else if (signalRank(g) > signalRank(out[i])) out[i] = g;
+      }));
+      return out;
+    }
+    // Startup: load() already took any alerts left in localStorage (an older build's, or of a visit when IndexedDB did
+    // not open). This joins them with the stored list and with whatever was read meanwhile, less the alerts you deleted.
     function loadSignalsStore() {
       // Locked (a stranger, nothing of their own): alerts left from an earlier visit are wiped, the page stays empty.
       if (scannerLocked()) {
@@ -3368,32 +3417,32 @@
         return Promise.resolve();
       }
       const legacy = (() => { try { return localStorage.getItem(SIG_KEY); } catch (e) { return null; } })();
-      const startRef = state.signals;
       const done = () => { signalsLoaded = true; };
       if (!sigIdbOk) { done(); savedSignalsRef = legacy != null ? state.signals : null; return Promise.resolve(); }
-      return Promise.all([idbGet(SIG_KEY), idbGet(SENT_KEY).catch(() => null)]).then(([stored, sent]) => {
-        done();
+      const slow = new Promise((res, rej) => setTimeout(() => rej(new Error("IndexedDB did not answer")), 25000));
+      return Promise.race([Promise.all([idbGet(SIG_KEY), idbGet(SENT_KEY).catch(() => null)]), slow]).then(([stored, sent]) => {
         readSentStored(sent);
         let list = null;
         try { const v = typeof stored === "string" ? JSON.parse(stored) : null; list = Array.isArray(v) ? v : null; } catch (e) { list = null; }
-        if (legacy != null) {
-          // Old build's copy wins (it is what this device showed last), and moves to IndexedDB.
-          savedSignalsRef = null; writeSignals();
+        done();
+        const here = state.signals || [];
+        if (!list) { // nothing stored yet: an older build's copy, or what was read meanwhile, moves in
+          savedSignalsRef = here.length ? null : state.signals; writeSignals();
           return;
         }
-        if (!list) { savedSignalsRef = state.signals; return; }
         signalsBytes = stored.length;
-        if (state.signals !== startRef) { savedSignalsRef = null; writeSignals(); return; } // changed while loading: keep what is on screen
-        state.signals = sanitizeState({ accounts: state.accounts, trades: [], signals: list }).signals;
-        savedSignalsRef = state.signals;
+        const clean = sanitizeState({ accounts: state.accounts, trades: [], signals: list }).signals;
+        state.signals = joinSignals(clean, here).filter(g => !sigDeleted(g));
+        if (state.signals.length === clean.length && !here.length && legacy == null) savedSignalsRef = state.signals;
+        else { savedSignalsRef = null; sortSignals(); writeSignals(); }
         // Alerts on symbols the scanner dropped go for good, and the shorter list is saved.
         if (purgeDropped()) save();
         renderAll();
       }, () => {
-        // IndexedDB would not open: keep using localStorage as before.
+        // It did not open, tried again too: this visit keeps its alerts on the page (and reads the scanner), the stored
+        // list is left alone for the next one.
         done(); sigIdbOk = false;
-        savedSignalsRef = state.signals === startRef && legacy != null ? state.signals : null;
-        writeSignals();
+        savedSignalsRef = state.signals;
       }).then(() => {
         // Whatever path the list came by (an older build's localStorage copy too): dropped symbols go.
         if (purgeDropped()) { save(); renderAll(); }
@@ -5271,7 +5320,7 @@
     let sigDrawMs = 0;
     // An alert's price in the table: 4 decimals at most, no trailing zeros (64699.8, not 64699.8000).
     function sigPx(v) { const x = +v; return isFinite(x) ? x.toFixed(4).replace(/\.?0+$/, '') : '—'; }
-    function renderSignalsTable() { const t0 = performance.now(); try { return withOutcomeCache(() => inSigScope(renderSignalsNow)); } finally { sigDrawMs = performance.now() - t0; } }
+    function renderSignalsTable() { const t0 = performance.now(); try { return withOutcomeCache(() => inSigScope(renderSignalsNow)); } finally { sigDrawMs = performance.now() - t0; setTimeout(oldKick, 0); } }
     function sigRedrawDue(last) { return Date.now() - last > Math.max(1500, Math.min(6000, sigDrawMs * 8)); }
     function renderSignalsNow() {
       const tbody = document.getElementById('signalsTableBody');
@@ -5506,10 +5555,11 @@
       sigView.pairs = skipTiny ? pairs.filter(pr => !isTiny(pr)) : pairs;
       // Nothing left: the strip says which filter emptied the view, with the way back,
       // instead of a row of dashes (lakky, 2026-11-14: xStocks + CoinDCX showed only dashes).
-      sigView.empty = sigView.pairs.length ? null : sigEmptyWhy({ kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
+      sigView.emptySt = { kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
         range, lastDate: chanPairs.reduce((m, pr) => pr.signal.date > m && (!range.from || pr.signal.date < range.from) ? pr.signal.date : m, ""),
         asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move,
-        nf: niftyHere ? niftyFilter() : "", nfCnt, ind: niftyHere && !!(sigStockTop() || niftyMvFilter() || niftyVolX()), dow: dowK, dowN0, grade: grK, gradeN0: grN0, ema: emaO ? emaO.k : "", emaN0, vol: volX ? String(volX) : "", volN0, adx: adxO ? adxO.k : "", adxN0 });
+        nf: niftyHere ? niftyFilter() : "", nfCnt, ind: niftyHere && !!(sigStockTop() || niftyMvFilter() || niftyVolX()), dow: dowK, dowN0, grade: grK, gradeN0: grN0, ema: emaO ? emaO.k : "", emaN0, vol: volX ? String(volX) : "", volN0, adx: adxO ? adxO.k : "", adxN0 };
+      sigView.empty = sigView.pairs.length ? null : sigEmptyWhy(sigView.emptySt);
       sigView.preCoin = coinKeep ? (skipTiny ? preCoin.filter(pr => !isTiny(pr)) : preCoin) : sigView.pairs;
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
@@ -9105,7 +9155,8 @@
           }
           if (useRemote) {
             try { localStorage.setItem(KEY + ".before-sync", JSON.stringify(syncPayload(state))); } catch (e) {}
-            state = mergeState(Object.assign({}, state, { accounts: [], trades: [], signals: [], goals: [], aliases: {}, tombstones: {} }), got.remote);
+            // Alerts never sync, so this device's own stay (they were emptied here until v.360).
+            state = mergeState(Object.assign({}, state, { accounts: [], trades: [], goals: [], aliases: {}, tombstones: {} }), got.remote);
           }
         }
         if (got.remote) state = mergeState(state, got.remote);
@@ -14028,10 +14079,11 @@
       if (!n && !sentGone) return 0;
       // Your trades take what they need from the whole list once more before it goes (stop, setup, level).
       if (n) { alertFillKey = ""; fillFromAlerts(); }
-      const near = tradeNearTest(), keep = [], copies = new Map(), rbGone = { crypto: 0, nse: 0 };
+      const near = tradeNearTest(), keep = [], copies = new Map(), rbGone = { crypto: 0, nse: 0 }, oldOut = {};
       sigs.forEach(g => {
         if (!goes(g)) { keep.push(g); return; }
         if (g.rb && !(g.date < RB25_BEFORE)) rbGone[rbMkt(g)]++; // as rbCount counts them
+        else if (g.rb && g.kind) { const k = oldPartOf(g); oldOut[k] = (oldOut[k] || 0) + 1; } // and oldCounts
         if (near(g)) copies.set(g.key, tradeCopy(g));
       });
       const sent = sentSigs.filter(g => {
@@ -14043,6 +14095,7 @@
       // The rebuilt history this device holds shrinks by what went, so it is not taken again in whole.
       const h = state.ui.rbHeld;
       if (h && typeof h === "object") ["crypto", "nse"].forEach(m => { if (typeof h[m] === "number") h[m] = Math.max(0, h[m] - rbGone[m]); });
+      Object.keys(oldOut).forEach(k => { const x = oldHeld()[k]; if (Array.isArray(x)) x[0] = Math.max(0, x[0] - oldOut[k]); });
       setSentSigs(sent.concat([...copies.values()]));
       return n;
     }
@@ -16607,9 +16660,15 @@
       const kl = (SIG_KINDS.find(x => x.k === st.kind) || SIG_KINDS[0]).label.toLowerCase();
       const btn = (label, js) => '<button type="button" class="px-2 py-0.5 rounded border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap" onclick="' + js + '">' + esc(label) + '</button>';
       const al = st.asset ? assetOf(st.asset).label + ' ' : '';
+      // None on this device: say when it is how they load (still coming, deleted, left out by the load choice), with one tap to them.
+      const lw = !st.all || !st.mktN || !st.chanN ? sigLoadWhy(kl, btn) : null;
+      if (lw) return lw;
       if (!st.all) return { why: 'none', msg: 'No ' + kl + ' loaded yet.', fix: btn('Load scanner alerts', 'openScannerImport()') };
       if (!st.mktN) return { why: 'market', msg: 'No ' + marketOf(st.mkt).label + ' ' + kl + ' on this device' + (st.mkt === 'nse' ? ': load scanner alerts with market NSE or All.' : '.'), fix: btn('Market: All', "setSigMarket('')") };
       if (!st.chanN) return { why: 'channel', msg: 'No ' + kl + ' on ' + chanLabel(st.chan) + '.', fix: btn('All channels', "state.ui.sigChan='';save();renderSignalsTable()") };
+      // The older alerts this Period reaches are on their way, or were deleted here.
+      const os = st.rangeN ? null : oldState();
+      if (os) return { why: 'older', msg: os.msg, fix: os.fix ? btn(os.fix[0], os.fix[1]) : '' };
       // The period emptied it: say which days, when the last alert was, and that a BTC row is not the cause.
       if (!st.rangeN) {
         const r = st.range || {}, pm = sigPeriod().mode;
@@ -16659,6 +16718,7 @@
       }
       return { why: 'tiny', msg: 'Every alert here has a tiny stop, and those are left out of the stats.', fix: btn('Include them', 'state.ui.sigSkipTiny=false;save();renderSignalsTable()') };
     }
+    function sigEmptyHtml() { const e = sigView.empty; return '<div id="sigEmpty" data-why="' + e.why + '" class="col-span-full flex flex-wrap items-center gap-2 text-[12px] font-mono px-3 py-3"><div class="text-amber-200">' + esc(e.msg) + '</div>' + e.fix + '</div>'; }
     // The verdict for the view as it is now (the strip, How sure, the Estimator).
     function sigLuckNow(pairs) {
       const lk = luckOf(luckRows(sigGraded(pairs)), luckCut(pairs)), u = state.ui.bsUsed;
@@ -16672,7 +16732,7 @@
       const scored = pairs.filter(outcomeOf);
       const strip = document.getElementById('sigEdgeStrip');
       if (strip && !pairs.length && sigView.empty) {
-        strip.innerHTML = '<div id="sigEmpty" data-why="' + sigView.empty.why + '" class="col-span-full flex flex-wrap items-center gap-2 text-[12px] font-mono px-3 py-3"><div class="text-amber-200">' + esc(sigView.empty.msg) + '</div>' + sigView.empty.fix + '</div>';
+        strip.innerHTML = sigEmptyHtml();
       } else if (strip) {
         strip.innerHTML = '';
         // Numbers over part of the alerts look final but are not (lakky, 2026-11-12: "sometimes
@@ -21939,6 +21999,7 @@
         + SIG_PERIODS.map(p => '<button type="button" data-botper="' + p.k + '" class="' + (p.k === per.mode && !state.ui.sigDay ? 'on' : '') + '" onclick="botSetPeriod(\'' + p.k + '\')">' + esc(p.label) + '</button>').join('') + sigMonthPicker(state.ui.sigDay ? '' : per.mode, 'botSetPeriod') + monthPicker(state.ui.sigDay ? '' : per.mode, sigMonths(), 'botSetPeriod') + '</div>'
         + (per.mode === 'custom' ? '<span class="flex flex-wrap items-center gap-1.5"><input type="date" id="botFrom" value="' + esc(per.from || '') + '" onchange="botSetPeriod(\'custom\')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono"><span class="text-slate-500">to</span><input type="date" id="botTo" value="' + esc(per.to || '') + '" onchange="botSetPeriod(\'custom\')" class="bg-[#070A11] border border-terminal-border text-xs px-2 py-1 rounded text-slate-200 font-mono"></span>' : '')
         + '<span class="text-[11px] text-slate-500" id="botSpan">' + esc((per.mode === 'all' ? 'All · ' : '') + (botWaiting ? 'loading BTC prices…' : sigSpanText(range, botSpan) || 'no alerts')) + '</span></div></div>';
+      { const t = oldNote(); h += '<p id="botOlder" data-oldnote="1" class="text-[11px] text-amber-300 mt-1"' + (t ? '' : ' hidden') + '>' + t + '</p>'; }
       if (botWaiting) h += '<p id="botPriceWait" class="text-[11px] text-amber-300 mt-1">Loading BTC prices and candles for the BTC day / move rules… the numbers below fill in by themselves.</p>';
       // The bot's limits
       h += '<div class="sig-row"><span class="sig-lab">Limits</span><div class="sig-ctl" id="botLimBar">'
@@ -22428,10 +22489,11 @@
     const SIG_PERIODS = [
       { k: "1d", label: "1 Day" }, { k: "7d", label: "7 Days" },
       { k: "1m", label: "1 Month" }, { k: "3m", label: "3 Months" }, { k: "6m", label: "6 Months" }, { k: "9m", label: "9 Months" }, { k: "12m", label: "12 Months" },
-      { k: "all", label: "All" }, { k: "custom", label: "Custom" }
+      { k: "24m", label: "24 Months" }, { k: "36m", label: "36 Months" }, { k: "all", label: "All" }, { k: "custom", label: "Custom" }
     ];
-    // Months picked by hand (lakky, 2026-12-09: "choose from 1 to 12 months"): any "Nm" mode, N 1-12, is the last N calendar months.
-    function sigMonthsOf(mode) { const m = /^(\d{1,2})m$/.exec(String(mode || "")); const n = m ? +m[1] : 0; return n >= 1 && n <= 12 ? n : 0; }
+    // Months picked by hand (lakky, 2026-12-09: "choose from 1 to 12 months"): any "Nm" mode, N 1-36, is the last N calendar months
+    // (24 and 36 since v.360: the scanner's history starts in April 2023).
+    function sigMonthsOf(mode) { const m = /^(\d{1,2})m$/.exec(String(mode || "")); const n = m ? +m[1] : 0; return n >= 1 && n <= 36 ? n : 0; }
     // One calendar month (lakky, 2026-12-15): mode "mo:YYYY-MM", as in Analysis; today here is the calendar day.
     function sigMonthOf(mode) { return monthOfKey(mode, iso(new Date())); }
     // Every month back to the first alert loaded (all types), newest first; kept until the alerts change.
@@ -22643,15 +22705,34 @@
       ftrRes: "fibtl_rebuild_results.json",
       ftrMeta: "fibtl_rebuild_meta.json",
       // The same replay from 1 Jan 2025 (lakky, 2026-12-07: "start from 2025 ... back test more precisely"), its own
-      // files (~70 MB): read only when the range reaches before RB25_BEFORE, and only the alerts before it are taken
+      // files (93 MB, 11 zipped): read only when the range reaches before RB25_BEFORE, and only the alerts before it are taken
       // (the files above hold everything from 1 Jun 2026).
       ftr25Rec: "fibtl_rebuild_2025_records.jsonl",
       ftr25Res: "fibtl_rebuild_2025_results.json",
+      ftr25Meta: "fibtl_rebuild_2025_meta.json",
       // And from 1 Apr 2023 to 31 Dec 2024 (lakky, 2026-12-13: "increase the backtest data from 2 years to 4 years";
       // CoinDCX's 15m candles start ~Apr 2023): its own files, read only when the range reaches before RB23_BEFORE.
       ftr23Rec: "fibtl_rebuild_2023_records.jsonl",
-      ftr23Res: "fibtl_rebuild_2023_results.json"
+      ftr23Res: "fibtl_rebuild_2023_results.json",
+      ftr23Meta: "fibtl_rebuild_2023_meta.json"
     };
+    // One of these files. A refused, cut or timed-out read is tried twice more (v.360: a file GitHub refused once counted as
+    // an empty one, so its alerts or results stayed away until the next app update). null: there is no such file (404).
+    // use: how the answer is read, inside the tries, so a download that breaks off half way is started again too.
+    const SCANNER_TRIES = [1500, 5000];
+    async function scannerFile(key, use, cache) {
+      for (let i = 0; ; i++) {
+        try {
+          const res = await fetch(SCANNER_BASE + SCANNER_FILES[key], { cache: cache || "no-store" });
+          if (res.status === 404) return null;
+          if (!res.ok) throw new Error("http " + res.status);
+          return await (use ? use(res) : res.text());
+        } catch (e) {
+          if (i >= SCANNER_TRIES.length || navigator.onLine === false) throw e;
+          await new Promise(r => setTimeout(r, SCANNER_TRIES[i]));
+        }
+      }
+    }
     const RB25_BEFORE = "2026-06-01", RB23_BEFORE = "2025-01-01", RB23_FROM = "2023-04-01";
     // 30m S/R zones are off in the scanner (since 2026-10-16) and their history is
     // dropped here (lakky, 2026-10-27): no 30m zone alert is loaded or kept.
@@ -22664,10 +22745,11 @@
     // breakeven stop (about 0R) only where it closed the trade before the TP; a 1D+ zone
     // is held for 2R. Each less the same round-trip cost the scanner uses (price, below).
     // A timeout gets no R, as in the scanner's own win rate.
+    // recText / resText: the files' text, or their rows / results already parsed (oldRead).
     function parseFibTl(recText, resText, lvText) {
-      const { rows, skipped } = scannerJsonLines(recText || "");
+      const { rows, skipped } = Array.isArray(recText) ? { rows: recText, skipped: 0 } : scannerJsonLines(recText || "");
       let res = {}, lvRes = {};
-      try { res = JSON.parse(resText || "{}") || {}; } catch (e) { res = {}; }
+      try { res = (typeof resText === "object" ? resText : JSON.parse(resText || "{}")) || {}; } catch (e) { res = {}; }
       // What-ifs at L1 / L2 / L4 (fib_level_whatif.py): the same alert, entered at
       // another level, same stop, priced by the same rules as the real one.
       try { lvRes = JSON.parse(lvText || "{}") || {}; } catch (e) { lvRes = {}; }
@@ -22763,14 +22845,13 @@
       const out = []; let skipped = 0;
       text.replace(/\r/g, "").split("\n").forEach(line => {
         if (!line.trim()) return;
-        try {
-          // Python writes bare NaN/Infinity, illegal for JSON.parse — that would
-          // silently drop exactly the records that carry a finished result.
-          out.push(JSON.parse(line.replace(/([:\[,]\s*)-?(?:NaN|Infinity)\b/g, "$1null")));
-        } catch (e) { skipped++; }
+        try { out.push(scannerJson(line)); } catch (e) { skipped++; }
       });
       return { rows: out, skipped };
     }
+    // Python writes bare NaN/Infinity, illegal for JSON.parse — that would
+    // silently drop exactly the records that carry a finished result.
+    function scannerJson(line) { return JSON.parse(line.replace(/([:\[,]\s*)-?(?:NaN|Infinity)\b/g, "$1null")); }
     // The three files give the same alert different trade ids, so an alert is
     // identified by its symbol and the minute it was sent instead.
     const IST_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -22920,12 +23001,13 @@
       const on = t => !ts.length || ts.indexOf(t) !== -1, zone = on("zone"), fib = on("fib"), ft = fib || on("trendline");
       return { zone, fib, ft, live: zone || ft };
     }
-    // How far back, from the dropdown value: 7d / 1 / 3 / 6 / 12 months, "2025" (1 Jan 2025), "2023" (1 Apr 2023), "0" (no limit).
-    const IMP_BACK = ["7d", "1", "3", "6", "12", "2025", "2023", "0"];
+    // How far back, from the dropdown value: 7 days, 1 / 3 / 6 / 12 / 24 / 36 months, "0" = all there is (lakky, 2026-12-22:
+    // "remove those since periods instead add 24 and 36m and all period"). A pick saved before v.360 as "since 1 Jan 2025" /
+    // "since 1 Apr 2023" is 24 months / all.
+    const IMP_BACK = ["7d", "1", "3", "6", "12", "24", "36", "0"];
+    function impBackOf(v) { v = v === "2025" ? "24" : v === "2023" ? "0" : v; return IMP_BACK.indexOf(v) !== -1 ? v : "1"; }
     function impCutoff(v) {
       if (v === "0") return null;
-      if (v === "2025") return "2025-01-01";
-      if (v === "2023") return RB23_FROM;
       const d = new Date(); d.setHours(0, 0, 0, 0);
       if (/d$/.test(v)) d.setDate(d.getDate() - parseInt(v, 10)); else d.setMonth(d.getMonth() - parseInt(v, 10));
       return iso(d);
@@ -22943,6 +23025,113 @@
       mks.forEach(m => { h[m] = rbCount(m); });
       state.ui.rbHeld = h;
     }
+    /* ---- Older alerts (lakky, 2026-12-22: "it shows load 2 different data to view it ... fix this load issue sometimes it
+       does not show data in all untill i load it"). The scanner's replay before 1 Jun 2026 sits in two big files of its own
+       (OLD_SETS, 116 MB, 13 MB zipped). Until v.360 they came only by a link per file or the load dialog. Now the view on
+       screen fetches what its Period reaches, by itself, and only its own part: its alert type, market and timeframe, so a
+       1D trendline view takes 5,400 alerts of the 126,000 and the journal stays light. What was taken is kept in
+       state.ui.oldHeld, "ftr25|crypto|trendline|1D" -> [how many, the file's build]: a part this device lost, or that the
+       scanner rebuilt, is taken again. ---- */
+    const OLD_SETS = [
+      { k: "ftr25", from: RB23_BEFORE, to: RB25_BEFORE, last: "2026-05-31 23:59", mks: ["crypto", "nse"], span: ["Jan 2025", "May 2026"] },
+      { k: "ftr23", from: RB23_FROM, to: RB23_BEFORE, last: "2024-12-31 23:59", mks: ["crypto"], span: ["Apr 2023", "Dec 2024"] } // no NSE 60m candles then
+    ];
+    const oldPart = (k, mk, ty, tf) => k + "|" + mk + "|" + ty + "|" + tf;
+    const oldPartOf = g => oldPart(g.date < RB23_BEFORE ? "ftr23" : "ftr25", mktOfSig(g), g.kind, normTf(g.timeframe));
+    function oldHeld() { const h = state.ui.oldHeld; return h && typeof h === "object" && !Array.isArray(h) ? h : {}; }
+    // How many of them this device holds, per part (counted again only when the alerts change).
+    let oldCountMemo = { ref: null, n: -1, c: {} };
+    function oldCounts() {
+      const L = state.signals || [];
+      if (oldCountMemo.ref !== L || oldCountMemo.n !== L.length) {
+        const c = {};
+        L.forEach(g => { if (g.rb && g.kind && g.date < RB25_BEFORE) { const k = oldPartOf(g); c[k] = (c[k] || 0) + 1; } });
+        oldCountMemo = { ref: L, n: L.length, c };
+      }
+      return oldCountMemo.c;
+    }
+    // A part you deleted whole on this device (Delete alerts) is not fetched.
+    function oldGone(set, mk, ty, tf) {
+      const L = (state.ui.sigDel || {})[mk + "|" + ty + "|" + tf];
+      return !!L && L.some(x => x[0] <= set.from + " 00:00" && x[1] >= set.last);
+    }
+    // What the view on screen is made of: alert types, markets, timeframes. The Auto trade tab plays 1D crypto fibs and
+    // trendlines. pick: only what "Load scanner alerts" is set to take.
+    function viewParts(pick) {
+      const kind = sigKind(), auto = kind === "auto", ch = /^(CRYPTO|NSE) (\w+)$/.exec(auto ? "CRYPTO 1D" : state.ui.sigChan || "");
+      const mk = ch ? ch[1].replace("CRYPTO", "crypto").replace("NSE", "nse") : sigMarketMode(), ty = impTypes(), tf = impTfs(), lm = loadMkt();
+      const only = (list, want) => pick && want.length ? list.filter(x => want.indexOf(x) !== -1) : list;
+      return { types: only(auto ? ["fib", "trendline"] : [kind], ty), mks: only(mk ? [mk] : ["crypto", "nse"], lm === "all" ? [] : [lm]),
+        tfs: only(ch ? [normTf(ch[2])].filter(t => IMP_TFS.indexOf(t) !== -1) : IMP_TFS, tf) };
+    }
+    // The older files the Period on screen reaches, and the parts of them it shows: [{ set, parts }].
+    function oldView() {
+      const r = sigPeriodRange(), v = viewParts(true), out = [];
+      OLD_SETS.forEach(set => {
+        if ((r.from && r.from >= set.to) || (r.to && r.to < set.from)) return;
+        const o = { set, parts: [] };
+        v.mks.filter(m => set.mks.indexOf(m) !== -1).forEach(m => v.types.filter(t => t !== "zone").forEach(t => v.tfs.forEach(tf => {
+          if (!oldGone(set, m, t, tf)) o.parts.push(oldPart(set.k, m, t, tf));
+        })));
+        if (o.parts.length) out.push(o);
+      });
+      return out;
+    }
+    // The parts of them this device does not hold (or holds from an older build of the file).
+    function oldMissing(view) {
+      const h = oldHeld(), c = oldCounts();
+      return view.map(o => ({ set: o.set, parts: o.parts.filter(k => {
+        const x = h[k], b = oldBuilt[o.set.k];
+        return !Array.isArray(x) || (c[k] || 0) < x[0] * 0.9 || (b && b.at && b.at !== x[1]);
+      }) })).filter(o => o.parts.length);
+    }
+    function noteOldHeld(sets) {
+      const h = Object.assign({}, oldHeld()), c = oldCounts();
+      sets.forEach(o => o.parts.forEach(k => { h[k] = [c[k] || 0, (oldBuilt[o.set.k] || {}).at || ""]; }));
+      state.ui.oldHeld = h;
+    }
+    // One of the big files, read as it comes in: split at sep, take(piece) hands back what to keep of it (undefined: nothing).
+    // So the page never holds the whole file, and never freezes on it. no-cache: unchanged since the last read, the browser
+    // answers from its own copy.
+    function oldStream(key, sep, take) {
+      return scannerFile(key, async res => {
+        const rd = res.body.getReader(), dec = new TextDecoder(), out = [];
+        let tail = "", t0 = performance.now();
+        for (;;) {
+          const { done, value } = await rd.read();
+          const bits = (tail + (done ? dec.decode() : dec.decode(value, { stream: true }))).split(sep);
+          tail = done ? "" : bits.pop();
+          for (const b of bits) { const x = take(b); if (x !== undefined) out.push(x); }
+          if (done) return out;
+          if (performance.now() - t0 > 20) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
+        }
+      }, "no-cache");
+    }
+    // The wanted parts of one history: { rec: its rows, res: their results by id }, as parseFibTl takes them.
+    async function oldRead(set, parts) {
+      const on = new Set(parts), TY = { fib: "fib", tl: "trendline" };
+      const [rec, res] = await Promise.all([
+        oldStream(set.k + "Rec", "\n", line => {
+          if (!line.trim()) return;
+          let r; try { r = scannerJson(line); } catch (e) { return; }
+          return r && on.has(oldPart(set.k, r.market === "nse" ? "nse" : "crypto", r.kind, normTf(r.tf))) ? r : undefined;
+        }),
+        // One JSON object on one line, {"fib|BTCUSD|1d|...": {...}, "tl|...": {...}}: cut before each id. An id says its
+        // type, symbol and timeframe; one that does not is kept.
+        oldStream(set.k + "Res", /,\s*(?="(?:fib|tl)\|)/, bit => {
+          const m = /^[\s{]*"([^"]+)"\s*:\s*/.exec(bit);
+          if (!m) return;
+          const p = m[1].split("|"), tf = normTf(p[2]);
+          if (IMP_TFS.indexOf(tf) !== -1 && !on.has(oldPart(set.k, /\.NS$/i.test(p[1]) ? "nse" : "crypto", TY[p[0]], tf))) return;
+          const body = bit.slice(m[0].length).trim();
+          try { return [m[1], scannerJson(body)]; } catch (e) { return [m[1], scannerJson(body.replace(/\}$/, ""))]; } // the last one ends the file too
+        })
+      ]);
+      if (!rec || !res) throw new Error("http 404");
+      const o = {}; res.forEach(x => { o[x[0]] = x[1]; });
+      return { rec, res: o };
+    }
+
     // The scanner's files, read into one list of alerts and held against the ones
     // this device already has: which are new, which gain a result, which are old
     // copies under a shorter key. Shared by "Load scanner alerts" and the quiet
@@ -22955,24 +23144,24 @@
       del = del || state.ui.sigDel;
       tfOk = tfOk || (() => true);
       typeOk = typeOk || (() => true);
-      const all = [];
-      if (got.c4) all.push(...parseLiveAlerts(got.c4, "CRYPTO").records);
-      if (got.n4) all.push(...parseLiveAlerts(got.n4, "NSE").records);
-      all.push(...parseScannerRecords(got.pen || "", 2).records);
-      all.push(...parseScannerRecords(got.fin || "", 3).records);
-      all.push(...parseFibTl(got.ft, got.ftr, got.flv).records);
+      // One by one: push(...list) stops past 65,536 on iPhone and iPad (the 2025 history has 92,000), so there the load failed.
+      const all = [], add = x => x.records.forEach(r => all.push(r));
+      if (got.c4) add(parseLiveAlerts(got.c4, "CRYPTO"));
+      if (got.n4) add(parseLiveAlerts(got.n4, "NSE"));
+      add(parseScannerRecords(got.pen || "", 2));
+      add(parseScannerRecords(got.fin || "", 3));
+      add(parseFibTl(got.ft, got.ftr, got.flv));
       // The rebuilt zone backtest replaces every live zone alert before its cutoff.
       const zr = rebuildInfo(got.zrMeta);
       if (zr) {
-        all.push(...parseScannerRecords(got.zr4h || "", 3).records);
-        all.push(...parseFibTl(got.zrHtf || "", got.zrHtfRes || "{}", "{}").records);
+        add(parseScannerRecords(got.zr4h || "", 3));
+        add(parseFibTl(got.zrHtf || "", got.zrHtfRes || "{}", "{}"));
       }
       const fr = rebuildInfo(got.ftrMeta);
-      if (fr) all.push(...parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}").records);
-      // 1 Jan 2025 to 31 May 2026, when the range asked for it: only what the base rebuild above does not hold.
-      if (got.ftr25Rec) all.push(...parseFibTl(got.ftr25Rec, got.ftr25Res || "{}", "{}").records.filter(r => r.date < RB25_BEFORE && r.date >= RB23_BEFORE));
-      // 1 Apr 2023 to 31 Dec 2024, the same way: only what the 2025 history does not hold.
-      if (got.ftr23Rec) all.push(...parseFibTl(got.ftr23Rec, got.ftr23Res || "{}", "{}").records.filter(r => r.date < RB23_BEFORE));
+      if (fr) add(parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}"));
+      // The older alerts, when the read brought them (oldRead): of each history only its own dates, the base rebuild above
+      // and the 2025 history hold the rest.
+      OLD_SETS.forEach(set => { if (got[set.k + "Rec"]) parseFibTl(got[set.k + "Rec"], got[set.k + "Res"] || {}, "{}").records.forEach(r => { if (r.date >= set.from && r.date < set.to) all.push(r); }); });
       const whenKey = r => (r.date || "") + " " + (r.time || "");
       const oldZone = r => isZoneSig(r) ? (is30m(r) || (zr && !r.rb && whenKey(r) < zr.cutoff))
         : (fr && !r.rb && whenKey(r) < fr.cutoff);
@@ -23054,12 +23243,18 @@
       });
       return { incoming, fresh, upgrades, staleIds, zrBuiltAt: rebuildStamp(zr, fr), sent: [...sent.values()] };
     }
+    // Held against the alerts on the device now, not when the plan was made: another read may have landed in between (v.360:
+    // an Import while the 10-minute read ran put 550 alerts in twice).
     function applyScannerPlan(plan) {
-      plan.upgrades.forEach(({ ex, r }) => {
-        Object.assign(ex, combineAlert(ex, r), { id: ex.id });
-        stamp(ex);
+      const list = (state.signals || []).filter(g => !(plan.staleIds && plan.staleIds.has(g.id))), have = new Map();
+      list.forEach(g => { if (g.key) have.set(g.key, g); });
+      const update = (ex, r) => { Object.assign(ex, combineAlert(ex, r), { id: ex.id }); stamp(ex); };
+      plan.upgrades.forEach(({ ex, r }) => update(have.get(r.key) || ex, r));
+      plan.fresh.forEach(r => {
+        const ex = have.get(r.key);
+        if (!ex) { have.set(r.key, r); list.push(stamp(r)); } else if (r.srcRank > signalRank(ex)) update(ex, r);
       });
-      state.signals = (state.signals || []).filter(g => !(plan.staleIds && plan.staleIds.has(g.id))).concat(plan.fresh.map(stamp));
+      state.signals = list;
       sortSignals();
       if (plan.sent) setSentSigs(plan.sent);
       purgeDropped();
@@ -23069,25 +23264,66 @@
     // recent trades, so none of them matched. Now the journal reads the scanner's
     // files itself when it opens, when Signals opens, when the tab comes back into
     // view, and every 10 minutes while it stays open, and adds what is new. A failed
-    // read changes nothing and is tried again 2 minutes later.
+    // read changes nothing and is tried again 2 minutes later: all its files or none, so
+    // alerts never come in without their results (v.360, lakky, 2026-12-22: "sometimes it
+    // does not show data in all untill i load it"). A device with no alerts at all does not
+    // wait for the 10 minutes, and the older alerts a view reaches follow by themselves (oldKick).
     const SIG_AUTO_MS = 10 * 60e3, SIG_RETRY_MS = 2 * 60e3;
     // The rebuilt-history files a refresh can skip once this device has taken them.
     const RB_BODY_KEYS = ["zr4h", "zrHtf", "zrHtfRes", "ftrRec", "ftrRes"];
     function appVersion() { return (document.querySelector('meta[name="app-version"]') || {}).content || ""; }
-    let sigAutoBusy = false, sigAutoFailAt = 0, sigRenderLater = false;
-    // Redrawing while you type would reset the field, so new alerts wait for that.
-    function typingNow() { const a = document.activeElement; return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
+    let sigAutoBusy = false, sigAutoFailAt = 0, sigRenderLater = false, sigAutoP = null, sigBareRead = false;
+    // Redrawing while you type would reset the field, so new alerts wait for that: while a field holds words not saved yet,
+    // or was used in the last 15 seconds. Focus alone does not hold them back any more (v.360): a Period or Month select
+    // keeps it after its pick, and the alerts that came in then stayed off the screen, "0 alerts", until you left it.
+    let fieldUsedAt = 0;
+    ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { fieldUsedAt = Date.now(); }, true));
+    document.addEventListener("change", e => { if (e.target && e.target.tagName === "SELECT") fieldUsedAt = 0; }, true);
+    function typingNow() {
+      const a = document.activeElement;
+      if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return false;
+      const words = a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /^(text|search|number|password|email|url|tel)$/.test(a.type));
+      return (words && a.value !== a.defaultValue) || Date.now() - fieldUsedAt < 15e3;
+    }
+    // n: how many alerts are new or changed. They are drawn now, or within 2 seconds of the field in use being let go.
+    function sigShowNew(n) {
+      if (n && typingNow()) { sigRenderLater = true; sigLaterCheck(); }
+      if (n && !sigRenderLater) renderAll(); else renderSigFresh();
+    }
+    let sigLaterT = 0;
+    function sigLaterCheck() {
+      clearTimeout(sigLaterT);
+      if (!sigRenderLater) return;
+      if (!typingNow()) { sigRenderLater = false; renderAll(); return; }
+      sigLaterT = setTimeout(sigLaterCheck, 2000);
+    }
     // A stranger who opens the public page has no trades and no sync token: the journal reads nothing of the
     // scanner for them (alerts, bot rules, results) until the owner connects GitHub sync or logs a trade.
     function scannerLocked() { return !!state && !window.__scannerOpen && !syncReady() && !(state.trades || []).length; }
-    async function autoRefreshAlerts(force) {
-      if (sigAutoBusy || !state || scannerLocked()) return;
-      if (!force && Date.now() - (state.ui.sigAutoAt || 0) < SIG_AUTO_MS) return;
-      if (!force && Date.now() - sigAutoFailAt < SIG_RETRY_MS) return;
+    // The market "Load scanner alerts" is set to: what this device takes.
+    function loadMkt() { return ["crypto", "nse", "all"].indexOf(state.ui.sigMkt) !== -1 ? state.ui.sigMkt : "crypto"; }
+    function autoRefreshAlerts(force) {
+      if (!state || scannerLocked()) return Promise.resolve();
+      // Asked for while one runs (a button, a changed choice): once more after it.
+      if (sigAutoBusy) return force && sigAutoP ? sigAutoP.then(() => autoRefreshAlerts(true)) : Promise.resolve();
+      const bare = signalsLoaded && !(state.signals || []).length && !sigBareRead; // nothing here: read now, once a visit
+      if (!force && !bare && Date.now() - (state.ui.sigAutoAt || 0) < SIG_AUTO_MS) return Promise.resolve();
+      if (!force && Date.now() - sigAutoFailAt < SIG_RETRY_MS) return Promise.resolve();
       sigAutoBusy = true;
+      sigStatusPaint();
+      sigAutoP = readScanner().then(() => {
+        sigAutoBusy = false; sigAutoP = null;
+        sigStatusPaint();
+        oldKick();
+      });
+      return sigAutoP;
+    }
+    async function readScanner() {
       try {
-        const mk = ["crypto", "nse", "all"].indexOf(state.ui.sigMkt) !== -1 ? state.ui.sigMkt : "crypto";
-        // [key, file, what to use if it is missing]: fib and trendline files are optional.
+        // The stored alerts first: read before them, the new ones would have to be told apart from nothing.
+        await signalsReady.catch(() => {});
+        const mk = loadMkt();
+        // [key, file, what to use if there is no such file]: fib and trendline files are optional.
         // Only the files the alert type pick needs (the meta files always).
         const need = impTypeFiles(impTypes());
         const files = [["zrMeta", "zrMeta", ""], ["ftrMeta", "ftrMeta", ""]];
@@ -23099,11 +23335,11 @@
         if (need.zone && mk !== "crypto") files.push(["n4", "nseLive4h"]);
         const got = {};
         const read = async ([k, f, dflt]) => {
-          try {
-            const res = await fetch(SCANNER_BASE + SCANNER_FILES[f], { cache: "no-store" });
-            if (!res.ok) throw new Error("http " + res.status);
-            got[k] = await res.text();
-          } catch (e) { if (dflt === undefined) throw e; got[k] = dflt; }
+          // A rebuilt file changes only with a rebuild: the browser answers from its own copy while GitHub says it is the same,
+          // so a second try on a weak line does not start again from nothing.
+          const t = await scannerFile(f, null, RB_BODY_KEYS.indexOf(k) !== -1 ? "no-cache" : "");
+          if (t === null && dflt === undefined) throw new Error("http 404");
+          got[k] = t === null ? dflt : t;
         };
         // The rebuilt history (several MB since it starts on 1 Jun) only changes when the
         // scanner rebuilds it. Its small meta files say when; a device that already took
@@ -23119,7 +23355,8 @@
         const rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)), rbVer = rbNow ? rbNow + "|" + appVersion() : "";
         // Taken in whole when it is new, when this device no longer holds it all, or when the scanner
         // watches a symbol it did not (its history comes back from the rebuilt files).
-        const mks = mk === "all" ? ["crypto", "nse"] : [mk], whole = !!rbNow && (rbMissing(rbNow, mks) || listAdds > 0);
+        if (listAdds > 0) { delete state.ui.rbHeld; delete state.ui.oldHeld; } // stays so until a read brought it (v.360)
+        const mks = mk === "all" ? ["crypto", "nse"] : [mk], whole = !!rbNow && rbMissing(rbNow, mks);
         // First read after an app update: every result is priced again by this build's rules.
         const reprice = state.ui.sigPriceVer !== appVersion();
         const skipRb = !!rbNow && state.ui.rbReadAt === rbVer && !whole && !reprice;
@@ -23135,6 +23372,9 @@
         const openFrom = (state.signals || []).filter(g => (g.kind || g.scoredDaily) && g.filled !== false
           && typeof g.resultR !== "number" && g.outcome !== "timeout" && g.date >= iso(floor)).map(g => g.date).sort()[0];
         if (openFrom && openFrom < iso(d)) { d.setTime(new Date(openFrom + "T00:00:00").getTime()); }
+        // Taken in whole, the live alerts since the rebuild was made are missing here too, not only the last week's (v.360).
+        const rbEnd = [rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)].filter(Boolean).map(x => x.cutoff.slice(0, 10)).sort()[0];
+        if (whole && rbEnd < iso(d)) d.setTime(new Date(rbEnd + "T00:00:00").getTime());
         const marketOk = r => { const isNse = /^NSE$/i.test(r.market); return mk === "all" || (mk === "nse" ? isNse : !isNse); };
         // A rebuild is taken in whole once (and again whenever the device lost part of it),
         // then only the usual window.
@@ -23149,20 +23389,134 @@
         // Only once its files came in: a failed read is tried again next time.
         if (whole && (got.ftrRec || got.zr4h || got.zrHtf)) noteRbHeld(rbNow, mks);
         state.ui.sigAutoAt = Date.now();
-        sigAutoFailAt = 0;
+        sigAutoFailAt = 0; sigBareRead = true;
         save();
-        if (n && typingNow()) sigRenderLater = true;
-        if (n && !sigRenderLater) renderAll(); else renderSigFresh();
-      } catch (e) {
-        sigAutoFailAt = Date.now();
-        renderSigFresh();
-      } finally { sigAutoBusy = false; }
+        sigShowNew(n);
+      } catch (e) { sigAutoFailAt = Date.now(); }
+    }
+    // The older alerts the view on screen is missing, fetched by themselves (OLD_SETS). Asked after every draw of the tab,
+    // every minute, and once the current alerts are in: those come first. The files' small meta says, at most every 10
+    // minutes, whether the scanner rebuilt them. A failed read is tried again in 2 minutes.
+    let oldBusy = false, oldFailAt = 0, oldBuilt = {};
+    async function oldBuiltRead(set) {
+      const t = await scannerFile(set.k + "Meta").catch(() => null), i = rebuildInfo(t), was = oldBuilt[set.k] || {};
+      oldBuilt[set.k] = { at: i ? i.builtAt : was.at || "", read: Date.now() };
+    }
+    async function oldKick() {
+      if (oldBusy || sigAutoBusy || !state || !signalsLoaded || scannerLocked() || !state.ui.sigAutoAt) return;
+      const tab = document.getElementById('view-signals');
+      if (!tab || tab.classList.contains('hidden') || Date.now() - oldFailAt < SIG_RETRY_MS) return;
+      const view = oldView(), due = view.filter(o => Date.now() - (oldBuilt[o.set.k] || { read: 0 }).read > SIG_AUTO_MS);
+      if (!due.length && !oldMissing(view).length) return;
+      oldBusy = true;
+      try {
+        await Promise.all(due.map(o => oldBuiltRead(o.set)));
+        const miss = oldMissing(oldView());
+        if (miss.length) {
+          sigStatusPaint();
+          const got = {};
+          await Promise.all(miss.map(async o => { const x = await oldRead(o.set, o.parts); got[o.set.k + "Rec"] = x.rec; got[o.set.k + "Res"] = x.res; }));
+          const n = oldTake(got, miss);
+          await new Promise(r => setTimeout(r, 0)); // a tap waiting on the big lists goes first
+          sigShowNew(n);
+        }
+        oldFailAt = 0;
+      } catch (e) { oldFailAt = Date.now(); }
+      oldBusy = false;
+      sigStatusPaint();
+      if (!oldFailAt && oldMissing(oldView()).length) setTimeout(oldKick, 50); // the view moved on meanwhile
+    }
+    // Puts them on the device; returns how many alerts changed.
+    function oldTake(got, sets) {
+      const plan = oldStale(buildScannerPlan(got, null, () => true), sets), n = plan.fresh.length + plan.upgrades.length + plan.staleIds.size;
+      plan.sent = null; // the list of sent alerts comes from the live files, not read here
+      if (n) applyScannerPlan(plan);
+      noteOldHeld(sets);
+      save();
+      return n;
+    }
+    // A rebuilt history read whole is the list: alerts of its parts it no longer has go.
+    function oldStale(plan, sets) {
+      const on = new Set(), keys = new Set(plan.incoming.map(r => r.key));
+      sets.forEach(o => o.parts.forEach(k => on.add(k)));
+      (state.signals || []).forEach(g => { if (g.rb && g.kind && g.date < RB25_BEFORE && !keys.has(g.key) && on.has(oldPartOf(g))) plan.staleIds.add(g.id); });
+      return plan;
+    }
+    // How they stand for the view on screen: { msg, fix: [button, what it does] }: coming, could not be read, or deleted
+    // by you. null when all are here.
+    function oldState() {
+      if (!state || !signalsLoaded || scannerLocked()) return null;
+      const miss = oldMissing(oldView());
+      if (miss.length && state.ui.sigAutoAt) {
+        const span = miss[miss.length - 1].set.span[0] + " – " + miss[0].set.span[1];
+        return !oldBusy && Date.now() - oldFailAt < SIG_RETRY_MS ? { msg: "Could not load the older alerts (" + span + "), trying again in 2 min.", fix: ["Try now", "sigTryNow()"] }
+          : { msg: "Loading older alerts (" + span + ")… they show here by themselves." };
+      }
+      return viewDeleted() ? { msg: "Alerts you deleted on this device are left out here.", fix: ["Bring them back", "sigUndelete()"] } : null;
+    }
+    // The same as one line under the filters. The Auto trade tab has no empty message (sigEmptyWhy), so there it also says
+    // why it has no alerts at all.
+    function oldNote() {
+      const link = (label, js) => ' <button type="button" class="pl-a underline" onclick="' + js + '">' + esc(label) + '</button>', o = oldState();
+      if (o) return esc(o.msg) + (o.fix ? link(o.fix[0], o.fix[1]) : "");
+      const w = state && !scannerLocked() && sigKind() === "auto" && !(state.signals || []).some(g => g.kind) ? sigLoadWhy("fib and trendline alerts", link) : null;
+      return w ? esc(w.msg) + w.fix : "";
+    }
+    // Did you delete alerts of every part of this view, on days its Period covers?
+    function viewDeleted() {
+      const del = state.ui.sigDel, v = viewParts(false), r = sigPeriodRange();
+      if (!del || !v.types.length || !v.mks.length || !v.tfs.length) return false;
+      return v.mks.every(m => v.types.every(t => v.tfs.every(tf => (del[m + "|" + t + "|" + tf] || []).some(x => (!r.to || x[0] <= r.to + " 23:59") && (!r.from || x[1] >= r.from)))));
+    }
+    // Brings back what you deleted of this view: off the deleted list, then read again in whole.
+    function sigUndelete() {
+      const v = viewParts(false), d = Object.assign({}, state.ui.sigDel), h = Object.assign({}, oldHeld());
+      v.mks.forEach(m => v.types.forEach(t => v.tfs.concat(v.tfs.length === IMP_TFS.length ? [""] : []).forEach(tf => {
+        delete d[m + "|" + t + "|" + tf];
+        OLD_SETS.forEach(set => { delete h[oldPart(set.k, m, t, tf)]; });
+      })));
+      if (Object.keys(d).length) state.ui.sigDel = d; else delete state.ui.sigDel;
+      state.ui.oldHeld = h; delete state.ui.rbHeld;
+      save();
+      sigTryNow();
+    }
+    function sigTryNow() { sigAutoFailAt = oldFailAt = 0; autoRefreshAlerts(true); }
+    // What the load choice leaves out joins it, and is read now (the button of an empty view).
+    function sigLoadAlso(what) {
+      const v = viewParts(false);
+      if (what === "type") state.ui.sigImpType = uniq(impTypes().concat(v.types));
+      else if (what === "tf") state.ui.sigImpTf = uniq(impTfs().concat(v.tfs));
+      else state.ui.sigMkt = "all";
+      save();
+      sigTryNow();
+    }
+    // Why none of a view's alerts are on this device, when the reason is how they load: { why, msg, fix } or null.
+    function sigLoadWhy(kl, btn) {
+      const v = viewParts(false), out = (list, pick) => pick.length && !list.some(x => pick.indexOf(x) !== -1);
+      if (!signalsLoaded) return { why: 'opening', msg: 'Opening your saved alerts…', fix: '' };
+      if (viewDeleted()) return { why: 'deleted', msg: 'You deleted these alerts on this device.', fix: btn('Bring them back', 'sigUndelete()') };
+      if (out(v.types, impTypes())) return { why: 'choice', msg: 'Your load choice (' + impTypes().map(t => IMP_TYPE_LABEL[t]).join(' + ') + ') leaves out ' + kl + '.', fix: btn('Load ' + kl, "sigLoadAlso('type')") };
+      if (out(v.mks, loadMkt() === 'all' ? [] : [loadMkt()])) return { why: 'choice', msg: 'Your load choice leaves out ' + (loadMkt() === 'nse' ? 'crypto' : 'Indian') + ' alerts.', fix: btn('Load them too', "sigLoadAlso('mkt')") };
+      if (out(v.tfs, impTfs())) return { why: 'choice', msg: 'Your load choice (' + impTfs().join(' + ') + ') leaves out ' + v.tfs.join(' + ') + ' alerts.', fix: btn('Load ' + v.tfs.join(' + ') + ' too', "sigLoadAlso('tf')") };
+      if (sigAutoBusy) return { why: 'loading', msg: 'Loading alerts from the scanner…', fix: '' };
+      if (Date.now() - sigAutoFailAt < SIG_RETRY_MS) return { why: 'unreached', msg: 'Could not reach the scanner. Trying again in 2 min.', fix: btn('Try now', 'sigTryNow()') };
+      return null;
+    }
+    // The loading lines follow the reads without a redraw of the tab: how fresh, the older alerts, why a view is empty.
+    function sigStatusPaint() {
+      if (!state) return;
+      renderSigFresh();
+      const t = oldNote();
+      document.querySelectorAll('[data-oldnote]').forEach(el => { el.innerHTML = t; el.hidden = !t; });
+      const e = document.getElementById('sigEmpty');
+      if (e && sigView && sigView.emptySt) { sigView.empty = sigEmptyWhy(sigView.emptySt); e.outerHTML = sigEmptyHtml(); }
     }
     // While the journal stays open: check every minute whether a read is due.
     function autoTick() {
       if (!state || document.hidden) return;
-      if (sigRenderLater && !typingNow()) { sigRenderLater = false; renderAll(); }
+      sigLaterCheck();
       autoRefreshAlerts();
+      oldKick();
       importReadsKick();
       cdxKick();
       botOrdersKick();
@@ -23172,6 +23526,8 @@
       botPxKick();
     }
     setInterval(autoTick, 60e3);
+    // Back online: a failed read is not left for its 2 minutes.
+    window.addEventListener("online", () => { sigAutoFailAt = oldFailAt = 0; autoTick(); });
     // Long tables (lakky, 2026-12-20: "all those tables which are long more than 10 rows add an option to full it and
     // minimize it"): any table with more than 10 rows shows its first 10 and a Show all / Show less button under it.
     // Whether a table is open is kept on this device by its id, else its heading, so a redraw keeps it.
@@ -23263,9 +23619,9 @@
                 <option value="3">Last 3 months</option>
                 <option value="6">Last 6 months</option>
                 <option value="12">Last 12 months</option>
-                <option value="2025">Since 1 Jan 2025</option>
-                <option value="2023">Since 1 Apr 2023</option>
-                <option value="0">From the start (all available)</option>
+                <option value="24">Last 24 months</option>
+                <option value="36">Last 36 months</option>
+                <option value="0">All period</option>
               </select>
             </div>
           </div>
@@ -23294,14 +23650,14 @@
         const setBtn = (label, on) => { saveBtn.innerText = label; saveBtn.disabled = !on; saveBtn.classList.toggle('opacity-50', !on); };
         setBtn("Import", false);
 
-        const fetchText = key => cache[key] || (cache[key] = fetch(SCANNER_BASE + SCANNER_FILES[key], { cache: "no-store" }).then(res => {
-          if (!res.ok) throw new Error("http " + res.status);
-          return res.text();
-        }));
+        // Each file once while the dialog is open; one that could not be read is asked again next time. dflt: used when there
+        // is no such file (any other failure stops the load: before v.360 it went on without that file's alerts or results).
+        const once = (k, read) => cache[k] || (cache[k] = read().catch(e => { delete cache[k]; throw e; }));
+        const fetchText = (key, dflt) => once(key, () => scannerFile(key)).then(t => { if (t !== null) return t; if (dflt === undefined) throw new Error("http 404"); return dflt; });
         const cutoffOf = () => impCutoff(back.value);
-        // The pick is remembered (state.ui.sigImpBack / sigImpTf) and used by the quiet refresh too.
-        back.value = IMP_BACK.indexOf(preset) !== -1 ? preset : IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1";
-        if ((preset === "2025" || preset === "2023") && mkt.value === "nse") mkt.value = "crypto";
+        // The pick is remembered (state.ui.sigImpBack / sigImpTf / sigMkt); the quiet refresh takes its timeframes, types and market.
+        back.value = impBackOf(preset || state.ui.sigImpBack);
+        mkt.value = loadMkt();
         let picked = impTfs();
         const tfBox = body.querySelector('#scanTf');
         const paintTf = () => tfBox.querySelectorAll('button').forEach(b => {
@@ -23329,25 +23685,31 @@
           setBtn("Import", false);
           status.className = "text-slate-400 text-[11px] mt-3"; status.innerText = "Fetching..."; out.innerHTML = "";
           try {
+            await signalsReady.catch(() => {}); // what is new is told against the alerts saved here
             const wantCrypto = mkt.value !== "nse", wantNse = mkt.value !== "crypto";
             // Only the files the alert type pick needs (the small meta files always).
             const need = impTypeFiles(pickedTy);
-            const jobs = [["zrMeta", fetchText("zrMeta").catch(() => "")], ["ftrMeta", fetchText("ftrMeta").catch(() => "")]];
+            const jobs = [["zrMeta", fetchText("zrMeta", "")], ["ftrMeta", fetchText("ftrMeta", "")]];
             if (need.zone) jobs.push(["fin", fetchText("finalized")], ["pen", fetchText("pending")],
-              ["zr4h", fetchText("zr4h").catch(() => "")], ["zrHtf", fetchText("zrHtf").catch(() => "")], ["zrHtfRes", fetchText("zrHtfRes").catch(() => "{}")]);
-            // Fib and trendline files are newer; if one is missing the zone alerts still load.
-            if (need.live) jobs.push(["ft", fetchText("fibtl").catch(() => "")], ["ftr", fetchText("fibtlRes").catch(() => "{}")]);
-            if (need.fib) jobs.push(["flv", fetchText("fibLv").catch(() => "{}")]);
-            if (need.ft) jobs.push(["ftrRec", fetchText("ftrRec").catch(() => "")], ["ftrRes", fetchText("ftrRes").catch(() => "{}")]);
-            // The 2025 history (large) only when the range reaches before the base rebuild.
-            const cut0 = cutoffOf();
-            // Indian alerts too since v.345 (NSE from 1 Jan 2025); the 2023 file stays crypto only (no NSE 60m candles then).
-            if (need.ft && (wantCrypto || wantNse) && (cut0 === null || cut0 < RB25_BEFORE)) jobs.push(["ftr25Rec", fetchText("ftr25Rec").catch(() => "")], ["ftr25Res", fetchText("ftr25Res").catch(() => "{}")]);
-            if (need.ft && wantCrypto && (cut0 === null || cut0 < RB23_BEFORE)) jobs.push(["ftr23Rec", fetchText("ftr23Rec").catch(() => "")], ["ftr23Res", fetchText("ftr23Res").catch(() => "{}")]);
+              ["zr4h", fetchText("zr4h", "")], ["zrHtf", fetchText("zrHtf", "")], ["zrHtfRes", fetchText("zrHtfRes", "{}")]);
+            // Fib and trendline files are newer; if there is none the zone alerts still load.
+            if (need.live) jobs.push(["ft", fetchText("fibtl", "")], ["ftr", fetchText("fibtlRes", "{}")]);
+            if (need.fib) jobs.push(["flv", fetchText("fibLv", "{}")]);
+            if (need.ft) jobs.push(["ftrRec", fetchText("ftrRec", "")], ["ftrRes", fetchText("ftrRes", "{}")]);
+            // The older histories (large) only when the range reaches before the base rebuild, and of them only this pick.
+            const cut0 = cutoffOf(), older = OLD_SETS.filter(set => cut0 === null || cut0 < set.to).map(set => {
+              const o = { set, parts: [], whole: cut0 === null || cut0 <= set.from };
+              set.mks.filter(m => m === "nse" ? wantNse : wantCrypto).forEach(m => ["fib", "trendline"].filter(t => !pickedTy.length || pickedTy.indexOf(t) !== -1)
+                .forEach(t => (picked.length ? picked : IMP_TFS).forEach(tf => o.parts.push(oldPart(set.k, m, t, tf)))));
+              return o;
+            }).filter(o => o.parts.length);
+            const olderGot = Promise.all(older.map(o => Promise.all([oldBuiltRead(o.set), once(o.parts.join(), () => oldRead(o.set, o.parts))])));
+            olderGot.catch(() => {}); // a failure is told below, with the others
             if (need.zone && wantCrypto) jobs.push(["c4", fetchText("cryptoLive4h")]);
             if (need.zone && wantNse) jobs.push(["n4", fetchText("nseLive4h")]);
             const got = {}; const texts = await Promise.all(jobs.map(j => j[1]));
             jobs.forEach((j, i) => { got[j[0]] = texts[i]; });
+            (await olderGot).forEach((x, i) => { got[older[i].set.k + "Rec"] = x[1].rec; got[older[i].set.k + "Res"] = x[1].res; });
             if (my !== runId) return;
 
             // The rebuilt history comes in whole whatever the range, if this device lacks it.
@@ -23358,10 +23720,10 @@
             try { rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)); whole = !!rbNow && rbMissing(rbNow, mks); } finally { state.ui.sigImpTf = savedTf; state.ui.sigImpType = savedTy; }
             // Alerts you deleted come back for exactly this pick; the rest of them stay deleted.
             const del = delAfterLoad(state.ui.sigDel, mks, pickedTy, picked, cutoffOf());
-            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole, false, tfOkNow(), impTypeTest(pickedTy), del);
+            const built = oldStale(buildScannerPlan(got, cutoffOf(), marketOk, whole, false, tfOkNow(), impTypeTest(pickedTy), del), older.filter(o => o.whole));
             const back0 = built.fresh.filter(r => sigDeleted(r)).length;
             const incoming = built.incoming, fresh = built.fresh, upgrades = built.upgrades;
-            plan = Object.assign(built, { whole, mks, del, tfs: picked.slice(), types: pickedTy.slice() });
+            plan = Object.assign(built, { whole, mks, del, tfs: picked.slice(), types: pickedTy.slice(), older: older.filter(o => o.whole) });
             const legacy = (state.signals || []).filter(g => !g.key && g.tradeId).length;
 
             const filled = incoming.filter(r => r.filled === true && typeof r.resultR === "number");
@@ -23373,7 +23735,7 @@
             const ftN = incoming.filter(r => r.kind).length;
             // Be plain when the range asks for more than the scanner has stored.
             const cut = cutoffOf(), gapDays = earliest && cut ? (Date.parse(earliest) - Date.parse(cut)) / 864e5 : 0;
-            const thin = gapDays > 14 ? `<p class="text-amber-400 mt-2">The scanner has no alerts before ${earliest} for this pick (its stored history starts 1 Jun 2026 for fibs and trendlines, 1 Sep for zones). Going back to ${cut} needs a rebuild on the scanner side.</p>` : "";
+            const thin = gapDays > 14 ? `<p class="text-amber-400 mt-2">The scanner has no alerts before ${earliest} for this pick. Its history starts 1 Apr 2023 for crypto fibs and trendlines, 1 Jan 2025 for Indian ones, 1 Sep 2026 for zones.</p>` : "";
             const msgOut = `${fresh.length} new · ${upgrades.length} to update with a result · ${incoming.length - fresh.length - upgrades.length} already up to date`
               + (ftN ? ` · includes ${ftN} fib and trendline alerts` : "")
               + (back0 ? ` · brings back ${back0} you deleted` : "")
@@ -23381,12 +23743,14 @@
             out.innerHTML = "";
             out.appendChild(Object.assign(document.createElement("div"), { innerText: msgOut }));
             out.insertAdjacentHTML("beforeend", thin);
-            const pickChanged = impTfKey(picked) !== impTfKey() || impTypeKey(pickedTy) !== impTypeKey() || back.value !== (IMP_BACK.indexOf(state.ui.sigImpBack) !== -1 ? state.ui.sigImpBack : "1");
+            const pickChanged = impTfKey(picked) !== impTfKey() || impTypeKey(pickedTy) !== impTypeKey() || mkt.value !== loadMkt() || back.value !== impBackOf(state.ui.sigImpBack);
             setBtn(fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : pickChanged ? "Save choice" : "Import", !!(fresh.length || upgrades.length) || pickChanged);
           } catch (err) {
             if (my !== runId) return;
             status.className = "text-rose-400 text-[11px] mt-3";
-            status.innerText = /^http 404/.test(err.message) ? "Not found — check the scanner's repository is public." : "Could not fetch it: " + err.message;
+            status.innerText = /^http 404/.test(err.message) ? "Not found — check the scanner's repository is public." : "Could not fetch it: " + err.message + ". ";
+            const b = Object.assign(document.createElement("button"), { type: "button", className: "underline", innerText: "Try again", onclick: refresh });
+            status.appendChild(b);
           }
         }
         mkt.addEventListener('change', refresh);
@@ -23409,17 +23773,19 @@
       }, () => {
         const n = plan.fresh.length + plan.upgrades.length;
         // The pick stays: the next dialog and the quiet refresh use it. Set before the rebuilt history is noted as held.
-        const bk = document.getElementById('scanBack'); if (bk) state.ui.sigImpBack = bk.value;
+        const bk = document.getElementById('scanBack'), mk = document.getElementById('scanMarket');
+        if (bk) state.ui.sigImpBack = bk.value;
+        if (mk) state.ui.sigMkt = mk.value;
         state.ui.sigImpTf = plan.tfs || [];
         state.ui.sigImpType = plan.types || [];
         if (plan.del && Object.keys(plan.del).length) state.ui.sigDel = plan.del; else delete state.ui.sigDel;
-        if (!n) { save(); toast("Choice saved. Nothing new to import"); return true; }
+        if (!n && !(plan.staleIds && plan.staleIds.size)) { if (plan.older) noteOldHeld(plan.older); save(); renderAll(); toast("Choice saved. Nothing new to import"); return true; }
         applyScannerPlan(plan);
+        if (plan.older) noteOldHeld(plan.older);
         state.ui.sigAutoAt = Date.now();
         if (plan.zrBuiltAt) { state.ui.rbReadAt = plan.zrBuiltAt + "|" + appVersion(); if (plan.whole) noteRbHeld(plan.zrBuiltAt, plan.mks); }
-        state.ui.sigMkt = document.getElementById('scanMarket') ? document.getElementById('scanMarket').value : state.ui.sigMkt;
         save(); renderAll();
-        toast(`Imported ${plan.fresh.length} new, updated ${plan.upgrades.length}`);
+        toast(n ? `Imported ${plan.fresh.length} new, updated ${plan.upgrades.length}` : "Choice saved. Nothing new to import");
         return true;
       });
     }
@@ -26085,6 +26451,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.360', pr: 266, title: 'Alerts load by themselves, older ones too', pts: ['The two Load links under the filters are gone: older alerts (from Apr 2023) come in by themselves when your Period reaches them, only the ones the tab shows', 'Load scanner alerts and Period: Last 24 months, Last 36 months and All period; the two "Since" choices are out', 'Signals no longer opens at 0 alerts: saved alerts are never lost, a failed read is tried again by itself, and an empty tab says why with a button that fixes it'] },
       { v: '2026-12-22.358', pr: 264, title: 'Market section redesigned', pts: ['Signals → Market and Analysis → Market days: BTC now on top (price, 4h trend, day trend, last 24 hours), then two clear tables, By BTC trend and By BTC move, each with its answer in one line; tap a row to show only those', 'One calendar of BTC days beside an hour chart: a box is BTC\'s move that day, the line in it the trend going in; tap a day to see its hours. Today has its number too', 'Each row now reads exactly what the numbers on top read once you pick it, and My trades counts your CoinDCX trades'] },
       { v: '2026-12-22.357', pr: 263, title: 'Period All runs to today', pts: ['All shows the same end date as 12 Months: from the first alert to today, not to the last trade your filters kept. Same on Auto trade, Compare and Best settings', 'When no trade came for over a week, a line under the filters says since when and which filters left the newer alerts out', 'R a week, Alerts a day and the Estimator count the quiet days up to today, so they read a bit lower; dates of other years show the year'] },
       { v: '2026-12-22.356', pr: 262, title: 'Alert log: Open shows only open trades', pts: ['Old alerts with no price data (like UNI, 12 Apr 2023) no longer count as open: they are under a new No result chip, with the reason', 'Dates of another year show the year, and an alert with no SL shows no made-up target', 'The chips add up to All now (Break-even has its own) and wrap on a phone instead of being cut off'] },
@@ -26390,7 +26757,7 @@
       renderStorageUsage();
       setTimeout(syncPull, 1500);
       // A device that never kept the alerts Discord sent reads the scanner now, not in 10 minutes.
-      setTimeout(() => signalsReady.then(() => autoRefreshAlerts(!sentStored && sigIdbOk)), 2500);
+      signalsReady.catch(() => {}).then(() => setTimeout(() => (sigAutoP || Promise.resolve()).then(() => autoRefreshAlerts(!sentStored && sigIdbOk)), (state.signals || []).length ? 2500 : 300)); // none here: at once
       setTimeout(() => importReadsKick(true), 3800);
       setTimeout(cdxKick, 4000);
       setTimeout(botOrdersKick, 3000); // the live bot's orders: which trades are Auto
@@ -26616,21 +26983,9 @@
       if (!g) return '';
       return '<div id="plGap" class="pl-older"><b>No trade after ' + fmtDayY(g.last) + '</b>: your filters left out all ' + g.n.toLocaleString() + ' newer alert' + (g.n === 1 ? '' : 's') + (g.by.length ? '. ' + g.by.map(([l, n]) => esc(l) + ' ' + n.toLocaleString()).join(' · ') : '') + (sum(g.by.map(x => x[1])) > g.n ? ' (one alert can fail several)' : '') + '.</div>';
     }
-    // Older alerts load only when asked (lakky, 2026-12-11: "load old alerts only when a long Period is picked"): the device
-    // keeps alerts from 1 Jun 2026; the fib / trendline history before it (Jan 2025 on, ~70 MB; Apr 2023 on since v.299) is
-    // offered once the Period reaches back past that and none of it is on this device.
-    function plOlderNote() {
-      const kind = sigKind();
-      if ((kind !== 'fib' && kind !== 'trendline') || sigMarketMode() === 'nse' || scannerLocked()) return '';
-      const p = sigPeriod(), r = sigPeriodRange();
-      if (state.ui.sigDay || (r.from && r.from >= RB25_BEFORE) || (!r.from && p.mode !== 'all' && p.mode !== 'custom')) return '';
-      const held = d => (state.signals || []).some(g => g.kind === kind && g.date < d);
-      const b23 = '<button type="button" class="pl-a" onclick="openScannerImport(\'2023\')">Load Apr 2023 – May 2026 (~95 MB)</button>';
-      if (!held(RB25_BEFORE)) return '<div id="plOlder" class="pl-older">This Period starts before ' + fmtDay(RB25_BEFORE) + ', and older alerts are not on this device. <button type="button" class="pl-a" onclick="openScannerImport(\'2025\')">Load Jan 2025 – May 2026 (~70 MB)</button> ' + b23 + '</div>';
-      // The 2025 history is here: the Apr 2023 - Dec 2024 one is offered once the Period reaches before it (lakky, 2026-12-13).
-      if ((r.from && r.from >= RB23_BEFORE) || held(RB23_BEFORE)) return '';
-      return '<div id="plOlder" class="pl-older">This Period starts before ' + fmtDay(RB23_BEFORE) + ', and older alerts are not on this device. ' + b23 + '</div>';
-    }
+    // The older alerts' line (oldNote): they load by themselves since v.360, so it only says when they are still coming, could
+    // not be read, or were deleted. Until then it was two links, one per file, and the data stayed away until one was used.
+    function plOlderNote() { const t = oldNote(); return '<div id="plOlder" data-oldnote="1" class="pl-older"' + (t ? '' : ' hidden') + '>' + t + '</div>'; }
     // One tap back to what the live bot plays (lakky, 2026-12-11: "one-tap reset to live bot settings"): the bot's setups of
     // this tab's kind that are on, each opening its exact settings (botOpenIn). One setup = one button, more = a short menu.
     function plBotBtn() {
