@@ -9,8 +9,8 @@ jobs:
     # ubuntu-latest moved to 26.04, which Playwright 1.56 cannot install Chromium on.
     runs-on: ubuntu-24.04
     # The browser download is sometimes very slow on GitHub's side (8+ min on
-    # 2026-10-23), so the job gets room for it; the tests keep their own 20 min cap.
-    timeout-minutes: 30
+    # 2026-10-23), so the job gets room for it; the tests keep their own 35 min cap.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +25,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         timeout-minutes: 15
       # Two full runs, about 7 min each by v.304 (main took 13 min 56 s of the old 14 min cap on 2026-12-14); about
-      # 9 min each by v.338 (Best settings' honest checks and Compare every way), so 25 min (the job allows 30).
+      # 9 min each by v.338 (Best settings' honest checks and Compare every way), so 25 min; 18 to 25 min
+      # by v.350 depending on the runner (one ran out of time with every check passing), so 35 (the job allows 45).
       - run: npm run test:twice
-        timeout-minutes: 25
+        timeout-minutes: 35

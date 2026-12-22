@@ -10683,15 +10683,24 @@ async function bestSettingsRun() {
           state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'] };
           sigFixCoins = true; save(); renderSignalsTable(); await wait();
           const cur0 = bsSnap();
-          // The answer shows before the bull / bear / sideways searches are done (v.226): caught while they run.
-          // Read at the draw that shows the answer: polling on a timer missed it whenever the phase searches ran from
-          // cache without giving the timer a turn (CI, PR journal#150).
-          let mid = null; const draw = renderBestCard;
-          renderBestCard = function () { const out = draw.apply(this, arguments); const x = BS.res;
-            if (!mid && x && x.phases && x.phases.pending) mid = { busy: BS.busy, answer: !!document.getElementById('sigBestAnswer'), top: document.querySelectorAll('#sigBestTop [data-bstop]').length, pend: !!document.querySelector('#sigBestPhases[data-pending]'), stop: !!document.getElementById('sigBestStop'), prog: !!document.getElementById('sigBestProg') };
+          // No result while the search runs (lakky, 2026-12-22: "shows best settings but searching is still going"):
+          // read at every draw, an older result on the card included; the last draw shows it.
+          const mid = { draws: 0, phase: 0, shown: 0, noStop: 0, noWait: 0 }, draw = renderBestCard;
+          BS.res = BS.res || { tooFew: true, universe: 1, notes: [] };
+          renderBestCard = function () { const out = draw.apply(this, arguments);
+            if (BS.busy) {
+              mid.draws++;
+              if (/^Bull/.test(BS.prog.step)) mid.phase++;
+              if (document.querySelector('#sigBestAnswer, #plBest, #sigBestTop, #sigBestPhases, #sigBestView, #sigBestFew')) mid.shown++;
+              if (!document.getElementById('sigBestStop') || !document.getElementById('sigBestProg')) mid.noStop++;
+              if (!document.getElementById('sigBestWait')) mid.noWait++;
+            }
             return out; };
-          try { await bsRun(); } finally { renderBestCard = draw; }
-          const r = BS.res, P = r && r.phases, ctx = BS.ctx, o = { bad: [], mid, done: !!(P && !P.pending) && !document.querySelector('#sigBestPhases[data-pending]') };
+          // A draw is made in the last step too, however fast it runs.
+          const phases = bsPhases; bsPhases = function () { BS.prog.step = 'Bull, bear and sideways'; renderBestCard(); return phases.apply(this, arguments); };
+          try { await bsRun(); } finally { renderBestCard = draw; bsPhases = phases; }
+          mid.after = !!document.getElementById('sigBestAnswer') && document.querySelectorAll('#sigBestTop [data-bstop]').length > 0 && !document.getElementById('sigBestWait');
+          const r = BS.res, P = r && r.phases, ctx = BS.ctx, o = { bad: [], mid, done: !!P && !BS.busy };
           if (!r || r.err || !P || P.why || P.rows.length !== 3) return { err: JSON.stringify(r && r.err || P && { why: P.why, n: P.rows.length }) };
           o.kinds = P.rows.map(x => x.k).join();
           o.html = document.querySelectorAll('#sigBestPhases [data-bsphase]').length; o.text = (document.getElementById('sigBestPhases') || {}).innerText || '';
@@ -10749,7 +10758,7 @@ async function bestSettingsRun() {
       check(!ph.err, 'bull / bear / sideways search: ' + ph.err);
       if (!ph.err) {
         check(ph.kinds === 'bull,bear,side' && ph.html === 3 && /📈 Bullish days/.test(ph.text) && /📉 Bearish days/.test(ph.text) && /↔️ Sideways days/.test(ph.text) && /Best for bullish days:/.test(ph.text) && /Fair test:/.test(ph.text) && /Bull, bear & sideways days/.test(ph.fold), 'a block for each kind of day: ' + JSON.stringify([ph.kinds, ph.html, ph.text.slice(0, 200), ph.fold.slice(0, 80)]));
-        check(ph.done && ph.mid && ph.mid.busy && ph.mid.answer && ph.mid.top >= 1 && ph.mid.pend && ph.mid.stop && ph.mid.prog, 'the answer and top list show while the bull / bear / sideways searches still run, then that block fills in: ' + JSON.stringify([ph.mid, ph.done]));
+        check(ph.done && ph.mid.phase > 0 && !ph.mid.shown && !ph.mid.noStop && !ph.mid.noWait && ph.mid.after, 'no result shows while the search still runs (bull / bear / sideways step included), then all of it: ' + JSON.stringify([ph.mid, ph.done]));
         check(!ph.bad.length, 'each kind of day = the tab with its settings put on it (best mix, yours, its own pick via Use, its fair test, the switch): ' + JSON.stringify(ph.bad.slice(0, 6)) + ' picks ' + ph.picks);
         check(ph.better == null || /Switch settings by the kind of day\?/.test(ph.sw), 'the switch line: ' + ph.sw);
         check(ph.rep === ph.repWant && ph.rep.length > 0, 'the report has a By BTC day table: ' + JSON.stringify([ph.rep, ph.repWant]));
