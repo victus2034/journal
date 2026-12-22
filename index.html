@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.361">
+  <meta name="app-version" content="2026-12-22.362">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -945,12 +945,13 @@
     .pl-cb.today{box-shadow:inset 0 0 0 1.5px var(--acc)}.pl-cb.sel{box-shadow:inset 0 0 0 2px var(--ink)}
     .pl-cb.go{cursor:pointer}.pl-cb.go:hover{border-color:var(--ink)}
     .pl-calg.dow .pl-cb{min-height:54px}
+    .pl-calwhy{font-size:12.5px;line-height:1.5;color:var(--dim)}.pl-calwhy b{color:var(--txt)}
     /* Months / weeks / years up and down inside Calendar: one compact row of five (v.355) */
     .pl-kpi.pl-run,body.pro-lap .pl-kpi.pl-run:not(.g2){grid-template-columns:repeat(5,minmax(0,1fr))}
     .pl-kpi.pl-run>div,body.pro-lap .pl-kpi.pl-run>div{padding:.5rem .75rem;gap:.05rem}
     .pl-kpi.pl-run b{font-size:16px}.pl-kpi.pl-run .pl-s{font-size:11px}
     @media (max-width:639.98px){.pl-kpi.pl-run,body.pro-lap .pl-kpi.pl-run:not(.g2){grid-template-columns:repeat(2,minmax(0,1fr))}.pl-kpi.pl-run>div:last-child{grid-column:1/-1}.pl-kpi.pl-run>div,body.pro-lap .pl-kpi.pl-run>div{padding:.4rem .6rem}}
-    @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calctl{justify-content:flex-start}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calg.c7 .pl-cb b{font-size:11.5px;letter-spacing:-.02em}.pl-calctl{justify-content:flex-start}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .pl-chip.on{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)}
     .pl-in{font-size:13px;padding:.35rem .7rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);width:150px}
     /* Right now / lists / callout */
@@ -5603,7 +5604,9 @@
       // A losing phase with its own exits (v.346) reads the walks even when Exit at is Scanner.
       if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
       sigView.span = sigCover(sigSpanOf(inView), range);
-      sigView.gap = plOn() ? sigGapOf(inView, sigView.pairs, { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]]) : null;
+      // What the rule filters worked on: the note under them and the Calendar's empty months read who left the alerts out (sigLeftBy).
+      const left = sigView.left = plOn() ? { inView, kept: sigView.pairs, o: { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, rest: [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]] } : null;
+      sigView.gap = left && sigGapOf(left.inView, left.kept, left.o, left.rest);
       // The first bit becomes the view's days once it is known (filters appended after it stay).
       if (hint && !state.ui.sigDay && hint.innerText.indexOf(hintHead) === 0) hint.innerText = (sigPeriod().mode === "all" ? "All · " : "") + (sigSpanText(range, sigView.span) || "no alerts") + hint.innerText.slice(hintHead.length);
       renderSignalEdgeAnalysis(sigView.pairs);
@@ -16669,18 +16672,12 @@
       }
       host.innerHTML = h;
     }
-    // Why the Signals view is empty: the first filter that left nothing, and a button back.
-    // st: how many alerts are left after each filter, in the order the tab applies them.
-    // Nothing kept for over a week while alerts kept coming (v.357): the newest one kept, how many came after it, and how many of
-    // those each filter leaves out, counted on its own (one alert can fail several). rest: [name, before, after] of the rules
-    // that work on the whole list (Max trades, Losing phase ...): what they took out of what reached them. null = no gap.
-    function sigGapOf(inView, kept, o, rest) {
-      const last = sigSpanOf(kept).to, newest = sigSpanOf(inView).to;
-      if (!last || spanDays(last, newest) <= 8) return null;
+    // The rules that judge each alert on its own, as [name, does it pass]. null = the BTC days or candles behind one are still
+    // being read, so it has nothing to go on yet.
+    function sigRuleTests(o) {
       const mf = o.btcHere ? mktFilter() : "", mv = o.btcHere ? mvFilter() : "";
-      if ((mf && mktLoading) || (mv && mvLoading) || ((o.emaO || o.volX || o.adxO) && sigEmaBusy.size)) return null;   // still reading: these have nothing to go on yet
-      const after = L => L.filter(pr => pr.signal.date > last), late = after(inView), side = g => g.side === "short" ? "short" : "long";
-      const T = [];
+      if ((mf && mktLoading) || (mv && mvLoading) || ((o.emaO || o.volX || o.adxO) && sigEmaBusy.size)) return null;
+      const T = [], side = g => g.side === "short" ? "short" : "long";
       if (mf) T.push(["BTC day", g => !isNseSig(g) && mktDayPass(mf, mktBiasOn(g.date, g.time), side(g))]);
       if (mv) T.push(["BTC move", g => !isNseSig(g) && hasSel(mv, mvOfSig(g))]);
       if (o.niftyHere && indFiltersOn()) T.push(["Nifty / Stocks", g => indPassSig(g)]);
@@ -16689,12 +16686,31 @@
       if (o.emaO && !o.skip.ema) T.push(["EMA", g => sigEmaPass(g, o.emaO)]);
       if (o.volX && !o.skip.vol) T.push(["BTC volatility", g => sigVolPass(g, o.volX)]);
       if (o.adxO && !o.skip.adx) T.push(["ADX", g => sigAdxPass(g, o.adxO)]);
-      const by = T.map(([l, t]) => [l, late.filter(pr => !t(pr.signal)).length]);
-      by.push(["News trades", late.length - sigNewsPairs(late).length]);
-      by.sort((a, b) => b[1] - a[1]);
-      rest.forEach(([l, a, b]) => by.push([l, after(a).length - after(b).length]));
-      return { last, n: late.length, by: by.filter(x => x[1] > 0) };
+      return T;
     }
+    // How many of these alerts (rows) each rule leaves out, counted on its own (one alert can fail several), the most first.
+    // rest: [name, before, after] of the rules that work on the whole list (Max trades, Losing phase ...): what they took out of
+    // what reached them. here: is an alert one of these?
+    function sigLeftBy(T, rows, here, rest) {
+      const by = T.map(([l, t]) => [l, rows.filter(pr => !t(pr.signal)).length]);
+      by.push(["News trades", rows.length - sigNewsPairs(rows).length]);
+      by.sort((a, b) => b[1] - a[1]);
+      rest.forEach(([l, a, b]) => by.push([l, a === b ? 0 : a.filter(here).length - b.filter(here).length]));
+      return by.filter(x => x[1] > 0);
+    }
+    // "BTC volatility 148 · ADX 116 (one alert can fail several)."
+    function sigLeftTxt(by, n) { return by.length ? by.map(([l, k]) => l + ' ' + k.toLocaleString()).join(' · ') + (sum(by.map(x => x[1])) > n ? ' (one alert can fail several)' : '') + '.' : ''; }
+    // Nothing kept for over a week while alerts kept coming (v.357): the newest one kept, how many came after it, and who left
+    // those out. null = no gap.
+    function sigGapOf(inView, kept, o, rest) {
+      const last = sigSpanOf(kept).to, newest = sigSpanOf(inView).to;
+      if (!last || spanDays(last, newest) <= 8) return null;
+      const T = sigRuleTests(o); if (!T) return null;
+      const after = pr => pr.signal.date > last, late = inView.filter(after);
+      return { last, n: late.length, by: sigLeftBy(T, late, after, rest) };
+    }
+    // Why the Signals view is empty: the first filter that left nothing, and a button back.
+    // st: how many alerts are left after each filter, in the order the tab applies them.
     function sigEmptyWhy(st) {
       const kl = (SIG_KINDS.find(x => x.k === st.kind) || SIG_KINDS[0]).label.toLowerCase();
       const btn = (label, js) => '<button type="button" class="px-2 py-0.5 rounded border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap" onclick="' + js + '">' + esc(label) + '</button>';
@@ -26511,6 +26527,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.362', pr: 268, title: 'Calendar: an empty month says why', pts: ['Backtest report: a month, week or day with no trades shows how many alerts your filters left out, and a line under the boxes says which filters. Nov 2025 was never missing: BTC volatility had left out 148 of its 158 alerts', 'Tap an empty month to open it and see the days its alerts came on; the arrows stop there too, and the Months chart says the same', 'Phone: the day and weekday numbers fit their boxes'] },
       { v: '2026-12-22.361', pr: 267, title: 'Indian alerts: no more skipped days', pts: ['A day with no hourly candles (months of ICICIGI, APARINDS and IIFL, the budget sessions for every stock) is played on its own daily candle, so an Indian result no longer jumps to a price weeks or months later; the first look takes a little longer, once', 'The scanner\'s history is fixed the same way: 338 Indian and over 100 crypto (2023) trendline breaks had their entry from a later day', 'Live 1M alerts since 1 Dec, and 1W ones since Monday, show again: the last rebuild of the history had hidden them'] },
       { v: '2026-12-22.360', pr: 266, title: 'Alerts load by themselves, older ones too', pts: ['The two Load links under the filters are gone: older alerts (from Apr 2023) come in by themselves when your Period reaches them, only the ones the tab shows', 'Load scanner alerts and Period: Last 24 months, Last 36 months and All period; the two "Since" choices are out', 'Signals no longer opens at 0 alerts: saved alerts are never lost, a failed read is tried again by itself, and an empty tab says why with a button that fixes it'] },
       { v: '2026-12-22.359', pr: 265, title: 'Backtest report: nine easy charts', pts: ['Charts and graphs has buttons on top, like Break down by: Growth, Falls, Win / loss sizes, Big wins, Losing runs, or split by Year, Month, Weekday, Long / short', 'Each chart asks one question, answers it in one line, shows its main numbers and says how to read it; tap a bar or the line for the details', 'Show the numbers behind it opens the table. Equity curve, Spread of results and Big wins moved into these charts'] },
@@ -27035,7 +27052,7 @@
     function plGapNote() {
       const g = state.ui.sigDay ? null : sigView && sigView.gap;
       if (!g) return '';
-      return '<div id="plGap" class="pl-older"><b>No trade after ' + fmtDayY(g.last) + '</b>: your filters left out all ' + g.n.toLocaleString() + ' newer alert' + (g.n === 1 ? '' : 's') + (g.by.length ? '. ' + g.by.map(([l, n]) => esc(l) + ' ' + n.toLocaleString()).join(' · ') : '') + (sum(g.by.map(x => x[1])) > g.n ? ' (one alert can fail several)' : '') + '.</div>';
+      return '<div id="plGap" class="pl-older"><b>No trade after ' + fmtDayY(g.last) + '</b>: your filters left out all ' + g.n.toLocaleString() + ' newer alert' + (g.n === 1 ? '' : 's') + (g.by.length ? '. ' + esc(sigLeftTxt(g.by, g.n)) : '.') + '</div>';
     }
     // The older alerts' line (oldNote): they load by themselves since v.360, so it only says when they are still coming, could
     // not be read, or were deleted. Until then it was two links, one per file, and the data stayed away until one was used.
@@ -27696,7 +27713,7 @@
             : [run.up + ' of ' + M.length + ' months made money. ', 'Best: ' + hi.l + ' (' + cxR(hi.st.tot) + '). ' + (lo.st.tot < 0 ? 'Worst: ' : 'Weakest: ') + lo.l + ' (' + cxR(lo.st.tot) + ')', '.'],
           how: 'One bar a month, in R: up and green = made money, down and red = lost.' + (Y.length > 1 ? ' Every year uses the same scale.' : '') + ' A month at 0R or with no trades is flat and breaks a run; this month counts as it stands.', tip: 'Tap a month for its details',
           facts: monthRunCells(run).map(c => cxF(c.l, c.v, c.sub, c.t === 'up' ? 'pos' : c.t === 'dn' ? 'neg' : '', 'plCxMr_' + c.id)),
-          draw: W => cxStrips(W, M, Y), pick: i => [M[i].l, (M[i].st.n ? cxR(M[i].st.tot) + ' · ' : '') + cxSay(M[i].xs)],
+          draw: W => cxStrips(W, M, Y), pick: i => { const g = M[i], k = g.y + '-' + String(g.m + 1).padStart(2, '0'), why = g.st.n ? '' : plWhyNone(ds => ds.slice(0, 7) === k); return [g.l, (g.st.n ? cxR(g.st.tot) + ' · ' : '') + cxSay(g.xs) + (why ? ': ' + why : '')]; },
           cols: [['R']].concat(CX_MON.map(m => [m, 1]), [['Year', 1]]), rows: Y.map(y => [y.l].concat(CX_MON.map((_, i) => cell(at(y, i))), '<b>' + plRv(y.st.tot, 1) + '</b>')),
           colsN: [['Month']].concat(Y.map(y => [y.l, 1])), rowsN: CX_MON.map((m, i) => [m].concat(Y.map(y => cell(at(y, i))))).concat([{ cells: ['Year'].concat(Y.map(y => plRv(y.st.tot, 1))), cls: 'pl-tot' }]) };
       },
@@ -27863,11 +27880,43 @@
       if (m === 'avg') return { v: plNum(st.avg), s: tr, t: tone(st.avg) };
       return { v: plNum(st.tot), s: tr, t: tone(st.tot) };
     }
+    // Why a box is empty (lakky, 2026-12-22: "fix the nov 2025 data": BTC volatility had left out all 158 alerts of the month,
+    // and the box showed only a dash, as if the data was not there). Alerts of each day / week / month / year: [came in, still in
+    // the view after the rule filters]. Empty maps while a filter's candles are still being read.
+    function plCameIn() {
+      const L = sigView && sigView.left, A = { d: new Map(), w: new Map(), m: new Map(), y: new Map() };
+      if (!L || !sigRuleTests(L.o)) return A;
+      if (L.cameIn) return L.cameIn;
+      const add = (map, k, n, kept) => { const a = map.get(k); if (a) { a[0] += n; a[1] += kept; } else map.set(k, [n, kept]); };
+      L.inView.forEach(pr => add(A.d, plDay(pr), 1, 0)); L.kept.forEach(pr => add(A.d, plDay(pr), 0, 1));
+      [...A.d.keys()].forEach(ds => { if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || !btDate(ds)) A.d.delete(ds); });
+      A.d.forEach(([n, kept], ds) => { add(A.m, ds.slice(0, 7), n, kept); add(A.y, ds.slice(0, 4), n, kept); add(A.w, plWeekOf(ds).k, n, kept); });
+      return L.cameIn = A;
+    }
+    function plDay(pr) { return String(pr.signal.date || '').slice(0, 10); }
+    // The small line of an empty box: "158 left out" by the filters, or how many passed them but have no result.
+    function plCameTxt(a) { return !a || !a[0] ? '' : a[0] > a[1] ? (a[0] - a[1]).toLocaleString() + ' left out' : a[1].toLocaleString() + ' no result'; }
+    // The same in words for some days with no trade (here: is a day one of them): who left the alerts out, and what became of the
+    // ones that passed. "" when no alert came.
+    function plWhyNone(here) {
+      const L = sigView && sigView.left, days = new Set([...plCameIn().d.keys()].filter(here)); if (!days.size) return '';
+      const on = pr => days.has(plDay(pr)), rows = L.inView.filter(on), n = rows.length, kept = L.kept.filter(on), k = kept.length, st = {};
+      kept.forEach(pr => { const w = plState(pr)[1], l = w[0].toLowerCase() + w.slice(1); st[l] = (st[l] || 0) + 1; });
+      const none = (k === 1 ? 'has' : 'have') + ' no result (' + Object.keys(st).map(l => st[l].toLocaleString() + ' ' + l).join(', ') + ')';
+      if (k === n) return (n === 1 ? 'its only alert ' : 'the ' + n.toLocaleString() + ' alerts ') + none + '.';
+      return 'your filters left out ' + (k ? (n - k).toLocaleString() + ' of ' + n.toLocaleString() + ' alerts, the other ' + k.toLocaleString() + ' ' + none : n === 1 ? 'its only alert' : 'all ' + n.toLocaleString() + ' alerts') + '. ' + sigLeftTxt(sigLeftBy(sigRuleTests(L.o), rows, on, L.rest), n);
+    }
+    // The line under the boxes, for the empty ones among them. of: the period a day is in, name: a period's short name, unit: "month".
+    function plWhyBox(keys, of, name, unit, yr) {
+      const set = new Set(keys), why = keys.length ? plWhyNone(ds => set.has(of(ds))) : ''; if (!why) return '';
+      const N = keys.map(name), who = N.length > 3 ? N.length + ' ' + unit + 's of ' + yr : N.slice(0, -1).join(', ') + (N.length > 1 ? ' and ' : '') + N[N.length - 1] + ' ' + yr;
+      return '<div id="plCalWhy" class="pl-calwhy"><b>' + esc(who) + (N.length > 1 ? ' have' : ' has') + ' no trades</b>: ' + esc(why) + '</div>';
+    }
     function plCalCell(lab, st, m, o) {
       o = o || {};
-      const b = plMwBox(st, m), click = o.click && st && st.n ? ' onclick="' + o.click + '" role="button" tabindex="0"' : '';
+      const had = st && st.n ? '' : plCameTxt(o.had), b = plMwBox(st, m), click = o.click && (had || st && st.n) ? ' onclick="' + o.click + '" role="button" tabindex="0"' : '';
       return '<div class="pl-cb' + (b.t ? ' ' + b.t : ' none') + (o.cls ? ' ' + o.cls : '') + (click ? ' go' : '') + '"' + click + (o.key ? ' data-k="' + o.key + '"' : '') + (o.tip ? ' title="' + esc(o.tip) + '"' : '') + '>'
-        + '<span class="pl-cbl">' + lab + '</span><b>' + b.v + '</b><span class="pl-cbs">' + (b.s || '&nbsp;') + '</span></div>';
+        + '<span class="pl-cbl">' + lab + '</span><b>' + b.v + '</b><span class="pl-cbs">' + (b.s || had || '&nbsp;') + '</span></div>';
     }
     function plMonthDow(graded) {
       const m = PL_MW.some(x => x[0] === state.ui.plMw) ? state.ui.plMw : 'net';
@@ -27882,11 +27931,14 @@
         const w = plWeekOf(ds); if (w) add(byW, w.k, x);
       });
       const months = [...byM.keys()].sort(), years = [...byY.keys()].sort();
+      // Periods whose alerts were all left out can be opened too; the newest one with trades stays the first shown.
+      const A = plCameIn(), withA = (list, map) => [...new Set(list.concat([...map.keys()]))].sort(), mAll = withA(months, A.m), yAll = withA(years, A.y);
+      const empties = (list, map, had) => list.filter(k => !map.has(k) && had.has(k));
       const chips = '<div class="pl-seg sm">' + PL_MW.map(x => plChip(m === x[0], x[1], "plMwSet('" + x[0] + "')", 'data-mw="' + x[0] + '"')).join('') + '</div>';
       const views = '<div class="pl-seg sm">' + PL_MV.map(x => plChip(v === x[0], x[1], "plMvSet('" + x[0] + "')", 'data-mv="' + x[0] + '"')).join('') + '</div>';
       const ctl = '<div class="pl-calctl">' + views + chips + '</div>';
       if (!months.length) return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal"><div class="pl-s">No graded alerts in this view.</div></div>');
-      // Which period is open: kept while it has trades in view, else the newest one.
+      // Which period is open: kept while it has alerts in view, else the newest one with trades.
       const want = String(state.ui.plMvAt || '');
       const st = xs => xs && xs.length ? plStat(xs) : null;
       const nav = (list, cur, lab) => {
@@ -27896,31 +27948,33 @@
       };
       let body = '', tot = null, title = '';
       if (v === 'month') {
-        const mk = months.indexOf(want.slice(0, 7)) !== -1 ? want.slice(0, 7) : months[months.length - 1];
+        const mk = mAll.indexOf(want.slice(0, 7)) !== -1 ? want.slice(0, 7) : months[months.length - 1];
         const [Y, M] = mk.split('-').map(Number), lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7, dim = new Date(Y, M, 0).getDate(), today = plYmd(new Date());
         let cells = '';
         for (let i = 0; i < lead; i++) cells += '<div class="pl-cb blank"></div>';
-        for (let d = 1; d <= dim; d++) { const ds = mk + '-' + String(d).padStart(2, '0'); cells += plCalCell(String(d), st(byD.get(ds)), m, { key: ds, cls: ds === today ? 'today' : '' }); }
+        for (let d = 1; d <= dim; d++) { const ds = mk + '-' + String(d).padStart(2, '0'); cells += plCalCell(String(d), st(byD.get(ds)), m, { key: ds, had: A.d.get(ds), cls: ds === today ? 'today' : '' }); }
         const mx = byM.get(mk) || [], dowSt = days.map(d => st(mx.filter(x => sigDowOf(x.pr.signal) === d)));
         tot = st(mx); title = fmtMonth(mk) + ' ' + Y;
-        body = nav(months, mk, esc(title)) + '<div class="pl-calg c7">' + dl.map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells + '</div>'
-          + '<div class="pl-cdl">Each weekday in ' + esc(fmtMonth(mk)) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>';
+        body = nav(mAll, mk, esc(title)) + plWhyBox(empties([mk], byM, A.m), ds => ds.slice(0, 7), k => fmtMonth(k).slice(0, 3), 'month', Y) + '<div class="pl-calg c7">' + dl.map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells + '</div>'
+          + (tot ? '<div class="pl-cdl">Each weekday in ' + esc(fmtMonth(mk)) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>' : '');
       } else if (v === 'week') {
-        const wy = [...new Set([...byW.keys()].map(k => plWeekOf(k).y))].sort();
-        const y = wy.indexOf(want.slice(0, 4)) !== -1 ? want.slice(0, 4) : wy[wy.length - 1];
-        const wks = [...byW.keys()].filter(k => plWeekOf(k).y === y).sort();
-        // Every week from the first to the last one with trades, empty ones too, so a gap shows.
+        const wAll = withA([...byW.keys()], A.w), yOf = list => [...new Set(list.map(k => plWeekOf(k).y))].sort(), wy = yOf(wAll), wt = yOf([...byW.keys()]);
+        const y = wy.indexOf(want.slice(0, 4)) !== -1 ? want.slice(0, 4) : wt[wt.length - 1];
+        const wks = wAll.filter(k => plWeekOf(k).y === y);
+        // Every week from the first to the last one with alerts, empty ones too, so a gap shows.
         const all = []; if (wks.length) { const end = btDate(wks[wks.length - 1]); for (let d = btDate(wks[0]); d <= end; d.setDate(d.getDate() + 7)) all.push(plYmd(d)); }
         const span = k => { const a = btDate(k), b = new Date(a); b.setDate(a.getDate() + 6); const f = x => x.getDate() + ' ' + x.toLocaleDateString('en-GB', { month: 'short' }); return f(a) + ' – ' + f(b); };
-        tot = st(wks.flatMap(k => byW.get(k))); title = 'Weeks of ' + y;
-        body = nav(wy, y, esc(title)) + '<div class="pl-calg wk">' + all.map(k => plCalCell('<span>W' + plWeekNo(k) + '</span> ' + esc(span(k)), st(byW.get(k)), m, { key: k, click: "plMvSet('month','" + k.slice(0, 7) + "')", tip: 'Open ' + fmtMonth(k.slice(0, 7)) })).join('') + '</div>';
+        tot = st(wks.flatMap(k => byW.get(k) || [])); title = 'Weeks of ' + y;
+        body = nav(wy, y, esc(title)) + '<div class="pl-calg wk">' + all.map(k => plCalCell('<span>W' + plWeekNo(k) + '</span> ' + esc(span(k)), st(byW.get(k)), m, { key: k, had: A.w.get(k), click: "plMvSet('month','" + k.slice(0, 7) + "')", tip: 'Open ' + fmtMonth(k.slice(0, 7)) })).join('') + '</div>'
+          + plWhyBox(empties(wks, byW, A.w), ds => plWeekOf(ds).k, k => 'W' + plWeekNo(k), 'week', y);
       } else {
-        const y = years.indexOf(want.slice(0, 4)) !== -1 ? want.slice(0, 4) : years[years.length - 1];
+        const y = yAll.indexOf(want.slice(0, 4)) !== -1 ? want.slice(0, 4) : years[years.length - 1];
         const yx = byY.get(y) || [], dowSt = days.map(d => st(yx.filter(x => sigDowOf(x.pr.signal) === d)));
         tot = st(yx); title = y;
-        body = (years.length > 1 ? '<div class="pl-cdl">Every year in view</div><div class="pl-calg yr">' + years.map(k => plCalCell(k, st(byY.get(k)), m, { key: k, cls: k === y ? 'sel' : '', click: "plMvGo('" + k + "')" })).join('') + '</div>' : '')
-          + nav(years, y, esc(y)) + '<div class="pl-calg mo">' + Array.from({ length: 12 }, (_, i) => { const k = y + '-' + String(i + 1).padStart(2, '0'); return plCalCell(esc(fmtMonth(k).slice(0, 3)), st(byM.get(k)), m, { key: k, click: "plMvSet('month','" + k + "')", tip: 'Open ' + fmtMonth(k) + ' ' + y }); }).join('') + '</div>'
-          + '<div class="pl-cdl">Each weekday in ' + esc(y) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>';
+        body = (yAll.length > 1 ? '<div class="pl-cdl">Every year in view</div><div class="pl-calg yr">' + yAll.map(k => plCalCell(k, st(byY.get(k)), m, { key: k, had: A.y.get(k), cls: k === y ? 'sel' : '', click: "plMvGo('" + k + "')" })).join('') + '</div>' : '')
+          + nav(yAll, y, esc(y)) + '<div class="pl-calg mo">' + Array.from({ length: 12 }, (_, i) => { const k = y + '-' + String(i + 1).padStart(2, '0'); return plCalCell(esc(fmtMonth(k).slice(0, 3)), st(byM.get(k)), m, { key: k, had: A.m.get(k), click: "plMvSet('month','" + k + "')", tip: 'Open ' + fmtMonth(k) + ' ' + y }); }).join('') + '</div>'
+          + plWhyBox(empties(mAll.filter(k => k.slice(0, 4) === y), byM, A.m), ds => ds.slice(0, 7), k => fmtMonth(k).slice(0, 3), 'month', y)
+          + (tot ? '<div class="pl-cdl">Each weekday in ' + esc(y) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>' : '');
       }
       // Whole view: which weekday did best and worst, and how many months each was up in.
       // Split by weekday once (v.347; it filtered the whole view 21 times), each list in the same order as before.
@@ -27932,7 +27986,7 @@
       const inM = days.map(d => months.filter(mo => dowByM.get(mo).has(d)).length);
       const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
       const note = ranked.length >= 2 ? 'Whole view: best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
-      const tb = plMwBox(tot, m), sumLine = '<div class="pl-calsum"><span>' + esc(title) + '</span><b class="' + (tb.t === 'up' ? 'pl-pos' : tb.t === 'dn' ? 'pl-neg' : '') + '">' + tb.v + (m === 'net' || m === 'avg' ? 'R' : '') + '</b><span>' + (tot ? tot.n + ' trade' + (tot.n === 1 ? '' : 's') + ' · ' + pct(tot.win) + ' win' + (m === 'net' ? '' : ' · ' + plNum(tot.tot) + 'R') : 'no trades') + '</span></div>';
+      const tb = plMwBox(tot, m), sumLine = '<div class="pl-calsum"><span>' + esc(title) + '</span><b class="' + (tb.t === 'up' ? 'pl-pos' : tb.t === 'dn' ? 'pl-neg' : '') + '">' + tb.v + (tot && (m === 'net' || m === 'avg') ? 'R' : '') + '</b><span>' + (tot ? tot.n + ' trade' + (tot.n === 1 ? '' : 's') + ' · ' + pct(tot.win) + ' win' + (m === 'net' ? '' : ' · ' + plNum(tot.tot) + 'R') : 'no trades') + '</span></div>';
       return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal" data-view="' + v + '" data-m="' + m + '">' + sumLine + plMonthRun(graded, v) + body + '</div>'
         + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · tap a week or month to open it · up / down: a ' + v + ' at 0R or with no trades is flat and breaks a run</span></div>');
     }
