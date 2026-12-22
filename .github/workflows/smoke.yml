@@ -32,6 +32,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
         timeout-minutes: 15
       # A round took 7 min by v.304 and 9 to 14 by v.350 with one check after the other, and both rounds ran on one
-      # machine: 19 to 30 min in all. Side by side since 22 Dec 2026.
+      # machine: 19 to 30 min in all. Side by side since 22 Dec 2026: about 4 min a round.
       - run: npm test
         timeout-minutes: 15

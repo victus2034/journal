@@ -5308,16 +5308,22 @@ async function statRowsRun(seed) {
         delete state.ui.anPlay;
         save(); renderAll(); switchTab('dashboard');
       });
-      // Measured after the rows are fitted (they fit on the next frame).
-      const read = id => page.evaluate(id => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => {
-        const row = document.getElementById(id), cut = [];
-        row.querySelectorAll('*').forEach(el => { const cs = getComputedStyle(el); if (cs.textOverflow === 'ellipsis' || el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible') cut.push(el.textContent.trim()); });
-        const card = l => [...row.children].find(c => c.firstElementChild && c.firstElementChild.textContent.trim().toLowerCase() === l);
-        const pair = c => c ? [...c.querySelectorAll('.stat-pair')].map(p => p.innerText.replace(/\s+/g, ' ').trim()) : [];
-        // A sign on its own line: a line box ending in "-" or "+" inside any card.
-        const lone = [...row.querySelectorAll('.mono-num, .truncate')].filter(el => el.getClientRects().length && /(^|\n)[+-]\s*(\n|$)/.test(el.innerText)).map(el => el.innerText);
-        res({ cols: getComputedStyle(row).gridTemplateColumns.split(' ').length, cut, lone, net: (card('net p&l') || {}).innerText, bw: pair(card('best / worst')), bwd: pair(card('best / worst day')) });
-      }))), id);
+      // Measured after the rows are fitted. A row fits on the frame after it is drawn or changes width, which can
+      // be just after a look two frames on, so one still cut off is looked at again for up to 10 frames.
+      const read = id => page.evaluate(async id => {
+        const look = () => {
+          const row = document.getElementById(id), cut = [];
+          row.querySelectorAll('*').forEach(el => { const cs = getComputedStyle(el); if (cs.textOverflow === 'ellipsis' || el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible') cut.push(el.textContent.trim()); });
+          const card = l => [...row.children].find(c => c.firstElementChild && c.firstElementChild.textContent.trim().toLowerCase() === l);
+          const pair = c => c ? [...c.querySelectorAll('.stat-pair')].map(p => p.innerText.replace(/\s+/g, ' ').trim()) : [];
+          // A sign on its own line: a line box ending in "-" or "+" inside any card.
+          const lone = [...row.querySelectorAll('.mono-num, .truncate')].filter(el => el.getClientRects().length && /(^|\n)[+-]\s*(\n|$)/.test(el.innerText)).map(el => el.innerText);
+          return { cols: getComputedStyle(row).gridTemplateColumns.split(' ').length, cut, lone, net: (card('net p&l') || {}).innerText, bw: pair(card('best / worst')), bwd: pair(card('best / worst day')) };
+        };
+        let r;
+        for (let n = 0; n < 10; n++) { await new Promise(f => requestAnimationFrame(f)); r = look(); if (n && !r.cut.length && !r.lone.length) break; }
+        return r;
+      }, id);
       const dash = await read('kpiRibbon');
       check(dash.cols === cols, name + ': dashboard row has ' + dash.cols + ' columns, wanted ' + cols);
       check(!dash.cut.length && !dash.lone.length, name + ': dashboard cut off: ' + JSON.stringify(dash.cut.concat(dash.lone)));
@@ -13582,9 +13588,10 @@ async function openTabsRun(seed) {
   await run('desktop, storage nearly full', { width: 1366, height: 900 }, seed, 4300000);
 }
 
-// Every check of a round. They share nothing (each has pages, made-up servers and files of its own), so several run at
-// the same time: each worker takes the next one on the list. The slowest go first, so none is left running alone at the
-// end. A new check goes on the list; one that is left off fails the round.
+// Every check of a round. They share nothing (each has pages, made-up servers and files of its own; none may change
+// what all of them use, like console.log or process.env), so several run at the same time: each worker takes the next
+// one on the list. The slowest go first, so none is left running alone at the end. A new check goes on the list; one
+// that is left off fails the round.
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
