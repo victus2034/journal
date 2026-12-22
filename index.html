@@ -1220,30 +1220,51 @@
     body.pro-lap .dc{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:6px}
     body.pro-lap .dc-head .text-amber-300{font-family:var(--serif);font-size:15px;color:var(--txt)!important}
 
-    /* Dashboard (laptop): the 6 numbers, equity + daily P&L, then open positions and the latest trades */
-    body.pro-lap #view-dashboard:not(.hidden){display:flex;flex-direction:column;gap:1.5rem}
-    body.pro-lap #view-dashboard>*{order:5;margin-top:0!important;margin-bottom:0!important}
-    body.pro-lap #view-dashboard>#plDash{order:0;display:flex;flex-direction:column;gap:1.5rem}
-    body.pro-lap #view-dashboard>#dashDesk{order:1}
-    body.pro-lap #dashDesk{display:flex;flex-direction:column;gap:1.5rem}
-    body.pro-lap #dashDesk>.pro-g2{order:2;display:block}
-    body.pro-lap #dashDesk #dashDaily{display:none}
-    body.pro-lap #dashDesk>#dashBotOpen{order:1}
-    .pl-daily>div{display:grid;grid-template-columns:96px 1fr 90px;align-items:center;gap:.8rem;padding:.6rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
-    .pl-daily>div:first-child{border-top:0}
-    .pl-daily span{color:var(--mut)}
+    /* Dashboard (v.367): the six numbers, the buttons and one view. The older look's own blocks stay out of sight; the day's
+       trades (their search box is typed in) are shown where they stand, under the view's line. */
+    body.pro-lap #view-dashboard:not(.hidden){display:flex;flex-direction:column;gap:1rem}
+    body.pro-lap #view-dashboard>*{margin:0!important}
+    body.pro-lap #view-dashboard>*:not(.pl-only){display:none!important}
+    body.pro-lap #view-dashboard>#plDash{order:0;display:flex;flex-direction:column;gap:1.1rem}
+    body.pro-lap #view-dashboard[data-dv="day"]>[data-dashsec="ledger"]{display:block!important;order:1}
+    @media (min-width:1100px){#plDashV .vw{min-height:calc(100vh - 176px)}[data-dv="day"] #plDashV .vw{min-height:0}}
+    /* its own title stands in the view's line; the filters, then the list in the look of the other tables */
+    body.pro-lap [data-dashsec="ledger"]>section{border:0;border-radius:0;background:none!important;box-shadow:none;overflow:visible}
+    body.pro-lap [data-dashsec="ledger"]>section>div:first-child{padding:0 0 .8rem;border:0;background:none!important}
+    body.pro-lap [data-dashsec="ledger"]>section>div:first-child>div:first-child{display:none}
+    body.pro-lap [data-dashsec="ledger"] .overflow-x-auto{border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+    .pl-daily>div{display:grid;grid-template-columns:78px minmax(0,1fr) 84px;align-items:center;gap:.7rem;padding:.35rem .9rem;border-top:1px solid var(--line);font-size:13px;cursor:pointer}
+    .pl-daily>div:first-child{border-top:0}.pl-daily>div:hover{background:var(--hover)}
+    .pl-daily span{color:var(--mut);white-space:nowrap}
     .pl-daily i{display:block;height:6px}
     .pl-daily i b{display:block;height:100%;background:var(--pos);border-radius:1px}
     .pl-daily i b.neg{background:var(--neg)}
-    .pl-daily em{font-style:normal;text-align:right;font-weight:600}
-    /* Dashboard (v.365): the equity card stands beside Daily P&L, as tall as it; the calendar has its tab's full width. */
-    .pl-dashtop{align-items:stretch}.pl-dashtop>.pl-sec{display:flex;flex-direction:column}.pl-dashtop>.pl-sec>:last-child{flex:1 1 auto}
-    .pl-dashtop .pl-daily{display:flex;flex-direction:column}.pl-dashtop .pl-daily>div{flex:1 1 0;align-content:center}
-    #plEqSlot{display:flex}#plEqSlot>#dashEqCard{flex:1 1 auto;min-width:0;border-radius:6px;padding:.7rem 1rem .75rem;box-shadow:none}
-    #plEqSlot :is(h2,h2+*,.bg-amber-400){display:none}#plEqSlot #equitySubtitle{display:inline}#plEqSlot .flex-1{min-height:200px}
-    body.pro-lap [data-dashsec="overview"]>#dashEqCard{display:none}body.pro-lap [data-dashsec="overview"]>#dashCalCard{grid-column:1/-1}
+    .pl-daily em{font-style:normal;text-align:right;font-weight:600;white-space:nowrap}
+    /* The equity card, lent to This month, stands as tall as Daily P&L beside it */
+    .dash-eq{grid-template-columns:minmax(0,1fr) 350px}.dash-eq .pl-daily{display:flex;flex-direction:column}.dash-eq .pl-daily>div{flex:1 1 0;min-height:31px;align-content:center;padding-top:.2rem;padding-bottom:.2rem}
+    #plEqSlot,#plCalSlot{display:flex;flex:1 1 auto}#plEqSlot>#dashEqCard,#plCalSlot>#dashCalCard{flex:1 1 auto;min-width:0;padding:0;border:0!important;border-radius:0;box-shadow:none;background:none!important}
+    #plEqSlot>#dashEqCard>div:first-child{border:0;padding:0;min-height:30px;flex-wrap:nowrap}#plEqSlot :is(h2+*,.bg-amber-400){display:none}#plEqSlot h2,body.pro-lap #plEqSlot h2{font-family:var(--serif)!important;font-size:17px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
+    #plEqSlot #equitySubtitle{display:inline}#plEqSlot>#dashEqCard>.relative{margin:0;min-height:186px;padding:10px 12px 2px 8px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:var(--surface)}#plEqSlot canvas{inset:10px auto auto 8px}
+    #plEqSlot #eqBotMarks{margin:0;padding:0 1rem .3rem;background:var(--surface);border:solid var(--line);border-width:0 1px}#plEqSlot>#dashEqCard>div:last-child{margin:0;padding:.45rem 1rem .5rem;border:1px solid var(--line);border-radius:0 0 6px 6px;background:var(--surface);font-size:12.5px}
+    #plCalSlot>#dashCalCard{display:flex;flex-direction:column}#plCalSlot>#dashCalCard>div:is(:first-child,:last-child){display:none}#plCalSlot #calGridCells{flex:1;grid-auto-rows:minmax(62px,1fr);gap:5px}#plCalSlot #calGridCells>div{height:auto;padding:.4rem .55rem;border-radius:4px}#plCalSlot .grid-cols-7:not(#calGridCells){padding:0 0 .4rem}
+    #plCalSlot #calGridCells :is(.text-\[10px\],.text-\[11px\]){font-size:12px!important}#plCalSlot #calGridCells .mono-num{font-size:14px!important}#plCalSlot .cal-x{font-size:12px}
     .cal-x{font-size:11px;font-weight:400;color:var(--mut)}span.mono-num>.cal-x{float:right}
     @media (max-width:899.98px){.cal-x{display:none}}
+    #plDashNums{margin-top:.8rem}#plDashOpen{margin:.7rem .1rem 0}.cx-top{align-items:start}
+    .pl-kpi.r2>div:nth-child(6n+1){border-left:0}.pl-kpi.r2>div:nth-child(n+7){border-top:1px solid var(--line)}.pl-kpi.r2 b{font-size:17px}body.pro-lap .pl-kpi.r2>div{padding-top:.45rem;padding-bottom:.5rem}
+    /* A share of a target as a bar with its number */
+    .gl-c{display:grid;grid-template-columns:minmax(0,1fr) 46px;align-items:center;gap:.8rem}.gl-c>span:last-child{text-align:right;font-weight:600}
+    .gl-b{display:block;height:7px;border-radius:2px;background:var(--inset);overflow:hidden}.gl-b i{display:block;height:100%;background:var(--mut)}.gl-c.ok .gl-b i{background:var(--pos)}.gl-c.bad .gl-b i{background:var(--neg)}
+    .gl-f{margin-top:0}
+    .gl-c.ok>span:last-child{color:var(--pos)}.gl-c.bad>span:last-child{color:var(--neg)}
+    .wk-8{display:inline-flex;align-items:flex-end;gap:3px;height:28px;width:130px}.wk-8 i{flex:1;background:var(--line2);border-radius:1px}.wk-8 i.ok{background:var(--pos)}.wk-8 i.mid{background:var(--mut)}.wk-8 i.bad{background:var(--neg)}
+    .tg-b{display:block;height:6px}.tg-b b{display:block;height:100%;background:var(--pos);border-radius:1px}.tg-b b.neg{background:var(--neg)}
+    tr.pl-none td{color:var(--dim)}tr.pl-none b{font-weight:500}
+    @media (min-width:1100px){
+      .vt-dl th:nth-child(1){width:15%}.vt-dl th:nth-child(2){width:16%}.vt-dl th:nth-child(3){width:10%}.vt-dl th:nth-child(4){width:23%}.vt-dl th:nth-child(5){width:10%}.vt-dl td{height:34px;padding-top:.3rem!important;padding-bottom:.3rem!important}
+      .vt-gl th:first-child{width:24%}.vt-gl th:nth-child(2){width:32%}.vt-gl th:last-child{padding-left:2.4rem}.vt-gl td:last-child{padding-left:2.4rem}.vt-gl td{height:46px}
+      .vt-tg th:first-child{width:36%}.vt-tg th.num{width:13%}.vt-tg th:nth-child(4){width:16%}.vt-tg th:last-child{width:22%}.vt-tg td{height:42px;line-height:1.35}.vt-tg :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-gr th:first-child{width:24%}.vt-gr th:nth-child(2){width:32%}.vt-gr td{height:52px}
+    }
     /* Older blocks kept under a pro section: quiet cards */
     body.pro-lap [data-sigsec].pl-keep-old>:not(.pl-host){margin-top:1rem}
     /* Demo account, Estimator and Best settings: the picked option of a row in ink */
@@ -3107,7 +3128,8 @@
     function focusLedger(label, test) {
       activeLedgerFocus = { label, test };
       // The trades list is its own section: open it, or the click shows nothing.
-      if (state.ui.dashSec !== 'ledger') { state.ui.dashSec = 'ledger'; save(); renderSecBar('dashSecBar', dashSecList(), 'data-dashsec', 'ledger', setDashSec); }
+      if (plOn()) { dashOpen('ledger'); VW_DRAW.dash(); vwFit(document.getElementById('plDash')); return; }
+      if (state.ui.dashSec !== 'ledger') { dashOpen('ledger'); renderSecBar('dashSecBar', DASH_SECS, 'data-dashsec', 'ledger', setDashSec); }
       renderLedgerView();
       const title = document.getElementById('ledgerSessionTitle');
       const sec = title && title.closest('section');
@@ -4156,14 +4178,17 @@
     }
     // The card next to win rate: how much the account grew or shrank over the period
     // in percent. Click it to see green days instead.
-    function greenOrReturn(greenDays, days, s, cur) {
-      const showDays = state.ui.kpiGreenDays === true;
+    // What the period made on the money that was in it: { opening, dep, pct (null: no balance to measure against) }.
+    function dashReturnOf(s, cur) {
       const key = selectedMonthKey(), from = key === "all" ? "" : key + "-01";
       // A wallet can't hold less than nothing: a book emptied out (Delta, 28 Sep) opens at 0, not at the funding a few cents below.
       const opening = sum(viewBooks().map(a => Math.max(0, balanceAtStart(a, from)) * fxk(a, cur)));
       // Money put in during the period is capital too (a Delta deposit the import found, or one you logged).
       const dep = bookDeposited(viewBooks(), from, key === "all" ? "" : key + "-31", cur), capital = opening + dep;
-      const pctRet = capital > 0 ? s.net / capital * 100 : null;
+      return { opening, dep, pct: capital > 0 ? s.net / capital * 100 : null };
+    }
+    function greenOrReturn(greenDays, days, s, cur) {
+      const showDays = state.ui.kpiGreenDays === true, { opening, dep, pct: pctRet } = dashReturnOf(s, cur);
       const card = showDays
         ? { label: "Green days", val: `${greenDays} of ${days.length}`, sub: days.length ? pct(greenDays / days.length * 100) : "0%", color: "text-slate-200" }
         : { label: "Return", val: pctRet == null ? "—" : (pctRet >= 0 ? "+" : "") + pctRet.toFixed(2) + "%", sub: pctRet == null ? "no balance to measure against" : `${signedMoney(s.net, cur)} on ${money(opening, cur)}` + (dep > 0.005 ? ` + ${money(dep, cur)} put in` : ""), color: pctRet == null ? "text-slate-200" : pctRet >= 0 ? "text-emerald-400" : "text-rose-400" };
@@ -4199,15 +4224,6 @@
         { label: "Limit breaches", val: String(breaches), sub: breaches === 0 ? "rule intact" : "plan violations", color: breaches === 0 ? "text-emerald-400" : "text-rose-400" }
       ];
 
-      // The new look's top row (plDash) has Net P&L, Win rate and the average trade, so those three cells show other
-      // numbers here (v.365): gross and fees, average win and loss, and the losing run. No number twice, none lost.
-      if (plOn()) {
-        const mts = monthFilter(statScoped()).slice().sort(byWhen), f = sum(mts.map(t => t.fees || 0)), won = mts.filter(t => t.pnl > 0), lost = mts.filter(t => t.pnl < 0);
-        let run = 0, top = 0; mts.forEach(t => { run = t.pnl < 0 ? run + 1 : t.pnl > 0 ? 0 : run; top = Math.max(top, run); });
-        items[0] = { label: "Gross P&L", val: s.n ? signedMoney(s.net + f, cur) : "—", sub: s.n ? `before ${money(f, cur)} fees` : "no trades yet", color: !s.n ? "text-slate-200" : s.net + f >= 0 ? "text-emerald-400" : "text-rose-400" };
-        items[1] = { label: "Avg win / loss", val: s.n ? statPair([esc(won.length ? signedMoney(avg(won.map(t => t.pnl)), cur) : "—"), "text-emerald-400", "win"], [esc(lost.length ? signedMoney(avg(lost.map(t => t.pnl)), cur) : "—"), "text-rose-400", "loss"]) : "—", sub: "", color: "text-slate-200" };
-        items[3] = { label: "Losing run", val: run ? run + " in a row" : top ? "0 now" : "None", sub: top ? "longest " + top + " in a row" : s.n ? "no loss yet" : "no trades yet", color: run >= 3 ? "text-rose-400" : "text-slate-200" };
-      }
       items.forEach(it => {
         const card = document.createElement('div');
         card.className = 'bg-terminal-card border border-terminal-border hover:border-terminal-borderLight p-2.5 rounded-lg flex flex-col justify-between transition-colors';
@@ -4960,11 +4976,8 @@
       if (onclick) { row.title = 'Show these trades in the ledger'; row.onclick = onclick; }
       return row;
     }
-    function renderTimeOfDaySlots(ts, cur) {
-      const container = document.getElementById('timeOfDayContainer');
-      if (!container) return;
-      container.innerHTML = '';
-
+    // The half-hour slots trades were opened in: { minute the slot starts: its trades }.
+    function timeSlotsOf(ts) {
       const by = {};
       ts.forEach(t => {
         const m = toMin(t.rep ? t.openTime : t.time); // a report trade is dated by its close; the slot is when it opened
@@ -4972,6 +4985,15 @@
         const slot = Math.floor(m / 30) * 30;
         (by[slot] = by[slot] || []).push(t);
       });
+      return by;
+    }
+    const inSlotTest = k => t => { const m = toMin(t.rep ? t.openTime : t.time); return m != null && Math.floor(m / 30) * 30 === k; };
+    function renderTimeOfDaySlots(ts, cur) {
+      const container = document.getElementById('timeOfDayContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const by = timeSlotsOf(ts);
 
       const keys = Object.keys(by).map(Number).sort((a, b) => a - b);
       if (!keys.length) {
@@ -4990,10 +5012,7 @@
       keys.forEach(k => {
         const inSlot = by[k], wins = inSlot.filter(t => t.pnl > 0).length, label = `${hhmm(k)} - ${hhmm((k + 30) % 1440)}`;
         container.appendChild(habitRow(label, `${inSlot.length} trade${inSlot.length === 1 ? '' : 's'} · ${pct(wins / inSlot.length * 100)} won`, nets[k], max, cur,
-          nets[k] < -severeLossLimit(cur), () => focusLedger(label, t => {
-            const m = toMin(t.rep ? t.openTime : t.time);
-            return m != null && Math.floor(m / 30) * 30 === k;
-          })));
+          nets[k] < -severeLossLimit(cur), () => focusLedger(label, inSlotTest(k))));
       });
     }
 
@@ -5030,20 +5049,31 @@
     }
     function starsText(n) { return "★".repeat(n) + "☆".repeat(5 - n); }
 
+    // What each tag has cost or earned, the costliest first: [{ tag, tagged (its trades), net }].
+    function tagRowsOf(ts, tagList, field) {
+      return tagList.map(tag => {
+        const tagged = ts.filter(t => (t[field] || []).indexOf(tag) !== -1);
+        return { tag, tagged, net: sum(tagged.map(t => t.pnl)) };
+      }).filter(r => r.tagged.length).sort((a, b) => a.net - b.net);
+    }
+    // The same by how sure you were when you took the trade.
+    const CONF_BUCKETS = [
+      { label: "Level 1-2", test: c => c <= 2 }, { label: "Level 3", test: c => c === 3 },
+      { label: "Level 4", test: c => c === 4 }, { label: "Level 5", test: c => c === 5 }
+    ];
+    const inConfTest = b => t => { const c = tradeConfidence(t); return c != null && b.test(c); };
+    const confRowsOf = ts => CONF_BUCKETS.map(b => { const inB = ts.filter(inConfTest(b)); return { b, inB, net: sum(inB.map(t => t.pnl)) }; });
     function renderTagCards(containerId, ts, tagList, field, cur, isMistake) {
       const container = document.getElementById(containerId);
       if (!container) return;
       container.innerHTML = '';
-      const rows = tagList.map(tag => {
-        const tagged = ts.filter(t => (t[field] || []).indexOf(tag) !== -1);
-        return { tag, tagged, net: sum(tagged.map(t => t.pnl)) };
-      }).filter(r => r.tagged.length);
+      const rows = tagRowsOf(ts, tagList, field);
       if (!rows.length) {
         container.innerHTML = `<div class="text-slate-500 text-xs py-1">No ${isMistake ? 'mistakes' : 'positives'} tagged yet.</div>`;
         return;
       }
       const max = Math.max(...rows.map(r => Math.abs(r.net)));
-      rows.sort((a, b) => a.net - b.net).forEach(r => {
+      rows.forEach(r => {
         const wins = r.tagged.filter(t => t.pnl > 0).length;
         container.appendChild(habitRow(r.tag, `${r.tagged.length} · ${pct(wins / r.tagged.length * 100)} won`, r.net, max, cur,
           isMistake && r.net < -severeLossLimit(cur), () => focusLedger(r.tag, t => (t[field] || []).indexOf(r.tag) !== -1)));
@@ -5065,10 +5095,6 @@
       const strip = document.getElementById('confidenceStrip');
       if (!strip) return;
       strip.innerHTML = '';
-      const buckets = [
-        { label: "Level 1-2", test: c => c <= 2 }, { label: "Level 3", test: c => c === 3 },
-        { label: "Level 4", test: c => c === 4 }, { label: "Level 5", test: c => c === 5 }
-      ];
       const rated = ts.filter(t => tradeConfidence(t) != null).length;
       // No trade rated: the column is four rows of "none", so it stays out until one is (v.307).
       const col = document.getElementById('confidenceCol');
@@ -5076,12 +5102,12 @@
       if (!rated) return;
       const noteEl = document.getElementById('confidenceNote');
       if (noteEl) noteEl.innerText = rated ? `· ${rated} of ${ts.length} rated` : `· none rated yet`;
-      const per = buckets.map(b => { const inB = ts.filter(t => { const c = tradeConfidence(t); return c != null && b.test(c); }); return { b, inB, net: sum(inB.map(t => t.pnl)) }; });
+      const per = confRowsOf(ts);
       const max = Math.max(...per.map(x => Math.abs(x.net)));
       per.forEach(({ b, inB, net }) => {
         const wins = inB.filter(t => t.pnl > 0).length;
         strip.appendChild(habitRow(b.label, inB.length ? `${inB.length} · ${pct(wins / inB.length * 100)} won` : 'none', net, max, cur, false,
-          inB.length ? () => focusLedger(b.label + ' confidence', t => { const c = tradeConfidence(t); return c != null && b.test(c); }) : null));
+          inB.length ? () => focusLedger(b.label + ' confidence', inConfTest(b)) : null));
       });
     }
 
@@ -5118,7 +5144,7 @@
 
         if (!d) {
           cell.className = 'h-12 sm:h-14 p-1 rounded bg-[#080D15] border border-slate-800 text-slate-500 text-[10px] flex flex-col justify-between' + ring;
-          cell.innerHTML = `<span>${dayNum}</span><span class="text-[10px] text-slate-600">—</span>`;
+          cell.innerHTML = `<span>${dayNum}</span>` + (plOn() ? '' : '<span class="text-[10px] text-slate-600">—</span>');
         } else {
           const isGreen = d.net >= 0;
           if (isGreen) green++; else red++;
@@ -5133,6 +5159,7 @@
             </div>
             <span class="text-[10px] sm:text-[11px] font-bold ${isGreen ? 'text-emerald-400' : 'text-rose-400'} mono-num">${signedMoney(d.net, cur, dp(d.net))}${cx2(dateStr)}</span>
           `;
+          if (plOn()) cell.innerHTML = vwMinus(cell.innerHTML);
           cell.onclick = () => filterByDate(dateStr);
         }
         grid.appendChild(cell);
@@ -5146,18 +5173,34 @@
     }
 
     /* =================== STRICT 1-DAY DASHBOARD LEDGER =================== */
+    // The trades the ledger lists: one day's (today, the last day traded, or the one picked) or those behind a tapped row, after
+    // its own filters. { focus, session, rows, title, sub }.
+    function ledgerOf() {
+      const ts = scoped(), focus = activeLedgerFocus, val = id => (document.getElementById(id) || {}).value;
+      const session = focus
+        ? { date: '', trades: monthFilter(ts).filter(focus.test).slice().reverse(), isToday: false, isFallback: false }
+        : getActiveSingleSession(ts);
+      const query = (val('tradeSearchInput') || '').toLowerCase(), side = val('filterSideSelect') || 'ALL', acc = val('filterAccountSelect') || 'ALL', by = val('filterBySelect') || 'ALL';
+      const rows = session.trades.filter(t => {
+        const matchesQuery = t.symbol.toLowerCase().includes(query) || (t.setup || '').toLowerCase().includes(query);
+        const matchesSide = side === 'ALL' || (!!tradeSide(t) && (tradeSide(t) === 'long' ? 'BUY' : 'SHORT') === side);
+        const matchesAcc = acc === 'ALL' || t.accountId === acc;
+        const matchesBy = by === 'ALL' || tradeBy(t) === by;
+        return matchesQuery && matchesSide && matchesAcc && matchesBy;
+      });
+      return { focus, session, rows,
+        title: focus ? `Ledger: ${focus.label}` : session.isToday ? `Today's trades (${fmtDay(session.date)})` : session.isFallback ? `Last trading day (${fmtDay(session.date)})` : `Trades on ${fmtDay(session.date)}`,
+        sub: focus ? 'Every trade behind the card you clicked, across the month in view. Click the violet tag or Today / Latest to go back to one day.'
+          : session.isToday ? `One day at a time. Pick another day on the calendar (Equity & calendar).`
+          : session.isFallback ? `No trades today yet, so this is the last day you traded. Pick another day on the calendar.`
+          : `The day you picked on the calendar. Today / Latest goes back to today.` };
+    }
     function renderLedgerView() {
       const tbody = document.getElementById('tradeLedgerTableBody');
       if (!tbody) return;
       tbody.innerHTML = '';
 
-      const ts = scoped();
-      const focus = activeLedgerFocus;
-      const session = focus
-        ? { date: '', trades: monthFilter(ts).filter(focus.test).slice().reverse(), isToday: false, isFallback: false }
-        : getActiveSingleSession(ts);
-      const activeDay = session.date;
-      const dayTrades = session.trades;
+      const { focus, session, rows: filtered, title, sub } = ledgerOf(), activeDay = session.date;
 
       // Update header elements
       const titleEl = document.getElementById('ledgerSessionTitle');
@@ -5165,15 +5208,7 @@
       const subEl = document.getElementById('ledgerSessionSubtitle');
       const countBadge = document.getElementById('ledgerCountBadge');
 
-      if (titleEl && focus) {
-        titleEl.innerText = `Ledger: ${focus.label}`;
-      } else if (titleEl) {
-        titleEl.innerText = session.isToday
-          ? `Today's trades (${fmtDay(activeDay)})`
-          : (session.isFallback
-              ? `Last trading day (${fmtDay(activeDay)})`
-              : `Trades on ${fmtDay(activeDay)}`);
-      }
+      if (titleEl) titleEl.innerText = title;
 
       if (badgeEl) badgeEl.onclick = null;
       if (badgeEl && focus) {
@@ -5193,29 +5228,8 @@
         }
       }
 
-      if (subEl && focus) {
-        subEl.innerText = 'Every trade behind the card you clicked, across the month in view. Click the violet tag or Today / Latest to go back to one day.';
-      } else if (subEl) {
-        subEl.innerText = session.isToday
-          ? `One day at a time. Pick another day on the calendar (Equity & calendar).`
-          : (session.isFallback
-              ? `No trades today yet, so this is the last day you traded. Pick another day on the calendar.`
-              : `The day you picked on the calendar. Today / Latest goes back to today.`);
-      }
-
-      // Filter STRICTLY within this single day's trades
-      const query = (document.getElementById('tradeSearchInput')?.value || '').toLowerCase();
-      const side = document.getElementById('filterSideSelect')?.value || 'ALL';
-      const acc = document.getElementById('filterAccountSelect')?.value || 'ALL';
-      const by = document.getElementById('filterBySelect')?.value || 'ALL';
-
-      const filtered = dayTrades.filter(t => {
-        const matchesQuery = t.symbol.toLowerCase().includes(query) || (t.setup || '').toLowerCase().includes(query);
-        const matchesSide = side === 'ALL' || (!!tradeSide(t) && (tradeSide(t) === 'long' ? 'BUY' : 'SHORT') === side);
-        const matchesAcc = acc === 'ALL' || t.accountId === acc;
-        const matchesBy = by === 'ALL' || tradeBy(t) === by;
-        return matchesQuery && matchesSide && matchesAcc && matchesBy;
-      });
+      if (subEl) subEl.innerText = sub;
+      if (plOn()) plDashDay(); // the new look's own line over the list says what these trades made
 
       if (countBadge) {
         countBadge.innerText = `${filtered.length} trade${filtered.length === 1 ? '' : 's'}`;
@@ -5270,6 +5284,7 @@
             </button>
           </td>
         `;
+        if (plOn()) tr.innerHTML = vwMinus(tr.innerHTML);
         tbody.appendChild(tr);
       });
     }
@@ -8052,7 +8067,7 @@
 
     function renderDashboard() {
       renderAccountsBar();
-      renderSecBar('dashSecBar', dashSecList(), 'data-dashsec', state.ui.dashSec, setDashSec);
+      renderSecBar('dashSecBar', DASH_SECS, 'data-dashsec', state.ui.dashSec, setDashSec);
       const scopedAll = statScoped();
       const fMonthSel = document.getElementById('fMonth');
       if (fMonthSel) {
@@ -8113,12 +8128,13 @@
         accFilterSel.value = shownAcct(keep) ? keep : 'ALL';
       }
 
-      renderKPIRibbon(s, days, cur);
-      try { renderDashDesk(scopedAll, cur); } catch (e) { const d = document.getElementById('dashDesk'); if (d) d.innerHTML = ''; }
-      try { plDash(scopedAll, s, cur); } catch (e) { const d = document.getElementById('plDash'); if (d) d.innerHTML = ''; }
       updateGoalDisplays(cur);
       updateRiskStatusStrip(cur);
       updateDuplicateWarning();
+      if (plOn()) { plDash(scopedAll, ts, s, days, cur); return; } // the new look draws the view on screen, nothing else
+      plDashOff();
+      renderKPIRibbon(s, days, cur);
+      try { renderDashDesk(scopedAll, cur); } catch (e) { const d = document.getElementById('dashDesk'); if (d) d.innerHTML = ''; }
       renderMainEquityChart(ts, cur);
       renderTimeOfDaySlots(ts, cur);
       renderExecutionAudit(ts, cur);
@@ -8617,8 +8633,9 @@
     function filterByDate(dateStr) {
       activeLedgerFocus = null;
       activeLedgerDate = dateStr;
+      if (plOn()) { dashOpen('ledger'); VW_DRAW.dash(); return; }
       state.ui.dashSec = "ledger";
-      renderSecBar('dashSecBar', dashSecList(), 'data-dashsec', state.ui.dashSec, setDashSec);
+      renderSecBar('dashSecBar', DASH_SECS, 'data-dashsec', state.ui.dashSec, setDashSec);
       renderLedgerView();
       toast(`Displaying 1-day session: ${dateStr}`);
     }
@@ -20865,9 +20882,10 @@
     const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "lp", label: "Losing phase", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
     const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
-    // On the new look the month's equity stands at the top of the Dashboard (v.365), so that tab is the calendar alone.
-    function dashSecList() { return plOn() ? DASH_SECS.map(s => s.k === "overview" ? { k: s.k, label: "Calendar" } : s) : DASH_SECS; }
-    function setDashSec(k) { state.ui.dashSec = k; save(); renderDashboard(); }
+    // The Dashboard's sections and, on the new look, the view each one became (v.367): opening one opens the other.
+    const DASH_VIEW = { overview: "cal", ledger: "day", week: "week", habits: "time" };
+    function dashOpen(k) { state.ui.dashSec = k; state.ui.vw = Object.assign({}, state.ui.vw, { dash: DASH_VIEW[k] }); save(); }
+    function setDashSec(k) { dashOpen(k); renderDashboard(); }
     const AN_SECS = [{ k: "overview", label: "Overview" }, { k: "demo", label: "Demo vs you" }, { k: "size", label: "Position size" }, { k: "trades", label: "Trades" }, { k: "market", label: "Market days" }, { k: "ai", label: "AI review" }];
     // A broker-report book (CoinDCX) adds its own report first: the broker's numbers,
     // equity, pairs and days. The other sections run the journal's checks on its trades.
@@ -22309,6 +22327,7 @@
     }
     // Redraws only the Open positions cards (Dashboard and Auto trade), not the whole page.
     function botOpenRedraw() {
+      if (plOn()) plDashOpenNow();
       [['dashBotOpen', 'dash'], ['botDeskOpen', 'bot']].forEach(([id, k]) => {
         const el = document.getElementById(id); if (!el) return;
         const tmp = document.createElement('div'); tmp.innerHTML = proBotOpenHtml(k, el.dataset.link ? decodeURIComponent(el.dataset.link) : '');
@@ -22328,13 +22347,21 @@
       const word = r - sl <= 0.25 ? 'Near stop' : r >= 0.05 ? 'In profit' : r <= -0.05 ? 'In loss' : 'At entry';
       return { r, pnl, status: word + (stop ? ' · ' + stop : '') + (o.bestR > 0 ? ' · best +' + o.bestR.toFixed(2) + 'R' : ''), tone: word === 'In profit' ? 'pos' : word === 'Near stop' || word === 'In loss' ? 'neg' : '' };
     }
-    function proBotOpenHtml(title, link) {
+    // The bot's open trades and waiting orders, as its last state file said, and when their prices were read. null: none.
+    // Reads the prices again when they are a minute old.
+    function botOpenNow() {
       const l = state.ui.botLive, act = l && Array.isArray(l.active) ? l.active : [];
       const open = act.filter(o => o.status === 'open'), pend = act.filter(o => o.status !== 'open');
-      if (!act.length) return '';
+      if (!act.length) return null;
       if (!botPx.busy && Date.now() - Math.max(botPx.at, botPx.tried) >= BOT_PX_MS) setTimeout(() => botPxKick(), 0);
       const hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       const pxAt = botPx.at ? hm(botPx.at) : '', stale = botPx.at && Date.now() - botPx.at > 5 * BOT_PX_MS;
+      return { l, act, open, pend, hm, pxAt, stale, word: pxAt ? pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? '' : '…' };
+    }
+    function proBotOpenHtml(title, link) {
+      const now = botOpenNow(); if (!now) return '';
+      const { l, act, open, pend, hm, pxAt, stale } = now;
+      if (plOn()) return plBotOpen(now);
       let tot = 0, totN = 0;
       const row = o => {
         const px = botPxOf(o.pair), now = botPosNow(o, px), tc = now.tone === 'pos' ? 'text-emerald-400' : now.tone === 'neg' ? 'text-rose-400' : '';
@@ -22342,8 +22369,6 @@
         const pl = now.pnl != null ? '<b class="' + (now.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + botSMoney(now.pnl) + '</b> <span class="pro-dim">(' + (now.r >= 0 ? '+' : '−') + Math.abs(now.r).toFixed(2) + 'R)</span><div class="pro-dim text-[10px]" data-pxat>' + (stale ? 'price from ' : 'at ') + pxAt + '</div>' : '<span class="pro-dim">—</span>';
         return '<tr data-botpos="' + esc(proCoin(o.pair)) + '"><td><b>' + esc(proCoin(o.pair)) + '</b>' + (/^DELTA:/.test(o.pair) ? ' <span class="pro-dim">Delta</span>' : '') + '</td><td>' + proTag(o.side) + '</td><td class="' + tc + '" data-botstatus>' + esc(now.status) + '</td><td class="num">' + (o.entry ? sigPx(o.entry) : '—') + '</td><td class="num">' + (px ? sigPx(px) : '—') + '</td><td class="num pro-x">' + (o.qty ? sigPx(o.qty) : '—') + '</td><td class="num">' + (o.stopPct ? o.stopPct.toFixed(2) + '%' : '—') + '</td><td class="num">' + (o.risk ? botMoney(o.risk, 2) : '—') + '</td><td class="num" data-botpnl>' + pl + '</td></tr>';
       };
-      const word = pxAt ? pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? '' : '…';
-      if (plOn() && title !== 'dash') return plBotOpen(open.concat(pend), { hm, pxAt, stale, word, read: l.read, open: open.length, pend: pend.length, act });
       const body = open.concat(pend).map(row).join('');
       const head = open.length + ' open' + (pend.length ? ' · ' + pend.length + ' order' + (pend.length === 1 ? '' : 's') + ' waiting' : '') + (totN ? ' · P&amp;L <b class="' + (tot >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + botSMoney(tot) + '</b> at ' + pxAt : '')
         + (title === 'dash' ? '' : ' · margin ≈ ' + botMoney(sum(act.map(o => o.qty && o.entry && o.lev ? o.qty * o.entry / o.lev : 0)), 2) + ' · at risk ' + botMoney(sum(act.map(o => o.risk || 0)), 2));
@@ -27082,24 +27107,29 @@
       out.mistakes = reviewed.filter(x => (x.t.tagsMistakes || []).length).length;
       return out;
     }
-    function behaviourHtml(rowsAll, days, cur) {
-      // The grade is about how you trade: live bot trades follow the bot's plan, so they are left out,
-      // and a week with no trade of your own (and no revenge sizing in the last 30 days) shows no block (v.307).
+    // How you traded in the week of these days: its score b, the 8 weeks up to it (the oldest first), the week before it, and the
+    // revenge-sized trades of the last 30 days. The grade is about how you trade: live bot trades follow the bot's plan, so they
+    // are left out, and with no trade of your own (and no revenge sizing in the last 30 days) there is none: null (v.307).
+    function behaviourOf(rowsAll, days) {
       rowsAll = rowsAll.filter(x => tradeBy(x.t) !== "auto");
       const inWeek = (from, to) => rowsAll.filter(x => { const d = dayOf(x.t); return d >= from && d <= to; });
-      const b = behaviourScore(inWeek(days[0], days[6]));
-      const cls = v => v >= 0 ? "text-emerald-400" : "text-rose-400";
-      const tone = v => v == null ? "bg-slate-700" : v >= 70 ? "bg-emerald-500" : v >= 50 ? "bg-amber-500" : "bg-rose-500";
-      const toneTxt = v => v == null ? "text-slate-500" : v >= 70 ? "text-emerald-300" : v >= 50 ? "text-amber-300" : "text-rose-300";
-      const pc = v => v == null ? "—" : Math.round(v * 100) + "%";
-      // The 8 weeks up to the one shown, oldest first.
-      const weeks = [];
+      const b = behaviourScore(inWeek(days[0], days[6])), weeks = [];
       for (let i = 7; i >= 0; i--) {
         const m = parseDay(days[0]); m.setDate(m.getDate() - i * 7);
         const e = new Date(m.getFullYear(), m.getMonth(), m.getDate() + 6);
         weeks.push({ from: iso(m), sc: behaviourScore(inWeek(iso(m), iso(e))) });
       }
-      const prev = weeks[6].sc;
+      const from30 = iso(new Date(parseDay(todayDay()).getTime() - 30 * 864e5));
+      const rev30 = rowsAll.filter(x => x.revenge && dayOf(x.t) >= from30);
+      return b.n || rev30.length ? { b, weeks, prev: weeks[6].sc, rev30 } : null;
+    }
+    function behaviourHtml(rowsAll, days, cur) {
+      const G = behaviourOf(rowsAll, days); if (!G) return "";
+      const { b, weeks, prev, rev30 } = G;
+      const cls = v => v >= 0 ? "text-emerald-400" : "text-rose-400";
+      const tone = v => v == null ? "bg-slate-700" : v >= 70 ? "bg-emerald-500" : v >= 50 ? "bg-amber-500" : "bg-rose-500";
+      const toneTxt = v => v == null ? "text-slate-500" : v >= 70 ? "text-emerald-300" : v >= 50 ? "text-amber-300" : "text-rose-300";
+      const pc = v => v == null ? "—" : Math.round(v * 100) + "%";
       const delta = (v, p) => v == null || p == null || v === p ? "" : `<span class="text-[10px] ${v > p ? "text-emerald-400" : "text-rose-400"}">${v > p ? "▲" : "▼"} ${Math.abs(v - p)} vs last week</span>`;
       const bar = (label, key, why) => {
         const v = b[key];
@@ -27113,10 +27143,6 @@
       const gradeCls = { A: "text-emerald-300 border-emerald-500/50", B: "text-emerald-300 border-emerald-500/40", C: "text-amber-300 border-amber-500/40", D: "text-rose-300 border-rose-500/40", F: "text-rose-300 border-rose-500/50" }[b.grade] || "text-slate-500 border-terminal-border";
       const revCost = sum(b.revenge.map(x => x.t.pnl || 0)), revExtra = sum(b.revenge.map(x => x.revenge.extraLoss));
       const line = (ok, txt) => `<li class="flex gap-2"><span class="${ok == null ? "text-slate-500" : ok ? "text-emerald-400" : "text-rose-400"}">${ok == null ? "•" : ok ? "✓" : "✕"}</span><span>${txt}</span></li>`;
-      // Revenge sizing over the last 30 days, for the running cost.
-      const from30 = iso(new Date(parseDay(todayDay()).getTime() - 30 * 864e5));
-      const rev30 = rowsAll.filter(x => x.revenge && dayOf(x.t) >= from30);
-      if (!b.n && !rev30.length) return "";
       return `<div class="border-t border-terminal-border pt-3 mt-3" id="processGrade">
         <div class="flex items-center gap-2 mb-2"><span class="w-2.5 h-2.5 rounded" style="background:#a78bfa"></span><h2 class="text-sm font-bold text-white uppercase tracking-wider">Process grade</h2>
           <span class="text-slate-500 text-[11px]">How you traded, not what you made</span></div>
@@ -27154,23 +27180,27 @@
       </div>`;
     }
 
-    function shiftReviewWeek(d) { state.ui.weekOffset = d ? Math.min(0, (state.ui.weekOffset || 0) + d) : 0; save(); renderWeeklyReview(viewCur()); }
-    function renderWeeklyReview(cur) {
-      const host = document.getElementById('weeklyReview');
-      if (!host) return;
+    function shiftReviewWeek(d) { state.ui.weekOffset = d ? Math.min(0, (state.ui.weekOffset || 0) + d) : 0; save(); if (plOn()) VW_DRAW.dash(); else renderWeeklyReview(viewCur()); }
+    // The week picked on the Dashboard: its days (Monday first), trades, setups (best first), mistakes (costliest first) and ticked rules.
+    function dashWeekOf() {
       const off = state.ui.weekOffset || 0;
       const base = parseDay(todayDay()); base.setDate(base.getDate() + off * 7);
       const mon = new Date(base.getFullYear(), base.getMonth(), base.getDate() - (base.getDay() + 6) % 7);
       const days = [0, 1, 2, 3, 4, 5, 6].map(i => iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i)));
       const ts = statScoped().filter(t => dayOf(t) >= days[0] && dayOf(t) <= days[6]);
-      const s = computeStats(ts);
-      const fmtD = d => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-      const cls = v => v >= 0 ? "text-emerald-400" : "text-rose-400";
       const groupNet = (keyFn) => { const g = {}; ts.forEach(t => keyFn(t).forEach(k => { g[k] = g[k] || { net: 0, n: 0 }; g[k].net += t.pnl; g[k].n++; })); return Object.entries(g); };
       const setups = groupNet(t => [t.setup ? String(t.setup).trim() : "No setup"]).sort((a, b) => b[1].net - a[1].net);
       const mistakes = groupNet(t => t.tagsMistakes || []).sort((a, b) => a[1].net - b[1].net);
       const rated = ts.filter(t => (t.rules || []).some(Boolean));
       const broke = rated.filter(t => (t.rules || []).length && RULES.some((r, i) => !(t.rules || [])[i]));
+      return { off, days, ts, s: computeStats(ts), setups, mistakes, rated, broke };
+    }
+    function renderWeeklyReview(cur) {
+      const host = document.getElementById('weeklyReview');
+      if (!host) return;
+      const { off, days, ts, s, setups, mistakes, rated, broke } = dashWeekOf();
+      const fmtD = d => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      const cls = v => v >= 0 ? "text-emerald-400" : "text-rose-400";
       const byDay = days.map(d => sum(ts.filter(t => dayOf(t) === d).map(t => t.pnl)));
       const maxAbs = Math.max(1e-9, ...byDay.map(Math.abs));
       const rs = ts.map(t => t.r).filter(r => r != null && isFinite(r));
@@ -29031,16 +29061,21 @@
     // A number that is money or R, green or red by its sign.
     const plTo = (v, t) => '<span class="' + (v > 1e-9 ? 'pl-pos' : v < -1e-9 ? 'pl-neg' : '') + '">' + t + '</span>';
     // The bot's open trades (Auto trade → Now), drawn again every minute by botOpenRedraw: where each one stands at Delta's price.
-    function plBotOpen(L, o) {
+    // N: botOpenNow() (none open: BOT_NONE). plBotOpenT: its table and totals, for the Dashboard too (Open positions).
+    const BOT_NONE = { l: {}, act: [], open: [], pend: [] };
+    function plBotOpenT(N) {
       let tot = 0, n = 0; const m2 = v => botMoney(v, 2);
-      const rows = L.map(x => {
+      const rows = N.open.concat(N.pend).map(x => {
         const px = botPxOf(x.pair), z = botPosNow(x, px), coin = esc(proCoin(x.pair)); if (z.pnl != null) { tot += z.pnl; n++; }
         return { attr: 'data-botpos="' + coin + '"', cells: ['<b>' + coin + '</b>' + (/^DELTA:/.test(x.pair) ? ' <span class="pl-mut">Delta</span>' : ''), plTo(x.side === 'short' ? -1 : 1, x.side === 'short' ? 'Sell' : 'Buy'), '<span class="' + (z.tone ? 'pl-' + z.tone : '') + '" data-botstatus>' + esc(z.status.replace(/ · /g, ', ')) + '</span>', x.entry ? sigPx(x.entry) : 'none', px ? sigPx(px) : 'not read', x.qty ? sigPx(x.qty) : 'none', x.stopPct ? x.stopPct.toFixed(2) + '%' : 'none', x.risk ? m2(x.risk) : 'none', '<span data-botpnl>' + (z.pnl != null ? '<b>' + plTo(z.pnl, botSMoney(z.pnl)) + '</b> <small class="pl-mut">' + cxR(z.r, 2) + '</small>' : '<span class="pl-mut">' + (x.status === 'open' ? 'no price' : 'not in yet') + '</span>') + '</span>'] };
       });
-      const sub = [o.open + ' open', o.pend ? cxN(o.pend, 'order') + ' waiting' : '', n ? 'P&amp;L <b>' + plTo(tot, botSMoney(tot)) + '</b><span data-pxat> ' + (o.stale ? 'at prices from ' : 'at ') + o.pxAt + '</span>' : '', 'margin ≈ ' + m2(sum(o.act.map(x => x.qty && x.entry && x.lev ? x.qty * x.entry / x.lev : 0))), 'at risk ' + m2(sum(o.act.map(x => x.risk || 0)))].filter(Boolean).join(', ');
-      return vwMinus('<div class="vw-card" id="botDeskOpen"><div class="vw-ch"><h4>Open positions</h4><span class="pl-mut">' + sub + '</span></div>'
-        + plTbl([['Coin'], ['Side'], ['Where it stands'], ['Entry', 1], ['Price now', 1], ['Qty', 1], ['Stop', 1], ['Risk', 1], ['P&amp;L', 1]], rows, { cls: 'pl-stack t1 vt vt-bo', empty: 'No open trade and no order waiting.' })
-        + (rows.length ? '<p class="cx-how">From the bot\'s last state file' + (o.read ? ' (read ' + o.hm(o.read) + ')' : '') + '. Price now = Delta\'s live price' + (o.word ? ', read ' + o.word : ' (could not be read)') + ', updated every minute. P&amp;L before fees, from the bot\'s entry, stop and risk.</p>' : '') + '</div>');
+      return { rows, tot, n, at: (N.stale ? 'at prices from ' : 'at ') + N.pxAt, margin: m2(sum(N.act.map(x => x.qty && x.entry && x.lev ? x.qty * x.entry / x.lev : 0))), risk: m2(sum(N.act.map(x => x.risk || 0))),
+        tbl: plTbl([['Coin'], ['Side'], ['Where it stands'], ['Entry', 1], ['Price now', 1], ['Qty', 1], ['Stop', 1], ['Risk', 1], ['P&amp;L', 1]], rows, { cls: 'pl-stack t1 vt vt-bo', empty: 'No open trade and no order waiting.' }),
+        how: 'From the bot\'s last state file' + (N.l.read ? ' (read ' + N.hm(N.l.read) + ')' : '') + '. Price now = Delta\'s live price' + (N.word ? ', read ' + N.word : ' (could not be read)') + ', updated every minute. P&L before fees, from the bot\'s entry, stop and risk.' };
+    }
+    function plBotOpen(N) {
+      const T = plBotOpenT(N), sub = [N.open.length + ' open', N.pend.length ? cxN(N.pend.length, 'order') + ' waiting' : '', T.n ? 'P&amp;L <b>' + plTo(T.tot, botSMoney(T.tot)) + '</b><span data-pxat> ' + T.at + '</span>' : '', 'margin ≈ ' + T.margin, 'at risk ' + T.risk].filter(Boolean).join(', ');
+      return vwMinus('<div class="vw-card" id="botDeskOpen"><div class="vw-ch"><h4>Open positions</h4><span class="pl-mut">' + sub + '</span></div>' + T.tbl + (T.rows.length ? '<p class="cx-how">' + esc(T.how) + '</p>' : '') + '</div>');
     }
     function plBotDraw(host) {
       const { S, c, warn } = botSetups(), o = botOpt(), range = sigPeriodRange(), per = sigPeriod(), l = state.ui.botLive, lc = botLiveCfg(), R = v => cxR(v, 2), g2 = v => (v >= 0 ? '+' : '') + botMoney(v, 2), T = v => v == null ? '' : v > 1e-9 ? 'pos' : v < -1e-9 ? 'neg' : '';
@@ -29077,7 +29112,7 @@
           const on = botOnline(), k = l && l.kill, used = k && k.limit > 0 ? Math.max(0, Math.min(100, k.down / k.limit * 100)) : 0, today = todayDay(), tdN = ords.filter(x => x.fill && tradeDay(iso(new Date(x.fill * 1000)), hhmm(new Date(x.fill * 1000).getHours() * 60 + new Date(x.fill * 1000).getMinutes())) === today).length, got = l && l.realized != null;
           const kill = k ? '<div class="vw-card" id="botDeskKill"><div class="vw-ch"><h4>Kill switch</h4><span class="pl-mut">' + (k.tripped ? '<b class="pl-neg">Tripped: no new trades</b>' : 'stops new trades ' + botMoney(k.limit, 2) + ' under the best point') + '</span></div><div class="pl-box bot-kill"><div class="pro-meter"><i style="width:' + used.toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>' + botMoney(0, 2) + '</span><span>now ' + botMoney(k.down, 2) + ' down (' + Math.round(used) + '% used)</span><span>' + botMoney(k.limit, 2) + '</span></div></div></div>' : '';
           return { q: 'How is the live bot doing?', act: '<span>CoinDCX, real orders</span>' + set, a: ['', on.label, '. ' + (openN ? cxN(openN, 'open trade') : 'No open trade') + (pendN ? ' and ' + cxN(pendN, 'order') + ' waiting' : '') + '.' + (got ? ' Booked so far: ' + g2(l.realized) + ' on ' + cxN(shut.length, 'closed trade') + '.' : '')],
-            cls: 'cx-sm', main: l ? '<div class="vw-st">' + kill + (proBotOpenHtml('bot', '') || plBotOpen([], { act: [], open: 0 })) + '</div>' : noFile,
+            cls: 'cx-sm', main: l ? '<div class="vw-st">' + kill + plBotOpen(botOpenNow() || BOT_NONE) + '</div>' : noFile,
             facts: [{ ...cxF('Status', on.label, on.why, on.tone === 'on' ? 'pos' : on.tone === 'off' ? 'neg' : '', 'botDeskStatus') }, cxF('Booked', got ? g2(l.realized) : 'not known yet', cxN(shut.length, 'closed trade') + ', ' + R(rSum), got ? T(l.realized) : '', 'botNow_got'), cxF('Win rate', shut.length ? pct(won / shut.length * 100) : 'none closed', won + 'W / ' + (shut.length - won) + 'L', '', 'botNow_win'),
               cxF('Today', cxN(tdN, 'fill'), 'trading day from ' + plDayEnd(), '', 'botNow_today'), cxF('Risk a trade', Number(lc.risk) > 0 ? botMoney(Number(lc.risk), 2) : 'not set', lc.maxLev ? 'leverage cap ' + lc.maxLev + 'x' : '', '', 'botNow_risk')] };
         },
@@ -29992,41 +30027,204 @@
       analyzeTrades(all).forEach(x => { if (x.r != null && isFinite(x.r)) m[x.t.id] = { r: x.r, why: "Net P&L ÷ what the trade risked (" + (x.stopSrc || "its stop") + ")" }; });
       return m;
     }
-    // One equity curve (v.365): v.362 drew the month's line at the top and again under "Equity & calendar", v.363 cut the first.
-    // Now the full card (Net / Gross / Drawdown, start, peak, trough, the bot's changes) stands in the top's slot; no slot = its own section.
-    function dashEqHome(slot) {
-      const card = document.getElementById('dashEqCard'), to = slot || document.querySelector('#view-dashboard [data-dashsec="overview"]');
-      if (card && to && card.parentNode !== to) to.prepend(card);
+    // ---- Dashboard (v.367): your six numbers, then one view at a time. The equity card (Net / Gross / Drawdown, start, peak,
+    // trough, the bot's changes) and the calendar are the older look's own: they are lent to the view that shows them and go
+    // home before anything is drawn anew, so neither is ever thrown away. The day's trades keep their place too (you type in
+    // their search box): that view only shows them, under its own line.
+    const DASH_LENT = { dashEqCard: 'prepend', dashCalCard: 'append' };
+    function dashLend(id, slot) {
+      const card = document.getElementById(id), home = document.querySelector('#view-dashboard [data-dashsec="overview"]'); if (!card || !home) return;
+      if (slot) slot.appendChild(card); else if (card.parentNode !== home) home[DASH_LENT[id]](card);
     }
-    function plDash(all, s, cur) {
+    function plDashOff() {
+      const host = document.getElementById('plDash'), view = document.getElementById('view-dashboard');
+      Object.keys(DASH_LENT).forEach(id => dashLend(id)); if (view) delete view.dataset.dv; if (host) host.remove();
+    }
+    const monthName = (mk, m) => parseDay(mk + '-01').toLocaleDateString('en-GB', mk.slice(0, 4) === todayDay().slice(0, 4) ? { month: m } : { month: m, year: 'numeric' }).replace('Sept ', 'Sep ');
+    let plDashX = null; // { all, ts, s, cur, mk, R, days, raw, breaches }: every trade in view, the month's, its numbers, R by trade id, its days (raw: a day per book)
+    function plDash(all, ts, s, days, cur) {
       const view = document.getElementById('view-dashboard'); if (!view) return;
       let host = document.getElementById('plDash');
-      dashEqHome(); // before the top is drawn anew, so the card is never thrown away with it
-      if (!plOn()) { if (host) host.remove(); return; }
-      if (!host) { host = document.createElement('div'); host.id = 'plDash'; host.className = 'pl-only'; view.appendChild(host); }
-      const bal = sum(viewBooks().map(a => balIn(a, cur)));
-      const ts = monthFilter(all), td = all.filter(t => dayOf(t) === todayDay()), tdN = sum(td.map(t => t.pnl || 0));
-      const R = dashRs(all), rOf = xs => xs.map(t => R[t.id]).filter(Boolean).map(x => x.r), mR = rOf(ts), tdR = rOf(td), some = (rs, n) => rs.length < n ? ' (' + rs.length + ' with a stop)' : '';
-      const g = state.goals && state.goals.length ? state.goals[Math.min(state.ui.goalIdx || 0, state.goals.length - 1)] : null;
-      let goal = { v: '—', sub: 'no goal set' };
-      try { if (g) { const gp = goalProgress(g, cur), tg = goalTargets(g).net_pnl; goal = tg ? { v: Math.round(Math.max(0, gp.net) / tg * 100) + '%', sub: signedMoney(gp.net, cur) + ' of ' + money(tg, cur) + ' · ' + esc(g.name || 'goal') } : { v: '—', sub: esc(g.name || 'goal') }; } } catch (e) { /* the goal card says why */ }
-      const mk = selectedMonthKey(), mLab = mk === 'all' ? 'All-time' : 'Month';
-      const kpi = plKpi([
-        { l: 'Balance', v: money(bal, cur), big: 1, sub: 'wallet · books in view' },
-        { l: mLab + ' P&L', v: signedMoney(s.net, cur), t: plTone(s.net), sub: (mR.length ? plNum(sum(mR), 1) + 'R · ' : '') + s.n + ' trade' + (s.n === 1 ? '' : 's') },
-        { l: 'Today', v: signedMoney(tdN, cur), t: plTone(tdN), sub: (tdR.length ? plNum(sum(tdR)) + 'R · ' : '') + td.length + ' trade' + (td.length === 1 ? '' : 's') },
-        { l: 'Win rate', v: s.n ? pct(s.winRate) : '—', sub: s.wins + ' W · ' + s.losses + ' L' },
-        mR.length ? { l: 'Avg trade', v: plRR(avg(mR)), t: plTone(avg(mR)), sub: signedMoney(s.net / s.n, cur) + ' a trade' + some(mR, s.n) }
-          : { l: 'Avg trade', v: s.n ? signedMoney(s.net / s.n, cur) : '—', t: s.n ? plTone(s.net) : '', sub: s.n ? 'a trade · no stops for R' : 'no trades yet' },
-        { l: 'Monthly goal', v: goal.v, sub: goal.sub }
+      Object.keys(DASH_LENT).forEach(id => dashLend(id));
+      if (!host) { host = document.createElement('div'); host.id = 'plDash'; host.className = 'pl-only'; host.dataset.nofold = ''; view.appendChild(host); document.getElementById('dashDesk').innerHTML = ''; }
+      // Two books' days of one date are one day here, as on the calendar.
+      const by = {}; days.forEach(d => { const e = by[d.date] = by[d.date] || { date: d.date, net: 0, n: 0, won: 0 }; e.net += d.net; e.n += d.count; e.won += d.trades.filter(t => t.pnl > 0).length; });
+      plDashX = { all, ts, s, cur, raw: days, mk: selectedMonthKey(), R: dashRs(all), days: Object.values(by).sort((a, b) => a.date < b.date ? -1 : 1), breaches: days.filter(d => d.breached).length };
+      const dup = duplicateTradeIds().length;
+      host.innerHTML = botAlertBannerHtml() + (dup ? plWarn(cxN(dup, 'trade') + (dup === 1 ? ' is' : ' are') + ' in the journal twice. ' + plLinkBtn('Remove the ' + (dup === 1 ? 'copy' : 'copies'), 'removeDuplicateTrades()'), 'plDashDup') : '') + vwMinus(plDashTop()) + '<div id="plDashV"></div>';
+      plDashView();
+    }
+    const dashM = (v, cur) => Math.abs(v) < 0.005 ? money(0, cur) : signedMoney(v, cur); // nothing made, nothing lost: no sign
+    // Your trades' R in this list: only those with a stop have one.
+    const dashR = L => L.map(t => plDashX.R[t.id]).filter(Boolean).map(x => x.r);
+    function plDashTop() {
+      const { all, ts, s, cur, mk } = plDashX, td = all.filter(t => dayOf(t) === todayDay()), tdN = sum(td.map(t => t.pnl || 0)), mR = dashR(ts), tdR = dashR(td), n = L => cxN(L, 'trade'), r = (R, dp) => R.length ? cxR(sum(R), dp) + ', ' : '';
+      const g = state.goals && state.goals.length ? state.goals[Math.max(0, Math.min(state.ui.goalIdx || 0, state.goals.length - 1))] : null, gk = g && goalKeys(g).length ? goalFocused(g) : null;
+      let goal = { v: 'None', sub: 'no goal set' };
+      if (gk) { const gp = goalProgress(g, cur), c = goalChipStatus(g, gk.metric, gp); goal = { v: Math.round(c.pct) + '%', sub: gk.metric === 'net_pnl' ? signedMoney(gp.net, cur) + ' of ' + money(gk.target, cur) : esc(c.label + ' ' + c.text) }; }
+      return plKpi([
+        { l: 'Balance', v: money(sum(viewBooks().map(a => balIn(a, cur))), cur), big: 1, sub: 'wallet, books in view' },
+        { l: (mk === 'all' ? 'All-time' : mk === curMonthKey() ? 'Month' : esc(monthName(mk, 'short'))) + ' P&amp;L', v: signedMoney(s.net, cur), t: plTone(s.net), sub: r(mR, 1) + n(s.n) },
+        { l: 'Today', v: dashM(tdN, cur), t: plTone(tdN), sub: r(tdR, 2) + n(td.length) },
+        { l: 'Win rate', v: s.n ? pct(s.winRate) : 'None yet', sub: s.wins + ' won, ' + s.losses + ' lost' },
+        mR.length ? { l: 'Average trade', v: plRR(avg(mR)), t: plTone(avg(mR)), sub: signedMoney(s.net / s.n, cur) + ' a trade' + (mR.length < s.n ? ', ' + mR.length + ' with a stop' : '') }
+          : { l: 'Average trade', v: s.n ? signedMoney(s.net / s.n, cur) : 'None yet', t: s.n ? plTone(s.net) : '', sub: s.n ? 'no stops for R' : 'no trades yet' },
+        { l: 'Goal', v: goal.v, sub: goal.sub, tip: g ? g.title : '' }
       ], 'top');
-      // Daily P&L: the last 7 days with trades
-      const by7 = new Map(); all.forEach(t => { const d = dayOf(t); if (!d) return; by7.set(d, (by7.get(d) || 0) + (t.pnl || 0)); });
-      const d7 = [...by7].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 7).reverse(), mx = Math.max(1e-9, ...d7.map(([, v]) => Math.abs(v)));
-      const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
-      const eq = ts.some(t => dayOf(t)) ? '<div id="plEqSlot"></div>' : '<div class="pl-box pl-empty">No trades in this period yet.</div>';
-      host.innerHTML = kpi + '<div class="pl-g pl-g21 pl-dashtop">' + plSec('Equity', (mk === 'all' ? 'All time' : monthLabel(mk)) + ', ' + cur, eq) + plSec('Daily P&amp;L', 'Last ' + d7.length + ' trading days', daily) + '</div>';
-      const slot = document.getElementById('plEqSlot'); if (slot) dashEqHome(slot);
+    }
+    const PL_DASH = [{ k: 'now' }, { k: 'open', l: 'Open positions' }, { k: 'last', l: 'Latest trades' }, { k: 'goal', l: 'Goal and today' },
+      { k: 'cal', l: 'Calendar', g: 1 }, { k: 'day', l: "Day's trades", g: 1 }, { k: 'week', l: 'Week', g: 1 }, { k: 'time', l: 'Time of day', g: 1 }, { k: 'tags', l: 'Mistakes', g: 1 }];
+    VW_DRAW.dash = () => inAnScope(renderDashboard);
+    const dashPg = (t, per, L) => vwPage(L, per, (state.ui.vwPg || {})[t], "vwPgSet('dash','" + t + "',$)");
+    function dashMonthSet(v) {
+      state.ui.month = v === curMonthKey() ? 'current' : v; save(); renderAll();
+      const b = document.getElementById('plDashMon'); if (b) b.focus({ preventScroll: true });
+    }
+    // A row that lists its trades when tapped: { label, test }, by its place in the table.
+    let dashRows = [];
+    function dashRow(label, test) { dashRows.push({ label, test }); return 'onclick="dashRowTap(' + (dashRows.length - 1) + ')" title="List these trades"'; }
+    function dashRowTap(i) { const r = dashRows[i]; if (r) focusLedger(r.label, r.test); }
+    function dashTrade(id) { const t = plDashX && plDashX.all.find(x => x.id === id); if (t) openInspector(t); }
+    // The bot's open trades in a line over the month's numbers; read again every minute, like the Open positions view.
+    function dashOpenLine() {
+      const N = botOpenNow(); if (!N) return '';
+      const T = plBotOpenT(N), one = N.open.length === 1 ? N.open[0] : null, z = one && botPosNow(one, botPxOf(one.pair));
+      return 'Open now: ' + (one ? '<b>' + esc(proCoin(one.pair)) + '</b> ' + (one.side === 'short' ? 'short' : 'long') : cxN(N.open.length, 'position')) + (T.n ? ', <b>' + plTo(T.tot, botSMoney(T.tot)) + '</b>' + (one && z.r != null ? ' (' + cxR(z.r, 2) + ')' : '') + ' ' + T.at : '')
+        + (N.pend.length ? ', ' + cxN(N.pend.length, 'order') + ' waiting' : '') + '. ' + plLinkBtn('See ' + (N.open.length + N.pend.length === 1 ? 'it' : 'them'), "vwSet('dash','open')");
+    }
+    // New prices: only what shows them is drawn again.
+    function plDashOpenNow() {
+      const v = document.getElementById('view-dashboard'); if (!plDashX || !v || v.classList.contains('hidden')) return;
+      if (v.dataset.dv === 'open') inAnScope(plDashView);
+      const el = document.getElementById('plDashOpen'); if (el) el.innerHTML = vwMinus(dashOpenLine());
+    }
+    function dashDayStep(d) { activeLedgerFocus = null; activeLedgerDate = d; VW_DRAW.dash(); }
+    // The line over the day's trades; the filters beside the list call it again, so it always speaks of the trades listed.
+    function dashDayO() {
+      const { cur, all } = plDashX, { focus, session, rows } = ledgerOf(), D = uniq(all.map(dayOf)).filter(Boolean).sort(), day = session.date, net = sum(rows.map(t => t.pnl)), R = dashR(rows), won = rows.filter(t => t.pnl > 0).length, lost = rows.filter(t => t.pnl < 0).length;
+      const step = (d, l) => '<button type="button" class="pl-chip"' + (d ? ' onclick="dashDayStep(\'' + d + '\')"' : ' disabled') + '>' + l + '</button>', prev = D.filter(d => d < day).pop(), next = D.find(d => d > day);
+      return { q: focus ? 'Trades: ' + focus.label : session.isToday ? 'Today\'s trades, ' + fmtDay(day) : session.isFallback ? 'Last trading day, ' + fmtDayYr(day) : 'Trades of ' + fmtDayYr(day),
+        act: focus ? '<button type="button" class="pl-chip" onclick="clearLedgerFocus()">✕ Back to one day</button>' : day ? '<div class="pl-seg sm">' + step(prev, prev ? '‹ ' + fmtDay(prev) : 'No earlier day') + step(next, next ? fmtDay(next) + ' ›' : 'No later day') + '</div>' : '',
+        a: rows.length ? ['', signedMoney(net, cur) + ' on ' + cxN(rows.length, 'trade'), ', ' + won + ' won and ' + lost + ' lost' + (R.length ? ', ' + cxR(sum(R), 2) + (R.length < rows.length ? ' (' + R.length + ' with a stop)' : '') : '') + '.'] : ['', session.trades.length ? 'No trade fits these filters' : 'No trades', '.'],
+        note: focus ? 'Every trade behind the row you tapped, in the period picked.' : session.isFallback ? 'No trades today yet, so this is the last day you traded.' : '' };
+    }
+    function plDashDay() { const el = document.querySelector('[data-vwon="dash:day"]'); if (el && plDashX) el.outerHTML = vwMinus(vwSec({ ...dashDayO(), attr: ' data-vwon="dash:day"' })); }
+    function plDashView() {
+      const box = document.getElementById('plDashV'), view = document.getElementById('view-dashboard'); if (!box || !plDashX) return;
+      Object.keys(DASH_LENT).forEach(id => dashLend(id)); dashRows = [];
+      const { all, ts, s, cur, R, mk, days, breaches } = plDashX, M = (v, dp) => signedMoney(v, cur, dp), T = plMoTone, no = t => '<span class="pl-mut">' + t + '</span>', act = state.ui.botLive && Array.isArray(state.ui.botLive.active) ? state.ui.botLive.active.length : 0;
+      const L = PL_DASH.map(x => Object.assign({}, x, x.k === 'now' ? { l: mk === 'all' ? 'All time' : mk === curMonthKey() ? 'This month' : monthName(mk, 'long') } : x.k === 'open' ? { l: x.l + (act ? ' (' + act + ')' : ''), off: !act } : x.k === 'goal' || x.k === 'week' ? {} : { off: !all.length }));
+      const mon = '<label class="pl-sel">Month <select id="plDashMon" class="fsel-s' + (mk === curMonthKey() ? '' : ' set') + '" onchange="dashMonthSet(this.value)">' + [...document.getElementById('fMonth').options].map(o => '<option value="' + o.value + '"' + (o.selected ? ' selected' : '') + '>' + esc(o.text) + '</option>').join('') + '</select></label>';
+      const inP = mk === 'all' ? ' over all your trades' : ' in ' + monthName(mk, 'long'), none = 'No trades' + (mk === 'all' ? ' yet' : ' in ' + monthName(mk, 'long') + (mk === curMonthKey() ? ' yet' : '')) + '.', empty = t => '<div class="pl-box pl-empty">' + t + '</div>', dayW = d => parseDay(d).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + fmtDay(d);
+      const v = vwShow(box, 'dash', ['Now', 'Look back'], L, {
+        now() {
+          const left = mk === curMonthKey() ? weekdaysLeft(new Date(+mk.slice(0, 4), +mk.slice(5), 0)) : 0, won = ts.filter(t => t.pnl > 0), lost = ts.filter(t => t.pnl < 0), fees = sum(ts.map(t => t.fees || 0)), ret = dashReturnOf(s, cur), S = days.slice().sort((a, b) => b.net - a.net), hi = S[0], lo = S[S.length - 1], up = days.filter(d => d.net > 0).length;
+          let run = 0, top = 0; ts.slice().sort(byWhen).forEach(t => { run = t.pnl < 0 ? run + 1 : t.pnl > 0 ? 0 : run; top = Math.max(top, run); });
+          const by7 = {}; all.forEach(t => { const d = dayOf(t); if (d) by7[d] = (by7[d] || 0) + (t.pnl || 0); });
+          const d7 = Object.keys(by7).sort().slice(-7), mx = Math.max(1e-9, ...d7.map(d => Math.abs(by7[d]))), f = (l, v, sub, t) => ({ l, v, sub, t: t ? 'pl-' + t : '' });
+          return { q: mk === 'all' ? 'How have you done so far?' : mk === curMonthKey() ? 'How is ' + monthName(mk, 'long') + ' going?' : 'How did ' + monthName(mk, 'long') + ' go?', act: mon,
+            a: s.n ? [Math.abs(s.net) < 0.005 ? 'You are ' : 'You are ', Math.abs(s.net) < 0.005 ? 'level' : money(Math.abs(s.net), cur) + (s.net > 0 ? ' ahead' : ' behind'), inP + (left ? ', with ' + cxN(left, 'trading day') + ' left' : '') + '.'] : ['', none, ''],
+            main: '<div class="cx-two dash-eq"><div class="vw-card">' + (ts.some(t => dayOf(t)) ? '<div id="plEqSlot"></div>' : empty(none)) + '</div><div class="vw-card"><div class="vw-ch"><h4>Daily P&amp;L</h4><span class="pl-mut">last ' + cxN(d7.length, 'trading day') + '</span></div>'
+              + (d7.length ? '<div class="pl-box pl-daily">' + d7.map(d => '<div onclick="filterByDate(\'' + d + '\')" title="See that day\'s trades"><span>' + dayW(d) + '</span><i><b class="' + (by7[d] < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(by7[d]) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(by7[d]) + '">' + M(by7[d]) + '</em></div>').join('') + '</div>' : empty('No trades yet.')) + '</div></div>',
+            more: (act ? '<p class="cx-how" id="plDashOpen">' + dashOpenLine() + '</p>' : '') + (s.n ? '<div id="plDashNums">' + plKpi([
+              f('Gross P&amp;L', M(s.net + fees), 'before ' + money(fees, cur) + ' fees', T(s.net + fees)),
+              f('Profit factor', s.wins || s.losses ? isFinite(s.pf) ? s.pf.toFixed(2) : '∞' : 'None yet', s.wins || s.losses ? s.pf >= 1 ? 'positive edge' : 'losses outweigh' : 'no wins or losses yet'),
+              f('Return', ret.pct == null ? 'Not known' : (ret.pct >= 0 ? '+' : '') + ret.pct.toFixed(2) + '%', ret.pct == null ? 'no balance to measure against' : 'on ' + money(ret.opening, cur) + (ret.dep > 0.005 ? ' + ' + money(ret.dep, cur) + ' put in' : ''), T(ret.pct)),
+              f('Max drawdown', s.maxDD > 0.004 ? M(-s.maxDD) : money(0, cur), 'peak to trough', s.maxDD > 0.004 ? 'neg' : ''),
+              f('Losing run', run ? run + ' in a row' : top ? '0 now' : 'None', top ? 'longest ' + top + ' in a row' : 'no loss yet', run >= 3 ? 'neg' : ''),
+              f('Limit breaches', String(breaches), breaches ? cxN(breaches, 'day') + ' past the daily loss limit' : 'rule intact', breaches ? 'neg' : 'pos'),
+              f('Average win', won.length ? M(avg(won.map(t => t.pnl))) : 'None yet', cxN(won.length, 'trade'), won.length ? 'pos' : ''),
+              f('Average loss', lost.length ? M(avg(lost.map(t => t.pnl))) : 'None yet', cxN(lost.length, 'trade'), lost.length ? 'neg' : ''),
+              f('Best day', M(hi.net), fmtDayYr(hi.date) + ', ' + cxN(hi.n, 'trade'), T(hi.net)),
+              f('Worst day', M(lo.net), fmtDayYr(lo.date) + ', ' + cxN(lo.n, 'trade'), T(lo.net)),
+              f('Days in profit', up + ' of ' + days.length, pct(up / days.length * 100)),
+              f('Fees', money(fees, cur), money(fees / s.n, cur) + ' a trade')
+            ], 'top r2') + '</div>' : '') };
+        },
+        open() {
+          const N = botOpenNow(), P = N && plBotOpenT(N), to = plLinkBtn('Auto trade →', "state.ui.sigKind='auto';save();switchTab('signals')");
+          if (!N) return { q: 'What is the live bot holding?', act: to, a: ['', 'Nothing right now', ': no open trade and no order waiting.'] };
+          return { q: 'What is the live bot holding?', act: to, attr: '', a: ['', cxN(N.open.length, 'open position'), (N.pend.length ? ' and ' + cxN(N.pend.length, 'order') + ' waiting' : '') + (P.n ? ', ' + botSMoney(P.tot) + ' ' + P.at : '') + '.'], main: P.tbl, wide: 1,
+            facts: [P.n ? cxF('P&L now', botSMoney(P.tot), P.at, plMoTone(P.tot)) : cxF('P&L now', 'Not read', 'no price yet'), cxF('At risk', P.risk, 'if every stop is hit'), cxF('Margin', '≈ ' + P.margin, 'held for these trades')], how: P.how };
+        },
+        last() {
+          const key = t => (t.exitDate || t.date || '') + ' ' + (t.exitTime || t.time || ''), pg = dashPg('dashLast', 10, all.slice().sort((a, b) => key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0)), P = pg.rows, net = sum(P.map(t => t.pnl)), r = dashR(P), won = P.filter(t => t.pnl > 0).length, S = P.slice().sort((a, b) => b.pnl - a.pnl), hi = S[0], lo = S[S.length - 1], w = t => btSym(t.symbol) + ', ' + fmtDay(t.exitDate || t.date);
+          if (!P.length) return { q: 'What were your latest trades?', a: ['', 'No trades yet', '.'] };
+          return { q: 'What were your latest trades?', act: plLinkBtn('All trades in Analysis →', "state.ui.anSec='trades';save();switchTab('analysis')"), a: [pg.p ? 'These ' : 'The last ', P.length + ' made ' + M(net), ', ' + won + ' won and ' + P.filter(t => t.pnl < 0).length + ' lost.'], ctl: pg.html ? '<span></span>' + pg.html : '',
+            main: plTbl([['Closed'], ['Coin'], ['Side'], ['Setup'], ['By'], ['Net P&amp;L', 1], ['R', 1]], P.map(t => { const d = tradeSide(t), x = t.r != null && isFinite(t.r) ? { r: t.r, why: '' } : R[t.id]; return { attr: 'data-dashtrade="' + esc(t.id) + '" onclick="dashTrade(this.dataset.dashtrade)" title="Open this trade"', cells: [
+              esc(fmtDayYr(t.exitDate || t.date)) + ' ' + no(esc(t.exitTime || t.time || '')), '<b>' + esc(btSym(t.symbol)) + '</b>', d ? plTo(d === 'long' ? 1 : -1, d === 'long' ? 'Long' : 'Short') : no('not known'), t.setup ? esc(t.setup) : no('none'), tradeBy(t) === 'auto' ? 'Auto' : 'Manual', '<b>' + plTo(t.pnl, M(t.pnl || 0)) + '</b>', x ? '<span title="' + esc(x.why) + '">' + plTo(x.r, cxR(x.r, 2)) + '</span>' : no('no stop')] }; }), { id: 'dashRecent', cls: 'pl-stack t1 vt vt-dl go' }),
+            facts: [cxF('Together', M(net), r.length ? cxR(sum(r), 2) + (r.length < P.length ? ', ' + r.length + ' with a stop' : '') : 'no stops for R', T(net)), cxF('Won', won + ' of ' + P.length, pct(won / P.length * 100)), cxF('Best', M(hi.pnl), w(hi), T(hi.pnl)), cxF('Worst', M(lo.pnl), w(lo), T(lo.pnl))], how: 'Newest first. Tap a trade to open it.' };
+        },
+        goal() {
+          const X = id => { const e = document.getElementById(id); return e ? e.textContent.trim().replace(/\s+/g, ' ') : ''; }, n = state.goals.length, g = n ? state.goals[Math.max(0, Math.min(state.ui.goalIdx || 0, n - 1))] : null, ks = g ? goalKeys(g) : [], f = ks.length ? goalFocused(g).metric : '', gp = ks.length ? goalProgress(g) : null, btn = (l, fn, tip) => '<button type="button" class="pl-chip" onclick="' + fn + '"' + (tip ? ' title="' + tip + '"' : '') + '>' + l + '</button>', cut = t => t.replace(/^\/ /, '').replace(/ · /g, ', ');
+          const act = (n > 1 ? '<div class="pl-seg sm" id="plGoalNav">' + btn('‹', 'stepGoal(-1)', 'The goal before') + '<span class="pl-mut">' + X('goalNavLabel') + '</span>' + btn('›', 'stepGoal(1)', 'The next goal') + '</div>' : '') + '<div class="pl-seg sm">' + btn('Withdraw', 'openWithdraw()', 'Log money you took out to your bank, or put in') + btn('+ Add goal', "openGoal('new')") + (g ? btn('Edit goal', 'openGoal(currentGoalId())') : '') + '</div>';
+          const bar = p => '<span class="gl-b"><i style="width:' + Math.max(0, Math.min(100, p)).toFixed(1) + '%"></i></span>';
+          return { q: 'How far is your goal, and how is today?', act, a: g && ks.length ? [X('goalTitle') + ': ', X('goalCurrent') + (X('goalTarget') ? ' of ' + cut(X('goalTarget')) : ''), X('goalPct') ? ', ' + X('goalPct').replace(/^Starts/, 'starts') + '.' : '.'] : ['', 'No goal set yet', '. Add one to see how far you are.'],
+            main: '<div class="vw-st">' + (gp ? '<div id="plGoal">' + plTbl([['Goal part'], ['Now, and the target', 1], ['Reached']], ks.map(k => { const c = goalChipStatus(g, k, gp); return { attr: 'data-goalpart="' + k + '" onclick="dashGoalPart(\'' + k + '\')" title="Show this part\'s numbers below"', cls: k === f ? 'on' : '', cells: ['<b>' + esc(c.label) + '</b>', '<span class="' + (c.tone === 'ok' ? 'pl-pos' : c.tone === 'bad' ? 'pl-neg' : '') + '">' + esc(c.text) + '</span>', '<span class="gl-c ' + c.tone + '">' + bar(c.pct) + '<span>' + Math.round(c.pct) + '%</span></span>'] }; }), { cls: 'pl-stack t1 vt vt-gl' + (ks.length > 1 ? ' go' : '') }) + '</div>'
+              + '<div class="vw-card"><div class="vw-ch"><h4>' + esc((f && goalChipStatus(g, f, gp).label) || 'Goal') + '</h4><span class="pl-mut">' + esc(cut(X('goalTarget'))) + '</span></div>' + vwFacts([{ l: X('goalLbl1'), v: cut(X('goalToGo')), tip: (document.getElementById('goalToGo') || {}).title }, { l: X('goalLbl2'), v: cut(X('goalRunRate')), tip: (document.getElementById('goalRunRate') || {}).title }, { l: 'Trading days left', v: X('goalDaysLeft') }], 'cx-row gl-f') + '</div>' : empty('No goal set yet. ' + plLinkBtn('Add one', "openGoal('new')"))) + '</div>',
+            cls: 'cx-top', fh: 'Today, ' + esc(X('riskStatusDateLabel')), facts: dashTodayF(X) };
+        },
+        cal() {
+          const c = mk === 'all' ? curMonthKey() : mk, D = days.filter(d => d.date.slice(0, 7) === c), n = D.length, up = D.filter(d => d.net > 0), dn = D.filter(d => d.net < 0), S = D.slice().sort((a, b) => b.net - a.net), hi = S[0], lo = S[n - 1], nm = monthName(c, 'long');
+          return { q: 'Which days of ' + nm + ' made money?', act: mon, a: n ? ['', up.length + ' of ' + cxN(n, 'trading day') + ' ended in profit', ', ' + M(sum(D.map(d => d.net)) / n) + ' a day on average.'] : ['', 'No trades in ' + nm + (c === curMonthKey() ? ' yet' : ''), '.'], note: mk === 'all' ? 'All time is picked, so the calendar shows this month. Pick another month on the right.' : '', main: '<div id="plCalSlot"></div>',
+            facts: n ? [cxF('Days in profit', pct(up.length / n * 100), up.length ? M(sum(up.map(d => d.net)) / up.length) + ' on average' : 'none yet'), cxF('Days in loss', pct(dn.length / n * 100), dn.length ? M(sum(dn.map(d => d.net)) / dn.length) + ' on average' : 'none yet'), cxF('Best day', M(hi.net), fmtDay(hi.date) + ', ' + cxN(hi.n, 'trade'), T(hi.net)), cxF('Worst day', M(lo.net), fmtDay(lo.date) + ', ' + cxN(lo.n, 'trade'), T(lo.net)), cxF('Trades a day', (sum(D.map(d => d.n)) / n).toFixed(1), 'on days you traded')] : [cxF('Trading days', '0', nm)],
+            how: 'A box is a day: its trades, what they made and their R. Tap one to see its trades. A dashed red border = you kept trading past your daily loss limit.' };
+        },
+        day: () => dashDayO(),
+        week: () => dashWeekO(),
+        time() {
+          const by = timeSlotsOf(ts), at = k => hhmm(k) + '–' + hhmm((k + 30) % 1440), S = Object.keys(by).map(Number).sort((a, b) => a - b).map(k => ({ k, l: at(k), L: by[k], n: by[k].length, won: by[k].filter(t => t.pnl > 0).length, net: sum(by[k].map(t => t.pnl)) })), q = 'Which time of day makes or loses you money?';
+          if (!S.length) return { q, act: mon, a: ['', ts.length ? 'No trade in this period has a time' : none, ts.length ? '.' : ''] };
+          const o = S.slice().sort((a, b) => b.net - a.net), hi = o[0], lo = o[o.length - 1], sp = plMoSpan(S.map(x => x.net)), tm = [['t', 'By the clock'], ['w', 'Worst first']], sub = vwSub('dashTm', tm), pg = dashPg('dashTime', 8, sub === 'w' ? o.slice().reverse() : S), sev = -severeLossLimit(cur), up = S.filter(x => x.net > 0).length;
+          return { q, act: mon, a: lo.net < 0 ? ['You lost the most on trades opened at ', lo.l, ': ' + M(lo.net) + ' on ' + cxN(lo.n, 'trade') + '.'] : ['', 'No half hour is in loss', '.'], ctl: S.length > 3 ? vwSeg('dash', 'dashTm', tm, sub) + pg.html : '',
+            main: plTbl([['Opened at'], ['Trades', 1], ['Won', 1], ['Average', 1], ['Net P&amp;L']], pg.rows.map(x => ({ attr: 'data-dashslot="' + x.k + '" ' + dashRow('opened at ' + x.l, inSlotTest(x.k)), cells: ['<b>' + x.l + '</b>' + (x.net < sev ? ' <span class="pl-neg" title="It cost over 1% of your balance">severe</span>' : ''), x.n, pct(x.won / x.n * 100), M(x.net / x.n), plMoBar(x.net, sp, cur)] })), { id: 'plDashTime', cls: 'pl-stack t1 vt vt-mb go' }),
+            facts: [cxF('Best time', hi.l, M(hi.net) + ' on ' + cxN(hi.n, 'trade'), T(hi.net)), cxF('Worst time', lo.l, M(lo.net) + ' on ' + cxN(lo.n, 'trade'), T(lo.net)), cxF('Half hours in profit', up + ' of ' + S.length, 'of those you traded in')], how: 'Half-hour slots in IST, by when a trade was opened. Severe = it cost over 1% of your balance. Tap a row to list its trades.' };
+        },
+        tags() {
+          const mi = tagRowsOf(ts, MISTAKE_TAGS, 'tagsMistakes'), po = tagRowsOf(ts, POSITIVE_TAGS, 'tagsPositives').reverse(), rated = ts.filter(t => tradeConfidence(t) != null).length, co = rated ? confRowsOf(ts) : [], sev = -severeLossLimit(cur), q = 'What do your mistakes cost, and what goes right?';
+          const review = '<button type="button" class="pl-btn" onclick="openReview(null)">Daily Review</button>', acts = mon + review;
+          const tbl = (id, name, L, bad) => { const mx = Math.max(1e-9, ...L.map(x => Math.abs(x.net))); return plTbl([[name], ['Trades', 1], ['Won', 1], [''], ['Net P&amp;L', 1]], L.map(x => ({ attr: x.L.length ? dashRow(x.f, x.t) : '', cells: ['<b>' + esc(x.l) + '</b>' + (bad && x.net < sev ? ' <span class="pl-neg" title="It cost over 1% of your balance">severe</span>' : ''), x.L.length || no('none'), x.L.length ? pct(x.L.filter(t => t.pnl > 0).length / x.L.length * 100) : '', x.L.length ? '<i class="tg-b"><b class="' + (x.net < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(x.net) / mx * 100).toFixed(1) + '%"></b></i>' : '', x.L.length ? '<b>' + plTo(x.net, M(x.net)) + '</b>' : ''] })), { id, cls: 'pl-stack t1 vt vt-tg go' }); };
+          const tag = (r, field) => ({ l: r.tag, f: r.tag, L: r.tagged, net: r.net, t: t => (t[field] || []).indexOf(r.tag) !== -1 });
+          const C = [['Mistakes', mi.length ? no(cxN(uniq([].concat(...mi.map(r => r.tagged.map(t => t.id)))).length, 'trade') + ' tagged') : '', mi.length ? tbl('plDashMis', 'Mistake', mi.map(r => tag(r, 'tagsMistakes')), 1) : empty('No mistakes tagged' + (mk === 'all' ? ' yet' : inP) + '.')], ['What went right', '', po.length ? tbl('plDashPos', 'Good habit', po.map(r => tag(r, 'tagsPositives'))) : empty('No good habits tagged' + (mk === 'all' ? ' yet' : inP) + '.')]]
+            .concat(co.length ? [['Confidence', no(rated + ' of ' + ts.length + ' rated'), tbl('plDashConf', 'How sure you were', co.map(x => ({ l: x.b.label, f: x.b.label + ' confidence', L: x.inB, net: x.net, t: inConfTest(x.b) })))]] : []);
+          const w = mi[0] && mi[0].net < 0 ? mi[0] : null;
+          return { q, act: acts, a: w ? ['The costliest mistake is ', w.tag, ': ' + M(w.net) + ' on ' + cxN(w.tagged.length, 'trade') + '.'] : mi.length ? ['', 'No tagged mistake has cost you money', '.'] : ['', 'Nothing tagged yet', ': tick what went wrong and right in the Daily Review, a minute a day.'], main: vwCards(C), how: mi.length || po.length || co.length ? 'A trade with two tags counts in both rows. Severe = it cost over 1% of your balance. Tap a row to list its trades.' : '' };
+        }
+      });
+      view.dataset.dv = v;
+      if (v === 'now') { const el = document.getElementById('plEqSlot'); if (el) { dashLend('dashEqCard', el); renderMainEquityChart(ts, cur); } }
+      else if (v === 'cal') { dashLend('dashCalCard', document.getElementById('plCalSlot')); renderCalendarMatrix(plDashX.raw, cur); }
+      else if (v === 'day') renderLedgerView();
+    }
+    function dashGoalPart(k) { const id = currentGoalId(); if (!id) return; state.ui.goalFocus = Object.assign({}, state.ui.goalFocus, { [id]: k }); save(); VW_DRAW.dash(); }
+    // Today against its limits: the numbers the older look's Today card carries (updateRiskStatusStrip works them out).
+    function dashTodayF(X) {
+      const { all, cur } = plDashX, td = all.filter(t => dayOf(t) === todayDay()), net = sum(td.map(t => t.pnl || 0)), r = dashR(td), used = X('riskLossUsedText'), risk = X('riskPctUsed').split(' / ');
+      return [cxF('P&L today', dashM(net, cur), cxN(td.length, 'trade') + (r.length ? ', ' + cxR(sum(r), 2) : ''), plMoTone(net), 'plDashToday'), cxF('Daily loss used', /%/.test(used) ? used.split(' of ')[0] : 'No limit', /%/.test(used) ? 'of ' + used.split(' of ')[1] : 'set one in Settings → Books'), cxF('Risk used', risk[0], risk[1] ? risk[1].replace(' max', '') + ' at most' : ''), cxF('Max loss a day', X('riskDailyMaxLoss') === 'off' ? 'Off' : X('riskDailyMaxLoss'), 'all books in view')];
+    }
+    // The week: each day of it, and how well you kept to your process (your own trades; the bot follows its plan).
+    function dashWeekO() {
+      const { cur } = plDashX, M = (v, dp) => signedMoney(v, cur, dp), T = plMoTone, W = dashWeekOf(), { off, days, ts, s, setups, mistakes, rated, broke } = W, G = behaviourOf(analyzeTrades(statScoped()), days), sub = G ? vwSub('dashWk', [['sum'], ['grade']]) : 'sum', no = t => '<span class="pl-mut">' + t + '</span>';
+      const chip = (l, d, dis) => '<button type="button" class="pl-chip"' + (dis ? ' disabled' : '') + ' onclick="shiftReviewWeek(' + d + ')">' + l + '</button>', act = '<div class="pl-seg sm" id="plWkNav">' + chip('‹ Week before', -1) + chip('This week', 0, !off) + chip('Next week ›', 1, !off) + '</div>', name = fmtDay(days[0]) + ' to ' + fmtDayYr(days[6]) + (off ? '' : ' (this week)'), seg = G ? vwSeg('dash', 'dashWk', [['sum', 'The week'], ['grade', 'Process grade']], sub) : '';
+      if (sub === 'grade') return Object.assign({ act, ctl: seg }, dashGradeO(G, name));
+      const by = days.map(d => { const L = ts.filter(t => dayOf(t) === d), r = dashR(L); return { d, L, r, net: sum(L.map(t => t.pnl)) }; }), sp = plMoSpan(by.map(x => x.net)), r = dashR(ts), won = ts.filter(t => t.pnl > 0).length, best = setups[0], worst = setups.length > 1 ? setups[setups.length - 1] : null, mk = mistakes[0], on = x => cxN(x[1].n, 'trade') + ', ' + M(x[1].net);
+      if (!ts.length) return { q: 'How did the week of ' + name + ' go?', act, ctl: seg, a: ['', 'No trades this week', '.'] };
+      return { q: 'How did the week of ' + name + ' go?', act, ctl: seg, cls: 'cx-sm', a: ['', M(s.net) + ' on ' + cxN(ts.length, 'trade'), ', ' + won + ' won and ' + ts.filter(t => t.pnl < 0).length + ' lost.'],
+        main: plTbl([['Day'], ['Trades', 1], ['Won', 1], ['R', 1], ['Net P&amp;L']], by.map(x => ({ attr: x.L.length ? 'onclick="filterByDate(\'' + x.d + '\')" title="See that day\'s trades"' : '', cls: x.L.length ? '' : 'pl-none', cells: ['<b>' + parseDay(x.d).toLocaleDateString('en-GB', { weekday: 'long' }) + '</b> ' + no(fmtDay(x.d)), x.L.length || no('none'), x.L.length ? x.L.filter(t => t.pnl > 0).length : '', x.r.length ? plTo(sum(x.r), cxR(sum(x.r), 2)) : '', x.L.length ? plMoBar(x.net, sp, cur) : ''] })), { id: 'plDashWeek', cls: 'pl-stack t1 vt vt-mb go' }),
+        facts: [cxF('Win rate', (won / ts.length * 100).toFixed(0) + '%', won + ' won, ' + ts.filter(t => t.pnl < 0).length + ' lost'), r.length ? cxF('Average R', cxR(avg(r), 2), r.length + ' with a stop', T(avg(r))) : cxF('Average R', 'Not known', 'no stop on these trades'), rated.length ? cxF('Rules broken', broke.length + ' of ' + rated.length, 'trades with rules ticked', broke.length ? 'neg' : 'pos') : cxF('Rules broken', 'Not known', 'tick rules when logging'),
+          cxF('Best setup', best[0], on(best)), worst ? cxF('Worst setup', worst[0], on(worst)) : cxF('Worst setup', 'Only one setup', ''), mk ? cxF('Costliest mistake', mk[0], 'tagged on ' + on(mk)) : cxF('Costliest mistake', 'None tagged', '')] };
+    }
+    function dashGradeO({ b, weeks, prev, rev30 }, name) {
+      const { cur } = plDashX, M = v => signedMoney(v, cur), pc = v => v == null ? 'Not known' : Math.round(v * 100) + '%', tone = v => v == null ? '' : v >= 70 ? 'ok' : v >= 50 ? 'mid' : 'bad', ch = (v, p) => v == null || p == null ? '<span class="pl-mut">not known</span>' : v === p ? 'the same' : plTo(v - p, (v > p ? '+' : '−') + Math.abs(v - p)), rN = L => sum(L.map(x => x.t.pnl || 0)), extra = L => sum(L.map(x => x.revenge.extraLoss));
+      const row = (l, k, why) => ({ attr: 'data-bscore="' + k + '" title="' + esc(why) + '"', cells: ['<b>' + l + '</b>', '<span class="gl-c ' + tone(b[k]) + '"><span class="gl-b"><i style="width:' + (b[k] || 0) + '%"></i></span><span>' + (b[k] == null ? 'none' : b[k] + '%') + '</span></span>', ch(b[k], prev[k]), '<span class="wk-8">' + weeks.map(w => { const x = w.sc[k]; return '<i class="' + tone(x) + '" style="height:' + (x == null ? 8 : Math.max(8, x)) + '%" title="' + esc(fmtDay(w.from)) + ': ' + (x == null ? 'no data' : x + '%') + '"></i>'; }).join('') + '</span>'] });
+      const rev = b.revenge, r30 = cxF('Revenge sizing, 30 days', rev30.length ? cxN(rev30.length, 'trade') : 'None', rev30.length ? M(rN(rev30)) + (extra(rev30) < 0 ? ', ' + M(extra(rev30)) + ' from the extra size' : '') : 'no bigger size after losses', rev30.length ? 'neg' : 'pos');
+      if (!b.n) return { q: 'How well did you keep to your process?', attr: ' id="processGrade"', a: ['', 'No trades of your own in the week of ' + name, ' to grade.'], main: ' ', wide: 1, facts: [r30] };
+      return { q: 'How well did you keep to your process?', attr: ' id="processGrade" data-grade="' + (b.grade || '') + '"', cls: 'cx-sm cx-top', a: ['', b.grade ? 'Grade ' + b.grade + ', ' + b.overall + '%' : 'No grade', ' in the week of ' + name + (prev.overall != null && b.overall != null ? ', ' + prev.overall + '% the week before' : '') + '. How you traded, not what you made.'],
+        main: '<div class="vw-st">' + plTbl([['Part'], ['This week'], ['Against the week before', 1], ['Last 8 weeks', 1]], [row('Discipline', 'disc', 'Calm after losses (no revenge, size-ups or trading past your limits), reviews without mistakes, and rules ticked'), row('Risk management', 'risk', "Trades with a stop (yours or the alert's) and losses kept inside the plan and your max risk"), row('Consistency', 'cons', 'Trades whose position size and risk % stay within half to 1.5× your usual for that book')], { id: 'plDashGrade', cls: 'pl-stack t1 vt vt-gr' })
+          + (rev.length ? '<div class="vw-card" id="revengeSizing"><div class="vw-ch"><h4>Revenge-sized trades this week</h4><span class="pl-mut">a bigger position after 2 or more losses in a row the same day</span></div>' + plTbl([['Opened'], ['Coin'], ['Size'], ['Net P&amp;L', 1]], rev.slice(0, 5).map(x => ({ attr: 'onclick="openQueued(\'' + esc(x.t.id) + '\')" title="Open this trade"', cells: [esc(fmtDay(dayOf(x.t)) + ' ' + (x.t.rep ? x.t.openTime || x.t.time || '' : x.t.time || '')), '<b>' + esc(x.t.symbol || '') + '</b>', x.revenge.x.toFixed(1) + '× after ' + x.revenge.lossRun + ' losses', '<b>' + plTo(x.t.pnl, M(x.t.pnl || 0)) + '</b>'] })), { cls: 'pl-stack t1 vt go' }) + '</div>' : '') + '</div>',
+        facts: [cxF('Stop on the trade', b.stops + ' of ' + b.n, b.stops < b.n ? (b.n - b.stops) + ' with no stop known' : 'every trade', b.stops === b.n ? 'pos' : 'neg'), cxF('Inside your limits', pc(b.parts.risk.inPlan), 'size and loss as planned', b.parts.risk.inPlan == null ? '' : b.parts.risk.inPlan === 1 ? 'pos' : 'neg'), b.reviewed ? cxF('With a mistake', b.mistakes + ' of ' + b.reviewed, 'trades you reviewed', b.mistakes ? 'neg' : 'pos') : cxF('With a mistake', 'Not known', 'no trades reviewed yet'), b.parts.disc.rules == null ? cxF('Rules followed', 'Not known', 'no rules ticked this week') : cxF('Rules followed', pc(b.parts.disc.rules), 'of the rules you ticked', b.parts.disc.rules >= 0.8 ? 'pos' : 'neg'),
+          cxF('Revenge-sized', rev.length ? cxN(rev.length, 'trade') : 'None', rev.length ? M(rN(rev)) + (extra(rev) < 0 ? ', ' + M(extra(rev)) + ' from the extra size' : '') : 'this week', rev.length ? 'neg' : 'pos'), r30],
+        how: 'Discipline = calm after losses, reviews without mistakes, rules ticked. Risk management = a stop, and losses inside the plan. Consistency = size and risk near your usual. Trades the bot took are left out: it follows its own plan.' };
     }
 
 
