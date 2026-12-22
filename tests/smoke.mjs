@@ -9922,11 +9922,12 @@ async function sigLightRun(seed) {
     v = await page.evaluate(() => { const a = Array.from(document.querySelectorAll('#sigBdGrid > .bd-col')); a.forEach((c, i) => { c._mark = 'c' + i; }); renderSignalsTable();
       const b = Array.from(document.querySelectorAll('#sigBdGrid > .bd-col')); return { n: a.length, same: b.length === a.length && b.every((c, i) => c._mark === 'c' + i), cards: document.querySelectorAll('#sigBdGrid .bd-card').length }; });
     check(v.n === 3 && v.same && v.cards === 8, 'breakdown columns kept on a redraw: ' + JSON.stringify(v));
-    // Redraws while prices load: every 1.5 s for a quick draw, longer for a slow one, never past 6 s.
-    v = await page.evaluate(() => { const was = sigDrawMs, now = Date.now(), out = [];
-      [[20, 1600], [20, 1400], [500, 3900], [500, 4100], [5000, 5900], [5000, 6100]].forEach(([ms, ago]) => { sigDrawMs = ms; out.push(sigRedrawDue(now - ago)); });
-      sigDrawMs = was; return out.join(','); });
-    check(v === 'true,false,false,true,false,true', 'redraw spacing follows the draw time: ' + v);
+    // Redraws while prices load: every 1.5 s for a quick draw, longer for a slow one, never past 6 s; counted from the
+    // last draw by anyone (v.366): the SL candles and the prices are read side by side, each asking for its own.
+    v = await page.evaluate(() => { const was = [sigDrawMs, sigDrawnAt], now = Date.now(), out = [];
+      [[20, 1600], [20, 1400], [500, 3900], [500, 4100], [5000, 5900], [5000, 6100], [20, 1600, 1400], [20, 1600, 1600], [5000, 9000, 5900]].forEach(([ms, ago, drawn]) => { sigDrawMs = ms; sigDrawnAt = drawn ? now - drawn : 0; out.push(sigRedrawDue(now - ago)); });
+      [sigDrawMs, sigDrawnAt] = was; return out.join(','); });
+    check(v === 'true,false,false,true,false,true,false,true,false', 'redraw spacing follows the draw time, from the last draw: ' + v);
     // Phone, first visit: both panels folded, their summaries readable; a tap opens one and is kept.
     await page.evaluate(() => { setSigSec('alerts'); delete state.ui.sigFold; save(); });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -12554,6 +12555,114 @@ async function marketLookRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Market section: a tapped row = the header, day boxes and hours = the price path, fits laptop, iPad and phone' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
 }
 
+// lakky, 2026-12-22: "fix it". Signals → Market with Exit at on and a BTC filter picked: the other rows counted only the alerts
+// whose prices happened to be read (Sideways 1 trade, +1.83R; with its prices in, 1,000 and −190R). Now Market reads them:
+// a row says how many are to go, or that they could not be read, and has its numbers once they are in: the same as the
+// header after a tap on it, and the same as worked out here from the made-up candles.
+async function marketReadsRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const DAY = 864e5, Q = 9e5, NOW = Date.parse('2026-10-06T09:10:00Z'), D0 = Date.parse('2026-10-06T00:00:00Z') - 170 * DAY;
+  // BTC: 55 days up, 60 flat, the rest down; a price every 15 minutes.
+  const btc = [60000]; for (let t = D0; t < NOW; t += Q) { const d = Math.floor((t - D0) / DAY), m = d < 55 ? (d % 2 ? 3.6 : -1.8) : d < 115 ? (d % 2 ? 0.4 : -0.4) : (d % 2 ? -3.6 : 1.8); btc.push(btc[btc.length - 1] * (1 + m / 9600)); }
+  const byDate = {}; for (let t = D0; t + DAY <= NOW; t += DAY) { const x = btc.slice((t - D0) / Q, (t - D0) / Q + 97), o = x[0], c = x[96]; byDate[new Date(t).toISOString().slice(0, 10)] = { o, h: Math.max(...x), l: Math.min(...x), c, pct: +((c - o) / o * 100).toFixed(2) }; }
+  // Three coins, each its own random walk of 0.25% a step; alerts enter at the price then, 1% stop.
+  let rnd = 11; const rand = () => (rnd = rnd * 16807 % 2147483647) / 2147483647;
+  const coins = {}; ['ETHUSD', 'SOLUSD', 'XRPUSD'].forEach(c => { const x = [100]; while (x.length < btc.length) x.push(x[x.length - 1] * (1 + (rand() - 0.5) * 0.005)); coins[c] = x; });
+  const signals = [], names = Object.keys(coins);
+  for (let i = 0; i < 330; i++) {
+    const at = 40 * 96 + Math.floor(rand() * 125 * 96), sym = names[i % 3], short = rand() < 0.5, px = coins[sym][at], d = new Date(D0 + at * Q + 198e5).toISOString();
+    signals.push({ id: 'r' + i, key: 'r' + i, kind: 'trendline', date: d.slice(0, 10), time: d.slice(11, 16), symbol: sym, side: short ? 'short' : 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D', filled: null, outcome: '', price: px, entry: px, stop: px * (short ? 1.01 : 0.99) });
+  }
+  // The same trade by hand: 1.5R or the stop, whichever trades first; a stop fills 0.05% worse.
+  const byHand = g => { const i0 = (Date.parse(g.date + 'T' + g.time + ':00+05:30') - D0) / Q, s = g.side === 'short' ? -1 : 1, x = coins[g.symbol]; for (let i = i0; i + 1 < x.length; i++) { const lo = Math.min(x[i], x[i + 1]), hi = Math.max(x[i], x[i + 1]); if (s > 0 ? lo <= g.stop : hi >= g.stop) return -1 - g.stop * 0.0005 / Math.abs(g.entry - g.stop); if (s > 0 ? hi >= g.entry * 1.015 : lo <= g.entry * 0.985) return 1.5; } return null; };
+  const seeded = JSON.parse(JSON.stringify(seed));
+  Object.assign(seeded, { trades: [], mktCandles: { symbol: 'BTCUSD', byDate, h4: {}, fetchedAt: NOW } });
+  seeded.ui = Object.assign({}, seeded.ui, { sigKind: 'trendline', sigSec: 'overview', sigPeriod: { mode: 'all', from: '', to: '' }, mktTf: '1d', mktFilter: 'wtr', sigTgt: '1.5R', sigHold: 'tp', sigNoFee: true, sigSl: { mode: '', gap: 0.75, pct: 1 }, sigStop: { mode: 'off' }, sigTrail: { on: false } });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  // The candle server: "ok", "fail", or "hold" (it answers once let go).
+  let mode = 'ok', free = null, held = null;
+  const hold = () => { mode = 'hold'; held = new Promise(r => { free = r; }); }, SIZE = { '15m': 1, '1h': 4, '4h': 16, '1d': 96 };
+  await ctx.route(url => !url.href.startsWith(base), async r => {
+    const q = new URL(r.request().url()).searchParams, x = coins[q.get('symbol')], n = SIZE[q.get('resolution')];
+    if (!x || !n || !/candles/.test(r.request().url())) return r.abort();
+    if (mode === 'hold') await held;
+    if (mode === 'fail') return r.abort();
+    const a = Math.max(0, Math.ceil((+q.get('start') * 1000 - D0) / Q / n)), z = Math.min((x.length - 1) / n - 1, Math.floor((+q.get('end') * 1000 - D0) / Q / n)), out = [];
+    for (let i = a; i <= z; i++) { const p = x.slice(i * n, (i + 1) * n + 1); out.push({ time: (D0 + i * n * Q) / 1000, open: p[0], high: Math.max(...p), low: Math.min(...p), close: p[n], volume: 1 }); }
+    return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: out }) });
+  });
+  await ctx.addInitScript(([s, mv]) => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.btcMove15m', mv); sessionStorage.setItem('seeded', '1'); } }, [JSON.stringify(seeded), JSON.stringify({ t0: D0 / 1000, c: btc.slice(1), fetchedAt: NOW })]);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const quiet = async () => { for (let i = 0, q = 0; i < 200 && q < 4; i++) { await page.waitForTimeout(100); q = await page.evaluate(() => tgtBusy || slcBusy || sigEmaBusy.size > 0) ? 0 : q + 1; } };
+  const rows = () => page.evaluate(() => {
+    const tx = e => (e ? e.textContent : '').trim(), out = { say: [...document.querySelectorAll('#mktCalSignals .mk-say')].map(tx), retry: document.querySelectorAll('#mktCalSignals .mk-go button').length };
+    document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]').forEach(tr => { out[tr.dataset.mkrow || tr.dataset.mvrow] = { v: [...tr.children].slice(1, 5).map(tx), s: [...tr.querySelectorAll('.mk-k small')].filter(e => e.offsetHeight).map(tx).join(' ') }; });
+    return out;
+  });
+  try {
+    await startAt(page, new Date(NOW));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 8000 });
+    await page.evaluate(signals => { state.signals = signals; save(); switchTab('signals'); renderAll(); }, signals);
+    await quiet();
+    // Which rows each alert is in, and how many the tab left unread: the days alone, no other filter.
+    const look = () => page.evaluate(() => state.signals.map(g => { const b = mktBiasOn(g.date, g.time); return { id: g.id, b, r: mktDayRel(b, g.side), read: inSigScope(() => !!tgtPath(g)) }; }));
+    const first = await look(), of = (k, l) => (l || first).filter(c => c.b === k || c.r === k), left = (k, l) => of(k, l).filter(c => !c.read).length;
+    check(of('side').length > 60 && of('wtr').length > 60 && of('atr').length > 60 && !left('wtr') && left('side') === of('side').length && left('atr') === of('atr').length, 'the tab reads only its own alerts: ' + JSON.stringify(['bull', 'bear', 'side', 'wtr', 'atr'].map(k => [k, of(k).length, left(k)])));
+    // 1. The candle server is down (a few blocks are on the device already): Sideways lacks over a third of its prices, so it
+    // shows no numbers and says why; a row that lacks a few shows its numbers and how many; the picked row has all of its own.
+    mode = 'fail'; await page.evaluate(() => setSigSec('market')); await quiet();
+    const down = await rows(), now = await look(), n = k => left(k, now), all = first.length - now.filter(c => c.read).length;
+    check(n('side') > 20 && n('atr') > 0 && down.wtr.v[0] === String(of('wtr').length) && down.wtr.s === 'long in bullish, short in bearish' && down.side.v.every(x => x === '—') && down.side.s === n('side') + ' alerts not read' && +down.atr.v[0] === of('atr').length - n('atr') && down.atr.s === 'the other way round · ' + n('atr') + ' not read'
+      && down.retry === 1 && down.say[0] === 'The prices of ' + all + ' alerts could not be read. Retry', 'candles down: ' + JSON.stringify([n('side'), n('atr'), all, down]));
+    // 2. Retry with a slow server: how many are to go, on a phone too, and no numbers from a part of them.
+    hold(); await page.click('#mktCalSignals .mk-go button'); await page.waitForTimeout(400);
+    const slow = await rows();
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200);
+    const phone = await rows(), fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#mktCalSignals .pl-box')].every(b => b.scrollWidth <= b.clientWidth + 1));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    check(slow.side.v.every(x => x === '…') && slow.side.s === 'reading prices, ' + n('side') + ' to go' && slow.atr.v[0] === '…' && slow.say[0].startsWith('Reading prices, ' + all + ' alerts to go.') && !slow.retry && slow.wtr.v[0] === String(of('wtr').length), 'reading: ' + JSON.stringify(slow));
+    check(phone.side.s === slow.side.s && fits, 'the same on a phone, nothing slides: ' + JSON.stringify([phone.side, fits]));
+    // 3. Every price in: each row as worked out here from the candles.
+    mode = 'ok'; free(); await quiet();
+    const full = await rows(), M = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(2), id = Object.fromEntries(signals.map(g => [g.id, g]));
+    ['bull', 'bear', 'side', 'wtr', 'atr'].forEach(k => {
+      const r = of(k).map(c => byHand(id[c.id])).filter(x => x != null), tot = r.reduce((a, b) => a + b, 0), v = full[k].v.map(x => x.replace(/[^\d.+−%]/g, ''));
+      check(+v[0] === r.length && v[1] === Math.round(r.filter(x => x > 0).length / r.length * 100) + '%' && v[2] === M(tot / r.length) && v[3] === M(tot), k + ' = by hand: ' + JSON.stringify([v, r.length, M(tot)]));
+    });
+    check(!full.say.some(x => /Reading|not be read/.test(x)), 'nothing left to say: ' + JSON.stringify(full.say));
+    // 4. A tap on any row: the header reads the row and nothing is left to read for it. With an SL from candles, Max trades, one per coin, too.
+    for (const [name, ui] of [['plain', {}], ['near SL', { sigSl: { mode: 'near', gap: 0.75, pct: 1 } }], ['Max 1 a day, one per coin, 1.5% SL', { sigCap: 1, sigCapWin: '1d', sigOne: true, sigSl: { mode: 'pct', gap: 0.75, pct: 1.5 } }], ['With BTC or flat', { sigCap: 0, sigOne: false, mvFilter: 'with,flat' }]]) {
+      await page.evaluate(ui => { Object.assign(state.ui, ui); save(); renderSignalsTable(); }, ui); await quiet();
+      const bad = await page.evaluate(() => {
+        const tx = e => (e ? e.textContent : '').trim(), num = x => +String(x).replace(/−/g, '-').replace(/[^\d.-]/g, ''), bad = [], ui = JSON.stringify(state.ui);
+        const head = () => { const o = {}; document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { const l = tx(d.querySelector('.pl-l')); if (!(l in o)) o[l] = num(tx(d.querySelector('b'))); }); return [o['Trades'], o['Win rate'], o['Avg trade'], o['Net result']]; };
+        const list = [...document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]')].map(tr => ({ mv: !!tr.dataset.mvrow, k: tr.dataset.mkrow || tr.dataset.mvrow, t: [...tr.children].slice(1, 5).map(tx) })).filter(x => x.k !== 'none');
+        list.forEach(x => {
+          state.ui = JSON.parse(ui); state.ui[x.mv ? 'mvFilter' : 'mktFilter'] = x.k; renderSignalsTable();
+          const h = head(), v = x.t.map(num), own = sigToReadIn(sigView.pairs);
+          if (!(v[0] > 0) || own || h[0] !== v[0] || Math.abs(h[1] - v[1]) > 0.51 || Math.abs(h[2] - v[2]) > 0.011 || Math.abs(h[3] - v[3]) > 0.011) bad.push(x.k + ': row ' + x.t + ' header ' + h + ' unread ' + own);
+        });
+        function sigToReadIn(ps) { return inSigScope(() => withOutcomeCache(() => { const r = sigToRead(ps); return r.walk.length + r.sl.length; })); }
+        state.ui = JSON.parse(ui); save(); renderSignalsTable(); return list.length === 8 ? bad : ['rows ' + list.length];
+      });
+      check(!bad.length, name + ', a tapped row = the header: ' + JSON.stringify(bad.slice(0, 3)));
+    }
+    // 5. No connection: rows whose prices this device has keep their numbers, the others say so and fill in once it is back.
+    await ctx.setOffline(true); await page.evaluate(() => { Object.assign(state.ui, { mvFilter: '', sigSl: { mode: 'pct', gap: 0.75, pct: 2 } }); save(); renderSignalsTable(); }); await page.waitForTimeout(300);
+    const off = await rows();
+    check(off.side.v.every(x => x === '—') && /^Offline: the prices of \d+ alerts load once you are back online\./.test(off.say[0]), 'offline: ' + JSON.stringify([off.side, off.say]));
+    await ctx.setOffline(false); await page.waitForTimeout(300); await quiet();
+    const back = await rows();
+    check(+back.side.v[0] > of('side').length * 0.9 && !back.say.some(x => /Offline|Reading|not be read/.test(x)), 'back online: ' + JSON.stringify([back.side, back.say]));
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  if (errs.length) failures.push('Market reads its prices:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Market reads its prices: every BTC row waits for its own, then = the header after a tap = by hand; slow, failed and no connection' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
+}
+
 // lakky, 2026-11-25: "in btc days its not showing data". His view was 7 Days + CRYPTO 1D, which had no
 // alerts at all (the last 1D fib was 17 Nov), yet the BTC day row looked like the cause. Now the BTC
 // day / BTC move buttons count what each keeps, and an empty view names the filter that emptied it,
@@ -13830,7 +13939,7 @@ const CHECKS = [
   earlyEntryRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
-  marketLookRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
+  marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, sigKeyKeepRun, speedRun, pushRun, backupRestoreRun, lockedRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
