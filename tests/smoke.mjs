@@ -8401,7 +8401,7 @@ async function proLapRun() {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => { setSigKind('trendline'); state.ui.sigSec = 'overview'; renderSignalsTable(); });
     await page.waitForTimeout(300);
-    check(!head.oldOv && /Equity/.test(head.ov) && /By period/.test(head.ov) && /Right now/.test(head.ov) && /What stands out/.test(head.ov), 'Overview is the pro one: ' + head.ov.slice(0, 80));
+    check(!head.oldOv && /Growth chart/.test(head.ov) && !/Tap or drag/.test(head.ov) && /By period/.test(head.ov) && /Right now/.test(head.ov) && /What stands out/.test(head.ov), 'Overview is the pro one: ' + head.ov.slice(0, 80));
     // All filters opens the panels; Reset shows once a filter is changed.
     await page.click('#plAllFilters');
     check(await page.evaluate(() => document.querySelector('#view-signals .sig-panels').offsetParent !== null), 'All filters opens the panels');

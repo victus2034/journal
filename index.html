@@ -21674,7 +21674,8 @@
       const host = document.getElementById('dashDesk');
       if (!host) return;
       const alert = botAlertBannerHtml();
-      if (!all.length) { host.innerHTML = alert + proBotOpenHtml('dash', ''); return; } // the bot's open trades show before any trade is logged
+      const botLink = '<button type="button" class="pro-link" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Auto trade →</button>';
+      if (!all.length) { host.innerHTML = alert + proBotOpenHtml('dash', botLink); return; } // the bot's open trades show before any trade is logged
       // v.363: no Daily P&L here (it was built and always hidden; the calendar shows the days).
       // Latest trades, newest first.
       const key = t => (t.exitDate || t.date || '') + ' ' + (t.exitTime || t.time || '');
@@ -21682,7 +21683,7 @@
       const rec = '<div class="pro-card" id="dashRecent"><div class="pro-h"><h3>Latest trades</h3><button type="button" class="pro-link" onclick="setDashSec(\'ledger\')">Day\'s trades →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th class="pro-x">Setup</th><th class="pro-x">By</th><th class="num">Net</th><th class="num pro-x">R</th></tr></thead><tbody>'
         + last.map(t => { const by = tradeBy(t); return '<tr><td>' + fmtDay(t.exitDate || t.date) + '</td><td><b>' + esc(String(t.symbol || '').slice(0, 16)) + '</b></td><td>' + proTag(t.direction === 'short' ? 'short' : 'long') + '</td><td class="pro-x">' + esc(String(t.setup || '—').slice(0, 24)) + '</td><td class="pro-x">' + (by === 'auto' ? 'Auto' : 'Manual') + '</td><td class="num ' + (t.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(t.pnl || 0, cur) + '</td><td class="num pro-x">' + (t.r != null && isFinite(t.r) ? rfmt(t.r) : '—') + '</td></tr>'; }).join('')
         + '</tbody></table></div></div>';
-      host.innerHTML = alert + '<div class="pro-g2">' + rec + '</div>' + proBotOpenHtml('dash', '<button type="button" class="pro-link" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Auto trade →</button>');
+      host.innerHTML = alert + '<div class="pro-g2">' + rec + '</div>' + proBotOpenHtml('dash', botLink);
     }
     // Auto trade desk (v.262, B Pro): the live bot now, above the backtest of its setups. Status, open positions,
     // what it has booked, risk and kill switch from its state file; each strategy's live record; the last alerts it saw.
