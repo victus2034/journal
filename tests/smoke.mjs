@@ -2605,10 +2605,14 @@ async function monthRunTest(seed) {
           const chips = [...document.querySelectorAll(old ? '#sigBtMonthRunG .mrun-m' : '#plMrG .mrun-m')].map(x => x.dataset.mo + ':' + x.className.split(' ').pop() + ':' + x.querySelector('b').textContent);
           return { up: cell('up'), down: cell('down'), uprun: cell('uprun'), downrun: cell('downrun'), now: cell('now'), chips, host: !!document.getElementById(old ? 'sigBtMonthRun' : 'plMonthRun') };
         };
+        if (!old) state.ui.plMv = 'month';
         const all = read();
+        // v.355: inside Calendar the strip follows Month / Week / Year (whole view).
+        let wk = null, yr = null;
+        if (!old) { plMvSet('week'); wk = read(); plMvSet('year'); yr = read(); plMvSet('month'); }
         state.ui.sigPeriod = { mode: 'custom', from: '2026-06-01', to: '2026-08-31' }; renderSignalsTable();
         const jun = read();
-        return { all, jun };
+        return { all, jun, wk, yr };
       }, { plan, old });
       const L = old ? 'old look: ' : 'laptop look: ', a = v.all, has = (t, re) => t != null && re.test(t);
       check(a.host, L + 'no Months up and down block');
@@ -2617,9 +2621,16 @@ async function monthRunTest(seed) {
       check(has(a.uprun, /Longest up run 3 months Jun '26 – Aug '26/i), L + 'longest up run: ' + a.uprun);
       check(has(a.downrun, /Longest down run 2 months Mar '26 – Apr '26/i), L + 'longest down run: ' + a.downrun);
       check(has(a.now, /Run now 3 months up to Aug '26/i), L + 'run now: ' + a.now);
-      check(a.chips.join(' ') === "2026-01:up:+2.0R 2026-02:fl:0.0R 2026-03:dn:−1.0R 2026-04:dn:−1.0R 2026-05:fl:— 2026-06:up:+2.0R 2026-07:up:+1.0R 2026-08:up:+1.0R", L + 'month tags: ' + a.chips.join(' '));
+      if (old) check(a.chips.join(' ') === "2026-01:up:+2.0R 2026-02:fl:0.0R 2026-03:dn:−1.0R 2026-04:dn:−1.0R 2026-05:fl:— 2026-06:up:+2.0R 2026-07:up:+1.0R 2026-08:up:+1.0R", L + 'month tags: ' + a.chips.join(' '));
+      else check(!a.chips.length, L + 'month tags should be gone (Calendar boxes show the months)');
       const j = v.jun;
-      check(has(j.up, /Up months 3 of 3/i) && has(j.down, /Down months 0 of 3/i) && has(j.uprun, /3 months Jun '26 – Aug '26/) && has(j.downrun, /— no down month/) && j.chips.length === 3, L + 'Period Jun-Aug: ' + JSON.stringify(j));
+      check(has(j.up, /Up months 3 of 3/i) && has(j.down, /Down months 0 of 3/i) && has(j.uprun, /3 months Jun '26 – Aug '26/) && has(j.downrun, /— no down month/) && (!old || j.chips.length === 3), L + 'Period Jun-Aug: ' + JSON.stringify(j));
+      if (!old) {
+        // Weeks 5 Jan - 17 Aug 2026 = 33: up = the weeks of 10 Jan, 3 Feb, 9 Jun, 14 Jul, 21 Aug; down = 20 Feb, 4 Mar, 7 Apr, 5 Aug.
+        const w = v.wk || {}, y = v.yr || {};
+        check(has(w.up, /Up weeks 5 of 33/i) && has(w.down, /Down weeks 4 of 33 .*24 with no trades/i) && has(w.uprun, /1 week W\d+ '26/) && has(w.now, /Run now 1 week up to W34 '26/i), L + 'weeks: ' + JSON.stringify(w));
+        check(has(y.up, /Up years 1 of 1 100% made money/i) && has(y.down, /Down years 0 of 1/i) && has(y.now, /Run now 1 year up to 2026/i), L + 'years: ' + JSON.stringify(y));
+      }
     } catch (e) { errs.push((old ? 'old look' : 'laptop look') + ' threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
     await ctx.close();
   }
