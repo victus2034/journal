@@ -8910,6 +8910,97 @@ async function droppedCoinsRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
 
+// Delete alerts (lakky, 2026-12-22: "i only want to remove alerts of trendline of crypto"): only the picked type,
+// market, timeframe and dates go, they stay away at the next scanner read and after reopening, newer ones still come
+// in, a trade keeps the alert it was taken on, and Load scanner alerts brings back what its own pick covers.
+async function deleteAlertsRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  const H = 3600e3, now = Date.now(), D = 24 * H;
+  const rec = (kind, sym, mkt, tf, ms) => JSON.stringify({ id: kind + '|' + sym + '|' + tf + '@' + Math.floor(ms / 1000) + '|rb', key: kind + '|' + sym + '|' + tf, kind, market: mkt, tf,
+    plan: { entry: 100, side: 'long', sl: 98, target_r: 1 }, price: 100.5, sent_ts: Math.floor(ms / 1000), symbol: sym, rebuild: true });
+  const all = [rec('trendline', 'BTCUSD', 'crypto', '1d', now - 60 * D), rec('trendline', 'ETHUSD', 'crypto', '4h', now - 5 * D), rec('trendline', 'SOLUSD', 'crypto', '1d', now - 5 * D),
+    rec('fib', 'BTCUSD', 'crypto', '1d', now - 6 * D), rec('trendline', 'INFY.NS', 'nse', '1d', now - 6 * D), rec('fib', 'WIPRO.NS', 'nse', '4h', now - 40 * D)];
+  const at = ms => new Date(ms).toISOString();
+  const files = { 'fibtl_rebuild_records.jsonl': all.join('\n') + '\n', 'fibtl_rebuild_meta.json': JSON.stringify({ since: at(now - 90 * D), cutoff: at(now - 4 * D), built_at: at(now - 4 * D) }) };
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) { const f = u.split('/').pop().split('?')[0]; return r.fulfill({ status: 200, contentType: 'text/plain', body: files[f] || (f.endsWith('.json') ? '{}' : '') }); }
+    return r.abort();
+  });
+  // A trade taken on the SOL trendline: its alert must survive as a trade copy.
+  const day = new Date(now - 5 * D + 5.5 * H).toISOString().slice(0, 10);
+  const sol = Object.assign({}, seed.trades[0], { id: 'trsol', date: day, exitDate: day, time: '23:58', exitTime: '23:59', symbol: 'SOLUSD', direction: 'long', entry: 100, stop: 98, exit: 102, setup: '', playRules: undefined });
+  const st = Object.assign({}, seed, { trades: seed.trades.concat([sol]), ui: { sigMkt: 'all', sigKind: 'trendline', sigMarket: 'crypto', sigLive: { list: ['*'], at: 0 } } });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  page.on('dialog', d => { errs.push('a browser dialog opened: ' + d.message()); d.dismiss(); });
+  const ready = () => page.waitForFunction(() => typeof signalsLoaded !== 'undefined' && signalsLoaded && state.ui.sigAutoAt && !sigAutoBusy, null, { timeout: 10000 });
+  const list = () => page.evaluate(() => state.signals.map(g => g.kind[0] + ':' + g.symbol + ':' + g.timeframe).sort().join(' '));
+  const again = () => page.evaluate(() => autoRefreshAlerts(true));
+  const open = () => page.evaluate(() => { switchTab('signals'); document.querySelector('#view-signals details.menu button[onclick*="openDeleteAlerts"]').click(); });
+  const sum = () => page.evaluate(() => [document.getElementById('delSum').innerText, document.getElementById('modalSheetSaveBtn').innerText]);
+  const ALL = 'f:BTCUSD:1D f:WIPRO:4H t:BTCUSD:1D t:ETHUSD:4H t:INFY:1D t:SOLUSD:1D', LEFT = 'f:BTCUSD:1D f:WIPRO:4H t:INFY:1D';
+  try {
+    await page.goto(base, { waitUntil: 'load' }); await ready();
+    check(await list() === ALL, 'all six alerts loaded: ' + await list());
+    await open();
+    let s = await sum();
+    check(/^Crypto · Trendline · all timeframes · all dates: 3 of 6 alerts$/.test(s[0]) && s[1] === 'Delete 3', 'opens on the tab\'s type and market, with the count: ' + JSON.stringify(s));
+    // Every pick changes the count; Cancel deletes nothing.
+    await page.click('#delTf button[data-v="4H"]'); s = await sum(); check(s[1] === 'Delete 1', '4H only: ' + s);
+    await page.click('#delTf button[data-v=""]'); await page.click('#delMkt button[data-v=""]'); s = await sum(); check(s[1] === 'Delete 4', 'both markets: ' + s);
+    await page.click('#delType button[data-v="fib"]'); s = await sum(); check(/Fib \+ Trendline/.test(s[0]) && s[1] === 'Delete 6', 'fib too: ' + s);
+    await page.fill('#delTo', '2020-01-01'); await page.waitForTimeout(50);
+    check(await page.evaluate(() => document.getElementById('modalSheetSaveBtn').disabled), 'nothing in range: the button is off');
+    await page.evaluate(() => closeModalSheet());
+    check(await list() === ALL, 'closing the dialog deletes nothing: ' + await list());
+    // Only crypto trendlines go, and stay gone at the next reads, a new rebuild and after reopening.
+    await open(); await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(200);
+    check(await list() === LEFT, 'only crypto trendlines deleted: ' + await list());
+    await again(); check(await list() === LEFT, 'still gone after the next scanner read: ' + await list());
+    files['fibtl_rebuild_meta.json'] = JSON.stringify({ since: at(now - 90 * D), cutoff: at(now - 4 * D), built_at: at(now - 3 * D) });
+    await again(); check(await list() === LEFT, 'still gone after a new rebuild is read: ' + await list());
+    const tr = await page.evaluate(() => [sentSigs.filter(isTradeCopy).map(g => g.symbol).join(), ((tradeAlertMap().trsol || {}).sig || {}).symbol || '']);
+    check(tr[0] === 'SOLUSD' && tr[1] === 'SOLUSD', 'your SOL trade keeps its alert: ' + JSON.stringify(tr));
+    await page.evaluate(() => { state.ui.sigAutoAt = 0; save(); }); await page.waitForTimeout(400);
+    await page.reload({ waitUntil: 'load' }); await ready(); await page.waitForTimeout(300);
+    check(await list() === LEFT, 'still gone after reopening the journal: ' + await list());
+    // A crypto trendline alert sent after the delete comes in.
+    files['fib_trendline_alert_records.jsonl'] = rec('trendline', 'XRPUSD', 'crypto', '1d', now + 2 * H).replace(',"rebuild":true', '').replace('|rb"', '"') + '\n';
+    await again(); check(await list() === LEFT + ' t:XRPUSD:1D', 'a newer one still comes in: ' + await list());
+    // Load scanner alerts, Trendline + 1D, last month: brings back SOL 1D, not BTC (60 days old) nor ETH 4H.
+    const load = async (back, tf) => {
+      await page.evaluate(() => openScannerImport()); await page.selectOption('#scanMarket', 'crypto'); await page.selectOption('#scanBack', back);
+      await page.click('#scanTf button[data-tf="' + tf + '"]');
+      await page.waitForFunction(() => /alerts/.test(document.getElementById('scanStatus').innerText) && !document.getElementById('modalSheetSaveBtn').disabled, null, { timeout: 8000 }); await page.waitForTimeout(200);
+      const o = await page.evaluate(() => document.getElementById('scanOut').innerText);
+      await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(200); return o;
+    };
+    let o = await load('1', '1D');
+    check(/brings back 1 you deleted/.test(o) && await list() === 'f:BTCUSD:1D f:WIPRO:4H t:INFY:1D t:SOLUSD:1D t:XRPUSD:1D', 'Load 1D, last month brings back SOL only: ' + o + ' / ' + await list());
+    await page.evaluate(() => { state.ui.sigImpTf = []; save(); });
+    await again(); check(!/ETHUSD|t:BTCUSD/.test(await list()), 'the rest stays deleted: ' + await list());
+    o = await load('0', '');
+    check(/brings back 2 you deleted/.test(o) && await list() === ALL + ' t:XRPUSD:1D' && await page.evaluate(() => state.ui.sigDel === undefined), 'Load from the start brings all back: ' + o + ' / ' + await list());
+    // By date: from 20 days ago on, every type and market.
+    await open();
+    await page.click('#delType button[data-v=""]'); await page.click('#delMkt button[data-v=""]');
+    await page.fill('#delFrom', new Date(now - 20 * D).toISOString().slice(0, 10));
+    await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(200); await again();
+    check(/^f:WIPRO:4H t:BTCUSD:1D( t:XRPUSD:1D)?$/.test(await list()), 'only the last 20 days deleted: ' + await list());
+    // A saved list of the wrong shape is dropped, not trusted.
+    const bad = await page.evaluate(() => [cleanSigDel([1]), cleanSigDel({ 'x|fib|1D': [['', '2026-01-01 00:00']] }), cleanSigDel({ 'nse|fib|1D': [['b', 2], null] }), JSON.stringify(cleanSigDel({ 'nse|fib|': [['', '2026-01-01 00:00']] }))]);
+    check(bad.slice(0, 3).every(x => x === null) && bad[3] === '{"nse|fib|":[["","2026-01-01 00:00"]]}', 'cleanSigDel: ' + JSON.stringify(bad));
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  const label = 'Signals: Delete alerts by type, market, timeframe and dates; they stay deleted until loaded again';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
 // NSE alerts start on 1 Sep 2026 (lakky, 2026-11-14): older NSE alerts are deleted from the store and never taken
 // from the scanner's files; crypto keeps 1 Jun; an NSE trade keeps the old alert it came from as a trade copy.
 async function nseSinceRun(seed) {
@@ -12770,6 +12861,7 @@ await tgtStoreRun(data);
 await parityRun();
 await droppedCoinsRun(data);
 await nseSinceRun(data);
+await deleteAlertsRun(data);
 await fallRun();
 await multiPickRun();
 await weekdayRun();
