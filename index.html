@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.365">
+  <meta name="app-version" content="2026-12-23.366">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1545,7 +1545,7 @@
       .mk{gap:1.3rem}
       body .pl-kpi.pl-kpi.mk-now{grid-template-columns:repeat(2,minmax(0,1fr))}
       /* Five columns fit a phone: what a name means goes to "How this is worked out", the last column under the name. */
-      .mk-k{gap:.45rem}.mk-k small{display:none}.mk-k small.mk-my{display:block;font-size:11px;line-height:1.35;white-space:nowrap}
+      .mk-k{gap:.45rem}.mk-k small{display:none}.mk-k small.mk-wt{display:block}.mk-k small.mk-my{display:block;font-size:11px;line-height:1.35;white-space:nowrap}
       .mk-t.wide :is(th,td):last-child{display:none}
       .mk-d{padding-left:.2rem;padding-right:.2rem}.mk-d b{font-size:12.5px;letter-spacing:-.02em}
       .mk-ch{grid-template-columns:2.3rem minmax(0,1fr);padding:.7rem .6rem .6rem}.mk-x,.mk-al{grid-template-columns:2.3rem minmax(0,1fr)}
@@ -5475,12 +5475,13 @@
           + '</div>' : '<div class="text-slate-500">No alerts in this ' + (picked ? 'day' : 'period') + '.</div>');
     }
     // How long the last full draw of the tab took: redraws while prices load are spaced to
-    // match, so a phone that takes 300 ms a draw is not redrawing every 1.5 s (sigRedrawDue).
-    let sigDrawMs = 0;
+    // match, so a phone that takes 300 ms a draw is not redrawing every 1.5 s (sigRedrawDue: counted from the last
+    // draw by anyone, as the SL candles and the prices are read side by side).
+    let sigDrawMs = 0, sigDrawnAt = 0;
     // An alert's price in the table: 4 decimals at most, no trailing zeros (64699.8, not 64699.8000).
     function sigPx(v) { const x = +v; return isFinite(x) ? x.toFixed(4).replace(/\.?0+$/, '') : '—'; }
-    function renderSignalsTable() { const t0 = performance.now(); try { return withOutcomeCache(() => inSigScope(renderSignalsNow)); } finally { sigDrawMs = performance.now() - t0; setTimeout(oldKick, 0); } }
-    function sigRedrawDue(last) { return Date.now() - last > Math.max(1500, Math.min(6000, sigDrawMs * 8)); }
+    function renderSignalsTable() { const t0 = performance.now(); try { return withOutcomeCache(() => inSigScope(renderSignalsNow)); } finally { sigDrawMs = performance.now() - t0; sigDrawnAt = Date.now(); setTimeout(oldKick, 0); } }
+    function sigRedrawDue(last) { return Date.now() - Math.max(last, sigDrawnAt) > Math.max(1500, Math.min(6000, sigDrawMs * 8)); }
     function renderSignalsNow() {
       const tbody = document.getElementById('signalsTableBody');
       if (!tbody) return;
@@ -5723,7 +5724,7 @@
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
       // A losing phase with its own exits (v.346) reads the walks even when Exit at is Scanner.
-      if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
+      if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { sigView.mkt.pre = sigLimitOn() || lpOnT ? preLimit : sigView.pairs; const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
       sigView.span = sigCover(sigSpanOf(inView), range);
       // What the rule filters worked on: the note under them and the Calendar's empty months read who left the alerts out (sigLeftBy).
       const left = sigView.left = plOn() ? { inView, kept: sigView.pairs, o: { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, rest: [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]] } : null;
@@ -11596,7 +11597,7 @@
     const SIG_TGTS = [{ k: "", label: "Scanner" }, { k: "1R", r: 1 }, { k: "1.5R", r: 1.5 }, { k: "2R", r: 2 }, { k: "3R", r: 3 }, { k: "1%", p: 1 }, { k: "2%", p: 2 }, { k: "3%", p: 3 }];
     const TGT_KEY = "tapeAndTarget.sigTgt", TGT_COST_PCT = 0.0826, TGT_SLIP_PCT = 0.05, TGT_BARS = 20;
     let tgtScope = false, tgtMem = null, tgtBusy = false, tgtProg = null, tgtFail = 0;
-    const tgtLive = {}, tgtTried = {};
+    const tgtLive = {}, tgtTried = {};   // tgtTried, slcTried: 1 while it is being read, 2 once that is over (also when it failed)
     function sigTgt() { return SIG_TGTS.find(x => x.k && x.k === state.ui.sigTgt) || null; }
     function setSigTgt(k) { state.ui.sigTgt = k; save(); renderSignalsTable(); }
     // ---- "Move SL": breakeven or a stop shift on top of a fixed Exit at (lakky, 2026-11-07) ----
@@ -11935,7 +11936,7 @@
       const bars = slcBars(rows, tf, res[0], t0).slice(-SLC_BARS);
       return bars.length ? Object.assign({ n: bars.length }, slcStairs(bars, s)) : { none: sigCandleSrc(sig) ? "no CoinDCX candles yet" : "no candles on Delta" };
     }
-    async function slcLoad(sigs) {
+    async function slcLoad(sigs, last) {
       if (!tgtReady || navigator.onLine === false) return;
       // The CoinDCX file list first: it decides each alert's source (and key).
       if (dcxPending()) { dcxTree().then(() => renderSignalsTable(), () => {}); return; }
@@ -11948,19 +11949,19 @@
       if (!todo.length) return;
       todo.forEach(g => { slcQIn[slcKey(g)] = 1; });
       // Already reading: this view's alerts first (see tgtLoad).
-      if (slcBusy) { slcQ.unshift(...todo); if (slcProg) slcProg.total += todo.length; return; }
+      if (slcBusy) { slcQ[last ? 'push' : 'unshift'](...todo); if (slcProg) slcProg.total += todo.length; return; }
       slcQ.push(...todo);
       slcBusy = true; slcProg = { done: 0, total: slcQ.length };
       let ok = 0, missed = 0, drawn = Date.now();
       const worker = async () => {
         while (slcQ.length) {
-          if (navigator.onLine === false || (!ok && missed >= 12)) { slcQ.forEach(x => { slcTried[slcKey(x)] = 1; delete slcQIn[slcKey(x)]; }); slcFail += slcQ.length; slcQ.length = 0; break; }
+          if (navigator.onLine === false || (!ok && missed >= 12)) { slcQ.forEach(x => { slcTried[slcKey(x)] = 2; delete slcQIn[slcKey(x)]; }); slcFail += slcQ.length; slcQ.length = 0; break; }
           const g = slcQ.shift(), k = slcKey(g);
           delete slcQIn[k];
           if ((tgtWant[k] || 0) < tgtGen - 1) { slcProg.total--; continue; }
           slcTried[k] = 1;
           try { const st = await slcOne(g); if (st.none === "no NSE candles" || st.none === "no CoinDCX candles yet") slcLive[k] = st; else tgtCache()[k] = st; ok++; } catch (e) { slcFail++; missed++; }
-          slcProg.done++;
+          slcTried[k] = 2; slcProg.done++;
           if (sigRedrawDue(drawn)) { drawn = Date.now(); tgtSave(); renderSignalsTable(); }
         }
       };
@@ -12737,7 +12738,7 @@
     // tgtGen: one per draw of the Signals tab; tgtWant: the draw that last asked for each read.
     let tgtGen = 0;
     const tgtWant = {}, tgtQ = [], tgtQIn = {};
-    async function tgtLoad(pairs) {
+    async function tgtLoad(pairs, last) {
       // Offline, every read would fail: wait for the connection (the "online" event redraws).
       if (!tgtReady || navigator.onLine === false) return;
       if (dcxPending()) { dcxTree().then(() => renderSignalsTable(), () => {}); return; }
@@ -12759,11 +12760,11 @@
         return (seen[k] = true);
       });
       // Already reading: what this view needs goes to the front of the line (a setting
-      // changed mid-read used to wait for every read of the old setting first).
+      // changed mid-read used to wait for every read of the old setting first). last: behind the rest (Market's other rows).
       const fresh = todo.map(g => ({ g, hold, k: tgtHoldKey(g, hold) })).filter(it => !tgtQIn[it.k]);
       if (!fresh.length) return;
       fresh.forEach(it => { tgtQIn[it.k] = 1; });
-      if (tgtBusy) { tgtQ.unshift(...fresh); if (tgtProg) tgtProg.total += fresh.length; return; }
+      if (tgtBusy) { tgtQ[last ? 'push' : 'unshift'](...fresh); if (tgtProg) tgtProg.total += fresh.length; return; }
       tgtQ.push(...fresh);
       tgtBusy = true; tgtProg = { done: 0, total: tgtQ.length };
       let drawn = Date.now(), saved = Date.now(), ok = 0, missed = 0;
@@ -12771,7 +12772,7 @@
         while (tgtQ.length) {
           // The connection dropped mid-read (or Delta is unreachable): stop instead of
           // firing thousands of reads that all fail. The rest stays unread for Retry.
-          if (navigator.onLine === false || (!ok && missed >= 12)) { tgtQ.forEach(x => { tgtTried[x.k] = 1; delete tgtQIn[x.k]; }); tgtFail += tgtQ.length; tgtQ.length = 0; break; }
+          if (navigator.onLine === false || (!ok && missed >= 12)) { tgtQ.forEach(x => { tgtTried[x.k] = 2; delete tgtQIn[x.k]; }); tgtFail += tgtQ.length; tgtQ.length = 0; break; }
           const it = tgtQ.shift(), g = it.g, k = it.k, hold = it.hold;
           delete tgtQIn[k];
           // Once Delta answers, the next walks' first blocks are asked for ahead (see tgtPrefetch).
@@ -12790,12 +12791,14 @@
             else if (!w.hole && ((w.none && !w.wait && !tgtNoData(w)) || w.sl || w.done)) { tgtCache()[k] = w; delete tgtLive[k]; }
             else { tgtLive[k] = Object.assign(w, { at: Date.now() }); delete tgtCache()[k]; }
           } catch (e) { tgtFail++; missed++; }
-          tgtProg.done++;
+          tgtTried[k] = 2; tgtProg.done++;
           // Redrawn every 1.5 s; written to the device every 10 s (the whole store is one value).
           if (sigRedrawDue(drawn)) { drawn = Date.now(); if (Date.now() - saved > 10000) { saved = Date.now(); tgtSave(); } renderSignalsTable(); }
         }
       };
-      try { await Promise.all([1, 2, 3, 4].map(worker)); } finally { tgtBusy = false; tgtProg = null; tgtSave(); renderSignalsTable(); }
+      // SL candles still coming in: their read draws the tab, and each draw asks for the walks they opened up. A draw at the
+      // end of every such batch took more time than the reads (Market's other rows, 6,000 fib alerts: 17 draws of a second).
+      try { await Promise.all([1, 2, 3, 4].map(worker)); } finally { tgtBusy = false; tgtProg = null; tgtSave(); if (!slcBusy || sigRedrawDue(0)) renderSignalsTable(); }
     }
     // The first block of the walks next in line is asked for ahead, in queue order
     // (TGT_READS at a time): four walks waiting on one coin's block no longer leave the
@@ -12813,6 +12816,17 @@
     // A "not reached" kept before its fill window ended (older builds kept it for good).
     function tgtNoneEarly(sig) { return tgtAlertMs(sig) + TGT_BARS * tfMinutes(sig.timeframe) * 60000 > Date.now(); }
     function tgtRetry() { Object.keys(tgtTried).forEach(k => delete tgtTried[k]); Object.keys(slcTried).forEach(k => delete slcTried[k]); tgtFail = 0; slcFail = 0; renderSignalsTable(); }
+    // What a view's results still wait for: its alerts' prices (walk), and before those the candles behind their SL (sl).
+    function sigToRead(pairs) {
+      const hold = sigHold(), walk = [], sl = [];
+      pairs.forEach(pr => {
+        const g = pr.signal;
+        if (!tfMinutes(g.timeframe) || !isFinite(tgtAlertMs(g))) return;
+        if (g.slWait) sl.push(g.slFrom);
+        else if (!g.slNone && !tgtWhy(g) && tgtBase(pr) && !tgtPath(g, hold)) walk.push(pr);
+      });
+      return { walk, sl };
+    }
     // One line on what the target covers, for the strip and the compare card.
     // Why an alert with no result is no open trade: a NO_RES key, or "" when it is open (or still waits for its entry).
     // One rule for the Alert log, Latest alerts and the open counts (lakky, 2026-12-22: "open shows wrong data it shows
@@ -17341,6 +17355,7 @@
         pairs = a.pairs.filter((pr, i) => ok.every(v => v[i]));
       }
       pairs = sigNewsPairs(pairs);
+      const pre = pairs;
       if (sigLimitOn()) pairs = sigCapPairs(pairs);   // Max trades + One trade per coin: the same rules as the Signals rows
       // and the Losing phase row (off for the bot's setups: botWith clears it). noLp: Best settings' sets of alerts, which
       // take it after Max trades / One trade per coin under each set of rules (bsLpCut), as it reads each trade's result.
@@ -17351,8 +17366,8 @@
       if (when) pairs = pairs.filter(pr => when(pr.signal));
       // blocked: the Coins options the tab greys here (they keep nothing); a pick among them goes back to All on Use.
       if (!a.blocked) a.blocked = cryptoHere ? coinBlocks(coinPool, pr => pr.signal, assetMode, 'alerts') : {};
-      // base: the view before the filters above (sigCover reads its dates).
-      return { pairs, base: a.pairs, mkt, chan, cryptoHere, assetMode, blocked: a.blocked, coinKeepN: coinKeep ? pairs.length : null, lpOut: lo.size ? lo : null };
+      // base: the view before the filters above (sigCover reads its dates); pre: before Max trades and what follows it.
+      return { pairs, pre, base: a.pairs, mkt, chan, cryptoHere, assetMode, blocked: a.blocked, coinKeepN: coinKeep ? pairs.length : null, lpOut: lo.size ? lo : null };
     }
     // The settings bsPairsA reads (with the alerts and the date range).
     const BS_A_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigSl", "sigEarly", "sigMarket", "sigChan", "sigAsset", "sigCoins", "sigCoinRank", "sigCoinPicks"];
@@ -19681,7 +19696,7 @@
       ], "mk-now");
     }
     // The Signals tab as it would be with some of its alert filters changed (patch: bsSnap's keys), everything else as picked:
-    // { pairs, graded }. The tab's own filter chain (bsPairs), with Big wins and the losing phase's own exits. memo: one object
+    // { pairs, graded, pre (the alerts its numbers hang on), base (before its filters) }. The tab's own filter chain (bsPairs), with Big wins and the losing phase's own exits. memo: one object
     // per draw, so the part before the BTC rows is worked out once.
     function sigViewWith(patch, memo) {
       const was = bsPut(bsPick(bsSnap(), patch)), lo = sigLpOut;
@@ -19691,7 +19706,7 @@
           const bp = bsPairs(memo.raw || (memo.raw = matchSignals(sigKind())), sigPeriodRange(), null, false, memo), x = sigBigR();
           sigLpOut = bp.lpOut;
           const pairs = x ? bp.pairs.filter(pr => !sigIsBig(pr, x)) : bp.pairs;
-          return { pairs, graded: sigGraded(pairs) };
+          return { pairs, graded: sigGraded(pairs), pre: sigOrderDep() ? bp.pre : bp.pairs, base: bp.base };
         });
       } finally { sigLpOut = lo; bsUndo(was); }
     }
@@ -19706,7 +19721,7 @@
       const mf = mktFilter(), mv = mvFilter(), mvOn = mvCache().c.length > 0, sideOf = g => g.side === "short" ? "short" : "long";
       const dayKeys = g => { const b = mktBiasOn(g.date, g.time), r = mktDayRel(b, sideOf(g)); return r ? [b, r] : [b || "none"]; }, mvKeys = g => [mvOfSig(g) || "none"];
       const crypto = pr => !isNseSig(pr.signal), all = (ctx.pairs || []).filter(crypto);
-      const now = { pairs: ctx.now || all }; now.graded = sigGraded(now.pairs);
+      const now = { pairs: ctx.now || all, pre: ctx.pre }; now.graded = sigGraded(now.pairs);
       const graded = pairs => ({ pairs, graded: sigGraded(pairs) }), memo = {};
       const pool = own => ctx.view ? (own === "day" ? mf : mv) ? ctx.view(own === "day" ? { mktFilter: "" } : { mvFilter: "" }, memo) : now
         : graded(all.filter(pr => own === "day" ? !mv || hasSel(mv, mvOfSig(pr.signal)) : !mf || mktDayPass(mf, mktBiasOn(pr.signal.date, pr.signal.time), sideOf(pr.signal))));
@@ -19716,10 +19731,11 @@
         p.graded.forEach(x => { if (crypto(x.pr)) keysOf(x.pr.signal).forEach(k => at(k).graded.push(x)); });
         return o;
       };
-      const D = split(pool("day"), dayKeys), M = mvOn ? split(pool("mv"), mvKeys) : {};
+      const dayAll = pool("day"), mvAll = mvOn ? pool("mv") : null, D = split(dayAll, dayKeys), M = mvAll ? split(mvAll, mvKeys) : {};
+      const left = mktRead(ctx.pre ? [[dayAll, dayKeys], [mvAll, mvKeys]] : [], crypto);
       if (ctx.view && sigOrderDep()) {
-        MKT_ORDER.forEach(k => { D[k] = mf === k ? now : ctx.view({ mktFilter: k }, memo); });
-        if (mvOn) MV_ORDER.forEach(k => { M[k] = mv === k ? now : ctx.view({ mvFilter: k }, memo); });
+        MKT_ORDER.forEach(k => { if (mf === k) D[k] = now; else if (!left.of(0, k, mf).hide) D[k] = ctx.view({ mktFilter: k }, memo); });
+        if (mvOn) MV_ORDER.forEach(k => { if (mv === k) M[k] = now; else if (!left.of(1, k, mv).hide) M[k] = ctx.view({ mvFilter: k }, memo); });
       }
       // Your trades, by when each one opened.
       const T = (ctx.trades ? ctx.trades() : []).filter(t => !isNseSig(anSigOf(t))), TD = {}, TM = {}, put = (o, k, t) => { (o[k] = o[k] || []).push({ p: derive(t).pnl || 0, d: mktTradeDay(t) }); };
@@ -19728,15 +19744,48 @@
         if (!mv || hasSel(mv, m)) { put(TD, b || "none", t); if (rel) put(TD, rel, t); }
         if (mvOn && (!mf || mktDayPass(mf, b, tradeSide(t)))) put(TM, m || "none", t);
       });
-      const row = (k, v, mine) => {
-        const g = v ? v.graded : [], ts = (mine || []).map(x => x.p), st = plStat(g), ps = g.map(x => pctOfR(x.o.r, slPct(x.pr.signal))).filter(p => p != null);
-        return { k, st, rs: g.map(x => x.o.r), days: new Set(ctx.own ? (mine || []).map(x => x.d) : g.map(x => x.pr.signal.date)).size, p: ps.length ? avg(ps) : null, pt: ps.length ? sum(ps) : null,
+      const row = (k, v, mine, w) => {
+        const g = v && !w.hide ? v.graded : [], ts = (mine || []).map(x => x.p), st = plStat(g), ps = g.map(x => pctOfR(x.o.r, slPct(x.pr.signal))).filter(p => p != null);
+        return { k, st, wait: w.n, go: w.go, cand: w.cand, hide: w.hide, rs: g.map(x => x.o.r), days: new Set(ctx.own ? (mine || []).map(x => x.d) : g.map(x => x.pr.signal.date)).size, p: ps.length ? avg(ps) : null, pt: ps.length ? sum(ps) : null,
           lk: g.length ? luckOf(luckRows(g), luckCut(v.pairs)) : null, ts, me: sigRunStats(ts) };
       };
       const out = { day: {}, mv: {}, mvOn, trades: T.length, nse: (ctx.pairs || []).length - all.length };
-      MKT_ORDER.concat("none").forEach(k => { out.day[k] = row(k, D[k], TD[k]); });
-      MV_ORDER.concat("none").forEach(k => { out.mv[k] = row(k, M[k], TM[k]); });
+      MKT_ORDER.concat("none").forEach(k => { out.day[k] = row(k, D[k], TD[k], left.of(0, k, mf)); });
+      MV_ORDER.concat("none").forEach(k => { out.mv[k] = row(k, M[k], TM[k], left.of(1, k, mv)); });
+      out.left = left;
       return (ctx.rows = out);
+    }
+    // Exit at plays every alert on its own prices, and the tab reads those of the alerts it shows. So the rows its BTC filters
+    // leave out had none: with With trend picked, Sideways read 1 trade, +1.83R (lakky, 2026-12-22; with its prices in, 1,000
+    // and −190R). Market reads them too, behind the tab's own, and a row shows its numbers once all of its own are in: a part
+    // of them can say the opposite of the whole. pools: one [view, keys of an alert] a table. Returns per table n: alerts not
+    // read, go: those still to come (the rest failed, or there is no connection), and of(table, row, picked): the same for a
+    // row, with hide: it has no numbers to show yet.
+    function mktRead(pools, crypto) {
+      let walk = [], sl = [], cand = 0;
+      const q = [{}, {}], n = [0, 0], go = [0, 0], hold = sigHold(), off = navigator.onLine === false;
+      pools.forEach(([v, keysOf], i) => {
+        if (!v || !v.pre) return;
+        const all = v.pre.filter(crypto), r = sigToRead(all), at = k => q[i][k] || (q[i][k] = { n: 0, go: 0, all: 0 });
+        const add = (g, tried) => { const x = off || tried === 2 ? 0 : 1; n[i]++; go[i] += x; keysOf(g).forEach(k => { at(k).n++; at(k).go += x; }); };
+        r.walk.forEach(pr => add(pr.signal, tgtTried[tgtHoldKey(pr.signal, hold)])); r.sl.forEach(g => add(g, slcTried[slcKey(g)]));
+        if (n[i]) all.forEach(pr => keysOf(pr.signal).forEach(k => { at(k).all++; }));
+        walk = walk.concat(r.walk); sl = sl.concat(r.sl);
+      });
+      // EMA, BTC volatility and ADX decide which alerts a row has: their daily candles too (base: the same alerts for each table).
+      const by = pools.find(([v]) => v && v.base), base = by ? by[0].base.filter(crypto) : [];
+      if (base.length) [sigEmaOpt(), sigVolParse(state.ui.sigVol) && { src: "btc" }, sigAdxParse(state.ui.sigAdx) && { src: "coin" }].forEach(o => { if (o) cand = Math.max(cand, sigEmaLoad(base, o, renderSignalsTable)); });
+      if (walk.length || sl.length) setTimeout(() => { slcLoad(sl, true); tgtLoad(walk, true); }, 0);
+      // A row whose reads are over shows its numbers and how many are missing, unless that is over a third of it.
+      return { n, go, of: (i, k, sel) => { const x = q[i][k] || { n: 0, go: 0, all: 0 }, c = cand > 0 && !off && !hasSel(sel, k); return { n: x.n, go: x.go, cand: c, hide: x.go > 0 || c || x.n * 3 > x.all }; } };
+    }
+    // Over a table with rows that wait for prices: how many are to go, or that they could not be read.
+    function mktWait(rows, n, go) {
+      const ks = Object.keys(rows).filter(k => rows[k].hide), N = x => '<b>' + x.toLocaleString("en-US") + ' alert' + (x === 1 ? '' : 's') + '</b>';
+      if (!ks.length) return "";
+      return '<p class="mk-say mk-go">' + (go || ks.some(k => rows[k].cand) ? (go ? 'Reading prices, ' + N(go) + ' to go.' : 'Reading daily candles for your filters.') + ' A row shows its numbers once all of its own are in.'
+        : navigator.onLine === false ? 'Offline: the prices of ' + N(n) + ' load once you are back online.'
+        : 'The prices of ' + N(n) + ' could not be read. <button type="button" class="pl-a" onclick="tgtRetry()">Retry</button>') + '</p>';
     }
     // One line that answers a table: does going with BTC do better than going against it?
     function mktSay(w, a, txt, own, cur) {
@@ -19752,7 +19801,7 @@
     const mktPc = v => v == null ? "" : plNum(v, Math.abs(v) >= 1000 ? 0 : 2) + "%";
     // One table. own: your trades lead (Analysis), the alerts take one column; else the other way round (Signals).
     function mktTable(hostId, kind, D, own, cur) {
-      const mvT = kind === "mv", rows = D[kind], sel = mvT ? mvFilter() : mktFilter(), keys = (mvT ? ["with", "flat", "against"] : ["bull", "bear", "side", "wtr", "atr"]).concat(rows.none.st.n || rows.none.me.n ? ["none"] : []);
+      const mvT = kind === "mv", rows = D[kind], sel = mvT ? mvFilter() : mktFilter(), keys = (mvT ? ["with", "flat", "against"] : ["bull", "bear", "side", "wtr", "atr"]).concat(rows.none.st.n || rows.none.me.n || rows.none.hide ? ["none"] : []);
       const sub = { wtr: "long in bullish, short in bearish", atr: "the other way round", with: "long after a rise, short after a fall", flat: "moved under " + MV_PCT + "%", against: "the other way round", none: "no BTC price for that time" };
       const sw = { wtr: "w", atr: "a", with: "w", against: "a", flat: "side" };
       const other = Object.keys(rows).some(k => (own ? rows[k].st : rows[k].me).n > 0);
@@ -19761,13 +19810,15 @@
         const r = rows[k], s = own ? r.me : r.st, lbl = k === "none" ? "No BTC data" : mvT ? MV_LABEL[k] : mktFilterLabel(k), on = hasSel(sel, k), M = v => '<span class="' + plTone(v) + '">' + (own ? signedMoney(v, cur) : plNum(v)) + '</span>', no = '<span class="pl-mute">—</span>';
         // The price move behind an R figure, as a tip: its sign can differ from R's (a wide stop's win is few R but a big %).
         const tip = (v, w, h) => own || v == null ? h : '<span title="Price move from entry: ' + mktPc(v) + ' ' + w + ', no leverage">' + h + '</span>';
-        const sb = sub[k] || (r.days ? "on " + r.days + " day" + (r.days === 1 ? "" : "s") : "");
+        const N = x => x.toLocaleString("en-US"), go = r.go || r.cand;   // rows that wait for prices: see mktRead
+        const sb = r.hide ? (r.go ? "reading prices, " + N(r.go) + " to go" : r.cand ? "reading candles" : N(r.wait) + " alert" + (r.wait === 1 ? "" : "s") + " not read")
+          : (sub[k] || (r.days ? "on " + r.days + " day" + (r.days === 1 ? "" : "s") : "")) + (r.wait ? " · " + N(r.wait) + " not read" : "");
         // On a phone the last column is this line instead (style#mkt-look).
         const mine = !other ? '' : own ? (r.st.n ? 'Alerts <span class="' + plTone(r.st.avg) + '">' + plRR(r.st.avg) + '</span>' : 'No alerts') : r.me.n ? 'Mine: <span class="' + plTone(r.me.tot) + '">' + signedMoney(r.me.tot, cur) + '</span>' : 'None of mine';
-        const name = '<i class="mk-sw ' + (sw[k] || k) + '"></i><span>' + lbl + (sb ? '<small>' + esc(sb) + '</small>' : '') + (mine ? '<small class="mk-my">' + mine + '</small>' : '') + '</span>';
-        const cells = [k === "none" ? '<span class="mk-k">' + name + '</span>' : '<button type="button" class="mk-k" aria-pressed="' + on + '">' + name + '</button>',
+        const name = '<i class="mk-sw ' + (sw[k] || k) + '"></i><span>' + lbl + (sb ? '<small' + (r.hide ? ' class="mk-wt"' : '') + '>' + esc(sb) + '</small>' : '') + (mine ? '<small class="mk-my">' + mine + '</small>' : '') + '</span>';
+        const cells = [k === "none" ? '<span class="mk-k">' + name + '</span>' : '<button type="button" class="mk-k" aria-pressed="' + on + '">' + name + '</button>'].concat(r.hide ? Array(4).fill(go ? '<span class="pl-mute">…</span>' : no) : [
           s.n.toLocaleString("en-US"), s.n ? pct(s.win) : no,
-          s.n ? tip(r.p, "a trade", (own ? "" : luckMark(r.lk)) + M(s.avg)) : no, s.n ? tip(r.pt, "added up", M(s.tot)) : no];
+          s.n ? tip(r.p, "a trade", (own ? "" : luckMark(r.lk)) + M(s.avg)) : no, s.n ? tip(r.pt, "added up", M(s.tot)) : no]);
         if (other) cells.push(own ? (r.st.n ? mktTwo('<span class="' + plTone(r.st.avg) + '">' + plRR(r.st.avg) + '</span>', r.st.n + " · " + pct(r.st.win) + " win") : no) : (r.me.n ? mktTwo('<span class="' + plTone(r.me.tot) + '">' + signedMoney(r.me.tot, cur) + '</span>', r.me.n + " · " + pct(r.me.win) + " win") : no));
         return { cells, cls: (on ? "pl-diffr " : "") + (k === "wtr" ? "mk-sep" : ""), attr: (mvT ? "data-mvrow" : "data-mkrow") + '="' + k + '"' + (k === "none" ? "" : ' onclick="if (!event.target.closest(\'.luck-m\')) ' + (mvT ? "setMvFilter" : "setMktFilter") + "('" + hostId + "','" + k + '\')" title="' + (on ? "Picked: click to take it off this tab" : "Click to show only " + esc(lbl) + " on this tab") + '"') };
       });
@@ -20230,9 +20281,10 @@
       let res = '';
       if (have) {
         const D = mktBtcRows(ctx), day = D.day, mv = D.mv, tf = mktTf() === "4h" ? "4h trend" : "day trend", at = own ? "when each trade opened" : "at each alert";
+        const say = (i, rows, w, a, txt) => mktWait(rows, D.left.n[i], D.left.go[i]) + (rows[w].hide || rows[a].hide ? "" : mktSay(rows[w], rows[a], txt, own, cur));
         const load = '<div id="' + hostId + 'MvLoad" class="pl-box pl-empty">' + (mvLoading ? 'Loading BTC 15m prices…' : (mvErr ? esc(mvErr) + ' ' : 'This table needs BTC\'s 15m prices. ') + '<button type="button" class="pl-a" onclick="mvFailedAt = 0; mvFetch().then(() => { const c = mktCtx[\'' + hostId + '\']; if (c && c.rerender) c.rerender(); else renderMarketCalendar(\'' + hostId + '\'); })">' + (mvErr ? 'Retry' : 'Load them') + '</button>') + '</div>';
-        res = '<div class="mk-g">' + plSec("By BTC trend", "BTC's " + tf + " " + at, mktSay(day.wtr, day.atr, "the trend", own, cur) + mktTable(hostId, "day", D, own, cur))
-          + plSec("By BTC move, last 24h", "BTC's price then against a day before", (D.mvOn ? mktSay(mv.with, mv.against, "BTC's move", own, cur) + mktTable(hostId, "mv", D, own, cur) : load)
+        res = '<div class="mk-g">' + plSec("By BTC trend", "BTC's " + tf + " " + at, say(0, day, "wtr", "atr", "the trend") + mktTable(hostId, "day", D, own, cur))
+          + plSec("By BTC move, last 24h", "BTC's price then against a day before", (D.mvOn ? say(1, mv, "with", "against", "BTC's move") + mktTable(hostId, "mv", D, own, cur) : load)
             + '<div class="pl-pager mk-under"><span>Tap a row to show only those on this tab.' + (own ? '' : '<br>✅ holds up · ⚠️ weakly · ❌ likely luck · ⛔ loses · ❔ too few') + '</span><span></span></div>') + '</div>';
       }
       const hr = mktHoursHtml(hostId, ctx);
@@ -20271,7 +20323,7 @@
         ["Trend", "Bullish = BTC's last close is " + MKT_BAND_ATR + "+ of its average range (ATR " + MKT_ATR + ") above a rising " + MKT_EMA + "-candle average (EMA). Bearish = that far below a falling one. Sideways = anything else. Only closed candles count, so it is what you could see at the time."],
         ["With trend", "A long while BTC is bullish or a short while it is bearish. Against trend = the other way round. A sideways BTC is neither."],
         ["BTC's last 24h", "BTC's price at the alert (or when your trade opened) against 24 hours before. " + MV_PCT + "% or more up or down is a move, less is flat. With BTC = a long after a move up or a short after a move down."],
-        ["The numbers", "They follow this tab's filters" + (ctx.scope ? " (" + esc(ctx.scope) + ")" : "") + ". Each table leaves out only its own BTC filter, so you can compare every option; a picked row is marked."],
+        ["The numbers", "They follow this tab's filters" + (ctx.scope ? " (" + esc(ctx.scope) + ")" : "") + ". Each table leaves out only its own BTC filter, so you can compare every option; a picked row is marked." + (ctx.own ? "" : " With Exit at picked, this section also reads the prices of the alerts your BTC filters leave out.")],
         ctx.own ? null : ["My trades", "All your crypto trades opened in the period, whatever the alert filters say. A trade with no side on record counts under the trend only."],
         ["Days", "They run 05:30 to 05:30 IST, as BTC's daily candle does. The line under a box is the daily trend at 05:30, before anything that day happened."],
         ["Hours", "They start at :30 because BTC's candles start on the UTC hour. Swing = the hour's high to low as a % of its open."],
@@ -22657,13 +22709,7 @@
     // The results of one column in one period: the tab's numbers, and what is still being read (started here).
     function slotCmpRun(kind, cfg, per) {
       return slotCmpWith(kind, cfg, per, () => inSigScope(() => withOutcomeCache(() => {
-        const range = sigPeriodRange(), { pairs, base } = bsPairs(matchSignals(kind), range), hold = sigHold(), walk = [], waitSl = [];
-        if (sigTgt()) pairs.forEach(pr => {
-          const g = pr.signal;
-          if (g.slWait) { waitSl.push(g.slFrom); return; }
-          if (g.slNone || tgtWhy(g) || !tgtBase(pr)) return;
-          if (!tgtPath(g, hold)) walk.push(pr);
-        });
+        const range = sigPeriodRange(), { pairs, base } = bsPairs(matchSignals(kind), range), { walk, sl: waitSl } = sigToRead(sigTgt() ? pairs : []);
         if (walk.length) tgtLoad(walk);   // its first part reads the hold and target now: this column's
         if (waitSl.length) setTimeout(() => slcLoad(waitSl), 0);
         const rows = sigGraded(pairs), rs = rows.map(x => x.o.r), ps = rows.map(x => sigOutPct(x.pr)).filter(v => v != null && isFinite(v));
@@ -26758,6 +26804,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.366', pr: 273, title: 'Market: every row shows its real numbers', pts: ['By BTC trend and By BTC move counted only alerts whose prices were already read, so the rows outside your BTC filter were far too low: on Trendline slot 5 Sideways showed 1 to 5 trades, it is 1,000 (-189.71R)', 'Market now reads the missing prices by itself. A row says how many are to go and shows its numbers once all of its own are in; if some can\'t be read it says so, with Retry', 'Reading prices takes about half the time on every section: the tab redraws less while it reads'] },
       { v: '2026-12-22.365', pr: 272, title: 'Breakdowns one at a time, and what v363 cut is back', pts: ['Breakdowns: buttons on top show one breakdown at a time, with the answer in a line. It opens on a Summary of what matters most, and whether it is real or luck', 'Back on Home: Equity, Daily P&L, Today, the goal and the bot\'s open positions as a table. The bot\'s CoinDCX trades now show their side and R instead of a dash', 'Back in Signals and Auto trade: Falls, Losing runs, the Estimator range, the fair test, position size and your settings. Alert vs my trade shows every alert you traded, even when your filters leave them out'] },
       { v: '2026-12-22.364', pr: 270, title: 'Phone alerts: Send test works again', pts: ['Since 17 Dec ntfy takes no message from a web page, so Send test said "Could not reach ntfy" on every device. GitHub sends it for you now, in about half a minute; the real alerts from your server never stopped', 'When a test can\'t go out, the card says why', 'The "Delta import is failing" alert no longer asks you to add an IP that Delta refuses: Delta only takes IPs in India'] },
       { v: '2026-12-22.363', pr: 269, title: 'One copy of each number', pts: ['Home: 4 numbers on top (balance, month P&L with fees, win rate, avg trade); the copies of Today, the goal, the equity line, the daily list and the month line are gone, and the bot\'s positions are one line with a link', 'Signals: the report no longer repeats the header or Edge & breakdowns, Falls and Losing runs live in Losing stretch, the Estimator range and old Best settings fair test went, and Alert vs my trade is one table (with your entry price) instead of two that counted Exited early differently', 'Analysis and Auto trade: one strip of numbers for CoinDCX, size vs balance under Position size, the live bot numbers on the desk only (with margin and risk), and Settings keeps the settings'] },
