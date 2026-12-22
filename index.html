@@ -1066,6 +1066,13 @@
       .cx-m>.pl-box:first-child:has(>.vt){display:grid}
       .vt-d th:first-child{width:27%}.vt-d td{height:41px}.vt-tp th:first-child{width:40%}.vt-es th:first-child{width:13%}.vt-es th:nth-child(4){width:17%}.vt-es td{height:46px}
       .vt-tr th:nth-child(1){width:4%}.vt-tr th:nth-child(2){width:13%}.vt-tr th:nth-child(3){width:15%}.vt-tr th:nth-child(7){width:11.5%}.vt-tr td{height:38px}.vt-tr :is(th,td){padding-left:.55rem;padding-right:.55rem}
+      .vt-bm th:first-child{width:37%}.vt-bm td{height:36px}.vt-bn th:first-child{width:46%}.vt-bn td{height:37px}.vt-base th:first-child{width:15%}.vt-ch th:first-child{width:27%}.vt-ch td{height:40px}.vt-ch td,.vt-ea td{white-space:normal!important;line-height:1.35}
+      .vt-9n th:first-child{width:19%}.vt-9n th:nth-last-child(5){width:13.5%}.vt-f th:nth-child(2){width:9%}.vt-9n td{height:40px}.vt-9n :is(th,td),.vt-top :is(th,td),.vt-aw :is(th,td),.vt-wf :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt :is(th,td):first-child{padding-left:.9rem}.vt :is(th,td):last-child{padding-right:.9rem}
+      .vt-ea th:nth-child(1){width:9.5%}.vt-ea th:nth-child(2){width:14%}.vt-ea th:nth-child(3){width:14%}.vt-9n.vt-ea th:nth-last-child(5){width:auto}.vt-ea th:nth-last-child(6){width:11%}.vt-ea th:last-child{width:4.5%}.vt-ea td{height:34px;padding-top:.2rem!important;padding-bottom:.2rem!important}
+      .vt-dy th:first-child{width:42%}.vt-dy td{height:42px}.vt-g5 th:first-child{width:42%}.vt-g5 td{height:38px}.vt-nr th:first-child{width:16%}.vt-nr td{height:40px}
+      .vt-g5.vt-mo th:first-child{width:19%}.vt-my th:first-child{width:7%}.vt-my th:last-child{width:9%}.vt-my :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-my td{height:48px}
+      .vt-wf th:nth-child(1){width:17%}.vt-wf th:nth-child(2){width:17%}.vt-wf th:nth-child(3){width:28%}.vt-wf td{height:48px}
+      .vt-top th:nth-child(1){width:3.4%}.vt-top th:nth-child(2){width:29%}.vt-top th:last-child{width:11%}.vt-aw th:nth-child(1){width:14%}.vt-aw th:nth-child(2){width:27%}.vt-aw th:nth-child(10){width:11%}.vt-aw th:last-child{width:4%}.vt-aw td{height:43px;padding-top:.25rem!important;padding-bottom:.25rem!important}
       .bk-t.vt-b td{height:41px}.bk-t.vt :is(th,td):last-child{padding-right:.95rem}
       .bk-t.vt th.nm{width:158px}.bk-t.vt th.num{width:76px}.bk-t.vt th.rg{width:150px}.bk-t.vt th.bk-h{width:104px}.bk-t.vt :is(th,td):not(.br){padding-left:.5rem;padding-right:.5rem}
       .bk-t.vt-l td{height:38px}.vt-k.bk-t.vt th.nm{width:215px}.vt-k.bk-t.vt th.num{width:92px}.vt-s th:first-child{width:42%}
@@ -1229,28 +1236,25 @@
     .pl-hx{position:relative;height:1.4rem;font-size:11px;color:var(--mut)}.pl-hx>span{position:absolute;top:.25rem}
     .pl-hx>span:not([style^="left:0"]):not([style^="right"]){transform:translateX(-50%)}
     .pl-foot{font-size:12.5px;color:var(--mut);margin:.5rem 0 0;padding-left:.7rem;border-left:2px solid var(--line2)}
-    body.pro-lap #sigBestAnswer{display:none!important}
-    #plBest{display:flex;flex-direction:column;gap:1.5rem;margin:.75rem 0 1rem}
-    .pl-bcall{padding:1rem 1.1rem;border-left:3px solid var(--line2)!important}
-    .pl-bcall.ok{border-left-color:var(--pos)!important}.pl-bcall.luck{border-left-color:var(--neg)!important}.pl-bcall.weak{border-left-color:#c8963e!important}
-    .pl-bcall h4{font-family:var(--serif);font-size:18px;font-weight:600;color:var(--txt);margin:.2rem 0 .35rem}
-    .pl-bcall p{font-size:13px;color:var(--txt);margin:0 0 .3rem}.pl-bcall .pl-vd{font-size:12.5px}
-    .pl-bmore p{font-size:12px!important;color:var(--mut)!important;margin:.15rem 0!important}
-    .pl-badge{margin-left:.4rem;font-variant-caps:normal;letter-spacing:0}
-    .pl-bbtn{display:flex;gap:.5rem;margin-top:.6rem;align-items:flex-start;flex-wrap:wrap}
-    .pl-bhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem}
-    .pl-bchips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.7rem}
-    .pl-bcall .pl-bscope{font-size:12.5px;color:var(--mut);margin:-.3rem 0 .6rem}
+    .pl-bchips{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font-size:13px}
     .pl-bchip{font-size:13px;padding:.25rem .6rem;border:1px solid var(--line2);border-radius:4px;background:var(--inset);color:var(--txt)}.pl-bchip i{font-style:normal;color:var(--mut)}
-    .pl-bkpi{margin-bottom:.6rem}.pl-bkpi b{font-size:20px}
-    .pl-bdet{margin:0 0 0 .4rem;align-self:center}.pl-bdet[open]{flex-basis:100%;margin:.4rem 0 0}
-    body.pro-lap #sigBest>p:first-of-type,body.pro-lap #sigBestWarn{display:none!important}
     .pl-det{margin-top:.5rem;font-size:12.5px;color:var(--mut)}.pl-det summary{cursor:pointer}
     .pl-mut{color:var(--mut)}
     .pl-acts{display:inline-flex;gap:.35rem}.pl-acts .pl-btn{font-size:12px;padding:.2rem .6rem}
-    #plBestTop tr.on td{background:var(--inset)}
-    #plBestTop td:nth-child(2){white-space:normal!important;min-width:240px;line-height:1.45}
-    #plBestTop td{vertical-align:top}
+    #sigBest .pl-t tr.on td{background:var(--inset)}#sigBest .pl-t tr.nb td{border-top-color:transparent}.pl-sumr td{background:var(--inset)}
+    #plBestTop td:nth-child(2),#sigBestAllT td:nth-child(2),#sigBestWalkT td:nth-child(3){white-space:normal!important;line-height:1.45}
+    #plBestTop td{vertical-align:top}#plBestBase td{white-space:normal!important;vertical-align:top;line-height:1.5}
+    .bs-cl{margin-top:.3rem;font-size:12.5px;color:var(--mut)}.bs-cl summary{cursor:pointer}.bs-cl p{margin:.3rem 0}.bs-cl>div{display:grid;grid-template-columns:3.6rem 2rem minmax(0,1fr) auto;gap:.6rem;align-items:baseline;padding:.3rem 0;border-top:1px solid var(--line)}
+    /* Best settings (v.367): its boxes */
+    body.pro-lap #sigBest{border-top:0!important;padding-top:0!important}
+    .bs-prog{padding:.85rem 1rem}.bs-prog p{margin:0;font-size:13px}.bs-prog>div{height:8px;border-radius:4px;background:var(--inset);overflow:hidden;margin:.55rem 0}.bs-prog i{display:block;height:100%;background:var(--ink)}.cx-ctl>.bs-prog{flex:1 1 100%}
+    .bs-day{display:flex;flex-direction:column}.bs-day>.pl-box{border:0;border-radius:0;box-shadow:none}.bs-day>p{margin:0;padding:.65rem .9rem;border-top:1px solid var(--line);font-size:13px;line-height:1.5}.bs-day>.u{margin-top:auto}
+    .bs-list{display:flex;flex-direction:column}.bs-list>.bs-item{flex:1 0 auto;min-height:42px;border-top:1px solid var(--line)}.bs-list>.bs-item:first-child{border-top:0}
+    body.pro-lap #sigBest .bs-ranks{grid-template-columns:repeat(5,minmax(0,1fr))}body.pro-lap #sigBest .bs-modes:not(.bs-ranks){max-width:none}@media (min-width:1100px){#sigBest .cx-m .dc-body{grid-template-rows:minmax(270px,1fr)}#sigBest .cx-m .dc-plot{min-height:270px}}
+    #sigBest .bs-item b{font-size:13px}#sigBest .bs-item span{font-size:12.5px;color:var(--mut)}
+    .bs-picks>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:.4rem 1rem;padding:.6rem .9rem;border-top:1px solid var(--line)}.bs-picks>div:first-child{border-top:0}.bs-picks span{font-size:13px;font-weight:600}.bs-picks small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
+    .bs-how{list-style:disc;margin:0;padding:.9rem 1.1rem .9rem 2.1rem;font-size:13.5px;line-height:1.55}.bs-how li+li{margin-top:.5rem}
+    .pl-seg.sm>span{font-size:12.5px;align-self:center;margin-right:.2rem}
       /* iPad and iPhone (lakky 2026-12-11: laptop signed off, "now start working on iPhone and iPad version") */
     @media (max-width:1099.98px){
       body.pro-lap .pl-kpi{gap:1px;background:var(--line)}
@@ -14977,7 +14981,7 @@
     }
     function vwSec(o) {
       return '<section class="pl-sec cx-sec"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
-        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + (o.note ? '<p class="cx-note">' + esc(o.note) + '</p>' : '')
+        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + [].concat(o.note || []).map(n => '<p class="cx-note"' + (n.id ? ' id="' + n.id + '"' : '') + '>' + esc(n.t || n) + '</p>').join('')
         + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + (o.body ? '' : vwBody(o)) + '</section>';
     }
     // Boxes side by side, as tall as each other, each with its name and a link: [[name, link, html]].
@@ -14991,10 +14995,10 @@
     // One minus sign on a page: the older parts write "-3.06", the new ones "−3.06" (as wide as a plus, so the columns line up). Text only, no attributes.
     const vwMinus = h => h.replace(/>[^<]+</g, t => t.replace(/(^>|[\s(\u00a0])-(?=[₹$]?\d)/g, '$1−'));
     // A page of views: the picked one (state.ui.vw[page], else the first) drawn into host. f: { key: () => the view }; back: which.
-    // VW_DRAW[page] draws the page again after a tap on one of its buttons.
+    // VW_DRAW[page] draws the page again after a tap on one of its buttons. key: the view to show when the picked one cannot be.
     const VW_DRAW = {}, vwKey = (p, L) => { const k = (state.ui.vw || {})[p]; return L.some(x => x.k === k) ? k : L[0].k; };
-    function vwShow(host, p, G, L, f, body) {
-      const k = vwKey(p, L), o = { ...f[k](), body: !!body, attr: ' data-vwon="' + p + ':' + k + '"' };
+    function vwShow(host, p, G, L, f, body, key) {
+      const k = key || vwKey(p, L), o = { ...f[k](), body: !!body, attr: ' data-vwon="' + p + ':' + k + '"' };
       if (body) body.innerHTML = vwMinus(vwBody(o));
       host.innerHTML = vwMinus('<div class="cx vw">' + vwBar(G, L, k, "vwSet('" + p + "','$')", 'data-vwb') + vwSec(o) + '</div>');
       return k;
@@ -18597,7 +18601,8 @@
       // How long each step took (shown under the result, and read by tools/best-settings.mjs).
       const laps = []; let lapName = "Starting", lapAt = Date.now();
       Object.defineProperty(BS.prog, "step", { enumerable: true, get: () => lapName, set: v => { const t = Date.now(); laps.push([lapName, t - lapAt]); lapName = v; lapAt = t; } });
-      BS.per = null;
+      BS.per = null; BS.pg = {};
+      if (plOn() && !(BS.all && BS.all.running)) plBsOpen('best');
       renderBestCard();
       try {
         // BTC's daily candles (the BTC day filter and the bull / bear / sideways split): the tab loads them on its own;
@@ -18844,7 +18849,7 @@
     // A pick for one kind of day: with BTC day All it goes on as that kind (the tab then shows the same alerts); With /
     // Against trend stays (on that kind of day it means buys or sells only).
     function bsUsePhase(k) { const p = BS.res && BS.res.phases && BS.res.phases.rows.find(x => x.k === k); if (p && p.pick) bsUseCfg(Object.assign({}, p.pick.cfg, { mktFilter: p.pick.cfg.mktFilter || k, bsPhase: "" }), { v: p.v, test: p.fair.test }); }
-    function bsPick1(i) { BS.pick = i; BS.fold.rep = true; renderBestCard(); const el = document.getElementById('sigBestReport'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    function bsPick1(i) { BS.pick = i; if (plOn()) { (BS.pg = BS.pg || {}).mon = null; return vwSet('best', 'rep'); } BS.fold.rep = true; renderBestCard(); const el = document.getElementById('sigBestReport'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
     function bsCancel() { BS.stop = true; if (BS.all && BS.all.running) BS.all.stop = true; }
     // Compare every way (lakky, 2026-12-20: "best results of each best means and also of search"): the search with your
     // options once for each Best means (your search kind) and once for each search kind (your Best means), on the same
@@ -18925,15 +18930,17 @@
     }
     const BS_HEAD = '<th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Total R</th><th class="text-right">Avg R</th><th class="text-right" title="95% range of the average R">Avg R range</th><th class="text-right">PF</th><th class="text-right">Max DD</th><th class="text-right" title="Longest run of losing trades">Loss run</th><th class="text-right">Total %</th>';
     // Every number the tab can show for one set of settings, as a small grid.
-    function bsFull(st) {
-      if (!st || !st.n) return '';
+    function bsNums(st) {
       const mr = sigMeanRange(st), pf = st.pf >= 1e9 ? Infinity : st.pf, t = v => '<span class="' + bsTone(v) + '">' + rfmt(v) + '</span>';
-      const d = v => v == null ? '—' : v, items = [['Alerts', d(st.alerts)], ['Filled', d(st.filled)], ['No fill', d(st.unfilled)], ['Trades with a result', st.n], ['Wins / losses', st.wins + ' / ' + st.losses], ['Win rate', pct(st.win)],
+      const d = v => v == null ? '—' : v; return [['Alerts', d(st.alerts)], ['Filled', d(st.filled)], ['No fill', d(st.unfilled)], ['Trades with a result', st.n], ['Wins / losses', st.wins + ' / ' + st.losses], ['Win rate', pct(st.win)],
         ['Avg win', st.avgWin == null ? '—' : t(st.avgWin)], ['Avg loss', st.avgLoss == null ? '—' : t(st.avgLoss)], ['Payoff (win / loss)', st.payoff == null ? '—' : st.payoff.toFixed(2)], ['Total R', t(st.tot)],
         ['Average R', t(st.avg)], ['Avg R 95% range', mr ? rngTxt(mr) : '—'], ['Profit factor', pfFmt(pf)], ['SQN', st.sqn == null ? '—' : st.sqn.toFixed(2)], ['Max drawdown', '-' + st.dd.toFixed(2) + 'R'],
         ['Longest drawdown', st.longDD + ' trades'], ['Losing run', st.ls + ' in a row'], ['Winning run', st.ws + ' in a row'], ['Best trade', st.best == null ? '—' : t(st.best)], ['Worst trade', st.worst == null ? '—' : t(st.worst)],
         ['Total price move', st.totPct == null ? '—' : (st.totPct >= 0 ? '+' : '') + st.totPct.toFixed(1) + '%'], ['Avg price move', st.avgPct == null ? '—' : (st.avgPct >= 0 ? '+' : '') + st.avgPct.toFixed(2) + '%']];
-      return '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-x-4 gap-y-1 mt-2 text-[11px]">' + items.map(x => '<div><span class="text-slate-500">' + x[0] + '</span> <b class="text-slate-200">' + x[1] + '</b></div>').join('') + '</div>';
+    }
+    function bsFull(st) {
+      if (!st || !st.n) return '';
+      return '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-x-4 gap-y-1 mt-2 text-[11px]">' + bsNums(st).map(x => '<div><span class="text-slate-500">' + x[0] + '</span> <b class="text-slate-200">' + x[1] + '</b></div>').join('') + '</div>';
     }
     // A big count in words: 4,200 / 3.1 million / 2.4 billion / 5.0 trillion.
     function bsBig(n) {
@@ -18980,7 +18987,7 @@
     // The search options: Quick / Deep / Every mix, what best means, and the settings it may change (lakky,
     // 2026-12-03: "make it ... friendly to understand and use"): short labels, one line of help each, the settings
     // in two groups with All / None, the details under How it works.
-    function bsCtlHtml() {
+    function bsCtlHtml(part) {
       // v.337 (lakky, 2026-12-20: "make it more professional and cleaner"): one settings sheet, a label column and a
       // control column per row (style#bs-ctl), the search kinds as three cards that say what each does and how long.
       const o = bsOpt(), dims = bsDimsFor(sigKind()), dis = BS.busy ? ' disabled' : '';
@@ -19002,6 +19009,7 @@
       h += row('Honest checks', 'slower, more reliable', wrap(seg(o.rob, 'data-bsrob="' + (o.rob ? 1 : 0) + '"', "bsSetOpt({rob:" + (!o.rob) + "})", (o.rob ? '✓ ' : '') + 'Robust pick', 'The best ' + BS_ROB_K + ' mixes are ranked again by how they and every mix one setting away do, so a lucky spike on one exact setting cannot win')
         + seg(o.wf, 'data-bswf="' + (o.wf ? 1 : 0) + '"', "bsSetOpt({wf:" + (!o.wf) + "})", (o.wf ? '✓ ' : '') + 'Walk-forward test', 'Four more searches, each on the past only, each traded on the stretch after it'))
         + hint('Robust: nearby settings must win too, not one lucky spike. Walk-forward: ' + BS_WF.length + ' searches on the past only, each traded on what came next.'), 'sigBestHonest');
+      if (part !== 'opts') {
       // Compare my picks (lakky, 2026-12-09: "test between 1r and 1.5r, compare wick and body ... and many more"):
       // tick the options of each setting to compare; only those are tried together, every other setting stays.
       h += row('What to test', '', wrap(seg(!o.cmp, 'data-bscmp="0"', "bsSetOpt({cmp:false})", 'Any settings', 'The search chooses freely among the settings set to May change') + seg(o.cmp, 'data-bscmp="1"', "bsSetOpt({cmp:true})", 'Compare my picks', 'Tick the options to compare: only those are tried, every other setting stays'))
@@ -19030,6 +19038,7 @@
         + '<div><b>Stays as now:</b> ' + (kept.length ? kept.map(d => '<span class="whitespace-nowrap"><span class="bs-mut">' + esc(d.label) + '</span> ' + esc(nowTxt(d)) + '</span>').join(' · ') : '<span class="bs-mut">nothing, every setting may change</span>') + '</div>'
         + '<div><b class="bs-acc">May change:</b> ' + (free.length ? esc(free.map(d => d.label).join(', ')) : '<span class="bs-mut">nothing, so there is nothing to search</span>') + '</div></div>';
       if (!o.cmp) h += '<div class="bs-block"><div class="bs-bh">What the search may change <span>Tap a setting to switch it · Stays = never changed · May change = every option is tried</span></div>' + sumLine + group('rules', 'How each trade is played') + group('filters', 'Which alerts') + '</div>';
+      }
       // The count is worked out after the card is drawn (it lists every way to play a trade, up to the cap), so a
       // redraw while settings change never waits for it; a cached count is shown at once.
       if (!BS.busy) {
@@ -19577,6 +19586,7 @@
     function renderBestCard() {
       const host = document.getElementById('sigBest');
       if (!host) return;
+      if (plOn()) return plBsDraw(host);
       const r = BS.res, stale = r && !r.err && r.sig !== bsSig(), done = r && !r.err && !r.tooFew;
       // While a search (or Compare every way) runs, no result is drawn: not an older one, not a part of this one.
       const run = BS.busy || !!(BS.all && BS.all.running);
@@ -19606,10 +19616,9 @@
         if (r.stopped) h += '<p class="text-amber-300 mb-2">Stopped before the end: the numbers are for what it had scored by then.</p>';
         r.notes.forEach(t => { h += '<p class="text-amber-300 text-[11px] mb-2">' + esc(t) + '</p>'; });
         if (r.reread) h += '<p class="text-slate-500 text-[11px] mb-2">' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown.</p>';
-        if (plOn()) h += plBest(r);
         h += bsAnswerHtml(r);
         if (r.phases && (r.phases.rows.length || r.phases.why)) h += bsFoldHtml('phase', 'Bull, bear &amp; sideways days' + (r.phases.sw ? ' <span class="font-normal ' + (r.phases.sw.better ? 'text-emerald-300' : 'text-slate-400') + '">· ' + (r.phases.sw.better == null ? 'too few trades to compare' : r.phases.sw.better ? 'a setting for each did better' : 'one setting for all days is as good') + '</span>' : ''), bsPhaseHtml(r), true);
-        h += bsFoldHtml('top', (plOn() ? 'All ' : 'Top ') + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es') + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), !plOn());
+        h += bsFoldHtml('top', 'Top ' + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es') + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), true);
         const ri = Math.min(BS.pick || 0, r.top.length - 1);
         h += bsFoldHtml('rep', 'Report on ' + (ri ? 'mix #' + (ri + 1) : 'the best mix') + ' <span class="font-normal text-slate-400">· curve, months, channels, coins</span>', BS.fold.rep ? bsReportHtml(r) : '', false, null, true);
         h += bsFoldHtml('fall', 'Biggest fall of the best mix' + (r.combo && r.combo.st && r.combo.st.ddp != null ? ' <span class="font-normal ' + (r.combo.st.ddp >= 50 ? 'text-rose-300' : 'text-slate-400') + '">· -' + r.combo.st.ddp.toFixed(0) + '% · why, and the chance of it again</span>' : ''), BS.fold.fall ? bsFallHtml(r) : '', r.combo && r.combo.st && r.combo.st.ddp >= 50, null, true);
@@ -19638,7 +19647,6 @@
         h += bsFoldHtml('how', 'How it works', bsHowHtml(r), false);
       }
       host.innerHTML = h;
-      if (plOn()) plBestMove();
       if (done && !run && document.getElementById('sigBestCurvePlot')) curveBind('sigBestCurve');
     }
 
@@ -28651,6 +28659,45 @@
     }
     function plTcSet(k) { state.ui.plTc = k; plCxKeep('coins'); }
 
+    // One fall worked out (fallAnalyse), in three views: why it came, what changed after it, the chance of it again. A: gives it
+    // (only when a view is open); id: what the tables' ids start with. Losing stretch and Best settings (its best mix's fall).
+    function plFallViews(A, id) {
+      const dd = (a, b) => Math.round((btDate(b) - btDate(a)) / 864e5), day = fmtDayYr;
+      const none = (q, a) => ({ q, a: a.few ? ['', 'Too few trades', ': it needs ' + FALL_MIN + ' to look for a losing stretch, this view has ' + a.n + '.'] : ['', 'No fall at all', ': the balance never dropped from a peak.'], facts: [] });
+      const atR = a => { const fp = a.f * 100; return 'at ' + (fp % 1 ? fp.toFixed(1) : fp.toFixed(0)) + '% risk a trade'; }, avgF = v => v == null ? '—' : cxR(v, 2);
+      return {
+        why() {
+          const a = A(), q = 'Why did the worst fall happen?'; if (a.few || a.none) return none(q, a);
+          const i = a.inS, o = a.out, r = a.reasons, top = r[0], each = x => cxN(x.n, 'trade') + (x.win == null ? '' : ', ' + pct(x.win) + ' won') + (x.avgLoss == null ? '' : ', a loss ' + avgF(x.avgLoss));
+          const less = i.win != null && o.win != null && i.win < o.win - 5, big = i.avgLoss != null && o.avgLoss != null && i.avgLoss < o.avgLoss - 0.1;
+          return { q, a: top ? ['Most of it came from ', top.dim.toLowerCase().replace('btc', 'BTC') + ' ' + top.label, ': ' + cxR(top.tot, 2) + ' in ' + cxN(top.n, 'trade') + '.'] : ['', 'No single cause', ': the losses were spread across the trades, a plain bad stretch.'], cls: 'cx-sm',
+            main: r.length ? plTbl([['What lost'], ['Trades', 1], ['Won', 1], ['Lost', 1], ['A trade', 1], ['Outside the fall', 1]], r.map(x => [esc(x.dim) + ': <b>' + esc(x.label) + '</b>', x.n, pct(x.win), '<b>' + plRv(x.tot) + '</b>', plRv(x.sAvg), x.oAvg != null ? plRv(x.oAvg) + ' <span class="pl-cs">(' + x.oN + ')</span>' : '<span class="pl-cs">too few</span>']), { id: id + 'Why', cls: 'pl-stack t1 vt vt-9' }) : '<div class="pl-box pl-empty">No coin, side, type or BTC day did clearly worse inside the fall than outside it.</div>',
+            facts: [cxF('Inside the fall', avgF(i.avg) + ' a trade', each(i), cxTone(i.avg)), o.n ? cxF('The rest', avgF(o.avg) + ' a trade', each(o), cxTone(o.avg)) : cxF('The rest', 'None', 'every trade is inside the fall: widen the Period'), cxF('Losses in a row', cxN(a.maxRun, 'loss').replace('losss', 'losses'), 'the longest inside it'),
+              a.worstDay && a.worstDay.n >= 3 ? cxF('Losses came together', a.worstDay.n + ' on one day', day(a.worstDay.d) + ', ' + cxR(a.worstDay.tot, 2)) : null, a.coins && a.coins.share != null && a.coins.n >= 3 ? cxF('Three coins made', Math.round(a.coins.share) + '% of the losses', plMinus(a.coins.top3.join(', '))) : null].filter(Boolean),
+            how: 'The fall from ' + day(a.peakDate) + ' to ' + day(a.lowDate) + ', ' + atR(a) + ' (your Demo account). ' + (less ? 'Wins dropped from ' + pct(o.win) + ' to ' + pct(i.win) + ': the same stops, fewer winners. ' : '') + (big ? 'Losses were bigger: ' + avgF(i.avgLoss) + ' a loss against ' + avgF(o.avgLoss) + ' the rest of the time. ' : '') + 'A group is listed when it lost in the fall and did at least 0.25R a trade worse than outside it.' };
+        },
+        phase() {
+          const a = A(), q = 'What changed after the fall?'; if (a.few || a.none) return none(q, a);
+          const g = a.regime; if (!g) return { q, a: ['', 'Too few trades', ' in the fall or after it to compare the two.'], facts: [] };
+          const R = [], put = (dim, x, pb, pg) => { if (!R.some(y => y.dim === dim && y.label === x.label)) R.push({ dim, label: x.label, nb: x.nb, ng: x.ng, pb: pb == null ? x.nb / g.bad.n * 100 : pb, pg: pg == null ? x.ng / g.good.n * 100 : pg, ab: x.ab, ag: x.ag, flip: x.flip }); };
+          g.moves.forEach(x => put(x.dim, x)); g.mix.forEach(m => m.items.forEach(x => put(m.dim, x, x.pb, x.pg)));
+          const flips = g.moves.filter(x => x.flip).length, top = g.moves[0], share = (n, p) => n + ' <span class="pl-cs">' + p.toFixed(0) + '%</span>';
+          return { q, a: flips ? [flips + ' group' + (flips === 1 ? '' : 's') + ' ', 'flipped between losing and winning', ': what worked changed with the market, so the edge depends on conditions, not only the rules.'] : top ? [top.dim + ' ' + top.label + ' changed most: ', cxR(top.ab, 2) + ' a trade, then ' + cxR(top.ag, 2), '.'] : ['', 'No one thing changed', ' by 0.25R a trade or more: the turn looks like plain variance, not one cause.'],
+            main: plTbl([['Group'], ['Trades, bad', 1], ['Trades, good', 1], ['A trade, bad', 1], ['A trade, good', 1], ['Change', 1]], R.map(x => [esc(x.dim) + ': <b>' + esc(x.label) + '</b>' + (x.flip ? ' <span class="bk-tag">flipped</span>' : ''), share(x.nb, x.pb), share(x.ng, x.pg), x.ab == null ? '—' : plRv(x.ab), x.ag == null ? '—' : plRv(x.ag), x.ab == null || x.ag == null ? '—' : '<b>' + plRv(x.ag - x.ab) + '</b>']), { id: id + 'Phase', cls: 'pl-stack t1 vt vt-9', empty: 'Nothing to compare.' }),
+            facts: [cxF('Bad: the fall', cxR(g.bad.avg, 2) + ' a trade', cxN(g.bad.n, 'trade') + ', ' + pct(g.bad.win) + ' won', cxTone(g.bad.avg)), cxF('Good: after the low', cxR(g.good.avg, 2) + ' a trade', cxN(g.good.n, 'trade') + ', ' + pct(g.good.win) + ' won', cxTone(g.good.avg)), cxF('Groups that flipped', String(flips), 'from losing to winning, or back')],
+            how: 'Bad = every trade from the peak (' + day(a.peakDate) + ') to the low (' + day(a.lowDate) + '), good = every trade after it. % = its share of the trades in that period.' };
+        },
+        odds() {
+          const a = A(), q = 'Will it happen again?'; if (a.few || a.none) return none(q, a);
+          const o = a.odds, dp = a.dd, days = Math.round((Date.parse(a.lowDate) - Date.parse(a.peakDate)) / 864e5), p1 = v => v < 1 ? 'under 1%' : v > 99 ? 'over 99%' : Math.round(v) + '%', mid = o && (o.rows[1] || o.rows[0]);
+          return { q, a: o ? ['A fall this deep comes again ', p1(mid.p[2]) === 'under 1%' ? 'in under 1 of 100 runs' : 'in ' + Math.round(mid.p[2]) + ' of 100 runs', ' over the next ' + mid.label.replace(/^(next )?/, '') + '.'] : ['', 'The dates here cannot be read', '.'],
+            main: o ? plTbl([['In the next'], ['A fall of ' + o.th[0] + '% or more', 1], ['A fall of ' + o.th[1] + '% or more', 1], ['A fall of ' + o.th[2].toFixed(0) + '% (this one)', 1]], o.rows.map(r => [esc(r.label)].concat(r.p.map(v => '<span class="' + (v >= 50 ? 'pl-neg' : '') + '">' + p1(v) + '</span>'))), { id: id + 'Odds', cls: 'pl-stack t1 vt vt-9' }) : '',
+            facts: [cxF('Biggest fall', '−' + dp.toFixed(1) + '%', (dp >= 50 ? 'dangerous' : dp >= 30 ? 'heavy' : 'manageable') + ', ' + atR(a), 'neg'), cxF('When', cxN(days, 'day') + ', ' + cxN(a.inS.n, 'trade'), day(a.peakDate) + ' – ' + day(a.lowDate) + ', ' + cxR(a.inS.tot, 2)), cxF('Back at the old peak', a.recDate ? day(a.recDate) : 'Not yet', a.recDate ? cxN(dd(a.lowDate, a.recDate), 'day') + ' after the low' : ''),
+              cxF('Needed to get even', '+' + Math.round(dp / (100 - dp) * 100) + '%', 'after a ' + dp.toFixed(0) + '% fall'), cxF('Losing months', a.months.mneg + ' of ' + a.months.mn, 'in this history')],
+            how: FALL_RUNS + ' runs, each drawing whole days of this history at random (a bad day keeps its trades together), at your Demo account\'s risk. It assumes the next months look like these ' + cxInt(a.n) + ' trades (' + day(a.first) + ' – ' + day(a.last) + '); if the edge is weaker now the chance is higher.' };
+        }
+      };
+    }
     // ---- Losing stretch (v.367: five views; the older page's Biggest fall block, fallAnalyse, stands in the last three) ----
     function plFall(pairs) {
       const host = plHost('fall'); if (!host) return;
@@ -28661,8 +28708,6 @@
       const runsOf = () => { const out = []; let c = null; graded.forEach(x => { if (x.o.r < 0) { c = c || { n: 0, cost: 0, a0: x.pr.signal.date }; c.n++; c.cost += x.o.r; c.a1 = x.pr.signal.date; } else if (c) { out.push(c); c = null; } }); if (c) out.push(c); return out; };
       // The biggest fall at your Demo account's risk, in % of the balance: why it came, what changed after it, the odds of another.
       const A = () => { const m = sigViewMemo || {}, k = 'fall|' + fallRisk(), had = m.fall; if (had && had.k === k && had.g === graded.length) return had.a; const a = fallAnalyse(graded.map(x => { const g = x.pr.signal; return { d: g.date || '', r: x.o.r, g, ex: demoExitOf(x.o.label || g.outcome || ''), coin: coinOf(g) || String(g.symbol || '?').replace(/(USDT?|\.NS)$/, '') }; }), fallRisk()); if (sigViewMemo) m.fall = { k, g: graded.length, a }; return a; };
-      const none = (q, a) => ({ q, a: a.few ? ['', 'Too few trades', ': it needs ' + FALL_MIN + ' to look for a losing stretch, this view has ' + a.n + '.'] : ['', 'No fall at all', ': the balance never dropped from a peak.'], facts: [] });
-      const atR = a => { const fp = a.f * 100; return 'at ' + (fp % 1 ? fp.toFixed(1) : fp.toFixed(0)) + '% risk a trade'; }, avgF = v => v == null ? '—' : cxR(v, 2);
       vwShow(host, 'fall', [''], [['falls', 'The falls'], ['runs', 'Worst weeks and runs'], ['why', 'Why it fell'], ['phase', 'Good and bad periods'], ['odds', 'Will it happen again']].map(x => ({ k: x[0], l: x[1] })), {
         falls() {
           const st = plStat(graded), eq = plEq(graded), P = [], runs = runsOf(), longest = runs.reduce((b, r) => r.n > b.n ? r : b, { n: 0 }); let e = 0, peak = 0, pk = 0, cur = null;
@@ -28691,36 +28736,7 @@
             main: vwCards([['Worst weeks', '', plTbl([['Week'], ['Trades', 1], ['Won', 1], ['Net R', 1]], wk.slice(0, 8).map(w => [esc(plWeekTxt(w.k, w.xs)), w.st.n, pct(w.st.win), '<b>' + plRv(w.st.tot) + '</b>']), { cls: 'vt vt-9', empty: 'No losing week.' })],
               ['Losing runs', '<button type="button" class="pl-a" onclick="plCxGo(\'runs\')">Chart</button>', plTbl([['Length'], ['Times', 1], ['Trades', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, sum(runs.filter(r => N(r.n) === g.k).map(r => r.n)), '<b>' + plRv(g.st.tot) + '</b>']), { cls: 'vt vt-9', empty: 'No losses.' })]]) };
         },
-        why() {
-          const a = A(), q = 'Why did the worst fall happen?'; if (a.few || a.none) return none(q, a);
-          const i = a.inS, o = a.out, r = a.reasons, top = r[0], each = x => cxN(x.n, 'trade') + (x.win == null ? '' : ', ' + pct(x.win) + ' won') + (x.avgLoss == null ? '' : ', a loss ' + avgF(x.avgLoss));
-          const less = i.win != null && o.win != null && i.win < o.win - 5, big = i.avgLoss != null && o.avgLoss != null && i.avgLoss < o.avgLoss - 0.1;
-          return { q, a: top ? ['Most of it came from ', top.dim.toLowerCase().replace('btc', 'BTC') + ' ' + top.label, ': ' + cxR(top.tot, 2) + ' in ' + cxN(top.n, 'trade') + '.'] : ['', 'No single cause', ': the losses were spread across the trades, a plain bad stretch.'], cls: 'cx-sm',
-            main: r.length ? plTbl([['What lost'], ['Trades', 1], ['Won', 1], ['Lost', 1], ['A trade', 1], ['Outside the fall', 1]], r.map(x => [esc(x.dim) + ': <b>' + esc(x.label) + '</b>', x.n, pct(x.win), '<b>' + plRv(x.tot) + '</b>', plRv(x.sAvg), x.oAvg != null ? plRv(x.oAvg) + ' <span class="pl-cs">(' + x.oN + ')</span>' : '<span class="pl-cs">too few</span>']), { id: 'plFallWhy', cls: 'pl-stack t1 vt vt-9' }) : '<div class="pl-box pl-empty">No coin, side, type or BTC day did clearly worse inside the fall than outside it.</div>',
-            facts: [cxF('Inside the fall', avgF(i.avg) + ' a trade', each(i), cxTone(i.avg)), o.n ? cxF('The rest', avgF(o.avg) + ' a trade', each(o), cxTone(o.avg)) : cxF('The rest', 'None', 'every trade is inside the fall: widen the Period'), cxF('Losses in a row', cxN(a.maxRun, 'loss').replace('losss', 'losses'), 'the longest inside it'),
-              a.worstDay && a.worstDay.n >= 3 ? cxF('Losses came together', a.worstDay.n + ' on one day', day(a.worstDay.d) + ', ' + cxR(a.worstDay.tot, 2)) : null, a.coins && a.coins.share != null && a.coins.n >= 3 ? cxF('Three coins made', Math.round(a.coins.share) + '% of the losses', plMinus(a.coins.top3.join(', '))) : null].filter(Boolean),
-            how: 'The fall from ' + day(a.peakDate) + ' to ' + day(a.lowDate) + ', ' + atR(a) + ' (your Demo account). ' + (less ? 'Wins dropped from ' + pct(o.win) + ' to ' + pct(i.win) + ': the same stops, fewer winners. ' : '') + (big ? 'Losses were bigger: ' + avgF(i.avgLoss) + ' a loss against ' + avgF(o.avgLoss) + ' the rest of the time. ' : '') + 'A group is listed when it lost in the fall and did at least 0.25R a trade worse than outside it.' };
-        },
-        phase() {
-          const a = A(), q = 'What changed after the fall?'; if (a.few || a.none) return none(q, a);
-          const g = a.regime; if (!g) return { q, a: ['', 'Too few trades', ' in the fall or after it to compare the two.'], facts: [] };
-          const R = [], put = (dim, x, pb, pg) => { if (!R.some(y => y.dim === dim && y.label === x.label)) R.push({ dim, label: x.label, nb: x.nb, ng: x.ng, pb: pb == null ? x.nb / g.bad.n * 100 : pb, pg: pg == null ? x.ng / g.good.n * 100 : pg, ab: x.ab, ag: x.ag, flip: x.flip }); };
-          g.moves.forEach(x => put(x.dim, x)); g.mix.forEach(m => m.items.forEach(x => put(m.dim, x, x.pb, x.pg)));
-          const flips = g.moves.filter(x => x.flip).length, top = g.moves[0], share = (n, p) => n + ' <span class="pl-cs">' + p.toFixed(0) + '%</span>';
-          return { q, a: flips ? [flips + ' group' + (flips === 1 ? '' : 's') + ' ', 'flipped between losing and winning', ': what worked changed with the market, so the edge depends on conditions, not only the rules.'] : top ? [top.dim + ' ' + top.label + ' changed most: ', cxR(top.ab, 2) + ' a trade, then ' + cxR(top.ag, 2), '.'] : ['', 'No one thing changed', ' by 0.25R a trade or more: the turn looks like plain variance, not one cause.'],
-            main: plTbl([['Group'], ['Trades, bad', 1], ['Trades, good', 1], ['A trade, bad', 1], ['A trade, good', 1], ['Change', 1]], R.map(x => [esc(x.dim) + ': <b>' + esc(x.label) + '</b>' + (x.flip ? ' <span class="bk-tag">flipped</span>' : ''), share(x.nb, x.pb), share(x.ng, x.pg), x.ab == null ? '—' : plRv(x.ab), x.ag == null ? '—' : plRv(x.ag), x.ab == null || x.ag == null ? '—' : '<b>' + plRv(x.ag - x.ab) + '</b>']), { id: 'plFallPhase', cls: 'pl-stack t1 vt vt-9', empty: 'Nothing to compare.' }),
-            facts: [cxF('Bad: the fall', cxR(g.bad.avg, 2) + ' a trade', cxN(g.bad.n, 'trade') + ', ' + pct(g.bad.win) + ' won', cxTone(g.bad.avg)), cxF('Good: after the low', cxR(g.good.avg, 2) + ' a trade', cxN(g.good.n, 'trade') + ', ' + pct(g.good.win) + ' won', cxTone(g.good.avg)), cxF('Groups that flipped', String(flips), 'from losing to winning, or back')],
-            how: 'Bad = every trade from the peak (' + day(a.peakDate) + ') to the low (' + day(a.lowDate) + '), good = every trade after it. % = its share of the trades in that period.' };
-        },
-        odds() {
-          const a = A(), q = 'Will it happen again?'; if (a.few || a.none) return none(q, a);
-          const o = a.odds, dp = a.dd, days = Math.round((Date.parse(a.lowDate) - Date.parse(a.peakDate)) / 864e5), p1 = v => v < 1 ? 'under 1%' : v > 99 ? 'over 99%' : Math.round(v) + '%', mid = o && (o.rows[1] || o.rows[0]);
-          return { q, a: o ? ['A fall this deep comes again ', p1(mid.p[2]) === 'under 1%' ? 'in under 1 of 100 runs' : 'in ' + Math.round(mid.p[2]) + ' of 100 runs', ' over the next ' + mid.label.replace(/^(next )?/, '') + '.'] : ['', 'The dates here cannot be read', '.'],
-            main: o ? plTbl([['In the next'], ['A fall of ' + o.th[0] + '% or more', 1], ['A fall of ' + o.th[1] + '% or more', 1], ['A fall of ' + o.th[2].toFixed(0) + '% (this one)', 1]], o.rows.map(r => [esc(r.label)].concat(r.p.map(v => '<span class="' + (v >= 50 ? 'pl-neg' : '') + '">' + p1(v) + '</span>'))), { id: 'plFallOdds', cls: 'pl-stack t1 vt vt-9' }) : '',
-            facts: [cxF('Biggest fall', '−' + dp.toFixed(1) + '%', (dp >= 50 ? 'dangerous' : dp >= 30 ? 'heavy' : 'manageable') + ', ' + atR(a), 'neg'), cxF('When', cxN(days, 'day') + ', ' + cxN(a.inS.n, 'trade'), day(a.peakDate) + ' – ' + day(a.lowDate) + ', ' + cxR(a.inS.tot, 2)), cxF('Back at the old peak', a.recDate ? day(a.recDate) : 'Not yet', a.recDate ? cxN(dd(a.lowDate, a.recDate), 'day') + ' after the low' : ''),
-              cxF('Needed to get even', '+' + Math.round(dp / (100 - dp) * 100) + '%', 'after a ' + dp.toFixed(0) + '% fall'), cxF('Losing months', a.months.mneg + ' of ' + a.months.mn, 'in this history')],
-            how: FALL_RUNS + ' runs, each drawing whole days of this history at random (a bad day keeps its trades together), at your Demo account\'s risk. It assumes the next months look like these ' + cxInt(a.n) + ' trades (' + day(a.first) + ' – ' + day(a.last) + '); if the edge is weaker now the chance is higher.' };
-        }
+        ...plFallViews(A, 'plFall')
       });
     }
     VW_DRAW.fall = () => plFall(sigView.pairs);
@@ -28962,80 +28978,237 @@
     VW_DRAW.vsme = () => plVsMe(sigView.pairs);
 
     // ---- Dashboard (laptop): balance, month, today, win rate, avg trade, goal; equity + daily P&L ----
-    // ---- v.265 laptop: Estimator range + spread, Best settings summary (read the engines' own results) ----
-    function plBest(r) {
-      const cb = r.combo, st = cb && cb.st, cur = r.cur, v = bsVerdict(r), rk = r.rnd, oos = r.oos;
-      if (!st || !st.n) return '';
-      const diff = cb.diff || [], nT = n => n + ' trade' + (n === 1 ? '' : 's');
-      const head = diff.length ? diff.map(x => esc(x.label) + ' ' + esc(bsShort(x))).join(' · ') : 'Your settings are already the best mix';
-      const fair = oos.test && oos.test.n ? ' Fair test, never seen by the search: <b>' + plRv(oos.test.avg) + 'R</b> a trade on the newest 40% (' + nT(oos.test.n) + ').' : '';
-      const luck = rk && rk.k ? ' Luck check: ' + rk.testPos + ' of ' + rk.k + ' random mixes win on the newest 40%.' : '';
-      // Short on purpose (lakky 2026-12-11): the answer, 6 numbers, Use. The rest folds under More.
-      const vShort = { ok: 'Holds up on alerts it never saw.', weak: 'Holds up weakly: expect much less.', luck: 'Fails on alerts it never saw: treat as noise.', none: 'Too few trades to check.' }[v.k] || esc(v.text);
-      const chips = diff.length ? diff.map(x => '<span class="pl-bchip"><i>' + esc(x.label) + '</i> ' + esc(bsShort(x)) + '</span>').join('') : '<span class="pl-bchip">Same as your settings</span>';
-      const yours = (a, f) => cur && cur.n && a != null ? 'yours ' + f(a) : '';
-      let h = '<div class="pl-box pl-bcall ' + v.k + '" id="plBestCall"><div class="pl-bhead"><span class="pl-l">Best mix</span><span class="pl-badge">' + esc(v.badge) + '</span></div>'
-        + '<div class="pl-bchips">' + chips + '</div>'
-        + '<p class="pl-bscope" id="plBestScope">' + esc(bsScopeTxt(r)) + '</p>'
-        + plKpi([
-          { l: 'Total R', v: plRv(st.tot) + 'R', sub: yours(cur && cur.tot, x => plNum(x) + 'R') },
-          { l: 'Avg a trade', v: plRv(st.avg) + 'R', sub: yours(cur && cur.avg, x => plNum(x) + 'R') },
-          { l: 'Trades', v: st.n.toLocaleString(), sub: yours(cur && cur.n, x => x) },
-          { l: 'Won', v: pct(st.win), sub: yours(cur && cur.win, x => pct(x)) },
-          { l: 'Fair test', v: oos.test && oos.test.n ? plRv(oos.test.avg) + 'R' : '—', sub: oos.test && oos.test.n ? 'a trade, newest 40% (' + oos.test.n + ')' : 'no trades' },
-          { l: 'Luck check', v: rk && rk.k ? Math.round(rk.testPos / rk.k * 100) + '%' : '—', sub: rk && rk.k ? 'random mixes that win' : 'too few' }
-        ], 'pl-bkpi')
-        + '<p class="pl-vd ' + v.tone + '">' + vShort + '</p>' + bsRobLine(cb.rob) + bsWalkLine(r.wf)
-        + '<div class="pl-bbtn">' + (diff.length ? '<button type="button" class="pl-btn ink" onclick="bsUse(\'combo.cfg\')">Use these settings</button>' : '') + '<button type="button" class="pl-btn" onclick="bsPick1(0)">Report</button>'
-        + '<details class="pl-det pl-bdet"><summary>More</summary><div id="plBestMore" class="pl-bmore"><p>' + esc(v.text) + '</p>' + (luck ? '<p>' + luck.trim() + '</p>' : '') + '</div></details></div></div>';
-      // Every number, next to your settings.
-      const by = (a, b, f, lowGood) => a == null || b == null || !isFinite(a) || !isFinite(b) ? '—' : (() => { const d = a - b; return '<span class="' + plTone(lowGood ? -d : d) + '">' + f(d) + '</span>'; })();
-      const nums = [
-        ['Trades', st.n, cur && cur.n, x => x, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 0, 1],
-        ['Win rate', st.win, cur && cur.win, x => pct(x), x => plNum(x, 1) + ' pts'],
-        ['Avg R a trade', st.avg, cur && cur.avg, x => plRv(x), x => plNum(x)],
-        ['Total R', st.tot, cur && cur.tot, x => plRv(x), x => plNum(x)],
-        ['Profit factor', st.pf >= 1e9 ? null : st.pf, cur && (cur.pf >= 1e9 ? null : cur.pf), x => x == null ? '∞' : pfFmt(x), x => plNum(x)],
-        ['Max drawdown', st.dd, cur && cur.dd, x => '<span class="pl-neg">−' + x.toFixed(2) + 'R</span>', x => plNum(-x) + 'R', 1],
-        ['Longest losing run', st.ls, cur && cur.ls, x => x, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 1],
-        ['Worst fall at your Demo risk', st.ddp, cur && cur.ddp, x => x == null ? '—' : '−' + x.toFixed(0) + '%', x => plNum(-x, 0) + ' pts', 1],
-        ['Months lost', st.mneg, cur && cur.mneg, x => x == null ? '—' : x + ' of ' + st.mn, x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), 1]
-      ].map(([l, a, b, f, g, low, plain]) => [l, a == null ? '—' : f(a), cur && cur.n && b != null ? f(b) : '—', cur && cur.n ? (plain ? (a === b ? '—' : g(a - b)) : by(a, b, g, low)) : '—']);
-      h += plSec('Every number, next to your settings', '', plTbl([['Measure'], ['Best mix', 1], ['Yours now', 1], ['Better by', 1]], nums, { id: 'plBestNums' }) + '<details class="pl-det"><summary>Every number the tab shows</summary><div id="plBestFull"></div></details>');
-      // Fair test & luck check | What the search may change.
-      const ft = [['Older 60% (searched)', cb.tr && cb.tr.n, cb.tr && cb.tr.avg, oos.curTrain && oos.curTrain.n ? oos.curTrain.avg : null],
-        ['Newest 40% (unseen)', cb.te && cb.te.n, cb.te && cb.te.avg, oos.curTest && oos.curTest.n ? oos.curTest.avg : null],
-        ['Best on older 60% only, read on newest', oos.test && oos.test.n, oos.test && oos.test.avg, null]].map(([l, n, a, y]) => [l, n || 0, n ? plRv(a) : '—', y == null ? '—' : plRv(y)]);
-      if (rk && rk.k) ft.push(['Random mixes winning on newest 40%', rk.k, Math.round(rk.testPos / rk.k * 100) + '%', '—']);
-      const wf = r.wf && r.wf.used ? r.wf : null;
-      if (wf) ft.push(['Walk-forward: ' + wf.used + ' searches on the past, traded on what came next', wf.n, plRv(wf.avg), wf.cur.n ? plRv(wf.cur.avg) : '—']);
-      const fairBox = plSec('Fair test &amp; luck check', '<span class="' + v.tone + '">' + esc(v.badge) + '</span>', plTbl([['Part'], ['Trades', 1], ['Best mix', 1], ['Yours', 1]], ft, { id: 'plBestFair' }) + '<p class="pl-foot">R a trade. ' + esc(v.text) + '</p>' + (wf ? '<details class="pl-det"><summary>Walk-forward stretches</summary><div class="text-[11px]">' + bsWalkHtml(wf) + '</div></details>' : ''));
-      // What the search may change (lakky, 2026-12-20: "make a separate block ... hard to see data"): its own full-width
-      // table under the fair test, like Every number (rules first, then filters), changed rows marked.
-      const line = id => (cb.lines || []).find(x => x.id === id), inDiff = id => diff.some(x => x.id === id);
-      const chRows = (r.dims || []).map(d => { const l = line(d.id), on = l && inDiff(d.id); return { rule: !!d.rule, cls: on ? 'pl-diffr' : '', cells: [esc(d.label), esc(d.now), l ? (on ? '<b>' + esc(bsShort(l)) + '</b>' : '<span class="pl-mut">same</span>') : '<span class="pl-mut">—</span>', d.locked ? '<span class="pl-mut">Stays</span>' : 'May change'] }; })
-        .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => ({ rule: !!x.rule, cls: '', cells: [esc(x.label), esc(x.text), '<span class="pl-mut">same</span>', '<span class="pl-mut">Stays</span>'] })));
-      const nChg = chRows.filter(x => x.cls).length;
-      const chBox = plSec('What the search may change', nChg + ' of ' + chRows.length + ' settings changed by the best mix · Search options set what stays',
-        plTbl([['Setting'], ['Now'], ['Best mix'], ['Rule', 1]], chRows.filter(x => x.rule).concat(chRows.filter(x => !x.rule)), { id: 'plBestCh', cls: 'pl-ch' }));
-      h += fairBox + chBox;
-      // Top 5 different mixes.
-      const first = r.top && r.top[0];
-      const vs1 = t => t.lines.filter(x => { const y = first.lines.find(z => z.id === x.id); return !y || y.text !== x.text; });
-      const words = list => list.length ? list.map(x => '<span class="pl-mut">' + esc(x.label) + '</span> ' + esc(bsShort(x))).join(' · ') : 'same settings';
-      const top = (r.top || []).slice(0, 5).map((t, i) => { const s = t.st || {}; return { attr: 'data-pltop="' + i + '"', cls: i === (BS.pick || 0) ? 'on' : '', cells: [i + 1,
-        i ? '<span class="pl-mut">vs #1:</span> ' + words(vs1(t)) : (t.diff.length ? words(t.diff) : 'the settings you have'), s.n || 0, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', t.tr && t.tr.n ? plRv(t.tr.avg) : '—', t.te && t.te.n ? plRv(t.te.avg) : '—',
-        s.ddp != null ? '−' + s.ddp.toFixed(0) + '%' : '—', s.n ? '<b>' + plRv(s.tot) + '</b>' : '—',
-        '<span class="pl-acts"><button type="button" class="pl-btn" onclick="bsPick1(' + i + ')">Report</button>' + (t.diff.length ? '<button type="button" class="pl-btn' + (i ? '' : ' ink') + '" onclick="bsUseTop(' + i + ')">Use</button>' : '') + '</span>'] }; });
-      h += plSec('Top ' + top.length + ' different mixes', 'Avg / Older / Newest: R a trade · all ' + (r.top || []).length + ' with their close mixes below', plTbl([['#'], ['Settings'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Older', 1], ['Newest', 1], ['Fall', 1], ['Net R', 1], ['', 1]], top, { id: 'plBestTop', cls: 'pl-stack' }));
-      return '<div class="pl-only" id="plBest">' + h + '</div>';
+    // ---- Best settings (v.367): one view at a time in place of one long page of folds. Same search, same numbers: the best
+    // mix next to yours, what it changes, the fair test, each kind of BTC day, its worst fall, a report on any mix, the other
+    // mixes, and the search's own options. ----
+    const PL_BSG = ['', 'Check it', 'Other mixes', 'Search'];
+    // k, button, group, 1: it needs a result.
+    const PL_BS = [['best', 'Best mix', 0, 1], ['chg', 'What it changes', 0, 1], ['fair', 'Fair test', 1, 1], ['days', 'Bull, bear, sideways', 1, 1], ['fall', 'Biggest fall', 1, 1], ['rep', 'Report', 1, 1],
+      ['top', 'Top mixes', 2, 1], ['each', 'Each setting', 2, 1], ['all', 'Every way', 2], ['opts', 'Options', 3], ['may', 'What may change', 3], ['how', 'How it works', 3]].map(x => ({ k: x[0], l: x[1], g: x[2], r: !!x[3] }));
+    // The settings in three lists of about one length, the same on every view that lists them.
+    const PL_BSD = ['How each trade is played', 'Which alerts', 'Market and limits'], PL_BSM = ['btc', 'btcmv', 'nifty', 'niftymv', 'niftyvol', 'cap', 'one', 'ema', 'vol', 'adx', 'lp'];
+    const plBsG = d => d.rule ? 0 : PL_BSM.indexOf(d.id) === -1 ? 1 : 2;
+    // A view's own small buttons (BS.sub, for this visit): the picked one, its row, and a tap.
+    const plBsSub = (v, L) => { const k = String((BS.sub || {})[v]); return L.some(x => x[0] === k) ? k : L[0][0]; };
+    const plBsSeg = (v, L) => { const c = plBsSub(v, L); return '<div class="pl-seg sm">' + L.map(x => plChip(x[0] === c, x[1], "plBsSet('" + v + "','" + x[0] + "')", 'data-bsub="' + v + ':' + x[0] + '" aria-pressed="' + (x[0] === c) + '"')).join('') + '</div>'; };
+    function plBsSet(v, k) { (BS.sub = BS.sub || {})[v] = k; renderBestCard(); const b = document.querySelector('#sigBest [data-bsub="' + v + ':' + k + '"]'); if (b) b.focus({ preventScroll: true }); }
+    function plBsPg(v, p) { (BS.pg = BS.pg || {})[v] = p; renderBestCard(); }
+    function plBsOpen(k) { state.ui.vw = Object.assign({}, state.ui.vw, { best: k }); }
+    // The nine figures every table of results here has, in one order.
+    const PL_BSH = [['Trades', 1], ['Won', 1], ['Net R', 1], ['Avg R', 1], ['Avg R range', 1, 'title="95% range of the average R"'], ['Profit factor', 1], ['Max DD', 1], ['Loss run', 1, 'title="Longest run of losing trades"'], ['Net %', 1]];
+    function plBsNine(s) {
+      if (!s || !s.n) return ['0', '—', '—', '—', '—', '—', '—', '—', '—'];
+      const m = sigMeanRange(s);
+      return [s.n, pct(s.win), '<b>' + plRv(s.tot) + '</b>', plRv(s.avg), m ? plNum(m.lo) + ' to ' + plNum(m.hi) : '—', pfFmt(s.pf >= 1e9 ? Infinity : s.pf), s.dd ? '<span class="pl-neg">−' + s.dd.toFixed(2) + '</span>' : '0', s.ls, s.totPct == null ? '—' : plRv(s.totPct, Math.abs(s.totPct) < 999.95 ? 1 : 0).replace('</span>', '%</span>')];
     }
-    // The answer's own lines (kept settings, close mixes, your Period, every number) move into the summary.
-    function plBestMove() {
-      const to = document.getElementById('plBestMore'), full = document.getElementById('plBestFull');
-      if (!to) return;
-      ['sigBestPer', 'sigBestKept', 'sigBestClose', 'sigBestView', 'sigBestData'].forEach(id => { const el = document.getElementById(id); if (el) to.appendChild(el); });
-      const f = document.getElementById('sigBestFull'); if (f && full) full.appendChild(f);
+    // Every number of one mix next to another's, in two tables of the same length.
+    function plBsAll(a, b, la, lb) {
+      const A = bsNums(a), B = b && b.n ? bsNums(b) : null, R = A.map((x, i) => [x[0], '<b>' + x[1] + '</b>'].concat(B ? [B[i][1]] : [])), h = Math.ceil(R.length / 2);
+      const T = xs => plTbl([['Number'], [la, 1]].concat(B ? [[lb, 1]] : []), xs, { cls: 'vt vt-bn' });
+      return '<div id="sigBestFull" class="vw-g" style="--n:2">' + T(R.slice(0, h)) + T(R.slice(h)) + '</div>';
+    }
+    function plBsDraw(host) {
+      const r = BS.res, all = BS.all, run = BS.busy || !!(all && all.running), done = !!r && !r.err && !r.tooFew && !run, isR = k => PL_BS.find(x => x.k === k).r;
+      const L = PL_BS.map(x => ({ ...x, off: x.r && !done })), want = vwKey('best', L), key = !r && !run && isR(want) ? 'opts' : want;
+      const cb = done && r.combo || {}, st = cb.st && cb.st.n ? cb.st : null, cur = done && r.cur && r.cur.n ? r.cur : null, v = done ? bsVerdict(r) : null, diff = cb.diff || [], ctx = BS.ctx;
+      const btn = (id, label, fn, ink) => '<button type="button" id="' + id + '" class="pl-btn' + (ink ? ' ink' : '') + '" onclick="' + fn + '">' + label + '</button>';
+      const go = BS.busy ? btn('sigBestStop', 'Stop', 'bsCancel()') : btn('sigBestRun', r ? '↻ Search again' : '▶ Find best settings', 'bsRun()', !done);
+      const line = (t, x, id) => '<p class="cx-how"' + (id ? ' id="' + id + '"' : '') + '><b>' + t + '</b> ' + x + '</p>', words = (xs, on) => xs.map(x => { const t = '<span class="pl-mut">' + esc(x.label) + '</span> ' + esc(bsShort(x)); return on && on(x) ? '<b>' + t + '</b>' : t; }).join(' · ');
+      const say = { ok: 'It holds up on alerts it never saw.', weak: 'It holds up weakly: expect much less.', luck: 'It fails on alerts it never saw: treat it as noise.', none: 'Too few trades to check it.' };
+      // A search running: the step it is on, how far, and the counts, on every view.
+      const prog = () => {
+        const p = BS.prog; if (!p) return '';
+        const k = BS_STEPS.findIndex(x => x.test(p.step)), f = p.total ? Math.min(1, (p.done || 0) / p.total) : 0.5, pc = Math.max(0, Math.min(1, ((k < 0 ? 0 : k) + (k < 0 ? 0 : f)) / BS_STEPS.length));
+        return '<div id="sigBestProg" class="pl-box bs-prog"><p>' + (all && all.running ? '<b>Compare every way ' + ((all.done || 0) + 1) + ' of ' + all.total + ' (' + esc(all.now || '') + ')</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + BS_STEPS.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : '') + '</p><div><i style="width:' + (pc * 100).toFixed(1) + '%"></i></div>'
+          + '<p class="pl-mut">' + p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + Math.round((Date.now() - p.t0) / 1000) + 's' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') + '</p></div>';
+      };
+      const notes = !done ? [] : [r.sig !== bsSig() ? { id: 'sigBestStale', t: 'Your settings or the alerts changed since this search: the numbers are for the settings it started from. Search again for new ones.' } : null,
+        r.small ? { id: 'sigBestSmall', t: 'Small sample: ' + r.universe + ' alerts (' + r.per + '). A pick needs only ' + r.minN + '+ trades here (' + BS_MIN_N + '+ from ' + BS_FIRM + ' alerts), so a few lucky trades can decide it. Read it as a hint, not a rule.' } : null,
+        r.stopped ? 'Stopped before the end: the numbers are for what it had scored by then.' : null].concat(r.notes || []).filter(Boolean);
+      const Q = 'Which settings did best?';
+      const wait = () => ({ q: 'Searching for the best settings', act: go, a: ['', 'Still searching', '. The best mix shows here when every step is done. Stop shows the best found so far.'], main: prog() });
+      const bad = () => r.err ? { q: Q, act: go, a: ['', 'The search could not finish', ': ' + r.err] } : { q: Q, act: go, a: ['', 'Only ' + cxN(r.universe, 'alert') + ' in view', ' (' + [r.view, r.per].filter(Boolean).join(' · ') + '): too few to search (' + BS_FEW + ' needed), even over all dates. Pick a wider Channel, Market, Coins or Level.'] };
+      const res = f => () => run ? wait() : r.err || r.tooFew ? bad() : { act: go, note: notes, ...f() };
+      const none = q => ({ q, a: ['', 'No mix', ' had ' + r.minN + '+ trades with every price read.'] });
+      const F = {
+        best: res(() => {
+          if (!st) return none(Q);
+          const S = [['yours', 'Next to yours'], ['nums', 'Every number'], ['base', 'What it rests on']], s = plBsSub('best', S), te = r.oos.test, rk = r.rnd, rb = cb.rob, wf = r.wf, sf = r.safe || { f: BS_SAFE.f }, fp = sf.f * 100, risk = (fp % 1 ? fp.toFixed(1) : fp.toFixed(0)) + '% risk a trade', per = bsInPeriod(r);
+          const by = (a, b, f, low) => a == null || b == null || !isFinite(a) || !isFinite(b) ? '—' : '<span class="' + plTone(low ? b - a : a - b) + '">' + f(a - b) + '</span>', sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
+          const nums = () => [
+            ['Trades', st.n, cur && cur.n, x => x, sg, 0, 1], ['Win rate', st.win, cur && cur.win, x => pct(x), x => plNum(x, 1) + ' pts'], ['Avg R a trade', st.avg, cur && cur.avg, x => plRv(x), x => plNum(x)], ['Total R', st.tot, cur && cur.tot, x => plRv(x), x => plNum(x)],
+            ['Profit factor', st.pf >= 1e9 ? null : st.pf, cur && (cur.pf >= 1e9 ? null : cur.pf), x => pfFmt(x), x => plNum(x)], ['Max drawdown', st.dd, cur && cur.dd, x => '<span class="pl-neg">−' + x.toFixed(2) + 'R</span>', x => plNum(-x) + 'R', 1],
+            ['Longest losing run', st.ls, cur && cur.ls, x => x, sg, 1], ['Worst fall at your Demo risk', st.ddp, cur && cur.ddp, x => '−' + x.toFixed(0) + '%', x => plNum(-x, 0) + ' pts', 1], ['Months lost', st.mneg, cur && cur.mneg, (x, m) => x + ' of ' + m, sg, 1]
+          ].map(([l, a, b, f, g, low, plain]) => [l, a == null ? '—' : '<b>' + f(a, st.mn) + '</b>', b == null ? '—' : f(b, cur && cur.mn), !cur || a == null || b == null ? '—' : plain ? (a === b ? '—' : g(a - b)) : by(a, b, g, low)]);
+          // What the numbers rest on: every line the older page had under the answer.
+          const lim = sf.lim ? (st.ddp > sf.lim ? 'No mix with ' + r.minN + '+ trades stayed under your ' + sf.lim + '% limit: this is the best of the rest, so treat it as risky. Let more settings change, or lower the risk in the Demo account.' : 'Inside your ' + sf.lim + '% limit.') : '', mp = sf.mpos ? (st.mneg > 0 ? 'No mix was positive every month: this one lost ' + st.mneg + ' of ' + st.mn + '.' : 'Positive in every month (' + st.mn + ' of ' + st.mn + ').') : '';
+          const deep = st.ddp >= 50 ? 'A fall this deep takes a very long climb back: a ' + st.ddp.toFixed(0) + '% fall needs +' + Math.round(st.ddp / (100 - st.ddp) * 100) + '% to get even. See Biggest fall for why.' : '', pt = x => x && x.n ? rfmt(x.tot) + ' on ' + cxN(x.n, 'trade') : 'no trades';
+          const base = () => { const d = document.createElement('div'); d.innerHTML = bsDataHtml(r); const dt = d.textContent.replace(/^Data: /, '');
+            return [['plBestScope', 'Dates', esc(bsScopeTxt(r))], per ? ['plBestPer', 'In your ' + esc(per.label), per.reading ? 'reading prices…' : 'best mix ' + pt(per.best) + ' · your settings ' + pt(per.cur) + ' (the search itself reads all dates)'] : null, ['plBestSafe', 'Safety', esc(['Worst fall ' + st.ddp.toFixed(0) + '% from a peak, at ' + risk + ' (your Demo account).', 'Longest losing run ' + st.ls + '.', cb.te && cb.te.n && cb.te.ddp != null ? 'The newest 40% fell ' + cb.te.ddp.toFixed(0) + '%.' : '', lim, mp, deep].filter(Boolean).join(' '))],
+              ['plBestKept', 'Stays as you have it', r.kept && r.kept.length ? words(r.kept) : 'nothing, every setting could change'], ['plBestClose', 'Close mixes', esc([cb.closeMixes ? cxN(cb.closeMixes, 'close mix').replace('mixs', 'mixes') + ' within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it' + (cb.closeVary.length ? ' (' + cb.closeVary.join(', ') + ' change little here)' : '') + ': the result does not hang on one exact number.' : 'None within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it.', cb.same ? cxInt(cb.same) + ' other mix' + (cb.same === 1 ? ' gives' : 'es give') + ' the same trades (' + cb.vary.join(', ') + ' change' + (cb.vary.length === 1 ? 's' : '') + ' nothing here).' : ''].filter(Boolean).join(' '))],
+              ['plBestView', 'Alerts searched', esc(cxInt(r.universe) + ' ' + (SIG_KINDS.find(x => x.k === r.kind) || SIG_KINDS[0]).label.toLowerCase() + (r.view ? ' (' + r.view + ')' : '') + ' · ' + r.per)], ['plBestSearch', 'Search', esc((r.scored || r.evals || 0).toLocaleString() + ' mixes in ' + (r.secs || 0) + 's (' + bsModeOf(r.mode || 'quick').label + ') · best = ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + (r.refTgt && ctx && !ctx.start.sigTgt ? ' · rules tried at Exit ' + r.refTgt + ' (you are on Scanner exits)' : '') + (r.reread ? ' · ' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown' : ''))],
+              ['plBestData', 'Data', esc(dt)]].filter(Boolean).map(x => ({ attr: 'id="' + x[0] + '"', cells: ['<b>' + x[1] + '</b>', x[2]] })); };
+          return { q: Q, act: (diff.length ? btn('sigBestUse', 'Use these settings', "bsUse('combo.cfg')", 1) : '') + go, cls: s === 'yours' ? 'cx-sm' : '',
+            a: diff.length ? ['The best mix made ', cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade'), (cur ? ', your settings ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') : '') + '. ' + say[v.k]] : ['Your settings are ', 'already the best mix', ': ' + cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade') + '. ' + say[v.k]],
+            ctl: '<div class="pl-bchips" id="plBestDiff">' + (diff.length ? '<span class="pl-mut">Change ' + diff.length + ' setting' + (diff.length === 1 ? '' : 's') + '</span>' + diff.map(x => '<span class="pl-bchip"><i>' + esc(x.label) + '</i> ' + esc(bsShort(x)) + '</span>').join('') : '<span class="pl-bchip">Same as your settings now</span>') + '</div>' + plBsSeg('best', S),
+            main: s === 'nums' ? plBsAll(st, cur, 'Best mix', 'Yours now') : s === 'base' ? plTbl([['About'], ['']], base(), { id: 'plBestBase', cls: 'vt vt-base' }) : plTbl([['Measure'], ['Best mix', 1], ['Yours now', 1], ['Better by', 1]], nums(), { id: 'plBestNums', cls: 'vt vt-bm' }),
+            facts: s !== 'yours' ? null : [cxF('Verdict', v.badge, 'on alerts the search never saw', v.k === 'ok' ? 'pos' : v.k === 'luck' ? 'neg' : '', 'sigBestBadge'), cxF('Fair test', te && te.n ? cxR(te.avg, 2) + ' a trade' : 'No trades', te && te.n ? 'newest 40%, ' + cxN(te.n, 'trade') : 'on the newest 40%', te && te.n ? cxTone(te.avg) : ''),
+              cxF('Luck check', rk && rk.k ? Math.round(rk.testPos / rk.k * 100) + '% win' : 'Too few alerts', rk && rk.k ? 'of ' + rk.k + ' random mixes, newest 40%' : 'to try random mixes'),
+              rb && rb.n ? cxF('Nearby mixes', rb.pos + ' of ' + rb.n + ' win', 'one setting away' + (rb.avg != null ? ', median ' + cxR(rb.avg, 2) + ' a trade' : '') + (rb.pos / rb.n < 0.4 ? ': a narrow spot' : ''), '', 'sigBestRobust') : null,
+              wf ? cxF('Walk-forward test', wf.used ? cxR(wf.tot, 2) : 'Too few alerts', wf.used ? wf.up + ' of ' + wf.used + ' stretches up, yours ' + cxR(wf.cur.tot, 2) : 'before each cut to search', wf.used ? cxTone(wf.tot) : '', 'sigBestWalk') : null,
+              st.ddp != null ? cxF('Worst fall', '−' + st.ddp.toFixed(0) + '%', 'at ' + risk + (sf.lim ? (st.ddp > sf.lim ? ', over' : ', inside') + ' your ' + sf.lim + '% limit' : ''), st.ddp >= 30 ? 'neg' : '') : null],
+            how: s === 'base' ? '' : v.text + ' The best of many tries is partly luck: trust the fair test, not the top number. Use puts these settings on the tab, with Period on All.' };
+        }),
+        chg: res(() => {
+          const lineOf = id => (cb.lines || []).find(x => x.id === id), on = id => diff.some(x => x.id === id), mut = t => '<span class="pl-mut">' + t + '</span>';
+          const rows = (r.dims || []).map(d => ({ id: d.id, rule: d.rule, on: on(d.id), cells: [esc(d.label), esc(d.now), on(d.id) && lineOf(d.id) ? '<b>' + esc(bsShort(lineOf(d.id))) + '</b>' : mut(d.locked ? 'stays' : 'same')] }))
+            .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => ({ id: x.id, rule: x.rule, cells: [esc(x.label), esc(x.text), mut('stays')] })));
+          return { q: 'What does the best mix change?', a: diff.length ? ['It changes ', diff.length + ' of ' + cxN(rows.length, 'setting'), ': ' + diff.map(x => x.label + ' to ' + bsShort(x)).join(', ') + '.'] : ['It changes ', 'nothing', ': your settings are already the best mix.'], act: (diff.length ? btn('sigBestUse', 'Use these settings', "bsUse('combo.cfg')", 1) : '') + go,
+            main: '<div id="plBestCh">' + vwCards(PL_BSD.map((t, i) => [t, '', plTbl([['Setting'], ['Now'], ['Best mix']], rows.filter(x => plBsG(x) === i).map(x => ({ cls: x.on ? 'pl-diffr' : '', cells: x.cells })), { cls: 'vt vt-ch' })])) + '</div>',
+            how: 'Same = the search could change it and kept what you have. Stays = you told it not to touch it (Search, What may change).' };
+        }),
+        fair: res(() => {
+          const oos = r.oos, wf = r.wf, rk = r.rnd, S = [['fair', 'Fair test'], ['nums', 'Every number']].concat(wf && wf.folds && wf.folds.length ? [['wf', 'Walk-forward']] : []), s = plBsSub('fair', S), te = oos.test && oos.test.n ? oos.test : null, half = '<span class="pl-mut">newest 40%</span>', old = '<span class="pl-mut">older 60%</span>';
+          const mine = ctx ? bsDescribe(ctx.start, ctx.dims, ctx) : [], vs = xs => (xs || []).filter(x => { const y = mine.find(z => z.id === x.id); return !y || y.text !== x.text; });
+          const facts = [cxF('Verdict', v.badge, 'on alerts the search never saw', v.k === 'ok' ? 'pos' : v.k === 'luck' ? 'neg' : ''), cxF('Newest 40%', te ? cxR(te.avg, 2) + ' a trade' : 'No trades', te ? cxN(te.n, 'trade') + ', ' + (oos.train && oos.train.n ? cxR(oos.train.avg, 2) + ' on the older 60%' : '') : '', te ? cxTone(te.avg) : ''),
+            cxF('Luck check', rk && rk.k ? rk.testPos + ' of ' + rk.k + ' win' : 'Too few alerts', rk && rk.k ? 'random mixes on the newest 40%, median ' + cxR(rk.testMed, 2) : 'for random mixes with ' + (r.luckMin || 15) + '+ trades in both parts', '', 'sigBestLuck'),
+            rk && rk.k ? cxF('What picking the best costs', cxR(rk.topTrain, 2) + ' → ' + cxR(rk.topTest, 2), 'the 10 best random mixes, older then newest') : null, wf ? cxF('Walk-forward test', wf.used ? cxR(wf.tot, 2) : 'Too few alerts', wf.used ? wf.up + ' of ' + wf.used + ' stretches up on ' + cxN(wf.n, 'trade') : 'before each cut to search', wf.used ? cxTone(wf.tot) : '') : null];
+          const W = () => plTbl([['Searched up to'], ['Then traded'], ['Its pick, next to yours'], ['Trades', 1], ['Net R', 1], ['Avg R', 1], ['Yours', 1], ['Net R', 1], ['Avg R', 1]],
+            wf.folds.map(f => ['<b>' + fmtDayYr(f.cut) + '</b> ' + old.replace('older 60%', f.nTrain + ' alerts'), f.from ? fmtDayYr(f.from) + ' – ' + fmtDayYr(f.to) : '—', f.lines ? (vs(f.lines).length ? words(vs(f.lines)) : 'the settings you have') : f.few ? 'too few alerts to search' : 'no mix had enough trades'].concat(f.n != null ? [f.n, f.n ? '<b>' + plRv(f.tot) + '</b>' : '—', f.n ? plRv(f.avg) : '—', f.cur.n, f.cur.n ? plRv(f.cur.tot) : '—', f.cur.n ? plRv(f.cur.avg) : '—'] : ['—', '—', '—', '—', '—', '—']))
+              .concat(wf.used ? [{ cls: 'pl-sumr', cells: ['<b>All stretches</b>', '', '', wf.n, '<b>' + plRv(wf.tot) + '</b>', wf.n ? plRv(wf.avg) : '—', wf.cur.n, plRv(wf.cur.tot), wf.cur.n ? plRv(wf.cur.avg) : '—'] }] : []), { id: 'sigBestWalkT', cls: 'vt vt-wf' });
+          if (s === 'wf') return { q: 'Would searching again and again have paid?', ctl: plBsSeg('fair', S), a: wf.used ? ['Its picks made ', cxR(wf.tot, 2) + ' on ' + cxN(wf.n, 'trade'), ', ' + wf.up + ' of ' + wf.used + ' stretches up. Your settings made ' + cxR(wf.cur.tot, 2) + ' on ' + cxN(wf.cur.n, 'trade') + ' in the same time.'] : ['', 'Too few alerts', ' before each cut to search.'], main: W(),
+            how: 'Each row: the search read only the alerts up to that day, then its pick traded the stretch after it. It shows what following the search would have made.' };
+          return { q: 'Does it hold up on alerts it never saw?', ctl: plBsSeg('fair', S), a: te ? ['Found on the older alerts, it made ', cxR(te.avg, 2) + ' a trade on the newest', '. ' + v.text] : ['', v.text, ''],
+            main: s === 'nums' ? (te ? plBsAll(te, oos.curTest, 'Newest 40%', 'Yours, newest 40%') : '<div class="pl-box pl-empty">No trades on the newest 40%.</div>') : plTbl([['Settings'], ['Alerts']].concat(PL_BSH), [['<b>Best on the older 60%</b>', old, oos.train], ['', half, oos.test], ['<b>Your settings now</b>', old, oos.curTrain], ['', half, oos.curTest], ['<b>Best mix on all dates</b>', old, cb.tr], ['', half, cb.te]].map((x, i) => ({ cls: i % 2 ? 'nb' : '', cells: [x[0], x[1]].concat(plBsNine(x[2])) })), { id: 'plBestFair', cls: 'vt vt-9n vt-f' }),
+            facts: s === 'nums' ? null : facts, cls: 'cx-sm', how: 'The same search, run on the older 60% only (up to ' + fmtDayYr(r.split.cut) + '), then read on the newest 40% it never saw. This is the number to trust. Best mix on all dates has seen both parts.',
+            more: line('Its settings:', vs(oos.lines).length ? words(vs(oos.lines)) + ', the rest as you have them.' : 'the ones you have.') + (rk && rk.k ? line('Luck check:', rk.k + ' random settings from the same lists. On the older 60% ' + rk.trainPos + ' of ' + rk.k + ' win (median ' + cxR(rk.trainMed, 2) + ' a trade), on the newest 40% ' + rk.testPos + ' of ' + rk.k + ' (median ' + cxR(rk.testMed, 2) + ').') : '') };
+        }),
+        days: res(() => {
+          const ph = r.phases || { rows: [] }, q = 'Does each kind of BTC day need its own settings?', w = ph.sw;
+          if (ph.why === 'nse') return { q, a: ['', 'Crypto alerts only', ': bull, bear and sideways days come from BTC\'s trend, and none are in this view.'] };
+          if (ph.why === 'nobtc') return { q, a: ['BTC\'s daily candles are ', 'not loaded yet', ', so the kind of day is not known. Open Market once online, then search again.'] };
+          if (!ph.rows.length) return { q, a: ['', 'Not worked out', ' in this search.'] };
+          const row = (l, x) => [l, x && x.n ? x.n : 0, x && x.n ? pct(x.win) : '—', x && x.n ? '<b>' + plRv(x.tot) + '</b>' : '—', x && x.n ? plRv(x.avg) : '—'], kd = w ? w.kinds.map(k => MKT_LABEL[k].toLowerCase()).join(' and ') : '';
+          return { q, a: !w ? ['', 'Too few trades', ' to compare.'] : w.better == null ? ['', 'Too few trades to tell', ': one for each kind made ' + cxR(w.tot, 2) + ' on ' + cxN(w.n, 'trade') + ', one for all days ' + cxR(w.one.tot, 2) + ' on ' + w.one.n + '.'] : [w.better ? 'Maybe: ' : 'No: ', w.better ? 'switching did better here' : 'keep one setting for every day', '. On the newest ' + kd + ' days a setting for each made ' + cxR(w.tot, 2) + ' on ' + cxN(w.n, 'trade') + ', one for all days ' + cxR(w.one.tot, 2) + ' on ' + w.one.n + '.'],
+            main: '<div id="sigBestPhases">' + vwCards(ph.rows.map(x => { const nm = MKT_LABEL[x.k].toLowerCase(), mf = x.pick && x.pick.cfg.mktFilter, rel = mf === 'wtr' || mf === 'atr' ? ((mf === 'wtr') === (x.k === 'bull') ? 'buys' : 'sells') : '';
+              return [BS_PHASE_ICON[x.k] + ' ' + MKT_LABEL[x.k] + ' days', '<span class="pl-mut">' + cxN(x.alerts, 'alert') + '</span>', '<div class="pl-box bs-day" data-bsphase="' + x.k + '">' + plTbl([['Settings'], ['Trades', 1], ['Won', 1], ['Net R', 1], ['Avg R', 1]], [row('Best mix', x.best), row('Yours now', x.cur), row('<b>Best for ' + nm + ' days</b>', x.pick && x.pick.st)], { cls: 'vt vt-dy' })
+                + (x.few ? '<p>' + (x.alerts ? 'Too few alerts on these days to search on their own (' + BS_FEW + ' needed).' : 'No alert in view came on a ' + nm + ' day.') + '</p>' : x.none ? '<p>Every setting stays, so there is nothing to search for these days.</p>'
+                  : '<p><b class="' + (x.v.k === 'ok' ? 'pl-pos' : x.v.k === 'luck' ? 'pl-neg' : '') + '">' + esc(x.v.badge) + '</b> ' + (x.fair.test && x.fair.test.n && x.v.k !== 'none' ? 'Found on the older 60% only, ' + plRv(x.fair.test.avg) + 'R a trade on the newest 40% (' + cxN(x.fair.test.n, 'trade') + ').' : esc(x.v.text)) + '</p>'
+                    + (x.pick ? '<p>' + (x.pick.diff.length ? words(x.pick.diff) : 'The settings you have.') + (rel ? ' <span class="pl-mut">(on ' + nm + ' days: ' + rel + ' only)</span>' : '') + '</p>' + (x.pick.diff.length ? '<p class="u"><button type="button" class="pl-btn" data-bsphaseuse="' + x.k + '" onclick="bsUsePhase(\'' + x.k + '\')">Use for ' + nm + ' days</button></p>' : '') : '<p>No mix had ' + x.minN + '+ trades.</p>')) + '</div>']; })) + '</div>',
+            how: 'The kind of BTC day an alert came on: its trend going into the day (20-day EMA, no hindsight), the same as the BTC day filter. Crypto alerts only. Check each kind\'s own fair test before you use it.' };
+        }),
+        fall: res(() => {
+          if (!st || !ctx) return none('How bad was its worst fall?');
+          if (!r.fallA) { BS_SAFE.f = r.safe ? r.safe.f : BS_SAFE.f; r.fallA = fallAnalyse(fallRows(bsTrades(cb.cfg, ctx)), BS_SAFE.f); }
+          const S = [['why', 'Why it fell'], ['phase', 'Good and bad periods'], ['odds', 'Will it happen again']], s = plBsSub('fall', S);
+          return { ...plFallViews(() => r.fallA, 'plBsFall')[s](), ctl: plBsSeg('fall', S) };
+        }),
+        rep: res(() => {
+          const i = Math.min(BS.pick || 0, r.top.length - 1), t = r.top[i], nm = i ? 'mix #' + (i + 1) : 'the best mix', q = 'How did ' + nm + ' do?';
+          if (!t || !ctx) return none(q);
+          const k = JSON.stringify(t.cfg); let rep = BS.rep[k];
+          if (!rep) { try { rep = BS.rep[k] = { rows: bsTrades(t.cfg, ctx), now: bsTrades(ctx.start, ctx) }; } catch (e) { return { q, a: ['', 'Could not draw the report', ': ' + (e.message || e)] }; } }
+          const R = rep.rows, N = rep.now, s1 = t.st, near = !i && r.near && r.near.length;
+          const S = [['curve', 'Curve'], ['mon', 'Month by month'], ['run', 'Months up and down'], ['where', 'Where it wins'], ['coin', 'Coins'], ['nums', 'Every number']].concat(near ? [['near', 'How steady']] : []), s = plBsSub('rep', S);
+          const go2 = (d, l) => '<button type="button" class="pl-a"' + (r.top[i + d] ? ' onclick="bsPick1(' + (i + d) + ')"' : ' disabled') + '>' + l + '</button>', ctl = plBsSeg('rep', S), nav = r.top.length > 1 ? '<span>Mix ' + (i + 1) + ' of ' + r.top.length + '</span>' + go2(-1, '‹ Prev') + go2(1, 'Next ›') : '';
+          const base = { ctl, act: nav + (t.diff.length ? btn('sigBestUse', 'Use these settings', 'bsUseTop(' + i + ')', 1) : '') + go, more: line('Settings:', t.diff.length ? words(t.diff, () => 1) + ', the rest as you have them.' : 'the ones you have.') }, A = ['It made ', cxR(s1.tot, 2) + ' on ' + cxN(s1.n, 'trade'), cur ? ', your settings ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') + '.' : '.'];
+          const grp = (rows, of, lab) => bsGroups(rows, of).map(g => Object.assign(g, { l: lab ? lab(g.k) : g.k })), gRow = (g, pre) => [(pre ? '<span class="pl-mut">' + pre + '</span> ' : '') + '<b>' + esc(g.l) + '</b>', g.n, pct(g.w / g.n * 100), '<b>' + plRv(g.tot) + '</b>', plRv(g.tot / g.n)], byTot = l => l.sort((a, b) => b.tot - a.tot), H = l => [[l], ['Trades', 1], ['Won', 1], ['Net R', 1], ['Avg R', 1]];
+          if (s === 'nums') return { ...base, q, a: A, main: plBsAll(s1, cur, i ? 'Mix #' + (i + 1) : 'Best mix', 'Yours now') };
+          if (s === 'curve') {
+            if (R.length < 2) return { ...base, q, a: ['', 'Too few trades', ' for a curve.'] };
+            let eq = 0, pk = 0; const EQ = [0].concat(R.map(x => (eq += x.r))), DD = EQ.map(v => { pk = Math.max(pk, v); return v - pk; }), ax = (v, step) => { const d = step >= 1 ? 0 : step >= 0.1 ? 1 : 2, a = Math.abs(v).toFixed(d); return +a === 0 ? '0R' : (v > 0 ? '+' : '−') + a + 'R'; };
+            return { ...base, q, a: A, main: curveHtml({ id: 'sigBestCurve', title: 'R curve, trade by trade', what: 'a trade', side: '', vals: EQ, fmt: ax, startLab: () => 'start 0R', dd: DD, ddFmt: v => v ? '−' + Math.abs(v).toFixed(1) + 'R' : '0R', ddLab: 'Drawdown from the last high' + (s1.dd ? ' · max −' + s1.dd.toFixed(2) + 'R' : ': none'), date: j => fmtDayYr(R[j - 1].d),
+                tip: j => !j ? '<b>Start</b><div>0R</div>' : curveTipHead(j, R[j - 1].g) + '<div><span class="' + bsTone(R[j - 1].r) + ' font-semibold">' + rfmt(R[j - 1].r) + '</span> <span class="text-slate-400">' + esc(R[j - 1].ex) + '</span></div><div class="text-slate-300">Total ' + rfmt(EQ[j]) + (DD[j] < 0 ? ' <span class="text-rose-400">' + rfmt(DD[j]) + ' from the high</span>' : '') + '</div>' }), cls: 'cx-sm',
+              facts: [cxF('Net R', cxR(s1.tot, 2), cxN(s1.n, 'trade') + ', ' + pct(s1.win) + ' won', cxTone(s1.tot)), cxF('Your settings now', cur ? cxR(cur.tot, 2) : 'No trades', cur ? cxN(cur.n, 'trade') + ', ' + pct(cur.win) + ' won' : '', cur ? cxTone(cur.tot) : ''), t.tr && t.tr.n ? cxF('Older 60%', cxR(t.tr.tot, 2), cxN(t.tr.n, 'trade') + ', ' + cxR(t.tr.avg, 2) + ' each', cxTone(t.tr.tot)) : null, t.te && t.te.n ? cxF('Newest 40%', cxR(t.te.tot, 2), cxN(t.te.n, 'trade') + ', ' + cxR(t.te.avg, 2) + ' each', cxTone(t.te.tot)) : null, cxF('Max drawdown', s1.dd ? '−' + s1.dd.toFixed(2) + 'R' : '0R', 'from a high', s1.dd ? 'neg' : ''), s1.ddp != null ? cxF('Months lost', s1.mneg + ' of ' + s1.mn, 'worst fall −' + s1.ddp.toFixed(0) + '% at your Demo risk') : null],
+              how: 'Every trade it makes, the exact way the tab plays it. Both parts are in what it was picked on: Fair test is the honest check.' };
+          }
+          const ms = bsGroups(R, x => x.d.slice(0, 7)), nM = {}; bsGroups(N, x => x.d.slice(0, 7)).forEach(g => { nM[g.k] = g; }); const mk = [...new Set(ms.map(g => g.k).concat(Object.keys(nM)))].sort();
+          if (s === 'mon') {
+            let cum = 0; const rows = mk.map(m => { const g = ms.find(x => x.k === m) || { n: 0, w: 0, tot: 0 }, o = nM[m] || { n: 0, tot: 0 }; cum += g.tot; return { g, o, m, cells: [fmtMonthYr(m), g.n, g.n ? pct(g.w / g.n * 100) : '—', g.n ? '<b>' + plRv(g.tot) + '</b>' : '—', plRv(cum), o.n || '—', o.n ? plRv(o.tot) : '—', plRv(g.tot - o.tot)] }; });
+            const P = vwPage(rows, 10, (BS.pg || {}).mon == null ? 1e6 : BS.pg.mon, "plBsPg('mon',$)"), hit = rows.filter(x => x.g.tot > x.o.tot + 1e-9).length, w = rows.filter(x => x.g.n), best = w.reduce((b, x) => !b || x.g.tot > b.g.tot ? x : b, null), worst = w.reduce((b, x) => !b || x.g.tot < b.g.tot ? x : b, null);
+            return { ...base, q: 'How did ' + nm + ' do each month?', a: ['It beat your settings in ', hit + ' of ' + cxN(mk.length, 'month'), '.' + (best ? ' Best ' + fmtMonthYr(best.m) + ' ' + cxR(best.g.tot, 2) + ', worst ' + fmtMonthYr(worst.m) + ' ' + cxR(worst.g.tot, 2) + '.' : '')], ctl: ctl + P.html,
+              main: plTbl([['Month'], ['Trades', 1], ['Won', 1], ['Net R', 1], ['Running total', 1], ['Yours: trades', 1], ['Yours: net R', 1], ['Better by', 1]], P.rows.map(x => x.cells), { id: 'sigBestMonths', cls: 'vt vt-g5 vt-mo' }) };
+          }
+          if (s === 'run') {
+            const mr = monthRunOf(R), by = {}, yr = {}; if (mr) mr.months.forEach(x => { const y = x.k.slice(0, 4); by[x.k] = x; yr[y] = (yr[y] || 0) + x.tot; });
+            return { ...base, q: 'How many months did ' + nm + ' win?', a: mr ? ['', mr.up + ' of ' + cxN(mr.months.length, 'month') + ' made money', ', ' + mr.down + ' lost.'] : ['', 'No trades', ''],
+              main: mr ? plTbl([['Year']].concat(CX_MON.map(m => [m, 1]), [['Year', 1]]), Object.keys(yr).sort().map(y => ['<b>' + y + '</b>'].concat(CX_MON.map((m, k) => { const x = by[y + '-' + String(k + 1).padStart(2, '0')]; return !x ? '' : !x.n ? '—' : '<span title="' + cxN(x.n, 'trade') + '">' + plRv(x.tot, 1) + '</span>'; }), ['<b>' + plRv(yr[y], 1) + '</b>'])), { id: 'sigBestMonthRun', cls: 'vt vt-my' }) : '',
+              facts: mr ? monthRunCells(mr).map(x => cxF(x.l, x.v, x.sub, x.t === 'up' ? 'pos' : x.t === 'dn' ? 'neg' : '')) : [], how: MONTH_RUN_NOTE.replace(/ · /g, '. ').replace('this month', 'This month') + '.' };
+          }
+          if (s === 'near') {
+            let n = 0, win = 0, lost = 0; const cell = (o, b) => esc(o.label) + ' ' + (b ? '<b>' : '') + plRv(o.st.tot) + (b ? '</b>' : '');
+            const rows = r.near.map(d => { const me = d.opts.find(o => o.now), ot = d.opts.filter(o => !o.now && o.st && o.st.n); if (!me || !ot.length) return null; const hi = ot.reduce((b, o) => !b || o.st.tot > b.st.tot ? o : b, null), lo = ot.reduce((b, o) => !b || o.st.tot < b.st.tot ? o : b, null), w = ot.filter(o => o.st.tot > 0).length; n += ot.length; win += w; lost += sum(ot.map(o => me.st.tot - o.st.tot)); return ['<b>' + esc(d.label) + '</b>', cell(me, 1), cell(hi), cell(lo), w + ' of ' + ot.length]; }).filter(Boolean), P = vwPage(rows, 10, (BS.pg || {}).near, "plBsPg('near',$)");
+            return { ...base, q: 'Does it fall apart one step away?', a: n ? ['', win + ' of ' + n + ' one-step changes still make money', '; on average one costs ' + cxAbs(lost / n, 2) + '.'] : ['', 'Nothing to compare', ''], ctl: ctl + P.html, main: plTbl([['Setting'], ['Best mix uses'], ['Next best option'], ['Worst option'], ['Others still winning', 1]], P.rows, { id: 'sigBestNear', cls: 'vt vt-nr' }), how: 'One setting moved, the others kept. Total R of each. A best that falls apart one step away is more luck than rule.' };
+          }
+          if (s === 'coin') { const G = byTot(grp(R, x => x.coin)), P = vwPage(G, 22, (BS.pg || {}).coin, "plBsPg('coin',$)"), h = P.rows.length > 10 ? Math.ceil(P.rows.length / 2) : 10, up = G.filter(g => g.tot > 0).length; return { ...base, q: 'Which coins made it?', a: G.length ? [G[0].l + ' made the most, ', cxR(G[0].tot, 2) + ' on ' + cxN(G[0].n, 'trade'), '. ' + up + ' of ' + cxN(G.length, 'coin') + ' made money.'] : ['', 'No trades', ''], ctl: ctl + P.html, main: '<div id="sigBestByCoin" class="vw-g" style="--n:' + (P.rows.length > 10 ? 2 : 1) + '">' + [P.rows.slice(0, h), P.rows.slice(h)].filter(x => x.length).map(x => plTbl(H('Coin or stock'), x.map(g => gRow(g)), { cls: 'vt vt-g5' })).join('') + '</div>' }; }
+          const ph = BS_PHASES.concat(['']).map(p => { const xs = R.filter(x => (bsPhaseOf(x.g) || '') === p); return xs.length ? Object.assign(bsGroups(xs, () => p)[0], { l: p ? MKT_LABEL[p] : xs.some(x => isNseSig(x.g)) ? 'Indian (no BTC day)' : 'not known' }) : null; }).filter(Boolean), sd = byTot(grp(R, x => x.side)), ch = byTot(grp(R, x => x.ch, chanLabel)), ex = byTot(grp(R, x => x.ex)), top1 = sd.concat(ph).filter(g => g.n >= 10).sort((a, b) => b.tot / b.n - a.tot / a.n)[0];
+          return { ...base, q: 'Where does ' + nm + ' make its R?', a: top1 ? [{ Buy: 'Buys', Sell: 'Sells' }[top1.l] || top1.l + ' days', ' did best: ' + cxR(top1.tot / top1.n, 2) + ' a trade', ' over ' + cxN(top1.n, 'trade') + '.'] : A,
+            main: vwCards([['Side, BTC day, channel', '', plTbl(H('Group'), sd.map(g => gRow(g, 'Side')).concat(ph.map(g => gRow(g, 'BTC day')), ch.map(g => gRow(g, 'Channel'))), { id: 'sigBestBySide', cls: 'vt vt-g5' })], ['How the trades ended', '', plTbl(H('Exit'), ex.map(g => gRow(g)), { id: 'sigBestByExit', cls: 'vt vt-g5' })]]) };
+        }),
+        top: res(() => {
+          const T = r.top || [], one = T[0]; if (!one) return none('Which other mixes came close?');
+          const vs1 = t => t.lines.filter(x => { const y = one.lines.find(z => z.id === x.id); return !y || y.text !== x.text; }), cr = r.closeR || BS_CLOSE_R, h = x => x && x.n ? plRv(x.avg) : '—', cl = T.filter(t => t.te && t.te.n && t.te.avg > 0).length;
+          const P = vwPage(T.map((t, i) => { const s = t.st || {}, d = i ? vs1(t) : t.diff, fk = 'close' + i, o = !!BS.fold[fk];
+            return { cls: i === (BS.pick || 0) ? 'on' : '', attr: 'data-bstop="' + i + '"', cells: [i + 1, (i ? '<span class="pl-mut">vs #1:</span> ' + (d.length ? words(d) : 'same settings') : d.length ? words(d) : 'the settings you have') + (t.same ? ' <span class="pl-mut" title="' + esc(t.vary.join(', ')) + ' changed nothing for these alerts">(+' + t.same + ' same trades)</span>' : '')
+                + (t.closeN ? '<details class="bs-cl" data-fold="' + fk + '" data-o="' + (o ? 1 : 0) + '" data-bsclose="' + i + '"' + (o ? ' open' : '') + ' ontoggle="bsFoldToggle(this)"><summary>≈ ' + cxN(t.closeMixes, 'close mix').replace('mixs', 'mixes') + ', ' + cxR(t.closeLo, 2) + (Math.abs(t.closeHi - t.closeLo) < 0.005 ? '' : ' to ' + cxR(t.closeHi, 2)) + '</summary><p>Each within ' + cr + 'R a trade of #' + (i + 1) + (t.closeVary.length ? ' (' + esc(t.closeVary.join(', ')) + ' change little here)' : '') + '. Net R, trades, what differs:</p>'
+                  + t.close.map((c, j) => '<div data-bsclosei="' + i + ':' + j + '"><b>' + plRv(c.st.tot) + '</b><span>' + c.st.n + '</span><span>' + (c.diff.length ? words(c.diff) : 'same settings') + (c.same ? ' (+' + c.same + ' same)' : '') + '</span><button type="button" class="pl-a" data-bscloseuse="' + i + ':' + j + '" onclick="bsUseClose(' + i + ',' + j + ')">Use</button></div>').join('') + (t.closeN > t.close.length ? '<p>+' + (t.closeN - t.close.length) + ' more, not listed.</p>' : '') + '</details>' : ''),
+              s.n || 0, s.n ? pct(s.win) : '—', '<b>' + (s.n ? plRv(s.tot) : '—') + '</b>', h(t.st), h(t.tr), h(t.te), s.ddp != null ? '−' + s.ddp.toFixed(0) + '%' : '—', s.mn ? s.mneg + ' of ' + s.mn : '—', t.rob && t.rob.n ? t.rob.pos + ' of ' + t.rob.n : '—',
+              '<span class="pl-acts"><button type="button" class="pl-btn" data-bsreport="' + i + '" onclick="bsPick1(' + i + ')">Report</button>' + (t.diff.length ? '<button type="button" class="pl-btn' + (i ? '' : ' ink') + '" data-bsuse="' + i + '" onclick="bsUseTop(' + i + ')">Use</button>' : '') + '</span>'] }; }), 5, (BS.pg || {}).top, "plBsPg('top',$)");
+          return { q: 'Which other mixes came close?', a: T.length > 1 ? ['', cl + ' of the ' + T.length + ' best mixes', ' also made money on the newest 40%. Number 1 made ' + cxR(one.st.tot, 2) + ', number 2 ' + cxR(T[1].st.tot, 2) + '.'] : ['', 'Only one', ' mix had enough trades.'], ctl: P.html || '',
+            main: plTbl([['#'], ['Settings'], ['Trades', 1], ['Won', 1], ['Net R', 1], ['Avg R', 1], ['Older 60%', 1], ['Newest 40%', 1], ['Worst fall', 1], ['Months lost', 1], ['Nearby win', 1], ['', 1]], P.rows, { id: 'plBestTop', cls: 'pl-stack vt vt-top' }),
+            how: 'Best first by ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + ', ' + cxInt(r.fits || 0) + ' mixes scored with ' + r.minN + '+ trades each. Older and Newest are the average R in that part: close together is steadier. Each row is a different result: mixes within ' + cr + 'R a trade of it stand under it (≈).' };
+        }),
+        each: res(() => {
+          const S = PL_BSD.map((t, i) => [String(i), t]).filter(x => r.dims.some(d => plBsG(d) === +x[0])).concat([['opt', 'Every option']]), s = plBsSub('each', S), wins = r.dims.filter(d => !d.only && d.bestTot && !d.bestTot.now && d.bestTot.st.tot > (d.nowSt && d.nowSt.n ? d.nowSt.tot : 0));
+          const top = wins.slice().sort((a, b) => b.bestTot.st.tot - a.bestTot.st.tot)[0], a = top ? ['One change that helps most: ', top.label + ' to ' + top.bestTot.label, ', ' + cxR(top.bestTot.st.tot, 2) + ' on ' + cxN(top.bestTot.st.n, 'trade') + (cur ? ' against ' + cxR(cur.tot, 2) : '') + '.'] : ['', 'No single change', ' beats the settings you have.'];
+          if (s === 'opt') {
+            const D = r.dims.filter(d => d.opts.length), d = D.find(x => x.id === BS.eachOpt) || D[0], P = vwPage(d.opts.slice().sort((a, b) => (b.st.n ? b.st.tot : -1e9) - (a.st.n ? a.st.tot : -1e9)), 11, (BS.pg || {}).opt, "plBsPg('opt',$)");
+            return { q: 'How does every option of ' + d.label + ' do?', a: ['You have ', d.now, '. ' + (d.opts.length === 1 ? 'No other option has alerts here.' : cxN(d.opts.length, 'option') + ', the most R first.')], ctl: plBsSeg('each', S) + '<label class="bs-sel">Setting <select id="sigBestOptD" onchange="BS.eachOpt=this.value;(BS.pg=BS.pg||{}).opt=0;renderBestCard()">' + D.map(x => '<option value="' + x.id + '"' + (x === d ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></label>' + P.html,
+              main: plTbl([['Option']].concat(PL_BSH), P.rows.map(o => ({ cls: o.now ? 'on' : '', cells: ['<b>' + esc(o.label) + '</b>' + (o.now ? ' <span class="bk-tag">now</span>' : '') + (o.left ? ' <span class="pl-mut">' + o.left + ' unread</span>' : '')].concat(plBsNine(o.st)) })), { id: 'sigBestAll', cls: 'vt vt-9n' }), how: 'That one setting changed, the others as you have them.' };
+          }
+          const use = (d, o) => o.now ? '' : '<button type="button" class="pl-a" data-use="' + d.id + '" onclick="bsUseOpt(' + r.dims.indexOf(d) + ',' + d.opts.indexOf(o) + ')">Use</button>', rows = [];
+          r.dims.filter(d => plBsG(d) === +s).forEach(d => { const b = d.bestTot, ba = d.bestAvg, n0 = ['<b>' + esc(d.label) + '</b>', esc(d.now)];
+            rows.push({ attr: 'data-bs="' + d.id + '"' + (d.only ? ' data-only="1"' : ''), cells: d.only ? n0.concat(['<span class="pl-mut">' + esc(d.only) + '</span>'], plBsNine(d.nowSt), ['']) : b ? n0.concat([(b.now ? '<span class="pl-mut">what you have</span>' : '<b>' + esc(b.label) + '</b>') + (b.st.tot < 0 ? ' <span class="pl-neg">still loses</span>' : '')], plBsNine(b.st), [use(d, b)]) : n0.concat(['<span class="pl-mut">none has ' + r.minN + '+ trades</span>'], plBsNine(null), ['']) });
+            if (!d.rule && !d.only && ba && b && ba.key !== b.key) rows.push({ cls: 'nb', attr: 'data-bsavg="' + d.id + '"', cells: ['', '<span class="pl-mut">best Avg R</span>', ba.now ? '<span class="pl-mut">what you have</span>' : esc(ba.label)].concat(plBsNine(ba.st), [use(d, ba)]) }); });
+          return { q: 'What does each setting do on its own?', a, ctl: plBsSeg('each', S), main: plTbl([['Setting'], ['Now'], ['Best option']].concat(PL_BSH, [['', 1]]), rows, { id: 'sigBestTable', cls: 'vt vt-9n vt-ea' }),
+            how: 'Each setting changed alone, the others as you have them. Best = most Total R with ' + r.minN + '+ trades (' + (r.small ? 'half' : 'a tenth') + ' of the alerts in view); the filters also show their best Avg R.' };
+        }),
+        all() {
+          const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', 1), q = 'Which way of searching holds up best?', how = 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next.', idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
+          if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : ['', 'Not run yet', '. ' + idle], main: run ? prog() : '' };
+          const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), ok = a.running ? [] : a.rows.filter(x => x.fair && x.fair.n && x.v && x.v.k !== 'none'), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null);
+          return { q, act, ctl: plBsSeg('all', S), note: a.sig !== bsSig() ? ['Your settings or the alerts changed since this ran: Run again for numbers that match.'] : [], a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : ['', 'None could be checked', ' on alerts it never saw.'],
+            main: (a.running ? prog() : '') + plTbl([['Way'], ['Best mix it found'], ['Trades', 1], ['Won', 1], ['Net R', 1], ['Avg R', 1], ['Fair test', 1], ['Walk-forward', 1], ['Stretches up', 1], ['Verdict'], ['', 1]], a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
+              return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err), '—', '—', '—', '—', '—', '—', '—', '—', ''] : [x.diff.length ? words(x.diff) : 'your settings now', t.n || 0, t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' : '—', t.n ? plRv(t.avg) : '—', f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', w ? plRv(w.tot) : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="bsUseAll(' + i + ')">Use</button>' : '']) }; }), { id: 'sigBestAllT', cls: 'vt vt-aw' }),
+            how: how + ' ' + (s === 'rank' ? 'Search: ' + bsModeOf(a.mode).label + '.' : 'Best means: ' + bsRankOf(a.rank).label + '.') };
+        },
+        opts: () => ({ q: 'How should it search?', act: go, a: ['Now: ', bsOptLine(), '.'], ctl: run ? prog() : '', main: bsCtlHtml('opts') }),
+        may: () => ({ q: 'What may the search change?', act: go, ...plBsMay(run) , ...(run ? { note: [], ctl: prog() } : {}) }),
+        how() { const d = document.createElement('div'); d.innerHTML = bsHowHtml(done ? r : null); const P = [...d.querySelectorAll('li')].map(x => x.innerHTML), foot = d.querySelector('p'), h = Math.ceil(P.length / 2), ul = xs => '<ul class="pl-box bs-how">' + xs.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+          return { q: 'How does it work?', act: go, ctl: run ? prog() : '', a: ['It finds the settings that did best on the alerts in view over all dates, then checks if they hold up. ', 'The best of many tries is partly luck', ': trust the fair test, not the top number.'], main: '<div class="vw-g" style="--n:2">' + ul(P.slice(0, h)) + ul(P.slice(h)) + '</div>' + (foot ? '<p class="cx-how">' + foot.innerHTML + '</p>' : '') }; }
+      };
+      host.dataset.nofold = '';   // its long tables have pages of their own
+      vwShow(host, 'best', PL_BSG, L, F, null, key);
+      if (document.getElementById('sigBestCurvePlot')) curveBind('sigBestCurve');
+    }
+    VW_DRAW.best = () => renderBestCard();
+    // What the search may change: the same three lists as What it changes. A setting is one line: what you have, and Stays or
+    // May change (a tap switches it); with Compare my picks each setting has its options to tick instead.
+    function plBsMay(run) {
+      const o = bsOpt(), dims = bsDimsFor(sigKind()), dis = BS.busy ? ' disabled' : '', cur = bsSnap(), cry = sigMarketMode() !== 'nse' && !/^NSE\b/.test(state.ui.sigChan || ''), na = d => d.crypto && !cry, keep = d => o.off.indexOf(d.id) !== -1, now = d => na(d) ? 'not used here (no crypto)' : d.text(cur) || '—';
+      const free = dims.filter(d => !keep(d) && !na(d)), kept = dims.filter(d => keep(d) && !na(d)), c = BS.count && BS.count.key === bsSig() + '|' + JSON.stringify(o) ? BS.count : null;
+      const seg = '<div class="pl-seg sm" id="sigBestCmpCtl">' + plChip(!o.cmp, 'Any settings', 'bsSetOpt({cmp:false})', 'data-bscmp="0" title="The search chooses freely among the settings set to May change"' + dis) + plChip(o.cmp, 'Compare my picks', 'bsSetOpt({cmp:true})', 'data-bscmp="1" title="Tick the options to compare: only those are tried, every other setting stays"' + dis) + '</div>';
+      const foot = run ? '' : '<p id="sigBestCount" class="cx-how">' + (c ? bsCountTxt(c, o) : 'Counting the mixes…') + '</p>'; if (!run && !c) bsCountLater();
+      if (o.cmp) {
+        const list = bsCmpUi(), of = d => d.id === 'ema' ? 'ema' : String(plBsG(d)), S = PL_BSD.map((t, i) => [String(i), t]).concat([['ema', 'EMA']]).filter(x => list.some(d => of(d) === x[0])), s = plBsSub('may', S), nP = Object.keys(o.pick).length;
+        return { a: ['Tick two or more options of any setting: ', nP ? cxN(nP, 'setting') + ' ticked' : 'none ticked yet', '. A setting with no tick stays as you have it.'], ctl: seg + plBsSeg('may', S) + (nP ? '<button type="button" class="pl-a" data-bspickclear="1" onclick="bsSetOpt({pick:{}})"' + dis + '>Clear ticks</button>' : ''),
+          main: '<div id="sigBestCtl"><div id="sigBestPicks" class="pl-box bs-picks">' + list.filter(d => of(d) === s).map(x => '<div data-bspickrow="' + x.id + '"><span>' + esc(x.label) + '<small>' + (o.pick[x.id] ? o.pick[x.id].length + ' ticked' : 'stays as now') + '</small></span><div class="bs-chips">' + x.opts.map(p => { const on = (o.pick[x.id] || []).indexOf(p.key) !== -1; return '<button type="button" data-d="' + x.id + '" data-k="' + esc(p.key) + '" data-on="' + (on ? 1 : 0) + '" onclick="bsPickToggle(this)"' + (on ? ' class="on"' : '') + dis + '>' + (on ? '✓ ' : '') + esc(p.label) + '</button>'; }).join('') + '</div></div>').join('') + '</div></div>' + foot };
+      }
+      const all = (g, on, label) => { const ls = dims.filter(d => !!d.rule === (g === 'rules')), n = ls.filter(d => !keep(d)).length; return plChip(on ? n === ls.length : !n, label, "bsIncGroup('" + g + "'," + (on ? 1 : 0) + ')', 'data-bsgrp="' + g + '" data-on="' + (on ? 1 : 0) + '"' + dis); };
+      const it = d => { const k = keep(d); return '<button type="button" data-bsinc="' + d.id + '" data-keep="' + (k ? 1 : 0) + '" onclick="bsToggle(\'' + d.id + '\')" title="' + esc(k ? d.label + ' stays as you have it now (' + now(d) + '). Tap to let the search change it.' : 'The search may change ' + d.label + ' (now ' + now(d) + '). Tap to keep it as it is.') + '" class="bs-item' + (k ? '' : ' free') + '"' + dis + '><b>' + esc(d.label) + '</b><span>' + esc(now(d)) + '</span><i>' + (k ? 'Stays' : 'May change') + '</i></button>'; };
+      return { a: free.length ? ['It may change ', free.length + ' of ' + cxN(dims.length, 'setting'), ': ' + free.map(d => d.label).join(', ') + '.'] : ['It may change ', 'nothing', ', so there is nothing to search.'], ctl: seg + '<div class="pl-seg sm"><span class="pl-mut">How each trade is played</span>' + all('rules', 1, 'All may change') + all('rules', 0, 'All stay') + '</div><div class="pl-seg sm"><span class="pl-mut">Which alerts, market, limits</span>' + all('filters', 1, 'All may change') + all('filters', 0, 'All stay') + '</div>',
+        main: '<div id="sigBestCtl">' + vwCards(PL_BSD.map((t, i) => { const ls = dims.filter(d => plBsG(d) === i); return [t, '<span class="pl-mut">' + ls.filter(d => !keep(d)).length + ' of ' + ls.length + ' may change</span>', '<div class="pl-box bs-list">' + ls.map(it).join('') + '</div>']; })) + '</div>',
+        more: '<p id="sigBestKeepSum" class="cx-how"><b>Stays as now:</b> ' + (kept.length ? kept.map(d => '<span class="pl-mut">' + esc(d.label) + '</span> ' + esc(now(d))).join(' · ') : 'nothing, every setting may change') + '. Tap a setting to switch it. May change = every option is tried.</p>' + foot };
     }
     // Each trade's R as Analysis works it out: your own stop, the bot's own for a trade it placed, else the alert's. A
     // CoinDCX report trade carries no stop, so the Dashboard read 0.0R and "—" for every trade the bot took (v.365).
