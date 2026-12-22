@@ -1711,7 +1711,7 @@
               <div class="absolute right-0 z-40 mt-1 w-44 bg-terminal-card border border-terminal-border rounded-lg p-1 flex flex-col gap-1 shadow-subtle">
                 <button onclick="this.closest('details').open=false;openSignalImport()" class="px-2.5 py-1.5 text-xs font-mono text-left text-slate-200 rounded hover:bg-white/5">Paste signals</button>
                 <button onclick="this.closest('details').open=false;pcImportNow()" title="Run the CoinDCX and Delta imports now (they run on your server)" class="px-2.5 py-1.5 text-xs font-mono text-left text-slate-200 rounded hover:bg-white/5">Import CoinDCX + Delta</button>
-                <button onclick="this.closest('details').open=false;deleteAllSignals()" class="px-2.5 py-1.5 text-xs font-mono text-left text-rose-400 rounded hover:bg-rose-500/10">Delete all signals</button>
+                <button onclick="this.closest('details').open=false;openDeleteAlerts()" title="Pick which alerts go: type, market, timeframe, dates" class="px-2.5 py-1.5 text-xs font-mono text-left text-rose-400 rounded hover:bg-rose-500/10">Delete alerts</button>
               </div>
             </details>
           </div>
@@ -2884,7 +2884,7 @@
       warn.innerText = "Browser storage is " + Math.round(u.pct) + "% full (" + split + " MB). "
         + "When it fills up, new trades are kept in memory only and lost when the page closes. "
         + "Save a backup file in Settings → Backup, then free space: "
-        + (u.parts.alerts > u.parts.journal ? "alerts take the most room, so use \"Delete all signals\" on the Signals tab and load a shorter range." : "delete old alerts on the Signals tab, or delete trades you no longer need once the backup is saved.");
+        + (u.parts.alerts > u.parts.journal ? "alerts take the most room, so use More → Delete alerts on the Signals tab, for all of them or only a type, market or timeframe you do not need." : "delete old alerts on the Signals tab, or delete trades you no longer need once the backup is saved.");
     }
     // Measuring reads every stored value, so it waits for a quiet moment after saves.
     function checkStorageSoon() {
@@ -3145,6 +3145,7 @@
       // A picked day or the last auto check of the wrong shape (hand-edited backup) broke every Signals draw / showed NaN:NaN (v.333).
       if (s.ui.sigDay !== undefined && !(typeof s.ui.sigDay === "string" && /^(\d{4}-\d{2}-\d{2})?$/.test(s.ui.sigDay))) delete s.ui.sigDay;
       if (s.ui.sigAutoAt !== undefined && !(typeof s.ui.sigAutoAt === "number" && isFinite(s.ui.sigAutoAt) && s.ui.sigAutoAt >= 0)) delete s.ui.sigAutoAt;
+      if (s.ui.sigDel !== undefined) { const sd = cleanSigDel(s.ui.sigDel); if (sd) s.ui.sigDel = sd; else delete s.ui.sigDel; }
       if (s.ui.sigLive !== undefined && !(s.ui.sigLive && Array.isArray(s.ui.sigLive.list) && s.ui.sigLive.list.every(b => typeof b === "string" && b.length <= 20))) delete s.ui.sigLive;
       // The live bot's orders this device has read (Auto / Manual tags), and Analysis' Placed by pick.
       if (s.ui.botOrders !== undefined) { const bo = cleanBotOrders(s.ui.botOrders); if (bo) s.ui.botOrders = bo; else delete s.ui.botOrders; }
@@ -8211,7 +8212,7 @@
       // An earlier dialog (the alert import) can leave the button reading "Import" and
       // disabled; every dialog starts from a plain, working Save.
       const saveBtn = document.getElementById('modalSheetSaveBtn');
-      saveBtn.innerText = "Save"; saveBtn.disabled = false; saveBtn.classList.remove('opacity-50');
+      saveBtn.innerText = "Save"; saveBtn.disabled = false; saveBtn.classList.remove('opacity-50'); saveBtn.style.cssText = "";
       buildFn(body);
       saveBtn.onclick = () => {
         if (onSaveFn() !== false) closeModalSheet();
@@ -13916,22 +13917,23 @@
     function isTradeCopy(g) { return /^trade:/.test(String(g && g.id || "")); }
     // Deletes the alerts this device holds on symbols the scanner no longer watches and NSE alerts before
     // NSE_SINCE (and their sent copies), keeping only trade copies. Returns how many alerts went.
-    function purgeDropped() {
-      const sigs = state.signals || [];
+    // extra: the alerts picked in "Delete alerts" go the same way.
+    function purgeDropped(extra) {
+      const sigs = state.signals || [], goes = extra ? (g => sigGone(g) || extra(g)) : sigGone;
       let n = 0;
-      for (let i = 0; i < sigs.length; i++) if (sigGone(sigs[i])) n++;
+      for (let i = 0; i < sigs.length; i++) if (goes(sigs[i])) n++;
       const sentGone = sentSigs.some(g => !isTradeCopy(g) && sigGone(g));
       if (!n && !sentGone) return 0;
       // Your trades take what they need from the whole list once more before it goes (stop, setup, level).
       if (n) { alertFillKey = ""; fillFromAlerts(); }
       const near = tradeNearTest(), keep = [], copies = new Map(), rbGone = { crypto: 0, nse: 0 };
       sigs.forEach(g => {
-        if (!sigGone(g)) { keep.push(g); return; }
-        if (g.rb) rbGone[rbMkt(g)]++;
+        if (!goes(g)) { keep.push(g); return; }
+        if (g.rb && !(g.date < RB25_BEFORE)) rbGone[rbMkt(g)]++; // as rbCount counts them
         if (near(g)) copies.set(g.key, tradeCopy(g));
       });
       const sent = sentSigs.filter(g => {
-        if (!sigGone(g)) return true;
+        if (!sigGone(g)) return !copies.has(g.key);
         if (isTradeCopy(g) || near(g)) { if (!copies.has(g.key)) copies.set(g.key, isTradeCopy(g) ? g : tradeCopy(g)); }
         return false;
       });
@@ -22707,7 +22709,9 @@
     // reprice: the first read after an app update. Results this build prices itself (fib,
     // trendline and 1D+ zone) then update the copies the device holds, whatever the date
     // window, so a pricing change reaches old alerts too (before v.180 only the last week did).
-    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice, tfOk, typeOk) {
+    // del: the deleted alerts to keep out (state.ui.sigDel unless the load dialog passes what is left of it).
+    function buildScannerPlan(got, cutoff, marketOk, rebuildAll, reprice, tfOk, typeOk, del) {
+      del = del || state.ui.sigDel;
       tfOk = tfOk || (() => true);
       typeOk = typeOk || (() => true);
       const all = [];
@@ -22739,7 +22743,7 @@
       // (a refresh that skips the rebuilt history does not read them again).
       const near = tradeNearTest();
       // So do the ones of an alert type the pick leaves out: its files may not have been read.
-      sentSigs.forEach(g => { if ((isTradeCopy(g) && sigGone(g)) || !typeOk(g)) sent.set(g.key, g); });
+      sentSigs.forEach(g => { if ((isTradeCopy(g) && (sigGone(g) || sigDeleted(g, del))) || !typeOk(g)) sent.set(g.key, g); });
       all.forEach(r => {
         const dropped = sigDropped(r);
         if (oldZone(r)) {
@@ -22776,8 +22780,8 @@
         if (prior) r.zoneResult = { from: prior.time, filled: true, outcome: prior.outcome || "", resultR: typeof prior.resultR === "number" ? prior.resultR : null };
       });
       // NSE before NSE_SINCE was read only to lend a zone result to a later repeat: it is not taken
-      // (a trade copy when one of your trades could have come from it).
-      incoming = incoming.filter(r => { if (!sigOld(r)) return true; if (near(r)) sent.set(r.key, tradeCopy(r)); return false; });
+      // (a trade copy when one of your trades could have come from it). The same for alerts you deleted.
+      incoming = incoming.filter(r => { if (!sigOld(r) && !sigDeleted(r, del)) return true; if (near(r)) sent.set(r.key, tradeCopy(r)); return false; });
 
       // Copies saved with the older, shorter key are replaced by the fresh ones
       // rather than shown twice (their old key is the first two parts of the new one).
@@ -23111,9 +23115,12 @@
             const savedTf = state.ui.sigImpTf, savedTy = state.ui.sigImpType; state.ui.sigImpTf = picked; state.ui.sigImpType = pickedTy;
             let rbNow, whole;
             try { rbNow = rebuildStamp(rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)); whole = !!rbNow && rbMissing(rbNow, mks); } finally { state.ui.sigImpTf = savedTf; state.ui.sigImpType = savedTy; }
-            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole, false, tfOkNow(), impTypeTest(pickedTy));
+            // Alerts you deleted come back for exactly this pick; the rest of them stay deleted.
+            const del = delAfterLoad(state.ui.sigDel, mks, pickedTy, picked, cutoffOf());
+            const built = buildScannerPlan(got, cutoffOf(), marketOk, whole, false, tfOkNow(), impTypeTest(pickedTy), del);
+            const back0 = built.fresh.filter(r => sigDeleted(r)).length;
             const incoming = built.incoming, fresh = built.fresh, upgrades = built.upgrades;
-            plan = Object.assign(built, { whole, mks, tfs: picked.slice(), types: pickedTy.slice() });
+            plan = Object.assign(built, { whole, mks, del, tfs: picked.slice(), types: pickedTy.slice() });
             const legacy = (state.signals || []).filter(g => !g.key && g.tradeId).length;
 
             const filled = incoming.filter(r => r.filled === true && typeof r.resultR === "number");
@@ -23128,7 +23135,8 @@
             const thin = gapDays > 14 ? `<p class="text-amber-400 mt-2">The scanner has no alerts before ${earliest} for this pick (its stored history starts 1 Jun 2026 for fibs and trendlines, 1 Sep for zones). Going back to ${cut} needs a rebuild on the scanner side.</p>` : "";
             const msgOut = `${fresh.length} new · ${upgrades.length} to update with a result · ${incoming.length - fresh.length - upgrades.length} already up to date`
               + (ftN ? ` · includes ${ftN} fib and trendline alerts` : "")
-              + (legacy ? ` · ${legacy} signals were loaded by an older version, so press "Delete all signals" first, then load again, or they will show twice.` : "");
+              + (back0 ? ` · brings back ${back0} you deleted` : "")
+              + (legacy ? ` · ${legacy} signals were loaded by an older version, so press More → Delete alerts first, then load again, or they will show twice.` : "");
             out.innerHTML = "";
             out.appendChild(Object.assign(document.createElement("div"), { innerText: msgOut }));
             out.insertAdjacentHTML("beforeend", thin);
@@ -23163,6 +23171,7 @@
         const bk = document.getElementById('scanBack'); if (bk) state.ui.sigImpBack = bk.value;
         state.ui.sigImpTf = plan.tfs || [];
         state.ui.sigImpType = plan.types || [];
+        if (plan.del && Object.keys(plan.del).length) state.ui.sigDel = plan.del; else delete state.ui.sigDel;
         if (!n) { save(); toast("Choice saved. Nothing new to import"); return true; }
         applyScannerPlan(plan);
         state.ui.sigAutoAt = Date.now();
@@ -23174,14 +23183,116 @@
       });
     }
 
-    function deleteAllSignals() {
-      const n = (state.signals || []).length;
-      if (!n) { toast("There are no signals to delete"); return; }
-      if (!confirm(`Delete all ${n} signals? Your trades are not touched. Signals are not synced between devices, so this only clears this device. They come back from the scanner at the next check (within 10 minutes), or press Load scanner alerts.`)) return;
-      state.signals = [];
-      setSentSigs([]);
-      save(); renderAll();
-      toast(`Deleted ${n} signals`);
+    /* ---- Delete alerts (lakky, 2026-12-22: "instead of delete all signals add a selective delete ... i only want to
+       remove alerts of trendline of crypto"). Type, market, timeframe and dates pick what goes. The scanner's files
+       still hold those alerts and are read every 10 minutes, so what was deleted is kept in state.ui.sigDel, per
+       market | type | timeframe as [from, to] IST stamps (from "" = the start; to = at the latest the moment of the
+       delete, so newer alerts still come in), and the reads leave it out. "Load scanner alerts" brings back what its
+       own pick covers. On this device only, like the alerts. ---- */
+    const DEL_STAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+    const delTf = g => { const t = normTf(g.timeframe); return IMP_TFS.indexOf(t) !== -1 ? t : ""; };
+    const delStamp = g => (g.date || "") + " " + String(g.time || "00:00").slice(0, 5);
+    function cleanSigDel(d) {
+      if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+      const o = {};
+      Object.keys(d).forEach(k => {
+        const p = k.split("|");
+        if (p.length !== 3 || ["crypto", "nse"].indexOf(p[0]) === -1 || IMP_TYPES.indexOf(p[1]) === -1 || (p[2] && IMP_TFS.indexOf(p[2]) === -1) || !Array.isArray(d[k])) return;
+        const L = d[k].filter(x => Array.isArray(x) && (x[0] === "" || DEL_STAMP.test(x[0])) && DEL_STAMP.test(x[1]) && x[0] <= x[1]).map(x => [x[0], x[1]]);
+        if (L.length) o[k] = L;
+      });
+      return Object.keys(o).length ? o : null;
+    }
+    // Was this alert deleted here? del: state.ui.sigDel unless given.
+    function sigDeleted(g, del) {
+      del = del || state.ui.sigDel;
+      if (!del) return false;
+      const L = del[mktOfSig(g) + "|" + sigTypeOf(g) + "|" + delTf(g)];
+      if (!L || !g.date) return false;
+      const w = delStamp(g);
+      return L.some(x => w >= x[0] && w <= x[1]);
+    }
+    // What "Delete alerts" takes: types / tfs empty = all, mkt "" = both, from / to "" = no limit.
+    function delTest(p) {
+      return g => (!p.types.length || p.types.indexOf(sigTypeOf(g)) !== -1) && (!p.mkt || mktOfSig(g) === p.mkt)
+        && (!p.tfs.length || p.tfs.indexOf(delTf(g)) !== -1)
+        && ((!p.from && !p.to) || (!!g.date && (!p.from || g.date >= p.from) && (!p.to || g.date <= p.to)));
+    }
+    function delAdd(del, p) {
+      const n = istParts(new Date()), now = `${n.year}-${n.month}-${n.day} ${n.hour}:${n.minute}`;
+      const from = p.from ? p.from + " 00:00" : "", end = p.to ? p.to + " 23:59" : now, to = end < now ? end : now;
+      const o = Object.assign({}, del);
+      if (from > to) return o;
+      (p.mkt ? [p.mkt] : ["crypto", "nse"]).forEach(m => (p.types.length ? p.types : IMP_TYPES).forEach(t => (p.tfs.length ? p.tfs : IMP_TFS.concat("")).forEach(tf => {
+        const k = m + "|" + t + "|" + tf, out = [];
+        (o[k] || []).concat([[from, to]]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).forEach(x => {
+          const last = out[out.length - 1];
+          if (last && x[0] <= last[1]) { if (x[1] > last[1]) last[1] = x[1]; } else out.push(x.slice());
+        });
+        o[k] = out;
+      })));
+      return o;
+    }
+    // What stays deleted after "Load scanner alerts" took this pick, from cutoff (null = the start) up to now.
+    function delAfterLoad(del, mks, types, tfs, cutoff) {
+      const o = {};
+      Object.keys(del || {}).forEach(k => {
+        const p = k.split("|");
+        if (mks.indexOf(p[0]) === -1 || (types.length && types.indexOf(p[1]) === -1) || (tfs.length && tfs.indexOf(p[2]) === -1)) { o[k] = del[k]; return; }
+        if (!cutoff) return;
+        const d = new Date(cutoff + "T00:00:00"); d.setDate(d.getDate() - 1);
+        const end = iso(d) + " 23:59", L = del[k].map(x => [x[0], x[1] < end ? x[1] : end]).filter(x => x[0] <= x[1]);
+        if (L.length) o[k] = L;
+      });
+      return o;
+    }
+    function openDeleteAlerts() {
+      if (!(state.signals || []).length) { toast("There are no alerts to delete"); return; }
+      // Starts on what the Signals tab shows: its alert type and market.
+      const k0 = sigKind(), p = { types: IMP_TYPES.indexOf(k0) !== -1 ? [k0] : [], mkt: sigMarketMode(), tfs: [], from: "", to: "" };
+      const MK = [["", "All"], ["crypto", "Crypto"], ["nse", "Indian"]];
+      const count = q => { const t = delTest(q); let n = 0; state.signals.forEach(g => { if (t(g)) n++; }); return n; };
+      const words = () => [p.mkt ? MK.find(x => x[0] === p.mkt)[1] : "All markets", p.types.length ? p.types.map(t => IMP_TYPE_LABEL[t]).join(" + ") : "all types",
+        p.tfs.length ? p.tfs.join(" + ") : "all timeframes", p.from || p.to ? (p.from ? fmtDayY(p.from) : "the start") + " → " + (p.to ? fmtDayY(p.to) : "today") : "all dates"].join(" · ");
+      openModalSheet("Delete alerts", body => {
+        const row = (label, id) => `<div class="mt-3"><label class="text-slate-400 block mb-1">${label}</label><div id="${id}" class="flex flex-wrap gap-2"></div></div>`;
+        const date = (id, label) => `<div><label class="text-slate-400 block mb-1" for="${id}">${label}</label><input type="date" id="${id}" class="w-full bg-[#080D15] border border-terminal-border p-2 rounded text-white focus:outline-none"></div>`;
+        body.innerHTML = '<p class="text-slate-400 text-[11px]">Pick which alerts go. Everything else stays.</p>'
+          + row("Alert type", "delType") + row("Market", "delMkt") + row("Timeframe", "delTf")
+          + '<div class="mt-3 grid grid-cols-2 gap-3">' + date("delFrom", "From (empty = the start)") + date("delTo", "To (empty = today)") + '</div>'
+          + '<p id="delSum" class="text-white text-xs font-bold mt-3"></p>'
+          + '<ul class="text-slate-400 text-[11px] mt-2 list-disc pl-4 space-y-1"><li>Your trades and their setups are not touched.</li>'
+          + '<li>Deleted alerts stay away on this device; new ones keep coming in. Load scanner alerts brings them back.</li>'
+          + '<li>Auto trade, Best settings and Analysis use the same alerts, so they lose them too.</li></ul>';
+        const btn = document.getElementById('modalSheetSaveBtn');
+        const chips = (id, list, on, with_) => {
+          document.getElementById(id).innerHTML = list.map(([v, l]) => { const o = on(v);
+            return `<button type="button" data-v="${v}" aria-pressed="${o}" class="px-3 py-1.5 rounded border text-xs font-mono ${o ? "border-amber-500 bg-amber-500/20 text-amber-300 font-bold" : "border-terminal-border text-slate-400"}">${l} <span class="text-[10px] opacity-60">${count(Object.assign({}, p, with_(v)))}</span></button>`; }).join("");
+        };
+        const paint = () => {
+          chips("delType", [["", "All"]].concat(IMP_TYPES.map(t => [t, IMP_TYPE_LABEL[t]])), v => v ? p.types.indexOf(v) !== -1 : !p.types.length, v => ({ types: v ? [v] : [] }));
+          chips("delMkt", MK, v => p.mkt === v, v => ({ mkt: v }));
+          chips("delTf", [["", "All"]].concat(IMP_TFS.map(t => [t, t])), v => v ? p.tfs.indexOf(v) !== -1 : !p.tfs.length, v => ({ tfs: v ? [v] : [] }));
+          const n = count(p);
+          document.getElementById("delSum").innerText = words() + ": " + n.toLocaleString() + " of " + state.signals.length.toLocaleString() + " alerts";
+          btn.innerText = n ? "Delete " + n.toLocaleString() : "Nothing to delete"; btn.disabled = !n; btn.classList.toggle('opacity-50', !n);
+          btn.style.cssText = "background:#be123c!important;color:#fff!important";
+        };
+        const multi = (key, all) => v => { const a = p[key]; p[key] = !v ? [] : a.indexOf(v) !== -1 ? a.filter(x => x !== v) : all.filter(x => x === v || a.indexOf(x) !== -1); if (p[key].length >= all.length) p[key] = []; };
+        const wire = (id, set) => body.querySelector("#" + id).addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b) { set(b.dataset.v); paint(); } });
+        wire("delType", multi("types", IMP_TYPES)); wire("delMkt", v => { p.mkt = v; }); wire("delTf", multi("tfs", IMP_TFS));
+        ["From", "To"].forEach(w => body.querySelector("#del" + w).addEventListener("change", e => { p[w.toLowerCase()] = e.target.value || ""; paint(); }));
+        paint();
+      }, () => {
+        const n = count(p);
+        if (!n) return false;
+        // Trades taken on one of them keep a cut-down copy of the alert, as with a coin the scanner dropped.
+        purgeDropped(delTest(p));
+        state.ui.sigDel = delAdd(state.ui.sigDel, p);
+        save(); renderAll();
+        toast("Deleted " + n.toLocaleString() + " alert" + (n === 1 ? "" : "s") + " · " + words());
+        return true;
+      });
     }
 
     function downloadBackupFile() {
@@ -25734,6 +25845,7 @@
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
       { v: '2026-12-22.356', pr: 262, title: 'Alert log: Open shows only open trades', pts: ['Old alerts with no price data (like UNI, 12 Apr 2023) no longer count as open: they are under a new No result chip, with the reason', 'Dates of another year show the year, and an alert with no SL shows no made-up target', 'The chips add up to All now (Break-even has its own) and wrap on a phone instead of being cut off'] },
+      { v: '2026-12-22.354', pr: 260, title: 'Delete only the alerts you pick', pts: ['Signals → More → Delete alerts (was Delete all signals): pick the type (Zones, Fib, Trendline), market (Crypto, Indian), timeframe and dates, e.g. only crypto trendlines; it opens on what the tab shows and says how many go', 'Deleted alerts stay away instead of coming back at the next 10-minute check; new ones still arrive, and Load scanner alerts brings back what you pick there', 'Trades taken on a deleted alert keep their setup'] },
       { v: '2026-12-22.353', pr: 259, title: 'Black and white dark mode', pts: ['Dark mode is black and white now: black page, white buttons and picked chips, and the main number (Net result, Balance) on a white card', 'Green and red stay, for profit and loss only; the brown tint, brass, blue and violet are gone', 'Light mode is unchanged'] },
       { v: '2026-12-22.352', pr: 258, title: 'Phone: section tabs stay in their bar', pts: ['The section tabs (Overview, Best settings, Losing phase...) no longer slide up out of sight on an iPhone: the bar moves sideways only', 'Same fix on the Zone / Fib / Trendline and Saved bars, and the tab bars on Home, Analysis, Calc and Settings', 'Opening a section brings its tab into view in the bar'] },
       { v: '2026-12-22.351', pr: 256, title: 'Best settings waits until the search is done', pts: ['The best mix no longer shows while the search is still running (walk-forward, bull / bear / sideways days): it shows once every step is done', 'Search again hides the older result until the new one is ready; Stop still shows the best found so far'] },
