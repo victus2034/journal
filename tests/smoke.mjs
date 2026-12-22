@@ -9402,6 +9402,29 @@ async function alertLoadRun(seed) {
       return [go(100, open), go(100, open), go(99, open), go(99, res), go(99.5, open)].join(' | ');
     }, files);
     check(moved === '2,0,100/open//2/no end | 0,0,100/open//2/no end | 0,2,99/open//2/no end | 0,2,99/+1R/0.9182/3/end | 0,2,99.5/open//2/no end', 'a re-priced alert takes its new entry: ' + moved);
+    // The history rebuilt on Tue 22 Dec 10:56 IST has no alert of a candle still open then (v.361): the scanner's own 1M ones since
+    // the 1st, 1W since Monday and that morning's 1D ones stay, the older ones and the breaks are swapped. A rebuild that does
+    // not say so swaps up to its cutoff.
+    const ist = t => Date.parse('2026-' + t + ':00+05:30') / 1000, meta = closed => JSON.stringify({ cutoff: at(ist('12-22T10:56') * 1000), built_at: 'b1', closed });
+    const own = (tf, t, br, sym = 'INFY.NS') => ({ id: (br ? 'tlbreak|' : 'tl|') + sym + '|' + tf + '|0|1|2@' + ist(t), kind: 'trendline', market: /NS$/.test(sym) ? 'nse' : 'crypto', tf, symbol: sym, broken: br || undefined, price: 100.5, sent_ts: ist(t), plan: { entry: 100, side: 'long', sl: 98, target_r: 1 } });
+    const ft = [own('1M', '11-30T14:00'), own('1M', '12-01T09:20', true), own('1M', '12-05T10:00'), own('1w', '12-18T10:00'), own('1w', '12-21T10:00'), own('1d', '12-21T11:00'), own('1d', '12-22T09:20', true), own('1d', '12-22T09:20'), own('1d', '12-22T09:20', false, 'BTCUSD'), own('4h', '12-22T11:00')].map(x => JSON.stringify(x)).join('\n');
+    const upTo = { 'nse|1d': at(ist('12-22T00:00') * 1000), 'nse|1w': at(ist('12-21T00:00') * 1000), 'nse|1M': at(ist('12-01T00:00') * 1000), 'nse|1d|br': at(ist('12-22T10:56') * 1000), 'nse|1M|br': at(ist('12-22T10:56') * 1000) };
+    const kept = await page.evaluate(([ft, metas]) => metas.map(ftrMeta => {
+      const plan = buildScannerPlan({ ft, ftr: '{}', ftrMeta, ftrRec: '', ftrRes: '{}' }, null, () => true, true);
+      return plan.fresh.map(g => g.timeframe + g.date.slice(8)).sort().join(' ') + ' (' + plan.sent.length + ' aside) from ' + rebuildInfo(ftrMeta).from;
+    }).join(' | '), [ft, [meta(upTo), meta()]]);
+    check(kept === '1D22 1MO05 1W21 4H22 (6 aside) from 2026-12-01 00:00 | 4H22 (9 aside) from 2026-12-22 10:56', 'a rebuild swaps only the alerts it has: ' + kept);
+    // A device that took that rebuild with an older build of the page gets them at its first read in this one, though they are
+    // older than the week a read looks back.
+    const own5 = JSON.stringify(Object.assign(own('1M', '12-05T10:00', false, 'BTCUSD'), { id: 'tl|BTCUSD|1M|0|1|2@' + (t0 - 15 * D) / 1000, sent_ts: (t0 - 15 * D) / 1000 }));
+    files['fib_trendline_alert_records.jsonl'] = own5 + '\n';
+    files['fibtl_rebuild_meta.json'] = JSON.stringify({ cutoff: at(t0 - 2 * D), built_at: 'b2', closed: { 'crypto|1M': at(t0 - 18 * D) } });
+    const back = await page.evaluate(async today => {
+      state.ui.sigImpType = []; state.signals = [Object.assign({}, state.signals[0], { id: 'new', key: 'new|1|2|3', date: today, resultR: 1, outcome: '+1R' })];
+      const read = async ver => { state.ui.rbHeld = { stamp: '|b2', tf: 'all', ty: 'all', crypto: 0, nse: 0 }; state.ui.sigPriceVer = ver; await autoRefreshAlerts(true); return state.signals.filter(g => g.timeframe === '1MO').length; };
+      return [await read(appVersion()), await read('an older build')].join();
+    }, at(t0).slice(0, 10));
+    check(back === '0,1', 'the first read after an update brings the open month back: ' + back);
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
   await ctx.close();
   const label = 'Signals: alerts load by themselves, older ones too, nothing saved is lost, an empty tab says why';

@@ -22997,13 +22997,17 @@
       state.signals.sort((a, b) => ((a.date || "") + " " + (a.time || "")) < ((b.date || "") + " " + (b.time || "")) ? -1 : 1);
     }
 
-    // zone_rebuild_meta.json -> { cutoff: "YYYY-MM-DD HH:MM" IST, builtAt } or null.
+    // zone_rebuild_meta.json / fibtl_rebuild_meta.json -> { cutoff: "YYYY-MM-DD HH:MM" IST, closed, from, builtAt } or null.
+    // closed (v.361): a rebuild plays closed candles, so the alerts of the one still forming are not in it, on 1M those of a
+    // whole month. "nse|1M" ("nse|1M|br" for breaks) says up to when it has them all, where that is before its cutoff: the
+    // scanner's own alerts stay from then on. from: the earliest of those, or the cutoff.
     function rebuildInfo(text) {
       let m; try { m = JSON.parse(text || "null"); } catch (e) { m = null; }
-      const d = m && m.cutoff ? new Date(m.cutoff) : null;
-      if (!d || isNaN(d)) return null;
-      const p = istParts(d);
-      return { cutoff: `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`, builtAt: String(m.built_at || m.cutoff) };
+      const at = v => { const d = new Date(v || NaN), p = isNaN(d) ? null : istParts(d); return p ? `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}` : ""; };
+      const cutoff = at(m && m.cutoff), closed = {};
+      if (!cutoff) return null;
+      Object.entries(m.closed || {}).forEach(([k, v]) => { const p = k.split("|"), t = at(v); p[1] = normTf(p[1]); if (t && t < cutoff) closed[p.join("|")] = t; });
+      return { cutoff, closed, from: Object.values(closed).concat(cutoff).sort()[0], builtAt: String(m.built_at || m.cutoff) };
     }
     // Which rebuilds this device has taken in whole: one stamp for both.
     function rebuildStamp(zr, fr) { return zr || fr ? (zr ? zr.builtAt : "") + "|" + (fr ? fr.builtAt : "") : null; }
@@ -23203,7 +23207,7 @@
       OLD_SETS.forEach(set => { if (got[set.k + "Rec"]) parseFibTl(got[set.k + "Rec"], got[set.k + "Res"] || {}, "{}").records.forEach(r => { if (r.date >= set.from && r.date < set.to) all.push(r); }); });
       const whenKey = r => (r.date || "") + " " + (r.time || "");
       const oldZone = r => isZoneSig(r) ? (is30m(r) || (zr && !r.rb && whenKey(r) < zr.cutoff))
-        : (fr && !r.rb && whenKey(r) < fr.cutoff);
+        : (fr && !r.rb && whenKey(r) < (fr.closed[rbMkt(r) + "|" + normTf(r.timeframe) + (sigIsBreak(r) ? "|br" : "")] || fr.cutoff));
 
       // one record per alert: the most resolved version wins
       const best = new Map(), sent = new Map(), held = new Set();
@@ -23216,7 +23220,7 @@
       all.forEach(r => {
         const dropped = sigDropped(r);
         if (oldZone(r)) {
-          // A fib or trendline alert Discord sent before the rebuild's cutoff: kept aside
+          // A fib or trendline alert Discord sent before the rebuild took over: kept aside
           // (whatever the date window) only to match your trades.
           const gone = dropped || sigOld(r);
           if (r.kind && (!r.market || marketOk(r)) && (!gone || near(r))) sent.set(r.key, gone ? tradeCopy(r) : sentCopy(r));
@@ -23418,8 +23422,9 @@
           && typeof g.resultR !== "number" && g.outcome !== "timeout" && g.date >= iso(floor)).map(g => g.date).sort()[0];
         if (openFrom && openFrom < iso(d)) { d.setTime(new Date(openFrom + "T00:00:00").getTime()); }
         // Taken in whole, the live alerts since the rebuild was made are missing here too, not only the last week's (v.360).
-        const rbEnd = [rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)].filter(Boolean).map(x => x.cutoff.slice(0, 10)).sort()[0];
-        if (whole && rbEnd < iso(d)) d.setTime(new Date(rbEnd + "T00:00:00").getTime());
+        // The first read after an app update looks that far back too: v.360 hid those of the open 1W / 1M candle (v.361).
+        const rbEnd = [rebuildInfo(got.zrMeta), rebuildInfo(got.ftrMeta)].filter(Boolean).map(x => x.from.slice(0, 10)).sort()[0];
+        if ((whole || reprice) && rbEnd < iso(d)) d.setTime(new Date(rbEnd + "T00:00:00").getTime());
         const marketOk = r => { const isNse = /^NSE$/i.test(r.market); return mk === "all" || (mk === "nse" ? isNse : !isNse); };
         // A rebuild is taken in whole once (and again whenever the device lost part of it),
         // then only the usual window.
@@ -26498,7 +26503,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-22.361', pr: 267, title: 'Indian alerts: no more skipped days', pts: ['A day with no hourly candles (months of ICICIGI, APARINDS and IIFL, the budget sessions for every stock) is played on its own daily candle, so an Indian result no longer jumps to a price weeks or months later', 'The scanner\'s history is fixed the same way: 338 Indian and 109 crypto (2023) trendline breaks had their entry from a later day', 'Each Indian result is worked out once more on this device, so the first look takes a little longer'] },
+      { v: '2026-12-22.361', pr: 267, title: 'Indian alerts: no more skipped days', pts: ['A day with no hourly candles (months of ICICIGI, APARINDS and IIFL, the budget sessions for every stock) is played on its own daily candle, so an Indian result no longer jumps to a price weeks or months later; the first look takes a little longer, once', 'The scanner\'s history is fixed the same way: 338 Indian and over 100 crypto (2023) trendline breaks had their entry from a later day', 'Live 1M alerts since 1 Dec, and 1W ones since Monday, show again: the last rebuild of the history had hidden them'] },
       { v: '2026-12-22.360', pr: 266, title: 'Alerts load by themselves, older ones too', pts: ['The two Load links under the filters are gone: older alerts (from Apr 2023) come in by themselves when your Period reaches them, only the ones the tab shows', 'Load scanner alerts and Period: Last 24 months, Last 36 months and All period; the two "Since" choices are out', 'Signals no longer opens at 0 alerts: saved alerts are never lost, a failed read is tried again by itself, and an empty tab says why with a button that fixes it'] },
       { v: '2026-12-22.359', pr: 265, title: 'Backtest report: nine easy charts', pts: ['Charts and graphs has buttons on top, like Break down by: Growth, Falls, Win / loss sizes, Big wins, Losing runs, or split by Year, Month, Weekday, Long / short', 'Each chart asks one question, answers it in one line, shows its main numbers and says how to read it; tap a bar or the line for the details', 'Show the numbers behind it opens the table. Equity curve, Spread of results and Big wins moved into these charts'] },
       { v: '2026-12-22.358', pr: 264, title: 'Market section redesigned', pts: ['Signals → Market and Analysis → Market days: BTC now on top (price, 4h trend, day trend, last 24 hours), then two clear tables, By BTC trend and By BTC move, each with its answer in one line; tap a row to show only those', 'One calendar of BTC days beside an hour chart: a box is BTC\'s move that day, the line in it the trend going in; tap a day to see its hours. Today has its number too', 'Each row now reads exactly what the numbers on top read once you pick it, and My trades counts your CoinDCX trades'] },
