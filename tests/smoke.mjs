@@ -9922,11 +9922,12 @@ async function sigLightRun(seed) {
     v = await page.evaluate(() => { const a = Array.from(document.querySelectorAll('#sigBdGrid > .bd-col')); a.forEach((c, i) => { c._mark = 'c' + i; }); renderSignalsTable();
       const b = Array.from(document.querySelectorAll('#sigBdGrid > .bd-col')); return { n: a.length, same: b.length === a.length && b.every((c, i) => c._mark === 'c' + i), cards: document.querySelectorAll('#sigBdGrid .bd-card').length }; });
     check(v.n === 3 && v.same && v.cards === 8, 'breakdown columns kept on a redraw: ' + JSON.stringify(v));
-    // Redraws while prices load: every 1.5 s for a quick draw, longer for a slow one, never past 6 s.
-    v = await page.evaluate(() => { const was = sigDrawMs, now = Date.now(), out = [];
-      [[20, 1600], [20, 1400], [500, 3900], [500, 4100], [5000, 5900], [5000, 6100]].forEach(([ms, ago]) => { sigDrawMs = ms; out.push(sigRedrawDue(now - ago)); });
-      sigDrawMs = was; return out.join(','); });
-    check(v === 'true,false,false,true,false,true', 'redraw spacing follows the draw time: ' + v);
+    // Redraws while prices load: every 1.5 s for a quick draw, longer for a slow one, never past 6 s; counted from the
+    // last draw by anyone (v.366): the SL candles and the prices are read side by side, each asking for its own.
+    v = await page.evaluate(() => { const was = [sigDrawMs, sigDrawnAt], now = Date.now(), out = [];
+      [[20, 1600], [20, 1400], [500, 3900], [500, 4100], [5000, 5900], [5000, 6100], [20, 1600, 1400], [20, 1600, 1600], [5000, 9000, 5900]].forEach(([ms, ago, drawn]) => { sigDrawMs = ms; sigDrawnAt = drawn ? now - drawn : 0; out.push(sigRedrawDue(now - ago)); });
+      [sigDrawMs, sigDrawnAt] = was; return out.join(','); });
+    check(v === 'true,false,false,true,false,true,false,true,false', 'redraw spacing follows the draw time, from the last draw: ' + v);
     // Phone, first visit: both panels folded, their summaries readable; a tap opens one and is kept.
     await page.evaluate(() => { setSigSec('alerts'); delete state.ui.sigFold; save(); });
     await page.setViewportSize({ width: 390, height: 844 });
