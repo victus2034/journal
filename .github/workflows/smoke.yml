@@ -5,12 +5,19 @@ on:
   pull_request:
 
 jobs:
+  # Every check runs twice, as two rounds side by side, each on a machine of its own. Both must pass: a pass and a fail is
+  # a flaky check to fix. A round runs 4 checks at a time, one per CPU (CHECKS in tests/smoke.mjs). Two machines, not
+  # more: the scanner's live alerts share the same 20 at a time.
   smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2]
     # ubuntu-latest moved to 26.04, which Playwright 1.56 cannot install Chromium on.
     runs-on: ubuntu-24.04
     # The browser download is sometimes very slow on GitHub's side (8+ min on
-    # 2026-10-23), so the job gets room for it; the tests keep their own 35 min cap.
-    timeout-minutes: 45
+    # 2026-10-23), so the job gets room for it; the tests keep their own 15 min cap.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,8 +31,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
       - run: npx playwright install --with-deps chromium
         timeout-minutes: 15
-      # Two full runs, about 7 min each by v.304 (main took 13 min 56 s of the old 14 min cap on 2026-12-14); about
-      # 9 min each by v.338 (Best settings' honest checks and Compare every way), so 25 min; 18 to 25 min
-      # by v.350 depending on the runner (one ran out of time with every check passing), so 35 (the job allows 45).
-      - run: npm run test:twice
-        timeout-minutes: 35
+      # A round took 7 min by v.304 and 9 to 14 by v.350 with one check after the other, and both rounds ran on one
+      # machine: 19 to 30 min in all. Side by side since 22 Dec 2026: about 4 min a round.
+      - run: npm test
+        timeout-minutes: 15
