@@ -9389,6 +9389,19 @@ async function alertLoadRun(seed) {
       return [state.signals.length, sel, inp, typed].join();
     }, files);
     check(u === '2,false,false,true', 'no doubles, and only unsaved words hold a redraw: ' + u);
+    // The history is priced again (v.361): the alert takes its new entry though its result still reads "open", and a closed
+    // one that is open at the new price keeps nothing of the old result. The same file twice changes nothing.
+    const moved = await page.evaluate(files => {
+      const res = files['fibtl_rebuild_results.json'], open = res.replace(/"1R"/g, '"open"').replace(/"resolved":true/g, '"resolved":false').replace(/,"end_ts":\d+/g, '');
+      const go = (entry, ftrRes) => {
+        const plan = buildScannerPlan({ ftrMeta: files['fibtl_rebuild_meta.json'], ftrRec: files['fibtl_rebuild_records.jsonl'].replace(/"entry":100/g, '"entry":' + entry), ftrRes }, null, () => true, true);
+        applyScannerPlan(plan);
+        return [plan.fresh.length, plan.upgrades.length].concat(state.signals.slice(0, 1).map(g => [g.entry, g.outcome, g.resultR, g.srcRank, g.endTs == null ? 'no end' : 'end'].join('/'))).join();
+      };
+      state.signals = [];
+      return [go(100, open), go(100, open), go(99, open), go(99, res), go(99.5, open)].join(' | ');
+    }, files);
+    check(moved === '2,0,100/open//2/no end | 0,0,100/open//2/no end | 0,2,99/open//2/no end | 0,2,99/+1R/0.9182/3/end | 0,2,99.5/open//2/no end', 'a re-priced alert takes its new entry: ' + moved);
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
   await ctx.close();
   const label = 'Signals: alerts load by themselves, older ones too, nothing saved is lost, an empty tab says why';

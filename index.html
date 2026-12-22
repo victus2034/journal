@@ -23278,16 +23278,22 @@
           // a trendline's anchors, for alerts saved before they were kept
           || (r.tl && !ex.tl)
           // when it filled and closed, for alerts saved before those were kept
-          || (r.endTs != null && ex.endTs == null)) upgrades.push({ ex, r });
+          || (r.endTs != null && ex.endTs == null)
+          // the history priced it again: another entry or stop, even where the result still reads the same
+          || sigRepriced(ex, r)) upgrades.push({ ex, r });
       });
       return { incoming, fresh, upgrades, staleIds, zrBuiltAt: rebuildStamp(zr, fr), sent: [...sent.values()] };
     }
+    // The same history alert at another entry or stop (v.361, lakky 2026-12-22: wrong Indian entry prices). Its old result
+    // was that of the old price, so nothing of it is kept, even where it was closed and the new one is still open.
+    function sigRepriced(ex, r) { return !!(r.rb && ex.rb && (r.entry !== ex.entry || r.stop !== ex.stop)); }
     // Held against the alerts on the device now, not when the plan was made: another read may have landed in between (v.360:
     // an Import while the 10-minute read ran put 550 alerts in twice).
     function applyScannerPlan(plan) {
       const list = (state.signals || []).filter(g => !(plan.staleIds && plan.staleIds.has(g.id))), have = new Map();
       list.forEach(g => { if (g.key) have.set(g.key, g); });
-      const update = (ex, r) => { Object.assign(ex, combineAlert(ex, r), { id: ex.id }); stamp(ex); };
+      const unpriced = { srcRank: 0, filled: undefined, outcome: "", resultR: null, fillTs: undefined, endTs: undefined };
+      const update = (ex, r) => { Object.assign(ex, combineAlert(sigRepriced(ex, r) ? Object.assign({}, ex, unpriced) : ex, r), { id: ex.id }); stamp(ex); };
       plan.upgrades.forEach(({ ex, r }) => update(have.get(r.key) || ex, r));
       plan.fresh.forEach(r => {
         const ex = have.get(r.key);
