@@ -778,6 +778,20 @@
     body:not(.pro-lap) .pl-only,body:not(.pro-lap) .pl-host{display:none!important}
     body.pro-lap #view-signals .sig-panels{display:none}
     body.pro-lap.pl-fopen #view-signals .sig-panels{display:grid}
+    /* Analysis the same way (v.367), and its sections draw one view at a time (plAnDraw) */
+    body.pro-lap #view-analysis .sig-panels{display:none}
+    body.pro-lap.pl-afopen #view-analysis .sig-panels{display:grid;align-items:stretch}
+    body.pro-lap [data-ansec].pl-has>:not(.pl-host){display:none!important}
+    #plAnFbar.pl-fbar{flex-direction:row;align-items:center;justify-content:space-between;gap:.55rem 1.2rem}#plAnFbar .pl-fl{flex:1 1 0}
+    body.pro-lap .demo-line{flex-direction:row-reverse;justify-content:space-between;align-items:baseline;gap:.2rem .8rem;font-size:12.5px}body.pro-lap .demo-line :is(.demo-chip,.demo-rules>b){display:none}body.pro-lap .demo-line .demo-cover{color:var(--mut)}body.pro-lap .demo-line button{color:var(--txt)}
+    body.pro-lap #view-analysis{display:flex;flex-direction:column}body.pro-lap #view-analysis.hidden{display:none}
+    .vt.go tbody tr[onclick]{cursor:pointer}.vt tbody tr.on td{background:var(--hover)}
+    .vt td small{display:block;font-size:12px;line-height:1.35;color:var(--mut);font-weight:400}
+    .pl-sel{display:inline-flex;align-items:center;gap:.5rem;font-size:13px;color:var(--mut)}
+    .pl-sel select{height:32px;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);font:inherit;padding:0 .5rem;max-width:22rem}.pl-sel select.set{border-color:var(--ink);font-weight:600}
+    .pl-ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;margin-right:.7rem;font-size:12px;font-weight:700;color:var(--mut);background:var(--inset)}
+    .pl-ic.pos{color:var(--pos);background:color-mix(in srgb,var(--pos) 13%,var(--surface))}.pl-ic.neg{color:var(--neg);background:color-mix(in srgb,var(--neg) 12%,var(--surface))}.pl-ic.warn{color:var(--acc);background:color-mix(in srgb,var(--acc) 15%,var(--surface))}
+    .vw-cv{position:relative;height:430px;padding:.8rem 1rem}
     body.pro-lap #sigEdgeStrip>:not(#sigEmpty):not(#sigNotFinal){display:none!important}
     body.pro-lap #sigEdgeStrip{border:0!important;background:none!important;box-shadow:none!important}
     body.pro-lap #sigEdgeStrip:not(:has(#sigEmpty,#sigNotFinal)){display:none!important}
@@ -1020,7 +1034,7 @@
     .vw-g{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.1rem;align-items:stretch}.cx-m>.vw-g{flex:1 0 auto}.vw-card>.pl-box:has(>.vt){display:grid}
     .vw-card{display:flex;flex-direction:column;min-width:0}.vw-card>.pl-box{flex:1 0 auto}
     .vw-nt{align-items:stretch}.vw-nt>.demo-note{background:var(--surface)!important;border-color:var(--line)!important;padding:.85rem 1rem;font-size:13px}
-    .cx-ctl>.pl-pager{margin:0 0 0 auto;gap:1.2rem;font-size:12.5px}
+    .cx-ctl>.pl-pager{margin:0 0 0 auto;gap:1.2rem;font-size:12.5px}.vw-row{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem 1rem;font-size:12.5px}
     .vw-pg{display:flex;gap:1rem}.vw-pg .pl-a[disabled]{opacity:.35;cursor:default}
     .vw-sk{margin-top:1.1rem}
     .cx-ctl>.luck-line{flex:1 1 100%}.cx-ctl>p{flex:1 1 100%;margin:0!important;font-size:13.5px}
@@ -1077,6 +1091,13 @@
       .vt-bp th:first-child{width:50.5%}.vt-bp th:nth-child(5){width:6.8%}.vt-bp th:last-child{width:14%}#botSetups td.num small{white-space:nowrap}.vt-bp :is(th,td){padding-left:.4rem;padding-right:.4rem}.vt-bp td{padding-top:.5rem!important;padding-bottom:.55rem!important}#sigBot .vt-lc td{height:31px;padding-top:.15rem!important;padding-bottom:.15rem!important}.vt-od th:first-child{width:46%}.vt-od td{height:48px}.vt-bg th:first-child{width:17%}.vt-bg th:last-child{width:22%}.vt-bt th:nth-child(1){width:17%}.vt-bt th:nth-child(2){width:11%}.vt-bt th:nth-child(3){width:28%}.vt-bt td{height:40px}
       .vt-bl th:nth-child(1){width:17%}.vt-bl th:nth-child(2){width:24%}.vt-bl th:last-child{width:14%}.vt-bl td{height:52px;white-space:normal!important;line-height:1.45}
       .vt-pn th:first-child{width:24%}.vt-pn th:last-child{width:8%}.vt-pn td{height:46px}.vt-bw th:first-child{width:24%}.vt-bw td{height:44px}
+      .vt-mb th:first-child{width:23%}.vt-mb th.num{width:9%}.vt-mb td{height:38px}.vt-mb td:nth-child(4){white-space:nowrap}.vt-sy th:first-child{width:40%}.vt-sy td{height:56px}.vt-ru th:first-child{width:36%}.vt-ru td{height:52px}
+      .vt-fl th:first-child{width:35%}.vt-fl th.num{width:7%}.vt-fl td{height:42px}.vt-br th:first-child{width:19%}.vt-br th.num{width:9%}.vt-br th:nth-child(6){width:11%}.vt-br td{height:46px}.vt-vd th:first-child{width:18%}.vt-vd th.num{width:7%}.vt-vd th:nth-child(3){width:37%}.vt-vd td{height:56px;white-space:normal!important;line-height:1.4}
+      .vt-dt th:nth-child(1){width:13.5%}.vt-dt th:nth-child(2){width:11%}.vt-dt th:nth-child(4){width:12%}.vt-dt th:nth-child(6){width:15%}.vt-dt th:nth-child(7){width:11.5%}.vt-dt td{height:50px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}
+      .vt-al :is(th,td),.vt-at :is(th,td){padding-left:.45rem;padding-right:.45rem}.vt-al th:nth-child(1){width:9%}.vt-al th:nth-child(2){width:8.5%}.vt-al th:nth-child(3){width:9.5%}.vt-al th:nth-child(4),.vt-al th:nth-child(5){width:8.5%}.vt-al th:nth-child(6),.vt-al th:nth-child(7){width:7.5%}.vt-al th:nth-child(8){width:12.5%}.vt-al th:nth-child(10){width:8%}.vt-al td{height:44px;line-height:1.3;padding-top:.25rem!important;padding-bottom:.25rem!important}
+      .vt-at th:nth-child(1),.vt-at th:nth-child(2){width:10.5%}.vt-at th:nth-child(3){width:10%}.vt-at th:nth-child(4){width:8%}.vt-at th:nth-child(9){width:13%}.vt-at th:last-child{width:9%}.vt-at td{height:42px}.an-legr>td{padding:.6rem .9rem .8rem!important;background:var(--inset)}
+      .vt-ar th:nth-child(1){width:11%}.vt-ar th:nth-child(2),.vt-ar th:nth-child(3){width:11%}.vt-ar th:nth-child(4){width:11%}.vt-ar th:nth-child(8){width:15%}.vt-ar th:last-child{width:7%}.vt-ar td{height:40px;padding-top:.25rem!important;padding-bottom:.25rem!important}
+      .vt-ai th:first-child{width:38%}.vt-ai td{white-space:normal!important;line-height:1.45;height:56px}.vt-ae th:nth-child(1){width:9.5%}.vt-ae th:nth-child(2){width:9%}.vt-ae th:nth-child(3){width:9.5%}.vt-ae th:nth-child(4){width:6%}.vt-ae th:nth-child(5){width:15%}.vt-ae th:nth-child(6){width:10%}.vt-ae td{height:46px;line-height:1.35;padding-top:.25rem!important;padding-bottom:.25rem!important}.vt-ae td:last-child{white-space:normal!important}
       .vt-dy th:first-child{width:42%}.vt-dy td{height:42px}.vt-g5 th:first-child{width:42%}.vt-g5 td{height:38px}.vt-nr th:first-child{width:16%}.vt-nr td{height:40px}
       .vt-g5.vt-mo th:first-child{width:19%}.vt-my th:first-child{width:7%}.vt-my th:last-child{width:9%}.vt-my :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-my td{height:48px}
       .vt-wf th:nth-child(1){width:17%}.vt-wf th:nth-child(2){width:17%}.vt-wf th:nth-child(3){width:28%}.vt-wf td{height:48px}
@@ -1126,6 +1147,7 @@
     .bk-b i{position:absolute;top:0;bottom:0;min-width:2px;background:var(--pos);border-radius:0 4px 4px 0}
     .bk-b i.dn{background:var(--neg);border-radius:4px 0 0 4px}
     .bk-b i.ink{background:var(--ink)}.bk-b i.pale{background:color-mix(in srgb,var(--ink) 34%,var(--surface))}
+    .bk-b.mo{margin-right:6.9rem}.bk-b.mo.two{margin-left:6.9rem}
     .bk-b b{position:absolute;top:0;line-height:22px;padding:0 9px;font-size:14px;font-weight:650;color:var(--txt);white-space:nowrap}
     .bk-b.two::before{content:"";position:absolute;left:var(--z);top:-.9rem;bottom:-.9rem;width:1px;background:var(--mut)}
     .bk-t td:is(.nm,.bk-h,.bs,.ws),.bk-s td.bk-h{white-space:nowrap}.bk-h{font-weight:600}.bk-h[data-h=ok]{color:var(--pos)}.bk-h:is([data-h=luck],[data-h=lose]){color:var(--neg)}.bk-h:is([data-h=weak],[data-h=maybe]){color:var(--mut)}.bk-h:is([data-h=few],[data-h=no]){color:var(--dim);font-weight:400}
@@ -6403,8 +6425,8 @@
     let anChartInstance = null;
     // Position ÷ balance for every trade in order, with the balance itself on a
     // second axis so a size that grew because the balance shrank is easy to see.
-    function renderAnSizeChart(rows) {
-      const canvas = document.getElementById('anSizeChart');
+    function renderAnSizeChart(rows, id) {
+      const canvas = document.getElementById(id || 'anSizeChart');
       if (!canvas || typeof Chart === 'undefined') return;
       const lt = document.documentElement.classList.contains('light'), szA = lt ? '#F59E0B' : '#ffffff', szB = lt ? '#38BDF8' : '#8f8f8f'; // white / grey in dark mode (v.353)
       const asc = rows.slice().reverse();
@@ -6508,6 +6530,7 @@
         return { k: "acct:" + a.id, name: a.name, report: !!a.reportBroker, from: !a.reportBroker ? "Journal" : api && rep ? "Report + API" : api ? "CoinDCX API" : "Uploaded report", cur: vc, own: a.currency, rate: fxRate(a), n: s.n, wins: s.wins, losses: s.losses, net: s.net, pf: s.pf, fees: sum(ts.map(t => t.fees || 0)),
           open: open.filter(t => t.accountId === a.id && anInRange(t.day, rg)).length };
       });
+      if (plOn()) { plAnBrok = { lines, current, vc, tot: computeStats(live.filter(t => books.some(a => a.id === t.accountId))) }; return; } // drawn by plAnOver
       const period = document.getElementById('anFilterHint') ? document.getElementById('anFilterHint').innerText : "All history";
       const pos = v => v > 0 ? "text-emerald-400" : v < 0 ? "text-rose-400" : "text-slate-400";
       const host = document.getElementById("anBrokers");
@@ -6568,12 +6591,11 @@
         return { k, g, n: g.length, net: st.net, win: st.winRate, avgR: rs.length ? avg(rs) : null, ex: g[0].s };
       }).sort((a, b) => b.net - a.net);
     }
-    function renderAnInsights(rows, cur) {
-      const host = document.getElementById('anInsights');
-      if (!host) return;
+    const AN_INS_MIN = 3; // a group needs this many trades to be named
+    function anInsightList(rows, cur) {
       const out = [];
       const say = (tone, head, why) => out.push({ tone, head, why });
-      const MIN = 3;
+      const MIN = AN_INS_MIN;
       const grp = [];
       ["setup", "side", "tf", "hour"].forEach(d => anGroups(rows, d).forEach(g => { if (g.n >= MIN) grp.push(Object.assign({ dim: d }, g)); }));
       const name = g => (g.dim === "hour" ? "Trades at " : g.dim === "tf" && g.k !== "No alert" ? g.k + " " : "") + g.k + (g.dim === "side" ? " trades" : g.dim === "tf" && g.k !== "No alert" ? " alerts" : "");
@@ -6606,9 +6628,15 @@
       }
       const fees = sum(rows.map(x => x.t.fees || 0)), gw = sum(wins.map(x => x.t.pnl));
       if (!anNoFee() && fees > 0 && gw > 0 && fees / (gw + fees) > 0.15) say("warn", "Fees take " + pct(fees / (gw + fees) * 100) + " of your gross wins", money(fees, cur) + " in fees. Fewer, larger-R trades keep more.");
+      return out.slice(0, 6);
+    }
+    function renderAnInsights(rows, cur) {
+      const host = document.getElementById('anInsights');
+      if (!host) return;
+      const out = anInsightList(rows, cur), MIN = AN_INS_MIN;
       const tone = { good: ["✓", "background:rgba(16,185,129,.14);color:#34d399"], bad: ["✕", "background:rgba(244,63,94,.14);color:#fb7185"], warn: ["!", "background:rgba(245,165,36,.16);color:#f5a524"] };
       host.innerHTML = '<div class="flex items-baseline justify-between gap-2 mb-2"><h3 class="text-sm font-semibold text-white">What the numbers say</h3><span class="text-[11px] text-slate-500">groups of ' + MIN + '+ trades</span></div>'
-        + (out.length ? out.slice(0, 6).map(i => '<div class="ins-row" data-ins="' + i.tone + '"><span class="ins-ic" style="' + tone[i.tone][1] + '">' + tone[i.tone][0] + '</span><div><div class="font-semibold">' + esc(i.head) + '</div><div class="ins-why">' + esc(i.why) + '</div></div></div>').join('')
+        + (out.length ? out.map(i => '<div class="ins-row" data-ins="' + i.tone + '"><span class="ins-ic" style="' + tone[i.tone][1] + '">' + tone[i.tone][0] + '</span><div><div class="font-semibold">' + esc(i.head) + '</div><div class="ins-why">' + esc(i.why) + '</div></div></div>').join('')
           : '<p class="text-slate-500 text-[12px]">Not enough trades here to say much yet. Widen the period or clear a filter.</p>');
     }
     function renderAnBreakdown(rows, cur) {
@@ -6700,7 +6728,7 @@
       const dep = bookDeposited(viewBooks(), from, to, cur), capital = opening + dep;
       const r = capital > 0 ? net / capital * 100 : null;
       return { label: "Return", id: "ret", val: r == null ? "—" : (r >= 0 ? "+" : "") + r.toFixed(2) + "%",
-        sub: r == null ? "no balance to measure against" : `${signedMoney(net, cur)} on ${money(capital, cur)}`,
+        sub: r == null ? "no balance to measure against" : plOn() ? `${signedMoney(net, cur, repDp(cur))} on ${money(capital, cur, repDp(cur))}` : `${signedMoney(net, cur)} on ${money(capital, cur)}`,
         tip: r == null ? "" : `Net P&L ÷ capital: ${money(opening, cur)} balance at the start` + (dep > 0.005 ? ` + ${money(dep, cur)} put in` : ""),
         color: r == null ? "text-slate-200" : r >= 0 ? "text-emerald-400" : "text-rose-400" };
     }
@@ -6747,7 +6775,7 @@
       const all = anDemoYouAll(rows), run = anDemoRunning(rows), nT = k => k + " trade" + (k === 1 ? "" : "s");
       const runTip = run.n ? `${nT(run.n)} still running on the plan (you closed them): ` + (run.priced ? `at the last price read the plan would be at ${signedMoney(run.money, cur)} on ${run.priced === run.n ? "them" : run.priced + " of them"}, not counted until each hits its TP or SL.` : "no price read yet, so not counted.") : "";
       strip.innerHTML = [
-        { label: "Your net P&L", val: sm(all), sub: `all ${nT(rows.length)} · ${n} replayed` + (note.n.open ? ` · ${note.n.open} running` : "") + (note.n.nostop ? ` · ${note.n.nostop} no stop` : ""), color: pos(all), id: "demo-n", tip: `Your real result on all ${nT(rows.length)} in view, as you closed them. The demo's figures beside it cover only the ${n} the plan has finished. ` + note.text + (note.tip ? ". " + note.tip : "") },
+        { label: "Your net P&L", val: sm(all), sub: plOn() ? `all ${nT(rows.length)}` : `all ${nT(rows.length)} · ${n} replayed` + (note.n.open ? ` · ${note.n.open} running` : "") + (note.n.nostop ? ` · ${note.n.nostop} no stop` : ""), color: pos(all), id: "demo-n", tip: `Your real result on all ${nT(rows.length)} in view, as you closed them. The demo's figures beside it cover only the ${n} the plan has finished. ` + note.text + (note.tip ? ". " + note.tip : "") },
         // None closed yet (lakky, 6 Dec: 8 bot shorts at 1.5R "not showing data"): say why, not "no trade replayed".
         { label: "Demo net P&L", val: n ? sm(P.tot) : "—", sub: n ? `you ${signedMoney(Y.tot, cur)} on these ${n}` : note.n.open ? `${note.n.open} running on the plan: none at ${tg.k} or its SL yet` : "no trade replayed yet", color: pos(P.tot), id: "net", tip: (!n && note.n.open ? "Each trade is replayed from its entry on Delta's candles: none has reached " + tg.k + " or its stop yet, so none has a result. Pick My exit to see them as you closed them. " : n ? `The plan on the ${nT(n)} it has finished, beside what you made on the same ${nT(n)}. ` : "") + runTip },
         { label: "Plan vs you", val: n ? sm(diff) : "—", sub: n ? (diff >= 0 ? "what your exits cost" : "your exits made more") : "", color: !n ? "text-slate-200" : diff > 0 ? "text-rose-400" : "text-emerald-400", id: "diff", tip: "The demo's P&L minus yours on the same trades. Above zero: your exits cost that much against the plan. " + better + " trades did better on the plan, " + worse + " did better your way." },
@@ -6761,7 +6789,7 @@
       line.classList.remove('hidden');
       line.innerHTML = '<div class="demo-rules"><b class="text-amber-300 font-semibold mr-1">Demo</b>' + anDemoChips(tg, mv, tr)
         + '<button type="button" class="ml-1" onclick="setAnTgt(\'\')">Back to my exits</button></div>'
-        + '<div class="demo-cover"' + (note.tip ? ' title="' + esc(note.tip) + '"' : '') + '>Your trades with a stop, replayed with these rules instead of your exit · ' + esc(note.text)
+        + '<div class="demo-cover"' + (note.tip ? ' title="' + esc(note.tip) + '"' : '') + '>' + (plOn() ? 'Demo: ' : 'Your trades with a stop, replayed with these rules instead of your exit · ') + esc(note.text)
         + (run.priced ? ' <span data-demorun>(plan at ' + esc(signedMoney(run.money, cur)) + ' on ' + (run.priced === run.n ? 'them' : run.priced) + ' at the last price, not counted)</span>' : '')
         + (note.fail ? ' · ' + note.fail + ' could not be read <button type="button" onclick="anDemoRetry()">Retry</button>' : '') + '</div>';
     }
@@ -7379,11 +7407,13 @@
         aiStatus("The review stopped: " + String((e && e.message) || e).slice(0, 160), true);
       } finally {
         aiBusy = false; if (btn) btn.disabled = false;
+        if (plOn()) renderAiReview();
       }
     }
     function aiStatus(msg, bad) {
       const el = document.getElementById("aiStatus");
       if (!el) return;
+      if (plOn()) { aiMsg = msg ? { t: msg, bad: !!bad } : null; el.className = bad ? "pl-warn" : "pl-mut"; el.hidden = !msg; el.innerText = msg || ""; return; }
       el.className = "text-[11px] " + (bad ? "text-rose-400" : "text-slate-400");
       el.innerText = msg || "";
     }
@@ -7401,7 +7431,7 @@
     }
     function renderAiResult(r) {
       const host = document.getElementById("aiResult");
-      if (!host) return;
+      if (!host || plOn()) return;
       if (!r || !(r.v >= 2)) { host.innerHTML = ""; return; }
       const sec = x => (r[x[0]] || []).length ? `<div class="border border-terminal-border rounded-lg p-2.5 space-y-1.5" data-ai-sec="${x[0]}">
           <div class="text-[10px] uppercase tracking-wider font-bold ${x[2]}">${esc(x[1])}</div>
@@ -7416,6 +7446,7 @@
     function renderAiReview() {
       const bar = document.getElementById("aiPeriodBar");
       if (!bar) return;
+      if (plOn()) { if (anCurSec() === "ai" && plAnX) plAiDraw(); return; }
       const k = state.ui.aiPeriod || "tm";
       bar.innerHTML = AI_PERIODS.map(p => `<button type="button" data-aiperiod="${p.k}" class="px-2.5 py-1 rounded-md font-semibold transition-all ${p.k === k ? "bg-terminal-card border border-terminal-borderLight text-amber-400" : "text-slate-400 hover:text-white"}">${esc(p.label)}</button>`).join("");
       bar.querySelectorAll("[data-aiperiod]").forEach(b => { b.onclick = () => { state.ui.aiPeriod = b.getAttribute("data-aiperiod"); save(); renderAiReview(); renderSecBar('anSecBar', anSecList(), 'data-ansec', anCurSec(), setAnSec); }; });
@@ -7434,6 +7465,7 @@
       return bo ? (bo.kind === "FIB" ? "FIB" + (bo.lvl ? " " + bo.lvl : "") : (bo.kind || "") + (bo.setup === "trend" ? " trend" : "")) : (t.setup || "");
     }
     function renderAiTrades() {
+      if (plOn()) { renderAiReview(); return; }
       const host = document.getElementById("aiTrades");
       if (!host) return;
       const ts = aiPeriodTrades(), marks = aiMarks(), cur = viewCur(), f = AI_MARK_UI[state.ui.aiMarkF] ? state.ui.aiMarkF : "";
@@ -7521,16 +7553,17 @@
       renderAnBrokers(anMap);
       // A broker from an uploaded report shows its report; its Size & mistakes
       // section is the journal analysis below, run on the report's trades.
-      const rep = anReportBook();
+      const rep = anReportBook(), pl = plOn(), BT = pl && rep ? btCalc(rep) : null;
       ['anReport', 'anHowReport', 'btTradesWrap'].forEach(id => document.getElementById(id).classList.toggle('hidden', !rep));
       // A report book's own trade table replaces the journal's raw list.
       document.getElementById('anAllTrades').classList.toggle('hidden', !!rep);
-      if (rep) renderBacktest();
-      renderAiReview();
+      if (rep && (!pl || BT.empty)) renderBacktest();
+      if (pl && rep) document.getElementById('anReport').classList.toggle('hidden', !BT.empty);
+      if (!pl) renderAiReview();
       // One row of sections for every book; a report with no rows yet shows only how to add one.
-      const live = !rep || document.getElementById('btEmpty').classList.contains('hidden');
+      const live = !rep || (pl ? !BT.empty : document.getElementById('btEmpty').classList.contains('hidden'));
       ['anLive', 'anMktRow', 'anMvRow', 'anHowLive', 'anStrip'].forEach(id => document.getElementById(id).classList.toggle('hidden', !live || (!anBtcHere && /^anM/.test(id))));
-      if (!live) { document.getElementById('anDemoLine').classList.add('hidden'); return; }
+      if (!live) { document.getElementById('anDemoLine').classList.add('hidden'); if (pl) plAnHead(); return; }
       renderSecBar('anSecBar', anSecList(), 'data-ansec', anCurSec(), setAnSec);
       const cur = viewCur();
       const from = anRg.from;
@@ -7548,8 +7581,10 @@
       if (anEmptyCtx) Object.assign(anEmptyCtx, { inN: inPeriod.length, mf: anBtcHere ? mktFilter() : "", mv: anBtcHere ? mvFilter() : "", dayCnt: anMktN.day, moveCnt: anMktN.move });
       rows.anchored = all.anchored;
       // Pair list for the report's dropdown: every pair before the pair filter.
-      if (!rep) renderAnJournalReport(rows, cur, all.filter(x => anInRange(dayOf(x.t), anRg) && anPassBy(x.t) && anPassSetup(anTradeSetup(x.t, anMap)) && anPassCoin(x.t) && (!mfAn || mktPassTrade(x.t))));
+      const pool = rep ? rows : all.filter(x => anInRange(dayOf(x.t), anRg) && anPassBy(x.t) && anPassSetup(anTradeSetup(x.t, anMap)) && anPassCoin(x.t) && (!mfAn || mktPassTrade(x.t)));
+      if (!rep && !pl) renderAnJournalReport(rows, cur, pool);
       document.getElementById('anRepHead').classList.toggle('hidden', !!rep);
+      const X = { rows, inPeriod, pool, cur, BT, rg: anRg };
 
       const assume = document.getElementById('anAssumptions');
       const book = isAll() ? (shownBooks().find(a => a.market === "crypto" && !a.reportBroker) || shownBooks()[0] || {}) : acct(selected());
@@ -7560,8 +7595,8 @@
         + (state.accounts.some(a => a.reportBroker) ? " A broker-report trade (CoinDCX) has no stop or prices of its own: its side and position value are worked out from its fees (or fills), its balance from the broker's wallet, and a trade whose fees don't add up shows — for size." : "")
         + (anDemoOn() ? " Demo: each trade with a stop (yours, else its alert's) is replayed from its own entry time and price on Delta's candles (1-minute for the first day, then 15-minute, then 4-hour), same size, with the target and stop rules picked above. A candle that touches the stop and the target counts as the stop; a stop fills 0.05% past its price; the demo pays the trade's own fees. NSE trades have no candles here." : "");
 
-      renderJournalArchive();
-      renderMarketCalendar('mktCalAnalysis', { pairs: matchSignals().filter(pr => anInRange(pr.signal.date, anRg)), trades: () => inPeriod.map(x => x.t), own: true, cur, rerender: renderAnalysis, scope: from || anRg.to ? (from || 'start') + ' to ' + (anRg.to || 'now') : 'all history' });
+      if (!pl) renderJournalArchive();
+      if (!pl) renderMarketCalendar('mktCalAnalysis', { pairs: matchSignals().filter(pr => anInRange(pr.signal.date, anRg)), trades: () => inPeriod.map(x => x.t), own: true, cur, rerender: renderAnalysis, scope: from || anRg.to ? (from || 'start') + ' to ' + (anRg.to || 'now') : 'all history' });
       if (anBtcHere && mktFilter()) assume.innerText += ` Showing trades ${mktOnTxt()} only.`;
       if (anBtcHere && mvFilter()) assume.innerText += ` Showing trades opened ${mvOnTxt(mvFilter())} only.`;
       if (!rows.length) {
@@ -7570,6 +7605,7 @@
         const ew = anEmptyWhy(anEmptyCtx);
         strip.dataset.n = 0; strip.dataset.broke = 0;
         strip.innerHTML = '<div id="anEmpty" data-why="' + ew.why + '" class="col-span-full flex flex-wrap items-center gap-2 text-[12px] font-mono px-3 py-3"><div class="text-amber-200">' + esc(ew.msg) + '</div>' + ew.fix + '</div>';
+        if (pl) { document.getElementById('anDemoLine').classList.add('hidden'); plAnDraw(X); return; }
         document.getElementById('anBuckets').innerHTML = '<div class="text-slate-500 text-center py-4">No trades in this period.</div>';
         document.getElementById('anFlags').innerHTML = '';
         ['anInsights', 'anBreakdown'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
@@ -7591,6 +7627,12 @@
       const over = rows.filter(x => x.flags.indexOf("oversize") !== -1);
       const xs = rows.map(x => x.xBal).filter(v => v != null);
       renderAnStrip(rows, cur, { brokeOne, over, xs, rg: anRg });
+      if (pl) {
+        rows.forEach(x => { x.s = anTradeSetup(x.t, anMap); });
+        plAnDraw(X);
+        if (anDemoOn()) setTimeout(() => anDemoLoad(rows), 0);
+        return;
+      }
       renderAnDemo(rows, cur);
       // Demo: read the candles of the trades in view that have none yet.
       if (anDemoOn()) setTimeout(() => anDemoLoad(rows), 0);
@@ -15019,7 +15061,7 @@
     }
     // A view's own small buttons, L: [[key, label]]: the picked one (state.ui.vwSub[t], else def, else the first), their row, and a
     // tap; and the page a long table is on (state.ui.vwPg[t]). p: the page of views to draw again.
-    const vwSub = (t, L, def) => { const k = (state.ui.vwSub || {})[t]; return L.some(x => x[0] === k) ? k : L.some(x => x[0] === def) ? def : L[0][0]; };
+    const vwSub = (t, L, def) => { const k = (state.ui.vwSub || {})[t]; return L.some(x => x[0] === k) ? k : L.some(x => x[0] === def) ? def : (L[0] || [])[0]; };
     const vwSeg = (p, t, L, cur) => '<div class="pl-seg sm">' + L.map(x => plChip(x[0] === cur, x[1], "vwSubSet('" + p + "','" + t + "','" + x[0] + "')", 'data-vws="' + t + ':' + x[0] + '" aria-pressed="' + (x[0] === cur) + '"')).join('') + '</div>';
     function vwSubSet(p, t, k) {
       state.ui.vwSub = Object.assign({}, state.ui.vwSub, { [t]: k }); vwPgSet(p, t, 0);
@@ -22256,7 +22298,7 @@
         + cell('Open positions', String(openN), pendN ? pendN + ' order' + (pendN === 1 ? '' : 's') + ' waiting' : 'no orders waiting')
         + cell('Realized', l && l.realized != null ? sgn(l.realized) : '—', closed.length + ' closed · ' + (closed.length ? (rSum >= 0 ? '+' : '') + rSum.toFixed(2) + 'R' : '0R'), l && l.realized != null ? (l.realized >= 0 ? 'pro-pos' : 'pro-neg') : '')
         + cell('Win rate', closed.length ? pct(wins / closed.length * 100) : '—', wins + 'W / ' + (closed.length - wins) + 'L')
-        + cell('Today', tdN + ' fill' + (tdN === 1 ? '' : 's'), 'trading day from 2 AM')
+        + cell('Today', tdN + ' fill' + (tdN === 1 ? '' : 's'), 'trading day from ' + plDayEnd())
         + cell('Risk a trade', risk ? usd(risk) : '—', c.maxLev ? 'leverage cap ' + c.maxLev + 'x' : '')
         + '</div>';
       const kill = k ? '<div class="pro-card" id="botDeskKill"><div class="pro-h"><h3>Kill switch</h3><span class="pro-dim">' + (k.tripped ? '<b class="pro-neg">Tripped: no new trades</b>' : 'stops new trades ' + usd(k.limit) + ' under the best point') + '</span></div>'
@@ -26534,26 +26576,44 @@
       btVisible = BT_PAGE; btOpenTrade = null;
       save(); renderBacktest();
     }
-    function btToggleTrade(id) { btOpenTrade = btOpenTrade === id ? null : id; renderBacktestTable(); }
+    function btToggleTrade(id) { btOpenTrade = btOpenTrade === id ? null : id; if (plOn()) plAnDraw(); else renderBacktestTable(); }
     function btMore() { btVisible += BT_PAGE; renderBacktestTable(); }
     // Older names for the report book's sections: its overview is now "Report", and
     // "Size & mistakes" is the Overview every book has.
     function setBtSec(k) { setAnSec(k === "overview" ? "report" : k === "checks" ? "overview" : k); }
     let btShown = [], btCurShown = "USD";
-    function renderBacktest() {
-      if (!document.getElementById("anReport")) return;
-      const book = anReportBook();
-      if (!book) return;
-      const all0 = btState(), broker = book.reportBroker, from = anRange();
+    // A broker report's book worked out: its files and rows, the trades built from them (inCur), those of the picked pair, period
+    // and Placed by (shown) with their figures (s), and the check that every row is in exactly one trade.
+    function btCalc(book) {
+      const all0 = btState(), broker = book.reportBroker;
       const mine = {};
       all0.files.forEach(f => { if (f.broker === broker) mine[f.id] = 1; });
       // Only this broker's uploads from here on, each transaction once.
       const raw = all0.rows.filter(r => mine[r.file]);
-      const bt = { files: all0.files.filter(f => mine[f.id]), rows: btSkipDupes(raw) };
-      const mineRows = bt.rows.filter(r => repBookId(broker, r.cur) === book.id), empty = !mineRows.length;
+      const files = all0.files.filter(f => mine[f.id]), all = btSkipDupes(raw);
+      const mineRows = all.filter(r => repBookId(broker, r.cur) === book.id);
       const twice = raw.filter(r => repBookId(broker, r.cur) === book.id).length - mineRows.length;
       const ats = mineRows.map(r => r.at).sort();
-      const fromApi = bt.files.some(f => f.id === CDX_FILE), fromRep = bt.files.some(f => f.id !== CDX_FILE);
+      const X = { book, files, mineRows, empty: !mineRows.length, twice, ats, fromApi: files.some(f => f.id === CDX_FILE), fromRep: files.some(f => f.id !== CDX_FILE) };
+      if (X.empty) return X;
+      // This book's currency only; the same broker in another currency is its own book.
+      // Its money is shown in the currency on screen, at the book's own rate.
+      const cur = viewCur(), k = fxk(book, cur);
+      const conv = r => k === 1 ? r : Object.assign({}, r, { gross: r.gross * k, settle: r.settle * k, fee: r.fee * k, net: r.net * k });
+      const inCur = btTrades(all.map(conv)).filter(t => repBookId(broker, t.cur) === book.id);
+      const pairs = uniq(inCur.map(t => t.sym)).sort();
+      const pair = pairs.indexOf(state.ui.btPair) !== -1 ? state.ui.btPair : "all";
+      // The Analysis period applies here too, by the day a trade closed (or opened, if still open).
+      const shown = inCur.filter(t => (pair === "all" || t.sym === pair) && anInRange(t.day) && (!anByMode() || btTradeBy(t) === anByMode()));
+      btShown = shown; btCurShown = cur;
+      const rowsCur = mineRows.map(conv), legs = sum(inCur.map(t => t.legs.length)), rowNet = sum(rowsCur.map(r => r.net)), tradeNet = sum(inCur.map(t => t.net));
+      return Object.assign(X, { cur, k, inCur, pairs, pair, shown, s: btStats(shown), legs, rowNet, tradeNet, rowsN: rowsCur.length, ok: legs === rowsCur.length && Math.abs(rowNet - tradeNet) < 0.005, filesBad: files.filter(f => !f.checked).length });
+    }
+    function renderBacktest() {
+      if (!document.getElementById("anReport")) return;
+      const book = anReportBook();
+      if (!book) return;
+      const X = btCalc(book), bt = { files: X.files }, { mineRows, empty, twice, ats, fromApi, fromRep } = X;
       document.getElementById("btTitle").innerText = book.name + " · trades from " + (fromApi && fromRep ? "its report and API" : fromApi ? "its API" : "its report");
       document.getElementById("btSub").innerText = bt.files.length + " file" + (bt.files.length === 1 ? "" : "s") + " · " + mineRows.length + " row" + (mineRows.length === 1 ? "" : "s")
         + (ats.length ? " · " + fmtDay(ats[0].slice(0, 10)) + " " + ats[0].slice(0, 4) + " to " + fmtDay(ats[ats.length - 1].slice(0, 10)) + " " + ats[ats.length - 1].slice(0, 4) : "");
@@ -26566,17 +26626,8 @@
         renderBacktestChart([]);
         return;
       }
-      // This book's currency only; the same broker in another currency is its own book.
-      // Its money is shown in the currency on screen, at the book's own rate.
-      const cur = viewCur(), k = fxk(book, cur);
-      const conv = r => k === 1 ? r : Object.assign({}, r, { gross: r.gross * k, settle: r.settle * k, fee: r.fee * k, net: r.net * k });
-      const inCur = btTrades(bt.rows.map(conv)).filter(t => repBookId(broker, t.cur) === book.id);
+      const { cur, k, inCur, pairs, pair, shown, s, legs, rowNet, tradeNet, rowsN, ok, filesBad } = X;
       if (k !== 1) document.getElementById("btSub").innerText += " · shown in " + cur + " at ₹" + cleanNum(fxRate(book)) + "/$";
-      const pairs = uniq(inCur.map(t => t.sym)).sort();
-      const pair = pairs.indexOf(state.ui.btPair) !== -1 ? state.ui.btPair : "all";
-      // The Analysis period applies here too, by the day a trade closed (or opened, if still open).
-      const shown = inCur.filter(t => (pair === "all" || t.sym === pair) && anInRange(t.day) && (!anByMode() || btTradeBy(t) === anByMode()));
-      btShown = shown; btCurShown = cur;
 
       // ---- filters ----
       const sel = "bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-slate-200 text-[11px]";
@@ -26587,7 +26638,6 @@
       if (clr) clr.onclick = () => btPick("btPair", "all");
 
       // ---- headline numbers ----
-      const s = btStats(shown);
       const pos = v => v >= 0 ? "text-emerald-400" : "text-rose-400";
       const cards = [
         { label: "Net P&L", val: signedMoney(s.net, cur), sub: `${s.n} closed · avg ${signedMoney(s.avg, cur, repDp(cur))}`, color: pos(s.net) },
@@ -26610,12 +26660,8 @@
           <div class="my-0.5"><div class="text-base sm:text-lg font-bold ${c.color} mono-num">${c.html || esc(c.val)}</div><div class="text-[10px] text-slate-400 truncate">${statSub(esc(c.sub))}</div></div></div>`).join("");
 
       // ---- check: every stored row of this currency is in exactly one trade ----
-      const rowsCur = mineRows.map(conv);
-      const legs = sum(inCur.map(t => t.legs.length)), rowNet = sum(rowsCur.map(r => r.net)), tradeNet = sum(inCur.map(t => t.net));
-      const ok = legs === rowsCur.length && Math.abs(rowNet - tradeNet) < 0.005;
-      const filesBad = bt.files.filter(f => !f.checked).length;
       document.getElementById("btCheck").innerHTML = `<div class="px-3 py-2 rounded-lg border ${ok && !filesBad ? "border-emerald-500/40 text-emerald-300" : "border-rose-500/40 text-rose-300"}">`
-        + (ok ? `✓ All ${rowsCur.length} report rows are in ${inCur.length} trades, adding up to ${signedMoney(rowNet, cur)}, the same as the rows.` : `⚠ ${rowsCur.length} rows but ${legs} placed in trades (${signedMoney(rowNet, cur)} vs ${signedMoney(tradeNet, cur)}).`)
+        + (ok ? `✓ All ${rowsN} report rows are in ${inCur.length} trades, adding up to ${signedMoney(rowNet, cur)}, the same as the rows.` : `⚠ ${rowsN} rows but ${legs} placed in trades (${signedMoney(rowNet, cur)} vs ${signedMoney(tradeNet, cur)}).`)
         + (twice ? ` ${twice} row${twice === 1 ? "" : "s"} from the API ${twice === 1 ? "is" : "are"} already in an uploaded report and count${twice === 1 ? "s" : ""} once.` : "")
         + (filesBad ? ` ⚠ ${filesBad} file${filesBad === 1 ? "" : "s"} did not match the report's total; see Settings → Connections → Broker Report Files.` : "")
         + (shown.length !== inCur.length ? ` <span class="text-slate-400">Showing ${shown.length} of them.</span>` : "") + `</div>`;
@@ -27529,7 +27575,7 @@
       // On phones a .pl-stack table is drawn as cards, each number under its column's name (style#phone-fit).
       const stack = / pl-stack /.test(' ' + (o.cls || '') + ' ');
       return '<div class="pl-box"><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
-        + rows.map(r => { const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + '"' + (stack ? ' data-l="' + esc(cols[i] ? cols[i][0] : '') + '"' : '') + '>' + c + '</td>').join('') + '</tr>'; }).join('')
+        + rows.map(r => { if (r.full) return '<tr class="' + (r.cls || '') + '"><td colspan="' + cols.length + '">' + r.full + '</td></tr>'; const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + '"' + (stack ? ' data-l="' + esc(cols[i] ? cols[i][0] : '') + '"' : '') + '>' + c + '</td>').join('') + '</tr>'; }).join('')
         + '</tbody></table></div>';
     }
     // cells: { l, v, sub, t (tone class), big, tip }
@@ -28888,6 +28934,7 @@
     const PL_BOT = [['now', 'Now', 0], ['strats', 'Strategies', 0], ['seen', 'Activity', 0], ['skip', 'Skipped', 0], ['lvb', 'Against the backtest', 0], ['vs', 'Trade by trade', 0], ['dd', 'Drawdown alert', 0],
       ['res', 'Result', 1], ['sets', 'Setups', 1], ['months', 'Months', 1], ['trades', 'Trades', 1], ['lp', 'Losing phase', 1], ['rules', 'Rules and limits', 1],
       ['plan', 'What to risk', 2], ['worst', 'Worst cases', 2], ['ahead', 'Months ahead', 2], ['part', 'Each strategy', 2], ['sweep', 'Stops and exits', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
+    const plDayEnd = () => dayCutoff() ? hhmm(dayCutoff()) + ' IST' : 'midnight';
     const plWarn = (t, id) => '<p class="pl-warn"' + (id ? ' id="' + id + '"' : '') + '>' + t + '</p>', plLinkBtn = (t, fn) => '<button type="button" class="pl-a" onclick="' + fn + '">' + t + '</button>';
     // A number that is money or R, green or red by its sign.
     const plTo = (v, t) => '<span class="' + (v > 1e-9 ? 'pl-pos' : v < -1e-9 ? 'pl-neg' : '') + '">' + t + '</span>';
@@ -28940,7 +28987,7 @@
           return { q: 'How is the live bot doing?', act: '<span>CoinDCX, real orders</span>' + set, a: ['', on.label, '. ' + (openN ? cxN(openN, 'open trade') : 'No open trade') + (pendN ? ' and ' + cxN(pendN, 'order') + ' waiting' : '') + '.' + (got ? ' Booked so far: ' + g2(l.realized) + ' on ' + cxN(shut.length, 'closed trade') + '.' : '')],
             cls: 'cx-sm', main: l ? '<div class="vw-st">' + kill + (proBotOpenHtml('bot', '') || plBotOpen([], { act: [], open: 0 })) + '</div>' : noFile,
             facts: [{ ...cxF('Status', on.label, on.why, on.tone === 'on' ? 'pos' : on.tone === 'off' ? 'neg' : '', 'botDeskStatus') }, cxF('Booked', got ? g2(l.realized) : 'not known yet', cxN(shut.length, 'closed trade') + ', ' + R(rSum), got ? T(l.realized) : '', 'botNow_got'), cxF('Win rate', shut.length ? pct(won / shut.length * 100) : 'none closed', won + 'W / ' + (shut.length - won) + 'L', '', 'botNow_win'),
-              cxF('Today', cxN(tdN, 'fill'), 'trading day from 2 AM', '', 'botNow_today'), cxF('Risk a trade', Number(lc.risk) > 0 ? botMoney(Number(lc.risk), 2) : 'not set', lc.maxLev ? 'leverage cap ' + lc.maxLev + 'x' : '', '', 'botNow_risk')] };
+              cxF('Today', cxN(tdN, 'fill'), 'trading day from ' + plDayEnd(), '', 'botNow_today'), cxF('Risk a trade', Number(lc.risk) > 0 ? botMoney(Number(lc.risk), 2) : 'not set', lc.maxLev ? 'leverage cap ' + lc.maxLev + 'x' : '', '', 'botNow_risk')] };
         },
         strats() {
           const ls = botLiveStats(), X1 = BOT_STRATS.map(s => ({ label: s.label, on: lc[s.on] !== false && lc[s.on] !== 0, risk: botStratRisk(lc, s.k), x: ls[s.k] })).concat(botAddedLive(lc)).sort((p, q) => q.on - p.on), tr = X1.filter(s => s.x.n).sort((p, q) => q.x.r - p.x.r), hi = tr[0], lo = tr[tr.length - 1], on = X1.filter(s => s.on), pnl = sum(X1.map(s => s.x.pnl)), say = s => R(s.x.r) + ' in ' + cxN(s.x.n, 'trade');
@@ -29089,6 +29136,294 @@
     }
     VW_DRAW.bot = () => renderBotTab();
 
+    // ---- Analysis (v.367): its filters folded to one line, like Signals', and one view at a time in every section. renderAnalysis
+    // works the trades out once (plAnX); a tap on a view draws from that. ----
+    const inAnScope = fn => { const was = tgtScope; tgtScope = false; try { return fn(); } finally { tgtScope = was; } };
+    const PL_AN = {
+      report: [['eq', 'Equity curve'], ['pair', 'By pair'], ['day', 'By day'], ['check', 'The report']],
+      overview: [['say', 'What stands out'], ['by', 'Results by'], ['rules', 'Your rules'], ['bad', 'Mistakes'], ['brok', 'Brokers']],
+      demo: [['sum', 'Your exits and the plan'], ['tr', 'Trade by trade']],
+      size: [['time', 'Over time'], ['bk', 'By size']],
+      trades: [['list', 'Trade by trade'], ['rep', 'Report trades'], ['raw', 'Prices and edit']],
+      ai: [['res', 'The review'], ['each', 'Each trade']]
+    };
+    let plAnX = null, plAnBrok = null;
+    const plAnFOpen = () => state.ui.plAnFilters === true;
+    function plAnToggle() {
+      state.ui.plAnFilters = !plAnFOpen(); save(); plAnHead();
+      if (!plAnFOpen()) return;
+      document.querySelectorAll('#view-analysis .sig-panel').forEach(d => { d.open = true; });
+      const p = document.querySelector('#view-analysis .sig-panels'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    function plAnReset() { if (state.ui.btPair) state.ui.btPair = 'all'; anResetFilters(); if (!anRulesDefault()) resetAnRules(); }
+    // The one-line summary: [name, what it is set to, changed].
+    function plAnChips() {
+      const per = anPeriodMode(), rg = anRangeFull(), by = anByMode(), mkt = anMarketMode(), a = anBtcHere ? anAssetMode() : '', cm = SIG_COIN_MODES.find(x => x.k === anCoinMode()), tg = anTgt(), mv = anStopRule(), tr = anTrailRule(), rep = anReportBook();
+      const pair = rep ? (state.ui.btPair && state.ui.btPair !== 'all' ? state.ui.btPair : '') : state.ui.anPair, out = [['Period', per === 'all' ? 'All history' : rg.from || rg.to ? fmtSpan(rg.from || rg.to, rg.to || todayDay()) : anPeriodLabel(per), per !== 'all']];
+      if (pair) out.push(['Pair', btSym(pair), true]);
+      out.push(['Placed by', by === 'auto' ? 'The bot' : by === 'manual' ? 'You' : 'You and the bot', !!by]);
+      if (mkt) out.push(['Market', marketOf(mkt).label, true]);
+      out.push(['Channel', state.ui.anChan ? chanLabel(state.ui.anChan) : 'All', !!state.ui.anChan]);
+      if (a) out.push(['Assets', assetOf(a).label, true]);
+      if (anBtcHere) out.push(['Coins', anCoinCur ? coinSetTxt(anCoinCur, cm.label) : 'All', !!anCoinCur]);
+      if (anKind() === 'fib') out.push(['Level', anLvl() || 'All', !!anLvl()]);
+      if (anKind() === 'trendline') out.push(['Type', anTlType() ? anTlType().label : 'All', !!anTlType()]);
+      if (anBtcHere) out.push(['BTC', mktFilter() ? mktDaysTxt() : 'Any', !!mktFilter()]);
+      if (anBtcHere && mvFilter()) out.push(['BTC move', mvHint(), true]);
+      out.push(['Exits', tg ? 'Demo, ' + tg.k + (tr ? ', ' + tr.label.replace(/^Trail TP ?/i, 'trail ') : '') : 'Your own', !!tg]);
+      if (tg) out.push(['Move stop', mv ? mv.label.replace(/^(Move SL|SL shift) ?/i, '') : 'Off', !!mv], ['Hold', anHold() === 'tp' ? 'Till TP / SL' : AN_HOLDS.find(x => x.k === anHold()).label, anHold() !== 'tp']);
+      out.push(['Fees', anNoFee() ? 'Off' : 'On', anNoFee()]);
+      return out;
+    }
+    function plAnHead() {
+      const panels = document.querySelector('#view-analysis .sig-panels'); if (!panels) return;
+      let h = document.getElementById('plAnFbar');
+      if (!h) {
+        h = document.createElement('div'); h.id = 'plAnFbar'; h.className = 'pl-fbar pl-only'; panels.parentElement.insertBefore(h, panels);
+        // How it is worked out goes under the section: over the tabs it was one more line before the first number.
+        const how = document.getElementById('anHowLive').parentElement; how.classList.add('pl-anhow'); document.getElementById('view-analysis').appendChild(how);
+      }
+      document.body.classList.toggle('pl-afopen', plAnFOpen());
+      const C = plAnChips();
+      h.innerHTML = '<div class="pl-fl">' + C.map(c => '<span class="pl-f"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
+        + '<div class="pl-fbtn"><button type="button" id="plAnAll" class="pl-btn ink" onclick="plAnToggle()">' + (plAnFOpen() ? 'Close filters' : 'All filters') + '</button>' + (C.some(c => c[2]) || anKind() ? '<button type="button" id="plAnReset" class="pl-btn" onclick="plAnReset()">Reset</button>' : '') + '</div>';
+    }
+    function plAnHost(k) {
+      const sec = document.querySelector('#view-analysis [data-ansec="' + k + '"]'); sec.classList.add('pl-has');
+      let h = document.getElementById('plAn_' + k);
+      if (!h) { h = document.createElement('div'); h.id = 'plAn_' + k; h.className = 'pl-host'; h.dataset.nofold = ''; sec.insertBefore(h, sec.firstChild); }
+      return h;
+    }
+    // One of the tab's own settings (state.ui), or a page of a table, and the section on screen again.
+    function plAnSet(k, v, t) { state.ui[k] = v; if (t) state.ui.vwPg = Object.assign({}, state.ui.vwPg, { [t]: 0 }); save(); withOutcomeCache(() => inAnScope(() => plAnDraw())); }
+    const plAnPg = (t, per, rows, sec) => vwPage(rows, per, (state.ui.vwPg || {})[t], "vwPgSet('an_" + sec + "','" + t + "',$)");
+    function plAnDraw(X) {
+      if (X) plAnX = X;
+      if (!plAnX) return;
+      plAnHead();
+      plAnStrip();
+      const k = anCurSec(), D = { report: plAnReport, overview: plAnOver, demo: plAnDemo, size: plAnSize, trades: plAnTrades, market: plAnMarket, ai: plAiDraw }[k];
+      if (k === 'market') return D();
+      const host = plAnHost(k);
+      if (!plAnX.rows.length && k !== 'ai' && k !== 'trades') { host.innerHTML = '<div class="pl-box pl-empty">Nothing to show here yet: the line above says why.</div>'; return; }
+      D(host);
+    }
+    // The eight figures on top, written like the rest of the tab: a true minus, commas, and small lines that fit one line.
+    function plAnStrip() {
+      const st = document.getElementById('anStrip'); if (!st) return;
+      const w = document.createTreeWalker(st, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) L.push(w.currentNode);
+      L.forEach(n => { n.nodeValue = n.nodeValue.replace(/(^|[\s(])-(?=[₹$]?\d)/g, '$1−').replace(' with a stop · total ', ' with a stop, ').replace(/ · /g, ', '); });
+    }
+    // Which of a section's views are drawn (keep: the ones that apply), and the views themselves (f).
+    const plAnShow = (host, sec, f, keep) => vwShow(host, 'an_' + sec, [''], PL_AN[sec].filter(x => !keep || keep(x[0])).map(x => ({ k: x[0], l: x[1] })), f);
+    // A bar of money from the zero line; a column of them is on one scale.
+    const plMoSpan = V => [Math.min(0, ...V), Math.max(0, ...V)];
+    const plMoBar = (v, sp, cur) => bkBar(v, sp[0], sp[1], signedMoney(v, cur));
+    const plMoTone = v => v > 0.004999 ? 'pos' : v < -0.004999 ? 'neg' : '';
+    // The most and the least of a list of groups { k, net, n }, as one line.
+    function plAnHiLo(G, cur, made, lost) {
+      const S = G.slice().sort((a, b) => b.net - a.net), hi = S[0], lo = S[S.length - 1], on = g => ' on ' + cxN(g.n, 'trade');
+      if (!hi) return ['', 'No closed trade here yet', '.'];
+      if (hi === lo) return ['', hi.k, ': ' + signedMoney(hi.net, cur) + on(hi) + '.'];
+      return [hi.net > 0 ? '' : 'None is in profit. ', hi.k + (hi.net > 0 ? ' ' + made : ' lost the least'), ': ' + signedMoney(hi.net, cur) + on(hi) + '. ' + lo.k + (lo.net < 0 ? ' ' + lost : ' made the least') + ': ' + signedMoney(lo.net, cur) + on(lo) + '.'];
+    }
+
+    // Report: the running total, by pair, by day; a broker report's book adds what its files add up to.
+    function plAnReport(host) {
+      const { rows, cur, BT, pool } = plAnX, M = (v, dp) => signedMoney(v, cur, dp), dp = repDp(cur), s = btStats(rows.map(x => anRepTrade(x.t)).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : 0)), C = s.closed, day = t => t.end.slice(0, 10);
+      const cnt = {}; (BT ? BT.inCur.map(t => t.sym) : pool.map(x => x.t.symbol)).forEach(p => { cnt[p] = (cnt[p] || 0) + 1; });
+      const cur0 = BT ? BT.pair === 'all' ? '' : BT.pair : state.ui.anPair || '', all = sum(Object.values(cnt)), fn = BT ? "btPick('btPair',this.value||'all')" : "anSet('anPair',this.value)";
+      const act = '<label class="pl-sel">Pair <select id="' + (BT ? 'btPairSel' : 'anPairSel') + '" class="fsel-s' + (cur0 ? ' set' : '') + '" onchange="' + fn + '"><option value="">All pairs (' + all + ')</option>' + Object.keys(cnt).sort().concat(cur0 && !cnt[cur0] ? [cur0] : []).map(p => '<option value="' + esc(p) + '"' + (p === cur0 ? ' selected' : '') + '>' + esc(btSym(p)) + ' (' + (cnt[p] || 0) + ')</option>').join('') + '</select></label>';
+      const by = of => { const o = {}; C.forEach(t => { const k = of(t); (o[k] = o[k] || []).push(t); }); return Object.keys(o).map(k => ({ k, st: btStats(o[k]) })).map(g => Object.assign(g, { net: g.st.net, n: g.st.n })); };
+      plAnShow(host, 'report', {
+        eq() {
+          let e = 0, pk = 0, at = 0; const EQ = [0].concat(C.map(t => (e += t.net))), DD = EQ.map((v, i) => { if (v > pk) { pk = v; at = i; } return v - pk; }), under = -DD[DD.length - 1];
+          return { q: 'How has your money moved?', act, cls: 'cx-sm', a: under > 0.005 ? ['You are ', money(under, cur, dp) + ' under your best point', at ? ' of ' + fmtDayYr(day(C[at - 1])) + '.' : ', which is where you started.'] : ['You are ', 'at your best point so far', '.'],
+            main: curveHtml({ id: 'plAnEq', title: 'Net P&amp;L so far, trade by trade', what: 'a trade', side: '', vals: EQ, fmt: v => v ? M(v, 0) : money(0, cur, 0), startLab: () => 'start', dd: DD, ddFmt: v => v ? M(v, 0) : money(0, cur, 0), ddLab: 'Under the last high', date: j => fmtDayYr(day(C[j - 1])),
+              tip: j => !j ? '<b>Start</b><div>' + esc(money(0, cur)) + '</div>' : '<b>' + esc(btSym(C[j - 1].sym)) + '</b> ' + esc(btWhen(C[j - 1].end)) + [].concat(btTipLines(C, EQ, j, cur)).map(l => '<div>' + esc(l) + '</div>').join('') }),
+            facts: [cxF('Closed trades', cxInt(s.n), fmtSpan(C[0].day, C[C.length - 1].day)), cxF('Average trade', M(s.avg, dp), anNoFee() ? 'before fees' : 'after fees', plMoTone(s.avg)), cxF('Average win and loss', M(s.avgWin, dp) + ' / ' + M(s.avgLoss, dp), ''),
+              cxF('Longest runs', s.winRun + ' won, ' + s.lossRun + ' lost', 'in a row'), cxF('Fees', money(s.fees, cur, dp), s.funding ? 'funding ' + M(s.funding, dp) : ''), cxF('Average hold', s.avgHeld == null ? 'not known' : btHeld(Math.round(s.avgHeld)), ''), BT ? cxF('Open now', String(BT.s.open.length), BT.s.open.length ? M(BT.s.openNet) + ' so far' : 'no open trade') : null].filter(Boolean) };
+        },
+        pair() {
+          const G = by(t => t.sym).sort((a, b) => b.net - a.net), sp = plMoSpan(G.map(g => g.net)), pg = plAnPg('anPair', 11, G, 'report'), won = G.filter(g => g.net > 0), S = G.map(g => ({ k: btSym(g.k), net: g.net, n: g.n }));
+          return { q: 'Which coins make or lose you money?', act, a: plAnHiLo(S, cur, 'made the most', 'lost the most'), ctl: pg.html, main: plTbl([['Pair'], ['Trades', 1], ['Won', 1], ['Fees', 1], ['Net P&amp;L']], pg.rows.map(g => ({ attr: 'data-anpair="' + esc(g.k) + '" onclick="plAnPair(this.dataset.anpair)" title="Show only this pair on the whole tab"', cls: g.k === cur0 ? 'on' : '', cells: ['<b>' + esc(btSym(g.k)) + '</b>', g.n, pct(g.st.winRate), money(g.st.fees, cur, dp), plMoBar(g.net, sp, cur)] })), { id: 'plAnPairs', cls: 'pl-stack t1 vt vt-mb go' }),
+            facts: [cxF('Coins traded', cxInt(G.length), ''), cxF('In profit', won.length + ' of ' + G.length, ''), cxF('Made by those', M(sum(won.map(g => g.net)), dp), '', plMoTone(sum(won.map(g => g.net)))), cxF('Lost by the others', M(sum(G.filter(g => g.net <= 0).map(g => g.net)), dp), '', plMoTone(sum(G.filter(g => g.net <= 0).map(g => g.net))))], how: 'Closed trades of each pair, the best on top. Tap one to see the whole tab for that pair only; the Pair list brings the others back.' };
+        },
+        day() {
+          const G = by(t => t.day).sort((a, b) => a.k < b.k ? 1 : -1), sp = plMoSpan(G.map(g => g.net)), pg = plAnPg('anDay', 11, G, 'report'), up = G.filter(g => g.net > 0), dn = G.filter(g => g.net < 0), S = G.slice().sort((a, b) => b.net - a.net), hi = S[0], lo = S[S.length - 1];
+          return { q: 'Which days made or lost money?', act, a: ['', up.length + ' of ' + cxN(G.length, 'trading day') + ' ended in profit', ', ' + M(sum(G.map(g => g.net)) / G.length, dp) + ' a day on average.'], ctl: pg.html, main: plTbl([['Day'], ['Trades', 1], ['Won', 1], ['Fees', 1], ['Net P&amp;L']], pg.rows.map(g => ['<b>' + esc(fmtDayY(g.k)) + '</b> <span class="pl-mut">' + parseDay(g.k).toLocaleDateString('en-GB', { weekday: 'short' }) + '</span>', g.n, g.st.wins, money(g.st.fees, cur, dp), plMoBar(g.net, sp, cur)]), { id: 'plAnDays', cls: 'pl-stack t1 vt vt-mb' }),
+            facts: [cxF('Days in profit', pct(up.length / G.length * 100), up.length ? M(sum(up.map(g => g.net)) / up.length, dp) + ' on average' : ''), cxF('Days in loss', pct(dn.length / G.length * 100), dn.length ? M(sum(dn.map(g => g.net)) / dn.length, dp) + ' on average' : ''), cxF('Best day', M(hi.net, dp), fmtDayY(hi.k) + ', ' + cxN(hi.n, 'trade'), plMoTone(hi.net)), cxF('Worst day', M(lo.net, dp), fmtDayY(lo.k) + ', ' + cxN(lo.n, 'trade'), plMoTone(lo.net)), cxF('Trades a day', (C.length / G.length).toFixed(1), 'on days you traded')], how: 'Closed trades by the day they closed, the newest on top. A trading day ends at ' + plDayEnd() + '.' };
+        },
+        check() {
+          const b = BT, ok = b.ok && !b.filesBad;
+          return { q: 'Does the broker\'s report add up?', act, attr: ' id="btCheck"', a: b.ok ? ['', 'Yes', ': all ' + cxInt(b.rowsN) + ' report rows are in ' + cxInt(b.inCur.length) + ' trades, adding up to ' + M(b.rowNet) + ', the same as the rows.'] : ['', 'No', ': ' + cxInt(b.rowsN) + ' rows but ' + cxInt(b.legs) + ' placed in trades (' + M(b.rowNet) + ' vs ' + M(b.tradeNet) + ').'],
+            note: [b.twice ? b.twice + ' row' + (b.twice === 1 ? '' : 's') + ' from the API ' + (b.twice === 1 ? 'is' : 'are') + ' already in an uploaded report and count' + (b.twice === 1 ? 's' : '') + ' once.' : '', b.filesBad ? b.filesBad + ' file' + (b.filesBad === 1 ? '' : 's') + ' did not match the report\'s total; see Settings → Connections → Broker Report Files.' : ''].filter(Boolean),
+            main: ' ', wide: 1, facts: [cxF('Trades from', b.fromApi && b.fromRep ? 'its report and API' : b.fromApi ? 'its API' : 'its report', b.book.name), cxF('Files', String(b.files.length), ''), cxF('Report rows', cxInt(b.mineRows.length), b.ats.length ? fmtSpan(b.ats[0].slice(0, 10), b.ats[b.ats.length - 1].slice(0, 10)) : ''), cxF('Trades', cxInt(b.inCur.length), b.shown.length !== b.inCur.length ? 'showing ' + cxInt(b.shown.length) + ' of them' : ''), cxF('Adding up to', M(b.rowNet), b.k !== 1 ? 'shown in ' + cur + ' at ₹' + cleanNum(fxRate(b.book)) + '/$' : '', plMoTone(b.rowNet))],
+            how: 'Every row of the report must be in exactly one trade, and the trades must add up to the rows. How the trades are built from the rows is under "How trades are built from a broker report" below.' };
+        }
+      }, k => k !== 'check' || !!BT);
+    }
+    function plAnPair(k) { if (plAnX.BT) return btPick('btPair', state.ui.btPair === k ? 'all' : k); anSet('anPair', state.ui.anPair === k ? '' : k); }
+
+    // Overview: what the trades say, taken apart a few ways.
+    function plAnOver(host) {
+      const { rows, cur } = plAnX, M = (v, dp) => signedMoney(v, cur, dp), dp = repDp(cur), N = rows.length;
+      const broke = x => AN_RULES.some(r => (!r.applies || r.applies(x)) && r.broke(x)), clean = rows.filter(x => !broke(x)), dirty = rows.filter(broke), sC = anStats(clean), sD = anStats(dirty);
+      const flags = () => Object.keys(AN_FLAGS).map(k => { const g = rows.filter(x => x.flags.indexOf(k) !== -1); return { k, f: AN_FLAGS[k], g, s: anStats(g) }; }).filter(x => x.g.length).sort((a, b) => a.s.net - b.s.net);
+      const rs = (n, st) => n ? cxN(n, 'trade') + ', ' + pct(st.winRate) + ' won, ' + M(st.avg, dp) + ' each' : 'no trades';
+      plAnShow(host, 'overview', {
+        say() {
+          const L = anInsightList(rows, cur), ic = { good: ['✓', 'pos'], bad: ['✕', 'neg'], warn: ['!', 'warn'] }, net = sum(rows.map(x => x.t.pnl)), w = anGroups(rows, 'setup').filter(g => g.n >= AN_INS_MIN && g.net < 0).pop();
+          return { q: 'What stands out?', act: 'groups of ' + AN_INS_MIN + '+ trades', a: L.length ? ['', L[0].head, ': ' + L[0].why.replace(/ · /g, ', ') + (/\.$/.test(L[0].why) ? '' : '.')] : ['', 'Not enough trades here to say much yet', '. Widen the period or clear a filter.'],
+            main: L.length ? plTbl([['What'], ['The numbers']], L.map(i => ({ attr: 'data-ins="' + i.tone + '"', cells: ['<span class="pl-ic ' + ic[i.tone][1] + '">' + ic[i.tone][0] + '</span><b>' + esc(i.head) + '</b>', esc(i.why.replace(/ · /g, ', '))] })), { id: 'plAnSay', cls: 'pl-stack t1 vt vt-sy' }) : '', fh: 'What if',
+            facts: [cxF('As it is', M(net, dp), cxN(N, 'trade'), plMoTone(net)), w ? cxF('Without ' + (w.k === 'No alert' ? 'trades with no alert' : w.k), M(net - w.net, dp), w.n + ' fewer trades', plMoTone(net - w.net)) : null, clean.length && dirty.length ? cxF('Only trades that kept every rule', M(sC.net, dp), cxN(clean.length, 'trade'), plMoTone(sC.net)) : null].filter(Boolean) };
+        },
+        by() {
+          const dim = AN_BD_DIMS.some(d => d.k === state.ui.anBdDim) ? state.ui.anBdDim : 'setup', D = AN_BD_DIMS.find(d => d.k === dim), G = anGroups(rows, dim), sp = plMoSpan(G.map(g => g.net)), R = G.filter(g => g.avgR != null).sort((a, b) => b.avgR - a.avgR), W = G.slice().sort((a, b) => b.win - a.win), pg = plAnPg('anBy', 11, G, 'overview');
+          return { q: 'Where do your results come from?', a: plAnHiLo(G, cur, 'made the most', 'lost the most'), ctl: '<div class="pl-seg sm" id="anBdDims">' + AN_BD_DIMS.map(d => plChip(d.k === dim, esc(d.label), "plAnSet('anBdDim','" + d.k + "','anBy')", 'data-bd="' + d.k + '"')).join('') + '</div>' + pg.html,
+            main: plTbl([[esc(D.label)], ['Trades', 1], ['Won', 1], ['Avg R', 1], ['Net P&amp;L']], pg.rows.map(g => ({ attr: 'data-bdk="' + esc(g.k) + '"' + (dim === 'setup' ? ' onclick="plAnSetup(this.dataset.bdk)" title="Show only these trades on the whole tab"' : ''), cells: ['<b>' + esc(g.k) + '</b>', g.n, pct(g.win), g.avgR == null ? '<span class="pl-mut" title="None of these has a stop, so no R">no stop</span>' : plRv(g.avgR), plMoBar(g.net, sp, cur)] })), { id: 'plAnBy', cls: 'pl-stack t1 vt vt-mb' + (dim === 'setup' ? ' go' : '') }),
+            facts: [cxF('Groups in profit', G.filter(g => g.net > 0).length + ' of ' + G.length, ''), R.length ? cxF('Best a trade', rfmt(R[0].avgR), R[0].k + ', ' + cxN(R[0].n, 'trade'), plMoTone(R[0].avgR)) : null, R.length > 1 ? cxF('Worst a trade', rfmt(R[R.length - 1].avgR), R[R.length - 1].k + ', ' + cxN(R[R.length - 1].n, 'trade'), plMoTone(R[R.length - 1].avgR)) : null, cxF('Wins most often', pct(W[0].win), W[0].k + ', ' + cxN(W[0].n, 'trade'))].filter(Boolean),
+            how: 'Avg R = the result against what the stop would have lost, on the trades with a stop.' + (dim === 'setup' ? ' Tap a setup to show only its trades on the whole tab.' : dim === 'hour' ? ' By the hour a trade opened (IST), four hours at a time.' : '') };
+        },
+        rules() {
+          const diff = sC.avg - sD.avg, both = clean.length && dirty.length, cell = (n, st) => n ? '<b>' + plTo(st.avg, M(st.avg, dp)) + '</b>' : '<span class="pl-mut">none</span>';
+          return { q: 'Do your rules pay?', a: both ? ['Each clean trade earns ', money(Math.abs(diff), cur, dp) + (diff >= 0 ? ' more' : ' less'), ' than one that broke a rule. The rule-breaking trades add up to ' + M(sD.net, dp) + '.'] : clean.length ? ['', 'Every trade here kept all five rules', '.'] : ['', 'Every trade here broke a rule', '.'],
+            main: plTbl([['Rule'], ['Kept', 1], ['A trade when kept', 1], ['Broken', 1], ['A trade when broken', 1]], AN_RULES.map(r => { const app = rows.filter(x => !r.applies || r.applies(x)), ok = app.filter(x => !r.broke(x)), bad = app.filter(r.broke); return ['<b>' + esc(r.label) + '</b>', ok.length + ' <span class="pl-mut">of ' + app.length + '</span>', cell(ok.length, anStats(ok)), bad.length ? '<span class="pl-neg">' + bad.length + '</span>' : '0', cell(bad.length, anStats(bad))]; }), { id: 'plAnRules', cls: 'pl-stack t1 vt vt-ru' }),
+            facts: [cxF('Kept every rule', M(sC.net, dp), rs(clean.length, sC), plMoTone(sC.net)), cxF('Broke at least one', M(sD.net, dp), rs(dirty.length, sD), plMoTone(sD.net))], how: 'Worked out from your trades, nothing to tick. A trade is clean when it broke none of the five rules. "Traded from an alert" is judged only from the day alerts were first loaded.' };
+        },
+        bad() {
+          const F = flags(), top = F.find(x => !x.f.note && x.s.net < 0), sp = plMoSpan(F.map(x => x.s.net)), hit = rows.filter(x => x.flags.some(k => !AN_FLAGS[k].note)), ok = rows.filter(x => !x.flags.some(k => !AN_FLAGS[k].note)), so = anStats(ok), sh = anStats(hit);
+          return { q: 'Which mistakes cost the most?', a: !F.length ? ['', 'No mistakes found in this period', '.'] : top ? ['', top.f.label, ': ' + M(top.s.net, dp) + ' on ' + cxN(top.g.length, 'trade') + '.'] : ['', 'None of them lost money', ' here.'],
+            main: plTbl([['Mistake'], ['Trades', 1], ['Of all', 1], ['Won', 1], ['Net P&amp;L']], F.map(x => ({ attr: 'data-anflag="' + x.k + '" onclick="plAnFlag(this.dataset.anflag)" title="' + esc(x.f.why) + '"', cells: ['<b>' + esc(x.f.label) + '</b>' + (x.f.note ? ' <span class="pl-mut">(not a mistake by itself)</span>' : ''), x.g.length, pct(x.g.length / N * 100), pct(x.s.winRate), plMoBar(x.s.net, sp, cur)] })), { id: 'plAnFlags', cls: 'pl-stack t1 vt vt-fl go', empty: 'No mistakes found in this period.' }),
+            facts: [cxF('Trades with a mistake', hit.length + ' of ' + N, M(sh.net, dp) + ' together'), cxF('Trades without one', String(ok.length), M(so.net, dp) + ' together'), F.length ? cxF('Most often', F.slice().sort((a, b) => b.g.length - a.g.length).find(x => !x.f.note) ? F.slice().sort((a, b) => b.g.length - a.g.length).find(x => !x.f.note).f.label : 'none', '') : null].filter(Boolean), how: 'Tap one to list just those trades. One trade can be in more than one row. Hold the pointer over a row to read what it means.' };
+        },
+        brok() {
+          const B = plAnBrok || { lines: [], vc: cur }, L = B.lines, sp = plMoSpan(L.map(l => l.net)), t = B.tot, op = sum(L.map(l => l.open)), pf = v => v === Infinity ? '∞' : v.toFixed(2);
+          return { q: 'How does each broker do?', act: 'in ' + esc(curSym(B.vc) + ' ' + B.vc) + ', each at its own rate', a: plAnHiLo(L.filter(l => l.n).map(l => ({ k: l.name, net: l.net, n: l.n })), B.vc, 'made the most', 'lost the most'),
+            main: plTbl([['Broker'], ['Trades', 1], ['Won', 1], ['Profit factor', 1], ['Fees', 1], ['From'], ['Net P&amp;L']], L.map(l => ({ attr: 'data-anbroker="' + esc(l.k) + '" onclick="anBrokerPick(this.dataset.anbroker)" title="Open this broker"', cls: l.k === B.current ? 'on' : '', cells: ['<b>' + esc(l.name) + '</b>' + (l.own !== B.vc ? ' <span class="pl-mut" title="Converted from ' + esc(l.own) + '">' + esc(l.own) + ' at ₹' + esc(cleanNum(l.rate)) + '</span>' : ''), l.n + (l.open ? ' <span class="pl-mut">+' + l.open + ' open</span>' : ''), l.n ? pct(l.wins / l.n * 100) + ' <span class="pl-mut">' + l.wins + '/' + l.losses + '</span>' : '0', l.n ? pf(l.pf) : '0', money(l.fees, B.vc, dp), l.from, L.length > 1 ? plMoBar(l.net, sp, B.vc) : '<b>' + plTo(l.net, signedMoney(l.net, B.vc)) + '</b>'] })), { id: 'plAnBrok', cls: 'pl-stack t1 vt vt-br go' }),
+            facts: [t && L.length > 1 ? cxF('All together', signedMoney(t.net, B.vc, dp), cxN(t.n, 'trade') + (op ? ', ' + op + ' open' : '') + ', ' + pct(t.n ? t.wins / t.n * 100 : 0) + ' won (' + t.wins + '/' + t.losses + ')', plMoTone(t.net)) : null, t && L.length > 1 ? cxF('Profit factor', pf(t.pf), 'won ÷ lost') : null, t && L.length > 1 ? cxF('Fees', money(sum(L.map(l => l.fees)), B.vc, dp), '') : null].filter(Boolean), how: 'Closed trades of every book, with the filters above. Tap one to open it.' };
+        }
+      });
+    }
+    function plAnSetup(k) {
+      const g = anGroups(plAnX.rows, 'setup').find(x => x.k === k), st = g && g.ex; if (!st) return;
+      Object.assign(state.ui, { anKind: st.kind || 'none', anLvl: st.kind === 'fib' ? st.level : '', anTlType: st.kind === 'trendline' ? st.level : '', anChan: '' }); anVisible = AN_PAGE; save(); renderAnalysis();
+    }
+    // A mistake's trades: the list, with only those on it.
+    function plAnFlag(k) { anFilter = AN_FLAGS[k] ? k : null; state.ui.anSec = 'trades'; state.ui.vw = Object.assign({}, state.ui.vw, { an_trades: 'list' }); state.ui.vwPg = Object.assign({}, state.ui.vwPg, { anTr: 0 }); save(); renderAnalysis(); vwFit(document.querySelector('#plAn_trades')); }
+
+    // Demo vs you: your exits beside the plan's.
+    function plAnDemo(host) {
+      const { rows, cur } = plAnX, M = (v, dp) => signedMoney(v, cur, dp), dp = repDp(cur);
+      if (!anDemoOn()) {
+        host.innerHTML = vwMinus('<div class="cx vw">' + vwSec({ q: 'What if you had held to a plan?', a: ['Pick a target: ', 'your own trades are replayed with a fixed TP and SL', ' instead of the exit you took.'], ctl: '<div class="pl-seg sm" id="anDemoQuick">' + AN_TGTS.filter(x => x.k).map(x => plChip(false, esc(x.k), "setAnTgt('" + x.k + "')", 'data-demotgt="' + x.k + '"')).join('') + '</div>',
+          how: 'It shows what closing early (on the money you saw) or holding past the stop cost you. Each trade with a stop is played from its own entry on Delta\'s candles. Fine-tune Move SL, Trail TP and Hold under All filters.' }) + '</div>');
+        return;
+      }
+      const note = anDemoNote(rows), P = rows.map(x => ({ x, d: anDemoOf(x) })).filter(z => z.d && !z.d.why), n = P.length;
+      if (!n) { host.innerHTML = '<div class="cx vw">' + vwSec({ q: 'What did your exits cost you?', a: ['', anDemoProg || note.n.loading ? 'Reading prices…' : 'Nothing to compare yet', anDemoProg || note.n.loading ? '' : note.n.nostop === rows.length && rows.length ? ': none of these trades has a stop (yours or an alert\'s). Add a stop to a trade, or load the scanner\'s alerts.' : ': no trade here could be replayed.'] }) + '</div>'; return; }
+      const plan = sum(P.map(z => z.d.money)), you = sum(P.map(z => z.d.you)), diff = plan - you, dR = avg(P.map(z => z.d.r - z.d.youR));
+      const G = Object.keys(AN_VERDICTS).map(k => { const g = P.filter(z => z.d.verdict === k); return { k, v: AN_VERDICTS[k], g, diff: sum(g.map(z => z.d.diff)) }; }).filter(x => x.g.length).sort((a, b) => b.v.bad - a.v.bad || b.diff - a.diff), worst = G.filter(x => x.v.bad > 0 && x.diff > 0).sort((a, b) => b.diff - a.diff)[0];
+      const say = Math.abs(diff) < 0.005 ? ['', 'Nothing', ': your exits and the plan made the same.'] : diff > 0 ? ['Your exits cost you ', money(diff, cur, dp), ': ' + rfmt(dR) + ' a trade against the plan.'] : ['Your exits made you ', money(-diff, cur, dp) + ' more', ' than the plan: ' + rfmt(-dR) + ' a trade.'];
+      const facts = [cxF('The plan made', M(plan, dp), cxN(n, 'trade') + ' held to the rules', plMoTone(plan)), cxF('You made', M(you, dp), 'the same trades, your exits', plMoTone(you)), worst ? cxF('Costliest habit', worst.v.label, cxN(worst.g.length, 'trade') + ', ' + money(worst.diff, cur, dp) + ' less than the plan', 'neg') : null].filter(Boolean);
+      plAnShow(host, 'demo', {
+        sum() {
+          const sp = plMoSpan(G.map(x => -x.diff));
+          return { q: 'What did your exits cost you?', a: say, facts, main: plTbl([['What you did'], ['Trades', 1], ['What it means'], ['Against the plan']], G.map(x => ({ attr: 'data-verdict="' + x.k + '" onclick="anDemoPick=this.dataset.verdict;vwSet(\'an_demo\',\'tr\')" title="List these trades"', cells: ['<b class="' + (x.v.bad > 0 ? 'pl-neg' : x.v.bad < 0 ? 'pl-pos' : '') + '">' + esc(x.v.label) + '</b>', x.g.length, esc(x.v.why), plMoBar(-x.diff, sp, cur)] })), { id: 'plAnVerd', cls: 'pl-stack t1 vt vt-vd go' }),
+            how: 'Your trades with a stop, replayed with the plan\'s rules instead of your exit. Against the plan = what you made less what the plan made. Tap a row to list its trades.' };
+        },
+        tr() {
+          const pick = anDemoPick && G.some(x => x.k === anDemoPick) ? anDemoPick : '', L = pick ? P.filter(z => z.d.verdict === pick) : P, pg = plAnPg('anDemo', 8, L, 'demo'), px = v => cleanNum(+(+v).toPrecision(6)), two = (a, b) => a + '<small>' + b + '</small>', at = ms => isFinite(ms) ? balTimeText(ms) : '';
+          return { q: 'What did you do with each trade?', a: say, ctl: '<div class="pl-seg sm">' + [['', 'All', n]].concat(G.map(x => [x.k, x.v.label, x.g.length])).map(x => plChip(pick === x[0], esc(x[1]) + ' ' + x[2], "anDemoPick='" + x[0] + "';vwPgSet('an_demo','anDemo',0)", 'data-verdict="' + x[0] + '"')).join('') + '</div>' + pg.html,
+            main: plTbl([['Trade'], ['Entry and SL'], ['You', 1], ['You closed'], ['The plan', 1], ['The plan closed'], ['Against the plan', 1], ['What you did']], pg.rows.map(z => { const t = z.x.t, o = t.orig || t, d = z.d, v = AN_VERDICTS[d.verdict], out = o.rep ? o.px && o.px.exit : o.exit; return { attr: 'data-demorow="' + esc(t.id) + '" onclick="plAnOpen(this.dataset.demorow)"', cells: [two('<b>' + esc(btSym(t.symbol)) + '</b> ' + plTo(d.px.side === 'long' ? 1 : -1, d.px.side === 'long' ? 'Long' : 'Short'), esc(at(d.px.inMs))), two(px(d.px.entry), 'SL ' + px(d.px.stop)),
+              two(plTo(d.you, M(d.you)), rfmt(d.youR)), two(out > 0 ? px(out) : 'price not known', esc(at(d.youOut))), two(plTo(d.money, M(d.money)), rfmt(d.r)), two(esc(d.label) + (d.bot ? ' <span class="pl-mut" title="' + esc(d.bot) + '">(the bot\'s exits)</span>' : ''), (d.planRes > 1 ? '~' : '') + esc(at(d.planOut))), '<b>' + plTo(-d.diff, M(-d.diff)) + '</b>', '<span class="' + (v.bad > 0 ? 'pl-neg' : v.bad < 0 ? 'pl-pos' : '') + '" title="' + esc(v.why) + '">' + esc(v.label) + '</span>'] }; }), { id: 'anDemoTable', cls: 'pl-stack t1 vt vt-dt go' }),
+            how: 'Newest first; times in IST. ~ = known to the 15m or 4h candle only. Tap a trade to open it.' };
+        }
+      });
+    }
+    function plAnOpen(id) { const x = plAnX && plAnX.rows.find(y => y.t.id === id); if (x) openInspector(x.t); }
+
+    // Position size against the balance at that moment.
+    function plAnSize(host) {
+      const { rows, cur } = plAnX, M = (v, dp) => signedMoney(v, cur, dp), dp = repDp(cur), X = rows.map(x => x.xBal).filter(v => v != null), over = rows.filter(x => x.flags.indexOf('oversize') !== -1), lost = rows.filter(x => x.flags.indexOf('lossOver') !== -1), lim = uniq(rows.map(x => x.a.maxNotionalX || 3)), big = rows.filter(x => x.xBal != null).sort((a, b) => b.xBal - a.xBal)[0];
+      const facts = [cxF('Average', X.length ? avg(X).toFixed(1) + '×' : 'not known', 'your balance'), cxF('Biggest', big ? big.xBal.toFixed(1) + '×' : 'not known', big ? btSym(big.t.symbol) + ', ' + fmtDayYr(big.t.date) : ''), cxF('Oversized', over.length + ' of ' + rows.length, 'your limit: ' + lim.map(v => v + '×').join(' / '), over.length ? 'neg' : 'pos'), cxF('Lost more than your max risk', cxN(lost.length, 'trade'), '', lost.length ? 'neg' : '')];
+      const a = X.length ? ['', over.length ? pct(over.length / rows.length * 100) + ' of your trades were oversized' : 'None was oversized', '. An average position is ' + avg(X).toFixed(1) + '× your balance.'] : ['', 'No size is known for these trades', '.'];
+      plAnShow(host, 'size', {
+        time: () => ({ q: 'How big are your positions?', a, facts, main: '<div class="pl-box vw-cv"><canvas id="plAnSizeC" aria-label="Position size against balance, trade by trade"></canvas></div>', how: 'Each dot is a trade: position value ÷ your balance then. Red dots were oversized, the dashed line is your limit, the thin line your balance (right scale).' }),
+        bk() {
+          const B = [['under 1×', 0, 1], ['1× to 2×', 1, 2], ['2× to 3×', 2, 3], ['3× to 5×', 3, 5], ['over 5×', 5, Infinity]].map(b => { const g = rows.filter(x => x.xBal != null && x.xBal >= b[1] && x.xBal < b[2]), s = anStats(g); return { k: b[0], n: g.length, net: s.net, s }; }), none = rows.filter(x => x.xBal == null), sp = plMoSpan(B.map(b => b.net).concat(none.length ? anStats(none).net : []));
+          return { q: 'Does bigger size cost you?', a: plAnHiLo(B.filter(b => b.n).map(b => ({ k: 'Positions ' + b.k + ' your balance', net: b.net, n: b.n })), cur, 'made the most', 'lost the most'), facts,
+            main: plTbl([['Position ÷ balance'], ['Trades', 1], ['Won', 1], ['A trade', 1], ['Net P&amp;L']], B.map(b => ['<b>' + b.k + '</b>', b.n, b.n ? pct(b.s.winRate) : '0', b.n ? plTo(b.s.avg, M(b.s.avg, dp)) : '0', plMoBar(b.net, sp, cur)]).concat(none.length ? [['<b>size not known</b>', none.length, pct(anStats(none).winRate), plTo(anStats(none).avg, M(anStats(none).avg, dp)), plMoBar(anStats(none).net, sp, cur)]] : []), { id: 'plAnBk', cls: 'pl-stack t1 vt vt-mb' }), how: 'Position value divided by your balance when you entered.' };
+        }
+      });
+      if (document.getElementById('plAnSizeC')) renderAnSizeChart(rows, 'plAnSizeC');
+    }
+
+    // The trades themselves: as the checks see them, as the broker reports them, and with their prices (to edit).
+    function plAnTrades(host) {
+      const { rows, cur, BT } = plAnX, M = (v, dp) => signedMoney(v, cur, dp), no = t => '<span class="pl-mut">' + t + '</span>', when = (d, t) => esc(fmtDayYr(d)) + (t ? ' <span class="pl-mut">' + esc(t) + '</span>' : '');
+      const side = t => { const s = tradeSide(t); return (s === 'long' || s === 'short' ? plTo(s === 'long' ? 1 : -1, s === 'long' ? 'Long' : 'Short') : no('not known')) + ' ' + byPillHtml(t); };
+      plAnShow(host, 'trades', {
+        list() {
+          const F = Object.keys(AN_FLAGS).map(k => [k, rows.filter(x => x.flags.indexOf(k) !== -1).length]).filter(x => x[1]), ok = rows.filter(x => !x.flags.length).length, L = anFilter ? rows.filter(x => x.flags.indexOf(anFilter) !== -1) : rows, pg = plAnPg('anTr', 10, L, 'trades'), s = anStats(L);
+          return { q: 'What went wrong, trade by trade?', a: !rows.length ? ['', 'No trades in this view', ': the line above says why.'] : anFilter ? [AN_FLAGS[anFilter].label + ': ', cxN(L.length, 'trade') + ', ' + M(s.net), ', ' + pct(s.winRate) + ' won.'] : ['', ok + ' of ' + cxN(rows.length, 'trade') + ' are clean', ', with nothing found.'],
+            ctl: rows.length ? '<label class="pl-sel">Show <select id="plAnFlagSel" class="fsel-s' + (anFilter ? ' set' : '') + '" onchange="anFilter=this.value||null;vwPgSet(\'an_trades\',\'anTr\',0)"><option value="">All trades (' + rows.length + ')</option>' + F.map(x => '<option value="' + x[0] + '"' + (x[0] === anFilter ? ' selected' : '') + '>' + esc(AN_FLAGS[x[0]].label) + ' (' + x[1] + ')</option>').join('') + '</select></label>' + pg.html : '',
+            main: rows.length ? plTbl([['Opened'], ['Coin'], ['Side'], ['Balance then', 1], ['Position', 1], ['× balance', 1], ['Risk', 1, 'title="What the stop would have cost, as % of balance (from your stop or the alert\'s). Without a stop, what the trade actually lost."'], ['Net P&amp;L', 1], ['What went wrong'], ['Review', 1]], pg.rows.map(x => {
+              const t = x.t, big = x.flags.indexOf('oversize') !== -1;
+              return { attr: 'data-antrade="' + esc(t.id) + '" onclick="plAnOpen(this.dataset.antrade)"', cells: [when(t.date, t.time), '<b>' + esc(btSym(t.symbol)) + '</b>', side(t), x.before > 0 ? money(x.before * x.k, cur) : no('not known'), x.notional != null ? '<span' + (t.rep ? ' title="Worked out from ' + (t.size.from === 'fills' ? "the broker's fills" : "the broker's fees") + '"' : '') + '>' + money(x.notional * x.k, cur) + '</span>' : no('not known'), x.xBal != null ? '<b class="' + (big ? 'pl-neg' : '') + '">' + x.xBal.toFixed(1) + '×</b>' : no('not known'),
+                '<span title="' + (x.riskPct != null ? 'If the ' + esc(x.stopSrc) + ' had been hit' : 'No stop known: what the trade actually lost') + '"' + (x.riskPct != null && big ? ' class="pl-neg"' : '') + '>' + (x.riskPct != null ? x.riskPct.toFixed(2) + '%' : x.lossPct > 0 ? no('lost') + ' ' + x.lossPct.toFixed(2) + '%' : no('no stop')) + '</span>', '<b>' + plTo(t.pnl, M(t.pnl)) + '</b>' + pTag(tradePct(t)),
+                x.flags.length ? '<span class="an-w">' + x.flags.map(k => '<span class="' + (AN_FLAGS[k].note ? 'pl-mut' : 'pl-neg') + '" title="' + esc(AN_FLAGS[k].why) + '">' + esc(AN_FLAGS[k].label) + '</span>').join(', ') + '</span>' : '<span class="pl-pos">clean</span>', reviewBtnHtml(t, 'data-anreview="' + esc(t.id) + '"')] };
+            }), { id: 'plAnList', cls: 'pl-stack t1 vt vt-al go' }) : '', how: rows.length ? 'Newest first. Tap a trade to open it. Hold the pointer over a mistake to read what it means.' : '' };
+        },
+        rep() {
+          const L = BT.shown.slice().reverse(), pg = plAnPg('anRep', 10, L, 'trades'), op = L.filter(t => !t.closed).length;
+          const legs = t => '<div class="an-legs"><p class="pl-mut">' + cxN(t.legs.length, 'report row') + (t.carried ? ', opened before this report starts' : '') + (t.stillOpen && t.closed ? ', funding after the last close, so part may still be open' : '') + '</p>' + plTbl([['Time'], ['Type'], ['Net', 1], ['Gross', 1], ['Fee', 1], ['ID']], t.legs.map(r => [esc(r.at), esc(r.type || r.kind) + (btCloses(r) ? no(' (close)') : r.kind === 'order' ? no(' (open or add)') : ''), '<b>' + plTo(r.net, M(r.net)) + '</b>', plTo(r.gross, M(r.gross)), money(r.fee, cur), '<span title="' + esc(r.id) + '">' + esc(r.id.length > 14 ? r.id.slice(0, 13) + '…' : r.id) + '</span>'])) + '</div>';
+          return { q: 'What does the broker\'s report say?', a: ['', cxN(L.length, 'trade'), op ? ', ' + op + ' still open.' : ', all closed.'], ctl: '<span></span>' + pg.html, main: plTbl([['Opened'], ['Closed'], ['Pair'], ['Held', 1], ['Gross', 1], ['Fees', 1], ['Funding', 1], ['Net P&amp;L', 1], ['Status'], ['Review', 1]], [].concat(...pg.rows.map(t => [{ attr: 'data-bttrade="' + esc(t.id) + '" onclick="btToggleTrade(this.dataset.bttrade)"', cls: btOpenTrade === t.id ? 'on' : '', cells: [esc(btWhen(t.start)) + (t.carried ? ' <span title="Opened before this report starts">*</span>' : ''), t.closed ? esc(btWhen(t.end)) : no('still open'), '<b>' + esc(btSym(t.sym)) + '</b>', btHeld(t.held), plTo(t.gross, M(t.gross)), money(t.fees, cur), t.funding || t.legs.some(r => r.kind === 'funding') ? plTo(t.funding, M(t.funding)) : '0', '<b>' + plTo(t.net, M(t.net)) + '</b>', (!t.closed ? 'Open' : t.stillOpen ? '<span title="Funding came after the last close, so part of it may still be open">Part closed</span>' : 'Closed') + ' ' + btByPillHtml(t), repReviewBtn(t)] }].concat(btOpenTrade === t.id ? [{ cls: 'an-legr', full: legs(t) }] : []))), { id: 'plAnRep', cls: 'pl-stack t1 vt vt-at go', empty: 'No trades match these filters.' }),
+            how: 'As the broker reports them, newest first. Tap a trade to see its report rows.' };
+        },
+        raw() {
+          const L = scoped().slice().reverse(), pg = plAnPg('anRaw', 11, L, 'trades');
+          return { q: 'Every trade, with its prices', act: '<span id="journalTotalBadge">' + cxN(L.length, 'trade') + ', whatever the filters say</span>', ctl: '<span></span>' + pg.html, main: plTbl([['Opened'], ['Account'], ['Coin'], ['Side'], ['Entry', 1], ['Exit', 1], ['Qty', 1], ['Net P&amp;L', 1], ['', 1]], pg.rows.map(t => [when(t.date, t.time), esc(acct(t.accountId).name), '<b>' + esc(t.symbol) + '</b>', side(t), esc(tradePx(t, 'entry')), esc(tradePx(t, 'exit')), t.rep ? t.px && t.px.qty > 0 ? fmtQty(t.px.qty) : no('not known') : fmtQty(t.qty), '<b>' + plTo(t.pnl, M(t.pnl)) + '</b>' + pTag(tradePct(t)), '<button type="button" class="pl-btn sm" data-id="' + esc(t.id) + '" onclick="plAnEdit(this.dataset.id)">' + (t.rep ? 'Report' : 'Edit') + '</button>']), { id: 'plAnRaw', cls: 'pl-stack t1 vt vt-ar', empty: 'No trades logged yet.' }), how: 'Newest first. Edit changes a trade; one from a broker report opens its report rows.' };
+        }
+      }, k => k === 'list' || (k === 'rep' ? !!BT : !BT));
+      host.querySelectorAll('[data-anreview]').forEach(b => { b.onclick = e => { e.stopPropagation(); plAnOpen(b.dataset.anreview); }; });
+      host.querySelectorAll('[data-repreview]').forEach(b => { b.onclick = e => { e.stopPropagation(); const id = b.dataset.repreview, t = reportTrades().find(x => x.id === id); if (t) openInspector(t); else openRepReview(id, b.dataset.replabel); }; });
+    }
+    function plAnEdit(id) { const t = scoped().find(x => x.id === id); if (t) t.rep ? openInspector(t) : openTrade(t.id); }
+    function plAnMarket() {
+      const { inPeriod, cur, rg } = plAnX;
+      renderMarketCalendar('mktCalAnalysis', { pairs: matchSignals().filter(pr => anInRange(pr.signal.date, rg)), trades: () => inPeriod.map(x => x.t), own: true, cur, rerender: renderAnalysis, scope: rg.from || rg.to ? (rg.from || 'start') + ' to ' + (rg.to || 'now') : 'all history' });
+    }
+
+    // AI review: Gemini's words on the period, and its mark on each trade.
+    let aiMsg = null;
+    function plAiDraw() {
+      const host = plAnHost('ai'), cur = viewCur(), k = state.ui.aiPeriod || 'tm', lab = (AI_PERIODS.find(p => p.k === k) || AI_PERIODS[0]).label, T = aiPeriodTrades(), marks = aiMarks(), key = !!aiCfg().key, mk = t => marks[t.id] ? marks[t.id].m : 'none', cnt = { right: 0, wrong: 0, mixed: 0, none: 0 };
+      T.forEach(t => { cnt[mk(t)]++; });
+      let r = null; try { r = JSON.parse(localStorage.getItem(AI_LAST) || 'null'); } catch (e) {}
+      if (!r || !(r.v >= 2)) r = null;
+      const act = '<button type="button" id="aiRunBtn" class="pl-btn ink" onclick="runAiReview()"' + (aiBusy ? ' disabled' : '') + '>Review my trades</button><button type="button" class="pl-btn" onclick="copyAiPrompt()" title="Copy the trades and the question, to paste into the Gemini app yourself">Copy for Gemini app</button>';
+      const bar = '<div class="vw-row"><div class="pl-seg sm" id="aiPeriodBar">' + AI_PERIODS.map(p => plChip(p.k === k, esc(p.label), "plAiPeriod('" + p.k + "')", 'data-aiperiod="' + p.k + '"')).join('') + '</div><span class="pl-mut" id="aiCount">' + cxN(T.length, 'closed trade') + ', all books' + (key ? '' : '. ' + plLinkBtn('Add a Gemini key', "openSettings('connect')") + ' to review here') + '</span></div>', st = '<p id="aiStatus" class="' + (aiMsg && aiMsg.bad ? 'pl-warn' : 'pl-mut') + '"' + (aiMsg ? '' : ' hidden') + '>' + esc(aiMsg ? aiMsg.t : '') + '</p>';
+      const facts = [cxF('Right', String(cnt.right), '', cnt.right ? 'pos' : ''), cxF('Wrong', String(cnt.wrong), '', cnt.wrong ? 'neg' : ''), cxF('Mixed', String(cnt.mixed), ''), cxF('Not checked', String(cnt.none), lab.toLowerCase())];
+      plAnShow(host, 'ai', {
+        res() {
+          const S = r ? AI_SECS.filter(x => (r[x[0]] || []).length) : [], sub = vwSub('aiSec', S), one = S.find(x => x[0] === sub);
+          return { q: 'What does Gemini say about your trades?', act, ctl: bar + st + (S.length ? '<div class="pl-seg sm" id="aiSecBar">' + S.map(x => plChip(x[0] === sub, esc(x[1]) + ' ' + r[x[0]].length, "vwSubSet('an_ai','aiSec','" + x[0] + "')", 'data-vws="aiSec:' + x[0] + '"')).join('') + '</div>' : ''), wide: !S.length, a: r ? ['', r.verdict || 'No verdict in the last review.', ''] : ['', 'No review yet', key ? ': press Review my trades. Gemini checks every trade and the price around it, judges bot (Auto) trades by the bot\'s own rules, and marks each one right or wrong.' : ': it needs a Gemini key (Settings → Connections).'],
+            note: r ? [r.label + ', ' + fmtSpan(r.from, r.to) + ': ' + r.n + ' trades' + (r.auto != null ? ' (' + r.auto + ' by the bot)' : '') + (r.marked != null ? ', ' + r.marked + ' marked' : '') + ', price data for ' + (r.priced || 0) + ', ' + (r.alerts || 0) + ' VAS alerts. ' + (r.model || '') + ', ' + balTimeText(r.at) + '.'] : '', facts, fh: 'Each trade',
+            main: S.length ? plTbl([[esc(one[1])], ['Why']], r[sub].map(i => ['<b>' + esc(i.point) + '</b>', esc(i.proof || '')]), { id: 'aiResult', cls: 'pl-stack t1 vt vt-ai' }) : ' ' };
+        },
+        each() {
+          const f = AI_MARK_UI[state.ui.aiMarkF] ? state.ui.aiMarkF : '', L = f ? T.filter(t => mk(t) === f) : T, pg = plAnPg('aiTr', 9, L, 'ai'), tone = { right: 'pl-pos', wrong: 'pl-neg', mixed: '', none: 'pl-mut' }, said = cnt.right + cnt.wrong + cnt.mixed;
+          return { q: 'Which trades were right, which wrong?', act, a: !T.length ? ['', 'No closed trades in ' + lab.toLowerCase(), '.'] : said ? ['', cnt.right + ' right, ' + cnt.wrong + ' wrong', ', ' + cnt.mixed + ' mixed, ' + cnt.none + ' not checked.'] : ['', 'None checked yet', key ? ': press Review my trades and Gemini marks each one.' : ': add a Gemini key in Settings → Connections, then Review my trades marks each one.'],
+            ctl: bar + st + (T.length ? '<div class="pl-seg sm" id="aiMarkBar">' + [['', 'All', T.length], ['wrong', 'Wrong', cnt.wrong], ['mixed', 'Mixed', cnt.mixed], ['right', 'Right', cnt.right], ['none', 'Not checked', cnt.none]].map(x => plChip(f === x[0], x[1] + ' ' + x[2], "plAnSet('aiMarkF','" + x[0] + "','aiTr')", 'data-aimark="' + x[0] + '"')).join('') + '</div>' + pg.html : ''),
+            main: T.length ? plTbl([['Gemini'], ['Opened'], ['Coin'], ['Side'], ['Setup'], ['Net P&amp;L', 1], ['What was right, what was wrong']], pg.rows.map(t => { const m = mk(t), x = marks[t.id], s = tradeSide(t), p = pnlIn(t, cur); return { attr: 'data-aitrade="' + esc(t.id) + '" data-mark="' + m + '" onclick="openQueued(this.dataset.aitrade)" title="Open this trade"', cells: ['<b class="' + tone[m] + '">' + AI_MARK_UI[m][0] + ' ' + AI_MARK_UI[m][1] + '</b>', esc(fmtDayYr(t.date || dayOf(t))) + ' <span class="pl-mut">' + esc(t.time || '') + '</span>', '<b>' + esc(t.symbol || '') + '</b>', s === 'long' || s === 'short' ? plTo(s === 'long' ? 1 : -1, s === 'long' ? 'Long' : 'Short') : '', esc(aiTradeSetup(t)) + ' ' + byPillHtml(t), '<b>' + plTo(p, signedMoney(p, cur)) + '</b>',
+              x && (x.ok || x.bad) ? (x.ok ? '<span class="pl-pos">✓</span> ' + esc(x.ok) : '') + (x.ok && x.bad ? '<br>' : '') + (x.bad ? '<span class="pl-neg">✗</span> ' + esc(x.bad) : '') : '<span class="pl-mut">' + (m === 'none' ? 'not checked yet' : 'no words with it') + '</span>'] }; }), { id: 'aiTrades', cls: 'pl-stack t1 vt vt-ae go', empty: 'None here.' }) : '' };
+        }
+      });
+    }
+    function plAiPeriod(k) { state.ui.aiPeriod = k; state.ui.vwPg = Object.assign({}, state.ui.vwPg, { aiTr: 0 }); save(); renderAiReview(); renderSecBar('anSecBar', anSecList(), 'data-ansec', anCurSec(), setAnSec); }
+    Object.keys(PL_AN).forEach(k => { VW_DRAW['an_' + k] = () => inAnScope(() => plAnDraw()); });
+
     // ---- Breakdowns (v.365, lakky 2026-12-22: "in breakdown make it more suitable and cleaner to use as we did with
     // breakdown by"): the charts' switch in place of twelve small tables and a long scroll. A button picks one breakdown
     // (state.ui.plBk): the question it answers, the answer in a line, a row per group with its bar (tap one for its best and
@@ -29121,10 +29456,10 @@
     const BK_SURE = { real: 'Likely real', maybe: 'Maybe', luck: 'Could be luck', few: 'Too few trades' }, BK_HOLD = { ok: 'Yes', weak: 'Weakly', luck: 'Likely luck', lose: 'Loses', few: 'Too few' };
     const bkAvg = v => '<span class="' + plTone(v) + '">' + plNum(v) + 'R</span>';
     const bkR = v => cxR(v, 2), bkTag = (t, best) => ' <span class="bk-tag' + (best ? ' best' : '') + '">' + t + '</span>';
-    // A bar from the zero line with its figure at its end, on a scale of lo to hi (0 is in it).
-    function bkBar(t, lo, hi) {
+    // A bar from the zero line with its figure at its end, on a scale of lo to hi (0 is in it). txt: the figure, in R when not given.
+    function bkBar(t, lo, hi, txt) {
       const W = hi - lo || 1, X = v => ((v - lo) / W * 100).toFixed(2) + '%', dn = t < 0;
-      return '<span class="bk-b' + (lo < 0 ? ' two" style="--z:' + X(0) : '') + '"><i' + (dn ? ' class="dn"' : '') + ' style="left:' + X(Math.min(0, t)) + ';width:' + (Math.abs(t) / W * 100).toFixed(2) + '%"></i><b style="' + (dn ? 'right:calc(100% - ' + X(t) + ')' : 'left:' + X(t)) + '">' + bkR(t) + '</b></span>';
+      return '<span class="bk-b' + (txt ? ' mo' : '') + (lo < 0 ? ' two" style="--z:' + X(0) : '') + '"><i' + (dn ? ' class="dn"' : '') + ' style="left:' + X(Math.min(0, t)) + ';width:' + (Math.abs(t) / W * 100).toFixed(2) + '%"></i><b style="' + (dn ? 'right:calc(100% - ' + X(t) + ')' : 'left:' + X(t)) + '">' + (txt || bkR(t)) + '</b></span>';
     }
     let bkNow = null, bkSay = null; // the rows on screen (and the one tapped); a comparison's answer, left by the table that worked it out
 
