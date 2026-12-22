@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.358">
+  <meta name="app-version" content="2026-12-22.359">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -26122,6 +26122,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.359', pr: 265, title: 'Backtest report: nine easy charts', pts: ['Charts and graphs has buttons on top, like Break down by: Growth, Falls, Win / loss sizes, Big wins, Losing runs, or split by Year, Month, Weekday, Long / short', 'Each chart asks one question, answers it in one line, shows its main numbers and says how to read it; tap a bar or the line for the details', 'Show the numbers behind it opens the table. Equity curve, Spread of results and Big wins moved into these charts'] },
       { v: '2026-12-22.358', pr: 264, title: 'Market section redesigned', pts: ['Signals → Market and Analysis → Market days: BTC now on top (price, 4h trend, day trend, last 24 hours), then two clear tables, By BTC trend and By BTC move, each with its answer in one line; tap a row to show only those', 'One calendar of BTC days beside an hour chart: a box is BTC\'s move that day, the line in it the trend going in; tap a day to see its hours. Today has its number too', 'Each row now reads exactly what the numbers on top read once you pick it, and My trades counts your CoinDCX trades'] },
       { v: '2026-12-22.357', pr: 263, title: 'Period All runs to today', pts: ['All shows the same end date as 12 Months: from the first alert to today, not to the last trade your filters kept. Same on Auto trade, Compare and Best settings', 'When no trade came for over a week, a line under the filters says since when and which filters left the newer alerts out', 'R a week, Alerts a day and the Estimator count the quiet days up to today, so they read a bit lower; dates of other years show the year'] },
       { v: '2026-12-22.356', pr: 262, title: 'Alert log: Open shows only open trades', pts: ['Old alerts with no price data (like UNI, 12 Apr 2023) no longer count as open: they are under a new No result chip, with the reason', 'Dates of another year show the year, and an alert with no SL shows no made-up target', 'The chips add up to All now (Break-even has its own) and wrap on a phone instead of being cut off'] },
@@ -27339,12 +27340,18 @@
     };
 
     // ---- The block itself: buttons, question, answer, chart, facts, the numbers behind it ----
-    let plCx = null, plCxRo = null; // the view on screen: { V, v (the chart), g (its drawing), pick, w (drawn width), nar }
+    let plCx = null, plCxRo = null; // the view on screen: { V, k (which chart), v (the chart), g (its drawing), pick, w (drawn width), nar }
     const plCxInfo = () => cxN(plCx.V.n, 'trade') + ' · ' + cxSpan(plCx.V.A, plCx.V.Z);
-    function plCharts(graded, big, days) { plCx = { V: cxView(graded, big, days) }; return '<div id="plCx" class="cx">' + plCxHtml() + '</div>'; }
+    function plCharts(graded, big, days) {
+      const was = plCx; plCx = { V: cxView(graded, big, days) };
+      const h = '<div id="plCx" class="cx">' + plCxHtml() + '</div>', same = (a, b) => a.k === b.k && a.V.n === b.V.n && a.V.st.tot === b.V.st.tot && a.V.Z === b.V.Z;
+      // A redraw of the same trades (every few minutes, or a price that came in) keeps the bar or day that was tapped.
+      if (was && was.pick != null && same(was, plCx)) plCx.pick = was.pick;
+      return h;
+    }
     function plCxHtml() {
       const k = plCxKey(), v = PL_CXV[k](plCx.V), nar = window.innerWidth < 640;
-      Object.assign(plCx, { v, g: null, pick: null, w: 0, nar });
+      Object.assign(plCx, { k, v, g: null, pick: null, w: 0, nar });
       return '<div class="cx-sw">' + ['How it went', 'Split by'].map((l, i) => '<div class="cx-grp" role="group" aria-label="' + l + '"><span>' + l + '</span>' + PL_CX.filter(x => x[2] === i).map(x => plChip(x[0] === k, x[1], "plCxSet('" + x[0] + "')", 'data-cx="' + x[0] + '" aria-pressed="' + (x[0] === k) + '"')).join('') + '</div>').join('') + '</div>'
         + '<section class="pl-sec cx-sec" data-cxon="' + k + '"><h3 class="cx-q">' + esc(v.q) + '</h3><p class="cx-a">' + esc(v.a[0]) + '<b>' + esc(v.a[1]) + '</b>' + esc(v.a[2]) + '</p>' + (v.note ? '<p class="cx-note">' + esc(v.note) + '</p>' : '')
         + (v.draw || v.facts.length ? '<div class="cx-two">' + (v.draw ? '<div><div class="pl-box cx-box"><div class="cx-plot" id="plCxPlot" tabindex="0"></div><div class="cx-read" id="plCxRead" aria-live="polite"></div></div><p class="cx-how"><b>How to read it:</b> ' + esc(v.how) + '</p></div>' : '')
