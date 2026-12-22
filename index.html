@@ -818,6 +818,23 @@
        right below. Before, a shorter row (Fib: no Clear, Auto trade: no slots) squeezed in beside the title and wrapped its line. */
     body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 100%!important;min-width:0!important}
     body.pro-lap #view-signals .pagehead>#plHeadR{flex:1 1 100%;max-width:100%!important;justify-content:flex-start!important;flex-wrap:wrap!important;row-gap:.5rem}
+    /* A shorter head (v.367, lakky 2026-12-22: "so i dont have to scroll much"): the two buttons stand at the right of the title,
+       the same place for every kind tab, the filter buttons and the line about them share a row, the total's line stays on one,
+       and "Not final" is a slim line. The tabs under it stand about 125px higher. */
+    @media (min-width:1100px){
+      body.pro-lap #view-signals .pagehead>div:first-child{flex:1 1 60%!important}
+      body.pro-lap #view-signals .pagehead>div:not(:first-child):not(#plHeadR){order:2}
+      body.pro-lap #view-signals .pagehead>#plHeadR{order:3}
+      body.pro-lap #view-signals>*+*{margin-top:.8rem}
+      body.pro-lap #plHead{gap:.8rem}
+      body.pro-lap .pl-fbar{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.55rem 1rem;padding:.65rem 1rem}
+      body.pro-lap .pl-fl{flex:1 0 100%}
+      body.pro-lap .pl-older{flex:1 1 300px;margin:0}
+      body.pro-lap .pl-kpi.top{grid-template-columns:minmax(0,1.35fr) repeat(5,minmax(0,1fr))}
+      body.pro-lap .pl-kpi.top>div{padding:.55rem 1rem .6rem}
+      body.pro-lap #sigNotFinal{padding:.3rem 1rem!important;font-size:12.5px!important}
+      body.pro-lap #sigEdgeStrip:has(#sigNotFinal){padding:0!important}
+    }
     /* Filter summary */
     #plHead{display:flex;flex-direction:column;gap:1rem}
     .pl-fbar{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.6rem}
@@ -994,6 +1011,14 @@
     .cx-grp .pl-chip{font-size:13.5px;font-weight:500;height:34px;padding:0 .9rem;border:1px solid var(--line2);border-radius:5px}
     .cx-grp .pl-chip:not(.on):hover{border-color:var(--ink)}
     .cx-sec{padding-top:.85rem}
+    @media (min-width:1100px){.vw,body.pro-lap #view-signals [data-sigsec]{min-height:calc(100vh - 26px)}}
+    .cx-fh{flex:0 0 auto!important;min-height:37px;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);background:var(--alt2,var(--inset))}
+    .cx-fh+div{border-top:0}
+    @media (min-width:1100px){.cx-m .dc-plot{height:330px}}
+    .vw-g{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.1rem;align-items:stretch}
+    .vw-card{display:flex;flex-direction:column;min-width:0}.vw-card>.pl-box{flex:1 0 auto}
+    .vw-ch{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;min-height:30px;font-size:12.5px}
+    .vw-ch h4,body.pro-lap .vw-ch h4{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--txt);margin:0}
     /* v.367, every long page: the question with what the page can do at its right, its own buttons, then what shows it and its
        main figures side by side, both as tall as each other */
     .cx-hd{display:flex;align-items:baseline;justify-content:space-between;gap:.3rem 1rem}
@@ -1001,7 +1026,7 @@
     .cx-ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.2rem;margin:-.2rem 0 .8rem}
     .cx-m{min-width:0;display:flex;flex-direction:column}.cx-m>.pl-box:first-child{flex:1 0 auto}
     .cx-sec h3.cx-q,body.pro-lap .cx-sec h3.cx-q{font-family:var(--serif);font-size:23px;font-weight:600;line-height:1.25;color:var(--txt);margin:0}
-    .cx-a{font-size:16px;line-height:1.5;color:var(--mut);margin:.25rem 0 .9rem;max-width:66em}
+    .cx-a{font-size:16px;line-height:1.5;color:var(--mut);margin:.25rem 0 .9rem;max-width:88em}
     .cx-a b,.cx-how b,.cx-read b{font-weight:650;color:var(--txt)}
     .cx-note{font-size:13px;line-height:1.5;color:var(--mut);margin:-.5rem 0 1.1rem;padding-left:.7rem;border-left:3px solid var(--line2);max-width:62em}
     .cx-two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1.1rem;align-items:stretch}
@@ -1021,7 +1046,7 @@
     .cx-facts .l{font-size:12.5px;color:var(--mut)}
     .cx-facts b{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.3;color:var(--txt)}
     .cx-facts .s{font-size:12px;line-height:1.4;color:var(--sub)}
-    .cx-sm .cx-facts>div{padding:.4rem 1.1rem .45rem}.cx-sm .cx-facts b{font-size:17px}
+    .cx-sm .cx-facts>div{padding:.3rem 1.1rem .35rem}.cx-sm .cx-facts b{font-size:17px;line-height:1.25}.cx-sm .cx-facts .l{line-height:1.35}
     .cx-row{margin-top:1.1rem;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
     .cx-row>div{border-top:0;border-left:1px solid var(--line);justify-content:flex-start;padding:.6rem .9rem .65rem}.cx-row>div:first-child{border-left:0}.cx-row b{font-size:17px}
     /* Tables of the views: fixed columns, so they stand at the same place whichever button is picked */
@@ -1029,11 +1054,14 @@
       .vt{table-layout:fixed}.vt th:first-child{width:26%}
       .vt td{overflow-wrap:anywhere}
       .vt-n th:nth-child(1){width:21%}.vt-n th:nth-child(2){width:23%}.vt-n td{height:46px}
-      .vt-5 th:first-child{width:18%}
-      .vt-b td{height:41px}.bk-t.vt :is(th,td):last-child{padding-right:.95rem}
+      .vt-5 th:first-child{width:18%}.vt-9 td{height:44px}.vt-7 th:first-child{width:36%}.vt-7 td{height:46px}.vt-e th{width:auto!important}.vt-e td{height:44px}
+      .cx-m>.pl-box:first-child:has(>.vt){display:grid}
+      .bk-t.vt-b td{height:41px}.bk-t.vt :is(th,td):last-child{padding-right:.95rem}
       .bk-t.vt th.nm{width:158px}.bk-t.vt th.num{width:76px}.bk-t.vt th.rg{width:150px}.bk-t.vt th.bk-h{width:104px}.bk-t.vt :is(th,td):not(.br){padding-left:.5rem;padding-right:.5rem}
+      .bk-t.vt-l td{height:38px}.vt-k.bk-t.vt th.nm{width:215px}.vt-k.bk-t.vt th.num{width:92px}.vt-s th:first-child{width:42%}
+      .bk-sum.bk-t.vt th:is(.bs,.ws){width:235px}.bk-sum.bk-t.vt th.bk-h{width:126px}
       .bk-t.vt :is(th,td).nm{padding-left:.9rem}.bk-t.vt td.nm{white-space:normal}
-      .vt-c.bk-t.vt th.nm{width:250px}.vt-c td{height:43px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
+      .vt-c.bk-t.vt th.nm{width:212px}.vt-c.bk-t.vt th.num{width:66px}.vt-c.bk-t.vt th.rg{width:138px}.vt-c.bk-t.vt th.gp{width:140px}.vt-c.bk-t.vt th.bk-h{width:92px}.vt-c .gp small{font-size:12px;color:var(--mut)}.bk-t.vt-c td{height:45px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
     }
     .cx-more{margin-top:.9rem}
     .cx-more>summary{cursor:pointer;font-size:13.5px;font-weight:600;padding:.45rem 0;width:max-content;max-width:100%}
@@ -5632,7 +5660,7 @@
       renderSigLvlOnBar(kind);
       renderSigLvlBar(kind);
       renderSigTlBar(kind);
-      renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, setSigSec);
+      renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, sigSecTap);
       renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere);
       renderSlotBar(kind);
       if (mfSig) { pairs = pairs.filter(pr => mktPassSig(pr.signal)); preCoin = preCoin.filter(pr => mktPassSig(pr.signal)); }
@@ -20490,7 +20518,7 @@
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
-      fall: pairs => { renderSigFall(pairs); if (plOn()) plFall(pairs); },
+      fall: pairs => { if (plOn()) plFall(pairs); else renderSigFall(pairs); },
       lp: () => renderSigLp(),
       best: () => renderBestCard(),
       edge: pairs => { renderSigEdge(pairs); if (plOn()) plEdge(pairs); },
@@ -20515,12 +20543,14 @@
     function setSigSec(k) {
       state.ui.sigSec = k; save();
       if (!sigView) { renderSignalsTable(); return; }
-      renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, setSigSec);
+      renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, sigSecTap);
       plTabNames();
       // The Estimator's money follows the Demo account's settings, which may have changed since.
       if (sigCurSec() === 'est' && sigView.done.est) estDrawOut();
       drawSigSec(sigCurSec());
     }
+    // A tap on a tab: its page comes up under the tabs, as much of it as fits (v.367).
+    function sigSecTap(k) { setSigSec(k); if (plOn()) vwFit(document.querySelector('#view-signals [data-sigsec="' + sigCurSec() + '"]'), document.getElementById('sigSecBar')); }
     function setAnSec(k) { state.ui.anSec = k === "review" ? "ai" : k; save(); renderAnalysis(); }
     // BTC-day filter as a row of buttons, shared by both tabs.
     function renderMktFilterBar(barId, hostId, n) {
@@ -27390,104 +27420,160 @@
       if (last && last < wk) return { day: last, live: false, why: 'No alert in this view since ' + fmtDayY(last) + ' · counted back from then' };
       return { day: today, live: true, why: '' };
     }
+    // ---- One view at a time (v.367, lakky 2026-12-22 on the new Breakdowns: "i want that same for all so i dont have to scroll
+    // much so do it for all specially for backtest report and make sure everything align with each other"). A long page has its
+    // buttons on top, in groups, and one view open: the question it answers, the answer in a line, what shows it beside its main
+    // figures (both as tall as each other), and how to read it. Only the view on screen is worked out.
+    // G: the groups' names ('': none). L: [{ k, l (button), g (its group), off (nothing in it here: dimmed) }]. fn: what a tap runs, $ = k.
+    function vwBar(G, L, cur, fn, attr) {
+      return '<div class="cx-sw">' + G.map((l, i) => {
+        const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
+        return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span onclick="vwGrp(this)">' + l + '</span>' : '>')
+          + B.map(x => plChip(x.k === cur, x.l, fn.replace('$', x.k), attr + '="' + x.k + '" aria-pressed="' + (x.k === cur) + '"' + (x.off ? ' title="Nothing to show for this view"' : '')).replace('"pl-chip', x.off ? '"pl-chip bk-one' : '"pl-chip')).join('') + '</div>';
+      }).join('') + '</div>';
+    }
+    // On a phone a group's name is a tab: only the open group's buttons are drawn there, and the name opens the group.
+    function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && window.innerWidth < 640 && !g.classList.contains('in')) b.click(); }
+    // Its main figures: [{ l, v, s (small line), t (pos / neg), id, h (v and s are html), tip }].
+    const vwFacts = (F, cls, head) => '<div class="pl-box cx-facts' + (cls ? ' ' + cls : '') + '">' + (head ? '<div class="cx-fh">' + head + '</div>' : '') + F.map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + (f.h ? f.v : esc(f.v)) + '</b>' + (f.s ? '<span class="s">' + (f.h ? f.s : esc(f.s)) + '</span>' : '') + '</div>').join('') + '</div>';
+    // One view. a: [before, the answer, after]; act: what stands at the right of the question; ctl: its own buttons; main: what
+    // shows it (html); facts beside it (wide: under it); how: plain words; more: html under it all.
+    function vwSec(o) {
+      const F = (o.facts || []).filter(Boolean);
+      return '<section class="pl-sec cx-sec"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
+        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + (o.note ? '<p class="cx-note">' + esc(o.note) + '</p>' : '')
+        + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '')
+        + (o.main && F.length && !o.wide ? '<div class="cx-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="cx-m">' + o.main + '</div>' + vwFacts(F, '', o.fh) + '</div>' : (o.main || '') + (!F.length ? '' : o.main ? vwFacts(F, 'cx-row') : '<div class="cx-two">' + vwFacts(F) + '</div>'))
+        + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + esc(o.how) + '</p>' : '') + (o.more || '') + '</section>';
+    }
+    // Boxes side by side, as tall as each other, each with its name and a link: [[name, link, html]].
+    const vwCards = C => '<div class="vw-g" style="--n:' + C.length + '">' + C.map(c => '<div class="vw-card"><div class="vw-ch"><h4>' + c[0] + '</h4>' + (c[1] || '') + '</div>' + c[2] + '</div>').join('') + '</div>';
+    // A page of views: the picked one (state.ui.vw[page], else the first) drawn into host. f: { key: () => the view }; back: which.
+    // VW_DRAW[page] draws the page again after a tap on one of its buttons.
+    const VW_DRAW = {}, vwKey = (p, L) => { const k = (state.ui.vw || {})[p]; return L.some(x => x.k === k) ? k : L[0].k; };
+    function vwShow(host, p, G, L, f) {
+      const k = vwKey(p, L);
+      host.innerHTML = '<div class="cx vw">' + vwBar(G, L, k, "vwSet('" + p + "','$')", 'data-vwb') + vwSec({ ...f[k](), attr: ' data-vwon="' + p + ':' + k + '"' }) + '</div>';
+      return k;
+    }
+    function vwSet(p, k) {
+      state.ui.vw = Object.assign({}, state.ui.vw, { [p]: k }); save();
+      withOutcomeCache(() => inSigScope(VW_DRAW[p]));
+      const s = document.querySelector('[data-vwon^="' + p + ':"]'), h = s && s.closest('.vw'), b = h && h.querySelector('[data-vwb="' + k + '"]'); if (b) b.focus({ preventScroll: true });
+      vwFit(h);
+    }
+    // After a tap: as much of the view as fits comes on the screen, and its buttons (or lim, a bar above them) stay on it.
+    function vwFit(host, lim) {
+      const bar = lim || host && host.querySelector('.cx-sw'); if (!host || !bar || !bar.getClientRects().length) return;
+      const hd = document.querySelector('header'), top = (hd && getComputedStyle(hd).position === 'sticky' ? hd.getBoundingClientRect().bottom : 0) + 10;
+      const b = bar.getBoundingClientRect().top - top, e = host.getBoundingClientRect().bottom + 14 - window.innerHeight, by = b < 0 ? b : Math.min(b, Math.max(0, e));
+      if (Math.abs(by) > 4) window.scrollBy({ top: by, behavior: 'smooth' });
+    }
+
     // ---- Overview ----
+    // Six views since v.367 (it was a page of four screens): each works out only its own numbers.
     function plOverview(pairs) {
       const host = plHost('overview'); if (!host) return;
       const graded = sigGraded(pairs);
       if (!graded.length) { host.innerHTML = '<div class="pl-box pl-empty">' + (sigView.empty ? 'Nothing to show here yet: the line above says why.' : 'No alerts with a result in this view yet. Widen the period or pick another channel.') + '</div>'; return; }
-      const today = todayDay(), now = new Date();
-      // Right now
-      const bias = (() => { try { const t = mktTrendOn(mktDayOf(today, hhmm(now.getHours() * 60 + now.getMinutes()))); return t ? t.bias : null; } catch (e) { return null; } })();
-      const newToday = pairs.filter(pr => pr.signal.date === today).length;
-      const waiting = pairs.filter(pr => !outcomeOf(pr) && tgtFilled(pr) == null && !pr.signal.slNone);
-      const opn = sigOpenNow(pairs), rsAll = graded.map(x => x.o.r), eq = plEq(graded);
-      let streak = 0, sk = 0; for (let i = rsAll.length - 1; i >= 0; i--) { const s = rsAll[i] > 0 ? 1 : rsAll[i] < 0 ? -1 : 0; if (!s) break; if (!sk) sk = s; if (s !== sk) break; streak++; }
-      const rn = (l, v, sub, t) => '<div class="pl-rn"><div><span>' + l + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><b class="' + (t || '') + '">' + v + '</b></div>';
-      const right = '<div class="pl-box pl-rnow">'
-        + rn('BTC day', bias ? MKT_LABEL[bias] : '—', 'EMA20 + ATR, going into today', bias === 'bull' ? 'pl-pos' : bias === 'bear' ? 'pl-neg' : '')
-        + rn('New alerts today', newToday)
-        + rn('Waiting to fill', waiting.length, waiting.slice(0, 3).map(pr => plCoin(pr.signal) + ' ' + plSetup(pr.signal)).join(' · '))
-        + rn('Open from alerts', opn.n + (opn.priced ? ' · ' + plRR(opn.r) : ''), '', plTone(opn.priced ? opn.r : 0))
-        + rn('Current streak', streak ? streak + (sk > 0 ? ' win' : ' loss') + (streak === 1 ? '' : sk > 0 ? 's' : 'es') : '—', '', sk > 0 ? 'pl-pos' : sk < 0 ? 'pl-neg' : '')
-        + rn('Since last high', eq.atHigh ? 'at a new high' : plRR(eq.sinceHigh), '', eq.atHigh ? '' : 'pl-neg') + '</div>';
-      const top = '<div class="pl-g pl-g21">' + plSec('Equity', 'Every graded alert · <button type="button" class="pl-a" onclick="plCxGo(\'growth\')">Growth chart</button>', plCurve('plOvEq', graded, 'Equity', false)) + plSec('Right now', esc(fmtDay(today)) + ', ' + hhmm(now.getHours() * 60 + now.getMinutes()) + ' IST', right) + '</div>';
-      // By period (calendar). Counted from today while the view reaches today; a view that ends earlier (a past
-      // Period, a worst week / month, or no alert in it for over a week) is counted back from its own last day, so
-      // its rows never read 0 (lakky, 2026-12-21: Today / This week / This month / Last 30 days all 0 on a view
-      // "since 11 Apr"; the older Overview did this, the v.260 one counted from today only).
-      const pAnc = plPeriodAnchor(pairs, today), anc = pAnc.day;
-      const dOf = s => btDate(s), t0 = dOf(anc), wd = (t0.getDay() + 6) % 7;
-      const wkFrom = new Date(t0); wkFrom.setDate(t0.getDate() - wd);
-      const moFrom = new Date(t0.getFullYear(), t0.getMonth(), 1), d30 = new Date(t0); d30.setDate(t0.getDate() - 29);
-      const yr = fmtDayYr, all = sigShown(sigPeriodRange(), sigView.span);
-      const per = pAnc.live ? [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + yr(all.from), '']]
-        : [['Last day · ' + yr(anc), iso(t0)], ['Its week · from ' + fmtDay(iso(wkFrom)), iso(wkFrom)], ['Its month · ' + t0.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep'), iso(moFrom)], ['30 days to ' + fmtDay(anc), iso(d30)], ['All · ' + fmtDays(all.from, all.to), '']];
-      const dmAll = plDemo(graded), cur = dmAll ? dmAll.cfg.cur : 'USD';
-      const prow = ([l, from]) => {
-        const inP = d => d >= from && d <= anc, ps = from ? pairs.filter(pr => inP(pr.signal.date)) : pairs, gs = from ? graded.filter(x => inP(x.pr.signal.date)) : graded, s = plStat(gs);
-        const dm = gs.length ? (from ? plDemo(gs) : dmAll) : null, dmv = dm ? dm.run.total - dm.cfg.start : null;
-        return { cells: [l, ps.length, s.n, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', s.n ? plRv(s.tot) : '—', dmv == null ? '—' : '<span class="' + plTone(dmv) + '">' + signedMoney(dmv, cur) + '</span>', s.maxDD ? '−' + s.maxDD.toFixed(2) : '—'], cls: from ? '' : 'pl-tot' };
-      };
-      const byPer = plSec('By period', pAnc.live ? 'Same filters' : esc(pAnc.why), plTbl([['Period'], ['Alerts', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1], ['Demo ' + curSym(cur), 1], ['Max DD', 1]], per.map(prow), { id: 'plOvPeriod', cls: 'pl-stack t1' }));
-      // Cards: Demo, Next month, Best settings
-      let demo = '<div class="pl-box pl-empty">Demo account can\'t run on these settings.</div>';
-      if (dmAll) {
-        const r = dmAll.run, days = sigDaysOf(pairs).n;
-        demo = plKpi([{ l: 'Balance', v: money(r.total, cur), sub: 'from ' + money(dmAll.cfg.start, cur) }, { l: 'Return', v: (r.ret >= 0 ? '+' : '−') + Math.abs(r.ret).toFixed(1) + '%', t: plTone(r.ret), sub: (days / 30.4).toFixed(1) + ' months' },
-          { l: 'Max DD', v: r.maxDDPct ? '−' + r.maxDDPct.toFixed(1) + '%' : '0%', t: r.maxDDPct ? 'pl-neg' : '' }, { l: 'Placed', v: r.trades.length, sub: 'of ' + graded.length }], 'g2');
-      }
-      let est = '<div class="pl-box pl-empty">Not enough days to estimate.</div>';
-      try {
-        const nf = sigNoFee(), gd = graded.filter(x => estDayN(x.pr.signal.date) != null);
-        if (gd.length) {
-          const B = Object.assign({ rs: gd.map(x => x.o.r), rows: gd.map(x => demoRowOf(x, nf)) }, estCal(gd, pairs)), H = estDaysOf(1, 'm');
-          const s = estSum(estSim(estDayRows(B, null), H, EST_RUNS, EST_SEED + H), demoCfg(), false);
-          est = plKpi([{ l: 'Likely', v: plRR(s.r), t: plTone(s.r), sub: '~' + Math.round(s.n) + ' trades' }, { l: 'Range', v: plNum(s.r10, 1) + ' … ' + plNum(s.r90, 1), sub: '8 in 10 runs' },
-            { l: 'Chance +', v: Math.round(s.up) + '%', sub: EST_RUNS.toLocaleString('en-US') + ' runs' }, { l: 'Bad case', v: plRR(s.r10), t: plTone(s.r10), sub: '1 in 10' }], 'g2');
+      const today = todayDay(), now = new Date(), clock = hhmm(now.getHours() * 60 + now.getMinutes());
+      const on = vwShow(host, 'overview', [''], [['now', 'Now'], ['per', 'By period'], ['typ', 'By type and market'], ['big', 'Big wins'], ['next', 'What\'s next'], ['lat', 'Latest alerts']].map(x => ({ k: x[0], l: x[1] })), {
+        now() {
+          const bias = (() => { try { const t = mktTrendOn(mktDayOf(today, clock)); return t ? t.bias : null; } catch (e) { return null; } })();
+          const newToday = pairs.filter(pr => pr.signal.date === today).length, waiting = pairs.filter(pr => !outcomeOf(pr) && tgtFilled(pr) == null && !pr.signal.slNone);
+          const opn = sigOpenNow(pairs), rs = graded.map(x => x.o.r), eq = plEq(graded);
+          let streak = 0, sk = 0; for (let i = rs.length - 1; i >= 0; i--) { const s = rs[i] > 0 ? 1 : rs[i] < 0 ? -1 : 0; if (!s) break; if (!sk) sk = s; if (s !== sk) break; streak++; }
+          const run = streak ? streak + (sk > 0 ? ' win' : ' loss') + (streak === 1 ? '' : sk > 0 ? 's' : 'es') : '—';
+          return { q: 'How is it going?', a: ['The total is ', eq.atHigh ? 'at a new high' : cxAbs(-eq.sinceHigh) + ' below its last high', streak > 1 ? ', after ' + run + ' in a row.' : '.'],
+            act: '<span>' + esc(fmtDay(today)) + ', ' + clock + ' IST</span><button type="button" class="pl-btn" onclick="plCxGo(\'growth\')">Growth chart</button>',
+            main: plCurve('plOvEq', graded, 'Equity, every graded alert', false), fh: 'Right now',
+            facts: [cxF('BTC day', bias ? MKT_LABEL[bias] : '—', 'EMA20 + ATR, going into today', bias === 'bull' ? 'pos' : bias === 'bear' ? 'neg' : ''), cxF('New alerts today', String(newToday)),
+              cxF('Waiting to fill', String(waiting.length), waiting.slice(0, 3).map(pr => plCoin(pr.signal) + ' ' + plSetup(pr.signal)).join(' · ')), cxF('Open from alerts', opn.n + (opn.priced ? ' · ' + plRR(opn.r) : ''), '', opn.priced ? cxTone(opn.r) : ''),
+              cxF('Current streak', run, '', sk > 0 ? 'pos' : sk < 0 ? 'neg' : ''), cxF('Since last high', eq.atHigh ? 'At a new high' : plRR(eq.sinceHigh), '', eq.atHigh ? '' : 'neg')] };
+        },
+        // By period (calendar). Counted from today while the view reaches today; a view that ends earlier (a past
+        // Period, a worst week / month, or no alert in it for over a week) is counted back from its own last day, so
+        // its rows never read 0 (lakky, 2026-12-21: Today / This week / This month / Last 30 days all 0 on a view
+        // "since 11 Apr"; the older Overview did this, the v.260 one counted from today only).
+        per() {
+          const pAnc = plPeriodAnchor(pairs, today), anc = pAnc.day, t0 = btDate(anc), wd = (t0.getDay() + 6) % 7, wkFrom = new Date(t0); wkFrom.setDate(t0.getDate() - wd);
+          const moFrom = new Date(t0.getFullYear(), t0.getMonth(), 1), d30 = new Date(t0); d30.setDate(t0.getDate() - 29);
+          const yr = fmtDayYr, all = sigShown(sigPeriodRange(), sigView.span), dmAll = plDemo(graded), cur = dmAll ? dmAll.cfg.cur : 'USD';
+          const per = pAnc.live ? [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + yr(all.from), '']]
+            : [['Last day · ' + yr(anc), iso(t0)], ['Its week · from ' + fmtDay(iso(wkFrom)), iso(wkFrom)], ['Its month · ' + t0.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep'), iso(moFrom)], ['30 days to ' + fmtDay(anc), iso(d30)], ['All · ' + fmtDays(all.from, all.to), '']];
+          const R = per.map(([l, from]) => { const inP = d => d >= from && d <= anc, gs = from ? graded.filter(x => inP(x.pr.signal.date)) : graded; return { l, from, gs, ps: from ? pairs.filter(pr => inP(pr.signal.date)) : pairs, s: plStat(gs) }; });
+          const prow = ({ l, from, gs, ps, s }) => {
+            const dm = gs.length ? (from ? plDemo(gs) : dmAll) : null, dmv = dm ? dm.run.total - dm.cfg.start : null;
+            return { cells: [l, ps.length, s.n, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', s.n ? plRv(s.tot) : '—', dmv == null ? '—' : '<span class="' + plTone(dmv) + '">' + signedMoney(dmv, cur) + '</span>', s.maxDD ? '−' + s.maxDD.toFixed(2) : '—'], cls: from ? '' : 'pl-tot' };
+          };
+          const m = R[2], out = plStands(graded);
+          return { q: 'How did each period go?', a: [(pAnc.live ? 'This month ' : m.l.split(' · ')[1] + ' ') + (m.s.n ? m.s.tot < 0 ? 'lost ' : 'made ' : 'has '), m.s.n ? m.s.tot < 0 ? cxAbs(m.s.tot) : cxR(m.s.tot) : 'no result yet', m.s.n ? ' from ' + cxN(m.s.n, 'trade') + ', ' + pct(m.s.win) + ' won.' : '.'], note: pAnc.live ? '' : pAnc.why,
+            main: plTbl([['Period'], ['Alerts', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1], ['Demo ' + curSym(cur), 1], ['Max DD', 1]], R.map(prow), { id: 'plOvPeriod', cls: 'pl-stack t1 vt vt-9' }), fh: 'What stands out',
+            facts: out.length ? out : [cxF('Nothing yet', '—', 'too few results')], cls: 'cx-sm', how: 'The same filters for every row. Demo = what the Demo account would have made with your settings there.' };
+        },
+        // Where the result comes from, and how the alerts did by BTC's day and with / against its trend (coins: Breakdowns).
+        typ() {
+          const typ = plGroups(graded, g => plSetup(g) + ' · ' + plTf(g)), btcOf = g => isNseSig(g) ? null : mktBiasOn(g.date, g.time);
+          const mood = plGroups(graded, g => g.side === 'short' ? 'Shorts' : 'Longs', ['Longs', 'Shorts']).concat(plGroups(graded, g => { const b = btcOf(g); return b ? MKT_LABEL[b] + ' day' : null; }, ['Bullish day', 'Bearish day', 'Sideways day'])
+            .concat(plGroups(graded, g => { const b = btcOf(g); return b === 'bull' || b === 'bear' ? ((b === 'bull') === (g.side !== 'short') ? 'With BTC trend' : 'Against BTC trend') : null; }, ['With BTC trend', 'Against BTC trend'])));
+          // With a BTC filter on, two of these can be the very same trades (Longs = Bullish day, v.365): one row with both names,
+          // and a row that is every trade in the view is said under the table instead of repeating the numbers on top.
+          const moodT = [];
+          mood.forEach(g => { const t = moodT.find(h => h.st.n === g.st.n && Math.abs(h.st.tot - g.st.tot) < 1e-9 && h.xs[0] === g.xs[0]); if (t) t.k += ' · ' + g.k; else moodT.push({ k: g.k, xs: g.xs, st: g.st }); });
+          const moodAll = moodT.length > 1 ? moodT.filter(g => g.st.n === graded.length) : [], moodR = moodT.filter(g => moodAll.indexOf(g) === -1), tot = st0(graded), top = typ[0];
+          const C = l => [[l], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1]], row = g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), '<b>' + plRv(g.st.tot) + '</b>'];
+          return { q: 'Where does the result come from?', a: [top.k + ' ', top.st.tot > 0 ? 'made the most, ' + cxR(top.st.tot) : 'lost the least, ' + cxR(top.st.tot), (tot > 0 && top.st.tot > 0 && top.st.tot < tot ? ', ' + pct(top.st.tot / tot * 100) + ' of the total.' : '.')],
+            main: vwCards([['By type', plLink('edge', 'Breakdowns'), plTbl(C('Type'), typ.slice(0, 8).map(row), { cls: 'vt vt-9' })], ['By market', plLink('market', 'Market'), plTbl(C('Side · BTC day'), moodR.map(row), { id: 'plOvMood', cls: 'vt vt-9' })]]),
+            how: (typ.length > 8 ? 'The 8 types with the most R; every type is in Breakdowns. ' : '') + 'Bullish, bearish and sideways are BTC\'s day. With the trend = a long on a bullish day or a short on a bearish one.' + (moodAll.length ? ' Every trade here: ' + moodAll.map(g => g.k).join(' · ') + '.' : '') + (mood.length < 3 ? ' BTC days not loaded yet: open Market once online for bullish / bearish / sideways rows.' : '') };
+        },
+        big() {
+          const v = PL_CXV.big({ big: sigBigG(pairs) }), b = bigWinsOf(sigBigG(pairs));
+          return { ...v, act: '<button type="button" class="pl-btn" onclick="plCxGo(\'big\')">Chart</button>', how: b ? b.v.t.replace(/^\W+/, '') + '. ' + b.v.s : '', main: v.rows ? plTbl(v.cols, v.rows, { id: 'plOvBigT', cls: 'pl-stack t1 vt vt-9' }) : '',
+            facts: b ? v.facts.slice(0, 2).map((f, i) => ({ ...f, id: ['plBigCarry', 'plBigShare'][i] })).concat([cxF('Total without them', cxR(b.t5.left.tot), 'now ' + cxR(b.st.tot), cxTone(b.t5.left.tot))], v.facts.slice(2)) : [] };
+        },
+        next() {
+          const dm = plDemo(graded), cur = dm ? dm.cfg.cur : 'USD', none = t => '<div class="pl-box pl-empty">' + t + '</div>';
+          let demo = none('Demo account can\'t run on these settings.'), est = none('Not enough days to estimate.'), s = null;
+          if (dm) {
+            const r = dm.run, days = sigDaysOf(pairs).n;
+            demo = vwFacts([cxF('Balance', money(r.total, cur), 'from ' + money(dm.cfg.start, cur)), cxF('Return', (r.ret >= 0 ? '+' : '−') + Math.abs(r.ret).toFixed(1) + '%', 'in ' + (days / 30.4).toFixed(1) + ' months', cxTone(r.ret)), cxF('Max DD', r.maxDDPct ? '−' + r.maxDDPct.toFixed(1) + '%' : '0%', 'the worst fall of the balance', r.maxDDPct ? 'neg' : ''), cxF('Placed', cxInt(r.trades.length), 'of ' + cxN(graded.length, 'trade'))]);
+          }
+          try {
+            const nf = sigNoFee(), gd = graded.filter(x => estDayN(x.pr.signal.date) != null);
+            if (gd.length) {
+              const B = Object.assign({ rs: gd.map(x => x.o.r), rows: gd.map(x => demoRowOf(x, nf)) }, estCal(gd, pairs)), H = estDaysOf(1, 'm');
+              s = estSum(estSim(estDayRows(B, null), H, EST_RUNS, EST_SEED + H), demoCfg(), false);
+              est = vwFacts([cxF('Likely', plRR(s.r), '~' + Math.round(s.n) + ' trades', cxTone(s.r)), cxF('Range', plNum(s.r10, 1) + ' … ' + plNum(s.r90, 1), '8 in 10 runs'), cxF('Chance of a gain', Math.round(s.up) + '%', EST_RUNS.toLocaleString('en-US') + ' runs'), cxF('Bad case', plRR(s.r10), '1 in 10', cxTone(s.r10))]);
+            }
+          } catch (e) { /* the Estimator section says why */ }
+          const bsr = BS && BS.res && BS.res.combo ? BS.res.combo : null, better = bsr && bsr.diff && bsr.diff.length;
+          const best = bsr ? vwFacts([cxF('Last search', better ? 'Better mix found' : 'Yours are the best found', '', better ? 'pos' : ''), cxF('Average', rfmt(bsr.st && bsr.st.avg), 'a trade', bsr.st ? cxTone(bsr.st.avg) : ''), bsr.te && bsr.te.n ? cxF('Fair test', rfmt(bsr.te.avg), 'a trade, on trades it had not seen', cxTone(bsr.te.avg)) : null, cxF(better ? 'What it changes' : 'Your settings', ...(d => [d.length ? d[0].label + ' ' + d[0].text : 'Same as yours', d.slice(1, 4).map(x => x.label + ' ' + x.text).join(' · ')])((better ? bsr.diff : bsr.lines || [])))].filter(Boolean))
+            : vwFacts([cxF('Last search', 'Not searched yet', 'open it to find the settings that did best on these alerts')]);
+          return { q: 'What can you expect next?', a: s ? ['Next month most likely ' + (s.r < 0 ? 'loses ' : 'makes '), s.r < 0 ? cxAbs(s.r) : cxR(s.r), ', and in 8 of 10 runs it ends between ' + cxR(s.r10) + ' and ' + cxR(s.r90) + '.'] : ['', 'Not enough days to estimate', ' the next month.'],
+            main: vwCards([['Demo account', plLink('demo', 'Open'), demo], ['Next month', plLink('est', 'Estimator'), est], ['Best settings', plLink('best', 'Open'), best]]), how: 'The Demo account runs these alerts with the money rules you set there. Next month is drawn from the past days here, so it only holds while the market behaves the same.' };
+        },
+        lat() {
+          const lat = pairs.slice().sort((a, b) => sbtWhen(b.signal) < sbtWhen(a.signal) ? -1 : 1).slice(0, 10), when = g => g.date === today ? (g.time || '') : fmtDayYr(g.date) + ' ' + (g.time || '');
+          const S = lat.map(pr => ({ pr, o: outcomeOf(pr) })), dn = S.filter(x => x.o), r = sum(dn.map(x => x.o.r));
+          return { q: 'What came in last?', a: !dn.length ? ['', 'None of the newest ' + lat.length + ' has a result yet', '.'] : ['The newest ' + lat.length + ' alerts: ', dn.length + (dn.length === 1 ? ' has a result, ' : ' have a result, ') + cxR(r) + ' together', '.'], act: '<button type="button" class="pl-btn" onclick="ovGo(\'alerts\')">All ' + cxInt(pairs.length) + ' alerts</button>',
+            main: plTbl([['Time (IST)'], ['Symbol'], ['Side'], ['Setup'], ['Status'], ['R', 1]], S.map(({ pr, o }) => { const g = pr.signal; return [esc(when(g)), '<b>' + plSym(g.symbol) + '</b>', plSide(g), esc(plSetup(g) + ' ' + plTf(g)), plDot(plState(pr)), o ? plRv(o.r) : '—']; }), { id: 'plOvLat', cls: 'vt vt-e' }) };
         }
-      } catch (e) { /* the Estimator section says why */ }
-      const bsr = BS && BS.res && BS.res.combo ? BS.res.combo : null;
-      const best = bsr ? '<div class="pl-box pl-callout"><span class="pl-l">' + (bsr.diff && bsr.diff.length ? 'Better mix found' : 'Your settings are the best found') + '</span><b>' + esc((bsr.diff && bsr.diff.length ? bsr.diff : bsr.lines || []).slice(0, 4).map(d => d.label + ' ' + d.text).join(' · ') || 'Same as yours') + '</b><span class="pl-s">' + rfmt(bsr.st && bsr.st.avg) + ' a trade' + (bsr.te && bsr.te.n ? ' · fair test ' + rfmt(bsr.te.avg) : '') + '</span></div>'
-        : '<div class="pl-box pl-callout"><span class="pl-l">Not searched yet</span><b>Find the settings that did best on these alerts</b><span class="pl-s">' + plLink('best', 'Open Best settings') + '</span></div>';
-      const cards = '<div class="pl-g pl-g3">' + plSec('Demo account', plLink('demo', 'Open'), demo) + plSec('Next month', plLink('est', 'Estimator'), est) + plSec('Best settings', plLink('best', 'Open'), best) + '</div>';
-      // Where the result comes from + coins
-      const typ = plGroups(graded, g => plSetup(g) + ' · ' + plTf(g)).slice(0, 6);
-      // How the alerts did by BTC's day and with / against BTC's trend (the bot trades every coin, so coins are left to Breakdowns).
-      const coins = plGroups(graded, plCoin);
-      const btcOf = g => isNseSig(g) ? null : mktBiasOn(g.date, g.time);
-      const mood = plGroups(graded, g => g.side === 'short' ? 'Shorts' : 'Longs', ['Longs', 'Shorts']).concat(plGroups(graded, g => { const b = btcOf(g); return b ? MKT_LABEL[b] + ' day' : null; }, ['Bullish day', 'Bearish day', 'Sideways day'])
-        .concat(plGroups(graded, g => { const b = btcOf(g); return b === 'bull' || b === 'bear' ? ((b === 'bull') === (g.side !== 'short') ? 'With BTC trend' : 'Against BTC trend') : null; }, ['With BTC trend', 'Against BTC trend'])));
-      // With a BTC filter on, two of these can be the very same trades (Longs = Bullish day, v.365): one row with both names,
-      // and a row that is every trade in the view is said under the table instead of repeating the numbers on top.
-      const moodT = [];
-      mood.forEach(g => { const t = moodT.find(h => h.st.n === g.st.n && Math.abs(h.st.tot - g.st.tot) < 1e-9 && h.xs[0] === g.xs[0]); if (t) t.k += ' · ' + g.k; else moodT.push({ k: g.k, xs: g.xs, st: g.st }); });
-      const moodAll = moodT.length > 1 ? moodT.filter(g => g.st.n === graded.length) : [], moodR = moodT.filter(g => moodAll.indexOf(g) === -1);
-      const mid = '<div class="pl-g pl-g2">' + plSec('Where the result comes from', plLink('edge', 'Breakdowns'), plTbl([['Group'], ['Trades', 1], ['Avg', 1], ['Net', 1]], typ.map(g => [esc(g.k), g.st.n, plRv(g.st.avg), plRv(g.st.tot)])))
-        + plSec('By market', plLink('market', 'Market'), plTbl([['Side · BTC day'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], moodR.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { id: 'plOvMood' }) + (moodAll.length ? '<p class="pl-foot">Every trade here: ' + esc(moodAll.map(g => g.k).join(' · ')) + '.</p>' : '') + (mood.length < 3 ? '<p class="pl-foot">BTC days not loaded yet: open Market once online for bullish / bearish / sideways rows.</p>' : '')) + '</div>';
-      // Latest alerts + what stands out
-      const lat = pairs.slice().sort((a, b) => sbtWhen(b.signal) < sbtWhen(a.signal) ? -1 : 1).slice(0, 6);
-      const when = g => g.date === today ? (g.time || '') : fmtDayYr(g.date) + ' ' + (g.time || '');
-      const latest = plTbl([['Time'], ['Symbol'], ['Setup'], ['Status'], ['R', 1]], lat.map(pr => { const g = pr.signal, o = outcomeOf(pr); return [esc(when(g)), '<b>' + plSym(g.symbol) + '</b>', esc(plSetup(g) + ' ' + plTf(g)), plDot(plState(pr)), o ? plRv(o.r) : '—']; }));
-      const out = [];
-      if (typ.length && st0(graded) > 0) { const g = typ[0]; if (g.st.tot > 0) out.push([esc(g.k) + ' carries the result', pct(g.st.tot / st0(graded) * 100) + ' of net R · ' + g.st.n + ' trades', g.st.tot]); }
+      });
+      if (on === 'now') curveBind('plOvEq');
+    }
+    VW_DRAW.overview = () => plOverview(sigView.pairs);
+    // What stands out in a view, as figures: what carries it, the weakest BTC day, the coins that lose, the worst month, the fees.
+    function plStands(graded) {
+      const out = [], typ = plGroups(graded, g => plSetup(g) + ' · ' + plTf(g)), add = (l, s, v) => out.push(cxF(l, plRR(v), s, cxTone(v)));
+      if (typ.length && st0(graded) > 0) { const g = typ[0]; if (g.st.tot > 0) add(g.k + ' carries the result', pct(g.st.tot / st0(graded) * 100) + ' of net R · ' + cxN(g.st.n, 'trade'), g.st.tot); }
       const btc = plGroups(graded, plBtc, ['Bullish', 'Bearish', 'Sideways']);
-      if (btc.length > 1) { const w = btc.slice().sort((a, b) => a.st.avg - b.st.avg)[0]; out.push([w.k + ' BTC days do least', w.st.n + ' trades at ' + rfmt(w.st.avg), w.st.tot]); }
-      const losers = coins.filter(c => c.st.tot < 0 && c.st.n >= 5).slice(-3);
-      if (losers.length) out.push([losers.length + ' coin' + (losers.length === 1 ? ' loses' : 's lose') + ' over ' + sum(losers.map(c => c.st.n)) + ' trades', losers.map(c => c.k).join(', '), sum(losers.map(c => c.st.tot))]);
+      if (btc.length > 1) { const w = btc.slice().sort((a, b) => a.st.avg - b.st.avg)[0]; add(w.k + ' BTC days do least', w.st.n + ' trades at ' + rfmt(w.st.avg), w.st.tot); }
+      const losers = plGroups(graded, plCoin).filter(c => c.st.tot < 0 && c.st.n >= 5).slice(-3);
+      if (losers.length) add(losers.length + ' coin' + (losers.length === 1 ? ' loses' : 's lose') + ' over ' + sum(losers.map(c => c.st.n)) + ' trades', losers.map(c => c.k).join(', '), sum(losers.map(c => c.st.tot)));
       const mons = plGroups(graded, g => String(g.date || '').slice(0, 7)), mneg = mons.filter(m => m.st.tot < 0);
-      if (mneg.length) { const w = mneg.sort((a, b) => a.st.tot - b.st.tot)[0]; out.push([fmtMonthYr(w.k) + ' lost', mneg.length === 1 ? 'only losing month · ' + pct(w.st.win) + ' win' : mneg.length + ' of ' + mons.length + ' months lost', w.st.tot]); }
-      if (state.ui.sigNoFee !== true) { const fee = sum(graded.map(x => x.o.source === 'recorded' ? 0 : x.o.source === 'target' ? sigFeeR(x.pr.signal) : sigScanFeeR(x.pr.signal))); if (fee > 0) out.push(['Fees take a share', fee.toFixed(2) + 'R over ' + graded.length + ' trades', -fee]); }
-      const stand = out.length ? '<div class="pl-box pl-list">' + out.map(x => '<div class="' + (x[2] > 0 ? 'up' : x[2] < 0 ? 'dn' : '') + '"><div><span>' + x[0] + '</span><small>' + x[1] + '</small></div><b class="' + plTone(x[2]) + '">' + plRR(x[2]).replace(/R$/, 'R') + '</b></div>').join('') + '</div>' : '<div class="pl-box pl-empty">Nothing stands out yet.</div>';
-      const low = '<div class="pl-g pl-g2">' + plSec('Latest alerts', plLink('alerts', 'All alerts'), latest) + plSec('What stands out', '', stand) + '</div>';
-      const bw = bigWinsOf(sigBigG(pairs));
-      const big = bw ? '<div id="plOvBig">' + plSec('Big wins', '<button type="button" class="pl-a" onclick="plCxGo(\'big\')">Full table</button>', '<div class="pl-g pl-g21">' + plBigKpi(bw) + plBigCallout(bw) + '</div>') + '</div>' : '';
-      const G = [['ovgNow', 'Now'], ['ovgRes', 'Results'], ['ovgMoney', 'Money and next steps']].concat(big ? [['ovgBig', 'Big wins']] : []).concat([['ovgLatest', 'Latest']]);
-      host.innerHTML = plJump(G) + plGrp('ovgNow', 'Now', 'equity and today') + top
-        + plGrp('ovgRes', 'Results', 'by period, where it comes from, by market') + byPer + mid
-        + plGrp('ovgMoney', 'Money and next steps', 'demo account, next month, best settings') + cards
-        + (big ? plGrp('ovgBig', 'Big wins', 'how much a few trades carry') + big : '')
-        + plGrp('ovgLatest', 'Latest', 'newest alerts and what stands out') + low;
-      curveBind('plOvEq');
+      if (mneg.length) { const w = mneg.sort((a, b) => a.st.tot - b.st.tot)[0]; add(fmtMonthYr(w.k) + ' lost', mneg.length === 1 ? 'only losing month · ' + pct(w.st.win) + ' win' : mneg.length + ' of ' + mons.length + ' months lost', w.st.tot); }
+      if (state.ui.sigNoFee !== true) { const fee = sum(graded.map(x => x.o.source === 'recorded' ? 0 : x.o.source === 'target' ? sigFeeR(x.pr.signal) : sigScanFeeR(x.pr.signal))); if (fee > 0) add('Fees take a share', fee.toFixed(2) + 'R over ' + graded.length + ' trades', -fee); }
+      return out;
     }
     // The graded alerts from before the Big wins filter (the same view when it is off).
     function sigBigG(pairs) { return sigGraded(sigBigR() && sigView && sigView.preBig ? sigView.preBig : pairs); }
@@ -27524,7 +27610,7 @@
       if (q) xs = xs.filter(x => String(x.pr.signal.symbol || '').toUpperCase().indexOf(q) !== -1);
       const asc = state.ui.plLogAsc === true;
       xs.sort((a, b) => { const x = sbtWhen(a.pr.signal), y = sbtWhen(b.pr.signal); return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
-      const PER = 25, pages = Math.max(1, Math.ceil(xs.length / PER)), pg = Math.min(plLog.page, pages - 1), shown = xs.slice(pg * PER, pg * PER + PER);
+      const PER = 12, pages = Math.max(1, Math.ceil(xs.length / PER)), pg = Math.min(plLog.page, pages - 1), shown = xs.slice(pg * PER, pg * PER + PER);
       const tg = sigTgt();
       const tgtOf = g => { const e = signalEntry(g), s = g.stop; if (s == null || !isFinite(e) || !isFinite(s)) return null; const d = g.side === 'short' ? -1 : 1; return tg && tg.p ? e * (1 + d * tg.p / 100) : e + d * Math.abs(e - s) * (tg && tg.r ? tg.r : 1); };
       const fillOf = pr => { const g = pr.signal; if (tg) { const w = tgtPath(g); if (w && isFinite(w.ft)) { const d = new Date(w.ft + 330 * 60000); return d.toISOString().slice(11, 16); } } return g.fillTs ? new Date(g.fillTs * 1000 + 330 * 60000).toISOString().slice(11, 16) : tgtFilled(pr) === true ? 'yes' : '—'; };
@@ -27547,40 +27633,6 @@
         + plTbl([['Alert (IST)'], ['Symbol'], ['TF'], ['Setup']].concat(fibOn ? [['Level']] : []).concat([['Side'], ['Entry', 1], ['Stop', 1], ['Target', 1], ['Filled', 1], ['Exit', 1], ['Exit reason'], ['Status'], ['R', 1], ['My P&L', 1]]), rows, { id: 'plLogT', cls: 'tight pl-stack', empty: 'No alerts match.' })
         + '<div class="pl-pager"><span>Rows ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length) + ' of ' + xs.length + '</span><span>'
         + (pg > 0 ? '<button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg - 1) + ')">‹ Prev</button>' : '') + (pg < pages - 1 ? ' <button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg + 1) + ')">Next ›</button>' : '') + '</span></div>');
-    }
-
-    // ---- One view at a time (v.367, lakky 2026-12-22 on the new Breakdowns: "i want that same for all so i dont have to scroll
-    // much so do it for all specially for backtest report and make sure everything align with each other"). A long page has its
-    // buttons on top, in groups, and one view open: the question it answers, the answer in a line, what shows it beside its main
-    // figures (both as tall as each other), and how to read it. Only the view on screen is worked out.
-    // G: the groups' names ('': none). L: [{ k, l (button), g (its group), off (nothing in it here: dimmed) }]. fn: what a tap runs, $ = k.
-    function vwBar(G, L, cur, fn, attr) {
-      return '<div class="cx-sw">' + G.map((l, i) => {
-        const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
-        return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span onclick="vwGrp(this)">' + l + '</span>' : '>')
-          + B.map(x => plChip(x.k === cur, x.l, fn.replace('$', x.k), attr + '="' + x.k + '" aria-pressed="' + (x.k === cur) + '"' + (x.off ? ' title="Nothing to show for this view"' : '')).replace('"pl-chip', x.off ? '"pl-chip bk-one' : '"pl-chip')).join('') + '</div>';
-      }).join('') + '</div>';
-    }
-    // On a phone a group's name is a tab: only the open group's buttons are drawn there, and the name opens the group.
-    function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && window.innerWidth < 640 && !g.classList.contains('in')) b.click(); }
-    // Its main figures: [{ l, v, s (small line), t (pos / neg), id, h (v and s are html), tip }].
-    const vwFacts = (F, cls) => '<div class="pl-box cx-facts' + (cls ? ' ' + cls : '') + '">' + F.map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + (f.h ? f.v : esc(f.v)) + '</b>' + (f.s ? '<span class="s">' + (f.h ? f.s : esc(f.s)) + '</span>' : '') + '</div>').join('') + '</div>';
-    // One view. a: [before, the answer, after]; act: what stands at the right of the question; ctl: its own buttons; main: what
-    // shows it (html); facts beside it (wide: under it); how: plain words; more: html under it all.
-    function vwSec(o) {
-      const F = (o.facts || []).filter(Boolean);
-      return '<section class="pl-sec cx-sec"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
-        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + (o.note ? '<p class="cx-note">' + esc(o.note) + '</p>' : '')
-        + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '')
-        + (o.main && F.length && !o.wide ? '<div class="cx-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="cx-m">' + o.main + '</div>' + vwFacts(F) + '</div>' : (o.main || '') + (!F.length ? '' : o.main ? vwFacts(F, 'cx-row') : '<div class="cx-two">' + vwFacts(F) + '</div>'))
-        + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + esc(o.how) + '</p>' : '') + (o.more || '') + '</section>';
-    }
-    // After a tap: as much of the view as fits comes on the screen, and its buttons (or lim, a bar above them) stay on it.
-    function vwFit(host, lim) {
-      const bar = lim || host && host.querySelector('.cx-sw'); if (!host || !bar || !bar.getClientRects().length) return;
-      const hd = document.querySelector('header'), top = (hd && getComputedStyle(hd).position === 'sticky' ? hd.getBoundingClientRect().bottom : 0) + 10;
-      const b = bar.getBoundingClientRect().top - top, e = host.getBoundingClientRect().bottom + 14 - window.innerHeight, by = b < 0 ? b : Math.min(b, Math.max(0, e));
-      if (Math.abs(by) > 4) window.scrollBy({ top: by, behavior: 'smooth' });
     }
 
     // ---- Backtest report (v.367: nineteen views behind buttons, it was one page of 6.6 screens). The header above has the totals,
@@ -28006,8 +28058,8 @@
         const why = lk.why.charAt(0).toLowerCase() + lk.why.slice(1);
         return { q: 'Can you trust this result?', a: ['', lk.label, ': ' + plMinus(why) + '.'],
           main: '<div class="pl-box" data-nofold><table class="pl-t vt vt-n" id="plSumT"><thead><tr><th>Number</th><th class="num">Value</th><th>What it says</th></tr></thead><tbody>' + R.map(r => '<tr><td>' + r[0] + '</td><td class="num"><b class="' + (r[3] || '') + '">' + r[1] + '</b></td><td>' + esc(r[2]) + '</td></tr>').join('') + '</tbody></table></div>',
-          cls: 'cx-sm', facts: sure.map(c => ({ l: c[0], v: plMinus(c[1]).replace(/text-emerald-400/g, 'pl-pos').replace(/text-rose-400/g, 'pl-neg'), s: plMinus(c[2]), t: /emerald/.test(c[3]) ? 'pos' : /rose/.test(c[3]) ? 'neg' : '', tip: c[4], h: 1 })),
-          how: 'The 95% range is where the true value most likely sits: the more trades, the narrower. ' + plMinus(lk.part.charAt(0).toUpperCase() + lk.part.slice(1)) + '.' };
+          cls: 'cx-sm', facts: sure.filter(c => c[1] !== '—').map(c => ({ l: c[0], v: plMinus(c[1]).replace(/text-emerald-400/g, 'pl-pos').replace(/text-rose-400/g, 'pl-neg'), s: plMinus(c[2]), t: /emerald/.test(c[3]) ? 'pos' : /rose/.test(c[3]) ? 'neg' : '', tip: c[4], h: 1 })),
+          how: 'The 95% range is where the true value most likely sits: the more trades, the narrower. ' + plMinus(lk.part.charAt(0).toUpperCase() + lk.part.slice(1)) + '.' + sure.filter(c => c[1] === '—').map(c => ' ' + c[0] + ': ' + c[2] + '.').join('') };
       },
       hours(V) {
         const H = cxSplit(V, plHour, PL_HOURS), S = H.slice().sort((a, b) => b.st.tot - a.st.tot), hi = S[0], lo = S[S.length - 1], q = 'Which time of day works best?';
@@ -28040,8 +28092,8 @@
           ctl: '<div class="pl-seg sm">' + D.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>',
           main: '<div class="pl-box" data-nofold><table class="pl-t bk-t vt vt-b" id="plBdT"><thead><tr>' + COLS.map(c => '<th class="' + cls(c) + ' go" onclick="setSigBtSort(\'' + c[0] + '\')" title="Sort">' + esc(c[1]) + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>'
             + shown.map(r => '<tr>' + COLS.map(c => '<td class="' + cls(c) + '"' + (cls(c) === 'num' ? ' data-a="' + c[1].toLowerCase() + '"' : '') + '>' + cell[c[0]](r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
-            + (rows.length > LIM ? '<div class="pl-pager"><span>' + (btShowAll ? 'All ' + rows.length : 'First ' + LIM + ' of ' + rows.length) + '</span><button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show the first ' + LIM : 'Show all ' + rows.length) + '</button></div>' : ''),
-          how: 'The bar is what a group added up to, green made money and red lost. Click a column name to sort by it.' };
+            + (rows.length > LIM ? '<div class="pl-pager"><span>' + (btShowAll ? 'All ' + rows.length : 'First ' + LIM + ' of ' + rows.length) + '. Click a column name to sort by it.</span><button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show the first ' + LIM : 'Show all ' + rows.length) + '</button></div>' : ''),
+          how: rows.length > LIM ? '' : 'The bar is what a group added up to, green made money and red lost. Click a column name to sort by it.' };
       },
       // What to cut: groups of 8+ (5+ on a small view) that lost R, and what is left without them.
       cut(V) {
@@ -28094,7 +28146,7 @@
     const plCxInfo = () => cxN(plCx.V.n, 'trade') + ' · ' + cxSpan(plCx.V.A, plCx.V.Z);
     function plCharts(graded, pairs) {
       const was = plCx; plCx = { V: cxView(graded, pairs) };
-      const h = '<div id="plCx" class="cx">' + plCxHtml() + '</div>', same = (a, b) => a.k === b.k && a.V.n === b.V.n && a.V.st.tot === b.V.st.tot && a.V.Z === b.V.Z;
+      const h = '<div id="plCx" class="cx vw">' + plCxHtml() + '</div>', same = (a, b) => a.k === b.k && a.V.n === b.V.n && a.V.st.tot === b.V.st.tot && a.V.Z === b.V.Z;
       // A redraw of the same trades (every few minutes, or a price that came in) keeps the bar or day that was tapped.
       if (was && was.pick != null && same(was, plCx)) plCx.pick = was.pick;
       return h;
@@ -28343,7 +28395,7 @@
       const mr = plMonthRun(graded, v);
       return { q, a: [title + ': ', tot ? cxR(tot.tot, 2) : 'no trades', tot ? ' from ' + cxN(tot.n, 'trade') + ', ' + pct(tot.win) + ' won, ' + cxR(tot.avg, 2) + ' each.' : '.'], ctl: views + navH + chips,
         main: '<div id="plMwT" class="pl-box pl-cal" data-view="' + v + '" data-m="' + m + '">' + body + '</div>',
-        facts: mr.cells.concat(ranked.length >= 2 ? [wd('Best weekday', ranked[0]), wd('Worst weekday', ranked[ranked.length - 1])] : [cxF('Best weekday', '—', 'pick a longer Period (e.g. 12 Months)')]), cls: 'cx-sm',
+        cls: 'cx-sm', facts: mr.cells.concat(ranked.length >= 2 ? [wd('Best weekday', ranked[0]), wd('Worst weekday', ranked[ranked.length - 1])] : [cxF('Best weekday', '—', 'pick a longer Period (e.g. 12 Months)')]), cls: 'cx-sm',
         how: 'The figures at the side are for the whole view (' + mr.span + '). Days by the alert\'s date (IST). Tap a week or a month to open it. Up / down: a ' + v + ' at 0R or with no trades is flat and breaks a run.' };
     }
     // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
@@ -28411,65 +28463,95 @@
       if (!C) return { q, a: ['', 'No crypto alerts to compare', ' in this view.'], facts: [] };
       const T = [['top', 'Top coins', C.groups], ['mk', 'Markets and brokers', C.markets], ['each', 'Each coin', C.each]].filter(t => t[2].length), v = T.find(t => t[0] === state.ui.plTc) || T[0], R = v[2];
       const tot = R.map(g => g.st.n ? g.st.tot : 0), lo = Math.min(0, ...tot), hi = Math.max(0, ...tot), rng = st => { const m = sigMeanRange(st); return m ? plMinus(rngTxt(m)) : '—'; };
-      const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['Avg R', 'num'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['Holds up?', 'bk-h']];
+      // Top coins only: what all the other coins averaged, and how sure the gap between the two is.
+      const ag = v[0] === 'top' && C.vs.some(x => !x.mk), gapOf = g => { const x = C.vs.find(x => !x.mk && x.a === g.label); return !x ? ['', ''] : !x.g ? ['—', 'too few'] : [plRv(x.g.b.avg), '<span title="' + x.g.a.n + ' and ' + x.g.b.n + ' trades">' + plRv(x.g.gap) + ' <small>' + sigGapWord(x.g).w.replace(/^likely real.*/, 'likely real').replace(/^maybe.*/, 'maybe').replace(/^too few.*/, 'too few') + '</small></span>']; };
+      const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['Avg R', 'num']].concat(ag ? [['The rest', 'num', 'Average R of all the other coins'], ['Gap', 'num gp', 'This group against the rest, and whether that gap is likely real']] : [], [['Holds up?', 'bk-h']]);
       const row = g => { const st = g.st, n = st.n; return '<tr' + (g.on ? ' class="on"' : '') + (g.sub ? ' onclick="this.classList.toggle(\'open\')"' : '') + '><td class="nm"><span class="bk-n">' + esc(g.label) + (g.on ? bkTag('in use') : '') + (g.sub ? '<small title="' + esc(g.sub) + '">' + esc(g.sub) + '</small>' : '') + '</span></td>'
-        + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? plRv(st.avg) : '—', rng(st), n ? pfFmt(st.pf) : '—', n ? '−' + st.maxDD.toFixed(2) : '—', n ? st.maxLs : '—'].map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + COLS[i + 1][0].toLowerCase() + '"' : '') + '>' + c + '</td>').join('')
+        + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? pfFmt(st.pf) : '—', n ? '−' + st.maxDD.toFixed(2) : '—', n ? st.maxLs : '—', rng(st), n ? plRv(st.avg) : '—'].concat(ag ? gapOf(g) : []).map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + COLS[i + 1][0].toLowerCase() + '"' : '') + '>' + c + '</td>').join('')
         + '<td class="bk-h" data-h="' + g.lk.k + '" title="' + esc(g.lk.why + '. ' + g.lk.part) + '">' + BK_HOLD[g.lk.k] + '</td></tr>'; };
       const ok = C.vs.filter(x => x.g && x.g.a.n >= 10 && x.g.b.n >= 10), top = ok.slice().sort((a, b) => Math.abs(b.g.t) - Math.abs(a.g.t))[0], real = top && Math.abs(top.g.t) >= 2;
       return { q, wide: 1, a: !top ? ['', 'Too few alerts on one side', ' to compare.'] : [real ? top.a + (top.g.gap > 0 ? ' did better: ' : ' did worse: ') : 'No clear difference. ', (real ? '' : top.a + ' made ') + cxR(top.g.a.avg, 2) + ' a trade against ' + cxR(top.g.b.avg, 2) + ' for ' + top.b, real ? ', likely real, not luck.' : ', and that gap could be luck.'],
         ctl: T.length > 1 ? '<div class="pl-seg sm">' + T.map(t => plChip(t === v, t[1], "plTcSet('" + t[0] + "')", 'data-tc="' + t[0] + '"')).join('') + '</div>' : '',
         main: '<div class="pl-box" data-nofold><table class="pl-t bk-t vt vt-c" id="plTcT"><thead><tr>' + COLS.map(c => '<th class="' + c[1] + '"' + (c[2] ? ' title="' + c[2] + '"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>' + R.map(row).join('') + '</tbody></table></div>',
-        facts: C.vs.map(x => ({ l: x.a + (x.mk ? ' vs ' + x.b : ' vs the rest'), v: x.g ? cxR(x.g.a.avg, 2) + ' vs ' + cxR(x.g.b.avg, 2) : 'Too few', s: x.g ? 'gap ' + cxR(x.g.gap, 2) + ', ' + sigGapWord(x.g).w + ' · ' + x.g.a.n + ' and ' + x.g.b.n + ' trades' : 'too few alerts on one side to compare', id: x.mk ? 'plMktGap' : '' })),
+        facts: (v[0] === 'mk' ? C.vs.filter(x => x.mk) : []).map(x => ({ l: x.a + ' vs ' + x.b, v: x.g ? cxR(x.g.a.avg, 2) + ' vs ' + cxR(x.g.b.avg, 2) : 'Too few', s: x.g ? 'gap ' + cxR(x.g.gap, 2) + ', ' + sigGapWord(x.g).w + ' · ' + x.g.a.n + ' and ' + x.g.b.n + ' trades' : 'too few alerts on one side to compare', id: x.mk ? 'plMktGap' : '' })),
         how: 'Holds up = it made money in the older 60% of its trades and in the newest 40% too. Tap a row for its full list of coins.',
         more: '<details class="cx-more"><summary>How this is worked out</summary><p class="cx-how">Top 3 and 5 are by ' + esc(C.rk) + ', Top 10, 20 and 30 by 30-day volume on CoinDCX. Same filters, before the Coins filter: pick a group with Coins above to see every number for it alone. A gap counts as likely real when it is about twice its own uncertainty (Welch t of 2 or more), each side with 10+ results.</p></details>' };
     }
     function plTcSet(k) { state.ui.plTc = k; plCxKeep('coins'); }
 
-    // ---- Losing stretch ----
+    // ---- Losing stretch (v.367: five views; the older page's Biggest fall block, fallAnalyse, stands in the last three) ----
     function plFall(pairs) {
       const host = plHost('fall'); if (!host) return;
       const graded = sigGraded(pairs);
-      document.querySelector('#view-signals [data-sigsec="fall"]').classList.add('pl-keep-old');
       if (!graded.length) { host.innerHTML = '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'; return; }
-      const st = plStat(graded), eq = plEq(graded);
-      // Drawdown periods: from a high, its bottom, and the day it was made back.
-      const periods = []; let e = 0, peak = 0, pk = 0, cur = null;
-      graded.forEach((x, i) => {
-        e += x.o.r;
-        if (e >= peak - 1e-9) { if (cur) { cur.rec = x.pr.signal.date; cur.n = i - cur.i0 + 1; periods.push(cur); cur = null; } peak = e; pk = i; }
-        else { if (!cur) cur = { from: graded[pk].pr.signal.date, i0: pk, depth: 0 }; if (peak - e > cur.depth) { cur.depth = peak - e; cur.bot = x.pr.signal.date; } }
+      const dd = (a, b) => Math.round((btDate(b) - btDate(a)) / 864e5), day = fmtDayYr;
+      // Losing runs: any loss goes on with one, a win or 0R ends it.
+      const runsOf = () => { const out = []; let c = null; graded.forEach(x => { if (x.o.r < 0) { c = c || { n: 0, cost: 0, a0: x.pr.signal.date }; c.n++; c.cost += x.o.r; c.a1 = x.pr.signal.date; } else if (c) { out.push(c); c = null; } }); if (c) out.push(c); return out; };
+      // The biggest fall at your Demo account's risk, in % of the balance: why it came, what changed after it, the odds of another.
+      const A = () => { const m = sigViewMemo || {}, k = 'fall|' + fallRisk(), had = m.fall; if (had && had.k === k && had.g === graded.length) return had.a; const a = fallAnalyse(graded.map(x => { const g = x.pr.signal; return { d: g.date || '', r: x.o.r, g, ex: demoExitOf(x.o.label || g.outcome || ''), coin: coinOf(g) || String(g.symbol || '?').replace(/(USDT?|\.NS)$/, '') }; }), fallRisk()); if (sigViewMemo) m.fall = { k, g: graded.length, a }; return a; };
+      const none = (q, a) => ({ q, a: a.few ? ['', 'Too few trades', ': it needs ' + FALL_MIN + ' to look for a losing stretch, this view has ' + a.n + '.'] : ['', 'No fall at all', ': the balance never dropped from a peak.'], facts: [] });
+      const atR = a => { const fp = a.f * 100; return 'at ' + (fp % 1 ? fp.toFixed(1) : fp.toFixed(0)) + '% risk a trade'; }, avgF = v => v == null ? '—' : cxR(v, 2);
+      vwShow(host, 'fall', [''], [['falls', 'The falls'], ['runs', 'Worst weeks and runs'], ['why', 'Why it fell'], ['phase', 'Good and bad periods'], ['odds', 'Will it happen again']].map(x => ({ k: x[0], l: x[1] })), {
+        falls() {
+          const st = plStat(graded), eq = plEq(graded), P = [], runs = runsOf(), longest = runs.reduce((b, r) => r.n > b.n ? r : b, { n: 0 }); let e = 0, peak = 0, pk = 0, cur = null;
+          graded.forEach((x, i) => {
+            e += x.o.r;
+            if (e >= peak - 1e-9) { if (cur) { cur.rec = x.pr.signal.date; cur.n = i - cur.i0 + 1; P.push(cur); cur = null; } peak = e; pk = i; }
+            else { if (!cur) cur = { from: graded[pk].pr.signal.date, i0: pk, depth: 0 }; if (peak - e > cur.depth) { cur.depth = peak - e; cur.bot = x.pr.signal.date; } }
+          });
+          if (cur) { cur.n = graded.length - cur.i0; P.push(cur); }
+          P.sort((a, b) => b.depth - a.depth);
+          // Longest flat spell: days between new highs
+          let hi = graded[0].pr.signal.date, flat = 0; e = 0; peak = 0;
+          graded.forEach(x => { e += x.o.r; if (e > peak) { flat = Math.max(flat, dd(hi, x.pr.signal.date)); peak = e; hi = x.pr.signal.date; } });
+          flat = Math.max(flat, dd(hi, graded[graded.length - 1].pr.signal.date));
+          const recs = P.filter(p => p.rec), wk = plGroups(graded, g => btWeekOf(g.date)), mo = plGroups(graded, g => String(g.date || '').slice(0, 7)), wl = wk.filter(w => w.st.tot < 0), ml = mo.filter(m => m.st.tot < 0), w = P[0];
+          return { q: 'How deep were the falls?', a: !w ? ['', 'None so far', ': every trade made a new high.'] : ['The worst one lost ', cxAbs(w.depth), ' from the high' + (w.rec ? ', and a new high came ' + cxN(dd(w.from, w.rec), 'day') + ' later.' : ', and it is not back yet.')], act: '<button type="button" class="pl-btn" onclick="plCxGo(\'falls\')">Chart</button>',
+            main: plTbl([['From the high on'], ['Lowest on'], ['Back on'], ['Trades', 1], ['Days to recover', 1], ['Fall', 1]], P.slice(0, 10).map(p => [day(p.from), p.bot ? day(p.bot) : '—', p.rec ? day(p.rec) : 'not yet', p.n, p.rec ? dd(p.from, p.rec) : '—', '<b class="pl-neg">−' + p.depth.toFixed(2) + 'R</b>']), { id: 'plFallT', cls: 'pl-stack t1 vt vt-e', empty: 'No fall yet.' }), cls: 'cx-sm',
+            facts: [cxF('Max drawdown', st.maxDD ? cxR(-st.maxDD, 2) : '0R', st.maxDD ? day(eq.from) + ' – ' + day(eq.to) : '', st.maxDD ? 'neg' : ''), cxF('Longest losing run', cxN(longest.n, 'trade'), longest.n ? day(longest.a0) + ' – ' + day(longest.a1) : ''), cxF('Longest flat spell', cxN(flat, 'day'), 'no new high'),
+              cxF('Average recovery', recs.length ? cxN(Math.round(avg(recs.map(p => dd(p.from, p.rec)))), 'day') : '—', 'to a new high'), cxF('Losing weeks', wl.length + ' of ' + wk.length, wk.length ? pct(wl.length / wk.length * 100) : ''), cxF('Losing months', ml.length + ' of ' + mo.length, ml.map(m => fmtMonthYr(m.k)).slice(0, 3).join(', '))],
+            how: 'A fall runs from a high to its lowest point and ends at the next new high. The deepest ones first.' };
+        },
+        runs() {
+          const wk = plGroups(graded, g => btWeekOf(g.date)).filter(w => w.st.tot < 0).sort((a, b) => a.st.tot - b.st.tot), runs = runsOf(), N = n => n >= 7 ? '7 or more in a row' : n >= 5 ? '5 or 6 in a row' : n >= 3 ? '3 or 4 in a row' : n === 2 ? '2 in a row' : '1 loss';
+          const rb = plGroups(runs.map(r => ({ pr: { signal: { k: N(r.n) } }, o: { r: r.cost } })), g => g.k, ['7 or more in a row', '5 or 6 in a row', '3 or 4 in a row', '2 in a row', '1 loss']), w = wk[0];
+          return { q: 'Which weeks and runs were the worst?', a: w ? ['The worst week lost ', cxAbs(w.st.tot), ' in ' + cxN(w.st.n, 'trade') + ': ' + plWeekTxt(w.k, w.xs) + '.'] : ['', 'No week lost', ' so far.'],
+            main: vwCards([['Worst weeks', '', plTbl([['Week'], ['Trades', 1], ['Won', 1], ['Net R', 1]], wk.slice(0, 8).map(w => [esc(plWeekTxt(w.k, w.xs)), w.st.n, pct(w.st.win), '<b>' + plRv(w.st.tot) + '</b>']), { cls: 'vt vt-9', empty: 'No losing week.' })],
+              ['Losing runs', '<button type="button" class="pl-a" onclick="plCxGo(\'runs\')">Chart</button>', plTbl([['Length'], ['Times', 1], ['Trades', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, sum(runs.filter(r => N(r.n) === g.k).map(r => r.n)), '<b>' + plRv(g.st.tot) + '</b>']), { cls: 'vt vt-9', empty: 'No losses.' })]]) };
+        },
+        why() {
+          const a = A(), q = 'Why did the worst fall happen?'; if (a.few || a.none) return none(q, a);
+          const i = a.inS, o = a.out, r = a.reasons, top = r[0], each = x => cxN(x.n, 'trade') + (x.win == null ? '' : ', ' + pct(x.win) + ' won') + (x.avgLoss == null ? '' : ', a loss ' + avgF(x.avgLoss));
+          const less = i.win != null && o.win != null && i.win < o.win - 5, big = i.avgLoss != null && o.avgLoss != null && i.avgLoss < o.avgLoss - 0.1;
+          return { q, a: top ? ['Most of it came from ', top.dim.toLowerCase().replace('btc', 'BTC') + ' ' + top.label, ': ' + cxR(top.tot, 2) + ' in ' + cxN(top.n, 'trade') + '.'] : ['', 'No single cause', ': the losses were spread across the trades, a plain bad stretch.'], cls: 'cx-sm',
+            main: r.length ? plTbl([['What lost'], ['Trades', 1], ['Won', 1], ['Lost', 1], ['A trade', 1], ['Outside the fall', 1]], r.map(x => [esc(x.dim) + ': <b>' + esc(x.label) + '</b>', x.n, pct(x.win), '<b>' + plRv(x.tot) + '</b>', plRv(x.sAvg), x.oAvg != null ? plRv(x.oAvg) + ' <span class="pl-cs">(' + x.oN + ')</span>' : '<span class="pl-cs">too few</span>']), { id: 'plFallWhy', cls: 'pl-stack t1 vt vt-9' }) : '<div class="pl-box pl-empty">No coin, side, type or BTC day did clearly worse inside the fall than outside it.</div>',
+            facts: [cxF('Inside the fall', avgF(i.avg) + ' a trade', each(i), cxTone(i.avg)), o.n ? cxF('The rest', avgF(o.avg) + ' a trade', each(o), cxTone(o.avg)) : cxF('The rest', 'None', 'every trade is inside the fall: widen the Period'), cxF('Losses in a row', cxN(a.maxRun, 'loss').replace('losss', 'losses'), 'the longest inside it'),
+              a.worstDay && a.worstDay.n >= 3 ? cxF('Losses came together', a.worstDay.n + ' on one day', day(a.worstDay.d) + ', ' + cxR(a.worstDay.tot, 2)) : null, a.coins && a.coins.share != null && a.coins.n >= 3 ? cxF('Three coins made', Math.round(a.coins.share) + '% of the losses', plMinus(a.coins.top3.join(', '))) : null].filter(Boolean),
+            how: 'The fall from ' + day(a.peakDate) + ' to ' + day(a.lowDate) + ', ' + atR(a) + ' (your Demo account). ' + (less ? 'Wins dropped from ' + pct(o.win) + ' to ' + pct(i.win) + ': the same stops, fewer winners. ' : '') + (big ? 'Losses were bigger: ' + avgF(i.avgLoss) + ' a loss against ' + avgF(o.avgLoss) + ' the rest of the time. ' : '') + 'A group is listed when it lost in the fall and did at least 0.25R a trade worse than outside it.' };
+        },
+        phase() {
+          const a = A(), q = 'What changed after the fall?'; if (a.few || a.none) return none(q, a);
+          const g = a.regime; if (!g) return { q, a: ['', 'Too few trades', ' in the fall or after it to compare the two.'], facts: [] };
+          const R = [], put = (dim, x, pb, pg) => { if (!R.some(y => y.dim === dim && y.label === x.label)) R.push({ dim, label: x.label, nb: x.nb, ng: x.ng, pb: pb == null ? x.nb / g.bad.n * 100 : pb, pg: pg == null ? x.ng / g.good.n * 100 : pg, ab: x.ab, ag: x.ag, flip: x.flip }); };
+          g.moves.forEach(x => put(x.dim, x)); g.mix.forEach(m => m.items.forEach(x => put(m.dim, x, x.pb, x.pg)));
+          const flips = g.moves.filter(x => x.flip).length, top = g.moves[0], share = (n, p) => n + ' <span class="pl-cs">' + p.toFixed(0) + '%</span>';
+          return { q, a: flips ? [flips + ' group' + (flips === 1 ? '' : 's') + ' ', 'flipped between losing and winning', ': what worked changed with the market, so the edge depends on conditions, not only the rules.'] : top ? [top.dim + ' ' + top.label + ' changed most: ', cxR(top.ab, 2) + ' a trade, then ' + cxR(top.ag, 2), '.'] : ['', 'No one thing changed', ' by 0.25R a trade or more: the turn looks like plain variance, not one cause.'],
+            main: plTbl([['Group'], ['Trades, bad', 1], ['Trades, good', 1], ['A trade, bad', 1], ['A trade, good', 1], ['Change', 1]], R.map(x => [esc(x.dim) + ': <b>' + esc(x.label) + '</b>' + (x.flip ? ' <span class="bk-tag">flipped</span>' : ''), share(x.nb, x.pb), share(x.ng, x.pg), x.ab == null ? '—' : plRv(x.ab), x.ag == null ? '—' : plRv(x.ag), x.ab == null || x.ag == null ? '—' : '<b>' + plRv(x.ag - x.ab) + '</b>']), { id: 'plFallPhase', cls: 'pl-stack t1 vt vt-9', empty: 'Nothing to compare.' }),
+            facts: [cxF('Bad: the fall', cxR(g.bad.avg, 2) + ' a trade', cxN(g.bad.n, 'trade') + ', ' + pct(g.bad.win) + ' won', cxTone(g.bad.avg)), cxF('Good: after the low', cxR(g.good.avg, 2) + ' a trade', cxN(g.good.n, 'trade') + ', ' + pct(g.good.win) + ' won', cxTone(g.good.avg)), cxF('Groups that flipped', String(flips), 'from losing to winning, or back')],
+            how: 'Bad = every trade from the peak (' + day(a.peakDate) + ') to the low (' + day(a.lowDate) + '), good = every trade after it. % = its share of the trades in that period.' };
+        },
+        odds() {
+          const a = A(), q = 'Will it happen again?'; if (a.few || a.none) return none(q, a);
+          const o = a.odds, dp = a.dd, days = Math.round((Date.parse(a.lowDate) - Date.parse(a.peakDate)) / 864e5), p1 = v => v < 1 ? 'under 1%' : v > 99 ? 'over 99%' : Math.round(v) + '%', mid = o && (o.rows[1] || o.rows[0]);
+          return { q, a: o ? ['A fall this deep comes again ', p1(mid.p[2]) === 'under 1%' ? 'in under 1 of 100 runs' : 'in ' + Math.round(mid.p[2]) + ' of 100 runs', ' over the next ' + mid.label.replace(/^(next )?/, '') + '.'] : ['', 'The dates here cannot be read', '.'],
+            main: o ? plTbl([['In the next'], ['A fall of ' + o.th[0] + '% or more', 1], ['A fall of ' + o.th[1] + '% or more', 1], ['A fall of ' + o.th[2].toFixed(0) + '% (this one)', 1]], o.rows.map(r => [esc(r.label)].concat(r.p.map(v => '<span class="' + (v >= 50 ? 'pl-neg' : '') + '">' + p1(v) + '</span>'))), { id: 'plFallOdds', cls: 'pl-stack t1 vt vt-9' }) : '',
+            facts: [cxF('Biggest fall', '−' + dp.toFixed(1) + '%', (dp >= 50 ? 'dangerous' : dp >= 30 ? 'heavy' : 'manageable') + ', ' + atR(a), 'neg'), cxF('When', cxN(days, 'day') + ', ' + cxN(a.inS.n, 'trade'), day(a.peakDate) + ' – ' + day(a.lowDate) + ', ' + cxR(a.inS.tot, 2)), cxF('Back at the old peak', a.recDate ? day(a.recDate) : 'Not yet', a.recDate ? cxN(dd(a.lowDate, a.recDate), 'day') + ' after the low' : ''),
+              cxF('Needed to get even', '+' + Math.round(dp / (100 - dp) * 100) + '%', 'after a ' + dp.toFixed(0) + '% fall'), cxF('Losing months', a.months.mneg + ' of ' + a.months.mn, 'in this history')],
+            how: FALL_RUNS + ' runs, each drawing whole days of this history at random (a bad day keeps its trades together), at your Demo account\'s risk. It assumes the next months look like these ' + cxInt(a.n) + ' trades (' + day(a.first) + ' – ' + day(a.last) + '); if the edge is weaker now the chance is higher.' };
+        }
       });
-      if (cur) { cur.n = graded.length - cur.i0; periods.push(cur); }
-      periods.sort((a, b) => b.depth - a.depth);
-      const dd = (a, b) => Math.round((btDate(b) - btDate(a)) / 864e5);
-      const recs = periods.filter(p => p.rec);
-      // Losing runs
-      const runs = []; let run = 0, cost = 0, a0 = null, a1 = null, longest = { n: 0 };
-      graded.forEach(x => { if (x.o.r < 0) { if (!run) a0 = x.pr.signal.date; run++; cost += x.o.r; a1 = x.pr.signal.date; } else { if (run) { runs.push({ n: run, cost, a0, a1 }); } run = 0; cost = 0; } });
-      if (run) runs.push({ n: run, cost, a0, a1 });
-      runs.forEach(r => { if (r.n > longest.n) longest = r; });
-      // Longest flat spell: days between new highs
-      let lastHigh = graded[0].pr.signal.date, flat = 0; e = 0; peak = 0;
-      graded.forEach(x => { e += x.o.r; if (e > peak) { flat = Math.max(flat, dd(lastHigh, x.pr.signal.date)); peak = e; lastHigh = x.pr.signal.date; } });
-      flat = Math.max(flat, dd(lastHigh, graded[graded.length - 1].pr.signal.date));
-      const wk = plGroups(graded, g => btWeekOf(g.date)), mo = plGroups(graded, g => String(g.date || '').slice(0, 7));
-      const wl = wk.filter(w => w.st.tot < 0), ml = mo.filter(m => m.st.tot < 0);
-      const kpi = plKpi([
-        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', big: 1, sub: st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : '' },
-        { l: 'Longest losing run', v: longest.n + ' trade' + (longest.n === 1 ? '' : 's'), sub: longest.n ? fmtDayYr(longest.a0) + ' – ' + fmtDayYr(longest.a1) : '' },
-        { l: 'Longest flat spell', v: flat + ' days', sub: 'no new high' },
-        { l: 'Avg recovery', v: recs.length ? Math.round(avg(recs.map(p => dd(p.from, p.rec)))) + ' days' : '—', sub: 'to a new high' },
-        { l: 'Losing weeks', v: wl.length + ' of ' + wk.length, sub: wk.length ? pct(wl.length / wk.length * 100) : '' },
-        { l: 'Losing months', v: ml.length + ' of ' + mo.length, sub: ml.map(m => fmtMonthYr(m.k)).slice(0, 3).join(', ') }
-      ], 'top');
-      const per = plSec('Drawdown periods', 'Deepest first', plTbl([['From'], ['Bottom'], ['Recovered'], ['Trades', 1], ['Depth', 1], ['Days to recover', 1]],
-        periods.slice(0, 6).map(p => [fmtDayYr(p.from), p.bot ? fmtDayYr(p.bot) : '—', p.rec ? fmtDayYr(p.rec) : 'not yet', p.n, '<span class="pl-neg">−' + p.depth.toFixed(2) + 'R</span>', p.rec ? dd(p.from, p.rec) : '—'])));
-      const ww = wk.slice().sort((a, b) => a.st.tot - b.st.tot).filter(w => w.st.tot < 0).slice(0, 5);
-      const bucket = n => n >= 7 ? '7+ in a row' : n >= 5 ? '5 – 6 in a row' : n >= 3 ? '3 – 4 in a row' : n === 2 ? '2 in a row' : '1';
-      const rb = plGroups(runs.map(r => ({ pr: { signal: { k: bucket(r.n) } }, o: { r: r.cost } })), g => g.k, ['7+ in a row', '5 – 6 in a row', '3 – 4 in a row', '2 in a row', '1']);
-      host.innerHTML = kpi + per + '<div class="pl-g pl-g2">' + plSec('Worst weeks', '', plTbl([['Week'], ['Trades', 1], ['Net R', 1]], ww.map(w => [esc(plWeekTxt(w.k, w.xs)), w.st.n, plRv(w.st.tot)]), { empty: 'No losing week.' }))
-        + plSec('Losing runs', '', plTbl([['Length'], ['Times', 1], ['Cost', 1]], rb.map(g => [esc(g.k), g.st.n, plRv(g.st.tot)]), { empty: 'No losses.' })) + '</div>';
     }
+    VW_DRAW.fall = () => plFall(sigView.pairs);
 
     // ---- Breakdowns (v.365, lakky 2026-12-22: "in breakdown make it more suitable and cleaner to use as we did with
     // breakdown by"): the charts' switch in place of twelve small tables and a long scroll. A button picks one breakdown
@@ -28526,8 +28608,6 @@
     // Is there anything to compare? Stops at the second group.
     function bkMany(d, graded) { let a = null; for (const x of graded) { const k = d.of(x.pr.signal, x.o); if (k == null || k === '') continue; if (a === null) a = k; else if (k !== a) return true; } return false; }
     const bkCap = t => t.replace(/^[a-z]/, c => c.toUpperCase());
-    const bkHead = (d, a) => '<h3 class="cx-q">' + esc(d.q || 'What makes the difference?') + '</h3>' + (a ? '<p class="cx-a">' + esc(a[0]) + '<b>' + esc(a[1]) + '</b>' + esc(a[2]) + '</p>' : '');
-    const bkFacts = fs => '<div class="pl-box cx-facts">' + fs.map(f => '<div><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + esc(f.v) + '</b><span class="s">' + esc(f.s) + '</span></div>').join('') + '</div>';
 
     // The answer in a line, by what each group added up to; Outcome by how many trades ended that way.
     function bkAnswer(v, n) {
@@ -28559,7 +28639,7 @@
       const mid = all ? '' : '<tr class="bk-mid"><td colspan="6">' + cxN(S.length - 10, d.w[0]) + ' in between, ' + bkR(sum(S.slice(5, -5).map(g => g.st.tot))) + ' together · <button type="button" class="pl-a" onclick="bkAll(true)">Show every ' + d.w[0] + ' (' + S.length + ')</button></td></tr>';
       const less = long && all ? '<tr class="bk-mid"><td colspan="6">' + S.length + ' ' + d.w[1] + ' · <button type="button" class="pl-a" onclick="bkAll(false)">Only the best and worst 5</button></td></tr>' : '';
       const th = (l, k, c) => '<th class="' + (c || 'num') + ' go" onclick="bkSort(\'' + k + '\')" title="Sort">' + l + (on && on.k === k ? on.d < 0 ? ' ▼' : ' ▲' : '') + '</th>';
-      return '<table class="pl-t bk-t" id="plBkT"><thead><tr><th class="go" onclick="bkSort(\'\')" title="Sort">' + esc(d.l) + '</th>' + th('Net R', 'tot', 'br') + th('Trades', 'n') + th('Won', 'win') + th('Average', 'avg') + (out ? '<th class="num">Share</th>' : '<th>Holds up?</th>') + '</tr></thead><tbody>'
+      return '<table class="pl-t bk-t vt vt-k' + (R.length > 8 ? ' vt-l' : '') + '" id="plBkT"><thead><tr><th class="nm go" onclick="bkSort(\'\')" title="Sort">' + esc(d.l) + '</th>' + th('Net R', 'tot', 'br') + th('Trades', 'n') + th('Won', 'win') + th('Average', 'avg') + (out ? '<th class="num">Share</th>' : '<th class="bk-h">Holds up?</th>') + '</tr></thead><tbody>'
         + R.map((g, i) => (i === 5 ? mid : '') + row(g, i)).join('') + less + '</tbody></table>';
     }
     function bkSort(k) { const o = state.ui.plBkSort; state.ui.plBkSort = !k || (o && o.k === k && o.d > 0) ? null : { k, d: o && o.k === k ? 1 : -1 }; save(); bkDraw(); }
@@ -28576,10 +28656,10 @@
         : top.sure === 'maybe' ? ['', 'Nothing is sure yet', '. ' + names(some) + ' may matter: they need more trades to tell.'] : ['', 'Nothing stands out', ': every gap here could be luck.'];
       const end = g => g ? '<b class="bk-n">' + esc(g.k) + '</b> ' + bkAvg(g.st.avg) : '—';
       bkNow = null;
-      return '<section class="pl-sec cx-sec">' + bkHead(BK[0], a) + (A.length ? '<div class="pl-box" data-nofold><table class="pl-t bk-t bk-sum" id="plBkT"><thead><tr><th>Break down by</th><th>Best a trade</th><th>Weakest a trade</th><th class="br">Gap</th><th>Real or luck?</th></tr></thead><tbody>'
-        + A.map(v => { const few = v.sure === 'few'; return '<tr data-go="' + v.d.k + '"><td class="nm"><button type="button" class="bk-n">' + esc(v.d.l) + '</button></td><td class="bs">' + end(few ? null : v.hi) + '</td><td class="ws">' + end(few ? null : v.lo) + '</td><td class="br">' + (few ? '' : '<span class="bk-b"><i class="' + (v.sure === 'real' ? 'ink' : 'pale') + '" style="left:0;width:' + (v.gap / W * 100).toFixed(2) + '%"></i><b style="left:' + (v.gap / W * 100).toFixed(2) + '%">' + cxAbs(v.gap, 2) + '</b></span>') + '</td><td class="bk-h" data-h="' + (v.sure === 'luck' ? 'no' : v.sure) + '">' + BK_SURE[v.sure] + '</td></tr>'; }).join('') + '</tbody></table></div>' : '')
-        + (same.length ? '<p class="bk-same">Same for every trade: ' + same.map(v => esc(v.d.l) + ' <b>' + esc(v.gs[0].k) + '</b>').join(' · ') + '</p>' : '')
-        + (A.length ? '<p class="cx-how"><b>How to read it:</b> Gap = how much more the best group makes on a trade than the weakest, of the groups with ' + LUCK_PART + ' or more trades. Likely real = more than luck gives, and it held in the older and in the newer trades. Tap a row to open it.</p>' : '') + '</section>';
+      return vwSec({ q: 'What makes the difference?', a, main: A.length ? '<div class="pl-box" data-nofold><table class="pl-t bk-t bk-sum vt" id="plBkT"><thead><tr><th class="nm">Break down by</th><th class="bs">Best a trade</th><th class="ws">Weakest a trade</th><th class="br">Gap</th><th class="bk-h">Real or luck?</th></tr></thead><tbody>'
+        + A.map(v => { const few = v.sure === 'few'; return '<tr data-go="' + v.d.k + '"><td class="nm"><button type="button" class="bk-n">' + esc(v.d.l) + '</button></td><td class="bs">' + end(few ? null : v.hi) + '</td><td class="ws">' + end(few ? null : v.lo) + '</td><td class="br">' + (few ? '' : '<span class="bk-b"><i class="' + (v.sure === 'real' ? 'ink' : 'pale') + '" style="left:0;width:' + (v.gap / W * 100).toFixed(2) + '%"></i><b style="left:' + (v.gap / W * 100).toFixed(2) + '%">' + cxAbs(v.gap, 2) + '</b></span>') + '</td><td class="bk-h" data-h="' + (v.sure === 'luck' ? 'no' : v.sure) + '">' + BK_SURE[v.sure] + '</td></tr>'; }).join('') + '</tbody></table></div>' : '',
+        how: A.length ? 'Gap = how much more the best group makes on a trade than the weakest, of the groups with ' + LUCK_PART + ' or more trades. Likely real = more than luck gives, and it held in the older and in the newer trades. Tap a row to open it.' : '',
+        more: same.length ? '<p class="bk-same">Same for every trade: ' + same.map(v => esc(v.d.l) + ' <b>' + esc(v.gs[0].k) + '</b>').join(' · ') + '</p>' : '' });
     }
 
     // Compare: the numbers of the older Exit, Move SL, SL and Best and worst setups tables (renderTgtCompare and its two grids,
@@ -28592,7 +28672,7 @@
     function bkExits(rows, cur, note, foot) {
       const best = rows.filter(x => x.n).reduce((b, x) => x.tot > b.tot ? x : b), nm = x => x.tg.label || x.tg.k, own = x => x.tg.k ? 'an exit at ' + x.tg.k : 'the scanner\'s own exits', T = rows.filter(x => x.n).map(x => x.tot), lo = Math.min(0, ...T), hi = Math.max(0, ...T), now = rows.find(x => x.tg.k === cur);
       bkSay = ['', nm(best) + ' makes the most', ': ' + bkR(best.tot) + (now === best ? ', and it is the exit you use now.' : now && now.n ? ', against ' + bkR(now.tot) + ' with ' + own(now) + ', which you use now.' : '.')];
-      return '<div class="pl-box" data-nofold><table class="pl-t bk-t" id="bkExitT"><thead><tr><th>Exit at</th><th class="br">Net R</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Average</th><th class="num">Profit factor</th><th class="num">Total %</th><th>Holds up?</th></tr></thead><tbody>'
+      return '<div class="pl-box" data-nofold><table class="pl-t bk-t vt vt-k" id="bkExitT"><thead><tr><th class="nm">Exit at</th><th class="br">Net R</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Average</th><th class="num">Profit factor</th><th class="num">Total %</th><th class="bk-h">Holds up?</th></tr></thead><tbody>'
         + rows.map(x => '<tr data-tgt="' + esc(x.tg.k) + '"' + (x === now ? ' class="on"' : '') + ' onclick="setSigTgt(\'' + x.tg.k + '\')" title="Score the whole tab at this exit"><td class="nm"><button type="button" class="bk-n">' + esc(nm(x)) + '</button>' + (x === now ? bkTag('in use') : '') + (x === best ? bkTag('best', 1) : '') + '</td>'
           + (!x.n ? '<td class="br" colspan="7">no scanner result for these alerts</td></tr>' : '<td class="br">' + bkBar(x.tot, lo, hi) + '</td><td class="num" data-a="' + (x.n === 1 ? 'trade' : 'trades') + '">' + cxInt(x.n) + '</td><td class="num" data-a="won">' + pct(x.wr) + '</td><td class="num" data-a="each">' + bkAvg(x.avg) + '</td><td class="num" data-a="profit factor">' + (x.pf == null ? '—' : x.pf === Infinity ? '∞' : x.pf.toFixed(2)) + '</td><td class="num" data-a="in all">' + (x.totP == null ? '—' : plNum(x.totP) + '%') + '</td><td class="bk-h" data-h="' + x.lk.k + '" title="' + esc(x.lk.why) + '">' + BK_HOLD[x.lk.k] + '</td></tr>')).join('')
         + '</tbody></table></div>' + bkMore(note + bkDep(), foot);
@@ -28611,11 +28691,11 @@
       bkSay = ['', (best.i ? nm(best.i) : base) + ' makes the most', ': ' + bkR(best.c.tot) + at(best.j) + (best.i ? ', against ' + bkR(cells[0][best.j].tot) + ' for ' + base.charAt(0).toLowerCase() + base.slice(1) + '.' : '.') + (mine ? mine === best.c ? ' It is what you use now.' : ' You use ' + nm(now[0]) + at(now[1]) + ': ' + bkR(mine.tot) + '.' : '')];
     }
     function bkSetups(best, worst, n, minN) {
-      const t = (title, note, list, id) => plSec(title, note, list.length ? '<div class="pl-box" data-nofold><table class="pl-t bk-s" id="' + id + '"><thead><tr><th>Mix</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Average</th><th class="num">Average %</th><th>Holds up?</th></tr></thead><tbody>'
-        + list.map(r => '<tr><td>' + esc(r.key) + '</td><td class="num">' + cxInt(r.n) + '</td><td class="num">' + pct(r.win) + '</td><td class="num"><b>' + bkAvg(r.avgR) + '</b></td><td class="num">' + (r.avgPct == null ? '—' : plNum(r.avgPct) + '%') + '</td><td class="bk-h" data-h="' + r.lk.k + '" title="' + esc(r.lk.why) + '">' + BK_HOLD[r.lk.k] + '</td></tr>').join('') + '</tbody></table></div>' : bkNone('None with ' + minN + ' or more trades.'));
+      const t = (title, note, list, id) => [title, note, list.length ? '<div class="pl-box" data-nofold><table class="pl-t bk-s vt vt-s" id="' + id + '"><thead><tr><th>Mix</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Average</th><th class="num">Average %</th><th>Holds up?</th></tr></thead><tbody>'
+        + list.map(r => '<tr><td>' + esc(r.key) + '</td><td class="num">' + cxInt(r.n) + '</td><td class="num">' + pct(r.win) + '</td><td class="num"><b>' + bkAvg(r.avgR) + '</b></td><td class="num">' + (r.avgPct == null ? '—' : plNum(r.avgPct) + '%') + '</td><td class="bk-h" data-h="' + r.lk.k + '" title="' + esc(r.lk.why) + '">' + BK_HOLD[r.lk.k] + '</td></tr>').join('') + '</tbody></table></div>' : bkNone('None with ' + minN + ' or more trades.')];
       const b = best[0], w = worst[0], say = r => r.key + ', ' + bkR(r.avgR) + ' a trade over ' + cxN(r.n, 'trade');
       bkSay = b ? ['Best mix: ', say(b), w ? '. Worst: ' + say(w) + '.' : '. No mix lost money.'] : w ? ['No mix made money. Worst: ', say(w), '.'] : ['Nothing to compare: ', 'no mix has ' + minN + ' or more trades', '.'];
-      return '<div class="pl-g pl-g2">' + t('Best mixes', 'Take these', best, 'bkSetB') + t('Worst mixes', 'Skip these', worst, 'bkSetW') + '</div>'
+      return vwCards([t('Best mixes', 'Take these', best, 'bkSetB'), t('Worst mixes', 'Skip these', worst, 'bkSetW')])
         + bkMore('', 'Mixes of channel, score, stop distance and time of day (IST), from ' + cxN(n, 'alert') + ' with a result. Only mixes with ' + minN + ' or more trades are listed, and two that hold the same trades are listed once. Each is the best (or worst) of many, so expect less than it shows: a lead to check, not a rule. Holds up = it made money in the older 60% of the trades and in the newest 40% too.');
     }
 
@@ -28625,18 +28705,17 @@
       const graded = sigGraded(pairs), n = graded.length, k = bkKey(), was = bkNow;
       host.parentElement.dataset.bk = n ? k : 'none'; bkNow = null;
       if (!n) { host.innerHTML = '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'; return; }
-      const L = bkList(), d = L.find(x => x.k === k), cut = luckCut(pairs), chip = x => { const one = x.of && !bkMany(x, graded); return plChip(x.k === k, x.l, "bkSet('" + x.k + "')", 'data-bkb="' + x.k + '" aria-pressed="' + (x.k === k) + '"' + (one ? ' title="Nothing to compare in this view"' : '')).replace('"pl-chip', one ? '"pl-chip bk-one' : '"pl-chip'); };
-      let h = '<div class="cx"><div class="cx-sw bk-sw">' + BK_GRP.map((l, i) => '<div class="cx-grp" role="group"' + (l ? ' aria-label="' + l + '"><span>' + l + '</span>' : '>') + L.filter(x => x.g === i).map(chip).join('') + '</div>').join('') + '</div>';
-      if (k === 'sum') h += bkSummary(graded, cut);
-      else if (!d.of) h += '<section class="pl-sec cx-sec">' + bkHead(d, bkSay) + '</section>';
+      const L = bkList(), d = L.find(x => x.k === k), cut = luckCut(pairs); let v;
+      if (k === 'sum') v = bkSummary(graded, cut);
+      else if (!d.of) v = vwSec({ q: d.q, a: bkSay }); // its table is the older look's, right under this one (renderSigEdge)
       else {
-        const v = bkOf(d, graded, cut), S = v.gs.slice().sort((a, b) => b.st.tot - a.st.tot), each = g => bkR(g.st.avg) + ' each, ' + cxN(g.st.n, 'trade');
-        const F = v.gs.length < 2 ? [] : d.k === 'out' ? [cxF('Made the most', S[0].k, bkR(S[0].st.tot) + ', ' + each(S[0])), cxF('Cost the most', S[S.length - 1].k, bkR(S[S.length - 1].st.tot) + ', ' + each(S[S.length - 1]))]
-          : v.sure === 'few' ? [cxF('Is the gap real?', BK_SURE.few, 'two groups need ' + LUCK_PART + ' or more each')] : [cxF('Best a trade', v.hi.k, each(v.hi)), cxF('Weakest a trade', v.lo.k, each(v.lo)), cxF('Is the gap real?', BK_SURE[v.sure], cxAbs(v.gap, 2) + ' a trade between them')];
-        const box = v.gs.length ? '<div><div class="pl-box bk-box" data-nofold>' + bkTable(v, n, cut) + '<div class="cx-read" id="plBkRead" aria-live="polite"></div></div><p class="cx-how"><b>How to read it:</b> The bar is what a group added up to, green made money and red lost. ' + (d.k === 'out' ? 'Share = how many of all the trades ended that way.' : 'Holds up = it made money in the older 60% of the trades and in the newest 40% too.') + '</p></div>' : '';
-        h += '<section class="pl-sec cx-sec">' + bkHead(d, bkAnswer(v, n)) + (F.length ? '<div class="cx-two">' + box + bkFacts(F) + '</div>' : box) + '</section>';
+        const o = bkOf(d, graded, cut), S = o.gs.slice().sort((a, b) => b.st.tot - a.st.tot), each = g => bkR(g.st.avg) + ' each, ' + cxN(g.st.n, 'trade');
+        const F = o.gs.length < 2 ? [] : d.k === 'out' ? [cxF('Made the most', S[0].k, bkR(S[0].st.tot) + ', ' + each(S[0])), cxF('Cost the most', S[S.length - 1].k, bkR(S[S.length - 1].st.tot) + ', ' + each(S[S.length - 1]))]
+          : o.sure === 'few' ? [cxF('Is the gap real?', BK_SURE.few, 'two groups need ' + LUCK_PART + ' or more each')] : [cxF('Best a trade', o.hi.k, each(o.hi)), cxF('Weakest a trade', o.lo.k, each(o.lo)), cxF('Is the gap real?', BK_SURE[o.sure], cxAbs(o.gap, 2) + ' a trade between them')];
+        v = vwSec({ q: d.q, a: bkAnswer(o, n), main: o.gs.length ? '<div class="pl-box bk-box" data-nofold>' + bkTable(o, n, cut) + '<div class="cx-read" id="plBkRead" aria-live="polite"></div></div>' : '', facts: F,
+          how: o.gs.length ? 'The bar is what a group added up to, green made money and red lost. ' + (d.k === 'out' ? 'Share = how many of all the trades ended that way.' : 'Holds up = it made money in the older 60% of the trades and in the newest 40% too.') : '' });
       }
-      host.innerHTML = h + '</div>';
+      host.innerHTML = '<div class="cx' + (k === 'sum' || d.of ? ' vw' : '') + '">' + vwBar(BK_GRP, L.map(x => ({ k: x.k, l: x.l, g: x.g, off: x.of && !bkMany(x, graded) })), k, "bkSet('$')", 'data-bkb') + v + '</div>';
       // A redraw (every few minutes, or a price that came in) keeps the row that was tapped.
       if (bkNow) bkShow(was && was.d === bkNow.d && was.on != null ? was.on : null);
     }
@@ -28655,8 +28734,7 @@
     function bkSet(k) {
       state.ui.plBk = k; save(); bkDraw();
       const b = document.querySelector('#pl_edge [data-bkb="' + k + '"]'); if (!b) return;
-      b.focus({ preventScroll: true });
-      if (b.getBoundingClientRect().top < 0) b.closest('.bk-sw').scrollIntoView({ block: 'start' });
+      b.focus({ preventScroll: true }); vwFit(b.closest('[data-sigsec]'));
     }
     document.addEventListener('click', e => {
       const tr = e.target.closest && e.target.closest('#plBkT tbody tr'); if (!tr || e.target.closest('.pl-a')) return;
@@ -28691,14 +28769,25 @@
       const early = xs.filter(x => x.a.r > 0 && x.d < -0.1), worse = xs.filter(x => x.a.r <= 0 && x.d < -0.1), better = xs.filter(x => x.d > 0.1);
       const why = x => { const a = x.a.r, m = x.m.r; if (Math.abs(m - a) <= 0.1) return 'As planned'; if (a > 0 && m < a) return m > 0 ? 'Closed early at ' + plNum(m, 1) + 'R' : 'Gave back the win'; if (a < 0 && m > a) return m < 0 ? 'Cut loss early' : 'Better than the alert'; return m > a ? 'Better entry or exit' : 'Lost more than the alert'; };
       const dim = t => '<span style="color:var(--dim)">' + t + '</span>', whyNo = x => !x.m ? 'Your entry price is not in the report' : { 'still open': 'The alert is still open', 'never filled': 'The alert itself never filled' }[noA(x)] || 'Nothing to compare with';
-      host.innerHTML = line + (!xs.length ? '' : plKpi([
-        { l: 'Matched trades', v: xs.length, big: 1, sub: 'you took an alert' }, { l: 'Alerts, as planned', v: plRR(A), t: plTone(A), sub: 'the same ' + xs.length + both(has('ap')) },
-        { l: 'Your result', v: plRR(M), t: plTone(M), sub: 'your real fills' + both(has('mp')) }, { l: 'Difference', v: plRR(D), t: plTone(D), sub: plNum(D / xs.length) + 'R a trade' },
-        { l: 'Exited early', v: early.length, sub: 'cost ' + cost(early) }, { l: 'Lost more than the alert', v: worse.length, sub: 'cost ' + cost(worse) }, { l: 'Better than the alert', v: better.length, sub: 'gained ' + cost(better) },
-        { l: 'Entry vs alert', v: slipTxt(slipAvg), sub: slipAvg == null ? 'no entry to compare' : slipAvg > 0 ? 'worse price on average' : 'better price on average', id: 'plVsSlip' }
-      ], 'g8')) + plSec('Trade by trade', 'R on both sides is measured on the alert\'s stop; % = the price move', plTbl([['Your trade'], ['Symbol'], ['Side'], ['Setup'], ['Entry vs alert', 1], ['Alert', 1], ['You', 1], ['Difference', 1], ['Why']],
-        ys.map(x => [fmtDayYr(x.t.date) + ' ' + esc(x.t.time || ''), plSym(x.pr.signal.symbol), plSide({ side: side(x.t) }), esc(plSetup(x.pr.signal) + ' ' + plTf(x.pr.signal)), slipTxt(x.slip), x.a ? plRv(x.a.r) + pp(x.ap) : dim(noA(x)), x.m ? plRv(x.m.r) + pp(x.mp) : '<span class="' + plTone(x.t.pnl) + '">' + signedMoney(pnlIn(x.t, viewCur()), viewCur()) + '</span>', x.d == null ? dim('—') : plRv(x.d) + pp(x.ap != null && x.mp != null ? x.mp - x.ap : null), x.d == null ? dim(whyNo(x)) : esc(why(x))]), { id: 'plVsT' }));
+      vwShow(host, 'vsme', [''], [{ k: 'sum', l: 'Summary' }, { k: 'each', l: 'Trade by trade' }], {
+        sum() {
+          const ok = xs.filter(x => Math.abs(x.d) <= 0.1 || (early.indexOf(x) === -1 && worse.indexOf(x) === -1 && better.indexOf(x) === -1)), row = (l, sub, w, all) => ({ cells: ['<b>' + l + '</b> <span class="pl-cs">' + sub + '</span>', w.length, plRv(sum(w.map(x => x.a.r))), plRv(sum(w.map(x => x.m.r))), '<b>' + plRv(sum(w.map(x => x.d))) + '</b>'], cls: all ? 'pl-tot' : '' });
+          return { q: 'Did you do better than the alerts?', ctl: line, a: !xs.length ? ['', 'None of your ' + cxN(ys.length, 'trade') + ' has a result on both sides yet', ': see them in Trade by trade.'] : ['You made ', plRR(M), ', the same ' + cxN(xs.length, 'alert') + ' as planned made ' + plRR(A) + '.'],
+            main: !xs.length ? '' : plTbl([['What happened'], ['Trades', 1], ['Alerts, as planned', 1], ['You', 1], ['Difference', 1]], [row('Exited early', 'the alert won more', early), row('Lost more than the alert', '', worse), row('Better than the alert', '', better), row('As planned', 'within 0.1R', ok), row('All together', '', xs, 1)], { id: 'plVsWhy', cls: 'pl-stack t1 vt vt-7' }),
+            facts: !xs.length ? [] : [cxF('Matched trades', cxInt(xs.length), 'you took an alert'), { ...cxF('Alerts, as planned', plRR(A), 'the same ' + xs.length + both(has('ap')), cxTone(A)) }, cxF('Your result', plRR(M), 'your real fills' + both(has('mp')), cxTone(M)), cxF('Difference', plRR(D), plNum(D / xs.length) + 'R a trade', cxTone(D)),
+              { ...cxF('Entry vs alert', slipTxt(slipAvg), slipAvg == null ? 'no entry to compare' : slipAvg > 0 ? 'worse price on average' : 'better price on average', '', 'plVsSlip'), h: 1 }],
+            how: 'R on both sides is measured on the alert\'s stop. As planned = what the alert made with the exit picked above.' };
+        },
+        each() {
+          const w = xs.slice().sort((a, b) => a.d - b.d)[0];
+          return { q: 'How did each trade compare?', ctl: line, a: !w ? ['', cxN(ys.length, 'trade') + ', none with a result on both sides yet', '.'] : w.d < -0.1 ? ['The most lost against its alert: ', plCoin(w.pr.signal) + ', ' + plRR(w.d), ' on ' + fmtDayYr(w.t.date) + ' (' + why(w).replace(/^./, c => c.toLowerCase()) + ').'] : ['', 'Every trade did as well as its alert, or better', '.'],
+            main: plTbl([['Your trade'], ['Symbol'], ['Side'], ['Setup'], ['Entry vs alert', 1], ['Alert', 1], ['You', 1], ['Difference', 1], ['Why']],
+              ys.map(x => [fmtDayYr(x.t.date) + ' ' + esc(x.t.time || ''), plSym(x.pr.signal.symbol), plSide({ side: side(x.t) }), esc(plSetup(x.pr.signal) + ' ' + plTf(x.pr.signal)), slipTxt(x.slip), x.a ? plRv(x.a.r) + pp(x.ap) : dim(noA(x)), x.m ? plRv(x.m.r) + pp(x.mp) : '<span class="' + plTone(x.t.pnl) + '">' + signedMoney(pnlIn(x.t, viewCur()), viewCur()) + '</span>', x.d == null ? dim('—') : plRv(x.d) + pp(x.ap != null && x.mp != null ? x.mp - x.ap : null), x.d == null ? dim(whyNo(x)) : esc(why(x))]), { id: 'plVsT' }),
+            how: 'R on both sides is measured on the alert\'s stop; % = the price move.' };
+        }
+      });
     }
+    VW_DRAW.vsme = () => plVsMe(sigView.pairs);
 
     // ---- Dashboard (laptop): balance, month, today, win rate, avg trade, goal; equity + daily P&L ----
     // ---- v.265 laptop: Estimator range + spread, Best settings summary (read the engines' own results) ----
