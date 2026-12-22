@@ -23,10 +23,15 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { EXPECTED, REPORT_ROWS, backtestXlsx, backtestCsv } from './backtest-fixture.mjs';
 import { speedChecks } from './speed-checks.mjs';
 import { createRequire } from 'node:module';
 const jsQR = createRequire(import.meta.url)('jsqr');
+
+// Several checks run at a time: one that wants a tool quiet mutes that tool's lines (muted.run), not everyone's.
+const muted = new AsyncLocalStorage(), say = console.log;
+console.log = (...x) => { if (!muted.getStore()) say(...x); };
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const TABS = ['dashboard', 'signals', 'analysis', 'calculator', 'data'];
@@ -74,6 +79,15 @@ const base = 'http://127.0.0.1:' + server.address().port + '/';
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const failures = [];
+// page.$eval and page.$$eval find the elements in one step and read them in the next. A redraw in between left the read
+// with old ones, off the page, whose innerText runs together ("Trades1828 in 10"): on a busy machine a check failed at
+// random. Here a check finds and reads in one step.
+{
+  const ctx = await browser.newContext(), proto = Object.getPrototypeOf(await ctx.newPage()), js = x => x === undefined ? 'undefined' : JSON.stringify(x);
+  proto.$$eval = function (sel, fn, arg) { return this.evaluate(`(${fn})([...document.querySelectorAll(${js(sel)})], ${js(arg)})`); };
+  proto.$eval = function (sel, fn, arg) { return this.evaluate(`(el => { if (!el) throw new Error('nothing matches ' + ${js(sel)}); return (${fn})(el, ${js(arg)}); })(document.querySelector(${js(sel)}))`); };
+  await ctx.close();
+}
 // Every test context counts as the owner's device (the page keeps scanner data from strangers, see lockedRun).
 const newCtxRaw = browser.newContext.bind(browser);
 browser.newContext = async o => { const c = await newCtxRaw(o); await c.addInitScript(() => { window.__scannerOpen = true; window.__sigAllRows = true; window.__oldLook = true; }); return c; };
@@ -7370,7 +7384,7 @@ async function nseCandlesRun() {
   let tool = null, out = {};
   try {
     tool = await import('../tools/nse-candles.mjs?' + Date.now());
-    const now = Date.parse('2026-11-09T12:00:00Z'), quiet = async () => { const log = console.log; console.log = () => {}; try { return await tool.main(now); } finally { console.log = log; } };
+    const now = Date.parse('2026-11-09T12:00:00Z'), quiet = () => muted.run(true, () => tool.main(now));
     await quiet();
     const names = fs.readdirSync(dir).sort();
     check(JSON.stringify(names) === '["ABC.a.json","ABC.b.json","M&M.a.json","M&M.b.json","NIFTY50.a.json","NIFTY50.b.json","index.json"]', 'NSE symbols only + the Nifty 50, two files each + index: ' + JSON.stringify(names));
@@ -13535,7 +13549,7 @@ for (const [, name] of fs.readFileSync(new URL(import.meta.url), 'utf8').matchAl
   if (!names.includes(name)) stop(name + ' is not on the list of checks');
 }
 only.filter(n => !names.includes(n)).forEach(n => stop('no check is called ' + n));
-const todo = CHECKS.filter(f => !only.length || only.includes(f.name)), count = todo.length, took = [], started = Date.now();
+const todo = CHECKS.filter(f => !only.length || only.includes(f.name)), took = [], started = Date.now();
 const seconds = since => Math.round((Date.now() - since) / 1000);
 await Promise.all(Array.from({ length: WORKERS }, async () => {
   for (let check; (check = todo.shift());) {
@@ -13552,4 +13566,4 @@ await browser.close();
 server.close();
 console.log('\n' + seconds(started) + ' s with ' + WORKERS + ' at a time; the slowest: ' + took.sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x.join(' ') + ' s').join(', '));
 if (failures.length) { console.log('\n' + failures.length + ' problem(s) found'); process.exit(1); }
-console.log('\nAll ' + count + ' checks passed');
+console.log('\nAll ' + took.length + ' checks passed');
