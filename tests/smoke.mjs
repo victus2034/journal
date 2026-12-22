@@ -7295,7 +7295,10 @@ async function nseCandlesRun() {
     // 4H: 09:15-13:15 and 13:15-15:30. 16 Oct afternoon = its three 60m candles.
     const pm = all['4H'].find(r => ist(r[0]) === '2026-10-16T13:15');
     check(all['4H'].length === 2 * 19 && pm && JSON.stringify(pm.slice(1)) === '[100,100.4000015258789,98.5,99]', '4H from 60m at 09:15 / 13:15 (16 Oct pm o/h/l/c by hand): ' + JSON.stringify(pm));
-    check(all['60'].length === 7 * 19 && all['60'].every(r => Math.fround(r[1]) === r[1]) && a.f32 === 1 && b.f32 === 1 && /,100\.4,/.test(read('ABC.b.json')), '60m kept as Yahoo gave them, float32 written short: ' + read('ABC.b.json').slice(0, 120));
+    // 1 Sep - 12 Oct: Yahoo's days only, so "60" has each day's own candle at 09:15 (not the Nifty's); from 13 Oct seven a day.
+    const early = tradingDays('2026-09-01', '2026-10-12').length, days60 = all['60'].slice(0, early);
+    check(early === 30 && all['60'].length === early + 7 * 19 && JSON.stringify(days60) === JSON.stringify(all['1D'].slice(0, early)) && nf['60'].length + nfb['60'].length === 7 * 19, 'days with no 60m candles have their daily candle, the Nifty 50 has none: ' + [early, all['60'].length, nf['60'].length + nfb['60'].length].join(' / '));
+    check(all['60'].every(r => Math.fround(r[1]) === r[1]) && a.f32 === 1 && b.f32 === 1 && /,100\.4,/.test(read('ABC.b.json')), '60m kept as Yahoo gave them, float32 written short: ' + read('ABC.b.json').slice(0, 120));
     check(all['1W'].every(r => new Date(r[0] * 1000 + IST).getUTCDay() === 1 && ist(r[0]).endsWith('09:15')) && all['1W'].length === 10, 'weeks open Monday 09:15 IST: ' + all['1W'].map(r => ist(r[0])).join(' '));
     check(JSON.stringify(all['1M'].map(r => [ist(r[0]), r[2]])) === '[["2026-09-01T09:15",107],["2026-10-01T09:15",100.5],["2026-11-01T09:15",100.5]]', 'months open the 1st 09:15 IST, Sep high = its 30th: ' + JSON.stringify(all['1M'].map(r => [ist(r[0]), r[2]])));
     // a = before the previous month (1 Oct IST), b = the rest.
@@ -7309,6 +7312,20 @@ async function nseCandlesRun() {
     check(asks.filter(x => /^ABC/.test(x)).sort().join() === 'ABC.NS 1d,ABC.NS 60m', 'two Yahoo reads a symbol: ' + JSON.stringify(asks));
     mode = 'all';
     names.forEach(n => { out[n] = read(n); });
+    // By hand: day k of a week at 09:15 / 10:15, its daily candle 100 / 101 / 99 / 100.
+    const t9 = k => at('2026-10-1' + (2 + k) + 'T09:15:00') / 1000, H = 3600, D = k => [t9(k), 100, 101, 99, 100], hrs = (k, x) => [[t9(k), 100 * x, 101 * x, 99.5 * x, 100 * x], [t9(k) + H, 100 * x, 100.5 * x, 99 * x, 100 * x]];
+    // Yahoo's "last price" ticks go (15:30, 13:12:07), a flat candle on the grid stays.
+    const tick = [[t9(0), 100, 101, 99, 100], [t9(0) + 14227, 200, 200, 200, 200], [t9(0) + 5 * H, 100, 100, 100, 100], [t9(0) + 375 * 60, 200, 200, 200, 200]];
+    check(JSON.stringify(tool.noTicks(tick)) === JSON.stringify([tick[0], tick[2]]), 'price ticks dropped: ' + JSON.stringify(tool.noTicks(tick)));
+    // A day at 5x the daily price (a split) is brought to it; a normal day, and one whose last hour is 12% off, are kept.
+    const odd = [[t9(2), 100, 101, 99.5, 100], [t9(2) + H, 100, 112, 100, 112]], sc = tool.onDailyScale(hrs(0, 5).concat(hrs(1, 1), odd), [D(0), D(1), D(2)]);
+    check(JSON.stringify(sc) === JSON.stringify(hrs(0, 1).concat(hrs(1, 1), odd)), 'a 5x day is scaled, the others kept: ' + JSON.stringify(sc));
+    // Day 0 has its hours; day 1 one lone print; day 2 is a holiday (the last close repeated); day 3 has nothing; day 4 is before the start.
+    const lone = [[t9(1) + 6 * H, 100, 100, 100, 100]], flat = [t9(2), 100, 100, 100, 100], fill = tool.fillDays(hrs(0, 1).concat(lone), [D(0), D(1), flat, D(3)], t9(0));
+    check(JSON.stringify(fill) === JSON.stringify(hrs(0, 1).concat([D(1), D(3)])) && tool.fillDays([], [D(0), D(3)], t9(1)).length === 1, 'missing days filled, a holiday not: ' + JSON.stringify(fill));
+    // The next run starts without the filled days; a first hour that made the whole day's range is no such day.
+    const real = [D(4), [t9(4) + H, 100, 100.5, 99.5, 100]];
+    check(JSON.stringify(tool.unfilled(fill.concat(real), [D(0), D(1), flat, D(3), D(4)])) === JSON.stringify(hrs(0, 1).concat(real)), 'the next run starts without the filled days');
   } catch (e) { errs.push('tool threw: ' + e.message); }
   fake.close();
 
@@ -7365,6 +7382,17 @@ async function nseCandlesRun() {
     await page.evaluate(() => { state.ui.sigTgt = '3R'; renderSignalsTable(); });
     await settle();
     check(/Total R \+2\.89R/.test(await strip()), 'NSE body SL at 3R: ' + await strip());
+    // An alert from before the 60m candles (10 Sep): filled that morning, +7% on 30 Sep. Until v.361 the walk began on
+    // 13 Oct (best +3.1%); one kept by an older build is made once more.
+    const hole = await page.evaluate(async () => {
+      const sig = { id: 'n9', key: 'tl|ABC.NS|1d|1|1|2|br', kind: 'trendline', date: '2026-09-10', time: '00:00', symbol: 'ABC', side: 'long', score: '', market: 'NSE', timeframe: '1D', channel: 'NSE 1D', filled: true, outcome: 'SL', resultR: -1, hasReportR: true, price: 100, stop: 98, entry: 100 };
+      const w = await tgtOne(sig, 'tp'), k = tgtHoldKey(sig, 'tp');
+      tgtCache()[k] = Object.assign({}, w, { v: 4, m: 0.031 });
+      await tgtLoad([{ signal: sig, trade: null }]);
+      const again = tgtCache()[k]; delete tgtCache()[k];
+      return { ft: new Date(w.ft + 330 * 60000).toISOString().slice(0, 16), m: +w.m.toFixed(4), v: w.v, again: again && [again.v, +again.m.toFixed(4)] };
+    });
+    check(JSON.stringify(hole) === '{"ft":"2026-09-10T09:15","m":0.07,"v":5,"again":[5,0.07]}', 'a day without 60m candles is played on its daily candle: ' + JSON.stringify(hole));
     check(treeReads === 1 && blobReads === 4, 'branch list read once, ABC\'s and the Nifty 50\'s two files once: ' + treeReads + ' / ' + blobReads);
     // Nifty day (v.238): the BTC day's rule on the Nifty 50, Indian alerts only, row shown with only Indian alerts in view.
     const nifty = await page.evaluate(() => {
@@ -7453,7 +7481,7 @@ async function nseCandlesRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady);
     const b0 = blobReads, t0r = treeReads;
     const again = await page.evaluate(async sig => { const w = await tgtOne(sig, 'tp'); return [w.sl, w.v]; }, sigA);
-    check(JSON.stringify(again) === '[1,4]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
+    check(JSON.stringify(again) === '[1,5]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
     // No branch yet: says so. No sync: says how.
     branch = false;
     await page.evaluate(sig => { nseIdx = null; Object.keys(nseSer).forEach(k => delete nseSer[k]); tgtRetry(); state.signals = [Object.assign({}, sig, { id: 'n2', key: 'tl|ABC.NS|4h|0|1|3', date: '2026-10-21' })]; Object.assign(state.ui, { sigKind: 'trendline', sigChan: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigSl: { mode: '', gap: 0.75, pct: 1 } }); save(); switchTab('signals'); renderAll(); }, sigA);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.359">
+  <meta name="app-version" content="2026-12-22.361">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -12366,7 +12366,9 @@
     // invisible, one inside a 5m candle is not). TGT_WALK_V marks a walk made this way: one
     // kept by an older build is walked again once. tools/signals-retest.py replays the same
     // rules on its own, and the smoke test holds the two equal on real alerts and candles.
-    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 4;
+    // NSE_WALK_V: the same for NSE walks. 5 = made since "60" covers the days Yahoo has no 60m candles for (tools/nse-candles.mjs,
+    // lakky 2026-12-22): an older walk could go from the alert to a candle months later, and is made once more.
+    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 4, NSE_WALK_V = 5;
     // A walk still open (no TP or SL yet) is walked again after this long, as new candles come in.
     const TGT_LIVE_MS = 5 * 60000;
     // One read from Delta. Busy (429) or a server error: asked again, twice, a little later.
@@ -12480,8 +12482,8 @@
       // NSE: the job's 60m candles, all in one read per symbol (nseSeries).
       if (isNseSig(sig)) {
         const c = await nseSeries(sig.symbol), rows = c && c["60"];
-        if (!rows || !rows.length) return { none: "no NSE candles", v: TGT_WALK_V };
-        return Object.assign(tgtWalkNse(sig, rows, hold), { v: TGT_WALK_V });
+        if (!rows || !rows.length) return { none: "no NSE candles", v: NSE_WALK_V };
+        return Object.assign(tgtWalkNse(sig, rows, hold), { v: NSE_WALK_V });
       }
       // Block by block: most walks end (SL, target settled, window over) in the first one
       // or two, so only those are read; a walk still going reads the next block and is
@@ -12526,7 +12528,7 @@
         // A walk kept by a build before v.186 (no v: its candle size came from the alert's age) is walked again on 15m.
         // A walk still open is walked again after TGT_LIVE_MS, as new candles come in.
         const live = tgtLive[k], again = !!live && !tgtNoData(live) && Date.now() - (live.at || 0) > TGT_LIVE_MS;
-        if (seen[k] || (c && c.v === TGT_WALK_V && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && ((c.ft != null && c.ps) || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !tgtBase({ signal: g })) return false;
+        if (seen[k] || (c && c.v === (isNseSig(g) ? NSE_WALK_V : TGT_WALK_V) && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && ((c.ft != null && c.ps) || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !tgtBase({ signal: g })) return false;
         return (seen[k] = true);
       });
       // Already reading: what this view needs goes to the front of the line (a setting
@@ -26122,6 +26124,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.361', pr: 267, title: 'Indian alerts: no more skipped days', pts: ['A day with no hourly candles (months of ICICIGI, APARINDS and IIFL, the budget sessions for every stock) is played on its own daily candle, so an Indian result no longer jumps to a price weeks or months later', 'The scanner\'s history is fixed the same way: 338 Indian and 109 crypto (2023) trendline breaks had their entry from a later day', 'Each Indian result is worked out once more on this device, so the first look takes a little longer'] },
       { v: '2026-12-22.359', pr: 265, title: 'Backtest report: nine easy charts', pts: ['Charts and graphs has buttons on top, like Break down by: Growth, Falls, Win / loss sizes, Big wins, Losing runs, or split by Year, Month, Weekday, Long / short', 'Each chart asks one question, answers it in one line, shows its main numbers and says how to read it; tap a bar or the line for the details', 'Show the numbers behind it opens the table. Equity curve, Spread of results and Big wins moved into these charts'] },
       { v: '2026-12-22.358', pr: 264, title: 'Market section redesigned', pts: ['Signals → Market and Analysis → Market days: BTC now on top (price, 4h trend, day trend, last 24 hours), then two clear tables, By BTC trend and By BTC move, each with its answer in one line; tap a row to show only those', 'One calendar of BTC days beside an hour chart: a box is BTC\'s move that day, the line in it the trend going in; tap a day to see its hours. Today has its number too', 'Each row now reads exactly what the numbers on top read once you pick it, and My trades counts your CoinDCX trades'] },
       { v: '2026-12-22.357', pr: 263, title: 'Period All runs to today', pts: ['All shows the same end date as 12 Months: from the first alert to today, not to the last trade your filters kept. Same on Auto trade, Compare and Best settings', 'When no trade came for over a week, a line under the filters says since when and which filters left the newer alerts out', 'R a week, Alerts a day and the Estimator count the quiet days up to today, so they read a bit lower; dates of other years show the year'] },

@@ -25,6 +25,10 @@
 // decimal that rounds back to it (the reader applies Math.fround), a third the size.
 // index.json: { v, builtAt, cut, starts, symbols }.
 //
+// "60" covers every session (lakky, 2026-12-22, wrong Indian entry prices): a day Yahoo
+// has no 60m candles for gets its daily candle there, at 09:15, or a walk would go from the
+// alert to the next candle on file, months later (see fillDays, onDailyScale, noTicks).
+//
 // Each run starts from the last run's files (the workflow checks the branch out into
 // OUT_DIR) and lays Yahoo's new reads over them, so a failed read keeps what was
 // there and candles older than Yahoo keeps (60m: 730 days) stay.
@@ -134,6 +138,46 @@ export function merge(oldRows, newRows) {
   (newRows || []).forEach(r => m.set(r[0], r));
   return [...m.values()].sort((a, b) => a[0] - b[0]);
 }
+// Yahoo's 60m candles are not always the whole story: ICICIGI, APARINDS and IIFL have none for most
+// of the time until Jul 2026, a renamed stock (ETERNAL, LTM) none before its new name, the budget sessions
+// (1 Feb 2025, 2 Feb 2026) one lone print. The three below make "60" (and "4H") agree with the daily candles.
+const dayOf = t => candleStart(t * 1000, '1D') / 1000;
+function byDay(rows) {
+  const m = new Map();
+  (rows || []).forEach(r => { const d = dayOf(r[0]); if (m.has(d)) m.get(d).push(r); else m.set(d, [r]); });
+  return m;
+}
+// Pure: without the "last price" tick Yahoo ends a read with (one price, at 15:30 or 13:12, not on the
+// 09:15 + 60 min grid). Each run's stayed for good, at the old price after a split (CHOICEIN, 2x).
+export function noTicks(rows) {
+  return (rows || []).filter(r => r[2] > r[3] || (r[0] % 60 === 0 && (ist(r[0] * 1000).min - OPEN) % 60 === 0));
+}
+// Pure: intraday rows on the daily candles' price scale. Yahoo adjusts its days for every split and bonus,
+// its 60m candles not always (BAJFINANCE: 5x its price until 13 Jun 2025). A day whose rows stay over 10%
+// away from the day's own range is scaled by the two closes; every other day is kept as it is.
+export function onDailyScale(rows, days) {
+  const d1 = new Map((days || []).map(r => [r[0], r])), out = [];
+  byDay(rows).forEach((g, day) => {
+    const d = d1.get(day), off = d && (Math.min(...g.map(r => r[3])) > d[2] * 1.1 || Math.max(...g.map(r => r[2])) < d[3] * 0.9);
+    const x = off ? d[4] / g[g.length - 1][4] : 1;
+    g.forEach(r => out.push(off ? [r[0]].concat(r.slice(1).map(v => Math.fround(v * x))) : r));
+  });
+  return out;
+}
+// Pure: 60m rows with the daily candle standing in for a day (from `from`, s) that has none with a range.
+// A daily candle with no range is a holiday Yahoo repeats the last close on: it stands in for nothing.
+export function fillDays(rows, days, from) {
+  const have = byDay(rows);
+  (days || []).forEach(d => { if (d[0] >= from && d[2] > d[3] && !(have.get(d[0]) || []).some(r => r[2] > r[3])) have.set(d[0], [d.slice()]); });
+  return [...have.keys()].sort((a, b) => a - b).flatMap(k => have.get(k));
+}
+// Pure: the last run's rows without the days it filled in (a day's only row, its daily candle), so each run
+// fills in from its own reads and a day whose 60m candles came later has only those.
+export function unfilled(rows, days) {
+  const d1 = new Map((days || []).map(r => [r[0], r])), out = [];
+  byDay(rows).forEach((g, day) => { const d = d1.get(day); if (!(d && g.length === 1 && g[0].every((v, i) => v === d[i]))) out.push(...g); });
+  return out;
+}
 // The previous IST month's first day: candles before it go to the ".a" file.
 export function cutOf(now) { const p = ist(now); return atIst(p.y, p.m - 1, 1, 0) / 1000; }
 
@@ -162,8 +206,14 @@ export async function main(now = Date.now()) {
           '1W': build(d1.filter(k => k.t >= from['1W']), '1W'),
           '1M': build(d1.filter(k => k.t >= from['1M']), '1M')
         };
-        const old = readOld(dir, s), a = {}, b = {};
-        KEYS.forEach(k => { const rows = merge(old[k], fresh[k]); a[k] = rows.filter(r => r[0] < cut); b[k] = rows.filter(r => r[0] >= cut); });
+        const old = readOld(dir, s), all = {}, a = {}, b = {};
+        old['60'] = unfilled(old['60'], old['1D']);
+        KEYS.forEach(k => { all[k] = merge(old[k], fresh[k]); });
+        all['60'] = onDailyScale(noTicks(all['60']), all['1D']);
+        all['4H'] = onDailyScale(all['4H'], all['1D']);
+        // Not the index: its 60m candles say where the Nifty stood at an hour, which a whole day can't.
+        if (s !== NIFTY) all['60'] = fillDays(all['60'], all['1D'], from['60'] / 1000);
+        KEYS.forEach(k => { a[k] = all[k].filter(r => r[0] < cut); b[k] = all[k].filter(r => r[0] >= cut); });
         fs.writeFileSync(fileOf(dir, s, 'a'), encode(s, a));
         fs.writeFileSync(fileOf(dir, s, 'b'), encode(s, b));
         read++;
