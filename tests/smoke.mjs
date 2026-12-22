@@ -9230,8 +9230,8 @@ async function alertLoadRun(seed) {
     check(await why() === 'choice: Your load choice (Fib) leaves out trendline alerts. Load trendline alerts', 'left out by the load choice: ' + await why());
     await page.click('#sigEmpty button'); await has(6);
     check(await list() === ALL && await why() === '', 'its button loads them: ' + await list() + ' ' + await why());
-    await page.evaluate(() => { openDeleteAlerts(); }); await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
-    check(/^deleted: You deleted these alerts on this device\. Bring them back$/.test(await why()), 'deleted by you: ' + await why());
+    await page.evaluate(() => { openDeleteAlerts(); }); await page.click('#delMkt button[data-v="crypto"]'); await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
+    check(/^deleted: You deleted these alerts on this device\. Bring them back$/.test(await why()) && await line() === '', 'deleted by you, said once: ' + await why() + ' / ' + await line());
     await page.click('#sigEmpty button'); await has(6);
     check(await list() === ALL && await page.evaluate(() => !state.ui.sigDel), 'Bring them back: ' + await list());
     // One plan applied twice (an Import while the 10-minute read runs) puts nothing in twice; a picked select does not hold alerts back, unsaved words do.

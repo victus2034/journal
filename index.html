@@ -23454,17 +23454,19 @@
       }
       return viewDeleted() ? { msg: "Alerts you deleted on this device are left out here.", fix: ["Bring them back", "sigUndelete()"] } : null;
     }
-    // The same as one line under the filters. The Auto trade tab has no empty message (sigEmptyWhy), so there it also says
-    // why it has no alerts at all.
+    // The same as one line under the filters, unless the empty tab's own message (sigEmptyWhy) says it already. The Auto
+    // trade tab has no such message, so there the line also says why it has no alerts at all.
     function oldNote() {
+      if (sigKind() !== "auto" && sigView && sigView.empty && /^(opening|loading|unreached|deleted|older)$/.test(sigView.empty.why)) return "";
       const link = (label, js) => ' <button type="button" class="pl-a underline" onclick="' + js + '">' + esc(label) + '</button>', o = oldState();
       if (o) return esc(o.msg) + (o.fix ? link(o.fix[0], o.fix[1]) : "");
       const w = state && !scannerLocked() && sigKind() === "auto" && !(state.signals || []).some(g => g.kind) ? sigLoadWhy("fib and trendline alerts", link) : null;
       return w ? esc(w.msg) + w.fix : "";
     }
-    // Did you delete alerts of every part of this view, on days its Period covers?
+    // Did you delete alerts of every part this view would load (deleting crypto is all of it while Indian alerts are not in
+    // the load choice), on days its Period covers?
     function viewDeleted() {
-      const del = state.ui.sigDel, v = viewParts(false), r = sigPeriodRange();
+      const del = state.ui.sigDel, v = viewParts(true), r = sigPeriodRange();
       if (!del || !v.types.length || !v.mks.length || !v.tfs.length) return false;
       return v.mks.every(m => v.types.every(t => v.tfs.every(tf => (del[m + "|" + t + "|" + tf] || []).some(x => (!r.to || x[0] <= r.to + " 23:59") && (!r.from || x[1] >= r.from)))));
     }
@@ -23506,10 +23508,10 @@
     function sigStatusPaint() {
       if (!state) return;
       renderSigFresh();
-      const t = oldNote();
-      document.querySelectorAll('[data-oldnote]').forEach(el => { el.innerHTML = t; el.hidden = !t; });
       const e = document.getElementById('sigEmpty');
       if (e && sigView && sigView.emptySt) { sigView.empty = sigEmptyWhy(sigView.emptySt); e.outerHTML = sigEmptyHtml(); }
+      const t = oldNote();
+      document.querySelectorAll('[data-oldnote]').forEach(el => { el.innerHTML = t; el.hidden = !t; });
     }
     // While the journal stays open: check every minute whether a read is due.
     function autoTick() {
@@ -27042,7 +27044,7 @@
     function plOverview(pairs) {
       const host = plHost('overview'); if (!host) return;
       const graded = sigGraded(pairs);
-      if (!graded.length) { host.innerHTML = '<div class="pl-box pl-empty">No alerts with a result in this view yet. Widen the period or pick another channel.</div>'; return; }
+      if (!graded.length) { host.innerHTML = '<div class="pl-box pl-empty">' + (sigView.empty ? 'Nothing to show here yet: the line above says why.' : 'No alerts with a result in this view yet. Widen the period or pick another channel.') + '</div>'; return; }
       const today = todayDay(), now = new Date();
       // Right now
       const bias = (() => { try { const t = mktTrendOn(mktDayOf(today, hhmm(now.getHours() * 60 + now.getMinutes()))); return t ? t.bias : null; } catch (e) { return null; } })();
