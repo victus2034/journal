@@ -7851,6 +7851,8 @@ async function phoneFitRun() {
       if (k === 'alerts') {
         const c = await page.evaluate(() => { const r = document.querySelector('#plLogT tbody tr'), td = l => r.querySelector('td[data-l="' + l + '"]').getBoundingClientRect(); return { grid: getComputedStyle(r).display, first: td('Symbol').top < td('Entry').top, label: getComputedStyle(r.querySelector('td[data-l="Entry"]'), '::before').content }; });
         check(c.grid === 'grid' && c.first && c.label === '"Entry"', 'alert log card: ' + JSON.stringify(c));
+        const cut = await page.evaluate(() => [...document.querySelectorAll('#pl_alerts [data-plf]')].filter(b => b.getBoundingClientRect().right > innerWidth).map(b => b.innerText));
+        check(!cut.length, 'alert log chips cut off at the screen edge: ' + cut.join(', '));
       }
     }
     // Bars that scroll sideways have nothing to scroll up and down (v.352): with 1px spare, iPhone dragged the tabs out of the bar.
@@ -8134,6 +8136,30 @@ async function proLapRun() {
       return { won, eth, n: document.querySelectorAll('#plLogT tbody tr').length };
     });
     check(log.won && log.eth && log.n > 0 && log.n <= 25, 'alert log filters and pages: ' + JSON.stringify(log));
+    // Open lists only trades still running (v.356, lakky: "it shows trades of apr are open": alerts of Apr 2023, older than
+    // their coin's first candles, so no SL, no price walk and a made-up target). Those and the scanner's timeouts are under
+    // No result with the reason, the chips add up to All, and only another year's date says its year.
+    const opn = await page.evaluate(async () => {
+      const keep = state.signals, out = {};
+      const a = { ...keep.find(s => s.kind === 'trendline' && s.symbol === 'ETHUSD' && s.filled === true), timeframe: '1D', channel: 'CRYPTO 1D', resultR: null, endTs: 0 }, up = a.side === 'long' ? 1 : -1;
+      state.signals = keep.concat([
+        { ...a, id: 'oldUni', symbol: 'UNIUSD', date: '2023-04-12', fillTs: 0, side: 'long', entry: 5.762, stop: 5.562, outcome: '+1R', resultR: 1 },
+        { ...a, id: 'timedOut', outcome: 'timeout' },
+        { ...a, id: 'running', outcome: 'open', stop: a.entry * (1 - up * 0.6) }]);
+      const rows = f => { plLogSet('f', f); return [...document.querySelectorAll('#plLogT tbody tr')].map(r => [...r.cells].map(c => c.innerText.replace(/\s+/g, ' ')).join('|')); };
+      for (const [k, sigTgt, sigSl] of [['scanner', ''], ['own', '2R'], ['near', '2R', { mode: 'near', gap: 0.75, pct: 1 }]]) {
+        Object.assign(state.ui, { sigTgt, sigSl }); renderSignalsTable();
+        for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 4 && !tgtProg && !slcProg) break; }
+        const n = withOutcomeCache(() => inSigScope(() => sigOpenNow(sigView.pairs)));
+        out[k] = { chips: [...document.querySelectorAll('#pl_alerts [data-plf]')].map(b => +b.innerText.split(' ').pop()), open: rows('open'), none: rows('none'), n: [n.n, n.none, n.noData, n.unread] };
+      }
+      plLogSet('f', 'all'); Object.assign(state.ui, { sigTgt: '', sigSl: undefined }); state.signals = keep; renderSignalsTable();
+      return out;
+    });
+    check(Object.values(opn).every(v => v.chips[0] > 3 && v.chips.slice(1).reduce((x, y) => x + y, 0) === v.chips[0]), 'alert log chips add up to All: ' + JSON.stringify(Object.values(opn).map(v => v.chips)));
+    check(opn.scanner.open.length === 1 && /ETH.*Open/.test(opn.scanner.open[0]) && opn.scanner.none.length === 1 && /Timed out/.test(opn.scanner.none[0]) && opn.scanner.n.join() === '1,1,0,0', 'Scanner exit, open / timed out: ' + JSON.stringify(opn.scanner));
+    check(opn.own.open.length === 1 && /^\d+ Oct \d\d:\d\d\|ETH/.test(opn.own.open[0]) && opn.own.none.length === 1 && /^12 Apr 2023 .*UNI.*No price data/.test(opn.own.none[0]) && opn.own.n.join() === '1,0,1,0', 'Exit 2R, open / no prices: ' + JSON.stringify(opn.own));
+    check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*LONG\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
     // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
     await page.evaluate(() => setSigSec('demo'));
     await page.waitForTimeout(500);
