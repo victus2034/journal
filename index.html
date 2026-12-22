@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.353">
+  <meta name="app-version" content="2026-12-22.358">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -128,9 +128,9 @@
     .text-\[10px\]{font-size:11px!important}
     .text-\[11px\]{font-size:12px!important}
     /* Calendars keep their tight sizes so the numbers fit in each day */
-    :is(#sigCalGrid,#calGridCells,#mktCalAnalysis,#mktCalSignals) .text-\[9px\]{font-size:9px!important}
-    :is(#sigCalGrid,#calGridCells,#mktCalAnalysis,#mktCalSignals) .text-\[10px\]{font-size:10px!important}
-    :is(#sigCalGrid,#calGridCells,#mktCalAnalysis,#mktCalSignals) .text-\[11px\]{font-size:11px!important}
+    :is(#sigCalGrid,#calGridCells) .text-\[9px\]{font-size:9px!important}
+    :is(#sigCalGrid,#calGridCells) .text-\[10px\]{font-size:10px!important}
+    :is(#sigCalGrid,#calGridCells) .text-\[11px\]{font-size:11px!important}
     /* Little coloured squares in front of titles: decoration only */
     :is(span.w-2,span.w-2\.5,span.w-1\.5):has(+ :is(h2,h3,span)):not(:empty){display:revert}
     :is(span.w-2,span.w-2\.5):empty:has(+ :is(h2,h3)){display:none}
@@ -784,9 +784,6 @@
     body.pro-lap [data-sigsec].pl-has>:not(.pl-host){display:none!important}
     body.pro-lap [data-sigsec].pl-has.pl-keep-old>:not(.pl-host),body.pro-lap [data-sigsec="alerts"].pl-has.pl-old>:not(.pl-host){display:block!important}
     body.pro-lap [data-sigsec="edge"].pl-keep-old>#sigBdTop,body.pro-lap [data-sigsec="edge"].pl-keep-old>#sigBdGrid,body.pro-lap [data-sigsec="edge"].pl-keep-old>#sigTinyBar{display:none!important}
-    body.pro-lap [data-sigsec="market"].pl-has:not(.hidden){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;align-items:start}
-    body.pro-lap [data-sigsec="market"].pl-has>#mktCalSignals{display:block!important;grid-row:1;grid-column:1}
-    body.pro-lap [data-sigsec="market"].pl-has>.pl-host{grid-column:2;grid-row:1}
     body.pro-lap [data-sigsec]{margin-top:0}
     body.pro-lap [data-sigsec]>.pl-host{display:flex;flex-direction:column;gap:1.75rem}
     /* Head: kind bar + saved views beside the title */
@@ -1110,9 +1107,8 @@
       body.pro-lap .pl-kpi>div{padding:.65rem .75rem}
       body.pro-lap .pl-kpi b.big,body.pro-lap .pl-kpi.top b.big{font-size:24px}
       body.pro-lap .pl-kpi.top b{font-size:19px}
-      body.pro-lap :is(.pl-g2,.pl-g3,.pl-g21),body.pro-lap [data-sigsec="market"].pl-has:not(.hidden),body.pro-lap #sigDemo,body.pro-lap #sigDemoOut{grid-template-columns:minmax(0,1fr)!important}
+      body.pro-lap :is(.pl-g2,.pl-g3,.pl-g21),body.pro-lap #sigDemo,body.pro-lap #sigDemoOut{grid-template-columns:minmax(0,1fr)!important}
       body.pro-lap #sigDemo>*,body.pro-lap #sigDemoOut>*{grid-column:1!important}
-      body.pro-lap [data-sigsec="market"].pl-has>#mktCalSignals{grid-row:2!important;grid-column:1!important}body.pro-lap [data-sigsec="market"].pl-has>.pl-host{grid-column:1!important;grid-row:1!important}
       body.pro-lap :is(#sigDemoStats,#sigDemoKeys,#sigEstStats){grid-template-columns:repeat(2,minmax(0,1fr))!important}
       body.pro-lap .pl-t{font-size:12.5px}
       body.pro-lap .pl-t :is(td,th){padding:.5rem .55rem}
@@ -1324,6 +1320,88 @@
       .bs-modes{grid-template-columns:minmax(0,1fr);gap:6px}.bs-modes button{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;padding:8px 10px}.bs-modes b{grid-row:span 2}
       .bs-sel select{font-size:16px}
     }
+  </style>
+  <style id="mkt-look">
+    /* Signals → Market and Analysis → Market days (v.358): BTC now, results by BTC trend and last 24h, BTC's days as boxes,
+       its hours as bars. Two columns from 1080px (an iPad on its side), one under it. */
+    .mk{display:flex;flex-direction:column;gap:1.6rem}
+    .mk-g{display:grid;grid-template-columns:minmax(0,1fr);gap:1.6rem 1.5rem;align-items:start}
+    @media (min-width:1080px){.mk-g:not(.one){grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .mk-under{line-height:1.7}
+    body .pl-kpi.pl-kpi.mk-now{grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line)}
+    .pl-kpi.mk-now>div{border:0;background:var(--surface)}
+    .mk-say{margin:0 0 .75rem;padding:.1rem 0 .1rem .75rem;border-left:3px solid var(--line2);font-size:13.5px;line-height:1.5;color:var(--mut)}
+    .mk-say b{font-weight:600;color:var(--txt)}
+    .mk-say.up{border-left-color:var(--pos)}.mk-say.dn{border-left-color:var(--neg)}
+    /* Tables: name with a colour key, a quiet second line, picked rows marked by .pl-diffr */
+    .mk-t tbody tr[onclick]{cursor:pointer}
+    .mk-t td{vertical-align:middle}
+    .mk-t tr.mk-sep td{border-top:1px solid var(--line2)}
+    .mk-k{display:flex;align-items:center;gap:.65rem;padding:0;background:none;border:0;font:inherit;font-weight:600;color:var(--txt);text-align:left;line-height:1.3}
+    .mk-k small,.mk-s{display:block;font-size:11.5px;font-weight:400;line-height:1.35;color:var(--dim)}
+    .mk-k small.mk-my{display:none}
+    .mk-sw{flex:none;display:inline-block;width:10px;height:10px;border-radius:3px;background:color-mix(in srgb,var(--dim) 60%,transparent)}
+    .mk-sw.bull{background:var(--pos)}.mk-sw.bear{background:var(--neg)}
+    .mk-sw.w{background:var(--ink)}.mk-sw.a{background:none;box-shadow:inset 0 0 0 1.5px var(--ink)}.mk-sw.none{background:none;box-shadow:inset 0 0 0 1px var(--line2)}
+    /* Days */
+    .mk-mon{font-family:var(--serif);font-size:15px;font-weight:500;color:var(--txt);min-width:8.6rem;text-align:center}
+    .mk-sum{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem 1rem}
+    .mk-leg{display:flex;flex-wrap:wrap;gap:.2rem .9rem;font-size:12px;color:var(--dim)}.mk-leg b{color:var(--txt);font-weight:600}
+    .mk-ln{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:.35rem;vertical-align:middle;background:color-mix(in srgb,var(--dim) 60%,transparent)}
+    .mk-ln.bull{background:var(--pos)}.mk-ln.bear{background:var(--neg)}
+    .mk-cal{container-type:inline-size}
+    .mk-d{font-family:inherit;text-align:left;padding-left:.4rem;padding-right:.4rem}
+    .mk-d.up{background:color-mix(in srgb,var(--pos) var(--k),var(--surface))}.mk-d.dn{background:color-mix(in srgb,var(--neg) var(--k),var(--surface))}
+    .mk-tr{display:flex;align-items:center;gap:.3rem;font-size:10.5px;line-height:1.3;color:var(--dim);white-space:nowrap}
+    .mk-tr::before{content:"";flex:0 0 10px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--dim) 60%,transparent)}
+    .mk-tr.bull::before{background:var(--pos)}.mk-tr.bear::before{background:var(--neg)}.mk-tr.na::before{background:none}
+    /* Narrow boxes: the trend is its line alone (the key above names the colours) */
+    @container (max-width:555px){.mk-tr>span{display:none}.mk-tr::before{flex:1 1 auto}}
+    .pl-cb.fut{background:none;border-style:dashed;border-color:var(--line)}.pl-cb.fut .pl-cbl{opacity:.7}
+    /* Hours */
+    .mk-hr{min-width:0;scroll-margin-top:4.5rem}
+    .mk-day{margin-bottom:.8rem}
+    .mk-ch{display:grid;grid-template-columns:2.7rem minmax(0,1fr);column-gap:.5rem;padding:.8rem .9rem .7rem}
+    .mk-read{grid-column:1/-1;font-size:12.5px;line-height:1.45;color:var(--mut);min-height:2.9em;margin-bottom:.5rem}.mk-read b{color:var(--txt);font-weight:600}
+    .mk-y,.mk-p{position:relative;height:170px}
+    .mk-y span{position:absolute;right:0;transform:translateY(50%);font-size:10.5px;line-height:1;color:var(--dim);font-variant-numeric:tabular-nums}
+    .mk-p{border-bottom:1px solid var(--line2);touch-action:pan-y}
+    .mk-p>i{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+    .mk-cols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(24,minmax(0,1fr))}
+    .mk-c{display:flex;align-items:flex-end;justify-content:center;height:100%;padding:0 1px}
+    .mk-c b{display:block;width:100%;max-width:22px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--ink) 26%,var(--surface))}
+    .mk-c.hi b{background:var(--ink)}.mk-c.up b{background:var(--pos)}.mk-c.dn b{background:var(--neg)}
+    .mk-c:hover,.mk-c.on{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+    .mk-x,.mk-al{grid-column:1/-1;display:grid;grid-template-columns:2.7rem minmax(0,1fr);column-gap:.5rem;font-size:10.5px;color:var(--dim)}
+    .mk-x{margin-top:.35rem}.mk-x>div{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+    .mk-al{align-items:center;margin-top:.5rem;padding-top:.5rem;border-top:1px solid var(--line)}.mk-al>span{text-align:right}
+    .mk-al>div{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));justify-items:center;align-items:center;min-height:10px}
+    .mk-al>div>span[class],.mk-dt{display:inline-block;width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--dim) 60%,transparent)}
+    .mk-al>div>span.pos,.mk-dt.pos{background:var(--pos)}.mk-al>div>span.neg,.mk-dt.neg{background:var(--neg)}
+    .mk-al>div>span.wait,.mk-dt.wait{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
+    .mk-key :is(.mk-sw,.mk-dt){width:9px;height:9px;margin:0 .3rem 0 .35rem;vertical-align:-1px}
+    .pl-t tr.mk-top td:first-child{font-weight:600}
+    .mk-how{margin:0;padding:0;list-style:none;font-size:13px;line-height:1.5;color:var(--mut);max-width:62rem}
+    .mk-how li{display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:.1rem 1rem;padding:.5rem 0;border-top:1px solid var(--line)}.mk-how li:first-child{border-top:0;padding-top:0}
+    .mk-how b{color:var(--txt);font-weight:600}
+    @media (max-width:639.98px){
+      .mk{gap:1.3rem}
+      body .pl-kpi.pl-kpi.mk-now{grid-template-columns:repeat(2,minmax(0,1fr))}
+      /* Five columns fit a phone: what a name means goes to "How this is worked out", the last column under the name. */
+      .mk-k{gap:.45rem}.mk-k small{display:none}.mk-k small.mk-my{display:block;font-size:11px;line-height:1.35;white-space:nowrap}
+      .mk-t.wide :is(th,td):last-child{display:none}
+      .mk-d{padding-left:.2rem;padding-right:.2rem}.mk-d b{font-size:12.5px;letter-spacing:-.02em}
+      .mk-ch{grid-template-columns:2.3rem minmax(0,1fr);padding:.7rem .6rem .6rem}.mk-x,.mk-al{grid-template-columns:2.3rem minmax(0,1fr)}
+      .mk-y,.mk-p{height:140px}.mk-read{min-height:4.35em}
+      .mk-x>div{grid-template-columns:repeat(4,minmax(0,1fr))}.mk-x>div>span:nth-child(even){display:none}
+      .mk-mon{min-width:7.6rem}
+      .mk-24{font-size:12px!important}.mk-24.wide :is(th,td):nth-last-child(2){display:none}
+      body.pro-lap .pl-t.mk-24 :is(th,td){padding:.45rem .25rem}body.pro-lap .pl-t.mk-24 :is(th,td):first-child{min-width:0}
+      .mk .pl-chip{min-height:32px}.mk .pl-calnav{min-width:38px}.mk .pl-sh .pl-a{display:inline-flex;align-items:center;min-height:32px}
+      .mk-how li{grid-template-columns:minmax(0,1fr)}
+    }
+    @media (max-width:369.98px){.mk-d b{font-size:11.5px}}
+    @media (max-width:379.98px){body.pro-lap .pl-t.mk-t :is(th,td){padding-left:.25rem;padding-right:.25rem}body.pro-lap .pl-t.mk-t :is(th,td):first-child{padding-left:.5rem}body.pro-lap .pl-t.mk-24 :is(th,td){padding-left:.15rem;padding-right:.15rem}}
   </style>
   <style id="dark-bw">
     /* Black and white dark mode (v.353, lakky 2026-12-22: picked from the samples, "Keep green and red"). Dark only: every rule
@@ -1877,7 +1955,7 @@
       </section>
 
       <section data-sigsec="market" class="space-y-4 hidden">
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4" id="mktCalSignals"></div>
+        <div class="mk" id="mktCalSignals"></div>
       </section>
     </div>
 
@@ -2390,7 +2468,7 @@
       </section>
 
       <section data-ansec="market" class="space-y-4 hidden">
-        <div class="bg-terminal-card border border-terminal-border rounded-xl p-4" id="mktCalAnalysis"></div>
+        <div class="mk" id="mktCalAnalysis"></div>
       </section>
 
       <section data-ansec="ai" class="space-y-4 hidden">
@@ -5286,9 +5364,9 @@
       // Market-day filter (bullish / bearish / sideways BTC days) comes last, after the card has seen everything.
       {
         const cur0 = viewCur();
-        const hid = hiddenBookIds();
-        const tradesInRange = state.trades.filter(t => !hid[t.accountId] && (!range.from || t.date >= range.from) && (!range.to || t.date <= range.to)).map(hydrate).map(t => toView(t, cur0));
-        sigView.mkt = { pairs, trades: tradesInRange, cur: cur0, rerender: renderSignalsTable, scope: ((range.from || range.to) ? (range.from || 'start') + ' to ' + (range.to || 'now') : 'all history') + (mkt && !chan ? ', ' + marketOf(mkt).label + ' market' : '') + (chan ? ', ' + chanLabel(chan) : '') };
+        // Your trades opened in the period, every book on show (CoinDCX's report trades too, v.358); read when Market is drawn.
+        const mine = () => shownTrades().filter(t => { const d = t.openDate || t.date; return (!range.from || d >= range.from) && (!range.to || d <= range.to); }).map(t => toView(t, cur0));
+        sigView.mkt = { pairs, trades: mine, view: sigViewWith, cur: cur0, rerender: renderSignalsTable, scope: ((range.from || range.to) ? (range.from || 'start') + ' to ' + (range.to || 'now') : 'all history') + (mkt && !chan ? ', ' + marketOf(mkt).label + ' market' : '') + (chan ? ', ' + chanLabel(chan) : '') };
         // The card itself is drawn when Market days is open, but the BTC days behind
         // the BTC-day filter are loaded either way.
         mktCtx['mktCalSignals'] = sigView.mkt;
@@ -7200,7 +7278,7 @@
         + (anDemoOn() ? " Demo: each trade with a stop (yours, else its alert's) is replayed from its own entry time and price on Delta's candles (1-minute for the first day, then 15-minute, then 4-hour), same size, with the target and stop rules picked above. A candle that touches the stop and the target counts as the stop; a stop fills 0.05% past its price; the demo pays the trade's own fees. NSE trades have no candles here." : "");
 
       renderJournalArchive();
-      renderMarketCalendar('mktCalAnalysis', { pairs: matchSignals().filter(pr => anInRange(pr.signal.date, anRg)), trades: inPeriod.map(x => x.t), cur, rerender: renderAnalysis, scope: from || anRg.to ? (from || 'start') + ' to ' + (anRg.to || 'now') : 'all history' });
+      renderMarketCalendar('mktCalAnalysis', { pairs: matchSignals().filter(pr => anInRange(pr.signal.date, anRg)), trades: () => inPeriod.map(x => x.t), own: true, cur, rerender: renderAnalysis, scope: from || anRg.to ? (from || 'start') + ' to ' + (anRg.to || 'now') : 'all history' });
       if (anBtcHere && mktFilter()) assume.innerText += ` Showing trades ${mktOnTxt()} only.`;
       if (anBtcHere && mvFilter()) assume.innerText += ` Showing trades opened ${mvOnTxt(mvFilter())} only.`;
       if (!rows.length) {
@@ -19135,69 +19213,168 @@
       const c = mktCtx[hostId];
       if (c && c.rerender) c.rerender(); else renderMarketCalendar(hostId);
     }
-    // How alerts and your trades did on bullish, bearish and sideways BTC days.
-    function mktAuditHtml(hostId, ctx) {
-      // Crypto only: BTC's day says nothing about Indian stocks (the BTC rows leave them out).
-      const pairs = (ctx.pairs || []).filter(pr => !isNseSig(pr.signal)), trades = (ctx.trades || []).filter(t => !isNseSig(anSigOf(t))), cur = ctx.cur || viewCur();
-      const nseLeft = (ctx.pairs || []).length - pairs.length + (ctx.trades || []).length - trades.length;
-      const kinds = ["bull", "bear", "side"];
-      const by = {}; kinds.concat(["none", "wtr", "atr"]).forEach(k => { by[k] = { sr: [], tr: [], sp: [] }; });
-      pairs.forEach(pr => {
-        const o = outcomeOf(pr); if (!o) return;
-        const b = mktBiasOn(pr.signal.date, pr.signal.time), rel = mktDayRel(b, pr.signal.side === "short" ? "short" : "long"), p = pctOfR(o.r, slPct(pr.signal));
-        [by[b || "none"]].concat(rel ? [by[rel]] : []).forEach(g => { g.sr.push(o.r); if (p != null) g.sp.push(p); });
-      });
-      trades.forEach(t => { const b = mktBiasOfTrade(t), rel = mktDayRel(b, tradeSide(t)), v = derive(t).pnl || 0; by[b || "none"].tr.push(v); if (rel) by[rel].tr.push(v); });
-      // The same, by where BTC was at the entry (the BTC move row).
-      const byMv = {}; ["with", "against", "flat", "none"].forEach(k => { byMv[k] = { sr: [], tr: [], sp: [] }; });
-      if (mvCache().c.length) {
-        pairs.forEach(pr => { const o = outcomeOf(pr); if (!o) return; const g = byMv[mvOfSig(pr.signal) || "none"]; g.sr.push(o.r); const p = pctOfR(o.r, slPct(pr.signal)); if (p != null) g.sp.push(p); });
-        trades.forEach(t => { byMv[mvOfTrade(t) || "none"].tr.push(derive(t).pnl || 0); });
+    // ---- Market: Signals → Market and Analysis → Market days (v.358, lakky 2026-12-22: "it looks ugly and unprofessional
+    // make sure it looks clean and easy to understand") ----
+    // One drawing for both tabs: BTC now, results by BTC trend and by BTC's last 24h, BTC's days as boxes, its hours as a
+    // chart, and the rules in one fold. Crypto only: BTC's day says nothing about Indian stocks (the BTC rows leave them out).
+    // BTC on one UTC day (05:30 to 05:30 IST): its daily candle, else its 15m or hourly prices so far (CoinDCX's files hold
+    // closed days only, so today, and yesterday until the next read, have no daily candle). Null with no price for it.
+    function mktDayMove(ds) {
+      const k = mktCache().byDate[ds];
+      if (k && k.o > 0) return { o: k.o, c: k.c, h: k.h, l: k.l, pct: (k.c - k.o) / k.o * 100, sofar: ds === utcDay() };
+      const at = Date.parse(ds + "T00:00:00Z") / 1000, m = mvCache(), i0 = (at - m.t0) / MV_STEP - 1, end = i0 + 86400 / MV_STEP;
+      if (m.c[i0] > 0) {
+        let i = Math.min(m.c.length - 1, end); while (i > i0 && !(m.c[i] > 0)) i--;
+        if (i > i0) return { o: m.c[i0], c: m.c[i], h: null, l: null, pct: (m.c[i] - m.c[i0]) / m.c[i0] * 100, sofar: i < end };
       }
-      const verdict = (n, v) => n < 3 ? '<span class="text-slate-500">too few</span>' : v > 0 ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold">Good</span>' : '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 font-bold">Bad</span>';
-      const mf = mktFilter(), mvf = mvFilter();
-      const row = (k, m) => {
-        const g = (m ? byMv : by)[k], sw = g.sr.filter(r => r > 0).length, tw = g.tr.filter(v => v > 0).length;
-        const sAvg = g.sr.length ? avg(g.sr) : 0, tNet = sum(g.tr), tAvg = g.tr.length ? tNet / g.tr.length : 0;
-        const rel = !m && (k === "wtr" || k === "atr");
-        const lbl = k === "none" ? "No BTC data" : m ? MV_LABEL[k] : mktFilterLabel(k);
-        const tone = k === "none" ? "text-slate-500" : (m ? MV_TONE[k] : MKT_TONE[k === "wtr" ? "bull" : k === "atr" ? "bear" : k])[2];
-        const click = k === "none" ? "" : ' onclick="' + (m ? 'setMvFilter' : 'setMktFilter') + '(\'' + hostId + '\',\'' + k + '\')" title="Click to show only ' + (m ? lbl + ' at entry' : rel ? 'those ' + mktDaysTxt(k) : lbl.toLowerCase() + ' days') + ' on this tab"';
-        return '<tr' + (m ? ' data-mvrow="' + k + '"' : ' data-mkrow="' + k + '"') + ' class="' + (k === "wtr" ? 'border-t border-terminal-borderLight' : 'border-t border-terminal-border/60') + (k !== "none" ? ' cursor-pointer hover:bg-white/5' : '') + (hasSel(m ? mvf : mf, k) ? ' bg-amber-500/10' : '') + '"' + click + '>'
-          + '<td class="py-1.5 pr-3 font-bold ' + tone + '">' + lbl + '</td>'
-          + '<td class="pr-3">' + (g.sr.length ? g.sr.length + ' <span class="text-slate-500">· ' + pct(sw / g.sr.length * 100) + ' won</span>' : '<span class="text-slate-600">—</span>') + '</td>'
-          + '<td class="pr-3 ' + (sAvg >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + (g.sr.length ? rfmt(sAvg) + pTag(g.sp.length ? avg(g.sp) : null) + ' <span class="text-slate-500">avg · ' + rfmt(sum(g.sr)) + pfmt(g.sp.length ? sum(g.sp) : null).replace(/^(.+)$/, ' ($1)') + '</span>' : '') + '</td>'
-          + '<td class="pr-3">' + verdict(g.sr.length, sAvg) + '</td>'
-          + '<td class="pr-3">' + (g.tr.length ? g.tr.length + ' <span class="text-slate-500">· ' + pct(tw / g.tr.length * 100) + ' won</span>' : '<span class="text-slate-600">—</span>') + '</td>'
-          + '<td class="pr-3 ' + (tNet >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + (g.tr.length ? signedMoney(tNet, cur) + ' <span class="text-slate-500">· ' + signedMoney(tAvg, cur) + ' each</span>' : '') + '</td>'
-          + '<td>' + verdict(g.tr.length, tNet) + '</td></tr>';
-      };
-      const shown = kinds.concat(by.none.sr.length || by.none.tr.length ? ["none"] : []);
-      const mvOn = ["with", "against", "flat"].some(k => byMv[k].sr.length || byMv[k].tr.length);
-      const mvShown = ["with", "against", "flat"].concat(byMv.none.sr.length || byMv.none.tr.length ? ["none"] : []);
-      const head = first => '<thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-3">' + first + '</th><th class="pr-3">Alerts graded</th><th class="pr-3">Alert result</th><th class="pr-3">Alerts</th><th class="pr-3">My trades</th><th class="pr-3">My P&amp;L</th><th>Me</th></tr></thead>';
-      return '<div class="xl:pt-0 pt-3 xl:border-0 border-t border-terminal-border"><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Alerts and your trades by market day' + (ctx.scope ? ' <span class="text-slate-500 normal-case font-normal">· ' + esc(ctx.scope) + '</span>' : '') + '</div>'
-        + '<div class="overflow-x-auto"><table class="w-full text-left text-[11px] font-mono">' + head('BTC day') + '<tbody>'
-        + shown.map(k => row(k, false)).join('') + ["wtr", "atr"].map(k => row(k, false)).join('') + '</tbody></table></div>'
-        + '<p class="text-[10px] text-slate-500 mt-1">Each alert, and each trade by when it opened, is filed under its day\'s market as it stood at 05:30 IST, before anything that day happened. With trend = a long on a Bullish day or a short on a Bearish one; Against trend = the other way. Good = average result above zero on those days; needs 3 or more to judge. Click a row, or a BTC day button at the top, to show only those everywhere on this tab.'
-        + (nseLeft ? ' Crypto only: ' + nseLeft + ' Indian alert' + (nseLeft === 1 ? ' or trade is' : 's or trades are') + ' left out.' : '') + '</p>'
-        + (!mvCache().c.length ? '<p id="' + hostId + 'MvLoad" class="text-[10px] text-slate-500 mt-2">' + (mvLoading ? 'Loading BTC 15m prices…' : (mvErr ? esc(mvErr) + ' ' : '') + '<button type="button" class="text-amber-300 hover:underline" onclick="mvFailedAt = 0; mvFetch().then(() => { const c = mktCtx[\'' + hostId + '\']; if (c && c.rerender) c.rerender(); else renderMarketCalendar(\'' + hostId + '\'); })">Show by BTC move at entry</button> (loads BTC\'s 15m prices, about 20 reads)') + '</p>' : '')
-        + (mvOn ? '<div class="overflow-x-auto mt-3"><table id="' + hostId + 'Mv" class="w-full text-left text-[11px] font-mono">' + head('BTC move at entry') + '<tbody>'
-          + mvShown.map(k => row(k, true)).join('') + '</tbody></table></div>'
-          + '<p class="text-[10px] text-slate-500 mt-1">BTC move = how far BTC moved in the 24 hours before the alert fired or the trade opened (last closed 15m candle against the one 24 hours earlier): ' + MV_PCT + '%+ up or down is a move, else flat. With BTC = a long on a move up or a short on a move down. Click a row, or a BTC move button, to filter the tab.</p>' : '')
-        + '</div>';
+      const b = mktHrCache().bars, hs = Array.from({ length: 24 }, (_, h) => b[at + h * 3600]).filter(Boolean);
+      if (!b[at] || !hs.length) return null;
+      const o = hs[0][0], c = hs[hs.length - 1][3];
+      return { o, c, h: Math.max(...hs.map(x => x[1])), l: Math.min(...hs.map(x => x[2])), pct: (c - o) / o * 100, sofar: hs.length < 24 };
     }
-    // Clicking a calendar day shows that day hour by hour below; clicking it again goes back.
+    // BTC's newest price here and its last 24 hours (15m prices, or the hourly ones when they are newer): { p, pct, at (ms) }.
+    function mktMoveNow() {
+      const m = mvCache(); let i = m.c.length - 1, a = null;
+      while (i >= 0 && !(m.c[i] > 0)) i--;
+      if (i >= 0) { const at = (m.t0 + (i + 1) * MV_STEP) * 1000, v = mvAt(at); if (v) a = { p: mvPriceAt(at), pct: v.pct, at }; }
+      const b = mktHrCache().bars, t = Object.keys(b).reduce((x, y) => Math.max(x, +y), 0), p = b[t], q = b[t - 86400];
+      return p && q && (!a || (t + 3600) * 1000 > a.at) ? { p: p[3], pct: (p[3] - q[3]) / q[3] * 100, at: (t + 3600) * 1000 } : a;
+    }
+    const mktWhen = ms => { const d = new Date(ms); return fmtDay(iso(d)) + ", " + hhmm(d.getHours() * 60 + d.getMinutes()); };
+    const mktHour = i => String(i).padStart(2, "0") + ":30";
+    // A BTC move in %, with no sign on a zero (0.0%, not −0.0%); mktPv: the same in its colour.
+    const mktN = (v, dp) => v == null ? '—' : plNum(+(+v).toFixed(dp) ? v : 0, dp) + '%', mktPv = v => '<span class="' + plTone(v) + '">' + mktN(v, 2) + '</span>';
+    // Which hours BTC moves most in, over the last 7 / 30 / 60 days: { avg (24 averages of high to low, %), up, mv, top, low }.
+    function mktHrDaysNow() { return [7, 30, 60].indexOf(state.ui.mktHrDays) !== -1 ? state.ui.mktHrDays : 30; }
+    function mktHrStats(day) {
+      const since = Date.now() / 1000 - mktHrDaysNow() * 86400, bars = mktHrCache().bars, rng = Array.from({ length: 24 }, () => []), mv = rng.map(() => []);
+      Object.keys(bars).forEach(t => {
+        // A picked day is its box's BTC day: 05:30 IST to 05:30 IST (the UTC day).
+        if (day ? utcDay(+t * 1000) !== day : +t < since) return;
+        const [o, h, l, c] = bars[t], i = new Date((+t + 19800) * 1000).getUTCHours();
+        rng[i].push((h - l) / o * 100); mv[i].push((c - o) / o * 100);
+      });
+      const by = rng.map(x => x.length ? avg(x) : null), rank = by.map((v, i) => ({ v, i })).filter(x => x.v != null).sort((a, b) => b.v - a.v);
+      return { avg: by, mv: mv.map(x => x.length ? avg(x) : null), up: mv.map(x => x.length ? x.filter(v => v > 0).length / x.length * 100 : null), n: rank.length, top: rank.slice(0, 3).map(x => x.i), low: rank.slice(-3).reverse().map(x => x.i) };
+    }
+    // The four cards on top: BTC's price, its trend (4h and daily) and its last 24 hours.
+    function mktNowHtml() {
+      const tone = { bull: "pl-pos", bear: "pl-neg", side: "" }, side = { bull: "longs go with it", bear: "shorts go with it", side: "no side has the trend" }, wait = mktLoading ? "loading BTC candles…" : "no BTC candles yet";
+      const h4 = mkt4hTrend(), last = h4[h4.length - 1]; let j = h4.length - 1; while (j > 0 && h4[j - 1].bias === last.bias) j--;
+      const tr = mktTrend(), ds = Object.keys(tr).sort(), d1 = tr[ds[ds.length - 1]]; let n = 0; while (d1 && n < ds.length && tr[ds[ds.length - 1 - n]].bias === d1.bias) n++;
+      const m = mktMoveNow(), none = mktHrLoading || mvLoading ? "loading BTC prices…" : "no BTC prices yet";
+      return plKpi([
+        { l: "BTC price", v: m ? (m.p >= 1000 ? Math.round(m.p).toLocaleString("en-US") : sigPx(m.p)) : "—", sub: m ? "at " + esc(mktWhen(m.at)) : none },
+        { l: "4h trend", v: last ? MKT_LABEL[last.bias] : "—", t: last ? tone[last.bias] : "", sub: last ? "since " + esc(mktWhen(h4[j].from * 1000)) + " · " + side[last.bias] : wait },
+        { l: "Day trend", v: d1 ? MKT_LABEL[d1.bias] : "—", t: d1 ? tone[d1.bias] : "", sub: d1 ? n + " day" + (n === 1 ? "" : "s") + " in a row" : wait, tip: d1 ? mktTrendWhy(d1) : "" },
+        { l: "Last 24 hours", v: m ? mktN(m.pct, 1) : "—", t: m ? plTone(m.pct) : "", sub: !m ? none : Math.abs(m.pct) >= MV_PCT ? "a move " + (m.pct > 0 ? "up" : "down") + ", over " + MV_PCT + "%" : "flat, under " + MV_PCT + "%" }
+      ], "mk-now");
+    }
+    // The Signals tab as it would be with some of its alert filters changed (patch: bsSnap's keys), everything else as picked:
+    // { pairs, graded }. The tab's own filter chain (bsPairs), with Big wins and the losing phase's own exits. memo: one object
+    // per draw, so the part before the BTC rows is worked out once.
+    function sigViewWith(patch, memo) {
+      const was = bsPut(bsPick(bsSnap(), patch)), lo = sigLpOut;
+      sigLpOut = null;
+      try {
+        return inSigScope(() => {
+          const bp = bsPairs(memo.raw || (memo.raw = matchSignals(sigKind())), sigPeriodRange(), null, false, memo), x = sigBigR();
+          sigLpOut = bp.lpOut;
+          const pairs = x ? bp.pairs.filter(pr => !sigIsBig(pr, x)) : bp.pairs;
+          return { pairs, graded: sigGraded(pairs) };
+        });
+      } finally { sigLpOut = lo; bsUndo(was); }
+    }
+    // Filters whose keep or drop of one alert hangs on the others in view (Max trades, One trade per coin, Losing phase).
+    function sigOrderDep() { const k = sigKind(); return sigLimitOn() || (sigLpHere(k) && lpActive(sigLpFull(k, true))); }
+    // Both tables' rows: { day: { bull, bear, side, wtr, atr, none }, mv: { with, flat, against, none } }, each with its alerts'
+    // stats and your trades. A table leaves out only its own BTC row and keeps every other filter, so its options can be held
+    // against each other and a row reads what the tab's header reads once it is tapped (the smoke test holds them equal).
+    // Kept on ctx: turning the month or picking a day does not work it out again.
+    function mktBtcRows(ctx) {
+      if (ctx.rows) return ctx.rows;
+      const mf = mktFilter(), mv = mvFilter(), mvOn = mvCache().c.length > 0, sideOf = g => g.side === "short" ? "short" : "long";
+      const dayKeys = g => { const b = mktBiasOn(g.date, g.time), r = mktDayRel(b, sideOf(g)); return r ? [b, r] : [b || "none"]; }, mvKeys = g => [mvOfSig(g) || "none"];
+      const crypto = pr => !isNseSig(pr.signal), all = (ctx.pairs || []).filter(crypto);
+      const now = { pairs: ctx.now || all }; now.graded = sigGraded(now.pairs);
+      const graded = pairs => ({ pairs, graded: sigGraded(pairs) }), memo = {};
+      const pool = own => ctx.view ? (own === "day" ? mf : mv) ? ctx.view(own === "day" ? { mktFilter: "" } : { mvFilter: "" }, memo) : now
+        : graded(all.filter(pr => own === "day" ? !mv || hasSel(mv, mvOfSig(pr.signal)) : !mf || mktDayPass(mf, mktBiasOn(pr.signal.date, pr.signal.time), sideOf(pr.signal))));
+      const split = (p, keysOf) => {
+        const o = {}, at = k => o[k] || (o[k] = { pairs: [], graded: [] });
+        p.pairs.forEach(pr => { if (crypto(pr)) keysOf(pr.signal).forEach(k => at(k).pairs.push(pr)); });
+        p.graded.forEach(x => { if (crypto(x.pr)) keysOf(x.pr.signal).forEach(k => at(k).graded.push(x)); });
+        return o;
+      };
+      const D = split(pool("day"), dayKeys), M = mvOn ? split(pool("mv"), mvKeys) : {};
+      if (ctx.view && sigOrderDep()) {
+        MKT_ORDER.forEach(k => { D[k] = mf === k ? now : ctx.view({ mktFilter: k }, memo); });
+        if (mvOn) MV_ORDER.forEach(k => { M[k] = mv === k ? now : ctx.view({ mvFilter: k }, memo); });
+      }
+      // Your trades, by when each one opened.
+      const T = (ctx.trades ? ctx.trades() : []).filter(t => !isNseSig(anSigOf(t))), TD = {}, TM = {}, put = (o, k, t) => { (o[k] = o[k] || []).push({ p: derive(t).pnl || 0, d: mktTradeDay(t) }); };
+      T.forEach(t => {
+        const b = mktBiasOfTrade(t), rel = mktDayRel(b, tradeSide(t)), m = mvOn ? mvOfTrade(t) : null;
+        if (!mv || hasSel(mv, m)) { put(TD, b || "none", t); if (rel) put(TD, rel, t); }
+        if (mvOn && (!mf || mktDayPass(mf, b, tradeSide(t)))) put(TM, m || "none", t);
+      });
+      const row = (k, v, mine) => {
+        const g = v ? v.graded : [], ts = (mine || []).map(x => x.p), st = plStat(g), ps = g.map(x => pctOfR(x.o.r, slPct(x.pr.signal))).filter(p => p != null);
+        return { k, st, rs: g.map(x => x.o.r), days: new Set(ctx.own ? (mine || []).map(x => x.d) : g.map(x => x.pr.signal.date)).size, p: ps.length ? avg(ps) : null, pt: ps.length ? sum(ps) : null,
+          lk: g.length ? luckOf(luckRows(g), luckCut(v.pairs)) : null, ts, me: sigRunStats(ts) };
+      };
+      const out = { day: {}, mv: {}, mvOn, trades: T.length, nse: (ctx.pairs || []).length - all.length };
+      MKT_ORDER.concat("none").forEach(k => { out.day[k] = row(k, D[k], TD[k]); });
+      MV_ORDER.concat("none").forEach(k => { out.mv[k] = row(k, M[k], TM[k]); });
+      return (ctx.rows = out);
+    }
+    // One line that answers a table: does going with BTC do better than going against it?
+    function mktSay(w, a, txt, own, cur) {
+      const x = own ? w.me : w.st, y = own ? a.me : a.st, f = v => own ? signedMoney(v, cur) : plRR(v), what = own ? "trades" : "alerts";
+      if (!x.n && !y.n) return '<p class="mk-say">No ' + (own ? "closed trades" : "graded alerts") + ' to compare yet.</p>';
+      if (x.n < 10 || y.n < 10) return '<p class="mk-say">Too few to compare here: ' + x.n.toLocaleString("en-US") + ' ' + what + ' with ' + txt + ', ' + y.n.toLocaleString("en-US") + ' against it.</p>';
+      const g = sigGap(own ? w.ts : w.rs, own ? a.ts : a.rs), win = g.gap >= 0, b = win ? x : y, luck = Math.abs(g.t) >= 2 ? "likely real, not luck" : Math.abs(g.t) >= 1 ? "maybe, needs more " + what : "could be luck";
+      if (Math.abs(g.t) < 0.5) return '<p class="mk-say"><b>With ' + txt + ' or against it makes no clear difference:</b> ' + f(x.avg) + ' a trade with it, ' + f(y.avg) + ' against it.</p>';
+      return '<p class="mk-say ' + (b.avg > 0 ? "up" : "dn") + '"><b>' + (win ? "With " : "Against ") + txt + (b.avg > 0 ? " does better:" : " loses less:") + '</b> ' + f(b.avg) + ' a trade, ' + f((win ? y : x).avg) + (win ? " against it" : " with it") + ' (' + luck + ').</p>';
+    }
+    // A figure with a quiet line under it.
+    const mktTwo = (a, b) => a + (b ? '<span class="mk-s">' + b + '</span>' : '');
+    const mktPc = v => v == null ? "" : plNum(v, Math.abs(v) >= 1000 ? 0 : 2) + "%";
+    // One table. own: your trades lead (Analysis), the alerts take one column; else the other way round (Signals).
+    function mktTable(hostId, kind, D, own, cur) {
+      const mvT = kind === "mv", rows = D[kind], sel = mvT ? mvFilter() : mktFilter(), keys = (mvT ? ["with", "flat", "against"] : ["bull", "bear", "side", "wtr", "atr"]).concat(rows.none.st.n || rows.none.me.n ? ["none"] : []);
+      const sub = { wtr: "long in bullish, short in bearish", atr: "the other way round", with: "long after a rise, short after a fall", flat: "moved under " + MV_PCT + "%", against: "the other way round", none: "no BTC price for that time" };
+      const sw = { wtr: "w", atr: "a", with: "w", against: "a", flat: "side" };
+      const other = Object.keys(rows).some(k => (own ? rows[k].st : rows[k].me).n > 0);
+      const cols = [[mvT ? "BTC's last 24h" : "BTC trend"], ["Trades", 1], ["Win", 1], [own ? "Avg P&amp;L" : "Avg R", 1], [own ? "Net P&amp;L" : "Net R", 1]].concat(other ? [[own ? "S/R alerts" : "My trades", 1]] : []);
+      const body = keys.map(k => {
+        const r = rows[k], s = own ? r.me : r.st, lbl = k === "none" ? "No BTC data" : mvT ? MV_LABEL[k] : mktFilterLabel(k), on = hasSel(sel, k), M = v => '<span class="' + plTone(v) + '">' + (own ? signedMoney(v, cur) : plNum(v)) + '</span>', no = '<span class="pl-mute">—</span>';
+        // The price move behind an R figure, as a tip: its sign can differ from R's (a wide stop's win is few R but a big %).
+        const tip = (v, w, h) => own || v == null ? h : '<span title="Price move from entry: ' + mktPc(v) + ' ' + w + ', no leverage">' + h + '</span>';
+        const sb = sub[k] || (r.days ? "on " + r.days + " day" + (r.days === 1 ? "" : "s") : "");
+        // On a phone the last column is this line instead (style#mkt-look).
+        const mine = !other ? '' : own ? (r.st.n ? 'Alerts <span class="' + plTone(r.st.avg) + '">' + plRR(r.st.avg) + '</span>' : 'No alerts') : r.me.n ? 'Mine: <span class="' + plTone(r.me.tot) + '">' + signedMoney(r.me.tot, cur) + '</span>' : 'None of mine';
+        const name = '<i class="mk-sw ' + (sw[k] || k) + '"></i><span>' + lbl + (sb ? '<small>' + esc(sb) + '</small>' : '') + (mine ? '<small class="mk-my">' + mine + '</small>' : '') + '</span>';
+        const cells = [k === "none" ? '<span class="mk-k">' + name + '</span>' : '<button type="button" class="mk-k" aria-pressed="' + on + '">' + name + '</button>',
+          s.n.toLocaleString("en-US"), s.n ? pct(s.win) : no,
+          s.n ? tip(r.p, "a trade", (own ? "" : luckMark(r.lk)) + M(s.avg)) : no, s.n ? tip(r.pt, "added up", M(s.tot)) : no];
+        if (other) cells.push(own ? (r.st.n ? mktTwo('<span class="' + plTone(r.st.avg) + '">' + plRR(r.st.avg) + '</span>', r.st.n + " · " + pct(r.st.win) + " win") : no) : (r.me.n ? mktTwo('<span class="' + plTone(r.me.tot) + '">' + signedMoney(r.me.tot, cur) + '</span>', r.me.n + " · " + pct(r.me.win) + " win") : no));
+        return { cells, cls: (on ? "pl-diffr " : "") + (k === "wtr" ? "mk-sep" : ""), attr: (mvT ? "data-mvrow" : "data-mkrow") + '="' + k + '"' + (k === "none" ? "" : ' onclick="if (!event.target.closest(\'.luck-m\')) ' + (mvT ? "setMvFilter" : "setMktFilter") + "('" + hostId + "','" + k + '\')" title="' + (on ? "Picked: click to take it off this tab" : "Click to show only " + esc(lbl) + " on this tab") + '"') };
+      });
+      return plTbl(cols, body, { id: hostId + (mvT ? "Mv" : "Day"), cls: "mk-t" + (other ? " wide" : "") });
+    }
+    // Clicking a day's box shows that day hour by hour in the chart; clicking it again goes back.
     function mktPickDay(hostId, ds) {
       state.ui.mktDay = state.ui.mktDay === ds ? "" : ds;
       save(); renderMarketCalendar(hostId);
-      const el = document.getElementById(hostId + 'Hourly');
-      if (el && state.ui.mktDay && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const el = document.getElementById(hostId + 'Hourly'), top = el && state.ui.mktDay ? el.getBoundingClientRect().top : 0;
+      // Beside the boxes on a wide screen it is in view already; under them on a phone it is brought up.
+      if (el && state.ui.mktDay && el.scrollIntoView && (top < 0 || top > innerHeight * 0.6)) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function mktNav(hostId, d) {
-      const [Y, M] = mktMonth().split('-').map(Number);
+      const [Y, M] = (d ? mktMonth() : utcDay().slice(0, 7)).split('-').map(Number);
       const nd = new Date(Y, M - 1 + d, 1);
-      state.ui.mktMonth = nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0');
+      state.ui.mktMonth = d ? nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0') : "";
       save(); renderMarketCalendar(hostId);
     }
     const MKT_TONE = { bull: ["bg-emerald-950/40", "border-emerald-700/60", "text-emerald-400"], bear: ["bg-rose-950/40", "border-rose-700/60", "text-rose-400"], side: ["bg-slate-800/40", "border-slate-700", "text-slate-300"] };
@@ -19621,6 +19798,8 @@
     }
     const MKT_LABEL = { bull: "Bullish", bear: "Bearish", side: "Sideways" };
     // Shared by the Signals and Analysis tabs: same data, same month, same click behaviour.
+    // ctxIn: { pairs (before the BTC rows), now (the tab's alerts, every filter in; Signals), trades (a function: your trades
+    // of the period), view (Signals: the tab with other filters), own (Analysis: trades lead), cur, rerender, scope }.
     function renderMarketCalendar(hostId, ctxIn) {
       const host = document.getElementById(hostId);
       if (!host) return;
@@ -19630,61 +19809,65 @@
       const redraw = () => { const c = mktCtx[hostId]; if (c && c.rerender) c.rerender(); else renderMarketCalendar(hostId); };
       if (mktNeedsFetch() && !mktLoading) { mktFetch().then(redraw); }
       mvLoadFor(redraw, mvCache().c.length > 0); // keeps the BTC move table fresh once its prices were loaded
-      const mk = mktMonth();
-      const [Y, M] = mk.split('-').map(Number);
-      const lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7, dim = new Date(Y, M, 0).getDate();
-      const cache = mktCache().byDate;
-      // The forming candle is the UTC day: 05:30 IST to 05:30 IST, the journal's own day.
-      const today = utcDay();
-      let cells = '';
-      for (let i = 0; i < lead; i++) cells += '<div></div>';
-      let bull = 0, bear = 0, side = 0, known = 0, monthOpen = null, monthClose = null;
+      if (mktHrNeedsFetch()) mktHrFetch().then(() => renderMarketCalendar(hostId));
+      const draw = () => { host.innerHTML = mktHtml(hostId, ctx); };
+      // Turning the month or picking a day redraws this section alone: still under the Signals tab's own exits.
+      if (ctx.view) withOutcomeCache(() => inSigScope(draw)); else draw();
+    }
+    function mktHtml(hostId, ctx) {
+      const own = !!ctx.own, cur = ctx.cur || viewCur(), have = Object.keys(mktCache().byDate).length > 0;
+      const err = mktLoadErr ? '<div class="pl-box pl-empty">' + esc(mktLoadErr) + ' <button type="button" class="pl-a" onclick="mktFetch().then(()=>{const c=mktCtx[\'' + hostId + '\']; if (c && c.rerender) c.rerender(); else renderMarketCalendar(\'' + hostId + '\');})">Retry</button></div>' : '';
+      let res = '';
+      if (have) {
+        const D = mktBtcRows(ctx), day = D.day, mv = D.mv, tf = mktTf() === "4h" ? "4h trend" : "day trend", at = own ? "when each trade opened" : "at each alert";
+        const load = '<div id="' + hostId + 'MvLoad" class="pl-box pl-empty">' + (mvLoading ? 'Loading BTC 15m prices…' : (mvErr ? esc(mvErr) + ' ' : 'This table needs BTC\'s 15m prices. ') + '<button type="button" class="pl-a" onclick="mvFailedAt = 0; mvFetch().then(() => { const c = mktCtx[\'' + hostId + '\']; if (c && c.rerender) c.rerender(); else renderMarketCalendar(\'' + hostId + '\'); })">' + (mvErr ? 'Retry' : 'Load them') + '</button>') + '</div>';
+        res = '<div class="mk-g">' + plSec("By BTC trend", "BTC's " + tf + " " + at, mktSay(day.wtr, day.atr, "the trend", own, cur) + mktTable(hostId, "day", D, own, cur))
+          + plSec("By BTC move, last 24h", "BTC's price then against a day before", (D.mvOn ? mktSay(mv.with, mv.against, "BTC's move", own, cur) + mktTable(hostId, "mv", D, own, cur) : load)
+            + '<div class="pl-pager mk-under"><span>Tap a row to show only those on this tab.' + (own ? '' : '<br>✅ holds up · ⚠️ weakly · ❌ likely luck · ⛔ loses · ❔ too few') + '</span><span></span></div>') + '</div>';
+      }
+      const hr = mktHoursHtml(hostId, ctx);
+      return mktNowHtml() + err + res + '<div class="mk-g">' + mktDaysHtml(hostId) + hr.chart + '</div>'
+        + (hr.table ? plFold("mktHr", hr.title, "", hr.table) : "") + plFold("mktHow", "How this is worked out", "", mktHowHtml(ctx));
+    }
+    // BTC day by day: one box a day (what BTC did, green up, red down, deeper = bigger), its trend going in as a line under it.
+    function mktDaysHtml(hostId) {
+      const mk = mktMonth(), [Y, M] = mk.split('-').map(Number), today = utcDay(), thisMonth = mk === today.slice(0, 7);
+      const lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7, dim = new Date(Y, M, 0).getDate(), n = { bull: 0, bear: 0, side: 0 };
+      let cells = '<div class="pl-cb blank"></div>'.repeat(lead), open = null, close = null;
       for (let d = 1; d <= dim; d++) {
         const ds = mk + '-' + String(d).padStart(2, '0');
-        const k = cache[ds], t = ds <= today ? mktTrendOn(ds) : null;
-        const pick = ' onclick="mktPickDay(\'' + hostId + '\',\'' + ds + '\')"';
-        const picked = ds === state.ui.mktDay ? ' ring-2 ring-amber-400' : '';
-        if (k && k.o > 0) { if (monthOpen == null) monthOpen = k.o; monthClose = k.c; }
-        // The day's own move, for the cell: what BTC then did (so far, today).
-        const mv = k && k.o > 0 ? (k.c - k.o) / k.o * 100 : null;
-        const mvTxt = mv == null ? '&mdash;' : (mv >= 0 ? '+' : '') + mv.toFixed(1) + '%';
-        const mvTip = mv == null ? 'No BTC candle for this day.' : 'BTC that day' + (ds === today ? ' so far' : '') + ': ' + (mv >= 0 ? '+' : '') + mv.toFixed(2) + '% (open ' + k.o + ', ' + (ds === today ? 'now ' : 'close ') + k.c + ').';
-        if (!t) {
-          cells += '<div' + pick + ' data-mkt="" class="h-11 p-1 rounded bg-[#0A0F18] border border-slate-800 text-slate-600 flex flex-col justify-between cursor-pointer hover:border-amber-500' + picked + '" title="Market not known for this day (needs ' + MKT_WARM + ' closed daily candles before it). ' + mvTip + ' Click to see this day hour by hour."><span class="text-[10px]">' + d + (ds === today ? ' <span class="text-amber-400" title="today">&bull;</span>' : '') + '</span><span class="text-[9px] mono-num">' + mvTxt + '</span></div>';
-          continue;
-        }
-        const tn = MKT_TONE[t.bias];
-        known++; if (t.bias === 'bull') bull++; else if (t.bias === 'bear') bear++; else side++;
-        // Only the clicked day gets a ring; today is marked with a small dot instead,
-        // so it never reads as a second selected day.
-        cells += '<div' + pick + ' data-mkt="' + t.bias + '" class="h-11 p-1 rounded ' + tn[0] + ' border ' + tn[1] + ' flex flex-col justify-between cursor-pointer hover:border-amber-500' + picked + '" title="' + MKT_LABEL[t.bias] + ' going into the day: ' + esc(mktTrendWhy(t)) + '. ' + mvTip + ' Click to see this day hour by hour.">'
-          + '<span class="text-[10px] text-slate-300 flex justify-between"><span>' + d + (ds === today ? ' <span class="text-amber-400" title="today">&bull;</span>' : '') + '</span><span class="text-[9px] font-bold ' + tn[2] + '">' + MKT_LABEL[t.bias].charAt(0) + '</span></span>'
-          + '<span class="text-[10px] sm:text-[11px] font-bold mono-num ' + (mv == null ? 'text-slate-600' : mv >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">' + mvTxt + '</span></div>';
+        if (ds > today) { cells += '<div class="pl-cb fut"><span class="pl-cbl">' + d + '</span></div>'; continue; }
+        const k = mktDayMove(ds), t = mktTrendOn(ds), v = k ? k.pct : null;
+        if (k) { if (open == null) open = k.o; close = k.c; }
+        if (t) n[t.bias]++;
+        const tip = fmtDay(ds) + '. ' + (k ? 'BTC ' + mktN(v, 2) + (k.sofar ? ' so far' : '') + ' (' + sigPx(k.o) + ' to ' + sigPx(k.c) + ').' : 'No BTC price for this day.') + ' '
+          + (t ? MKT_LABEL[t.bias] + ' going into the day: ' + mktTrendWhy(t) + '.' : 'Trend not known (needs ' + MKT_WARM + ' closed daily candles before it).') + ' Click for its hours.';
+        // 3 to 20% of the colour, by the size of the move; a move under 0.05% stays plain.
+        const tone = v == null ? ' none' : Math.abs(v) < 0.05 ? ' flat' : v > 0 ? ' up' : ' dn', deep = v == null ? 0 : Math.round(4 + Math.min(18, Math.abs(v) * 3));
+        cells += '<button type="button" class="pl-cb go mk-d' + tone + (ds === today ? ' today' : '') + (ds === state.ui.mktDay ? ' sel' : '') + '" style="--k:' + deep + '%" data-day="' + ds + '" data-mkt="' + (t ? t.bias : '') + '" aria-pressed="' + (ds === state.ui.mktDay) + '" onclick="mktPickDay(\'' + hostId + '\',\'' + ds + '\')" title="' + esc(tip) + '">'
+          + '<span class="pl-cbl">' + d + '</span><b>' + mktN(v, Math.abs(v) >= 9.95 ? 0 : 1) + '</b><span class="mk-tr ' + (t ? t.bias : 'na') + '"><span>' + (t ? MKT_LABEL[t.bias] : '&nbsp;') + '</span></span></button>';
       }
-      const monthPct = (monthOpen && monthClose) ? (monthClose - monthOpen) / monthOpen * 100 : null;
-      // The month is the market most of its days met (a tie reads sideways).
-      const overallBias = known ? (bull > bear && bull > side ? 'bull' : bear > bull && bear > side ? 'bear' : 'side') : null;
-      const thisMonth = mk === today.slice(0, 7);
-      const err = mktLoadErr ? '<div class="text-[11px] text-rose-400 mt-2">' + esc(mktLoadErr) + ' <button type="button" onclick="mktFetch().then(()=>{const c=mktCtx[\'' + hostId + '\']; if (c && c.rerender) c.rerender(); else renderMarketCalendar(\'' + hostId + '\');})" class="underline">Retry</button></div>' : '';
-      const loading = mktLoading ? '<span class="text-[10px] text-slate-500 ml-2">loading…</span>' : '';
-      host.innerHTML = '<div class="flex items-center justify-between gap-2 mb-2 flex-wrap">'
-        + '<div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="text-sm font-bold text-white uppercase font-mono tracking-wider">Market momentum</h3><span class="text-[10px] text-slate-500 font-mono">BTC, day by day' + loading + '</span></div>'
-        + '<div class="flex items-center gap-2 font-mono">'
-        + '<button type="button" onclick="mktNav(\'' + hostId + '\',-1)" class="px-2 py-0.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-xs">&lsaquo;</button>'
-        + '<span class="text-xs font-bold text-white uppercase min-w-[110px] text-center">' + new Date(Y, M - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</span>'
-        + '<button type="button" onclick="mktNav(\'' + hostId + '\',1)" class="px-2 py-0.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-xs">&rsaquo;</button>'
-        + '</div></div>'
-        + (overallBias ? '<div id="' + hostId + 'Sum" class="flex flex-wrap items-center gap-3 mb-2 text-[11px] font-mono"><span class="px-2 py-1 rounded ' + MKT_TONE[overallBias][0] + ' border ' + MKT_TONE[overallBias][1] + ' ' + MKT_TONE[overallBias][2] + ' font-bold">Mostly ' + MKT_LABEL[overallBias].toLowerCase() + '</span>'
-          + '<span class="text-emerald-400">' + bull + ' bullish</span><span class="text-rose-400">' + bear + ' bearish</span><span class="text-slate-400">' + side + ' sideways</span><span class="text-slate-600">days out of ' + known + ' known</span>'
-          + (monthPct != null ? '<span class="' + (monthPct >= 0 ? 'text-emerald-300' : 'text-rose-300') + '">BTC ' + (monthPct >= 0 ? '+' : '') + monthPct.toFixed(1) + '% this month' + (thisMonth ? ' so far' : '') + '</span>' : '') + '</div>' : '')
-        + '<div class="grid grid-cols-1 xl:grid-cols-5 gap-5 items-start"><div class="xl:col-span-2">'
-        + '<div class="grid grid-cols-7 gap-1 text-[9px] text-slate-500 font-mono text-center mb-1"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>'
-        + '<div class="grid grid-cols-7 gap-1 font-mono">' + cells + '</div>'
-        + '<p class="text-[10px] text-slate-500 mt-2">Colour = BTC\'s market going into the day, read at 05:30 IST from closed daily candles only, so it is what you could see before that day\'s alerts and trades: <span class="text-emerald-400">Bullish</span> = last close ' + MKT_BAND_ATR + '+ of a day\'s average range (ATR ' + MKT_ATR + ') above a rising ' + MKT_EMA + '-day EMA, <span class="text-rose-400">Bearish</span> = that far below a falling one, Sideways = anything else. The % is what BTC then did that day. Crypto market only, not NSE.</p>'
-        + err + '</div>'
-        + '<div class="xl:col-span-3">' + (Object.keys(mktCache().byDate).length ? mktAuditHtml(hostId, ctx) : '') + '</div></div>'
-        + mktHourlyHtml(hostId, ctx);
+      const known = n.bull + n.bear + n.side, most = !known ? '' : n.bull > n.bear && n.bull > n.side ? 'bull' : n.bear > n.bull && n.bear > n.side ? 'bear' : 'side', mp = open && close ? (close - open) / open * 100 : null;
+      const nav = '<button type="button" class="pl-chip pl-calnav" onclick="mktNav(\'' + hostId + '\',-1)" title="Month before" aria-label="Month before">‹</button><span class="mk-mon">' + esc(monthLabel(mk)) + '</span><button type="button" class="pl-chip pl-calnav" onclick="mktNav(\'' + hostId + '\',1)" title="Month after" aria-label="Month after"' + (thisMonth || mk > today.slice(0, 7) ? ' disabled' : '') + '>›</button>';
+      const leg = ["bull", "bear", "side"].map(b => '<span><i class="mk-ln ' + b + '"></i>' + MKT_LABEL[b] + ' <b>' + n[b] + '</b></span>').join('');
+      return plSec("BTC day by day", (thisMonth ? '' : '<button type="button" class="pl-a" onclick="mktNav(\'' + hostId + '\',0)">This month</button>') + nav, '<div class="pl-cal mk-cal">'
+        + '<div id="' + hostId + 'Sum" class="mk-sum"><div class="pl-calsum"><b class="' + plTone(mp) + '">' + mktN(mp, 1) + '</b><span>BTC ' + (thisMonth ? 'this month so far' : 'in ' + esc(monthLabel(mk))) + (most ? ', mostly ' + MKT_LABEL[most].toLowerCase() : '') + '</span></div><div class="mk-leg">' + leg + '</div></div>'
+        + '<div class="pl-calg c7">' + ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells + '</div>'
+        + '<div class="pl-pager"><span>Box = BTC\'s move that day. Line = its trend going into it. Tap a day for its hours.</span><span></span></div></div>');
     }
+    const mktHowHtml = ctx => {
+      const nse = ctx.rows ? ctx.rows.nse : 0;
+      return '<ul class="mk-how">' + [
+        ["Trend", "Bullish = BTC's last close is " + MKT_BAND_ATR + "+ of its average range (ATR " + MKT_ATR + ") above a rising " + MKT_EMA + "-candle average (EMA). Bearish = that far below a falling one. Sideways = anything else. Only closed candles count, so it is what you could see at the time."],
+        ["With trend", "A long while BTC is bullish or a short while it is bearish. Against trend = the other way round. A sideways BTC is neither."],
+        ["BTC's last 24h", "BTC's price at the alert (or when your trade opened) against 24 hours before. " + MV_PCT + "% or more up or down is a move, less is flat. With BTC = a long after a move up or a short after a move down."],
+        ["The numbers", "They follow this tab's filters" + (ctx.scope ? " (" + esc(ctx.scope) + ")" : "") + ". Each table leaves out only its own BTC filter, so you can compare every option; a picked row is marked."],
+        ctx.own ? null : ["My trades", "All your crypto trades opened in the period, whatever the alert filters say. A trade with no side on record counts under the trend only."],
+        ["Days", "They run 05:30 to 05:30 IST, as BTC's daily candle does. The line under a box is the daily trend at 05:30, before anything that day happened."],
+        ["Hours", "They start at :30 because BTC's candles start on the UTC hour. Swing = the hour's high to low as a % of its open."],
+        ["Crypto only", "BTC says nothing about Indian stocks" + (nse ? ", so " + nse.toLocaleString("en-US") + " Indian alert" + (nse === 1 ? " is" : "s are") + " left out here" : "") + "."]
+      ].filter(Boolean).map(x => '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>').join('') + '</ul>';
+    };
 
     /* =================== BTC HOUR BY HOUR =================== */
     // Delta's hourly BTC candles for the last 60 days, kept under their own key
@@ -19727,71 +19910,68 @@
     // 00:10 IST falls in the candle that opened at 23:30 IST.
     function istHourSlot(time) { const m = toMin(time); return m == null ? null : Math.floor(((m - 30 + 1440) % 1440) / 60); }
     function setMktHrDays(hostId, d) { state.ui.mktHrDays = d; save(); renderMarketCalendar(hostId); }
-    function mktHourlyHtml(hostId, ctx) {
-      if (mktHrNeedsFetch()) mktHrFetch().then(() => renderMarketCalendar(hostId));
-      const days = [7, 30, 60].indexOf(state.ui.mktHrDays) !== -1 ? state.ui.mktHrDays : 30;
-      const day = DATE_RE.test(String(state.ui.mktDay || "")) ? state.ui.mktDay : "";
-      const since = Date.now() / 1000 - days * 86400;
-      const slots = Array.from({ length: 24 }, () => ({ rng: [], mv: [], sr: [], sp: [], tn: 0, tp: 0, an: 0 }));
-      Object.keys(mktHrCache().bars).forEach(t => {
-        const ist = new Date((+t + 19800) * 1000);
-        // A clicked day is its calendar cell's BTC day: 05:30 IST to 05:30 IST (the UTC day).
-        if (day ? utcDay(+t * 1000) !== day : +t < since) return;
-        const [o, h, l, c] = mktHr.bars[t];
-        const slot = ist.getUTCHours();
-        slots[slot].rng.push((h - l) / o * 100); slots[slot].mv.push((c - o) / o * 100);
+    // BTC hour by hour: how far it moves in each hour (the average of the last N days, or one picked day), with the alerts
+    // and your trades of that hour. { chart: the bars with a dot a bar for the alerts, table: every number, title }.
+    function mktHoursHtml(hostId, ctx) {
+      const day = DATE_RE.test(String(state.ui.mktDay || "")) ? state.ui.mktDay : "", days = mktHrDaysNow(), hr = mktHrStats(day), cur = ctx.cur || viewCur();
+      const by = Array.from({ length: 24 }, () => ({ an: 0, sr: [], tn: 0, tp: 0 })), next = day ? mktNextDay(day) : "";
+      (ctx.now || (ctx.pairs || []).filter(pr => mktPassSig(pr.signal))).forEach(pr => {
+        const g = pr.signal;
+        if (day && (g.date !== day && g.date !== next || mktDayOf(g.date, g.time) !== day)) return;
+        const x = by[istHourSlot(g.time)]; if (!x) return;
+        x.an++;
+        const o = outcomeOf(pr); if (o) x.sr.push(o.r);
       });
-      (ctx.pairs || []).forEach(pr => {
-        if (day && mktDayOf(pr.signal.date, pr.signal.time) !== day) return;
-        const sl = istHourSlot(pr.signal.time); if (sl == null) return;
-        slots[sl].an++;
-        const o = outcomeOf(pr); if (!o) return;
-        slots[sl].sr.push(o.r); const p = pctOfR(o.r, slPct(pr.signal)); if (p != null) slots[sl].sp.push(p);
+      (ctx.trades ? ctx.trades() : []).forEach(t => {
+        const o = t.orig || t; if (day && mktTradeDay(t) !== day || !mktPassTrade(t)) return;
+        const x = by[istHourSlot(o.openTime || o.time)]; if (!x) return; x.tn++; x.tp += derive(t).pnl || 0;
       });
-      (ctx.trades || []).forEach(t => { const o = t.orig || t; if (day && mktTradeDay(t) !== day) return; const sl = istHourSlot(o.openTime || o.time); if (sl == null) return; slots[sl].tn++; slots[sl].tp += derive(t).pnl || 0; });
-      const cur = ctx.cur || viewCur();
-      const have = slots.some(x => x.rng.length);
-      const avgRng = slots.map(x => x.rng.length ? avg(x.rng) : null);
-      const maxRng = Math.max(0.0001, ...avgRng.filter(v => v != null));
-      const ranked = avgRng.map((v, i) => ({ v, i })).filter(x => x.v != null).sort((a, b) => b.v - a.v);
-      const busy = ranked.slice(0, 3).map(x => x.i), quiet = ranked.slice(-3).map(x => x.i);
-      const lbl = i => String(i).padStart(2, '0') + ':30';
-      const btn = d => '<button type="button" onclick="setMktHrDays(\'' + hostId + '\',' + d + ')" class="px-2 py-0.5 rounded text-[10px] ' + (d === days ? 'chip-on' : 'border border-terminal-border text-slate-300 hover:border-amber-500') + '">' + d + 'D</button>';
-      const loading = mktHrLoading ? '<span class="text-[10px] text-slate-500 ml-2">loading…</span>' : '';
-      const dayLbl = day ? new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep') : '';
-      const back = '<button type="button" onclick="mktPickDay(\'' + hostId + '\',\'' + day + '\')" class="px-2 py-0.5 rounded text-[10px] border border-amber-500 text-amber-300 hover:bg-amber-500/15">✕ Back to ' + days + 'D average</button>';
-      let h = '<div id="' + hostId + 'Hourly" class="mt-5 pt-4 border-t border-terminal-border font-mono text-[11px]">'
-        + '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="text-sm font-bold text-white uppercase tracking-wider">BTC hour by hour</h3><span class="text-[10px] ' + (day ? 'text-amber-300 font-bold' : 'text-slate-500') + '">' + (day ? esc(dayLbl) + ', 05:30 IST to 05:30 IST next day' : 'IST, last ' + days + ' days · click a calendar day to see just that day') + loading + '</span></div>'
-        + '<div class="flex gap-1">' + (day ? back : btn(7) + btn(30) + btn(60)) + '</div></div>';
+      const an = sum(by.map(x => x.an)), sr = by.reduce((a, x) => a.concat(x.sr), []), tn = sum(by.map(x => x.tn)), tp = sum(by.map(x => x.tp));
+      const chips = '<div class="pl-seg sm">' + (day ? '<button type="button" class="pl-chip" onclick="mktPickDay(\'' + hostId + '\',\'' + day + '\')">✕ Back to the ' + days + '-day average</button>' : [7, 30, 60].map(d => plChip(d === days, d + "D", "setMktHrDays('" + hostId + "'," + d + ")", 'title="Average of the last ' + d + ' days"')).join('')) + '</div>';
+      const wrap = (b, table) => ({ table, title: day ? esc(fmtDay(day)) + " in numbers, hour by hour" : "All 24 hours in numbers", chart: '<div id="' + hostId + 'Hourly" class="mk-hr">' + plSec(day ? "BTC on " + esc(parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')) : "BTC hour by hour", chips, b) + '</div>' });
+      let h = '';
       if (day) {
-        const k = mktCache().byDate[day];
-        const an = sum(slots.map(x => x.an)), gr = slots.reduce((a, x) => a.concat(x.sr), []), tn = sum(slots.map(x => x.tn)), tp = sum(slots.map(x => x.tp));
-        h += '<div class="flex flex-wrap gap-2 mb-2 text-slate-400" style="column-gap:20px">'
-          + (mktTrendOn(day) ? '<span>Market going in: <span class="font-bold ' + MKT_TONE[mktTrendOn(day).bias][2] + '" title="' + esc(mktTrendWhy(mktTrendOn(day))) + '">' + MKT_LABEL[mktTrendOn(day).bias] + '</span></span>' : '')
-          + (k ? '<span>BTC day: <span class="' + (k.pct >= 0 ? 'text-emerald-400' : 'text-rose-400') + ' font-bold">' + pfmt(k.pct) + '</span> · open ' + (+k.o).toFixed(2) + ' · close ' + (+k.c).toFixed(2) + ' · range ' + (k.o > 0 ? ((k.h - k.l) / k.o * 100).toFixed(2) + '%' : '—') + '</span>' : '')
-          + '<span>Alerts: <span class="text-slate-200">' + an + '</span>' + (gr.length ? ' · ' + gr.length + ' graded · <span class="' + (sum(gr) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + rfmt(sum(gr)) + '</span> total' : '') + '</span>'
-          + '<span>My trades: <span class="text-slate-200">' + tn + '</span>' + (tn ? ' · <span class="' + (tp >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + signedMoney(tp, ctx.cur || viewCur()) + '</span>' : '') + '</span></div>';
-        if (!have && Date.now() - new Date(day).getTime() > (MKT_HR_DAYS - 1) * 864e5) return h + '<p class="text-slate-500">Hourly candles go back ' + MKT_HR_DAYS + ' days, so this day has no hour-by-hour BTC data.</p></div>';
+        const k = mktDayMove(day), t = mktTrendOn(day);
+        h = plKpi([
+          { l: "Going into the day", v: t ? MKT_LABEL[t.bias] : "—", t: t ? { bull: "pl-pos", bear: "pl-neg", side: "" }[t.bias] : "", sub: t ? "trend at 05:30 IST" : "trend not known", tip: t ? mktTrendWhy(t) : "" },
+          { l: "BTC that day", v: k ? mktN(k.pct, 1) : "—", t: k ? plTone(k.pct) : "", sub: k ? (k.h ? "high to low " + ((k.h - k.l) / k.o * 100).toFixed(1) + "%" : sigPx(k.o) + " to " + sigPx(k.c)) + (k.sofar ? ", so far" : "") : "no BTC price" },
+          { l: "Alerts", v: an, sub: sr.length ? sr.length + ' graded, <span class="' + plTone(sum(sr)) + '">' + plRR(sum(sr)) + '</span>' : an ? "no result yet" : "none in this view" },
+          { l: "My trades", v: tn, sub: tn ? '<span class="' + plTone(tp) + '">' + signedMoney(tp, cur) + '</span>' : "none that day" }
+        ], "g2 mk-day");
+        if (!hr.n && Date.now() - Date.parse(day + "T00:00:00Z") > (MKT_HR_DAYS - 1) * 864e5) return wrap(h + '<div class="pl-box pl-empty">Hourly candles go back ' + MKT_HR_DAYS + ' days, so this day has no hour chart.</div>');
       }
-      if (!have) return h + '<p class="text-slate-500">' + (mktHrErr ? esc(mktHrErr) + ' <button type="button" onclick="mktHrFailedAt=0;mktHrFetch().then(()=>renderMarketCalendar(\'' + hostId + '\'))" class="underline">Retry</button>' : 'Loading hourly candles…') + '</p></div>';
-      h += '<p class="text-slate-500 mb-2">' + (day ? 'Each hour of this day, with the alerts and trades from it.' : 'How much BTC moves in each hour, with your alerts and trades placed by the hour they fired.') + ' <span class="text-amber-300">Busiest: ' + busy.map(lbl).join(', ') + '</span> · <span class="text-slate-400">Quietest: ' + quiet.map(lbl).join(', ') + '</span></p>'
-        + '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-3">Hour</th><th class="pr-3 min-w-[160px]">' + (day ? 'Range' : 'Avg range') + ' (high-low)</th><th class="pr-3">' + (day ? 'Move' : 'Avg move') + '</th><th class="pr-3">' + (day ? 'Direction' : 'Up hours') + '</th><th class="pr-3">' + (day ? 'Alerts' : 'Alerts graded') + '</th><th class="pr-3">My trades</th></tr></thead><tbody>'
-        // A day's hours run in its candle's order, 05:30 to 04:30 IST; the average starts at 00:30.
-        + Array.from({ length: 24 }, (_, j) => day ? (j + 5) % 24 : j).map(i => {
-          const x = slots[i];
-          if (!x.rng.length && !x.sr.length && !x.tn && !x.an) return '';
-          const r = avgRng[i], mv = x.mv.length ? avg(x.mv) : null, up = x.mv.length ? x.mv.filter(v => v > 0).length / x.mv.length * 100 : null;
-          const tag = busy.indexOf(i) !== -1 ? ' <span class="px-1 rounded bg-amber-500/15 text-amber-300 text-[9px]">busy</span>' : quiet.indexOf(i) !== -1 ? ' <span class="px-1 rounded bg-slate-700/40 text-slate-400 text-[9px]">quiet</span>' : '';
-          const sAvg = x.sr.length ? avg(x.sr) : null;
-          return '<tr class="border-t border-terminal-border/60"><td class="py-1.5 pr-3 text-slate-200 whitespace-nowrap">' + lbl(i) + tag + '</td>'
-            + '<td class="pr-3">' + (r != null ? '<div class="flex items-center gap-2"><div style="width:100px;flex:none"><div class="h-1.5 rounded bg-amber-400/70" style="width:' + Math.max(3, r / maxRng * 100).toFixed(0) + '%"></div></div><span class="text-slate-200">' + r.toFixed(2) + '%</span></div>' : '<span class="text-slate-600">—</span>') + '</td>'
-            + '<td class="pr-3 ' + (mv == null ? 'text-slate-600' : mv >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + (mv != null ? pfmt(mv) : '—') + '</td>'
-            + '<td class="pr-3 text-slate-400">' + (up == null ? '—' : day ? (mv > 0 ? '<span class="text-emerald-400">▲ up</span>' : mv < 0 ? '<span class="text-rose-400">▼ down</span>' : 'flat') : pct(up)) + '</td>'
-            + '<td class="pr-3 ' + (sAvg == null ? 'text-slate-600' : sAvg >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + (sAvg != null ? x.sr.length + ' · ' + rfmt(sAvg) + pTag(x.sp.length ? avg(x.sp) : null) + ' avg' : (day && x.an ? '<span class="text-slate-400">' + x.an + ' · no result yet</span>' : '—')) + (day && x.an > x.sr.length && x.sr.length ? ' <span class="text-slate-500">+' + (x.an - x.sr.length) + ' not graded</span>' : '') + '</td>'
-            + '<td class="pr-3 ' + (!x.tn ? 'text-slate-600' : x.tp >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + (x.tn ? x.tn + ' · ' + signedMoney(x.tp, cur) : '—') + '</td></tr>';
-        }).join('')
-        + '</tbody></table></div><p class="text-[10px] text-slate-500 mt-2">Range is the hour\'s high-to-low as a % of its open; move is close vs open. Hours start at :30 IST because Delta\'s candles start on the UTC hour. Alerts and trades follow this tab\'s period and channel filters' + (ctx.scope ? ' (' + esc(ctx.scope) + ')' : '') + '.</p></div>';
-      return h;
+      if (!hr.n) return wrap(h + '<div class="pl-box pl-empty">' + (mktHrErr ? esc(mktHrErr) + ' <button type="button" class="pl-a" onclick="mktHrFailedAt=0;mktHrFetch().then(()=>renderMarketCalendar(\'' + hostId + '\'))">Retry</button>' : day && !mktHrLoading ? 'No hourly candles for this day yet.' : 'Loading hourly candles…') + '</div>');
+      // A day's hours run in its candle's order, 05:30 to 04:30 IST; the average starts at 00:30.
+      const order = Array.from({ length: 24 }, (_, j) => day ? (j + 5) % 24 : j), mx = Math.max(...hr.avg.filter(v => v != null), 0.01);
+      const step = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20].find(s => mx / s <= 4) || 50, top = Math.ceil(mx / step - 1e-9) * step, ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step), dp = step < 0.1 || step === 0.25 ? 2 : step % 1 ? 1 : 0;
+      const say = i => {
+        const x = by[i], v = hr.avg[i], m = hr.mv[i];
+        return '<b>' + mktHour(i) + ' – ' + mktHour((i + 1) % 24) + '</b> ' + (v == null ? 'no candle' : (day ? 'swing ' : 'swings ') + '<b>' + v.toFixed(2) + '%</b>' + (day ? ', moved ' + mktPv(m) : ', up ' + pct(hr.up[i]) + ' of days'))
+          + (x.an ? ' · ' + x.an + ' alert' + (x.an === 1 ? '' : 's') + (x.sr.length ? ', <span class="' + plTone(avg(x.sr)) + '">' + plRR(avg(x.sr)) + '</span> a trade' : ', no result yet') : '') + (x.tn ? ' · ' + x.tn + ' of my trades, <span class="' + plTone(x.tp) + '">' + signedMoney(x.tp, cur) + '</span>' : '');
+      };
+      const base = (day ? 'Moved' : 'Moves') + ' most at <b>' + hr.top.map(mktHour).join(', ') + '</b> · least at ' + hr.low.map(mktHour).join(', ') + (day ? '' : ' IST');
+      const cols = order.map(i => { const v = hr.avg[i], m = hr.mv[i]; return '<div class="mk-c' + (day ? (m > 0 ? ' up' : m < 0 ? ' dn' : '') : hr.top.indexOf(i) !== -1 ? ' hi' : '') + '" data-t="' + esc(say(i)) + '"><b style="height:' + (v == null ? 0 : Math.max(1, v / top * 100)).toFixed(1) + '%"></b></div>'; }).join('');
+      const dots = order.map(i => { const x = by[i], a = x.sr.length ? avg(x.sr) : null; return '<span' + (x.an ? ' class="' + (a == null ? 'wait' : a > 0.005 ? 'pos' : a < -0.005 ? 'neg' : 'flat') + '"' : '') + '></span>'; }).join('');
+      const chart = '<div class="pl-box mk-ch"><div class="mk-read" data-d="' + esc(base) + '">' + base + '</div>'
+        + '<div class="mk-y">' + ticks.map(t => '<span style="bottom:' + (t / top * 100).toFixed(1) + '%">' + t.toFixed(dp) + '%</span>').join('') + '</div>'
+        + '<div class="mk-p" onpointermove="mktHrTip(event,this)" onpointerleave="mktHrTip(null,this)" onclick="mktHrTip(event,this)" role="img" aria-label="' + esc((day ? 'BTC swing in each hour of the day. ' : 'Average BTC swing by hour. ') + 'Moves most at ' + hr.top.map(mktHour).join(', ') + '. The table below has every number.') + '">' + ticks.slice(1).map(t => '<i style="bottom:' + (t / top * 100).toFixed(1) + '%"></i>').join('') + '<div class="mk-cols">' + cols + '</div></div>'
+        + '<div class="mk-x"><span></span><div>' + order.filter((_, j) => j % 3 === 0).map(i => '<span>' + mktHour(i) + '</span>').join('') + '</div></div>'
+        + (an ? '<div class="mk-al"><span>Alerts</span><div>' + dots + '</div></div>' : '') + '</div>'
+        + '<div class="pl-pager mk-key"><span>' + (day ? '<i class="mk-sw bull"></i>hour closed up <i class="mk-sw bear"></i>down' : 'Bar = average high to low of that hour, the 3 biggest in bold') + (an ? ' · dot = alerts that hour: <i class="mk-dt pos"></i>won on average <i class="mk-dt neg"></i>lost' + (by.some(x => x.an && !x.sr.length) ? ' <i class="mk-dt wait"></i>no result yet' : '') : '') + '</span><span></span></div>';
+      // Every number, 12 hours beside 12 where there is room for two tables.
+      const others = by.some(x => x.tn), tbl = list => plTbl([["Hour"], [day ? "Swing" : "Avg swing", 1], [day ? "Move" : "Avg move", 1]].concat(day ? [] : [["Up", 1]], [["Alerts", 1], ["Avg R", 1]], others ? [["My trades", 1], ["My P&amp;L", 1]] : []), list.map(i => {
+        const x = by[i], v = hr.avg[i], m = hr.mv[i], no = '<span class="pl-mute">—</span>', a = x.sr.length ? avg(x.sr) : null;
+        const c = [mktHour(i), v == null ? no : v.toFixed(2) + '%', m == null ? no : mktPv(m)].concat(day ? [] : [hr.up[i] == null ? no : pct(hr.up[i])], [x.an ? x.an.toLocaleString("en-US") : no, a == null ? (x.an ? 'open' : no) : plRv(a)]);
+        return { cells: others ? c.concat(x.tn ? [x.tn, '<span class="' + plTone(x.tp) + '">' + signedMoney(x.tp, cur) + '</span>'] : [no, no]) : c, cls: hr.top.indexOf(i) !== -1 ? 'mk-top' : '' };
+      }), { cls: 'tight mk-24' + (others ? ' wide' : '') });
+      return wrap(h + chart, '<div data-nofold class="mk-g' + (innerWidth >= 1200 ? '' : ' one') + '" id="' + hostId + 'Hours">' + (innerWidth >= 1200 ? tbl(order.slice(0, 12)) + tbl(order.slice(12)) : tbl(order)) + '</div>');
+    }
+    // The hour under the pointer, read out over the chart (a tap on a phone keeps it there).
+    function mktHrTip(ev, el) {
+      const c = ev && ev.target.closest ? ev.target.closest('.mk-c') : null, box = el.parentElement.querySelector('.mk-read');
+      el.querySelectorAll('.mk-c.on').forEach(x => { if (x !== c) x.classList.remove('on'); });
+      if (c) c.classList.add('on');
+      const t = c ? c.dataset.t : box.dataset.d; if (box.dataset.now !== t) { box.dataset.now = t; box.innerHTML = t; }
     }
     /* =================== SECTION TABS (Signals and Analysis) =================== */
     const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "lp", label: "Losing phase", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
@@ -19851,7 +20031,7 @@
       lp: () => renderSigLp(),
       best: () => renderBestCard(),
       edge: pairs => { renderSigEdge(pairs); if (plOn()) plEdge(pairs); },
-      market: () => { renderMarketCalendar('mktCalSignals', sigView.mkt || undefined); if (plOn()) plMarket(sigView.pairs); }
+      market: pairs => { if (sigView.mkt) sigView.mkt.now = pairs; renderMarketCalendar('mktCalSignals', sigView.mkt || undefined); }
     };
     function sigSecList() { return sigLpHere(sigKind()) ? SIG_SECS : SIG_SECS.filter(x => x.k !== "lp"); }
     function sigCurSec() { const l = sigSecList(); return l.some(x => x.k === state.ui.sigSec) ? state.ui.sigSec : l[0].k; }
@@ -25706,6 +25886,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.358', pr: 264, title: 'Market section redesigned', pts: ['Signals → Market and Analysis → Market days: BTC now on top (price, 4h trend, day trend, last 24 hours), then two clear tables, By BTC trend and By BTC move, each with its answer in one line; tap a row to show only those', 'One calendar of BTC days beside an hour chart: a box is BTC\'s move that day, the line in it the trend going in; tap a day to see its hours. Today has its number too', 'Each row now reads exactly what the numbers on top read once you pick it, and My trades counts your CoinDCX trades'] },
       { v: '2026-12-22.353', pr: 259, title: 'Black and white dark mode', pts: ['Dark mode is black and white now: black page, white buttons and picked chips, and the main number (Net result, Balance) on a white card', 'Green and red stay, for profit and loss only; the brown tint, brass, blue and violet are gone', 'Light mode is unchanged'] },
       { v: '2026-12-22.352', pr: 258, title: 'Phone: section tabs stay in their bar', pts: ['The section tabs (Overview, Best settings, Losing phase...) no longer slide up out of sight on an iPhone: the bar moves sideways only', 'Same fix on the Zone / Fib / Trendline and Saved bars, and the tab bars on Home, Analysis, Calc and Settings', 'Opening a section brings its tab into view in the bar'] },
       { v: '2026-12-22.351', pr: 256, title: 'Best settings waits until the search is done', pts: ['The best mix no longer shows while the search is still running (walk-forward, bull / bear / sideways days): it shows once every step is done', 'Search again hides the older result until the new one is ready; Stop still shows the best found so far'] },
@@ -26980,17 +27161,6 @@
       const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
       host.innerHTML = kpi + '<div class="pl-g pl-g21">' + plSec('Equity', (mk === 'all' ? 'All time' : monthLabel(mk)) + ', ' + cur, eq) + plSec('Daily P&amp;L', 'Last ' + d7.length + ' trading days', daily) + '</div>';
       curveBind('plDashEq');
-    }
-    // ---- Market days: the calendar (older) on the left, BTC tables on the right ----
-    function plMarket(pairs) {
-      const host = plHost('market'); if (!host) return;
-      const graded = sigGraded(pairs);
-      const days = {}; graded.forEach(x => { const b = plBtc(x.pr.signal); if (b) (days[b] = days[b] || new Set()).add(x.pr.signal.date); });
-      const btc = plGroups(graded, plBtc, ['Bullish', 'Bearish', 'Sideways']);
-      const mv = g => { if (isNseSig(g)) return null; const r = mvOfSig(g); return r ? MV_LABEL[r] : null; };
-      const mvs = plGroups(graded, mv, ['With BTC', 'BTC flat', 'Against BTC']);
-      host.innerHTML = plSec('By BTC day', '', plTbl([['Day'], ['Days', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], btc.map(g => [esc(g.k), days[g.k] ? days[g.k].size : 0, g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { empty: 'No BTC days on this device yet.' }))
-        + plSec('By BTC move, last 24h', 'At each alert, with or against the trade', plTbl([['Move'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]], mvs.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), plRv(g.st.tot)]), { empty: 'No BTC moves on this device yet.' }));
     }
 
 

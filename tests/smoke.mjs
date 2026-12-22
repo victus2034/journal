@@ -8101,7 +8101,7 @@ async function proLapRun() {
     for (const k of ['alerts', 'report', 'demo', 'est', 'best', 'fall', 'edge', 'vsme', 'market']) {
       await page.evaluate(k => setSigSec(k), k);
       await page.waitForTimeout(250);
-      const r = await page.evaluate(k => { const h = document.getElementById('pl_' + k), sec = document.querySelector('[data-sigsec="' + k + '"]'); return { pl: h ? h.innerText.length : -1, vis: sec && sec.offsetParent !== null, txt: sec ? sec.innerText.length : 0 }; }, k);
+      const r = await page.evaluate(k => { const h = document.getElementById('pl_' + k), sec = document.querySelector('[data-sigsec="' + k + '"]'); return { pl: h ? h.innerText.length : k === 'market' ? document.querySelectorAll('#mktCalSignals .pl-sec').length * 10 : -1, vis: sec && sec.offsetParent !== null, txt: sec ? sec.innerText.length : 0 }; }, k);
       check(r.vis && r.txt > 50, k + ' section shows (' + JSON.stringify(r) + ')');
       if (['alerts', 'report', 'fall', 'edge', 'vsme', 'market'].includes(k)) check(r.pl > 20, k + ' has its pro view');
     }
@@ -11516,12 +11516,12 @@ async function marketDayRun(seed) {
       cells: [...document.querySelectorAll('#mktCalSignals [data-mkt]')].map(c => c.getAttribute('data-mkt')),
       d18: (document.querySelectorAll('#mktCalSignals [data-mkt]')[17] || {}).innerText, t18: (document.querySelectorAll('#mktCalSignals [data-mkt]')[17] || { title: '' }).title,
       sum: document.getElementById('mktCalSignalsSum').innerText.replace(/\s+/g, ' '),
-      rows: [...document.querySelectorAll('#mktCalSignals tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()) }));
+      rows: [...document.querySelectorAll('#mktCalSignalsDay tbody tr')].map(tr => [tr.dataset.mkrow, tr.children[1].innerText.trim(), tr.children[2].innerText.trim()].join(' ')) }));
     const want = keys.filter(k => k.startsWith('2026-09')).map(k => ref[k]);
     check(JSON.stringify(cal.cells) === JSON.stringify(want), 'Sep cells = the rule: ' + cal.cells.join(','));
-    check(/\+5\.9%/.test(cal.d18) && /^Sideways going into the day: BTC closed 0\.\d\d ATR (above|below) its 20-day EMA on 17 Sep/.test(cal.t18), '18 Sep: sideways going in, then +5.9%: ' + cal.d18 + ' | ' + cal.t18);
-    check(/^Mostly bullish 20 bullish 0 bearish 10 sideways days out of 30 known BTC \+6\.4% this month$/.test(cal.sum), 'month line: ' + cal.sum);
-    check(/^Bullish 2 · 100% won/.test(cal.rows[0]) && /^Sideways 2 · 50% won/.test(cal.rows[2]), 'alerts filed by the market going in (05:00 on the 19th = the 18th): ' + JSON.stringify(cal.rows));
+    check(/\+5\.9%/.test(cal.d18) && /^18 Sep\. BTC \+5\.\d\d% \([\d.]+ to [\d.]+\)\. Sideways going into the day: BTC closed 0\.\d\d ATR (above|below) its 20-day EMA on 17 Sep/.test(cal.t18), '18 Sep: sideways going in, then +5.9%: ' + cal.d18 + ' | ' + cal.t18);
+    check(/^\+6\.4% ?BTC in September 2026, mostly bullish ?Bullish 20 ?Bearish 0 ?Sideways 10$/.test(cal.sum.trim()), 'month line: ' + cal.sum);
+    check(cal.rows[0] === 'bull 2 100%' && cal.rows[1] === 'bear 0 —' && cal.rows[2] === 'side 2 50%', 'alerts filed by the market going in (05:00 on the 19th = the 18th): ' + JSON.stringify(cal.rows));
     // The filter: Sideways keeps the 18th's alert and the 05:00 one.
     await page.evaluate(() => setMktFilter('mktCalSignals', 'side'));
     const kept = await page.evaluate(() => (sigView && sigView.pairs || []).map(p => p.signal.id).sort().join(','));
@@ -11534,15 +11534,136 @@ async function marketDayRun(seed) {
       mktHr = { fetchedAt: Date.now(), bars }; mktHrFailedAt = 0;
       mktPickDay('mktCalSignals', '2026-09-18');
     });
-    const hr = await page.evaluate(() => { const el = document.getElementById('mktCalSignalsHourly'); return { head: el.innerText.split('\n').slice(0, 3).join(' | '), hours: [...el.querySelectorAll('tbody tr')].map(tr => tr.children[0].innerText.slice(0, 5)) }; });
-    check(hr.hours.length === 24 && hr.hours[0] === '05:30' && hr.hours[23] === '04:30', 'a day\'s hours run 05:30 to 04:30: ' + hr.hours.join(','));
-    check(/05:30 IST to 05:30 IST next day/.test(hr.head) && /Market going in: Sideways/.test(hr.head + (await page.evaluate(() => document.getElementById('mktCalSignalsHourly').innerText))) , 'the day says its window and market: ' + hr.head);
-    const an = await page.evaluate(() => { const t = document.getElementById('mktCalSignalsHourly').innerText; const m = /Alerts: (\d+)/.exec(t); return m ? +m[1] : -1; });
-    check(an === 2, 'the 18th\'s alerts: 10:00 that day and 05:00 the next morning: ' + an);
+    const hr = await page.evaluate(() => { const el = document.getElementById('mktCalSignalsHourly'), kpi = {}; el.querySelectorAll('.pl-kpi>div').forEach(d => { kpi[d.querySelector('.pl-l').textContent] = d.querySelector('b').textContent; });
+      return { head: el.querySelector('h3').textContent, kpi, bars: el.querySelectorAll('.mk-c').length, how: document.querySelector('#mktCalSignals .mk-how').textContent, hours: [...document.querySelectorAll('#mktCalSignalsHours tbody tr')].map(tr => tr.children[0].textContent) }; });
+    check(hr.hours.length === 24 && hr.hours[0] === '05:30' && hr.hours[23] === '04:30' && hr.bars === 24, 'a day\'s hours run 05:30 to 04:30: ' + hr.hours.join(',') + ' bars ' + hr.bars);
+    check(hr.head === 'BTC on Fri, 18 Sep 2026' && hr.kpi['Going into the day'] === 'Sideways' && /05:30 to 05:30 IST/.test(hr.how), 'the day says its window and market: ' + JSON.stringify([hr.head, hr.kpi]));
+    check(hr.kpi.Alerts === '2', 'the 18th\'s alerts: 10:00 that day and 05:00 the next morning: ' + hr.kpi.Alerts);
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
   if (errs.length) failures.push('BTC market day:\n     ' + errs.join('\n     '));
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'BTC market day: going into the day from closed candles (no hindsight), = rule on 210 real days, calendar, filter, 05:30 day');
+}
+
+// Market section, redesigned (v.358, lakky 2026-12-22: "it looks ugly and unprofessional make sure it looks clean and
+// easy to understand"). A made-up BTC (daily, hourly and 15m from one price path) with alerts and trades on it: tapping a
+// row makes the tab's header read what the row read, whatever else is picked; a day's box, its hours and the average
+// chart are worked out again here from the path; nothing is cut off or slides sideways on laptop, iPad and phone.
+async function marketLookRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const NOW = Date.parse('2026-10-06T09:10:00Z'), FROM = Date.parse('2026-05-01T00:00:00Z'), ISTMS = 19800000;
+  let rnd = 7; const rand = () => (rnd = rnd * 16807 % 2147483647) / 2147483647;
+  // One BTC path, a price every 15 minutes: runs of 3 to 12 days up, down or flat, livelier at 19:30 IST.
+  const P = [60000]; { let left = 0, dir = 0; for (let t = FROM; t < NOW; t += 9e5) { if (left-- <= 0) { left = 96 * (3 + Math.floor(rand() * 9)); dir = [1, -1, 0][Math.floor(rand() * 3)]; } const hot = Math.floor((t + ISTMS - 18e5) % 864e5 / 36e5) === 19 ? 4 : 1; P.push(+(P[P.length - 1] * (1 + dir * 0.00025 + (rand() - 0.5) * 0.004 * hot)).toFixed(2)); } }
+  const bar = (t, n) => { const i = (t - FROM) / 9e5, x = P.slice(i, i + n + 1); return { o: x[0], h: Math.max(...x), l: Math.min(...x), c: x[x.length - 1] }; };
+  const day = ms => new Date(ms).toISOString().slice(0, 10), byDate = {}, h4 = {}, bars = {};
+  // Closed days only, as CoinDCX's daily file has them: today comes from the 15m prices.
+  for (let t = FROM; t + 864e5 <= NOW; t += 864e5) { const b = bar(t, 96); byDate[day(t)] = Object.assign(b, { pct: +((b.c - b.o) / b.o * 100).toFixed(2) }); }
+  for (let t = FROM; t + 144e5 <= NOW; t += 144e5) { const b = bar(t, 16); h4[t / 1000] = [b.o, b.h, b.l, b.c]; }
+  for (let t = NOW - NOW % 36e5 - 60 * 864e5; t + 36e5 <= NOW; t += 36e5) { const b = bar(t, 4); bars[t / 1000] = [b.o, b.h, b.l, b.c]; }
+  const ist = ms => new Date(ms + ISTMS).toISOString(), coins = ['ETHUSD', 'SOLUSD', 'XRPUSD', 'BNBUSD', 'DOGEUSD'], signals = [], trades = [];
+  for (let i = 0; i < 420; i++) {
+    const at = NOW - 864e5 - Math.floor(rand() * 110 * 288) * 3e5, d = ist(at), side = rand() < 0.5 ? 'short' : 'long', win = rand() < 0.45, nse = i % 30 === 0, r = win ? 1.5 : -1, sl = 1 + Math.floor(rand() * 5);
+    signals.push({ id: 'm' + i, key: 'm' + i, kind: 'trendline', date: d.slice(0, 10), time: d.slice(11, 16), symbol: nse ? 'RELIANCE.NS' : coins[i % 5], side, score: '', market: nse ? 'NSE' : 'CRYPTO', timeframe: '1D', channel: nse ? 'NSE 1D' : 'CRYPTO 1D',
+      filled: true, outcome: win ? '+1.5R' : 'SL', resultR: r, hasReportR: true, price: 100, entry: 100, stop: side === 'short' ? 100 + sl : 100 - sl, fillTs: at / 1000 + 600, endTs: at / 1000 + 600 + Math.floor(rand() * 4 * 86400) });
+  }
+  for (let i = 0; i < 36; i++) {
+    const d = ist(NOW - 864e5 - Math.floor(rand() * 90 * 288) * 3e5), short = rand() < 0.5, pnl = +((rand() - 0.55) * 40).toFixed(2), exit = +(100 + (short ? -1 : 1) * pnl / 2).toFixed(4);
+    trades.push({ id: 'mt' + i, accountId: 'acc_cry', date: d.slice(0, 10), exitDate: d.slice(0, 10), time: d.slice(11, 16), exitTime: d.slice(11, 16), symbol: coins[i % 5], direction: short ? 'short' : 'long', entry: 100, exit, stop: short ? 110 : 90, qty: 2, fees: 0, leverage: 5, rules: [], notes: '', updatedAt: d });
+  }
+  const seeded = JSON.parse(JSON.stringify(seed));
+  Object.assign(seeded, { trades, mktCandles: { symbol: 'BTCUSD', byDate, h4, fetchedAt: NOW } });
+  seeded.ui = Object.assign({}, seeded.ui, { sigKind: 'trendline', sigSec: 'market', sigPeriod: { mode: 'all', from: '', to: '' }, mktMonth: '', mktDay: '' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(([s, mv, hr]) => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.btcMove15m', mv); localStorage.setItem('tapeAndTarget.mktHourly', hr); sessionStorage.setItem('seeded', '1'); } },
+    [JSON.stringify(seeded), JSON.stringify({ t0: FROM / 1000, c: P.slice(1), fetchedAt: NOW }), JSON.stringify({ fetchedAt: NOW, bars })]);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.clock.install({ time: new Date(NOW) }); await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 8000 });
+    // 1. Tap every row of both tables: the tab's header then reads the row, with and without filters that hang on each other.
+    const rows = await page.evaluate(signals => {
+      state.signals = signals; save(); switchTab('signals'); setSigSec('market'); renderAll();
+      const tx = e => (e ? e.textContent : '').trim(), num = x => +String(x).replace(/−/g, '-').replace(/[^\d.-]/g, ''), out = [], bad = [], keep = JSON.stringify(state.ui);
+      const head = () => { const o = {}; document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { const l = tx(d.querySelector('.pl-l')); if (!(l in o)) o[l] = num(tx(d.querySelector('b'))); }); return [o['Trades'], o['Win rate'], o['Avg trade'], o['Net result']]; };
+      const cases = { plain: {}, 'With BTC picked': { mvFilter: 'with' }, 'Max 2 a day': { sigCap: 2, sigCapWin: '1d' }, 'one per coin, with trend': { sigOne: true, mktFilter: 'wtr' } };
+      Object.keys(cases).forEach(name => {
+        for (const id of ['mktCalSignalsDay', 'mktCalSignalsMv']) {
+          state.ui = Object.assign(JSON.parse(keep), cases[name]); renderSignalsTable();
+          const list = [...document.querySelectorAll('#' + id + ' tbody tr')].map(tr => ({ k: tr.dataset.mkrow || tr.dataset.mvrow, v: [...tr.children].slice(1, 5).map(c => num(tx(c))), on: tr.querySelector('.mk-k').getAttribute('aria-pressed') === 'true' }));
+          list.filter(x => x.k !== 'none').forEach(x => {
+            state.ui = Object.assign(JSON.parse(keep), cases[name], { [id.endsWith('Mv') ? 'mvFilter' : 'mktFilter']: '' }); renderSignalsTable();
+            document.querySelector('#' + id + ' [data-m' + (id.endsWith('Mv') ? 'v' : 'k') + 'row="' + x.k + '"] .mk-k').click();
+            const h = head(), tr = document.querySelector('#' + id + ' tr.pl-diffr'), near = (a, b, e) => Math.abs(a - b) <= e;
+            out.push(x.v[0]);
+            if (!tr || (tr.dataset.mkrow || tr.dataset.mvrow) !== x.k || tr.querySelector('.mk-k').getAttribute('aria-pressed') !== 'true') bad.push(name + ' ' + x.k + ': not marked');
+            if (x.v[0] ? h[0] !== x.v[0] || !near(h[1], x.v[1], 0.51) || !near(h[2], x.v[2], 0.011) || !near(h[3], x.v[3], 0.011) : (sigView.pairs || []).length) bad.push(name + ' ' + x.k + ': row ' + x.v + ' header ' + h);
+          });
+        }
+      });
+      state.ui = JSON.parse(keep); save(); renderAll();
+      return { n: out.length, min: Math.min(...out), bad, how: document.querySelector('#mktCalSignals .mk-how').textContent };
+    }, signals);
+    check(rows.n === 32 && rows.min > 0 && !rows.bad.length, 'tapping a row makes the header read the row: ' + JSON.stringify([rows.n, rows.min, rows.bad.slice(0, 4)]));
+    check(/14 Indian alerts are left out/.test(rows.how), 'Indian alerts left out, and said: ' + rows.how.slice(-120));
+    // 2. The month's boxes: what BTC did each day, today from its 15m prices, no box to tap after today.
+    const boxes = await page.evaluate(() => ({ b: [...document.querySelectorAll('#mktCalSignals [data-day]')].map(b => [b.dataset.day, b.querySelector('b').textContent, b.className.includes(' up') ? 1 : b.className.includes(' dn') ? -1 : 0]), fut: document.querySelectorAll('#mktCalSignals .pl-cb.fut').length, sum: document.querySelector('#mktCalSignalsSum b').textContent, cards: document.querySelectorAll('#mktCalSignals .mk-now>div').length }));
+    const fmt = (v, dp) => { const x = +v.toFixed(dp); return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(v).toFixed(dp) + '%'; }, t0 = Date.parse('2026-10-01T00:00:00Z'), last = P[P.length - 1];
+    const want = Array.from({ length: 6 }, (_, i) => { const a = P[(t0 + i * 864e5 - FROM) / 9e5], z = i < 5 ? P[(t0 + (i + 1) * 864e5 - FROM) / 9e5] : last, v = (z - a) / a * 100; return [day(t0 + i * 864e5), fmt(v, Math.abs(v) >= 9.95 ? 0 : 1), Math.abs(v) < 0.05 ? 0 : Math.sign(v)]; });
+    check(JSON.stringify(boxes.b) === JSON.stringify(want) && boxes.fut === 25 && boxes.cards === 4 && boxes.sum === fmt((last - P[(t0 - FROM) / 9e5]) / P[(t0 - FROM) / 9e5] * 100, 1), 'October boxes = the price path: ' + JSON.stringify([boxes, want]));
+    // 3. The hour chart: 24 bars, the average high to low of each hour over 30 days, its 3 biggest in bold.
+    const avg = Array.from({ length: 24 }, () => []); Object.keys(bars).forEach(t => { if (+t < NOW / 1000 - 30 * 86400) return; const [o, h, l] = bars[t]; avg[new Date(+t * 1000 + ISTMS).getUTCHours()].push((h - l) / o * 100); });
+    const mean = avg.map(a => a.reduce((x, y) => x + y, 0) / a.length), top = mean.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
+    const hrs = await page.evaluate(() => ({ hi: [...document.querySelectorAll('#mktCalSignals .mk-c')].map((c, i) => c.classList.contains('hi') ? i : -1).filter(i => i !== -1), t: [...document.querySelectorAll('#mktCalSignalsHours tbody tr')].map(tr => tr.children[1].textContent) }));
+    check(top[0] === 19 && JSON.stringify(hrs.hi) === JSON.stringify(top.slice().sort((a, b) => a - b)) && JSON.stringify(hrs.t) === JSON.stringify(mean.map(v => v.toFixed(2) + '%')), 'hours = the average worked out here: ' + JSON.stringify([hrs.hi, top, hrs.t.slice(0, 3)]));
+    // 4. A tapped day: its own hours, alerts and trades; tapped again, back to the average.
+    const D = '2026-10-02', inDay = (d, t) => { const at = Date.parse(d + 'T' + t + ':00+05:30'); return day(at) === D; };
+    const nA = signals.filter(g => inDay(g.date, g.time)).length, nT = trades.filter(t => inDay(t.date, t.time)).length;
+    await page.click('#mktCalSignals [data-day="' + D + '"]');
+    const dayV = () => page.evaluate(() => { const k = {}; document.querySelectorAll('#mktCalSignalsHourly .mk-day>div').forEach(d => { k[d.querySelector('.pl-l').textContent] = d.querySelector('b').textContent; }); return { h: document.querySelector('#mktCalSignalsHourly h3').textContent, k, bars: document.querySelectorAll('#mktCalSignals .mk-c.up,#mktCalSignals .mk-c.dn').length, sel: document.querySelectorAll('#mktCalSignals .mk-d.sel').length }; });
+    const d1 = await dayV();
+    check(d1.h === 'BTC on Fri, 2 Oct 2026' && d1.sel === 1 && d1.bars === 24 && nA > 0 && d1.k.Alerts === String(nA) && d1.k['My trades'] === String(nT) && d1.k['BTC that day'] === want[1][1], 'a tapped day: ' + JSON.stringify([d1, nA, nT]));
+    // Reading an hour: the pointer over a bar puts its numbers in the line above the chart.
+    await page.hover('#mktCalSignals .mk-c:nth-child(5)');
+    check(/^09:30 – 10:30 swing \d/.test(await page.evaluate(() => document.querySelector('#mktCalSignals .mk-read').textContent)), 'an hour is read out');
+    await page.click('#mktCalSignals [data-day="' + D + '"]');
+    const d2 = await dayV();
+    check(d2.h === 'BTC hour by hour' && d2.sel === 0 && !d2.bars, 'tapped again: the average: ' + JSON.stringify(d2));
+    // 5. Analysis: the same section with your trades first, equal to its own header.
+    const an = await page.evaluate(() => {
+      state.ui.mktFilter = 'wtr'; save(); switchTab('analysis'); setAnSec('market'); renderAll();
+      const tr = document.querySelector('#mktCalAnalysisDay [data-mkrow="wtr"]'), net = document.getElementById('anStrip').textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+      const out = { n: +tr.children[1].textContent, net: tr.children[4].textContent, head: net, cols: [...document.querySelectorAll('#mktCalAnalysisDay th')].map(t => t.textContent).join('|') };
+      state.ui.mktFilter = ''; save(); return out;
+    });
+    check(an.n > 3 && /^BTC trend\|Trades\|Win\|Avg P&L\|Net P&L/.test(an.cols) && /^Net P&L/.test(an.head) && an.head.includes(an.net), 'Analysis: your trades by BTC trend = its header: ' + JSON.stringify(an));
+    // 6. Every width: nothing cut off, nothing slides sideways, numbers stay in their boxes; phones have room to tap.
+    for (const [w, theme] of [[1440, 'light'], [1194, 'dark'], [834, 'light'], [390, 'dark'], [375, 'light']]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      const bad = await page.evaluate(async ([w, theme]) => {
+        document.documentElement.classList.toggle('light', theme === 'light');
+        const bad = [], nm = e => String(e.id || e.className || e.tagName).slice(0, 30) + ' "' + e.textContent.trim().slice(0, 20) + '"';
+        for (const m of ['2026-09', '']) for (const d of ['', '2026-10-02']) {
+          state.ui.mktMonth = m; state.ui.mktDay = d; switchTab('signals'); setSigSec('market'); renderSignalsTable();
+          const host = document.getElementById('mktCalSignals'); host.querySelectorAll('details').forEach(x => { x.open = true; });
+          await new Promise(r => requestAnimationFrame(r));
+          if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('page slides');
+          host.querySelectorAll('.pl-box,.pl-kpi,.pl-calg,.pl-sh,.mk-sum,.pl-kpi b,.pl-kpi .pl-s,.pl-cb b,.mk-tr>span,.mk-mon,td,th').forEach(e => { if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) bad.push(e.scrollWidth + '>' + e.clientWidth + ' ' + nm(e)); });
+          host.querySelectorAll('.pl-cb').forEach(c => { const a = c.getBoundingClientRect(); c.querySelectorAll('b,span').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && (b.right > a.right + 0.5 || b.bottom > a.bottom + 0.5)) bad.push('out of its day ' + nm(e)); }); });
+          if (w < 640) host.querySelectorAll('button').forEach(b => { const r = (b.closest('tr') || b).getBoundingClientRect(); if (r.height && r.height < 31.5) bad.push('small tap ' + Math.round(r.height) + ' ' + nm(b)); });
+        }
+        return [...new Set(bad)].slice(0, 5);
+      }, [w, theme]);
+      check(!bad.length, w + 'px ' + theme + ' fits: ' + JSON.stringify(bad));
+    }
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  if (errs.length) failures.push('Market section:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Market section: a tapped row = the header, day boxes and hours = the price path, fits laptop, iPad and phone' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
 }
 
 // lakky, 2026-11-25: "in btc days its not showing data". His view was 7 Days + CRYPTO 1D, which had no
@@ -11763,11 +11884,11 @@ async function btcMoveRun(seed) {
     });
     await page.waitForSelector('#mktCalSignalsMv');
     const tab = await page.evaluate(() => ({ btns: [...document.querySelectorAll('#sigMvBar [data-mv]')].map(b => b.childNodes[0].textContent + ((b.querySelector('span') || {}).textContent || '')).join('|'),
-      rows: [...document.querySelectorAll('#mktCalSignalsMv tbody tr')].map(tr => tr.getAttribute('data-mvrow') + ' ' + tr.children[1].innerText.replace(/\s+/g, ' ').trim()) }));
+      rows: [...document.querySelectorAll('#mktCalSignalsMv tbody tr')].map(tr => [tr.getAttribute('data-mvrow'), tr.children[1].innerText.trim(), tr.children[2].innerText.trim()].join(' ')) }));
     // a 18 Sep 15:00 long +1.92% (with), b 18 Sep 18:00 short +1.31% (flat), c 17 Sep 12:00 long +0.70% (flat),
     // d 19 Sep 05:00 short +5.89% (against), e 20 Sep 12:00 short -0.63% (flat).
     check(tab.btns === 'All5|With BTC1|Against BTC1|BTC flat3', 'Signals row, with what each keeps (= the table below): ' + tab.btns);
-    check(JSON.stringify(tab.rows.slice(0, 3)) === JSON.stringify(['with 1 · 100% won', 'against 1 · 0% won', 'flat 3 · 67% won']), 'Market days table by BTC move (sample trades of other months: No BTC data): ' + JSON.stringify(tab.rows));
+    check(JSON.stringify(tab.rows.slice(0, 3)) === JSON.stringify(['with 1 100%', 'flat 3 67%', 'against 1 0%']), 'Market days table by BTC move (sample trades of other months: No BTC data): ' + JSON.stringify(tab.rows));
     await page.evaluate(() => setMvFilter('mktCalSignals', 'against'));
     const f = await page.evaluate(() => ({ kept: (sigView && sigView.pairs || []).map(p => p.signal.id).sort().join(','), hint: document.getElementById('sigWhichSum').innerText, dot: document.querySelector('#view-signals .sig-row[data-k="btcmv"]').classList.contains('chg'), on: (document.querySelector('#sigMvBar [data-mv="against"]') || {}).className }));
     check(f.kept === 'd' && /Against BTC at entry/.test(f.hint) && f.dot && /rose/.test(f.on), 'Against BTC keeps the short into the run-up: ' + JSON.stringify(f));
@@ -12816,6 +12937,7 @@ await sigLightRun(data);
 await botTagRun(data);
 await botSettingsRun(data);
 await marketDayRun(data);
+await marketLookRun(data);
 await btcMoveRun(data);
 await onePerCoinRun(data);
 await btcDayCountsRun(data);
