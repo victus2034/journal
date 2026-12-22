@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.352">
+  <meta name="app-version" content="2026-12-22.355">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -948,6 +948,11 @@
     .pl-cb.today{box-shadow:inset 0 0 0 1.5px var(--acc)}.pl-cb.sel{box-shadow:inset 0 0 0 2px var(--ink)}
     .pl-cb.go{cursor:pointer}.pl-cb.go:hover{border-color:var(--ink)}
     .pl-calg.dow .pl-cb{min-height:54px}
+    /* Months / weeks / years up and down inside Calendar: one compact row of five (v.355) */
+    .pl-kpi.pl-run,body.pro-lap .pl-kpi.pl-run:not(.g2){grid-template-columns:repeat(5,minmax(0,1fr))}
+    .pl-kpi.pl-run>div,body.pro-lap .pl-kpi.pl-run>div{padding:.5rem .75rem;gap:.05rem}
+    .pl-kpi.pl-run b{font-size:16px}.pl-kpi.pl-run .pl-s{font-size:11px}
+    @media (max-width:639.98px){.pl-kpi.pl-run,body.pro-lap .pl-kpi.pl-run:not(.g2){grid-template-columns:repeat(2,minmax(0,1fr))}.pl-kpi.pl-run>div:last-child{grid-column:1/-1}.pl-kpi.pl-run>div,body.pro-lap .pl-kpi.pl-run>div{padding:.4rem .6rem}}
     @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calctl{justify-content:flex-start}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .pl-chip.on{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)}
     .pl-in{font-size:13px;padding:.35rem .7rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);width:150px}
@@ -18296,38 +18301,46 @@
        streak positive months and negative months streak"). rows: { d: 'YYYY-MM-DD', r } for every trade the view counts.
        Every calendar month from the first trade's to the last trade's is a month: up if its R adds to more than 0, down if less,
        flat if it adds to 0R (to 2 dp) or has no trades. A flat month breaks a run. The month in progress counts as it stands. */
-    function monthRunOf(rows) {
+    // unit (v.355, lakky 2026-12-22: "Months up and down turn into month, week and year"): 'month' (default), 'week' (Mon-Sun,
+    // key = its Monday) or 'year'; every period from the first trade's to the last trade's counts, empty ones as flat.
+    function monthRunOf(rows, unit) {
+      unit = unit === 'week' || unit === 'year' ? unit : 'month';
+      const keyOf = d => { const ds = String(d || '').slice(0, 10); if (unit === 'year') return /^\d{4}/.test(ds) ? ds.slice(0, 4) : ''; if (unit === 'month') return /^\d{4}-\d{2}/.test(ds) ? ds.slice(0, 7) : ''; const w = /^\d{4}-\d{2}-\d{2}$/.test(ds) && plWeekOf(ds); return w ? w.k : ''; };
+      const nextOf = k => { if (unit === 'year') return String(+k + 1); if (unit === 'week') { const d = btDate(k); d.setDate(d.getDate() + 7); return plYmd(d); } let [y, m] = k.split('-').map(Number); if (++m > 12) { m = 1; y++; } return y + '-' + String(m).padStart(2, '0'); };
       const by = new Map();
-      (rows || []).forEach(x => { const mo = String(x.d || '').slice(0, 7); if (!/^\d{4}-\d{2}$/.test(mo) || x.r == null || !isFinite(x.r)) return; const g = by.get(mo) || { n: 0, tot: 0 }; g.n++; g.tot += x.r; by.set(mo, g); });
+      (rows || []).forEach(x => { const mo = keyOf(x.d); if (!mo || x.r == null || !isFinite(x.r)) return; const g = by.get(mo) || { n: 0, tot: 0 }; g.n++; g.tot += x.r; by.set(mo, g); });
       const keys = [...by.keys()].sort();
       if (!keys.length) return null;
       const months = [], end = keys[keys.length - 1];
-      let [y, m] = keys[0].split('-').map(Number);
-      for (let guard = 0; guard < 2400; guard++) {
-        const k = y + '-' + String(m).padStart(2, '0'), g = by.get(k) || { n: 0, tot: 0 }, t = Math.round(g.tot * 100) / 100;
+      let k = keys[0];
+      for (let guard = 0; guard < 5000; guard++) {
+        const g = by.get(k) || { n: 0, tot: 0 }, t = Math.round(g.tot * 100) / 100;
         months.push({ k, n: g.n, tot: g.tot, s: t > 0 ? 1 : t < 0 ? -1 : 0 });
         if (k >= end) break;
-        if (++m > 12) { m = 1; y++; }
+        k = nextOf(k);
       }
       const run = s => { let best = null, cur = 0, from = 0; months.forEach((x, i) => { if (x.s === s) { if (!cur) from = i; cur++; if (!best || cur > best.n) best = { n: cur, from: months[from].k, to: x.k }; } else cur = 0; }); return best; };
       const last = months[months.length - 1]; let nowN = 0;
       for (let i = months.length - 1; i >= 0 && months[i].s === last.s; i--) nowN++;
       return { months, up: months.filter(x => x.s > 0).length, down: months.filter(x => x.s < 0).length, flat: months.filter(x => !x.s && x.n).length, empty: months.filter(x => !x.n).length,
-        upRun: run(1), downRun: run(-1), now: { s: last.s, n: nowN, k: last.k } };
+        upRun: run(1), downRun: run(-1), now: { s: last.s, n: nowN, k: last.k }, unit };
     }
     const monthShort = k => fmtMonth(k).slice(0, 3) + " '" + k.slice(2, 4);
-    const monthRunSpan = r => !r ? '' : r.from === r.to ? monthShort(r.from) : monthShort(r.from) + ' – ' + monthShort(r.to);
+    // A period's short name: "Mar '26", "W12 '26" (its Monday's week) or "2026".
+    const runShort = (k, unit) => unit === 'year' ? k : unit === 'week' ? 'W' + plWeekNo(k) + " '" + plWeekOf(k).y.slice(2) : monthShort(k);
+    const monthRunSpan = (r, unit) => !r ? '' : r.from === r.to ? runShort(r.from, unit) : runShort(r.from, unit) + ' – ' + runShort(r.to, unit);
     // The five numbers, the same in every place they show: { l, v, sub, t ('up' | 'dn' | ''), id }.
     function monthRunCells(mr) {
-      const N = mr.months.length, pc = v => N ? Math.round(v / N * 100) + '%' : '—', mo = n => n + ' month' + (n === 1 ? '' : 's');
+      const u = mr.unit || 'month', U = u[0].toUpperCase() + u.slice(1), sh = k => runShort(k, u);
+      const N = mr.months.length, pc = v => N ? Math.round(v / N * 100) + '%' : '—', mo = n => n + ' ' + u + (n === 1 ? '' : 's');
       const fl = [mr.flat ? mr.flat + ' at 0R' : '', mr.empty ? mr.empty + ' with no trades' : ''].filter(Boolean).join(' · ');
       const nw = mr.now;
       return [
-        { id: 'up', l: 'Up months', v: mr.up + ' of ' + N, sub: pc(mr.up) + ' made money', t: mr.up ? 'up' : '' },
-        { id: 'down', l: 'Down months', v: mr.down + ' of ' + N, sub: pc(mr.down) + ' lost' + (fl ? ' · ' + fl : ''), t: mr.down ? 'dn' : '' },
-        { id: 'uprun', l: 'Longest up run', v: mr.upRun ? mo(mr.upRun.n) : '—', sub: mr.upRun ? monthRunSpan(mr.upRun) : 'no up month', t: mr.upRun ? 'up' : '' },
-        { id: 'downrun', l: 'Longest down run', v: mr.downRun ? mo(mr.downRun.n) : '—', sub: mr.downRun ? monthRunSpan(mr.downRun) : 'no down month', t: mr.downRun ? 'dn' : '' },
-        { id: 'now', l: 'Run now', v: nw.s ? mo(nw.n) + (nw.s > 0 ? ' up' : ' down') : 'flat', sub: nw.s ? 'to ' + monthShort(nw.k) : monthShort(nw.k) + ' at 0R', t: nw.s > 0 ? 'up' : nw.s < 0 ? 'dn' : '' }
+        { id: 'up', l: 'Up ' + u + 's', v: mr.up + ' of ' + N, sub: pc(mr.up) + ' made money', t: mr.up ? 'up' : '' },
+        { id: 'down', l: 'Down ' + u + 's', v: mr.down + ' of ' + N, sub: pc(mr.down) + ' lost' + (fl ? ' · ' + fl : ''), t: mr.down ? 'dn' : '' },
+        { id: 'uprun', l: 'Longest up run', v: mr.upRun ? mo(mr.upRun.n) : '—', sub: mr.upRun ? monthRunSpan(mr.upRun, u) : 'no up ' + u, t: mr.upRun ? 'up' : '' },
+        { id: 'downrun', l: 'Longest down run', v: mr.downRun ? mo(mr.downRun.n) : '—', sub: mr.downRun ? monthRunSpan(mr.downRun, u) : 'no down ' + u, t: mr.downRun ? 'dn' : '' },
+        { id: 'now', l: 'Run now', v: nw.s ? mo(nw.n) + (nw.s > 0 ? ' up' : ' down') : 'flat', sub: nw.s ? 'to ' + sh(nw.k) : sh(nw.k) + ' at 0R', t: nw.s > 0 ? 'up' : nw.s < 0 ? 'dn' : '' }
       ];
     }
     // Every month as one small tag: "Mar '25 +4.2R", green up, red down, grey flat. Tap / hover tells the trades.
@@ -25672,6 +25685,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.355', pr: 261, title: 'Months up and down moved into Calendar', pts: ['Backtest report: Months up and down is now one compact row at the top of Calendar, not its own section, so the report is shorter', 'It follows the Calendar view: Month shows months up and down, Week shows weeks, Year shows years (over everything in view)'] },
       { v: '2026-12-22.352', pr: 258, title: 'Phone: section tabs stay in their bar', pts: ['The section tabs (Overview, Best settings, Losing phase...) no longer slide up out of sight on an iPhone: the bar moves sideways only', 'Same fix on the Zone / Fib / Trendline and Saved bars, and the tab bars on Home, Analysis, Calc and Settings', 'Opening a section brings its tab into view in the bar'] },
       { v: '2026-12-22.351', pr: 256, title: 'Best settings waits until the search is done', pts: ['The best mix no longer shows while the search is still running (walk-forward, bull / bear / sideways days): it shows once every step is done', 'Search again hides the older result until the new one is ready; Stop still shows the best found so far'] },
       { v: '2026-12-22.350', pr: 257, title: 'Phone: Signals tables fit the screen', pts: ['The page no longer slides sideways on a phone (Best settings did, with its rows cut off on the left and blank space on the right)', 'Best settings tables fit the screen; Top mixes, the Alert log, By period and Leave out the best trades are cards, each number under its name', 'Wider tables scroll in their own box and keep the first column in view; long notes sit under their title'] },
@@ -26486,7 +26500,7 @@
         shown.map(r => [esc(dim.show ? dim.show(r.key) : r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst), r.taken || '—']), { id: 'plBdT' })
         + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
       const bd = plSec('Break down by', '<div class="pl-seg sm">' + btDims().map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
-      const mw = plMonthDow(graded), tt = plTypeTrend(graded), mrun = plMonthRun(graded);
+      const mw = plMonthDow(graded), tt = plTypeTrend(graded);
       // Kept from the older report: how sure, and Top coins vs all.
       let sure = '';
       try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
@@ -26497,7 +26511,7 @@
       host.innerHTML = plSec('Backtest report', head, kpi) + plJump(G)
         + plGrp('rpgNum', 'Numbers', 'totals, spread and how sure') + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
         + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '')
-        + plGrp('rpgCharts', 'Charts and graphs', 'equity, spread, months, big wins') + charts + mrun + plBigWins(sigBigG(pairs))
+        + plGrp('rpgCharts', 'Charts and graphs', 'equity, spread, big wins') + charts + plBigWins(sigBigG(pairs))
         + plGrp('rpgWhere', 'Where it wins and loses', 'groups, what to cut, how trades ended') + bd + cutT
         + plFoldLazy('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2)
         + plGrp('rpgCal', 'Calendar and coins', 'month, week and year boxes, BTC trend, top coins') + mw + tt
@@ -26558,13 +26572,15 @@
       return '<div id="plBigWins">' + plSec('Big wins: how much a few trades carry', (on ? 'Big wins filter on: the numbers above leave out wins over ' + on + 'R · ' : '') + 'all ' + b.n + ' graded trades',
         plBigCallout(b) + plBigKpi(b)) + '<div class="pl-g pl-g21">' + plSec('Leave out the best trades', 'what the rest makes', tbl) + plSec('Net R left', 'dropping the best 1, 2, 3 … trades', bars) + '</div></div>';
     }
-    // ---- Months up and down (v.309): the laptop look of monthRunOf, right under the report's numbers.
-    function plMonthRun(graded) {
-      const mr = monthRunOf(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })));
+    // ---- Months / weeks / years up and down (v.309; inside Calendar since v.355, lakky 2026-12-22: "merge Months up and down into
+    // Calendar ... turn into month, week and year"): the laptop look of monthRunOf over the whole view, by the Calendar's view.
+    function plMonthRun(graded, unit) {
+      const mr = monthRunOf(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })), unit);
       if (!mr) return '';
+      const u = mr.unit, N = mr.months.length;
       const cells = monthRunCells(mr).map(c => ({ l: c.l, v: c.v, sub: esc(c.sub), t: c.t === 'up' ? 'pl-pos' : c.t === 'dn' ? 'pl-neg' : '', id: 'plMr_' + c.id }));
-      return '<div id="plMonthRun">' + plSec('Months up and down', esc(mr.months.length + ' month' + (mr.months.length === 1 ? '' : 's') + ' · ' + monthShort(mr.months[0].k) + ' to ' + monthShort(mr.months[mr.months.length - 1].k)), plKpi(cells)
-        + monthRunChips(mr, 'plMrG') + '<div class="pl-pager"><span>' + esc(MONTH_RUN_NOTE) + '</span><span></span></div>') + '</div>';
+      return '<div id="plMonthRun" data-unit="' + u + '"><div class="pl-cdl">' + u[0].toUpperCase() + u.slice(1) + 's up and down · whole view · ' + N + ' ' + u + (N === 1 ? '' : 's') + ' · '
+        + esc(N === 1 ? runShort(mr.months[0].k, u) : runShort(mr.months[0].k, u) + ' to ' + runShort(mr.months[N - 1].k, u)) + '</div>' + plKpi(cells, 'pl-run') + '</div>';
     }
     // ---- Calendar boxes: Month / Week / Year (lakky, 2026-12-11 "each month each day report"; 2026-12-21: "change the way
     // you show Month × weekday into the box design ... as it shows December i want it for each month, week, and year with
@@ -26665,8 +26681,8 @@
       const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
       const note = ranked.length >= 2 ? 'Whole view: best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
       const tb = plMwBox(tot, m), sumLine = '<div class="pl-calsum"><span>' + esc(title) + '</span><b class="' + (tb.t === 'up' ? 'pl-pos' : tb.t === 'dn' ? 'pl-neg' : '') + '">' + tb.v + (m === 'net' || m === 'avg' ? 'R' : '') + '</b><span>' + (tot ? tot.n + ' trade' + (tot.n === 1 ? '' : 's') + ' · ' + pct(tot.win) + ' win' + (m === 'net' ? '' : ' · ' + plNum(tot.tot) + 'R') : 'no trades') + '</span></div>';
-      return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal" data-view="' + v + '" data-m="' + m + '">' + sumLine + body + '</div>'
-        + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · tap a week or month to open it</span></div>');
+      return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal" data-view="' + v + '" data-m="' + m + '">' + sumLine + plMonthRun(graded, v) + body + '</div>'
+        + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · tap a week or month to open it · up / down: a ' + v + ' at 0R or with no trades is flat and breaks a run</span></div>');
     }
     // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
     // BTC's trend at the alert (mktBiasOn: 4h by default, the day with Day picked; closed candles, no hindsight). Crypto only.
