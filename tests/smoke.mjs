@@ -7797,6 +7797,72 @@ COINDCX_LIVE_TREND_TRAIL_GAP_R = 0.5
 COINDCX_LIVE_TREND_SHIFT_AT_R = 1.0
 COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 `;
+// Phone, the look people see (iphoneRun runs with the old look, so it missed this). lakky's iPhone screenshot, 2026-12-22:
+// Best settings slid sideways, rows cut off on the left, blank space on the right.
+async function phoneFitRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = {
+    'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n',
+    'fibtl_rebuild_results.json': JSON.stringify(fx.results),
+    'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
+  };
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end');
+      const rows = (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    await page.evaluate(async () => {
+      Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'best', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { v: 2, mode: 'quick', rank: 'steady', off: ['cap', 'one'] } });
+      switchTab('signals'); renderSignalsTable(); await bsRun();
+    });
+    await page.waitForFunction(() => document.getElementById('plBestTop'), null, { timeout: 60000 });
+    // What runs past the screen with no scroll box of its own: it slides the page, or is cut off by <main>.
+    const over = () => page.evaluate(() => {
+      const vw = 393, boxed = e => { for (let p = e.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) if (['auto', 'scroll', 'hidden'].includes(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= vw + 1) return true; return false; };
+      const out = [...document.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > vw + 1 && !boxed(e); }).slice(0, 4).map(e => e.tagName + '#' + ((e.closest('[id]') || {}).id) + ' to ' + Math.round(e.getBoundingClientRect().right));
+      if (document.documentElement.scrollWidth > vw) out.push('page is ' + document.documentElement.scrollWidth + 'px wide');
+      return out;
+    });
+    for (const k of ['best', 'overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'vsme', 'market']) {
+      await page.evaluate(k => { setSigSec(k); document.querySelectorAll('#view-signals [data-sigsec] details').forEach(d => { d.open = true; }); }, k);
+      await page.waitForTimeout(300);
+      const o = await over(); check(!o.length, k + ' runs off the phone screen: ' + o.join('; '));
+      // These fit with no scrolling at all.
+      const wide = await page.evaluate(() => ['plBestNums', 'plBestFair', 'plBestCh', 'plBestTop', 'plLogT', 'plOvPeriod', 'plBigT'].map(id => document.getElementById(id)).filter(t => t && t.offsetParent && t.scrollWidth > t.parentElement.clientWidth + 1).map(t => t.id + ' ' + t.scrollWidth + '/' + t.parentElement.clientWidth));
+      check(!wide.length, k + ' tables wider than the phone: ' + wide.join(', '));
+      if (k === 'alerts') {
+        const c = await page.evaluate(() => { const r = document.querySelector('#plLogT tbody tr'), td = l => r.querySelector('td[data-l="' + l + '"]').getBoundingClientRect(); return { grid: getComputedStyle(r).display, first: td('Symbol').top < td('Entry').top, label: getComputedStyle(r.querySelector('td[data-l="Entry"]'), '::before').content }; });
+        check(c.grid === 'grid' && c.first && c.label === '"Entry"', 'alert log card: ' + JSON.stringify(c));
+      }
+    }
+    // The closed trade inspector leaves no shadow at the right edge; open, it has one.
+    const dr = await page.evaluate(() => { const d = document.getElementById('tradeInspectorDrawer'), v = () => getComputedStyle(d).boxShadow === 'none', a = v(); d.classList.remove('translate-x-full'); const b = v(); d.classList.add('translate-x-full'); return [a, b]; });
+    check(dr[0] && !dr[1], 'trade inspector shadow off when closed / open: ' + dr);
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | ')); }
+  await ctx.close();
+  const label = 'Phone fit: no Signals section runs off a 393px screen, Best settings tables fit, wide lists are cards';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('phone fit: ' + e); });
+}
+
 // Laptop pro layout (v.264, lakky 2026-12-11: "make it same as the image"): at 1440px each Signals section is
 // drawn as the B Pro mocks, from the same numbers as the older views; under 1280px the older layout stays.
 // Filter rows, one look (v.331, lakky: "redesign the filters ... not properly match or align"): in both Signals panels
@@ -12694,6 +12760,7 @@ await gradeRun();
 await bestSettingsRun();
 await autoTradeRun();
 await proLapRun();
+await phoneFitRun();
 await filterLookRun();
 await sigLightRun(data);
 await botTagRun(data);
