@@ -7960,6 +7960,37 @@ async function filterLookRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push('filter look: ' + e); });
 }
 
+// v.353 (lakky 2026-12-22): dark mode is black and white, green / red only for profit and loss; light mode keeps its paper look.
+async function darkBwRun() {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(s => { window.__oldLook = false; localStorage.setItem('tapeAndTarget.v2', s); }, JSON.stringify(fixture()));
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined' && document.querySelector('.pl-kpi b.big'), null, { timeout: 20000 });
+    const read = () => page.evaluate(() => {
+      const cs = el => getComputedStyle(el), root = cs(document.documentElement), v = k => root.getPropertyValue(k).trim();
+      const big = document.querySelector('.pl-kpi b.big'), rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const lum = c => { const f = rgb(c).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+      const card = cs(big.parentElement).backgroundColor, a = lum(cs(big).color), b = lum(card);
+      return { body: cs(document.body).backgroundColor, card, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), ink: proInk(), tip: chartTip().backgroundColor,
+        grey: ['--bg', '--surface', '--inset', '--hover', '--line', '--line2', '--txt', '--mut', '--dim', '--acc', '--ink', '--paper'].filter(k => !/^#(..)\1\1$|^#(.)\2\2$/.test(v(k))), pos: v('--pos'), neg: v('--neg') };
+    });
+    const dark = await read();
+    check(dark.body === 'rgb(0, 0, 0)' && dark.card === 'rgb(255, 255, 255)' && dark.ratio >= 4.5, 'black page, main number readable on a white card: ' + JSON.stringify(dark));
+    check(dark.grey.length === 0 && dark.pos === '#35d07f' && dark.neg === '#ff6262' && dark.ink === 'rgb(255, 255, 255)', 'only green / red have colour: ' + JSON.stringify(dark));
+    await page.evaluate(() => toggleTheme());
+    const light = await read();
+    check(light.body === 'rgb(247, 245, 240)' && light.card === 'rgba(0, 0, 0, 0)' && light.pos === '#17704a' && light.ink === 'rgb(26, 25, 21)' && light.tip === '#0D1422', 'light mode unchanged: ' + JSON.stringify(light));
+  } catch (e) { errs.push(String(e.message).split('\n')[0]); }
+  await ctx.close();
+  if (errs.length) failures.push('dark black and white: ' + errs.join(' ; '));
+  console.log(`${errs.length ? 'FAIL' : 'ok  '} dark mode black and white, light mode unchanged` + (errs.length ? ' ' + errs.join(' ; ') : ''));
+}
+
 async function proLapRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -12872,6 +12903,7 @@ await lpExitRun();
 await gradeRun();
 await bestSettingsRun();
 await autoTradeRun();
+await darkBwRun();
 await proLapRun();
 await phoneFitRun();
 await filterLookRun();
