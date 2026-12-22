@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.354">
+  <meta name="app-version" content="2026-12-22.357">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3424,10 +3424,30 @@
     // Date span of a set of alerts, and how to write it (v.293, lakky: "show what time period it gives result" for All too).
     function sigSpanOf(pairs) { let a = "", b = ""; (pairs || []).forEach(pr => { const d = pr && pr.signal && pr.signal.date; if (!d) return; if (!a || d < a) a = d; if (!b || d > b) b = d; }); return { from: a, to: b }; }
     function fmtDayY(s) { return fmtDay(s) + " " + s.slice(0, 4); }
+    // The year only when it is not this one: the history goes back to 2023, and "12 Apr" alone read as this April (v.356).
+    function fmtDayYr(s) { return s.slice(0, 4) === todayDay().slice(0, 4) ? fmtDay(s) : fmtDayY(s); }
     function fmtSpan(a, b) { if (!a && !b) return ""; if (!a || !b || a === b) return fmtDayY(a || b); return (a.slice(0, 4) === b.slice(0, 4) ? fmtDay(a) : fmtDayY(a)) + " → " + fmtDayY(b); }
+    // "24 Sep – 7 Oct", with the year unless both days are this year's.
+    function fmtDays(a, b) { const y = todayDay().slice(0, 4); return a === b ? fmtDayYr(a) : a.slice(0, 4) === y && b.slice(0, 4) === y ? fmtDay(a) + " – " + fmtDay(b) : fmtSpan(a, b).replace("→", "–"); }
     function spanDays(a, b) { return a && b ? Math.round((parseDay(b) - parseDay(a)) / 864e5) + 1 : 0; }
-    // The period's own bounds where it has them, the alerts' first / last day where it does not (All, open custom ends).
-    function sigSpanText(range, span) { const a = (range && range.from) || (span && span.from) || "", b = (range && range.to) || (span && span.to) || ""; return fmtSpan(a, b); }
+    // The days a view covers (v.357, lakky 2026-12-22: "when i click on it [All] shows trade till 5 nov and but when i click on 12m
+    // it shows right last data so fix all date data"): from its first alert, before the filters, to today or the Period's end.
+    // It was the first and last alert the filters kept, so All ended on the last trade while 12 Months ended today over the
+    // same trades. span: sigSpanOf the view's alerts before the filters.
+    function sigCover(span, range) {
+      if (!span || !span.from) return { from: "", to: "" };
+      const now = iso(new Date()), end = range && range.to && range.to < now ? range.to : now;
+      return { from: span.from, to: end > span.to ? end : span.to };
+    }
+    // The days a per-week, per-day or per-month number of these alerts is worked out over: the view's, quiet days in.
+    function sigDaysOf(pairs) {
+      const s = sigSpanOf(pairs), v = (sigView && sigView.span) || { from: "", to: "" };
+      const from = v.from && (!s.from || v.from < s.from) ? v.from : s.from, to = v.to > s.to ? v.to : s.to;
+      return { from, to, n: spanDays(from, to) };
+    }
+    // The period's own bounds where it has them, the view's first day / today where it does not (All, open custom ends).
+    function sigShown(range, span) { return { from: (range && range.from) || (span && span.from) || "", to: (range && range.to) || (span && span.to) || "" }; }
+    function sigSpanText(range, span) { const v = sigShown(range, span); return fmtSpan(v.from, v.to); }
     function toMin(t) { if (!t) return null; const p = t.split(":"); return (+p[0]) * 60 + (+p[1]); }
     function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
     // The trading day rolls over at a set time (05:30 unless changed in Settings),
@@ -5283,7 +5303,7 @@
       // The same alerts before the coin filter, for the report's Top coins compare.
       let preCoin = pairs;
       if (coinKeep) pairs = pairs.filter(pr => coinKeep(pr.signal));
-      const coinN = pairs.length;
+      const coinN = pairs.length, inView = pairs;   // the view before the filters below: its dates, and what they left out
       // Market-day filter (bullish / bearish / sideways BTC days) comes last, after the card has seen everything.
       {
         const cur0 = viewCur();
@@ -5408,8 +5428,9 @@
       tgtGen++;
       // A losing phase with its own exits (v.346) reads the walks even when Exit at is Scanner.
       if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
-      sigView.span = sigSpanOf(sigView.pairs);
-      // The first bit becomes the alerts' real span once the view is known (filters appended after it stay).
+      sigView.span = sigCover(sigSpanOf(inView), range);
+      sigView.gap = plOn() ? sigGapOf(inView, sigView.pairs, { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]]) : null;
+      // The first bit becomes the view's days once it is known (filters appended after it stay).
       if (hint && !state.ui.sigDay && hint.innerText.indexOf(hintHead) === 0) hint.innerText = (sigPeriod().mode === "all" ? "All · " : "") + (sigSpanText(range, sigView.span) || "no alerts") + hint.innerText.slice(hintHead.length);
       renderSignalEdgeAnalysis(sigView.pairs);
       if (plOn()) { plSigHead(sigView.pairs); plAlerts(sigView.pairs); plVsMe(sigView.pairs); }
@@ -14656,8 +14677,8 @@
     function worstSpanTxt(ws) {
       const w = ws.worst;
       if (ws.unit === "m" && !w.cut) return btDate(w.from).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-      if (w.from === w.to) return fmtDay(w.from);
-      return w.from.slice(0, 7) === w.to.slice(0, 7) ? +w.from.slice(8) + "–" + fmtDay(w.to) : fmtDay(w.from) + " – " + fmtDay(w.to);
+      if (w.from === w.to) return fmtDayYr(w.from);
+      return w.from.slice(0, 7) === w.to.slice(0, 7) ? +w.from.slice(8) + "–" + fmtDayYr(w.to) : fmtDays(w.from, w.to);
     }
     // The second line of a worst card (HTML): how often a week / month lost, and what a tap does.
     function worstSub2(ws) {
@@ -14692,7 +14713,7 @@
     // The period a worst view came from, in words.
     function worstBackTxt(b) {
       if (!b || b.mode !== "custom") return sigPeriodLabel(b && b.mode);
-      return (b.from ? fmtDay(b.from) : "start") + " – " + (b.to ? fmtDay(b.to) : "now");
+      return (b.from ? fmtDayYr(b.from) : "start") + " – " + (b.to ? fmtDayYr(b.to) : "now");
     }
     function btSession(g) { const m = toMin(g.time); if (m == null) return null; const h = Math.floor(m / 60); return h < 6 ? "Night 00-06" : h < 12 ? "Morning 06-12" : h < 18 ? "Afternoon 12-18" : "Evening 18-24"; }
     const BTC_NSE = "Indian (no BTC)";
@@ -15002,7 +15023,7 @@
         id: 'sigBt', title: 'Equity curve, every alert at 1R', what: 'an alert', side: 'total <span class="' + tone(st.tot) + '">' + rfmt(st.tot) + '</span>', vals: EQ,
         fmt: rAxis, startLab: () => 'start 0R', dd: DDR, ddFmt: v => v ? v.toFixed(1) + 'R' : '0R',
         ddLab: 'Drawdown from the last high' + (st.maxDD ? ' · max -' + st.maxDD.toFixed(2) + 'R' : ': none'),
-        date: i => fmtDay(graded[i - 1].pr.signal.date),
+        date: i => fmtDayYr(graded[i - 1].pr.signal.date),
         tip: i => {
           if (!i) return '<b>Start</b><div>0R</div>';
           const x = graded[i - 1], lb = x.o.label || x.pr.signal.outcome, word = lb ? demoLab(demoExitOf(lb)) : '';
@@ -15691,7 +15712,7 @@
     function curveTapAway(ev) { document.querySelectorAll('.dc-plot').forEach(p => { if (!p.contains(ev.target)) curveHide(p); }); }
     // A trade or alert in a tip: when, what, its result.
     function curveTipHead(i, g) {
-      return '<div class="text-slate-400">#' + i + ' · ' + esc(fmtDay(g.date) + ' ' + (g.time || '')) + '</div>'
+      return '<div class="text-slate-400">#' + i + ' · ' + esc(fmtDayYr(g.date) + ' ' + (g.time || '')) + '</div>'
         + '<div><b>' + esc(btSym(g.symbol)) + '</b> <span class="' + (g.side === 'long' ? 'text-emerald-400' : 'text-rose-400') + '">' + (g.side === 'long' ? 'Long' : 'Short') + '</span> <span class="text-slate-400">' + esc(g.timeframe || '') + '</span></div>';
     }
     // The Demo account's balance after each trade, drawdown as a % of the last high.
@@ -15713,7 +15734,7 @@
         fmt: (v, st) => money(v, cur, dp(st)), startLab: st => 'start ' + money(cfg.start, cur, dp(st)),
         dd: P.map(p => p.dd), ddFmt: v => v ? v.toFixed(v <= -10 ? 0 : 1) + '%' : '0%',
         ddLab: 'Drawdown from the last high' + (ddMin < 0 ? ' · max ' + ddMin.toFixed(2) + '%' : ': none'),
-        date: i => fmtDay(demoDay(P[i].t)),
+        date: i => fmtDayYr(demoDay(P[i].t)),
         tip: i => {
           const p = P[i];
           if (!p.t) return '<b>Start</b><div>' + esc(money(p.bal, cur)) + '</div>';
@@ -15942,7 +15963,7 @@
       const payoff = avgW != null && avgL ? avgW / -avgL : null, be = payoff ? 100 / (1 + payoff) : null, wr = wins.length / n * 100;
       // Longest runs of wins and of losses, in the order taken, with their money and dates.
       const runOf = up => { let best = null, cur = null; T.forEach(t => { if (up ? t.pnl > 0 : t.pnl < 0) { cur = cur || { n: 0, p: 0, a: t, from: t.before }; cur.n++; cur.p += t.pnl; cur.b = t; if (!best || cur.n > best.n || (cur.n === best.n && Math.abs(cur.p) > Math.abs(best.p))) best = Object.assign({}, cur); } else cur = null; }); return best; };
-      const ws = runOf(true), ls = runOf(false), when = r => esc(fmtDay(r.a.x.pr.signal.date)) + (r.n > 1 ? ' – ' + esc(fmtDay(r.b.x.pr.signal.date)) : '');
+      const ws = runOf(true), ls = runOf(false), when = r => esc(fmtDays(r.a.x.pr.signal.date, r.b.x.pr.signal.date));
       const tone = v => v == null ? '' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
       return '<div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Wins, losses and streaks</div><div id="sigDemoKeys" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow mb-4">'
         + card('Avg win', avgW == null ? '—' : sm(avgW), wins.length ? rfmt(avgR(wins)) + ' · ' + wins.length + ' wins' : 'no wins', 'text-emerald-400', 'What a winning trade made on average.', 'avgw')
@@ -16259,15 +16280,19 @@
         end: ends ? estQ(ends, 0.5) : null, end10: ends ? estQ(ends, 0.1) : null, end90: ends ? estQ(ends, 0.9) : null
       };
     }
+    // Each calendar day of the view up to today or the Period's end (v.357; it ran from the first to the last trade, so quiet
+    // weeks after the last one were left out): the graded alerts of it, by index.
+    function estCal(gd, pairs) {
+      const v = sigDaysOf(pairs), dn = gd.map(x => estDayN(x.pr.signal.date)), a = estDayN(v.from), b = estDayN(v.to), day = n => new Date(n * 864e5).toISOString().slice(0, 10);
+      const d0 = Math.min(arrMin(dn), a == null ? Infinity : a), D = Math.max(arrMax(dn), b == null ? -Infinity : b) - d0 + 1, days = Array.from({ length: D }, () => []);
+      dn.forEach((d, i) => days[d - d0].push(i));
+      return { days, first: day(d0), last: day(d0 + D - 1), D };
+    }
     function renderSigEst(pairs) {
       const nf = sigNoFee(), graded = sigGraded(pairs).filter(x => estDayN(x.pr.signal.date) != null);
       estBase = null;
       if (graded.length) {
-        const dn = graded.map(x => estDayN(x.pr.signal.date)), d0 = arrMin(dn), D = arrMax(dn) - d0 + 1;
-        const days = Array.from({ length: D }, () => []);
-        dn.forEach((d, i) => days[d - d0].push(i));
-        const firstI = dn.indexOf(d0), lastI = dn.lastIndexOf(d0 + D - 1);
-        estBase = { rs: graded.map(x => x.o.r), rows: graded.map(x => demoRowOf(x, nf)), days, first: graded[firstI].pr.signal.date, last: graded[lastI].pr.signal.date, D, lk: sigLuckNow(pairs) };
+        estBase = Object.assign({ rs: graded.map(x => x.o.r), rows: graded.map(x => demoRowOf(x, nf)), lk: sigLuckNow(pairs) }, estCal(graded, pairs));
       }
       renderSigEstNow();
     }
@@ -16329,8 +16354,7 @@
           : ': ' + m(cfg.start) + ' start · ' + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(bkl) + (sk ? ' (places ' + cnt(run.trades.length) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '')
             + (moneyWhy ? ' · <span class="text-amber-300">' + esc(moneyWhy) + '</span>' : ''))
         + ' <button type="button" onclick="setSigSec(\'demo\')" class="underline text-sky-300">Change</button></div>';
-      const fd = s => fmtDay(s);
-      const basis = '<p id="sigEstBasis" class="text-[11px] text-slate-400 mb-3">From <b class="text-slate-100">' + cnt(st.n) + '</b> graded alert' + (st.n === 1 ? '' : 's') + ' over <b class="text-slate-100">' + B.D + '</b> day' + (B.D === 1 ? '' : 's') + ' (' + esc(fd(B.first)) + ' → ' + esc(fd(B.last)) + '): <b class="text-slate-100">' + (st.n / B.D).toFixed(1) + '</b> a day · average <b class="' + tone(st.avg) + '">' + rfmt(st.avg) + '</b> · <b class="text-slate-100">' + pct(st.win) + '</b> won.</p>'
+      const basis = '<p id="sigEstBasis" class="text-[11px] text-slate-400 mb-3">From <b class="text-slate-100">' + cnt(st.n) + '</b> graded alert' + (st.n === 1 ? '' : 's') + ' over <b class="text-slate-100">' + cnt(B.D) + '</b> day' + (B.D === 1 ? '' : 's') + ' (' + esc(fmtSpan(B.first, B.last)) + '): <b class="text-slate-100">' + (st.n / B.D).toFixed(1) + '</b> a day · average <b class="' + tone(st.avg) + '">' + rfmt(st.avg) + '</b> · <b class="text-slate-100">' + pct(st.win) + '</b> won.</p>'
         // The estimate replays this history: say first whether the history itself holds up (v.217).
         + (B.lk ? '<div class="mb-3">' + luckLine(B.lk, 'sigEstLuck', B.lk.k === 'ok' ? '' : '<span class="text-[11px] text-amber-300">The estimate assumes this history repeats, so read it with that in mind.</span>') + '</div>' : '');
       const notes = [];
@@ -16349,7 +16373,7 @@
           + card('Return', mv ? (pfmt(ret(s.end)) || '0.00%') : '—', mv ? '8 in 10: ' + rng(ret(s.end10), ret(s.end90), v => pfmt(v) || '0.00%') : '', mv ? tone(ret(s.end)) : '', '', 'ret')
           + card('Chance of profit', pct(s.up), 'runs that ended above 0R', s.up >= 50 ? 'text-emerald-400' : 'text-rose-400', 'Out of ' + EST_RUNS.toLocaleString('en-US') + ' runs of ' + sel.label + ', how many ended above zero.', 'up')
           + card('Worst fall', s.dd ? '-' + s.dd.toFixed(2) + 'R' : '0R', '1 in 10 runs: -' + s.dd90.toFixed(2) + 'R or worse', 'text-rose-400', 'The deepest fall from a high along the way, at 1R a trade.', 'dd')
-          + card('Last ' + esc(sel.label) + ', real', L ? rfmt(L.R.e) : '—', L ? cnt(L.n) + ' trades' + (sel.lastEnd != null ? ' · ' + (pfmt(ret(sel.lastEnd)) || '0.00%') : '') : 'history is only ' + B.D + ' day' + (B.D === 1 ? '' : 's'), L ? tone(L.R.e) : '', L ? 'What the alerts in view really did in the last ' + sel.H + ' days of the history, ' + fd(B.last) + ' back.' : '', 'last')
+          + card('Last ' + esc(sel.label) + ', real', L ? rfmt(L.R.e) : '—', L ? cnt(L.n) + ' trades' + (sel.lastEnd != null ? ' · ' + (pfmt(ret(sel.lastEnd)) || '0.00%') : '') : 'history is only ' + B.D + ' day' + (B.D === 1 ? '' : 's'), L ? tone(L.R.e) : '', L ? 'What the alerts in view really did in the last ' + sel.H + ' days of the history, ' + fmtDayY(B.last) + ' back.' : '', 'last')
           + '</div>';
       }
       const table = '<div><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Every period</div><div class="overflow-x-auto"><table id="sigEstTable" class="w-full text-left mono-num"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-3">Period</th><th class="pr-3 text-right">Trades</th><th class="pr-3 text-right">Total R</th><th class="pr-3 text-right">8 in 10 runs</th><th class="pr-3 text-right">Balance</th><th class="pr-3 text-right">Return</th><th class="pr-3 text-right">Profit chance</th><th class="pr-3 text-right">Worst fall</th><th class="text-right">Last, real</th></tr></thead><tbody>'
@@ -16447,6 +16471,30 @@
     }
     // Why the Signals view is empty: the first filter that left nothing, and a button back.
     // st: how many alerts are left after each filter, in the order the tab applies them.
+    // Nothing kept for over a week while alerts kept coming (v.357): the newest one kept, how many came after it, and how many of
+    // those each filter leaves out, counted on its own (one alert can fail several). rest: [name, before, after] of the rules
+    // that work on the whole list (Max trades, Losing phase ...): what they took out of what reached them. null = no gap.
+    function sigGapOf(inView, kept, o, rest) {
+      const last = sigSpanOf(kept).to, newest = sigSpanOf(inView).to;
+      if (!last || spanDays(last, newest) <= 8) return null;
+      const mf = o.btcHere ? mktFilter() : "", mv = o.btcHere ? mvFilter() : "";
+      if ((mf && mktLoading) || (mv && mvLoading) || ((o.emaO || o.volX || o.adxO) && sigEmaBusy.size)) return null;   // still reading: these have nothing to go on yet
+      const after = L => L.filter(pr => pr.signal.date > last), late = after(inView), side = g => g.side === "short" ? "short" : "long";
+      const T = [];
+      if (mf) T.push(["BTC day", g => !isNseSig(g) && mktDayPass(mf, mktBiasOn(g.date, g.time), side(g))]);
+      if (mv) T.push(["BTC move", g => !isNseSig(g) && hasSel(mv, mvOfSig(g))]);
+      if (o.niftyHere && indFiltersOn()) T.push(["Nifty / Stocks", g => indPassSig(g)]);
+      if (o.dowK) T.push(["Weekday", g => sigDowPass(g, o.dowK)]);
+      if (o.grK) T.push(["Grade", g => sigGradePass(g, o.grK)]);
+      if (o.emaO && !o.skip.ema) T.push(["EMA", g => sigEmaPass(g, o.emaO)]);
+      if (o.volX && !o.skip.vol) T.push(["BTC volatility", g => sigVolPass(g, o.volX)]);
+      if (o.adxO && !o.skip.adx) T.push(["ADX", g => sigAdxPass(g, o.adxO)]);
+      const by = T.map(([l, t]) => [l, late.filter(pr => !t(pr.signal)).length]);
+      by.push(["News trades", late.length - sigNewsPairs(late).length]);
+      by.sort((a, b) => b[1] - a[1]);
+      rest.forEach(([l, a, b]) => by.push([l, after(a).length - after(b).length]));
+      return { last, n: late.length, by: by.filter(x => x[1] > 0) };
+    }
     function sigEmptyWhy(st) {
       const kl = (SIG_KINDS.find(x => x.k === st.kind) || SIG_KINDS[0]).label.toLowerCase();
       const btn = (label, js) => '<button type="button" class="px-2 py-0.5 rounded border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap" onclick="' + js + '">' + esc(label) + '</button>';
@@ -16458,8 +16506,8 @@
       if (!st.rangeN) {
         const r = st.range || {}, pm = sigPeriod().mode;
         const when = state.ui.sigDay ? 'on ' + fmtDay(state.ui.sigDay) : pm === '1d' ? 'today' : pm === '7d' ? 'in the last 7 days' : pm === '1m' ? 'in the last month' : sigMonthOf(pm) ? 'in ' + sigMonthOf(pm).full : sigMonthsOf(pm) ? 'in the last ' + sigMonthsOf(pm) + ' months'
-          : (r.from || r.to) ? 'from ' + (r.from ? fmtDay(r.from) : 'the start') + ' to ' + (r.to ? fmtDay(r.to) : 'now') : 'in this period';
-        return { why: 'period', msg: 'No ' + (st.mkt ? marketOf(st.mkt).label + ' ' : '') + kl + (st.chan ? ' on ' + chanLabel(st.chan) : '') + ' ' + when + (st.lastDate ? ' (the last was on ' + fmtDay(st.lastDate) + ')' : '') + '.'
+          : (r.from || r.to) ? 'from ' + (r.from ? fmtDayYr(r.from) : 'the start') + ' to ' + (r.to ? fmtDayYr(r.to) : 'now') : 'in this period';
+        return { why: 'period', msg: 'No ' + (st.mkt ? marketOf(st.mkt).label + ' ' : '') + kl + (st.chan ? ' on ' + chanLabel(st.chan) : '') + ' ' + when + (st.lastDate ? ' (the last was on ' + fmtDayYr(st.lastDate) + ')' : '') + '.'
           + (st.mf || st.mv ? ' The period empties it, not the BTC ' + (st.mf ? 'day' : 'move') + ' row.' : ''), fix: btn('All history', "setSigPeriod('all')") };
       }
       if (!st.assetN) return { why: 'assets', msg: 'No ' + al + kl + ' in this view.', fix: btn('Assets: Both', "setSigAsset('')") };
@@ -16873,7 +16921,8 @@
       if (when) pairs = pairs.filter(pr => when(pr.signal));
       // blocked: the Coins options the tab greys here (they keep nothing); a pick among them goes back to All on Use.
       if (!a.blocked) a.blocked = cryptoHere ? coinBlocks(coinPool, pr => pr.signal, assetMode, 'alerts') : {};
-      return { pairs, mkt, chan, cryptoHere, assetMode, blocked: a.blocked, coinKeepN: coinKeep ? pairs.length : null, lpOut: lo.size ? lo : null };
+      // base: the view before the filters above (sigCover reads its dates).
+      return { pairs, base: a.pairs, mkt, chan, cryptoHere, assetMode, blocked: a.blocked, coinKeepN: coinKeep ? pairs.length : null, lpOut: lo.size ? lo : null };
     }
     // The settings bsPairsA reads (with the alerts and the date range).
     const BS_A_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigSl", "sigEarly", "sigMarket", "sigChan", "sigAsset", "sigCoins", "sigCoinRank", "sigCoinPicks"];
@@ -17748,7 +17797,7 @@
       const at = f => dates[Math.max(0, Math.floor(dates.length * f) - 1)];
       for (let k = 0; k < BS_WF.length && !BS.stop; k++) {
         const cut = at(BS_WF[k]), end = k + 1 < BS_WF.length ? at(BS_WF[k + 1]) : null, trD = dates.filter(d => d <= cut);
-        const fold = { cut, from: dates.find(d => d > cut) || null, to: end || dates[dates.length - 1], nTrain: trD.length };
+        const fold = { cut, from: dates.find(d => d > cut) || null, to: end || ctx.covTo || dates[dates.length - 1], nTrain: trD.length };
         out.folds.push(fold);
         if (trD.length < BS_FEW || !fold.from) { fold.few = true; continue; }
         BS.prog.step = "Walk-forward " + (k + 1) + " of " + BS_WF.length + ": searching up to " + cut;
@@ -17827,8 +17876,6 @@
         pairs.forEach(pr => {
           const g = pr.signal, id = bsId(g);
           if (ids.has(id)) n.dup++; else ids.add(id);
-          if (!n.from || g.date < n.from) n.from = g.date;
-          if (!n.to || g.date > n.to) n.to = g.date;
           if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { n.tiny++; return; } }
           if (outcomeOf(pr)) { n.trades++; return; }
           if (!tg) { if (g.filled === false || tgtFilled(pr) === false) n.noFill++; else n.open++; return; }
@@ -17842,7 +17889,7 @@
           else if (w.none) { if (tgtNoData(w)) n.noData++; else n.noFill++; }
           else n.open++;
         });
-        return n;
+        return Object.assign(n, sigCover(sigSpanOf(bp.base), ctx.range));   // from / to: the days searched, not the first and last alert of the mix
       })));
     }
     // The whole job: the alerts in view, each setting on its own, the search (Quick / Deep / Every mix) over the
@@ -17885,14 +17932,15 @@
         }
         // The alerts in view now: they set the older 60% / newest 40% date cut and the fewest trades an option needs
         // (it was every alert of the kind: on NSE 1D the "older 60%" was mostly crypto dates before NSE alerts began).
-        const all = bsWith(cur0, () => inSigScope(() => bsPairs(raw, range).pairs));
+        const av = bsWith(cur0, () => inSigScope(() => bsPairs(raw, range))), all = av.pairs, cov = sigCover(sigSpanOf(av.base), range);
         const dates = all.map(pr => pr.signal.date).sort();
+        ctx.covTo = cov.to;
         const res = { at: Date.now(), kind, universe: all.length, range, dims: [], notes: indNote, opt, safe: { lim: BS_SAFE.lim, mpos: BS_SAFE.mpos, f: BS_SAFE.f }, inc: inc.map(d => d.id) };
         res.locked = dims.filter(d => inc.indexOf(d) === -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => d.label);
         res.kept = dims.filter(d => opt.off.indexOf(d.id) !== -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => ({ id: d.id, label: d.label, text: d.text(cur0), rule: !!d.rule }));
         res.sig = bsSig();
         res.view = dims.filter(d => !d.rule && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).filter(d => !/^(All|All channels|All days|Both|all four|As entered)$/.test(d.text(cur0))).map(d => d.label + " " + d.text(cur0)).join(" · ");
-        res.per = "all dates" + (dates.length ? " (" + dates[0] + " to " + dates[dates.length - 1] + ")" : "");
+        res.per = "all dates" + (dates.length ? " (" + cov.from + " to " + cov.to + ")" : "");
         if (dates.length < BS_FEW) { res.tooFew = true; BS.res = res; return; }
         res.small = dates.length < BS_FIRM;
         const cut = dates[Math.floor(dates.length * BS_SPLIT) - 1];
@@ -17901,7 +17949,7 @@
         ctx.cut2 = trDates[Math.max(0, Math.floor(trDates.length * BS_SPLIT) - 1)];
         const train = g => g.date <= cut, test = g => g.date > cut;
         res.minN = bsMinFor(all.length);
-        res.split = { cut, from: dates[0], to: dates[dates.length - 1], nTrain: all.filter(pr => train(pr.signal)).length, nTest: all.filter(pr => test(pr.signal)).length };
+        res.split = { cut, from: cov.from, to: cov.to, nTrain: all.filter(pr => train(pr.signal)).length, nTest: all.filter(pr => test(pr.signal)).length };
         res.minTrain = bsMinFor(res.split.nTrain);
         const cmpAll = bsCmp(opt.rank, "st", res.minN), R = bsRankOf(opt.rank);
         // 1) one setting at a time
@@ -18404,7 +18452,7 @@
         const rAxis = (v, step) => { const d = step >= 1 ? 0 : step >= 0.1 ? 1 : 2, s = Math.abs(v).toFixed(d); return +s === 0 ? '0R' : (v > 0 ? '+' : '-') + s + 'R'; };
         h += '<div class="mt-3">' + curveHtml({ id: 'sigBestCurve', title: 'R curve, trade by trade', what: 'a trade', side: 'total <span class="' + bsTone(t.st.tot) + '">' + rfmt(t.st.tot) + '</span> · your settings now ' + rfmt(nowTot), vals: EQ,
           fmt: rAxis, startLab: () => 'start 0R', dd: DD, ddFmt: v => v ? v.toFixed(1) + 'R' : '0R', ddLab: 'Drawdown from the last high' + (t.st.dd ? ' · max -' + t.st.dd.toFixed(2) + 'R' : ': none'),
-          date: j => fmtDay(rows[j - 1].d),
+          date: j => fmtDayYr(rows[j - 1].d),
           tip: j => !j ? '<b>Start</b><div>0R</div>' : curveTipHead(j, rows[j - 1].g) + '<div><span class="' + bsTone(rows[j - 1].r) + ' font-semibold">' + rfmt(rows[j - 1].r) + '</span> <span class="text-slate-400">' + esc(rows[j - 1].ex) + '</span></div><div class="text-slate-300">Total ' + rfmt(EQ[j]) + (DD[j] < 0 ? ' <span class="text-rose-400">' + rfmt(DD[j]) + ' from the high</span>' : '') + '</div>' }) + '</div>';
       }
       // Month by month, next to your settings now.
@@ -18492,7 +18540,7 @@
       const d = r.data;
       if (!d) return '';
       const n = v => v.toLocaleString(), out = [[d.noFill, 'entry never reached'], [d.open, 'still open'], [d.noData, 'no price data'], [d.unread, 'prices not read'], [d.tiny, 'tiny stop (left out)'], [d.badStop, 'stop on the wrong side (left out)']].filter(x => x[0] > 0);
-      return '<p id="sigBestData" class="text-[10px] text-slate-500 mb-2">Data: ' + (d.from ? fmtDay(d.from) + ' to ' + fmtDay(d.to) : 'no alerts') + ' · best mix: ' + n(d.alerts) + ' alerts, <span class="text-slate-300">' + n(d.trades) + ' trades with a result</span>'
+      return '<p id="sigBestData" class="text-[10px] text-slate-500 mb-2">Data: ' + (d.from ? fmtDayY(d.from) + ' to ' + fmtDayY(d.to) : 'no alerts') + ' · best mix: ' + n(d.alerts) + ' alerts, <span class="text-slate-300">' + n(d.trades) + ' trades with a result</span>'
         + (out.length ? ' · no trade: ' + out.map(x => n(x[0]) + ' ' + x[1]).join(', ') : '') + ' · ' + (d.dup ? '<span class="text-rose-300">' + n(d.dup) + ' alerts twice</span>' : 'no alert twice') + '</p>';
     }
     // Bull, bear and sideways days: each kind on its own block (no wide table: it has to read on a phone).
@@ -20253,7 +20301,7 @@
     // filled, and when it went in, filled and closed (ms). load: start reading what is missing.
     function botSetItems(s, c, range, load) {
       return botWith(s, c, () => inSigScope(() => withOutcomeCache(() => {
-        const { pairs } = bsPairs(matchSignals(s.kind), range), hold = sigHold();
+        const { pairs, base } = bsPairs(matchSignals(s.kind), range), hold = sigHold();
         const mine = pairs.filter(pr => s.keep(pr.signal)), waitSl = [], walk = [];
         // st: closed (a result), open (filled, still running), nofill (its order would have been cancelled), wait (prices
         // not read yet) or none (the bot places nothing: no candle for its SL, a stop past the entry, no prices on Delta).
@@ -20271,6 +20319,7 @@
           // tgtLoad reads the hold and the target now (they are this setup's), and fill times for the limits.
           if (walk.length) { botTimes = true; try { tgtLoad(walk); } finally { botTimes = false; } }
         }
+        items.span = sigSpanOf(base);   // the days of the setup's alerts before its filters
         return items;
       })));
     }
@@ -21642,7 +21691,8 @@
       tgtGen++;
       const sets = S.filter(s => !s.gone).map(s => ({ s, items: botSetItems(s, c, range, true) }));
       const on = sets.filter(x => x.s.on && o.off.indexOf(x.s.k) === -1);
-      const onItems = [].concat(...on.map(x => x.items)), botSpan = sigSpanOf(onItems.map(it => it.pr));
+      const onItems = [].concat(...on.map(x => x.items)), spans = on.map(x => x.items.span).filter(v => v.from);
+      const botSpan = sigCover({ from: spans.map(v => v.from).sort()[0] || "", to: spans.map(v => v.to).sort().pop() || "" }, range);
       // BTC's prices / CoinDCX candles still coming in (v.321, lakky: "its not working" - the tab said "no alerts" and 0s
       // for the first seconds, as the BTC day / move filters had nothing to go on yet): say so, and look again every 1.5 s
       // until they are in (2 minutes at most), so the numbers fill in by themselves.
@@ -21692,7 +21742,7 @@
       else if (waitN || tgtBusy || slcBusy) h += '<p id="botLoading" class="text-[11px] text-amber-300 mt-1">Reading prices: ' + waitN + ' alert' + (waitN === 1 ? '' : 's') + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' / ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.</p>';
       else if (tgtFail || slcFail) h += '<p class="text-[11px] text-rose-300 mt-1">Some prices could not be read. <button type="button" class="underline" onclick="tgtRetry()">Retry</button></p>';
       // Headline
-      const kills = sim.killFrom ? 'from ' + fmtDay(sim.killFrom.pr.signal.date) : '';
+      const kills = sim.killFrom ? 'from ' + fmtDayYr(sim.killFrom.pr.signal.date) : '';
       const cards = [
         ['Trades', String(st.n), openN ? openN + ' still open' : 'closed', ''],
         ['Win rate', st.n ? pct(st.win) : '—', st.n ? st.wins + 'W / ' + st.losses + 'L' : '', ''],
@@ -21717,7 +21767,7 @@
         const setLab = k => (S.find(x => x.k === k) || {}).label || k;
         h += '<div class="mt-3">' + curveHtml({ id: 'sigBotCurve', title: 'R curve, trade by trade', what: 'a trade', side: 'total <span class="' + tone(st.tot) + '">' + rfmt(st.tot) + '</span>', vals: EQ,
           fmt: rAxis, startLab: () => 'start 0R', dd: DD, ddFmt: v => v ? v.toFixed(1) + 'R' : '0R', ddLab: 'Drawdown from the last high' + (st.maxDD ? ' · max -' + st.maxDD.toFixed(2) + 'R' : ': none'),
-          date: j => fmtDay(rows[j - 1].pr.signal.date),
+          date: j => fmtDayYr(rows[j - 1].pr.signal.date),
           tip: j => !j ? '<b>Start</b><div>0R</div>' : curveTipHead(j, rows[j - 1].pr.signal) + '<div class="text-slate-400">' + esc(setLab(rows[j - 1].s)) + '</div><div><span class="' + tone(rows[j - 1].o.r) + ' font-semibold">' + rfmt(rows[j - 1].o.r) + '</span> <span class="text-slate-400">' + esc(demoExitOf(rows[j - 1].o.label || '')) + '</span></div><div class="text-slate-300">Total ' + rfmt(EQ[j]) + (DD[j] < 0 ? ' <span class="text-rose-400">' + rfmt(DD[j]) + ' from the high</span>' : '') + '</div>' }) + '</div>';
       }
       // Account manager: the same trades with the kill switch left out, so the worst cases are whole
@@ -22060,7 +22110,7 @@
     // The results of one column in one period: the tab's numbers, and what is still being read (started here).
     function slotCmpRun(kind, cfg, per) {
       return slotCmpWith(kind, cfg, per, () => inSigScope(() => withOutcomeCache(() => {
-        const range = sigPeriodRange(), { pairs } = bsPairs(matchSignals(kind), range), hold = sigHold(), walk = [], waitSl = [];
+        const range = sigPeriodRange(), { pairs, base } = bsPairs(matchSignals(kind), range), hold = sigHold(), walk = [], waitSl = [];
         if (sigTgt()) pairs.forEach(pr => {
           const g = pr.signal;
           if (g.slWait) { waitSl.push(g.slFrom); return; }
@@ -22072,8 +22122,8 @@
         const rows = sigGraded(pairs), rs = rows.map(x => x.o.r), ps = rows.map(x => sigOutPct(x.pr)).filter(v => v != null && isFinite(v));
         let filled = 0, unfilled = 0;
         pairs.forEach(pr => { const f = tgtFilled(pr); if (f === true) filled++; else if (f === false) unfilled++; });
-        const ds = pairs.map(pr => pr.signal.date).filter(Boolean).sort(), from = range.from || ds[0] || "", to = range.to || ds[ds.length - 1] || "";
-        const days = from && to ? Math.max(1, (new Date(to) - new Date(from)) / 864e5 + 1) : null;
+        // The view's days (v.357), so two slots over the same period are divided by the same weeks.
+        const cov = sigCover(sigSpanOf(base), range), from = range.from || cov.from, to = range.to || cov.to, days = spanDays(cov.from, cov.to);
         return { st: sigRunStats(rs), alerts: pairs.length, totPct: ps.length ? sum(ps) : null, avgPct: ps.length ? sum(ps) / ps.length : null, filled, unfilled,
           open: sigOpenNow(pairs).n, wait: walk.length + waitSl.length, weeks: days ? days / 7 : null, from, to,
           ids: new Set(pairs.map(pr => String(pr.signal.id))), rows: rows.map(x => ({ d: x.pr.signal.date || "", r: x.o.r })), set: slotCmpSettings(kind, cfg) };
@@ -25817,6 +25867,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.357', pr: 263, title: 'Period All runs to today', pts: ['All shows the same end date as 12 Months: from the first alert to today, not to the last trade your filters kept. Same on Auto trade, Compare and Best settings', 'When no trade came for over a week, a line under the filters says since when and which filters left the newer alerts out', 'R a week, Alerts a day and the Estimator count the quiet days up to today, so they read a bit lower; dates of other years show the year'] },
       { v: '2026-12-22.354', pr: 260, title: 'Delete only the alerts you pick', pts: ['Signals → More → Delete alerts (was Delete all signals): pick the type (Zones, Fib, Trendline), market (Crypto, Indian), timeframe and dates, e.g. only crypto trendlines; it opens on what the tab shows and says how many go', 'Deleted alerts stay away instead of coming back at the next 10-minute check; new ones still arrive, and Load scanner alerts brings back what you pick there', 'Trades taken on a deleted alert keep their setup'] },
       { v: '2026-12-22.353', pr: 259, title: 'Black and white dark mode', pts: ['Dark mode is black and white now: black page, white buttons and picked chips, and the main number (Net result, Balance) on a white card', 'Green and red stay, for profit and loss only; the brown tint, brass, blue and violet are gone', 'Light mode is unchanged'] },
       { v: '2026-12-22.352', pr: 258, title: 'Phone: section tabs stay in their bar', pts: ['The section tabs (Overview, Best settings, Losing phase...) no longer slide up out of sight on an iPhone: the bar moves sideways only', 'Same fix on the Zone / Fib / Trendline and Saved bars, and the tab bars on Home, Analysis, Calc and Settings', 'Opening a section brings its tab into view in the bar'] },
@@ -26256,7 +26307,7 @@
       const h = curveHtml({
         id, title, what: 'an alert', vals: EQ, fmt: (v, step) => { const d = step >= 1 ? 0 : step >= 0.1 ? 1 : 2; return (+Math.abs(v).toFixed(d) === 0 ? '0' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(d)) + 'R'; },
         startLab: () => '', dd: DDR, ddFmt: v => v ? v.toFixed(1) + 'R' : '0R', ddLab: 'Drawdown from the last high' + (st.maxDD ? ' · max −' + st.maxDD.toFixed(2) + 'R' : ': none'),
-        date: i => fmtDay(graded[i - 1].pr.signal.date),
+        date: i => fmtDayYr(graded[i - 1].pr.signal.date),
         tip: i => { if (!i) return '<b>Start</b><div>0R</div>'; const x = graded[i - 1]; return curveTipHead(i, x.pr.signal) + '<div><span class="' + plTone(rs[i - 1]) + '">' + rfmt(rs[i - 1]) + '</span> ' + esc(x.o.label || '') + '</div><div>Total ' + rfmt(EQ[i]) + (DDR[i] < 0 ? ' · ' + rfmt(DDR[i]) + ' from the high' : '') + '</div>'; }
       });
       return '<div class="pl-chart' + (withDd ? '' : ' nodd') + '">' + h + '</div>';
@@ -26334,7 +26385,13 @@
       const chips = plFilterChips(), anyChg = chips.some(c => c[2]);
       f.innerHTML = '<div class="pl-fl">' + chips.map(c => '<span class="pl-f"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
         + '<div class="pl-fbtn"><button type="button" id="plAllFilters" class="pl-btn ink" onclick="plToggleFilters()">' + (plFiltersOpen() ? 'Close filters' : 'All filters') + '</button>'
-        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + '</div>' + plOlderNote();
+        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + '</div>' + plGapNote() + plOlderNote();
+    }
+    // The newest trade is over a week old though alerts kept coming: say so in every Period, with the filters that left them out.
+    function plGapNote() {
+      const g = state.ui.sigDay ? null : sigView && sigView.gap;
+      if (!g) return '';
+      return '<div id="plGap" class="pl-older"><b>No trade after ' + fmtDayY(g.last) + '</b>: your filters left out all ' + g.n.toLocaleString() + ' newer alert' + (g.n === 1 ? '' : 's') + (g.by.length ? '. ' + g.by.map(([l, n]) => esc(l) + ' ' + n.toLocaleString()).join(' · ') : '') + (sum(g.by.map(x => x[1])) > g.n ? ' (one alert can fail several)' : '') + '.</div>';
     }
     // Older alerts load only when asked (lakky, 2026-12-11: "load old alerts only when a long Period is picked"): the device
     // keeps alerts from 1 Jun 2026; the fib / trendline history before it (Jan 2025 on, ~70 MB; Apr 2023 on since v.299) is
@@ -26380,15 +26437,15 @@
       const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded);
       const cur = dm ? dm.cfg.cur : 'USD';
       const moneySub = dm ? (dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
-      const sp = sigSpanOf(graded), spanOk = !!sp.from;
+      const sp = sigShown(sigPeriodRange(), sigView.span), spN = spanDays(sp.from, sp.to), spanOk = spN > 0;
       const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       k.innerHTML = plKpi([
-        { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spanDays(sp.from, sp.to) + (spanDays(sp.from, sp.to) === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
+        { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spN.toLocaleString() + (spN === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
         { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
         { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' },
         { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')), id: 'plAvg' },
         { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' },
-        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: st.maxDD ? fmtDay(eq.from) + ' – ' + fmtDay(eq.to) : 'no fall' }
+        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : 'no fall' }
       ], 'top');
     }
 
@@ -26432,9 +26489,9 @@
       const dOf = s => btDate(s), t0 = dOf(anc), wd = (t0.getDay() + 6) % 7;
       const wkFrom = new Date(t0); wkFrom.setDate(t0.getDate() - wd);
       const moFrom = new Date(t0.getFullYear(), t0.getMonth(), 1), d30 = new Date(t0); d30.setDate(t0.getDate() - 29);
-      const first = graded[0].pr.signal.date, yr = d => d.slice(0, 4) === today.slice(0, 4) ? fmtDay(d) : fmtDayY(d);
-      const per = pAnc.live ? [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + yr(first), '']]
-        : [['Last day · ' + yr(anc), iso(t0)], ['Its week · from ' + fmtDay(iso(wkFrom)), iso(wkFrom)], ['Its month · ' + t0.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep'), iso(moFrom)], ['30 days to ' + fmtDay(anc), iso(d30)], ['All · ' + yr(first) + ' – ' + yr(anc), '']];
+      const yr = fmtDayYr, all = sigShown(sigPeriodRange(), sigView.span);
+      const per = pAnc.live ? [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + yr(all.from), '']]
+        : [['Last day · ' + yr(anc), iso(t0)], ['Its week · from ' + fmtDay(iso(wkFrom)), iso(wkFrom)], ['Its month · ' + t0.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep'), iso(moFrom)], ['30 days to ' + fmtDay(anc), iso(d30)], ['All · ' + fmtDays(all.from, all.to), '']];
       const dmAll = plDemo(graded), cur = dmAll ? dmAll.cfg.cur : 'USD';
       const prow = ([l, from]) => {
         const inP = d => d >= from && d <= anc, ps = from ? pairs.filter(pr => inP(pr.signal.date)) : pairs, gs = from ? graded.filter(x => inP(x.pr.signal.date)) : graded, s = plStat(gs);
@@ -26445,7 +26502,7 @@
       // Cards: Demo, Next month, Best settings
       let demo = '<div class="pl-box pl-empty">Demo account can\'t run on these settings.</div>';
       if (dmAll) {
-        const r = dmAll.run, days = Math.max(1, (btDate(graded[graded.length - 1].pr.signal.date) - btDate(first)) / 864e5);
+        const r = dmAll.run, days = sigDaysOf(pairs).n;
         demo = plKpi([{ l: 'Balance', v: money(r.total, cur), sub: 'from ' + money(dmAll.cfg.start, cur) }, { l: 'Return', v: (r.ret >= 0 ? '+' : '−') + Math.abs(r.ret).toFixed(1) + '%', t: plTone(r.ret), sub: (days / 30.4).toFixed(1) + ' months' },
           { l: 'Max DD', v: r.maxDDPct ? '−' + r.maxDDPct.toFixed(1) + '%' : '0%', t: r.maxDDPct ? 'pl-neg' : '' }, { l: 'Placed', v: r.trades.length, sub: 'of ' + graded.length }], 'g2');
       }
@@ -26453,9 +26510,7 @@
       try {
         const nf = sigNoFee(), gd = graded.filter(x => estDayN(x.pr.signal.date) != null);
         if (gd.length) {
-          const dn = gd.map(x => estDayN(x.pr.signal.date)), d0 = arrMin(dn), D = arrMax(dn) - d0 + 1, days = Array.from({ length: D }, () => []);
-          dn.forEach((d, i) => days[d - d0].push(i));
-          const B = { rs: gd.map(x => x.o.r), rows: gd.map(x => demoRowOf(x, nf)), days, D }, H = estDaysOf(1, 'm');
+          const B = Object.assign({ rs: gd.map(x => x.o.r), rows: gd.map(x => demoRowOf(x, nf)) }, estCal(gd, pairs)), H = estDaysOf(1, 'm');
           const s = estSum(estSim(estDayRows(B, null), H, EST_RUNS, EST_SEED + H), demoCfg(), false);
           est = plKpi([{ l: 'Likely', v: plRR(s.r), t: plTone(s.r), sub: '~' + Math.round(s.n) + ' trades' }, { l: 'Range', v: plNum(s.r10, 1) + ' … ' + plNum(s.r90, 1), sub: '8 in 10 runs' },
             { l: 'Chance +', v: Math.round(s.up) + '%', sub: EST_RUNS.toLocaleString('en-US') + ' runs' }, { l: 'Bad case', v: plRR(s.r10), t: plTone(s.r10), sub: '1 in 10' }], 'g2');
@@ -26504,6 +26559,7 @@
     function plWeekTxt(k, xs) { const ds = xs.map(x => x.pr.signal.date).sort(), a = btDate(ds[0]); if (!a) return k; const m = new Date(a); m.setDate(a.getDate() - (a.getDay() + 6) % 7); const e = new Date(m); e.setDate(m.getDate() + 6); return fmtDay(iso(m)) + ' – ' + fmtDay(iso(e)); }
     function st0(graded) { return sum(graded.map(x => x.o.r)); }
     function fmtMonth(ym) { const d = btDate(ym + '-01'); return d ? d.toLocaleDateString('en-GB', { month: 'long' }) : ym; }
+    function fmtMonthYr(ym) { return fmtMonth(ym) + (ym.slice(0, 4) === todayDay().slice(0, 4) ? '' : ' ' + ym.slice(0, 4)); }
     function plHost(k) {
       const sec = document.querySelector('#view-signals [data-sigsec="' + k + '"]'); if (!sec) return null;
       sec.classList.add('pl-has');
@@ -26563,7 +26619,7 @@
       if (!graded.length) { host.innerHTML = plSec('Backtest report', head, '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'); return; }
       const rs = graded.map(x => x.o.r), st = sigRunStats(rs), eq = plEq(graded);
       const filled = pairs.filter(pr => pr.signal.filled === true).length, nofill = pairs.filter(pr => pr.signal.filled === false).length;
-      const first = graded[0].pr.signal.date, last = graded[graded.length - 1].pr.signal.date, days = Math.max(1, Math.round((btDate(last) - btDate(first)) / 864e5) + 1);
+      const days = Math.max(1, sigDaysOf(pairs).n);
       const dm = plDemo(graded), cur = dm ? dm.cfg.cur : 'USD';
       // The header above already gives the totals (net R, trades, win rate, avg, PF, max drawdown), so the report opens
       // with the numbers it does not show and folds the repeats away (lakky, 2026-12-11: "fewer, clearer numbers").
@@ -26900,15 +26956,15 @@
       const wk = plGroups(graded, g => btWeekOf(g.date)), mo = plGroups(graded, g => String(g.date || '').slice(0, 7));
       const wl = wk.filter(w => w.st.tot < 0), ml = mo.filter(m => m.st.tot < 0);
       const kpi = plKpi([
-        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', big: 1, sub: st.maxDD ? fmtDay(eq.from) + ' – ' + fmtDay(eq.to) : '' },
-        { l: 'Longest losing run', v: longest.n + ' trade' + (longest.n === 1 ? '' : 's'), sub: longest.n ? fmtDay(longest.a0) + ' – ' + fmtDay(longest.a1) : '' },
+        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', big: 1, sub: st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : '' },
+        { l: 'Longest losing run', v: longest.n + ' trade' + (longest.n === 1 ? '' : 's'), sub: longest.n ? fmtDayYr(longest.a0) + ' – ' + fmtDayYr(longest.a1) : '' },
         { l: 'Longest flat spell', v: flat + ' days', sub: 'no new high' },
         { l: 'Avg recovery', v: recs.length ? Math.round(avg(recs.map(p => dd(p.from, p.rec)))) + ' days' : '—', sub: 'to a new high' },
         { l: 'Losing weeks', v: wl.length + ' of ' + wk.length, sub: wk.length ? pct(wl.length / wk.length * 100) : '' },
-        { l: 'Losing months', v: ml.length + ' of ' + mo.length, sub: ml.map(m => fmtMonth(m.k)).slice(0, 3).join(', ') }
+        { l: 'Losing months', v: ml.length + ' of ' + mo.length, sub: ml.map(m => fmtMonthYr(m.k)).slice(0, 3).join(', ') }
       ], 'top');
       const per = plSec('Drawdown periods', 'Deepest first', plTbl([['From'], ['Bottom'], ['Recovered'], ['Trades', 1], ['Depth', 1], ['Days to recover', 1]],
-        periods.slice(0, 6).map(p => [fmtDay(p.from), p.bot ? fmtDay(p.bot) : '—', p.rec ? fmtDay(p.rec) : 'not yet', p.n, '<span class="pl-neg">−' + p.depth.toFixed(2) + 'R</span>', p.rec ? dd(p.from, p.rec) : '—'])));
+        periods.slice(0, 6).map(p => [fmtDayYr(p.from), p.bot ? fmtDayYr(p.bot) : '—', p.rec ? fmtDayYr(p.rec) : 'not yet', p.n, '<span class="pl-neg">−' + p.depth.toFixed(2) + 'R</span>', p.rec ? dd(p.from, p.rec) : '—'])));
       const ww = wk.slice().sort((a, b) => a.st.tot - b.st.tot).filter(w => w.st.tot < 0).slice(0, 5);
       const bucket = n => n >= 7 ? '7+ in a row' : n >= 5 ? '5 – 6 in a row' : n >= 3 ? '3 – 4 in a row' : n === 2 ? '2 in a row' : '1';
       const rb = plGroups(runs.map(r => ({ pr: { signal: { k: bucket(r.n) } }, o: { r: r.cost } })), g => g.k, ['7+ in a row', '5 – 6 in a row', '3 – 4 in a row', '2 in a row', '1']);
