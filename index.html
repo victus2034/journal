@@ -1069,6 +1069,7 @@
       .vt-bm th:first-child{width:37%}.vt-bm td{height:36px}.vt-bn th:first-child{width:46%}.vt-bn td{height:37px}.vt-base th:first-child{width:15%}.vt-ch th:first-child{width:27%}.vt-ch td{height:40px}.vt-ch td,.vt-ea td{white-space:normal!important;line-height:1.35}
       .vt-9n th:first-child{width:19%}.vt-9n th:nth-last-child(5){width:13.5%}.vt-f th:nth-child(2){width:9%}.vt-9n td{height:40px}.vt-9n :is(th,td),.vt-top :is(th,td),.vt-aw :is(th,td),.vt-wf :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt :is(th,td):first-child{padding-left:.9rem}.vt :is(th,td):last-child{padding-right:.9rem}
       .vt-ea th:nth-child(1){width:9.5%}.vt-ea th:nth-child(2){width:14%}.vt-ea th:nth-child(3){width:14%}.vt-9n.vt-ea th:nth-last-child(5){width:auto}.vt-ea th:nth-last-child(6){width:11%}.vt-ea th:last-child{width:4.5%}.vt-ea td{height:34px;padding-top:.2rem!important;padding-bottom:.2rem!important}
+      .vt-lm th:first-child{width:33%}.vt-lm th:last-child{width:9%}.vt-lm td{height:46px}.vt-lm .pl-btn{padding:.2rem .7rem;font-size:12.5px}.vt-lm6 th:first-child{width:28%}.vt-lm6 td{height:44px}.pl-empty p{margin:.6rem 0 0}.vt-lc th:first-child{width:28%}.vt-lc td{height:37px;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-le th:first-child{width:30%}.vt-le td{height:40px}.vt-ll th:first-child{width:13%}.vt-ll th:nth-child(2){width:13%}.vt-ll th:nth-child(n+4){width:10%}.vt-ll td{height:42px}
       .vt-dy th:first-child{width:42%}.vt-dy td{height:42px}.vt-g5 th:first-child{width:42%}.vt-g5 td{height:38px}.vt-nr th:first-child{width:16%}.vt-nr td{height:40px}
       .vt-g5.vt-mo th:first-child{width:19%}.vt-my th:first-child{width:7%}.vt-my th:last-child{width:9%}.vt-my :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-my td{height:48px}
       .vt-wf th:nth-child(1){width:17%}.vt-wf th:nth-child(2){width:17%}.vt-wf th:nth-child(3){width:28%}.vt-wf td{height:48px}
@@ -1241,6 +1242,7 @@
     .pl-det{margin-top:.5rem;font-size:12.5px;color:var(--mut)}.pl-det summary{cursor:pointer}
     .pl-mut{color:var(--mut)}
     .pl-acts{display:inline-flex;gap:.35rem}.pl-acts .pl-btn{font-size:12px;padding:.2rem .6rem}
+    .pl-star{color:var(--acc)}.pl-t tr.mut td{color:var(--mut)}.sig-row.pl-here{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
     #sigBest .pl-t tr.on td{background:var(--inset)}#sigBest .pl-t tr.nb td{border-top-color:transparent}.pl-sumr td{background:var(--inset)}
     #plBestTop td:nth-child(2),#sigBestAllT td:nth-child(2),#sigBestWalkT td:nth-child(3){white-space:normal!important;line-height:1.45}
     #plBestTop td{vertical-align:top}#plBestBase td{white-space:normal!important;vertical-align:top;line-height:1.5}
@@ -14992,6 +14994,15 @@
       const b = (to, l, on) => '<button type="button" class="pl-a"' + (on ? ' onclick="' + fn.replace('$', to) + '"' : ' disabled') + '>' + l + '</button>';
       return { rows: rows.slice(p * per, (p + 1) * per), p, html: n > per ? '<div class="pl-pager"><span>' + (p * per + 1) + '–' + Math.min(n, (p + 1) * per) + ' of ' + n + '</span><span class="vw-pg">' + b(0, '« First', p > 0) + b(p - 1, '‹ Prev', p > 0) + b(p + 1, 'Next ›', p < last) + b(last, 'Last »', p < last) + '</span></div>' : '' };
     }
+    // A view's own small buttons, L: [[key, label]]: the picked one (state.ui.vwSub[t], else def, else the first), their row, and a
+    // tap; and the page a long table is on (state.ui.vwPg[t]). p: the page of views to draw again.
+    const vwSub = (t, L, def) => { const k = (state.ui.vwSub || {})[t]; return L.some(x => x[0] === k) ? k : L.some(x => x[0] === def) ? def : L[0][0]; };
+    const vwSeg = (p, t, L, cur) => '<div class="pl-seg sm">' + L.map(x => plChip(x[0] === cur, x[1], "vwSubSet('" + p + "','" + t + "','" + x[0] + "')", 'data-vws="' + t + ':' + x[0] + '" aria-pressed="' + (x[0] === cur) + '"')).join('') + '</div>';
+    function vwSubSet(p, t, k) {
+      state.ui.vwSub = Object.assign({}, state.ui.vwSub, { [t]: k }); vwPgSet(p, t, 0);
+      const b = document.querySelector('[data-vws="' + t + ':' + k + '"]'); if (b) b.focus({ preventScroll: true });
+    }
+    function vwPgSet(p, t, n) { state.ui.vwPg = Object.assign({}, state.ui.vwPg, { [t]: n }); save(); withOutcomeCache(() => inSigScope(VW_DRAW[p])); }
     // One minus sign on a page: the older parts write "-3.06", the new ones "−3.06" (as wide as a plus, so the columns line up). Text only, no attributes.
     const vwMinus = h => h.replace(/>[^<]+</g, t => t.replace(/(^>|[\s(\u00a0])-(?=[₹$]?\d)/g, '$1−'));
     // A page of views: the picked one (state.ui.vw[page], else the first) drawn into host. f: { key: () => the view }; back: which.
@@ -21751,11 +21762,12 @@
       let h = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Losing phase</h3></div>'
         + '<p class="text-[11px] text-slate-400">After a run of losses, trade only some ' + (kind === 'fib' ? 'levels' : 'trendline types') + ', or use other exits (TP / trail), for a while, then every one again. Test it here on the alerts in view (every filter above counts).'
         + (lpActive(lp) ? '' : ' <span class="text-slate-500">The filter is ' + (lp.on ? 'on with nothing picked' : 'off') + ', so the other sections are not changed: pick in the filters\' Losing phase row, or tap Use on a suggestion.</span>') + '</p>';
-      if (!items.some(it => it.o)) { host.innerHTML = h + '<p class="text-[11px] text-slate-500 mt-2">No graded alerts in view yet.</p>'; return; }
+      if (!items.some(it => it.o)) { host.innerHTML = plOn() ? '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>' : h + '<p class="text-[11px] text-slate-500 mt-2">No graded alerts in view yet.</p>'; return; }
       // The memo also hangs on what loads after the alerts: daily candles (the Filters' test) and the walks the phase's own exits read.
       const altSig = lp.alt ? items.reduce((a, it) => { const v = lp.alt(it); return a + (v.o ? v.o.r * 7 + v.xt / 1e9 : 0.5); }, 0) : 0;
       const rep = lpReport("sig", [kind, lpItemsSig(items), lp.pass ? sigEmaGen : 0, altSig], l => sigLpRun(items, l), lp, types, null);
       rep.emaTry = sigLpEmaTry(kind, items, lp, sigView.lpCrypto, renderSignalsTable);
+      if (plOn()) { const v = plLpViews("sig", rep, lp, null, sigPeriod()); host.dataset.nofold = ''; vwShow(host, 'lp', PL_LPG, v.L, v.f); return; }
       host.innerHTML = h + lpCardHtml("sig", rep, lp, null, sigPeriod());
     }
     // Which setups count (all of the bot's by default) and the limits (on by default), kept on this device.
@@ -28740,6 +28752,81 @@
       });
     }
     VW_DRAW.fall = () => plFall(sigView.pairs);
+
+    // ---- Losing phase (v.367): one view at a time on Signals → Losing phase ("sig") and in the Auto trade tab ("bot"). ----
+    // rep: lpReport's numbers, lp: the phase as set, S: the bot's strategies (null on Signals), per: the period. Every number of
+    // the older look's card (lpCardHtml), each in its own view: { L: the buttons that have something to show, f: their views }.
+    const PL_LPG = ['', 'Try others', 'Past phases'], PL_LP = [['mix', 'What to trade', 0], ['cmp', 'With and without it', 0], ['start', 'Its start', 1], ['hold', 'Its length', 1], ['ema', 'An EMA in it', 1], ['type', 'Each type', 2], ['list', 'Every phase', 2]];
+    function plLpViews(where, rep, lp, S, per) {
+      const bot = where === 'bot', p = bot ? 'botLp' : 'sigLp', dp = 'data-' + p.toLowerCase(), fn = p + 'Set', has = lp.keep != null || !!lp.pass || !!lp.alt, b = rep.base, w = rep.now, R = v => cxR(v, 2), F = v => v.toFixed(1) + 'R';
+      const run = (by, n) => n + (by === 'days' ? ' losing days' : ' losses') + ' in a row', hold = h => h === 'win' ? 'until a win' : 'for ' + BOT_LP_HOLD.find(x => x[0] === h)[1], mix = k => k.length ? k.map(lpTypeLab).join(' + ') : 'Nothing (a pause)';
+      const dd = v => v ? '<span class="pl-neg">−' + F(v) + '</span>' : '0R', rat = v => v == null ? 'no fall' : v.toFixed(2), star = ' <span class="pl-star" title="Best R ÷ drawdown, from 10 trades or more">★</span>', now = '<span class="pl-mut">in use</span>';
+      const cols = l => [[l], ['Phases', 1], ['Total R', 1], ['Against normal', 1], ['Worst fall', 1], ['R ÷ fall', 1, 'title="Total R divided by the worst fall (max drawdown)"']], nums = r => [r.ph, '<b>' + plRv(r.tot) + '</b>', plRv(r.tot - b.tot), dd(r.dd), rat(r.rdd)];
+      const beats = x => !!x && x.rdd > (b.rdd == null ? -Infinity : b.rdd), top1 = L => L.reduce((m, r) => r.trades >= 10 && r.rdd != null && (!m || r.rdd > m.rdd) ? r : m, null);
+      const act = '<div class="pl-seg sm">' + [['off', 'Off'], ['on', 'On']].map(x => plChip(lp.on === (x[0] === 'on'), x[1], bot ? (lp.on === (x[0] === 'on') ? 'void 0' : fn + "('on')") : fn + "('onoff','" + x[0] + "')", 'data-lpq="' + x[0] + '"')).join('') + '</div>' + (bot ? '' : '<button type="button" class="pl-btn" onclick="plRowOpen(\'lp\')">Its settings</button>');
+      const o = { act, note: [{ id: p + 'Rule', t: lpRule(lp, S).replace('on a suggestion below', 'on a row of What to trade') + (bot || lpActive(lp) ? '' : ' It is ' + (lp.on ? 'on with nothing picked' : 'off') + ', so the other pages are not changed.') + (per.mode === 'all' ? '' : ' This Period only: pick All for the long run.') }] };
+      const how = 'Backtest only: the live bot trades as before. The phase counts the trades ' + (bot ? 'this tab takes' : 'in view') + ', closed in time order; a losing day is an IST day whose closed trades add up under 0R, and it counts once the day is over.';
+      const tap = (r, on, cells, call, lab) => ({ cls: on ? 'on' : '', attr: dp + 'opt="' + esc(lab) + '" onclick="' + call + '" style="cursor:pointer"', cells });
+      const side = (x, xl, y, yl) => [x ? cxF('Best ★', R(x.tot), xl + ', worst fall ' + F(x.dd), cxTone(x.tot)) : null, y && y !== x ? cxF('Yours now', R(y.tot), yl + ', worst fall ' + F(y.dd), cxTone(y.tot)) : null, y && y === x ? cxF('Yours now', 'The best one', yl) : null, cxF('Normal, no phase', R(b.tot), cxN(b.trades, 'trade') + ', worst fall ' + F(b.dd), cxTone(b.tot))].filter(Boolean);
+      const f = {
+        mix() {
+          const sug = lpSuggest(rep), cur = lp.keep ? lp.keep.join() : null, top = sug[0], ok = beats(top), mine = cur != null && !sug.some(x => x.keep.join() === cur) ? rep.mixes.find(x => x.keep.join() === cur) : null;
+          const row = (x, best) => { const k = x.keep.join(), on = k === cur; return { cls: on ? 'on' : '', attr: dp + 'mix="' + esc(k) + '"', cells: ['<b>' + esc(mix(x.keep)) + '</b>' + (best ? star : '')].concat(nums(x), on && lp.on ? now : '<button type="button" class="pl-btn" onclick="' + fn + '(\'mix\',\'' + k + '\')">Use</button>') }; };
+          return { ...o, q: 'What should you trade after ' + run(lp.by, lp.n) + '?',
+            a: !top ? ['', rep.types.length ? 'Not enough trades yet' : 'No alerts of these types in view', rep.types.length ? ': a mix needs 10 or more.' : '.'] : ok ? ['Best in the past: ', top.keep.length ? 'only ' + mix(top.keep) : 'nothing, a pause', ' ' + hold(lp.hold) + '. It made ' + R(top.tot) + ' with a worst fall of ' + F(top.dd) + '; trading everything made ' + R(b.tot) + ' with ' + F(b.dd) + '.'] : ['', 'Trade everything', ': no mix beats normal on R ÷ drawdown here.'],
+            main: plTbl(cols('Trade only').concat([['', 1]]), sug.map((x, i) => row(x, !i && ok)).concat(mine ? [row(mine)] : [], [{ cls: 'mut', attr: dp + 'mix="normal"', cells: ['Everything (normal)', 0, '<b>' + plRv(b.tot) + '</b>', '0', dd(b.dd), rat(b.rdd), ''] }]), { id: p + 'Mix', cls: 'pl-stack t1 vt vt-lm' }),
+            facts: top ? [cxF('With the best mix', R(top.tot), 'normal ' + R(b.tot), cxTone(top.tot)), cxF('Its worst fall', top.dd ? '−' + F(top.dd) : '0R', 'normal ' + (b.dd ? '−' + F(b.dd) : '0R'), top.dd ? 'neg' : ''), cxF('Losing phases', String(top.ph), run(lp.by, lp.n) + ', then ' + hold(lp.hold)), cxF('Mixes tried', String(rep.mixes.length), 'of ' + cxN(rep.types.length, 'type'))] : [],
+            how: 'Every mix of the types here was tested with this start and length. The best R ÷ worst fall comes first, from 10 trades or more. Use turns it on' + (bot ? ' here' : ', and every page of this tab follows it') + '. ' + how };
+        },
+        cmp() {
+          const ch = (x, y, good, g) => { if (x == null || y == null) return ''; const v = y - x, z = Math.abs(v) < 0.005; return z ? '0' : '<span class="' + (!good ? '' : v * good > 0 ? 'pl-pos' : 'pl-neg') + '">' + (g ? g(v) : plNum(v)) + '</span>'; }, int = v => plNum(Math.round(v), 0), T = v => v == null ? 'none' : plRv(v), P = rep.phases, S1 = k => P.reduce((a, q) => a + q[k], 0);
+          const kept = S1('kept'), sk = S1('skipped'), rK = S1('rKept'), rS = S1('rSkip'), days = P.reduce((a, q) => a + Math.max(0, (isFinite(q.e) ? q.e : Date.now()) - q.s), 0) / 864e5, up = w.tot - b.tot, less = b.dd - w.dd, z = v => Math.abs(v) < 0.005;
+          const X = [['Total R', T(b.tot), T(w.tot), ch(b.tot, w.tot, 1)], ['Trades', b.trades, w.trades, ch(b.trades, w.trades, 0, int)], ['Won', b.trades ? pct(b.win) : 'none', w.trades ? pct(w.win) : 'none', ch(b.win, w.win, 1, v => plNum(v, 1) + ' points')], ['Worst losing run', b.ls, w.ls, ch(b.ls, w.ls, -1, int)], ['Average R', b.trades ? T(b.avg) : 'none', w.trades ? T(w.avg) : 'none', ch(b.avg, w.avg, 1)],
+            ['Worst fall', b.dd ? plRv(-b.dd) : '0', w.dd ? plRv(-w.dd) : '0', ch(b.dd, w.dd, -1)], ['R ÷ worst fall', rat(b.rdd), rat(w.rdd), ch(b.rdd, w.rdd, 1)], ['Profit factor', rat(b.pf), rat(w.pf), ch(b.pf, w.pf, 1)], ['Average win', T(b.avgW), T(w.avgW), ch(b.avgW, w.avgW, 1)], ['Average loss', T(b.avgL), T(w.avgL), ch(b.avgL, w.avgL, 1)], ['Best trade', T(b.best), T(w.best), ch(b.best, w.best, 1)], ['Worst trade', T(b.worst), T(w.worst), ch(b.worst, w.worst, 1)]];
+          return { ...o, q: 'Does this losing phase help?', a: z(up) && z(less) ? ['', 'It changes nothing', ' in this period.'] : [up > 0 && less > 0 ? 'Yes, it made more with smaller falls: ' : up > 0 ? 'It made more, but the falls got ' + (z(less) ? 'no smaller' : 'deeper') + ': ' : less > 0 ? 'It made less, with smaller falls: ' : 'No, it made less: ', R(up), ' and a worst fall of ' + F(w.dd) + ' instead of ' + F(b.dd) + '.'], cls: 'cx-sm',
+            main: plTbl([['Number'], ['Normal', 1], ['With the phase', 1], ['Change', 1]], X.map(x => ({ attr: dp + 'row="' + x[0] + '"', cells: ['<b>' + x[0] + '</b>'].concat(x.slice(1)) })), { id: p + 'Cmp', cls: 'pl-stack t1 vt vt-lc' }),
+            facts: P.length ? [cxF('Losing phases', String(P.length), Math.round(days) + ' days in all', '', p + 'Phases'), cxF('Went in during them', R(rK), cxN(kept, 'trade') + (w.inN ? ', ' + pct(w.inWin * 100) + ' of ' + w.inN + ' closed won' : ''), cxTone(rK)), cxF('Skipped during them', R(rS), cxN(sk, 'trade') + ': what they would have made', cxTone(rS)), sk ? cxF('So the filter', (rS < 0 ? 'saved ' : 'cost ') + cxAbs(rS, 2), 'by leaving those out', rS < 0 ? 'pos' : 'neg') : null].filter(Boolean) : [cxF('Losing phases', '0', 'none in this period with this start', '', p + 'Phases')], how };
+        },
+        start() {
+          const best = top1(rep.starts), K = [['trades', 'Losing trades in a row'], ['days', 'Losing days in a row']], by = vwSub(p + 'By', K, lp.by), X = rep.starts.filter(r => r.by === by), mine = rep.starts.find(r => r.by === lp.by && r.n === lp.n);
+          return { ...o, q: 'When should the phase start?', a: best ? ['Best in the past: ', 'after ' + run(best.by, best.n), ', ' + R(best.tot) + ' with a worst fall of ' + F(best.dd) + '.'] : ['', 'Too few trades', ' to compare.'], ctl: vwSeg(bot ? 'bot' : 'lp', p + 'By', K, by),
+            main: plTbl(cols('Start after'), X.map(r => tap(r, r === mine, [r.n + (by === 'days' ? ' losing days' : ' losses') + (r === best ? star : '')].concat(nums(r)), fn + "('start','" + by + ':' + r.n + "')", r.n + (by === 'days' ? ' losing days' : ' losses'))), { id: p + 'Starts', cls: 'pl-stack t1 vt vt-lm6' }), facts: side(best, best && 'after ' + run(best.by, best.n), mine, 'after ' + run(lp.by, lp.n)), how: 'The same types and length, only the start changes. Tap a row to use it. ' + how };
+        },
+        hold() {
+          const best = top1(rep.holds), nm = h => BOT_LP_HOLD.find(x => x[0] === h)[1], mine = rep.holds.find(r => r.hold === lp.hold);
+          return { ...o, q: 'How long should the phase last?', a: best ? ['Best in the past: ', nm(best.hold).toLowerCase(), ', ' + R(best.tot) + ' with a worst fall of ' + F(best.dd) + '.'] : ['', 'Too few trades', ' to compare.'],
+            main: plTbl(cols('The phase lasts'), rep.holds.map(r => tap(r, r === mine, [nm(r.hold) + (r === best ? star : '')].concat(nums(r)), fn + "('hold','" + r.hold + "')", nm(r.hold))), { id: p + 'Holds', cls: 'pl-stack t1 vt vt-lm6' }), facts: side(best, best && nm(best.hold).toLowerCase(), mine, nm(lp.hold).toLowerCase()), how: 'The same start and types, only the length changes. Tap a row to use it. ' + how };
+        },
+        ema() {
+          const t = rep.emaTry, q = 'Does an EMA help inside the phase?'; if (t.note) return { ...o, q, a: ['', 'Not while the EMA row is on for every trade', '.'], main: '<div class="pl-box pl-empty">The EMA row is on for every trade (' + esc(sigEmaLabel(sigEmaKey())) + '). Use it only in the phase, and every EMA setup is compared here.<p><button type="button" class="pl-btn" onclick="sigLpSet(\'ind\',\'ema\')">Use it only in the phase</button></p></div>' };
+          const D = t.rows.filter(r => !r.wait), best = D.reduce((m, r) => r.st.trades >= 10 && r.st.rdd != null && (!m || r.st.rdd > m.st.rdd) ? r : m, null), none = D.find(r => !r.k);
+          return { ...o, q, a: !best ? ['', D.length ? 'Too few trades' : 'Reading daily candles', D.length ? ' to compare.' : '…'] : !best.k ? ['', 'No: the phase does best without one', '.'] : ['Best in the past: ', best.label, ', ' + R(best.st.tot) + ' with a worst fall of ' + F(best.st.dd) + (none ? '. Without one: ' + R(none.st.tot) + ' and ' + F(none.st.dd) + '.' : '.')],
+            main: plTbl([['EMA in the phase'], ['Trades', 1], ['In the phase', 1], ['Their R', 1], ['Won', 1], ['Total R', 1], ['Average R', 1], ['Worst fall', 1], ['R ÷ fall', 1]], t.rows.map(r => ({ cls: r.cur ? 'on' : '', attr: dp + 'ematry="' + esc(r.k) + '" onclick="sigLpSet(\'emause\',\'' + esc(r.k) + '\')" style="cursor:pointer"', cells: ['<b>' + esc(r.label) + '</b>' + (r === best ? star : '')].concat(r.wait ? ['reading…', '', '', '', '', '', '', ''] : [r.st.trades, r.st.inN, r.st.inN ? plRv(r.st.inTot) : '0', r.st.trades ? pct(r.st.win) : 'none', '<b>' + plRv(r.st.tot) + '</b>', r.st.trades ? plRv(r.st.avg) : 'none', dd(r.st.dd), rat(r.st.rdd)]) })), { id: p + 'EmaTry', cls: 'pl-stack t1 vt vt-le' }),
+            how: 'The Suggested EMA setups, each used only inside the phase, with this start, types, length and exits. Tap a row to use it. ' + how };
+        },
+        type() {
+          const G = rep.byType.filter(g => g.inN), srt = G.slice().sort((x, y) => y.inTot / y.inN - x.inTot / x.inN), hi = srt[0], lo = srt[srt.length - 1], n = sum(G.map(g => g.inN)), tot = sum(G.map(g => g.inTot)), won = sum(G.map(g => g.inW)), say = g => R(g.inTot / g.inN) + ' a trade in ' + cxN(g.inN, 'trade');
+          const T = (id, l, gs) => plTbl([[l], ['In phases', 1], ['Won', 1], ['Average R', 1], ['Total R', 1], ['Other times', 1, 'title="Average R outside the phases"']], gs.map(g => ({ attr: dp + 'wk="' + esc(g.k) + '"', cells: ['<b>' + esc(g.lab) + '</b>', g.inN, g.inN ? pct(g.inW / g.inN * 100) : 'none', g.inN ? plRv(g.inTot / g.inN) : 'none', g.inN ? '<b>' + plRv(g.inTot) + '</b>' : '0', g.outAvg == null ? 'none' : plRv(g.outAvg)] })), { id: p + id, cls: 'pl-stack t1 vt vt-lm6' });
+          return { ...o, q: 'What did each type do in the losing phases?', a: !G.length ? ['', 'No trades in a losing phase', ' with this start.'] : hi === lo ? [hi.lab + ' made ', say(hi), '.'] : ['Best in them: ', hi.lab, ', ' + say(hi) + '. Worst: ' + lo.lab + ', ' + say(lo) + '.'],
+            main: rep.bySet.length > 1 ? vwCards([['By type', '', T('Types', 'Type', rep.byType)], ['By strategy', '', T('SetsWk', 'Strategy', rep.bySet)]]) : T('Types', 'Type', rep.byType),
+            facts: n ? [cxF('Losing phases', String(rep.seenPh), run(lp.by, lp.n) + ', then ' + hold(lp.hold)), cxF('Trades in them', cxInt(n), pct(won / n * 100) + ' won'), cxF('All of them made', R(tot), R(tot / n) + ' a trade', cxTone(tot))] : [], wide: rep.bySet.length > 1, how: 'Every trade in the losing phases with nothing left out, same start and length. Other times = the average trade of that ' + (rep.bySet.length > 1 ? 'type or strategy' : 'type') + ' outside them. ' + how };
+        },
+        list() {
+          const P = rep.phases.slice().reverse(), day = ms => fmtDayY(istDay(ms)), pg = vwPage(P, 10, (state.ui.vwPg || {})[p], "vwPgSet('" + (bot ? p.slice(0, 3) : 'lp') + "','" + p + "',$)"), len = q => (isFinite(q.e) ? q.e : Date.now()) - q.s, lng = P.reduce((m, q) => len(q) > len(m) ? q : m, P[0]), on = P.find(q => !isFinite(q.e)), D = v => cxN(Math.max(1, Math.round(v / 864e5)), 'day');
+          return { ...o, q: 'When were the losing phases?', a: [on ? 'One is on now, since ' : 'None is on now. The last one began ', day((on || P[0]).s), '.' + (P.length > 1 ? ' ' + P.length + ' so far, the longest ' + D(len(lng)) + '.' : '')], ctl: pg.html,
+            main: plTbl([['From'], ['To'], ['Why'], ['Went in', 1], ['Their R', 1], ['Skipped', 1], ['Their R', 1]], pg.rows.map(q => [day(q.s), isFinite(q.e) ? day(q.e) : 'still on', esc(q.why), q.kept, q.kept ? '<b>' + plRv(q.rKept) + '</b>' : '0', q.skipped, q.skipped ? '<b>' + plRv(q.rSkip) + '</b>' : '0']), { id: p + 'List', cls: 'pl-stack t1 vt vt-ll' }), how: 'The newest first. Skipped trades show what they would have made. ' + how };
+        }
+      };
+      const can = { cmp: has, start: has, hold: has, ema: !!rep.emaTry, type: rep.byType.length > 0, list: has && rep.phases.length > 0 };
+      return { L: PL_LP.filter(x => can[x[0]] !== false).map(x => ({ k: x[0], l: x[1], g: x[2] })), f };
+    }
+    VW_DRAW.lp = () => renderSigLp();
+    // Opens the filters at one row ("Its settings"), and marks the row for a moment.
+    function plRowOpen(k) {
+      if (!plFiltersOpen()) plToggleFilters();
+      const r = document.querySelector('#view-signals .sig-row[data-k="' + k + '"]'); if (!r) return;
+      r.scrollIntoView({ behavior: 'smooth', block: 'center' }); r.classList.add('pl-here'); setTimeout(() => r.classList.remove('pl-here'), 2000);
+    }
 
     // ---- Breakdowns (v.365, lakky 2026-12-22: "in breakdown make it more suitable and cleaner to use as we did with
     // breakdown by"): the charts' switch in place of twelve small tables and a long scroll. A button picks one breakdown
