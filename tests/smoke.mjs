@@ -2602,9 +2602,13 @@ async function monthRunTest(seed) {
         switchTab('signals'); renderAll(); setSigSec('report'); renderSignalsTable();
         const pre = old ? '#sigBtMonthRun [data-mr="' : '#plMr_', post = old ? '"]' : '';
         const read = () => {
-          const cell = k => { const el = document.querySelector(pre + k + post); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; };
+          // v.363: on Month view the laptop look shows these on the report's Month chart, not in a Calendar strip.
+          const cxMonth = !old && (state.ui.plMv || 'month') === 'month';
+          if (cxMonth) plCxSet('months');
+          const cell = k => { if (cxMonth) { const d = document.getElementById('plCxMr_' + k); return d ? d.innerText.replace(/\s+/g, ' ').trim() : null; }
+            const el = document.querySelector(pre + k + post); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; };
           const chips = [...document.querySelectorAll(old ? '#sigBtMonthRunG .mrun-m' : '#plMrG .mrun-m')].map(x => x.dataset.mo + ':' + x.className.split(' ').pop() + ':' + x.querySelector('b').textContent);
-          return { up: cell('up'), down: cell('down'), uprun: cell('uprun'), downrun: cell('downrun'), now: cell('now'), chips, host: !!document.getElementById(old ? 'sigBtMonthRun' : 'plMonthRun') };
+          return { up: cell('up'), down: cell('down'), uprun: cell('uprun'), downrun: cell('downrun'), now: cell('now'), chips, host: !!document.getElementById(old ? 'sigBtMonthRun' : 'plMonthRun'), cxMonth };
         };
         if (!old) state.ui.plMv = 'month';
         const all = read();
@@ -2616,7 +2620,7 @@ async function monthRunTest(seed) {
         return { all, jun, wk, yr };
       }, { plan, old });
       const L = old ? 'old look: ' : 'laptop look: ', a = v.all, has = (t, re) => t != null && re.test(t);
-      check(a.host, L + 'no Months up and down block');
+      check(old ? a.host : !a.host && a.cxMonth, L + (old ? 'no Months up and down block' : 'Month view repeats the Month chart in a strip'));
       check(has(a.up, /Up months 4 of 8 50% made money/i), L + 'up months: ' + a.up);
       check(has(a.down, /Down months 2 of 8 25% lost · 1 at 0R · 1 with no trades/i), L + 'down months: ' + a.down);
       check(has(a.uprun, /Longest up run 3 months Jun '26 – Aug '26/i), L + 'longest up run: ' + a.uprun);
@@ -2679,21 +2683,17 @@ async function reportChartsRun(seed) {
     }, plan);
     const is = (got, want, m) => check(got === want, m + ': ' + JSON.stringify(got) + ' not ' + JSON.stringify(want));
     is(v.first, 'growth', 'opens on Growth'); check(v.gone, 'the old equity, spread and big wins blocks are gone');
-    is(v.chips, 'Growth, Falls, Win / loss sizes, Big wins, Losing runs, Year, Month, Weekday, Long / short', 'the nine buttons');
+    is(v.chips, 'Growth, Win / loss sizes, Big wins, Year, Month, Weekday, Long / short', 'the seven buttons (v.363: Falls and Losing runs are the Losing stretch section)');
     check(/14 trades · 3 Nov 2025 – 10 Mar 2026/.test(v.head), 'the days it covers run to today: ' + v.head);
     const want = {
       growth: ['Yes. +6.9R in 4 months, and 1 of 2 years made money.', { Total: '+6.9R | 14 trades', 'Average trade': '+0.49R | after fees', 'Average month': '+1.7R | 4 months', 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', Now: 'At its high | last new high 25 Feb 2026' },
         ['3 Nov 2025 total +2.0R · 1 trade that day, +2.0R (C0) · at its high', '10 Mar 2026 total +6.9R · no trade since 25 Feb 2026'], ['2025 9 22% −0.07 −0.60 −0.60', '2026 5 80% +1.50 +7.50 +6.90'], ''],
-      falls: ['The worst one lost 5.1R from the high. A new high came 90 days later.', { 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', 'Falls deeper than 5R': '1 | in 4 months', 'Longest wait for a new high': '90 days | 14 Nov 2025 – 12 Feb 2026', Now: 'At its high | last new high 25 Feb 2026' },
-        ['−5.1R high on 14 Nov 2025 · lowest on 8 Jan 2026 · new high on 12 Feb 2026 · 7 trades under the high', '−2.0R high on 3 Nov 2025 · lowest on 5 Nov 2025 · new high on 14 Nov 2025 · 2 trades under the high'], ['14 Nov 2025 8 Jan 2026 12 Feb 2026 90 7 −5.10', '3 Nov 2025 5 Nov 2025 14 Nov 2025 11 2 −2.00'], '--'],
       sizes: ['Only 43 of 100 trades win, but an average win is 2.6 times an average loss, so it still makes money.', { Won: '43% | 6 of 14 trades', 'Average win': '+2.33R | 6 trades', 'Average loss': '−0.89R | 8 trades, break-evens too', 'Wins needed to break even': '28% | you win 43%', 'For every 1R lost': '1.97R won | profit factor' },
         ['Full stop 7 trades, 50% of all · −1.00R each · −7.0R together · from −1.00R to −1.00R', 'Win over 3R 2 trades, 14% of all · +4.25R each · +8.5R together · from +3.50R to +5.00R'],
         ['Full stop 7 50% −1.00 −1.00 −1.00 −7.00', 'Break-even 1 7% −0.10 −0.10 −0.10 −0.10', 'Small win 1 7% +0.50 +0.50 +0.50 +0.50', 'Win of 1R to 2R 1 7% +1.00 +1.00 +1.00 +1.00', 'Win of 2R to 3R 2 14% +2.00 +2.00 +2.00 +4.00', 'Win over 3R 2 14% +4.25 +3.50 +5.00 +8.50', 'All trades 14 100% +0.49 −1.00 +5.00 +6.90'], '.-.-.+.+.+.+'],
       big: ['No. Take out the best trade and it still makes +1.9R, +0.15R a trade.', { 'Trades that make all the profit': '2 of 14 | the best 14.3% add up to +6.9R', 'Best 5% made': '72% | 1 trade, +5.0R', 'Average without them': '+0.15R | now +0.49R a trade', 'Best trade': '+5.00R | C11, 12 Feb 2026' },
         ['All trades 14 trades · 43% won · +0.49R each · worst fall −5.1R', 'Without the best 3 trades they made +10.5R · the rest: 11 trades · 27% won · −0.33R each · worst fall −7.1R'],
         ['Nothing (all trades) — — — +6.90 +0.49 43% −5.10', 'The best trade 1 +5.00 72% +1.90 +0.15 38% −5.10', 'Top 20% of trades (3) 3 +10.50 152% −3.60 −0.33 27% −7.10', 'Wins over 2R 2 +8.50 123% −1.60 −0.13 33% −7.10', 'Wins over 3.5R 1 +5.00 72% +1.90 +0.15 38% −5.10'], '.+-'],
-      runs: ['Expect long runs. 5 or more losses in a row came once, and the longest was 6.', { 'Longest losing run': '6 trades | 2 Dec 2025 – 8 Jan 2026, −5.1R', '5 or more in a row': '1 time | in 4 months', 'A usual losing run': '4.0 trades | the average of 2 runs', 'Longest winning run': '4 trades | 20 Jan – 25 Feb 2026, +8.5R' },
-        ['1 loss 0 times · 0 trades in them · 0R together', '6 to 9 losses in a row 1 time · 6 trades in them · −5.1R together'], ['1 0 0% 0 0.00', '2 1 50% 2 −2.00', '3 0 0% 0 0.00', '4 0 0% 0 0.00', '5 0 0% 0 0.00', '6 to 9 1 50% 6 −5.10'], '--'],
       years: ['1 of 2 did. 2026 is the best so far with +7.5R. 2025 is the worst with −0.6R.', { '2025, a month': '−0.3R | −0.07R a trade · worst fall −4.1R', '2026, a month': '+3.3R | +1.50R a trade · worst fall −1.0R' },
         ['2025 −0.6R · 9 trades · 2 won (22%) · −0.07R each · best +3.5R C3, 14 Nov 2025 · worst −1.0R C1, 5 Nov 2025', '2026 +7.5R · 5 trades · 4 won (80%) · +1.50R each · best +5.0R C11, 12 Feb 2026 · worst −1.0R C9, 8 Jan 2026'], ['2025 9 22% −0.07 −4.10 −0.60', '2026 5 80% +1.50 −1.00 +7.50'], '-+'],
       months: ['2 of 4 months made money. Best: Feb 2026 (+7.5R). Worst: Dec 2025 (−4.1R).', { 'Up months': '2 of 4 | 50% made money', 'Down months': '1 of 4 | 25% lost · 1 at 0R', 'Longest up run': "1 month | Nov '25", 'Longest down run': "1 month | Dec '25", 'Run now': "1 month up | to Feb '26" },
@@ -8144,7 +8144,7 @@ async function phoneFitRun() {
       const wide = await page.evaluate(() => ['plBestNums', 'plBestFair', 'plBestCh', 'plBestTop', 'plLogT', 'plOvPeriod', 'plBigT'].map(id => document.getElementById(id)).filter(t => t && t.offsetParent && t.scrollWidth > t.parentElement.clientWidth + 1).map(t => t.id + ' ' + t.scrollWidth + '/' + t.parentElement.clientWidth));
       check(!wide.length, k + ' tables wider than the phone: ' + wide.join(', '));
       // Each of the nine charts, its numbers open: nothing off the screen, no word cut off or run over another.
-      if (k === 'report') for (const c of ['growth', 'falls', 'sizes', 'big', 'runs', 'years', 'months', 'days', 'side']) {
+      if (k === 'report') for (const c of ['growth', 'sizes', 'big', 'years', 'months', 'days', 'side']) {
         await page.evaluate(c => { plCxSet(c); const d = document.querySelector('#plCx .cx-more'); if (d) d.open = true; }, c); await page.waitForTimeout(60);
         const q = await page.evaluate(() => {
           const s = document.querySelector('#plCxPlot svg'), out = []; if (!s) return ['not drawn'];
@@ -8401,7 +8401,7 @@ async function proLapRun() {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => { setSigKind('trendline'); state.ui.sigSec = 'overview'; renderSignalsTable(); });
     await page.waitForTimeout(300);
-    check(!head.oldOv && /Equity/.test(head.ov) && /By period/.test(head.ov) && /Right now/.test(head.ov) && /What stands out/.test(head.ov), 'Overview is the pro one: ' + head.ov.slice(0, 80));
+    check(!head.oldOv && /Growth chart/.test(head.ov) && !/Tap or drag/.test(head.ov) && /By period/.test(head.ov) && /Right now/.test(head.ov) && /What stands out/.test(head.ov), 'Overview is the pro one: ' + head.ov.slice(0, 80));
     // All filters opens the panels; Reset shows once a filter is changed.
     await page.click('#plAllFilters');
     check(await page.evaluate(() => document.querySelector('#view-signals .sig-panels').offsetParent !== null), 'All filters opens the panels');
@@ -8419,9 +8419,9 @@ async function proLapRun() {
     const rep = await page.evaluate(() => { const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); const tot = g.reduce((a, x) => a + x.o.r, 0); setSigBtDim('side'); return { txt: document.getElementById('pl_report').textContent, tot: rfmt(tot).replace('-', '−'), rows: document.querySelectorAll('#plBdT tbody tr').length }; });
     check(rep.txt.indexOf(rep.tot) !== -1, 'report Total R ' + rep.tot);
     check(rep.rows === 2, 'Break down by side: 2 rows, got ' + rep.rows);
-    // Report: the numbers the header already shows are folded away (More numbers), the rest stay open.
-    const fold = await page.evaluate(() => { const d = document.querySelector('#pl_report details[data-plfold="rpMore"]'); return { has: !!d, open: d && d.open, main: [...document.querySelectorAll('#pl_report > section .pl-kpi .pl-l')].map(x => x.textContent).slice(0, 8).join() }; });
-    check(fold.has && !fold.open && /Fill rate/.test(fold.main) && !/Win rate/.test(fold.main), 'report folds the header repeats: ' + JSON.stringify(fold));
+    // Report: the numbers the header already shows are not repeated (v.363: the More numbers fold is gone; Spread and Alerts a day joined the row).
+    const fold = await page.evaluate(() => { const d = document.querySelector('#pl_report details[data-plfold="rpMore"]'); return { has: !!d, main: [...document.querySelector('#pl_report .pl-kpi').querySelectorAll('.pl-l')].map(x => x.textContent).join() }; });
+    check(!fold.has && /Fill rate/.test(fold.main) && /Spread \(SD\)/.test(fold.main) && /Alerts a day/.test(fold.main) && !/Win rate|Expectancy|Profit factor|Max drawdown|Graded alerts/.test(fold.main), 'report skips the header repeats: ' + JSON.stringify(fold));
     // v.347: a shut fold that takes real work (Outcomes / thin stops, Top coins vs all) is drawn when it is opened.
     const lazy = await page.evaluate(() => {
       const d = document.querySelector('#pl_report details[data-plfold="rpEnds"]'); if (!d) return { none: true };
@@ -8429,7 +8429,7 @@ async function proLapRun() {
       d.open = true; plFoldSet(d);
       const after = d.querySelector('.pl-fb').textContent;
       d.open = false; plFoldSet(d);
-      return { before, ends: /How they ended/.test(after) && /If you skip thin stops/.test(after) && /Stop width/.test(after) && /Time of day/.test(after) };
+      return { before, ends: /Stop at least/.test(after) && !/How they ended|Time of day/.test(after) && /If you skip thin stops/.test(d.querySelector('summary').textContent) };
     });
     check(lazy.before === 0 && lazy.ends, 'report fold drawn when opened: ' + JSON.stringify(lazy));
     // Alert log: the Won chip lists only wins, the search keeps one coin.
@@ -8476,11 +8476,12 @@ async function proLapRun() {
     await page.evaluate(() => { state.ui.sigEst = { p: '1w' }; setSigSec('est'); });
     await page.waitForTimeout(500);
     const est = await page.evaluate(() => { const num = t => parseFloat(String(t).replace('−', '-').replace(/[^0-9.\-]/g, ''));
-      const row = [...document.querySelectorAll('#plEstRange tbody tr')].find(tr => tr.cells[0].innerText === 'Net R'), kv = document.querySelector('#sigEstStats [data-est="r"]');
+      // v.363: the Range table is gone (it repeated these cards); the cards and the spread chart stay.
+      const row = null, gone = !document.getElementById('plEstRange'), kv = document.querySelector('#sigEstStats [data-est="r"]');
       const big = kv && kv.querySelector('.text-base,.text-lg,.text-xl,b,div div'), sub = kv ? kv.innerText : '';
       const m = /8 in 10: (\S+)R to (\S+)R/.exec(sub.replace(/−/g, '-'));
-      return { ok: !!row, likely: row && num(row.cells[2].innerText), bad: row && num(row.cells[1].innerText), good: row && num(row.cells[3].innerText), kpi: sub, r10: m && +m[1], r90: m && +m[2], bars: document.querySelectorAll('#plEstHist .pl-hb>i').length }; });
-    check(est.ok && est.bars > 0 && est.r10 != null && Math.abs(est.bad - est.r10) < 0.006 && Math.abs(est.good - est.r90) < 0.006 && est.kpi.replace(/−/g, '-').indexOf(est.likely.toFixed(2)) !== -1, 'estimator range = its own numbers: ' + JSON.stringify(est));
+      return { gone, kpi: sub, r10: m && +m[1], r90: m && +m[2], bars: document.querySelectorAll('#plEstHist .pl-hb>i').length }; });
+    check(est.gone && est.bars > 0 && est.r10 != null && est.r90 != null && est.r10 <= est.r90, 'estimator: cards and spread chart, no Range copy: ' + JSON.stringify(est));
     await page.evaluate(async () => { setSigSec('best'); await new Promise(r => setTimeout(r, 200)); bsRun(); await new Promise(r => setTimeout(r, 300)); let i = 0; while (BS.busy && i++ < 900) await new Promise(r => setTimeout(r, 100)); });
     await page.waitForTimeout(300);
     const best = await page.evaluate(() => { const r = BS.res, tot = [...document.querySelectorAll('#plBestNums tbody tr')].find(tr => tr.cells[0].innerText === 'Total R');
@@ -8499,11 +8500,16 @@ async function proLapRun() {
     check(best.has && best.tot === best.want && best.top === best.wantTop && best.oldHidden && best.kept, 'best settings summary = the search result: ' + JSON.stringify(best));
     // Under the settings to change, the card says what its numbers cover (v.312): all dates, not the Period.
     check(/^These numbers are over all dates \(.+\), (the same as your Period\.|not your Period\..*Use sets Period to All)/.test(best.scope), 'the laptop card says its numbers cover all dates: ' + JSON.stringify(best.scope));
-    // Dashboard: its 6 numbers on the dashboard only.
+    // Dashboard: its 4 numbers on the dashboard only (v.363: Today and the goal have their own cards; no equity / daily copies).
     await page.evaluate(() => switchTab('dashboard'));
     await page.waitForTimeout(300);
-    const dash = await page.evaluate(() => ({ kpi: document.querySelectorAll('#plDash .pl-kpi>div').length, vis: document.getElementById('plDash').offsetParent !== null }));
-    check(dash.vis && dash.kpi === 6, 'dashboard pro numbers: ' + JSON.stringify(dash));
+    const dash = await page.evaluate(() => { const vis = e => !!e && e.offsetParent !== null && getComputedStyle(e).display !== 'none';
+      return { kpi: [...document.querySelectorAll('#plDash .pl-kpi>div')].map(d => d.querySelector('span').innerText.trim()).join('|'), vis: vis(document.getElementById('plDash')),
+        eq: !!document.getElementById('plDashEq'), daily: !!document.getElementById('dashDaily'),
+        ribbon: [...document.querySelectorAll('#kpiRibbon > div')].map(d => d.querySelector('span').innerText.trim()).join('|'),
+        head: vis(document.getElementById('activeTradesCountBadge')) || vis(document.querySelector('.mo-net')), foot: vis(document.getElementById('chartBalLabel')) || vis(document.getElementById('chartStartLabel')) }; });
+    check(dash.vis && /^Balance\|(Month|All-time) P&L\|Win rate\|Avg trade$/i.test(dash.kpi) && !dash.eq && !dash.daily, 'dashboard pro numbers: ' + JSON.stringify(dash));
+    check(!/Net P&L|Win rate|Expectancy/i.test(dash.ribbon) && /Profit factor/i.test(dash.ribbon) && !dash.head && !dash.foot, 'dashboard repeats cut (ribbon, month line, chart footer): ' + JSON.stringify(dash));
     await page.evaluate(() => switchTab('signals'));
     check(await page.evaluate(() => document.getElementById('plDash').offsetParent === null), 'dashboard numbers hidden on Signals');
     // v.271 audit: header fits with 5-digit counts, no doubled word, wins green in the spread, memos give the same answers.
@@ -8616,9 +8622,12 @@ async function proLapRun() {
         { pair: 'B-XAU_USDT', side: 'long', status: 'open', qty: 1, entry: 2000, risk: 2, stopPct: 1 }], read: Date.now() });
       botPx = { at: 0, map: null, busy: false, tried: 0 };
       switchTab('dashboard'); await botPxKick(true); await new Promise(r => setTimeout(r, 50));
-      const c = document.getElementById('dashBotOpen'), row = k => { const r = c.querySelector('[data-botpos="' + k + '"]'); return r ? [...r.cells].map(x => x.innerText.replace(/\s+/g, ' ').trim()) : null; };
+      // v.363: Home shows one line (count, P&L, link); the table is the Auto trade desk's.
+      const dl = document.getElementById('dashBotOpen'), dashLine = dl ? { table: !!dl.querySelector('table'), h: dl.querySelector('.pro-h').innerText.replace(/\s+/g, ' ') } : null;
+      const tmp = document.createElement('div'); tmp.innerHTML = proBotOpenHtml('bot', '');
+      const c = tmp.firstElementChild, row = k => { const r = c.querySelector('[data-botpos="' + k + '"]'); return r ? [...r.cells].map(x => x.innerText.replace(/\s+/g, ' ').trim()) : null; };
       const o = { head: [...c.querySelectorAll('thead th')].map(x => x.innerText.trim()), doge: row('DOGE'), zec: row('ZEC'), pepe: row('1000PEPE'), xau: row('XAU'), h: c.querySelector('.pro-h').innerText, note: c.querySelector('p').innerText,
-        px: botPxOf('B-1000PEPE_USDT'), opt: botPxOf('C-BTC-90000-201226') };
+        px: botPxOf('B-1000PEPE_USDT'), opt: botPxOf('C-BTC-90000-201226'), dashLine };
       state.ui.botLive = keep; switchTab('signals');
       return o;
     });
@@ -8630,6 +8639,7 @@ async function proLapRun() {
     check(pos.zec && /In profit/.test(pos.zec[2]) && /\(\+0\.39R\)/.test(pos.zec[8]), 'ZEC short +0.39R: ' + JSON.stringify(pos.zec));
     check(pos.pepe && /Order placed · 2\.04% to entry/.test(R(pos.pepe[2])) && Math.abs(pos.px - 0.01) < 1e-9 && pos.opt === null, '1000PEPE from Delta PEPE x1000, order waiting: ' + JSON.stringify(pos.pepe) + ' ' + pos.px);
     check(pos.xau && pos.xau[4] === '—' && pos.xau[8] === '—' && pos.xau[2] === 'Open', 'no Delta price: dashes: ' + JSON.stringify(pos.xau));
+    check(pos.dashLine && !pos.dashLine.table && /3 open · 1 order waiting · P&L/.test(pos.dashLine.h) && /Auto trade/.test(pos.dashLine.h), 'Home: bot positions in one line with a link: ' + JSON.stringify(pos.dashLine));
     check(/P&L/.test(pos.h) && /at \d\d:\d\d/.test(pos.h) && /Delta's live price, read \d\d:\d\d/.test(pos.note), 'header P&L total and note: ' + JSON.stringify([pos.h, pos.note]));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
