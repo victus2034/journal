@@ -2605,10 +2605,14 @@ async function monthRunTest(seed) {
           const chips = [...document.querySelectorAll(old ? '#sigBtMonthRunG .mrun-m' : '#plMrG .mrun-m')].map(x => x.dataset.mo + ':' + x.className.split(' ').pop() + ':' + x.querySelector('b').textContent);
           return { up: cell('up'), down: cell('down'), uprun: cell('uprun'), downrun: cell('downrun'), now: cell('now'), chips, host: !!document.getElementById(old ? 'sigBtMonthRun' : 'plMonthRun') };
         };
+        if (!old) state.ui.plMv = 'month';
         const all = read();
+        // v.355: inside Calendar the strip follows Month / Week / Year (whole view).
+        let wk = null, yr = null;
+        if (!old) { plMvSet('week'); wk = read(); plMvSet('year'); yr = read(); plMvSet('month'); }
         state.ui.sigPeriod = { mode: 'custom', from: '2026-06-01', to: '2026-08-31' }; renderSignalsTable();
         const jun = read();
-        return { all, jun };
+        return { all, jun, wk, yr };
       }, { plan, old });
       const L = old ? 'old look: ' : 'laptop look: ', a = v.all, has = (t, re) => t != null && re.test(t);
       check(a.host, L + 'no Months up and down block');
@@ -2617,9 +2621,16 @@ async function monthRunTest(seed) {
       check(has(a.uprun, /Longest up run 3 months Jun '26 – Aug '26/i), L + 'longest up run: ' + a.uprun);
       check(has(a.downrun, /Longest down run 2 months Mar '26 – Apr '26/i), L + 'longest down run: ' + a.downrun);
       check(has(a.now, /Run now 3 months up to Aug '26/i), L + 'run now: ' + a.now);
-      check(a.chips.join(' ') === "2026-01:up:+2.0R 2026-02:fl:0.0R 2026-03:dn:−1.0R 2026-04:dn:−1.0R 2026-05:fl:— 2026-06:up:+2.0R 2026-07:up:+1.0R 2026-08:up:+1.0R", L + 'month tags: ' + a.chips.join(' '));
+      if (old) check(a.chips.join(' ') === "2026-01:up:+2.0R 2026-02:fl:0.0R 2026-03:dn:−1.0R 2026-04:dn:−1.0R 2026-05:fl:— 2026-06:up:+2.0R 2026-07:up:+1.0R 2026-08:up:+1.0R", L + 'month tags: ' + a.chips.join(' '));
+      else check(!a.chips.length, L + 'month tags should be gone (Calendar boxes show the months)');
       const j = v.jun;
-      check(has(j.up, /Up months 3 of 3/i) && has(j.down, /Down months 0 of 3/i) && has(j.uprun, /3 months Jun '26 – Aug '26/) && has(j.downrun, /— no down month/) && j.chips.length === 3, L + 'Period Jun-Aug: ' + JSON.stringify(j));
+      check(has(j.up, /Up months 3 of 3/i) && has(j.down, /Down months 0 of 3/i) && has(j.uprun, /3 months Jun '26 – Aug '26/) && has(j.downrun, /— no down month/) && (!old || j.chips.length === 3), L + 'Period Jun-Aug: ' + JSON.stringify(j));
+      if (!old) {
+        // Weeks 5 Jan - 17 Aug 2026 = 33: up = the weeks of 10 Jan, 3 Feb, 9 Jun, 14 Jul, 21 Aug; down = 20 Feb, 4 Mar, 7 Apr, 5 Aug.
+        const w = v.wk || {}, y = v.yr || {};
+        check(has(w.up, /Up weeks 5 of 33/i) && has(w.down, /Down weeks 4 of 33 .*24 with no trades/i) && has(w.uprun, /1 week W\d+ '26/) && has(w.now, /Run now 1 week up to W34 '26/i), L + 'weeks: ' + JSON.stringify(w));
+        check(has(y.up, /Up years 1 of 1 100% made money/i) && has(y.down, /Down years 0 of 1/i) && has(y.now, /Run now 1 year up to 2026/i), L + 'years: ' + JSON.stringify(y));
+      }
     } catch (e) { errs.push((old ? 'old look' : 'laptop look') + ' threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
     await ctx.close();
   }
@@ -2718,6 +2729,80 @@ async function sigBacktestRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('signals backtest: ' + e); });
 }
 
+// Period All ended on the last trade the filters kept while 12 Months ended today, over the same trades (lakky,
+// 2026-12-22: "issue when i click on it shows trade till 5 nov and but when i click on 12m it shows right last data so
+// fix all date data"). By hand, on 22 Dec 2026: 11 alerts on Mondays from 3 Mar 2025 to 2 Nov 2026 (+2 -1 -1 -1 +2 +2 -1
+// +2 +2 -1 +2 = +7R, deepest fall 3R, 3 Mar - 6 Oct 2025), then 5 on other days up to 20 Dec. Weekday Monday keeps the 11.
+// 3 Mar 2025 - 22 Dec 2026 = 660 days, so +0.07R a week (+0.08R over the 610 days to the last trade).
+async function allDatesRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const view = ui => page.evaluate(async ui => {
+    Object.assign(state.ui, ui); renderSignalsTable(); await new Promise(r => setTimeout(r, 60));
+    const t = id => ((document.getElementById(id) || {}).innerText || '').replace(/\s+/g, ' ').trim(), c = plFilterChips(), g = sigGraded(sigView.pairs);
+    return { per: c[0][1], hint: t('sigPeriodHint'), span: t('plSpan'), gap: t('plGap'), n: g.length, last: g.length ? g[g.length - 1].pr.signal.date : '', dd: [...document.querySelectorAll('#plKpiTop > *')].map(x => x.innerText.replace(/\s+/g, ' ')).join(' | '),
+      all: (([...document.querySelectorAll('#plOvPeriod tbody tr')].pop() || {}).innerText || '').split('\t')[0].trim() };
+  }, ui);
+  const P = (mode, from, to) => ({ sigPeriod: { mode, from: from || '', to: to || '' }, sigDay: '' });
+  try {
+    await page.clock.setFixedTime(new Date('2026-12-22T10:00:00+05:30'));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 8000 });
+    await page.evaluate(() => {
+      const L = [['2025-03-03', 2], ['2025-06-02', -1], ['2025-09-01', -1], ['2025-10-06', -1], ['2026-01-05', 2], ['2026-03-02', 2], ['2026-05-04', -1], ['2026-07-06', 2], ['2026-09-07', 2], ['2026-10-05', -1], ['2026-11-02', 2],
+        ['2026-11-10', 2], ['2026-11-18', -1], ['2026-12-10', -1], ['2026-12-19', -1], ['2026-12-20', 2]];
+      state.signals = L.map(([date, r], i) => ({ id: 'ad' + i, key: 'ad' + i, kind: 'trendline', date, time: '10:00', symbol: 'D' + i + 'USD', side: 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
+        filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, entry: 100, stop: 99 }));
+      Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'overview', sigChan: '', mktFilter: '', mvFilter: '', sigTgt: '', sigNoFee: false, sigDow: 'mon', sigNews: 'keep', sigCap: 0, sigOne: false, sigLp: null });
+      switchTab('signals');
+    });
+    const all = await view(P('all')), y = await view(P('12m'));
+    check(all.per === 'All (3 Mar 2025 → 22 Dec 2026)' && all.hint.indexOf('All · 3 Mar 2025 → 22 Dec 2026') === 0 && all.span === '3 Mar 2025 → 22 Dec 2026 · 660 days', 'All runs from the first alert to today: ' + JSON.stringify([all.per, all.hint, all.span]));
+    check(y.per === '22 Dec 2025 → 22 Dec 2026' && y.span === '22 Dec 2025 → 22 Dec 2026 · 366 days', '12 Months ends the same day: ' + JSON.stringify([y.per, y.span]));
+    check(all.n === 11 && y.n === 7 && all.last === '2026-11-02' && y.last === '2026-11-02', 'same trades as before, the last on 2 Nov in both: ' + JSON.stringify([all.n, y.n, all.last, y.last]));
+    const gap = 'No trade after 2 Nov 2026: your filters left out all 5 newer alerts. Weekday 5.';
+    check(all.gap === gap && y.gap === gap, 'both say why nothing came since: ' + JSON.stringify([all.gap, y.gap]));
+    check(/3 Mar 2025 – 6 Oct 2025/.test(all.dd) && all.all === 'All · 3 Mar 2025 – 22 Dec 2026' && y.all === 'All · 22 Dec 2025 – 22 Dec 2026', 'the fall has its year, the All row the view\'s days: ' + JSON.stringify([all.dd.slice(-60), all.all, y.all]));
+    // Open ends, a past Period, no filter, one day: the bound that is missing comes from the view; no note without a gap.
+    const o = [await view(P('custom', '', '2026-06-30')), await view(P('custom', '2026-06-01', '')), await view(P('custom', '2025-04-01', '2025-09-30')), await view(Object.assign(P('all'), { sigDow: '' })), await view({ sigDay: '2026-11-02', sigDow: 'mon' })];
+    check(o[0].per === '3 Mar 2025 → 30 Jun 2026' && o[1].per === '1 Jun → 22 Dec 2026' && o[2].per === '1 Apr → 30 Sep 2025' && o[3].per === 'All (3 Mar 2025 → 22 Dec 2026)', 'open and past Periods: ' + JSON.stringify(o.map(x => x.per)));
+    check(!o[0].gap && o[1].gap === gap && !o[2].gap && !o[3].gap && o[3].last === '2026-12-20' && !o[4].gap, 'the note only where newer alerts were left out: ' + JSON.stringify(o.map(x => x.gap)));
+    // What each filter leaves out is counted on its own, the whole-list rules by what they took: 5 newer alerts, Grade C (4 touches
+    // on a 1% stop) and Weekday, then a rule that took the 1 that would be left.
+    const by = await page.evaluate(() => { const L = state.signals.map(signal => ({ signal })), kept = L.slice(0, 11), late = L.slice(11), none = { btcHere: false, niftyHere: false, skip: {}, emaO: null, volX: 0, adxO: null, grK: '' };
+      return [sigGapOf(L, kept, Object.assign({ dowK: 'mon,sat' }, none), [['Losing phase', kept.concat(late[3]), kept]]), sigGapOf(L, L.slice(0, 15), Object.assign({ dowK: '' }, none), []), sigGapOf(L, [], Object.assign({ dowK: '' }, none), [])]; });
+    check(JSON.stringify(by) === '[{"last":"2026-11-02","n":5,"by":[["Weekday",4],["Losing phase",1]]},null,null]', 'who left them out: ' + JSON.stringify(by));
+    // Numbers a week / a day / a month: over the view's days, quiet weeks in. The report, Compare and the Estimator agree.
+    await view(Object.assign(P('all'), { sigDow: 'mon' }));
+    const rate = await page.evaluate(async () => {
+      const t = id => ((document.getElementById(id) || {}).innerText || '').replace(/\s+/g, ' ').trim(), wait = ms => new Promise(r => setTimeout(r, ms));
+      setSigSec('report'); await wait(60); const rep = t('pl_report');
+      setSigSec('est'); await wait(60); const est = t('sigEstBasis'), last = (document.querySelector('#sigEstStats [data-est="last"]') || {}).innerText || '';
+      const c = slotCmpRun('trendline', slotSnap('trendline'), 'own'), c12 = slotCmpRun('trendline', slotSnap('trendline'), '12m');
+      const b = bsPairs(matchSignals('trendline'), { from: '', to: '' });
+      return { rep: (rep.match(/R a week (\S+R) (\d+) weeks/) || []).slice(1), est, last: last.replace(/\s+/g, ' '), cmp: [c.from, c.to, +(c.st.tot / c.weeks).toFixed(2), c12.from, c12.to, +c12.weeks.toFixed(2)], base: [b.pairs.length, b.base.length] };
+    });
+    check(JSON.stringify(rate.rep) === '["+0.07R","94"]' && JSON.stringify(rate.cmp) === '["2025-03-03","2026-12-22",0.07,"2025-12-22","2026-12-22",' + (352 / 7).toFixed(2) + ']', 'R a week over 660 days, in the report and in Compare: ' + JSON.stringify([rate.rep, rate.cmp]));
+    check(rate.est.indexOf('From 11 graded alerts over 660 days (3 Mar 2025 → 22 Dec 2026)') === 0 && /^Last 1 month, real \+0\.00R 0 trades/i.test(rate.last), 'the Estimator counts them too, and the last month made nothing: ' + JSON.stringify([rate.est.slice(0, 90), rate.last]));
+    check(JSON.stringify(rate.base) === '[11,16]', 'the view before the filters: ' + JSON.stringify(rate.base));
+    // Phone: the note wraps, nothing runs off the page.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const ph = await view(Object.assign(P('all'), { sigSec: 'overview' })), sw = await page.evaluate(() => document.documentElement.scrollWidth);
+    check(ph.gap === gap && sw <= 390, 'phone: ' + JSON.stringify([ph.gap, sw]));
+  } catch (e) {
+    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
+  }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals: Period All runs to today like 12 Months, the note says why no newer trade, rates count quiet days');
+  errs.forEach(e => { console.log('     ' + e); failures.push('all dates: ' + e); });
+}
+
 // Worst week / worst month (v.227, lakky 2026-12-05: "add a filter on worst week and month so i can see what can be
 // the worst output come"): the cards on top of Signals and in the Demo account worked out by hand, and a tap makes
 // the whole tab that week / month (Period Custom) with Back to the period it came from.
@@ -2734,6 +2819,7 @@ async function worstSpanRun(seed) {
     return { p: [p.mode, p.from, p.to, !!p.worst], strip: t('sigEdgeStrip').replace(/\s+/g, ' '), note: t('sigWorstNote').replace(/\s+/g, ' '), sum: t('sigWhichSum'),
       inputs: [document.getElementById('sigCustomFrom').value, document.getElementById('sigCustomTo').value], wide: document.documentElement.scrollWidth }; });
   try {
+    await page.clock.setFixedTime(new Date('2026-12-01T12:00:00+05:30'));   // its dates read without a year this year
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
     // ---- Pure: a tie goes to the newer span, a span is cut to the period, a whole month by its name ----
@@ -3465,7 +3551,8 @@ async function estimatorRun(seed) {
       market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H', filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: 99, entry: 100 });
     state.signals = [];
     for (let d = 1; d <= 14; d++) { state.signals.push(sg(d, '10:00', -1, state.signals.length)); state.signals.push(sg(d, '11:00', 2, state.signals.length)); }
-    Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false });
+    // A Period of these 14 days: All runs to today (v.357), so the quiet days since would count too (allDatesRun).
+    Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'custom', from: '2026-10-01', to: '2026-10-14' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false });
     // Made-up coins aren't on Delta: money with real orders off (any size).
     state.ui.sigDemo = Object.assign({}, state.ui.sigDemo || {}, { real: false, start: 100, mode: 'pct', pct: 1, cur: 'USD' });
     if (fresh) delete state.ui.sigEst;
@@ -3486,7 +3573,7 @@ async function estimatorRun(seed) {
     check(bar.indexOf('Estimator') === bar.indexOf('Demo account') + 1, 'Estimator tab right after Demo account: ' + JSON.stringify(bar));
     await page.evaluate(() => setSigSec('est'));
     let t = await text();
-    check(t.includes('From 28 graded alerts over 14 days (1 Oct → 14 Oct): 2.0 a day · average +0.50R · 50% won.'), 'basis line: ' + t.slice(0, 600));
+    check(t.includes('From 28 graded alerts over 14 days (1 Oct → 14 Oct 2026): 2.0 a day · average +0.50R · 50% won.'), 'basis line: ' + t.slice(0, 600));
     check(t.includes('Money as the Demo account: $100.00 start · 1% of the balance a trade · any size · fees on'), 'money line: ' + t.slice(0, 600));
     // Default period: 1 month (30 days), longer than the 14-day history: said so, no real last month.
     let c = await cards();
@@ -7854,6 +7941,8 @@ async function phoneFitRun() {
       if (k === 'alerts') {
         const c = await page.evaluate(() => { const r = document.querySelector('#plLogT tbody tr'), td = l => r.querySelector('td[data-l="' + l + '"]').getBoundingClientRect(); return { grid: getComputedStyle(r).display, first: td('Symbol').top < td('Entry').top, label: getComputedStyle(r.querySelector('td[data-l="Entry"]'), '::before').content }; });
         check(c.grid === 'grid' && c.first && c.label === '"Entry"', 'alert log card: ' + JSON.stringify(c));
+        const cut = await page.evaluate(() => [...document.querySelectorAll('#pl_alerts [data-plf]')].filter(b => b.getBoundingClientRect().right > innerWidth).map(b => b.innerText));
+        check(!cut.length, 'alert log chips cut off at the screen edge: ' + cut.join(', '));
       }
     }
     // Bars that scroll sideways have nothing to scroll up and down (v.352): with 1px spare, iPhone dragged the tabs out of the bar.
@@ -8137,6 +8226,30 @@ async function proLapRun() {
       return { won, eth, n: document.querySelectorAll('#plLogT tbody tr').length };
     });
     check(log.won && log.eth && log.n > 0 && log.n <= 25, 'alert log filters and pages: ' + JSON.stringify(log));
+    // Open lists only trades still running (v.356, lakky: "it shows trades of apr are open": alerts of Apr 2023, older than
+    // their coin's first candles, so no SL, no price walk and a made-up target). Those and the scanner's timeouts are under
+    // No result with the reason, the chips add up to All, and only another year's date says its year.
+    const opn = await page.evaluate(async () => {
+      const keep = state.signals, out = {};
+      const a = { ...keep.find(s => s.kind === 'trendline' && s.symbol === 'ETHUSD' && s.filled === true), timeframe: '1D', channel: 'CRYPTO 1D', resultR: null, endTs: 0 }, up = a.side === 'long' ? 1 : -1;
+      state.signals = keep.concat([
+        { ...a, id: 'oldUni', symbol: 'UNIUSD', date: '2023-04-12', fillTs: 0, side: 'long', entry: 5.762, stop: 5.562, outcome: '+1R', resultR: 1 },
+        { ...a, id: 'timedOut', outcome: 'timeout' },
+        { ...a, id: 'running', outcome: 'open', stop: a.entry * (1 - up * 0.6) }]);
+      const rows = f => { plLogSet('f', f); return [...document.querySelectorAll('#plLogT tbody tr')].map(r => [...r.cells].map(c => c.innerText.replace(/\s+/g, ' ')).join('|')); };
+      for (const [k, sigTgt, sigSl] of [['scanner', ''], ['own', '2R'], ['near', '2R', { mode: 'near', gap: 0.75, pct: 1 }]]) {
+        Object.assign(state.ui, { sigTgt, sigSl }); renderSignalsTable();
+        for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 4 && !tgtProg && !slcProg) break; }
+        const n = withOutcomeCache(() => inSigScope(() => sigOpenNow(sigView.pairs)));
+        out[k] = { chips: [...document.querySelectorAll('#pl_alerts [data-plf]')].map(b => +b.innerText.split(' ').pop()), open: rows('open'), none: rows('none'), n: [n.n, n.none, n.noData, n.unread] };
+      }
+      plLogSet('f', 'all'); Object.assign(state.ui, { sigTgt: '', sigSl: undefined }); state.signals = keep; renderSignalsTable();
+      return out;
+    });
+    check(Object.values(opn).every(v => v.chips[0] > 3 && v.chips.slice(1).reduce((x, y) => x + y, 0) === v.chips[0]), 'alert log chips add up to All: ' + JSON.stringify(Object.values(opn).map(v => v.chips)));
+    check(opn.scanner.open.length === 1 && /ETH.*Open/.test(opn.scanner.open[0]) && opn.scanner.none.length === 1 && /Timed out/.test(opn.scanner.none[0]) && opn.scanner.n.join() === '1,1,0,0', 'Scanner exit, open / timed out: ' + JSON.stringify(opn.scanner));
+    check(opn.own.open.length === 1 && /^\d+ Oct \d\d:\d\d\|ETH/.test(opn.own.open[0]) && opn.own.none.length === 1 && /^12 Apr 2023 .*UNI.*No price data/.test(opn.own.none[0]) && opn.own.n.join() === '1,0,1,0', 'Exit 2R, open / no prices: ' + JSON.stringify(opn.own));
+    check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*LONG\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
     // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
     await page.evaluate(() => setSigSec('demo'));
     await page.waitForTimeout(500);
@@ -10155,6 +10268,7 @@ async function bestSettingsRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const today = new Date(fx.now * 1000 + 19800000).toISOString().slice(0, 10);   // the clock's day in India: "all dates" ends there (v.357), not at the last alert
   const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
   const nseBlobs = {};
   Object.entries(fx.nse || {}).forEach(([p, text]) => { nseBlobs[crypto.createHash('sha1').update(text).digest('hex')] = { path: p, text }; });
@@ -10641,7 +10755,7 @@ async function bestSettingsRun() {
         return o;
       });
       check(!per.stale && !per.stale2 && per.line.includes('In your Period 2026-10-18 to 2026-10-25 only: ' + per.want) && /the search itself reads all dates/.test(per.line) && !per.line2, 'a new Period keeps the search, its line = the tab in that Period, none on All: ' + JSON.stringify(per));
-      check(/all dates \(2026-10-1\d to 2026-10-2\d\)/.test(per.view), 'the card says it read all dates: ' + per.view.slice(0, 160));
+      check(new RegExp('all dates \\(2026-10-1\\d to ' + today + '\\)').test(per.view), 'the card says it read all dates: ' + per.view.slice(0, 160));
       // 6) Only possible settings (lakky, 2026-11-14: "it still shows things which is not possible"): from many views,
       // every option of every filter is put on the tab the way Use does. The tab must keep every setting (nothing
       // reset or greyed), show exactly the alerts the search counted, and never an empty view; no two options of a
@@ -10773,7 +10887,7 @@ async function bestSettingsRun() {
         await bsRun();
         return { few: !!(BS.res && BS.res.tooFew), n: BS.res && BS.res.universe, view: sigView.pairs.length, txt: (document.getElementById('sigBestFew') || {}).innerText || '' };
       });
-      check(few.few && few.n === few.view && few.n > 0 && few.n < 20 && /CRYPTO 1D/i.test(few.txt) && /all dates \(2026-10-\d\d to 2026-10-\d\d\)/.test(few.txt) && /too few to search \(20 needed\), even over all dates/.test(few.txt), 'a thin view is not searched: ' + JSON.stringify(few));
+      check(few.few && few.n === few.view && few.n > 0 && few.n < 20 && /CRYPTO 1D/i.test(few.txt) && new RegExp('all dates \\(2026-10-\\d\\d to ' + today + '\\)').test(few.txt) && /too few to search \(20 needed\), even over all dates/.test(few.txt), 'a thin view is not searched: ' + JSON.stringify(few));
       // 10) A small view (20-59 alerts) is searched (lakky, 2026-11-27: CRYPTO 1D fib, Coins CoinDCX, Period 1 Month = 34
       // alerts said "too few to search (60 needed)"), with the bars scaled to it and a small-sample note. Over all dates:
       // the Period (10-19 Oct) lists fewer. His rules: entry 0.15% early, Trail TP, 75% off at +2R.
@@ -10796,7 +10910,7 @@ async function bestSettingsRun() {
         check(small.universe === small.allN && small.inView < small.universe && small.universe >= 20 && small.universe < 60 && small.small && !small.widen, 'a 20-59 alert view is searched, over all dates (not the Period\'s ' + small.inView + '): ' + JSON.stringify([small.inView, small.allN, small.universe, small.small]));
         check(small.minN === half && small.minTrain === Math.max(8, Math.round(small.split.nTrain / 2)) && small.luckMin === Math.min(15, Math.max(5, Math.round(Math.min(small.split.nTrain, small.split.nTest) / 2))), 'bars scaled to the view (half the alerts): ' + JSON.stringify([small.minN, half, small.minTrain, small.luckMin, small.split]));
         check(small.rows === 23 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
-        check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && /all dates \(2026-10-\d\d to 2026-10-\d\d\)/.test(small.note), 'small-sample note: ' + small.note);
+        check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && new RegExp('all dates \\(2026-10-\\d\\d to ' + today + '\\)').test(small.note), 'small-sample note: ' + small.note);
         // The Scanner row of Exit targets compared with Early entry on: the scanner's own results (it read 0 alerts,
         // "no scanner result for these alerts", because the early copies have none). Expected from the raw alerts.
         const scan = await page.evaluate(() => {
@@ -12977,6 +13091,7 @@ await fibTlRun(data);
 await sigBacktestRun(data);
 await monthRunTest(data);
 await worstSpanRun(data);
+await allDatesRun(data);
 await sigRedesignRun(data);
 await demoAccountRun(data);
 await demoRealRun(data);
