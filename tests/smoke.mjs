@@ -1951,6 +1951,7 @@ async function autoKeepRun(seed) {
     // The scanner is down: the line says so, and it tries again 2 minutes later.
     scanDown = true; before = scanner;
     await page.clock.runFor(11 * 60e3); await page.waitForTimeout(300);
+    for (let i = 0; i < 2; i++) { await page.clock.runFor(5000); await page.waitForTimeout(200); } // each file is asked for again after 1.5 and 5 s
     const down = await page.evaluate(() => document.getElementById('sigFresh').innerText);
     check(scanner > before && /couldn't reach the scanner/.test(down), 'failed read not shown: ' + JSON.stringify(down));
     scanDown = false; before = scanner;
@@ -3109,13 +3110,13 @@ async function sigRedesignRun(seed) {
     await page.waitForFunction(() => /alerts/.test((document.getElementById('scanStatus') || {}).innerText || '') && !/Fetching/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
     const dlg = await page.evaluate(() => [document.getElementById('scanBack').value, [...document.querySelectorAll('#scanTf button[aria-pressed="true"]')].map(b => b.dataset.tf).join(','),
       [...document.getElementById('scanBack').options].map(o => o.value).join(','), document.getElementById('scanStatus').innerText]);
-    check(dlg[0] === '12' && dlg[1] === '1D' && dlg[2] === '7d,1,3,6,12,2025,2023,0' && /1D · earliest/.test(dlg[3]) && /^2 alerts/.test(dlg[3]), 'dialog remembers 12 months + 1D, lists the ranges: ' + JSON.stringify(dlg));
+    check(dlg[0] === '12' && dlg[1] === '1D' && dlg[2] === '7d,1,3,6,12,24,36,0' && /1D · earliest/.test(dlg[3]) && /^2 alerts/.test(dlg[3]), 'dialog remembers 12 months + 1D, lists the ranges: ' + JSON.stringify(dlg));
     await page.click('#scanTf button[data-tf="4H"]');
-    await page.selectOption('#scanBack', '2025');
+    await page.selectOption('#scanBack', '24');
     await page.waitForFunction(() => /4H \+ 1D/.test(document.getElementById('scanStatus').innerText) && /no alerts before/.test(document.getElementById('scanOut').innerText), null, { timeout: 8000 });
     await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
     const kept = await page.evaluate(() => [JSON.stringify(state.ui.sigImpTf), state.ui.sigImpBack]);
-    check(await syms() === 'RB4HUSD,RBFIBUSD,RBOLDUSD' && kept[0] === '["4H","1D"]' && kept[1] === '2025', 'Import takes 1D + 4H and keeps the pick: ' + await syms() + ' ' + kept);
+    check(await syms() === 'RB4HUSD,RBFIBUSD,RBOLDUSD' && kept[0] === '["4H","1D"]' && kept[1] === '24', 'Import takes 1D + 4H and keeps the pick: ' + await syms() + ' ' + kept);
     await page.evaluate(() => { state.ui.sigImpTf = []; state.ui.sigImpBack = '1'; save(); });
 
     // lakky, 2026-12-15: pick the alert types to load ("like of trendline or fib"). A live zone alert and a
@@ -3149,7 +3150,7 @@ async function sigRedesignRun(seed) {
     check(await tySyms() === 'RBFIBUSD,RBTLUSD,ZNUSD', 'All types takes every one: ' + await tySyms());
     await page.evaluate(() => { state.ui.sigImpType = []; save(); });
 
-    // The 2025 history (own files): read only when the range reaches before 1 Jun 2026, and not by the quiet refresh.
+    // The 2025 history (own files): read only when the range reaches before 1 Jun 2026, and not while Signals is closed (alertLoadRun: open).
     const ts25 = Math.floor(Date.parse('2025-03-10T10:00:00+05:30') / 1000);
     files['fibtl_rebuild_2025_records.jsonl'] = JSON.stringify({ market: 'crypto', symbol: 'RB25USD', tf: '1d', price: 101, kind: 'fib', plan: { side: 'long', entry: 100, sl: 99 },
       id: 'fib|RB25USD@1|rb', key: 'fib|RB25USD', sent_ts: ts25, rebuild: true })
@@ -3158,7 +3159,7 @@ async function sigRedesignRun(seed) {
     const has = () => page.evaluate(() => (state.signals || []).filter(g => /^RB(25|DUP)USD$/.test(g.symbol)).map(g => g.symbol).sort().join(','));
     const h25 = () => hits['fibtl_rebuild_2025_records.jsonl'] || 0, h25a = h25();
     await page.evaluate(() => autoRefreshAlerts(true));
-    check(h25() === h25a && await has() === '', 'the quiet refresh never reads the 2025 files: ' + JSON.stringify(hits));
+    check(h25() === h25a && await has() === '', 'the quiet refresh does not read the 2025 files: ' + JSON.stringify(hits));
     const loadRange = async v => {
       await page.evaluate(() => { state.signals = []; save(); openScannerImport(); });
       await page.waitForFunction(() => !/Fetching/.test(document.getElementById('scanStatus').innerText), null, { timeout: 8000 });
@@ -3171,8 +3172,8 @@ async function sigRedesignRun(seed) {
     check(h25() === h25a && await has() === '', 'Last 3 months does not read the 2025 files: ' + JSON.stringify(hits));
     await loadRange('12');
     check(await has() === '', 'Last 12 months leaves March 2025 out and takes no alert twice: ' + await has());
-    await loadRange('2025');
-    check(await has() === 'RB25USD' && h25() > h25a, 'Since 1 Jan 2025 brings the March 2025 alert, not a copy of one the base rebuild has: ' + await has());
+    await loadRange('0');
+    check(await has() === 'RB25USD' && h25() > h25a, 'All period brings the March 2025 alert, not a copy of one the base rebuild has: ' + await has());
     const n25 = await page.evaluate(() => state.signals.filter(g => g.symbol === 'RBFIBUSD').length);
     check(n25 === 1, 'the base rebuild alert is held once: ' + n25);
     await page.evaluate(() => { state.ui.sigImpTf = []; state.ui.sigImpBack = '1'; save(); });
@@ -4071,7 +4072,7 @@ async function marketFilterRun(seed) {
     check(noNse.dis === 'true' && /Load scanner alerts/.test(noNse.title), 'no NSE alerts: Indian greyed: ' + JSON.stringify(noNse));
     await page.evaluate(() => { state.ui.sigMarket = 'nse'; renderSignalsTable(); });
     const nn = await read();
-    check(nn.empty === 'market' && /No Indian trendline alerts on this device/.test(nn.emptyTxt), 'Indian with no NSE alerts: ' + JSON.stringify(nn));
+    check(nn.empty === 'choice' && /Your load choice leaves out Indian alerts/.test(nn.emptyTxt), 'Indian with no NSE alerts: ' + JSON.stringify(nn));
     await page.evaluate(() => setSigMarket(''));
     // Phone: the Market row fits, no sideways scroll.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -6052,6 +6053,10 @@ async function syncSettingsRun(seed) {
     await page.waitForTimeout(300); await settle();
     st = await page.evaluate(() => state.sync.branch);
     check(st === 'dev' && gh.gets[gh.gets.length - 1] === REPO + '@dev', 'older non-main branch kept: ' + JSON.stringify([st, gh.gets.slice(-2)]));
+    // A new device (no trades) that connects keeps the scanner alerts it had read (v.360: it emptied them, and Signals stayed at 0).
+    const kept = await page.evaluate(async ([r, t]) => { state.signals = [{ id: 'a1', key: 'tl|BTCUSD|1d|0|1', kind: 'trendline', date: '2026-10-01', symbol: 'BTCUSD', side: 'long', timeframe: '1D' }]; state.trades = [];
+      state.sync = { token: t, repo: r, branch: 'main', auto: false, lastAt: '', lastSha: '' }; save(); const x = await syncNow({ quiet: true }); return [x.ok, state.signals.length, state.trades.length > 1]; }, [REPO, TOKEN]);
+    check(kept.join() === 'true,1,true', 'first connect keeps the alerts: ' + kept);
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
@@ -8484,16 +8489,14 @@ async function proLapRun() {
     // Live bot: one tap back to the bot's setups of this kind (Trendline: TL breaks, TL with BTC trend).
     const lb = await page.evaluate(() => { setSigKind('trendline'); plHeadPaint(); const b = document.getElementById('plBotReset'); if (!b) return null; const ks = [...b.querySelectorAll('[data-botopen]')].map(x => x.dataset.botopen); setSigDow('sat'); (b.querySelector('[data-botopen]') || b).click(); return { ks, dow: state.ui.sigDow, kind: sigKind() }; });
     check(lb && lb.ks.join() === 'brk,trend' && lb.dow === '' && lb.kind === 'trendline', 'Live bot button: ' + JSON.stringify(lb));
-    // Older alerts: offered (not loaded) once the Period reaches before 1 Jun 2026 (or 1 Jan 2025) and none are on the device.
-    const old = await page.evaluate(() => { const has = (state.signals || []).some(g => g.kind === 'trendline' && g.date < RB25_BEFORE) && (state.signals || []).some(g => g.kind === 'trendline' && g.date < RB23_BEFORE); const p = sigPeriod().mode; setSigPeriod('all'); const all = !!document.getElementById('plOlder'); setSigPeriod('7d'); const wk = !!document.getElementById('plOlder'); setSigPeriod(p); return { has, all, wk }; });
-    check(old.all === !old.has && !old.wk, 'older alerts note on All only when none are held: ' + JSON.stringify(old));
-    // 4-year history (v.299): Since 1 Apr 2023 and the Apr 2023 - Dec 2024 files, only alerts before 2025 taken from them.
+    // 4-year history (v.299): the Apr 2023 - Dec 2024 files, only alerts before 2025 taken from them. A "since" pick saved
+    // before v.360 is 24 months / all.
     const h23 = await page.evaluate(() => {
       const line = (d, k) => JSON.stringify({ from: [32427.5, '2022-05-31 05:30'], id: 'tl|BTCUSD|1d|0|' + k + '@1|rb', key: 'tl|BTCUSD|1d|0|' + k, kind: 'trendline', line: 0, market: 'crypto', plan: { entry: 29067.08, side: 'long', sl: 28700, target_r: 1 }, price: 29100, rebuild: true, sent_ts: Date.parse(d + 'T06:00:00Z') / 1000, symbol: 'BTCUSD', tf: '1d', to: [29184.8, '2023-03-30 05:30'] });
       const plan = buildScannerPlan({ fin: '', pen: '', ft: '', ftr: '{}', flv: '{}', ftr23Rec: [line('2023-05-02', 1), line('2025-02-01', 2)].join('\n'), ftr23Res: '{}' }, null, () => true, false, false);
-      return { cut: impCutoff('2023'), back: IMP_BACK.indexOf('2023') !== -1, dates: plan.incoming.filter(r => /^tl\|BTCUSD\|1d\|0\|/.test(r.key)).map(r => r.date) };
+      return { back: ['2023', '2025', '36', 'x'].map(impBackOf).join(), dates: plan.incoming.filter(r => /^tl\|BTCUSD\|1d\|0\|/.test(r.key)).map(r => r.date) };
     });
-    check(h23.cut === '2023-04-01' && h23.back && h23.dates.join() === '2023-05-02', 'Apr 2023 history: ' + JSON.stringify(h23));
+    check(h23.back === '0,24,36,1' && h23.dates.join() === '2023-05-02', 'Apr 2023 history: ' + JSON.stringify(h23));
     // v.342 (lakky: "organize the backtest report, breakdown, overview ... tables which are long more than 10 rows add an
     // option to full it and minimize it ... in open positions add current status of trades with the time of updated pnl").
     const grp = await page.evaluate(async () => {
@@ -9292,6 +9295,107 @@ async function deleteAlertsRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
 
+// Alerts show without a hand load (lakky, 2026-12-22: "it shows load 2 different data to view it ... sometimes it does not
+// show data in all untill i load it"): a refused file is asked for again, the older histories come in for the view on screen
+// and only for it, nothing saved is wiped or taken twice, and an empty tab says why, with a button that fixes it.
+async function alertLoadRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  const D = 864e5, t0 = Math.floor(Date.now() / 1000) * 1000, at = ms => new Date(ms).toISOString(), day = d => Date.parse(d + 'T10:00:00+05:30');
+  // [type, symbol, timeframe, sent]: the scanner's records, and their results as one JSON line.
+  const idOf = ([k, sym, tf, ms]) => (k === 'fib' ? 'fib' : 'tl') + '|' + sym + '|' + tf + '|0|1@' + ms / 1000 + '|rb';
+  const put = (f, list) => {
+    files[f + '_records.jsonl'] = list.map(x => JSON.stringify({ id: idOf(x), key: idOf(x).split('@')[0], kind: x[0], market: /\.NS$/.test(x[1]) ? 'nse' : 'crypto', tf: x[2],
+      plan: { entry: 100, side: 'long', sl: 98, target_r: 1 }, price: 100.5, sent_ts: x[3] / 1000, symbol: x[1], rebuild: true })).join('\n') + '\n';
+    files[f + '_results.json'] = JSON.stringify(Object.fromEntries(list.map(x => [idOf(x), { outcome: '1R', filled: true, resolved: true, r1: true, sl: false, be: false, fill_ts: x[3] / 1000 + 3600, end_ts: x[3] / 1000 + 7200 }])));
+    files[f + '_meta.json'] = JSON.stringify({ cutoff: at(t0 - 2 * D), built_at: at(t0 - 2 * D) });
+  };
+  const files = {}, hits = {}, once = { 'fibtl_rebuild_results.json': 429 };
+  put('fibtl_rebuild', [['trendline', 'BTCUSD', '1d', t0 - 20 * D], ['fib', 'ETHUSD', '1d', t0 - 20 * D]]);
+  put('fibtl_rebuild_2025', [['trendline', 'BTCUSD', '1d', day('2025-03-10')], ['trendline', 'ETHUSD', '4h', day('2025-04-10')], ['fib', 'SOLUSD', '1d', day('2025-05-10')], ['trendline', 'INFY.NS', '1d', day('2025-06-10')]]);
+  put('fibtl_rebuild_2023', [['trendline', 'BTCUSD', '1d', day('2023-05-10')]]);
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (!u.includes('/scanner-runtime-state/')) return r.abort();
+    const f = u.split('/').pop().split('?')[0], no = once[f];
+    hits[f] = (hits[f] || 0) + 1; delete once[f];
+    return no ? r.fulfill({ status: no, body: 'no' }) : r.fulfill({ status: 200, contentType: 'text/plain', body: files[f] || (f.endsWith('.json') ? '{}' : '') });
+  });
+  // The layout people see. noStore: this one opening of the page cannot open the browser's store.
+  await ctx.addInitScript(() => { window.__oldLook = false; if (sessionStorage.getItem('noStore')) { sessionStorage.removeItem('noStore'); IDBFactory.prototype.open = function () { throw new Error('store closed'); }; } });
+  const st = Object.assign({}, seed, { ui: { sigKind: 'trendline', sigPeriod: { mode: '3m', from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const list = () => page.evaluate(() => state.signals.map(g => g.kind[0] + ':' + g.symbol + ':' + g.timeframe + ':' + g.date.slice(0, 4) + (typeof g.resultR === 'number' ? '' : '?')).sort().join(' '));
+  const has = n => page.waitForFunction(n => state.signals.length === n && !sigAutoBusy && !oldBusy, n, { timeout: 12000 }).catch(() => {});
+  const line = () => page.evaluate(() => { const e = document.getElementById('plOlder'); return e && !e.hidden ? e.innerText : ''; });
+  const old25 = () => hits['fibtl_rebuild_2025_records.jsonl'] || 0;
+  const y = at(t0 - 20 * D).slice(0, 4), BASE = 'f:ETHUSD:1D:' + y + ' t:BTCUSD:1D:' + y, TL = 'f:ETHUSD:1D:' + y + ' t:BTCUSD:1D:2023 t:BTCUSD:1D:2025 t:BTCUSD:1D:' + y + ' t:ETHUSD:4H:2025';
+  const ALL = 'f:ETHUSD:1D:' + y + ' f:SOLUSD:1D:2025' + TL.slice(TL.indexOf(' t:'));
+  try {
+    // The results file is refused once (429, as GitHub does when busy): asked for again, so no alert comes in without its result.
+    await page.goto(base, { waitUntil: 'load' }); await has(2);
+    check(await list() === BASE && hits['fibtl_rebuild_results.json'] === 2, 'a refused file is read again, alerts come graded: ' + await list() + ' ' + JSON.stringify(hits));
+    // 3 months need no older file. All fetches them by itself, for what the tab shows: no fib, no Indian alert (not in the load choice).
+    await page.evaluate(() => switchTab('signals')); await page.waitForTimeout(300);
+    check(old25() === 0 && await line() === '', 'a 3-month view reads no older file: ' + JSON.stringify(hits) + await line());
+    await page.evaluate(() => setSigPeriod('all')); await has(5);
+    check(await list() === TL && await line() === '', 'All brings the older trendline alerts by itself: ' + await list() + ' / ' + await line());
+    check(await page.evaluate(() => sigView.pairs.length) === 4, 'and shows them');
+    await page.evaluate(() => setSigKind('fib')); await has(6);
+    check(await list() === ALL, 'the fib tab brings its own: ' + await list());
+    // Opened again: all there, no big file read twice.
+    await page.waitForTimeout(300); const n25 = old25(), nb = hits['fibtl_rebuild_records.jsonl'];
+    await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => signalsLoaded, null, { timeout: 8000 });
+    await page.evaluate(() => switchTab('signals')); await page.waitForTimeout(500);
+    check(await list() === ALL && old25() === n25 && hits['fibtl_rebuild_records.jsonl'] === nb, 'kept, and not read again: ' + await list() + ' ' + JSON.stringify(hits));
+    // The browser's store cannot be opened once: the alerts are read again for that visit, and the saved ones are not wiped.
+    await page.evaluate(() => sessionStorage.setItem('noStore', '1'));
+    await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => signalsLoaded, null, { timeout: 8000 });
+    await page.evaluate(() => switchTab('signals')); await has(3);
+    check(await list() === 'f:ETHUSD:1D:' + y + ' f:SOLUSD:1D:2025 t:BTCUSD:1D:' + y, 'without the store the tab still fills: ' + await list());
+    // A copy an old version left in localStorage joins the saved ones, once each.
+    await page.evaluate(() => localStorage.setItem('tapeAndTarget.signals', JSON.stringify([Object.assign({}, state.signals[0]), Object.assign({}, state.signals[0], { id: 'mine', key: 'mine|1|2|3', symbol: 'XRPUSD' })])));
+    await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => signalsLoaded, null, { timeout: 8000 });
+    const two = await page.evaluate(() => { const n = state.signals.length; state.signals = state.signals.filter(g => g.id !== 'mine'); save(); return n; });
+    check(two === 7 && await list() === ALL, 'one bad opening wipes nothing: ' + two + ' ' + await list());
+    // An older file that is missing: the line says so, its button reads it again.
+    once['fibtl_rebuild_2025_records.jsonl'] = 404;
+    await page.evaluate(() => { switchTab('signals'); state.signals = state.signals.filter(g => g.symbol !== 'SOLUSD'); save(); renderAll(); });
+    await page.waitForFunction(() => !!document.querySelector('#plOlder button'), null, { timeout: 8000 });
+    check(/^Could not load the older alerts \(Jan 2025 – May 2026\), trying again in 2 min\. Try now$/.test(await line()), 'a failed older file is told: ' + await line());
+    await page.click('#plOlder button'); await has(6);
+    check(await list() === ALL && await line() === '', 'Try now brings it: ' + await list() + await line());
+    // Left out by the load choice, then deleted by you: the empty tab says which, and one tap brings them in.
+    const why = () => page.evaluate(() => { const e = document.getElementById('sigEmpty'); return e ? e.dataset.why + ': ' + e.innerText.replace(/\s+/g, ' ').trim() : ''; });
+    await page.evaluate(() => { state.ui.sigImpType = ['fib']; state.signals = state.signals.filter(g => g.kind === 'fib'); save(); setSigKind('trendline'); });
+    check(await why() === 'choice: Your load choice (Fib) leaves out trendline alerts. Load trendline alerts', 'left out by the load choice: ' + await why());
+    await page.click('#sigEmpty button'); await has(6);
+    check(await list() === ALL && await why() === '', 'its button loads them: ' + await list() + ' ' + await why());
+    await page.evaluate(() => { openDeleteAlerts(); }); await page.click('#delMkt button[data-v="crypto"]'); await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
+    check(/^deleted: You deleted these alerts on this device\. Bring them back$/.test(await why()) && await line() === '', 'deleted by you, said once: ' + await why() + ' / ' + await line());
+    await page.click('#sigEmpty button'); await has(6);
+    check(await list() === ALL && await page.evaluate(() => !state.ui.sigDel), 'Bring them back: ' + await list());
+    // One plan applied twice (an Import while the 10-minute read runs) puts nothing in twice; a picked select does not hold alerts back, unsaved words do.
+    const u = await page.evaluate(files => {
+      state.signals = [];
+      const plan = buildScannerPlan({ ftrMeta: files['fibtl_rebuild_meta.json'], ftrRec: files['fibtl_rebuild_records.jsonl'], ftrRes: files['fibtl_rebuild_results.json'] }, null, () => true, true);
+      applyScannerPlan(plan); applyScannerPlan(plan);
+      const box = document.createElement('div'); box.innerHTML = '<select><option>a</option></select><input type="text">'; document.body.appendChild(box);
+      const hold = el => { el.focus(); fieldUsedAt = 0; return typingNow(); }, sel = hold(box.firstChild), inp = hold(box.lastChild); box.lastChild.value = 'half a word';
+      const typed = typingNow(); box.remove();
+      return [state.signals.length, sel, inp, typed].join();
+    }, files);
+    check(u === '2,false,false,true', 'no doubles, and only unsaved words hold a redraw: ' + u);
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  const label = 'Signals: alerts load by themselves, older ones too, nothing saved is lost, an empty tab says why';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
 // NSE alerts start on 1 Sep 2026 (lakky, 2026-11-14): older NSE alerts are deleted from the store and never taken
 // from the scanner's files; crypto keeps 1 Jun; an NSE trade keeps the old alert it came from as a trade copy.
 async function nseSinceRun(seed) {
@@ -9476,13 +9580,13 @@ async function fallRun() {
     const o = await page.evaluate(() => {
       const bad = [], near = (a, b) => Math.abs(a - b) < 1e-6;
       // Period: N months back, labels, the picker's modes.
-      [['3m', 3], ['6m', 6], ['9m', 9], ['12m', 12], ['5m', 5]].forEach(([m, n]) => {
+      [['3m', 3], ['6m', 6], ['9m', 9], ['12m', 12], ['5m', 5], ['24m', 24], ['36m', 36]].forEach(([m, n]) => {
         state.ui.sigDay = ''; state.ui.sigPeriod = { mode: m, from: '', to: '' };
         const d = new Date(); d.setMonth(d.getMonth() - n); const r = sigPeriodRange();
         if (r.from !== iso(d) || r.to !== iso(new Date())) bad.push('range ' + m + ' ' + JSON.stringify(r));
         if (sigPeriodLabel(m) !== n + ' Months') bad.push('label ' + m + ' ' + sigPeriodLabel(m));
       });
-      if (sigMonthsOf('13m') || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
+      if (sigMonthsOf('13m') || sigMonthsOf('35m') || sigMonthsOf('48m') || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
       // Fall by hand: f 10%, +1 -1 -1 +1 -> 1.1, .99, .891, .9801: peak 1.1, low .891 = 19%.
       if (!near(fallPct([1, -1, -1, 1], 0.1), 100 * (1 - 0.891 / 1.1))) bad.push('fallPct ' + fallPct([1, -1, -1, 1], 0.1));
       const m = bsMonths(['2026-01-02', '2026-01-09', '2026-02-01', '2026-03-01', '2026-03-05'], [1, -0.5, -1, 2, -1]);
@@ -13277,6 +13381,7 @@ await parityRun();
 await droppedCoinsRun(data);
 await nseSinceRun(data);
 await deleteAlertsRun(data);
+await alertLoadRun(data);
 await fallRun();
 await multiPickRun();
 await weekdayRun();
