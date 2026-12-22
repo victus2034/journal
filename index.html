@@ -949,6 +949,14 @@
     .pl-cb.today{box-shadow:inset 0 0 0 1.5px var(--acc)}.pl-cb.sel{box-shadow:inset 0 0 0 2px var(--ink)}
     .pl-cb.go{cursor:pointer}.pl-cb.go:hover{border-color:var(--ink)}
     .pl-calg.dow .pl-cb{min-height:54px}
+    #plMwT{padding:.85rem 1rem 1rem}
+    /* Laptop: a day's number and its trades on one line, the result under them, so a whole month fits the screen (v.367) */
+    @media (min-width:1100px){
+      #plMwT .pl-calg.c7:not(.dow){flex:1;grid-template-rows:auto;grid-auto-rows:1fr}
+      #plMwT .pl-cb,#plMwT .pl-calg.dow .pl-cb{min-height:47px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:1px 6px}
+      #plMwT .pl-cb b{grid-column:1/-1;order:3}
+      #plMwT :is(.wk,.mo,.yr){grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+    }
     .pl-calwhy{font-size:12.5px;line-height:1.5;color:var(--dim)}.pl-calwhy b{color:var(--txt)}
     /* Months / weeks / years up and down inside Calendar: one compact row of five (v.355) */
     .pl-kpi.pl-run,body.pro-lap .pl-kpi.pl-run:not(.g2){grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -980,39 +988,62 @@
        line under it that tells what was tapped, its main figures beside it (under it on an iPad and a phone) */
     .cx{--alt:#b07a1e;--sub:color-mix(in srgb,var(--mut) 82%,var(--surface))}
     html:not(.light) .cx{--alt:#9a9a9a}
-    .cx-sw{display:flex;flex-wrap:wrap;gap:.7rem 2rem;margin:.2rem 0 1.5rem}
+    .cx-sw{display:flex;flex-wrap:wrap;gap:.6rem 1.8rem;margin:.2rem 0 1.1rem}
     .cx-grp{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
     .cx-grp>span{font-size:13px;color:var(--mut);margin-right:.35rem;white-space:nowrap}
     .cx-grp .pl-chip{font-size:13.5px;font-weight:500;height:34px;padding:0 .9rem;border:1px solid var(--line2);border-radius:5px}
     .cx-grp .pl-chip:not(.on):hover{border-color:var(--ink)}
-    .cx-sec{padding-top:1rem}
+    .cx-sec{padding-top:.85rem}
+    /* v.367, every long page: the question with what the page can do at its right, its own buttons, then what shows it and its
+       main figures side by side, both as tall as each other */
+    .cx-hd{display:flex;align-items:baseline;justify-content:space-between;gap:.3rem 1rem}
+    .cx-act{display:flex;align-items:center;gap:.8rem;font-size:12.5px;color:var(--mut);white-space:nowrap}
+    .cx-ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.2rem;margin:-.2rem 0 .8rem}
+    .cx-m{min-width:0;display:flex;flex-direction:column}.cx-m>.pl-box:first-child{flex:1 0 auto}
     .cx-sec h3.cx-q,body.pro-lap .cx-sec h3.cx-q{font-family:var(--serif);font-size:23px;font-weight:600;line-height:1.25;color:var(--txt);margin:0}
-    .cx-a{font-size:16px;line-height:1.5;color:var(--mut);margin:.3rem 0 1.1rem;max-width:62em}
+    .cx-a{font-size:16px;line-height:1.5;color:var(--mut);margin:.25rem 0 .9rem;max-width:66em}
     .cx-a b,.cx-how b,.cx-read b{font-weight:650;color:var(--txt)}
     .cx-note{font-size:13px;line-height:1.5;color:var(--mut);margin:-.5rem 0 1.1rem;padding-left:.7rem;border-left:3px solid var(--line2);max-width:62em}
-    .cx-two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1.1rem;align-items:start}
+    .cx-two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1.1rem;align-items:stretch}
     .cx-two>.cx-facts:first-child{max-width:300px}
-    .cx-box{padding:1.15rem 1.3rem 0}
+    .cx-box{padding:1.15rem 1.3rem 0;display:flex;flex-direction:column}
+    .cx-box>.cx-plot{flex:1 0 auto}
     .cx-plot{cursor:pointer;touch-action:pan-y;outline-offset:6px;-webkit-tap-highlight-color:transparent}
     .cx-plot svg{display:block;width:100%;height:auto;overflow:visible;font-variant-numeric:tabular-nums lining-nums}
     /* A rim in the box's colour keeps the words clear of the grid behind them. */
     .cx-plot text{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
     .cx-b{transition:opacity .12s}
     .cx-read{display:flex;flex-wrap:wrap;gap:.1rem .6rem;align-items:baseline;border-top:1px solid var(--line);margin:1rem -1.3rem 0;padding:.65rem 1.3rem .7rem;font-size:13.5px;line-height:1.5;color:var(--mut);min-height:42px}
-    .cx-how{font-size:13.5px;line-height:1.5;color:var(--mut);margin:.7rem .1rem 0;max-width:62em}
-    .cx-facts>div{padding:.75rem 1.1rem .8rem;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+    .cx-how{font-size:13.5px;line-height:1.5;color:var(--mut);margin:.7rem .1rem 0;max-width:104em}
+    .cx-facts{display:flex;flex-direction:column}
+    .cx-facts>div{flex:1 1 auto;justify-content:center;padding:.55rem 1.1rem .6rem;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
     .cx-facts>div:first-child{border-top:0}
     .cx-facts .l{font-size:12.5px;color:var(--mut)}
     .cx-facts b{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1.3;color:var(--txt)}
     .cx-facts .s{font-size:12px;line-height:1.4;color:var(--sub)}
+    .cx-sm .cx-facts>div{padding:.4rem 1.1rem .45rem}.cx-sm .cx-facts b{font-size:17px}
+    .cx-row{margin-top:1.1rem;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+    .cx-row>div{border-top:0;border-left:1px solid var(--line);justify-content:flex-start;padding:.6rem .9rem .65rem}.cx-row>div:first-child{border-left:0}.cx-row b{font-size:17px}
+    /* Tables of the views: fixed columns, so they stand at the same place whichever button is picked */
+    @media (min-width:1100px){
+      .vt{table-layout:fixed}.vt th:first-child{width:26%}
+      .vt td{overflow-wrap:anywhere}
+      .vt-n th:nth-child(1){width:21%}.vt-n th:nth-child(2){width:23%}.vt-n td{height:46px}
+      .vt-5 th:first-child{width:18%}
+      .vt-b td{height:41px}.bk-t.vt :is(th,td):last-child{padding-right:.95rem}
+      .bk-t.vt th.nm{width:158px}.bk-t.vt th.num{width:76px}.bk-t.vt th.rg{width:150px}.bk-t.vt th.bk-h{width:104px}.bk-t.vt :is(th,td):not(.br){padding-left:.5rem;padding-right:.5rem}
+      .bk-t.vt :is(th,td).nm{padding-left:.9rem}.bk-t.vt td.nm{white-space:normal}
+      .vt-c.bk-t.vt th.nm{width:250px}.vt-c td{height:43px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
+    }
     .cx-more{margin-top:.9rem}
     .cx-more>summary{cursor:pointer;font-size:13.5px;font-weight:600;padding:.45rem 0;width:max-content;max-width:100%}
     .cx .pl-t tr.on td{background:var(--hover)}
     @media (max-width:1099.98px){
       .cx-two{grid-template-columns:minmax(0,1fr)}
       .cx-two>.cx-facts:first-child{max-width:none}
-      .cx-facts{display:flex;flex-wrap:wrap;gap:1px;background:var(--line)}
-      .cx-facts>div{flex:1 1 150px;border:0;background:var(--surface)}
+      .cx-facts{flex-direction:row;flex-wrap:wrap;gap:1px;background:var(--line)}
+      .cx-facts>div,.cx-row>div{flex:1 1 150px;border:0;background:var(--surface);justify-content:flex-start}
+      .cx-row{display:flex}
     }
     @media (max-width:639.98px){
       .cx-sw{gap:.8rem;margin-bottom:1.2rem}
@@ -15233,7 +15264,8 @@
     window.addEventListener('scroll', () => { const t = document.getElementById('luckTip'); if (t && Date.now() - t.dataset.at > 400) t.remove(); }, { passive: true });
     // "How sure is this?": sample size, the likely range of the average and win rate,
     // first half vs second half, months and weeks in profit, time in trade, open trades.
-    function sigSureHtml(graded, pairs, st) {
+    // [name, value, small line, colour, why] of each: drawn by sigSureHtml (older look) and the report's Summary.
+    function sigSureCells(graded, pairs, st) {
       const rs = graded.map(x => x.o.r), tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
       const sw = sigSampleWord(st.n), mr = sigMeanRange(st), wr = sigWinRange(st.wins, st.n), be = st.payoff ? 100 / (1 + st.payoff) : null;
       const mrWord = !mr ? "" : mr.lo > 0 ? "above zero, 95% sure" : mr.hi < 0 ? "below zero, 95% sure" : "could still be zero";
@@ -15260,21 +15292,24 @@
           if (rp > 0 && w.e != null) { openR += w.e * 100 / rp - (nf ? 0 : sigFeePct(pr.signal) / rp); openKnown++; }
         });
       } else open = pairs.filter(pr => pr.signal.filled === true && !outcomeBase(pr) && pr.signal.outcome !== "timeout").length;
-      const cell = (l, v, sub, c, tip) => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="text-[10px] uppercase tracking-wider text-slate-500">' + l + '</div><div class="text-[13px] font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-500">' + sub + '</div>' : '') + '</div>';
-      return '<div id="sigSure" class="mb-3"><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-2">How sure is this?</div><div class="sig-sure">'
-        + cell('Sample', sw[0] + ' · ' + st.n, sw[2], sw[1], 'How many results these numbers rest on. Under 30 a couple of trades decide everything; from 100 on the average starts to mean something.')
-        + cell('Average R, 95% range', rngTxt(mr), mr ? 'average ' + rfmt(st.avg) + ': ' + mrWord : 'needs 2+ results', mr ? (mr.lo > 0 ? 'text-emerald-400' : mr.hi < 0 ? 'text-rose-400' : 'text-amber-300') : '', 'Where the true average per alert most likely sits (mean ± t × spread ÷ √n, t about 2). If the range crosses zero, the edge is not proven yet.')
-        + cell('Win rate, 95% range', wr ? pct(wr.lo) + ' to ' + pct(wr.hi) : '—', (st.n ? 'now ' + pct(st.win) : '') + (be != null ? ' · break-even ' + pct(be) + ' at this payoff' : ''), wr && be != null ? (wr.lo > be ? 'text-emerald-400' : wr.hi < be ? 'text-rose-400' : 'text-amber-300') : '', 'Wilson range of the win rate. Break-even = the win rate that makes zero at this average win and loss.')
-        + cell('First half · second half', '<span class="' + tone(h1.avg) + '">' + rfmt(h1.avg) + '</span> · <span class="' + tone(h2.avg) + '">' + rfmt(h2.avg) + '</span>', h1.n + ' · ' + h2.n + ' alerts per half: ' + halfWord, '', 'The alerts in the order they fired, split in two. An edge that is real should show in both halves.')
-        + cell('Months · weeks in profit', up(byM) + ' of ' + Object.keys(byM).length + ' · ' + up(byW) + ' of ' + Object.keys(byW).length, 'net R above zero', '', 'How often a calendar month or week of these alerts ended above zero.')
-        + cell('Time in trade', hrs.length ? 'median ' + sigHrs(med) : '—', hrs.length ? 'average ' + sigHrs(avg(hrs)) + ' · ' + hrs.length + ' trades, fill to close' : scan ? 'no fill / close times on these alerts' : 'with Exit at Scanner only', '', 'From the fill to the close, from the scanner\'s own grading (fib, trendline and 1D+ zone alerts). Not known for a fixed Exit at.')
-        + cell('Still open', String(open), open ? (tg && openKnown ? 'now ' + rfmt(openR) + ' together at the last price read · not counted' : 'not counted until they close') : 'nothing waiting', open ? 'text-amber-300' : '', 'Filled trades with no stop or target yet. They are left out of every number above until they close.')
-        + '</div></div>';
+      const cell = (...a) => a;
+      return [cell('Sample', sw[0] + ' · ' + st.n, sw[2], sw[1], 'How many results these numbers rest on. Under 30 a couple of trades decide everything; from 100 on the average starts to mean something.'),
+        cell('Average R, 95% range', rngTxt(mr), mr ? 'average ' + rfmt(st.avg) + ': ' + mrWord : 'needs 2+ results', mr ? (mr.lo > 0 ? 'text-emerald-400' : mr.hi < 0 ? 'text-rose-400' : 'text-amber-300') : '', 'Where the true average per alert most likely sits (mean ± t × spread ÷ √n, t about 2). If the range crosses zero, the edge is not proven yet.'),
+        cell('Win rate, 95% range', wr ? pct(wr.lo) + ' to ' + pct(wr.hi) : '—', (st.n ? 'now ' + pct(st.win) : '') + (be != null ? ' · break-even ' + pct(be) + ' at this payoff' : ''), wr && be != null ? (wr.lo > be ? 'text-emerald-400' : wr.hi < be ? 'text-rose-400' : 'text-amber-300') : '', 'Wilson range of the win rate. Break-even = the win rate that makes zero at this average win and loss.'),
+        cell('First half · second half', '<span class="' + tone(h1.avg) + '">' + rfmt(h1.avg) + '</span> · <span class="' + tone(h2.avg) + '">' + rfmt(h2.avg) + '</span>', h1.n + ' · ' + h2.n + ' alerts per half: ' + halfWord, '', 'The alerts in the order they fired, split in two. An edge that is real should show in both halves.'),
+        cell('Months · weeks in profit', up(byM) + ' of ' + Object.keys(byM).length + ' · ' + up(byW) + ' of ' + Object.keys(byW).length, 'net R above zero', '', 'How often a calendar month or week of these alerts ended above zero.'),
+        cell('Time in trade', hrs.length ? 'median ' + sigHrs(med) : '—', hrs.length ? 'average ' + sigHrs(avg(hrs)) + ' · ' + hrs.length + ' trades, fill to close' : scan ? 'no fill / close times on these alerts' : 'with Exit at Scanner only', '', 'From the fill to the close, from the scanner\'s own grading (fib, trendline and 1D+ zone alerts). Not known for a fixed Exit at.'),
+        cell('Still open', String(open), open ? (tg && openKnown ? 'now ' + rfmt(openR) + ' together at the last price read · not counted' : 'not counted until they close') : 'nothing waiting', open ? 'text-amber-300' : '', 'Filled trades with no stop or target yet. They are left out of every number above until they close.')];
     }
-    // "Top coins vs all crypto": the same alerts split by coin, before the Coins filter.
-    function sigCoinCompareHtml(pre) {
+    function sigSureHtml(graded, pairs, st) {
+      const cell = ([l, v, sub, c, tip]) => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="text-[10px] uppercase tracking-wider text-slate-500">' + l + '</div><div class="text-[13px] font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-500">' + sub + '</div>' : '') + '</div>';
+      return '<div id="sigSure" class="mb-3"><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-2">How sure is this?</div><div class="sig-sure">' + sigSureCells(graded, pairs, st).map(cell).join('') + '</div></div>';
+    }
+    // "Top coins vs all crypto": the same alerts split by coin, before the Coins filter. null: no crypto here. Its older look
+    // is sigCoinCompareHtml, the report's Top coins draws it its own way.
+    function sigCoinCompare(pre) {
       const nn = pre.filter(pr => !isNseSig(pr.signal)), all = nn.filter(pr => coinOf(pr.signal));
-      if (!nn.length) return '';
+      if (!nn.length) return null;
       const graded = sigGraded(all), counts = sigCoinCounts(all), gradedNn = sigGraded(nn);
       const t3 = sigTopCoins(3, counts), t5 = sigTopCoins(5, counts), picks = sigCoinPicks(), cur = sigCoinMode(), asset = sigAssetMode();
       const t10 = sigTopCoins(10, counts, 'vol'), t20 = sigTopCoins(20, counts, 'vol'), t30 = sigTopCoins(30, counts, 'vol'), nCoins = Object.keys(counts).filter(coinOnDcx).length;
@@ -15300,6 +15335,17 @@
         mgrp('On CoinDCX', 'what its futures list', g => onVenue(g, 'coindcx'), 'dcx'), mgrp('On Delta', 'what its futures list', g => onVenue(g, 'delta'), 'delta')].filter(g => g.alerts);
       if (!all.length) markets.unshift(mgrp('Crypto', 'coins', kindIs('coin'), 'crypto'));
       const each = !all.length ? [] : t5.concat(picks.filter(c => t5.indexOf(c) === -1)).map(c => grp(c, '', x => x === c, null));
+      // Each group against the rest: { a, b (its name, the other side's), g: sigGap (null: too few to compare) }. xStocks against crypto the same way.
+      const vs = (a, set) => ({ a, b: 'the rest', g: sigGap(graded.filter(x => inS(set)(coinOf(x.pr.signal))).map(x => x.o.r), graded.filter(x => notS(set)(coinOf(x.pr.signal))).map(x => x.o.r)) });
+      const V = !all.length ? [] : [['Top 3', t3], ['Top 5', t5], ['Top 10 by volume', t10]].concat(t20.length < nCoins ? [['Top 20 by volume', t20]] : [], t30.length < nCoins && t30.length !== t20.length ? [['Top 30 by volume', t30]] : [], picks.length ? [['Your picks', picks]] : []).filter(x => x[1].length).map(x => vs(x[0], x[1]));
+      const sa = gradedNn.filter(x => symKind(x.pr.signal) === 'stock').map(x => x.o.r), sb = gradedNn.filter(x => symKind(x.pr.signal) === 'coin').map(x => x.o.r);
+      if (sa.length && sb.length) V.push({ a: 'xStocks', b: 'crypto', mk: 1, g: sigGap(sa, sb) });
+      groups.forEach(g => { g.on = g.k != null && g.k === cur && !!(g.k || asset !== 'xstock'); }); markets.forEach(g => { g.on = g.k != null && (asset ? g.k === asset && !cur : g.k === cur); });
+      return { groups, markets, each, vs: V, rk };
+    }
+    function sigCoinCompareHtml(pre) {
+      const C = sigCoinCompare(pre); if (!C) return '';
+      const { groups, markets, each, rk } = C;
       const tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
       const row = (g, isCur) => {
         const st = g.st, mr = sigMeanRange(st);
@@ -15309,38 +15355,30 @@
           + '<td class="text-right ' + tone(st.n ? st.tot : null) + '">' + (st.n ? rfmt(st.tot) : '—') + '</td><td class="text-right">' + (st.n ? pfFmt(st.pf) : '—') + '</td>'
           + '<td class="text-right text-rose-400">' + (st.n ? '-' + st.maxDD.toFixed(2) + 'R' : '—') + '</td><td class="text-right text-rose-400">' + (st.n ? st.maxLs : '—') + '</td></tr>';
       };
-      const vs = (label, set) => {
-        if (!set.length) return '';
-        const g = sigGap(graded.filter(x => inS(set)(coinOf(x.pr.signal))).map(x => x.o.r), graded.filter(x => notS(set)(coinOf(x.pr.signal))).map(x => x.o.r)), w = sigGapWord(g);
-        if (!g) return '<span class="text-slate-500">' + esc(label) + ': too few alerts on one side to compare</span>';
-        return '<span><b class="text-slate-200">' + esc(label) + '</b> <span class="' + tone(g.a.avg) + '">' + rfmt(g.a.avg) + '</span> vs <span class="' + tone(g.b.avg) + '">' + rfmt(g.b.avg) + '</span> a trade for the rest (' + g.a.n + ' vs ' + g.b.n + ') · gap ' + rfmt(g.gap) + ' · <span class="' + w.c + '">' + w.w + '</span></span>';
-      };
-      // xStocks against crypto, said like the coin gaps above (only when both have alerts).
-      const vsMk = (la, lb, ta, tb) => {
-        const a = gradedNn.filter(x => ta(x.pr.signal)).map(x => x.o.r), b = gradedNn.filter(x => tb(x.pr.signal)).map(x => x.o.r);
-        if (!a.length || !b.length) return '';
-        const g = sigGap(a, b), w = sigGapWord(g);
-        if (!g) return '<span class="text-slate-500">' + esc(la) + ' vs ' + esc(lb) + ': too few alerts on one side to compare</span>';
-        return '<span id="sigMktGap"><b class="text-slate-200">' + esc(la) + '</b> <span class="' + tone(g.a.avg) + '">' + rfmt(g.a.avg) + '</span> vs <span class="' + tone(g.b.avg) + '">' + rfmt(g.b.avg) + '</span> a trade for ' + esc(lb) + ' (' + g.a.n + ' vs ' + g.b.n + ') · gap ' + rfmt(g.gap) + ' · <span class="' + w.c + '">' + w.w + '</span></span>';
+      const vs = ({ a, b, g, mk }) => {
+        if (!g) return '<span class="text-slate-500">' + esc(a) + (mk ? ' vs ' + esc(b) : '') + ': too few alerts on one side to compare</span>';
+        const w = sigGapWord(g);
+        return '<span' + (mk ? ' id="sigMktGap"' : '') + '><b class="text-slate-200">' + esc(a) + '</b> <span class="' + tone(g.a.avg) + '">' + rfmt(g.a.avg) + '</span> vs <span class="' + tone(g.b.avg) + '">' + rfmt(g.b.avg) + '</span> a trade for ' + esc(b) + ' (' + g.a.n + ' vs ' + g.b.n + ') · gap ' + rfmt(g.gap) + ' · <span class="' + w.c + '">' + w.w + '</span></span>';
       };
       return '<div id="sigCoinCmp" class="mb-3"><div class="flex flex-wrap items-baseline justify-between gap-2 mb-1"><span class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Top coins vs all crypto</span><span class="text-[10px] text-slate-500">Top 3 / 5 by ' + rk + ', Top 10 / 20 / 30 by 30-day volume on CoinDCX · same filters, before the Coins filter</span></div>'
         + '<div class="overflow-x-auto"><table class="sig-cmp w-full text-left mono-num"><thead class="text-slate-500 text-[10px] uppercase"><tr><th>Coins</th><th class="text-right">Alerts</th><th class="text-right">Graded</th><th class="text-right">Win %</th><th class="text-right">Avg R</th><th class="text-right" title="Where the true average most likely sits">95% range</th><th class="text-right">Total R</th><th class="text-right">PF</th><th class="text-right">Max DD</th><th class="text-right" title="Most losses in a row">Loss run</th></tr></thead><tbody>'
-        + groups.map(g => row(g, g.k != null && g.k === cur && (g.k || asset !== 'xstock'))).join('')
-        + (markets.length ? '<tr class="grp"><td colspan="10">Markets and brokers</td></tr>' + markets.map(g => row(g, g.k != null && (asset ? g.k === asset && !cur : g.k === cur))).join('') : '')
+        + groups.map(g => row(g, g.on)).join('')
+        + (markets.length ? '<tr class="grp"><td colspan="10">Markets and brokers</td></tr>' + markets.map(g => row(g, g.on)).join('') : '')
         + (each.length ? '<tr class="grp"><td colspan="10">Each coin</td></tr>' + each.map(g => row(g, false)).join('') : '')
-        + '</tbody></table></div><div class="sig-verdict">' + (all.length ? vs('Top 3', t3) + vs('Top 5', t5) + vs('Top 10 by volume', t10) + (t20.length < nCoins ? vs('Top 20 by volume', t20) : '') + (t30.length < nCoins && t30.length !== t20.length ? vs('Top 30 by volume', t30) : '') + (picks.length ? vs('Your picks', picks) : '') : '') + vsMk('xStocks', 'crypto', kindIs('stock'), kindIs('coin')) + '</div>'
+        + '</tbody></table></div><div class="sig-verdict">' + C.vs.map(vs).join('') + '</div>'
         + '<p class="luck-legend text-[10px] text-slate-400 mt-1">' + LUCK_LEGEND + '.</p><p class="text-[10px] text-slate-500 mt-1">A gap counts as likely real when it is about twice its own uncertainty (Welch t ≥ 2), each side with 10+ results. Pick a group with Coins above to see every number for it alone.</p></div>';
     }
     const sbtWhen = g => (g.date || "") + " " + (g.time || "");
     // The view the report was last drawn from, so sorting a table or exporting needs no recount.
     let btLast = [], btShowAll = false;
-    function setSigBtDim(k) { state.ui.sigBtDim = k; btShowAll = false; save(); renderSigBacktest(btLast); }
+    function btRedraw() { if (plOn()) plCxKeep('by'); else renderSigBacktest(btLast); }
+    function setSigBtDim(k) { state.ui.sigBtDim = k; btShowAll = false; save(); btRedraw(); }
     function setSigBtSort(k) {
       const s = state.ui.sigBtSort || {};
       state.ui.sigBtSort = { k, dir: s.k === k ? -(s.dir || -1) : -1 };
-      save(); renderSigBacktest(btLast);
+      save(); btRedraw();
     }
-    function btShowAllRows() { btShowAll = !btShowAll; renderSigBacktest(btLast); }
+    function btShowAllRows() { btShowAll = !btShowAll; btRedraw(); }
     const BT_BUCKETS = [
       { label: "-1.5R or less", lo: -Infinity, hi: -1.5 }, { label: "-1.5 to -1R", lo: -1.5, hi: -1 }, { label: "-1 to -0.5R", lo: -1, hi: -0.5 },
       { label: "-0.5 to 0R", lo: -0.5, hi: 0 }, { label: "0 to +0.5R", lo: 0, hi: 0.5 }, { label: "+0.5 to +1R", lo: 0.5, hi: 1 },
@@ -27464,105 +27502,62 @@
         + (pg > 0 ? '<button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg - 1) + ')">‹ Prev</button>' : '') + (pg < pages - 1 ? ' <button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg + 1) + ')">Next ›</button>' : '') + '</span></div>');
     }
 
-    // ---- Backtest report ----
+    // ---- One view at a time (v.367, lakky 2026-12-22 on the new Breakdowns: "i want that same for all so i dont have to scroll
+    // much so do it for all specially for backtest report and make sure everything align with each other"). A long page has its
+    // buttons on top, in groups, and one view open: the question it answers, the answer in a line, what shows it beside its main
+    // figures (both as tall as each other), and how to read it. Only the view on screen is worked out.
+    // G: the groups' names ('': none). L: [{ k, l (button), g (its group), off (nothing in it here: dimmed) }]. fn: what a tap runs, $ = k.
+    function vwBar(G, L, cur, fn, attr) {
+      return '<div class="cx-sw">' + G.map((l, i) => {
+        const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
+        return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span onclick="vwGrp(this)">' + l + '</span>' : '>')
+          + B.map(x => plChip(x.k === cur, x.l, fn.replace('$', x.k), attr + '="' + x.k + '" aria-pressed="' + (x.k === cur) + '"' + (x.off ? ' title="Nothing to show for this view"' : '')).replace('"pl-chip', x.off ? '"pl-chip bk-one' : '"pl-chip')).join('') + '</div>';
+      }).join('') + '</div>';
+    }
+    // On a phone a group's name is a tab: only the open group's buttons are drawn there, and the name opens the group.
+    function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && window.innerWidth < 640 && !g.classList.contains('in')) b.click(); }
+    // Its main figures: [{ l, v, s (small line), t (pos / neg), id, h (v and s are html), tip }].
+    const vwFacts = (F, cls) => '<div class="pl-box cx-facts' + (cls ? ' ' + cls : '') + '">' + F.map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + (f.h ? f.v : esc(f.v)) + '</b>' + (f.s ? '<span class="s">' + (f.h ? f.s : esc(f.s)) + '</span>' : '') + '</div>').join('') + '</div>';
+    // One view. a: [before, the answer, after]; act: what stands at the right of the question; ctl: its own buttons; main: what
+    // shows it (html); facts beside it (wide: under it); how: plain words; more: html under it all.
+    function vwSec(o) {
+      const F = (o.facts || []).filter(Boolean);
+      return '<section class="pl-sec cx-sec"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
+        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + (o.note ? '<p class="cx-note">' + esc(o.note) + '</p>' : '')
+        + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '')
+        + (o.main && F.length && !o.wide ? '<div class="cx-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="cx-m">' + o.main + '</div>' + vwFacts(F) + '</div>' : (o.main || '') + (!F.length ? '' : o.main ? vwFacts(F, 'cx-row') : '<div class="cx-two">' + vwFacts(F) + '</div>'))
+        + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + esc(o.how) + '</p>' : '') + (o.more || '') + '</section>';
+    }
+    // After a tap: as much of the view as fits comes on the screen, and its buttons (or lim, a bar above them) stay on it.
+    function vwFit(host, lim) {
+      const bar = lim || host && host.querySelector('.cx-sw'); if (!host || !bar || !bar.getClientRects().length) return;
+      const hd = document.querySelector('header'), top = (hd && getComputedStyle(hd).position === 'sticky' ? hd.getBoundingClientRect().bottom : 0) + 10;
+      const b = bar.getBoundingClientRect().top - top, e = host.getBoundingClientRect().bottom + 14 - window.innerHeight, by = b < 0 ? b : Math.min(b, Math.max(0, e));
+      if (Math.abs(by) > 4) window.scrollBy({ top: by, behavior: 'smooth' });
+    }
+
+    // ---- Backtest report (v.367: nineteen views behind buttons, it was one page of 6.6 screens). The header above has the totals,
+    // so Summary opens with the ten numbers it does not show and how sure they are. The charts are PL_CXV, further down.
     function plReport(pairs) {
       const host = plHost('report'); if (!host) return;
       const graded = sigGraded(pairs);
-      const head = '<button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>';
-      if (!graded.length) { host.innerHTML = plSec('Backtest report', head, '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'); return; }
-      const rs = graded.map(x => x.o.r), st = sigRunStats(rs), eq = plEq(graded);
-      const filled = pairs.filter(pr => pr.signal.filled === true).length, nofill = pairs.filter(pr => pr.signal.filled === false).length;
-      const days = Math.max(1, sigDaysOf(pairs).n);
-      const dm = plDemo(graded), cur = dm ? dm.cfg.cur : 'USD';
-      // The header above already gives the totals (net R, trades, win rate, avg, PF, max drawdown), so the report opens
-      // with the numbers it does not show and folds the repeats away (lakky, 2026-12-11: "fewer, clearer numbers").
-      const kcells = [
-        { l: 'Graded alerts', v: st.n, sub: filled + ' filled · ' + nofill + ' not' }, { l: 'Fill rate', v: (filled + nofill) ? plPct(filled / (filled + nofill) * 100) : '—', sub: filled + ' filled · ' + nofill + ' not' },
-        { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W / ' + st.losses + ' L' }, { l: 'Expectancy', v: plRR(st.avg), t: plTone(st.avg), sub: 'a trade, after fees' },
-        { l: 'Total R', v: plRR(st.tot), t: plTone(st.tot), sub: dm && dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) : (st.tot / days * 7).toFixed(2) + 'R a week' },
-        { l: 'R a week', v: plRR(st.tot / days * 7), t: plTone(st.tot), sub: (days / 7).toFixed(0) + ' weeks' }, { l: 'Profit factor', v: pfFmt(st.pf), sub: 'win R / loss R' },
-        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: 'longest ' + st.longestDD + ' alerts under' },
-        { l: 'Recovery factor', v: st.recovery != null ? st.recovery.toFixed(2) : '—', sub: 'total / max DD · longest ' + st.longestDD + ' alerts under a high' },
-        { l: 'Average win', v: plRR(st.avgWin), t: 'pl-pos', sub: st.wins + ' trades' }, { l: 'Average loss', v: plRR(st.avgLoss), t: 'pl-neg', sub: st.losses + ' trades' },
-        { l: 'Payoff ratio', v: st.payoff != null ? st.payoff.toFixed(2) : '—', sub: 'avg win / avg loss · break-even win ' + (st.payoff ? pct(100 / (1 + st.payoff)) : '—') },
-        { l: 'Streaks', v: st.maxWs + ' W · ' + st.maxLs + ' L', sub: 'most in a row' }, { l: 'Best / worst', v: plNum(st.best) + ' / ' + plNum(st.worst), sub: 'R, single trade' },
-        { l: 'Spread (SD)', v: st.sd != null ? st.sd.toFixed(2) + 'R' : '—', sub: 'SQN ' + (st.sqn != null ? st.sqn.toFixed(2) + (st.sqn >= 2 ? ' good' : st.sqn >= 1 ? ' fair' : ' weak') : '—') },
-        { l: 'Alerts a day', v: (pairs.length / days).toFixed(1), sub: 'in this view · ' + days + ' days' }
-      ];
-      // The header's six (Win rate, Expectancy, Total R, PF, Max DD, Graded) are right above, so this is the other ten.
-      const KPI_MAIN = ['Fill rate', 'R a week', 'Average win', 'Average loss', 'Payoff ratio', 'Recovery factor', 'Streaks', 'Best / worst', 'Spread (SD)', 'Alerts a day'];
-      const kpi = plKpi(KPI_MAIN.map(l => kcells.find(c => c.l === l)), 'g5');
-      // Shut by default: worked out when opened (plFoldLazy).
-      const r2 = () => {
-      // How they ended
-      const mix = plGroups(graded, (g, o) => { const l = String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat')); return l; });
-      const ended = plSec('How they ended', '', plTbl([['Outcome'], ['Alerts', 1], ['Share', 1], ['Avg R', 1], ['Net R', 1]], mix.map(g => [esc(({ '+2R': 'Hit +2R', '+1R': 'Hit +1R', 'BE': 'Breakeven (stop moved)', 'SL': 'Stopped out' })[g.k] || g.k), g.st.n, pct(g.st.n / st.n * 100), plRv(g.st.avg), plRv(g.st.tot)])));
-      const thr = [0, 0.2, 0.3, 0.5, 0.75, 1];
-      // A row that keeps the same alerts as the row above it changes nothing: left out, named in the note.
-      const same = [];
-      const sweep = thr.map(t => ({ t, s: plStat(graded.filter(x => { const p = slPct(x.pr.signal); return !t || (p != null && p >= t); })) }))
-        .filter((r, i, a) => { if (i && r.s.n === a[i - 1].s.n) { same.push(r.t + '%'); return false; } return true; })
-        .map(({ t, s }) => [t ? t + '%' : 'Any (now)', s.n, s.n ? plRv(s.tot) : '—', s.n ? plRv(s.avg) : '—', s.n ? '−' + s.maxDD.toFixed(2) : '—']);
-      const thin = plSec('If you skip thin stops', same.length ? esc(same.join(', ')) + ' cut nothing, left out' : 'Stop at least …', plTbl([['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], sweep));
-      const sw = plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded']));
-      const tod = plGroups(graded, g => plHour(g), PL_HOURS);
-      return '<div class="pl-g pl-g2">' + ended + thin + '</div><div class="pl-g pl-g2">' + plSec('Stop width', '', plTbl(PL_GCOLS('Stop'), plGrpRows(sw))) + plSec('Time of day (IST)', '', plTbl(PL_GCOLS('Hour'), plGrpRows(tod))) + '</div>';
-      };
-      // What to cut: groups of 8+ (5+ on a small view) that lost R, the rest without them
-      const minN = rs.length >= 100 ? 8 : 5, cuts = [];
-      const cutDims = [['Coin', plCoin], ['Setup', g => plSetup(g) + ' ' + plTf(g)], ['Stop', g => slBand(g)], ['Hour', plHour], ['BTC day', plBtc], ['Side', g => g.side === 'short' ? 'Shorts' : 'Longs'], ['Weekday', g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : null; }]];
-      cutDims.forEach(([dl, fn]) => { plGroups(graded, fn).forEach(gp => { if (gp.st.n >= minN && gp.st.n < rs.length && gp.st.tot < 0) cuts.push({ l: dl + ': ' + gp.k, set: new Set(gp.xs), n: gp.st.n, tot: gp.st.tot }); }); });
-      cuts.sort((a, b) => a.tot - b.tot);
-      const top = cuts.slice(0, 5), all = new Set(); let nT = 0;
-      top.forEach(c => { if (nT >= 3) return; const u = new Set([...all, ...c.set]); if (u.size > graded.length * 0.6) return; c.set.forEach(x => all.add(x)); nT++; });
-      const left = skip => plStat(graded.filter(x => !skip.has(x)));
-      const cutRow = (l, skip, nn, tot, cls) => { const s = left(skip); return { cells: [l, nn == null ? '—' : nn, tot == null ? '—' : plRv(tot), '<b>' + plRv(s.tot) + '</b>', plRv(s.avg), '−' + s.maxDD.toFixed(2)], cls }; };
-      const cutT = plSec('What to cut', 'Groups of ' + minN + '+ alerts that lost · skipping them', plTbl([['Skip'], ['Alerts', 1], ['Their R', 1], ['Total left', 1], ['Avg left', 1], ['Max DD left', 1]],
-        [cutRow('Nothing (now)', new Set(), null, null)].concat(top.map(c => cutRow(esc(c.l), c.set, c.n, c.tot))).concat(nT > 1 ? [cutRow('<b>Top ' + nT + ' together</b>', all, all.size, sum([...all].map(x => x.o.r)), 'pl-tot')] : []), {}));
-      // Break down by (every old dimension, sortable)
-      const dim = btDims().some(d => d.k === state.ui.sigBtDim) ? btDim() : btDims().find(d => pairs.some(pr => d.fn(pr.signal) !== d.fn(pairs[0].signal))) || btDim(); // one channel only: a table of one row says what the top says
-      const groups = {};
-      pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
-      graded.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; if (g) g.rs.push(x.o.r); });
-      let rows = Object.keys(groups).map(k => { const g = groups[k], s = sigRunStats(g.rs); return { key: k, alerts: g.alerts, taken: g.taken, fill: (g.filled + g.nofill) ? g.filled / (g.filled + g.nofill) * 100 : null, n: s.n, win: s.win, avg: s.avg, tot: g.rs.length ? s.tot : null, pf: s.pf, dd: g.rs.length ? s.maxDD : null, best: s.best, worst: s.worst }; });
-      const so = state.ui.sigBtSort, val = (r, k) => r[k] === Infinity ? 1e9 : r[k];
-      if (so && so.k) rows.sort((a, b) => { const x = val(a, so.k), y = val(b, so.k); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (so.dir || -1); });
-      else if (dim.order) { const pos = {}; dim.order.forEach((k, i) => { pos[k] = i; }); rows.sort((a, b) => (pos[a.key] ?? 999) - (pos[b.key] ?? 999)); }
-      else if (dim.sortKey) rows.sort((a, b) => a.key.localeCompare(b.key) * dim.sortKey);
-      else rows.sort((a, b) => (b.tot ?? -1e9) - (a.tot ?? -1e9));
-      const LIM = 12, shown = btShowAll ? rows : rows.slice(0, LIM);
-      const COLS = [['key', dim.label], ['alerts', 'Alerts'], ['n', 'Graded'], ['fill', 'Fill %'], ['win', 'Win %'], ['avg', 'Avg R'], ['tot', 'Total'], ['pf', 'PF'], ['dd', 'Max DD'], ['best', 'Best'], ['worst', 'Worst']].concat(rows.some(r => r.taken) ? [['taken', 'Taken']] : []);
-      const bdT = plTbl(COLS.map(c => [c[1] + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : ''), c[0] !== 'key', 'onclick="setSigBtSort(\'' + c[0] + '\')" style="cursor:pointer" title="Sort"']),
-        shown.map(r => [esc(dim.show ? dim.show(r.key) : r.key), r.alerts, r.n, r.fill == null ? '—' : pct(r.fill), r.n ? pct(r.win) : '—', plRv(r.avg), r.tot == null ? '—' : '<b>' + plRv(r.tot) + '</b>', r.n ? pfFmt(r.pf) : '—', r.dd == null ? '—' : '−' + r.dd.toFixed(2), plRv(r.best), plRv(r.worst)].concat(COLS.length > 11 ? [r.taken || '—'] : [])), { id: 'plBdT' })
-        + '<div class="pl-pager"><span>Click a column to sort</span>' + (rows.length > LIM ? '<button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show top ' + LIM : 'Show all ' + rows.length) + '</button>' : '<span></span>') + '</div>';
-      const bd = plSec('Break down by', '<div class="pl-seg sm">' + btDims().map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>', bdT);
-      const mw = plMonthDow(graded), tt = plTypeTrend(graded), charts = plCharts(graded, sigBigG(pairs), sigDaysOf(pairs));
-      // Kept from the older report: how sure, and Top coins vs all.
-      let sure = '';
-      try { sure = sigSureHtml(graded, pairs, st); } catch (e) { sure = ''; }
-      const cmpPre = sigView && sigView.preCoin ? sigView.preCoin : pairs, cmpAny = cmpPre.some(pr => !isNseSig(pr.signal));
-      const cmp = () => { let h = ''; try { h = sigCoinCompareHtml(cmpPre); } catch (e) { h = ''; } return h ? '<div class="pl-box pl-old">' + h + '</div>' : '<div class="pl-box pl-empty">No crypto alerts to compare.</div>'; };
-      // Four groups, in the order a check goes: the numbers, the charts, where it wins and loses, then by calendar and coins.
-      const G = [['rpgNum', 'Numbers'], ['rpgCharts', 'Charts and graphs'], ['rpgWhere', 'Where it wins and loses'], ['rpgCal', 'Calendar and coins']];
-      host.innerHTML = plSec('Backtest report', head, kpi) + plJump(G)
-        + plGrp('rpgNum', 'Numbers', 'how sure it is')
-        + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '')
-        + plGrp('rpgCharts', 'Charts and graphs', plCxInfo()) + charts
-        + plGrp('rpgWhere', 'Where it wins and loses', 'groups, what to cut, how trades ended') + bd + cutT
-        + plFoldLazy('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'how they ended, and by stop and hour', r2)
-        + plGrp('rpgCal', 'Calendar and coins', 'month, week and year boxes, BTC trend, top coins') + mw + tt
-        + (cmpAny ? plFoldLazy('rpCmp', 'Top coins vs all', '', cmp) : '');
+      if (!graded.length) { host.innerHTML = plSec('Backtest report', '<button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>', '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'); return; }
+      host.innerHTML = plCharts(graded, pairs);
       plCxWatch();
     }
 
     // ---- Charts and graphs (v.359, lakky 2026-12-22: "i don't understand these charts and graph so give me more details chart
     // and add an option like Break down by but for charts only ... when ever i switch it shows chart for that"; picked "A:
-    // Buttons on top" from the samples). One chart at a time, picked by a button (state.ui.plCx): the question it answers, the
-    // answer in a line, the chart (tap a bar or a day for its details), how to read it, its main figures, and every number
-    // behind it in a fold. It took the place of Equity curve, Spread of results and Big wins, and holds all their numbers.
-    // It covers the days the view does (sigDaysOf: up to today, or the Period's end). Only the chart on screen is worked out, so it stays quick with 100k alerts.
-    const PL_CX = [['growth', 'Growth', 0], ['falls', 'Falls', 0], ['sizes', 'Win / loss sizes', 0], ['big', 'Big wins', 0], ['runs', 'Losing runs', 0], ['years', 'Year', 1], ['months', 'Month', 1], ['days', 'Weekday', 1], ['side', 'Long / short', 1]];
-    const plCxKey = () => PL_CX.some(x => x[0] === state.ui.plCx) ? state.ui.plCx : 'growth';
+    // Buttons on top" from the samples). One view at a time, picked by a button (state.ui.plCx): the question it answers, the
+    // answer in a line, the chart (tap a bar or a day for its details), its main figures, how to read it, and every number
+    // behind it in a fold. Since v.367 the report's tables are views too. It covers the days the view does (sigDaysOf: up to
+    // today, or the Period's end). Only the view on screen is worked out, so it stays quick with 100k alerts.
+    const PL_CXG = ['', 'How it went', 'When', 'What works', 'Stops'];
+    const PL_CX = [['sum', 'Summary', 0], ['growth', 'Growth', 1], ['falls', 'Falls', 1], ['sizes', 'Win / loss sizes', 1], ['big', 'Big wins', 1], ['runs', 'Losing runs', 1],
+      ['years', 'Year', 2], ['months', 'Month', 2], ['days', 'Weekday', 2], ['hours', 'Time of day', 2], ['cal', 'Calendar', 2],
+      ['side', 'Long / short', 3], ['by', 'Break down by', 3], ['cut', 'What to cut', 3], ['btc', 'BTC trend', 3], ['coins', 'Top coins', 3],
+      ['ends', 'How they ended', 4], ['stops', 'Stop width', 4], ['thin', 'Thin stops', 4]];
+    const plCxKey = () => PL_CX.some(x => x[0] === state.ui.plCx) ? state.ui.plCx : 'sum';
     // Days as numbers (since 1 Jan 1970, from the alert's own IST date), and how dates and figures read.
     const CX_MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), CX_DAY = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split(' ');
     const cxNo = (y, m, d) => Date.UTC(y, m, d) / 864e5, cxAt = d => new Date(d * 864e5), cxY = d => cxAt(d).getUTCFullYear(), cxM = d => cxAt(d).getUTCMonth();
@@ -27586,15 +27581,15 @@
     }
 
     // The view behind the charts: its graded trades in the page's order, and the groups a chart may ask for (worked out once).
-    function cxView(graded, big, span) {
-      const days = new Map(), dayOf = s => { if (!days.has(s)) { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); days.set(s, m ? cxNo(+m[1], m[2] - 1, +m[3]) : null); } return days.get(s); };
+    function cxView(graded, pairs) {
+      const span = sigDaysOf(pairs), days = new Map(), dayOf = s => { if (!days.has(s)) { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); days.set(s, m ? cxNo(+m[1], m[2] - 1, +m[3]) : null); } return days.get(s); };
       let d = 0; for (const x of graded) { const v = dayOf(x.pr.signal.date); if (v != null) { d = v; break; } }
       // An alert with no date counts on the day of the one before it.
       const T = graded.map(x => { const g = x.pr.signal, v = dayOf(g.date); if (v != null) d = v; return { d, r: x.o.r, s: g.side === 'short' ? 1 : 0, g }; });
       const isos = new Map(), isoOf = d => { if (!isos.has(d)) isos.set(d, cxAt(d).toISOString().slice(0, 10)); return isos.get(d); };
       const memo = {}, once = (k, f) => () => (k in memo ? memo[k] : (memo[k] = f()));
       // a, z: the first and last trade. A, Z: the days the view covers, quiet ones at its ends too.
-      const a = T[0].d, z = T[T.length - 1].d, from = dayOf(span && span.from), to = dayOf(span && span.to), V = { T, big, n: T.length, a, z, A: from == null ? a : Math.min(from, a), Z: Math.max(to, z), st: cxStat(T) };
+      const a = T[0].d, z = T[T.length - 1].d, from = dayOf(span && span.from), to = dayOf(span && span.to), V = { T, src: graded, pairs, get big() { return memo.big || (memo.big = sigBigG(pairs)); }, n: T.length, a, z, A: from == null ? a : Math.min(from, a), Z: Math.max(to, z), st: cxStat(T) };
       const by = key => { const m = new Map(); let at = null, k; T.forEach(x => { if (x.d !== at) { at = x.d; k = key(x.d); } let g = m.get(k); if (!g) m.set(k, g = []); g.push(x); }); return m; };
       V.long = cxLong(V.A, V.Z);
       // Lines move day by day; in a view under three weeks trade by trade, so each result shows.
@@ -27734,7 +27729,7 @@
     }
     // Lying bars, one a row: [{ l (name), s (small line), v, t (figure), f (colour), e (note at the right) }]. o.abs: every bar runs right.
     function cxRows(W, R, o) {
-      const nar = W < 560, two = nar && R.some(r => cxWide(r.l, 13.5) * 0.9 + cxWide(r.s || '', 12.5) * 0.86 + 12 > W) ? 18 : 0, rh = nar ? 64 + two : 61, H = 8 + R.length * rh, g = cxG(W, H), lab = nar ? 0 : o.lab, endW = nar ? 0 : Math.max(0, ...R.map(r => r.e ? cxWide(r.e, 13) * 0.86 + 14 : 0)), th = nar ? 18 : 24;
+      const nar = W < 560, two = nar && R.some(r => cxWide(r.l, 13.5) * 0.9 + cxWide(r.s || '', 12.5) * 0.86 + 12 > W) ? 18 : 0, rh = nar ? 64 + two : o.rh || 61, H = 8 + R.length * rh, g = cxG(W, H), lab = nar ? 0 : o.lab, endW = nar ? 0 : Math.max(0, ...R.map(r => r.e ? cxWide(r.e, 13) * 0.86 + 14 : 0)), th = nar ? 18 : 24;
       const hi = Math.max(0, ...R.map(r => r.v)), lo = Math.min(0, ...R.map(r => r.v)), fig = Math.max(...R.map(r => cxWide(r.t))) + 14;
       const x0 = lab + (lo < 0 ? fig : 0), w = W - x0 - endW - (hi > 0 || lo === 0 ? fig : 4), X = v => x0 + (v - lo) / ((hi - lo) || 1) * w;
       R.forEach((r, i) => {
@@ -27789,7 +27784,7 @@
     }
     // A strip of 12 months for every year, all on one scale.
     function cxStrips(W, M, Ys) {
-      const nar = W < 560, n = Ys.length, foot = 24, rh = nar ? 146 : n === 1 ? 220 : 112, H = n * rh + foot, g = cxG(W, H), lab = nar ? 0 : 118, sl = (W - lab) / 12, bw = Math.min(24, sl * (nar ? 0.62 : 0.42));
+      const nar = W < 560, n = Ys.length, foot = 24, rh = nar ? 146 : n === 1 ? 220 : Math.max(84, Math.min(112, Math.round(360 / n))), H = n * rh + foot, g = cxG(W, H), lab = nar ? 0 : 118, sl = (W - lab) / 12, bw = Math.min(24, sl * (nar ? 0.62 : 0.42));
       const hi = Math.max(0, ...M.map(m => m.st.tot)), lo = Math.min(0, ...M.map(m => m.st.tot)), pt = nar ? 47 : 24, pb = lo < 0 ? 20 : 8, k = (rh - pt - pb) / ((hi - lo) || 1);
       const fig = v => { const a = Math.abs(v), s = a.toFixed(nar && a >= 9.95 ? 0 : 1); return (parseFloat(s) ? (v > 0 ? '+' : '−') : '') + s; };
       const fs = (nar ? 11 : 12.5) * Math.min(1, (sl - 2) / Math.max(...M.map(m => cxWide(m.st.n ? fig(m.st.tot) : '–', nar ? 11 : 12.5) * 0.92)));
@@ -27814,6 +27809,20 @@
     // ---- The nine charts: { q, a: [before, the answer, after], how, tip, facts, draw(width), pick(i, drawing), cols, rows, sync } ----
     // sync: table row i is bar i, so a tap marks it. colsN / rowsN: the table on a phone, when the wide one cannot fit.
     const cxF = (l, v, s, t, id) => ({ l, v, s, t, id });
+    const plMinus = t => String(t).replace(/(^|[\s(>])-(?=\d)/g, '$1−');
+    // The view's trades by a group (of: an alert's own group), in the groups' order, else the most R first.
+    function cxSplit(V, of, order) {
+      const m = new Map(); V.T.forEach((x, i) => { const k = of(x.g, V.src[i].o); if (k == null || k === '') return; const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); });
+      const R = [...m].map(([l, xs]) => ({ l, xs, st: cxStat(xs) })), at = l => { const i = order.indexOf(l); return i < 0 ? 999 : i; };
+      return R.sort(order ? (a, b) => at(a.l) - at(b.l) : (a, b) => b.st.tot - a.st.tot);
+    }
+    // Who made the most and who the least, as an answer and as figures.
+    function cxWho(G, w) {
+      const S = G.slice().sort((a, b) => b.st.tot - a.st.tot), hi = S[0], lo = S[S.length - 1], up = S.filter(g => g.st.tot > 0.004).length;
+      if (S.length === 1) return ['Only one here: ', hi.l, ', ' + cxR(hi.st.tot) + ' from ' + cxN(hi.st.n, 'trade') + '.'];
+      return [(up === S.length ? (up === 2 ? 'Both ' : 'All ' + up + ' ') + w : up ? up + ' of ' + S.length + ' ' + w : 'None of the ' + S.length + ' ' + w) + ' made money. ', bkCap(hi.l) + (up ? ' made the most (' : ' lost the least (') + cxR(hi.st.tot) + ')', ', ' + lo.l + (lo.st.tot < 0 ? ' lost the most (' : ' the least (') + cxR(lo.st.tot) + ').'];
+    }
+    const cxEnds = (hi, lo) => [cxF(hi.st.tot > 0.004 ? 'Made the most' : 'Lost the least', hi.l, cxR(hi.st.tot) + ', ' + cxR(hi.st.avg, 2) + ' each', cxTone(hi.st.tot)), hi === lo ? null : cxF(lo.st.tot < 0 ? 'Lost the most' : 'Made the least', lo.l, cxR(lo.st.tot) + ', ' + cxR(lo.st.avg, 2) + ' each', cxTone(lo.st.tot)), cxF('Most trades', ...(g => [g.l, cxN(g.st.n, 'trade') + ', ' + pct(g.st.win) + ' won'])(hi.st.n >= lo.st.n ? hi : lo))];
     const cxGc = l => [[l], ['Trades', 1], ['Won', 1], ['Average', 1], ['Worst fall', 1], ['Total', 1]];
     const cxGr = g => [esc(g.l), g.st.n, g.st.n ? pct(g.st.win) : '—', plRv(g.st.avg), g.st.maxDD ? '−' + g.st.maxDD.toFixed(2) : '0.00', '<b>' + plRv(g.st.tot) + '</b>'];
     const cxNow = V => { const f = V.falls(); const low = f.below >= 0.05; return cxF('Now', low ? cxAbs(f.below) + ' below' : 'At its high', f.last == null ? 'the start, no new high yet' : (low ? 'its high of ' : 'last new high ') + cxDmy(f.last)); };
@@ -27933,38 +27942,136 @@
           how: b ? 'One line adds up the longs, the other the shorts. The higher line has made more so far.' : 'The line adds up the ' + w(a) + ', trade after trade.', tip: 'Tap the line' + (b ? 's' : '') + ' for any ' + (V.byDay ? 'day' : 'trade'),
           facts: S.map(g => cxF(g.l, cxR(g.st.tot), cxN(g.st.n, 'trade') + ', ' + pct(g.st.win) + ' won', cxTone(g.st.tot))).concat(S.map(g => cxF('Average ' + w(g).slice(0, -1), cxR(g.st.avg, 2), 'worst fall ' + cxR(-g.st.maxDD), cxTone(g.st.avg)))),
           draw: W => cxLine(V, W, S, { h: [396, 330] }), pick: (i, g) => { const p = g.P[i]; return [cxDmy(p.d), S.map((s, j) => w(s) + ' ' + cxR(p.v[j])).join(' · ') + ' so far']; }, cols: cxGc('Side'), rows: S.map(cxGr) };
+      },
+      // The numbers the header does not show, each with what it says, and how far to trust them (Kept from the older report: How sure).
+      sum(V) {
+        const { st, pairs } = V, yes = pairs.filter(pr => pr.signal.filled === true).length, no = pairs.filter(pr => pr.signal.filled === false).length, days = Math.max(1, sigDaysOf(pairs).n), lk = sigLuckNow(pairs);
+        const R = [['Fill rate', yes + no ? plPct(yes / (yes + no) * 100) : '—', cxInt(yes) + ' filled, ' + cxInt(no) + ' not'],
+          ['R a week', plRR(st.tot / days * 7), 'over ' + (days / 7).toFixed(0) + ' weeks', plTone(st.tot)],
+          ['Average win', plRR(st.avgWin), cxN(st.wins, 'trade'), 'pl-pos'], ['Average loss', plRR(st.avgLoss), cxN(st.losses, 'trade'), 'pl-neg'],
+          ['Payoff ratio', st.payoff != null ? st.payoff.toFixed(2) : '—', 'average win / average loss' + (st.payoff ? ' · needs ' + pct(100 / (1 + st.payoff)) + ' wins to break even' : '')],
+          ['Recovery factor', st.recovery != null ? st.recovery.toFixed(2) : '—', 'total / worst fall · longest ' + cxInt(st.longestDD) + ' alerts under a high'],
+          ['Streaks', st.maxWs + ' W · ' + st.maxLs + ' L', 'most wins and most losses in a row'],
+          ['Best / worst', plNum(st.best) + ' / ' + plNum(st.worst), 'R, single trade'],
+          ['Spread (SD)', st.sd != null ? st.sd.toFixed(2) + 'R' : '—', 'how far results swing · SQN ' + (st.sqn != null ? st.sqn.toFixed(2) + (st.sqn >= 2 ? ' good' : st.sqn >= 1 ? ' fair' : ' weak') : '—')],
+          ['Alerts a day', (pairs.length / days).toFixed(1), 'in this view · ' + cxInt(days) + ' days']];
+        let sure = []; try { sure = sigSureCells(V.src, pairs, st); } catch (e) { sure = []; }
+        const why = lk.why.charAt(0).toLowerCase() + lk.why.slice(1);
+        return { q: 'Can you trust this result?', a: ['', lk.label, ': ' + plMinus(why) + '.'],
+          main: '<div class="pl-box" data-nofold><table class="pl-t vt vt-n" id="plSumT"><thead><tr><th>Number</th><th class="num">Value</th><th>What it says</th></tr></thead><tbody>' + R.map(r => '<tr><td>' + r[0] + '</td><td class="num"><b class="' + (r[3] || '') + '">' + r[1] + '</b></td><td>' + esc(r[2]) + '</td></tr>').join('') + '</tbody></table></div>',
+          cls: 'cx-sm', facts: sure.map(c => ({ l: c[0], v: plMinus(c[1]).replace(/text-emerald-400/g, 'pl-pos').replace(/text-rose-400/g, 'pl-neg'), s: plMinus(c[2]), t: /emerald/.test(c[3]) ? 'pos' : /rose/.test(c[3]) ? 'neg' : '', tip: c[4], h: 1 })),
+          how: 'The 95% range is where the true value most likely sits: the more trades, the narrower. ' + plMinus(lk.part.charAt(0).toUpperCase() + lk.part.slice(1)) + '.' };
+      },
+      hours(V) {
+        const H = cxSplit(V, plHour, PL_HOURS), S = H.slice().sort((a, b) => b.st.tot - a.st.tot), hi = S[0], lo = S[S.length - 1], q = 'Which time of day works best?';
+        if (!hi) return { q, a: ['', 'No times on these alerts', '.'], facts: [] };
+        return { q, a: cxWho(H, 'times of day'), how: 'Bar up = alerts that came at that time made money, bar down = they lost (IST).', tip: 'Tap a bar for its details', sync: 1,
+          facts: cxEnds(hi, lo, 'time'), draw: W => cxCols(W, H.map(h => cxCol(h.l, h.st, h.l.replace(' daily close', '').replace(/ – /, '-')))), pick: i => [H[i].l, cxR(H[i].st.tot) + ' · ' + cxSay(H[i].xs)], cols: cxGc('Time'), rows: H.map(cxGr) };
+      },
+      cal(V) { return plMonthDow(V.src); },
+      // Every group of one kind, with all its numbers, sorted by any of them.
+      by(V) {
+        const { pairs, src } = V, D = btDims();
+        // One channel only: a table of one row says what the top says, so the first kind with something to compare opens.
+        const dim = D.some(d => d.k === state.ui.sigBtDim) ? btDim() : D.find(d => pairs.some(pr => d.fn(pr.signal) !== d.fn(pairs[0].signal))) || btDim();
+        const groups = {};
+        pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
+        src.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; if (g) g.rs.push(x.o.r); });
+        const rows = Object.keys(groups).map(k => { const g = groups[k], s = sigRunStats(g.rs); return { key: k, alerts: g.alerts, taken: g.taken, fill: (g.filled + g.nofill) ? g.filled / (g.filled + g.nofill) * 100 : null, n: s.n, win: s.win, avg: s.avg, tot: g.rs.length ? s.tot : null, pf: s.pf, dd: g.rs.length ? s.maxDD : null, best: s.best, worst: s.worst }; });
+        const nm = r => dim.show ? dim.show(r.key) : r.key, S = rows.filter(r => r.n).sort((a, b) => b.tot - a.tot), hi = S[0], lo = S[S.length - 1];
+        const so = state.ui.sigBtSort, val = (r, k) => r[k] === Infinity ? 1e9 : r[k];
+        if (so && so.k) rows.sort((a, b) => { const x = val(a, so.k), y = val(b, so.k); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (so.dir || -1); });
+        else if (dim.order) { const pos = {}; dim.order.forEach((k, i) => { pos[k] = i; }); rows.sort((a, b) => (pos[a.key] ?? 999) - (pos[b.key] ?? 999)); }
+        else if (dim.sortKey) rows.sort((a, b) => a.key.localeCompare(b.key) * dim.sortKey);
+        else rows.sort((a, b) => (b.tot ?? -1e9) - (a.tot ?? -1e9));
+        const LIM = 10, shown = btShowAll ? rows : rows.slice(0, LIM), T = shown.map(r => r.tot || 0), mx = Math.max(0, ...T), mn = Math.min(0, ...T);
+        const COLS = [['key', dim.label], ['tot', 'Total', 'br'], ['alerts', 'Alerts'], ['n', 'Graded'], ['fill', 'Fill %'], ['win', 'Win %'], ['avg', 'Avg R'], ['pf', 'PF'], ['dd', 'Max DD'], ['best', 'Best'], ['worst', 'Worst']].concat(rows.some(r => r.taken) ? [['taken', 'Taken']] : []);
+        const cell = { key: r => esc(nm(r)), tot: r => r.tot == null ? '—' : bkBar(r.tot, mn, mx), alerts: r => cxInt(r.alerts), n: r => cxInt(r.n), fill: r => r.fill == null ? '—' : pct(r.fill), win: r => r.n ? pct(r.win) : '—', avg: r => plRv(r.avg), pf: r => r.n ? pfFmt(r.pf) : '—', dd: r => r.dd == null ? '—' : '−' + r.dd.toFixed(2), best: r => plRv(r.best), worst: r => plRv(r.worst), taken: r => r.taken || '—' };
+        const cls = c => c[2] || (c[0] === 'key' ? 'nm' : 'num');
+        return { q: 'Where does it win and lose?', a: !hi ? ['', 'Nothing to compare', '.'] : S.length === 1 ? ['By ' + dim.label.toLowerCase() + ' there is ', 'only ' + nm(hi), ': ' + bkR(hi.tot) + ' from ' + cxN(hi.n, 'trade') + '.']
+            : ['By ' + dim.label.toLowerCase() + ', ', nm(hi) + (hi.tot > 0 ? ' made the most (' : ' lost the least (') + bkR(hi.tot) + ')', ', ' + nm(lo) + (lo.tot < 0 ? ' lost the most (' : ' made the least (') + bkR(lo.tot) + ').'],
+          ctl: '<div class="pl-seg sm">' + D.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>',
+          main: '<div class="pl-box" data-nofold><table class="pl-t bk-t vt vt-b" id="plBdT"><thead><tr>' + COLS.map(c => '<th class="' + cls(c) + ' go" onclick="setSigBtSort(\'' + c[0] + '\')" title="Sort">' + esc(c[1]) + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>'
+            + shown.map(r => '<tr>' + COLS.map(c => '<td class="' + cls(c) + '"' + (cls(c) === 'num' ? ' data-a="' + c[1].toLowerCase() + '"' : '') + '>' + cell[c[0]](r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
+            + (rows.length > LIM ? '<div class="pl-pager"><span>' + (btShowAll ? 'All ' + rows.length : 'First ' + LIM + ' of ' + rows.length) + '</span><button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show the first ' + LIM : 'Show all ' + rows.length) + '</button></div>' : ''),
+          how: 'The bar is what a group added up to, green made money and red lost. Click a column name to sort by it.' };
+      },
+      // What to cut: groups of 8+ (5+ on a small view) that lost R, and what is left without them.
+      cut(V) {
+        const { src } = V, minN = src.length >= 100 ? 8 : 5, cuts = [], q = 'What would skipping the losers change?';
+        [['Coin', plCoin], ['Setup', g => plSetup(g) + ' ' + plTf(g)], ['Stop', g => slBand(g)], ['Hour', plHour], ['BTC day', plBtc], ['Side', g => g.side === 'short' ? 'Shorts' : 'Longs'], ['Weekday', g => { const x = btDate(g.date); return x ? BT_WD[x.getDay()] : null; }]]
+          .forEach(([dl, fn]) => { plGroups(src, fn).forEach(gp => { if (gp.st.n >= minN && gp.st.n < src.length && gp.st.tot < 0) cuts.push({ l: dl + ': ' + gp.k, set: new Set(gp.xs), n: gp.st.n, tot: gp.st.tot }); }); });
+        cuts.sort((a, b) => a.tot - b.tot);
+        if (!cuts.length) return { q, a: ['Nothing to skip: ', 'no group of ' + minN + ' or more alerts lost', ' in this view.'], facts: [cxF('Total now', cxR(V.st.tot, 2), cxR(V.st.avg, 2) + ' a trade', cxTone(V.st.tot))] };
+        const top = cuts.slice(0, 5), all = new Set(); let nT = 0;
+        top.forEach(c => { if (nT >= 3) return; const u = new Set([...all, ...c.set]); if (u.size > src.length * 0.6) return; c.set.forEach(x => all.add(x)); nT++; });
+        const left = skip => plStat(src.filter(x => !skip.has(x))), L = [{ l: 'Nothing (now)', st: left(new Set()) }].concat(top.map(c => ({ l: c.l, n: c.n, their: c.tot, st: left(c.set) }))).concat(nT > 1 ? [{ l: 'Top ' + nT + ' together', n: all.size, their: sum([...all].map(x => x.o.r)), st: left(all), all: 1 }] : []);
+        const now = L[0], best = L.slice(1).reduce((a, b) => b.st.tot > a.st.tot ? b : a), add = best.st.tot - now.st.tot;
+        return { q, a: ['Without ' + (best.all ? 'the worst ' + nT + ' groups' : best.l) + ' the total is ', cxR(best.st.tot), ' instead of ' + cxR(now.st.tot) + '.'], how: 'The first bar is the total now, the others what is left without that group. These groups are picked by looking back, so expect less than it shows: a lead to check, not a rule.', tip: 'Tap a row for its details', sync: 1,
+          facts: [cxF('Total now', cxR(now.st.tot, 2), cxR(now.st.avg, 2) + ' a trade · worst fall ' + cxR(-now.st.maxDD), cxTone(now.st.tot)), cxF('Best skip adds', cxR(add, 2), best.l + ', ' + cxN(best.n, 'alert'), 'pos'), cxF('Average left', cxR(best.st.avg, 2), 'now ' + cxR(now.st.avg, 2) + ' a trade', cxTone(best.st.avg)), cxF('Worst fall left', cxR(-best.st.maxDD), 'now ' + cxR(-now.st.maxDD), 'neg'), cxF('Groups that lost', cxInt(cuts.length), 'of ' + minN + ' or more alerts each')],
+          draw: W => cxRows(W, L.map((r, i) => ({ l: i ? r.l : 'Now, nothing skipped', s: i ? cxN(r.n, 'alert') + ', ' + cxR(r.their) : cxN(r.st.n, 'trade'), v: r.st.tot, t: cxR(r.st.tot), f: !i ? CX.ink : r.st.tot < 0 ? CX.neg : CX.pos })), { lab: 214, rh: 52 }),
+          pick: i => { const r = L[i]; return [i ? 'Without ' + r.l : 'Now', (i ? 'they made ' + cxR(r.their, 2) + ' · the rest: ' : '') + cxN(r.st.n, 'trade') + ' · ' + cxR(r.st.tot, 2) + ' · ' + cxR(r.st.avg, 2) + ' each · worst fall ' + cxR(-r.st.maxDD, 2)]; },
+          cols: [['Skip'], ['Alerts', 1], ['Their R', 1], ['Total left', 1], ['Avg left', 1], ['Max DD left', 1]],
+          rows: L.map(r => ({ cells: [r.all ? '<b>' + r.l + '</b>' : esc(r.l), r.n == null ? '—' : r.n, r.n == null ? '—' : plRv(r.their), '<b>' + plRv(r.st.tot) + '</b>', plRv(r.st.avg), '−' + r.st.maxDD.toFixed(2)], cls: r.all ? 'pl-tot' : '' })) };
+      },
+      btc(V) { return plTypeTrend(V.src); },
+      coins(V) { return plTopCoins(V.pairs); },
+      ends(V) {
+        const n = V.n, NM = { '+2R': 'Hit +2R', '+1R': 'Hit +1R', BE: 'Breakeven', SL: 'Stopped out' }, E = cxSplit(V, (g, o) => String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat'))).map(g => ({ ...g, l: NM[g.l] || g.l, s: cxR(g.st.avg, 2) + ' each' + (g.l === 'BE' ? ', stop moved' : '') }));
+        const C = E.slice().sort((a, b) => b.st.n - a.st.n), hi = cxTop(E, 1), lo = cxTop(E, -1);
+        return { q: 'How did the trades end?', a: ['', pct(C[0].st.n / n * 100) + ' ended as ' + C[0].l, C.length > 1 ? ', ' + C.slice(1, 4).map(g => pct(g.st.n / n * 100) + ' as ' + g.l).join(', ') + (C.length > 4 ? ', the rest another way.' : '.') : '.'],
+          how: 'Left bar: how many trades ended that way. Right bar: what those trades add up to.', tip: 'Tap a row for its details', sync: 1,
+          facts: [cxF('Made the most', hi.l, cxR(hi.st.tot) + ' from ' + cxN(hi.st.n, 'trade'), cxTone(hi.st.tot)), E.length > 1 ? cxF('Cost the most', lo.l, cxR(lo.st.tot) + ' from ' + cxN(lo.st.n, 'trade'), cxTone(lo.st.tot)) : null, cxF('Most common', C[0].l, cxInt(C[0].st.n) + ' of ' + cxN(n, 'trade'))],
+          draw: W => cxTwo(W, E), pick: i => { const g = E[i]; return [g.l, cxN(g.st.n, 'trade') + ', ' + pct(g.st.n / n * 100) + ' of all · ' + cxR(g.st.avg, 2) + ' each · ' + cxR(g.st.tot) + ' together']; },
+          cols: [['How it ended'], ['Trades', 1], ['Share', 1], ['Average', 1], ['Adds up to', 1]], rows: E.map(g => [esc(g.l), g.st.n, pct(g.st.n / n * 100), plRv(g.st.avg), '<b>' + plRv(g.st.tot) + '</b>']) };
+      },
+      stops(V) {
+        const S = cxSplit(V, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded'])), T = S.slice().sort((a, b) => b.st.tot - a.st.tot), hi = T[0], lo = T[T.length - 1];
+        return { q: 'Which stop width works best?', a: cxWho(S, 'stop widths'), how: 'Stop width = how far the stop is from the entry, in % of price. Bar right = it made money, left = it lost.', tip: 'Tap a row for its details', sync: 1,
+          facts: cxEnds(hi, lo, 'width'), draw: W => cxRows(W, S.map(g => ({ l: g.l, s: cxN(g.st.n, 'trade') + ', ' + pct(g.st.win) + ' won', v: g.st.tot, t: cxR(g.st.tot), f: g.st.tot < 0 ? CX.neg : CX.pos })), { lab: 206 }), pick: i => [S[i].l, cxR(S[i].st.tot) + ' · ' + cxSay(S[i].xs)], cols: cxGc('Stop'), rows: S.map(cxGr) };
+      },
+      thin(V) {
+        // A row that keeps the same alerts as the row above it changes nothing: left out, named in the line under the chart.
+        const same = [], pc = V.T.map(x => slPct(x.g)), R = [0, 0.2, 0.3, 0.5, 0.75, 1].map(t => ({ t, st: cxStat(V.T.filter((x, i) => !t || (pc[i] != null && pc[i] >= t))) }))
+          .filter((r, i, a) => { if (i && r.st.n === a[i - 1].st.n) { same.push(r.t + '%'); return false; } return true; }), nm = r => r.t ? 'At least ' + r.t + '%' : 'Any stop (now)', now = R[0], best = R.reduce((a, b) => b.st.n && b.st.tot > a.st.tot ? b : a), av = R.reduce((a, b) => b.st.n && b.st.avg > a.st.avg ? b : a);
+        return { q: 'Should you skip thin stops?', a: R.length === 1 ? ['Nothing to skip: ', 'every stop here is 1% or wider', '.'] : best === now ? ['No. ', 'Taking every stop makes the most, ' + cxR(now.st.tot), '. Skipping the thin ones lowers it.'] : ['Yes. ', 'Stops of ' + best.t + '% or wider make ' + cxR(best.st.tot), ' instead of ' + cxR(now.st.tot) + '.'],
+          how: 'Each bar is the total when stops thinner than that are skipped.' + (same.length ? ' ' + same.join(', ') + ' cut nothing, left out.' : ''), tip: 'Tap a row for its details', sync: 1,
+          facts: [cxF('Total now', cxR(now.st.tot, 2), cxR(now.st.avg, 2) + ' a trade · worst fall ' + cxR(-now.st.maxDD), cxTone(now.st.tot)), R.length > 1 ? cxF('Best average', cxR(av.st.avg, 2), nm(av) + ', ' + cxN(av.st.n, 'trade'), cxTone(av.st.avg)) : null, R.length > 1 ? cxF('Smallest worst fall', ...(r => [cxR(-r.st.maxDD), nm(r) + ', ' + cxN(r.st.n, 'trade'), 'neg'])(R.filter(r => r.st.n).reduce((a, b) => b.st.maxDD < a.st.maxDD ? b : a))) : null],
+          draw: W => cxRows(W, R.map((r, i) => ({ l: nm(r), s: cxN(r.st.n, 'alert'), v: r.st.tot, t: r.st.n ? cxR(r.st.tot) : 'none left', f: !i ? CX.ink : r.st.tot < 0 ? CX.neg : CX.pos })), { lab: 206 }), pick: i => [nm(R[i]), cxN(R[i].st.n, 'alert') + ' · ' + cxR(R[i].st.tot, 2) + ' · ' + cxR(R[i].st.avg || 0, 2) + ' each · worst fall ' + cxR(-R[i].st.maxDD, 2)],
+          cols: [['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], rows: R.map(r => [r.t ? r.t + '%' : 'Any (now)', r.st.n, r.st.n ? '<b>' + plRv(r.st.tot) + '</b>' : '—', r.st.n ? plRv(r.st.avg) : '—', r.st.n ? '−' + r.st.maxDD.toFixed(2) : '—']) };
       }
     };
 
     // ---- The block itself: buttons, question, answer, chart, facts, the numbers behind it ----
     let plCx = null, plCxRo = null; // the view on screen: { V, k (which chart), v (the chart), g (its drawing), pick, w (drawn width), nar }
     const plCxInfo = () => cxN(plCx.V.n, 'trade') + ' · ' + cxSpan(plCx.V.A, plCx.V.Z);
-    function plCharts(graded, big, days) {
-      const was = plCx; plCx = { V: cxView(graded, big, days) };
+    function plCharts(graded, pairs) {
+      const was = plCx; plCx = { V: cxView(graded, pairs) };
       const h = '<div id="plCx" class="cx">' + plCxHtml() + '</div>', same = (a, b) => a.k === b.k && a.V.n === b.V.n && a.V.st.tot === b.V.st.tot && a.V.Z === b.V.Z;
       // A redraw of the same trades (every few minutes, or a price that came in) keeps the bar or day that was tapped.
       if (was && was.pick != null && same(was, plCx)) plCx.pick = was.pick;
       return h;
     }
     function plCxHtml() {
-      const k = plCxKey(), v = PL_CXV[k](plCx.V), nar = window.innerWidth < 640;
+      const k = plCxKey(), V = plCx.V, v = PL_CXV[k](V), nar = window.innerWidth < 640, noCoin = !V.pairs.some(pr => !isNseSig(pr.signal));
       Object.assign(plCx, { k, v, g: null, pick: null, w: 0, nar });
-      return '<div class="cx-sw">' + ['How it went', 'Split by'].map((l, i) => '<div class="cx-grp" role="group" aria-label="' + l + '"><span>' + l + '</span>' + PL_CX.filter(x => x[2] === i).map(x => plChip(x[0] === k, x[1], "plCxSet('" + x[0] + "')", 'data-cx="' + x[0] + '" aria-pressed="' + (x[0] === k) + '"')).join('') + '</div>').join('') + '</div>'
-        + '<section class="pl-sec cx-sec" data-cxon="' + k + '"><h3 class="cx-q">' + esc(v.q) + '</h3><p class="cx-a">' + esc(v.a[0]) + '<b>' + esc(v.a[1]) + '</b>' + esc(v.a[2]) + '</p>' + (v.note ? '<p class="cx-note">' + esc(v.note) + '</p>' : '')
-        + (v.draw || v.facts.length ? '<div class="cx-two">' + (v.draw ? '<div><div class="pl-box cx-box"><div class="cx-plot" id="plCxPlot" tabindex="0"></div><div class="cx-read" id="plCxRead" aria-live="polite"></div></div><p class="cx-how"><b>How to read it:</b> ' + esc(v.how) + '</p></div>' : '')
-          + '<div class="pl-box cx-facts">' + v.facts.filter(Boolean).map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + esc(f.v) + '</b>' + (f.s ? '<span class="s">' + esc(f.s) + '</span>' : '') + '</div>').join('') + '</div></div>' : '')
-        + (v.rows ? '<details class="cx-more" data-nofold' + (state.ui.plCxT === true ? ' open' : '') + ' ontoggle="plCxFold(this)"><summary>Show the numbers behind it</summary><div id="plCxNums">' + plCxNums() + '</div></details>' : '') + '</section>';
+      return vwBar(PL_CXG, PL_CX.map(x => ({ k: x[0], l: x[1], g: x[2], off: noCoin && (x[0] === 'btc' || x[0] === 'coins') })), k, "plCxSet('$')", 'data-cx')
+        + vwSec({ ...v, attr: ' data-cxon="' + k + '"', act: '<span>' + plCxInfo() + '</span><button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>',
+          main: v.draw ? '<div class="pl-box cx-box"><div class="cx-plot" id="plCxPlot" tabindex="0"></div><div class="cx-read" id="plCxRead" aria-live="polite"></div></div>' : v.main,
+          more: v.more || !v.rows ? v.more : '<details class="cx-more" data-nofold' + (state.ui.plCxT === true ? ' open' : '') + ' ontoggle="plCxFold(this)"><summary>Show the numbers behind it</summary><div id="plCxNums">' + plCxNums() + '</div></details>' });
     }
     function plCxFold(el) { if ((state.ui.plCxT === true) !== el.open) { state.ui.plCxT = el.open; save(); } }
-    function plCxNums() { const { v, nar } = plCx, n = nar && v.rowsN; return plTbl(n ? v.colsN : v.cols, n ? v.rowsN : v.rows, { id: v.id || 'plCxT', cls: n ? 'cx-turn' : 'pl-stack t1' }); }
+    function plCxNums() { const { v, nar } = plCx, n = nar && v.rowsN; return plTbl(n ? v.colsN : v.cols, n ? v.rowsN : v.rows, { id: v.id || 'plCxT', cls: n ? 'cx-turn' : 'pl-stack t1 vt' }); }
+    function plCxDraw() { const h = document.getElementById('plCx'); if (!h || !plCx) return; h.innerHTML = withOutcomeCache(() => inSigScope(plCxHtml)); plCxWatch(); }
     function plCxSet(k) {
-      state.ui.plCx = k; save();
-      const h = document.getElementById('plCx'); if (!h || !plCx) return;
-      h.innerHTML = withOutcomeCache(() => inSigScope(plCxHtml)); plCxWatch();
-      const b = h.querySelector('[data-cx="' + k + '"]'); if (b) b.focus({ preventScroll: true });
+      state.ui.plCx = k; save(); plCxDraw();
+      const h = document.getElementById('plCx'), b = h && h.querySelector('[data-cx="' + k + '"]'); if (b) b.focus({ preventScroll: true });
+      vwFit(h);
     }
+    // A button inside a view (the calendar's month, Break down by's groups): the view is drawn again with it.
+    function plCxKeep(k) { state.ui.plCx = k; save(); if (plCx && document.getElementById('plCx')) plCxDraw(); else if (sigView) withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
     // From another section straight to one chart with its numbers open (Overview → Big wins → Full table).
-    function plCxGo(k) { state.ui.plCx = k; state.ui.plCxT = true; setSigSec('report'); plCxSet(k); plJumpTo('rpgCharts'); }
+    function plCxGo(k) { state.ui.plCx = k; state.ui.plCxT = true; setSigSec('report'); plCxSet(k); }
     // Drawn at the box's own width, and again when that changes (a hidden section has none until it is opened).
     function plCxWatch() {
       if (plCxRo) plCxRo.disconnect();
@@ -28046,11 +28153,9 @@
     // Calendar ... turn into month, week and year"): the laptop look of monthRunOf over the whole view, by the Calendar's view.
     function plMonthRun(graded, unit) {
       const mr = monthRunOf(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })), unit);
-      if (!mr) return '';
+      if (!mr) return { span: '', cells: [] };
       const u = mr.unit, N = mr.months.length;
-      const cells = monthRunCells(mr).map(c => ({ l: c.l, v: c.v, sub: esc(c.sub), t: c.t === 'up' ? 'pl-pos' : c.t === 'dn' ? 'pl-neg' : '', id: 'plMr_' + c.id }));
-      return '<div id="plMonthRun" data-unit="' + u + '"><div class="pl-cdl">' + u[0].toUpperCase() + u.slice(1) + 's up and down · whole view · ' + N + ' ' + u + (N === 1 ? '' : 's') + ' · '
-        + esc(N === 1 ? runShort(mr.months[0].k, u) : runShort(mr.months[0].k, u) + ' to ' + runShort(mr.months[N - 1].k, u)) + '</div>' + plKpi(cells, 'pl-run') + '</div>';
+      return { span: cxN(N, u) + ', ' + (N === 1 ? runShort(mr.months[0].k, u) : runShort(mr.months[0].k, u) + ' to ' + runShort(mr.months[N - 1].k, u)), cells: monthRunCells(mr).map(c => cxF(c.l, c.v, c.sub, c.t === 'up' ? 'pos' : c.t === 'dn' ? 'neg' : '', 'plMr_' + c.id)) };
     }
     // ---- Calendar boxes: Month / Week / Year (lakky, 2026-12-11 "each month each day report"; 2026-12-21: "change the way
     // you show Month × weekday into the box design ... as it shows December i want it for each month, week, and year with
@@ -28059,11 +28164,11 @@
     // the view as boxes above. Days by the alert's own date (IST). Pick what a box shows: Net R / Avg R / Win % / Trades.
     const PL_MW = [['net', 'Net R'], ['avg', 'Avg R'], ['win', 'Win %'], ['n', 'Trades']];
     const PL_MV = [['month', 'Month'], ['week', 'Week'], ['year', 'Year']];
-    function plMwRedraw() { save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    function plMwRedraw() { plCxKeep('cal'); }
     function plMwSet(k) { state.ui.plMw = k; plMwRedraw(); }
     function plMvSet(v, at) { state.ui.plMv = v; if (at) state.ui.plMvAt = at; plMwRedraw(); }
     function plMvGo(at) { state.ui.plMvAt = at; plMwRedraw(); }
-    function plTtSet(k) { state.ui.plTt = k; save(); withOutcomeCache(() => inSigScope(() => plReport(sigView.pairs))); }
+    function plTtSet(k) { state.ui.plTt = k; plCxKeep('btc'); }
     const plYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     // Monday of the week a date is in, and the ISO year (the year its Thursday is in).
     // Kept per day (v.347): the calendar ran it once per graded alert.
@@ -28137,8 +28242,8 @@
       const empties = (list, map, had) => list.filter(k => !map.has(k) && had.has(k));
       const chips = '<div class="pl-seg sm">' + PL_MW.map(x => plChip(m === x[0], x[1], "plMwSet('" + x[0] + "')", 'data-mw="' + x[0] + '"')).join('') + '</div>';
       const views = '<div class="pl-seg sm">' + PL_MV.map(x => plChip(v === x[0], x[1], "plMvSet('" + x[0] + "')", 'data-mv="' + x[0] + '"')).join('') + '</div>';
-      const ctl = '<div class="pl-calctl">' + views + chips + '</div>';
-      if (!months.length) return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal"><div class="pl-s">No graded alerts in this view.</div></div>');
+      const q = { month: 'How did each day go?', week: 'How did each week go?', year: 'How did each month go?' }[v], none = { q, a: ['', 'No graded alerts', ' in this view.'], ctl: views + chips, main: '<div id="plMwT" class="pl-box pl-cal"></div>' };
+      if (!months.length) return none;
       // Which period is open: kept while it has alerts in view, else the newest one with trades.
       const want = String(state.ui.plMvAt || '');
       const st = xs => xs && xs.length ? plStat(xs) : null;
@@ -28147,7 +28252,7 @@
         const btn = (to, t, dir) => '<button type="button" class="pl-chip pl-calnav"' + (to ? ' onclick="plMvGo(\'' + to + '\')"' : ' disabled') + ' data-nav="' + dir + '" title="' + t + '">' + (dir === 'prev' ? '‹' : '›') + '</button>';
         return '<div class="pl-calhd">' + btn(prev, 'Earlier', 'prev') + '<h4>' + lab + '</h4>' + btn(next, 'Later', 'next') + '</div>';
       };
-      let body = '', tot = null, title = '';
+      let body = '', tot = null, title = '', navH = ''; // navH: the open period's name between its two arrows, beside the view's buttons
       if (v === 'month') {
         const mk = mAll.indexOf(want.slice(0, 7)) !== -1 ? want.slice(0, 7) : months[months.length - 1];
         const [Y, M] = mk.split('-').map(Number), lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7, dim = new Date(Y, M, 0).getDate(), today = plYmd(new Date());
@@ -28156,7 +28261,7 @@
         for (let d = 1; d <= dim; d++) { const ds = mk + '-' + String(d).padStart(2, '0'); cells += plCalCell(String(d), st(byD.get(ds)), m, { key: ds, had: A.d.get(ds), cls: ds === today ? 'today' : '' }); }
         const mx = byM.get(mk) || [], dowSt = days.map(d => st(mx.filter(x => sigDowOf(x.pr.signal) === d)));
         tot = st(mx); title = fmtMonth(mk) + ' ' + Y;
-        body = nav(mAll, mk, esc(title)) + plWhyBox(empties([mk], byM, A.m), ds => ds.slice(0, 7), k => fmtMonth(k).slice(0, 3), 'month', Y) + '<div class="pl-calg c7">' + dl.map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells + '</div>'
+        navH = nav(mAll, mk, esc(title)); body = plWhyBox(empties([mk], byM, A.m), ds => ds.slice(0, 7), k => fmtMonth(k).slice(0, 3), 'month', Y) + '<div class="pl-calg c7">' + dl.map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells + '</div>'
           + (tot ? '<div class="pl-cdl">Each weekday in ' + esc(fmtMonth(mk)) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>' : '');
       } else if (v === 'week') {
         const wAll = withA([...byW.keys()], A.w), yOf = list => [...new Set(list.map(k => plWeekOf(k).y))].sort(), wy = yOf(wAll), wt = yOf([...byW.keys()]);
@@ -28166,14 +28271,15 @@
         const all = []; if (wks.length) { const end = btDate(wks[wks.length - 1]); for (let d = btDate(wks[0]); d <= end; d.setDate(d.getDate() + 7)) all.push(plYmd(d)); }
         const span = k => { const a = btDate(k), b = new Date(a); b.setDate(a.getDate() + 6); const f = x => x.getDate() + ' ' + x.toLocaleDateString('en-GB', { month: 'short' }); return f(a) + ' – ' + f(b); };
         tot = st(wks.flatMap(k => byW.get(k) || [])); title = 'Weeks of ' + y;
-        body = nav(wy, y, esc(title)) + '<div class="pl-calg wk">' + all.map(k => plCalCell('<span>W' + plWeekNo(k) + '</span> ' + esc(span(k)), st(byW.get(k)), m, { key: k, had: A.w.get(k), click: "plMvSet('month','" + k.slice(0, 7) + "')", tip: 'Open ' + fmtMonth(k.slice(0, 7)) })).join('') + '</div>'
+        navH = nav(wy, y, esc(title)); body = '<div class="pl-calg wk">' + all.map(k => plCalCell('<span>W' + plWeekNo(k) + '</span> ' + esc(span(k)), st(byW.get(k)), m, { key: k, had: A.w.get(k), click: "plMvSet('month','" + k.slice(0, 7) + "')", tip: 'Open ' + fmtMonth(k.slice(0, 7)) })).join('') + '</div>'
           + plWhyBox(empties(wks, byW, A.w), ds => plWeekOf(ds).k, k => 'W' + plWeekNo(k), 'week', y);
       } else {
         const y = yAll.indexOf(want.slice(0, 4)) !== -1 ? want.slice(0, 4) : years[years.length - 1];
         const yx = byY.get(y) || [], dowSt = days.map(d => st(yx.filter(x => sigDowOf(x.pr.signal) === d)));
         tot = st(yx); title = y;
+        navH = nav(yAll, y, esc(y));
         body = (yAll.length > 1 ? '<div class="pl-cdl">Every year in view</div><div class="pl-calg yr">' + yAll.map(k => plCalCell(k, st(byY.get(k)), m, { key: k, had: A.y.get(k), cls: k === y ? 'sel' : '', click: "plMvGo('" + k + "')" })).join('') + '</div>' : '')
-          + nav(yAll, y, esc(y)) + '<div class="pl-calg mo">' + Array.from({ length: 12 }, (_, i) => { const k = y + '-' + String(i + 1).padStart(2, '0'); return plCalCell(esc(fmtMonth(k).slice(0, 3)), st(byM.get(k)), m, { key: k, had: A.m.get(k), click: "plMvSet('month','" + k + "')", tip: 'Open ' + fmtMonth(k) + ' ' + y }); }).join('') + '</div>'
+          + '<div class="pl-calg mo">' + Array.from({ length: 12 }, (_, i) => { const k = y + '-' + String(i + 1).padStart(2, '0'); return plCalCell(esc(fmtMonth(k).slice(0, 3)), st(byM.get(k)), m, { key: k, had: A.m.get(k), click: "plMvSet('month','" + k + "')", tip: 'Open ' + fmtMonth(k) + ' ' + y }); }).join('') + '</div>'
           + plWhyBox(empties(mAll.filter(k => k.slice(0, 4) === y), byM, A.m), ds => ds.slice(0, 7), k => fmtMonth(k).slice(0, 3), 'month', y)
           + (tot ? '<div class="pl-cdl">Each weekday in ' + esc(y) + '</div><div class="pl-calg c7 dow">' + dowSt.map((s, i) => plCalCell(dl[i], s, m, { key: days[i] })).join('') + '</div>' : '');
       }
@@ -28186,10 +28292,12 @@
       const up = days.map(d => months.filter(mo => { const xs = dowByM.get(mo).get(d) || []; return xs.length && sum(xs.map(x => x.o.r)) > 0; }).length);
       const inM = days.map(d => months.filter(mo => dowByM.get(mo).has(d)).length);
       const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
-      const note = ranked.length >= 2 ? 'Whole view: best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
-      const tb = plMwBox(tot, m), sumLine = '<div class="pl-calsum"><span>' + esc(title) + '</span><b class="' + (tb.t === 'up' ? 'pl-pos' : tb.t === 'dn' ? 'pl-neg' : '') + '">' + tb.v + (tot && (m === 'net' || m === 'avg') ? 'R' : '') + '</b><span>' + (tot ? tot.n + ' trade' + (tot.n === 1 ? '' : 's') + ' · ' + pct(tot.win) + ' win' + (m === 'net' ? '' : ' · ' + plNum(tot.tot) + 'R') : 'no trades') + '</span></div>';
-      return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal" data-view="' + v + '" data-m="' + m + '">' + sumLine + plMonthRun(graded, v) + body + '</div>'
-        + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · tap a week or month to open it · up / down: a ' + v + ' at 0R or with no trades is flat and breaks a run</span></div>');
+      const wd = (l, o) => cxF(l, CX_DAY[o.i], cxR(o.st.avg, 2) + ' a trade, up in ' + up[o.i] + ' of ' + inM[o.i] + ' months', cxTone(o.st.avg));
+      const mr = plMonthRun(graded, v);
+      return { q, a: [title + ': ', tot ? cxR(tot.tot, 2) : 'no trades', tot ? ' from ' + cxN(tot.n, 'trade') + ', ' + pct(tot.win) + ' won, ' + cxR(tot.avg, 2) + ' each.' : '.'], ctl: views + navH + chips,
+        main: '<div id="plMwT" class="pl-box pl-cal" data-view="' + v + '" data-m="' + m + '">' + body + '</div>',
+        facts: mr.cells.concat(ranked.length >= 2 ? [wd('Best weekday', ranked[0]), wd('Worst weekday', ranked[ranked.length - 1])] : [cxF('Best weekday', '—', 'pick a longer Period (e.g. 12 Months)')]), cls: 'cx-sm',
+        how: 'The figures at the side are for the whole view (' + mr.span + '). Days by the alert\'s date (IST). Tap a week or a month to open it. Up / down: a ' + v + ' at 0R or with no trades is flat and breaks a run.' };
     }
     // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
     // BTC's trend at the alert (mktBiasOn: 4h by default, the day with Day picked; closed candles, no hindsight). Crypto only.
@@ -28207,7 +28315,8 @@
     function plTypeTrend(graded) {
       const xs = graded.filter(x => plTrendOf(x.pr.signal));
       const nse = graded.length - xs.length;
-      if (!xs.length) return plSec('Type × BTC trend', '', '<div class="pl-box pl-empty">' + (graded.length ? 'No crypto alerts with a BTC day here' + (mktLoading ? ' (loading BTC candles…)' : '') + '.' : 'No graded alerts in this view.') + '</div>');
+      const q = 'What works in which market?';
+      if (!xs.length) return { q, a: ['', graded.length ? 'No crypto alerts with a BTC day here' + (mktLoading ? ' (loading BTC candles…)' : '') : 'No graded alerts in this view', '.'], facts: [] };
       const tr = x => plTrendOf(x.pr.signal);
       const types = [...new Set(xs.map(x => plSetup(x.pr.signal)))];
       const ORD = ['Support TL', 'Resistance TL', 'SP TL BR', 'RS TL BR', 'TL touch', 'TL break', 'Fib L1', 'Fib L2', 'Fib L3', 'Fib L4', 'Fib ', 'Zone'];
@@ -28226,25 +28335,48 @@
       if (view === 'type') {
         const rows = groups.map(g => ({ cells: [(g.sub ? '' : '<b>') + esc(g.l) + (g.sub ? '' : '</b>')].concat(PL_TRENDS.map(t => plTtCell(plStat(g.xs.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(g.xs))]), cls: g.sub ? 'pl-subrow' : '' }));
         if (groups.length > 1) rows.push({ cells: ['<b>All types</b>'].concat(PL_TRENDS.map(t => plTtCell(plStat(xs.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(xs))]), cls: 'pl-tot' });
-        body = plTbl([['Type']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight' });
+        body = plTbl([['Type']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight vt vt-5' });
       } else {
         // The same, split by side (long / short) and by month: how each kind of day paid over the period.
         const months = [...new Set(xs.map(x => String(x.pr.signal.date || '').slice(0, 7)))].sort();
         const rows = months.map(mo => { const ms = xs.filter(x => String(x.pr.signal.date).slice(0, 7) === mo); return [esc(fmtMonth(mo).slice(0, 3) + ' ' + mo.slice(0, 4))].concat(PL_TRENDS.map(t => plTtCell(plStat(ms.filter(x => tr(x) === t[0]))))).concat([plTtCell(plStat(ms))]); });
         rows.push({ cells: ['<b>With trend</b>', '', '', '', plTtCell(plStat(wth))], cls: 'pl-tot' }, { cells: ['<b>Against trend</b>', '', '', '', plTtCell(plStat(agn))], cls: 'pl-tot' });
-        body = plTbl([['Month']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight' });
+        body = plTbl([['Month']].concat(PL_TRENDS.map(t => [t[1], 1])).concat([['Any day', 1]]), rows, { id: 'plTtT', cls: 'tight vt vt-5' });
       }
-      // In words: per kind of day, the type that worked best and the one that lost most (5+ trades).
-      const words = PL_TRENDS.map(t => {
+      // In words: per kind of day, the types that worked and the ones that lost (5+ trades).
+      const say = o => o.l + ' (' + plNum(o.st.avg) + 'R × ' + o.st.n + ')', words = PL_TRENDS.map(t => {
         const ok = groups.filter(g => !g.sub).map(g => ({ l: g.l, st: plStat(g.xs.filter(x => tr(x) === t[0])) })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
-        if (!ok.length) return '<li><b>' + t[1] + ':</b> under 5 trades for every type</li>';
+        if (!ok.length) return cxF(t[1] + ': works', 'Too few', 'under 5 trades for every type');
         const good = ok.filter(o => o.st.avg >= 0.05), bad = ok.filter(o => o.st.avg <= -0.05).reverse();
-        return '<li><b>' + t[1] + ':</b> ' + (good.length ? 'works ' + good.map(o => esc(o.l) + ' (' + plNum(o.st.avg) + 'R × ' + o.st.n + ')').join(', ') : 'nothing works') + (bad.length ? ' · avoid ' + bad.map(o => esc(o.l) + ' (' + plNum(o.st.avg) + 'R × ' + o.st.n + ')').join(', ') : '') + '</li>';
-      }).join('');
-      const ctl = '<div class="pl-seg sm">' + [['type', 'By type'], ['month', 'By month']].map(x => plChip(view === x[0], x[1], "plTtSet('" + x[0] + "')", 'data-tt="' + x[0] + '"')).join('') + '</div>';
-      return plSec('Type × BTC trend', ctl, '<div class="pl-box" style="padding:.7rem 1rem"><ul id="plTtWords" style="margin:0;padding-left:1.1rem;line-height:1.7;list-style:disc">' + words + '</ul></div>' + body
-        + '<div class="pl-pager"><span>✅ works (+0.05R a trade or more) · ❌ loses · ➖ flat · ❔ under 5 trades · cell = net R, trades · win · avg</span><span>' + (mktTf() === '4h' ? "BTC's 4h trend at the alert" : 'BTC trend going into the day') + ' (no hindsight)' + (nse ? ' · ' + nse + ' Indian alerts left out' : '') + '</span></div>');
+        return cxF(t[1] + ': works', good.length ? good[0].l : 'Nothing', (good.length ? good.map(say).join(', ') : 'no type made +0.05R a trade') + (bad.length ? ' · avoid ' + bad.map(say).join(', ') : ''), good.length ? 'pos' : 'neg');
+      });
+      const sw = plStat(wth), sa = plStat(agn), each = (l, s) => cxF(l, s.n ? cxR(s.avg, 2) : '—', cxN(s.n, 'trade') + ', ' + cxR(s.tot) + (s.n ? ' in all' : ''), cxTone(s.avg));
+      return { q, a: sw.n && sa.n ? ['With BTC\'s trend ', cxR(sw.avg, 2) + ' a trade', ', against it ' + cxR(sa.avg, 2) + '.'] : ['', sw.n ? 'Every trade on a trend day went with it' : sa.n ? 'Every trade on a trend day went against it' : 'Every trade came on a sideways day', '.'],
+        ctl: '<div class="pl-seg sm">' + [['type', 'By type'], ['month', 'By month']].map(x => plChip(view === x[0], x[1], "plTtSet('" + x[0] + "')", 'data-tt="' + x[0] + '"')).join('') + '</div>',
+        main: body, facts: words.concat([each('With the trend', sw), each('Against the trend', sa)]),
+        how: 'A box has the net R, then trades, win rate and average. ✅ works (+0.05R a trade or more), ❌ loses, ➖ about flat, ❔ under 5 trades. ' + (mktTf() === '4h' ? "BTC's 4h trend at the alert" : "BTC's trend going into the day") + ', no hindsight.' + (nse ? ' ' + cxInt(nse) + ' Indian alerts left out.' : '') };
     }
+
+    // ---- Top coins (v.367): the numbers of the older Top coins vs all table (sigCoinCompare) in the look of the other views, a button
+    // for each of its three parts, and what each group did against the rest in the row under it.
+    function plTopCoins(pairs) {
+      const C = sigCoinCompare(sigView && sigView.preCoin ? sigView.preCoin : pairs), q = 'Do the top coins do better?';
+      if (!C) return { q, a: ['', 'No crypto alerts to compare', ' in this view.'], facts: [] };
+      const T = [['top', 'Top coins', C.groups], ['mk', 'Markets and brokers', C.markets], ['each', 'Each coin', C.each]].filter(t => t[2].length), v = T.find(t => t[0] === state.ui.plTc) || T[0], R = v[2];
+      const tot = R.map(g => g.st.n ? g.st.tot : 0), lo = Math.min(0, ...tot), hi = Math.max(0, ...tot), rng = st => { const m = sigMeanRange(st); return m ? plMinus(rngTxt(m)) : '—'; };
+      const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['Avg R', 'num'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['Holds up?', 'bk-h']];
+      const row = g => { const st = g.st, n = st.n; return '<tr' + (g.on ? ' class="on"' : '') + (g.sub ? ' onclick="this.classList.toggle(\'open\')"' : '') + '><td class="nm"><span class="bk-n">' + esc(g.label) + (g.on ? bkTag('in use') : '') + (g.sub ? '<small title="' + esc(g.sub) + '">' + esc(g.sub) + '</small>' : '') + '</span></td>'
+        + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? plRv(st.avg) : '—', rng(st), n ? pfFmt(st.pf) : '—', n ? '−' + st.maxDD.toFixed(2) : '—', n ? st.maxLs : '—'].map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + COLS[i + 1][0].toLowerCase() + '"' : '') + '>' + c + '</td>').join('')
+        + '<td class="bk-h" data-h="' + g.lk.k + '" title="' + esc(g.lk.why + '. ' + g.lk.part) + '">' + BK_HOLD[g.lk.k] + '</td></tr>'; };
+      const ok = C.vs.filter(x => x.g && x.g.a.n >= 10 && x.g.b.n >= 10), top = ok.slice().sort((a, b) => Math.abs(b.g.t) - Math.abs(a.g.t))[0], real = top && Math.abs(top.g.t) >= 2;
+      return { q, wide: 1, a: !top ? ['', 'Too few alerts on one side', ' to compare.'] : [real ? top.a + (top.g.gap > 0 ? ' did better: ' : ' did worse: ') : 'No clear difference. ', (real ? '' : top.a + ' made ') + cxR(top.g.a.avg, 2) + ' a trade against ' + cxR(top.g.b.avg, 2) + ' for ' + top.b, real ? ', likely real, not luck.' : ', and that gap could be luck.'],
+        ctl: T.length > 1 ? '<div class="pl-seg sm">' + T.map(t => plChip(t === v, t[1], "plTcSet('" + t[0] + "')", 'data-tc="' + t[0] + '"')).join('') + '</div>' : '',
+        main: '<div class="pl-box" data-nofold><table class="pl-t bk-t vt vt-c" id="plTcT"><thead><tr>' + COLS.map(c => '<th class="' + c[1] + '"' + (c[2] ? ' title="' + c[2] + '"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>' + R.map(row).join('') + '</tbody></table></div>',
+        facts: C.vs.map(x => ({ l: x.a + (x.mk ? ' vs ' + x.b : ' vs the rest'), v: x.g ? cxR(x.g.a.avg, 2) + ' vs ' + cxR(x.g.b.avg, 2) : 'Too few', s: x.g ? 'gap ' + cxR(x.g.gap, 2) + ', ' + sigGapWord(x.g).w + ' · ' + x.g.a.n + ' and ' + x.g.b.n + ' trades' : 'too few alerts on one side to compare', id: x.mk ? 'plMktGap' : '' })),
+        how: 'Holds up = it made money in the older 60% of its trades and in the newest 40% too. Tap a row for its full list of coins.',
+        more: '<details class="cx-more"><summary>How this is worked out</summary><p class="cx-how">Top 3 and 5 are by ' + esc(C.rk) + ', Top 10, 20 and 30 by 30-day volume on CoinDCX. Same filters, before the Coins filter: pick a group with Coins above to see every number for it alone. A gap counts as likely real when it is about twice its own uncertainty (Welch t of 2 or more), each side with 10+ results.</p></details>' };
+    }
+    function plTcSet(k) { state.ui.plTc = k; plCxKeep('coins'); }
 
     // ---- Losing stretch ----
     function plFall(pairs) {
