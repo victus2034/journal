@@ -1098,6 +1098,7 @@
       .vt-at th:nth-child(1),.vt-at th:nth-child(2){width:10.5%}.vt-at th:nth-child(3){width:10%}.vt-at th:nth-child(4){width:8%}.vt-at th:nth-child(9){width:13%}.vt-at th:last-child{width:9%}.vt-at td{height:42px}.an-legr>td{padding:.6rem .9rem .8rem!important;background:var(--inset)}
       .vt-ar th:nth-child(1){width:11%}.vt-ar th:nth-child(2),.vt-ar th:nth-child(3){width:11%}.vt-ar th:nth-child(4){width:11%}.vt-ar th:nth-child(8){width:15%}.vt-ar th:last-child{width:7%}.vt-ar td{height:40px;padding-top:.25rem!important;padding-bottom:.25rem!important}
       .vt-ai th:first-child{width:38%}.vt-ai td{white-space:normal!important;line-height:1.45;height:56px}.vt-ae th:nth-child(1){width:9.5%}.vt-ae th:nth-child(2){width:9%}.vt-ae th:nth-child(3){width:9.5%}.vt-ae th:nth-child(4){width:6%}.vt-ae th:nth-child(5){width:15%}.vt-ae th:nth-child(6){width:10%}.vt-ae td{height:46px;line-height:1.35;padding-top:.25rem!important;padding-bottom:.25rem!important}.vt-ae td:last-child{white-space:normal!important}
+      .vt-mk th:first-child{width:25%}.vt-mk th.num{width:8%}.vt-mk th:nth-child(6){width:9%}.vt-mk th:nth-child(7){width:14%}.vt-mka th:first-child{width:25%}.vt-mka th.num{width:8%}.vt-mka th:nth-child(4){width:10.5%}.vt-mka th.num:nth-child(5){width:14%}:is(.vt-mk,.vt-mka) td{height:52px;line-height:1.35}
       .vt-dy th:first-child{width:42%}.vt-dy td{height:42px}.vt-g5 th:first-child{width:42%}.vt-g5 td{height:38px}.vt-nr th:first-child{width:16%}.vt-nr td{height:40px}
       .vt-g5.vt-mo th:first-child{width:19%}.vt-my th:first-child{width:7%}.vt-my th:last-child{width:9%}.vt-my :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-my td{height:48px}
       .vt-wf th:nth-child(1){width:17%}.vt-wf th:nth-child(2){width:17%}.vt-wf th:nth-child(3){width:28%}.vt-wf td{height:48px}
@@ -1601,6 +1602,8 @@
     .mk-al>div>span.wait,.mk-dt.wait{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
     .mk-key :is(.mk-sw,.mk-dt){width:9px;height:9px;margin:0 .3rem 0 .35rem;vertical-align:-1px}
     .pl-t tr.mk-top td:first-child{font-weight:600}
+    /* One view at a time: the boxes and the bars use the room */
+    .mk-nav{display:flex;align-items:center;gap:.45rem}.vw :is(.mk-y,.mk-p){height:clamp(190px,40vh,300px)}.vw .mk-c b{max-width:32px}.vw .mk-read{min-height:1.5em}.vw .mk-cal{display:flex;flex-direction:column;flex:1 0 auto}.vw .mk-cal .pl-calg{flex:1;grid-template-rows:auto;grid-auto-rows:1fr}.vw .mk-cal .pl-cb{min-height:62px}.vw .mk-24 td{height:33px;padding-top:.2rem;padding-bottom:.2rem}.mk-hw{padding:1rem 1.2rem}.mk-hw .mk-how{max-width:none}.vw .mk-cal{align-self:stretch}.cx-m>.mk-cal:only-child{height:100%}
     .mk-how{margin:0;padding:0;list-style:none;font-size:13px;line-height:1.5;color:var(--mut);max-width:62rem}
     .mk-how li{display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:.1rem 1rem;padding:.5rem 0;border-top:1px solid var(--line)}.mk-how li:first-child{border-top:0;padding-top:0}
     .mk-how b{color:var(--txt);font-weight:600}
@@ -20017,17 +20020,18 @@
       return { avg: by, mv: mv.map(x => x.length ? avg(x) : null), up: mv.map(x => x.length ? x.filter(v => v > 0).length / x.length * 100 : null), n: rank.length, top: rank.slice(0, 3).map(x => x.i), low: rank.slice(-3).reverse().map(x => x.i) };
     }
     // The four cards on top: BTC's price, its trend (4h and daily) and its last 24 hours.
-    function mktNowHtml() {
+    const mktNowHtml = () => plKpi(mktNow(), "mk-now");
+    function mktNow() {
       const tone = { bull: "pl-pos", bear: "pl-neg", side: "" }, side = { bull: "longs go with it", bear: "shorts go with it", side: "no side has the trend" }, wait = mktLoading ? "loading BTC candles…" : "no BTC candles yet";
       const h4 = mkt4hTrend(), last = h4[h4.length - 1]; let j = h4.length - 1; while (j > 0 && h4[j - 1].bias === last.bias) j--;
       const tr = mktTrend(), ds = Object.keys(tr).sort(), d1 = tr[ds[ds.length - 1]]; let n = 0; while (d1 && n < ds.length && tr[ds[ds.length - 1 - n]].bias === d1.bias) n++;
       const m = mktMoveNow(), none = mktHrLoading || mvLoading ? "loading BTC prices…" : "no BTC prices yet";
-      return plKpi([
+      return [
         { l: "BTC price", v: m ? (m.p >= 1000 ? Math.round(m.p).toLocaleString("en-US") : sigPx(m.p)) : "—", sub: m ? "at " + esc(mktWhen(m.at)) : none },
         { l: "4h trend", v: last ? MKT_LABEL[last.bias] : "—", t: last ? tone[last.bias] : "", sub: last ? "since " + esc(mktWhen(h4[j].from * 1000)) + " · " + side[last.bias] : wait },
         { l: "Day trend", v: d1 ? MKT_LABEL[d1.bias] : "—", t: d1 ? tone[d1.bias] : "", sub: d1 ? n + " day" + (n === 1 ? "" : "s") + " in a row" : wait, tip: d1 ? mktTrendWhy(d1) : "" },
         { l: "Last 24 hours", v: m ? mktN(m.pct, 1) : "—", t: m ? plTone(m.pct) : "", sub: !m ? none : Math.abs(m.pct) >= MV_PCT ? "a move " + (m.pct > 0 ? "up" : "down") + ", over " + MV_PCT + "%" : "flat, under " + MV_PCT + "%" }
-      ], "mk-now");
+      ];
     }
     // The Signals tab as it would be with some of its alert filters changed (patch: bsSnap's keys), everything else as picked:
     // { pairs, graded, pre (the alerts its numbers hang on), base (before its filters) }. The tab's own filter chain (bsPairs), with Big wins and the losing phase's own exits. memo: one object
@@ -20123,44 +20127,58 @@
     }
     // One line that answers a table: does going with BTC do better than going against it?
     function mktSay(w, a, txt, own, cur) {
+      const [b, t, c] = mktSayOf(w, a, txt, own, cur);
+      return '<p class="mk-say' + c + '">' + (b ? '<b>' + b + '</b>' : '') + t + '</p>';
+    }
+    function mktSayOf(w, a, txt, own, cur) {
       const x = own ? w.me : w.st, y = own ? a.me : a.st, f = v => own ? signedMoney(v, cur) : plRR(v), what = own ? "trades" : "alerts";
-      if (!x.n && !y.n) return '<p class="mk-say">No ' + (own ? "closed trades" : "graded alerts") + ' to compare yet.</p>';
-      if (x.n < 10 || y.n < 10) return '<p class="mk-say">Too few to compare here: ' + x.n.toLocaleString("en-US") + ' ' + what + ' with ' + txt + ', ' + y.n.toLocaleString("en-US") + ' against it.</p>';
+      if (!x.n && !y.n) return ["", 'No ' + (own ? "closed trades" : "graded alerts") + ' to compare yet.', ""];
+      if (x.n < 10 || y.n < 10) return ["", 'Too few to compare here: ' + x.n.toLocaleString("en-US") + ' ' + what + ' with ' + txt + ', ' + y.n.toLocaleString("en-US") + ' against it.', ""];
       const g = sigGap(own ? w.ts : w.rs, own ? a.ts : a.rs), win = g.gap >= 0, b = win ? x : y, luck = Math.abs(g.t) >= 2 ? "likely real, not luck" : Math.abs(g.t) >= 1 ? "maybe, needs more " + what : "could be luck";
-      if (Math.abs(g.t) < 0.5) return '<p class="mk-say"><b>With ' + txt + ' or against it makes no clear difference:</b> ' + f(x.avg) + ' a trade with it, ' + f(y.avg) + ' against it.</p>';
-      return '<p class="mk-say ' + (b.avg > 0 ? "up" : "dn") + '"><b>' + (win ? "With " : "Against ") + txt + (b.avg > 0 ? " does better:" : " loses less:") + '</b> ' + f(b.avg) + ' a trade, ' + f((win ? y : x).avg) + (win ? " against it" : " with it") + ' (' + luck + ').</p>';
+      if (Math.abs(g.t) < 0.5) return ['With ' + txt + ' or against it makes no clear difference:', ' ' + f(x.avg) + ' a trade with it, ' + f(y.avg) + ' against it.', ""];
+      return [(win ? "With " : "Against ") + txt + (b.avg > 0 ? " does better:" : " loses less:"), ' ' + f(b.avg) + ' a trade, ' + f((win ? y : x).avg) + (win ? " against it" : " with it") + ' (' + luck + ').', b.avg > 0 ? " up" : " dn"];
     }
     // A figure with a quiet line under it.
     const mktTwo = (a, b) => a + (b ? '<span class="mk-s">' + b + '</span>' : '');
     const mktPc = v => v == null ? "" : plNum(v, Math.abs(v) >= 1000 ? 0 : 2) + "%";
-    // One table. own: your trades lead (Analysis), the alerts take one column; else the other way round (Signals).
-    function mktTable(hostId, kind, D, own, cur) {
+    // A table's rows, before they are drawn: r: its figures, s: the side that leads (own: your trades, Analysis; else the alerts,
+    // Signals), sw: its colour key, sb: the quiet line under its name, go: it waits for prices, attr: what a tap does.
+    function mktRowsOf(hostId, kind, D, own) {
       const mvT = kind === "mv", rows = D[kind], sel = mvT ? mvFilter() : mktFilter(), keys = (mvT ? ["with", "flat", "against"] : ["bull", "bear", "side", "wtr", "atr"]).concat(rows.none.st.n || rows.none.me.n || rows.none.hide ? ["none"] : []);
       const sub = { wtr: "long in bullish, short in bearish", atr: "the other way round", with: "long after a rise, short after a fall", flat: "moved under " + MV_PCT + "%", against: "the other way round", none: "no BTC price for that time" };
-      const sw = { wtr: "w", atr: "a", with: "w", against: "a", flat: "side" };
-      const other = Object.keys(rows).some(k => (own ? rows[k].st : rows[k].me).n > 0);
-      const cols = [[mvT ? "BTC's last 24h" : "BTC trend"], ["Trades", 1], ["Win", 1], [own ? "Avg P&amp;L" : "Avg R", 1], [own ? "Net P&amp;L" : "Net R", 1]].concat(other ? [[own ? "S/R alerts" : "My trades", 1]] : []);
-      const body = keys.map(k => {
-        const r = rows[k], s = own ? r.me : r.st, lbl = k === "none" ? "No BTC data" : mvT ? MV_LABEL[k] : mktFilterLabel(k), on = hasSel(sel, k), M = v => '<span class="' + plTone(v) + '">' + (own ? signedMoney(v, cur) : plNum(v)) + '</span>', no = '<span class="pl-mute">—</span>';
-        // The price move behind an R figure, as a tip: its sign can differ from R's (a wide stop's win is few R but a big %).
-        const tip = (v, w, h) => own || v == null ? h : '<span title="Price move from entry: ' + mktPc(v) + ' ' + w + ', no leverage">' + h + '</span>';
-        const N = x => x.toLocaleString("en-US"), go = r.go || r.cand;   // rows that wait for prices: see mktRead
+      const sw = { wtr: "w", atr: "a", with: "w", against: "a", flat: "side" }, N = x => x.toLocaleString("en-US");
+      return keys.map(k => {
+        const r = rows[k], lbl = k === "none" ? "No BTC data" : mvT ? MV_LABEL[k] : mktFilterLabel(k), on = hasSel(sel, k), go = r.go || r.cand;   // rows that wait for prices: see mktRead
         const sb = r.hide ? (r.go ? "reading prices, " + N(r.go) + " to go" : r.cand ? "reading candles" : N(r.wait) + " alert" + (r.wait === 1 ? "" : "s") + " not read")
           : (sub[k] || (r.days ? "on " + r.days + " day" + (r.days === 1 ? "" : "s") : "")) + (r.wait ? " · " + N(r.wait) + " not read" : "");
+        return { k, r, s: own ? r.me : r.st, lbl, on, go, sb, sw: sw[k] || k, cls: (on ? "pl-diffr " : "") + (k === "wtr" ? "mk-sep" : ""),
+          attr: (mvT ? "data-mvrow" : "data-mkrow") + '="' + k + '"' + (k === "none" ? "" : ' onclick="if (!event.target.closest(\'.luck-m\')) ' + (mvT ? "setMvFilter" : "setMktFilter") + "('" + hostId + "','" + k + '\')" title="' + (on ? "Picked: click to take it off this tab" : "Click to show only " + esc(lbl) + " on this tab") + '"') };
+      });
+    }
+    // One table. own: your trades lead (Analysis), the alerts take one column; else the other way round (Signals).
+    function mktTable(hostId, kind, D, own, cur) {
+      const mvT = kind === "mv", rows = D[kind], other = Object.keys(rows).some(k => (own ? rows[k].st : rows[k].me).n > 0), no = '<span class="pl-mute">—</span>';
+      const cols = [[mvT ? "BTC's last 24h" : "BTC trend"], ["Trades", 1], ["Win", 1], [own ? "Avg P&amp;L" : "Avg R", 1], [own ? "Net P&amp;L" : "Net R", 1]].concat(other ? [[own ? "S/R alerts" : "My trades", 1]] : []);
+      const body = mktRowsOf(hostId, kind, D, own).map(x => {
+        const { k, r, s } = x, M = v => '<span class="' + plTone(v) + '">' + (own ? signedMoney(v, cur) : plNum(v)) + '</span>';
+        // The price move behind an R figure, as a tip: its sign can differ from R's (a wide stop's win is few R but a big %).
+        const tip = (v, w, h) => own || v == null ? h : '<span title="Price move from entry: ' + mktPc(v) + ' ' + w + ', no leverage">' + h + '</span>';
         // On a phone the last column is this line instead (style#mkt-look).
         const mine = !other ? '' : own ? (r.st.n ? 'Alerts <span class="' + plTone(r.st.avg) + '">' + plRR(r.st.avg) + '</span>' : 'No alerts') : r.me.n ? 'Mine: <span class="' + plTone(r.me.tot) + '">' + signedMoney(r.me.tot, cur) + '</span>' : 'None of mine';
-        const name = '<i class="mk-sw ' + (sw[k] || k) + '"></i><span>' + lbl + (sb ? '<small' + (r.hide ? ' class="mk-wt"' : '') + '>' + esc(sb) + '</small>' : '') + (mine ? '<small class="mk-my">' + mine + '</small>' : '') + '</span>';
-        const cells = [k === "none" ? '<span class="mk-k">' + name + '</span>' : '<button type="button" class="mk-k" aria-pressed="' + on + '">' + name + '</button>'].concat(r.hide ? Array(4).fill(go ? '<span class="pl-mute">…</span>' : no) : [
+        const name = '<i class="mk-sw ' + x.sw + '"></i><span>' + x.lbl + (x.sb ? '<small' + (r.hide ? ' class="mk-wt"' : '') + '>' + esc(x.sb) + '</small>' : '') + (mine ? '<small class="mk-my">' + mine + '</small>' : '') + '</span>';
+        const cells = [k === "none" ? '<span class="mk-k">' + name + '</span>' : '<button type="button" class="mk-k" aria-pressed="' + x.on + '">' + name + '</button>'].concat(r.hide ? Array(4).fill(x.go ? '<span class="pl-mute">…</span>' : no) : [
           s.n.toLocaleString("en-US"), s.n ? pct(s.win) : no,
           s.n ? tip(r.p, "a trade", (own ? "" : luckMark(r.lk)) + M(s.avg)) : no, s.n ? tip(r.pt, "added up", M(s.tot)) : no]);
         if (other) cells.push(own ? (r.st.n ? mktTwo('<span class="' + plTone(r.st.avg) + '">' + plRR(r.st.avg) + '</span>', r.st.n + " · " + pct(r.st.win) + " win") : no) : (r.me.n ? mktTwo('<span class="' + plTone(r.me.tot) + '">' + signedMoney(r.me.tot, cur) + '</span>', r.me.n + " · " + pct(r.me.win) + " win") : no));
-        return { cells, cls: (on ? "pl-diffr " : "") + (k === "wtr" ? "mk-sep" : ""), attr: (mvT ? "data-mvrow" : "data-mkrow") + '="' + k + '"' + (k === "none" ? "" : ' onclick="if (!event.target.closest(\'.luck-m\')) ' + (mvT ? "setMvFilter" : "setMktFilter") + "('" + hostId + "','" + k + '\')" title="' + (on ? "Picked: click to take it off this tab" : "Click to show only " + esc(lbl) + " on this tab") + '"') };
+        return { cells, cls: x.cls, attr: x.attr };
       });
       return plTbl(cols, body, { id: hostId + (mvT ? "Mv" : "Day"), cls: "mk-t" + (other ? " wide" : "") });
     }
     // Clicking a day's box shows that day hour by hour in the chart; clicking it again goes back.
     function mktPickDay(hostId, ds) {
       state.ui.mktDay = state.ui.mktDay === ds ? "" : ds;
+      // One view at a time: a day tapped in the month opens its hours; there, another day or the average stays on the hours.
+      if (plOn()) { const p = mktPage(hostId), k = vwKey(p, PL_MKT); vwSet(p, k === 'days' && state.ui.mktDay ? 'hours' : k); return; }
       save(); renderMarketCalendar(hostId);
       const el = document.getElementById(hostId + 'Hourly'), top = el && state.ui.mktDay ? el.getBoundingClientRect().top : 0;
       // Beside the boxes on a wide screen it is in view already; under them on a phone it is brought up.
@@ -20605,7 +20623,7 @@
       if (mktNeedsFetch() && !mktLoading) { mktFetch().then(redraw); }
       mvLoadFor(redraw, mvCache().c.length > 0); // keeps the BTC move table fresh once its prices were loaded
       if (mktHrNeedsFetch()) mktHrFetch().then(() => renderMarketCalendar(hostId));
-      const draw = () => { host.innerHTML = mktHtml(hostId, ctx); };
+      const draw = () => { if (plOn()) plMktDraw(host, hostId, ctx); else host.innerHTML = mktHtml(hostId, ctx); };
       // Turning the month or picking a day redraws this section alone: still under the Signals tab's own exits.
       if (ctx.view) withOutcomeCache(() => inSigScope(draw)); else draw();
     }
@@ -20627,14 +20645,22 @@
     }
     // BTC day by day: one box a day (what BTC did, green up, red down, deeper = bigger), its trend going in as a line under it.
     function mktDaysHtml(hostId) {
+      const { cells, n, mp, most, nav, mk, thisMonth } = mktDaysOf(hostId), leg = ["bull", "bear", "side"].map(b => '<span><i class="mk-ln ' + b + '"></i>' + MKT_LABEL[b] + ' <b>' + n[b] + '</b></span>').join('');
+      return plSec("BTC day by day", nav, '<div class="pl-cal mk-cal">'
+        + '<div id="' + hostId + 'Sum" class="mk-sum"><div class="pl-calsum"><b class="' + plTone(mp) + '">' + mktN(mp, 1) + '</b><span>BTC ' + (thisMonth ? 'this month so far' : 'in ' + esc(monthLabel(mk))) + (most ? ', mostly ' + MKT_LABEL[most].toLowerCase() : '') + '</span></div><div class="mk-leg">' + leg + '</div></div>'
+        + '<div class="pl-calg c7">' + cells + '</div>'
+        + '<div class="pl-pager"><span>Box = BTC\'s move that day. Line = its trend going into it. Tap a day for its hours.</span><span></span></div></div>');
+    }
+    // Its boxes, its count of bullish (bull), bearish (bear) and sideways (side) days, BTC's move over it (mp, %) and the buttons to other months.
+    function mktDaysOf(hostId) {
       const mk = mktMonth(), [Y, M] = mk.split('-').map(Number), today = utcDay(), thisMonth = mk === today.slice(0, 7);
       const lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7, dim = new Date(Y, M, 0).getDate(), n = { bull: 0, bear: 0, side: 0 };
-      let cells = '<div class="pl-cb blank"></div>'.repeat(lead), open = null, close = null;
+      let cells = '<div class="pl-cb blank"></div>'.repeat(lead), open = null, close = null, best = null, worst = null;
       for (let d = 1; d <= dim; d++) {
         const ds = mk + '-' + String(d).padStart(2, '0');
         if (ds > today) { cells += '<div class="pl-cb fut"><span class="pl-cbl">' + d + '</span></div>'; continue; }
         const k = mktDayMove(ds), t = mktTrendOn(ds), v = k ? k.pct : null;
-        if (k) { if (open == null) open = k.o; close = k.c; }
+        if (k) { if (open == null) open = k.o; close = k.c; if (!best || v > best.v) best = { ds, v }; if (!worst || v < worst.v) worst = { ds, v }; }
         if (t) n[t.bias]++;
         const tip = fmtDay(ds) + '. ' + (k ? 'BTC ' + mktN(v, 2) + (k.sofar ? ' so far' : '') + ' (' + sigPx(k.o) + ' to ' + sigPx(k.c) + ').' : 'No BTC price for this day.') + ' '
           + (t ? MKT_LABEL[t.bias] + ' going into the day: ' + mktTrendWhy(t) + '.' : 'Trend not known (needs ' + MKT_WARM + ' closed daily candles before it).') + ' Click for its hours.';
@@ -20645,11 +20671,8 @@
       }
       const known = n.bull + n.bear + n.side, most = !known ? '' : n.bull > n.bear && n.bull > n.side ? 'bull' : n.bear > n.bull && n.bear > n.side ? 'bear' : 'side', mp = open && close ? (close - open) / open * 100 : null;
       const nav = '<button type="button" class="pl-chip pl-calnav" onclick="mktNav(\'' + hostId + '\',-1)" title="Month before" aria-label="Month before">‹</button><span class="mk-mon">' + esc(monthLabel(mk)) + '</span><button type="button" class="pl-chip pl-calnav" onclick="mktNav(\'' + hostId + '\',1)" title="Month after" aria-label="Month after"' + (thisMonth || mk > today.slice(0, 7) ? ' disabled' : '') + '>›</button>';
-      const leg = ["bull", "bear", "side"].map(b => '<span><i class="mk-ln ' + b + '"></i>' + MKT_LABEL[b] + ' <b>' + n[b] + '</b></span>').join('');
-      return plSec("BTC day by day", (thisMonth ? '' : '<button type="button" class="pl-a" onclick="mktNav(\'' + hostId + '\',0)">This month</button>') + nav, '<div class="pl-cal mk-cal">'
-        + '<div id="' + hostId + 'Sum" class="mk-sum"><div class="pl-calsum"><b class="' + plTone(mp) + '">' + mktN(mp, 1) + '</b><span>BTC ' + (thisMonth ? 'this month so far' : 'in ' + esc(monthLabel(mk))) + (most ? ', mostly ' + MKT_LABEL[most].toLowerCase() : '') + '</span></div><div class="mk-leg">' + leg + '</div></div>'
-        + '<div class="pl-calg c7">' + ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells + '</div>'
-        + '<div class="pl-pager"><span>Box = BTC\'s move that day. Line = its trend going into it. Tap a day for its hours.</span><span></span></div></div>');
+      return { mk, thisMonth, n, most, mp, best, worst, nav: (thisMonth ? '' : '<button type="button" class="pl-a" onclick="mktNav(\'' + hostId + '\',0)">This month</button>') + nav,
+        cells: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => '<div class="pl-cdw">' + d + '</div>').join('') + cells };
     }
     const mktHowHtml = ctx => {
       const nse = ctx.rows ? ctx.rows.nse : 0;
@@ -20664,6 +20687,66 @@
         ["Crypto only", "BTC says nothing about Indian stocks" + (nse ? ", so " + nse.toLocaleString("en-US") + " Indian alert" + (nse === 1 ? " is" : "s are") + " left out here" : "") + "."]
       ].filter(Boolean).map(x => '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>').join('') + '</ul>';
     };
+
+    // ---- Market, one view at a time (v.367, lakky 2026-12-22: the Breakdowns switch "for all"): the two BTC tables with BTC now
+    // beside them, BTC's days, its hours as bars and as numbers, and how it is worked out. Only the view on screen is worked out,
+    // so the prices of the alerts your BTC filters leave out are read once a BTC table is open.
+    const PL_MKT = [{ k: 'trend', l: 'BTC trend' }, { k: 'move', l: 'BTC move' }, { k: 'days', g: 1, l: 'Day by day' }, { k: 'hours', g: 1, l: 'Hour by hour' }, { k: 'nums', g: 1, l: 'Hours in numbers' }, { k: 'how', g: 1, l: 'How it works' }];
+    const mktPage = hostId => (mktCtx[hostId] || {}).own ? 'anMkt' : 'sigMkt';
+    VW_DRAW.sigMkt = () => renderMarketCalendar('mktCalSignals'); VW_DRAW.anMkt = () => inAnScope(() => renderMarketCalendar('mktCalAnalysis'));
+    // What could not be read, once more. k: 'mv' BTC's 15m prices, 'hr' its hours, else its daily and 4h candles.
+    function mktRetry(hostId, k) {
+      if (k === 'mv') mvFailedAt = 0; if (k === 'hr') mktHrFailedAt = 0;
+      (k === 'mv' ? mvFetch() : k === 'hr' ? mktHrFetch() : mktFetch()).then(() => { const c = mktCtx[hostId]; if (k !== 'hr' && c && c.rerender) c.rerender(); else renderMarketCalendar(hostId); });
+    }
+    function plMktTbl(hostId, kind, D, own, cur) {
+      const mvT = kind === 'mv', L = mktRowsOf(hostId, kind, D, own), rows = D[kind], other = Object.keys(rows).some(k => (own ? rows[k].st : rows[k].me).n > 0), T = L.filter(x => !x.r.hide).map(x => x.s.tot || 0), hi = Math.max(0, ...T), lo = Math.min(0, ...T), sp = own ? plMoSpan(T) : null;
+      const name = x => { const h = '<i class="mk-sw ' + x.sw + '"></i><span>' + x.lbl + (x.sb ? '<small' + (x.r.hide ? ' class="mk-wt"' : '') + '>' + esc(x.sb) + '</small>' : '') + '</span>'; return x.k === 'none' ? '<span class="mk-k">' + h + '</span>' : '<button type="button" class="mk-k" aria-pressed="' + x.on + '">' + h + '</button>'; };
+      const pc = (v, w) => own || v == null ? '' : ' title="Price move from entry: ' + mktPc(v) + ' ' + w + ', no leverage"', two = (v, t, m) => mktTwo(plTo(v, t), cxN(m.n, 'trade') + ', ' + pct(m.win) + ' won');
+      const first = [mvT ? 'BTC, last 24h' : 'BTC trend'], n = [['Trades', 1], ['Won', 1], [own ? 'A trade' : 'Average', 1]], mine = other ? [[own ? 'S/R alerts' : 'My trades', 1]] : [], bar = [own ? 'Net P&amp;L' : 'Net R'];
+      return plTbl(own ? [first].concat(n, mine, [bar]) : [first, bar].concat(n, [['Holds up?']], mine), L.map(x => {
+        const { r, s } = x, wait = x.go ? '…' : '', nums = r.hide ? [wait, wait, wait] : [cxInt(s.n), s.n ? pct(s.win) : '', s.n ? '<span' + pc(r.p, 'a trade') + '>' + (own ? plTo(s.avg, signedMoney(s.avg, cur)) : bkAvg(s.avg)) + '</span>' : ''];
+        const b = r.hide ? '' : s.n ? own ? plMoBar(s.tot, sp, cur) : '<span' + pc(r.pt, 'added up') + '>' + bkBar(s.tot, lo, hi) + '</span>' : '<span class="pl-mut">none here</span>';
+        const m = !other ? [] : [own ? r.st.n ? two(r.st.avg, plRR(r.st.avg), r.st) : '<span class="pl-mut">none</span>' : r.me.n ? two(r.me.tot, signedMoney(r.me.tot, cur), r.me) : '<span class="pl-mut">none</span>'];
+        const hold = r.hide || !r.lk ? '' : '<span class="bk-h" data-h="' + r.lk.k + '" title="' + esc(r.lk.label + ': ' + r.lk.why + '. ' + r.lk.part) + '">' + BK_HOLD[r.lk.k] + '</span>';
+        return { cells: own ? [name(x)].concat(nums, m, b) : [name(x), b].concat(nums, hold, m), cls: x.cls, attr: x.attr };
+      }), { id: hostId + (mvT ? 'Mv' : 'Day'), cls: 'pl-stack t1 vt go ' + (own ? 'vt-mka' : 'vt-mk') });
+    }
+    function plMktDraw(host, hostId, ctx) {
+      const own = !!ctx.own, cur = ctx.cur || viewCur(), p = mktPage(hostId), have = Object.keys(mktCache().byDate).length > 0, err = mktLoadErr ? plWarn(esc(mktLoadErr) + ' ' + plLinkBtn('Retry', "mktRetry('" + hostId + "')")) : '';
+      const F = L => L.map(x => ({ l: x.l, v: x.v, s: x.sub, t: String(x.t || '').replace('pl-', ''), tip: x.tip, h: 1 }));
+      const table = (kind, txt, w, a, q, act) => {
+        const o = { q, act, facts: F(mktNow()), fh: 'BTC now' };
+        if (!have) return Object.assign(o, { a: ['', mktLoading ? 'Loading BTC candles' : 'No BTC candles yet', mktLoading ? '…' : '.'], ctl: err, wide: true, main: ' ' });
+        const D = mktBtcRows(ctx), i = kind === 'mv' ? 1 : 0;
+        if (i && !D.mvOn) return Object.assign(o, { a: ['', mvLoading ? 'Loading BTC 15m prices' : 'This view needs BTC\'s 15m prices', mvLoading ? '…' : '.'], ctl: mvLoading ? '' : (mvErr ? plWarn(esc(mvErr)) : '') + '<button type="button" id="' + hostId + 'MvLoad" class="pl-btn ink" onclick="mktRetry(\'' + hostId + '\',\'mv\')">' + (mvErr ? 'Retry' : 'Load them') + '</button>', wide: true, main: ' ' });
+        const R = D[kind], say = R[w].hide || R[a].hide ? ['Waiting for prices', '.'] : mktSayOf(R[w], R[a], txt, own, cur);
+        return Object.assign(o, { a: ['', say[0], say[1]], ctl: err + mktWait(R, D.left.n[i], D.left.go[i]), main: plMktTbl(hostId, kind, D, own, cur),
+          how: (i ? 'BTC\'s last 24h = its price then against a day before: ' + MV_PCT + '% or more is a move, less is flat. ' : 'Bullish or bearish = BTC\'s ' + (mktTf() === '4h' ? '4h' : 'daily') + ' trend ' + (own ? 'when the trade opened' : 'at the alert') + '. ') + 'Tap a row to show only those on this tab, once more to take it off.' });
+      };
+      const swap = '<div class="pl-seg sm">' + [7, 30, 60].map(d => plChip(d === mktHrDaysNow(), d + ' days', "setMktHrDays('" + hostId + "'," + d + ")", 'title="Average of the last ' + d + ' days"')).join('') + '</div>';
+      const hours = main => {
+        const x = mktHoursOf(hostId, ctx), day = x.day, at = L => L.map(mktHour).join(', '), prev = day && utcDay(Date.parse(day + 'T00:00:00Z') - 864e5), next = day && mktNextDay(day), nav = (d, l, off) => '<button type="button" class="pl-chip" onclick="mktPickDay(\'' + hostId + '\',\'' + d + '\')"' + (off ? ' disabled' : '') + '>' + l + '</button>';
+        const i0 = x.hr.top[0], i1 = x.hr.low[0], sw = i => x.hr.avg[i].toFixed(2) + '%', sr = x.sr, trades = [cxF('Alerts', cxInt(x.an), sr.length ? cxInt(sr.length) + ' graded, ' + plRR(sum(sr)) : x.an ? 'no result yet' : 'none in this view'), cxF('My trades', cxInt(x.tn), x.tn ? signedMoney(x.tp, cur) : 'none in this view')];
+        return { q: day ? 'What did BTC do on ' + x.name + '?' : 'When does BTC move the most?', a: x.hr.n ? [day ? 'It moved most at ' : 'Most at ', at(x.hr.top) + ' IST', ', least at ' + at(x.hr.low) + '.'] : null,
+          ctl: day ? '<div class="pl-seg sm">' + nav(prev, '‹ ' + esc(fmtDay(prev))) + nav(next, esc(fmtDay(next)) + ' ›', next > utcDay()) + '</div>' + '<div class="pl-seg sm">' + nav(day, '✕ Back to the ' + x.days + '-day average') + '</div>' : swap,
+          facts: day ? F(x.kpi) : (x.hr.n ? [cxF('Busiest hour', mktHour(i0), 'swings ' + sw(i0) + ' on average'), cxF('Quietest hour', mktHour(i1), 'swings ' + sw(i1) + ' on average')] : []).concat(trades),
+          main: x.none ? '<div class="pl-box pl-empty">' + x.none + '</div>' : main(x), attrs: x };
+      };
+      vwShow(host, p, ['Your results', 'BTC'], PL_MKT, {
+        trend: () => table('day', 'the trend', 'wtr', 'atr', own ? 'Do your trades with BTC\'s trend do better?' : 'Do alerts with BTC\'s trend do better?', 'BTC\'s ' + (mktTf() === '4h' ? '4h trend' : 'day trend')),
+        move: () => table('mv', 'BTC\'s move', 'with', 'against', own ? 'Do your trades with BTC\'s move do better?' : 'Do alerts with BTC\'s move do better?', 'BTC\'s last 24 hours'),
+        days() {
+          const d = mktDaysOf(hostId), known = d.n.bull + d.n.bear + d.n.side, dys = k => ({ l: MKT_LABEL[k] + ' days', v: '<i class="mk-ln ' + k + '"></i>' + d.n[k], s: known ? pct(d.n[k] / known * 100) + ' of ' + known : '', h: 1 });
+          return { q: 'What did BTC do each day?', a: d.mp == null ? ['', 'No BTC prices for ' + monthLabel(d.mk), '.'] : ['BTC ' + (d.thisMonth ? 'this month so far: ' : 'in ' + monthLabel(d.mk) + ': '), mktN(d.mp, 1), d.most ? ', mostly ' + MKT_LABEL[d.most].toLowerCase() + '.' : '.'], ctl: err, act: '<div class="mk-nav">' + d.nav + '</div>',
+            facts: [dys('bull'), dys('bear'), dys('side'), d.best && cxF('Best day', mktN(d.best.v, 1), fmtDay(d.best.ds), d.best.v > 0 ? 'pos' : 'neg'), d.worst && cxF('Worst day', mktN(d.worst.v, 1), fmtDay(d.worst.ds), d.worst.v < 0 ? 'neg' : 'pos')],
+            main: '<div class="pl-cal mk-cal"><div class="pl-calg c7">' + d.cells + '</div></div>', how: 'Box = BTC\'s move that day, the stronger the colour the bigger. Line = its trend going into that day. Tap a day for its hours.' };
+        },
+        hours() { const o = hours(x => x.chart); return Object.assign(o, { attr: '', more: o.attrs.none ? '' : o.attrs.key }); },
+        nums() { const two = innerWidth >= 1000; const o = hours(x => '<div class="vw-g" data-nofold style="--n:' + (two ? 2 : 1) + '" id="' + hostId + 'Hours">' + (two ? x.tbl(x.order.slice(0, 12)) + x.tbl(x.order.slice(12)) : x.tbl(x.order)) + '</div>'); return Object.assign(o, { q: o.attrs.day ? 'Every hour of ' + o.attrs.name : 'Every hour of the day, in numbers', facts: null, how: 'Swing = the hour\'s high to low as a % of its open. Bold = the three hours that move the most. Times in IST.' }); },
+        how: () => ({ q: 'How is this worked out?', main: '<div class="pl-box mk-hw">' + mktHowHtml(ctx) + '</div>' })
+      });
+    }
 
     /* =================== BTC HOUR BY HOUR =================== */
     // Delta's hourly BTC candles for the last 60 days, kept under their own key
@@ -20709,6 +20792,14 @@
     // BTC hour by hour: how far it moves in each hour (the average of the last N days, or one picked day), with the alerts
     // and your trades of that hour. { chart: the bars with a dot a bar for the alerts, table: every number, title }.
     function mktHoursHtml(hostId, ctx) {
+      const x = mktHoursOf(hostId, ctx), day = x.day, h = x.kpi ? plKpi(x.kpi, "g2 mk-day") : '';
+      const wrap = (b, table) => ({ table, title: day ? esc(fmtDay(day)) + " in numbers, hour by hour" : "All 24 hours in numbers", chart: '<div id="' + hostId + 'Hourly" class="mk-hr">' + plSec(day ? "BTC on " + esc(x.name) : "BTC hour by hour", x.chips, b) + '</div>' });
+      if (x.none) return wrap(h + '<div class="pl-box pl-empty">' + x.none + '</div>');
+      return wrap(h + x.chart + x.key, '<div data-nofold class="mk-g' + (innerWidth >= 1200 ? '' : ' one') + '" id="' + hostId + 'Hours">' + (innerWidth >= 1200 ? x.tbl(x.order.slice(0, 12)) + x.tbl(x.order.slice(12)) : x.tbl(x.order)) + '</div>');
+    }
+    // The average day (7, 30 or 60 days) or the day picked in the month: { kpi: a picked day's figures, chart, key, tbl(hours): every
+    // number of those hours, none: why there is no chart }.
+    function mktHoursOf(hostId, ctx) {
       const day = DATE_RE.test(String(state.ui.mktDay || "")) ? state.ui.mktDay : "", days = mktHrDaysNow(), hr = mktHrStats(day), cur = ctx.cur || viewCur();
       const by = Array.from({ length: 24 }, () => ({ an: 0, sr: [], tn: 0, tp: 0 })), next = day ? mktNextDay(day) : "";
       (ctx.now || (ctx.pairs || []).filter(pr => mktPassSig(pr.signal))).forEach(pr => {
@@ -20724,19 +20815,18 @@
       });
       const an = sum(by.map(x => x.an)), sr = by.reduce((a, x) => a.concat(x.sr), []), tn = sum(by.map(x => x.tn)), tp = sum(by.map(x => x.tp));
       const chips = '<div class="pl-seg sm">' + (day ? '<button type="button" class="pl-chip" onclick="mktPickDay(\'' + hostId + '\',\'' + day + '\')">✕ Back to the ' + days + '-day average</button>' : [7, 30, 60].map(d => plChip(d === days, d + "D", "setMktHrDays('" + hostId + "'," + d + ")", 'title="Average of the last ' + d + ' days"')).join('')) + '</div>';
-      const wrap = (b, table) => ({ table, title: day ? esc(fmtDay(day)) + " in numbers, hour by hour" : "All 24 hours in numbers", chart: '<div id="' + hostId + 'Hourly" class="mk-hr">' + plSec(day ? "BTC on " + esc(parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')) : "BTC hour by hour", chips, b) + '</div>' });
-      let h = '';
+      const X = { day, days, chips, by, an, sr, tn, tp, hr, kpi: null, none: '', name: day ? parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep') : '' };
       if (day) {
         const k = mktDayMove(day), t = mktTrendOn(day);
-        h = plKpi([
+        X.kpi = [
           { l: "Going into the day", v: t ? MKT_LABEL[t.bias] : "—", t: t ? { bull: "pl-pos", bear: "pl-neg", side: "" }[t.bias] : "", sub: t ? "trend at 05:30 IST" : "trend not known", tip: t ? mktTrendWhy(t) : "" },
           { l: "BTC that day", v: k ? mktN(k.pct, 1) : "—", t: k ? plTone(k.pct) : "", sub: k ? (k.h ? "high to low " + ((k.h - k.l) / k.o * 100).toFixed(1) + "%" : sigPx(k.o) + " to " + sigPx(k.c)) + (k.sofar ? ", so far" : "") : "no BTC price" },
           { l: "Alerts", v: an, sub: sr.length ? sr.length + ' graded, <span class="' + plTone(sum(sr)) + '">' + plRR(sum(sr)) + '</span>' : an ? "no result yet" : "none in this view" },
           { l: "My trades", v: tn, sub: tn ? '<span class="' + plTone(tp) + '">' + signedMoney(tp, cur) + '</span>' : "none that day" }
-        ], "g2 mk-day");
-        if (!hr.n && Date.now() - Date.parse(day + "T00:00:00Z") > (MKT_HR_DAYS - 1) * 864e5) return wrap(h + '<div class="pl-box pl-empty">Hourly candles go back ' + MKT_HR_DAYS + ' days, so this day has no hour chart.</div>');
+        ];
+        if (!hr.n && Date.now() - Date.parse(day + "T00:00:00Z") > (MKT_HR_DAYS - 1) * 864e5) return Object.assign(X, { none: 'Hourly candles go back ' + MKT_HR_DAYS + ' days, so this day has no hour chart.' });
       }
-      if (!hr.n) return wrap(h + '<div class="pl-box pl-empty">' + (mktHrErr ? esc(mktHrErr) + ' <button type="button" class="pl-a" onclick="mktHrFailedAt=0;mktHrFetch().then(()=>renderMarketCalendar(\'' + hostId + '\'))">Retry</button>' : day && !mktHrLoading ? 'No hourly candles for this day yet.' : 'Loading hourly candles…') + '</div>');
+      if (!hr.n) return Object.assign(X, { none: mktHrErr ? esc(mktHrErr) + ' <button type="button" class="pl-a" onclick="mktHrFailedAt=0;mktHrFetch().then(()=>renderMarketCalendar(\'' + hostId + '\'))">Retry</button>' : day && !mktHrLoading ? 'No hourly candles for this day yet.' : 'Loading hourly candles…' });
       // A day's hours run in its candle's order, 05:30 to 04:30 IST; the average starts at 00:30.
       const order = Array.from({ length: 24 }, (_, j) => day ? (j + 5) % 24 : j), mx = Math.max(...hr.avg.filter(v => v != null), 0.01);
       const step = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20].find(s => mx / s <= 4) || 50, top = Math.ceil(mx / step - 1e-9) * step, ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step), dp = step < 0.1 || step === 0.25 ? 2 : step % 1 ? 1 : 0;
@@ -20745,22 +20835,24 @@
         return '<b>' + mktHour(i) + ' – ' + mktHour((i + 1) % 24) + '</b> ' + (v == null ? 'no candle' : (day ? 'swing ' : 'swings ') + '<b>' + v.toFixed(2) + '%</b>' + (day ? ', moved ' + mktPv(m) : ', up ' + pct(hr.up[i]) + ' of days'))
           + (x.an ? ' · ' + x.an + ' alert' + (x.an === 1 ? '' : 's') + (x.sr.length ? ', <span class="' + plTone(avg(x.sr)) + '">' + plRR(avg(x.sr)) + '</span> a trade' : ', no result yet') : '') + (x.tn ? ' · ' + x.tn + ' of my trades, <span class="' + plTone(x.tp) + '">' + signedMoney(x.tp, cur) + '</span>' : '');
       };
-      const base = (day ? 'Moved' : 'Moves') + ' most at <b>' + hr.top.map(mktHour).join(', ') + '</b> · least at ' + hr.low.map(mktHour).join(', ') + (day ? '' : ' IST');
+      const base = plOn() ? 'Point at a bar, or tap it, to read that hour.' : (day ? 'Moved' : 'Moves') + ' most at <b>' + hr.top.map(mktHour).join(', ') + '</b> · least at ' + hr.low.map(mktHour).join(', ') + (day ? '' : ' IST');
       const cols = order.map(i => { const v = hr.avg[i], m = hr.mv[i]; return '<div class="mk-c' + (day ? (m > 0 ? ' up' : m < 0 ? ' dn' : '') : hr.top.indexOf(i) !== -1 ? ' hi' : '') + '" data-t="' + esc(say(i)) + '"><b style="height:' + (v == null ? 0 : Math.max(1, v / top * 100)).toFixed(1) + '%"></b></div>'; }).join('');
       const dots = order.map(i => { const x = by[i], a = x.sr.length ? avg(x.sr) : null; return '<span' + (x.an ? ' class="' + (a == null ? 'wait' : a > 0.005 ? 'pos' : a < -0.005 ? 'neg' : 'flat') + '"' : '') + '></span>'; }).join('');
-      const chart = '<div class="pl-box mk-ch"><div class="mk-read" data-d="' + esc(base) + '">' + base + '</div>'
+      X.order = order;
+      X.chart = '<div class="pl-box mk-ch"><div class="mk-read" data-d="' + esc(base) + '">' + base + '</div>'
         + '<div class="mk-y">' + ticks.map(t => '<span style="bottom:' + (t / top * 100).toFixed(1) + '%">' + t.toFixed(dp) + '%</span>').join('') + '</div>'
         + '<div class="mk-p" onpointermove="mktHrTip(event,this)" onpointerleave="mktHrTip(null,this)" onclick="mktHrTip(event,this)" role="img" aria-label="' + esc((day ? 'BTC swing in each hour of the day. ' : 'Average BTC swing by hour. ') + 'Moves most at ' + hr.top.map(mktHour).join(', ') + '. The table below has every number.') + '">' + ticks.slice(1).map(t => '<i style="bottom:' + (t / top * 100).toFixed(1) + '%"></i>').join('') + '<div class="mk-cols">' + cols + '</div></div>'
         + '<div class="mk-x"><span></span><div>' + order.filter((_, j) => j % 3 === 0).map(i => '<span>' + mktHour(i) + '</span>').join('') + '</div></div>'
-        + (an ? '<div class="mk-al"><span>Alerts</span><div>' + dots + '</div></div>' : '') + '</div>'
-        + '<div class="pl-pager mk-key"><span>' + (day ? '<i class="mk-sw bull"></i>hour closed up <i class="mk-sw bear"></i>down' : 'Bar = average high to low of that hour, the 3 biggest in bold') + (an ? ' · dot = alerts that hour: <i class="mk-dt pos"></i>won on average <i class="mk-dt neg"></i>lost' + (by.some(x => x.an && !x.sr.length) ? ' <i class="mk-dt wait"></i>no result yet' : '') : '') + '</span><span></span></div>';
+        + (an ? '<div class="mk-al"><span>Alerts</span><div>' + dots + '</div></div>' : '') + '</div>';
+      X.key = '<div class="pl-pager mk-key"><span>' + (day ? '<i class="mk-sw bull"></i>hour closed up <i class="mk-sw bear"></i>down' : 'Bar = average high to low of that hour, the 3 biggest in bold') + (an ? ' · dot = alerts that hour: <i class="mk-dt pos"></i>won on average <i class="mk-dt neg"></i>lost' + (by.some(x => x.an && !x.sr.length) ? ' <i class="mk-dt wait"></i>no result yet' : '') : '') + '</span><span></span></div>';
       // Every number, 12 hours beside 12 where there is room for two tables.
-      const others = by.some(x => x.tn), tbl = list => plTbl([["Hour"], [day ? "Swing" : "Avg swing", 1], [day ? "Move" : "Avg move", 1]].concat(day ? [] : [["Up", 1]], [["Alerts", 1], ["Avg R", 1]], others ? [["My trades", 1], ["My P&amp;L", 1]] : []), list.map(i => {
+      const others = by.some(x => x.tn);
+      X.tbl = list => plTbl([["Hour"], [day ? "Swing" : "Avg swing", 1], [day ? "Move" : "Avg move", 1]].concat(day ? [] : [["Up", 1]], [["Alerts", 1], ["Avg R", 1]], others ? [["My trades", 1], ["My P&amp;L", 1]] : []), list.map(i => {
         const x = by[i], v = hr.avg[i], m = hr.mv[i], no = '<span class="pl-mute">—</span>', a = x.sr.length ? avg(x.sr) : null;
         const c = [mktHour(i), v == null ? no : v.toFixed(2) + '%', m == null ? no : mktPv(m)].concat(day ? [] : [hr.up[i] == null ? no : pct(hr.up[i])], [x.an ? x.an.toLocaleString("en-US") : no, a == null ? (x.an ? 'open' : no) : plRv(a)]);
         return { cells: others ? c.concat(x.tn ? [x.tn, '<span class="' + plTone(x.tp) + '">' + signedMoney(x.tp, cur) + '</span>'] : [no, no]) : c, cls: hr.top.indexOf(i) !== -1 ? 'mk-top' : '' };
       }), { cls: 'tight mk-24' + (others ? ' wide' : '') });
-      return wrap(h + chart, '<div data-nofold class="mk-g' + (innerWidth >= 1200 ? '' : ' one') + '" id="' + hostId + 'Hours">' + (innerWidth >= 1200 ? tbl(order.slice(0, 12)) + tbl(order.slice(12)) : tbl(order)) + '</div>');
+      return X;
     }
     // The hour under the pointer, read out over the chart (a tap on a phone keeps it there).
     function mktHrTip(ev, el) {
