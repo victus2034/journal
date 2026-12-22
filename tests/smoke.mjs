@@ -9453,8 +9453,10 @@ async function nseSinceRun(seed) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
   const ts = d => Date.parse(d + 'T10:00:00+05:30') / 1000;
   const tl = (sym, mkt, d) => JSON.stringify({ id: 'tl|' + sym + '|1d|0|1|2@' + ts(d) + '|rb', key: 'tl|' + sym + '|1d|0|1|2', kind: 'trendline', line: 0, market: mkt, plan: { entry: 100, side: 'long', sl: 98, target_r: 1 }, price: 100.5, sent_ts: ts(d), symbol: sym, tf: '1d', rebuild: true });
-  // The rebuilt history (from 1 Jun): INFY in August (taken since v.345, NSE from 1 Jan 2025), WIPRO in September, BTC in August.
-  const files = { 'fibtl_rebuild_records.jsonl': [tl('INFY.NS', 'nse', '2026-08-20'), tl('WIPRO.NS', 'nse', '2026-09-02'), tl('BTCUSD', 'crypto', '2026-08-20')].join('\n') + '\n',
+  // The rebuilt history (from 1 Jun): INFY in August (taken since v.345, NSE from 1 Jan 2025), WIPRO in September, BTC in August,
+  // and the INFY fib of October this device already has (one the history lacks goes, v.361).
+  const files = { 'fibtl_rebuild_records.jsonl': [tl('INFY.NS', 'nse', '2026-08-20'), tl('WIPRO.NS', 'nse', '2026-09-02'), tl('BTCUSD', 'crypto', '2026-08-20'),
+    JSON.stringify(Object.assign(JSON.parse(tl('INFY.NS', 'nse', '2026-10-05')), { id: 'ns4', key: 'ns4', kind: 'fib' }))].join('\n') + '\n',
     'fibtl_rebuild_meta.json': JSON.stringify({ since: '2026-05-31T18:30:00Z', cutoff: '2026-11-10T00:00:00Z', built_at: '2026-11-10T00:00:00Z' }) };
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();
