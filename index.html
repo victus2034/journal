@@ -1045,6 +1045,7 @@
     .cx-hd{display:flex;align-items:baseline;justify-content:space-between;gap:.3rem 1rem}
     .cx-act{display:flex;align-items:center;gap:.8rem;font-size:12.5px;color:var(--mut);white-space:nowrap}
     .cx-ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.2rem;margin:-.2rem 0 .8rem}
+    .nb{white-space:nowrap}
     .cx-m{min-width:0;display:flex;flex-direction:column}.cx-m>.pl-box:first-child{flex:1 0 auto}
     .cx-sec h3.cx-q,body.pro-lap .cx-sec h3.cx-q{font-family:var(--serif);font-size:23px;font-weight:600;line-height:1.25;color:var(--txt);margin:0}
     .cx-a{font-size:16px;line-height:1.5;color:var(--mut);margin:.25rem 0 .9rem;max-width:88em}
@@ -1119,11 +1120,22 @@
       .cx-facts{flex-direction:row;flex-wrap:wrap;gap:1px;background:var(--line)}
       .cx-facts>div,.cx-row>div{flex:1 1 150px;border:0;background:var(--surface);justify-content:flex-start}
       .cx-row{display:flex}
+      .vw-g{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+      .cx-facts>.cx-fh{flex:1 0 100%!important;min-height:0}
     }
     @media (max-width:639.98px){
-      .cx-sw{gap:.8rem;margin-bottom:1.2rem}
-      .cx-grp>span{flex:0 0 100%;margin:0}
+      /* The groups are tabs: their names in a row, under them the open one's buttons */
+      .cx-sw{gap:.4rem;margin-bottom:1.1rem}
+      .cx-grp{display:contents}
       .cx-grp .pl-chip{height:40px;padding:0 .75rem}
+      .cx-sw:has([aria-label])::before{content:"";order:1;flex:0 0 100%;border-top:1px solid var(--line);margin:-.4rem 0 .25rem}
+      .cx-grp>span{order:0;margin:0 .15rem 0 0;padding:.55rem .1rem;font-size:13.5px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent}
+      .cx-grp.in>span{color:var(--txt);font-weight:600;border-color:var(--ink)}
+      .cx-grp[aria-label] .pl-chip{order:2}.cx-grp[aria-label]:not(.in) .pl-chip{display:none}
+      .cx-hd{flex-wrap:wrap}.cx-act{flex-wrap:wrap;white-space:normal;gap:.3rem .8rem}
+      .vw-row,.cx-ctl{row-gap:.55rem}
+      .pl-t.vt-e :is(td,th){padding-left:.28rem!important;padding-right:.28rem!important}#plTtT .pl-cs{white-space:normal}#plTtT :is(th,td){padding-left:.2rem!important;padding-right:.2rem!important}#plTtT :is(th,td):first-child{min-width:0;padding-left:.6rem!important}
+      .bk-t td.nm small,.bk-n small{white-space:normal}.bk-t td.num:empty,.pl-t.pl-stack td:empty{display:none!important}.vt-c td.gp small{display:inline;margin-left:.2rem}body.pro-lap #sigBest .bs-item span{white-space:normal}
       .cx-sec h3.cx-q,body.pro-lap .cx-sec h3.cx-q{font-size:20px}
       .cx-a{font-size:15px;margin-bottom:.9rem}
       .cx-box{padding:.9rem .75rem 0}
@@ -1248,6 +1260,9 @@
     #plEqSlot #eqBotMarks{margin:0;padding:0 1rem .3rem;background:var(--surface);border:solid var(--line);border-width:0 1px}#plEqSlot>#dashEqCard>div:last-child{margin:0;padding:.45rem 1rem .5rem;border:1px solid var(--line);border-radius:0 0 6px 6px;background:var(--surface);font-size:12.5px}
     #plCalSlot>#dashCalCard{display:flex;flex-direction:column}#plCalSlot>#dashCalCard>div:is(:first-child,:last-child){display:none}#plCalSlot #calGridCells{flex:1;grid-auto-rows:minmax(62px,1fr);gap:5px}#plCalSlot #calGridCells>div{height:auto;padding:.4rem .55rem;border-radius:4px}#plCalSlot .grid-cols-7:not(#calGridCells){padding:0 0 .4rem}
     #plCalSlot #calGridCells :is(.text-\[10px\],.text-\[11px\]){font-size:12px!important}#plCalSlot #calGridCells .mono-num{font-size:14px!important}#plCalSlot .cal-x{font-size:12px}
+    @media (max-width:1099.98px){.dash-eq{grid-template-columns:minmax(0,1fr) 290px}}
+    @media (max-width:759.98px){.dash-eq{grid-template-columns:minmax(0,1fr)}#plEqSlot>#dashEqCard>div:first-child{flex-wrap:wrap;gap:.3rem .8rem;padding-bottom:.5rem}}
+    @media (max-width:639.98px){#plCalSlot #calGridCells{gap:3px;grid-auto-rows:minmax(50px,1fr)}#plCalSlot #calGridCells>div{padding:.3rem .15rem .3rem .3rem;overflow:hidden}#plCalSlot #calGridCells .mono-num{font-size:10.5px!important;letter-spacing:-.03em;white-space:nowrap}}
     .cal-x{font-size:11px;font-weight:400;color:var(--mut)}span.mono-num>.cal-x{float:right}
     @media (max-width:899.98px){.cal-x{display:none}}
     #plDashNums{margin-top:.8rem}#plDashOpen{margin:.7rem .1rem 0}.cx-top{align-items:start}
@@ -1270,7 +1285,7 @@
     body.pro-lap #view-data [data-setcard]:not(.sv-on){display:none!important}
     body.pro-lap #view-data [data-setsec]>.grid{display:block}
     body.pro-lap #view-data .sv-on:is([data-setcard="types"],[data-setcard="day"],[data-setcard="sync"],[data-setcard="delta"],[data-setcard="cdx"],[data-setcard="ai"],[data-setcard="push"],[data-setcard="backup"]){max-width:940px}
-    body.pro-lap #view-data .sv-on h3{font-family:var(--serif)!important;font-size:21px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
+    body.pro-lap #view-data .sv-on h3{font-family:var(--serif)!important;line-height:1.25;font-size:21px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
     body.pro-lap #botSetCard[data-bsv="botnow"] #botSetForm,body.pro-lap #botSetCard[data-bsv="strats"] [data-botgroup="money"],body.pro-lap #botSetCard[data-bsv="acct"] #botSetForm>*:not([data-botgroup="money"]){display:none}
     @media (min-width:1100px){body.pro-lap #botSetCard [data-botgroup="money"]>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     body.pro-lap #botSetCard:not([data-bsv="botnow"])>:is([data-botonlinewrap],[data-botonlinewrap]+p,#botNow,#botNow+p){display:none}
@@ -1280,6 +1295,7 @@
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
     /* The Demo account's settings (v.367, a view of their own): a box per subject, a line per setting, the lines of two boxes level with each other */
     .vw-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem;align-content:start}
+    @media (max-width:899.98px){.vw-forms{grid-template-columns:minmax(0,1fr)}}
     #sigDemo .vw-forms>div{display:block!important;background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:0!important;margin:0!important}
     #sigDemo .vw-forms>div>*{display:flex;align-items:center;justify-content:space-between;gap:.4rem 1rem;min-height:54px;padding:.5rem .9rem;border-top:1px solid var(--line);margin:0!important}
     #sigDemo .vw-forms>div>:first-child{border-top:0}
@@ -1312,7 +1328,7 @@
     .bs-prog{padding:.85rem 1rem}.bs-prog p{margin:0;font-size:13px}.bs-prog>div{height:8px;border-radius:4px;background:var(--inset);overflow:hidden;margin:.55rem 0}.bs-prog i{display:block;height:100%;background:var(--ink)}.cx-ctl>.bs-prog{flex:1 1 100%}
     .bs-day{display:flex;flex-direction:column}.bs-day>.pl-box{border:0;border-radius:0;box-shadow:none}.bs-day>p{margin:0;padding:.65rem .9rem;border-top:1px solid var(--line);font-size:13px;line-height:1.5}.bs-day>.u{margin-top:auto}
     .bs-list{display:flex;flex-direction:column}.bs-list>.bs-item{flex:1 0 auto;min-height:42px;border-top:1px solid var(--line)}.bs-list>.bs-item:first-child{border-top:0}
-    body.pro-lap #sigBest .bs-ranks{grid-template-columns:repeat(5,minmax(0,1fr))}body.pro-lap #sigBest .bs-modes:not(.bs-ranks){max-width:none}@media (min-width:1100px){#sigBest .cx-m .dc-body{grid-template-rows:minmax(270px,1fr)}#sigBest .cx-m .dc-plot{min-height:270px}}
+    @media (min-width:1100px){body.pro-lap #sigBest .bs-ranks{grid-template-columns:repeat(5,minmax(0,1fr))}}body.pro-lap #sigBest .bs-modes:not(.bs-ranks){max-width:none}@media (min-width:1100px){#sigBest .cx-m .dc-body{grid-template-rows:minmax(270px,1fr)}#sigBest .cx-m .dc-plot{min-height:270px}}
     #sigBest .bs-item b{font-size:13px}#sigBest .bs-item span{font-size:12.5px;color:var(--mut)}
     .bs-picks>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:.4rem 1rem;padding:.6rem .9rem;border-top:1px solid var(--line)}.bs-picks>div:first-child{border-top:0}.bs-picks span{font-size:13px;font-weight:600}.bs-picks small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
     .bs-how{list-style:disc;margin:0;padding:.9rem 1.1rem .9rem 2.1rem;font-size:13.5px;line-height:1.55}.bs-how li+li{margin-top:.5rem}
@@ -1418,6 +1434,9 @@
       .pl-t.pl-stack tbody tr.on{background:var(--inset)}
       .pl-t.pl-stack td::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:400;color:var(--dim);line-height:1.3}
       .pl-t.pl-stack td:is([data-l=""],[data-l="#"],[data-l="Settings"],[data-l="Symbol"],[data-l="Setup"],[data-l="Side"],[data-l="Alert (IST)"],[data-l="TF"],[data-l="Status"])::before{display:none}
+      /* A bar stands under the card's title on a line of its own; words get the room they need. */
+      body.pro-lap .pl-t.pl-stack td:is(.wd,:has(.bk-b)){grid-column:1/-1}body.pro-lap .pl-t.pl-stack td.w2{grid-column:span 2}body.pro-lap .pl-t.pl-stack td.w3{grid-column:span 3}
+      .pl-t.pl-stack.t1 td:first-child{order:-2}.pl-t.pl-stack.t1 td:has(.bk-b){order:-1}
       /* .t1: the first cell is the card's title. */
       body.pro-lap .pl-t.pl-stack.t1 td:first-child{grid-column:1/-1;font-weight:600}
       .pl-t.pl-stack.t1 td:first-child::before{display:none}
@@ -1517,6 +1536,7 @@
     .bs-modes button:hover:not(:disabled):not(.on){border-color:var(--dim)}
     .bs-modes button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--hover)}
     .bs-ranks{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
+    body.pro-lap #sigBest :is(#sigBestCtl p,#sigBestKept,#sigBestClose,#sigBestPer,#sigBestData,#sigBestView,#sigBestCount){display:block;overflow:visible;cursor:auto}
     .bs-modes b{font-size:13px;font-weight:600;color:var(--txt);display:flex;align-items:center;gap:6px}
     .bs-modes i{font-style:normal;font-size:9.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--pos);border:1px solid color-mix(in srgb,var(--pos) 40%,transparent);border-radius:4px;padding:0 4px;line-height:15px}
     .bs-modes span{font-size:11.5px;color:var(--mut)}
@@ -15088,17 +15108,19 @@
     // On a phone a group's name is a tab: only the open group's buttons are drawn there, and the name opens the group.
     function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && window.innerWidth < 640 && !g.classList.contains('in')) b.click(); }
     // Its main figures: [{ l, v, s (small line), t (pos / neg), id, h (v and s are html), tip }].
-    const vwFacts = (F, cls, head) => '<div class="pl-box cx-facts' + (cls ? ' ' + cls : '') + '">' + (head ? '<div class="cx-fh">' + head + '</div>' : '') + F.map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + (f.h ? f.v : esc(f.v)) + '</b>' + (f.s ? '<span class="s">' + (f.h ? f.s : esc(f.s)) + '</span>' : '') + '</div>').join('') + '</div>';
+    // vwNb: a sign and its amount ("−₹4,964") never part at the end of a line.
+    const vwNb = h => h.replace(/[+\-−][₹$]\d(?:[\d,.]*\d)?/g, '<span class="nb">$&</span>');
+    const vwFacts = (F, cls, head) => '<div class="pl-box cx-facts' + (cls ? ' ' + cls : '') + '">' + (head ? '<div class="cx-fh">' + head + '</div>' : '') + F.map(f => '<div' + (f.id ? ' id="' + f.id + '"' : '') + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + (f.h ? f.v : esc(f.v)) + '</b>' + (f.s ? '<span class="s">' + (f.h ? f.s : vwNb(esc(f.s))) + '</span>' : '') + '</div>').join('') + '</div>';
     // One view. a: [before, the answer, after]; act: what stands at the right of the question; ctl: its own buttons; main: what
     // shows it (html); facts beside it (wide: under it); how: plain words; more: html under it all.
     function vwBody(o) {
       const F = (o.facts || []).filter(Boolean);
       return (o.main && F.length && !o.wide ? '<div class="cx-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="cx-m">' + o.main + '</div>' + vwFacts(F, '', o.fh) + '</div>' : (o.main || '') + (!F.length ? '' : o.main ? vwFacts(F, 'cx-row') : '<div class="cx-two">' + vwFacts(F) + '</div>'))
-        + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + esc(o.how) + '</p>' : '') + (o.more || '');
+        + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + vwNb(esc(o.how)) + '</p>' : '') + (o.more || '');
     }
     function vwSec(o) {
       return '<section class="pl-sec cx-sec"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
-        + (o.a ? '<p class="cx-a">' + esc(o.a[0]) + '<b>' + esc(o.a[1]) + '</b>' + esc(o.a[2]) + '</p>' : '') + [].concat(o.note || []).map(n => '<p class="cx-note"' + (n.id ? ' id="' + n.id + '"' : '') + '>' + esc(n.t || n) + '</p>').join('')
+        + (o.a ? '<p class="cx-a">' + vwNb(esc(o.a[0])) + '<b>' + vwNb(esc(o.a[1])) + '</b>' + vwNb(esc(o.a[2])) + '</p>' : '') + [].concat(o.note || []).map(n => '<p class="cx-note"' + (n.id ? ' id="' + n.id + '"' : '') + '>' + vwNb(esc(n.t || n)) + '</p>').join('')
         + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + (o.body ? '' : vwBody(o)) + '</section>';
     }
     // Boxes side by side, as tall as each other, each with its name and a link: [[name, link, html]].
@@ -16919,7 +16941,7 @@
           const cell = (v, t) => '<span class="' + (t ? 'pl-' + t : '') + '">' + v + '</span>';
           return { q: Q.risk, a: [me ? 'Your ' + me.p + '% ends at ' + m(me.r.total) + ' and fell ' + me.r.maxDDPct.toFixed(1) + '% on the way. ' : '', hi.p + '%', ' ends highest, at ' + m(hi.r.total) + ', with a ' + hi.r.maxDDPct.toFixed(1) + '% fall on the way.'],
             main: plTbl([['Risk a trade'], ['Final balance', 1]].concat(c.wd ? [['Taken out', 1]] : [], [['Return', 1], ['Max drawdown', 1], ['Lowest balance', 1]], c.real ? [['Placed', 1]] : []),
-              X.map(x => ({ cls: x.mine ? 'on' : '', cells: [x.p + '%' + (x.mine ? ' <span class="pl-mut">yours</span>' : '') + (x.r.blownAt != null ? ' <span class="pl-neg">blown</span>' : ''), '<b class="pl-' + T(x.r.ret) + '">' + m(x.r.end) + '</b>'].concat(c.wd ? [m(x.r.wd)] : [], [cell(pfmt(x.r.ret) || '0.00%', T(x.r.ret)), cell('-' + x.r.maxDDPct.toFixed(2) + '%', 'neg'), m(x.r.low)], c.real ? [x.r.trades.length + ' of ' + (x.r.trades.length + x.r.skips.length)] : []) })), { id: 'plDmRisk', cls: 'vt vt-e' }),
+              X.map(x => ({ cls: x.mine ? 'on' : '', cells: [x.p + '%' + (x.mine ? ' <span class="pl-mut">yours</span>' : '') + (x.r.blownAt != null ? ' <span class="pl-neg">blown</span>' : ''), '<b class="pl-' + T(x.r.ret) + '">' + m(x.r.end) + '</b>'].concat(c.wd ? [m(x.r.wd)] : [], [cell(pfmt(x.r.ret) || '0.00%', T(x.r.ret)), cell('-' + x.r.maxDDPct.toFixed(2) + '%', 'neg'), m(x.r.low)], c.real ? [x.r.trades.length + ' of ' + (x.r.trades.length + x.r.skips.length)] : []) })), { id: 'plDmRisk', cls: 'pl-stack t1 vt vt-e' }),
             how: 'The same alerts from ' + m(c.start) + ', each risking a share of the balance' + (c.lev ? ', leverage capped at ' + c.lev + 'x' : '') + (c.feesOn ? ', same fees' : ', no fees') + (c.wd ? ', same withdrawals' : '') + '. More risk grows a good run faster and digs a bad one deeper.' + (c.real ? ' Placed: how many of the alerts fit as real orders.' : '') };
         },
         tips: () => {
@@ -17181,7 +17203,7 @@
       const all = () => {
         const X = E.list, a = X[0], z = X.reduce((b, x) => x.H > b.H ? x : b, a);
         return { q: 'What could each period make?', ctl, a: ['The chance of profit goes from ', pct(a.s.up) + ' over ' + a.label + ' to ' + pct(z.s.up) + ' over ' + z.label, '.'],
-          main: plTbl([['Period'], ['Trades', 1], ['Total R', 1], ['8 in 10 runs', 1], ['Balance', 1], ['Return', 1], ['Profit chance', 1], ['Worst fall', 1], ['Last, real', 1]], X.map(x => { const s = x.s; return { attr: 'data-estrow="' + x.k + '" onclick="estPick(\'' + x.k + '\')" style="cursor:pointer"', cells: [esc(x.label), cnt(s.n), '<b>' + span(s.r, R) + '</b>', R(s.r10) + ' to ' + R(s.r90), mv ? span(s.end - cfg.start, () => m(s.end)) : 'no estimate', mv ? span(ret(s.end), P) : 'no estimate', '<span class="' + (s.up >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(s.up) + '</span>', '<span class="pl-neg">' + (s.dd ? '−' + s.dd.toFixed(2) + 'R' : '0R') + '</span>', x.last ? span(x.last.R.e, R) : 'too short'] }; }), { id: 'sigEstTable', cls: 'vt vt-es' }),
+          main: plTbl([['Period'], ['Trades', 1], ['Total R', 1], ['8 in 10 runs', 1], ['Balance', 1], ['Return', 1], ['Profit chance', 1], ['Worst fall', 1], ['Last, real', 1]], X.map(x => { const s = x.s; return { attr: 'data-estrow="' + x.k + '" onclick="estPick(\'' + x.k + '\')" style="cursor:pointer"', cells: [esc(x.label), cnt(s.n), '<b>' + span(s.r, R) + '</b>', R(s.r10) + ' to ' + R(s.r90), mv ? span(s.end - cfg.start, () => m(s.end)) : 'no estimate', mv ? span(ret(s.end), P) : 'no estimate', '<span class="' + (s.up >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(s.up) + '</span>', '<span class="pl-neg">' + (s.dd ? '−' + s.dd.toFixed(2) + 'R' : '0R') + '</span>', x.last ? span(x.last.R.e, R) : 'too short'] }; }), { id: 'sigEstTable', cls: 'pl-stack t1 vt vt-es' }),
           how: 'Tap a row to open it. Total R is the middle of ' + runs + ' runs, and 8 in 10 runs land between the two figures beside it. Last, real is what the last days of the history really did. ' + E.how.replace(/^t/, 'T'), more: money };
       };
       vwShow(E.out, 'est', PL_ESTG, PL_EST, Object.assign(Object.fromEntries(PL_EST.map(x => [x.k, one])), { all }), document.getElementById('plEst'));
@@ -20750,7 +20772,7 @@
       const mvT = kind === 'mv', L = mktRowsOf(hostId, kind, D, own), rows = D[kind], other = Object.keys(rows).some(k => (own ? rows[k].st : rows[k].me).n > 0), T = L.filter(x => !x.r.hide).map(x => x.s.tot || 0), hi = Math.max(0, ...T), lo = Math.min(0, ...T), sp = own ? plMoSpan(T) : null;
       const name = x => { const h = '<i class="mk-sw ' + x.sw + '"></i><span>' + x.lbl + (x.sb ? '<small' + (x.r.hide ? ' class="mk-wt"' : '') + '>' + esc(x.sb) + '</small>' : '') + '</span>'; return x.k === 'none' ? '<span class="mk-k">' + h + '</span>' : '<button type="button" class="mk-k" aria-pressed="' + x.on + '">' + h + '</button>'; };
       const pc = (v, w) => own || v == null ? '' : ' title="Price move from entry: ' + mktPc(v) + ' ' + w + ', no leverage"', two = (v, t, m) => mktTwo(plTo(v, t), cxN(m.n, 'trade') + ', ' + pct(m.win) + ' won');
-      const first = [mvT ? 'BTC, last 24h' : 'BTC trend'], n = [['Trades', 1], ['Won', 1], [own ? 'A trade' : 'Average', 1]], mine = other ? [[own ? 'S/R alerts' : 'My trades', 1]] : [], bar = [own ? 'Net P&amp;L' : 'Net R'];
+      const first = [mvT ? 'BTC, last 24h' : 'BTC trend'], n = [['Trades', 1], ['Won', 1], [own ? 'A trade' : 'Average', 1]], mine = other ? [[own ? 'S/R alerts' : 'My trades', 1, '', own ? '' : 'w3']] : [], bar = [own ? 'Net P&amp;L' : 'Net R'];
       return plTbl(own ? [first].concat(n, mine, [bar]) : [first, bar].concat(n, [['Holds up?']], mine), L.map(x => {
         const { r, s } = x, wait = x.go ? '…' : '', nums = r.hide ? [wait, wait, wait] : [cxInt(s.n), s.n ? pct(s.win) : '', s.n ? '<span' + pc(r.p, 'a trade') + '>' + (own ? plTo(s.avg, signedMoney(s.avg, cur)) : bkAvg(s.avg)) + '</span>' : ''];
         const b = r.hide ? '' : s.n ? own ? plMoBar(s.tot, sp, cur) : '<span' + pc(r.pt, 'added up') + '>' + bkBar(s.tot, lo, hi) + '</span>' : '<span class="pl-mut">none here</span>';
@@ -27724,10 +27746,11 @@
     function plTbl(cols, rows, o) {
       o = o || {};
       if (!rows.length) return '<div class="pl-box pl-empty">' + (o.empty || 'Nothing in this view yet.') + '</div>';
-      // On phones a .pl-stack table is drawn as cards, each number under its column's name (style#phone-fit).
-      const stack = / pl-stack /.test(' ' + (o.cls || '') + ' ');
+      // On phones a .pl-stack table is drawn as cards, each number under its column's name (style#phone-fit). A column's 4th word is
+      // how wide its cell is there: 'wd' the whole card, 'w2' / 'w3' two or three numbers.
+      const stack = / pl-stack /.test(' ' + (o.cls || '') + ' '), word = h => esc(String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&'));
       return '<div class="pl-box"><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
-        + rows.map(r => { if (r.full) return '<tr class="' + (r.cls || '') + '"><td colspan="' + cols.length + '">' + r.full + '</td></tr>'; const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + '"' + (stack ? ' data-l="' + esc(cols[i] ? cols[i][0] : '') + '"' : '') + '>' + c + '</td>').join('') + '</tr>'; }).join('')
+        + rows.map(r => { if (r.full) return '<tr class="' + (r.cls || '') + '"><td colspan="' + cols.length + '">' + r.full + '</td></tr>'; const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + (cols[i] && cols[i][3] ? ' ' + cols[i][3] : '') + '"' + (stack ? ' data-l="' + (cols[i] ? word(cols[i][0]) : '') + '"' : '') + '>' + c + '</td>').join('') + '</tr>'; }).join('')
         + '</tbody></table></div>';
     }
     // cells: { l, v, sub, t (tone class), big, tip }
@@ -28535,7 +28558,7 @@
             : ['By ' + dim.label.toLowerCase() + ', ', nm(hi) + (hi.tot > 0 ? ' made the most (' : ' lost the least (') + bkR(hi.tot) + ')', ', ' + nm(lo) + (lo.tot < 0 ? ' lost the most (' : ' made the least (') + bkR(lo.tot) + ').'],
           ctl: '<div class="pl-seg sm">' + D.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>',
           main: '<div class="pl-box" data-nofold><table class="pl-t bk-t vt vt-b" id="plBdT"><thead><tr>' + COLS.map(c => '<th class="' + cls(c) + ' go" onclick="setSigBtSort(\'' + c[0] + '\')" title="Sort">' + esc(c[1]) + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>'
-            + shown.map(r => '<tr>' + COLS.map(c => '<td class="' + cls(c) + '"' + (cls(c) === 'num' ? ' data-a="' + c[1].toLowerCase() + '"' : '') + '>' + cell[c[0]](r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
+            + shown.map(r => '<tr>' + COLS.map(c => '<td class="' + cls(c) + '"' + (cls(c) === 'num' ? ' data-a="' + bkWord(c[1]) + '"' : '') + '>' + cell[c[0]](r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
             + (rows.length > LIM ? '<div class="pl-pager"><span>' + (btShowAll ? 'All ' + rows.length : 'First ' + LIM + ' of ' + rows.length) + '. Click a column name to sort by it.</span><button type="button" class="pl-a" onclick="btShowAllRows()">' + (btShowAll ? 'Show the first ' + LIM : 'Show all ' + rows.length) + '</button></div>' : ''),
           how: rows.length > LIM ? '' : 'The bar is what a group added up to, green made money and red lost. Click a column name to sort by it.' };
       },
@@ -28911,7 +28934,7 @@
       const ag = v[0] === 'top' && C.vs.some(x => !x.mk), gapOf = g => { const x = C.vs.find(x => !x.mk && x.a === g.label); return !x ? ['', ''] : !x.g ? ['—', 'too few'] : [plRv(x.g.b.avg), '<span title="' + x.g.a.n + ' and ' + x.g.b.n + ' trades">' + plRv(x.g.gap) + ' <small>' + sigGapWord(x.g).w.replace(/^likely real.*/, 'likely real').replace(/^maybe.*/, 'maybe').replace(/^too few.*/, 'too few') + '</small></span>']; };
       const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['Avg R', 'num']].concat(ag ? [['The rest', 'num', 'Average R of all the other coins'], ['Gap', 'num gp', 'This group against the rest, and whether that gap is likely real']] : [], [['Holds up?', 'bk-h']]);
       const row = g => { const st = g.st, n = st.n; return '<tr' + (g.on ? ' class="on"' : '') + (g.sub ? ' onclick="this.classList.toggle(\'open\')"' : '') + '><td class="nm"><span class="bk-n">' + esc(g.label) + (g.on ? bkTag('in use') : '') + (g.sub ? '<small title="' + esc(g.sub) + '">' + esc(g.sub) + '</small>' : '') + '</span></td>'
-        + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? pfFmt(st.pf) : '—', n ? '−' + st.maxDD.toFixed(2) : '—', n ? st.maxLs : '—', rng(st), n ? plRv(st.avg) : '—'].concat(ag ? gapOf(g) : []).map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + COLS[i + 1][0].toLowerCase() + '"' : '') + '>' + c + '</td>').join('')
+        + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? pfFmt(st.pf) : '—', n ? '−' + st.maxDD.toFixed(2) : '—', n ? st.maxLs : '—', rng(st), n ? plRv(st.avg) : '—'].concat(ag ? gapOf(g) : []).map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + bkWord(COLS[i + 1][0]) + '"' : '') + '>' + c + '</td>').join('')
         + '<td class="bk-h" data-h="' + g.lk.k + '" title="' + esc(g.lk.why + '. ' + g.lk.part) + '">' + BK_HOLD[g.lk.k] + '</td></tr>'; };
       const ok = C.vs.filter(x => x.g && x.g.a.n >= 10 && x.g.b.n >= 10), top = ok.slice().sort((a, b) => Math.abs(b.g.t) - Math.abs(a.g.t))[0], real = top && Math.abs(top.g.t) >= 2;
       return { q, wide: 1, a: !top ? ['', 'Too few alerts on one side', ' to compare.'] : [real ? top.a + (top.g.gap > 0 ? ' did better: ' : ' did worse: ') : 'No clear difference. ', (real ? '' : top.a + ' made ') + cxR(top.g.a.avg, 2) + ' a trade against ' + cxR(top.g.b.avg, 2) + ' for ' + top.b, real ? ', likely real, not luck.' : ', and that gap could be luck.'],
@@ -29432,7 +29455,7 @@
         say() {
           const L = anInsightList(rows, cur), ic = { good: ['✓', 'pos'], bad: ['✕', 'neg'], warn: ['!', 'warn'] }, net = sum(rows.map(x => x.t.pnl)), w = anGroups(rows, 'setup').filter(g => g.n >= AN_INS_MIN && g.net < 0).pop();
           return { q: 'What stands out?', act: 'groups of ' + AN_INS_MIN + '+ trades', a: L.length ? ['', L[0].head, ': ' + L[0].why.replace(/ · /g, ', ') + (/\.$/.test(L[0].why) ? '' : '.')] : ['', 'Not enough trades here to say much yet', '. Widen the period or clear a filter.'],
-            main: L.length ? plTbl([['What'], ['The numbers']], L.map(i => ({ attr: 'data-ins="' + i.tone + '"', cells: ['<span class="pl-ic ' + ic[i.tone][1] + '">' + ic[i.tone][0] + '</span><b>' + esc(i.head) + '</b>', esc(i.why.replace(/ · /g, ', '))] })), { id: 'plAnSay', cls: 'pl-stack t1 vt vt-sy' }) : '', fh: 'What if',
+            main: L.length ? plTbl([['What'], ['The numbers', 0, '', 'wd']], L.map(i => ({ attr: 'data-ins="' + i.tone + '"', cells: ['<span class="pl-ic ' + ic[i.tone][1] + '">' + ic[i.tone][0] + '</span><b>' + esc(i.head) + '</b>', esc(i.why.replace(/ · /g, ', '))] })), { id: 'plAnSay', cls: 'pl-stack t1 vt vt-sy' }) : '', fh: 'What if',
             facts: [cxF('As it is', M(net, dp), cxN(N, 'trade'), plMoTone(net)), w ? cxF('Without ' + (w.k === 'No alert' ? 'trades with no alert' : w.k), M(net - w.net, dp), w.n + ' fewer trades', plMoTone(net - w.net)) : null, clean.length && dirty.length ? cxF('Only trades that kept every rule', M(sC.net, dp), cxN(clean.length, 'trade'), plMoTone(sC.net)) : null].filter(Boolean) };
         },
         by() {
@@ -29525,7 +29548,7 @@
           const F = Object.keys(AN_FLAGS).map(k => [k, rows.filter(x => x.flags.indexOf(k) !== -1).length]).filter(x => x[1]), ok = rows.filter(x => !x.flags.length).length, L = anFilter ? rows.filter(x => x.flags.indexOf(anFilter) !== -1) : rows, pg = plAnPg('anTr', 10, L, 'trades'), s = anStats(L);
           return { q: 'What went wrong, trade by trade?', a: !rows.length ? ['', 'No trades in this view', ': the line above says why.'] : anFilter ? [AN_FLAGS[anFilter].label + ': ', cxN(L.length, 'trade') + ', ' + M(s.net), ', ' + pct(s.winRate) + ' won.'] : ['', ok + ' of ' + cxN(rows.length, 'trade') + ' are clean', ', with nothing found.'],
             ctl: rows.length ? '<label class="pl-sel">Show <select id="plAnFlagSel" class="fsel-s' + (anFilter ? ' set' : '') + '" onchange="anFilter=this.value||null;vwPgSet(\'an_trades\',\'anTr\',0)"><option value="">All trades (' + rows.length + ')</option>' + F.map(x => '<option value="' + x[0] + '"' + (x[0] === anFilter ? ' selected' : '') + '>' + esc(AN_FLAGS[x[0]].label) + ' (' + x[1] + ')</option>').join('') + '</select></label>' + pg.html : '',
-            main: rows.length ? plTbl([['Opened'], ['Coin'], ['Side'], ['Balance then', 1], ['Position', 1], ['× balance', 1], ['Risk', 1, 'title="What the stop would have cost, as % of balance (from your stop or the alert\'s). Without a stop, what the trade actually lost."'], ['Net P&amp;L', 1], ['What went wrong'], ['Review', 1]], pg.rows.map(x => {
+            main: rows.length ? plTbl([['Opened'], ['Coin'], ['Side'], ['Balance then', 1], ['Position', 1], ['× balance', 1], ['Risk', 1, 'title="What the stop would have cost, as % of balance (from your stop or the alert\'s). Without a stop, what the trade actually lost."'], ['Net P&amp;L', 1], ['What went wrong', 0, '', 'w2'], ['Review', 1]], pg.rows.map(x => {
               const t = x.t, big = x.flags.indexOf('oversize') !== -1;
               return { attr: 'data-antrade="' + esc(t.id) + '" onclick="plAnOpen(this.dataset.antrade)"', cells: [when(t.date, t.time), '<b>' + esc(btSym(t.symbol)) + '</b>', side(t), x.before > 0 ? money(x.before * x.k, cur) : no('not known'), x.notional != null ? '<span' + (t.rep ? ' title="Worked out from ' + (t.size.from === 'fills' ? "the broker's fills" : "the broker's fees") + '"' : '') + '>' + money(x.notional * x.k, cur) + '</span>' : no('not known'), x.xBal != null ? '<b class="' + (big ? 'pl-neg' : '') + '">' + x.xBal.toFixed(1) + '×</b>' : no('not known'),
                 '<span title="' + (x.riskPct != null ? 'If the ' + esc(x.stopSrc) + ' had been hit' : 'No stop known: what the trade actually lost') + '"' + (x.riskPct != null && big ? ' class="pl-neg"' : '') + '>' + (x.riskPct != null ? x.riskPct.toFixed(2) + '%' : x.lossPct > 0 ? no('lost') + ' ' + x.lossPct.toFixed(2) + '%' : no('no stop')) + '</span>', '<b>' + plTo(t.pnl, M(t.pnl)) + '</b>' + pTag(tradePct(t)),
@@ -29573,7 +29596,7 @@
           const f = AI_MARK_UI[state.ui.aiMarkF] ? state.ui.aiMarkF : '', L = f ? T.filter(t => mk(t) === f) : T, pg = plAnPg('aiTr', 9, L, 'ai'), tone = { right: 'pl-pos', wrong: 'pl-neg', mixed: '', none: 'pl-mut' }, said = cnt.right + cnt.wrong + cnt.mixed;
           return { q: 'Which trades were right, which wrong?', act, a: !T.length ? ['', 'No closed trades in ' + lab.toLowerCase(), '.'] : said ? ['', cnt.right + ' right, ' + cnt.wrong + ' wrong', ', ' + cnt.mixed + ' mixed, ' + cnt.none + ' not checked.'] : ['', 'None checked yet', key ? ': press Review my trades and Gemini marks each one.' : ': add a Gemini key in Settings → Connections, then Review my trades marks each one.'],
             ctl: bar + st + (T.length ? '<div class="pl-seg sm" id="aiMarkBar">' + [['', 'All', T.length], ['wrong', 'Wrong', cnt.wrong], ['mixed', 'Mixed', cnt.mixed], ['right', 'Right', cnt.right], ['none', 'Not checked', cnt.none]].map(x => plChip(f === x[0], x[1] + ' ' + x[2], "plAnSet('aiMarkF','" + x[0] + "','aiTr')", 'data-aimark="' + x[0] + '"')).join('') + '</div>' + pg.html : ''),
-            main: T.length ? plTbl([['Gemini'], ['Opened'], ['Coin'], ['Side'], ['Setup'], ['Net P&amp;L', 1], ['What was right, what was wrong']], pg.rows.map(t => { const m = mk(t), x = marks[t.id], s = tradeSide(t), p = pnlIn(t, cur); return { attr: 'data-aitrade="' + esc(t.id) + '" data-mark="' + m + '" onclick="openQueued(this.dataset.aitrade)" title="Open this trade"', cells: ['<b class="' + tone[m] + '">' + AI_MARK_UI[m][0] + ' ' + AI_MARK_UI[m][1] + '</b>', esc(fmtDayYr(t.date || dayOf(t))) + ' <span class="pl-mut">' + esc(t.time || '') + '</span>', '<b>' + esc(t.symbol || '') + '</b>', s === 'long' || s === 'short' ? plTo(s === 'long' ? 1 : -1, s === 'long' ? 'Long' : 'Short') : '', esc(aiTradeSetup(t)) + ' ' + byPillHtml(t), '<b>' + plTo(p, signedMoney(p, cur)) + '</b>',
+            main: T.length ? plTbl([['Gemini'], ['Opened'], ['Coin'], ['Side'], ['Setup'], ['Net P&amp;L', 1], ['What was right, what was wrong', 0, '', 'w3']], pg.rows.map(t => { const m = mk(t), x = marks[t.id], s = tradeSide(t), p = pnlIn(t, cur); return { attr: 'data-aitrade="' + esc(t.id) + '" data-mark="' + m + '" onclick="openQueued(this.dataset.aitrade)" title="Open this trade"', cells: ['<b class="' + tone[m] + '">' + AI_MARK_UI[m][0] + ' ' + AI_MARK_UI[m][1] + '</b>', esc(fmtDayYr(t.date || dayOf(t))) + ' <span class="pl-mut">' + esc(t.time || '') + '</span>', '<b>' + esc(t.symbol || '') + '</b>', s === 'long' || s === 'short' ? plTo(s === 'long' ? 1 : -1, s === 'long' ? 'Long' : 'Short') : '', esc(aiTradeSetup(t)) + ' ' + byPillHtml(t), '<b>' + plTo(p, signedMoney(p, cur)) + '</b>',
               x && (x.ok || x.bad) ? (x.ok ? '<span class="pl-pos">✓</span> ' + esc(x.ok) : '') + (x.ok && x.bad ? '<br>' : '') + (x.bad ? '<span class="pl-neg">✗</span> ' + esc(x.bad) : '') : '<span class="pl-mut">' + (m === 'none' ? 'not checked yet' : 'no words with it') + '</span>'] }; }), { id: 'aiTrades', cls: 'pl-stack t1 vt vt-ae go', empty: 'None here.' }) : '' };
         }
       });
@@ -29612,6 +29635,8 @@
     const bkKey = () => bkList().some(d => d.k === state.ui.plBk) ? state.ui.plBk : 'sum';
     const BK_SURE = { real: 'Likely real', maybe: 'Maybe', luck: 'Could be luck', few: 'Too few trades' }, BK_HOLD = { ok: 'Yes', weak: 'Weakly', luck: 'Likely luck', lose: 'Loses', few: 'Too few' };
     const bkAvg = v => '<span class="' + plTone(v) + '">' + plNum(v) + 'R</span>';
+    // A column's name as the word after its number on a phone's card: "Win %" -> win, "Avg R" -> avg R.
+    const bkWord = l => l.replace(/ %$/, '').replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
     const bkR = v => cxR(v, 2), bkTag = (t, best) => ' <span class="bk-tag' + (best ? ' best' : '') + '">' + t + '</span>';
     // A bar from the zero line with its figure at its end, on a scale of lo to hi (0 is in it). txt: the figure, in R when not given.
     function bkBar(t, lo, hi, txt) {
@@ -30190,7 +30215,7 @@
           const act = (n > 1 ? '<div class="pl-seg sm" id="plGoalNav">' + btn('‹', 'stepGoal(-1)', 'The goal before') + '<span class="pl-mut">' + X('goalNavLabel') + '</span>' + btn('›', 'stepGoal(1)', 'The next goal') + '</div>' : '') + '<div class="pl-seg sm">' + btn('Withdraw', 'openWithdraw()', 'Log money you took out to your bank, or put in') + btn('+ Add goal', "openGoal('new')") + (g ? btn('Edit goal', 'openGoal(currentGoalId())') : '') + '</div>';
           const bar = p => '<span class="gl-b"><i style="width:' + Math.max(0, Math.min(100, p)).toFixed(1) + '%"></i></span>';
           return { q: 'How far is your goal, and how is today?', act, a: g && ks.length ? [X('goalTitle') + ': ', X('goalCurrent') + (X('goalTarget') ? ' of ' + cut(X('goalTarget')) : ''), X('goalPct') ? ', ' + X('goalPct').replace(/^Starts/, 'starts') + '.' : '.'] : ['', 'No goal set yet', '. Add one to see how far you are.'],
-            main: '<div class="vw-st">' + (gp ? '<div id="plGoal">' + plTbl([['Goal part'], ['Now, and the target', 1], ['Reached']], ks.map(k => { const c = goalChipStatus(g, k, gp); return { attr: 'data-goalpart="' + k + '" onclick="dashGoalPart(\'' + k + '\')" title="Show this part\'s numbers below"', cls: k === f ? 'on' : '', cells: ['<b>' + esc(c.label) + '</b>', '<span class="' + (c.tone === 'ok' ? 'pl-pos' : c.tone === 'bad' ? 'pl-neg' : '') + '">' + esc(c.text) + '</span>', '<span class="gl-c ' + c.tone + '">' + bar(c.pct) + '<span>' + Math.round(c.pct) + '%</span></span>'] }; }), { cls: 'pl-stack t1 vt vt-gl' + (ks.length > 1 ? ' go' : '') }) + '</div>'
+            main: '<div class="vw-st">' + (gp ? '<div id="plGoal">' + plTbl([['Goal part'], ['Now, and the target', 1, '', 'w2'], ['Reached', 0, '', 'w2']], ks.map(k => { const c = goalChipStatus(g, k, gp); return { attr: 'data-goalpart="' + k + '" onclick="dashGoalPart(\'' + k + '\')" title="Show this part\'s numbers below"', cls: k === f ? 'on' : '', cells: ['<b>' + esc(c.label) + '</b>', '<span class="' + (c.tone === 'ok' ? 'pl-pos' : c.tone === 'bad' ? 'pl-neg' : '') + '">' + esc(c.text) + '</span>', '<span class="gl-c ' + c.tone + '">' + bar(c.pct) + '<span>' + Math.round(c.pct) + '%</span></span>'] }; }), { cls: 'pl-stack t1 vt vt-gl' + (ks.length > 1 ? ' go' : '') }) + '</div>'
               + '<div class="vw-card"><div class="vw-ch"><h4>' + esc((f && goalChipStatus(g, f, gp).label) || 'Goal') + '</h4><span class="pl-mut">' + esc(cut(X('goalTarget'))) + '</span></div>' + vwFacts([{ l: X('goalLbl1'), v: cut(X('goalToGo')), tip: (document.getElementById('goalToGo') || {}).title }, { l: X('goalLbl2'), v: cut(X('goalRunRate')), tip: (document.getElementById('goalRunRate') || {}).title }, { l: 'Trading days left', v: X('goalDaysLeft') }], 'cx-row gl-f') + '</div>' : empty('No goal set yet. ' + plLinkBtn('Add one', "openGoal('new')"))) + '</div>',
             cls: 'cx-top', fh: 'Today, ' + esc(X('riskStatusDateLabel')), facts: dashTodayF(X) };
         },
