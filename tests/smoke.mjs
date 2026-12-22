@@ -9073,6 +9073,194 @@ async function fallRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push(e); });
 }
 // Multi-pick filters and Best settings "Compare my picks" (lakky, 2026-12-09).
+async function lpExitRun() {
+  // v.346 (lakky, 2026-12-21): Losing phase picks easy to see, own TP / trail in the phase (tab, card and Best settings
+  // the same, fast == exact), Indicator settings Off / On over EMA / BTC volatility / ADX, and a Filters chip that adds one.
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end'), ser = fx.candles[q.get('symbol') + '_' + q.get('resolution')];
+      const rows = (ser || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+  page.on('dialog', d => d.dismiss());
+  const settle = async () => {
+    for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) {
+      await page.waitForTimeout(150);
+      if (await page.evaluate(() => tgtBusy || slcBusy || tgtQ.length > 0 || slcQ.length > 0)) { quiet = 0; continue; }
+      quiet++; await page.evaluate(() => renderSignalsTable());
+    }
+  };
+  try {
+    await page.clock.install({ time: new Date(fx.now * 1000) });
+    await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => {
+      await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
+      state.ui.sigMkt = 'all';
+      await autoRefreshAlerts(true); switchTab('signals');
+      Object.assign(state.ui, { sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '2R', sigTrail: { on: false }, sigStop: { mode: 'off' }, sigNews: 'keep', sigDow: '', sigGrade: '', sigEma: '', sigVol: '', sigAdx: '', sigBig: 0, sigSec: 'lp' });
+      delete state.ui.sigLp; save(); renderSignalsTable();
+    });
+    await settle();
+    // 1) The picks show: Off / On chips, the pick line, a picked segment lights up like a picked chip.
+    const ui = await page.evaluate(() => {
+      const bad = [], q = s => document.querySelector(s), col = el => el ? getComputedStyle(el).color : '';
+      if (!q('#sigLpBar [data-siglp="off"]') || !q('#sigLpBar [data-siglp="on"]')) bad.push('Off / On chips');
+      sigLpSet('onoff', 'on');
+      if (!sigLpOpt().on) bad.push('On tap');
+      if (!/Pick what changes/.test((q('#sigLpPick') || {}).innerText || '')) bad.push('pick line with nothing picked: ' + (q('#sigLpPick') || {}).innerText);
+      const on = q('#sigLpBy button.on'), off = q('#sigLpBy button:not(.on)'), chip = q('#sigLpBar [data-siglp="on"]');
+      if (!on || col(on) !== col(chip)) bad.push('picked "losing ... in a row" is not lit like a picked chip: ' + col(on) + ' vs ' + col(chip));
+      if (!off || col(off) === col(on)) bad.push('unpicked looks the same as picked');
+      const hon = q('#sigLpHold button.on'); if (!hon || col(hon) !== col(chip)) bad.push('For: picked not lit');
+      return bad;
+    });
+    check(!ui.length, 'picks easy to see: ' + ui.join(' | '));
+    // 2) Own exits in the phase: TP 1R, no trail, after 2 losses in a row (Exit at 2R everywhere else).
+    await page.evaluate(() => { sigLpSet('start', 'trades:2'); sigLpSet('ex', 'own'); sigLpSet('extgt', '1R'); sigLpSet('extrail', 'off'); });
+    await settle();
+    const ex = await page.evaluate(() => {
+      const out = { bad: [] }, lp = sigLpOpt();
+      if (!lp.ex || lp.ex.tgt !== '1R' || lp.ex.trail.on) out.bad.push('saved exits ' + JSON.stringify(lp.ex));
+      if (!/TP 1R, no trail/.test((document.getElementById('sigLpPick') || {}).innerText || '')) out.bad.push('pick line: ' + (document.getElementById('sigLpPick') || {}).innerText);
+      const full = sigLpFull('fib', sigView.lpCrypto), sim = withOutcomeCache(() => inSigScope(() => sigLpRun(sigLpItems(sigView.preLp), full)));
+      const took = sim.all.filter(it => it.lp && !it.skip), outside = sim.all.filter(it => !it.lp && it.o);
+      out.phases = sim.phases.length; out.took = took.length;
+      const eq0 = (a, b) => Math.abs(a - b) < 1e-9;
+      // by hand: each alert's result under Exit at 1R (no trail) and under the tab's 2R, the settings put on, outcome memo off
+      const snap = bsSnap(), r1 = pr => bsWith(Object.assign({}, snap, { sigTgt: '1R', sigTrail: { on: false } }), () => inSigScope(() => { const o = outcomeOf(pr); return o ? o.r : null; }));
+      const r2 = pr => bsWith(snap, () => inSigScope(() => { const o = outcomeOf(pr); return o ? o.r : null; }));
+      let diff = 0, hand = 0, n = 0;
+      const tab = withOutcomeCache(() => inSigScope(() => new Map(sigView.pairs.map(pr => [pr.signal, outcomeOf(pr)]))));
+      took.forEach(it => { const a = r1(it.pr), t = tab.get(it.pr.signal); if ((t ? t.r : null) !== a && !(t && a != null && eq0(t.r, a))) out.bad.push('in a phase ' + it.pr.signal.symbol + ' ' + (t && t.r) + ' not 1R ' + a); if (a !== r2(it.pr)) diff++; });
+      outside.slice(0, 40).forEach(it => { const b = r2(it.pr), t = tab.get(it.pr.signal); if (t && b != null && !eq0(t.r, b)) out.bad.push('outside ' + it.pr.signal.symbol + ' ' + t.r + ' not 2R ' + b); });
+      out.diff = diff;
+      sigView.pairs.forEach(pr => { const inPh = took.some(it => it.pr === pr), v = inPh ? r1(pr) : r2(pr); if (v != null) { hand += v; n++; } });
+      const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
+      out.tab = g.reduce((a, x) => a + x.o.r, 0); out.hand = hand; out.n = [g.length, n];
+      if (!(document.getElementById('sigLpRule') || {}).innerText.includes('TP 1R')) out.bad.push('card rule: ' + (document.getElementById('sigLpRule') || {}).innerText);
+      if (!document.getElementById('sigLpCmp')) out.bad.push('card compares');
+      // Best settings: same numbers fast and exact, with and without the phase's exits
+      const c = bsSnap(), cx = bsCtx(c);
+      const opts = bsOptions(BS_DIMS.find(d => d.id === 'lp'), c, cx);
+      out.exKeys = [...new Set(opts.map(o => lpExKey(bsLpOf(o.cfg, 'fib').ex)))];
+      out.exOpts = new Set(opts.map(o => lpExKey(bsLpOf(o.cfg, 'fib').ex))).size;   // the rules' own + 4 TPs x (no trail, two trails)
+      const cfgs = [c, Object.assign({}, c, { sigLp: { fib: Object.assign({}, lp, { ex: null }) } })].concat(opts.filter(o => bsLpOf(o.cfg, 'fib').ex && bsLpOf(o.cfg, 'fib').ex.tgt !== '1R').slice(0, 6).map(o => o.cfg), [Object.assign({}, c, { sigTgt: '' })]);
+      out.par = 0; const tots = [];
+      cfgs.forEach(cf => { const f = bsFast(cf, cx), e = bsEval(cf, cx); if (!f) { out.bad.push('fast could not score ' + bsLpTxt(cf, 'fib')); return; } out.par++; tots.push(e.st.tot);
+        ['n', 'tot', 'wins', 'dd', 'alerts'].forEach(k => { if (!(f.st[k] === e.st[k] || Math.abs(f.st[k] - e.st[k]) < 1e-9)) out.bad.push('fast ' + k + ' ' + f.st[k] + ' vs exact ' + e.st[k] + ' (' + bsLpTxt(cf, 'fib') + ')'); }); });
+      if (Math.abs(tots[0] - out.tab) > 1e-9) out.bad.push('Best settings ' + tots[0] + ' vs the tab ' + out.tab);
+      out.tots = tots.map(t => +t.toFixed(3));
+      return out;
+    });
+    check(!ex.bad.length, 'own exits in the phase: ' + ex.bad.slice(0, 6).join(' | '));
+    check(ex.phases > 0 && ex.took > 0, 'phases ' + ex.phases + ', trades in them ' + ex.took);
+    check(ex.diff > 0, 'TP 1R changed none of the phase trades');
+    check(Math.abs(ex.tab - ex.hand) < 1e-9 && ex.n[0] === ex.n[1], 'tab total ' + ex.tab + ' vs by hand ' + ex.hand + ' ' + JSON.stringify(ex.n));
+    check(ex.exOpts >= 12, 'Best settings exit options (the rules\' own and TP 2R come to the same here, so one) ' + ex.exOpts + ' ' + JSON.stringify(ex.exKeys));
+    check(ex.par >= 8 && ex.tots[0] !== ex.tots[1], 'Best settings parity ' + ex.par + ' / totals ' + JSON.stringify(ex.tots));
+    // 3) Trail in the phase: on, step / gap selects; Same as rules goes back.
+    const tr = await page.evaluate(() => {
+      const bad = [];
+      sigLpSet('extrail', 'on'); let x = sigLpOpt().ex; if (!x.trail.on || x.trail.step !== 0.5 || x.trail.gap !== 0.5) bad.push('trail on ' + JSON.stringify(x));
+      sigLpSet('exstep', '1'); sigLpSet('exgap', '0.25'); x = sigLpOpt().ex; if (x.trail.step !== 1 || x.trail.gap !== 0.25) bad.push('step / gap ' + JSON.stringify(x));
+      if (!document.getElementById('sigLpExStep') || !/SL 0.25R behind/.test((document.getElementById('sigLpPick') || {}).innerText)) bad.push('trail shown: ' + (document.getElementById('sigLpPick') || {}).innerText);
+      const c = bsSnap(), cx = bsCtx(c), f = bsFast(c, cx), e = bsEval(c, cx);
+      if (!f || Math.abs(f.st.tot - e.st.tot) > 1e-9 || f.st.n !== e.st.n) bad.push('trail fast ' + (f && f.st.tot) + ' vs exact ' + e.st.tot);
+      sigLpSet('ex', 'same'); if (sigLpOpt().ex !== null) bad.push('Same as rules');
+      return bad;
+    });
+    check(!tr.length, 'trail in the phase: ' + tr.join(' | '));
+    // 4) Indicator settings Off / On, and the Filters chip that adds one (phase only).
+    const ind = await page.evaluate(() => {
+      const bad = [], q = s => document.querySelector(s), row = k => q('#view-signals .sig-row[data-k="' + k + '"]');
+      Object.assign(state.ui, { sigEma: 'with|coin|50', sigVol: '', sigAdx: 'gt|30' }); delete state.ui.sigIndOn; renderSignalsTable();
+      if (!q('#sigIndBar [data-ind="on"]') || row('ema').classList.contains('hidden') || !row('ind').classList.contains('chg')) bad.push('On with EMA set');
+      if (!/EMA: with trend, coin EMA50/.test((q('#sigIndSum') || {}).innerText || '')) bad.push('summary: ' + (q('#sigIndSum') || {}).innerText);
+      if (!/Buys only while the coin's 50-day EMA/.test((q('#sigEmaWhat') || {}).innerText || '')) bad.push('EMA in words: ' + (q('#sigEmaWhat') || {}).innerText);
+      q('#sigIndBar [data-ind="off"]').click();
+      if (state.ui.sigEma || state.ui.sigAdx || sigIndShown()) bad.push('Off clears the three');
+      if (!row('ema').classList.contains('hidden') || !row('adx').classList.contains('hidden') || row('ind').classList.contains('hidden')) bad.push('Off hides the three rows, keeps its own');
+      q('#sigIndBar [data-ind="on"]').click();
+      if (state.ui.sigEma !== 'with|coin|50' || state.ui.sigAdx !== 'gt|30') bad.push('On brings them back: ' + state.ui.sigEma + ' / ' + state.ui.sigAdx);
+      Object.assign(state.ui, { sigEma: '', sigAdx: '' }); renderSignalsTable();
+      if (row('vol').classList.contains('hidden')) bad.push('On with nothing set still shows the rows');
+      // the Losing phase's Filters: "+ add" on BTC volatility
+      const add = q('#sigLpInd [data-siglpind="vol"][data-siglpadd]');
+      if (!add) bad.push('+ add chip'); else add.click();
+      if (state.ui.sigVol !== '1.2' || sigLpOpt().ind.join() !== 'vol') bad.push('+ add: ' + state.ui.sigVol + ' / ' + sigLpOpt().ind.join());
+      if (!/skip over 1\.2x/.test((q('#sigLpInd [data-siglpind="vol"]') || {}).innerText || '')) bad.push('chip says its setting: ' + (q('#sigLpInd [data-siglpind="vol"]') || {}).innerText);
+      if (!/Losing phase only/.test((q('#sigVolNote') || {}).innerText || '')) bad.push('volatility row says phase only: ' + (q('#sigVolNote') || {}).innerText);
+      if (!/losing phase only/.test((q('#sigIndSum') || {}).innerText || '')) bad.push('Indicator summary: ' + (q('#sigIndSum') || {}).innerText);
+      resetSigWhich();
+      if (sigIndShown() || state.ui.sigVol) bad.push('Reset turns them off');
+      delete state.ui.sigLp; state.ui.sigSec = 'report'; state.ui.sigTgt = ''; save(); renderSignalsTable();
+      return bad;
+    });
+    check(!ind.length, 'Indicator settings: ' + ind.join(' | '));
+    // 5) (lakky: "make sure losing phase also updated with all the new changes ... more data in detail and also accurate")
+    // Try each EMA in the phase: every Suggested EMA setup used only in the phase, numbers = the phase run by hand;
+    // tapping a row puts it on and the card's With the phase total is that row's; the new stats rows by hand.
+    const et = await page.evaluate(async () => {
+      const bad = [], out = {}, q = s => document.querySelector(s);
+      Object.assign(state.ui, { sigKind: 'fib', sigTgt: '2R', sigEma: '', sigVol: '', sigAdx: '', sigSec: 'lp' });
+      state.ui.sigLp = { fib: lpNorm({ on: true, by: 'trades', n: 2, keep: null, hold: '7d' }) }; renderSignalsTable();
+      const syms = [...new Set((sigView.preLp || sigView.pairs).map(pr => sigEmaSym(pr.signal, 'coin')).filter(Boolean).concat([MKT_SYMBOL]))];
+      const t0 = Date.UTC(2023, 0, 1) / 1000, days = Math.floor((Date.now() / 1000 - t0) / 86400);
+      syms.forEach((sy, j) => { const rows = []; for (let i = 0; i < days; i++) { const c = 100 * (1 + 0.3 * Math.sin(i / (9 + j % 13) + j)) + i * 0.02; rows.push({ time: t0 + i * 86400, close: c, high: c * 1.01, low: c * 0.99 }); } sigEmaPut(sigEmaDataKey(sy), rows, 0); });
+      lpEmaMemo.k = null; renderSignalsTable();
+      const trs = [...document.querySelectorAll('#sigLpEmaTry tr[data-siglpematry]')];
+      out.keys = trs.map(tr => tr.dataset.siglpematry);
+      const want = [''].concat(sigEmaSuggest('fib').map(x => x[0]));
+      if (out.keys.join(' ') !== want.join(' ')) bad.push('rows ' + JSON.stringify(out.keys));
+      const inTab = f => withOutcomeCache(() => inSigScope(f)), items = inTab(() => sigLpItems(sigView.preLp || sigView.pairs)), lp = sigLpOpt('fib');
+      const hand = k => { const o = k ? sigEmaParse(k) : null; return inTab(() => botLpStats(sigLpRun(items, Object.assign({}, lp, { on: true, pass: o ? g => sigEmaPass(g, o) : null })))); };
+      const v = lpEmaMemo.v; out.rows = [];
+      (v ? v.rows : []).forEach((r, i) => { if (r.wait) { bad.push('still loading ' + r.k); return; } const h = hand(r.k); out.rows.push([r.k, r.st.trades, +r.st.tot.toFixed(2), r.st.inN]);
+        if (h.trades !== r.st.trades || Math.abs(h.tot - r.st.tot) > 1e-9 || h.inN !== r.st.inN) bad.push(r.k + ': ' + r.st.trades + ' / ' + r.st.tot + ' vs by hand ' + h.trades + ' / ' + h.tot);
+        if (!trs[i] || !trs[i].innerText.includes(rfmt(r.st.tot))) bad.push('row text ' + r.k + ': ' + (trs[i] || {}).innerText); });
+      if (new Set(out.rows.map(r => r[2])).size < 3) bad.push('EMA setups change nothing in the phase: ' + JSON.stringify(out.rows));
+      // tap the 12 / 26 MACD row: EMA row set, phase only, card total = the row
+      const row = v && v.rows.find(r => r.k === 'cross|coin|12-26');
+      q('#sigLpEmaTry tr[data-siglpematry="cross|coin|12-26"]').click();
+      if (state.ui.sigEma !== 'cross|coin|12-26' || sigLpOpt('fib').ind.indexOf('ema') === -1 || !sigIndShown()) bad.push('tap: ' + state.ui.sigEma + ' / ' + sigLpOpt('fib').ind.join());
+      const cmpTot = [...document.querySelectorAll('#sigLpCmp tr')].find(tr => /^Total R/.test(tr.innerText));
+      if (!row || !cmpTot || !cmpTot.children[2].innerText.includes(rfmt(row.st.tot))) bad.push('card total ' + (cmpTot && cmpTot.innerText) + ' vs row ' + (row && row.st.tot));
+      if (!q('#sigLpEmaTry tr[data-siglpematry="cross|coin|12-26"]').className.includes('font-semibold')) bad.push('tapped row not marked');
+      // the new stats rows, by hand on the phase the card shows
+      const items2 = inTab(() => sigLpItems(sigView.preLp || sigView.pairs)), full = sigLpFull('fib', sigView.lpCrypto), sim = inTab(() => sigLpRun(items2, full)), rs = sim.taken.filter(it => it.o).map(it => it.o.r);
+      const gw = rs.filter(r => r > 0).reduce((a, r) => a + r, 0), gl = -rs.filter(r => r < 0).reduce((a, r) => a + r, 0), inN = sim.taken.filter(it => it.o && it.lp).length;
+      const cell = lab => { const tr = [...document.querySelectorAll('#sigLpCmp tr')].find(x => x.dataset.siglprow === lab); return tr ? tr.children[2].innerText : ''; };
+      if (cell('Profit factor') !== (gw / gl).toFixed(2)) bad.push('profit factor ' + cell('Profit factor') + ' vs ' + (gw / gl).toFixed(2));
+      const inW = sim.taken.filter(it => it.o && it.lp && it.o.r > 0).length;
+      if (!cell('Trades inside phases').startsWith(inN + ' closed (' + Math.round(inW / inN * 100) + '% won')) bad.push('trades inside ' + cell('Trades inside phases') + ' vs ' + inN);
+      if (!cell('Average win') || !cell('Best / worst trade')) bad.push('avg win / best rows');
+      // EMA on for every trade: the table says how to compare instead of mixing the two
+      sigLpSet('ind', 'ema'); if (!/on for every trade/.test((q('#sigLpEmaTry') || {}).innerText || '')) bad.push('every-trade note: ' + (q('#sigLpEmaTry') || {}).innerText);
+      // + add EMA on the fib tab = the tab's tested best
+      state.ui.sigEma = ''; renderSignalsTable(); sigLpSet('indset', 'ema'); if (state.ui.sigEma !== 'with|btc|34') bad.push('+ add EMA: ' + state.ui.sigEma);
+      resetSigWhich(); delete state.ui.sigLp; state.ui.sigSec = 'report'; state.ui.sigTgt = ''; save(); renderSignalsTable();
+      out.bad = bad; return out;
+    });
+    check(!et.bad.length, 'Try each EMA in the phase: ' + et.bad.slice(0, 6).join(' | ') + ' ' + JSON.stringify(et.rows));
+  } catch (e) { errs.push('threw: ' + e.message); }
+  await ctx.close();
+  if (errs.length) failures.push('Losing phase exits / Indicator settings:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Losing phase: picks lit, own TP / trail (tab = by hand = Best settings), Indicator settings Off / On, + add, each EMA in the phase by hand');
+}
 async function weekdayRun() {
   // v.275: Weekday row (only alerts on the picked days) + Backtest report Month x weekday and Type x BTC trend.
   const errs = [];
@@ -9205,6 +9393,45 @@ async function weekdayRun() {
       let e = dd.c[0]; for (let k = 1; k <= i; k++) e = dd.c[k] * 2 / 51 + e * 49 / 51;
       const hand = (dd.c[i] / e - 1) * 100 * (g.side === 'short' ? -1 : 1), got = sigEmaDist(g, sigEmaParse('ext|coin|50|10'));
       if (!(Math.abs(hand - got) < 1e-6)) bad.push('by hand ' + hand + ' vs ' + got);
+      // v.346: EMA stack (close > 9 > 21 > 50 for a long, mirrored for a short) and Not choppy (Guppy fast 3-15 vs slow
+      // 30-60 overlap = choppy), each alert worked out by hand from the same made-up candles.
+      { const emaH = (d, ms, k) => { let i = -1; for (let j = 0; j < d.t.length; j++) if (d.t[j] + 86400 <= ms / 1000) i = j; if (i < k) return null;
+          let e = d.c[0]; const a = 2 / (k + 1); for (let j = 1; j <= i; j++) e = d.c[j] * a + e * (1 - a); return { c: d.c[i], e }; };
+        const ofH = (g, src) => { const d = sigEmaData.get(sigEmaDataKey(sigEmaSym(g, src))); return k => emaH(d, tgtAlertMs(g), k); };
+        const stackH = (g, src) => { const at = ofH(g, src), x = [9, 21, 50].map(at); if (!x.every(Boolean)) return null; const c = x[0].c, e = x.map(y => y.e);
+          return (g.side === 'short' ? c < e[0] && e[0] < e[1] && e[1] < e[2] : c > e[0] && e[0] > e[1] && e[1] > e[2]) ? 1 : 0; };
+        const chopH = (g, src) => { const at = ofH(g, src), f = [3, 5, 8, 10, 12, 15].map(at), s = [30, 35, 40, 45, 50, 60].map(at); if (!f.every(Boolean) || !s.every(Boolean)) return null;
+          const fe = f.map(y => y.e), se = s.map(y => y.e); return Math.min(...fe) <= Math.max(...se) && Math.max(...fe) >= Math.min(...se) ? 1 : 0; };
+        n(''); const base = sigView.pairs.map(pr => pr.signal);
+        for (const src of ['coin', 'btc']) {
+          const st = n('stack|' + src), sw = base.filter(g => stackH(g, src) === 1).length;
+          eq(st, sw, 'EMA stack ' + src + ' = by hand'); if (!st || st >= all) bad.push('EMA stack ' + src + ' keeps ' + st + ' of ' + all);
+          const ch = n('nochop|' + src), cw = base.filter(g => chopH(g, src) !== 1).length;
+          eq(ch, cw, 'Not choppy ' + src + ' = by hand'); if (src === 'coin' && (!ch || ch >= all)) bad.push('Not choppy ' + src + ' keeps ' + ch + ' of ' + all);
+        }
+        eq(sigEmaParse('stack|coin|9|30').k, 'stack|coin', 'stack takes no length / %');
+        eq(sigEmaLabel('stack|btc'), 'BTC EMA 9/21/50 stacked with the trade', 'stack label');
+        n('');
+        document.querySelector('#sigEmaBar button[data-ema="stack"]').click(); eq(state.ui.sigEma, 'stack|coin', 'tap EMA stack');
+        if (document.querySelector('#sigEmaBar button[data-ema="n100"]')) bad.push('stack shows the length line');
+        document.querySelector('#sigEmaBar button[data-ema="nochop"]').click(); eq(state.ui.sigEma, 'nochop|coin', 'tap Not choppy');
+        document.querySelector('#sigEmaBar button[data-ema="with"]').click(); document.querySelector('#sigEmaBar button[data-ema="n9"]').click(); eq(state.ui.sigEma, 'with|coin|9', 'tap 9');
+        document.querySelector('#sigEmaBar button[data-ema="n21"]').click(); eq(state.ui.sigEma, 'with|coin|21', 'tap 21');
+        for (const k of [8, 13, 34, 55, 89, 144, 233]) { const b = document.querySelector('#sigEmaBar button[data-ema="n' + k + '"]'); if (!b) { bad.push('no Fibonacci length ' + k); continue; } b.click(); eq(state.ui.sigEma, 'with|coin|' + k, 'tap ' + k); }
+        // EMA cross (popular pairs only): longs while the fast EMA is over the slow one, by hand
+        const crossH = (g, src, f, sl) => { const at = ofH(g, src), a = at(f), b2 = at(sl); if (!a || !b2) return null; return (g.side === 'short' ? a.e < b2.e : a.e > b2.e) ? 1 : 0; };
+        for (const [f, sl] of [[9, 21], [12, 26], [50, 200]]) { const kept = n('cross|coin|' + f + '-' + sl), want = base.filter(g => crossH(g, 'coin', f, sl) === 1).length;
+          eq(kept, want, 'cross ' + f + '/' + sl + ' = by hand'); if (!kept || kept >= all) bad.push('cross ' + f + '/' + sl + ' keeps ' + kept + ' of ' + all); }
+        eq(sigEmaParse('cross|coin|7-8').k, 'cross|coin|9-21', 'an odd pair = 9/21');
+        n(''); document.querySelector('#sigEmaBar button[data-ema="cross"]').click(); eq(state.ui.sigEma, 'cross|coin|9-21', 'tap EMA cross');
+        document.querySelector('#sigEmaBar button[data-ema="x50-200"]').click(); eq(state.ui.sigEma, 'cross|coin|50-200', 'tap 50 / 200');
+        document.querySelector('#sigEmaBar button[data-ema="btc"]').click(); eq(state.ui.sigEma, 'cross|btc|50-200', 'cross keeps its pair on BTC');
+        // Suggested: the tab's tested best first (trendline: coin 21), then the popular setups, one tap each
+        const sg = [...document.querySelectorAll('#sigEmaBar button[data-ema^="sg:"]')].map(b => b.dataset.ema.slice(3));
+        eq(sg.join(' '), (sigKind() === 'fib' ? 'with|btc|34 ' : sigKind() === 'trendline' ? 'with|coin|21 ' : '') + 'cross|coin|9-21 cross|coin|12-26 cross|coin|50-200 stack|coin with|coin|200', 'suggested setups');
+        document.querySelector('#sigEmaBar button[data-ema="sg:cross|coin|12-26"]').click(); eq(state.ui.sigEma, 'cross|coin|12-26', 'tap 12 / 26 MACD');
+        if (!document.querySelector('#sigEmaBar button[data-ema="sg:cross|coin|12-26"]').className.includes('amber')) bad.push('suggestion not lit');
+        if (!/MACD pair/.test(document.getElementById('sigEmaWhat').innerText)) bad.push('cross words: ' + document.getElementById('sigEmaWhat').innerText); }
       // the rest of the tab follows it
       n('ext|coin|50|20');
       eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings sees the EMA filter');
@@ -9302,8 +9529,8 @@ async function weekdayRun() {
         // by hand: everything outside a phase stays; inside, only what passes
         const hand = sim.all.filter(it => !it.lp || sigVolPass(it.pr.signal, vo)).length;
         eq(sigView.pairs.length, hand, 'by hand');
-        if (!/only in a losing phase/.test((document.getElementById('sigVolNote') || {}).innerText || '')) bad.push('volatility note');
-        if (/only in a losing phase/.test((document.getElementById('sigAdxNote') || {}).innerText || '')) bad.push('ADX note says phase only');
+        if (!/Losing phase only/.test((document.getElementById('sigVolNote') || {}).innerText || '')) bad.push('volatility note');
+        if (/Losing phase only/.test((document.getElementById('sigAdxNote') || {}).innerText || '')) bad.push('ADX note says phase only');
         if (!/with BTC volatility/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary: ' + document.getElementById('sigWhichSum').innerText);
         eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings follows the phase-only filter');
         { const sec0 = state.ui.sigSec; state.ui.sigSec = 'lp'; renderSignalsTable();
@@ -10246,6 +10473,9 @@ async function bestSettingsRun() {
                 if (fpTab() !== v.fp) bad.push(where + ': tab shows ' + fpTab() + ', search ' + v.fp);
               }
             }
+            // A pause between views, as between taps: the page frees each redraw's old page parts only then (5,000 redraws in
+            // one go grew the test browser past 6 GB and stalled the GitHub run; with the pause it stays ~1.3 GB).
+            await new Promise(res => setTimeout(res, 0));
           }
         return { bad: bad.slice(0, 8), nBad: bad.length, n, shape };
       });
@@ -12450,6 +12680,7 @@ await nseSinceRun(data);
 await fallRun();
 await multiPickRun();
 await weekdayRun();
+await lpExitRun();
 await gradeRun();
 await bestSettingsRun();
 await autoTradeRun();
