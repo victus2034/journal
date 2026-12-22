@@ -2639,6 +2639,110 @@ async function monthRunTest(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('month runs: ' + e); });
 }
 
+// v.359 (lakky, 2026-12-22: "i don't understand these charts ... add an option like Break down by but for charts only"): the nine
+// charts of the Backtest report. 14 made-up trades, every answer, side figure, table cell and tap line worked out by hand.
+async function reportChartsRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  // date, side, R. The running total: 2 1 0 3.5 2.5 1.5 1.4 0.4 -0.6 -1.6 -0.6 4.4 4.9 6.9
+  const plan = [['2025-11-03', 'L', 2], ['2025-11-05', 'S', -1], ['2025-11-05', 'L', -1], ['2025-11-14', 'L', 3.5], ['2025-12-02', 'S', -1], ['2025-12-04', 'S', -1], ['2025-12-09', 'L', -0.1], ['2025-12-19', 'L', -1],
+    ['2025-12-26', 'S', -1], ['2026-01-08', 'S', -1], ['2026-01-20', 'L', 1], ['2026-02-12', 'S', 5], ['2026-02-14', 'L', 0.5], ['2026-02-25', 'S', 2]];
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const ready = () => page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 15000 });
+  try {
+    await page.clock.install({ time: new Date('2026-03-10T12:00:00+05:30') }); await page.clock.resume();
+    await page.goto(base, { waitUntil: 'load' }); await ready();
+    const v = await page.evaluate(plan => {
+      const sg = ([date, s, r], i) => ({ id: 'cx' + i, key: 'ck' + i, kind: 'trendline', date, time: '10:' + (10 + i), symbol: 'C' + i + 'USD', side: s === 'S' ? 'short' : 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
+        filled: true, outcome: r > 0 ? '+1R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: s === 'S' ? 101 : 99, entry: 100 });
+      state.signals = plan.map(sg);
+      delete state.ui.plCx; delete state.ui.plCxT;
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'overview', mktFilter: '', sigBtDim: 'channel', sigBtSort: null, sigBig: 0 });
+      switchTab('signals'); renderAll(); setSigSec('report');
+      const one = s => String(s).replace(/\s+/g, ' ').trim(), out = {};
+      out.first = document.querySelector('#plCx .cx-sec').dataset.cxon;
+      out.chips = [...document.querySelectorAll('#plCx [data-cx]')].map(b => b.innerText).join(', ');
+      out.head = one(document.getElementById('rpgCharts').innerText);
+      out.gone = !document.querySelector('#pl_report .pl-bars, #pl_report .pl-chart, #plBigWins') && !['Equity curve', 'Spread of results'].some(t => [...document.querySelectorAll('#pl_report h3')].some(h => h.innerText.trim() === t));
+      [...document.querySelectorAll('#plCx [data-cx]')].map(b => b.dataset.cx).forEach(k => {
+        document.querySelector('#plCx [data-cx="' + k + '"]').click();
+        const c = document.getElementById('plCx'), on = [...c.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.cx).join();
+        const tap = [plCx.g.at ? 1 : 0, plCx.g.count - 1].map(i => { plCxShow(i); return one(document.getElementById('plCxRead').innerText); });
+        const facts = {}; c.querySelectorAll('.cx-facts > div').forEach(d => { const t = [...d.children].map(x => one(x.innerText)); facts[t[0]] = t.slice(1).join(' | '); });
+        out[k] = { on, q: one(c.querySelector('.cx-q').innerText), a: one(c.querySelector('.cx-a').innerText), facts, tap, rows: [...c.querySelectorAll('#plCxNums tbody tr')].map(tr => [...tr.children].map(x => one(x.textContent)).join(' ')), bars: [...c.querySelectorAll('#plCxPlot .cx-b')].map(b => /neg/.test(b.getAttribute('fill')) ? '-' : /pos/.test(b.getAttribute('fill')) ? '+' : '.').join(''), svg: [...c.querySelectorAll('#plCxPlot text')].map(t => t.textContent) };
+      });
+      return out;
+    }, plan);
+    const is = (got, want, m) => check(got === want, m + ': ' + JSON.stringify(got) + ' not ' + JSON.stringify(want));
+    is(v.first, 'growth', 'opens on Growth'); check(v.gone, 'the old equity, spread and big wins blocks are gone');
+    is(v.chips, 'Growth, Falls, Win / loss sizes, Big wins, Losing runs, Year, Month, Weekday, Long / short', 'the nine buttons');
+    check(/14 trades · 3 Nov 2025 – 10 Mar 2026/.test(v.head), 'the days it covers run to today: ' + v.head);
+    const want = {
+      growth: ['Yes. +6.9R in 4 months, and 1 of 2 years made money.', { Total: '+6.9R | 14 trades', 'Average trade': '+0.49R | after fees', 'Average month': '+1.7R | 4 months', 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', Now: 'At its high | last new high 25 Feb 2026' },
+        ['3 Nov 2025 total +2.0R · 1 trade that day, +2.0R (C0) · at its high', '10 Mar 2026 total +6.9R · no trade since 25 Feb 2026'], ['2025 9 22% −0.07 −0.60 −0.60', '2026 5 80% +1.50 +7.50 +6.90'], ''],
+      falls: ['The worst one lost 5.1R from the high. A new high came 90 days later.', { 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', 'Falls deeper than 5R': '1 | in 4 months', 'Longest wait for a new high': '90 days | 14 Nov 2025 – 12 Feb 2026', Now: 'At its high | last new high 25 Feb 2026' },
+        ['−5.1R high on 14 Nov 2025 · lowest on 8 Jan 2026 · new high on 12 Feb 2026 · 7 trades under the high', '−2.0R high on 3 Nov 2025 · lowest on 5 Nov 2025 · new high on 14 Nov 2025 · 2 trades under the high'], ['14 Nov 2025 8 Jan 2026 12 Feb 2026 90 7 −5.10', '3 Nov 2025 5 Nov 2025 14 Nov 2025 11 2 −2.00'], '--'],
+      sizes: ['Only 43 of 100 trades win, but an average win is 2.6 times an average loss, so it still makes money.', { Won: '43% | 6 of 14 trades', 'Average win': '+2.33R | 6 trades', 'Average loss': '−0.89R | 8 trades, break-evens too', 'Wins needed to break even': '28% | you win 43%', 'For every 1R lost': '1.97R won | profit factor' },
+        ['Full stop 7 trades, 50% of all · −1.00R each · −7.0R together · from −1.00R to −1.00R', 'Win over 3R 2 trades, 14% of all · +4.25R each · +8.5R together · from +3.50R to +5.00R'],
+        ['Full stop 7 50% −1.00 −1.00 −1.00 −7.00', 'Break-even 1 7% −0.10 −0.10 −0.10 −0.10', 'Small win 1 7% +0.50 +0.50 +0.50 +0.50', 'Win of 1R to 2R 1 7% +1.00 +1.00 +1.00 +1.00', 'Win of 2R to 3R 2 14% +2.00 +2.00 +2.00 +4.00', 'Win over 3R 2 14% +4.25 +3.50 +5.00 +8.50', 'All trades 14 100% +0.49 −1.00 +5.00 +6.90'], '.-.-.+.+.+.+'],
+      big: ['No. Take out the best trade and it still makes +1.9R, +0.15R a trade.', { 'Trades that make all the profit': '2 of 14 | the best 14.3% add up to +6.9R', 'Best 5% made': '72% | 1 trade, +5.0R', 'Average without them': '+0.15R | now +0.49R a trade', 'Best trade': '+5.00R | C11, 12 Feb 2026' },
+        ['All trades 14 trades · 43% won · +0.49R each · worst fall −5.1R', 'Without the best 3 trades they made +10.5R · the rest: 11 trades · 27% won · −0.33R each · worst fall −7.1R'],
+        ['Nothing (all trades) — — — +6.90 +0.49 43% −5.10', 'The best trade 1 +5.00 72% +1.90 +0.15 38% −5.10', 'Top 20% of trades (3) 3 +10.50 152% −3.60 −0.33 27% −7.10', 'Wins over 2R 2 +8.50 123% −1.60 −0.13 33% −7.10', 'Wins over 3.5R 1 +5.00 72% +1.90 +0.15 38% −5.10'], '.+-'],
+      runs: ['Expect long runs. 5 or more losses in a row came once, and the longest was 6.', { 'Longest losing run': '6 trades | 2 Dec 2025 – 8 Jan 2026, −5.1R', '5 or more in a row': '1 time | in 4 months', 'A usual losing run': '4.0 trades | the average of 2 runs', 'Longest winning run': '4 trades | 20 Jan – 25 Feb 2026, +8.5R' },
+        ['1 loss 0 times · 0 trades in them · 0R together', '6 to 9 losses in a row 1 time · 6 trades in them · −5.1R together'], ['1 0 0% 0 0.00', '2 1 50% 2 −2.00', '3 0 0% 0 0.00', '4 0 0% 0 0.00', '5 0 0% 0 0.00', '6 to 9 1 50% 6 −5.10'], '--'],
+      years: ['1 of 2 did. 2026 is the best so far with +7.5R. 2025 is the worst with −0.6R.', { '2025, a month': '−0.3R | −0.07R a trade · worst fall −4.1R', '2026, a month': '+3.3R | +1.50R a trade · worst fall −1.0R' },
+        ['2025 −0.6R · 9 trades · 2 won (22%) · −0.07R each · best +3.5R C3, 14 Nov 2025 · worst −1.0R C1, 5 Nov 2025', '2026 +7.5R · 5 trades · 4 won (80%) · +1.50R each · best +5.0R C11, 12 Feb 2026 · worst −1.0R C9, 8 Jan 2026'], ['2025 9 22% −0.07 −4.10 −0.60', '2026 5 80% +1.50 −1.00 +7.50'], '-+'],
+      months: ['2 of 4 months made money. Best: Feb 2026 (+7.5R). Worst: Dec 2025 (−4.1R).', { 'Up months': '2 of 4 | 50% made money', 'Down months': '1 of 4 | 25% lost · 1 at 0R', 'Longest up run': "1 month | Nov '25", 'Longest down run': "1 month | Dec '25", 'Run now': "1 month up | to Feb '26" },
+        ['Nov 2025 +3.5R · 4 trades · 2 won (50%) · +0.88R each · best +3.5R C3, 14 Nov 2025 · worst −1.0R C1, 5 Nov 2025', 'Feb 2026 +7.5R · 3 trades · 3 won (100%) · +2.50R each · best +5.0R C11, 12 Feb 2026 · worst +0.5R C12, 14 Feb 2026'],
+        ['2025 – – – – – – – – – – +3.5 −4.1 −0.6', '2026 0.0 +7.5 – – – – – – – – – – +7.5'], '+-++'],
+      days: ['Thursday and Monday made 72% of the total. Tuesday is the worst day (−0.1R).', { 'Best day': 'Thursday | +3.0R, +1.00R each', 'Worst day': 'Tuesday | −0.1R, −0.03R each', 'Monday to Friday': '+6.4R | 13 trades', Weekend: '+0.5R | 1 trade' },
+        ['Monday +2.0R · 1 trade · C0, 3 Nov 2025', 'Sunday no trades'], ['Monday 1 100% +2.00 0.00 +2.00', 'Tuesday 3 33% −0.03 −1.10 −0.10', 'Wednesday 3 33% 0.00 −2.00 0.00', 'Thursday 3 33% +1.00 −2.00 +3.00', 'Friday 3 33% +0.50 −2.00 +1.50', 'Saturday 1 100% +0.50 0.00 +0.50', 'Sunday 0 — — 0.00 0.00'], '+-+++'],
+      side: ['Both work. Longs made +4.9R, shorts +2.0R.', { Longs: '+4.9R | 7 trades, 57% won', Shorts: '+2.0R | 7 trades, 29% won', 'Average long': '+0.70R | worst fall −1.1R', 'Average short': '+0.29R | worst fall −5.0R' },
+        ['3 Nov 2025 longs +2.0R · shorts 0R so far', '10 Mar 2026 longs +4.9R · shorts +2.0R so far'], ['Longs 7 57% +0.70 −1.10 +4.90', 'Shorts 7 29% +0.29 −5.00 +2.00'], '']
+    };
+    for (const k of Object.keys(want)) {
+      const [a, facts, tap, rows, bars] = want[k], c = v[k] || {};
+      is(c.on, k, k + ' is the only pressed button'); is(c.a, a, k + ' answer'); check(/\?$/.test(c.q || ''), k + ' asks a question: ' + c.q);
+      is(JSON.stringify(c.facts), JSON.stringify(facts), k + ' side figures'); is(JSON.stringify(c.tap), JSON.stringify(tap), k + ' tap lines'); is(JSON.stringify(c.rows), JSON.stringify(rows), k + ' table'); is(c.bars, bars, k + ' bar colours');
+    }
+    check(['Worst fall −5.1R', 'new high after 90 days', '+6.9R'].every(t => v.growth.svg.includes(t)), 'words on the growth chart: ' + v.growth.svg.join(' | '));
+    // A real pointer and the arrow keys; the fold and the chart are kept through a redraw and a reload.
+    await page.click('#plCx [data-cx="days"]');
+    await page.click('#plCx .cx-more > summary');
+    await page.evaluate(() => document.getElementById('plCxPlot').scrollIntoView({ block: 'center' }));
+    const b = await (await page.$('#plCxPlot .cx-b[data-i="3"]')).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    const st = () => page.evaluate(() => ({ on: document.querySelector('#plCx .cx-sec').dataset.cxon, open: document.querySelector('#plCx .cx-more').open, read: document.getElementById('plCxRead').innerText.replace(/\s+/g, ' ').trim(), row: ((document.querySelector('#plCxNums tr.on td') || {}).textContent) || '', faded: [...document.querySelectorAll('#plCxPlot .cx-b')].filter(x => x.style.opacity === '0.3').length }));
+    let s = await st(); check(/^Thursday \+3\.0R/.test(s.read) && s.row === 'Thursday' && s.faded === 4, 'pointing at the Thursday bar: ' + JSON.stringify(s));
+    await page.focus('#plCxPlot'); await page.keyboard.press('ArrowRight'); s = await st(); check(/^Friday \+1\.5R/.test(s.read) && s.row === 'Friday', 'arrow key goes to Friday: ' + JSON.stringify(s));
+    await page.evaluate(() => renderSignalsTable()); s = await st(); check(s.on === 'days' && s.open && /^Friday \+1\.5R/.test(s.read) && s.row === 'Friday', 'chart, fold and tapped bar kept through a redraw: ' + JSON.stringify(s));
+    await page.evaluate(() => { window.__all = state.signals; state.signals = state.signals.filter(x => x.id !== 'cx13'); renderSignalsTable(); }); s = await st(); check(s.on === 'days' && /^Tap a day/.test(s.read) && !s.row, 'other trades: nothing tapped any more: ' + JSON.stringify(s));
+    await page.evaluate(() => { state.signals = window.__all; save(); }); await page.waitForTimeout(150);
+    await page.reload({ waitUntil: 'load' }); await ready(); await page.evaluate(() => { switchTab('signals'); setSigSec('report'); }); s = await st(); check(s.on === 'days' && s.open, 'chart and fold kept through a reload: ' + JSON.stringify(s));
+    // Overview → Big wins → Full table; the Big wins filter leaves this one chart alone and it says so.
+    const big = await page.evaluate(() => {
+      const out = {}; state.ui.plCxT = false; setSigSec('overview'); document.querySelector('#plOvBig .pl-a').click();
+      const c = () => document.getElementById('plCx'); out.sec = sigCurSec(); out.on = c().querySelector('.cx-sec').dataset.cxon; out.open = c().querySelector('.cx-more').open; out.table = !!document.getElementById('plBigT'); out.note0 = !!c().querySelector('.cx-note');
+      setSigBig(2); out.note = (c().querySelector('.cx-note') || {}).innerText || ''; out.a = c().querySelector('.cx-a').innerText; plCxSet('growth'); out.rest = c().querySelector('.cx-a').innerText; out.noteG = !!c().querySelector('.cx-note'); setSigBig(0); plCxSet('side'); return out;
+    });
+    check(big.sec === 'report' && big.on === 'big' && big.open && big.table && !big.note0, 'Overview link opens Big wins with its table: ' + JSON.stringify(big));
+    check(/leaves out wins over 2R\. This chart counts all 14 trades/.test(big.note) && /\+1\.9R/.test(big.a) && /^No\. −1\.6R/.test(big.rest) && !big.noteG, 'Big wins filter on: ' + JSON.stringify(big));
+    // One side, one trade, no loss, nothing: every chart still says something and never NaN.
+    const odd = await page.evaluate(() => {
+      const G = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), out = [], sets = { one: G.slice(0, 1), wins: G.filter(x => x.o.r > 0), losses: G.filter(x => x.o.r < 0), longs: G.filter(x => x.pr.signal.side === 'long') };
+      for (const n of Object.keys(sets)) { withOutcomeCache(() => inSigScope(() => { plCharts(sets[n], sets[n]); })); for (const [k] of PL_CX) { plCxSet(k); const t = document.getElementById('plCx').innerText + [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).join(' '); if (/NaN|undefined|Infinity|null/.test(t) || !document.querySelector('#plCx .cx-a').innerText.trim()) out.push(n + ' ' + k + ': ' + t.slice(0, 120)); } }
+      return out;
+    });
+    check(!odd.length, 'odd views: ' + odd.join(' | '));
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Backtest report: the nine charts, by hand');
+  errs.forEach(e => { console.log('     ' + e); failures.push('report charts: ' + e); });
+}
+
 // The Signals backtest report: drawn only once its section is open, and its
 // numbers checked against a hand-worked run of seven results.
 async function sigBacktestRun(seed) {
@@ -7943,6 +8047,18 @@ async function phoneFitRun() {
       // These fit with no scrolling at all.
       const wide = await page.evaluate(() => ['plBestNums', 'plBestFair', 'plBestCh', 'plBestTop', 'plLogT', 'plOvPeriod', 'plBigT'].map(id => document.getElementById(id)).filter(t => t && t.offsetParent && t.scrollWidth > t.parentElement.clientWidth + 1).map(t => t.id + ' ' + t.scrollWidth + '/' + t.parentElement.clientWidth));
       check(!wide.length, k + ' tables wider than the phone: ' + wide.join(', '));
+      // Each of the nine charts, its numbers open: nothing off the screen, no word cut off or run over another.
+      if (k === 'report') for (const c of ['growth', 'falls', 'sizes', 'big', 'runs', 'years', 'months', 'days', 'side']) {
+        await page.evaluate(c => { plCxSet(c); const d = document.querySelector('#plCx .cx-more'); if (d) d.open = true; }, c); await page.waitForTimeout(60);
+        const q = await page.evaluate(() => {
+          const s = document.querySelector('#plCxPlot svg'), out = []; if (!s) return ['not drawn'];
+          const b = s.getBoundingClientRect(), t = [...s.querySelectorAll('text')].map(e => ({ t: e.textContent, r: e.getBoundingClientRect() })), n = document.querySelector('#plCxNums .pl-box');
+          t.forEach((x, i) => { if (x.r.left < b.left - 3 || x.r.right > b.right + 3) out.push(x.t + ' cut off'); t.slice(i + 1).forEach(y => { if (x.r.left < y.r.right - 1 && y.r.left < x.r.right - 1 && x.r.top < y.r.bottom - 3 && y.r.top < x.r.bottom - 3) out.push(x.t + ' over ' + y.t); }); });
+          if (n && n.scrollWidth > n.clientWidth + 1) out.push('table ' + n.scrollWidth + '/' + n.clientWidth);
+          return out;
+        });
+        const o2 = await over(); check(!q.length && !o2.length, 'chart ' + c + ' on the phone: ' + q.concat(o2).slice(0, 4).join('; '));
+      }
       if (k === 'alerts') {
         const c = await page.evaluate(() => { const r = document.querySelector('#plLogT tbody tr'), td = l => r.querySelector('td[data-l="' + l + '"]').getBoundingClientRect(); return { grid: getComputedStyle(r).display, first: td('Symbol').top < td('Entry').top, label: getComputedStyle(r.querySelector('td[data-l="Entry"]'), '::before').content }; });
         check(c.grid === 'grid' && c.first && c.label === '"Entry"', 'alert log card: ' + JSON.stringify(c));
@@ -8301,8 +8417,9 @@ async function proLapRun() {
       document.querySelectorAll('#sigKindBar button').forEach(b => { b.innerHTML = b.innerHTML.replace(/\d+(?=\s*<\/span>|$)/, '99999'); });
       out.hscroll = document.documentElement.scrollWidth > innerWidth + 1;
       out.avg = (document.getElementById('plAvg') || {}).innerText || '';
-      out.posBars = document.querySelectorAll('#pl_report .pl-bar i.pos').length;
-      out.firstBar = (document.querySelector('#pl_report .pl-bars-x span') || {}).innerText || '';
+      // Win / loss sizes: a row's right bar is green where its trades add up to a gain, red where they lose.
+      plCxSet('sizes'); const fills = [...document.querySelectorAll('#plCxPlot .cx-b')].filter((b, i) => i % 2).map(b => /pos/.test(b.getAttribute('fill'))), sums = [...document.querySelectorAll('#plCxNums tbody tr')].slice(0, -1).map(r => r.lastElementChild.textContent.trim());
+      out.sizes = sums.length > 1 && sums.length === fills.length && sums.every((t, i) => (t[0] === '+') === fills[i]); out.sums = sums.join(); plCxSet('growth');
       // istParts by arithmetic = Intl's IST parts
       let bad = 0; for (let i = 0; i < 3000; i++) { const d = new Date(1.6e12 + i * 7919e3 + i * 13); const p = {}; IST_FMT.formatToParts(d).forEach(x => { p[x.type] = x.value; }); const q = istParts(d); if (['year', 'month', 'day', 'hour', 'minute'].some(k => p[k] !== q[k])) bad++; }
       out.istBad = bad;
@@ -8319,7 +8436,7 @@ async function proLapRun() {
     });
     check(!v271.hscroll, 'header with 5-digit counts does not scroll the page sideways');
     check(!/\b(\w+)\s*·\s*\1\b/i.test(v271.avg), 'Avg trade sub has no doubled word: ' + JSON.stringify(v271.avg));
-    check(v271.posBars > 0 && /^</.test(v271.firstBar), 'spread: win bars green, first bar "<-1R": ' + v271.posBars + ' ' + v271.firstBar);
+    check(v271.sizes, 'win / loss sizes: gains green, losses red: ' + v271.sums);
     check(v271.istBad === 0, 'istParts = Intl IST parts (' + v271.istBad + ' differ)');
     check(v271.biasSame && v271.tfReset, 'mktBiasOn memo = fresh read, resets on Day/4h: ' + JSON.stringify(v271));
     check(v271.idxKept, 'setupAlertIndex kept between redraws, rebuilt for new alerts');
@@ -8364,8 +8481,7 @@ async function proLapRun() {
       // Report: charts sit under Charts and graphs, Break down by under Where it wins and loses.
       setSigSec('report'); await new Promise(r => setTimeout(r, 250));
       const after = (a, b) => !!(document.getElementById(a).compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      const sec = t => [...document.querySelectorAll('#pl_report .pl-sec h3')].find(h => h.textContent.trim() === t);
-      out.order = after('rpgCharts', sec('Equity curve')) && after('rpgWhere', document.getElementById('plBdT')) && after('rpgCharts', document.getElementById('rpgWhere'));
+      out.order = after('rpgCharts', document.getElementById('plCx')) && after('rpgWhere', document.getElementById('plBdT')) && after('rpgCharts', document.getElementById('rpgWhere'));
       return out;
     });
     check(grp.overview.jump.join() === 'ovgNow,ovgRes,ovgMoney,ovgBig,ovgLatest' || grp.overview.jump.join() === 'ovgNow,ovgRes,ovgMoney,ovgLatest', 'Overview groups ' + JSON.stringify(grp.overview));
@@ -9750,7 +9866,7 @@ async function weekdayRun() {
       const b = bigWinsOf(G([5, 3, 1, 1, -1, -1, -1, -1, -1, -1]));
       eq(b.carry, 1, 'one trade makes all 4R'); eq(Math.round(b.t5.share), 125, 'top 5% (1 trade) = 125% of net'); eq(b.t5.left.tot, -1, 'rest loses 1R');
       eq(b.rows.map(r => r.l).join(','), 'Nothing (all trades),The best trade,Wins over 2R,Wins over 3R', 'rows: repeats left out');
-      eq(b.rows[2].left.tot, -4, 'without wins over 2R'); eq(b.v.c, 'bad', 'verdict: rests on a few'); eq(b.curve.map(c => c.v).join(','), '4,-1', 'net left curve');
+      eq(b.rows[2].left.tot, -4, 'without wins over 2R'); eq(b.v.c, 'bad', 'verdict: rests on a few'); eq(b.top(0).left.tot + ',' + b.top(1).left.tot, '4,-1', 'net left without the best 0 and 1');
       const b2 = bigWinsOf(G([2, 1, 1, 1, 1, -1, -1, -1, 1, 1]));
       eq(b2.carry, 4, 'four best make all 5R'); eq(b2.v.c, '', 'verdict: spread out'); eq(b2.t5.left.avg, 3 / 9, 'avg without top');
       eq(bigWinsOf(G([1, 2, 3])), null, 'under 5 trades: none');
@@ -9770,7 +9886,7 @@ async function weekdayRun() {
       if (!/amber/.test(document.querySelector('#sigBigBar button[data-big="2"]').className)) bad.push('bar shows the pick');
       if (!document.getElementById('sigBigNote')) bad.push('no note');
       eq(inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length), all, 'Best settings ignores Big wins');
-      if (!document.getElementById('plBigWins') || !document.getElementById('plBigT')) bad.push('report block missing');
+      plCxSet('big'); if (!document.querySelector('#plCx [data-cxon="big"]') || !document.getElementById('plBigT')) bad.push('report chart missing');
       eq(sigBigG(sigView.pairs).length, g.length, 'report block reads the alerts before the filter');
       setSigBig(7); eq(sigBigR(), 0, 'odd value = off'); window.outcomeOf = was;
       setSigBig(3); resetSigRules(); eq(sigBigR(), 0, 'Reset clears it');
@@ -13194,6 +13310,7 @@ await deltaImportRun(data);
 await fibTlRun(data);
 await sigBacktestRun(data);
 await monthRunTest(data);
+await reportChartsRun(data);
 await worstSpanRun(data);
 await allDatesRun(data);
 await sigRedesignRun(data);
