@@ -9402,6 +9402,19 @@ async function alertLoadRun(seed) {
       return [go(100, open), go(100, open), go(99, open), go(99, res), go(99.5, open)].join(' | ');
     }, files);
     check(moved === '2,0,100/open//2/no end | 0,0,100/open//2/no end | 0,2,99/open//2/no end | 0,2,99/+1R/0.9182/3/end | 0,2,99.5/open//2/no end', 'a re-priced alert takes its new entry: ' + moved);
+    // Read whole, the rebuilt history is the list (v.361): an alert of its own it no longer has goes. The scanner's own alerts, the
+    // older history and a market the file has nothing of stay, and a read that is not whole takes nothing away.
+    const gone = await page.evaluate(([files, today]) => {
+      const take = whole => {
+        applyScannerPlan(buildScannerPlan({ ftrMeta: files['fibtl_rebuild_meta.json'], ftrRec: files['fibtl_rebuild_records.jsonl'], ftrRes: files['fibtl_rebuild_results.json'] }, null, () => true, whole));
+        return state.signals.map(g => g.id.length > 4 ? 'file' : g.id).sort().join(' ');
+      };
+      state.signals = []; take(true);
+      const like = (id, o) => state.signals.push(Object.assign({}, state.signals[0], { id, key: 'tl|' + id + '|1d|0|1@5|rb' }, o));
+      like('past'); like('nse', { market: 'NSE' }); like('may', { date: '2026-05-20' }); like('live', { rb: undefined, date: today });
+      return take(false) + ' | ' + take(true);
+    }, [files, at(t0).slice(0, 10)]);
+    check(gone === 'file file live may nse past | file file live may nse', 'a rebuilt alert the new history no longer has goes: ' + gone);
     // The history rebuilt on Tue 22 Dec 10:56 IST has no alert of a candle still open then (v.361): the scanner's own 1M ones since
     // the 1st, 1W since Monday and that morning's 1D ones stay, the older ones and the breaks are swapped. A rebuild that does
     // not say so swaps up to its cutoff.

@@ -23201,7 +23201,15 @@
         add(parseFibTl(got.zrHtf || "", got.zrHtfRes || "{}", "{}"));
       }
       const fr = rebuildInfo(got.ftrMeta);
-      if (fr) add(parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}"));
+      // Read whole, it is the list, as the older files are (oldStale): the rebuilt alerts it no longer has go. A break it now
+      // enters on another day (November's: 1 Dec, not 2 Dec) would stand there twice (v.361). hist: its alerts and markets.
+      const hist = new Set();
+      if (fr) {
+        const x = parseFibTl(got.ftrRec || "", got.ftrRes || "{}", "{}");
+        add(x);
+        if (rebuildAll) x.records.forEach(r => hist.add(r.key).add(rbMkt(r)));
+      }
+      const notInHist = g => g.rb && g.kind && g.date >= RB25_BEFORE && hist.has(rbMkt(g)) && !hist.has(g.key) && marketOk(g) && tfOk(g) && typeOk(g);
       // The older alerts, when the read brought them (oldRead): of each history only its own dates, the base rebuild above
       // and the 2025 history hold the rest.
       OLD_SETS.forEach(set => { if (got[set.k + "Rec"]) parseFibTl(got[set.k + "Rec"], got[set.k + "Res"] || {}, "{}").records.forEach(r => { if (r.date >= set.from && r.date < set.to) all.push(r); }); });
@@ -23263,7 +23271,7 @@
       const incomingOld = {}; incoming.forEach(r => { if (!held.has(r.key)) incomingOld[oldKey(r)] = 1; });
       const staleIds = new Set((state.signals || []).filter(g => (g.key && g.key.split("|").length < 4 && incomingOld[g.key])
         // 30m zone alerts, and zone alerts graded under old rules that the rebuild replaces
-        || (g.key && oldZone(g))).map(g => g.id));
+        || (g.key && (oldZone(g) || notInHist(g)))).map(g => g.id));
       const have = {};
       (state.signals || []).forEach(g => { if (g.key && !staleIds.has(g.id)) have[g.key] = g; });
       const fresh = [], upgrades = [];
