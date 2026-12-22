@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.362">
+  <meta name="app-version" content="2026-12-22.363">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1052,7 +1052,8 @@
     body.pro-lap #view-dashboard>#dashDesk{order:1}
     body.pro-lap #dashDesk{display:flex;flex-direction:column;gap:1.5rem}
     body.pro-lap #dashDesk>.pro-g2{order:2;display:block}
-    body.pro-lap #dashDesk #dashDaily{display:none}
+    /* v.363 duplicate audit: Month P&L, its trade count, the start (always 0) and the balance are in the 4 numbers on top */
+    body.pro-lap :is(#activeTradesCountBadge,.mo-net),body.pro-lap span:has(>#chartStartLabel),body.pro-lap span:has(>#chartBalLabel){display:none}
     body.pro-lap #dashDesk>#dashBotOpen{order:1}
     .pl-daily>div{display:grid;grid-template-columns:96px 1fr 90px;align-items:center;gap:.8rem;padding:.6rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
     .pl-daily>div:first-child{border-top:0}
@@ -1619,7 +1620,7 @@
             <button type="button" id="dupWarn" onclick="removeDuplicateTrades()" class="hidden text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25"></button>
           </div>
           <div class="text-xs text-slate-500 mt-0.5">
-            Net P&amp;L <span id="activePnlDeltaText" class="font-semibold text-slate-200">—</span> · <span id="monthDaysRemainingText"></span>
+            <span class="mo-net">Net P&amp;L <span id="activePnlDeltaText" class="font-semibold text-slate-200">—</span> · </span><span id="monthDaysRemainingText"></span>
           </div>
         </div>
         <select id="fMonth" onchange="onMonthFilterChange()" class="border text-xs px-2.5 py-1.5 rounded-lg focus:outline-none">
@@ -1696,7 +1697,6 @@
                 <span class="w-2.5 h-2.5 border border-dashed border-rose-500 inline-block rounded-xs"></span>
                 Dashed border = Kept trading past daily loss limit
               </span>
-              <span id="calTotalSessionsText" class="text-slate-300">7 sessions logged</span>
             </div>
           </div>
       </section>
@@ -2396,12 +2396,7 @@
           <div id="anBreakdown" class="card p-4 lg:col-span-3"></div>
         </div>
         <div id="anRules" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
-          <div class="bg-terminal-card border border-terminal-border rounded-xl p-4">
-            <h3 class="font-bold text-white uppercase tracking-wider mb-1">Position size vs balance</h3>
-            <p class="text-slate-500 text-[11px] mb-3">Position value divided by your balance when you entered. Does bigger size cost you?</p>
-            <div id="anBuckets" class="space-y-2"></div>
-          </div>
+        <div class="font-mono text-xs">
           <div class="bg-terminal-card border border-terminal-border rounded-xl p-4">
             <h3 class="font-bold text-white uppercase tracking-wider mb-1">Mistakes found</h3>
             <p class="text-slate-500 text-[11px] mb-3">Click one to list just those trades.</p>
@@ -2424,6 +2419,14 @@
             <span class="text-slate-500 text-[11px]">Each dot is a trade: position value &divide; your balance then. Red dots were oversized; the dashed line is your limit.</span>
           </div>
           <div class="relative" style="height:280px"><canvas id="anSizeChart"></canvas></div>
+        </div>
+        <!-- v.363 (duplicate audit): size vs balance moved here from Overview, next to the size chart -->
+        <div class="font-mono text-xs">
+          <div class="bg-terminal-card border border-terminal-border rounded-xl p-4">
+            <h3 class="font-bold text-white uppercase tracking-wider mb-1">Position size vs balance</h3>
+            <p class="text-slate-500 text-[11px] mb-3">Position value divided by your balance when you entered. Does bigger size cost you?</p>
+            <div id="anBuckets" class="space-y-2"></div>
+          </div>
         </div>
       </section>
 
@@ -4001,6 +4004,8 @@
       const ribbon = document.getElementById('kpiRibbon');
       if (!ribbon) return;
       ribbon.innerHTML = '';
+      // v.363: on the new look Net P&L, Win rate and Expectancy are the 4 numbers on top (plDash), so the row skips them.
+      const skip = plOn() ? /^(Net P&L|Win rate|Expectancy)$/ : null;
 
       const greenDays = days.filter(d => d.net > 0).length;
       const breaches = days.filter(d => d.breached).length;
@@ -4025,7 +4030,7 @@
         { label: "Limit breaches", val: String(breaches), sub: breaches === 0 ? "rule intact" : "plan violations", color: breaches === 0 ? "text-emerald-400" : "text-rose-400" }
       ];
 
-      items.forEach(it => {
+      items.filter(it => !skip || !skip.test(it.label)).forEach(it => {
         const card = document.createElement('div');
         card.className = 'bg-terminal-card border border-terminal-border hover:border-terminal-borderLight p-2.5 rounded-lg flex flex-col justify-between transition-colors';
         if (it.onclick) { card.classList.add('cursor-pointer'); card.onclick = it.onclick; card.title = it.foot; }
@@ -4954,7 +4959,6 @@
       const setTxt = (id, t) => { const e = document.getElementById(id); if (e) e.innerText = t; };
       setTxt('calMatrixTitle', new Date(Y, M - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
       setTxt('calSessionCount', `${green + red} active session${green + red === 1 ? '' : 's'}`);
-      setTxt('calTotalSessionsText', `${green + red} session${green + red === 1 ? '' : 's'} logged`);
       const wl = document.getElementById('calWinsLosses');
       if (wl) wl.innerHTML = `<span class="text-emerald-400 font-bold">${green}W</span><span class="text-slate-600">/</span><span class="text-rose-400 font-bold">${red}L</span>`;
     }
@@ -5610,7 +5614,7 @@
       // The first bit becomes the view's days once it is known (filters appended after it stay).
       if (hint && !state.ui.sigDay && hint.innerText.indexOf(hintHead) === 0) hint.innerText = (sigPeriod().mode === "all" ? "All · " : "") + (sigSpanText(range, sigView.span) || "no alerts") + hint.innerText.slice(hintHead.length);
       renderSignalEdgeAnalysis(sigView.pairs);
-      if (plOn()) { plSigHead(sigView.pairs); plAlerts(sigView.pairs); plVsMe(sigView.pairs); }
+      if (plOn()) { plSigHead(sigView.pairs); plAlerts(sigView.pairs); } // Alert vs my trade is drawn when opened (SIG_LAZY.vsme, v.363)
       drawSigSec(sigCurSec());
 
       // --- filled/taken/never-filled/everything filter ---
@@ -6332,7 +6336,10 @@
       const list = [{ k: "all", label: "All books", tip: "Your books together, each converted into the currency picked at the top" }]
         .concat(books.map(a => ({ k: "acct:" + a.id, label: a.name, tip: a.reportBroker ? "Trades from " + a.reportBroker + ", from an uploaded report or its API (" + a.currency + ")" : "Journal book (" + a.currency + ")" })));
       const bar = document.getElementById("anBrokerBar");
-      bar.innerHTML = list.map(x => `<button type="button" data-anbroker="${esc(x.k)}" title="${esc(x.tip)}" class="px-2.5 py-1 rounded-md font-semibold transition-all ${x.k === current ? "bg-terminal-card border border-terminal-borderLight text-amber-400" : "text-slate-400 hover:text-white"}">${esc(x.label)}</button>`).join("");
+      // v.363 (duplicate audit): on the new look the header's book switcher and Results by broker below pick the book,
+      // so this third picker is not drawn.
+      bar.classList.toggle('hidden', plOn());
+      if (plOn()) bar.innerHTML = ''; else bar.innerHTML = list.map(x => `<button type="button" data-anbroker="${esc(x.k)}" title="${esc(x.tip)}" class="px-2.5 py-1 rounded-md font-semibold transition-all ${x.k === current ? "bg-terminal-card border border-terminal-borderLight text-amber-400" : "text-slate-400 hover:text-white"}">${esc(x.label)}</button>`).join("");
       bar.querySelectorAll("[data-anbroker]").forEach(b => { b.onclick = () => anBrokerPick(b.getAttribute("data-anbroker")); });
 
       // ---- results by broker, each converted into the currency on screen ----
@@ -11130,7 +11137,8 @@
       if (document.activeElement !== levSel) { levSel.innerHTML = levHtml; levSel.value = s.leverage; }
       renderQuickSize(s, levHtml);
       renderGoalPlanner();
-      renderOptions();
+      // v.363 (duplicate audit): the Nifty options card was cut in v.307 (#optOut is gone), so renderOptions is no longer
+      // called on every redraw; its code stays for now.
 
       const presetRow = document.getElementById("calcPresetRow");
       presetRow.classList.toggle("hidden", cur !== "INR");
@@ -11168,7 +11176,7 @@
 
       const rows = document.getElementById("calcResultRows"); rows.innerHTML = "";
       if (valid) {
-        calcResultRow(rows, "Recommended maximum margin", calcMoney(recommended.margin, cur), "strong");
+        // v.363 (duplicate audit): the recommended margin is the box above (with Use this) and Quick size's Margin.
         calcResultRow(rows, "Your selected margin", calcMoney(actual.margin, cur));
         if (!matches) calcResultRow(rows, analysis.marginDifference > 0 ? "Above recommendation" : "Below recommendation", calcMoney(Math.abs(analysis.marginDifference), cur), "muted");
         calcResultRow(rows, "Position value", calcMoney(actual.positionValue, cur), "strong");
@@ -16803,7 +16811,9 @@
         }
         // The new layout shows only the two notes above from this strip (CSS hides the rest; its own header has the numbers),
         // so the cards below are not worked out there (v.347: about a fifth of every Signals draw with 50k+ alerts).
-        if (plOn()) { renderAlertVsMine(pairs); return; }
+        // v.363 (duplicate audit): the new look's Alert vs my trade is plVsMe alone (the older block showed the same table
+        // with a 0.3R line for Exited early where plVsMe uses 0.1R, so the two counts disagreed).
+        if (plOn()) return;
         // Holds up or likely luck, above the numbers (v.217). Settings put on by Best settings' Use were picked on
         // these same alerts, so they get its fair test's verdict instead.
         if (scored.length) {
@@ -19137,11 +19147,13 @@
         if (plOn()) h += plBest(r);
         h += bsAnswerHtml(r);
         if (r.phases && (r.phases.rows.length || r.phases.why)) h += bsFoldHtml('phase', 'Bull, bear &amp; sideways days' + (r.phases.sw ? ' <span class="font-normal ' + (r.phases.sw.better ? 'text-emerald-300' : 'text-slate-400') + '">· ' + (r.phases.sw.better == null ? 'too few trades to compare' : r.phases.sw.better ? 'a setting for each did better' : 'one setting for all days is as good') + '</span>' : ''), bsPhaseHtml(r), true);
-        h += bsFoldHtml('top', 'Top ' + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es') + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), !plOn());
+        // New look: the top 5 are plBest's table, so this fold is the full list with each row's close mixes (v.363).
+        h += bsFoldHtml('top', (plOn() ? 'All ' + r.top.length + ' mixes, with close ones' : 'Top ' + r.top.length + ' different mix' + (r.top.length === 1 ? '' : 'es')) + (r.top.some(t => t.closeN) ? ' <span class="font-normal text-slate-400">· close ones folded</span>' : ''), bsTopHtml(r), !plOn());
         const ri = Math.min(BS.pick || 0, r.top.length - 1);
         h += bsFoldHtml('rep', 'Report on ' + (ri ? 'mix #' + (ri + 1) : 'the best mix') + ' <span class="font-normal text-slate-400">· curve, months, channels, coins</span>', BS.fold.rep ? bsReportHtml(r) : '', false, null, true);
         h += bsFoldHtml('fall', 'Biggest fall of the best mix' + (r.combo && r.combo.st && r.combo.st.ddp != null ? ' <span class="font-normal ' + (r.combo.st.ddp >= 50 ? 'text-rose-300' : 'text-slate-400') + '">· -' + r.combo.st.ddp.toFixed(0) + '% · why, and the chance of it again</span>' : ''), BS.fold.fall ? bsFallHtml(r) : '', r.combo && r.combo.st && r.combo.st.ddp >= 50, null, true);
-        h += bsFoldHtml('oos', 'Fair test & luck check <span class="font-normal ' + bsVerdict(r).tone + '">· ' + esc(bsVerdict(r).badge.replace(/^\S+\s/, '')) + '</span>', bsOosHtml(r), false);
+        // v.363 (duplicate audit): the new look shows the fair test, luck check and walk-forward in plBest, so no second copy.
+        if (!plOn()) h += bsFoldHtml('oos', 'Fair test & luck check <span class="font-normal ' + bsVerdict(r).tone + '">· ' + esc(bsVerdict(r).badge.replace(/^\S+\s/, '')) + '</span>', bsOosHtml(r), false);
         let e = '<p class="text-[11px] text-slate-400 mb-1">Each setting changed alone, the others as you have them · best = most Total R with ' + r.minN + '+ trades (' + (r.small ? 'half' : 'a tenth') + ' of the alerts in view; filters also show best Avg R).</p>';
         e += '<div class="overflow-x-auto"><table id="sigBestTable" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">Setting</th><th class="pr-2">Now</th><th class="pr-2">Best option</th>' + BS_HEAD + '<th></th></tr></thead><tbody>';
         r.dims.forEach((d, i) => {
@@ -20234,6 +20246,7 @@
       lp: () => renderSigLp(),
       best: () => renderBestCard(),
       edge: pairs => { renderSigEdge(pairs); if (plOn()) plEdge(pairs); },
+      vsme: pairs => { if (plOn()) plVsMe(pairs); },
       market: pairs => { if (sigView.mkt) sigView.mkt.now = pairs; renderMarketCalendar('mktCalSignals', sigView.mkt || undefined); }
     };
     function sigSecList() { return sigLpHere(sigKind()) ? SIG_SECS : SIG_SECS.filter(x => x.k !== "lp"); }
@@ -21651,6 +21664,8 @@
       };
       const body = open.concat(pend).map(row).join('');
       const head = open.length + ' open' + (pend.length ? ' · ' + pend.length + ' order' + (pend.length === 1 ? '' : 's') + ' waiting' : '') + (totN ? ' · P&amp;L <b class="' + (tot >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + botSMoney(tot) + '</b> at ' + pxAt : '');
+      // v.363 duplicate audit: Home shows the count and P&L in one line; the table is on Auto trade.
+      if (title === 'dash') return '<div class="pro-card" id="dashBotOpen" data-link="' + encodeURIComponent(link || '') + '"><div class="pro-h"><h3>Bot open positions</h3><span class="pro-dim">' + head + (link ? ' · ' + link : '') + '</span></div></div>';
       return '<div class="pro-card" id="' + (title === 'dash' ? 'dashBotOpen' : 'botDeskOpen') + '" data-link="' + encodeURIComponent(link || '') + '"><div class="pro-h"><h3>Open positions</h3><span class="pro-dim">' + head + (link ? ' · ' + link : '') + '</span></div>'
         + '<div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Coin</th><th>Side</th><th>Status</th><th class="num">Entry</th><th class="num">Price now</th><th class="num pro-x">Qty</th><th class="num">Stop</th><th class="num">Risk</th><th class="num">P&amp;L</th></tr></thead><tbody>'
         + body + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + hm(l.read) + ')' : '') + '. Price now = Delta\'s live price' + (pxAt ? ', read ' + pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? ' (could not be read)' : ' (reading…)') + ', updated every minute; P&amp;L before fees, from the bot\'s entry, stop and risk.</p></div>';
@@ -21660,26 +21675,19 @@
       if (!host) return;
       const alert = botAlertBannerHtml();
       if (!all.length) { host.innerHTML = alert + proBotOpenHtml('dash', ''); return; } // the bot's open trades show before any trade is logged
-      // Daily P&L: the 7 latest days with trades.
-      const byDay = new Map();
-      all.forEach(t => { const d = dayOf(t); if (!d) return; const x = byDay.get(d) || { pnl: 0, n: 0 }; x.pnl += t.pnl || 0; x.n++; byDay.set(d, x); });
-      const days = [...byDay].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 7).reverse();
-      const mx = Math.max(1e-9, ...days.map(([, x]) => Math.abs(x.pnl)));
-      const tot7 = sum(days.map(([, x]) => x.pnl));
-      const daily = '<div class="pro-card" id="dashDaily"><div class="pro-h"><h3>Daily P&amp;L</h3><span class="pro-dim">last ' + days.length + ' trading day' + (days.length === 1 ? '' : 's') + ' · <b class="' + (tot7 >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(tot7, cur) + '</b></span></div>'
-        + days.map(([d, x]) => '<div class="pro-day"><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '<i class="pro-dim"> · ' + x.n + '</i></span><span class="pro-bar"><i class="' + (x.pnl >= 0 ? 'up' : 'dn') + '" style="width:' + Math.max(2, Math.round(Math.abs(x.pnl) / mx * 100)) + '%"></i></span><b class="num ' + (x.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(x.pnl, cur) + '</b></div>').join('') + '</div>';
+      // v.363: no Daily P&L here (it was built and always hidden; the calendar shows the days).
       // Latest trades, newest first.
       const key = t => (t.exitDate || t.date || '') + ' ' + (t.exitTime || t.time || '');
       const last = all.slice().sort((a, b) => key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0).slice(0, 6);
       const rec = '<div class="pro-card" id="dashRecent"><div class="pro-h"><h3>Latest trades</h3><button type="button" class="pro-link" onclick="setDashSec(\'ledger\')">Day\'s trades →</button></div><div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th class="pro-x">Setup</th><th class="pro-x">By</th><th class="num">Net</th><th class="num pro-x">R</th></tr></thead><tbody>'
         + last.map(t => { const by = tradeBy(t); return '<tr><td>' + fmtDay(t.exitDate || t.date) + '</td><td><b>' + esc(String(t.symbol || '').slice(0, 16)) + '</b></td><td>' + proTag(t.direction === 'short' ? 'short' : 'long') + '</td><td class="pro-x">' + esc(String(t.setup || '—').slice(0, 24)) + '</td><td class="pro-x">' + (by === 'auto' ? 'Auto' : 'Manual') + '</td><td class="num ' + (t.pnl >= 0 ? 'pro-pos' : 'pro-neg') + '">' + signedMoney(t.pnl || 0, cur) + '</td><td class="num pro-x">' + (t.r != null && isFinite(t.r) ? rfmt(t.r) : '—') + '</td></tr>'; }).join('')
         + '</tbody></table></div></div>';
-      host.innerHTML = alert + '<div class="pro-g2">' + daily + rec + '</div>' + proBotOpenHtml('dash', '<button type="button" class="pro-link" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Auto trade →</button>');
+      host.innerHTML = alert + '<div class="pro-g2">' + rec + '</div>' + proBotOpenHtml('dash', '<button type="button" class="pro-link" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Auto trade →</button>');
     }
     // Auto trade desk (v.262, B Pro): the live bot now, above the backtest of its setups. Status, open positions,
     // what it has booked, risk and kill switch from its state file; each strategy's live record; the last alerts it saw.
     function botDeskHtml() {
-      const l = state.ui.botLive, on = botOnline(), c = botLiveCfg(), ords = botOrders();
+      const l = state.ui.botLive, c = botLiveCfg(), ords = botOrders();
       const closed = ords.filter(o => o.status === 'closed' && o.r != null), act = l && Array.isArray(l.active) ? l.active : [];
       const openN = act.filter(o => o.status === 'open').length, pendN = act.length - openN;
       const today = todayDay(), tdN = ords.filter(o => o.fill && tradeDay(iso(new Date(o.fill * 1000)), hhmm(new Date(o.fill * 1000).getHours() * 60 + new Date(o.fill * 1000).getMinutes())) === today).length;
@@ -21688,9 +21696,11 @@
       const usd = v => botMoney(v, 2), sgn = v => (v >= 0 ? '+' : '') + botMoney(v, 2);   // ₹ / $ switch (bot amounts are USDT)
       const cell = (lab, val, sub, cls) => '<div><span>' + lab + '</span><b class="' + (cls || '') + '">' + val + '</b><small>' + (sub || '') + '</small></div>';
       const used = k && k.limit > 0 ? Math.max(0, Math.min(100, k.down / k.limit * 100)) : null;
+      // v.363 (duplicate audit): no Status cell (the online light right above says it), and Open positions carries the
+      // margin and risk Settings used to show.
+      const margin = act.reduce((t, o) => t + (o.qty && o.entry && o.lev ? o.qty * o.entry / o.lev : 0), 0), atRisk = act.reduce((t, o) => t + (o.risk || 0), 0);
       const kpi = '<div class="pro-kpi" id="botDeskKpi">'
-        + cell('Status', esc(on.label), esc(on.why.split(' · ')[0]), on.tone === 'on' ? 'pro-pos' : on.tone === 'off' ? 'pro-neg' : '')
-        + cell('Open positions', String(openN), pendN ? pendN + ' order' + (pendN === 1 ? '' : 's') + ' waiting' : 'no orders waiting')
+        + cell('Open positions', String(openN), (pendN ? pendN + ' order' + (pendN === 1 ? '' : 's') + ' waiting' : 'no orders waiting') + (act.length ? ' · margin ≈ ' + usd(margin) + ' · at risk ' + usd(atRisk) : ''))
         + cell('Realized', l && l.realized != null ? sgn(l.realized) : '—', closed.length + ' closed · ' + (closed.length ? (rSum >= 0 ? '+' : '') + rSum.toFixed(2) + 'R' : '0R'), l && l.realized != null ? (l.realized >= 0 ? 'pro-pos' : 'pro-neg') : '')
         + cell('Win rate', closed.length ? pct(wins / closed.length * 100) : '—', wins + 'W / ' + (closed.length - wins) + 'L')
         + cell('Today', tdN + ' fill' + (tdN === 1 ? '' : 's'), 'trading day from 2 AM')
@@ -25219,7 +25229,7 @@
       const col = { on: "text-emerald-400", wait: "text-amber-300", off: "text-rose-400", unknown: "text-slate-300" }[o.tone];
       const last = seen[0], n24 = seen.filter(x => x.t >= day).length, took = seen.filter(x => x.t >= day && x.traded).length;
       let h = '<div id="' + id + '" data-botonline="' + o.tone + '" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]"><span class="inline-block w-2.5 h-2.5 rounded-full ' + dot + '"></span><b class="' + col + '">' + esc(o.label) + '</b><span class="text-slate-400">' + esc(o.why) + '</span></div>';
-      if (last) h += '<div class="text-[10.5px] text-slate-400 mt-0.5" data-botlast="1">Last alert ' + esc(new Date(last.t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ': <b class="text-slate-200">' + esc(last.sym + ' ' + last.what) + '</b> → ' + esc(last.traded ? 'traded' : last.why || last.status) + ' · ' + n24 + ' alert' + (n24 === 1 ? '' : 's') + ' in 24h, ' + took + ' traded</div>';
+      if (last && id !== 'botOnlineTab') h += '<div class="text-[10.5px] text-slate-400 mt-0.5" data-botlast="1">Last alert ' + esc(new Date(last.t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ': <b class="text-slate-200">' + esc(last.sym + ' ' + last.what) + '</b> → ' + esc(last.traded ? 'traded' : last.why || last.status) + ' · ' + n24 + ' alert' + (n24 === 1 ? '' : 's') + ' in 24h, ' + took + ' traded</div>';
       return h;
     }
     // Redraws the light where it shows (the settings card, the Auto trade tab), without redrawing either.
@@ -25767,7 +25777,9 @@
       if (!ready) h += '<p class="text-amber-300 text-[11px]">Connect GitHub sync first (Settings → Connections): the bot\'s report and your settings live in your sync repo.</p>';
       if (k && k.tripped) h += '<div id="botKillStop" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[11px] text-rose-200 leading-relaxed"><b>New trades are stopped.</b> The bot\'s closed trades are ' + botMoney(k.down) + ' under their best point, past its kill switch (' + botMoney(k.limit) + ' = ' + live.killR + 'R x ' + botMoney(live.risk) + '). It skips every new alert; open trades keep being managed. Restart counts from now.'
         + ' <button type="button" id="botKillBtn" onclick="botKillRestart()" class="ml-1 px-2 py-1 bg-rose-500 text-black font-bold rounded">Restart kill switch</button></div>';
-      h += '<section id="botNow" class="grid grid-cols-2 sm:grid-cols-4 statrow">'
+      // v.363 (duplicate audit): on the new look Realized, Open trades, Kill switch and Risk a trade are the Auto trade
+      // desk's (Signals → Auto trade), so Settings keeps the settings and the Restart button. The old look keeps them.
+      if (!plOn()) h += '<section id="botNow" class="grid grid-cols-2 sm:grid-cols-4 statrow">'
         + card('Realized', l && l.realized != null ? botSMoney(l.realized) : '—', closedN ? closedN + ' closed · ' + winN + 'W ' + (closedN - winN) + 'L · all strategies' : 'all strategies', l && l.realized != null ? tone(l.realized) : '')
         + card('Open trades', String(open.length) + (act.length > open.length ? ' + ' + (act.length - open.length) + ' waiting' : ''), act.length ? 'margin ≈ ' + botMoney(margin) + ' · at risk ' + botMoney(atRisk) : live.maxOpen ? 'at most ' + live.maxOpen : 'no cap · one per coin')
         + card('Kill switch', !live.killR ? 'off' : k ? botMoney(k.down) + ' / ' + botMoney(k.limit, 0) : live.killR + 'R', !live.killR ? 'nothing stops a losing run' : (k ? 'down from the best point' : 'x risk, from the best point') + (live.killFrom ? ' · since ' + botVal('killFrom', live.killFrom) : ''), k && k.tripped ? 'text-rose-400' : '')
@@ -25793,11 +25805,12 @@
         h += '<div class="bot-setup' + (on ? '' : ' off') + '" data-botstrat="' + s.k + '" data-botgroup="' + s.k + '">'
           + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(s.label) + '</div><div class="text-[10.5px] text-slate-500">' + esc(setup.what || '') + '</div></div>'
           + '<div data-botrow="' + s.on + '"' + (s.on in draft ? ' class="bot-draft"' : '') + '>' + (botStratPend(s.on) === undefined ? '<button type="button" class="bot-tog" data-botfield="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Remove</button>' : '<span class="text-[10.5px] text-amber-300">On this device only</span>') + '</div></div>'
-          + '<div class="bs-nums" data-botres="' + s.k + '">'
+          // v.363: on the new look each strategy's live record is the desk's Strategies, live table, not repeated here.
+          + (plOn() ? '' : '<div class="bs-nums" data-botres="' + s.k + '">'
           + '<div><b class="mono-num">' + x.n + (x.open ? ' <span class="text-[10px] text-amber-300">+' + x.open + ' open</span>' : '') + '</b><i>closed</i></div>'
           + '<div><b class="mono-num">' + (x.n ? x.w + 'W ' + x.l + 'L' : '—') + '</b><i>wins</i></div>'
           + '<div><b class="mono-num ' + tone(x.r) + '">' + (x.n ? rfmt(x.r) : '—') + '</b><i>total R</i></div>'
-          + '<div><b class="mono-num ' + tone(x.pnl) + '">' + (x.n ? botSMoney(x.pnl) : '—') + '</b><i>realized</i></div></div>'
+          + '<div><b class="mono-num ' + tone(x.pnl) + '">' + (x.n ? botSMoney(x.pnl) : '—') + '</b><i>realized</i></div></div>')
           + '<p class="text-[10.5px] text-slate-400 mt-1.5" data-botsize="' + s.k + '">Risk ' + botMoney(r) + ' a trade' + (w.cfg[s.risk] > 0 ? '' : ' (the account\'s)') + '. At its typical stop of ' + (+typ.toFixed(2)) + '%: a position of ≈ ' + botMoney(sz.pos) + ' at ' + sz.lev + 'x, margin ≈ ' + botMoney(sz.margin) + '.</p>'
           + '<div class="grid grid-cols-1 gap-y-1.5 mt-2">' + g.f.map(f => row(f, g)).join('') + '</div>'
           // when the bot last punched a trade with this strategy (its fill, India time)
@@ -26002,7 +26015,11 @@
         { label: "Fees / funding", html: statPair([esc(money(s.fees, cur, repDp(cur))), "", "fees"], [esc(signedMoney(s.funding, cur, repDp(cur))), "", "funding"]), sub: `avg hold ${btHeld(s.avgHeld == null ? null : Math.round(s.avgHeld))}`, color: "text-slate-200" },
         { label: "Open", val: String(s.open.length), sub: s.open.length ? `${signedMoney(s.openNet, cur)} so far` : "none open", color: s.open.length ? "text-sky-300" : "text-slate-200" }
       ];
-      document.getElementById("btStrip").innerHTML = cards.map(c => `<div class="bg-terminal-card border border-terminal-border hover:border-terminal-borderLight p-2.5 rounded-lg flex flex-col justify-between transition-colors">
+      // v.363 (duplicate audit): on the new look the Analysis strip above already shows Net P&L, win rate, PF, max
+      // drawdown and best / worst for this book, so this row keeps only its own three and sits at the top of Report.
+      const btStripEl = document.getElementById("btStrip"), lean = plOn(), repSec = document.querySelector('#view-analysis [data-ansec="report"]');
+      if (lean && repSec && btStripEl.parentElement !== repSec) { repSec.prepend(btStripEl); btStripEl.className = 'grid grid-cols-1 sm:grid-cols-3 statrow'; }
+      btStripEl.innerHTML = cards.filter(c => !lean || /^(Avg win \/ loss|Fees \/ funding|Open)$/.test(c.label)).map(c => `<div class="bg-terminal-card border border-terminal-border hover:border-terminal-borderLight p-2.5 rounded-lg flex flex-col justify-between transition-colors">
           <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">${c.label}</span>
           <div class="my-0.5"><div class="text-base sm:text-lg font-bold ${c.color} mono-num">${c.html || esc(c.val)}</div><div class="text-[10px] text-slate-400 truncate">${statSub(esc(c.sub))}</div></div></div>`).join("");
 
@@ -26527,6 +26544,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.363', pr: 269, title: 'One copy of each number', pts: ['Home: 4 numbers on top (balance, month P&L with fees, win rate, avg trade); the copies of Today, the goal, the equity line, the daily list and the month line are gone, and the bot\'s positions are one line with a link', 'Signals: the report no longer repeats the header or Edge & breakdowns, Falls and Losing runs live in Losing stretch, the Estimator range and old Best settings fair test went, and Alert vs my trade is one table (with your entry price) instead of two that counted Exited early differently', 'Analysis and Auto trade: one strip of numbers for CoinDCX, size vs balance under Position size, the live bot numbers on the desk only (with margin and risk), and Settings keeps the settings'] },
       { v: '2026-12-22.362', pr: 268, title: 'Calendar: an empty month says why', pts: ['Backtest report: a month, week or day with no trades shows how many alerts your filters left out, and a line under the boxes says which filters. Nov 2025 was never missing: BTC volatility had left out 148 of its 158 alerts', 'Tap an empty month to open it and see the days its alerts came on; the arrows stop there too, and the Months chart says the same', 'Phone: the day and weekday numbers fit their boxes'] },
       { v: '2026-12-22.361', pr: 267, title: 'Indian alerts: no more skipped days', pts: ['A day with no hourly candles (months of ICICIGI, APARINDS and IIFL, the budget sessions for every stock) is played on its own daily candle, so an Indian result no longer jumps to a price weeks or months later; the first look takes a little longer, once', 'The scanner\'s history is fixed the same way: 338 Indian and over 100 crypto (2023) trendline breaks had their entry from a later day', 'Live 1M alerts since 1 Dec, and 1W ones since Monday, show again: the last rebuild of the history had hidden them'] },
       { v: '2026-12-22.360', pr: 266, title: 'Alerts load by themselves, older ones too', pts: ['The two Load links under the filters are gone: older alerts (from Apr 2023) come in by themselves when your Period reaches them, only the ones the tab shows', 'Load scanner alerts and Period: Last 24 months, Last 36 months and All period; the two "Since" choices are out', 'Signals no longer opens at 0 alerts: saved alerts are never lost, a failed read is tried again by itself, and an empty tab says why with a button that fixes it'] },
@@ -27129,7 +27147,8 @@
         + rn('Open from alerts', opn.n + (opn.priced ? ' · ' + plRR(opn.r) : ''), '', plTone(opn.priced ? opn.r : 0))
         + rn('Current streak', streak ? streak + (sk > 0 ? ' win' : ' loss') + (streak === 1 ? '' : sk > 0 ? 's' : 'es') : '—', '', sk > 0 ? 'pl-pos' : sk < 0 ? 'pl-neg' : '')
         + rn('Since last high', eq.atHigh ? 'at a new high' : plRR(eq.sinceHigh), '', eq.atHigh ? '' : 'pl-neg') + '</div>';
-      const top = '<div class="pl-g pl-g21">' + plSec('Equity', 'Cumulative R · every graded alert', plCurve('plOvEq', graded, 'Equity', false)) + plSec('Right now', esc(fmtDay(today)) + ', ' + hhmm(now.getHours() * 60 + now.getMinutes()) + ' IST', right) + '</div>';
+      // v.363 (duplicate audit): the equity line is the report's Growth chart; Overview links to it instead of drawing a copy.
+      const top = '<div class="pl-g pl-g21">' + plSec('Growth', '<button type="button" class="pl-a" onclick="plCxGo(\'growth\')">Growth chart</button>', '<div class="pl-box" id="plOvGrowth"><div class="pl-rn"><div><span>Total</span><small>' + graded.length + ' graded alerts</small></div><b class="' + plTone(eq.eq[eq.eq.length - 1]) + '">' + plRR(eq.eq[eq.eq.length - 1]) + '</b></div><p style="font-size:12px;color:var(--dim);margin:0;padding:.5rem 1rem .75rem">The line, its falls and every number behind it are on the Growth chart in the Backtest report.</p></div>') + plSec('Right now', esc(fmtDay(today)) + ', ' + hhmm(now.getHours() * 60 + now.getMinutes()) + ' IST', right) + '</div>';
       // By period (calendar). Counted from today while the view reaches today; a view that ends earlier (a past
       // Period, a worst week / month, or no alert in it for over a week) is counted back from its own last day, so
       // its rows never read 0 (lakky, 2026-12-21: Today / This week / This month / Last 30 days all 0 on a view
@@ -27201,7 +27220,6 @@
         + plGrp('ovgMoney', 'Money and next steps', 'demo account, next month, best settings') + cards
         + (big ? plGrp('ovgBig', 'Big wins', 'how much a few trades carry') + big : '')
         + plGrp('ovgLatest', 'Latest', 'newest alerts and what stands out') + low;
-      curveBind('plOvEq');
     }
     // The graded alerts from before the Big wins filter (the same view when it is off).
     function sigBigG(pairs) { return sigGraded(sigBigR() && sigView && sigView.preBig ? sigView.preBig : pairs); }
@@ -27288,24 +27306,20 @@
         { l: 'Spread (SD)', v: st.sd != null ? st.sd.toFixed(2) + 'R' : '—', sub: 'SQN ' + (st.sqn != null ? st.sqn.toFixed(2) + (st.sqn >= 2 ? ' good' : st.sqn >= 1 ? ' fair' : ' weak') : '—') },
         { l: 'Alerts a day', v: (pairs.length / days).toFixed(1), sub: 'in this view · ' + days + ' days' }
       ];
-      const KPI_MAIN = ['Fill rate', 'R a week', 'Average win', 'Average loss', 'Payoff ratio', 'Recovery factor', 'Streaks', 'Best / worst'];
+      // v.363 (duplicate audit): the header's six (Win rate, Expectancy, Total R, PF, Max DD, Graded) are not repeated here;
+      // the More numbers fold that held them is gone, and its two numbers of its own joined the row.
+      const KPI_MAIN = ['Fill rate', 'R a week', 'Average win', 'Average loss', 'Payoff ratio', 'Recovery factor', 'Streaks', 'Best / worst', 'Spread (SD)', 'Alerts a day'];
       const kpi = plKpi(KPI_MAIN.map(l => kcells.find(c => c.l === l)), 'g8');
-      const kpiMore = plKpi(kcells.filter(c => KPI_MAIN.indexOf(c.l) === -1), 'g8');
-      // Shut by default: worked out when opened (plFoldLazy).
+      // Shut by default: worked out when opened (plFoldLazy). How they ended, stop width and time of day were the
+      // Edge & breakdowns tables (By outcome, By stop distance, By hour), so only the thin-stop sweep stays (v.363).
       const r2 = () => {
-      // How they ended
-      const mix = plGroups(graded, (g, o) => { const l = String(o.label || g.outcome || (o.r > 0 ? 'Win' : o.r < 0 ? 'Loss' : 'Flat')); return l; });
-      const ended = plSec('How they ended', '', plTbl([['Outcome'], ['Alerts', 1], ['Share', 1], ['Avg R', 1], ['Net R', 1]], mix.map(g => [esc(({ '+2R': 'Hit +2R', '+1R': 'Hit +1R', 'BE': 'Breakeven (stop moved)', 'SL': 'Stopped out' })[g.k] || g.k), g.st.n, pct(g.st.n / st.n * 100), plRv(g.st.avg), plRv(g.st.tot)])));
       const thr = [0, 0.2, 0.3, 0.5, 0.75, 1];
       // A row that keeps the same alerts as the row above it changes nothing: left out, named in the note.
       const same = [];
       const sweep = thr.map(t => ({ t, s: plStat(graded.filter(x => { const p = slPct(x.pr.signal); return !t || (p != null && p >= t); })) }))
         .filter((r, i, a) => { if (i && r.s.n === a[i - 1].s.n) { same.push(r.t + '%'); return false; } return true; })
         .map(({ t, s }) => [t ? t + '%' : 'Any (now)', s.n, s.n ? plRv(s.tot) : '—', s.n ? plRv(s.avg) : '—', s.n ? '−' + s.maxDD.toFixed(2) : '—']);
-      const thin = plSec('If you skip thin stops', same.length ? esc(same.join(', ')) + ' cut nothing, left out' : 'Stop at least …', plTbl([['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], sweep));
-      const sw = plGroups(graded, g => slBand(g), SL_BANDS.map(b => b.label).concat(['Not recorded']));
-      const tod = plGroups(graded, g => plHour(g), PL_HOURS);
-      return '<div class="pl-g pl-g2">' + ended + thin + '</div><div class="pl-g pl-g2">' + plSec('Stop width', '', plTbl(PL_GCOLS('Stop'), plGrpRows(sw))) + plSec('Time of day (IST)', '', plTbl(PL_GCOLS('Hour'), plGrpRows(tod))) + '</div>';
+      return '<p style="font-size:12px;color:var(--dim);margin:0 0 .5rem">' + (same.length ? esc(same.join(', ')) + ' cut nothing, left out. ' : '') + 'Each row keeps only alerts with a stop at least that wide.</p>' + plTbl([['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], sweep);
       };
       // What to cut: groups of 8+ (5+ on a small view) that lost R, the rest without them
       const minN = rs.length >= 100 ? 8 : 5, cuts = [];
@@ -27344,11 +27358,11 @@
       // Four groups, in the order a check goes: the numbers, the charts, where it wins and loses, then by calendar and coins.
       const G = [['rpgNum', 'Numbers'], ['rpgCharts', 'Charts and graphs'], ['rpgWhere', 'Where it wins and loses'], ['rpgCal', 'Calendar and coins']];
       host.innerHTML = plSec('Backtest report', head, kpi) + plJump(G)
-        + plGrp('rpgNum', 'Numbers', 'totals, spread and how sure') + plFold('rpMore', 'More numbers', 'totals, spread, alerts a day', kpiMore)
+        + plGrp('rpgNum', 'Numbers', 'how sure it is')
         + (sure ? plFold('rpSure', 'How sure is it', '', '<div class="pl-box pl-old">' + sure + '</div>') : '')
         + plGrp('rpgCharts', 'Charts and graphs', plCxInfo()) + charts
-        + plGrp('rpgWhere', 'Where it wins and loses', 'groups, what to cut, how trades ended') + bd + cutT
-        + plFoldLazy('rpEnds', 'Outcomes, thin stops, stop width, time of day', 'same splits as Break down by', r2)
+        + plGrp('rpgWhere', 'Where it wins and loses', 'groups, what to cut, thin stops') + bd + cutT
+        + plFoldLazy('rpEnds', 'If you skip thin stops', 'stop at least 0.2% to 1%', r2)
         + plGrp('rpgCal', 'Calendar and coins', 'month, week and year boxes, BTC trend, top coins') + mw + tt
         + (cmpAny ? plFoldLazy('rpCmp', 'Top coins vs all', '', cmp) : '');
       plCxWatch();
@@ -27360,7 +27374,8 @@
     // answer in a line, the chart (tap a bar or a day for its details), how to read it, its main figures, and every number
     // behind it in a fold. It took the place of Equity curve, Spread of results and Big wins, and holds all their numbers.
     // It covers the days the view does (sigDaysOf: up to today, or the Period's end). Only the chart on screen is worked out, so it stays quick with 100k alerts.
-    const PL_CX = [['growth', 'Growth', 0], ['falls', 'Falls', 0], ['sizes', 'Win / loss sizes', 0], ['big', 'Big wins', 0], ['runs', 'Losing runs', 0], ['years', 'Year', 1], ['months', 'Month', 1], ['days', 'Weekday', 1], ['side', 'Long / short', 1]];
+    // v.363 (duplicate audit): Falls and Losing runs left; the Losing stretch section has the same falls and runs.
+    const PL_CX = [['growth', 'Growth', 0], ['sizes', 'Win / loss sizes', 0], ['big', 'Big wins', 0], ['years', 'Year', 1], ['months', 'Month', 1], ['days', 'Weekday', 1], ['side', 'Long / short', 1]];
     const plCxKey = () => PL_CX.some(x => x[0] === state.ui.plCx) ? state.ui.plCx : 'growth';
     // Days as numbers (since 1 Jan 1970, from the alert's own IST date), and how dates and figures read.
     const CX_MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), CX_DAY = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split(' ');
@@ -27637,19 +27652,6 @@
           cols: [[by], ['Trades', 1], ['Won', 1], ['Average', 1], ['Made', 1], ['Total after', 1]],
           rows: parts.map(g => { e += g.st.tot; return [esc(g.l), g.st.n, g.st.n ? pct(g.st.win) : '—', plRv(g.st.avg), plRv(g.st.tot), '<b>' + plRv(e) + '</b>']; }) };
       },
-      falls(V) {
-        const F = V.falls(), L = F.list, w = L[0], q = 'How deep were the falls?';
-        if (!w) return { q, a: ['', 'None so far', ': every trade made a new high.'], facts: [cxNow(V)] };
-        const deep = [10, 5, 3, 1].find(k => w.dd > k), wait = L.filter(f => f.up != null).reduce((b, f) => !b || f.c - f.a > b.c - b.a ? f : b, null);
-        return { q, a: ['The worst one lost ', cxAbs(w.dd), ' from the high. ' + (w.up == null ? 'It is not back yet: a new high needs ' + cxR(F.below) + ' more.' : 'A new high came ' + (w.c === w.a ? 'the same day.' : cxWait(w.a, w.c) + ' later.'))],
-          how: 'Each bar is one fall from a high to its lowest point. Longer bar = deeper fall.', tip: 'Tap a fall for its details', sync: 1,
-          facts: [cxF('Worst fall', cxR(-w.dd), cxSpan(w.a, w.b), 'neg'), deep ? cxF('Falls deeper than ' + deep + 'R', String(L.filter(f => f.dd > deep).length), 'in ' + V.long) : null,
-            cxF('Longest wait for a new high', wait ? wait.c === wait.a ? 'Under a day' : cxWait(wait.a, wait.c) : '—', wait ? cxSpan(wait.a, wait.c) : 'no fall is back yet'), cxNow(V)],
-          draw: W => cxRows(W, L.slice(0, 6).map((f, i) => ({ l: cxSpan(f.a, f.b), s: W < 560 ? cxBack(f) : f.b === f.a ? 'within a day' : cxWait(f.a, f.b) + ' down', v: f.dd, t: cxR(-f.dd), f: i ? 'color-mix(in srgb,var(--neg) 60%,var(--surface))' : CX.neg, e: cxBack(f) })), { lab: 206 }),
-          pick: i => { const f = L[i]; return [cxR(-f.dd), 'high on ' + cxDmy(f.a) + ' · lowest on ' + cxDmy(f.b) + ' · ' + (f.up == null ? 'not back yet' : 'new high on ' + cxDmy(f.c)) + ' · ' + cxN(f.n, 'trade') + ' under the high']; },
-          cols: [['From the high on'], ['Lowest on'], ['New high on'], ['Days under', 1], ['Trades under', 1], ['Fall', 1]],
-          rows: L.slice(0, 10).map(f => [cxDmy(f.a), cxDmy(f.b), f.up == null ? 'not yet' : cxDmy(f.c), (f.up == null ? V.Z : f.c) - f.a, f.n, '<b>' + plRv(-f.dd) + '</b>']) };
-      },
       sizes(V) {
         const { st, T, n } = V, nf = sigNoFee(), won = Math.round(st.win), x = st.payoff, need = x ? 100 / (1 + x) : null, few = won < 50;
         // 0.75R and up counts as a win of 1R: fees take a little off a 1R target.
@@ -27682,21 +27684,6 @@
           pick: i => { const r = top[i], l = r.left; return [!r.k ? 'All trades' : r.k === 1 ? 'Without the best trade' : 'Without the best ' + cxN(r.k, 'trade'), (r.k ? 'they made ' + cxR(r.their) + ' · the rest: ' : '') + cxN(l.n, 'trade') + ' · ' + pct(l.win) + ' won · ' + cxR(l.avg, 2) + ' each · worst fall ' + cxR(-l.maxDD)]; },
           id: 'plBigT', cols: [['Leave out'], ['Trades', 1], ['Their R', 1], ['Share of net', 1], ['Net R left', 1], ['Avg left', 1], ['Win left', 1], ['Max DD left', 1]],
           rows: rows.map(r => ({ cells: [esc(r.l) + (on && r.x === on ? ' <i class="pl-s">· filter on</i>' : ''), r.k || '—', r.k ? plRv(r.their) : '—', r.share == null || !r.k ? '—' : Math.round(r.share) + '%', '<b>' + plRv(r.left.tot) + '</b>', plRv(r.left.avg), r.left.n ? pct(r.left.win) : '—', r.left.n ? '−' + r.left.maxDD.toFixed(2) : '—'], cls: on && r.x === on ? 'pl-tot' : '' })) };
-      },
-      runs(V) {
-        // As the Streaks number counts them: any loss goes on with a losing run (a break-even too, for its fees), 0R ends it.
-        const runs = s => { const out = []; let c = []; V.T.forEach(x => { if (x.r * s > 0) c.push(x); else if (c.length) { out.push(c); c = []; } }); if (c.length) out.push(c); return out; };
-        const L = runs(-1), Wn = runs(1), long = a => a.reduce((b, c) => !b || c.length > b.length ? c : b, null), l = long(L), w = long(Wn), q = 'How many losses in a row?', tot = xs => sum(xs.map(x => x.r));
-        if (!l) return { q, a: ['', 'None so far', ': no trade lost in this view.'], facts: [cxF('Longest winning run', cxN(w ? w.length : 0, 'trade'), w ? cxSpan(w[0].d, w[w.length - 1].d) : '', w ? 'pos' : '')] };
-        const B = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 9], [10, Infinity]].filter(b => b[0] <= l.length).map(([a, z]) => { const rs = L.filter(r => r.length >= a && r.length <= z); return { a, l: a === 6 ? '6 to 9' : a === 10 ? '10 +' : String(a), n: rs.length, k: sum(rs.map(r => r.length)), r: sum(rs.map(tot)) }; });
-        const bar = l.length >= 10 ? 10 : 5, many = L.filter(r => r.length >= 5).length, be = V.T.some(t => t.r < 0 && t.r >= -0.25);
-        return { q, a: l.length >= 5 ? ['Expect long runs. ', '5 or more losses in a row came ' + (many === 1 ? 'once' : many === 2 ? 'twice' : cxInt(many) + ' times'), ', and the longest was ' + l.length + '.'] : ['Only short ones so far. ', 'The longest was ' + l.length + (l.length === 1 ? ' loss' : ' losses'), ' in a row.'],
-          how: 'How often each run came. The taller the bar, the more often.' + (be ? ' A break-even counts as a loss here (its fees).' : ''), tip: 'Tap a bar for its details', sync: 1,
-          facts: [cxF('Longest losing run', cxN(l.length, 'trade'), cxSpan(l[0].d, l[l.length - 1].d) + ', ' + cxR(tot(l)), 'neg'), l.length >= 5 ? cxF(bar + ' or more in a row', cxN(L.filter(r => r.length >= bar).length, 'time'), 'in ' + V.long) : null,
-            cxF('A usual losing run', (sum(L.map(r => r.length)) / L.length).toFixed(1) + ' trades', 'the average of ' + cxN(L.length, 'run')), w ? cxF('Longest winning run', cxN(w.length, 'trade'), cxSpan(w[0].d, w[w.length - 1].d) + ', ' + cxR(tot(w)), 'pos') : null],
-          draw: W => cxCols(W, B.map(b => ({ l: b.l, v: b.n, t: W < 560 ? cxInt(b.n) + '×' : cxN(b.n, 'time'), f: b.a >= 6 ? CX.neg : 'color-mix(in srgb,var(--neg) 55%,var(--surface))' })), { axis: 'losses in a row' }),
-          pick: i => { const b = B[i]; return [b.a === 1 ? '1 loss' : b.l + ' losses in a row', cxN(b.n, 'time') + ' · ' + cxN(b.k, 'trade') + ' in them · ' + cxR(b.r) + ' together']; },
-          cols: [['Losses in a row'], ['Times', 1], ['Share of runs', 1], ['Trades in them', 1], ['Cost together', 1]], rows: B.map(b => [b.l, b.n, pct(b.n / L.length * 100), b.k, '<b>' + plRv(b.r) + '</b>']) };
       },
       years(V) {
         const Y = V.years(), one = Y.length === 1, full = Y.filter(y => y.st.n), hi = cxTop(full, 1), lo = cxTop(full, -1), up = Y.filter(y => y.st.tot > 0.004).length;
@@ -27843,6 +27830,8 @@
     const plBigCallout = b => '<div class="pl-box pl-callout ' + b.v.c + '" id="plBigVerdict"><span class="pl-l">Big wins</span><b>' + esc(b.v.t) + '</b><span class="pl-s">' + esc(b.v.s) + '</span></div>';
     // ---- Months / weeks / years up and down (v.309; inside Calendar since v.355, lakky 2026-12-22: "merge Months up and down into
     // Calendar ... turn into month, week and year"): the laptop look of monthRunOf over the whole view, by the Calendar's view.
+    // v.363 (duplicate audit): on Month view the strip was the same as the Month chart's facts (Up / Down months, runs),
+    // so it shows for Week and Year only; Month's are on the chart.
     function plMonthRun(graded, unit) {
       const mr = monthRunOf(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })), unit);
       if (!mr) return '';
@@ -27987,7 +27976,7 @@
       const ranked = days.map((d, i) => ({ i, st: colSt[i] })).filter(o => o.st.n >= 5).sort((a, b) => b.st.avg - a.st.avg);
       const note = ranked.length >= 2 ? 'Whole view: best ' + dl[ranked[0].i] + ' (' + plNum(ranked[0].st.avg) + 'R a trade, up in ' + up[ranked[0].i] + ' of ' + inM[ranked[0].i] + ' months) · worst ' + dl[ranked[ranked.length - 1].i] + ' (' + plNum(ranked[ranked.length - 1].st.avg) + 'R, up in ' + up[ranked[ranked.length - 1].i] + ' of ' + inM[ranked[ranked.length - 1].i] + ')' : 'Pick a longer Period (e.g. 12 Months) for more months';
       const tb = plMwBox(tot, m), sumLine = '<div class="pl-calsum"><span>' + esc(title) + '</span><b class="' + (tb.t === 'up' ? 'pl-pos' : tb.t === 'dn' ? 'pl-neg' : '') + '">' + tb.v + (tot && (m === 'net' || m === 'avg') ? 'R' : '') + '</b><span>' + (tot ? tot.n + ' trade' + (tot.n === 1 ? '' : 's') + ' · ' + pct(tot.win) + ' win' + (m === 'net' ? '' : ' · ' + plNum(tot.tot) + 'R') : 'no trades') + '</span></div>';
-      return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal" data-view="' + v + '" data-m="' + m + '">' + sumLine + plMonthRun(graded, v) + body + '</div>'
+      return plSec('Calendar', ctl, '<div id="plMwT" class="pl-cal" data-view="' + v + '" data-m="' + m + '">' + sumLine + (v === 'month' ? '' : plMonthRun(graded, v)) + body + '</div>'
         + '<div class="pl-pager"><span>' + esc(note) + '</span><span>Days by the alert date (IST) · tap a week or month to open it · up / down: a ' + v + ' at 0R or with no trades is flat and breaks a run</span></div>');
     }
     // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
@@ -28075,8 +28064,8 @@
       const wk = plGroups(graded, g => btWeekOf(g.date)), mo = plGroups(graded, g => String(g.date || '').slice(0, 7));
       const wl = wk.filter(w => w.st.tot < 0), ml = mo.filter(m => m.st.tot < 0);
       const kpi = plKpi([
-        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', big: 1, sub: st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : '' },
-        { l: 'Longest losing run', v: longest.n + ' trade' + (longest.n === 1 ? '' : 's'), sub: longest.n ? fmtDayYr(longest.a0) + ' – ' + fmtDayYr(longest.a1) : '' },
+        // v.363 (duplicate audit): Max drawdown with its dates is the header's; the deepest fall leads the Drawdown periods table.
+        { l: 'Longest losing run', v: longest.n + ' trade' + (longest.n === 1 ? '' : 's'), big: 1, sub: longest.n ? fmtDayYr(longest.a0) + ' – ' + fmtDayYr(longest.a1) : '' },
         { l: 'Longest flat spell', v: flat + ' days', sub: 'no new high' },
         { l: 'Avg recovery', v: recs.length ? Math.round(avg(recs.map(p => dd(p.from, p.rec)))) + ' days' : '—', sub: 'to a new high' },
         { l: 'Losing weeks', v: wl.length + ' of ' + wk.length, sub: wk.length ? pct(wl.length / wk.length * 100) : '' },
@@ -28121,8 +28110,12 @@
     // ---- Alert vs my trade ----
     function plVsMe(pairs) {
       const host = plHost('vsme'); if (!host) return;
-      document.querySelector('#view-signals [data-sigsec="vsme"]').classList.add('pl-keep-old');
+      // v.363: the only Alert vs my trade on the new look (the older block is not drawn); it took the older one's entry price.
       const xs = pairs.filter(pr => pr.trade).map(pr => ({ pr, a: outcomeOf(pr), m: myOutcome(pr) })).filter(x => x.a && x.m).sort((a, b) => sbtWhen(b.pr.signal) < sbtWhen(a.pr.signal) ? -1 : 1);
+      // Entry vs alert: positive = you got a worse price than the alert.
+      xs.forEach(x => { const t = x.pr.trade, ae = signalEntry(x.pr.signal); x.slip = isFinite(ae) && ae && isFinite(t.entry) ? (t.entry - ae) * (t.direction === 'long' ? 1 : -1) / ae * 100 : null; });
+      const slips = xs.map(x => x.slip).filter(v => v != null), slipAvg = slips.length ? avg(slips) : null;
+      const slipTxt = v => v == null ? '—' : '<span class="' + (v > 0.05 ? 'pl-neg' : '') + '">' + (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%</span>';
       if (!xs.length) { host.innerHTML = plKpi([{ l: 'Matched trades', v: 0, big: 1, sub: 'none of your trades fits an alert in this view' }], 'top'); return; }
       const A = sum(xs.map(x => x.a.r)), M = sum(xs.map(x => x.m.r)), D = M - A;
       const early = xs.filter(x => x.a.r > 0 && x.m.r < x.a.r - 0.1), better = xs.filter(x => x.m.r > x.a.r + 0.1);
@@ -28130,10 +28123,10 @@
       host.innerHTML = plKpi([
         { l: 'Matched trades', v: xs.length, big: 1, sub: 'you took an alert' }, { l: 'Alerts, as planned', v: plRR(A), t: plTone(A), sub: 'same ' + xs.length },
         { l: 'Your result', v: plRR(M), t: plTone(M), sub: 'actual fills' }, { l: 'Difference', v: plRR(D), t: plTone(D), sub: plNum(D / xs.length) + 'R a trade' },
-        { l: 'Exited early', v: early.length, sub: 'cost ' + plRR(sum(early.map(x => x.m.r - x.a.r))) }, { l: 'Better than alert', v: better.length, sub: 'gained ' + plRR(sum(better.map(x => x.m.r - x.a.r))) }
-      ], 'top') + plSec('Trade by trade', '', plTbl([['Date'], ['Symbol'], ['Setup'], ['Alert R', 1], ['Your R', 1], ['Diff', 1], ['Why']],
-        xs.map(x => [fmtDay(x.pr.signal.date), plSym(x.pr.signal.symbol), esc(plSetup(x.pr.signal) + ' ' + plTf(x.pr.signal)), plRv(x.a.r), plRv(x.m.r), plRv(x.m.r - x.a.r), esc(why(x))])))
-        + '<div class="pl-sh pl-sub"><h3>More detail</h3><div class="pl-note">Your trades that no alert explains, and the full comparison</div></div>';
+        { l: 'Exited early', v: early.length, sub: 'cost ' + plRR(sum(early.map(x => x.m.r - x.a.r))) }, { l: 'Better than alert', v: better.length, sub: 'gained ' + plRR(sum(better.map(x => x.m.r - x.a.r))) },
+        { l: 'Entry vs alert', v: slipTxt(slipAvg), sub: slipAvg == null ? 'no entry to compare' : slipAvg > 0 ? 'worse price on average' : 'better price on average', id: 'plVsSlip' }
+      ], 'top') + plSec('Trade by trade', '', plTbl([['Date'], ['Symbol'], ['Setup'], ['Entry vs alert', 1], ['Alert R', 1], ['Your R', 1], ['Diff', 1], ['Why']],
+        xs.map(x => [fmtDay(x.pr.signal.date), plSym(x.pr.signal.symbol), esc(plSetup(x.pr.signal) + ' ' + plTf(x.pr.signal)), slipTxt(x.slip), plRv(x.a.r), plRv(x.m.r), plRv(x.m.r - x.a.r), esc(why(x))]), { id: 'plVsT' }));
     }
 
     // ---- Dashboard (laptop): balance, month, today, win rate, avg trade, goal; equity + daily P&L ----
@@ -28141,15 +28134,7 @@
     function plEstHtml(sel, cfg, mv, ret, m, sm) {
       if (!sel || !sel.runs || !sel.runs.length) return '';
       const runs = sel.runs, r = runs.map(p => p.R.e), dd = runs.map(p => p.R.dd), q = (a, p) => estQ(a, p);
-      const ends = mv ? runs.map(p => estMoney(cfg, p.M)) : null, s = sel.s;
-      const row = (l, a, b, c, f) => [l, f(a), f(b), f(c)];
-      const rows = [row('Net R', s.r10, s.r, s.r90, v => plRv(v)), row('Trades', s.n10, s.n, s.n90, v => Number(v).toLocaleString('en-US'))];
-      if (ends) {
-        rows.push(row('Money', q(ends, 0.1) - cfg.start, s.end - cfg.start, q(ends, 0.9) - cfg.start, v => '<span class="' + plTone(v) + '">' + sm(v) + '</span>'));
-        rows.push(row('Return', ret(q(ends, 0.1)), ret(s.end), ret(q(ends, 0.9)), v => '<span class="' + plTone(v) + '">' + plNum(v) + '%</span>'));
-      }
-      rows.push(row('Max fall', -q(dd, 0.9), -q(dd, 0.5), -q(dd, 0.1), v => '<span class="pl-neg">' + (Math.abs(v) < 0.005 ? '0.00' : plNum(v)) + '</span>'));
-      const range = plSec('Range', 'Bad = 1 run in 10 does worse', plTbl([['Outcome'], ['Bad 10%', 1], ['Likely', 1], ['Good 10%', 1]], rows, { id: 'plEstRange' }));
+      // v.363 (duplicate audit): no Range table; its Bad / Likely / Good figures are the number cards above.
       // Spread: how the runs' Net R fell, in up to 24 bars.
       const lo = Math.min(...r), hi = Math.max(...r), nb = 24, w = (hi - lo) / nb || 1, bins = new Array(nb).fill(0);
       r.forEach(v => { bins[Math.min(nb - 1, Math.floor((v - lo) / w))]++; });
@@ -28159,7 +28144,7 @@
       const better = L ? Math.round(r.filter(v => v < L.R.e).length / r.length * 100) : null;
       const spread = plSec('Spread of ' + runs.length.toLocaleString('en-US') + ' runs', 'Net R', '<div class="pl-box pl-hist" id="plEstHist"><div class="pl-hb">' + bars + '</div><div class="pl-hx"><span style="left:0">' + plRR(lo) + '</span>' + zero + '<span style="right:0">' + plRR(hi) + '</span></div></div>'
         + '<p class="pl-foot">' + (L ? 'Last real ' + esc(sel.label) + ': <b>' + plRv(L.R.e) + 'R</b>, better than ' + better + '% of runs.' : 'The history in view is shorter than ' + esc(sel.label) + ', so there is no last real one to compare.') + '</p>');
-      return '<div class="pl-only pl-g pl-g2" id="plEst">' + range + spread + '</div>';
+      return '<div class="pl-only" id="plEst">' + spread + '</div>';
     }
     function plBest(r) {
       const cb = r.combo, st = cb && cb.st, cur = r.cur, v = bsVerdict(r), rk = r.rnd, oos = r.oos;
@@ -28225,7 +28210,7 @@
         i ? '<span class="pl-mut">vs #1:</span> ' + words(vs1(t)) : (t.diff.length ? words(t.diff) : 'the settings you have'), s.n || 0, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', t.tr && t.tr.n ? plRv(t.tr.avg) : '—', t.te && t.te.n ? plRv(t.te.avg) : '—',
         s.ddp != null ? '−' + s.ddp.toFixed(0) + '%' : '—', s.n ? '<b>' + plRv(s.tot) + '</b>' : '—',
         '<span class="pl-acts"><button type="button" class="pl-btn" onclick="bsPick1(' + i + ')">Report</button>' + (t.diff.length ? '<button type="button" class="pl-btn' + (i ? '' : ' ink') + '" onclick="bsUseTop(' + i + ')">Use</button>' : '') + '</span>'] }; });
-      h += plSec('Top ' + top.length + ' different mixes', 'Avg / Older / Newest: R a trade · close mixes under "Top ' + (r.top || []).length + '" below', plTbl([['#'], ['Settings'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Older', 1], ['Newest', 1], ['Fall', 1], ['Net R', 1], ['', 1]], top, { id: 'plBestTop', cls: 'pl-stack' }));
+      h += plSec('Top ' + top.length + ' different mixes', 'Avg / Older / Newest: R a trade · all ' + (r.top || []).length + ' with their close mixes below', plTbl([['#'], ['Settings'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Older', 1], ['Newest', 1], ['Fall', 1], ['Net R', 1], ['', 1]], top, { id: 'plBestTop', cls: 'pl-stack' }));
       return '<div class="pl-only" id="plBest">' + h + '</div>';
     }
     // The answer's own lines (kept settings, close mixes, your Period, every number) move into the summary.
@@ -28241,32 +28226,17 @@
       if (!plOn()) { if (host) host.remove(); return; }
       if (!host) { host = document.createElement('div'); host.id = 'plDash'; host.className = 'pl-only'; view.appendChild(host); }
       const bal = sum(viewBooks().map(a => balIn(a, cur)));
-      const ts = monthFilter(all), td = all.filter(t => dayOf(t) === todayDay()), tdN = sum(td.map(t => t.pnl || 0));
-      const tdR = sum(td.map(t => derive(t).r).filter(v => v != null && isFinite(v)));
-      const g = state.goals && state.goals.length ? state.goals[Math.min(state.ui.goalIdx || 0, state.goals.length - 1)] : null;
-      let goal = { v: '—', sub: 'no goal set' };
-      try { if (g) { const gp = goalProgress(g, cur), tg = goalTargets(g).net_pnl; goal = tg ? { v: Math.round(Math.max(0, gp.net) / tg * 100) + '%', sub: signedMoney(gp.net, cur) + ' of ' + money(tg, cur) + ' · ' + esc(g.name || 'goal') } : { v: '—', sub: esc(g.name || 'goal') }; } } catch (e) { /* the goal card says why */ }
+      // v.363 (lakky, 2026-12-22: "All of them", the duplicate audit): 4 numbers. Today and the goal have their own
+      // cards right under them, and the equity and daily P&L are the equity chart and the calendar, so those copies went.
+      const ts = monthFilter(all), fees = sum(ts.map(t => t.fees || 0));
       const mk = selectedMonthKey(), mLab = mk === 'all' ? 'All-time' : 'Month';
       const kpi = plKpi([
         { l: 'Balance', v: money(bal, cur), big: 1, sub: 'wallet · books in view' },
-        { l: mLab + ' P&L', v: signedMoney(s.net, cur), t: plTone(s.net), sub: plNum(s.totalR, 1) + 'R · ' + s.n + ' trades' },
-        { l: 'Today', v: signedMoney(tdN, cur), t: plTone(tdN), sub: (td.length ? plNum(tdR) + 'R · ' : '') + td.length + ' trade' + (td.length === 1 ? '' : 's') },
+        { l: mLab + ' P&L', v: signedMoney(s.net, cur), t: plTone(s.net), sub: plNum(s.totalR, 1) + 'R · ' + s.n + ' trades · gross ' + signedMoney(s.net + fees, cur) + ' · fees ' + money(fees, cur) },
         { l: 'Win rate', v: s.n ? pct(s.winRate) : '—', sub: s.wins + ' W · ' + s.losses + ' L' },
-        { l: 'Avg trade', v: s.rCount ? plRR(s.expectancy) : '—', t: plTone(s.expectancy), sub: 'expectancy' },
-        { l: 'Monthly goal', v: goal.v, sub: goal.sub }
+        { l: 'Avg trade', v: s.rCount ? plRR(s.expectancy) : '—', t: plTone(s.expectancy), sub: (s.n ? signedMoney(s.net / s.n, cur) + ' a trade · ' : '') + 'expectancy' }
       ], 'top');
-      // Equity: the period's P&L added up day by day
-      const byDay = new Map(); ts.forEach(t => { const d = dayOf(t); if (d) byDay.set(d, (byDay.get(d) || 0) + (t.pnl || 0)); });
-      const days = [...byDay].sort((a, b) => a[0] < b[0] ? -1 : 1);
-      let run = 0, pk = 0; const EQ = [0].concat(days.map(([, v]) => (run += v))), DD = EQ.map(v => { pk = Math.max(pk, v); return v - pk; });
-      const eq = days.length ? '<div class="pl-chart nodd">' + curveHtml({ id: 'plDashEq', title: 'Equity', what: 'a day', vals: EQ, fmt: v => money(v, cur, 0), startLab: () => '', dd: DD, ddFmt: v => money(v, cur, 0), ddLab: '', date: i => fmtDay(days[i - 1][0]),
-        tip: i => i ? '<b>' + esc(fmtDay(days[i - 1][0])) + '</b><div class="' + plTone(days[i - 1][1]) + '">' + signedMoney(days[i - 1][1], cur) + '</div><div>Total ' + signedMoney(EQ[i], cur) + '</div>' : '<b>Start</b>' }) + '</div>' : '<div class="pl-box pl-empty">No trades in this period yet.</div>';
-      // Daily P&L: the last 7 days with trades
-      const by7 = new Map(); all.forEach(t => { const d = dayOf(t); if (!d) return; by7.set(d, (by7.get(d) || 0) + (t.pnl || 0)); });
-      const d7 = [...by7].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 7).reverse(), mx = Math.max(1e-9, ...d7.map(([, v]) => Math.abs(v)));
-      const daily = d7.length ? '<div class="pl-box pl-daily">' + d7.map(([d, v]) => '<div><span>' + new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace('Sept', 'Sep') + '</span><i><b class="' + (v < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(v) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(v) + '">' + signedMoney(v, cur) + '</em></div>').join('') + '</div>' : '<div class="pl-box pl-empty">No trades yet.</div>';
-      host.innerHTML = kpi + '<div class="pl-g pl-g21">' + plSec('Equity', (mk === 'all' ? 'All time' : monthLabel(mk)) + ', ' + cur, eq) + plSec('Daily P&amp;L', 'Last ' + d7.length + ' trading days', daily) + '</div>';
-      curveBind('plDashEq');
+      host.innerHTML = kpi;
     }
 
 
