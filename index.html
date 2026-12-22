@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-22.349">
+  <meta name="app-version" content="2026-12-22.350">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1122,6 +1122,75 @@
     /* Locked journal (v.291): a stranger sees Settings only */
     body.vj-locked :is(#navTab-dashboard,#navTab-signals,#navTab-analysis,#navTab-calculator,#accountsBar,.hdr-balbox,#allCurSwitch),
     body.vj-locked .mnav-btn:not([data-tab="data"]){display:none!important}
+  </style>
+  <style id="phone-fit">
+    /* Closed, the trade inspector is parked just off the right edge: hidden there, so its shadow does not show on the page (v.350). */
+    #tradeInspectorDrawer.translate-x-full{visibility:hidden;box-shadow:none}
+    #tradeInspectorDrawer{transition:transform .2s ease-in-out,visibility .2s}
+    /* Phone tables (v.350, lakky's iPhone screenshot of Best settings: "not properly optimised"). Nothing slides the page
+       sideways: small tables fit, the widest ones (.pl-stack) turn into cards, the rest scroll in their own box with
+       the first column held in place. */
+    @media (max-width:639.98px){
+      main{overflow-x:clip}
+      /* A title keeps its line; a long note goes under it instead of squeezing it. */
+      .pl-sh{flex-wrap:wrap;gap:.15rem 1rem}
+      .pl-sh>h3{flex:0 0 auto;max-width:100%}
+      .pl-sh>.pl-note{justify-content:flex-start;min-width:0}
+      .pl-sh.pl-sub{margin-top:.6rem}
+      .pl-sh.pl-sub h3,body.pro-lap .pl-sh.pl-sub h3{flex:1 0 auto}
+      /* Words wrap, numbers stay whole. */
+      body.pro-lap .pl-t :is(th,td){padding:.5rem .4rem}
+      body.pro-lap .pl-t :is(th,td):first-child{padding-left:.65rem}
+      body.pro-lap .pl-t :is(th,td):last-child{padding-right:.65rem}
+      .pl-t:not(.pl-stack) td:not(.num){white-space:normal}
+      .pl-t td :is(.pl-acts,.pl-tag,.pl-btn,.pl-dot,.mono-num){white-space:nowrap}
+      .pl-t th{white-space:normal}
+      .pl-t.pl-ch :is(th,td){width:auto!important}
+      /* First column stays put while the numbers scroll under it. */
+      .pl-t:not(.pl-stack) :is(th,td):first-child{position:sticky;left:0;z-index:1;min-width:5rem}
+      .pl-t:not(.pl-stack) td:first-child{background:var(--surface)}
+      .pl-t tr.pl-diffr td:first-child{background:color-mix(in srgb,var(--acc) 9%,var(--surface))}
+      body.pro-lap #sigBest .overflow-x-auto>table:not(.pl-t) :is(th,td){padding:.45rem .4rem!important}
+      body.pro-lap #view-signals .overflow-x-auto>table:not(.pl-t) :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--surface)}
+      body.pro-lap #view-signals .overflow-x-auto>table:not(.pl-t) th:first-child{background:var(--inset)}
+      body.pro-lap #sigBest .overflow-x-auto>table:not(.pl-t) :is(th,td):first-child{white-space:normal!important;min-width:6rem;max-width:44vw}
+      #sigBestOos td:first-child{min-width:44vw!important}
+      /* Cards: each row a small grid, each number under its own label. */
+      .pl-t.pl-stack,.pl-t.pl-stack tbody{display:block}
+      .pl-t.pl-stack thead{display:none}
+      .pl-t.pl-stack tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem .5rem;padding:.7rem .75rem;border-top:1px solid var(--line)}
+      .pl-t.pl-stack tbody tr:first-child{border-top:0}
+      body.pro-lap .pl-t.pl-stack td{display:block;padding:0;border:0;text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere;background:none!important;box-shadow:none!important}
+      .pl-t.pl-stack tbody tr.on{background:var(--inset)}
+      .pl-t.pl-stack td::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:400;color:var(--dim);line-height:1.3}
+      .pl-t.pl-stack td:is([data-l=""],[data-l="#"],[data-l="Settings"],[data-l="Symbol"],[data-l="Setup"],[data-l="Side"],[data-l="Alert (IST)"],[data-l="TF"],[data-l="Status"])::before{display:none}
+      /* .t1: the first cell is the card's title. */
+      body.pro-lap .pl-t.pl-stack.t1 td:first-child{grid-column:1/-1;font-weight:600}
+      .pl-t.pl-stack.t1 td:first-child::before{display:none}
+      /* Top mixes: number and settings, the numbers, the buttons. */
+      #plBestTop td[data-l="#"]{position:absolute;top:.7rem;left:.75rem;font-weight:700}
+      #plBestTop tbody tr{position:relative}
+      #plBestTop td[data-l="Settings"]{grid-column:1/-1;padding-left:1.3rem!important}
+      #plBestTop td[data-l=""]{grid-column:3/-1;justify-self:end;align-self:end}
+      /* Alert log: coin, setup, side, R; when, timeframe, status, my P&L; then the prices. */
+      #plLogT td[data-l="Symbol"]{order:1;font-size:14px}
+      #plLogT td[data-l="Setup"]{order:2}
+      #plLogT td[data-l="Side"]{order:3}
+      #plLogT td[data-l="R"]{order:4;font-size:14px;font-weight:600}
+      #plLogT td[data-l="R"]::before{display:none}
+      #plLogT td[data-l="Alert (IST)"]{order:5;color:var(--dim)}
+      #plLogT td[data-l="TF"]{order:6}
+      #plLogT td[data-l="Status"]{order:7}
+      #plLogT td[data-l="My P&L"]{order:8}
+      #plLogT td[data-l="Entry"]{order:9}
+      #plLogT td[data-l="Stop"]{order:10}
+      #plLogT td[data-l="Target"]{order:11}
+      #plLogT td[data-l="Exit"]{order:12}
+      #plLogT td[data-l="Filled"]{order:13}
+      #plLogT td[data-l="Level"]{order:14}
+      #plLogT td[data-l="Exit reason"]{order:15;grid-column:span 2}
+      #plLogT td:is([data-l="Filled"],[data-l="Level"],[data-l="Exit reason"],[data-l="My P&L"])::before{display:inline;margin-right:.3rem}
+    }
   </style>
   <style id="sig-filters">
     /* Filter panels, one look (v.331, lakky: "redesign the filters ... not properly match or align"). Signals and Analysis.
@@ -18273,8 +18342,8 @@
     }
     function bsGroupTable(id, title, list, extra) {
       if (!list.length) return '';
-      return '<div class="min-w-0"><div class="text-slate-300 font-semibold mb-1">' + esc(title) + '</div><table id="' + id + '" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2"></th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Total R</th><th class="text-right">Avg R</th>' + (extra ? '<th class="text-right">' + extra.head + '</th>' : '') + '</tr></thead><tbody>'
-        + list.map(g => '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-300">' + esc(g.label || g.k) + '</td><td class="text-right">' + g.n + '</td><td class="text-right">' + pct(g.w / g.n * 100) + '</td><td class="text-right ' + bsTone(g.tot) + '">' + rfmt(g.tot) + '</td><td class="text-right ' + bsTone(g.tot / g.n) + '">' + rfmt(g.tot / g.n) + '</td>' + (extra ? '<td class="text-right">' + extra.cell(g) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>';
+      return '<div class="min-w-0"><div class="text-slate-300 font-semibold mb-1">' + esc(title) + '</div><div class="overflow-x-auto"><table id="' + id + '" class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="pr-2"></th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Total R</th><th class="text-right">Avg R</th>' + (extra ? '<th class="text-right">' + extra.head + '</th>' : '') + '</tr></thead><tbody>'
+        + list.map(g => '<tr class="border-t border-terminal-border/50"><td class="py-0.5 pr-2 whitespace-nowrap text-slate-300">' + esc(g.label || g.k) + '</td><td class="text-right">' + g.n + '</td><td class="text-right">' + pct(g.w / g.n * 100) + '</td><td class="text-right ' + bsTone(g.tot) + '">' + rfmt(g.tot) + '</td><td class="text-right ' + bsTone(g.tot / g.n) + '">' + rfmt(g.tot / g.n) + '</td>' + (extra ? '<td class="text-right">' + extra.cell(g) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div></div>';
     }
     // The report on one mix of the top list: every number, its R curve, month by month next to your settings now,
     // where it makes and loses its R, and (for the best) what one setting a step off costs.
@@ -25591,6 +25660,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-22.350', pr: 0, title: 'Phone: Signals tables fit the screen', pts: ['The page no longer slides sideways on a phone (Best settings did, with its rows cut off on the left and blank space on the right)', 'Best settings tables fit the screen; Top mixes, the Alert log, By period and Leave out the best trades are cards, each number under its name', 'Wider tables scroll in their own box and keep the first column in view; long notes sit under their title'] },
       { v: '2026-12-22.349', pr: 252, title: 'Losing phase: clear picks, own TP / trail; Indicator settings', pts: ['Losing phase: Off / On chips, the picked option lights up, and a Your pick line says the whole rule. New Exits line: in a phase, trade with your own TP (1R-3R) and trail (TP step, SL gap); Best settings tries them too', 'EMA, BTC volatility and ADX sit under one Indicator settings row with Off / On (like Max trades) and say in words what they do; Losing phase Filters chips show each, + add turns one on for the phase only', 'EMA: a Suggested line (★ the tab\'s tested best, 9 / 21 and 12 / 26 MACD crosses, 50 / 200 golden, 9 / 21 / 50 stack, price vs 200), lengths 8-233 with the Fibonacci EMAs, EMA cross, EMA stack and Not choppy. Losing phase: Try each EMA in the phase, plus profit factor, average win / loss, best / worst and trades inside phases'] },
       { v: '2026-12-22.348', pr: 255, title: 'Even faster Signals', pts: ['On top of v.347: Signals with 135k real alerts redraws another 15-35% faster (Trendline Overview ~1.35 s → ~1.1 s, Backtest report ~1.3 s → ~1.05 s, Losing phase ~0.86 s → ~0.65 s on a laptop)', 'The Alerts list is drawn when you open it; trendline type and break checks and the Losing phase row do less work per alert', 'Every number is the same as v.346'] },
       { v: '2026-12-22.347', pr: 254, title: 'Faster with many alerts', pts: ['Signals with 160k alerts (Indian + crypto from 2023): a filter tap redraws about 2x faster, Biggest fall 4x, Breakdowns and the Backtest report 2x', 'Numbers that are hidden or folded are worked out only when shown; the long equity curves draw fewer points that look the same', 'Every number is the same as before (checked section by section on real data)'] },
@@ -25970,8 +26040,10 @@
     function plTbl(cols, rows, o) {
       o = o || {};
       if (!rows.length) return '<div class="pl-box pl-empty">' + (o.empty || 'Nothing in this view yet.') + '</div>';
+      // On phones a .pl-stack table is drawn as cards, each number under its column's name (style#phone-fit).
+      const stack = / pl-stack /.test(' ' + (o.cls || '') + ' ');
       return '<div class="pl-box"><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
-        + rows.map(r => { const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + '">' + c + '</td>').join('') + '</tr>'; }).join('')
+        + rows.map(r => { const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + '"' + (stack ? ' data-l="' + esc(cols[i] ? cols[i][0] : '') + '"' : '') + '>' + c + '</td>').join('') + '</tr>'; }).join('')
         + '</tbody></table></div>';
     }
     // cells: { l, v, sub, t (tone class), big, tip }
@@ -26208,7 +26280,7 @@
         const dm = gs.length ? (from ? plDemo(gs) : dmAll) : null, dmv = dm ? dm.run.total - dm.cfg.start : null;
         return { cells: [l, ps.length, s.n, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', s.n ? plRv(s.tot) : '—', dmv == null ? '—' : '<span class="' + plTone(dmv) + '">' + signedMoney(dmv, cur) + '</span>', s.maxDD ? '−' + s.maxDD.toFixed(2) : '—'], cls: from ? '' : 'pl-tot' };
       };
-      const byPer = plSec('By period', pAnc.live ? 'Same filters' : esc(pAnc.why), plTbl([['Period'], ['Alerts', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1], ['Demo ' + curSym(cur), 1], ['Max DD', 1]], per.map(prow), { id: 'plOvPeriod' }));
+      const byPer = plSec('By period', pAnc.live ? 'Same filters' : esc(pAnc.why), plTbl([['Period'], ['Alerts', 1], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net R', 1], ['Demo ' + curSym(cur), 1], ['Max DD', 1]], per.map(prow), { id: 'plOvPeriod', cls: 'pl-stack t1' }));
       // Cards: Demo, Next month, Best settings
       let demo = '<div class="pl-box pl-empty">Demo account can\'t run on these settings.</div>';
       if (dmAll) {
@@ -26317,7 +26389,7 @@
         + '<button type="button" class="pl-btn" onclick="state.ui.plLogAsc=!(state.ui.plLogAsc===true);save();plAlertsDraw()">' + (asc ? 'Oldest first ▴' : 'Newest first ▾') + '</button>'
         + '<button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>'
         + '<button type="button" class="pl-btn" id="plLogOld" onclick="plLogSet(\'old\',!plLog.old)">' + (plLog.old ? 'Hide calendar + trade links' : 'Calendar + trade links') + '</button></div>'
-        + plTbl([['Alert (IST)'], ['Symbol'], ['TF'], ['Setup']].concat(fibOn ? [['Level']] : []).concat([['Side'], ['Entry', 1], ['Stop', 1], ['Target', 1], ['Filled', 1], ['Exit', 1], ['Exit reason'], ['Status'], ['R', 1], ['My P&L', 1]]), rows, { id: 'plLogT', cls: 'tight', empty: 'No alerts match.' })
+        + plTbl([['Alert (IST)'], ['Symbol'], ['TF'], ['Setup']].concat(fibOn ? [['Level']] : []).concat([['Side'], ['Entry', 1], ['Stop', 1], ['Target', 1], ['Filled', 1], ['Exit', 1], ['Exit reason'], ['Status'], ['R', 1], ['My P&L', 1]]), rows, { id: 'plLogT', cls: 'tight pl-stack', empty: 'No alerts match.' })
         + '<div class="pl-pager"><span>Rows ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length) + ' of ' + xs.length + '</span><span>'
         + (pg > 0 ? '<button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg - 1) + ')">‹ Prev</button>' : '') + (pg < pages - 1 ? ' <button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg + 1) + ')">Next ›</button>' : '') + '</span></div>');
     }
@@ -26464,7 +26536,7 @@
       const b = bigWinsOf(graded); if (!b) return '';
       const on = sigBigR();
       const rows = b.rows.map(r => ({ cells: [esc(r.l) + (on && r.x === on ? ' <i class="pl-s">· filter on</i>' : ''), r.k || '—', r.k ? plRv(r.their) : '—', r.share == null || !r.k ? '—' : Math.round(r.share) + '%', '<b>' + plRv(r.left.tot) + '</b>', plRv(r.left.avg), r.left.n ? pct(r.left.win) : '—', r.left.n ? '−' + r.left.maxDD.toFixed(2) : '—'], cls: on && r.x === on ? 'pl-tot' : '' }));
-      const tbl = plTbl([['Leave out'], ['Trades', 1], ['Their R', 1], ['Share of net', 1], ['Net R left', 1], ['Avg left', 1], ['Win left', 1], ['Max DD left', 1]], rows, { id: 'plBigT' });
+      const tbl = plTbl([['Leave out'], ['Trades', 1], ['Their R', 1], ['Share of net', 1], ['Net R left', 1], ['Avg left', 1], ['Win left', 1], ['Max DD left', 1]], rows, { id: 'plBigT', cls: 'pl-stack t1' });
       // Bars up from a zero line for a gain, down for a loss (the shared plBars draws every bar up).
       const hi = Math.max(0, ...b.curve.map(c => c.v)), lo = Math.max(0, ...b.curve.map(c => -c.v)), span = hi + lo || 1, ev = Math.max(1, Math.ceil(b.curve.length / 6));
       const bars = '<div class="pl-box pl-bars"><div class="pl-bz" id="plBigBars" style="--u:' + (hi / span).toFixed(3) + ';--d:' + (lo / span).toFixed(3) + '">' + b.curve.map(c => '<div title="' + esc((c.k ? 'without the best ' + c.k : 'all trades') + ': ' + plRR(c.v)) + '"><div class="up">' + (c.v > 0 ? '<i class="pos" style="height:' + (c.v / (hi || 1) * 100).toFixed(1) + '%"></i>' : '') + '</div><div class="dn">' + (c.v < 0 ? '<i class="neg" style="height:' + (-c.v / (lo || 1) * 100).toFixed(1) + '%"></i>' : '') + '</div></div>').join('') + '</div>'
@@ -26817,7 +26889,7 @@
         i ? '<span class="pl-mut">vs #1:</span> ' + words(vs1(t)) : (t.diff.length ? words(t.diff) : 'the settings you have'), s.n || 0, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', t.tr && t.tr.n ? plRv(t.tr.avg) : '—', t.te && t.te.n ? plRv(t.te.avg) : '—',
         s.ddp != null ? '−' + s.ddp.toFixed(0) + '%' : '—', s.n ? '<b>' + plRv(s.tot) + '</b>' : '—',
         '<span class="pl-acts"><button type="button" class="pl-btn" onclick="bsPick1(' + i + ')">Report</button>' + (t.diff.length ? '<button type="button" class="pl-btn' + (i ? '' : ' ink') + '" onclick="bsUseTop(' + i + ')">Use</button>' : '') + '</span>'] }; });
-      h += plSec('Top ' + top.length + ' different mixes', 'Avg / Older / Newest: R a trade · close mixes under "Top ' + (r.top || []).length + '" below', plTbl([['#'], ['Settings'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Older', 1], ['Newest', 1], ['Fall', 1], ['Net R', 1], ['', 1]], top, { id: 'plBestTop' }));
+      h += plSec('Top ' + top.length + ' different mixes', 'Avg / Older / Newest: R a trade · close mixes under "Top ' + (r.top || []).length + '" below', plTbl([['#'], ['Settings'], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Older', 1], ['Newest', 1], ['Fall', 1], ['Net R', 1], ['', 1]], top, { id: 'plBestTop', cls: 'pl-stack' }));
       return '<div class="pl-only" id="plBest">' + h + '</div>';
     }
     // The answer's own lines (kept settings, close mixes, your Period, every number) move into the summary.
