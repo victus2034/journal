@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.368">
+  <meta name="app-version" content="2026-12-23.369">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1051,7 +1051,7 @@
       .vt-bm th:first-child{width:37%}.vt-bm td{height:36px}.vt-bn th:first-child{width:46%}.vt-bn td{height:37px}.vt-base th:first-child{width:15%}.vt-ch th:first-child{width:27%}.vt-ch td{height:40px}.vt-ch td,.vt-ea td{white-space:normal!important;line-height:1.35}
       .vt-9n th:first-child{width:19%}.vt-9n th:nth-last-child(5){width:13.5%}.vt-f th:nth-child(2){width:9%}.vt-9n td{height:40px}.vt-9n :is(th,td),.vt-top :is(th,td),.vt-aw :is(th,td),.vt-wf :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt :is(th,td):first-child{padding-left:.9rem}.vt :is(th,td):last-child{padding-right:.9rem}
       .vt-ea th:nth-child(1){width:9.5%}.vt-ea th:nth-child(2){width:14%}.vt-ea th:nth-child(3){width:14%}.vt-9n.vt-ea th:nth-last-child(5){width:auto}.vt-ea th:nth-last-child(6){width:11%}.vt-ea th:last-child{width:4.5%}.vt-ea td{height:34px;padding-top:.2rem!important;padding-bottom:.2rem!important}
-      .vt-lm th:first-child{width:33%}.vt-lm th:last-child{width:9%}.vt-lm td{height:46px}.vt-lm .pl-btn{padding:.2rem .7rem;font-size:12.5px}.vt-lm6 th:first-child{width:28%}.vt-lm6 td{height:44px}.pl-empty p{margin:.6rem 0 0}.vt-lc th:first-child{width:28%}.vt-lc td{height:37px;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-le th:first-child{width:32%}.vt-le td{height:40px}.vt-le :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-lx th:first-child{width:40%}.vt-lx th:last-child{width:8%}.vt-lx td{height:46px;line-height:1.35;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-lx :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-lx .pl-btn{padding:.2rem .7rem;font-size:12.5px}.vt-ll th:first-child{width:13%}.vt-ll th:nth-child(2){width:13%}.vt-ll th:nth-child(n+4){width:10%}.vt-ll td{height:42px}
+      .vt-lm th:first-child{width:33%}.vt-lm th:last-child{width:9%}.vt-lm td{height:46px}.vt-lm .pl-btn{padding:.2rem .7rem;font-size:12.5px}.vt-lm6 th:first-child{width:28%}.vt-lm6 td{height:44px}.pl-empty p{margin:.6rem 0 0}.vt-lc th:first-child{width:28%}.vt-lc td{height:37px;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-le th:first-child{width:32%}.vt-le th:nth-child(8){width:10%}.vt-le td{height:40px}.vt-le :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-lx th:first-child{width:34%}.vt-lx th:nth-child(2){width:6.5%}.vt-lx th:nth-child(5){width:10.5%}.vt-lx th:nth-child(6){width:10%}.vt-lx th:nth-child(7){width:7%}.vt-lx th:last-child{width:7%}:is(.vt-lx,.vt-le) th{white-space:normal}.vt-lx td{height:46px;line-height:1.35;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-lx :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-lx .pl-btn{padding:.2rem .7rem;font-size:12.5px}.vt-ll th:first-child{width:13%}.vt-ll th:nth-child(2){width:13%}.vt-ll th:nth-child(n+4){width:10%}.vt-ll td{height:42px}
       .vt-bo th:first-child{width:11%}.vt-bo th:nth-child(2){width:6%}.vt-bo th:nth-child(3){width:25%}.vt-bo th:last-child{width:14%}.vt-bo td{height:40px}.vt-bo :is(th,td){padding-left:.5rem;padding-right:.5rem}
       .vt-bs th:first-child{width:24%}.vt-bs td{height:44px}.vt-bn2 th:nth-child(1){width:9%}.vt-bn2 th:nth-child(2){width:6.5%}.vt-bn2 th:nth-child(3){width:15%}.vt-bn2 td{height:38px}
       .vt-bk th:nth-child(1){width:12.5%}.vt-bk th:nth-child(2){width:7%}.vt-bk th:nth-child(3){width:17%}.vt-bk th:last-child{width:11.5%}.vt-bk td{height:44px;line-height:1.35;padding-top:.4rem!important;padding-bottom:.4rem!important}.vt-bk :is(th,td){padding-left:.5rem;padding-right:.5rem}
@@ -21729,8 +21729,9 @@
     // and what does (with the phase, every start, every length).
     const lpMemo = { bot: {}, sig: {} };
     let botLpMemo = null;
-    // cut: also what the alerts after that time made (newN, newTot), for Best mixes' newest part.
-    function botLpStats(sim, cut) {
+    // cut: also what the alerts after that time made (newN, newTot), for Best mixes' newest part. f: the share of the balance risked
+    // a trade, for the max drawdown as a % of the account (ddp, the way Best settings has it).
+    function botLpStats(sim, cut, f) {
       const rows = sim.taken.filter(it => it.o).sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1)), rs = rows.map(it => it.o.r), st = sigRunStats(rs);
       // v.346 (lakky: "show more data in detail"): profit factor, average win / loss, best / worst trade, and the trades
       // taken inside the phases on their own (count, win rate, R).
@@ -21739,7 +21740,7 @@
       const slR = rows.filter(it => it.sl).map(it => it.o.r), nw = cut ? rows.filter(it => it.t > cut).map(it => it.o.r) : null;
       return { trades: st.n, tot: st.tot, avg: st.avg, win: st.win, dd: st.maxDD, ls: st.maxLs, rdd: st.maxDD > 0 ? st.tot / st.maxDD : null, ph: sim.phases.length,
         pf: gl > 0 ? gw / gl : null, avgW: ws.length ? gw / ws.length : null, avgL: ls.length ? -gl / ls.length : null, best: rs.length ? Math.max(...rs) : null, worst: rs.length ? Math.min(...rs) : null,
-        inN: inR.length, inWin: inR.length ? inR.filter(r => r > 0).length / inR.length : null, inTot: sum(inR), slN: slR.length, slTot: sum(slR), newN: nw ? nw.length : null, newTot: nw ? sum(nw) : null };
+        inN: inR.length, inWin: inR.length ? inR.filter(r => r > 0).length / inR.length : null, inTot: sum(inR), slN: slR.length, slTot: sum(slR), newN: nw ? nw.length : null, newTot: nw ? sum(nw) : null, ddp: f ? fallPct(rs, f) : null };
     }
     const lpItemsSig = items => [items.length, items.reduce((a, it) => a + (it.o ? it.o.r * 7 + it.t / 1e9 : it.t / 1e10) + (it.st === "open" ? 3 : 0), 0)];
     // run(l): the trades with losing phase l (null: none), as { taken, phases }. types: the types in view, in BOT_LP_TYPES order.
@@ -22093,11 +22094,16 @@
     // setups on the alerts in view (sigLpRun, the engine every number of the phase comes from), a slice at a time so the page stays
     // free, and keeps the answer until the alerts, prices or settings change. A setup is { k: its key, lab: in words, p: what it swaps }.
     const LP_TRY = {}, LP_TRY_IND = { ema: "sigEma", vol: "sigVol", adx: "sigAdx" }, LP_TRY_MIN = 10, LP_TRY_SLICE = 16, LP_TRY_RUNS = 10000;   // view -> its last answer; trades a best one needs; ms at a time; mixes at 1,000 alerts
-    // Best by: R ÷ worst fall as everywhere on the tab, or Total R (by "tot"); the other one settles a tie.
-    const LP_TRY_BY = [["rdd", "R ÷ fall"], ["tot", "Total R"]], lpTryVal = (s, k) => s[k] == null ? -1e9 : s[k];
+    // Best by: R ÷ max drawdown as everywhere on the tab, Total R, and since v.369 (lakky 2026-12-23: "few things to be added like win
+    // rate and max drawdown ... i want this in best by") the highest win rate or the smallest max drawdown. Total R settles a tie, R ÷
+    // max drawdown one of Total R. A mix that hardly trades falls little and can win by luck: by those two only one with half the
+    // trades of the row without it (n0) or more can be best, the others come last. LP_TRY_MIX: Best mixes, searched once for each.
+    const LP_TRY_BY = [["rdd", "R ÷ fall"], ["tot", "Total R"], ["win", "Win rate"], ["dd", "Max drawdown"]], LP_TRY_MIX = { best: "rdd", bestTot: "tot", bestWin: "win", bestDd: "dd" };
+    const lpTryVal = (s, k) => s[k] == null ? -1e9 : k === "dd" ? -s.dd : s[k], lpTryHalf = by => by === "win" || by === "dd";
     const lpTryCmp = (a, b, by) => { const d = lpTryVal(b, by) - lpTryVal(a, by), o = by === "tot" ? "rdd" : "tot"; return Math.abs(d) > 1e-9 ? d : lpTryVal(b, o) - lpTryVal(a, o); };
-    const lpTryTop = (L, by) => L.reduce((m, r) => r.st.trades >= LP_TRY_MIN && r.st.rdd != null && (!m || lpTryCmp(m.st, r.st, by || "rdd") > 1e-9) ? r : m, null);
-    const lpTryRank = (L, by) => L.slice().sort((a, b) => (b.st.trades >= LP_TRY_MIN) - (a.st.trades >= LP_TRY_MIN) || lpTryCmp(a.st, b.st, by || "rdd"));
+    const lpTryFit = (s, by, n0) => s.trades >= Math.max(LP_TRY_MIN, lpTryHalf(by) ? n0 / 2 : 0);
+    const lpTryTop = (L, by, n0) => L.reduce((m, r) => lpTryFit(r.st, by, n0) && r.st.rdd != null && (!m || lpTryCmp(m.st, r.st, by || "rdd") > 1e-9) ? r : m, null);
+    const lpTryRank = (L, by, n0) => L.slice().sort((a, b) => lpTryFit(b.st, by, n0) - lpTryFit(a.st, by, n0) || lpTryCmp(a.st, b.st, by || "rdd"));
     // The lists: every TP with every trail, every stop move under target tR, and every EMA / BTC volatility / ADX setup of their rows.
     const lpTryExits = () => [].concat(...LP_EX_TGTS.map(tgt => [lpExNorm({ tgt })].concat(...TRAIL_STEPS.map(step => TRAIL_GAPS.map(gap => lpExNorm({ tgt, trail: { on: true, step, gap } }))))));
     function lpTryStops(tR, hold) {
@@ -22111,7 +22117,7 @@
     // What the runs share: the phase as it plays now, each filter's answer per alert, each alert's result per set of exits (both worked
     // out once), and run(p): the numbers with p swapped in. Off, it is tried as if on, with its rows left working for every trade.
     function lpTryCtx(items, lp0) {
-      const rows = sigIndRows(), bits = new Map(), alts = new Map(), of = (m, k, mk) => { let v = m.get(k); if (!v) m.set(k, v = mk()); return v; };
+      const rows = sigIndRows(), bits = new Map(), alts = new Map(), risk = fallRisk(), of = (m, k, mk) => { let v = m.get(k); if (!v) m.set(k, v = mk()); return v; };
       const lp = Object.assign({}, lp0, { on: true, pass: null, alt: null }, lp0.on ? null : { ind: [] });
       items.forEach((it, i) => { it.ix = i; });
       const test = (k, v) => { const b = of(bits, k + v, () => new Uint8Array(items.length)), f = lpIndTest(k, v); return (g, it) => { const x = b[it.ix]; if (x) return x === 1; const y = f(g); b[it.ix] = y ? 1 : 2; return y; }; };
@@ -22122,7 +22128,7 @@
         // (with nothing picked the phases still count, so their trades can be told)
         l.pass = fs.length ? (g, it) => fs.every(f => f(g, it)) : l.keep || a || b ? null : () => true;
         if (a || b) l.alt = (it, x, s) => (x && s ? c : x ? a : b)(it);
-        return botLpStats(sigLpRun(items, l), cut);
+        return botLpStats(sigLpRun(items, l), cut, risk);
       };
       return { items, lp, rows, run };
     }
@@ -22147,9 +22153,7 @@
       },
       *ema(C, T) { return yield* lpTryIndGen(C, T, "ema"); },
       *vol(C, T) { return yield* lpTryIndGen(C, T, "vol"); },
-      *adx(C, T) { return yield* lpTryIndGen(C, T, "adx"); },
-      *best(C, T) { return yield* lpTryMixes(C, T, "rdd"); },
-      *bestTot(C, T) { return yield* lpTryMixes(C, T, "tot"); }
+      *adx(C, T) { return yield* lpTryIndGen(C, T, "adx"); }
     };
     function* lpTryIndGen(C, T, k) {
       const row = C.rows[k] && C.lp.ind.indexOf(k) === -1 ? C.rows[k] : "";   // a row that works for every trade: the setups come on top of it
@@ -22157,8 +22161,7 @@
       return { base, row, rows: yield* lpTryList(C, lpTryInd(k).map(v => ({ k: v, g: v.split("|")[0], lab: lpCap(indShort(k, v)), p: lpTryOwn(C.lp, k, v) })), T) };
     }
     // Best mixes: the start and length as set, everything else of the phase from scratch. Each setting is tried alone, then the best
-    // setups of each in every pair and every three of settings; one row per pair / three, its best pick (by R ÷ worst fall, or by
-    // Total R; 10+ trades).
+    // setups of each in every pair and every three of settings; one row per pair / three, its best pick by what Best by says.
     const LP_MIX = [["keep", "Then trade"], ["ex", "TP / trail"], ["sl", "Trail SL"], ["ema", "EMA"], ["vol", "BTC volatility"], ["adx", "ADX"]];
     function* lpTryMixes(C, T, by) {
       const none = { keep: null, ex: null, sl: null, own: null, ind: [] }, types = lpTypesOf(C.items), tab = sigTgt(), x2 = tab ? null : lpExNorm({ tgt: "2R" }), rOf = x => (SIG_TGTS.find(t => t.k === x.tgt) || {}).r;
@@ -22182,7 +22185,7 @@
       for (const d of D) {
         const L = [];
         for (const o of d.opts) { const p = join([o]); T.n++; if (p) L.push({ o, st: C.run(p), p }); yield; }
-        d.top = lpTryRank(L.filter(x => !same(x.st) && x.st.trades >= LP_TRY_MIN && x.st.rdd != null), by); if (d.top.length) rows.push(row([d], [d.top[0].o], d.top[0].p, d.top[0].st));
+        d.top = lpTryRank(L.filter(x => !same(x.st) && x.st.trades >= LP_TRY_MIN && x.st.rdd != null), by, b.trades); if (d.top.length) rows.push(row([d], [d.top[0].o], d.top[0].p, d.top[0].st));
       }
       // How many of each go into the mixes: fewer in a big view, so it takes about as long.
       const cap = Math.max(600, Math.min(LP_TRY_RUNS, Math.round(LP_TRY_RUNS * 1000 / Math.max(1, C.items.length)))), F = [];
@@ -22195,7 +22198,7 @@
           if (i < f.length) { for (const o of f[i].top.slice(0, K)) yield* go(i + 1, parts.concat(o.o)); return; }
           const p = join(parts); T.n++; if (!p) return;
           const st = C.run(p); tried++;
-          best = lpTryTop([best, { parts, p, st }].filter(Boolean), by); yield;
+          best = lpTryTop([best, { parts, p, st }].filter(Boolean), by, b.trades); yield;
         };
         yield* go(0, []);
         if (best) rows.push(row(f, best.parts, best.p, best.st));
@@ -22207,13 +22210,13 @@
     // starts it again and drops the one under way.
     function sigLpTry(id, kind, items, lp) {
       items.forEach(lpPutBack);
-      const pairs = items.map(it => it.pr), mix = id === "best" || id === "bestTot", walks = mix || id === "exit" || id === "sl", ind = !walks || (mix && sigView.lpCrypto), ws = lpWalkSig(items), draw = () => withOutcomeCache(() => inSigScope(renderSigLp));
+      const pairs = items.map(it => it.pr), mix = LP_TRY_MIX[id], walks = mix || id === "exit" || id === "sl", ind = !walks || (mix && sigView.lpCrypto), ws = lpWalkSig(items), draw = () => withOutcomeCache(() => inSigScope(renderSigLp));
       // What the answer hangs on. The setting a view tries is left out of it (its rows are the same whichever one is on), so a tap
       // on a row does not start it again; Best mixes hangs only on the start and the length.
       const rows = sigIndRows(), sh = lp.on ? lp.ind : [], free = mix ? sh : sh.filter(k => k === id);
       const uses = mix ? { by: lp.by, n: lp.n, hold: lp.hold } : Object.assign({}, lp, { on: true, ind: sh.filter(k => k !== id) }, id === "exit" ? { ex: null } : LP_TRY_IND[id] ? { own: lpOwnNorm(Object.assign({}, lp.own, { [id]: "" })) } : null);
       free.forEach(k => { rows[k] = ""; });
-      const key = JSON.stringify([kind, lpItemsSig(items), ws, sigEmaGen, uses, rows, BS_RULE_KEYS.map(k => state.ui[k]), sigNoFee(), state.ui.sigSkipTiny === true]);
+      const key = JSON.stringify([kind, lpItemsSig(items), ws, sigEmaGen, uses, rows, BS_RULE_KEYS.map(k => state.ui[k]), sigNoFee(), state.ui.sigSkipTiny === true, mix ? fallRisk() : 0]);
       let T = LP_TRY[id];
       if (T && T.key === key) return T;
       // Prices first, and the daily candles. With Exit at on Scanner nothing asked for the prices yet; asked: nothing more to read.
@@ -22223,9 +22226,12 @@
         if (left && LP_TRY.asked !== asked) { LP_TRY.asked = asked; setTimeout(() => { slcLoad(slcWant(pairs)); tgtLoad(pairs); if (!tgtBusy && !slcBusy && !dcxPending()) draw(); }, 0); return { wait: "Reading prices", left }; }
       }
       if (ind) { const left = Math.max(sigEmaLoad(pairs, { src: "coin" }, renderSignalsTable), sigEmaLoad(pairs, { src: "btc" }, renderSignalsTable)); if (left) return { wait: "Reading daily candles", left }; }
-      const C = lpTryCtx(items, lp), set = () => JSON.stringify([sigKind(), BS_RULE_KEYS.map(k => state.ui[k]), sigNoFee(), state.ui.sigSkipTiny === true]), was = set();
+      // The orders of Best mixes share what their runs work out (each alert under each TP, trail and stop), and only the one picked goes on.
+      if (mix) Object.keys(LP_TRY_MIX).forEach(k => { if (LP_TRY[k] && LP_TRY[k].wait) delete LP_TRY[k]; });
+      const C = mix && LP_TRY.ctx && LP_TRY.ctx.key === key ? LP_TRY.ctx.C : lpTryCtx(items, lp), set = () => JSON.stringify([sigKind(), BS_RULE_KEYS.map(k => state.ui[k]), sigNoFee(), state.ui.sigSkipTiny === true]), was = set();
+      if (mix) LP_TRY.ctx = { key, C };
       T = LP_TRY[id] = { key, n: 0, of: 0, wait: "Testing", run: C.run };
-      const it = LP_TRY_GEN[id](C, T), step = (ms, first) => {
+      const it = mix ? lpTryMixes(C, T, mix) : LP_TRY_GEN[id](C, T), step = (ms, first) => {
         // Settings changed since (the trades are scored with the ones in force): no longer needed, or started again when it is.
         if (LP_TRY[id] !== T) return;
         if (set() !== was) { delete LP_TRY[id]; return; }
@@ -27621,6 +27627,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.369', pr: 276, title: 'Losing phase: win rate and max drawdown', pts: ['Best mixes has a Win rate and a Max drawdown column, for every mix, yours and normal. Max drawdown is in R and in % of the account at your Demo account\'s risk', 'Best by has Win rate and Max drawdown too, also in TP and trail, Trail SL, EMA, BTC volatility and ADX. By those two only settings that keep at least half of the trades count', 'Worst fall is now called Max drawdown on this tab: the same number'] },
       { v: '2026-12-23.368', pr: 275, title: 'Losing phase: Trail SL, a For list, every setting tested', pts: ['New Trail SL line in the Losing phase row: Off, BE, SL shift or a stop that follows the price, with its own time. For is now one list: until I win, 1 to 6 days, 1 week or 2 weeks', 'The Losing phase tab shows the numbers of every TP and trail, Trail SL, EMA, BTC volatility and ADX setting, also when that row is on for every trade. Tap one to use it', 'Best mixes finds the best 2 or 3 settings together, by R ÷ fall or by total R. Best settings tries the new ones too'] },
       { v: '2026-12-23.367', pr: 274, title: 'Buttons on top on every tab', pts: ['Signals, Analysis, Dashboard and Settings now work like Breakdowns: tap a button, read the answer in one line, the table and its main numbers stand side by side in the same place every time. The Backtest report was over 6 screens long; each of its 19 views fits about one', 'Nothing is cut: every number is still there, each in one place. On an iPad and a phone the wide tables become two-line rows or cards, so no column runs off the side', 'Fixed: since the 22 Dec history update the bot\'s trades read "Not in the backtest" and its skipped alerts "not loaded". They find their alert again'] },
       { v: '2026-12-23.366', pr: 273, title: 'Market: every row shows its real numbers', pts: ['By BTC trend and By BTC move counted only alerts whose prices were already read, so the rows outside your BTC filter were far too low: on Trendline slot 5 Sideways showed 1 to 5 trades, it is 1,000 (-189.71R)', 'Market now reads the missing prices by itself. A row says how many are to go and shows its numbers once all of its own are in; if some can\'t be read it says so, with Retry', 'Reading prices takes about half the time on every section: the tab redraws less while it reads'] },
@@ -29291,70 +29298,74 @@
     function plLpViews(where, rep, lp, S, per) {
       const bot = where === 'bot', p = bot ? 'botLp' : 'sigLp', dp = 'data-' + p.toLowerCase(), fn = p + 'Set', has = lp.keep != null || !!lp.pass || !!lp.alt, b = rep.base, w = rep.now, R = v => cxR(v, 2), F = v => v.toFixed(1) + 'R';
       const run = (by, n) => n + (by === 'days' ? ' losing days' : ' losses') + ' in a row', hold = lpHoldTxt, mix = k => k.length ? k.map(lpTypeLab).join(' + ') : 'Nothing (a pause)';
-      const dd = v => v ? '<span class="pl-neg">−' + F(v) + '</span>' : '0R', rat = v => v == null ? 'no fall' : v.toFixed(2), star = ' <span class="pl-star" title="Best R ÷ drawdown, from 10 trades or more">★</span>', now = '<span class="pl-mut">in use</span>';
-      const cols = l => [[l], ['Phases', 1], ['Total R', 1], ['Against normal', 1], ['Worst fall', 1], ['R ÷ fall', 1, 'title="Total R divided by the worst fall (max drawdown)"']], nums = r => [r.ph, '<b>' + plRv(r.tot) + '</b>', plRv(r.tot - b.tot), dd(r.dd), rat(r.rdd)];
+      const dd = v => v ? '<span class="pl-neg">−' + F(v) + '</span>' : '0R', rat = v => v == null ? 'no fall' : v.toFixed(2), stars = t => ' <span class="pl-star" title="Best ' + t + '">★</span>', star = stars('R ÷ drawdown, from 10 trades or more'), now = '<span class="pl-mut">in use</span>', won = v => v == null ? 'none' : v.toFixed(1) + '%';
+      const rdT = 'title="Total R divided by the max drawdown"', cols = l => [[l], ['Phases', 1], ['Total R', 1], ['Against normal', 1], ['Max drawdown', 1], ['R ÷ fall', 1, rdT]], nums = r => [r.ph, '<b>' + plRv(r.tot) + '</b>', plRv(r.tot - b.tot), dd(r.dd), rat(r.rdd)];
       const beats = x => !!x && x.rdd > (b.rdd == null ? -Infinity : b.rdd), top1 = L => L.reduce((m, r) => r.trades >= 10 && r.rdd != null && (!m || r.rdd > m.rdd) ? r : m, null);
       const act = '<div class="pl-seg sm">' + [['off', 'Off'], ['on', 'On']].map(x => plChip(lp.on === (x[0] === 'on'), x[1], bot ? (lp.on === (x[0] === 'on') ? 'void 0' : fn + "('on')") : fn + "('onoff','" + x[0] + "')", 'data-lpq="' + x[0] + '"')).join('') + '</div>' + (bot ? '' : '<button type="button" class="pl-btn" onclick="plRowOpen(\'lp\')">Its settings</button>');
       const o = { act, note: [{ id: p + 'Rule', t: lpRule(lp, S).replace('on a suggestion below', 'on a row of What to trade') + (bot || lpActive(lp) ? '' : ' It is ' + (lp.on ? 'on with nothing picked' : 'off') + ', so the other pages are not changed.') + (per.mode === 'all' ? '' : ' This Period only: pick All for the long run.') }] };
       const how = 'Backtest only: the live bot trades as before. The phase counts the trades ' + (bot ? 'this tab takes' : 'in view') + ', closed in time order; a losing day is an IST day whose closed trades add up under 0R, and it counts once the day is over.', hw = bot ? '' : how;
       const tap = (r, on, cells, call, lab) => ({ cls: on ? 'on' : '', attr: dp + 'opt="' + esc(lab) + '" onclick="' + call + '" style="cursor:pointer"', cells });
-      const side = (x, xl, y, yl) => [x ? cxF('Best ★', R(x.tot), xl + ', worst fall ' + F(x.dd), cxTone(x.tot)) : null, y && y !== x ? cxF('Yours now', R(y.tot), yl + ', worst fall ' + F(y.dd), cxTone(y.tot)) : null, y && y === x ? cxF('Yours now', 'The best one', yl) : null, cxF('Normal, no phase', R(b.tot), cxN(b.trades, 'trade') + ', worst fall ' + F(b.dd), cxTone(b.tot))].filter(Boolean);
+      const side = (x, xl, y, yl) => [x ? cxF('Best ★', R(x.tot), xl + ', max drawdown ' + F(x.dd), cxTone(x.tot)) : null, y && y !== x ? cxF('Yours now', R(y.tot), yl + ', max drawdown ' + F(y.dd), cxTone(y.tot)) : null, y && y === x ? cxF('Yours now', 'The best one', yl) : null, cxF('Normal, no phase', R(b.tot), cxN(b.trades, 'trade') + ', max drawdown ' + F(b.dd), cxTone(b.tot))].filter(Boolean);
       // The tried settings (sigLpTry): what is shown while they run, and a list of them best first with the ones without it under it.
       const rk = where === 'sig' ? vwSub('sigLpRank', LP_TRY_BY) : 'rdd', rkSeg = '<div class="pl-seg sm"><span>Best by</span>' + LP_TRY_BY.map(x => plChip(x[0] === rk, x[1], "vwSubSet('lp','sigLpRank','" + x[0] + "')", 'data-vws="sigLpRank:' + x[0] + '" aria-pressed="' + (x[0] === rk) + '"')).join('') + '</div>';
+      // The answer's numbers, and what the stars and the notes say of the order picked.
+      const three = (s, vs) => R(s.tot) + ', ' + won(s.win) + (vs ? ', ' : ' won, max drawdown ') + F(s.dd), rkIs = { rdd: 'R ÷ fall (total R ÷ max drawdown)', tot: 'total R', win: 'win rate', dd: 'max drawdown' }[rk], rkStar = stars('by ' + rkIs + ', from ' + (lpTryHalf(rk) ? 'half of the usual trades' : '10 trades') + ' or more'), rkFew = rk === 'win' ? 'a few trades can win by luck' : 'what hardly trades hardly falls';
       const trying = (q, T, ctl) => ({ ...o, q, a: ['', T.wait, '…'], ctl: ctl || '', main: '<div class="pl-box pl-empty" id="sigLpTrying">' + esc(lpTryWait(T)) + '</div>' });
       const tried = (id, q, l1, of) => {
         const T = rep.tries(id), tk = 'sigLpTry_' + id; if (T.wait) return trying(q, T);
         const v = of(T), K = v.K, g = K ? vwSub(tk, K) : 'all', tm = g === 'time' ? v.time : null, inOwn = LP_TRY_IND[id], cur = tm ? tm.cur : inOwn ? (lp.own && lp.own[id]) || (lp.on && lp.ind.indexOf(id) !== -1 ? sigIndRows()[id] : '') : v.cur;
-        const all = tm ? T.times : T.rows, L0 = tm || g === 'all' ? all : all.filter(r => g === 'multi' ? ['stack', 'cross', 'nochop'].indexOf(r.g) !== -1 : r.g === g), L = K && !tm ? lpTryRank(L0, rk) : L0, base = tm ? [] : T.base, best = lpTryTop(base.concat(all), rk), b0 = T.base[0], mine = all.concat(base).find(r => r.k === cur) || b0;
+        const all = tm ? T.times : T.rows, L0 = tm || g === 'all' ? all : all.filter(r => g === 'multi' ? ['stack', 'cross', 'nochop'].indexOf(r.g) !== -1 : r.g === g), b0 = T.base[0], L = K && !tm ? lpTryRank(L0, rk, b0.st.trades) : L0, base = tm ? [] : T.base, best = lpTryTop(base.concat(all), rk, b0.st.trades), mine = all.concat(base).find(r => r.k === cur) || b0;
         const pg = K && !tm ? vwPage(L, 8, (state.ui.vwPg || {})[tk], "vwPgSet('lp','" + tk + "',$)") : { rows: L, html: '' }, n = (r, k) => v.with && r.st.slN ? r.st['sl' + k] : r.st['in' + k];
-        const row = (r, cls) => ({ cls: [cls, r.k === cur ? 'on' : ''].filter(Boolean).join(' '), attr: dp + 'try="' + esc(r.k) + '" onclick="lpTryUse(\'' + id + '\',this.dataset.siglptry)" style="cursor:pointer"', cells: ['<b>' + esc(r.lab) + '</b>' + (r === best ? star : ''), r.st.trades, n(r, 'N'), n(r, 'N') ? plRv(n(r, 'Tot')) : '0', r.st.trades ? pct(r.st.win) : 'none', '<b>' + plRv(r.st.tot) + '</b>', r.st.trades ? plRv(r.st.avg) : 'none', dd(r.st.dd), rat(r.st.rdd)] });
-        const fig = (l, r) => cxF(l, R(r.st.tot), r.lab + ', worst fall ' + F(r.st.dd), cxTone(r.st.tot));
-        return { ...o, q: tm ? tm.q : q, a: !best ? ['', 'Too few trades', ' to compare.'] : best === b0 ? ['', 'None of them beat “' + b0.lab.replace(/ \(.*/, '') + '”', ', ' + R(b0.st.tot) + ' with a worst fall of ' + F(b0.st.dd) + '.'] : ['Best in the past: ', best.lab, ', ' + R(best.st.tot) + ' with a worst fall of ' + F(best.st.dd) + (tm ? '.' : '. ' + b0.lab.replace(/ \(.*/, '') + ': ' + R(b0.st.tot) + ' and ' + F(b0.st.dd) + '.')],
+        const row = (r, cls) => ({ cls: [cls, r.k === cur ? 'on' : ''].filter(Boolean).join(' '), attr: dp + 'try="' + esc(r.k) + '" onclick="lpTryUse(\'' + id + '\',this.dataset.siglptry)" style="cursor:pointer"', cells: ['<b>' + esc(r.lab) + '</b>' + (r === best ? rkStar : ''), r.st.trades, n(r, 'N'), n(r, 'N') ? plRv(n(r, 'Tot')) : '0', won(r.st.win), '<b>' + plRv(r.st.tot) + '</b>', r.st.trades ? plRv(r.st.avg) : 'none', dd(r.st.dd), rat(r.st.rdd)] });
+        const fig = (l, r) => cxF(l, R(r.st.tot), r.lab + ', ' + won(r.st.win) + ' won, max drawdown ' + F(r.st.dd), cxTone(r.st.tot)), nm0 = b0.lab.replace(/ \(.*/, '');
+        return { ...o, q: tm ? tm.q : q, a: !best ? ['', 'Too few trades', ' to compare.'] : best === b0 ? ['', 'None of them beat “' + nm0 + '”', ': ' + three(b0.st) + '.'] : ['Best in the past: ', best.lab, ', ' + three(best.st) + (tm ? '.' : '. ' + nm0 + ': ' + three(b0.st, 1) + '.')],
           ctl: '<div class="lp-ctl">' + (K ? vwSeg('lp', tk, K, g) : '') + rkSeg + '</div>' + pg.html,
-          main: plTbl([[tm ? tm.l : l1], ['Trades', 1], [v.with ? 'With it' : 'In the phase', 1], ['Their R', 1], ['Won', 1], ['Total R', 1], ['Average R', 1], ['Worst fall', 1], ['R ÷ fall', 1, 'title="Total R divided by the worst fall (max drawdown)"']], pg.rows.map(r => row(r)).concat(base.map(r => row(r, 'mut'))), { id: 'sigLpTry', cls: 'pl-stack t1 vt vt-le' }),
-          facts: best ? [fig('Best ★', best), mine === best ? cxF('Yours now', 'The best one', mine.lab) : fig('Yours now', mine), cxF('Normal, no phase', R(b.tot), cxN(b.trades, 'trade') + ', worst fall ' + F(b.dd), cxTone(b.tot)), cxF('Setups tried', cxInt(all.length), 'with your start, length and other picks')] : [],
-          how: (tm ? tm.how : v.how) + (T.row ? 'Your ' + lpIndName(id) + ' row (' + indShort(id, T.row) + ') works for every trade, so each one here comes on top of it; tap ' + lpIndName(id) + ' under Filters to use the row only in the phase. ' : '') + 'Your other picks stay as they are. Tap a row to use it. ' + hw };
+          main: plTbl([[tm ? tm.l : l1], ['Trades', 1], [v.with ? 'With it' : 'In the phase', 1], ['Their R', 1], ['Win rate', 1], ['Total R', 1], ['Average R', 1], ['Max drawdown', 1], ['R ÷ fall', 1, rdT]], pg.rows.map(r => row(r)).concat(base.map(r => row(r, 'mut'))), { id: 'sigLpTry', cls: 'pl-stack t1 vt vt-le' }),
+          facts: best ? [fig('Best ★', best), mine === best ? cxF('Yours now', 'The best one', mine.lab) : fig('Yours now', mine), cxF('Normal, no phase', R(b.tot), cxN(b.trades, 'trade') + ', ' + won(b.win) + ' won, max drawdown ' + F(b.dd), cxTone(b.tot)), cxF('Setups tried', cxInt(all.length), 'with your start, length and other picks')] : [],
+          how: (tm ? tm.how : v.how) + (lpTryHalf(rk) ? 'Best by ' + rkIs + ' counts only what takes half the trades of “' + nm0 + '” or more: ' + rkFew + '. ' : '') + (T.row ? 'Your ' + lpIndName(id) + ' row (' + indShort(id, T.row) + ') works for every trade, so each one here comes on top of it; tap ' + lpIndName(id) + ' under Filters to use the row only in the phase. ' : '') + 'Your other picks stay as they are. Tap a row to use it. ' + hw };
       };
       const f = {
         mix() {
           const sug = lpSuggest(rep), cur = lp.keep ? lp.keep.join() : null, top = sug[0], ok = beats(top), mine = cur != null && !sug.some(x => x.keep.join() === cur) ? rep.mixes.find(x => x.keep.join() === cur) : null;
           const row = (x, best) => { const k = x.keep.join(), on = k === cur; return { cls: on ? 'on' : '', attr: dp + 'mix="' + esc(k) + '"', cells: ['<b>' + esc(mix(x.keep)) + '</b>' + (best ? star : '')].concat(nums(x), on && lp.on ? now : '<button type="button" class="pl-btn" onclick="' + fn + '(\'mix\',\'' + k + '\')">Use</button>') }; };
           return { ...o, q: 'What should you trade after ' + run(lp.by, lp.n) + '?',
-            a: !top ? ['', rep.types.length ? 'Not enough trades yet' : 'No alerts of these types in view', rep.types.length ? ': a mix needs 10 or more.' : '.'] : ok ? ['Best in the past: ', top.keep.length ? 'only ' + mix(top.keep) : 'nothing, a pause', ' ' + hold(lp.hold) + '. It made ' + R(top.tot) + ' with a worst fall of ' + F(top.dd) + '; trading everything made ' + R(b.tot) + ' with ' + F(b.dd) + '.'] : ['', 'Trade everything', ': no mix beats normal on R ÷ drawdown here.'],
+            a: !top ? ['', rep.types.length ? 'Not enough trades yet' : 'No alerts of these types in view', rep.types.length ? ': a mix needs 10 or more.' : '.'] : ok ? ['Best in the past: ', top.keep.length ? 'only ' + mix(top.keep) : 'nothing, a pause', ' ' + hold(lp.hold) + '. It made ' + R(top.tot) + ' with a max drawdown of ' + F(top.dd) + '; trading everything made ' + R(b.tot) + ' with ' + F(b.dd) + '.'] : ['', 'Trade everything', ': no mix beats normal on R ÷ drawdown here.'],
             main: plTbl(cols('Trade only').concat([['', 1]]), sug.map((x, i) => row(x, !i && ok)).concat(mine ? [row(mine)] : [], [{ cls: 'mut', attr: dp + 'mix="normal"', cells: ['Everything (normal)', 0, '<b>' + plRv(b.tot) + '</b>', '0', dd(b.dd), rat(b.rdd), ''] }]), { id: p + 'Mix', cls: 'pl-stack t1 vt vt-lm' }),
-            facts: top ? [cxF('With the best mix', R(top.tot), 'normal ' + R(b.tot), cxTone(top.tot)), cxF('Its worst fall', top.dd ? '−' + F(top.dd) : '0R', 'normal ' + (b.dd ? '−' + F(b.dd) : '0R'), top.dd ? 'neg' : ''), cxF('Losing phases', String(top.ph), run(lp.by, lp.n) + ', then ' + hold(lp.hold)), cxF('Mixes tried', String(rep.mixes.length), 'of ' + cxN(rep.types.length, 'type'))] : [],
-            how: 'Every mix of the types here was tested with this start and length. The best R ÷ worst fall comes first, from 10 trades or more. Use turns it on' + (bot ? ' here' : ', and every page of this tab follows it') + '. ' + how };
+            facts: top ? [cxF('With the best mix', R(top.tot), 'normal ' + R(b.tot), cxTone(top.tot)), cxF('Its max drawdown', top.dd ? '−' + F(top.dd) : '0R', 'normal ' + (b.dd ? '−' + F(b.dd) : '0R'), top.dd ? 'neg' : ''), cxF('Losing phases', String(top.ph), run(lp.by, lp.n) + ', then ' + hold(lp.hold)), cxF('Mixes tried', String(rep.mixes.length), 'of ' + cxN(rep.types.length, 'type'))] : [],
+            how: 'Every mix of the types here was tested with this start and length. The best R ÷ max drawdown comes first, from 10 trades or more. Use turns it on' + (bot ? ' here' : ', and every page of this tab follows it') + '. ' + how };
         },
         cmp() {
           const ch = (x, y, good, g) => { if (x == null || y == null) return ''; const v = y - x, z = Math.abs(v) < 0.005; return z ? '0' : '<span class="' + (!good ? '' : v * good > 0 ? 'pl-pos' : 'pl-neg') + '">' + (g ? g(v) : plNum(v)) + '</span>'; }, int = v => plNum(Math.round(v), 0), T = v => v == null ? 'none' : plRv(v), P = rep.phases, S1 = k => P.reduce((a, q) => a + q[k], 0);
           const kept = S1('kept'), sk = S1('skipped'), rK = S1('rKept'), rS = S1('rSkip'), days = P.reduce((a, q) => a + Math.max(0, (isFinite(q.e) ? q.e : Date.now()) - q.s), 0) / 864e5, up = w.tot - b.tot, less = b.dd - w.dd, z = v => Math.abs(v) < 0.005;
-          const X = [['Total R', T(b.tot), T(w.tot), ch(b.tot, w.tot, 1)], ['Trades', b.trades, w.trades, ch(b.trades, w.trades, 0, int)], ['Won', b.trades ? pct(b.win) : 'none', w.trades ? pct(w.win) : 'none', ch(b.win, w.win, 1, v => plNum(v, 1) + ' points')], ['Worst losing run', b.ls, w.ls, ch(b.ls, w.ls, -1, int)], ['Average R', b.trades ? T(b.avg) : 'none', w.trades ? T(w.avg) : 'none', ch(b.avg, w.avg, 1)],
-            ['Worst fall', b.dd ? plRv(-b.dd) : '0', w.dd ? plRv(-w.dd) : '0', ch(b.dd, w.dd, -1)], ['R ÷ worst fall', rat(b.rdd), rat(w.rdd), ch(b.rdd, w.rdd, 1)], ['Profit factor', rat(b.pf), rat(w.pf), ch(b.pf, w.pf, 1)], ['Average win', T(b.avgW), T(w.avgW), ch(b.avgW, w.avgW, 1)], ['Average loss', T(b.avgL), T(w.avgL), ch(b.avgL, w.avgL, 1)], ['Best trade', T(b.best), T(w.best), ch(b.best, w.best, 1)], ['Worst trade', T(b.worst), T(w.worst), ch(b.worst, w.worst, 1)]];
-          return { ...o, q: 'Does this losing phase help?', a: z(up) && z(less) ? ['', 'It changes nothing', ' in this period.'] : [up > 0 && less > 0 ? 'Yes, it made more with smaller falls: ' : up > 0 ? 'It made more, but the falls got ' + (z(less) ? 'no smaller' : 'deeper') + ': ' : less > 0 ? 'It made less, with smaller falls: ' : 'No, it made less: ', R(up), ' and a worst fall of ' + F(w.dd) + ' instead of ' + F(b.dd) + '.'], cls: 'cx-sm',
+          const X = [['Total R', T(b.tot), T(w.tot), ch(b.tot, w.tot, 1)], ['Trades', b.trades, w.trades, ch(b.trades, w.trades, 0, int)], ['Win rate', won(b.win), won(w.win), ch(b.win, w.win, 1, v => plNum(v, 1) + ' points')], ['Worst losing run', b.ls, w.ls, ch(b.ls, w.ls, -1, int)], ['Average R', b.trades ? T(b.avg) : 'none', w.trades ? T(w.avg) : 'none', ch(b.avg, w.avg, 1)],
+            ['Max drawdown', b.dd ? plRv(-b.dd) : '0', w.dd ? plRv(-w.dd) : '0', ch(b.dd, w.dd, -1)], ['R ÷ max drawdown', rat(b.rdd), rat(w.rdd), ch(b.rdd, w.rdd, 1)], ['Profit factor', rat(b.pf), rat(w.pf), ch(b.pf, w.pf, 1)], ['Average win', T(b.avgW), T(w.avgW), ch(b.avgW, w.avgW, 1)], ['Average loss', T(b.avgL), T(w.avgL), ch(b.avgL, w.avgL, 1)], ['Best trade', T(b.best), T(w.best), ch(b.best, w.best, 1)], ['Worst trade', T(b.worst), T(w.worst), ch(b.worst, w.worst, 1)]];
+          return { ...o, q: 'Does this losing phase help?', a: z(up) && z(less) ? ['', 'It changes nothing', ' in this period.'] : [up > 0 && less > 0 ? 'Yes, it made more with smaller falls: ' : up > 0 ? 'It made more, but the falls got ' + (z(less) ? 'no smaller' : 'deeper') + ': ' : less > 0 ? 'It made less, with smaller falls: ' : 'No, it made less: ', R(up), ' and a max drawdown of ' + F(w.dd) + ' instead of ' + F(b.dd) + '.'], cls: 'cx-sm',
             main: plTbl([['Number'], ['Normal', 1], ['With the phase', 1], ['Change', 1]], X.map(x => ({ attr: dp + 'row="' + x[0] + '"', cells: ['<b>' + x[0] + '</b>'].concat(x.slice(1)) })), { id: p + 'Cmp', cls: 'pl-stack t1 vt vt-lc' }),
             facts: P.length ? [cxF('Losing phases', String(P.length), Math.round(days) + ' days in all', '', p + 'Phases'), cxF('Went in during them', R(rK), cxN(kept, 'trade') + (w.inN ? ', ' + pct(w.inWin * 100) + ' of ' + w.inN + ' closed won' : ''), cxTone(rK)), cxF('Skipped during them', R(rS), cxN(sk, 'trade') + ': what they would have made', cxTone(rS)), sk ? cxF('So the filter', (rS < 0 ? 'saved ' : 'cost ') + cxAbs(rS, 2), 'by leaving those out', rS < 0 ? 'pos' : 'neg') : null, lp.sl ? cxF('On its Trail SL', R(w.slTot), cxN(w.slN, 'trade') + ' with ' + lpSlSay(lp.sl), cxTone(w.slTot)) : null].filter(Boolean) : [cxF('Losing phases', '0', 'none in this period with this start', '', p + 'Phases')], how };
         },
         start() {
           const best = top1(rep.starts), K = [['trades', 'Losing trades in a row'], ['days', 'Losing days in a row']], by = vwSub(p + 'By', K, lp.by), X = rep.starts.filter(r => r.by === by), mine = rep.starts.find(r => r.by === lp.by && r.n === lp.n);
-          return { ...o, q: 'When should the phase start?', a: best ? ['Best in the past: ', 'after ' + run(best.by, best.n), ', ' + R(best.tot) + ' with a worst fall of ' + F(best.dd) + '.'] : ['', 'Too few trades', ' to compare.'], ctl: vwSeg(bot ? 'bot' : 'lp', p + 'By', K, by),
+          return { ...o, q: 'When should the phase start?', a: best ? ['Best in the past: ', 'after ' + run(best.by, best.n), ', ' + R(best.tot) + ' with a max drawdown of ' + F(best.dd) + '.'] : ['', 'Too few trades', ' to compare.'], ctl: vwSeg(bot ? 'bot' : 'lp', p + 'By', K, by),
             main: plTbl(cols('Start after'), X.map(r => tap(r, r === mine, [r.n + (by === 'days' ? ' losing days' : ' losses') + (r === best ? star : '')].concat(nums(r)), fn + "('start','" + by + ':' + r.n + "')", r.n + (by === 'days' ? ' losing days' : ' losses'))), { id: p + 'Starts', cls: 'pl-stack t1 vt vt-lm6' }), facts: side(best, best && 'after ' + run(best.by, best.n), mine, 'after ' + run(lp.by, lp.n)), how: 'The same types and length, only the start changes. Tap a row to use it. ' + hw };
         },
         hold() {
           const best = top1(rep.holds), nm = lpHoldLab, mine = rep.holds.find(r => r.hold === lp.hold);
-          return { ...o, q: 'How long should the phase last?', a: best ? ['Best in the past: ', nm(best.hold).toLowerCase(), ', ' + R(best.tot) + ' with a worst fall of ' + F(best.dd) + '.'] : ['', 'Too few trades', ' to compare.'],
+          return { ...o, q: 'How long should the phase last?', a: best ? ['Best in the past: ', nm(best.hold).toLowerCase(), ', ' + R(best.tot) + ' with a max drawdown of ' + F(best.dd) + '.'] : ['', 'Too few trades', ' to compare.'],
             main: plTbl(cols('The phase lasts'), rep.holds.map(r => tap(r, r === mine, [nm(r.hold) + (r === best ? star : '')].concat(nums(r)), fn + "('hold','" + r.hold + "')", nm(r.hold))), { id: p + 'Holds', cls: 'pl-stack t1 vt vt-lm6' }), facts: side(best, best && nm(best.hold).toLowerCase(), mine, nm(lp.hold).toLowerCase()), how: 'The same start and types, only the length changes. Tap a row to use it. ' + hw };
         },
         best() {
-          const q = 'Which 2 or 3 settings work best together?', id = rk === 'tot' ? 'bestTot' : 'best', T = rep.tries(id); if (T.wait) return trying(q, T, rkSeg);
-          const K = [['23', '2 or 3 settings'], ['2', '2 settings'], ['3', '3 settings'], ['1', 'One alone']], g = vwSub('sigLpMix', K), L = lpTryRank(T.rows.filter(r => g.indexOf(String(r.n)) !== -1), rk), top = lpTryTop(L, rk), base = T.base[0].st;
+          const q = 'Which 2 or 3 settings work best together?', id = Object.keys(LP_TRY_MIX).find(k => LP_TRY_MIX[k] === rk), T = rep.tries(id); if (T.wait) return trying(q, T, rkSeg);
+          const K = [['23', '2 or 3 settings'], ['2', '2 settings'], ['3', '3 settings'], ['1', 'One alone']], g = vwSub('sigLpMix', K), base = T.base[0].st, L = lpTryRank(T.rows.filter(r => g.indexOf(String(r.n)) !== -1), rk, base.trades), top = lpTryTop(L, rk, base.trades);
           const mine = lpActive(Object.assign({}, lp)) ? T.run({ keep: lp.keep, ex: lp.ex, sl: lp.sl, own: lp.own, ind: lp.ind, rows: sigIndRows() }) : null, like = s => mine && s.trades === mine.trades && Math.abs(s.tot - mine.tot) < 1e-9 && Math.abs(s.dd - mine.dd) < 1e-9;
-          const cells = s => [s.trades, '<b>' + plRv(s.tot) + '</b>', plRv(s.tot - base.tot), dd(s.dd), rat(s.rdd), s.newN ? plRv(s.newTot) : 'none'], pg = vwPage(L, 8, (state.ui.vwPg || {}).sigLpMix, "vwPgSet('lp','sigLpMix',$)");
-          return { ...o, q, a: !top ? ['', 'Too few trades', ' to compare.'] : ['Best in the past: ', top.lab, ', ' + R(top.st.tot) + ' with a worst fall of ' + F(top.st.dd) + (mine ? '. Yours now: ' + R(mine.tot) + ' and ' + F(mine.dd) + '.' : '. Normal: ' + R(base.tot) + ' and ' + F(base.dd) + '.')],
+          // The max drawdown in R, and under it what it does to the account at the Demo account's risk a trade.
+          const fr = fallRisk() * 100, risk = (fr % 1 ? fr.toFixed(1) : fr.toFixed(0)) + '% risk a trade', acc = s => '−' + s.ddp.toFixed(0) + '%';
+          const cells = s => [s.trades, won(s.win), '<b>' + plRv(s.tot) + '</b>', plRv(s.tot - base.tot), dd(s.dd) + (s.dd ? '<small>' + acc(s) + '</small>' : ''), rat(s.rdd), s.newN ? plRv(s.newTot) : 'none'], pg = vwPage(L, 8, (state.ui.vwPg || {}).sigLpMix, "vwPgSet('lp','sigLpMix',$)");
+          return { ...o, q, a: !top ? ['', 'Too few trades', ' to compare.'] : ['Best in the past: ', top.lab, ', ' + three(top.st) + (mine ? '. Yours now: ' + three(mine, 1) : '. Normal: ' + three(base, 1)) + '.'],
             ctl: '<div class="lp-ctl">' + vwSeg('lp', 'sigLpMix', K, g) + rkSeg + '</div>' + pg.html,
-            main: plTbl([['The settings'], ['Trades', 1], ['Total R', 1], ['Against normal', 1], ['Worst fall', 1], ['R ÷ fall', 1, 'title="Total R divided by the worst fall (max drawdown)"'], ['Newest 30%', 1, 'title="What the newest 30% of the trades made"'], ['', 1]], pg.rows.map(r => ({ cls: like(r.st) ? 'on' : '', attr: dp + 'try="' + esc(r.k) + '" title="' + esc(r.sets.join(' + ')) + '"', cells: ['<b>' + r.parts.map(esc).join(' · ') + '</b>' + (r === top ? star : '')].concat(cells(r.st), like(r.st) ? now : '<button type="button" class="pl-btn" onclick="lpTryUse(\'' + id + '\',\'' + r.k + '\')">Use</button>') }))
+            main: plTbl([['The settings'], ['Trades', 1], ['Win rate', 1], ['Total R', 1], ['Against normal', 1], ['Max drawdown', 1, 'title="The deepest fall from a high point: in R, and under it in % of the account at ' + risk + ' (your Demo account)"'], ['R ÷ fall', 1, rdT], ['Newest 30%', 1, 'title="What the newest 30% of the trades made"'], ['', 1]], pg.rows.map(r => ({ cls: like(r.st) ? 'on' : '', attr: dp + 'try="' + esc(r.k) + '" title="' + esc(r.sets.join(' + ')) + '"', cells: ['<b>' + r.parts.map(esc).join(' · ') + '</b>' + (r === top ? rkStar : '')].concat(cells(r.st), like(r.st) ? now : '<button type="button" class="pl-btn" onclick="lpTryUse(\'' + id + '\',\'' + r.k + '\')">Use</button>') }))
               .concat(mine ? [{ cls: 'mut', attr: dp + 'try="now"', cells: ['Yours now'].concat(cells(mine), '') }] : [], [{ cls: 'mut', attr: dp + 'try="normal"', cells: ['Everything (normal)'].concat(cells(base), '') }]), { id: 'sigLpBest', cls: 'pl-stack t1 vt vt-lx' }),
-            facts: top ? [cxF('Best ★', R(top.st.tot), 'normal ' + R(base.tot), cxTone(top.st.tot)), cxF('Its worst fall', top.st.dd ? '−' + F(top.st.dd) : '0R', 'normal ' + (base.dd ? '−' + F(base.dd) : '0R'), top.st.dd ? 'neg' : ''), cxF('On the newest 30%', R(top.st.newTot), 'normal ' + R(base.newTot), cxTone(top.st.newTot)), cxF('Mixes tried', cxInt(T.tried), 'the best ' + T.each + ' of each of ' + T.dims + ' settings')] : [],
-            how: 'Every row is the best pick of those settings (by ' + (rk === 'tot' ? 'total R' : 'R ÷ worst fall') + '), all starting after ' + run(lp.by, lp.n) + ' and lasting ' + hold(lp.hold) + '. A setting it does not name stays as normal. So many were tried that the first one is partly luck: trust one that also made more than normal on the newest 30%. Use puts it on. ' + hw };
+            facts: top ? [cxF('Best ★', R(top.st.tot), 'normal ' + R(base.tot), cxTone(top.st.tot)), cxF('Its win rate', won(top.st.win), 'normal ' + won(base.win)), cxF('Its max drawdown', top.st.dd ? '−' + F(top.st.dd) : '0R', (top.st.dd ? acc(top.st) + ' of the account, ' : '') + 'normal ' + (base.dd ? '−' + F(base.dd) + ' (' + acc(base) + ')' : '0R'), top.st.dd ? 'neg' : ''), cxF('On the newest 30%', R(top.st.newTot), 'normal ' + R(base.newTot), cxTone(top.st.newTot)), cxF('Mixes tried', cxInt(T.tried), 'the best ' + T.each + ' of each of ' + T.dims + ' settings')] : [],
+            how: 'Every row is the best pick of those settings by ' + rkIs + ', all starting after ' + run(lp.by, lp.n) + ' and lasting ' + hold(lp.hold) + '. A setting it does not name stays as normal. ' + (lpTryHalf(rk) ? 'Only mixes with half of normal\'s trades or more count: ' + rkFew + '. ' : '') + 'Max drawdown: the deepest fall from a high point, in R and in % of the account at ' + risk + ' (your Demo account). So many were tried that the first one is partly luck: trust one that also made more than normal on the newest 30%. ' + hw };
         },
         exit() {
           return tried('exit', 'Which TP and trail work best in the phase?', 'TP and trail in the phase', () => ({ K: [['all', 'All, best first']].concat(LP_EX_TGTS.map(t => [t, 'TP ' + t])), cur: lpExKey(lp.ex), how: 'Every TP with no trail and with every trail (the TP moves up a step, the stop follows behind), only for trades in the phase. ' }));

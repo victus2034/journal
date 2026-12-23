@@ -10512,28 +10512,71 @@ async function lpTrailRun() {
     check(vv.dif > 1 && va.dif > 5 && vv.n === 4 && /^Only your BTC volatility row \(skip over 1\.5x\)/.test(vv.base[0]) && va.n === 10 && va.base[0] === 'No ADX filter in the phase', 'BTC volatility / ADX: ' + JSON.stringify([vv, va]));
     // off, a view still tries them; a tap turns the phase on
     await put({ on: false, keep: ['spbr'] }); await view('sl'); const off = await page.evaluate(() => { const r = LP_TRY.sl.rows[3]; if (sigLpOpt().on) return 'on'; document.querySelector('#sigLpTry tr[data-siglptry]').click(); return sigLpOpt().on && sigLpOpt().sl && r ? '' : JSON.stringify(sigLpOpt()); }); check(!off, 'from Off: ' + off);
-    // 5) Best mixes: one pair worked out by hand (each type mix with each ADX limit), Use puts the shown numbers on the tab, both orders.
-    await page.evaluate(() => { Object.assign(state.ui, { sigEma: '', sigVol: '', sigAdx: '' }); }); await put({ keep: ['rsbr'], hold: '5d' }); await settle();
-    for (const by of ['rdd', 'tot']) {
+    // 5) Best mixes in all four Best by orders (win rate and max drawdown since v.369): one pair worked out by hand (each type mix with
+    // each ADX limit), Use puts the shown numbers on the tab, and every column is what the tab's trades then give, one after another.
+    await page.evaluate(() => {
+      Object.assign(state.ui, { sigEma: '', sigVol: '', sigAdx: '', sigDemo: { start: 100, mode: 'pct', pct: 3, real: false } });
+      // The tab's trades in time order; and by hand from such a list what a row shows: trades, win rate, total R, against normal, the
+      // deepest fall in R and of an account that risks pc% of its balance on each trade, R ÷ fall, and what came after the cut.
+      window.tabRs = () => withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).map(x => ({ r: x.o.r, t: tgtAlertMs(x.pr.signal) }));
+      window.rowOf = (L, norm, cut, pc) => {
+        let w = 0, eq = 0, hi = 0, dd = 0, bal = 100, top = 100, acc = 0, nw = 0;
+        L.forEach(({ r, t }) => { if (r > 0) w++; eq += r; hi = Math.max(hi, eq); dd = Math.max(dd, hi - eq); bal += bal * pc / 100 * r; top = Math.max(top, bal); acc = Math.max(acc, (top - bal) / top * 100); if (t > cut) nw += r; });
+        const num = v => { const x = document.createElement('i'); x.innerHTML = plRv(v); return x.textContent; };
+        return [String(L.length), (w / L.length * 100).toFixed(1) + '%', num(eq), num(eq - norm), '−' + dd.toFixed(1) + 'R−' + acc.toFixed(0) + '%', (eq / dd).toFixed(2).replace('-', '−'), num(nw)].join(' | ');
+      };
+      window.cellsOf = tr => [...tr.cells].slice(1, 8).map(c => c.textContent).join(' | ');
+    });
+    await put({ keep: ['rsbr'], hold: '5d' }); await settle();
+    const few = [];
+    for (const [by, id] of [['rdd', 'best'], ['tot', 'bestTot'], ['win', 'bestWin'], ['dd', 'bestDd']]) {
       await view('best', ['sigLpRank', by]);
-      const b = await page.evaluate(by => {
-        const bad = [], T = LP_TRY[by === 'tot' ? 'bestTot' : 'best'], items = withOutcomeCache(() => inSigScope(() => sigLpItems(sigView.preLp))), lp0 = lpNorm({ on: true, by: 'trades', n: 2, keep: null, hold: '5d' });
+      const b = await page.evaluate(([by, id]) => {
+        const bad = [], T = LP_TRY[id], items = withOutcomeCache(() => inSigScope(() => sigLpItems(sigView.preLp))), lp0 = lpNorm({ on: true, by: 'trades', n: 2, keep: null, hold: '5d' });
         const run = (keep, adx) => { const o = sigAdxParse(adx); return botLpStats(sigLpRun(items, Object.assign({}, lp0, { keep, pass: g => !o || sigAdxPass(g, o) }))); };
-        const types = lpTypesOf(items), norm = botLpStats(sigLpRun(items, null)), better = (a, b) => !b || a[by] > b[by] + 1e-9, fit = s => s.trades >= 10 && s.rdd != null, same = s => s.trades === norm.trades && near(s.tot, norm.tot) && near(s.dd, norm.dd);
-        const rank = L => L.filter(x => fit(x.s) && !same(x.s)).sort((a, b) => b.s[by] - a.s[by] || b.s.tot - a.s.tot).slice(0, T.each);
+        // The order: the biggest number first, of max drawdowns the smallest; Total R settles a tie (R ÷ fall one of Total R). By win rate
+        // and max drawdown a mix needs half of normal's trades.
+        const types = lpTypesOf(items), norm = botLpStats(sigLpRun(items, null)), val = s => by === 'dd' ? -s.dd : s[by], tie = by === 'tot' ? 'rdd' : 'tot', better = (a, b) => !b || val(a) > val(b) + 1e-9 || (near(val(a), val(b)) && a[tie] > b[tie] + 1e-9);
+        const any = s => s.trades >= 10 && s.rdd != null, fit = s => any(s) && (by === 'rdd' || by === 'tot' || s.trades * 2 >= norm.trades), same = s => s.trades === norm.trades && near(s.tot, norm.tot) && near(s.dd, norm.dd);
+        const rank = L => L.filter(x => any(x.s) && !same(x.s)).sort((a, b) => fit(b.s) - fit(a.s) || (better(a.s, b.s) ? -1 : better(b.s, a.s) ? 1 : 0)).slice(0, T.each);
         const K = rank(Array.from({ length: (1 << types.length) - 2 }, (_, i) => types.filter((t, j) => (i + 1) & (1 << j))).map(k => ({ v: k, s: run(k, '') }))), A = rank(['gt', 'lt'].flatMap(r => SIG_ADX_LVLS.map(l => r + '|' + l)).map(v => ({ v, s: run(null, v) })));
-        let top = null; K.forEach(k => A.forEach(a => { const s = run(k.v, a.v); if (fit(s) && better(s, top)) top = s; }));
-        const r = T.by.get('keep+adx'); if (!r || !top || !near(r.st[by], top[by])) bad.push('types with ADX by hand ' + (top && top[by]) + ', shown ' + (r && r.st[by] + ' ' + r.lab));
-        if (T.rows.filter(x => x.n === 2).length < 12 || T.rows.filter(x => x.n === 3).length < 12 || T.tried < 1000) bad.push('mixes ' + T.rows.length + ', tried ' + T.tried);
+        let top = null, loose = null; K.forEach(k => A.forEach(a => { const s = run(k.v, a.v); if (fit(s) && better(s, top)) top = s; if (any(s) && better(s, loose)) loose = s; }));
+        const r = T.by.get('keep+adx'); if (!r || !top || !near(r.st[by], top[by]) || !near(r.st[tie], top[tie])) bad.push('types with ADX by hand ' + (top && top[by] + ' / ' + top[tie]) + ', shown ' + (r && r.st[by] + ' / ' + r.st[tie] + ' ' + r.lab));
+        const least = by === 'rdd' || by === 'tot' ? 12 : 6; if (T.rows.filter(x => x.n === 2).length < least || T.rows.filter(x => x.n === 3).length < least || T.tried < 1000) bad.push('mixes ' + T.rows.length + ', tried ' + T.tried);
         const num = v => { const x = document.createElement('i'); x.innerHTML = plRv(v); return x.textContent; }, trs = [...document.querySelectorAll('#sigLpBest tr[data-siglptry]')], shown = trs.slice(0, -2).map(tr => T.by.get(tr.dataset.siglptry));
-        if (shown.length !== 8 || shown.some((x, i) => !x || x.n < 2 || trs[i].cells[2].textContent !== num(x.st.tot) || (i && better(x.st, shown[i - 1].st)))) bad.push('page: ' + trs.map(tr => tr.innerText).join(' / '));
-        if (trs[trs.length - 1].cells[2].textContent !== num(norm.tot) || trs[trs.length - 2].cells[2].textContent !== num(tabNow().tot)) bad.push('Yours now / normal rows');
-        shown.slice(0, 5).forEach((x, i) => { const use = document.querySelector('#sigLpBest tr[data-siglptry="' + x.k + '"] button'); if (use) use.click(); else if (!i) bad.push('no Use on the best row'); const t = tabNow(); if (t.n !== x.st.trades || !near(t.tot, x.st.tot)) bad.push('Use ' + x.lab + ': ' + JSON.stringify(t) + ' vs ' + x.st.trades + ' / ' + x.st.tot); const on = document.querySelector('#sigLpBest tr[data-siglptry="' + x.k + '"]'); if (!on.classList.contains('on') || on.querySelector('button')) bad.push('row in use not marked: ' + x.lab); });
-        return { bad, top: shown[0] && shown[0].lab, tried: T.tried };
-      }, by);
+        if (shown.length !== 8 || shown.some((x, i) => !x || x.n < 2 || !fit(x.st) || trs[i].cells[3].textContent !== num(x.st.tot) || (i && better(x.st, shown[i - 1].st))) || !trs[0].querySelector('.pl-star') || document.querySelectorAll('#sigLpBest .pl-star').length !== 1) bad.push('page: ' + trs.map(tr => tr.innerText).join(' / '));
+        // Every column by hand: normal, yours, then the first five rows as they are put on.
+        const N = items.filter(it => it.o).map(it => ({ r: it.o.r, t: it.t })).sort((a, b) => a.t - b.t), nT = N.reduce((a, x) => a + x.r, 0), cut = N[Math.floor(N.length * 0.7) - 1].t, is = (tr, L, what) => { const h = rowOf(L, nT, cut, 3); if (!tr || cellsOf(tr) !== h) bad.push(what + ': ' + (tr && cellsOf(tr)) + ', by hand ' + h); };
+        is(trs[trs.length - 1], N, 'normal'); is(trs[trs.length - 2], tabRs(), 'Yours now');
+        const box = l => { const e = [...document.querySelectorAll('#sigLp .cx-facts > div')].find(x => x.firstElementChild.textContent === l); return e ? [...e.children].slice(1).map(x => x.textContent.replace(/\u00a0/g, ' ')).join(' | ') : ''; }, c0 = cellsOf(trs[0]).split(' | '), cN = cellsOf(trs[trs.length - 1]).split(' | '), ddOf = c => c[4].split('R−');
+        if (box('Its win rate') !== c0[1] + ' | normal ' + cN[1] || box('Its max drawdown') !== ddOf(c0)[0] + 'R | −' + ddOf(c0)[1] + ' of the account, normal ' + ddOf(cN)[0] + 'R (−' + ddOf(cN)[1] + ')') bad.push('boxes: ' + box('Its win rate') + ' / ' + box('Its max drawdown'));
+        const said = document.querySelector('#sigLp .cx-a, #sigLp .vw-a, #sigLp').innerText.replace(/\u00a0/g, ' '); if (!said.includes(c0[2] + 'R, ' + c0[1] + ' won, max drawdown ' + ddOf(c0)[0].slice(1) + 'R.')) bad.push('the answer: ' + said.slice(0, 400));
+        shown.slice(0, 5).forEach((x, i) => { const use = document.querySelector('#sigLpBest tr[data-siglptry="' + x.k + '"] button'); if (use) use.click(); else if (!i) bad.push('no Use on the best row'); const t = tabNow(); if (t.n !== x.st.trades || !near(t.tot, x.st.tot)) bad.push('Use ' + x.lab + ': ' + JSON.stringify(t) + ' vs ' + x.st.trades + ' / ' + x.st.tot); const on = document.querySelector('#sigLpBest tr[data-siglptry="' + x.k + '"]'); if (!on.classList.contains('on') || on.querySelector('button')) bad.push('row in use not marked: ' + x.lab); is(on, tabRs(), 'columns of ' + x.lab); });
+        return { bad, top: shown[0] && shown[0].k + ' ' + shown[0].lab, tried: T.tried, few: loose && top && loose.trades < top.trades && loose.trades * 2 < norm.trades ? loose.trades + ' of ' + norm.trades : '' };
+      }, [by, id]);
       check(!b.bad.length, 'Best mixes by ' + by + ': ' + b.bad.slice(0, 3).join(' | '));
-      await put({ keep: ['rsbr'], hold: '5d' });
+      few.push(b); await put({ keep: ['rsbr'], hold: '5d' });
     }
+    check(new Set(few.map(b => b.top)).size > 2 && few.some(b => b.few), 'the four orders, and a mix left out for its few trades: ' + JSON.stringify(few.map(b => [b.top, b.few])));
+    // Another risk in the Demo account: the part of the account follows, the rows stay.
+    await page.evaluate(() => { state.ui.sigDemo.pct = 1; renderSignalsTable(); }); await view('best', ['sigLpRank', 'dd']);
+    const rk1 = await page.evaluate(() => { const tr = [...document.querySelectorAll('#sigLpBest tr[data-siglptry]')], N = withOutcomeCache(() => inSigScope(() => sigLpItems(sigView.preLp))).filter(it => it.o).map(it => ({ r: it.o.r, t: it.t })).sort((a, b) => a.t - b.t), nT = N.reduce((a, x) => a + x.r, 0), h = rowOf(N, nT, N[Math.floor(N.length * 0.7) - 1].t, 1); return cellsOf(tr[tr.length - 1]) === h && /at 1% risk a trade/.test(document.getElementById('sigLp').innerText) ? '' : cellsOf(tr[tr.length - 1]) + ', by hand ' + h; });
+    check(!rk1, 'at 1% risk: ' + rk1);
+    // The views of one setting go by it too: the page's rows in that order, the star on the best with half the trades of the row without it.
+    await put({ hold: '14d' });
+    for (const [v, by] of [['ema', 'win'], ['ema', 'dd'], ['exit', 'dd'], ['sl', 'win'], ['adx', 'dd'], ['adx', 'win']]) {
+      await view(v, ['sigLpRank', by]);
+      const o = await page.evaluate(([v, by]) => {
+        const T = LP_TRY[v], n0 = T.base[0].st.trades, fit = r => r.st.trades >= 10 && r.st.rdd != null && r.st.trades * 2 >= n0, val = r => by === 'dd' ? -r.st.dd : r.st.win, first = (a, b) => fit(b) - fit(a) || (near(val(a), val(b)) ? b.st.tot - a.st.tot : val(b) - val(a));
+        const say = r => [(r.st.win == null ? 'none' : r.st.win.toFixed(1) + '%'), (r.st.dd ? '−' + r.st.dd.toFixed(1) + 'R' : '0R')].join(' '), trs = [...document.querySelectorAll('#sigLpTry tr[data-siglptry]')], page = trs.slice(0, trs.length - T.base.length), want = v === 'adx' ? T.rows : T.rows.slice().sort(first).slice(0, 8), star = document.querySelector('#sigLpTry .pl-star'), best = T.base.concat(T.rows).sort(first)[0];
+        const st = star ? T.by.get(star.closest('tr').dataset.siglptry) : null, bad = page.length !== want.length || page.some((tr, i) => { const c = [...tr.cells].map(x => x.textContent), r = T.by.get(tr.dataset.siglptry); return c[4] + ' ' + c[7] !== say(want[i]) || c[4] + ' ' + c[7] !== say(r) || !near(r.st.tot, want[i].st.tot); });
+        return { bad: bad ? page.map(tr => tr.innerText).join(' / ') + ' want ' + want.map(say).join(' / ') : '', star: st ? near(val(st), val(best)) && near(st.st.tot, best.st.tot) : !page.some(tr => T.by.get(tr.dataset.siglptry) === best), left: T.rows.filter(r => !fit(r)).length };
+      }, [v, by]);
+      check(!o.bad && o.star, v + ' by ' + by + ': ' + JSON.stringify(o).slice(0, 700));
+      few.push(o);
+    }
+    check(few.slice(4).some(o => o.left), 'no setup with too few trades: ' + few.slice(4).map(o => o.left));
+    await page.evaluate(() => { vwSubSet('lp', 'sigLpRank', 'rdd'); });
     // 6) Best settings: Trail SL and own-filter options, fast = exact, and Every mix finds the same best phase.
     await page.evaluate(() => { state.ui.sigAdx = 'gt|40'; }); await put({ hold: '5d', keep: ['rsbr', 'spbr', 'support'], sl: { mode: 'be', at: 0.75, hold: '2d' }, own: { adx: 'gt|30' } }); await settle();
     const bs = await page.evaluate(async () => {
