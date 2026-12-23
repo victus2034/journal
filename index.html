@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.377">
+  <meta name="app-version" content="2026-12-23.378">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -12819,7 +12819,8 @@
       const m = dcxMem[path];
       if (m && m.sha === sha) return m.p;
       const p = dcxText(path, sha).then(dcxDecode);
-      dcxMem[path] = { sha, p };
+      const box = dcxMem[path] = { sha, p, d: null };
+      p.then(d => { box.d = d; }, () => {});
       p.catch(() => { if (dcxMem[path] && dcxMem[path].p === p) delete dcxMem[path]; });
       return p;
     }
@@ -12845,6 +12846,75 @@
       const b = String(sym || "").toUpperCase().replace(/USDT?$/, "");
       const c = dcxMeta.coins[b];
       return c && c.last > 0 ? Object.assign({ base: b }, c) : null;
+    }
+    // tgtOne's walk of an alert on CoinDCX candles, on the packed rows as they are and in one go (v.378, lakky 2026-12-23: "speed up best
+    // settings it takes alot of time in every way"): a search walks each alert again for every SL and Early entry, and building a list of
+    // candles for each took half of its time. The same steps as tgtWalk and walkFrom, block by block or not (the smoke test holds them
+    // equal). A month not read yet: { miss: its file }; rows this cannot play: { slow: 1 } (the old way then).
+    const dcxMonKeep = new Map();
+    function dcxMonKey(m) { let k = dcxMonKeep.get(m); if (!k) dcxMonKeep.set(m, k = Math.floor(m / 12) + "-" + String(m % 12 + 1).padStart(2, "0")); return k; }
+    const dcxMonOf = sec => { const d = new Date(sec * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+    const dcxLo = (d, t) => { let a = 0, b = d.length / 5; while (a < b) { const m = (a + b) >> 1; if (d[m * 5] < t) a = m + 1; else b = m; } return a * 5; };
+    function dcxWalk(sig, hold) {
+      const c = dcxIx && dcxCoin(tgtSym(sig.symbol));
+      if (!c) return { slow: 1 };
+      const now = Date.now(), t0 = tgtAlertMs(sig), tfMs = tfMinutes(sig.timeframe) * 60000, resMs = TGT_RES * 60000, res = TGT_RES * 60, pre = c.base + ".15m.";
+      // A month's rows: null = the branch has none, undefined = not read yet (miss says which).
+      let miss = "";
+      const month = m => { const f = pre + dcxMonKey(m) + ".json"; if (!dcxIx[f]) return null; const b = dcxMem[f]; if (b && b.d && b.sha === dcxIx[f]) return b.d; miss = f; return undefined; };
+      // No candle in the day before the alert: a miss (tgtOne).
+      if (t0 < now - 86400000) {
+        const a = Math.floor(Math.floor((t0 - 86400000) / 1000) / res) * res, b = Math.ceil(t0 / 1000);
+        let any = false;
+        for (let m = dcxMonOf(a), z = dcxMonOf(b); m <= z && !any; m++) { const d = month(m); if (d === undefined) return { miss }; if (d) { const i = dcxLo(d, a); any = i < d.length && d[i] <= b; } }
+        if (!any) return { none: "entry not reached", gap: 1, v: TGT_WALK_V };
+      }
+      const tp = hold === "tp", entry = sig.eeBase || signalEntry(sig), fill = signalEntry(sig), stop = sig.stop, up = sig.side !== "short", s = up ? 1 : -1;
+      const from = Math.floor(Math.floor((t0 - resMs) / 1000) / res) * res, until = Math.ceil(tgtEnd(sig, hold, now) / 1000), fillBy = t0 + TGT_BARS * tfMs;
+      const mv = p => s * (p - entry) / entry, edge = entry * (1 + s * tgtBandFrac(sig));
+      let any = false, wait = !tgtLate(sig), seenTo = 0, was = -Infinity;
+      // From the fill on: walkFrom's own numbers.
+      let ft = -1, end = Infinity, m = 0, since = Infinity, cap = 0, rec = null, back = 0, lastT = 0, lastC = 0, best = 0, dip = Infinity;
+      const out = (o, r) => Object.assign(o, r, tp ? { tr: 1 } : {}, { ft, v: TGT_WALK_V }), mn = t => Math.round((t - ft) / 60000);
+      for (let mo = dcxMonOf(from), z = dcxMonOf(until), over = false; mo <= z && !over; mo++) {
+        const d = month(mo);
+        if (d === undefined) return { miss };
+        if (!d || !d.length) continue;
+        if (d[0] < was) return { slow: 1 };
+        was = d[d.length - 5];
+        for (let i = dcxLo(d, from); i < d.length; i += 5) {
+          if (d[i] > until) { over = true; break; }
+          any = true;
+          const t = d[i] * 1000;
+          if (!(t + resMs > t0)) continue;
+          const h = d[i + 2], l = d[i + 3], cl = d[i + 4];
+          if (ft < 0) {
+            if (t >= fillBy) return { none: "entry not reached", v: TGT_WALK_V };
+            seenTo = t + resMs;
+            if (!wait) { if (up ? l <= edge : h >= edge) wait = true; continue; }
+            if (!(up ? l <= fill : h >= fill)) continue;
+            ft = t; end = tp ? Infinity : t + TGT_BARS * tfMs;
+            if (up ? l <= stop : h >= stop) return out({ m: 0, sl: 1, e: 0, done: 1, p: [], ta: -1, pt: [], tts: [], ps: 1, te: 0 });
+            // On the fill candle only its close is known to come after the fill.
+            m = Math.max(0, mv(cl));
+            const rk = Math.abs(entry - stop) / entry;
+            cap = tgtCapFrac(rk); rec = tgtRec(rk, m, true); back = Math.max(TRAIL_MAX * rk, TRAIL_MAX / 100); best = m;
+            lastT = t; lastC = cl;
+            continue;
+          }
+          if (t >= end) { over = true; break; }
+          lastT = t; lastC = cl;
+          if (up ? l <= stop : h >= stop) return out({ m, sl: 1, e: 0, done: 1, te: mn(t) }, rec.end(mv(up ? l : h), mn(t)));
+          const fav = mv(up ? h : l), adv = mv(up ? l : h);
+          // tgtRec only takes note of a new best or a new low since the last best.
+          if (fav > best) { rec.bar(fav, adv, mn(t)); best = fav; dip = Infinity; } else if (adv < dip) { rec.bar(fav, adv, mn(t)); dip = adv; }
+          if (fav > m) { m = fav; since = Infinity; } else if (adv < since) since = adv;
+          if (tp && m >= cap && since <= m - back) return out({ m, sl: 0, e: mv(cl), done: 1, te: mn(t) }, rec.end());
+        }
+      }
+      if (!any) return { none: "no CoinDCX candles yet", v: TGT_WALK_V };
+      if (ft < 0) return seenTo < fillBy ? { none: "entry not reached", wait: 1, v: TGT_WALK_V } : { none: "entry not reached", v: TGT_WALK_V };
+      return out({ m, sl: 0, e: mv(lastC), done: !tp && lastT + resMs >= end ? 1 : 0, te: Math.round((lastT + resMs - ft) / 60000) }, rec.end());
     }
     // "dcx" when this alert's candles come from CoinDCX, "" for Delta (and NSE). An alert from before
     // the coin's first CoinDCX day (HYPE was listed there in Oct 2025) stays on Delta.
@@ -13047,6 +13117,10 @@
       // walked again from the start (the same result as one read of everything).
       const t0 = tgtAlertMs(sig), end = tgtEnd(sig, hold, Date.now()), sym = tgtSym(sig.symbol), src = sigCandleSrc(sig);
       const from = t0 - TGT_RES * 60000, step = TGT_CHUNK * TGT_RES * 60000;
+      if (src && syncReady()) {
+        await dcxTree();
+        for (;;) { const w = dcxWalk(sig, hold); if (w.slow) break; if (!w.miss) return w; await dcxFile(w.miss); }
+      }
       // CoinDCX has holes (FET: none from 30 Jun to 7 Nov 2025): an alert with no candle in the day
       // before it is a miss (the price there was never seen), not a fill weeks later when candles resume.
       if (src && t0 < Date.now() - 86400000 && !(await tgtDayBefore(sym, t0, src))) return { none: "entry not reached", gap: 1, v: TGT_WALK_V };
@@ -14355,7 +14429,11 @@
       if (o.source === "target") { const w = tgtPath(sig); if (!w || w.none || !isFinite(w.ft)) return null; a = w.ft; b = a + (isNseSig(sig) ? NSE_RES : TGT_RES) * 60000; }
       else if (sig.fillTs != null && isFinite(sig.fillTs)) { a = sig.fillTs * 1000; b = a + ((NEWS_EVAL_MIN[isNseSig(sig) ? "nse" : "crypto"][normTf(sig.timeframe)] || 60) * 60000); }
       else return null;
-      // nearest release to [a, b)
+      return bsNewsGap(a, b - a);
+    }
+    // Minutes from [a, a + len) to the nearest release (0: it falls inside).
+    function bsNewsGap(a, len) {
+      const b = a + len;
       let lo = 0, hi = NEWS_MS.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (NEWS_MS[mid] < a) lo = mid + 1; else hi = mid; }
       let best = Infinity;
@@ -18049,7 +18127,7 @@
     // Puts settings on the tab's state (not saved), returns what was there. Always undone in a finally.
     function bsPut(c) {
       const was = {};
-      BS_KEYS.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (c[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(c[k])); });
+      BS_KEYS.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (c[k] === undefined) delete state.ui[k]; else state.ui[k] = c[k] !== null && typeof c[k] === "object" ? JSON.parse(JSON.stringify(c[k])) : c[k]; });
       return was;
     }
     function bsUndo(was) { BS_KEYS.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
@@ -18068,7 +18146,10 @@
       if (om) sigOutMemo = om;
       try { return bsPairsIn(raw, range, when, noTiny, m, noLp); } finally { if (om) sigOutMemo = null; }
     }
-    function bsPairsIn(raw, range, when, noTiny, m, noLp) {
+    // The alerts of the view (bsPairsA) and which of them the filters that read each alert on its own keep: { a, ok: one list of 0 / 1 per
+    // filter }. Settings on state.ui, memo as in bsPairs.
+    function bsSel(raw, range, ctx) { return bsPairsIn(raw, range, null, true, bsMemoOf(ctx), true, true); }
+    function bsPairsIn(raw, range, when, noTiny, m, noLp, selOnly) {
       const ak = m ? JSON.stringify(BS_A_KEYS.map(k => state.ui[k])) + "|" + range.from + "|" + range.to : "";
       let a = m ? m.A.get(ak) : null;
       if (!a) a = bsPairsA(raw, range);
@@ -18085,14 +18166,20 @@
       { const vx = cryptoHere && !lpi.vol ? sigVolParse(state.ui.sigVol) : 0; if (vx) steps.push(["v|" + vx, g => sigVolPass(g, vx)]); }
       { const ao = cryptoHere && !lpi.adx ? sigAdxParse(state.ui.sigAdx) : null; if (ao) steps.push(["a|" + JSON.stringify(ao), g => sigAdxPass(g, ao)]); }
       let pairs = a.pairs;
+      if (selOnly) {
+        if (!a.blocked) a.blocked = cryptoHere ? coinBlocks(coinPool, pr => pr.signal, assetMode, 'alerts') : {};
+        if (!a.cov) a.cov = sigCover(sigSpanOf(a.pairs), range);
+      }
       if (!m) steps.forEach(([, t]) => { pairs = pairs.filter(pr => t(pr.signal)); });
-      else if (steps.length) {
+      else if (steps.length || selOnly) {
         // The filters read the alert's own time, coin and side, never its SL or Early entry copy: the lists of every SL
         // and Early entry are the same alerts in the same order (both only copy them), so they share the answers.
         const fk = JSON.stringify(BS_A_KEYS.map(k => k === "sigSl" || k === "sigEarly" ? 0 : state.ui[k])) + "|" + range.from + "|" + range.to + "|" + a.pairs.length;
         let f = a.f || (a.f = m.F.get(fk));
         if (!f) m.F.set(fk, f = a.f = new Map());
+        else a.f = f;
         const ok = steps.map(([k, t]) => { let v = f.get(k); if (!v) f.set(k, v = Uint8Array.from(a.pairs, pr => t(pr.signal) ? 1 : 0)); return v; });
+        if (selOnly) return { a, ok };
         pairs = a.pairs.filter((pr, i) => ok.every(v => v[i]));
       }
       pairs = sigNewsPairs(pairs);
@@ -18119,7 +18206,7 @@
     // The settings bsPairsA reads (with the alerts and the date range).
     const BS_A_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigSl", "sigEarly", "sigMarket", "sigChan", "sigAsset", "sigCoins", "sigCoinRank", "sigCoinPicks"];
     function bsPairsA(raw, range) {
-      const all = sigEarlyPairs(sigSlPairs(sigLvlPairs(raw)));
+      const all = sigLvlPairs(raw);
       const inPer = pr => (!range.from || pr.signal.date >= range.from) && (!range.to || pr.signal.date <= range.to);
       const mkt = sigMarketMode(), mktKeep = marketTestOf(mkt);
       const has = { crypto: all.some(pr => !isNseSig(pr.signal)) };
@@ -18133,16 +18220,18 @@
       const coinPool = assetKeep ? inRange.filter(pr => assetKeep(pr.signal)) : inRange;
       const coinSet = cryptoHere ? coinSetFor(COINS.sig, sigCoinCounts(coinPool), coinPool, pr => pr.signal) : null;
       const coinKeep = bothKeep(assetKeep, coinKeepOf(coinSet));
-      const pairs = coinKeep ? inRange.filter(pr => coinKeep(pr.signal)) : inRange;
-      return { all, mkt, chan, cryptoHere, assetMode, coinPool, coinKeep, pairs, hasNse: all.some(pr => isNseSig(pr.signal)) };
+      // The SL and Early entry copies last (v.378), only of the alerts these filters keep: none of them reads the stop or the entry.
+      const pairs = sigEarlyPairs(sigSlPairs(coinKeep ? inRange.filter(pr => coinKeep(pr.signal)) : inRange));
+      return { mkt, chan, cryptoHere, assetMode, coinPool, coinKeep, pairs, hasNse: all.some(pr => isNseSig(pr.signal)) };
     }
     // A search's memos (bsPairs): new prices read (bsReadGen) drop them, since SL copies and outcomes change.
-    let bsReadGen = 0;
+    let bsReadGen = 0, bsWalkGen = 0;   // a price walk changes outcomes only (bsWalkGen)
     // So do new BTC candles (BTC day, BTC move, bull / bear / sideways) and new daily candles (EMA, volatility, ADX).
     function bsMemoOf(ctx) {
       const mc = mktCache(), st = [bsReadGen, mc.byDate, mc.h4, mc.fetchedAt, mktTf(), utcDay(), mvCache(), mvCache().fetchedAt, sigEmaGen];
       let m = ctx.P;
-      if (!m || m.st.some((v, i) => v !== st[i])) m = ctx.P = { st, A: new Map(), F: new Map(), O: new Map() };
+      if (!m || m.st.some((v, i) => v !== st[i])) m = ctx.P = { st, A: new Map(), F: m && m.st.every((v, i) => !i || v === st[i]) ? m.F : new Map(), O: new Map(), wg: bsWalkGen };
+      if (m.wg !== bsWalkGen) { m.O = new Map(); m.wg = bsWalkGen; }
       return m;
     }
     // Outcomes under the rules in force (the SL and Early entry are in the alert copies already), the last 40 sets kept.
@@ -18176,12 +18265,37 @@
       // under a mix with a phase on ran the whole chain and the phase again (the search took minutes more).
       const key = JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
       if (ctx.views[key]) return ctx.views[key];
-      return (ctx.views[key] = bsWith(c, () => inSigScope(() => {
+      const q = bsViewFast(c, ctx);
+      return (ctx.views[key] = q || bsWith(c, () => inSigScope(() => {
         const v = bsPairs(ctx.raw, ctx.range, null, false, ctx, true), lv = {};
         v.pairs.forEach(pr => { const g = fibGeom(pr.signal); if (g && g.entryLevel) lv[g.entryLevel] = 1; });
-        const fpOf = l => { const ids = l.map(pr => bsId(pr.signal)).sort(); return ids.length + ":" + bsHash(ids.join("|")); };
-        return { n: v.pairs.length, fp: fpOf(v.pairs), all: c.bsPhase ? fpOf(v.whole) : "", cryptoHere: v.cryptoHere, assetMode: v.assetMode, blocked: v.blocked, levels: FIB_LEVEL_KEYS.filter(k => lv[k]) };
+        return { n: v.pairs.length, fp: bsFpOf(v.pairs), all: c.bsPhase ? bsFpOf(v.whole) : "", cryptoHere: v.cryptoHere, assetMode: v.assetMode, blocked: v.blocked, levels: FIB_LEVEL_KEYS.filter(k => lv[k]) };
       })));
+    }
+    // A set of alerts' fingerprint: how many, and the sum of each one's own two numbers (the order does not matter).
+    const bsIdKeep = new Map();
+    function bsIdHash(id) {
+      let h = bsIdKeep.get(id);
+      if (!h) { if (bsIdKeep.size > 400000) bsIdKeep.clear(); bsIdKeep.set(id, h = [bsHash(id) | 0, bsHash("#" + id) | 0]); }
+      return h;
+    }
+    function bsFpOf(l) { let a = 0, b = 0; for (const pr of l) { const h = bsIdHash(bsId(pr.signal)); a = (a + h[0]) | 0; b = (b + h[1]) | 0; } return l.length + ":" + a + ":" + b; }
+    // The same view from the search's own lists (bsSet, bsLimit) and the results it keeps anyway (v.378): going through every alert again for
+    // each option of each setting was a fifth of a search. null: the bsPairs way
+    // (no search running, a list the search does not hold, Skip tiny stops on).
+    function bsViewFast(c, ctx) {
+      if (!(BS.busy || ctx.fastView) || ctx.uniOn || state.ui.sigSkipTiny === true) return null;
+      const f0 = bsSet(c, ctx);
+      if (!f0) return null;
+      const u = bsUni(ctx, c.sigLvl);
+      let f = f0;
+      if (bsLimited(c)) { const e = bsRule(c, ctx); bsFill(c, ctx, e, f0); f = bsLimit(c, u, e, f0); }
+      const d = bsDay(f, u, c.bsPhase), lv = {};
+      if (!u.h1) { const h = u.pairs.map(pr => bsIdHash(bsId(pr.signal))); u.h1 = Int32Array.from(h, x => x[0]); u.h2 = Int32Array.from(h, x => x[1]); u.lv = u.pairs.map(pr => { const g = fibGeom(pr.signal); return g && g.entryLevel || ""; }); }
+      const fpOf = l => { let a = 0, b = 0; for (let j = 0; j < l.length; j++) { a = (a + u.h1[l[j]]) | 0; b = (b + u.h2[l[j]]) | 0; } return l.length + ":" + a + ":" + b; };
+      if (ctx.kind === "fib") for (let j = 0; j < d.length; j++) { const k = u.lv[d[j]]; if (k) lv[k] = 1; }
+      const a = f0.a;
+      return { n: d.length, fp: fpOf(d), all: c.bsPhase ? fpOf(f) : "", cryptoHere: a.cryptoHere, assetMode: a.assetMode, blocked: a.blocked, levels: FIB_LEVEL_KEYS.filter(k => lv[k]) };
     }
     // Which alerts a mix plays, for telling two mixes apart. Held to one kind of day with a Losing phase on, the alerts of the other days
     // count too: they start and end the phase.
@@ -18284,16 +18398,17 @@
     async function bsRead(need) {
       const fails = BS.fails || (BS.fails = {}), kOf = it => it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold);
       const seen = {}, todo = need.filter(it => { const k = kOf(it); return seen[k] || (fails[k] || 0) >= BS_READ_TRIES ? false : (seen[k] = true); });
-      let i = 0, got = 0;
+      let i = 0, got = 0, gotW = 0;
       const one = async it => {
         if (it.t === "slc") { const k = slcKey(it.g); if (tgtCache()[k] || slcLive[k]) return; const st = await slcOne(it.g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; got++; return; }
         if (tgtPath(it.g, it.hold)) return;
         const k = tgtHoldKey(it.g, it.hold), w = await tgtOne(it.g, it.hold);
-        tgtLive[k] = Object.assign(w, { at: Date.now() }); got++;
+        tgtLive[k] = Object.assign(w, { at: Date.now() }); gotW++;
       };
       const worker = async () => { while (i < todo.length) { if (BS.stop) return; const it = todo[i++]; try { await one(it); } catch (e) { /* left unread: the alert has no result, the card says how many */ const k = kOf(it); fails[k] = (fails[k] || 0) + 1; } if (BS.prog) BS.prog.reads++; } };
       await Promise.all([1, 2, 3, 4].map(worker));
       if (got) bsReadGen++;
+      if (gotW) bsWalkGen++;
       return todo.length;
     }
     // ---- the fast way (same numbers): results kept per alert ----
@@ -18313,7 +18428,9 @@
       // Market and Channel change each other, and a Losing phase takes an indicator over: those stay together or not at all (the
       // indicators not while their candles still load).
       if (ctx.stay) [["mkt", "chan"], ["type"], ["dow"], ["grade"]].concat(ctx.indPart ? [] : [["lp", "ema", "vol", "adx"]]).forEach(g => { if (g.every(id => ctx.stay.indexOf(id) !== -1)) g.forEach(id => { delete all[BS_DIMS.find(d => d.id === id).k]; }); });
-      const c = bsPick(ctx.stay ? bsFix(ctx.start, ctx) : ctx.start, all);
+      let c;
+      ctx.uniOn = true;   // (bsFix asks bsView, which would ask for this list)
+      try { c = bsPick(ctx.stay ? bsFix(ctx.start, ctx) : ctx.start, all); } finally { ctx.uniOn = false; }
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
       const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), dn: Int32Array.from(rows, x => bsDn(x.pr.signal.date)), ck: {}, at: new Map() };
@@ -18331,17 +18448,24 @@
       // the kind of day a search is held to (bsDay, after the phase).
       const vk = JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : k === "bsPhase" ? "" : c[k]));
       if (ctx.F.has(vk)) return ctx.F.get(vk);
-      const u = bsUni(ctx, c.sigLvl), idx = [];
-      let ok = u.ok, cov = null;
+      const u = bsUni(ctx, c.sigLvl);
+      let ok = u.ok, cov = null, f = null, A = null;
       // One trade per coin hangs on each trade's exit, so it (and Max trades, which counts only kept alerts) is
       // applied per set of rules in bsFast (bsLimit); the set itself is taken with both off.
       // News trades hang on each trade's fill the same way: the set is taken with every trade in (bsFill keeps each
       // trade's minutes from news, bsLimit leaves them out before Max trades / One trade per coin).
       const lim = Object.assign(bsLimited(c) ? { sigCap: 0, sigOne: false } : {}, { sigNews: "keep" });
-      if (ok) bsWith(bsPick(c, Object.assign({ sigSl: { mode: "" }, sigEarly: 0, bsPhase: "" }, lim)), () => inSigScope(() => { const bp = bsPairs(ctx.raw, ctx.range, null, true, ctx, true); cov = bp.cov; return bp.pairs; }))
-        .forEach(pr => { const i = u.at.get(bsId(pr.signal)); if (i === undefined) ok = false; else idx.push(i); });
-      const f = ok ? Int32Array.from(idx).sort() : null;
-      if (f) f.cov = cov;
+      if (ok) bsWith(Object.assign({}, c, { sigSl: { mode: "" }, sigEarly: 0, bsPhase: "" }, lim), () => inSigScope(() => {
+        const { a, ok: ks } = bsSel(ctx.raw, ctx.range, ctx), at = a.f, n = a.pairs.length;
+        // Each alert's place, once per list of alerts (the filters only leave some out).
+        let pl = at.get(u);
+        if (!pl) at.set(u, pl = Int32Array.from(a.pairs, pr => { const i = u.at.get(bsId(pr.signal)); return i === undefined ? -1 : i; }));
+        const out = new Int32Array(n);
+        let k = 0;
+        next: for (let i = 0; i < n; i++) { for (let q = 0; q < ks.length; q++) if (!ks[q][i]) continue next; if (pl[i] < 0) { ok = false; return; } out[k++] = pl[i]; }
+        f = out.slice(0, k).sort(); cov = a.cov; A = a;
+      }));
+      if (f) { f.cov = cov; f.a = A; }
       ctx.F.set(vk, f);
       return f;
     }
@@ -18367,28 +18491,71 @@
       if (!todo.length) return [];
       const need = [];
       bsWith(c, () => inSigScope(() => withOutcomeCache(() => {
-        const cps = sigEarlyPairs(sigSlPairs(todo.map(i => u.pairs[i]))), hold = sigHold(), on = !!sigTgt(), tiny = state.ui.sigSkipTiny === true;
-        cps.forEach((pr, j) => {
-          const i = todo[j], g = pr.signal;
-          // the trade's exit (One trade per coin): NaN = no result, -Infinity = ends at the alert (sigCapPairs' rule)
-          const xOf = o => { if (!o) return NaN; const tm = demoTimesOf(o, g); return isFinite(tm.xt) ? tm.xt : -Infinity; };
-          // 16: no order (no stop this way, or a stop past the entry) - takes no Max trades / coin place (sigCapPairs).
-          const no = g.slNone || badStop(g) ? 16 : 0;
-          { const d = sigNewsDist(pr); e.nw[i] = d == null ? NaN : d; }
-          if (tiny) { const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4 | no; return; } }
-          let s = 1 | no;
-          if (on) {
-            if (g.slWait) { need.push({ t: "slc", g: g.slFrom }); s |= 8; }
-            else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr)) && !tgtPath(g, hold)) { need.push({ t: "walk", g, hold }); s |= 8; }
+        const hold = sigHold(), tg = sigTgt(), on = !!tg, tiny = state.ui.sigSkipTiny === true;
+        // The alert as these rules play it (its SL and Early entry copy) and its price walk are the same for every Exit at, Move SL, Partial
+        // and Trail TP: kept per SL, Early entry and Hold (v.378), so another set of those only reads the walks again.
+        const P = on && !tiny ? bsPlayed(u, hold) : null, mv = on ? sigStopMove() : null, tr = on ? sigTrail() : null, px = on ? sigPart() : null, nf = sigNoFee();
+        let made = 0;
+        for (const i of todo) {
+          let q = P ? P[i] : null;
+          if (!q) {
+            const pr = sigEarlyPairs(sigSlPairs([u.pairs[i]]))[0], g = pr.signal, no = g.slNone || badStop(g) ? 16 : 0;
+            let w = null, ask = null;
+            if (on && !tiny) {
+              if (g.slWait) ask = { t: "slc", g: g.slFrom };
+              else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr))) {
+                w = tgtPath(g, hold);
+                // Its candles are here already: walked on the spot, not put in line to be read.
+                if (!w && !isNseSig(g) && sigCandleSrc(g) && syncReady()) { const x = dcxWalk(g, hold); if (!x.slow && !x.miss) { tgtLive[tgtHoldKey(g, hold)] = w = Object.assign(x, { at: Date.now() }); made++; if (BS.prog) BS.prog.reads++; } }
+                if (!w) ask = { t: "walk", g, hold };
+              }
+            }
+            if (!w || !(w.none ? !tgtNoData(w) : Array.isArray(w.p) && isFinite(w.ft))) { bsFillOne(e, i, pr, no, ask, tiny, need); continue; }
+            const sp = slPct(g);
+            q = { g, w, no, sp, nw: w.none ? NaN : bsNewsGap(w.ft, (isNseSig(g) ? NSE_RES : TGT_RES) * 60000), res: (isNseSig(g) ? NSE_RES : TGT_RES) * 60000 };
+            P[i] = q;
           }
-          const o = outcomeOf(pr);
-          if (o) { s |= 2; e.r[i] = o.r; const p = sigOutPct(pr); e.p[i] = p != null && isFinite(p) ? p : NaN; }
-          else if (plState(pr)[0] === "open") s |= 32;
-          e.x[i] = xOf(o);
-          e.s[i] = s;
-        });
+          // From here the steps of outcomeOf, sigNewsDist, demoTimesOf, sigOutPct and plState on a walk that is read.
+          const w = q.w, o = w.none ? null : tgtScore(q.g, w, tg, nf, mv, tr, px);
+          e.nw[i] = o && o.r != null ? q.nw : NaN;
+          if (!o) { e.x[i] = NaN; e.s[i] = 1 | q.no | (w.none ? 0 : 32); continue; }
+          const p = pctOfR(o.r, q.sp);
+          e.r[i] = o.r; e.p[i] = p != null && isFinite(p) ? p : NaN;
+          if (o.at != null && isFinite(o.at) && o.at >= 0) e.x[i] = w.ft + o.at * 60000 + q.res; else { const t = tgtAlertMs(q.g); e.x[i] = isFinite(t) ? t : -Infinity; }
+          e.s[i] = 3 | q.no;
+        }
+        if (made) bsWalkGen++;
       })));
       return need;
+    }
+    // One alert's result by the tab's own functions, whatever its state (bsFill's way for one with no walk to read).
+    function bsFillOne(e, i, pr, no, ask, tiny, need) {
+      const g = pr.signal;
+      // the trade's exit (One trade per coin): NaN = no result, -Infinity = ends at the alert (sigCapPairs' rule)
+      const xOf = o => { if (!o) return NaN; const tm = demoTimesOf(o, g); return isFinite(tm.xt) ? tm.xt : -Infinity; };
+      // no = 16: no order (no stop this way, or a stop past the entry) - takes no Max trades / coin place (sigCapPairs).
+      { const d = sigNewsDist(pr); e.nw[i] = d == null ? NaN : d; }
+      if (tiny) {
+        const p = slPct(g); if (p != null && p < TINY_STOP_PCT) { e.x[i] = xOf(outcomeOf(pr)); e.s[i] = 1 | 4 | no; return; }
+        if (sigTgt()) { if (g.slWait) ask = { t: "slc", g: g.slFrom }; else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr)) && !tgtPath(g, sigHold())) ask = { t: "walk", g, hold: sigHold() }; }
+      }
+      let s = 1 | no;
+      if (ask) { need.push(ask); s |= 8; }
+      const o = outcomeOf(pr);
+      if (o) { s |= 2; e.r[i] = o.r; const p = sigOutPct(pr); e.p[i] = p != null && isFinite(p) ? p : NaN; }
+      else if (plState(pr)[0] === "open") s |= 32;
+      e.x[i] = xOf(o);
+      e.s[i] = s;
+    }
+    // The played alerts of one SL, Early entry and Hold on the list u, by place (settings on state.ui); the last ones used are kept, up to
+    // BS_RULE_CELLS places in all.
+    function bsPlayed(u, hold) {
+      const r = sigSlOn(), k = (r ? r.k : "") + "|" + sigEarlyOn() + "|" + hold, C = u.pl || (u.pl = new Map());
+      let P = C.get(k);
+      if (P) { C.delete(k); C.set(k, P); return P; }
+      C.set(k, P = new Array(u.pairs.length).fill(null));
+      if (C.size > 4 && C.size * u.pairs.length > BS_RULE_CELLS) C.delete(C.keys().next().value);
+      return P;
     }
     // Settings -> the tab's numbers (sync), from the kept results; null when the exact way is needed.
     // tr / te: the older and newest part (ctx.cut), so every mix scored carries both.
@@ -18402,16 +18569,19 @@
       const sp = bsSpan(ctx, f0.cov, c.bsPhase), ck = bsCk(u, ctx, c.bsPhase), T = [], Ta = [], Tb = [];
       let alerts = 0;
       const bx = sigBigR();   // Big wins left out last, as the tab (bsEval)
+      // Which part each alert is in: 2 the newest, 1 the older part's own newest, 0 before that.
+      const hk = (cut || "") + "|" + (cut2 || ""), H = u.half || (u.half = {});
+      const half = H[hk] || (H[hk] = Uint8Array.from(u.date, d => cut && d > cut ? 2 : cut2 && d > cut2 ? 1 : 0));
       for (let j = 0; j < f.length; j++) {
         const i = f[j], s = e.s[i];
         if (s & 4) continue;
         alerts++;
         if (!(s & 34) || (s & 2 && bx && e.r[i] > bx)) continue;
-        T.push(i); if (cut) (u.date[i] > cut ? Tb : Ta).push(i);
+        T.push(i); if (cut) (half[i] === 2 ? Tb : Ta).push(i);
         if (!(s & 2)) continue;
-        const r = e.r[i], p = e.p[i], h = cut && u.date[i] > cut ? b : a;
-        rs.push(r); h[0].push(r); ds.push(u.date[i]); h[2].push(u.date[i]);
-        if (cut2 && h === a) { const t = u.date[i] <= cut2 ? t1 : t2; t.n++; t.tot += r; }
+        const r = e.r[i], p = e.p[i], h = half[i] === 2 ? b : a;
+        rs.push(r); h[0].push(r); ds.push(u.mon[i]); h[2].push(u.mon[i]);
+        if (cut2 && h === a) { const t = half[i] ? t2 : t1; t.n++; t.tot += r; }
         if (p === p) { ps.push(p); h[1].push(p); }
       }
       const often = (L, k) => bsFreq(L, ck, u.dn, sp[k]);
@@ -18441,22 +18611,28 @@
     // e2 (v.346): the results under the phase's own exits and Trail SL (bsLpE2); the trades it played with them get those (a copy
     // of e is returned).
     function bsLpCut(lp, u, e, f, e2) {
-      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); u.kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || "")); }
-      const items = [];
-      for (let j = 0; j < f.length; j++) {
-        const i = f[j], t = u.tms[i];
+      // botSim's steps with no other limit on (sigLpRun), on the kept results: the phase's own clock (botLpClock) decides; the alerts by time,
+      // then key (v.378: a list of trades was made and sorted again for every mix, half the time of a search with a phase on).
+      const N = f.length, order = bsByTime(u, f), clock = botLpClock(lp), out = u.keep, ok = lp.bsOk || (lp.bsOk = new Map());
+      let K = ok.get(u), dropped = false, ee = e;
+      if (!K) ok.set(u, K = new Uint8Array(u.pairs.length));   // which alerts the phase keeps: 0 not asked yet, 1 yes, 2 no
+      for (let j = 0; j < N; j++) {
+        const i = order[j], t = u.tms[i];
+        out[i] = 1;
         if (!isFinite(t)) continue;
-        const s = e.s[i], has = !!(s & 2) && !(s & 4), x = e.x[i];
-        items.push({ i, pr: u.pairs[i], o: has ? { r: e.r[i] } : null, st: has ? "closed" : "nores", s: "", t, xt: has && isFinite(x) ? Math.max(x, t) : t, coin: "", key: u.kk[i] });
+        const ph = clock.at(t);
+        if (ph) {
+          if (!K[i]) K[i] = botLpKeeps(lp, { pr: u.pairs[i], s: "" }) ? 1 : 2;
+          if (K[i] === 2) { out[i] = 0; dropped = true; continue; }
+        }
+        let E = e;
+        if (e2) {
+          const alt = (ph && lp.ex ? 1 : 0) + (clock.sl(t) ? 2 : 0);
+          if (alt) { E = e2[alt]; if (ee === e) ee = { r: e.r.slice(), p: e.p.slice(), s: e.s.slice(), x: e.x, nw: e.nw }; ee.r[i] = E.r[i]; ee.p[i] = E.p[i]; ee.s[i] = E.s[i]; }
+        }
+        if ((E.s[i] & 6) === 2) { const x = E.x[i]; clock.add({ end: isFinite(x) ? Math.max(x, t) : t, o: { r: E.r[i] } }); }
       }
-      const run = Object.assign({}, lp, { alt: !e2 ? null : (it, x, s) => { const i = it.i, E = e2[(x ? 1 : 0) + (s ? 2 : 0)], h2 = !!(E.s[i] & 2) && !(E.s[i] & 4), x2 = E.x[i]; return { o: h2 ? { r: E.r[i] } : null, xt: h2 && isFinite(x2) ? Math.max(x2, it.t) : it.t }; } });
-      const all = sigLpRun(items, run).all, drop = new Set(all.filter(it => it.skip === "lp").map(it => it.i));
-      let ee = e;
-      if (e2) {
-        const took = all.filter(it => it.alt && !it.skip);
-        if (took.length) { ee = { r: Float64Array.from(e.r), p: Float64Array.from(e.p), s: Uint8Array.from(e.s), x: e.x, nw: e.nw }; took.forEach(it => { const i = it.i, E = e2[it.alt]; ee.r[i] = E.r[i]; ee.p[i] = E.p[i]; ee.s[i] = E.s[i]; }); }
-      }
-      return { f: drop.size ? Int32Array.from(Array.from(f).filter(i => !drop.has(i))) : f, e: ee };
+      return { f: dropped ? f.filter(i => out[i]) : f, e: ee };
     }
     // The ways a phase can play a trade other than the rules' (botSim's it.alt): 1 its own exits, 2 its Trail SL, 3 both. The Trail
     // SL's own time can end before the phase (then 1) or after it (then 2).
@@ -18524,28 +18700,48 @@
     // Max trades counts here too: an alert the SL finds no stop for takes no place (sigCapPairs), and the set is taken without the SL
     // (until v.377 a mix with Max trades alone could read 1-3 trades off the tab).
     function bsLimited(c) { return c.sigOne === true || c.sigCap >= 1 || sigNewsParse(c.sigNews).mode !== "keep"; }
+    // The places f by alert time, then key, then the tab's order (as sigCapPairs and botSim sort them).
+    function bsByTime(u, f) {
+      if (!u.rank) {
+        const n = u.pairs.length, ids = new Map();
+        u.tms = Float64Array.from(u.pairs, pr => tgtAlertMs(pr.signal));
+        u.cid = Int32Array.from(u.pairs, pr => { const k = coinOf(pr.signal) || String(pr.signal.symbol || ""); if (!k) return -1; let v = ids.get(k); if (v === undefined) ids.set(k, v = ids.size); return v; });
+        u.nCoin = ids.size;
+        const kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || ""));
+        u.byRank = Int32Array.from(u.pairs.map((pr, i) => i).sort((a, b) => (u.tms[a] - u.tms[b]) || (kk[a] < kk[b] ? -1 : kk[a] > kk[b] ? 1 : u.j[a] - u.j[b])));
+        u.rank = new Int32Array(n); u.byRank.forEach((i, r) => { u.rank[i] = r; });
+        u.inOrder = u.rank.every((r, i) => r === i);   // the list is in that order already
+        u.keep = new Uint8Array(n);
+      }
+      if (u.inOrder) return f;
+      const o = new Int32Array(f.length);
+      for (let j = 0; j < f.length; j++) o[j] = u.rank[f[j]];
+      o.sort();
+      for (let j = 0; j < o.length; j++) o[j] = u.byRank[o[j]];
+      return o;
+    }
     function bsLimit(c, u, e, f) {
-      if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); u.kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || "")); }
       const n = Number.isInteger(c.sigCap) && c.sigCap >= 1 && c.sigCap <= 10 ? c.sigCap : 0;
       const ms = (SIG_CAP_WINS.find(w => w.k === c.sigCapWin) || SIG_CAP_WINS.find(w => w.k === "1d")).ms;
-      // ties: key order, then the tab's order (as sigCapPairs)
-      if (!u.rank) { u.rank = new Int32Array(u.pairs.length); u.pairs.map((pr, i) => i).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.kk[a] < u.kk[b] ? -1 : u.kk[a] > u.kk[b] ? 1 : u.j[a] - u.j[b])).forEach((i, n) => { u.rank[i] = n; }); }
-      const order = Array.from(f).sort((a, b) => u.rank[a] - u.rank[b]);
-      const keep = new Set(), kept = [], busy = {}, nr = sigNewsParse(c.sigNews), one = c.sigOne === true;
-      let from = 0;
-      for (const i of order) {
-        const t = u.tms[i];
-        // News trades first (sigNewsPairs runs before sigCapPairs on the tab).
-        if (!sigNewsKeep(e.nw[i] === e.nw[i] ? e.nw[i] : null, nr)) continue;
-        if (!one && !n) { keep.add(i); continue; }
-        if (!isFinite(t) || e.s[i] & 16) { keep.add(i); continue; }
-        const x = e.x[i], coin = one && x === x ? u.coin[i] : "";
-        if (coin && busy[coin] > t) continue;
+      const nr = sigNewsParse(c.sigNews), one = c.sigOne === true, N = f.length, news = nr.mode !== "keep", skip = nr.mode === "skip", min = nr.min;
+      const out = new Int32Array(N);
+      let from = 0, m = 0;
+      if (!one && !n) { for (let j = 0; j < N; j++) { const i = f[j]; if (!news || (e.nw[i] <= min) !== skip) out[m++] = i; } return out.slice(0, m); }
+      const order = bsByTime(u, f), keep = u.keep, tms = u.tms, kept = [], busy = new Float64Array(u.nCoin).fill(-Infinity);
+      for (let j = 0; j < N; j++) {
+        const i = order[j], t = tms[i];
+        keep[i] = 0;
+        // News trades first (sigNewsPairs runs before sigCapPairs on the tab); no fill known (NaN) is not near news.
+        if (news && (e.nw[i] <= min) === skip) continue;
+        if (!isFinite(t) || e.s[i] & 16) { keep[i] = 1; continue; }
+        const x = e.x[i], coin = one && x === x ? u.cid[i] : -1;
+        if (coin >= 0 && busy[coin] > t) continue;
         if (n) { while (from < kept.length && kept[from] <= t - ms) from++; if (kept.length - from >= n) continue; kept.push(t); }
-        keep.add(i);
-        if (coin) busy[coin] = Math.max(x, t);
+        keep[i] = 1;
+        if (coin >= 0) busy[coin] = Math.max(x, t);
       }
-      return Int32Array.from(f.filter(i => keep.has(i)));
+      for (let j = 0; j < N; j++) if (keep[f[j]]) out[m++] = f[j];
+      return out.slice(0, m);
     }
     // Settings -> numbers, reading whatever is missing first. Kept for the search by settings.
     // left: walks still unread after three tries (such a mix is never called best: it is scored on part of its alerts).
@@ -28207,6 +28403,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.378', pr: 285, title: 'Best settings is 3 to 4 times faster', pts: ['Quick, Deep, Thorough, Every mix, Walk-forward, Best for bullish / bearish days and Compare every way all search faster. On the same alerts a Quick search went from 134 to 32 seconds and a full Deep one from about 10 to 3 minutes', 'The answers are the same as before: every number was compared, old against new'] },
       { v: '2026-12-23.377', pr: 284, title: 'Audit: faster, time left, nothing cut', pts: ['Best settings shows the time left while it searches, also for Compare every way. A Deep search is about 40% quicker and the Signals tabs redraw about 30% quicker, with the same numbers', 'Fixed: when Delta did not answer, CoinDCX and NSE prices were skipped too, so some alerts had no result. And Best settings could be 1 to 3 trades off your tab on a mix with only Max trades on', 'Every tab checked at 7 screen sizes: long lines in What may change, coin lists, table heads and amounts no longer get cut'] },
       { v: '2026-12-23.376', pr: 283, title: 'Trendline slot 1 can trade live', pts: ['EMA, BTC volatility and ADX work on the live bot now, by the same rules as here. A slot with one of them was Backtest only', 'It trades once you tap Save to bot in Settings → Auto trade; the question before a save says which strategies are live and which are backtest only', 'Assets on Crypto goes to the bot too: it then leaves gold and silver out, like the backtest'] },
       { v: '2026-12-23.375', pr: 282, title: 'Demo account: use Auto trade settings', pts: ['Signals → Demo account → Settings has a new switch, Use Auto trade settings. On, the account trades with the size and limits of Settings → Auto trade → Risk and limits: risk a trade, smallest order, max leverage, kill switch, news, the trade limits and one trade per coin. Off (the default), nothing changes', 'Each setting shows what it did: how many alerts it kept out and, under What changed it, the money each limit added or took. Every skipped alert says which limit', 'The alerts, filters and exits stay the ones picked in Signals. The Estimator\'s money follows the switch too, without the kill switch'] },
