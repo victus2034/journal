@@ -2868,6 +2868,17 @@ async function tradeFreqRun(seed) {
       more: { a: 'Up to 3 at once (5 Dec 2025), 0.5 on average. A trade usually stays open 3.5 days.', rows: [['1 trade 7 88%', '2 trades 1 13%', '3 trades 0 0%', '4 trades 0 0%', '5 or 6 0 0%', '7 or more 0 0%'], ['Under a day 0 0%', '1 to 3 days 3 38%', '3 to 7 days 3 38%', '1 to 2 weeks 1 13%', '2 to 4 weeks 1 13%', 'Over 4 weeks 0 0%'], ['RS TL BR 5 56%', 'SP TL BR 2 22%', 'Support TL 1 11%', 'Resistance TL 1 11%', 'Long 6 67%', 'Short 3 33%']],
         facts: { 'Most open at once': '3 trades | 5 Dec 2025', 'Open on average': '0.5 | trades at a time', 'Nothing open': '56% | of the time, no trade running', 'Busiest day': '2 trades | 2 Dec 2025', 'Longest open': '18 days | CCC, 13 Feb – 3 Mar 2026' } }
     }, 'the filters on');
+    // Best settings counts it the same way, fast and exact (v.372): days with a trade, of how many, a trade every, the longest wait, days since
+    // the last. All days, those up to 12 Jan and those after it; then one kind of BTC day alone, on the time BTC spent in it.
+    const bs = await page.evaluate(() => {
+      const one = v => v == null ? 'never' : +v.toFixed(1), say = s => [s.tdays, one(s.days), one(s.every), one(s.wait), one(s.now)].join(' '), out = {};
+      ['', 'bull', 'bear', 'side'].forEach(ph => {
+        const c = Object.assign(bsSnap(), ph ? { bsPhase: ph } : {}), cx = bsCtx(bsSnap()); cx.cut = '2026-01-12';
+        const f = bsFast(c, cx), e = bsEval(c, cx); out[ph || 'all'] = ['st', 'tr', 'te'].map(k => say(e[k]) + (say(e[k]) === say(f[k]) ? '' : ' / fast ' + say(f[k]))).join(', ') + ', ' + e.st.open + ' open of ' + (e.st.n + e.st.open);
+      });
+      return out;
+    });
+    is(bs, { all: '8 100 12.5 30 5, 4 43 10.8 21 0, 4 57 14.3 30 5, 1 open of 9', bull: '5 49.8 10 17 5.6, 3 30 10 17 8.8, 2 19.8 9.9 10 5.6, 1 open of 6', bear: '3 40 13.3 30 5.4, 1 3 3 2.2 0.8, 2 37 18.5 30 5.4, 0 open of 3', side: '0 10 never 10 10, 0 10 never 10 10, 0 0 never 0 0, 0 open of 0' }, 'Best settings');
     // A tap on the longest band and on a trade's line, with a real pointer; the band's row lights up. While a filter's candles load it says so.
     await page.click('#plCx [data-fq="waits"]'); await page.evaluate(() => document.getElementById('plCxPlot').scrollIntoView({ block: 'center' }));
     const hit = async i => { const b = await (await page.$('#plCxPlot .cx-b[data-i="' + i + '"]')).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return page.evaluate(() => document.getElementById('plCxRead').innerText.replace(/\s+/g, ' ').trim() + ' / ' + [...document.querySelectorAll('#plCxNums tr.on')].map(r => r.cells[1].innerText).join()); };
@@ -8565,8 +8576,10 @@ async function everyView(page, check, at, each) {
     const views = await page.evaluate(() => { const bar = [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length); return bar ? [...bar.querySelectorAll('[aria-pressed]')].map(b => { const a = ['data-cx', 'data-bkb', 'data-vwb', 'data-setview'].find(x => b.hasAttribute(x)); return { a, k: b.getAttribute(a), l: b.textContent.trim() }; }) : []; });
     for (const v of views.length ? views : [null]) {
       if (v) await page.evaluate(v => [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length).querySelector('[' + v.a + '="' + v.k + '"]').click(), v);
-      for (const f of v && v.k === 'freq' ? ['often', 'waits', 'why', 'more'] : ['']) {   // Trade frequency: its four pages
-      if (f) await page.evaluate(f => document.querySelector('main [data-fq="' + f + '"]').click(), f);
+      // Small buttons inside a view open pages of their own: the report's Trade frequency (data-fq) and Best settings' (data-bsub).
+      const subs = v ? await page.evaluate(() => ['data-fq', 'data-bsub'].flatMap(a => [...document.querySelectorAll('main .cx-sec [' + a + ']')].filter(b => b.getClientRects().length).map(b => [a, b.getAttribute(a), b.textContent.trim()]))) : [];
+      for (const f of subs.length ? subs : [null]) {
+      if (f) await page.evaluate(([a, k]) => document.querySelector('main .cx-sec [' + a + '="' + k + '"]').click(), f);
       await page.evaluate(() => document.querySelectorAll('main .cx-sec details').forEach(d => { d.open = true; })); await page.waitForTimeout(50);
       const bad = await page.evaluate(v => {
         const W = document.documentElement.clientWidth, seen = e => e.getClientRects().length, out = [], secs = [...document.querySelectorAll('main .cx-sec')].filter(seen), txt = secs.map(s => s.innerText).join(' ');
@@ -8592,7 +8605,7 @@ async function everyView(page, check, at, each) {
           t.forEach((x, i) => { if (x.r.left < b.left - 3 || x.r.right > b.right + 3) out.push(x.t + ' cut off'); t.slice(i + 1).forEach(y => { if (x.r.left < y.r.right - 1 && y.r.left < x.r.right - 1 && x.r.top < y.r.bottom - 3 && y.r.top < x.r.bottom - 3) out.push(x.t + ' over ' + y.t); }); }); });
         return out;
       }, v);
-      check(!bad.length, name + (v ? ' > ' + v.l : '') + (f ? ' > ' + f : '') + ' ' + at + ': ' + bad.slice(0, 4).join('; '));
+      check(!bad.length, name + (v ? ' > ' + v.l : '') + (f ? ' > ' + f[2] : '') + ' ' + at + ': ' + bad.slice(0, 4).join('; '));
       }
       n++;
     }
@@ -8640,7 +8653,7 @@ async function phoneFitRun() {
     await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
     await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
     await page.evaluate(async () => {
-      Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'best', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { v: 2, mode: 'quick', rank: 'steady', off: ['cap', 'one'] } });
+      Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'best', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { v: 2, mode: 'quick', rank: 'steady', off: ['cap', 'one'], every: 2, wait: 14 } });
       switchTab('signals'); renderSignalsTable(); await bsRun();
     });
     await page.waitForFunction(() => document.getElementById('plBestNums'), null, { timeout: 60000 });
@@ -10232,6 +10245,17 @@ async function fallRun() {
       BS_SAFE.lim = 50; if (!(R.v(B) > R.v(A))) bad.push('fall limit');
       BS_SAFE.lim = 0; BS_SAFE.mpos = true; if (!(R.v(A) > R.v(B))) bad.push('months');
       BS_SAFE.mpos = false;
+      // How often it trades (v.372): a trade at least every 7 days and none missing for more than 90, in days as the page writes them
+      // (7.04 reads 7, 90.4 reads 90). One limit broken ranks below every mix that keeps both, two below one, and a fall past its own
+      // limit below those; among the mixes that break as many the order stays. Off: the most R first.
+      const F = (every, wait, tot, ddp) => ({ n: 50, tot, ddp: ddp || 20, mneg: 0, every, wait }), L = { a: F(7.04, 90.4, 5), b: F(7.06, 90, 500), c: F(7, 90.6, 300), d: F(8, 91, 900), e: F(2, 30, 990, 60) }, by = () => Object.keys(L).sort((p, q) => R.v(L[q]) - R.v(L[p])).join('');
+      const order = [[0, 0, 0], [7, 0, 0], [0, 90, 0], [7, 90, 0], [7, 90, 50]].map(([every, wait, lim]) => { Object.assign(BS_SAFE, { every, wait, lim }); return by(); }).join();
+      if (order !== 'edbca,ecadb,ebadc,eabcd,abcde') bad.push('how often: ' + order);
+      Object.assign(BS_SAFE, { every: 0, wait: 0, lim: 0 });
+      // On for a new device and for options saved before (at 7 and 90 days), off in options with no version; one not in the list is not used.
+      const was = state.ui.bsOpt, opt = o => { state.ui.bsOpt = o; const b = bsOpt(); return b.every + '/' + b.wait; };
+      const opts = [undefined, { v: 3, mode: 'deep' }, { v: 3, every: 0, wait: 0 }, { v: 3, every: 3, wait: 45 }, { v: 3, every: 4, wait: '30' }, { mode: 'deep' }, { every: 2, wait: 30 }].map(opt).join(); state.ui.bsOpt = was;
+      if (opts !== '7/90,7/90,0/0,3/45,7/90,0/0,2/30') bad.push('its options: ' + opts);
       // The biggest fall: 12 wins, then 20 SELL losses on ETH, then wins again.
       const rows = []; let day = 0;
       const dstr = n => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
@@ -10388,7 +10412,7 @@ async function lpExitRun() {
       const cfgs = [c, Object.assign({}, c, { sigLp: { fib: Object.assign({}, lp, { ex: null }) } })].concat(opts.filter(o => bsLpOf(o.cfg, 'fib').ex && bsLpOf(o.cfg, 'fib').ex.tgt !== '1R').slice(0, 6).map(o => o.cfg), [Object.assign({}, c, { sigTgt: '' })]);
       out.par = 0; const tots = [];
       cfgs.forEach(cf => { const f = bsFast(cf, cx), e = bsEval(cf, cx); if (!f) { out.bad.push('fast could not score ' + bsLpTxt(cf, 'fib')); return; } out.par++; tots.push(e.st.tot);
-        ['n', 'tot', 'wins', 'dd', 'alerts'].forEach(k => { if (!(f.st[k] === e.st[k] || Math.abs(f.st[k] - e.st[k]) < 1e-9)) out.bad.push('fast ' + k + ' ' + f.st[k] + ' vs exact ' + e.st[k] + ' (' + bsLpTxt(cf, 'fib') + ')'); }); });
+        ['n', 'tot', 'wins', 'dd', 'alerts', 'every', 'wait', 'now', 'tdays'].forEach(k => { if (!(f.st[k] === e.st[k] || Math.abs(f.st[k] - e.st[k]) < 1e-9)) out.bad.push('fast ' + k + ' ' + f.st[k] + ' vs exact ' + e.st[k] + ' (' + bsLpTxt(cf, 'fib') + ')'); }); });
       if (Math.abs(tots[0] - out.tab) > 1e-9) out.bad.push('Best settings ' + tots[0] + ' vs the tab ' + out.tab);
       out.tots = tots.map(t => +t.toFixed(3));
       return out;
@@ -10593,7 +10617,7 @@ async function lpTrailRun() {
         const sim = withOutcomeCache(() => inSigScope(() => sigLpRun(sigLpItems(sigView.preLp), sigLpFull('trendline', sigView.lpCrypto)))), took = sim.all.filter(it => !it.skip);
         if (sim.phases.length !== H.n || took.length !== H.out.length || took.some((it, i) => it.pr !== H.out[i].pr || it.sl !== H.out[i].own || it.lp !== H.out[i].ph)) bad.push('phases ' + sim.phases.length + ' / ' + H.n + ', trades ' + took.length + ' / ' + H.out.length + ', on its Trail SL ' + took.filter(it => it.sl).length + ' / ' + own.length);
         const c = bsSnap(), cx = bsCtx(c), f = bsFast(c, cx), e = bsEval(c, cx);
-        ['n', 'tot', 'wins', 'dd', 'alerts'].forEach(k => { if (!f || !near(f.st[k], e.st[k])) bad.push('Best settings fast ' + k + ' ' + (f && f.st[k]) + ' vs exact ' + e.st[k]); }); if (!near(e.st.tot, t.tot)) bad.push('Best settings ' + e.st.tot + ', by hand ' + tot);
+        ['n', 'tot', 'wins', 'dd', 'alerts', 'every', 'wait', 'now', 'tdays'].forEach(k => { if (!f || !near(f.st[k], e.st[k])) bad.push('Best settings fast ' + k + ' ' + (f && f.st[k]) + ' vs exact ' + e.st[k]); }); if (!near(e.st.tot, t.tot)) bad.push('Best settings ' + e.st.tot + ', by hand ' + tot);
         vwSet('lp', 'cmp'); const x = document.createElement('i'); x.innerHTML = plRv(tot); const card = document.querySelector('#sigLpCmp [data-siglprow="Total R"]'); if (!card || card.cells[2].textContent !== x.textContent) bad.push('With and without: ' + (card || {}).innerText);
         const alone = own.filter(x => !x.ph).length, inPh = H.out.filter(x => x.ph).length;
         return { bad, ph: H.n, own: own.length, alone, inPh, tot, labs: t.labs };
@@ -10695,7 +10719,7 @@ async function lpTrailRun() {
       const bad = [], c = bsSnap(), cx = bsCtx(c), D = BS_DIMS.find(d => d.id === 'lp'), opts = bsOptions(D, c, cx), of = o => bsLpOf(o.cfg, 'trendline');
       const sl = opts.filter(o => lpSlKey(of(o).sl) !== 'be0.75' || of(o).sl.hold !== '2d'), own = opts.filter(o => JSON.stringify(of(o).own) !== JSON.stringify(of({ cfg: c }).own));
       const go = [{ cfg: c }].concat(sl.filter((o, i) => i % 2 === 0), own.filter((o, i) => i % 3 === 0));
-      go.forEach(o => { const f = bsFast(o.cfg, cx), e = bsEval(o.cfg, cx); ['n', 'tot', 'wins', 'dd', 'alerts'].forEach(k => { if (!f || !near(f.st[k], e.st[k])) bad.push('fast ' + k + ' ' + (f && f.st[k]) + ' vs exact ' + e.st[k] + ' (' + bsLpTxt(o.cfg, 'trendline') + ')'); }); });
+      go.forEach(o => { const f = bsFast(o.cfg, cx), e = bsEval(o.cfg, cx); ['n', 'tot', 'wins', 'dd', 'alerts', 'every', 'wait', 'now', 'tdays'].forEach(k => { if (!f || !near(f.st[k], e.st[k])) bad.push('fast ' + k + ' ' + (f && f.st[k]) + ' vs exact ' + e.st[k] + ' (' + bsLpTxt(o.cfg, 'trendline') + ')'); }); });
       if (!near(bsFast(c, cx).st.tot, tabNow().tot)) bad.push('not the tab');
       if (!/Support TL \+ SP TL BR \+ RS TL BR that pass ADX skip over 30 · trail SL: BE at 0\.75R \(for 2 days\) · for 5 days/.test(bsLpTxt(c, 'trendline'))) bad.push('in words: ' + bsLpTxt(c, 'trendline'));
       BS.stop = false; bsSafeSet(bsOpt()); const days = sigView.pairs.map(pr => pr.signal.date).sort(), R = bsRankOf('tot'), val = f => R.v(f.st, f.tr, f.te); cx.cut = days[Math.floor(days.length * 0.6)];
@@ -11381,9 +11405,44 @@ async function multiPickRun() {
       return bad;
     });
     check(!run.length, 'compare search: ' + run.join(' | '));
+    // 5) The limits on how often a mix trades (v.372). Each mix of two targets and every set of levels goes on the tab and is counted here
+    // from its trades' own dates, 10 Oct to 9 Nov. The search picks the best of them, by Steady, that keeps the limits; where none
+    // does, the one that breaks the fewest, and the page says so.
+    const often = await page.evaluate(async () => {
+      const bad = [], picks = [], at = d => Date.parse(d) / 864e5, A = at('2026-10-10'), Z = at('2026-11-09'), wr = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), D = BS_DIMS.find(d => d.id === 'lvls');
+      Object.assign(state.ui, { sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); window.__oldLook = false; plSync(); renderSignalsTable();
+      const base = bsSnap(), cx = bsCtx(base), keys = bsOptions(D, base, cx).map(o => o.key), mixes = [];
+      for (const [every, wait] of [[0, 0], [3, 0], [3, 30], [2, 0], [3, 14]]) {
+        bsPut(base); renderSignalsTable();
+        state.ui.bsOpt = { v: 2, mode: 'all', rank: 'steady', off: [], cmp: true, pick: { tgt: ['1R', '2R'], lvls: keys }, every, wait };
+        await bsRun(); const r = BS.res; if (!r || r.err || r.tooFew) return ['no result'];
+        if (!mixes.length) for (const t of ['1R', '2R']) for (const o of bsOptions(D, Object.assign({}, base, { sigTgt: t }), cx)) {
+          bsPut(o.cfg); renderSignalsTable();
+          const T = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).map(x => [x.pr.signal.date, x.o.r]), open = inSigScope(() => sigView.pairs.filter(pr => plState(pr)[0] === 'open')).map(pr => pr.signal.date), days = [...new Set(T.map(x => x[0]).concat(open))].map(at).sort((a, b) => a - b);
+          const tot = xs => xs.reduce((a, x) => a + x[1], 0), a = T.filter(x => x[0] <= r.split.cut), b = T.filter(x => x[0] > r.split.cut), gaps = days.concat(Z).map((d, i) => d - (i ? days[i - 1] : A));
+          mixes.push({ k: t + ' ' + (o.key || 'all'), n: T.length, tot: tot(T), every: (Z - A + 1) / days.length, wait: Math.max(...gaps), ok: T.length >= r.minN && a.length >= 3 && b.length >= 3, v: T.length * Math.min(tot(a) / a.length, tot(b) / b.length) });
+        }
+        bsPut(base); renderSignalsTable();
+        const broke = m => (every && wr(m.every) > every ? 1 : 0) + (wait && wr(m.wait) > wait ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || q.v - p.v)[0], s = r.combo.st, say = id => [...((document.getElementById(id) || {}).children || [])].map(x => x.innerText.trim()).join(', ');
+        vwSet('best', 'best'); plBsSet('best', 'yours');
+        if (s.n !== best.n || Math.abs(s.tot - best.tot) > 1e-6 || Math.abs(s.every - best.every) > 1e-9 || s.wait !== best.wait) bad.push([every, wait] + ': the search ' + JSON.stringify([s.n, s.tot, s.every, s.wait]) + ', by hand ' + JSON.stringify(best));
+        // Trade frequency under Other mixes: the best that trades at least that often, and Use puts it on the tab.
+        if (!every && !wait) {
+          vwSet('best', 'pace'); picks.push([...document.querySelectorAll('#plBestPace tbody tr')].map(tr => [0, 2, 3, 4, 5].map(i => tr.cells[i].innerText.replace(/\s+/g, ' ').trim()).join(' ')).join(' | '));
+          document.querySelector('#plBestPace [data-bspaceuse="1"]').click(); picks.push('Use: ' + state.ui.sigTgt + ' without ' + state.ui.sigLvlOff.join()); vwSet('best', 'best');
+        }
+        picks.push(best.k + ' | ' + say('plBestEvery').replace('A trade comes every, ', '') + ' | ' + ((document.getElementById('plBestLate') || {}).innerText || '').split(', so')[0]);
+      }
+      return { bad, picks };
+    });
+    check(!often.bad.length, 'limits on how often, the search and each mix by hand: ' + often.bad.join(' | '));
+    const want = ['No limit, or 5 days best mix 32 3.1 days 16 days +4.26 | 3 days 40 2.2 days 15 days −2.67 | Your settings now 63 2.2 days 15 days −2.72', 'Use: 1R without L1,L3', '1R L1,L2 | 3.1 days, longest wait 16 days | ',
+      '1R L1,L3 | 2.2 days, longest wait 15 days, inside your limit | ', '1R L1,L3 | 2.2 days, longest wait 15 days, inside your limits | ', '1R L1,L2 | 3.1 days, over your limit, longest wait 16 days | No mix it tried keeps your limit (a trade every 2 days or sooner)',
+      '1R L1,L3 | 2.2 days, longest wait 15 days, over your limit | No mix it tried keeps both your limits (a trade every 3 days or sooner, no wait over 14 days)'];
+    check(JSON.stringify(often.picks) === JSON.stringify(want), 'limits on how often: ' + often.picks.join('\n       '));
   } catch (e) { errs.push('exception: ' + e.message); }
   await ctx.close();
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Multi-pick BTC filters and Best settings Compare my picks');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Multi-pick BTC filters, Best settings Compare my picks and its limits on how often a mix trades');
   errs.forEach(e => { console.log('     ' + e); failures.push(e); });
 }
 // The Best settings checks. Until 22 Dec 2026 they were one check of 5 to 8 minutes, over half of a round; now they are
@@ -11612,8 +11671,8 @@ async function bestSettingsRun() {
           const f = bsFast(c, fresh), e = bsEval(c, fresh);
           if (!f) { out.bad.push('the fast way could not score ' + J(c).slice(0, 80)); continue; }
           n++;
-          for (const k of ['n', 'wins', 'tot', 'avg', 'pf', 'dd', 'ls', 'totPct', 'alerts']) { const a = f.st[k], b = e.st[k]; if (!(a === b || (a != null && b != null && Math.abs(a - b) < 1e-9))) { out.bad.push('fast ' + k + ' ' + a + ' vs exact ' + b); break; } }
-          for (const h of ['tr', 'te', 't1', 't2']) if (!f[h] || !e[h] || f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9) out.bad.push('fast ' + h + ' ' + J(f[h]) + ' vs exact ' + J(e[h]));
+          for (const k of ['n', 'wins', 'tot', 'avg', 'pf', 'dd', 'ls', 'totPct', 'alerts', 'every', 'wait', 'now', 'tdays', 'days']) { const a = f.st[k], b = e.st[k]; if (!(a === b || (a != null && b != null && Math.abs(a - b) < 1e-9))) { out.bad.push('fast ' + k + ' ' + a + ' vs exact ' + b); break; } }
+          for (const h of ['tr', 'te', 't1', 't2']) if (!f[h] || !e[h] || f[h].n !== e[h].n || Math.abs(f[h].tot - e[h].tot) > 1e-9 || ['every', 'wait', 'now', 'tdays', 'days'].some(k => f[h][k] !== e[h][k])) out.bad.push('fast ' + h + ' ' + J(f[h]) + ' vs exact ' + J(e[h]));
         }
         out.parity = n;
         // v.344 (lakky, 2026-12-21: "when i click use ... it does not show same stat as best settings"): with Big wins on,
@@ -11623,7 +11682,7 @@ async function bestSettingsRun() {
           state.ui.sigBig = 2;
           for (const c of cfgs.slice(0, 80)) {
             const f = bsFast(c, fresh), e = bsEval(c, fresh); if (!f) continue; out.big.n++;
-            for (const k of ['n', 'wins', 'tot', 'alerts']) if (Math.abs(f.st[k] - e.st[k]) > 1e-9) { out.bad.push('big: fast ' + k + ' ' + f.st[k] + ' vs exact ' + e.st[k]); break; }
+            for (const k of ['n', 'wins', 'tot', 'alerts', 'every', 'wait']) if (f.st[k] !== e.st[k] && !(Math.abs(f.st[k] - e.st[k]) < 1e-9)) { out.bad.push('big: fast ' + k + ' ' + f.st[k] + ' vs exact ' + e.st[k]); break; }
             if (e.st.best > 2 + 1e-9) out.bad.push('big: a win over 2R kept (' + e.st.best + ')');
             state.ui.sigBig = 0; const o = bsEval(c, fresh); state.ui.sigBig = 2;
             if (o.st.n > e.st.n) out.big.cut++;
