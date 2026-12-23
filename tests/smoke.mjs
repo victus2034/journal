@@ -8470,6 +8470,14 @@ async function everyView(page, check, at, each) {
         const past = [...document.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > W + 1 && !boxed(e); }).slice(0, 3).map(e => e.tagName + '#' + ((e.closest('[id]') || {}).id) + ' to ' + Math.round(e.getBoundingClientRect().right)); out.push(...past);
         if (document.documentElement.scrollWidth > W) out.push('page is ' + document.documentElement.scrollWidth + 'px wide');
         [...document.querySelectorAll('main table')].filter(t => seen(t) && !['bkExitT', 'bkMoveT', 'sigSlGrid'].includes(t.id) && t.scrollWidth > t.parentElement.clientWidth + 1).forEach(t => out.push('table ' + t.id + ' ' + t.scrollWidth + '/' + t.parentElement.clientWidth));
+        // A phone's cards: the numbers of a line start at one height, whether a name or a number over or beside them takes one line or two.
+        document.querySelectorAll('main .pl-t.t1 tbody tr').forEach(tr => {
+          if (!seen(tr) || getComputedStyle(tr).display !== 'grid') return;
+          const c = [...tr.querySelectorAll(':scope>td>.cv')].filter(seen).map(e => ({ e, l: e.parentElement.dataset.l, y: e.getBoundingClientRect().top, b: e.parentElement.getBoundingClientRect() }));
+          c.forEach((x, i) => { if (x.e.scrollWidth > x.e.clientWidth + 2) out.push(x.l + ' ' + x.e.textContent.trim().slice(0, 20) + ' past its place'); c.slice(i + 1).forEach(y => { if (x.b.top < y.b.bottom - 4 && y.b.top < x.b.bottom - 4 && Math.abs(x.y - y.y) > 1) out.push(x.l + ' and ' + y.l + ' not in line'); }); });
+        });
+        // An iPad: six numbers under a view stand 3 and 3, not 5 and 1.
+        if (W >= 640 && W < 1100) document.querySelectorAll('main .cx-facts').forEach(f => { const T = [...f.children].filter(e => seen(e) && !e.classList.contains('cx-fh')), on = {}; if (T.length !== 6 || f.clientWidth < 700) return; T.forEach(e => { const y = Math.round(e.getBoundingClientRect().top); on[y] = (on[y] || 0) + 1; }); if (Object.values(on).join() !== '3,3') out.push('six numbers stand ' + Object.values(on).join(' and ')); });
         document.querySelectorAll('#plCxPlot svg').forEach(s => { if (!seen(s)) return; const b = s.getBoundingClientRect(), t = [...s.querySelectorAll('text')].map(e => ({ t: e.textContent, r: e.getBoundingClientRect() }));
           t.forEach((x, i) => { if (x.r.left < b.left - 3 || x.r.right > b.right + 3) out.push(x.t + ' cut off'); t.slice(i + 1).forEach(y => { if (x.r.left < y.r.right - 1 && y.r.left < x.r.right - 1 && x.r.top < y.r.bottom - 3 && y.r.top < x.r.bottom - 3) out.push(x.t + ' over ' + y.t); }); }); });
         return out;
@@ -8533,6 +8541,20 @@ async function phoneFitRun() {
       check(!cut.length, 'alert log chips cut off at the screen edge: ' + cut.join(', '));
     });
     check(n > 110, 'every view opened on the phone: only ' + n);
+    // Cards (v.367): how many numbers stand on a line, w = how wide each is.
+    const per = await page.evaluate(() => [[1], [1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1], [2, 1, 1], [1, 2, 1, 1, 1, 1, 1, 1], [2, 1, 1, 1, 1, 1, 2, 2, 1]].map(plCardCols).join());
+    check(per === 'k2,k2,k3,k4,k3,k3,k4,k4,k3,k3', 'numbers on a line of a card: ' + per);
+    // Break down by has nine numbers a group: they read down the page like columns, and a list sorts them (a phone shows no column names to tap).
+    const by = await page.evaluate(async () => {
+      Object.assign(state.ui, { sigKind: 'trendline', sigBtDim: 'symbol', sigBtSort: null }); switchTab('signals'); setSigSec('report'); plCxGo('by');
+      const nap = () => new Promise(r => setTimeout(r, 60)), T = () => [...document.querySelectorAll('#plBdT tbody tr')], cell = (r, l) => r.querySelector('td[data-l="' + l + '"]'), xs = l => new Set(T().map(r => Math.round(cell(r, l).getBoundingClientRect().left))).size, num = l => T().map(r => parseFloat(cell(r, l).textContent.replace('−', '-')));
+      await nap(); const o = { n: T().length, cols: ['Alerts', 'Win %', 'Max DD', 'Worst'].map(xs).join(), head: getComputedStyle(document.querySelector('#plBdT thead')).display }, box = () => document.querySelector('#plCx .vw-sort'), sel = box().querySelector('select');
+      sel.value = 'worst'; sel.dispatchEvent(new Event('change')); await nap(); o.down = num('Worst'); box().querySelector('button').click(); await nap(); o.up = num('Worst'); o.pick = box().querySelector('select').value;
+      const back = box().querySelector('select'); back.value = ''; back.dispatchEvent(new Event('change')); o.off = state.ui.sigBtSort === null; state.ui.sigBtDim = null; return o;
+    });
+    const sorted = (L, d) => L.length > 2 && L.every((x, i) => !i || (x - L[i - 1]) * d >= 0);
+    check(by.n > 2 && by.cols === '1,1,1,1' && by.head === 'none', 'Break down by on the phone reads in columns: ' + JSON.stringify(by));
+    check(sorted(by.down, -1) && sorted(by.up, 1) && by.pick === 'worst' && by.off, 'Sort by on the phone: ' + JSON.stringify(by));
     // Bars that scroll sideways have nothing to scroll up and down (v.352): with 1px spare, iPhone dragged the tabs out of the bar.
     const bars = await page.evaluate(async () => {
       const bad = [], seen = new Set();
