@@ -12279,7 +12279,7 @@ async function bestSettingsPossible(part) {
     const audit = await page.evaluate(async ([part, parts]) => {
       const bad = [], n = { bases: 0, mine: 0, opts: 0, only: {}, most: {} }, J = JSON.stringify, snapOf = cfg => J(BS_KEYS.map(k => cfg[k]));
       const put = cfg => { BS_KEYS.forEach(k => { state.ui[k] = JSON.parse(J(cfg[k])); }); sigFixCoins = true; renderSignalsTable(); };
-      const fpTab = () => { const ids = sigView.pairs.map(pr => pr.signal.id + (pr.signal.lvlWhatIf ? '@' + pr.signal.lvlWhatIf : '')).sort(); return ids.length + ':' + bsHash(ids.join('|')); };
+      const fpTab = () => bsFpOf(sigView.pairs);
       state.ui.sigPeriod = { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }; state.ui.sigDay = '';
       const done = {}, shape = {};
       for (const kind of ['fib', 'trendline']) for (const asset of kind === 'fib' ? ['', 'crypto'] : ['']) for (const mkt of ['', 'crypto', 'nse']) for (const chan of ['', 'CRYPTO 4H', 'NSE 4H'])
@@ -12292,6 +12292,8 @@ async function bestSettingsPossible(part) {
           done[tag] = 1; n.bases++;
           const mine = n.bases % parts === part;
           if (mine) n.mine++;
+          // v.378: a running search takes each view from its own lists (bsViewFast): it must be the view worked out in full.
+          const fast = bsCtx(base); fast.fastView = true;
           const ctx = bsCtx(base), name = [kind, asset || 'both', base.sigMarket || 'all', base.sigChan || 'all ch', base.sigCoins || 'all coins', base.sigLvlOff.join('+'), base.sigLvl].join(' / ');
           // The Losing phase (v.336) is told apart by what it is, not by the alerts in view (it reads each trade's
           // result): on the page's first two views only, the tab must keep each of its options.
@@ -12305,6 +12307,7 @@ async function bestSettingsPossible(part) {
               const v = bsView(o.cfg, ctx), c = o.cfg, where = name + ' -> ' + dim.id + ' ' + o.label;
               if (J(bsFix(c, ctx)) !== J(c)) bad.push(where + ': not as the tab keeps it');
               if (mine) n.opts++;
+              if (mine) { const q = bsViewFast(c, fast); if (q) { n.fast = (n.fast || 0) + 1; if (J(q) !== J(v)) bad.push(where + ': fast view ' + J(q) + ', in full ' + J(v)); } }
               if (dim.noView) { n.lp = (n.lp || 0) + 1; put(c); if (snapOf(bsSnap()) !== snapOf(c)) bad.push(where + ': the tab changed it to ' + snapOf(bsSnap())); continue; }
               if (!o.now && !v.n) bad.push(where + ': no alerts');
               if (fps[v.fp]) bad.push(where + ': same alerts as ' + fps[v.fp]); fps[v.fp] = o.label;
@@ -12322,7 +12325,7 @@ async function bestSettingsPossible(part) {
         }
       return { bad: bad.slice(0, 8), nBad: bad.length, n, shape };
     }, [part, POSSIBLE_PARTS]);
-    check(audit.n.bases >= 40 && audit.n.opts >= 600 && audit.n.lp >= 10 && audit.nBad === 0, 'every filter option is possible on the tab (' + audit.n.mine + ' of ' + audit.n.bases + ' views, ' + audit.n.opts + ' options): ' + audit.nBad + ' bad ' + JSON.stringify(audit.bad));
+    check(audit.n.bases >= 40 && audit.n.opts >= 600 && audit.n.lp >= 10 && audit.n.fast >= 600 && audit.nBad === 0, 'every filter option is possible on the tab (' + audit.n.mine + ' of ' + audit.n.bases + ' views, ' + audit.n.opts + ' options, ' + audit.n.fast + ' also the fast way): ' + audit.nBad + ' bad ' + JSON.stringify(audit.bad));
     check(['one', 'news', 'ema', 'adx'].every(id => audit.n.most[id] > 1), 'One trade per coin, News trades, EMA and ADX had options to try: ' + JSON.stringify(audit.n.most));
     const sh = audit.shape;
     // The screenshot's view: Indian market on an NSE channel, Coins left on CoinDCX.
@@ -12336,6 +12339,50 @@ async function bestSettingsPossible(part) {
 async function bestSettingsPossible1Run() { await bestSettingsPossible(0); }
 async function bestSettingsPossible2Run() { await bestSettingsPossible(1); }
 async function bestSettingsPossible3Run() { await bestSettingsPossible(2); }
+
+// v.378: the walk a search uses on CoinDCX candles (dcxWalk, packed rows, in one go) = tgtWalk on a list of candles, for
+// random prices with gaps, sides, stops, early entries and holds; and a month not read yet is asked for by name.
+async function dcxWalkRun() {
+  await bestSettingsPart('Signals: the fast walk on CoinDCX candles = the full walk', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      let x = 7; const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+      const now = Date.now(), res = TGT_RES * 60, first = Math.floor((now / 1000 - 75 * 86400) / res) * res, all = [], months = {};
+      let p = 100;
+      for (let t = first; t < now / 1000 - res; t += res) {
+        const o = p; p = Math.max(5, p * (1 + (rnd() - .5) * .012));
+        const h = Math.max(o, p) * (1 + rnd() * .004), l = Math.min(o, p) * (1 - rnd() * .004);
+        if (t > first + 30 * 86400 && t < first + 33 * 86400) continue;   // three days with no candles
+        if (rnd() < .01) continue;                                        // and single ones left out
+        all.push({ time: t, open: o, high: h, low: l, close: p });
+        const k = 'TST.15m.' + new Date(t * 1000).toISOString().slice(0, 7) + '.json'; (months[k] = months[k] || []).push(t, o, h, l, p);
+      }
+      dcxMeta = { coins: { TST: { first, last: all[all.length - 1].time } } }; dcxIx = {};
+      Object.keys(months).forEach(k => { dcxIx[k] = 'sha' + k; const d = Float64Array.from(months[k]); dcxMem[k] = { sha: dcxIx[k], p: Promise.resolve(d), d }; });
+      const can = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])), out = { n: 0, bad: [], slow: 0, sl: 0, none: 0, open: 0, done: 0 };
+      const at = ms => { const d = new Date(ms + 19800000).toISOString(); return { date: d.slice(0, 10), time: d.slice(11, 16) }; };
+      const between = (a, b) => all.filter(k => k.time >= a && k.time <= b);
+      for (let i = 0; i < 1500; i++) {
+        const c = all[Math.floor(rnd() * (all.length - 5))], up = rnd() < .5, s = up ? 1 : -1, entry = c.close * (1 - s * rnd() * .02);
+        let g = Object.assign({ id: 'w' + i, symbol: 'TSTUSD', kind: 'trendline', side: up ? 'long' : 'short', timeframe: ['4h', '1d'][i % 2], entry, price: c.close, low: entry, high: entry, stop: entry * (1 - s * (.3 + rnd() * 5) / 100) }, at((c.time + rnd() * res) * 1000));
+        if (rnd() < .3) g = sigWithEarly(g, EARLY_PCTS[1 + Math.floor(rnd() * (EARLY_PCTS.length - 1))]);
+        const hold = rnd() < .6 ? 'tp' : '20', w = dcxWalk(g, hold);
+        if (w.slow || w.miss) { out.slow++; continue; }
+        const t0 = tgtAlertMs(g), down = ms => Math.floor(Math.floor(ms / 1000) / res) * res;
+        const rows = between(down(t0 - TGT_RES * 60000), Math.ceil(tgtEnd(g, hold, now) / 1000));
+        const o = t0 < now - 86400000 && !between(down(t0 - 86400000), Math.ceil(t0 / 1000)).length ? { none: 'entry not reached', gap: 1 }
+          : rows.length ? tgtWalk(g, rows, TGT_RES, hold) : { none: 'no CoinDCX candles yet' };
+        out.n++; out[w.sl ? 'sl' : w.none ? 'none' : w.done ? 'done' : 'open']++;
+        const a = can(w), b = can(Object.assign({}, o, { v: TGT_WALK_V }));
+        if (a !== b) out.bad.push([g.side, g.timeframe, hold, a.slice(0, 200), b.slice(0, 200)]);
+      }
+      const k1 = Object.keys(months)[1], g1 = Object.assign({ symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 1, price: 1, low: 1, high: 1, stop: .5 }, at(months[k1][0] * 1000 + 5 * 864e5));
+      delete dcxMem[k1]; out.miss = dcxWalk(g1, 'tp').miss === k1;
+      out.nBad = out.bad.length; out.bad = out.bad.slice(0, 3); return out;
+    });
+    check(r.n >= 1400 && r.nBad === 0 && r.sl > 50 && r.none > 50 && r.open + r.done > 50, 'fast walk = full walk: ' + JSON.stringify(r));
+    check(r.miss, 'a month not read yet is asked for by name');
+  });
+}
 
 async function bestSettingsViewsRun() {
   await bestSettingsPart('Signals best settings: rules that can act, Indian view, too few alerts, a small view, bull / bear / sideways days', async ({ page, check, settle, today }) => {
@@ -14947,7 +14994,7 @@ async function openTabsRun(seed) {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
