@@ -12553,6 +12553,73 @@ async function bestSettingsViewsRun() {
   });
 }
 
+// v.377 (lakky, 2026-12-23: "add remaing time in best settings as it searching", and the audit of the same day): the time left on
+// known speeds, its words, the progress box while a search runs, Compare every way going on with what it scored = each search run
+// alone, a mix with Max trades alone = the tab, and a price source that is down leaving the other sources' reads alone.
+async function timeLeftRun() {
+  await bestSettingsPart('Best settings: time left, shared searches, Max trades alone, one dead price source', async ({ page, check }) => {
+    const p = await page.evaluate(() => {
+      const plan = bsPlan({ mode: 'deep', rob: true, wf: true, days: true }), out = { worst: 0, txt: [3, 41, 95, 600, 3700, 7300, null].map(bsLeftTxt), n: plan.parts.length };
+      const W = plan.parts.reduce((t, x) => t + x.w, 0);
+      // A machine at 0.5x, 1x and 3x the kept speed, every part to plan: from a tenth of the way in the answer is within 2%.
+      [0.5, 1, 3].forEach(v => { const took = {}; let gone = 0; plan.parts.forEach(x => {
+        for (let f = 0.1; f < 1; f += 0.2) { const t = (gone + f * x.w) * v, l = bsLeft(plan, took, x.k, f * x.w * v, f); if (t > 0.1 * W * v) out.worst = Math.max(out.worst, l == null ? 9 : Math.abs(l - (W * v - t)) / (W * v)); }
+        took[x.k] = x.w * v; gone += x.w; }); });
+      out.early = bsLeft(plan, {}, 'each', 1, 0.01);
+      out.beam = [bsBeamF(0, 0, 10, true), bsBeamF(1, 0, 10, true), bsBeamF(9, 1, 10, true)]; let was = -1;
+      out.up = [true, false].every(first => { was = -1; for (let r = 0; r < 10; r++) for (let a = 0; a <= 1; a += 0.25) { const f = bsBeamF(r, a, 10, first); if (f < was - 1e-9) return false; was = f; } return true; });
+      return out;
+    });
+    check(p.n === 16 && p.worst < 0.02, 'time left on a known speed is off by ' + p.worst + ' (' + p.n + ' parts)');
+    check(p.early === null, 'the first second already claims a time: ' + p.early);
+    check(p.txt.join('|') === 'A few seconds left|About 50 seconds left|About 2 min left|About 10 min left|About 1 h 2 min left|About 2 h 2 min left|Working out the time left', 'words: ' + p.txt.join('|'));
+    check(p.up && p.beam[2] < 1, 'a round goes backwards ' + JSON.stringify(p.beam));
+
+    const r = await page.evaluate(async () => {
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '' });
+      sigFixCoins = true; renderSignalsTable();
+      const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'btc', 'cap'].indexOf(id) === -1), out = { shown: 0, back: false, bad: [], lim: 0, no: 0 };
+      const strip = x => JSON.stringify([x.combo && x.combo.cfg, x.combo && x.combo.st, x.oos && x.oos.test, x.top.map(t => [t.cfg, t.st])]);
+      // Each search on its own, then the same ones inside Compare every way.
+      const alone = {}, ranks = BS_RANKS.splice(3), modes = BS_MODES.filter(m => m.k === 'quick'), rest = BS_MODES.splice(0, BS_MODES.length, ...modes);
+      try {
+        for (const x of BS_RANKS) { state.ui.bsOpt = { mode: 'quick', rank: x.k, off }; await bsRun(); alone[x.k] = strip(BS.res); }
+        state.ui.bsOpt = { mode: 'quick', rank: BS_RANKS[0].k, off };
+        let pc = 0, t0 = 0; const real = bsProgTxt, run = bsRun; window.bsProgTxt = () => { const t = real(); if (BS.prog.t0 !== t0) { t0 = BS.prog.t0; pc = 0; } if (+t.pc < pc) out.back = true; pc = +t.pc; if (/left/.test(t.left)) out.shown++; return t; };
+        window.bsRun = async () => { await run(); if (strip(BS.res) !== alone[state.ui.bsOpt.rank]) out.bad.push(state.ui.bsOpt.rank); };
+        try { await bsRunAll(); } finally { window.bsProgTxt = real; window.bsRun = run; }
+        out.rows = BS.all.rows.length; out.kept = !!BS.all.keep;
+      } finally { BS_RANKS.push(...ranks); BS_MODES.splice(0, BS_MODES.length, ...rest); }
+      // Max trades alone: the fast numbers are the tab's, with an SL that some alerts have no candle for.
+      const c0 = BS.ctx, ref = BS.res.ref;
+      for (const gap of [0.75, 2, 3]) for (const cap of [1, 2, 3]) for (const win of ['1h', '1d']) {
+        const c = Object.assign(JSON.parse(JSON.stringify(ref)), { sigSl: { mode: 'body', gap, pct: 1 }, sigCap: cap, sigCapWin: win, sigOne: false, sigNews: 'keep' });
+        await bsScore(c, c0); const f = bsFast(c, c0), e = bsEval(c, c0);
+        if (!f) { out.bad.push('no fast answer'); continue; }
+        out.lim++; if (f.st.n !== e.st.n || Math.abs(f.st.tot - e.st.tot) > 1e-9) out.bad.push('cap ' + cap + '/' + win + ' sl ' + gap + ': ' + f.st.n + ' vs ' + e.st.n);
+      }
+      out.capOnly = bsLimited({ sigCap: 2, sigNews: 'keep' });
+      // Delta down: its reads fail, the CoinDCX and NSE ones behind them are still made.
+      const g = readGate(); for (let i = 0; i < 12; i++) g.bad('delta'); g.bad('dcx'); g.ok('nse');
+      out.gate = [g.down('delta'), g.down('dcx'), g.down('nse'), g.up('nse')];
+      const one = window.tgtOne, src = window.sigCandleSrc, why = window.tgtWhy, base = window.tgtBase, seen = { delta: 0, dcx: 0 };
+      window.sigCandleSrc = s => s._src; window.tgtWhy = () => ''; window.tgtBase = () => 1;
+      window.tgtOne = async s => { seen[s._src || 'delta']++; if (!s._src) throw new Error('down'); return { none: 'test' }; };
+      try {
+        while (tgtBusy) await new Promise(x => setTimeout(x, 50));
+        const mk = (i, s) => ({ signal: { key: 'dead' + s + i, symbol: 'BTCUSD', market: 'CRYPTO', timeframe: '4H', side: 'long', date: '2026-01-0' + (1 + i % 9), time: '05:30', stop: 1, _src: s } });
+        tgtFail = 0; await tgtLoad(Array.from({ length: 60 }, (_, i) => mk(i, '')).concat(Array.from({ length: 20 }, (_, i) => mk(i, 'dcx'))));
+      } finally { window.tgtOne = one; window.sigCandleSrc = src; window.tgtWhy = why; window.tgtBase = base; }
+      out.seen = seen; return out;
+    });
+    check(r.rows === 4 && !r.kept, 'Compare every way rows ' + r.rows + ', shared scores kept after it: ' + r.kept);
+    check(r.shown > 0 && !r.back, 'time left shown ' + r.shown + ' times, the bar went back: ' + r.back);
+    check(!r.bad.length && r.lim === 18 && r.capOnly, 'numbers differ: ' + r.bad.slice(0, 4).join('; ') + ' (' + r.lim + ')');
+    check(r.gate.join() === 'true,false,false,true', 'readGate ' + r.gate.join());
+    check(r.seen.dcx === 20 && r.seen.delta >= 12 && r.seen.delta < 20, 'reads with Delta down: ' + JSON.stringify(r.seen));
+  });
+}
+
 async function bestSettingsHonestRun() {
   await bestSettingsPart('Signals best settings: Thorough, Robust pick, Walk-forward, Compare every way', async ({ page, check }) => {
     // v.338 (lakky, 2026-12-20: "i dont want fast result but accurate and honest result"): Thorough, Robust pick and the
@@ -14876,7 +14943,7 @@ async function openTabsRun(seed) {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,

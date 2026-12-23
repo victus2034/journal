@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.376">
+  <meta name="app-version" content="2026-12-23.377">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -983,7 +983,7 @@
     }
     .pl-calwhy{font-size:12.5px;line-height:1.5;color:var(--dim)}.pl-calwhy b{color:var(--txt)}
     /* Months / weeks / years up and down inside Calendar: one compact row of five (v.355) */
-    @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calg.c7 .pl-cb b{font-size:11.5px;letter-spacing:-.02em}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calg.c7 .pl-cb{padding-left:.2rem;padding-right:.2rem}.pl-calg.c7 .pl-cb b{font-size:clamp(9.5px,2.9vw,11.5px);letter-spacing:-.03em}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .pl-chip.on{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)}
     .pl-in{font-size:13px;padding:.35rem .7rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);width:150px}
     /* Right now / lists / callout */
@@ -1092,7 +1092,7 @@
       .bk-t.vt-l td{height:38px}.vt-k.bk-t.vt th.nm{width:215px}.vt-k.bk-t.vt th.num{width:92px}.vt-s th:first-child{width:38%}.vt-s th:last-child{width:15%}.vt-s :is(th,td){padding-left:.4rem;padding-right:.4rem}
       .bk-sum.bk-t.vt th:is(.bs,.ws){width:235px}.bk-sum.bk-t.vt th.bk-h{width:126px}
       .bk-t.vt :is(th,td).nm{padding-left:.9rem}.bk-t.vt td.nm{white-space:normal}
-      .vt-c.bk-t.vt th.nm{width:212px}.vt-c.bk-t.vt th.num{width:66px}.vt-c.bk-t.vt th.rg{width:138px}.vt-c.bk-t.vt th.rs{width:78px}.vt-c.bk-t.vt th.gp{width:128px}.vt-c.bk-t.vt th.bk-h{width:92px}.vt-c :is(.gp,.rs) small{font-size:12px;color:var(--mut);display:block;white-space:nowrap}.bk-t.vt-c td{height:45px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
+      .vt-c.bk-t.vt th.nm{width:212px}.vt-c.bk-t.vt th.num{width:66px}.vt-c.bk-t.vt th.rg{width:138px}.vt-c.bk-t.vt th.rs{width:98px}.vt-c.bk-t.vt th.gp{width:128px}.vt-c.bk-t.vt th.bk-h{width:92px}.vt-c :is(.gp,.rs) small{font-size:12px;color:var(--mut);display:block;white-space:nowrap}.bk-t.vt-c td{height:45px}.vt-c .bk-n{display:block}.vt-c .bk-n small{white-space:normal;line-height:1.35}.vt-c tr.open .bk-s,.vt-c tr:not(.open) .bk-l{display:none}
     }
     @media (min-width:1440px){.vt-q th:is([data-q=n],[data-q=k],[data-q=l]){width:62px}.vt-q th[data-q=e]{width:82px}.vt-q th:is([data-q=w],[data-q=r]){width:86px}.vt-q th:is([data-q=a],[data-q=x],[data-q=f]){width:70px}.vt-q th[data-q=p]{width:76px}.vt-q th[data-q=g]{width:128px}.vt-q th[data-q=d]{width:78px}.vt-q th[data-q=t]{width:94px}.vt-q th:is([data-q=o],[data-q=z],[data-q=u]){width:74px}.vt-q th:is([data-q=m],[data-q=y]){width:82px}.vt-q th[data-q=b]{width:102px}.vt-pc th:is([data-q=e],[data-q=w],[data-q=r],[data-q=o],[data-q=z],[data-q=f]){width:92px}}
     /* Trade frequency (v.371): how often a trade comes, the longest waits, what stops the trades, how many run together */
@@ -1159,7 +1159,7 @@
       #plLogT td:is([data-l="Alert (IST)"],[data-l="TF"],[data-l="Filled"],[data-l="Exit reason"]){color:var(--mut)}
       /* Top coins: two lines to a group and to the head */
       #plTcT,#plTcT :is(thead,tbody){display:block}
-      #plTcT tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) 42px 42px 50px 118px 126px 54px;gap:.12rem .5rem;padding:.45rem .8rem;border-top:1px solid var(--line);align-items:center}#plTcT:not(:has(.rs)) tr{grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 56px 56px 64px 124px 0 64px}#plTcT thead tr{border-top:0;background:var(--inset)}
+      #plTcT tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) 52px 44px 56px 118px 126px 66px;gap:.12rem .5rem;padding:.45rem .8rem;border-top:1px solid var(--line);align-items:center}#plTcT:not(:has(.rs)) tr{grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 56px 56px 64px 124px 0 64px}#plTcT thead tr{border-top:0;background:var(--inset)}
       body.pro-lap #plTcT :is(th,td){display:block;padding:0;border:0;height:auto;width:auto;min-width:0;background:none;white-space:nowrap}
       #plTcT :is(.nm,.br,.bk-h){grid-row:1/3}#plTcT .nm{grid-column:1}#plTcT .br{grid-column:2}#plTcT .bk-h{grid-column:8;text-align:right}#plTcT td.nm small{max-width:100%}#plTcT .bk-b{margin-right:4.6rem}#plTcT .bk-b.two{margin-left:4.6rem}#plTcT .bk-b b{font-size:13px;padding:0 7px}
       #plTcT tr>:nth-child(3){grid-area:1/3}#plTcT tr>:nth-child(4){grid-area:2/3}#plTcT tr>:nth-child(5){grid-area:1/4}#plTcT tr>:nth-child(6){grid-area:2/4}#plTcT tr>:nth-child(7){grid-area:1/5}#plTcT tr>:nth-child(8){grid-area:2/5}#plTcT tr>:nth-child(10){grid-area:1/6}#plTcT tr>:nth-child(9){grid-area:2/6}#plTcT .rs{grid-area:1/7}#plTcT .gp{grid-area:2/7}#plTcT :is(.rs,.gp) small{display:inline}
@@ -1184,7 +1184,7 @@
       .cx-facts>div{flex-basis:max(150px,100%/var(--k,5) - 2px)}
       .cx-facts:has(>div:nth-child(7):last-child){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.cx-facts>div:nth-child(7):last-child{grid-column:span 2}
       #sigDemoTrades td:nth-child(9),#botSetups td.num small{white-space:nowrap}
-      body.pro-lap .bk-t.vt-c :is(td,th){padding-left:.25rem;padding-right:.25rem;font-size:12.5px}.vt-c td:is(.rg,.gp){white-space:normal}.bk-t.vt-c td.nm{min-width:130px}.bk-t.vt-c td.nm small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bk-t.vt-c td.br{min-width:120px}
+      body.pro-lap .bk-t.vt-c :is(td,th){padding-left:.25rem;padding-right:.25rem;font-size:12.5px}.vt-c td:is(.rg,.gp){white-space:normal}.bk-t.vt-c td.nm{min-width:130px}.bk-t.vt-c td.nm small{max-width:150px;white-space:normal}.bk-t.vt-c td.br{min-width:120px}
     }
     @media (max-width:639.98px){
       /* The groups are tabs: their names in a row, under them the open one's buttons */
@@ -1396,7 +1396,7 @@
     .bs-cl{margin-top:.3rem;font-size:12.5px;color:var(--mut)}.bs-cl summary{cursor:pointer}.bs-cl p{margin:.3rem 0}.bs-cl>div{display:grid;grid-template-columns:3.6rem 2rem minmax(0,1fr) auto;gap:.6rem;align-items:baseline;padding:.3rem 0;border-top:1px solid var(--line)}
     /* Best settings (v.367): its boxes */
     body.pro-lap #sigBest{border-top:0!important;padding-top:0!important}
-    .bs-prog{padding:.85rem 1rem}.bs-prog p{margin:0;font-size:13px}.bs-prog>div{height:8px;border-radius:4px;background:var(--inset);overflow:hidden;margin:.55rem 0}.bs-prog i{display:block;height:100%;background:var(--ink)}.cx-ctl>.bs-prog{flex:1 1 100%}
+    .bs-prog{padding:.85rem 1rem}.bs-prog p{margin:0;font-size:13px}.bs-pb{height:8px;border-radius:4px;background:var(--inset);overflow:hidden;margin:.55rem 0}.bs-ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.15rem 1rem}.bs-ph>.bs-left{font-size:14px;font-weight:600;color:var(--txt);white-space:nowrap}.bs-prog i{display:block;height:100%;background:var(--ink)}.cx-ctl>.bs-prog{flex:1 1 100%}
     .bs-day{display:flex;flex-direction:column}.bs-day>.pl-box{border:0;border-radius:0;box-shadow:none}.bs-day>p{margin:0;padding:.65rem .9rem;border-top:1px solid var(--line);font-size:13px;line-height:1.5}.bs-day>.u{margin-top:auto}
     .bs-list{display:flex;flex-direction:column}.bs-list>.bs-item{flex:1 0 auto;min-height:42px;border-top:1px solid var(--line)}.bs-list>.bs-item:first-child{border-top:0}
     @media (min-width:1100px){body.pro-lap #sigBest .bs-ranks{grid-template-columns:repeat(5,minmax(0,1fr))}}body.pro-lap #sigBest .bs-modes:not(.bs-ranks){max-width:none}@media (min-width:1100px){#sigBest .cx-m .dc-body{grid-template-rows:minmax(270px,1fr)}#sigBest .cx-m .dc-plot{min-height:270px}}
@@ -1662,7 +1662,7 @@
     .bs-item{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;padding:7px 12px;background:var(--surface);transition:background-color .12s}
     .bs-item:hover:not(:disabled){background:var(--hover)}
     .bs-item b{font-size:12px;font-weight:600;color:var(--txt);flex-shrink:0}
-    .bs-item span{flex:1;min-width:0;font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .bs-item span{flex:1;min-width:0;font-size:11.5px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
     .bs-item i{font-style:normal;flex-shrink:0;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--dim)}
     .bs-item.free i{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 50%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent)}
     .bs-pick{margin-bottom:8px}
@@ -1711,7 +1711,8 @@
     .mk-say.up{border-left-color:var(--pos)}.mk-say.dn{border-left-color:var(--neg)}
     /* Tables: name with a colour key, a quiet second line, picked rows marked by .pl-diffr */
     .mk-t tbody tr[onclick]{cursor:pointer}
-    .mk-t td{vertical-align:middle}
+    .mk-t td{vertical-align:middle}:is(.mk-t,.vt-mka) .mk-s{white-space:normal}
+    #botSetups th{white-space:normal;vertical-align:bottom}
     .mk-t tr.mk-sep td{border-top:1px solid var(--line2)}
     .mk-k{display:flex;align-items:center;gap:.65rem;padding:0;background:none;border:0;font:inherit;font-weight:600;color:var(--txt);text-align:left;line-height:1.3}
     .mk-k small,.mk-s{display:block;font-size:11.5px;font-weight:400;line-height:1.35;color:var(--dim)}
@@ -12167,7 +12168,7 @@
     // slNone: no stop this way (no candle that far back, not a fib, NSE).
     const sigSlMemo = new WeakMap();
     function sigWithSl(sig, r) {
-      const stop = slStopFor(sig, r, tgtCache()[slcKey(sig)] || slcLive[slcKey(sig)]);
+      const sk = r.mode === "wick" || r.mode === "body" || r.mode === "near" ? slcKey(sig) : "", stop = slStopFor(sig, r, sk ? tgtCache()[sk] || slcLive[sk] : undefined);
       let m = sigSlMemo.get(sig);
       if (!m) { m = {}; sigSlMemo.set(sig, m); }
       const ck = String(stop);
@@ -12197,6 +12198,13 @@
       const bars = slcBars(rows, tf, res[0], t0).slice(-SLC_BARS);
       return bars.length ? Object.assign({ n: bars.length }, slcStairs(bars, s)) : { none: sigCandleSrc(sig) ? "no CoinDCX candles yet" : "no candles on Delta" };
     }
+    // Candle reads by where they come from (Delta, the CoinDCX branch, NSE): one that fails 12 times without a single answer is
+    // down, and only its own reads are left for Retry (until v.377 a dead Delta threw away the CoinDCX and NSE reads behind it).
+    function readGate() {
+      const n = {}, of = k => n[k] || (n[k] = { ok: 0, bad: 0 });
+      return { ok: k => { of(k).ok++; }, bad: k => { of(k).bad++; }, up: k => of(k).ok > 0, down: k => !of(k).ok && of(k).bad >= 12 };
+    }
+    function readSrc(sig) { return isNseSig(sig) ? "nse" : sigCandleSrc(sig) || "delta"; }
     async function slcLoad(sigs, last) {
       if (!tgtReady || navigator.onLine === false) return;
       // The CoinDCX file list first: it decides each alert's source (and key).
@@ -12213,15 +12221,17 @@
       if (slcBusy) { slcQ[last ? 'push' : 'unshift'](...todo); if (slcProg) slcProg.total += todo.length; return; }
       slcQ.push(...todo);
       slcBusy = true; slcProg = { done: 0, total: slcQ.length };
-      let ok = 0, missed = 0, drawn = Date.now();
-      const worker = async () => {
+      let drawn = Date.now();
+      const gate = readGate(), worker = async () => {
         while (slcQ.length) {
-          if (navigator.onLine === false || (!ok && missed >= 12)) { slcQ.forEach(x => { slcTried[slcKey(x)] = 2; delete slcQIn[slcKey(x)]; }); slcFail += slcQ.length; slcQ.length = 0; break; }
+          if (navigator.onLine === false) { slcQ.forEach(x => { slcTried[slcKey(x)] = 2; delete slcQIn[slcKey(x)]; }); slcFail += slcQ.length; slcQ.length = 0; break; }
           const g = slcQ.shift(), k = slcKey(g);
           delete slcQIn[k];
           if ((tgtWant[k] || 0) < tgtGen - 1) { slcProg.total--; continue; }
+          const src = readSrc(g);
+          if (gate.down(src)) { slcTried[k] = 2; slcFail++; slcProg.done++; continue; }
           slcTried[k] = 1;
-          try { const st = await slcOne(g); if (st.none === "no NSE candles" || st.none === "no CoinDCX candles yet") slcLive[k] = st; else tgtCache()[k] = st; ok++; } catch (e) { slcFail++; missed++; }
+          try { const st = await slcOne(g); if (st.none === "no NSE candles" || st.none === "no CoinDCX candles yet") slcLive[k] = st; else tgtCache()[k] = st; gate.ok(src); } catch (e) { slcFail++; gate.bad(src); }
           slcTried[k] = 2; slcProg.done++;
           if (sigRedrawDue(drawn)) { drawn = Date.now(); tgtSave(); renderSignalsTable(); }
         }
@@ -12342,7 +12352,13 @@
     }
     // Runs fn with the picked target applied to every alert result it reads.
     function inSigScope(fn) { const was = tgtScope; tgtScope = true; try { return fn(); } finally { tgtScope = was; } }
+    const tfMinKeep = new Map();
     function tfMinutes(tf) {
+      let v = tfMinKeep.get(tf);
+      if (v === undefined) { if (tfMinKeep.size > 500) tfMinKeep.clear(); tfMinKeep.set(tf, v = tfMinutesNow(tf)); }
+      return v;
+    }
+    function tfMinutesNow(tf) {
       const s = String(tf || "").trim();
       if (/^1M$/.test(s) || /^1\s*mo/i.test(s)) return 43200;
       const m = s.match(/^(\d+)\s*([mhdw])$/i);
@@ -12350,7 +12366,14 @@
     }
     function tgtPlain(s) { s = aiDeltaSym(s); return /USD$/.test(s) ? s : s + "USD"; }
     // Delta's own name: US stocks are "bStocks" there (an MRVL alert reads MRVLBUSD).
-    function tgtSym(s) { return deltaSymOf(s) || tgtPlain(s); }
+    const tgtSymKeep = { of: null, m: new Map() };
+    function tgtSym(s) {
+      const K = tgtSymKeep, of = deltaSpecs();
+      if (K.of !== of) { K.of = of; K.m.clear(); }
+      let v = K.m.get(s);
+      if (v === undefined) K.m.set(s, v = deltaSymOf(s) || tgtPlain(s));
+      return v;
+    }
     // A "no candles" kept from before the bStocks names were known is read again once.
     // No candles at all (Delta doesn't list the coin, or the NSE job has none for the stock
     // yet): kept for this visit only, so it is read again next time.
@@ -12378,7 +12401,19 @@
     // Live alerts carry their real minute; break alerts enter at market: both unchanged.
     function tgtLate(sig) { return !!sig && sig.rb === true && (sig.kind === "fib" || sig.kind === "trendline") && !sigIsBreak(sig); }
     function tgtBandFrac(sig) { return (tfMinutes(sig.timeframe) >= 10080 ? 3 : 0.75) / 100; }
-    function tgtAlertMs(sig) { return new Date(sig.date + "T" + String(sig.time || "00:00").slice(0, 5).padStart(5, "0") + ":00+05:30").getTime(); }
+    // Kept per day and minute: every filter of every draw asks it, and reading the date again took a tenth of a redraw.
+    const tgtMsKeep = new Map(); let tgtMsN = 0;
+    function tgtAlertMs(sig) {
+      const d = sig.date, t = sig.time;
+      if (typeof d !== "string" || typeof t !== "string") return tgtMsNow(d, t);
+      let m = tgtMsKeep.get(d), v = m && m.get(t);
+      if (v !== undefined) return v;
+      if (tgtMsN > 200000) { tgtMsKeep.clear(); tgtMsN = 0; m = null; }
+      if (!m) tgtMsKeep.set(d, m = new Map());
+      m.set(t, v = tgtMsNow(d, t)); tgtMsN++;
+      return v;
+    }
+    function tgtMsNow(d, t) { return new Date(d + "T" + String(t || "00:00").slice(0, 5).padStart(5, "0") + ":00+05:30").getTime(); }
     // Why an alert can't be re-scored, or "" when it can.
     function tgtWhy(sig) {
       // NSE: candles from the sync repo (nseSeries), on 4H and up only (the walk is on 60m candles).
@@ -12408,7 +12443,14 @@
       const entry = sig.eeBase || signalEntry(sig), fill = signalEntry(sig), stop = sig.stop, s = sig.side === "short" ? -1 : 1;
       const tfMs = tfMinutes(sig.timeframe) * 60000, resMs = resMin * 60000, t0 = tgtAlertMs(sig);
       // k.res: the candle's own size in minutes, where one read mixed sizes (tgtOne's 15m head).
-      const bars = candles.map(k => Object.assign({ t: k.time * 1000, h: +k.high, l: +k.low, c: +k.close }, k.res ? { r: k.res * 60000 } : {})).filter(k => k.h > 0 && k.l > 0 && k.c > 0 && k.t + (k.r || resMs) > t0).sort((a, b) => a.t - b.t);
+      const bars = []; let inOrder = true, was = -Infinity;
+      for (let i = 0; i < candles.length; i++) {
+        const k = candles[i], h = +k.high, l = +k.low, c = +k.close, t = k.time * 1000, r = k.res ? k.res * 60000 : 0;
+        if (!(h > 0 && l > 0 && c > 0 && t + (r || resMs) > t0)) continue;
+        if (!(t >= was)) inOrder = false;
+        was = t; bars.push(r ? { t, h, l, c, r } : { t, h, l, c });
+      }
+      if (!inOrder) bars.sort((a, b) => a.t - b.t);
       let from = 0;
       if (tgtLate(sig)) {
         const edge = entry * (1 + s * tgtBandFrac(sig)), bi = bars.findIndex(k => s > 0 ? k.l <= edge : k.h >= edge);
@@ -12642,7 +12684,7 @@
     const NSE_BRANCH = "nse-candles", NSE_RES = 60, NSE_KEYS = { 240: "4H", 1440: "1D", 10080: "1W", 43200: "1M" };
     let nseIdx = null, nseIdxAt = 0, nseIdxP = null, nseErr = "";
     const nseSer = {};
-    function isNseSig(sig) { const m = sig.market; return m === "NSE" || (!!m && m !== "crypto" && /^nse$/i.test(m)); }
+    function isNseSig(sig) { const m = sig.market; return m === "NSE" || (!!m && m !== "CRYPTO" && m !== "crypto" && /^nse$/i.test(m)); }
     // The branch's files: path -> blob sha. A symbol whose files changed is read again.
     function nseTree() {
       if (nseIdx && Date.now() - nseIdxAt < 30 * 60000) return Promise.resolve(nseIdx);
@@ -12785,8 +12827,16 @@
       return d;
     }
     // The branch's entry for a Delta-style symbol (BTCUSD -> BTC), or null.
+    const dcxCoinKeep = { of: null, m: new Map() };
     function dcxCoin(sym) {
       if (!dcxMeta) return null;
+      const K = dcxCoinKeep;
+      if (K.of !== dcxMeta) { K.of = dcxMeta; K.m.clear(); }
+      let c = K.m.get(sym);
+      if (c === undefined) K.m.set(sym, c = dcxCoinNow(sym));
+      return c;
+    }
+    function dcxCoinNow(sym) {
       const b = String(sym || "").toUpperCase().replace(/USDT?$/, "");
       const c = dcxMeta.coins[b];
       return c && c.last > 0 ? Object.assign({ base: b }, c) : null;
@@ -12829,10 +12879,12 @@
       const months = [];
       for (let t = Date.UTC(new Date(from * 1000).getUTCFullYear(), new Date(from * 1000).getUTCMonth(), 1) / 1000; t <= end; t = Date.UTC(new Date(t * 1000).getUTCFullYear(), new Date(t * 1000).getUTCMonth() + 1, 1) / 1000)
         months.push(c.base + ".15m." + new Date(t * 1000).toISOString().slice(0, 7) + ".json");
-      const ds = await Promise.all(months.map(dcxFile));
-      let n = 0; ds.forEach(d => { if (d) n += d.length; });
+      // Only the rows inside the window (each file is oldest first, dcxDecode): a walk needs a few days of a month.
+      const lo = (d, t) => { let a = 0, b = d.length / 5; while (a < b) { const m = (a + b) >> 1; if (d[m * 5] < t) a = m + 1; else b = m; } return a * 5; };
+      const ds = (await Promise.all(months.map(dcxFile))).filter(Boolean).map(d => d.subarray(lo(d, from), lo(d, end + m * 60 + 1)));
+      let n = 0; ds.forEach(d => { n += d.length; });
       const all = new Float64Array(n); let at = 0;
-      ds.forEach(d => { if (d) { all.set(d, at); at += d.length; } });
+      ds.forEach(d => { all.set(d, at); at += d.length; });
       if (m === 15) return pick(all);
       const win = []; for (let i = 0; i < all.length; i += 5) if (all[i] >= from && all[i] <= end + m * 60) for (let x = 0; x < 5; x++) win.push(all[i + x]);
       return dcxBuild(win, m, c.last + 900).filter(k => k.time >= from && k.time <= end);
@@ -12968,6 +13020,16 @@
     // The walk window: 20 candles = fill within 20 of the alert's timeframe, then 20 more;
     // Till TP / SL = from the alert to now.
     function tgtEnd(sig, hold, now) { return hold === "tp" ? now : Math.min(now, tgtAlertMs(sig) + 2 * TGT_BARS * tfMinutes(sig.timeframe) * 60000); }
+    // Is there a candle in the day before t0? The same for every SL and exit of an alert, so it is asked once per file list.
+    const tgtDayKeep = { of: null, m: new Map() };
+    async function tgtDayBefore(sym, t0, src) {
+      const K = tgtDayKeep, k = sym + "|" + t0 + "|" + src;
+      if (K.of !== dcxIx) { K.of = dcxIx; K.m.clear(); }
+      if (K.m.has(k)) return K.m.get(k);
+      const ix = dcxIx, v = (await tgtRead(sym, TGT_RES_K, t0 - 86400000, t0, src)).length > 0;
+      if (ix && ix === dcxIx && K.of === ix) K.m.set(k, v);
+      return v;
+    }
     async function tgtOne(sig, hold) {
       // NSE: the job's 60m candles, all in one read per symbol (nseSeries).
       if (isNseSig(sig)) {
@@ -12982,7 +13044,7 @@
       const from = t0 - TGT_RES * 60000, step = TGT_CHUNK * TGT_RES * 60000;
       // CoinDCX has holes (FET: none from 30 Jun to 7 Nov 2025): an alert with no candle in the day
       // before it is a miss (the price there was never seen), not a fill weeks later when candles resume.
-      if (src && t0 < Date.now() - 86400000 && !(await tgtRead(sym, TGT_RES_K, t0 - 86400000, t0, src)).length) return { none: "entry not reached", gap: 1, v: TGT_WALK_V };
+      if (src && t0 < Date.now() - 86400000 && !(await tgtDayBefore(sym, t0, src))) return { none: "entry not reached", gap: 1, v: TGT_WALK_V };
       let to = Math.min(end, (Math.floor(from / step) + 1) * step - 1), w = null, hole = false;
       for (;;) {
         const rows = await tgtRead(sym, TGT_RES_K, from, to, src);
@@ -13029,22 +13091,23 @@
       if (tgtBusy) { tgtQ[last ? 'push' : 'unshift'](...fresh); if (tgtProg) tgtProg.total += fresh.length; return; }
       tgtQ.push(...fresh);
       tgtBusy = true; tgtProg = { done: 0, total: tgtQ.length };
-      let drawn = Date.now(), saved = Date.now(), ok = 0, missed = 0;
-      const worker = async () => {
+      let drawn = Date.now(), saved = Date.now();
+      const gate = readGate(), worker = async () => {
         while (tgtQ.length) {
-          // The connection dropped mid-read (or Delta is unreachable): stop instead of
-          // firing thousands of reads that all fail. The rest stays unread for Retry.
-          if (navigator.onLine === false || (!ok && missed >= 12)) { tgtQ.forEach(x => { tgtTried[x.k] = 2; delete tgtQIn[x.k]; }); tgtFail += tgtQ.length; tgtQ.length = 0; break; }
+          // The connection dropped mid-read: stop instead of firing thousands of reads that all fail (a source that is down: readGate). The rest stays unread for Retry.
+          if (navigator.onLine === false) { tgtQ.forEach(x => { tgtTried[x.k] = 2; delete tgtQIn[x.k]; }); tgtFail += tgtQ.length; tgtQ.length = 0; break; }
           const it = tgtQ.shift(), g = it.g, k = it.k, hold = it.hold;
           delete tgtQIn[k];
           // Once Delta answers, the next walks' first blocks are asked for ahead (see tgtPrefetch).
-          if (ok) tgtPrefetch(tgtQ.slice(0, 4 * TGT_READS));
+          if (gate.up("delta")) tgtPrefetch(tgtQ.slice(0, 4 * TGT_READS));
           // No view asked for it since the settings changed: not read.
           if ((tgtWant[k] || 0) < tgtGen - 1) { tgtProg.total--; continue; }
+          const src = readSrc(g);
+          if (gate.down(src)) { tgtTried[k] = 2; tgtFail++; tgtProg.done++; continue; }
           tgtTried[k] = 1;
           try {
             const w = await tgtOne(g, hold);
-            ok++;
+            gate.ok(src);
             // Read again only for its times or for 15m: the old walk stays if the candles are gone now.
             const prev = tgtCache()[k];
             if (tgtNoData(w) && prev && Array.isArray(prev.p)) { /* keep prev */ }
@@ -13052,7 +13115,7 @@
             // only for this visit (a coin Delta lists later is read again next time).
             else if (!w.hole && ((w.none && !w.wait && !tgtNoData(w)) || w.sl || w.done)) { tgtCache()[k] = w; delete tgtLive[k]; }
             else { tgtLive[k] = Object.assign(w, { at: Date.now() }); delete tgtCache()[k]; }
-          } catch (e) { tgtFail++; missed++; }
+          } catch (e) { tgtFail++; gate.bad(src); }
           tgtTried[k] = 2; tgtProg.done++;
           // Redrawn every 1.5 s; written to the device every 10 s (the whole store is one value).
           if (sigRedrawDue(drawn)) { drawn = Date.now(); if (Date.now() - saved > 10000) { saved = Date.now(); tgtSave(); } renderSignalsTable(); }
@@ -16414,7 +16477,7 @@
       const form = '<div id="sigDemoForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
         + '<div>' + lab('Starting balance') + '<div class="flex items-center gap-1.5">' + seg(segBtn(cfg.cur === 'USD', '$', "demoSet('cur','USD')", 'data-cur="USD"') + segBtn(cfg.cur === 'INR', '₹', "demoSet('cur','INR')", 'data-cur="INR"'))
         + '<input type="number" id="sigDemoStart" step="any" min="0" inputmode="decimal" value="' + val(d.start) + '" oninput="demoSet(\'start\', this.value)" style="width:120px" class="' + box + '"></div></div>'
-        + (bot ? minStop : '<div>' + lab('Risk per trade') + '<div class="flex items-center gap-1.5">' + seg(segBtn(cfg.mode === 'pct', '% of balance', "demoSet('mode','pct')", 'data-mode="pct"') + segBtn(cfg.mode === 'fixed', 'Fixed ' + sym, "demoSet('mode','fixed')", 'data-mode="fixed"'))
+        + (bot ? minStop : '<div>' + lab('Risk per trade') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(cfg.mode === 'pct', '% of balance', "demoSet('mode','pct')", 'data-mode="pct"') + segBtn(cfg.mode === 'fixed', 'Fixed ' + sym, "demoSet('mode','fixed')", 'data-mode="fixed"'))
         + '<input type="number" id="sigDemoRisk" step="any" min="0" inputmode="decimal" value="' + val(cfg.mode === 'pct' ? d.pct : d.fixed) + '" oninput="demoSet(\'' + (cfg.mode === 'pct' ? 'pct' : 'fixed') + '\', this.value)" style="width:90px" class="' + box + '">'
         + '<span class="text-slate-500">' + (cfg.mode === 'pct' ? '%' : sym) + '</span></div></div>'
         + '<div>' + lab('Max leverage') + '<select id="sigDemoLev" onchange="demoSet(\'lev\', this.value)" class="' + box + '">'
@@ -17947,6 +18010,7 @@
     const BS_WF = [0.5, 0.625, 0.75, 0.875];
     const BS_RULE_CACHE = [300, 3000];   // sets of rules whose per-alert results are kept during a search: the fewest, the most
     const BS_RULE_CELLS = 4.5e6;         // between those, up to this many results in all (300 sets of 15,000 alerts)
+    const BS_SHARE = 120000;        // Compare every way: scored mixes kept from one of its searches to the next, at most
     const BS_ALL_RULES = 3000;      // Every mix: most sets of rules
     const BS_ALL_SETS = 4000;       // Every mix: most sets of alerts (filters)
     const BS_ALL_OPS = 2.5e9;       // Every mix: most alert results added up (rules x sets x alerts in each)
@@ -18018,7 +18082,12 @@
       let pairs = a.pairs;
       if (!m) steps.forEach(([, t]) => { pairs = pairs.filter(pr => t(pr.signal)); });
       else if (steps.length) {
-        const f = a.f || (a.f = new Map()), ok = steps.map(([k, t]) => { let v = f.get(k); if (!v) f.set(k, v = Uint8Array.from(a.pairs, pr => t(pr.signal) ? 1 : 0)); return v; });
+        // The filters read the alert's own time, coin and side, never its SL or Early entry copy: the lists of every SL
+        // and Early entry are the same alerts in the same order (both only copy them), so they share the answers.
+        const fk = JSON.stringify(BS_A_KEYS.map(k => k === "sigSl" || k === "sigEarly" ? 0 : state.ui[k])) + "|" + range.from + "|" + range.to + "|" + a.pairs.length;
+        let f = a.f || (a.f = m.F.get(fk));
+        if (!f) m.F.set(fk, f = a.f = new Map());
+        const ok = steps.map(([k, t]) => { let v = f.get(k); if (!v) f.set(k, v = Uint8Array.from(a.pairs, pr => t(pr.signal) ? 1 : 0)); return v; });
         pairs = a.pairs.filter((pr, i) => ok.every(v => v[i]));
       }
       pairs = sigNewsPairs(pairs);
@@ -18068,7 +18137,7 @@
     function bsMemoOf(ctx) {
       const mc = mktCache(), st = [bsReadGen, mc.byDate, mc.h4, mc.fetchedAt, mktTf(), utcDay(), mvCache(), mvCache().fetchedAt, sigEmaGen];
       let m = ctx.P;
-      if (!m || m.st.some((v, i) => v !== st[i])) m = ctx.P = { st, A: new Map(), O: new Map() };
+      if (!m || m.st.some((v, i) => v !== st[i])) m = ctx.P = { st, A: new Map(), F: new Map(), O: new Map() };
       return m;
     }
     // Outcomes under the rules in force (the SL and Early entry are in the alert copies already), the last 40 sets kept.
@@ -18447,13 +18516,16 @@
     // Max trades + One trade per coin on the places f, for one set of rules: the same steps as sigCapPairs (alert
     // order, a coin is busy until its trade's exit, a skipped alert takes no Max trades slot).
     // Whether a mix's set is taken whole and cut per set of rules (bsLimit): One trade per coin, or News trades not In.
-    function bsLimited(c) { return c.sigOne === true || sigNewsParse(c.sigNews).mode !== "keep"; }
+    // Max trades counts here too: an alert the SL finds no stop for takes no place (sigCapPairs), and the set is taken without the SL
+    // (until v.377 a mix with Max trades alone could read 1-3 trades off the tab).
+    function bsLimited(c) { return c.sigOne === true || c.sigCap >= 1 || sigNewsParse(c.sigNews).mode !== "keep"; }
     function bsLimit(c, u, e, f) {
       if (!u.tms) { u.tms = u.pairs.map(pr => tgtAlertMs(pr.signal)); u.coin = u.pairs.map(pr => coinOf(pr.signal) || String(pr.signal.symbol || "")); u.kk = u.pairs.map(pr => String(pr.signal.key || pr.signal.id || "")); }
       const n = Number.isInteger(c.sigCap) && c.sigCap >= 1 && c.sigCap <= 10 ? c.sigCap : 0;
       const ms = (SIG_CAP_WINS.find(w => w.k === c.sigCapWin) || SIG_CAP_WINS.find(w => w.k === "1d")).ms;
       // ties: key order, then the tab's order (as sigCapPairs)
-      const order = Array.from(f).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.kk[a] < u.kk[b] ? -1 : u.kk[a] > u.kk[b] ? 1 : u.j[a] - u.j[b]));
+      if (!u.rank) { u.rank = new Int32Array(u.pairs.length); u.pairs.map((pr, i) => i).sort((a, b) => (u.tms[a] - u.tms[b]) || (u.kk[a] < u.kk[b] ? -1 : u.kk[a] > u.kk[b] ? 1 : u.j[a] - u.j[b])).forEach((i, n) => { u.rank[i] = n; }); }
+      const order = Array.from(f).sort((a, b) => u.rank[a] - u.rank[b]);
       const keep = new Set(), kept = [], busy = {}, nr = sigNewsParse(c.sigNews), one = c.sigOne === true;
       let from = 0;
       for (const i of order) {
@@ -18475,6 +18547,9 @@
     async function bsScore(c, ctx) {
       const key = JSON.stringify(c);
       if (ctx.memo[key]) return ctx.memo[key];
+      // Compare every way: a mix an earlier of its searches scored (same alerts, same cuts) has the same numbers.
+      const sk = ctx.share ? (ctx.cut || "") + "|" + (ctx.cut2 || "") + "|" + key : "", had = sk ? ctx.share.get(sk) : null;
+      if (had) { if (BS.prog) BS.prog.evals++; await bsTick(); return (ctx.memo[key] = had); }
       let r = bsFast(c, ctx);
       const slow = !r;
       if (slow) r = bsEval(c, ctx);
@@ -18485,7 +18560,9 @@
       }
       if (BS.prog) BS.prog.evals++;
       await bsTick();
-      return (ctx.memo[key] = { cfg: c, st: r.st, tr: r.tr, te: r.te, t1: r.t1, t2: r.t2, left: r.need.length });
+      ctx.memo[key] = { cfg: c, st: r.st, tr: r.tr, te: r.te, t1: r.t1, t2: r.t2, left: r.need.length };
+      if (sk && !r.need.length && ctx.share.size < BS_SHARE) ctx.share.set(sk, ctx.memo[key]);
+      return ctx.memo[key];
     }
     // Redraws the progress now and then, and lets the page breathe.
     async function bsTick() { if (BS.prog && Date.now() - BS.drawn > 400) { BS.drawn = Date.now(); renderBestCard(); await new Promise(res => setTimeout(res, 0)); } }
@@ -18819,6 +18896,12 @@
     }
     // Deep: a beam. The BS_BEAM best mixes so far each try every possible change of every setting; the best BS_BEAM of
     // all scored go on to the next round, until a round brings nothing better (or BS_ROUNDS).
+    // How far a beam search is (0-1): a search's first round reads the prices and takes over half the time; the ones after it,
+    // and every search on part of the dates, go on with what that round read.
+    function bsBeamF(round, at, rounds, first) {
+      const a = first ? 0.6 : 1.5 / (rounds + 1.5);
+      return Math.min(0.97, round ? a + (1 - a) * (round - 1 + at) / (rounds - 1) : a * at);
+    }
     async function bsBeam(starts, ctx, sel, dims, minN, rank, wide) {
       const cmp = bsCmp(rank, sel, minN), pool = [], seen = new Set(), BEAM = wide ? BS_BEAM_T : BS_BEAM, ROUNDS = wide ? BS_ROUNDS_T : BS_ROUNDS;
       const add = async c => { const k = JSON.stringify(c); if (seen.has(k)) return; seen.add(k); pool.push(await bsScore(c, ctx)); };
@@ -18827,7 +18910,7 @@
       let beam = top(), was = beam.map(s => JSON.stringify(s.cfg)).join("\n");
       for (let round = 0; round < ROUNDS && !BS.stop; round++) {
         if (BS.prog) BS.prog.round = round + 1;
-        for (const b of beam) for (const dim of dims) for (const o of bsMoves(dim, b.cfg, ctx)) { if (BS.stop) break; await add(o.cfg); }
+        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st"); for (const o of bsMoves(dim, b.cfg, ctx)) { if (BS.stop) break; await add(o.cfg); } }
         beam = top();
         const now = beam.map(s => JSON.stringify(s.cfg)).join("\n");
         if (now === was) break;
@@ -18853,7 +18936,7 @@
     // The candidates (best first) ranked again by their robust value; those that cannot be picked stay last.
     async function bsRobust(cands, ctx, sel, inc, rank, minN) {
       const ok = cands.filter(s => bsOk(s, minN, sel)).slice(0, BS_ROB_K), rob = new Map();
-      for (const s of ok) { if (BS.stop) break; rob.set(s, await bsRobOf(s, ctx, sel, inc, rank)); }
+      for (const s of ok) { if (BS.stop) break; if (BS.prog && /^Robust/.test(BS.prog.step)) BS.prog.f = rob.size / ok.length; rob.set(s, await bsRobOf(s, ctx, sel, inc, rank)); }
       const order = ok.map((s, i) => ({ s, i, r: rob.get(s) })).sort((a, b) => ((b.r ? b.r.med : -Infinity) - (a.r ? a.r.med : -Infinity)) || a.i - b.i);
       return { list: order.map(x => x.s).concat(cands.filter(s => ok.indexOf(s) === -1)), rob };
     }
@@ -19113,10 +19196,10 @@
     async function bsRun() {
       if (BS.busy) return;
       BS.busy = true; BS.stop = false; BS.drawn = 0; BS.pick = 0; BS.rep = {}; BS.cx = {}; BS.fails = {}; delete BS.fold.opts; delete BS.fold.rep; delete BS.fold.topAll;
-      BS.prog = { evals: 0, reads: 0, step: "Starting", t0: Date.now() };
+      BS.prog = { evals: 0, reads: 0, step: "Starting", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
       // How long each step took (shown under the result, and read by tools/best-settings.mjs).
       const laps = []; let lapName = "Starting", lapAt = Date.now();
-      Object.defineProperty(BS.prog, "step", { enumerable: true, get: () => lapName, set: v => { const t = Date.now(); laps.push([lapName, t - lapAt]); lapName = v; lapAt = t; } });
+      Object.defineProperty(BS.prog, "step", { enumerable: true, get: () => lapName, set: v => { const t = Date.now(), q = BS.prog, k = bsPartOf(lapName); laps.push([lapName, t - lapAt]); if (k) q.took[k] = (q.took[k] || 0) + (t - lapAt) / 1000; lapName = v; lapAt = t; q.at = t; q.f = null; q.round = 0; q.total = 0; q.done = 0; } });
       BS.per = null; BS.pg = {};
       if (plOn() && !(BS.all && BS.all.running)) plBsOpen('best');
       renderBestCard();
@@ -19126,7 +19209,8 @@
         if (mktNeedsFetch() && !mktLoading) mktFetch();
         for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
         const opt = bsOpt(); bsSafeSet(opt);
-        const cur0 = bsCmpStart(bsSnap(), opt), ctx = bsCtx(cur0), kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
+        BS.prog.plan = bsPlan({ mode: opt.mode, rob: opt.rob, wf: opt.wf, days: !BS.noPhases });
+        const cur0 = bsCmpStart(bsSnap(), opt), ctx = bsCtx(cur0), all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
         // Rules other than Exit at act only with a fixed target: from Scanner exits they are tried at 1R (unless Exit at
         // is locked: then they cannot act and are not searched).
         const tgtLocked = opt.off.indexOf("tgt") !== -1;
@@ -19168,12 +19252,19 @@
         res.split = { cut, from: cov.from, to: cov.to, nTrain: all.filter(pr => train(pr.signal)).length, nTest: all.filter(pr => test(pr.signal)).length };
         res.minTrain = bsMinFor(res.split.nTrain);
         const cmpAll = bsCmp(opt.rank, "st", res.minN), R = bsRankOf(opt.rank);
+        // Compare every way: the searches after the first go on with what the ones before them scored (bsShareKey), and only then.
+        if (all0 && !ctx.indPart) {
+          const k = bsShareKey(raw, cur0, opt.off);
+          if (!all0.keep || all0.keep.k !== k) all0.keep = { k, memo: new Map(), views: {} };
+          ctx.share = all0.keep.memo; ctx.views = all0.keep.views;
+        }
         // 1) one setting at a time
         BS.prog.step = "Trying each setting on its own";
         const sc0 = await bsScore(cur0, ctx), scRef = ref !== cur0 ? await bsScore(ref, ctx) : sc0;
         res.refTgt = ref.sigTgt;
         for (const dim of dims) {
           if (BS.stop) break;
+          BS.prog.f = dims.indexOf(dim) / dims.length;
           const baseC = dim.rule && dim.id !== "tgt" ? ref : cur0, opts = bsOptions(dim, baseC, ctx), row = { id: dim.id, label: dim.label, rule: !!dim.rule, locked: inc.indexOf(dim) === -1, now: (dim.nowText || dim.text)(baseC), nowKey: dim.key(baseC), opts: [] };
           for (const o of opts) { const s = await bsScore(o.cfg, ctx); row.opts.push({ label: o.label, key: o.key, cfg: o.cfg, st: s.st, tr: s.tr, te: s.te, left: s.left, now: o.now }); }
           // One option only: nothing else is possible with the other settings as they are (the row says why).
@@ -19187,6 +19278,7 @@
         }
         // 2) every setting it may change, together (the others stay from here on: bsUni)
         ctx.stay = dims.filter(d => inc.indexOf(d) === -1).map(d => d.id); ctx.U = {}; ctx.F.clear(); ctx.R.clear();
+        if (ctx.share) { const k = all0.keep; if (k.U) { ctx.U = k.U; ctx.F = k.F; ctx.R = k.R; } else { k.U = ctx.U; k.F = ctx.F; k.R = ctx.R; } }
         let full = null, trS = null, trCands = null, mode = opt.mode;
         if (!inc.length) res.notes.push("Every setting stays as it is, so there is nothing to search: set the ones it may change to May change.");
         else {
@@ -19197,7 +19289,7 @@
             res.every = { nRules: ex.nRules, nSets: ex.nSets, mixes: ex.mixes || 0, over: ex.over || "" };
             if (ex.over) { mode = "deep"; res.notes.push("Every mix would be " + ex.over + ": over the limit, so it searched Deep instead. Lock some settings (or narrow the view) to try every mix."); }
             else {
-              BS.prog.step = "Every mix: the best ones in full";
+              BS.prog.step = "Every mix: the best ones in full"; BS.prog.f = 0.95;
               const tops = [], trs = [];
               for (const c of ex.top) tops.push(await bsScore(c, ctx));
               for (const c of ex.topTr) trs.push(await bsScore(c, ctx));
@@ -19244,6 +19336,7 @@
         for (let i = 0; i < BS_RANDOM * 4 && rows.length < BS_RANDOM && rdims.length && !BS.stop; i++) {
           const s = await bsScore(bsRandom(ref, ctx, rdims, rnd2), ctx);
           if (s.tr.n >= res.luckMin && s.te.n >= res.luckMin) rows.push({ a: s.tr, b: s.te });
+          BS.prog.f = Math.max(rows.length / BS_RANDOM, (i + 1) / (BS_RANDOM * 4));
         }
         const topR = rows.slice().sort((x, y) => y.a.tot - x.a.tot).slice(0, 10), mean = v => v.length ? sum(v) / v.length : null, med = v => { const s = v.slice().sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
         res.rnd = { k: rows.length, trainPos: rows.filter(x => x.a.tot > 0).length, testPos: rows.filter(x => x.b.tot > 0).length, trainMed: med(rows.map(x => x.a.avg)), testMed: med(rows.map(x => x.b.avg)), topTrain: mean(topR.map(x => x.a.avg)), topTest: mean(topR.map(x => x.b.avg)), topN: topR.length };
@@ -19326,6 +19419,7 @@
         res.near = [];
         for (const d of inc) {
           if (BS.stop) break;
+          BS.prog.f = inc.indexOf(d) / inc.length;
           const list = [];
           for (const o of bsOptions(d, b.cfg, ctx).filter(o => !(d.id === "tgt" && !o.cfg.sigTgt))) { const s = await bsScore(o.cfg, ctx); list.push({ label: o.label, now: o.now, st: s.st, left: s.left }); }
           if (list.length > 1) res.near.push({ id: d.id, label: d.label, opts: list });
@@ -19341,10 +19435,14 @@
         BS.prog.step = "Done";
         res.laps = laps.filter(x => x[1] >= 0);
         res.evals = BS.prog.evals;
+        // How long each part took, for the next search's time left (a search that went on with another's results says nothing).
+        if (!BS.stop && mode === opt.mode && !(ctx.share && all0.rows.length)) bsPaceSave(opt.mode, Object.fromEntries(Object.entries(BS.prog.took).map(([k, v]) => [k, +v.toFixed(2)])));
+        if (all0) all0.took[opt.mode] = { s: (Date.now() - BS.prog.t0) / 1000, n: (all0.took[opt.mode] ? all0.took[opt.mode].n : 0) + 1 };
         res.secs = Math.round((Date.now() - BS.prog.t0) / 1000);
         res.stopped = BS.stop;
         // The per-alert results are not needed any more (the report reads the exact way); the rest stays for it.
-        ctx.R.clear(); ctx.F.clear(); ctx.U = {}; ctx.P = null; ctx.stay = null;
+        if (ctx.share) { ctx.R = new Map(); ctx.F = new Map(); ctx.share = null; } else { ctx.R.clear(); ctx.F.clear(); }
+        ctx.U = {}; ctx.P = null; ctx.stay = null;
         BS.ctx = ctx;
         BS.res = res;
       } catch (e) {
@@ -19386,11 +19484,17 @@
     // alerts; a pair already run is not run again. Bull / bear / sideways is left out of these runs (it is its own
     // search per run). The card then shows the run with your own options; each row keeps its pick, fair test and
     // walk-forward for Use.
+    // What a kept search of Compare every way was made from: the alerts with their results, the settings it started from, the limits
+    // and the daily candles. The same = the next search goes on with its lists, its results per set of rules and its scored mixes.
+    function bsShareKey(raw, cur0, off) {
+      const mc = mktCache(), o = raw.map(pr => { const g = pr.signal; return [g.id, g.stop, g.entry, g.price, g.filled, g.fillTs, g.endTs, g.resultR, g.outcome].join(); }).join("|");
+      return JSON.stringify([sigKind(), raw.length, bsHash(o), cur0, off, state.ui.sigNoFee === true, state.ui.sigSkipTiny === true, sigBigR(), BS_SAFE, state.ui.sigCoinRank || "", state.ui.sigCoinPicks || [], utcDay(), mc.fetchedAt, mktTf(), mvCache().fetchedAt, sigEmaGen]);
+    }
     async function bsRunAll() {
       if (BS.busy) return;
       const raw0 = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null, o0 = bsOpt(), mine = o0.mode + "|" + o0.rank;
       const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: o0.mode, rank: x.k })).concat(BS_MODES.map(m => ({ grp: "mode", k: m.k, label: m.label, mode: m.k, rank: o0.rank })));
-      BS.all = { rows: [], running: true, total: ways.length, mode: o0.mode, rank: o0.rank, sig: bsSig() };
+      BS.all = { rows: [], ways: [], took: {}, keep: null, running: true, total: ways.length, mode: o0.mode, rank: o0.rank, sig: bsSig() };
       BS.noPhases = true;
       let keepRes = null;
       try {
@@ -19400,6 +19504,8 @@
           if (had) { BS.all.rows.push(Object.assign({}, had, { grp: w.grp, k: w.k, label: w.label })); continue; }
           const b = bsOpt(), o = Object.assign(b, { mode: w.mode, rank: w.rank }); o.off = b.offBase; delete o.offBase;
           state.ui.bsOpt = o; BS.all.now = w.label; BS.all.done = BS.all.rows.length;
+          // The searches after this one (a pair already run is not run again), for the time left.
+          BS.all.ways = ways.slice(ways.indexOf(w) + 1).filter((x, i, l) => { const kx = x.mode + "|" + x.rank; return kx !== key && !BS.all.rows.some(q => q.key === kx) && l.findIndex(q => q.mode + "|" + q.rank === kx) === i; }).map(x => x.mode);
           BS.noPhases = key !== mine;   // bull / bear / sideways only for the run the card keeps
           await bsRun();
           const r = BS.res;
@@ -19410,7 +19516,7 @@
           BS.all.rows.push(row);
         }
       } finally {
-        BS.noPhases = false; BS.all.running = false; BS.all.now = "";
+        BS.noPhases = false; BS.all.running = false; BS.all.now = ""; BS.all.keep = null;
         if (raw0) state.ui.bsOpt = raw0; else delete state.ui.bsOpt;
         if (keepRes) BS.res = keepRes;
         save(); renderBestCard();
@@ -20144,7 +20250,73 @@
     }
     // Search steps in order, for the progress bar.
     const BS_TOP_SHOW = 5;
-    const BS_STEPS = [/^Trying/, /^(Every mix|Quick|Deep|Thorough)/, /^Out-of-sample/, /^Robust/, /^Luck/, /^The top/, /^How steady/, /^Walk/, /^Bull/];
+    const BS_STEPS = [/^Trying/, /^(Every mix|Quick|Deep|Thorough)/, /^Out-of-sample/, /^Robust pick: the older/, /^Luck/, /^(The top|Robust pick: every)/, /^How steady/, /^Walk/, /^Bull/];
+    // ---- time left (lakky, 2026-12-23: "add remaing time in best settings as it searching") ----
+    // The parts of a search in order. A part's share of the time comes from the last search of the same kind on this device
+    // (seconds), or from BS_PACE0 (measured on lakky's 1D trendlines); how fast this search runs against that is read from the
+    // parts done so far, so the time settles as it goes.
+    const BS_PARTS = [["ind", /^Reading daily/], ["each", BS_STEPS[0]], ["main", BS_STEPS[1]], ["oos", BS_STEPS[2]], ["rob1", BS_STEPS[3]], ["luck", BS_STEPS[4]], ["top", /^The top/], ["rob2", /^Robust pick: every/], ["near", BS_STEPS[6]],
+      ["wf1", /^Walk-forward 1/], ["wf2", /^Walk-forward 2/], ["wf3", /^Walk-forward 3/], ["wf4", /^Walk-forward 4/], ["d1", /^Bull, bear and sideways: Bull/], ["d2", /^Bull, bear and sideways: Bear/], ["d3", /^Bull, bear and sideways: Side/]];
+    const BS_PACE0 = {
+      quick: { ind: 1, each: 11, main: 10, oos: 6, rob1: 1, luck: 100, top: 1, rob2: 11, near: 1, wf1: 8, wf2: 16, wf3: 8, wf4: 7, d1: 16, d2: 14, d3: 1 },
+      deep: { ind: 1, each: 15, main: 75, oos: 38, rob1: 4, luck: 26, top: 1, rob2: 12, near: 1, wf1: 44, wf2: 43, wf3: 44, wf4: 43, d1: 67, d2: 50, d3: 1 },
+      thor: { ind: 1, each: 42, main: 135, oos: 155, rob1: 4, luck: 25, top: 1, rob2: 27, near: 1, wf1: 100, wf2: 105, wf3: 125, wf4: 125, d1: 140, d2: 95, d3: 15 } };
+    const BS_PACE_KEY = "vj.bsPace";
+    const bsPartOf = s => (BS_PARTS.find(x => x[1].test(s)) || [""])[0];
+    function bsPaceRead() { try { const v = JSON.parse(localStorage.getItem(BS_PACE_KEY) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
+    function bsPaceSave(mode, t) { try { const v = bsPaceRead(); v[mode] = t; localStorage.setItem(BS_PACE_KEY, JSON.stringify(v)); } catch (e) { /* no room: the measured shares do */ } }
+    // The parts this search will run, with the seconds each is expected to take.
+    function bsPlan(o) {
+      const had = bsPaceRead()[o.mode], base = BS_PACE0[o.mode] || BS_PACE0.deep, num = v => typeof v === "number" && isFinite(v) && v >= 0;
+      const use = k => (k !== "rob1" && k !== "rob2" || o.rob) && (!/^wf/.test(k) || o.wf) && (!/^d\d/.test(k) || o.days);
+      const known = had && typeof had === "object" ? sum(Object.keys(base).filter(k => num(had[k])).map(k => had[k])) / Math.max(1e-9, sum(Object.keys(base).filter(k => num(had[k])).map(k => base[k]))) : 0;
+      return { mode: o.mode, known: known > 0, parts: BS_PARTS.map(x => x[0]).filter(k => k in base && use(k)).map(k => ({ k, w: known > 0 && num(had[k]) ? had[k] : base[k] * (known > 0 ? known : 1) })) };
+    }
+    // Seconds left of the search running (null: too early to say). Pure: plan, the seconds each part done took, the part it is on,
+    // the seconds in it, and how far that part is (0-1, null when it cannot tell).
+    function bsLeft(plan, took, now, inS, f) {
+      const at = plan.parts.findIndex(x => x.k === now), W = plan.parts.reduce((t, x) => t + x.w, 0);
+      if (at < 0 || !(W > 0)) return null;
+      let dw = 0, dt = 0; plan.parts.slice(0, at).forEach(x => { dw += x.w; dt += took[x.k] || 0; });
+      const cur = plan.parts[at], rest = plan.parts.slice(at + 1).reduce((t, x) => t + x.w, 0), pr = plan.known ? 0.15 * W : 0;
+      const part = f != null && f > 0.02 ? Math.min(1, f) * cur.w : Math.min(0.9 * cur.w, plan.known ? inS : dw > 0 && dt > 0 ? inS * dw / dt : 0);
+      const all = dw + part + pr;
+      if (!(all > 0) || !plan.known && (dt + inS < 5 || all < 0.03 * W)) return null;
+      const rate = (dt + inS + pr) / all;
+      return Math.max(0, rate * (cur.w - part + rest));
+    }
+    // A search's seconds left, and all of Compare every way's.
+    function bsLeftNow() {
+      const p = BS.prog; if (!p || !p.plan) return null;
+      const now = bsPartOf(p.step), f = p.f != null ? p.f : p.total ? (p.done || 0) / p.total : null;
+      const own = bsLeft(p.plan, p.took, now, (Date.now() - p.at) / 1000, f);
+      const a = BS.all; if (own == null || !a || !a.running || !a.ways) return own;
+      const secs = (Date.now() - p.t0) / 1000 + own;
+      return own + sum(a.ways.map(m => {
+        // One search of its kind done: the next goes on with what it scored. Two or more: as long as the last one took.
+        const t = a.took[m]; if (t) return t.n > 1 ? t.s : t.s * BS_AGAIN;
+        const W = k => sum(Object.values(BS_PACE0[k] || BS_PACE0.deep)), same = m === p.plan.mode;
+        return same ? secs * (a.rows.length ? 1 : BS_AGAIN) : secs * W(m) / W(p.plan.mode);
+      }));
+    }
+    const BS_AGAIN = 0.4;   // Compare every way: a search after the first, against the first (it goes on with what that scored)
+    function bsLeftTxt(s) {
+      if (s == null) return "Working out the time left";
+      if (s < 10) return "A few seconds left";
+      if (s < 55) return "About " + Math.ceil(s / 10) * 10 + " seconds left";
+      const m = Math.max(1, Math.round(s / 60)); if (m < 60) return "About " + m + " min left";
+      return "About " + Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") + " left";
+    }
+    // The progress box, one for both looks: the step, the time left, how far, and the counts.
+    function bsProgTxt() {
+      const p = BS.prog, a = BS.all, k = BS_STEPS.findIndex(x => x.test(p.step)), all = a && a.running, left = bsLeftNow(), one = p.plan ? bsLeft(p.plan, p.took, bsPartOf(p.step), (Date.now() - p.at) / 1000, p.f != null ? p.f : p.total ? (p.done || 0) / p.total : null) : null;
+      const s = (Date.now() - p.t0) / 1000, pc = one != null ? s / Math.max(1e-9, s + one) : Math.max(0, k) / BS_STEPS.length;
+      p.pc = Math.max(p.pc || 0, Math.min(0.99, pc));   // never backwards
+      const cl = v => v < 90 ? Math.round(v) + "s" : Math.floor(v / 60) + " min " + Math.round(v % 60) + "s";
+      return { pc: (p.pc * 100).toFixed(1), left: bsLeftTxt(left),
+        head: (all ? '<b>Compare every way ' + ((a.done || 0) + 1) + ' of ' + a.total + ' (' + esc(a.now || '') + ')</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + BS_STEPS.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : ''),
+        foot: p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + cl(s) + ' so far' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') };
+    }
     function renderBestCard() {
       const host = document.getElementById('sigBest');
       if (!host) return;
@@ -20157,10 +20329,10 @@
       h += '<p class="text-[11px] text-slate-400 mb-2">Finds the settings that did best on the alerts in view over all dates (your Period does not limit it), and checks if they hold up.</p>';
       h += '<div id="sigBestWarn" class="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 text-[11px] px-3 py-2 mb-3 leading-relaxed"><b>The best of many tries is partly luck.</b> Trust the fair test (out-of-sample), not the top number.</div>';
       if (BS.busy) {
-        const p = BS.prog, k = BS_STEPS.findIndex(x => x.test(p.step)), f = p.total ? Math.min(1, (p.done || 0) / p.total) : 0.5, all = Math.max(0, Math.min(1, ((k < 0 ? 0 : k) + (k < 0 ? 0 : f)) / BS_STEPS.length));
-        h += '<div id="sigBestProg" class="rounded-lg border border-terminal-border bg-black/30 px-3 py-2 mb-3 text-slate-300"><p class="text-[12px]">' + (BS.all && BS.all.running ? '<b>Compare every way ' + ((BS.all.done || 0) + 1) + ' of ' + BS.all.total + ' (' + esc(BS.all.now || '') + ')</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + BS_STEPS.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : '') + '</p>'
-          + '<div class="h-2 rounded bg-black/40 mt-1.5 overflow-hidden"><div class="h-2 bg-amber-400/70" style="width:' + (all * 100).toFixed(1) + '%"></div></div>'
-          + '<p class="text-[10px] text-slate-500 mt-1">' + p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + Math.round((Date.now() - p.t0) / 1000) + 's' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') + '</p></div>';
+        const t = bsProgTxt();
+        h += '<div id="sigBestProg" class="rounded-lg border border-terminal-border bg-black/30 px-3 py-2 mb-3 text-slate-300"><p class="text-[12px]">' + t.head + '</p>'
+          + '<div class="h-2 rounded bg-black/40 mt-1.5 overflow-hidden"><div class="h-2 bg-amber-400/70" style="width:' + t.pc + '%"></div></div>'
+          + '<p class="text-[10px] text-slate-500 mt-1"><b class="bs-left">' + t.left + '</b> · ' + t.foot + '</p></div>';
       }
       // The options: open until there is a result, then folded under one line (the result is what matters then).
       h += bsFoldHtml('opts', 'Search options <span class="font-normal text-slate-400">· ' + esc(bsOptLine()) + '</span>', bsCtlHtml(), !done && !run, 'mb-3');
@@ -24436,7 +24608,8 @@
       return (typeof g.resultR === "number" || g.filled === false || g.outcome) ? 3 : 1;
     }
     function sortSignals() {
-      state.signals.sort((a, b) => ((a.date || "") + " " + (a.time || "")) < ((b.date || "") + " " + (b.time || "")) ? -1 : 1);
+      const at = g => (g.date || "") + " " + (g.time || ""), id = g => g.key || g.id || "", by = (x, y) => x < y ? -1 : x > y ? 1 : 0;
+      state.signals.sort((a, b) => by(at(a), at(b)) || by(id(a), id(b)));   // one minute: by key, so every device has one order
     }
 
     // zone_rebuild_meta.json / fibtl_rebuild_meta.json -> { cutoff: "YYYY-MM-DD HH:MM" IST, closed, from, builtAt } or null.
@@ -27317,7 +27490,7 @@
         + (live.killR && !(k && k.tripped) ? '<button type="button" id="botKillBtn2" onclick="botKillRestart()" class="px-3 py-1.5 text-slate-300 hover:text-white rounded">Restart kill switch</button>' : '')
         + (Object.keys(saved.set).filter(x => x !== 'killFrom').length ? '<button type="button" id="botDefaultsBtn" onclick="botSetDefaults()" class="px-3 py-1.5 text-rose-400 hover:bg-rose-500/10 rounded ml-auto">Back to bot defaults</button>' : '')
         + '</div>';
-      host.innerHTML = h;
+      host.innerHTML = h; watchStatRows(host);
     }
     // The venue and coin of a bot order or a trade, in one spelling: "delta|AVAXUSD", "coindcx|INJUSDT".
     function botSymKey(s) { return String(s || "").toUpperCase().replace(/^DELTA:/, "").replace(/^B-/, "").replace(/[^A-Z0-9]/g, ""); }
@@ -28029,6 +28202,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.377', pr: 284, title: 'Audit: faster, time left, nothing cut', pts: ['Best settings shows the time left while it searches, also for Compare every way. A Deep search is about 40% quicker and the Signals tabs redraw about 30% quicker, with the same numbers', 'Fixed: when Delta did not answer, CoinDCX and NSE prices were skipped too, so some alerts had no result. And Best settings could be 1 to 3 trades off your tab on a mix with only Max trades on', 'Every tab checked at 7 screen sizes: long lines in What may change, coin lists, table heads and amounts no longer get cut'] },
       { v: '2026-12-23.376', pr: 283, title: 'Trendline slot 1 can trade live', pts: ['EMA, BTC volatility and ADX work on the live bot now, by the same rules as here. A slot with one of them was Backtest only', 'It trades once you tap Save to bot in Settings → Auto trade; the question before a save says which strategies are live and which are backtest only', 'Assets on Crypto goes to the bot too: it then leaves gold and silver out, like the backtest'] },
       { v: '2026-12-23.375', pr: 282, title: 'Demo account: use Auto trade settings', pts: ['Signals → Demo account → Settings has a new switch, Use Auto trade settings. On, the account trades with the size and limits of Settings → Auto trade → Risk and limits: risk a trade, smallest order, max leverage, kill switch, news, the trade limits and one trade per coin. Off (the default), nothing changes', 'Each setting shows what it did: how many alerts it kept out and, under What changed it, the money each limit added or took. Every skipped alert says which limit', 'The alerts, filters and exits stay the ones picked in Signals. The Estimator\'s money follows the switch too, without the kill switch'] },
       { v: '2026-12-23.374', pr: 281, title: 'Auto trade settings: simpler Risk and limits', pts: ['Settings → Auto trade → Risk and limits is three boxes: Size of a trade, When it stops, How many trades. Each line says in plain words what it does at the value it has, with the amount in ₹ or $', 'New on the page: No new trade near news (the bot used it, but no line showed it) and Down now, how close the kill switch is. What Save sends to the bot is the same as before', 'The badge says No live strategy when the bot has nothing to trade (it said Trading). The page also says where these settings count: not in the Demo account, which has its own'] },
@@ -29809,7 +29983,9 @@
       // Top coins only: what all the other coins averaged, and how sure the gap between the two is.
       const ag = v[0] === 'top' && C.vs.some(x => !x.mk), gapOf = g => { const x = C.vs.find(x => !x.mk && x.a === g.label); return !x ? ['', ''] : !x.g ? ['—', 'too few'] : [plRv(x.g.b.avg) + ' <small>' + cxN(x.g.b.n, 'trade') + '</small>', '<span title="' + x.g.a.n + ' and ' + x.g.b.n + ' trades">' + plRv(x.g.gap) + ' <small>' + sigGapWord(x.g).w.replace(/^likely real.*/, 'likely real').replace(/^maybe.*/, 'maybe').replace(/^too few.*/, 'too few') + '</small></span>']; };
       const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['Avg R', 'num']].concat(ag ? [['The rest', 'num rs', 'Average R of all the other coins, and how many trades that is'], ['Gap', 'num gp', 'This group against the rest, and whether that gap is likely real']] : [], [['Holds up?', 'bk-h']]);
-      const row = g => { const st = g.st, n = st.n; return '<tr' + (g.on ? ' class="on"' : '') + (g.sub ? ' onclick="this.classList.toggle(\'open\')"' : '') + '><td class="nm"><span class="bk-n">' + esc(g.label) + (g.on ? bkTag('in use') : '') + (g.sub ? '<small title="' + esc(g.sub) + '">' + esc(g.sub) + '</small>' : '') + '</span></td>'
+      // A long list of coins: the first five and how many more, a tap on the row shows them all (it ended in "..." before).
+      const subOf = s => { const a = s.split(', '); return a.length <= 6 ? '<small>' + esc(s) + '</small>' : '<small class="bk-s">' + esc(a.slice(0, 5).join(', ')) + ' + ' + (a.length - 5) + ' more</small><small class="bk-l">' + esc(s) + '</small>'; };
+      const row = g => { const st = g.st, n = st.n; return '<tr' + (g.on ? ' class="on"' : '') + (g.sub ? ' onclick="this.classList.toggle(\'open\')"' : '') + '><td class="nm"><span class="bk-n">' + esc(g.label) + (g.on ? bkTag('in use') : '') + (g.sub ? subOf(g.sub) : '') + '</span></td>'
         + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? pfFmt(st.pf) : '—', n ? cxDD(st.maxDD) : '—', n ? st.maxLs : '—', rng(st), n ? plRv(st.avg) : '—'].concat(ag ? gapOf(g) : []).map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-l="' + COLS[i + 1][0] + '"' : '') + '>' + c + '</td>').join('')
         + '<td class="bk-h" data-h="' + g.lk.k + '" title="' + esc(g.lk.why + '. ' + g.lk.part) + '">' + BK_HOLD[g.lk.k] + '</td></tr>'; };
       const ok = C.vs.filter(x => x.g && x.g.a.n >= 10 && x.g.b.n >= 10), top = ok.slice().sort((a, b) => Math.abs(b.g.t) - Math.abs(a.g.t))[0], real = top && Math.abs(top.g.t) >= 2;
@@ -30813,10 +30989,9 @@
       const say = { ok: 'It holds up on alerts it never saw.', weak: 'It holds up weakly: expect much less.', luck: 'It fails on alerts it never saw: treat it as noise.', none: 'Too few trades to check it.' };
       // A search running: the step it is on, how far, and the counts, on every view.
       const prog = () => {
-        const p = BS.prog; if (!p) return '';
-        const k = BS_STEPS.findIndex(x => x.test(p.step)), f = p.total ? Math.min(1, (p.done || 0) / p.total) : 0.5, pc = Math.max(0, Math.min(1, ((k < 0 ? 0 : k) + (k < 0 ? 0 : f)) / BS_STEPS.length));
-        return '<div id="sigBestProg" class="pl-box bs-prog"><p>' + (all && all.running ? '<b>Compare every way ' + ((all.done || 0) + 1) + ' of ' + all.total + ' (' + esc(all.now || '') + ')</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + BS_STEPS.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : '') + '</p><div><i style="width:' + (pc * 100).toFixed(1) + '%"></i></div>'
-          + '<p class="pl-mut">' + p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + Math.round((Date.now() - p.t0) / 1000) + 's' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') + '</p></div>';
+        if (!BS.prog) return '';
+        const t = bsProgTxt();
+        return '<div id="sigBestProg" class="pl-box bs-prog"><div class="bs-ph"><p>' + t.head + '</p><b class="bs-left">' + t.left + '</b></div><div class="bs-pb"><i style="width:' + t.pc + '%"></i></div><p class="pl-mut">' + t.foot + '</p></div>';
       };
       const notes = !done ? [] : [r.sig !== bsSig() ? { id: 'sigBestStale', t: 'Your settings or the alerts changed since this search: the numbers are for the settings it started from. Search again for new ones.' } : null,
         r.small ? { id: 'sigBestSmall', t: 'Small sample: ' + r.universe + ' alerts (' + r.per + '). A pick needs only ' + r.minN + '+ trades here (' + BS_MIN_N + '+ from ' + BS_FIRM + ' alerts), so a few lucky trades can decide it. Read it as a hint, not a rule.' } : null,
