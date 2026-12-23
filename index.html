@@ -1106,7 +1106,7 @@
       .vt-top th:nth-child(1){width:3.4%}.vt-top th:nth-child(2){width:29%}.vt-top th:last-child{width:11%}.vt-aw th:nth-child(1){width:14%}.vt-aw th:nth-child(2){width:27%}.vt-aw th:nth-child(10){width:11%}.vt-aw th:last-child{width:4%}.vt-aw td{height:43px;padding-top:.25rem!important;padding-bottom:.25rem!important}
       .bk-t.vt-b td{height:41px}.bk-t.vt :is(th,td):last-child{padding-right:.95rem}
       .bk-t.vt th.nm{width:158px}.bk-t.vt th.num{width:76px}.bk-t.vt th.rg{width:150px}.bk-t.vt th.bk-h{width:104px}.bk-t.vt :is(th,td):not(.br){padding-left:.5rem;padding-right:.5rem}
-      .bk-t.vt-l td{height:38px}.vt-k.bk-t.vt th.nm{width:215px}.vt-k.bk-t.vt th.num{width:92px}.vt-s th:first-child{width:42%}
+      .bk-t.vt-l td{height:38px}.vt-k.bk-t.vt th.nm{width:215px}.vt-k.bk-t.vt th.num{width:92px}.vt-s th:first-child{width:38%}.vt-s th:last-child{width:15%}.vt-s :is(th,td){padding-left:.4rem;padding-right:.4rem}
       .bk-sum.bk-t.vt th:is(.bs,.ws){width:235px}.bk-sum.bk-t.vt th.bk-h{width:126px}
       .bk-t.vt :is(th,td).nm{padding-left:.9rem}.bk-t.vt td.nm{white-space:normal}
       .vt-c.bk-t.vt th.nm{width:212px}.vt-c.bk-t.vt th.num{width:66px}.vt-c.bk-t.vt th.rg{width:138px}.vt-c.bk-t.vt th.rs{width:78px}.vt-c.bk-t.vt th.gp{width:128px}.vt-c.bk-t.vt th.bk-h{width:92px}.vt-c :is(.gp,.rs) small{font-size:12px;color:var(--mut);display:block;white-space:nowrap}.bk-t.vt-c td{height:45px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
@@ -1127,8 +1127,37 @@
     @media (min-width:1100px) and (max-width:1279.98px){body.pro-lap .cx-two .pl-t{font-size:12.5px}body.pro-lap :is(.vt-mk,.vt-mka,#botSkipTable) :is(td,th){padding-left:.35rem;padding-right:.35rem;white-space:normal}
       .vt-c.bk-t.vt th.nm{width:165px}.vt-c.bk-t.vt th.num{width:53px}.vt-c.bk-t.vt th.rg{width:124px}.vt-c.bk-t.vt th.gp{width:112px}.vt-c.bk-t.vt th.bk-h{width:74px}body.pro-lap .vt-c.bk-t.vt :is(td,th){padding-left:.3rem;padding-right:.3rem;font-size:12.5px}
       #sigBest .bs-item span{white-space:normal}}
+    @media (min-width:640px) and (max-width:1279.98px){.pl-t.vt th{white-space:normal}}
+    @media (max-width:1099.98px){body.pro-lap #sigBestTable tr.no-b td:nth-child(n+4){display:none}}
     /* iPad: a group to a row, its name in a column of its own, so all the buttons start on one line */
     @media (min-width:640px) and (max-width:1099.98px){
+      body.pro-lap .pl-t.vt :is(th,td){padding-left:.35rem;padding-right:.35rem}body.pro-lap .pl-t.vt :is(th,td):first-child{padding-left:.7rem}body.pro-lap .pl-t.vt :is(th,td):last-child{padding-right:.7rem}
+      .bk-t.vt td.br{min-width:120px}
+      body.pro-lap table:has(>#tradeLedgerTableBody) :is(th,td){padding-left:.35rem!important;padding-right:.35rem!important}body.pro-lap table:has(>#tradeLedgerTableBody) :is(th,td):first-child{padding-left:.8rem!important}
+      /* Alert log: two lines to an alert and to the head, each number under its column's name */
+      #plLogT,#plLogT :is(thead,tbody){display:block}
+      #plLogT tr{display:grid;grid-template-columns:1.15fr 1.2fr .95fr 1fr 1fr 1fr 1.05fr .85fr;gap:.12rem .5rem;padding:.45rem .8rem;border-top:1px solid var(--line);align-items:center}#plLogT thead tr{border-top:0;background:var(--inset)}
+      body.pro-lap #plLogT :is(th,td){display:block;padding:0;border:0;height:auto;min-width:0;background:none}body.pro-lap #plLogT :is(th,td):not(.num){white-space:nowrap}
+      #plLogT [data-l="Symbol"]{grid-area:1/1}#plLogT [data-l="Alert (IST)"]{grid-area:2/1}#plLogT [data-l="Setup"]{grid-area:1/2}#plLogT [data-l="TF"]{grid-area:2/2}#plLogT [data-l="Side"]{grid-area:1/3}#plLogT [data-l="Level"]{grid-area:2/3}
+      #plLogT [data-l="Entry"]{grid-area:1/4}#plLogT [data-l="Filled"]{grid-area:2/4}#plLogT [data-l="Stop"]{grid-area:1/5}#plLogT [data-l="Exit"]{grid-area:2/5}#plLogT [data-l="Target"]{grid-area:1/6}#plLogT [data-l="Exit reason"]{grid-area:2/6;text-align:right}
+      #plLogT [data-l="Status"]{grid-area:1/7;padding-left:.8rem!important}#plLogT [data-l="R"]{grid-area:1/8}#plLogT [data-l="My P&L"]{grid-area:2/8}
+      #plLogT td:is([data-l="Alert (IST)"],[data-l="TF"],[data-l="Filled"],[data-l="Exit reason"]){color:var(--mut)}
+      /* Top coins: two lines to a group and to the head */
+      #plTcT,#plTcT :is(thead,tbody){display:block}
+      #plTcT tr{display:grid;grid-template-columns:1.6fr 1.75fr .6fr .6fr .75fr 1.05fr 1.05fr .8fr;gap:.12rem .5rem;padding:.45rem .8rem;border-top:1px solid var(--line);align-items:center}#plTcT:not(:has(.rs)) tr{grid-template-columns:1.6fr 1.75fr .6fr .6fr .75fr 1.05fr 0 .8fr}#plTcT thead tr{border-top:0;background:var(--inset)}
+      body.pro-lap #plTcT :is(th,td){display:block;padding:0;border:0;height:auto;width:auto;min-width:0;background:none;white-space:nowrap}
+      #plTcT :is(.nm,.br,.bk-h){grid-row:1/3}#plTcT .nm{grid-column:1}#plTcT .br{grid-column:2}#plTcT .bk-h{grid-column:8;text-align:right}#plTcT td.nm small{max-width:100%}#plTcT .bk-b{margin-right:4.2rem}#plTcT .bk-b.two{margin-left:4.2rem}
+      #plTcT tr>:nth-child(3){grid-area:1/3}#plTcT tr>:nth-child(4){grid-area:2/3}#plTcT tr>:nth-child(5){grid-area:1/4}#plTcT tr>:nth-child(6){grid-area:2/4}#plTcT tr>:nth-child(7){grid-area:1/5}#plTcT tr>:nth-child(8){grid-area:2/5}#plTcT tr>:nth-child(10){grid-area:1/6}#plTcT tr>:nth-child(9){grid-area:2/6}#plTcT .rs{grid-area:1/7}#plTcT .gp{grid-area:2/7}#plTcT :is(.rs,.gp) small{display:inline}
+      #plVsT :is(th,td){padding-left:.4rem!important;padding-right:.4rem!important}
+      /* Best settings, other mixes and each setting: the settings on a line, the nine numbers under them */
+      :is(#plBestTop,#sigBestTable),:is(#plBestTop,#sigBestTable) tbody{display:block}:is(#plBestTop,#sigBestTable) thead{display:none}
+      :is(#plBestTop,#sigBestTable) tbody tr{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:.4rem .5rem;padding:.65rem .8rem;border-top:1px solid var(--line)}:is(#plBestTop,#sigBestTable) tbody tr:first-child{border-top:0}
+      body.pro-lap :is(#plBestTop,#sigBestTable) td{display:block;padding:0!important;border:0;height:auto;min-width:0;text-align:left;white-space:normal}
+      :is(#plBestTop,#sigBestTable) td::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:400;color:var(--dim);line-height:1.35}
+      body.pro-lap #sigBest :is(#plBestTop,#sigBestTable) td{background:none}:is(#plBestTop,#sigBestTable) tr.on{background:var(--inset)}.bs-modes b{flex-wrap:wrap;row-gap:1px}
+      #plBestTop td:is([data-l=""],[data-l="#"],[data-l="Settings"])::before,#sigBestTable td:is([data-l=""],:first-child)::before{display:none}
+      #plBestTop td[data-l="#"]{grid-area:1/1;font-weight:700}body.pro-lap #plBestTop td[data-l="Settings"]{grid-area:1/1/auto/span 7;padding-left:1.6rem!important}#plBestTop td[data-l=""]{grid-area:1/8/auto/-1;justify-self:end}
+      #sigBestTable td:first-child{grid-area:1/1/auto/span 2;font-weight:600}#sigBestTable td:nth-child(2){grid-area:1/3/auto/span 3}#sigBestTable td:nth-child(3){grid-area:1/6/auto/span 3}#sigBestTable td:last-child{grid-area:1/9;justify-self:end}
       .cx-sw:has([aria-label]){flex-direction:column;gap:.45rem}
       .cx-sw:has([aria-label]) .cx-grp{padding-left:6.6rem;position:relative}
       .cx-sw .cx-grp>span{position:absolute;left:0;top:.5rem;margin:0}
@@ -1456,6 +1485,31 @@
       #plBestTop tbody tr{position:relative}
       #plBestTop td[data-l="Settings"]{grid-column:1/-1;padding-left:1.3rem!important}
       #plBestTop td[data-l=""]{grid-column:3/-1;justify-self:end;align-self:end}
+      /* Demo account, Every trade: the alert, its number and time; stop, result, risk, position; fee, size, P&L, balance. */
+      #sigDemoTrades.pl-t,#sigDemoTrades.pl-t tbody{display:block}#sigDemoTrades.pl-t thead{display:none}
+      #sigDemoTrades.pl-t tbody tr{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.25fr) minmax(0,.85fr) minmax(0,1.2fr);gap:.3rem .5rem;padding:.65rem .75rem;border-top:1px solid var(--line)}#sigDemoTrades.pl-t tbody tr:first-child{border-top:0}
+      body.pro-lap #sigDemoTrades.pl-t td{display:block;position:static;min-width:0;padding:0;border:0;background:none;text-align:left;white-space:normal}
+      body.pro-lap #sigDemoTrades.pl-t td:nth-child(3){grid-area:1/1/auto/span 2;font-weight:600}body.pro-lap #sigDemoTrades.pl-t td:nth-child(1){grid-area:1/3}#sigDemoTrades.pl-t td:nth-child(1)::before{content:"#"}
+      body.pro-lap #sigDemoTrades.pl-t td:nth-child(2){grid-area:1/3/auto/span 2;text-align:right}
+      #sigDemoTrades.pl-t td:nth-child(n+4)::before{display:block;font-size:10.5px;font-weight:400;color:var(--dim);line-height:1.3;content:"Stop"}#sigDemoTrades.pl-t td:nth-child(5)::before{content:"Result"}#sigDemoTrades.pl-t td:nth-child(6)::before{content:"Risk"}
+      #sigDemoTrades.pl-t td:nth-child(7)::before{content:"Position"}#sigDemoTrades.pl-t td:nth-child(8)::before{content:"Size"}#sigDemoTrades.pl-t td:nth-child(9)::before{content:"Fee"}#sigDemoTrades.pl-t td:nth-child(10)::before{content:"P&L"}#sigDemoTrades.pl-t td:nth-child(11)::before{content:"Balance"}
+      #sigDemoTrades.pl-t td:nth-child(9){order:1}#sigDemoTrades.pl-t td:nth-child(8){order:2}#sigDemoTrades.pl-t td:nth-child(n+10){order:3}
+      body.pro-lap #sigDemoTrades.pl-t td[colspan]{grid-column:3/-1}#sigDemoTrades.pl-t td[colspan]::before{content:none!important}
+      /* Dashboard, Day's trades: the coin, its side, what it made; when, the account, how long; the setup, in and out. A tap opens it. */
+      body.pro-lap table:has(>#tradeLedgerTableBody),body.pro-lap #tradeLedgerTableBody{display:block}body.pro-lap table:has(>#tradeLedgerTableBody)>thead{display:none}
+      body.pro-lap #tradeLedgerTableBody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem .6rem;padding:.7rem .75rem}
+      body.pro-lap #tradeLedgerTableBody td{display:block;padding:0!important;border:0!important;text-align:left;white-space:normal;grid-row:2}
+      body.pro-lap #tradeLedgerTableBody td:is(:nth-child(3),:nth-child(4),:nth-child(9)){grid-row:1}body.pro-lap #tradeLedgerTableBody td:is(:nth-child(5),:nth-child(6),:nth-child(7)){grid-row:3}
+      body.pro-lap #tradeLedgerTableBody td:is(:nth-child(1),:nth-child(3),:nth-child(5)){grid-column:1}body.pro-lap #tradeLedgerTableBody td:is(:nth-child(2),:nth-child(4),:nth-child(6)){grid-column:2}
+      body.pro-lap #tradeLedgerTableBody td:is(:nth-child(7),:nth-child(8),:nth-child(9)){grid-column:3;text-align:right}body.pro-lap #tradeLedgerTableBody td:nth-child(10){display:none}
+      #tradeLedgerTableBody td:nth-child(6)::before{content:"in "}#tradeLedgerTableBody td:nth-child(7)::before{content:"out "}#tradeLedgerTableBody td:is(:nth-child(6),:nth-child(7))::before{color:var(--dim)}
+      body.pro-lap #tradeLedgerTableBody td[colspan]{grid-column:1/-1;text-align:center}
+      /* Overview, Latest alerts: the coin, its side, its R; the setup, when, how it stands. */
+      #plOvLat,#plOvLat tbody{display:block}#plOvLat thead{display:none}
+      #plOvLat tbody tr{display:grid;grid-template-columns:1.25fr 1fr auto;gap:.2rem .6rem;padding:.6rem .75rem;border-top:1px solid var(--line)}#plOvLat tbody tr:first-child{border-top:0}
+      body.pro-lap #plOvLat td{display:block;position:static;min-width:0;padding:0;border:0;background:none;text-align:left}
+      body.pro-lap #plOvLat td:nth-child(2){grid-area:1/1}body.pro-lap #plOvLat td:nth-child(3){grid-area:1/2}body.pro-lap #plOvLat td:nth-child(6){grid-area:1/3;text-align:right;font-weight:600}
+      body.pro-lap #plOvLat td:nth-child(4){grid-area:2/1}body.pro-lap #plOvLat td:nth-child(1){grid-area:2/2;color:var(--dim)}body.pro-lap #plOvLat td:nth-child(5){grid-area:2/3;text-align:right}
       /* Alert log: coin, setup, side, R; when, timeframe, status, my P&L; then the prices. */
       #plLogT td[data-l="Symbol"]{order:1;font-size:14px}
       #plLogT td[data-l="Setup"]{order:2}
@@ -27763,7 +27817,7 @@
       // On phones a .pl-stack table is drawn as cards, each number under its column's name (style#phone-fit). A column's 4th word is
       // how wide its cell is there: 'wd' the whole card, 'w2' / 'w3' two or three numbers.
       const stack = / pl-stack /.test(' ' + (o.cls || '') + ' '), word = h => esc(String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&'));
-      return '<div class="pl-box"><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
+      return '<div class="pl-box"><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (stack ? ' data-l="' + word(c[0]) + '"' : '') + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
         + rows.map(r => { if (r.full) return '<tr class="' + (r.cls || '') + '"><td colspan="' + cols.length + '">' + r.full + '</td></tr>'; const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + (cols[i] && cols[i][3] ? ' ' + cols[i][3] : '') + '"' + (stack ? ' data-l="' + (cols[i] ? word(cols[i][0]) : '') + '"' : '') + '>' + c + '</td>').join('') + '</tr>'; }).join('')
         + '</tbody></table></div>';
     }
@@ -28144,6 +28198,7 @@
     const cxDm = d => cxAt(d).getUTCDate() + ' ' + CX_MON[cxM(d)], cxDmy = d => cxDm(d) + ' ' + cxY(d);
     const cxSpan = (a, b) => a === b ? cxDmy(a) : (cxY(a) === cxY(b) ? cxDm(a) : cxDmy(a)) + ' – ' + cxDmy(b);
     const cxInt = v => Math.round(v).toLocaleString('en-IN'), cxN = (n, w) => cxInt(n) + ' ' + w + (n === 1 ? '' : 's');
+    const cxDD = v => v ? '−' + v.toFixed(2) : '0.00';   // how far a balance fell
     const cxAbs = (v, dp) => (Math.abs(v) >= 1000 ? cxInt(Math.abs(v)) : Math.abs(v).toFixed(dp == null ? (Math.abs(v) < 0.095 ? 2 : 1) : dp)) + 'R';
     const cxR = (v, dp) => { const s = cxAbs(v, dp); return parseFloat(s) ? (v > 0 ? '+' : '−') + s : '0R'; };
     const cxTone = v => v > 0.004 ? 'pos' : v < -0.004 ? 'neg' : '';
@@ -28404,7 +28459,7 @@
     }
     const cxEnds = (hi, lo) => [cxF(hi.st.tot > 0.004 ? 'Made the most' : 'Lost the least', hi.l, cxR(hi.st.tot) + ', ' + cxR(hi.st.avg, 2) + ' each', cxTone(hi.st.tot)), hi === lo ? null : cxF(lo.st.tot < 0 ? 'Lost the most' : 'Made the least', lo.l, cxR(lo.st.tot) + ', ' + cxR(lo.st.avg, 2) + ' each', cxTone(lo.st.tot)), cxF('Most trades', ...(g => [g.l, cxN(g.st.n, 'trade') + ', ' + pct(g.st.win) + ' won'])(hi.st.n >= lo.st.n ? hi : lo))];
     const cxGc = l => [[l], ['Trades', 1], ['Won', 1], ['Average', 1], ['Worst fall', 1], ['Total', 1]];
-    const cxGr = g => [esc(g.l), g.st.n, g.st.n ? pct(g.st.win) : '—', plRv(g.st.avg), g.st.maxDD ? '−' + g.st.maxDD.toFixed(2) : '0.00', '<b>' + plRv(g.st.tot) + '</b>'];
+    const cxGr = g => [esc(g.l), g.st.n, g.st.n ? pct(g.st.win) : '—', plRv(g.st.avg), cxDD(g.st.maxDD), '<b>' + plRv(g.st.tot) + '</b>'];
     const cxNow = V => { const f = V.falls(); const low = f.below >= 0.05; return cxF('Now', low ? cxAbs(f.below) + ' below' : 'At its high', f.last == null ? 'the start, no new high yet' : (low ? 'its high of ' : 'last new high ') + cxDmy(f.last)); };
     const cxMade = (gs, w) => { const n = gs.length, up = gs.filter(g => g.st.tot > 0.004).length; return up === n ? (n === 2 ? 'both ' : 'all ' + n + ' ') + w + 's made money' : up ? up + ' of ' + n + ' ' + w + 's made money' : 'no ' + w + ' made money'; };
     const cxMore = w => '.' + (sigPeriod().mode === 'all' ? '' : ' Pick a longer Period to compare ' + w + '.');
@@ -28471,7 +28526,7 @@
           draw: W => cxRows(W, top.map(r => ({ l: !r.k ? 'All ' + cxN(b.n, 'trade') : r.k === 1 ? 'Without the best trade' : 'Without the best ' + r.l.replace(/^Top (\d+%).*/, '$1'), s: !r.k ? 'nothing left out' : r.k === 1 ? bd : cxN(r.k, 'trade'), v: r.left.tot, t: cxR(r.left.tot), f: !r.k ? CX.ink : r.left.tot < 0 ? CX.neg : CX.pos })), { lab: 206 }),
           pick: i => { const r = top[i], l = r.left; return [!r.k ? 'All trades' : r.k === 1 ? 'Without the best trade' : 'Without the best ' + cxN(r.k, 'trade'), (r.k ? 'they made ' + cxR(r.their) + ' · the rest: ' : '') + cxN(l.n, 'trade') + ' · ' + pct(l.win) + ' won · ' + cxR(l.avg, 2) + ' each · worst fall ' + cxR(-l.maxDD)]; },
           id: 'plBigT', cols: [['Leave out'], ['Trades', 1], ['Their R', 1], ['Share of net', 1], ['Net R left', 1], ['Avg left', 1], ['Win left', 1], ['Max DD left', 1]],
-          rows: rows.map(r => ({ cells: [esc(r.l) + (on && r.x === on ? ' <i class="pl-s">· filter on</i>' : ''), r.k || '—', r.k ? plRv(r.their) : '—', r.share == null || !r.k ? '—' : Math.round(r.share) + '%', '<b>' + plRv(r.left.tot) + '</b>', plRv(r.left.avg), r.left.n ? pct(r.left.win) : '—', r.left.n ? '−' + r.left.maxDD.toFixed(2) : '—'], cls: on && r.x === on ? 'pl-tot' : '' })) };
+          rows: rows.map(r => ({ cells: [esc(r.l) + (on && r.x === on ? ' <i class="pl-s">· filter on</i>' : ''), r.k || '—', r.k ? plRv(r.their) : '—', r.share == null || !r.k ? '—' : Math.round(r.share) + '%', '<b>' + plRv(r.left.tot) + '</b>', plRv(r.left.avg), r.left.n ? pct(r.left.win) : '—', r.left.n ? cxDD(r.left.maxDD) : '—'], cls: on && r.x === on ? 'pl-tot' : '' })) };
       },
       runs(V) {
         // As the Streaks number counts them: any loss goes on with a losing run (a break-even too, for its fees), 0R ends it.
@@ -28566,7 +28621,7 @@
         else rows.sort((a, b) => (b.tot ?? -1e9) - (a.tot ?? -1e9));
         const LIM = 10, shown = btShowAll ? rows : rows.slice(0, LIM), T = shown.map(r => r.tot || 0), mx = Math.max(0, ...T), mn = Math.min(0, ...T);
         const COLS = [['key', dim.label], ['tot', 'Total', 'br'], ['alerts', 'Alerts'], ['n', 'Graded'], ['fill', 'Fill %'], ['win', 'Win %'], ['avg', 'Avg R'], ['pf', 'PF'], ['dd', 'Max DD'], ['best', 'Best'], ['worst', 'Worst']].concat(rows.some(r => r.taken) ? [['taken', 'Taken']] : []);
-        const cell = { key: r => esc(nm(r)), tot: r => r.tot == null ? '—' : bkBar(r.tot, mn, mx), alerts: r => cxInt(r.alerts), n: r => cxInt(r.n), fill: r => r.fill == null ? '—' : pct(r.fill), win: r => r.n ? pct(r.win) : '—', avg: r => plRv(r.avg), pf: r => r.n ? pfFmt(r.pf) : '—', dd: r => r.dd == null ? '—' : '−' + r.dd.toFixed(2), best: r => plRv(r.best), worst: r => plRv(r.worst), taken: r => r.taken || '—' };
+        const cell = { key: r => esc(nm(r)), tot: r => r.tot == null ? '—' : bkBar(r.tot, mn, mx), alerts: r => cxInt(r.alerts), n: r => cxInt(r.n), fill: r => r.fill == null ? '—' : pct(r.fill), win: r => r.n ? pct(r.win) : '—', avg: r => plRv(r.avg), pf: r => r.n ? pfFmt(r.pf) : '—', dd: r => r.dd == null ? '—' : cxDD(r.dd), best: r => plRv(r.best), worst: r => plRv(r.worst), taken: r => r.taken || '—' };
         const cls = c => c[2] || (c[0] === 'key' ? 'nm' : 'num');
         return { q: 'Where does it win and lose?', a: !hi ? ['', 'Nothing to compare', '.'] : S.length === 1 ? ['By ' + vwLow(dim.label) + ' there is ', 'only ' + nm(hi), ': ' + bkR(hi.tot) + ' from ' + cxN(hi.n, 'trade') + '.']
             : ['By ' + vwLow(dim.label) + ', ', nm(hi) + (hi.tot > 0 ? ' made the most (' : ' lost the least (') + bkR(hi.tot) + ')', ', ' + nm(lo) + (lo.tot < 0 ? ' lost the most (' : ' made the least (') + bkR(lo.tot) + ').'],
@@ -28592,7 +28647,7 @@
           draw: W => cxRows(W, L.map((r, i) => ({ l: i ? r.l : 'Now, nothing skipped', s: i ? cxN(r.n, 'alert') + ', ' + cxR(r.their) : cxN(r.st.n, 'trade'), v: r.st.tot, t: cxR(r.st.tot), f: !i ? CX.ink : r.st.tot < 0 ? CX.neg : CX.pos })), { lab: 214, rh: 52 }),
           pick: i => { const r = L[i]; return [i ? 'Without ' + r.l : 'Now', (i ? 'they made ' + cxR(r.their, 2) + ' · the rest: ' : '') + cxN(r.st.n, 'trade') + ' · ' + cxR(r.st.tot, 2) + ' · ' + cxR(r.st.avg, 2) + ' each · worst fall ' + cxR(-r.st.maxDD, 2)]; },
           cols: [['Skip'], ['Alerts', 1], ['Their R', 1], ['Total left', 1], ['Avg left', 1], ['Max DD left', 1]],
-          rows: L.map(r => ({ cells: [r.all ? '<b>' + r.l + '</b>' : esc(r.l), r.n == null ? '—' : r.n, r.n == null ? '—' : plRv(r.their), '<b>' + plRv(r.st.tot) + '</b>', plRv(r.st.avg), '−' + r.st.maxDD.toFixed(2)], cls: r.all ? 'pl-tot' : '' })) };
+          rows: L.map(r => ({ cells: [r.all ? '<b>' + r.l + '</b>' : esc(r.l), r.n == null ? '—' : r.n, r.n == null ? '—' : plRv(r.their), '<b>' + plRv(r.st.tot) + '</b>', plRv(r.st.avg), cxDD(r.st.maxDD)], cls: r.all ? 'pl-tot' : '' })) };
       },
       btc(V) { return plTypeTrend(V.src); },
       coins(V) { return plTopCoins(V.pairs); },
@@ -28618,7 +28673,7 @@
           how: 'Each bar is the total when stops thinner than that are skipped.' + (same.length ? ' ' + same.join(', ') + ' cut nothing, left out.' : ''), tip: 'Tap a row for its details', sync: 1,
           facts: [cxF('Total now', cxR(now.st.tot, 2), cxR(now.st.avg, 2) + ' a trade · worst fall ' + cxR(-now.st.maxDD), cxTone(now.st.tot)), R.length > 1 ? cxF('Best average', cxR(av.st.avg, 2), nm(av) + ', ' + cxN(av.st.n, 'trade'), cxTone(av.st.avg)) : null, R.length > 1 ? cxF('Smallest worst fall', ...(r => [cxR(-r.st.maxDD), nm(r) + ', ' + cxN(r.st.n, 'trade'), 'neg'])(R.filter(r => r.st.n).reduce((a, b) => b.st.maxDD < a.st.maxDD ? b : a))) : null],
           draw: W => cxRows(W, R.map((r, i) => ({ l: nm(r), s: cxN(r.st.n, 'alert'), v: r.st.tot, t: r.st.n ? cxR(r.st.tot) : 'none left', f: !i ? CX.ink : r.st.tot < 0 ? CX.neg : CX.pos })), { lab: 206 }), pick: i => [nm(R[i]), cxN(R[i].st.n, 'alert') + ' · ' + cxR(R[i].st.tot, 2) + ' · ' + cxR(R[i].st.avg || 0, 2) + ' each · worst fall ' + cxR(-R[i].st.maxDD, 2)],
-          cols: [['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], rows: R.map(r => [r.t ? r.t + '%' : 'Any (now)', r.st.n, r.st.n ? '<b>' + plRv(r.st.tot) + '</b>' : '—', r.st.n ? plRv(r.st.avg) : '—', r.st.n ? '−' + r.st.maxDD.toFixed(2) : '—']) };
+          cols: [['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], rows: R.map(r => [r.t ? r.t + '%' : 'Any (now)', r.st.n, r.st.n ? '<b>' + plRv(r.st.tot) + '</b>' : '—', r.st.n ? plRv(r.st.avg) : '—', r.st.n ? cxDD(r.st.maxDD) : '—']) };
       }
     };
 
@@ -28948,7 +29003,7 @@
       const ag = v[0] === 'top' && C.vs.some(x => !x.mk), gapOf = g => { const x = C.vs.find(x => !x.mk && x.a === g.label); return !x ? ['', ''] : !x.g ? ['—', 'too few'] : [plRv(x.g.b.avg) + ' <small>' + cxN(x.g.b.n, 'trade') + '</small>', '<span title="' + x.g.a.n + ' and ' + x.g.b.n + ' trades">' + plRv(x.g.gap) + ' <small>' + sigGapWord(x.g).w.replace(/^likely real.*/, 'likely real').replace(/^maybe.*/, 'maybe').replace(/^too few.*/, 'too few') + '</small></span>']; };
       const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['Avg R', 'num']].concat(ag ? [['The rest', 'num rs', 'Average R of all the other coins, and how many trades that is'], ['Gap', 'num gp', 'This group against the rest, and whether that gap is likely real']] : [], [['Holds up?', 'bk-h']]);
       const row = g => { const st = g.st, n = st.n; return '<tr' + (g.on ? ' class="on"' : '') + (g.sub ? ' onclick="this.classList.toggle(\'open\')"' : '') + '><td class="nm"><span class="bk-n">' + esc(g.label) + (g.on ? bkTag('in use') : '') + (g.sub ? '<small title="' + esc(g.sub) + '">' + esc(g.sub) + '</small>' : '') + '</span></td>'
-        + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? pfFmt(st.pf) : '—', n ? '−' + st.maxDD.toFixed(2) : '—', n ? st.maxLs : '—', rng(st), n ? plRv(st.avg) : '—'].concat(ag ? gapOf(g) : []).map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + bkWord(COLS[i + 1][0]) + '"' : '') + '>' + c + '</td>').join('')
+        + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? pfFmt(st.pf) : '—', n ? cxDD(st.maxDD) : '—', n ? st.maxLs : '—', rng(st), n ? plRv(st.avg) : '—'].concat(ag ? gapOf(g) : []).map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + bkWord(COLS[i + 1][0]) + '"' : '') + '>' + c + '</td>').join('')
         + '<td class="bk-h" data-h="' + g.lk.k + '" title="' + esc(g.lk.why + '. ' + g.lk.part) + '">' + BK_HOLD[g.lk.k] + '</td></tr>'; };
       const ok = C.vs.filter(x => x.g && x.g.a.n >= 10 && x.g.b.n >= 10), top = ok.slice().sort((a, b) => Math.abs(b.g.t) - Math.abs(a.g.t))[0], real = top && Math.abs(top.g.t) >= 2;
       return { q, wide: 1, a: !top ? ['', 'Too few alerts on one side', ' to compare.'] : [real ? top.a + (top.g.gap > 0 ? ' did better: ' : ' did worse: ') : 'No clear difference. ', (real ? '' : top.a + ' made ') + cxR(top.g.a.avg, 2) + ' a trade against ' + cxR(top.g.b.avg, 2) + ' for ' + top.b, real ? ', likely real, not luck.' : ', and that gap could be luck.'],
@@ -29254,7 +29309,7 @@
         months: bt(x => {
           const it = x.rows.map(y => ({ d: y.pr.signal.date, r: y.o.r })), mr = monthRunOf(it), K = [['grid', 'Up and down'], ['list', 'Each month']], s = vwSub('botMo', K), q = 'Which months made money?'; if (!mr) return { q, a: none(x) };
           const a = ['', mr.up + ' of ' + cxN(mr.months.length, 'month'), ' made money, ' + mr.down + ' lost.'], facts = monthRunCells(mr).map(y => cxF(y.l, y.v, y.sub, y.t === 'up' ? 'pos' : y.t === 'dn' ? 'neg' : '')), how = MONTH_RUN_NOTE.replace(/ · /g, '. ').replace('this month', 'This month') + '.', by = {}, yr = {};
-          if (s === 'grid') { mr.months.forEach(y => { const k = y.k.slice(0, 4); by[y.k] = y; yr[k] = (yr[k] || 0) + y.tot; }); return { q, a, ctl: top() + vwSeg('bot', 'botMo', K, s), facts, how, main: plTbl([['Year']].concat(CX_MON.map(m => [m, 1]), [['Year', 1]]), Object.keys(yr).sort().map(y => ['<b>' + y + '</b>'].concat(CX_MON.map((m, k) => { const z = by[y + '-' + String(k + 1).padStart(2, '0')]; return !z ? '' : !z.n ? '0' : '<span title="' + cxN(z.n, 'trade') + '">' + plRv(z.tot, 1) + '</span>'; }), ['<b>' + plRv(yr[y], 1) + '</b>'])), { id: 'botMonthRun', cls: 'vt vt-my' }) }; }
+          if (s === 'grid') { mr.months.forEach(y => { const k = y.k.slice(0, 4); by[y.k] = y; yr[k] = (yr[k] || 0) + y.tot; }); return { q, a, ctl: top() + vwSeg('bot', 'botMo', K, s), facts, how, main: plTbl([['Year']].concat(CX_MON.map(m => [m, 1]), [['Year', 1]]), Object.keys(yr).sort().map(y => ['<b>' + y + '</b>'].concat(CX_MON.map((m, k) => { const z = by[y + '-' + String(k + 1).padStart(2, '0')]; return !z ? '' : !z.n ? '0' : '<span title="' + cxN(z.n, 'trade') + '">' + plRv(z.tot, 1) + '</span>'; }), ['<b>' + plRv(yr[y], 1) + '</b>'])), { id: 'botMonthRun', cls: 'pl-stack t1 vt vt-my' }) }; }
           let cum = 0; const G = bsGroups(it, y => y.d.slice(0, 7)).sort((p, z) => p.k < z.k ? -1 : 1).map(g => { cum += g.tot; return ['<b>' + fmtMonthYr(g.k) + '</b>', g.n, pct(g.w / g.n * 100), '<b>' + plRv(g.tot) + '</b>', plRv(cum)]; }).reverse(), P = vwPage(G, 9, (state.ui.vwPg || {}).botMo, "vwPgSet('bot','botMo',$)");
           return { q, a, ctl: top() + vwSeg('bot', 'botMo', K, s) + P.html, facts, how, main: plTbl([['Month'], ['Trades', 1], ['Won', 1], ['Net R', 1], ['Running total', 1]], P.rows, { id: 'botMonths', cls: 'pl-stack t1 vt vt-g5 vt-mo' }) };
         }),
@@ -29958,7 +30013,7 @@
           if (s === 'wf') return { q: 'Would searching again and again have paid?', ctl: plBsSeg('fair', S), a: wf.used ? ['Its picks made ', cxR(wf.tot, 2) + ' on ' + cxN(wf.n, 'trade'), ', ' + wf.up + ' of ' + wf.used + ' stretches up. Your settings made ' + cxR(wf.cur.tot, 2) + ' on ' + cxN(wf.cur.n, 'trade') + ' in the same time.'] : ['', 'Too few alerts', ' before each cut to search.'], main: W(),
             how: 'Each row: the search read only the alerts up to that day, then its pick traded the stretch after it. It shows what following the search would have made.' };
           return { q: 'Does it hold up on alerts it never saw?', ctl: plBsSeg('fair', S), a: te ? ['Found on the older alerts, it made ', cxR(te.avg, 2) + ' a trade on the newest', '. ' + v.text] : ['', v.text, ''],
-            main: s === 'nums' ? (te ? plBsAll(te, oos.curTest, 'Newest 40%', 'Yours, newest 40%') : '<div class="pl-box pl-empty">No trades on the newest 40%.</div>') : plTbl([['Settings'], ['Alerts']].concat(PL_BSH), [['<b>Best on the older 60%</b>', old, oos.train], ['', half, oos.test], ['<b>Your settings now</b>', old, oos.curTrain], ['', half, oos.curTest], ['<b>Best mix on all dates</b>', old, cb.tr], ['', half, cb.te]].map((x, i) => ({ cls: i % 2 ? 'nb' : '', cells: [x[0], x[1]].concat(plBsNine(x[2])) })), { id: 'plBestFair', cls: 'vt vt-9n vt-f' }),
+            main: s === 'nums' ? (te ? plBsAll(te, oos.curTest, 'Newest 40%', 'Yours, newest 40%') : '<div class="pl-box pl-empty">No trades on the newest 40%.</div>') : plTbl([['Settings'], ['Alerts']].concat(PL_BSH), [['<b>Best on the older 60%</b>', old, oos.train], ['', half, oos.test], ['<b>Your settings now</b>', old, oos.curTrain], ['', half, oos.curTest], ['<b>Best mix on all dates</b>', old, cb.tr], ['', half, cb.te]].map((x, i) => ({ cls: i % 2 ? 'nb' : '', cells: [x[0], x[1]].concat(plBsNine(x[2])) })), { id: 'plBestFair', cls: 'pl-stack t1 vt vt-9n vt-f' }),
             facts: s === 'nums' ? null : facts, cls: 'cx-sm', how: 'The same search, run on the older 60% only (up to ' + fmtDayYr(r.split.cut) + '), then read on the newest 40% it never saw. This is the number to trust. Best mix on all dates has seen both parts.',
             more: line('Its settings:', vs(oos.lines).length ? words(vs(oos.lines)) + ', the rest as you have them.' : 'the ones you have.') + (rk && rk.k ? line('Luck check:', rk.k + ' random settings from the same lists. On the older 60% ' + rk.trainPos + ' of ' + rk.k + ' win (median ' + cxR(rk.trainMed, 2) + ' a trade), on the newest 40% ' + rk.testPos + ' of ' + rk.k + ' (median ' + cxR(rk.testMed, 2) + ').') : '') };
         }),
@@ -30047,9 +30102,9 @@
           }
           const use = (d, o) => o.now ? '' : '<button type="button" class="pl-a" data-use="' + d.id + '" onclick="bsUseOpt(' + r.dims.indexOf(d) + ',' + d.opts.indexOf(o) + ')">Use</button>', rows = [];
           r.dims.filter(d => plBsG(d) === +s).forEach(d => { const b = d.bestTot, ba = d.bestAvg, n0 = ['<b>' + esc(d.label) + '</b>', esc(d.now)];
-            rows.push({ attr: 'data-bs="' + d.id + '"' + (d.only ? ' data-only="1"' : ''), cells: d.only ? n0.concat(['<span class="pl-mut">' + esc(d.only) + '</span>'], plBsNine(d.nowSt), ['']) : b ? n0.concat([(b.now ? '<span class="pl-mut">what you have</span>' : '<b>' + esc(b.label) + '</b>') + (b.st.tot < 0 ? ' <span class="pl-neg">still loses</span>' : '')], plBsNine(b.st), [use(d, b)]) : n0.concat(['<span class="pl-mut">none has ' + r.minN + '+ trades</span>'], plBsNine(null), ['']) });
+            rows.push({ attr: 'data-bs="' + d.id + '"' + (d.only ? ' data-only="1"' : ''), cells: d.only ? n0.concat(['<span class="pl-mut">' + esc(d.only) + '</span>'], plBsNine(d.nowSt), ['']) : b ? n0.concat([(b.now ? '<span class="pl-mut">what you have</span>' : '<b>' + esc(b.label) + '</b>') + (b.st.tot < 0 ? ' <span class="pl-neg">still loses</span>' : '')], plBsNine(b.st), [use(d, b)]) : n0.concat(['<span class="pl-mut">none has ' + r.minN + '+ trades</span>'], plBsNine(null), ['']), cls: b || d.only ? '' : 'no-b' });
             if (!d.rule && !d.only && ba && b && ba.key !== b.key) rows.push({ cls: 'nb', attr: 'data-bsavg="' + d.id + '"', cells: ['', '<span class="pl-mut">best Avg R</span>', ba.now ? '<span class="pl-mut">what you have</span>' : esc(ba.label)].concat(plBsNine(ba.st), [use(d, ba)]) }); });
-          return { q: 'What does each setting do on its own?', a, ctl: plBsSeg('each', S), main: plTbl([['Setting'], ['Now'], ['Best option']].concat(PL_BSH, [['', 1]]), rows, { id: 'sigBestTable', cls: 'vt vt-9n vt-ea' }),
+          return { q: 'What does each setting do on its own?', a, ctl: plBsSeg('each', S), main: plTbl([['Setting'], ['Now', 0, '', 'w2'], ['Best option', 0, '', 'w2']].concat(PL_BSH, [['', 1]]), rows, { id: 'sigBestTable', cls: 'pl-stack t1 vt vt-9n vt-ea' }),
             how: 'Each setting changed alone, the others as you have them. Best = most Total R with ' + r.minN + '+ trades (' + (r.small ? 'half' : 'a tenth') + ' of the alerts in view); the filters also show their best Avg R.' };
         }),
         all() {
