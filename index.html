@@ -1122,6 +1122,17 @@
       .cx-row{display:flex}
       .vw-g{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
       .cx-facts>.cx-fh{flex:1 0 100%!important;min-height:0}
+      body.pro-lap :is(#sigSetups .pl-t,#plLogT,#plAnList) :is(td,th){padding-left:.22rem;padding-right:.22rem;font-size:12.5px}
+    }
+    @media (min-width:1100px) and (max-width:1279.98px){body.pro-lap .cx-two .pl-t{font-size:12.5px}body.pro-lap :is(.vt-mk,.vt-mka,#botSkipTable) :is(td,th){padding-left:.35rem;padding-right:.35rem;white-space:normal}
+      .vt-c.bk-t.vt th.nm{width:165px}.vt-c.bk-t.vt th.num{width:53px}.vt-c.bk-t.vt th.rg{width:124px}.vt-c.bk-t.vt th.gp{width:112px}.vt-c.bk-t.vt th.bk-h{width:74px}body.pro-lap .vt-c.bk-t.vt :is(td,th){padding-left:.3rem;padding-right:.3rem;font-size:12.5px}
+      #sigBest .bs-item span{white-space:normal}}
+    /* iPad: a group to a row, its name in a column of its own, so all the buttons start on one line */
+    @media (min-width:640px) and (max-width:1099.98px){
+      .cx-sw:has([aria-label]){flex-direction:column;gap:.45rem}
+      .cx-sw:has([aria-label]) .cx-grp{padding-left:6.6rem;position:relative}
+      .cx-sw .cx-grp>span{position:absolute;left:0;top:.5rem;margin:0}
+      body.pro-lap .bk-t.vt-c :is(td,th){padding-left:.25rem;padding-right:.25rem;font-size:12.5px}.vt-c td:is(.rg,.gp){white-space:normal}.bk-t.vt-c td.nm{min-width:130px}.bk-t.vt-c td.nm small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bk-t.vt-c td.br{min-width:120px}
     }
     @media (max-width:639.98px){
       /* The groups are tabs: their names in a row, under them the open one's buttons */
