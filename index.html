@@ -1078,7 +1078,7 @@
       .vt td{overflow-wrap:anywhere}
       .vt-n th:nth-child(1){width:21%}.vt-n th:nth-child(2){width:23%}.vt-n td{height:46px}
       .vt-5 th:first-child{width:18%}.vt-9 td{height:44px}.vt-7 th:first-child{width:36%}.vt-7 td{height:46px}.vt-e th{width:auto!important}.vt-e td{height:44px}
-      .cx-m>.pl-box:first-child:has(>.vt){display:grid}
+      .cx-m>.pl-box:first-child:has(>.vt){display:grid}.cx-two>.cx-m>.pl-box:first-child:has(>.vt>tbody>tr:first-child:nth-last-child(-n+3)){align-items:start}.cx-two>.cx-m>.pl-box:first-child>.vt>tbody>tr:first-child:nth-last-child(-n+3)>td,.cx-two>.cx-m>.pl-box:first-child>.vt>tbody>tr:first-child:nth-last-child(-n+3)~tr>td{height:60px;border-bottom:1px solid var(--line)}
       .vt-d th:first-child{width:27%}.vt-d td{height:41px}.vt-tp th:first-child{width:40%}.vt-es th:first-child{width:13%}.vt-es th:nth-child(4){width:17%}.vt-es td{height:46px}
       .vt-tr th:nth-child(1){width:4%}.vt-tr th:nth-child(2){width:13%}.vt-tr th:nth-child(3){width:15%}.vt-tr th:nth-child(7){width:11.5%}.vt-tr td{height:38px}.vt-tr :is(th,td){padding-left:.55rem;padding-right:.55rem}
       .vt-bm th:first-child{width:37%}.vt-bm td{height:36px}.vt-bn th:first-child{width:46%}.vt-bn td{height:37px}.vt-base th:first-child{width:15%}.vt-ch th:first-child{width:27%}.vt-ch td{height:40px}.vt-ch td,.vt-ea td{white-space:normal!important;line-height:1.35}
@@ -1109,7 +1109,7 @@
       .bk-t.vt-l td{height:38px}.vt-k.bk-t.vt th.nm{width:215px}.vt-k.bk-t.vt th.num{width:92px}.vt-s th:first-child{width:42%}
       .bk-sum.bk-t.vt th:is(.bs,.ws){width:235px}.bk-sum.bk-t.vt th.bk-h{width:126px}
       .bk-t.vt :is(th,td).nm{padding-left:.9rem}.bk-t.vt td.nm{white-space:normal}
-      .vt-c.bk-t.vt th.nm{width:212px}.vt-c.bk-t.vt th.num{width:66px}.vt-c.bk-t.vt th.rg{width:138px}.vt-c.bk-t.vt th.gp{width:140px}.vt-c.bk-t.vt th.bk-h{width:92px}.vt-c .gp small{font-size:12px;color:var(--mut)}.bk-t.vt-c td{height:45px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
+      .vt-c.bk-t.vt th.nm{width:212px}.vt-c.bk-t.vt th.num{width:66px}.vt-c.bk-t.vt th.rg{width:138px}.vt-c.bk-t.vt th.rs{width:78px}.vt-c.bk-t.vt th.gp{width:128px}.vt-c.bk-t.vt th.bk-h{width:92px}.vt-c :is(.gp,.rs) small{font-size:12px;color:var(--mut);display:block;white-space:nowrap}.bk-t.vt-c td{height:45px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
     }
     .cx-more{margin-top:.9rem}
     .cx-more>summary{cursor:pointer;font-size:13.5px;font-weight:600;padding:.45rem 0;width:max-content;max-width:100%}
@@ -1146,7 +1146,7 @@
       .cx-hd{flex-wrap:wrap}.cx-act{flex-wrap:wrap;white-space:normal;gap:.3rem .8rem}
       .vw-row,.cx-ctl{row-gap:.55rem}
       .pl-t.vt-e :is(td,th){padding-left:.28rem!important;padding-right:.28rem!important}#plTtT .pl-cs{white-space:normal}#plTtT :is(th,td){padding-left:.2rem!important;padding-right:.2rem!important}#plTtT :is(th,td):first-child{min-width:0;padding-left:.6rem!important}
-      .bk-t td.nm small,.bk-n small{white-space:normal}.bk-t td.num:empty,.pl-t.pl-stack td:empty{display:none!important}.vt-c td.gp small{display:inline;margin-left:.2rem}body.pro-lap #sigBest .bs-item span{white-space:normal}
+      .bk-t td.nm small,.bk-n small{white-space:normal}.bk-t td.num:empty,.pl-t.pl-stack td:empty{display:none!important}.vt-c td:is(.gp,.rs) small{display:inline;margin-left:.2rem}body.pro-lap #sigBest .bs-item span{white-space:normal}
       .cx-sec h3.cx-q,body.pro-lap .cx-sec h3.cx-q{font-size:20px}
       .cx-a{font-size:15px;margin-bottom:.9rem}
       .cx-box{padding:.9rem .75rem 0}
@@ -15134,6 +15134,8 @@
         + (o.a ? '<p class="cx-a">' + vwNb(esc(o.a[0])) + '<b>' + vwNb(esc(o.a[1])) + '</b>' + vwNb(esc(o.a[2])) + '</p>' : '') + [].concat(o.note || []).map(n => '<p class="cx-note"' + (n.id ? ' id="' + n.id + '"' : '') + '>' + vwNb(esc(n.t || n)) + '</p>').join('')
         + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + (o.body ? '' : vwBody(o)) + '</section>';
     }
+    // A name inside a sentence: "BTC move" stays, "Stop width" becomes "stop width".
+    const vwLow = s => String(s).toLowerCase().replace(/\b(btc|ist|sl|tp|ema|adx)\b/g, w => w.toUpperCase());
     // Boxes side by side, as tall as each other, each with its name and a link: [[name, link, html]].
     const vwCards = C => '<div class="vw-g" style="--n:' + C.length + '">' + C.map(c => '<div class="vw-card"><div class="vw-ch"><h4>' + c[0] + '</h4>' + (c[1] || '') + '</div>' + c[2] + '</div>').join('') + '</div>';
     // A long table, a page at a time: { rows: the ones to show, p: the page, html: the line under the table }. fn: onclick with $ = the page.
@@ -16898,8 +16900,8 @@
       const T = v => v == null ? '' : v >= 0 ? 'pos' : 'neg', F = (...ks) => ks.map(k => L.facts[k] && Object.assign({ id: 'plDm_' + k }, L.facts[k]));
       const Q = { res: 'What would the account be worth?', set: 'How should the account trade?', by: 'Where does the money come from?', wl: 'What do wins and losses look like?', tr: 'Which trades did it place?',
         why: 'What changed the result?', risk: 'What if you risked more or less?', tips: 'What should you look at first?' };
-      const none = !L ? bad || '' : n ? '' : 'None of these ' + L.rows.length + ' alerts can be placed as real ' + bkl + ' orders at this balance and risk. Raise the balance or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.';
-      const say = k => ({ q: Q[k], ctl: '<p class="' + (L ? 'pl-mut' : 'pl-neg') + '">' + esc(none) + '</p>' });
+      const none = !L ? bad || '' : n ? '' : ' as real ' + bkl + ' orders at this balance and risk. Raise the balance or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.';
+      const say = k => ({ q: Q[k], a: L ? ['', 'None of these ' + L.rows.length + ' alerts can be placed', none] : ['', none, ''], act: k === 'set' ? '' : '<button type="button" class="pl-btn" onclick="vwSet(\'demo\',\'set\')">Change settings</button>' });
       // The best and worst single trade, and the worst week and month (a tap shows only that one on the tab).
       const one = (id, l, t, up) => { const ok = t && (up ? t.pnl > 0 : t.pnl < 0); return { id, l, v: ok ? sm(t.pnl) : '—', s: ok ? btSym(t.x.pr.signal.symbol) + ', ' + fmtDayYr(t.x.pr.signal.date) : up ? 'no wins' : 'no losses', t: ok ? (up ? 'pos' : 'neg') : '' }; };
       const worst = u => { const w = demoWorstOf(u, L.T, c), g = w.go; return { id: 'plDm_worst' + u, l: 'Worst ' + WORST_UNITS[u].word, h: 1, v: w.val, t: /rose/.test(w.tone || '') ? 'neg' : w.tone ? 'pos' : '', tip: w.tip,
@@ -16970,7 +16972,7 @@
       set.classList.toggle('hidden', on !== 'set');
       if (on === 'set') {
         document.getElementById('plDemoNow').innerHTML = none ? '' : vwMinus(vwFacts(F('end', 'ret', 'n', 'dd', 'low', 'lev', 'fees').filter(Boolean), 'cx-tight', 'With these settings'));
-        document.getElementById('plDemoFoot').innerHTML = L && n ? '<b>How it works:</b> ' + esc(L.foot) : '';
+        document.getElementById('plDemoFoot').innerHTML = L && n ? vwMinus('<b>How it works:</b> a pretend account that takes every graded alert in view, compounded. ' + esc(L.foot)) : '';
       }
       if (on === 'res' && n) demoChartBind();
     }
@@ -17109,7 +17111,7 @@
       if (!out) return;
       const B = estBase, on = pl ? plEstKey() : '';
       if (pl) state.ui.vw = Object.assign({}, state.ui.vw, { est: on });
-      if (pl && !B) { const none = () => ({ q: 'What could a period make?', ctl: '<p class="pl-mut">No alerts with a result in this view yet. Widen the period or pick another channel.</p>' }); vwShow(out, 'est', PL_ESTG, PL_EST, Object.fromEntries(PL_EST.map(x => [x.k, none])), document.getElementById('plEst')); return; }
+      if (pl && !B) { const none = () => ({ q: 'What could a period make?', a: ['', 'No alerts with a result', ' in this view yet. Widen the period or pick another channel.'] }); vwShow(out, 'est', PL_ESTG, PL_EST, Object.fromEntries(PL_EST.map(x => [x.k, none])), document.getElementById('plEst')); return; }
       if (!B) { out.innerHTML = '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
       const pk = estPicked(), cfg = demoCfg(), cur = cfg.cur, m = v => money(v, cur), sm = v => signedMoney(v, cur);
       const tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400', cnt = v => Number(v).toLocaleString('en-US');
@@ -17202,7 +17204,8 @@
         const top = arrMax(bins), better = L ? Math.round(r.filter(v => v < L.R.e).length / r.length * 100) : null;
         const bars = bins.map((c, i) => '<i class="' + (lo + (i + 0.5) * w < 0 ? 'neg' : '') + '" style="height:' + (c / top * 100).toFixed(1) + '%" title="' + plRR(lo + i * w) + ' to ' + plRR(lo + (i + 1) * w) + ': ' + c + ' runs"></i>').join('');
         const at0 = (0 - lo) / (hi - lo) * 100, zero = at0 > 12 && at0 < 88 ? '<span style="left:' + at0.toFixed(1) + '%">0</span>' : '';
-        return { q, ctl, a: ['Most likely ', R(s.r) + (mv ? ' (' + sm(s.end - cfg.start) + ')' : ''), '. 8 in 10 runs land between ' + R(s.r10) + ' and ' + R(s.r90) + '.'],
+        const few = st.n < LUCK_MIN;
+        return { q, ctl, a: [few ? '' : 'Most likely ', few ? 'Too few trades to trust' : R(s.r) + (mv ? ' (' + sm(s.end - cfg.start) + ')' : ''), few ? ': ' + cxN(st.n, 'trade') + ' in this view, an estimate needs ' + LUCK_MIN + ' or more. More of the same would make ' + R(s.r) + '.' : '. 8 in 10 runs land between ' + R(s.r10) + ' and ' + R(s.r90) + '.'],
           main: vwCards([['Range', '<span class="pl-mut">Bad = 1 run in 10 does worse</span>', plTbl([['Outcome'], ['Bad 10%', 1], ['Likely', 1], ['Good 10%', 1]], rows, { id: 'plEstRange', cls: 'vt vt-9' })],
             ['Spread of ' + runs + ' runs', '<span class="pl-mut">Net R</span>', '<div class="pl-box pl-hist" id="plEstHist"><div class="pl-hb">' + bars + '</div><div class="pl-hx"><span style="left:0">' + plRR(lo) + '</span>' + zero + '<span style="right:0">' + plRR(hi) + '</span></div></div>']]),
           facts: [{ l: 'Chance of profit', v: pct(s.up), s: 'runs that ended above 0R', t: s.up >= 50 ? 'pos' : 'neg', id: 'plEst_up' }, { l: 'Wins / losses', v: '<span class="pl-pos">' + cnt(s.w) + 'W</span> / <span class="pl-neg">' + cnt(s.l) + 'L</span>', s: pct(st.win) + ' of past alerts won · ' + cnt(sel.H) + ' days', h: 1, id: 'plEst_wl' },
@@ -17213,7 +17216,7 @@
       };
       const all = () => {
         const X = E.list, a = X[0], z = X.reduce((b, x) => x.H > b.H ? x : b, a);
-        return { q: 'What could each period make?', ctl, a: ['The chance of profit goes from ', pct(a.s.up) + ' over ' + a.label + ' to ' + pct(z.s.up) + ' over ' + z.label, '.'],
+        return { q: 'What could each period make?', ctl, a: st.n < LUCK_MIN ? ['', 'Too few trades to trust', ': ' + cxN(st.n, 'trade') + ' in this view, an estimate needs ' + LUCK_MIN + ' or more.'] : pct(a.s.up) === pct(z.s.up) ? ['The chance of profit is ', pct(a.s.up), ' over ' + a.label + ' and over ' + z.label + '.'] : ['The chance of profit goes from ', pct(a.s.up) + ' over ' + a.label + ' to ' + pct(z.s.up) + ' over ' + z.label, '.'],
           main: plTbl([['Period'], ['Trades', 1], ['Total R', 1], ['8 in 10 runs', 1], ['Balance', 1], ['Return', 1], ['Profit chance', 1], ['Worst fall', 1], ['Last, real', 1]], X.map(x => { const s = x.s; return { attr: 'data-estrow="' + x.k + '" onclick="estPick(\'' + x.k + '\')" style="cursor:pointer"', cells: [esc(x.label), cnt(s.n), '<b>' + span(s.r, R) + '</b>', R(s.r10) + ' to ' + R(s.r90), mv ? span(s.end - cfg.start, () => m(s.end)) : 'no estimate', mv ? span(ret(s.end), P) : 'no estimate', '<span class="' + (s.up >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(s.up) + '</span>', '<span class="pl-neg">' + (s.dd ? '−' + s.dd.toFixed(2) + 'R' : '0R') + '</span>', x.last ? span(x.last.R.e, R) : 'too short'] }; }), { id: 'sigEstTable', cls: 'pl-stack t1 vt vt-es' }),
           how: 'Tap a row to open it. Total R is the middle of ' + runs + ' runs, and 8 in 10 runs land between the two figures beside it. Last, real is what the last days of the history really did. ' + E.how.replace(/^t/, 'T'), more: money };
       };
@@ -19210,7 +19213,7 @@
     // Search options in one line, for the folded panel's title once there is a result.
     function bsOptLine() {
       const o = bsOpt(), dims = bsDimsFor(sigKind()), n = dims.filter(d => o.off.indexOf(d.id) === -1).length, kept = dims.filter(d => o.off.indexOf(d.id) !== -1).map(d => d.label);
-      if (o.cmp) return 'Compare my picks · ' + Object.keys(o.pick).length + ' setting(s) ticked · ' + bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '');
+      if (o.cmp) return 'Compare my picks · ' + Object.keys(o.pick).length + ' setting' + (Object.keys(o.pick).length === 1 ? '' : 's') + ' ticked · ' + bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '');
       // v.337: the stays list is in the panel and the answer, so the title stays one short line.
       return bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + (o.rob ? ' · robust' : '') + (o.wf ? ' · walk-forward' : '') + ' · ' + n + ' of ' + dims.length + ' may change' + (kept.length ? '' : ' · nothing stays');
     }
@@ -28027,7 +28030,7 @@
           const bsr = BS && BS.res && BS.res.combo ? BS.res.combo : null, better = bsr && bsr.diff && bsr.diff.length;
           const best = bsr ? vwFacts([cxF('Last search', better ? 'Better mix found' : 'Yours are the best found', '', better ? 'pos' : ''), cxF('Average', rfmt(bsr.st && bsr.st.avg), 'a trade', bsr.st ? cxTone(bsr.st.avg) : ''), bsr.te && bsr.te.n ? cxF('Fair test', rfmt(bsr.te.avg), 'a trade, on trades it had not seen', cxTone(bsr.te.avg)) : null, cxF(better ? 'What it changes' : 'Your settings', ...(d => [d.length ? d[0].label + ' ' + d[0].text : 'Same as yours', d.slice(1, 4).map(x => x.label + ' ' + x.text).join(' · ')])((better ? bsr.diff : bsr.lines || [])))].filter(Boolean))
             : vwFacts([cxF('Last search', 'Not searched yet', 'open it to find the settings that did best on these alerts')]);
-          return { q: 'What can you expect next?', a: s ? ['Next month most likely ' + (s.r < 0 ? 'loses ' : 'makes '), s.r < 0 ? cxAbs(s.r) : cxR(s.r), ', and in 8 of 10 runs it ends between ' + cxR(s.r10) + ' and ' + cxR(s.r90) + '.'] : ['', 'Not enough days to estimate', ' the next month.'],
+          return { q: 'What can you expect next?', a: s && graded.length < LUCK_MIN ? ['', 'Too few trades to tell', ': ' + cxN(graded.length, 'trade') + ' in this view, an estimate needs ' + LUCK_MIN + ' or more.'] : s ? ['Next month most likely ' + (s.r < 0 ? 'loses ' : 'makes '), s.r < 0 ? cxAbs(s.r) : cxR(s.r), ', and in 8 of 10 runs it ends between ' + cxR(s.r10) + ' and ' + cxR(s.r90) + '.'] : ['', 'Not enough days to estimate', ' the next month.'],
             main: vwCards([['Demo account', plLink('demo', 'Open'), demo], ['Next month', plLink('est', 'Estimator'), est], ['Best settings', plLink('best', 'Open'), best]]), how: 'The Demo account runs these alerts with the money rules you set there. Next month is drawn from the past days here, so it only holds while the market behaves the same.' };
         },
         lat() {
@@ -28565,8 +28568,8 @@
         const COLS = [['key', dim.label], ['tot', 'Total', 'br'], ['alerts', 'Alerts'], ['n', 'Graded'], ['fill', 'Fill %'], ['win', 'Win %'], ['avg', 'Avg R'], ['pf', 'PF'], ['dd', 'Max DD'], ['best', 'Best'], ['worst', 'Worst']].concat(rows.some(r => r.taken) ? [['taken', 'Taken']] : []);
         const cell = { key: r => esc(nm(r)), tot: r => r.tot == null ? '—' : bkBar(r.tot, mn, mx), alerts: r => cxInt(r.alerts), n: r => cxInt(r.n), fill: r => r.fill == null ? '—' : pct(r.fill), win: r => r.n ? pct(r.win) : '—', avg: r => plRv(r.avg), pf: r => r.n ? pfFmt(r.pf) : '—', dd: r => r.dd == null ? '—' : '−' + r.dd.toFixed(2), best: r => plRv(r.best), worst: r => plRv(r.worst), taken: r => r.taken || '—' };
         const cls = c => c[2] || (c[0] === 'key' ? 'nm' : 'num');
-        return { q: 'Where does it win and lose?', a: !hi ? ['', 'Nothing to compare', '.'] : S.length === 1 ? ['By ' + dim.label.toLowerCase() + ' there is ', 'only ' + nm(hi), ': ' + bkR(hi.tot) + ' from ' + cxN(hi.n, 'trade') + '.']
-            : ['By ' + dim.label.toLowerCase() + ', ', nm(hi) + (hi.tot > 0 ? ' made the most (' : ' lost the least (') + bkR(hi.tot) + ')', ', ' + nm(lo) + (lo.tot < 0 ? ' lost the most (' : ' made the least (') + bkR(lo.tot) + ').'],
+        return { q: 'Where does it win and lose?', a: !hi ? ['', 'Nothing to compare', '.'] : S.length === 1 ? ['By ' + vwLow(dim.label) + ' there is ', 'only ' + nm(hi), ': ' + bkR(hi.tot) + ' from ' + cxN(hi.n, 'trade') + '.']
+            : ['By ' + vwLow(dim.label) + ', ', nm(hi) + (hi.tot > 0 ? ' made the most (' : ' lost the least (') + bkR(hi.tot) + ')', ', ' + nm(lo) + (lo.tot < 0 ? ' lost the most (' : ' made the least (') + bkR(lo.tot) + ').'],
           ctl: '<div class="pl-seg sm">' + D.map(d => plChip(d.k === dim.k, esc(d.label), "setSigBtDim('" + d.k + "')", 'data-bt="' + d.k + '"')).join('') + '</div>',
           main: '<div class="pl-box" data-nofold><table class="pl-t bk-t vt vt-b" id="plBdT"><thead><tr>' + COLS.map(c => '<th class="' + cls(c) + ' go" onclick="setSigBtSort(\'' + c[0] + '\')" title="Sort">' + esc(c[1]) + (so && so.k === c[0] ? (so.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>'
             + shown.map(r => '<tr>' + COLS.map(c => '<td class="' + cls(c) + '"' + (cls(c) === 'num' ? ' data-a="' + bkWord(c[1]) + '"' : '') + '>' + cell[c[0]](r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
@@ -28942,8 +28945,8 @@
       const T = [['top', 'Top coins', C.groups], ['mk', 'Markets and brokers', C.markets], ['each', 'Each coin', C.each]].filter(t => t[2].length), v = T.find(t => t[0] === state.ui.plTc) || T[0], R = v[2];
       const tot = R.map(g => g.st.n ? g.st.tot : 0), lo = Math.min(0, ...tot), hi = Math.max(0, ...tot), rng = st => { const m = sigMeanRange(st); return m ? plMinus(rngTxt(m)) : '—'; };
       // Top coins only: what all the other coins averaged, and how sure the gap between the two is.
-      const ag = v[0] === 'top' && C.vs.some(x => !x.mk), gapOf = g => { const x = C.vs.find(x => !x.mk && x.a === g.label); return !x ? ['', ''] : !x.g ? ['—', 'too few'] : [plRv(x.g.b.avg), '<span title="' + x.g.a.n + ' and ' + x.g.b.n + ' trades">' + plRv(x.g.gap) + ' <small>' + sigGapWord(x.g).w.replace(/^likely real.*/, 'likely real').replace(/^maybe.*/, 'maybe').replace(/^too few.*/, 'too few') + '</small></span>']; };
-      const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['Avg R', 'num']].concat(ag ? [['The rest', 'num', 'Average R of all the other coins'], ['Gap', 'num gp', 'This group against the rest, and whether that gap is likely real']] : [], [['Holds up?', 'bk-h']]);
+      const ag = v[0] === 'top' && C.vs.some(x => !x.mk), gapOf = g => { const x = C.vs.find(x => !x.mk && x.a === g.label); return !x ? ['', ''] : !x.g ? ['—', 'too few'] : [plRv(x.g.b.avg) + ' <small>' + cxN(x.g.b.n, 'trade') + '</small>', '<span title="' + x.g.a.n + ' and ' + x.g.b.n + ' trades">' + plRv(x.g.gap) + ' <small>' + sigGapWord(x.g).w.replace(/^likely real.*/, 'likely real').replace(/^maybe.*/, 'maybe').replace(/^too few.*/, 'too few') + '</small></span>']; };
+      const COLS = [['Coins', 'nm'], ['Total R', 'br'], ['Alerts', 'num'], ['Graded', 'num'], ['Win %', 'num'], ['PF', 'num'], ['Max DD', 'num'], ['Loss run', 'num', 'Most losses in a row'], ['95% range', 'num rg', 'Where the true average most likely sits'], ['Avg R', 'num']].concat(ag ? [['The rest', 'num rs', 'Average R of all the other coins, and how many trades that is'], ['Gap', 'num gp', 'This group against the rest, and whether that gap is likely real']] : [], [['Holds up?', 'bk-h']]);
       const row = g => { const st = g.st, n = st.n; return '<tr' + (g.on ? ' class="on"' : '') + (g.sub ? ' onclick="this.classList.toggle(\'open\')"' : '') + '><td class="nm"><span class="bk-n">' + esc(g.label) + (g.on ? bkTag('in use') : '') + (g.sub ? '<small title="' + esc(g.sub) + '">' + esc(g.sub) + '</small>' : '') + '</span></td>'
         + [n ? bkBar(st.tot, lo, hi) : '—', cxInt(g.alerts), cxInt(n), n ? pct(st.win) : '—', n ? pfFmt(st.pf) : '—', n ? '−' + st.maxDD.toFixed(2) : '—', n ? st.maxLs : '—', rng(st), n ? plRv(st.avg) : '—'].concat(ag ? gapOf(g) : []).map((c, i) => '<td class="' + COLS[i + 1][1] + '"' + (i ? ' data-a="' + bkWord(COLS[i + 1][0]) + '"' : '') + '>' + c + '</td>').join('')
         + '<td class="bk-h" data-h="' + g.lk.k + '" title="' + esc(g.lk.why + '. ' + g.lk.part) + '">' + BK_HOLD[g.lk.k] + '</td></tr>'; };
@@ -29175,7 +29178,7 @@
         now() {
           const on = botOnline(), k = l && l.kill, used = k && k.limit > 0 ? Math.max(0, Math.min(100, k.down / k.limit * 100)) : 0, today = todayDay(), tdN = ords.filter(x => x.fill && tradeDay(iso(new Date(x.fill * 1000)), hhmm(new Date(x.fill * 1000).getHours() * 60 + new Date(x.fill * 1000).getMinutes())) === today).length, got = l && l.realized != null;
           const kill = k ? '<div class="vw-card" id="botDeskKill"><div class="vw-ch"><h4>Kill switch</h4><span class="pl-mut">' + (k.tripped ? '<b class="pl-neg">Tripped: no new trades</b>' : 'stops new trades ' + botMoney(k.limit, 2) + ' under the best point') + '</span></div><div class="pl-box bot-kill"><div class="pro-meter"><i style="width:' + used.toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>' + botMoney(0, 2) + '</span><span>now ' + botMoney(k.down, 2) + ' down (' + Math.round(used) + '% used)</span><span>' + botMoney(k.limit, 2) + '</span></div></div></div>' : '';
-          return { q: 'How is the live bot doing?', act: '<span>CoinDCX, real orders</span>' + set, a: ['', on.label, '. ' + (openN ? cxN(openN, 'open trade') : 'No open trade') + (pendN ? ' and ' + cxN(pendN, 'order') + ' waiting' : '') + '.' + (got ? ' Booked so far: ' + g2(l.realized) + ' on ' + cxN(shut.length, 'closed trade') + '.' : '')],
+          return { q: 'How is the live bot doing?', act: '<span>CoinDCX, real orders</span>' + set, a: ['', on.label, (/[….]$/.test(on.label) ? ' ' : '. ') + (openN ? cxN(openN, 'open trade') : 'No open trade') + (pendN ? ' and ' + cxN(pendN, 'order') + ' waiting' : '') + '.' + (got ? ' Booked so far: ' + g2(l.realized) + ' on ' + cxN(shut.length, 'closed trade') + '.' : '')],
             cls: 'cx-sm', main: l ? '<div class="vw-st">' + kill + plBotOpen(botOpenNow() || BOT_NONE) + '</div>' : noFile,
             facts: [{ ...cxF('Status', on.label, on.why, on.tone === 'on' ? 'pos' : on.tone === 'off' ? 'neg' : '', 'botDeskStatus') }, cxF('Booked', got ? g2(l.realized) : 'not known yet', cxN(shut.length, 'closed trade') + ', ' + R(rSum), got ? T(l.realized) : '', 'botNow_got'), cxF('Win rate', shut.length ? pct(won / shut.length * 100) : 'none closed', won + 'W / ' + (shut.length - won) + 'L', '', 'botNow_win'),
               cxF('Today', cxN(tdN, 'fill'), 'trading day from ' + plDayEnd(), '', 'botNow_today'), cxF('Risk a trade', Number(lc.risk) > 0 ? botMoney(Number(lc.risk), 2) : 'not set', lc.maxLev ? 'leverage cap ' + lc.maxLev + 'x' : '', '', 'botNow_risk')] };
