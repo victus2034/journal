@@ -9822,6 +9822,47 @@ async function autoTradeRun() {
       return out;
     });
     check(v282.ov && v282.ovNone && v282.same && v282.sync && v282.stale && v282.fresh && v282.noReport && v282.clean, 'v.282 overlap / sync: ' + JSON.stringify(v282));
+    // v.376: EMA, BTC volatility, ADX and Assets go to the live bot (lakky, 2026-12-23: "fix this", Trendline slot 1 read
+    // Backtest only). SLOT1 is that slot; BOT1 is what coindcx_live.custom_spec reads (tests/test_live_daily_filters.py there).
+    const v376 = await page.evaluate(async () => {
+      const out = {}, keep = { live: state.ui.botLive, saved: state.ui.botSaved, draft: state.ui.botDraft, loaded: signalsLoaded };
+      const SLOT1 = { sigTgt: '2R', sigSl: { mode: 'near', gap: 1, pct: 1 }, sigEarly: 0, sigStop: { mode: 'be', beAt: 1.25, shAt: 1.25, shTo: 0.25 }, sigPart: { q: 0, at: 2 }, sigTrail: { on: true, step: 0.25, gap: 0 }, sigHold: 'tp',
+        sigChan: 'CRYPTO 1D', sigMarket: 'crypto', sigAsset: 'crypto', sigCoins: '', sigCoinPicks: ['BTC', 'ETH', 'SOL'], sigTlType: '', mktFilter: 'wtr', mvFilter: 'with,flat', mktTf: '4h', sigCap: 7, sigCapWin: '4h', sigOne: true,
+        sigDow: '', sigGrade: 'A,B', sigNews: 'keep', sigEma: 'ext|coin|50|20', sigVol: '1.2', sigAdx: 'gt|40' };
+      const BOT1 = { id: 'cslot01', name: 'Trendline slot 1', kind: 'trendline', tf: '1d', levels: [], tl: [], coins: [], asset: 'crypto', btc: ['wtr'], btcTf: '4h', mv: ['with', 'flat'], grade: ['A', 'B'], dow: [], ema: 'ext|coin|50|20', vol: 1.2, adx: 'gt|40',
+        cap: 7, capWin: '4h', sl: 'near', slGap: 1, slPct: 0, early: 0, target: 2, step: 0.25, gap: 0, shAt: 1.25, shTo: 0, hold: 0, risk: 0 };
+      const of = (cfg, kind) => botSpecOf(kind || 'trendline', cfg, 'cslot01', 'Trendline slot 1'), one = of(SLOT1), sorted = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, o[k]]));
+      out.spec = sorted(one.bot) === sorted(BOT1) && !one.why.length;
+      out.is = one;
+      out.off = (b => b.ema === '' && b.vol === 0 && b.adx === '' && b.asset === '')(of({ sigTgt: '2R' }, 'fib').bot);
+      out.assets = ['xstock', 'commodity'].every(k => { const s = of({ sigTgt: '2R', sigAsset: k }); return !s.bot && /^Assets /.test(s.why[0]); });
+      // Coins Top 10 counts the alerts: none loaded = no list, which the bot would read as every coin
+      const sigs = state.signals; state.signals = [];
+      const top = of({ sigTgt: '2R', sigCoins: 'top10' }); state.signals = sigs;
+      out.top = !top.bot && /not loaded/.test(top.why[0]) && of({ sigTgt: '2R', sigCoins: 'top10' }).bot.coins.length > 0;
+      // the strategy saved as backtest only gets its live version in the draft, once the alerts are in; Save says so
+      const at = new Date(Date.now() - 3600e3).toISOString(), old = { id: 'cslot01', name: 'Trendline slot 1', kind: 'trendline', slot: 1, at: new Date().toISOString(), cfg: SLOT1, bot: null, why: ['the EMA filter is backtest only'] };
+      delete state.ui.botDraft; state.ui.botSaved = { read: Date.now(), at, settings: { custom: [old] } }; botSetMemo = null;
+      signalsLoaded = false; botCustomRefresh(); out.waits = !botDraftOn();
+      signalsLoaded = true; botCustomRefresh();
+      const mine = botStratList()[0];
+      out.refresh = botDraftOn() && sorted(mine.bot) === sorted(BOT1) && !mine.why.length;
+      out.says = botChanges(botWanted(false).cfg, botWanted(true).cfg).join() === 'Added strategies: Trendline slot 1 (backtest only) → Trendline slot 1 (live)';
+      renderSignalsTable();
+      out.card = ((document.querySelector('#botSetups [data-botlive="cslot01"]') || {}).textContent || '') === 'Live bot trades it once saved in Settings → Auto trade';
+      // saved, and the bot has taken it: nothing to say. A bot that does not know the three filters is named.
+      delete state.ui.botDraft; botSetMemo = null;
+      state.ui.botSaved = { read: Date.now(), at, settings: { custom: [Object.assign({}, old, { bot: one.bot, why: [] })] } };
+      const report = custom => { state.ui.botLive = cleanBotLive(Object.assign(botLiveOf({ config: { custom }, settings: { at, used: ['custom'], bad: [], own: {} } }), {})); return botSyncIssues(); };
+      out.same = report([one.bot]).length === 0;
+      const aged = Object.assign({}, one.bot); ['ema', 'vol', 'adx', 'asset'].forEach(k => delete aged[k]);
+      out.aged = report([aged]).join() === 'Trendline slot 1: the bot runs it with a different Assets, EMA, BTC volatility, ADX (an older bot that does not know it)';
+      out.agedIs = botSyncIssues();
+      state.ui.botLive = keep.live; state.ui.botSaved = keep.saved; if (keep.draft) state.ui.botDraft = keep.draft; else delete state.ui.botDraft;
+      signalsLoaded = keep.loaded; botSetMemo = null; save(); renderSignalsTable();
+      return out;
+    });
+    check(['spec', 'off', 'assets', 'top', 'waits', 'refresh', 'says', 'card', 'same', 'aged'].every(k => v376[k] === true), 'v.376 EMA / volatility / ADX to the bot: ' + JSON.stringify(v376));
     const vs = await page.evaluate(async () => {
       setSigKind('auto');
       const { S, c } = botSetups(), o = botOpt();
@@ -9898,7 +9939,11 @@ async function autoTradeRun() {
     const skCat = await page.evaluate(() => [
       ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
       ['this coin already has a bot trade', 'coin'], ['max 2 trades a day', 'caps'], ['BTC not flat (BTC moved 2.1% today)', 'btc'],
-      ['min order 5 USDT', 'size'], ['price already past the entry', 'stop'], ['not taken (TL slot 1: grade B)', 'other']
+      ['min order 5 USDT', 'size'], ['price already past the entry', 'stop'], ['not taken (TL slot 1: grade B)', 'other'],
+      ['not taken (TL slot 1: LINK is 24.3% above its EMA50, limit 20%; own setups: TL with BTC trend is off)', 'ind'],
+      ['not taken (TL slot 1: LINK EMA9 is under EMA21, a buy needs it over)', 'ind'], ['not taken (TL slot 1: BTC EMAs are choppy)', 'ind'],
+      ['not taken (TL slot 1: BTC swings 1.34x its usual day, limit 1.2x)', 'ind'], ['not taken (TL slot 1: LINK ADX 44.1 is over 40)', 'ind'],
+      ['not taken (TL slot 1: BTC 4h sideways, it needs bearish (with trend for a sell))', 'btc']
     ].filter(([w, k]) => botSkipCat({ why: w, status: 'skipped' }) !== k).map(x => x[0]).concat(botSkipCat({ why: 'BTC', status: 'error' }) === 'error' ? [] : ['error first']));
     check(!skCat.length, 'skip reasons in groups: ' + JSON.stringify(skCat));
     // A slot synced from another device with values of the wrong shape: picking it must not break the tab, and a
@@ -11076,7 +11121,7 @@ async function weekdayRun() {
       return bad;
     });
     check(!bw.length, 'big wins: ' + bw.join(' | '));
-    // EMA row (v.326): With / Against / Not stretched on the coin's or BTC's daily EMA, backtest only.
+    // EMA row (v.326): With / Against / Not stretched on the coin's or BTC's daily EMA. Live in an added slot since v.376.
     const em = await page.evaluate(async () => {
       const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigCap: 0, sigOne: false });
@@ -11162,7 +11207,7 @@ async function weekdayRun() {
       eq(slotSnap('trendline').sigEma, 'ext|coin|50|20', 'saved slot keeps it');
       eq(slotFull('trendline', {}).sigEma, '', 'an older slot means it off');
       const spec = botSpecOf('trendline', { sigTgt: '2R', sigEma: 'ext|coin|50|20' }, 'cema', 'TL slot');
-      if (spec.bot || !spec.why.some(x => /EMA filter/.test(x))) bad.push('bot spec: ' + JSON.stringify(spec.why));
+      if (!spec.bot || spec.bot.ema !== 'ext|coin|50|20' || spec.why.length) bad.push('bot spec: ' + JSON.stringify(spec));
       if (!document.querySelector('#view-signals .sig-row[data-k="ema"]').classList.contains('chg')) bad.push('row dot');
       if (!/not over 20% past coin EMA50/.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary: ' + document.getElementById('sigWhichSum').innerText);
       document.querySelector('#sigEmaBar button[data-ema="n100"]').click(); eq(state.ui.sigEma, 'ext|coin|100|20', 'tap 100');
@@ -11173,7 +11218,7 @@ async function weekdayRun() {
       return bad;
     });
     check(!em.length, 'EMA filter: ' + em.join(' | '));
-    // BTC volatility and ADX rows (v.327): skip-only filters on the same daily candles, backtest only.
+    // BTC volatility and ADX rows (v.327): skip-only filters on the same daily candles. Live in an added slot since v.376.
     const va = await page.evaluate(async () => {
       const bad = [], eq = (a, b, m) => { if (a !== b) bad.push(m + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b)); };
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigCap: 0, sigOne: false });
@@ -11223,7 +11268,7 @@ async function weekdayRun() {
       eq(slotSnap('trendline').sigVol, '1.2', 'saved slot keeps volatility'); eq(slotSnap('trendline').sigAdx, 'gt|30', 'saved slot keeps ADX');
       eq(slotFull('trendline', {}).sigVol, '', 'an older slot means volatility off'); eq(slotFull('trendline', {}).sigAdx, '', 'an older slot means ADX off');
       const spec = botSpecOf('trendline', { sigTgt: '2R', sigVol: '1.2', sigAdx: 'gt|30' }, 'cvol', 'TL slot');
-      if (spec.bot || !spec.why.some(x => /volatility filter/.test(x)) || !spec.why.some(x => /ADX filter/.test(x))) bad.push('bot spec: ' + JSON.stringify(spec.why));
+      if (!spec.bot || spec.bot.vol !== 1.2 || spec.bot.adx !== 'gt|30' || spec.why.length) bad.push('bot spec: ' + JSON.stringify(spec));
       ['vol', 'adx'].forEach(k => { if (!document.querySelector('#view-signals .sig-row[data-k="' + k + '"]').classList.contains('chg')) bad.push('row dot ' + k); });
       const sum = document.getElementById('sigWhichSum').innerText;
       if (!/over 1\.2x usual/.test(sum) || !/ADX over 30/.test(sum)) bad.push('summary: ' + sum);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.375">
+  <meta name="app-version" content="2026-12-23.376">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -13758,8 +13758,9 @@
       mk('Sat – Sun', 'we', cur === 'sat,sun', () => setSigDow('sat,sun', 1));
     }
     // EMA filter (lakky, 2026-12-16: "i want ema feature where i have option to on it and also with on what 50 or
-    // something else ... i want it for long term test"). Backtest only: no bot or auto-trade setup reads it (botSpecOf
-    // says so). An EMA is the average close of the last N days with newer days counting more; price above it = uptrend.
+    // something else ... i want it for long term test"). The row changes this page only; a slot added on Auto trade takes it
+    // to the live bot (botSpecOf, v.376). An EMA is the average close of the last N days with newer days counting more;
+    // price above it = uptrend.
     // Read on daily candles (CoinDCX when the sync repo has the coin, else Delta, as every walk), and only the last
     // daily candle closed by the alert, so nothing after the alert is seen. Stored as one string "rule|src|n|pct":
     //   with    = longs only above the EMA, shorts only below it (trade with the trend)
@@ -13955,7 +13956,7 @@
       if (!bar) return;
       const o = sigEmaOpt();
       bar.className = 'flex flex-col gap-1';
-      bar.title = "EMA = the average closing price of the last N days, with newer days counting more. Price above it means an uptrend, below it a downtrend. Uses the coin's (or BTC's) last daily candle closed before the alert. Backtest only: it never changes the bot.";
+      bar.title = "EMA = the average closing price of the last N days, with newer days counting more. Price above it means an uptrend, below it a downtrend. Uses the coin's (or BTC's) last daily candle closed before the alert. Changes this page only; a slot added on Auto trade takes it to the live bot.";
       bar.innerHTML = '';
       const group = () => { const g = document.createElement('div'); g.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono'; return g; };
       const line = () => { const l = document.createElement('div'); l.className = 'flex flex-wrap items-center gap-1.5'; bar.appendChild(l); return l; };
@@ -14008,7 +14009,7 @@
       if (cnt && cnt.wait) bits.push('loading daily candles (' + cnt.wait + ' to go)');
       if (cnt && cnt.none) bits.push(cnt.none + ' with no EMA yet (' + (o.rule === 'ext' || o.rule === 'nochop' ? 'kept' : 'left out') + ')');
       if (sigEmaErr && !(cnt && cnt.wait)) bits.push(sigEmaErr);
-      note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Backtest only, the bot never reads it.';
+      note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Changes this page only; a slot added on Auto trade takes it to the live bot.';
       bar.appendChild(note);
     }
     function sigEmaCounts(pairs, o) {
@@ -14017,7 +14018,7 @@
       return c;
     }
     // BTC volatility and ADX (v.327, lakky, 2026-12-16: "Add both", after the indicator research in
-    // research-indicators/RESULTS.md). Backtest only, like EMA: no bot or auto-trade setup reads them (botSpecOf says so).
+    // research-indicators/RESULTS.md). Like EMA: this page only, and live in a slot added on Auto trade (botSpecOf, v.376).
     // Both read the daily candles the EMA row loads, and only the last daily candle closed by the alert.
     //   sigVol "1.2" = skip every trade while BTC's daily swing (ATR14 as % of price) is over 1.2x its own average of
     //     the last 100 days. Research, Trendline slot 2 2023-26: +183R max drawdown 19R vs +162R / 26R (bot pricing),
@@ -14123,7 +14124,7 @@
       if (cnt && cnt.wait) bits.push('loading daily candles (' + cnt.wait + ' to go)');
       if (cnt && cnt.none) bits.push(cnt.none + ' with no value yet (kept)');
       if (sigEmaErr && !(cnt && cnt.wait)) bits.push(sigEmaErr);
-      note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Backtest only, the bot never reads it.';
+      note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Changes this page only; a slot added on Auto trade takes it to the live bot.';
       bar.appendChild(note);
     }
     function sigIndBtn(g, attr, label, data, act, js, tip) {
@@ -14178,7 +14179,7 @@
       const bar = document.getElementById('sigIndBar');
       if (!bar) return;
       bar.className = 'flex flex-wrap items-center gap-2 text-[11px] font-mono';
-      bar.title = "EMA, BTC volatility and ADX read each coin's (or BTC's) daily candles. Off turns all three off and keeps their picks for On. Backtest only: the bot never reads them.";
+      bar.title = "EMA, BTC volatility and ADX read each coin's (or BTC's) daily candles. Off turns all three off and keeps their picks for On. They change this page only; a slot added on Auto trade takes them to the live bot.";
       bar.innerHTML = '';
       if (!btcHere) return;
       const on = sigIndShown(), g = sigIndGroup();
@@ -14196,7 +14197,7 @@
       if (!bar) return;
       const x = sigVolParse(state.ui.sigVol);
       bar.className = 'flex flex-col gap-1';
-      bar.title = "BTC volatility = how big BTC's daily swings are (ATR14, as % of price) next to its own average of the last 100 days. Over 1.2x means BTC is swinging 20% more than usual. Uses BTC's last daily candle closed before the alert. Backtest only: it never changes the bot.";
+      bar.title = "BTC volatility = how big BTC's daily swings are (ATR14, as % of price) next to its own average of the last 100 days. Over 1.2x means BTC is swinging 20% more than usual. Uses BTC's last daily candle closed before the alert. Changes this page only; a slot added on Auto trade takes it to the live bot.";
       bar.innerHTML = '';
       const g = sigIndGroup(), g2 = sigIndGroup();
       sigIndBtn(g, 'vol', 'Off', 'off', !x, () => setSigVol(0));
@@ -14216,7 +14217,7 @@
       if (!bar) return;
       const o = sigAdxParse(state.ui.sigAdx);
       bar.className = 'flex flex-col gap-1';
-      bar.title = "ADX = how strong the coin's trend is, up or down, from 0 to 100 (14 days). Under 20 is no real trend, over 30 a strong one. Uses the coin's last daily candle closed before the alert. Backtest only: it never changes the bot.";
+      bar.title = "ADX = how strong the coin's trend is, up or down, from 0 to 100 (14 days). Under 20 is no real trend, over 30 a strong one. Uses the coin's last daily candle closed before the alert. Changes this page only; a slot added on Auto trade takes it to the live bot.";
       bar.innerHTML = '';
       const line = () => { const l = document.createElement('div'); l.className = 'flex flex-wrap items-center gap-1.5'; bar.appendChild(l); return l; };
       const g1 = sigIndGroup();
@@ -21648,7 +21649,7 @@
     // The live bot's version of a slot (coindcx_live.custom_spec reads the same shape). Every setting the bot cannot
     // do goes in why, and then there is no bot version at all: a strategy trades as backtested, or not.
     function botSpecOf(kind, cfg, id, name) {
-      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], btc: [], mv: [], grade: [], dow: [], cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
+      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], asset: "", btc: [], mv: [], grade: [], dow: [], ema: "", vol: 0, adx: "", cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
       if (cfg.sigChan && cfg.sigChan !== "CRYPTO 1D") why.push("the bot trades 1D crypto alerts only (" + chanLabel(cfg.sigChan) + " picked): played on 1D");
       if (kind === "fib") {
         if (cfg.sigLvl) why.push("the Level row (every alert re-scored at one level) is a what-if the bot cannot place");
@@ -21659,7 +21660,13 @@
       if (cm && cm.k === "picks") b.coins = (cfg.sigCoinPicks || SIG_COIN_PICKS).slice();
       else if (cm && cm.n) { const counts = {}; (state.signals || []).forEach(g => { const co = coinOf(g); if (co) counts[co] = (counts[co] || 0) + 1; }); b.coins = sigTopCoins(cm.n, counts, cm.vol ? "vol" : cfg.sigCoinRank || "cap"); }
       else if (cm && cm.k === "delta") why.push("Coins Delta: the bot trades on CoinDCX only");
+      if (cm && cm.n && !b.coins.length) why.push("Coins " + cm.label + ": your alerts are not loaded yet, so its coins are not known");  // no list = every coin
       if (b.coins.length > 200) b.coins = b.coins.slice(0, 200);
+      // Assets: Crypto leaves gold and silver out, on the bot as here. It trades no xStocks, and a Commodity slot has no
+      // alert here to test (an added strategy plays crypto coins only).
+      const asset = assetOf(cfg.sigAsset);
+      if (asset.k === "crypto") b.asset = "crypto";
+      else if (asset.k) why.push("Assets " + asset.label + " has no live version: an added strategy trades crypto coins");
       b.btc = String(cfg.mktFilter || "").split(",").filter(x => ["bull", "bear", "side", "wtr", "atr"].indexOf(x) !== -1);
       // BTC move and Max trades go to the bot too (lakky, 2026-12-11: "its comes under startegy"); One trade per coin
       // is the bot's own rule for every trade.
@@ -21687,14 +21694,14 @@
       if (tr.on) { b.step = +tr.step; b.gap = +tr.gap; }
       if (cfg.sigPart && cfg.sigPart.q > 0) why.push("partial exits have no live version");
       if (cfg.sigHold && cfg.sigHold !== "tp") { const d = parseInt(cfg.sigHold, 10); if (/^\d+d$/.test(cfg.sigHold) && d > 0 && d <= 60) b.hold = d; else why.push("Hold " + cfg.sigHold + " has no live version"); }
-      // EMA (v.326), BTC volatility and ADX (v.327): backtest filters only (lakky, 2026-12-16: "i want it for long term
-      // test"); the bot cannot read them.
-      if (sigEmaParse(cfg.sigEma)) why.push("the EMA filter (" + sigEmaLabel(cfg.sigEma) + ") is backtest only, the bot has no live version");
-      if (sigVolParse(cfg.sigVol)) why.push("the BTC volatility filter (" + sigVolLabel(cfg.sigVol) + ") is backtest only, the bot has no live version");
+      // EMA, BTC volatility and ADX go to the bot too (v.376; lakky, 2026-12-23: "fix this", slot 1 read Backtest only):
+      // daily_filters.py plays sigEmaPass, sigVolPass and sigAdxPass. Change both together.
+      b.ema = (sigEmaParse(cfg.sigEma) || {}).k || "";
+      b.vol = sigVolParse(cfg.sigVol);
+      b.adx = (sigAdxParse(cfg.sigAdx) || {}).k || "";
       // News trades Only (trades near a release, nothing else): the bot has no such rule. Off / In are fine: the bot's
       // own news window is Settings → Auto trade "No new trade near news", for every strategy (16 Dec audit).
       if (sigNewsParse(cfg.sigNews).mode === "only") why.push("News trades Only (" + sigNewsLabel(cfg.sigNews) + ") has no live version: the bot's news rule only skips trades");
-      if (sigAdxParse(cfg.sigAdx)) why.push("the ADX filter (" + sigAdxLabel(cfg.sigAdx) + ") is backtest only, the bot has no live version");
       if (b.target && b.shAt > 0 && !(b.shTo < b.shAt && b.shAt < b.target)) why.push("SL shift to +" + b.shTo + "R at +" + b.shAt + "R does not fit a " + b.target + "R target");
       // the channel note is only a note: the backtest plays 1D too
       const hard = why.filter(w => !/played on 1D$/.test(w));
@@ -21712,8 +21719,10 @@
       return "";
     }
     // A strategy added while a setting had no live version (bot null) gets one once the bot can do it (v.279: BTC move,
-    // Max trades): the update goes in the draft, like an add, and Save sends it.
+    // Max trades; v.376: EMA, BTC volatility, ADX): the update goes in the draft, like an add, and Save sends it. Not
+    // before the saved alerts are in: Coins Top 10 / 20 / 30 / 50 pick from them.
     function botCustomRefresh() {
+      if (!signalsLoaded) return;
       const list = botStratList();
       let changed = false;
       const next = list.map(x => {
@@ -23310,7 +23319,7 @@
       return JSON.stringify(a) === JSON.stringify(b);
     }
     function botSpecNames() {
-      return { levels: "fib levels", tl: "Type", coins: "Coins", btc: "BTC day", mv: "BTC move", grade: "Grade", dow: "Weekday", btcTf: "BTC trend", sl: "SL", slGap: "SL gap",
+      return { levels: "fib levels", tl: "Type", coins: "Coins", asset: "Assets", btc: "BTC day", mv: "BTC move", grade: "Grade", dow: "Weekday", ema: "EMA", vol: "BTC volatility", adx: "ADX", btcTf: "BTC trend", sl: "SL", slGap: "SL gap",
       slPct: "SL %", early: "Early entry", target: "Exit at", step: "Trail step", gap: "Trail gap", shAt: "SL shift at", shTo: "SL shift to", hold: "Hold", risk: "Risk", cap: "Max trades", capWin: "Max trades window" };
     }
     // Where your saved Auto trade settings and what the bot runs with differ: ["why", ...]. Nothing when the bot has sent
@@ -26368,7 +26377,7 @@
       return changed;
     }
     // Why it was skipped, as a group: [key, label]. The bot's own words stay on each row.
-    const BOT_SKIP_CATS = [["btc", "BTC filter"], ["news", "News window"], ["slots", "Full slots"], ["coin", "Coin busy"], ["caps", "Trade caps"],
+    const BOT_SKIP_CATS = [["btc", "BTC filter"], ["ind", "EMA / volatility / ADX"], ["news", "News window"], ["slots", "Full slots"], ["coin", "Coin busy"], ["caps", "Trade caps"],
       ["kill", "Kill switch"], ["size", "Order size"], ["stop", "Stop"], ["error", "Order failed"], ["other", "Setup off / other"]];
     function botSkipCat(x) {
       const w = String(x.why || "");
@@ -26378,6 +26387,7 @@
       if (/trades already active/.test(w)) return "slots";
       if (/already has a bot trade/.test(w)) return "coin";
       if (/already today|in the last .* already|max \d+ trades a/.test(w)) return "caps";
+      if (/\bEMAs?\b|\bEMA\d|\bADX\b|x its usual day|daily candles not in/.test(w)) return "ind";   // daily_filters.py's words
       if (/BTC/.test(w)) return "btc";
       if (/min order|risks .* plan|margin|insufficient/i.test(w)) return "size";
       if (/past (the )?entry|past the stop|SL past/i.test(w)) return "stop";
@@ -26822,7 +26832,7 @@
       if (v === true) return "on"; if (v === false) return "off";
       if (k === "killFrom") return v ? new Date(v * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : "the start";
       if (BOT_CHOICES[k]) { const c = BOT_CHOICES[k].find(x => x[0] === v); return c ? c[1] : String(v); }
-      if (k === "custom") return Array.isArray(v) && v.length ? v.map(x => x.name).join(" + ") : "none";
+      if (k === "custom") return Array.isArray(v) && v.length ? v.map(x => x.name + (x.bot ? " (live)" : " (backtest only)")).join(" + ") : "none";
       if (Array.isArray(v)) return v.join(" + ");
       if (BOT_MONEY_KEYS.indexOf(k) !== -1) return typeof v !== "number" ? String(v) : !v && k !== "risk" ? "the account's" : botMoney(v);
       if (v === 0 && BOT_ZERO_OFF.indexOf(k) !== -1) return "off";
@@ -28019,6 +28029,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.376', pr: 283, title: 'Trendline slot 1 can trade live', pts: ['EMA, BTC volatility and ADX work on the live bot now, by the same rules as here. A slot with one of them was Backtest only', 'It trades once you tap Save to bot in Settings → Auto trade; the question before a save says which strategies are live and which are backtest only', 'Assets on Crypto goes to the bot too: it then leaves gold and silver out, like the backtest'] },
       { v: '2026-12-23.375', pr: 282, title: 'Demo account: use Auto trade settings', pts: ['Signals → Demo account → Settings has a new switch, Use Auto trade settings. On, the account trades with the size and limits of Settings → Auto trade → Risk and limits: risk a trade, smallest order, max leverage, kill switch, news, the trade limits and one trade per coin. Off (the default), nothing changes', 'Each setting shows what it did: how many alerts it kept out and, under What changed it, the money each limit added or took. Every skipped alert says which limit', 'The alerts, filters and exits stay the ones picked in Signals. The Estimator\'s money follows the switch too, without the kill switch'] },
       { v: '2026-12-23.374', pr: 281, title: 'Auto trade settings: simpler Risk and limits', pts: ['Settings → Auto trade → Risk and limits is three boxes: Size of a trade, When it stops, How many trades. Each line says in plain words what it does at the value it has, with the amount in ₹ or $', 'New on the page: No new trade near news (the bot used it, but no line showed it) and Down now, how close the kill switch is. What Save sends to the bot is the same as before', 'The badge says No live strategy when the bot has nothing to trade (it said Trading). The page also says where these settings count: not in the Demo account, which has its own'] },
       { v: '2026-12-23.373', pr: 280, title: 'Best for bullish / bearish days, with a Losing phase on', pts: ['Fixed: the search for one kind of BTC day ran the Losing phase on that kind of day only, so it could wait for a win that never came and take almost no trades. Best for bearish days could then be worse than the best mix', 'Every mix now runs on every day, as on the tab, and only its trades on that kind of day are counted. So the best for a kind of day never ranks below the best mix there, and one setting for all days is compared fairly', 'The page says why a pick keeps BTC day on All days, or shows a lower Net R than the best mix. The whole search also takes about a fifth less time'] },
