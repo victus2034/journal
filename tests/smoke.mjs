@@ -10149,7 +10149,8 @@ async function lpExitRun() {
       const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
       out.tab = g.reduce((a, x) => a + x.o.r, 0); out.hand = hand; out.n = [g.length, n];
       if (!(document.getElementById('sigLpRule') || {}).innerText.includes('TP 1R')) out.bad.push('card rule: ' + (document.getElementById('sigLpRule') || {}).innerText);
-      if (!document.getElementById('sigLpCmp')) out.bad.push('card compares');
+      vwSet('lp', 'cmp'); const cmp = document.getElementById('sigLpCmp'), num = v => { const x = document.createElement('i'); x.innerHTML = plRv(v); return x.textContent; };
+      if (!cmp || cmp.querySelector('[data-siglprow="Total R"]').cells[2].textContent !== num(out.tab)) out.bad.push('With and without it: ' + (cmp ? cmp.querySelector('[data-siglprow="Total R"]').textContent + ', the tab ' + num(out.tab) : 'no table'));
       // Best settings: same numbers fast and exact, with and without the phase's exits
       const c = bsSnap(), cx = bsCtx(c);
       const opts = bsOptions(BS_DIMS.find(d => d.id === 'lp'), c, cx);
@@ -10218,7 +10219,8 @@ async function lpExitRun() {
       const syms = [...new Set((sigView.preLp || sigView.pairs).map(pr => sigEmaSym(pr.signal, 'coin')).filter(Boolean).concat([MKT_SYMBOL]))];
       const t0 = Date.UTC(2023, 0, 1) / 1000, days = Math.floor((Date.now() / 1000 - t0) / 86400);
       syms.forEach((sy, j) => { const rows = []; for (let i = 0; i < days; i++) { const c = 100 * (1 + 0.3 * Math.sin(i / (9 + j % 13) + j)) + i * 0.02; rows.push({ time: t0 + i * 86400, close: c, high: c * 1.01, low: c * 0.99 }); } sigEmaPut(sigEmaDataKey(sy), rows, 0); });
-      lpEmaMemo.k = null; renderSignalsTable();
+      lpEmaMemo.k = null; renderSignalsTable(); vwSet('lp', 'ema');
+      const num = v => { const x = document.createElement('i'); x.innerHTML = plRv(v); return x.textContent; };
       const trs = [...document.querySelectorAll('#sigLpEmaTry tr[data-siglpematry]')];
       out.keys = trs.map(tr => tr.dataset.siglpematry);
       const want = [''].concat(sigEmaSuggest('fib').map(x => x[0]));
@@ -10228,25 +10230,26 @@ async function lpExitRun() {
       const v = lpEmaMemo.v; out.rows = [];
       (v ? v.rows : []).forEach((r, i) => { if (r.wait) { bad.push('still loading ' + r.k); return; } const h = hand(r.k); out.rows.push([r.k, r.st.trades, +r.st.tot.toFixed(2), r.st.inN]);
         if (h.trades !== r.st.trades || Math.abs(h.tot - r.st.tot) > 1e-9 || h.inN !== r.st.inN) bad.push(r.k + ': ' + r.st.trades + ' / ' + r.st.tot + ' vs by hand ' + h.trades + ' / ' + h.tot);
-        if (!trs[i] || !trs[i].innerText.includes(rfmt(r.st.tot))) bad.push('row text ' + r.k + ': ' + (trs[i] || {}).innerText); });
+        if (!trs[i] || trs[i].cells[5].textContent !== num(r.st.tot) || trs[i].cells[1].textContent !== String(r.st.trades)) bad.push('row text ' + r.k + ': ' + (trs[i] || {}).innerText); });
       if (new Set(out.rows.map(r => r[2])).size < 3) bad.push('EMA setups change nothing in the phase: ' + JSON.stringify(out.rows));
       // tap the 12 / 26 MACD row: EMA row set, phase only, card total = the row
       const row = v && v.rows.find(r => r.k === 'cross|coin|12-26');
       q('#sigLpEmaTry tr[data-siglpematry="cross|coin|12-26"]').click();
       if (state.ui.sigEma !== 'cross|coin|12-26' || sigLpOpt('fib').ind.indexOf('ema') === -1 || !sigIndShown()) bad.push('tap: ' + state.ui.sigEma + ' / ' + sigLpOpt('fib').ind.join());
-      const cmpTot = [...document.querySelectorAll('#sigLpCmp tr')].find(tr => /^Total R/.test(tr.innerText));
-      if (!row || !cmpTot || !cmpTot.children[2].innerText.includes(rfmt(row.st.tot))) bad.push('card total ' + (cmpTot && cmpTot.innerText) + ' vs row ' + (row && row.st.tot));
-      if (!q('#sigLpEmaTry tr[data-siglpematry="cross|coin|12-26"]').className.includes('font-semibold')) bad.push('tapped row not marked');
+      if (!q('#sigLpEmaTry tr[data-siglpematry="cross|coin|12-26"]').classList.contains('on')) bad.push('tapped row not marked');
+      vwSet('lp', 'cmp');
+      const cell = lab => { const tr = q('#sigLpCmp [data-siglprow="' + lab + '"]'); return tr ? tr.cells[2].textContent : ''; };
+      if (!row || cell('Total R') !== num(row.st.tot)) bad.push('card total ' + cell('Total R') + ' vs row ' + (row && row.st.tot));
       // the new stats rows, by hand on the phase the card shows
       const items2 = inTab(() => sigLpItems(sigView.preLp || sigView.pairs)), full = sigLpFull('fib', sigView.lpCrypto), sim = inTab(() => sigLpRun(items2, full)), rs = sim.taken.filter(it => it.o).map(it => it.o.r);
       const gw = rs.filter(r => r > 0).reduce((a, r) => a + r, 0), gl = -rs.filter(r => r < 0).reduce((a, r) => a + r, 0), inN = sim.taken.filter(it => it.o && it.lp).length;
-      const cell = lab => { const tr = [...document.querySelectorAll('#sigLpCmp tr')].find(x => x.dataset.siglprow === lab); return tr ? tr.children[2].innerText : ''; };
       if (cell('Profit factor') !== (gw / gl).toFixed(2)) bad.push('profit factor ' + cell('Profit factor') + ' vs ' + (gw / gl).toFixed(2));
       const inW = sim.taken.filter(it => it.o && it.lp && it.o.r > 0).length;
-      if (!cell('Trades inside phases').startsWith(inN + ' closed (' + Math.round(inW / inN * 100) + '% won')) bad.push('trades inside ' + cell('Trades inside phases') + ' vs ' + inN);
-      if (!cell('Average win') || !cell('Best / worst trade')) bad.push('avg win / best rows');
+      const wins = rs.filter(r => r > 0), ins = [...document.querySelectorAll('#sigLp .cx-facts > div')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /^Went in during them/.test(x)) || '';
+      if (!ins.includes(Math.round(inW / inN * 100) + '% of ' + inN + ' closed won')) bad.push('trades inside: ' + ins + ' vs ' + inW + ' of ' + inN);
+      [['Average win', num(gw / wins.length)], ['Best trade', num(Math.max(...rs))], ['Worst trade', num(Math.min(...rs))], ['Trades', String(rs.length)]].forEach(x => { if (cell(x[0]) !== x[1]) bad.push(x[0] + ' ' + cell(x[0]) + ' vs by hand ' + x[1]); });
       // EMA on for every trade: the table says how to compare instead of mixing the two
-      sigLpSet('ind', 'ema'); if (!/on for every trade/.test((q('#sigLpEmaTry') || {}).innerText || '')) bad.push('every-trade note: ' + (q('#sigLpEmaTry') || {}).innerText);
+      vwSet('lp', 'ema'); sigLpSet('ind', 'ema'); if (!/on for every trade/.test((q('#sigLp .cx-m, #sigLp .pl-empty') || {}).innerText || '')) bad.push('every-trade note: ' + (q('#sigLp') || {}).innerText.slice(-200));
       // + add EMA on the fib tab = the tab's tested best
       state.ui.sigEma = ''; renderSignalsTable(); sigLpSet('indset', 'ema'); if (state.ui.sigEma !== 'with|btc|34') bad.push('+ add EMA: ' + state.ui.sigEma);
       resetSigWhich(); delete state.ui.sigLp; state.ui.sigSec = 'report'; state.ui.sigTgt = ''; save(); renderSignalsTable();
@@ -10256,7 +10259,7 @@ async function lpExitRun() {
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
   if (errs.length) failures.push('Losing phase exits / Indicator settings:\n     ' + errs.join('\n     '));
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Losing phase: picks lit, own TP / trail (tab = by hand = Best settings), Indicator settings Off / On, + add, each EMA in the phase by hand');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Losing phase: picks lit, own TP / trail (tab = by hand = Best settings), Indicator settings Off / On, + add, each EMA in the phase by hand' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
 }
 async function weekdayRun() {
   // v.275: Weekday row (only alerts on the picked days) + Backtest report Month x weekday and Type x BTC trend.
@@ -10344,7 +10347,7 @@ async function weekdayRun() {
       eq(sigBigG(sigView.pairs).length, g.length, 'report block reads the alerts before the filter');
       setSigBig(7); eq(sigBigR(), 0, 'odd value = off'); window.outcomeOf = was;
       setSigBig(3); resetSigRules(); eq(sigBigR(), 0, 'Reset clears it');
-      state.ui.sigSec = 'overview'; renderSignalsTable(); if (!document.getElementById('plOvBig')) bad.push('overview block missing');
+      state.ui.sigSec = 'overview'; renderSignalsTable(); vwSet('overview', 'big'); if (!document.querySelector('#plOvBigT tbody tr')) bad.push('overview: no Big wins table');
       return bad;
     });
     check(!bw.length, 'big wins: ' + bw.join(' | '));
@@ -10531,7 +10534,7 @@ async function weekdayRun() {
         eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings follows the phase-only filter');
         { const sec0 = state.ui.sigSec; state.ui.sigSec = 'lp'; renderSignalsTable();
           if (!/trade only what passes BTC volatility/.test((document.getElementById('sigLpRule') || {}).innerText || '')) bad.push('card rule line: ' + ((document.getElementById('sigLpRule') || {}).innerText));
-          if (!document.getElementById('sigLpCmp')) bad.push('card compares with the phase');
+          vwSet('lp', 'cmp'); if (!document.getElementById('sigLpCmp')) bad.push('no With and without it table');
           state.ui.sigSec = sec0; renderSignalsTable(); }
         sigLpSet('ind', 'vol'); eq(sigView.pairs.length, both, 'unpicked: every time again');
         sigLpSet('on'); n('sigVol', ''); n('sigAdx', ''); delete state.ui.sigLp; state.ui.sigKind = k0; renderSignalsTable(); }
@@ -10583,7 +10586,7 @@ async function weekdayRun() {
       const row = document.querySelector('#view-signals .sig-row[data-k="lp"]'), all = sigView.pairs.length;
       if (!row || row.classList.contains('hidden')) bad.push('row shown on Trendline');
       if (!SIG_SECS.some(x => x.k === 'lp') || !document.querySelector('section[data-sigsec="lp"] #sigLp')) bad.push('Losing phase section');
-      if (!document.getElementById('sigLpCard')) bad.push('the section tests even while the filter is off');
+      vwSet('lp', 'mix'); if (!document.querySelector('#sigLpMix tbody tr')) bad.push('the section tests even while the filter is off');
       if (document.querySelector('#sigLpBar [data-siglpkeep]')) bad.push('Off hides the type chips');
       // v.336: the card's Normal = the tab's own Total R (every filter in), tiny stops left out of both when the stats leave them out.
       for (const tiny of [false, true]) {
@@ -10607,7 +10610,8 @@ async function weekdayRun() {
       const lp = sigLpOpt(), sim = withOutcomeCache(() => inSigScope(() => sigLpRun(sigLpItems(sigView.preLp), lp))), dropped = sim.all.filter(it => it.skip === 'lp');
       eq(sigView.pairs.length, sigView.preLp.length - dropped.length, 'the view = the alerts the phase keeps');
       if (dropped.some(it => !it.lp || botLpType(it.pr.signal) === types[0])) bad.push('dropped a kept type or outside a phase');
-      if (!document.getElementById('sigLpCmp') || document.querySelectorAll('#sigLpStarts tbody tr').length !== 15) bad.push('the card after a pick');
+      vwSet('lp', 'cmp'); if (!document.getElementById('sigLpCmp')) bad.push('no With and without it table after a pick');
+      vwSet('lp', 'start'); const starts = ['trades', 'days'].map(k => { vwSubSet('lp', 'sigLpBy', k); return document.querySelectorAll('#sigLpStarts tbody tr').length; }); eq(starts[0] + starts[1], 15, 'starts tried'); if (!starts[0] || !starts[1]) bad.push('starts ' + starts);
       if (!/losing phase: /.test(document.getElementById('sigWhichSum').innerText)) bad.push('summary line');
       eq(inSigScope(() => withOutcomeCache(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length)), sigView.pairs.length, 'Best settings sees the Losing phase');
       eq(inSigScope(() => botWith({ cfg: {}, kind: 'trendline', custom: false }, botSetups().c, () => sigLpOpt().on)), false, 'the bot\'s setups never use it');
@@ -10630,9 +10634,7 @@ async function weekdayRun() {
       try {
         state.ui.sigDow = ''; setSigSec('report'); renderSignalsTable();
         const g = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
-        const host = document.getElementById('pl_report'), txt = host ? host.innerText : '';
-        if (!/Month × weekday|Calendar/.test(txt) || !/Type × BTC trend/.test(txt)) bad.push('sections missing: ' + txt.slice(0, 120));
-        const mwT = document.getElementById('plMwT');
+        plCxSet('cal'); const mwT = document.getElementById('plMwT');
         if (!mwT) bad.push('no calendar boxes'); else {
           // Calendar boxes (v.346): every view's trade counts add up to the graded alerts.
           const nums = sel => [...document.querySelectorAll('#plMwT ' + sel + ' .pl-cb:not(.blank) b')].map(b => +b.innerText.trim() || 0).reduce((a, b) => a + b, 0);
@@ -10646,22 +10648,22 @@ async function weekdayRun() {
           const latest = g.map(x => String(x.pr.signal.date).slice(0, 7)).sort().pop();
           if (dayN !== g.filter(x => String(x.pr.signal.date).slice(0, 7) === latest).length) bad.push('month ' + latest + ' boxes ' + dayN);
           if (T.querySelectorAll('.pl-calg.c7:not(.dow) .pl-cb:not(.blank)').length < 28) bad.push('month has too few day boxes');
-          const prev = T.querySelector('[data-nav="prev"]');
-          if (prev && !prev.disabled) { const h = T.querySelector('.pl-calhd h4').innerText; prev.click(); if (document.querySelector('#plMwT .pl-calhd h4').innerText === h) bad.push('prev month did not move'); }
+          const prev = document.querySelector('#plCx [data-nav="prev"]'); if (!prev) bad.push('no Earlier button');
+          if (prev && !prev.disabled) { const h = document.querySelector('#plCx .pl-calhd h4').innerText; prev.click(); if (document.querySelector('#plCx .pl-calhd h4').innerText === h) bad.push('prev month did not move'); }
           plMvSet('week');
           const wy = [...new Set(g.map(x => plWeekOf(String(x.pr.signal.date).slice(0, 10)).y))];
           let wTot = 0; wy.forEach(y => { plMvGo(y); wTot += nums('.pl-calg.wk'); });
           if (wTot !== g.length) bad.push('week boxes count ' + wTot + ' not ' + g.length);
           plMwSet('net'); state.ui.plMvAt = ''; plMvSet('month');
         }
-        const tt = document.getElementById('plTtT');
+        plCxSet('btc'); const tt = document.getElementById('plTtT');
         if (!tt) bad.push('no type x trend table'); else {
           const crypto = g.filter(x => !isNseSig(x.pr.signal));
           const tot = [...tt.querySelectorAll('tbody tr')].pop(), any = tot.querySelectorAll('td')[4].innerText;
           if (!new RegExp('^\\S*\\s*\\S+\\n?\\s*' + crypto.length + ' · ').test(any.replace(/^[✅❌➖❔]\s*/, '').replace(/^[^\n]*\n/, '') + '') && any.indexOf(crypto.length + ' · ') === -1) bad.push('All types / Any day cell ' + JSON.stringify(any) + ' not ' + crypto.length + ' trades');
           const per = kinds.map(k => crypto.filter(x => mktBiasOn(x.pr.signal.date, x.pr.signal.time) === k).length);
           [1, 2, 3].forEach((c, j) => { const v = tot.querySelectorAll('td')[c].innerText; if (per[j] && v.indexOf(per[j] + ' · ') === -1) bad.push(kinds[j] + ' cell ' + JSON.stringify(v) + ' not ' + per[j]); });
-          if (!document.querySelectorAll('#plTtWords li').length) bad.push('no words per trend');
+          const words = [...document.querySelectorAll('#plCx .cx-facts > div')].map(x => x.innerText).filter(x => /: works/.test(x)); if (words.length !== 3) bad.push('words per trend ' + words.length);
           plTtSet('month');
           if (!/With trend/.test(document.getElementById('plTtT').innerText)) bad.push('By month view lacks With trend');
           plTtSet('type');
@@ -10748,7 +10750,7 @@ async function gradeRun() {
         // Break down by: Grade, no Score on trendlines; neither on fibs; Score on zones
         const host = () => document.getElementById('pl_report');
         const has = k => !!(host() && host().querySelector('[data-bt="' + k + '"]'));
-        state.ui.sigBtDim = 'score'; renderSignalsTable();
+        state.ui.sigBtDim = 'score'; renderSignalsTable(); plCxSet('by');
         if (has('score') || !has('grade')) bad.push('trendline Break down by: score ' + has('score') + ' grade ' + has('grade'));
         eq(btDim().k, 'channel', 'a Score pick falls back to Channel on trendlines');
         setSigBtDim('grade');
@@ -10769,7 +10771,7 @@ async function gradeRun() {
         const yRows = [...document.querySelectorAll('#plBdT tbody tr')].map(tr => tr.cells[0].textContent.trim());
         if (!yRows.length || yRows.some(y => !/^\d{4}$/.test(y))) bad.push('year rows: ' + yRows.join(','));
         if (yRows.join() !== yRows.slice().sort().reverse().join()) bad.push('years not newest first: ' + yRows.join(','));
-        const yAlerts = sum([...document.querySelectorAll('#plBdT tbody tr')].map(tr => +tr.cells[1].textContent));
+        const yAlerts = sum([...document.querySelectorAll('#plBdT tbody tr')].map(tr => +tr.cells[2].textContent));
         eq(yAlerts, sigView.pairs.length, 'Year rows add up to every alert in view');
         state.ui.sigKind = 'trendline'; state.ui.sigBtDim = ''; save();
       } finally { mktBiasOn = real; }
@@ -12514,15 +12516,16 @@ async function marketLookRun(seed) {
     // 1. Tap every row of both tables: the tab's header then reads the row, with and without filters that hang on each other.
     const rows = await page.evaluate(signals => {
       state.signals = signals; save(); switchTab('signals'); setSigSec('market'); renderAll();
+      const show = id => { renderSignalsTable(); vwSet('sigMkt', id.endsWith('Mv') ? 'move' : 'trend'); };   // each table has its own button
       const tx = e => (e ? e.textContent : '').trim(), num = x => +String(x).replace(/−/g, '-').replace(/[^\d.-]/g, ''), out = [], bad = [], keep = JSON.stringify(state.ui);
       const head = () => { const o = {}; document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { const l = tx(d.querySelector('.pl-l')); if (!(l in o)) o[l] = num(tx(d.querySelector('b'))); }); return [o['Trades'], o['Win rate'], o['Avg trade'], o['Net result']]; };
       const cases = { plain: {}, 'With BTC picked': { mvFilter: 'with' }, 'Max 2 a day': { sigCap: 2, sigCapWin: '1d' }, 'one per coin, with trend': { sigOne: true, mktFilter: 'wtr' } };
       Object.keys(cases).forEach(name => {
         for (const id of ['mktCalSignalsDay', 'mktCalSignalsMv']) {
-          state.ui = Object.assign(JSON.parse(keep), cases[name]); renderSignalsTable();
-          const list = [...document.querySelectorAll('#' + id + ' tbody tr')].map(tr => ({ k: tr.dataset.mkrow || tr.dataset.mvrow, v: [...tr.children].slice(1, 5).map(c => num(tx(c))), on: tr.querySelector('.mk-k').getAttribute('aria-pressed') === 'true' }));
+          state.ui = Object.assign(JSON.parse(keep), cases[name]); show(id);
+          const list = [...document.querySelectorAll('#' + id + ' tbody tr')].map(tr => ({ k: tr.dataset.mkrow || tr.dataset.mvrow, v: [2, 3, 4, 1].map(i => num(tx(tr.cells[i]))), on: tr.querySelector('.mk-k').getAttribute('aria-pressed') === 'true' }));
           list.filter(x => x.k !== 'none').forEach(x => {
-            state.ui = Object.assign(JSON.parse(keep), cases[name], { [id.endsWith('Mv') ? 'mvFilter' : 'mktFilter']: '' }); renderSignalsTable();
+            state.ui = Object.assign(JSON.parse(keep), cases[name], { [id.endsWith('Mv') ? 'mvFilter' : 'mktFilter']: '' }); show(id);
             document.querySelector('#' + id + ' [data-m' + (id.endsWith('Mv') ? 'v' : 'k') + 'row="' + x.k + '"] .mk-k').click();
             const h = head(), tr = document.querySelector('#' + id + ' tr.pl-diffr'), near = (a, b, e) => Math.abs(a - b) <= e;
             out.push(x.v[0]);
@@ -12531,50 +12534,54 @@ async function marketLookRun(seed) {
           });
         }
       });
-      state.ui = JSON.parse(keep); save(); renderAll();
+      state.ui = JSON.parse(keep); save(); renderAll(); vwSet('sigMkt', 'how');
       return { n: out.length, min: Math.min(...out), bad, how: document.querySelector('#mktCalSignals .mk-how').textContent };
     }, signals);
     check(rows.n === 32 && rows.min > 0 && !rows.bad.length, 'tapping a row makes the header read the row: ' + JSON.stringify([rows.n, rows.min, rows.bad.slice(0, 4)]));
     check(/14 Indian alerts are left out/.test(rows.how), 'Indian alerts left out, and said: ' + rows.how.slice(-120));
     // 2. The month's boxes: what BTC did each day, today from its 15m prices, no box to tap after today.
-    const boxes = await page.evaluate(() => ({ b: [...document.querySelectorAll('#mktCalSignals [data-day]')].map(b => [b.dataset.day, b.querySelector('b').textContent, b.className.includes(' up') ? 1 : b.className.includes(' dn') ? -1 : 0]), fut: document.querySelectorAll('#mktCalSignals .pl-cb.fut').length, sum: document.querySelector('#mktCalSignalsSum b').textContent, cards: document.querySelectorAll('#mktCalSignals .mk-now>div').length }));
+    const boxes = await page.evaluate(() => { vwSet('sigMkt', 'trend'); const cards = document.querySelectorAll('#mktCalSignals .cx-facts>div:not(.cx-fh)').length; vwSet('sigMkt', 'days'); return { b: [...document.querySelectorAll('#mktCalSignals [data-day]')].map(b => [b.dataset.day, b.querySelector('b').textContent, b.className.includes(' up') ? 1 : b.className.includes(' dn') ? -1 : 0]), fut: document.querySelectorAll('#mktCalSignals .pl-cb.fut').length, sum: document.querySelector('#mktCalSignals .cx-a b').textContent, cards, best: [...document.querySelectorAll('#mktCalSignals .cx-facts>div')].map(d => d.innerText.replace(/\s+/g, ' ')).filter(x => /^(Best|Worst) day/.test(x)) }; });
     const fmt = (v, dp) => { const x = +v.toFixed(dp); return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(v).toFixed(dp) + '%'; }, t0 = Date.parse('2026-10-01T00:00:00Z'), last = P[P.length - 1];
     const want = Array.from({ length: 6 }, (_, i) => { const a = P[(t0 + i * 864e5 - FROM) / 9e5], z = i < 5 ? P[(t0 + (i + 1) * 864e5 - FROM) / 9e5] : last, v = (z - a) / a * 100; return [day(t0 + i * 864e5), fmt(v, Math.abs(v) >= 9.95 ? 0 : 1), Math.abs(v) < 0.05 ? 0 : Math.sign(v)]; });
+    const mv = Array.from({ length: 6 }, (_, i) => { const a = P[(t0 + i * 864e5 - FROM) / 9e5], z = i < 5 ? P[(t0 + (i + 1) * 864e5 - FROM) / 9e5] : last; return [(z - a) / a * 100, i + 1]; }).sort((a, b) => b[0] - a[0]);
+    check(boxes.best[0] === 'Best day ' + fmt(mv[0][0], 1) + ' ' + mv[0][1] + ' Oct' && boxes.best[1] === 'Worst day ' + fmt(mv[5][0], 1) + ' ' + mv[5][1] + ' Oct', 'the month\'s best and worst day: ' + JSON.stringify([boxes.best, mv]));
     check(JSON.stringify(boxes.b) === JSON.stringify(want) && boxes.fut === 25 && boxes.cards === 4 && boxes.sum === fmt((last - P[(t0 - FROM) / 9e5]) / P[(t0 - FROM) / 9e5] * 100, 1), 'October boxes = the price path: ' + JSON.stringify([boxes, want]));
     // 3. The hour chart: 24 bars, the average high to low of each hour over 30 days, its 3 biggest in bold.
     const avg = Array.from({ length: 24 }, () => []); Object.keys(bars).forEach(t => { if (+t < NOW / 1000 - 30 * 86400) return; const [o, h, l] = bars[t]; avg[new Date(+t * 1000 + ISTMS).getUTCHours()].push((h - l) / o * 100); });
     const mean = avg.map(a => a.reduce((x, y) => x + y, 0) / a.length), top = mean.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
-    const hrs = await page.evaluate(() => ({ hi: [...document.querySelectorAll('#mktCalSignals .mk-c')].map((c, i) => c.classList.contains('hi') ? i : -1).filter(i => i !== -1), t: [...document.querySelectorAll('#mktCalSignalsHours tbody tr')].map(tr => tr.children[1].textContent) }));
+    const hrs = await page.evaluate(() => { vwSet('sigMkt', 'hours'); const hi = [...document.querySelectorAll('#mktCalSignals .mk-c')].map((c, i) => c.classList.contains('hi') ? i : -1).filter(i => i !== -1); vwSet('sigMkt', 'nums'); return { hi, t: [...document.querySelectorAll('#mktCalSignalsHours tbody tr')].map(tr => tr.children[1].textContent) }; });
     check(top[0] === 19 && JSON.stringify(hrs.hi) === JSON.stringify(top.slice().sort((a, b) => a - b)) && JSON.stringify(hrs.t) === JSON.stringify(mean.map(v => v.toFixed(2) + '%')), 'hours = the average worked out here: ' + JSON.stringify([hrs.hi, top, hrs.t.slice(0, 3)]));
-    // 4. A tapped day: its own hours, alerts and trades; tapped again, back to the average.
+    // 4. A day tapped in the month opens its own hours, alerts and trades; "Back" there, or the day once more, the average.
     const D = '2026-10-02', inDay = (d, t) => { const at = Date.parse(d + 'T' + t + ':00+05:30'); return day(at) === D; };
     const nA = signals.filter(g => inDay(g.date, g.time)).length, nT = trades.filter(t => inDay(t.date, t.time)).length;
-    await page.click('#mktCalSignals [data-day="' + D + '"]');
-    const dayV = () => page.evaluate(() => { const k = {}; document.querySelectorAll('#mktCalSignalsHourly .mk-day>div').forEach(d => { k[d.querySelector('.pl-l').textContent] = d.querySelector('b').textContent; }); return { h: document.querySelector('#mktCalSignalsHourly h3').textContent, k, bars: document.querySelectorAll('#mktCalSignals .mk-c.up,#mktCalSignals .mk-c.dn').length, sel: document.querySelectorAll('#mktCalSignals .mk-d.sel').length }; });
+    await page.evaluate(() => vwSet('sigMkt', 'days')); await page.click('#mktCalSignals [data-day="' + D + '"]');
+    const dayV = () => page.evaluate(() => { const k = {}; document.querySelectorAll('#mktCalSignals .cx-facts>div').forEach(d => { k[d.querySelector('.l').textContent] = d.querySelector('b').textContent; }); return { on: document.querySelector('#mktCalSignals [data-vwon]').dataset.vwon, h: document.querySelector('#mktCalSignals .cx-sec h3').textContent, k, bars: document.querySelectorAll('#mktCalSignals .mk-c.up,#mktCalSignals .mk-c.dn').length }; });
     const d1 = await dayV();
-    check(d1.h === 'BTC on Fri, 2 Oct 2026' && d1.sel === 1 && d1.bars === 24 && nA > 0 && d1.k.Alerts === String(nA) && d1.k['My trades'] === String(nT) && d1.k['BTC that day'] === want[1][1], 'a tapped day: ' + JSON.stringify([d1, nA, nT]));
+    check(d1.on === 'sigMkt:hours' && d1.h === 'What did BTC do on Fri, 2 Oct 2026?' && d1.bars === 24 && nA > 0 && d1.k.Alerts === String(nA) && d1.k['My trades'] === String(nT) && d1.k['BTC that day'] === want[1][1], 'a tapped day: ' + JSON.stringify([d1, nA, nT]));
     // Reading an hour: the pointer over a bar puts its numbers in the line above the chart.
     await page.hover('#mktCalSignals .mk-c:nth-child(5)');
     check(/^09:30 – 10:30 swing \d/.test(await page.evaluate(() => document.querySelector('#mktCalSignals .mk-read').textContent)), 'an hour is read out');
-    await page.click('#mktCalSignals [data-day="' + D + '"]');
+    const sel = await page.evaluate(() => { vwSet('sigMkt', 'days'); const s = [...document.querySelectorAll('#mktCalSignals .mk-d.sel')].map(b => b.dataset.day); vwSet('sigMkt', 'hours'); return s.join(); });
+    await page.click('#mktCalSignals button:has-text("Back to the 30-day average")');
     const d2 = await dayV();
-    check(d2.h === 'BTC hour by hour' && d2.sel === 0 && !d2.bars, 'tapped again: the average: ' + JSON.stringify(d2));
+    check(sel === D && d2.on === 'sigMkt:hours' && d2.h === 'When does BTC move the most?' && !d2.bars, 'back to the average: ' + JSON.stringify([sel, d2]));
     // 5. Analysis: the same section with your trades first, equal to its own header.
     const an = await page.evaluate(() => {
-      state.ui.mktFilter = 'wtr'; save(); switchTab('analysis'); setAnSec('market'); renderAll();
+      state.ui.mktFilter = 'wtr'; save(); switchTab('analysis'); setAnSec('market'); renderAll(); vwSet('anMkt', 'trend');
       const tr = document.querySelector('#mktCalAnalysisDay [data-mkrow="wtr"]'), net = document.getElementById('anStrip').textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
-      const out = { n: +tr.children[1].textContent, net: tr.children[4].textContent, head: net, cols: [...document.querySelectorAll('#mktCalAnalysisDay th')].map(t => t.textContent).join('|') };
+      const out = { n: +tr.children[1].textContent, net: tr.cells[tr.cells.length - 1].textContent.trim(), head: net, cols: [...document.querySelectorAll('#mktCalAnalysisDay th')].map(t => t.textContent).join('|') };
       state.ui.mktFilter = ''; save(); return out;
     });
-    check(an.n > 3 && /^BTC trend\|Trades\|Win\|Avg P&L\|Net P&L/.test(an.cols) && /^Net P&L/.test(an.head) && an.head.includes(an.net), 'Analysis: your trades by BTC trend = its header: ' + JSON.stringify(an));
+    check(an.n > 3 && /^BTC trend\|Trades\|Won\|A trade\|(S\/R alerts\|)?Net P&L$/.test(an.cols) && /^Net P&L/.test(an.head) && an.head.includes(an.net), 'Analysis: your trades by BTC trend = its header: ' + JSON.stringify(an));
     // 6. Every width: nothing cut off, nothing slides sideways, numbers stay in their boxes; phones have room to tap.
     for (const [w, theme] of [[1440, 'light'], [1194, 'dark'], [834, 'light'], [390, 'dark'], [375, 'light']]) {
       await page.setViewportSize({ width: w, height: 900 });
       const bad = await page.evaluate(async ([w, theme]) => {
         document.documentElement.classList.toggle('light', theme === 'light');
         const bad = [], nm = e => String(e.id || e.className || e.tagName).slice(0, 30) + ' "' + e.textContent.trim().slice(0, 20) + '"';
-        for (const m of ['2026-09', '']) for (const d of ['', '2026-10-02']) {
-          state.ui.mktMonth = m; state.ui.mktDay = d; switchTab('signals'); setSigSec('market'); renderSignalsTable();
+        switchTab('signals'); setSigSec('market');
+        for (const [v, m, d] of [['trend', '', ''], ['move', '', ''], ['days', '2026-09', ''], ['days', '', '2026-10-02'], ['hours', '', ''], ['hours', '', '2026-10-02'], ['nums', '', ''], ['nums', '', '2026-10-02'], ['how', '', '']]) {
+          state.ui.mktMonth = m; state.ui.mktDay = d; vwSet('sigMkt', v);
           const host = document.getElementById('mktCalSignals'); host.querySelectorAll('details').forEach(x => { x.open = true; });
           await new Promise(r => requestAnimationFrame(r));
           if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('page slides');
@@ -12582,6 +12589,7 @@ async function marketLookRun(seed) {
           host.querySelectorAll('.pl-cb').forEach(c => { const a = c.getBoundingClientRect(); c.querySelectorAll('b,span').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && (b.right > a.right + 0.5 || b.bottom > a.bottom + 0.5)) bad.push('out of its day ' + nm(e)); }); });
           if (w < 640) host.querySelectorAll('button').forEach(b => { const r = (b.closest('tr') || b).getBoundingClientRect(); if (r.height && r.height < 31.5) bad.push('small tap ' + Math.round(r.height) + ' ' + nm(b)); });
         }
+        state.ui.mktMonth = ''; state.ui.mktDay = '';
         return [...new Set(bad)].slice(0, 5);
       }, [w, theme]);
       check(!bad.length, w + 'px ' + theme + ' fits: ' + JSON.stringify(bad));
@@ -12635,7 +12643,7 @@ async function marketReadsRun(seed) {
   const quiet = async () => { for (let i = 0, q = 0; i < 200 && q < 4; i++) { await page.waitForTimeout(100); q = await page.evaluate(() => tgtBusy || slcBusy || sigEmaBusy.size > 0) ? 0 : q + 1; } };
   const rows = () => page.evaluate(() => {
     const tx = e => (e ? e.textContent : '').trim(), out = { say: [...document.querySelectorAll('#mktCalSignals .mk-say')].map(tx), retry: document.querySelectorAll('#mktCalSignals .mk-go button').length };
-    document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]').forEach(tr => { out[tr.dataset.mkrow || tr.dataset.mvrow] = { v: [...tr.children].slice(1, 5).map(tx), s: [...tr.querySelectorAll('.mk-k small')].filter(e => e.offsetHeight).map(tx).join(' ') }; });
+    document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]').forEach(tr => { out[tr.dataset.mkrow || tr.dataset.mvrow] = { v: [2, 3, 4, 1].map(i => tx(tr.cells[i])), s: [...tr.querySelectorAll('.mk-k small')].filter(e => e.offsetHeight).map(tx).join(' ') }; });
     return out;
   });
   try {
@@ -12652,7 +12660,7 @@ async function marketReadsRun(seed) {
     // shows no numbers and says why; a row that lacks a few shows its numbers and how many; the picked row has all of its own.
     mode = 'fail'; await page.evaluate(() => setSigSec('market')); await quiet();
     const down = await rows(), now = await look(), n = k => left(k, now), all = first.length - now.filter(c => c.read).length;
-    check(n('side') > 20 && n('atr') > 0 && down.wtr.v[0] === String(of('wtr').length) && down.wtr.s === 'long in bullish, short in bearish' && down.side.v.every(x => x === '—') && down.side.s === n('side') + ' alerts not read' && +down.atr.v[0] === of('atr').length - n('atr') && down.atr.s === 'the other way round · ' + n('atr') + ' not read'
+    check(n('side') > 20 && n('atr') > 0 && down.wtr.v[0] === String(of('wtr').length) && down.wtr.s === 'long in bullish, short in bearish' && down.side.v.every(x => x === '') && down.side.s === n('side') + ' alerts not read' && +down.atr.v[0] === of('atr').length - n('atr') && down.atr.s === 'the other way round · ' + n('atr') + ' not read'
       && down.retry === 1 && down.say[0] === 'The prices of ' + all + ' alerts could not be read. Retry', 'candles down: ' + JSON.stringify([n('side'), n('atr'), all, down]));
     // 2. Retry with a slow server: how many are to go, on a phone too, and no numbers from a part of them.
     hold(); await page.click('#mktCalSignals .mk-go button'); await page.waitForTimeout(400);
@@ -12660,7 +12668,7 @@ async function marketReadsRun(seed) {
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200);
     const phone = await rows(), fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#mktCalSignals .pl-box')].every(b => b.scrollWidth <= b.clientWidth + 1));
     await page.setViewportSize({ width: 1440, height: 900 });
-    check(slow.side.v.every(x => x === '…') && slow.side.s === 'reading prices, ' + n('side') + ' to go' && slow.atr.v[0] === '…' && slow.say[0].startsWith('Reading prices, ' + all + ' alerts to go.') && !slow.retry && slow.wtr.v[0] === String(of('wtr').length), 'reading: ' + JSON.stringify(slow));
+    check(slow.side.v.join() === '…,…,…,' && slow.side.s === 'reading prices, ' + n('side') + ' to go' && slow.atr.v[0] === '…' && slow.say[0].startsWith('Reading prices, ' + all + ' alerts to go.') && !slow.retry && slow.wtr.v[0] === String(of('wtr').length), 'reading: ' + JSON.stringify(slow));
     check(phone.side.s === slow.side.s && fits, 'the same on a phone, nothing slides: ' + JSON.stringify([phone.side, fits]));
     // 3. Every price in: each row as worked out here from the candles.
     mode = 'ok'; free(); await quiet();
@@ -12672,11 +12680,12 @@ async function marketReadsRun(seed) {
     check(!full.say.some(x => /Reading|not be read/.test(x)), 'nothing left to say: ' + JSON.stringify(full.say));
     // 4. A tap on any row: the header reads the row and nothing is left to read for it. With an SL from candles, Max trades, one per coin, too.
     for (const [name, ui] of [['plain', {}], ['near SL', { sigSl: { mode: 'near', gap: 0.75, pct: 1 } }], ['Max 1 a day, one per coin, 1.5% SL', { sigCap: 1, sigCapWin: '1d', sigOne: true, sigSl: { mode: 'pct', gap: 0.75, pct: 1.5 } }], ['With BTC or flat', { sigCap: 0, sigOne: false, mvFilter: 'with,flat' }]]) {
-      await page.evaluate(ui => { Object.assign(state.ui, ui); save(); renderSignalsTable(); }, ui); await quiet();
-      const bad = await page.evaluate(() => {
+      await page.evaluate(ui => { Object.assign(state.ui, ui); save(); renderSignalsTable(); }, ui);
+      const list = [];   // the two tables have a button each; the prices a table needs are read once it is open
+      for (const v of ['move', 'trend']) { await page.evaluate(v => vwSet('sigMkt', v), v); await quiet(); list.push(...await page.evaluate(() => { const tx = e => (e ? e.textContent : '').trim(); return [...document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]')].map(tr => ({ mv: !!tr.dataset.mvrow, k: tr.dataset.mkrow || tr.dataset.mvrow, t: [2, 3, 4, 1].map(i => tx(tr.cells[i])) })).filter(x => x.k !== 'none'); })); }
+      const bad = await page.evaluate(list => {
         const tx = e => (e ? e.textContent : '').trim(), num = x => +String(x).replace(/−/g, '-').replace(/[^\d.-]/g, ''), bad = [], ui = JSON.stringify(state.ui);
         const head = () => { const o = {}; document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { const l = tx(d.querySelector('.pl-l')); if (!(l in o)) o[l] = num(tx(d.querySelector('b'))); }); return [o['Trades'], o['Win rate'], o['Avg trade'], o['Net result']]; };
-        const list = [...document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]')].map(tr => ({ mv: !!tr.dataset.mvrow, k: tr.dataset.mkrow || tr.dataset.mvrow, t: [...tr.children].slice(1, 5).map(tx) })).filter(x => x.k !== 'none');
         list.forEach(x => {
           state.ui = JSON.parse(ui); state.ui[x.mv ? 'mvFilter' : 'mktFilter'] = x.k; renderSignalsTable();
           const h = head(), v = x.t.map(num), own = sigToReadIn(sigView.pairs);
@@ -12684,13 +12693,13 @@ async function marketReadsRun(seed) {
         });
         function sigToReadIn(ps) { return inSigScope(() => withOutcomeCache(() => { const r = sigToRead(ps); return r.walk.length + r.sl.length; })); }
         state.ui = JSON.parse(ui); save(); renderSignalsTable(); return list.length === 8 ? bad : ['rows ' + list.length];
-      });
+      }, list);
       check(!bad.length, name + ', a tapped row = the header: ' + JSON.stringify(bad.slice(0, 3)));
     }
     // 5. No connection: rows whose prices this device has keep their numbers, the others say so and fill in once it is back.
     await ctx.setOffline(true); await page.evaluate(() => { Object.assign(state.ui, { mvFilter: '', sigSl: { mode: 'pct', gap: 0.75, pct: 2 } }); save(); renderSignalsTable(); }); await page.waitForTimeout(300);
     const off = await rows();
-    check(off.side.v.every(x => x === '—') && /^Offline: the prices of \d+ alerts load once you are back online\./.test(off.say[0]), 'offline: ' + JSON.stringify([off.side, off.say]));
+    check(off.side.v.every(x => x === '') && /^Offline: the prices of \d+ alerts load once you are back online\./.test(off.say[0]), 'offline: ' + JSON.stringify([off.side, off.say]));
     await ctx.setOffline(false); await page.waitForTimeout(300); await quiet();
     const back = await rows();
     check(+back.side.v[0] > of('side').length * 0.9 && !back.say.some(x => /Offline|Reading|not be read/.test(x)), 'back online: ' + JSON.stringify([back.side, back.say]));
