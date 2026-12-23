@@ -2927,6 +2927,68 @@ async function breakdownsRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('breakdowns: ' + e); });
 }
 
+// The buttons on top, on the pages a tap has to lead somewhere (v.367, lakky 2026-12-22: "i want that same for all so i dont have
+// to scroll much"): a day, a week's row and a time of day open their own trades; the box you type in keeps your typing; Settings shows
+// one card at a time and what is typed in one is still there after a look at another; the button you were on is kept.
+async function viewTapsRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const is = (got, want, m) => check(JSON.stringify(got) === JSON.stringify(want), m + ': ' + JSON.stringify(got) + ' not ' + JSON.stringify(want));
+  const seeded = JSON.parse(JSON.stringify(seed)), at = '2026-11-20T18:00:00.000Z';
+  seeded.accounts.push({ id: 'acc_v', name: 'Views', hidden: false, market: 'crypto', currency: 'USD', startBalance: 100, maxRiskPct: 1.5, dailyLossLimit: 5, maxTradesPerDay: 9, defaultLeverage: 5, updatedAt: at });
+  const tr = (id, symbol, date, time, exitTime, qty, entry, exit) => ({ id, accountId: 'acc_v', date, time, exitDate: date, exitTime, symbol, direction: 'long', entry, exit, stop: entry * 0.95, qty, fees: 0, leverage: 5, setup: '', rules: [], notes: '', updatedAt: at });
+  seeded.trades = [tr('v1', 'AVAXUSD', '2026-11-18', '10:05', '11:00', 10, 7, 7.1), tr('v2', 'ENAUSD', '2026-11-18', '10:20', '12:00', 100, 0.1, 0.08), tr('v3', 'SUIUSD', '2026-11-19', '15:10', '16:00', 30, 1, 1.1), tr('v4', 'ENAUSD', '2026-11-20', '15:20', '16:30', 50, 0.1, 0.09)];
+  const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const open = () => page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 15000 });
+  // The Dashboard as it stands: the view on screen, its question, its answer and the coins listed.
+  const day = () => page.evaluate(() => { const one = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; return { v: document.getElementById('view-dashboard').dataset.dv, q: one(document.querySelector('#plDashV .cx-sec h3')), a: one(document.querySelector('#plDashV .cx-a')), coins: [...document.querySelectorAll('#tradeLedgerTableBody tr')].filter(r => r.getClientRects().length).map(r => (one(r).match(/\b(AVAX|ENA|SUI)/) || [''])[0]).sort().join() }; });
+  try {
+    await startAt(page, new Date('2026-11-21T10:00:00+05:30'));
+    await page.goto(base, { waitUntil: 'load' }); await open();
+    await page.evaluate(() => { Object.assign(state.ui, { account: 'acc_v', month: '2026-11', dashSec: 'overview' }); switchTab('dashboard'); renderAll(); vwSet('dash', 'cal'); });
+    // A day of the calendar: its trades (+1.00 on 3.50 at risk, −2.00 on 0.50); the day after with the arrow.
+    await page.locator('#plCalSlot #calGridCells > div').filter({ hasText: '2 trades' }).click();
+    is(await day(), { v: 'day', q: 'Trades of 18 Nov', a: '−$1.00 on 2 trades, 1 won and 1 lost, −3.71R.', coins: 'AVAX,ENA' }, 'a tapped day');
+    await page.click('#plDashV button:has-text("19 Nov ›")');
+    is((({ q, a, coins }) => [q, a, coins])(await day()), ['Trades of 19 Nov', '+$3.00 on 1 trade, 1 won and 0 lost, +2.00R.', 'SUI'], 'the day after');
+    // A row of the week, and of the half hours: v1 and v2 were opened between 10:00 and 10:30.
+    await page.evaluate(() => vwSet('dash', 'week')); await page.click('#plDashWeek tr:has-text("Friday")');
+    is((({ v, coins }) => [v, coins])(await day()), ['day', 'ENA'], 'a tapped day of the week');
+    await page.evaluate(() => vwSet('dash', 'time')); await page.click('#plDashTime tr[data-dashslot="600"]');
+    is((({ v, q, coins }) => [v, q, coins])(await day()), ['day', 'Trades: opened at 10:00–10:30', 'AVAX,ENA'], 'a tapped half hour');
+    // The search box: every letter lands, the list follows, the box keeps the cursor.
+    await page.click('#tradeSearchInput'); for (const c of 'ena') { await page.keyboard.press(c); await page.waitForTimeout(60); }
+    const typed = await page.evaluate(() => [document.activeElement.id, document.activeElement.value]); is(typed, ['tradeSearchInput', 'ena'], 'typing in the search box');
+    is((({ a, coins }) => [a.split(',')[0], coins])(await day()), ['−$2.00 on 1 trade', 'ENA'], 'the list and the answer follow the search');
+    await page.fill('#tradeSearchInput', ''); await page.keyboard.press('Backspace'); await page.click('#plDashV button:has-text("Back to one day")');
+    check(!/^Trades: /.test((await day()).q), 'back to one day: ' + JSON.stringify(await day()));
+    // Settings: a button a card, one card on screen; typing in one is kept while another is open; a link opens its card.
+    const cards = await page.evaluate(() => { switchTab('data'); const bad = []; SET_VIEWS.forEach(x => { document.querySelector('[data-setview="' + x.k + '"]').click(); const on = [...document.querySelectorAll('#view-data [data-setcard]')].filter(c => c.getClientRects().length).map(c => c.dataset.setcard); if (on.join() !== (x.c || x.k) || document.querySelectorAll('[data-setview][aria-pressed="true"]').length !== 1) bad.push(x.k + ' shows ' + on); }); return bad; });
+    is(cards, [], 'one card at a time');
+    await page.click('[data-setview="sync"]'); const box = page.locator('#syncRepoInput'); await box.fill('me/my-repo', { timeout: 5000 });
+    await page.click('[data-setview="cdx"]'); await page.click('[data-setview="sync"]'); is(await box.inputValue(), 'me/my-repo', 'typing kept');
+    is(await page.evaluate(() => { openSettings('bot', 'acct'); return [state.ui.setView, document.getElementById('botSetCard').dataset.bsv, document.getElementById('botSetCard').getClientRects().length > 0]; }), ['acct', 'acct', true], 'a link opens its card');
+    // The view you were on is the one you come back to.
+    await page.evaluate(() => { switchTab('dashboard'); vwSet('dash', 'time'); save(); }); await page.reload({ waitUntil: 'load' }); await open();
+    is(await page.evaluate(() => { switchTab('dashboard'); return document.getElementById('view-dashboard').dataset.dv; }), 'time', 'kept after a reload');
+    // Under 30 trades an estimate says so first, and names how many there are.
+    const few = await page.evaluate(() => {
+      state.signals = Array.from({ length: 12 }, (_, i) => ({ id: 'f' + i, key: 'f' + i, kind: 'trendline', date: '2026-11-' + String(3 + i).padStart(2, '0'), time: '10:00', symbol: 'ETHUSD', side: 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D', filled: true, outcome: i % 3 ? '+1.5R' : 'SL', resultR: i % 3 ? 1.5 : -1, hasReportR: true, price: 100, entry: 100, stop: 95 }));
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '' }); switchTab('signals'); renderAll();
+      const a = s => { const e = document.querySelector(s + ' .cx-a'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+      setSigSec('est'); vwSet('est', 'all'); const e = a('[data-sigsec="est"]'); setSigSec('overview'); vwSet('overview', 'next'); return [e, a('#pl_overview')];
+    });
+    check(few.every(x => /^Too few trades to (trust|tell): 12 trades in this view, an estimate needs 30 or more\.$/.test(x)), 'few trades are named first: ' + JSON.stringify(few));
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Buttons on top: a tapped day, week row and half hour open their trades, typing is kept, one Settings card at a time, few trades said first');
+  errs.forEach(e => { console.log('     ' + e); failures.push('view taps: ' + e); });
+}
+
 // Home and Alert vs my trade on the look people see (v.365, after v.363 left them short: lakky, 2026-12-22, "it shows no data properly",
 // "it cuts soo many information"). A CoinDCX report trade has no stop of its own, so its R came out as 0.0R / a dash and its side as LONG;
 // Alert vs my trade read 0 when the filters kept none of the traded alerts. Every figure by hand.
@@ -9375,10 +9437,18 @@ async function autoTradeRun() {
       const w = botVsBacktest(S, c, o, 400);
       out.after = w.n; out.botN = w.botN; out.html = /Bot vs backtest, last 7 days/.test(botVsHtml(w)) && /last 30 days/.test(botVsHtml(w, 30)) && /Not in the backtest/.test(botVsHtml(w));
       out.want = { extra: 1, same: done[0] ? 1 : 0, diff: done[1] ? 1 : 0, missed: v.n.missed - Math.min(2, done.length) };
+      // v.367: once the scanner's history is rebuilt its alerts have other keys than the ones the bot was sent. The same line or
+      // level within a day is the same alert; one of 3 days later, and a second order on the same alert, are not in the backtest.
+      const kb = done.map(r => ({ r, k: botKeyOf(r.key) })).filter((x, i, L) => x.k.t && L.every((y, j) => j === i || y.k.base !== x.k.base || Math.abs(y.k.t - x.k.t) > 6 * 864e2));
+      const live = (x, later) => (x.k.base.endsWith('|br') ? 'tlbreak|' + x.k.base.slice(3, -3) : x.k.base) + '@' + (x.k.t + later), br = kb.filter(x => x.k.base.endsWith('|br')).slice(0, 2), no = kb.filter(x => !x.k.base.endsWith('|br')).slice(0, 2), two = br.concat(no);
+      state.ui.botOrders = Object.assign({}, keep, { list: two.map(x => mk(live(x, 3600), x.r.bt)).concat(two.length ? [mk(live(two[0], 7200), 0.5), mk(live(two[two.length - 1], 3 * 86400), 0.5)] : []) });
+      const z = botVsBacktest(S, c, o, 400);
+      out.names = { br: br.length, no: no.length, other: two.every(x => live(x, 3600) !== x.r.key), n: z.n, eg: done.slice(0, 2).map(r => r.key) };
       state.ui.botOrders = keep; renderSignalsTable();
       out.card = !!document.getElementById('botVsBt');
       return out;
     });
+    check(vs.names.br > 0 && vs.names.no > 0 && vs.names.other && vs.names.n.same === vs.names.br + vs.names.no && vs.names.n.extra === 2 && vs.names.n.diff === 0, 'the bot\'s own keys find the rebuilt alerts: ' + JSON.stringify(vs.names));
     check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
     // v.305: Skipped by the bot (lakky, 2026-12-14: "Build 1 and 2"). Alerts the live bot passed on, played with the
     // rules of the setup that would have taken them: the same result as the setup's own replay.
@@ -9391,8 +9461,10 @@ async function autoTradeRun() {
       ['trend', 'brk', 'fib'].forEach(k => {
         const it = pick(k);
         if (!it) return;
-        want[it.key] = { r: it.o.r, set: S.find(s => s.k === k).label };
-        list.push({ id: it.key, pair: 'B-' + it.coin + '_USDT', sym: it.coin, side: it.pr.signal.side === 'short' ? 'short' : 'long', t: Math.round(it.t / 1000), status: 'skipped', why: why[k], kind: kindOf[k], setup: '', cid: '', cname: '', lvl: '' });
+        // Two of them under the key the bot was sent, as after a rebuild of the history (v.367).
+        const x = botKeyOf(it.key), id = k === 'trend' || !x.t ? it.key : (x.base.endsWith('|br') ? 'tlbreak|' + x.base.slice(3, -3) : x.base) + '@' + (x.t + 1800); if (id !== it.key) out.other = (out.other || 0) + 1;
+        want[id] = { r: it.o.r, set: S.find(s => s.k === k).label };
+        list.push({ id, pair: 'B-' + it.coin + '_USDT', sym: it.coin, side: it.pr.signal.side === 'short' ? 'short' : 'long', t: Math.round(it.t / 1000), status: 'skipped', why: why[k], kind: kindOf[k], setup: '', cid: '', cname: '', lvl: '' });
       });
       const t0 = list.length ? list[0].t : Math.round(Date.now() / 1000) - 3600;
       list.push({ id: 'nope|1', pair: 'B-ZZZ_USDT', sym: 'ZZZ', side: 'long', t: t0, status: 'error', why: 'CoinDCX said no', kind: 'TL', setup: '', cid: '', cname: '', lvl: '' });
@@ -9420,7 +9492,7 @@ async function autoTradeRun() {
       return out;
     });
     const skNews = skp.cats.split(',').filter(x => x === 'news').length;
-    check(skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && /\d+ alerts/.test(skp.head)
+    check(skp.other > 0 && skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && /\d+ alerts/.test(skp.head)
       && skp.chip && skp.open && skp.filtered.length === skNews && skp.filtered.every(x => x === 'news'), 'skipped by the bot: ' + JSON.stringify(skp));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
@@ -13978,7 +14050,7 @@ const CHECKS = [
   bestSettingsOptionsRun, bestSettingsHonestRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
-  sigBacktestRun, monthRunTest, reportChartsRun, breakdownsRun, homeVsMeRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
+  sigBacktestRun, monthRunTest, reportChartsRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
   demoAccountRun, demoRealRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
