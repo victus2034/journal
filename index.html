@@ -90,8 +90,6 @@
     html.light .hover\:bg-white\/5:hover{background-color:#eef2f7}
     html.light input,html.light select,html.light textarea{color:#0f172a;color-scheme:light}
     html.light .mnav{background:#fff;border-top-color:#dbe2ec}
-    html.light ::-webkit-scrollbar-track{background:#eef2f7}
-    html.light ::-webkit-scrollbar-thumb{background:#c8d2e0}
   </style>
   <script>try { if (localStorage.getItem('tapeAndTarget.theme') === 'light') document.documentElement.classList.add('light'); } catch (e) {}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -104,10 +102,15 @@
     details.menu > summary::-webkit-details-marker { display: none; }
     details > summary .chev { transition: transform .15s; }
     details[open] > summary .chev { transform: rotate(90deg); }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #05080E; }
-    ::-webkit-scrollbar-thumb { background: #1B283E; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #2A3D5D; }
+    /* Scroll bars on a laptop (v.369, lakky 2026-12-23: "hard to find scroll bar i want the way study journal has"): the
+       browser's own wide bar with arrows, in the Study journal's greys (it was 6px and nearly the page's colour). A box that
+       scrolls inside the page gets the same one. Its room is kept on a view too short to scroll, so nothing moves sideways
+       from view to view. Phones and iPads keep their own. A ::-webkit-scrollbar rule here does nothing in Chrome. */
+    @media not all and (pointer:coarse) {
+      html { scrollbar-color: #9f9f9f #2c2c2c; scrollbar-gutter: stable; }
+      html.light { scrollbar-color: #6f6a5e #e9e4d9; }
+      #modalSheetBody { margin-right: -.5rem; padding-right: .5rem; } /* the bar stands clear of the fields */
+    }
     .mono-num { font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
     .dashed-breach { border-style: dashed !important; }
   </style>
@@ -148,8 +151,6 @@
     .text-slate-400{color:var(--mut)!important}
     .text-slate-500,.text-slate-600{color:var(--dim)!important}
     input,select,textarea{background-color:var(--inset)!important;border-color:var(--line2)!important;color:var(--txt)!important}
-    ::-webkit-scrollbar-track{background:var(--bg)}
-    ::-webkit-scrollbar-thumb{background:var(--line2)}
     /* Header: flat, one hairline under it */
     header.sticky{background:color-mix(in srgb,var(--bg) 88%,transparent)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
     #appVerPill{background:transparent!important;border-color:var(--line2)!important;color:var(--dim)!important;font-weight:500!important}
@@ -27628,6 +27629,7 @@
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
       { v: '2026-12-23.370', pr: 277, title: 'Losing phase: win rate and max drawdown', pts: ['Best mixes has a Win rate and a Max drawdown column, for every mix, yours and normal. Max drawdown is in R and in % of the account at your Demo account\'s risk', 'Best by has Win rate and Max drawdown too, also in TP and trail, Trail SL, EMA, BTC volatility and ADX. By those two only settings that keep at least half of the trades count', 'Worst fall is now called Max drawdown on this tab: the same number'] },
+      { v: '2026-12-23.369', pr: 276, title: 'Laptop: a scroll bar you can find', pts: ['The scroll bar on the right is wide with arrows now, like in the Study journal, and stands out in dark and light. It was thin and nearly the colour of the page', 'Lists and popups that scroll (What\'s new, New trade, a trade\'s panel) have the same one', 'Its room is kept on a short view, so nothing moves sideways when you go from one view to another'] },
       { v: '2026-12-23.368', pr: 275, title: 'Losing phase: Trail SL, a For list, every setting tested', pts: ['New Trail SL line in the Losing phase row: Off, BE, SL shift or a stop that follows the price, with its own time. For is now one list: until I win, 1 to 6 days, 1 week or 2 weeks', 'The Losing phase tab shows the numbers of every TP and trail, Trail SL, EMA, BTC volatility and ADX setting, also when that row is on for every trade. Tap one to use it', 'Best mixes finds the best 2 or 3 settings together, by R ÷ fall or by total R. Best settings tries the new ones too'] },
       { v: '2026-12-23.367', pr: 274, title: 'Buttons on top on every tab', pts: ['Signals, Analysis, Dashboard and Settings now work like Breakdowns: tap a button, read the answer in one line, the table and its main numbers stand side by side in the same place every time. The Backtest report was over 6 screens long; each of its 19 views fits about one', 'Nothing is cut: every number is still there, each in one place. On an iPad and a phone the wide tables become two-line rows or cards, so no column runs off the side', 'Fixed: since the 22 Dec history update the bot\'s trades read "Not in the backtest" and its skipped alerts "not loaded". They find their alert again'] },
       { v: '2026-12-23.366', pr: 273, title: 'Market: every row shows its real numbers', pts: ['By BTC trend and By BTC move counted only alerts whose prices were already read, so the rows outside your BTC filter were far too low: on Trendline slot 5 Sideways showed 1 to 5 trades, it is 1,000 (-189.71R)', 'Market now reads the missing prices by itself. A row says how many are to go and shows its numbers once all of its own are in; if some can\'t be read it says so, with Retry', 'Reading prices takes about half the time on every section: the tab redraws less while it reads'] },

@@ -13569,6 +13569,50 @@ async function sideMenuRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Left menu shrinks to icons, › opens it over the page');
 }
 
+// The laptop's scroll bar is easy to find (v.369, lakky 2026-12-23: "hard to find scroll bar i want the way study journal has"):
+// the browser's own wide bar, that stands out in dark and light, on the page and in a popup; nothing moves sideways on a view too
+// short to scroll; a phone keeps its own. A browser started for tests hides its scroll bars, so this check starts one that shows them.
+async function scrollBarRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const own = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    const open = async o => {
+      const ctx = await own.newContext(o), page = await ctx.newPage();
+      await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+      await ctx.addInitScript(s => { window.__scannerOpen = true; localStorage.setItem('tapeAndTarget.v2', s); }, JSON.stringify(seed));
+      page.on('pageerror', e => errs.push('page error: ' + e.message));
+      await page.goto(base, { waitUntil: 'load' });
+      return page;
+    };
+    const page = await open({ viewport: { width: 1536, height: 730 } });
+    const look = tall => page.evaluate(tall => {
+      const root = document.documentElement, main = document.querySelector('main'), nums = c => c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const f = c.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+      const ratio = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+      main.style.cssText = tall ? 'min-height:3000px' : 'display:none';
+      const c = getComputedStyle(root).scrollbarColor, n = c === 'auto' ? null : nums(c);
+      const o = { scrolls: root.scrollHeight > innerHeight, bar: innerWidth - root.clientWidth, wide: document.body.getBoundingClientRect().width,
+        onTrack: n && +ratio(n.slice(0, 3), n.slice(3, 6)).toFixed(1), onPage: n && +ratio(n.slice(0, 3), nums(getComputedStyle(document.body).backgroundColor).slice(0, 3)).toFixed(1) };
+      main.style.cssText = ''; return o;
+    }, tall);
+    for (const theme of ['dark', 'light']) {
+      if (theme === 'light') await page.evaluate(() => toggleTheme());
+      const long = await look(true), short = await look(false);
+      check(long.scrolls && long.bar >= 12, theme + ': the bar is ' + long.bar + 'px wide');
+      check(long.onTrack >= 3 && long.onPage >= 3, theme + ': the bar does not stand out: ' + JSON.stringify(long));
+      check(!short.scrolls && short.wide === long.wide, theme + ': the page moves sideways between a long and a short view: ' + long.wide + ' / ' + short.wide);
+    }
+    const list = await page.evaluate(() => { openWhatsNew(); const l = document.querySelector('.wn-list'); return { scrolls: l.scrollHeight > l.clientHeight, bar: l.offsetWidth - l.clientWidth }; });
+    check(list.scrolls && list.bar >= 12, 'a list that scrolls in a popup: ' + JSON.stringify(list));
+    const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const own390 = await phone.evaluate(() => ({ color: getComputedStyle(document.documentElement).scrollbarColor, wide: document.documentElement.clientWidth }));
+    check(own390.color === 'auto' && own390.wide === 390, 'a phone keeps its own scroll bar: ' + JSON.stringify(own390));
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n')[0]); }
+  await own.close();
+  errs.forEach(e => { console.log('     ' + e); failures.push('scroll bar: ' + e); });
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Laptop scroll bar: wide, stands out in dark and light, nothing moves sideways, phones keep theirs');
+}
+
 async function hideZoneRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -14322,7 +14366,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, sigKeyKeepRun, speedRun, pushRun, backupRestoreRun, lockedRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, backupRestoreRun, lockedRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
