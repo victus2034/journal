@@ -2705,13 +2705,13 @@ async function reportChartsRun(seed) {
         const tap = !plCx.g ? [] : [plCx.g.at ? 1 : 0, plCx.g.count - 1].map(i => { plCxShow(i); return one(document.getElementById('plCxRead').innerText); });
         const facts = {}; c.querySelectorAll('.cx-facts > div').forEach(d => { const t = [...d.children].map(x => one(x.innerText)); facts[t[0]] = t.slice(1).join(' | '); });
         out[k] = { on, many, q: one(c.querySelector('.cx-q').innerText), a: one(c.querySelector('.cx-a').innerText), facts, tap, rows: [...c.querySelectorAll('#plCxNums tbody tr')].map(tr => [...tr.children].map(x => one(x.textContent)).join(' ')), bars: [...c.querySelectorAll('#plCxPlot .cx-b')].map(b => /neg/.test(b.getAttribute('fill')) ? '-' : /pos/.test(b.getAttribute('fill')) ? '+' : '.').join(''), svg: [...c.querySelectorAll('#plCxPlot text')].map(t => t.textContent),
-          tbl: [...c.querySelectorAll('#plSumT tbody tr, #plBdT tbody tr')].map(tr => [...tr.children].map(x => one(x.textContent)).join(' ')) };
+          tbl: [...c.querySelectorAll('#plSumT tbody tr, #plBdT tbody tr, #plFqT tbody tr')].map(tr => [...tr.children].map(x => one(x.textContent)).join(' ')) };
       });
       return out;
     }, plan);
     const is = (got, want, m) => check(got === want, m + ': ' + JSON.stringify(got) + ' not ' + JSON.stringify(want));
     is(v.first, 'sum', 'opens on Summary'); check(v.gone, 'the old equity, spread and big wins blocks are gone');
-    is(v.chips, 'Summary, Growth, Falls, Win / loss sizes, Big wins, Losing runs, Year, Month, Weekday, Time of day, Calendar, Long / short, Break down by, What to cut, BTC trend, Top coins, How they ended, Stop width, Thin stops', 'the buttons');
+    is(v.chips, 'Summary, Trade frequency, Growth, Falls, Win / loss sizes, Big wins, Losing runs, Year, Month, Weekday, Time of day, Calendar, Long / short, Break down by, What to cut, BTC trend, Top coins, How they ended, Stop width, Thin stops', 'the buttons');
     check(/14 trades · 3 Nov 2025 – 10 Mar 2026/.test(v.head), 'the days it covers run to today: ' + v.head);
     const want = {
       growth: ['Yes. +6.9R in 4 months, and 1 of 2 years made money.', { Total: '+6.9R | 14 trades', 'Average trade': '+0.49R | after fees', 'Average month': '+1.7R | 4 months', 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', Now: 'At its high | last new high 25 Feb 2026' },
@@ -2751,6 +2751,9 @@ async function reportChartsRun(seed) {
       // Tables: the 95% ranges are Student's t on 14 results (±2.160 × 1.963 ÷ √14) and Wilson's for 6 wins of 14; ten weeks have a trade, four of them up.
       sum: ['Too few to tell: only 14 trades, needs 30+.', { Sample: 'Too few to trust · 14 | under 30 results: one or two trades swing it', 'Average R, 95% range': '−0.64R to +1.63R | average +0.49R: could still be zero', 'Win rate, 95% range': '21% to 67% | now 43% · break-even 28% at this payoff', 'First half · second half': '+0.20R · +0.79R | 7 · 7 alerts per half: same sign in both halves', 'Months · weeks in profit': '2 of 4 · 4 of 10 | net R above zero', 'Still open': '0 | nothing waiting' }, [], [], '',
         ['Fill rate 100.0% 14 filled, 0 not', 'R a week +0.38R over 18 weeks', 'Average win +2.33R 6 trades', 'Average loss −0.89R 8 trades', 'Payoff ratio 2.63 average win / average loss · needs 28% wins to break even', 'Recovery factor 1.35 total / worst fall · longest 7 alerts under a high', 'Streaks 4 W · 6 L most wins and most losses in a row', 'Best / worst +5.00 / −1.00 R, single trade', 'Spread (SD) 1.96R how far results swing · SQN 0.94 weak', 'Alerts a day 0.1 in this view · 128 days']],
+      // 13 days with a trade in 128. The waits between them: 2 9 18 2 5 10 7 13 12 23 2 11, then 13 to today; a year's row cuts them at New Year.
+      freq: ['A trade comes about every 10 days: 14 trades on 13 of 128 days, one at a time.', { 'Right now': '13 days without a trade | the last one came on 25 Feb 2026', 'Usual wait': '9.5 days | 50% of the waits are 9.5 days or less', 'Trades a week': '0.8 | 14 trades in 128 days', 'Busiest month': '5 trades | Dec 2025', 'Months with no trade': '1 of 5 | Mar 2026', 'Usual time': '05:30 | 50% come at the daily close' }, [], [], '',
+        ['Overall every 9.8 days 3.3 a month 14 13 of 128 1.1 23 days 20 Jan – 12 Feb 2026', 'In each year', '2025 every 7.4 days 4.6 a month 9 8 of 59 1.1 18 days 14 Nov – 2 Dec', '2026 every 14 days 2.2 a month 5 5 of 69 1.0 23 days 20 Jan – 12 Feb']],
       by: ['By long / short, Long made the most (+4.90R), Short made the least (+2.00R).', {}, [], [], '', ['Long +4.90R 7 7 100% 57% +0.70 3.33 −1.10 +3.50 −1.00', 'Short +2.00R 7 7 100% 29% +0.29 1.40 −5.00 +5.00 −1.00']]
     };
     for (const k of Object.keys(want)) {
@@ -2783,7 +2786,7 @@ async function reportChartsRun(seed) {
     // One side, one trade, no loss, nothing: every chart still says something and never NaN.
     const odd = await page.evaluate(() => {
       const G = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), out = [], sets = { one: G.slice(0, 1), wins: G.filter(x => x.o.r > 0), losses: G.filter(x => x.o.r < 0), longs: G.filter(x => x.pr.signal.side === 'long') };
-      for (const n of Object.keys(sets)) { withOutcomeCache(() => inSigScope(() => { plCharts(sets[n], sets[n].map(x => x.pr)); })); for (const [k] of PL_CX) { plCxSet(k); const t = document.getElementById('plCx').innerText + [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).join(' '); if (/NaN|undefined|Infinity|null/.test(t) || !document.querySelector('#plCx .cx-a').innerText.trim()) out.push(n + ' ' + k + ': ' + t.slice(0, 120)); } }
+      for (const n of Object.keys(sets)) { withOutcomeCache(() => inSigScope(() => { plCharts(sets[n], sets[n].map(x => x.pr)); })); for (const [k, f] of PL_CX.flatMap(([k]) => k === 'freq' ? PL_FQ.map(([f]) => [k, f]) : [[k]])) { if (f) state.ui.plFq = f; plCxSet(k); const t = document.getElementById('plCx').innerText + [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).join(' '); if (/NaN|undefined|Infinity|null/.test(t) || !document.querySelector('#plCx .cx-a').innerText.trim()) out.push(n + ' ' + (f || k) + ': ' + t.slice(0, 120)); } }
       return out;
     });
     check(!odd.length, 'odd views: ' + odd.join(' | '));
@@ -2791,6 +2794,111 @@ async function reportChartsRun(seed) {
   await ctx.close();
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Backtest report: every view, by hand');
   errs.forEach(e => { console.log('     ' + e); failures.push('report charts: ' + e); });
+}
+
+// v.371 (lakky, 2026-12-23: "it tell me trades frequency ... in every 3 days a trade is punch and in bullish trend every 4 days a trades
+// punch and how much long it goes without a trade and reason also and years wise trades frequency"): Backtest report > Trade frequency.
+// 21 made-up alerts over 100 days and a made-up BTC trend: every day, wait, reason, filter and hour on the four pages counted by hand.
+async function tradeFreqRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); }, is = (got, want, m) => { const [g, w] = [got, want].map(x => typeof x === 'string' ? x : JSON.stringify(x)); check(g === w, m + ': ' + g + ' not ' + w); };
+  // Alert (IST), coin, side, broke the line, R, filled, closed. Trades: 2 on 2 Dec, then one on 5 Dec, 22 Dec, 12 Jan, 14 Jan, 13 Feb, 23 Feb and
+  // 5 Mar (still open). The filters are With trend, Mon - Fri and 2 a day; the rest did not get through them, or was not filled.
+  const plan = [['2025-12-01 05:30', 'QQQ', 'short', 1, -1, '2025-12-01 06:00', '2025-12-01 18:00'],   // against the trend
+    ['2025-12-02 05:30', 'AAA', 'long', 1, 2, '2025-12-02 06:00', '2025-12-06 06:00'], ['2025-12-02 05:30', 'BBB', 'long', 1, -1, '2025-12-02 12:00', '2025-12-05 12:00'],
+    ['2025-12-02 14:00', 'PPP', 'long', 1, -1, '2025-12-02 15:00', '2025-12-02 18:00'],   // the third of the day
+    ['2025-12-05 05:30', 'CCC', 'long', 1, 1, '2025-12-05 06:00', '2025-12-06 06:00'], ['2025-12-22 05:30', 'DDD', 'long', 0, -1, '2025-12-22 06:00', '2026-01-01 06:00'],
+    ['2026-01-01 05:30', 'JJJ', 'long', 1, -1, '2026-01-01 06:00', '2026-01-01 18:00'], ['2026-01-02 05:30', 'KKK', 'short', 1, -1, '2026-01-02 06:00', '2026-01-02 18:00'],   // BTC sideways
+    ['2026-01-12 05:30', 'AAA', 'short', 1, 2, '2026-01-12 06:00', '2026-01-18 06:00'], ['2026-01-14 14:00', 'BBB', 'short', 0, -1, '2026-01-14 18:00', '2026-01-15 18:00'],
+    ['2026-01-20 05:30', 'FFF', 'long', 1, -1, '2026-01-20 06:00', '2026-01-20 18:00'],   // against the trend
+    ['2026-01-24 05:30', 'GGG', 'long', 1, -1, '2026-01-24 06:00', '2026-01-24 18:00'],   // Saturday, and against the trend
+    ['2026-02-01 05:30', 'HHH', 'short', 1, -1, '2026-02-01 06:00', '2026-02-01 18:00'],  // Sunday
+    ['2026-02-04 05:30', 'III', 'long', 1, -1, '2026-02-04 06:00', '2026-02-04 18:00'],   // against the trend
+    ['2026-02-13 14:00', 'CCC', 'short', 1, 1, '2026-02-13 18:00', '2026-03-03 18:00'],
+    ['2026-02-14 05:30', 'MMM', 'short', 1, -1, '2026-02-14 06:00', '2026-02-14 18:00'],  // Saturday
+    ['2026-02-23 05:30', 'DDD', 'long', 1, 1, '2026-02-23 06:00', '2026-02-25 06:00'], ['2026-02-25 05:30', 'LLL', 'long', 1, null, '', ''],   // never filled
+    ['2026-03-05 05:30', 'EEE', 'long', 1, null, '2026-03-05 06:00', ''],                 // still open
+    ['2026-03-09 05:30', 'NNN', 'short', 1, -1, '2026-03-09 06:00', '2026-03-09 18:00'], ['2026-03-10 05:30', 'OOO', 'short', 1, -1, '2026-03-10 06:00', '2026-03-10 18:00']];   // against the trend
+  const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await startAt(page, new Date('2026-03-10T20:00:00+05:30'));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded && !mktLoading, null, { timeout: 15000 });
+    await page.evaluate(plan => {
+      const at = t => t ? Date.parse(t.replace(' ', 'T') + ':00+05:30') / 1000 : null, off = { sigTgt: '', sigMarket: '', sigCoins: '', sigAssets: '', sigChan: '', sigDay: '', sigTf: '', sigTlType: '', mvFilter: '', sigGrade: '', sigEma: '', sigVol: '', sigAdx: '', sigLp: null, sigBig: 0, sigOne: false, sigNews: 'keep' };
+      window.fqPut = (rows, ui, market) => {
+        state.signals = rows.map(([t, sym, side, br, r, fill, end], i) => ({ id: 'fq' + i, key: 'tl|' + sym + '|1d|' + ((side === 'long') === !!br ? 1 : 0) + '|' + i + '|' + (i + 1) + (br ? '|br' : ''), kind: 'trendline', date: t.slice(0, 10), time: t.slice(11), symbol: sym + (market === 'NSE' ? '' : 'USD'), side, score: '', market: market || 'CRYPTO', timeframe: '1D', channel: (market || 'CRYPTO') + ' 1D',
+          filled: !!fill, fillTs: at(fill), endTs: at(end), outcome: r == null ? '' : r > 0 ? '+1R' : 'SL', resultR: r, hasReportR: r != null, entry: 100, price: 100, stop: side === 'long' ? 98 : 102 }));
+        Object.assign(state.ui, off, { sigKind: 'trendline', sigPeriod: { mode: 'custom', from: '2025-12-01', to: '' }, mktFilter: 'wtr', mktTf: '4h', sigDow: 'mon,tue,wed,thu,fri', sigCap: 2, sigCapWin: '1d' }, ui);
+        switchTab('signals'); renderAll(); setSigSec('report'); plCxSet('freq');
+      };
+      // BTC: bullish to 30 Dec, sideways to 9 Jan, bearish to 18 Feb, then bullish. A 4h candle every 4 hours, the last one at 20:00 today.
+      const trend = []; for (let t = at('2025-11-30 00:00'); t <= at('2026-03-10 20:00'); t += 14400) trend.push({ from: t, bias: t < at('2025-12-31 00:00') ? 'bull' : t < at('2026-01-10 00:00') ? 'side' : t < at('2026-02-19 00:00') ? 'bear' : 'bull' });
+      mkt4hTrend = () => trend; mktNeedsFetch = () => false;
+      // What the four pages say, each opened with its button.
+      const one = s => String(s).replace(/\s+/g, ' ').trim();
+      window.fqRead = () => Object.fromEntries(['often', 'waits', 'why', 'more'].map(k => {
+        const b = document.querySelector('#plCx [data-fq="' + k + '"]'); b.click(); const c = document.getElementById('plCx'), facts = {};
+        c.querySelectorAll('.cx-facts > div').forEach(d => { const t = [...d.children].map(x => one(x.innerText)); facts[t[0]] = t.slice(1).join(' | '); });
+        return [k, { q: one(c.querySelector('.cx-q').innerText), a: one(c.querySelector('.cx-a').innerText), on: [...c.querySelectorAll('[data-fq][aria-pressed="true"]')].map(x => x.dataset.fq).join(), head: one([...c.querySelectorAll('thead th')].map(x => x.textContent).join(' | ')), rows: [...c.querySelectorAll('tbody')].map(T => [...T.rows].map(r => one(r.innerText))), facts,
+          tap: plCx.g ? [...Array(plCx.g.count).keys()].map(i => plCx.v.pick(i, plCx.g).join(' > ')) : [], bars: plCx.g ? document.querySelectorAll('#plCxPlot .cx-b').length : 0, words: [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).filter(x => /^\d{4}$|trade/.test(x)).join(', '), foot: one((c.querySelector('.pl-pager') || {}).innerText || ''), odd: /NaN|undefined|Infinity|null/.test(c.innerText) }];
+      }));
+    }, plan);
+    const read = (rows, ui, market) => page.evaluate(([rows, ui, market]) => { fqPut(rows, ui, market); return fqRead(); }, [rows, ui, market]);
+    const same = (got, want, m) => { for (const k of Object.keys(want)) for (const f of Object.keys(want[k])) is(got[k][f], want[k][f], m + ', ' + k + ', ' + f); check(!Object.values(got).some(x => x.odd), m + ': a broken number'); };
+    // 1 Dec - 10 Mar is 100 days, 8 of them with a trade. BTC was bullish for 49.8 days, sideways for 10, bearish for 40; the longest wait in a
+    // bullish trend is 5 -> 22 Dec, as the one from 22 Dec has 8.8 days to its end and 4.2 more after 19 Feb.
+    same(await read(plan, {}), {
+      often: { q: 'How often does a trade come?', on: 'often', a: 'A trade comes about every 13 days: 8 trades and 1 still open on 8 of 100 days, one at a time.', head: '| A trade comes every | Trades a month | Trades | Days with a trade | Trades that day | Longest wait',
+        rows: [['Overall 13 days 2.7 9 8 of 100 1.1 30 days 14 Jan – 13 Feb 2026', 'In each BTC trend (4h)', 'Bullish 50% of the time 10 days 3.7 6 5 of 50 1.2 17 bullish days', 'Bearish 40% of the time 13 days 2.3 3 3 of 40 1.0 30 bearish days', 'Sideways 10% of the time never No trade in 10 sideways days: your BTC day filter (With trend) skips them',
+          'In each year', '2025 10 days 3.9 4 3 of 31 1.3 17 days 5 Dec – 22 Dec', '2026 14 days 2.2 5 5 of 69 1.0 30 days 14 Jan – 13 Feb']],
+        facts: { 'Right now': '5 days without a trade | the last one came on 5 Mar 2026, still open', 'Usual wait': '10 days | 57% of the waits are 10 days or less', 'Trades a week': '0.6 | 9 trades in 100 days', 'Busiest month': '4 trades | Dec 2025', 'Months with no trade': 'None | every month had one', 'Usual time': '05:30 | 75% come at the daily close' } },
+      // The waits: 1 (from the start), 3, 17, 21, 2, 30, 10, 10, then 5 to today.
+      waits: { a: 'The longest was 30 days (14 Jan – 13 Feb 2026).', rows: [['14 Jan – 13 Feb 2026 30 4 BTC day left out 3: BTC was sideways or against the alert · Weekday 2', '22 Dec 2025 – 12 Jan 2026 21 2 BTC day left out all 2: BTC was sideways or against the alert', '5 Dec – 22 Dec 2025 17 0 No alert came', '23 Feb – 5 Mar 2026 10 1 No result 1 alert passed your filters: 1 unfilled', '13 Feb – 23 Feb 2026 10 1 Weekday left out the only one']],
+        facts: { 'Right now': '5 days | the 6th longest so far, since 5 Mar 2026', 'Usual wait': '10 days | 57% of the waits are 10 days or less', 'Waits over 2 weeks': '3 times | in 3 months', 'BTC right now': 'Bullish | its 4h trend' }, foot: 'One alert can fail several filters, so the reasons add up to more than the alerts that came.',
+        // A line for each of the 8 days, a band for each of the 5 waits: the one over New Year stands in both years.
+        bars: 14, words: '2025, 4 trades, 2026, 5 trades', tap: ['14 Jan – 13 Feb 2026 > 30 days without a trade · 4 alerts came: BTC day left out 3 · Weekday 2', '22 Dec 2025 – 12 Jan 2026 > 21 days without a trade · 2 alerts came: BTC day left out all 2', '5 Dec – 22 Dec 2025 > 17 days without a trade · No alert came', '23 Feb – 5 Mar 2026 > 10 days without a trade · 1 alert came: No result 1 alert passed your filters: 1 unfilled', '13 Feb – 23 Feb 2026 > 10 days without a trade · 1 alert came: Weekday left out the only one',
+          '2 Dec – 5 Dec 2025 > 3 days without a trade · No alert came', '12 Jan – 14 Jan 2026 > 2 days without a trade · No alert came', '5 Mar 2026 – now > 5 days without a trade · 2 alerts came: BTC day left out all 2', '2 Dec 2025 > 2 trades: AAA, BBB · +1.0R together', '5 Dec 2025 > 1 trade: CCC · +1.0R', '22 Dec 2025 > 1 trade: DDD · −1.0R', '12 Jan 2026 > 1 trade: AAA · +2.0R', '14 Jan 2026 > 1 trade: BBB · −1.0R', '13 Feb 2026 > 1 trade: CCC · +1.0R', '23 Feb 2026 > 1 trade: DDD · +1.0R', '5 Mar 2026 > 1 trade: EEE · still open'] },
+      why: { a: 'BTC day stops the most: it left out 8 of 21 alerts (38%). About 1 in 2 alerts becomes a trade.', rows: [['BTC day With trend (4h) 8 38% 7', 'Weekday Mon – Fri 3 14% 2', '11 passed all of these. Then:', 'Max trades 2 a day 1 5% 1', 'No result 1 unfilled 1 5% 1', 'Became trades the 8 in this report, 1 still open 9 43% 1 in 2']],
+        facts: { 'Alerts that came': '21 | 0.2 a day', 'Became trades': '9 | 43%, about 1 in 2', 'Days with no trade': '92 | of 100 days, 92%', 'All alerts left out': '10 days | 11% of the days with no trade', 'No alert came at all': '81 days | and on 1 day one passed with no result' } },
+      // Open for 4 3 1 10 6 1 18 2 days, and 5.6 so far: 50.6 of 99.8 days. AAA, BBB and CCC ran together on 5 Dec; one or more was open for 43.6 days.
+      more: { a: 'Up to 3 at once (5 Dec 2025), 0.5 on average. A trade usually stays open 3.5 days.', rows: [['1 trade 7 88%', '2 trades 1 13%', '3 trades 0 0%', '4 trades 0 0%', '5 or 6 0 0%', '7 or more 0 0%'], ['Under a day 0 0%', '1 to 3 days 3 38%', '3 to 7 days 3 38%', '1 to 2 weeks 1 13%', '2 to 4 weeks 1 13%', 'Over 4 weeks 0 0%'], ['RS TL BR 5 56%', 'SP TL BR 2 22%', 'Support TL 1 11%', 'Resistance TL 1 11%', 'Long 6 67%', 'Short 3 33%']],
+        facts: { 'Most open at once': '3 trades | 5 Dec 2025', 'Open on average': '0.5 | trades at a time', 'Nothing open': '56% | of the time, no trade running', 'Busiest day': '2 trades | 2 Dec 2025', 'Longest open': '18 days | CCC, 13 Feb – 3 Mar 2026' } }
+    }, 'the filters on');
+    // A tap on the longest band and on a trade's line, with a real pointer; the band's row lights up. While a filter's candles load it says so.
+    await page.click('#plCx [data-fq="waits"]'); await page.evaluate(() => document.getElementById('plCxPlot').scrollIntoView({ block: 'center' }));
+    const hit = async i => { const b = await (await page.$('#plCxPlot .cx-b[data-i="' + i + '"]')).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return page.evaluate(() => document.getElementById('plCxRead').innerText.replace(/\s+/g, ' ').trim() + ' / ' + [...document.querySelectorAll('#plCxNums tr.on')].map(r => r.cells[1].innerText).join()); };
+    is(await hit(0), '14 Jan – 13 Feb 2026 30 days without a trade · 4 alerts came: BTC day left out 3 · Weekday 2 / 30', 'a tap on the longest wait'); is(await hit(15), '5 Mar 2026 1 trade: EEE · still open / ', 'a tap on the last trade');
+    is(await page.evaluate(() => { renderSignalsTable(); return document.getElementById('plCxRead').innerText.replace(/\s+/g, ' ').trim(); }), '5 Mar 2026 1 trade: EEE · still open', 'the tapped day stays through a redraw');
+    const wait = await page.evaluate(() => { const real = sigRuleTests; sigRuleTests = () => null; renderSignalsTable(); const r = fqRead(); sigRuleTests = real; renderSignalsTable(); return [r.why.a, r.waits.rows[0][0], Object.values(r).some(x => x.odd)]; });
+    is(wait, ['Still reading the candles behind your filters.', '14 Jan – 13 Feb 2026 30 … still reading the candles', false], 'while the candles load');
+    // No filters, and BTC's day trend (a day is 05:30 to 05:30): bullish through 31 Dec, then bearish. Every alert with a result is a trade: 20 on 18 days.
+    await page.evaluate(() => { mktTrendOn = d => ({ bias: d < '2026-01-01' ? 'bull' : 'bear' }); });
+    same(await read(plan, { mktFilter: '', mktTf: '1d', sigDow: '', sigCap: 0 }), {
+      often: { a: 'A trade comes about every 6 days: 19 trades and 1 still open on 18 of 100 days, one at a time.', rows: [['Overall 5.6 days 6.1 20 18 of 100 1.1 17 days 5 Dec – 22 Dec 2025', 'In each BTC trend', 'Bullish 31% of the time 7.8 days 5.8 6 4 of 31 1.5 17 bullish days', 'Bearish 69% of the time 4.9 days 6.2 14 14 of 69 1.0 10 bearish days', 'Sideways 0% of the time never BTC was not sideways in these days',
+        'In each year', '2025 7.8 days 5.9 6 4 of 31 1.5 17 days 5 Dec – 22 Dec', '2026 4.9 days 6.2 14 14 of 69 1.0 10 days 2 Jan – 12 Jan']] },
+      why: { a: 'Nothing left out: every alert in this view is kept.', rows: [['No result 1 unfilled 1 5% 1', 'Became trades the 19 in this report, 1 still open 20 95% 95%']], facts: { 'Alerts that came': '21 | 0.2 a day', 'Became trades': '20 | 95% of the alerts', 'Days with no trade': '82 | of 100 days, 82%', 'All alerts left out': '0 days | 0% of the days with no trade', 'No alert came at all': '81 days | and on 1 day one passed with no result' } }
+    }, 'no filters');
+    // A trade every 20 days from 1 Jan 2025, none since 27 Dec (73 days): BTC day left out the one alert after it. Show all opens every wait over 2 weeks.
+    const day = n => new Date(Date.UTC(2025, 0, 1 + n)).toISOString().slice(0, 10), year = [...Array(19).keys()].map(i => [day(i * 20) + ' 05:30', 'AAA', 'long', 1, 1, day(i * 20) + ' 06:00', day(i * 20) + ' 13:00']);
+    await page.evaluate(() => { mkt4hTrend = () => [{ from: 1735000000, bias: 'bull' }, { from: Date.parse('2026-03-10T20:00:00+05:30') / 1000, bias: 'bull' }]; });
+    same(await read(year.concat([['2026-02-02 05:30', 'BBB', 'short', 1, -1, '2026-02-02 06:00', '2026-02-02 13:00']]), { sigPeriod: { mode: 'custom', from: '2025-01-01', to: '' }, sigDow: '', sigCap: 0 }), {
+      waits: { a: 'The longest was 73 days (27 Dec 2025 – now). It is still going: BTC day left out the only alert that came.', foot: 'The 5 longest of 19 waits over 2 weeks. One alert can fail several filters, so the reasons add up to more than the alerts that came. Show all 19' },
+      more: { a: 'Never more than one at a time. A trade usually stays open 7 hours.' }
+    }, 'a trade every 20 days');
+    await page.click('#plCx [data-fq="waits"]'); const count = () => page.evaluate(() => document.querySelectorAll('#plFqW tbody tr').length + ' ' + document.querySelector('#plCx .pl-pager .pl-a').innerText);
+    is(await count(), '5 Show all 19', 'five waits first'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '19 Show the 5 longest', 'then all of them'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '5 Show all 19', 'and back');
+    // Ten days with a trade on each, and the same on Indian stocks: a view this short counts by the week, and stocks have no BTC trend.
+    const ten = [...Array(10).keys()].map(i => { const d = '2026-03-' + String(i + 1).padStart(2, '0'); return [d + ' 05:30', 'TCS', 'long', 1, 1, d + ' 06:00', d + ' 13:00']; }), short = { sigPeriod: { mode: 'custom', from: '2026-03-01', to: '' }, mktFilter: '', sigDow: '', sigCap: 0 };
+    const daily = { often: { a: 'A trade comes almost every day: 10 trades on 10 of 10 days, one at a time.' }, waits: { a: 'Never more than a day: a trade came on every day of this view.', facts: { 'Usual wait': '1 day | 10 days with a trade' } } };
+    for (const m of ['CRYPTO', 'NSE']) { const r = await read(ten, short, m); same(r, daily, m + ', every day'); check(/Trades a week/.test(r.often.head), m + ': ten days count by the week: ' + r.often.head); is(/BTC trend/.test(r.often.rows.join()), m === 'CRYPTO', m + ': the BTC trend rows'); }
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Trade frequency: how often, longest waits, why no trade and other details, by hand');
+  errs.forEach(e => { console.log('     ' + e); failures.push('trade frequency: ' + e); });
 }
 
 // Breakdowns > Compare draws the older look's Exit, Move SL and SL tables anew: the same page read in both looks has the same numbers.
@@ -8457,6 +8565,8 @@ async function everyView(page, check, at, each) {
     const views = await page.evaluate(() => { const bar = [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length); return bar ? [...bar.querySelectorAll('[aria-pressed]')].map(b => { const a = ['data-cx', 'data-bkb', 'data-vwb', 'data-setview'].find(x => b.hasAttribute(x)); return { a, k: b.getAttribute(a), l: b.textContent.trim() }; }) : []; });
     for (const v of views.length ? views : [null]) {
       if (v) await page.evaluate(v => [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length).querySelector('[' + v.a + '="' + v.k + '"]').click(), v);
+      for (const f of v && v.k === 'freq' ? ['often', 'waits', 'why', 'more'] : ['']) {   // Trade frequency: its four pages
+      if (f) await page.evaluate(f => document.querySelector('main [data-fq="' + f + '"]').click(), f);
       await page.evaluate(() => document.querySelectorAll('main .cx-sec details').forEach(d => { d.open = true; })); await page.waitForTimeout(50);
       const bad = await page.evaluate(v => {
         const W = document.documentElement.clientWidth, seen = e => e.getClientRects().length, out = [], secs = [...document.querySelectorAll('main .cx-sec')].filter(seen), txt = secs.map(s => s.innerText).join(' ');
@@ -8482,7 +8592,9 @@ async function everyView(page, check, at, each) {
           t.forEach((x, i) => { if (x.r.left < b.left - 3 || x.r.right > b.right + 3) out.push(x.t + ' cut off'); t.slice(i + 1).forEach(y => { if (x.r.left < y.r.right - 1 && y.r.left < x.r.right - 1 && x.r.top < y.r.bottom - 3 && y.r.top < x.r.bottom - 3) out.push(x.t + ' over ' + y.t); }); }); });
         return out;
       }, v);
-      check(!bad.length, name + (v ? ' > ' + v.l : '') + ' ' + at + ': ' + bad.slice(0, 4).join('; ')); n++;
+      check(!bad.length, name + (v ? ' > ' + v.l : '') + (f ? ' > ' + f : '') + ' ' + at + ': ' + bad.slice(0, 4).join('; '));
+      }
+      n++;
     }
     if (each) await each(name);
   }
@@ -8967,7 +9079,7 @@ async function proLapRun() {
       for (const k of ['overview', 'report', 'edge']) { setSigSec(k); await new Promise(r => setTimeout(r, 100)); const h = document.getElementById('pl_' + k); out[k] = [[...h.querySelectorAll('.cx-sw .cx-grp')].map(g => (g.getAttribute('aria-label') || '') + ':' + g.querySelectorAll('[aria-pressed]').length).join(), h.querySelectorAll('.pl-jump,.pl-grp').length]; }
       return out;
     });
-    check(JSON.stringify(grp) === JSON.stringify({ overview: [':6', 0], report: [':1,How it went:5,When:5,What works:5,Stops:3', 0], edge: [':1,The trade:6,When:3,Where:3,Compare:4', 0] }), 'buttons on top, in their groups: ' + JSON.stringify(grp));
+    check(JSON.stringify(grp) === JSON.stringify({ overview: [':6', 0], report: [':2,How it went:5,When:5,What works:5,Stops:3', 0], edge: [':1,The trade:6,When:3,Where:3,Compare:4', 0] }), 'buttons on top, in their groups: ' + JSON.stringify(grp));
     // Long tables: 10 rows, Show all opens every row and is kept after a redraw, Show less folds it back; short tables get no bar.
     const tf = await page.evaluate(async () => {
       const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
@@ -14358,7 +14470,7 @@ const CHECKS = [
   bestSettingsOptionsRun, bestSettingsHonestRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
-  sigBacktestRun, monthRunTest, reportChartsRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
+  sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
   demoAccountRun, demoRealRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
