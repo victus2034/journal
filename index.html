@@ -12179,7 +12179,7 @@
       let m = sigSlMemo.get(sig);
       if (!m) { m = {}; sigSlMemo.set(sig, m); }
       const ck = String(stop);
-      if (!m[r.k] && bsIn) bsTrim(m, 16);
+      if (!m[r.k] && bsIn) bsTrim(m, 4);
       if (!m[r.k] || m[r.k].ck !== ck) m[r.k] = { ck, sig: Object.assign({}, sig, { stop: stop == null ? null : stop, slWhatIf: r.k, slShort: r.short, slFrom: sig, slWait: stop === undefined ? true : undefined, slNone: stop === null ? true : undefined, fillTs: undefined, endTs: undefined }) };
       return m[r.k].sig;
     }
@@ -12692,6 +12692,8 @@
       if (isNseSig(sig) || !sigCandleSrc(sig) || !syncReady()) return null;
       w = dcxWalk(sig, hold);
       if (w.slow || w.miss) return null;
+      // A list grown by push keeps room for 17: copies take only what they hold.
+      if (w.p) { w.p = w.p.slice(); if (w.pt) w.pt = w.pt.map(x => x.slice()); if (w.tts) w.tts = w.tts.slice(); }
       if (BS.prog) BS.prog.reads++;
       if (bsWalks.size >= BS_WALKS) { bsWalksWas = bsWalks; bsWalks = new Map(); }
       bsWalks.set(k, w);
@@ -18114,8 +18116,8 @@
     const BS_WF = [0.5, 0.625, 0.75, 0.875];
     const BS_RULE_CACHE = [300, 3000];   // sets of rules whose per-alert results are kept during a search: the fewest, the most
     const BS_RULE_CELLS = 4.5e6;         // between those, up to this many results in all (300 sets of 15,000 alerts)
-    const BS_PLAYED = 24;            // SL / Early entry / Hold sets whose alerts and walks are kept (each about 3 MB)
-    const BS_SHARE = 120000;        // Compare every way: scored mixes kept from one of its searches to the next, at most
+    const BS_PLAYED = 300;           // SL / Early entry / Hold sets whose alerts and walks are kept (each about 1 MB for 1,000 alerts)
+    const BS_SHARE = 90000;         // Compare every way: scored mixes kept from one of its searches to the next, at most
     const BS_ALL_RULES = 3000;      // Every mix: most sets of rules
     const BS_ALL_SETS = 4000;       // Every mix: most sets of alerts (filters)
     const BS_ALL_OPS = 2.5e9;       // Every mix: most alert results added up (rules x sets x alerts in each)
@@ -18417,6 +18419,21 @@
     // A read that failed twice in this search (a coin the exchange does not answer for) is not asked again in it: it
     // was asked again for every mix, three times (lakky, 2026-12-20: 14,166 price reads for 3,680 mixes, an hour).
     const BS_READ_TRIES = 2;
+    // Every CoinDCX month these alerts can be walked on, read before a search starts (v.379). It read them as it went, so the first
+    // options were listed from the prices that happened to be here: the same search could try a few mixes more or fewer.
+    async function bsReadMonths(raw) {
+      try { await dcxTree(); } catch (e) { return; }
+      if (!dcxIx || !dcxMeta) return;
+      const from = new Map(), todo = [], z = dcxMonOf(Math.floor(Date.now() / 1000));
+      raw.forEach(pr => { const g = pr.signal; if (sigCandleSrc(g) !== "dcx") return; const b = dcxCoin(tgtSym(g.symbol)).base, m = dcxMonOf(Math.floor((tgtAlertMs(g) - 86400000) / 1000)); if (!(from.get(b) <= m)) from.set(b, m); });
+      from.forEach((m, b) => { for (; m <= z; m++) { const f = b + ".15m." + dcxMonKey(m) + ".json"; if (dcxIx[f] && !(dcxMem[f] && dcxMem[f].d)) todo.push(f); } });
+      if (!todo.length) return;
+      if (BS.prog) BS.prog.step = "Reading 15-minute prices";
+      let i = 0, bad = 0;
+      // A month that cannot be read is asked again when an alert needs it; offline it stops after a few.
+      const one = async () => { while (i < todo.length && !BS.stop && bad < 8) { const f = todo[i++]; try { await dcxFile(f); } catch (e) { bad++; } if (BS.prog) BS.prog.f = i / todo.length; await bsTick(); } };
+      await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(one));
+    }
     async function bsRead(need) {
       const fails = BS.fails || (BS.fails = {}), kOf = it => it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold);
       const seen = {}, todo = need.filter(it => { const k = kOf(it); return seen[k] || (fails[k] || 0) >= BS_READ_TRIES ? false : (seen[k] = true); });
@@ -18533,7 +18550,8 @@
             }
             if (!w || !(w.none ? !tgtNoData(w) : Array.isArray(w.p) && isFinite(w.ft))) { bsFillOne(e, i, pr, no, ask, tiny, need); continue; }
             const sp = slPct(g);
-            q = { g, w, no, sp, nw: w.none ? NaN : bsNewsGap(w.ft, (isNseSig(g) ? NSE_RES : TGT_RES) * 60000), res: (isNseSig(g) ? NSE_RES : TGT_RES) * 60000 };
+            // Only what the lines below read of the alert: whole copies were over 100 MB a search.
+            q = { g: { key: g.key, market: g.market, side: g.side, entry: signalEntry(g), stop: g.stop, eePct: g.eePct, eeBase: g.eeBase, date: g.date, time: g.time }, w, no, sp, nw: w.none ? NaN : bsNewsGap(w.ft, (isNseSig(g) ? NSE_RES : TGT_RES) * 60000), res: (isNseSig(g) ? NSE_RES : TGT_RES) * 60000 };
             P[i] = q;
           }
           // From here the steps of outcomeOf, sigNewsDist, demoTimesOf, sigOutPct and plState on a walk that is read.
@@ -18769,7 +18787,7 @@
       const key = JSON.stringify(c);
       if (ctx.memo[key]) return ctx.memo[key];
       // Compare every way: a mix an earlier of its searches scored (same alerts, same cuts) has the same numbers.
-      const sk = ctx.share ? (ctx.cut || "") + "|" + (ctx.cut2 || "") + "|" + key : "", had = sk ? ctx.share.get(sk) : null;
+      const cuts = ctx.share ? (ctx.cut || "") + "|" + (ctx.cut2 || "") : "", kept = cuts ? ctx.share.get(cuts) || ctx.share.set(cuts, new Map()).get(cuts) : null, had = kept ? kept.get(key) : null;
       if (had) { if (BS.prog) BS.prog.evals++; await bsTick(); return (ctx.memo[key] = had); }
       let r = bsFast(c, ctx);
       const slow = !r;
@@ -18782,7 +18800,7 @@
       if (BS.prog) BS.prog.evals++;
       await bsTick();
       ctx.memo[key] = { cfg: c, st: r.st, tr: r.tr, te: r.te, t1: r.t1, t2: r.t2, left: r.need.length };
-      if (sk && !r.need.length && ctx.share.size < BS_SHARE) ctx.share.set(sk, ctx.memo[key]);
+      if (kept && !r.need.length && (ctx.share.n || 0) < BS_SHARE) { kept.set(key, ctx.memo[key]); ctx.share.n = (ctx.share.n || 0) + 1; }
       return ctx.memo[key];
     }
     // Redraws the progress now and then, and lets the page breathe.
@@ -19439,6 +19457,7 @@
         const opt = bsOpt(); bsSafeSet(opt);
         BS.prog.plan = bsPlan({ mode: opt.mode, rob: opt.rob, wf: opt.wf, days: !BS.noPhases });
         const cur0 = bsCmpStart(bsSnap(), opt), ctx = bsCtx(cur0), all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
+        await bsReadMonths(raw);
         // Rules other than Exit at act only with a fixed target: from Scanner exits they are tried at 1R (unless Exit at
         // is locked: then they cannot act and are not searched).
         const tgtLocked = opt.off.indexOf("tgt") !== -1;
@@ -19741,7 +19760,13 @@
         h.w.postMessage({ job: optOf(h.job) });
       };
       try {
-        if (todo.length > 1) for (let i = 1; i < bsLanes(); i++) {
+        // The prices first: each helper starts with a copy of them, not each reading them again.
+        if (todo.length > 1 && bsLanes() > 1) {
+          BS.busy = true; BS.stop = false; BS.drawn = 0; all.now = ways.find(w => keyOf(w) === mine).label;
+          BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
+          await bsReadMonths(matchSignals(sigKind()));
+        }
+        if (todo.length > 1 && !all.stop) for (let i = 1; i < bsLanes(); i++) {
           const h = bsHelper(); if (!h) break;
           all.helpers.push(h);
           h.w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); all.helperErr = String(e && e.message || "failed"); drop(h); };
@@ -20597,7 +20622,7 @@
     // The parts of a search in order. A part's share of the time comes from the last search of the same kind on this device
     // (seconds), or from BS_PACE0 (measured on lakky's 1D trendlines); how fast this search runs against that is read from the
     // parts done so far, so the time settles as it goes.
-    const BS_PARTS = [["ind", /^Reading daily/], ["each", BS_STEPS[0]], ["main", BS_STEPS[1]], ["oos", BS_STEPS[2]], ["rob1", BS_STEPS[3]], ["luck", BS_STEPS[4]], ["top", /^The top/], ["rob2", /^Robust pick: every/], ["near", BS_STEPS[6]],
+    const BS_PARTS = [["ind", /^Reading /], ["each", BS_STEPS[0]], ["main", BS_STEPS[1]], ["oos", BS_STEPS[2]], ["rob1", BS_STEPS[3]], ["luck", BS_STEPS[4]], ["top", /^The top/], ["rob2", /^Robust pick: every/], ["near", BS_STEPS[6]],
       ["wf1", /^Walk-forward 1/], ["wf2", /^Walk-forward 2/], ["wf3", /^Walk-forward 3/], ["wf4", /^Walk-forward 4/], ["d1", /^Bull, bear and sideways: Bull/], ["d2", /^Bull, bear and sideways: Bear/], ["d3", /^Bull, bear and sideways: Side/]];
     const BS_PACE0 = {
       quick: { ind: 1, each: 11, main: 10, oos: 6, rob1: 1, luck: 100, top: 1, rob2: 11, near: 1, wf1: 8, wf2: 16, wf3: 8, wf4: 7, d1: 16, d2: 14, d3: 1 },
@@ -28550,7 +28575,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'A search keeps its speed when another tab is in front (Chrome slowed it down there), and needs much less memory'] },
+      { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'A search keeps its speed when another tab is in front (Chrome slowed it down there), and needs less memory. Prices load before it starts, so the same search always gives the same answer'] },
       { v: '2026-12-23.378', pr: 285, title: 'Best settings is 3 to 4 times faster', pts: ['Quick, Deep, Thorough, Every mix, Walk-forward, Best for bullish / bearish days and Compare every way all search faster. On the same alerts a Quick search went from 134 to 32 seconds and a full Deep one from about 10 to 3 minutes', 'The answers are the same as before: every number was compared, old against new'] },
       { v: '2026-12-23.377', pr: 284, title: 'Audit: faster, time left, nothing cut', pts: ['Best settings shows the time left while it searches, also for Compare every way. A Deep search is about 40% quicker and the Signals tabs redraw about 30% quicker, with the same numbers', 'Fixed: when Delta did not answer, CoinDCX and NSE prices were skipped too, so some alerts had no result. And Best settings could be 1 to 3 trades off your tab on a mix with only Max trades on', 'Every tab checked at 7 screen sizes: long lines in What may change, coin lists, table heads and amounts no longer get cut'] },
       { v: '2026-12-23.376', pr: 283, title: 'Trendline slot 1 can trade live', pts: ['EMA, BTC volatility and ADX work on the live bot now, by the same rules as here. A slot with one of them was Backtest only', 'It trades once you tap Save to bot in Settings → Auto trade; the question before a save says which strategies are live and which are backtest only', 'Assets on Crypto goes to the bot too: it then leaves gold and silver out, like the backtest'] },
