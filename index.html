@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.370">
+  <meta name="app-version" content="2026-12-23.371">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1078,6 +1078,36 @@
       .bk-sum.bk-t.vt th:is(.bs,.ws){width:235px}.bk-sum.bk-t.vt th.bk-h{width:126px}
       .bk-t.vt :is(th,td).nm{padding-left:.9rem}.bk-t.vt td.nm{white-space:normal}
       .vt-c.bk-t.vt th.nm{width:212px}.vt-c.bk-t.vt th.num{width:66px}.vt-c.bk-t.vt th.rg{width:138px}.vt-c.bk-t.vt th.rs{width:78px}.vt-c.bk-t.vt th.gp{width:128px}.vt-c.bk-t.vt th.bk-h{width:92px}.vt-c :is(.gp,.rs) small{font-size:12px;color:var(--mut);display:block;white-space:nowrap}.bk-t.vt-c td{height:45px}.vt-c .bk-n{display:block}.vt-c .bk-n small{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.vt-c tr.open .bk-n small{white-space:normal;overflow:visible}
+    }
+    /* Trade frequency (v.371): how often a trade comes, the longest waits, what stops the trades, how many run together */
+    .fq-h>td{font-size:12px;font-weight:600;color:var(--mut);background:var(--inset)}
+    .fq-no{color:var(--mut)}.fq-e{font-weight:650}
+    .fq-p,.fq-m{font-weight:400;color:var(--mut)}.fq-m{display:none}.fq-p{margin-left:.2rem}
+    .bk-b i.fq-g{background:var(--pos)}
+    @media (min-width:640px){.vt-fq th{white-space:normal}}
+    .vt-fc .bk-b.mo{margin-right:calc(var(--c)*.5rem + 1.5rem)}.vt-fy .bk-b.mo{margin-right:max(6.9rem,calc(var(--c)*.5rem + 2rem))}
+    .cx-un{margin-top:1.1rem}.cx-un+.pl-pager .pl-a{flex:none;white-space:nowrap}
+    @media (min-width:1100px){
+      .vt-fq td{height:37px;padding-top:.3rem;padding-bottom:.3rem}.vt-fq .fq-h>td,.vt-fy .fq-h>td{height:28px;padding-top:.2rem;padding-bottom:.2rem}.vt-fq :is(th,td){padding-left:.55rem;padding-right:.55rem}
+      .vt-fq th:nth-child(1){width:19%}.vt-fq th:nth-child(2){width:12.5%}.vt-fq th:nth-child(3){width:18%}.vt-fq th:nth-child(4){width:7.5%}.vt-fq th:nth-child(5){width:12%}.vt-fq th:nth-child(6){width:9.5%}
+      .vt-fq th:nth-child(3),.vt-fq td:is(.br,.wd):nth-child(3){padding-left:1.5rem}.vt-fq .bk-b.mo{margin-right:calc(var(--c)*.5rem + .9rem)}
+      .vt-fw th:nth-child(1){width:16%}.vt-fw th:nth-child(2){width:6%}.vt-fw th:nth-child(3){width:10%}.vt-fw td{height:35px;padding-top:.25rem;padding-bottom:.25rem}.vt-fw td:last-child,.vt-fw th:last-child{padding-left:1.8rem}
+      .vt-fy th:nth-child(1){width:18%}.vt-fy th:nth-child(2){width:27%}.vt-fy th:nth-child(4){width:14%}.vt-fy td{height:37px;padding-top:.3rem;padding-bottom:.3rem}.vt-fy .pl-tot .pl-s{font-weight:400}
+      .vt-fc th:first-child{width:37%}.vt-fc td{height:44px}
+    }
+    @media (min-width:640px) and (max-width:1279.98px){
+      .vt-fq td:first-child .pl-s{display:block}.vt-fq th:nth-child(1){width:16.5%}.vt-fq th:nth-child(2){width:11%}.vt-fq th:nth-child(3){width:20%}.vt-fq th:nth-child(4){width:7%}.vt-fq th:nth-child(5){width:12%}.vt-fq th:nth-child(6){width:9%}
+      .vt-fq :is(th:nth-child(3),td:is(.br,.wd):nth-child(3)){padding-left:1.1rem!important}.vt-fq .bk-b.mo{margin-right:calc(var(--c)*.5rem + .9rem)}
+      .vt-fw th:nth-child(1){width:21%}.vt-fw th:nth-child(2){width:6%}.vt-fw th:nth-child(3){width:10%}.vt-fw :is(th,td):last-child{padding-left:1.1rem!important}
+      .vt-fy th:nth-child(1){width:23.5%}.vt-fy th:nth-child(2){width:33%}.vt-fy th:nth-child(4){width:12.5%}.vt-fy .bk-b.mo{margin-right:calc(var(--c)*.5rem + 1.2rem)}
+      body.pro-lap .vt-fc :is(td,th){padding-left:.6rem;padding-right:.3rem}.vt-fc th:first-child{width:44%}
+    }
+    @media (min-width:760px) and (max-width:1099.98px){.cx-two .vw-g:has(.vt-fc){grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media (max-width:639.98px){
+      .fq-m{display:inline}.fq-seg.pl-seg.sm .pl-chip{padding-left:.4rem;padding-right:.4rem}
+      /* How often: the main number stands beside the name, the others under the bar. */
+      body.pro-lap .pl-t.pl-stack.vt-fq tr:not(.fq-h) td:first-child{grid-column:1/3}body.pro-lap .pl-t.pl-stack.vt-fq td:nth-child(2):not([colspan]){display:block;grid-column:3;grid-row:1;order:-2;text-align:right;font-size:13.5px;line-height:1.4}body.pro-lap .pl-t.pl-stack.vt-fq td:nth-child(2):not([colspan])::before{display:none}.vt-fq td:nth-child(2)>.cv{display:inline}
+      .vt-fc td{height:36px}.vt-fc th:first-child,.vt-fc td:first-child{width:37%}.vt-fq .bk-b.mo{margin-right:calc(var(--c)*.5rem + 4.9rem)}
     }
     .cx-more{margin-top:.9rem}
     .cx-more>summary{cursor:pointer;font-size:13.5px;font-weight:600;padding:.45rem 0;width:max-content;max-width:100%}
@@ -27628,6 +27658,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.371', pr: 278, title: 'Backtest report: Trade frequency', pts: ['New button beside Summary. How often: a trade comes every so many days, in each BTC trend and in each year, with the trades a month and the longest wait. Trades that are still open count too', 'Longest waits draws every day with a trade and the gaps in red, each with the filter that left its alerts out. Why no trade counts what every filter leaves out', 'Other details: how many trades come and stay open together, for how long, and which kinds come most'] },
       { v: '2026-12-23.370', pr: 277, title: 'Losing phase: win rate and max drawdown', pts: ['Best mixes has a Win rate and a Max drawdown column, for every mix, yours and normal. Max drawdown is in R and in % of the account at your Demo account\'s risk', 'Best by has Win rate and Max drawdown too, also in TP and trail, Trail SL, EMA, BTC volatility and ADX. By those two only settings that keep at least half of the trades count', 'Worst fall is now called Max drawdown on this tab: the same number'] },
       { v: '2026-12-23.369', pr: 276, title: 'Laptop: a scroll bar you can find', pts: ['The scroll bar on the right is wide with arrows now, like in the Study journal, and stands out in dark and light. It was thin and nearly the colour of the page', 'Lists and popups that scroll (What\'s new, New trade, a trade\'s panel) have the same one', 'Its room is kept on a short view, so nothing moves sideways when you go from one view to another'] },
       { v: '2026-12-23.368', pr: 275, title: 'Losing phase: Trail SL, a For list, every setting tested', pts: ['New Trail SL line in the Losing phase row: Off, BE, SL shift or a stop that follows the price, with its own time. For is now one list: until I win, 1 to 6 days, 1 week or 2 weeks', 'The Losing phase tab shows the numbers of every TP and trail, Trail SL, EMA, BTC volatility and ADX setting, also when that row is on for every trade. Tap one to use it', 'Best mixes finds the best 2 or 3 settings together, by R ÷ fall or by total R. Best settings tries the new ones too'] },
@@ -28022,8 +28053,8 @@
       const stack = / pl-stack /.test(' ' + (o.cls || '') + ' '), word = h => esc(String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&'));
       const t1 = / pl-stack t1 /.test(' ' + (o.cls || '') + ' '), one = rows.find(r => !r.full) || [], own = (c, i) => t1 && i > 0 && !/class="bk-b/.test(c) && (cols[i] || [])[3] !== 'wd';
       const card = t1 ? ' ' + plCardCols(cols.filter((c, i) => own((Array.isArray(one) ? one : one.cells)[i], i)).map(c => ({ w2: 2, w3: 3 })[c[3]] || 1)) : '';
-      return '<div class="pl-box"><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + card + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (stack ? ' data-l="' + word(c[0]) + '"' : '') + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
-        + rows.map(r => { if (r.full) return '<tr class="' + (r.cls || '') + '"><td colspan="' + cols.length + '">' + r.full + '</td></tr>'; const cells = Array.isArray(r) ? r : r.cells; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + (cols[i] && cols[i][3] ? ' ' + cols[i][3] : '') + '"' + (stack ? ' data-l="' + (cols[i] ? word(cols[i][0]) : '') + '"' : '') + '>' + (own(c, i) && String(c).trim() ? '<div class="cv">' + c + '</div>' : c) + '</td>').join('') + '</tr>'; }).join('')
+      return '<div class="pl-box"' + (o.whole ? ' data-nofold' : '') + '><table class="pl-t' + (o.cls ? ' ' + o.cls : '') + card + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><thead><tr>' + cols.map((c, i) => '<th class="' + (c[1] ? 'num' : '') + '"' + (stack ? ' data-l="' + word(c[0]) + '"' : '') + (c[2] ? ' ' + c[2] : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
+        + rows.map(r => { if (r.full) return '<tr class="' + (r.cls || '') + '"><td colspan="' + cols.length + '">' + r.full + '</td></tr>'; const cells = Array.isArray(r) ? r : r.cells, end = r.last ? cells.length - 1 : -1; return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.attr ? ' ' + r.attr : '') + '>' + cells.map((c, i) => (i === end ? '<td class="wd" data-l="" colspan="' + (cols.length - i) + '"' : '<td class="' + (cols[i] && cols[i][1] ? 'num' : '') + (cols[i] && cols[i][3] ? ' ' + cols[i][3] : '') + '"' + (stack ? ' data-l="' + (cols[i] ? word(cols[i][0]) : '') + '"' : '')) + '>' + (own(c, i) && String(c).trim() ? '<div class="cv">' + c + '</div>' : c) + '</td>').join('') + '</tr>'; }).join('')
         + '</tbody></table></div>';
     }
     // cells: { l, v, sub, t (tone class), big, tip }
@@ -28390,7 +28421,7 @@
     // behind it in a fold. Since v.367 the report's tables are views too. It covers the days the view does (sigDaysOf: up to
     // today, or the Period's end). Only the view on screen is worked out, so it stays quick with 100k alerts.
     const PL_CXG = ['', 'How it went', 'When', 'What works', 'Stops'];
-    const PL_CX = [['sum', 'Summary', 0], ['growth', 'Growth', 1], ['falls', 'Falls', 1], ['sizes', 'Win / loss sizes', 1], ['big', 'Big wins', 1], ['runs', 'Losing runs', 1],
+    const PL_CX = [['sum', 'Summary', 0], ['freq', 'Trade frequency', 0], ['growth', 'Growth', 1], ['falls', 'Falls', 1], ['sizes', 'Win / loss sizes', 1], ['big', 'Big wins', 1], ['runs', 'Losing runs', 1],
       ['years', 'Year', 2], ['months', 'Month', 2], ['days', 'Weekday', 2], ['hours', 'Time of day', 2], ['cal', 'Calendar', 2],
       ['side', 'Long / short', 3], ['by', 'Break down by', 3], ['cut', 'What to cut', 3], ['btc', 'BTC trend', 3], ['coins', 'Top coins', 3],
       ['ends', 'How they ended', 4], ['stops', 'Stop width', 4], ['thin', 'Thin stops', 4]];
@@ -28406,8 +28437,8 @@
     const cxR = (v, dp) => { const s = cxAbs(v, dp); return parseFloat(s) ? (v > 0 ? '+' : '−') + s : '0R'; };
     const cxTone = v => v > 0.004 ? 'pos' : v < -0.004 ? 'neg' : '';
     // How long a view is: "3 years 7 months", or days under two months.
-    const cxLong = (a, b) => { const m = (cxY(b) - cxY(a)) * 12 + cxM(b) - cxM(a) - (cxAt(b).getUTCDate() < cxAt(a).getUTCDate() ? 1 : 0); return m < 2 ? cxN(b - a + 1, 'day') : [m >= 12 ? cxN(Math.floor(m / 12), 'year') : '', m % 12 ? cxN(m % 12, 'month') : ''].filter(Boolean).join(' '); };
-    const cxWait = (a, b) => b - a < 365 ? cxN(b - a, 'day') : cxLong(a, b), cxBack = f => f.up == null ? 'not back yet' : f.c === f.a ? 'new high the same day' : 'new high after ' + cxWait(f.a, f.c);
+    const cxLong = (a, b) => { const z = b + 1, m = (cxY(z) - cxY(a)) * 12 + cxM(z) - cxM(a) - (cxAt(z).getUTCDate() < cxAt(a).getUTCDate() ? 1 : 0); return m < 2 ? cxN(b - a + 1, 'day') : [m >= 12 ? cxN(Math.floor(m / 12), 'year') : '', m % 12 ? cxN(m % 12, 'month') : ''].filter(Boolean).join(' '); };
+    const cxWait = (a, b) => b - a < 365 ? cxN(b - a, 'day') : cxLong(a, b - 1), cxBack = f => f.up == null ? 'not back yet' : f.c === f.a ? 'new high the same day' : 'new high after ' + cxWait(f.a, f.c);
     const cxStat = xs => sigRunStats(xs.map(x => x.r));
     const cxDays = T => { const m = new Map(); T.forEach(x => { const g = m.get(x.d); if (g) g.push(x); else m.set(x.d, [x]); }); return m; };
     // One group in a line, for the tap line under the chart.
@@ -28852,6 +28883,10 @@
           cols: [['Skip'], ['Alerts', 1], ['Their R', 1], ['Total left', 1], ['Avg left', 1], ['Max DD left', 1]],
           rows: L.map(r => ({ cells: [r.all ? '<b>' + r.l + '</b>' : esc(r.l), r.n == null ? '—' : r.n, r.n == null ? '—' : plRv(r.their), '<b>' + plRv(r.st.tot) + '</b>', plRv(r.st.avg), cxDD(r.st.maxDD)], cls: r.all ? 'pl-tot' : '' })) };
       },
+      freq(V) {
+        const k = plFqKey();
+        return { ...PL_FQV[k](V, fqOf(V)), ctl: '<div class="pl-seg sm fq-seg">' + PL_FQ.map(x => plChip(k === x[0], x[1], "plFqSet('" + x[0] + "')", 'data-fq="' + x[0] + '" aria-pressed="' + (k === x[0]) + '"')).join('') + '</div>' };
+      },
       btc(V) { return plTypeTrend(V.src); },
       coins(V) { return plTopCoins(V.pairs); },
       ends(V) {
@@ -28880,12 +28915,200 @@
       }
     };
 
+    // ---- Trade frequency (v.371, lakky 2026-12-23: "it tell me trades frequency ... in every 3 days a trade is punch and in bullish
+    // trend every 4 days a trades punch and how much long it goes without a trade and reason also and years wise trades frequency ...
+    // and other major details"). Four pages behind one button: how often a trade comes (over the view, in each BTC trend, in each
+    // year), the longest waits and who left their alerts out, what stops the trades, and how many come and stay open together.
+    // It counts the report's graded trades, by the day their alert came (IST), and those still open: they came too.
+    const PL_FQ = [['often', 'How often'], ['waits', 'Longest waits'], ['why', 'Why no trade'], ['more', 'Other details']];
+    const plFqKey = () => PL_FQ.some(x => x[0] === state.ui.plFq) ? state.ui.plFq : 'often';
+    function plFqSet(k) { state.ui.plFq = k; plCxKeep('freq'); focusBack(document.querySelector('[data-fq="' + k + '"]')); }
+    let plFqAll = false; // Longest waits: every wait over 2 weeks, not only the five longest
+    function plFqMore() { plFqAll = !plFqAll; plCxKeep('freq'); }
+    const fqIso = d => cxAt(d).toISOString().slice(0, 10), fqMs = d => d * 864e5 - 198e5; // 198e5: IST is 5½ hours ahead
+    // "4.1 days", "40 days", "1 day".
+    const fqDays = v => { const t = v < 9.95 && Math.abs(v - Math.round(v)) >= 0.05 ? v.toFixed(1) : cxInt(v); return t + (t === '1' ? ' day' : ' days'); };
+    // How long a trade was open: "1.5 days", under a day "7 hours".
+    const fqHeld = v => v >= 0.95 ? fqDays(v) : cxN(Math.max(1, Math.round(v * 24)), 'hour');
+    // room: how many letters the longest figure of this table has, so the bars leave place for it.
+    const fqBar = (v, hi, txt, c, room) => bkBar(v, 0, hi || 1, txt).replace('mo"', 'mo" style="--c:' + room + '"').replace('<i ', '<i class="' + (c || 'pale') + '" ');
+    const fqPct = (n, all) => n && n / all < 0.0095 ? (n / all * 100).toFixed(1) + '%' : pct(n / all * 100), fqShare = (n, all) => cxInt(n) + ' <span class="fq-p">' + fqPct(n, all) + '</span>';
+    // T: every trade that came, D: by day, open: how many of them still are. W: the waits, { a, b: from one trade day to the next, n:
+    // how many days, f, t: the days in between }; the first starts with the view, the last runs to its end (today, unless the Period
+    // ends earlier). usual: the middle wait, most: the share that is no longer.
+    function fqOf(V) {
+      if (V.fq) return V.fq;
+      const live = V.pairs.length > V.n ? V.pairs.filter(pr => plState(pr)[0] === 'open' && btDate(plDay(pr))).map(pr => ({ d: Date.parse(plDay(pr)) / 864e5, r: 0, s: pr.signal.side === 'short' ? 1 : 0, g: pr.signal, open: 1 })) : [];
+      const T = live.length ? V.T.concat(live).sort((p, q) => p.d - q.d) : V.T, D = [...cxDays(T)], z = D[D.length - 1][0], day = new Date(), now = V.Z === cxNo(day.getFullYear(), day.getMonth(), day.getDate());
+      const W = D.map(([b], i) => { const a = i ? D[i - 1][0] : V.A; return { a, b, n: b - a, f: i ? a + 1 : a, t: b - 1, first: !i }; }).filter(w => w.n > 0);
+      const end = { a: z, b: V.Z, n: V.Z - z, f: z + 1, t: V.Z, last: 1 }; if (end.n) W.push(end);
+      const mid = W.filter(w => !w.first && !w.last).map(w => w.n).sort((p, q) => p - q), usual = mid.length ? (mid[(mid.length - 1) >> 1] + mid[mid.length >> 1]) / 2 : null;
+      const top = W.slice().sort((p, q) => q.n - p.n || q.a - p.a), last = D[D.length - 1][1].every(x => x.open) ? ', still open' : '';
+      return V.fq = { T, D, W, top, end, now, usual, z, open: live.length, most: mid.filter(n => n <= usual).length / (mid.length || 1), days: V.Z - V.A + 1, last };
+    }
+    // How long BTC stood in each trend (its 4h trend, or the day's when Day is picked in the BTC day row), the trades that came then,
+    // on how many dates, and the longest it went in that trend without one: only the time spent in it counts.
+    function fqTrends(V, F) {
+      const a = fqMs(V.A), b = Math.min(Date.now(), fqMs(V.Z + 1)), S = [], h4 = mktTf() === '4h' ? mkt4hTrend() : [], from = h4.length ? h4[0].from * 1000 : Infinity;
+      const put = (f, t, k) => { f = Math.max(f, a); t = Math.min(t, b); if (t > f) S.push([f, t, k]); };
+      for (let d = V.A - 1; d * 864e5 < Math.min(b, from); d++) { const m = mktTrendOn(fqIso(d)); if (m) put(d * 864e5, Math.min(from, (d + 1) * 864e5), m.bias); }
+      h4.forEach((r, i) => put(r.from * 1000, h4[i + 1] ? h4[i + 1].from * 1000 : r.from * 1000 + 144e5, r.bias));
+      const all = sum(S.map(s => s[1] - s[0])), X = F.T.map(x => ({ d: x.d, k: plTrendOf(x.g), t: tgtAlertMs(x.g) })).filter(q => q.k && isFinite(q.t)).sort((p, q) => p.t - q.t);
+      return !all ? [] : PL_TRENDS.map(([k, l]) => {
+        const s = S.filter(q => q[2] === k), ms = sum(s.map(q => q[1] - q[0])), xs = X.filter(q => q.k === k); let i = 0, c = 0, p = 0, w = 0;
+        const upTo = t => { while (i < s.length && s[i][1] <= t) { c += s[i][1] - s[i][0]; i++; } return c + (i < s.length ? Math.max(0, t - s[i][0]) : 0); };
+        xs.forEach(q => { const v = upTo(q.t); w = Math.max(w, v - p); p = v; });
+        return { k, l, days: ms / 864e5, share: ms / all * 100, n: xs.length, td: new Set(xs.map(q => q.d)).size, w: Math.max(w, ms - p) / 864e5 };
+      });
+    }
+    // Who left the alerts of these days out: { n (how many came), by: [[filter, how many it left out]], no (what became of those that
+    // passed) }. null: a filter's candles are still being read.
+    function fqWhy(w) {
+      if (w.why !== undefined) return w.why;
+      const L = sigView && sigView.left, T = L && sigRuleTests(L.o); if (!T) return null;
+      const f = fqIso(w.f), t = fqIso(w.t), here = pr => { const d = plDay(pr); return d >= f && d <= t; }, rows = L.inView.filter(here), by = sigLeftBy(T, rows, here, L.rest), kept = L.kept.filter(here);
+      if (kept.length) by.push(['No result', kept.length]);
+      return w.why = { n: rows.length, by, no: kept.length ? withOutcomeCache(() => inSigScope(() => fqStates(kept))) : '' };
+    }
+    // "14 unfilled, 5 prices not read".
+    function fqStates(L) { const st = {}; L.forEach(pr => { const s = plState(pr)[1], w = s[0].toLowerCase() + s.slice(1); st[w] = (st[w] || 0) + 1; }); return Object.keys(st).sort((a, b) => st[b] - st[a]).map(k => cxInt(st[k]) + ' ' + k).join(', '); }
+    // In words: [the main one, "left out 305", the others].
+    function fqSay(w) {
+      const y = fqWhy(w); if (!y) return ['', 'still reading the candles', ''];
+      if (!y.n) return ['No alert came', '', ''];
+      const [k, c] = y.by[0]; return [k, k === 'No result' ? cxN(c, 'alert') + ' passed your filters: ' + y.no : 'left out ' + (c < y.n ? cxInt(c) : c === 1 ? 'the only one' : 'all ' + cxInt(c)), y.by.slice(1).map(([l, v]) => l + ' ' + cxInt(v)).join(' · ')];
+    }
+    // The same as the end of a sentence: "BTC volatility left out 148 of the 158 alerts that came".
+    function fqLead(w) {
+      const y = fqWhy(w); if (!y) return 'still reading the candles'; if (!y.n) return 'no alert came';
+      const [k, c] = y.by[0]; return k === 'No result' ? cxN(c, 'alert') + ' passed your filters with no result (' + y.no + ')' : k + ' left out ' + (c < y.n ? cxInt(c) + ' of the ' + cxInt(y.n) + ' alerts' : c === 1 ? 'the only alert' : 'all ' + cxInt(c) + ' alerts') + ' that came';
+    }
+    // What a filter leaves out, in plain words: ": BTC swung over 1.2x its usual".
+    function fqPlain(k) {
+      const mf = mktFilter(), a = sigAdxParse(sigAdxKey()), e = sigEmaParse(sigEmaKey()), g = SIG_GRADES.filter(x => !selOf(sigGradeKey(), SIG_GRADES).includes(x));
+      const t = { 'BTC day': () => mktRelOnly(mf) && mf !== 'wtr,atr' ? 'BTC was sideways or ' + (mf === 'wtr' ? 'against' : 'with') + ' the alert' : 'BTC was in another trend', Grade: () => 'they were grade ' + g.join(' or '),
+        'BTC volatility': () => 'BTC swung over ' + sigVolParse(sigVolKey()) + 'x its usual', EMA: () => e && e.pct ? 'the price was over ' + e.pct + '% past its EMA' + e.n : 'the EMA did not agree', ADX: () => a ? 'the coin\'s ADX was ' + (a.rule === 'gt' ? 'over ' : 'under ') + a.lvl : '' }[k];
+      return t && t() ? ': ' + t() : '';
+    }
+    // The setting of a filter, as its row has it.
+    function fqSet(k) {
+      const S = { 'BTC day': () => mktFilterLabel(mktFilter()) + (mktTf() === '4h' ? ' (4h)' : ' (day)'), 'BTC move': () => mvLabel(mvFilter()), 'Nifty / Stocks': () => niftyFilter() ? niftyDaysTxt() : 'picked stocks', Weekday: () => sigDowLabel(sigDowKey()), Grade: () => selOf(sigGradeKey(), SIG_GRADES).join(' + '),
+        EMA: () => sigEmaLabel(sigEmaKey()), 'BTC volatility': () => sigVolLabel(sigVolKey()), ADX: () => sigAdxLabel(sigAdxKey()), 'News trades': () => sigNewsLabel(), 'Losing phase': () => lpShort(sigLpOpt(sigKind())), 'Big wins': () => 'wins over ' + sigBigR() + 'R left out', 'Tiny stops': () => 'too thin to trade' };
+      return S[k] ? S[k]() : [sigCapN() ? sigCapN() + { '1h': ' an hour', '4h': ' in 4 hours', '1d': ' a day' }[sigCapWin()] : '', sigOneOn() ? 'one open trade per coin' : ''].filter(Boolean).join(', ');
+    }
+
+    // A lane for every year: a line on each day with a trade, the longest waits as red bands with their days on them.
+    // I: what a tap can pick, in the order the table under it has the waits. count: the trades of a year.
+    function fqLanes(W, V, I, nTop, count) {
+      const nar = W < 560, Y = V.axis(true), lab = nar ? 0 : 84, lane = nar ? 34 : Math.min(72, Math.max(24, Math.round(164 / Y.length) - 9)), up = nar ? 24 : 0, rh = lane + up + (nar ? 10 : 9), H = 4 + Y.length * rh + 20, g = cxG(W, H);
+      const y0 = y => cxNo(y, 0, 1), X = (y, d) => lab + (d - y0(y)) / (y0(y + 1) - y0(y)) * (W - lab);
+      const hits = [[], []];
+      Y.forEach((y, j) => {
+        const t = 4 + j * rh + up, a = Math.max(V.A, y0(y.y)), b = Math.min(V.Z + 1, y0(y.y + 1)), l = X(y.y, a), r = X(y.y, b), n = cxN(count(a, b), 'trade');
+        g.back += '<rect x="' + cxPx(l) + '" y="' + t + '" width="' + cxPx(r - l) + '" height="' + lane + '" fill="var(--inset)"/>';
+        if (nar) { cxTx(g, 0, t - 8, y.l, { v: 1, s: 14 }); cxTx(g, W, t - 8, n, { a: 'end', s: 12.5 }); } else { cxTx(g, 0, t + lane / 2 - 2, y.l, { v: 1, s: 15 }); cxTx(g, 0, t + lane / 2 + 15, n, { s: 12.5 }); }
+        const day = (W - lab) / 366;
+        I.forEach((it, k) => {
+          if (it.xs) { if (cxY(it.d) !== y.y) return; const x = X(y.y, it.d); g.bars += '<path class="cx-b" data-i="' + k + '" d="M' + cxPx(x) + ' ' + t + 'h' + Math.max(1.1, day - (nar ? 0 : 0.9)).toFixed(2) + 'v' + lane + 'H' + cxPx(x) + 'Z" fill="color-mix(in srgb,var(--ink) 72%,var(--surface))"/>'; hits[0].push([x - 0.5, t, Math.max(day, nar ? 3 : 2) + 1, lane, k]); return; }
+          const w = it.w, f = Math.max(w.f, y0(y.y)), e = Math.min(w.t + 1, y0(y.y + 1)); if (e <= f) return;
+          const x = X(y.y, f), x2 = X(y.y, e); hits[1].push([x, t, x2 - x, lane, k]);
+          if (k >= nTop) return;
+          g.bars += '<path class="cx-b" data-i="' + k + '" d="M' + cxPx(x) + ' ' + t + 'H' + cxPx(x2) + 'v' + lane + 'H' + cxPx(x) + 'Z" fill="color-mix(in srgb,var(--neg) 24%,var(--surface))"/>';
+          // Its days, on the wider part of a wait that runs over New Year.
+          const other = Math.max(0, w.t + 1 - e, f - w.f), t1 = cxN(w.n, 'day'), t2 = cxInt(w.n) + 'd', s = nar ? 12 : 13, room = x2 - x - 4, txt = cxWide(t1, s) * 0.9 < room ? t1 : cxWide(t2, s) * 0.9 < room ? t2 : '';
+          if (e - f >= other && txt) cxTx(g, (x + x2) / 2, t + lane / 2 + 4.5, txt, { a: 'middle', v: 1, s });
+        });
+      });
+      CX_MON.forEach((m, i) => { const x = X(2024, cxNo(2024, i, 1)); if (i) g.grid += cxLn(x, 4 + (nar ? up : 0), x, H - 22, CX.line); cxTx(g, x + (W - lab) / 24, H - 4, nar ? m[0] : m, { a: 'middle', s: 12.5 }); });
+      g.hits = hits[0].concat(hits[1]); g.count = I.length;
+      return g;
+    }
+
+    const PL_FQV = {
+      often(V, F) {
+        const { T, D, end, now, usual, days, open } = F, n = T.length, ev = days / D.length, per = n / D.length, few = per % 1, btc = V.pairs.some(pr => !isNseSig(pr.signal)), mix = btc && V.pairs.some(pr => isNseSig(pr.signal));
+        // Trades a month; a view of a few days or weeks has no month to speak of.
+        const [unit, len, sub] = days >= 28 ? ['month', 30.44, 'week'] : days >= 7 ? ['week', 7, 'day'] : ['day', 1, ''];
+        const row = (l, sub, d, n, td, w, say) => ({ l, sub, d, n, td, w, mo: n / (d || 1) * len, say }), came = (a, b) => { const xs = D.filter(q => q[0] >= a && q[0] < b); return [sum(xs.map(q => q[1].length)), xs.length]; };
+        const year = cxY(V.A) !== cxY(V.Z), clip = (a, b) => F.W.map(w => ({ a: Math.max(w.a, a), b: Math.min(w.b, b) })).filter(w => w.b > w.a).map(w => ({ ...w, n: w.b - w.a })).reduce((p, q) => q.n > p.n ? q : p, { n: 0 });
+        const all = row('Overall', '', days, n, D.length, (F.top[0] || { n: 0 }).n, F.top[0] && F.top[0].n > 1 ? cxSpan(F.top[0].a, F.top[0].b) : '');
+        const Y = V.axis(year).map(y => { const a = Math.max(V.A, cxNo(y.y, y.m, 1)), b = Math.min(V.Z + 1, cxNo(y.y, y.m + (year ? 12 : 1), 1)), [c, td] = came(a, b), w = clip(a, b); return { ...row(y.l, '', b - a, c, td, w.n, w.n > 1 ? cxDm(w.a) + ' – ' + cxDm(w.b) : ''), f: a, t: b - 1 }; });
+        const Tr = btc ? fqTrends(V, F).map(t => ({ ...row(t.l, pct(t.share) + ' of the time', t.days, t.n, t.td, t.w, ''), k: t.k, of: ' ' + t.l.toLowerCase() })) : [], hi = Math.max(...[all].concat(Tr, Y).map(r => r.mo)), room = hi.toFixed(1).length, inDays = (v, r) => fqDays(v).replace(' ', (r.of || '') + ' ');
+        const name = (r, b) => (b ? '<b>' : '') + esc(r.l) + (b ? '</b>' : '') + (r.sub ? ' <span class="pl-s">' + r.sub + '</span>' : '');
+        const cells = (r, b) => [name(r, b), '<span class="fq-m">every </span><b class="fq-e">' + fqDays(r.d / r.td) + '</b>', fqBar(r.mo, hi, r.mo.toFixed(1) + '<span class="fq-m"> a ' + unit + '</span>', b ? 'ink' : '', room), cxInt(r.n), cxInt(r.td) + ' <span class="pl-s">' + (r.td > Math.round(r.d) ? 'in ' : 'of ') + cxInt(r.d) + '</span>', (r.n / r.td).toFixed(1), inDays(r.w, r) + (r.say ? ' <span class="pl-s">' + r.say + '</span>' : '')];
+        const off = r => r.k && !r.d ? 'BTC was not' + r.of + ' in these days' : 'No trade in ' + inDays(r.d, r) + ': ' + (!r.k ? fqLead(r) : mktFilter() && !['long', 'short'].some(s => mktDayPass(mktFilter(), r.k, s)) ? 'your BTC day filter (' + mktFilterLabel(mktFilter()) + ') skips them' : 'no alert passed your filters');
+        const line = r => r.td ? cells(r) : { cells: [name(r), '<b class="fq-e">never</b>', '<span class="fq-no">' + esc(off(r)) + '</span>'], last: 1 }, head = full => ({ full, cls: 'fq-h' });
+        const rows = [{ cells: cells(all, 1), cls: 'fq-all' }].concat(Tr.length ? [head('In each BTC trend' + (mktTf() === '4h' ? ' (4h)' : '') + (mix ? ', crypto trades' : ''))] : [], Tr.map(line), Y.length > 1 ? [head('In each ' + (year ? 'year' : 'month'))].concat(Y.map(line)) : []);
+        const M = V.axis(false).map(m => ({ l: m.l, n: came(m.a, cxNo(m.y, m.m + 1, 1))[0] })), busy = M.reduce((a, b) => b.n > a.n ? b : a), none = M.filter(m => !m.n), at = cxSplit(V, plHour).sort((a, b) => b.st.n - a.st.n)[0];
+        return { q: 'How often does a trade come?', a: ['A trade comes ', ev < 1.15 ? 'almost every day' : 'about every ' + fqDays(ev < 3 ? ev : Math.round(ev)), ': ' + cxN(V.n, 'trade') + (open ? ' and ' + cxInt(open) + ' still open' : '') + ' on ' + cxInt(D.length) + ' of ' + cxN(days, 'day') + ', ' + (per < 1.25 ? 'one' : few > 0.25 && few < 0.75 ? Math.floor(per) + ' or ' + Math.ceil(per) : 'about ' + Math.round(per)) + ' at a time.'],
+          main: plTbl([[''], ['A trade comes every', 1], ['Trades a ' + unit, 0, '', 'br'], ['Trades', 1], ['Days with a trade', 1], ['Trades that day', 1], ['Longest wait', 1, '', 'w2']], rows, { id: 'plFqT', cls: 'pl-stack t1 vt vt-fq', whole: 1 }),
+          facts: [cxF(now ? 'Right now' : 'At the end', end.n ? cxN(end.n, 'day') + ' without a trade' : 'A trade came', end.n ? 'the last one came on ' + cxDmy(F.z) + F.last : (now ? 'today' : 'on the last day') + F.last), usual == null ? null : cxF('Usual wait', fqDays(usual), pct(F.most * 100) + ' of the waits are ' + fqDays(usual) + ' or less'),
+            sub ? cxF('Trades a ' + sub, (n / days * (sub === 'week' ? 7 : 1)).toFixed(1), days >= 180 ? 'about ' + cxInt(n / days * 365) + ' a year' : cxN(n, 'trade') + ' in ' + cxN(days, 'day')) : null, M.length > 1 ? cxF('Busiest month', cxN(busy.n, 'trade'), busy.l) : null, M.length > 1 ? cxF('Months with no trade', none.length ? none.length + ' of ' + M.length : 'None', none.length ? none.slice(-3).map(m => m.l).join(', ') + (none.length > 3 ? ' …' : '') : 'every month had one') : null,
+            at ? cxF('Usual time', at.l.replace(' daily close', ''), pct(at.st.n / V.n * 100) + ' come ' + (/close/.test(at.l) ? 'at the daily close' : 'then')) : null],
+          cls: 'cx-sm', how: 'A trade comes every = all days ÷ days with a trade.' + (Tr.length ? ' A trend\'s row counts only the days BTC spent in that trend, its longest wait too.' : '') + (Tr.some(r => r.td > Math.round(r.d)) ? ' A date can have hours of two trends, so a busy one can have a trade on more dates than it has days.' : '') + (open ? ' The ' + (open === 1 ? 'trade' : cxInt(open)) + ' still open count' + (open === 1 ? 's' : '') + ' too.' : '') };
+      },
+      waits(V, F) {
+        const { D, top, end, now, usual } = F, long = top.filter(w => w.n > 14).length, open = plFqAll && long > 5, T5 = top.filter(w => w.n > 1).slice(0, open ? long : 5), q = 'How long can it go without a trade?';
+        if (!T5.length) return { q, a: ['', 'Never more than a day', ': a trade came on every day of this view.'], facts: [cxF('Usual wait', '1 day', cxN(D.length, 'day') + ' with a trade')] };
+        const I = T5.concat(F.W.filter(w => w.n > 1 && !T5.includes(w))).map(w => ({ w })).concat(D.map(([d, xs]) => ({ d, xs }))), lo = T5[0], big = end.n > Math.max(6, usual * 2), rank = top.indexOf(end) + 1, nth = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+        const span = w => w.last && now ? cxDmy(w.a) + ' – now' : w.first ? 'Start – ' + cxDmy(w.b) : cxSpan(w.a, w.b), count = (a, b) => sum(D.filter(q => q[0] >= a && q[0] < b).map(q => q[1].length));
+        const is = new Date(), at = hhmm(is.getHours() * 60 + is.getMinutes()), btc = now && V.pairs.some(pr => !isNseSig(pr.signal)), bias = btc ? mktBiasOn(plYmd(is), at) : null, vol = btc ? sigIndVal({ symbol: MKT_SYMBOL, market: 'crypto', date: plYmd(is), time: at }, 'btc', 'atrRel') : null, lim = sigVolParse(sigVolKey());
+        // One day, or one wait, in a line: its trades, or why there were none.
+        const did = xs => { const c = xs.filter(x => !x.open), o = xs.length - c.length; return cxN(xs.length, 'trade') + ': ' + xs.slice(0, 9).map(x => plCoin(x.g)).join(', ') + (xs.length > 9 ? ' …' : '') + (c.length ? ' · ' + cxR(sum(c.map(x => x.r))) + (c.length > 1 ? ' together' : '') : '') + (o ? ' · ' + (o === xs.length ? '' : o + ' ') + 'still open' : ''); };
+        const gone = w => { const z = fqSay(w), y = fqWhy(w); return cxN(w.n, 'day') + ' without a trade · ' + (y && y.n ? cxN(y.n, 'alert') + ' came: ' : '') + [(z[0] + ' ' + z[1]).trim(), z[2]].filter(Boolean).join(' · '); };
+        return { q, a: ['The longest was ', cxN(lo.n, 'day'), ' (' + span(lo) + ').' + (now && big ? (end === lo ? ' It is still going' : ' Right now it is ' + cxN(end.n, 'day')) + ': ' + fqLead(end) + '.' : '')],
+          tip: 'One line = a day with a trade, red = the longest waits. Tap one for its details', sync: 1,
+          facts: [cxF(now ? 'Right now' : 'At the end', end.n ? cxN(end.n, 'day') : 'A trade came', end.n ? (rank <= 9 ? (rank === 1 ? 'the longest' : 'the ' + nth(rank) + ' longest') + ' so far, ' : '') + 'since ' + cxDmy(F.z) : now ? 'today' : 'on the last day', end.n > 14 ? 'neg' : ''), usual == null ? null : cxF('Usual wait', fqDays(usual), pct(F.most * 100) + ' of the waits are ' + fqDays(usual) + ' or less'),
+            cxF('Waits over 2 weeks', long ? cxN(long, 'time') : 'None', 'in ' + V.long), lim && vol != null ? cxF('BTC volatility now', vol.toFixed(2) + 'x', vol > lim ? 'trades can come again under ' + lim + 'x, your limit' : 'under your limit of ' + lim + 'x', vol > lim ? 'neg' : '') : bias ? cxF('BTC right now', MKT_LABEL[bias], mktTf() === '4h' ? 'its 4h trend' : 'its day trend') : null], cls: 'cx-sm',
+          draw: W => fqLanes(W, V, I, T5.length, count),
+          pick: i => I[i].xs ? [cxDmy(I[i].d), did(I[i].xs)] : [span(I[i].w), gone(I[i].w)],
+          cols: [['Longest waits'], ['Days', 1], ['Alerts that came', 1], ['Why no trade', 0, '', 'wd']],
+          rows: T5.map(w => { const z = fqSay(w), y = fqWhy(w); return [span(w), '<b>' + cxInt(w.n) + '</b>', y ? cxInt(y.n) : '…', '<b>' + esc(z[0]) + '</b> ' + esc(z[1] + (y && y.n ? fqPlain(z[0]) : '')) + (z[2] ? ' <span class="pl-s">· ' + esc(z[2]) + '</span>' : '')]; }), id: 'plFqW', flat: 'vt-fw',
+          foot: '<div class="pl-pager"><span>' + (long > 5 ? (open ? 'All ' + long + ' waits' : 'The 5 longest of ' + long + ' waits') + ' over 2 weeks. ' : '') + 'One alert can fail several filters, so the reasons add up to more than the alerts that came.</span>' + (long > 5 ? '<button type="button" class="pl-a" onclick="plFqMore()">' + (open ? 'Show the 5 longest' : 'Show all ' + long) + '</button>' : '') + '</div>' };
+      },
+      why(V, F) {
+        const L = sigView && sigView.left, T = L && sigRuleTests(L.o), q = 'What stops the trades?';
+        if (!T) return { q, a: ['', 'Still reading the candles', ' behind your filters.'], facts: [] };
+        // n: how many a filter leaves out on its own, one: how many only this one does.
+        const news = new Set(sigNewsPairs(L.inView)), Q = T.map(([l, t]) => ({ l, ok: pr => t(pr.signal), n: 0, one: 0 })); if (news.size < L.inView.length) Q.push({ l: 'News trades', ok: pr => news.has(pr), n: 0, one: 0 });
+        const all = L.inView.length, n = F.T.length; let pass = 0;
+        L.inView.forEach(pr => { let c = 0, at = null; Q.forEach(f => { if (!f.ok(pr)) { f.n++; c++; at = f; } }); if (!c) pass++; else if (c === 1) at.one++; });
+        const R = Q.filter(f => f.n).sort((a, b) => b.n - a.n), S = L.rest.filter(([l, a, b]) => l && a.length > b.length).map(([l, a, b]) => ({ l, n: a.length - b.length, one: a.length - b.length })), no = L.kept.filter(pr => !outcomeOf(pr) && plState(pr)[0] !== 'open');
+        const most = all / n < 1.5, in1 = '1 in ' + Math.round(all / n), room = fqShare(Math.max(...R.concat(S, [{ n }]).map(r => r.n)), all).replace(/<[^>]*>/g, '').length, sub = t => '<span class="pl-s">' + esc(bkCap(t)) + '</span>', line = r => [esc(r.l), sub(fqSet(r.l)), fqBar(r.n, all, fqShare(r.n, all), '', room), cxInt(r.one)];
+        const quiet = F.days - F.D.length, has = new Set(F.D.map(d => fqIso(d[0]))); let none = quiet, left = 0, idle = 0; plCameIn().d.forEach(([n, k], ds) => { if (has.has(ds) || !n) return; none--; if (k) idle++; else left++; });
+        const rows = R.map(line).concat(S.length ? [{ full: cxInt(pass) + ' passed all of these. Then:', cls: 'fq-h' }] : [], S.map(line), no.length ? [['No result', sub(fqStates(no)), fqBar(no.length, all, fqShare(no.length, all), '', room), cxInt(no.length)]] : [],
+          [{ cells: ['Became trades', '<span class="pl-s">the ' + cxInt(V.n) + ' in this report' + (F.open ? ', ' + cxInt(F.open) + ' still open' : '') + '</span>', fqBar(n, all, fqShare(n, all), 'fq-g', room), most ? fqPct(n, all) : in1], cls: 'pl-tot' }]);
+        const top = R[0] || S[0], made = most ? ' Most alerts become a trade.' : ' About ' + in1 + ' alerts becomes a trade.';
+        return { q, a: top ? ['', top.l + ' stops the most', ': it left out ' + cxInt(top.n) + ' of ' + cxN(all, 'alert') + ' (' + fqPct(top.n, all) + ').' + made] : ['', 'Nothing left out', ': every alert in this view is kept.'],
+          main: plTbl([['Filter'], ['Your setting', 0, '', 'w3'], ['Alerts it left out', 0, '', 'br'], ['This one alone', 1]], rows, { id: 'plFqWhy', cls: 'pl-stack t1 vt vt-fy', whole: 1 }),
+          facts: [cxF('Alerts that came', cxInt(all), (all / F.days).toFixed(1) + ' a day'), cxF('Became trades', cxInt(n), fqPct(n, all) + (most ? ' of the alerts' : ', about ' + in1)), cxF('Days with no trade', quiet ? cxInt(quiet) : 'None', quiet ? 'of ' + cxN(F.days, 'day') + ', ' + pct(quiet / F.days * 100) : 'every day had one')].concat(!quiet ? [] :
+            [cxF('All alerts left out', cxN(left, 'day'), pct(left / quiet * 100) + ' of the days with no trade'), cxF('No alert came at all', cxN(none, 'day'), idle ? 'and on ' + cxN(idle, 'day') + ' one passed with no result' : pct(none / quiet * 100) + ' of the days with no trade')]),
+          how: 'One alert can fail several filters, so the bars add up to more than the alerts. This one alone = every other filter let them through: what comes back without it.' };
+      },
+      more(V, F) {
+        // Every fill and close in the view in order: how many were open, for how long. A trade with no close yet is open to now.
+        const { T, D } = F, t0 = fqMs(V.A), t1 = Math.min(Date.now(), fqMs(V.Z + 1)), all = Math.max(1, t1 - t0), C = V.src.map(({ pr, o }) => ({ g: pr.signal, ...demoTimesOf(o, pr.signal) })).filter(x => x.xt > x.ft), H = C.map(x => (x.xt - x.ft) / 864e5).sort((a, b) => a - b), k = H.length;
+        const O = T.filter(x => x.open).map(({ g }) => { const w = sigTgt() ? tgtPath(g) : null; return { g, ft: w && w.ft > 0 ? w.ft : g.fillTs > 0 ? g.fillTs * 1000 : tgtAlertMs(g), xt: Date.now(), open: 1 }; }).filter(x => x.xt > x.ft), X = C.concat(O);
+        let c = 0, mx = 0, at = 0, area = 0, none = 0, p = t0; const go = t => { area += c * (t - p); if (!c) none += t - p; p = t; };
+        X.map(x => [Math.max(x.ft, t0), Math.min(x.xt, t1)]).filter(([f, e]) => e > f).flatMap(([f, e]) => [[f, 1], [e, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([t, s]) => { go(t); c += s; if (c > mx) { mx = c; at = t; } }); go(t1);
+        const g = (L, h, w, tot) => { const hi = Math.max(1, ...L.map(r => r[1])), room = (cxInt(hi) + ' ' + fqPct(hi, tot)).length; return plTbl([[h], [w, 0, '', 'br']], L.map(([l, v]) => [esc(l), fqBar(v, hi, fqShare(v, tot), '', room)]), { cls: 'vt vt-fc' }); };
+        const day = ok => D.filter(([, xs]) => ok(xs.length)).length, same = [['1 trade', day(x => x === 1)], ['2 trades', day(x => x === 2)], ['3 trades', day(x => x === 3)], ['4 trades', day(x => x === 4)], ['5 or 6', day(x => x === 5 || x === 6)], ['7 or more', day(x => x > 6)]];
+        const hold = [['Under a day', 0, 1], ['1 to 3 days', 1, 3], ['3 to 7 days', 3, 7], ['1 to 2 weeks', 7, 14], ['2 to 4 weeks', 14, 28], ['Over 4 weeks', 28, Infinity]].map(([l, a, b]) => [l, H.filter(h => h >= a && h < b).length]);
+        const ty = new Map(); T.forEach(x => { const l = plSetup(x.g); ty.set(l, (ty.get(l) || 0) + 1); }); const kinds = [...ty].sort((a, b) => b[1] - a[1]).slice(0, 4).concat([['Long', T.filter(x => !x.s).length], ['Short', T.filter(x => x.s).length]]);
+        const busy = D.reduce((a, b) => b[1].length > a[1].length ? b : a), md = k ? (H[(k - 1) >> 1] + H[k >> 1]) / 2 : null, lx = X.reduce((a, b) => !a || b.xt - b.ft > a.xt - a.ft ? b : a, null), dOf = ms => Math.floor((ms + 198e5) / 864e5);
+        return { q: 'How many at once, and for how long?', a: !mx ? ['', 'No fill times on these trades', ', so how long they were open is not known.'] : [mx > 1 ? 'Up to ' : 'Never more than ', mx > 1 ? cxInt(mx) + ' at once' : 'one at a time', (mx > 1 ? ' (' + cxDmy(dOf(at)) + '), ' + (area / all).toFixed(1) + ' on average.' : '.') + (k ? ' A trade usually stays open ' + fqHeld(md) + '.' : '')],
+          main: vwCards([['Trades on the same day', '', g(same, 'On one day', 'Days', D.length)], k ? ['How long a trade stays open', '', g(hold, 'Open for', 'Trades', k)] : null, ['Which trades come most', '', g(kinds, 'Kind', 'Trades', T.length)]].filter(Boolean)),
+          facts: (mx ? [cxF('Most open at once', cxN(mx, 'trade'), cxDmy(dOf(at))), cxF('Open on average', (area / all).toFixed(1), 'trades at a time'), cxF('Nothing open', pct(none / all * 100), 'of the time, no trade running')] : []).concat([cxF('Busiest day', cxN(busy[1].length, 'trade'), cxDmy(busy[0])), mx ? cxF('Longest open', fqHeld((lx.xt - lx.ft) / 864e5), plCoin(lx.g) + ', ' + (lx.open ? 'since ' + cxDmy(dOf(lx.ft)) + ', still open' : cxSpan(dOf(lx.ft), dOf(lx.xt)))) : null]),
+          how: (k ? 'Usually = half of the trades close sooner, half later. ' : '') + 'Many open at once needs more margin.' };
+      }
+    };
+
     // ---- The block itself: buttons, question, answer, chart, facts, the numbers behind it ----
     let plCx = null, plCxRo = null; // the view on screen: { V, k (which chart), v (the chart), g (its drawing), pick, w (drawn width), nar }
     const plCxInfo = () => cxN(plCx.V.n, 'trade') + ' · ' + cxSpan(plCx.V.A, plCx.V.Z);
     function plCharts(graded, pairs) {
       const was = plCx; plCx = { V: cxView(graded, pairs) };
-      const h = '<div id="plCx" class="cx vw">' + plCxHtml() + '</div>', same = (a, b) => a.k === b.k && a.V.n === b.V.n && a.V.st.tot === b.V.st.tot && a.V.Z === b.V.Z;
+      const h = '<div id="plCx" class="cx vw">' + plCxHtml() + '</div>', same = (a, b) => a.k === b.k && a.V.n === b.V.n && a.V.st.tot === b.V.st.tot && a.V.Z === b.V.Z && (a.k !== 'freq' || a.V.pairs.length === b.V.pairs.length); // freq: open trades have a line too
       // A redraw of the same trades (every few minutes, or a price that came in) keeps the bar or day that was tapped.
       if (was && was.pick != null && same(was, plCx)) plCx.pick = was.pick;
       return h;
@@ -28896,10 +29119,10 @@
       return vwBar(PL_CXG, PL_CX.map(x => ({ k: x[0], l: x[1], g: x[2], off: noCoin && (x[0] === 'btc' || x[0] === 'coins') })), k, "plCxSet('$')", 'data-cx')
         + vwSec({ ...v, attr: ' data-cxon="' + k + '"', act: '<span>' + plCxInfo() + '</span><button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>',
           main: v.draw ? '<div class="pl-box cx-box"><div class="cx-plot" id="plCxPlot" tabindex="0"></div><div class="cx-read" id="plCxRead" aria-live="polite"></div></div>' : v.main,
-          more: v.more || !v.rows ? v.more : '<details class="cx-more" data-nofold' + (state.ui.plCxT === true ? ' open' : '') + ' ontoggle="plCxFold(this)"><summary>Show the numbers behind it</summary><div id="plCxNums">' + plCxNums() + '</div></details>' });
+          more: v.flat ? '<div id="plCxNums" class="cx-un">' + plCxNums() + '</div>' + (v.foot || '') : v.more || !v.rows ? v.more : '<details class="cx-more" data-nofold' + (state.ui.plCxT === true ? ' open' : '') + ' ontoggle="plCxFold(this)"><summary>Show the numbers behind it</summary><div id="plCxNums">' + plCxNums() + '</div></details>' });
     }
     function plCxFold(el) { if ((state.ui.plCxT === true) !== el.open) { state.ui.plCxT = el.open; save(); } }
-    function plCxNums() { const { v, nar } = plCx, n = nar && v.rowsN; return plTbl(n ? v.colsN : v.cols, n ? v.rowsN : v.rows, { id: v.id || 'plCxT', cls: n ? 'cx-turn' : 'pl-stack t1 vt' }); }
+    function plCxNums() { const { v, nar } = plCx, n = nar && v.rowsN; return plTbl(n ? v.colsN : v.cols, n ? v.rowsN : v.rows, { id: v.id || 'plCxT', cls: n ? 'cx-turn' : 'pl-stack t1 vt' + (v.flat ? ' ' + v.flat : '') }); }
     function plCxDraw() { const h = document.getElementById('plCx'); if (!h || !plCx) return; h.innerHTML = withOutcomeCache(() => inSigScope(plCxHtml)); plCxWatch(); }
     function plCxSet(k) {
       state.ui.plCx = k; save(); plCxDraw();
@@ -28939,7 +29162,8 @@
     function plCxTap(e) {
       const c = plCx, g = c && c.g; if (!g) return;
       if (e.type === 'pointermove' && e.pointerType !== 'mouse' && !g.at) return; // a finger moving over bars is scrolling the page
-      const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) * g.W / r.width, y = (e.clientY - r.top) * g.H / r.height, h = g.at ? null : g.hits.find(q => x >= q[0] && x < q[0] + q[2] && y >= q[1] && y < q[1] + q[3]);
+      const r = e.currentTarget.querySelector('svg').getBoundingClientRect(), x = (e.clientX - r.left) * g.W / r.width, y = (e.clientY - r.top) * g.H / r.height, // the drawing's own box: the one around it can be taller
+        h = g.at ? null : g.hits.find(q => x >= q[0] && x < q[0] + q[2] && y >= q[1] && y < q[1] + q[3]);
       const i = g.at ? g.at(x) : h ? h[4] : null;
       if (i != null && i !== c.pick) plCxShow(i);
     }
