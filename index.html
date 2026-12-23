@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.369">
+  <meta name="app-version" content="2026-12-23.370">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -22094,7 +22094,7 @@
     // setups on the alerts in view (sigLpRun, the engine every number of the phase comes from), a slice at a time so the page stays
     // free, and keeps the answer until the alerts, prices or settings change. A setup is { k: its key, lab: in words, p: what it swaps }.
     const LP_TRY = {}, LP_TRY_IND = { ema: "sigEma", vol: "sigVol", adx: "sigAdx" }, LP_TRY_MIN = 10, LP_TRY_SLICE = 16, LP_TRY_RUNS = 10000;   // view -> its last answer; trades a best one needs; ms at a time; mixes at 1,000 alerts
-    // Best by: R ÷ max drawdown as everywhere on the tab, Total R, and since v.369 (lakky 2026-12-23: "few things to be added like win
+    // Best by: R ÷ max drawdown as everywhere on the tab, Total R, and since v.370 (lakky 2026-12-23: "few things to be added like win
     // rate and max drawdown ... i want this in best by") the highest win rate or the smallest max drawdown. Total R settles a tie, R ÷
     // max drawdown one of Total R. A mix that hardly trades falls little and can win by luck: by those two only one with half the
     // trades of the row without it (n0) or more can be best, the others come last. LP_TRY_MIX: Best mixes, searched once for each.
@@ -27627,7 +27627,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-23.369', pr: 276, title: 'Losing phase: win rate and max drawdown', pts: ['Best mixes has a Win rate and a Max drawdown column, for every mix, yours and normal. Max drawdown is in R and in % of the account at your Demo account\'s risk', 'Best by has Win rate and Max drawdown too, also in TP and trail, Trail SL, EMA, BTC volatility and ADX. By those two only settings that keep at least half of the trades count', 'Worst fall is now called Max drawdown on this tab: the same number'] },
+      { v: '2026-12-23.370', pr: 277, title: 'Losing phase: win rate and max drawdown', pts: ['Best mixes has a Win rate and a Max drawdown column, for every mix, yours and normal. Max drawdown is in R and in % of the account at your Demo account\'s risk', 'Best by has Win rate and Max drawdown too, also in TP and trail, Trail SL, EMA, BTC volatility and ADX. By those two only settings that keep at least half of the trades count', 'Worst fall is now called Max drawdown on this tab: the same number'] },
       { v: '2026-12-23.368', pr: 275, title: 'Losing phase: Trail SL, a For list, every setting tested', pts: ['New Trail SL line in the Losing phase row: Off, BE, SL shift or a stop that follows the price, with its own time. For is now one list: until I win, 1 to 6 days, 1 week or 2 weeks', 'The Losing phase tab shows the numbers of every TP and trail, Trail SL, EMA, BTC volatility and ADX setting, also when that row is on for every trade. Tap one to use it', 'Best mixes finds the best 2 or 3 settings together, by R ÷ fall or by total R. Best settings tries the new ones too'] },
       { v: '2026-12-23.367', pr: 274, title: 'Buttons on top on every tab', pts: ['Signals, Analysis, Dashboard and Settings now work like Breakdowns: tap a button, read the answer in one line, the table and its main numbers stand side by side in the same place every time. The Backtest report was over 6 screens long; each of its 19 views fits about one', 'Nothing is cut: every number is still there, each in one place. On an iPad and a phone the wide tables become two-line rows or cards, so no column runs off the side', 'Fixed: since the 22 Dec history update the bot\'s trades read "Not in the backtest" and its skipped alerts "not loaded". They find their alert again'] },
       { v: '2026-12-23.366', pr: 273, title: 'Market: every row shows its real numbers', pts: ['By BTC trend and By BTC move counted only alerts whose prices were already read, so the rows outside your BTC filter were far too low: on Trendline slot 5 Sideways showed 1 to 5 trades, it is 1,000 (-189.71R)', 'Market now reads the missing prices by itself. A row says how many are to go and shows its numbers once all of its own are in; if some can\'t be read it says so, with Retry', 'Reading prices takes about half the time on every section: the tab redraws less while it reads'] },
@@ -29373,7 +29373,7 @@
         sl() {
           const s = lp.sl;
           return tried('sl', 'Which trail SL works best in the phase?', 'Trail SL', T => ({ K: [['all', 'All, best first'], ['be', 'BE'], ['shift', 'SL shift'], ['follow', 'Follow price']].concat(T.times && T.times.length ? [['time', 'For how long']] : []), cur: s ? lpSlKey(s) : '', with: 1,
-            time: T.of && T.of.mode && { q: 'How long should the trail SL be used?', l: lpCap(lpSlTxt(T.of)), cur: s && lpSlKey(s) === lpSlKey(T.of) ? 'for:' + s.hold : '', how: lpCap(lpSlTxt(T.of)) + (s && s.mode !== 'off' ? ', the one in use, ' : ', the best one above, ') + 'for each time from the start of the phase. Shorter than the phase: the rest of it goes back to the Move SL row. Longer: the normal trades after it use it too. ' },
+            time: T.of && T.of.mode && { q: 'How long should the trail SL be used?', l: lpCap(lpSlTxt(T.of)), cur: s && lpSlKey(s) === lpSlKey(T.of) ? 'for:' + s.hold : '', how: lpCap(lpSlTxt(T.of)) + (s && s.mode !== 'off' ? ', the one in use, ' : ', the best one by R ÷ fall, ') + 'for each time from the start of the phase. Shorter than the phase: the rest of it goes back to the Move SL row. Longer: the normal trades after it use it too. ' },
             how: 'BE: the stop goes to entry. SL shift: it goes to the level named. Follow price: it stays that far behind the best price. ' + (!lp.ex && !sigTgt() ? 'With the scanner\'s exits each one was tested with a 2R TP. ' : '') }));
         },
         ema() { return tried('ema', 'Which EMA works best in the phase?', 'EMA in the phase', () => ({ K: [['all', 'All, best first'], ['with', 'With trend'], ['against', 'Against trend'], ['ext', 'Not stretched'], ['multi', 'Stack, cross, choppy']], how: 'Every EMA setup of the EMA row, tested on the trades of the phase only. ' })); },

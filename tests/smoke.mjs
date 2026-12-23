@@ -10512,7 +10512,7 @@ async function lpTrailRun() {
     check(vv.dif > 1 && va.dif > 5 && vv.n === 4 && /^Only your BTC volatility row \(skip over 1\.5x\)/.test(vv.base[0]) && va.n === 10 && va.base[0] === 'No ADX filter in the phase', 'BTC volatility / ADX: ' + JSON.stringify([vv, va]));
     // off, a view still tries them; a tap turns the phase on
     await put({ on: false, keep: ['spbr'] }); await view('sl'); const off = await page.evaluate(() => { const r = LP_TRY.sl.rows[3]; if (sigLpOpt().on) return 'on'; document.querySelector('#sigLpTry tr[data-siglptry]').click(); return sigLpOpt().on && sigLpOpt().sl && r ? '' : JSON.stringify(sigLpOpt()); }); check(!off, 'from Off: ' + off);
-    // 5) Best mixes in all four Best by orders (win rate and max drawdown since v.369): one pair worked out by hand (each type mix with
+    // 5) Best mixes in all four Best by orders (win rate and max drawdown since v.370): one pair worked out by hand (each type mix with
     // each ADX limit), Use puts the shown numbers on the tab, and every column is what the tab's trades then give, one after another.
     await page.evaluate(() => {
       Object.assign(state.ui, { sigEma: '', sigVol: '', sigAdx: '', sigDemo: { start: 100, mode: 'pct', pct: 3, real: false } });
