@@ -12398,6 +12398,10 @@ async function searchLanesRun() {
       out.one = await go(1);
       const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { out.most = Math.max(out.most, h.filter(x => x.job).length + (BS.all.now ? 1 : 0)); const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
       const at = JSON.stringify(state.ui.bsOpt); out.three = await go(3); clearInterval(look);
+      // Another tab in front: Chrome runs this page's timers once a minute. A search does not wait for them.
+      const timer = window.setTimeout; window.setTimeout = (f, ms, ...x) => timer(f, 60e3, ...x);
+      BS.prog = { t0: Date.now() }; BS.drawn = 0;
+      try { out.hidden = await Promise.race([bsTick().then(() => 'went on'), new Promise(x => timer(() => x('waited for a timer'), 5000))]); } finally { window.setTimeout = timer; BS.prog = null; }
       // One helper fails in its first search.
       let n = 0; window.bsHelper = () => { const h = real(); if (h && !n++) { const post = h.w.postMessage.bind(h.w); h.w.postMessage = m => { post(m); if (m.job) setTimeout(() => h.w.dispatchEvent(new ErrorEvent('error', { message: 'out of memory' })), 50); }; } return h; };
       try { out.broke = await go(3); } finally { window.bsHelper = real; }
@@ -12411,6 +12415,7 @@ async function searchLanesRun() {
     });
     check(r.one[1] === 13 && r.three[1] === 13 && r.one[0] === r.three[0] && r.one[3] === r.three[3] && !r.three[2] && r.three[6], 'three at a time = one at a time: ' + JSON.stringify([r.one[1], r.three[1], r.one[0] === r.three[0], r.one[3] === r.three[3], r.three[2], r.diff]));
     check(r.most >= 2 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
+    check(r.hidden === 'went on', 'a search goes on with another tab in front: ' + r.hidden);
     check(r.broke[1] === 13 && r.broke[0] === r.one[0] && !!r.broke[2], 'a helper that fails gives its search back: ' + JSON.stringify(r.broke.slice(1, 3)));
     check(r.stop[0] < 20000 && !r.stop[1] && r.stop[2] === 0 && !r.stop[3], 'Stop ends every search: ' + JSON.stringify(r.stop));
   });

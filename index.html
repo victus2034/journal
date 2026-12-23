@@ -12033,6 +12033,7 @@
       if (!(e > 0) || !isFinite(e)) return sig;
       let m = sigEeMemo.get(sig);
       if (!m) { m = {}; sigEeMemo.set(sig, m); }
+      if (!m[p] && bsIn) bsTrim(m, 3);
       if (!m[p]) m[p] = Object.assign({}, sig, { entry: e * (1 + s * p / 100), eePct: p, eeBase: e, eeFrom: sig, fillTs: undefined, endTs: undefined });
       return m[p];
     }
@@ -12178,6 +12179,7 @@
       let m = sigSlMemo.get(sig);
       if (!m) { m = {}; sigSlMemo.set(sig, m); }
       const ck = String(stop);
+      if (!m[r.k] && bsIn) bsTrim(m, 16);
       if (!m[r.k] || m[r.k].ck !== ck) m[r.k] = { ck, sig: Object.assign({}, sig, { stop: stop == null ? null : stop, slWhatIf: r.k, slShort: r.short, slFrom: sig, slWait: stop === undefined ? true : undefined, slNone: stop === null ? true : undefined, fillTs: undefined, endTs: undefined }) };
       return m[r.k].sig;
     }
@@ -12675,7 +12677,25 @@
     // read again, so it is left out until then.
     function tgtPath(sig, hold) {
       const tp = (hold || sigHold()) === "tp", ok = w => w && (!tp || w.none || w.tr) ? w : null;
-      const k = tgtHoldKey(sig, hold); return ok(tgtCache()[k] || tgtLive[k]);
+      const k = tgtHoldKey(sig, hold); return ok(tgtCache()[k] || tgtLive[k] || (bsIn ? bsWalkOf(k, sig, hold || sigHold()) : null));
+    }
+    // Best settings (bsWith): an alert on CoinDCX candles that are here is walked on the spot, and only the last walks are kept (v.379). They
+    // were all kept before: a long search held 100,000s of them, over 1 GB.
+    let bsIn = 0;
+    // An alert's SL or Early entry copies during a search: the last few (it tries 200 pairs of them; an older one is made again).
+    function bsTrim(m, most) { const ks = Object.keys(m); for (let i = 0; i <= ks.length - most; i++) delete m[ks[i]]; }
+    let bsWalks = new Map(), bsWalksWas = new Map();   // the newest, and the ones before them
+    const BS_WALKS = 6000;
+    function bsWalkOf(k, sig, hold) {
+      let w = bsWalks.get(k) || bsWalksWas.get(k);
+      if (w) return w;
+      if (isNseSig(sig) || !sigCandleSrc(sig) || !syncReady()) return null;
+      w = dcxWalk(sig, hold);
+      if (w.slow || w.miss) return null;
+      if (BS.prog) BS.prog.reads++;
+      if (bsWalks.size >= BS_WALKS) { bsWalksWas = bsWalks; bsWalks = new Map(); }
+      bsWalks.set(k, w);
+      return w;
     }
     // ---- NSE candles (lakky, 2026-11-13: "fix this": NSE 1D trendlines all dashes) ----
     // Delta has no NSE stocks and Yahoo doesn't answer web pages, so a GitHub job in the
@@ -18094,6 +18114,7 @@
     const BS_WF = [0.5, 0.625, 0.75, 0.875];
     const BS_RULE_CACHE = [300, 3000];   // sets of rules whose per-alert results are kept during a search: the fewest, the most
     const BS_RULE_CELLS = 4.5e6;         // between those, up to this many results in all (300 sets of 15,000 alerts)
+    const BS_PLAYED = 24;            // SL / Early entry / Hold sets whose alerts and walks are kept (each about 3 MB)
     const BS_SHARE = 120000;        // Compare every way: scored mixes kept from one of its searches to the next, at most
     const BS_ALL_RULES = 3000;      // Every mix: most sets of rules
     const BS_ALL_SETS = 4000;       // Every mix: most sets of alerts (filters)
@@ -18134,7 +18155,7 @@
     function bsUndo(was) { BS_KEYS.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
     // Outcomes worked out under other settings are never reused: a card drawn inside the tab's own draw (its
     // withOutcomeCache) read the tab's outcomes for the mix's alerts (the "In your Period" line showed 24 trades for 31).
-    function bsWith(c, fn) { const was = bsPut(c), memo = sigOutMemo, lo = sigLpOut; sigOutMemo = null; sigLpOut = null; try { return fn(); } finally { sigOutMemo = memo; sigLpOut = lo; bsUndo(was); } }
+    function bsWith(c, fn) { const was = bsPut(c), memo = sigOutMemo, lo = sigLpOut; sigOutMemo = null; sigLpOut = null; bsIn++; try { return fn(); } finally { bsIn--; sigOutMemo = memo; sigLpOut = lo; bsUndo(was); } }
     // renderSignalsNow's filter chain, without the drawing: market, channel, period, assets, coins, BTC day,
     // tiny stops (and, for the out-of-sample check, a date cut). The settings must already be on state.ui.
     // noTiny: keep tiny stops (bsFast leaves them out per set of rules, since the SL sets the stop).
@@ -18404,7 +18425,9 @@
         if (it.t === "slc") { const k = slcKey(it.g); if (tgtCache()[k] || slcLive[k]) return; const st = await slcOne(it.g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; got++; return; }
         if (tgtPath(it.g, it.hold)) return;
         const k = tgtHoldKey(it.g, it.hold), w = await tgtOne(it.g, it.hold);
-        tgtLive[k] = Object.assign(w, { at: Date.now() }); gotW++;
+        const x = k.endsWith("|dcx") ? dcxWalk(it.g, it.hold) : null;
+        if (!x || x.slow || x.miss) tgtLive[k] = Object.assign(w, { at: Date.now() });   // (else bsWalkOf has it, now that its candles are here)
+        gotW++;
       };
       const worker = async () => { while (i < todo.length) { if (BS.stop) return; const it = todo[i++]; try { await one(it); } catch (e) { /* left unread: the alert has no result, the card says how many */ const k = kOf(it); fails[k] = (fails[k] || 0) + 1; } if (BS.prog) BS.prog.reads++; } };
       await Promise.all([1, 2, 3, 4].map(worker));
@@ -18496,7 +18519,6 @@
         // The alert as these rules play it (its SL and Early entry copy) and its price walk are the same for every Exit at, Move SL, Partial
         // and Trail TP: kept per SL, Early entry and Hold (v.378), so another set of those only reads the walks again.
         const P = on && !tiny ? bsPlayed(u, hold) : null, mv = on ? sigStopMove() : null, tr = on ? sigTrail() : null, px = on ? sigPart() : null, nf = sigNoFee();
-        let made = 0;
         for (const i of todo) {
           let q = P ? P[i] : null;
           if (!q) {
@@ -18506,8 +18528,6 @@
               if (g.slWait) ask = { t: "slc", g: g.slFrom };
               else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr))) {
                 w = tgtPath(g, hold);
-                // Its candles are here already: walked on the spot, not put in line to be read.
-                if (!w && !isNseSig(g) && sigCandleSrc(g) && syncReady()) { const x = dcxWalk(g, hold); if (!x.slow && !x.miss) { tgtLive[tgtHoldKey(g, hold)] = w = Object.assign(x, { at: Date.now() }); made++; if (BS.prog) BS.prog.reads++; } }
                 if (!w) ask = { t: "walk", g, hold };
               }
             }
@@ -18525,7 +18545,6 @@
           if (o.at != null && isFinite(o.at) && o.at >= 0) e.x[i] = w.ft + o.at * 60000 + q.res; else { const t = tgtAlertMs(q.g); e.x[i] = isFinite(t) ? t : -Infinity; }
           e.s[i] = 3 | q.no;
         }
-        if (made) bsWalkGen++;
       })));
       return need;
     }
@@ -18548,14 +18567,14 @@
       e.x[i] = xOf(o);
       e.s[i] = s;
     }
-    // The played alerts of one SL, Early entry and Hold on the list u, by place (settings on state.ui); the last ones used are kept, up to
-    // BS_RULE_CELLS places in all.
+    // The played alerts of one SL, Early entry and Hold on the list u, by place (settings on state.ui); the last ones used are kept
+    // (BS_PLAYED).
     function bsPlayed(u, hold) {
       const r = sigSlOn(), k = (r ? r.k : "") + "|" + sigEarlyOn() + "|" + hold, C = u.pl || (u.pl = new Map());
       let P = C.get(k);
       if (P) { C.delete(k); C.set(k, P); return P; }
       C.set(k, P = new Array(u.pairs.length).fill(null));
-      if (C.size > 4 && C.size * u.pairs.length > BS_RULE_CELLS) C.delete(C.keys().next().value);
+      if (C.size > BS_PLAYED) C.delete(C.keys().next().value);
       return P;
     }
     // Settings -> the tab's numbers (sync), from the kept results; null when the exact way is needed.
@@ -18767,7 +18786,13 @@
       return ctx.memo[key];
     }
     // Redraws the progress now and then, and lets the page breathe.
-    async function bsTick() { if (BS.prog && Date.now() - BS.drawn > 400) { BS.drawn = Date.now(); renderBestCard(); await new Promise(res => setTimeout(res, 0)); } }
+    async function bsTick() { if (BS.prog && Date.now() - BS.drawn > 400) { BS.drawn = Date.now(); renderBestCard(); await bsBreathe(); } }
+    // A moment for taps and drawing. By message, not by timer (v.379): with another tab in front Chrome runs a page's timers once a second,
+    // after 5 minutes once a minute, and a search waited for one after every 0.4 s of work.
+    function bsBreathe() {
+      if (typeof MessageChannel === "undefined") return new Promise(res => setTimeout(res, 0));
+      return new Promise(res => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); res(); }; c.port2.postMessage(0); });
+    }
     // The exact numbers (with Filled / No fill), for what the card shows in full.
     function bsExact(c, ctx) { return bsEval(c, ctx).st; }
     // ---- the option lists, one per setting ----
@@ -19397,6 +19422,7 @@
     // off the best costs.
     async function bsRun() {
       if (BS.busy) return;
+      bsWalks = new Map(); bsWalksWas = new Map();   // read again on the candles that are here now
       BS.busy = true; BS.stop = false; BS.drawn = 0; BS.pick = 0; BS.rep = {}; BS.cx = {}; BS.fails = {}; delete BS.fold.opts; delete BS.fold.rep; delete BS.fold.topAll;
       BS.prog = { evals: 0, reads: 0, step: "Starting", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
       // How long each step took (shown under the result, and read by tools/best-settings.mjs).
@@ -28524,7 +28550,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'Stop ends all of them and keeps what each had found'] },
+      { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'A search keeps its speed when another tab is in front (Chrome slowed it down there), and needs much less memory'] },
       { v: '2026-12-23.378', pr: 285, title: 'Best settings is 3 to 4 times faster', pts: ['Quick, Deep, Thorough, Every mix, Walk-forward, Best for bullish / bearish days and Compare every way all search faster. On the same alerts a Quick search went from 134 to 32 seconds and a full Deep one from about 10 to 3 minutes', 'The answers are the same as before: every number was compared, old against new'] },
       { v: '2026-12-23.377', pr: 284, title: 'Audit: faster, time left, nothing cut', pts: ['Best settings shows the time left while it searches, also for Compare every way. A Deep search is about 40% quicker and the Signals tabs redraw about 30% quicker, with the same numbers', 'Fixed: when Delta did not answer, CoinDCX and NSE prices were skipped too, so some alerts had no result. And Best settings could be 1 to 3 trades off your tab on a mix with only Max trades on', 'Every tab checked at 7 screen sizes: long lines in What may change, coin lists, table heads and amounts no longer get cut'] },
       { v: '2026-12-23.376', pr: 283, title: 'Trendline slot 1 can trade live', pts: ['EMA, BTC volatility and ADX work on the live bot now, by the same rules as here. A slot with one of them was Backtest only', 'It trades once you tap Save to bot in Settings → Auto trade; the question before a save says which strategies are live and which are backtest only', 'Assets on Crypto goes to the bot too: it then leaves gold and silver out, like the backtest'] },
