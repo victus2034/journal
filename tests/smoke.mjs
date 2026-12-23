@@ -12730,7 +12730,19 @@ async function botSettingsRun(seed) {
     const lasts = await page.$$eval('#botStrats [data-botlast]', c => c.map(x => x.innerText.trim()));
     const lastWant = await page.evaluate(n => [balTimeText((n - 80000) * 1000), balTimeText((n - 70000) * 1000)], NOW);
     check(lasts.length === 3 && lasts[0] === 'Last trade: ' + lastWant[0] + ' · SOL short' && lasts[1] === 'Last trade: ' + lastWant[1] + ' · ETH short' && lasts[2] === 'Last trade: ' + lastWant[1] + ' · BNB short' && /^\d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [AP]M$/.test(lastWant[0]), 'each strategy ends with its last trade (fill, IST): ' + lasts.join(' | '));
-    check(await page.$$eval('#botSetForm [data-botgroup="money"] .bs-sub', c => c.map(x => x.textContent).join('|')) === 'Trade size|Safety|New trades at most' && /Kill switch now: 15R × \$1\.00 = \$15\.00/.test(await txt('#botSizing')), 'account in Trade size / Safety with the kill switch in money: ' + await txt('#botSizing'));
+    // Risk and limits (lakky, 2026-12-23: "make these settings cleaner and simple so understanding will be easy and helpful"): a box
+    // per subject and a row for every account setting (the news one had none from v.301 to v.373), each saying in words and money
+    // what it does at the value it has now, and how far down the bot is.
+    const boxes = await page.$$eval('#botSetForm .bl-b', b => b.map(x => x.querySelector('h4').textContent + ': ' + [...x.querySelectorAll('.bl-r')].map(r => r.dataset.botrow || r.id).join(' ')).join(' | '));
+    check(boxes === 'Size of a trade: risk minOrderX maxLev | When it stops: killR botKillNow newsMin | How many trades: maxOpen cap maxSidePerDay', 'the boxes of Risk and limits and their rows: ' + boxes);
+    const noRow = await page.evaluate(() => BOT_FIELDS.find(g => g.k === 'money').f.map(f => f[0]).filter(k => !document.querySelector('#botSetForm [data-botrow="' + (BOT_CAP_WINS.some(w => w[0] === k) ? 'cap' : k) + '"]')).join(' '));
+    check(!noRow, 'an account setting with no row on the page: ' + noRow);
+    const says = k => txt('#botSetForm [data-botrow="' + k + '"] .bl-h'), pick = k => page.$eval('#botSetForm [data-botfield="' + k + '"]', e => e.selectedOptions[0].textContent).catch(() => 'none');
+    check(await pick('killR') === '15R ($15.00)' && await txt('#botKillNow') === 'Down now $23.77 of $15.00 Past the limit: no new trades.', 'the kill switch in money and where the bot stands: ' + await pick('killR') + ' · ' + await txt('#botKillNow'));
+    check(await pick('minOrderX') === '5x ($5.00)' && await says('minOrderX') === "Some coins, like BTC, can't be traded for just $1.00 of risk. Over $5.00 the bot skips them.", 'smallest order in money: ' + await pick('minOrderX') + ' · ' + await says('minOrderX'));
+    check(await says('maxLev') === 'Changes the margin held, not the loss. With the usual 6% stop it is 11x ($1.52 held), so the stop hits before liquidation.', 'leverage at the usual stop (70 / 6 = 11x, 16.67 / 11 held): ' + await says('maxLev'));
+    check(await says('maxOpen') === 'No limit. Never two trades on one coin.' && await says('cap') === 'No limit on new trades an hour or a day.' && await pick('maxSidePerDay') === '5 trades' && await says('maxSidePerDay') === 'At most 5 new buys and 5 new sells a day. A day starts at 5:30 AM.', 'how many trades: ' + [await says('maxOpen'), await says('cap'), await says('maxSidePerDay')].join(' · '));
+    check(await says('newsMin') === 'Off: it also trades around US CPI, PPI and FOMC news.' && /^Where these count: the live bot and the Auto trade backtest .* Not the Demo account, it has its own settings\.$/.test(await txt('#botSetForm [data-botgroup="money"] .cx-how')), 'news off, and where the settings count: ' + await says('newsMin'));
     const sizing = await txt('#botStrats [data-botsize="tl"]'), fibSize = await txt('#botStrats [data-botsize="fib"]');
     check(/Risk \$1\.00 a trade \(the account's\)\. At its typical stop of 6%: a position of ≈ \$16\.67 at 11x, margin ≈ \$1\.52/.test(sizing), 'TL sizing at the median stop of all orders (6%: 1/0.06 = 16.67, 70/6 = 11x): ' + sizing);
     check(/typical stop of 5%: a position of ≈ \$20\.00 at 14x/.test(fibSize), 'fib sizing at its own stop (3000 → 3150 = 5%): ' + fibSize);
@@ -12766,18 +12778,29 @@ async function botSettingsRun(seed) {
     check(!(await txt('#botSetErrs')) && await saveOn(), '↺ puts the bot\'s own value back');
     // Simple controls (v.246): leverage dropdown, caps as Off/On + N + window, kill switch / open trades as Off/On + dropdown
     await page.selectOption('#botSetCard [data-botfield="maxLev"]', '5');
-    check(/Leverage up to: 20x → 5x/.test(await txt('#botSetChanges')) && await page.$('#botSetCard [data-botrow="maxLev"].bot-draft'), 'leverage dropdown marks the row changed: ' + await txt('#botSetChanges'));
+    check(/Max leverage: 20x → 5x/.test(await txt('#botSetChanges')) && await page.$('#botSetCard [data-botrow="maxLev"].bot-draft'), 'leverage dropdown marks the row changed: ' + await txt('#botSetChanges'));
     await page.click('#botSetCard [data-botrow="maxLev"] button[title]');
     await page.click('#botSetCard [data-botrow="cap"] [data-botcap="on"]');
     await page.selectOption('#botSetCard [data-botfield="capN"]', '3');
     await page.click('#botSetCard [data-botrow="cap"] [data-botcapwin="maxPer4h"]');
     check(await page.evaluate(() => { const c = botCfg(); return [c.maxPerHour, c.maxPer4h, c.maxPerDay].join(); }) === '0,3,0' && await page.$('#botSetCard [data-botrow="cap"].bot-draft'), 'cap: 3 per 4 hours, other windows 0');
+    check(await says('cap') === "At most 3 new trades in any 4 hours, buys and sells together. Bot's default off ↺" && /New trades limit, 4 hours: off → 3/.test(await txt('#botSetChanges')), 'the cap in words: ' + await says('cap') + ' · ' + await txt('#botSetChanges'));
     await page.click('#botSetCard [data-botrow="cap"] [data-botcap="off"]');
     check(await page.evaluate(() => { const c = botCfg(); return [c.maxPerHour, c.maxPer4h, c.maxPerDay].join(); }) === '0,0,0', 'cap Off = 0 in all three');
     await page.click('#botSetCard [data-boton="maxOpen"]');
-    check(await page.evaluate(() => botCfg().maxOpen) === 5, 'open trades On = 5');
+    check(await page.evaluate(() => botCfg().maxOpen) === 5 && await says('maxOpen') === "No new trade while 5 are open or waiting. Never two trades on one coin. Bot's default off ↺", 'open trades On = 5: ' + await says('maxOpen'));
     await page.click('#botSetCard [data-botoff="maxOpen"]');
     check(await page.evaluate(() => botCfg().maxOpen) === 0, 'open trades Off = 0');
+    await page.click('#botSetCard [data-boton="newsMin"]');
+    check(await page.evaluate(() => botCfg().newsMin) === 30 && await pick('newsMin') === '30 min' && await says('newsMin') === "None within 30 minutes of US CPI, PPI or FOMC news. An order already waiting can still fill. Bot's default off ↺" && /No new trade near news: off → 30 min/.test(await txt('#botSetChanges')), 'news pause On = 30 minutes: ' + await says('newsMin'));
+    await page.click('#botSetCard [data-botoff="newsMin"]');
+    check(await page.evaluate(() => botCfg().newsMin) === 0, 'news pause Off = 0');
+    // The other amounts follow the draft: risk 2 with an 8R kill switch = 16, with 23.77 already down.
+    await page.selectOption('#botSetCard [data-botfield="killR"]', '8');
+    check(await pick('killR') === '8R ($16.00)' && /^Down now \$23\.77 of \$16\.00/.test(await txt('#botKillNow')) && /Over \$10\.00 the bot skips them/.test(await says('minOrderX')) && /Kill switch: 15 R → 8 R/.test(await txt('#botSetChanges')), 'the money follows the risk and the kill switch picked: ' + await pick('killR') + ' · ' + await txt('#botKillNow'));
+    await page.click('#botSetCard [data-botoff="killR"]');
+    check(!(await page.$('#botKillNow')) && await says('killR') === "Off: nothing stops a losing run. Bot's default 15 R ↺", 'kill switch off: no Down now, and it says so: ' + await says('killR'));
+    await page.click('#botSetCard [data-botrow="killR"] button[title]');
     // TL breaks off as a draft (no sync then, or a Save that failed): Remove itself writes the file at once, see 6c (v.310)
     await page.evaluate(() => botDraftPut('breaks', false));
     await page.click('#botSetCard [data-botlv="L3"]');
@@ -12833,8 +12856,9 @@ async function botSettingsRun(seed) {
     await page.waitForFunction(() => state.ui.botLive && state.ui.botLive.settings && state.ui.botLive.settings.used.length === 4, null, { timeout: 5000 });
     const st = await txt('#botSetStatus');
     check(/the bot runs with them/.test(st) && /Not used by the bot: maxOpen 99: outside 0 to 50/.test(st), 'the bot\'s answer: ' + st);
-    const shown = await page.evaluate(() => [document.querySelector('[data-botfield="risk"]').value, (document.querySelector('[data-botrow="risk"]').innerText.match(/bot's own [^↺]*/) || [''])[0].trim(), !document.querySelector('#botKillStop')].join(' | '));
-    check(shown === '2 | bot\'s own $1.00 | true', 'the form shows your value and the bot\'s own: ' + shown);
+    const shown = await page.evaluate(() => [document.querySelector('[data-botfield="risk"]').value, (document.querySelector('[data-botrow="risk"]').innerText.match(/Bot's default [^↺]*/) || [''])[0].trim(), !document.querySelector('#botKillStop')].join(' | '));
+    check(shown === '2 | Bot\'s default $1.00 | true', 'the form shows your value and the bot\'s own: ' + shown);
+    check(await txt('#botSetBadge') === 'Trading' && !(await page.$('#botIdle')) && await txt('#botKillNow') === 'Down now $23.77 of $30.00 $6.23 more and new trades stop.', 'trading, and how much is left before the kill switch: ' + await txt('#botKillNow'));
     check(/Risk a trade \$2\.00/.test(await txt('#botNow [data-botnow="Risk a trade"]')), 'the card shows what it runs with now');
     // 5. Restart kill switch keeps your settings; Back to bot defaults keeps the restart.
     dialogs = [];
@@ -12857,6 +12881,16 @@ async function botSettingsRun(seed) {
     await setNum('trendRisk', 300);
     check(await page.evaluate(() => botDraftSet().trendRisk) === +(300 / fx).toFixed(4) && /With trend risk a trade: the account's → ₹300/.test(await txt('#botSetChanges')), '₹300 typed = USDT kept: ' + await page.evaluate(() => botDraftSet().trendRisk));
     await page.evaluate(() => { botSetDiscard(); botSetCur('USD'); });
+    // 5c. Nothing left that trades live (23 Dec: the page said Trading with every strategy off): the badge and the line under it say so.
+    // TL touches trade with the breaks off too, and so does an added strategy the bot took.
+    const was = report, off = { breaks: false, fib: false, trend: false, touches: false, custom: [] };
+    const badge = async x => { report = Object.assign({}, was, { config: Object.assign({}, own, off, x) }); await page.evaluate(() => botOrdersKick(true)); await page.waitForFunction(x => state.ui.botLive.config.breaks === false && state.ui.botLive.config.touches === !!x.touches && (state.ui.botLive.custom || []).length === (x.custom || []).length, x, { timeout: 5000 }); await page.evaluate(() => renderBotSettings()); return await txt('#botSetBadge') + ' ' + !!(await page.$('#botIdle')); };
+    const badges = [await badge({}), await badge({ touches: true }), await badge({ custom: [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', tf: '1d', types: ['br'] }] })];
+    check(badges.join(' | ') === 'No live strategy true | Trading false | Trading false', 'all off = No live strategy; touches or an added one = Trading: ' + badges.join(' | '));
+    await badge({});
+    check(/No strategy trades live, so it takes no new trades\.$/.test(await txt('#botIdle')), 'said under the badge: ' + await txt('#botIdle'));
+    report = was; await page.evaluate(() => botOrdersKick(true));
+    await page.waitForFunction(() => state.ui.botLive.config.fib === true, null, { timeout: 5000 });
     // 6. A device copy that went bad is cleaned on load; no sync = nothing can be saved.
     const clean = await page.evaluate(() => { const s = JSON.parse(JSON.stringify(state)); s.ui.botDraft = { settings: { risk: 'lots', maxLev: 5, evil: 1, fibLevels: ['L9'] } }; s.ui.botLive = { config: { risk: -3, maxLev: 10 }, active: 'x', read: 'y' }; s.ui.botSaved = 7; const t = sanitizeState(s); return JSON.stringify([t.ui.botDraft, t.ui.botLive.config, t.ui.botLive.active, t.ui.botSaved]); });
     check(clean === '[{"settings":{"maxLev":5},"at":0},{"maxLev":10},[],null]', 'bad device copies cleaned: ' + clean);
@@ -12950,6 +12984,24 @@ async function botSettingsRun(seed) {
     await page.evaluate(() => renderBotSettings());
     const fit = await page.evaluate(() => { const c = document.querySelector('#botSetCard'); return [document.documentElement.scrollWidth <= window.innerWidth + 1, c.scrollWidth <= c.clientWidth + 1].join(' '); });
     check(fit === 'true true', 'fits a phone: ' + fit);
+    // 8. Its own view (the look every device has): only the three boxes, their rows level with each other on a laptop, one under the
+    // other on a phone, and "its own settings" opens the Demo account's, also from the Auto trade tab (which has no Demo account).
+    await page.evaluate(() => { window.__oldLook = false; plSync(); renderAll(); openSettings('bot', 'acct'); });
+    for (const [w, across] of [[1366, 3], [820, 1], [390, 1]]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      const at = await page.evaluate(() => {
+        const B = [...document.querySelectorAll('#botSetForm .bl-b')], R = B.map(b => [...b.querySelectorAll('.bl-r')].map(r => Math.round(r.getBoundingClientRect().top))), c = document.querySelector('#botSetCard');
+        return { across: new Set(B.map(b => Math.round(b.getBoundingClientRect().left))).size, level: R[0].map((y, i) => new Set(R.map(r => r[i])).size).join(), strats: !!document.querySelector('#botStrats').offsetParent,
+          out: [...c.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(), q = c.getBoundingClientRect(); return r.width && (r.right > q.right + 1 || r.left < q.left - 1); }).length };
+      });
+      check(at.across === across && (across === 1 || at.level === '1,1,1') && !at.strats && !at.out, 'Risk and limits at ' + w + ' px: ' + JSON.stringify(at));
+    }
+    for (const kind of ['trendline', 'auto']) {
+      await page.evaluate(k => { switchTab('signals'); setSigKind(k); state.ui.sigSec = 'overview'; state.ui.vw = Object.assign({}, state.ui.vw, { demo: 'res' }); openSettings('bot', 'acct'); }, kind);
+      await page.click('#botSetForm [data-botgroup="money"] .cx-how button');
+      const demo = await page.evaluate(() => [!!document.querySelector('#view-signals').offsetParent, sigKind(), state.ui.sigSec, state.ui.vw.demo, !!(document.querySelector('#sigDemo .vw-forms') || {}).offsetParent].join(' '));
+      check(demo === 'true trendline demo set true', '"its own settings" from ' + kind + ': ' + demo);
+    }
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
   await ctx.close();
   const label = 'Settings → Auto trade: what the bot trades with, a draft the backtest plays, limits, Save / kill restart / defaults to bot_settings.json';
