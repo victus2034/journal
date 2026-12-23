@@ -5174,6 +5174,192 @@ async function demoRealRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('demo real orders: ' + e); });
 }
 
+// The Demo account on Auto trade's settings (v.375, lakky 2026-12-23: "does demo account consider auto trades settings").
+// Part 1, demoRun on eight made-up alerts, 10 risked each, no fees; what each limit lets in is counted here by hand.
+// Hours from Monday 17 Aug 2026 00:00 UTC, in, out: A BTC long 0-10 +2R, B ETH long 1-5 -1R, C BTC long 2-3 +1R (BTC is
+// open), D SOL short 2.5-6 -1R, E XRP long 3-30 +3R, F ETH long 5-8 -1R (B closes that moment), G SOL long 26-28 -1R,
+// H ADA long 31-33 -1R.
+// Part 2: 400 random histories under random limits, against the Auto trade backtest's own botSim.
+// Part 3, in the tab: nine 1D alerts as real CoinDCX orders, $100, $2 risk, 20x, smallest order up to 2x, kill switch 3R,
+// 2 a day each side. BTC's smallest order risks $6; ETH +2R; SOL -1R; XRP is the day's third long; ETH again while the first
+// is open; ETH as it closes -1R; SOL and XRP shorts -1R each: $6 under the best point, so LINK is kept out. 100 -2 +4 -2 -2 -2 = 96.
+async function demoBotRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const text = sel => page.evaluate(q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
+    // ---- 1: each limit by hand ----
+    const hand = await page.evaluate(() => {
+      const T0 = Date.UTC(2026, 7, 17), H = 36e5;
+      const row = (key, coin, side, a, b, r, more) => Object.assign({ key, coin, t: T0 + a * H, ft: T0 + a * H, xt: b === null ? undefined : T0 + b * H, r, slp: 2, fee: 0, pr: { signal: { side, symbol: coin + 'USD', timeframe: '1D' } } }, more);
+      const R = [row('A', 'BTC', 'long', 0, 10, 2), row('B', 'ETH', 'long', 1, 5, -1), row('C', 'BTC', 'long', 2, 3, 1), row('D', 'SOL', 'short', 2.5, 6, -1), row('E', 'XRP', 'long', 3, 30, 3), row('F', 'ETH', 'long', 5, 8, -1),
+        row('G', 'SOL', 'long', 26, 28, -1), row('H', 'ADA', 'long', 31, 33, -1)];
+      const B0 = { fx: 1, risk: 10, maxLev: 20, minOrderX: 5, killR: 0, newsMin: 0, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0 };
+      const C0 = { start: 1000, cur: 'USD', mode: 'fixed', pct: 1, fixed: 10, lev: 20, broker: 'coindcx', real: false, minStop: 0, lot1: 'one', lot1Cap: 5, wd: null, timing: 'real' };
+      const run = (rows, b, c) => { const r = demoRun(rows, Object.assign({}, C0, c, { bot: Object.assign({}, B0, b) })); return { in: r.trades.map(t => t.x.key).sort().join(''), end: +r.end.toFixed(6), out: r.skips.map(k => k.x.key + ' ' + k.why).join(', '), limits: r.limits, idle: r.idle, kill: r.killAt ? r.killAt.x.key + ' ' + r.killAt.down : '', open: r.maxOpen, dd: +r.maxDD.toFixed(6) }; };
+      const cpi = Date.UTC(2026, 7, 12, 12, 30);   // US CPI, 12 Aug 2026
+      const at = (key, min, more) => Object.assign(row(key, key, 'long', 0, 0, 1), { t: cpi + min * 6e4, ft: cpi + min * 6e4, xt: cpi + (min + 30) * 6e4 }, more);
+      const lot = { venue: 'CoinDCX', step: 5, min: 7, qty: 1, unit: 'X', maxLev: 50, tickPct: 0 };   // $10 is its smallest order
+      return {
+        coin: run(R, {}), anyCoin: run(R, { coin: false }), open: run(R, { maxOpen: 2 }), hour: run(R, { maxPerHour: 1 }), h4: run(R, { maxPer4h: 2 }), day: run(R, { maxPerDay: 3 }), side: run(R, { maxSidePerDay: 2 }), kill: run(R, { killR: 1 }),
+        shuffled: run([R[5], R[2], R[7], R[0], R[4], R[1], R[6], R[3]], { killR: 1 }),
+        news: run([at('a', -31), at('b', -30), at('c', 0), at('d', 30), at('e', 31)], { newsMin: 30 }), newsOff: run([at('a', -31), at('b', 0)], {}),
+        // Margin on 100: a 1% stop is a 1,000 position at 20x = 50, so two fit and a third does not. A 10% stop is 100 at 7x
+        // (70 / 10, or the stop would be past liquidation) = 14.29: beside a 50 three fit, a fourth does not (107.14).
+        margin: run([0, 1, 2].map(i => row('ABC'[i], 'ABC'[i], 'long', i, 9, 1, { slp: 1 })), {}, { start: 100 }),
+        wide: run([0, 1, 2, 3, 4].map(i => row('ABCDE'[i], 'ABCDE'[i], 'long', i, 9, 1, { slp: i ? 10 : 1 })), {}, { start: 100 }),
+        // No result: X's order is open for good, Y's never fills and is off after hour 20. They hold their coin, not the money.
+        idle: run([row('X', 'BTC', 'long', 0, 1e6, 0, { st: 'open' }), row('Y', 'ETH', 'long', 0, 20, 0, { st: 'nofill' }), row('a', 'BTC', 'long', 5, 6, 1), row('b', 'ETH', 'long', 5, 6, 1), row('c', 'ETH', 'long', 20, 21, 1)], {}),
+        // Too small: 10 at a 30% stop risks 3 = 3x a plan of 1, 10 at a 60% stop 6 = over 5x. Taken at the smallest order or not at all.
+        lot: run([row('a', 'A', 'long', 0, 1, -1, { slp: 30, spec: lot }), row('b', 'B', 'long', 0, 1, -1, { slp: 60, spec: lot }), row('c', 'C', 'long', 0, 1, -1, { slp: 5, spec: lot })], { risk: 1 }, { real: true, fixed: 1 }),
+        none: (o => [o.killAt, o.limits, JSON.stringify(o.idle)].join())(demoRun(R, C0))
+      };
+    });
+    const is = (k, inn, end, out, more) => check(hand[k].in === inn && hand[k].end === end && hand[k].out === out && (!more || more(hand[k])), 'by hand, ' + k + ': want ' + inn + ' ' + end + ' [' + out + '], got ' + JSON.stringify(hand[k]));
+    is('coin', 'ABDEFGH', 1000, 'C coin', x => x.limits === 1);
+    is('anyCoin', 'ABCDEFGH', 1010, '');
+    is('open', 'ABFGH', 980, 'C coin, D open, E open', x => x.open === 2);
+    is('hour', 'ABDFGH', 970, 'C coin, E rate');
+    is('h4', 'ABFGH', 980, 'C coin, D rate, E rate');
+    is('day', 'ABDGH', 980, 'C coin, E rate, F rate');
+    is('side', 'ABDGH', 980, 'C coin, E side, F side');
+    is('kill', 'ABDEGH', 1010, 'C coin, F kill', x => x.kill === 'F 10');
+    check(JSON.stringify(hand.kill) === JSON.stringify(hand.shuffled), 'the order the rows come in does not matter: ' + JSON.stringify([hand.kill, hand.shuffled]));
+    is('news', 'ae', 1020, 'b news, c news, d news');
+    is('newsOff', 'ab', 1020, '');
+    is('margin', 'AB', 120, 'C margin', x => x.open === 2 && x.limits === 0);
+    is('wide', 'ABCD', 140, 'E margin', x => x.open === 4);
+    is('idle', 'c', 1010, 'a coin, b coin', x => x.idle.open === 1 && x.idle.nofill === 1 && x.idle.wait === 0);
+    is('lot', 'ac', 996, 'b big');
+    check(hand.none === ',0,{"open":0,"wait":0,"nofill":0}', 'without the switch no limit is asked: ' + hand.none);
+    // ---- 2: the same trades as the Auto trade backtest ----
+    const same = await page.evaluate(() => {
+      let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)], bad = [], T0 = Date.UTC(2026, 7, 10), H = 36e5, seen = { coin: 0, open: 0, rate: 0, side: 0, news: 0, kill: 0 };
+      let took = 0;
+      for (let k = 0; k < 400; k++) {
+        const n = 20 + Math.floor(rnd() * 50), rows = [], items = [];
+        for (let i = 0; i < n; i++) {
+          // On the half hour, so many come or close at the same moment.
+          const t = T0 + Math.floor(rnd() * 480) * H / 2, st = pick(['closed', 'closed', 'closed', 'closed', 'closed', 'open', 'nofill']), xt = t + Math.floor(rnd() * 200) * H / 2, r = pick([-1, -1, -1, 1, 2, 0.5, -0.4]), key = 'k' + String(Math.floor(rnd() * 1e6)).padStart(6, '0') + i, coin = pick(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'K']);
+          const pr = { signal: { side: pick(['long', 'short']), timeframe: '1D' } };
+          rows.push(Object.assign({ key, coin, t, ft: t, r, slp: 2, fee: 0, pr }, st === 'closed' ? { xt } : { st, xt: st === 'open' ? Infinity : t + 20 * 864e5 }));
+          items.push({ key, coin, t, st, xt, pr, s: 'x', o: st === 'closed' ? { r } : null });
+        }
+        const lim = { killR: pick([0, 0, 2, 5]), newsMin: pick([0, 30, 600]), maxOpen: pick([0, 0, 3]), maxPerHour: pick([0, 0, 1]), maxPer4h: pick([0, 0, 2]), maxPerDay: pick([0, 0, 4]), maxSidePerDay: pick([0, 0, 2]) };
+        const sim = botSim(items, Object.assign({ fillDays: 20 }, lim), { coin: true, kill: true });
+        const run = demoRun(rows, { start: 1e9, cur: 'USD', mode: 'fixed', fixed: 10, lev: 20, real: false, lot1: 'one', lot1Cap: 5, wd: null, timing: 'real', bot: Object.assign({ fx: 1, risk: 10, maxLev: 20, minOrderX: 5 }, lim) });
+        const a = sim.taken.filter(x => x.o).map(x => x.key).sort().join(), b = run.trades.map(t => t.x.key).sort().join(), R = sim.taken.reduce((x, i) => x + (i.o ? i.o.r : 0), 0);
+        if (a !== b || Math.abs(run.end - 1e9 - R * 10) > 1e-4) bad.push([k, JSON.stringify(lim), sim.taken.length, run.trades.length]);
+        Object.keys(seen).forEach(w => { seen[w] += run.why[w] || 0; }); took += run.trades.length;
+      }
+      return { bad: bad.slice(0, 3), n: bad.length, seen, took };
+    });
+    check(!same.n && same.took > 1000 && Object.values(same.seen).every(v => v > 50), '400 random histories: the same trades as the Auto trade backtest: ' + JSON.stringify(same));
+    // ---- 3: in the tab ----
+    const put = await page.evaluate(() => {
+      const ts = (d, h) => Date.parse(d + 'T' + h + ':00+05:30') / 1000;
+      const sg = (i, sym, side, entry, stop, day, h, r, d2, h2, more) => Object.assign({ id: 'db' + i, key: 'db' + i, kind: 'trendline', date: day, time: h, symbol: sym, side, score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
+        filled: true, outcome: r > 0 ? '+' + r + 'R' : 'SL', resultR: r, hasReportR: true, price: entry, entry, stop, fillTs: ts(day, h), endTs: d2 ? ts(d2, h2) : undefined }, more);
+      window.__dbA = [
+        sg(1, 'BTCUSD', 'long', 60000, 57000, '2026-08-17', '09:00', -1, '2026-08-17', '09:30'), sg(2, 'ETHUSD', 'long', 2000, 1960, '2026-08-17', '10:00', 2, '2026-08-18', '10:00'),
+        sg(3, 'SOLUSD', 'long', 100, 96, '2026-08-17', '11:00', -1, '2026-08-17', '20:00'), sg(4, 'XRPUSD', 'long', 2, 1.9, '2026-08-17', '12:00', 3, '2026-08-17', '20:00'),
+        sg(5, 'ETHUSD', 'short', 2000, 2040, '2026-08-18', '09:00', -1, '2026-08-18', '12:00'), sg(6, 'ETHUSD', 'long', 2000, 1960, '2026-08-18', '10:00', -1, '2026-08-18', '15:00'),
+        sg(7, 'SOLUSD', 'short', 100, 104, '2026-08-19', '10:00', -1, '2026-08-19', '20:00'), sg(8, 'XRPUSD', 'short', 2, 2.1, '2026-08-20', '10:00', -1, '2026-08-20', '20:00'),
+        sg(9, 'LINKUSD', 'short', 20, 21, '2026-08-21', '10:00', 2, '2026-08-21', '20:00')];
+      // ADA is still open and holds the coin; DOGE never fills: its order is off after 20 candles, to the minute.
+      window.__dbB = [
+        sg(1, 'ADAUSD', 'long', 0.5, 0.49, '2026-08-10', '10:00', 0, '', '', { outcome: 'open', resultR: null }), sg(2, 'ADAUSD', 'long', 0.5, 0.49, '2026-08-13', '10:00', 1, '2026-08-13', '20:00'),
+        sg(3, 'DOGEUSD', 'long', 0.1, 0.098, '2026-08-10', '11:00', 0, '', '', { outcome: 'no fill', resultR: null, filled: false, fillTs: undefined }), sg(4, 'DOGEUSD', 'long', 0.1, 0.098, '2026-08-15', '11:00', 1, '2026-08-15', '20:00'),
+        sg(5, 'DOGEUSD', 'long', 0.1, 0.098, '2026-08-30', '11:00', 1, '2026-08-30', '20:00')];
+      state.signals = window.__dbA.slice();
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigSec: 'demo' });
+      state.ui.sigDemo = Object.assign({}, DEMO_DEF, { start: 100, cur: 'USD', mode: 'pct', pct: 3, broker: 'coindcx', lev: 0 });
+      state.ui.botDraft = { settings: { risk: 2, maxLev: 20, minOrderX: 2, killR: 3, newsMin: 0, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 2 }, at: Date.now() };
+      demoTrOpen = true; demoHow.bot = true;
+      switchTab('signals'); renderAll();
+      const c = botCfg(); return [c.risk, c.maxLev, c.minOrderX, c.killR, c.newsMin, c.maxSidePerDay].join();
+    });
+    check(put === '2,20,2,3,0,2', 'the bot settings of the example: ' + put);
+    const res = () => page.evaluate(() => ({ end: demoLast ? +demoLast.run.end.toFixed(4) : null, trades: demoLast ? demoLast.run.trades.map(t => t.x.pr.signal.id).join() : '', why: demoLast ? JSON.stringify(demoLast.run.why) : '', idle: demoLast ? JSON.stringify(demoLast.run.idle) : '', bot: !!(demoLast && demoLast.cfg.bot), raw: JSON.stringify(demoRaw()) }));
+    const own = await res();
+    check(!own.bot && !(await text('#sigDemoBotSet')) && /Use Auto trade settings/.test(await text('#sigDemoBotForm')) && /Risk per trade/.test(await text('#sigDemo')), 'off by default: ' + JSON.stringify(own));
+    await page.click('#sigDemoBotForm [data-bot="1"]');
+    let r = await res(), t = await text('#sigDemo');
+    check(r.bot && r.end === 96 && r.trades === 'db3,db2,db6,db7,db8' && r.why === '{"big":1,"side":1,"coin":1,"kill":1}', 'by hand: $100 ends at $96, five trades: ' + JSON.stringify(r));
+    check(t.includes('Final balance $96.00') && t.includes('Trades 5 +4 skipped') && /The kill switch stopped new trades on 21 Aug( 2026)?, \$6\.00 under the best point\. It kept out 1 alert: the Demo never restarts it\./.test(t), 'the cards and the kill switch line: ' + t.slice(0, 1500));
+    // What Auto trade says and what it did here, a line per setting; the account's own size, leverage and order rules are gone.
+    const list = () => page.$$eval('#sigDemoBotSet [data-botset]', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim().replace(' Aug 2026', ' Aug')));
+    const want = ['Risk a trade $2.00', 'Smallest order may risk 2x ($4.00) 1 skipped', 'Max leverage 20x', 'Kill switch 3R ($6.00) 1 skipped from 21 Aug', 'No new trade near news Off', 'Open trades limit Off', 'New trades limit Off', 'Daily limit, each side 2 1 skipped', 'One trade per coin Always 1 skipped'];
+    check(JSON.stringify(await list()) === JSON.stringify(want), 'the settings it uses: ' + JSON.stringify(await list()));
+    check(!/Risk per trade|Order size|One at a time/.test(t) && /Starting balance/.test(t) && /Min stop/.test(t) && /Withdrawals/.test(t), 'its own size, leverage and order rows are out: ' + t.slice(0, 700));
+    // A limit at a time: 104 with none (XRP +6, ETH -2 and LINK +4 are in), then +2, -6 and -4.
+    const steps = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#sigDemoBotWhy > *')].map(e => e.innerText.replace(/\s+/g, ' ').trim()), sum: [...document.querySelectorAll('#sigDemoBotWhy [data-botwhy]')].map(e => e.dataset.botwhy).join() }));
+    check(steps.sum === 'coin,side,kill' && /^Its sizes, no limits \(8 placed\) \$104\.00 /.test(steps.rows[0]) && /^\+ One trade per coin \(1 fewer trade\) \+\$2\.00 /.test(steps.rows[1]) && /^\+ Daily limit, each side \(1 fewer trade\) [-−]\$6\.00 /.test(steps.rows[2]) && /^\+ Kill switch \(1 fewer trade\) [-−]\$4\.00 /.test(steps.rows[3]) && /^= With its limits \(5 placed\) \$96\.00 /.test(steps.rows[4]), 'what each limit did: ' + JSON.stringify(steps));
+    check((await text('#sigDemoBotLine')).includes('With your own Demo settings ' + '(' + own.trades.split(',').length + ' placed) $' + own.end.toFixed(2)), 'beside the account\'s own settings ($' + own.end + '): ' + (await text('#sigDemoBotLine')).slice(0, 500));
+    // Every skipped alert says which limit; What to improve adds them up: BTC -1, XRP +3, ETH -1, LINK +2 = +3R.
+    await page.waitForFunction(() => { const x = document.getElementById('sigDemoTrades'); return x && x.offsetParent !== null; }, null, { timeout: 5000 }).catch(() => {});
+    const rows = await page.$$eval('#sigDemoTrades tbody tr[data-skip]', els => els.map(e => e.dataset.skip + ': ' + e.innerText.replace(/\s+/g, ' ').trim().replace(/^.*Skipped: /, '')));
+    check(rows.length === 4 && rows[0] === 'kill: kill switch, $6.00 under the best point (limit $6.00)' && rows[1] === 'coin: this coin already has a trade or a waiting order' && rows[2] === 'side: 2 new buys already that day' && /^big: 1 min order \(0\.002 BTC\) = \$120\.00 risks \$6\.00 at this stop, more than 2× the \$2\.00 planned$/.test(rows[3]), 'skipped rows: ' + JSON.stringify(rows));
+    check(/^Skipped 4 would have made \+3\.00R \(2 of 4 won\)/.test(await text('#sigDemoSkips')), 'skipped alerts summed: ' + await text('#sigDemoSkips'));
+    // In rupees at the bot's own rate: $2 a trade is 2 x rate, so ₹10,000 loses 2R = 4 x rate.
+    await page.evaluate(() => { demoSet('cur', 'INR'); demoSet('start', 10000); });
+    const inr = await page.evaluate(() => ({ end: demoLast.run.end, fx: botFxInr(), n: demoLast.run.trades.map(t => t.x.pr.signal.id).join(), risk: demoLast.cfg.fixed }));
+    check(Math.abs(inr.end - (10000 - 4 * inr.fx)) < 0.01 && inr.n === r.trades && Math.abs(inr.risk - 2 * inr.fx) < 1e-9, 'in rupees: ' + JSON.stringify(inr));
+    await page.evaluate(() => { demoSet('cur', 'USD'); demoSet('start', 100); });
+    check((await res()).end === 96, 'back in dollars');
+    // Change opens Auto trade's page, which says the Demo account uses it. Risk $4 there: BTC now goes in at its smallest order
+    // ($6, within 2x) and is one of the day's two longs, so SOL stays out too: 100 -6 +8 -4 -4 -4 = 90, LINK kept out by the kill switch.
+    await page.click('#sigDemoBotSet button');
+    check(/The Demo account uses them all too\.$/.test(await text('#botWhere')) && await page.evaluate(() => { const e = document.getElementById('botSetCard'); return !!e && e.offsetParent !== null; }), 'Change opens Risk and limits: ' + await text('#botWhere'));
+    await page.evaluate(() => { const e = document.querySelector('#botSetCard [data-botfield="risk"]'); e.value = String(4 * botFx()); e.dispatchEvent(new Event('change', { bubbles: true })); });
+    check(Math.abs(await page.evaluate(() => botCfg().risk) - 4) < 0.01, 'risk 4 on the Settings page');
+    await page.click('#botWhere button');
+    r = await res();
+    check(Math.abs(r.end - 90) < 0.03 && r.trades === 'db1,db2,db6,db7,db8' && r.why === '{"side":2,"coin":1,"kill":1}' && (await list())[0] === 'Risk a trade $4.00', 'the new risk reaches the Demo account, by hand $90: ' + JSON.stringify(r) + JSON.stringify(await list()));
+    // Orders without a result hold their coin: ADA's second and DOGE's second stay out, DOGE's third goes in as the first is cancelled.
+    await page.evaluate(() => { state.ui.botDraft.settings.risk = 2; state.signals = window.__dbB.slice(); sigViewMemo = null; renderAll(); });
+    r = await res();
+    check(r.end === 102 && r.trades === 'db5' && r.why === '{"coin":2}' && r.idle === '{"open":1,"wait":0,"nofill":1}', 'open and never-filled orders hold their coin: ' + JSON.stringify(r));
+    check(/2 more orders with no result \(1 never filled, 1 still open\) held a place too, but add no money/.test(await text('#sigDemoBotLine')), 'and the note says so: ' + (await text('#sigDemoBotLine')).slice(0, 900));
+    // The new look at the three sizes: the switch, the list and the rest fit; nothing is cut or runs over.
+    await page.evaluate(() => { state.signals = window.__dbA.slice(); sigViewMemo = null; window.__oldLook = false; plSync(); renderAll(); vwSet('demo', 'set'); });
+    for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(150);
+      const o = await page.evaluate(() => { const bx = s => { const e = document.querySelector(s), b = e && e.getBoundingClientRect(); return b && b.width ? b : null; }, f = bx('#sigDemoBotForm'), l = bx('#sigDemoBotSet');
+        return { f: !!f, l: !!l, below: f && l ? l.top >= f.bottom - 1 : false, over: document.documentElement.scrollWidth > innerWidth + 1, cut: [...document.querySelectorAll('#sigDemoBotForm *, #sigDemoBotSet *')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.textContent.slice(0, 30)), n: document.querySelectorAll('#sigDemoBotSet [data-botset]').length }; });
+      check(o.f && o.l && o.below && !o.over && !o.cut.length && o.n === 9, 'new look ' + w + 'px, settings: ' + JSON.stringify(o));
+    }
+    check(JSON.stringify(await list()) === JSON.stringify(want), 'new look, the same list: ' + JSON.stringify(await list()));
+    await page.setViewportSize({ width: 1366, height: 900 });
+    const said = {};
+    for (const k of ['res', 'why', 'risk', 'tr']) { await page.evaluate(k => vwSet('demo', k), k); said[k] = await text('#sigDemo'); }
+    check(/\$100\.00 became \$96\.00 after 5 trades/.test(said.res) && /Auto trade settings · \$2\.00 risk a trade · max 20x/.test(said.res), 'new look, Result: ' + said.res.slice(0, 500));
+    check(/Auto trade's limits took \$8\.00 off the final balance: they kept out 3 alerts\./.test(said.why) && /Auto trade settings on 6 of 9 past the limits/.test(said.why), 'new look, What changed it: ' + said.why.slice(0, 700));
+    check(/\$2\.00 yours \$96\.00/.test(said.risk) && /\$1\.00/.test(said.risk) && /\$10\.00/.test(said.risk), 'new look, Other risk sizes: ' + said.risk.slice(0, 700));
+    check(/5 placed: 1 won, 4 lost\. 4 alerts skipped\./.test(said.tr), 'new look, Every trade: ' + said.tr.slice(0, 400));
+    // Kept on this device; off again, the account's own settings and result are as they were.
+    await page.evaluate(() => { vwSet('demo', 'set'); save(); });
+    await page.waitForTimeout(400);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
+    check(await page.evaluate(() => demoRaw().bot === true && !!demoCfg().bot && !demoCfg(true).bot), 'still on after a reload');
+    await page.evaluate(() => { demoSet('bot', false); });
+    check(await page.evaluate(() => demoCfg().bot === null && JSON.stringify(Object.assign({}, demoRaw(), { bot: false }))) === own.raw, 'off: the account\'s own settings are untouched: ' + own.raw);
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' ')); }
+  await ctx.close();
+  if (errs.length) failures.push('Demo on Auto trade settings:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Demo on Auto trade settings: each limit, margin, smallest order and open orders by hand; the same trades as the Auto trade backtest; list, steps, skip reasons, ₹, Settings page, three sizes, kept after a reload, off again');
+  errs.forEach(e => console.log('     ' + e));
+}
+
 // Trades take their alert's stop, setup and fib level; the review queue; empty
 // books off the bar; old deletion markers dropped; setup picked in the inspector.
 async function cleanupRun(seed) {
@@ -12742,7 +12928,7 @@ async function botSettingsRun(seed) {
     check(await pick('minOrderX') === '5x ($5.00)' && await says('minOrderX') === "Some coins, like BTC, can't be traded for just $1.00 of risk. Over $5.00 the bot skips them.", 'smallest order in money: ' + await pick('minOrderX') + ' · ' + await says('minOrderX'));
     check(await says('maxLev') === 'Changes the margin held, not the loss. With the usual 6% stop it is 11x ($1.52 held), so the stop hits before liquidation.', 'leverage at the usual stop (70 / 6 = 11x, 16.67 / 11 held): ' + await says('maxLev'));
     check(await says('maxOpen') === 'No limit. Never two trades on one coin.' && await says('cap') === 'No limit on new trades an hour or a day.' && await pick('maxSidePerDay') === '5 trades' && await says('maxSidePerDay') === 'At most 5 new buys and 5 new sells a day. A day starts at 5:30 AM.', 'how many trades: ' + [await says('maxOpen'), await says('cap'), await says('maxSidePerDay')].join(' · '));
-    check(await says('newsMin') === 'Off: it also trades around US CPI, PPI and FOMC news.' && /^Where these count: the live bot and the Auto trade backtest .* Not the Demo account, it has its own settings\.$/.test(await txt('#botSetForm [data-botgroup="money"] .cx-how')), 'news off, and where the settings count: ' + await says('newsMin'));
+    check(await says('newsMin') === 'Off: it also trades around US CPI, PPI and FOMC news.' && /^Where these count: the live bot and the Auto trade backtest .* The Demo account too, once you turn on Use Auto trade settings in its settings\.$/.test(await txt('#botSetForm [data-botgroup="money"] .cx-how')), 'news off, and where the settings count: ' + await says('newsMin'));
     const sizing = await txt('#botStrats [data-botsize="tl"]'), fibSize = await txt('#botStrats [data-botsize="fib"]');
     check(/Risk \$1\.00 a trade \(the account's\)\. At its typical stop of 6%: a position of ≈ \$16\.67 at 11x, margin ≈ \$1\.52/.test(sizing), 'TL sizing at the median stop of all orders (6%: 1/0.06 = 16.67, 70/6 = 11x): ' + sizing);
     check(/typical stop of 5%: a position of ≈ \$20\.00 at 14x/.test(fibSize), 'fib sizing at its own stop (3000 → 3150 = 5%): ' + fibSize);
@@ -12985,7 +13171,7 @@ async function botSettingsRun(seed) {
     const fit = await page.evaluate(() => { const c = document.querySelector('#botSetCard'); return [document.documentElement.scrollWidth <= window.innerWidth + 1, c.scrollWidth <= c.clientWidth + 1].join(' '); });
     check(fit === 'true true', 'fits a phone: ' + fit);
     // 8. Its own view (the look every device has): only the three boxes, their rows level with each other on a laptop, one under the
-    // other on a phone, and "its own settings" opens the Demo account's, also from the Auto trade tab (which has no Demo account).
+    // other on a phone, and "its settings" opens the Demo account's, also from the Auto trade tab (which has no Demo account).
     await page.evaluate(() => { window.__oldLook = false; plSync(); renderAll(); openSettings('bot', 'acct'); });
     for (const [w, across] of [[1366, 3], [820, 1], [390, 1]]) {
       await page.setViewportSize({ width: w, height: 900 });
@@ -13000,7 +13186,7 @@ async function botSettingsRun(seed) {
       await page.evaluate(k => { switchTab('signals'); setSigKind(k); state.ui.sigSec = 'overview'; state.ui.vw = Object.assign({}, state.ui.vw, { demo: 'res' }); openSettings('bot', 'acct'); }, kind);
       await page.click('#botSetForm [data-botgroup="money"] .cx-how button');
       const demo = await page.evaluate(() => [!!document.querySelector('#view-signals').offsetParent, sigKind(), state.ui.sigSec, state.ui.vw.demo, !!(document.querySelector('#sigDemo .vw-forms') || {}).offsetParent].join(' '));
-      check(demo === 'true trendline demo set true', '"its own settings" from ' + kind + ': ' + demo);
+      check(demo === 'true trendline demo set true', '"its settings" from ' + kind + ': ' + demo);
     }
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
   await ctx.close();
@@ -14649,7 +14835,7 @@ const CHECKS = [
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
-  demoAccountRun, demoRealRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
+  demoAccountRun, demoRealRun, demoBotRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,

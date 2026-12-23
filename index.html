@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.374">
+  <meta name="app-version" content="2026-12-23.375">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1367,6 +1367,13 @@
     #sigDemo .vw-forms>div>:first-child{border-top:0}
     #sigDemo .vw-forms>div>div>span:first-child{display:inline!important;margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important;font-variant-caps:normal;white-space:nowrap}
     #sigDemo .vw-forms>div>p{font-size:12.5px!important;line-height:1.5;color:var(--mut)!important}
+    /* Use Auto trade settings (v.375): the switch on a line of its own over the boxes; on, what Auto trade says and did stands beside the boxes that stay */
+    #sigDemo .vw-forms>.vw-full{grid-column:1/-1}
+    @media (min-width:900px){#sigDemo .vw-forms>.vw-full{display:flex!important;align-items:center}#sigDemo .vw-forms>.vw-full>*{border-top:0}#sigDemo .vw-forms>.vw-full>div{flex:none;padding-right:.3rem}#sigDemo .vw-forms>.vw-bot{grid-row:2/span 3}}
+    #sigDemo .vw-forms>.vw-bot>*{min-height:44px}
+    #sigDemo .vw-forms>.vw-bot>h4{font-size:12.5px!important;font-weight:600;color:var(--mut)!important;background:var(--inset);border-radius:6px 6px 0 0;min-height:38px}
+    #sigDemo .vw-forms>.vw-bot>h4 button{min-height:32px;padding-left:12px}
+    #sigDemo .vw-bv{text-align:right;font-size:13px;color:var(--txt)}#sigDemo .vw-bv>small{display:block;font-size:11.5px;color:var(--mut)}
     #plDemoNow{display:flex;min-width:0}#plDemoNow>.cx-facts{flex:1 1 auto}
     body.pro-lap #sigEst{border-top:0!important;padding-top:0!important}
     .vw-top .vw{min-height:0}
@@ -11750,7 +11757,7 @@
     let sigViewMemo = null;
     function withOutcomeCache(fn) {
       const own = !sigOutMemo;
-      if (own) { sigOutMemo = new Map(); sigViewMemo = { graded: new WeakMap(), demo: new WeakMap(), big: new WeakMap() }; }
+      if (own) { sigOutMemo = new Map(); sigViewMemo = { graded: new WeakMap(), demo: new WeakMap(), big: new WeakMap(), idle: new WeakMap() }; }
       try { return fn(); } finally { if (own) { sigOutMemo = null; sigViewMemo = null; } }
     }
     function sigKeyBox(sig) {
@@ -15920,7 +15927,7 @@
     const DEMO_BROKERS = [{ k: "delta", label: "Delta", mk: 0.02, tk: 0.05 }, { k: "coindcx", label: "CoinDCX", mk: 0.02, tk: 0.05 }];
     const DEMO_ORDERS = [{ k: "lm", label: "Limit in, market out", legs: ["mk", "tk"] }, { k: "mm", label: "Market in and out", legs: ["tk", "tk"] }, { k: "ll", label: "Limit in and out", legs: ["mk", "mk"] }];
     const DEMO_GST = 18, DEMO_NSE_FEE = 0.1063;
-    const DEMO_DEF = { start: 100, cur: "USD", mode: "pct", pct: 1, fixed: 1, lev: 0, broker: "delta", orders: "lm", mk_delta: 0.02, tk_delta: 0.05, mk_coindcx: 0.02, tk_coindcx: 0.05, real: true, minStop: 0.1, lot1: "skip", lot1Cap: 2, wd: false, wdAt: 200, wdMode: "start", wdFixed: 50, wdPct: 50, timing: "real" };
+    const DEMO_DEF = { start: 100, cur: "USD", mode: "pct", pct: 1, fixed: 1, lev: 0, broker: "delta", orders: "lm", mk_delta: 0.02, tk_delta: 0.05, mk_coindcx: 0.02, tk_coindcx: 0.05, real: true, minStop: 0.1, lot1: "skip", lot1Cap: 2, wd: false, wdAt: 200, wdMode: "start", wdFixed: 50, wdPct: 50, timing: "real", bot: false };
     // Withdrawals (lakky, 2026-11-29: "add withdrawal amount set after specific amount hit
     // withdrawal some amount and then start again"): after every trade that leaves the
     // balance at or above the target, take out the profit above the start (back to the
@@ -15932,6 +15939,46 @@
     const DEMO_LOT1_CAPS = [1.5, 2, 3, 5, 0];
     const DEMO_CMP = [0.5, 1, 2, 3, 5];
     let demoRows = [], demoAll = false;
+    // ---- Use Auto trade settings (v.375, lakky 2026-12-23: "so does demo account consider auto trades settings or not") ----
+    // On: everything on Settings → Auto trade → Risk and limits counts here too, the values on that page now (saved or not,
+    // as the Auto trade backtest plays them): risk a trade, smallest order, max leverage, kill switch, news pause, the three
+    // limits and one trade per coin, on CoinDCX with real orders. The alerts and their exits stay the ones picked on the tab.
+    // Off (as before v.375): the account's own settings, and no limit but its margin.
+    // A trade is placed when its alert comes, as the bot does it (not when it fills), and holds its coin, its margin and
+    // its place in the limits from then on. So do the alerts with no result (demoIdle): they add no money, but a working order
+    // or an open trade is in the way of the next one.
+    const DEMO_BOT_LIQ = 70, DEMO_BOT_SPARE = 1.2; // coindcx_live LIQUIDATION_ROOM (leverage x stop %) and MIN_NOTIONAL_SPARE
+    const DEMO_BOT_SKIPS = ["coin", "open", "rate", "side", "news", "kill"]; // its limits, in the order they are asked
+    function demoBotOf(cur) {
+      const c = botCfg(), fx = cur === "INR" ? botFxInr() : 1;
+      return { fx, risk: c.risk * fx, maxLev: c.maxLev, minOrderX: c.minOrderX, killR: c.killR, newsMin: c.newsMin, maxOpen: c.maxOpen, maxPerHour: c.maxPerHour, maxPer4h: c.maxPer4h, maxPerDay: c.maxPerDay, maxSidePerDay: c.maxSidePerDay };
+    }
+    // The alerts in view that have no result but would be an order: "open" (filled, still running), "wait" (still waiting for its
+    // entry) and "nofill" (never reached it: cancelled after its 20 candles). Those that are no trade at all (no prices, no SL,
+    // a bad SL) or are still being read are left out, as in the Auto trade backtest.
+    function demoIdle(pairs) {
+      const memo = sigViewMemo && Array.isArray(pairs) ? sigViewMemo.idle : null, had = memo && memo.get(pairs);
+      if (had && had.n === pairs.length) return had.v;
+      const v = [], till = !!sigTgt() && sigHold() === "tp";
+      (pairs || []).forEach(pr => {
+        const g = pr.signal, t = tgtAlertMs(g);
+        if (!isFinite(t) || outcomeOf(pr)) return;
+        const f = tgtFilled(pr), win = TGT_BARS * tfMinutes(g.timeframe) * 60000 * (isNseSig(g) ? 1.5 : 1);
+        if ((sigTgt() || f !== false) && sigNoRes(g)) return;
+        const st = f === true ? "open" : f === false ? "nofill" : "wait";
+        v.push({ st, slp: slPct(g), nse: isNseSig(g), brk: sigIsBreak(g), pr, ft: t, xt: st !== "open" ? t + win : till ? Infinity : t + 2 * win });
+      });
+      if (memo) memo.set(pairs, { n: pairs.length, v });
+      return v;
+    }
+    // The rows the account plays: the graded alerts and, with Auto trade's settings, the ones above after them.
+    function demoRowsFor(graded, pairs, cfg, nf) { const rows = graded.map(x => demoRowOf(x, nf)); return cfg.bot ? rows.concat(demoIdle(pairs)) : rows; }
+    let demoPairs = [], demoIdleRows = null;
+    function demoRowsNow(cfg) {
+      if (!cfg.bot) return demoRows;
+      if (!demoIdleRows) demoIdleRows = withOutcomeCache(() => inSigScope(() => demoIdle(demoPairs)));
+      return demoRows.concat(demoIdleRows);
+    }
     // ---- Real orders (lakky, 2026-11-07: "is it possible to have my desire sl ... some
     // trades ... not possible to have that much of low sl, so make it practical") ----
     // A size worked out as risk ÷ stop can't always be ordered. With real orders on, each
@@ -16000,8 +16047,8 @@
       if (cfg.broker === "coindcx") {
         const base = dcxBaseOf(sig.symbol), d = DEMO_DCX[base];
         if (!d) return null;
-        const k = cfg.cur === "INR" ? FX_COINDCX : 1;
-        return { venue: "CoinDCX", step: d[0] * entry * k, min: Math.max(d[1] * entry, d[2]) * k, qty: d[0], unit: base, maxLev: d[4] || 0, tickPct: d[3] / entry * 100 };
+        const k = cfg.cur === "INR" ? cfg.bot ? cfg.bot.fx : FX_COINDCX : 1;
+        return { venue: "CoinDCX", step: d[0] * entry * k, min: Math.max(d[1] * entry, d[2] * (cfg.bot ? DEMO_BOT_SPARE : 1)) * k, qty: d[0], unit: base, maxLev: d[4] || 0, tickPct: d[3] / entry * 100 };
       }
       const sym = deltaSymOf(sig.symbol), d = sym ? deltaSpecs()[sym] : null;
       if (!d) return null;
@@ -16016,15 +16063,17 @@
     function demoFeePct(mk, tk, orders) { const r = { mk, tk }; return demoOrders(orders).legs.reduce((a, l) => a + r[l], 0) * (1 + DEMO_GST / 100); }
     function demoFeePctBreak(mk, tk, orders) { const r = { mk, tk }, legs = demoOrders(orders).legs; return (tk + r[legs[1]]) * (1 + DEMO_GST / 100); }
     function demoRaw() { const d = state.ui.sigDemo; return Object.assign({}, DEMO_DEF, d && typeof d === "object" ? d : {}); }
-    // The settings as numbers, and what is wrong with them.
-    function demoCfg() {
-      const d = demoRaw(), num = v => (v === "" || v == null) ? NaN : Number(v);
+    // The settings as numbers, and what is wrong with them. own: the account's own settings, whatever the Auto trade switch says.
+    function demoCfg(own) {
+      const d = demoRaw(), num = v => (v === "" || v == null) ? NaN : Number(v), cur = d.cur === "INR" ? "INR" : "USD";
+      const bot = d.bot === true && !own ? demoBotOf(cur) : null;
+      if (bot) Object.assign(d, { mode: "fixed", fixed: bot.risk, lev: bot.maxLev, broker: "coindcx", real: true, lot1: "one", timing: "real" });
       const start = num(d.start), pct = num(d.pct), fixed = num(d.fixed), lev = num(d.lev);
-      const mode = d.mode === "fixed" ? "fixed" : "pct", cur = d.cur === "INR" ? "INR" : "USD";
+      const mode = d.mode === "fixed" ? "fixed" : "pct";
       const broker = demoBroker(d.broker).k, orders = demoOrders(d.orders).k, mk = num(d["mk_" + broker]), tk = num(d["tk_" + broker]);
       const feesOn = state.ui.sigNoFee !== true;
       const real = d.real !== false, minStop = num(d.minStop), lot1 = d.lot1 === "one" || d.lot1 === "always" ? d.lot1 : "skip";
-      const lot1Cap = DEMO_LOT1_CAPS.indexOf(num(d.lot1Cap)) !== -1 ? num(d.lot1Cap) : DEMO_DEF.lot1Cap;
+      const lot1Cap = bot ? bot.minOrderX : DEMO_LOT1_CAPS.indexOf(num(d.lot1Cap)) !== -1 ? num(d.lot1Cap) : DEMO_DEF.lot1Cap;
       let err = "", warn = "";
       if (!isFinite(start) || !(start > 0)) err = "Enter a starting balance above 0.";
       else if (start > 1e12) err = "That starting balance is too large. Keep it under 1,000,000,000,000.";
@@ -16050,7 +16099,7 @@
       const feePct = feeOk ? demoFeePct(mk, tk, orders) : null;
       // A TL break enters at market whatever the Orders pick: its entry leg is the taker rate (v.294).
       const feePctBreak = feeOk ? demoFeePctBreak(mk, tk, orders) : null;
-      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, feePctBreak, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, wd, wdErr, err, warn, timing: d.timing === "seq" ? "seq" : "real" };
+      return { start, cur, mode, pct, fixed, lev: isFinite(lev) && lev > 0 ? lev : 0, broker, orders, mk, tk, feesOn, feePct, feePctBreak, real, minStop: isFinite(minStop) && minStop > 0 ? minStop : 0, lot1, lot1Cap, wd, wdErr, err, warn, timing: d.timing === "seq" ? "seq" : "real", bot };
     }
     // rows: [{ r, slp, fee, spec }] in time order: r = the result in R before fees, slp =
     // stop distance in %, fee = the round trip in R (fee % ÷ stop %, 0 = none), spec = how
@@ -16062,10 +16111,14 @@
     // (mode "start"), amt (fixed) or amt % of the balance (pct); the trade keeps bal (its
     // own result), wd (taken out) and after (left to trade). The drawdown's high comes down
     // by what is taken out, so a withdrawal is never a drawdown. Pure, so the test can check it by hand.
+    // cfg.bot (demoBotOf, v.375): Auto trade's settings. Rows then also have t (when the alert came, ms), coin, key and, with
+    // no result, st (demoIdle). A trade goes in at t; its leverage is the bot's (never so high that a stop is past liquidation)
+    // and only sets the margin held: one that does not fit is skipped, as the exchange refuses it, not made smaller.
     function demoRun(rows, cfg) {
       let bal = cfg.start, peak = cfg.start, top = cfg.start, low = cfg.start, maxDD = 0, maxDDPct = 0, maxLev = 0, capped = 0, capCoin = 0, blownAt = null, tooBig = false, fees = 0, rounded = 0, ones = 0, oneMax = 0, wdSum = 0;
       const trades = [], skips = [], wds = [], tiny = 1e-9, W = cfg.wd && cfg.wd.at > 0 ? cfg.wd : null;
-      const P = Object.assign({ venue: true, stop: true, lev: true, lots: true }, cfg.parts || {});
+      const P = Object.assign({ venue: true, stop: true, lev: true, lots: true }, cfg.parts || {}), B = cfg.bot || null;
+      const skip = k => { if (!k.x.st) skips.push(k); };
       // How one trade is placed on the balance it is sized from: an order, or null with the skip recorded. Its counters
       // (capped, 1-contract, rounded) go in only once it is placed (commit), so a trade the margin turns away adds none.
       const place = (i, x, bal) => {
@@ -16075,26 +16128,27 @@
         if (x.slp > 0) {
           if (cfg.real) {
             const why = !x.spec ? (P.venue ? "venue" : "") : !P.stop ? "" : x.slp < (cfg.minStop || 0) - tiny ? "tight" : sp.tickPct > 0 && x.slp < DEMO_MIN_TICKS * sp.tickPct - tiny ? "ticks" : "";
-            if (why) { skips.push({ i, x, why, before, want }); return null; }
+            if (why) { skip({ i, x, why, before, want }); return null; }
           }
           // The position is risk ÷ stop distance; as a multiple of the balance, the leverage it needs.
           pos = want / (x.slp / 100);
           const coinCap = sp && P.lev && sp.maxLev > 0 ? sp.maxLev : Infinity, youCap = cfg.lev > 0 ? cfg.lev : Infinity;
           capX = Math.min(coinCap, youCap);
-          if (pos > bal * capX * (1 + tiny)) { pos = bal * capX; cap = coinCap < youCap ? "coin" : "you"; }
+          if (B) capX = Math.max(1, Math.min(capX, Math.floor(DEMO_BOT_LIQ / x.slp)));
+          else if (pos > bal * capX * (1 + tiny)) { pos = bal * capX; cap = coinCap < youCap ? "coin" : "you"; }
           if (sp && P.lots) {
             // Order size: the most whole steps the risk allows, rounded down ("skip": none fit =
             // no trade); "one": 1 smallest order when none fit, if it risks at most lot1Cap x the
             // plan (0 = any); "always" (a test): exactly 1 smallest order, whatever it risks.
             const minPos = Math.ceil(sp.min / sp.step - tiny) * sp.step, n = Math.floor(pos / sp.step + tiny);
-            const levOk = minPos <= bal * capX * (1 + tiny), need = minPos * x.slp / 100;
+            const levOk = !!B || minPos <= bal * capX * (1 + tiny), need = minPos * x.slp / 100;
             if (cfg.lot1 === "always") {
-              if (!levOk) { skips.push({ i, x, why: "lot", before, want, minPos, need, over: capX }); return null; }
+              if (!levOk) { skip({ i, x, why: "lot", before, want, minPos, need, over: capX }); return null; }
               pos = minPos; cap = ""; one = true;
             } else if (n * sp.step < minPos - tiny * minPos) {
               const capR = cfg.lot1Cap > 0 ? cfg.lot1Cap : Infinity;
               if (cfg.lot1 === "one" && levOk && need <= want * capR * (1 + tiny)) { pos = minPos; one = true; }
-              else { skips.push({ i, x, why: cfg.lot1 === "one" && levOk ? "big" : "lot", before, want, minPos, need, over: levOk ? 0 : capX, capR: cfg.lot1 === "one" ? cfg.lot1Cap : 0 }); return null; }
+              else { skip({ i, x, why: cfg.lot1 === "one" && levOk ? "big" : "lot", before, want, minPos, need, over: levOk ? 0 : capX, capR: cfg.lot1 === "one" ? cfg.lot1Cap : 0 }); return null; }
             } else {
               round = n * sp.step < pos * (1 - 1e-6);
               pos = n * sp.step;
@@ -16117,7 +16171,7 @@
         const x = o.x, fee = o.risk * (x.fee || 0);
         let pnl = o.risk * x.r - fee;
         if (bal + pnl < 0) pnl = -bal; // an account loses what it holds, no more
-        bal += pnl; fees += fee;
+        bal += pnl; fees += fee; made += pnl; best = Math.max(best, made);
         peak = Math.max(peak, bal); top = Math.max(top, bal); low = Math.min(low, bal);
         if (peak - bal > maxDD) maxDD = peak - bal;
         if (peak > 0) maxDDPct = Math.max(maxDDPct, (peak - bal) / peak * 100);
@@ -16143,7 +16197,11 @@
       // winning run compounded before its results were known: CRYPTO 1D trendlines with trend, 2% risk, $100 ->
       // $238 that way, $179 as they happen (4 Dec snapshot, Real orders off). Rows need ft / xt (fill / close, ms; demoRowOf).
       let maxOpen = 0, marginSkips = 0;
-      const timed = cfg.timing !== "seq" && rows.length > 0 && rows.every(x => isFinite(x.ft) && isFinite(x.xt));
+      // made / best: the closed trades' money and its best point, withdrawals left out: what the bot's kill switch reads.
+      let made = 0, best = 0, killAt = null;
+      const idle = { open: 0, wait: 0, nofill: 0 };
+      const at = x => !B ? x.ft : isFinite(x.t) ? x.t : isFinite(x.ft) ? x.ft : 0;
+      const timed = B ? rows.length > 0 : cfg.timing !== "seq" && rows.length > 0 && rows.every(x => isFinite(x.ft) && isFinite(x.xt));
       if (!timed) {
         for (let i = 0; i < rows.length; i++) {
           const o = place(i, rows[i], bal);
@@ -16152,20 +16210,33 @@
           if (book(o)) break;
         }
       } else {
-        const order = rows.map((x, i) => ({ i, x, ft: x.ft, xt: Math.max(x.ft, x.xt) })).sort((a, b) => a.ft - b.ft || a.i - b.i);
-        const open = [];
+        const order = rows.map((x, i) => ({ i, x, ft: at(x), xt: x.xt >= at(x) ? x.xt : at(x), k: B && x.key || "" })).sort((a, b) => a.ft - b.ft || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0) || a.i - b.i);
+        const open = [], sent = [];
         let used = 0, stop = false;
         // A trade closed by the time the next one fills is booked first (same moment: the close first).
-        const closeTo = t => { while (open.length && open[0].xt <= t) { const o = open.shift(); used -= o.m; if (book(o)) return true; } return false; };
+        const closeTo = t => { while (open.length && open[0].xt <= t) { const o = open.shift(); used -= o.m; if (!o.x.st && book(o)) return true; } return false; };
+        // Which of the bot's limits is in the way of an alert, or null (coindcx_live.blocked, the Auto trade backtest's botSim).
+        const limit = e => {
+          if (B.coin !== false && open.some(o => o.x.coin === e.x.coin)) return { why: "coin" };
+          if (B.maxOpen > 0 && open.length >= B.maxOpen) return { why: "open", nOpen: open.length };
+          const why = botRateWhy({ t: e.ft, pr: e.x.pr }, sent, B);
+          if (why) return { why };
+          return B.killR > 0 && best - made >= B.killR * B.risk * (1 - 1e-9) ? { why: "kill", down: best - made } : null;
+        };
         for (const e of order) {
           if ((stop = closeTo(e.ft))) break;
+          const no = B ? limit(e) : null;
+          if (no) { if (no.why === "kill" && !killAt) killAt = { x: e.x, down: no.down }; skip(Object.assign({ i: e.i, x: e.x, before: bal }, no)); continue; }
           const o = place(e.i, e.x, bal);
           if (!o) continue;
           o.m = o.pos != null && o.capX < Infinity ? o.pos / o.capX : 0;
-          if (o.m > 0 && used + o.m > bal * (1 + tiny)) { skips.push({ i: e.i, x: e.x, why: "margin", before: bal, want: o.want, used, nOpen: open.length }); marginSkips++; continue; }
-          commit(o);
+          if (o.m > 0 && used + o.m > bal * (1 + tiny)) { skip({ i: e.i, x: e.x, why: "margin", before: bal, want: o.want, used, nOpen: open.length }); if (!e.x.st) marginSkips++; continue; }
+          if (e.x.st) idle[e.x.st]++; else commit(o);
+          // Closed at the same moment: in row order, with the bot's settings in the order they went in (as botSim).
+          o.q = B ? sent.length : o.i;
+          if (B) sent.push({ t: e.ft, pr: e.x.pr });
           o.xt = e.xt; o.open = open.length; used += o.m;
-          let k = open.length; while (k > 0 && (open[k - 1].xt > o.xt || (open[k - 1].xt === o.xt && open[k - 1].i > o.i))) k--;
+          let k = open.length; while (k > 0 && (open[k - 1].xt > o.xt || (open[k - 1].xt === o.xt && open[k - 1].q > o.q))) k--;
           open.splice(k, 0, o);
           maxOpen = Math.max(maxOpen, open.length);
         }
@@ -16176,7 +16247,7 @@
       // total = the balance plus what was taken out; Return counts both.
       return {
         trades, skips, why, end: bal, wd: wdSum, wds, total: bal + wdSum, ret: (bal + wdSum - cfg.start) / cfg.start * 100, peak: top, low, maxDD, maxDDPct, maxLev, capped, capCoin, rounded, ones, oneMax, blownAt, tooBig, fees,
-        timed, maxOpen, marginSkips,
+        timed, maxOpen, marginSkips, idle, killAt, limits: B ? DEMO_BOT_SKIPS.reduce((a, k) => a + (why[k] || 0), 0) : 0,
         wins: trades.filter(t => t.pnl > 0).length, losses: trades.filter(t => t.pnl < 0).length,
         best: pick((t, b) => t.pnl > b.pnl), worst: pick((t, b) => t.pnl < b.pnl)
       };
@@ -16213,7 +16284,7 @@
       try {
         const cfg = demoCfg(), sym = curSym(cfg.cur), nf = sigNoFee();
         if (cfg && !cfg.err) {
-          const run = demoRun(demoPlay(cfg, cfg.feesOn, graded.map(x => demoRowOf(x, nf))), cfg);
+          const run = demoRun(demoPlay(cfg, cfg.feesOn, demoRowsFor(graded, pairs, cfg, nf)), cfg);
           const m = v => (v < 0 ? '-' : '') + sym + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
           const kv = (l, v, c) => '<div><span>' + l + '</span><b class="' + (c || '') + '">' + v + '</b></div>';
           money = '<div class="card">' + head('Demo account', 'demo', 'Demo account') + '<div class="ov-kv">'
@@ -16222,7 +16293,7 @@
             + kv('Max drawdown', run.maxDDPct ? '-' + run.maxDDPct.toFixed(2) + '%' : '0%', run.maxDDPct ? 'text-rose-400' : '')
             + kv('Trades placed', run.trades.length + ' · ' + run.wins + 'W / ' + run.losses + 'L')
             + kv('Skipped', String(run.skips.length))
-            + kv('Fees paid', m(run.fees)) + '</div><p class="ov-sub">' + esc((cfg.mode === 'fixed' ? m(cfg.fixed) + ' a trade' : cfg.pct + '% a trade') + (cfg.lev ? ' · ' + cfg.lev + 'x cap' : '') + ' · change it in Demo account') + '</p>'
+            + kv('Fees paid', m(run.fees)) + '</div><p class="ov-sub">' + esc((cfg.bot ? 'Auto trade settings · ' : '') + (cfg.mode === 'fixed' ? m(cfg.fixed) + ' a trade' : cfg.pct + '% a trade') + (cfg.lev ? ' · ' + cfg.lev + 'x cap' : '') + ' · change it in Demo account') + '</p>'
             + '<div class="ov-more">' + link('est', 'Next month (Estimator)') + link('best', 'Best settings') + link('fall', 'Losing stretch') + '</div></div>';
         }
       } catch (e) { money = ''; }
@@ -16281,6 +16352,7 @@
     function renderSigDemo(pairs) {
       const nf = sigNoFee();
       demoRows = sigGraded(pairs).map(x => demoRowOf(x, nf));
+      demoPairs = pairs; demoIdleRows = demoRaw().bot === true ? demoIdle(pairs) : null;
       demoCut = luckCut(pairs);
       renderSigDemoNow();
       // Exit at walks kept before times are read once more while this is open (tgtWantTimes).
@@ -16294,18 +16366,20 @@
     }
     // The rows demoRun plays, with this fee setting (on = charge fees).
     function demoPlay(cfg, on, rows) {
-      return (rows || demoRows).map(x => Object.assign({}, x, { r: x.g, fee: on && x.slp > 0 ? (x.nse ? DEMO_NSE_FEE : x.brk ? cfg.feePctBreak : cfg.feePct) / x.slp : 0, spec: x.pr ? demoSpec(x.pr.signal, cfg) : x.spec }));
+      const bot = g => ({ t: tgtAlertMs(g), coin: coinOf(g) || String(g.symbol || "").toUpperCase(), key: String(g.key || g.id || "") });
+      return (rows || demoRowsNow(cfg)).map(x => Object.assign({}, x, { r: x.g, fee: on && x.slp > 0 ? (x.nse ? DEMO_NSE_FEE : x.brk ? cfg.feePctBreak : cfg.feePct) / x.slp : 0, spec: x.pr ? demoSpec(x.pr.signal, cfg) : x.spec }, cfg.bot && x.pr ? bot(x.pr.signal) : null));
     }
     function demoFees(k) {
       const d = demoRaw();
       if (k === "off") { setSigNoFee(true); return; }
-      d.broker = demoBroker(k).k; state.ui.sigDemo = d; save();
+      if (d.bot !== true) d.broker = demoBroker(k).k; // Auto trade's settings: CoinDCX, your own pick is kept
+      state.ui.sigDemo = d; save();
       if (state.ui.sigNoFee === true) setSigNoFee(false); else renderSigDemoNow();
     }
     // Settings change: a number only redraws the results, so the box keeps its focus.
     function demoSet(k, v) {
       const d = demoRaw(); d[k] = v; state.ui.sigDemo = d; save();
-      if (k === "mode" || k === "cur" || k === "real" || k === "lot1" || k === "wdMode" || k === "timing") renderSigDemoNow(); else demoDrawOut();
+      if (/^(mode|cur|real|lot1|wdMode|timing|bot)$/.test(k)) renderSigDemoNow(); else demoDrawOut();
     }
     // Withdrawals on: a target at or under the start becomes 2x the start, and a fixed
     // amount at or over the target half of it, so turning it on shows a result, not an error.
@@ -16329,22 +16403,28 @@
       const seg = btns => '<div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">' + btns + '</div>';
       const box = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
       const lab = t => '<span class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">' + t + '</span>';
-      const val = v => esc(v == null ? '' : v);
+      const val = v => esc(v == null ? '' : v), bot = cfg.bot;
+      const minStop = '<div>' + lab('Min stop') + '<div class="flex items-center gap-1.5 text-slate-500"><input type="number" id="sigDemoMinStop" step="any" min="0" max="10" inputmode="decimal" value="' + val(d.minStop) + '" oninput="demoSet(\'minStop\', this.value)" style="width:70px" class="' + box + '">% and ' + DEMO_MIN_TICKS + ' ticks</div></div>';
+      // The switch, and with it on what Auto trade says and did here (demoBotFill) in place of the account's own size, leverage and order rules.
+      const sw = '<div id="sigDemoBotForm" class="vw-full flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border"><div>' + lab('Use Auto trade settings')
+        + seg(segBtn(!bot, 'Off', "demoSet('bot',false)", 'data-bot="0"') + segBtn(!!bot, 'On', "demoSet('bot',true)", 'data-bot="1"')) + '</div>'
+        + '<p class="text-slate-500 text-[11px] pb-2">' + (bot ? 'Size and limits as on Settings → Auto trade → Risk and limits. The alerts and their exits stay the ones picked above.' : 'Off: the settings below. On: the size and limits your live bot has (Settings → Auto trade → Risk and limits).') + '</p></div>';
+      const botSet = bot ? '<div id="sigDemoBotSet" class="vw-bot mb-3 pb-3 border-b border-terminal-border"></div>' : '';
       const form = '<div id="sigDemoForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
         + '<div>' + lab('Starting balance') + '<div class="flex items-center gap-1.5">' + seg(segBtn(cfg.cur === 'USD', '$', "demoSet('cur','USD')", 'data-cur="USD"') + segBtn(cfg.cur === 'INR', '₹', "demoSet('cur','INR')", 'data-cur="INR"'))
         + '<input type="number" id="sigDemoStart" step="any" min="0" inputmode="decimal" value="' + val(d.start) + '" oninput="demoSet(\'start\', this.value)" style="width:120px" class="' + box + '"></div></div>'
-        + '<div>' + lab('Risk per trade') + '<div class="flex items-center gap-1.5">' + seg(segBtn(cfg.mode === 'pct', '% of balance', "demoSet('mode','pct')", 'data-mode="pct"') + segBtn(cfg.mode === 'fixed', 'Fixed ' + sym, "demoSet('mode','fixed')", 'data-mode="fixed"'))
+        + (bot ? minStop : '<div>' + lab('Risk per trade') + '<div class="flex items-center gap-1.5">' + seg(segBtn(cfg.mode === 'pct', '% of balance', "demoSet('mode','pct')", 'data-mode="pct"') + segBtn(cfg.mode === 'fixed', 'Fixed ' + sym, "demoSet('mode','fixed')", 'data-mode="fixed"'))
         + '<input type="number" id="sigDemoRisk" step="any" min="0" inputmode="decimal" value="' + val(cfg.mode === 'pct' ? d.pct : d.fixed) + '" oninput="demoSet(\'' + (cfg.mode === 'pct' ? 'pct' : 'fixed') + '\', this.value)" style="width:90px" class="' + box + '">'
         + '<span class="text-slate-500">' + (cfg.mode === 'pct' ? '%' : sym) + '</span></div></div>'
         + '<div>' + lab('Max leverage') + '<select id="sigDemoLev" onchange="demoSet(\'lev\', this.value)" class="' + box + '">'
         + DEMO_LEVS.map(l => '<option value="' + l + '"' + (cfg.lev === l ? ' selected' : '') + '>' + (l ? l + 'x' : 'No cap') + '</option>').join('') + '</select></div>'
         + '<div>' + lab('Trades') + seg(segBtn(cfg.timing === 'real', 'As they happen', "demoSet('timing','real')", 'data-timing="real" title="Each trade is sized from the cash on hand when it fills and booked when it closes; open trades hold their margin, so one that does not fit is skipped. What a real account could do."')
-          + segBtn(cfg.timing === 'seq', 'One at a time', "demoSet('timing','seq')", 'data-timing="seq" title="Each trade waits for the one before to close (the account before v.221). Overlapping trades compound on results not known yet."')) + '</div>'
+          + segBtn(cfg.timing === 'seq', 'One at a time', "demoSet('timing','seq')", 'data-timing="seq" title="Each trade waits for the one before to close (the account before v.221). Overlapping trades compound on results not known yet."')) + '</div>')
         + (plOn() ? '' : '<button type="button" onclick="demoReset()" class="px-2.5 py-1.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Reset</button>') + '</div>';
       // Fees: which broker the trades are on (or none), how orders fill, and its rates.
       const bk = cfg.broker, on = cfg.feesOn;
       const fees = '<div id="sigDemoFeeForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
-        + '<div>' + lab('Fees: trades on') + seg(demoBrokers().map(b => segBtn(on && bk === b.k, b.label, "demoFees('" + b.k + "')", 'data-broker="' + b.k + '"')).join('') + segBtn(!on, 'No fees', "demoFees('off')", 'data-broker="off"')) + '</div>'
+        + '<div>' + lab('Fees: trades on') + seg(demoBrokers().filter(b => !bot || b.k === bk).map(b => segBtn(on && bk === b.k, b.label, "demoFees('" + b.k + "')", 'data-broker="' + b.k + '"')).join('') + segBtn(!on, 'No fees', "demoFees('off')", 'data-broker="off"')) + '</div>'
         + (on ? '<div>' + lab('Orders') + '<select id="sigDemoOrders" onchange="demoSet(\'orders\', this.value)" class="' + box + '">'
           + DEMO_ORDERS.map(o => '<option value="' + o.k + '"' + (cfg.orders === o.k ? ' selected' : '') + '>' + o.label + '</option>').join('') + '</select></div>'
           + '<div>' + lab(esc(demoBroker(bk).label) + ' fee, % of position') + '<div class="flex flex-wrap items-center gap-1.5 text-slate-500">maker'
@@ -16354,9 +16434,9 @@
         + '</div>';
       // Real orders: whole contracts, the coin's max leverage, a min stop; or any size.
       const rl = cfg.real, vn = demoBroker(bk).label, u1 = bk === 'coindcx' ? 'min order' : 'contract';
-      const real = '<div id="sigDemoRealForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
+      const real = bot ? '' : '<div id="sigDemoRealForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
         + '<div>' + lab('Real orders') + seg(segBtn(rl, 'On', "demoSet('real',true)", 'data-real="1"') + segBtn(!rl, 'Off (any size)', "demoSet('real',false)", 'data-real="0"')) + '</div>'
-        + (rl ? '<div>' + lab('Min stop') + '<div class="flex items-center gap-1.5 text-slate-500"><input type="number" id="sigDemoMinStop" step="any" min="0" max="10" inputmode="decimal" value="' + val(d.minStop) + '" oninput="demoSet(\'minStop\', this.value)" style="width:70px" class="' + box + '">% and ' + DEMO_MIN_TICKS + ' ticks</div></div>'
+        + (rl ? minStop
           + '<div>' + lab('Order size') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(cfg.lot1 === 'skip', 'Max within risk', "demoSet('lot1','skip')", 'data-lot1="skip" title="As many whole ' + u1 + 's as the risk allows. If even 1 risks more, the trade is skipped."')
             + segBtn(cfg.lot1 === 'one', 'Take 1 if too small', "demoSet('lot1','one')", 'data-lot1="one" title="When even 1 ' + u1 + ' risks more than planned, take 1 anyway, up to the limit you pick."')
             + segBtn(cfg.lot1 === 'always', 'Always 1 ' + u1 + ' (test)', "demoSet('lot1','always')", 'data-lot1="always" title="Every trade is exactly 1 ' + u1 + ', whatever it risks. Risk per trade is not used."'))
@@ -16376,12 +16456,32 @@
             + '</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Take money out each time the balance reaches a target, then trade on from what is left.</p>')
         + '</div>';
-      if (plOn()) host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm"><div class="vw-forms">' + form + real + fees + wdForm + '</div><div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div>';
+      if (plOn()) host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm"><div class="vw-forms' + (bot ? ' vw-forms-bot' : '') + '">' + sw + botSet + form + real + fees + wdForm + '</div><div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div>';
       else host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Demo account</h3></div>'
         + '<p class="text-slate-500 text-[11px] mb-3" title="Results follow the filters above: Exit at, Type or Level, channel, period and BTC day. With real orders on, each trade is placed as ' + esc(vn) + ' would take it: whole contracts, the coin\'s max leverage, no stop tighter than the min.">A pretend account: every graded alert in view, compounded; by default each trade is sized when it fills and booked when it closes, as a real account would. Follows the filters above; fees are your broker\'s (below).</p>'
-        + form + fees + real + wdForm + '<div id="sigDemoOut"></div>';
+        + sw + botSet + form + fees + real + wdForm + '<div id="sigDemoOut"></div>';
       if (rl && bk === 'delta') demoSpecsLoad();
       demoDrawOut();
+    }
+    // Auto trade's settings in the account's money and what each did here: [name, value, what it did]. The names are the page's.
+    const demoCaps = B => [[B.maxPerHour, 'an hour'], [B.maxPer4h, 'in 4 hours'], [B.maxPerDay, 'in 24 hours']].filter(x => x[0] > 0).map(x => x[0] + ' ' + x[1]).join(', ');
+    function demoBotRows(cfg, run) {
+      const B = cfg.bot, m = v => money(v, cfg.cur), W = run ? run.why : {}, n = v => Number(v).toLocaleString('en-US'), sk = (k, t) => W[k] ? n(W[k]) + ' skipped' + (t || '') : '', x = v => +(+v).toFixed(2);
+      return [['Risk a trade', m(B.risk), ''],
+        ['Smallest order may risk', x(B.minOrderX) + 'x (' + m(B.minOrderX * B.risk) + ')', [run && run.ones ? n(run.ones) + ' taken at it' : '', sk('big')].filter(Boolean).join(', ')],
+        ['Max leverage', x(B.maxLev) + 'x', sk('margin', ', no free margin')],
+        ['Kill switch', B.killR > 0 ? x(B.killR) + 'R (' + m(B.killR * B.risk) + ')' : 'Off', sk('kill', run && run.killAt ? ' from ' + fmtDayYr(run.killAt.x.pr.signal.date) : '')],
+        ['No new trade near news', B.newsMin > 0 ? B.newsMin + ' min' : 'Off', sk('news')],
+        ['Open trades limit', B.maxOpen > 0 ? String(B.maxOpen) : 'Off', sk('open')],
+        ['New trades limit', demoCaps(B) || 'Off', sk('rate')],
+        ['Daily limit, each side', B.maxSidePerDay > 0 ? String(B.maxSidePerDay) : 'Off', sk('side')],
+        ['One trade per coin', 'Always', sk('coin')]];
+    }
+    function demoBotFill(cfg, run) {
+      const el = document.getElementById('sigDemoBotSet');
+      if (!el || !cfg.bot) return;
+      el.innerHTML = '<h4 class="text-[11px] text-slate-400">From Auto trade' + (botDraftOn() ? ', your unsaved changes too' : '') + ' <button type="button" class="pl-a underline" onclick="openSettings(\'bot\',\'acct\')">Change</button></h4>'
+        + demoBotRows(cfg, run).map(r => '<div data-botset="' + esc(r[0]) + '"><span>' + esc(r[0]) + '</span> <span class="vw-bv"><b>' + esc(r[1]) + '</b>' + (r[2] ? ' <small>' + esc(r[2]) + '</small>' : '') + '</span></div>').join('');
     }
     // ---- Line charts with real axes (lakky, 2026-11-08: "graph does not show proper view",
     // "anywhere where graph is using or showing make it usable and more informative") ----
@@ -16723,7 +16823,7 @@
       // Skipped alerts (real orders): what they would have made, by reason.
       const sk = run.skips;
       if (sk.length) {
-        const why = { venue: 'not on ' + demoBroker(cfg.broker).label, margin: 'no free margin', lot: cfg.lot1 === 'always' ? 'over the leverage at 1 ' + one1 : 'smaller than 1 ' + one1, big: '1 ' + one1 + ' risks too much', tight: 'stop under ' + cfg.minStop + '%', ticks: 'stop within ' + DEMO_MIN_TICKS + ' ticks' };
+        const why = { coin: 'coin already in a trade', open: 'over the open trades limit', rate: 'over the new trades limit', side: 'over the daily limit, each side', news: 'near news', kill: 'kill switch', venue: 'not on ' + demoBroker(cfg.broker).label, margin: 'no free margin', lot: cfg.lot1 === 'always' ? 'over the leverage at 1 ' + one1 : 'smaller than 1 ' + one1, big: '1 ' + one1 + ' risks too much', tight: 'stop under ' + cfg.minStop + '%', ticks: 'stop within ' + DEMO_MIN_TICKS + ' ticks' };
         const by = {}; sk.forEach(k => { (by[k.why] = by[k.why] || []).push(k.x.r - k.x.fee); });
         const tot = sk.reduce((a, k) => a + k.x.r - k.x.fee, 0), won = sk.filter(k => k.x.r - k.x.fee > 0).length;
         if (pl) pl.skip = { n: sk.length, tot, won, by: Object.keys(by).map(k => ({ k, why: why[k] || k, n: by[k].length, r: by[k].reduce((a, b) => a + b, 0), won: by[k].filter(v => v > 0).length })) };
@@ -16769,7 +16869,13 @@
       // Trade by trade, newest first, with the alerts that could not be placed.
       const sizeTxt = t => t.units == null ? '—' : t.x.spec && t.x.spec.unit === 'share' ? t.units + ' share' + (t.units === 1 ? '' : 's') : (+t.units.toPrecision(6)) + ' ' + esc(t.x.spec ? t.x.spec.unit : '');
       const skipTxt = k => {
-        const sp = k.x.spec;
+        const sp = k.x.spec, B = cfg.bot, few = (x, w) => x + ' ' + w + (x === 1 ? '' : 's');
+        if (k.why === 'coin') return 'this coin already has a trade or a waiting order';
+        if (k.why === 'open') return few(k.nOpen, 'trade') + ' open or waiting (limit ' + B.maxOpen + ')';
+        if (k.why === 'rate') return 'new trades limit reached (' + demoCaps(B) + ')';
+        if (k.why === 'side') return few(B.maxSidePerDay, k.x.pr.signal.side === 'short' ? 'new sell' : 'new buy') + ' already that day';
+        if (k.why === 'news') return 'within ' + B.newsMin + ' minutes of US news';
+        if (k.why === 'kill') return 'kill switch, ' + m(k.down) + ' under the best point (limit ' + m(B.killR * B.risk) + ')';
         if (k.why === 'venue') return esc(k.x.pr.signal.symbol) + ' is not on ' + esc(bkl);
         if (k.why === 'tight') return 'stop ' + k.x.slp.toFixed(3) + '% is under the ' + cfg.minStop + '% min';
         if (k.why === 'ticks') return 'stop ' + k.x.slp.toFixed(3) + '% is within ' + DEMO_MIN_TICKS + ' ticks (1 tick = ' + sp.tickPct.toFixed(4) + '%)';
@@ -16833,6 +16939,7 @@
       const cfg = demoCfg(), cur = cfg.cur, m = v => money(v, cur), sm = v => signedMoney(v, cur);
       const tone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
       const bad = cfg.err || cfg.wdErr || (demoRows.length ? '' : 'No alerts with a result in this view yet. Widen the period or pick another channel.');
+      if (bad) demoBotFill(cfg, null);
       if (pl && bad) { demoLast = null; plDmDraw(bad); return; }
       if (cfg.err || cfg.wdErr) { out.innerHTML = '<p class="text-rose-400">' + esc(cfg.err || cfg.wdErr) + '</p>'; return; }
       if (!demoRows.length) { out.innerHTML = '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
@@ -16841,16 +16948,18 @@
       const riskTxt = cfg.mode === 'pct' ? cfg.pct + '% of the balance' : m(cfg.fixed);
       const cell = (l, v, sub, c, tip) => '<div class="bg-[#0A0F18] border border-terminal-border rounded-lg p-2"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="text-[10px] uppercase tracking-wider text-slate-500">' + l + '</div><div class="text-sm font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-500">' + sub + '</div>' : '') + '</div>';
       const levTxt = v => v == null ? '—' : (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + 'x';
-      const notes = [];
+      demoBotFill(cfg, run);
+      const notes = [], bot = cfg.bot;
       if (cfg.warn) notes.push('<p class="text-amber-300 mb-2">' + esc(cfg.warn) + '</p>');
       if (run.blownAt != null) notes.push('<p class="text-rose-400 font-bold mb-2">Account blown on trade ' + (run.blownAt + 1) + ' of ' + demoRows.length + ' (' + esc(last.date + ' ' + (last.time || '')) + '): the balance hit ' + m(0) + '. The rest of the alerts are not counted.</p>');
+      if (run.killAt) notes.push('<p class="text-amber-300 mb-2" id="sigDemoKill">The kill switch stopped new trades on ' + esc(fmtDayYr(run.killAt.x.pr.signal.date)) + ', ' + m(run.killAt.down) + ' under the best point.' + (run.why.kill ? ' It kept out ' + Number(run.why.kill).toLocaleString('en-US') + ' alert' + (run.why.kill === 1 ? '' : 's') + ': the Demo never restarts it.' : '') + '</p>');
       if (run.tooBig) notes.push('<p class="text-amber-300 mb-2">Stopped after trade ' + n + ': the balance grew past 1,000,000,000,000,000, too large to count.</p>');
       // The notes above the numbers (v.229, lakky: "make these things shorter and cleaner"): each a title with its key
       // number, a few label / value rows, and the rest folded under Details (demoNote, demoRow).
       const bkl = demoBroker(cfg.broker).label, ord = demoOrders(cfg.orders), rate = { mk: cfg.mk, tk: cfg.tk }, nm = { mk: 'maker', tk: 'taker' };
       const legs = ord.legs.map((l, j) => rate[l] + '% ' + nm[l] + (j ? ' out' : ' in')).join(' + ') + ' + ' + DEMO_GST + '% GST';
       const nNse = T.filter(t => t.x.nse).length, noStop = T.filter(t => !(t.x.slp > 0)).length;
-      const sk = run.skips.length, dcx = cfg.broker === 'coindcx', one1 = dcx ? 'min order' : 'contract';
+      const sk = run.skips.length, skO = sk - run.limits, dcx = cfg.broker === 'coindcx', one1 = dcx ? 'min order' : 'contract';
       // What changed the result: worked out when it is drawn (each step plays the account again).
       const lines = () => {
         const alt = cfg.feePct != null ? demoRun(demoPlay(cfg, !cfg.feesOn), cfg) : null;
@@ -16865,10 +16974,38 @@
         const capTxt = cfg.lot1Cap ? cfg.lot1Cap + '×' : '';
         const skipBits = [W.lot ? cnt(W.lot) + (cfg.lot1 === 'always' ? ' over the leverage at 1 ' + one1 : ' smaller than 1 ' + one1) : '', W.big ? cnt(W.big) + ' where 1 ' + one1 + ' risks over ' + capTxt + ' the plan' : '', W.tight ? cnt(W.tight) + ' stop under ' + cfg.minStop + '%' : '', W.ticks ? cnt(W.ticks) + ' stop within ' + DEMO_MIN_TICKS + ' ticks' : '', W.venue ? cnt(W.venue) + ' not on ' + bkl : '', W.margin ? cnt(W.margin) + ' no free margin' : ''].filter(Boolean);
         const specTxt = dcx ? 'Min orders and leverage as CoinDCX listed them on ' + DEMO_SPECS_AT + '.' : demoLive ? 'Contract sizes and leverage read live from Delta.' : 'Contract sizes and leverage as Delta listed them on ' + DEMO_SPECS_AT + (demoLiveBusy ? ' (reading Delta now…)' : '') + '.';
+        const chg = d => '<b class="' + tone(d) + '">' + sm(d) + ' (' + (pfmt(d / cfg.start * 100) || '0.00%') + ')</b>';
+        // Auto trade's settings (v.375): its sizes with no limit, then a limit at a time on the ones before, ending at this result.
+        let botLine = '', free = null;
+        if (bot) {
+          const none = { coin: false, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0, newsMin: 0, killR: 0 }, had = Object.assign({}, none);
+          const play = () => demoRun(rows, Object.assign({}, cfg, { bot: Object.assign({}, bot, had) }));
+          free = play();
+          let was = free;
+          const step = (k, label, keys) => {
+            if (k !== 'coin' && !keys.some(x => bot[x] > 0)) return '';
+            keys.forEach(x => { had[x] = k === 'coin' ? true : bot[x]; });
+            // Its trades and its money come from the same two runs, so both add up to the result (the skip counts would not:
+            // once the kill switch is on, the other limits have less to keep out).
+            const now = play(), d = now.total - was.total, dn = was.trades.length - now.trades.length; was = now;
+            return dn || Math.abs(d) > cfg.start * 1e-6 ? demoRow('+ ' + esc(label), chg(d), '', dn ? '(' + cnt(Math.abs(dn)) + '&nbsp;' + (dn > 0 ? 'fewer' : 'more') + '&nbsp;trade' + (Math.abs(dn) === 1 ? '' : 's') + ')' : '', ' data-botwhy="' + k + '"') : '';
+          };
+          const placed = r => '(' + cnt(r.trades.length) + '&nbsp;placed)';
+          const steps = step('coin', 'One trade per coin', ['coin']) + step('open', 'Open trades limit', ['maxOpen']) + step('rate', 'New trades limit', ['maxPerHour', 'maxPer4h', 'maxPerDay']) + step('side', 'Daily limit, each side', ['maxSidePerDay'])
+            + step('news', 'No new trade near news', ['newsMin']) + step('kill', 'Kill switch', ['killR']);
+          const mine = demoCfg(true), ownRun = mine.err ? null : demoRun(demoPlay(mine, mine.feesOn), mine), id = run.idle, idN = id.open + id.wait + id.nofill;
+          botLine = demoNote('sigDemoBotLine', 'bot', 'info', 'Auto trade settings on', '<b>' + cnt(n + skO) + '</b> of ' + cnt(n + sk) + ' past the limits',
+            '<div id="sigDemoBotWhy" class="dn-why">' + demoRow('Its sizes, no limits', altTxt(free), '', placed(free)) + steps + demoRow('= With its limits', altTxt(run), 'dn-sum', placed(run)) + '</div>'
+              + (ownRun ? demoRow('With your own Demo settings', altTxt(ownRun), '', placed(ownRun)) : ''),
+            [m(bot.risk) + ' risk a trade, whatever the balance', 'Margin is position ÷ leverage: up to ' + +bot.maxLev + 'x, less for a wide stop, so the stop comes before liquidation. An alert whose margin does not fit is skipped, not made smaller',
+              'An order holds its coin and its place in the limits from the alert until the trade closes; one that never fills is cancelled after 20 candles',
+              idN ? cnt(idN) + ' more order' + (idN === 1 ? '' : 's') + ' with no result (' + [id.nofill ? cnt(id.nofill) + ' never filled' : '', id.open ? cnt(id.open) + ' still open' : '', id.wait ? cnt(id.wait) + ' waiting to fill' : ''].filter(Boolean).join(', ') + ') held a place too, but add no money' : '',
+              'Up to ' + cnt(run.maxOpen) + ' open or waiting at once', 'The alerts are the ones in view, with the exits picked above, not the live bot\'s own strategies']);
+        }
         let realLine;
         if (cfg.real) {
           // Each step adds one rule to the ones before, ending at this result; fees are in every step, as in Signals.
-          let why = demoRow('Any size, every alert', altTxt(other));
+          let why = demoRow(bot ? 'Any size' : 'Any size, every alert', altTxt(other));
           if (cfg.lot1 !== 'always') {
             const step = parts => demoRun(rows, Object.assign({}, cfg, { parts }));
             const r1 = step({ stop: false, lev: false, lots: false }), r2 = step({ lev: false, lots: false }), r3 = step({ lots: false });
@@ -16880,7 +17017,6 @@
               ['lev', 'Coin\'s max leverage', run.capCoin ? cnt(run.capCoin) + ' sized down' : '', r2, r3],
               ['lots', 'Whole ' + one1 + 's', lotBits, r3, run]
             ].filter(x => x[2] || Math.abs(x[4].total - x[3].total) > cfg.start * 1e-6);
-            const chg = d => '<b class="' + tone(d) + '">' + sm(d) + ' (' + (pfmt(d / cfg.start * 100) || '0.00%') + ')</b>';
             why = '<div id="sigDemoWhy" class="dn-why">' + why
               + steps.map(x => demoRow('+ ' + esc(x[1]), chg(x[4].total - x[3].total), '', x[2] ? '(' + esc(x[2]) + ')' : '', ' data-why="' + x[0] + '"')).join('')
               + demoRow('= Real orders', altTxt(run), 'dn-sum')
@@ -16890,23 +17026,24 @@
           const risky = cfg.lot1 === 'always'
             ? demoRow('<span class="text-amber-300">Test: every trade is 1 ' + one1 + '</span>', run.ones ? 'up to ' + run.oneMax.toFixed(1) + '% of balance' : '', 'text-rose-400', '(whatever it risks)')
             : cfg.lot1 === 'one' && run.ones ? demoRow(cnt(run.ones) + ' taken at 1 ' + one1, 'up to ' + run.oneMax.toFixed(1) + '% of balance', 'text-rose-400', '(more than planned' + (capTxt ? ', never over ' + capTxt + ' the plan' : '') + ')') : '';
-          const how = ['Whole ' + one1 + 's, rounded down', 'Each coin\'s max leverage' + (cfg.lev ? ' and your ' + cfg.lev + 'x' : '') + (run.capCoin ? ' (' + cnt(run.capCoin) + ' sized down to the coin\'s max leverage)' : ''),
+          const how = ['Whole ' + one1 + 's, rounded down', 'Each coin\'s max leverage' + (cfg.lev ? ' and ' + (bot ? 'Auto trade\'s ' : 'your ') + cfg.lev + 'x' : '') + (run.capCoin ? ' (' + cnt(run.capCoin) + ' sized down to the coin\'s max leverage)' : ''),
             'Stops under ' + cfg.minStop + '% or ' + DEMO_MIN_TICKS + ' ticks skipped',
             cfg.lot1 === 'always' ? 'Every trade is 1 ' + one1 + ', whatever it risks (risk per trade not used)'
               : cfg.lot1 === 'one' ? 'Too small for 1 ' + one1 + ': taken at 1 ' + one1 + (capTxt ? ' if it risks up to ' + capTxt + ' the plan' : ', whatever it risks')
               : 'Each trade is as many ' + one1 + 's as the risk allows, never more risk than planned',
             cfg.lot1 !== 'always' ? 'Each step above adds one rule to the ones before; fees are in every step, as in Signals' : '',
             specTxt.replace(/\.$/, ''), nNse || rows.some(x => x.nse) ? 'NSE: 1 share, ' + DEMO_NSE_LEV + 'x' : ''];
-          realLine = demoNote('sigDemoRealLine', 'real', 'info', 'Real orders on · ' + esc(bkl), '<b>' + cnt(n) + '</b> of ' + cnt(n + sk) + ' placed',
-            why + risky + (sk ? '<div class="dn-line">Skipped <b class="text-amber-300">' + cnt(sk) + '</b>: ' + skipBits.join(' · ') + '</div>' : ''), how);
+          realLine = demoNote('sigDemoRealLine', 'real', 'info', 'Real orders on · ' + esc(bkl), '<b>' + cnt(n) + '</b> of ' + cnt(n + skO) + ' placed',
+            why + risky + (skO ? '<div class="dn-line">Skipped <b class="text-amber-300">' + cnt(skO) + '</b>: ' + skipBits.join(' · ') + '</div>' : ''), how);
         } else {
           realLine = demoNote('sigDemoRealLine', 'real', 'warn', 'Real orders off', '',
             demoRow('As real ' + esc(bkl) + ' orders', altTxt(other), '', '(' + cnt(other.trades.length) + ' of ' + cnt(rows.length) + ' placed)')
             + '<div class="dn-line">Any size: every trade at its exact risk ÷ stop size, however small.' + btn('demoSet(\'real\', true)', 'Use real orders', 'text-sky-300') + '</div>');
         }
         // Timing (v.221): as they happen, or one at a time, with the other way's result.
-        const seqRun = demoRun(rows, Object.assign({}, cfg, { timing: cfg.timing === 'seq' ? 'real' : 'seq' }));
-        const timeLine = run.timed
+        // Auto trade's limits only make sense as they happen, so with them on there is nothing to compare: their note has the rest.
+        const seqRun = bot ? run : demoRun(rows, Object.assign({}, cfg, { timing: cfg.timing === 'seq' ? 'real' : 'seq' }));
+        const timeLine = bot ? '' : run.timed
           ? demoNote('sigDemoTimeLine', 'time', 'ok', 'Trades as they happen', 'up to <b>' + cnt(run.maxOpen) + '</b> open at once',
             (run.marginSkips ? demoRow('Skipped: no free margin', cnt(run.marginSkips), 'text-amber-300') : '') + demoRow('One at a time', altTxt(seqRun)),
             ['Each trade is sized from the cash on hand when it fills, and booked when it closes', 'Its margin (position ÷ the leverage allowed' + (cfg.lev ? ': your ' + cfg.lev + 'x or the coin\'s max' : '') + ') is held while it is open; a trade that does not fit beside the open ones is skipped',
@@ -16947,7 +17084,7 @@
             + demoRow('Without withdrawals', altTxt(noWd)),
             ['Each time a trade leaves the balance at ' + m(wdR.at) + ' or more, take out ' + esc(what) + ', then trade on from what is left'], list);
         }
-        return Object.assign([timeLine, realLine, feeLine, wdLine].filter(Boolean), { alt, other, seqRun });
+        return Object.assign([botLine, timeLine, realLine, feeLine, wdLine].filter(Boolean), { alt, other, seqRun, free });
       };
       // The numbers row, like every other tab's (2 / 4 / 8 across, values fitted, two figures stacked).
       const facts = {};
@@ -16960,30 +17097,30 @@
       const stats = '<div id="sigDemoStats" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 statrow mb-3">'
         + card('Final balance', m(run.end), cfg.wd ? 'from ' + m(cfg.start) + ' · ' + m(run.wd) + ' taken out' : 'from ' + m(cfg.start) + ' · peak ' + m(run.peak), tone(run.total - cfg.start), 'Risk ' + (cfg.real && cfg.lot1 === 'always' ? '1 ' + one1 + ' a trade (test)' : riskTxt) + (cfg.wd ? '. Left in the account after ' + run.wds.length + ' withdrawal' + (run.wds.length === 1 ? '' : 's') + '; highest ' + m(run.peak) : ''), 'end')
         + card('Return', pfmt(run.ret) || '0.00%', sm(run.total - cfg.start) + (cfg.wd && run.wd ? ' with withdrawals' : cfg.feesOn ? ' after fees' : ' no fees'), tone(run.ret), cfg.wd ? 'Balance left + money taken out, against the start' + (cfg.feesOn ? ', after fees' : ', no fees') + '.' : '', 'ret')
-        + card('Trades', n + (sk ? ' <span class="text-[11px] font-normal text-amber-300">+' + sk + ' skipped</span>' : ''), run.wins + 'W / ' + run.losses + 'L · ' + pct(run.wins / n * 100) + ' won', '', 'Alerts with a result in this view, placed' + (sk ? '; ' + sk + ' could not be placed as real orders' : '') + (run.blownAt != null ? ', up to the trade that blew the account' : ''), 'n')
+        + card('Trades', n + (sk ? ' <span class="text-[11px] font-normal text-amber-300">+' + sk + ' skipped</span>' : ''), run.wins + 'W / ' + run.losses + 'L · ' + pct(run.wins / n * 100) + ' won', '', 'Alerts with a result in this view, placed' + (sk ? '; ' + sk + ' could not be placed as real orders' : '') + (run.limits ? '; ' + run.limits + ' of the skipped by Auto trade\'s limits' : '') + (run.blownAt != null ? ', up to the trade that blew the account' : ''), 'n')
         + card('Avg hold', held(hAvg), holds.length ? 'median ' + held(hMed) + (holds.length < n ? ' · ' + holds.length + ' of ' + n + ' timed' : '') : timing ? 'reading trade times…' : 'no fill / exit times', '', 'From the fill to the exit. With Exit at, from the candles read; without, the scanner\'s own fill and close times. NSE with Exit at has none.', 'hold')
         + card('Max drawdown', run.maxDDPct ? '-' + run.maxDDPct.toFixed(2) + '%' : '0%', run.maxDD ? '-' + m(run.maxDD) + ' at most' : 'never below a high', 'text-rose-400', 'The deepest fall from a high point of the balance, as a % of that high.', 'dd')
         + card('Lowest balance', m(run.low), pfmt((run.low - cfg.start) / cfg.start * 100) + ' vs start', tone(run.low - cfg.start), '', 'low')
         + card('Best / worst', statPair([run.best && run.best.pnl > 0 ? esc(sm(run.best.pnl)) : '—', 'text-emerald-400', run.best && run.best.pnl > 0 ? esc(btSym(run.best.x.pr.signal.symbol)) : ''], [run.worst && run.worst.pnl < 0 ? esc(sm(run.worst.pnl)) : '—', 'text-rose-400', run.worst && run.worst.pnl < 0 ? esc(btSym(run.worst.x.pr.signal.symbol)) : '']), '', '', 'Best and worst single trade', 'bw')
-        + card('Leverage needed', levTxt(run.maxLev || null), run.capped ? run.capped + ' trade' + (run.capped === 1 ? '' : 's') + ' capped' + (run.capCoin === run.capped ? ' at the coin\'s max' : cfg.lev && !run.capCoin ? ' at ' + cfg.lev + 'x' : '') : cfg.lev ? 'none over ' + cfg.lev + 'x' : 'highest of any trade', run.capped ? 'text-amber-300' : '', 'Position = risk ÷ stop distance. Leverage = position ÷ balance. A trade that needs more than the coin allows' + (cfg.lev ? ' or your cap' : '') + ' is taken at that leverage, so it risks less.', 'lev')
+        + card('Leverage needed', levTxt(run.maxLev || null), run.capped ? run.capped + ' trade' + (run.capped === 1 ? '' : 's') + ' capped' + (run.capCoin === run.capped ? ' at the coin\'s max' : cfg.lev && !run.capCoin ? ' at ' + cfg.lev + 'x' : '') : cfg.lev ? 'none over ' + cfg.lev + 'x' : 'highest of any trade', run.capped ? 'text-amber-300' : '', 'Position = risk ÷ stop distance. Leverage = position ÷ balance. A trade ' + (bot ? 'whose margin does not fit beside the open ones is skipped.' : 'that needs more than the coin allows' + (cfg.lev ? ' or your cap' : '') + ' is taken at that leverage, so it risks less.'), 'lev')
         + (pl ? '' : demoWorstCard('w', T, cfg) + demoWorstCard('m', T, cfg))
         + '</div>';
       demoLast = { T, cfg, held, first, last, one1, run };
 
       // The same alerts at other risk sizes.
-      const sizes = () => DEMO_CMP.concat(cfg.mode === 'pct' && !DEMO_CMP.some(p => Math.abs(p - cfg.pct) < 1e-9) ? [cfg.pct] : []).sort((a, b) => a - b)
-        .map(p => ({ p, mine: cfg.mode === 'pct' && Math.abs(cfg.pct - p) < 1e-9, r: demoRun(rows, Object.assign({}, cfg, { mode: 'pct', pct: p })) }));
-      const cmp = () => '<div><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Same alerts, other risk sizes</div><p class="text-[10px] text-slate-500 mb-1">Starting with ' + m(cfg.start) + ', each a share of the balance' + (cfg.lev ? ', leverage capped at ' + cfg.lev + 'x' : '') + (cfg.feesOn ? ', same fees' : ', no fees') + (cfg.wd ? ', same withdrawals' : '') + '.</p><div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-2">Risk a trade</th><th class="pr-2 text-right">Final balance</th>' + (cfg.wd ? '<th class="pr-2 text-right">Taken out</th>' : '') + '<th class="pr-2 text-right">Return</th><th class="pr-2 text-right">Max DD</th><th class="text-right">Lowest</th>' + (cfg.real ? '<th class="pl-2 text-right">Placed</th>' : '') + '</tr></thead><tbody>'
-        + sizes().map(({ p, mine, r: r2 }) => {
-          return '<tr class="border-t border-terminal-border/60' + (mine ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-200">' + p + '%' + (mine ? ' <span class="text-amber-300 text-[10px]">yours</span>' : '') + (r2.blownAt != null ? ' <span class="text-rose-400 text-[10px]">blown</span>' : '') + '</td><td class="pr-2 text-right font-bold ' + tone(r2.ret) + '">' + m(r2.end) + '</td>' + (cfg.wd ? '<td class="pr-2 text-right text-amber-300">' + m(r2.wd) + '</td>' : '') + '<td class="pr-2 text-right ' + tone(r2.ret) + '">' + (pfmt(r2.ret) || '0.00%') + '</td><td class="pr-2 text-right text-rose-400">-' + r2.maxDDPct.toFixed(2) + '%</td><td class="text-right text-slate-300">' + m(r2.low) + '</td>' + (cfg.real ? '<td class="pl-2 text-right text-slate-400" title="Placed as real orders, of the alerts">' + r2.trades.length + ' / ' + (r2.trades.length + r2.skips.length) + '</td>' : '') + '</tr>'; }).join('')
+      const sizes = () => bot ? DEMO_CMP.map(x => ({ p: x, lab: m(bot.risk * x), mine: x === 1, r: demoRun(rows, Object.assign({}, cfg, { fixed: bot.risk * x, bot: Object.assign({}, bot, { risk: bot.risk * x }) })) })) : DEMO_CMP.concat(cfg.mode === 'pct' && !DEMO_CMP.some(p => Math.abs(p - cfg.pct) < 1e-9) ? [cfg.pct] : []).sort((a, b) => a - b)
+        .map(p => ({ p, lab: p + '%', mine: cfg.mode === 'pct' && Math.abs(cfg.pct - p) < 1e-9, r: demoRun(rows, Object.assign({}, cfg, { mode: 'pct', pct: p })) }));
+      const cmp = () => '<div><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold mb-1">Same alerts, other risk sizes</div><p class="text-[10px] text-slate-500 mb-1">Starting with ' + m(cfg.start) + ', each ' + (bot ? 'a fixed amount, with Auto trade\'s limits' : 'a share of the balance') + (cfg.lev ? ', leverage capped at ' + cfg.lev + 'x' : '') + (cfg.feesOn ? ', same fees' : ', no fees') + (cfg.wd ? ', same withdrawals' : '') + '.</p><div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 text-[10px] uppercase"><tr><th class="py-1 pr-2">Risk a trade</th><th class="pr-2 text-right">Final balance</th>' + (cfg.wd ? '<th class="pr-2 text-right">Taken out</th>' : '') + '<th class="pr-2 text-right">Return</th><th class="pr-2 text-right">Max DD</th><th class="text-right">Lowest</th>' + (cfg.real ? '<th class="pl-2 text-right">Placed</th>' : '') + '</tr></thead><tbody>'
+        + sizes().map(({ lab, mine, r: r2 }) => {
+          return '<tr class="border-t border-terminal-border/60' + (mine ? ' bg-amber-500/10' : '') + '"><td class="py-1 pr-2 text-slate-200">' + lab + (mine ? ' <span class="text-amber-300 text-[10px]">yours</span>' : '') + (r2.blownAt != null ? ' <span class="text-rose-400 text-[10px]">blown</span>' : '') + '</td><td class="pr-2 text-right font-bold ' + tone(r2.ret) + '">' + m(r2.end) + '</td>' + (cfg.wd ? '<td class="pr-2 text-right text-amber-300">' + m(r2.wd) + '</td>' : '') + '<td class="pr-2 text-right ' + tone(r2.ret) + '">' + (pfmt(r2.ret) || '0.00%') + '</td><td class="pr-2 text-right text-rose-400">-' + r2.maxDDPct.toFixed(2) + '%</td><td class="text-right text-slate-300">' + m(r2.low) + '</td>' + (cfg.real ? '<td class="pl-2 text-right text-slate-400" title="Placed as real orders, of the alerts">' + r2.trades.length + ' / ' + (r2.trades.length + r2.skips.length) + '</td>' : '') + '</tr>'; }).join('')
         + '</tbody></table></div></div>';
 
-      const foot = 'Each trade risks ' + riskTxt + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, never more unless Take 1 is picked. Stop slippage (0.05%) counts either way, as on the rest of the tab. Trades that overlap are sized from the balance before them, and an account can\'t lose more than it holds. Alerts never filled or without a result yet are left out.';
+      const foot = 'Each trade risks ' + riskTxt + ' at the time it fires: a -1R loss takes that risk, +2R adds twice it. Fees come off on top: position × the round trip above (position = risk ÷ stop distance), per trade under Fee; Result is in R after them. With real orders on, the position is rounded down to whole contracts (Size), so a trade can risk a little less than planned, ' + (bot ? 'or more where only the smallest order fits' : 'never more unless Take 1 is picked') + '. Stop slippage (0.05%) counts either way, as on the rest of the tab. ' + (bot ? 'An' : 'Trades that overlap are sized from the balance before them, and an') + ' account can\'t lose more than it holds. Alerts never filled or without a result yet ' + (bot ? 'add no money, but count in the limits like any order.' : 'are left out.');
       if (pl) { if (n) demoKeysHtml(card); Object.assign(demoLast, { facts, warn: notes, lines, sizes, foot, rows }); plDmDraw(); return; }
       const curve = demoChartHtml(T, cfg), prog = '<div id="sigDemoBy" class="mb-4">' + demoByHtml() + '</div>';
       const trades = '<div id="sigDemoTradesBox" class="demo-trbox mb-2">' + demoTradesHtml() + '</div>';
       const noteBox = '<div class="demo-notes">' + lines().join('') + '</div>';
-      if (!n) { out.innerHTML = notes.join('') + noteBox + '<p class="text-amber-300 mb-3">None of these ' + rows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance or the risk, ' + (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off.</p>' + demoTipsHtml() + trades; return; }
+      if (!n) { out.innerHTML = notes.join('') + noteBox + '<p class="text-amber-300 mb-3">None of these ' + demoRows.length + ' alerts can be placed as real ' + esc(bkl) + ' orders at this balance and risk. Raise the balance' + (bot ? ' ' : ' or the risk, ') + (bot ? 'or change Auto trade\'s settings' : (cfg.lot1 === 'skip' ? 'pick Take 1 if too small' : cfg.lot1 === 'one' && cfg.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' above, or turn real orders off') + '.</p>' + demoTipsHtml() + trades; return; }
       out.innerHTML = notes.join('') + noteBox + '<div id="sigDemoLuckBox" class="mb-2">' + luckLine(demoLuck(T), 'sigDemoLuck') + '</div>' + stats + curve + '<div id="sigDemoKeysBox">' + demoKeysHtml(card) + '</div>' + demoTipsHtml() + prog
         + (cfg.real && cfg.lot1 === 'always' ? '' : '<div id="sigDemoCmp" class="mb-4">' + cmp() + '</div>')
         + trades
@@ -17002,7 +17139,7 @@
       const T = v => v == null ? '' : v >= 0 ? 'pos' : 'neg', F = (...ks) => ks.map(k => L.facts[k] && Object.assign({ id: 'plDm_' + k }, L.facts[k]));
       const Q = { res: 'What would the account be worth?', set: 'How should the account trade?', by: 'Where does the money come from?', wl: 'What do wins and losses look like?', tr: 'Which trades did it place?',
         why: 'What changed the result?', risk: 'What if you risked more or less?', tips: 'What should you look at first?' };
-      const none = !L ? bad || '' : n ? '' : ' as real ' + bkl + ' orders at this balance and risk. Raise the balance or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.';
+      const none = !L ? bad || '' : n ? '' : ' as real ' + bkl + ' orders at this balance and risk. Raise the balance ' + (c.bot ? 'or change Auto trade\'s settings.' : 'or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.');
       const say = k => ({ q: Q[k], a: L ? ['', 'None of these ' + L.rows.length + ' alerts can be placed', none] : ['', none, ''], act: k === 'set' ? '' : '<button type="button" class="pl-btn" onclick="vwSet(\'demo\',\'set\')">Change settings</button>' });
       // The best and worst single trade, and the worst week and month (a tap shows only that one on the tab).
       const one = (id, l, t, up) => { const ok = t && (up ? t.pnl > 0 : t.pnl < 0); return { id, l, v: ok ? sm(t.pnl) : '—', s: ok ? btSym(t.x.pr.signal.symbol) + ', ' + fmtDayYr(t.x.pr.signal.date) : up ? 'no wins' : 'no losses', t: ok ? (up ? 'pos' : 'neg') : '' }; };
@@ -17010,7 +17147,7 @@
         s: (w.sub || '') + (w.n > 1 ? '<br>lost in ' + w.lost + ' of ' + w.n + ' ' + WORST_UNITS[u].words : '') + (g ? ' · <button type="button" class="pl-a" onclick="sigShowWorst(\'' + u + "','" + g.from + "','" + g.to + "','" + esc(g.txt) + '\')">see it</button>' : '') }; };
       const V = {
         res: () => none ? say('res') : { q: Q.res, a: [m(c.start) + ' became ', m(run.total), ' after ' + n + ' trade' + s(n) + ': ' + (pfmt(run.ret) || '0.00%') + (c.feesOn ? ', fees paid' : ', without fees') + (c.wd && run.wd ? ', ' + m(run.wd) + ' of it taken out' : '') + '.'],
-          act: '<span>' + esc([(c.real && c.lot1 === 'always' ? '1 ' + L.one1 : c.mode === 'pct' ? c.pct + '%' : m(c.fixed)) + ' risk a trade', c.lev ? 'max ' + c.lev + 'x' : 'no leverage cap', c.feesOn ? bkl + ' fees' : 'no fees', c.real ? 'real orders' : 'any size', c.timing === 'seq' ? 'one at a time' : '', c.wd ? 'withdrawals' : ''].filter(Boolean).join(' · ')) + '</span><button type="button" class="pl-btn" onclick="vwSet(\'demo\',\'set\')">Change</button>',
+          act: '<span>' + esc([c.bot ? 'Auto trade settings' : '', (c.real && c.lot1 === 'always' ? '1 ' + L.one1 : c.mode === 'pct' ? c.pct + '%' : m(c.fixed)) + ' risk a trade', c.lev ? 'max ' + c.lev + 'x' : 'no leverage cap', c.feesOn ? bkl + ' fees' : 'no fees', c.bot ? '' : c.real ? 'real orders' : 'any size', c.timing === 'seq' ? 'one at a time' : '', c.wd ? 'withdrawals' : ''].filter(Boolean).join(' · ')) + '</span><button type="button" class="pl-btn" onclick="vwSet(\'demo\',\'set\')">Change</button>',
           ctl: L.warn.join('') + luckLine(demoLuck(L.T), 'sigDemoLuck'), cls: 'cx-sm', main: demoChartHtml(L.T, c), facts: F('end', 'ret', 'n', 'dd', 'low', 'hold', 'lev') },
         // The forms stay as they are (a box you type in keeps its focus): only the words and figures around them are drawn again.
         set: () => none ? say('set') : { q: Q.set, a: ['With these settings ' + m(c.start) + ' becomes ', m(run.total), ' (' + (pfmt(run.ret) || '0.00%') + ').'], act: '<button type="button" class="pl-btn" onclick="demoReset()">Reset</button>', ctl: L.warn.join('') },
@@ -17037,15 +17174,16 @@
         tr: () => {
           if (!L) return say('tr');
           const t = demoTradesHtml(), k = run.skips.length;
-          return { q: Q.tr, a: ['', n + ' placed', ': ' + run.wins + ' won, ' + run.losses + ' lost' + (k ? '. ' + k + ' alert' + s(k) + ' could not be placed' : '') + '.'],
+          return { q: Q.tr, a: ['', n + ' placed', ': ' + run.wins + ' won, ' + run.losses + ' lost' + (k ? '. ' + k + ' alert' + s(k) + (c.bot ? ' skipped' : ' could not be placed') : '') + '.'],
             ctl: '<div class="pl-seg sm" id="sigDemoTrF">' + t.chips.map(x => plChip(t.F === x[0], x[1] + ' ' + x[2], "demoTrFilter('" + x[0] + "')", 'data-demotf="' + x[0] + '"')).join('') + '</div>' + t.more,
             main: t.table + (t.rowsT.length ? '' : '<p class="pl-mut">None in this view.</p>'),
             how: 'Newest first. Risk is what the stop would lose, position is risk ÷ stop distance with the leverage it needs, size is what the broker would take. Result is in R after fees.' };
         },
         why: () => {
           if (!L) return say('why');
-          const X = L.lines(), fee = X.alt ? Math.abs(X.alt.total - run.total) : 0, ord = run.total - X.other.total, bits = [];
-          const a = c.feesOn && X.alt ? ['Fees took ', m(fee), ' off the final balance' + (c.real ? '; real ' + bkl + ' orders ' + (ord < 0 ? 'took ' + m(-ord) : 'added ' + m(ord)) : '') + '.']
+          const X = L.lines(), fee = X.alt ? Math.abs(X.alt.total - run.total) : 0, ord = run.total - X.other.total, lim = X.free ? run.total - X.free.total : 0, few = v => Number(v).toLocaleString('en-US') + ' alert' + s(v);
+          const a = c.bot ? ['Auto trade\'s limits ', lim < 0 ? 'took ' + m(-lim) + ' off' : 'added ' + m(lim), (lim < 0 ? '' : ' to') + ' the final balance: they kept out ' + few(run.limits) + '.' + (c.feesOn && X.alt ? ' Fees took ' + m(fee) + '.' : '')]
+            : c.feesOn && X.alt ? ['Fees took ', m(fee), ' off the final balance' + (c.real ? '; real ' + bkl + ' orders ' + (ord < 0 ? 'took ' + m(-ord) : 'added ' + m(ord)) : '') + '.']
             : c.real ? ['Real ' + bkl + ' orders ', ord < 0 ? 'took ' + m(-ord) : 'added ' + m(ord), (ord < 0 ? ' off' : ' to') + ' the final balance. No fees are charged.'] : ['No fees and no order limits: ', 'every trade at its exact size', '.'];
           return { q: Q.why, a, ctl: L.warn.join('') + (n ? '' : '<p class="pl-mut">' + esc(none) + '</p>'), main: '<div class="vw-g vw-nt" style="--n:' + X.length + '">' + X.join('') + '</div>' };
         },
@@ -17054,10 +17192,10 @@
           if (c.real && c.lot1 === 'always') return { q: Q.risk, ctl: '<p class="pl-mut">Every trade is exactly 1 ' + L.one1 + ' (a test under Settings), so the risk a trade is not used.</p>' };
           const X = L.sizes(), hi = X.reduce((a, x) => !a || x.r.total > a.r.total ? x : a, null), me = X.find(x => x.mine);
           const cell = (v, t) => '<span class="' + (t ? 'pl-' + t : '') + '">' + v + '</span>';
-          return { q: Q.risk, a: [me ? 'Your ' + me.p + '% ends at ' + m(me.r.total) + ' and fell ' + me.r.maxDDPct.toFixed(1) + '% on the way. ' : '', hi.p + '%', ' ends highest, at ' + m(hi.r.total) + ', with a ' + hi.r.maxDDPct.toFixed(1) + '% fall on the way.'],
+          return { q: Q.risk, a: [me ? 'Your ' + me.lab + ' ends at ' + m(me.r.total) + ' and fell ' + me.r.maxDDPct.toFixed(1) + '% on the way. ' : '', hi.lab, ' ends highest, at ' + m(hi.r.total) + ', with a ' + hi.r.maxDDPct.toFixed(1) + '% fall on the way.'],
             main: plTbl([['Risk a trade'], ['Final balance', 1]].concat(c.wd ? [['Taken out', 1]] : [], [['Return', 1], ['Max drawdown', 1], ['Lowest balance', 1]], c.real ? [['Placed', 1]] : []),
-              X.map(x => ({ cls: x.mine ? 'on' : '', cells: [x.p + '%' + (x.mine ? ' <span class="pl-mut">yours</span>' : '') + (x.r.blownAt != null ? ' <span class="pl-neg">blown</span>' : ''), '<b class="pl-' + T(x.r.ret) + '">' + m(x.r.end) + '</b>'].concat(c.wd ? [m(x.r.wd)] : [], [cell(pfmt(x.r.ret) || '0.00%', T(x.r.ret)), cell('-' + x.r.maxDDPct.toFixed(2) + '%', 'neg'), m(x.r.low)], c.real ? [x.r.trades.length + ' of ' + (x.r.trades.length + x.r.skips.length)] : []) })), { id: 'plDmRisk', cls: 'pl-stack t1 vt vt-e' }),
-            how: 'The same alerts from ' + m(c.start) + ', each risking a share of the balance' + (c.lev ? ', leverage capped at ' + c.lev + 'x' : '') + (c.feesOn ? ', same fees' : ', no fees') + (c.wd ? ', same withdrawals' : '') + '. More risk grows a good run faster and digs a bad one deeper.' + (c.real ? ' Placed: how many of the alerts fit as real orders.' : '') };
+              X.map(x => ({ cls: x.mine ? 'on' : '', cells: [x.lab + (x.mine ? ' <span class="pl-mut">yours</span>' : '') + (x.r.blownAt != null ? ' <span class="pl-neg">blown</span>' : ''), '<b class="pl-' + T(x.r.ret) + '">' + m(x.r.end) + '</b>'].concat(c.wd ? [m(x.r.wd)] : [], [cell(pfmt(x.r.ret) || '0.00%', T(x.r.ret)), cell('-' + x.r.maxDDPct.toFixed(2) + '%', 'neg'), m(x.r.low)], c.real ? [x.r.trades.length + ' of ' + (x.r.trades.length + x.r.skips.length)] : []) })), { id: 'plDmRisk', cls: 'pl-stack t1 vt vt-e' }),
+            how: 'The same alerts from ' + m(c.start) + ', each risking ' + (c.bot ? 'a fixed amount, with Auto trade\'s limits (the kill switch is counted in that amount)' : 'a share of the balance') + (c.lev ? ', leverage capped at ' + c.lev + 'x' : '') + (c.feesOn ? ', same fees' : ', no fees') + (c.wd ? ', same withdrawals' : '') + '. More risk grows a good run faster and digs a bad one deeper.' + (c.real ? ' Placed: how many of the alerts fit as real orders.' : '') };
         },
         tips: () => {
           if (!L) return say('tips');
@@ -17074,7 +17212,7 @@
       set.classList.toggle('hidden', on !== 'set');
       if (on === 'set') {
         document.getElementById('plDemoNow').innerHTML = none ? '' : vwMinus(vwFacts(F('end', 'ret', 'n', 'dd', 'low', 'lev', 'fees').filter(Boolean), 'cx-tight', 'With these settings'));
-        document.getElementById('plDemoFoot').innerHTML = L && n ? vwMinus('<b>How it works:</b> a pretend account that takes every graded alert in view, compounded. ' + esc(L.foot)) : '';
+        document.getElementById('plDemoFoot').innerHTML = L && n ? vwMinus('<b>How it works:</b> a pretend account that takes ' + (c.bot ? 'the graded alerts in view that Auto trade\'s limits let through. ' : 'every graded alert in view, compounded. ') + esc(L.foot)) : '';
       }
       if (on === 'res' && n) demoChartBind();
     }
@@ -17148,6 +17286,7 @@
     }
     // A path's money from the start balance: % risk compounds (sum of log returns), fixed
     // risk adds up; a fixed-risk path that touches 0 is blown and stays at 0.
+    const estBotTxt = cfg => !cfg.bot ? '' : 'Auto trade settings' + (cfg.bot.killR > 0 ? ' without the kill switch' : '') + ' · ';
     function estMoney(cfg, M) {
       if (cfg.mode === "pct") return cfg.start * Math.exp(M.e);
       return cfg.start + M.min <= 0 ? 0 : cfg.start + M.e;
@@ -17176,7 +17315,7 @@
       const nf = sigNoFee(), graded = sigGraded(pairs).filter(x => estDayN(x.pr.signal.date) != null);
       estBase = null;
       if (graded.length) {
-        estBase = Object.assign({ rs: graded.map(x => x.o.r), rows: graded.map(x => demoRowOf(x, nf)), lk: sigLuckNow(pairs) }, estCal(graded, pairs));
+        estBase = Object.assign({ rs: graded.map(x => x.o.r), rows: graded.map(x => demoRowOf(x, nf)), lk: sigLuckNow(pairs), pairs }, estCal(graded, pairs));
       }
       renderSigEstNow();
     }
@@ -17221,8 +17360,10 @@
       let mv = null, run = null, moneyWhy = '';
       if (cfg.err) moneyWhy = cfg.err;
       else {
-        // Withdrawals are left out: each trade's own return is what is resampled.
-        run = demoRun(demoPlay(cfg, cfg.feesOn, B.rows), Object.assign({}, cfg, { wd: null }));
+        // Withdrawals are left out: each trade's own return is what is resampled. So is Auto trade's kill switch: once it trips
+        // the history has no trade after it, and every period drawn from it would be half empty.
+        const rows = cfg.bot ? B.rows.concat(withOutcomeCache(() => inSigScope(() => demoIdle(B.pairs)))) : B.rows;
+        run = demoRun(demoPlay(cfg, cfg.feesOn, rows), Object.assign({}, cfg, { wd: null, bot: cfg.bot ? Object.assign({}, cfg.bot, { killR: 0 }) : null }));
         if (run.blownAt != null) moneyWhy = 'The Demo account blows up on this history at these settings.';
         else if (run.tooBig) moneyWhy = 'The Demo account grows too large to count on this history.';
         else if (!run.trades.length) moneyWhy = 'The Demo account places none of these alerts at these settings.';
@@ -17244,7 +17385,7 @@
       const bkl = demoBroker(cfg.broker).label, sk = run ? run.skips.length : 0;
       const moneyLine = '<div id="sigEstMoney" class="rounded-lg border border-sky-500/40 bg-sky-500/5 p-2 mb-3 text-[11px]"><b class="text-sky-300">Money as the Demo account</b>'
         + (cfg.err ? ': <span class="text-rose-400">' + esc(cfg.err) + '</span>'
-          : ': ' + m(cfg.start) + ' start · ' + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(bkl) + (sk ? ' (places ' + cnt(run.trades.length) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '')
+          : ': ' + m(cfg.start) + ' start · ' + estBotTxt(cfg) + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(bkl) + (sk ? ' (places ' + cnt(run.trades.length) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '')
             + (moneyWhy ? ' · <span class="text-amber-300">' + esc(moneyWhy) + '</span>' : ''))
         + ' <button type="button" onclick="setSigSec(\'demo\')" class="underline text-sky-300">Change</button></div>';
       const basis = '<p id="sigEstBasis" class="text-[11px] text-slate-400 mb-3">From <b class="text-slate-100">' + cnt(st.n) + '</b> graded alert' + (st.n === 1 ? '' : 's') + ' over <b class="text-slate-100">' + cnt(B.D) + '</b> day' + (B.D === 1 ? '' : 's') + ' (' + esc(fmtSpan(B.first, B.last)) + '): <b class="text-slate-100">' + (st.n / B.D).toFixed(1) + '</b> a day · average <b class="' + tone(st.avg) + '">' + rfmt(st.avg) + '</b> · <b class="text-slate-100">' + pct(st.win) + '</b> won.</p>'
@@ -17291,7 +17432,7 @@
       const ctl = (B.lk ? luckLine(B.lk, 'sigEstLuck', B.lk.k === 'ok' ? '' : '<span class="text-[11px] text-amber-300">The estimate assumes this history repeats, so read it with that in mind.</span>') : '') + E.notes.map(t => '<p class="pl-warn">' + esc(t) + '</p>').join('');
       // How the money is worked out, and where to change it.
       const money = '<p class="cx-how" id="sigEstMoney"><b>Money as the Demo account:</b> ' + (cfg.err ? '<span class="pl-neg">' + esc(cfg.err) + '</span>'
-        : m(cfg.start) + ' start · ' + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(E.riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(E.bkl) + (E.sk ? ' (places ' + cnt(E.placed) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '')
+        : m(cfg.start) + ' start · ' + estBotTxt(cfg) + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(E.riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(E.bkl) + (E.sk ? ' (places ' + cnt(E.placed) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '')
           + (E.moneyWhy ? ' · <span class="pl-warn">' + esc(E.moneyWhy) + '</span>' : '')) + ' <button type="button" class="pl-a" onclick="setSigSec(\'demo\');vwSet(\'demo\',\'set\')">Change</button></p>';
       const one = () => {
         const q = 'What would ' + (sel ? sel.label : 'that long') + ' likely make?';
@@ -21695,11 +21836,13 @@
     // The bot's caps on new trades (coindcx_live.blocked): in the last hour / 4 hours / 24 hours (both sides), and one side per UTC day.
     // The trades the bot placed before this alert count (an alert that was skipped never reached the exchange).
     function botRateWhy(it, taken, c) {
-      const t = it.t, side = ((it.pr || {}).signal || {}).side === "short" ? "short" : "long";
+      const t = it.t, sideOf = a => ((a.pr || {}).signal || {}).side === "short" ? "short" : "long", side = sideOf(it), day = Math.floor(t / 864e5);
+      // taken is in time order: counted back from the newest, so a long history does not count itself again at every alert.
+      const since = (from, ok) => { let n = 0; for (let j = taken.length - 1; j >= 0 && taken[j].t > from; j--) if (!ok || ok(taken[j])) n++; return n; };
       for (const [cap, span] of [[c.maxPerHour, 36e5], [c.maxPer4h, 144e5], [c.maxPerDay, 864e5]]) {
-        if (cap > 0 && taken.filter(a => a.t > t - span && a.t <= t).length >= cap) return "rate";
+        if (cap > 0 && since(t - span) >= cap) return "rate";
       }
-      if (c.maxSidePerDay > 0 && taken.filter(a => (((a.pr || {}).signal || {}).side === "short" ? "short" : "long") === side && Math.floor(a.t / 864e5) === Math.floor(t / 864e5)).length >= c.maxSidePerDay) return "side";
+      if (c.maxSidePerDay > 0 && since(day * 864e5 - 1, a => sideOf(a) === side) >= c.maxSidePerDay) return "side";
       // Settings → Auto trade "No new trade near news" (v.301): the bot places no order within newsMin of a release
       // (coindcx_live: news_calendar.near_news at the tick, a minute or two after the alert). Until v.329 the backtest
       // traded through it, so it showed trades the bot never placed (16 Dec audit).
@@ -27069,7 +27212,7 @@
         return botFieldRow(f[0], f[1], f[2], botLimitHelp(key, c, stop), w, own, draft, errKeys, true);
       };
       return '<div data-botgroup="money"><div class="bl">' + BOT_LIMIT_BOXES.map(([t, ks]) => '<div class="bl-b"><h4>' + t + '</h4>' + ks.map(row).join('') + '</div>').join('') + '</div>'
-        + '<p class="cx-how"><b>Where these count:</b> the live bot and the Auto trade backtest (which leaves out smallest order and leverage). Not the Demo account, it has <button type="button" class="underline" onclick="openDemoSet()">its own settings</button>.</p>'
+        + '<p class="cx-how" id="botWhere"><b>Where these count:</b> the live bot and the Auto trade backtest (which leaves out smallest order and leverage). ' + (demoRaw().bot === true ? 'The <button type="button" class="underline" onclick="openDemoSet()">Demo account</button> uses them all too.' : 'The Demo account too, once you turn on Use Auto trade settings in <button type="button" class="underline" onclick="openDemoSet()">its settings</button>.') + '</p>'
         // the time the page's settings last changed, when a later save was about something else
         + (sv.changed && sv.changed.account && sv.changed.account === sv.at ? '' : '<p class="cx-how" data-botchanged="account">' + botChangedLine('account') + '</p>') + '</div>';
     }
@@ -27876,6 +28019,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.375', pr: 282, title: 'Demo account: use Auto trade settings', pts: ['Signals → Demo account → Settings has a new switch, Use Auto trade settings. On, the account trades with the size and limits of Settings → Auto trade → Risk and limits: risk a trade, smallest order, max leverage, kill switch, news, the trade limits and one trade per coin. Off (the default), nothing changes', 'Each setting shows what it did: how many alerts it kept out and, under What changed it, the money each limit added or took. Every skipped alert says which limit', 'The alerts, filters and exits stay the ones picked in Signals. The Estimator\'s money follows the switch too, without the kill switch'] },
       { v: '2026-12-23.374', pr: 281, title: 'Auto trade settings: simpler Risk and limits', pts: ['Settings → Auto trade → Risk and limits is three boxes: Size of a trade, When it stops, How many trades. Each line says in plain words what it does at the value it has, with the amount in ₹ or $', 'New on the page: No new trade near news (the bot used it, but no line showed it) and Down now, how close the kill switch is. What Save sends to the bot is the same as before', 'The badge says No live strategy when the bot has nothing to trade (it said Trading). The page also says where these settings count: not in the Demo account, which has its own'] },
       { v: '2026-12-23.373', pr: 280, title: 'Best for bullish / bearish days, with a Losing phase on', pts: ['Fixed: the search for one kind of BTC day ran the Losing phase on that kind of day only, so it could wait for a win that never came and take almost no trades. Best for bearish days could then be worse than the best mix', 'Every mix now runs on every day, as on the tab, and only its trades on that kind of day are counted. So the best for a kind of day never ranks below the best mix there, and one setting for all days is compared fairly', 'The page says why a pick keeps BTC day on All days, or shows a lower Net R than the best mix. The whole search also takes about a fifth less time'] },
       { v: '2026-12-23.372', pr: 279, title: 'Best settings: how often it trades', pts: ['Best mix says how often a trade comes and its longest wait, next to yours. How often it trades has it in each BTC trend and in each year, and every list of mixes shows both numbers', 'The search counts it in. Options has A trade at least every (7 days) and Longest wait up to (90 days), or Off: a mix over a limit ranks below the ones inside it. Trade frequency under Other mixes shows what trading more often costs', 'Fixed: an alert in a Losing phase with its own TP could read Open when it was not, and two month tables in Report ran off a phone\'s screen'] },
@@ -28301,14 +28445,14 @@
       return no ? ['none'].concat(NO_RES[no]) : f === true ? ['open', 'Open'] : ['wait', 'Waiting'];
     }
     const plDot = s => '<span class="pl-dot ' + s[0] + '"' + (s[2] ? ' title="' + esc(s[2]) + '"' : '') + '>' + s[1] + '</span>';
-    // The Demo account on its own settings, over some graded alerts (null when it cannot run).
-    function plDemo(graded) {
+    // The Demo account on its own settings, over some graded alerts (null when it cannot run); pairs: every alert they are from.
+    function plDemo(graded, pairs) {
       try {
         const cfg = demoCfg(); if (!cfg || cfg.err || !graded.length) return null;
         // The same graded list in one draw (the header and the Overview) runs the Demo account once (v.347).
         const memo = sigViewMemo ? sigViewMemo.demo : null, ck = JSON.stringify(cfg) + '|' + sigNoFee(), had = memo && memo.get(graded);
         if (had && had.ck === ck && had.n === graded.length) return had.v;
-        const nf = sigNoFee(), run = demoRun(demoPlay(cfg, cfg.feesOn, graded.map(x => demoRowOf(x, nf))), cfg);
+        const nf = sigNoFee(), run = demoRun(demoPlay(cfg, cfg.feesOn, demoRowsFor(graded, pairs, cfg, nf)), cfg);
         if (memo) memo.set(graded, { ck, n: graded.length, v: { cfg, run } });
         return { cfg, run };
       } catch (e) { return null; }
@@ -28434,9 +28578,9 @@
       const k = document.getElementById('plKpiTop');
       const graded = sigGraded(pairs);
       if (!graded.length) { k.innerHTML = ''; return; }
-      const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded);
+      const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded, pairs);
       const cur = dm ? dm.cfg.cur : 'USD';
-      const moneySub = dm ? (dm.cfg.mode === 'fixed' ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
+      const moneySub = dm ? (dm.cfg.mode === 'fixed' && !dm.cfg.bot ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
       const sp = sigShown(sigPeriodRange(), sigView.span), spN = spanDays(sp.from, sp.to), spanOk = spN > 0;
       const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       k.innerHTML = plKpi([
@@ -28488,12 +28632,12 @@
         per() {
           const pAnc = plPeriodAnchor(pairs, today), anc = pAnc.day, t0 = btDate(anc), wd = (t0.getDay() + 6) % 7, wkFrom = new Date(t0); wkFrom.setDate(t0.getDate() - wd);
           const moFrom = new Date(t0.getFullYear(), t0.getMonth(), 1), d30 = new Date(t0); d30.setDate(t0.getDate() - 29);
-          const yr = fmtDayYr, all = sigShown(sigPeriodRange(), sigView.span), dmAll = plDemo(graded), cur = dmAll ? dmAll.cfg.cur : 'USD';
+          const yr = fmtDayYr, all = sigShown(sigPeriodRange(), sigView.span), dmAll = plDemo(graded, pairs), cur = dmAll ? dmAll.cfg.cur : 'USD';
           const per = pAnc.live ? [['Today', iso(t0)], ['This week', iso(wkFrom)], ['This month', iso(moFrom)], ['Last 30 days', iso(d30)], ['All · since ' + yr(all.from), '']]
             : [['Last day · ' + yr(anc), iso(t0)], ['Its week · from ' + fmtDay(iso(wkFrom)), iso(wkFrom)], ['Its month · ' + t0.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep'), iso(moFrom)], ['30 days to ' + fmtDay(anc), iso(d30)], ['All · ' + fmtDays(all.from, all.to), '']];
           const R = per.map(([l, from]) => { const inP = d => d >= from && d <= anc, gs = from ? graded.filter(x => inP(x.pr.signal.date)) : graded; return { l, from, gs, ps: from ? pairs.filter(pr => inP(pr.signal.date)) : pairs, s: plStat(gs) }; });
           const prow = ({ l, from, gs, ps, s }) => {
-            const dm = gs.length ? (from ? plDemo(gs) : dmAll) : null, dmv = dm ? dm.run.total - dm.cfg.start : null;
+            const dm = gs.length ? (from ? plDemo(gs, ps) : dmAll) : null, dmv = dm ? dm.run.total - dm.cfg.start : null;
             return { cells: [l, ps.length, s.n, s.n ? pct(s.win) : '—', s.n ? plRv(s.avg) : '—', s.n ? plRv(s.tot) : '—', dmv == null ? '—' : '<span class="' + plTone(dmv) + '">' + signedMoney(dmv, cur) + '</span>', s.maxDD ? '−' + s.maxDD.toFixed(2) : '—'], cls: from ? '' : 'pl-tot' };
           };
           const m = R[2], out = plStands(graded);
@@ -28522,7 +28666,7 @@
             facts: b ? v.facts.slice(0, 2).map((f, i) => ({ ...f, id: ['plBigCarry', 'plBigShare'][i] })).concat([cxF('Total without them', cxR(b.t5.left.tot), 'now ' + cxR(b.st.tot), cxTone(b.t5.left.tot))], v.facts.slice(2)) : [] };
         },
         next() {
-          const dm = plDemo(graded), cur = dm ? dm.cfg.cur : 'USD', none = t => '<div class="pl-box pl-empty">' + t + '</div>';
+          const dm = plDemo(graded, pairs), cur = dm ? dm.cfg.cur : 'USD', none = t => '<div class="pl-box pl-empty">' + t + '</div>';
           let demo = none('Demo account can\'t run on these settings.'), est = none('Not enough days to estimate.'), s = null;
           if (dm) {
             const r = dm.run, days = sigDaysOf(pairs).n;
