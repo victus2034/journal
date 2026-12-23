@@ -2912,6 +2912,73 @@ async function tradeFreqRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('trade frequency: ' + e); });
 }
 
+// Best settings on one kind of BTC day with a Losing phase on (v.373, lakky 2026-12-23). The search for bearish days ran the phase on those
+// days alone, where the win that ends it could not come: two trades were left, and the best for bearish days was worse than the best mix.
+// Ten weeks from Mon 1 Dec 2025, every trade over on its day. BTC is bearish Mon - Thu (sells), bullish Fri and Sat (buys, RS TL BR),
+// sideways on Sun (a sell). In turn a week of -1 -1 +2 +2, +1 +1, -1 and one of +2 and -1 (Mon has two), -1 +2 +2, +1 -1, +1. After 2
+// losing days only RS TL BR counts until a win: in the first kind of week Wed and Thu are left out, and Friday's win ends it.
+async function bestDaysRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); }, is = (got, want, m) => { const [g, w] = [got, want].map(x => typeof x === 'string' ? x : JSON.stringify(x)); check(g === w, m + ': ' + g + ' not ' + w); };
+  const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await startAt(page, new Date('2026-02-09T20:00:00+05:30'));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded && !mktLoading, null, { timeout: 15000 });
+    await page.evaluate(() => {
+      const day = i => new Date(Date.UTC(2025, 11, 1 + i)).toISOString().slice(0, 10), at = (d, t) => Date.parse(d + 'T' + t + ':00+05:30') / 1000, S = [], trend = [];
+      for (let w = 0; w < 10; w++) (w % 2 ? [[2, -1], [-1], [2], [2], [1], [-1], [1]] : [[-1], [-1], [2], [2], [1], [1], [-1]]).forEach((rs, i) => rs.forEach((r, n) => {
+        const d = day(w * 7 + i), buy = i === 4 || i === 5, t = n ? '14:00' : '05:30', id = 'bd' + S.length;
+        S.push({ id, key: 'tl|' + 'ABCDEFGH'[i + n] + 'X|1d|' + (buy ? 1 : 0) + '|' + S.length + '|' + (S.length + 1) + '|br', kind: 'trendline', date: d, time: t, symbol: 'ABCDEFGH'[i + n] + 'XUSD', side: buy ? 'long' : 'short', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
+          filled: true, fillTs: at(d, n ? '15:00' : '06:00'), endTs: at(d, '18:00'), outcome: r > 0 ? '+1R' : 'SL', resultR: r, hasReportR: true, entry: 100, price: 100, stop: buy ? 98 : 102 });
+      }));
+      for (let i = -1; i < 71; i++) for (let h = 0; h < 24; h += 4) trend.push({ from: at(day(i), String(h).padStart(2, '0') + ':00'), bias: ['bear', 'bear', 'bear', 'bear', 'bull', 'bull', 'side'][(i + 7) % 7] });
+      mkt4hTrend = () => trend; mktNeedsFetch = () => false; state.signals = S;
+      const one = s => String(s).replace(/\s+/g, ' ').trim(), graded = () => withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), sum = l => l.length + ' ' + (l.reduce((t, x) => t + x.o.r, 0) || 0), wd = x => new Date(x.pr.signal.date + 'T00:00:00Z').getUTCDay();
+      // The search with these options ticked; then what the page says, what Use for bearish days puts on the tab, and the mixes counted three ways.
+      window.bdRun = async (phase, pick) => {
+        Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'custom', from: '2025-12-01', to: '' }, sigTgt: '', sigMarket: '', sigCoins: '', sigAssets: '', sigChan: '', sigDay: '', sigTf: '', sigTlType: '', mktFilter: '', mktTf: '4h', mvFilter: '', sigDow: '', sigGrade: '', sigEma: '', sigVol: '', sigAdx: '', sigBig: 0, sigOne: false, sigNews: 'keep', sigCap: 0, sigCapWin: '1d',
+          sigLp: { trendline: lpNorm({ on: phase, by: 'days', n: 2, keep: ['rsbr'], hold: 'win' }) }, bsOpt: { v: 3, mode: 'deep', rank: 'steady', off: [], cmp: true, pick, every: 0, wait: 0, rob: false, wf: false } });
+        switchTab('signals'); renderAll(); setSigSec('best'); await bsRun(); vwSet('best', 'days');
+        const r = BS.res, cx = BS.ctx, o = { bad: [] }; if (!r || r.err || r.tooFew || !r.phases.rows.length) return { bad: ['no result ' + JSON.stringify(r && (r.err || r.universe))] };
+        document.querySelectorAll('#sigBestPhases [data-bsphase]').forEach(b => { o[b.dataset.bsphase] = [...b.querySelectorAll('tbody tr')].map(tr => tr.cells[1].innerText + ' ' + tr.cells[3].innerText).join(' | ') + ' | ' + r.phases.rows.find(x => x.k === b.dataset.bsphase).alerts + ' alerts'; });
+        const bear = document.querySelector('#sigBestPhases [data-bsphase="bear"]'), ps = [...bear.querySelectorAll('p')].map(p => one(p.innerText)), btn = bear.querySelector('[data-bsphaseuse]');
+        o.fair = ps.find(t => /Found on the older/.test(t)); o.set = btn ? ps[ps.length - 2] : ''; o.a = one(document.querySelector('#sigBest .cx-a').innerText); o.best = r.combo.st.n + ' ' + r.combo.st.tot;
+        const start = cx.start, dims = cx.dims.filter(d => pick[d.id]), near = (a, b) => a === b || Math.abs(a - b) < 1e-9, F = ['n', 'tot', 'win', 'dd', 'every', 'wait', 'now', 'tdays', 'days'];
+        const mixes = dims.flatMap(d => bsOptions(d, start, cx)).map(x => x.cfg);
+        mixes.forEach((c, i) => { let n = 0, tot = 0; const all = bsEval(c, cx).st;
+          ['bull', 'bear', 'side'].forEach(k => { const cfg = Object.assign({}, c, { bsPhase: k }), f = bsFast(cfg, cx), e = bsEval(cfg, cx); n += e.st.n; tot += e.st.tot; ['st', 'tr', 'te'].forEach(h => F.forEach(x => { if (!near(f[h][x], e[h][x])) o.bad.push(['mix', i, k, h, x, 'fast', f[h][x], 'exact', e[h][x]].join(' ')); })); });
+          if (n !== all.n || !near(tot, all.tot)) o.bad.push('mix ' + i + ': the kinds add up to ' + n + ' ' + tot + ', all days ' + all.n + ' ' + all.tot); });
+        if (pick.btc) { const ev = await bsEvery(Object.assign({}, start, { bsPhase: 'bear' }), cx, dims, 10, 5, 'steady'), top = ev.top && ev.top[0] && bsEval(ev.top[0], cx).st; o.every = top ? top.n + ' ' + top.tot : ev.over; }
+        if (btn) btn.click(); renderSignalsTable();
+        const T = graded(); o.use = [state.ui.mktFilter ? mktFilterLabel(state.ui.mktFilter) : 'All days', state.ui.sigCap, sum(T.filter(x => wd(x) >= 1 && wd(x) <= 4)), sum(T)].join(', ');
+        return o;
+      };
+    });
+    const read = (phase, pick) => page.evaluate(([phase, pick]) => bdRun(phase, pick), [phase, pick]);
+    // Best mix | yours | best for the kind (trades, Net R) | alerts. Five pairs of weeks; on bearish days with the phase on a pair is 2 trades -2R, then
+    // 5 +4R, or 4 +5R at one trade a day (Monday's second trade out). BTC day Bearish on the tab would leave the phase without Friday's
+    // win, so Use keeps All days there. The newest 40% are the last two pairs.
+    const no = (r, n, one) => 'No: keep one setting for every day. On the newest bullish and bearish days a setting for each made +' + r + '.00R on ' + n + ' trades, one for all days +' + one + '.00R on ' + n + '.', fair = (r, n) => '✅ Holds up Found on the older 60% only, +' + r + 'R a trade on the newest 40% (' + n + ' trades).';
+    is(await read(true, { cap: ['', '1/1d'] }), { bad: [], bull: '20 +10.00 | 20 +10.00 | 20 +10.00 | 20 alerts', bear: '30 +15.00 | 35 +10.00 | 30 +15.00 | 35 alerts', side: '10 0.00 | 10 0.00 | 0 — | 10 alerts', fair: fair('0.50', 12), set: 'Max trades 1 trade per day (BTC day stays on All days: its Losing phase counts every day)',
+      a: no(10, 20, 10), best: '60 25', use: 'All days, 1, 30 15, 60 25' }, 'with the phase');
+    // Without it nothing hangs on the other days: a pair is 9 trades +6R (8 +7R), and Use picks Bearish.
+    is(await read(false, { cap: ['', '1/1d'] }), { bad: [], bull: '20 +10.00 | 20 +10.00 | 20 +10.00 | 20 alerts', bear: '40 +35.00 | 45 +30.00 | 40 +35.00 | 45 alerts', side: '10 0.00 | 10 0.00 | 0 — | 10 alerts', fair: fair('0.88', 16), set: 'Max trades 1 trade per day',
+      a: no(18, 24, 18), best: '70 45', use: 'Bearish, 1, 40 35, 40 35' }, 'without the phase');
+    // With trend leaves Sunday out, so Saturday's and Monday's losses make two losing days: from the second pair on Tuesday is left out too (1 trade -1R).
+    is(await read(true, { btc: ['', 'bear', 'wtr'] }), { bad: [], bull: '20 +10.00 | 20 +10.00 | 20 +10.00 | 20 alerts', bear: '31 +14.00 | 35 +10.00 | 31 +14.00 | 35 alerts', side: '0 — | 10 0.00 | 0 — | 10 alerts', fair: fair('0.50', 12), set: 'BTC day With trend (on bearish days: sells only)',
+      a: no(10, 20, 10), best: '51 24', every: '31 14', use: 'With trend, 0, 31 14, 51 24' }, 'BTC day ticked');
+    // A best for the kind with a lower Net R than the best mix there says what it is ranked by; Total R never needs to.
+    is(await page.evaluate(() => { const x = (a, b) => ({ pick: { st: { tot: a } }, best: { n: 9, tot: b } }); return [bsDayBy(x(1, 2), 'steady'), bsDayBy(x(2, 2), 'steady'), bsDayBy(x(1, 2), 'tot')]; }), ['Best by Steady, not by Net R: wins in both halves of the alerts, not one lucky stretch.', '', ''], 'why its Net R can be lower');
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Best settings for bullish, bearish and sideways days with a Losing phase on, by hand');
+  errs.forEach(e => { console.log('     ' + e); failures.push('best settings by kind of day: ' + e); });
+}
+
 // Breakdowns > Compare draws the older look's Exit, Move SL and SL tables anew: the same page read in both looks has the same numbers.
 async function bkSameNumbers(page, check, k) {
   const v = await page.evaluate(k => {
@@ -14581,7 +14648,7 @@ const CHECKS = [
   bestSettingsOptionsRun, bestSettingsHonestRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
-  sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
+  sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
   demoAccountRun, demoRealRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
