@@ -18116,8 +18116,8 @@
     const BS_WF = [0.5, 0.625, 0.75, 0.875];
     const BS_RULE_CACHE = [300, 3000];   // sets of rules whose per-alert results are kept during a search: the fewest, the most
     const BS_RULE_CELLS = 4.5e6;         // between those, up to this many results in all (300 sets of 15,000 alerts)
-    const BS_PLAYED = 300;           // SL / Early entry / Hold sets whose alerts and walks are kept (each about 1 MB for 1,000 alerts)
-    const BS_SHARE = 90000;         // Compare every way: scored mixes kept from one of its searches to the next, at most
+    const BS_PLAYED = 120;           // SL / Early entry / Hold sets whose alerts and walks are kept (each about 1 MB for 1,000 alerts)
+    const BS_SHARE = 40000;         // Compare every way: scored mixes kept from one of its searches to the next, at most
     const BS_ALL_RULES = 3000;      // Every mix: most sets of rules
     const BS_ALL_SETS = 4000;       // Every mix: most sets of alerts (filters)
     const BS_ALL_OPS = 2.5e9;       // Every mix: most alert results added up (rules x sets x alerts in each)
@@ -18783,8 +18783,16 @@
     }
     // Settings -> numbers, reading whatever is missing first. Kept for the search by settings.
     // left: walks still unread after three tries (such a mix is never called best: it is scored on part of its alerts).
-    async function bsScore(c, ctx) {
-      const key = JSON.stringify(c);
+    // A mix's name in the lists of scored mixes: 64 bits of its settings, as text. The settings written out are about 1,000 letters,
+    // and a long search keeps 100,000 of them.
+    function bsKeyOf(c) {
+      const t = JSON.stringify(c); let a = 0xdeadbeef, b = 0x41c6ce57;
+      for (let i = 0; i < t.length; i++) { const x = t.charCodeAt(i); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); }
+      a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+      return "m" + (a >>> 0).toString(36) + "." + (b >>> 0).toString(36);
+    }
+    async function bsScore(c, ctx, key) {
+      if (!key) key = bsKeyOf(c);
       if (ctx.memo[key]) return ctx.memo[key];
       // Compare every way: a mix an earlier of its searches scored (same alerts, same cuts) has the same numbers.
       const cuts = ctx.share ? (ctx.cut || "") + "|" + (ctx.cut2 || "") : "", kept = cuts ? ctx.share.get(cuts) || ctx.share.set(cuts, new Map()).get(cuts) : null, had = kept ? kept.get(key) : null;
@@ -19149,7 +19157,7 @@
     }
     async function bsBeam(starts, ctx, sel, dims, minN, rank, wide) {
       const cmp = bsCmp(rank, sel, minN), pool = [], seen = new Set(), BEAM = wide ? BS_BEAM_T : BS_BEAM, ROUNDS = wide ? BS_ROUNDS_T : BS_ROUNDS;
-      const add = async c => { const k = JSON.stringify(c); if (seen.has(k)) return; seen.add(k); pool.push(await bsScore(c, ctx)); };
+      const add = async c => { const k = bsKeyOf(c); if (seen.has(k)) return; seen.add(k); pool.push(await bsScore(c, ctx, k)); };
       for (const c of starts) await add(bsFix(c, ctx));
       const top = () => pool.slice().sort(cmp).slice(0, BEAM);
       let beam = top(), was = beam.map(s => JSON.stringify(s.cfg)).join("\n");
