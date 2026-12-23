@@ -9962,6 +9962,8 @@
       const sig = [mode, has, lock && lock.at, !!v].join("|");
       if (box.dataset.sig === sig) return; // a redraw mid-typing would clear the passphrase box
       box.dataset.sig = sig;
+      // A newer lock from another device draws the box again: what is typed in it stays (until v.377 it was lost).
+      const old = document.getElementById('keysPassInput'), typed = old ? old.value : "", inIt = !!old && document.activeElement === old;
       const btn = (fn, text, tone) => `<button type="button" onclick="${fn}" class="px-3 py-1.5 rounded ${tone === "main" ? "bg-amber-500 text-black font-bold hover:bg-amber-400" : tone === "bad" ? "text-rose-400 hover:bg-rose-500/10 ml-auto" : "bg-terminal-surface border border-terminal-border text-slate-200 hover:border-amber-500"}">${text}</button>`;
       const badge = (text, cls) => `<span id="keysBadge" class="text-[10px] px-2 py-0.5 rounded ${cls}">${text}</span>`;
       const head = b => `<div class="flex items-center justify-between gap-2"><span class="font-bold text-white">Keys on your other devices</span>${b}</div>`;
@@ -9978,6 +9980,9 @@
            <button type="button" onclick="openCreateKeys(true)" class="text-[11px] text-slate-400 hover:text-white underline">Forgot it? Start over with this device's keys</button>`
         : head(badge("On", "bg-emerald-500/15 text-emerald-400")) + `<p class="text-slate-400 text-[11px] leading-relaxed">${has ? esc(has) + " follow" + (named.length === 1 ? "s" : "") : "Keys you save here follow"} you to every device on this sync, locked with your passphrase. Changed ${esc(new Date(lock.at).toLocaleString())}.</p>
            <div class="flex flex-wrap gap-2">${btn("openShareSetup()", "Set up another device", "main")}${btn("removeKeysLock()", "Take keys off GitHub", "bad")}</div>`;
+      const now = document.getElementById('keysPassInput');
+      if (now && typed) now.value = typed;
+      if (now && inIt) now.focus();
     }
     // Shared by the card's box and the dialog: unlock, or say why not.
     async function runUnlock(input, err, button) {
