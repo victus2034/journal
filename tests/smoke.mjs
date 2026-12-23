@@ -12384,6 +12384,38 @@ async function dcxWalkRun() {
   });
 }
 
+// v.379 (lakky, 2026-12-23: "is it possible to search atleast 2 or 3 at a time"): Compare every way with 3 searches at a time = one at a
+// time, row by row; a helper that fails gives its search back; Stop ends all of them; nothing is saved by a helper.
+async function searchLanesRun() {
+  await bestSettingsPart('Best settings: 3 searches at a time = one at a time', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '' });
+      sigFixCoins = true; renderSignalsTable(); setSigSec('best');
+      const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'btc'].indexOf(id) === -1), out = { most: 0, lanes: '' }, rows = () => JSON.stringify(BS.all.rows), real = bsHelper;
+      const go = async n => { bsLanesSet(n); state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; BS.all = null; await bsRunAll(); return [rows(), BS.all.rows.length, BS.all.helperErr || '', JSON.stringify([BS.res.opt.mode, BS.res.opt.rank, BS.res.combo.cfg, BS.res.combo.st]), BS.busy, BS.all.helpers.length, !!(BS.res.phases)]; };
+      // This page's clock is set to the fixture's day: the helpers' too (a real page and its helpers share one).
+      const page0 = bsHelperPage; window.bsHelperPage = { toString: () => 'function () { (' + page0 + ')(); const D = Date, off = ' + Date.now() + ' - D.now(); self.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }' };
+      out.one = await go(1);
+      const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { out.most = Math.max(out.most, h.filter(x => x.job).length + (BS.all.now ? 1 : 0)); const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
+      const at = JSON.stringify(state.ui.bsOpt); out.three = await go(3); clearInterval(look);
+      // One helper fails in its first search.
+      let n = 0; window.bsHelper = () => { const h = real(); if (h && !n++) { const post = h.w.postMessage.bind(h.w); h.w.postMessage = m => { post(m); if (m.job) setTimeout(() => h.w.dispatchEvent(new ErrorEvent('error', { message: 'out of memory' })), 50); }; } return h; };
+      try { out.broke = await go(3); } finally { window.bsHelper = real; }
+      // Stop, a moment after the start.
+      const t0 = Date.now(), p = go(3); await new Promise(x => setTimeout(x, 400)); bsCancel(); const s = await p; out.stop = [Date.now() - t0, s[4], s[5], BS.all.running];
+      out.chips = [...document.querySelectorAll('#sigBestLanes button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('');
+      const A = JSON.parse(out.one[0]), B = JSON.parse(out.three[0]); out.diff = [];
+      const cmp = (a, b, at) => { if (out.diff.length > 5) return; if (a && b && typeof a === 'object' && typeof b === 'object') new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => cmp(a[k], b[k], at + '.' + k)); else if (a !== b) out.diff.push([at, a, b]); };
+      cmp(A, B, '');
+      delete state.ui.bsOpt; BS.all = null; save(); return out;
+    });
+    check(r.one[1] === 13 && r.three[1] === 13 && r.one[0] === r.three[0] && r.one[3] === r.three[3] && !r.three[2] && r.three[6], 'three at a time = one at a time: ' + JSON.stringify([r.one[1], r.three[1], r.one[0] === r.three[0], r.one[3] === r.three[3], r.three[2], r.diff]));
+    check(r.most >= 2 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
+    check(r.broke[1] === 13 && r.broke[0] === r.one[0] && !!r.broke[2], 'a helper that fails gives its search back: ' + JSON.stringify(r.broke.slice(1, 3)));
+    check(r.stop[0] < 20000 && !r.stop[1] && r.stop[2] === 0 && !r.stop[3], 'Stop ends every search: ' + JSON.stringify(r.stop));
+  });
+}
+
 async function bestSettingsViewsRun() {
   await bestSettingsPart('Signals best settings: rules that can act, Indian view, too few alerts, a small view, bull / bear / sideways days', async ({ page, check, settle, today }) => {
     await page.evaluate(() => { delete state.ui.bsOpt; save(); });   // the search options a new device starts with
@@ -12636,6 +12668,7 @@ async function timeLeftRun() {
       try {
         for (const x of BS_RANKS) { state.ui.bsOpt = { mode: 'quick', rank: x.k, off }; await bsRun(); alone[x.k] = strip(BS.res); }
         state.ui.bsOpt = { mode: 'quick', rank: BS_RANKS[0].k, off };
+        bsLanesSet(1);   // each search watched on this page
         let pc = 0, t0 = 0; const real = bsProgTxt, run = bsRun; window.bsProgTxt = () => { const t = real(); if (BS.prog.t0 !== t0) { t0 = BS.prog.t0; pc = 0; } if (+t.pc < pc) out.back = true; pc = +t.pc; if (/left/.test(t.left)) out.shown++; return t; };
         window.bsRun = async () => { await run(); if (strip(BS.res) !== alone[state.ui.bsOpt.rank]) out.bad.push(state.ui.bsOpt.rank); };
         try { await bsRunAll(); } finally { window.bsProgTxt = real; window.bsRun = run; }
@@ -14994,7 +15027,7 @@ async function openTabsRun(seed) {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
