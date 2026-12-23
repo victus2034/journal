@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.372">
+  <meta name="app-version" content="2026-12-23.374">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -497,15 +497,26 @@
     .bot-setup .bs-nums b{display:block;font-size:13px}
     .bot-setup .bs-last{margin-top:.6rem;padding-top:.45rem;border-top:1px solid var(--line2);font-size:11px;color:var(--mut)}
     .bot-setup .bs-last b{color:var(--txt,#e2e8f0);font-weight:600}
-    .bot-acc{border:1px solid var(--line2);border-radius:.6rem;padding:.75rem}
-    .bot-acc .bs-sub{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#fbbf24;font-weight:700;margin-bottom:.35rem}
-    .bot-acc [data-botrow]>div{padding-left:0!important}
-    .bot-acc-notes{margin-top:.6rem;padding-top:.5rem;border-top:1px solid var(--line2);font-size:10.5px;color:var(--dim);list-style:disc;padding-left:1rem}
+    /* Settings → Risk and limits: a box per subject, a line per setting (its name, its control at the right, what it does now under
+       both); side by side on a laptop, the lines of the boxes level with each other */
+    .bl{display:grid;gap:1.1rem}
+    .bl-b{background:var(--surface);border:1px solid var(--line);border-radius:6px;min-width:0}
+    .bl-b>h4{margin:0;padding:.5rem .95rem;font-size:12.5px;font-weight:600;color:var(--mut);background:var(--inset);border-radius:6px 6px 0 0}
+    .bl-r{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;justify-content:flex-end;gap:.3rem .5rem;padding:.6rem .95rem .7rem;border-top:1px solid var(--line)}
+    .bl-n{flex:1 1 auto;display:flex;align-items:center;min-height:32px;font-size:14px;font-weight:600;color:var(--txt)}
+    .bl-c{display:contents}.bl-in{display:flex;align-items:center;gap:.4rem}
+    .bl-v{font-size:13px;color:var(--mut)}.bl-v b{font-size:15px;font-weight:600;color:var(--txt)}
+    .bl-h{flex:1 1 100%;margin:0;font-size:12.5px;line-height:1.5;color:var(--mut)}.bl-h .pro-meter{margin:.25rem 0 .45rem}
+    .bl-own{white-space:nowrap;color:var(--dim)}
+    /* A phone: a dropdown with no room beside its name goes under it, as wide as the box (the name takes the room of its own line) */
+    @media (max-width:639.98px){.bl-n{flex-grow:999}.bl-c>select{flex:1 1 auto}}
+    @media (min-width:640px) and (max-width:1099.98px){.bl-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem 1.5rem}.bl-n{min-height:0}.bl-h{grid-column:1}.bl-c{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.4rem;grid-area:1/2/span 2/3;max-width:25rem}}
+    @media (min-width:1100px){.bl{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:0}.bl-b{display:grid;grid-row:span 4;grid-template-rows:subgrid}}
     .bot-setup .bs-nums i{font-style:normal;font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
     .bot-tog{padding:.3rem .7rem;border-radius:8px;border:1px solid var(--line2);font-size:12px;color:var(--mut);white-space:nowrap}
     /* Settings → Auto trade: a value changed here and not saved to the bot yet */
     #botSetForm .bot-draft>span:first-child{color:var(--acc)}
-    #botSetForm .bot-draft>span:first-child::after{content:' ●';font-size:8px;vertical-align:middle}
+    #botSetForm .bot-draft>span:first-child::after{content:' ●';font-size:8px;vertical-align:middle}#botSetForm .bl-n::after{margin-left:.35rem}
     .bot-tog.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 10%,transparent);font-weight:600}
     @media (max-width:639px){.sig-slots .sl-act,.bot-tog{min-height:34px}.bot-setup .bs-nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
     #sigDemoRealForm button{white-space:nowrap}#sigDemoRealForm .flex{flex-wrap:wrap}
@@ -1343,11 +1354,11 @@
     body.pro-lap #view-data .sv-on:is([data-setcard="types"],[data-setcard="day"],[data-setcard="sync"],[data-setcard="delta"],[data-setcard="cdx"],[data-setcard="ai"],[data-setcard="push"],[data-setcard="backup"]){max-width:940px}
     body.pro-lap #view-data .sv-on h3{font-family:var(--serif)!important;line-height:1.25;font-size:21px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
     body.pro-lap #botSetCard[data-bsv="botnow"] #botSetForm,body.pro-lap #botSetCard[data-bsv="strats"] [data-botgroup="money"],body.pro-lap #botSetCard[data-bsv="acct"] #botSetForm>*:not([data-botgroup="money"]){display:none}
-    @media (min-width:1100px){body.pro-lap #botSetCard [data-botgroup="money"]>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     body.pro-lap #botSetCard:not([data-bsv="botnow"])>:is([data-botonlinewrap],[data-botonlinewrap]+p,#botNow,#botNow+p){display:none}
+    body.pro-lap #botSetCard:not([data-bsv="botnow"])>#botSetStatus{border-top:0!important;padding-top:0}
     /* Older blocks kept under a pro section: quiet cards */
     /* Demo account, Estimator and Best settings: the picked option of a row in ink */
-    body.pro-lap :is(#sigDemo,#sigEst,#sigBest) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
+    body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#botSetCard) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
     /* The Demo account's settings (v.367, a view of their own): a box per subject, a line per setting, the lines of two boxes level with each other */
     .vw-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem;align-content:start}
     @media (max-width:899.98px){.vw-forms{grid-template-columns:minmax(0,1fr)}}
@@ -1786,7 +1797,6 @@
     html:not(.light) :is(.text-sky-300,.text-sky-400,.text-violet-300,.text-violet-400){color:#e6e6e6!important}
     html:not(.light) :is(div,span,i).bg-amber-500,html:not(.light) :is(.bg-amber-400,.bg-amber-400\/70,.bg-sky-400,.bg-cyan-400,.bg-violet-500){background-color:#fff!important}
     html:not(.light) [class*="ring-amber-"]{--tw-ring-color:#fff}
-    html:not(.light) .bot-acc .bs-sub{color:var(--mut)}
     html:not(.light) :is(.text-amber-300\/80,.text-amber-400\/80,.mnav-btn:not(.on)){color:var(--mut)!important}
     html:not(.light) .bg-slate-800{background-color:var(--hover)!important}html:not(.light) .bg-slate-500{background-color:#7a7a7a!important}
     html:not(.light) .border-terminal-border\/50{border-color:var(--line)!important}
@@ -13532,7 +13542,7 @@
     function renderSigPartBar() { renderPlayPartBar(PLAY.sig); }
     function renderSigHoldBar() { renderPlayHoldBar(PLAY.sig); }
     // Max trades (lakky, 2026-12-07): keep the first N alerts in any rolling window (1 hour / 4 hours / 1 day) and drop the
-    // rest - what a bot taking at most N new trades per window would have traded (same rolling rule as its "New trades at most"). 0 = off.
+    // rest - what a bot taking at most N new trades per window would have traded (same rolling rule as its "New trades limit"). 0 = off.
     const SIG_CAP_WINS = [{ k: "1h", ms: 36e5, label: "hour", word: "hour" }, { k: "4h", ms: 144e5, label: "4 hours", word: "4 hours" }, { k: "1d", ms: 864e5, label: "day", word: "day" }];
     function sigCapN() { const n = state.ui.sigCap; return Number.isInteger(n) && n >= 1 && n <= 10 ? n : 0; }
     function sigCapWin() { return SIG_CAP_WINS.some(w => w.k === state.ui.sigCapWin) ? state.ui.sigCapWin : "1d"; }
@@ -26489,17 +26499,11 @@
     // Money settings: typed and shown in the journal's currency, kept in USDT.
     const BOT_MONEY_KEYS = ["risk", "tlRisk", "fibRisk", "trendRisk"];
     // The form: the account, then each strategy (its on / off is on its card, BOT_STRATS). [key, label, unit, help]
+    // What an account setting does depends on its value: botLimitHelp.
     const BOT_FIELDS = [
-      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade", "", "Lost if the stop is hit. Used by any strategy without its own risk"],
-        ["minOrderX", "Smallest order up to", "x risk", "A coin whose smallest order risks more still trades, up to this"],
-        ["maxLev", "Leverage up to", "x", "Lower = more margin held. Liquidation always stays past the stop"],
-        ["maxOpen", "Open trades at most", "", "0 = no limit. Never two trades on one coin"],
-        ["killR", "Kill switch at", "R down", "Pause new trades after this loss from the best point. 0 = off"],
-        ["maxPerHour", "New trades at most, per hour", "", "In the last 60 minutes, buys and sells together. 0 = no limit"],
-        ["maxPer4h", "New trades at most, per 4 hours", "", "In the last 4 hours. 0 = no limit"],
-        ["maxPerDay", "New trades at most, per day", "", "In the last 24 hours. 0 = no limit"],
-        ["newsMin", "No new trade near news", "min", "Within this many minutes before / after a US CPI, PPI or FOMC release. 0 = off. A limit already resting can still fill. The Auto trade backtest skips the same alerts (by alert time)"],
-        ["maxSidePerDay", "New buys (or sells) at most, per day", "", "One side only, per UTC day (5 a day since 5 Dec). 0 = no limit"]] },
+      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade"], ["minOrderX", "Smallest order may risk", "x"], ["maxLev", "Max leverage", "x"],
+        ["killR", "Kill switch", "R"], ["newsMin", "No new trade near news", "min"], ["maxOpen", "Open trades limit"],
+        ["maxPerHour", "New trades limit, an hour"], ["maxPer4h", "New trades limit, 4 hours"], ["maxPerDay", "New trades limit, a day"], ["maxSidePerDay", "Daily limit, each side"]] },
       { g: "TL breaks", k: "tl", f: [["tlRisk", "Risk a trade", "", "Empty = the account's risk"], ["touches", "Touches off the trend (1h confirm)"], ["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
         ["tgt", "Exit at", "R"], ["step", "Trail step", "R"], ["gap", "Trail stop behind", "R"], ["shAt", "SL shift at", "+R", "0 = no shift"], ["shTo", "SL shift to", "+R"], ["fillDays", "Unfilled order kept", "days"]] },
       { g: "1D fib", k: "fib", f: [["fibRisk", "Risk a trade", "", "Empty = the account's risk"], ["fibLevels", "Levels"], ["fibFlat", "BTC flat within", "%"], ["fibSlGap", "Body SL at least", "% past entry"], ["fibEarly", "Limit early by", "%"],
@@ -26510,7 +26514,8 @@
     const BOT_LABEL = {};
     BOT_FIELDS.forEach(g => g.f.forEach(f => { const pre = g.k === "fib" ? "Fib " : g.k === "trend" ? "With trend " : g.k === "tl" && f[0] !== "brSl" && f[0] !== "slGap" ? "TL " : "";
       BOT_LABEL[f[0]] = pre && /^[A-Z][a-z]/.test(f[1]) ? pre + f[1].charAt(0).toLowerCase() + f[1].slice(1) : pre + f[1]; }));
-    Object.assign(BOT_LABEL, { breaks: "TL breaks", fib: "1D fib", trend: "TL with BTC trend", killR: "Kill switch at", custom: "Added strategies" });
+    Object.assign(BOT_LABEL, { breaks: "TL breaks", fib: "1D fib", trend: "TL with BTC trend", custom: "Added strategies" });
+    const BOT_ZERO_OFF = ["maxOpen", "maxPerHour", "maxPer4h", "maxPerDay", "maxSidePerDay", "killR", "newsMin"]; // 0 in the file = off
     // Why a value cannot go to the bot, or "" (coindcx_live.setting_value).
     function botSetErr(k, v) {
       if (BOT_BOOLS.indexOf(k) !== -1) return typeof v === "boolean" ? "" : "on or off";
@@ -26640,6 +26645,7 @@
       if (k === "custom") return Array.isArray(v) && v.length ? v.map(x => x.name).join(" + ") : "none";
       if (Array.isArray(v)) return v.join(" + ");
       if (BOT_MONEY_KEYS.indexOf(k) !== -1) return typeof v !== "number" ? String(v) : !v && k !== "risk" ? "the account's" : botMoney(v);
+      if (v === 0 && BOT_ZERO_OFF.indexOf(k) !== -1) return "off";
       const f = BOT_FIELDS.reduce((a, g) => a || g.f.find(x => x[0] === k), null), u = f && f[2] ? f[2] : "";
       return (typeof v === "number" ? String(+v.toFixed(4)) : String(v)) + (u ? (u === "x" ? "x" : " " + u.replace(/^\+/, "")) : "");
     }
@@ -26919,14 +26925,16 @@
     const botMedian = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor(x.length / 2)] : null; };
     // One row of the form: label, control, the bot's own value when yours differs, help.
     // Simple controls (like Signals > Max trades): Off/On, a short dropdown and segmented buttons. Saved values stay the bot's own
-    // fields (0 = off), so the Save to bot file is unchanged. count = Off/On + dropdown; pick = dropdown only.
+    // fields (0 = off), so the Save to bot file is unchanged. count = Off/On + dropdown; pick = dropdown only. opt: a pick in words
+    // (x: its value, c: the settings on the page).
     const BOT_SIMPLE = {
-      maxOpen: { t: "count", def: 5, list: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50], word: ["trade", "trades"] },
-      maxSidePerDay: { t: "count", def: 5, list: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50], word: ["trade a side", "trades a side"] },
-      killR: { t: "count", def: 15, list: [5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100], word: ["R down", "R down"] },
-      fibHold: { t: "count", def: 20, list: [1, 2, 3, 5, 7, 10, 14, 20, 30, 45, 60], word: ["day", "days"] },
-      maxLev: { t: "pick", list: [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50], word: ["x", "x"] },
-      minOrderX: { t: "pick", list: [1, 1.5, 2, 3, 5, 7.5, 10], word: ["x risk", "x risk"] }
+      maxOpen: { t: "count", def: 5, list: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50], opt: x => x + (x === 1 ? ' trade' : ' trades') },
+      maxSidePerDay: { t: "count", def: 5, list: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50], opt: x => x + (x === 1 ? ' trade' : ' trades') },
+      killR: { t: "count", def: 15, list: [5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100], opt: (x, c) => x + 'R (' + botMoney(x * c.risk) + ')' },
+      newsMin: { t: "count", def: 30, list: [5, 10, 15, 20, 30, 45, 60, 90, 120], opt: x => x + ' min' },
+      fibHold: { t: "count", def: 20, list: [1, 2, 3, 5, 7, 10, 14, 20, 30, 45, 60], opt: x => x + (x === 1 ? ' day' : ' days') },
+      maxLev: { t: "pick", list: [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50], opt: x => x + 'x' },
+      minOrderX: { t: "pick", list: [1, 1.5, 2, 3, 5, 7.5, 10], opt: (x, c) => x + 'x (' + botMoney(x * c.risk) + ')' }
     };
     const BOT_CAP_WINS = [["maxPerHour", "per hour"], ["maxPer4h", "per 4 hours"], ["maxPerDay", "per day"]];
     const botSegCls = (on) => 'px-2.5 py-1 rounded-md font-semibold transition-all ' + (on ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
@@ -26940,7 +26948,16 @@
       const cur = Object.assign({}, botDraftSet(), d);
       botDraftSave(cur); botSetMemo = null; save(); renderBotSettings();
     }
-    function botSimpleRow(key, lab, help, w, own, draft, errKeys) {
+    // A row: its name, its control, the bot's default when yours differs (own) and the way back to it, the help. lim: a line of
+    // Risk and limits (the control at the right, what the setting does now under both), else a line of a strategy's card.
+    function botRowHtml(key, lab, help, ctl, own, cls, lim) {
+      const back = own ? 'Bot\'s default ' + esc(own) + ' <button type="button" class="underline" title="Back to the bot\'s default" onclick="' + (key === "cap" ? "botSetOwnMany('maxPerHour','maxPer4h','maxPerDay')" : "botSetOwn('" + key + "')") + '">↺</button>' : '';
+      if (lim) return '<div class="bl-r' + cls + '" data-botrow="' + key + '"><span class="bl-n">' + esc(lab) + '</span><div class="bl-c">' + ctl + '</div><p class="bl-h">' + esc(help) + (back ? ' <span class="bl-own">' + back + '</span>' : '') + '</p></div>';
+      return '<div class="flex flex-wrap items-center gap-1.5' + cls + '" data-botrow="' + key + '"><span class="text-slate-300 w-40 shrink-0">' + esc(lab) + '</span>' + ctl
+        + (back ? '<span class="text-[10px] text-slate-500">' + back + '</span>' : '')
+        + (help ? '<div class="w-full text-[10px] text-slate-500 sm:pl-40">' + esc(help) + '</div>' : '') + '</div>';
+    }
+    function botSimpleRow(key, lab, help, w, own, draft, errKeys, lim) {
       const keys = key === "cap" ? BOT_CAP_WINS.map(x => x[0]) : [key];
       const dk = keys.some(k => k in draft), mine = keys.some(k => JSON.stringify(w.cfg[k]) !== JSON.stringify(own[k])), bad = keys.some(k => errKeys[k]);
       let ctl, ownTxt = '';
@@ -26957,17 +26974,15 @@
         const S = BOT_SIMPLE[key], v = w.cfg[key], on = v > 0;
         if (S.t === "count") {
           ctl = botSeg('<button type="button" data-botoff="' + key + '" class="' + botSegCls(!on) + '" onclick="botSetCount(\'' + key + '\',0)">Off</button><button type="button" data-boton="' + key + '" class="' + botSegCls(on) + '" onclick="botSetCount(\'' + key + '\',' + S.def + ')">On</button>');
-          if (on) ctl += botSel('data-botfield="' + key + '"', botListWith(S.list, v).map(x => [x, x + ' ' + (x === 1 ? S.word[0] : S.word[1])]), v, "botSetCount('" + key + "',this.value)");
-        } else ctl = botSel('data-botfield="' + key + '"', botListWith(S.list, v).map(x => [x, x + (S.word[0] === "x" ? "x" : " " + S.word[0])]), v, "botSetCount('" + key + "',this.value)");
+          if (on) ctl += botSel('data-botfield="' + key + '"', botListWith(S.list, v).map(x => [x, S.opt(x, w.cfg)]), v, "botSetCount('" + key + "',this.value)");
+        } else ctl = botSel('data-botfield="' + key + '"', botListWith(S.list, v).map(x => [x, S.opt(x, w.cfg)]), v, "botSetCount('" + key + "',this.value)");
         if (mine) ownTxt = botVal(key, own[key]);
       }
-      return '<div class="flex flex-wrap items-center gap-1.5' + (dk ? ' bot-draft' : '') + (bad ? ' bot-bad' : '') + '" data-botrow="' + key + '"><span class="text-slate-300 w-40 shrink-0">' + esc(lab) + '</span>' + ctl
-        + (mine ? '<span class="text-[10px] text-slate-500">bot\'s own ' + esc(ownTxt) + ' <button type="button" class="underline" title="Back to the bot\'s own value" onclick="' + (key === "cap" ? "botSetOwnMany(\'maxPerHour\',\'maxPer4h\',\'maxPerDay\')" : "botSetOwn(\'" + key + "\')") + '">↺</button></span>' : '')
-        + (help ? '<div class="w-full text-[10px] text-slate-500 sm:pl-40">' + esc(help) + '</div>' : '') + '</div>';
+      return botRowHtml(key, lab, help, ctl, ownTxt, (dk ? ' bot-draft' : '') + (bad ? ' bot-bad' : ''), lim);
     }
     function botSetOwnMany() { const d = Object.assign({}, botDraftSet()); Array.prototype.forEach.call(arguments, k => { d[k] = null; }); botDraftSave(d); botSetMemo = null; save(); renderBotSettings(); }
-    function botFieldRow(key, lab, unit, help, w, own, draft, errKeys) {
-      if (key === "cap" || BOT_SIMPLE[key]) return botSimpleRow(key, lab, help, w, own, draft, errKeys);
+    function botFieldRow(key, lab, unit, help, w, own, draft, errKeys, lim) {
+      if (key === "cap" || BOT_SIMPLE[key]) return botSimpleRow(key, lab, help, w, own, draft, errKeys, lim);
       const v = w.cfg[key], o = own[key], mine = JSON.stringify(v) !== JSON.stringify(o), dk = key in draft, bad = errKeys[key], inp = 'bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24';
       let ctl;
       if (BOT_BOOLS.indexOf(key) !== -1) ctl = '<button type="button" class="bot-tog' + (v ? ' on' : '') + '" data-botfield="' + key + '" onclick="botSetFlip(\'' + key + '\')">' + (v ? 'On' : 'Off') + '</button>';
@@ -26977,12 +26992,55 @@
         // a money setting is typed in the journal's currency and kept in USDT (4 decimals)
         const L = BOT_LIMITS[key], m = BOT_MONEY_KEYS.indexOf(key) !== -1, fx = m ? botFx() : 1, strat = m && key !== "risk";
         const shown = botNumOk(v) && !(strat && !v) ? +(v * fx).toFixed(m ? 2 : 4) : '';
-        ctl = '<input type="number" inputmode="decimal" data-botfield="' + key + '" value="' + shown + '" min="' + +(L[0] * fx).toFixed(2) + '" max="' + +(L[1] * fx).toFixed(2) + '" step="' + (m && fx !== 1 ? 1 : L[2]) + '"'
-          + (strat ? ' placeholder="' + esc(botMoney(w.cfg.risk)) + '"' : '') + ' onchange="botSetNum(\'' + key + '\',this.value)" class="' + inp + (bad ? ' border-rose-500' : dk ? ' border-amber-500' : '') + '"><span class="text-slate-500">' + esc(m ? curSym(viewCur()) : unit || '') + '</span>';
+        const box = '<input type="number" inputmode="decimal" data-botfield="' + key + '" value="' + shown + '" min="' + +(L[0] * fx).toFixed(2) + '" max="' + +(L[1] * fx).toFixed(2) + '" step="' + (m && fx !== 1 ? 1 : L[2]) + '"'
+          + (strat ? ' placeholder="' + esc(botMoney(w.cfg.risk)) + '"' : '') + ' onchange="botSetNum(\'' + key + '\',this.value)" class="' + inp + (bad ? ' border-rose-500' : dk ? ' border-amber-500' : '') + '">', u = '<span class="text-slate-500">' + esc(m ? curSym(viewCur()) : unit || '') + '</span>';
+        ctl = lim ? '<span class="bl-in">' + u + box + '</span>' : box + u;
       }
-      return '<div class="flex flex-wrap items-center gap-1.5' + (dk ? ' bot-draft' : '') + '" data-botrow="' + key + '"><span class="text-slate-300 w-40 shrink-0">' + esc(lab) + '</span>' + ctl
-        + (mine ? '<span class="text-[10px] text-slate-500">bot\'s own ' + esc(botVal(key, o)) + ' <button type="button" class="underline" title="Back to the bot\'s own value" onclick="botSetOwn(\'' + key + '\')">↺</button></span>' : '')
-        + (help ? '<div class="w-full text-[10px] text-slate-500 sm:pl-40">' + esc(help) + '</div>' : '') + '</div>';
+      return botRowHtml(key, lab, help, ctl, mine ? botVal(key, o) : '', dk ? ' bot-draft' : '', lim);
+    }
+    // Settings → Auto trade → Risk and limits (lakky, 23 Dec: "make these settings cleaner and simple so understanding will be easy
+    // and helpful"): a box per subject and a line per setting, each saying what it does with the value it has now, in money.
+    const BOT_LIMIT_BOXES = [["Size of a trade", ["risk", "minOrderX", "maxLev"]], ["When it stops", ["killR", "killNow", "newsMin"]], ["How many trades", ["maxOpen", "cap", "maxSidePerDay"]]];
+    // c: the settings on the page; stop: the bot's usual stop in %.
+    function botLimitHelp(key, c, stop) {
+      const n = c[key], risk = botMoney(c.risk), few = (x, w) => x + ' ' + w + (x === 1 ? '' : 's');
+      if (key === "risk") {
+        const mine = BOT_STRATS.filter(s => c[s.on] && c[s.risk] > 0).map(s => s.label + ' ' + botMoney(c[s.risk]))
+          .concat(botStratList(c).filter(x => x.bot && x.bot.risk > 0).map(x => x.name + ' ' + botMoney(x.bot.risk)));
+        return 'What you lose if the stop is hit. A wider stop means a smaller position, same loss.' + (mine.length ? ' With a risk of their own: ' + mine.join(', ') + '.' : '');
+      }
+      if (key === "minOrderX") return 'Some coins, like BTC, can\'t be traded for just ' + risk + ' of risk. ' + (n > 1 ? 'Over ' + botMoney(n * c.risk) + ' the bot skips them.' : 'The bot skips them.');
+      if (key === "maxLev") { const z = botSize(c, stop, c.risk); return 'Changes the margin held, not the loss. With the usual ' + +stop.toFixed(1) + '% stop it is ' + z.lev + 'x (' + botMoney(z.margin) + ' held)' + (z.lev < n ? ', so the stop hits before liquidation.' : '.'); }
+      if (key === "killR") return n > 0 ? 'No new trades once you are this far under your best point. Open trades go on.' : 'Off: nothing stops a losing run.';
+      if (key === "newsMin") return n > 0 ? 'None within ' + few(n, 'minute') + ' of US CPI, PPI or FOMC news. An order already waiting can still fill.' : 'Off: it also trades around US CPI, PPI and FOMC news.';
+      if (key === "maxOpen") return (n > 0 ? 'No new trade while ' + n + (n === 1 ? ' is' : ' are') + ' open or waiting.' : 'No limit.') + ' Never two trades on one coin.';
+      if (key === "maxSidePerDay") return n > 0 ? 'At most ' + few(n, 'new buy') + ' and ' + few(n, 'new sell') + ' a day. A day starts at 5:30 AM.' : 'No limit on new buys or new sells a day.';
+      const on = BOT_CAP_WINS.find(([k]) => c[k] > 0);
+      return on ? 'At most ' + few(c[on[0]], 'new trade') + ' in any ' + { maxPerHour: '60 minutes', maxPer4h: '4 hours', maxPerDay: '24 hours' }[on[0]] + ', buys and sells together.' : 'No limit on new trades an hour or a day.';
+    }
+    // kill: the bot's own count (how far under its best point its closed trades are), against the limit on the page.
+    function botLimitsHtml(w, own, draft, errKeys, kill, stop) {
+      const c = w.cfg, F = BOT_FIELDS.find(x => x.k === "money").f, lim = c.killR * c.risk, sv = state.ui.botSaved || {};
+      const row = key => {
+        if (key === "killNow") {
+          if (!(lim > 0) || !kill) return '';
+          const used = Math.min(100, kill.down / lim * 100), past = kill.down >= lim - 1e-9;
+          return '<div class="bl-r" id="botKillNow"><span class="bl-n">Down now</span><div class="bl-c"><span class="bl-v"><b class="' + (past ? 'text-rose-400' : '') + '">' + botMoney(kill.down) + '</b> of ' + botMoney(lim) + '</span></div>'
+            + '<div class="bl-h"><div class="pro-meter"><i class="' + (used >= 75 ? 'dn' : '') + '" style="width:' + used.toFixed(1) + '%"></i></div>' + (past ? 'Past the limit: no new trades.' : botMoney(lim - kill.down) + ' more and new trades stop.') + '</div></div>';
+        }
+        const f = key === "cap" ? ["cap", "New trades limit"] : F.find(x => x[0] === key);
+        return botFieldRow(f[0], f[1], f[2], botLimitHelp(key, c, stop), w, own, draft, errKeys, true);
+      };
+      return '<div data-botgroup="money"><div class="bl">' + BOT_LIMIT_BOXES.map(([t, ks]) => '<div class="bl-b"><h4>' + t + '</h4>' + ks.map(row).join('') + '</div>').join('') + '</div>'
+        + '<p class="cx-how"><b>Where these count:</b> the live bot and the Auto trade backtest (which leaves out smallest order and leverage). Not the Demo account, it has <button type="button" class="underline" onclick="openDemoSet()">its own settings</button>.</p>'
+        // the time the page's settings last changed, when a later save was about something else
+        + (sv.changed && sv.changed.account && sv.changed.account === sv.at ? '' : '<p class="cx-how" data-botchanged="account">' + botChangedLine('account') + '</p>') + '</div>';
+    }
+    // The Demo account's own settings, on Signals (the Auto trade tab there has no Demo account).
+    function openDemoSet() {
+      state.ui.sigSec = 'demo'; state.ui.vw = Object.assign({}, state.ui.vw, { demo: 'set' });
+      if (sigKind() === 'auto') setSigKind('trendline');
+      switchTab('signals');
     }
     function renderBotSettings() {
       const host = document.getElementById('botSetCard');
@@ -26999,7 +27057,10 @@
       const allStops = ((l && l.stops) || []).slice(), typAll = botMedian(allStops) || 5;
       const closedN = sum(Object.keys(stats).map(k => stats[k].n)), winN = sum(Object.keys(stats).map(k => stats[k].w)); // added strategies too (v.365: 24 of 30 were counted)
       let h = '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Auto trade bot</h3></div>';
-      const badge = !l ? ['No report yet', 'bg-slate-800 text-slate-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
+      // By its own report: a strategy of its own on (TL touches trade with the breaks off too), or an added one it can trade (one
+      // that is backtest only never reaches it)
+      const idle = !!l && !live.touches && !BOT_STRATS.some(s => live[s.on]) && !(l.custom || live.custom || []).some(x => x && x.bot !== null);
+      const badge = !l ? ['No report yet', 'bg-slate-800 text-slate-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : idle ? ['No live strategy', 'bg-amber-500/15 text-amber-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
       h += '<div class="flex items-center gap-1.5"><span id="botCurSwitch" class="flex gap-1" title="Every amount here in rupees or dollars (the same switch as the top bar). Rupees at ₹' + cleanNum(botFxInr()) + ' a USDT">'
         + ['INR', 'USD'].map(c => '<button type="button" data-botcur="' + c + '" onclick="botSetCur(\'' + c + '\')" class="px-1.5 py-0.5 rounded text-[10px] ' + (c === cur ? 'font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40' : 'text-slate-400 border border-terminal-border') + '">' + curSym(c) + ' ' + c + '</button>').join('') + '</span>'
         + '<span id="botSetBadge" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div></div>';
@@ -27021,7 +27082,8 @@
       let status = '';
       if (sv && sv.err) status = '<span class="text-rose-300">' + esc(sv.err) + '</span>';
       else if (!savedAt) status = 'No settings from the journal: the bot runs on its own config.';
-      else status = 'Your settings saved ' + esc(new Date(savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ': ' + (took ? '<span class="text-emerald-400">the bot runs with them</span>' : l && l.config ? '<span class="text-amber-300">waiting for the bot to read them (every ~2 minutes)</span>' : 'the bot reads them once its new version runs');
+      else status = 'Your settings saved ' + esc(balTimeText(savedAt)) + ': ' + (took ? '<span class="text-emerald-400">the bot runs with them</span>' : l && l.config ? '<span class="text-amber-300">waiting for the bot to read them (every ~2 minutes)</span>' : 'the bot reads them once its new version runs');
+      if (idle) status += '. <span id="botIdle" class="text-amber-300">No strategy trades live, so it takes no new trades.</span>';
       if (took && st.bad.length) status += '<div class="text-rose-300">Not used by the bot: ' + esc(st.bad.join('; ')) + '</div>';
       h += '<div id="botSetStatus" class="text-[11px] text-slate-300 leading-relaxed border-t border-terminal-border pt-2">' + status + botSyncHtml('botSyncSet') + '</div>';
       // 3. Each strategy: on / off, its results so far, its risk and what a trade uses, its entry / SL / exits
@@ -27050,14 +27112,8 @@
       h += botPendHtml();
       h += '<div id="botSetAddBar" class="flex flex-wrap items-center gap-2">' + goneB.map(s => '<button type="button" class="bot-tog" data-botsetback="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Add back ' + esc(s.label) + '</button>').join('')
         + '<span class="text-[10.5px] text-slate-500">Add a strategy from a saved slot: Signals → Auto trade → + Add strategy.</span></div>';
-      // 4. The account: default risk, leverage, smallest order, open cap, kill switch
-      const acc = BOT_FIELDS.find(x => x.k === "money");
-      const part = (title, keys) => '<div class="bot-acc-part min-w-0"><div class="bs-sub">' + title + '</div><div class="grid grid-cols-1 gap-y-2">' + keys.map(key => row(key === 'cap' ? ['cap', 'New trades', '', 'Buys and sells together, in any rolling window. Off = no limit'] : acc.f.find(f => f[0] === key), acc)).join('') + '</div></div>';
-      h += '<div data-botgroup="money" class="bot-acc"><div class="text-white font-bold">' + esc(acc.g) + '</div><div class="text-[10.5px] text-slate-500 mb-2">Applies to all three strategies. <span data-botchanged="account">' + botChangedLine('account') + '</span></div>'
-        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">' + part('Trade size', ['risk', 'minOrderX', 'maxLev']) + part('Safety', ['maxOpen', 'killR']) + part('New trades at most', ['cap', 'maxSidePerDay']) + '</div>'
-        + '<ul id="botSizing" class="bot-acc-notes"><li>Size = risk ÷ stop distance, so a wider stop means a smaller position, never a bigger loss.</li>'
-        + '<li>Kill switch now: ' + (w.cfg.killR ? w.cfg.killR + 'R × ' + botMoney(w.cfg.risk) + ' = <b>' + botMoney(w.cfg.killR * w.cfg.risk) + '</b> down from the best point, whatever each strategy risks.' : '<b>off</b>.') + '</li></ul></div>';
-      h += '</div>';
+      // 4. Risk and limits: the risk a trade, its size, what stops the bot and how many trades it takes
+      h += botLimitsHtml(w, own, draft, errKeys, k, typAll) + '</div>';
       if (w.cfg.killR === 0) h += '<p class="text-[11px] text-amber-300">Kill switch off: nothing stops a losing run.</p>';
       BOT_STRATS.map(s => [s, botStratRisk(w.cfg, s.k), botStratRisk(live, s.k)]).filter(([s, a, b]) => w.cfg[s.on] && a >= b * 3 && a > b).forEach(([s, a, b]) => {
         h += '<p class="text-[11px] text-amber-300" data-botriskwarn="' + s.k + '">' + esc(s.label) + ': risk ' + botMoney(a) + ' is ' + (+(a / b).toFixed(1)) + 'x what it risks now: a 15-loss run would cost ≈ ' + botMoney(a * 15) + '.</p>';
@@ -27783,6 +27839,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.374', pr: 281, title: 'Auto trade settings: simpler Risk and limits', pts: ['Settings → Auto trade → Risk and limits is three boxes: Size of a trade, When it stops, How many trades. Each line says in plain words what it does at the value it has, with the amount in ₹ or $', 'New on the page: No new trade near news (the bot used it, but no line showed it) and Down now, how close the kill switch is. What Save sends to the bot is the same as before', 'The badge says No live strategy when the bot has nothing to trade (it said Trading). The page also says where these settings count: not in the Demo account, which has its own'] },
       { v: '2026-12-23.372', pr: 279, title: 'Best settings: how often it trades', pts: ['Best mix says how often a trade comes and its longest wait, next to yours. How often it trades has it in each BTC trend and in each year, and every list of mixes shows both numbers', 'The search counts it in. Options has A trade at least every (7 days) and Longest wait up to (90 days), or Off: a mix over a limit ranks below the ones inside it. Trade frequency under Other mixes shows what trading more often costs', 'Fixed: an alert in a Losing phase with its own TP could read Open when it was not, and two month tables in Report ran off a phone\'s screen'] },
       { v: '2026-12-23.371', pr: 278, title: 'Backtest report: Trade frequency', pts: ['New button beside Summary. How often: a trade comes every so many days, in each BTC trend and in each year, with the trades a month and the longest wait. Trades that are still open count too', 'Longest waits draws every day with a trade and the gaps in red, each with the filter that left its alerts out. Why no trade counts what every filter leaves out', 'Other details: how many trades come and stay open together, for how long, and which kinds come most'] },
       { v: '2026-12-23.370', pr: 277, title: 'Losing phase: win rate and max drawdown', pts: ['Best mixes has a Win rate and a Max drawdown column, for every mix, yours and normal. Max drawdown is in R and in % of the account at your Demo account\'s risk', 'Best by has Win rate and Max drawdown too, also in TP and trail, Trail SL, EMA, BTC volatility and ADX. By those two only settings that keep at least half of the trades count', 'Worst fall is now called Max drawdown on this tab: the same number'] },
