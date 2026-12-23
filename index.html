@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.366">
+  <meta name="app-version" content="2026-12-23.367">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -119,7 +119,6 @@
     .list-disc{list-style-type:disc}.pl-4{padding-left:1rem}.w-32{width:8rem}
     :root{--bg:#0b0d12;--surface:#12151c;--inset:#0e1117;--hover:#191d26;--line:#1e232d;--line2:#2a303c;--txt:#e7e9ee;--mut:#9aa1ad;--dim:#6b7280;--acc:#f5a524}
     html.light{--bg:#f5f6f8;--surface:#ffffff;--inset:#f7f8fa;--hover:#f0f2f5;--line:#e6e8ec;--line2:#d5d9e0;--txt:#111827;--mut:#4b5563;--dim:#8a919c;--acc:#d97706}
-
     body,.font-mono,.font-sans,button,input,select,textarea{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif!important}
     body{background:var(--bg)!important;color:var(--txt);font-feature-settings:"tnum","cv11";font-variant-numeric:tabular-nums;letter-spacing:-.003em}
     .uppercase{text-transform:none!important}
@@ -134,7 +133,6 @@
     /* Little coloured squares in front of titles: decoration only */
     :is(span.w-2,span.w-2\.5,span.w-1\.5):has(+ :is(h2,h3,span)):not(:empty){display:revert}
     :is(span.w-2,span.w-2\.5):empty:has(+ :is(h2,h3)){display:none}
-
     /* Surfaces: page, cards, insets */
     .bg-terminal-bg,.bg-\[\#05080E\],.bg-\[\#060910\]{background-color:var(--bg)!important}
     .bg-terminal-surface,.bg-terminal-card,.bg-\[\#090E17\],.bg-\[\#0A0F18\],.bg-\[\#0B101A\],.bg-\[\#080D16\]{background-color:var(--surface)!important}
@@ -152,7 +150,6 @@
     input,select,textarea{background-color:var(--inset)!important;border-color:var(--line2)!important;color:var(--txt)!important}
     ::-webkit-scrollbar-track{background:var(--bg)}
     ::-webkit-scrollbar-thumb{background:var(--line2)}
-
     /* Header: flat, one hairline under it */
     header.sticky{background:color-mix(in srgb,var(--bg) 88%,transparent)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
     #appVerPill{background:transparent!important;border-color:var(--line2)!important;color:var(--dim)!important;font-weight:500!important}
@@ -161,7 +158,6 @@
     .top-nav button.text-amber-400{color:var(--txt)!important;background:var(--hover)!important}
     .mnav{background:var(--surface)!important;border-top-color:var(--line)!important}
     .mnav-btn.on{color:var(--acc)}
-
     /* Section tabs: plain text with a line under the open one */
     .tabs{display:flex;flex-wrap:nowrap;gap:1.25rem;overflow-x:auto;border-bottom:1px solid var(--line);padding:0 .25rem;background:none!important;border-radius:0!important;scrollbar-width:none}
     .tabs::-webkit-scrollbar{display:none}
@@ -169,12 +165,10 @@
     .tabs .tab:hover{color:var(--txt)}
     .tabs .tab.on{color:var(--txt);border-bottom-color:var(--acc);font-weight:600}
     .tabs .tab .cnt{margin-left:.35rem;font-size:11.5px;color:var(--dim);font-weight:500}
-
     /* Number rows: one card split by hairlines instead of a box per number */
     .statrow{gap:1px!important;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
     .statrow>*{background:var(--surface)!important;border:0!important;border-radius:0!important;box-shadow:none!important}
     .statrow>*:hover{background:var(--hover)!important}
-
     /* Simple stat line used by Today and the goal */
     .kv{display:flex;flex-direction:column;gap:2px}
     .kv>span:first-child{font-size:12px;color:var(--dim)}
@@ -796,7 +790,7 @@
     body.pro-lap #sigEdgeStrip{border:0!important;background:none!important;box-shadow:none!important}
     body.pro-lap #sigEdgeStrip:not(:has(#sigEmpty,#sigNotFinal)){display:none!important}
     body.pro-lap [data-sigsec].pl-has>:not(.pl-host){display:none!important}
-    body.pro-lap [data-sigsec].pl-has.pl-keep-old>:not(.pl-host),body.pro-lap [data-sigsec="alerts"].pl-has.pl-old>:not(.pl-host){display:block!important}
+    body.pro-lap [data-sigsec="alerts"].pl-has.pl-old>:not(.pl-host){display:block!important}
     body.pro-lap [data-sigsec="edge"]:is([data-bk="exit"],[data-bk="move"],[data-bk="sl"])>#sigTgtCmp,body.pro-lap [data-sigsec="edge"][data-bk="setups"]>#sigSetups{display:block!important}
     body.pro-lap [data-sigsec]{margin-top:0}
     body.pro-lap [data-sigsec]>.pl-host{display:flex;flex-direction:column;gap:1.75rem}
@@ -892,21 +886,13 @@
     .pl-sh{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.7rem;min-height:28px}
     .pl-sh h3{font-family:var(--serif);font-size:16px;font-weight:600;color:var(--txt);margin:0}
     .pl-note{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
-    .pl-sub{border-top:2px solid var(--ink);padding-top:.6rem;margin-top:.5rem}
     /* Hierarchy (v.285, lakky: "hard to understand what comes under the headline"): a fold's body hangs under its headline on a left rule;
-       a section inside a section is a smaller sans heading on a thin rule; a group header (.pl-sub) is a small caps label with a line, over what follows. */
-    .pl-fb{border-left:2px solid var(--line2);padding-left:1rem;margin-left:.3rem}.pl-fb>.pl-g+.pl-g{margin-top:1.2rem}@media(max-width:640px){.pl-fb{padding-left:.6rem;margin-left:0}}
+       a section inside a section is a smaller sans heading on a thin rule. */
+    .pl-fb{border-left:2px solid var(--line2);padding-left:1rem;margin-left:.3rem}@media(max-width:640px){.pl-fb{padding-left:.6rem;margin-left:0}}
     .pl-sec .pl-sec{border-top:1px solid var(--line2);padding-top:.45rem}
     .pl-sec .pl-sec>.pl-sh{min-height:22px;margin-bottom:.5rem}
     .pl-sec .pl-sec>.pl-sh h3,body.pro-lap .pl-sec .pl-sec>.pl-sh h3{font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.01em}
     .pl-sec .pl-sec>.pl-sh h3::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dim);margin-right:.45rem;vertical-align:middle}
-    .pl-sh.pl-sub{border-top:0;padding-top:0;margin-top:1.4rem;min-height:0}
-    .pl-sh.pl-sub h3,body.pro-lap .pl-sh.pl-sub h3{font-family:inherit;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:.6rem;flex:1;white-space:nowrap}
-    .pl-sh.pl-sub h3::after{content:'';flex:1;height:1px;background:var(--line2)}
-    .pl-g{display:grid;gap:1.5rem;align-items:start}
-    .pl-g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .pl-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
-    .pl-g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
     .pl-box{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
     .pl-empty{padding:1rem;color:var(--dim);font-size:13px}
     .pl-old{padding:.8rem 1rem;font-size:12px}
@@ -934,7 +920,6 @@
        wrap when the box is too narrow, so no column runs off the box behind a scroll; numbers, tags and buttons stay on one line.
        Phones keep one-line rows that scroll (iPhone rules). */
     @media (min-width:640px){.pl-t td:not(.num){white-space:normal}.pl-t td :is(.pl-acts,.pl-tag,.pl-btn,.mono-num){white-space:nowrap}}
-    .pl-t.pl-ch td:first-child{width:30%}.pl-t.pl-ch td:nth-child(2),.pl-t.pl-ch td:nth-child(3){width:28%}
     .pl-t tr.pl-diffr td{background:color-mix(in srgb,var(--acc) 9%,transparent)}.pl-t tr.pl-diffr td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
     @media (min-width:640px) and (max-width:1279.98px){.pl-t :is(td,th){padding-left:.55rem;padding-right:.55rem}}
     .pl-tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:1px 6px;border:1px solid currentColor;border-radius:3px}
@@ -945,9 +930,6 @@
     .pl-pager{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin-top:.5rem}
     .pl-pager .pl-a{font-size:12px}
     /* Report groups' jump row (v.342) and long tables folded to 10 rows with Show all / Show less (v.342). */
-    .pl-jump{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem 1rem;font-size:12.5px;color:var(--dim);margin:.6rem 0 .2rem}
-    .pl-jump>span{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-    .pl-grp{scroll-margin-top:4.5rem}
     table.tf-fold:not(.tf-open)>tbody>tr:nth-child(n+11){display:none}
     .tf-bar{display:flex;justify-content:space-between;align-items:center;gap:.6rem;font-size:12px;color:var(--dim,#94a3b8);margin:.35rem 0 .2rem}
     .tf-btn{font-size:12px;color:var(--txt,#e2e8f0);background:none;border:1px solid var(--line2,#334155);border-radius:5px;padding:.2rem .7rem;cursor:pointer;white-space:nowrap}
@@ -960,7 +942,6 @@
     .pl-seg>.pl-chip:first-child{border-left:0}
     .pl-seg.sm .pl-chip{font-size:12px;padding:.2rem .6rem;border:1px solid var(--line2);border-radius:4px}
     /* Calendar boxes (Backtest report → Calendar: Month / Week / Year) */
-    .pl-calctl{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
     .pl-cal{display:flex;flex-direction:column;gap:.55rem}
     .pl-calsum{display:flex;align-items:baseline;flex-wrap:wrap;gap:.35rem .8rem;font-size:12.5px;color:var(--dim)}.pl-calsum b{font-family:var(--serif);font-weight:500;font-size:20px;color:var(--txt)}.pl-calsum span:first-child{font-weight:600;color:var(--mut)}
     .pl-calhd{display:flex;align-items:center;justify-content:center;gap:.8rem}.pl-calhd h4{font-family:var(--serif);font-weight:500;font-size:16px;min-width:9.5rem;text-align:center;margin:0}
@@ -990,24 +971,10 @@
     }
     .pl-calwhy{font-size:12.5px;line-height:1.5;color:var(--dim)}.pl-calwhy b{color:var(--txt)}
     /* Months / weeks / years up and down inside Calendar: one compact row of five (v.355) */
-    .pl-kpi.pl-run,body.pro-lap .pl-kpi.pl-run:not(.g2){grid-template-columns:repeat(5,minmax(0,1fr))}
-    .pl-kpi.pl-run>div,body.pro-lap .pl-kpi.pl-run>div{padding:.5rem .75rem;gap:.05rem}
-    .pl-kpi.pl-run b{font-size:16px}.pl-kpi.pl-run .pl-s{font-size:11px}
-    @media (max-width:639.98px){.pl-kpi.pl-run,body.pro-lap .pl-kpi.pl-run:not(.g2){grid-template-columns:repeat(2,minmax(0,1fr))}.pl-kpi.pl-run>div:last-child{grid-column:1/-1}.pl-kpi.pl-run>div,body.pro-lap .pl-kpi.pl-run>div{padding:.4rem .6rem}}
-    @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calg.c7 .pl-cb b{font-size:11.5px;letter-spacing:-.02em}.pl-calctl{justify-content:flex-start}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media (max-width:639px){.pl-calg{gap:3px}.pl-cb{min-height:52px;padding:.25rem .3rem}.pl-cb b{font-size:13px}.pl-cb .pl-cbs{font-size:9.5px}.pl-calg.c7 .pl-cb .pl-cbs{display:none}.pl-calg.c7 .pl-cb b{font-size:11.5px;letter-spacing:-.02em}.pl-calg.wk{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.pl-calg.mo,.pl-calg.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .pl-chip.on{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)}
     .pl-in{font-size:13px;padding:.35rem .7rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface);color:var(--txt);width:150px}
     /* Right now / lists / callout */
-    .pl-rn{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.65rem 1rem;border-top:1px solid var(--line);font-size:13.5px}
-    .pl-rn:first-child{border-top:0}
-    .pl-rn small,.pl-list small{display:block;font-size:11.5px;color:var(--dim)}
-    .pl-rn b,.pl-list b{font-weight:600;white-space:nowrap}
-    .pl-list>div{display:flex;justify-content:space-between;gap:1rem;padding:.65rem 1rem;border-top:1px solid var(--line);border-left:3px solid transparent;font-size:13.5px}
-    .pl-list>div:first-child{border-top:0}
-    .pl-list>div.up{border-left-color:var(--pos)}.pl-list>div.dn{border-left-color:var(--neg)}
-    .pl-callout{padding:1rem 1.1rem;border-left:3px solid var(--pos);display:flex;flex-direction:column;gap:.25rem}
-    .pl-callout b{font-family:var(--serif);font-size:15px;font-weight:600}
-    .pl-callout.warn{border-left-color:#d97706}.pl-callout.bad{border-left-color:var(--neg)}
     /* Charts */
     .pl-chart .dc{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.7rem .8rem .4rem;margin:0!important}
     .pl-chart .dc-head{display:none}
@@ -1216,7 +1183,6 @@
     .pl-t.bk-g tbody td.bk-c.dn{background:color-mix(in srgb,var(--neg) var(--w),var(--surface))}
     .pl-t.bk-g tbody td.bk-c:hover{box-shadow:inset 0 0 0 1px var(--ink)}
     @media (min-width:640px){.bk-g{table-layout:fixed}.bk-g th:first-child{width:20%}}
-    @media (max-width:1100px){#sigSetups .pl-g2{grid-template-columns:minmax(0,1fr)}}
     body.pro-lap [data-bk]>#sigSetups .pl-sec{border-top:0;padding-top:0}
     .bk-g td.bk-m{font-weight:700}.bk-g td.bk-off{color:var(--dim)}
     body.pro-lap [data-bk]>:is(#sigTgtCmp,#sigSetups){border-top:0!important;padding-top:0!important;margin-top:0!important;font-family:inherit;font-size:13.5px!important}
@@ -1236,7 +1202,7 @@
       body.pro-lap .pl-t.bk-t tbody td{display:block;position:static;width:auto;min-width:0;height:auto;padding:0;border:0;background:none;text-align:left}
       .bk-t tbody tr.on{background:var(--hover)}.bk-t td.nm{order:1;flex:1 1 auto}.bk-t td.bk-h{order:2;font-size:13px}.bk-t td.br{order:3;flex:0 0 100%}
       .bk-t td:is(.num,.bs,.ws){order:4;font-size:13px;color:var(--mut)}.bk-t td.num::after{content:" " attr(data-a)}.bk-t td.bs::before{content:"best "}.bk-t td.ws::before{content:"weakest "}.bk-t :is(.bs,.ws) .bk-n{font-size:13px}
-      .bk-b{margin:.3rem 5.1rem .35rem 0}.bk-b.two{margin-left:5.1rem}.mk-nav .pl-a{min-height:34px;display:inline-flex;align-items:center}.bk-b.two::before{top:-.2rem;bottom:-.2rem}
+      .bk-b{margin:.3rem 5.6rem .35rem 0}.bk-b.two{margin-left:5.6rem}.mk-nav .pl-a{min-height:34px;display:inline-flex;align-items:center}.bk-b.two::before{top:-.2rem;bottom:-.2rem}
       .bk-g .bk-tag{display:block;width:max-content;margin:0 0 1px auto}
       body.pro-lap .pl-t.bk-g :is(th,td){padding-left:.25rem;padding-right:.3rem;font-size:12.5px}body.pro-lap .pl-t.bk-g th{white-space:normal;font-size:10px}body.pro-lap .pl-t.bk-g :is(th,td):first-child{padding-left:.6rem}
     }
@@ -1253,7 +1219,6 @@
     body.pro-lap #sigSecBar>*{font-size:12.5px!important}
     body.pro-lap #sigSecBar .tab-grp{margin-left:.35rem;font-size:10.5px!important}
     body.pro-lap #sigSecBar .tab{white-space:nowrap;padding-left:0;padding-right:0}
-
     /* Older blocks shown on the laptop layout (Demo, Estimator, Best settings, and the detail under other sections):
        the same ruled look as the new blocks. */
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,#sigBot){background:none!important;border:0!important;border-top:2px solid var(--ink)!important;border-radius:0!important;padding:.7rem 0 0!important;box-shadow:none!important;font-size:13px}
@@ -1271,7 +1236,6 @@
     body.pro-lap .dc .dc-ddfill{fill:color-mix(in srgb,var(--neg) 18%,transparent)!important}
     body.pro-lap .dc{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:6px}
     body.pro-lap .dc-head .text-amber-300{font-family:var(--serif);font-size:15px;color:var(--txt)!important}
-
     /* Dashboard (v.367): the six numbers, the buttons and one view. The older look's own blocks stay out of sight; the day's
        trades (their search box is typed in) are shown where they stand, under the view's line. */
     body.pro-lap #view-dashboard:not(.hidden){display:flex;flex-direction:column;gap:1rem}
@@ -1330,7 +1294,6 @@
     @media (min-width:1100px){body.pro-lap #botSetCard [data-botgroup="money"]>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     body.pro-lap #botSetCard:not([data-bsv="botnow"])>:is([data-botonlinewrap],[data-botonlinewrap]+p,#botNow,#botNow+p){display:none}
     /* Older blocks kept under a pro section: quiet cards */
-    body.pro-lap [data-sigsec].pl-keep-old>:not(.pl-host){margin-top:1rem}
     /* Demo account, Estimator and Best settings: the picked option of a row in ink */
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
     /* The Demo account's settings (v.367, a view of their own): a box per subject, a line per setting, the lines of two boxes level with each other */
@@ -1352,10 +1315,8 @@
     .pl-hb>i{flex:1;background:var(--mut);opacity:.75;min-height:1px}.pl-hb>i.neg{background:var(--neg);opacity:.6}
     .pl-hx{position:relative;height:1.4rem;font-size:11px;color:var(--mut)}.pl-hx>span{position:absolute;top:.25rem}
     .pl-hx>span:not([style^="left:0"]):not([style^="right"]){transform:translateX(-50%)}
-    .pl-foot{font-size:12.5px;color:var(--mut);margin:.5rem 0 0;padding-left:.7rem;border-left:2px solid var(--line2)}
     .pl-bchips{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font-size:13px}
     .pl-bchip{font-size:13px;padding:.25rem .6rem;border:1px solid var(--line2);border-radius:4px;background:var(--inset);color:var(--txt)}.pl-bchip i{font-style:normal;color:var(--mut)}
-    .pl-det{margin-top:.5rem;font-size:12.5px;color:var(--mut)}.pl-det summary{cursor:pointer}
     .pl-mut{color:var(--mut)}
     .pl-acts{display:inline-flex;gap:.35rem}.pl-acts .pl-btn{font-size:12px;padding:.2rem .6rem}
     .pl-star{color:var(--acc)}.pl-t tr.mut td{color:var(--mut)}.sig-row.pl-here{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
@@ -1412,7 +1373,6 @@
       body.pro-lap .pl-kpi>div{padding:.65rem .75rem}
       body.pro-lap .pl-kpi b.big,body.pro-lap .pl-kpi.top b.big{font-size:24px}
       body.pro-lap .pl-kpi.top b{font-size:19px}
-      body.pro-lap :is(.pl-g2,.pl-g3,.pl-g21){grid-template-columns:minmax(0,1fr)!important}
       body.pro-lap .pl-t{font-size:12.5px}
       body.pro-lap .pl-t :is(td,th){padding:.5rem .55rem}
       body.pro-lap .pl-daily>div{grid-template-columns:84px 1fr 72px;gap:.5rem;padding:.5rem .7rem}
@@ -1443,8 +1403,6 @@
       .pl-sh{flex-wrap:wrap;gap:.15rem 1rem}
       .pl-sh>h3{flex:0 0 auto;max-width:100%}
       .pl-sh>.pl-note{justify-content:flex-start;min-width:0}
-      .pl-sh.pl-sub{margin-top:.6rem}
-      .pl-sh.pl-sub h3,body.pro-lap .pl-sh.pl-sub h3{flex:1 0 auto}
       /* The Alert log's result chips wrap: in one line the last ones were cut off (v.356). */
       .pl-ctl>.pl-seg{flex-wrap:wrap;gap:.3rem;border:0;overflow:visible}
       .pl-ctl>.pl-seg .pl-chip{border:1px solid var(--line2);border-radius:4px}
@@ -1455,7 +1413,6 @@
       .pl-t:not(.pl-stack) td:not(.num){white-space:normal}
       .pl-t td :is(.pl-acts,.pl-tag,.pl-btn,.pl-dot,.mono-num){white-space:nowrap}
       .pl-t th{white-space:normal}
-      .pl-t.pl-ch :is(th,td){width:auto!important}
       /* First column stays put while the numbers scroll under it. */
       .pl-t:not(.pl-stack) :is(th,td):first-child{position:sticky;left:0;z-index:1;min-width:5rem}
       .pl-t:not(.pl-stack) td:first-child{background:var(--surface)}
@@ -1750,7 +1707,7 @@
     html:not(.light) .pl-btn{border-radius:8px}
     html:not(.light) :is(.pl-kpi,.pro-kpi) b{font-weight:650;letter-spacing:-.025em}
     html:not(.light) .pagehead h2{font-weight:700!important;letter-spacing:-.025em!important}
-    html:not(.light) :is(.pl-sec,.pl-sub):not(.pl-sh){border-top-width:1px;border-top-color:var(--line2)}
+    html:not(.light) .pl-sec:not(.pl-sh){border-top-width:1px;border-top-color:var(--line2)}
     html:not(.light) :is(.pro-h,#sigOverview .ov-h){border-bottom:1px solid var(--line2)}
     html:not(.light) body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#sigFall,#sigLp,#sigVsMine,#sigTgtCmp,#sigSetups,#sigBot){border-top:1px solid var(--line2)!important}
     /* The main number (Net result, Balance): black on a white card, with darker green / red so they read on white */
@@ -1770,7 +1727,6 @@
     html:not(.light) .border-terminal-border\/50{border-color:var(--line)!important}
     html:not(.light) .scm-dif td,html:not(.light) .scm-dif td:first-child{background:#1f1f1f}
     html:not(.light) .scm-flag{color:var(--mut)}
-    html:not(.light) .pl-callout.warn{border-left-color:#bdbdbd}html:not(.light) .pl-bcall.weak{border-left-color:#bdbdbd!important}
   </style>
 </head>
 <body class="bg-terminal-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/25 selection:text-amber-200">
@@ -6167,7 +6123,6 @@
       }
       return { from: "", to: "" };
     }
-    function anRange() { return anRangeFull().from; }
     function anInRange(day, r) { r = r || anRangeFull(); return (!r.from || day >= r.from) && (!r.to || day <= r.to); }
     function setAnPeriod(k) {
       k = k || "all"; // "Month" picked again: back to All
@@ -27418,6 +27373,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-23.367', pr: 274, title: 'Buttons on top on every tab', pts: ['Signals, Analysis, Dashboard and Settings now work like Breakdowns: tap a button, read the answer in one line, the table and its main numbers stand side by side in the same place every time. The Backtest report was over 6 screens long; each of its 19 views fits about one', 'Nothing is cut: every number is still there, each in one place. On an iPad and a phone the wide tables become two-line rows or cards, so no column runs off the side', 'Fixed: since the 22 Dec history update the bot\'s trades read "Not in the backtest" and its skipped alerts "not loaded". They find their alert again'] },
       { v: '2026-12-23.366', pr: 273, title: 'Market: every row shows its real numbers', pts: ['By BTC trend and By BTC move counted only alerts whose prices were already read, so the rows outside your BTC filter were far too low: on Trendline slot 5 Sideways showed 1 to 5 trades, it is 1,000 (-189.71R)', 'Market now reads the missing prices by itself. A row says how many are to go and shows its numbers once all of its own are in; if some can\'t be read it says so, with Retry', 'Reading prices takes about half the time on every section: the tab redraws less while it reads'] },
       { v: '2026-12-22.365', pr: 272, title: 'Breakdowns one at a time, and what v363 cut is back', pts: ['Breakdowns: buttons on top show one breakdown at a time, with the answer in a line. It opens on a Summary of what matters most, and whether it is real or luck', 'Back on Home: Equity, Daily P&L, Today, the goal and the bot\'s open positions as a table. The bot\'s CoinDCX trades now show their side and R instead of a dash', 'Back in Signals and Auto trade: Falls, Losing runs, the Estimator range, the fair test, position size and your settings. Alert vs my trade shows every alert you traded, even when your filters leave them out'] },
       { v: '2026-12-22.364', pr: 270, title: 'Phone alerts: Send test works again', pts: ['Since 17 Dec ntfy takes no message from a web page, so Send test said "Could not reach ntfy" on every device. GitHub sends it for you now, in about half a minute; the real alerts from your server never stopped', 'When a test can\'t go out, the card says why', 'The "Delta import is failing" alert no longer asks you to add an IP that Delta refuses: Delta only takes IPs in India'] },
@@ -27792,23 +27748,7 @@
     }
     function plFoldSet(el) {
       const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : (state.ui.plFold = {}); f[el.dataset.plfold] = el.open; save();
-      const k = el.dataset.plfold, body = el.querySelector('.pl-fb[data-later]');
-      if (el.open && body && plFoldLater[k]) { const fn = plFoldLater[k]; delete plFoldLater[k]; body.removeAttribute('data-later'); body.innerHTML = withOutcomeCache(() => inSigScope(fn)); }
     }
-    // A fold whose body takes real work (v.347: the report's Top coins vs all and Outcomes / thin stops were a third of
-    // its draw with 100k alerts, though shut by default): worked out when it is opened, or now if it is already open.
-    const plFoldLater = {};
-    function plFoldLazy(key, title, note, fn, open) {
-      const f = state.ui.plFold && typeof state.ui.plFold === 'object' ? state.ui.plFold : {}, o = key in f ? !!f[key] : !!open;
-      if (o) { delete plFoldLater[key]; return plFold(key, title, note, fn(), open); }
-      plFoldLater[key] = fn;
-      return plFold(key, title, note, '', open).replace('<div class="pl-fb">', '<div class="pl-fb" data-later="1">');
-    }
-    // Report groups (lakky, 2026-12-20: "organize the backtest report, breakdown, overview, charts and graphs"): a group
-    // header with an id, and a jump row at the top of the page that scrolls to each group.
-    const plGrp = (id, title, note) => '<div class="pl-sh pl-sub pl-grp" id="' + id + '"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>';
-    const plJump = gs => '<nav class="pl-jump" aria-label="Jump to"><span>Jump to</span>' + gs.map(g => '<button type="button" class="pl-a" data-jump="' + g[0] + '" onclick="plJumpTo(\'' + g[0] + '\')">' + g[1] + '</button>').join('') + '</nav>';
-    function plJumpTo(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     function plSec(title, note, body, cls) { return '<section class="pl-sec' + (cls ? ' ' + cls : '') + '"><div class="pl-sh"><h3>' + title + '</h3>' + (note ? '<div class="pl-note">' + note + '</div>' : '') + '</div>' + body + '</section>'; }
     // cols: [label, num?]; rows: arrays of cell html (or { cells, cls }).
     function plTbl(cols, rows, o) {
@@ -27887,8 +27827,6 @@
       else rows.sort((a, b) => b.st.tot - a.st.tot);
       return rows;
     }
-    const plGrpRows = rows => rows.map(g => [esc(g.k), g.st.n, pct(g.st.win), plRv(g.st.avg), '<b>' + plRv(g.st.tot) + '</b>']);
-    const PL_GCOLS = l => [[l], ['Trades', 1], ['Win', 1], ['Avg', 1], ['Net', 1]];
     const plHour = g => { const m = toMin(g.time); if (m == null) return null; if (m === 330) return '05:30 daily close'; const h = Math.floor(m / 60); return h < 6 ? '00 – 06' : h < 12 ? '06 – 12' : h < 18 ? '12 – 18' : '18 – 24'; };
     const PL_HOURS = ['05:30 daily close', '00 – 06', '06 – 12', '12 – 18', '18 – 24'];
     const plBtc = g => { if (isNseSig(g)) return null; const b = mktBiasOn(g.date, g.time); return b ? MKT_LABEL[b] : null; };
@@ -28776,14 +28714,6 @@
         : { c: '', t: '✅ The gain is spread out', s: 'Without the top 5% (' + k5 + ' trades) the rest still makes ' + plRR(t5.left.tot) + ', ' + plRR(t5.left.avg) + ' a trade.' };
       return { n, st, carry, k5, t5, rows, v, top };
     }
-    function plBigKpi(b) {
-      return plKpi([
-        { l: 'Trades that make the net R', v: b.carry ? b.carry + ' of ' + b.n : '—', sub: b.carry ? 'best ' + plPct(b.carry / b.n * 100) + ' add up to all ' + plRR(b.st.tot) : 'no net gain to make', id: 'plBigCarry' },
-        { l: 'Top 5% made', v: b.t5.share != null ? Math.round(b.t5.share) + '%' : '—', sub: 'of net R · ' + b.k5 + ' trades, ' + plRR(b.t5.their), id: 'plBigShare' },
-        { l: 'Net without top 5%', v: plRR(b.t5.left.tot), t: plTone(b.t5.left.tot), sub: 'now ' + plRR(b.st.tot) },
-        { l: 'Avg without top 5%', v: plRR(b.t5.left.avg), t: plTone(b.t5.left.avg), sub: 'now ' + plRR(b.st.avg) + ' a trade' }]);
-    }
-    const plBigCallout = b => '<div class="pl-box pl-callout ' + b.v.c + '" id="plBigVerdict"><span class="pl-l">Big wins</span><b>' + esc(b.v.t) + '</b><span class="pl-s">' + esc(b.v.s) + '</span></div>';
     // ---- Months / weeks / years up and down (v.309; inside Calendar since v.355, lakky 2026-12-22: "merge Months up and down into
     // Calendar ... turn into month, week and year"): the laptop look of monthRunOf over the whole view, by the Calendar's view.
     function plMonthRun(graded, unit) {
@@ -28931,7 +28861,7 @@
       const mr = plMonthRun(graded, v);
       return { q, a: [title + ': ', tot ? cxR(tot.tot, 2) : 'no trades', tot ? ' from ' + cxN(tot.n, 'trade') + ', ' + pct(tot.win) + ' won, ' + cxR(tot.avg, 2) + ' each.' : '.'], ctl: views + navH + chips,
         main: '<div id="plMwT" class="pl-box pl-cal" data-view="' + v + '" data-m="' + m + '">' + body + '</div>',
-        cls: 'cx-sm', facts: mr.cells.concat(ranked.length >= 2 ? [wd('Best weekday', ranked[0]), wd('Worst weekday', ranked[ranked.length - 1])] : [cxF('Best weekday', '—', 'pick a longer Period (e.g. 12 Months)')]), cls: 'cx-sm',
+        cls: 'cx-sm', facts: mr.cells.concat(ranked.length >= 2 ? [wd('Best weekday', ranked[0]), wd('Worst weekday', ranked[ranked.length - 1])] : [cxF('Best weekday', 'Not known', 'pick a longer Period (e.g. 12 Months)')]),
         how: 'The figures at the side are for the whole view (' + mr.span + '). Days by the alert\'s date (IST). Tap a week or a month to open it. Up / down: a ' + v + ' at 0R or with no trades is flat and breaks a run.' };
     }
     // ---- Type x BTC trend (lakky, 2026-12-11: "if market in bullish or bearish then what type works and what does not") ----
@@ -30247,8 +30177,8 @@
           const by7 = {}; all.forEach(t => { const d = dayOf(t); if (d) by7[d] = (by7[d] || 0) + (t.pnl || 0); });
           const d7 = Object.keys(by7).sort().slice(-7), mx = Math.max(1e-9, ...d7.map(d => Math.abs(by7[d]))), f = (l, v, sub, t) => ({ l, v, sub, t: t ? 'pl-' + t : '' });
           return { q: mk === 'all' ? 'How have you done so far?' : mk === curMonthKey() ? 'How is ' + monthName(mk, 'long') + ' going?' : 'How did ' + monthName(mk, 'long') + ' go?', act: mon,
-            a: s.n ? [Math.abs(s.net) < 0.005 ? 'You are ' : 'You are ', Math.abs(s.net) < 0.005 ? 'level' : money(Math.abs(s.net), cur) + (s.net > 0 ? ' ahead' : ' behind'), inP + (left ? ', with ' + cxN(left, 'trading day') + ' left' : '') + '.'] : ['', none, ''],
-            main: '<div class="cx-two dash-eq"><div class="vw-card">' + (ts.some(t => dayOf(t)) ? '<div id="plEqSlot"></div>' : empty(none)) + '</div><div class="vw-card"><div class="vw-ch"><h4>Daily P&amp;L</h4><span class="pl-mut">last ' + cxN(d7.length, 'trading day') + '</span></div>'
+            a: s.n ? ['You are ', Math.abs(s.net) < 0.005 ? 'level' : money(Math.abs(s.net), cur) + (s.net > 0 ? ' ahead' : ' behind'), inP + (left ? ', with ' + cxN(left, 'trading day') + ' left' : '') + '.'] : ['', none, ''],
+            main: '<div class="cx-two dash-eq"><div class="vw-card">' + (ts.some(t => dayOf(t)) ? '<div id="plEqSlot"></div>' : empty(none)) + '</div><div class="vw-card"><div class="vw-ch"><h4>Daily P&amp;L</h4>' + (d7.length ? '<span class="pl-mut">last ' + cxN(d7.length, 'trading day') + '</span>' : '') + '</div>'
               + (d7.length ? '<div class="pl-box pl-daily">' + d7.map(d => '<div onclick="filterByDate(\'' + d + '\')" title="See that day\'s trades"><span>' + dayW(d) + '</span><i><b class="' + (by7[d] < 0 ? 'neg' : '') + '" style="width:' + (Math.abs(by7[d]) / mx * 100).toFixed(1) + '%"></b></i><em class="' + plTone(by7[d]) + '">' + M(by7[d]) + '</em></div>').join('') + '</div>' : empty('No trades yet.')) + '</div></div>',
             more: (act ? '<p class="cx-how" id="plDashOpen">' + dashOpenLine() + '</p>' : '') + (s.n ? '<div id="plDashNums">' + plKpi([
               f('Gross P&amp;L', M(s.net + fees), 'before ' + money(fees, cur) + ' fees', T(s.net + fees)),
