@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.388">
+  <meta name="app-version" content="2026-12-24.389">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1067,6 +1067,7 @@
       .vt-bo th:first-child{width:11%}.vt-bo th:nth-child(2){width:6%}.vt-bo th:nth-child(3){width:25%}.vt-bo th:last-child{width:14%}.vt-bo td{height:40px}.vt-bo :is(th,td){padding-left:.5rem;padding-right:.5rem}
       .vt-bs th:first-child{width:24%}.vt-bs td{height:44px}.vt-bn2 th:nth-child(1){width:9%}.vt-bn2 th:nth-child(2){width:6.5%}.vt-bn2 th:nth-child(3){width:15%}.vt-bn2 td{height:38px}
       .vt-bk th:nth-child(1){width:12.5%}.vt-bk th:nth-child(2){width:8.5%}.vt-bk th:nth-child(3){width:18%}.vt-bk th:last-child{width:15%}.vt-bk td{height:44px;line-height:1.35;padding-top:.4rem!important;padding-bottom:.4rem!important}.vt-bk :is(th,td){padding-left:.5rem;padding-right:.5rem}
+      .vt-bb th:nth-child(1){width:25%}.vt-bb th:nth-child(4){width:19%}.vt-bb th:nth-child(2){width:11%}.vt-bb th:nth-child(3){width:12%}.vt-bb th:last-child{width:20%}.vt-bb td{height:42px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}
       .vt-bv th:nth-child(1){width:15%}.vt-bv th:nth-child(2){width:10%}.vt-bv th:nth-child(3){width:33%}.vt-bv th:last-child{width:18%}.vt-bv td{height:40px}
       .vt-bp th:first-child{width:50.5%}.vt-bp th:nth-child(5){width:6.8%}.vt-bp th:last-child{width:14%}#botSetups td.num small{white-space:nowrap}.vt-bp :is(th,td){padding-left:.4rem;padding-right:.4rem}.vt-bp td{padding-top:.5rem!important;padding-bottom:.55rem!important}#sigBot .vt-lc td{height:31px;padding-top:.15rem!important;padding-bottom:.15rem!important}.vt-od th:first-child{width:46%}.vt-od td{height:48px}.vt-bg th:first-child{width:17%}.vt-bg th:last-child{width:22%}.vt-bt th:nth-child(1){width:17%}.vt-bt th:nth-child(2){width:11%}.vt-bt th:nth-child(3){width:28%}.vt-bt td{height:40px}
       .vt-bl th:nth-child(1){width:17%}.vt-bl th:nth-child(2){width:24%}.vt-bl th:last-child{width:14%}.vt-bl td{height:52px;white-space:normal!important;line-height:1.45}
@@ -27533,6 +27534,8 @@
       sets.forEach(({ s, items }) => {
         const mine = {}; items.forEach(it => { mine[it.key] = it; });
         const all = botSetItems(Object.assign({}, s, { cfg: Object.assign({}, s.cfg, BOT_SKIP_FREE), keep: builtin[s.k] || s.keep }), c, range, load);
+        // Its One trade per coin row and its Max trades row work in one go (sigCapPairs): what is out with Max trades off is out for its coin.
+        const noCap = s.custom && s.cfg.sigOne === true ? new Set(botSetItems(Object.assign({}, s, { cfg: Object.assign({}, s.cfg, { sigCap: 0 }) }), c, range, false).map(it => it.key)) : null;
         botWith(s, c, () => all.forEach(it => {
           if (!it.key || took[it.key]) return;
           const own = mine[it.key], lim = !own ? null : own.skip === "wallet" ? ["wallet", "needs " + botMoney(own.short[0]) + " of margin, " + botMoney(own.short[1]) + " free"] : LIM[own.skip], was = out.get(it.key);
@@ -27540,7 +27543,8 @@
           if (was && (was.own || !own)) return;
           if (own && !lim) { out.set(it.key, { own: 1 }); wait++; return; }   // its price is still being read: taken or not is not known yet
           // A break the with-trend setup takes is that one's, not a skip of TL breaks.
-          const why = lim || (s.k === "brk" ? null : botSkipWhy(s, c, it.pr.signal));
+          let why = lim || (s.k === "brk" ? null : botSkipWhy(s, c, it.pr.signal));
+          if (!lim && noCap && !noCap.has(it.key) && why && (why[0] === "caps" || why[1] === "left out by its filters")) why = LIM.coin;
           if (why) out.set(it.key, { it, s, why, own: !!own });
         }));
       });
@@ -27548,6 +27552,83 @@
       rows.sort((a, b) => b.t - a.t || (a.key < b.key ? -1 : 1));
       return { rows, wait, days: x.indWait };
     }
+    // ---- What blocks trades (v.385, lakky 2026-12-24: "go with all four", the filter blocker check): for one strategy of the
+    // Backtest group, how many alerts each of its filters and each limit keeps out, and what the whole backtest makes with that one
+    // a step looser or off. Reads only: nothing here goes to the bot or a draft. ----
+    // The filters of an added strategy: [setting, name, what it is set to, the same a step looser (or null), that in words].
+    function botBlkFilters(cfg) {
+      const out = [], put = (k, l, now, step, say) => out.push({ k, l, now, step: step || null, say: step ? say : "" });
+      const W = { bull: "bullish", bear: "bearish", side: "sideways", wtr: "with trend", atr: "against trend" }, M = { with: "with the trade", against: "against the trade", flat: "flat" }, words = (v, m) => String(v).split(",").map(k => m[k] || k).join(" or ");
+      if (cfg.mktFilter) { const f = String(cfg.mktFilter), s = f.split(",").indexOf("side") === -1 ? f + ",side" : ""; put("mktFilter", "BTC trend", (cfg.mktTf === "1d" ? "Day, " : "4h, ") + words(f, W), s, "sideways too"); }
+      if (cfg.mvFilter) { const f = String(cfg.mvFilter), s = f.split(",").indexOf("flat") === -1 ? f + ",flat" : ""; put("mvFilter", "BTC move, 24h", words(f, M), s, "flat too"); }
+      const g = selOf(cfg.sigGrade, SIG_GRADES).filter(x => x);
+      if (g.length && g.length < SIG_GRADES.length) { const add = SIG_GRADES.find(x => g.indexOf(x) === -1), s = g.length + 1 < SIG_GRADES.length ? SIG_GRADES.filter(x => x === add || g.indexOf(x) !== -1).join(",") : ""; put("sigGrade", "Grade", g.join(" or "), s, "grade " + add + " too"); }
+      const e = sigEmaParse(cfg.sigEma), v = sigVolParse(cfg.sigVol), a = sigAdxParse(cfg.sigAdx);
+      if (e) { const n = e.rule === "ext" ? SIG_EMA_PCTS.find(x => x > e.pct) : 0; put("sigEma", "EMA", sigEmaLabel(e.k), n ? "ext|" + e.src + "|" + e.n + "|" + n : "", n + "%"); }
+      if (v) { const n = SIG_VOL_XS.find(x => x > v); put("sigVol", "BTC volatility", "skip over " + v + "x usual", n ? String(n) : "", n + "x"); }
+      if (a) { const L = a.rule === "gt" ? SIG_ADX_LVLS.filter(x => x > a.lvl) : SIG_ADX_LVLS.filter(x => x < a.lvl).reverse(); put("sigAdx", "ADX", "skip " + (a.rule === "gt" ? "over " : "under ") + a.lvl, L.length ? a.rule + "|" + L[0] : "", (a.rule === "gt" ? "over " : "under ") + L[0]); }
+      return out;
+    }
+    // x: botCalc's, k: the strategy. { s, n: the alerts it looks at, pass: that pass every filter, own / placed: this strategy's trades,
+    // many: alerts two or more filters keep out, base, rows, wait }. A row: { l, now, type, n: alerts it keeps out, only: those nothing
+    // else of its filters does, step, off }; step / off: { say, dn, dr, dd, k } next to base. The runs are botSim's own, on copies.
+    function botBlocks(x, c, o, range, k, load) {
+      const y = x.on.find(z => z.s.k === k) || x.on[0]; if (!y) return null;
+      const s = y.s, F = s.custom ? botBlkFilters(s.cfg) : [], free = Object.assign({}, s.cfg, BOT_SKIP_FREE), ctx = c2 => ({ c: c2, coins: Object.fromEntries(c.trendCoins.map(b => [b, 1])), warn: [] });
+      // An own setup of the bot has one filter: BTC flat (fib) or BTC's trend (with trend).
+      const wide = { brk: s.keep, fib: g => !!coinOf(g), trend: g => !!coinOf(g) && c.trendCoins.indexOf(coinOf(g)) !== -1 }[s.k];
+      const all = botSetItems(Object.assign({}, s, { cfg: s.custom ? free : s.cfg, keep: wide || s.keep }), c, range, load);
+      // Which alerts a filter keeps, one setting at a time, by the test the Signals rows use.
+      const T = { mktFilter: mktPassSig, mvFilter: mktPassSig, sigGrade: g => sigGradePass(g, sigGradeKey()), sigEma: g => sigEmaPass(g, sigEmaOpt()), sigVol: g => sigVolPass(g, sigVolParse(state.ui.sigVol)), sigAdx: g => sigAdxPass(g, sigAdxParse(state.ui.sigAdx)) };
+      const bits = (key, v) => botWith(Object.assign({}, s, { cfg: Object.assign({}, free, { [key]: v }) }), c, () => all.map(it => T[key](it.pr.signal)));
+      F.forEach(f => { f.ok = bits(f.k, s.cfg[f.k]); f.okStep = f.step ? bits(f.k, f.step) : null; });
+      if (s.k === "fib") { const at = m => all.map(it => { const v = botDayMove(it.pr.signal); return v != null && Math.abs(v) < m; }); F.push({ l: "BTC flat", now: "under " + c.fibFlat + "% from 05:30 IST", ok: at(c.fibFlat), okStep: at(c.fibFlat + 1), say: "under " + (c.fibFlat + 1) + "%" }); }
+      if (s.k === "trend") { const X = ctx(c), side = all.map(it => botBias(it.pr.signal, c) === "side"), ok = all.map(it => botWithTrend(it.pr.signal, X)); F.push({ l: "BTC trend", now: c.trendTf + ", with trend", ok, okStep: ok.map((v, i) => v || side[i]), say: "sideways too" }); }
+      const capped = (L, cap) => !s.custom ? L : botWith(Object.assign({}, s, { cfg: Object.assign({}, s.cfg, { sigCap: cap }) }), c, () => inSigScope(() => withOutcomeCache(() => { if (!sigLimitOn()) return L; const keep = new Set(sigCapPairs(L.map(it => it.pr))); return L.filter(it => keep.has(it.pr)); })));
+      const others = [].concat(...x.on.filter(z => z !== y).map(z => z.items)), cap0 = s.custom && Number.isInteger(s.cfg.sigCap) && s.cfg.sigCap >= 1 && s.cfg.sigCap <= 10 ? s.cfg.sigCap : 0;
+      const pick = (swap, by) => all.filter((it, i) => F.every(f => (f === swap ? by : f.ok)[i]));
+      const run = (mine, c2, lim) => {
+        const sim = botSim(others.concat(mine).map(it => { const z = Object.assign({}, it); lpPutBack(z); return z; }), c2 || c, Object.assign({ coin: o.coin, kill: o.kill, rate: o.rate, lp: x.lp, wallet: botWalletLim(o) }, lim)), done = sim.taken.filter(it => it.o).sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
+        return { sim, done, st: sigRunStats(done.map(it => it.o.r)), n: sim.taken.length, free: () => run(mine, c2, Object.assign({}, lim, { wallet: null })) };
+      };
+      const mine = pick(), cut = capped(mine, cap0), base = run(cut), baseK = new Set(base.done.map(it => it.key)), rows = [];
+      // The change against now, and what it is worth: better in the older and the newer half of the period, at no worse a fall.
+      const mid = range.from && range.to ? (tgtAlertMs({ date: range.from, time: "00:00" }) + tgtAlertMs({ date: range.to, time: "23:59" })) / 2 : all.length ? all.map(it => it.t).sort((a, b) => a - b)[all.length >> 1] : 0;
+      const half = r => [r.done.reduce((a, it) => a + (it.t <= mid ? it.o.r : 0), 0), r.done.reduce((a, it) => a + (it.t > mid ? it.o.r : 0), 0)], h0 = half(base);
+      // With the wallet counted, which trades fit can shift by luck of the order they came in: a gain has to be there without it too.
+      const wOn = !!botWalletLim(o); let base1 = null;
+      const freeUp = r => { base1 = base1 || base.free(); return r.free().st.tot > base1.st.tot + 1e-9; };
+      const diff = (say, r) => {
+        const h = half(r), d = h.map((v, i) => v - h0[i]), dr = r.st.tot - base.st.tot, rK = new Set(r.done.map(it => it.key)), moved = r.done.filter(it => !baseK.has(it.key)).length + base.done.filter(it => !rK.has(it.key)).length;
+        const same = r.n === base.n && Math.abs(dr) < 1e-9;
+        const k2 = same ? "same" : moved < BOT_BLK_MIN ? "few" : dr <= 0 ? "worse" : d[0] > 0 && d[1] > 0 && r.st.maxDD <= base.st.maxDD * 1.1 + 1e-9 && (!wOn || freeUp(r)) ? "better" : "maybe";
+        return { say, n: r.n, dn: r.done.length - base.done.length, tot: r.st.tot, dr, avg: r.st.avg, maxDD: r.st.maxDD, dd: r.st.maxDD - base.st.maxDD, half: d, k: k2 };
+      };
+      F.forEach(f => {
+        const fail = f.ok.map(v => !v), only = all.filter((it, i) => fail[i] && F.every(g => g === f || g.ok[i])).length;
+        rows.push({ id: f.k || s.k, l: f.l, now: f.now, type: "filter", n: fail.filter(Boolean).length, only, step: f.okStep ? diff(f.say, run(capped(pick(f, f.okStep), cap0))) : null, off: diff("off", run(capped(pick(f, all.map(() => true)), cap0))) });
+      });
+      const kept = r => r.sim.all.filter(it => it.s === s.k && it.skip), word = SIG_CAP_WINS.find(w => w.k === (s.cfg.sigCapWin || "1d")) || SIG_CAP_WINS[2];
+      if (cap0) { const n = mine.length - capped(mine, 0).length, m = mine.length - cut.length - n, up = Math.min(10, cap0 + 3); rows.push({ id: "sigCap", l: "Max trades", now: cap0 + " in " + (word.k === "4h" ? "4 hours" : "1 " + word.word), type: "limit", n: m, only: m, step: up > cap0 ? diff(String(up), run(capped(mine, up))) : null, off: diff("off", run(capped(mine, 0))) }); }
+      const lim = (id, l, now, why, step, off) => { const n = kept(base).filter(it => it.skip === why).length; rows.push({ id, l, now, type: "limit", n, only: n, step: step ? diff(step[0], run(cut, Object.assign({}, c, step[1]))) : null, off: off ? diff("off", run(cut, Object.assign({}, c, off))) : null }); };
+      if (o.rate && c.newsMin > 0) lim("news", "News pause", c.newsMin + " min each side", "news", c.newsMin > 15 ? ["15 min", { newsMin: 15 }] : null, { newsMin: 0 });
+      const caps = [["maxPerHour", "an hour"], ["maxPer4h", "in 4 hours"], ["maxPerDay", "a day"], ["maxSidePerDay", "a side a day"]].filter(z => c[z[0]] > 0);
+      if (o.rate && caps.length) lim("rate", "New trades limit", caps.map(z => c[z[0]] + " " + z[1]).join(", "), "rate", ["double", Object.fromEntries(caps.map(z => [z[0], c[z[0]] * 2]))], Object.fromEntries(caps.map(z => [z[0], 0])));
+      if (o.coin && c.maxOpen > 0) lim("open", "Max open at once", String(c.maxOpen), "open", ["double", { maxOpen: c.maxOpen * 2 }], { maxOpen: 0 });
+      if (o.kill && c.killR > 0) lim("kill", "Kill switch", c.killR + "R", "kill", ["double", { killR: c.killR * 2 }], { killR: 0 });
+      // The wallet (v.387): not a filter, a row of its own. Looser = a wallet twice the size; off = not counted.
+      const W = botWalletLim(o), skN = why => kept(base).filter(it => it.skip === why).length;
+      if (W) { const n = skN("wallet"); rows.push({ id: "wallet", l: "Wallet size", now: botMoney(W.cash), type: "limit", n, only: n, step: diff("double", run(cut, c, { wallet: Object.assign({}, W, { cash: W.cash * 2 }) })), off: diff("off", run(cut, c, { wallet: null })) }); }
+      if (W && skN("size")) { const n = skN("size"); rows.push({ id: "size", l: "Order too small", now: "over " + c.minOrderX + "x your risk", type: "limit", n, only: n, step: null, off: null }); }
+      // One trade per coin: the bot's own rule, so it is counted and never loosened.
+      if (o.coin) { const n = kept(base).filter(it => it.skip === "coin").length + (mine.length - capped(mine, 0).length); rows.push({ id: "coin", l: "One trade per coin", now: "the bot's own rule", type: "limit", n, only: n, step: null, off: null }); }
+      const fails = all.map((it, i) => F.filter(f => !f.ok[i]).length);
+      return { s, n: all.length, pass: mine.length, many: fails.filter(v => v > 1).length, one: fails.filter(v => v === 1).length, placed: base.sim.taken.filter(it => it.s === s.k).length, base, rows, wait: all.filter(it => it.need).length, items: cut, days: x.indWait };
+    }
+    const BOT_BLK_MIN = 10;   // fewer trades changed (in or out) than this says nothing
+    const BOT_BLK_K = { better: ["Worth a test", "pl-pos"], maybe: ["Not steady", "pl-warn"], few: ["Too few trades", "pl-mut"], worse: ["Keep it", ""], same: ["No difference", "pl-mut"], rule: ["Always on", "pl-mut"] };
+    // A row's verdict: the best of its two changes, the smaller one when it is worth a test by itself.
+    function botBlkSay(r) { if (r.step && r.step.k === "better") return r.step; const L = [r.step, r.off].filter(Boolean), rank = ["better", "maybe", "worse", "few", "same"]; return L.length ? L.slice().sort((a, b) => rank.indexOf(a.k) - rank.indexOf(b.k) || b.dr - a.dr)[0] : null; }
     // Skipped = the live bot's own log only. rows: of the strategies on now. old: of the ones turned off since (lakky,
     // 2026-12-24: "i have already discontinued these setups"), kept but apart. first: when its log starts (ms).
     function botSkipAll(S, c, range, load) {
@@ -29146,6 +29227,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.389', pr: 293, title: 'What blocks trades: every filter counted', pts: ['Signals → Auto trade → Backtest has a new button, What blocks trades: for the strategy that is on, how many alerts each filter and limit keeps out, and how many only that one does', 'Next to each: what the backtest gains or loses in R with it a step looser, and off. Worth a test shows only when both halves of the period gain and the worst fall stays about the same. It changes nothing on the bot', 'Fixed: Recent alerts said max trades for alerts skipped because the coin already had a trade'] },
       { v: '2026-12-24.388', pr: 295, title: 'A daily check for wrong numbers', pts: ['Every morning GitHub reads your real data and the journal\'s own pages and looks for numbers that don\'t make sense: big stocks missing from the scanner, the same count in 3 Months and All, bot trades missing from the journal and more', 'A new problem goes to your phone once, and again after a week if it is still there. Settings → Number check has the last result'] },
       { v: '2026-12-24.387', pr: 292, title: 'Auto trade backtest counts your wallet', pts: ['Signals → Auto trade → Backtest leaves out the trades your CoinDCX wallet can\'t hold: each one keeps its margin until it closes, at the size the bot would order. Result says how many fit, and how many would at half the risk', 'Pick Same size all along, Grows and falls with results or Not counted, or type another amount to see what more money would do', 'Recent alerts names them: Wallet too small, with the margin needed and what was free. The live bot is not changed'] },
       { v: '2026-12-24.386', pr: 294, title: 'Weekly bot summary on your phone', pts: ['Every Sunday at about 10 AM: what the live bot traded that week, in R and rupees, and what it skipped and why', 'It says if the bot did better or worse than the backtest, trade by trade, and names trades it should have taken but could not (like not enough money in the wallet)', 'It comes through ntfy like your other phone alerts. Turning phone alerts off stops it too'] },
@@ -31184,7 +31266,7 @@
     // views open at once; the backtest of its setups (botCalc) is worked out when a view that shows it is open. ----
     const PL_BOTG = ['Live bot', 'Backtest', 'Account manager'];
     const PL_BOT = [['now', 'Now', 0], ['strats', 'Strategies', 0], ['seen', 'Activity', 0], ['skip', 'Skipped', 0], ['lvb', 'Against the backtest', 0], ['vs', 'Trade by trade', 0], ['dd', 'Drawdown alert', 0],
-      ['res', 'Result', 1], ['sets', 'Setups', 1], ['months', 'Months', 1], ['trades', 'Trades', 1], ['lp', 'Losing phase', 1], ['rules', 'Rules and limits', 1], ['recent', 'Recent alerts', 1],
+      ['res', 'Result', 1], ['sets', 'Setups', 1], ['months', 'Months', 1], ['trades', 'Trades', 1], ['lp', 'Losing phase', 1], ['rules', 'Rules and limits', 1], ['recent', 'Recent alerts', 1], ['block', 'What blocks trades', 1],
       ['plan', 'What to risk', 2], ['worst', 'Worst cases', 2], ['ahead', 'Months ahead', 2], ['part', 'Each strategy', 2], ['sweep', 'Stops and exits', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
     const plDayEnd = () => dayCutoff() ? hhmm(dayCutoff()) + ' IST' : 'midnight';
     const plWarn = (t, id) => '<p class="pl-warn"' + (id ? ' id="' + id + '"' : '') + '>' + t + '</p>', plLinkBtn = (t, fn) => '<button type="button" class="pl-a" onclick="' + fn + '">' + t + '</button>';
@@ -31226,7 +31308,7 @@
           + (!x ? '' : n && !tgtBusy && !slcBusy && (tgtFail || slcFail || navigator.onLine === false) ? plWarn('Could not read prices for ' + al + (navigator.onLine === false ? ' (offline)' : ' (Delta did not answer)') + '. ' + plLinkBtn('Retry', 'tgtRetry()'), 'botLoading')
             : n || tgtBusy || slcBusy ? plWarn('Reading prices: ' + al + ' to go' + (tgtProg ? ' (' + tgtProg.done + ' of ' + tgtProg.total + ')' : '') + '. The numbers fill in as they come.', 'botLoading') : tgtFail || slcFail ? plWarn('Some prices could not be read. ' + plLinkBtn('Retry', 'tgtRetry()'), 'botLoading') : '') + '</div>';
       };
-      const bt = fn => () => { const x = X(), r = { ctl: top(), ...fn(x) }; if (vwKey('bot', PL_BOT) !== 'recent' && !x.sim.taken.length && x.on.length && !x.waitN && !x.botWaiting) r.ctl += '<p class="pl-mut">' + to('recent', 'See why the alerts were skipped') + '</p>'; return r; }, none = x => ['', x.waitN || x.botWaiting ? 'Reading prices' : 'No trades in this period', x.waitN || x.botWaiting ? '…' : x.on.length ? '.' : ': every setup is Out.'];
+      const bt = fn => () => { const x = X(), r = { ctl: top(), ...fn(x) }; if (['recent', 'block'].indexOf(vwKey('bot', PL_BOT)) === -1 && !x.sim.taken.length && x.on.length && !x.waitN && !x.botWaiting) r.ctl += '<p class="pl-mut">' + to('recent', 'See why the alerts were skipped') + '</p>'; return r; }, none = x => ['', x.waitN || x.botWaiting ? 'Reading prices' : 'No trades in this period', x.waitN || x.botWaiting ? '…' : x.on.length ? '.' : ': every setup is Out.'];
       // Your wallet in this backtest: how it counts, and its size (empty = the real one).
       const wal = botWallet(), walNow = botWalletLim(o), walSeg = () => '<div class="bot-in" id="botWalBar"><span>Your wallet</span><div class="pl-seg sm">' + [['same', 'Same size all along'], ['grow', 'Grows and falls with results'], ['off', 'Not counted']].map(y => plChip(o.wal === y[0], y[1], "botSetOpt('wal','" + y[0] + "')", 'data-botwal="' + y[0] + '"')).join('') + '</div>'
         + '<label><input type="number" step="any" min="0" inputmode="decimal" id="botWalCash" aria-label="Wallet size" placeholder="' + (wal ? (wal.v * botFx()).toFixed(0) : 'not read') + '" value="' + (o.cash > 0 ? +(o.cash * botFx()).toFixed(2) : '') + '" onchange="botSetOpt(\'cash\',this.value)"><span>' + esc(cur) + '</span></label>' + (o.cash > 0 ? plLinkBtn(wal ? 'Use my real one, ' + M(wal.v) : 'Clear', "botSetOpt('cash','')") : '') + '</div>';
@@ -31368,6 +31450,19 @@
               r.took ? '<b class="pl-pos">Traded</b>' + (r.label ? ' <span class="pl-mut">closed by ' + esc(r.label) + '</span>' : '') : '<b>Skipped, ' + esc(botSkipCatLabel(r.cat)) + '</b> <span class="pl-mut">' + esc(r.why) + '</span>', r.r != null ? (r.took ? '' : '<span class="pl-mut">if taken</span> ') + '<b title="' + esc(r.label) + '">' + plRv(r.r) + '</b>' : '<span class="pl-mut">' + esc(ST[r.st] || r.st) + '</span>'] })), { id: 'botRecTable', cls: 'pl-stack t1 vt vt-bk', empty: 'None of these in this period.' }),
             facts: [cxF('Traded', cxInt(A.n), A.d ? R(A.r) + ', ' + A.w + 'W / ' + (A.d - A.w) + 'L' : 'no result yet', A.d ? T(A.r) : ''), cxF('Skipped', cxInt(K.n), K.d ? 'if taken ' + R(K.r) + ', ' + K.w + 'W / ' + (K.d - K.w) + 'L' : 'no result yet'), top1 ? cxF('Most common reason', esc(botSkipCatLabel(top1[0])), cxInt(top1[2].length) + ' of ' + cxInt(K.n)) : null].filter(Boolean),
             how: 'Every alert the strategies on now look at, played by their filters and the limits under Rules and limits. The traded ones are the same as in Result and Trades. If taken = the skipped alert played with that strategy\'s exits, 1R a trade, fees in; skipped alerts can overlap on one coin, so that total is not a second backtest.' + (cats.some(y => y[0] === 'kill') ? ' Kill switch: once this backtest falls ' + c.killR + 'R it takes nothing more in the period, so a longer Period can count more there.' : '') + ' What the live bot itself skipped is under Live bot, Skipped.' };
+        }),
+        block: bt(x => {
+          const q = 'Which filter blocks the most trades?', K = x.on.map(y => [y.s.k, esc(y.s.label)]), k = K.length ? vwSub('botBlk', K) : '', v = K.length ? botBlocks(x, c, o, range, k, true) : null;
+          if (!v || !v.n) return { q, a: x.on.length && !x.waitN && !x.botWaiting ? ['', 'No alert in this period', ' for the strategies on now.'] : none(x) };
+          const wait = (v.wait && (tgtBusy || slcBusy)) || x.botWaiting || x.indWait, F = v.rows.filter(r => r.type === 'filter').sort((a, b) => b.n - a.n), L = v.rows.filter(r => r.type === 'limit').sort((a, b) => b.n - a.n), b0 = v.base, hi = F.concat(L).sort((a, b) => b.n - a.n)[0];
+          const best = v.rows.map(r => ({ r, d: botBlkSay(r) })).filter(z => z.d && z.d.k === 'better' && z.r.id !== 'wallet').sort((a, b) => b.d.dr - a.d.dr)[0], dn = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + ' trade' + (Math.abs(n) === 1 ? '' : 's');
+          const cell = d => !d ? '<span class="pl-mut">none</span>' : d.k === 'same' ? '<span class="pl-mut">no change</span><small>' + esc(d.say) + '</small>' : '<b>' + plRv(d.dr) + '</b><small>' + esc(d.say === 'off' ? '' : d.say + ', ') + dn(d.dn) + '</small>';
+          const row = r => { const d = botBlkSay(r), w = r.id === 'wallet' ? ['Your money', 'pl-mut'] : BOT_BLK_K[d ? d.k : 'rule']; return { attr: 'data-botblk="' + r.id + '"', cells: ['<b>' + esc(r.l) + '</b><small>' + esc(r.now) + '</small>', cxInt(r.n) + '<small>' + pct(r.n / v.n * 100) + '</small>', cxInt(r.only), cell(r.step), cell(r.off), '<b class="' + w[1] + '">' + w[0] + '</b>' + (d && r.id !== 'wallet' && (d.k === 'better' || d.k === 'maybe') ? '<small>' + esc(d.say === 'off' ? 'off' : d.say) + ': ' + (d.dd > 0.05 ? 'worst fall ' + d.dd.toFixed(1) + 'R deeper' : d.dd < -0.05 ? 'worst fall ' + Math.abs(d.dd).toFixed(1) + 'R smaller' : 'same worst fall') + '</small>' : '')] }; };
+          return { q, act: set, ctl: top() + (K.length > 1 ? vwSeg('bot', 'botBlk', K, k) : '') + walSeg() + (v.wait && (tgtBusy || slcBusy) ? plWarn('Reading prices for ' + cxN(v.wait, 'alert') + ': the R fills in as they come.', 'botBlkWait') : ''),
+            a: hi && hi.n ? ['', hi.l + ' blocks the most: ' + cxInt(hi.n) + ' of ' + cxInt(v.n) + ' alerts', '. ' + (wait ? '' : best ? 'Worth a test: ' + best.r.l + ' ' + (best.d.say === 'off' ? 'off' : 'at ' + best.d.say) + ', ' + R(best.d.dr) + '.' : 'No single change made it steadily better.')] : ['', 'Nothing blocks it', ' in this period.'],
+            main: plTbl([['Filter or limit', 0, '', 'w2'], ['Blocks', 1, 'title="Alerts it says no to, whatever the other filters say"'], ['Only this one', 1, 'title="Alerts every other filter lets in"'], ['A step looser', 1, 'title="What the whole backtest gains or loses"'], ['Off', 1, 'title="What the whole backtest gains or loses"'], ['Verdict', 0, '', 'wd']], F.concat(L).map(row), { id: 'botBlkTable', cls: 'pl-stack t1 vt vt-bb', whole: 1 }),
+            facts: [cxF('Alerts it looked at', cxInt(v.n), 'traded ' + cxInt(v.placed), '', 'botBlk_n'), cxF('Now', b0.st.n ? R(b0.st.tot) : 'no trades', b0.st.n ? cxN(b0.st.n, 'closed trade') + ', worst fall ' + b0.st.maxDD.toFixed(1) + 'R' : '', T(b0.st.tot || 0), 'botBlk_now'), F.length ? cxF('Blocked by one filter', cxInt(v.one), 'by two or more: ' + cxInt(v.many), '', 'botBlk_one') : null].filter(Boolean),
+            how: 'Look only: nothing here changes the bot. With your wallet counted, a trade that gets in can push out another one, so a filter can cost less or more than with Not counted. Each change is the whole backtest played again with that one thing changed and the rest as it is, limits included; the R is the gain or loss next to now, fees in. One alert can fail several filters, so Blocks adds up to more than the alerts. Only this one = it gets in once this filter alone is off, though a limit can still stop it. Worth a test = more R in both halves of the period, at least ' + BOT_BLK_MIN + ' trades changed, a worst fall at most a tenth deeper, and a gain with the wallet not counted too. Not steady = more R, but not all of that. The past can flatter a change: try it on the ' + (v.s.kind === 'fib' ? 'Fib' : 'Trendline') + ' tab first.' };
         }),
         rules: bt(x => {
           const caps = [c.maxPerHour > 0 ? c.maxPerHour + ' an hour' : '', c.maxPer4h > 0 ? c.maxPer4h + ' in 4 hours' : '', c.maxPerDay > 0 ? c.maxPerDay + ' a day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side a day' : '', c.newsMin > 0 ? 'none within ' + c.newsMin + ' min of news' : ''].filter(Boolean).join(', '), tog = (k, on, l) => '<button type="button" class="pl-btn' + (on ? ' ink' : '') + '" data-botlim="' + k + '" aria-pressed="' + on + '" onclick="botSetOpt(\'' + k + '\')">' + (on ? 'On' : 'Off') + '</button>', live = l && l.config, at = live ? l.read : state.ui.botCfg && state.ui.botCfg.at;

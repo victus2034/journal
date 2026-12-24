@@ -10029,6 +10029,23 @@ async function autoTradeRun() {
       out.btc = sk.filter(r => r.cat === 'btc').length;
       out.btcOk = v.rows.every(r => (r.cat === 'btc') === (mktDayRel(mktBiasOn(r.g.date, r.g.time), r.g.side === 'short' ? 'short' : 'long') !== 'wtr'));
       if (was === undefined) delete state.ui.mktTf; else state.ui.mktTf = was;
+      // v.388 What blocks trades: every change it shows is the backtest played by the tab itself with that setting, and nothing is left changed.
+      // Three strategies: all filters at once (alerts fail several), then ones where a single filter or the cap is what blocks.
+      let blkMoved = 0; out.blk = '';
+      for (const put of [{ mvFilter: 'with', sigGrade: 'A', sigCap: 2, sigOne: true }, { mvFilter: '', sigGrade: 'A', mktFilter: '', sigCap: 1, sigOne: true }, { mvFilter: '', sigGrade: '', sigCap: 1 }]) {
+        const one = Object.assign({}, mine, { cfg: Object.assign({}, mine.cfg, put) }), x = botCalc([one], c, o, range), uiWas = JSON.stringify([state.ui, state.botDraft]), b = botBlocks(x, c, o, range, '', false), uiSame = JSON.stringify([state.ui, state.botDraft]) === uiWas, bad = [];
+        const eq = (id, d, ch, c2) => { const z = botCalc([Object.assign({}, one, { cfg: Object.assign({}, one.cfg, ch) })], c2 || c, o, range); if (!d || d.n !== z.sim.taken.length || Math.abs(d.tot - z.st.tot) > 1e-9 || Math.abs(d.maxDD - z.st.maxDD) > 1e-9) bad.push(id + ':' + (d && d.n) + '/' + z.sim.taken.length); };
+        const F = botBlkFilters(one.cfg), row = id => b.rows.find(r => r.id === id) || {};
+        F.forEach(f => { eq(f.k, row(f.k).off, { [f.k]: '' }); if (f.step) eq(f.k + '+', row(f.k).step, { [f.k]: f.step }); });
+        eq('cap', row('sigCap').off, { sigCap: 0 }); eq('cap+', row('sigCap').step, { sigCap: put.sigCap + 3 });
+        b.rows.forEach(r => { if (r.off && r.off.dn) blkMoved++; });
+        if (c.killR > 0) eq('kill', row('kill').off, {}, Object.assign({}, c, { killR: 0 }));
+        // The wallet's own rows: a small one, twice it, and not counted.
+        const oW = Object.assign({}, o, { wal: 'same', cash: 25 }), xW = botCalc([one], c, oW, range), bW = botBlocks(xW, c, oW, range, '', false), rW = bW.rows.find(r => r.id === 'wallet') || {}, wOf = q => botCalc([one], c, Object.assign({}, oW, q), range).sim.taken.length;
+        if (!rW.off || rW.n !== xW.sim.skip.wallet || rW.step.n !== wOf({ cash: 50 }) || rW.off.n !== wOf({ wal: 'off' }) || bW.base.n !== xW.sim.taken.length) bad.push('wallet:' + JSON.stringify([rW.n, xW.sim.skip.wallet, bW.base.n]));
+        const ok = F.length === ['mktFilter', 'mvFilter', 'sigGrade'].filter(k => one.cfg[k]).length && b.base.n === x.sim.taken.length && Math.abs(b.base.st.tot - x.st.tot) < 1e-9 && b.n === hand.length && b.one + b.many + b.pass === b.n && b.rows.every(r => r.only <= r.n);
+        if (!ok || !uiSame || bad.length) out.blk += JSON.stringify({ ok, uiSame, bad, n: [b.n, hand.length], f: F.map(f => f.k), one: b.one, many: b.many, pass: b.pass }); }
+      if (blkMoved < 2) out.blk += 'nothing is blocked by one filter alone: ' + blkMoved;
       const gA = await run([Object.assign({}, mine, { cfg: Object.assign({}, mine.cfg, { sigGrade: 'A', sigCap: 0 }) })]);
       out.cats = [...new Set(v.rows.concat(gA.rows).map(r => r.cat))].sort().join();
       // Live bot -> Skipped is the bot's own log only, and it knows when that starts.
@@ -10055,12 +10072,13 @@ async function autoTradeRun() {
       const chip = k => { const e = document.querySelector('[data-botrec="' + k + '"]'); return e ? +e.textContent.replace(/[^0-9]/g, '') : -1; };
       const nAll = chip(''), nT = chip('took'), nS = chip('skip'), res = botCalc(botSetups().S, c, botOpt(), sigPeriodRange());
       botRecPick('skip'); const onlySkip = [...document.querySelectorAll('[data-botrecrow]')].every(e => e.dataset.botrecrow !== 'took');
-      out.page = nav.endsWith('Rules and limits,Recent alerts') && nAll === nT + nS && nT === res.sim.taken.length && nS > 0 && onlySkip; out.pageN = [nAll, nT, nS, res.sim.taken.length];
+      out.page = nav.endsWith('Rules and limits,Recent alerts,What blocks trades') && nAll === nT + nS && nT === res.sim.taken.length && nS > 0 && onlySkip; out.pageN = [nAll, nT, nS, res.sim.taken.length];
+      vwSet('bot', 'block'); out.blkPage = document.querySelectorAll('#botBlkTable [data-botblk]').length > 0;
       delete state.ui.botRecF; vwSet('bot', 'skip'); window.__oldLook = old; plSync();
       save(); renderSignalsTable();
       return out;
     });
-    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
       ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
