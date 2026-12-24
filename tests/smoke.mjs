@@ -11909,6 +11909,7 @@ async function bestSettingsRun() {
     const pre = await page.evaluate(() => ({ btn: !!document.getElementById('sigBestRun'), warn: (document.getElementById('sigBestWarn') || {}).innerText || '', table: !!document.getElementById('sigBestTable') }));
     check(pre.btn && /partly luck/.test(pre.warn) && !pre.table, 'card before the search: ' + JSON.stringify(pre));
     const out = await page.evaluate(async () => {
+      BS.keepMemo = true;   // the scored mixes are looked at below
       await bsRun();
       const r = BS.res;
       if (!r || r.err) return { err: r && r.err || 'no result' };
@@ -12445,9 +12446,28 @@ async function searchLanesRun() {
       const go = async n => { bsLanesSet(n); state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; BS.all = null; await bsRunAll(); return [rows(), BS.all.rows.length, BS.all.helperErr || '', JSON.stringify([BS.res.opt.mode, BS.res.opt.rank, BS.res.combo.cfg, BS.res.combo.st]), BS.busy, BS.all.helpers.length, !!(BS.res.phases)]; };
       // This page's clock is set to the fixture's day: the helpers' too (a real page and its helpers share one).
       const page0 = bsHelperPage; window.bsHelperPage = { toString: () => 'function () { (' + page0 + ')(); const D = Date, off = ' + Date.now() + ' - D.now(); self.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }' };
-      out.one = await go(1);
-      const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { out.most = Math.max(out.most, h.filter(x => x.job).length + (BS.all.now ? 1 : 0)); const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
-      const at = JSON.stringify(state.ui.bsOpt); out.three = await go(3); clearInterval(look);
+      const away = bsAway; window.bsAway = () => false; out.one = await go(1); window.bsAway = away;   // one after the other, in the page itself
+      let full = false; out.idle = 0;
+      const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { const n = h.filter(x => x.job).length; out.most = Math.max(out.most, n); if (n === 3) full = true; else if (full && BS.all.ways.length) out.idle++; const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
+      // The page saves its alerts while it searches (here a list cut in half): a helper goes on with the ones it was given.
+      const list0 = await idbGet(SIG_KEY), heard = sigChannel && sigChannel.onmessage; if (sigChannel) sigChannel.onmessage = null;
+      await idbPut(SIG_KEY, JSON.stringify(state.signals.filter((g, i) => i % 2))); const other = new BroadcastChannel(SIG_KEY), tell = setInterval(() => other.postMessage(1), 300);
+      out.three = await go(3); clearInterval(look); clearInterval(tell); other.close(); await idbPut(SIG_KEY, list0); if (sigChannel) sigChannel.onmessage = heard;
+      // Kept (v.380): the whole run, opened again; then one cut short, gone on with from other settings on the tab.
+      const all1 = () => JSON.stringify([BS.res.combo, BS.res.oos, BS.res.dims, BS.res.top, BS.res.phases]), rep1 = () => { vwSet('best', 'rep'); return document.getElementById('sigBest').innerText; };
+      window.__oldLook = false; plSync(); await bsPastLine; const m = BS.past[0], full0 = all1(), text0 = rep1(); out.past = [m.type, m.n, m.total];
+      BS.res = BS.ctx = BS.all = null; await bsPastOpen(m.id); out.open = [rows() === out.three[0], all1() === full0, rep1().replace(/A kept result, searched [^\n]*\n+/, '').replace(/\s+/g, ' ') === text0.replace(/\s+/g, ' ')];
+      const d = await idbGet('bsPast:' + m.id), ks = Object.keys(d.got); ks.slice(4).forEach(k => delete d.got[k]); await idbPut('bsPast:' + m.id, d); await idbPut('bsPast', BS.past = BS.past.map(x => x.id === m.id ? Object.assign({}, x, { n: 4 }) : x));
+      state.ui.sigTgt = '3R'; BS.res = BS.ctx = BS.all = null; vwSet('best', 'all'); out.goOn = !!document.getElementById('sigBestGoOn');
+      const ran = [], make = bsHelper; window.bsHelper = (...a) => { const h = make(...a), post = h.w.postMessage.bind(h.w); h.w.postMessage = x => { if (x.job) ran.push(x.job.mode + x.job.rank); post(x); }; return h; };
+      await bsPastGo(m.id); window.bsHelper = make; await bsPastLine; out.on = [rows() === out.three[0], all1() === full0, state.ui.sigTgt, BS.past.length, BS.past[0].n, ran.length === ks.length - 4];
+      // One search with Find best settings = the same one in the page.
+      state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; await bsRun(); const here = all1(); await bsGo(); await bsPastLine;
+      out.single = [all1() === here, !!BS.ctx, BS.past.length, BS.past[0].type];
+      // A kept result's report is drawn with the daily candles of every alert the search had (without them its EMA filter left trades out).
+      sigEmaData.clear(); BS.res = BS.ctx = null; await bsPastOpen(BS.past[0].id); const days = BS.ctx.raw.filter(p => !isNseSig(p.signal)), t9 = BS.res.top.concat(BS.res.combo);
+      out.days = [days.length > 0 && days.every(p => sigEmaEnough(sigEmaData.get(sigEmaDataKey(sigEmaSym(p.signal, 'coin'))), tgtAlertMs(p.signal))), t9.length > 1 && t9.every(t => { const x = bsEval(t.cfg, BS.ctx).st; return x.n === t.st.n && Math.abs(x.tot - t.st.tot) < 1e-9; })];
+      await bsPastDel(BS.past[0].id); out.del = BS.past.length;
       // Another tab in front: Chrome runs this page's timers once a minute. A search does not wait for them.
       const timer = window.setTimeout; window.setTimeout = (f, ms, ...x) => timer(f, 60e3, ...x);
       BS.prog = { t0: Date.now() }; BS.drawn = 0;
@@ -12464,7 +12484,12 @@ async function searchLanesRun() {
       delete state.ui.bsOpt; BS.all = null; save(); return out;
     });
     check(r.one[1] === 13 && r.three[1] === 13 && r.one[0] === r.three[0] && r.one[3] === r.three[3] && !r.three[2] && r.three[6], 'three at a time = one at a time: ' + JSON.stringify([r.one[1], r.three[1], r.one[0] === r.three[0], r.one[3] === r.three[3], r.three[2], r.diff]));
-    check(r.most >= 2 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
+    check(r.past.join() === 'all,13,13' && r.open.every(Boolean), 'a kept run opens as it was: ' + JSON.stringify([r.past, r.open]));
+    check(r.goOn && r.on.join() === 'true,true,1R,2,13,true', 'a run cut short goes on from there, on its own settings: ' + JSON.stringify([r.goOn, r.on]));
+    check(r.single.join() === 'true,true,3,one' && r.del === 2, 'Find best settings outside the page = in it, kept, and deleted: ' + JSON.stringify([r.single, r.del]));
+    check(r.days.every(Boolean), 'a kept result is drawn with the candles its search had: ' + JSON.stringify(r.days));
+    check(r.idle <= 3, 'a free place stayed empty while searches waited: ' + r.idle);
+    check(r.most === 3 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
     check(r.hidden === 'went on', 'a search goes on with another tab in front: ' + r.hidden);
     check(r.broke[1] === 13 && r.broke[0] === r.one[0] && !!r.broke[2], 'a helper that fails gives its search back: ' + JSON.stringify(r.broke.slice(1, 3)));
     check(r.stop[0] < 20000 && !r.stop[1] && r.stop[2] === 0 && !r.stop[3], 'Stop ends every search: ' + JSON.stringify(r.stop));
@@ -12723,7 +12748,7 @@ async function timeLeftRun() {
       try {
         for (const x of BS_RANKS) { state.ui.bsOpt = { mode: 'quick', rank: x.k, off }; await bsRun(); alone[x.k] = strip(BS.res); }
         state.ui.bsOpt = { mode: 'quick', rank: BS_RANKS[0].k, off };
-        bsLanesSet(1);   // each search watched on this page
+        window.bsAway = () => false;   // each search watched on this page
         let pc = 0, t0 = 0; const real = bsProgTxt, run = bsRun; window.bsProgTxt = () => { const t = real(); if (BS.prog.t0 !== t0) { t0 = BS.prog.t0; pc = 0; } if (+t.pc < pc) out.back = true; pc = +t.pc; if (/left/.test(t.left)) out.shown++; return t; };
         window.bsRun = async () => { await run(); if (strip(BS.res) !== alone[state.ui.bsOpt.rank]) out.bad.push(state.ui.bsOpt.rank); };
         try { await bsRunAll(); } finally { window.bsProgTxt = real; window.bsRun = run; }
