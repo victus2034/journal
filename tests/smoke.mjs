@@ -3063,9 +3063,10 @@ async function breakdownsRun(seed) {
     // It opens on the Summary: the surest and widest gap first, and what is the same for every trade.
     let v = await read();
     is([v.on, v.q], ['sum', 'What makes the difference?'], 'opens on the Summary');
-    is(v.a, 'Type matters most: Support TL made +1.00R a trade, SP TL BR lost 0.33R. Long / short looks real too. Stop distance may matter, the rest could be luck.', 'Summary in a line');
+    is(v.a, 'Long / short matters most: Long made +1.00R a trade, Short lost 0.33R. Type and Stop distance may matter, the rest could be luck.', 'Summary in a line');
     // Grade, no BTC prices here: C = a touch on 1% (16: +8R), A = a break on 2.5% (22: +3R), B the other 22 (+9R).
-    is(v.rows, ['Type Support TL +1.00R SP TL BR −0.33R 1.33R Likely real', 'Long / short Long +1.00R Short −0.33R 1.33R Likely real', 'Stop distance 1 - 1.5% +0.63R over 2% +0.14R 0.49R Maybe',
+    // Type's groups are 15 trades each (under 30): never more than Maybe, and behind a group that is big enough (v.401).
+    is(v.rows, ['Long / short Long +1.00R Short −0.33R 1.33R Likely real', 'Type Support TL +1.00R SP TL BR −0.33R 1.33R Maybe', 'Stop distance 1 - 1.5% +0.63R over 2% +0.14R 0.49R Maybe',
       'Grade Grade C +0.50R Grade A +0.14R 0.36R Could be luck', 'Hour 05:30 daily close +0.33R 12 – 18 +0.33R 0.00R Could be luck', 'Weekday — — Too few trades', 'Coin — — Too few trades'], 'Summary rows');
     is(v.same, 'Same for every trade: Timeframe 1D · Channel CRYPTO 1D · Sector CRYPTO', 'what is the same for every trade');
     // A row of the Summary opens its breakdown.
@@ -3073,7 +3074,7 @@ async function breakdownsRun(seed) {
     const few = 'Too few', gap = (w, s) => ({ 'Is the gap real?': w + ' | ' + s }), fact = (b, w, g) => ({ 'Best a trade': b, 'Weakest a trade': w, 'Is the gap real?': g });
     const want = {
       side: ['Longs or shorts?', 'Only one made money. Long +30.00R, Short −10.00R.', fact('Long | +1.00R each, 30 trades', 'Short | −0.33R each, 30 trades', 'Likely real | 1.33R a trade between them'), ['Long +30.00R 30 67% +1.00R Yes', 'Short −10.00R 30 33% −0.33R Loses']],
-      type: ['Which type works best?', '2 of 4 types made money. Support TL made the most (+15.00R), SP TL BR lost the most (−5.00R).', fact('Support TL | +1.00R each, 15 trades', 'SP TL BR | −0.33R each, 15 trades', 'Likely real | 1.33R a trade between them'),
+      type: ['Which type works best?', '2 of 4 types made money. Support TL made the most (+15.00R), SP TL BR lost the most (−5.00R).', fact('Support TL | +1.00R each, 15 trades', 'SP TL BR | −0.33R each, 15 trades', 'Maybe | 1.33R a trade between them'),
         ['Support TL +15.00R 15 67% +1.00R ' + few, 'RS TL BR +15.00R 15 67% +1.00R ' + few, 'Resistance TL −5.00R 15 33% −0.33R ' + few, 'SP TL BR −5.00R 15 33% −0.33R ' + few]],
       out: ['How do the trades end?', '50% of the trades end as SL, 33% as +2R and 17% as +1R.', { 'Made the most': '+2R | +40.00R, +2.00R each, 20 trades', 'Cost the most': 'SL | −30.00R, −1.00R each, 30 trades' }, ['+2R +40.00R 20 100% +2.00R 33%', '+1R +10.00R 10 100% +1.00R 17%', 'SL −30.00R 30 0% −1.00R 50%']],
       stop: ['Which stop distance works best?', 'Both made money. 1 - 1.5% +15.00R, over 2% +5.00R.', fact('1 - 1.5% | +0.63R each, 24 trades', 'over 2% | +0.14R each, 36 trades', 'Maybe | 0.49R a trade between them'), ['1 - 1.5% +15.00R 24 58% +0.63R ' + few, 'over 2% +5.00R 36 44% +0.14R Weakly']],
@@ -10150,6 +10151,12 @@ async function autoTradeRun() {
       out.draws = v1.plans.every(p => p.draws.rows.length === 4 && p.draws.rows.every(r => r.bad <= r.avg && r.avg <= r.good && r.hit >= 0 && r.hit <= 1));
       // With the kill switch off in the bot, the real wallet no longer cuts these trades.
       const c0 = Object.assign({}, c, { killR: 0 }), o0 = Object.assign({}, o, { wal: 'same', cash: 3 }), x0 = botCalc(S, c0, o0, rg); out.wallet = x0.sim.skip.wallet + x0.sim.skip.size > 0 && by(botAcctPlans(x0, c0, U(5000, 20), o0), 'now').a.n === by(v1, 'now').a.n;
+      // Result: the worst fall in money against the wallet, worked out again from the trades taken (v.401).
+      const bt0 = JSON.stringify(state.ui.botBt || null), seen = [], dr = state.ui.botDraft; state.ui.botDraft = { settings: { risk: 5, tlRisk: 5, fibRisk: 5, trendRisk: 5, killR: 0 }, at: Date.now() }; botSetMemo = null; out.fall = [8, 15, 30, 1e6].every(cash => {
+        state.ui.botBt = Object.assign({}, o, { wal: 'off', cash }); vwSet('bot', 'res'); const el = document.getElementById('botFall'), xx = botCalc(S, botCfg(), botOpt(), rg); let e = 0, p = 0, f = 0;
+        xx.sim.taken.filter(i => i.st === 'closed' && i.o).sort((p1, p2) => p1.end - p2.end).forEach(i => { e += botItUsd(i, botCfg()); p = Math.max(p, e); f = Math.max(f, p - e); });
+        const want = f > cash * 0.5; seen.push(want, [cash, f, el && el.innerText]); return want === !!el && (!el || el.innerText.includes(botMoney(f)) && /would have been empty/.test(el.innerText) === f > cash); });
+      out.fallSeen = seen; out.fall = out.fall && seen.includes(true) && seen.includes(false); state.ui.botBt = JSON.parse(bt0) || undefined; if (dr) state.ui.botDraft = dr; else delete state.ui.botDraft; botSetMemo = null;
       // The pages: each one changes with the goal, and none writes to the bot.
       const txt = (k, u) => { state.ui.botAcct = u; vwSet('bot', k); return document.getElementById('sigBot').innerText; };
       out.same = ['plan', 'worst', 'ahead', 'part'].filter(k => { const a = txt(k, U(5000, 20)), b = txt(k, U(5000, 40)), d = txt(k, U(2500, 40)); return a === b || (k !== 'part' && b === d); });
@@ -10166,7 +10173,7 @@ async function autoTradeRun() {
       window.__oldLook = old; plSync(); save(); renderSignalsTable();
       return out;
     });
-    const acmBad = ['wins', 'keepMarks', 'goalOk', 'dip', 'small', 'fits', 'money', 'draws', 'wallet', 'ahead', 'no', 'empty', 'pick', 'bot', 'use', 'sweep'].filter(k => !acm[k]);
+    const acmBad = ['wins', 'keepMarks', 'goalOk', 'dip', 'small', 'fits', 'money', 'draws', 'wallet', 'fall', 'ahead', 'no', 'empty', 'pick', 'bot', 'use', 'sweep'].filter(k => !acm[k]);
     check(!acmBad.length && !acm.same.length, 'Account manager follows the goal and the capital: ' + acmBad.join() + ' ' + JSON.stringify(acm));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.400">
+  <meta name="app-version" content="2026-12-25.401">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -29630,6 +29630,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.401', pr: 307, title: 'Honest Trail TP numbers, and more room to save', pts: ['A moved stop (Trail TP, Move SL) is now priced as the live bot can really get it: if the candle that moved the stop closes back past it, the trade ends at that close. Before, it always got the full stop price, so results with the SL at the TP reached read about 17-33% too high. Checked on real 1-minute CoinDCX prices.', 'Saving: if this browser ever fills up, prices it can read again make way before any trade does. BTC prices moved to the large store.', 'What makes the difference needs 30 trades before it names a best group. Auto trade → Result says when the worst fall is bigger than half your wallet.'] },
       { v: '2026-12-25.400', pr: 306, title: 'Past results: the last 2 Every way runs, in full', pts: ['Signals → Best settings → Past results has a new button, Every way, last 2: both tables with all their rows, one under the other, so you can compare them. Use works on every row.', 'You can read them while another search runs. The run on now joins them when it ends.', 'All searches: the Best mix column is wider, so its rows are shorter. Phone: the words Best mix no longer sit on top of the settings.'] },
       { v: '2026-12-24.399', pr: 305, title: 'Demo account on every number on top', pts: ['Signals, numbers on top: under each one, a small Demo line with the same number for the Demo account: trades taken and skipped, win rate, average a trade, profit factor and its deepest fall (% and money, high to low).', 'They differ because the numbers in R count every alert at 1R, while the Demo account has its own balance, risk and limits. Its fall shows its own dates when they are not the same.', 'Net result shows the Demo balance with a fixed risk too (it was R × the risk).'] },
       { v: '2026-12-24.398', pr: 304, title: 'Compare my picks: Find best on any setting, least win rate', pts: ['Signals → Best settings → What may change → Compare my picks: every setting has Stay as now and Find best. Find best tries all its options, so you see if one beats yours. All start on Find best (ticks from before are cleared once); two buttons on top set every setting to Find best or Stay as now.', 'Options → Safety: Least win rate, 30% to 60%. Mixes that win fewer are left out; if none fits, the card says so and shows the nearest.', 'A box on top says what the search finds the best of, what it compares (2 or more ticks), what it uses only one option of (1 tick), and what stays as now (no tick). × clears one setting.', 'Each setting says the same under its name, and the option you have now is marked.'] },
