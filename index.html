@@ -21617,7 +21617,7 @@
     // ---- Indian filters beside the Nifty day (lakky, 2026-12-21: "increase filters according to Indian market like
     // nifty for btc and instead of coins use nifty top 10,25,50,75,100,200") ----
     // Stocks: the NSE stocks by market cap (the scanner's own ranking, victus-indicator-strategy nse_config.py
-    //   NSE_MARKET_CAP_RANK, 10 Sep 2026); Top N keeps alerts on the N biggest. A stock off the list is left out.
+    //   NSE_MARKET_CAP_RANK, 24 Dec 2026); Top N keeps alerts on the N biggest. A stock off the list is left out.
     // Nifty move: the Nifty 50's move at the alert, the close of the last 60m candle closed by then against the close
     //   of the trading day before; up or down NIFTY_MV_PCT%+ is a move, else flat (the BTC move's rule, a smaller step:
     //   the Nifty moves about a third as much as BTC in a day).
@@ -21625,24 +21625,25 @@
     //   average of the last 100 days (the BTC volatility's rule), on the daily candles closed before the alert's day.
     // All three are Indian filters like the Nifty day: shown only with Indian alerts alone in view, a crypto alert is
     // left out while one is on. Backtest only, the bot never reads them.
-    const NSE_CAP_RANK = ["RELIANCE", "BHARTIARTL", "HDFCBANK", "ICICIBANK", "BAJFINANCE", "LT", "HINDUNILVR", "INFY", "ADANIENT", "KOTAKBANK", "ADANIPOWER", "ADANIPORTS", "MARUTI", "AXISBANK", "M&M", "HAL",
-      "HCLTECH", "ITC", "NTPC", "BAJAJ-AUTO", "JSWSTEEL", "BAJAJFINSV", "ONGC", "ETERNAL", "BEL", "NESTLEIND", "COALINDIA", "LICI", "POWERGRID", "HINDZINC", "DIVISLAB", "DMART",
-      "ASIANPAINT", "GRASIM", "HINDALCO", "ADANIGREEN", "EICHERMOT", "INDIGO", "IOC", "HYUNDAI", "SBILIFE", "ADANIENSOL", "DLF", "PIDILITIND", "CHOLAFIN", "ABB", "JIOFIN", "ICICIAMC",
-      "BHEL", "CGPOWER", "BOSCHLTD", "CUMMINSIND", "POWERINDIA", "PNB", "BSE", "LTM", "BPCL", "APOLLOHOSP", "POLYCAB", "BANKBARODA", "BAJAJHLDNG", "GROWW", "BRITANNIA", "LENSKART",
-      "PFC", "GVT&D", "LODHA", "JINDALSTEL", "INDIANB", "GAIL", "HDFCLIFE", "MUTHOOTFIN", "CANBK", "LGEINDIA", "PAYTM", "CIPLA", "ABCAPITAL", "IRFC", "HEROMOTOCO", "LAURUSLABS",
-      "HDFCAMC", "MARICO", "INDHOTEL", "GMRAIRPORT", "OFSS", "LLOYDSME", "MAXHEALTH", "MEESHO", "INDIAMART", "AMBUJACEM", "INDUSTOWER", "NYKAA", "ASHOKLEY", "JSWENERGY", "MAZDOCK", "AUROPHARMA",
-      "DRREDDY", "LUPIN", "BHARATFORG", "MANKIND", "GODREJCP", "IDBI", "PERSISTENT", "FEDERALBNK", "MCX", "POLICYBZR", "RECLTD", "DIXON", "NAUKRI", "OIL", "COFORGE", "JSWINFRA",
-      "AUBANK", "LTF", "INDUSINDBK", "BHARTIHEXA", "NHPC", "NAM-INDIA", "HINDPETRO", "IDFCFIRSTB", "NMDC", "NTPCGREEN", "ICICIGI", "APARINDS", "BAJAJHFL", "HAVELLS", "NATIONALUM", "ICICIPRULI",
-      "GLENMARK", "FORTIS", "PHOENIXLTD", "ASTERDM", "DABUR", "PRESTIGE", "ATGL", "ATHERENERG", "OBEROIRLTY", "MAHABANK", "BANKINDIA", "BIOCON", "RBLBANK", "KALYANKJIL", "SBICARD", "IOB",
-      "JSL", "ALKEM", "MOTILALOFS", "APLAPOLLO", "GICRE", "RADICO", "COROMANDEL", "GODREJPROP", "HDBFS", "MRF", "PIRAMALFIN", "BERGEPAINT", "ABBOTINDIA", "LINDEINDIA", "ANTHEM", "FLUOROCHEM",
-      "FACT", "HINDCOPPER", "MFSL", "IPCALAB", "M&MFIN", "COLPAL", "GLAND", "GLAXO", "AEGISLOG", "CPPLUS", "NAVINFLUOR", "360ONE", "KEI", "AJANTPHARM", "BDL", "MPHASIS",
-      "PREMIERENE", "AIIL", "PETRONET", "RVNL", "BALKRISIND", "COCHINSHIP", "PAGEIND", "POONAWALLA", "MEDANTA", "ASTRAL", "NH", "KPRMILL", "AIAENG", "CONCOR", "ENDURANCE", "JKCEMENT",
-      "GODREJIND", "NLCINDIA", "IRCTC", "EMCURE", "PATANJALI", "3MINDIA", "PWL", "ANANDRATHI", "PIIND", "LTTS", "EXIDEIND", "HFCL", "HUDCO", "CRISIL", "PTCIL", "DELHIVERY",
-      "HSCL", "DALBHARAT", "ESCORTS", "NUVAMA", "KARURVYSYA", "AEGISVOPAK", "KIRLOSENG", "ITCHOTELS", "LALPATHLAB", "IREDA", "MRPL", "ABSLAMC", "JUBLFOOD", "BLUESTARCO", "MANAPPURAM", "CRAFTSMAN",
-      "KIMS", "GODFRYPHLP", "PNBHOUSING", "HEXT", "REDINGTON", "NEULANDLAB", "LICHSGFIN", "HONAUT", "IKS", "NETWEB", "CHOLAHLDNG", "CDSL", "ACUTAAS", "PPLPHARMA", "ACMESOLAR", "BANDHANBNK",
-      "GRSE", "CENTRALBK", "RRKABEL", "ANGELONE", "DATAPATTNS", "APOLLOTYRE", "CGCL", "IIFL", "AMBER", "ITI", "ASAHIINDIA", "KPIL", "PFOCUS", "CHENNPETRO", "MSUMI", "GILLETTE",
-      "IRB", "AWL", "FORCEMOT", "GABRIEL", "EMMVEE", "ACC", "KAYNES", "GODIGIT", "IFCI", "JYOTICNC", "NBCC", "CREDITACC", "DEEPAKNTR", "CUB", "AFFLE", "GRANULES",
-      "BELRISE", "ANANTRAJ", "FINCABLES", "CEMPRO", "IGL", "CAPLIPOINT", "BRIGADE", "CARBORUNIV", "AADHARHFC", "JINDALSAW", "HBLENGINE", "PINELABS"];
+    const NSE_CAP_RANK = ["RELIANCE", "HDFCBANK", "BHARTIARTL", "ICICIBANK", "SBIN", "TCS", "BAJFINANCE", "LT", "SUNPHARMA", "KOTAKBANK", "HINDUNILVR", "INFY", "AXISBANK", "TITAN", "MARUTI", "ADANIPORTS",
+      "M&M", "HAL", "HCLTECH", "ETERNAL", "ITC", "ADANIPOWER", "ULTRACEMCO", "DIVISLAB", "JSWSTEEL", "ADANIENT", "NTPC", "BEL", "BAJAJFINSV", "BAJAJ-AUTO", "ONGC", "LICI",
+      "POWERGRID", "NESTLEIND", "ASIANPAINT", "COALINDIA", "EICHERMOT", "HINDZINC", "DMART", "GRASIM", "IOC", "INDIGO", "SHRIRAMFIN", "HINDALCO", "TVSMOTOR", "TATASTEEL", "TORNTPHARM", "DLF",
+      "WIPRO", "SOLARINDS", "ADANIGREEN", "SBILIFE", "MOTHERSON", "BSE", "BOSCHLTD", "TRENT", "TECHM", "PNB", "PIDILITIND", "ABB", "LAURUSLABS", "BHEL", "ADANIENSOL", "BANKBARODA",
+      "CHOLAFIN", "UNIONBANK", "GROWW", "HYUNDAI", "TMCV", "ICICIAMC", "VBL", "TATACAP", "JIOFIN", "VAML", "POWERINDIA", "APOLLOHOSP", "SIEMENS", "ZYDUSLIFE", "HDFCLIFE", "BPCL",
+      "BAJAJHLDNG", "INDHOTEL", "CIPLA", "LENSKART", "MEESHO", "MARICO", "CGPOWER", "LTM", "LODHA", "GAIL", "ENRIN", "CUMMINSIND", "INDIANB", "IDEA", "MANKIND", "HDFCAMC",
+      "BRITANNIA", "LGEINDIA", "CANBK", "TATACONSUM", "DRREDDY", "AUROPHARMA", "ABCAPITAL", "JINDALSTEL", "MAXHEALTH", "NYKAA", "POLYCAB", "HEROMOTOCO", "GVT&D", "PAYTM", "IRFC", "TATAPOWER",
+      "MCX", "MUTHOOTFIN", "PFC", "PERSISTENT", "GMRAIRPORT", "LUPIN", "COFORGE", "INDUSTOWER", "UNITDSPR", "GLENMARK", "TMPV", "BHARATFORG", "LLOYDSME", "JSWENERGY", "GODREJCP", "VEDL",
+      "ATHERENERG", "FEDERALBNK", "HINDPETRO", "ICICIGI", "ASHOKLEY", "OFSS", "PHOENIXLTD", "AMBUJACEM", "INDUSINDBK", "SHREECEM", "MOTILALOFS", "IDBI", "AUBANK", "UNOMINDA", "NHPC", "ASTERDM",
+      "NAUKRI", "DIXON", "MAZDOCK", "JSWINFRA", "BANKINDIA", "KALYANKJIL", "RECLTD", "BHARTIHEXA", "SRF", "PRESTIGE", "BIOCON", "IDFCFIRSTB", "FORTIS", "MAHABANK", "OIL", "DABUR",
+      "NTPCGREEN", "LTF", "ICICILIFE", "BAJAJHFL", "RBLBANK", "OBEROIRLTY", "HAVELLS", "ALKEM", "SAIL", "APARINDS", "YESBANK", "NAM-INDIA", "NAVINFLUOR", "COROMANDEL", "FLUOROCHEM", "SONACOMS",
+      "ANTHEM", "WELCORP", "AEGISLOG", "TORNTPOWER", "JSL", "SCHAEFFLER", "NMDC", "RADICO", "POLICYBZR", "ABBOTINDIA", "GICRE", "GLAND", "MRF", "WAAREEENER", "CUPID", "ATGL",
+      "360ONE", "CPPLUS", "SWIGGY", "GODREJPROP", "NATIONALUM", "IOB", "FACT", "LINDEINDIA", "SBICARD", "PETRONET", "POONAWALLA", "BERGEPAINT", "MFSL", "TATACOMM", "LTTS", "SAILIFE",
+      "GLAXO", "IPCALAB", "SUNDARMFIN", "APLAPOLLO", "MPHASIS", "BALKRISIND", "COLPAL", "SUZLON", "PIRAMALFIN", "EMCURE", "KPRMILL", "AIIL", "MEDANTA", "PWL", "AJANTPHARM", "ANANDRATHI",
+      "HDBFS", "ITCHOTELS", "BDL", "UPL", "PTCIL", "ENDURANCE", "NH", "VMM", "JKCEMENT", "RVNL", "TIINDIA", "VOLTAS", "STARHEALTH", "WOCKPHARMA", "SUPREMEIND", "ACUTAAS",
+      "HINDCOPPER", "PPLPHARMA", "M&MFIN", "AEGISVOPAK", "FORCEMOT", "SHYAMMETL", "EMBASSY", "GODREJIND", "RUBICON", "EXIDEIND", "DELHIVERY", "ANGELONE", "CRAFTSMAN", "IRCTC", "KEI", "SANSERA",
+      "URBANCO", "BLUESTARCO", "PAGEIND", "UBL", "PATANJALI", "NUVAMA", "SYRMA", "IREDA", "LALPATHLAB", "PREMIERENE", "KIMS", "LICHSGFIN", "NLCINDIA", "CONCOR", "ASTRAL", "NEULANDLAB",
+      "THERMAX", "KARURVYSYA", "STLTECH", "HUDCO", "DATAPATTNS", "AIAENG", "TATAINVEST", "HEXT", "CENTRALBK", "ASAHIINDIA", "ACMESOLAR", "CDSL", "PNBHOUSING", "UCOBANK", "CRISIL", "COCHINSHIP",
+      "HSCL", "APOLLOTYRE", "MSUMI", "AETHER", "JUBLFOOD", "BELRISE", "GABRIEL", "ESCORTS", "HFCL", "JYOTICNC", "TATATECH", "MRPL"];
     const NSE_RANK_OF = new Map(NSE_CAP_RANK.map((s, i) => [s, i + 1]));
     const STOCK_TOPS = [10, 25, 50, 75, 100, 200], NIFTY_MV_PCT = 0.5, NIFTY_MV_ORDER = ["with", "against", "flat"], NIFTY_VOL_XS = [1.1, 1.2, 1.3, 1.5];
     let niftyH1 = null, niftyD1 = null, niftyVolRows = null;
@@ -21753,7 +21754,7 @@
     }
     function renderIndBars(n) {
       renderIndBar('sigStockBar', 'sigStocks', [["", "All"]].concat(STOCK_TOPS.map(t => [String(t), "Top " + t])), sigStockKey(), n && n.st, false,
-        "NSE stocks by market cap (the scanner's ranking, 10 Sep 2026). Top N keeps alerts on the N biggest; a stock off the list is left out.");
+        "NSE stocks by market cap (the scanner's ranking, 24 Dec 2026). Top N keeps alerts on the N biggest; a stock off the list is left out.");
       renderIndBar('sigNiftyMvBar', 'niftyMove', [["", "All"], ["with", "With Nifty"], ["against", "Against Nifty"], ["flat", "Nifty flat"]], niftyMvFilter(), n && n.mv, !niftyH1 || !niftyH1.length,
         "How far the Nifty 50 had moved at the alert, against the close of the day before (60m candles closed by then): up or down " + NIFTY_MV_PCT + "%+ is a move, else flat. With Nifty = a long on a move up or a short on a move down.");
       renderIndBar('sigNiftyVolBar', 'niftyVol', [["", "Off"]].concat(NIFTY_VOL_XS.map(x => [String(x), "Skip over " + x + "x"])), niftyVolKey(), n && n.vol, !niftyVolRows || !niftyVolRows.length,

@@ -8234,6 +8234,8 @@ async function nseCandlesRun() {
       const vs = niftyVolSeries(days, '2027-01-01');
       r.volFirst = vs[0].x; r.volLast = vs[vs.length - 1].x; r.volN = vs.length;
       r.rank = [stockRankOf({ symbol: 'RELIANCE.NS' }), stockRankOf({ symbol: 'M&M' }), stockRankOf({ symbol: 'NOPE' })];
+      // The list of 10 Sep 2026 stopped at SBI Life: no TCS, SBIN, TITAN ... in any Top N.
+      r.big = ['SBIN', 'SUNPHARMA', 'TCS', 'TITAN', 'ULTRACEMCO', 'WIPRO', 'ZYDUSLIFE'].map(s => stockRankOf({ symbol: s })).every(k => k && k <= 100) && NSE_RANK_OF.size === 300;
       // Filters on the test view (Indian alerts alone in view).
       state.ui.sigMarket = 'nse'; renderSignalsTable();
       r.rowsShown = ['stocks', 'niftymv', 'niftyvol'].every(k => !document.querySelector('#view-signals .sig-row[data-k="' + k + '"]').classList.contains('hidden'));
@@ -8251,7 +8253,7 @@ async function nseCandlesRun() {
     check(ind.mid && ind.mid.bias === 'side' && Math.abs(ind.mid.pct - 0.2) < 1e-6 && ind.late.bias === 'bull' && Math.abs(ind.late.pct - 1.2) < 1e-6 && ind.before === null,
       'Nifty move by hand: last closed 60m vs the day before (11:30 flat +0.2%, 15:31 up +1.2%, 09:20 with no closed 60m candle: unknown): ' + JSON.stringify([ind.mid, ind.late, ind.before]));
     check(Math.abs(ind.volFirst - 1) < 1e-9 && ind.volLast > 2 && ind.volN === 140 - 13 - 99, 'Nifty volatility by hand (calm = 1x, wild days over 2x, warm-up 113 days): ' + JSON.stringify([ind.volFirst, ind.volLast, ind.volN]));
-    check(JSON.stringify(ind.rank) === '[1,15,0]', 'Stocks rank by market cap (RELIANCE 1, M&M 15, unknown 0): ' + JSON.stringify(ind.rank));
+    check(JSON.stringify(ind.rank) === '[1,17,0]' && ind.big, 'Stocks rank by market cap (RELIANCE 1, M&M 17, unknown 0; TCS, SBIN, TITAN ... in the top 100): ' + JSON.stringify(ind.rank));
     check(ind.rowsShown && ind.top200[0] === ind.top200[1] && /Top 200/.test(ind.bar) && /Nifty top 200/.test(ind.sum) && (ind.top10 > 0 || ind.why10 === 'indian') && ind.mvNone === 0 && ind.volKeep === ind.all && ind.cryptoHidden,
       'Indian rows: Top 200 keeps the ranked stocks, empty view says why, no Nifty 60m = Nifty move keeps none, no volatility value keeps all, hidden for crypto: ' + JSON.stringify(ind));
     // Pure walk: "20 candles" count NSE 4H candles (2 a day), not 80 hours.
