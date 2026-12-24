@@ -10161,7 +10161,7 @@ async function autoTradeRun() {
     const healed = await page.evaluate(() => { try { switchTab('signals'); setSigKind('trendline'); return { ok: true, chan: state.ui.sigChan, tgt: state.ui.sigTgt, picks: state.ui.sigCoinPicks, trades: state.trades.length }; } catch (e) { return { ok: false, why: e.message }; } });
     check(healed.ok && healed.chan === undefined && healed.tgt === undefined && healed.picks === undefined && healed.trades === junk.trades, 'bad settings healed on load: ' + JSON.stringify(healed));
   } catch (e) {
-    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
+    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | ') + ' at line ' + ((e.stack || '').match(/smoke\.mjs:(\d+)/) || [])[1]);
   }
   await ctx.close();
   const label = 'Auto trade tab (the bot\'s config, its setups = their own tabs, limits by hand) and saved settings 1-5, lock, compare';
