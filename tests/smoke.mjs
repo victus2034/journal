@@ -9961,6 +9961,54 @@ async function autoTradeRun() {
     const skNews = skp.cats.split(',').filter(x => x === 'news').length;
     check(skp.other > 0 && skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && /\d+ alerts/.test(skp.head)
       && skp.chip && skp.open && skp.filtered.length === skNews && skp.filtered.every(x => x === 'news'), 'skipped by the bot: ' + JSON.stringify(skp));
+    // v.381 (lakky, 2026-12-24: "see what's the reason it skips those alerts and why it did not trade"): Recent alerts lists every
+    // alert a strategy looks at, traded or skipped and why: none lost, none twice, the trades the backtest's own.
+    const skw = await page.evaluate(async () => {
+      const { S, c } = botSetups(), o = { coin: true, kill: true, rate: true, off: [] }, range = { from: '', to: '' }, out = {};
+      const cfg = Object.assign({}, S.find(s => s.k === 'trend').cfg, { mktFilter: 'wtr', mktTf: '4h', sigGrade: 'A,B', sigCap: 1, sigCapWin: '1d' });
+      const mine = botCustomSetup({ id: 'ctest1', name: 'Test slot', kind: 'trendline', slot: 1, at: '2026-12-01T00:00:00Z', cfg, bot: { id: 'ctest1' }, why: [] });
+      const run = async L => { let x, v; for (let i = 0; i < 200; i++) { x = botCalc(L, c, o, range); v = botRecent(x, c, range, true); if (!v.wait && !v.days) break; await new Promise(r => setTimeout(r, 250)); } v.sim = x.sim; return v; };
+      const runLog = async () => { let v; for (let i = 0; i < 100; i++) { v = botSkipAll([mine], c, range, true); if (!v.wait && !v.oldWait) break; await new Promise(r => setTimeout(r, 250)); } return v; };
+      const keep = { skips: state.ui.botSkips, orders: state.ui.botOrders };
+      const v = await run([mine]), hand = state.signals.filter(g => g.kind === 'trendline' && chanKey(g) === 'CRYPTO 1D' && coinOf(g)), tk = v.rows.filter(r => r.took), sk = v.rows.filter(r => !r.took);
+      out.wait = v.wait; out.n = [hand.length, sk.length, tk.length]; out.whole = hand.length === v.rows.length && new Set(v.rows.map(r => r.key)).size === v.rows.length;
+      out.same = tk.map(r => r.key).sort().join() === v.sim.taken.map(y => y.key).sort().join() && Math.abs(tk.reduce((a, r) => a + (r.r || 0), 0) - v.sim.taken.reduce((a, y) => a + (y.o ? y.o.r : 0), 0)) < 1e-9 && sk.every(r => r.why && r.cat);
+      const was = state.ui.mktTf; state.ui.mktTf = '4h';
+      out.btc = sk.filter(r => r.cat === 'btc').length;
+      out.btcOk = v.rows.every(r => (r.cat === 'btc') === (mktDayRel(mktBiasOn(r.g.date, r.g.time), r.g.side === 'short' ? 'short' : 'long') !== 'wtr'));
+      if (was === undefined) delete state.ui.mktTf; else state.ui.mktTf = was;
+      const gA = await run([Object.assign({}, mine, { cfg: Object.assign({}, mine.cfg, { sigGrade: 'A', sigCap: 0 }) })]);
+      out.cats = [...new Set(v.rows.concat(gA.rows).map(r => r.cat))].sort().join();
+      // Live bot -> Skipped is the bot's own log only, and it knows when that starts.
+      const a = sk[0];
+      state.ui.botSkips = cleanBotSkips({ list: [{ id: a.key, pair: 'B-' + a.sym + '_USDT', sym: a.sym, side: a.g.side === 'short' ? 'short' : 'long', t: Math.round(a.t / 1000), status: 'skipped', why: 'news: a CPI release', kind: 'TL', setup: 'custom', cid: 'ctest1', cname: 'Test slot' }] });
+      state.ui.botOrders = Object.assign({}, keep.orders, { list: [] });
+      const z = await runLog();
+      out.log = z.rows.length === 1 && !z.old.length && z.rows[0].cat === 'news' && z.first === Math.round(a.t / 1000) * 1000;
+      // A strategy turned off since: its skip is apart, under its own name and old rules, and not in the count.
+      const oldX = { id: 'ctest2', name: 'Old slot', kind: 'trendline', slot: 2, at: '2026-12-01T00:00:00Z', cfg: Object.assign({}, cfg, { sigTgt: '1R' }), bot: { id: 'ctest2' }, why: [] }, hist = state.ui.botHist, done = sk.find(r => r.st === 'closed');
+      state.ui.botHist = { list: [{ sha: 'abcdef1', at: 1, by: '', set: { custom: [oldX] } }], read: Date.now(), err: '' }; state.ui.botOrders = Object.assign({}, keep.orders, { list: [] });
+      state.ui.botSkips = cleanBotSkips({ list: [{ id: done.key, pair: 'B-' + done.sym + '_USDT', sym: done.sym, side: done.g.side === 'short' ? 'short' : 'long', t: Math.round(done.t / 1000), status: 'skipped', why: 'not taken (Old slot: grade; own setups: off-trend touches are off, TL with BTC trend is off)', kind: 'TL' }] });
+      const q = await runLog();
+      const alone = botSetItems(Object.assign(botCustomSetup(oldX), { cfg: Object.assign({}, botCustomSetup(oldX).cfg, BOT_SKIP_FREE) }), c, range, true).find(x => x.key === done.key);
+      out.old = !q.rows.length && q.old.length === 1 && q.old[0].set === 'Old slot' && q.old[0].cat === 'other' && q.old[0].st === 'closed' && Math.abs(q.old[0].r - alone.o.r) < 1e-9 && botSkipSay(q.old[0].x.why).join('|') === 'Old slot|grade';
+      state.ui.botHist = { list: [], read: Date.now(), err: '' }; const n = botSkipAll([mine], c, range, false).old[0]; out.noRules = n.set === 'Old slot' && n.st === 'noset';
+      if (hist) state.ui.botHist = hist; else delete state.ui.botHist;
+      state.ui.botSkips = keep.skips; state.ui.botOrders = keep.orders;
+      // The bot's own three setups together: none twice, the trades the backtest's own.
+      const all = await run(S);
+      out.three = all.rows.length > 0 && new Set(all.rows.map(r => r.key)).size === all.rows.length && all.rows.filter(r => r.took).length === all.sim.taken.length;
+      // The page: its counts, a reason picked, and the button in the Backtest row after Rules and limits.
+      const nav = PL_BOT.filter(y => y.g === 1).map(y => y.l).join(); const old = window.__oldLook; window.__oldLook = false; plSync(); renderSignalsTable(); vwSet('bot', 'recent');
+      const chip = k => { const e = document.querySelector('[data-botrec="' + k + '"]'); return e ? +e.textContent.replace(/[^0-9]/g, '') : -1; };
+      const nAll = chip(''), nT = chip('took'), nS = chip('skip'), res = botCalc(botSetups().S, c, botOpt(), sigPeriodRange());
+      botRecPick('skip'); const onlySkip = [...document.querySelectorAll('[data-botrecrow]')].every(e => e.dataset.botrecrow !== 'took');
+      out.page = nav.endsWith('Rules and limits,Recent alerts') && nAll === nT + nS && nT === res.sim.taken.length && nS > 0 && onlySkip; out.pageN = [nAll, nT, nS, res.sim.taken.length];
+      delete state.ui.botRecF; vwSet('bot', 'skip'); window.__oldLook = old; plSync();
+      save(); renderSignalsTable();
+      return out;
+    });
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
       ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
@@ -9986,6 +10034,8 @@ async function autoTradeRun() {
         } catch (e) { out.push(k + '=' + JSON.stringify(v) + ' threw ' + e.message); }
       }));
       const kept = cleanSlots({ fib: [], trendline: [{ at: 'z', cfg: { sigChan: 5, sigTgt: '2R', sigCoins: {}, sigPeriod: { mode: 'all' } } }] }).trendline[0].cfg;
+      // Only for the reload below: a redraw still queued must not run on it first.
+      window.renderSignalsNow = () => {};
       state.ui.sigChan = 42; state.ui.sigTgt = {}; state.ui.sigCoinPicks = 'BTC'; save();
       return { out, kept: JSON.stringify(kept), trades: state.trades.length };
     });
@@ -11881,6 +11931,7 @@ async function bestSettingsRun() {
     const pre = await page.evaluate(() => ({ btn: !!document.getElementById('sigBestRun'), warn: (document.getElementById('sigBestWarn') || {}).innerText || '', table: !!document.getElementById('sigBestTable') }));
     check(pre.btn && /partly luck/.test(pre.warn) && !pre.table, 'card before the search: ' + JSON.stringify(pre));
     const out = await page.evaluate(async () => {
+      BS.keepMemo = true;   // the scored mixes are looked at below
       await bsRun();
       const r = BS.res;
       if (!r || r.err) return { err: r && r.err || 'no result' };
@@ -12417,9 +12468,28 @@ async function searchLanesRun() {
       const go = async n => { bsLanesSet(n); state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; BS.all = null; await bsRunAll(); return [rows(), BS.all.rows.length, BS.all.helperErr || '', JSON.stringify([BS.res.opt.mode, BS.res.opt.rank, BS.res.combo.cfg, BS.res.combo.st]), BS.busy, BS.all.helpers.length, !!(BS.res.phases)]; };
       // This page's clock is set to the fixture's day: the helpers' too (a real page and its helpers share one).
       const page0 = bsHelperPage; window.bsHelperPage = { toString: () => 'function () { (' + page0 + ')(); const D = Date, off = ' + Date.now() + ' - D.now(); self.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }' };
-      out.one = await go(1);
-      const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { out.most = Math.max(out.most, h.filter(x => x.job).length + (BS.all.now ? 1 : 0)); const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
-      const at = JSON.stringify(state.ui.bsOpt); out.three = await go(3); clearInterval(look);
+      const away = bsAway; window.bsAway = () => false; out.one = await go(1); window.bsAway = away;   // one after the other, in the page itself
+      let full = false; out.idle = 0;
+      const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { const n = h.filter(x => x.job).length; out.most = Math.max(out.most, n); if (n === 3) full = true; else if (full && BS.all.ways.length) out.idle++; const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
+      // The page saves its alerts while it searches (here a list cut in half): a helper goes on with the ones it was given.
+      const list0 = await idbGet(SIG_KEY), heard = sigChannel && sigChannel.onmessage; if (sigChannel) sigChannel.onmessage = null;
+      await idbPut(SIG_KEY, JSON.stringify(state.signals.filter((g, i) => i % 2))); const other = new BroadcastChannel(SIG_KEY), tell = setInterval(() => other.postMessage(1), 300);
+      out.three = await go(3); clearInterval(look); clearInterval(tell); other.close(); await idbPut(SIG_KEY, list0); if (sigChannel) sigChannel.onmessage = heard;
+      // Kept (v.380): the whole run, opened again; then one cut short, gone on with from other settings on the tab.
+      const all1 = () => JSON.stringify([BS.res.combo, BS.res.oos, BS.res.dims, BS.res.top, BS.res.phases]), rep1 = () => { vwSet('best', 'rep'); return document.getElementById('sigBest').innerText; };
+      window.__oldLook = false; plSync(); await bsPastLine; const m = BS.past[0], full0 = all1(), text0 = rep1(); out.past = [m.type, m.n, m.total];
+      BS.res = BS.ctx = BS.all = null; await bsPastOpen(m.id); out.open = [rows() === out.three[0], all1() === full0, rep1().replace(/A kept result, searched [^\n]*\n+/, '').replace(/\s+/g, ' ') === text0.replace(/\s+/g, ' ')];
+      const d = await idbGet('bsPast:' + m.id), ks = Object.keys(d.got); ks.slice(4).forEach(k => delete d.got[k]); await idbPut('bsPast:' + m.id, d); await idbPut('bsPast', BS.past = BS.past.map(x => x.id === m.id ? Object.assign({}, x, { n: 4 }) : x));
+      state.ui.sigTgt = '3R'; BS.res = BS.ctx = BS.all = null; vwSet('best', 'all'); out.goOn = !!document.getElementById('sigBestGoOn');
+      const ran = [], make = bsHelper; window.bsHelper = (...a) => { const h = make(...a), post = h.w.postMessage.bind(h.w); h.w.postMessage = x => { if (x.job) ran.push(x.job.mode + x.job.rank); post(x); }; return h; };
+      await bsPastGo(m.id); window.bsHelper = make; await bsPastLine; out.on = [rows() === out.three[0], all1() === full0, state.ui.sigTgt, BS.past.length, BS.past[0].n, ran.length === ks.length - 4];
+      // One search with Find best settings = the same one in the page.
+      state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; await bsRun(); const here = all1(); await bsGo(); await bsPastLine;
+      out.single = [all1() === here, !!BS.ctx, BS.past.length, BS.past[0].type];
+      // A kept result's report is drawn with the daily candles of every alert the search had (without them its EMA filter left trades out).
+      sigEmaData.clear(); BS.res = BS.ctx = null; await bsPastOpen(BS.past[0].id); const days = BS.ctx.raw.filter(p => !isNseSig(p.signal)), t9 = BS.res.top.concat(BS.res.combo);
+      out.days = [days.length > 0 && days.every(p => sigEmaEnough(sigEmaData.get(sigEmaDataKey(sigEmaSym(p.signal, 'coin'))), tgtAlertMs(p.signal))), t9.length > 1 && t9.every(t => { const x = bsEval(t.cfg, BS.ctx).st; return x.n === t.st.n && Math.abs(x.tot - t.st.tot) < 1e-9; })];
+      await bsPastDel(BS.past[0].id); out.del = BS.past.length;
       // Another tab in front: Chrome runs this page's timers once a minute. A search does not wait for them.
       const timer = window.setTimeout; window.setTimeout = (f, ms, ...x) => timer(f, 60e3, ...x);
       BS.prog = { t0: Date.now() }; BS.drawn = 0;
@@ -12436,7 +12506,12 @@ async function searchLanesRun() {
       delete state.ui.bsOpt; BS.all = null; save(); return out;
     });
     check(r.one[1] === 13 && r.three[1] === 13 && r.one[0] === r.three[0] && r.one[3] === r.three[3] && !r.three[2] && r.three[6], 'three at a time = one at a time: ' + JSON.stringify([r.one[1], r.three[1], r.one[0] === r.three[0], r.one[3] === r.three[3], r.three[2], r.diff]));
-    check(r.most >= 2 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
+    check(r.past.join() === 'all,13,13' && r.open.every(Boolean), 'a kept run opens as it was: ' + JSON.stringify([r.past, r.open]));
+    check(r.goOn && r.on.join() === 'true,true,1R,2,13,true', 'a run cut short goes on from there, on its own settings: ' + JSON.stringify([r.goOn, r.on]));
+    check(r.single.join() === 'true,true,3,one' && r.del === 2, 'Find best settings outside the page = in it, kept, and deleted: ' + JSON.stringify([r.single, r.del]));
+    check(r.days.every(Boolean), 'a kept result is drawn with the candles its search had: ' + JSON.stringify(r.days));
+    check(r.idle <= 3, 'a free place stayed empty while searches waited: ' + r.idle);
+    check(r.most === 3 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
     check(r.hidden === 'went on', 'a search goes on with another tab in front: ' + r.hidden);
     check(r.broke[1] === 13 && r.broke[0] === r.one[0] && !!r.broke[2], 'a helper that fails gives its search back: ' + JSON.stringify(r.broke.slice(1, 3)));
     check(r.stop[0] < 20000 && !r.stop[1] && r.stop[2] === 0 && !r.stop[3], 'Stop ends every search: ' + JSON.stringify(r.stop));
@@ -12695,7 +12770,7 @@ async function timeLeftRun() {
       try {
         for (const x of BS_RANKS) { state.ui.bsOpt = { mode: 'quick', rank: x.k, off }; await bsRun(); alone[x.k] = strip(BS.res); }
         state.ui.bsOpt = { mode: 'quick', rank: BS_RANKS[0].k, off };
-        bsLanesSet(1);   // each search watched on this page
+        window.bsAway = () => false;   // each search watched on this page
         let pc = 0, t0 = 0; const real = bsProgTxt, run = bsRun; window.bsProgTxt = () => { const t = real(); if (BS.prog.t0 !== t0) { t0 = BS.prog.t0; pc = 0; } if (+t.pc < pc) out.back = true; pc = +t.pc; if (/left/.test(t.left)) out.shown++; return t; };
         window.bsRun = async () => { await run(); if (strip(BS.res) !== alone[state.ui.bsOpt.rank]) out.bad.push(state.ui.bsOpt.rank); };
         try { await bsRunAll(); } finally { window.bsProgTxt = real; window.bsRun = run; }
