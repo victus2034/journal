@@ -15226,6 +15226,67 @@ async function auditFixRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Outside-check fixes: empty profit factor, drawn theme icon, empty Analysis charts, short last card row fills, legend once');
 }
 
+// The daily number check (tools/number-check.mjs, 24 Dec 2026): it finds the two faults that started it, says nothing
+// about good data, tells one problem once, and its card in Settings shows the result.
+async function numberCheckRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); };
+  const N = await import('../tools/number-check.mjs');
+  const now = Date.parse('2026-12-24T03:15:00Z') / 1000, DAY = 86400, alerts = [], results = {}, orders = {}, coins = ['BTC', 'ETH'];
+  for (let i = 1; i <= 40; i++) coins.forEach(s => { for (let k = 0; k < 5; k++) { const id = `tl|${s}USD|1d|${k}@${now - i * DAY + k}`; alerts.push({ id, market: 'crypto', symbol: s + 'USD', tf: '1d', kind: 'trendline', price: 100, plan: { side: 'long', entry: 100, sl: 98 }, sent_ts: now - i * DAY + k }); results[id] = {}; orders[id] = { id, status: 'skipped', symbol: s + 'USD' }; } });
+  const first = Object.values(orders)[0]; Object.assign(first, { status: 'closed', custom_id: 's1', fill_ts: now - 5 * DAY, exit_ts: now - 5 * DAY, pair: 'B-BTC_USDT', pnl: -1, r: -1 });
+  const good = () => ({ now, today: '2026-12-24', badLines: 0, alerts: alerts.slice(), results, hist: null, coins, rank: N.BIG.slice(), rankFrom: 0, rankTo: 300, nifty100: null, sessions: null, nseCandles: null,
+    dcxCandles: { builtAt: '2026-12-24T01:00:00Z', coins: { BTC: { last: now }, ETH: { last: now } } }, botSet: { at: '2026-12-23T00:00:00Z' },
+    bot: { config: { custom: [{ id: 's1', name: 'Slot 1', kind: 'trendline' }] }, settings: { at: '2026-12-23T00:00:00Z', bad: [], used: [] }, realized: -1, started_ts: 1, orders },
+    journal: { trades: [{ id: 't', symbol: 'BTCUSD', direction: 'short', date: '2026-12-01', entry: 100, exit: 90, qty: 1, fees: 1, pnl: 9 }], backtest: { files: [{ id: 'cdx-api', updatedAt: '2026-12-24T01:00:00Z', fills: [{ sym: 'B-BTC_USDT', at: '2026-12-19 08:45:00' }] }], rows: [] } },
+    page: { counts: [{ what: 'Skipped', grows: true, values: [{ per: '1 month', n: 20, of: 20 }, { per: '12 months', n: 63, of: 200 }, { per: 'All', n: 90, of: 600 }] }], sums: [{ what: 'Alerts', parts: [2, 18], total: 20 }], tabs: [{ tab: 'Dashboard', odd: [] }], errors: [], late: 0 } });
+  const bad = (edit, prev) => { const c = good(); edit(c); return N.runChecks(c, prev).filter(r => r.bad.length).map(r => r.id).join(); };
+  check(bad(() => {}) === '', 'good data is flagged: ' + JSON.stringify(N.runChecks(good()).filter(r => r.bad.length)));
+  const is = (id, edit, prev) => { const got = bad(edit, prev); check(got === id, `expected ${id}, got "${got}"`); };
+  is('big-stocks', c => { c.rank = c.rank.filter(s => s !== 'TCS' && s !== 'SBIN'); });
+  is('periods', c => { c.page.counts[0].values[2].n = 63; });
+  is('periods', c => { c.page.counts[0].values[2].n = 40; });
+  is('', c => { c.page.counts[0].values[2].n = 63; c.page.counts[0].grows = false; });   // the page gives its log's first day
+  is('', c => { c.page.counts[0].values[2].n = 63; c.page.late = 1; });   // still reading: not judged
+  is('adds-up', c => { c.page.sums[0].total = 21; });
+  is('broken-text', c => { c.page.tabs[0].odd = ['Total NaN']; });
+  is('silent', c => { c.coins = ['BTC', 'ETH', 'SOL']; c.dcxCandles.coins.SOL = { last: now }; });
+  is('', c => { c.coins = ['BTC', 'ETH', 'SOL']; c.dcxCandles.coins.SOL = { last: now }; }, { coins: { BTC: 1, ETH: 1, SOL: now - DAY } });   // added yesterday
+  is('alert-count', c => { c.alerts = c.alerts.filter(r => N.dayOf(r.sent_ts) !== '2026-12-23'); });
+  is('plans', c => { c.alerts[3] = { ...c.alerts[3], plan: { side: 'short', entry: 3065, sl: 11385 }, price: 3065 }; });
+  is('graded', c => { c.results = Object.fromEntries(Object.entries(results).filter(([k]) => !k.includes('ETH'))); });
+  is('candles', c => { delete c.dcxCandles.coins.ETH; });
+  is('bot-alerts', c => { c.bot.orders = Object.fromEntries(Object.entries(orders).filter(([k]) => k !== alerts[2].id)); });
+  is('bot-zero', c => { c.bot.config.custom[0].id = 's2'; });
+  is('bot-money', c => { c.bot.realized = -9; });
+  is('bot-settings', c => { c.bot.settings.at = '2026-12-01T00:00:00Z'; });
+  is('trades', c => { c.journal.trades[0].pnl = -9; });
+  is('imports', c => { c.journal.backtest.files[0].fills = []; });
+  is('lost', () => {}, { counts: { 'Bot orders': 900 } });
+  // one problem, one message: new, then quiet, again after a week, and a changed one is new
+  const c = good(); c.rank = c.rank.filter(s => s !== 'TCS');
+  const step = (c, prev) => { const r = N.runChecks(c, prev), x = N.nextState(r, prev, c); return { ...x, msg: N.message(x.news, x.blind, r) }; };
+  const a = step(c, null); check(a.msg && /TCS/.test(a.msg.message) && /1 number looks wrong/.test(a.msg.title), 'first message: ' + JSON.stringify(a.msg));
+  const later = (d, edit) => { const x = good(); x.rank = c.rank; if (edit) edit(x); x.now += d * DAY; return x; };
+  check(!N.nextState(N.runChecks(later(0), a.state), a.state, later(0)).news.length, 'the same problem was told twice');
+  check(N.nextState(N.runChecks(later(0), a.state), a.state, later(7)).news.length === 1, 'not told again after a week');
+  check(N.nextState(N.runChecks(later(0, x => { x.rank = x.rank.slice(1); }), a.state), a.state, later(0)).news.length === 1, 'a changed problem was not told');
+  check(!N.nextState(N.runChecks(good(), a.state), a.state, good()).state.open['big-stocks'], 'a fixed problem stays open');
+  // the card
+  const seeded = JSON.parse(JSON.stringify(seed)); seeded.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+  let file = Object.assign({}, a.state, { at: new Date().toISOString() }); file.checks[0].bad.push('<img src=x onerror=boom()>');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => /\/contents\/number_check\.json/.test(r.request().url()) ? r.fulfill({ status: file ? 200 : 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: file ? JSON.stringify(file) : '{}' }) : r.abort());
+  await ctx.addInitScript(s => localStorage.setItem('tapeAndTarget.v2', s), JSON.stringify(seeded));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const read = async () => { await page.goto(base); await page.evaluate(() => openSettings('connect', 'check')); await page.waitForFunction(() => !/Reading|Not read/.test(document.getElementById('numCheckBadge').innerText)); return page.evaluate(() => ({ badge: document.getElementById('numCheckBadge').innerText, text: document.getElementById('numCheckBox').innerText, img: document.querySelectorAll('#numCheckBox img').length, on: document.getElementById('numCheckCard').getClientRects().length })); };
+  let v = await read(); check(v.on && v.badge === '1 to look at' && /TCS/.test(v.text) && !v.img, 'card with a problem: ' + JSON.stringify(v));
+  file = { at: '2026-12-01T00:00:00Z', checks: [{ group: 'G', title: 'T', n: 1, bad: [] }] }; v = await read(); check(v.badge === 'Old' && /has stopped/.test(v.text), 'an old check: ' + JSON.stringify(v));
+  file = null; v = await read(); check(v.badge === 'No result' && /not run yet/.test(v.text), 'no check yet: ' + JSON.stringify(v));
+  await ctx.close();
+  errs.forEach(e => stop('numberCheckRun: ' + e));
+  if (!errs.length) console.log('ok   daily number check: finds each kind of wrong number, one message a problem, card');
+}
+
 // Every tab opens without a script error: an empty journal and the sample one, laptop and phone, then storage nearly full.
 async function openTabsRun(seed) {
   for (const [name, vp] of [['desktop', { width: 1366, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
@@ -15253,7 +15314,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, weeklySummaryRun, backupRestoreRun, lockedRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named

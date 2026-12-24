@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.387">
+  <meta name="app-version" content="2026-12-24.388">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1355,7 +1355,7 @@
     #plSet{margin:.6rem 0 0}body.pro-lap #setSecBar{display:none}
     body.pro-lap #view-data [data-setcard]:not(.sv-on){display:none!important}
     body.pro-lap #view-data [data-setsec]>.grid{display:block}
-    body.pro-lap #view-data .sv-on:is([data-setcard="types"],[data-setcard="day"],[data-setcard="sync"],[data-setcard="delta"],[data-setcard="cdx"],[data-setcard="ai"],[data-setcard="push"],[data-setcard="backup"]){max-width:940px}
+    body.pro-lap #view-data .sv-on:is([data-setcard="types"],[data-setcard="day"],[data-setcard="sync"],[data-setcard="delta"],[data-setcard="cdx"],[data-setcard="ai"],[data-setcard="push"],[data-setcard="check"],[data-setcard="backup"]){max-width:940px}
     body.pro-lap #view-data .sv-on h3{font-family:var(--serif)!important;line-height:1.25;font-size:21px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
     body.pro-lap #botSetCard[data-bsv="botnow"] #botSetForm,body.pro-lap #botSetCard[data-bsv="strats"] [data-botgroup="money"],body.pro-lap #botSetCard[data-bsv="acct"] #botSetForm>*:not([data-botgroup="money"]){display:none}
     body.pro-lap #botSetCard:not([data-bsv="botnow"])>:is([data-botonlinewrap],[data-botonlinewrap]+p,#botNow,#botNow+p){display:none}
@@ -3123,6 +3123,19 @@
             </p>
             <div id="pushBox" class="space-y-2.5"></div>
             <p id="pushStatus" class="text-[11px] leading-relaxed text-slate-400"></p>
+          </div>
+
+          <!-- Daily number check: what tools/number-check.mjs found on GitHub this morning. Filled by renderNumCheck. -->
+          <div id="numCheckCard" data-setcard="check" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+            <div class="flex items-center justify-between border-b border-terminal-border pb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <h3 class="font-bold text-white uppercase tracking-wider">Number Check</h3>
+              </div>
+              <span id="numCheckBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Not read yet</span>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">Every morning GitHub reads your real data and this journal's own pages, and looks for numbers that don't make sense. Something new goes to your phone once. It only looks: it changes nothing.</p>
+            <div id="numCheckBox" class="space-y-3"></div>
           </div>
 
         </div>
@@ -8063,7 +8076,7 @@
     // card, where the key is not its name (the bot's own card is long: what it does now, its strategies, its account's limits).
     const SET_VIEWS = [{ k: 'books', g: 0, l: 'Trading books' }, { k: 'types', g: 0, l: 'Alert types' }, { k: 'play', g: 0, l: 'Setup playbook' }, { k: 'day', g: 0, l: 'Trading day' },
       { k: 'botnow', g: 1, l: 'The bot now', c: 'bot' }, { k: 'strats', g: 1, l: 'Strategies', c: 'bot' }, { k: 'acct', g: 1, l: 'Risk and limits', c: 'bot' },
-      { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }];
+      { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'check', g: 2, l: 'Number check' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }];
     function setShow() {
       const v = document.getElementById('view-data'), was = document.getElementById('plSet'); if (!v) return;
       if (!plOn()) { if (was) was.remove(); return; }
@@ -8078,7 +8091,7 @@
       state.ui.setView = k; setSetSec(SET_SECS[x.g].k);
       const b = document.querySelector('[data-setview="' + k + '"]'); focusBack(b);
     }
-    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); setShow(); if (k === "bot") { renderBotSettings(); botOrdersKick(true); botSetKick(true); botRunKick(true); } }
+    function setSetSec(k) { state.ui.setSec = k; save(); renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec); setShow(); if (k === "connect") numCheckKick(); if (k === "bot") { renderBotSettings(); botOrdersKick(true); botSetKick(true); botRunKick(true); } }
     // k: a section, or on the new look the card in it (v).
     function openSettings(k, v) { state.ui.setSec = k; if (v) state.ui.setView = v; switchTab('data'); if (k === "bot") { botOrdersKick(true); botSetKick(true); botRunKick(true); } }
     // A small menu closes when you tap anywhere else.
@@ -8230,6 +8243,42 @@
         <p class="text-slate-500 text-[11px] leading-relaxed">Anyone who knows the topic could read these alerts, so keep it to yourself. New topic makes another one.</p>`;
     }
 
+    // The daily number check's last result (number_check.json in the sync repo, written by its number-check.yml).
+    // Read when Connections is opened, at most every 10 minutes; not kept on the device.
+    let numCheck = null, numCheckErr = "", numCheckRead = 0, numCheckBusy = false;
+    async function numCheckKick() {
+      if (numCheckBusy || !syncReady() || Date.now() - numCheckRead < 600e3) return;
+      numCheckBusy = true;
+      try {
+        const res = await syncApi("/contents/number_check.json?ref=" + encodeURIComponent(syncCfg().branch || "main"), { headers: { Accept: "application/vnd.github.raw" } });
+        if (res.ok) {
+          const j = JSON.parse(await res.text());
+          if (!Array.isArray(j.checks) || !isFinite(Date.parse(j.at))) throw new Error("not a check file");
+          numCheck = { at: j.at, checks: j.checks.filter(x => x && typeof x === "object").slice(0, 60).map(x => ({ group: cText(x.group || "", 30), title: cText(x.title || "", 90), n: botNum(x.n), skipped: !!x.skipped, since: botNum(x.since), bad: (Array.isArray(x.bad) ? x.bad : []).slice(0, 12).map(b => cText(String(b), 300)) })) };
+          numCheckErr = "";
+        } else numCheckErr = res.status === 404 ? "It has not run yet." : "GitHub answered " + res.status + ". Open this again in a while.";
+        numCheckRead = Date.now();
+      } catch (e) { numCheckErr = "Could not read the last check."; }
+      numCheckBusy = false;
+      renderNumCheck();
+    }
+    function renderNumCheck() {
+      const box = document.getElementById("numCheckBox"), badge = document.getElementById("numCheckBadge");
+      if (!box || !badge) return;
+      const tag = (t, c) => { badge.innerText = t; badge.className = "text-[10px] px-2 py-0.5 rounded " + c; };
+      if (!numCheck) {
+        tag(numCheckErr || !syncReady() ? "No result" : "Reading…", "bg-slate-800 text-slate-300");
+        box.innerHTML = '<p class="text-[11px] text-slate-400">' + esc(!syncReady() ? "Connect GitHub sync first: the result is in your sync repo." : numCheckErr || "Reading the last check…") + '</p>';
+        return;
+      }
+      const C = numCheck.checks, bad = C.filter(x => x.bad.length), ok = C.filter(x => !x.bad.length && !x.skipped), left = C.filter(x => x.skipped), old = Date.now() - Date.parse(numCheck.at) > 36 * 3600e3;
+      tag(bad.length ? bad.length + " to look at" : old ? "Old" : "All fine", bad.length || old ? "bg-amber-500/15 text-amber-300" : "bg-emerald-500/15 text-emerald-400");
+      const up = t => t.charAt(0).toUpperCase() + t.slice(1);
+      box.innerHTML = '<p id="numCheckAt" class="text-[11px] text-slate-300">Last check ' + esc(balTimeText(numCheck.at)) + ': ' + ok.length + ' of ' + (C.length - left.length) + ' checks are fine.' + (old ? ' <span class="text-amber-300">It should run every morning, so it has stopped.</span>' : '') + '</p>'
+        + bad.map(x => '<div data-numbad="1" class="border border-amber-500/40 bg-amber-500/10 rounded-lg p-2.5 text-[11px] leading-relaxed text-amber-200"><b>' + esc(x.group) + '</b>' + (x.since ? ' <span class="text-slate-400">since ' + esc(fmtDay(iso(new Date(x.since * 1000)))) + '</span>' : '') + x.bad.map(b => '<div>' + esc(up(b)) + '</div>').join('') + '</div>').join('')
+        + '<details id="numCheckAll"' + (bad.length ? '' : ' open') + '><summary class="cursor-pointer text-[11px] text-slate-300">What it checked</summary>' + uniq(C.map(x => x.group)).map(g => '<div class="mt-2 text-[11px] leading-relaxed"><b class="text-slate-300">' + esc(g) + '</b>' + C.filter(x => x.group === g).map(x => '<div class="flex gap-2"><span style="flex:0 0 12px" class="' + (x.bad.length ? 'text-amber-300' : x.skipped ? 'text-slate-500' : 'text-emerald-400') + '">' + (x.bad.length ? '!' : x.skipped ? '–' : '✓') + '</span><span class="text-slate-400">' + esc(x.title) + (x.skipped ? ' (could not be read today)' : '') + '</span></div>').join('') + '</div>').join('') + '</details>';
+    }
+
     function renderDataView() {
       renderSecBar('setSecBar', SET_SECS, 'data-setsec', state.ui.setSec, setSetSec);
       setShow();
@@ -8237,6 +8286,8 @@
       renderSigHide();
       renderAiKeyCard();
       renderPushCard();
+      renderNumCheck();
+      if (state.ui.setSec === "connect") numCheckKick();
       const dcSel = document.getElementById('dayCutoffSel');
       if (dcSel) dcSel.value = String(dayCutoff());
       renderBacktestFiles();
@@ -29095,6 +29146,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.388', pr: 295, title: 'A daily check for wrong numbers', pts: ['Every morning GitHub reads your real data and the journal\'s own pages and looks for numbers that don\'t make sense: big stocks missing from the scanner, the same count in 3 Months and All, bot trades missing from the journal and more', 'A new problem goes to your phone once, and again after a week if it is still there. Settings → Number check has the last result'] },
       { v: '2026-12-24.387', pr: 292, title: 'Auto trade backtest counts your wallet', pts: ['Signals → Auto trade → Backtest leaves out the trades your CoinDCX wallet can\'t hold: each one keeps its margin until it closes, at the size the bot would order. Result says how many fit, and how many would at half the risk', 'Pick Same size all along, Grows and falls with results or Not counted, or type another amount to see what more money would do', 'Recent alerts names them: Wallet too small, with the margin needed and what was free. The live bot is not changed'] },
       { v: '2026-12-24.386', pr: 294, title: 'Weekly bot summary on your phone', pts: ['Every Sunday at about 10 AM: what the live bot traded that week, in R and rupees, and what it skipped and why', 'It says if the bot did better or worse than the backtest, trade by trade, and names trades it should have taken but could not (like not enough money in the wallet)', 'It comes through ntfy like your other phone alerts. Turning phone alerts off stops it too'] },
       { v: '2026-12-24.384', pr: 291, title: 'Indian stocks: the missing big names', pts: ['Signals → Stocks (Nifty Top 10 to 200) ranks TCS, SBI, Sun Pharma, Titan, Wipro, Tata Steel and the rest now. The old list stopped at SBI Life in the alphabet, so the companies after it were in no Top list', 'The scanner had the same gap and never watched them. It follows the 300 biggest again, so 65 smaller stocks leave its list'] },
