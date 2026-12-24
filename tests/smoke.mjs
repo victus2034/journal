@@ -7147,7 +7147,9 @@ async function keysLockRun(seed) {
     check(!cv && c.badge === 'Off' && (await keysOf(C.page)).gk === 'AIza-from-phone', 'C forgot the passphrase key, kept its key: ' + JSON.stringify(c));
     // Off still offers Set up another device: it picks the passphrase first, then shows the code.
     check(/Set up another device/.test(c.text), 'Off shows Set up another device too: ' + JSON.stringify(c.text));
-    await C.page.click('#keysBox button:has-text("Set up another device")');
+    // Find and press in one step: a redraw between the mouse going down and up loses the click (seen once on GitHub, v.391).
+    await C.page.evaluate(() => [...document.querySelectorAll('#keysBox button')].find(b => /Set up another device/.test(b.innerText)).click());
+    await until(C.page, () => !document.getElementById('modalSheet').classList.contains('hidden'));
     mo = await modal(C.page);
     check(mo.open && mo.title === 'Save keys to GitHub', 'it asks for a passphrase first: ' + mo.title);
     await C.page.fill('#mKeysNew', PASS); await C.page.fill('#mKeysNew2', PASS); await C.page.click('#modalSheetSaveBtn');
