@@ -27538,16 +27538,19 @@
       const pick = (swap, by) => all.filter((it, i) => F.every(f => (f === swap ? by : f.ok)[i]));
       const run = (mine, c2, lim) => {
         const sim = botSim(others.concat(mine).map(it => { const z = Object.assign({}, it); lpPutBack(z); return z; }), c2 || c, Object.assign({ coin: o.coin, kill: o.kill, rate: o.rate, lp: x.lp, wallet: botWalletLim(o) }, lim)), done = sim.taken.filter(it => it.o).sort((a, b) => a.t - b.t || (a.key < b.key ? -1 : 1));
-        return { sim, done, st: sigRunStats(done.map(it => it.o.r)), n: sim.taken.length };
+        return { sim, done, st: sigRunStats(done.map(it => it.o.r)), n: sim.taken.length, free: () => run(mine, c2, Object.assign({}, lim, { wallet: null })) };
       };
       const mine = pick(), cut = capped(mine, cap0), base = run(cut), baseK = new Set(base.done.map(it => it.key)), rows = [];
       // The change against now, and what it is worth: better in the older and the newer half of the period, at no worse a fall.
       const mid = range.from && range.to ? (tgtAlertMs({ date: range.from, time: "00:00" }) + tgtAlertMs({ date: range.to, time: "23:59" })) / 2 : all.length ? all.map(it => it.t).sort((a, b) => a - b)[all.length >> 1] : 0;
       const half = r => [r.done.reduce((a, it) => a + (it.t <= mid ? it.o.r : 0), 0), r.done.reduce((a, it) => a + (it.t > mid ? it.o.r : 0), 0)], h0 = half(base);
+      // With the wallet counted, which trades fit can shift by luck of the order they came in: a gain has to be there without it too.
+      const wOn = !!botWalletLim(o); let base1 = null;
+      const freeUp = r => { base1 = base1 || base.free(); return r.free().st.tot > base1.st.tot + 1e-9; };
       const diff = (say, r) => {
         const h = half(r), d = h.map((v, i) => v - h0[i]), dr = r.st.tot - base.st.tot, rK = new Set(r.done.map(it => it.key)), moved = r.done.filter(it => !baseK.has(it.key)).length + base.done.filter(it => !rK.has(it.key)).length;
         const same = r.n === base.n && Math.abs(dr) < 1e-9;
-        const k2 = same ? "same" : moved < BOT_BLK_MIN ? "few" : dr <= 0 ? "worse" : d[0] > 0 && d[1] > 0 && r.st.maxDD <= base.st.maxDD * 1.1 + 1e-9 ? "better" : "maybe";
+        const k2 = same ? "same" : moved < BOT_BLK_MIN ? "few" : dr <= 0 ? "worse" : d[0] > 0 && d[1] > 0 && r.st.maxDD <= base.st.maxDD * 1.1 + 1e-9 && (!wOn || freeUp(r)) ? "better" : "maybe";
         return { say, n: r.n, dn: r.done.length - base.done.length, tot: r.st.tot, dr, avg: r.st.avg, maxDD: r.st.maxDD, dd: r.st.maxDD - base.st.maxDD, half: d, k: k2 };
       };
       F.forEach(f => {
@@ -31407,7 +31410,7 @@
             a: hi && hi.n ? ['', hi.l + ' blocks the most: ' + cxInt(hi.n) + ' of ' + cxInt(v.n) + ' alerts', '. ' + (wait ? '' : best ? 'Worth a test: ' + best.r.l + ' ' + (best.d.say === 'off' ? 'off' : 'at ' + best.d.say) + ', ' + R(best.d.dr) + '.' : 'No single change made it steadily better.')] : ['', 'Nothing blocks it', ' in this period.'],
             main: plTbl([['Filter or limit', 0, '', 'w2'], ['Blocks', 1, 'title="Alerts it says no to, whatever the other filters say"'], ['Only this one', 1, 'title="Alerts every other filter lets in"'], ['A step looser', 1, 'title="What the whole backtest gains or loses"'], ['Off', 1, 'title="What the whole backtest gains or loses"'], ['Verdict', 0, '', 'wd']], F.concat(L).map(row), { id: 'botBlkTable', cls: 'pl-stack t1 vt vt-bb', whole: 1 }),
             facts: [cxF('Alerts it looked at', cxInt(v.n), 'traded ' + cxInt(v.placed), '', 'botBlk_n'), cxF('Now', b0.st.n ? R(b0.st.tot) : 'no trades', b0.st.n ? cxN(b0.st.n, 'closed trade') + ', worst fall ' + b0.st.maxDD.toFixed(1) + 'R' : '', T(b0.st.tot || 0), 'botBlk_now'), F.length ? cxF('Blocked by one filter', cxInt(v.one), 'by two or more: ' + cxInt(v.many), '', 'botBlk_one') : null].filter(Boolean),
-            how: 'Look only: nothing here changes the bot. With your wallet counted, a trade that gets in can push out another one, so a filter can cost less or more than with Not counted. Each change is the whole backtest played again with that one thing changed and the rest as it is, limits included; the R is the gain or loss next to now, fees in. One alert can fail several filters, so Blocks adds up to more than the alerts. Only this one = it gets in once this filter alone is off, though a limit can still stop it. Worth a test = more R in both halves of the period, at least ' + BOT_BLK_MIN + ' trades changed, and a worst fall at most a tenth deeper. Not steady = more R, but not all of that. The past can flatter a change: try it on the ' + (v.s.kind === 'fib' ? 'Fib' : 'Trendline') + ' tab first.' };
+            how: 'Look only: nothing here changes the bot. With your wallet counted, a trade that gets in can push out another one, so a filter can cost less or more than with Not counted. Each change is the whole backtest played again with that one thing changed and the rest as it is, limits included; the R is the gain or loss next to now, fees in. One alert can fail several filters, so Blocks adds up to more than the alerts. Only this one = it gets in once this filter alone is off, though a limit can still stop it. Worth a test = more R in both halves of the period, at least ' + BOT_BLK_MIN + ' trades changed, a worst fall at most a tenth deeper, and a gain with the wallet not counted too. Not steady = more R, but not all of that. The past can flatter a change: try it on the ' + (v.s.kind === 'fib' ? 'Fib' : 'Trendline') + ' tab first.' };
         }),
         rules: bt(x => {
           const caps = [c.maxPerHour > 0 ? c.maxPerHour + ' an hour' : '', c.maxPer4h > 0 ? c.maxPer4h + ' in 4 hours' : '', c.maxPerDay > 0 ? c.maxPerDay + ' a day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side a day' : '', c.newsMin > 0 ? 'none within ' + c.newsMin + ' min of news' : ''].filter(Boolean).join(', '), tog = (k, on, l) => '<button type="button" class="pl-btn' + (on ? ' ink' : '') + '" data-botlim="' + k + '" aria-pressed="' + on + '" onclick="botSetOpt(\'' + k + '\')">' + (on ? 'On' : 'Off') + '</button>', live = l && l.config, at = live ? l.read : state.ui.botCfg && state.ui.botCfg.at;
