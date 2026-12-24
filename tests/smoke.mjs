@@ -11955,7 +11955,7 @@ async function multiPickRun() {
           bsPut(o.cfg); renderSignalsTable();
           const T = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).map(x => [x.pr.signal.date, x.o.r]), open = inSigScope(() => sigView.pairs.filter(pr => plState(pr)[0] === 'open')).map(pr => pr.signal.date), days = [...new Set(T.map(x => x[0]).concat(open))].map(at).sort((a, b) => a - b);
           const tot = xs => xs.reduce((a, x) => a + x[1], 0), a = T.filter(x => x[0] <= r.split.cut), b = T.filter(x => x[0] > r.split.cut), gaps = days.concat(Z).map((d, i) => d - (i ? days[i - 1] : A));
-          mixes.push({ k: t + ' ' + (o.key || 'all'), n: T.length, tot: tot(T), every: (Z - A + 1) / days.length, wait: Math.max(...gaps), ok: T.length >= r.minN && a.length >= 3 && b.length >= 3, v: T.length * Math.min(tot(a) / a.length, tot(b) / b.length) });
+          mixes.push({ k: t + ' ' + (o.key || 'all'), n: T.length, tot: tot(T), every: (Z - A + 1) / days.length, wait: Math.max(...gaps), dd: T.reduce((m, x) => { m.e += x[1]; m.h = Math.max(m.h, m.e); m.d = Math.max(m.d, m.h - m.e); return m; }, { e: 0, h: 0, d: 0 }).d, ok: T.length >= r.minN && a.length >= 3 && b.length >= 3, v: T.length * Math.min(tot(a) / a.length, tot(b) / b.length) });
         }
         bsPut(base); renderSignalsTable();
         const broke = m => (every && wr(m.every) > every ? 1 : 0) + (wait && wr(m.wait) > wait ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || q.v - p.v)[0], s = r.combo.st, say = id => [...((document.getElementById(id) || {}).children || [])].map(x => x.innerText.trim()).join(', ');
@@ -11964,6 +11964,10 @@ async function multiPickRun() {
         // Trade frequency under Other mixes: the best that trades at least that often, and Use puts it on the tab.
         if (!every && !wait) {
           vwSet('best', 'pace'); picks.push([...document.querySelectorAll('#plBestPace tbody tr')].map(tr => [0, 2, 3, 4, 5].map(i => tr.cells[i].innerText.replace(/\s+/g, ' ').trim()).join(' ')).join(' | '));
+          // Max DD beside Avg R (v.395): the best mix's own fall by hand, in Trade frequency and in Top mixes.
+          const ddOf = id => { const h = [...document.querySelectorAll('#' + id + ' thead th')].map(x => x.textContent.trim()), i = h.indexOf('Max DD'), c = (document.querySelector('#' + id + ' tbody tr') || { cells: [] }).cells[i]; return [h[i - 1], c && c.textContent.trim()].join(); };
+          const wantDd = 'Avg R,−' + best.dd.toFixed(2), pd = ddOf('plBestPace'); vwSet('best', 'top'); const td = ddOf('plBestTop'); vwSet('best', 'pace');
+          if (!(best.dd > 0) || pd !== wantDd || td !== wantDd) bad.push('Max DD: by hand ' + wantDd + ', Trade frequency ' + pd + ', Top mixes ' + td);
           document.querySelector('#plBestPace [data-bspaceuse="1"]').click(); picks.push('Use: ' + state.ui.sigTgt + ' without ' + state.ui.sigLvlOff.join()); vwSet('best', 'best');
         }
         picks.push(best.k + ' | ' + say('plBestEvery').replace('A trade comes every, ', '') + ' | ' + ((document.getElementById('plBestLate') || {}).innerText || '').split(', so')[0]);
@@ -13040,6 +13044,10 @@ async function bestSettingsHonestRun() {
       await bsRunAll();
       const rows = BS.all.rows, out = { n: rows.length, keys: rows.map(x => x.grp + ':' + x.k).join(), back: [BS.res.opt.mode, BS.res.opt.rank, state.ui.bsOpt.mode, state.ui.bsOpt.rank].join(), dom: document.querySelectorAll('#sigBestAllT tr[data-bsall]').length, phases: (p => !!p && (p.rows.length > 0 || !!p.why))(BS.res.phases) };
       out.head = Array.from(document.querySelectorAll('#sigBestAllT thead th')).map(t => t.textContent.trim()).join('|');
+      // Max DD sits next to Avg R in every list of mixes: each row's own fall, walked here from the tab's trades.
+      out.ddBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[6]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? (x.st.dd ? '−' + x.st.dd.toFixed(2) : '0') : '—') ? null : x.k + ':' + c.textContent; }).filter(Boolean);
+      { const x = rows.find(y => y.st && y.st.n && y.st.dd > 0), was = bsSnap(); bsPut(x.cfg); renderSignalsTable();
+        let e = 0, hi = 0, dd = 0; withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).forEach(p => { e += p.o.r; hi = Math.max(hi, e); dd = Math.max(dd, hi - e); }); out.ddHand = [dd, x.st.dd]; bsPut(was); renderSignalsTable(); }
       out.winBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[4]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? x.st.win.toFixed(1) + '%' : '—') && Math.abs(x.st.win - x.st.wins / x.st.n * 100) < 1e-9 ? null : x.k + ':' + (c && c.textContent); }).filter(Boolean);
       const pf = rows.find(x => x.k === 'pf');
       state.ui.bsOpt = { mode: 'quick', rank: 'pf', off }; await bsRun(); out.pf = [pf.st.n, pf.st.tot, BS.res.combo.st.n, BS.res.combo.st.tot];
@@ -13048,7 +13056,7 @@ async function bestSettingsHonestRun() {
       delete state.ui.bsOpt; BS.all = null; save();
       return out;
     });
-    check(all.n === 14 && /^rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
+    check(all.n === 14 && /^rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Max DD|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length && !all.ddBad.length && Math.abs(all.ddHand[0] - all.ddHand[1]) < 1e-6 && all.ddHand[0] > 0, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
     // Indian alerts only: no kind of day (BTC says nothing about them).
     const nse = await page.evaluate(async () => {
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'trendline', sigMarket: 'nse', sigChan: '', sigCoins: '', sigAsset: '', mktFilter: '', mvFilter: '', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); sigFixCoins = true; renderSignalsTable();
