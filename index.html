@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.379">
+  <meta name="app-version" content="2026-12-24.381">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3605,6 +3605,7 @@
       if (s.ui.botHist !== undefined) { const bh = cleanBotHist(s.ui.botHist); if (bh) s.ui.botHist = bh; else delete s.ui.botHist; }
       if (s.ui.botDDAlert !== undefined) { const da = cleanBotDDAlert(s.ui.botDDAlert); if (da) s.ui.botDDAlert = da; else delete s.ui.botDDAlert; }
       if (s.ui.lvbFrom !== undefined && s.ui.lvbFrom !== "all" && s.ui.lvbFrom !== "set") delete s.ui.lvbFrom;
+      if (s.ui.botSkipSrc !== undefined && ["bot", "calc", "old"].indexOf(s.ui.botSkipSrc) === -1) delete s.ui.botSkipSrc;
       if (s.ui.botSkipCat !== undefined && !BOT_SKIP_CATS.some(c => c[0] === s.ui.botSkipCat)) delete s.ui.botSkipCat;
       if (s.ui.anBy !== undefined && s.ui.anBy !== "auto" && s.ui.anBy !== "manual") delete s.ui.anBy;
       // The bot's report (what it runs with), your settings file as read, and changes not saved yet (v.233).
@@ -22386,6 +22387,10 @@
           // tgtLoad reads the hold and the target now (they are this setup's), and fill times for the limits.
           if (walk.length) { botTimes = true; try { tgtLoad(walk); } finally { botTimes = false; } }
         }
+        // The daily candles its EMA / BTC volatility / ADX rows read (v.381): nothing on this tab asked for them, so until
+        // the Trendline or Fib tab had, those rows kept every alert here.
+        const inds = [sigEmaOpt(), sigVolParse(state.ui.sigVol) && { src: "btc" }, sigAdxParse(state.ui.sigAdx) && { src: "coin" }].filter(Boolean);
+        items.indWait = load && inds.length ? Math.max(...inds.map(x => sigEmaLoad(base, x, renderSignalsTable))) : 0;
         items.span = sigSpanOf(base);   // the days of the setup's alerts before its filters
         return items;
       })));
@@ -24017,7 +24022,7 @@
       const usd = rows.reduce((t, it) => t + it.o.r * botStratRisk(c, it.s), 0), risks = uniq(on.map(x => botStratRisk(c, x.s.k)));
       const waitN = [].concat(...sets.map(x => x.items)).filter(it => it.need).length;
       botLast = { sets, sim, rows, st };
-      return { sets, on, onItems, botSpan, botWaiting, lp, lpTypes, lpRep, sim, rows, st, openN, usd, risks, waitN };
+      return { sets, on, onItems, botSpan, botWaiting, indWait: Math.max(0, ...on.map(x => x.items.indWait || 0)), lp, lpTypes, lpRep, sim, rows, st, openN, usd, risks, waitN };
     }
     function renderBotTab() {
       const host = document.getElementById('sigBot');
@@ -26931,10 +26936,20 @@
       return changed;
     }
     // Why it was skipped, as a group: [key, label]. The bot's own words stay on each row.
+    // The bot's reason in short: [the added strategies it names, why]. "not taken (Trendline slot 1: BTC 4h sideways, it needs
+    // bearish; own setups: TL breaks are off)" lists the bot's own setups even while each is off: lakky, 2026-12-24, read it
+    // as those setups still trading. Only the strategy that looked at the alert is said ("TL with BTC trend is off" also put
+    // a grade skip under BTC filter).
+    function botSkipSay(why) {
+      const w = String(why || ""), m = /^not taken \((.*)\)$/.exec(w), i = m ? m[1].indexOf("; own setups: ") : -1;
+      if (!m || i < 1) return ["", w];
+      const t = m[1].slice(0, i), one = /^([^:;]{1,40}): ([^;]*)$/.exec(t);
+      return one ? [one[1], one[2]] : ["", t];
+    }
     const BOT_SKIP_CATS = [["btc", "BTC filter"], ["ind", "EMA / volatility / ADX"], ["news", "News window"], ["slots", "Full slots"], ["coin", "Coin busy"], ["caps", "Trade caps"],
       ["kill", "Kill switch"], ["size", "Order size"], ["stop", "Stop"], ["error", "Order failed"], ["other", "Setup off / other"]];
     function botSkipCat(x) {
-      const w = String(x.why || "");
+      const w = botSkipSay(x.why)[1];
       if (x.status === "error") return "error";
       if (/^kill switch/i.test(w)) return "kill";
       if (/^news\b|CPI|FOMC/i.test(w)) return "news";
@@ -26951,13 +26966,27 @@
     // The setup a skipped alert would have traded with: the added strategy it names, else the bot's own one for its kind
     // (a fib: 1D fib; a touch: TL with BTC trend, the only one that takes touches; a break: with trend when the bot
     // read it so, else TL breaks). Null when the tab has none of them.
+    // One it names that is not on any more (off: true) is played by its own old rules, read from the saved versions of the bot's
+    // settings: until v.381 its skips read "TL with BTC trend" or "TL breaks", setups that had not looked at them.
     function botSkipSetup(x, S) {
-      const cs = S.filter(s => s.custom);
+      const cs = S.filter(s => s.custom), said = /^not taken \(/.test(x.why) ? x.why : "";
       if (x.setup === "custom") { const m = cs.find(s => s.k === x.cid) || cs.find(s => s.label === x.cname); if (m) return m; }
-      if (/^not taken \(/.test(x.why)) { const m = cs.find(s => x.why.indexOf(s.label + ":") !== -1); if (m) return m; }
+      const m = said && cs.find(s => said.indexOf(s.label + ":") !== -1);
+      if (m) return m;
+      const old = x.setup === "custom" ? x.cname : (/^not taken \((?!own setups)([^:;]{1,40}): /.exec(said) || [])[1];
+      if (old) return botOldSetup(old, x.cid, x.t * 1000);
       const k = x.kind === "FIB" ? "fib" : x.kind === "TL" || x.setup === "trend" ? "trend" : "brk";
       return S.find(s => s.k === k) || null;
     }
+    // An added strategy that was removed, as it was when the bot passed on the alert (at, ms): the last saved version by then
+    // that has it, else the first one after. rules: false when no saved version has it.
+    function botOldSetup(name, id, at) {
+      const c = state.ui.botHist, L = c && Array.isArray(c.list) ? c.list : [], of = v => (Array.isArray((v.set || {}).custom) ? v.set.custom : []).find(x => x && x.cfg && typeof x.at === "string" && (id ? x.id === id : x.name === name));
+      const has = L.filter(of), v = has.filter(x => x.at <= at).pop() || has[0];
+      if (!v) return { k: "old|" + name, label: name, custom: true, off: true, rules: false };
+      return Object.assign(botCustomSetup(of(v)), { k: "old|" + v.sha + "|" + name, label: name, off: true });
+    }
+    const botSetupOn = s => !!s && !s.off && s.on && !s.gone && (!s.custom || !!s.bot);
     // A setup's rules with every alert filter off: the skipped alert is played as if the bot had taken it.
     const BOT_SKIP_OPEN = { sigBig: 0, mktFilter: "", mvFilter: "", niftyFilter: "", sigStocks: "", niftyMove: "", niftyVol: "", sigCoins: "", sigCoinPicks: [], sigCoinRank: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigEma: "", sigVol: "", sigAdx: "", sigLvl: "", sigLvlOff: [], sigTlType: "", sigChan: "CRYPTO 1D", sigMarket: "crypto", sigAsset: "" };
     // Every skipped alert in the period with what it would have made: { rows: [{ x, cat, set, st, r, label }], wait }.
@@ -26967,9 +26996,10 @@
       const lo = range && range.from ? Date.parse(range.from + "T00:00:00") : -Infinity, hi = range && range.to ? Date.parse(range.to + "T23:59:59") : Infinity;
       const list = botSkips().filter(x => x.t * 1000 >= lo && x.t * 1000 <= hi);
       const bySet = {}, rows = list.map(x => {
-        const s = botSkipSetup(x, S), row = { x, cat: botSkipCat(x), set: s ? s.label : "", st: s ? "nosig" : "noset", r: null, label: "" };
-        if (s) (bySet[s.k] || (bySet[s.k] = { s, ids: {}, rows: [] })).rows.push(row);
-        if (s) bySet[s.k].ids[botKeyOf(x.id).base] = 1;
+        const s = botSkipSetup(x, S), row = { x, cat: botSkipCat(x), set: s ? s.label : "", on: botSetupOn(s), st: s && s.rules !== false ? "nosig" : "noset", r: null, label: "" };
+        if (!s || s.rules === false) return row;
+        (bySet[s.k] || (bySet[s.k] = { s, ids: {}, rows: [] })).rows.push(row);
+        bySet[s.k].ids[botKeyOf(x.id).base] = 1;
         return row;
       });
       let wait = 0;
@@ -26995,6 +27025,80 @@
       const sh = (d, n) => { if (!d) return ""; const x = parseDay(d); x.setDate(x.getDate() + n); return iso(x); };
       return { from: sh(range && range.from, -1), to: sh(range && range.to, 1) };
     }
+    // ---- Skips worked out from the rules (v.381, lakky 2026-12-24: "it not possible to have only 63 trades skipped in all and
+    // same in 12 months"). The bot's log starts on its first day (14 Nov 2026), and until 4 Dec it dropped touches without a
+    // line, so a long period held only those weeks. Now every alert the strategies on today would have looked at (their kind,
+    // type or level, coins, assets and weekday) is played through their filters and the bot's limits over the period: the
+    // Backtest group's own trades (botSetItems, botSim), seen from the other side. What the bot really did wins: an alert it
+    // logged keeps its own line, one it traded is no skip. Alerts these rules would have traded are never in the list.
+    const BOT_SKIP_FREE = { mktFilter: "", mvFilter: "", sigGrade: "", sigEma: "", sigVol: "", sigAdx: "", sigCap: 0, sigOne: false, sigBig: 0, bsPhase: "" };
+    // Why setup s passes on an alert its filters leave out, in the order the bot asks (coindcx_live.place): [group, words].
+    // On state: the setup's own settings (botWith).
+    function botSkipWhy(s, c, sig) {
+      const side = sig.side === "short" ? "short" : "long", w = v => (MKT_LABEL[v] || "unknown").toLowerCase(), pc = v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
+      const need = f => f === "wtr" ? (side === "long" ? "bullish" : "bearish") + " (with trend for a " + (side === "long" ? "buy" : "sell") + ")" : f === "atr" ? (side === "long" ? "bearish" : "bullish") + " (against trend for a " + (side === "long" ? "buy" : "sell") + ")" : w(f);
+      if (s.k === "fib") { const m = botDayMove(sig); return ["btc", "BTC " + (m == null ? "move unknown" : pc(m) + " since 05:30 IST") + ", it needs to be flat (under " + c.fibFlat + "%)"]; }
+      if (s.k === "trend") return ["btc", "BTC " + c.trendTf + " " + w(botBias(sig, c)) + ", it needs " + need("wtr")];
+      const mf = mktFilter(), mv = mvFilter();
+      if (mf) { const b = mktBiasOn(sig.date, sig.time); if (!mktDayPass(mf, b, side)) return ["btc", "BTC " + (state.ui.mktTf === "1d" ? "day" : "4h") + " " + w(b) + ", it needs " + mf.split(",").map(need).join(" or ")]; }
+      const gk = sigGradeKey();
+      if (gk && !sigGradePass(sig, gk)) return ["other", "grade " + sigGradeOf(sig) + ", it takes " + gk.split(",").join(" or ")];
+      if (mv && !hasSel(mv, mvOfSig(sig))) { const m = mvAt(tgtAlertMs(sig)), t = { with: "with the trade", against: "against the trade", flat: "flat" }; return ["btc", "BTC moved " + (m ? pc(m.pct) + " in 24h" : "by an unknown amount") + ", it needs " + mv.split(",").map(k => t[k] || k).join(" or ")]; }
+      const e = sigEmaOpt(), vx = sigVolParse(state.ui.sigVol), a = sigAdxParse(state.ui.sigAdx);
+      if (e && !sigEmaPass(sig, e)) { const v = sigEmaVal(sig, e); return ["ind", e.rule === "ext" && v != null ? "price is " + v.toFixed(2) + "% past " + (e.src === "btc" ? "BTC" : "coin") + " EMA" + e.n + ", limit " + e.pct + "%" : "its EMA rule: " + sigEmaLabel(e.k)]; }
+      if (vx && !sigVolPass(sig, vx)) return ["ind", "BTC swings " + sigIndVal(sig, "btc", "atrRel").toFixed(2) + "x its usual day, limit " + vx + "x"];
+      if (a && !sigAdxPass(sig, a)) return ["ind", "ADX " + sigIndVal(sig, "coin", "adx").toFixed(1) + " is " + (a.rule === "gt" ? "over " : "under ") + a.lvl];
+      if (sigCapN()) return ["caps", "max " + sigCapN() + " trades in " + SIG_CAP_WINS.find(x => x.k === sigCapWin()).word];
+      return ["other", "left out by its filters"];
+    }
+    // { rows: as botSkipReplay's, each with calc: true, wait: prices to read, days: daily candles to read, none: alerts no order
+    // can be placed or priced for, on: how many strategies it plays }.
+    function botSkipWorked(S, c, o, range, load) {
+      const builtin = { brk: sig => !!coinOf(sig) && sigIsBreak(sig), fib: sig => !!coinOf(sig), trend: sig => !!coinOf(sig) && c.trendCoins.indexOf(coinOf(sig)) !== -1 };
+      // The bot's order: added strategies first, then its own.
+      const live = S.filter(botSetupOn), sets = live.filter(s => s.custom).concat(live.filter(s => !s.custom));
+      const own = sets.map(s => botSetItems(s, c, range, load)), sim = botSim([].concat(...own), c, { coin: o.coin, kill: o.kill, rate: o.rate });
+      const took = {}, out = new Map(), res = { rows: [], wait: 0, days: Math.max(0, ...own.map(x => x.indWait || 0)), none: 0, on: sets.length };
+      sim.taken.forEach(it => { took[it.key] = 1; });
+      const LIM = { coin: ["coin", "the coin already has a trade"], open: ["slots", c.maxOpen + " trades already open"], kill: ["kill", "kill switch: " + c.killR + "R under the best point"], news: ["news", "a news release within " + c.newsMin + " min"], rate: ["caps", "the new trades limit was reached"] };
+      sets.forEach((s, i) => {
+        const mine = {}; own[i].forEach(it => { mine[it.key] = it; });
+        const all = botSetItems(Object.assign({}, s, { cfg: Object.assign({}, s.cfg, BOT_SKIP_FREE), keep: builtin[s.k] || s.keep }), c, range, load);
+        botWith(s, c, () => all.forEach(it => {
+          if (!it.key || took[it.key]) return;
+          const lim = mine[it.key] ? LIM[mine[it.key].skip] : null, was = out.get(it.key);
+          // The strategy whose filters it passed names the reason; else the first one that looked at it.
+          if (was && (was.lim || !lim)) return;
+          if (it.none) { if (!was) out.set(it.key, { it, s, none: 1 }); return; }
+          if (mine[it.key] && !lim) { if (!was) out.set(it.key, { it, s, wait: 1 }); return; }   // its price is still being read: taken or not is not known yet
+          // A break the with-trend setup takes is that one's, not a skip of TL breaks.
+          const why = lim || (s.k === "brk" ? null : botSkipWhy(s, c, it.pr.signal));
+          if (why) out.set(it.key, { it, s, why, lim: !!lim });
+        }));
+      });
+      out.forEach(({ it, s, why, none, wait }) => {
+        if (none) { res.none++; return; }
+        if (wait || it.st === "wait") res.wait++;
+        if (wait) return;
+        const g = it.pr.signal, closed = it.st === "closed" && it.o;
+        res.rows.push({ calc: true, x: { id: it.key, sym: it.coin, side: g.side === "short" ? "short" : "long", t: it.t / 1000, status: "skipped", why: why[1], kind: g.kind === "fib" ? "FIB" : sigIsBreak(g) ? "TL BR" : "TL", lvl: g.kind === "fib" ? botLpType(g) : "" },
+          cat: why[0], set: s.label, st: it.st, r: closed ? it.o.r : null, label: closed ? demoExitOf(it.o.label || "") : "" });
+      });
+      return res;
+    }
+    // The strategies on now, newest first: the bot's log of them, and the worked-out alerts it has no line for (skipped or
+    // traded) under them. old: the log lines of strategies turned off since (lakky, 2026-12-24: "i have already discontinued
+    // these setups"): kept, but apart.
+    function botSkipAll(S, c, o, range, load) {
+      const log = botSkipReplay(S, c, range, load), w = botSkipWorked(S, c, o, range, load), near = botKeyNear(w.rows.map(r => r.x.id)), seen = {};
+      const mine = botSkips().filter(x => botSetupOn(botSkipSetup(x, S))), traded = botOrders().filter(x => S.some(s => botSetupOn(s) && (s.custom ? s.label === x.cname : !x.cname && s.k === { trend: "trend", fib: "fib", tl: "brk" }[botStratOf(x)])));
+      mine.concat(traded).forEach(x => { const k = near(x.id, seen); if (k) seen[k] = 1; });
+      const byT = (a, b) => b.x.t - a.x.t || (a.x.id < b.x.id ? -1 : 1), rows = log.rows.filter(r => r.on).concat(w.rows.filter(r => !seen[r.x.id])).sort(byT), old = log.rows.filter(r => !r.on);
+      const first = Math.min(...mine.map(x => x.t), ...traded.map(x => x.placed)), n = L => L.filter(r => r.st === "wait").length;
+      return { rows, old, wait: n(rows) + (w.wait - n(w.rows)), oldWait: n(old), days: w.days, none: w.none, on: w.on, first: isFinite(first) ? first * 1000 : 0 };
+    }
+    function botSkipSrc() { const k = state.ui.botSkipSrc; return k === "bot" || k === "calc" || k === "old" ? k : ""; }
+    function botSkipSrcSet(k) { state.ui.botSkipSrc = k; state.ui.vwPg = Object.assign({}, state.ui.vwPg, { botSkip: 0 }); botSkipPick(""); }
     let botSkipShowAll = false, botSkipOpen = false;
     function botSkipPick(k) { state.ui.botSkipCat = k || ""; botSkipOpen = true; save(); renderSignalsTable(); }
     function botSkipHtml(v) {
@@ -28583,6 +28687,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.381', pr: 288, title: 'Skipped: every period, only your live strategies', pts: ['Signals → Auto trade → Skipped listed only the live bot\'s own log, which starts on 14 Nov 2026, so 12 Months and All both said 63. Every alert your live strategy would have passed on is now worked out from its rules and limits, back to 2023', 'Skipped and Strategies show only the strategies that are on. Turned-off ones, with their real results, are behind a button; one with a trade still open stays until it closes', 'Fixed: skips of a removed strategy were named TL with BTC trend or TL breaks. They now carry the right name and rules', 'Fixed: the Auto trade backtest did not load the daily candles for EMA, BTC volatility and ADX by itself, so until you opened the Trendline or Fib tab those filters could let every alert in'] },
       { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'A search keeps its speed when another tab is in front (Chrome slowed it down there), and needs less memory. Prices load before it starts, so the same search always gives the same answer'] },
       { v: '2026-12-23.378', pr: 285, title: 'Best settings is 3 to 4 times faster', pts: ['Quick, Deep, Thorough, Every mix, Walk-forward, Best for bullish / bearish days and Compare every way all search faster. On the same alerts a Quick search went from 134 to 32 seconds and a full Deep one from about 10 to 3 minutes', 'The answers are the same as before: every number was compared, old against new'] },
       { v: '2026-12-23.377', pr: 284, title: 'Audit: faster, time left, nothing cut', pts: ['Best settings shows the time left while it searches, also for Compare every way. A Deep search is about 40% quicker and the Signals tabs redraw about 30% quicker, with the same numbers', 'Fixed: when Delta did not answer, CoinDCX and NSE prices were skipped too, so some alerts had no result. And Best settings could be 1 to 3 trades off your tab on a mix with only Max trades on', 'Every tab checked at 7 screen sizes: long lines in What may change, coin lists, table heads and amounts no longer get cut'] },
@@ -30616,6 +30721,7 @@
         const x = skip ? null : X(), is = botSyncIssues(), ch = botDraftOn() ? botChanges(botWanted(false).cfg, c) : null, t = oldNote(), n = x ? x.waitN : 0, al = n + ' alert' + (n === 1 ? '' : 's');
         return period() + '<span class="pl-mut" id="botSpan">' + esc((per.mode === 'all' ? 'All, ' : '') + (x && x.botWaiting ? 'loading BTC prices…' : sigSpanText(range, x ? x.botSpan : { from: '', to: '' }) || (x ? 'no alerts' : 'every date'))) + '</span></div><div class="bot-warns">'
           + '<p id="botOlder" data-oldnote="1" class="pl-warn"' + (t ? '' : ' hidden') + '>' + t + '</p>' + (x && x.botWaiting ? plWarn('Loading BTC prices and candles for the BTC day / move rules… the numbers fill in by themselves.', 'botPriceWait') : '')
+          + (x && x.indWait ? plWarn('Loading daily candles for the EMA, BTC volatility and ADX rules (' + x.indWait + ' to go): the numbers change as they come.', 'botDaysWait') : '')
           + (ch ? plWarn('Playing your changes not saved to the bot yet' + (ch.length ? ': ' + esc(ch.join(', ')) : '') + '. ' + plLinkBtn('Save or discard', "openSettings('bot')"), 'botDraftNote') : '') + (full && warn.length ? plWarn(warn.map(esc).join('. '), 'botWarn') : '')
           + (is.length && !skip ? full ? plWarn('<b>Journal and bot differ.</b> ' + is.map(esc).join('. ') + '.', 'botSyncTab') : plWarn('<b>Journal and bot differ</b> in ' + (is.length === 1 ? 'one thing' : is.length + ' things') + '. ' + to('rules', 'See it'), 'botSyncTab') : '')
           + (!x ? '' : n && !tgtBusy && !slcBusy && (tgtFail || slcFail || navigator.onLine === false) ? plWarn('Could not read prices for ' + al + (navigator.onLine === false ? ' (offline)' : ' (Delta did not answer)') + '. ' + plLinkBtn('Retry', 'tgtRetry()'), 'botLoading')
@@ -30643,25 +30749,37 @@
               cxF('Today', cxN(tdN, 'fill'), 'trading day from ' + plDayEnd(), '', 'botNow_today'), cxF('Risk a trade', Number(lc.risk) > 0 ? botMoney(Number(lc.risk), 2) : 'not set', lc.maxLev ? 'leverage cap ' + lc.maxLev + 'x' : '', '', 'botNow_risk')] };
         },
         strats() {
-          const ls = botLiveStats(), X1 = BOT_STRATS.map(s => ({ label: s.label, on: lc[s.on] !== false && lc[s.on] !== 0, risk: botStratRisk(lc, s.k), x: ls[s.k] })).concat(botAddedLive(lc)).sort((p, q) => q.on - p.on), tr = X1.filter(s => s.x.n).sort((p, q) => q.x.r - p.x.r), hi = tr[0], lo = tr[tr.length - 1], on = X1.filter(s => s.on), pnl = sum(X1.map(s => s.x.pnl)), say = s => R(s.x.r) + ' in ' + cxN(s.x.n, 'trade');
-          return { q: 'Which live strategy earns?', act: set, a: !hi ? ['', 'No closed trade yet', '.'] : hi === lo ? [hi.label + ' made ', say(hi), '.'] : ['Best so far: ', hi.label, ', ' + say(hi) + '. Worst: ' + lo.label + ', ' + say(lo) + '.'],
-            main: plTbl([['Strategy'], ['Now'], ['Risk a trade', 1], ['Trades', 1], ['Won', 1], ['Total R', 1], ['Money', 1], ['Open', 1]], X1.map(s => ['<b>' + esc(s.label) + '</b>', '<span class="pro-dot ' + (s.on ? 'on' : '') + '"></span>' + (s.on ? 'On' : 'Off'), botMoney(s.risk || 0, 2), s.x.n, s.x.n ? pct(s.x.w / s.x.n * 100) : '0', s.x.n ? '<b>' + plRv(s.x.r) + '</b>' : '0', s.x.n ? plTo(s.x.pnl, g2(s.x.pnl)) : '0', s.x.open]), { id: 'botDeskStrats', cls: 'pl-stack t1 vt vt-bs' }),
-            facts: [cxF('On now', on.length + ' of ' + X1.length, on.map(s => s.label).join(', ')), cxF('All together', R(sum(X1.map(s => s.x.r))), cxN(sum(X1.map(s => s.x.n)), 'closed trade'), T(rSum)), cxF('In money', g2(pnl), 'fees in', T(pnl))], how: 'Closed trades from the bot\'s own order log (real fills). The Backtest group plays the same setups on the scanner\'s alerts.' };
+          const ls = botLiveStats(), all = BOT_STRATS.map(s => ({ label: s.label, on: lc[s.on] !== false && lc[s.on] !== 0, risk: botStratRisk(lc, s.k), x: ls[s.k] })).concat(botAddedLive(lc)).sort((p, q) => q.on - p.on);
+          // Only what is on (v.381, lakky: "it shows other four strategies. I've already removed it"), and one turned off with a trade
+          // still open, until it closes. The rest, with their real results, behind the button.
+          const old = all.filter(s => !s.on && !s.x.open && s.x.n), show = state.ui.botOffShow === true, X1 = show ? all.filter(s => s.on || s.x.open || s.x.n) : all.filter(s => s.on || s.x.open);
+          const on = all.filter(s => s.on), names = on.map(s => s.label).join(', '), onN = sum(on.map(s => s.x.n)), onR = sum(on.map(s => s.x.r)), pnl = sum(on.map(s => s.x.pnl)), offN = sum(all.filter(s => !s.on).map(s => s.x.n)), offR = sum(all.filter(s => !s.on).map(s => s.x.r)), offP = sum(all.filter(s => !s.on).map(s => s.x.pnl)), tr = on.filter(s => s.x.n).sort((p, q) => q.x.r - p.x.r), hi = tr[0], lo = tr[tr.length - 1], say = s => R(s.x.r) + ' in ' + cxN(s.x.n, 'trade');
+          return { q: 'Which live strategy earns?', act: set, a: !on.length ? ['', 'No strategy is on', ': the bot places no new trade.'] : !hi ? ['Only ', names, (on.length === 1 ? ' is' : ' are') + ' on. No closed trade yet.'] : hi === lo ? [hi.label + ' made ', say(hi), '.'] : ['Best so far: ', hi.label, ', ' + say(hi) + '. Worst: ' + lo.label + ', ' + say(lo) + '.'],
+            ctl: old.length ? '<div class="pl-seg sm" id="botOffShow">' + [[false, 'On now'], [true, 'With turned off (' + old.length + ')']].map(x => plChip(show === x[0], x[1], 'state.ui.botOffShow=' + x[0] + ';save();renderSignalsTable()', 'data-botoff="' + (x[0] ? 1 : 0) + '"')).join('') + '</div>' : '',
+            main: plTbl([['Strategy'], ['Now'], ['Risk a trade', 1], ['Trades', 1], ['Won', 1], ['Total R', 1], ['Money', 1], ['Open', 1]], X1.map(s => ['<b>' + esc(s.label) + '</b>', '<span class="pro-dot ' + (s.on ? 'on' : '') + '"></span>' + (s.on ? 'On' : s.x.open ? 'Off, ' + s.x.open + ' still open' : 'Off'), s.on ? botMoney(s.risk || 0, 2) : 'none', s.x.n, s.x.n ? pct(s.x.w / s.x.n * 100) : '0', s.x.n ? '<b>' + plRv(s.x.r) + '</b>' : '0', s.x.n ? plTo(s.x.pnl, g2(s.x.pnl)) : '0', s.x.open]), { id: 'botDeskStrats', cls: 'pl-stack t1 vt vt-bs' }),
+            facts: [cxF('On now', cxN(on.length, 'strategy').replace('strategys', 'strategies'), names || 'none'), cxF('On now, made', R(onR), cxN(onN, 'closed trade') + ', ' + g2(pnl), T(onR)), offN ? cxF('Turned off, made', R(offR), cxN(offN, 'closed trade') + ', ' + g2(offP), T(offR)) : null].filter(Boolean), how: 'Closed trades from the bot\'s own order log (real fills). A strategy that is off places no new trade; one with a trade still open stays here until it closes.' };
         },
         seen() {
           const L = (l && l.seen) || [], in24 = L.filter(x => x.t >= Date.now() / 1000 - 86400), tr = in24.filter(x => x.traded).length;
-          return { q: 'What did the bot do with the last alerts?', act: set, a: ['In the last 24 hours it handled ', cxN(in24.length, 'alert'), ' and traded ' + (tr || 'none') + '.'], main: l ? plTbl([['Time'], ['Coin'], ['Alert', 0, '', 'w3'], ['What it did', 0, '', 'wd']], L.map(x => [when(x.t * 1000), '<b>' + esc(x.sym) + '</b>', esc(x.what), esc(x.why || x.status)]), { id: 'botDeskSeen', cls: 'pl-stack t1 vt vt-bn2', empty: 'No alert handled yet.' }) : noFile, how: 'The last ' + cxN(L.length, 'alert') + ' the bot handled, newest first, in its own words. Every one it passed on, and what each would have made, is under Skipped.' };
+          return { q: 'What did the bot do with the last alerts?', act: set, a: ['In the last 24 hours it handled ', cxN(in24.length, 'alert'), ' and traded ' + (tr || 'none') + '.'], main: l ? plTbl([['Time'], ['Coin'], ['Alert', 0, '', 'w3'], ['What it did', 0, '', 'wd']], L.map(x => [when(x.t * 1000), '<b>' + esc(x.sym) + '</b>', esc(x.what), esc(botSkipSay(x.why).filter(Boolean).join(': ') || x.status)]), { id: 'botDeskSeen', cls: 'pl-stack t1 vt vt-bn2', empty: 'No alert handled yet.' }) : noFile, how: 'The last ' + cxN(L.length, 'alert') + ' the bot handled, newest first, in its own words. Every one it passed on, and what each would have made, is under Skipped.' };
         },
         skip() {
-          const v = botSkipReplay(S, c, range, true), K = BOT_SKIP_CATS.some(x => x[0] === state.ui.botSkipCat) ? state.ui.botSkipCat : '', of = rows => { const d = rows.filter(r => r.r != null); return { n: rows.length, d: d.length, r: sum(d.map(r => r.r)), w: d.filter(r => r.r > 0).length }; };
+          const v = botSkipAll(S, c, o, range, true), all0 = v.rows, src = botSkipSrc(), nBot = all0.filter(r => !r.calc).length, since = v.first ? fmtDayYr(iso(new Date(v.first))) : '';
+          if (src) v.rows = src === 'old' ? v.old : all0.filter(r => src === 'calc' ? r.calc : !r.calc);
+          if (src === 'old') { v.wait = v.oldWait; v.days = 0; v.none = 0; }
+          const K = BOT_SKIP_CATS.some(x => x[0] === state.ui.botSkipCat) ? state.ui.botSkipCat : '', of = rows => { const d = rows.filter(r => r.r != null); return { n: rows.length, d: d.length, r: sum(d.map(r => r.r)), w: d.filter(r => r.r > 0).length }; };
           const all = of(v.rows), rows = K ? v.rows.filter(r => r.cat === K) : v.rows, s = of(rows), cats = BOT_SKIP_CATS.map(x => [x[0], x[1], of(v.rows.filter(r => r.cat === x[0]))]).filter(x => x[2].n), q = 'Were the skipped alerts worth it?', nm = K ? botSkipCatLabel(K) + ': ' : '';
-          if (!v.rows.length) return { q, ctl: top(0, 1), a: ['', 'None in this period', botSkips().length ? ': pick a longer Period.' : ': the bot has not passed on an alert yet, or its order log is not read (it is, with the sync token, every 10 minutes).'] };
-          const ST = { open: 'still running', nofill: 'would not fill', none: 'no prices to play', wait: 'reading…', nosig: 'alert not loaded', noset: 'no setup for it' }, pg = vwPage(rows, 7, (state.ui.vwPg || {}).botSkip, "vwPgSet('bot','botSkip',$)"), big = cats.filter(x => x[2].d).sort((a, b) => Math.abs(b[2].r) - Math.abs(a[2].r))[0];
+          const yr = ms => { const y = new Date(ms).getFullYear(); return y === new Date().getFullYear() ? '$1,' : '$1 ' + y + ','; };
+          const from = '<div class="pl-seg sm" id="botSkipSrc">' + [['', 'All skips', all0.length], ['bot', 'Live bot', nBot], ['calc', 'Worked out', all0.length - nBot]].concat(v.old.length || src === 'old' ? [['old', 'Turned-off strategies', v.old.length]] : []).map(x => plChip(src === x[0], x[1] + ' ' + cxInt(x[2]), "botSkipSrcSet('" + x[0] + "')", 'data-botskipsrc="' + x[0] + '"')).join('') + '</div>';
+          const read = (v.days ? plWarn('Loading daily candles for the EMA, BTC volatility and ADX rules (' + v.days + ' to go): the list changes as they come.', 'botSkipDays') : '')
+            + (!v.wait ? '' : !tgtBusy && !slcBusy && (tgtFail || slcFail || navigator.onLine === false) ? plWarn('Could not read prices for ' + cxN(v.wait, 'alert') + '. ' + plLinkBtn('Retry', 'tgtRetry()')) : plWarn('Reading prices for ' + cxN(v.wait, 'alert') + ': results fill in as they come.'));
+          if (!v.rows.length) return { q, ctl: top(0, 1) + from + read, a: ['', src === 'bot' ? 'The live bot logged none in this period' : 'None in this period', src === 'bot' ? (botSkips().length || botOrders().length ? ' for the strategies on now.' : ': its order log is not read yet (it is, with the sync token, every 10 minutes).') : v.on ? ': pick a longer Period.' : ': no strategy is on in the live bot.'] };
+          const ST = { open: 'still running', nofill: 'would not fill', none: 'no prices to play', wait: 'reading…', nosig: 'alert not loaded', noset: 'old rules not found' }, pg = vwPage(rows, 7, (state.ui.vwPg || {}).botSkip, "vwPgSet('bot','botSkip',$)"), big = cats.filter(x => x[2].d).sort((a, b) => Math.abs(b[2].r) - Math.abs(a[2].r))[0];
           return { q, a: !s.d ? [nm + cxN(s.n, 'alert') + ', ', 'no result yet', '.'] : [nm, s.r >= 0 ? 'Skipping cost you ' + cxAbs(s.r, 2) : 'Skipping saved you ' + cxAbs(s.r, 2), ': ' + cxN(s.d, 'alert') + ' with a result would have made ' + R(s.r) + ' (' + s.w + 'W / ' + (s.d - s.w) + 'L).'],
-            ctl: top(0, 1) + '<div id="botSkipCats" class="pl-seg sm">' + [['', 'All', all]].concat(cats).map(x => plChip(K === x[0], esc(x[1]) + ' ' + x[2].n + (x[2].d ? ' ' + plRv(x[2].r) : ''), "state.ui.vwPg=Object.assign({},state.ui.vwPg,{botSkip:0});botSkipPick('" + x[0] + "')", 'data-botskipcat="' + x[0] + '"')).join('') + '</div>' + pg.html + (v.wait ? plWarn('Reading prices for ' + cxN(v.wait, 'alert') + ': results fill in as they come.') : ''), cls: 'cx-sm',
-            main: plTbl([['Alert'], ['Coin'], ['Setup', 0, '', 'w2'], ['Why it was skipped', 0, '', 'wd'], ['Would have made', 1]], pg.rows.map(r => ({ attr: 'data-botskip="' + esc(r.cat) + '"', cells: [esc(balTimeText(r.x.t * 1000)), '<b>' + esc(r.x.sym) + '</b>', esc(r.x.kind + (r.x.lvl ? ' ' + r.x.lvl : '') + ' ' + (r.x.side === 'short' ? 'sell' : 'buy') + (r.set ? ', ' + r.set : '')), '<b>' + esc(botSkipCatLabel(r.cat)) + '</b> <span class="pl-mut">' + esc(r.x.why || r.x.status) + '</span>', r.r != null ? '<b title="' + esc(r.label) + '">' + plRv(r.r) + '</b>' : '<span class="pl-mut">' + esc(ST[r.st] || r.st) + '</span>'] })), { id: 'botSkipTable', cls: 'pl-stack t1 vt vt-bk' }),
-            facts: [cxF('Skipped', cxN(all.n, 'alert'), all.d + ' with a result'), cxF('They would have made', all.d ? R(all.r) : 'not known yet', all.d ? all.w + 'W / ' + (all.d - all.w) + 'L' : '', all.d ? T(all.r) : ''), big ? cxF('Biggest reason', big[1], R(big[2].r) + ' in ' + cxN(big[2].d, 'result')) : null].filter(Boolean),
-            how: 'Every alert the live bot passed on (its order log), in the Period above. Would have made = the alert played with the rules of the setup that would have taken it, every filter off, 1R a trade, fees in, on Delta 15m prices, like the Backtest group. Alerts the bot never looks at (other timeframes, touches on coins off its lists) are not in its log.' };
+            ctl: top(0, 1) + from + '<div id="botSkipCats" class="pl-seg sm">' + [['', 'All', all]].concat(cats).map(x => plChip(K === x[0], esc(x[1]) + ' ' + cxInt(x[2].n) + (x[2].d ? ' ' + plRv(x[2].r) : ''), "state.ui.vwPg=Object.assign({},state.ui.vwPg,{botSkip:0});botSkipPick('" + x[0] + "')", 'data-botskipcat="' + x[0] + '"')).join('') + '</div>' + pg.html + read, cls: 'cx-sm',
+            main: plTbl([['Alert'], ['Coin'], ['Setup', 0, '', 'w2'], ['Why it was skipped', 0, '', 'wd'], ['Would have made', 1]], pg.rows.map(r => ({ attr: 'data-botskip="' + esc(r.cat) + '" data-src="' + (r.calc ? 'calc' : 'bot') + '"', cells: [esc(balTimeText(r.x.t * 1000).replace(/^([^,]*),/, yr(r.x.t * 1000))), '<b>' + esc(r.x.sym) + '</b>', esc(r.x.kind + (r.x.lvl ? ' ' + r.x.lvl : '') + ' ' + (r.x.side === 'short' ? 'sell' : 'buy') + (r.set ? ', ' + r.set : '')), '<b>' + esc(botSkipCatLabel(r.cat)) + '</b> <span class="pl-mut">' + esc(botSkipSay(r.x.why)[1] || r.x.status) + '</span>' + (r.calc ? '' : ' <span class="pl-tag">Live bot</span>'), r.r != null ? '<b title="' + esc(r.label) + '">' + plRv(r.r) + '</b>' : '<span class="pl-mut">' + esc(ST[r.st] || r.st) + '</span>'] })), { id: 'botSkipTable', cls: 'pl-stack t1 vt vt-bk' }),
+            facts: [cxF('Skipped', cxN(all.n, 'alert'), cxInt(all.d) + ' with a result'), src ? null : cxF('By the live bot itself', cxN(nBot, 'alert'), since ? 'on these strategies since ' + since : 'none on these strategies yet'), cxF('They would have made', all.d ? R(all.r) : 'not known yet', all.d ? all.w + 'W / ' + (all.d - all.w) + 'L' : '', all.d ? T(all.r) : ''), big ? cxF('Biggest reason', big[1], R(big[2].r) + ' in ' + cxN(big[2].d, 'result')) : null].filter(Boolean),
+            how: src === 'old' ? 'What the live bot passed on for strategies you have turned off since, from its own order log. They place no new trades. Would have made = the alert played with the rules that strategy had, 1R a trade, fees in.' : 'Only the strategies on now. Live bot = skips from its own order log' + (since ? ', since ' + since : '') + '. Worked out = every other alert the strategies on now look at but would not trade: their filters and the bot\'s limits played over the period, as in the Backtest group. Would have made = the alert played with that strategy\'s exits, 1R a trade, fees in.' + (cats.some(x => x[0] === 'kill') && src !== 'bot' ? ' Kill switch: once the backtest falls ' + c.killR + 'R it takes nothing more in the period, so a longer Period can count more there.' : '') + (v.none ? ' ' + cxN(v.none, 'alert') + ' with no valid stop or no prices ' + (v.none === 1 ? 'is' : 'are') + ' left out.' : '') };
         },
         lvb() {
           const v = botLvbNow(), b = v.base, day = v.since ? fmtDayYr(iso(new Date(v.since))) : '', V = { early: ['Too early to judge', ': it needs 10 closed trades, ' + v.n + ' so far.'], ontrack: ['On track', ': live R is inside the range the backtest expects for ' + v.n + ' trades.'], ahead: ['Ahead of the backtest', ': live R is above the range it expects. Good, but check it is not one lucky week.'],
