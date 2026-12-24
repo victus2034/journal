@@ -135,7 +135,7 @@ export function weekMessage(d, wk) {
 
   if (c.missed.length) {
     L.push('', `MISSED: ${n(c.missed.length, 'trade')} the bot should have taken`);
-    c.missed.slice(0, 4).forEach(x => L.push(`• ${trade(x)} ${x.r != null ? R(x.r) : x.st === 'open' ? 'still open' : 'entry not reached yet'}: ${x.cat ? skipSay(x) : 'no record in the bot'}`));
+    c.missed.slice(0, 4).forEach(x => L.push(`• ${trade(x)}${x.r != null ? ' ' + R(x.r) : x.st === 'open' ? ' still open' : ''}: ${x.cat ? skipSay(x) : 'no record in the bot'}` + (x.st === 'wait' ? ' (entry not reached yet)' : '')));
     if (c.missed.length > 4) L.push(`• and ${c.missed.length - 4} more`);
   }
 
