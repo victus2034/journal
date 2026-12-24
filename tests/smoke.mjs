@@ -26,6 +26,8 @@ import { execFile } from 'node:child_process';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { EXPECTED, REPORT_ROWS, backtestXlsx, backtestCsv } from './backtest-fixture.mjs';
 import { speedChecks } from './speed-checks.mjs';
+import { openLive } from '../tools/live-page.mjs';
+import { collectWeek, weekMessage, weekRange } from '../tools/weekly-summary.mjs';
 import { createRequire } from 'node:module';
 const jsQR = createRequire(import.meta.url)('jsqr');
 
@@ -14762,6 +14764,67 @@ async function liveVsBtRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('live vs backtest: ' + e); });
 }
 
+// The weekly phone summary (tools/weekly-summary.mjs, lakky 2026-12-24): the week's days, the words, by hand; then the
+// real page opened the way GitHub does it, on a week of the parity fixture, with one bot trade and one the bot could not pay for.
+async function weeklySummaryRun() {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); };
+  const ist = t => new Date(t + 5.5 * 36e5).toISOString().slice(0, 16);
+  // Sunday to Saturday in IST: at every try of a Sunday the same week, on Saturday night still the one before.
+  const w = weekRange(Date.parse('2026-12-20T04:37:00Z')), late = weekRange(Date.parse('2026-12-20T12:37:00Z')), sat = weekRange(Date.parse('2026-12-19T18:00:00Z'));
+  check(ist(w.from) === '2026-12-13T00:00' && ist(w.to) === '2026-12-20T00:00' && late.from === w.from && ist(sat.to) === '2026-12-13T00:00' && weekRange(0, '2026-12-19').from === w.from, 'the week: ' + [w.from, w.to, late.from, sat.to].map(ist));
+  const at = d => Date.parse('2026-12-' + d + 'T05:30:00+05:30');
+  const o = (coin, side, r, bt, more) => Object.assign({ coin, side, what: 'break', t: at(14), opened: true, closed: r != null, open: r == null, end: r == null ? null : at(15), r, pnl: r == null ? null : r * 2, bt }, more);
+  const miss = (coin, t, end, r, cat, why, more) => Object.assign({ coin, side: 'long', what: 'break', t, end, st: r == null ? 'open' : 'closed', r, id: coin + t, cat, why, busy: false }, more);
+  const d = { fx: 100, wait: 0, kill: false, read: true, alerts: 9,
+    orders: [o('LTC', 'long', -1, { st: 'closed', r: 0.7 }), o('ARB', 'short', 0.2, null), o('ETH', 'short', 0.5, { st: 'open', r: null }), o('ZEC', 'long', null, { st: 'open', r: null })],
+    // INJ: 1.5R missed for want of money, its next alert would have found the coin busy. SOL, ADA, UNI: the bot kept your rules.
+    missed: [miss('INJ', at(14), at(16), 1.5, 'error', 'HTTP 400 {"message":"Insufficient funds"}'), miss('INJ', at(15), at(17), -1, '', ''), miss('SOL', at(14), at(16), 1.5, 'news', 'news'), miss('ADA', at(14), at(16), 1, '', '', { busy: true }), miss('UNI', at(14), null, null, 'btc', 'x', { st: 'wait' })],
+    skips: [{ id: 'INJ' + at(14), cat: 'error', why: 'Insufficient funds' }, { id: 'a', cat: 'btc', why: 'BTC 4h sideways' }, { id: 'b', cat: 'btc', why: 'BTC 4h bull' }, { id: 'c', cat: 'other', why: 'TL breaks are off (journal settings)' }] };
+  // Closed: -1 + 0.2 + 0.5 = -0.3R, -0.6 USDT x 100. Compared: -1 + 0.2 = -0.8 against 0.7 + 0 + 1.5 missed = 2.2, ETH left out.
+  const m = weekMessage(d, w), want = ['Worse than the backtest by 3.0R (bot −0.8R, backtest +2.2R, on 3 trades)', '', 'TRADED: 4 opened, 3 closed (2 won, 1 lost)', '• LTC buy −1.0R, backtest +0.7R', '• ARB sell +0.2R, backtest skipped it', '• ETH sell +0.5R, backtest still open', '• Still open: ZEC buy',
+    '', 'MISSED: 1 trade the bot should have taken', '• INJ buy +1.5R: not enough money in the wallet', '', 'SKIPPED: 3 alerts', '• 2 BTC trend not with the trade', '• 1 that setup is turned off'].join('\n');
+  check(m.title === 'Bot 13–19 Dec: −0.3R (−₹60)' && m.message === want, 'the message by hand: ' + m.title + '\n' + m.message);
+  const none = weekMessage({ fx: 1, wait: 2, kill: true, orders: [], missed: [], skips: [] }, weekRange(0, '2026-12-05'));
+  check(none.title === 'Bot 29 Nov–5 Dec: no trades' && /no prices yet for 2 alerts/.test(none.message) && /SKIPPED: none/.test(none.message) && /kill switch is ON/.test(none.message), 'a quiet week: ' + JSON.stringify(none));
+
+  // ---- the page, read the way the Action reads it ----
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const sec = s => Date.parse(s + '+05:30') / 1000, brk = 'tlbreak|ADAUSD|1d|0|1785196800|1787011200@' + (sec('2026-10-18T05:30:00') + 60), brk2 = 'tlbreak|ADAUSD|1d|0|1787011200|1789516800@' + (sec('2026-10-23T05:30:00') + 60);
+  const bot = { version: 1, rules: '', orders: {
+    [brk]: { id: brk, pair: 'B-ADA_USDT', symbol: 'ADAUSD', side: 'short', status: 'closed', placed_ts: sec('2026-10-18T05:35:00'), sent_ts: sec('2026-10-18T05:31:00'), fill_ts: sec('2026-10-18T05:36:00'), exit_ts: sec('2026-10-20T10:00:00'), entry: 0.2194, fill_price: 0.2194, sl: 0.23, qty: 10, r: -1.02, pnl: -2, risk: 2, exchange_id: 'x' },
+    [brk2]: { id: brk2, pair: 'B-ADA_USDT', symbol: 'ADAUSD', side: 'short', status: 'error', placed_ts: sec('2026-10-23T05:35:00'), sent_ts: sec('2026-10-23T05:31:00'), reason: 'CoinDCX: HTTP 400 {"message":"Insufficient funds"}' } } };
+  const set = JSON.stringify({ version: 1, at: '2026-09-01T00:00:00Z', settings: { fib: false, trend: false } }), json = v => ({ contentType: 'application/json', body: JSON.stringify(v) });
+  const state = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const writes = [];
+  const answer = u => {
+    if (u.pathname.includes('/scanner-runtime-state/')) return { body: state[u.pathname.split('/').pop()] || '' };
+    if (/history\/candles/.test(u.pathname)) {
+      const q = u.searchParams, a = +q.get('start'), b = +q.get('end');
+      return json({ success: true, result: (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b).map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })).reverse() });
+    }
+    if (/\/commits$/.test(u.pathname)) return json([{ sha: 'a'.repeat(40), commit: { committer: { date: '2026-09-01T00:00:00Z' } } }]);
+    if (/contents\/bot_settings\.json$/.test(u.pathname)) return { body: set };
+    if (/contents\/coindcx_live_state\.json$/.test(u.pathname)) return { body: JSON.stringify(bot) };
+    return { status: 404, body: '{}' };
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'week-')), file = path.join(dir, 'journal.json');
+  fs.writeFileSync(file, JSON.stringify({ version: 1, savedAt: '2026-10-01T00:00:00.000Z', accounts: [], trades: [], signals: [] }));
+  let h = null;
+  try {
+    h = await openLive({ file, token: 't', repo: 'victus/sync', answer, now: fx.now * 1000 });
+    h.page.on('response', r => { if (!/^(GET|OPTIONS)$/.test(r.request().method())) writes.push(r.url()); });
+    const wk = weekRange(0, '2026-10-24'), got = await collectWeek(h, wk), msg = weekMessage(got, wk);
+    const b = got.orders[0] && got.orders[0].bt, x = got.missed.find(y => y.coin === 'ADA');
+    check(got.read && !got.wait && got.orders.length === 1 && got.on.join() === 'TL breaks', 'the week read: ' + JSON.stringify(got).slice(0, 600));
+    check(b && b.st === 'closed' && isFinite(b.r) && x && x.cat === 'error' && !x.busy, 'the bot\'s trade next to the backtest\'s, the unpaid one missed: ' + JSON.stringify([got.orders, got.missed]).slice(0, 600));
+    check(/^Bot 18–24 Oct: −1\.0R/.test(msg.title) && /ADA sell −1\.0R, backtest [+−]?\d/.test(msg.message) && /MISSED: 1 trade[^]*ADA sell [^\n]*not enough money/.test(msg.message), 'its message: ' + msg.title + '\n' + msg.message);
+    const wrote = await h.page.evaluate(() => fetch('https://api.github.com/x', { method: 'PUT', body: '1' }).then(() => 1, () => 0));
+    check(wrote === 0 && !writes.length && !h.errors.length, 'the page only reads: ' + JSON.stringify([wrote, writes, h.errors]));
+  } catch (e) { errs.push('page: ' + (e.stack || e.message).slice(0, 400)); } finally { if (h) await h.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  if (errs.length) failures.push('Weekly summary:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekly summary: the week, the words, bot next to backtest on the real page, read only' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
+}
+
 // Phone alerts (v.208): the Delta and CoinDCX imports read `push` from journal.json
 // and send to a fake ntfy once they saved; the Settings card makes the topic, syncs the picks
 // and has GitHub send the test (v.364: ntfy.sh takes no message from a web page, so the page
@@ -15176,7 +15239,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, backupRestoreRun, lockedRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, weeklySummaryRun, backupRestoreRun, lockedRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
