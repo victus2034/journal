@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.379">
+  <meta name="app-version" content="2026-12-24.380">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1082,7 +1082,7 @@
       .vt-dy th:first-child{width:auto}.vt-dy th:nth-child(2){width:58px}.vt-dy th:nth-child(3){width:54px}.vt-dy th:nth-child(4){width:78px}.vt-dy th:nth-child(5){width:66px}.vt-dy :is(th,td):not(:first-child){padding-left:.4rem}.vt-dy td{height:42px}.vt-g5 th:first-child{width:42%}.vt-g5 td{height:38px}.vt-nr th:first-child{width:16%}.vt-nr td{height:40px}
       .vt-g5.vt-mo th:first-child{width:19%}.vt-my th:first-child{width:7%}.vt-my th:last-child{width:9%}.vt-my :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-my td{height:48px}
       .vt-wf th:nth-child(1){width:17%}.vt-wf th:nth-child(2){width:17%}.vt-wf th:nth-child(3){width:28%}.vt-wf td{height:48px}
-      .vt-top th:nth-child(1){width:42px}.vt-top th:last-child{width:146px}.vt-aw th:nth-child(1){width:150px}.vt-aw th:nth-child(12){width:132px}.vt-aw th:last-child{width:54px}
+      .vt-top th:nth-child(1){width:42px}.vt-top th:last-child{width:146px}.vt-aw th:nth-child(1){width:150px}.vt-aw th:nth-child(12){width:132px}.vt-aw th:last-child{width:54px}.vt-ps th:nth-child(1){width:112px}.vt-ps th:nth-child(2){width:15%}.vt-ps th:nth-child(3){width:15%}.vt-ps th:nth-child(9){width:120px}.vt-ps th:last-child{width:210px}
       /* Best settings' numbers: each column as wide as its longest number, the same on every table; the words take the rest */
       .vt-q th{white-space:normal;vertical-align:bottom}.vt-q th:is([data-q=n],[data-q=k]){width:56px}.vt-q th[data-q=e]{width:74px}.vt-q th:is([data-q=w],[data-q=r]){width:78px}.vt-q th:is([data-q=a],[data-q=x]){width:60px}.vt-q th[data-q=g]{width:120px}.vt-q th[data-q=p]{width:58px}.vt-q th[data-q=d]{width:68px}.vt-q th[data-q=l]{width:48px}.vt-q th[data-q=t]{width:88px}.vt-q th:is([data-q=o],[data-q=z],[data-q=u]){width:66px}.vt-q th[data-q=f]{width:58px}.vt-q th:is([data-q=m],[data-q=y]){width:74px}.vt-q th[data-q=b]{width:96px}
       .vt-pc th:nth-child(1){width:215px}.vt-pc th:last-child{width:76px}.vt-pc td{height:46px}
@@ -1177,6 +1177,7 @@
       .vt-f td:first-child{grid-area:1/1/auto/span 3}.vt-f td:nth-child(2){grid-area:1/4/auto/span 3}.vt-f .nb td:first-child{display:none!important}.vt-f .nb td:nth-child(2){grid-area:1/1/auto/-1}
       .vt-pc tbody tr{--k:8}.vt-pc td:first-child{grid-area:1/1/auto/span 3}.vt-pc td:nth-child(2){grid-area:1/4/auto/span 4}
       .vt-aw tbody tr{--k:9}.vt-aw td:first-child{grid-area:1/1/auto/span 2}.vt-aw td:nth-child(2){grid-area:1/3/auto/span 4}.vt-aw td:nth-child(12){grid-area:1/7/auto/span 2}
+      .vt-ps tbody tr{--k:6}.vt-ps td:first-child{grid-area:1/1/auto/span 2}.vt-ps td:nth-child(2),.vt-ps td:nth-child(3),.vt-ps td:nth-child(4),.vt-ps td:last-child[data-l=""]{grid-area:auto/1/auto/-1;justify-self:start}
       .cx-sw:has([aria-label]){flex-direction:column;gap:.45rem}
       .cx-sw:has([aria-label]) .cx-grp{padding-left:6.6rem;position:relative}
       #sigBot .cx-sw:has([aria-label]) .cx-grp{padding-left:7.5rem}
@@ -18116,6 +18117,8 @@
     const BS_WF = [0.5, 0.625, 0.75, 0.875];
     const BS_RULE_CACHE = [300, 3000];   // sets of rules whose per-alert results are kept during a search: the fewest, the most
     const BS_RULE_CELLS = 4.5e6;         // between those, up to this many results in all (300 sets of 15,000 alerts)
+    const BS_SET_CELLS = 1e7;            // sets of alerts (bsSet) kept during a search: up to this many places in all, 40 MB (v.380)
+    const BS_VIEWS = 15000;              // views (bsView) kept: a long search made over 50,000
     const BS_PLAYED = 120;           // SL / Early entry / Hold sets whose alerts and walks are kept (each about 1 MB for 1,000 alerts)
     const BS_SHARE = 40000;         // Compare every way: scored mixes kept from one of its searches to the next, at most
     const BS_ALL_RULES = 3000;      // Every mix: most sets of rules
@@ -18287,10 +18290,11 @@
       // The Losing phase is left out (v.336): it hangs on each trade's result, so it is taken per set of rules when a mix
       // is scored (bsLpCut); here only the indicators it keeps for itself count. With it in, every option of every filter
       // under a mix with a phase on ran the whole chain and the phase again (the search took minutes more).
-      const key = JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : "");
-      if (ctx.views[key]) return ctx.views[key];
+      const key = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : ""));
+      const V = ctx.views, had = V.get(key); if (had) return had;
+      const kept = v => { V.set(key, v); if (V.size > BS_VIEWS) V.delete(V.keys().next().value); return v; };
       const q = bsViewFast(c, ctx);
-      return (ctx.views[key] = q || bsWith(c, () => inSigScope(() => {
+      return kept(q || bsWith(c, () => inSigScope(() => {
         const v = bsPairs(ctx.raw, ctx.range, null, false, ctx, true), lv = {};
         v.pairs.forEach(pr => { const g = fibGeom(pr.signal); if (g && g.entryLevel) lv[g.entryLevel] = 1; });
         return { n: v.pairs.length, fp: bsFpOf(v.pairs), all: c.bsPhase ? bsFpOf(v.whole) : "", cryptoHere: v.cryptoHere, assetMode: v.assetMode, blocked: v.blocked, levels: FIB_LEVEL_KEYS.filter(k => lv[k]) };
@@ -18487,8 +18491,8 @@
     function bsSet(c, ctx) {
       // The Losing phase is not in the set (bsLpCut takes it per set of rules); only the indicators it keeps for itself are. Nor is
       // the kind of day a search is held to (bsDay, after the phase).
-      const vk = JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : k === "bsPhase" ? "" : c[k]));
-      if (ctx.F.has(vk)) return ctx.F.get(vk);
+      const vk = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : k === "bsPhase" ? "" : c[k])));
+      if (ctx.F.has(vk)) { const had = ctx.F.get(vk); ctx.F.delete(vk); ctx.F.set(vk, had); return had; }
       const u = bsUni(ctx, c.sigLvl);
       let ok = u.ok, cov = null, f = null, A = null;
       // One trade per coin hangs on each trade's exit, so it (and Max trades, which counts only kept alerts) is
@@ -18507,7 +18511,10 @@
         f = out.slice(0, k).sort(); cov = a.cov; A = a;
       }));
       if (f) { f.cov = cov; f.a = A; }
-      ctx.F.set(vk, f);
+      // The ones used last are kept: a long search with many filters open made over 100,000 of them.
+      const size = x => 80 + (x ? x.length : 0);
+      ctx.F.set(vk, f); ctx.F.cells = (ctx.F.cells || 0) + size(f);
+      while (ctx.F.cells > BS_SET_CELLS && ctx.F.size > 1) { const [k0, f0] = ctx.F.entries().next().value; ctx.F.delete(k0); ctx.F.cells -= size(f0); }
       return f;
     }
     // Per-alert results of one set of rules at one Level (kept for the last sets used, BS_RULE_CACHE and BS_RULE_CELLS).
@@ -18785,8 +18792,9 @@
     // left: walks still unread after three tries (such a mix is never called best: it is scored on part of its alerts).
     // A mix's name in the lists of scored mixes: 64 bits of its settings, as text. The settings written out are about 1,000 letters,
     // and a long search keeps 100,000 of them.
-    function bsKeyOf(c) {
-      const t = JSON.stringify(c); let a = 0xdeadbeef, b = 0x41c6ce57;
+    const bsKeyOf = c => bsNameOf(JSON.stringify(c));
+    function bsNameOf(t) {
+      let a = 0xdeadbeef, b = 0x41c6ce57;
       for (let i = 0; i < t.length; i++) { const x = t.charCodeAt(i); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); }
       a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
       return "m" + (a >>> 0).toString(36) + "." + (b >>> 0).toString(36);
@@ -19315,7 +19323,7 @@
     // alerts the tab lists; the search always reads every date, and the answer shows the pick in your Period too.
     const BS_ALL_DATES = Object.freeze({ from: "", to: "" });
     function bsCtx(cur0) {
-      const kind = sigKind(), ctx = { kind, range: BS_ALL_DATES, raw: matchSignals(kind), dims: bsDimsFor(kind), memo: {}, views: {}, chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
+      const kind = sigKind(), ctx = { kind, range: BS_ALL_DATES, raw: matchSignals(kind), dims: bsDimsFor(kind), memo: {}, views: new Map(), chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
       ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigLp: null }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
         .forEach(pr => { const k = chanKey(pr.signal); cc[k] = 1; ctx.chanMkt[k] = m; ctx.mkts[m] = 1; }));
       ctx.chans = FIBTL_CHANNELS.filter(k => cc[k]).concat(Object.keys(cc).filter(k => FIBTL_CHANNELS.indexOf(k) === -1));
@@ -19386,6 +19394,7 @@
       for (const p of BS_PHASES) {
         if (BS.stop) break;
         BS.prog.step = "Bull, bear and sideways: " + MKT_LABEL[p] + " days";
+        ctx.memo = {};
         const on = g => bsPhaseOf(g) === p, bIn = bsEval(best.cfg, ctx, on, p), cIn = bsEval(cur0, ctx, on, p);
         const base = bsFix(bsPick(ref, { bsPhase: p }), ctx), alerts = bsWith(base, () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs));
         const nTr = alerts.filter(pr => pr.signal.date <= cut).length;
@@ -19446,15 +19455,18 @@
     // The whole job: the alerts in view, each setting on its own, the search (Quick / Deep / Every mix) over the
     // settings it may change, the top list, the out-of-sample check, the luck check, and what one setting a step
     // off the best costs.
+    // Nothing of the last result stays on the card.
+    function bsFresh() {
+      bsWalks = new Map(); bsWalksWas = new Map();   // read again on the candles that are here now
+      BS.stop = false; BS.drawn = 0; BS.pick = 0; BS.rep = {}; BS.cx = {}; BS.fails = {}; BS.per = null; BS.pg = {}; delete BS.fold.opts; delete BS.fold.rep; delete BS.fold.topAll;
+    }
     async function bsRun() {
       if (BS.busy) return;
-      bsWalks = new Map(); bsWalksWas = new Map();   // read again on the candles that are here now
-      BS.busy = true; BS.stop = false; BS.drawn = 0; BS.pick = 0; BS.rep = {}; BS.cx = {}; BS.fails = {}; delete BS.fold.opts; delete BS.fold.rep; delete BS.fold.topAll;
+      bsFresh(); BS.busy = true;
       BS.prog = { evals: 0, reads: 0, step: "Starting", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
       // How long each step took (shown under the result, and read by tools/best-settings.mjs).
       const laps = []; let lapName = "Starting", lapAt = Date.now();
       Object.defineProperty(BS.prog, "step", { enumerable: true, get: () => lapName, set: v => { const t = Date.now(), q = BS.prog, k = bsPartOf(lapName); laps.push([lapName, t - lapAt]); if (k) q.took[k] = (q.took[k] || 0) + (t - lapAt) / 1000; lapName = v; lapAt = t; q.at = t; q.f = null; q.round = 0; q.total = 0; q.done = 0; } });
-      BS.per = null; BS.pg = {};
       if (plOn() && !(BS.all && BS.all.running)) plBsOpen('best');
       renderBestCard();
       try {
@@ -19510,7 +19522,7 @@
         // Compare every way: the searches after the first go on with what the ones before them scored (bsShareKey), and only then.
         if (all0 && !ctx.indPart) {
           const k = bsShareKey(raw, cur0, opt.off);
-          if (!all0.keep || all0.keep.k !== k) all0.keep = { k, memo: new Map(), views: {} };
+          if (!all0.keep || all0.keep.k !== k) all0.keep = { k, memo: new Map(), views: new Map() };
           ctx.share = all0.keep.memo; ctx.views = all0.keep.views;
         }
         // 1) one setting at a time
@@ -19532,7 +19544,7 @@
           res.dims.push(row);
         }
         // 2) every setting it may change, together (the others stay from here on: bsUni)
-        ctx.stay = dims.filter(d => inc.indexOf(d) === -1).map(d => d.id); ctx.U = {}; ctx.F.clear(); ctx.R.clear();
+        ctx.stay = dims.filter(d => inc.indexOf(d) === -1).map(d => d.id); ctx.U = {}; ctx.F = new Map(); ctx.R = new Map();
         if (ctx.share) { const k = all0.keep; if (k.U) { ctx.U = k.U; ctx.F = k.F; ctx.R = k.R; } else { k.U = ctx.U; k.F = ctx.F; k.R = ctx.R; } }
         let full = null, trS = null, trCands = null, mode = opt.mode;
         if (!inc.length) res.notes.push("Every setting stays as it is, so there is nothing to search: set the ones it may change to May change.");
@@ -19683,6 +19695,8 @@
         res.data = bsDataOf(b.cfg, ctx);
         // The result is shown only once every step is done (lakky, 2026-12-22): it used to show here, with the
         // walk-forward test and the bull / bear / sideways searches still running, and read as finished.
+        // The scored mixes are not needed any more: the parts below score their own (v.380).
+        ctx.memo = {}; [pool0, pool1, pool, okPool].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
         // 7b) walk-forward: the same search (and pick) on the past only, traded on the stretch after it, 4 times
         res.wf = opt.wf ? await bsWalk(ctx, cur0, ref, inc, opt, mode, dates) : null;
         // 8) bull, bear and sideways BTC days: the best mix on each, and a search of its own for each
@@ -19696,8 +19710,8 @@
         res.secs = Math.round((Date.now() - BS.prog.t0) / 1000);
         res.stopped = BS.stop;
         // The per-alert results are not needed any more (the report reads the exact way); the rest stays for it.
-        if (ctx.share) { ctx.R = new Map(); ctx.F = new Map(); ctx.share = null; } else { ctx.R.clear(); ctx.F.clear(); }
-        ctx.U = {}; ctx.P = null; ctx.stay = null;
+        if (ctx.share) { ctx.R = new Map(); ctx.F = new Map(); ctx.share = null; } else { ctx.R = new Map(); ctx.F = new Map(); }
+        ctx.U = {}; ctx.P = null; ctx.stay = null; ctx.memo = {}; ctx.views = new Map();
         BS.ctx = ctx;
         BS.res = res;
       } catch (e) {
@@ -19733,7 +19747,7 @@
     // as it is; With / Against trend stays (on that kind of day it means buys or sells only).
     function bsUsePhase(k) { const p = BS.res && BS.res.phases && BS.res.phases.rows.find(x => x.k === k); if (p && p.pick) bsUseCfg(Object.assign({}, p.pick.cfg, { mktFilter: p.pick.cfg.mktFilter || p.pick.day, bsPhase: "" }), { v: p.v, test: p.fair.test }); }
     function bsPick1(i) { BS.pick = i; if (plOn()) { (BS.pg = BS.pg || {}).mon = null; return vwSet('best', 'rep'); } BS.fold.rep = true; renderBestCard(); const el = document.getElementById('sigBestReport'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-    function bsCancel() { BS.stop = true; const a = BS.all; if (a && a.running) { a.stop = true; (a.helpers || []).forEach(h => h.w.postMessage({ stop: 1 })); } }
+    function bsCancel() { BS.stop = true; const a = BS.all; if (BS.lone) BS.lone.w.postMessage({ stop: 1 }); if (a && a.running) { a.stop = true; (a.helpers || []).forEach(h => h.w.postMessage({ stop: 1 })); } }
     // Compare every way (lakky, 2026-12-20: "best results of each best means and also of search"): the search with your
     // options once for each Best means (your search kind) and once for each search kind (your Best means), on the same
     // alerts; a pair already run is not run again. Bull / bear / sideways is left out of these runs (it is its own
@@ -19745,65 +19759,136 @@
       const mc = mktCache(), o = raw.map(pr => { const g = pr.signal; return [g.id, g.stop, g.entry, g.price, g.filled, g.fillTs, g.endTs, g.resultR, g.outcome].join(); }).join("|");
       return JSON.stringify([sigKind(), raw.length, bsHash(o), cur0, off, state.ui.sigNoFee === true, state.ui.sigSkipTiny === true, sigBigR(), BS_SAFE, state.ui.sigCoinRank || "", state.ui.sigCoinPicks || [], utcDay(), mc.fetchedAt, mktTf(), mvCache().fetchedAt, sigEmaGen]);
     }
-    // 2 or 3 searches at a time (v.379, lakky 2026-12-23: "is it possible to search atleast 2 or 3 at a time"): this page takes the search
-    // with your own options and then the next one in line; each helper (bsHelper) takes the longest still waiting. A search does not hang on
-    // the others, so the rows are the same as one at a time. A helper that fails gives its search back.
-    async function bsRunAll() {
+    // A search never runs in the page itself (v.380, lakky 2026-12-24: "when it search laptop lags alot"): each one runs in a helper
+    // (bsHelper), 1 to 3 at a time, and the page only draws how far they are. A search does not hang on the others, so the numbers are the
+    // same. A helper that fails gives its search back; where none can run, the page does it as before.
+    function bsAway() { return typeof Worker !== "undefined"; }
+    // A mark on this device while Compare every way runs, taken off when it ends or the page is closed. Found at the next visit = the
+    // browser stopped the page (out of memory): from then on one search less at a time (BS.died: how many it does now).
+    const BS_RUN_KEY = "vj.bsRun";
+    let bsBeatAt = 0;
+    function bsBeat(on) {
+      const t = Date.now(); if (on && t - bsBeatAt < 3000) return; bsBeatAt = on ? t : 0;
+      try { if (on) localStorage.setItem(BS_RUN_KEY, JSON.stringify({ t, n: bsLanes() })); else localStorage.removeItem(BS_RUN_KEY); } catch (e) { /* no mark then */ }
+    }
+    function bsBeatRead() {
+      let m = null; try { m = JSON.parse(localStorage.getItem(BS_RUN_KEY)); } catch (e) { /* none */ }
+      if (!m || Date.now() - m.t < 6000) return;   // so new: another tab is running it
+      bsBeat(false); BS.died = Math.max(1, Math.min(BS_LANES, m.n) - 1 || 1);
+      try { localStorage.setItem(BS_LANES_KEY, String(BS.died)); } catch (e) { /* the default */ }
+    }
+    window.addEventListener("pagehide", () => { if (BS.all && BS.all.running) bsBeat(false); });
+    // Before a helper starts: BTC's candles (at most 10 s) and the prices, so each starts with a copy and none reads them again.
+    async function bsWarm() {
+      BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
+      if (mktNeedsFetch() && !mktLoading) mktFetch();
+      for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
+      await bsReadMonths(matchSignals(sigKind()));
+    }
+    // What a helper tells: how far it is, how long its steps took, its result, or that it failed.
+    function bsListen(h, on) {
+      h.w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); on.fail(String(e && e.message || "failed")); };
+      h.w.onmessageerror = () => on.fail("no answer");
+      h.w.onmessage = e => {
+        const d = e.data;
+        if (d.prog) { if (h.job) { h.prog = Object.assign(d.prog, { at: Date.now() - (d.prog.age || 0) }); on.prog(); } }
+        else if (d.pace) bsPaceSave(d.pace[0], d.pace[1]);
+        else if (d.bad) on.fail(d.bad);
+        else if (d.row && h.job) on.row(d);
+      };
+    }
+    // The card's progress is this helper's.
+    function bsMirror(h) {
+      const q = h && h.prog, was = BS.prog; if (!q) return;
+      BS.prog = { evals: q.evals, reads: q.reads, step: q.step, round: q.round, total: q.total, done: q.done, f: q.f, took: q.took, plan: q.plan, t0: h.t0, at: q.at, pc: was && was.t0 === h.t0 ? was.pc : 0 };
+    }
+    // A result with what the card reads beside it, to send, to keep (bsPastSave) and to show again (bsShow).
+    const BS_CX = ["start", "cut", "cut2", "covTo", "nowMs", "indPart"];
+    function bsPack() {
+      const cx = {}; if (BS.ctx) BS_CX.forEach(k => { if (BS.ctx[k] !== undefined) cx[k] = BS.ctx[k]; });
+      return { kind: BS.ctx ? BS.ctx.kind : sigKind(), res: BS.res, cx };
+    }
+    function bsShow(p) {
+      BS.res = p.res; BS.ctx = null; if (!p.cx || !p.cx.start) return;
+      const k0 = state.ui.sigKind; state.ui.sigKind = p.kind;
+      try { BS.ctx = Object.assign(bsCtx(p.cx.start), p.cx); } finally { state.ui.sigKind = k0; }
+    }
+    // Find best settings: one search with your options.
+    async function bsGo() {
       if (BS.busy || BS.all && BS.all.running) return;
+      if (!bsAway()) { await bsRun(); bsPastOne(); return; }
+      const sig = bsSig(), job = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null;
+      bsFresh(); BS.busy = true; if (plOn()) plBsOpen("best");
+      let got = null, h = null;
+      try {
+        const warm = bsWarm(); renderBestCard(); await warm;
+        h = BS.stop ? null : bsHelper(false, true);
+        if (h) {
+          BS.lone = h; h.job = { mode: bsOpt().mode }; h.t0 = Date.now();
+          got = await new Promise(res => {
+            bsListen(h, { fail: why => { BS.lonely = why; res(null); }, prog: () => { bsMirror(h); renderBestCard(); }, row: d => res(d.full) });
+            h.w.postMessage({ job, full: 1 });
+            // Stopped: it hands over the best it had by then (at most 20 s).
+            const t = setInterval(() => { if (BS.lone !== h) return clearInterval(t); if (BS.stop) { h.stopAt = h.stopAt || Date.now(); if (Date.now() - h.stopAt > 20000) res(null); } }, 500);
+          });
+        }
+      } finally { if (h) try { h.w.terminate(); } catch (e) { /* gone */ } BS.lone = null; BS.busy = false; BS.prog = null; }
+      if (got) { got.res.sig = sig; bsShow(got); bsPastOne(got); renderBestCard(); return; }
+      if (BS.stop) { renderBestCard(); return; }
+      await bsRun(); bsPastOne();
+    }
+    // on: a kept run that did not get to its end (Past results): its rows stay, the others are searched.
+    async function bsRunAll(on) {
+      if (BS.busy || BS.all && BS.all.running) return;
+      const uiOpt = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null; if (on) state.ui.bsOpt = on.opt ? JSON.parse(JSON.stringify(on.opt)) : null;
       const raw0 = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null, o0 = bsOpt(), mine = o0.mode + "|" + o0.rank;
       const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: o0.mode, rank: x.k })).concat(BS_MODES.map(m => ({ grp: "mode", k: m.k, label: m.label, mode: m.k, rank: o0.rank })));
-      const keyOf = w => w.mode + "|" + w.rank, got = {}, todo = ways.filter((w, i) => ways.findIndex(x => keyOf(x) === keyOf(w)) === i);
+      const keyOf = w => w.mode + "|" + w.rank, got = on ? Object.assign({}, on.got) : {}, todo = ways.filter((w, i) => ways.findIndex(x => keyOf(x) === keyOf(w)) === i && !got[keyOf(w)]);
       todo.sort((a, b) => (keyOf(b) === mine) - (keyOf(a) === mine));
-      const all = BS.all = { rows: [], ways: [], took: {}, keep: null, running: true, total: ways.length, mode: o0.mode, rank: o0.rank, sig: bsSig(), helpers: [], now: "", done: 0 };
-      let wake = null, keepRes = null;
+      const all = BS.all = { rows: [], ways: [], took: {}, keep: null, running: true, total: ways.length, mode: o0.mode, rank: o0.rank, sig: bsSig(), helpers: [], lead: null, now: "", done: 0, t0: Date.now() };
+      const past = { id: on ? on.id : "e" + Date.now().toString(36), opt: raw0, tab: on ? on.tab : bsTab(), got, mine: on ? on.mine : null }, slim = bsStays();
+      let wake = null, wakes = 0;
       const optOf = w => { const o = bsOpt(); if (raw0) o.v = raw0.v; o.mode = w.mode; o.rank = w.rank; o.off = o.offBase; delete o.offBase; return JSON.parse(JSON.stringify(o)); };
-      const tell = () => { all.ways = todo.map(x => x.mode); all.done = all.rows.length; };
-      const put = (w, row) => { got[keyOf(w)] = row; all.rows = ways.filter(x => got[keyOf(x)]).map(x => Object.assign({}, got[keyOf(x)], { key: keyOf(x), grp: x.grp, k: x.k, label: x.label, mode: x.mode, rank: x.rank })); tell(); };
-      const drop = h => { const i = all.helpers.indexOf(h); if (i === -1) return; all.helpers.splice(i, 1); try { h.w.terminate(); } catch (e) { /* gone */ } if (h.job && !all.stop) todo.push(h.job); h.job = null; tell(); if (wake) wake(); };
+      const tell = () => {
+        all.rows = ways.filter(x => got[keyOf(x)]).map(x => Object.assign({}, got[keyOf(x)], { key: keyOf(x), grp: x.grp, k: x.k, label: x.label, mode: x.mode, rank: x.rank })); all.ways = todo.map(x => x.mode); all.done = all.rows.length;
+        if (!all.lead || !all.lead.job) { all.lead = all.helpers.find(h => h.job) || null; all.now = all.lead ? all.lead.job.label : ""; bsMirror(all.lead); }
+      };
+      const put = (w, row) => { got[keyOf(w)] = row; tell(); bsPastAll(past, all); };
+      const drop = h => { const i = all.helpers.indexOf(h); if (i === -1) return; all.helpers.splice(i, 1); try { h.w.terminate(); } catch (e) { /* gone */ } if (h.job && !all.stop) todo.push(h.job); h.job = null; tell(); wakes++; if (wake) wake(); };
+      // The next search for a helper, as soon as it is free: yours first, then the longest still waiting.
       const feed = h => {
-        if (all.stop || !todo.length) { drop(h); return; }
-        const slow = { quick: 0, deep: 1, all: 2, thor: 3 }; let at = todo.length - 1;
-        todo.forEach((w, i) => { if (slow[w.mode] > slow[todo[at].mode]) at = i; });
-        h.job = todo.splice(at, 1)[0]; h.prog = null; h.t0 = Date.now(); tell();
-        h.w.postMessage({ job: optOf(h.job) });
+        const slow = { quick: 0, deep: 1, all: 2, thor: 3 }; let at = -1;
+        todo.forEach((w, i) => { if (keyOf(w) === mine ? !h.slim : at === -1 || keyOf(todo[at]) !== mine && slow[w.mode] >= slow[todo[at].mode]) at = i; });
+        if (all.stop || at === -1) { drop(h); return; }
+        h.job = todo.splice(at, 1)[0]; h.prog = null; h.t0 = Date.now(); h.w.postMessage({ job: optOf(h.job), full: keyOf(h.job) === mine }); tell();
       };
       try {
-        // The prices first: each helper starts with a copy of them, not each reading them again.
-        if (todo.length > 1 && bsLanes() > 1) {
-          BS.busy = true; BS.stop = false; BS.drawn = 0; all.now = ways.find(w => keyOf(w) === mine).label;
-          BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
-          await bsReadMonths(matchSignals(sigKind()));
-        }
-        if (todo.length > 1 && !all.stop) for (let i = 1; i < bsLanes(); i++) {
-          const h = bsHelper(); if (!h) break;
-          all.helpers.push(h);
-          h.w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); all.helperErr = String(e && e.message || "failed"); drop(h); };
-          h.w.onmessageerror = () => drop(h);
-          h.w.onmessage = e => {
-            const d = e.data;
-            if (d.prog) h.prog = Object.assign(d.prog, { at: Date.now() });
-            else if (d.bad) { all.helperErr = d.bad; drop(h); }
-            else if (d.row && h.job) {
-              const w = h.job; h.job = null;
-              all.took[w.mode] = { s: (Date.now() - h.t0) / 1000, n: (all.took[w.mode] ? all.took[w.mode].n : 0) + 1 };
-              put(w, d.row); feed(h); if (wake) wake();
-            }
-          };
-        }
-        const first = todo.shift(); all.helpers.slice().forEach(feed);
-        for (let w = first; w || all.helpers.length; w = todo.shift()) {
-          if (all.stop) break;
-          if (!w) {   // none left to start: the helpers finish theirs (one that fails puts its search back in line)
-            BS.busy = true; BS.stop = false; BS.prog = BS.prog || { evals: 0, reads: 0, step: "The last searches", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
-            all.now = ""; renderBestCard();
-            await new Promise(res => { wake = res; setTimeout(res, 500); }); wake = null;
-            continue;
+        if (todo.length && bsAway()) {
+          bsFresh(); BS.busy = true; tell(); const warm = bsWarm(); renderBestCard(); await warm;
+          for (let i = 0, n = Math.min(bsLanes(), todo.length); i < n && !all.stop; i++) {
+            const h = bsHelper(slim && (i > 0 || !!got[mine])); if (!h) break;
+            all.helpers.push(h);
+            bsListen(h, {
+              fail: why => { all.helperErr = why; drop(h); },
+              prog: () => { if (h === all.lead) bsMirror(h); bsBeat(true); renderBestCard(); },
+              row: d => {
+                const w = h.job; h.job = null;
+                all.took[w.mode] = { s: (Date.now() - h.t0) / 1000, n: (all.took[w.mode] ? all.took[w.mode].n : 0) + 1 };
+                if (d.full) { d.full.res.sig = all.sig; past.mine = d.full; }
+                put(w, d.row); feed(h); renderBestCard(); wakes++; if (wake) wake();
+              } });
           }
+          all.helpers.slice().forEach(feed);
+        }
+        while (!all.stop) {
+          if (all.helpers.length) { const n = wakes; await new Promise(res => { wake = res; if (n !== wakes) res(); setTimeout(res, 1000); }); wake = null; continue; }
+          const w = todo.shift(); if (!w) break;
+          // No helper: this page takes the search.
           BS.busy = false; BS.prog = null;
-          state.ui.bsOpt = optOf(w); all.now = w.label; tell();
+          state.ui.bsOpt = optOf(w); all.now = w.label; tell(); all.now = w.label;
           BS.noPhases = keyOf(w) !== mine;   // bull / bear / sideways only for the run the card keeps
           await bsRun();
-          if (keyOf(w) === mine) keepRes = BS.res;
+          if (keyOf(w) === mine) past.mine = bsPack();
           put(w, bsAllRow(BS.res));
         }
         // Stopped: each helper hands over the best it had by then, as this page does (at most 20 s).
@@ -19811,11 +19896,73 @@
       } finally {
         all.helpers.slice().forEach(h => { h.job = null; drop(h); });
         BS.busy = false; BS.prog = null;
-        BS.noPhases = false; all.running = false; all.now = ""; all.keep = null;
-        if (raw0) state.ui.bsOpt = raw0; else delete state.ui.bsOpt;
-        if (keepRes) BS.res = keepRes;
+        bsBeat(false); BS.died = 0; BS.noPhases = false; all.running = false; all.now = ""; all.lead = null; all.keep = null;
+        if (uiOpt) state.ui.bsOpt = uiOpt; else delete state.ui.bsOpt;
+        if (past.mine) { try { bsShow(past.mine); } catch (e) { BS.res = null; } }
         save(); renderBestCard();
       }
+    }
+    // ---- Past results (v.380, lakky 2026-12-24: "add an option to view previous backtest data so i dont have to do it again") ----
+    // Every search that ends is kept on this device (IndexedDB), and Compare every way after each of its searches: a page that closes or
+    // dies loses only the ones it was on. BS.past: the list, newest first (null: not read yet); what one found is read when opened.
+    const BS_PAST = "bsPast", BS_PAST_MAX = 20;
+    // The tab's settings a run started from: Go on puts them back, so its other searches are on the same ones.
+    const BS_TAB = BS_KEYS.concat(["sigKind", "sigSkipTiny", "sigNoFee", "sigBig", "sigCoinRank", "sigCoinPicks"]);
+    const bsTab = () => JSON.parse(JSON.stringify(Object.fromEntries(BS_TAB.filter(k => state.ui[k] !== undefined).map(k => [k, state.ui[k]]))));
+    function bsTabBack(t) { BS_TAB.forEach(k => { if (t[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(t[k])); }); sigVisible = SIG_PAGE; sigFixCoins = true; renderSignalsTable(); }
+    const bsPastView = (kind, ui) => (SIG_KINDS.find(x => x.k === kind) || { label: kind }).label.replace(" alerts", "") + " · " + (ui.sigChan ? chanLabel(ui.sigChan) : ui.sigMarket === "crypto" ? "Crypto" : ui.sigMarket === "nse" ? "Indian" : "All channels");
+    let bsPastLine = Promise.resolve(), bsPastAsked = false;
+    function bsPastLoad() {
+      if (bsPastAsked) return; bsPastAsked = true; bsBeatRead();
+      bsPastLine = bsPastLine.then(async () => { let v = null; try { v = await idbGet(BS_PAST); } catch (e) { /* none */ } BS.past = Array.isArray(v) ? v.filter(x => x && x.id) : []; renderBestCard(); });
+    }
+    function bsPastPut(meta, data) {
+      let copy; try { copy = structuredClone(data); } catch (e) { return; }
+      bsPastLoad();
+      bsPastLine = bsPastLine.then(async () => {
+        const list = [meta].concat(BS.past.filter(x => x.id !== meta.id)).sort((a, b) => b.at - a.at), old = list.splice(BS_PAST_MAX);
+        await idbPut(BS_PAST + ":" + meta.id, copy); await idbPut(BS_PAST, list); BS.past = list;
+        for (const x of old) await idbDel(BS_PAST + ":" + x.id);
+      }).then(renderBestCard, () => { /* no room or no storage: the result on the card stays */ });
+    }
+    function bsPastOne(p) {
+      p = p || (BS.res && !BS.res.err ? bsPack() : null); const r = p && p.res; if (!r || r.err || r.tooFew || !r.combo) return;
+      bsPastPut({ id: "s" + r.at.toString(36), type: "one", at: r.at, kind: p.kind, view: bsPastView(p.kind, p.cx.start || state.ui), opt: { mode: r.mode, rank: r.opt.rank }, sig: r.sig, n: 1, total: 1, best: bsAllRow(r), line: bsOptLine() }, p);
+    }
+    // A search that was stopped is not kept in it: it is run again when the rest are.
+    function bsPastAll(p, all) {
+      const rows = all.rows.filter(x => !x.stopped), got = Object.fromEntries(Object.entries(p.got).filter(x => !x[1].stopped)), mine = p.mine && !p.mine.res.stopped ? p.mine : null; if (!rows.length) return;
+      const ok = rows.filter(x => x.fair && x.fair.n && x.v && x.v.k !== "none"), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null) || rows.find(x => x.st) || null;
+      bsPastPut({ id: p.id, type: "all", at: all.t0, kind: p.tab.sigKind || "zone", view: bsPastView(p.tab.sigKind || "zone", p.tab), opt: { mode: all.mode, rank: all.rank }, sig: all.sig, n: rows.length, total: all.total, best: top, line: bsOptLine() },
+        { id: p.id, opt: p.opt, tab: p.tab, got, mine, sig: all.sig, total: all.total, mode: all.mode, rank: all.rank });
+    }
+    const bsPastX = id => (BS.past || []).find(x => x.id === id);
+    async function bsPastOpen(id) {
+      const m = bsPastX(id); if (!m || BS.busy || BS.all && BS.all.running) return;
+      let d = null; try { d = await idbGet(BS_PAST + ":" + id); } catch (e) { /* below */ }
+      if (!d) { toast("That result is not on this device any more"); return bsPastDel(id); }
+      if (sigKind() !== m.kind) setSigKind(m.kind);
+      bsFresh();
+      const one = m.type === "one" ? d : d.mine;
+      if (m.type === "all") {
+        const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: d.mode, rank: x.k })).concat(BS_MODES.map(x => ({ grp: "mode", k: x.k, label: x.label, mode: x.k, rank: d.rank })));
+        const rows = ways.filter(x => d.got[x.mode + "|" + x.rank]).map(x => Object.assign({}, d.got[x.mode + "|" + x.rank], { key: x.mode + "|" + x.rank }, x));
+        BS.all = { id, rows, ways: [], took: {}, keep: null, running: false, total: d.total, mode: d.mode, rank: d.rank, sig: d.sig, helpers: [], now: "", done: rows.length, past: m.at };
+      }
+      if (one) { bsShow(one); one.res.past = m.at; if (BS.ctx) await bsReadMonths(BS.ctx.raw); }
+      plBsOpen(m.type === "all" ? "all" : "best"); save(); renderBestCard();
+    }
+    // Compare every way that did not get to its end goes on from there.
+    const bsPastPart = () => (x => x && x.n < x.total && x.kind === sigKind() ? x : null)((BS.past || []).find(x => x.type === "all"));
+    async function bsPastGo(id) {
+      if (BS.busy || BS.all && BS.all.running) return;
+      let d = null; try { d = await idbGet(BS_PAST + ":" + id); } catch (e) { /* below */ }
+      if (!d) { toast("That result is not on this device any more"); return bsPastDel(id); }
+      bsTabBack(d.tab); plBsOpen("all"); return bsRunAll(d);
+    }
+    function bsPastDel(id) {
+      bsPastLine = bsPastLine.then(async () => { BS.past = (BS.past || []).filter(x => x.id !== id); await idbPut(BS_PAST, BS.past); await idbDel(BS_PAST + ":" + id); }).then(renderBestCard, renderBestCard);
+      return bsPastLine;
     }
     // What Compare every way keeps of one search.
     function bsAllRow(r) {
@@ -19834,28 +19981,36 @@
       return mem < 8 || cpu < 4 ? 1 : mem < 16 || cpu < 8 ? 2 : 3;
     }
     function bsLanesSet(n) { try { localStorage.setItem(BS_LANES_KEY, String(n)); } catch (e) { /* this visit's default stays */ } renderBestCard(); }
-    function bsLanesHtml(run) {
+    function bsLanesHtml(run, label) {
       if (typeof Worker === "undefined") return "";
       const on = bsLanes();
-      return '<div id="sigBestLanes" class="bs-lanes" title="More at a time is quicker, and uses more of the processor and about 2 GB of memory each"><span>Searches at a time</span>' + [1, 2, 3].map(n => '<button type="button" class="pl-chip' + (n === on ? ' on' : '') + '" aria-pressed="' + (n === on) + '"' + (run ? ' disabled' : '') + ' onclick="bsLanesSet(' + n + ')">' + n + '</button>').join('') + '</div>';
+      return '<div id="sigBestLanes" class="bs-lanes" title="More at a time is quicker, and uses more of the processor and about 1 GB of memory each. If the laptop gets slow, pick 1."><span>' + (label || 'Searches at a time') + '</span>' + [1, 2, 3].map(n => '<button type="button" class="pl-chip' + (n === on ? ' on' : '') + '" aria-pressed="' + (n === on) + '"' + (run ? ' disabled' : '') + ' onclick="bsLanesSet(' + n + ')">' + n + '</button>').join('') + '</div>';
     }
     // A helper: this page's own code in a Web Worker, with a stand-in for the page and a copy of the alerts, prices and settings as they are
     // now. It never saves, syncs or draws: those are switched off in it (bsHelperMain). null: this browser cannot.
-    function bsHelper() {
+    function bsHelper(slim, alone) {
       try {
         const code = [...document.scripts].map(x => x.textContent).find(t => t.indexOf("function bsHelperMain(") !== -1);
         const url = URL.createObjectURL(new Blob(["(" + bsHelperPage + ")();\n" + code + "\nbsHelperMain();\n"], { type: "text/javascript" })), w = new Worker(url);
         setTimeout(() => URL.revokeObjectURL(url), 60000);
-        w.postMessage({ hand: bsHand() });
-        return { w, job: null, prog: null, t0: 0 };
+        w.postMessage({ hand: bsHand(slim), alone: !!alone });
+        return { w, slim: !!slim, job: null, prog: null, t0: 0 };
       } catch (e) { if (BS.all) BS.all.helperErr = String(e && e.message || e); return null; }
     }
-    // What a search reads: the settings, the alerts of the kind in view, the results and candles read so far.
-    function bsHand() {
-      const kind = sigKind(), mem = {}; Object.keys(dcxMem).forEach(k => { const b = dcxMem[k]; if (b.d) mem[k] = { sha: b.sha, d: b.d }; });
-      return { state: JSON.parse(JSON.stringify(Object.assign({}, state, { signals: [] }))), signals: (state.signals || []).filter(g => (g.kind || "zone") === kind), pace: bsPaceRead(),
+    // What a search reads: the settings, the alerts of the kind in view, the results and candles read so far. slim (v.380): Channel and Market
+    // stay as they are, so only their alerts, and only those coins' candles (each helper has its own copy: with 3 at a time and every
+    // Indian alert in it the browser ran out of memory). The search with your own options also lists what the other channels do: it gets all.
+    function bsHand(slim) {
+      const kind = sigKind(), keep = slim && marketTestOf(sigMarketMode()), chan = slim ? state.ui.sigChan || "" : "";
+      let signals = (state.signals || []).filter(g => (g.kind || "zone") === kind);
+      if (keep || chan) { const some = signals.filter(g => (!keep || keep(g)) && (!chan || chanKey(g) === chan)); if (some.length) signals = some; }
+      const of = new Set(), mem = {}, names = new Set(signals.filter(g => !isNseSig(g)).map(g => g.symbol));
+      if (dcxMeta) names.forEach(x => of.add(dcxCoin(tgtSym(x)).base));
+      Object.keys(dcxMem).forEach(k => { const b = dcxMem[k]; if (b.d && of.has(k.split(".15m.")[0])) mem[k] = { sha: b.sha, d: b.d }; });
+      return { state: JSON.parse(JSON.stringify(Object.assign({}, state, { signals: [] }))), signals, pace: bsPaceRead(),
         tgtMem, tgtLive, slcLive, nseIdx, nseIdxAt, dcxIx, dcxIxAt, dcxMeta, dcxErr, mem, ema: sigEmaData, demoLive, mv: mvCache(), niftyRows, niftyAt, niftyH1, niftyD1, niftyVolRows, mktHr };
     }
+    const bsStays = () => { const o = bsOpt().off; return o.indexOf("chan") !== -1 && o.indexOf("mkt") !== -1; };
     // Runs before the page's code in a helper: enough of a page for that code to load.
     function bsHelperPage() {
       const f = function () { return el; }, el = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => "" : k === Symbol.iterator ? function* () {} : k === "length" ? 0 : k === "then" ? undefined : /^(firstChild|nextSibling|parentNode|parentElement|activeElement)$/.test(String(k)) ? null : k === "forEach" ? () => {} : el, set: () => true, has: () => true });
@@ -19871,9 +20026,12 @@
       const off = ["save", "tgtSave", "tgtIdxSave", "writeSignals", "writeSettings", "syncSoon", "syncNow", "renderAll", "renderSignalsTable", "renderSignalsNow", "checkStorageSoon"];
       off.forEach(k => { self[k] = () => {}; });
       self.idbPut = self.idbDel = () => Promise.resolve();   // it reads the kept candles, and never writes
+      // The alerts stay the ones it was given: the page saving new ones made every helper read the whole list back (v.380).
+      if (sigChannel) { sigChannel.onmessage = null; try { sigChannel.close(); } catch (e) { /* closed */ } sigChannel = null; }
       let sent = 0;
-      const prog = () => { const p = BS.prog; if (!p || Date.now() - sent < 1000) return; sent = Date.now(); const t = bsProgTxt(); postMessage({ prog: { evals: p.evals, reads: p.reads, step: p.step, round: p.round || 0, pc: +t.pc, left: bsLeft(p.plan || { parts: [] }, p.took, bsPartOf(p.step), (Date.now() - p.at) / 1000, p.f != null ? p.f : p.total ? (p.done || 0) / p.total : null) } }); };
+      const prog = () => { const p = BS.prog; if (!p || Date.now() - sent < 1000) return; sent = Date.now(); const t = bsProgTxt(); postMessage({ prog: { evals: p.evals, reads: p.reads, step: p.step, round: p.round || 0, total: p.total || 0, done: p.done || 0, f: p.f, took: Object.assign({}, p.took), plan: p.plan, age: Date.now() - p.at, pc: +t.pc, left: bsLeft(p.plan || { parts: [] }, p.took, bsPartOf(p.step), (Date.now() - p.at) / 1000, p.f != null ? p.f : p.total ? (p.done || 0) / p.total : null) } }); };
       self.renderBestCard = prog;
+      const pace = bsPaceSave; self.bsPaceSave = (mode, t) => { pace(mode, t); postMessage({ pace: [mode, t] }); };
       const take = d => {
         state = d.state; state.signals = d.signals; tgtMem = d.tgtMem; tgtReady = true; signalsReady = Promise.resolve(); signalsLoaded = true;
         nseIdx = d.nseIdx; nseIdxAt = d.nseIdxAt; dcxIx = d.dcxIx; dcxIxAt = d.dcxIxAt; dcxMeta = d.dcxMeta; dcxErr = d.dcxErr; demoLive = d.demoLive; mvC = d.mv; mktHr = d.mktHr;
@@ -19887,13 +20045,14 @@
       let line = Promise.resolve();
       onmessage = e => {
         const d = e.data;
-        if (d.stop) { BS.stop = true; BS.all.stop = true; return; }
+        if (d.stop) { BS.stop = true; if (BS.all) BS.all.stop = true; return; }
         line = line.then(async () => {
-          if (d.hand) { take(d.hand); return; }
-          state.ui.bsOpt = d.job; sent = 0;
+          if (d.hand) { take(d.hand); if (d.alone) BS.all = null; return; }
+          state.ui.bsOpt = d.job; sent = 0; BS.noPhases = !d.full;
           await bsRun();
-          const row = bsAllRow(BS.res); BS.all.rows.push(row);
-          postMessage({ row });
+          const row = bsAllRow(BS.res); if (BS.all) BS.all.rows.push(row);
+          postMessage({ row, full: d.full ? bsPack() : null });
+          BS.res = BS.ctx = null;
         }).catch(x => postMessage({ bad: String(x && x.message || x) }));
       };
     }
@@ -20667,7 +20826,7 @@
       const now = bsPartOf(p.step), f = p.f != null ? p.f : p.total ? (p.done || 0) / p.total : null;
       const own = bsLeft(p.plan, p.took, now, (Date.now() - p.at) / 1000, f);
       const a = BS.all; if (own == null || !a || !a.running || !a.ways) return own;
-      const secs = (Date.now() - p.t0) / 1000 + own, hs = a.helpers || [];
+      const secs = (Date.now() - p.t0) / 1000 + own, hs = (a.helpers || []).filter(h => h !== a.lead);
       const wait = a.ways.map(m => {
         // One search of its kind done: the next goes on with what it scored. Two or more: as long as the last one took.
         const t = a.took[m]; if (t) return t.n > 1 ? t.s : t.s * BS_AGAIN;
@@ -20694,9 +20853,9 @@
       p.pc = Math.max(p.pc || 0, Math.min(0.99, pc));   // never backwards
       const cl = v => v < 90 ? Math.round(v) + "s" : Math.floor(v / 60) + " min " + Math.round(v % 60) + "s";
       return { pc: (p.pc * 100).toFixed(1), left: bsLeftTxt(left),
-        more: all ? (a.helpers || []).filter(h => h.job).map(h => '<p class="bs-lane"><b>' + esc(h.job.label) + '</b> · ' + (h.prog ? esc(h.prog.step) + (h.prog.round ? ' · round ' + h.prog.round : '') + ' · ' + Math.round(h.prog.pc) + '%' : 'Starting') + '</p>').join('') : '',
-        head: (all ? '<b>Compare every way ' + (a.helpers && a.helpers.length ? (a.done || 0) + ' of ' + a.total + ' done, ' + (a.helpers.filter(h => h.job).length + (a.now ? 1 : 0)) + ' searching now' + (a.now ? '</b> · <b>' + esc(a.now) : '') : ((a.done || 0) + 1) + ' of ' + a.total + ' (' + esc(a.now || '') + ')') + '</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + BS_STEPS.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : ''),
-        foot: p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + cl(s) + ' so far' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') };
+        more: all ? (a.helpers || []).filter(h => h.job && h !== a.lead).map(h => '<p class="bs-lane"><b>' + esc(h.job.label) + '</b> · ' + (h.prog ? esc(h.prog.step) + (h.prog.round ? ' · round ' + h.prog.round : '') + ' · ' + Math.round(h.prog.pc) + '%' : 'Starting') + '</p>').join('') : '',
+        head: (all ? '<b>Compare every way ' + (a.helpers && a.helpers.length ? (a.done || 0) + ' of ' + a.total + ' done, ' + a.helpers.filter(h => h.job).length + ' searching now' + (a.now ? '</b> · <b>' + esc(a.now) : '') : ((a.done || 0) + 1) + ' of ' + a.total + ' (' + esc(a.now || '') + ')') + '</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + BS_STEPS.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : ''),
+        foot: p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + cl(all && a.t0 ? (Date.now() - a.t0) / 1000 : s) + ' so far' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') };
     }
     function renderBestCard() {
       const host = document.getElementById('sigBest');
@@ -20706,7 +20865,7 @@
       // While a search (or Compare every way) runs, no result is drawn: not an older one, not a part of this one.
       const run = BS.busy || !!(BS.all && BS.all.running);
       let h = '<div class="flex flex-wrap items-center justify-between gap-2 mb-1"><h3 class="text-sm font-bold text-white">Best settings</h3>'
-        + (BS.busy ? '<button type="button" id="sigBestStop" onclick="bsCancel()" class="px-3 py-1.5 rounded-md border border-terminal-border text-slate-300 hover:border-amber-500 text-[12px]">Stop</button>' : '<button type="button" id="sigBestRun" onclick="bsRun()" class="px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/60 text-amber-200 hover:bg-amber-500/30 font-semibold text-[12px]">' + (r ? '↻ Search again' : '▶ Find best settings') + '</button>') + '</div>';
+        + (BS.busy ? '<button type="button" id="sigBestStop" onclick="bsCancel()" class="px-3 py-1.5 rounded-md border border-terminal-border text-slate-300 hover:border-amber-500 text-[12px]">Stop</button>' : '<button type="button" id="sigBestRun" onclick="bsGo()" class="px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/60 text-amber-200 hover:bg-amber-500/30 font-semibold text-[12px]">' + (r ? '↻ Search again' : '▶ Find best settings') + '</button>') + '</div>';
       h += '<p class="text-[11px] text-slate-400 mb-2">Finds the settings that did best on the alerts in view over all dates (your Period does not limit it), and checks if they hold up.</p>';
       h += '<div id="sigBestWarn" class="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 text-[11px] px-3 py-2 mb-3 leading-relaxed"><b>The best of many tries is partly luck.</b> Trust the fair test (out-of-sample), not the top number.</div>';
       if (BS.busy) {
@@ -28583,6 +28742,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.380', pr: 287, title: 'Best settings: no more crash, and Past results', pts: ['A search no longer runs in the page itself, so the journal stays quick while it searches, and it needs much less memory: 3 Thorough searches at a time ended in Out of memory before. The answers are the same', 'Past results (new button) keeps your last 20 searches on this device. Open shows one again without searching', 'Compare every way is kept after each of its searches. If the page closes or crashes, Go on searches only the ones left. Searches at a time is on Options too'] },
       { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'A search keeps its speed when another tab is in front (Chrome slowed it down there), and needs less memory. Prices load before it starts, so the same search always gives the same answer'] },
       { v: '2026-12-23.378', pr: 285, title: 'Best settings is 3 to 4 times faster', pts: ['Quick, Deep, Thorough, Every mix, Walk-forward, Best for bullish / bearish days and Compare every way all search faster. On the same alerts a Quick search went from 134 to 32 seconds and a full Deep one from about 10 to 3 minutes', 'The answers are the same as before: every number was compared, old against new'] },
       { v: '2026-12-23.377', pr: 284, title: 'Audit: faster, time left, nothing cut', pts: ['Best settings shows the time left while it searches, also for Compare every way. A Deep search is about 40% quicker and the Signals tabs redraw about 30% quicker, with the same numbers', 'Fixed: when Delta did not answer, CoinDCX and NSE prices were skipped too, so some alerts had no result. And Best settings could be 1 to 3 trades off your tab on a mix with only Max trades on', 'Every tab checked at 7 screen sizes: long lines in What may change, coin lists, table heads and amounts no longer get cut'] },
@@ -31320,7 +31480,7 @@
     const PL_BSG = ['', 'Check it', 'Other mixes', 'Search'];
     // k, button, group, 1: it needs a result.
     const PL_BS = [['best', 'Best mix', 0, 1], ['chg', 'What it changes', 0, 1], ['fair', 'Fair test', 1, 1], ['days', 'Bull, bear, sideways', 1, 1], ['fall', 'Biggest fall', 1, 1], ['rep', 'Report', 1, 1],
-      ['top', 'Top mixes', 2, 1], ['each', 'Each setting', 2, 1], ['pace', 'Trade frequency', 2, 1], ['all', 'Every way', 2], ['opts', 'Options', 3], ['may', 'What may change', 3], ['how', 'How it works', 3]].map(x => ({ k: x[0], l: x[1], g: x[2], r: !!x[3] }));
+      ['top', 'Top mixes', 2, 1], ['each', 'Each setting', 2, 1], ['pace', 'Trade frequency', 2, 1], ['all', 'Every way', 2], ['past', 'Past results', 2], ['opts', 'Options', 3], ['may', 'What may change', 3], ['how', 'How it works', 3]].map(x => ({ k: x[0], l: x[1], g: x[2], r: !!x[3] }));
     // The settings in three lists of about one length, the same on every view that lists them.
     const PL_BSD = ['How each trade is played', 'Which alerts', 'Market and limits'], PL_BSM = ['btc', 'btcmv', 'nifty', 'niftymv', 'niftyvol', 'cap', 'one', 'ema', 'vol', 'adx', 'lp'];
     const plBsG = d => d.rule ? 0 : PL_BSM.indexOf(d.id) === -1 ? 1 : 2;
@@ -31363,11 +31523,12 @@
         cls: 'cx-sm', how: 'Counted as in Backtest report, Trade frequency: a trade comes every = all days ÷ days with a trade.' + (a.Tr.length ? ' A trend\'s row counts only the days BTC spent in that trend, its longest wait too.' : '') + (o1 || o2 ? ' Trades still open count too (' + o1 + (b ? ', yours ' + o2 : '') + ').' : '') };
     }
     function plBsDraw(host) {
+      bsPastLoad();
       const r = BS.res, all = BS.all, run = BS.busy || !!(all && all.running), done = !!r && !r.err && !r.tooFew && !run, isR = k => PL_BS.find(x => x.k === k).r;
       const L = PL_BS.map(x => ({ ...x, off: x.r && !done })), want = vwKey('best', L), key = !r && !run && isR(want) ? 'opts' : want;
       const cb = done && r.combo || {}, st = cb.st && cb.st.n ? cb.st : null, cur = done && r.cur && r.cur.n ? r.cur : null, v = done ? bsVerdict(r) : null, diff = cb.diff || [], ctx = BS.ctx;
       const btn = (id, label, fn, ink) => '<button type="button" id="' + id + '" class="pl-btn' + (ink ? ' ink' : '') + '" onclick="' + fn + '">' + label + '</button>';
-      const go = BS.busy ? btn('sigBestStop', 'Stop', 'bsCancel()') : btn('sigBestRun', r ? '↻ Search again' : '▶ Find best settings', 'bsRun()', !done);
+      const go = BS.busy ? btn('sigBestStop', 'Stop', 'bsCancel()') : btn('sigBestRun', r ? '↻ Search again' : '▶ Find best settings', 'bsGo()', !done);
       const line = (t, x, id) => '<p class="cx-how"' + (id ? ' id="' + id + '"' : '') + '><b>' + t + '</b> ' + x + '</p>', words = (xs, on) => xs.map(x => { const t = '<span class="pl-mut">' + esc(x.label) + '</span> ' + esc(bsShort(x)); return on && on(x) ? '<b>' + t + '</b>' : t; }).join(' · ');
       const say = { ok: 'It holds up on alerts it never saw.', weak: 'It holds up weakly: expect much less.', luck: 'It fails on alerts it never saw: treat it as noise.', none: 'Too few trades to check it.' };
       // A search running: the step it is on, how far, and the counts, on every view.
@@ -31376,7 +31537,7 @@
         const t = bsProgTxt();
         return '<div id="sigBestProg" class="pl-box bs-prog"><div class="bs-ph"><p>' + t.head + '</p><b class="bs-left">' + t.left + '</b></div><div class="bs-pb"><i style="width:' + t.pc + '%"></i></div><p class="pl-mut">' + t.foot + '</p>' + t.more + '</div>';
       };
-      const notes = !done ? [] : [r.sig !== bsSig() ? { id: 'sigBestStale', t: 'Your settings or the alerts changed since this search: the numbers are for the settings it started from. Search again for new ones.' } : null,
+      const notes = !done ? [] : [r.past ? { id: 'sigBestPast', t: 'A kept result, searched ' + bsPastAt(r.past) + '.' } : null, r.sig !== bsSig() ? { id: 'sigBestStale', t: 'Your settings or the alerts changed since this search: the numbers are for the settings it started from. Search again for new ones.' } : null,
         r.small ? { id: 'sigBestSmall', t: 'Small sample: ' + r.universe + ' alerts (' + r.per + '). A pick needs only ' + r.minN + '+ trades here (' + BS_MIN_N + '+ from ' + BS_FIRM + ' alerts), so a few lucky trades can decide it. Read it as a hint, not a rule.' } : null,
         r.stopped ? 'Stopped before the end: the numbers are for what it had scored by then.' : null].concat(r.notes || []).filter(Boolean);
       const Q = 'Which settings did best?';
@@ -31550,15 +31711,17 @@
             how: 'Each row: the best by ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + ' of the mixes scored that trade at least that often. The best mix is also held to your limits' + (r.rob ? ' and to its nearby mixes (Robust pick)' : '') + ', so it can be another one.' };
         }),
         all() {
-          const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', 1), q = 'Which way of searching holds up best?', how = 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next.', idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
-          if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : ['', 'Not run yet', '. ' + idle], ctl: bsLanesHtml(run), main: run ? prog() : '' };
+          const part = run ? null : bsPastPart(), more = part && !(all && all.id !== part.id && all.rows.length === all.total) ? '<button type="button" id="sigBestGoOn" class="pl-btn ink" onclick="bsPastGo(\'' + part.id + '\')">Go on from ' + part.n + ' of ' + part.total + '</button>' : '';
+          const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next.', idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
+          if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : part ? ['The last run stopped at ', part.n + ' of ' + part.total, '. Those are kept: Go on searches only the others, with the settings it started from.' + (BS.died ? ' The browser ran out of memory last time, so it now does ' + cxN(BS.died, 'search').replace('searchs', 'searches') + ' at a time.' : '')] : ['', 'Not run yet', '. ' + idle], ctl: bsLanesHtml(run), main: run ? prog() : '' };
           const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), ok = a.running ? [] : a.rows.filter(x => x.fair && x.fair.n && x.v && x.v.k !== 'none'), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null);
           return { q, act, ctl: plBsSeg('all', S) + bsLanesHtml(run), note: a.sig !== bsSig() ? ['Your settings or the alerts changed since this ran: Run again for numbers that match.'] : [], a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : ['', 'None could be checked', ' on alerts it never saw.'],
             main: (a.running ? prog() : '') + plTbl([['Way'], ['Best mix it found']].concat(plBsH('newkraxyu'), [['Verdict'], ['', 1]]), a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
               return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err), '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', ''] : [x.diff.length ? words(x.diff) : 'your settings now', t.n || 0, plEvery(t), plWait(t), t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' : '—', t.n ? plRv(t.avg) : '—', f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', w ? plRv(w.tot) : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="bsUseAll(' + i + ')">Use</button>' : '']) }; }), { id: 'sigBestAllT', cls: 'pl-stack t1 vt vt-q vt-aw' }),
             how: how + ' ' + (s === 'rank' ? 'Search: ' + bsModeOf(a.mode).label + '.' : 'Best means: ' + bsRankOf(a.rank).label + '.') };
         },
-        opts: () => ({ q: 'How should it search?', act: go, a: ['Now: ', bsOptLine(), '.'], ctl: run ? prog() : '', main: bsCtlHtml('opts') }),
+        past: () => plBsPast(run ? prog() : ''),
+        opts: () => ({ q: 'How should it search?', act: go, a: ['Now: ', bsOptLine(), '.'], ctl: run ? prog() : bsLanesHtml(run, 'Every way: searches at a time'), main: bsCtlHtml('opts') }),
         may: () => ({ q: 'What may the search change?', act: go, ...plBsMay(run) , ...(run ? { note: [], ctl: prog() } : {}) }),
         how() { const d = document.createElement('div'); d.innerHTML = bsHowHtml(done ? r : null); const P = [...d.querySelectorAll('li')].map(x => x.innerHTML), foot = d.querySelector('p'), h = Math.ceil(P.length / 2), ul = xs => '<ul class="pl-box bs-how">' + xs.map(x => '<li>' + x + '</li>').join('') + '</ul>';
           return { q: 'How does it work?', act: go, ctl: run ? prog() : '', a: ['It finds the settings that did best on the alerts in view over all dates, then checks if they hold up. ', 'The best of many tries is partly luck', ': trust the fair test, not the top number.'], main: '<div class="vw-g" style="--n:2">' + ul(P.slice(0, h)) + ul(P.slice(h)) + '</div>' + (foot ? '<p class="cx-how">' + foot.innerHTML + '</p>' : '') }; }
@@ -31568,6 +31731,20 @@
       if (document.getElementById('sigBestCurvePlot')) curveBind('sigBestCurve');
     }
     VW_DRAW.best = () => renderBestCard();
+    // Past results: every search kept on this device, newest first; Open shows one as it was, with nothing searched again.
+    const bsPastAt = t => { const d = new Date(t), p = x => String(x).padStart(2, '0'); return fmtDayYr(iso(d)) + ', ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+    function plBsPast(prog) {
+      const L = BS.past, q = 'What did past searches find?', how = 'Kept on this device only, the last ' + BS_PAST_MAX + '. A search is added when it ends, Compare every way after each of its searches.';
+      if (!L) return { q, a: ['', 'Reading the list', '…'], ctl: prog, main: '' };
+      if (!L.length) return { q, a: ['', 'None yet', '. Each search you run from now on is kept here, so you can open it again without waiting.'], ctl: prog, main: '', how };
+      const dis = prog ? ' disabled' : '', P = vwPage(L, 10, (BS.pg || {}).past, "plBsPg('past',$)");
+      return { q, a: ['', L.length + (L.length === 1 ? ' search' : ' searches') + ' kept', '. Open one to see it again, nothing is searched.'], ctl: prog + P.html,
+        main: plTbl([['When'], ['Search'], ['Alerts'], ['Best mix it found']].concat(plBsH('nra'), [['Fair test', 1], ['Verdict'], ['', 1]]), P.rows.map(x => {
+          const b = x.best || {}, t = b.st || {}, f = b.fair, all = x.type === 'all', on = all && x.n < x.total;
+          return { attr: 'data-bspast="' + x.id + '"', cells: ['<b>' + bsPastAt(x.at) + '</b>', (all ? '<b>Every way</b>, ' + x.n + ' of ' + x.total + ' done · ' : '') + esc(bsModeOf(x.opt.mode).label + ' · ' + bsRankOf(x.opt.rank).label) + (b.stopped ? ' <span class="pl-mut">stopped early</span>' : ''), esc(x.view),
+            (all && b.label ? '<b>' + esc(b.label) + '</b>: ' : '') + (b.diff && b.diff.length ? b.diff.map(d => '<span class="pl-mut">' + esc(d.label) + '</span> ' + esc(bsShort(d))).join(' · ') : 'the settings you had'), t.n || 0, t.n ? '<b>' + plRv(t.tot) + '</b>' : '—', t.n ? plRv(t.avg) : '—', f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', b.v ? esc(b.v.badge) : '—',
+            (on ? '<button type="button" class="pl-btn ink" data-bspastgo="' + x.id + '" onclick="bsPastGo(\'' + x.id + '\')" title="Searches only the ones not done, with the settings it started from"' + dis + '>Go on</button> ' : '') + '<button type="button" class="pl-btn" data-bspastopen="' + x.id + '" onclick="bsPastOpen(\'' + x.id + '\')"' + dis + '>Open</button> <button type="button" class="pl-a" aria-label="Delete this kept result" onclick="bsPastDel(\'' + x.id + '\')"' + dis + '>Delete</button>'] }; }), { id: 'sigBestPastT', cls: 'pl-stack t1 vt vt-q vt-ps' }), how };
+    }
     // What the search may change: the same three lists as What it changes. A setting is one line: what you have, and Stays or
     // May change (a tap switches it); with Compare my picks each setting has its options to tick instead.
     function plBsMay(run) {
