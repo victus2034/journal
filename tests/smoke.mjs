@@ -9495,6 +9495,7 @@ async function autoTradeRun() {
     return r.abort();
   });
   const page = await ctx.newPage();
+  const navs = []; page.on('framenavigated', f => navs.push(f.url()));
   page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
   page.on('dialog', d => d.dismiss());
   const settle = async () => {
@@ -9558,11 +9559,18 @@ async function autoTradeRun() {
     check(Math.abs(wal.end - 16) < 1e-9 && Math.abs(wal.low - 12) < 1e-9 && wal.skip === 1 && Math.abs(wal.short[0] - 5) < 1e-9 && Math.abs(wal.short[1] - 2) < 1e-9, 'the growing wallet ends at 12 + 4 (B) - 2 (D) - 2 (A) + 2 (E) + 2 (F) = 16: ' + JSON.stringify(wal));
     check(wal.btcSmall === 1 && Math.abs(wal.btc - 16) < 1e-6 && wal.wal === 'same' && wal.lim === null && wal.typed.cash === 50 && !wal.typed.grow && wal.off === null, 'smallest order, and no wallet read = not counted: ' + JSON.stringify(wal));
     // The tab.
-    await page.evaluate(async () => {
-      await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
-      state.ui.sigMkt = 'all'; await autoRefreshAlerts(true); switchTab('signals');
-      state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; setSigKind('auto');
+    // Started here and waited for from outside: one long wait inside the page stopped twice on GitHub (24 Dec 2026) with "context was
+    // destroyed", and could not be made to happen here.
+    await page.evaluate(() => {
+      window.__loaded = (async () => {
+        await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
+        state.ui.sigMkt = 'all'; await autoRefreshAlerts(true); switchTab('signals');
+        state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; setSigKind('auto');
+      })().then(() => { window.__loadedAs = 'ok'; }, e => { window.__loadedAs = 'threw ' + e.message; });
     });
+    await page.waitForFunction(() => window.__loadedAs, null, { timeout: 30000 });
+    const loadedAs = await page.evaluate(() => window.__loadedAs);
+    check(loadedAs === 'ok', 'loading the alerts: ' + loadedAs);
     await settle();
     const tab = await page.evaluate(() => {
       const vis = el => !!el && el.getClientRects().length > 0;
@@ -10161,7 +10169,7 @@ async function autoTradeRun() {
     const healed = await page.evaluate(() => { try { switchTab('signals'); setSigKind('trendline'); return { ok: true, chan: state.ui.sigChan, tgt: state.ui.sigTgt, picks: state.ui.sigCoinPicks, trades: state.trades.length }; } catch (e) { return { ok: false, why: e.message }; } });
     check(healed.ok && healed.chan === undefined && healed.tgt === undefined && healed.picks === undefined && healed.trades === junk.trades, 'bad settings healed on load: ' + JSON.stringify(healed));
   } catch (e) {
-    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | ') + ' at line ' + ((e.stack || '').match(/smoke\.mjs:(\d+)/) || [])[1]);
+    errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | ') + ' at line ' + ((e.stack || '').match(/smoke\.mjs:(\d+)/) || [])[1] + ', pages opened: ' + navs.join(' '));
   }
   await ctx.close();
   const label = 'Auto trade tab (the bot\'s config, its setups = their own tabs, limits by hand) and saved settings 1-5, lock, compare';
