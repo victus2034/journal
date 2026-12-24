@@ -19783,7 +19783,16 @@
       BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
       if (mktNeedsFetch() && !mktLoading) mktFetch();
       for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
-      await bsReadMonths(matchSignals(sigKind()));
+      const raw = matchSignals(sigKind());
+      await bsReadMonths(raw); await bsReadDays(raw);
+    }
+    // Every coin's and BTC's daily candles (EMA, BTC volatility, ADX), as bsRun reads them. In the page too: a report without them left
+    // out trades the search had counted (the tab reads only the days the alerts in view need).
+    async function bsReadDays(raw) {
+      const cp = raw.filter(pr => !isNseSig(pr.signal)); if (!cp.length) return;
+      if (BS.prog) BS.prog.step = "Reading daily candles for EMA, BTC volatility and ADX";
+      sigEmaLoad(cp, { src: "coin" }); sigEmaLoad(cp, { src: "btc" });
+      for (let t = 0; sigEmaBusy.size && !BS.stop && t < BS_IND_WAIT; t += 250) await new Promise(res => setTimeout(res, 250));
     }
     // What a helper tells: how far it is, how long its steps took, its result, or that it failed.
     function bsListen(h, on) {
@@ -19820,6 +19829,7 @@
       const sig = bsSig(), job = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null;
       bsFresh(); BS.busy = true; if (plOn()) plBsOpen("best");
       let got = null, h = null;
+      const end = () => { if (h) try { h.w.terminate(); } catch (e) { /* gone */ } BS.lone = null; };
       try {
         const warm = bsWarm(); renderBestCard(); await warm;
         h = BS.stop ? null : bsHelper(false, true);
@@ -19832,8 +19842,10 @@
             const t = setInterval(() => { if (BS.lone !== h) return clearInterval(t); if (BS.stop) { h.stopAt = h.stopAt || Date.now(); if (Date.now() - h.stopAt > 20000) res(null); } }, 500);
           });
         }
-      } finally { if (h) try { h.w.terminate(); } catch (e) { /* gone */ } BS.lone = null; BS.busy = false; BS.prog = null; }
-      if (got) { got.res.sig = sig; bsShow(got); bsPastOne(got); renderBestCard(); return; }
+        end();
+        if (got) { got.res.sig = sig; bsPastOne(got); BS.stop = false; bsShow(got); await bsWarmCtx(); }
+      } finally { end(); BS.busy = false; BS.prog = null; }
+      if (got) { renderBestCard(); return; }
       if (BS.stop) { renderBestCard(); return; }
       await bsRun(); bsPastOne();
     }
@@ -19898,7 +19910,8 @@
         BS.busy = false; BS.prog = null;
         bsBeat(false); BS.died = 0; BS.noPhases = false; all.running = false; all.now = ""; all.lead = null; all.keep = null;
         if (uiOpt) state.ui.bsOpt = uiOpt; else delete state.ui.bsOpt;
-        if (past.mine) { try { bsShow(past.mine); } catch (e) { BS.res = null; } }
+        BS.stop = false;
+        if (past.mine) { try { bsShow(past.mine); all.running = true; await bsWarmCtx(); } catch (e) { if (!BS.ctx) BS.res = null; } finally { all.running = false; } }
         save(); renderBestCard();
       }
     }
@@ -19949,8 +19962,22 @@
         const rows = ways.filter(x => d.got[x.mode + "|" + x.rank]).map(x => Object.assign({}, d.got[x.mode + "|" + x.rank], { key: x.mode + "|" + x.rank }, x));
         BS.all = { id, rows, ways: [], took: {}, keep: null, running: false, total: d.total, mode: d.mode, rank: d.rank, sig: d.sig, helpers: [], now: "", done: rows.length, past: m.at };
       }
-      if (one) { bsShow(one); one.res.past = m.at; if (BS.ctx) await bsReadMonths(BS.ctx.raw); }
+      if (one) { bsShow(one); one.res.past = m.at; await bsWarmCtx(); }
       plBsOpen(m.type === "all" ? "all" : "best"); save(); renderBestCard();
+    }
+    // The prices and candles a result's report reads (the helper read its own), before it is drawn: after a search, and for a kept one.
+    async function bsWarmCtx() {
+      const r = BS.res, ctx = BS.ctx; if (!ctx || !r || !r.combo) return;
+      const host = document.querySelector("#sigBestPastT"); if (host) host.style.opacity = .5;
+      if (mktNeedsFetch() && !mktLoading) mktFetch();
+      for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
+      await bsReadMonths(ctx.raw); await bsReadDays(ctx.raw);
+      const cfgs = [ctx.start, r.combo.cfg].concat((r.top || []).map(t => t.cfg)), seen = new Set();
+      for (const c of cfgs) {
+        const k = JSON.stringify(c); if (seen.has(k)) continue; seen.add(k);
+        for (let i = 0; i < 3; i++) { const need = bsEval(c, ctx).need; if (!need.length) break; await bsRead(need); }
+        await bsBreathe();
+      }
     }
     // Compare every way that did not get to its end goes on from there.
     const bsPastPart = () => (x => x && x.n < x.total && x.kind === sigKind() ? x : null)((BS.past || []).find(x => x.type === "all"));
@@ -31739,7 +31766,7 @@
       if (!L.length) return { q, a: ['', 'None yet', '. Each search you run from now on is kept here, so you can open it again without waiting.'], ctl: prog, main: '', how };
       const dis = prog ? ' disabled' : '', P = vwPage(L, 10, (BS.pg || {}).past, "plBsPg('past',$)");
       return { q, a: ['', L.length + (L.length === 1 ? ' search' : ' searches') + ' kept', '. Open one to see it again, nothing is searched.'], ctl: prog + P.html,
-        main: plTbl([['When'], ['Search'], ['Alerts'], ['Best mix it found']].concat(plBsH('nra'), [['Fair test', 1], ['Verdict'], ['', 1]]), P.rows.map(x => {
+        main: plTbl([['When'], ['Search', 0, '', 'wd'], ['Alerts', 0, '', 'wd'], ['Best mix it found', 0, '', 'wd']].concat(plBsH('nra'), [['Fair test', 1], ['Verdict'], ['', 1]]), P.rows.map(x => {
           const b = x.best || {}, t = b.st || {}, f = b.fair, all = x.type === 'all', on = all && x.n < x.total;
           return { attr: 'data-bspast="' + x.id + '"', cells: ['<b>' + bsPastAt(x.at) + '</b>', (all ? '<b>Every way</b>, ' + x.n + ' of ' + x.total + ' done · ' : '') + esc(bsModeOf(x.opt.mode).label + ' · ' + bsRankOf(x.opt.rank).label) + (b.stopped ? ' <span class="pl-mut">stopped early</span>' : ''), esc(x.view),
             (all && b.label ? '<b>' + esc(b.label) + '</b>: ' : '') + (b.diff && b.diff.length ? b.diff.map(d => '<span class="pl-mut">' + esc(d.label) + '</span> ' + esc(bsShort(d))).join(' · ') : 'the settings you had'), t.n || 0, t.n ? '<b>' + plRv(t.tot) + '</b>' : '—', t.n ? plRv(t.avg) : '—', f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', b.v ? esc(b.v.badge) : '—',

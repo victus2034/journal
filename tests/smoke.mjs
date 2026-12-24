@@ -12413,7 +12413,11 @@ async function searchLanesRun() {
       await bsPastGo(m.id); window.bsHelper = make; await bsPastLine; out.on = [rows() === out.three[0], all1() === full0, state.ui.sigTgt, BS.past.length, BS.past[0].n, ran.length === ks.length - 4];
       // One search with Find best settings = the same one in the page.
       state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; await bsRun(); const here = all1(); await bsGo(); await bsPastLine;
-      out.single = [all1() === here, !!BS.ctx, BS.past.length, BS.past[0].type]; await bsPastDel(BS.past[0].id); out.del = BS.past.length;
+      out.single = [all1() === here, !!BS.ctx, BS.past.length, BS.past[0].type];
+      // A kept result's report is drawn with the daily candles of every alert the search had (without them its EMA filter left trades out).
+      sigEmaData.clear(); BS.res = BS.ctx = null; await bsPastOpen(BS.past[0].id); const days = BS.ctx.raw.filter(p => !isNseSig(p.signal)), t9 = BS.res.top.concat(BS.res.combo);
+      out.days = [days.length > 0 && days.every(p => sigEmaEnough(sigEmaData.get(sigEmaDataKey(sigEmaSym(p.signal, 'coin'))), tgtAlertMs(p.signal))), t9.length > 1 && t9.every(t => { const x = bsEval(t.cfg, BS.ctx).st; return x.n === t.st.n && Math.abs(x.tot - t.st.tot) < 1e-9; })];
+      await bsPastDel(BS.past[0].id); out.del = BS.past.length;
       // Another tab in front: Chrome runs this page's timers once a minute. A search does not wait for them.
       const timer = window.setTimeout; window.setTimeout = (f, ms, ...x) => timer(f, 60e3, ...x);
       BS.prog = { t0: Date.now() }; BS.drawn = 0;
@@ -12433,6 +12437,7 @@ async function searchLanesRun() {
     check(r.past.join() === 'all,13,13' && r.open.every(Boolean), 'a kept run opens as it was: ' + JSON.stringify([r.past, r.open]));
     check(r.goOn && r.on.join() === 'true,true,1R,2,13,true', 'a run cut short goes on from there, on its own settings: ' + JSON.stringify([r.goOn, r.on]));
     check(r.single.join() === 'true,true,3,one' && r.del === 2, 'Find best settings outside the page = in it, kept, and deleted: ' + JSON.stringify([r.single, r.del]));
+    check(r.days.every(Boolean), 'a kept result is drawn with the candles its search had: ' + JSON.stringify(r.days));
     check(r.idle <= 3, 'a free place stayed empty while searches waited: ' + r.idle);
     check(r.most === 3 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
     check(r.hidden === 'went on', 'a search goes on with another tab in front: ' + r.hidden);
