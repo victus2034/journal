@@ -9290,6 +9290,9 @@ async function proLapRun() {
     check(/^These numbers are over all dates \(.+\), (the same as your Period\.|not your Period\..*Use sets Period to All)/.test(best.scope), 'Best settings says its numbers cover all dates: ' + JSON.stringify(best.scope));
     // Every view on lakky's laptop, and on an iPad both ways: one at a time, nothing cut off (the phone: phoneFitRun).
     await tradeSome(page);
+    // Alert vs my trade > Trade by trade on an iPad mini: it stood at the edge at 820px (one run in four 11px over) and was cut at 744px.
+    await page.setViewportSize({ width: 744, height: 1133 }); const vs = await page.evaluate(() => { setSigSec('vsme'); vwSet('vsme', 'each'); const T = document.getElementById('plVsT'); return [T.scrollWidth, T.parentElement.clientWidth, T.rows.length]; });
+    check(vs[2] > 5 && vs[0] <= vs[1] + 1, 'Trade by trade on an iPad mini fits: ' + vs);
     for (const [w, h, at] of [[1536, 730, 'on the laptop'], [1180, 820, 'on an iPad sideways'], [820, 1180, 'on an iPad']]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200);
       const n = await everyView(page, check, at); check(n > 110, 'every view opened ' + at + ': only ' + n);
