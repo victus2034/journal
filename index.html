@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.381">
+  <meta name="app-version" content="2026-12-24.384">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -28866,6 +28866,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.384', pr: 291, title: 'Indian stocks: the missing big names', pts: ['Signals → Stocks (Nifty Top 10 to 200) ranks TCS, SBI, Sun Pharma, Titan, Wipro, Tata Steel and the rest now. The old list stopped at SBI Life in the alphabet, so the companies after it were in no Top list', 'The scanner had the same gap and never watched them. It follows the 300 biggest again, so 65 smaller stocks leave its list'] },
       { v: '2026-12-24.381', pr: 288, title: 'Backtest: Recent alerts, traded or skipped and why', pts: ['Signals → Auto trade → Backtest has a new button, Recent alerts: every alert in the period you pick (7 Days, 1 Month, All…), traded or skipped, with the reason and what a skipped one would have made. Tap a reason to see only those', 'Live bot → Skipped is only what the bot itself passed on. Its log starts on 14 Nov 2026, so 12 Months and All both said 63; the page now gives that date', 'Skipped and Strategies show only the strategies that are on. Turned-off ones are behind a button, and their skips carry the right name (they read TL with BTC trend or TL breaks)', 'Now: a kill switch that is off says Off (it read "stops new trades 0 under the best point"). Trade by trade no longer counts trades of a turned-off strategy as differing from the backtest', 'Fixed: the Auto trade backtest did not load the daily candles for EMA, BTC volatility and ADX by itself, so until you opened the Trendline or Fib tab those filters could let every alert in'] },
       { v: '2026-12-24.380', pr: 287, title: 'Best settings: no more crash, and Past results', pts: ['A search no longer runs in the page itself, so the journal stays quick while it searches, and it needs much less memory: 3 Thorough searches at a time ended in Out of memory before. The answers are the same', 'Past results (new button) keeps your last 20 searches on this device. Open shows one again without searching', 'Compare every way is kept after each of its searches. If the page closes or crashes, Go on searches only the ones left. Searches at a time is on Options too'] },
       { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'A search keeps its speed when another tab is in front (Chrome slowed it down there), and needs less memory. Prices load before it starts, so the same search always gives the same answer'] },
