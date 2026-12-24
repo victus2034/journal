@@ -9541,6 +9541,20 @@ async function autoTradeRun() {
     });
     check(sim.taken === 'ajhcde' && sim.skip.coin === 3 && sim.skip.kill === 2 && sim.kill === 'f' && sim.offN === 11, 'limits by hand: taken ' + sim.taken + ' (want ajhcde), ' + JSON.stringify(sim));
     check(sim.capSkip > 0, 'a cap on open trades skips: ' + JSON.stringify(sim));
+    // Your wallet (v.387) by hand: risk 2, stop 2% -> position 100, 20x -> 5 of margin each, held until the close. A wallet of 12 holds two.
+    // C does not fit and holds no coin (its coin's next alert, D, goes in); E fits only when the wallet grew by B's win. BTC at a
+    // 0.5 risk: the smallest order (0.001 at 80,000 with a 10% stop) risks 8, over 5x: no order; at 2 it is taken, and its money is 8 a R.
+    const wal = await page.evaluate(() => {
+      const d = 864e5, it = (key, coin, t, xt, r, e, sl) => ({ key, coin, t: t * d, st: 'closed', xt: xt * d, o: { r }, s: 'brk', pr: { signal: { symbol: coin + 'USD', side: 'long', entry: e || 100, stop: sl || 98 } } });
+      const L = () => [it('A', 'QQA', 0, 10, -1), it('B', 'QQB', 1, 5, 2), it('C', 'QQC', 2, 30, 1), it('D', 'QQC', 6, 20, -1), it('E', 'QQE', 7, 8, 1), it('F', 'QQF', 11, 12, 1)];
+      const c = { fillDays: 20, killR: 0, maxOpen: 0, risk: 2, maxLev: 20, minOrderX: 5 }, lim = { coin: true, kill: true }, run = (w, l) => { const s = botSim(l || L(), c, Object.assign({ wallet: w }, lim)); return s.taken.map(x => x.key).join(''); };
+      const g = botSim(L(), c, Object.assign({ wallet: { cash: 12, grow: true } }, lim)), one = r => { const s = botSim([it('X', 'BTC', 0, 1, 2, 80000, 72000)], Object.assign({}, c, { risk: r }), { coin: true, wallet: { cash: 1000 } }); return s.taken.length ? botItUsd(s.taken[0], c) : s.skip.size; };
+      const o = botOpt();
+      return { none: run(null), same: run({ cash: 12 }), grow: run({ cash: 12, grow: true }), end: g.wallet.end, low: g.wallet.low, skip: g.skip.wallet, short: g.all[2].short, big: run({ cash: 1e6 }), tiny: run({ cash: 4 }), btcSmall: one(0.5), btc: one(2), wal: o.wal, lim: botWalletLim(o), typed: botWalletLim({ wal: 'same', cash: 50 }), off: botWalletLim({ wal: 'off', cash: 50 }) };
+    });
+    check(wal.none === 'ABCEF' && wal.big === 'ABCEF' && wal.same === 'ABDF' && wal.grow === 'ABDEF' && wal.tiny === '', 'a wallet of 12 by hand: ' + JSON.stringify(wal));
+    check(Math.abs(wal.end - 16) < 1e-9 && Math.abs(wal.low - 12) < 1e-9 && wal.skip === 1 && Math.abs(wal.short[0] - 5) < 1e-9 && Math.abs(wal.short[1] - 2) < 1e-9, 'the growing wallet ends at 12 + 4 (B) - 2 (D) - 2 (A) + 2 (E) + 2 (F) = 16: ' + JSON.stringify(wal));
+    check(wal.btcSmall === 1 && Math.abs(wal.btc - 16) < 1e-6 && wal.wal === 'same' && wal.lim === null && wal.typed.cash === 50 && !wal.typed.grow && wal.off === null, 'smallest order, and no wallet read = not counted: ' + JSON.stringify(wal));
     // The tab.
     await page.evaluate(async () => {
       await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
