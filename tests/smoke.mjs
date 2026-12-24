@@ -7147,7 +7147,9 @@ async function keysLockRun(seed) {
     check(!cv && c.badge === 'Off' && (await keysOf(C.page)).gk === 'AIza-from-phone', 'C forgot the passphrase key, kept its key: ' + JSON.stringify(c));
     // Off still offers Set up another device: it picks the passphrase first, then shows the code.
     check(/Set up another device/.test(c.text), 'Off shows Set up another device too: ' + JSON.stringify(c.text));
-    await C.page.click('#keysBox button:has-text("Set up another device")');
+    // Find and press in one step: a redraw between the mouse going down and up loses the click (seen once on GitHub, v.391).
+    await C.page.evaluate(() => [...document.querySelectorAll('#keysBox button')].find(b => /Set up another device/.test(b.innerText)).click());
+    await until(C.page, () => !document.getElementById('modalSheet').classList.contains('hidden'));
     mo = await modal(C.page);
     check(mo.open && mo.title === 'Save keys to GitHub', 'it asks for a passphrase first: ' + mo.title);
     await C.page.fill('#mKeysNew', PASS); await C.page.fill('#mKeysNew2', PASS); await C.page.click('#modalSheetSaveBtn');
@@ -10074,11 +10076,17 @@ async function autoTradeRun() {
       botRecPick('skip'); const onlySkip = [...document.querySelectorAll('[data-botrecrow]')].every(e => e.dataset.botrecrow !== 'took');
       out.page = nav.endsWith('Rules and limits,Recent alerts,What blocks trades') && nAll === nT + nS && nT === res.sim.taken.length && nS > 0 && onlySkip; out.pageN = [nAll, nT, nS, res.sim.taken.length];
       vwSet('bot', 'block'); out.blkPage = document.querySelectorAll('#botBlkTable [data-botblk]').length > 0;
-      delete state.ui.botRecF; vwSet('bot', 'skip'); window.__oldLook = old; plSync();
+      delete state.ui.botRecF; delete state.ui.botSkipSrc; vwSet('bot', 'skip');
+      // Skipped opens on every skipped alert (v.390), the bot's own log one tap away.
+      const src = k => { const e = document.querySelector('[data-botskipsrc="' + k + '"]'); return e ? [+e.textContent.replace(/[^0-9]/g, ''), e.getAttribute('aria-pressed') || e.className] : [-1]; }, inAll = () => +(document.querySelector('#botSkipCats [data-botskipcat=""]') || { textContent: '-1' }).textContent.match(/-?\d+/)[0];
+      const s0 = src(''), n0 = inAll(), rows0 = document.querySelectorAll('#botSkipTable [data-botskip]').length;
+      botSkipSrcSet('bot'); const logN = src('bot')[0], nLog = document.querySelectorAll('#botSkipTable [data-botskip]').length, says = document.getElementById('botSkipSince').textContent;
+      out.skipPage = s0[0] === nS && n0 === nS && rows0 === Math.min(7, nS) && logN === botSkipAll(botSetups().S, c, sigPeriodRange(), true).rows.length && nLog === Math.min(7, logN) && /real bot/.test(says); out.skipN = [s0[0], n0, rows0, logN, nLog];
+      delete state.ui.botSkipSrc; window.__oldLook = old; plSync();
       save(); renderSignalsTable();
       return out;
     });
-    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && skw.skipPage && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // v.392 Account manager (lakky, 2026-12-24: "nothing gives right data"): the goal sets the risk and the capital, every page moves
     // with what is typed, the trades are the backtest played with that capital as the wallet, and the bot's settings stay as they were.
     const acm = await page.evaluate(() => {
