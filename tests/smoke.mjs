@@ -14387,7 +14387,7 @@ async function btcMoveRun(seed) {
       btn.click();
       while (mvLoading) await new Promise(r => setTimeout(r, 50));
       const c = mvCache(), now = Date.now(), from = Math.floor(now / 1000 / 900) * 900 - 2 * 86400;
-      const ms = (from + 40 * 900 + 60) * 1000, kept = JSON.parse(localStorage.getItem('tapeAndTarget.btcMove15m'));
+      const ms = (from + 40 * 900 + 60) * 1000, kept = await (async () => { for (let i = 0; i < 40; i++) { const v = await idbGet(MV_KEY); if (v) return JSON.parse(v); await new Promise(r => setTimeout(r, 50)); } return null; })();
       return { n: c.c.length, span: (now / 1000 - c.t0) / 86400, p: mvPriceAt(ms), saved: kept && kept.c.length === c.c.length, err: mvErr };
     });
     check(!ld.noBtn && ld.p === 100039 && ld.saved && !ld.err && ld.span > 399 && ld.span < 401, 'a fresh load: ' + JSON.stringify(ld));
@@ -15576,6 +15576,51 @@ async function openTabsRun(seed) {
 // what all of them use, like console.log or process.env), so several run at the same time: each worker takes the next
 // one on the list. The slowest go first, so none is left running alone at the end. A new check goes on the list; one
 // that is left off fails the round.
+// v.401 (lakky, 2026-12-24: "make sure memory of journal is not full as well as its storage so it will store new data"): with the
+// browser's ~5 MB used up, a new trade is still stored: kept prices make way, then BTC's candles in the journal's own copy.
+async function storageFullRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const boot = () => page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 8000 });
+  const add = id => page.evaluate(id => { state.trades.push(Object.assign({}, state.trades[0], { id, notes: 'x'.repeat(3000) })); const ok = save(); return { ok, broken: storageBroken, spare: localStorage.getItem(MV_KEY) != null, inMem: !!state.mktCandles }; }, id);
+  const has = id => page.evaluate(id => state.trades.some(t => t.id === id), id);
+  // Fill what is left, to the last character that fits.
+  const fill = () => page.evaluate(() => { let k = 0, n = 1 << 20; while (n >= 1) { try { localStorage.setItem('fill' + k, 'f'.repeat(n)); k++; } catch (e) { n >>= 1; } } });
+  try {
+    await page.goto(base, { waitUntil: 'load' }); await boot();
+    await page.evaluate(() => { localStorage.setItem(MV_KEY, JSON.stringify({ t0: 1, c: new Array(60000).fill(1.5) })); });
+    await fill();
+    const a = await add('full1');
+    check(a.ok && !a.broken && !a.spare, 'kept prices make way: ' + JSON.stringify(a));
+    await page.reload({ waitUntil: 'load' }); await boot();
+    check(await has('full1'), 'the trade is there after a reload');
+    // Nothing spare left: BTC's candles leave the stored copy, not the page.
+    await page.evaluate(() => { state.mktCandles = { symbol: 'BTCUSD', byDate: {}, fetchedAt: Date.now(), h4: {} }; for (let i = 0; i < 3000; i++) state.mktCandles.h4['k' + i] = [1, 2, 3, 4]; for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (/^fill\d+$/.test(k) && localStorage.getItem(k).length < 1e6) localStorage.removeItem(k); } save(); });
+    await fill();
+    const b = await add('full2');
+    check(b.ok && !b.broken && b.inMem, 'BTC candles make way: ' + JSON.stringify(b));
+    await page.reload({ waitUntil: 'load' }); await boot();
+    check(await has('full2'), 'the second trade is there after a reload');
+    // BTC's 15m prices move from localStorage to IndexedDB and come back from there.
+    const mv = await page.evaluate(async () => { for (const k of Object.keys(localStorage)) if (/^fill/.test(k)) localStorage.removeItem(k); mvC = { t0: 900, c: [5, 6], fetchedAt: Date.now() }; mvSave(mvC); for (let i = 0; i < 40 && !(await idbGet(MV_KEY)); i++) await new Promise(r => setTimeout(r, 50)); return localStorage.getItem(MV_KEY); });
+    await page.reload({ waitUntil: 'load' }); await boot();
+    const back = await page.evaluate(() => [mvCache().t0, mvCache().c.length]);
+    check(mv === null && back[0] === 900 && back[1] === 2, 'BTC 15m prices in IndexedDB: ' + JSON.stringify([mv, back]));
+    // Summaries: the ones asked for this visit and the newest stay, older builds' and the oldest go.
+    const tr = await page.evaluate(() => { tgtMem = {}; for (let i = 0; i < TGT_KEEP + 10; i++) tgtMem['w' + i] = { v: TGT_WALK_V }; tgtMem.old = { v: TGT_WALK_V - 1 }; tgtWant.w0 = 1; tgtTrim(); const n = Object.keys(tgtMem).length, o = { n: n === TGT_KEEP * 0.8, used: !!tgtMem.w0, first: !!tgtMem.w1, last: !!tgtMem['w' + (TGT_KEEP + 9)], old: !!tgtMem.old }; tgtMem = {}; return o; });
+    check(JSON.stringify(tr) === '{"n":true,"used":true,"first":false,"last":true,"old":false}', 'summaries trimmed: ' + JSON.stringify(tr));
+    await page.evaluate(() => renderStorageUsage()); await page.waitForTimeout(200);
+    const line = await page.evaluate(() => document.getElementById('storageUsage').textContent);
+    check(/Alerts, candles and results: \d+ MB of the [\d.]+ (MB|GB) this browser allows/.test(line), 'Settings says how full the large store is: ' + line);
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Storage full: a new trade is still stored, kept prices make way');
+  errs.forEach(e => { console.log('     ' + e); failures.push('storage full: ' + e); });
+}
+
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
@@ -15590,7 +15635,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, storageFullRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
