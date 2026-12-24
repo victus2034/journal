@@ -7,7 +7,7 @@
 // setting. It writes number_check.json (the last result, and what was already reported so one problem is one
 // message), which the journal shows in Settings → Connections → Number check.
 //
-//   node tools/number-check.mjs --fetch DIR         (reads everything it needs into DIR)
+//   node tools/number-check.mjs --fetch DIR         (reads everything it needs into DIR; SYNC_DIR = clone of the sync repo)
 //   node tools/number-check.mjs --data DIR [--page page.json] [--prev number_check.json] [--out number_check.json]
 //        [--journal journal.json] [--send] [--at ISO]
 // DIR holds the files of FILES below. --page: what tools/number-check-page.mjs read off the journal's own page.
@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pushConfig, sendPush } from './push.mjs';
+import { openClone } from './sync-clone.mjs';
 
 const DAY = 86400, IST = 19800;
 export const dayOf = ts => new Date((ts + IST) * 1000).toISOString().slice(0, 10);
@@ -63,14 +64,15 @@ export function readAll(dir, at) {
 // the checks that need it then read "nothing to read".
 async function fetchAll(dir, env = process.env) {
   fs.mkdirSync(dir, { recursive: true });
-  const VAS = 'https://raw.githubusercontent.com/victus2034/victus-indicator-strategy/', SYNC = `https://api.github.com/repos/${env.GITHUB_REPOSITORY}/contents/`;
-  const own = { headers: { Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github.raw' } }, ua = { headers: { 'User-Agent': 'Mozilla/5.0' } };
+  const VAS = 'https://raw.githubusercontent.com/victus2034/victus-indicator-strategy/', sync = openClone(env.SYNC_DIR, env.GITHUB_REPOSITORY);
+  const ua = { headers: { 'User-Agent': 'Mozilla/5.0' } };
   const state = f => [f, VAS + 'scanner-runtime-state/' + f];
   const want = [...['fib_trendline_alert_records.jsonl', 'fib_trendline_results.json', 'fibtl_rebuild_records.jsonl', 'fibtl_rebuild_2025_records.jsonl'].map(state),
     ['config.py', VAS + 'main/config.py'], ['nse_config.py', VAS + 'main/nse_config.py'],
-    ['nse-candles.json', SYNC + 'index.json?ref=nse-candles', own], ['dcx-candles.json', SYNC + 'index.json?ref=dcx-candles', own],
-    ...['journal.json', 'coindcx_live_state.json', 'bot_settings.json'].map(f => [f, SYNC + f + '?ref=main', own]),
     ['nifty100.csv', 'https://www.niftyindices.com/IndexConstituent/ind_nifty100list.csv', ua]];
+  [['nse-candles.json', 'nse-candles', 'index.json'], ['dcx-candles.json', 'dcx-candles', 'index.json'], ...['journal.json', 'coindcx_live_state.json', 'bot_settings.json', 'number_check.json'].map(f => [f, 'main', f])].forEach(([f, branch, from]) => {
+    const b = sync.read(branch, from); if (b) fs.writeFileSync(path.join(dir, f), b); else console.log('could not read ' + f);
+  });
   const get = async (url, opt) => { for (let i = 0; ; i++) { try { const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(90000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return Buffer.from(await r.arrayBuffer()); } catch (e) { if (i >= 2) throw e; await new Promise(r => setTimeout(r, 3000 * (i + 1))); } } };
   await Promise.all(want.map(async ([f, url, opt]) => { try { fs.writeFileSync(path.join(dir, f), await get(url, opt)); } catch (e) { console.log(`could not read ${f}: ${e.message}`); } }));
   // The days the Indian market was open, from the Nifty's own daily candles.
