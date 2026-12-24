@@ -42,7 +42,7 @@ export async function readNumbers(page, settle, { say = () => {}, walk = true } 
     });
     const s = await page.evaluate(() => {
       const chip = document.querySelector('#botSkipCats [data-botskipcat=""]'), m = chip && /([\d,]+)/.exec(chip.textContent), since = (document.getElementById('botSkipSince') || {}).textContent || '';
-      return { n: m ? +m[1].replace(/,/g, '') : 0, says: /log, from \d/.test(since) };
+      return { n: m ? +m[1].replace(/,/g, '') : 0, says: /log starts on \d/.test(since) };
     });
     if (s.says) skip.grows = false;
     skip.values.push({ per, n: s.n, of: of.n });
