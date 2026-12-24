@@ -10074,11 +10074,17 @@ async function autoTradeRun() {
       botRecPick('skip'); const onlySkip = [...document.querySelectorAll('[data-botrecrow]')].every(e => e.dataset.botrecrow !== 'took');
       out.page = nav.endsWith('Rules and limits,Recent alerts,What blocks trades') && nAll === nT + nS && nT === res.sim.taken.length && nS > 0 && onlySkip; out.pageN = [nAll, nT, nS, res.sim.taken.length];
       vwSet('bot', 'block'); out.blkPage = document.querySelectorAll('#botBlkTable [data-botblk]').length > 0;
-      delete state.ui.botRecF; vwSet('bot', 'skip'); window.__oldLook = old; plSync();
+      delete state.ui.botRecF; delete state.ui.botSkipSrc; vwSet('bot', 'skip');
+      // Skipped opens on every skipped alert (v.390), the bot's own log one tap away.
+      const src = k => { const e = document.querySelector('[data-botskipsrc="' + k + '"]'); return e ? [+e.textContent.replace(/[^0-9]/g, ''), e.getAttribute('aria-pressed') || e.className] : [-1]; }, inAll = () => +(document.querySelector('#botSkipCats [data-botskipcat=""]') || { textContent: '-1' }).textContent.match(/-?\d+/)[0];
+      const s0 = src(''), n0 = inAll(), rows0 = document.querySelectorAll('#botSkipTable [data-botskip]').length;
+      botSkipSrcSet('bot'); const logN = src('bot')[0], nLog = document.querySelectorAll('#botSkipTable [data-botskip]').length, says = document.getElementById('botSkipSince').textContent;
+      out.skipPage = s0[0] === nS && n0 === nS && rows0 === Math.min(7, nS) && logN === botSkipAll(botSetups().S, c, sigPeriodRange(), true).rows.length && nLog === Math.min(7, logN) && /real bot/.test(says); out.skipN = [s0[0], n0, rows0, logN, nLog];
+      delete state.ui.botSkipSrc; window.__oldLook = old; plSync();
       save(); renderSignalsTable();
       return out;
     });
-    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && skw.skipPage && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
       ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
