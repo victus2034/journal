@@ -4038,6 +4038,9 @@ async function demoAccountRun(seed) {
     await realOff();
     // Under Max drawdown on top of Signals: the same account's deepest fall, 102 → 100.98 → 99.9702 → 100.9699 → 99.9602.
     const topDD = () => page.evaluate(() => { const g = sigGraded(sigView.pairs), d = document.createElement('div'); d.innerHTML = plDemoFall(plDemo(g, sigView.pairs), plEq(g)); return [...d.firstChild.childNodes].map(x => x.textContent).join(' | '); });
+    // The other lines, by hand: 3 won, 4 lost, +$0.9398 over 7 trades = +$0.13 and +1R / 7; won 2 + 0.9997 + 1.9992 = 4.9989, lost 1.02 + 1.0098 + 1.0097 + 1.0196 = 4.0591.
+    const lines = await page.evaluate(() => { const l = plDemoLines(plDemo(sigGraded(sigView.pairs), sigView.pairs)), d = document.createElement('div'); return ['n', 'win', 'avg', 'pf'].map(k => { d.innerHTML = l[k]; return d.textContent; }).join(' | '); });
+    check(lines === 'Demo 7 taken | Demo 42.9% · 3 W · 4 L | Demo +$0.13 · +0.14R | Demo 1.23', 'Demo lines on top: ' + lines);
     check(await topDD() === 'Demo −2.0% · $102.00 → $99.96 | 1 Oct – 5 Oct', 'Demo fall under Max drawdown: ' + await topDD());
     // A new balance redraws the results and keeps the box focused.
     await page.fill('#sigDemoStart', '1000');

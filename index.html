@@ -29559,7 +29559,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-24.399', pr: 305, title: 'Demo max drawdown under Max drawdown', pts: ['Signals, numbers on top: under Max drawdown in R you now see the Demo account\'s own deepest fall, in % and in money from its high to its low, like the Demo line under Net result.', 'The two can be different falls: R counts every alert at 1R, the Demo account its own balance and risk. When its dates differ, they are shown too.'] },
+      { v: '2026-12-24.399', pr: 305, title: 'Demo account on every number on top', pts: ['Signals, numbers on top: under each one, a small Demo line with the same number for the Demo account: trades taken and skipped, win rate, average a trade, profit factor and its deepest fall (% and money, high to low).', 'They differ because the numbers in R count every alert at 1R, while the Demo account has its own balance, risk and limits. Its fall shows its own dates when they are not the same.', 'Net result shows the Demo balance with a fixed risk too (it was R × the risk).'] },
       { v: '2026-12-24.398', pr: 304, title: 'Compare my picks: Find best on any setting, least win rate', pts: ['Signals → Best settings → What may change → Compare my picks: every setting has Stay as now and Find best. Find best tries all its options, so you see if one beats yours. All start on Find best (ticks from before are cleared once); two buttons on top set every setting to Find best or Stay as now.', 'Options → Safety: Least win rate, 30% to 60%. Mixes that win fewer are left out; if none fits, the card says so and shows the nearest.', 'A box on top says what the search finds the best of, what it compares (2 or more ticks), what it uses only one option of (1 tick), and what stays as now (no tick). × clears one setting.', 'Each setting says the same under its name, and the option you have now is marked.'] },
       { v: '2026-12-24.397', pr: 303, title: 'Saved slots keep the Losing phase', pts: ['Signals → Fib and Trendline: Save keeps the Losing phase with the other settings, and a tap on the slot puts it back. Compare shows it as a row and counts it in each slot\'s results.', 'A slot saved before this has none: picking it turns the phase Off (its settings stay, so On brings them back). To keep it, turn it On and tap Save changes.', 'Auto trade: a strategy added from such a slot says Losing phase left out, as the live bot has none.'] },
       { v: '2026-12-24.396', pr: 302, title: 'Best settings: set the Max DD you accept', pts: ['Signals → Best settings → Options → Safety: Max DD in R, the same number as in the lists. Under 5R to 35R, or a range from 1-5R to 25-30R. Mixes outside it are left out; if none fits, the card says so and shows the nearest.', 'Least Net R: near mine 80%, 70% and 60%, so a calmer mix may make a little less than yours.'] },
@@ -30038,6 +30038,19 @@
       return '<span class="pl-dfall" id="plDemoDD" title="The Demo account\'s deepest fall from a high, in % of that high">Demo −' + dm.run.maxDDPct.toFixed(1) + '% · ' + m(f.from) + ' → ' + m(f.to)
         + (a === eq.from && b === eq.to ? '' : '<span class="pl-span">' + esc(fmtDayYr(a) + ' – ' + fmtDayYr(b)) + '</span>') + '</span>';
     }
+    // The small Demo line under each of the other numbers on top: the same figure over the trades the Demo account took, as its
+    // own page counts them (won = made money after fees, Avg and Profit factor in its money).
+    function plDemoLines(dm) {
+      if (!dm) return { n: '', win: '', avg: '', pf: '' };
+      const T = dm.run.trades, n = T.length, sum = f => T.reduce((a, t) => a + f(t), 0), gw = sum(t => Math.max(t.pnl, 0)), gl = sum(t => Math.max(-t.pnl, 0)), skN = dm.run.skips.length;
+      const line = (k, tip, v) => '<span class="pl-dfall" data-demo="' + k + '" title="Demo account: ' + tip + '">Demo ' + v + '</span>';
+      const o = { n: line('n', 'the alerts it took as trades, and the ones it could not', cxInt(n) + ' taken' + (skN ? ' · ' + cxInt(skN) + ' skipped' : '')), win: '', avg: '', pf: '' };
+      if (!n) return o;
+      o.win = line('win', 'trades that made money after fees', plPct(dm.run.wins / n * 100) + ' · ' + cxInt(dm.run.wins) + ' W · ' + cxInt(dm.run.losses) + ' L');
+      o.avg = line('avg', 'what one trade made on average, after fees', esc(signedMoney((gw - gl) / n, dm.cfg.cur)) + ' · ' + plRR(sum(t => t.x.r - (t.x.fee || 0)) / n));
+      o.pf = line('pf', 'money won ÷ money lost', pfFmt(gl > 0 ? gw / gl : gw > 0 ? Infinity : null));
+      return o;
+    }
     function plCurve(id, graded, title, withDd) {
       const rs = graded.map(x => x.o.r);
       let eqR = 0, peakR = 0;
@@ -30151,17 +30164,17 @@
       const k = document.getElementById('plKpiTop');
       const graded = sigGraded(pairs);
       if (!graded.length) { k.innerHTML = ''; return; }
-      const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded, pairs);
+      const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded, pairs), dl = plDemoLines(dm);
       const cur = dm ? dm.cfg.cur : 'USD';
-      const moneySub = dm ? (dm.cfg.mode === 'fixed' && !dm.cfg.bot ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
+      const moneySub = dm ? 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur) : st.n + ' graded';
       const sp = sigShown(sigPeriodRange(), sigView.span), spN = spanDays(sp.from, sp.to), spanOk = spN > 0;
       const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       k.innerHTML = plKpi([
         { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spN.toLocaleString() + (spN === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
-        { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
-        { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' },
-        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')), id: 'plAvg' },
-        { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' },
+        { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts' + dl.n, id: 'plTrades' },
+        { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' + dl.win },
+        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')) + dl.avg, id: 'plAvg' },
+        { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' + dl.pf },
         { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: (st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : 'no fall') + plDemoFall(dm, eq), id: 'plDD' }
       ], 'top');
     }
