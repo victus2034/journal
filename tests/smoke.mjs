@@ -10777,6 +10777,18 @@ async function fallRun() {
       const got = [[0, 0], ['near', 0], ['near', 50], [10, 50]].map(([floor, lim]) => { Object.assign(BS_SAFE, { floor, lim, mpos: true }); return sort(); }).join();
       Object.assign(BS_SAFE, { floor: 0, lim: 0, mpos: false });
       if (got !== 'ebadc,edcba,dcbae,dcbae') bad.push('least R order: ' + got);
+      // Near mine 80 / 70 / 60% of the 2R a month (v.396).
+      if ([['near80', 1.6], ['near70', 1.4], ['near60', 1.2]].some(([k, v]) => !near(bsNeed(k, mine), v)) || bsNeed('near60', { s: D(36) }) !== 1) bad.push('least R 80/70/60%');
+      // The Max DD you accept (v.396), in R at the page's 2 decimals: under 10R, then 5-10R. Outside ranks below every mix inside, the nearest
+      // first, however much R it makes. On a part of the dates only the upper end counts, and v0 (neighbours of a robust pick) leaves it out.
+      const Y = { a: D(90, { dd: 10.004 }), b: D(900, { dd: 10.01 }), c: D(80, { dd: 4.99 }), d: D(950, { dd: 30 }), e: D(100, { dd: 5 }) }, sortD = dd => { BS_SAFE.dd = dd; return Object.keys(Y).sort((p, q) => R.v(Y[q], null, null, mine) - R.v(Y[p], null, null, mine)).join(''); };
+      const dds = [undefined, 'u10', '5-10'].map(sortD).join(); if (dds !== 'dbeac,eacbd,eabcd') bad.push('max DD order: ' + dds);
+      BS_SAFE.base = { st: mine, tr: null }; const pt = x => D(50, Object.assign({ days: 600 }, x));
+      if (bsPenD(pt({ dd: 2 })) !== 0 || !(bsPenD(pt({ dd: 11 })) < 0) || !(bsPenD(D(50, { dd: 2 })) < 0) || R.v0(Y.d) !== (BS_SAFE.dd = undefined, R.v0(Y.d))) bad.push('max DD on a part');
+      BS_SAFE.base = null;
+      const ddT = BS_DDS.map(bsDdTxt).join(); if (ddT !== 'Off,Under 5R,Under 10R,Under 15R,Under 20R,Under 25R,Under 30R,Under 35R,1-5R,5-10R,10-15R,15-20R,20-25R,25-30R') bad.push('max DD choices: ' + ddT);
+      const wd = state.ui.bsOpt, ddO = [undefined, { v: 3 }, { v: 3, dd: 'u20' }, { v: 3, dd: '5-10' }, { v: 3, dd: 'u7' }, { v: 3, floor: 'near70' }].map(o => { state.ui.bsOpt = o; const b = bsOpt(); return b.dd + '/' + b.floor; }).join(); state.ui.bsOpt = wd;
+      if (ddO !== '0/near,0/0,u20/0,5-10/0,0/0,0/near70') bad.push('max DD options: ' + ddO);
       // Better than mine: yours = 100. Twice the weaker half's R alone = 200; 60% won against 50 = 120, 40% = 100 x 0.8 cubed; fall 4 for 9 = 100 x root 2
       // ((9+1)/(4+1) = 2); no month lost for 12 of 36 = 100 x 1.5. The weaker half counts, R is 3x at most, a losing mix is under 0.
       const U = (x, a, b) => bsUp(D(72, Object.assign({ mneg: 12 }, x)), a || mine.a, b || { n: 40, tot: 24 }, { s: mine.s, a: mine.a, b: { n: 40, tot: 24 } }), H2 = [{ n: 60, tot: 72 }, { n: 40, tot: 48 }];
@@ -12447,6 +12459,22 @@ async function bestSettingsOptionsRun() {
         const t = bsFast(U.oos.cfg, ctx);
         out.up = { mode: U.mode, by: [b1, b2], got: [R.v(U.combo.st, U.combo.tr, U.combo.te, B.st), R.v(t.tr, t.t1, t.t2, B.tr)], floor: U.floor, low: U.top.filter(x => rpm(x.st) < 1 - 1e-9).length, n: U.top.length, note: !!document.getElementById('plBestFloor'), me: steady(me.st.n, me.tr, me.te) > 0 ? R.v0(me.st, me.tr, me.te, B.st) : 100 };
         BS_SAFE.floor = 0; BS_SAFE.base = null; }
+      // v.396 the Max DD you accept, by hand on every mix: the most Total R among the mixes inside it, nothing outside it listed; one no mix can
+      // keep says so and answers with the smallest drawdown.
+      { const all = []; BS_SAFE.dd = undefined;
+        for (const rc of rules) for (const sc of sets) {
+          const c = Object.assign(JSON.parse(J(rc)), JSON.parse(J(BS_KEYS.filter(k => !BS_RULE_KEYS.includes(k)).reduce((o, k) => (o[k] = sc[k], o), {})))), f = bsFast(c, ctx);
+          if (f && !f.need.length && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN) all.push(f.st);
+        }
+        out.dd = [];
+        for (const k of BS_DDS.slice(1)) {
+          const L = bsDdOf(k), ok = s => +s.dd.toFixed(2) <= L.hi && +s.dd.toFixed(2) >= L.lo;
+          if (out.dd.some(x => x.any === all.some(ok))) continue;
+          state.ui.bsOpt = { mode: 'all', rank: 'tot', dd: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
+          const far = s => bsDdOff(k, s.dd);
+          out.dd.push({ k, any, ddl: U.ddl, by: any ? Math.max(...I.map(s => s.tot)) : Math.min(...A.map(far)), got: any ? U.combo.st.tot : far(U.combo.st), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestDd, #sigBestDd') });
+        }
+        BS_SAFE.dd = undefined; }
       // v.336 Every mix with the Losing phase: only Exit at and the Losing phase may change; its answer = the best by hand.
       { const offL = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt' && id !== 'lp');
         state.ui.bsOpt = { mode: 'all', rank: 'tot', off: offL }; await bsRun(); const L = BS.res;
@@ -12469,6 +12497,7 @@ async function bestSettingsOptionsRun() {
       delete state.ui.bsOpt; BS.count = null; save();
       return out;
     });
+    check(modes.dd && modes.dd.length && modes.dd.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.ddl.k === x.k && x.ddl.miss === !x.any), 'Max DD you accept: the most R inside it by hand, nothing outside it listed, the nearest when none fits: ' + JSON.stringify(modes.dd));
     check(modes.up && modes.up.mode === 'all' && modes.up.by.every((v, i) => isFinite(v) && Math.abs(v - modes.up.got[i]) < 1e-6) && modes.up.floor.need === 1 && (modes.up.floor.miss || !modes.up.low) && Math.abs(modes.up.me - 100) < 1e-9, 'Better than mine, 1R a month at least: Every mix = the best by hand on both parts, nothing under it listed: ' + JSON.stringify(modes.up));
     check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
     check(modes.win && modes.win.mode === 'all' && modes.win.label === 'Win rate' && isFinite(modes.win.got) && Math.abs(modes.win.got - modes.win.byHand) < 1e-6 && modes.win.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9) && modes.win.small[0] < modes.win.small[1], 'Win rate: Every mix = the best by hand, the top list in its order, a few lucky trades rank low: ' + JSON.stringify(modes.win));
