@@ -9759,14 +9759,14 @@ async function autoTradeRun() {
     }
     // Open in: filters the setup does not name go back to the bot's (a Weekday or Grade left on hid alerts).
     const lb = await page.evaluate(() => {
-      setSigDow('sat'); setSigGrade('C'); state.ui.sigCap = 3; save();
+      setSigDow('sat'); setSigGrade('C'); state.ui.sigCap = 3; state.ui.sigLp = { trendline: { on: true, keep: [] } }; save();
       botOpenIn('brk');
-      const after = { dow: state.ui.sigDow, grade: state.ui.sigGrade, cap: state.ui.sigCap, tl: state.ui.sigTlType };
+      const after = { dow: state.ui.sigDow, grade: state.ui.sigGrade, cap: state.ui.sigCap, tl: state.ui.sigTlType, lp: sigLpOpt('trendline').on };
       botOpenIn('trend');
       return { after };
     });
     await settle();
-    check(lb.after.dow === '' && lb.after.grade === '' && lb.after.cap === 0 && lb.after.tl === 'br', 'Open in resets Weekday / Grade / Max: ' + JSON.stringify(lb.after));
+    check(lb.after.dow === '' && lb.after.grade === '' && lb.after.cap === 0 && lb.after.tl === 'br' && lb.after.lp === false, 'Open in resets Weekday / Grade / Max: ' + JSON.stringify(lb.after));
     // Saved 1 / 2 / 3 on the Fib tab (botOpenIn left the Trendline tab on the trend setup).
     const sl = await page.evaluate(() => {
       const out = {}, note = () => (document.getElementById('sigSlotNote') || {}).textContent || '', btn = () => document.getElementById('sigSlotSave');
@@ -10970,6 +10970,31 @@ async function lpExitRun() {
     check(Math.abs(ex.tab - ex.hand) < 1e-9 && ex.n[0] === ex.n[1], 'tab total ' + ex.tab + ' vs by hand ' + ex.hand + ' ' + JSON.stringify(ex.n));
     check(ex.exOpts >= 12, 'Best settings exit options (the rules\' own and TP 2R come to the same here, so one) ' + ex.exOpts + ' ' + JSON.stringify(ex.exKeys));
     check(ex.par >= 8 && ex.tots[0] !== ex.tots[1], 'Best settings parity ' + ex.par + ' / totals ' + JSON.stringify(ex.tots));
+    // 2b) A saved slot keeps the phase (v.397): save, change, tap it back; Compare plays it from another slot with the same numbers; a slot
+    // from before has none and turns it off, its settings kept; the strategies of Auto trade leave it out and say so.
+    const slotLp = await page.evaluate(() => {
+      const bad = [], ok = (v, w) => { if (!v) bad.push(w); }, J = JSON.stringify, was = { slots: J(state.sigSlots || null), on: J(state.ui.sigSlotOn || null), lp: J(state.ui.sigLp) }, note = () => document.getElementById('sigSlotNote').textContent;
+      const tot = () => { renderSignalsTable(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs).reduce((a, x) => a + x.o.r, 0))); }, near = (a, b) => Math.abs(a - b) < 1e-9;
+      state.sigSlots = null; state.ui.sigSlotOn = {}; state.ui.sigLp = Object.assign({}, state.ui.sigLp, { trendline: { on: true, by: 'days', n: 4 } });
+      const lp0 = J(sigLpOpt()), t0 = tot(); slotSave(); const s1 = slotsOf('fib')[0];
+      ok(s1.cfg.sigLp && s1.cfg.sigLp.on && s1.cfg.sigLp.ex.tgt === '1R' && !s1.cfg.sigLp.trendline, 'saved ' + J(s1.cfg.sigLp)); renderSignalsTable();
+      ok(!/changed since/.test(note()) && /Losing phase: .*TP 1R/.test(note()), 'note ' + note());
+      sigLpSet('onoff', 'off'); const tOff = tot(); ok(!near(tOff, t0), 'the phase changes nothing here'); ok(/changed since/.test(note()), 'off is a change');
+      state.ui.sigSlotOn = { fib: 2 }; slotSave(); renderSignalsTable(); ok(!/changed since/.test(note()) && !/Losing phase/.test(note()) && J(slotsOf('fib')[1].cfg.sigLp) === '{"on":false}', 'slot 2, off ' + note());
+      const ui = () => J(Object.keys(state.ui).sort().map(k => [k, state.ui[k]])), before = ui(), c1 = slotCmpRun('fib', s1.cfg, 'own'), c2 = slotCmpRun('fib', slotsOf('fib')[1].cfg, 'own'), lab = c => c.set.f.find(x => x[0] === 'Losing phase')[1];
+      ok(near(c1.st.tot, t0) && near(c2.st.tot, tOff), 'compare ' + [c1.st.tot, t0, c2.st.tot, tOff]); ok(/TP 1R/.test(lab(c1)) && lab(c2) === 'Off', 'compare row ' + lab(c1) + ' / ' + lab(c2)); ok(ui() === before, 'compare left something on the tab');
+      slotPick(1); ok(J(sigLpOpt()) === lp0 && near(tot(), t0), 'picked back ' + J(sigLpOpt())); ok(state.ui.sigLp.trendline.n === 4 && state.ui.sigLp.trendline.on === true, 'the other tab\'s phase stays');
+      const cp = sanitizeState(JSON.parse(J(state))); ok(J(cp.sigSlots.fib[0].cfg.sigLp) === J(s1.cfg.sigLp), 'kept on a reload'); ok(J(syncPayload(state).sigSlots.fib[0].cfg.sigLp) === J(s1.cfg.sigLp), 'synced');
+      const strip = JSON.parse(J(state.sigSlots)); delete strip.fib[0].cfg.sigLp;
+      ok([mergeSlots(strip, state.sigSlots), mergeSlots(state.sigSlots, strip)].every(m => m.fib[0].cfg.sigLp), 'an older build\'s copy does not drop it');
+      state.sigSlots.fib[2] = strip.fib[0]; slotPick(3); ok(!sigLpOpt().on && near(tot(), tOff) && !/changed since/.test(note()), 'an old slot has none'); sigLpSet('onoff', 'on'); ok(J(sigLpOpt()) === lp0, 'On brings its settings back');
+      const add = cfg => ({ id: 'cabcd1', name: 'Fib slot 1', kind: 'fib', slot: 1, at: s1.at, cfg, bot: null, why: [] }), a = botCustomSetup(add(s1.cfg)), b = botCustomSetup(add(strip.fib[0].cfg));
+      ok(!a.cfg.sigLp && a.chips.includes('Losing phase left out') && !b.chips.includes('Losing phase left out') && J(botSpecOf('fib', s1.cfg, 'cabcd1', 'x')) === J(botSpecOf('fib', strip.fib[0].cfg, 'cabcd1', 'x')), 'Auto trade ' + a.chips);
+      ok(!slotMoved('fib', s1.cfg, strip.fib[0].cfg) && slotMoved('fib', s1.cfg, Object.assign({}, s1.cfg, { sigTgt: '3R' })), 'moved');
+      state.sigSlots = JSON.parse(was.slots); state.ui.sigSlotOn = JSON.parse(was.on) || {}; state.ui.sigLp = JSON.parse(was.lp); save(); renderSignalsTable();
+      return bad;
+    });
+    check(!slotLp.length, 'a saved slot keeps the Losing phase: ' + slotLp.join(' | '));
     // 3) Trail in the phase: on, step / gap selects; Same as rules goes back.
     const tr = await page.evaluate(() => {
       const bad = [];

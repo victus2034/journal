@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.396">
+  <meta name="app-version" content="2026-12-24.397">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -22829,13 +22829,14 @@
     // fees in, every alert those filters keep. Coins and BTC rows are the slot's own.
     function botCustomSetup(x) {
       const cfg = JSON.parse(JSON.stringify(x.cfg));
-      delete cfg.sigPeriod; delete cfg.sigNoFee; delete cfg.sigSkipTiny;
+      const lpOff = !!(cfg.sigLp && cfg.sigLp.on);
+      delete cfg.sigPeriod; delete cfg.sigNoFee; delete cfg.sigSkipTiny; delete cfg.sigLp;   // the bot has no Losing phase: played without it, and said so
       // 1D crypto, as the bot trades it
       const put = Object.assign({}, BOT_BASE, cfg, { sigMarket: "crypto", sigChan: "CRYPTO 1D" });
       const tab = x.kind === "fib" ? "Fib" : "Trendline";
       return { k: x.id, kind: x.kind, custom: true, on: true, label: x.name || tab + " slot " + (x.slot || "?"),
         what: "Added from " + tab + " slot " + (x.slot || "?") + " on " + fmtDay(x.at.slice(0, 10)) + ": every crypto alert its filters keep",
-        cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(x.bot ? [] : ["Backtest only"]), bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
+        cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(lpOff ? ["Losing phase left out"] : [], x.bot ? [] : ["Backtest only"]), bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
     }
     // Add: the picked slot's settings become a strategy. Remove: an added one goes, a built-in one is turned off in the
     // bot (Add back turns it on). Each is a change in your draft: Save in Settings → Auto trade sends it to the bot.
@@ -22849,7 +22850,7 @@
       const cfg = JSON.parse(JSON.stringify(s.cfg)), sp = botSpecOf(kind, cfg, id, name);
       botDraftPut("custom", list.concat([{ id, name, kind, slot: n, at: new Date().toISOString(), cfg, bot: sp.bot, why: sp.why }]));
       botAddOpen = false; renderSignalsTable();
-      toast(name + " added" + (sp.bot ? ": Save in Settings → Auto trade to send it to the bot" : ": backtest only (" + sp.why[0] + ")"));
+      toast(name + " added" + (sp.bot ? ": Save in Settings → Auto trade to send it to the bot" : ": backtest only (" + sp.why[0] + ")") + (cfg.sigLp && cfg.sigLp.on ? ". Losing phase left out: the live bot has none" : ""));
     }
     let botRemAsk = "", botAddOpen = false;
     function botStratRemove(id) {
@@ -23806,6 +23807,7 @@
       // Filters a setup does not name go back to how the bot plays them (a Weekday or Grade left on from another mix
       // used to stay on and hide alerts the bot takes). One trade per coin stays off: a setup is graded alone, as on the Auto trade tab.
       Object.assign(state.ui, BOT_OPEN_RESET);
+      state.ui.sigLp = slotLpUi(s.kind, null);   // the bot has no Losing phase
       Object.keys(s.cfg).forEach(key => { if (key !== "bsPhase") state.ui[key] = JSON.parse(JSON.stringify(s.cfg[key])); });
       state.ui.sigKind = s.kind; state.ui.sigDay = ""; state.ui.sigSkipTiny = false; state.ui.sigNoFee = false; state.ui.bsUsed = null;
       let note = "";
@@ -24646,7 +24648,7 @@
       // a slot saved again after it was added: the bot (and this tab) still play the version that was added
       (Array.isArray(set.custom) ? set.custom : []).forEach(x => {
         const sl = x && SLOT_KINDS.indexOf(x.kind) !== -1 && x.slot ? slotsOf(x.kind)[x.slot - 1] : null;
-        if (sl && sl.at && x.at && sl.at > x.at && JSON.stringify(sl.cfg) !== JSON.stringify(x.cfg)) out.push(x.name + ": " + (x.kind === "fib" ? "Fib" : "Trendline") + " slot " + x.slot + " changed after you added it. The bot trades the added version: Remove and add it again to send the new one");
+        if (sl && sl.at && x.at && sl.at > x.at && x.cfg && slotMoved(x.kind, sl.cfg, x.cfg)) out.push(x.name + ": " + (x.kind === "fib" ? "Fib" : "Trendline") + " slot " + x.slot + " changed after you added it. The bot trades the added version: Remove and add it again to send the new one");
       });
       return out;
     }
@@ -24894,14 +24896,21 @@
     const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N }, (_, i) => i);
     const slotEmpty = () => SLOT_IDX.map(() => null);
     const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
-      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "sigStocks", "niftyMove", "niftyVol", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx"];
+      "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "sigStocks", "niftyMove", "niftyVol", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
     const SLOT_SKIP = { fib: ["sigTlType", "sigGrade"], trendline: ["sigLvlOff", "sigLvl"] };
+    // The Losing phase in a slot (v.397; lakky, 2026-12-24, asked if slots should keep it: "okay"): this tab's own one as the tab reads it,
+    // or { on: false } (the settings of a phase that is off are no difference). state.ui.sigLp holds both tabs' (slotLpUi).
+    function slotLpNorm(v) { const lp = lpNorm(v); delete lp.sets; return lp.on ? lp : { on: false }; }
+    function slotLpUi(kind, v) {
+      const all = state.ui.sigLp && typeof state.ui.sigLp === "object" ? state.ui.sigLp : {}, lp = slotLpNorm(v);
+      return Object.assign({}, all, { [kind]: lp.on ? lp : Object.assign({}, all[kind], lp) });
+    }
     // The settings now, read the way the tab reads them.
     function slotSnap(kind) {
       const b = bsSnap(), p = sigPeriod(), o = {};
       Object.assign(b, { sigCoinPicks: Array.isArray(state.ui.sigCoinPicks) ? state.ui.sigCoinPicks.slice() : null, sigCoinRank: state.ui.sigCoinRank || "", mktTf: mktTf(),
-        sigPeriod: { mode: p.mode || "all", from: p.mode === "custom" ? p.from || "" : "", to: p.mode === "custom" ? p.to || "" : "" }, sigNoFee: state.ui.sigNoFee === true, sigSkipTiny: state.ui.sigSkipTiny === true });
+        sigPeriod: { mode: p.mode || "all", from: p.mode === "custom" ? p.from || "" : "", to: p.mode === "custom" ? p.to || "" : "" }, sigNoFee: state.ui.sigNoFee === true, sigSkipTiny: state.ui.sigSkipTiny === true, sigLp: slotLpNorm(sigLpOpt(kind)) });
       SLOT_KEYS.forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && b[k] !== undefined && b[k] !== null) o[k] = b[k]; });
       return o;
     }
@@ -24910,7 +24919,7 @@
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
     const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
       sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s", sigStocks: "s", niftyMove: "s", niftyVol: "s",
-      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s", sigNews: "s", sigEma: "s", sigVol: "s", sigAdx: "s" };
+      mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s", sigNews: "s", sigEma: "s", sigVol: "s", sigAdx: "s", sigLp: "o" };
     function slotValOk(k, v) {
       const t = SLOT_TYPES[k], strs = a => Array.isArray(a) && a.length <= 500 && a.every(x => typeof x === "string" && x.length <= 40);
       if (t === "s") return typeof v === "string" && v.length <= 120;
@@ -24942,12 +24951,12 @@
       SLOT_KINDS.forEach(k => { const a = Array.isArray(v[k]) ? v[k] : []; out[k] = SLOT_IDX.map(i => cleanSlot(a[i])); });
       return SLOT_KINDS.some(k => out[k].some(Boolean)) ? out : null;
     }
-    // Per slot, the newer save (or clear) wins.
+    // Per slot, the newer save (or clear) wins. The same save with and without a Losing phase: a build before v.397 dropped it, so the one with it wins.
     function mergeSlots(a, b) {
       a = cleanSlots(a); b = cleanSlots(b);
       if (!a || !b) return a || b || null;
       const out = {};
-      SLOT_KINDS.forEach(k => { out[k] = SLOT_IDX.map(i => { const x = a[k][i], y = b[k][i]; return !x ? y : !y ? x : (y.at > x.at ? y : x); }); });
+      SLOT_KINDS.forEach(k => { out[k] = SLOT_IDX.map(i => { const x = a[k][i], y = b[k][i]; return !x ? y : !y ? x : (y.at > x.at || (y.at === x.at && y.cfg && x.cfg && y.cfg.sigLp && !x.cfg.sigLp) ? y : x); }); });
       return out;
     }
     function slotsOf(kind) { const v = state.sigSlots && Array.isArray(state.sigSlots[kind]) ? state.sigSlots[kind] : []; return SLOT_IDX.map(i => v[i] && v[i].cfg ? v[i] : null); }
@@ -24959,21 +24968,24 @@
     function slotFull(kind, cfg) {
       const o = {};
       Object.keys(SLOT_DEFAULTS).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && cfg[k] === undefined) o[k] = SLOT_DEFAULTS[k]; });
-      return Object.assign(o, cfg);
+      return Object.assign(o, cfg, { sigLp: slotLpNorm(cfg.sigLp) });
     }
+    // Does a slot hold other rules than the version a strategy was added with? The Losing phase is left out: the bot has none.
+    function slotMoved(kind, a, b) { const k = c => { const f = slotFull(kind, c); return JSON.stringify(SLOT_KEYS.map(x => x === "sigLp" ? 0 : f[x])); }; return k(a) !== k(b); }
     function slotSame(kind, s) { if (!s) return false; const now = slotSnap(kind); return JSON.stringify(now) === JSON.stringify(Object.assign({}, now, slotFull(kind, s.cfg))); }
     function slotPick(n) {
       const kind = sigKind(), s = slotsOf(kind)[n - 1];
       state.ui.sigSlotOn = Object.assign({}, state.ui.sigSlotOn, { [kind]: n });
       slotClearAsk = 0;
       if (s) {
-        const cfg = slotFull(kind, s.cfg);
+        const cfg = slotFull(kind, s.cfg), hadLp = !s.cfg.sigLp && sigLpOpt(kind).on;
+        cfg.sigLp = slotLpUi(kind, cfg.sigLp);
         Object.keys(cfg).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1) state.ui[k] = JSON.parse(JSON.stringify(cfg[k])); });
         state.ui.sigDay = ""; state.ui.bsUsed = null;
         const p = sigPeriod(), f = document.getElementById('sigCustomFrom'), t = document.getElementById('sigCustomTo');
         if (p.mode === "custom") { if (f) f.value = p.from || ""; if (t) t.value = p.to || ""; }
         sigVisible = SIG_PAGE; sigFixCoins = true;
-        toast("Slot " + n + " on the " + (kind === "fib" ? "Fib" : "Trendline") + " tab");
+        toast("Slot " + n + " on the " + (kind === "fib" ? "Fib" : "Trendline") + " tab" + (hadLp ? ". Losing phase Off: this slot was saved without one" : ""));
       }
       save(); renderSignalsTable();
     }
@@ -25034,6 +25046,7 @@
       if (sigEmaParse(cfg.sigEma)) bits.push("EMA " + sigEmaLabel(cfg.sigEma));
       if (sigVolParse(cfg.sigVol)) bits.push("BTC volatility " + sigVolLabel(cfg.sigVol));
       if (sigAdxParse(cfg.sigAdx)) bits.push("ADX " + sigAdxLabel(cfg.sigAdx));
+      if (cfg.sigLp && cfg.sigLp.on) bits.push("Losing phase: " + lpShort(lpNorm(cfg.sigLp)));
       if (Array.isArray(cfg.sigLvlOff) && cfg.sigLvlOff.length) bits.push(FIB_LEVEL_KEYS.filter(k => cfg.sigLvlOff.indexOf(k) === -1).join("+"));
       if (cfg.sigPeriod && cfg.sigPeriod.mode && cfg.sigPeriod.mode !== "all") bits.push(sigPeriodLabel(cfg.sigPeriod.mode));
       return bits.filter(Boolean).join(" · ");
@@ -25076,7 +25089,7 @@
       botStratList(live).forEach(x => {
         if (!fit(x)) return;
         ids[x.id] = 1;
-        const sl = slotsOf(kind)[x.slot - 1], moved = !!(sl && sl.at && x.at && sl.at > x.at && JSON.stringify(sl.cfg) !== JSON.stringify(x.cfg));
+        const sl = slotsOf(kind)[x.slot - 1], moved = !!(sl && sl.at && x.at && sl.at > x.at && slotMoved(kind, sl.cfg, x.cfg));
         const gone = !botStratList(draft).some(y => y.id === x.id);
         out.slots[x.slot] = { live: true, tip: "Auto trade: the live bot trades " + tab + " slot " + x.slot + (x.name && x.name !== tab + " slot " + x.slot ? " (" + x.name + ")" : "")
           + (moved ? ". The slot changed after it was added: the bot trades the version added " + fmtDay(x.at.slice(0, 10)) : "") + (gone ? ". Removed here, not sent to the bot yet" : "") };
@@ -25155,10 +25168,11 @@
     const SLOT_CMP_UI = SLOT_KEYS.concat(["sigKind", "sigDay", "bsPhase"]);
     function slotCmpWith(kind, cfg, per, fn) {
       const put = Object.assign({}, slotFull(kind, cfg), { sigKind: kind, sigDay: "" }), was = {};
+      put.sigLp = slotLpUi(kind, put.sigLp);
       if (per && per !== "own") put.sigPeriod = { mode: per, from: "", to: "" };
       SLOT_CMP_UI.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (put[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(put[k])); });
-      const memo = sigOutMemo; sigOutMemo = null;
-      try { return fn(); } finally { sigOutMemo = memo; SLOT_CMP_UI.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
+      const memo = sigOutMemo, lo = sigLpOut; sigOutMemo = null; sigLpOut = null;
+      try { return fn(); } finally { sigOutMemo = memo; sigLpOut = lo; SLOT_CMP_UI.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
     }
     const slotCmpOnOff = v => v ? "On" : "Off";
     // Every setting as the tab reads it (the slot on state). Rows of the other tab's kind are left out.
@@ -25170,14 +25184,18 @@
       if (kind === "fib") f.push(["Levels", t("lvls")], ["Level", t("lvl")]);
       if (kind === "trendline") f.push(["Type", t("type")], ["Grade", sigGradeKey() ? sigGradeLabel(sigGradeKey()) : "All"]);
       f.push(["BTC day", t("btc")], ["BTC trend on", mktTf() === "1d" ? "Daily candles" : "4h candles"], ["BTC move", t("btcmv")], ["Nifty day", niftyFilter() ? mktFilterLabel(niftyFilter()) : "All days"], ["Stocks", sigStockTop() ? "Top " + sigStockTop() : "All"], ["Nifty move", niftyMvFilter() || "All"], ["Nifty volatility", niftyVolX() ? "Skip over " + niftyVolX() + "x" : "Off"],
-        ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["News trades", sigNewsKey() ? sigNewsLabel() : "Off ±15 min"], ["EMA", sigEmaKey() ? sigEmaLabel(sigEmaKey()) : "Off"], ["BTC volatility", sigVolKey() ? sigVolLabel(sigVolKey()) : "Off"], ["ADX", sigAdxKey() ? sigAdxLabel(sigAdxKey()) : "Off"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
+        ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["News trades", sigNewsKey() ? sigNewsLabel() : "Off ±15 min"], ["EMA", sigEmaKey() ? sigEmaLabel(sigEmaKey()) : "Off"], ["BTC volatility", sigVolKey() ? sigVolLabel(sigVolKey()) : "Off"], ["ADX", sigAdxKey() ? sigAdxLabel(sigAdxKey()) : "Off"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Losing phase", t("lp")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
       const r = [["Exit at", t("tgt")], ["SL", t("sl")], ["Early entry", t("early")], ["Move SL", t("stop")], ["Partial", t("part")], ["Trail TP", t("trail")], ["Hold", t("hold")], ["Fees", state.ui.sigNoFee === true ? "Off" : "On"]];
       return { f, r };
     }
     // The results of one column in one period: the tab's numbers, and what is still being read (started here).
     function slotCmpRun(kind, cfg, per) {
       return slotCmpWith(kind, cfg, per, () => inSigScope(() => withOutcomeCache(() => {
-        const range = sigPeriodRange(), { pairs, base } = bsPairs(matchSignals(kind), range), { walk, sl: waitSl } = sigToRead(sigTgt() ? pairs : []);
+        const range = sigPeriodRange(), { pairs, base, lpOut } = bsPairs(matchSignals(kind), range);
+        sigLpOut = lpOut;   // the phase's own exits on the trades it took, as the tab
+        // The daily candles its filters read, the phase's own too: nothing on the tab asked for another slot's.
+        const ind = [sigEmaOpt(), sigVolParse(state.ui.sigVol) && { src: "btc" }, sigAdxParse(state.ui.sigAdx) && { src: "coin" }].concat(sigLpInd(kind, true).src.map(src => ({ src }))).filter(Boolean).reduce((a, o) => Math.max(a, sigEmaLoad(base, o, renderSignalsTable)), 0);
+        const { walk, sl: waitSl } = sigToRead(sigTgt() ? pairs : []);
         if (walk.length) tgtLoad(walk);   // its first part reads the hold and target now: this column's
         if (waitSl.length) setTimeout(() => slcLoad(waitSl), 0);
         const rows = sigGraded(pairs), rs = rows.map(x => x.o.r), ps = rows.map(x => sigOutPct(x.pr)).filter(v => v != null && isFinite(v));
@@ -25186,7 +25204,7 @@
         // The view's days (v.357), so two slots over the same period are divided by the same weeks.
         const cov = sigCover(sigSpanOf(base), range), from = range.from || cov.from, to = range.to || cov.to, days = spanDays(cov.from, cov.to);
         return { st: sigRunStats(rs), alerts: pairs.length, totPct: ps.length ? sum(ps) : null, avgPct: ps.length ? sum(ps) / ps.length : null, filled, unfilled,
-          open: sigOpenNow(pairs).n, wait: walk.length + waitSl.length, weeks: days ? days / 7 : null, from, to,
+          open: sigOpenNow(pairs).n, wait: walk.length + waitSl.length, ind, weeks: days ? days / 7 : null, from, to,
           ids: new Set(pairs.map(pr => String(pr.signal.id))), rows: rows.map(x => ({ d: x.pr.signal.date || "", r: x.o.r })), set: slotCmpSettings(kind, cfg) };
       })));
     }
@@ -25256,7 +25274,7 @@
         perHtml += '<tr data-cmpper-row="' + esc(lab) + '"><td>' + lab + '</td>' + sts.map(s => '<td class="' + (s && b != null && s.tot === b ? 'scm-best ' : '') + (s ? tone(s.tot) : '') + '">' + (s ? R(s.tot) + '<small>' + s.n + ' trades · ' + s.win.toFixed(0) + '% win</small>' : '—') + '</td>').join('') + '</tr>';
       });
       const wait = cols.reduce((a, c) => a + (c.res ? c.res.wait : 0), 0), errs = cols.filter(c => c.err);
-      h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
+      h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
       h += '<div class="scm-tw"><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + '</tbody></table></div>';
       h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p></div>';
       const sx = host.querySelector('.scm-tw'), keep = sx ? [sx.scrollLeft, host.querySelector('.scm').scrollTop] : null;
@@ -29504,6 +29522,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.397', pr: 0, title: 'Saved slots keep the Losing phase', pts: ['Signals → Fib and Trendline: Save keeps the Losing phase with the other settings, and a tap on the slot puts it back. Compare shows it as a row and counts it in each slot\'s results.', 'A slot saved before this has none: picking it turns the phase Off (its settings stay, so On brings them back). To keep it, turn it On and tap Save changes.', 'Auto trade: a strategy added from such a slot says Losing phase left out, as the live bot has none.'] },
       { v: '2026-12-24.396', pr: 302, title: 'Best settings: set the Max DD you accept', pts: ['Signals → Best settings → Options → Safety: Max DD in R, the same number as in the lists. Under 5R to 35R, or a range from 1-5R to 25-30R. Mixes outside it are left out; if none fits, the card says so and shows the nearest.', 'Least Net R: near mine 80%, 70% and 60%, so a calmer mix may make a little less than yours.'] },
       { v: '2026-12-24.395', pr: 301, title: 'Best settings: Max DD in every list', pts: ['Signals → Best settings: Every way, Top mixes, Trade frequency and Past results show Max DD (the deepest fall, in R) next to Avg R, so you can judge a pick from its own row.', 'Results you kept before show it too.'] },
       { v: '2026-12-24.394', pr: 300, title: 'Demo account: falls marked on the chart', pts: ['Signals → Demo account → Result: the balance chart marks every fall from a high, with how deep it went. Dark band = falling, light band = getting back to the high', 'Mark falls of: All 10%+, 20%+, 30%+, 40%+, 50%+ or Off, each with how many there were. The line under the chart gives the dates of the deepest one'] },
