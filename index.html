@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.399">
+  <meta name="app-version" content="2026-12-25.400">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1100,7 +1100,7 @@
       .vt-dy th:first-child{width:auto}.vt-dy th:nth-child(2){width:58px}.vt-dy th:nth-child(3){width:54px}.vt-dy th:nth-child(4){width:78px}.vt-dy th:nth-child(5){width:66px}.vt-dy :is(th,td):not(:first-child){padding-left:.4rem}.vt-dy td{height:42px}.vt-g5 th:first-child{width:42%}.vt-g5 td{height:38px}.vt-nr th:first-child{width:16%}.vt-nr td{height:40px}
       .vt-g5.vt-mo th:first-child{width:19%}.vt-my th:first-child{width:7%}.vt-my th:last-child{width:9%}.vt-my :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-my td{height:48px}
       .vt-wf th:nth-child(1){width:17%}.vt-wf th:nth-child(2){width:17%}.vt-wf th:nth-child(3){width:28%}.vt-wf td{height:48px}
-      .vt-top th:nth-child(1){width:42px}.vt-top th:last-child{width:146px}.vt-aw th:nth-child(1){width:150px}.vt-aw th:nth-child(13){width:132px}.vt-aw th:last-child{width:54px}.vt-ps th:nth-child(1){width:112px}.vt-ps th:nth-child(2){width:15%}.vt-ps th:nth-child(3){width:15%}.vt-ps th:nth-child(10){width:120px}.vt-ps th:last-child{width:210px}
+      .vt-top th:nth-child(1){width:42px}.vt-top th:last-child{width:146px}.vt-aw th:nth-child(1){width:150px}.vt-aw th:nth-child(13){width:132px}.vt-aw th:last-child{width:54px}.vt-ps th:nth-child(1){width:8%}.vt-ps th:nth-child(2){width:12%}.vt-ps th:nth-child(3){width:9%}.vt-ps th:nth-child(5),.vt-ps th:nth-child(7){width:5%}.vt-ps th:nth-child(6){width:9.5%}.vt-ps th:nth-child(8),.vt-ps th:nth-child(9){width:6%}.vt-ps th:nth-child(10){width:8%}.vt-ps th:last-child{width:200px}
       /* Best settings' numbers: each column as wide as its longest number, the same on every table; the words take the rest */
       .vt-q th{white-space:normal;vertical-align:bottom}.vt-q th:is([data-q=n],[data-q=k]){width:56px}.vt-q th[data-q=e]{width:74px}.vt-q th:is([data-q=w],[data-q=r]){width:78px}.vt-q th:is([data-q=a],[data-q=x]){width:60px}.vt-q th[data-q=g]{width:120px}.vt-q th[data-q=p]{width:58px}.vt-q th[data-q=d]{width:68px}.vt-q th[data-q=l]{width:48px}.vt-q th[data-q=t]{width:88px}.vt-q th:is([data-q=o],[data-q=z],[data-q=u]){width:66px}.vt-q th[data-q=f]{width:58px}.vt-q th:is([data-q=m],[data-q=y]){width:74px}.vt-q th[data-q=b]{width:96px}
       .vt-pc th:nth-child(1){width:215px}.vt-pc th:last-child{width:76px}.vt-pc td{height:46px}
@@ -1412,7 +1412,8 @@
     .pl-acts{display:inline-flex;gap:.35rem}.pl-acts .pl-btn{font-size:12px;padding:.2rem .6rem}
     .pl-star{color:var(--acc)}.pl-t tr.mut td{color:var(--mut)}.sig-row.pl-here{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
     #sigBest .pl-t tr.on td{background:var(--inset)}#sigBest .pl-t tr.nb td{border-top-color:transparent}.pl-sumr td{background:var(--inset)}
-    #plBestTop td:nth-child(2),#sigBestAllT td:nth-child(2),#sigBestWalkT td:nth-child(3){white-space:normal!important;line-height:1.45}
+    .bs-pw+.bs-pw{margin-top:1.75rem}.bs-pwh{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.5rem 1rem;margin-bottom:.6rem}.bs-pwh h4{font-weight:700;font-size:1.05rem}.bs-pwh>div:first-child{min-width:0;flex:1 1 20rem}.bs-pwb{white-space:nowrap}
+    #plBestTop td:nth-child(2),#sigBestAllT td:nth-child(2),.bs-pw td:nth-child(2),#sigBestWalkT td:nth-child(3){white-space:normal!important;line-height:1.45}
     #plBestTop td{vertical-align:top}#plBestBase td{white-space:normal!important;vertical-align:top;line-height:1.5}
     .bs-cl{margin-top:.3rem;font-size:12.5px;color:var(--mut)}.bs-cl summary{cursor:pointer}.bs-cl p{margin:.3rem 0}.bs-cl>div{display:grid;grid-template-columns:3.6rem 2rem minmax(0,1fr) auto;gap:.6rem;align-items:baseline;padding:.3rem 0;border-top:1px solid var(--line)}
     /* Best settings (v.367): its boxes */
@@ -20232,7 +20233,7 @@
       const keyOf = w => w.mode + "|" + w.rank, got = on ? Object.assign({}, on.got) : {}, todo = ways.filter((w, i) => ways.findIndex(x => keyOf(x) === keyOf(w)) === i && !got[keyOf(w)]);
       todo.sort((a, b) => (keyOf(b) === mine) - (keyOf(a) === mine));
       const all = BS.all = { rows: [], ways: [], took: {}, keep: null, running: true, total: ways.length, mode: o0.mode, rank: o0.rank, sig: bsSig(), helpers: [], lead: null, now: "", done: 0, t0: Date.now() };
-      const past = { id: on ? on.id : "e" + Date.now().toString(36), opt: raw0, tab: on ? on.tab : bsTab(), got, mine: on ? on.mine : null }, slim = bsStays();
+      const past = { id: on ? on.id : "e" + Date.now().toString(36), opt: raw0, tab: on ? on.tab : bsTab(), got, mine: on ? on.mine : null }, slim = bsStays(); all.pid = past.id;
       let wake = null, wakes = 0;
       const optOf = w => { const o = bsOpt(); if (raw0) o.v = raw0.v; o.mode = w.mode; o.rank = w.rank; o.off = o.offBase; delete o.offBase; return JSON.parse(JSON.stringify(o)); };
       const tell = () => {
@@ -20323,6 +20324,26 @@
       bsPastPut({ id: p.id, type: "all", at: all.t0, kind: p.tab.sigKind || "zone", view: bsPastView(p.tab.sigKind || "zone", p.tab), opt: { mode: all.mode, rank: all.rank }, sig: all.sig, n: rows.length, total: all.total, best: top, line: bsOptLine() },
         { id: p.id, opt: p.opt, tab: p.tab, got, mine, sig: all.sig, total: all.total, mode: all.mode, rank: all.rank });
     }
+    // The rows of a kept Compare every way: each Best means, then each search kind.
+    function bsPastWays(d) {
+      const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: d.mode, rank: x.k })).concat(BS_MODES.map(x => ({ grp: "mode", k: x.k, label: x.label, mode: x.k, rank: d.rank })));
+      return ways.filter(x => d.got[x.mode + "|" + x.rank]).map(x => Object.assign({}, d.got[x.mode + "|" + x.rank], { key: x.mode + "|" + x.rank }, x));
+    }
+    // The last two Compare every way kept (v.400), with every row, for Past results. The one running now is not one of them yet.
+    const BS_PAST_WAYS = 2;
+    function bsPastEvery() {
+      const L = (BS.past || []).filter(x => x.type === "all" && !(BS.all && BS.all.running && BS.all.pid === x.id)).slice(0, BS_PAST_WAYS), key = L.map(x => [x.id, x.at, x.n].join(":")).join("|"), h = BS.pastE;
+      if (h && h.key === key) return h;
+      const got = BS.pastE = { key, list: null };
+      Promise.all(L.map(m => idbGet(BS_PAST + ":" + m.id).then(d => d && d.got ? { m, id: m.id, kind: m.kind, mode: d.mode, rank: d.rank, rows: bsPastWays(d) } : null, () => null))).then(x => { got.list = x.filter(Boolean); if (BS.pastE === got) renderBestCard(); });
+      return got;
+    }
+    // Use, on a row of a kept run: its kind of alerts first.
+    function bsUsePast(id, i) {
+      const a = ((BS.pastE || {}).list || []).find(x => x.id === id), x = a && a.rows[i]; if (!x || !x.cfg) return;
+      if (sigKind() !== a.kind) { if (BS.busy || BS.all && BS.all.running) return; setSigKind(a.kind); }
+      bsUseCfg(x.cfg, { v: x.v, test: x.fair });
+    }
     const bsPastX = id => (BS.past || []).find(x => x.id === id);
     async function bsPastOpen(id) {
       const m = bsPastX(id); if (!m || BS.busy || BS.all && BS.all.running) return;
@@ -20332,8 +20353,7 @@
       bsFresh();
       const one = m.type === "one" ? d : d.mine;
       if (m.type === "all") {
-        const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: d.mode, rank: x.k })).concat(BS_MODES.map(x => ({ grp: "mode", k: x.k, label: x.label, mode: x.k, rank: d.rank })));
-        const rows = ways.filter(x => d.got[x.mode + "|" + x.rank]).map(x => Object.assign({}, d.got[x.mode + "|" + x.rank], { key: x.mode + "|" + x.rank }, x));
+        const rows = bsPastWays(d);
         BS.all = { id, rows, ways: [], took: {}, keep: null, running: false, total: d.total, mode: d.mode, rank: d.rank, sig: d.sig, helpers: [], now: "", done: rows.length, past: m.at };
       }
       if (one) { bsShow(one); one.res.past = m.at; await bsWarmCtx(); }
@@ -29559,6 +29579,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.400', pr: 306, title: 'Past results: the last 2 Every way runs, in full', pts: ['Signals → Best settings → Past results has a new button, Every way, last 2: both tables with all their rows, one under the other, so you can compare them. Use works on every row.', 'You can read them while another search runs. The run on now joins them when it ends.', 'All searches: the Best mix column is wider, so its rows are shorter. Phone: the words Best mix no longer sit on top of the settings.'] },
       { v: '2026-12-24.399', pr: 305, title: 'Demo account on every number on top', pts: ['Signals, numbers on top: under each one, a small Demo line with the same number for the Demo account: trades taken and skipped, win rate, average a trade, profit factor and its deepest fall (% and money, high to low).', 'They differ because the numbers in R count every alert at 1R, while the Demo account has its own balance, risk and limits. Its fall shows its own dates when they are not the same.', 'Net result shows the Demo balance with a fixed risk too (it was R × the risk).'] },
       { v: '2026-12-24.398', pr: 304, title: 'Compare my picks: Find best on any setting, least win rate', pts: ['Signals → Best settings → What may change → Compare my picks: every setting has Stay as now and Find best. Find best tries all its options, so you see if one beats yours. All start on Find best (ticks from before are cleared once); two buttons on top set every setting to Find best or Stay as now.', 'Options → Safety: Least win rate, 30% to 60%. Mixes that win fewer are left out; if none fits, the card says so and shows the nearest.', 'A box on top says what the search finds the best of, what it compares (2 or more ticks), what it uses only one option of (1 tick), and what stays as now (no tick). × clears one setting.', 'Each setting says the same under its name, and the option you have now is marked.'] },
       { v: '2026-12-24.397', pr: 303, title: 'Saved slots keep the Losing phase', pts: ['Signals → Fib and Trendline: Save keeps the Losing phase with the other settings, and a tap on the slot puts it back. Compare shows it as a row and counts it in each slot\'s results.', 'A slot saved before this has none: picking it turns the phase Off (its settings stay, so On brings them back). To keep it, turn it On and tap Save changes.', 'Auto trade: a strategy added from such a slot says Losing phase left out, as the live bot has none.'] },
@@ -32684,12 +32705,11 @@
           const part = run ? null : bsPastPart(), more = part && !(all && all.id !== part.id && all.rows.length === all.total) ? '<button type="button" id="sigBestGoOn" class="pl-btn ink" onclick="bsPastGo(\'' + part.id + '\')">Go on from ' + part.n + ' of ' + part.total + '</button>' : '';
           const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next.', idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
           if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : part ? ['The last run stopped at ', part.n + ' of ' + part.total, '. Those are kept: Go on searches only the others, with the settings it started from.' + (BS.died ? ' The browser ran out of memory last time, so it now does ' + cxN(BS.died, 'search').replace('searchs', 'searches') + ' at a time.' : '')] : ['', 'Not run yet', '. ' + idle], ctl: bsLanesHtml(run), main: run ? prog() : '' };
-          const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), ok = a.running ? [] : a.rows.filter(x => !x.low && !x.ddx && !x.wrx && x.fair && x.fair.n && x.v && x.v.k !== 'none'), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null), low = a.rows.filter(x => x.grp === s && (x.low || x.ddx || x.wrx));
+          const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), top = a.running ? null : plBsWayTop(a);
           return { q, act, ctl: plBsSeg('all', S) + bsLanesHtml(run), note: a.sig !== bsSig() ? ['Your settings or the alerts changed since this ran: Run again for numbers that match.'] : [], a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : ['', 'None could be checked', ' on alerts it never saw.'],
-            main: (a.running ? prog() : '') + plTbl([['Way'], ['Best mix it found']].concat(plBsH('newkradxyu'), [['Verdict'], ['', 1]]), a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s && (BS.allLow || !(x[0].low || x[0].ddx || x[0].wrx))).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
-              return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err), '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', ''] : [x.diff.length ? words(x.diff) : 'your settings now', t.n || 0, plEvery(t), plWait(t), t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', w ? plRv(w.tot) : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="bsUseAll(' + i + ')">Use</button>' : '']) }; }), { id: 'sigBestAllT', cls: 'pl-stack t1 vt vt-q vt-aw' }),
+            main: (a.running ? prog() : '') + plBsWays(a, s, top, i => 'bsUseAll(' + i + ')', { id: 'sigBestAllT' }),
             how: how + ' ' + (s === 'rank' ? 'Search: ' + bsModeOf(a.mode).label + '.' : 'Best means: ' + bsRankOf(a.rank).label + '.'),
-            more: low.length ? '<p class="cx-how" id="plAllLow">' + (BS.allLow ? '' : '<b>Left out:</b> ') + low.map(x => esc(x.label)).join(', ') + ' found no mix with your ' + [low.some(x => x.ddx) ? 'Max DD (' + bsDdTxt(low.find(x => x.ddx).ddx).replace(/^U/, 'u') + ')' : '', low.some(x => x.wrx) ? 'least win rate (' + low.find(x => x.wrx).wrx + '%)' : '', low.some(x => x.low) ? 'least Net R (' + low.find(x => x.low).low.toFixed(2) + 'R a month)' : ''].filter(Boolean).join(' or ') + '. <button type="button" class="pl-a" onclick="BS.allLow=!BS.allLow;renderBestCard()">' + (BS.allLow ? 'Hide' : 'Show') + '</button></p>' : '' };
+            more: plBsWayLow(a, s, 'plAllLow') };
         },
         past: () => plBsPast(run ? prog() : ''),
         opts: () => ({ q: 'How should it search?', act: go, a: ['Now: ', bsOptLine(), '.'], ctl: run ? prog() : bsLanesHtml(run, 'Every way: searches at a time'), main: bsCtlHtml('opts') }),
@@ -32702,14 +32722,43 @@
       if (document.getElementById('sigBestCurvePlot')) curveBind('sigBestCurve');
     }
     VW_DRAW.best = () => renderBestCard();
+    // One Compare every way as a table, a row for each way: the run on the Every way view, and the kept ones in Past results.
+    const plBsWayTop = a => a.rows.filter(x => !x.low && !x.ddx && !x.wrx && x.fair && x.fair.n && x.v && x.v.k !== 'none').reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null);
+    const plBsWords = xs => xs.map(d => '<span class="pl-mut">' + esc(d.label) + '</span> ' + esc(bsShort(d))).join(' · ');
+    function plBsWays(a, s, top, use, o) {
+      return plTbl([['Way'], ['Best mix it found', 0, '', 'wd']].concat(plBsH('newkradxyu'), [['Verdict'], ['', 1]]), a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s && (BS.allLow || !(x[0].low || x[0].ddx || x[0].wrx))).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
+        return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err), '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', ''] : [x.diff.length ? plBsWords(x.diff) : 'your settings now', t.n || 0, plEvery(t), plWait(t), t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', w ? plRv(w.tot) : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="' + use(i) + '"' + (o.dis || '') + '>Use</button>' : '']) }; }), { id: o.id, cls: 'pl-stack t1 vt vt-q vt-aw', empty: o.empty });
+    }
+    // The ways left out for finding nothing inside your limits, with Show / Hide.
+    function plBsWayLow(a, s, id) {
+      const low = a.rows.filter(x => x.grp === s && (x.low || x.ddx || x.wrx));
+      return low.length ? '<p class="cx-how" id="' + id + '">' + (BS.allLow ? '' : '<b>Left out:</b> ') + low.map(x => esc(x.label)).join(', ') + ' found no mix with your ' + [low.some(x => x.ddx) ? 'Max DD (' + bsDdTxt(low.find(x => x.ddx).ddx).replace(/^U/, 'u') + ')' : '', low.some(x => x.wrx) ? 'least win rate (' + low.find(x => x.wrx).wrx + '%)' : '', low.some(x => x.low) ? 'least Net R (' + low.find(x => x.low).low.toFixed(2) + 'R a month)' : ''].filter(Boolean).join(' or ') + '. <button type="button" class="pl-a" onclick="BS.allLow=!BS.allLow;renderBestCard()">' + (BS.allLow ? 'Hide' : 'Show') + '</button></p>' : '';
+    }
+    // Past results, Every way: the last two runs, each with all its rows. They stay readable while another search runs.
+    function plBsPastWays(prog) {
+      const E = bsPastEvery().list, q = 'What did the last Every way runs find?', seg = plBsSeg('past', PL_BSPAST);
+      if (!E) return { q, a: ['', 'Reading them', '…'], ctl: seg + prog, main: '' };
+      if (!E.length) return { q, a: ['', 'None yet', '. ' + (prog && BS.all && BS.all.running ? 'The one running now shows here when it ends.' : 'Run every way once and its table is kept here.')], ctl: seg + prog, main: '' };
+      const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), dis = prog ? ' disabled' : '';
+      const one = (a, n) => {
+        const m = a.m, top = plBsWayTop(a), part = m.n < m.total, need = !!prog && sigKind() !== a.kind;
+        return '<section class="bs-pw" data-bspw="' + a.id + '"><div class="bs-pwh"><div><h4>' + (n ? 'Before that' : 'Latest') + ': ' + bsPastAt(m.at) + '</h4><p class="pl-mut">' + esc(m.view + ' · ' + bsModeOf(a.mode).label + ' · ' + bsRankOf(a.rank).label) + ' · ' + m.n + ' of ' + m.total + ' done' + (top ? ' · <b>' + esc(top.label) + (top.grp === 'mode' ? ' search' : '') + '</b> did best on the fair test: ' + plRv(top.fair.avg) + ' a trade' : '') + '</p></div><div class="bs-pwb">'
+          + (part ? '<button type="button" class="pl-btn ink" onclick="bsPastGo(\'' + a.id + '\')" title="Searches only the ones not done, with the settings it started from"' + dis + '>Go on</button> ' : '') + '<button type="button" class="pl-btn" onclick="bsPastOpen(\'' + a.id + '\')"' + dis + '>Open</button></div></div>'
+          + plBsWays(a, s, top, i => "bsUsePast('" + a.id + "'," + i + ')', { id: 'sigBestPastW' + n, dis: need ? ' disabled' : '', empty: part ? 'It stopped before these.' : '' }) + plBsWayLow(a, s, 'plPastLow' + n) + '</section>';
+      };
+      return { q, a: ['', E.length === 1 ? 'The last run' : 'The last ' + E.length + ' runs', ', every row as it was found. Nothing is searched.'], ctl: seg + plBsSeg('all', S) + prog, main: E.map(one).join(''),
+        how: 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next. The numbers are from the day each ran.' + (prog && BS.all && BS.all.running ? ' The run on now is added when it ends.' : '') };
+    }
+    const PL_BSPAST = [['list', 'All searches'], ['every', 'Every way, last ' + BS_PAST_WAYS]];
     // Past results: every search kept on this device, newest first; Open shows one as it was, with nothing searched again.
     const bsPastAt = t => { const d = new Date(t), p = x => String(x).padStart(2, '0'); return fmtDayYr(iso(d)) + ', ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
     function plBsPast(prog) {
+      if (BS.past && BS.past.length && plBsSub('past', PL_BSPAST) === 'every') return plBsPastWays(prog);
       const L = BS.past, q = 'What did past searches find?', how = 'Kept on this device only, the last ' + BS_PAST_MAX + '. A search is added when it ends, Compare every way after each of its searches.';
       if (!L) return { q, a: ['', 'Reading the list', '…'], ctl: prog, main: '' };
       if (!L.length) return { q, a: ['', 'None yet', '. Each search you run from now on is kept here, so you can open it again without waiting.'], ctl: prog, main: '', how };
       const dis = prog ? ' disabled' : '', P = vwPage(L, 10, (BS.pg || {}).past, "plBsPg('past',$)");
-      return { q, a: ['', L.length + (L.length === 1 ? ' search' : ' searches') + ' kept', '. Open one to see it again, nothing is searched.'], ctl: prog + P.html,
+      return { q, a: ['', L.length + (L.length === 1 ? ' search' : ' searches') + ' kept', '. Open one to see it again, nothing is searched.'], ctl: plBsSeg('past', PL_BSPAST) + prog + P.html,
         main: plTbl([['When'], ['Search', 0, '', 'wd'], ['Alerts', 0, '', 'wd'], ['Best mix it found', 0, '', 'wd']].concat(plBsH('nrad'), [['Fair test', 1], ['Verdict'], ['', 1]]), P.rows.map(x => {
           const b = x.best || {}, t = b.st || {}, f = b.fair, all = x.type === 'all', on = all && x.n < x.total;
           return { attr: 'data-bspast="' + x.id + '"', cells: ['<b>' + bsPastAt(x.at) + '</b>', (all ? '<b>Every way</b>, ' + x.n + ' of ' + x.total + ' done · ' : '') + esc(bsModeOf(x.opt.mode).label + ' · ' + bsRankOf(x.opt.rank).label) + (b.stopped ? ' <span class="pl-mut">stopped early</span>' : ''), esc(x.view),
