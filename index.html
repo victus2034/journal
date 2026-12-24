@@ -19394,7 +19394,7 @@
       for (const p of BS_PHASES) {
         if (BS.stop) break;
         BS.prog.step = "Bull, bear and sideways: " + MKT_LABEL[p] + " days";
-        ctx.memo = {};
+        if (!BS.keepMemo) ctx.memo = {};
         const on = g => bsPhaseOf(g) === p, bIn = bsEval(best.cfg, ctx, on, p), cIn = bsEval(cur0, ctx, on, p);
         const base = bsFix(bsPick(ref, { bsPhase: p }), ctx), alerts = bsWith(base, () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs));
         const nTr = alerts.filter(pr => pr.signal.date <= cut).length;
@@ -19695,8 +19695,8 @@
         res.data = bsDataOf(b.cfg, ctx);
         // The result is shown only once every step is done (lakky, 2026-12-22): it used to show here, with the
         // walk-forward test and the bull / bear / sideways searches still running, and read as finished.
-        // The scored mixes are not needed any more: the parts below score their own (v.380).
-        ctx.memo = {}; [pool0, pool1, pool, okPool].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
+        // The scored mixes are not needed any more: the parts below score their own (v.380; the tests keep them to look at: BS.keepMemo).
+        if (!BS.keepMemo) ctx.memo = {}; [pool0, pool1, pool, okPool].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
         // 7b) walk-forward: the same search (and pick) on the past only, traded on the stretch after it, 4 times
         res.wf = opt.wf ? await bsWalk(ctx, cur0, ref, inc, opt, mode, dates) : null;
         // 8) bull, bear and sideways BTC days: the best mix on each, and a search of its own for each
@@ -19711,7 +19711,7 @@
         res.stopped = BS.stop;
         // The per-alert results are not needed any more (the report reads the exact way); the rest stays for it.
         if (ctx.share) { ctx.R = new Map(); ctx.F = new Map(); ctx.share = null; } else { ctx.R = new Map(); ctx.F = new Map(); }
-        ctx.U = {}; ctx.P = null; ctx.stay = null; ctx.memo = {}; ctx.views = new Map();
+        ctx.U = {}; ctx.P = null; ctx.stay = null; if (!BS.keepMemo) ctx.memo = {}; ctx.views = new Map();
         BS.ctx = ctx;
         BS.res = res;
       } catch (e) {

@@ -11859,6 +11859,7 @@ async function bestSettingsRun() {
     const pre = await page.evaluate(() => ({ btn: !!document.getElementById('sigBestRun'), warn: (document.getElementById('sigBestWarn') || {}).innerText || '', table: !!document.getElementById('sigBestTable') }));
     check(pre.btn && /partly luck/.test(pre.warn) && !pre.table, 'card before the search: ' + JSON.stringify(pre));
     const out = await page.evaluate(async () => {
+      BS.keepMemo = true;   // the scored mixes are looked at below
       await bsRun();
       const r = BS.res;
       if (!r || r.err) return { err: r && r.err || 'no result' };
