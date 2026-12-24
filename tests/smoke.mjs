@@ -11953,7 +11953,22 @@ async function multiPickRun() {
       if (document.querySelector('#sigBestCtl [data-bsinc]')) bad.push('May change rows should be hidden in compare mode');
       const chip = document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]');
       if (!chip || chip.dataset.on !== '1') bad.push('2R chip on');
-      chip.click(); if (bsOpt().pick.tgt.join() !== '1R') bad.push('untick 2R ' + JSON.stringify(bsOpt().pick));
+      // What the ticks mean, in words: two = compares, one = only that one, none = stays (lakky, 2026-12-24).
+      const was = window.__oldLook; window.__oldLook = false; plSync(); vwSet('best', 'may'); plBsSet('may', '0');
+      const say = k => document.querySelector('#sigBestSay [data-bssay="' + k + '"]>div').innerText.replace(/\s+/g, ' ').trim(), low = id => document.querySelector('#sigBestPicks [data-bspickrow="' + id + '"] small').innerText;
+      const Lb = id => bsCmpUi().find(x => x.id === id).opts, slL = Lb('sl').filter(x => want.includes(x.key)).map(x => x.label), nSet = bsCmpUi().length;
+      const see = (what, got, w) => { if (got !== w) bad.push(what + ': "' + got + '", not "' + w + '"'); };
+      see('two ticks', say('try'), 'Exit at 1R or 2R×' + bsCmpUi().find(x => x.id === 'sl').label + ' ' + slL.join(' or ') + '×');
+      see('row of two', low('tgt'), 'Compares 2'); see('the rest', say('stay'), 'The other ' + (nSet - 2) + ' settings, exactly as you have them');
+      document.querySelector('[data-bspickoff="sl"]').click(); document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]').click();
+      see('one tick', say('one').replace(' (as now)', ''), 'Exit at 1R×'); see('row of one', low('tgt').replace(' (as now)', ''), 'Only 1R'); see('nothing compared', say('try'), 'Nothing yet. Tick two or more options of a setting below.');
+      see('count of one', bsCountTxt(bsCountNow(), bsOpt()), 'Nothing to compare yet: tick two or more options of at least one setting.');
+      // Scanner exits with only another rule ticked: the search runs at 1R, and the row says so.
+      const tg = state.ui.sigTgt; state.ui.sigTgt = ''; bsSetOpt({ pick: { sl: want } });
+      see('from Scanner exits', low('tgt'), 'Stays 1R (Scanner exits cannot be compared)'); see('and the search', bsCmpStart(bsSnap(), bsOpt()).sigTgt, '1R');
+      bsSetOpt({ pick: {} }); see('no ticks', say('stay'), 'All ' + bsCmpUi().length + ' settings, exactly as you have them');
+      state.ui.sigTgt = tg; window.__oldLook = was; plSync(); bsSetOpt({ pick: { tgt: ['1R', '2R'], sl: want } });
+      document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]').click(); if (bsOpt().pick.tgt.join() !== '1R') bad.push('untick 2R ' + JSON.stringify(bsOpt().pick));
       bsSetOpt({ cmp: false });
       if (!document.querySelector('#sigBestCtl [data-bsinc]')) bad.push('May change rows are back');
       if (bsOpt().off.join() !== '') bad.push('off restored ' + bsOpt().off.join());
