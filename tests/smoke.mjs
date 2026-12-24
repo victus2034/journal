@@ -4847,6 +4847,25 @@ async function demoDeepRun(seed) {
     check((await text('#sigDemoPlot .dc-tip')) === 'Start $100.00', 'left edge is the start: ' + (await text('#sigDemoPlot .dc-tip')));
     await page.mouse.move(b.x + b.w / 2, b.y + b.h + 200);
     check(await page.$eval('#sigDemoPlot .dc-tip', t => t.classList.contains('hidden')), 'tooltip hides when the pointer leaves');
+    // ---- Falls marked on the chart (v.394). By hand: 100 → 90 (10%) → 110 → 77 (30%) → 88 → 110 → 121 → 60.5 (50%, still under). ----
+    const mf = await page.evaluate(() => {
+      const F = ddFalls([0, -10, 0, -30, -20, 0, 0, -50]).map(x => [x.a, x.lo, x.z, x.d, x.open]);
+      const keep = demoChartOf, bals = [90, 110, 77, 88, 110, 121, 60.5], T = bals.map((bal, i) => Object.assign({}, keep.T[i], { bal, wd: 0 }));
+      const el = document.getElementById('sigDemoChart');
+      el.outerHTML = demoChartHtml(T, Object.assign({}, keep.cfg, { start: 100 })); demoChartBind();
+      const see = () => ({ on: document.querySelector('#sigDemoChart [aria-pressed="true"]').dataset.ddmark, labs: [...document.querySelectorAll('#sigDemoPlot .dc-lbl')].map(x => x.textContent).join(), bands: document.querySelectorAll('#sigDemoPlot rect.dc-mk').length,
+        note: (document.querySelector('#sigDemoChart .dc-mknote') || { textContent: '' }).textContent });
+      const o = { F, n: [...document.querySelectorAll('#sigDemoChart [data-ddmark]')].map(b => b.textContent).join('|'), all: see() };
+      const x0 = [...document.querySelectorAll('#sigDemoPlot rect.dc-mk')].map(r => [+r.getAttribute('x'), +r.getAttribute('width')]);
+      for (const k of [20, 40, 0]) { document.querySelector('#sigDemoChart [data-ddmark="' + k + '"]').click(); o['k' + k] = see(); }
+      o.x0 = x0; o.kept = state.ui.sigDemo.ddMark; demoChartOf = keep; demoMark(50); o.none = see(); demoMark(10); return o;
+    });
+    check(JSON.stringify(mf.F) === '[[0,1,2,10,false],[2,3,5,30,false],[6,7,7,50,true]]', 'falls: high, low, back at the high, depth: ' + JSON.stringify(mf.F));
+    check(mf.n === 'Off|All 10%+3|20%+2|30%+2|40%+1|50%+1' && mf.all.on === '10' && mf.all.labs === '−50.0%,−30.0%,−10.0%' && mf.all.bands === 5, 'All 10%+ by default marks all three, a count on each button: ' + JSON.stringify(mf));
+    check(JSON.stringify(mf.x0[2]) === '[285.7,142.9]' && JSON.stringify(mf.x0[3]) === '[428.6,285.7]', 'the 30% fall: dark from point 2 to 3, light to point 5: ' + JSON.stringify(mf.x0));
+    check(mf.k20.labs === '−50.0%,−30.0%' && mf.k40.labs === '−50.0%' && /^1 fall of 40% or more\. Deepest −50\.00%: .* not back at that high yet\./.test(mf.k40.note), '20%+ and 40%+ leave the smaller falls out: ' + JSON.stringify([mf.k20, mf.k40]));
+    check(mf.k0.on === '0' && mf.k0.labs === '' && mf.k0.bands === 0 && mf.k0.note === '' && mf.kept === 0, 'Off marks nothing and is kept: ' + JSON.stringify(mf.k0));
+    check(mf.none.note === 'No fall of 50% or more. The deepest was −0.98%.', 'no fall that deep says so: ' + mf.none.note);
     // Results by day (11 days of alerts), newest first; a day opens its trades.
     const rows = () => page.$$eval('#sigDemoBy tbody tr[data-demorow]', trs => trs.map(tr => tr.innerText.replace('▸', '').replace(/\s+/g, ' ').trim()));
     check(/^Results by day/.test(await text('#sigDemoBy')), 'by day for under two weeks of alerts: ' + (await text('#sigDemoBy')).slice(0, 80));

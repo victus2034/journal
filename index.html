@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.393">
+  <meta name="app-version" content="2026-12-24.394">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -222,6 +222,22 @@
     .dc-dd{position:relative;height:52px}
     .dc-ddfill{fill:rgba(244,63,94,.38);stroke:#fb7185;stroke-width:1;vector-effect:non-scaling-stroke}
     .dc-ddlab{position:absolute;left:.3rem;bottom:.15rem;font-size:10px;color:#fda4af;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--inset) 75%,transparent);padding:0 .25rem;border-radius:.2rem;pointer-events:none}
+    .dc-ddlab.r{left:auto;right:.3rem}
+    html.light .dc-ddlab{color:var(--neg)}
+    /* Falls marked on the chart (v.394): red band from the high to the low, a lighter one until it is back at that high */
+    .dc-mk{--mk:#f59e0b}.dc-mk.t20{--mk:#f97316}.dc-mk.t30{--mk:#ef4444}.dc-mk.t40{--mk:#dc2626}.dc-mk.t50{--mk:#b91c1c}
+    rect.dc-mk{fill:var(--mk);fill-opacity:.24}rect.dc-mk.up{fill-opacity:.08}
+    path.dc-mk{fill:none;stroke:var(--mk);stroke-width:3;stroke-linejoin:round}
+    line.dc-thr{stroke:#ef4444;stroke-width:1;stroke-dasharray:3 3}
+    .dc-lbl{position:absolute;z-index:2;transform:translate(-50%,5px);padding:.1rem .3rem;border-radius:.25rem;background:var(--mk);color:#fff;font-size:11px;font-weight:700;line-height:1.15;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+    .dc-lbl:is(.t0,.t20){color:#1a1206}
+    .dc-lbl.off{visibility:hidden}
+    .dc-mkbar{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin-bottom:.6rem;font-size:12px;color:var(--mut)}
+    .dc-mkbar>span{margin-right:.2rem}
+    .dc-mkbar>button{min-height:32px;padding:.2rem .6rem;border-radius:6px;border:1px solid var(--line2);color:var(--mut);white-space:nowrap;font-weight:600}
+    .dc-mkbar>button>small{font-size:11px;font-weight:400;opacity:.75;margin-left:.25rem}
+    .dc-mkbar>button[aria-pressed=true]{background:var(--txt);border-color:var(--txt);color:var(--surface)}
+    .dc-mknote{margin-top:.5rem;font-size:12px;color:var(--mut)}
     .dc-x{position:relative;height:1.1rem;font-size:10.5px;color:var(--dim)}
     .dc-x>span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
     .dc-x>span.l{transform:none}.dc-x>span.r{transform:translateX(-100%)}
@@ -16873,7 +16889,8 @@
       return { lo: a, hi: b, step, ticks };
     }
     // o: id (the chart is #<id>Chart, its plot #<id>Plot), title, side (text right of the title),
-    // vals (point 0 the start), fmt(v, step) for the axis, startLab(step), dd (per point, 0 or less),
+    // marks (falls to mark: a the high, lo the low, z back at the high, d the depth in %), thr (the size marked from),
+    // ctl / note (html over and under the chart), vals (point 0 the start), fmt(v, step) for the axis, startLab(step), dd (per point, 0 or less),
     // ddFmt(v), ddLab, date(i) for point i >= 1, tip(i) the html for point i, aria.
     function curveHtml(o) {
       const n = o.vals.length - 1;
@@ -16901,22 +16918,31 @@
       const idx = n <= 4 ? o.vals.slice(1).map((_, i) => i + 1) : [1, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.75), n];
       const seenD = {}, dates = [...new Set(idx)].filter(i => { const d = o.date(i); return !d || seenD[d] ? false : (seenD[d] = 1); })
         .map((i, j, all) => '<span style="left:' + (i / n * 100).toFixed(2) + '%" class="' + (j === 0 && i / n < 0.08 ? 'l' : j === all.length - 1 && i / n > 0.92 ? 'r' : '') + '">' + esc(o.date(i)) + '</span>').join('');
+      // Falls: a band over both plots, the line from the high to the low in the same colour, the depth at the low.
+      const mk = o.marks || [], mkT = m => 'dc-mk t' + (m.d >= 50 ? 50 : m.d >= 40 ? 40 : m.d >= 30 ? 30 : m.d >= 20 ? 20 : 0);
+      const mkBand = h => mk.map(m => [[m.a, m.lo, ''], [m.lo, m.z, ' up']].map(b => b[1] > b[0] ? '<rect class="' + mkT(m) + b[2] + '" x="' + X(b[0]) + '" y="0" width="' + (X(b[1]) - X(b[0])).toFixed(1) + '" height="' + h + '"/>' : '').join('')).join('');
+      const ti = mk.length ? thin(o.vals) : [];
+      const mkLine = mk.map(m => '<path class="' + mkT(m) + '" vector-effect="non-scaling-stroke" d="M' + [m.a].concat(ti.filter(i => i > m.a && i < m.lo), m.lo).map(i => X(i) + ',' + Y(o.vals[i])).join(' L') + '"/>').join('');
+      const mkLab = mk.slice().sort((a, b) => b.d - a.d).map(m => '<span class="dc-lbl ' + mkT(m) + '" style="left:' + (m.lo / n * 100).toFixed(2) + '%;top:' + yPct(o.vals[m.lo]) + '">−' + m.d.toFixed(1) + '%</span>').join('');
+      const thr = o.thr && -o.thr >= ddLo ? '<line class="dc-thr" x1="0" x2="' + W + '" y1="' + YD(-o.thr) + '" y2="' + YD(-o.thr) + '" vector-effect="non-scaling-stroke"/>' : '';
+      // The strip's own label sits on the side with the smaller falls, so it does not cover the deepest one.
+      const cut = Math.floor(n * 0.4), ddR = o.ctl && arrMin(o.dd.slice(0, cut + 1)) < arrMin(o.dd.slice(n - cut));
       return '<div id="' + o.id + 'Chart" class="dc mb-4">'
-        + '<div class="dc-head"><span class="text-amber-300 font-bold">' + o.title + '</span><span class="text-slate-500">' + (o.side ? o.side + ' · ' : '') + (matchMedia('(hover: hover)').matches ? 'Hover' : 'Tap or drag') + ' to see ' + (o.what || 'a point') + '</span></div>'
+        + '<div class="dc-head"><span class="text-amber-300 font-bold">' + o.title + '</span><span class="text-slate-500">' + (o.side ? o.side + ' · ' : '') + (matchMedia('(hover: hover)').matches ? 'Hover' : 'Tap or drag') + ' to see ' + (o.what || 'a point') + '</span></div>' + (o.ctl || '')
         + '<div class="dc-body">'
         + '<div class="dc-y">' + ax.ticks.map(v => '<span style="top:' + yPct(v) + '">' + esc(o.fmt(v, ax.step)) + '</span>').join('') + '</div>'
         + '<div class="dc-plot" id="' + o.id + 'Plot"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(o.aria || o.title) + '">'
         + '<defs><linearGradient id="' + fill + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".28"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>'
-        + grid + '<path d="' + area + '" fill="url(#' + fill + ')"/>'
+        + grid + '<path d="' + area + '" fill="url(#' + fill + ')"/>' + mkBand(H)
         + '<line x1="0" x2="' + W + '" y1="' + Y(v0) + '" y2="' + Y(v0) + '" class="dc-start" vector-effect="non-scaling-stroke"/>'
-        + '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>'
+        + '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' + mkLine + '</svg>' + mkLab
         + '<span class="dc-startlab" style="top:' + yPct(v0) + '">' + esc(o.startLab(ax.step)) + '</span>'
         + '<div class="dc-guide hidden"></div><div class="dc-dot hidden"></div><div class="dc-tip hidden"></div></div>'
         + '<div class="dc-y dc-y2"><span style="top:0">' + esc(o.ddFmt(0)) + '</span>' + (ddMin < 0 ? '<span style="top:100%">' + esc(o.ddFmt(ddMin)) + '</span>' : '') + '</div>'
-        + '<div class="dc-dd"><svg viewBox="0 0 ' + W + ' ' + D + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + ddArea + '" class="dc-ddfill"/><line x1="0" x2="' + W + '" y1="0" y2="0" class="dc-grid" vector-effect="non-scaling-stroke"/></svg>'
-        + '<span class="dc-ddlab">' + o.ddLab + '</span></div>'
+        + '<div class="dc-dd"><svg viewBox="0 0 ' + W + ' ' + D + '" preserveAspectRatio="none" aria-hidden="true">' + mkBand(D) + '<path d="' + ddArea + '" class="dc-ddfill"/>' + thr + '<line x1="0" x2="' + W + '" y1="0" y2="0" class="dc-grid" vector-effect="non-scaling-stroke"/></svg>'
+        + '<span class="dc-ddlab' + (ddR ? ' r' : '') + '">' + o.ddLab + '</span></div>'
         + '<div></div><div class="dc-x">' + dates + '</div>'
-        + '</div></div>';
+        + '</div>' + (o.note || '') + '</div>';
     }
     // The point under the pointer: a guide line, a dot and the tip.
     function curveBind(id) {
@@ -16938,6 +16964,14 @@
       plot.addEventListener('pointermove', show);
       plot.addEventListener('pointerdown', show);
       plot.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') curveHide(plot); });
+      // Depths that would sit on each other: the deeper one stays (they are drawn deepest first).
+      const labs = [...plot.querySelectorAll('.dc-lbl')];
+      if (labs.length) {
+        const fit = () => { const kept = [], w = plot.getBoundingClientRect(); labs.forEach(l => { const x = parseFloat(l.style.left) / 100 * w.width, h = l.offsetWidth / 2;
+            l.style.marginLeft = (Math.max(0, h - x) - Math.max(0, x + h - w.width)) + 'px'; });
+          labs.forEach(l => { const b = l.getBoundingClientRect(), hit = kept.some(k => b.left < k.right + 2 && b.right > k.left - 2 && b.top < k.bottom + 2 && b.bottom > k.top - 2); l.classList.toggle('off', hit); if (!hit) kept.push(b); }); };
+        fit(); new ResizeObserver(fit).observe(plot);
+      }
       if (!curveTapAway.on) { curveTapAway.on = true; document.addEventListener('pointerdown', curveTapAway, true); }
     }
     function curveHide(plot) { plot.querySelectorAll('.dc-guide, .dc-dot, .dc-tip').forEach(el => el.classList.add('hidden')); }
@@ -16947,10 +16981,35 @@
       return '<div class="text-slate-400">#' + i + ' · ' + esc(fmtDayYr(g.date) + ' ' + (g.time || '')) + '</div>'
         + '<div><b>' + esc(btSym(g.symbol)) + '</b> <span class="' + (g.side === 'long' ? 'text-emerald-400' : 'text-rose-400') + '">' + (g.side === 'long' ? 'Long' : 'Short') + '</span> <span class="text-slate-400">' + esc(g.timeframe || '') + '</span></div>';
     }
+    // Every fall in dd (% under the last high, 0 or less per point): a the high it fell from, lo its lowest point, z the
+    // first point back at the high (the last point when it is still under: open), d how deep in %.
+    function ddFalls(dd) {
+      const out = [], n = dd.length - 1;
+      for (let i = 1; i <= n; i++) {
+        if (!(dd[i] < -1e-9)) continue;
+        const a = i - 1; let lo = i;
+        while (i <= n && dd[i] < -1e-9) { if (dd[i] < dd[lo]) lo = i; i++; }
+        out.push({ a, lo, z: Math.min(i, n), d: -dd[lo], open: i > n });
+      }
+      return out;
+    }
+    // Mark falls (lakky, 2026-12-24: "mark drawdown in graph so it will easy to notice ... 10%,20,30,40,50 and all"):
+    // each button marks every fall at least that deep, "All 10%+" by default. A view setting, no result changes.
+    const DD_MARKS = [10, 20, 30, 40, 50];
+    function demoMarkOf() { const m = Number(demoRaw().ddMark); return m === 0 || DD_MARKS.includes(m) ? m : 10; }
+    let demoChartOf = null;
+    function demoMark(k) {
+      const d = demoRaw(); d.ddMark = k; state.ui.sigDemo = d; save();
+      const el = document.getElementById('sigDemoChart');
+      if (!el || !demoChartOf) return;
+      el.outerHTML = demoChartHtml(demoChartOf.T, demoChartOf.cfg); demoChartBind();
+      const b = document.querySelector('#sigDemoChart [data-ddmark="' + k + '"]'); if (b) b.focus({ preventScroll: true });
+    }
     // The Demo account's balance after each trade, drawdown as a % of the last high.
     function demoChartHtml(T, cfg) {
       const cur = cfg.cur, n = T.length;
       if (!n) return '';
+      demoChartOf = { T, cfg };
       // A withdrawal is its own point right after its trade (the drop), and the drawdown's
       // high comes down with it, as in demoRun.
       let peak = cfg.start, sum = 0;
@@ -16961,7 +17020,15 @@
       });
       const nW = T.filter(t => t.wd > 0).length;
       const ddMin = arrMin(P.map(p => p.dd)), dp = st => st >= 1 ? 0 : 2;
+      const mark = demoMarkOf(), falls = ddFalls(P.map(p => p.dd)), over = k => falls.filter(f => f.d >= k - 1e-9), marks = mark ? over(mark) : [];
+      const dayOf = i => P[i].t ? fmtDayYr(demoDay(P[i].t)) : 'the start', deep = falls.reduce((a, f) => !a || f.d > a.d ? f : a, null);
+      const ctl = '<div class="dc-mkbar" role="group" aria-label="Mark falls on the chart"><span>Mark falls of</span>' + [0].concat(DD_MARKS).map(k => { const c = k ? over(k).length : 0;
+        return '<button type="button" data-ddmark="' + k + '" aria-pressed="' + (k === mark) + '" onclick="demoMark(' + k + ')"' + (k ? ' title="' + c + ' fall' + (c === 1 ? '' : 's') + ' of ' + k + '% or more"' : '') + '>' + (k ? (k === 10 ? 'All 10%+' : k + '%+') + '<small>' + c + '</small>' : 'Off') + '</button>'; }).join('') + '</div>';
+      const note = !mark ? '' : '<div class="dc-mknote" aria-live="polite">' + (marks.length
+        ? '<b>' + marks.length + ' fall' + (marks.length === 1 ? '' : 's') + ' of ' + mark + '% or more.</b> Deepest −' + deep.d.toFixed(2) + '%: from ' + esc(dayOf(deep.a)) + ' down to ' + esc(dayOf(deep.lo)) + ', ' + (deep.open ? 'not back at that high yet.' : 'back at that high ' + esc(dayOf(deep.z)) + '.') + ' Dark band = falling, light band = getting back.'
+        : '<b>No fall of ' + mark + '% or more.</b>' + (deep ? ' The deepest was −' + deep.d.toFixed(2) + '%.' : '')) + '</div>';
       return curveHtml({
+        marks, thr: mark, ctl, note,
         id: 'sigDemo', title: nW ? 'Balance after each trade and withdrawal' : 'Balance after each trade', side: nW ? nW + ' withdrawal' + (nW === 1 ? '' : 's') : '', what: 'a trade', aria: 'Demo account balance after each trade', vals: P.map(p => p.bal),
         fmt: (v, st) => money(v, cur, dp(st)), startLab: st => 'start ' + money(cfg.start, cur, dp(st)),
         dd: P.map(p => p.dd), ddFmt: v => v ? v.toFixed(v <= -10 ? 0 : 1) + '%' : '0%',
@@ -16977,6 +17044,7 @@
           return curveTipHead(p.k, t.x.pr.signal)
             + '<div><span class="' + (t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + ' font-semibold">' + esc(signedMoney(t.pnl, cur)) + '</span> <span class="text-slate-400">' + rfmt(t.x.r - t.x.fee) + (demoLab(t.x.label) ? ' ' + esc(demoLab(t.x.label)) : '') + '</span></div>'
             + '<div class="text-slate-300">Balance ' + esc(money(p.bal, cur)) + (p.dd < 0 ? ' <span class="text-rose-400">' + p.dd.toFixed(2) + '%</span>' : '') + '</div>'
+            + (f => f ? '<div class="text-slate-400">In the −' + f.d.toFixed(2) + '% fall</div>' : '')(marks.find(f => i > f.a && (i < f.z || f.open)))
             + (t.x.hold != null ? '<div class="text-slate-400">Held ' + esc(btHeld(Math.round(t.x.hold))) + '</div>' : '');
         }
       });
@@ -29421,6 +29489,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.394', pr: 300, title: 'Demo account: falls marked on the chart', pts: ['Signals → Demo account → Result: the balance chart marks every fall from a high, with how deep it went. Dark band = falling, light band = getting back to the high', 'Mark falls of: All 10%+, 20%+, 30%+, 40%+, 50%+ or Off, each with how many there were. The line under the chart gives the dates of the deepest one'] },
       { v: '2026-12-24.393', pr: 299, title: 'Account manager answers your goal', pts: ['Signals → Auto trade → Account manager: type what you want a month, and Months ahead and What to risk say yes or no, the risk a trade it needs, the least capital for it and the chance of making it', 'Every page there now follows your capital, goal and dip: your goal on your money, your goal with enough capital, the most your money makes safely, or the bot as it is now. Months ahead goes to 12 months, and can leave the profits in', 'Fixed: the pages always used the bot\'s risk now, and with the kill switch off they counted only the trades your real wallet holds. Months are drawn from whole weeks, so a bad month shows as bad as it gets', 'Stops and exits tests the strategies you added too. Nothing here changes the live bot'] },
       { v: '2026-12-24.392', pr: 298, title: 'Best settings: your settings, made better', pts: ['New in Signals → Best settings → Options: Best means has Better than mine. Your settings score 100, and a mix ranks above them for more R, more trades won, a smaller fall and fewer months lost', 'New: Least Net R. A mix that makes much less than your settings do is left out, so a pick like +13R in 3.5 years no longer comes up. It is on, near yours; pick 1R to 10R a month or Off instead', 'Fixed: a few alerts with no price data ruled out every mix with many trades, and Positive every month put a few safe trades above everything', 'Results show R a month and say what is better and worse than yours'] },
       { v: '2026-12-24.391', pr: 296, title: 'Skipped shows every skipped alert', pts: ['Signals → Auto trade → Skipped opens on All skipped: every alert of the period that your rules on now skip, with the reason and what it would have made. It showed only the live bot\'s own log, so 1 alert for 36 Months', 'The live bot\'s own log is a separate button beside it, and says from which date it starts'] },
