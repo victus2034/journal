@@ -130,7 +130,7 @@ export const CHECKS = [
     if (odd.length) bad.push(`${plural(odd.length, 'alert')} with an impossible entry or stop: ${some([...new Set(odd.map(r => bare(r.symbol) + ' ' + r.tf))])}`);
     if (dup) bad.push(`${plural(dup, 'alert is', 'alerts are')} on file twice`);
     if (c.badLines) bad.push(`${plural(c.badLines, 'alert line')} can't be read`);
-    return { n: L.length, sig: odd.map(r => r.id).concat(dup, c.badLines).join(), bad };
+    return { n: L.length, sig: [...new Set(odd.map(r => r.symbol + r.tf))].concat(dup ? 'dup' : [], c.badLines ? 'lines' : []).join(), bad };
   } },
   // FET, ICP, CRV ... were graded by nobody for two weeks (found 20 Dec): no result at all while others get theirs.
   { id: 'graded', group: 'Scanner', title: 'Every coin and stock gets its results', run(c) {
@@ -196,7 +196,7 @@ export const CHECKS = [
     cl.filter(o => near(o) && o.r < -1.5).forEach(o => { bad.push(`${bare(o.symbol)} lost ${Math.abs(o.r).toFixed(1)} times its planned risk`); sig.push(o.id); });
     cl.filter(o => near(o) && o.r == null).forEach(o => { bad.push(`${bare(o.symbol)} closed with no result`); sig.push(o.id); });
     O.filter(o => o.status === 'open' && !(o.stop_sent > 0) && c.now - o.fill_ts > 1800).forEach(o => { bad.push(`${bare(o.symbol)} is open with no stop on the exchange`); sig.push(o.id); });
-    const err = O.filter(o => o.status === 'error' && near(o)); if (err.length) { bad.push(`${plural(err.length, 'order')} refused in the last 7 days: ${some(err.map(o => bare(o.symbol)))}`); sig.push(...err.map(o => o.id)); }
+    const err = O.filter(o => o.status === 'error' && near(o)); if (err.length) { bad.push(`${plural(err.length, 'order')} refused in the last 7 days: ${some(err.map(o => { const w = /"message":"([^"]+)/.exec(o.reason || ''); return bare(o.symbol) + (w ? ` (${w[1]})` : ''); }), 4)}`); sig.push(...err.map(o => o.id)); }
     return { n: O.length, bad, sig: sig.join() };
   } },
   { id: 'bot-settings', group: 'Live bot', title: 'The bot runs with your saved settings', run(c) {
@@ -293,7 +293,8 @@ export function nextState(res, prev, c) {
     const was = prev && prev.open && prev.open[r.id];
     if (r.skipped) { if (was) open[r.id] = was; return; }   // not looked at today: neither fixed nor new
     if (!r.bad.length) return;
-    const same = was && was.sig === r.sig, tell = !same || c.now - was.told >= 7 * DAY - 7200;
+    // fewer of the same (an old one left the 7 days it looks at) is not news; one more is
+    const had = was ? was.sig.split(',') : [], same = was && r.sig.split(',').every(x => had.includes(x)), tell = !same || c.now - was.told >= 7 * DAY - 7200;
     open[r.id] = { sig: r.sig, since: same ? was.since : c.now, told: tell ? c.now : was.told };
     if (tell) news.push(r);
   });
