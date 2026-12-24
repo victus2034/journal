@@ -9939,49 +9939,54 @@ async function autoTradeRun() {
     const skNews = skp.cats.split(',').filter(x => x === 'news').length;
     check(skp.other > 0 && skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && /\d+ alerts/.test(skp.head)
       && skp.chip && skp.open && skp.filtered.length === skNews && skp.filtered.every(x => x === 'news'), 'skipped by the bot: ' + JSON.stringify(skp));
-    // v.381 (lakky, 2026-12-24: "it not possible to have only 63 trades skipped in all and same in 12 months"): alerts the bot has
-    // no line for are worked out from the rules. Every alert a strategy looks at is traded, skipped or cannot be placed: none lost, none twice.
+    // v.381 (lakky, 2026-12-24: "see what's the reason it skips those alerts and why it did not trade"): Recent alerts lists every
+    // alert a strategy looks at, traded or skipped and why: none lost, none twice, the trades the backtest's own.
     const skw = await page.evaluate(async () => {
       const { S, c } = botSetups(), o = { coin: true, kill: true, rate: true, off: [] }, range = { from: '', to: '' }, out = {};
       const cfg = Object.assign({}, S.find(s => s.k === 'trend').cfg, { mktFilter: 'wtr', mktTf: '4h', sigGrade: 'A,B', sigCap: 1, sigCapWin: '1d' });
       const mine = botCustomSetup({ id: 'ctest1', name: 'Test slot', kind: 'trendline', slot: 1, at: '2026-12-01T00:00:00Z', cfg, bot: { id: 'ctest1' }, why: [] });
-      const run = async L => { let v = botSkipAll(L, c, o, range, true); for (let i = 0; i < 200 && (v.wait || v.days); i++) { await new Promise(r => setTimeout(r, 250)); v = botSkipAll(L, c, o, range, true); } return v; };
+      const run = async L => { let x, v; for (let i = 0; i < 200; i++) { x = botCalc(L, c, o, range); v = botRecent(x, c, range, true); if (!v.wait && !v.days) break; await new Promise(r => setTimeout(r, 250)); } v.sim = x.sim; return v; };
+      const runLog = async () => { let v; for (let i = 0; i < 100; i++) { v = botSkipAll([mine], c, range, true); if (!v.wait && !v.oldWait) break; await new Promise(r => setTimeout(r, 250)); } return v; };
       const keep = { skips: state.ui.botSkips, orders: state.ui.botOrders };
-      delete state.ui.botSkips; state.ui.botOrders = Object.assign({}, keep.orders, { list: [] });
-      const v = await run([mine]), took = botSim(botSetItems(mine, c, range, true), c, o).taken.map(x => x.key);
-      const hand = state.signals.filter(g => g.kind === 'trendline' && chanKey(g) === 'CRYPTO 1D' && coinOf(g));
-      out.wait = v.wait; out.n = [hand.length, v.rows.length, took.length, v.none]; out.whole = hand.length === v.rows.length + took.length + v.none;
-      out.once = new Set(v.rows.map(r => r.x.id).concat(took)).size === v.rows.length + took.length;
-      const by = {}; hand.forEach(g => { by[String(g.key || g.id)] = g; });
+      const v = await run([mine]), hand = state.signals.filter(g => g.kind === 'trendline' && chanKey(g) === 'CRYPTO 1D' && coinOf(g)), tk = v.rows.filter(r => r.took), sk = v.rows.filter(r => !r.took);
+      out.wait = v.wait; out.n = [hand.length, sk.length, tk.length]; out.whole = hand.length === v.rows.length && new Set(v.rows.map(r => r.key)).size === v.rows.length;
+      out.same = tk.map(r => r.key).sort().join() === v.sim.taken.map(y => y.key).sort().join() && Math.abs(tk.reduce((a, r) => a + (r.r || 0), 0) - v.sim.taken.reduce((a, y) => a + (y.o ? y.o.r : 0), 0)) < 1e-9 && sk.every(r => r.why && r.cat);
       const was = state.ui.mktTf; state.ui.mktTf = '4h';
-      out.btc = v.rows.filter(r => r.cat === 'btc').length;
-      out.btcOk = v.rows.every(r => { const g = by[r.x.id], b = mktBiasOn(g.date, g.time); return (r.cat === 'btc') === (mktDayRel(b, r.x.side) !== 'wtr'); });
+      out.btc = sk.filter(r => r.cat === 'btc').length;
+      out.btcOk = v.rows.every(r => (r.cat === 'btc') === (mktDayRel(mktBiasOn(r.g.date, r.g.time), r.g.side === 'short' ? 'short' : 'long') !== 'wtr'));
       if (was === undefined) delete state.ui.mktTf; else state.ui.mktTf = was;
       const gA = await run([Object.assign({}, mine, { cfg: Object.assign({}, mine.cfg, { sigGrade: 'A', sigCap: 0 }) })]);
       out.cats = [...new Set(v.rows.concat(gA.rows).map(r => r.cat))].sort().join();
-      // A line of the bot's own log takes the worked-out one's place, and an alert the bot traded is no skip.
-      const [a, b] = v.rows;
-      state.ui.botSkips = cleanBotSkips({ list: [{ id: a.x.id, pair: 'B-' + a.x.sym + '_USDT', sym: a.x.sym, side: a.x.side, t: Math.round(a.x.t), status: 'skipped', why: 'news: a CPI release', kind: a.x.kind, setup: 'custom', cid: 'ctest1', cname: 'Test slot' }] });
-      state.ui.botOrders = Object.assign({}, keep.orders, { list: [{ id: b.x.id, pair: 'B-' + b.x.sym + '_USDT', side: b.x.side, placed: b.x.t, fill: b.x.t + 60, exit: 0, status: 'open', setup: 'custom', cname: 'Test slot' }] });
-      const z = await run([mine]), za = z.rows.filter(r => r.x.id === a.x.id);
-      out.log = z.rows.length === v.rows.length - 1 && za.length === 1 && !za[0].calc && za[0].cat === 'news' && !z.rows.some(r => r.x.id === b.x.id) && z.first > 0;
+      // Live bot -> Skipped is the bot's own log only, and it knows when that starts.
+      const a = sk[0];
+      state.ui.botSkips = cleanBotSkips({ list: [{ id: a.key, pair: 'B-' + a.sym + '_USDT', sym: a.sym, side: a.g.side === 'short' ? 'short' : 'long', t: Math.round(a.t / 1000), status: 'skipped', why: 'news: a CPI release', kind: 'TL', setup: 'custom', cid: 'ctest1', cname: 'Test slot' }] });
+      state.ui.botOrders = Object.assign({}, keep.orders, { list: [] });
+      const z = await runLog();
+      out.log = z.rows.length === 1 && !z.old.length && z.rows[0].cat === 'news' && z.first === Math.round(a.t / 1000) * 1000;
       // A strategy turned off since: its skip is apart, under its own name and old rules, and not in the count.
-      const oldX = { id: 'ctest2', name: 'Old slot', kind: 'trendline', slot: 2, at: '2026-12-01T00:00:00Z', cfg: Object.assign({}, cfg, { sigTgt: '1R' }), bot: { id: 'ctest2' }, why: [] }, hist = state.ui.botHist, done = v.rows.find(r => r.st === 'closed');
+      const oldX = { id: 'ctest2', name: 'Old slot', kind: 'trendline', slot: 2, at: '2026-12-01T00:00:00Z', cfg: Object.assign({}, cfg, { sigTgt: '1R' }), bot: { id: 'ctest2' }, why: [] }, hist = state.ui.botHist, done = sk.find(r => r.st === 'closed');
       state.ui.botHist = { list: [{ sha: 'abcdef1', at: 1, by: '', set: { custom: [oldX] } }], read: Date.now(), err: '' }; state.ui.botOrders = Object.assign({}, keep.orders, { list: [] });
-      state.ui.botSkips = cleanBotSkips({ list: [{ id: done.x.id, pair: 'B-' + done.x.sym + '_USDT', sym: done.x.sym, side: done.x.side, t: Math.round(done.x.t), status: 'skipped', why: 'not taken (Old slot: grade; own setups: off-trend touches are off, TL with BTC trend is off)', kind: done.x.kind }] });
-      let q = await run([mine]); for (let i = 0; i < 100 && q.oldWait; i++) { await new Promise(r => setTimeout(r, 250)); q = await run([mine]); }
-      const alone = botSetItems(Object.assign(botCustomSetup(oldX), { cfg: Object.assign({}, botCustomSetup(oldX).cfg, BOT_SKIP_FREE) }), c, range, true).find(x => x.key === done.x.id);
-      out.old = q.rows.length === v.rows.length && q.old.length === 1 && q.old[0].set === 'Old slot' && q.old[0].cat === 'other' && q.old[0].st === 'closed' && Math.abs(q.old[0].r - alone.o.r) < 1e-9 && botSkipSay(q.old[0].x.why).join('|') === 'Old slot|grade';
-      state.ui.botHist = { list: [], read: Date.now(), err: '' }; const n = botSkipAll([mine], c, o, range, false).old[0]; out.noRules = n.set === 'Old slot' && n.st === 'noset';
+      state.ui.botSkips = cleanBotSkips({ list: [{ id: done.key, pair: 'B-' + done.sym + '_USDT', sym: done.sym, side: done.g.side === 'short' ? 'short' : 'long', t: Math.round(done.t / 1000), status: 'skipped', why: 'not taken (Old slot: grade; own setups: off-trend touches are off, TL with BTC trend is off)', kind: 'TL' }] });
+      const q = await runLog();
+      const alone = botSetItems(Object.assign(botCustomSetup(oldX), { cfg: Object.assign({}, botCustomSetup(oldX).cfg, BOT_SKIP_FREE) }), c, range, true).find(x => x.key === done.key);
+      out.old = !q.rows.length && q.old.length === 1 && q.old[0].set === 'Old slot' && q.old[0].cat === 'other' && q.old[0].st === 'closed' && Math.abs(q.old[0].r - alone.o.r) < 1e-9 && botSkipSay(q.old[0].x.why).join('|') === 'Old slot|grade';
+      state.ui.botHist = { list: [], read: Date.now(), err: '' }; const n = botSkipAll([mine], c, range, false).old[0]; out.noRules = n.set === 'Old slot' && n.st === 'noset';
       if (hist) state.ui.botHist = hist; else delete state.ui.botHist;
       state.ui.botSkips = keep.skips; state.ui.botOrders = keep.orders;
-      // The bot's own three setups together: none in both lists.
-      const all = await run(S), t3 = {}; botSim([].concat(...S.filter(s => s.on && !s.gone).map(s => botSetItems(s, c, range, true))), c, o).taken.forEach(x => { t3[x.key] = 1; });
-      out.three = all.rows.length > 0 && !all.rows.some(r => r.calc && t3[r.x.id]);
+      // The bot's own three setups together: none twice, the trades the backtest's own.
+      const all = await run(S);
+      out.three = all.rows.length > 0 && new Set(all.rows.map(r => r.key)).size === all.rows.length && all.rows.filter(r => r.took).length === all.sim.taken.length;
+      // The page: its counts, a reason picked, and the button in the Backtest row after Rules and limits.
+      const nav = PL_BOT.filter(y => y.g === 1).map(y => y.l).join(); const old = window.__oldLook; window.__oldLook = false; plSync(); renderSignalsTable(); vwSet('bot', 'recent');
+      const chip = k => { const e = document.querySelector('[data-botrec="' + k + '"]'); return e ? +e.textContent.replace(/[^0-9]/g, '') : -1; };
+      const nAll = chip(''), nT = chip('took'), nS = chip('skip'), res = botCalc(botSetups().S, c, botOpt(), sigPeriodRange());
+      botRecPick('skip'); const onlySkip = [...document.querySelectorAll('[data-botrecrow]')].every(e => e.dataset.botrecrow !== 'took');
+      out.page = nav.endsWith('Rules and limits,Recent alerts') && nAll === nT + nS && nT === res.sim.taken.length && nS > 0 && onlySkip; out.pageN = [nAll, nT, nS, res.sim.taken.length];
+      delete state.ui.botRecF; vwSet('bot', 'skip'); window.__oldLook = old; plSync();
       save(); renderSignalsTable();
       return out;
     });
-    check(!skw.wait && skw.whole && skw.once && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && /caps/.test(skw.cats) && /other/.test(skw.cats), 'skips worked out from the rules: ' + JSON.stringify(skw));
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
       ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
@@ -10007,6 +10012,8 @@ async function autoTradeRun() {
         } catch (e) { out.push(k + '=' + JSON.stringify(v) + ' threw ' + e.message); }
       }));
       const kept = cleanSlots({ fib: [], trendline: [{ at: 'z', cfg: { sigChan: 5, sigTgt: '2R', sigCoins: {}, sigPeriod: { mode: 'all' } } }] }).trendline[0].cfg;
+      // Only for the reload below: a redraw still queued must not run on it first.
+      window.renderSignalsNow = () => {};
       state.ui.sigChan = 42; state.ui.sigTgt = {}; state.ui.sigCoinPicks = 'BTC'; save();
       return { out, kept: JSON.stringify(kept), trades: state.trades.length };
     });
