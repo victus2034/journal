@@ -12662,7 +12662,7 @@
       return {
         bar(fav, adv, tm, cl) {
           dip(adv, tm);
-          if (fav > best) { best = fav; p.push(cl < fav && best >= need ? [F(fav), F(seg), Math.round(cl / rk * 1e4) / 1e4] : [F(fav), F(seg)]); pt.push([tm, segT].concat(st)); seg = Infinity; segT = null; st = []; }
+          if (fav > best) { best = fav; p.push(cl < fav && best >= need ? [F(fav), F(seg), F(cl)] : [F(fav), F(seg)]); pt.push([tm, segT].concat(st)); seg = Infinity; segT = null; st = []; }
         },
         end(advLast, tm) {
           if (advLast != null) dip(advLast, tm);

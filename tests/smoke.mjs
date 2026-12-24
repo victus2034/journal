@@ -5810,7 +5810,7 @@ async function anDemoRun(seed) {
     SOLUSD: { base: 50, ev: [[0.6 * H, 'l', 48.9]] },                 // long 50 / 49: stopped at 10:36
     XRPUSD: { base: 1, ev: [[40 * H, 'h', 1.016]] },                  // long 1 / 0.99: 1.5R only after 40 h (15m candles)
     ADAUSD: { base: 10, ev: [] },                                     // long 10 / 9.9: never moves, still open
-    LINKUSD: { base: 10, ev: [[1 * H, 'h', 10.11], [2 * H, 'l', 9.95]] } // long 10 / 9.9: +1.1R at 11:00, back to 9.95 at 12:00 (the Auto trade below)
+    LINKUSD: { base: 10, up: [1 * H, 2 * H, 10.1], ev: [[1 * H, 'h', 10.11], [2 * H, 'l', 9.95]] } // long 10 / 9.9: +1.1R at 11:00, stays at 10.1, back to 9.95 at 12:00 (the Auto trade below)
   };
   const reads = [];
   await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.india.delta.exchange/'), r => r.abort());
@@ -5823,9 +5823,10 @@ async function anDemoRun(seed) {
     if (!p) return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: [] }) });
     const from = +u.searchParams.get('start') * 1000, to = Math.min(+u.searchParams.get('end') * 1000, Date.now()), out = [];
     for (let t = Math.ceil(from / ms) * ms; t < to; t += ms) {
-      let h = p.base * 1.0005, l = p.base * 0.9995;
+      const up = p.up && t >= T0 + p.up[0] && t < T0 + p.up[1] ? p.up[2] : 0, px = up || p.base;
+      let h = px * 1.0005, l = px * 0.9995;
       p.ev.forEach(([at, k, v]) => { const e = T0 + at; if (e >= t && e < t + ms) { if (k === 'h') h = Math.max(h, v); else l = Math.min(l, v); } });
-      out.push({ time: t / 1000, open: p.base, high: h, low: l, close: p.base });
+      out.push({ time: t / 1000, open: px, high: h, low: l, close: px });
     }
     return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: out.reverse() }) });
   });
@@ -7423,7 +7424,8 @@ async function stopMoveRun(seed) {
     check(pure.sc && pure.sc.label === 'Target' && pure.sc.r === 2, 'stop moves from the next candle: ' + JSON.stringify(pure.sc));
     // fill close +0.05R; then each new best with the dip since the last (its own candle's included): +0.505R (-0.2R),
     // +0.508R (-0.1R; until v.210 merged into the next point, 0.01R steps), +1.2R (+0.3R); then stopped (-1.5R)
-    check(JSON.stringify(pure.p) === '[[0.05,0.05],[0.505,-0.2],[0.508,-0.1],[1.2,0.3]]' && pure.ta === -1.5, 'path kept: ' + JSON.stringify(pure));
+    // third: where that candle closed (v.401)
+    check(JSON.stringify(pure.p) === '[[0.05,0.05],[0.505,-0.2,0.4],[0.508,-0.1,0.4],[1.2,0.3,1]]' && pure.ta === -1.5, 'path kept: ' + JSON.stringify(pure));
     check(pure.o === 0.9, 'outside Signals the scanner result stands: ' + pure.o);
     const sayP = await bkSameNumbers(page, check, 'move'); // at a % exit the grid is in %
     await page.evaluate(() => { setSigTgt('2R'); setSigStop('mode', 'off'); });
@@ -7941,7 +7943,7 @@ async function trailRun(seed) {
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
   const t0 = Date.parse('2026-10-01T10:00:00+05:30') / 1000, Q = 900;
-  const bars = { EUSD: [[t0, 100.2, 99.9, 100.1], [t0 + Q, 101, 100.5, 100.8], [t0 + 2 * Q, 101.3, 100.9, 101.2], [t0 + 3 * Q, 101.2, 100.95, 101], [t0 + 4 * Q, 101.6, 101.1, 101.5], [t0 + 5 * Q, 102.4, 101.5, 102.3], [t0 + 6 * Q, 103.3, 102.2, 103.2], [t0 + 7 * Q, 103.2, 100.9, 101]] };
+  const bars = { EUSD: [[t0, 100.2, 99.9, 100.1], [t0 + Q, 101, 100.5, 101], [t0 + 2 * Q, 101.3, 100.9, 101.2], [t0 + 3 * Q, 101.2, 100.95, 101], [t0 + 4 * Q, 101.6, 101.1, 101.5], [t0 + 5 * Q, 102.4, 101.5, 102.3], [t0 + 6 * Q, 103.3, 102.2, 103.2], [t0 + 7 * Q, 103.2, 100.9, 101]] };
   await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.india.delta.exchange/'), r => r.abort());
   await ctx.route('https://api.india.delta.exchange/**', route => {
     const b = bars[new URL(route.request().url()).searchParams.get('symbol')];
@@ -8011,6 +8013,12 @@ async function trailRun(seed) {
       const e2 = tgtScore(L1, { m: 0.02, sl: 0, e: 0.017, done: 0, p: [[1.5, 1.5], [1.75, 1.6], [2, 1.6]], ta: 1.55 }, { r: 1.5 }, true, null, trailMove('R', 0.25, 0.5));
       // One candle through several steps: 3R target, best 4R -> stop 3.75R; the next low (1.9R) hits it.
       const b = tgtScore(L1, { m: 0.04, sl: 0, e: 0.02, done: 1, tr: 1, p: [[0.1, 0.1], [4, 1]], ta: 1.9 }, { r: 3 }, true, null, trailMove('R', 0.25, 0.25));
+      // v.401: the candle that reaches 2R closes at 1.4R, back past its new stop (2R): out at 1.4R, not 2R. Closing at 2.1R the stop is in
+      // time. A BE move whose candle closes at -0.3R ends there; a candle that moves nothing ends nothing.
+      const near2 = (x, r) => !!x && Math.abs(x.r - (r - (1 + r / 100) * 0.05)) < 1e-9;
+      const G = (p, ta, tg, mv, tr) => tgtScore(L1, { m: 0.02, sl: 0, e: 0, done: 0, p, ta }, { r: tg }, true, mv, tr), T0 = trailMove('R', 0.25, 0);
+      const back = [near2(G([[2, 0.5, 1.4]], 0.2, 2, null, T0), 1.4), near2(G([[2.2, 0.5, 2.1]], 1.9, 2, null, T0), 2), near2(G([[1.1, -0.5, -0.3]], -0.6, 2, stopMove('be', 1), null), -0.3),
+        tgtScore(L1, { m: 0.009, sl: 0, e: 0, done: 0, p: [[0.9, -0.5, -0.3]], ta: -0.6 }, { r: 2 }, true, stopMove('be', 1), null) === null, near2(G([[2, 0.5], [2.3, 2.1, 2.05]], 2.02, 2, null, T0), 2.05)];
       // BE at 0.5R with Trail TP: BE is the higher stop until the target, then the stop to -1R hits BE.
       const c = tgtScore(L, { m: 0.018, sl: 1, e: 0, done: 1, p: [[0.6, 0.6], [0.9, 0.2]], ta: -1 }, { r: 1 }, true, stopMove('be', 0.5), trailMove('R', 0.25, 0.5));
       // SL shift at 1.5R (past the 1R target) never fires: 1.6R -> trail stop +1R, then the 0.9R dip ends it there.
@@ -8023,8 +8031,9 @@ async function trailRun(seed) {
       // 2.2496R stays 2.2496 (until v.210 it read 2.249 and a % level at 2.2493R read as missed).
       const r1 = tgtRec(0.01, 0); r1.bar(0.01, 0.005); r1.bar(0.01005, 0.009); r1.bar(0.0095, 0.0075); r1.bar(0.0102, 0.0099);
       const r2 = tgtRec(0.01, 0); r2.bar(0.022496, 0.019996);
-      return { a, b, c, d, e, e2, w3: [w3.done, w3.tr], w4: [w4.done, w4.tr, w4.ta], w20: [w20.done, w20.tr], rec: JSON.stringify(r1.end()), rnd: JSON.stringify(r2.end()) };
+      return { back, a, b, c, d, e, e2, w3: [w3.done, w3.tr], w4: [w4.done, w4.tr, w4.ta], w20: [w20.done, w20.tr], rec: JSON.stringify(r1.end()), rnd: JSON.stringify(r2.end()) };
     });
+    check(pure.back.every(Boolean), 'a stop its own candle closed back past: ' + JSON.stringify(pure.back));
     check(pure.a && pure.a.label === 'Trail TP' && Math.abs(pure.a.r - 0.5996875) < 1e-9, '% trail: ' + JSON.stringify(pure.a));
     check(pure.e && pure.e.label === 'Trail TP' && Math.abs(pure.e.r - (1.75 - 1.0175 * 0.05)) < 1e-9 && pure.e2 === null, 'TP locked, then 0.5R behind: ' + JSON.stringify([pure.e, pure.e2]));
     check(pure.b && pure.b.label === 'Trail TP' && Math.abs(pure.b.r - 3.698125) < 1e-9, 'several steps in one candle: ' + JSON.stringify(pure.b));
@@ -8096,7 +8105,7 @@ async function tgtHeadRun(seed) {
       const again = tgtCache()[k];
       return { v: w.v, head: sc(w), coarse: sc(coarse), again: again && again.v === TGT_WALK_V && sc(again) };
     }, [sigOf(day), hr]);
-    check(r.v === 4 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
+    check(r.v === 5 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
     check(JSON.stringify(r.coarse) === '["Trail TP",2.44875]', 'one 1h candle hides the dip: ' + JSON.stringify(r.coarse));
     check(JSON.stringify(r.again) === '["Trail TP",0.9495]', 'a walk kept by an older build is walked again on 15m: ' + JSON.stringify(r.again));
     // Reads: only 15m, whole blocks of 1800 candles, each once, and only the block(s) the
@@ -8271,12 +8280,12 @@ async function nseCandlesRun() {
     const hole = await page.evaluate(async () => {
       const sig = { id: 'n9', key: 'tl|ABC.NS|1d|1|1|2|br', kind: 'trendline', date: '2026-09-10', time: '00:00', symbol: 'ABC', side: 'long', score: '', market: 'NSE', timeframe: '1D', channel: 'NSE 1D', filled: true, outcome: 'SL', resultR: -1, hasReportR: true, price: 100, stop: 98, entry: 100 };
       const w = await tgtOne(sig, 'tp'), k = tgtHoldKey(sig, 'tp');
-      tgtCache()[k] = Object.assign({}, w, { v: 4, m: 0.031 });
+      tgtCache()[k] = Object.assign({}, w, { v: 5, m: 0.031 });
       await tgtLoad([{ signal: sig, trade: null }]);
       const again = tgtCache()[k]; delete tgtCache()[k];
       return { ft: new Date(w.ft + 330 * 60000).toISOString().slice(0, 16), m: +w.m.toFixed(4), v: w.v, again: again && [again.v, +again.m.toFixed(4)] };
     });
-    check(JSON.stringify(hole) === '{"ft":"2026-09-10T09:15","m":0.07,"v":5,"again":[5,0.07]}', 'a day without 60m candles is played on its daily candle: ' + JSON.stringify(hole));
+    check(JSON.stringify(hole) === '{"ft":"2026-09-10T09:15","m":0.07,"v":6,"again":[6,0.07]}', 'a day without 60m candles is played on its daily candle: ' + JSON.stringify(hole));
     check(treeReads === 1 && blobReads === 4, 'branch list read once, ABC\'s and the Nifty 50\'s two files once: ' + treeReads + ' / ' + blobReads);
     // Nifty day (v.238): the BTC day's rule on the Nifty 50, Indian alerts only, row shown with only Indian alerts in view.
     const nifty = await page.evaluate(() => {
@@ -8367,7 +8376,7 @@ async function nseCandlesRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady);
     const b0 = blobReads, t0r = treeReads;
     const again = await page.evaluate(async sig => { const w = await tgtOne(sig, 'tp'); return [w.sl, w.v]; }, sigA);
-    check(JSON.stringify(again) === '[1,5]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
+    check(JSON.stringify(again) === '[1,6]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
     // No branch yet: says so. No sync: says how.
     branch = false;
     await page.evaluate(sig => { nseIdx = null; Object.keys(nseSer).forEach(k => delete nseSer[k]); tgtRetry(); state.signals = [Object.assign({}, sig, { id: 'n2', key: 'tl|ABC.NS|4h|0|1|3', date: '2026-10-21' })]; Object.assign(state.ui, { sigKind: 'trendline', sigChan: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigSl: { mode: '', gap: 0.75, pct: 1 } }); save(); switchTab('signals'); renderAll(); }, sigA);
@@ -11122,10 +11131,11 @@ async function lpTrailRun() {
         let stop = -1, best = Math.max(0, B[0].c), tgt = x.r;
         if (B[0].lo <= -1) return out(-1, B[0]);
         for (let i = 0; i < B.length; i++) {
-          const k = B[i];
+          const k = B[i], was = stop;
           if (i) { if (k.lo <= stop + 1e-9) return out(stop, k); best = Math.max(best, k.hi); }
           if (best >= tgt - 1e-9) { if (!x.step) return { r: x.r - fee, end: k.end }; while (best >= tgt - 1e-9) { stop = Math.max(stop, x.r, tgt - x.gap); tgt += x.step; } }
           if (m && m.at < x.r && best >= m.at - 1e-9) stop = Math.max(stop, m.back ? best - m.back : m.to);
+          if (stop > was && k.c < stop - 1e-9) return out(k.c, k);   // closed back past its new stop: out at that close
         }
         return { r: null };
       };
