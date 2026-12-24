@@ -11961,12 +11961,22 @@ async function multiPickRun() {
       see('two ticks', say('try'), 'Exit at 1R or 2R×' + bsCmpUi().find(x => x.id === 'sl').label + ' ' + slL.join(' or ') + '×');
       see('row of two', low('tgt'), 'Compares 2'); see('the rest', say('stay'), 'The other ' + (nSet - 2) + ' settings, exactly as you have them');
       document.querySelector('[data-bspickoff="sl"]').click(); document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]').click();
-      see('one tick', say('one').replace(' (as now)', ''), 'Exit at 1R×'); see('row of one', low('tgt').replace(' (as now)', ''), 'Only 1R'); see('nothing compared', say('try'), 'Nothing yet. Tick two or more options of a setting below.');
-      see('count of one', bsCountTxt(bsCountNow(), bsOpt()), 'Nothing to compare yet: tick two or more options of at least one setting.');
+      see('one tick', say('one').replace(' (as now)', ''), 'Exit at 1R×'); see('row of one', low('tgt').replace(' (as now)', ''), 'Only 1R'); see('nothing compared', say('try'), 'Nothing. Tick two or more options of a setting.');
+      see('count of one', bsCountTxt(bsCountNow(), bsOpt()), 'Nothing to try yet: tap Find best on a setting, or tick two or more of its options.');
       // Scanner exits with only another rule ticked: the search runs at 1R, and the row says so.
       const tg = state.ui.sigTgt; state.ui.sigTgt = ''; bsSetOpt({ pick: { sl: want } });
       see('from Scanner exits', low('tgt'), 'Stays 1R (Scanner exits cannot be compared)'); see('and the search', bsCmpStart(bsSnap(), bsOpt()).sigTgt, '1R');
       bsSetOpt({ pick: {} }); see('no ticks', say('stay'), 'All ' + bsCmpUi().length + ' settings, exactly as you have them');
+      // Find best on Move SL alone: every option of it is tried from the one you have, nothing else; an option's tick or Stay as now ends it.
+      state.ui.sigTgt = '1R'; bsSetOpt({ pick: {} }); const md = m => document.querySelector('#sigBestPicks [data-bspickrow="stop"] [data-m="' + m + '"]');
+      if (!md('all')) bad.push('no Find best on Move SL: ' + [...document.querySelectorAll('#sigBestPicks [data-bspickrow]')].map(x => x.dataset.bspickrow));
+      else {
+        const nBe = Lb('stop').length; see('stays by default', md('stay').getAttribute('aria-pressed'), 'true'); md('all').click();
+        const c3 = bsCountNow(), st3 = bsCmpStart(bsSnap(), bsOpt()), cx3 = bsCtx(st3);
+        see('Find best', [low('stop'), say('best'), c3.inc.join(), c3.rules, c3.sets, bsOptions(BS_DIMS.find(x => x.id === 'stop'), st3, cx3).length, JSON.stringify(st3) === JSON.stringify(bsFix(bsSnap(), cx3))].join(' | '), ['Tries all ' + nBe, 'Move SL all ' + nBe + ' options×', 'stop', nBe, 1, nBe, true].join(' | '));
+        const k1 = Lb('stop')[1].key; document.querySelectorAll('#sigBestPicks [data-bspickrow="stop"] [data-k]')[1].click(); see('a tick ends it', JSON.stringify(bsOpt().pick), JSON.stringify({ stop: [k1] }));
+        md('stay').click(); see('Stay as now', JSON.stringify(bsOpt().pick), '{}');
+      }
       state.ui.sigTgt = tg; window.__oldLook = was; plSync(); bsSetOpt({ pick: { tgt: ['1R', '2R'], sl: want } });
       document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]').click(); if (bsOpt().pick.tgt.join() !== '1R') bad.push('untick 2R ' + JSON.stringify(bsOpt().pick));
       bsSetOpt({ cmp: false });

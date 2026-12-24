@@ -1423,6 +1423,7 @@
     @media (min-width:1100px){body.pro-lap #sigBest .bs-ranks{grid-template-columns:repeat(5,minmax(0,1fr))}}body.pro-lap #sigBest .bs-modes:not(.bs-ranks){max-width:none}@media (min-width:1100px){#sigBest .cx-m .dc-body{grid-template-rows:minmax(270px,1fr)}#sigBest .cx-m .dc-plot{min-height:270px}}
     #sigBest .bs-item b{font-size:13px}#sigBest .bs-item span{font-size:12.5px;color:var(--mut)}
     .bs-picks>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:.4rem 1rem;padding:.6rem .9rem;border-top:1px solid var(--line)}.bs-picks>div:first-child{border-top:0}.bs-picks span{font-size:13px;font-weight:600}.bs-picks small{display:block;font-size:12px;font-weight:400;color:var(--mut)}.bs-picks>.try{box-shadow:inset 3px 0 var(--acc)}.bs-picks>.try small{color:var(--acc);font-weight:600}.bs-picks>.one small{color:var(--txt);font-weight:600}.bs-chips i{font-style:normal;font-size:10.5px;opacity:.7;margin-left:.2rem}
+    .bs-chips .bs-md{font-weight:600;color:var(--txt)}.bs-chips .bs-md.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}.bs-picks .bs-or{align-self:center;font-size:11.5px;font-weight:400;color:var(--mut);padding:0 .3rem}
     .bs-say{margin-bottom:.8rem}.bs-say>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:.4rem 1rem;align-items:center;padding:.5rem .9rem;border-top:1px solid var(--line)}.bs-say>div:first-child{border-top:0}.bs-say>div>span{font-size:13px;font-weight:600}.bs-say small{display:block;font-size:12px;font-weight:400;color:var(--mut)}.bs-say>div>div{display:flex;flex-wrap:wrap;gap:.35rem;font-size:13px}
     .bs-tk{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 .35rem;padding:.15rem .2rem .15rem .6rem;border:1px solid var(--line2);border-radius:5px;background:var(--surface)}.bs-tk.try{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--surface))}.bs-tk i{font-style:normal;color:var(--mut)}.bs-tk button{min-width:26px;height:26px;color:var(--mut);font-size:15px}.bs-tk button:hover{color:var(--txt)}
     @media (max-width:639.98px){.bs-picks>div,.bs-say>div{grid-template-columns:minmax(0,1fr)}.bs-tk button{min-width:32px;height:32px}}
@@ -19308,7 +19309,7 @@
       });
       // Compare my picks: a setting with ticked options keeps only those (and the one in force, which the search
       // starts from: bsCmpStart puts that on a ticked option).
-      const pk = BS.noPick ? null : (() => { const o = bsOpt(); return o.cmp && o.pick[dim.id] ? o.pick[dim.id] : null; })();
+      const pk = BS.noPick ? null : (() => { const o = bsOpt(); return o.cmp && o.pick[dim.id] && !bsPickAll(o.pick[dim.id]) ? o.pick[dim.id] : null; })();
       return out.filter(o => !pk || o.now || pk.indexOf(o.key) !== -1).sort((a, b) => a.i - b.i);
     }
     // ---- what to search, and how (lakky, 2026-12-02: "add an option to make sure it includes those things") ----
@@ -19378,9 +19379,13 @@
       return { v: 3, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, fall: o && BS_FALLS.indexOf(o.fall) !== -1 ? o.fall : BS_FALL_DEF, mpos: !!(o && o.mpos), dd: o && BS_DDS.indexOf(o.dd) !== -1 ? o.dd : 0, every: lim("every", BS_EVERYS, BS_EVERY_DEF), wait: lim("wait", BS_WAITS, BS_WAIT_DEF), floor: !o ? BS_FLOOR_DEF : BS_FLOORS.indexOf(o.floor) !== -1 ? o.floor : 0, rob: on("rob"), wf: on("wf"), cmp, pick, offBase, off: cmp ? BS_DIMS.filter(d => !pick[d.id]).map(d => d.id) : offBase };
     }
     function bsSetOpt(p) { if (BS.busy) return; const b = bsOpt(); state.ui.bsOpt = Object.assign(b, p); if (!("off" in p)) state.ui.bsOpt.off = b.offBase; delete state.ui.bsOpt.offBase; BS.count = null; save(); renderBestCard(); }
+    // Find best (v.398, lakky 2026-12-24: "i want to know is there any better option present"): the setting is ticked as "*", so
+    // every option of it is tried, from the one you have.
+    const bsPickAll = a => !!a && a[0] === "*";
+    function bsPickMode(el) { const pick = Object.assign({}, bsOpt().pick), id = el.dataset.d; if (el.dataset.m === "all") pick[id] = ["*"]; else delete pick[id]; bsSetOpt({ pick }); }
     // Tick / untick one option of one setting (an option is told by its key).
     function bsPickToggle(el) {
-      const id = el.dataset.d, k = el.dataset.k, pick = JSON.parse(JSON.stringify(bsOpt().pick)), a = pick[id] || [], i = a.indexOf(k);
+      const id = el.dataset.d, k = el.dataset.k, pick = JSON.parse(JSON.stringify(bsOpt().pick)), a = bsPickAll(pick[id]) ? [] : pick[id] || [], i = a.indexOf(k);
       if (i === -1) a.push(k); else a.splice(i, 1);
       if (a.length) pick[id] = a; else delete pick[id];
       bsSetOpt({ pick });
@@ -19392,10 +19397,10 @@
     function bsCmpStart(cur, opt) {
       if (!opt.cmp) return cur;
       const ctx = bsCtx(cur); let c = bsFix(cur, ctx);
-      if (!c.sigTgt && !opt.pick.tgt && Object.keys(opt.pick).some(id => ctx.dims.some(d => d.id === id && d.rule))) c = bsFix(bsPick(c, { sigTgt: "1R" }), ctx);
+      if (!c.sigTgt && (!opt.pick.tgt || bsPickAll(opt.pick.tgt)) && Object.keys(opt.pick).some(id => id !== "tgt" && ctx.dims.some(d => d.id === id && d.rule))) c = bsFix(bsPick(c, { sigTgt: "1R" }), ctx);
       BS_RULE_ORDER.concat(BS_SET_ORDER, ["cap", "one", "news"]).forEach(id => {
         const d = ctx.dims.find(x => x.id === id), p = opt.pick[id];
-        if (!d || !p) return;
+        if (!d || !p || bsPickAll(p)) return;
         const o = bsOptions(d, c, ctx).find(x => p.indexOf(x.key) !== -1 && !(id === "tgt" && !x.cfg.sigTgt));
         if (o) c = o.cfg;
       });
@@ -19414,15 +19419,16 @@
       BS.cmpUi = { key, list };
       return list;
     }
-    // What the ticks mean, per setting: none = it stays as you have it, one = only that option is used, two or more = each is tried.
+    // What the ticks mean, per setting: none = it stays as you have it, one = only that option is used, two or more = each is tried,
+    // Find best = every option is tried.
     // A tick on an option not offered here (other alerts in view) does not count, as the search passes over it.
     function bsCmpSay(list, o) {
       const cur = bsSnap(), rule = list.some(x => x.rule && x.id !== "tgt" && o.pick[x.id]);
       return list.map(x => {
-        const on = x.opts.filter(p => (o.pick[x.id] || []).indexOf(p.key) !== -1), was = x.opts.find(p => p.now), d = BS_DIMS.find(k => k.id === x.id);
+        const best = bsPickAll(o.pick[x.id]), on = best ? x.opts : x.opts.filter(p => (o.pick[x.id] || []).indexOf(p.key) !== -1), was = x.opts.find(p => p.now), d = BS_DIMS.find(k => k.id === x.id);
         // Trade rules act only with a fixed target, so from Scanner exits they are compared at 1R (bsCmpStart).
         const to1R = x.id === "tgt" && !on.length && !cur.sigTgt && rule, now = to1R ? "1R" : was ? was.label : d.text(cur) || "—";
-        return { x, on, now, to1R, kind: on.length > 1 ? "try" : on.length ? "one" : "stay", same: on.length === 1 && !!on[0].now };
+        return { x, on, now, to1R, best, kind: on.length > 1 ? "try" : on.length ? "one" : "stay", same: on.length === 1 && !!on[0].now };
       });
     }
     function bsToggle(id) { const o = bsOpt(); bsSetOpt({ off: o.off.indexOf(id) === -1 ? o.off.concat(id) : o.off.filter(k => k !== id) }); }
@@ -20533,7 +20539,7 @@
     }
     function bsCountTxt(c, o) {
       const n = c.inc.length, overR = c.rules > BS_ALL_RULES, overS = c.sets > BS_ALL_SETS;
-      if (o.cmp && (!n || c.mixes < 2)) return 'Nothing to compare yet: tick two or more options of at least one setting.';
+      if (o.cmp && (!n || c.mixes < 2)) return 'Nothing to try yet: tap Find best on a setting, or tick two or more of its options.';
       if (!n) return 'Nothing to try: set at least one setting to May change.';
       let t = '<b>' + bsBig(c.mixes) + '</b> possible mixes (' + (overR ? 'over ' + BS_ALL_RULES.toLocaleString() : bsBig(c.rules)) + ' ways to play × ' + (c.sets > 1 ? 'up to ' : '') + bsBig(c.sets) + ' set' + (c.sets === 1 ? '' : 's') + ' of alerts) · ';
       if (o.cmp && c.mixes <= 50 && !c.inert) return t.replace(/ · $/, '.');
@@ -20593,7 +20599,7 @@
       // Compare my picks (lakky, 2026-12-09: "test between 1r and 1.5r, compare wick and body ... and many more"):
       // tick the options of each setting to compare; only those are tried together, every other setting stays.
       h += row('What to test', '', wrap(seg(!o.cmp, 'data-bscmp="0"', "bsSetOpt({cmp:false})", 'Any settings', 'The search chooses freely among the settings set to May change') + seg(o.cmp, 'data-bscmp="1"', "bsSetOpt({cmp:true})", 'Compare my picks', 'Tick the options to compare: only those are tried, every other setting stays'))
-        + hint(o.cmp ? 'Two or more ticks: each is tried. One tick: only that one is used. No tick: it stays as you have it.' : 'The search picks freely from the settings that may change.'), 'sigBestCmpCtl');
+        + hint(o.cmp ? 'Find best: every option is tried. Two or more ticks: each is tried. One tick: only that one is used. No tick: it stays as you have it.' : 'The search picks freely from the settings that may change.'), 'sigBestCmpCtl');
       if (o.cmp) {
         const list = bsCmpUi(), nPick = Object.keys(o.pick).length;
         const grp = (rule, title) => { const g = list.filter(x => x.rule === rule); return g.length ? '<div class="bs-grp"><div class="bs-gh"><b>' + title + '</b></div>' + g.map(x => '<div class="bs-pick" data-bspickrow="' + x.id + '"><div class="bs-pl">' + esc(x.label) + (o.pick[x.id] ? ' <span class="bs-acc">· ' + o.pick[x.id].length + ' ticked</span>' : ' <span>· stays as now</span>') + '</div><div class="bs-chips">'
@@ -20632,7 +20638,7 @@
     // Search options in one line, for the folded panel's title once there is a result.
     function bsOptLine() {
       const often = o => (o.dd ? ' · Max DD ' + bsDdTxt(o.dd).toLowerCase().replace(/r$/, 'R') : '') + (o.floor ? ' · Net R ' + (BS_NEAR[o.floor] ? (o.floor === 'near' ? '' : Math.round(BS_NEAR[o.floor] * 100) + '% ') + (o.floor === 'near' ? 'near mine or more' : 'of mine or more') : o.floor === 'mine' ? 'as much as mine' : 'at least ' + o.floor + 'R a month') : '') + (o.every ? ' · a trade every ' + fqDays(o.every) + ' or sooner' : '') + (o.wait ? ' · no wait over ' + fqDays(o.wait) : ''), o = bsOpt(), dims = bsDimsFor(sigKind()), n = dims.filter(d => o.off.indexOf(d.id) === -1).length, kept = dims.filter(d => o.off.indexOf(d.id) !== -1).map(d => d.label);
-      if (o.cmp) return 'Compare my picks · ' + cxN(Object.values(o.pick).filter(a => a.length > 1).length, 'setting') + ' compared · ' + bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + often(o);
+      if (o.cmp) return 'Compare my picks · ' + cxN(Object.values(o.pick).filter(a => a.length > 1 || bsPickAll(a)).length, 'setting') + ' compared · ' + bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + often(o);
       // v.337: the stays list is in the panel and the answer, so the title stays one short line.
       return bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + often(o) + (o.rob ? ' · robust' : '') + (o.wf ? ' · walk-forward' : '') + ' · ' + n + ' of ' + dims.length + ' may change' + (kept.length ? '' : ' · nothing stays');
     }
@@ -29540,7 +29546,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-24.398', pr: 304, title: 'Compare my picks says what it will do', pts: ['Signals → Best settings → What may change → Compare my picks: a box on top says what the search compares (2 or more ticks), what it uses only one option of (1 tick), and what stays as now (no tick). × clears one setting.', 'Each setting says the same under its name, and the option you have now is marked.'] },
+      { v: '2026-12-24.398', pr: 304, title: 'Compare my picks says what it will do', pts: ['Signals → Best settings → What may change → Compare my picks: every setting has Stay as now and Find best. Find best tries all its options, so you see if one beats yours.', 'A box on top says what the search finds the best of, what it compares (2 or more ticks), what it uses only one option of (1 tick), and what stays as now (no tick). × clears one setting.', 'Each setting says the same under its name, and the option you have now is marked.'] },
       { v: '2026-12-24.397', pr: 303, title: 'Saved slots keep the Losing phase', pts: ['Signals → Fib and Trendline: Save keeps the Losing phase with the other settings, and a tap on the slot puts it back. Compare shows it as a row and counts it in each slot\'s results.', 'A slot saved before this has none: picking it turns the phase Off (its settings stay, so On brings them back). To keep it, turn it On and tap Save changes.', 'Auto trade: a strategy added from such a slot says Losing phase left out, as the live bot has none.'] },
       { v: '2026-12-24.396', pr: 302, title: 'Best settings: set the Max DD you accept', pts: ['Signals → Best settings → Options → Safety: Max DD in R, the same number as in the lists. Under 5R to 35R, or a range from 1-5R to 25-30R. Mixes outside it are left out; if none fits, the card says so and shows the nearest.', 'Least Net R: near mine 80%, 70% and 60%, so a calmer mix may make a little less than yours.'] },
       { v: '2026-12-24.395', pr: 301, title: 'Best settings: Max DD in every list', pts: ['Signals → Best settings: Every way, Top mixes, Trade frequency and Past results show Max DD (the deepest fall, in R) next to Avg R, so you can judge a pick from its own row.', 'Results you kept before show it too.'] },
@@ -32680,15 +32686,15 @@
       const seg = '<div class="pl-seg sm" id="sigBestCmpCtl">' + plChip(!o.cmp, 'Any settings', 'bsSetOpt({cmp:false})', 'data-bscmp="0" title="The search chooses freely among the settings set to May change"' + dis) + plChip(o.cmp, 'Compare my picks', 'bsSetOpt({cmp:true})', 'data-bscmp="1" title="Tick the options to compare: only those are tried, every other setting stays"' + dis) + '</div>';
       const foot = run ? '' : '<p id="sigBestCount" class="cx-how">' + (c ? bsCountTxt(c, o) : 'Counting the mixes…') + '</p>'; if (!run && !c) bsCountLater();
       if (o.cmp) {
-        const list = bsCmpUi(), of = d => d.id === 'ema' ? 'ema' : String(plBsG(d)), S = PL_BSD.map((t, i) => [String(i), t]).concat([['ema', 'EMA']]).filter(x => list.some(d => of(d) === x[0])), s = plBsSub('may', S), all = bsCmpSay(list, o), T = all.filter(q => q.kind === 'try'), O = all.filter(q => q.kind === 'one'), rest = all.length - T.length - O.length;
+        const list = bsCmpUi(), of = d => d.id === 'ema' ? 'ema' : String(plBsG(d)), S = PL_BSD.map((t, i) => [String(i), t]).concat([['ema', 'EMA']]).filter(x => list.some(d => of(d) === x[0])), s = plBsSub('may', S), all = bsCmpSay(list, o), B = all.filter(q => q.best), T = all.filter(q => q.kind === 'try' && !q.best), O = all.filter(q => q.kind === 'one'), rest = all.length - B.length - T.length - O.length, C = all.filter(q => q.kind === 'try');
         // Each group's button says how many of its settings have ticks.
         const Sn = S.map(([k, t]) => { const n = all.filter(q => of(q.x) === k && q.on.length).length; return [k, t + (n ? ' · ' + n : '')]; });
-        const tag = q => '<span class="bs-tk ' + q.kind + '"><b>' + esc(q.x.label) + '</b> ' + q.on.map(p => esc(p.label)).join(q.kind === 'try' ? ' <i>or</i> ' : '') + (q.same ? ' <i>(as now)</i>' : '') + '<button type="button" data-bspickoff="' + q.x.id + '" aria-label="Clear ' + esc(q.x.label) + '" title="Clear its ticks" onclick="bsPickOff(this)"' + dis + '>×</button></span>';
+        const tag = q => '<span class="bs-tk ' + q.kind + '"><b>' + esc(q.x.label) + '</b> ' + (q.best ? 'all ' + q.on.length + ' <i>options</i>' : q.on.map(p => esc(p.label)).join(' <i>or</i> ')) + (q.same ? ' <i>(as now)</i>' : '') + '<button type="button" data-bspickoff="' + q.x.id + '" aria-label="Clear ' + esc(q.x.label) + '" title="Clear its ticks" onclick="bsPickOff(this)"' + dis + '>×</button></span>';
         const say = (k, t, sub, inner) => '<div data-bssay="' + k + '"><span>' + t + '<small>' + sub + '</small></span><div>' + inner + '</div></div>', none = t => '<span class="pl-mut">' + t + '</span>';
-        const box = '<div id="sigBestSay" class="pl-box bs-say">' + say('try', 'Compares', '2 or more ticks', T.map(tag).join('') || none('Nothing yet. Tick two or more options of a setting below.')) + say('one', 'Uses only', '1 tick', O.map(tag).join('') || none('Nothing')) + say('stay', 'Stays as now', 'no tick', none(rest ? (rest === all.length ? 'All ' : 'The other ') + cxN(rest, 'setting') + ', exactly as you have ' + (rest === 1 ? 'it' : 'them') : 'Nothing')) + '</div>';
-        const state = q => q.kind === 'try' ? 'Compares ' + q.on.length : q.kind === 'one' ? 'Only ' + esc(q.on[0].label) + (q.same ? ' (as now)' : '') : 'Stays ' + esc(q.now) + (q.to1R ? ' (Scanner exits cannot be compared)' : '');
-        return { a: T.length ? ['It compares ', cxN(T.length, 'setting'), ': ' + T.map(q => q.x.label).join(', ') + '. Nothing else is tried.'] : ['It compares ', 'nothing yet', O.length ? '. One tick only sets that option: tick a second one to compare the two.' : '. Tick two or more options of any setting.'], ctl: seg + plBsSeg('may', Sn) + (T.length + O.length ? '<button type="button" class="pl-a" data-bspickclear="1" onclick="bsSetOpt({pick:{}})"' + dis + '>Clear all ticks</button>' : ''),
-          main: '<div id="sigBestCtl">' + box + '<div id="sigBestPicks" class="pl-box bs-picks">' + all.filter(q => of(q.x) === s).map(q => '<div data-bspickrow="' + q.x.id + '" class="' + q.kind + '"><span>' + esc(q.x.label) + '<small>' + state(q) + '</small></span><div class="bs-chips">' + q.x.opts.map(p => { const on = q.on.indexOf(p) !== -1; return '<button type="button" data-d="' + q.x.id + '" data-k="' + esc(p.key) + '" data-on="' + (on ? 1 : 0) + '" aria-pressed="' + on + '" onclick="bsPickToggle(this)"' + (on ? ' class="on"' : '') + dis + '>' + (on ? '✓ ' : '') + esc(p.label) + (p.now ? ' <i>now</i>' : '') + '</button>'; }).join('') + '</div></div>').join('') + '</div></div>' + foot };
+        const box = '<div id="sigBestSay" class="pl-box bs-say">' + say('best', 'Finds best of', 'Find best', B.map(tag).join('') || none('Nothing. Tap Find best on a setting to try every option of it.')) + say('try', 'Compares', '2 or more ticks', T.map(tag).join('') || none('Nothing. Tick two or more options of a setting.')) + say('one', 'Uses only', '1 tick', O.map(tag).join('') || none('Nothing')) + say('stay', 'Stays as now', 'no tick', none(rest ? (rest === all.length ? 'All ' : 'The other ') + cxN(rest, 'setting') + ', exactly as you have ' + (rest === 1 ? 'it' : 'them') : 'Nothing')) + '</div>';
+        const state = q => q.best ? 'Tries all ' + q.on.length : q.kind === 'try' ? 'Compares ' + q.on.length : q.kind === 'one' ? 'Only ' + esc(q.on[0].label) + (q.same ? ' (as now)' : '') : 'Stays ' + esc(q.now) + (q.to1R ? ' (Scanner exits cannot be compared)' : '');
+        return { a: C.length ? ['It may change ', cxN(C.length, 'setting'), ': ' + C.map(q => q.x.label).join(', ') + '. Nothing else is tried.'] : ['It has ', 'nothing to try yet', O.length ? '. One tick only sets that option: tick a second one, or tap Find best.' : '. Tap Find best on a setting, or tick two or more of its options.'], ctl: seg + plBsSeg('may', Sn) + (C.length + O.length ? '<button type="button" class="pl-a" data-bspickclear="1" onclick="bsSetOpt({pick:{}})"' + dis + '>Clear all ticks</button>' : ''),
+          main: '<div id="sigBestCtl">' + box + '<div id="sigBestPicks" class="pl-box bs-picks">' + all.filter(q => of(q.x) === s).map(q => '<div data-bspickrow="' + q.x.id + '" class="' + q.kind + '"><span>' + esc(q.x.label) + '<small>' + state(q) + '</small></span><div class="bs-chips">' + [['stay', 'Stay as now', q.kind === 'stay', 'Leave ' + q.x.label + ' as you have it'], ['all', 'Find best', q.best, 'Try every option of ' + q.x.label + ' to see if one is better']].map(m => '<button type="button" data-d="' + q.x.id + '" data-m="' + m[0] + '" aria-pressed="' + !!m[2] + '" title="' + esc(m[3]) + '" onclick="bsPickMode(this)" class="bs-md' + (m[2] ? ' on' : '') + '"' + dis + '>' + m[1] + '</button>').join('') + '<span class="bs-or">or pick</span>' + q.x.opts.map(p => { const on = !q.best && q.on.indexOf(p) !== -1; return '<button type="button" data-d="' + q.x.id + '" data-k="' + esc(p.key) + '" data-on="' + (on ? 1 : 0) + '" aria-pressed="' + on + '" onclick="bsPickToggle(this)"' + (on ? ' class="on"' : '') + dis + '>' + (on ? '✓ ' : '') + esc(p.label) + (p.now ? ' <i>now</i>' : '') + '</button>'; }).join('') + '</div></div>').join('') + '</div></div>' + foot };
       }
       const all = (g, on, label) => { const ls = dims.filter(d => !!d.rule === (g === 'rules')), n = ls.filter(d => !keep(d)).length; return plChip(on ? n === ls.length : !n, label, "bsIncGroup('" + g + "'," + (on ? 1 : 0) + ')', 'data-bsgrp="' + g + '" data-on="' + (on ? 1 : 0) + '"' + dis); };
       const it = d => { const k = keep(d); return '<button type="button" data-bsinc="' + d.id + '" data-keep="' + (k ? 1 : 0) + '" onclick="bsToggle(\'' + d.id + '\')" title="' + esc(k ? d.label + ' stays as you have it now (' + now(d) + '). Tap to let the search change it.' : 'The search may change ' + d.label + ' (now ' + now(d) + '). Tap to keep it as it is.') + '" class="bs-item' + (k ? '' : ' free') + '"' + dis + '><b>' + esc(d.label) + '</b><span>' + esc(now(d)) + '</span><i>' + (k ? 'Stays' : 'May change') + '</i></button>'; };
