@@ -12616,7 +12616,7 @@
       // Times (lakky, 2026-11-08: "avg hold time"): ft = the fill candle's open (ms), te =
       // minutes from it to the exit candle (a time exit: the last candle's close).
       const T = Object.assign(tp ? { tr: 1 } : {}, { ft: f.t }), mn = k => Math.round((k.t - f.t) / 60000);
-      if (hitSl(f)) return Object.assign({ m: 0, sl: 1, e: 0, done: 1, p: [], ta: -1, pt: [], tts: [], ps: 1, te: 0 }, T);
+      if (hitSl(f)) return Object.assign({ m: 0, sl: 1, e: 0, done: 1, p: [], ta: -1, pt: [], tts: [], ps: 2, te: 0 }, T);
       // On the fill candle only its close is known to come after the fill.
       let m = Math.max(0, mv(f.c)), last = f, since = Infinity;
       const rk = Math.abs(entry - stop) / entry, cap = tgtCapFrac(rk), rec = tgtRec(rk, m, true);
@@ -12625,7 +12625,7 @@
         const k = bars[i]; last = k;
         if (hitSl(k)) return Object.assign({ m, sl: 1, e: 0, done: 1, te: mn(k) }, rec.end(mv(s > 0 ? k.l : k.h), mn(k)), T);
         const best = mv(s > 0 ? k.h : k.l), adv = mv(s > 0 ? k.l : k.h);
-        rec.bar(best, adv, mn(k));
+        rec.bar(best, adv, mn(k), mv(k.c));
         // since = the worst move on candles after the best one (a stop moves from the next candle).
         if (best > m) { m = best; since = Infinity; } else since = Math.min(since, adv);
         if (tp && m >= cap && since <= m - back) return Object.assign({ m, sl: 0, e: mv(k.c), done: 1, te: mn(k) }, rec.end(), T);
@@ -12648,6 +12648,8 @@
     // A dip's earlier lows follow in pt[i] as move, time pairs (tts for the last dip; ps: 1 = kept,
     // v.222): a moved stop is hit on the first candle down to it, not on the dip's lowest one
     // (lakky's 2026-12-04 audit: Trail TP / SL shift exits read up to hours late; R unchanged).
+    // A point's third number (v.401, ps: 2) is where that candle closed, when under its best and past the lowest trigger: what a
+    // stop moved on that candle can really get (tgtScore).
     function tgtRec(rk, m0, timed) {
       const F = v => Math.round(v / rk * 1e9) / 1e9, p = [], pt = [];
       let best = Math.max(0, m0), seg = Infinity, segT = null, st = [];
@@ -12658,13 +12660,13 @@
       const keep = () => best >= need && !(st.length && st[st.length - 2] < floor);
       const dip = (adv, tm) => { if (adv < seg) { if (isFinite(seg) && keep()) st.push(F(seg), segT); seg = adv; segT = tm; } };
       return {
-        bar(fav, adv, tm) {
+        bar(fav, adv, tm, cl) {
           dip(adv, tm);
-          if (fav > best) { best = fav; p.push([F(fav), F(seg)]); pt.push([tm, segT].concat(st)); seg = Infinity; segT = null; st = []; }
+          if (fav > best) { best = fav; p.push(cl < fav && best >= need ? [F(fav), F(seg), Math.round(cl / rk * 1e4) / 1e4] : [F(fav), F(seg)]); pt.push([tm, segT].concat(st)); seg = Infinity; segT = null; st = []; }
         },
         end(advLast, tm) {
           if (advLast != null) dip(advLast, tm);
-          return timed ? { p, ta: isFinite(seg) ? F(seg) : null, pt, tta: isFinite(seg) ? segT : null, tts: st, ps: 1 } : { p, ta: isFinite(seg) ? F(seg) : null };
+          return timed ? { p, ta: isFinite(seg) ? F(seg) : null, pt, tta: isFinite(seg) ? segT : null, tts: st, ps: 2 } : { p, ta: isFinite(seg) ? F(seg) : null };
         }
       };
     }
@@ -12680,7 +12682,13 @@
     // a fixed stop. px = partial exits ({ q, at, unit, beQ }; sigPart): q of the position
     // booked at +at (no slippage, a limit), beQ booked at mv's trigger, on the first
     // point that reaches them after the stop check; every exit after that is for the
-    // rest only. Fees stay one round trip on the whole position. mark: a trade still open is
+    // rest only. Fees stay one round trip on the whole position.
+    // A moved stop is not there yet on the candle that moves it (v.401, lakky 2026-12-24: "make sure things works practically
+    // not just show some random numbers"): when that candle closes back past the new stop, the exchange refuses it and the live
+    // bot closes at market, so the trade ends at that close, not at the stop's own price. Until v.400 it was booked at the
+    // stop, and Trail TP set to "SL at the TP reached" looked 20-35% better than it can be. Checked on 1,700 real 1m paths
+    // with the bot's own steps: 234R and 240R a slot, 238R and 242R this way, 348R and 357R before.
+    // mark: a trade still open is
     // priced at the walk's last close ("Open", fees counted) instead of null (sigOpenNow).
     function tgtScore(sig, w, tg, noFee, mv, tr, px, mark) {
       // Early entry: the plan is scored at the alert's own entry (before fees), then counted
@@ -12730,7 +12738,7 @@
         let stop = null, why = "", tgt = tR;
         const raise = (lvl, label) => { if (stop == null || lvl > stop + eps) { stop = lvl; why = label; } };
         for (let i = 0; i < w.p.length; i++) {
-          const f = w.p[i][0], a = w.p[i][1];
+          const f = w.p[i][0], a = w.p[i][1], c = w.p[i][2], was = stop;
           if (stop != null && a <= stop + eps) return exit(stop, why, timed ? hitT(w.pt[i], 2, stop, T(i, 1)) : null);
           if (usePx) { book(f); if (left <= eps) return { r: got - costR, label: "Partial", at: T(i, 0) }; }
           if (f >= tgt - eps) {
@@ -12740,6 +12748,7 @@
           }
           // A trigger at or past the target never fires; after the target Trail TP moves the stop.
           if (at < tR - eps && f >= at - eps) raise(back ? f - back : to, back ? "Trail SL" : mv.to === 0 ? "BE" : "SL shift");
+          if (stop !== was && c < stop - eps) return exit(c, why, T(i, 0));
         }
         if (stop != null) {
           if (w.ta != null && w.ta <= stop + eps) return exit(stop, why, timed ? hitT(w.tts, 0, stop, w.tta != null ? w.tta : te) : null);
@@ -13032,7 +13041,7 @@
             if (!wait) { if (up ? l <= edge : h >= edge) wait = true; continue; }
             if (!(up ? l <= fill : h >= fill)) continue;
             ft = t; end = tp ? Infinity : t + TGT_BARS * tfMs;
-            if (up ? l <= stop : h >= stop) return out({ m: 0, sl: 1, e: 0, done: 1, p: [], ta: -1, pt: [], tts: [], ps: 1, te: 0 });
+            if (up ? l <= stop : h >= stop) return out({ m: 0, sl: 1, e: 0, done: 1, p: [], ta: -1, pt: [], tts: [], ps: 2, te: 0 });
             // On the fill candle only its close is known to come after the fill.
             m = Math.max(0, mv(cl));
             const rk = Math.abs(entry - stop) / entry;
@@ -13045,7 +13054,7 @@
           if (up ? l <= stop : h >= stop) return out({ m, sl: 1, e: 0, done: 1, te: mn(t) }, rec.end(mv(up ? l : h), mn(t)));
           const fav = mv(up ? h : l), adv = mv(up ? l : h);
           // tgtRec only takes note of a new best or a new low since the last best.
-          if (fav > best) { rec.bar(fav, adv, mn(t)); best = fav; dip = Infinity; } else if (adv < dip) { rec.bar(fav, adv, mn(t)); dip = adv; }
+          if (fav > best) { rec.bar(fav, adv, mn(t), mv(cl)); best = fav; dip = Infinity; } else if (adv < dip) { rec.bar(fav, adv, mn(t)); dip = adv; }
           if (fav > m) { m = fav; since = Infinity; } else if (adv < since) since = adv;
           if (tp && m >= cap && since <= m - back) return out({ m, sl: 0, e: mv(cl), done: 1, te: mn(t) }, rec.end());
         }
@@ -13121,9 +13130,10 @@
     // invisible, one inside a 5m candle is not). TGT_WALK_V marks a walk made this way: one
     // kept by an older build is walked again once. tools/signals-retest.py replays the same
     // rules on its own, and the smoke test holds the two equal on real alerts and candles.
+    // 5 (NSE 6, v.401) = made since a path keeps its candles' closes (tgtRec).
     // NSE_WALK_V: the same for NSE walks. 5 = made since "60" covers the days Yahoo has no 60m candles for (tools/nse-candles.mjs,
     // lakky 2026-12-22): an older walk could go from the alert to a candle months later, and is made once more.
-    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 4, NSE_WALK_V = 5;
+    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 5, NSE_WALK_V = 6;
     // A walk still open (no TP or SL yet) is walked again after this long, as new candles come in.
     const TGT_LIVE_MS = 5 * 60000;
     // One read from Delta. Busy (429) or a server error: asked again, twice, a little later.
@@ -13581,7 +13591,7 @@
         const R = anDemoRules(x), k = anDemoKey(x, px, R.hold), c = tgtCache()[k];
         // Kept: finished, closed by these rules, or open and read in the last 15 minutes. A walk kept
         // before it carried the plan's exit time (v.230: shown under Plan) is read once more.
-        const timed = c && (c.none || (c.ft != null && Array.isArray(c.pt) && c.ps));
+        const timed = c && (c.none || (c.ft != null && Array.isArray(c.pt) && c.ps > 1));
         if (seen[k] || tgtTried[k] || (timed && (c.none || c.sl || c.done || settled(px, c, R) || (!c.part && now - (c.at || 0) < AN_OPEN_MS)))) return;
         seen[k] = 1; todo.push({ px, k, R });
       });
@@ -13757,7 +13767,7 @@
       const at = d.mode === 'be' ? d['beAt' + u] : d['shAt' + u], to = d['shTo' + u];
       const atOff = x => tv != null && x >= tv - 1e-9;
       bar.className = 'flex flex-wrap items-center gap-1.5 text-[11px] font-mono';
-      bar.title = "Off: the stop stays where it is. BE: once price reaches the trigger (at), the stop goes to entry. SL shift: once it reaches the trigger, the stop goes to the level you pick (to), e.g. at 1R lock +0.75R. In R with an R target, in % with a % target. It moves from the next candle. Works with every fixed Exit at; " + P.offWhat + ".";
+      bar.title = "Off: the stop stays where it is. BE: once price reaches the trigger (at), the stop goes to entry. SL shift: once it reaches the trigger, the stop goes to the level you pick (to), e.g. at 1R lock +0.75R. In R with an R target, in % with a % target. It moves from the next candle; a candle that already closed back past it ends the trade at its close, as the live bot does. Works with every fixed Exit at; " + P.offWhat + ".";
       const btn = (k, l) => '<button type="button" data-stop="' + k + '" onclick="' + P.fn.stop + '(\'mode\',\'' + k + '\')" class="px-2 py-1 rounded-md font-semibold ' + (d.mode === k ? PLAY_ON : PLAY_OFF) + '">' + l + '</button>';
       const sel = (id, k, list, v, off) => '<select id="' + P.id + id + '" data-unit="' + (pc ? '%' : 'R') + '" onchange="' + P.fn.stop + '(\'' + k + '\', this.value)" class="bg-[#070A11] border border-terminal-border px-1.5 py-1 rounded text-slate-200">'
         + list.map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + (off && off(x) ? ' disabled' : '') + '>' + txt(x) + '</option>').join('') + '</select>';
@@ -13778,7 +13788,7 @@
       if (!bar) return;
       const d = P.trail(), tg = P.tgt(), pc = !!(tg && tg.p != null), u = pc ? 'P' : '', unit = pc ? '%' : 'R';
       bar.className = 'flex flex-wrap items-center gap-1.5 text-[11px] font-mono';
-      bar.title = "On: each time price reaches the target, the target moves up a step and the stop goes to the gap behind the target just reached, but never below your first target (once hit, the TP is locked). E.g. target 1.5R, TP +0.25R, SL 0.5R behind: at 1.5R the stop goes to +1.5R; at 1.75R and 2R it stays there; at 2.25R it goes to +1.75R; the trade ends when the stop is hit. In R with an R target, in % with a % target. With Move SL on, the higher stop counts. It moves from the next candle.";
+      bar.title = "On: each time price reaches the target, the target moves up a step and the stop goes to the gap behind the target just reached, but never below your first target (once hit, the TP is locked). E.g. target 1.5R, TP +0.25R, SL 0.5R behind: at 1.5R the stop goes to +1.5R; at 1.75R and 2R it stays there; at 2.25R it goes to +1.75R; the trade ends when the stop is hit. In R with an R target, in % with a % target. With Move SL on, the higher stop counts. It moves from the next candle; a candle that already closed back past it ends the trade at its close, as the live bot does.";
       const btn = (v, l) => '<button type="button" data-trail="' + v + '" onclick="' + P.fn.trail + '(\'on\',' + v + ')" class="px-2 py-1 rounded-md font-semibold ' + (d.on === v ? PLAY_ON : PLAY_OFF) + '">' + (v ? 'On' : 'Off') + '</button>';
       const sel = (id, k, list, v, txt) => '<select id="' + P.id + id + '" data-unit="' + unit + '" onchange="' + P.fn.trail + '(\'' + k + '\', this.value)" class="bg-[#070A11] border border-terminal-border px-1.5 py-1 rounded text-slate-200">'
         + list.map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + txt(x) + '</option>').join('') + '</select>';
@@ -15296,7 +15306,7 @@
       const same = (m, tg) => m && m.at >= tv(tg) - 1e-9;
       cells.forEach((row, i) => row.forEach((c, j) => { const m = rules[i], tg = tgs[j]; if (same(m, tg)) return; if (!best || c.tot > best.c.tot) best = { c, i, j }; }));
       const curM = sigTgt() ? (mvR ? mvR.k : "") : null;
-      const foot = (pc ? 'Triggers and levels are % moves from entry, like the targets. ' : '') + 'Grey numbers: the move starts at or past that exit, so price reaches the target first and the stop never moves; they are the No move result. Every cell scores the same ' + sets.length + ' alert' + (sets.length === 1 ? '' : 's') + '; ' + (plOn() ? 'the darker, the more' : 'best underlined') + '. BE: at the trigger the stop goes to entry. SL shift: at the trigger it goes to the level shown. The stop moves from the next candle and slips 0.05% like any stop. ' + (trR ? 'Trail TP as picked in every cell (the higher stop counts). ' : '') + 'Click a cell to use it on the whole tab.';
+      const foot = (pc ? 'Triggers and levels are % moves from entry, like the targets. ' : '') + 'Grey numbers: the move starts at or past that exit, so price reaches the target first and the stop never moves; they are the No move result. Every cell scores the same ' + sets.length + ' alert' + (sets.length === 1 ? '' : 's') + '; ' + (plOn() ? 'the darker, the more' : 'best underlined') + '. BE: at the trigger the stop goes to entry. SL shift: at the trigger it goes to the level shown. The stop moves from the next candle (one that closed back past it ends the trade at its close) and slips 0.05% like any stop. ' + (trR ? 'Trail TP as picked in every cell (the higher stop counts). ' : '') + 'Click a cell to use it on the whole tab.';
       const offTip = (m, tg, n) => m.label + ' starts at or past the ' + tg.k + ' exit: price reaches the target first, so the stop never moves. Same result as No move: ' + pct(n.wr) + ' won, ' + rfmt(n.avg) + ' a trade.';
       const tip = (m, tg, c) => (m ? m.label : 'No move') + ' · exit at ' + tg.k + ': ' + pct(c.wr) + ' won, ' + rfmt(c.avg) + ' a trade. Click to score the whole tab with it.';
       if (plOn()) {
