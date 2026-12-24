@@ -10079,6 +10079,44 @@ async function autoTradeRun() {
       return out;
     });
     check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
+    // v.392 Account manager (lakky, 2026-12-24: "nothing gives right data"): the goal sets the risk and the capital, every page moves
+    // with what is typed, the trades are the backtest played with that capital as the wallet, and the bot's settings stay as they were.
+    const acm = await page.evaluate(() => {
+      const out = {}, old = window.__oldLook, keep = JSON.stringify([state.ui.botAcct || null, state.ui.botDraft || null, state.ui.botBt || null]), { S, c } = botSetups(), o = botOpt(), rg = sigPeriodRange(), near = (x, y, e) => Math.abs(x - y) <= (e || 1e-9);
+      window.__oldLook = false; plSync();
+      const x = botCalc(S, c, o, rg), own = x.sim.taken.map(i => i.key).join(), U = (cap, target, dd, more) => Object.assign({ cap, target, dd: dd || 20, ddAmt: 0, mode: 'pct', pick: '', grow: false }, more), P = u => botAcctPlans(x, c, u, o), by = (v, k) => v.plans.find(p => p.k === k);
+      const free = botAcctRun(x, c, o, 5, 0), E = free.trades.filter(t => t.r != null).reduce((t, y) => t + y.usd, 0); out.wins = E > 0;
+      const v1 = P(U(5000, 20)), v2 = P(U(5000, 40)), v3 = P(U(1, 40)), n1 = by(v1, 'need'), n2 = by(v2, 'need');
+      out.keepMarks = x.sim.taken.map(i => i.key).join() === own && botSim(x.onItems, c, { coin: o.coin, kill: o.kill, rate: o.rate, lp: x.lp, wallet: botWalletLim(o) }).taken.map(i => i.key).join() === own;
+      // Twice the goal: about twice the risk and the capital; its average month is the goal, its bad stretch inside the dip.
+      out.goal = [n1.avg, n2.avg, n1.risk, n2.risk, n1.cash, n2.cash];
+      out.goalOk = near(n1.avg, 20, 1) && near(n2.avg, 40, 1) && n2.risk > n1.risk * 1.5 && n2.cash > n1.cash * 1.4 && n1.dip <= n1.cash * 0.2 + 1e-6 && n1.a.margin.peak <= n1.cash * 0.9 + 1e-6;
+      // A tighter dip asks for more capital; a tiny wallet cannot make the goal, and says so.
+      out.dip = by(P(U(5000, 20, 5)), 'need').cash >= n1.cash - 1e-9; out.small = !by(v3, 'goal') && !v3.reach;
+      const g1 = by(v1, 'goal'), s1 = by(v1, 'safe'); out.fits = !!g1 && g1.avg >= 20 * 0.995 && (!s1 || s1.dip <= 5000 * 0.2 + 1e-6 && s1.risk <= BOT_LIMITS.risk[1] + 1e-9);
+      // Every plan worked out again: the money of its trades at the size sent, over the period.
+      out.money = v1.plans.every(p => { const z = botAcctScale(c, p.risk), m = botSim(x.onItems, z, { coin: o.coin, kill: false, rate: o.rate, lp: x.lp, wallet: { cash: p.cash } }), d = m.taken.filter(i => i.st === 'closed' && i.o), tot = d.reduce((t, i) => t + i.o.r * i.w.risk, 0); return d.length === p.a.n && near(tot / (v1.days / 30.44), p.avg, Math.abs(p.avg) * 0.02 + 1e-6) && m.wallet && m.taken.length === p.fit; });
+      out.draws = v1.plans.every(p => p.draws.rows.length === 4 && p.draws.rows.every(r => r.bad <= r.avg && r.avg <= r.good && r.hit >= 0 && r.hit <= 1));
+      // With the kill switch off in the bot, the real wallet no longer cuts these trades.
+      const c0 = Object.assign({}, c, { killR: 0 }), o0 = Object.assign({}, o, { wal: 'same', cash: 3 }), x0 = botCalc(S, c0, o0, rg); out.wallet = x0.sim.skip.wallet + x0.sim.skip.size > 0 && by(botAcctPlans(x0, c0, U(5000, 20), o0), 'now').a.n === by(v1, 'now').a.n;
+      // The pages: each one changes with the goal, and none writes to the bot.
+      const txt = (k, u) => { state.ui.botAcct = u; vwSet('bot', k); return document.getElementById('sigBot').innerText; };
+      out.same = ['plan', 'worst', 'ahead', 'part'].filter(k => { const a = txt(k, U(5000, 20)), b = txt(k, U(5000, 40)), d = txt(k, U(2500, 40)); return a === b || (k !== 'part' && b === d); });
+      const a = txt('ahead', U(5000, 20)); out.ahead = document.querySelectorAll('#botAcctProj [data-botahead]').length === 4 && /Can I make/.test(a) && /Least capital for it/i.test(a) && !/NaN|Infinity|undefined/.test(a);
+      out.no = /No, not on/.test(txt('ahead', U(1, 40))); out.empty = /Type your capital/.test(txt('ahead', U(0, 0))) && !/NaN|Infinity|undefined/.test(txt('worst', U(0, 0)));
+      botAcctSet('pick', 'now'); out.pick = state.ui.botAcct.pick === 'now' && !!document.querySelector('[data-botpick="now"].on');
+      out.bot = JSON.stringify(state.ui.botDraft || null) === JSON.stringify(JSON.parse(keep)[1]);
+      txt('plan', U(5000, 20)); const i = botAcctLast.plans.findIndex(p => p.k === 'need'); botAcctApply(i); out.use = near(botDraftSet().risk, Math.floor(n1.risk * 100 + 1e-9) / 100);
+      delete state.ui.botDraft; botSetMemo = null;
+      // Stops and exits tests an added strategy too, its "now" row being that strategy's own result.
+      const cu = Object.assign({}, c, { breaks: false, fib: false, trend: false, custom: [{ id: 'ctest1', name: 'Test slot', kind: 'trendline', slot: 1, at: '2026-12-01T00:00:00Z', cfg: Object.assign({}, S.find(s => s.k === 'trend').cfg), bot: { id: 'ctest1' }, why: [] }] }), sw = botSweepRun(cu, o, rg, 4), r = sw[0], one = sw.length === 1 && r.own && botSim(botSetItems(botSetups(cu).S.find(s => s.k === 'ctest1'), cu, rg, true), cu, { coin: o.coin, kill: false, rate: false }).taken.filter(y => y.o).reduce((t, y) => t + y.o.r, 0);
+      out.sweep = !!one && !!r.tgt && r.tgt.rows.length >= 3 && near(r.tgt.rows.find(y => y.v === r.tgt.now).tot, one, 1e-6);
+      botSetMemo = null; const [ka, kd, kb] = JSON.parse(keep); ['botAcct', 'botDraft', 'botBt'].forEach((k, q) => { const w = [ka, kd, kb][q]; if (w) state.ui[k] = w; else delete state.ui[k]; });
+      window.__oldLook = old; plSync(); save(); renderSignalsTable();
+      return out;
+    });
+    const acmBad = ['wins', 'keepMarks', 'goalOk', 'dip', 'small', 'fits', 'money', 'draws', 'wallet', 'ahead', 'no', 'empty', 'pick', 'bot', 'use', 'sweep'].filter(k => !acm[k]);
+    check(!acmBad.length && !acm.same.length, 'Account manager follows the goal and the capital: ' + acmBad.join() + ' ' + JSON.stringify(acm));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
       ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
