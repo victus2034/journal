@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.390">
+  <meta name="app-version" content="2026-12-24.391">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -29233,7 +29233,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-24.390', pr: 296, title: 'Skipped shows every skipped alert', pts: ['Signals → Auto trade → Skipped opens on All skipped: every alert of the period that your rules on now skip, with the reason and what it would have made. It showed only the live bot\'s own log, so 1 alert for 36 Months', 'The live bot\'s own log is a separate button beside it, and says from which date it starts'] },
+      { v: '2026-12-24.391', pr: 296, title: 'Skipped shows every skipped alert', pts: ['Signals → Auto trade → Skipped opens on All skipped: every alert of the period that your rules on now skip, with the reason and what it would have made. It showed only the live bot\'s own log, so 1 alert for 36 Months', 'The live bot\'s own log is a separate button beside it, and says from which date it starts'] },
+      { v: '2026-12-24.390', pr: 297, title: 'Number check: no repeated messages', pts: ['The phone message about the same problem could come twice when the check could not read its own last result. It reads from a copy of your data now, so GitHub\'s hourly limit can\'t get in the way', 'The check leaves that hourly limit to the live bot'] },
       { v: '2026-12-24.389', pr: 293, title: 'What blocks trades: every filter counted', pts: ['Signals → Auto trade → Backtest has a new button, What blocks trades: for the strategy that is on, how many alerts each filter and limit keeps out, and how many only that one does', 'Next to each: what the backtest gains or loses in R with it a step looser, and off. Worth a test shows only when both halves of the period gain and the worst fall stays about the same. It changes nothing on the bot', 'Fixed: Recent alerts said max trades for alerts skipped because the coin already had a trade'] },
       { v: '2026-12-24.388', pr: 295, title: 'A daily check for wrong numbers', pts: ['Every morning GitHub reads your real data and the journal\'s own pages and looks for numbers that don\'t make sense: big stocks missing from the scanner, the same count in 3 Months and All, bot trades missing from the journal and more', 'A new problem goes to your phone once, and again after a week if it is still there. Settings → Number check has the last result'] },
       { v: '2026-12-24.387', pr: 292, title: 'Auto trade backtest counts your wallet', pts: ['Signals → Auto trade → Backtest leaves out the trades your CoinDCX wallet can\'t hold: each one keeps its margin until it closes, at the size the bot would order. Result says how many fit, and how many would at half the risk', 'Pick Same size all along, Grows and falls with results or Not counted, or type another amount to see what more money would do', 'Recent alerts names them: Wallet too small, with the margin needed and what was free. The live bot is not changed'] },

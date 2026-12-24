@@ -9,7 +9,7 @@
 //   tabs:   [{ tab, odd: [broken text found] }] (walk: false leaves these out)
 // settle(): resolves once the page has stopped reading, false when it gave up waiting: `late` counts those. The page is only looked at: nothing is saved or sent.
 
-// As a script: node tools/number-check-page.mjs journal.json page.json (GITHUB_TOKEN, GITHUB_REPOSITORY)
+// As a script: node tools/number-check-page.mjs journal.json page.json (GITHUB_TOKEN, GITHUB_REPOSITORY, SYNC_DIR = clone of the sync repo)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +42,7 @@ export async function readNumbers(page, settle, { say = () => {}, walk = true } 
     });
     const s = await page.evaluate(() => {
       const chip = document.querySelector('#botSkipCats [data-botskipcat=""]'), m = chip && /([\d,]+)/.exec(chip.textContent), since = (document.getElementById('botSkipSince') || {}).textContent || '';
-      return { n: m ? +m[1].replace(/,/g, '') : 0, says: /log, from \d/.test(since) };
+      return { n: m ? +m[1].replace(/,/g, '') : 0, says: /log starts on \d/.test(since) };
     });
     if (s.says) skip.grows = false;
     skip.values.push({ per, n: s.n, of: of.n });
@@ -85,8 +85,8 @@ export async function readNumbers(page, settle, { say = () => {}, walk = true } 
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { openLive, settled } = await import('./live-page.mjs');
-  const { page, errors, close } = await openLive({ file: process.argv[2], token: process.env.GITHUB_TOKEN, repo: process.env.GITHUB_REPOSITORY });
+  const { openLive, settled } = await import('./live-page.mjs'), { openClone } = await import('./sync-clone.mjs');
+  const { page, errors, close } = await openLive({ file: process.argv[2], token: process.env.GITHUB_TOKEN, repo: process.env.GITHUB_REPOSITORY, answer: openClone(process.env.SYNC_DIR, process.env.GITHUB_REPOSITORY).answer });
   const r = await readNumbers(page, () => settled(page), { say: x => console.log(x) });
   r.errors = errors;
   fs.writeFileSync(process.argv[3], JSON.stringify(r));
