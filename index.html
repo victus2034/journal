@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.398">
+  <meta name="app-version" content="2026-12-24.399">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -906,6 +906,7 @@
     .pl-kpi b.big{font-size:28px}
     .pl-kpi.top b{font-size:22px}.pl-kpi.top b.big{font-size:30px}
     .pl-s{font-size:12px;color:var(--dim);line-height:1.35}
+    .pl-dfall{display:block}
     .pl-span{display:block;font-size:11px;color:var(--dim);opacity:.8;margin-top:2px}
     .pl-pos{color:var(--pos)!important}.pl-neg{color:var(--neg)!important}
     /* Sections: 2px ink rule over a serif title */
@@ -16441,7 +16442,7 @@
     // no result, st (demoIdle). A trade goes in at t; its leverage is the bot's (never so high that a stop is past liquidation)
     // and only sets the margin held: one that does not fit is skipped, as the exchange refuses it, not made smaller.
     function demoRun(rows, cfg) {
-      let bal = cfg.start, peak = cfg.start, top = cfg.start, low = cfg.start, maxDD = 0, maxDDPct = 0, maxLev = 0, capped = 0, capCoin = 0, blownAt = null, tooBig = false, fees = 0, rounded = 0, ones = 0, oneMax = 0, wdSum = 0;
+      let bal = cfg.start, peak = cfg.start, top = cfg.start, low = cfg.start, maxDD = 0, maxDDPct = 0, maxLev = 0, capped = 0, capCoin = 0, blownAt = null, tooBig = false, fees = 0, rounded = 0, ones = 0, oneMax = 0, wdSum = 0, hiT = null, fall = null; // fall: the deepest one in %, its high, its low and their trades
       const trades = [], skips = [], wds = [], tiny = 1e-9, W = cfg.wd && cfg.wd.at > 0 ? cfg.wd : null;
       const P = Object.assign({ venue: true, stop: true, lev: true, lots: true }, cfg.parts || {}), B = cfg.bot || null;
       const skip = k => { if (!k.x.st) skips.push(k); };
@@ -16499,9 +16500,10 @@
         if (bal + pnl < 0) pnl = -bal; // an account loses what it holds, no more
         bal += pnl; fees += fee; made += pnl; best = Math.max(best, made);
         if (best - made < killLim) killT = null; else if (killT == null) { killT = o.xt; trips++; }
+        if (bal >= peak) hiT = o; // the trade the high came from (null = the start)
         peak = Math.max(peak, bal); top = Math.max(top, bal); low = Math.min(low, bal);
         if (peak - bal > maxDD) maxDD = peak - bal;
-        if (peak > 0) maxDDPct = Math.max(maxDDPct, (peak - bal) / peak * 100);
+        if (peak > 0 && (peak - bal) / peak * 100 > maxDDPct) { maxDDPct = (peak - bal) / peak * 100; fall = { from: peak, to: bal, a: hiT, b: o }; }
         const t = { i: o.i, x, before: o.before, want: o.want, risk: o.risk, pos: o.pos, units: o.units, fee, pnl, bal, lev: o.lev, cap: o.cap, one: o.one, wd: 0, after: bal, open: o.open || 0, xt: o.xt, m: o.m || 0 };
         trades.push(t);
         if (W && bal >= W.at * (1 - tiny)) {
@@ -16577,7 +16579,7 @@
       const why = {}; skips.forEach(k => { why[k.why] = (why[k.why] || 0) + 1; });
       // total = the balance plus what was taken out; Return counts both.
       return {
-        trades, skips, why, end: bal, wd: wdSum, wds, total: bal + wdSum, ret: (bal + wdSum - cfg.start) / cfg.start * 100, peak: top, low, maxDD, maxDDPct, maxLev, capped, capCoin, rounded, ones, oneMax, blownAt, tooBig, fees,
+        trades, skips, why, end: bal, wd: wdSum, wds, total: bal + wdSum, ret: (bal + wdSum - cfg.start) / cfg.start * 100, peak: top, low, maxDD, maxDDPct, fall, maxLev, capped, capCoin, rounded, ones, oneMax, blownAt, tooBig, fees,
         timed, maxOpen, marginSkips, idle, killAt, kills, trips, killOn, maxUsed, maxRisk, limits: B ? DEMO_BOT_SKIPS.reduce((a, k) => a + (why[k] || 0), 0) : 0,
         wins: trades.filter(t => t.pnl > 0).length, losses: trades.filter(t => t.pnl < 0).length,
         best: pick((t, b) => t.pnl > b.pnl), worst: pick((t, b) => t.pnl < b.pnl)
@@ -29557,6 +29559,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.399', pr: 305, title: 'Demo account on every number on top', pts: ['Signals, numbers on top: under each one, a small Demo line with the same number for the Demo account: trades taken and skipped, win rate, average a trade, profit factor and its deepest fall (% and money, high to low).', 'They differ because the numbers in R count every alert at 1R, while the Demo account has its own balance, risk and limits. Its fall shows its own dates when they are not the same.', 'Net result shows the Demo balance with a fixed risk too (it was R × the risk).'] },
       { v: '2026-12-24.398', pr: 304, title: 'Compare my picks: Find best on any setting, least win rate', pts: ['Signals → Best settings → What may change → Compare my picks: every setting has Stay as now and Find best. Find best tries all its options, so you see if one beats yours. All start on Find best (ticks from before are cleared once); two buttons on top set every setting to Find best or Stay as now.', 'Options → Safety: Least win rate, 30% to 60%. Mixes that win fewer are left out; if none fits, the card says so and shows the nearest.', 'A box on top says what the search finds the best of, what it compares (2 or more ticks), what it uses only one option of (1 tick), and what stays as now (no tick). × clears one setting.', 'Each setting says the same under its name, and the option you have now is marked.'] },
       { v: '2026-12-24.397', pr: 303, title: 'Saved slots keep the Losing phase', pts: ['Signals → Fib and Trendline: Save keeps the Losing phase with the other settings, and a tap on the slot puts it back. Compare shows it as a row and counts it in each slot\'s results.', 'A slot saved before this has none: picking it turns the phase Off (its settings stay, so On brings them back). To keep it, turn it On and tap Save changes.', 'Auto trade: a strategy added from such a slot says Losing phase left out, as the live bot has none.'] },
       { v: '2026-12-24.396', pr: 302, title: 'Best settings: set the Max DD you accept', pts: ['Signals → Best settings → Options → Safety: Max DD in R, the same number as in the lists. Under 5R to 35R, or a range from 1-5R to 25-30R. Mixes outside it are left out; if none fits, the card says so and shows the nearest.', 'Least Net R: near mine 80%, 70% and 60%, so a calmer mix may make a little less than yours.'] },
@@ -30025,6 +30028,29 @@
       const d = i => i > 0 && graded[i - 1] ? graded[i - 1].pr.signal.date : graded.length ? graded[0].pr.signal.date : '';
       return { eq, dd: best.dd, from: d(Math.max(1, best.a)), to: d(best.b), sinceHigh: e - peak, atHigh: e >= peak - 1e-9 };
     }
+    // Under Max drawdown on top of Signals: the Demo account's own deepest fall (in %, so often another one than R's), its
+    // money from the high to the low, and its dates when they are not R's.
+    function plDemoFall(dm, eq) {
+      if (!dm || !dm.run.trades.length) return '';
+      const f = dm.run.fall, cur = dm.cfg.cur, m = v => money(v, cur, Math.abs(v) >= 1000 ? 0 : 2);
+      if (!f) return '<span class="pl-dfall" id="plDemoDD">Demo no fall</span>';
+      const a = f.a ? demoDay(f.a) : dm.run.trades[0].x.pr.signal.date, b = demoDay(f.b);
+      return '<span class="pl-dfall" id="plDemoDD" title="The Demo account\'s deepest fall from a high, in % of that high">Demo −' + dm.run.maxDDPct.toFixed(1) + '% · ' + m(f.from) + ' → ' + m(f.to)
+        + (a === eq.from && b === eq.to ? '' : '<span class="pl-span">' + esc(fmtDayYr(a) + ' – ' + fmtDayYr(b)) + '</span>') + '</span>';
+    }
+    // The small Demo line under each of the other numbers on top: the same figure over the trades the Demo account took, as its
+    // own page counts them (won = made money after fees, Avg and Profit factor in its money).
+    function plDemoLines(dm) {
+      if (!dm) return { n: '', win: '', avg: '', pf: '' };
+      const T = dm.run.trades, n = T.length, sum = f => T.reduce((a, t) => a + f(t), 0), gw = sum(t => Math.max(t.pnl, 0)), gl = sum(t => Math.max(-t.pnl, 0)), skN = dm.run.skips.length;
+      const line = (k, tip, v) => '<span class="pl-dfall" data-demo="' + k + '" title="Demo account: ' + tip + '">Demo ' + v + '</span>';
+      const o = { n: line('n', 'the alerts it took as trades, and the ones it could not', cxInt(n) + ' taken' + (skN ? ' · ' + cxInt(skN) + ' skipped' : '')), win: '', avg: '', pf: '' };
+      if (!n) return o;
+      o.win = line('win', 'trades that made money after fees', plPct(dm.run.wins / n * 100) + ' · ' + cxInt(dm.run.wins) + ' W · ' + cxInt(dm.run.losses) + ' L');
+      o.avg = line('avg', 'what one trade made on average, after fees', esc(signedMoney((gw - gl) / n, dm.cfg.cur)) + ' · ' + plRR(sum(t => t.x.r - (t.x.fee || 0)) / n));
+      o.pf = line('pf', 'money won ÷ money lost', pfFmt(gl > 0 ? gw / gl : gw > 0 ? Infinity : null));
+      return o;
+    }
     function plCurve(id, graded, title, withDd) {
       const rs = graded.map(x => x.o.r);
       let eqR = 0, peakR = 0;
@@ -30138,18 +30164,18 @@
       const k = document.getElementById('plKpiTop');
       const graded = sigGraded(pairs);
       if (!graded.length) { k.innerHTML = ''; return; }
-      const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded, pairs);
+      const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded, pairs), dl = plDemoLines(dm);
       const cur = dm ? dm.cfg.cur : 'USD';
-      const moneySub = dm ? (dm.cfg.mode === 'fixed' && !dm.cfg.bot ? signedMoney(st.tot * dm.cfg.fixed, cur) + ' at ' + money(dm.cfg.fixed, cur) + ' risk' : 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur)) : st.n + ' graded';
+      const moneySub = dm ? 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur) : st.n + ' graded';
       const sp = sigShown(sigPeriodRange(), sigView.span), spN = spanDays(sp.from, sp.to), spanOk = spN > 0;
       const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       k.innerHTML = plKpi([
         { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spN.toLocaleString() + (spN === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
-        { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts', id: 'plTrades' },
-        { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' },
-        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')), id: 'plAvg' },
-        { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' },
-        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : 'no fall' }
+        { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts' + dl.n, id: 'plTrades' },
+        { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' + dl.win },
+        { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')) + dl.avg, id: 'plAvg' },
+        { l: 'Profit factor', v: pfFmt(st.pf), sub: 'gross win / loss' + dl.pf },
+        { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: (st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : 'no fall') + plDemoFall(dm, eq), id: 'plDD' }
       ], 'top');
     }
 
