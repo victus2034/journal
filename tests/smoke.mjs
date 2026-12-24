@@ -5310,7 +5310,7 @@ async function demoBotRun(seed) {
     const rows = await page.$$eval('#sigDemoTrades tbody tr[data-skip]', els => els.map(e => e.dataset.skip + ': ' + e.innerText.replace(/\s+/g, ' ').trim().replace(/^.*Skipped: /, '')));
     check(rows.length === 4 && rows[0] === 'kill: kill switch, $6.00 under the best point (limit $6.00)' && rows[1] === 'coin: this coin already has a trade or a waiting order' && rows[2] === 'side: 2 new buys already that day' && /^big: 1 min order \(0\.002 BTC\) = \$120\.00 risks \$6\.00 at this stop, more than 2× the \$2\.00 planned$/.test(rows[3]), 'skipped rows: ' + JSON.stringify(rows));
     check(/^Skipped 4 would have made \+3\.00R \(2 of 4 won\)/.test(await text('#sigDemoSkips')), 'skipped alerts summed: ' + await text('#sigDemoSkips'));
-    // Changed for the Demo only (v.382): each pick by hand, and the bot's settings stay as they are, word for word.
+    // Changed for the Demo only (v.383): each pick by hand, and the bot's settings stay as they are, word for word.
     const bot0 = await page.evaluate(() => JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]));
     const liveSame = async w => check(await page.evaluate(() => JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)])) === bot0, w + ': the live bot\'s settings changed');
     const tap = (k, v) => page.click('#sigDemoBotSet [data-drk="' + k + '"][data-drv="' + v + '"]'), rules = () => page.evaluate(() => JSON.stringify(demoRaw().rules || null));
