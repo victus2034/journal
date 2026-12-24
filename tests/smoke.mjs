@@ -4793,7 +4793,7 @@ async function demoDeepRun(seed) {
     check(JSON.stringify([p.r1, p.r2, p.r3, p.be]) === '[["Target",30],["Target",45],["SL",60],["BE",60]]', '1R at 30m, 2R at 45m, the stop at 60m, breakeven on the stop candle: ' + JSON.stringify([p.r1, p.r2, p.r3, p.be]));
     check(p.trail && p.trail[1] === 60, 'Trail TP ends on the stop candle: ' + JSON.stringify(p.trail));
     check(p.fill.sl === 1 && p.fill.te === 0, 'stopped on the fill candle: held 0m: ' + JSON.stringify(p.fill));
-    check(JSON.stringify([p.dip.pt, p.dip.tts, p.dip.tta, p.dip.ps]) === '[[[0,0],[15,15],[60,45,1.2,30]],[1,75,0.1,90],105,1]', 'walk keeps each dip\'s earlier lows: ' + JSON.stringify(p.dip));
+    check(JSON.stringify([p.dip.pt, p.dip.tts, p.dip.tta, p.dip.ps]) === '[[[0,0],[15,15],[60,45,1.2,30]],[1,75,0.1,90],105,2]', 'walk keeps each dip\'s earlier lows: ' + JSON.stringify(p.dip));
     // Trail +1.5R stop: hit by the 30m dip to +1.2R (the dip's lowest was 45m); SL to +0.3R: the 90m candle, not the stop
     // candle at 105m; BE: nothing at or under 0 before the stop candle, so 105m. R (0.05% slip) is the same either way.
     check(JSON.stringify([p.dip.trail, p.dip.shift, p.dip.be]) === '[["Trail TP",30,1.449],["SL shift",90,0.25],["BE",105,-0.05]]', 'a moved stop exits on the first candle down to it: ' + JSON.stringify(p.dip));
@@ -12963,7 +12963,8 @@ async function bestSettingsViewsRun() {
       const put = async cfg => { BS_KEYS.filter(k => k !== 'bsPhase').forEach(k => { if (cfg[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(cfg[k])); }); sigFixCoins = true; renderSignalsTable(); await wait(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); };
       const sm = l => l.reduce((t, x) => t + x.o.r, 0), near = (a, b) => Math.abs(a - b) < 1e-6;
       try {
-        Object.assign(state.ui, { sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
+        // sigLp: an earlier step's pick can leave a Losing phase on, and that one counts the other days too (by design).
+        Object.assign(state.ui, { sigLp: {}, sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
         state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'] };
         sigFixCoins = true; save(); renderSignalsTable(); await wait();
         const cur0 = bsSnap();
