@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-23.379">
+  <meta name="app-version" content="2026-12-24.382">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1106,14 +1106,16 @@
     .cx-un{margin-top:1.1rem}.cx-un+.pl-pager .pl-a{flex:none;white-space:nowrap}
     @media (min-width:1100px){
       .vt-fq td{height:37px;padding-top:.3rem;padding-bottom:.3rem}.vt-fq .fq-h>td,.vt-fy .fq-h>td{height:28px;padding-top:.2rem;padding-bottom:.2rem}.vt-fq :is(th,td){padding-left:.55rem;padding-right:.55rem}
-      .vt-fq th:nth-child(1){width:19%}.vt-fq th:nth-child(2){width:12.5%}.vt-fq th:nth-child(3){width:18%}.vt-fq th:nth-child(4){width:7.5%}.vt-fq th:nth-child(5){width:12%}.vt-fq th:nth-child(6){width:9.5%}
+      .vt-fq th:nth-child(1){width:17%}.vt-fq th:nth-child(2){width:12.5%}.vt-fq th:nth-child(3){width:19%}.vt-fq th:nth-child(4){width:6.5%}.vt-fq th:nth-child(5){width:6%}.vt-fq th:nth-child(6){width:11%}.vt-fq th:nth-child(7){width:9.5%}.cx-two:has(#plFqT,#plBestFq) .cx-facts>div{padding-top:.16rem;padding-bottom:.22rem}
       .vt-fq th:nth-child(3),.vt-fq td:is(.br,.wd):nth-child(3){padding-left:1.5rem}.vt-fq .bk-b.mo{margin-right:calc(var(--c)*.5rem + .9rem)}
       .vt-fw th:nth-child(1){width:16%}.vt-fw th:nth-child(2){width:6%}.vt-fw th:nth-child(3){width:10%}.vt-fw td{height:35px;padding-top:.25rem;padding-bottom:.25rem}.vt-fw td:last-child,.vt-fw th:last-child{padding-left:1.8rem}
       .vt-fy th:nth-child(1){width:18%}.vt-fy th:nth-child(2){width:27%}.vt-fy th:nth-child(4){width:14%}.vt-fy td{height:37px;padding-top:.3rem;padding-bottom:.3rem}.vt-fy .pl-tot .pl-s{font-weight:400}
       .vt-fc th:first-child{width:37%}.vt-fc td{height:44px}
     }
+    /* Where a number and its grey words do not fit one line, the words go under it whole. */
+    @media (min-width:640px){.vt-fq td:is(:last-child,:nth-child(6)):not(.wd){white-space:normal}.vt-fq td:is(:first-child,:last-child,:nth-child(6)) .pl-s{display:inline-block;white-space:nowrap}}
     @media (min-width:640px) and (max-width:1279.98px){
-      .vt-fq td:first-child .pl-s{display:block}.vt-fq th:nth-child(1){width:16.5%}.vt-fq th:nth-child(2){width:11%}.vt-fq th:nth-child(3){width:20%}.vt-fq th:nth-child(4){width:7%}.vt-fq th:nth-child(5){width:12%}.vt-fq th:nth-child(6){width:9%}
+      .vt-fq td:first-child .pl-s{display:block}.vt-fq th:nth-child(1){width:15.5%}.vt-fq th:nth-child(2){width:10.5%}.vt-fq th:nth-child(3){width:18.5%}.vt-fq th:nth-child(4){width:7%}.vt-fq th:nth-child(5){width:6.5%}.vt-fq th:nth-child(6){width:11.5%}.vt-fq th:nth-child(7){width:8.5%}
       .vt-fq :is(th:nth-child(3),td:is(.br,.wd):nth-child(3)){padding-left:1.1rem!important}.vt-fq .bk-b.mo{margin-right:calc(var(--c)*.5rem + .9rem)}
       .vt-fw th:nth-child(1){width:21%}.vt-fw th:nth-child(2){width:6%}.vt-fw th:nth-child(3){width:10%}.vt-fw :is(th,td):last-child{padding-left:1.1rem!important}
       .vt-fy th:nth-child(1){width:23.5%}.vt-fy th:nth-child(2){width:33%}.vt-fy th:nth-child(4){width:12.5%}.vt-fy .bk-b.mo{margin-right:calc(var(--c)*.5rem + 1.2rem)}
@@ -1122,8 +1124,8 @@
     @media (min-width:760px) and (max-width:1099.98px){.cx-two .vw-g:has(.vt-fc){grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media (max-width:639.98px){
       .fq-m{display:inline}.fq-seg.pl-seg.sm .pl-chip{padding-left:.4rem;padding-right:.4rem}
-      /* How often: the main number stands beside the name, the others under the bar. */
-      body.pro-lap .pl-t.pl-stack.vt-fq tr:not(.fq-h) td:first-child{grid-column:1/3}body.pro-lap .pl-t.pl-stack.vt-fq td:nth-child(2):not([colspan]){display:block;grid-column:3;grid-row:1;order:-2;text-align:right;font-size:13.5px;line-height:1.4}body.pro-lap .pl-t.pl-stack.vt-fq td:nth-child(2):not([colspan])::before{display:none}.vt-fq td:nth-child(2)>.cv{display:inline}
+      /* How often: the main number stands beside the name, the others under the bar, three to a line. */
+      .pl-t.pl-stack.vt-fq tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}body.pro-lap .pl-t.pl-stack.vt-fq tr:not(.fq-h) td:first-child{grid-column:1/3}body.pro-lap .pl-t.pl-stack.vt-fq td:nth-child(2):not([colspan]){display:block;grid-column:3;grid-row:1;order:-2;text-align:right;font-size:13.5px;line-height:1.4}body.pro-lap .pl-t.pl-stack.vt-fq td:nth-child(2):not([colspan])::before{display:none}.vt-fq td:nth-child(2)>.cv{display:inline}
       .vt-fc td{height:36px}.vt-fc th:first-child,.vt-fc td:first-child{width:37%}.vt-fq .bk-b.mo{margin-right:calc(var(--c)*.5rem + 4.9rem)}
     }
     .cx-more{margin-top:.9rem}
@@ -5942,7 +5944,7 @@
       if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { sigView.mkt.pre = sigLimitOn() || lpOnT ? preLimit : sigView.pairs; const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
       sigView.span = sigCover(sigSpanOf(inView), range);
       // What the rule filters worked on: the note under them and the Calendar's empty months read who left the alerts out (sigLeftBy).
-      const left = sigView.left = plOn() ? { inView, kept: sigView.pairs, o: { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, rest: [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]] } : null;
+      const left = sigView.left = plOn() ? { inView, kept: sigView.pairs, o: { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, rest: [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]], coins: () => fqCoins(chanPairs, assetKeep, coinKeepOf(coinSet)) } : null;
       sigView.gap = left && sigGapOf(left.inView, left.kept, left.o, left.rest);
       // The first bit becomes the view's days once it is known (filters appended after it stay).
       if (hint && !state.ui.sigDay && hint.innerText.indexOf(hintHead) === 0) hint.innerText = (sigPeriod().mode === "all" ? "All · " : "") + (sigSpanText(range, sigView.span) || "no alerts") + hint.innerText.slice(hintHead.length);
@@ -19944,7 +19946,7 @@
         const g = sigGraded(bp.pairs).filter(x => !(bx && x.o.r > bx));
         if (!g.length) return null;
         sigView = Object.assign({}, was, { span: bp.cov });
-        try { const V = Object.assign(cxView(g, bp.pairs), { cfg: c }); V.rows = fqRows(V, fqOf(V)); return V; } finally { sigView = was; }
+        try { const V = Object.assign(cxView(g, bp.pairs), { cfg: c, coins: fqCoins(bp.base) }); V.rows = fqRows(V, fqOf(V)); return V; } finally { sigView = was; }
       })));
     }
     const bsTone = v => v == null ? 'text-slate-400' : v >= 0 ? 'text-emerald-400' : 'text-rose-400';
@@ -28583,6 +28585,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.382', pr: 289, title: 'Trade frequency shows the number of coins', pts: ['Backtest report → Trade frequency → How often: the box on the right has Coins. It says how many your view follows and if fewer coins is why there were fewer trades, or if it is something else. The table has the number for each year or month', 'A coin counts from its first alert, so new ones join later. A Coins filter says how many it leaves out, and the Indian market counts stocks', 'Why no trade has the number too, and Best settings shows the best mix\'s next to yours'] },
       { v: '2026-12-23.379', pr: 286, title: 'Compare every way: 2 or 3 searches at a time', pts: ['Best settings → Every way runs up to 3 searches side by side, with the same answers in much less time. The progress box lists each search running', 'Searches at a time (1, 2, 3) sets how many. It starts on what your device can carry: each can need about 2 GB of memory, and phones start on 1', 'A search keeps its speed when another tab is in front (Chrome slowed it down there), and needs less memory. Prices load before it starts, so the same search always gives the same answer'] },
       { v: '2026-12-23.378', pr: 285, title: 'Best settings is 3 to 4 times faster', pts: ['Quick, Deep, Thorough, Every mix, Walk-forward, Best for bullish / bearish days and Compare every way all search faster. On the same alerts a Quick search went from 134 to 32 seconds and a full Deep one from about 10 to 3 minutes', 'The answers are the same as before: every number was compared, old against new'] },
       { v: '2026-12-23.377', pr: 284, title: 'Audit: faster, time left, nothing cut', pts: ['Best settings shows the time left while it searches, also for Compare every way. A Deep search is about 40% quicker and the Signals tabs redraw about 30% quicker, with the same numbers', 'Fixed: when Delta did not answer, CoinDCX and NSE prices were skipped too, so some alerts had no result. And Best settings could be 1 to 3 trades off your tab on a mix with only Max trades on', 'Every tab checked at 7 screen sizes: long lines in What may change, coin lists, table heads and amounts no longer get cut'] },
@@ -29962,35 +29965,68 @@
       return g;
     }
 
+    // The coins a view follows (v.382, lakky 2026-12-24: "show number of cryptos or coins so it will help to know the reason of less trades is
+    // because of less coins or something else"); on the Indian market its stocks. Each counts from the day of its first alert, whatever the
+    // Period: one listed later joins later, so an early year has fewer. pairs: the channel's alerts on every date, asset / coin: the Assets and
+    // Coins filters. by(day): how many there were by then, say(day): the same in words, coin(day): without the
+    // stocks, off: how many your Coins (or Stocks) filter leaves out.
+    function fqCoins(pairs, asset, coin) {
+      const name = new Map(), at = new Map(), out = new Set(), nse = new Set(), top = sigStockTop() && pairs.every(pr => isNseSig(pr.signal)) ? sigStockTop() : 0, big = g => { const r = stockRankOf(g); return r && r <= top; };
+      pairs.forEach(pr => {
+        const g = pr.signal; if (asset && !asset(g)) return;
+        let c = name.get(g.symbol); if (!c) name.set(g.symbol, c = plCoin(g));
+        if ((coin && !coin(g)) || (top && !big(g))) { out.add(c); return; }
+        const d = plDay(pr), was = at.get(c); if (!was || d < was) at.set(c, d); if (!was && isNseSig(g)) nse.add(c);
+      });
+      const days = L => L.map(c => at.get(c)).sort(), D = days([...at.keys()]), S = days([...nse]), upTo = (L, d) => { const t = fqIso(d); let i = 0; while (i < L.length && L[i] <= t) i++; return i; }, by = d => upTo(D, d), no = d => by(d) - upTo(S, d);
+      return { by, coin: no, say: d => { const c = no(d), s = by(d) - c; return [c || !s ? cxN(c, 'coin') : '', s ? cxN(s, 'stock') : ''].filter(Boolean).join(', '); }, l: !S.length ? 'Coins' : S.length === D.length ? 'Stocks' : 'Coins, stocks', off: out.size, pick: top ? 'Stocks filter (Top ' + top + ')' : 'Coins filter (' + (SIG_COIN_MODES.find(x => x.k === sigCoinMode()) || {}).label + ')' };
+    }
+    const fqCoinsOf = V => V.coins || (V.coins = !V.cfg && sigView && sigView.left && sigView.left.coins ? sigView.left.coins() : fqCoins(V.pairs));
+    // Do fewer coins explain the years (or months) with fewer trades? few: the first ones, with under 90% of the coins there are now. The coins
+    // account for the part of their gap that is left when each of their coins trades as often as a coin did in the other years. A row of a few
+    // days (a year or a month just begun) says nothing yet.
+    function fqCoinSay(C, n, Y, year, end) {
+      if (C.off) return 'your ' + C.pick + ' leaves out ' + cxInt(C.off);
+      if (/,/.test(C.l)) return C.say(end);
+      const R = Y.filter(r => r.d >= (year ? 60 : 15)), few = R.filter(r => r.c < n * 0.9), rest = R.filter(r => r.c >= n * 0.9), unit = year ? 'year' : 'month'; if (R.length < 2 || !rest.length) return '';
+      const a = L => sum(L.map(r => r.n)) / sum(L.map(r => r.d)), each = sum(rest.map(r => r.n)) / sum(rest.map(r => r.c * r.d));
+      if (!few.length) { const lo = R[0].c, mo = R.map(r => r.mo); return (lo === n ? 'same every ' + unit : cxInt(lo) + ' to ' + cxInt(n) + ' each ' + unit) + (Math.min(...mo) < Math.max(...mo) * 0.75 ? ', so it is something else' : ''); }
+      const z = few[few.length - 1], who = few.length === 1 ? cxInt(z.c) + ' in ' + z.l : (few[0].c === z.c ? '' : cxInt(few[0].c) + ' to ') + cxInt(z.c) + ' in ' + (year || few[0].l.slice(-4) !== z.l.slice(-4) ? few[0].l : few[0].l.slice(0, -5)) + ' – ' + z.l;
+      const now = a(few), more = a(rest), part = (more - each * sum(few.map(r => r.c * r.d)) / sum(few.map(r => r.d))) / (more - now);
+      return who + (now >= more * 0.9 ? ', but no fewer trades then' : part >= 0.6 ? ', so fewer trades then' : part >= 0.3 ? ', part of why trades were fewer' : ', not the main reason for fewer trades');
+    }
+
     // The rows of How often: all the view, BTC's three trends, each year (each month inside one year). d: the days, n: the trades, td: the
-    // days with one, w: the longest wait (say: when), mo: trades a month; a view of a few days or weeks has no month to speak of.
+    // days with one, w: the longest wait (say: when), mo: trades a month; a view of a few days or weeks has no month to speak of. c: its coins
+    // by its last day (a trend's trades are crypto's alone, so its stocks do not count).
     function fqRows(V, F) {
       const { T, D, days } = F, btc = V.pairs.some(pr => !isNseSig(pr.signal)), mix = btc && V.pairs.some(pr => isNseSig(pr.signal));
       const [unit, len, sub] = days >= 28 ? ['month', 30.44, 'week'] : days >= 7 ? ['week', 7, 'day'] : ['day', 1, ''];
-      const row = (l, sub, d, n, td, w, say) => ({ l, sub, d, n, td, w, mo: n / (d || 1) * len, say }), came = (a, b) => { const xs = D.filter(q => q[0] >= a && q[0] < b); return [sum(xs.map(q => q[1].length)), xs.length]; };
+      const C = fqCoinsOf(V), nC = C.by(V.Z), row = (l, sub, d, n, td, w, say) => ({ l, sub, d, n, td, w, mo: n / (d || 1) * len, say, c: nC }), came = (a, b) => { const xs = D.filter(q => q[0] >= a && q[0] < b); return [sum(xs.map(q => q[1].length)), xs.length]; };
       const year = cxY(V.A) !== cxY(V.Z), clip = (a, b) => F.W.map(w => ({ a: Math.max(w.a, a), b: Math.min(w.b, b) })).filter(w => w.b > w.a).map(w => ({ ...w, n: w.b - w.a })).reduce((p, q) => q.n > p.n ? q : p, { n: 0 });
       const all = row('Overall', '', days, T.length, D.length, (F.top[0] || { n: 0 }).n, F.top[0] && F.top[0].n > 1 ? cxSpan(F.top[0].a, F.top[0].b) : '');
-      const Y = V.axis(year).map(y => { const a = Math.max(V.A, cxNo(y.y, y.m, 1)), b = Math.min(V.Z + 1, cxNo(y.y, y.m + (year ? 12 : 1), 1)), [c, td] = came(a, b), w = clip(a, b); return { ...row(y.l, '', b - a, c, td, w.n, w.n > 1 ? cxDm(w.a) + ' – ' + cxDm(w.b) : ''), f: a, t: b - 1 }; });
-      const Tr = btc ? fqTrends(V, F).map(t => ({ ...row(t.l, pct(t.share) + ' of the time', t.days, t.n, t.td, t.w, ''), k: t.k, of: ' ' + t.l.toLowerCase() })) : [];
-      return { all, Tr, Y, year, unit, sub, came, trends: 'In each BTC trend' + (mktTf() === '4h' ? ' (4h)' : '') + (mix ? ', crypto trades' : '') };
+      const Y = V.axis(year).map(y => { const a = Math.max(V.A, cxNo(y.y, y.m, 1)), b = Math.min(V.Z + 1, cxNo(y.y, y.m + (year ? 12 : 1), 1)), [c, td] = came(a, b), w = clip(a, b); return { ...row(y.l, '', b - a, c, td, w.n, w.n > 1 ? cxDm(w.a) + ' – ' + cxDm(w.b) : ''), f: a, t: b - 1, c: C.by(b - 1) }; });
+      const Tr = btc ? fqTrends(V, F).map(t => ({ ...row(t.l, pct(t.share) + ' of the time', t.days, t.n, t.td, t.w, ''), k: t.k, of: ' ' + t.l.toLowerCase(), c: C.coin(V.Z) })) : [];
+      return { all, Tr, Y, year, unit, sub, came, coins: { ...C, n: nC, why: fqCoinSay(C, nC, Y, year, V.Z) }, trends: 'In each BTC trend' + (mktTf() === '4h' ? ' (4h)' : '') + (mix ? ', crypto trades' : '') };
     }
     const PL_FQV = {
       often(V, F) {
-        const { T, D, end, now, usual, days, open } = F, n = T.length, ev = days / D.length, per = n / D.length, few = per % 1, { all, Tr, Y, year, unit, sub, came, trends } = V.rows || (V.rows = fqRows(V, F));
+        const { T, D, end, now, usual, days, open } = F, n = T.length, ev = days / D.length, per = n / D.length, few = per % 1, { all, Tr, Y, year, unit, sub, came, trends, coins: C } = V.rows || (V.rows = fqRows(V, F));
         const hi = Math.max(...[all].concat(Tr, Y).map(r => r.mo)), room = hi.toFixed(1).length, inDays = (v, r) => fqDays(v).replace(' ', (r.of || '') + ' ');
         const name = (r, b) => (b ? '<b>' : '') + esc(r.l) + (b ? '</b>' : '') + (r.sub ? ' <span class="pl-s">' + r.sub + '</span>' : '');
-        const cells = (r, b) => [name(r, b), '<span class="fq-m">every </span><b class="fq-e">' + fqDays(r.d / r.td) + '</b>', fqBar(r.mo, hi, r.mo.toFixed(1) + '<span class="fq-m"> a ' + unit + '</span>', b ? 'ink' : '', room), cxInt(r.n), cxInt(r.td) + ' <span class="pl-s">' + (r.td > Math.round(r.d) ? 'in ' : 'of ') + cxInt(r.d) + '</span>', (r.n / r.td).toFixed(1), inDays(r.w, r) + (r.say ? ' <span class="pl-s">' + r.say + '</span>' : '')];
+        const cells = (r, b) => [name(r, b), '<span class="fq-m">every </span><b class="fq-e">' + fqDays(r.d / r.td) + '</b>', fqBar(r.mo, hi, r.mo.toFixed(1) + '<span class="fq-m"> a ' + unit + '</span>', b ? 'ink' : '', room), cxInt(r.n), cxInt(r.c), cxInt(r.td) + ' <span class="pl-s">' + (r.td > Math.round(r.d) ? 'in ' : 'of ') + cxInt(r.d) + '</span>', (r.n / r.td).toFixed(1), inDays(r.w, r) + (r.say ? ' <span class="pl-s">' + r.say + '</span>' : '')];
         // V.cfg: a mix of Best settings, not the view on screen, so the reasons (sigView.left) are not known.
         const off = r => r.k && !r.d ? 'BTC was not' + r.of + ' in these days' : 'No trade in ' + inDays(r.d, r) + (V.cfg ? '' : ': ') + (V.cfg ? '' : !r.k ? fqLead(r) : mktFilter() && !['long', 'short'].some(s => mktDayPass(mktFilter(), r.k, s)) ? 'your BTC day filter (' + mktFilterLabel(mktFilter()) + ') skips them' : 'no alert passed your filters');
         const line = r => r.td ? cells(r) : { cells: [name(r), '<b class="fq-e">never</b>', '<span class="fq-no">' + esc(off(r)) + '</span>'], last: 1 }, head = full => ({ full, cls: 'fq-h' });
         const rows = [{ cells: cells(all, 1), cls: 'fq-all' }].concat(Tr.length ? [head(trends)] : [], Tr.map(line), Y.length > 1 ? [head('In each ' + (year ? 'year' : 'month'))].concat(Y.map(line)) : []);
         const M = V.axis(false).map(m => ({ l: m.l, n: came(m.a, cxNo(m.y, m.m + 1, 1))[0] })), busy = M.reduce((a, b) => b.n > a.n ? b : a), none = M.filter(m => !m.n), at = cxSplit(V, plHour).sort((a, b) => b.st.n - a.st.n)[0];
         return { q: 'How often does a trade come?', a: ['A trade comes ', ev < 1.15 ? 'almost every day' : 'about every ' + fqDays(ev < 3 ? ev : Math.round(ev)), ': ' + cxN(V.n, 'trade') + (open ? ' and ' + cxInt(open) + ' still open' : '') + ' on ' + cxInt(D.length) + ' of ' + cxN(days, 'day') + ', ' + (per < 1.25 ? 'one' : few > 0.25 && few < 0.75 ? Math.floor(per) + ' or ' + Math.ceil(per) : 'about ' + Math.round(per)) + ' at a time.'],
-          main: plTbl([[''], ['A trade comes every', 1], ['Trades a ' + unit, 0, '', 'br'], ['Trades', 1], ['Days with a trade', 1], ['Trades that day', 1], ['Longest wait', 1, '', 'w2']], rows, { id: 'plFqT', cls: 'pl-stack t1 vt vt-fq', whole: 1 }),
+          main: plTbl([[''], ['A trade comes every', 1], ['Trades a ' + unit, 0, '', 'br'], ['Trades', 1], [C.l, 1], ['Days with a trade', 1], ['Trades that day', 1], ['Longest wait', 1, '', 'w2']], rows, { id: 'plFqT', cls: 'pl-stack t1 vt vt-fq', whole: 1 }),
           facts: [cxF(now ? 'Right now' : 'At the end', end.n ? cxN(end.n, 'day') + ' without a trade' : 'A trade came', end.n ? 'the last one came on ' + cxDmy(F.z) + F.last : (now ? 'today' : 'on the last day') + F.last), usual == null ? null : cxF('Usual wait', fqDays(usual), pct(F.most * 100) + ' of the waits are ' + fqDays(usual) + ' or less'),
-            sub ? cxF('Trades a ' + sub, (n / days * (sub === 'week' ? 7 : 1)).toFixed(1), days >= 180 ? 'about ' + cxInt(n / days * 365) + ' a year' : cxN(n, 'trade') + ' in ' + cxN(days, 'day')) : null, M.length > 1 ? cxF('Busiest month', cxN(busy.n, 'trade'), busy.l) : null, M.length > 1 ? cxF('Months with no trade', none.length ? none.length + ' of ' + M.length : 'None', none.length ? none.slice(-3).map(m => m.l).join(', ') + (none.length > 3 ? ' …' : '') : 'every month had one') : null,
+            sub ? cxF('Trades a ' + sub, (n / days * (sub === 'week' ? 7 : 1)).toFixed(1), days >= 180 ? 'about ' + cxInt(n / days * 365) + ' a year' : cxN(n, 'trade') + ' in ' + cxN(days, 'day')) : null,
+            cxF(C.l, cxInt(C.n), C.why || (h => (C.n === 1 ? 'it' : h === C.n ? 'every one' : cxInt(h) + ' of them') + ' had a trade')(new Set(T.map(x => plCoin(x.g))).size), '', 'plFqCoins'), M.length > 1 ? cxF('Busiest month', cxN(busy.n, 'trade'), busy.l) : null, M.length > 1 ? cxF('Months with no trade', none.length ? none.length + ' of ' + M.length : 'None', none.length ? none.slice(-3).map(m => m.l).join(', ') + (none.length > 3 ? ' …' : '') : 'every month had one') : null,
             at ? cxF('Usual time', at.l.replace(' daily close', ''), pct(at.st.n / V.n * 100) + ' come ' + (/close/.test(at.l) ? 'at the daily close' : 'then')) : null],
-          cls: 'cx-sm', how: 'A trade comes every = all days ÷ days with a trade.' + (Tr.length ? ' A trend\'s row counts only the days BTC spent in that trend, its longest wait too.' : '') + (Tr.some(r => r.td > Math.round(r.d)) ? ' A date can have hours of two trends, so a busy one can have a trade on more dates than it has days.' : '') + (open ? ' The ' + (open === 1 ? 'trade' : cxInt(open)) + ' still open count' + (open === 1 ? 's' : '') + ' too.' : '') };
+          cls: 'cx-sm', how: 'A trade comes every = all days ÷ days with a trade. ' + C.l + ' = how many had an alert by then.' + (Tr.length ? ' A trend\'s row counts only that trend\'s days, its longest wait too.' : '') + (Tr.some(r => r.td > Math.round(r.d)) ? ' A date can have hours of two trends, so a busy one can have a trade on more dates than it has days.' : '') + (open ? ' The ' + (open === 1 ? 'trade' : cxInt(open)) + ' still open count' + (open === 1 ? 's' : '') + ' too.' : '') };
       },
       waits(V, F) {
         const { D, top, end, now, usual } = F, long = top.filter(w => w.n > 14).length, open = plFqAll && long > 5, T5 = top.filter(w => w.n > 1).slice(0, open ? long : 5), q = 'How long can it go without a trade?';
@@ -30026,7 +30062,7 @@
         const top = R[0] || S[0], made = most ? ' Most alerts become a trade.' : ' About ' + in1 + ' alerts becomes a trade.';
         return { q, a: top ? ['', top.l + ' stops the most', ': it left out ' + cxInt(top.n) + ' of ' + cxN(all, 'alert') + ' (' + fqPct(top.n, all) + ').' + made] : ['', 'Nothing left out', ': every alert in this view is kept.'],
           main: plTbl([['Filter'], ['Your setting', 0, '', 'w3'], ['Alerts it left out', 0, '', 'br'], ['This one alone', 1]], rows, { id: 'plFqWhy', cls: 'pl-stack t1 vt vt-fy', whole: 1 }),
-          facts: [cxF('Alerts that came', cxInt(all), (all / F.days).toFixed(1) + ' a day'), cxF('Became trades', cxInt(n), fqPct(n, all) + (most ? ' of the alerts' : ', about ' + in1)), cxF('Days with no trade', quiet ? cxInt(quiet) : 'None', quiet ? 'of ' + cxN(F.days, 'day') + ', ' + pct(quiet / F.days * 100) : 'every day had one')].concat(!quiet ? [] :
+          facts: [cxF('Alerts that came', cxInt(all), (all / F.days).toFixed(1) + ' a day, from ' + fqCoinsOf(V).say(V.Z)), cxF('Became trades', cxInt(n), fqPct(n, all) + (most ? ' of the alerts' : ', about ' + in1)), cxF('Days with no trade', quiet ? cxInt(quiet) : 'None', quiet ? 'of ' + cxN(F.days, 'day') + ', ' + pct(quiet / F.days * 100) : 'every day had one')].concat(!quiet ? [] :
             [cxF('All alerts left out', cxN(left, 'day'), pct(left / quiet * 100) + ' of the days with no trade'), cxF('No alert came at all', cxN(none, 'day'), idle ? 'and on ' + cxN(idle, 'day') + ' one passed with no result' : pct(none / quiet * 100) + ' of the days with no trade')]),
           how: 'One alert can fail several filters, so the bars add up to more than the alerts. This one alone = every other filter let them through: what comes back without it.' };
       },
@@ -31358,7 +31394,7 @@
       const lo = a.all, q2 = b && b.all;
       return { q: 'How often does the best mix trade?', a: ['A trade comes ', 'every ' + fqDays(lo.d / lo.td), (q2 ? ', yours every ' + fqDays(q2.d / q2.td) : '') + '. The longest it went without one was ' + cxN(lo.w, 'day') + (lo.say ? ' (' + lo.say + ')' : '') + (q2 ? ', yours ' + cxN(q2.w, 'day') : '') + '.'],
         main: plTbl([[''], ['A trade comes every', 1]].concat(b ? [['Yours now', 1]] : [], [['Longest wait', 1]], b ? [['Yours now', 1]] : [], [['Trades', 1]], b ? [['Yours now', 1]] : []), rows, { id: 'plBestFq', cls: 'pl-stack t1 vt vt-oy', whole: 1 }),
-        facts: [cxF('Your limits', !lims.length ? 'None' : late.length ? 'Not passed' : lims.length > 1 ? 'Both kept' : 'Kept', !lims.length ? 'set them in Options' : lims.join(', '), !lims.length ? '' : late.length ? 'neg' : 'pos'), cxF('Right now', e1 ? cxN(e1, 'day') + ' without a trade' : 'A trade came today', ys(e2, dy)), cxF('Trades a week', w1, ys(w2, x => x)),
+        facts: [cxF('Your limits', !lims.length ? 'None' : late.length ? 'Not passed' : lims.length > 1 ? 'Both kept' : 'Kept', !lims.length ? 'set them in Options' : lims.join(', '), !lims.length ? '' : late.length ? 'neg' : 'pos'), cxF('Right now', e1 ? cxN(e1, 'day') + ' without a trade' : 'A trade came today', ys(e2, dy)), cxF('Trades a week', w1, ys(w2, x => x)), cxF(a.coins.l, cxInt(a.coins.n), b ? ys(b.coins.n, cxInt) : a.coins.why, '', 'plBestCoins'),
           u1 == null ? null : cxF('Usual wait', fqDays(u1), ys(u2, fqDays)), m1[1] > 1 ? cxF('Months with no trade', m1[0] + ' of ' + m1[1], m2 ? 'yours ' + m2[0] + ' of ' + m2[1] : '') : null, cxF('Days with a trade', cxInt(lo.td), 'of ' + cxN(lo.d, 'day') + (q2 ? ', yours ' + cxInt(q2.td) : ''))],
         cls: 'cx-sm', how: 'Counted as in Backtest report, Trade frequency: a trade comes every = all days ÷ days with a trade.' + (a.Tr.length ? ' A trend\'s row counts only the days BTC spent in that trend, its longest wait too.' : '') + (o1 || o2 ? ' Trades still open count too (' + o1 + (b ? ', yours ' + o2 : '') + ').' : '') };
     }
