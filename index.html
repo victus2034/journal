@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-24.392">
+  <meta name="app-version" content="2026-12-24.393">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -23758,14 +23758,16 @@
     // How much capital, risk and leverage the live bot's backtest asks for, what its worst weeks look like, and which stop and
     // exit have worked best. Money is in USDT (the bot's unit) and shown in the ₹ / $ the journal is on (botMoney). Every number
     // is the backtest's closed trades at the risks now in Settings → Auto trade (the draft counts).
-    const BOT_ACCT_RUNS = 1500, BOT_ACCT_FIT = 0.9;
+    const BOT_ACCT_RUNS = 1500, BOT_ACCT_FIT = 0.9, BOT_ACCT_PICK = ["goal", "need", "safe", "now"];
     function botAcctUi() {
       const o = state.ui.botAcct && typeof state.ui.botAcct === "object" ? state.ui.botAcct : {}, n = (v, hi) => typeof v === "number" && isFinite(v) && v > 0 && v <= hi ? v : 0;
-      return { cap: n(o.cap, 1e9), target: n(o.target, 1e9), dd: n(o.dd, 90) || 20, ddAmt: n(o.ddAmt, 1e9), mode: o.mode === "amt" ? "amt" : "pct" };
+      return { cap: n(o.cap, 1e9), target: n(o.target, 1e9), dd: n(o.dd, 90) || 20, ddAmt: n(o.ddAmt, 1e9), mode: o.mode === "amt" ? "amt" : "pct", pick: BOT_ACCT_PICK.indexOf(o.pick) !== -1 ? o.pick : "", grow: o.grow === true };
     }
     function botAcctSet(k, raw) {
       const t = String(raw).trim().replace(",", "."), o = botAcctUi();
       if (k === "mode") o.mode = raw === "amt" ? "amt" : "pct";
+      else if (k === "pick") o.pick = raw;
+      else if (k === "grow") o.grow = raw === "1";
       else {
         const x = t === "" ? 0 : Number(t);
         if (!isFinite(x) || x < 0) { toast("A number, please"); renderSignalsTable(); return; }
@@ -23794,10 +23796,10 @@
     }
     // The dip the user accepts, in USDT: an amount, or a % of the capital.
     function botAcctLimit(u) { return u.mode === "amt" ? u.ddAmt : u.cap > 0 ? u.cap * u.dd / 100 : 0; }
-    function botAcctCalc(trades, c, u, free) {
+    function botAcctCalc(trades, c, u, free, span) {
       const done = trades.filter(x => x.r != null).sort((a, b) => a.t1 - b.t1), out = { n: done.length };
       if (done.length < 2) return out;
-      const usd = done.map(x => x.usd), total = usd.reduce((t, v) => t + v, 0), days = Math.max(30, (done[done.length - 1].t1 - done[0].t0) / 864e5), months = days / 30.44;
+      const usd = done.map(x => x.usd), total = usd.reduce((t, v) => t + v, 0), days = Math.max(30, span || (done[done.length - 1].t1 - done[0].t0) / 864e5), months = days / 30.44;
       let eq = 0, pk = 0, dd = 0, worstRun = 0, worstRunN = 0, cur = 0, curN = 0;
       done.forEach(x => {
         eq += x.usd; pk = Math.max(pk, eq); dd = Math.max(dd, pk - eq);
@@ -23861,10 +23863,10 @@
     }
     // Monthly income goal: everything at the risk that earns the target a month on average (plan "Your target").
     // Money scales with the risk, so a loss takes |loss| / target months to earn back at the average pace.
-    function botAcctGoal(a, trades, c, u, tp, done) {
+    function botAcctGoal(a, trades, c, u, tp, done, held) {
       const f = tp.f, T = a.avgMonth * f, ddPct = u.dd > 0 ? u.dd : 20, perTrade = a.total / a.n * f;
       const ps = done.map(x => x.p).sort((x, y) => x - y), stop = ps.length ? ps[Math.floor(ps.length / 2)] : 0;
-      const mg = botAcctMargin(trades, c, f, c.maxLev).peak, capDip = tp.dip / (ddPct / 100), capMargin = mg / BOT_ACCT_FIT, cap = Math.max(capDip, capMargin);
+      const mg = held != null ? held : botAcctMargin(trades, c, f, c.maxLev).peak, capDip = tp.dip / (ddPct / 100), capMargin = mg / BOT_ACCT_FIT, cap = Math.max(capDip, capMargin);
       const back = loss => { const m = T > 0 ? Math.abs(loss) / T : Infinity; return { loss, m, days: m * 30.44, trades: perTrade > 0 ? Math.ceil(Math.abs(loss) / perTrade) : Infinity, pct: cap > 0 ? Math.abs(loss) / cap * 100 : 0 }; };
       const share = (arr, ok) => arr.length ? arr.filter(ok).length / arr.length : 0, base = a.avgMonth;
       const g = {
@@ -23884,6 +23886,143 @@
       };
       return g;
     }
+    // ---- The Account manager's plans (v.390, lakky: "if I am writing what a month I want, it should give me the risk I have to
+    // take plus the capital I need at least"). Every page plays the period's alerts again at a plan's own risk a trade and with its
+    // own capital as the wallet: whole order steps, and a trade that does not fit beside the open ones is left out, as CoinDCX
+    // refuses it (botSim's wallet). Up to v.389 they all read the bot's risk now, whatever was typed, and with the kill switch
+    // off in the bot only the trades that fit the real wallet. Plans: goal = what you want a month, on your capital; need = the
+    // same with the capital that keeps its bad-case dip inside the one you accept; safe = the most your capital makes inside that
+    // dip, at a risk the bot can be set to; now = the bot's risk today. Look only: nothing here writes to the bot.
+    function botAcctScale(c, risk) {
+      const z = Object.assign({}, c, { risk });
+      BOT_STRATS.forEach(s => { if (c[s.risk] > 0) z[s.risk] = c[s.risk] * risk / c.risk; });
+      return z;
+    }
+    // One run: the trades at this risk on this capital (0 = any size), in the shape botAcctCalc reads.
+    function botAcctRun(x, c, o, risk, cash) {
+      const z = botAcctScale(c, risk), sim = botSim(x.onItems, z, { coin: o.coin, kill: false, rate: o.rate, lp: x.lp, wallet: { cash: cash > 0 ? cash : 1e15 } });
+      const ps = sim.taken.map(it => slPct(it.pr.signal)).filter(p => p > 0).sort((a, b) => a - b), med = ps.length ? ps[Math.floor(ps.length / 2)] : 2, ev = [];
+      const trades = [];
+      sim.taken.forEach(it => {
+        const closed = it.st === "closed" && !!it.o, risk1 = it.w.risk;
+        ev.push([it.t, it.w.m, 1]); if (isFinite(it.end)) ev.push([it.end, -it.w.m, -1]);
+        if (closed || it.st === "open") trades.push({ s: it.s, p: slPct(it.pr.signal) > 0 ? slPct(it.pr.signal) : med, risk: risk1, r: closed ? it.o.r : null, usd: closed ? it.o.r * risk1 : null, t0: isFinite(it.ft) ? it.ft : it.t, t1: closed ? (isFinite(it.xt) ? it.xt : it.t) : Infinity });
+      });
+      ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let cur = 0, n = 0, peak = 0, most = 0;
+      ev.forEach(e => { cur += e[1]; n += e[2]; if (cur > peak) peak = cur; if (n > most) most = n; });
+      return { z, trades, peak, most, fit: sim.taken.length, left: sim.skip.wallet + sim.skip.size };
+    }
+    // Average month and bad-case dip of a run: the worse of the past fall and 1 in 20 runs of 6 months of random weeks (botAcctBad).
+    function botAcctQuick(run, months, limit) {
+      const d = run.trades.filter(x => x.r != null).sort((a, b) => a.t1 - b.t1), usd = d.map(x => x.usd);
+      let e = 0, pk = 0, dd = 0; usd.forEach(v => { e += v; pk = Math.max(pk, e); dd = Math.max(dd, pk - e); });
+      const q = { n: usd.length, avg: e / months, dip: dd };
+      if (usd.length < 2 || (limit > 0 && dd > limit)) return q;
+      q.dip = Math.max(dd, botAcctBad(botAcctWeeks(run, months)));
+      return q;
+    }
+    // What the months ahead are drawn from: the period's whole weeks, quiet ones too, each with its trades in order. A day's alerts
+    // win or lose together, so trades drawn one by one made every month look steadier than it is. Under 8 weeks: the trades.
+    function botAcctWeeks(run, months) {
+      const d = run.trades.filter(t => t.r != null).sort((a, b) => a.t1 - b.t1), n = Math.round(months * 30.44 / 7);
+      if (n < 8) return { U: d.map(t => [t.usd]), per: d.length / months };
+      const end = Math.max(...d.map(t => t.t1)), U = Array.from({ length: n }, () => []);
+      d.forEach(t => U[Math.max(0, n - 1 - Math.floor((end - t.t1) / 6048e5))].push(t.usd));
+      return { U, per: 30.44 / 7 };
+    }
+    function botAcctBad(W) {
+      const rnd = botAcctRng(20261207), m = Math.max(1, Math.round(W.per * 6)), dds = [];
+      for (let i = 0; i < BOT_ACCT_RUNS; i++) { let a = 0, p = 0, d = 0; for (let j = 0; j < m; j++) { const w = W.U[Math.floor(rnd() * W.U.length)]; for (let q = 0; q < w.length; q++) { a += w[q]; if (a > p) p = a; else if (p - a > d) d = p - a; } } dds.push(d); }
+      dds.sort((a, b) => a - b); return dds[Math.floor(0.95 * dds.length)];
+    }
+    // Money after 1, 3, 6 and 12 months, how often it is at the goal by then, and how often it falls by half the capital in a year.
+    // An empty account stops. grow: the risk follows the balance. kill: how often it passes that fall in 3 months.
+    function botAcctDraws(W, cap, target, grow, kill) {
+      const H = [1, 3, 6, 12], at = H.map(h => Math.max(1, Math.round(W.per * h))), fin = H.map(() => []), rnd = botAcctRng(20261224); let half = 0, kills = 0;
+      for (let i = 0; i < BOT_ACCT_RUNS; i++) {
+        let e = 0, pk = 0, broke = false, hf = false, kl = false, k = 0;
+        for (let j = 1; j <= at[3]; j++) {
+          const w = W.U[Math.floor(rnd() * W.U.length)];
+          for (let q = 0; q < w.length && !broke; q++) { e += grow && cap > 0 ? w[q] * (cap + e) / cap : w[q]; if (cap > 0 && cap + e <= 0) { e = -cap; broke = true; } if (e > pk) pk = e; if (cap > 0 && pk - e >= (grow ? cap + pk : cap) / 2) hf = true; if (kill > 0 && j <= at[1] && pk - e >= kill - 1e-9) kl = true; }
+          while (k < 4 && at[k] === j) fin[k++].push(e);
+        }
+        if (hf) half++; if (kl) kills++;
+      }
+      const pc = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))];
+      return { half: cap > 0 ? half / BOT_ACCT_RUNS : null, kill: kill > 0 ? kills / BOT_ACCT_RUNS : null, rows: H.map((h, i) => { const s = fin[i].sort((a, b) => a - b); return { h, bad: pc(s, 0.2), avg: pc(s, 0.5), good: pc(s, 0.8), hit: target > 0 ? s.filter(v => v >= target * h - 1e-9).length / s.length : null, loss: s.filter(v => v < 0).length / s.length }; }) };
+    }
+    // Months until the capital has grown to `to` with the profits left in (the risk follows the balance): middle and slow (1 in 5)
+    // run, null = not within 5 years.
+    function botAcctGrowTo(W, cap, to) {
+      const rnd = botAcctRng(20261225), max = Math.round(W.per * 60), out = [];
+      for (let i = 0; i < 500; i++) { let e = cap, j = 0; while (e < to && j < max && e > cap * 0.05) { W.U[Math.floor(rnd() * W.U.length)].forEach(v => { e += v * e / cap; }); j++; } out.push(e >= to ? j / W.per : Infinity); }
+      out.sort((a, b) => a - b);
+      const f = v => isFinite(v) ? v : null; return { mid: f(out[250]), slow: f(out[400]) };
+    }
+    let botAcctMemo = null;
+    function botAcctPlans(x, c, u, o) {
+      const key = JSON.stringify([c, [u.cap, u.target, u.dd, u.ddAmt, u.mode], o.coin, o.kill, o.rate, o.wal, o.cash, x.lp, x.botSpan, lpItemsSig(x.onItems)]);
+      if (botAcctMemo && botAcctMemo.key === key) return botAcctMemo.v;
+      const day = s => Date.parse(s + "T00:00:00Z") / 864e5, sp = x.botSpan, v = { plans: [], cap: u.cap, target: u.target };
+      const free = botAcctRun(x, c, o, c.risk, 0), q0 = free.trades.filter(t => t.r != null);
+      const span = sp && isFinite(day(sp.from)) && isFinite(day(sp.to)) ? Math.max(30, day(sp.to) - day(sp.from) + 1) : 0, months = (span || (q0.length ? Math.max(30, (Math.max(...q0.map(t => t.t1)) - Math.min(...q0.map(t => t.t0))) / 864e5) : 30)) / 30.44;
+      v.days = Math.round(months * 30.44); v.n = q0.length;
+      // The dip accepted as a share of the capital, so it also says how much capital a goal needs.
+      const pct = u.mode === "amt" ? u.cap > 0 && u.ddAmt > 0 ? Math.min(90, u.ddAmt / u.cap * 100) : 20 : u.dd, limit = u.cap > 0 ? u.cap * pct / 100 : u.mode === "amt" ? u.ddAmt : 0;
+      v.pct = pct; v.limit = limit;
+      const add = (k, label, risk, cash) => {
+        const run = botAcctRun(x, c, o, risk, cash), a = botAcctCalc(run.trades, run.z, { cap: 0, target: 0, dd: pct, mode: "pct" }, true, months * 30.44);
+        if (!a.proj) return null;
+        const W = botAcctWeeks(run, months);
+        a.margin = { peak: run.peak, most: run.most }; a.ddBad = botAcctBad(W); a.ddRef = Math.max(a.dd, a.ddBad);
+        const p = { k, label, risk, cash, a, W, z: run.z, trades: run.trades, fit: run.fit, left: run.left, avg: a.avgMonth, dip: a.ddRef, over: cash > 0 && a.ddRef > cash * pct / 100 * 1.001, tooBig: risk > BOT_LIMITS.risk[1] + 1e-9 };
+        p.draws = botAcctDraws(W, cash, u.target, false, a.killUsd); a.killProb = p.draws.kill;
+        v.plans.push(p); return p;
+      };
+      const base = v.n >= 2 ? botAcctQuick(free, months) : null;
+      if (base) {
+        let need = 0;
+        if (u.target > 0 && base.avg > 0) {
+          // The risk that earns the goal when every trade fits: whole order steps move it a little, so it is tried again.
+          need = Math.max(BOT_LIMITS.risk[0], c.risk * u.target / base.avg);
+          for (let i = 0; i < 4; i++) { const q = botAcctQuick(botAcctRun(x, c, o, need, 0), months, 1e-9); if (!(q.avg > 0) || Math.abs(q.avg / u.target - 1) < 0.002) break; need = Math.max(BOT_LIMITS.risk[0], need * u.target / q.avg); }
+        }
+        if (u.cap > 0) {
+          // Your capital at one risk after another: a bigger risk earns more a trade, but fewer trades fit.
+          const R = []; for (let r = Math.max(BOT_LIMITS.risk[0], u.cap * 0.002); r <= u.cap * 0.5; r *= 1.12) R.push(r);
+          if (need) [1, 1.02, 1.05, 1.1, 1.2, 1.35, 1.5].forEach(m => { if (need * m <= u.cap * 0.5) R.push(need * m); });
+          if (u.cap * 0.5 > BOT_LIMITS.risk[1]) R.push(BOT_LIMITS.risk[1]);
+          const at = (r, lim) => Object.assign({ r }, botAcctQuick(botAcctRun(x, c, o, r, u.cap), months, lim));
+          const line = R.sort((a, b) => a - b).map(r => at(r, limit)), most = BOT_LIMITS.risk[1], inside = line.filter(q => q.r <= most + 1e-9 && q.avg > 0 && q.dip <= limit + 1e-9), top = L => L.slice().sort((a, b) => b.avg - a.avg)[0];
+          v.top = top(line.filter(q => q.avg > 0)) || null;
+          let sf = top(inside) || null;
+          if (sf) [1.03, 1.06, 1.09].forEach(m => { const q = at(Math.min(most, sf.r * m), limit); if (q.dip <= limit + 1e-9 && q.avg > sf.avg) sf = q; });
+          const g = need ? line.find(q => q.avg >= u.target * 0.995) : null;
+          v.reach = !!g;
+          if (g) add("goal", "My goal on my capital", g.r, u.cap);
+          v.safeAt = sf ? sf.r : null;
+        }
+        if (need) {
+          const run = botAcctRun(x, c, o, need, 0), a = botAcctCalc(run.trades, run.z, { cap: 0, target: 0, dd: pct, mode: "pct" }, true, months * 30.44), done = run.trades.filter(t => t.r != null);
+          a.ddBad = botAcctBad(botAcctWeeks(run, months)); a.ddRef = Math.max(a.dd, a.ddBad);
+          v.goal = botAcctGoal(a, run.trades, run.z, { dd: pct }, { f: 1, risk: need, dip: a.ddRef }, done, run.peak);
+          const n = add("need", "My goal, safely", need, v.goal.cap), d = n && n.draws.rows;
+          if (d) Object.assign(v.goal, { hit1: d[0].hit, hit3: d[1].hit, loss1: d[0].loss, loss3: d[1].loss });
+        }
+        if (v.safeAt) {
+          const s = add("safe", "The most my capital makes safely", v.safeAt, u.cap);
+          if (s && v.goal && v.goal.cap > u.cap) v.growTo = botAcctGrowTo(s.W, u.cap, v.goal.cap);
+        }
+        add("now", "As the bot is now", c.risk, u.cap);
+      }
+      // The marks on the alerts are the tab's own run's again.
+      botSim(x.onItems, c, { coin: o.coin, kill: o.kill, rate: o.rate, lp: x.lp, wallet: botWalletLim(o) });
+      botAcctMemo = { key, v };
+      return v;
+    }
+    // The plan the pages show: the one tapped, else the goal, else what is safe.
+    function botAcctPick(v, u) { return v.plans.find(p => p.k === u.pick) || v.plans.find(p => p.k === "goal") || v.plans.find(p => p.k === "need") || v.plans.find(p => p.k === "safe") || v.plans.find(p => p.k === "now") || null; }
     // The settings a plan would put in the draft: base risk, each strategy's own risk x the same step, and a leverage cap when the margin does not fit.
     function botAcctDraft(pl, c) {
       if (!pl) return null;
@@ -23900,27 +24039,36 @@
       renderSignalsTable();
     }
     function botAcctApply(i) {
-      const L = botAcctLast, d = L && L.a && botAcctDraft(L.a.plans[i], L.c);
+      const L = botAcctLast, d = L && L.plans ? botAcctDraft({ risk: Math.floor(L.plans[i].risk * 100 + 1e-9) / 100 }, L.c) : L && L.a && botAcctDraft(L.a.plans[i], L.c);
       if (d) botAcctPut(d);
     }
     let botAcctLast = null, botAcctOpen = true, botSweepOn = false, botSweepMemo = null;
     // ---- stops and exits: each strategy alone, one setting at a time, everything else as now ----
     const BOT_SWEEP = { brk: { sl: "slGap", tgt: "tgt" }, fib: { sl: "fibSlGap", tgt: "fibTgt" }, trend: { sl: "slGap", tgt: "trendTgt" } };
+    function botSweepOne(k, c2, o, range, months, risk, v) {
+      const S2 = botSetups(c2), s = S2.S.find(x => x.k === k), items = botSetItems(s, c2, range, true), sim = botSim(items, c2, { coin: o.coin, kill: false, rate: false });
+      const rows = sim.taken.filter(it => it.o).sort((a, b) => (isFinite(a.xt) ? a.xt : a.t) - (isFinite(b.xt) ? b.xt : b.t)), rs = rows.map(it => it.o.r), tot = rs.reduce((t, r) => t + r, 0);
+      let e = 0, pk = 0, dd = 0; rs.forEach(r => { e += r; pk = Math.max(pk, e); dd = Math.max(dd, pk - e); });
+      const ps = rows.map(it => slPct(it.pr.signal)).filter(p => p > 0).sort((a, b) => a - b);
+      return { v, n: rs.length, win: rs.length ? rs.filter(r => r > 0).length / rs.length * 100 : null, avg: rs.length ? tot / rs.length : null, tot, dd, stop: ps.length ? ps[Math.floor(ps.length / 2)] : null, usdMonth: tot * risk / months, wait: items.filter(it => it.need).length };
+    }
     function botSweepRun(c, o, range, months) {
       const res = [];
       BOT_STRATS.forEach(bs => {
         if (!c[bs.on]) return;
         const k = bs.s, risk = botStratRisk(c, k), spec = BOT_SWEEP[k];
-        const one = (key, v) => {
-          const c2 = Object.assign({}, c, { [key]: v }), S2 = botSetups(c2), s = S2.S.find(x => x.k === k), items = botSetItems(s, c2, range, true), sim = botSim(items, c2, { coin: o.coin, kill: false, rate: false });
-          const rows = sim.taken.filter(it => it.o).sort((a, b) => (isFinite(a.xt) ? a.xt : a.t) - (isFinite(b.xt) ? b.xt : b.t)), rs = rows.map(it => it.o.r), tot = rs.reduce((t, r) => t + r, 0);
-          let e = 0, pk = 0, dd = 0; rs.forEach(r => { e += r; pk = Math.max(pk, e); dd = Math.max(dd, pk - e); });
-          const ps = rows.map(it => slPct(it.pr.signal)).filter(p => p > 0).sort((a, b) => a - b);
-          return { v, n: rs.length, win: rs.length ? rs.filter(r => r > 0).length / rs.length * 100 : null, avg: rs.length ? tot / rs.length : null, tot, dd, stop: ps.length ? ps[Math.floor(ps.length / 2)] : null, usdMonth: tot * risk / months, wait: items.filter(it => it.need).length };
-        };
+        const one = (key, v) => botSweepOne(k, Object.assign({}, c, { [key]: v }), o, range, months, risk, v);
         const vals = (list, now) => uniq(list.concat([now]).map(x => +x.toFixed(4))).sort((a, b) => a - b);
         const slVals = vals(SL_GAPS, c[spec.sl]), tgVals = vals(SIG_TGTS.filter(x => x.r != null && x.r <= 3).map(x => x.r), c[spec.tgt]);
-        res.push({ k, label: bs.label, risk, sl: { key: spec.sl, now: c[spec.sl], rows: slVals.map(v => one(spec.sl, v)) }, tgt: { key: spec.tgt, now: c[spec.tgt], rows: tgVals.map(v => one(spec.tgt, v)) } });
+        res.push({ k, label: bs.label, risk, shared: k !== "fib", sl: { key: spec.sl, now: c[spec.sl], rows: slVals.map(v => one(spec.sl, v)) }, tgt: { key: spec.tgt, now: c[spec.tgt], rows: tgVals.map(v => one(spec.tgt, v)) } });
+      });
+      // The strategies you added (v.390: with only those on, the page had nothing to test): their own SL and Exit at rows.
+      botStratList(c).forEach(st => {
+        if (!st.cfg || !botSetups(c).S.some(s => s.k === st.id && s.on && o.off.indexOf(s.k) === -1)) return;
+        const risk = botStratRisk(c, st.id), g = st.cfg.sigSl || {}, isPct = g.mode === "pct", hasGap = ["near", "wick", "body"].indexOf(g.mode) !== -1, tgt = parseFloat(st.cfg.sigTgt), sweep = (list, now, ch) => uniq(list.concat([now]).map(y => +(+y).toFixed(4))).sort((a, b) => a - b).map(y => botSweepOne(st.id, Object.assign({}, c, { custom: c.custom.map(q => q.id === st.id ? Object.assign({}, q, { cfg: Object.assign({}, q.cfg, ch(y)) }) : q) }), o, range, months, risk, y));
+        res.push({ k: st.id, label: st.name || "Added strategy", risk, own: true,
+          sl: isPct || hasGap ? { key: "sl", now: isPct ? g.pct : g.gap, rows: sweep(SL_GAPS, isPct ? g.pct : g.gap, y => ({ sigSl: Object.assign({}, g, { [isPct ? "pct" : "gap"]: y }) })) } : null,
+          tgt: /R$/.test(st.cfg.sigTgt || "") && tgt > 0 ? { key: "tgt", now: tgt, rows: sweep(SIG_TGTS.filter(y => y.r != null && y.r <= 3).map(y => y.r), tgt, y => ({ sigTgt: y + "R" })) } : null });
       });
       botSetups(c);
       return res;
@@ -23932,8 +24080,8 @@
         + '<button type="button" id="botSweepBtn" onclick="botSweepToggle()" class="px-3 py-1.5 rounded-md bg-terminal-surface border border-terminal-border text-slate-200 hover:border-amber-500">' + (botSweepOn ? 'Hide' : 'Test stops and exits') + '</button></div>';
       if (!botSweepOn) return h + '<p class="text-[10.5px] text-slate-500 mt-1">Replays each strategy with a wider or tighter stop (the least it sits past the entry) and other exit targets, on this period\'s alerts.</p></div>';
       const key = JSON.stringify([c, o.coin, range, a.n]);
-      if (!botSweepMemo || botSweepMemo.key !== key || botSweepMemo.res.some(r => r.sl.rows.concat(r.tgt.rows).some(x => x.wait))) botSweepMemo = { key, res: botSweepRun(c, o, range, a.months) };
-      const res = botSweepMemo.res, waiting = res.reduce((t, r) => t + r.sl.rows.concat(r.tgt.rows).reduce((u, x) => u + x.wait, 0), 0), tone = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      if (!botSweepMemo || botSweepMemo.key !== key || botSweepMemo.res.some(r => !r.own && r.sl.rows.concat(r.tgt.rows).some(x => x.wait))) botSweepMemo = { key, res: botSweepRun(c, o, range, a.months) };
+      const res = botSweepMemo.res.filter(r => !r.own), waiting = res.reduce((t, r) => t + r.sl.rows.concat(r.tgt.rows).reduce((u, x) => u + x.wait, 0), 0), tone = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400';
       if (waiting) h += '<p class="text-[11px] text-amber-300 mt-1">Reading prices for the other stops: ' + waiting + ' to go. The numbers fill in.</p>';
       res.forEach(r => {
         const table = (grp, title, fmtV, unit) => {
@@ -29273,6 +29421,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-24.393', pr: 299, title: 'Account manager answers your goal', pts: ['Signals → Auto trade → Account manager: type what you want a month, and Months ahead and What to risk say yes or no, the risk a trade it needs, the least capital for it and the chance of making it', 'Every page there now follows your capital, goal and dip: your goal on your money, your goal with enough capital, the most your money makes safely, or the bot as it is now. Months ahead goes to 12 months, and can leave the profits in', 'Fixed: the pages always used the bot\'s risk now, and with the kill switch off they counted only the trades your real wallet holds. Months are drawn from whole weeks, so a bad month shows as bad as it gets', 'Stops and exits tests the strategies you added too. Nothing here changes the live bot'] },
       { v: '2026-12-24.392', pr: 298, title: 'Best settings: your settings, made better', pts: ['New in Signals → Best settings → Options: Best means has Better than mine. Your settings score 100, and a mix ranks above them for more R, more trades won, a smaller fall and fewer months lost', 'New: Least Net R. A mix that makes much less than your settings do is left out, so a pick like +13R in 3.5 years no longer comes up. It is on, near yours; pick 1R to 10R a month or Off instead', 'Fixed: a few alerts with no price data ruled out every mix with many trades, and Positive every month put a few safe trades above everything', 'Results show R a month and say what is better and worse than yours'] },
       { v: '2026-12-24.391', pr: 296, title: 'Skipped shows every skipped alert', pts: ['Signals → Auto trade → Skipped opens on All skipped: every alert of the period that your rules on now skip, with the reason and what it would have made. It showed only the live bot\'s own log, so 1 alert for 36 Months', 'The live bot\'s own log is a separate button beside it, and says from which date it starts'] },
       { v: '2026-12-24.390', pr: 297, title: 'Number check: no repeated messages', pts: ['The phone message about the same problem could come twice when the check could not read its own last result. It reads from a copy of your data now, so GitHub\'s hourly limit can\'t get in the way', 'The check leaves that hourly limit to the live bot'] },
@@ -31374,11 +31523,34 @@
       const inp = (l, k, v, unit) => '<label>' + l + ' <input type="number" step="any" min="0" inputmode="decimal" data-botacct="' + k + '" value="' + v + '" onchange="botAcctSet(\'' + k + '\',this.value)">' + unit + '</label>';
       const ask = () => '<div class="bot-in" id="botAcctIn">' + inp('Capital', 'cap', fv(u.cap), '<span>' + esc(cur) + '</span>') + inp('Want a month', 'target', fv(u.target), '<span>' + esc(cur) + '</span>')
         + inp('Worst dip I accept', u.mode === 'amt' ? 'ddAmt' : 'dd', u.mode === 'amt' ? fv(u.ddAmt) : u.dd, '<select data-botacct="mode" onchange="botAcctSet(\'mode\',this.value)"><option value="pct"' + (u.mode === 'pct' ? ' selected' : '') + '>% of capital</option><option value="amt"' + (u.mode === 'amt' ? ' selected' : '') + '>' + esc(cur) + ' amount</option></select>') + '</div>';
+      const PLN = { goal: 'My goal on my money', need: 'My goal, safely', safe: 'Most my money makes safely', now: 'Bot now' }, pc = v => (v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0) + '%', inN = v => 'about ' + (v < 1 ? 'a month' : v.toFixed(0) + ' month' + (Math.round(v) === 1 ? '' : 's'));
+      // fn(v, p, x, base): v = every plan (botAcctPlans), p = the one picked (botAcctPick).
       const ac = (q, fn, noAsk) => () => {
-        const x = X(), sim = o.kill && c.killR > 0 ? botSim([].concat(...x.on.map(y => y.items)), c, { coin: o.coin, kill: false, rate: o.rate, lp: x.lp }) : x.sim, a = botAcctCalc(botAcctTrades(sim.taken, c), c, u), ctl = top() + (noAsk ? '' : ask());
-        botAcctLast = { a, c, u }; if (!a || !a.proj) return { q, ctl, a: x.waitN || x.botWaiting ? none(x) : ['', 'Too few trades', ': it needs at least 2 closed trades in this period.'] };
-        const base = 'Risk now ' + M(c.risk) + ' a trade' + (BOT_STRATS.some(s => c[s.risk] > 0) ? ' (some strategies on their own)' : '') + ', from ' + cxInt(a.n) + ' closed trades over ' + cxInt(a.days) + ' days' + (walNow ? ', your wallet\'s size left out' : '') + '.';
-        return { q, ctl, note: a.days < 90 || a.n < 60 ? [{ id: 'botAcctThin', t: 'Only ' + a.days + ' days and ' + a.n + ' trades: the worst cases here are probably too kind. Pick a longer Period (All) for a safer read.' }] : '', ...fn(a, x, base) };
+        const x = X(), v = botAcctPlans(x, c, u, o), p = botAcctPick(v, u); botAcctLast = { a: p && p.a, c, u, plans: v.plans, v };
+        const ctl = top() + (noAsk ? '' : ask()); if (!p) return { q, ctl, a: x.waitN || x.botWaiting ? none(x) : ['', 'Too few trades', ': it needs at least 2 closed trades in this period.'] };
+        const pick = '<div class="bot-in" id="botAcctPick"><span>Show</span><div class="pl-seg sm">' + v.plans.map(y => plChip(y === p, (y.k === 'need' ? 'My goal with ' + M(y.cash) : PLN[y.k]) + ', ' + M(y.risk) + ' a trade', "botAcctSet('pick','" + y.k + "')", 'data-botpick="' + y.k + '" aria-pressed="' + (y === p) + '"')).join('') + '</div></div>';
+        const base = 'Played with ' + (p.cash > 0 ? M(p.cash) + ' of capital and ' : '') + M(p.risk) + ' at risk a trade' + (BOT_STRATS.some(s => c[s.risk] > 0) ? ' (some strategies on their own)' : '') + ': ' + cxInt(p.a.n) + ' closed trades over ' + cxInt(v.days) + ' days, fees in' + (p.left ? ', ' + cxInt(p.left) + ' more could not be sent (no free money, or the smallest order is too big)' : '') + '. This is the backtest, not a promise. Looking here changes nothing on the bot.';
+        return { q, ctl: ctl + pick, note: v.days < 90 || p.a.n < 60 ? [{ id: 'botAcctThin', t: 'Only ' + v.days + ' days and ' + p.a.n + ' trades: the worst cases here are probably too kind. Pick a longer Period (All) for a safer read.' }] : '', ...fn(v, p, x, base, ctl, pick) };
+      };
+      // The one-line answer to "what do I need for this much a month", and what stands beside it.
+      const goalSay = v => {
+        const g = v.plans.find(y => y.k === 'goal'), n = v.plans.find(y => y.k === 'need'), sf = v.plans.find(y => y.k === 'safe'), T = M(u.target), C = M(u.cap);
+        if (!(u.target > 0)) return sf ? ['Your ' + C + ' can aim for about ', M(sf.avg) + ' a month', ', at ' + M(sf.risk) + ' a trade. Type what you want a month to see what it takes.'] : ['Type your ', 'capital and what you want a month', ': this works out the risk a trade and the least capital for it.'];
+        if (!n) return ['This period lost money, so ', 'no risk makes ' + T + ' a month', '. Try a longer period.'];
+        const least = 'at least ' + M(n.cash) + ' of capital and ' + M(n.risk) + ' at risk a trade', max = y => y.tooBig ? ' The bot can be set to ' + M(BOT_LIMITS.risk[1]) + ' a trade at most, so it cannot do this today.' : '';
+        if (!(u.cap > 0)) return [T + ' a month needs ', least, '.' + max(n)];
+        if (g && !g.over) return [g.tooBig ? 'Your money is enough: ' : 'Yes, within your dip: ', T + ' a month on ' + C + ' needs ' + M(g.risk) + ' at risk a trade', '. Its bad stretch is ' + M(g.dip) + ', and you accept ' + M(v.limit) + '.' + max(g)];
+        if (g && g.dip < u.cap * 0.6) return ['Only with a bigger dip: ', T + ' a month on ' + C + ' needs ' + M(g.risk) + ' at risk a trade', ', and a bad stretch would take ' + M(g.dip) + ' (' + pc(g.dip / u.cap) + ' of it). To keep it inside your dip: ' + least + '.' + max(g)];
+        if (g) return ['Not realistic on ' + C + ': ', T + ' a month needs ' + M(g.risk) + ' at risk a trade', ', and a bad stretch would ' + (g.dip >= u.cap ? 'empty the account' : 'take ' + pc(g.dip / u.cap) + ' of it') + '. It takes ' + least + '.' + max(g)];
+        return ['No, not on ' + C + (v.top ? ': the most it made at any risk is ' + M(v.top.avg) + ' a month, as bigger trades stop fitting' : '') + '. ' + T + ' a month takes ', least, '.' + max(n)];
+      };
+      const goalFacts = v => {
+        const n = v.plans.find(y => y.k === 'need'), sf = v.plans.find(y => y.k === 'safe');
+        return [n ? cxF('Least capital for it', M(n.cash), v.goal.capDip >= v.goal.capMargin ? 'so a bad stretch of ' + M(v.goal.dip) + ' stays inside ' + v.pct.toFixed(0) + '%' : 'to hold the margin of ' + n.a.margin.most + ' trades at once', '', 'botGoalCap') : null,
+          sf ? cxF('Your ' + M(u.cap) + ' can aim for', M(sf.avg) + ' a month', 'at ' + M(sf.risk) + ' a trade, bad stretch ' + M(sf.dip), 'pos', 'botGoalSafe') : u.cap > 0 ? cxF('Your ' + M(u.cap) + ' can aim for', 'Nothing safe', 'no risk keeps the dip inside ' + M(v.limit), 'neg', 'botGoalSafe') : null,
+          v.growTo ? cxF('Or grow into it', v.growTo.mid == null ? 'Over 5 years' : inN(v.growTo.mid), 'leaving the profits in, until you have ' + M(n.cash) + (v.growTo.slow == null ? '' : '; slow run ' + v.growTo.slow.toFixed(0)), '', 'botGoalGrow') : null,
+          n && u.target > 0 ? cxF('If live is half as good', M(u.target / 2) + ' a month', 'at the same risk', '', 'botGoalHalf') : null,
+          shut.length ? cxF('The live bot so far', R(rSum), cxN(shut.length, 'closed trade') + ', every strategy', T(rSum), 'botGoalLive') : null].filter(Boolean);
       };
       const f = {
         now() {
@@ -31520,49 +31692,46 @@
           return { q: 'Which rules does this backtest play?', act: set, ctl: top(1), a: ['', live ? 'The bot\'s own report of what it runs' : at ? 'The bot\'s config.py' : 'The bot\'s config of ' + BOT_CFG_AT, (at ? ', read ' + when(at) : ' (load the scanner alerts to read it again)') + (live && Object.keys(botWanted(false).set).length ? ', plus your saved settings' : '') + '.'], main: '<div id="botLimBar">' + plTbl([['Limit'], ['In the bot'], ['What it does', 0, '', 'wd'], ['In this backtest']], rows.map(r => ['<b>' + r[0] + '</b>', esc(r[1]), esc(r[2]), r[3]]), { cls: 'pl-stack t1 vt vt-bl' }) + '</div>',
             note: botRulesLine() ? [{ id: 'botSource', t: 'The bot says: ' + botRulesLine() + '.' }] : '', how: 'A limit off here changes this backtest only. How it differs from the live bot: prices are Delta\'s 15m candles (the bot fills on the exchange), BTC\'s move and trend come from Delta too, every trade is 1R (the bot\'s smallest order can risk up to 5x its plan), an alert is placed as it was sent (the bot can be a tick late), and coins Delta does not list (ATOM, AERO, CRV, ICP, FET: the bot trades them on CoinDCX) have no prices here, so they show as not placed.' };
         }),
-        plan: ac('How much should the bot risk a trade?', (a, x, base) => {
-          const r = a.rec, g = a.goal, tp = a.plans.find(y => y.k === 'target'), K = [['plans', 'Plans']].concat(g ? [['bad', 'If a bad stretch hits'], ['odds', 'Chances']] : []), k = vwSub('botPlan', K), seg = K.length > 1 ? vwSeg('bot', 'botPlan', K, k) : '', limit = a.limit, ctl = top() + ask() + seg, pc = v => (v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0) + '%';
-          if (!a.plans.length) return { wide: 1, main: ' ', a: ['Type a ', 'capital or what you want a month', ': this works out the risk a trade, the leverage and the worst case.'], facts: [cxF('Risk a trade now', M(c.risk), ''), cxF('Average month', Sg(a.avgMonth), a.perMonth.toFixed(0) + ' trades a month', T(a.avgMonth)), cxF('Max drawdown', '−' + M(a.dd), 'from the best point', 'neg')], how: base };
-          const dip = 'Bad-case dip = the worse of the past drawdown and a bad run of 6 random months (95th percentile), at that risk. ';
+        plan: ac('How much should the bot risk a trade?', (v, p, x, base, ctl0, pick) => {
+          const g = v.goal, K = [['plans', 'Plans']].concat(g ? [['bad', 'If a bad stretch hits'], ['odds', 'Chances']] : []), k = vwSub('botPlan', K), seg = K.length > 1 ? vwSeg('bot', 'botPlan', K, k) : '', ctl = ctl0 + seg;
           if (k === 'bad') return { ctl, a: ['A goal of ', M(g.target) + ' a month', ' (' + M(g.yr) + ' a year) asks for ' + M(g.cap) + ' of capital and ' + M(g.risk) + ' at risk a trade.'],
-            main: plTbl([['What'], ['Money lost', 1], ['Of capital', 1], ['Time to earn back', 1], ['Trades to earn back', 1], ['When', 0, '', 'w2']], g.rows.map(y => ({ attr: 'data-botgoalrow="' + y.k + '"', cells: ['<b>' + y.label + '</b>', plTo(y.loss, Sg(y.loss)), y.loss < 0 ? y.pct.toFixed(1) + '%' : 'none', y.loss < 0 ? botAcctTime(y.days) : 'none', y.loss < 0 && isFinite(y.trades) ? cxInt(y.trades) : 'none', esc(y.k === 'week' ? 'from ' + fmtDayYr(y.when) : y.k === 'month' ? fmtMonthYr(y.when) : y.when)] })), { id: 'botAcctGoalBad', cls: 'pl-stack t1 vt vt-bg' }), cls: 'cx-sm',
-            facts: [cxF('Capital needed', M(g.cap), g.capDip >= g.capMargin ? g.dipFrom + ' ' + M(g.dip) + ' ÷ ' + g.ddPct + '%' : 'for the margin (dip rule: ' + M(g.capDip) + ')'), cxF('Risk a trade', M(g.risk), 'the loss when a stop hits'), cxF('Typical stop', g.stop > 0 ? g.stop.toFixed(2) + '%' : 'not known', g.size > 0 ? 'position ≈ ' + M(g.size) + ' at that stop' : ''), cxF('Return a month', g.retPct.toFixed(1) + '%', M(g.target) + ' ÷ ' + M(g.cap), 'pos'), cxF('Per trade', Sg(g.perTrade), g.perMonth.toFixed(0) + ' trades a month, ' + g.win.toFixed(0) + '% won', T(g.perTrade)), cxF('Margin at peak', M(g.margin), 'most held at once')],
-            how: 'At this risk, and the time to earn it back at ' + M(g.target) + ' a month. Capital needed = the larger of the dip rule (Worst dip I accept' + (u.mode === 'amt' ? ', ' + g.ddPct + '% here' : '') + ') and the margin with ' + Math.round((1 - BOT_ACCT_FIT) * 100) + '% spare. Use on Your target, under Plans, puts this risk in the draft.' };
+            main: plTbl([['What'], ['Money lost', 1], ['Of that capital', 1], ['Time to earn back', 1], ['Trades to earn back', 1], ['When', 0, '', 'w2']], g.rows.map(y => ({ attr: 'data-botgoalrow="' + y.k + '"', cells: ['<b>' + y.label + '</b>', plTo(y.loss, Sg(y.loss)), y.loss < 0 ? y.pct.toFixed(1) + '%' : 'none', y.loss < 0 ? botAcctTime(y.days) : 'none', y.loss < 0 && isFinite(y.trades) ? cxInt(y.trades) : 'none', esc(y.k === 'week' ? 'from ' + fmtDayYr(y.when) : y.k === 'month' ? fmtMonthYr(y.when) : y.when)] })), { id: 'botAcctGoalBad', cls: 'pl-stack t1 vt vt-bg' }), cls: 'cx-sm',
+            facts: [cxF('Capital needed', M(g.cap), g.capDip >= g.capMargin ? g.dipFrom + ' ' + M(g.dip) + ' ÷ ' + g.ddPct.toFixed(0) + '%' : 'for the margin (dip rule: ' + M(g.capDip) + ')'), cxF('Risk a trade', M(g.risk), 'the loss when a stop hits'), cxF('Typical stop', g.stop > 0 ? g.stop.toFixed(2) + '%' : 'not known', g.size > 0 ? 'position ≈ ' + M(g.size) + ' at that stop' : ''), cxF('Return a month', g.retPct.toFixed(1) + '%', M(g.target) + ' ÷ ' + M(g.cap), 'pos'), cxF('Per trade', Sg(g.perTrade), g.perMonth.toFixed(0) + ' trades a month, ' + g.win.toFixed(0) + '% won', T(g.perTrade)), cxF('Margin at peak', M(g.margin), 'most held at once')],
+            how: 'My goal, safely: the losses at that risk, and the time to earn them back at ' + M(g.target) + ' a month. Capital needed = the larger of the bad-case dip ÷ the dip you accept and the margin with ' + Math.round((1 - BOT_ACCT_FIT) * 100) + '% spare.' };
           if (k === 'odds') return { ctl, a: ['A month makes the goal in ', pc(g.hit1), ' of the draws, and ends in a loss in ' + pc(g.loss1) + '.'], main: plTbl([['What'], ['1 month', 1], ['3 months', 1]], [['<b>Makes the goal</b> (' + M(g.target) + ', or ' + M(g.target * 3) + ' in 3)', pc(g.hit1), pc(g.hit3)], ['<b>Ends in a loss</b>', pc(g.loss1), pc(g.loss3)]], { id: 'botAcctGoalOdds', cls: 'pl-stack t1 vt vt-od' }),
-            facts: [cxF('Months that reached it', g.moHit + ' of ' + g.moN, g.moLoss + ' lost money'), cxF('Weeks that lost', g.wkLoss + ' of ' + g.wkN, ''), cxF('Longest under a high', botAcctTime(g.underDays), g.underNowDays > 0 ? 'under it now for ' + botAcctTime(g.underNowDays) : 'at a new high now')], how: 'Chances from ' + cxInt(BOT_ACCT_RUNS) + ' random draws of this period\'s trades at this risk, no compounding. The figures beside them are the past.' };
-          return { ctl, a: tp ? ['To earn ' + M(u.target) + ' a month on average, risk ', M(tp.risk) + ' a trade', '. That means a bad-case dip of ' + M(tp.dip) + (tp.capNeed ? ', and at least ' + M(tp.capNeed) + ' of capital to keep it inside ' + u.dd + '%' : limit > 0 ? tp.over ? ', more than the ' + M(limit) + ' you accept: lower the target or accept a bigger dip' : ', inside the ' + M(limit) + ' you accept' : '') + '.'] : ['Suggested: ', M(r.risk) + ' a trade', ', which keeps the bad-case dip at ' + M(r.dip) + '.'],
-            note: a.plans.some(y => y.tooSmall) ? '* The bot\'s smallest risk is ' + M(BOT_LIMITS.risk[0]) + ' a trade: the capital is too small for that plan.' : '',
-            main: '<div id="botAcctRec">' + plTbl([['Plan'], ['Risk a trade', 1], ['Average month', 1], ['Worst month', 1], ['Worst week', 1], ['Bad-case dip', 1]].concat(u.cap > 0 ? [['Margin', 1], ['Leverage', 1]] : [], [['', 1]]), a.plans.map((p, i) => ({ cls: p === r ? 'on' : '', attr: 'data-botplan="' + p.k + '"', cells: ['<b>' + p.label + '</b>' + (p === r ? ' <span class="bk-tag">suggested</span>' : '') + (p.over ? ' <span class="bk-tag">over your dip</span>' : ''), M(p.risk) + (p.tooSmall ? '*' : ''), plTo(p.avg, Sg(p.avg)), a.monthsN > 1 ? plTo(p.worstMonth, Sg(p.worstMonth)) : 'one month so far', plTo(p.worstWeek, Sg(p.worstWeek)), '<span class="pl-neg">−' + M(p.dip) + '</span>' + (u.cap > 0 ? ' <span class="pl-cs">' + (p.dip / u.cap * 100).toFixed(0) + '%</span>' : '')]
-              .concat(u.cap > 0 ? [p.margin ? M(p.margin.peak) : 'none', p.lev ? p.lev + 'x' + (p.lev > c.maxLev ? ' ↑' : '') : '<span class="pl-neg">no fit</span>'] : [], ['<button type="button" class="pl-btn" data-botplanapply="' + p.k + '" onclick="botAcctApply(' + i + ')">Use</button>']) })), { id: 'botAcctPlans', cls: 'pl-stack t1 vt vt-pn' }) + '</div>',
-            how: dip + 'Use = a draft in Settings → Auto trade (risk, each strategy\'s own risk in the same step, and a leverage cap only when the margin does not fit). Nothing goes to the live bot until you press Save to bot there. ↑ = higher than now. ' + base };
+            facts: [cxF('Months that reached it', g.moHit + ' of ' + g.moN, g.moLoss + ' lost money'), cxF('Weeks that lost', g.wkLoss + ' of ' + g.wkN, ''), cxF('Longest under a high', botAcctTime(g.underDays), g.underNowDays > 0 ? 'under it now for ' + botAcctTime(g.underNowDays) : 'at a new high now')], how: 'My goal, safely. Chances from ' + cxInt(BOT_ACCT_RUNS) + ' random mixes of this period\'s weeks at this risk, no compounding. The figures beside them are the past.' };
+          return { ctl, a: goalSay(v), facts: goalFacts(v),
+            main: '<div id="botAcctRec">' + plTbl([['Plan', 0, '', 'w2'], ['Capital', 1], ['Risk a trade', 1], ['Average month', 1]].concat(u.target > 0 ? [['Months at the goal', 1]] : [], [['Bad stretch', 1], ['Trades that fit', 1], ['', 1]]), v.plans.map((y, i) => ({ cls: y === p ? 'on' : '', attr: 'data-botplan="' + y.k + '"', cells: ['<b>' + y.label + '</b>' + (y.over ? ' <span class="bk-tag">over your dip</span>' : ''), y.cash > 0 ? M(y.cash) : 'any', '<b>' + M(y.risk) + '</b>' + (y.cash > 0 ? '<small class="pl-mut"> ' + (y.risk / y.cash * 100).toFixed(1) + '%</small>' : ''), plTo(y.avg, Sg(y.avg))]
+              .concat(u.target > 0 ? [pc(y.draws.rows[0].hit)] : [], ['<span class="pl-neg">−' + M(y.dip) + '</span>' + (y.cash > 0 ? ' <span class="pl-cs">' + (y.dip / y.cash * 100).toFixed(0) + '%</span>' : ''), y.left ? cxInt(y.fit) + ' of ' + cxInt(y.fit + y.left) : 'all ' + cxInt(y.fit), y.k === 'now' ? '' : y.tooBig ? '<span class="pl-mut">over the bot\'s ' + M(BOT_LIMITS.risk[1]) + '</span>' : '<button type="button" class="pl-btn" data-botplanapply="' + y.k + '" onclick="botAcctApply(' + i + ')">Use</button>']) })), { id: 'botAcctPlans', cls: 'pl-stack t1 vt vt-pn' }) + '</div>',
+            how: 'Bad stretch = the worse of the past fall and a bad run of 6 random months (1 in 20), at that risk. Months at the goal = how many of ' + cxInt(BOT_ACCT_RUNS) + ' random months make it: fewer than half the months reach the average, a few big ones make it. Trades that fit = the rest find no free money or their smallest order is too big, so CoinDCX or the bot refuses them. Use = a draft in Settings → Auto trade: nothing goes to the live bot until you press Save to bot there. From ' + cxInt(v.n) + ' closed trades over ' + cxInt(v.days) + ' days, fees in, the kill switch left out.' };
         }),
-        worst: ac('How bad can it get?', (a, x, base) => {
-          const pcap = v => (Math.abs(v) / u.cap * 100).toFixed(1) + '%', mg = a.margin, row = (l, v, w, n) => ['<b>' + l + '</b>', n ? 'not yet' : plTo(v, v < 0 ? '−' + M(-v) : '+' + M(v))].concat(u.cap > 0 ? [n ? 'not yet' : pcap(v)] : [], [esc(w)]), one = a.monthsN <= 1;
-          return { a: ['The worst fall from a high was ', M(a.dd), ', and the worst month lost ' + (one ? 'nothing yet: there is one month so far' : M(Math.max(0, -a.worstMonth.v))) + '.'], ctl: top() + ask(),
-            main: plTbl([['What'], ['Money', 1]].concat(u.cap > 0 ? [['Of capital', 1]] : [], [['When', 0, '', 'w2']]), [row('Average month', a.avgMonth, a.perMonth.toFixed(0) + ' trades a month'), row('Best month', one ? 0 : a.bestMonth.v, one ? 'only ' + a.monthsN + ' month so far' : fmtMonthYr(a.bestMonth.k), one), row('Worst month', one ? 0 : a.worstMonth.v, one ? 'only ' + a.monthsN + ' month so far' : fmtMonthYr(a.worstMonth.k), one), row('Worst week', a.worstWeek.v, 'from ' + fmtDayYr(a.worstWeek.k)), row('Worst losing run', a.worstRun, a.worstRunN + ' losses in a row'), row('Max drawdown', -a.dd, 'from the best point')], { id: 'botAcctCards', cls: 'pl-stack t1 vt vt-bw' }),
-            facts: [cxF('Margin at most', M(mg.peak), mg.most + ' trades open at once' + (u.cap > 0 ? mg.peak <= u.cap ? ', fits your ' + M(u.cap) : ', more than your ' + M(u.cap) : ''), u.cap > 0 && mg.peak > u.cap ? 'neg' : '', 'botAcctMargin')].concat(a.killUsd > 0 ? [cxF('Kill switch, ' + c.killR + 'R', M(a.killUsd), 'under the best point', '', 'botAcctKill'), cxF('In this period', a.killHist ? 'It would have tripped' : 'Not hit', 'the worst dip was ' + M(a.dd), a.killHist ? 'neg' : ''), cxF('In the next 3 months', (a.killProb * 100).toFixed(a.killProb < 0.1 ? 1 : 0) + '%', 'chance it trips', a.killProb > 0.15 ? 'neg' : '')] : [cxF('Kill switch', 'Off', '', '', 'botAcctKill')]), how: base + ' The kill switch is left out of these trades, so the worst cases are whole.' };
+        worst: ac('How bad can it get?', (v, p, x, base) => {
+          const a = p.a, cap = p.cash, pcap = w => (Math.abs(w) / cap * 100).toFixed(1) + '%', mg = a.margin, row = (l, w, t, n) => ['<b>' + l + '</b>', n ? 'not yet' : plTo(w, w < 0 ? '−' + M(-w) : '+' + M(w))].concat(cap > 0 ? [n ? 'not yet' : pcap(w)] : [], [esc(t)]), one = a.monthsN <= 1;
+          return { a: ['At ' + M(p.risk) + ' a trade the worst fall from a high was ', M(a.dd), (cap > 0 ? ' (' + pcap(a.dd) + ' of ' + M(cap) + ')' : '') + ', and the worst month ' + (one ? 'is not known yet: there is one month so far' : a.worstMonth.v < 0 ? 'lost ' + M(-a.worstMonth.v) : 'still made ' + M(a.worstMonth.v)) + '.'],
+            main: plTbl([['What'], ['Money', 1]].concat(cap > 0 ? [['Of capital', 1]] : [], [['When', 0, '', 'w2']]), [row('Average month', a.avgMonth, a.perMonth.toFixed(0) + ' trades a month'), row('Best month', one ? 0 : a.bestMonth.v, one ? 'only ' + a.monthsN + ' month so far' : fmtMonthYr(a.bestMonth.k), one), row('Worst month', one ? 0 : a.worstMonth.v, one ? 'only ' + a.monthsN + ' month so far' : fmtMonthYr(a.worstMonth.k), one), row('Worst week', a.worstWeek.v, 'from ' + fmtDayYr(a.worstWeek.k)), row('Worst losing run', a.worstRun, a.worstRunN + ' losses in a row at most'), row('Max drawdown', -a.dd, 'from the best point'), row('Bad stretch', -a.ddRef, 'plan for this one: the worse of the past and 1 in 20 runs of 6 months')], { id: 'botAcctCards', cls: 'pl-stack t1 vt vt-bw' }),
+            facts: [cxF('Margin at most', M(mg.peak), mg.most + ' trades and orders at once' + (cap > 0 ? ', of ' + M(cap) + (p.left ? '; ' + cxInt(p.left) + ' trades did not fit' : '') : ''), '', 'botAcctMargin'), p.draws.half != null ? cxF('Falls by half the capital', pc(p.draws.half), 'chance in a year', p.draws.half > 0.05 ? 'neg' : '', 'botAcctHalf') : null].concat(a.killUsd > 0 ? [cxF('Kill switch, ' + c.killR + 'R', M(a.killUsd), 'under the best point', '', 'botAcctKill'), cxF('In this period', a.killHist ? 'It would have tripped' : 'Not hit', 'the worst dip was ' + M(a.dd), a.killHist ? 'neg' : ''), cxF('In the next 3 months', pc(a.killProb), 'chance it trips', a.killProb > 0.15 ? 'neg' : '')] : [cxF('Kill switch', 'Off', '', '', 'botAcctKill')]).filter(Boolean), how: base + ' The kill switch is left out of these trades, so the worst cases are whole.' };
         }),
-        ahead: ac('Where could the account be?', (a, x, base) => {
-          const F = v => u.cap > 0 ? '<b>' + M(u.cap + v) + '</b> <span class="pl-cs">' + Sg(v) + '</span>' : '<b>' + plTo(v, Sg(v)) + '</b>', z = a.proj[a.proj.length - 1];
-          return { a: ['After ' + z.h + ' months, about ', u.cap > 0 ? M(u.cap + z.avg) : Sg(z.avg), '. One run in 5 does worse than ' + (u.cap > 0 ? M(u.cap + z.bad) : Sg(z.bad)) + ', one in 5 better than ' + (u.cap > 0 ? M(u.cap + z.good) : Sg(z.good)) + '.'], ctl: top() + ask(),
-            main: plTbl([['After'], ['Bad (1 in 5)', 1], ['Average', 1], ['Good (1 in 5)', 1]], a.proj.map(p => ['<b>' + p.h + ' month' + (p.h > 1 ? 's' : '') + '</b>', F(p.bad), F(p.avg), F(p.good)]), { id: 'botAcctProj', cls: 'pl-stack t1 vt vt-9' }), facts: [cxF('Average month', Sg(a.avgMonth), a.perMonth.toFixed(0) + ' trades a month', T(a.avgMonth)), cxF('Risk a trade', M(c.risk), 'as the bot has it now')],
-            how: (u.cap > 0 ? '' : 'Profit only: type a capital for balances. ') + 'Drawn from this period\'s trades at random ' + cxInt(BOT_ACCT_RUNS) + ' times, no compounding. A guide, not a promise. ' + base };
+        ahead: ac(u.target > 0 ? 'Can I make ' + M(u.target) + ' a month?' : 'Where could the account be?', (v, p, x, base, ctl0, pick) => {
+          const cap = p.cash, canGrow = cap > 0 && !p.over, grow = canGrow && u.grow, D = grow ? botAcctDraws(p.W, cap, u.target, true) : p.draws, F = w => cap > 0 ? '<b>' + M(cap + w) + '</b> <span class="pl-cs">' + Sg(w) + '</span>' : '<b>' + plTo(w, Sg(w)) + '</b>';
+          return { a: goalSay(v), facts: goalFacts(v), ctl: ctl0 + pick + (canGrow ? '<div class="bot-in" id="botAcctGrow"><span>Profits</span><div class="pl-seg sm">' + [[0, 'Same risk all along'], [1, 'Left in, the risk grows with them']].map(y => plChip(!!y[0] === grow, y[1], "botAcctSet('grow','" + y[0] + "')", 'data-botgrow="' + y[0] + '" aria-pressed="' + (!!y[0] === grow) + '"')).join('') + '</div></div>' : ''),
+            main: plTbl([['After'], ['Bad (1 in 5)', 1], ['Middle', 1], ['Good (1 in 5)', 1]].concat(u.target > 0 ? [['Your goal', 1], ['Chance', 1]] : [['Ends in a loss', 1]]), D.rows.map(y => ({ attr: 'data-botahead="' + y.h + '"', cells: ['<b>' + y.h + ' month' + (y.h > 1 ? 's' : '') + '</b>', F(y.bad), F(y.avg), F(y.good)].concat(u.target > 0 ? [F(u.target * y.h), '<b class="' + (y.hit >= 0.6 ? 'pl-pos' : y.hit < 0.4 ? 'pl-neg' : '') + '">' + pc(y.hit) + '</b>'] : [pc(y.loss)]) })), { id: 'botAcctProj', cls: 'pl-stack t1 vt vt-9' }),
+            how: 'The table is "' + p.label + '": ' + cxInt(BOT_ACCT_RUNS) + ' random mixes of the period\'s weeks. Chance = how many are at the goal by then; fewer than half the months reach the average, a few big ones make it. Least capital = what keeps a bad stretch inside the dip you accept, with room for the margin. ' + base };
         }),
-        part: ac('Which strategy carries the risk?', (a, x, base) => {
-          const D = a.strat.filter(y => y.n), hi = D.slice().sort((p, q) => q.dd - p.dd)[0];
-          return { ctl: top(), a: hi ? D.length > 1 ? [hi.label + ' has ', (hi.ddShare == null ? 'the biggest dip' : hi.ddShare.toFixed(0) + '% of the dips'), ' and ' + (hi.share == null ? Sg(hi.total) : hi.share.toFixed(0) + '% of the profit') + '.'] : ['', hi.label, ' is the only one with trades here: ' + Sg(hi.total) + ' with a max dip of ' + M(hi.dd) + '.'] : ['', 'No closed trade', '.'],
-            main: plTbl([['Strategy'], ['Trades', 1], ['Won', 1], ['Profit', 1], ['Share of profit', 1], ['Max dip', 1], ['Share of dips', 1], ['Profit per ' + esc(cur) + ' of dip', 1]], a.strat.map(y => ({ attr: 'data-botacctstrat="' + y.k + '"', cells: ['<b>' + esc(y.label) + '</b>', y.n, y.win == null ? '0' : y.win.toFixed(0) + '%', y.n ? '<b>' + plTo(y.total, Sg(y.total)) + '</b>' : '0', y.share == null || !y.n ? '0' : y.share.toFixed(0) + '%', y.n ? '<span class="pl-neg">−' + M(y.dd) + '</span>' : '0', y.ddShare == null || !y.n ? '0' : y.ddShare.toFixed(0) + '%', y.perDip == null ? '0' : y.perDip.toFixed(1) + 'x'] })), { id: 'botAcctStrat', cls: 'pl-stack t1 vt vt-9' }),
-            how: 'Profit per dip: how much it earned for each unit of its worst drop. A strategy with a big share of the dips but a small share of the profit is the one to give less risk (Settings → Auto trade). ' + base };
-        }, 1),
-        sweep: ac('Is there a better stop or exit?', (a, x, base) => {
-          const btn = '<button type="button" id="botSweepBtn" class="pl-btn' + (botSweepOn ? '' : ' ink') + '" onclick="botSweepToggle()">' + (botSweepOn ? 'Hide' : 'Test stops and exits') + '</button>', how = 'Past results on this period\'s alerts, each strategy on its own (no kill switch). A small gap between rows (under about 0.05R a trade) is noise, not a better setting. Use puts it in the draft only. Wider stops than 1.5% and the bot\'s other exits are not in this test.';
-          if (!BOT_STRATS.some(s => c[s.on])) return { ctl: top(), a: ['', 'Nothing to test here', ': it plays the bot\'s own three strategies, and none of them is on now. For an added one, use Best settings on its own tab.'], how };
+        part: ac('Which strategy carries the risk?', (v, p, x, base) => {
+          const a = p.a, D = a.strat.filter(y => y.n), hi = D.slice().sort((q, z) => z.dd - q.dd)[0];
+          return { a: hi ? D.length > 1 ? [hi.label + ' has ', (hi.ddShare == null ? 'the biggest dip' : hi.ddShare.toFixed(0) + '% of the dips'), ' and ' + (hi.share == null ? Sg(hi.total) : hi.share.toFixed(0) + '% of the profit') + '.'] : ['', hi.label, ' is the only one with trades here: ' + Sg(hi.total) + ' with a max dip of ' + M(hi.dd) + ', at ' + M(p.risk) + ' a trade.'] : ['', 'No closed trade', '.'],
+            main: plTbl([['Strategy'], ['Trades', 1], ['Won', 1], ['Profit', 1], ['A month', 1], ['Share of profit', 1], ['Max dip', 1], ['Share of dips', 1], ['Per ' + esc(cur) + ' of dip', 1]], a.strat.map(y => ({ attr: 'data-botacctstrat="' + y.k + '"', cells: ['<b>' + esc(y.label) + '</b>', y.n, y.win == null ? '0' : y.win.toFixed(0) + '%', y.n ? '<b>' + plTo(y.total, Sg(y.total)) + '</b>' : '0', y.n ? plTo(y.total, Sg(y.total / a.months)) : '0', y.share == null || !y.n ? '0' : y.share.toFixed(0) + '%', y.n ? '<span class="pl-neg">−' + M(y.dd) + '</span>' : '0', y.ddShare == null || !y.n ? '0' : y.ddShare.toFixed(0) + '%', y.perDip == null ? '0' : y.perDip.toFixed(1) + 'x'] })), { id: 'botAcctStrat', cls: 'pl-stack t1 vt vt-9' }),
+            how: 'Per ' + cur + ' of dip: how much it earned for each unit of its worst drop. A strategy with a big share of the dips but a small share of the profit is the one to give less risk (Settings → Auto trade). ' + base };
+        }),
+        sweep: ac('Is there a better stop or exit?', (v, p, x, base) => {
+          const btn = '<button type="button" id="botSweepBtn" class="pl-btn' + (botSweepOn ? '' : ' ink') + '" onclick="botSweepToggle()">' + (botSweepOn ? 'Hide' : 'Test stops and exits') + '</button>', how = 'Past results on this period\'s alerts, each strategy on its own (no kill switch). A small gap between rows (under about 0.05R a trade) is noise, not a better setting. Use puts it in the draft only (a strategy you added: change it on its own tab and save its slot). Wider stops than 1.5% and the bot\'s other exits are not in this test.';
+          if (!x.on.length) return { ctl: top(), a: ['', 'Nothing to test here', ': no strategy is on.'], how };
           if (!botSweepOn) return { ctl: top(), act: btn, a: ['Replays each strategy with ', 'a wider or tighter stop and other targets', ', on this period\'s alerts.'], how };
-          const key = JSON.stringify([c, o.coin, range, a.n]); if (!botSweepMemo || botSweepMemo.key !== key || botSweepMemo.res.some(r => r.sl.rows.concat(r.tgt.rows).some(y => y.wait))) botSweepMemo = { key, res: botSweepRun(c, o, range, a.months) };
-          const res = botSweepMemo.res, wait = sum(res.map(r => sum(r.sl.rows.concat(r.tgt.rows).map(y => y.wait)))), K = [].concat(...res.map(r => [[r.k + ':sl', r.label + ': stop'], [r.k + ':tgt', r.label + ': exit']])), k = vwSub('botSweep', K), r = res.find(y => y.k === k.split(':')[0]), sl = k.split(':')[1] === 'sl', G = sl ? r.sl : r.tgt, fmt = v => v + (sl ? '%' : 'R'), best = G.rows.filter(y => y.n >= 5).sort((p, q) => q.tot - p.tot)[0], now = G.rows.find(y => Math.abs(y.v - G.now) < 1e-9);
+          const z = p.z, rowsOf = r => (r.sl ? r.sl.rows : []).concat(r.tgt ? r.tgt.rows : []), key = JSON.stringify([z, o.coin, o.off, range, v.n, v.days]); if (!botSweepMemo || botSweepMemo.key !== key || botSweepMemo.res.some(r => rowsOf(r).some(y => y.wait))) botSweepMemo = { key, res: botSweepRun(z, o, range, p.a.months) };
+          const res = botSweepMemo.res, wait = sum(res.map(r => sum(rowsOf(r).map(y => y.wait)))), K = [].concat(...res.map(r => [r.sl ? [r.k + ':sl', r.label + ': stop'] : null, r.tgt ? [r.k + ':tgt', r.label + ': exit'] : null].filter(Boolean))); if (!K.length) return { act: btn, ctl: top(), a: ['', 'Nothing to test here', ': the strategy keeps the alert\'s own stop and target.'], how }; const k = vwSub('botSweep', K), r = res.find(y => y.k === k.split(':')[0]), sl = k.split(':')[1] === 'sl', G = sl ? r.sl : r.tgt, fmt = v => v + (sl ? '%' : 'R'), best = G.rows.filter(y => y.n >= 5).sort((p, q) => q.tot - p.tot)[0], now = G.rows.find(y => Math.abs(y.v - G.now) < 1e-9);
           return { act: btn, ctl: top() + vwSeg('bot', 'botSweep', K, k) + (wait ? plWarn('Reading prices for the other stops: ' + wait + ' to go. The numbers fill in.') : ''), a: !best ? ['', 'Too few trades', ' to compare.'] : best === now ? ['', 'Yours is the best one', ': ' + fmt(best.v) + ' made ' + R(best.tot) + ' on ' + cxN(best.n, 'trade') + '.'] : ['Best here: ', fmt(best.v), ', ' + R(best.tot) + ' on ' + cxN(best.n, 'trade') + (now ? '. Yours, ' + fmt(now.v) + ', made ' + R(now.tot) : '') + '.'],
-            main: plTbl([[sl ? 'Stop gap' : 'Exit at'], ['Trades', 1], ['Won', 1], ['Average R', 1], ['Total R', 1], ['≈ a month', 1], ['Max dip', 1], ['Typical stop', 1], ['', 1]], G.rows.map(y => ({ cls: y === now ? 'on' : '', cells: ['<b>' + fmt(y.v) + '</b>' + (y === now ? ' <span class="bk-tag">now</span>' : '') + (y === best ? ' <span class="bk-tag">best</span>' : ''), y.n, y.win == null ? '0' : y.win.toFixed(0) + '%', y.avg == null ? '0' : plRv(y.avg), y.n ? '<b>' + plRv(y.tot) + '</b>' : '0', y.n ? plTo(y.usdMonth, Sg(y.usdMonth)) : '0', y.n ? '<span class="pl-neg">−' + y.dd.toFixed(1) + 'R</span>' : '0', y.stop == null ? 'none' : y.stop.toFixed(1) + '%', y === now ? '' : '<button type="button" class="pl-btn" onclick="botSweepUse(\'' + G.key + '\',' + y.v + ')">Use</button>'] })), { id: 'botSweepT', cls: 'pl-stack t1 vt vt-9' }),
-            how: (sl ? 'Stop gap = the least the stop sits past the entry' + (r.k !== 'fib' ? ' (breaks and with-trend share this setting)' : '') + '. ' : '') + 'Risk ' + M(r.risk) + ' a trade. ' + how };
+            main: plTbl([[sl ? 'Stop gap' : 'Exit at'], ['Trades', 1], ['Won', 1], ['Average R', 1], ['Total R', 1], ['≈ a month', 1], ['Max dip', 1], ['Typical stop', 1], ['', 1]], G.rows.map(y => ({ cls: y === now ? 'on' : '', cells: ['<b>' + fmt(y.v) + '</b>' + (y === now ? ' <span class="bk-tag">now</span>' : '') + (y === best ? ' <span class="bk-tag">best</span>' : ''), y.n, y.win == null ? '0' : y.win.toFixed(0) + '%', y.avg == null ? '0' : plRv(y.avg), y.n ? '<b>' + plRv(y.tot) + '</b>' : '0', y.n ? plTo(y.usdMonth, Sg(y.usdMonth)) : '0', y.n ? '<span class="pl-neg">−' + y.dd.toFixed(1) + 'R</span>' : '0', y.stop == null ? 'none' : y.stop.toFixed(1) + '%', y === now || r.own ? '' : '<button type="button" class="pl-btn" onclick="botSweepUse(\'' + G.key + '\',' + y.v + ')">Use</button>'] })), { id: 'botSweepT', cls: 'pl-stack t1 vt vt-9' }),
+            how: (sl ? 'Stop gap = the least the stop sits past the entry' + (r.shared ? ' (breaks and with-trend share this setting)' : '') + '. ' : '') + 'Every trade that fits any wallet, risk ' + M(r.risk) + ' a trade. ' + how };
         }, 1)
       };
       // A redraw (new prices) must not empty a box you are typing in.
