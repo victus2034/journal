@@ -8,6 +8,7 @@
 //   token         a GitHub token that can read the sync repo (in an Action: github.token)
 //   file          journal.json from the sync repo
 //   answer        for a test with no GitHub: (url) => { status, contentType, body } or null to let it through
+//   now           for a test: the page's clock starts here (ms)
 //   CHROMIUM_PATH the browser, when Playwright's own is not installed
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
-export async function openLive({ file, token, repo, branch = 'main', answer = null, env = process.env }) {
+export async function openLive({ file, token, repo, branch = 'main', answer = null, now = 0, env = process.env }) {
   const journal = JSON.parse(fs.readFileSync(file, 'utf8'));
   // The page sets its own look; only the money's currency matters here (the wallet is in rupees).
   journal.ui = { allCur: 'INR' };
@@ -40,6 +41,10 @@ export async function openLive({ file, token, repo, branch = 'main', answer = nu
     await ctx.addInitScript(([own, s]) => {
       if (location.origin + '/' === own && !localStorage.getItem('tapeAndTarget.v2')) localStorage.setItem('tapeAndTarget.v2', s);
     }, [base, JSON.stringify(journal)]);
+    if (now) await ctx.addInitScript(by => {
+      const Real = Date, at = () => Real.now() + by;
+      window.Date = new Proxy(Real, { construct: (D, args, target) => Reflect.construct(D, args.length ? args : [at()], target), apply: () => new Real(at()).toString(), get: (D, key) => key === 'now' ? at : Reflect.get(D, key) });
+    }, now - Date.now());
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(String(e.message).slice(0, 200)));
     page.on('dialog', d => d.dismiss());
