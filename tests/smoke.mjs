@@ -10789,6 +10789,11 @@ async function fallRun() {
       const ddT = BS_DDS.map(bsDdTxt).join(); if (ddT !== 'Off,Under 5R,Under 10R,Under 15R,Under 20R,Under 25R,Under 30R,Under 35R,1-5R,5-10R,10-15R,15-20R,20-25R,25-30R') bad.push('max DD choices: ' + ddT);
       const wd = state.ui.bsOpt, ddO = [undefined, { v: 3 }, { v: 3, dd: 'u20' }, { v: 3, dd: '5-10' }, { v: 3, dd: 'u7' }, { v: 3, floor: 'near70' }].map(o => { state.ui.bsOpt = o; const b = bsOpt(); return b.dd + '/' + b.floor; }).join(); state.ui.bsOpt = wd;
       if (ddO !== '0/near,0/0,u20/0,5-10/0,0/0,0/near70') bad.push('max DD options: ' + ddO);
+      // The least win rate (v.398): 49.96% reads 50.0% and passes; under it ranks below every mix that keeps it, the nearest first, whatever R it makes.
+      const Wy = { a: D(90, { win: 49.96 }), b: D(900, { win: 49.9 }), c: D(80, { win: 62 }), d: D(950, { win: 31 }) }, sortW = wr => { BS_SAFE.wr = wr; return Object.keys(Wy).sort((p, q) => R.v(Wy[q], null, null, mine) - R.v(Wy[p], null, null, mine)).join(''); };
+      const wrs = [undefined, 50, 60].map(sortW).join(); BS_SAFE.wr = undefined; if (wrs !== 'dbac,acbd,cabd') bad.push('least win rate order: ' + wrs);
+      const wd2 = state.ui.bsOpt, wrO = [undefined, { v: 3 }, { v: 3, wr: 30 }, { v: 3, wr: 60 }, { v: 3, wr: 33 }].map(o => { state.ui.bsOpt = o; return bsOpt().wr; }).join(); state.ui.bsOpt = wd2;
+      if (wrO !== '0,0,30,60,0' || BS_WRS.join() !== '0,30,35,40,45,50,55,60') bad.push('least win rate options: ' + wrO);
       // Better than mine: yours = 100. Twice the weaker half's R alone = 200; 60% won against 50 = 120, 40% = 100 x 0.8 cubed; fall 4 for 9 = 100 x root 2
       // ((9+1)/(4+1) = 2); no month lost for 12 of 36 = 100 x 1.5. The weaker half counts, R is 3x at most, a losing mix is under 0.
       const U = (x, a, b) => bsUp(D(72, Object.assign({ mneg: 12 }, x)), a || mine.a, b || { n: 40, tot: 24 }, { s: mine.s, a: mine.a, b: { n: 40, tot: 24 } }), H2 = [{ n: 60, tot: 72 }, { n: 40, tot: 48 }];
@@ -11953,7 +11958,42 @@ async function multiPickRun() {
       if (document.querySelector('#sigBestCtl [data-bsinc]')) bad.push('May change rows should be hidden in compare mode');
       const chip = document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]');
       if (!chip || chip.dataset.on !== '1') bad.push('2R chip on');
-      chip.click(); if (bsOpt().pick.tgt.join() !== '1R') bad.push('untick 2R ' + JSON.stringify(bsOpt().pick));
+      // What the ticks mean, in words: two = compares, one = only that one, none = stays (lakky, 2026-12-24).
+      const was = window.__oldLook; window.__oldLook = false; plSync(); vwSet('best', 'may'); plBsSet('may', '0');
+      const say = k => document.querySelector('#sigBestSay [data-bssay="' + k + '"]>div').innerText.replace(/\s+/g, ' ').trim(), low = id => document.querySelector('#sigBestPicks [data-bspickrow="' + id + '"] small').innerText;
+      const Lb = id => bsCmpUi().find(x => x.id === id).opts, slL = Lb('sl').filter(x => want.includes(x.key)).map(x => x.label), nSet = bsCmpUi().length;
+      const see = (what, got, w) => { if (got !== w) bad.push(what + ': "' + got + '", not "' + w + '"'); };
+      see('two ticks', say('try'), 'Exit at 1R or 2R×' + bsCmpUi().find(x => x.id === 'sl').label + ' ' + slL.join(' or ') + '×');
+      see('row of two', low('tgt'), 'Compares 2'); see('the rest', say('stay'), 'The other ' + (nSet - 2) + ' settings, exactly as you have them');
+      document.querySelector('[data-bspickoff="sl"]').click(); document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]').click();
+      see('one tick', say('one').replace(' (as now)', ''), 'Exit at 1R×'); see('row of one', low('tgt').replace(' (as now)', ''), 'Only 1R'); see('nothing compared', say('try'), 'Nothing. Tick two or more options of a setting.');
+      see('count of one', bsCountTxt(bsCountNow(), bsOpt()), 'Nothing to try yet: tap Find best on a setting, or tick two or more of its options.');
+      // Scanner exits with only another rule ticked: the search runs at 1R, and the row says so.
+      const tg = state.ui.sigTgt; state.ui.sigTgt = ''; bsSetOpt({ pick: { sl: want } });
+      see('from Scanner exits', low('tgt'), 'Stays 1R (Scanner exits cannot be compared)'); see('and the search', bsCmpStart(bsSnap(), bsOpt()).sigTgt, '1R');
+      bsSetOpt({ pick: {} }); see('no ticks', say('stay'), 'All ' + bsCmpUi().length + ' settings, exactly as you have them');
+      // Find best on Move SL alone: every option of it is tried from the one you have, nothing else; an option's tick or Stay as now ends it.
+      state.ui.sigTgt = '1R'; bsSetOpt({ pick: {} }); const md = m => document.querySelector('#sigBestPicks [data-bspickrow="stop"] [data-m="' + m + '"]');
+      if (!md('all')) bad.push('no Find best on Move SL: ' + [...document.querySelectorAll('#sigBestPicks [data-bspickrow]')].map(x => x.dataset.bspickrow));
+      else {
+        const nBe = Lb('stop').length; see('stays by default', md('stay').getAttribute('aria-pressed'), 'true'); md('all').click();
+        const c3 = bsCountNow(), st3 = bsCmpStart(bsSnap(), bsOpt()), cx3 = bsCtx(st3);
+        see('Find best', [low('stop'), say('best'), c3.inc.join(), c3.rules, c3.sets, bsOptions(BS_DIMS.find(x => x.id === 'stop'), st3, cx3).length, JSON.stringify(st3) === JSON.stringify(bsFix(bsSnap(), cx3))].join(' | '), ['Tries all ' + nBe, 'Move SL all ' + nBe + ' options×', 'stop', nBe, 1, nBe, true].join(' | '));
+        const k1 = Lb('stop')[1].key; document.querySelectorAll('#sigBestPicks [data-bspickrow="stop"] [data-k]')[1].click(); see('a tick ends it', JSON.stringify(bsOpt().pick), JSON.stringify({ stop: [k1] }));
+        md('stay').click(); see('Stay as now', JSON.stringify(bsOpt().pick), '{}');
+        // Find best on every setting is the default, and what ticks from before v.398 turn into, once; later choices are kept, "none" too.
+        const every = JSON.stringify(Object.fromEntries(BS_DIMS.map(d => [d.id, ['*']]))), P = () => JSON.stringify(bsOpt().pick), wasO = state.ui.bsOpt;
+        document.querySelector('[data-bspickevery]').click(); see('All find best', P() + say('best') + say('stay'), every + 'Every setting, all their optionsNothing');
+        see('options line', bsOptLine().split(' · ')[1], bsDimsFor('fib').length + ' settings may change');
+        document.querySelector('[data-bspickclear]').click(); see('All stay as now', P(), '{}');
+        state.ui.bsOpt = undefined; see('new device', P(), every);
+        const load = o => { const s = JSON.parse(JSON.stringify(state)); s.ui.bsOpt = Object.assign({ v: 3, floor: 0, cmp: true }, o); state.ui.bsOpt = sanitizeState(s).ui.bsOpt; return P(); };
+        see('ticks from before', load({ pick: { sl: ['a'] } }), every); see('ticks kept', load({ pick: { sl: ['a'] }, pk: 1 }), '{"sl":["a"]}'); see('all stay kept', load({ pick: {}, pk: 1 }), '{}');
+        // From Scanner exits with everything on Find best, your own settings stay the ones it is measured against.
+        state.ui.sigTgt = ''; load({}); see('yours from Scanner', bsCmpStart(bsSnap(), bsOpt()).sigTgt, ''); state.ui.sigTgt = '1R'; state.ui.bsOpt = wasO;
+      }
+      state.ui.sigTgt = tg; window.__oldLook = was; plSync(); bsSetOpt({ pick: { tgt: ['1R', '2R'], sl: want } });
+      document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]').click(); if (bsOpt().pick.tgt.join() !== '1R') bad.push('untick 2R ' + JSON.stringify(bsOpt().pick));
       bsSetOpt({ cmp: false });
       if (!document.querySelector('#sigBestCtl [data-bsinc]')) bad.push('May change rows are back');
       if (bsOpt().off.join() !== '') bad.push('off restored ' + bsOpt().off.join());
@@ -12499,7 +12539,15 @@ async function bestSettingsOptionsRun() {
           const far = s => bsDdOff(k, s.dd);
           out.dd.push({ k, any, ddl: U.ddl, by: any ? Math.max(...I.map(s => s.tot)) : Math.min(...A.map(far)), got: any ? U.combo.st.tot : far(U.combo.st), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestDd, #sigBestDd') });
         }
-        BS_SAFE.dd = undefined; }
+        BS_SAFE.dd = undefined;
+        // v.398 the least win rate the same way: the most Total R among the mixes that win enough; none = the highest win rate, said so.
+        out.wr = [];
+        for (const k of BS_WRS.slice(1)) {
+          const ok = s => +s.win.toFixed(1) >= k;
+          state.ui.bsOpt = { mode: 'all', rank: 'tot', wr: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
+          out.wr.push({ k, any, wrl: U.wrl, by: any ? Math.max(...I.map(s => s.tot)) : Math.max(...A.map(s => +s.win.toFixed(1))), got: any ? U.combo.st.tot : +U.combo.st.win.toFixed(1), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestWr, #sigBestWr') });
+        }
+        BS_SAFE.wr = undefined; }
       // v.336 Every mix with the Losing phase: only Exit at and the Losing phase may change; its answer = the best by hand.
       { const offL = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt' && id !== 'lp');
         state.ui.bsOpt = { mode: 'all', rank: 'tot', off: offL }; await bsRun(); const L = BS.res;
@@ -12522,6 +12570,7 @@ async function bestSettingsOptionsRun() {
       delete state.ui.bsOpt; BS.count = null; save();
       return out;
     });
+    check(modes.wr && modes.wr.length === 7 && modes.wr.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.wrl.k === x.k && x.wrl.miss === !x.any && x.note === !x.any), 'Least win rate: the most R that keeps it by hand, nothing under it listed, the nearest and a note when none fits: ' + JSON.stringify(modes.wr));
     check(modes.dd && modes.dd.length && modes.dd.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.ddl.k === x.k && x.ddl.miss === !x.any), 'Max DD you accept: the most R inside it by hand, nothing outside it listed, the nearest when none fits: ' + JSON.stringify(modes.dd));
     check(modes.up && modes.up.mode === 'all' && modes.up.by.every((v, i) => isFinite(v) && Math.abs(v - modes.up.got[i]) < 1e-6) && modes.up.floor.need === 1 && (modes.up.floor.miss || !modes.up.low) && Math.abs(modes.up.me - 100) < 1e-9, 'Better than mine, 1R a month at least: Every mix = the best by hand on both parts, nothing under it listed: ' + JSON.stringify(modes.up));
     check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
