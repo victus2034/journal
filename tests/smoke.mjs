@@ -26,6 +26,8 @@ import { execFile } from 'node:child_process';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { EXPECTED, REPORT_ROWS, backtestXlsx, backtestCsv } from './backtest-fixture.mjs';
 import { speedChecks } from './speed-checks.mjs';
+import { openLive } from '../tools/live-page.mjs';
+import { collectWeek, weekMessage, weekRange } from '../tools/weekly-summary.mjs';
 import { createRequire } from 'node:module';
 const jsQR = createRequire(import.meta.url)('jsqr');
 
@@ -9539,6 +9541,20 @@ async function autoTradeRun() {
     });
     check(sim.taken === 'ajhcde' && sim.skip.coin === 3 && sim.skip.kill === 2 && sim.kill === 'f' && sim.offN === 11, 'limits by hand: taken ' + sim.taken + ' (want ajhcde), ' + JSON.stringify(sim));
     check(sim.capSkip > 0, 'a cap on open trades skips: ' + JSON.stringify(sim));
+    // Your wallet (v.387) by hand: risk 2, stop 2% -> position 100, 20x -> 5 of margin each, held until the close. A wallet of 12 holds two.
+    // C does not fit and holds no coin (its coin's next alert, D, goes in); E fits only when the wallet grew by B's win. BTC at a
+    // 0.5 risk: the smallest order (0.001 at 80,000 with a 10% stop) risks 8, over 5x: no order; at 2 it is taken, and its money is 8 a R.
+    const wal = await page.evaluate(() => {
+      const d = 864e5, it = (key, coin, t, xt, r, e, sl) => ({ key, coin, t: t * d, st: 'closed', xt: xt * d, o: { r }, s: 'brk', pr: { signal: { symbol: coin + 'USD', side: 'long', entry: e || 100, stop: sl || 98 } } });
+      const L = () => [it('A', 'QQA', 0, 10, -1), it('B', 'QQB', 1, 5, 2), it('C', 'QQC', 2, 30, 1), it('D', 'QQC', 6, 20, -1), it('E', 'QQE', 7, 8, 1), it('F', 'QQF', 11, 12, 1)];
+      const c = { fillDays: 20, killR: 0, maxOpen: 0, risk: 2, maxLev: 20, minOrderX: 5 }, lim = { coin: true, kill: true }, run = (w, l) => { const s = botSim(l || L(), c, Object.assign({ wallet: w }, lim)); return s.taken.map(x => x.key).join(''); };
+      const g = botSim(L(), c, Object.assign({ wallet: { cash: 12, grow: true } }, lim)), one = r => { const s = botSim([it('X', 'BTC', 0, 1, 2, 80000, 72000)], Object.assign({}, c, { risk: r }), { coin: true, wallet: { cash: 1000 } }); return s.taken.length ? botItUsd(s.taken[0], c) : s.skip.size; };
+      const o = botOpt();
+      return { none: run(null), same: run({ cash: 12 }), grow: run({ cash: 12, grow: true }), end: g.wallet.end, low: g.wallet.low, skip: g.skip.wallet, short: g.all[2].short, big: run({ cash: 1e6 }), tiny: run({ cash: 4 }), btcSmall: one(0.5), btc: one(2), wal: o.wal, lim: botWalletLim(o), typed: botWalletLim({ wal: 'same', cash: 50 }), off: botWalletLim({ wal: 'off', cash: 50 }) };
+    });
+    check(wal.none === 'ABCEF' && wal.big === 'ABCEF' && wal.same === 'ABDF' && wal.grow === 'ABDEF' && wal.tiny === '', 'a wallet of 12 by hand: ' + JSON.stringify(wal));
+    check(Math.abs(wal.end - 16) < 1e-9 && Math.abs(wal.low - 12) < 1e-9 && wal.skip === 1 && Math.abs(wal.short[0] - 5) < 1e-9 && Math.abs(wal.short[1] - 2) < 1e-9, 'the growing wallet ends at 12 + 4 (B) - 2 (D) - 2 (A) + 2 (E) + 2 (F) = 16: ' + JSON.stringify(wal));
+    check(wal.btcSmall === 1 && Math.abs(wal.btc - 16) < 1e-6 && wal.wal === 'same' && wal.lim === null && wal.typed.cash === 50 && !wal.typed.grow && wal.off === null, 'smallest order, and no wallet read = not counted: ' + JSON.stringify(wal));
     // The tab.
     await page.evaluate(async () => {
       await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
@@ -10013,7 +10029,7 @@ async function autoTradeRun() {
       out.btc = sk.filter(r => r.cat === 'btc').length;
       out.btcOk = v.rows.every(r => (r.cat === 'btc') === (mktDayRel(mktBiasOn(r.g.date, r.g.time), r.g.side === 'short' ? 'short' : 'long') !== 'wtr'));
       if (was === undefined) delete state.ui.mktTf; else state.ui.mktTf = was;
-      // v.385 What blocks trades: every change it shows is the backtest played by the tab itself with that setting, and nothing is left changed.
+      // v.388 What blocks trades: every change it shows is the backtest played by the tab itself with that setting, and nothing is left changed.
       // Three strategies: all filters at once (alerts fail several), then ones where a single filter or the cap is what blocks.
       let blkMoved = 0; out.blk = '';
       for (const put of [{ mvFilter: 'with', sigGrade: 'A', sigCap: 2, sigOne: true }, { mvFilter: '', sigGrade: 'A', mktFilter: '', sigCap: 1, sigOne: true }, { mvFilter: '', sigGrade: '', sigCap: 1 }]) {
@@ -10024,6 +10040,9 @@ async function autoTradeRun() {
         eq('cap', row('sigCap').off, { sigCap: 0 }); eq('cap+', row('sigCap').step, { sigCap: put.sigCap + 3 });
         b.rows.forEach(r => { if (r.off && r.off.dn) blkMoved++; });
         if (c.killR > 0) eq('kill', row('kill').off, {}, Object.assign({}, c, { killR: 0 }));
+        // The wallet's own rows: a small one, twice it, and not counted.
+        const oW = Object.assign({}, o, { wal: 'same', cash: 25 }), xW = botCalc([one], c, oW, range), bW = botBlocks(xW, c, oW, range, '', false), rW = bW.rows.find(r => r.id === 'wallet') || {}, wOf = q => botCalc([one], c, Object.assign({}, oW, q), range).sim.taken.length;
+        if (!rW.off || rW.n !== xW.sim.skip.wallet || rW.step.n !== wOf({ cash: 50 }) || rW.off.n !== wOf({ wal: 'off' }) || bW.base.n !== xW.sim.taken.length) bad.push('wallet:' + JSON.stringify([rW.n, xW.sim.skip.wallet, bW.base.n]));
         const ok = F.length === ['mktFilter', 'mvFilter', 'sigGrade'].filter(k => one.cfg[k]).length && b.base.n === x.sim.taken.length && Math.abs(b.base.st.tot - x.st.tot) < 1e-9 && b.n === hand.length && b.one + b.many + b.pass === b.n && b.rows.every(r => r.only <= r.n);
         if (!ok || !uiSame || bad.length) out.blk += JSON.stringify({ ok, uiSame, bad, n: [b.n, hand.length], f: F.map(f => f.k), one: b.one, many: b.many, pass: b.pass }); }
       if (blkMoved < 2) out.blk += 'nothing is blocked by one filter alone: ' + blkMoved;
@@ -14777,6 +14796,67 @@ async function liveVsBtRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('live vs backtest: ' + e); });
 }
 
+// The weekly phone summary (tools/weekly-summary.mjs, lakky 2026-12-24): the week's days, the words, by hand; then the
+// real page opened the way GitHub does it, on a week of the parity fixture, with one bot trade and one the bot could not pay for.
+async function weeklySummaryRun() {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); };
+  const ist = t => new Date(t + 5.5 * 36e5).toISOString().slice(0, 16);
+  // Sunday to Saturday in IST: at every try of a Sunday the same week, on Saturday night still the one before.
+  const w = weekRange(Date.parse('2026-12-20T04:37:00Z')), late = weekRange(Date.parse('2026-12-20T12:37:00Z')), sat = weekRange(Date.parse('2026-12-19T18:00:00Z'));
+  check(ist(w.from) === '2026-12-13T00:00' && ist(w.to) === '2026-12-20T00:00' && late.from === w.from && ist(sat.to) === '2026-12-13T00:00' && weekRange(0, '2026-12-19').from === w.from, 'the week: ' + [w.from, w.to, late.from, sat.to].map(ist));
+  const at = d => Date.parse('2026-12-' + d + 'T05:30:00+05:30');
+  const o = (coin, side, r, bt, more) => Object.assign({ coin, side, what: 'break', t: at(14), opened: true, closed: r != null, open: r == null, end: r == null ? null : at(15), r, pnl: r == null ? null : r * 2, bt }, more);
+  const miss = (coin, t, end, r, cat, why, more) => Object.assign({ coin, side: 'long', what: 'break', t, end, st: r == null ? 'open' : 'closed', r, id: coin + t, cat, why, busy: false }, more);
+  const d = { fx: 100, wait: 0, kill: false, read: true, alerts: 9,
+    orders: [o('LTC', 'long', -1, { st: 'closed', r: 0.7 }), o('ARB', 'short', 0.2, null), o('ETH', 'short', 0.5, { st: 'open', r: null }), o('ZEC', 'long', null, { st: 'open', r: null })],
+    // INJ: 1.5R missed for want of money, its next alert would have found the coin busy. SOL, ADA, UNI: the bot kept your rules.
+    missed: [miss('INJ', at(14), at(16), 1.5, 'error', 'HTTP 400 {"message":"Insufficient funds"}'), miss('INJ', at(15), at(17), -1, '', ''), miss('SOL', at(14), at(16), 1.5, 'news', 'news'), miss('ADA', at(14), at(16), 1, '', '', { busy: true }), miss('UNI', at(14), null, null, 'btc', 'x', { st: 'wait' })],
+    skips: [{ id: 'INJ' + at(14), cat: 'error', why: 'Insufficient funds' }, { id: 'a', cat: 'btc', why: 'BTC 4h sideways' }, { id: 'b', cat: 'btc', why: 'BTC 4h bull' }, { id: 'c', cat: 'other', why: 'TL breaks are off (journal settings)' }] };
+  // Closed: -1 + 0.2 + 0.5 = -0.3R, -0.6 USDT x 100. Compared: -1 + 0.2 = -0.8 against 0.7 + 0 + 1.5 missed = 2.2, ETH left out.
+  const m = weekMessage(d, w), want = ['Worse than the backtest by 3.0R (bot −0.8R, backtest +2.2R, on 3 trades)', '', 'TRADED: 4 opened, 3 closed (2 won, 1 lost)', '• LTC buy −1.0R, backtest +0.7R', '• ARB sell +0.2R, backtest skipped it', '• ETH sell +0.5R, backtest still open', '• Still open: ZEC buy',
+    '', 'MISSED: 1 trade the bot should have taken', '• INJ buy +1.5R: not enough money in the wallet', '', 'SKIPPED: 3 alerts', '• 2 BTC trend not with the trade', '• 1 that setup is turned off'].join('\n');
+  check(m.title === 'Bot 13–19 Dec: −0.3R (−₹60)' && m.message === want, 'the message by hand: ' + m.title + '\n' + m.message);
+  const none = weekMessage({ fx: 1, wait: 2, kill: true, orders: [], missed: [], skips: [] }, weekRange(0, '2026-12-05'));
+  check(none.title === 'Bot 29 Nov–5 Dec: no trades' && /no prices yet for 2 alerts/.test(none.message) && /SKIPPED: none/.test(none.message) && /kill switch is ON/.test(none.message), 'a quiet week: ' + JSON.stringify(none));
+
+  // ---- the page, read the way the Action reads it ----
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const sec = s => Date.parse(s + '+05:30') / 1000, brk = 'tlbreak|ADAUSD|1d|0|1785196800|1787011200@' + (sec('2026-10-18T05:30:00') + 60), brk2 = 'tlbreak|ADAUSD|1d|0|1787011200|1789516800@' + (sec('2026-10-23T05:30:00') + 60);
+  const bot = { version: 1, rules: '', orders: {
+    [brk]: { id: brk, pair: 'B-ADA_USDT', symbol: 'ADAUSD', side: 'short', status: 'closed', placed_ts: sec('2026-10-18T05:35:00'), sent_ts: sec('2026-10-18T05:31:00'), fill_ts: sec('2026-10-18T05:36:00'), exit_ts: sec('2026-10-20T10:00:00'), entry: 0.2194, fill_price: 0.2194, sl: 0.23, qty: 10, r: -1.02, pnl: -2, risk: 2, exchange_id: 'x' },
+    [brk2]: { id: brk2, pair: 'B-ADA_USDT', symbol: 'ADAUSD', side: 'short', status: 'error', placed_ts: sec('2026-10-23T05:35:00'), sent_ts: sec('2026-10-23T05:31:00'), reason: 'CoinDCX: HTTP 400 {"message":"Insufficient funds"}' } } };
+  const set = JSON.stringify({ version: 1, at: '2026-09-01T00:00:00Z', settings: { fib: false, trend: false } }), json = v => ({ contentType: 'application/json', body: JSON.stringify(v) });
+  const state = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const writes = [];
+  const answer = u => {
+    if (u.pathname.includes('/scanner-runtime-state/')) return { body: state[u.pathname.split('/').pop()] || '' };
+    if (/history\/candles/.test(u.pathname)) {
+      const q = u.searchParams, a = +q.get('start'), b = +q.get('end');
+      return json({ success: true, result: (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b).map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })).reverse() });
+    }
+    if (/\/commits$/.test(u.pathname)) return json([{ sha: 'a'.repeat(40), commit: { committer: { date: '2026-09-01T00:00:00Z' } } }]);
+    if (/contents\/bot_settings\.json$/.test(u.pathname)) return { body: set };
+    if (/contents\/coindcx_live_state\.json$/.test(u.pathname)) return { body: JSON.stringify(bot) };
+    return { status: 404, body: '{}' };
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'week-')), file = path.join(dir, 'journal.json');
+  fs.writeFileSync(file, JSON.stringify({ version: 1, savedAt: '2026-10-01T00:00:00.000Z', accounts: [], trades: [], signals: [] }));
+  let h = null;
+  try {
+    h = await openLive({ file, token: 't', repo: 'victus/sync', answer, now: fx.now * 1000 });
+    h.page.on('response', r => { if (!/^(GET|OPTIONS)$/.test(r.request().method())) writes.push(r.url()); });
+    const wk = weekRange(0, '2026-10-24'), got = await collectWeek(h, wk), msg = weekMessage(got, wk);
+    const b = got.orders[0] && got.orders[0].bt, x = got.missed.find(y => y.coin === 'ADA');
+    check(got.read && !got.wait && got.orders.length === 1 && got.on.join() === 'TL breaks', 'the week read: ' + JSON.stringify(got).slice(0, 600));
+    check(b && b.st === 'closed' && isFinite(b.r) && x && x.cat === 'error' && !x.busy, 'the bot\'s trade next to the backtest\'s, the unpaid one missed: ' + JSON.stringify([got.orders, got.missed]).slice(0, 600));
+    check(/^Bot 18–24 Oct: −1\.0R/.test(msg.title) && /ADA sell −1\.0R, backtest [+−]?\d/.test(msg.message) && /MISSED: 1 trade[^]*ADA sell [^\n]*not enough money/.test(msg.message), 'its message: ' + msg.title + '\n' + msg.message);
+    const wrote = await h.page.evaluate(() => fetch('https://api.github.com/x', { method: 'PUT', body: '1' }).then(() => 1, () => 0));
+    check(wrote === 0 && !writes.length && !h.errors.length, 'the page only reads: ' + JSON.stringify([wrote, writes, h.errors]));
+  } catch (e) { errs.push('page: ' + (e.stack || e.message).slice(0, 400)); } finally { if (h) await h.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  if (errs.length) failures.push('Weekly summary:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekly summary: the week, the words, bot next to backtest on the real page, read only' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
+}
+
 // Phone alerts (v.208): the Delta and CoinDCX imports read `push` from journal.json
 // and send to a fake ntfy once they saved; the Settings card makes the topic, syncs the picks
 // and has GitHub send the test (v.364: ntfy.sh takes no message from a web page, so the page
@@ -15191,7 +15271,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, backupRestoreRun, lockedRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, weeklySummaryRun, backupRestoreRun, lockedRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
