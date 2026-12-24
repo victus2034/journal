@@ -15333,6 +15333,21 @@ async function numberCheckRun(seed) {
   file = { at: '2026-12-01T00:00:00Z', checks: [{ group: 'G', title: 'T', n: 1, bad: [] }] }; v = await read(); check(v.badge === 'Old' && /has stopped/.test(v.text), 'an old check: ' + JSON.stringify(v));
   file = null; v = await read(); check(v.badge === 'No result' && /not run yet/.test(v.text), 'no check yet: ' + JSON.stringify(v));
   await ctx.close();
+  // The sync repo out of a clone: same answers as GitHub's API, none of its calls.
+  { const { openClone } = await import('../tools/sync-clone.mjs'), os = await import('node:os'), { execFileSync } = await import('node:child_process');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clone-')), git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a]).toString().trim();
+    git('init', '-q'); fs.mkdirSync(path.join(dir, 'x')); fs.writeFileSync(path.join(dir, 'x', 'a b.json'), '{"a":1}'); git('add', '.'); git('commit', '-qm', 'one');
+    let noClone = false; try { openClone(dir, 'me/sync'); } catch (e) { noClone = true; }
+    check(noClone, 'a missing clone passes for an empty one: every problem would be told again');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const c = openClone(dir, 'me/sync'), raw = { accept: 'application/vnd.github.raw' }, ask = (p, h) => c.answer(new URL('https://api.github.com/repos/me/sync/' + p), h);
+    const tree = JSON.parse(ask('git/trees/main?recursive=1').body).tree;
+    check(tree.length === 1 && tree[0].path === 'x/a b.json' && tree[0].size === 7, 'clone tree: ' + JSON.stringify(tree));
+    check(String(ask('git/blobs/' + tree[0].sha, raw).body) === '{"a":1}' && String(ask('contents/x/a%20b.json?ref=main', raw).body) === '{"a":1}', 'clone file');
+    check(Buffer.from(JSON.parse(ask('contents/x/a%20b.json').body).content, 'base64').toString() === '{"a":1}', 'clone file, base64');
+    check(ask('contents/none.json').status === 404 && c.read('main', 'none.json') === null, 'a file that is not there');
+    check(ask('commits?path=x') === null && c.answer(new URL('https://example.com/repos/me/sync/contents/a')) === null, 'what the clone does not have goes to GitHub');
+    fs.rmSync(dir, { recursive: true, force: true }); }
   errs.forEach(e => stop('numberCheckRun: ' + e));
   if (!errs.length) console.log('ok   daily number check: finds each kind of wrong number, one message a problem, card');
 }
