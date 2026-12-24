@@ -2752,8 +2752,8 @@ async function reportChartsRun(seed) {
       sum: ['Too few to tell: only 14 trades, needs 30+.', { Sample: 'Too few to trust · 14 | under 30 results: one or two trades swing it', 'Average R, 95% range': '−0.64R to +1.63R | average +0.49R: could still be zero', 'Win rate, 95% range': '21% to 67% | now 43% · break-even 28% at this payoff', 'First half · second half': '+0.20R · +0.79R | 7 · 7 alerts per half: same sign in both halves', 'Months · weeks in profit': '2 of 4 · 4 of 10 | net R above zero', 'Still open': '0 | nothing waiting' }, [], [], '',
         ['Fill rate 100.0% 14 filled, 0 not', 'R a week +0.38R over 18 weeks', 'Average win +2.33R 6 trades', 'Average loss −0.89R 8 trades', 'Payoff ratio 2.63 average win / average loss · needs 28% wins to break even', 'Recovery factor 1.35 total / worst fall · longest 7 alerts under a high', 'Streaks 4 W · 6 L most wins and most losses in a row', 'Best / worst +5.00 / −1.00 R, single trade', 'Spread (SD) 1.96R how far results swing · SQN 0.94 weak', 'Alerts a day 0.1 in this view · 128 days']],
       // 13 days with a trade in 128. The waits between them: 2 9 18 2 5 10 7 13 12 23 2 11, then 13 to today; a year's row cuts them at New Year.
-      freq: ['A trade comes about every 10 days: 14 trades on 13 of 128 days, one at a time.', { 'Right now': '13 days without a trade | the last one came on 25 Feb 2026', 'Usual wait': '9.5 days | 50% of the waits are 9.5 days or less', 'Trades a week': '0.8 | 14 trades in 128 days', 'Busiest month': '5 trades | Dec 2025', 'Months with no trade': '1 of 5 | Mar 2026', 'Usual time': '05:30 | 50% come at the daily close' }, [], [], '',
-        ['Overall every 9.8 days 3.3 a month 14 13 of 128 1.1 23 days 20 Jan – 12 Feb 2026', 'In each year', '2025 every 7.4 days 4.6 a month 9 8 of 59 1.1 18 days 14 Nov – 2 Dec', '2026 every 14 days 2.2 a month 5 5 of 69 1.0 23 days 20 Jan – 12 Feb']],
+      freq: ['A trade comes about every 10 days: 14 trades on 13 of 128 days, one at a time.', { 'Right now': '13 days without a trade | the last one came on 25 Feb 2026', 'Usual wait': '9.5 days | 50% of the waits are 9.5 days or less', 'Trades a week': '0.8 | 14 trades in 128 days', 'Coins': '14 | every one had a trade', 'Busiest month': '5 trades | Dec 2025', 'Months with no trade': '1 of 5 | Mar 2026', 'Usual time': '05:30 | 50% come at the daily close' }, [], [], '',
+        ['Overall every 9.8 days 3.3 a month 14 14 13 of 128 1.1 23 days 20 Jan – 12 Feb 2026', 'In each year', '2025 every 7.4 days 4.6 a month 9 9 8 of 59 1.1 18 days 14 Nov – 2 Dec', '2026 every 14 days 2.2 a month 5 14 5 of 69 1.0 23 days 20 Jan – 12 Feb']],
       by: ['By long / short, Long made the most (+4.90R), Short made the least (+2.00R).', {}, [], [], '', ['Long +4.90R 7 7 100% 57% +0.70 3.33 −1.10 +3.50 −1.00', 'Short +2.00R 7 7 100% 29% +0.29 1.40 −5.00 +5.00 −1.00']]
     };
     for (const k of Object.keys(want)) {
@@ -2799,6 +2799,8 @@ async function reportChartsRun(seed) {
 // v.371 (lakky, 2026-12-23: "it tell me trades frequency ... in every 3 days a trade is punch and in bullish trend every 4 days a trades
 // punch and how much long it goes without a trade and reason also and years wise trades frequency"): Backtest report > Trade frequency.
 // 21 made-up alerts over 100 days and a made-up BTC trend: every day, wait, reason, filter and hour on the four pages counted by hand.
+// v.382 (lakky, 2026-12-24: "show number of cryptos or coins so it will help to know the reason of less trades is because of less coins or
+// something else"): the coins of each row, and the reason in words.
 async function tradeFreqRun(seed) {
   const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); }, is = (got, want, m) => { const [g, w] = [got, want].map(x => typeof x === 'string' ? x : JSON.stringify(x)); check(g === w, m + ': ' + g + ' not ' + w); };
   // Alert (IST), coin, side, broke the line, R, filled, closed. Trades: 2 on 2 Dec, then one on 5 Dec, 22 Dec, 12 Jan, 14 Jan, 13 Feb, 23 Feb and
@@ -2828,9 +2830,9 @@ async function tradeFreqRun(seed) {
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded && !mktLoading, null, { timeout: 15000 });
     await page.evaluate(plan => {
-      const at = t => t ? Date.parse(t.replace(' ', 'T') + ':00+05:30') / 1000 : null, off = { sigTgt: '', sigMarket: '', sigCoins: '', sigAssets: '', sigChan: '', sigDay: '', sigTf: '', sigTlType: '', mvFilter: '', sigGrade: '', sigEma: '', sigVol: '', sigAdx: '', sigLp: null, sigBig: 0, sigOne: false, sigNews: 'keep' };
+      const at = t => t ? Date.parse(t.replace(' ', 'T') + ':00+05:30') / 1000 : null, off = { sigTgt: '', sigMarket: '', sigCoins: '', sigAssets: '', sigChan: '', sigDay: '', sigTf: '', sigTlType: '', mvFilter: '', sigGrade: '', sigEma: '', sigVol: '', sigAdx: '', sigLp: null, sigBig: 0, sigOne: false, sigNews: 'keep', sigCoinPicks: [], sigStocks: '' };
       window.fqPut = (rows, ui, market) => {
-        state.signals = rows.map(([t, sym, side, br, r, fill, end], i) => ({ id: 'fq' + i, key: 'tl|' + sym + '|1d|' + ((side === 'long') === !!br ? 1 : 0) + '|' + i + '|' + (i + 1) + (br ? '|br' : ''), kind: 'trendline', date: t.slice(0, 10), time: t.slice(11), symbol: sym + (market === 'NSE' ? '' : 'USD'), side, score: '', market: market || 'CRYPTO', timeframe: '1D', channel: (market || 'CRYPTO') + ' 1D',
+        state.signals = rows.map(([t, sym, side, br, r, fill, end, own], i) => ({ id: 'fq' + i, key: 'tl|' + sym + '|1d|' + ((side === 'long') === !!br ? 1 : 0) + '|' + i + '|' + (i + 1) + (br ? '|br' : ''), kind: 'trendline', date: t.slice(0, 10), time: t.slice(11), symbol: sym + ((own || market) === 'NSE' ? '' : 'USD'), side, score: '', market: own || market || 'CRYPTO', timeframe: '1D', channel: (own || market || 'CRYPTO') + ' 1D',
           filled: !!fill, fillTs: at(fill), endTs: at(end), outcome: r == null ? '' : r > 0 ? '+1R' : 'SL', resultR: r, hasReportR: r != null, entry: 100, price: 100, stop: side === 'long' ? 98 : 102 }));
         Object.assign(state.ui, off, { sigKind: 'trendline', sigPeriod: { mode: 'custom', from: '2025-12-01', to: '' }, mktFilter: 'wtr', mktTf: '4h', sigDow: 'mon,tue,wed,thu,fri', sigCap: 2, sigCapWin: '1d' }, ui);
         switchTab('signals'); renderAll(); setSigSec('report'); plCxSet('freq');
@@ -2844,18 +2846,19 @@ async function tradeFreqRun(seed) {
         const b = document.querySelector('#plCx [data-fq="' + k + '"]'); b.click(); const c = document.getElementById('plCx'), facts = {};
         c.querySelectorAll('.cx-facts > div').forEach(d => { const t = [...d.children].map(x => one(x.innerText)); facts[t[0]] = t.slice(1).join(' | '); });
         return [k, { q: one(c.querySelector('.cx-q').innerText), a: one(c.querySelector('.cx-a').innerText), on: [...c.querySelectorAll('[data-fq][aria-pressed="true"]')].map(x => x.dataset.fq).join(), head: one([...c.querySelectorAll('thead th')].map(x => x.textContent).join(' | ')), rows: [...c.querySelectorAll('tbody')].map(T => [...T.rows].map(r => one(r.innerText))), facts,
-          tap: plCx.g ? [...Array(plCx.g.count).keys()].map(i => plCx.v.pick(i, plCx.g).join(' > ')) : [], bars: plCx.g ? document.querySelectorAll('#plCxPlot .cx-b').length : 0, words: [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).filter(x => /^\d{4}$|trade/.test(x)).join(', '), foot: one((c.querySelector('.pl-pager') || {}).innerText || ''), odd: /NaN|undefined|Infinity|null/.test(c.innerText) }];
+          tap: plCx.g ? [...Array(plCx.g.count).keys()].map(i => plCx.v.pick(i, plCx.g).join(' > ')) : [], bars: plCx.g ? document.querySelectorAll('#plCxPlot .cx-b').length : 0, words: [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).filter(x => /^\d{4}$|trade/.test(x)).join(', '), foot: one((c.querySelector('.pl-pager') || {}).innerText || ''), how: one((c.querySelector('.cx-how') || {}).innerText || ''), odd: /NaN|undefined|Infinity|null/.test(c.innerText) }];
       }));
     }, plan);
     const read = (rows, ui, market) => page.evaluate(([rows, ui, market]) => { fqPut(rows, ui, market); return fqRead(); }, [rows, ui, market]);
     const same = (got, want, m) => { for (const k of Object.keys(want)) for (const f of Object.keys(want[k])) is(got[k][f], want[k][f], m + ', ' + k + ', ' + f); check(!Object.values(got).some(x => x.odd), m + ': a broken number'); };
     // 1 Dec - 10 Mar is 100 days, 8 of them with a trade. BTC was bullish for 49.8 days, sideways for 10, bearish for 40; the longest wait in a
-    // bullish trend is 5 -> 22 Dec, as the one from 22 Dec has 8.8 days to its end and 4.2 more after 19 Feb.
+    // bullish trend is 5 -> 22 Dec, as the one from 22 Dec has 8.8 days to its end and 4.2 more after 19 Feb. The alerts are of 17 coins, 6 of
+    // them by the end of 2025 (31 days of it are too few to say more), and AAA to EEE had the trades.
     same(await read(plan, {}), {
-      often: { q: 'How often does a trade come?', on: 'often', a: 'A trade comes about every 13 days: 8 trades and 1 still open on 8 of 100 days, one at a time.', head: '| A trade comes every | Trades a month | Trades | Days with a trade | Trades that day | Longest wait',
-        rows: [['Overall 13 days 2.7 9 8 of 100 1.1 30 days 14 Jan – 13 Feb 2026', 'In each BTC trend (4h)', 'Bullish 50% of the time 10 days 3.7 6 5 of 50 1.2 17 bullish days', 'Bearish 40% of the time 13 days 2.3 3 3 of 40 1.0 30 bearish days', 'Sideways 10% of the time never No trade in 10 sideways days: your BTC day filter (With trend) skips them',
-          'In each year', '2025 10 days 3.9 4 3 of 31 1.3 17 days 5 Dec – 22 Dec', '2026 14 days 2.2 5 5 of 69 1.0 30 days 14 Jan – 13 Feb']],
-        facts: { 'Right now': '5 days without a trade | the last one came on 5 Mar 2026, still open', 'Usual wait': '10 days | 57% of the waits are 10 days or less', 'Trades a week': '0.6 | 9 trades in 100 days', 'Busiest month': '4 trades | Dec 2025', 'Months with no trade': 'None | every month had one', 'Usual time': '05:30 | 75% come at the daily close' } },
+      often: { q: 'How often does a trade come?', on: 'often', a: 'A trade comes about every 13 days: 8 trades and 1 still open on 8 of 100 days, one at a time.', head: '| A trade comes every | Trades a month | Trades | Coins | Days with a trade | Trades that day | Longest wait',
+        rows: [['Overall 13 days 2.7 9 17 8 of 100 1.1 30 days 14 Jan – 13 Feb 2026', 'In each BTC trend (4h)', 'Bullish 50% of the time 10 days 3.7 6 17 5 of 50 1.2 17 bullish days', 'Bearish 40% of the time 13 days 2.3 3 17 3 of 40 1.0 30 bearish days', 'Sideways 10% of the time never No trade in 10 sideways days: your BTC day filter (With trend) skips them',
+          'In each year', '2025 10 days 3.9 4 6 3 of 31 1.3 17 days 5 Dec – 22 Dec', '2026 14 days 2.2 5 17 5 of 69 1.0 30 days 14 Jan – 13 Feb']],
+        facts: { 'Right now': '5 days without a trade | the last one came on 5 Mar 2026, still open', 'Usual wait': '10 days | 57% of the waits are 10 days or less', 'Trades a week': '0.6 | 9 trades in 100 days', 'Coins': '17 | 5 of them had a trade', 'Busiest month': '4 trades | Dec 2025', 'Months with no trade': 'None | every month had one', 'Usual time': '05:30 | 75% come at the daily close' } },
       // The waits: 1 (from the start), 3, 17, 21, 2, 30, 10, 10, then 5 to today.
       waits: { a: 'The longest was 30 days (14 Jan – 13 Feb 2026).', rows: [['14 Jan – 13 Feb 2026 30 4 BTC day left out 3: BTC was sideways or against the alert · Weekday 2', '22 Dec 2025 – 12 Jan 2026 21 2 BTC day left out all 2: BTC was sideways or against the alert', '5 Dec – 22 Dec 2025 17 0 No alert came', '23 Feb – 5 Mar 2026 10 1 No result 1 alert passed your filters: 1 unfilled', '13 Feb – 23 Feb 2026 10 1 Weekday left out the only one']],
         facts: { 'Right now': '5 days | the 6th longest so far, since 5 Mar 2026', 'Usual wait': '10 days | 57% of the waits are 10 days or less', 'Waits over 2 weeks': '3 times | in 3 months', 'BTC right now': 'Bullish | its 4h trend' }, foot: 'One alert can fail several filters, so the reasons add up to more than the alerts that came.',
@@ -2863,7 +2866,7 @@ async function tradeFreqRun(seed) {
         bars: 14, words: '2025, 4 trades, 2026, 5 trades', tap: ['14 Jan – 13 Feb 2026 > 30 days without a trade · 4 alerts came: BTC day left out 3 · Weekday 2', '22 Dec 2025 – 12 Jan 2026 > 21 days without a trade · 2 alerts came: BTC day left out all 2', '5 Dec – 22 Dec 2025 > 17 days without a trade · No alert came', '23 Feb – 5 Mar 2026 > 10 days without a trade · 1 alert came: No result 1 alert passed your filters: 1 unfilled', '13 Feb – 23 Feb 2026 > 10 days without a trade · 1 alert came: Weekday left out the only one',
           '2 Dec – 5 Dec 2025 > 3 days without a trade · No alert came', '12 Jan – 14 Jan 2026 > 2 days without a trade · No alert came', '5 Mar 2026 – now > 5 days without a trade · 2 alerts came: BTC day left out all 2', '2 Dec 2025 > 2 trades: AAA, BBB · +1.0R together', '5 Dec 2025 > 1 trade: CCC · +1.0R', '22 Dec 2025 > 1 trade: DDD · −1.0R', '12 Jan 2026 > 1 trade: AAA · +2.0R', '14 Jan 2026 > 1 trade: BBB · −1.0R', '13 Feb 2026 > 1 trade: CCC · +1.0R', '23 Feb 2026 > 1 trade: DDD · +1.0R', '5 Mar 2026 > 1 trade: EEE · still open'] },
       why: { a: 'BTC day stops the most: it left out 8 of 21 alerts (38%). About 1 in 2 alerts becomes a trade.', rows: [['BTC day With trend (4h) 8 38% 7', 'Weekday Mon – Fri 3 14% 2', '11 passed all of these. Then:', 'Max trades 2 a day 1 5% 1', 'No result 1 unfilled 1 5% 1', 'Became trades the 8 in this report, 1 still open 9 43% 1 in 2']],
-        facts: { 'Alerts that came': '21 | 0.2 a day', 'Became trades': '9 | 43%, about 1 in 2', 'Days with no trade': '92 | of 100 days, 92%', 'All alerts left out': '10 days | 11% of the days with no trade', 'No alert came at all': '81 days | and on 1 day one passed with no result' } },
+        facts: { 'Alerts that came': '21 | 0.2 a day, from 17 coins', 'Became trades': '9 | 43%, about 1 in 2', 'Days with no trade': '92 | of 100 days, 92%', 'All alerts left out': '10 days | 11% of the days with no trade', 'No alert came at all': '81 days | and on 1 day one passed with no result' } },
       // Open for 4 3 1 10 6 1 18 2 days, and 5.6 so far: 50.6 of 99.8 days. AAA, BBB and CCC ran together on 5 Dec; one or more was open for 43.6 days.
       more: { a: 'Up to 3 at once (5 Dec 2025), 0.5 on average. A trade usually stays open 3.5 days.', rows: [['1 trade 7 88%', '2 trades 1 13%', '3 trades 0 0%', '4 trades 0 0%', '5 or 6 0 0%', '7 or more 0 0%'], ['Under a day 0 0%', '1 to 3 days 3 38%', '3 to 7 days 3 38%', '1 to 2 weeks 1 13%', '2 to 4 weeks 1 13%', 'Over 4 weeks 0 0%'], ['RS TL BR 5 56%', 'SP TL BR 2 22%', 'Support TL 1 11%', 'Resistance TL 1 11%', 'Long 6 67%', 'Short 3 33%']],
         facts: { 'Most open at once': '3 trades | 5 Dec 2025', 'Open on average': '0.5 | trades at a time', 'Nothing open': '56% | of the time, no trade running', 'Busiest day': '2 trades | 2 Dec 2025', 'Longest open': '18 days | CCC, 13 Feb – 3 Mar 2026' } }
@@ -2889,9 +2892,9 @@ async function tradeFreqRun(seed) {
     // No filters, and BTC's day trend (a day is 05:30 to 05:30): bullish through 31 Dec, then bearish. Every alert with a result is a trade: 20 on 18 days.
     await page.evaluate(() => { mktTrendOn = d => ({ bias: d < '2026-01-01' ? 'bull' : 'bear' }); });
     same(await read(plan, { mktFilter: '', mktTf: '1d', sigDow: '', sigCap: 0 }), {
-      often: { a: 'A trade comes about every 6 days: 19 trades and 1 still open on 18 of 100 days, one at a time.', rows: [['Overall 5.6 days 6.1 20 18 of 100 1.1 17 days 5 Dec – 22 Dec 2025', 'In each BTC trend', 'Bullish 31% of the time 7.8 days 5.8 6 4 of 31 1.5 17 bullish days', 'Bearish 69% of the time 4.9 days 6.2 14 14 of 69 1.0 10 bearish days', 'Sideways 0% of the time never BTC was not sideways in these days',
-        'In each year', '2025 7.8 days 5.9 6 4 of 31 1.5 17 days 5 Dec – 22 Dec', '2026 4.9 days 6.2 14 14 of 69 1.0 10 days 2 Jan – 12 Jan']] },
-      why: { a: 'Nothing left out: every alert in this view is kept.', rows: [['No result 1 unfilled 1 5% 1', 'Became trades the 19 in this report, 1 still open 20 95% 95%']], facts: { 'Alerts that came': '21 | 0.2 a day', 'Became trades': '20 | 95% of the alerts', 'Days with no trade': '82 | of 100 days, 82%', 'All alerts left out': '0 days | 0% of the days with no trade', 'No alert came at all': '81 days | and on 1 day one passed with no result' } }
+      often: { a: 'A trade comes about every 6 days: 19 trades and 1 still open on 18 of 100 days, one at a time.', rows: [['Overall 5.6 days 6.1 20 17 18 of 100 1.1 17 days 5 Dec – 22 Dec 2025', 'In each BTC trend', 'Bullish 31% of the time 7.8 days 5.8 6 17 4 of 31 1.5 17 bullish days', 'Bearish 69% of the time 4.9 days 6.2 14 17 14 of 69 1.0 10 bearish days', 'Sideways 0% of the time never BTC was not sideways in these days',
+        'In each year', '2025 7.8 days 5.9 6 6 4 of 31 1.5 17 days 5 Dec – 22 Dec', '2026 4.9 days 6.2 14 17 14 of 69 1.0 10 days 2 Jan – 12 Jan']] },
+      why: { a: 'Nothing left out: every alert in this view is kept.', rows: [['No result 1 unfilled 1 5% 1', 'Became trades the 19 in this report, 1 still open 20 95% 95%']], facts: { 'Alerts that came': '21 | 0.2 a day, from 17 coins', 'Became trades': '20 | 95% of the alerts', 'Days with no trade': '82 | of 100 days, 82%', 'All alerts left out': '0 days | 0% of the days with no trade', 'No alert came at all': '81 days | and on 1 day one passed with no result' } }
     }, 'no filters');
     // A trade every 20 days from 1 Jan 2025, none since 27 Dec (73 days): BTC day left out the one alert after it. Show all opens every wait over 2 weeks.
     const day = n => new Date(Date.UTC(2025, 0, 1 + n)).toISOString().slice(0, 10), year = [...Array(19).keys()].map(i => [day(i * 20) + ' 05:30', 'AAA', 'long', 1, 1, day(i * 20) + ' 06:00', day(i * 20) + ' 13:00']);
@@ -2902,6 +2905,25 @@ async function tradeFreqRun(seed) {
     }, 'a trade every 20 days');
     await page.click('#plCx [data-fq="waits"]'); const count = () => page.evaluate(() => document.querySelectorAll('#plFqW tbody tr').length + ' ' + document.querySelector('#plCx .pl-pager .pl-a').innerText);
     is(await count(), '5 Show all 19', 'five waits first'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '19 Show the 5 longest', 'then all of them'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '5 Show all 19', 'and back');
+    // Is it the coins? 2025 has 24 or 25 trades in 365 days, 2026 has 18 in 69, by 6 coins with 3 each, so 0.26 a day and 0.043 a coin. Had
+    // 2025's coins traded as often as those, 2 coins make up 89% of the gap, 4 coins 45%, 5 coins 23%; with all 6 it is something else. Two
+    // coins with 48 trades and then 6 with one each: 0.13 a day and 0.09, no fewer.
+    const months = '01 02 03 04 05 06 07 08 09 10 11 12'.split(' '), run = (coins, dates, mk) => dates.flatMap(d => coins.split(' ').map(c => [d + ' 05:30', c, 'long', 1, 1, d + ' 06:00', d + ' 13:00', mk])), six = run('AAA BBB CCC DDD EEE FFF', ['2026-01-05', '2026-02-05', '2026-03-05']);
+    const two = { sigPeriod: { mode: 'custom', from: '2025-01-01', to: '' }, mktFilter: '', sigDow: '', sigCap: 0 }, in25 = (coins, n) => run(coins, months.filter((m, i) => i % (12 / n) === 0).map(m => '2025-' + m + '-10')).concat(six);
+    const box = r => [r.often.facts.Coins || r.often.facts.Stocks || r.often.facts['Coins, stocks'], r.why.facts['Alerts that came'].split(', from ')[1], r.often.rows[0].filter(x => /^(Overall|20\d\d) /.test(x)).map(x => x.replace(/^(\S+) .*? days? [\d.]+ (\d+) (\d+) .*$/, '$1 $2 $3')).join(', ')];
+    for (const [rows, want] of [[in25('AAA BBB', 12), ['6 | 2 in 2025, so fewer trades then', '6 coins', 'Overall 42 6, 2025 24 2, 2026 18 6']], [in25('AAA BBB CCC DDD', 6), ['6 | 4 in 2025, part of why trades were fewer', '6 coins', 'Overall 42 6, 2025 24 4, 2026 18 6']],
+      [run('AAA BBB CCC DDD EEE', ['2025-01-10', '2025-03-10', '2025-05-10', '2025-07-10', '2025-09-10']).concat(six), ['6 | 5 in 2025, not the main reason for fewer trades', '6 coins', 'Overall 43 6, 2025 25 5, 2026 18 6']], [in25('AAA BBB CCC DDD EEE FFF', 4), ['6 | same every year, so it is something else', '6 coins', 'Overall 42 6, 2025 24 6, 2026 18 6']],
+      [run('AAA BBB', months.flatMap(m => ['2025-' + m + '-10', '2025-' + m + '-20'])).concat(six.slice(0, 6)), ['6 | 2 in 2025, but no fewer trades then', '6 coins', 'Overall 54 6, 2025 48 2, 2026 6 6']]]) { const r = await read(rows, two); is(box(r), want, 'is it the coins'); check(!Object.values(r).some(x => x.odd), 'coins: a broken number'); }
+    // A coin counts from its first alert whatever the Period, one your filters stop too: 2026 alone still has the 6, a month each.
+    is(box(await read(in25('AAA BBB', 12).concat([['2025-06-01 05:30', 'GGG', 'long', 1, null, '', '']]), { ...two, sigPeriod: { mode: 'custom', from: '2026-01-01', to: '' } })), ['7 | same every month', '7 coins', 'Overall 18 7'], 'the coins of 2026 alone');
+    // Your Coins filter leaves some out; on the Indian market the stocks and their Top N; both markets together.
+    is(box(await read(in25('AAA BBB', 12), { ...two, sigCoins: 'picks', sigCoinPicks: ['AAA', 'BBB'] })), ['2 | your Coins filter (Picks) leaves out 4', '2 coins', 'Overall 30 2, 2025 24 2, 2026 6 2'], 'a Coins filter on');
+    const best = () => page.evaluate(() => { const c = bsSnap(), cx = bsCtx(c), v = bsCx(c, cx), w = bsCx(Object.assign({}, c, { sigCoins: '', sigCoinPicks: [], sigStocks: '' }), cx); BS.cx = null; return [v, w].map(x => x.rows.coins.l + ' ' + x.rows.coins.n + ': ' + x.rows.Y.map(y => y.c).join(' ')); });
+    is(await best(), ['Coins 2: 2 2', 'Coins 6: 2 6'], 'the coins in Best settings, with your filter and without');
+    const nse = run('RELIANCE INFY', ['2025-04-10', '2025-08-11'], 'NSE').concat(run('RELIANCE INFY ZZZLTD', ['2026-01-06', '2026-02-06'], 'NSE'));
+    is(box(await read(nse, two)), ['3 | 2 in 2025, part of why trades were fewer', '3 stocks', 'Overall 10 3, 2025 4 2, 2026 6 3'], 'Indian stocks');
+    is(box(await read(nse, { ...two, sigStocks: '200' })), ['2 | your Stocks filter (Top 200) leaves out 1', '2 stocks', 'Overall 8 2, 2025 4 2, 2026 4 2'], 'a Stocks filter on');
+    const both = await read(nse.concat(six), two); is(box(both), ['9 | 6 coins, 3 stocks', '6 coins, 3 stocks', 'Overall 28 9, 2025 4 2, 2026 24 9'], 'both markets'); is(both.often.rows[0].filter(x => /of the time/.test(x)).map(x => x.replace(/^(\S+) .* days [\d.]+ (\d+) (\d+) .*$/, '$1 $2 $3')).join(', '), 'Bullish 18 6, Bearish 0% of the time never BTC was not bearish in these days, Sideways 0% of the time never BTC was not sideways in these days', 'both markets: a trend counts the coins alone'); check(/\| Coins, stocks \|/.test(both.often.head) && /Coins, stocks = how many had an alert by then/.test(both.often.how), 'both markets: the names: ' + both.often.head + ' / ' + both.often.how);
     // Ten days with a trade on each, and the same on Indian stocks: a view this short counts by the week, and stocks have no BTC trend.
     const ten = [...Array(10).keys()].map(i => { const d = '2026-03-' + String(i + 1).padStart(2, '0'); return [d + ' 05:30', 'TCS', 'long', 1, 1, d + ' 06:00', d + ' 13:00']; }), short = { sigPeriod: { mode: 'custom', from: '2026-03-01', to: '' }, mktFilter: '', sigDow: '', sigCap: 0 };
     const daily = { often: { a: 'A trade comes almost every day: 10 trades on 10 of 10 days, one at a time.' }, waits: { a: 'Never more than a day: a trade came on every day of this view.', facts: { 'Usual wait': '1 day | 10 days with a trade' } } };
@@ -9299,6 +9321,9 @@ async function proLapRun() {
     check(/^These numbers are over all dates \(.+\), (the same as your Period\.|not your Period\..*Use sets Period to All)/.test(best.scope), 'Best settings says its numbers cover all dates: ' + JSON.stringify(best.scope));
     // Every view on lakky's laptop, and on an iPad both ways: one at a time, nothing cut off (the phone: phoneFitRun).
     await tradeSome(page);
+    // Alert vs my trade > Trade by trade on an iPad mini: it stood at the edge at 820px (one run in four 11px over) and was cut at 744px.
+    await page.setViewportSize({ width: 744, height: 1133 }); const vs = await page.evaluate(() => { setSigSec('vsme'); vwSet('vsme', 'each'); const T = document.getElementById('plVsT'); return [T.scrollWidth, T.parentElement.clientWidth, T.rows.length]; });
+    check(vs[2] > 5 && vs[0] <= vs[1] + 1, 'Trade by trade on an iPad mini fits: ' + vs);
     for (const [w, h, at] of [[1536, 730, 'on the laptop'], [1180, 820, 'on an iPad sideways'], [820, 1180, 'on an iPad']]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200);
       const n = await everyView(page, check, at); check(n > 110, 'every view opened ' + at + ': only ' + n);
@@ -9970,6 +9995,54 @@ async function autoTradeRun() {
     const skNews = skp.cats.split(',').filter(x => x === 'news').length;
     check(skp.other > 0 && skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && /\d+ alerts/.test(skp.head)
       && skp.chip && skp.open && skp.filtered.length === skNews && skp.filtered.every(x => x === 'news'), 'skipped by the bot: ' + JSON.stringify(skp));
+    // v.381 (lakky, 2026-12-24: "see what's the reason it skips those alerts and why it did not trade"): Recent alerts lists every
+    // alert a strategy looks at, traded or skipped and why: none lost, none twice, the trades the backtest's own.
+    const skw = await page.evaluate(async () => {
+      const { S, c } = botSetups(), o = { coin: true, kill: true, rate: true, off: [] }, range = { from: '', to: '' }, out = {};
+      const cfg = Object.assign({}, S.find(s => s.k === 'trend').cfg, { mktFilter: 'wtr', mktTf: '4h', sigGrade: 'A,B', sigCap: 1, sigCapWin: '1d' });
+      const mine = botCustomSetup({ id: 'ctest1', name: 'Test slot', kind: 'trendline', slot: 1, at: '2026-12-01T00:00:00Z', cfg, bot: { id: 'ctest1' }, why: [] });
+      const run = async L => { let x, v; for (let i = 0; i < 200; i++) { x = botCalc(L, c, o, range); v = botRecent(x, c, range, true); if (!v.wait && !v.days) break; await new Promise(r => setTimeout(r, 250)); } v.sim = x.sim; return v; };
+      const runLog = async () => { let v; for (let i = 0; i < 100; i++) { v = botSkipAll([mine], c, range, true); if (!v.wait && !v.oldWait) break; await new Promise(r => setTimeout(r, 250)); } return v; };
+      const keep = { skips: state.ui.botSkips, orders: state.ui.botOrders };
+      const v = await run([mine]), hand = state.signals.filter(g => g.kind === 'trendline' && chanKey(g) === 'CRYPTO 1D' && coinOf(g)), tk = v.rows.filter(r => r.took), sk = v.rows.filter(r => !r.took);
+      out.wait = v.wait; out.n = [hand.length, sk.length, tk.length]; out.whole = hand.length === v.rows.length && new Set(v.rows.map(r => r.key)).size === v.rows.length;
+      out.same = tk.map(r => r.key).sort().join() === v.sim.taken.map(y => y.key).sort().join() && Math.abs(tk.reduce((a, r) => a + (r.r || 0), 0) - v.sim.taken.reduce((a, y) => a + (y.o ? y.o.r : 0), 0)) < 1e-9 && sk.every(r => r.why && r.cat);
+      const was = state.ui.mktTf; state.ui.mktTf = '4h';
+      out.btc = sk.filter(r => r.cat === 'btc').length;
+      out.btcOk = v.rows.every(r => (r.cat === 'btc') === (mktDayRel(mktBiasOn(r.g.date, r.g.time), r.g.side === 'short' ? 'short' : 'long') !== 'wtr'));
+      if (was === undefined) delete state.ui.mktTf; else state.ui.mktTf = was;
+      const gA = await run([Object.assign({}, mine, { cfg: Object.assign({}, mine.cfg, { sigGrade: 'A', sigCap: 0 }) })]);
+      out.cats = [...new Set(v.rows.concat(gA.rows).map(r => r.cat))].sort().join();
+      // Live bot -> Skipped is the bot's own log only, and it knows when that starts.
+      const a = sk[0];
+      state.ui.botSkips = cleanBotSkips({ list: [{ id: a.key, pair: 'B-' + a.sym + '_USDT', sym: a.sym, side: a.g.side === 'short' ? 'short' : 'long', t: Math.round(a.t / 1000), status: 'skipped', why: 'news: a CPI release', kind: 'TL', setup: 'custom', cid: 'ctest1', cname: 'Test slot' }] });
+      state.ui.botOrders = Object.assign({}, keep.orders, { list: [] });
+      const z = await runLog();
+      out.log = z.rows.length === 1 && !z.old.length && z.rows[0].cat === 'news' && z.first === Math.round(a.t / 1000) * 1000;
+      // A strategy turned off since: its skip is apart, under its own name and old rules, and not in the count.
+      const oldX = { id: 'ctest2', name: 'Old slot', kind: 'trendline', slot: 2, at: '2026-12-01T00:00:00Z', cfg: Object.assign({}, cfg, { sigTgt: '1R' }), bot: { id: 'ctest2' }, why: [] }, hist = state.ui.botHist, done = sk.find(r => r.st === 'closed');
+      state.ui.botHist = { list: [{ sha: 'abcdef1', at: 1, by: '', set: { custom: [oldX] } }], read: Date.now(), err: '' }; state.ui.botOrders = Object.assign({}, keep.orders, { list: [] });
+      state.ui.botSkips = cleanBotSkips({ list: [{ id: done.key, pair: 'B-' + done.sym + '_USDT', sym: done.sym, side: done.g.side === 'short' ? 'short' : 'long', t: Math.round(done.t / 1000), status: 'skipped', why: 'not taken (Old slot: grade; own setups: off-trend touches are off, TL with BTC trend is off)', kind: 'TL' }] });
+      const q = await runLog();
+      const alone = botSetItems(Object.assign(botCustomSetup(oldX), { cfg: Object.assign({}, botCustomSetup(oldX).cfg, BOT_SKIP_FREE) }), c, range, true).find(x => x.key === done.key);
+      out.old = !q.rows.length && q.old.length === 1 && q.old[0].set === 'Old slot' && q.old[0].cat === 'other' && q.old[0].st === 'closed' && Math.abs(q.old[0].r - alone.o.r) < 1e-9 && botSkipSay(q.old[0].x.why).join('|') === 'Old slot|grade';
+      state.ui.botHist = { list: [], read: Date.now(), err: '' }; const n = botSkipAll([mine], c, range, false).old[0]; out.noRules = n.set === 'Old slot' && n.st === 'noset';
+      if (hist) state.ui.botHist = hist; else delete state.ui.botHist;
+      state.ui.botSkips = keep.skips; state.ui.botOrders = keep.orders;
+      // The bot's own three setups together: none twice, the trades the backtest's own.
+      const all = await run(S);
+      out.three = all.rows.length > 0 && new Set(all.rows.map(r => r.key)).size === all.rows.length && all.rows.filter(r => r.took).length === all.sim.taken.length;
+      // The page: its counts, a reason picked, and the button in the Backtest row after Rules and limits.
+      const nav = PL_BOT.filter(y => y.g === 1).map(y => y.l).join(); const old = window.__oldLook; window.__oldLook = false; plSync(); renderSignalsTable(); vwSet('bot', 'recent');
+      const chip = k => { const e = document.querySelector('[data-botrec="' + k + '"]'); return e ? +e.textContent.replace(/[^0-9]/g, '') : -1; };
+      const nAll = chip(''), nT = chip('took'), nS = chip('skip'), res = botCalc(botSetups().S, c, botOpt(), sigPeriodRange());
+      botRecPick('skip'); const onlySkip = [...document.querySelectorAll('[data-botrecrow]')].every(e => e.dataset.botrecrow !== 'took');
+      out.page = nav.endsWith('Rules and limits,Recent alerts') && nAll === nT + nS && nT === res.sim.taken.length && nS > 0 && onlySkip; out.pageN = [nAll, nT, nS, res.sim.taken.length];
+      delete state.ui.botRecF; vwSet('bot', 'skip'); window.__oldLook = old; plSync();
+      save(); renderSignalsTable();
+      return out;
+    });
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
       ['kill switch: 15R under the best point', 'kill'], ['news: a FOMC release is 10 min away', 'news'], ['3 trades already active', 'slots'],
@@ -9995,6 +10068,8 @@ async function autoTradeRun() {
         } catch (e) { out.push(k + '=' + JSON.stringify(v) + ' threw ' + e.message); }
       }));
       const kept = cleanSlots({ fib: [], trendline: [{ at: 'z', cfg: { sigChan: 5, sigTgt: '2R', sigCoins: {}, sigPeriod: { mode: 'all' } } }] }).trendline[0].cfg;
+      // Only for the reload below: a redraw still queued must not run on it first.
+      window.renderSignalsNow = () => {};
       state.ui.sigChan = 42; state.ui.sigTgt = {}; state.ui.sigCoinPicks = 'BTC'; save();
       return { out, kept: JSON.stringify(kept), trades: state.trades.length };
     });
@@ -11890,6 +11965,7 @@ async function bestSettingsRun() {
     const pre = await page.evaluate(() => ({ btn: !!document.getElementById('sigBestRun'), warn: (document.getElementById('sigBestWarn') || {}).innerText || '', table: !!document.getElementById('sigBestTable') }));
     check(pre.btn && /partly luck/.test(pre.warn) && !pre.table, 'card before the search: ' + JSON.stringify(pre));
     const out = await page.evaluate(async () => {
+      BS.keepMemo = true;   // the scored mixes are looked at below
       await bsRun();
       const r = BS.res;
       if (!r || r.err) return { err: r && r.err || 'no result' };
@@ -12426,9 +12502,28 @@ async function searchLanesRun() {
       const go = async n => { bsLanesSet(n); state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; BS.all = null; await bsRunAll(); return [rows(), BS.all.rows.length, BS.all.helperErr || '', JSON.stringify([BS.res.opt.mode, BS.res.opt.rank, BS.res.combo.cfg, BS.res.combo.st]), BS.busy, BS.all.helpers.length, !!(BS.res.phases)]; };
       // This page's clock is set to the fixture's day: the helpers' too (a real page and its helpers share one).
       const page0 = bsHelperPage; window.bsHelperPage = { toString: () => 'function () { (' + page0 + ')(); const D = Date, off = ' + Date.now() + ' - D.now(); self.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }' };
-      out.one = await go(1);
-      const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { out.most = Math.max(out.most, h.filter(x => x.job).length + (BS.all.now ? 1 : 0)); const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
-      const at = JSON.stringify(state.ui.bsOpt); out.three = await go(3); clearInterval(look);
+      const away = bsAway; window.bsAway = () => false; out.one = await go(1); window.bsAway = away;   // one after the other, in the page itself
+      let full = false; out.idle = 0;
+      const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { const n = h.filter(x => x.job).length; out.most = Math.max(out.most, n); if (n === 3) full = true; else if (full && BS.all.ways.length) out.idle++; const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
+      // The page saves its alerts while it searches (here a list cut in half): a helper goes on with the ones it was given.
+      const list0 = await idbGet(SIG_KEY), heard = sigChannel && sigChannel.onmessage; if (sigChannel) sigChannel.onmessage = null;
+      await idbPut(SIG_KEY, JSON.stringify(state.signals.filter((g, i) => i % 2))); const other = new BroadcastChannel(SIG_KEY), tell = setInterval(() => other.postMessage(1), 300);
+      out.three = await go(3); clearInterval(look); clearInterval(tell); other.close(); await idbPut(SIG_KEY, list0); if (sigChannel) sigChannel.onmessage = heard;
+      // Kept (v.380): the whole run, opened again; then one cut short, gone on with from other settings on the tab.
+      const all1 = () => JSON.stringify([BS.res.combo, BS.res.oos, BS.res.dims, BS.res.top, BS.res.phases]), rep1 = () => { vwSet('best', 'rep'); return document.getElementById('sigBest').innerText; };
+      window.__oldLook = false; plSync(); await bsPastLine; const m = BS.past[0], full0 = all1(), text0 = rep1(); out.past = [m.type, m.n, m.total];
+      BS.res = BS.ctx = BS.all = null; await bsPastOpen(m.id); out.open = [rows() === out.three[0], all1() === full0, rep1().replace(/A kept result, searched [^\n]*\n+/, '').replace(/\s+/g, ' ') === text0.replace(/\s+/g, ' ')];
+      const d = await idbGet('bsPast:' + m.id), ks = Object.keys(d.got); ks.slice(4).forEach(k => delete d.got[k]); await idbPut('bsPast:' + m.id, d); await idbPut('bsPast', BS.past = BS.past.map(x => x.id === m.id ? Object.assign({}, x, { n: 4 }) : x));
+      state.ui.sigTgt = '3R'; BS.res = BS.ctx = BS.all = null; vwSet('best', 'all'); out.goOn = !!document.getElementById('sigBestGoOn');
+      const ran = [], make = bsHelper; window.bsHelper = (...a) => { const h = make(...a), post = h.w.postMessage.bind(h.w); h.w.postMessage = x => { if (x.job) ran.push(x.job.mode + x.job.rank); post(x); }; return h; };
+      await bsPastGo(m.id); window.bsHelper = make; await bsPastLine; out.on = [rows() === out.three[0], all1() === full0, state.ui.sigTgt, BS.past.length, BS.past[0].n, ran.length === ks.length - 4];
+      // One search with Find best settings = the same one in the page.
+      state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; await bsRun(); const here = all1(); await bsGo(); await bsPastLine;
+      out.single = [all1() === here, !!BS.ctx, BS.past.length, BS.past[0].type];
+      // A kept result's report is drawn with the daily candles of every alert the search had (without them its EMA filter left trades out).
+      sigEmaData.clear(); BS.res = BS.ctx = null; await bsPastOpen(BS.past[0].id); const days = BS.ctx.raw.filter(p => !isNseSig(p.signal)), t9 = BS.res.top.concat(BS.res.combo);
+      out.days = [days.length > 0 && days.every(p => sigEmaEnough(sigEmaData.get(sigEmaDataKey(sigEmaSym(p.signal, 'coin'))), tgtAlertMs(p.signal))), t9.length > 1 && t9.every(t => { const x = bsEval(t.cfg, BS.ctx).st; return x.n === t.st.n && Math.abs(x.tot - t.st.tot) < 1e-9; })];
+      await bsPastDel(BS.past[0].id); out.del = BS.past.length;
       // Another tab in front: Chrome runs this page's timers once a minute. A search does not wait for them.
       const timer = window.setTimeout; window.setTimeout = (f, ms, ...x) => timer(f, 60e3, ...x);
       BS.prog = { t0: Date.now() }; BS.drawn = 0;
@@ -12445,7 +12540,12 @@ async function searchLanesRun() {
       delete state.ui.bsOpt; BS.all = null; save(); return out;
     });
     check(r.one[1] === 13 && r.three[1] === 13 && r.one[0] === r.three[0] && r.one[3] === r.three[3] && !r.three[2] && r.three[6], 'three at a time = one at a time: ' + JSON.stringify([r.one[1], r.three[1], r.one[0] === r.three[0], r.one[3] === r.three[3], r.three[2], r.diff]));
-    check(r.most >= 2 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
+    check(r.past.join() === 'all,13,13' && r.open.every(Boolean), 'a kept run opens as it was: ' + JSON.stringify([r.past, r.open]));
+    check(r.goOn && r.on.join() === 'true,true,1R,2,13,true', 'a run cut short goes on from there, on its own settings: ' + JSON.stringify([r.goOn, r.on]));
+    check(r.single.join() === 'true,true,3,one' && r.del === 2, 'Find best settings outside the page = in it, kept, and deleted: ' + JSON.stringify([r.single, r.del]));
+    check(r.days.every(Boolean), 'a kept result is drawn with the candles its search had: ' + JSON.stringify(r.days));
+    check(r.idle <= 3, 'a free place stayed empty while searches waited: ' + r.idle);
+    check(r.most === 3 && /searching now/.test(r.lanes), 'more than one searched at once, and the card says so: ' + JSON.stringify([r.most, r.lanes]));
     check(r.hidden === 'went on', 'a search goes on with another tab in front: ' + r.hidden);
     check(r.broke[1] === 13 && r.broke[0] === r.one[0] && !!r.broke[2], 'a helper that fails gives its search back: ' + JSON.stringify(r.broke.slice(1, 3)));
     check(r.stop[0] < 20000 && !r.stop[1] && r.stop[2] === 0 && !r.stop[3], 'Stop ends every search: ' + JSON.stringify(r.stop));
@@ -12704,7 +12804,7 @@ async function timeLeftRun() {
       try {
         for (const x of BS_RANKS) { state.ui.bsOpt = { mode: 'quick', rank: x.k, off }; await bsRun(); alone[x.k] = strip(BS.res); }
         state.ui.bsOpt = { mode: 'quick', rank: BS_RANKS[0].k, off };
-        bsLanesSet(1);   // each search watched on this page
+        window.bsAway = () => false;   // each search watched on this page
         let pc = 0, t0 = 0; const real = bsProgTxt, run = bsRun; window.bsProgTxt = () => { const t = real(); if (BS.prog.t0 !== t0) { t0 = BS.prog.t0; pc = 0; } if (+t.pc < pc) out.back = true; pc = +t.pc; if (/left/.test(t.left)) out.shown++; return t; };
         window.bsRun = async () => { await run(); if (strip(BS.res) !== alone[state.ui.bsOpt.rank]) out.bad.push(state.ui.bsOpt.rank); };
         try { await bsRunAll(); } finally { window.bsProgTxt = real; window.bsRun = run; }
