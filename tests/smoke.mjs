@@ -11093,6 +11093,9 @@ async function fallRun() {
       if (!(R.v(A) > R.v(B))) bad.push('no limit: more R first');
       BS_SAFE.lim = 50; if (!(R.v(B) > R.v(A))) bad.push('fall limit');
       BS_SAFE.lim = 0; BS_SAFE.mpos = true; if (!(R.v(A) > R.v(B))) bad.push('months');
+      // The fewest months not in profit first, a month without a trade counts too (v.412): 365.25 days = 12 months.
+      { const M = (mneg, mn, tot) => ({ n: 50, tot, ddp: 5, mneg, mn, days: 365.25 }), Q = { a: M(0, 12, 5), b: M(1, 12, 90), c: M(0, 4, 400), d: M(6, 12, 900), e: M(1, 11, 300) }, o = Object.keys(Q).sort((p, q) => R.v(Q[q]) - R.v(Q[p])).join('');
+        if (o !== 'abedc' || bsNotUpTxt(Q.e) !== 'lost 1 month, no trade in 1 month' || bsNotUp(Q.a)) bad.push('months not in profit: ' + o + ' ' + bsNotUpTxt(Q.e)); }
       BS_SAFE.mpos = false;
       // How often it trades (v.372): a trade at least every 7 days and none missing for more than 90, in days as the page writes them
       // (7.04 reads 7, 90.4 reads 90). One limit broken ranks below every mix that keeps both, whatever R it makes, two below one; among
@@ -11102,13 +11105,13 @@ async function fallRun() {
       if (order !== 'edbca,ecabd,ebadc,eacbd,acbed') bad.push('how often: ' + order);
       Object.assign(BS_SAFE, { every: 0, wait: 0, lim: 0 });
       // The least Net R (v.392): 1,095.75 days = 36 months. Yours 72R = 2R a month: near = 1.8R, mine = 2R, and never under 1R. A mix under it
-      // ranks below every mix that makes it, a losing month or not, the nearest first; a fall past its limit stays below those.
+      // ranks below every mix that makes it, a losing month or not, the nearest first (the fewest lost months among those that make it); a fall past its limit stays below those.
       const D = (tot, x) => Object.assign({ n: 100, tot, win: 50, dd: 9, ddp: 20, mneg: 0, every: 2, wait: 9, days: 1095.75 }, x), mine = { s: D(72, { mneg: 12 }), a: { n: 60, tot: 36 }, b: { n: 40, tot: 36 } };
       if (!near(bsRpm(mine.s), 2) || !near(bsNeed('near', mine), 1.8) || !near(bsNeed('mine', mine), 2) || bsNeed(5, mine) !== 5 || bsNeed('near', { s: D(18) }) !== 1 || bsNeed('near', null) !== 1 || bsNeed(0, mine) !== 0) bad.push('least R: ' + [bsRpm(mine.s), bsNeed('near', mine), bsNeed('mine', mine)]);
       const X = { a: D(13), b: D(60), c: D(65, { mneg: 9 }), d: D(400, { mneg: 11 }), e: D(500, { ddp: 60 }) }, sort = () => Object.keys(X).sort((p, q) => R.v(X[q], null, null, mine) - R.v(X[p], null, null, mine)).join('');
       const got = [[0, 0], ['near', 0], ['near', 50], [10, 50]].map(([floor, lim]) => { Object.assign(BS_SAFE, { floor, lim, mpos: true }); return sort(); }).join();
       Object.assign(BS_SAFE, { floor: 0, lim: 0, mpos: false });
-      if (got !== 'ebadc,edcba,dcbae,dcbae') bad.push('least R order: ' + got);
+      if (got !== 'ebacd,ecdba,cdbae,dbcae') bad.push('least R order: ' + got);
       // Near mine 80 / 70 / 60% of the 2R a month (v.396).
       if ([['near80', 1.6], ['near70', 1.4], ['near60', 1.2]].some(([k, v]) => !near(bsNeed(k, mine), v)) || bsNeed('near60', { s: D(36) }) !== 1) bad.push('least R 80/70/60%');
       // The Max DD you accept (v.396), in R at the page's 2 decimals: under 10R, then 5-10R. Outside ranks below every mix inside, the nearest
@@ -13149,7 +13152,7 @@ async function searchLanesRun() {
           out.late = []; all({ wait: W[0] - 1 }); renderBestCard(); { const v = see(), t = T()[0].textContent; out.late.push(v[0] === G.length && v[1] === G.length && v[2].startsWith('No mix fits your longest wait (' + fqDays(W[0] - 1) + ')') && /waits \d+ days, not \d+ days/.test(t)); }
           out.late.push(plBsWayTop(BS.all) === null);
           G.forEach((x, i) => { x.safe = { ...x.safe, wait: i ? 1 : 9999 }; }); renderBestCard(); { const v = see(); out.late.push(v[0] === 1 && v[1] === 0 && v[2].startsWith('Left out: ') && v[2].includes('longest wait (1 day)')); }
-          for (const f of [{ every: 0.01 }, { lim: 0.01 }, { mpos: true }]) { all(f); out.late.push(G.every(x => bsRowOut(x) === (f.every ? fqRnd(x.st.every) > 0.01 : f.lim ? x.st.ddp > 0.01 : x.st.mneg > 0))); }
+          for (const f of [{ every: 0.01 }, { lim: 0.01 }, { mpos: true }]) { all(f); out.late.push(G.every(x => bsRowOut(x) === (f.every ? fqRnd(x.st.every) > 0.01 : f.lim ? x.st.ddp > 0.01 : bsNotUp(x.st) > 0))); }
           // The limits in Options moved after the run: the page says so.
           const o0 = state.ui.bsOpt; rows.forEach((x, i) => { x.safe = S0[i]; }); renderBestCard(); const m0 = !!document.getElementById('plAllLims'); state.ui.bsOpt = { ...o0, wait: bsOpt().wait === 30 ? 45 : 30 }; renderBestCard(); const m1 = !!document.getElementById('plAllLims'); state.ui.bsOpt = o0; renderBestCard();
           out.late.push(!m0, m1, bsLimOf({ v: 3, wait: 30 }).wait === 30);
