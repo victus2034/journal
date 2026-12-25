@@ -55,7 +55,8 @@ Exit at (1R-3R, 1-3%):
 - Exit: a candle touching the stop and the target counts as the stop; the fill candle counts
   only its close. Move SL (BE / SL shift) and Trail TP move the stop from the next candle, the
   higher stop wins; a Move SL trigger at or past the target never fires; Trail TP locks the
-  first target. Hold: till TP / SL, or 20 candles after the fill (closed at the last close).
+  first target. A candle that moves the stop but closes back past it ends the trade at its close (v.401:
+  the exchange refuses such a stop and the live bot closes at market). Hold: till TP / SL, or 20 candles after the fill (closed at the last close).
   Costs: 0.0826% round trip (crypto TL breaks 0.118%, market in, v.294; NSE 0.1063%; off with no fees), every stop fills 0.05% past it.
 - NSE: played on the NSE job's 60m candles (Yahoo); "20 candles" counts NSE candles of the
   alert's timeframe (4H = 09:15-13:15 and 13:15-15:30 IST, days, Monday weeks, months), so nights,
@@ -826,6 +827,11 @@ def main(argv):
             if step is None and hi >= tR - 1e-9:
                 return done(tR, "Target", b)
             pend = events(hi)
+            # The stop is moved after this candle closes: closed back past it already, the trade ends at that close.
+            for lvl, lab in pend:
+                if (moved is None or lvl > moved + 1e-9) and R(b[4]) < lvl - 1e-9:
+                    top = max(pend, key=lambda x: x[0])
+                    return done(exit_at(R(b[4])), top[1], b)
         if (end != math.inf and last[0] * 1000 + resms >= end) or nse_over:
             return done(R(last[4]), "Time exit", last)
         return {"filled": True, "r": None, "label": "open"}

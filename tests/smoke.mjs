@@ -3063,9 +3063,10 @@ async function breakdownsRun(seed) {
     // It opens on the Summary: the surest and widest gap first, and what is the same for every trade.
     let v = await read();
     is([v.on, v.q], ['sum', 'What makes the difference?'], 'opens on the Summary');
-    is(v.a, 'Type matters most: Support TL made +1.00R a trade, SP TL BR lost 0.33R. Long / short looks real too. Stop distance may matter, the rest could be luck.', 'Summary in a line');
+    is(v.a, 'Long / short matters most: Long made +1.00R a trade, Short lost 0.33R. Type and Stop distance may matter, the rest could be luck.', 'Summary in a line');
     // Grade, no BTC prices here: C = a touch on 1% (16: +8R), A = a break on 2.5% (22: +3R), B the other 22 (+9R).
-    is(v.rows, ['Type Support TL +1.00R SP TL BR −0.33R 1.33R Likely real', 'Long / short Long +1.00R Short −0.33R 1.33R Likely real', 'Stop distance 1 - 1.5% +0.63R over 2% +0.14R 0.49R Maybe',
+    // Type's groups are 15 trades each (under 30): never more than Maybe, and behind a group that is big enough (v.401).
+    is(v.rows, ['Long / short Long +1.00R Short −0.33R 1.33R Likely real', 'Type Support TL +1.00R SP TL BR −0.33R 1.33R Maybe', 'Stop distance 1 - 1.5% +0.63R over 2% +0.14R 0.49R Maybe',
       'Grade Grade C +0.50R Grade A +0.14R 0.36R Could be luck', 'Hour 05:30 daily close +0.33R 12 – 18 +0.33R 0.00R Could be luck', 'Weekday — — Too few trades', 'Coin — — Too few trades'], 'Summary rows');
     is(v.same, 'Same for every trade: Timeframe 1D · Channel CRYPTO 1D · Sector CRYPTO', 'what is the same for every trade');
     // A row of the Summary opens its breakdown.
@@ -3073,7 +3074,7 @@ async function breakdownsRun(seed) {
     const few = 'Too few', gap = (w, s) => ({ 'Is the gap real?': w + ' | ' + s }), fact = (b, w, g) => ({ 'Best a trade': b, 'Weakest a trade': w, 'Is the gap real?': g });
     const want = {
       side: ['Longs or shorts?', 'Only one made money. Long +30.00R, Short −10.00R.', fact('Long | +1.00R each, 30 trades', 'Short | −0.33R each, 30 trades', 'Likely real | 1.33R a trade between them'), ['Long +30.00R 30 67% +1.00R Yes', 'Short −10.00R 30 33% −0.33R Loses']],
-      type: ['Which type works best?', '2 of 4 types made money. Support TL made the most (+15.00R), SP TL BR lost the most (−5.00R).', fact('Support TL | +1.00R each, 15 trades', 'SP TL BR | −0.33R each, 15 trades', 'Likely real | 1.33R a trade between them'),
+      type: ['Which type works best?', '2 of 4 types made money. Support TL made the most (+15.00R), SP TL BR lost the most (−5.00R).', fact('Support TL | +1.00R each, 15 trades', 'SP TL BR | −0.33R each, 15 trades', 'Maybe | 1.33R a trade between them'),
         ['Support TL +15.00R 15 67% +1.00R ' + few, 'RS TL BR +15.00R 15 67% +1.00R ' + few, 'Resistance TL −5.00R 15 33% −0.33R ' + few, 'SP TL BR −5.00R 15 33% −0.33R ' + few]],
       out: ['How do the trades end?', '50% of the trades end as SL, 33% as +2R and 17% as +1R.', { 'Made the most': '+2R | +40.00R, +2.00R each, 20 trades', 'Cost the most': 'SL | −30.00R, −1.00R each, 30 trades' }, ['+2R +40.00R 20 100% +2.00R 33%', '+1R +10.00R 10 100% +1.00R 17%', 'SL −30.00R 30 0% −1.00R 50%']],
       stop: ['Which stop distance works best?', 'Both made money. 1 - 1.5% +15.00R, over 2% +5.00R.', fact('1 - 1.5% | +0.63R each, 24 trades', 'over 2% | +0.14R each, 36 trades', 'Maybe | 0.49R a trade between them'), ['1 - 1.5% +15.00R 24 58% +0.63R ' + few, 'over 2% +5.00R 36 44% +0.14R Weakly']],
@@ -4792,7 +4793,7 @@ async function demoDeepRun(seed) {
     check(JSON.stringify([p.r1, p.r2, p.r3, p.be]) === '[["Target",30],["Target",45],["SL",60],["BE",60]]', '1R at 30m, 2R at 45m, the stop at 60m, breakeven on the stop candle: ' + JSON.stringify([p.r1, p.r2, p.r3, p.be]));
     check(p.trail && p.trail[1] === 60, 'Trail TP ends on the stop candle: ' + JSON.stringify(p.trail));
     check(p.fill.sl === 1 && p.fill.te === 0, 'stopped on the fill candle: held 0m: ' + JSON.stringify(p.fill));
-    check(JSON.stringify([p.dip.pt, p.dip.tts, p.dip.tta, p.dip.ps]) === '[[[0,0],[15,15],[60,45,1.2,30]],[1,75,0.1,90],105,1]', 'walk keeps each dip\'s earlier lows: ' + JSON.stringify(p.dip));
+    check(JSON.stringify([p.dip.pt, p.dip.tts, p.dip.tta, p.dip.ps]) === '[[[0,0],[15,15],[60,45,1.2,30]],[1,75,0.1,90],105,2]', 'walk keeps each dip\'s earlier lows: ' + JSON.stringify(p.dip));
     // Trail +1.5R stop: hit by the 30m dip to +1.2R (the dip's lowest was 45m); SL to +0.3R: the 90m candle, not the stop
     // candle at 105m; BE: nothing at or under 0 before the stop candle, so 105m. R (0.05% slip) is the same either way.
     check(JSON.stringify([p.dip.trail, p.dip.shift, p.dip.be]) === '[["Trail TP",30,1.449],["SL shift",90,0.25],["BE",105,-0.05]]', 'a moved stop exits on the first candle down to it: ' + JSON.stringify(p.dip));
@@ -5810,7 +5811,7 @@ async function anDemoRun(seed) {
     SOLUSD: { base: 50, ev: [[0.6 * H, 'l', 48.9]] },                 // long 50 / 49: stopped at 10:36
     XRPUSD: { base: 1, ev: [[40 * H, 'h', 1.016]] },                  // long 1 / 0.99: 1.5R only after 40 h (15m candles)
     ADAUSD: { base: 10, ev: [] },                                     // long 10 / 9.9: never moves, still open
-    LINKUSD: { base: 10, ev: [[1 * H, 'h', 10.11], [2 * H, 'l', 9.95]] } // long 10 / 9.9: +1.1R at 11:00, back to 9.95 at 12:00 (the Auto trade below)
+    LINKUSD: { base: 10, up: [1 * H, 2 * H, 10.1], ev: [[1 * H, 'h', 10.11], [2 * H, 'l', 9.95]] } // long 10 / 9.9: +1.1R at 11:00, stays at 10.1, back to 9.95 at 12:00 (the Auto trade below)
   };
   const reads = [];
   await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.india.delta.exchange/'), r => r.abort());
@@ -5823,9 +5824,10 @@ async function anDemoRun(seed) {
     if (!p) return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: [] }) });
     const from = +u.searchParams.get('start') * 1000, to = Math.min(+u.searchParams.get('end') * 1000, Date.now()), out = [];
     for (let t = Math.ceil(from / ms) * ms; t < to; t += ms) {
-      let h = p.base * 1.0005, l = p.base * 0.9995;
+      const up = p.up && t >= T0 + p.up[0] && t < T0 + p.up[1] ? p.up[2] : 0, px = up || p.base;
+      let h = px * 1.0005, l = px * 0.9995;
       p.ev.forEach(([at, k, v]) => { const e = T0 + at; if (e >= t && e < t + ms) { if (k === 'h') h = Math.max(h, v); else l = Math.min(l, v); } });
-      out.push({ time: t / 1000, open: p.base, high: h, low: l, close: p.base });
+      out.push({ time: t / 1000, open: px, high: h, low: l, close: px });
     }
     return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: out.reverse() }) });
   });
@@ -7423,7 +7425,8 @@ async function stopMoveRun(seed) {
     check(pure.sc && pure.sc.label === 'Target' && pure.sc.r === 2, 'stop moves from the next candle: ' + JSON.stringify(pure.sc));
     // fill close +0.05R; then each new best with the dip since the last (its own candle's included): +0.505R (-0.2R),
     // +0.508R (-0.1R; until v.210 merged into the next point, 0.01R steps), +1.2R (+0.3R); then stopped (-1.5R)
-    check(JSON.stringify(pure.p) === '[[0.05,0.05],[0.505,-0.2],[0.508,-0.1],[1.2,0.3]]' && pure.ta === -1.5, 'path kept: ' + JSON.stringify(pure));
+    // third: where that candle closed (v.401)
+    check(JSON.stringify(pure.p) === '[[0.05,0.05],[0.505,-0.2,0.4],[0.508,-0.1,0.4],[1.2,0.3,1]]' && pure.ta === -1.5, 'path kept: ' + JSON.stringify(pure));
     check(pure.o === 0.9, 'outside Signals the scanner result stands: ' + pure.o);
     const sayP = await bkSameNumbers(page, check, 'move'); // at a % exit the grid is in %
     await page.evaluate(() => { setSigTgt('2R'); setSigStop('mode', 'off'); });
@@ -7941,7 +7944,7 @@ async function trailRun(seed) {
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
   const t0 = Date.parse('2026-10-01T10:00:00+05:30') / 1000, Q = 900;
-  const bars = { EUSD: [[t0, 100.2, 99.9, 100.1], [t0 + Q, 101, 100.5, 100.8], [t0 + 2 * Q, 101.3, 100.9, 101.2], [t0 + 3 * Q, 101.2, 100.95, 101], [t0 + 4 * Q, 101.6, 101.1, 101.5], [t0 + 5 * Q, 102.4, 101.5, 102.3], [t0 + 6 * Q, 103.3, 102.2, 103.2], [t0 + 7 * Q, 103.2, 100.9, 101]] };
+  const bars = { EUSD: [[t0, 100.2, 99.9, 100.1], [t0 + Q, 101, 100.5, 101], [t0 + 2 * Q, 101.3, 100.9, 101.2], [t0 + 3 * Q, 101.2, 100.95, 101], [t0 + 4 * Q, 101.6, 101.1, 101.5], [t0 + 5 * Q, 102.4, 101.5, 102.3], [t0 + 6 * Q, 103.3, 102.2, 103.2], [t0 + 7 * Q, 103.2, 100.9, 101]] };
   await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.india.delta.exchange/'), r => r.abort());
   await ctx.route('https://api.india.delta.exchange/**', route => {
     const b = bars[new URL(route.request().url()).searchParams.get('symbol')];
@@ -8011,6 +8014,12 @@ async function trailRun(seed) {
       const e2 = tgtScore(L1, { m: 0.02, sl: 0, e: 0.017, done: 0, p: [[1.5, 1.5], [1.75, 1.6], [2, 1.6]], ta: 1.55 }, { r: 1.5 }, true, null, trailMove('R', 0.25, 0.5));
       // One candle through several steps: 3R target, best 4R -> stop 3.75R; the next low (1.9R) hits it.
       const b = tgtScore(L1, { m: 0.04, sl: 0, e: 0.02, done: 1, tr: 1, p: [[0.1, 0.1], [4, 1]], ta: 1.9 }, { r: 3 }, true, null, trailMove('R', 0.25, 0.25));
+      // v.401: the candle that reaches 2R closes at 1.4R, back past its new stop (2R): out at 1.4R, not 2R. Closing at 2.1R the stop is in
+      // time. A BE move whose candle closes at -0.3R ends there; a candle that moves nothing ends nothing.
+      const near2 = (x, r) => !!x && Math.abs(x.r - (r - (1 + r / 100) * 0.05)) < 1e-9;
+      const G = (p, ta, tg, mv, tr) => tgtScore(L1, { m: 0.02, sl: 0, e: 0, done: 0, p, ta }, { r: tg }, true, mv, tr), T0 = trailMove('R', 0.25, 0);
+      const back = [near2(G([[2, 0.5, 1.4]], 0.2, 2, null, T0), 1.4), near2(G([[2.2, 0.5, 2.1]], 1.9, 2, null, T0), 2), near2(G([[1.1, -0.5, -0.3]], -0.6, 2, stopMove('be', 1), null), -0.3),
+        tgtScore(L1, { m: 0.009, sl: 0, e: 0, done: 0, p: [[0.9, -0.5, -0.3]], ta: -0.6 }, { r: 2 }, true, stopMove('be', 1), null) === null, near2(G([[2, 0.5], [2.3, 2.1, 2.05]], 2.02, 2, null, T0), 2.05)];
       // BE at 0.5R with Trail TP: BE is the higher stop until the target, then the stop to -1R hits BE.
       const c = tgtScore(L, { m: 0.018, sl: 1, e: 0, done: 1, p: [[0.6, 0.6], [0.9, 0.2]], ta: -1 }, { r: 1 }, true, stopMove('be', 0.5), trailMove('R', 0.25, 0.5));
       // SL shift at 1.5R (past the 1R target) never fires: 1.6R -> trail stop +1R, then the 0.9R dip ends it there.
@@ -8023,8 +8032,9 @@ async function trailRun(seed) {
       // 2.2496R stays 2.2496 (until v.210 it read 2.249 and a % level at 2.2493R read as missed).
       const r1 = tgtRec(0.01, 0); r1.bar(0.01, 0.005); r1.bar(0.01005, 0.009); r1.bar(0.0095, 0.0075); r1.bar(0.0102, 0.0099);
       const r2 = tgtRec(0.01, 0); r2.bar(0.022496, 0.019996);
-      return { a, b, c, d, e, e2, w3: [w3.done, w3.tr], w4: [w4.done, w4.tr, w4.ta], w20: [w20.done, w20.tr], rec: JSON.stringify(r1.end()), rnd: JSON.stringify(r2.end()) };
+      return { back, a, b, c, d, e, e2, w3: [w3.done, w3.tr], w4: [w4.done, w4.tr, w4.ta], w20: [w20.done, w20.tr], rec: JSON.stringify(r1.end()), rnd: JSON.stringify(r2.end()) };
     });
+    check(pure.back.every(Boolean), 'a stop its own candle closed back past: ' + JSON.stringify(pure.back));
     check(pure.a && pure.a.label === 'Trail TP' && Math.abs(pure.a.r - 0.5996875) < 1e-9, '% trail: ' + JSON.stringify(pure.a));
     check(pure.e && pure.e.label === 'Trail TP' && Math.abs(pure.e.r - (1.75 - 1.0175 * 0.05)) < 1e-9 && pure.e2 === null, 'TP locked, then 0.5R behind: ' + JSON.stringify([pure.e, pure.e2]));
     check(pure.b && pure.b.label === 'Trail TP' && Math.abs(pure.b.r - 3.698125) < 1e-9, 'several steps in one candle: ' + JSON.stringify(pure.b));
@@ -8096,7 +8106,7 @@ async function tgtHeadRun(seed) {
       const again = tgtCache()[k];
       return { v: w.v, head: sc(w), coarse: sc(coarse), again: again && again.v === TGT_WALK_V && sc(again) };
     }, [sigOf(day), hr]);
-    check(r.v === 4 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
+    check(r.v === 5 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
     check(JSON.stringify(r.coarse) === '["Trail TP",2.44875]', 'one 1h candle hides the dip: ' + JSON.stringify(r.coarse));
     check(JSON.stringify(r.again) === '["Trail TP",0.9495]', 'a walk kept by an older build is walked again on 15m: ' + JSON.stringify(r.again));
     // Reads: only 15m, whole blocks of 1800 candles, each once, and only the block(s) the
@@ -8271,12 +8281,12 @@ async function nseCandlesRun() {
     const hole = await page.evaluate(async () => {
       const sig = { id: 'n9', key: 'tl|ABC.NS|1d|1|1|2|br', kind: 'trendline', date: '2026-09-10', time: '00:00', symbol: 'ABC', side: 'long', score: '', market: 'NSE', timeframe: '1D', channel: 'NSE 1D', filled: true, outcome: 'SL', resultR: -1, hasReportR: true, price: 100, stop: 98, entry: 100 };
       const w = await tgtOne(sig, 'tp'), k = tgtHoldKey(sig, 'tp');
-      tgtCache()[k] = Object.assign({}, w, { v: 4, m: 0.031 });
+      tgtCache()[k] = Object.assign({}, w, { v: 5, m: 0.031 });
       await tgtLoad([{ signal: sig, trade: null }]);
       const again = tgtCache()[k]; delete tgtCache()[k];
       return { ft: new Date(w.ft + 330 * 60000).toISOString().slice(0, 16), m: +w.m.toFixed(4), v: w.v, again: again && [again.v, +again.m.toFixed(4)] };
     });
-    check(JSON.stringify(hole) === '{"ft":"2026-09-10T09:15","m":0.07,"v":5,"again":[5,0.07]}', 'a day without 60m candles is played on its daily candle: ' + JSON.stringify(hole));
+    check(JSON.stringify(hole) === '{"ft":"2026-09-10T09:15","m":0.07,"v":6,"again":[6,0.07]}', 'a day without 60m candles is played on its daily candle: ' + JSON.stringify(hole));
     check(treeReads === 1 && blobReads === 4, 'branch list read once, ABC\'s and the Nifty 50\'s two files once: ' + treeReads + ' / ' + blobReads);
     // Nifty day (v.238): the BTC day's rule on the Nifty 50, Indian alerts only, row shown with only Indian alerts in view.
     const nifty = await page.evaluate(() => {
@@ -8367,7 +8377,7 @@ async function nseCandlesRun() {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady);
     const b0 = blobReads, t0r = treeReads;
     const again = await page.evaluate(async sig => { const w = await tgtOne(sig, 'tp'); return [w.sl, w.v]; }, sigA);
-    check(JSON.stringify(again) === '[1,5]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
+    check(JSON.stringify(again) === '[1,6]' && blobReads === b0 && treeReads === t0r + 1, 'after a reload: list read, files from the device: ' + JSON.stringify(again) + ' blobs ' + (blobReads - b0));
     // No branch yet: says so. No sync: says how.
     branch = false;
     await page.evaluate(sig => { nseIdx = null; Object.keys(nseSer).forEach(k => delete nseSer[k]); tgtRetry(); state.signals = [Object.assign({}, sig, { id: 'n2', key: 'tl|ABC.NS|4h|0|1|3', date: '2026-10-21' })]; Object.assign(state.ui, { sigKind: 'trendline', sigChan: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigSl: { mode: '', gap: 0.75, pct: 1 } }); save(); switchTab('signals'); renderAll(); }, sigA);
@@ -10141,6 +10151,12 @@ async function autoTradeRun() {
       out.draws = v1.plans.every(p => p.draws.rows.length === 4 && p.draws.rows.every(r => r.bad <= r.avg && r.avg <= r.good && r.hit >= 0 && r.hit <= 1));
       // With the kill switch off in the bot, the real wallet no longer cuts these trades.
       const c0 = Object.assign({}, c, { killR: 0 }), o0 = Object.assign({}, o, { wal: 'same', cash: 3 }), x0 = botCalc(S, c0, o0, rg); out.wallet = x0.sim.skip.wallet + x0.sim.skip.size > 0 && by(botAcctPlans(x0, c0, U(5000, 20), o0), 'now').a.n === by(v1, 'now').a.n;
+      // Result: the worst fall in money against the wallet, worked out again from the trades taken (v.401).
+      const bt0 = JSON.stringify(state.ui.botBt || null), seen = [], dr = state.ui.botDraft; state.ui.botDraft = { settings: { risk: 5, tlRisk: 5, fibRisk: 5, trendRisk: 5, killR: 0 }, at: Date.now() }; botSetMemo = null; out.fall = [8, 15, 30, 1e6].every(cash => {
+        state.ui.botBt = Object.assign({}, o, { wal: 'off', cash }); vwSet('bot', 'res'); const el = document.getElementById('botFall'), xx = botCalc(S, botCfg(), botOpt(), rg); let e = 0, p = 0, f = 0;
+        xx.sim.taken.filter(i => i.st === 'closed' && i.o).sort((p1, p2) => p1.end - p2.end).forEach(i => { e += botItUsd(i, botCfg()); p = Math.max(p, e); f = Math.max(f, p - e); });
+        const want = f > cash * 0.5; seen.push(want, [cash, f, el && el.innerText]); return want === !!el && (!el || el.innerText.includes(botMoney(f)) && /would have been empty/.test(el.innerText) === f > cash); });
+      out.fallSeen = seen; out.fall = out.fall && seen.includes(true) && seen.includes(false); state.ui.botBt = JSON.parse(bt0) || undefined; if (dr) state.ui.botDraft = dr; else delete state.ui.botDraft; botSetMemo = null;
       // The pages: each one changes with the goal, and none writes to the bot.
       const txt = (k, u) => { state.ui.botAcct = u; vwSet('bot', k); return document.getElementById('sigBot').innerText; };
       out.same = ['plan', 'worst', 'ahead', 'part'].filter(k => { const a = txt(k, U(5000, 20)), b = txt(k, U(5000, 40)), d = txt(k, U(2500, 40)); return a === b || (k !== 'part' && b === d); });
@@ -10157,7 +10173,7 @@ async function autoTradeRun() {
       window.__oldLook = old; plSync(); save(); renderSignalsTable();
       return out;
     });
-    const acmBad = ['wins', 'keepMarks', 'goalOk', 'dip', 'small', 'fits', 'money', 'draws', 'wallet', 'ahead', 'no', 'empty', 'pick', 'bot', 'use', 'sweep'].filter(k => !acm[k]);
+    const acmBad = ['wins', 'keepMarks', 'goalOk', 'dip', 'small', 'fits', 'money', 'draws', 'wallet', 'fall', 'ahead', 'no', 'empty', 'pick', 'bot', 'use', 'sweep'].filter(k => !acm[k]);
     check(!acmBad.length && !acm.same.length, 'Account manager follows the goal and the capital: ' + acmBad.join() + ' ' + JSON.stringify(acm));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
     const skCat = await page.evaluate(() => [
@@ -11122,10 +11138,11 @@ async function lpTrailRun() {
         let stop = -1, best = Math.max(0, B[0].c), tgt = x.r;
         if (B[0].lo <= -1) return out(-1, B[0]);
         for (let i = 0; i < B.length; i++) {
-          const k = B[i];
+          const k = B[i], was = stop;
           if (i) { if (k.lo <= stop + 1e-9) return out(stop, k); best = Math.max(best, k.hi); }
           if (best >= tgt - 1e-9) { if (!x.step) return { r: x.r - fee, end: k.end }; while (best >= tgt - 1e-9) { stop = Math.max(stop, x.r, tgt - x.gap); tgt += x.step; } }
           if (m && m.at < x.r && best >= m.at - 1e-9) stop = Math.max(stop, m.back ? best - m.back : m.to);
+          if (stop > was && k.c < stop - 1e-9) return out(k.c, k);   // closed back past its new stop: out at that close
         }
         return { r: null };
       };
@@ -12946,7 +12963,8 @@ async function bestSettingsViewsRun() {
       const put = async cfg => { BS_KEYS.filter(k => k !== 'bsPhase').forEach(k => { if (cfg[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(cfg[k])); }); sigFixCoins = true; renderSignalsTable(); await wait(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); };
       const sm = l => l.reduce((t, x) => t + x.o.r, 0), near = (a, b) => Math.abs(a - b) < 1e-6;
       try {
-        Object.assign(state.ui, { sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
+        // sigLp: an earlier step's pick can leave a Losing phase on, and that one counts the other days too (by design).
+        Object.assign(state.ui, { sigLp: {}, sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'trendline', sigAsset: '', sigMarket: 'crypto', sigChan: '', sigCoins: '', sigTgt: '1R', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0, beQ: 0 }, sigLvlOff: [], sigLvl: '', sigTlType: '', mktFilter: '', mvFilter: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigDay: '' });
         state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'] };
         sigFixCoins = true; save(); renderSignalsTable(); await wait();
         const cur0 = bsSnap();
@@ -14377,7 +14395,7 @@ async function btcMoveRun(seed) {
       btn.click();
       while (mvLoading) await new Promise(r => setTimeout(r, 50));
       const c = mvCache(), now = Date.now(), from = Math.floor(now / 1000 / 900) * 900 - 2 * 86400;
-      const ms = (from + 40 * 900 + 60) * 1000, kept = JSON.parse(localStorage.getItem('tapeAndTarget.btcMove15m'));
+      const ms = (from + 40 * 900 + 60) * 1000, kept = await (async () => { for (let i = 0; i < 40; i++) { const v = await idbGet(MV_KEY); if (v) return JSON.parse(v); await new Promise(r => setTimeout(r, 50)); } return null; })();
       return { n: c.c.length, span: (now / 1000 - c.t0) / 86400, p: mvPriceAt(ms), saved: kept && kept.c.length === c.c.length, err: mvErr };
     });
     check(!ld.noBtn && ld.p === 100039 && ld.saved && !ld.err && ld.span > 399 && ld.span < 401, 'a fresh load: ' + JSON.stringify(ld));
@@ -15566,6 +15584,51 @@ async function openTabsRun(seed) {
 // what all of them use, like console.log or process.env), so several run at the same time: each worker takes the next
 // one on the list. The slowest go first, so none is left running alone at the end. A new check goes on the list; one
 // that is left off fails the round.
+// v.401 (lakky, 2026-12-24: "make sure memory of journal is not full as well as its storage so it will store new data"): with the
+// browser's ~5 MB used up, a new trade is still stored: kept prices make way, then BTC's candles in the journal's own copy.
+async function storageFullRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const boot = () => page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 8000 });
+  const add = id => page.evaluate(id => { state.trades.push(Object.assign({}, state.trades[0], { id, notes: 'x'.repeat(3000) })); const ok = save(); return { ok, broken: storageBroken, spare: localStorage.getItem(MV_KEY) != null, inMem: !!state.mktCandles }; }, id);
+  const has = id => page.evaluate(id => state.trades.some(t => t.id === id), id);
+  // Fill what is left, to the last character that fits.
+  const fill = () => page.evaluate(() => { let k = 0, n = 1 << 20; while (n >= 1) { try { localStorage.setItem('fill' + k, 'f'.repeat(n)); k++; } catch (e) { n >>= 1; } } });
+  try {
+    await page.goto(base, { waitUntil: 'load' }); await boot();
+    await page.evaluate(() => { localStorage.setItem(MV_KEY, JSON.stringify({ t0: 1, c: new Array(60000).fill(1.5) })); });
+    await fill();
+    const a = await add('full1');
+    check(a.ok && !a.broken && !a.spare, 'kept prices make way: ' + JSON.stringify(a));
+    await page.reload({ waitUntil: 'load' }); await boot();
+    check(await has('full1'), 'the trade is there after a reload');
+    // Nothing spare left: BTC's candles leave the stored copy, not the page.
+    await page.evaluate(() => { state.mktCandles = { symbol: 'BTCUSD', byDate: {}, fetchedAt: Date.now(), h4: {} }; for (let i = 0; i < 3000; i++) state.mktCandles.h4['k' + i] = [1, 2, 3, 4]; for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (/^fill\d+$/.test(k) && localStorage.getItem(k).length < 1e6) localStorage.removeItem(k); } save(); });
+    await fill();
+    const b = await add('full2');
+    check(b.ok && !b.broken && b.inMem, 'BTC candles make way: ' + JSON.stringify(b));
+    await page.reload({ waitUntil: 'load' }); await boot();
+    check(await has('full2'), 'the second trade is there after a reload');
+    // BTC's 15m prices move from localStorage to IndexedDB and come back from there.
+    const mv = await page.evaluate(async () => { for (const k of Object.keys(localStorage)) if (/^fill/.test(k)) localStorage.removeItem(k); mvC = { t0: 900, c: [5, 6], fetchedAt: Date.now() }; mvSave(mvC); for (let i = 0; i < 40 && !(await idbGet(MV_KEY)); i++) await new Promise(r => setTimeout(r, 50)); return localStorage.getItem(MV_KEY); });
+    await page.reload({ waitUntil: 'load' }); await boot();
+    const back = await page.evaluate(() => [mvCache().t0, mvCache().c.length]);
+    check(mv === null && back[0] === 900 && back[1] === 2, 'BTC 15m prices in IndexedDB: ' + JSON.stringify([mv, back]));
+    // Summaries: the ones asked for this visit and the newest stay, older builds' and the oldest go.
+    const tr = await page.evaluate(() => { tgtMem = {}; for (let i = 0; i < TGT_KEEP + 10; i++) tgtMem['w' + i] = { v: TGT_WALK_V }; tgtMem.old = { v: TGT_WALK_V - 1 }; tgtWant.w0 = 1; tgtTrim(); const n = Object.keys(tgtMem).length, o = { n: n === TGT_KEEP * 0.8, used: !!tgtMem.w0, first: !!tgtMem.w1, last: !!tgtMem['w' + (TGT_KEEP + 9)], old: !!tgtMem.old }; tgtMem = {}; return o; });
+    check(JSON.stringify(tr) === '{"n":true,"used":true,"first":false,"last":true,"old":false}', 'summaries trimmed: ' + JSON.stringify(tr));
+    await page.evaluate(() => renderStorageUsage()); await page.waitForTimeout(200);
+    const line = await page.evaluate(() => document.getElementById('storageUsage').textContent);
+    check(/Alerts, candles and results: \d+ MB of the [\d.]+ (MB|GB) this browser allows/.test(line), 'Settings says how full the large store is: ' + line);
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Storage full: a new trade is still stored, kept prices make way');
+  errs.forEach(e => { console.log('     ' + e); failures.push('storage full: ' + e); });
+}
+
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
@@ -15580,7 +15643,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, storageFullRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
