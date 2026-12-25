@@ -9729,7 +9729,7 @@ async function proLapRun() {
     const tf = await page.evaluate(async () => {
       const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       setSigSec('report'); await wait();
-      const host = document.getElementById('pl_report');
+      const host = document.getElementById('view-signals'); // not in the report: a redraw of it (prices coming in) would take the probe away
       const box = document.createElement('div'); box.className = 'pl-sec'; box.id = 'tfProbe';
       box.innerHTML = '<h3>Probe</h3><div class="pl-box"><table class="pl-t" id="tfLong"><tbody>' + Array.from({ length: 15 }, (_, i) => '<tr><td>r' + i + '</td></tr>').join('') + '</tbody></table></div><div class="pl-box"><table class="pl-t" id="tfShort"><tbody>' + Array.from({ length: 10 }, (_, i) => '<tr><td>s' + i + '</td></tr>').join('') + '</tbody></table></div>';
       host.appendChild(box); await wait();
