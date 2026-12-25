@@ -5348,7 +5348,7 @@ async function demoBotRun(seed) {
     // A line per rule: its lit pick, and what it did against the same run without it. By hand: no kill switch 100 (LINK +4 is in);
     // no side limit 102 (XRP +6 is in); no coin rule: the ETH short's -2 is in, so the switch trips a trade sooner: 96 again.
     const list = () => page.$$eval('#sigDemoBotSet [data-dr]', els => els.map(e => e.dataset.dr + ': ' + [...e.querySelectorAll('.dr-b.on')].map(b => b.innerText.replace(/\s+/g, ' ').trim()).join(', ') + ' | ' + e.querySelector('.dr-x').innerText.replace(/\s+/g, ' ').trim()));
-    const want = ['bot: On | ', 'from: As my live bot $96.00 | ', 'start: $ | ', 'risk: 2% $2.00 | ', 'minOrderX: 2x $4.00 | No effect here', 'maxLev: 20x | No effect here', 'killR: 3R $6.00, Stay stopped | −$4.00 1 fewer trade', 'newsMin: Off | Off', 'maxOpen: Off | Off', 'cap: Off | Off',
+    const want = ['bot: On | ', 'from: As my live bot $96.00 | ', 'start: $ | ', 'risk: 2% $2.00 | ', 'up: Off | Off', 'minOrderX: 2x $4.00 | No effect here', 'maxLev: 20x | No effect here', 'killR: 3R $6.00, Stay stopped | −$4.00 1 fewer trade', 'newsMin: Off | Off', 'maxOpen: Off | Off', 'cap: Off | Off',
       'maxSidePerDay: 2 each | −$6.00 1 fewer trade', 'coin: On | No effect here', 'fees: Included | −$0.28 already off', 'minStop:  | No effect here', 'wd: Off | '];
     check(JSON.stringify(await list()) === JSON.stringify(want), 'the rules it uses: ' + JSON.stringify(await list()));
     check(!/Risk per trade|Order size|One at a time/.test(t) && /Starting balance/.test(t) && /Min stop/.test(t) && /Withdrawals/.test(t) && /the live bot never changes from here/.test(t), 'its own size, leverage and order rows are out: ' + t.slice(0, 700));
@@ -5412,7 +5412,7 @@ async function demoBotRun(seed) {
       await page.waitForTimeout(150);
       const o = await page.evaluate(() => { const bx = s => { const e = document.querySelector(s), b = e && e.getBoundingClientRect(); return b && b.width ? b : null; }, f = bx('#sigDemoBotForm'), l = bx('#sigDemoBotSet');
         return { f: !!f, l: !!l, below: f && l ? f.top >= l.top - 1 : false, over: document.documentElement.scrollWidth > innerWidth + 1, cut: [...document.querySelectorAll('#sigDemoBotForm *, #sigDemoBotSet *')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.textContent.slice(0, 30)), n: document.querySelectorAll('#sigDemoBotSet [data-dr]').length }; });
-      check(o.f && o.l && o.below && !o.over && !o.cut.length && o.n === 15, 'new look ' + w + 'px, settings: ' + JSON.stringify(o));
+      check(o.f && o.l && o.below && !o.over && !o.cut.length && o.n === 16, 'new look ' + w + 'px, settings: ' + JSON.stringify(o));
     }
     check(JSON.stringify(await list()) === JSON.stringify(want), 'new look, the same list: ' + JSON.stringify(await list()));
     await page.setViewportSize({ width: 1366, height: 900 });
@@ -5439,6 +5439,97 @@ async function demoBotRun(seed) {
   await ctx.close();
   if (errs.length) failures.push('Demo on Auto trade settings:\n     ' + errs.join('\n     '));
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Demo on Auto trade settings: each limit, margin, smallest order and open orders by hand; the same trades as the Auto trade backtest; list, steps, skip reasons, ₹, Settings page, three sizes, kept after a reload, off again');
+  errs.forEach(e => console.log('     ' + e));
+}
+
+// Step up risk (v.406): the Demo's risk goes up a step as the capital grows, and down again when it falls.
+async function demoUpRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const text = sel => page.evaluate(q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
+    // ---- 1: lakky's example by hand: 10,000 at 200, a step every 5,000 ----
+    const v = await page.evaluate(() => {
+      const add = { kind: 'add', start: 10000, base: 200, step: 5000, add: 50, pct: 2 }, pct = Object.assign({}, add, { kind: 'pct' });
+      const at = U => [8000, 10000, 14999.99, 15000, 19999, 20000, 25000, 14000].map(b => demoUpRisk(U, demoUpAt(U, b)));
+      const T0 = Date.UTC(2026, 7, 17), H = 36e5, C0 = { start: 10000, cur: 'INR', mode: 'fixed', pct: 1, fixed: 200, lev: 0, real: false, minStop: 0, lot1: 'skip', wd: null, timing: 'real', bot: null };
+      const row = (r, i, a, b) => ({ key: 'k' + i, coin: 'C' + i, t: T0 + (a == null ? i * 2 : a) * H, ft: T0 + (a == null ? i * 2 : a) * H, xt: T0 + (b == null ? i * 2 + 1 : b) * H, r, slp: 2, fee: 0, pr: { signal: { side: i % 2 ? 'long' : 'short', timeframe: '1D' } } });
+      const run = (R, c) => { const o = demoRun(R, Object.assign({}, C0, c)); return { risk: o.trades.map(t => +t.risk.toFixed(6)).join(), end: +o.end.toFixed(6), kill: o.killAt ? o.killAt.x.key + ' ' + +o.killAt.down.toFixed(6) + ' ' + o.skips.map(k => k.lim).join() : '' }; };
+      const up = [25, 1, 20, -30, 1].map((r, i) => row(r, i)), B = { fx: 1, risk: 200, maxLev: 50, minOrderX: 5, killR: 3, newsMin: 0, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0 };
+      // Random histories, against a plain loop written here (one at a time) and a balance replayed from its own closes (overlapping).
+      let s = 11, bad = 0, seen = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      for (let k = 0; k < 300; k++) {
+        const U = Object.assign({}, k % 2 ? add : pct, { step: 500 + Math.floor(rnd() * 4000), add: 10 + Math.floor(rnd() * 90), pct: 1 + rnd() * 3 });
+        const R = Array.from({ length: 60 }, (_, i) => { const a = rnd() * 200; return row([-1, -1, 2, 3, 1.5][Math.floor(rnd() * 5)], i, a, a + rnd() * 40); });
+        const risk = b => { let n = 0; while (b >= U.start + (n + 1) * U.step - 1e-6) n++; return n === 0 ? 200 : U.kind === 'add' ? 200 + n * U.add : Math.max(200, (U.start + n * U.step) * U.pct / 100); };
+        let bal = 10000; const seq = demoRun(R, Object.assign({}, C0, { up: U, timing: 'seq' }));
+        for (const x of R) { bal += risk(bal) * x.r; if (bal <= 0) break; }
+        if (Math.abs(seq.end - Math.max(0, bal)) > 0.01) bad++;
+        const o = demoRun(R, Object.assign({}, C0, { up: U }));
+        if (o.blownAt == null) o.trades.forEach(t => { const b = 10000 + o.trades.filter(q => q.xt <= t.x.ft).reduce((a, q) => a + q.pnl, 0); if (Math.abs(t.risk - Math.min(risk(b), b)) > 0.01) bad++; if (t.up) seen++; });
+      }
+      return { add: at(add).join(), pct: at(pct).join(), off: run(up, {}), a: run(up, { up: add }), b: run(up, { up: pct }), inPct: run(up, { mode: 'pct', pct: 2, up: add }).end === run(up, { mode: 'pct', pct: 2 }).end,
+        // Kill switch 3R: at 16,000 the risk is 250, so 750 under the best point stops it, not 600.
+        kill: run([30, -1, -1, -1, 5].map((r, i) => row(r, i)), { up: add, lev: 50, bot: B }), kill0: run([30, -1, -1, -1, 5].map((r, i) => row(r, i)), { lev: 50, bot: B }), bad, seen };
+    });
+    check(v.add === '200,200,200,250,250,300,350,200', 'add an amount, by hand: ' + v.add);
+    check(v.pct === '200,200,200,300,300,400,500,200', '% of the step, by hand: ' + v.pct);
+    // +25R x 200 = 15,000; x 250 = 15,250; +20 x 250 = 20,250; -30 x 300 = 11,250, back at 200.
+    check(v.a.risk === '200,250,250,300,200' && v.a.end === 11450, 'a run up and back down, add: ' + JSON.stringify(v.a));
+    check(v.b.risk === '200,300,300,400,200' && v.b.end === 9500, 'the same, % of the step: ' + JSON.stringify(v.b));
+    check(v.off.risk === '200,200,200,200,200' && v.off.end === 13400 && v.inPct, 'off, or on % of balance, nothing steps: ' + JSON.stringify([v.off, v.inPct]));
+    check(v.kill.risk === '200,250,250,250' && v.kill.kill === 'k4 750 750' && v.kill0.kill === 'k4 600 600', 'the kill switch counts in the stepped-up risk: ' + JSON.stringify([v.kill, v.kill0]));
+    check(v.bad === 0 && v.seen > 1000, '300 random histories against a plain replay: ' + v.bad + ' off, ' + v.seen + ' stepped-up trades');
+    // ---- 2: the page: Demo account's own settings, then on Auto trade's ----
+    await page.evaluate(() => {
+      const ts = (d, h) => Date.parse(d + 'T' + h + ':00+05:30') / 1000;
+      const g = (i, sym, day, r) => ({ id: 'du' + i, key: 'du' + i, kind: 'trendline', date: day, time: '10:00', symbol: sym, side: 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D', filled: true, outcome: r > 0 ? '+' + r + 'R' : 'SL',
+        resultR: r, hasReportR: true, price: 100, entry: 100, stop: 98, fillTs: ts(day, '10:00'), endTs: ts(day, '20:00') });
+      state.signals = [g(1, 'SOLUSD', '2026-08-17', 30), g(2, 'ETHUSD', '2026-08-18', 2), g(3, 'XRPUSD', '2026-08-19', -1)];
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: true, sigSec: 'demo' });
+      state.ui.sigDemo = { start: 10000, cur: 'INR', mode: 'pct', pct: 2, real: false };
+      sigViewMemo = null; switchTab('signals'); renderAll();
+    });
+    const now = () => page.evaluate(() => demoLast ? { n: demoLast.run.trades.length, r: demoLast.run.trades.map(t => +(t.pnl / t.x.r).toFixed(2)).join(), up: demoLast.cfg.up } : null);
+    const cfg = () => page.evaluate(() => { const c = demoCfg(); return [c.mode, c.fixed, c.up && c.up.kind, c.up && c.up.step, c.up && c.up.add, c.up && c.up.pct, c.wdErr].join('|'); });
+    check(await page.$$eval('#sigDemoForm [data-up]', b => b.length) === 3 && await cfg() === 'pct|1|||||', 'off by default: ' + await cfg());
+    await page.click('#sigDemoForm [data-up="add"]');
+    check(await cfg() === 'fixed|200|add|5000|50|2|', 'on from 2% of ₹10,000: ₹200, every ₹5,000, +₹50: ' + await cfg());
+    check(/^₹200 until ₹15,000, then ₹250 from ₹15,000, ₹300 from ₹20,000, ₹350 from ₹25,000 and so on\./.test(await text('#sigDemoUpSay')), 'said in words: ' + await text('#sigDemoUpSay'));
+    let x = await now(); check(x && x.n === 3 && x.r === '200,250,250', 'each trade\'s risk: ' + JSON.stringify(x));
+    check(/Step up risk on up to ₹250 a trade Under ₹15,000 \(1 trade\) ₹200 From ₹15,000 \(2 trades\) ₹250 The next trade would risk ₹250 Same ₹200 all along ₹16,2\d\d\.\d\d /.test(await text('#sigDemoUpLine')), 'the note: ' + await text('#sigDemoUpLine'));
+    await page.click('#sigDemoForm [data-up="pct"]'); x = await now(); check(x.r === '200,300,300', '% of the step: ' + JSON.stringify(x));
+    await page.fill('#sigDemoUpPct', '3'); x = await now(); check(x.r === '200,450,450' && await page.evaluate(() => document.activeElement.id) === 'sigDemoUpPct', 'a typed % keeps the cursor: ' + JSON.stringify(x));
+    for (const b of ['', '0', '-1', '101']) { await page.fill('#sigDemoUpPct', b); check(/Step up risk: enter the risk as a % of the step/.test(await text('#sigDemo')) && !/NaN|undefined|Infinity/.test(await text('#sigDemo')), 'a bad %, "' + b + '", says so'); }
+    await page.click('#sigDemoForm [data-up="add"]'); await page.fill('#sigDemoUpStep', '0'); check(/enter how much the capital must grow/.test(await text('#sigDemo')), 'a step of 0 says so');
+    await page.fill('#sigDemoUpStep', '2000'); await page.fill('#sigDemoUpAdd', '10'); x = await now(); check(x.r === '200,230,230', 'every ₹2,000, +₹10, from ₹16,000: ' + JSON.stringify(x));
+    await page.click('#sigDemoForm [data-up="0"]'); x = await now(); check(x.r === '200,200,200' && !(await text('#sigDemoUpLine')), 'off again: ' + JSON.stringify(x));
+    // On Auto trade's settings: a line of its own; the live bot's settings stay as they are.
+    await page.evaluate(() => { const d = demoRaw(); delete d.upStep; delete d.upAdd; delete d.upPct; d.bot = true; d.rules = { risk: ['200', 'INR'], killR: 0 }; state.ui.sigDemo = d; window.__b = JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]); window.__oldLook = false; plSync(); renderAll(); vwSet('demo', 'set'); });
+    await page.click('#sigDemoBotSet [data-drk="up"][data-drv="add"]');
+    const line = await text('#sigDemoBotSet [data-dr="up"]');
+    check(await cfg() === 'fixed|200|add|5000|50|2|' && /Live bot: off/.test(line) && /₹200 until ₹15,000/.test(line) && /doesn't do this by itself/.test(line) && !/NaN|undefined/.test(line), 'the line on Auto trade\'s settings: ' + await cfg() + ' ' + line);
+    for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
+      for (const bot of [true, false]) {
+        await page.evaluate(b => { demoSet('bot', b); demoUp('add'); vwSet('demo', 'set'); }, bot);
+        const o = await page.evaluate(() => { const e = document.getElementById('sigDemoUpStep'), b = e && e.getBoundingClientRect(); return { b: !!b && b.width > 0 && b.left >= 0 && b.right <= innerWidth, over: document.documentElement.scrollWidth > innerWidth + 1 }; });
+        check(o.b && !o.over, w + 'px, bot ' + bot + ': ' + JSON.stringify(o));
+      }
+    }
+    await page.evaluate(() => { demoSet('bot', true); demoRuleBack('up'); });
+    check(await page.evaluate(() => !demoCfg().up && JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]) === window.__b), 'back to the live bot\'s: off, and its settings never changed');
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' ')); }
+  await ctx.close();
+  if (errs.length) failures.push('Demo step up risk:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Demo step up risk: lakky\'s example by hand, up and back down, kill switch, 300 random histories, both settings pages, bad boxes, three sizes, live bot untouched');
   errs.forEach(e => console.log('     ' + e));
 }
 
@@ -15730,7 +15821,7 @@ const CHECKS = [
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
-  demoAccountRun, demoRealRun, demoBotRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
+  demoAccountRun, demoRealRun, demoBotRun, demoUpRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
