@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.411">
+  <meta name="app-version" content="2026-12-25.412">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18851,13 +18851,19 @@
       return { mneg, mn };
     }
     function bsSafeSet(o) { BS_SAFE.lim = BS_FALLS.indexOf(o.fall) > 0 ? o.fall : 0; BS_SAFE.mpos = o.mpos === true; BS_SAFE.f = fallRisk(); BS_SAFE.every = BS_EVERYS.indexOf(o.every) > 0 ? o.every : 0; BS_SAFE.wait = BS_WAITS.indexOf(o.wait) > 0 ? o.wait : 0; BS_SAFE.floor = BS_FLOORS.indexOf(o.floor) > 0 ? o.floor : 0; BS_SAFE.base = null; BS_SAFE.dd = BS_DDS.indexOf(o.dd) > 0 ? o.dd : undefined; BS_SAFE.wr = BS_WRS.indexOf(o.wr) > 0 ? o.wr : undefined; BS_SAFE.ls = BS_LSS.indexOf(o.ls) > 0 ? o.ls : undefined; }
-    // Added to a rank's value: far below any ordinary value. A fall past the limit: the deeper the worse. A month lost: below every mix that lost
-    // none, the usual order among themselves (v.392: it was fewest months first, so where none is perfect a few safe trades beat everything).
-    const bsPen = s => (BS_SAFE.lim && s && s.ddp > BS_SAFE.lim ? -1e9 - (s.ddp - BS_SAFE.lim) * 1e3 : 0) + (BS_SAFE.mpos && s && s.mneg > 0 ? -1e5 : 0);
-    // Too few trades by the limits L (days, as the page writes them): how many of the two it breaks. Below every mix that keeps them,
-    // but in the usual order among themselves: where no mix can trade that often the pick is the same as with the limits off.
+    // Months of the days searched with no trade at all (whole months, the ones cut at the ends are not held against it), and the months not in
+    // profit with those (v.412): Positive every month means every month, or a mix that trades in 11 of 45 months and loses one would be the best at it.
+    const bsNoTrade = s => s && s.days > 0 && s.mn != null ? Math.max(0, Math.floor(s.days / BS_MONTH) - s.mn) : 0, bsNotUp = s => s ? (s.mneg || 0) + bsNoTrade(s) : 0;
+    const bsNotUpTxt = s => [s.mneg ? 'lost ' + cxN(s.mneg, 'month') : '', bsNoTrade(s) ? 'no trade in ' + cxN(bsNoTrade(s), 'month') : ''].filter(Boolean).join(', ');
+    // Added to a rank's value: far below any ordinary value. A fall past the limit: the deeper the worse. A month lost or
+    // without a trade: below every mix that has none, the fewest first (v.412, lakky 2026-12-25: "whenever i choose positive every month it does not work"): it was one flat step, so a
+    // mix that lost 12 months counted the same as one that lost 2. Always above a mix under the least Net R, so a few safe trades cannot win by it.
+    const bsPen = s => (BS_SAFE.lim && s && s.ddp > BS_SAFE.lim ? -1e9 - (s.ddp - BS_SAFE.lim) * 1e6 : 0) + (BS_SAFE.mpos && s && bsNotUp(s) > 0 ? -1e5 - Math.min(bsNotUp(s), 80) * 1e4 : 0);
+    // Too few trades by the limits L (days, as the page writes them): which of the two it breaks. As hard as the Max DD since v.412 (lakky,
+    // 2026-12-25: "i set longest wait 30 days but you can clearly see its more than 30"): it was a small minus, so one with more R still showed and a
+    // search never went looking for one inside. Below every mix that keeps them, the nearest first (by the share it is over).
     const bsLate = (s, L) => !s ? [] : [L.every && s.every != null && fqRnd(s.every) > L.every ? "every" : "", L.wait && s.wait != null && fqRnd(s.wait) > L.wait ? "wait" : ""].filter(Boolean);
-    const bsPenF = s => (BS_SAFE.every || BS_SAFE.wait) ? bsLate(s, BS_SAFE).length * -2e5 : 0;
+    const bsPenF = s => (BS_SAFE.every || BS_SAFE.wait) ? bsLate(s, BS_SAFE).reduce((t, k) => t - 1e9 - (fqRnd(s[k]) / BS_SAFE[k] - 1) * 1e6, 0) : 0;
     // Outside the Max DD you set: below every mix inside it, the nearest first. A range's lower end counts on all the dates only: on a part
     // of them the drawdown is smaller, and the search would look for the deeper one.
     const bsPenIn = (s, k, v) => { const all = BS_SAFE.base && BS_SAFE.base.st && BS_SAFE.base.st.s, part = all && all.days > 0 && s.days < all.days * 0.95, d = part && v <= bsDdOf(k).hi ? 0 : bsDdOff(k, v); return d > 0 ? -1e9 - d * 1e6 : 0; };
@@ -19802,13 +19808,13 @@
       { k: "tot", sub: "Most R in total", label: "Total R", tip: "Most R in total", v: s => s.tot },
       { k: "avg", sub: "Most R a trade", label: "Avg R", tip: "Most R a trade", v: s => s.avg == null ? -Infinity : s.avg },
       { k: "pct", sub: "Most price move", label: "Total %", tip: "Most price move in total, the same for every stop type", v: s => s.totPct == null ? -Infinity : s.totPct },
-      { k: "pf", sub: "R won per R lost", label: "Profit factor", tip: "Most R won for each R lost", v: s => s.pf == null ? -Infinity : s.pf },
+      { k: "pf", sub: "R won per R lost", label: "Profit factor", tip: "Most R won for each R lost", v: s => s.pf == null ? -Infinity : Math.min(s.pf, 1e4) },
       { k: "rf", sub: "Most R for its fall", label: "R ÷ DD", tip: "Most Total R for its deepest fall", v: s => s.tot / Math.max(s.dd || 0, 1) },
       // Win rate (lakky, 2026-12-20: "add win rate in best means"): won trades (R above 0, as every win rate here) out of
       // all, read in a bad-luck case like Sure R (the 95% low end, Wilson), so 9 wins in 10 trades (90%) ranks below 700 in 1,000 (70%).
       { k: "win", sub: "Most trades won", label: "Win rate", tip: "Most trades won, in a bad-luck case (95% low end) and 30+ trades: 9 wins in 10 ranks below 700 in 1,000", v: bsWinLo }];
-    // Every rank also reads the Safety limits (bsPen), the limits on how often it trades (bsPenF), the Max DD (bsPenD), the losing streak (bsPenL), the least win rate (bsPenW) and the least Net R (bsPenR; v0 leaves those five out).
-    const BS_RANKS = BS_RANKS_BASE.map(x => Object.assign({}, x, { v: (s, a, b, m) => x.v(s, a, b, m) + bsPen(s) + bsPenD(s) + bsPenL(s) + bsPenW(s) + bsPenF(s) + bsPenR(s, m), v0: (s, a, b, m) => x.v(s, a, b, m) + bsPen(s) }));
+    // Every rank also reads the Safety limits (bsPen), the limits on how often it trades (bsPenF), the Max DD (bsPenD), the losing streak (bsPenL), the least win rate (bsPenW) and the least Net R (bsPenR). v0 leaves them all out.
+    const BS_RANKS = BS_RANKS_BASE.map(x => Object.assign({}, x, { v: (s, a, b, m) => x.v(s, a, b, m) + bsPen(s) + bsPenD(s) + bsPenL(s) + bsPenW(s) + bsPenF(s) + bsPenR(s, m), v0: x.v }));
     // The two halves a rank reads for one mix: older 60% / newest 40% on every alert, the two parts of the older 60% on it; then your settings there.
     const bsHalves = (s, sel) => (sel || "st") === "st" ? [s.tr, s.te, BS_SAFE.base && BS_SAFE.base.st] : [s.t1, s.t2, BS_SAFE.base && BS_SAFE.base.tr];
     const bsRv = (R, s, sel) => s && s[sel || "st"] ? R.v(s[sel || "st"], ...bsHalves(s, sel)) : -Infinity;
@@ -19994,15 +20000,16 @@
       return { cfg: beam[0].cfg, sc: beam[0], tried: pool.length, cands: pool.slice().sort(cmp).slice(0, BS_ROB_K) };
     }
     // Climb again (v.405, lakky 2026-12-25: "if i give full freedom it will find me a best setup"): a beam can end on a mix outside your limits
-    // (least Net R, Max DD, losing streak, Biggest fall, least win rate) although one inside them is there. Under a limit every Best means climbs by the
+    // (least Net R, Max DD, losing streak, Biggest fall, least win rate, how often it trades) although one inside them is there. Under a limit every Best means climbs by the
     // shortfall alone, so they stopped on the same mix (from Scanner exits, Max DD under 30R: +365R, with +450R and more there to find).
-    // While its best is outside, it climbs once more, BS_CLIMBS times at most: first with only the least Net R on (the Max DD, losing streak, fall and win
-    // rate limits off), then from the best mixes of that back inside all of them. The second one starts from other random mixes. The best of
+    // While its best is outside, it climbs once more, BS_CLIMBS times at most: first with only the least Net R on (the Max DD, losing streak, fall, win
+    // rate and trade frequency limits off), then from the best mixes of that back inside all of them. The second one starts from other random mixes. The best of
     // all the climbs counts.
+    // Positive every month does not start another climb: over years hardly any mix has it, and each climb takes minutes.
     const BS_CLIMBS = 2, BS_CLIMBS_WF = 1;
-    const bsOut = (s, m) => !!s && (bsPenR(s, m) < 0 || bsPenD(s) < 0 || bsPenL(s) < 0 || bsPenW(s) < 0 || (BS_SAFE.lim > 0 && s.ddp > BS_SAFE.lim));
+    const bsOut = (s, m) => !!s && (bsPenR(s, m) < 0 || bsPenD(s) < 0 || bsPenL(s) < 0 || bsPenW(s) < 0 || bsPenF(s) < 0 || (BS_SAFE.lim > 0 && s.ddp > BS_SAFE.lim));
     async function bsClimb(starts, ctx, sel, dims, minN, rank, wide, more, seed) {
-      const cmp = bsCmp(rank, sel, minN), step = BS.prog ? BS.prog.step : "", tight = { dd: BS_SAFE.dd, ls: BS_SAFE.ls, wr: BS_SAFE.wr, lim: BS_SAFE.lim }, any = !!(tight.dd || tight.ls || tight.wr || tight.lim);
+      const cmp = bsCmp(rank, sel, minN), step = BS.prog ? BS.prog.step : "", tight = { dd: BS_SAFE.dd, ls: BS_SAFE.ls, wr: BS_SAFE.wr, lim: BS_SAFE.lim, every: BS_SAFE.every, wait: BS_SAFE.wait }, any = Object.values(tight).some(Boolean);
       let b = await bsBeam(starts, ctx, sel, dims, minN, rank, wide), nth = 1;
       for (let n = 1; n <= more && !BS.stop && bsOut(b.sc[sel], bsHalves(b.sc, sel)[2]); n++) {
         if (BS.prog) BS.prog.step = step + ", no mix inside your limits yet: try " + (n + 1) + " of " + (more + 1);
@@ -20013,7 +20020,7 @@
           for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
         }
         if (any) {
-          Object.assign(BS_SAFE, { dd: undefined, ls: undefined, wr: undefined, lim: 0 });
+          Object.assign(BS_SAFE, { dd: undefined, ls: undefined, wr: undefined, lim: 0, every: 0, wait: 0 });
           try { st = (await bsBeam(st, ctx, sel, dims, minN, rank, wide, nth++)).cands.map(s => s.cfg); } finally { Object.assign(BS_SAFE, tight); }
         }
         const a = await bsBeam(st, ctx, sel, dims, minN, rank, wide, nth++), seen = new Set(), cands = b.cands.concat(a.cands).sort(cmp).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
@@ -20024,7 +20031,7 @@
     // Robust value of a scored mix on one part (sel): the lower median of what best means over the mix and every mix
     // one setting away (inc), with how many of those neighbours make money there and their median R a trade.
     async function bsRobOf(s, ctx, sel, inc, rank) {
-      // How often a mix trades is a fact of that mix, not luck: its neighbours are read without those limits, itself with them.
+      // A limit is about the mix itself: its neighbours are read without them, itself with them all.
       const v = bsRankOf(rank).v0, val = x => !x || !x[sel] || bsHole(x.left, (x.st || x.tr).n) ? -Infinity : v(x[sel], ...bsHalves(x, sel));
       const vals = [val(s)], avgs = [];
       let n = 0, pos = 0;
@@ -20034,7 +20041,7 @@
         n++; if (p && p.n && p.tot > 0) pos++; if (p && p.n) avgs.push(p.tot / p.n); vals.push(val(x));
       }
       const lo = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[(b.length - 1) >> 1] : null; };
-      return { med: lo(vals) + bsPenD(s[sel]) + bsPenL(s[sel]) + bsPenW(s[sel]) + bsPenF(s[sel]) + bsPenR(s[sel], bsHalves(s, sel)[2]), n, pos, avg: lo(avgs) };
+      return { med: lo(vals) + bsPen(s[sel]) + bsPenD(s[sel]) + bsPenL(s[sel]) + bsPenW(s[sel]) + bsPenF(s[sel]) + bsPenR(s[sel], bsHalves(s, sel)[2]), n, pos, avg: lo(avgs) };
     }
     // The candidates (best first) ranked again by their robust value; those that cannot be picked stay last.
     async function bsRobust(cands, ctx, sel, inc, rank, minN) {
@@ -20071,7 +20078,7 @@
       return { rd, fd, rules, sets };
     }
     // The numbers a rank reads, from Every mix's running sums (the same as sigRunStats gives for them).
-    const bsLean = (n, tot, gw, gl, pc, pn, dd, ddp, mneg, sq, wins, often, ls) => ({ ...often, n, wins, win: n ? wins / n * 100 : null, tot, avg: n ? tot / n : null, sd: n > 1 && sq != null ? Math.sqrt(Math.max(0, sq - tot * tot / n) / (n - 1)) : null, totPct: pn ? pc : null, pf: gl > 0 ? gw / gl : gw > 0 ? 1e9 : null, dd, ddp, mneg, ls });
+    const bsLean = (n, tot, gw, gl, pc, pn, dd, ddp, mneg, mn, sq, wins, often, ls) => ({ ...often, n, wins, win: n ? wins / n * 100 : null, tot, avg: n ? tot / n : null, sd: n > 1 && sq != null ? Math.sqrt(Math.max(0, sq - tot * tot / n) / (n - 1)) : null, totPct: pn ? pc : null, pf: gl > 0 ? gw / gl : gw > 0 ? 1e9 : null, dd, ddp, mneg, mn, ls });
     async function bsEvery(start, ctx, inc, minN, minTr, rank) {
       const { rd, fd, rules, sets } = bsAllCount(inc, start, ctx);
       const out = { nRules: rules.length, nSets: sets.length };
@@ -20114,12 +20121,12 @@
             const lx = s.lp ? bsLpCut(s.lp, u, e0, s.f, s.lp.ex || s.lp.sl ? e2s[bsLpAltKey(s.lp)] : null) : null, f = bsDay(lx ? lx.f : s.f, u, s.c.bsPhase), e = lx ? lx.e : e0;
             let at = s.at, at2 = s.at2;
             if (s.lp || s.c.bsPhase) { at = at2 = f.length; if (ctx.cut) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut) { at = j; break; } if (ctx.cut2) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut2) { at2 = j; break; } }
-            let n = 0, tot = 0, gw = 0, gl = 0, pc = 0, pn = 0, eq = 0, peak = 0, dd = 0, left = 0, tn = 0, tt = 0, tgw = 0, tgl = 0, tpc = 0, tpn = 0, tdd = 0, n1 = 0, s1 = 0, q = 1, qp = 1, ddq = 0, tddq = 0, mk = "", mt = 0, mneg = 0, tmneg = 0, sq = 0, tsq = 0, nw = 0, tnw = 0, lr = 0, lx1 = 0, tlx = 0;
+            let n = 0, tot = 0, gw = 0, gl = 0, pc = 0, pn = 0, eq = 0, peak = 0, dd = 0, left = 0, tn = 0, tt = 0, tgw = 0, tgl = 0, tpc = 0, tpn = 0, tdd = 0, n1 = 0, s1 = 0, q = 1, qp = 1, ddq = 0, tddq = 0, mk = "", mt = 0, mneg = 0, tmneg = 0, nm = 0, tnm = 0, sq = 0, tsq = 0, nw = 0, tnw = 0, lr = 0, lx1 = 0, tlx = 0;
             // How often (bsFreq's steps): the last trade on the clock, the longest wait, the last date, the trade days; t: the older part's.
             const ck = s.ck, dn = u.dn, sa = s.sp.st, sb = s.sp.tr; let fp = sa.a, fw = 0, fd = -1, fn = 0, tfw = 0, tfn = 0;
             for (let j = 0; j < f.length; j++) {
               if (j === at2) { n1 = n; s1 = tot; }
-              if (j === at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); tsq = sq; tnw = nw; tlx = lx1; tfw = Math.max(fw, sb.z - fp); tfn = fn; }
+              if (j === at) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mneg + (mt < -1e-9 ? 1 : 0); tnm = nm; tsq = sq; tnw = nw; tlx = lx1; tfw = Math.max(fw, sb.z - fp); tfn = fn; }
               const i = f[j], st = e.s[i];
               if (st & 4) continue;
               if (st & 8) left++;
@@ -20132,15 +20139,15 @@
               if (p === p) { pc += p; pn++; }
               eq += r; if (eq >= peak) peak = eq; else if (peak - eq > dd) dd = peak - eq;
               q *= Math.max(0, 1 + ff * r); if (q >= qp) qp = q; else if (1 - q / qp > ddq) ddq = 1 - q / qp;
-              const mm = u.mon[i]; if (mm !== mk) { if (mt < -1e-9) mneg++; mk = mm; mt = 0; } mt += r;
+              const mm = u.mon[i]; if (mm !== mk) { if (mt < -1e-9) mneg++; mk = mm; mt = 0; nm++; } mt += r;
             }
             const mnegF = mneg + (mt < -1e-9 ? 1 : 0);
             if (at2 === f.length) { n1 = n; s1 = tot; }
             if (at === f.length) { tn = n; tt = tot; tgw = gw; tgl = gl; tpc = pc; tpn = pn; tdd = dd; tddq = ddq; tmneg = mnegF; tsq = sq; tnw = nw; tlx = lx1; tfw = Math.max(fw, sb.z - fp); tfn = fn; }
             if (BS.prog) BS.prog.done++;
             if (bsHole(left, n)) continue;
-            if (n >= minN && tn >= BS_HALF_MIN && n - tn >= BS_HALF_MIN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd, ddq * 100, mnegF, sq, nw, bsOften(sa, fn, Math.max(fw, sa.z - fp)), lx1), { n: tn, tot: tt }, { n: n - tn, tot: tot - tt }, BS_SAFE.base && BS_SAFE.base.st), { ri, s });
-            if (tn >= minTr) keep(bestTr, R.v(bsLean(tn, tt, tgw, tgl, tpc, tpn, tdd, tddq * 100, tmneg, tsq, tnw, bsOften(sb, tfn, tfw), tlx), { n: n1, tot: s1 }, { n: tn - n1, tot: tt - s1 }, BS_SAFE.base && BS_SAFE.base.tr), { ri, s });
+            if (n >= minN && tn >= BS_HALF_MIN && n - tn >= BS_HALF_MIN) keep(best, R.v(bsLean(n, tot, gw, gl, pc, pn, dd, ddq * 100, mnegF, nm, sq, nw, bsOften(sa, fn, Math.max(fw, sa.z - fp)), lx1), { n: tn, tot: tt }, { n: n - tn, tot: tot - tt }, BS_SAFE.base && BS_SAFE.base.st), { ri, s });
+            if (tn >= minTr) keep(bestTr, R.v(bsLean(tn, tt, tgw, tgl, tpc, tpn, tdd, tddq * 100, tmneg, tnm, tsq, tnw, bsOften(sb, tfn, tfw), tlx), { n: n1, tot: s1 }, { n: tn - n1, tot: tt - s1 }, BS_SAFE.base && BS_SAFE.base.tr), { ri, s });
           }
           await bsTick();
         }
@@ -20471,12 +20478,23 @@
         const groups = new Map();
         for (const s of pool1) { const k = sigOf(s), g = groups.get(k), m = nDiff(s); if (!g) groups.set(k, { s, m, all: [s] }); else { g.all.push(s); if (m < g.m) { g.s = s; g.m = m; } } }
         const grp = new Map(), pool = [...groups.values()].map(g => { grp.set(g.s, g); return g.s; });
-        // Mixes outside the Max DD or the losing streak, then those under the least Net R, are left out of the lists, unless none makes it (then the nearest ones show and the card says so).
-        const okAll = pool.filter(s => bsOk(s, res.minN)), mine0 = BS_SAFE.base && BS_SAFE.base.st, okD = okAll.filter(s => !bsPenD(s.st)), inD = okD.length ? okD : okAll, okL = inD.filter(s => !bsPenL(s.st)), inL = okL.length ? okL : inD, okW = inL.filter(s => !bsPenW(s.st)), inW = okW.length ? okW : inL, okR = inW.filter(s => !bsPenR(s.st, mine0)), okPool = okR.length ? okR : inW;
-        if (BS_SAFE.dd) res.ddl = { k: BS_SAFE.dd, out: okAll.length - okD.length, miss: !okD.length };
-        if (BS_SAFE.ls) res.lsl = { k: BS_SAFE.ls, out: inD.length - okL.length, miss: !okL.length };
-        if (BS_SAFE.wr) res.wrl = { k: BS_SAFE.wr, out: inL.length - okW.length, miss: !okW.length };
-        if (BS_SAFE.floor) res.floor = { k: BS_SAFE.floor, need: bsNeed(BS_SAFE.floor, mine0), low: inW.length - okR.length, miss: !okR.length };
+        // A mix outside any limit you set is left out of the lists: one limit after the other, and one that no mix is left inside is
+        // marked as missed (the nearest ones show then, and the card says so). often: with the two limits on how often it trades or without.
+        const okAll = pool.filter(s => bsOk(s, res.minN)), mine0 = BS_SAFE.base && BS_SAFE.base.st, F = BS_SAFE;
+        const inside = often => {
+          const cut = {}; let L = okAll;
+          for (const [k, on, ok] of [["fall", F.lim, s => !(s.st.ddp > F.lim)], ["dd", F.dd, s => !bsPenD(s.st)], ["ls", F.ls, s => !bsPenL(s.st)], ["wr", F.wr, s => !bsPenW(s.st)],
+            ["every", often && F.every, s => bsLate(s.st, F).indexOf("every") === -1], ["wait", often && F.wait, s => bsLate(s.st, F).indexOf("wait") === -1], ["floor", F.floor, s => !bsPenR(s.st, mine0)], ["mpos", F.mpos, s => !bsNotUp(s.st)]]) {
+            if (!on) continue;
+            const x = L.filter(ok); cut[k] = { k: on, out: L.length - x.length, miss: !x.length }; if (x.length) L = x;
+          }
+          return [L, cut];
+        };
+        const [okPool, cut1] = inside(true), pacePool = inside(false)[0];
+        if (F.dd) res.ddl = cut1.dd;
+        if (F.ls) res.lsl = cut1.ls;
+        if (F.wr) res.wrl = cut1.wr;
+        if (F.floor) res.floor = { k: F.floor, need: bsNeed(F.floor, mine0), low: cut1.floor.out, miss: cut1.floor.miss };
         res.scored = Object.keys(ctx.memo).length;
         res.fits = pool1.length;
         // Shown in full: the exact way once more (Filled / No fill too). The fast numbers must be the same.
@@ -20519,7 +20537,7 @@
         res.pace = [];
         for (const lim of [0].concat(BS_EVERYS.slice(1).reverse())) {
           let b = null, bv = -Infinity;
-          for (const s of okPool) { if (lim && !(fqRnd(s.st.every) <= lim)) continue; const v = R.v0(s.st, ...bsHalves(s)) + bsPenD(s.st) + bsPenL(s.st) + bsPenW(s.st) + bsPenR(s.st, bsHalves(s)[2]); if (v > bv + 1e-9) { b = s; bv = v; } }
+          for (const s of pacePool) { if (lim && !(fqRnd(s.st.every) <= lim)) continue; const v = R.v0(s.st, ...bsHalves(s)) + bsPen(s.st) + bsPenD(s.st) + bsPenL(s.st) + bsPenW(s.st) + bsPenR(s.st, bsHalves(s)[2]); if (v > bv + 1e-9) { b = s; bv = v; } }
           if (!b) break;
           const was = res.pace[res.pace.length - 1];
           if (was && was.key === JSON.stringify(b.cfg)) was.to = lim; else res.pace.push(Object.assign(show(b), { key: JSON.stringify(b.cfg), lim, to: lim }));
@@ -20548,7 +20566,7 @@
         // The result is shown only once every step is done (lakky, 2026-12-22): it used to show here, with the
         // walk-forward test and the bull / bear / sideways searches still running, and read as finished.
         // The scored mixes are not needed any more: the parts below score their own (v.380; the tests keep them to look at: BS.keepMemo).
-        if (!BS.keepMemo) ctx.memo = {}; [pool0, pool1, pool, okAll, okR].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
+        if (!BS.keepMemo) ctx.memo = {}; [pool0, pool1, pool, okAll, okPool, pacePool].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
         // 7b) walk-forward: the same search (and pick) on the past only, traded on the stretch after it, 4 times
         res.wf = opt.wf ? await bsWalk(ctx, cur0, ref, inc, opt, mode, dates) : null;
         // 8) bull, bear and sideways BTC days: the best mix on each, and a search of its own for each
@@ -20797,14 +20815,15 @@
     // A search that was stopped is not kept in it: it is run again when the rest are.
     function bsPastAll(p, all) {
       const rows = all.rows.filter(x => !x.stopped), got = Object.fromEntries(Object.entries(p.got).filter(x => !x[1].stopped)), mine = p.mine && !p.mine.res.stopped ? p.mine : null; if (!rows.length) return;
-      const ok = rows.filter(x => !x.low && !x.ddx && !x.lsx && !x.wrx && x.fair && x.fair.n && x.v && x.v.k !== "none"), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null) || rows.find(x => x.st) || null;
+      const ok = rows.filter(x => !bsRowOut(x) && x.fair && x.fair.n && x.v && x.v.k !== "none"), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null) || rows.find(x => x.st) || null;
       bsPastPut({ id: p.id, type: "all", at: all.t0, kind: p.tab.sigKind || "zone", view: bsPastView(p.tab.sigKind || "zone", p.tab), opt: { mode: all.mode, rank: all.rank }, sig: all.sig, n: rows.length, total: all.total, best: top, line: bsOptLine() },
         { id: p.id, opt: p.opt, tab: p.tab, got, mine, sig: all.sig, total: all.total, mode: all.mode, rank: all.rank });
     }
     // The rows of a kept Compare every way: each Best means, then each search kind.
     function bsPastWays(d) {
       const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: d.mode, rank: x.k })).concat(BS_MODES.map(x => ({ grp: "mode", k: x.k, label: x.label, mode: x.k, rank: d.rank })));
-      return ways.filter(x => d.got[x.mode + "|" + x.rank]).map(x => Object.assign({}, d.got[x.mode + "|" + x.rank], { key: x.mode + "|" + x.rank }, x));
+      const old = bsLimOf(d.opt || undefined);   // a run kept before v.412 has no limits on its rows: those of its options
+      return ways.filter(x => d.got[x.mode + "|" + x.rank]).map(x => Object.assign({}, d.got[x.mode + "|" + x.rank], d.got[x.mode + "|" + x.rank].safe ? {} : { safe: old }, { key: x.mode + "|" + x.rank }, x));
     }
     // The last two Compare every way kept (v.400), with every row, for Past results. The one running now is not one of them yet.
     const BS_PAST_WAYS = 2;
@@ -20864,10 +20883,19 @@
     }
     // What Compare every way keeps of one search.
     // The other limits a mix had to stay inside, beside the least Net R, in words.
-    const bsLimsTxt = f => [f.dd ? "Max DD " + bsDdTxt(f.dd).replace(/^U/, "u") : "", f.ls ? "losing streak " + bsLsLow(f.ls) : "", f.wr ? "win rate " + f.wr + "%+" : "", f.lim ? "Biggest fall " + f.lim + "%" : ""].filter(Boolean).join(", ");
+    const bsLimsTxt = f => [f.dd ? "Max DD " + bsDdTxt(f.dd).replace(/^U/, "u") : "", f.ls ? "losing streak " + bsLsLow(f.ls) : "", f.wr ? "win rate " + f.wr + "%+" : "", f.lim ? "Biggest fall " + f.lim + "%" : "", f.every ? "a trade every " + fqDays(f.every) : "", f.wait ? "no wait over " + fqDays(f.wait) : "", f.mpos ? "every month positive" : ""].filter(Boolean).join(", ");
+    // Which limits read on the mix's own numbers a row breaks: how often it trades (every / wait), the Max fall, Positive every month.
+    const bsRowLate = x => { const s = x.st, f = x.safe; return !s || !s.n || !f ? [] : bsLate(s, f).concat(f.lim && s.ddp > f.lim ? "fall" : [], f.mpos && bsNotUp(s) ? "mpos" : []); };
+    // Outside a limit you set: never a row to follow while another is inside them all.
+    const bsRowOut = x => !!(x.low || x.ddx || x.lsx || x.wrx || bsRowLate(x).length);
+    // The limits as one text, to tell that they changed since a search ran.
+    const bsLimKey = f => [f.lim, f.mpos, f.every, f.wait, f.floor, f.dd, f.ls, f.wr].map(v => v || 0).join("|");
+    // The limits in saved options (o: as in state.ui.bsOpt), named as a result keeps them.
+    function bsLimOf(o) { const was = state.ui.bsOpt; state.ui.bsOpt = o; try { const x = bsOpt(); return { lim: x.fall, mpos: x.mpos, every: x.every, wait: x.wait, floor: x.floor, dd: x.dd, ls: x.ls, wr: x.wr }; } finally { if (was === undefined) delete state.ui.bsOpt; else state.ui.bsOpt = was; } }
+    const bsLimMoved = f => !!f && bsLimKey(f) !== bsLimKey(bsLimOf(state.ui.bsOpt)), BS_LIM_MOVED = "Your limits in Options changed since this ran: these mixes were held to the old ones. Run again to use the new ones.";
     function bsAllRow(r) {
       if (!r || r.err || r.tooFew || !r.combo) return { err: r && r.err ? r.err : r && r.tooFew ? "too few alerts" : "no result" };
-      return { ran: r.mode, low: r.floor && r.floor.miss ? r.floor.need : 0, ddx: r.ddl && r.ddl.miss ? r.ddl.k : '', lsx: r.lsl && r.lsl.miss ? r.lsl.k : '', wrx: r.wrl && r.wrl.miss ? r.wrl.k : 0, lims: bsLimsTxt(r.safe || {}), cfg: r.combo.cfg, diff: r.combo.diff || [], st: r.combo.st, fair: r.oos && r.oos.test, v: bsVerdict(r), wf: r.wf && r.wf.used ? { n: r.wf.n, tot: r.wf.tot, avg: r.wf.avg, up: r.wf.up, used: r.wf.used } : null, stopped: !!r.stopped };
+      return { ran: r.mode, low: r.floor && r.floor.miss ? r.floor.need : 0, ddx: r.ddl && r.ddl.miss ? r.ddl.k : '', lsx: r.lsl && r.lsl.miss ? r.lsl.k : '', wrx: r.wrl && r.wrl.miss ? r.wrl.k : 0, lims: bsLimsTxt(r.safe || {}), safe: r.safe || null, cfg: r.combo.cfg, diff: r.combo.diff || [], st: r.combo.st, fair: r.oos && r.oos.test, v: bsVerdict(r), wf: r.wf && r.wf.used ? { n: r.wf.n, tot: r.wf.tot, avg: r.wf.avg, up: r.wf.up, used: r.wf.used } : null, stopped: !!r.stopped };
     }
     // How many searches at a time: your pick on this device, else by its processor (one core stays free) and
     // memory (a full Deep search takes about 2 GB; browsers often say 8 for any more than that, so 3 needs 16 said).
@@ -21094,15 +21122,15 @@
       const ddO = L => L.map(v => '<option value="' + v + '"' + (v === o.dd ? ' selected' : '') + '>' + bsDdTxt(v) + '</option>').join(''), lsO = L => L.map(v => '<option value="' + v + '"' + (v === o.ls ? ' selected' : '') + '>' + bsLsTxt(v) + '</option>').join('');
       h += row('Safety', 'limits a pick must pass', '<div class="bs-line"><label class="bs-sel" title="' + esc('The deepest fall from a high the pick may have, in R: the Max DD column in the lists. A mix outside it is left out.') + '">Max DD <select id="bsDdSel" onchange="bsSetOpt({dd:this.value===\'0\'?0:this.value})"' + dis + '>'
         + ddO([0]) + '<optgroup label="Less than">' + ddO(BS_DDS.filter(v => /^u/.test(v))) + '</optgroup><optgroup label="Between">' + ddO(BS_DDS.filter(v => /-/.test(v))) + '</optgroup></select></label><label class="bs-sel" title="' + esc('The most losses in a row the pick may have, in the order the alerts fired: the Losing streak column in the lists. A mix outside it is left out.') + '">Losing streak <select id="bsLsSel" onchange="bsSetOpt({ls:this.value===\'0\'?0:this.value})"' + dis + '>'
-        + lsO([0]) + '<optgroup label="At most">' + lsO(BS_LSS.filter(v => /^u/.test(v))) + '</optgroup><optgroup label="Between">' + lsO(BS_LSS.filter(v => /-/.test(v))) + '</optgroup></select></label><label class="bs-sel" title="' + esc('The least share of its trades the pick must win. A mix that wins fewer ranks below every mix that keeps it.') + '">Least win rate <select id="bsWr" onchange="bsSetOpt({wr:+this.value})"' + dis + '>' + BS_WRS.map(v => '<option value="' + v + '"' + (v === o.wr ? ' selected' : '') + '>' + (v ? v + '%' : 'Off') + '</option>').join('') + '</select></label><label class="bs-sel" title="' + esc('The worst drop from a peak the pick may have, at your Demo account risk (' + fTxt + '% a trade). A mix deeper than this ranks below every mix inside it.') + '">Max fall <select id="bsFall" onchange="bsSetOpt({fall:+this.value})"' + dis + '>'
+        + lsO([0]) + '<optgroup label="At most">' + lsO(BS_LSS.filter(v => /^u/.test(v))) + '</optgroup><optgroup label="Between">' + lsO(BS_LSS.filter(v => /-/.test(v))) + '</optgroup></select></label><label class="bs-sel" title="' + esc('The least share of its trades the pick must win. A mix that wins fewer is left out.') + '">Least win rate <select id="bsWr" onchange="bsSetOpt({wr:+this.value})"' + dis + '>' + BS_WRS.map(v => '<option value="' + v + '"' + (v === o.wr ? ' selected' : '') + '>' + (v ? v + '%' : 'Off') + '</option>').join('') + '</select></label><label class="bs-sel" title="' + esc('The worst drop from a peak the pick may have, at your Demo account risk (' + fTxt + '% a trade). A mix deeper than this is left out.') + '">Max fall <select id="bsFall" onchange="bsSetOpt({fall:+this.value})"' + dis + '>'
         + BS_FALLS.map(v => '<option value="' + v + '"' + (v === o.fall ? ' selected' : '') + '>' + (v ? v + '%' : 'Off') + '</option>').join('') + '</select></label>'
-        + wrap(seg(o.mpos, 'data-bsmpos="' + (o.mpos ? 1 : 0) + '"', "bsSetOpt({mpos:" + (!o.mpos) + "})", (o.mpos ? '✓ ' : '') + 'Positive every month', 'A mix that loses any calendar month ranks below every mix that does not')) + '</div>'
-        + hint('Max DD is in R, as in the lists: a mix outside it is left out. Losing streak is the most losses in a row, left out the same way. Max fall is at your Demo risk (' + fTxt + '% a trade). A mix past a limit ranks below every mix that passes; if none passes, the card says so.'), 'sigBestSafeCtl');
+        + wrap(seg(o.mpos, 'data-bsmpos="' + (o.mpos ? 1 : 0) + '"', "bsSetOpt({mpos:" + (!o.mpos) + "})", (o.mpos ? '✓ ' : '') + 'Positive every month', 'A mix that loses any calendar month, or has a month without a trade, is left out')) + '</div>'
+        + hint('A mix outside any limit is left out. Max DD is in R, as in the lists. Losing streak is the most losses in a row. Max fall is at your Demo risk (' + fTxt + '% a trade). If no mix fits them all, the nearest show, marked with what they miss.'), 'sigBestSafeCtl');
       // How often it must trade (v.372, lakky 2026-12-23: "make sure best settings show and consider this").
       const days = (id, k, L, v, tip, pre) => '<label class="bs-sel" title="' + esc(tip) + '">' + pre + ' <select id="' + id + '" onchange="bsSetOpt({' + k + ':+this.value})"' + dis + '>' + L.map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + (x ? fqDays(x) : 'Off') + '</option>').join('') + '</select></label>';
-      h += row('Trade frequency', 'limits a pick must pass', '<div class="bs-line">' + days('bsOftenSel', 'every', BS_EVERYS, o.every, 'The days divided by the days a trade came, as the Trade frequency tab counts it. A mix that trades less often than this ranks below every mix that does not.', 'A trade at least every')
-        + days('bsWaitSel', 'wait', BS_WAITS, o.wait, 'The most days in a row without a trade, up to today. A mix that once waited longer than this ranks below every mix that did not.', 'Longest wait up to') + '</div>'
-        + hint('Counted as in Backtest report, Trade frequency. A mix that trades too rarely ranks below every mix that passes; if none passes, the card says so.'), 'sigBestOftenCtl');
+      h += row('Trade frequency', 'limits a pick must pass', '<div class="bs-line">' + days('bsOftenSel', 'every', BS_EVERYS, o.every, 'The days divided by the days a trade came, as the Trade frequency tab counts it. A mix that trades less often than this is left out.', 'A trade at least every')
+        + days('bsWaitSel', 'wait', BS_WAITS, o.wait, 'The most days in a row without a trade, up to today. A mix that once waited longer than this is left out.', 'Longest wait up to') + '</div>'
+        + hint('Counted as in Backtest report, Trade frequency. A mix that breaks one is left out. If no mix fits them all, the nearest show, marked with what they miss.'), 'sigBestOftenCtl');
       // Honest checks (v.338, lakky 2026-12-20: "i dont want fast result but accurate and honest result").
       h += row('Honest checks', 'slower, more reliable', wrap(seg(o.rob, 'data-bsrob="' + (o.rob ? 1 : 0) + '"', "bsSetOpt({rob:" + (!o.rob) + "})", (o.rob ? '✓ ' : '') + 'Robust pick', 'The best ' + BS_ROB_K + ' mixes are ranked again by how they and every mix one setting away do, so a lucky spike on one exact setting cannot win')
         + seg(o.wf, 'data-bswf="' + (o.wf ? 1 : 0) + '"', "bsSetOpt({wf:" + (!o.wf) + "})", (o.wf ? '✓ ' : '') + 'Walk-forward test', 'Four more searches, each on the past only, each traded on the stretch after it'))
@@ -21167,7 +21195,7 @@
         '<b>Least Net R</b> leaves out a mix that makes less a month than you ask (near yours at first), so 180 safe trades that earn nothing cannot win. The older 60% and each walk-forward cut are held to what yours made there.',
         '<b>Steady</b> ranks a mix by its trades × the weaker half\'s average R, so one lucky stretch cannot win.',
         'A pick needs enough trades, every price walk read, and 3+ trades in each half.',
-        '<b>Trade frequency:</b> a trade comes every = all days ÷ the days a trade came, and the longest wait is the most days in a row without one, up to today, the same count as Backtest report. A mix that breaks a limit you set on it (Options) ranks below every mix that passes.',
+        '<b>Trade frequency:</b> a trade comes every = all days ÷ the days a trade came, and the longest wait is the most days in a row without one, up to today, the same count as Backtest report. A mix that breaks a limit you set on it (Options) is left out, as with every other limit.',
         'Every number is what the tab shows once you press Use (same alerts, walks and fees).',
         'Rules other than Exit at only act with a fixed target' + (r && r.refTgt ? ': they were tried at Exit ' + esc(r.refTgt) : ', so from Scanner exits they are tried at 1R') + '. The Scanner exit itself is never a pick.',
         'The first search reads prices for each stop type (a few minutes); after that they are kept on this device.'];
@@ -21573,7 +21601,7 @@
       if (r.wrl && r.wrl.miss) h += '<div id="sigBestWr" class="text-rose-300">No mix it tried wins ' + r.wrl.k + '% of its trades or more inside your other limits: this is the nearest, ' + st.win.toFixed(1) + '%.</div>';
       if (r.lsl && r.lsl.miss) h += '<div id="sigBestLs" class="text-rose-300">No mix it tried has a losing streak of ' + bsLsLow(r.lsl.k) + ': this is the nearest, ' + st.ls + ' in a row.</div>';
       if (r.ddl && r.ddl.miss) h += '<div id="sigBestDd" class="text-rose-300">No mix it tried has a Max DD of ' + bsDdTxt(r.ddl.k).replace(/^U/, 'u') + ': this is the nearest, ' + plDd(st) + '.</div>';
-      if (sf.mpos) h += st.mneg > 0 ? '<div class="text-amber-300">No mix was positive every month: this one lost ' + st.mneg + ' of ' + st.mn + '.</div>' : '<div class="text-emerald-300">Positive in every month (' + st.mn + ' of ' + st.mn + ').</div>';
+      if (sf.mpos) h += bsNotUp(st) ? '<div class="text-amber-300">No mix was positive every month: this one ' + bsNotUpTxt(st) + '.</div>' : '<div class="text-emerald-300">Positive in every month (' + st.mn + ' of ' + st.mn + ').</div>';
       if (dd >= 50) h += '<div class="text-rose-300">A fall this deep (' + dd.toFixed(0) + '%) takes a very long climb back: ' + (dd >= 80 ? 'an 85% fall needs +567% just to get even.' : 'a ' + dd.toFixed(0) + '% fall needs +' + Math.round(dd / (100 - dd) * 100) + '% to get even.') + ' See "Biggest fall of the best mix" below for why.</div>';
       return h + '</div>';
     }
@@ -30351,6 +30379,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.412', pr: 317, title: 'Best settings keeps every limit you set', pts: ['Longest wait and A trade at least every were only a small minus, so mixes over your 30 days still showed. Now a mix outside them is left out, like Max DD. Max fall, Least win rate and Positive every month work the same way.', 'When the best it has is over your wait limit, the search now goes looking for one inside it. If no mix fits all your limits, it says so and marks each one with what it misses, like: waits 33 days, not 30 days.', 'Changed a limit after a search? The page now says those results used the old limits. Kept results are marked too.', 'Positive every month hardly did anything: a mix with 12 lost months counted the same as one with 2. Now the fewest wins, a month without a trade counts as not positive too, and the page says how many are left.'] },
       { v: '2026-12-25.411', pr: 316, title: 'Dates on your live strategies, and the previous ones kept', pts: ['Settings → Auto trade → Strategies: beside each strategy, the date and time it went on auto trade, and only its own results.', 'Previous strategies: every one you removed, with the date added, the date removed, how long it ran, its trades, wins, R, money and settings. Kept for good, on all your devices.', 'Signals → Auto trade → Live bot → Strategies shows the same dates. A slot saved again counts as a new strategy, not mixed with the old one.'] },
       { v: '2026-12-25.410', pr: 315, title: 'Demo account: simpler, and a year-by-month chart', pts: ['Settings: balance, risk and Step up risk stay open; every other setting is one line, click it to change it. Five buttons on top instead of nine. Every setting is still there, and the numbers shown twice are one list.', 'Step up risk: a small table shows your risk at each capital, and it says when a % is too small to raise it. Typing in its boxes while the Demo follows the live bot now works.', 'Trades → Month: a line a year and a bar a month, in money or %, with short numbers (10.2k, 1.5m). Click a month for its exact numbers and its trades; List is the table as before.'] },
       { v: '2026-12-25.409', pr: 314, title: '+ Add strategy where you look for it', pts: ['Settings → Auto trade → Strategies, and Signals → Auto trade → Now and Strategies, all have + Add strategy (it was only under Backtest → Setups)', 'It lists your saved slots: Add to live bot sends one to the bot after one OK, Backtest first only tries it here', 'With no strategy on, the list is open by itself in Strategies'] },
@@ -33340,7 +33369,7 @@
         const t = bsProgTxt();
         return '<div id="sigBestProg" class="pl-box bs-prog"><div class="bs-ph"><p>' + t.head + '</p><b class="bs-left">' + t.left + '</b></div><div class="bs-pb"><i style="width:' + t.pc + '%"></i></div><p class="pl-mut">' + t.foot + '</p>' + t.more + '</div>';
       };
-      const notes = !done ? [] : [r.past ? { id: 'sigBestPast', t: 'A kept result, searched ' + bsPastAt(r.past) + '.' } : null, r.sig !== bsSig() ? { id: 'sigBestStale', t: 'Your settings or the alerts changed since this search: the numbers are for the settings it started from. Search again for new ones.' } : null,
+      const notes = !done ? [] : [r.past ? { id: 'sigBestPast', t: 'A kept result, searched ' + bsPastAt(r.past) + '.' } : null, r.sig !== bsSig() ? { id: 'sigBestStale', t: 'Your settings or the alerts changed since this search: the numbers are for the settings it started from. Search again for new ones.' } : null, bsLimMoved(r.safe) ? { id: 'plBestLims', t: BS_LIM_MOVED.replace('Run again', 'Search again') } : null,
         r.small ? { id: 'sigBestSmall', t: 'Small sample: ' + r.universe + ' alerts (' + r.per + '). A pick needs only ' + r.minN + '+ trades here (' + BS_MIN_N + '+ from ' + BS_FIRM + ' alerts), so a few lucky trades can decide it. Read it as a hint, not a rule.' } : null,
         r.stopped ? 'Stopped before the end: the numbers are for what it had scored by then.' : null].concat(r.notes || []).filter(Boolean);
       const Q = 'Which settings did best?';
@@ -33355,11 +33384,12 @@
           const by = (a, b, f, low) => a == null || b == null || !isFinite(a) || !isFinite(b) ? '—' : '<span class="' + plTone(low ? b - a : a - b) + '">' + f(a - b) + '</span>', sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), dd = x => fqRnd(Math.abs(x)) ? (x > 0 ? '+' : '−') + fqDays(Math.abs(x)) : '—';
           // How often it trades, and the limits on it (Options).
           const late = bsLate(st, sf), lims = [sf.every ? 'a trade every ' + fqDays(sf.every) + ' or sooner' : '', sf.wait ? 'no wait over ' + fqDays(sf.wait) : ''].filter(Boolean), both = lims.length > 1, oft = 'A trade comes every ' + fqDays(st.every) + (diff.length && cur && cur.tdays ? ', yours every ' + fqDays(cur.every) : '') + '. ';
-          if (late.length) notes.push({ id: 'plBestLate', t: 'No mix it tried keeps ' + (both ? 'both your limits' : 'your limit') + ' (' + lims.join(', ') + '), so this is the best of the rest. Change it in Options.' });
+          if (late.length) notes.push({ id: 'plBestLate', t: 'No mix it tried keeps ' + (both ? 'both your limits' : 'your limit') + ' (' + lims.join(', ') + ')' + (bsLimsTxt({ ...sf, every: 0, wait: 0 }) ? ' inside your other limits' : '') + ', so this is the nearest: ' + late.map(k => k === 'every' ? 'a trade every ' + fqDays(st.every) : 'a wait of ' + fqDays(st.wait)).join(', ') + '. Let more settings change, or accept a longer one in Options.' });
+          if (sf.mpos && bsNotUp(st)) notes.push({ id: 'plBestMpos', t: 'No mix it tried is positive every month' + (bsLimsTxt({ ...sf, mpos: false }) || sf.floor ? ' inside your other limits' : '') + ', so this is the nearest: ' + bsNotUpTxt(st) + ' of ' + (st.mn + bsNoTrade(st)) + '.' });
           const wl = r.wrl; if (wl && wl.miss) notes.push({ id: 'plBestWr', t: 'No mix it tried wins ' + wl.k + '% of its trades or more inside your other limits, so this is the nearest: ' + st.win.toFixed(1) + '%. Let more settings change, or accept a lower one in Options.' });
           const dl = r.ddl; if (dl && dl.miss) notes.push({ id: 'plBestDd', t: 'No mix it tried has a Max DD of ' + bsDdTxt(dl.k).replace(/^U/, 'u') + ', so this is the nearest: ' + plDd(st) + '. Let more settings change, or accept a deeper one in Options.' });
           const ll = r.lsl; if (ll && ll.miss) notes.push({ id: 'plBestLs', t: 'No mix it tried has a losing streak of ' + bsLsLow(ll.k) + ' inside your other limits, so this is the nearest: ' + st.ls + ' in a row. Let more settings change, or accept a longer one in Options.' });
-          const fl = r.floor; if (fl && fl.miss) notes.push({ id: 'plBestFloor', t: 'No mix it tried makes ' + fl.need.toFixed(2) + 'R a month (' + bsFloorTxt(fl.k).toLowerCase() + ')' + (dl && !dl.miss ? ' inside your Max DD' : '') + ', so this is the nearest. Let more settings change, or lower Least Net R in Options.' });
+          const fl = r.floor; if (fl && fl.miss) notes.push({ id: 'plBestFloor', t: 'No mix it tried makes ' + fl.need.toFixed(2) + 'R a month' + (typeof fl.k === 'number' ? '' : ' (' + bsFloorTxt(fl.k).toLowerCase() + ')') + (bsLimsTxt(sf) ? ' inside your other limits (' + bsLimsTxt(sf) + ')' : '') + ', so this is the nearest: ' + cxR(bsRpm(st), 2) + ' a month. Loosen one of them, or lower Least Net R, in Options.' });
           // Next to yours in six numbers, and on the newest 40% the fair test's pick never saw.
           const five = cur && diff.length ? [['Net R', st.tot - cur.tot], ['win rate', st.win - cur.win], ['R a trade', st.avg - cur.avg], ['biggest drop', cur.dd - st.dd], ['losing streak', cur.ls == null || st.ls == null ? 0 : cur.ls - st.ls], ['months lost', cur.mneg - st.mneg]] : null, up5 = five && five.filter(x => x[1] > 1e-9), dn5 = five && five.filter(x => x[1] < -1e-9), ct = r.oos.curTest;
           const nums = () => [
@@ -33368,7 +33398,7 @@
             ['Longest losing streak', st.ls, cur && cur.ls, x => x, sg, 1], ['Worst fall at your Demo risk', st.ddp, cur && cur.ddp, x => '−' + x.toFixed(0) + '%', x => plNum(-x, 0) + ' pts', 1], ['Months lost', st.mneg, cur && cur.mneg, (x, m) => x + ' of ' + m, sg, 1]
           ].map(([l, a, b, f, g, low, plain]) => [l, a == null ? '—' : '<b>' + f(a, st.mn) + '</b>', b == null ? '—' : f(b, cur && cur.mn), !cur || a == null || b == null ? '—' : plain ? (a === b ? '—' : g(a - b)) : by(a, b, g, low)]);
           // What the numbers rest on: every line the older page had under the answer.
-          const lim = sf.lim ? (st.ddp > sf.lim ? 'No mix with ' + r.minN + '+ trades stayed under your ' + sf.lim + '% limit: this is the best of the rest, so treat it as risky. Let more settings change, or lower the risk in the Demo account.' : 'Inside your ' + sf.lim + '% limit.') : '', mp = sf.mpos ? (st.mneg > 0 ? 'No mix was positive every month: this one lost ' + st.mneg + ' of ' + st.mn + '.' : 'Positive in every month (' + st.mn + ' of ' + st.mn + ').') : '';
+          const lim = sf.lim ? (st.ddp > sf.lim ? 'No mix with ' + r.minN + '+ trades stayed under your ' + sf.lim + '% limit: this is the best of the rest, so treat it as risky. Let more settings change, or lower the risk in the Demo account.' : 'Inside your ' + sf.lim + '% limit.') : '', mp = sf.mpos ? (bsNotUp(st) ? 'No mix it tried was positive every month: this one is the nearest, ' + bsNotUpTxt(st) + '.' : 'Positive in every month (' + st.mn + ' of ' + st.mn + ').') : '';
           const deep = st.ddp >= 50 ? 'A fall this deep takes a very long climb back: a ' + st.ddp.toFixed(0) + '% fall needs +' + Math.round(st.ddp / (100 - st.ddp) * 100) + '% to get even. See Biggest fall for why.' : '', pt = x => x && x.n ? rfmt(x.tot) + ' on ' + cxN(x.n, 'trade') : 'no trades';
           const base = () => { const d = document.createElement('div'); d.innerHTML = bsDataHtml(r); const dt = d.textContent.replace(/^Data: /, '');
             return [['plBestScope', 'Dates', esc(bsScopeTxt(r))], per ? ['plBestPer', 'In your ' + esc(per.label), per.reading ? 'reading prices…' : 'best mix ' + pt(per.best) + ' · your settings ' + pt(per.cur) + ' (the search itself reads all dates)'] : null, ['plBestSafe', 'Safety', esc(['Worst fall ' + st.ddp.toFixed(0) + '% from a peak, at ' + risk + ' (your Demo account).', 'Longest losing run ' + st.ls + '.', cb.te && cb.te.n && cb.te.ddp != null ? 'The newest 40% fell ' + cb.te.ddp.toFixed(0) + '%.' : '', lim, mp, deep].filter(Boolean).join(' '))],
@@ -33416,6 +33446,7 @@
         }),
         days: res(() => {
           const ph = r.phases || { rows: [] }, q = 'Does each kind of BTC day need its own settings?', w = ph.sw;
+          const out = s => bsOutTxt(s, r.safe);
           if (ph.why === 'nse') return { q, a: ['', 'Crypto alerts only', ': bull, bear and sideways days come from BTC\'s trend, and none are in this view.'] };
           if (ph.why === 'nobtc') return { q, a: ['BTC\'s daily candles are ', 'not loaded yet', ', so the kind of day is not known. Open Market once online, then search again.'] };
           if (!ph.rows.length) return { q, a: ['', 'Not worked out', ' in this search.'] };
@@ -33426,7 +33457,7 @@
                 + (x.few ? '<p>' + (x.alerts ? 'Too few alerts on these days to search on their own (' + BS_FEW + ' needed).' : 'No alert in view came on a ' + nm + ' day.') + '</p>' : x.none ? '<p>Every setting stays, so there is nothing to search for these days.</p>'
                   : (x.best && x.best.tdays || x.cur && x.cur.tdays ? '<p>' + [x.best && x.best.tdays ? ['the best mix', x.best] : null, x.cur && x.cur.tdays ? ['yours', x.cur] : null, x.pick && x.pick.st.tdays ? ['the best for ' + nm + ' days', x.pick.st] : null].filter(Boolean).map(([l, y], i) => (i ? l : 'In ' + nm + ' time ' + l + ' trades') + ' every <b>' + fqDays(y.every) + '</b>').join(', ') + '.</p>' : '')
                     + '<p><b class="' + (x.v.k === 'ok' ? 'pl-pos' : x.v.k === 'luck' ? 'pl-neg' : '') + '">' + esc(x.v.badge) + '</b> ' + (x.fair.test && x.fair.test.n && x.v.k !== 'none' ? 'Found on the older 60% only, ' + plRv(x.fair.test.avg) + 'R a trade on the newest 40% (' + cxN(x.fair.test.n, 'trade') + ').' : esc(x.v.text)) + '</p>'
-                    + (x.pick ? '<p>' + (x.pick.diff.length ? words(x.pick.diff) : 'The settings you have.') + (note ? ' <span class="pl-mut">(' + note + ')</span>' : '') + '</p>' + (by ? '<p class="pl-mut">' + esc(by) + '</p>' : '') + (x.pick.diff.length ? '<p class="u"><button type="button" class="pl-btn" data-bsphaseuse="' + x.k + '" onclick="bsUsePhase(\'' + x.k + '\')">Use for ' + nm + ' days</button></p>' : '') : '<p>No mix had ' + x.minN + '+ trades.</p>')) + '</div>']; })) + '</div>',
+                    + (x.pick ? '<p>' + (x.pick.diff.length ? words(x.pick.diff) : 'The settings you have.') + (note ? ' <span class="pl-mut">(' + note + ')</span>' : '') + '</p>' + (out(x.pick.st) ? '<p class="pl-neg">No mix here fits every limit you set: ' + out(x.pick.st) + '.</p>' : '') + (by ? '<p class="pl-mut">' + esc(by) + '</p>' : '') + (x.pick.diff.length ? '<p class="u"><button type="button" class="pl-btn" data-bsphaseuse="' + x.k + '" onclick="bsUsePhase(\'' + x.k + '\')">Use for ' + nm + ' days</button></p>' : '') : '<p>No mix had ' + x.minN + '+ trades.</p>')) + '</div>']; })) + '</div>',
             how: 'The kind of BTC day an alert came on: its trend going into the day (20-day EMA, no hindsight), the same as the BTC day filter. Every mix runs on every day, as on the tab, and only its trades on that kind of day are counted. Crypto alerts only. Check each kind\'s own fair test before you use it.' };
         }),
         fall: res(() => {
@@ -33525,7 +33556,7 @@
           const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next.', idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
           if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : part ? ['The last run stopped at ', part.n + ' of ' + part.total, '. Those are kept: Go on searches only the others, with the settings it started from.' + (BS.died ? ' The browser ran out of memory last time, so it now does ' + cxN(BS.died, 'search').replace('searchs', 'searches') + ' at a time.' : '')] : ['', 'Not run yet', '. ' + idle], ctl: bsLanesHtml(run), main: run ? prog() : '' };
           const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), top = a.running ? null : plBsWayTop(a);
-          return { q, act, ctl: plBsSeg('all', S) + plBsSortCtl() + bsLanesHtml(run), note: a.sig !== bsSig() ? ['Your settings or the alerts changed since this ran: Run again for numbers that match.'] : [], a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : plBsNone(a, s) ? ['', 'No mix fits your limits', '. The nearest ones are below.'] : ['', 'None could be checked', ' on alerts it never saw.'],
+          return { q, act, ctl: plBsSeg('all', S) + plBsSortCtl() + bsLanesHtml(run), note: [a.sig !== bsSig() ? 'Your settings or the alerts changed since this ran: Run again for numbers that match.' : '', !a.running && bsLimMoved((a.rows.find(x => x.safe) || {}).safe) ? { id: 'plAllLims', t: BS_LIM_MOVED } : ''].filter(Boolean), a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : plBsNone(a, s) ? ['', 'No mix fits your limits', '. The nearest ones are below.'] : ['', 'None could be checked', ' on alerts it never saw.'],
             main: (a.running ? prog() : '') + plBsWays(a, s, top, i => 'bsUseAll(' + i + ')', { id: 'sigBestAllT' }),
             how: how + ' ' + (s === 'rank' ? 'Search: ' + bsModeOf(a.mode).label + '.' : 'Best means: ' + bsRankOf(a.rank).label + '.'),
             more: plBsWayLow(a, s, 'plAllLow') };
@@ -33542,7 +33573,7 @@
     }
     VW_DRAW.best = () => renderBestCard();
     // One Compare every way as a table, a row for each way: the run on the Every way view, and the kept ones in Past results.
-    const plBsWayTop = a => a.rows.filter(x => !x.low && !x.ddx && !x.lsx && !x.wrx && x.fair && x.fair.n && x.v && x.v.k !== 'none').reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null);
+    const plBsWayTop = a => a.rows.filter(x => !bsRowOut(x) && x.fair && x.fair.n && x.v && x.v.k !== 'none').reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null);
     const plBsWords = xs => xs.map(d => '<span class="pl-mut">' + esc(d.label) + '</span> ' + esc(bsShort(d))).join(' · ');
     // A long mix is cut to two lines; Show all opens that row (BS.wide, for this visit).
     function plBsCut(html, key) {
@@ -33572,11 +33603,14 @@
     const PL_BSWH = () => plBsH('newkradlxyu').concat([['Verdict']]);
     // The same on cards, which have no column titles.
     const plBsSortCtl = () => { const o = BS.sort; return '<div class="bs-sorts"><label class="bs-sel">Sort by <select data-bsort="sel" onchange="plBsSort(this.value, this.value ? 1 : 0)"><option value="">Usual order</option>' + PL_BSWH().map(c => { const k = (/data-q="(\w)"/.exec(c[2] || '') || [0, 'v'])[1]; return '<option value="' + k + '"' + (o && o.k === k ? ' selected' : '') + '>' + c[0] + '</option>'; }).join('') + '</select></label>' + (o ? '<button type="button" class="pl-btn" data-bsort="dir" onclick="plBsSort(\'' + o.k + '\',' + -o.d + ')">' + (o.d > 0 ? '▲ Low to high' : '▼ High to low') + '</button>' : '') + '</div>'; };
-    // A way that found nothing inside your limits (least Net R, Max DD, losing streak, least win rate) is left out, unless none of them did: then all show,
+    // A way that found nothing inside your limits (any of them, since v.412) is left out, unless none of them did: then all show,
     // each marked, so a full search never ends in an empty table (v.405, lakky 2026-12-25: "does not show anything").
-    const plBsMiss = x => !!(x.low || x.ddx || x.lsx || x.wrx);
+    const plBsMiss = bsRowOut;
     const plBsNone = (a, s) => { const L = a.rows.filter(x => x.grp === s && x.st); return L.length > 0 && L.every(plBsMiss); };
-    const plBsMissTag = x => [x.ddx ? 'Max DD ' + plDd(x.st) + ', not ' + bsDdTxt(x.ddx).toLowerCase().replace(/r$/, 'R') : '', x.lsx ? cxN(x.st.ls, 'loss').replace('losss', 'losses') + ' in a row, not ' + bsLsLow(x.lsx) : '', x.wrx ? 'wins under ' + x.wrx + '%' : '', x.low ? 'under ' + +x.low.toFixed(2) + 'R a month' : ''].filter(Boolean).map(t => ' <span class="bk-tag bs-miss">' + t + '</span>').join('');
+    const plBsLateTxt = x => bsRowLate(x).map(k => ({ every: () => 'a trade every ' + fqDays(x.st.every) + ', not ' + fqDays(x.safe.every), wait: () => 'waits ' + fqDays(x.st.wait) + ', not ' + fqDays(x.safe.wait), fall: () => 'falls ' + x.st.ddp.toFixed(0) + '%, not ' + x.safe.lim + '%', mpos: () => bsNotUpTxt(x.st) })[k]());
+    // Every limit but the least Net R a mix breaks, in words (the best for one kind of BTC day, on those days).
+    const bsOutTxt = (s, f) => !s || !s.n || !f ? '' : [f.dd && bsDdOff(f.dd, s.dd) > 0 ? 'Max DD ' + plDd(s) : '', f.ls && s.ls != null && bsDdOff(f.ls, s.ls) > 0 ? s.ls + ' losses in a row' : '', f.wr && s.win != null && +s.win.toFixed(1) < f.wr ? 'wins ' + s.win.toFixed(1) + '%' : ''].concat(plBsLateTxt({ st: s, safe: f })).filter(Boolean).join(', ');
+    const plBsMissTag = x => [x.ddx ? 'Max DD ' + plDd(x.st) + ', not ' + bsDdTxt(x.ddx).toLowerCase().replace(/r$/, 'R') : '', x.lsx ? cxN(x.st.ls, 'loss').replace('losss', 'losses') + ' in a row, not ' + bsLsLow(x.lsx) : '', x.wrx ? 'wins under ' + x.wrx + '%' : '', x.low ? 'under ' + +x.low.toFixed(2) + 'R a month' : ''].concat(plBsLateTxt(x)).filter(Boolean).map(t => ' <span class="bk-tag bs-miss">' + t + '</span>').join('');
     function plBsWays(a, s, top, use, o) {
       const none = plBsNone(a, s);
       return plTbl([['Way'], ['Best mix it found', 0, '', 'wd']].concat(PL_BSWH().map(plBsTh), [['', 1]]), plBsSorted(a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s && (BS.allLow || none || !plBsMiss(x[0])))).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
@@ -33584,8 +33618,8 @@
     }
     // The ways left out for finding nothing inside your limits, with Show / Hide.
     function plBsWayLow(a, s, id) {
-      const low = a.rows.filter(x => x.grp === s && plBsMiss(x)); if (!low.length) return '';
-      const lim = [low.some(x => x.ddx) ? 'Max DD (' + bsDdTxt(low.find(x => x.ddx).ddx).replace(/^U/, 'u') + ')' : '', low.some(x => x.lsx) ? 'losing streak (' + bsLsLow(low.find(x => x.lsx).lsx) + ')' : '', low.some(x => x.wrx) ? 'least win rate (' + low.find(x => x.wrx).wrx + '%)' : '', low.some(x => x.low) ? 'least Net R (' + low.find(x => x.low).low.toFixed(2) + 'R a month)' : ''].filter(Boolean).join(' or '), more = (low.find(x => x.low && x.lims) || {}).lims || '';
+      const low = a.rows.filter(x => x.grp === s && plBsMiss(x)), late = k => low.find(x => bsRowLate(x).indexOf(k) !== -1); if (!low.length) return '';
+      const lim = [low.some(x => x.ddx) ? 'Max DD (' + bsDdTxt(low.find(x => x.ddx).ddx).replace(/^U/, 'u') + ')' : '', low.some(x => x.lsx) ? 'losing streak (' + bsLsLow(low.find(x => x.lsx).lsx) + ')' : '', low.some(x => x.wrx) ? 'least win rate (' + low.find(x => x.wrx).wrx + '%)' : '', low.some(x => x.low) ? 'least Net R (' + low.find(x => x.low).low.toFixed(2) + 'R a month)' : '', late('every') ? 'trade frequency (a trade every ' + fqDays(late('every').safe.every) + ')' : '', late('wait') ? 'longest wait (' + fqDays(late('wait').safe.wait) + ')' : '', late('fall') ? 'Max fall (' + late('fall').safe.lim + '%)' : '', late('mpos') ? 'Positive every month' : ''].filter(Boolean).join(' or '), more = (low.find(x => x.low && x.lims) || {}).lims || '';
       if (plBsNone(a, s)) {
         const most = low.filter(x => x.low && bsRpm(x.st) != null).reduce((b, x) => !b || bsRpm(x.st) > bsRpm(b.st) ? x : b, null);
         return '<p class="cx-how" id="' + id + '"><b>' + (a.running ? 'So far no mix' : 'No mix') + ' fits your ' + lim + '.</b> These are the nearest ones found' + (most ? '; the most is ' + cxR(bsRpm(most.st), 2) + ' a month (' + esc(most.label) + ')' : '') + '.' + (more ? ' Your other limits count too (' + more + '): a looser one, or a lower least Net R, leaves room for more mixes. Both are in Options.' : '') + '</p>';

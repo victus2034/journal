@@ -11093,22 +11093,25 @@ async function fallRun() {
       if (!(R.v(A) > R.v(B))) bad.push('no limit: more R first');
       BS_SAFE.lim = 50; if (!(R.v(B) > R.v(A))) bad.push('fall limit');
       BS_SAFE.lim = 0; BS_SAFE.mpos = true; if (!(R.v(A) > R.v(B))) bad.push('months');
+      // The fewest months not in profit first, a month without a trade counts too (v.412): 365.25 days = 12 months.
+      { const M = (mneg, mn, tot) => ({ n: 50, tot, ddp: 5, mneg, mn, days: 365.25 }), Q = { a: M(0, 12, 5), b: M(1, 12, 90), c: M(0, 4, 400), d: M(6, 12, 900), e: M(1, 11, 300) }, o = Object.keys(Q).sort((p, q) => R.v(Q[q]) - R.v(Q[p])).join('');
+        if (o !== 'abedc' || bsNotUpTxt(Q.e) !== 'lost 1 month, no trade in 1 month' || bsNotUp(Q.a)) bad.push('months not in profit: ' + o + ' ' + bsNotUpTxt(Q.e)); }
       BS_SAFE.mpos = false;
       // How often it trades (v.372): a trade at least every 7 days and none missing for more than 90, in days as the page writes them
-      // (7.04 reads 7, 90.4 reads 90). One limit broken ranks below every mix that keeps both, two below one, and a fall past its own
-      // limit below those; among the mixes that break as many the order stays. Off: the most R first.
+      // (7.04 reads 7, 90.4 reads 90). One limit broken ranks below every mix that keeps both, whatever R it makes, two below one; among
+      // the mixes that break as many, the nearest first (v.412: a share of the limit, a fall by its points). Off: the most R first.
       const F = (every, wait, tot, ddp) => ({ n: 50, tot, ddp: ddp || 20, mneg: 0, every, wait }), L = { a: F(7.04, 90.4, 5), b: F(7.06, 90, 500), c: F(7, 90.6, 300), d: F(8, 91, 900), e: F(2, 30, 990, 60) }, by = () => Object.keys(L).sort((p, q) => R.v(L[q]) - R.v(L[p])).join('');
       const order = [[0, 0, 0], [7, 0, 0], [0, 90, 0], [7, 90, 0], [7, 90, 50]].map(([every, wait, lim]) => { Object.assign(BS_SAFE, { every, wait, lim }); return by(); }).join();
-      if (order !== 'edbca,ecadb,ebadc,eabcd,abcde') bad.push('how often: ' + order);
+      if (order !== 'edbca,ecabd,ebadc,eacbd,acbed') bad.push('how often: ' + order);
       Object.assign(BS_SAFE, { every: 0, wait: 0, lim: 0 });
       // The least Net R (v.392): 1,095.75 days = 36 months. Yours 72R = 2R a month: near = 1.8R, mine = 2R, and never under 1R. A mix under it
-      // ranks below every mix that makes it, a losing month or not, the nearest first; a fall past its limit stays below those.
+      // ranks below every mix that makes it, a losing month or not, the nearest first (the fewest lost months among those that make it); a fall past its limit stays below those.
       const D = (tot, x) => Object.assign({ n: 100, tot, win: 50, dd: 9, ddp: 20, mneg: 0, every: 2, wait: 9, days: 1095.75 }, x), mine = { s: D(72, { mneg: 12 }), a: { n: 60, tot: 36 }, b: { n: 40, tot: 36 } };
       if (!near(bsRpm(mine.s), 2) || !near(bsNeed('near', mine), 1.8) || !near(bsNeed('mine', mine), 2) || bsNeed(5, mine) !== 5 || bsNeed('near', { s: D(18) }) !== 1 || bsNeed('near', null) !== 1 || bsNeed(0, mine) !== 0) bad.push('least R: ' + [bsRpm(mine.s), bsNeed('near', mine), bsNeed('mine', mine)]);
       const X = { a: D(13), b: D(60), c: D(65, { mneg: 9 }), d: D(400, { mneg: 11 }), e: D(500, { ddp: 60 }) }, sort = () => Object.keys(X).sort((p, q) => R.v(X[q], null, null, mine) - R.v(X[p], null, null, mine)).join('');
       const got = [[0, 0], ['near', 0], ['near', 50], [10, 50]].map(([floor, lim]) => { Object.assign(BS_SAFE, { floor, lim, mpos: true }); return sort(); }).join();
       Object.assign(BS_SAFE, { floor: 0, lim: 0, mpos: false });
-      if (got !== 'ebadc,edcba,dcbae,dcbae') bad.push('least R order: ' + got);
+      if (got !== 'ebacd,ecdba,cdbae,dbcae') bad.push('least R order: ' + got);
       // Near mine 80 / 70 / 60% of the 2R a month (v.396).
       if ([['near80', 1.6], ['near70', 1.4], ['near60', 1.2]].some(([k, v]) => !near(bsNeed(k, mine), v)) || bsNeed('near60', { s: D(36) }) !== 1) bad.push('least R 80/70/60%');
       // The Max DD you accept (v.396), in R at the page's 2 decimals: under 10R, then 5-10R. Outside ranks below every mix inside, the nearest
@@ -12375,7 +12378,8 @@ async function multiPickRun() {
           mixes.push({ k: t + ' ' + (o.key || 'all'), n: T.length, tot: tot(T), every: (Z - A + 1) / days.length, wait: Math.max(...gaps), dd: T.reduce((m, x) => { m.e += x[1]; m.h = Math.max(m.h, m.e); m.d = Math.max(m.d, m.h - m.e); return m; }, { e: 0, h: 0, d: 0 }).d, ok: T.length >= r.minN && a.length >= 3 && b.length >= 3, v: T.length * Math.min(tot(a) / a.length, tot(b) / b.length) });
         }
         bsPut(base); renderSignalsTable();
-        const broke = m => (every && wr(m.every) > every ? 1 : 0) + (wait && wr(m.wait) > wait ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || q.v - p.v)[0], s = r.combo.st, say = id => [...((document.getElementById(id) || {}).children || [])].map(x => x.innerText.trim()).join(', ');
+        const over = m => [[every, wr(m.every)], [wait, wr(m.wait)]].reduce((t, [l, v]) => t + (l && v > l ? v / l : 0), 0);   // none fits: the nearest first (v.412)
+        const broke = m => (every && wr(m.every) > every ? 1 : 0) + (wait && wr(m.wait) > wait ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || over(p) - over(q) || q.v - p.v)[0], s = r.combo.st, say = id => [...((document.getElementById(id) || {}).children || [])].map(x => x.innerText.trim()).join(', ');
         vwSet('best', 'best'); plBsSet('best', 'yours');
         if (s.n !== best.n || Math.abs(s.tot - best.tot) > 1e-6 || Math.abs(s.every - best.every) > 1e-9 || s.wait !== best.wait) bad.push([every, wait] + ': the search ' + JSON.stringify([s.n, s.tot, s.every, s.wait]) + ', by hand ' + JSON.stringify(best));
         // Trade frequency under Other mixes: the best that trades at least that often, and Use puts it on the tab.
@@ -12393,8 +12397,8 @@ async function multiPickRun() {
     });
     check(!often.bad.length, 'limits on how often, the search and each mix by hand: ' + often.bad.join(' | '));
     const want = ['No limit, or 5 days best mix 32 3.1 days 16 days +4.26 | 3 days 40 2.2 days 15 days −2.67 | Your settings now 63 2.2 days 15 days −2.72', 'Use: 1R without L1,L3', '1R L1,L2 | 3.1 days, longest wait 16 days | ',
-      '1R L1,L3 | 2.2 days, longest wait 15 days, inside your limit | ', '1R L1,L3 | 2.2 days, longest wait 15 days, inside your limits | ', '1R L1,L2 | 3.1 days, over your limit, longest wait 16 days | No mix it tried keeps your limit (a trade every 2 days or sooner)',
-      '1R L1,L3 | 2.2 days, longest wait 15 days, over your limit | No mix it tried keeps both your limits (a trade every 3 days or sooner, no wait over 14 days)'];
+      '1R L1,L3 | 2.2 days, longest wait 15 days, inside your limit | ', '1R L1,L3 | 2.2 days, longest wait 15 days, inside your limits | ', '1R L1,L3 | 2.2 days, over your limit, longest wait 15 days | No mix it tried keeps your limit (a trade every 2 days or sooner) inside your other limits',
+      '1R L1,L3 | 2.2 days, longest wait 15 days, over your limit | No mix it tried keeps both your limits (a trade every 3 days or sooner, no wait over 14 days) inside your other limits'];
     check(JSON.stringify(often.picks) === JSON.stringify(want), 'limits on how often: ' + often.picks.join('\n       '));
   } catch (e) { errs.push('exception: ' + e.message); }
   await ctx.close();
@@ -13143,12 +13147,23 @@ async function searchLanesRun() {
         { const rows = BS.all.rows, T = () => Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')), ks = () => T().map(t => t.dataset.bsall).join(), base = ks(), G = rows.filter(x => x.grp === 'rank' && x.st), R0 = rows.map(x => x.low), see = () => [T().length, document.querySelectorAll('#sigBestAllT .bs-miss').length, document.getElementById('plAllLow').textContent], rpm = x => x.st.tot / x.st.days * 365.25 / 12, most = Math.max(...G.map(rpm));
           rows.forEach(x => { x.low = 1e4; }); renderBestCard(); const s1 = see(), say = document.getElementById('sigBest').textContent.includes('No mix fits your limits');
           G[0].low = 0; renderBestCard(); const s2 = see(); rows.forEach((x, i) => { x.low = R0[i]; }); renderBestCard();
+          // Over Longest wait, a trade every, Max fall or Positive every month: left out like the others, or marked when no row fits (v.412).
+          const S0 = rows.map(x => x.safe), W = G.map(x => x.st.wait).sort((a, b) => a - b), all = f => rows.forEach(x => { x.safe = { ...S0[0], every: 0, wait: 0, lim: 0, mpos: false, ...f }; });
+          out.late = []; all({ wait: W[0] - 1 }); renderBestCard(); { const v = see(), t = T()[0].textContent; out.late.push(v[0] === G.length && v[1] === G.length && v[2].startsWith('No mix fits your longest wait (' + fqDays(W[0] - 1) + ')') && /waits \d+ days, not \d+ days/.test(t)); }
+          out.late.push(plBsWayTop(BS.all) === null);
+          G.forEach((x, i) => { x.safe = { ...x.safe, wait: i ? 1 : 9999 }; }); renderBestCard(); { const v = see(); out.late.push(v[0] === 1 && v[1] === 0 && v[2].startsWith('Left out: ') && v[2].includes('longest wait (1 day)')); }
+          for (const f of [{ every: 0.01 }, { lim: 0.01 }, { mpos: true }]) { all(f); out.late.push(G.every(x => bsRowOut(x) === (f.every ? fqRnd(x.st.every) > 0.01 : f.lim ? x.st.ddp > 0.01 : bsNotUp(x.st) > 0))); }
+          // The limits in Options moved after the run: the page says so.
+          const o0 = state.ui.bsOpt; rows.forEach((x, i) => { x.safe = S0[i]; }); renderBestCard(); const m0 = !!document.getElementById('plAllLims'); state.ui.bsOpt = { ...o0, wait: bsOpt().wait === 30 ? 45 : 30 }; renderBestCard(); const m1 = !!document.getElementById('plAllLims'); state.ui.bsOpt = o0; renderBestCard();
+          out.late.push(!m0, m1, bsLimOf({ v: 3, wait: 30 }).wait === 30);
           out.miss = [s1[0] === G.length && s1[1] === G.length, /^No mix fits your least Net R \(10000\.00R a month\)/.test(s1[2]) && s1[2].includes(Math.abs(most).toFixed(2) + 'R a month'), say, s2[0] === 1 && s2[1] === 0 && /^Left out: /.test(s2[2]), ks() === base]; }
         // Deep / Thorough try again while the best is outside your limits, 2 more times at most, and keep the best of all tries. With a
         // Max DD on, each try climbs without it first ('-'), then with it from what that found ('+'). The limits are back after it.
         { const b0 = window.bsBeam, was = Object.assign({}, BS_SAFE), climb = async (tots, dds) => { let n = 0, how = ''; window.bsBeam = async st => { how += (BS_SAFE.dd ? '+' : '-') + (st[0].i != null ? st[0].i : ''); const p = { n: 40, tot: tots[n], avg: 1, wins: 20, win: 50, dd: dds ? dds[n] : 5, days: 365.25 }, sc = { cfg: { i: n }, st: p, tr: p, te: p, t1: p, t2: p, left: 0 }; n++; return { cfg: sc.cfg, sc, tried: 1, cands: [sc] }; }; const r = await bsClimb([{}], {}, 'st', [], 30, 'win', true, BS_CLIMBS, 5); return how + ':' + r.sc.st.tot + (BS_SAFE.dd || ''); };
           Object.assign(BS_SAFE, { floor: 10, lim: 0, mpos: false, every: 0, wait: 0, dd: undefined, wr: undefined, base: null });
-          try { out.climb = [await climb([130, 200]), await climb([50, 30, 125, 400]), await climb([50, 70, 60, 500])]; BS_SAFE.dd = 'u20'; out.climb.push(await climb([60, 300, 140, 400], [9, 40, 19, 9]), await climb([60, 300, 140, 200, 90, 500], [9, 40, 25, 50, 15, 9])); BS_SAFE.floor = 0; BS_SAFE.dd = undefined; out.climb = out.climb.concat(await climb([-5, 9])).join(); } finally { window.bsBeam = b0; Object.assign(BS_SAFE, was); } }
+          try { out.climb = [await climb([130, 200]), await climb([50, 30, 125, 400]), await climb([50, 70, 60, 500])]; BS_SAFE.dd = 'u20'; out.climb.push(await climb([60, 300, 140, 400], [9, 40, 19, 9]), await climb([60, 300, 140, 200, 90, 500], [9, 40, 25, 50, 15, 9])); BS_SAFE.floor = 0; BS_SAFE.dd = undefined; out.climb = out.climb.concat(await climb([-5, 9])).join();
+            // Over the longest wait only: climbs with it off, then inside it (v.412).
+            { const w = [40, 40, 33, 40, 28], bm = window.bsBeam; let n = 0, how = ''; window.bsBeam = async () => { how += BS_SAFE.wait ? '+' : '-'; const p = { n: 40, tot: 100 - n, avg: 1, wins: 20, win: 50, dd: 5, days: 365.25, every: 2, wait: w[n] }, sc = { cfg: { i: n }, st: p, tr: p, te: p, t1: p, t2: p, left: 0 }; n++; return { cfg: sc.cfg, sc, tried: 1, cands: [sc] }; }; BS_SAFE.wait = 30; const x = await bsClimb([{}], {}, 'st', [], 30, 'win', true, BS_CLIMBS, 5); out.climbWait = how + ':' + x.sc.st.wait + ':' + BS_SAFE.wait; window.bsBeam = bm; } } finally { window.bsBeam = b0; Object.assign(BS_SAFE, was); } }
         vwSet('best', 'past'); plBsSet('past', 'every'); await rd();
         const ids = () => [...document.querySelectorAll('[data-bspw]')].map(x => x.dataset.bspw).join(), a = txt('#sigBestPastW0'), b = txt('#sigBestPastW1'), first = ids() === m.id + ',old1';
         BS.all.pid = m.id; BS.all.running = true; renderBestCard(); await rd(); const run = ids() === 'old1,old2' && !document.querySelector('.bs-pw .pl-a[disabled]'); BS.all.running = false;
@@ -13177,6 +13192,8 @@ async function searchLanesRun() {
     check(r.single.join() === 'true,true,3,one' && r.del === 2, 'Find best settings outside the page = in it, kept, and deleted: ' + JSON.stringify([r.single, r.del]));
     check(!r.sortBad.length && r.cut.every(Boolean), 'Every way: column titles sort, long mixes fold: ' + JSON.stringify([r.sortBad, r.cut]));
     check(r.climb === '-:130,---:125,---:70,+-+1:140u20,+-+1-+3:90u20,-:-5', 'a search outside your limits tries again: ' + r.climb);
+    check(r.climbWait === '+-+-+:28:30', 'a search over the longest wait goes looking inside it: ' + r.climbWait);
+    check(r.late.every(Boolean), 'Every way: longest wait, how often, Max fall and Positive every month leave a row out or mark it: ' + JSON.stringify(r.late));
     check(r.miss.every(Boolean), 'Every way: with no mix inside your limits the nearest ones show, marked: ' + JSON.stringify(r.miss));
     check(r.pastWays.every(Boolean), 'Past results, Every way: the last two runs in full, without the one running, and Use: ' + JSON.stringify(r.pastWays));
     check(r.days.every(Boolean), 'a kept result is drawn with the candles its search had: ' + JSON.stringify(r.days));
