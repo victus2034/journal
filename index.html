@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.412">
+  <meta name="app-version" content="2026-12-25.413">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18831,7 +18831,7 @@
     // of all the days searched, quiet ones too. "near" / "mine": 90% (near80, near70, near60: that share, v.396) / all of what your settings make a month on the same dates, 1R at
     // least. 0 = off. base: your settings on those dates (bsBase), set by each search for the part it reads.
     const BS_NEAR = { near60: 0.6, near70: 0.7, near80: 0.8, near: 0.9 };
-    const BS_FLOORS = [0, 1, 2, 3, 5, 10, "near60", "near70", "near80", "near", "mine"], BS_FLOOR_DEF = "near", BS_MONTH = 365.25 / 12;
+    const BS_FLOORS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "near60", "near70", "near80", "near", "mine"], BS_FLOOR_DEF = "near", BS_MONTH = 365.25 / 12;
     const BS_SAFE = { lim: 0, mpos: false, f: 0.02, every: 0, wait: 0, floor: 0, base: null };
     const bsRpm = s => s && s.days > 0 && s.tot != null ? s.tot / (s.days / BS_MONTH) : null;
     const bsBase = x => x && x.st ? { st: { s: x.st, a: x.tr, b: x.te }, tr: x.tr ? { s: x.tr, a: x.t1, b: x.t2 } : null } : null;
@@ -30379,6 +30379,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.413', pr: 318, title: 'Least Net R: 9R a month', pts: ['Best settings → Options → Least Net R now has every step from 1R to 10R a month (4R, 6R, 7R, 8R and 9R are new). A little less R asked leaves the search more room for your other limits.'] },
       { v: '2026-12-25.412', pr: 317, title: 'Best settings keeps every limit you set', pts: ['Longest wait and A trade at least every were only a small minus, so mixes over your 30 days still showed. Now a mix outside them is left out, like Max DD. Max fall, Least win rate and Positive every month work the same way.', 'When the best it has is over your wait limit, the search now goes looking for one inside it. If no mix fits all your limits, it says so and marks each one with what it misses, like: waits 33 days, not 30 days.', 'Changed a limit after a search? The page now says those results used the old limits. Kept results are marked too.', 'Positive every month hardly did anything: a mix with 12 lost months counted the same as one with 2. Now the fewest wins, a month without a trade counts as not positive too, and the page says how many are left.'] },
       { v: '2026-12-25.411', pr: 316, title: 'Dates on your live strategies, and the previous ones kept', pts: ['Settings → Auto trade → Strategies: beside each strategy, the date and time it went on auto trade, and only its own results.', 'Previous strategies: every one you removed, with the date added, the date removed, how long it ran, its trades, wins, R, money and settings. Kept for good, on all your devices.', 'Signals → Auto trade → Live bot → Strategies shows the same dates. A slot saved again counts as a new strategy, not mixed with the old one.'] },
       { v: '2026-12-25.410', pr: 315, title: 'Demo account: simpler, and a year-by-month chart', pts: ['Settings: balance, risk and Step up risk stay open; every other setting is one line, click it to change it. Five buttons on top instead of nine. Every setting is still there, and the numbers shown twice are one list.', 'Step up risk: a small table shows your risk at each capital, and it says when a % is too small to raise it. Typing in its boxes while the Demo follows the live bot now works.', 'Trades → Month: a line a year and a bar a month, in money or %, with short numbers (10.2k, 1.5m). Click a month for its exact numbers and its trades; List is the table as before.'] },
