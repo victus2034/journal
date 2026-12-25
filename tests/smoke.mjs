@@ -11112,6 +11112,10 @@ async function fallRun() {
       const got = [[0, 0], ['near', 0], ['near', 50], [10, 50]].map(([floor, lim]) => { Object.assign(BS_SAFE, { floor, lim, mpos: true }); return sort(); }).join();
       Object.assign(BS_SAFE, { floor: 0, lim: 0, mpos: false });
       if (got !== 'ebacd,ecdba,cdbae,dbcae') bad.push('least R order: ' + got);
+      // Every step from 1R to 10R a month can be picked, and 9R leaves a mix of 9R in and one of 8.9R out (v.413).
+      const wf = state.ui.bsOpt, steps = BS_FLOORS.filter(v => typeof v === 'number').join(); state.ui.bsOpt = { v: 3, floor: 9 }; const nine = bsOpt().floor; state.ui.bsOpt = wf;
+      Object.assign(BS_SAFE, { floor: 9 }); const in9 = [R.v(D(324), null, null, mine) > 0, R.v(D(320.4), null, null, mine) < 0].join(); BS_SAFE.floor = 0;
+      if (steps !== '0,1,2,3,4,5,6,7,8,9,10' || nine !== 9 || bsNeed(9, mine) !== 9 || in9 !== 'true,true') bad.push('least R 9R a month: ' + [steps, nine, in9]);
       // Near mine 80 / 70 / 60% of the 2R a month (v.396).
       if ([['near80', 1.6], ['near70', 1.4], ['near60', 1.2]].some(([k, v]) => !near(bsNeed(k, mine), v)) || bsNeed('near60', { s: D(36) }) !== 1) bad.push('least R 80/70/60%');
       // The Max DD you accept (v.396), in R at the page's 2 decimals: under 10R, then 5-10R. Outside ranks below every mix inside, the nearest
