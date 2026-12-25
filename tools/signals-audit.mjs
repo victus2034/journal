@@ -33,7 +33,7 @@ for (const c of combos) {
       sigKind: c.kind, sigChan: c.chan || '', sigMkt: 'all', sigMarket: c.market || '', sigAsset: c.asset || '', sigCoins: c.coins || '', sigCoinRank: c.coinRank || 'cap', sigCoinPicks: c.picks || ['BTC', 'ETH', 'SOL'],
       sigPeriod: c.period ? { mode: c.period, from: '', to: '' } : { mode: 'custom', from: c.from || '2000-01-01', to: c.to || '2099-12-31' }, sigDay: '',
       mktFilter: c.btc || '', mvFilter: c.mv || '', mktTf: c.btcTf || '1d', sigCap: c.cap || 0, sigCapWin: c.capWin || '1d', sigOne: !!c.one, sigSkipTiny: !!c.skipTiny,
-      sigTgt: c.tgt || '', sigHold: c.hold || 'tp', sigNoFee: !!c.nofee, sigLvl: c.lvl || '', sigLvlOff: c.lvlOff || [], sigTlType: c.tl || '', sigSec: 'edge', sigEarly: c.early || 0
+      sigTgt: c.tgt || '', sigWide: c.wide || 0, sigHold: c.hold || 'tp', sigNoFee: !!c.nofee, sigLvl: c.lvl || '', sigLvlOff: c.lvlOff || [], sigTlType: c.tl || '', sigSec: 'edge', sigEarly: c.early || 0
     });
     u.sigSl = Object.assign({ mode: '', gap: 0.75, pct: 1 }, c.sl || {});
     u.sigStop = Object.assign({ mode: 'off', beAt: 1, shAt: 1, shTo: 0.75, beAtP: 1, shAtP: 1, shToP: 0.5 }, c.stop || {});

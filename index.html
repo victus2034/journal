@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.401">
+  <meta name="app-version" content="2026-12-25.402">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1287,7 +1287,7 @@
       .bk-many td.num::before{content:attr(data-l);display:block;font-size:10.5px;color:var(--dim);line-height:1.3}.bk-many td.num:not([class*=pl-]){color:var(--txt)}.bk-many td:is(.rg,.rs){grid-column:span 2}.bk-many td.gp{grid-column:span 3}
       .vw-ph{display:block}.vw-lap{display:none}.vw-sort{margin-bottom:.6rem}.cx-ctl>.vw-sort{margin:.6rem 0 0}.vw-sort .pl-chip{margin-left:.5rem;vertical-align:middle}
       .bk-g .bk-tag{display:block;width:max-content;margin:0 0 1px auto}
-      body.pro-lap .pl-t.bk-g :is(th,td){padding-left:.25rem;padding-right:.3rem;font-size:12.5px}body.pro-lap .pl-t.bk-g th{white-space:normal;font-size:10px}body.pro-lap .pl-t.bk-g :is(th,td):first-child{padding-left:.6rem}
+      body.pro-lap .pl-t.bk-g :is(th,td){padding-left:.1rem;padding-right:.2rem;font-size:11.5px}body.pro-lap .pl-t.bk-g th{white-space:normal;font-size:10px}body.pro-lap .pl-t.bk-g :is(th,td):first-child{padding-left:.45rem}
     }
     /* Analysis (v.365): a mistake is one line, so the list is as tall as Position size vs balance beside it; the notes over the tabs keep apart. */
     body.pro-lap #anFlags>div{padding-top:.3rem!important;padding-bottom:.3rem!important;margin-top:0!important}
@@ -2271,6 +2271,7 @@
         <details id="sigRulesPanel" class="card sig-panel" data-fold="rules" open>
           <summary><span class="sig-chev">&#9662;</span><h3>How each trade is played</h3><span id="sigRulesSum" class="sig-sum"></span><span id="sigRulesReset" class="sig-ph-r sig-rst"></span></summary>
           <div class="sig-row" data-k="tgt" data-core="1"><span class="sig-lab">Exit at</span><div class="sig-ctl"><div id="sigTgtBar"></div></div></div>
+          <div class="sig-row" data-k="wide"><span class="sig-lab">Wide SL</span><div class="sig-ctl"><div id="sigWideBar"></div></div></div>
           <div class="sig-row" data-k="sl"><span class="sig-lab">SL</span><div class="sig-ctl"><div id="sigSlBar"></div></div></div>
           <div class="sig-row" data-k="early"><span class="sig-lab sig-lab2">Early entry</span><div class="sig-ctl"><div id="sigEarlyBar"></div></div></div>
           <div class="sig-row" data-k="stop"><span class="sig-lab">Move SL</span><div class="sig-ctl"><div id="sigStopBar"></div></div></div>
@@ -5996,6 +5997,7 @@
       const bigX = sigBigR();
       sigView.preBig = pairs;
       renderSigBigBar(pairs);
+      renderSigWideBar(pairs);
       if (bigX) { pairs = pairs.filter(pr => !sigIsBig(pr, bigX)); preCoin = preCoin.filter(pr => !sigIsBig(pr, bigX)); }
 
       // Alerts whose stop is under 0.2% cannot be traded profitably: the 0.10% round-trip
@@ -11986,11 +11988,53 @@
     // target counts as the stop, like the scanner. Costs as the scanner: 0.0826% round trip, and
     // the stop fills 0.05% past its price. Only alerts the scanner graded are re-scored,
     // so a target and the scanner's own result are measured on the same alerts.
-    const SIG_TGTS = [{ k: "", label: "Scanner" }, { k: "1R", r: 1 }, { k: "1.5R", r: 1.5 }, { k: "2R", r: 2 }, { k: "3R", r: 3 }, { k: "1%", p: 1 }, { k: "2%", p: 2 }, { k: "3%", p: 3 }];
+    const SIG_TGTS = [{ k: "", label: "Scanner" }, { k: "1R", r: 1 }, { k: "1.5R", r: 1.5 }, { k: "2R", r: 2 }, { k: "2.5R", r: 2.5 }, { k: "3R", r: 3 }, { k: "1%", p: 1 }, { k: "2%", p: 2 }, { k: "3%", p: 3 }];
     const TGT_KEY = "tapeAndTarget.sigTgt", TGT_COST_PCT = 0.0826, TGT_SLIP_PCT = 0.05, TGT_BARS = 20;
     let tgtScope = false, tgtMem = null, tgtBusy = false, tgtProg = null, tgtFail = 0;
     const tgtLive = {}, tgtTried = {};   // tgtTried, slcTried: 1 while it is being read, 2 once that is over (also when it failed)
-    function sigTgt() { return SIG_TGTS.find(x => x.k && x.k === state.ui.sigTgt) || null; }
+    // The picked target, with the Wide SL rule on it (tg.wide) when that is on.
+    function sigTgt() { const tg = SIG_TGTS.find(x => x.k && x.k === state.ui.sigTgt) || null; return tg && state.ui.sigWide ? tgtWide(tg, wideRaw()) : tg; }
+    // ---- "Wide SL" (lakky, 2026-12-25: "if there is more than 3% ... target change from 2r to 1.5r"; "if 1r ... from entry is 3% so sl
+    // will be 3% and target will be 6% which is high") ----
+    // An alert whose SL sits more than this % from its entry is played with a 1.5R target; every other alert keeps the picked
+    // one. R targets above 1.5R only. Measured from the alert's own entry (Early entry does not change it) to the stop in
+    // force (the SL row's). Backtest report > Wide SL shows how such alerts do at each target.
+    const WIDE_PCTS = [2.5, 3, 3.5], WIDE_R = 1.5;
+    function wideRaw(src) { const v = Number(src !== undefined ? src : state.ui.sigWide); return WIDE_PCTS.indexOf(v) !== -1 ? v : 0; }
+    const wideCan = tg => !!tg && tg.r != null && tg.r > WIDE_R;
+    const tgtWideKeep = {};
+    function tgtWide(tg, wide) {
+      if (!wide || !wideCan(tg)) return tg;
+      const k = tg.k + "|" + wide;
+      return tgtWideKeep[k] || (tgtWideKeep[k] = Object.assign({}, tg, { wide }));
+    }
+    // The target in R for an alert whose stop is riskPct % away.
+    function tgtROf(tg, riskPct) { return tg.r == null ? tg.p / riskPct : tg.wide && riskPct > tg.wide + 1e-9 ? WIDE_R : tg.r; }
+    function wideLabel(p) { return WIDE_R + "R when the SL is over " + p + "%"; }
+    // In force: 0 when off, or when the picked target is not above 1.5R.
+    function sigWideOn() { const tg = sigTgt(); return tg && tg.wide ? tg.wide : 0; }
+    function setSigWide(v) {
+      state.ui.sigWide = wideRaw(Number(v));
+      if (state.ui.sigWide && !sigTgt()) state.ui.sigTgt = "2R";
+      save(); renderSignalsTable();
+    }
+    // The alert's stop % as the plan has it: from its own entry, not the early fill.
+    function planSlPct(sig) { const e = sig.eePct && sig.eeBase > 0 ? sig.eeBase : signalEntry(sig); return e > 0 && sig.stop != null ? Math.abs(e - sig.stop) / e * 100 : null; }
+    function renderSigWideBar(pairs) {
+      const bar = document.getElementById('sigWideBar');
+      if (!bar) return;
+      const cur = wideRaw(), tg = sigTgt(), can = wideCan(tg);
+      bar.className = 'flex flex-wrap items-center gap-1.5 text-[11px] font-mono';
+      bar.title = "When an alert's SL is more than this % away from its entry, that alert exits at 1.5R; the others keep your target. E.g. Exit at 2R with a 3.2% SL: the target is 6.4% away, so over 3% it becomes 1.5R (4.8%). For Exit at 2R, 2.5R and 3R. Backtest report > Wide SL shows if those alerts win or lose. The live bot does not play it.";
+      let h = '<div class="flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border' + (can ? '' : ' opacity-60') + '">'
+        + [0].concat(WIDE_PCTS).map(p => '<button type="button" data-wide="' + p + '" onclick="setSigWide(' + p + ')" class="px-2 py-1 rounded-md font-semibold ' + (p === cur ? PLAY_ON : PLAY_OFF) + '">' + (p ? '&gt; ' + p + '%' : 'Off') + '</button>').join('') + '</div>';
+      if (cur && !can) h += '<span id="sigWideNote" class="text-amber-300">needs Exit at above 1.5R · <button type="button" class="underline" onclick="setSigTgt(\'2R\')">exit at 2R</button></span>';
+      else if (cur) {
+        const n = pairs.filter(pr => { const v = planSlPct(pr.signal); return v > 0 && tgtROf(tg, v) !== tg.r; }).length;
+        h += '<span id="sigWideNote" class="text-slate-500">' + n + ' of ' + pairs.length + ' alerts exit at 1.5R, the rest at ' + esc(tg.k) + '</span>';
+      }
+      bar.innerHTML = h;
+    }
     function setSigTgt(k) { state.ui.sigTgt = k; save(); renderSignalsTable(); }
     // ---- "Move SL": breakeven or a stop shift on top of a fixed Exit at (lakky, 2026-11-07) ----
     // BE: once price reaches +at R the stop goes to entry. SL shift: once it reaches
@@ -12463,7 +12507,7 @@
       const nmS = r => r ? (SIG_SLS.find(x => x.k === r.mode) || {}).label + (SL_CANDLE[r.mode] ? ' ' + r.v + '%' : r.mode === 'pct' ? ' ' + r.v + '%' : '') : 'Alert';
       const mv = sigStopRule(), tr = sigTrailRule(), px = sigPartRule();
       const foot = 'Same ' + sets.length + ' alert' + (sets.length === 1 ? '' : 's') + ' in every cell; ' + (plOn() ? 'the darker, the more' : 'best underlined') + '. R is measured on each row\'s own stop, so a tighter stop makes each R smaller (fees and the 0.05% stop slippage weigh more in R). Avg SL = the average stop distance from entry. '
-        + (mv || tr || px ? 'Move SL / Trail TP / Partial as picked (R targets in R, % targets in %). ' : '') + (ee ? 'Every row filled ' + ee + '% early. ' : '') + (noStop ? noStop + ' alert' + (noStop === 1 ? ' has' : 's have') + ' no stop for some type (no candle that far back in ' + SLC_BARS + ' candles) and ' + (noStop === 1 ? 'is' : 'are') + ' left out. ' : '') + 'Click a cell to use it on the whole tab.';
+        + (mv || tr || px ? 'Move SL / Trail TP / Partial as picked (R targets in R, % targets in %). ' : '') + (wideRaw() ? 'Wide SL on: ' + wideLabel(wideRaw()) + '. ' : '') + (ee ? 'Every row filled ' + ee + '% early. ' : '') + (noStop ? noStop + ' alert' + (noStop === 1 ? ' has' : 's have') + ' no stop for some type (no candle that far back in ' + SLC_BARS + ' candles) and ' + (noStop === 1 ? 'is' : 'are') + ' left out. ' : '') + 'Click a cell to use it on the whole tab.';
       const tipS = (r, tg, c) => (r ? r.label : "Alert's own SL") + ' · exit at ' + tg.k + ': ' + pct(c.wr) + ' won, ' + rfmt(c.avg) + ' a trade. Click to score the whole tab with it.';
       if (plOn()) {
         const nm = i => rules[i] ? nmS(rules[i]) : "The alert's own SL", now = sigTgt() ? [rules.findIndex(r => (r ? r.k : "") === curK), tgs.findIndex(tg => tg.k === cur)] : null;
@@ -12717,7 +12761,7 @@
       const entry = signalEntry(sig), riskPct = slPct(sig);
       if (!w || w.none || !(riskPct > 0)) return null;
       const costR = noFee ? 0 : sigFeePct(sig) / riskPct;
-      const tR = tg.r != null ? tg.r : tg.p / riskPct, d = tR * riskPct / 100;
+      const tR = tgtROf(tg, riskPct), d = tR * riskPct / 100;
       const useMv = !!(mv && mv.at > 0), useTr = !!(tr && tr.step > 0);
       // at: minutes from the fill to the exit, when the walk kept times (null before them).
       // A moved stop is hit on the dip before point i (pt[i][1], its lowest candle).
@@ -15129,11 +15173,11 @@
     function coinNamesBtn() { return ' <button type="button" class="coin-names-btn underline text-slate-300 text-[11px]" onclick="toggleCoinNames()">' + (state.ui.coinNames ? 'Hide coin names' : 'Show coin names') + '</button>'; }
     function toggleCoinNames() { state.ui.coinNames = !state.ui.coinNames; save(); renderSignalsTable(); if (typeof renderAnalysis === 'function') { try { renderAnalysis(); } catch (e) { /* tab not drawn */ } } }
     // Back to the scanner's own results: no fixed target, stop moves, trail or fee change.
-    function sigRulesDefault() { const d = stopRaw(), p = partRaw(); return !sigTgt() && d.mode === "off" && !slRaw().mode && !earlyRaw() && !trailRaw().on && !p.q && !p.beQ && sigHold() === "tp" && state.ui.sigNoFee !== true && !sigBigR(); }
+    function sigRulesDefault() { const d = stopRaw(), p = partRaw(); return !sigTgt() && !wideRaw() && d.mode === "off" && !slRaw().mode && !earlyRaw() && !trailRaw().on && !p.q && !p.beQ && sigHold() === "tp" && state.ui.sigNoFee !== true && !sigBigR(); }
     function resetSigRules() {
       const d = stopRaw(); d.mode = "off"; state.ui.sigStop = d;
       const l = slRaw(); l.mode = ""; state.ui.sigSl = l;
-      state.ui.sigEarly = 0;
+      state.ui.sigEarly = 0; state.ui.sigWide = 0;
       const t = trailRaw(); t.on = false; state.ui.sigTrail = t;
       const p = partRaw(); p.q = 0; p.beQ = 0; state.ui.sigPart = p;
       state.ui.sigTgt = ""; state.ui.sigHold = "tp"; state.ui.sigNoFee = false; state.ui.sigBig = 0;
@@ -15184,7 +15228,7 @@
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
       return { market: !!sigMarketMode(), chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), stocks: !!niftyHere && !!sigStockTop(), niftymv: !!niftyHere && !!niftyMvFilter(), niftyvol: !!niftyHere && !!niftyVolX(), cap: sigCapN() > 0, one: sigOneOn(), lp: sigLpHere(sigKind()) && sigLpOpt().on, dow: !!sigDowKey(), news: !!sigNewsKey(), grade: !!sigGradeKey(), ind: btcOn && sigIndShown(), ema: btcOn && !!sigEmaKey(), vol: btcOn && !!sigVolKey(), adx: btcOn && !!sigAdxKey(),
-        tgt: !!sigTgt(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true, big: !!sigBigR() };
+        tgt: !!sigTgt(), wide: !!wideRaw(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true, big: !!sigBigR() };
     }
     const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "news", "ind", "ema", "vol", "adx", "nifty", "stocks", "niftymv", "niftyvol", "cap", "one", "lp"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
@@ -15229,6 +15273,7 @@
         const tg = sigTgt(), mv = sigStopRule(), tr = sigTrailRule(), bits = [];
         if (tg) {
           bits.push('exit at ' + tg.k);
+          if (tg.wide) bits.push(wideLabel(tg.wide));
           if (sigSlOn()) bits.push(sigSlOn().label);
           if (sigEarlyOn()) bits.push(earlyLabel(sigEarlyOn()));
           bits.push(mv ? mv.label : 'stop stays');
@@ -15250,15 +15295,15 @@
       const host = document.getElementById('sigTgtCmp');
       if (!host) return;
       const cur = sigTgt() ? sigTgt().k : "";
-      const tgs = SIG_TGTS.filter(x => x.k), mvR = sigStopRule(), trR = sigTrailRule(), pxR = sigPartRule();
+      const wide = wideRaw(), tgs = SIG_TGTS.filter(x => x.k).map(x => tgtWide(x, wide)), mvR = sigStopRule(), trR = sigTrailRule(), pxR = sigPartRule();
       // Trail TP's steps are in the picked target's unit, so each row uses its own.
       const td = trailRaw(), trOf = tg => trR ? (tg.p != null ? trailMove("%", td.stepP, td.gapP) : trailMove("R", td.step, td.gap)) : null;
       if (only === 'move' || only === 'sl') { host.innerHTML = only === 'sl' ? renderSlGrid(pairs, tgs, sigNoFee(), cur) : renderStopGrid(pairs, tgs, sigNoFee(), cur, mvR, sigStopUnit() === "%" ? trOf({ p: 1 }) : trOf({ r: 1 }), pxR); return; }
       // Alerts every target can score, so each row is measured on the same alerts.
       const set = pairs.filter(pr => tgtBase(pr) && tgs.every(tg => tgtScore(pr.signal, tgtPath(pr.signal), tg, false, mvR, trOf(tg), pxR)));
       const cv = tgtCoverNote(pairs), nf = sigNoFee();
-      let h = '<div class="flex flex-wrap items-baseline justify-between gap-2 mb-2"><h3 class="text-xs font-bold text-white">Exit targets compared' + (sigEarlyOn() ? ' <span class="text-amber-300 font-normal">· ' + esc(earlyLabel(sigEarlyOn())) + '</span>' : '') + (mvR ? ' <span class="text-amber-300 font-normal">· ' + esc(mvR.label) + '</span>' : '') + (trR ? ' <span class="text-amber-300 font-normal">· ' + esc(trR.label) + '</span>' : '') + (pxR ? ' <span class="text-amber-300 font-normal">· ' + esc(pxR.label) + '</span>' : '') + '</h3><span class="text-[11px] text-slate-500">' + esc(cv.text) + (cv.fail ? ' · ' + cv.fail + ' could not be read <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '') + '</span></div>';
-      const rules = [sigEarlyOn() ? earlyLabel(sigEarlyOn()) : '', mvR ? mvR.label : '', trR ? trR.label : '', pxR ? pxR.label : ''].filter(Boolean).join(' · ');
+      let h = '<div class="flex flex-wrap items-baseline justify-between gap-2 mb-2"><h3 class="text-xs font-bold text-white">Exit targets compared' + (wide ? ' <span class="text-amber-300 font-normal">· ' + esc(wideLabel(wide)) + '</span>' : '') + (sigEarlyOn() ? ' <span class="text-amber-300 font-normal">· ' + esc(earlyLabel(sigEarlyOn())) + '</span>' : '') + (mvR ? ' <span class="text-amber-300 font-normal">· ' + esc(mvR.label) + '</span>' : '') + (trR ? ' <span class="text-amber-300 font-normal">· ' + esc(trR.label) + '</span>' : '') + (pxR ? ' <span class="text-amber-300 font-normal">· ' + esc(pxR.label) + '</span>' : '') + '</h3><span class="text-[11px] text-slate-500">' + esc(cv.text) + (cv.fail ? ' · ' + cv.fail + ' could not be read <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '') + '</span></div>';
+      const rules = [wide ? wideLabel(wide) : '', sigEarlyOn() ? earlyLabel(sigEarlyOn()) : '', mvR ? mvR.label : '', trR ? trR.label : '', pxR ? pxR.label : ''].filter(Boolean).join(' · ');
       const state1 = esc(cv.text) + (cv.fail ? ' · ' + cv.fail + ' could not be read <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '');
       if (!set.length) {
         const t = tgtProg ? 'Reading prices…' : sigTgt() ? 'No graded crypto alert with price data in this view yet.' : 'No graded crypto alert with price data in this view yet. Pick an Exit at target to read prices.';
@@ -15275,7 +15320,7 @@
       const copies = set.some(pr => pr.signal.eeFrom || pr.signal.slFrom);
       const scanSet = set.map(asSent).filter(pr => scanR(pr, nf)), noScan = set.length - scanSet.length;
       const cut = luckCut(pairs);
-      const rows = SIG_TGTS.map(tg => {
+      const rows = SIG_TGTS.map(x => tgtWide(x, wide)).map(tg => {
         const rs = [], ps = [], lr = [];
         (tg.k ? set : scanSet).forEach(pr => { const o = tg.k ? tgtScore(pr.signal, tgtPath(pr.signal), tg, nf, mvR, trOf(tg), pxR) : scanR(pr, nf); if (!o) return; rs.push(o.r); lr.push({ d: pr.signal.date, r: o.r }); const p = pctOfR(o.r, slPct(pr.signal)); if (p != null) ps.push(p); });
         const w = rs.filter(r => r > 0).length, gw = sum(rs.filter(r => r > 0)), gl = -sum(rs.filter(r => r < 0));
@@ -15332,7 +15377,7 @@
       const same = (m, tg) => m && m.at >= tv(tg) - 1e-9;
       cells.forEach((row, i) => row.forEach((c, j) => { const m = rules[i], tg = tgs[j]; if (same(m, tg)) return; if (!best || c.tot > best.c.tot) best = { c, i, j }; }));
       const curM = sigTgt() ? (mvR ? mvR.k : "") : null;
-      const foot = (pc ? 'Triggers and levels are % moves from entry, like the targets. ' : '') + 'Grey numbers: the move starts at or past that exit, so price reaches the target first and the stop never moves; they are the No move result. Every cell scores the same ' + sets.length + ' alert' + (sets.length === 1 ? '' : 's') + '; ' + (plOn() ? 'the darker, the more' : 'best underlined') + '. BE: at the trigger the stop goes to entry. SL shift: at the trigger it goes to the level shown. The stop moves from the next candle (one that closed back past it ends the trade at its close) and slips 0.05% like any stop. ' + (trR ? 'Trail TP as picked in every cell (the higher stop counts). ' : '') + 'Click a cell to use it on the whole tab.';
+      const foot = (wideRaw() && !pc ? 'Wide SL on: ' + wideLabel(wideRaw()) + '. ' : '') + (pc ? 'Triggers and levels are % moves from entry, like the targets. ' : '') + 'Grey numbers: the move starts at or past that exit, so price reaches the target first and the stop never moves; they are the No move result. Every cell scores the same ' + sets.length + ' alert' + (sets.length === 1 ? '' : 's') + '; ' + (plOn() ? 'the darker, the more' : 'best underlined') + '. BE: at the trigger the stop goes to entry. SL shift: at the trigger it goes to the level shown. The stop moves from the next candle (one that closed back past it ends the trade at its close) and slips 0.05% like any stop. ' + (trR ? 'Trail TP as picked in every cell (the higher stop counts). ' : '') + 'Click a cell to use it on the whole tab.';
       const offTip = (m, tg, n) => m.label + ' starts at or past the ' + tg.k + ' exit: price reaches the target first, so the stop never moves. Same result as No move: ' + pct(n.wr) + ' won, ' + rfmt(n.avg) + ' a trade.';
       const tip = (m, tg, c) => (m ? m.label : 'No move') + ' · exit at ' + tg.k + ': ' + pct(c.wr) + ' won, ' + rfmt(c.avg) + ' a trade. Click to score the whole tab with it.';
       if (plOn()) {
@@ -16213,7 +16258,7 @@
       // be checked trade by trade (tools/signals-retest.py): the rules, Delta's symbol, the
       // fill candle (IST), the exit and minutes held.
       const cols = ["date", "time", "kind", "channel", "symbol", "side", "entry", "stop", "stop_pct", "score", "filled", "outcome", "signal_r", "signal_pct", "taken", "my_r", "scanner_r", "what_if", "delta_symbol", "walk_filled", "fill_time", "exit", "exit_after_min"];
-      const tg = sigTgt(), rules = tg ? inSigScope(() => [tg.k, sigSlOn() ? sigSlOn().label : "", sigEarlyOn() ? earlyLabel(sigEarlyOn()) : "", sigStopMove() ? sigStopMove().label : "", sigTrail() ? sigTrail().label : "", sigPart() ? sigPart().label : "", holdTxt(), sigNoFee() ? "no fees" : ""].filter(Boolean).join("; ")) : "";
+      const tg = sigTgt(), rules = tg ? inSigScope(() => [tg.k, tg.wide ? wideLabel(tg.wide) : "", sigSlOn() ? sigSlOn().label : "", sigEarlyOn() ? earlyLabel(sigEarlyOn()) : "", sigStopMove() ? sigStopMove().label : "", sigTrail() ? sigTrail().label : "", sigPart() ? sigPart().label : "", holdTxt(), sigNoFee() ? "no fees" : ""].filter(Boolean).join("; ")) : "";
       const istTime = ms => { const d = new Date(ms + 330 * 60000); return d.toISOString().slice(0, 16).replace("T", " "); };
       const rows = withOutcomeCache(() => inSigScope(() => btLast.slice().sort((a, b) => sbtWhen(a.signal) < sbtWhen(b.signal) ? -1 : 1).map(pr => {
         const g = pr.signal, o = outcomeOf(pr), sp = slPct(g), mo = myOutcome(pr), b = outcomeBase(pr), w = tg ? tgtPath(g) : null, wf = tg ? tgtFilled(pr) : null;
@@ -18315,7 +18360,7 @@
           line.id = 'sigTgtNote';
           line.className = 'col-span-full text-[11px] font-mono text-amber-300';
           const mv = sigStopMove(), tr = sigTrail(), sl = sigSlOn(), px = sigPart(), ee = sigEarlyOn();
-          line.innerHTML = 'What if every alert exited at ' + esc(tg.k) + ' (' + (ee ? esc(earlyLabel(ee)) + ', ' : '') + (sl ? esc(sl.label) + ', ' : '') + (mv ? esc(mv.label) : tr ? 'no Move SL' : sl ? 'no breakeven' : 'same stop, no breakeven') + (tr ? ', ' + esc(tr.label) : '') + (px ? ', ' + esc(px.label) : '') + ', ' + holdTxt() + (nf ? ', no fees' : '') + ') · ' + esc(cv.text) + (cv.fail ? ' · ' + cv.fail + ' could not be read <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '') + ' · <button type="button" class="underline" onclick="setSigTgt(\'\')">back to scanner</button>';
+          line.innerHTML = 'What if every alert exited at ' + esc(tg.k) + ' (' + (tg.wide ? esc(wideLabel(tg.wide)) + ', ' : '') + (ee ? esc(earlyLabel(ee)) + ', ' : '') + (sl ? esc(sl.label) + ', ' : '') + (mv ? esc(mv.label) : tr ? 'no Move SL' : sl ? 'no breakeven' : 'same stop, no breakeven') + (tr ? ', ' + esc(tr.label) : '') + (px ? ', ' + esc(px.label) : '') + ', ' + holdTxt() + (nf ? ', no fees' : '') + ') · ' + esc(cv.text) + (cv.fail ? ' · ' + cv.fail + ' could not be read <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '') + ' · <button type="button" class="underline" onclick="setSigTgt(\'\')">back to scanner</button>';
           strip.appendChild(line);
         }
         // Say why numbers are missing instead of leaving dashes unexplained.
@@ -18503,13 +18548,13 @@
     const bsClose = (a, b) => { if (!a || !b || !a.n || !b.n) return false; const n = Math.max(a.n, b.n); return Math.abs(a.n - b.n) <= Math.max(2, BS_CLOSE_N * n) && Math.abs(a.tot - b.tot) <= BS_CLOSE_R * n + 1e-9; };
     // bsPhase: the kind of BTC day a search is held to (bull / bear / side, "" = every day). The tab has no such setting:
     // only bsPairs reads it, while a search puts a mix on state (bsPut), and Use never puts it on the tab.
-    const BS_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "sigStocks", "niftyMove", "niftyVol", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
-    const BS_RULE_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
+    const BS_KEYS = ["sigTgt", "sigWide", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "sigStocks", "niftyMove", "niftyVol", "bsPhase", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
+    const BS_RULE_KEYS = ["sigTgt", "sigWide", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold"];
     const BS = { res: null, busy: false, prog: null, stop: false, pick: 0, count: null, fold: {} };
     // The settings now, normalised the way the tab reads them.
     function bsSnap() {
       const tg = sigTgt();
-      return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
+      return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigWide: wideRaw(), sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
         sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), sigStocks: sigStockKey(), niftyMove: niftyMvFilter(), niftyVol: niftyVolKey(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey(), sigEma: sigEmaKey(), sigVol: sigVolKey(), sigAdx: sigAdxKey(), sigLp: bsLpSnap() }));
     }
     // The Losing phase as Best settings holds it (v.336): the whole sigLp object, this tab's own one read the way the tab
@@ -19213,6 +19258,10 @@
     const BS_DIMS = [
       { id: "tgt", k: "sigTgt", label: "Exit at", rule: true, key: c => c.sigTgt, text: c => c.sigTgt || "Scanner",
         opts: c => SIG_TGTS.map(t => ({ label: t.k || "Scanner", patch: { sigTgt: t.k } })) },
+      // Only a target above 1.5R can change, so under one it reads as off (the lists of Compare my picks offer it whatever the target).
+      { id: "wide", k: "sigWide", label: "Wide SL", rule: true, key: c => BS.noPick || wideCan(bsTg(c)) ? String(wideRaw(c.sigWide || 0)) : "0", raw: c => String(wideRaw(c.sigWide || 0)),
+        text: c => { const v = wideRaw(c.sigWide || 0); return !v ? "off" : wideCan(bsTg(c)) ? wideLabel(v) : "off (needs Exit at above " + WIDE_R + "R)"; },
+        opts: c => [0].concat(BS.noPick || wideCan(bsTg(c)) ? WIDE_PCTS : []).map(p => ({ label: p ? wideLabel(p) : "off", patch: { sigWide: p } })) },
       { id: "sl", k: "sigSl", label: "SL", rule: true, key: c => { const d = slRaw(c.sigSl), t = SIG_SLS.find(x => x.k === d.mode); return !t || !t.k || (t.fib && sigKind() !== "fib") ? "" : slRuleOf(d.mode, d).k; },
         text: c => { const r = slRuleOf(slRaw(c.sigSl).mode, c.sigSl); return r ? r.short : "Alert's own"; },
         opts: c => { const d = slRaw(c.sigSl), out = [], fib = sigKind() === "fib";
@@ -19409,10 +19458,11 @@
     // trendline type (SP TL BR). Options saved before that get them once (sanitizeState).
     // Weekday, Grade, News trades, EMA, BTC volatility and ADX (v.332) stay too: tap one to let the search try it (EMA,
     // volatility and ADX read every coin's daily candles first, and six more free filters push Every mix over its limit).
-    const BS_KEEP_DEFAULT = ["chan", "mkt", "type", "cap", "one", "dow", "grade", "news", "ema", "vol", "adx", "lp"];
+    const BS_KEEP_DEFAULT = ["wide", "chan", "mkt", "type", "cap", "one", "dow", "grade", "news", "ema", "vol", "adx", "lp"];
     function bsOpt() {
       const o = state.ui.bsOpt && typeof state.ui.bsOpt === "object" ? state.ui.bsOpt : null, off = o ? (Array.isArray(o.off) ? o.off : []) : BS_KEEP_DEFAULT;
-      const offBase = off.filter((k, i, a) => BS_DIMS.some(d => d.id === k) && a.indexOf(k) === i);
+      // Wide SL (v.402) stays as it is until you let the search try it, for options saved before it too (wd: they know it).
+      const offBase = (o && o.wd !== 1 ? ["wide"] : []).concat(off).filter((k, i, a) => BS_DIMS.some(d => d.id === k) && a.indexOf(k) === i);
       // Compare my picks (lakky, 2026-12-09): the options ticked per setting; a setting with none stays as it is.
       const pick = {}; BS_DIMS.forEach(d => { const a = o && o.pick && typeof o.pick === "object" ? o.pick[d.id] : null; if (Array.isArray(a)) { const u = a.filter((x, i) => typeof x === "string" && a.indexOf(x) === i); if (u.length) pick[d.id] = u; } });
       if (!(o && o.pk === 1) && !Object.keys(pick).length) BS_DIMS.forEach(d => { pick[d.id] = ["*"]; });   // nothing chosen yet: Find best on every setting
@@ -19422,7 +19472,7 @@
       const on = k => !o ? true : k in o ? !!o[k] : o.v === 3;
       // The limits on how often it trades (v.372): on for everyone the same way, at a trade every 7 days and 90 days without one.
       const lim = (k, L, def) => o && L.indexOf(o[k]) !== -1 ? o[k] : !o || o.v === 3 ? def : 0;
-      return { v: 3, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, fall: o && BS_FALLS.indexOf(o.fall) !== -1 ? o.fall : BS_FALL_DEF, mpos: !!(o && o.mpos), dd: o && BS_DDS.indexOf(o.dd) !== -1 ? o.dd : 0, wr: o && BS_WRS.indexOf(o.wr) !== -1 ? o.wr : 0, every: lim("every", BS_EVERYS, BS_EVERY_DEF), wait: lim("wait", BS_WAITS, BS_WAIT_DEF), floor: !o ? BS_FLOOR_DEF : BS_FLOORS.indexOf(o.floor) !== -1 ? o.floor : 0, rob: on("rob"), wf: on("wf"), cmp, pick, pk: 1, offBase, off: cmp ? BS_DIMS.filter(d => !pick[d.id]).map(d => d.id) : offBase };
+      return { v: 3, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, fall: o && BS_FALLS.indexOf(o.fall) !== -1 ? o.fall : BS_FALL_DEF, mpos: !!(o && o.mpos), dd: o && BS_DDS.indexOf(o.dd) !== -1 ? o.dd : 0, wr: o && BS_WRS.indexOf(o.wr) !== -1 ? o.wr : 0, every: lim("every", BS_EVERYS, BS_EVERY_DEF), wait: lim("wait", BS_WAITS, BS_WAIT_DEF), floor: !o ? BS_FLOOR_DEF : BS_FLOORS.indexOf(o.floor) !== -1 ? o.floor : 0, rob: on("rob"), wf: on("wf"), cmp, pick, pk: 1, wd: 1, offBase, off: cmp ? BS_DIMS.filter(d => !pick[d.id]).map(d => d.id) : offBase };
     }
     function bsSetOpt(p) { if (BS.busy) return; const b = bsOpt(); state.ui.bsOpt = Object.assign(b, p); if (!("off" in p)) state.ui.bsOpt.off = b.offBase; delete state.ui.bsOpt.offBase; BS.count = null; save(); renderBestCard(); }
     // Find best (v.398, lakky 2026-12-24: "i want to know is there any better option present"): the setting is ticked as "*", so
@@ -19608,7 +19658,7 @@
     // filter ticked). The rules make one result per alert (bsRule), a set of alerts is a list of places (bsSet), and
     // a mix only adds those up, so it takes a moment each. Over the limits nothing is tried: it says why (and the run
     // goes on with Deep).
-    const BS_RULE_ORDER = ["tgt", "trail", "stop", "part", "sl", "early", "hold"];     // a rule's options depend on the ones before
+    const BS_RULE_ORDER = ["tgt", "wide", "trail", "stop", "part", "sl", "early", "hold"];     // a rule's options depend on the ones before
     // News trades, Max trades and One trade per coin hang on each trade (bsLimit): Every mix keeps them as they are.
     // The Losing phase (v.336) is tried, last (its options read the indicator rows): a set with a phase on is cut per set
     // of rules (bsLpCut), as the search scores it.
@@ -20017,7 +20067,7 @@
         // 4) the top list: every mix scored here that keeps the locked settings as they are (Scanner exits are a
         // baseline, never a pick), best first. Its first is the best combination: the best of everything scored.
         BS.prog.step = "The top list";
-        const locked = dims.filter(d => inc.indexOf(d) === -1), fits = s => locked.every(d => d.key(s.cfg) === d.key(ref)) && (tgtLocked || !!s.cfg.sigTgt);
+        const locked = dims.filter(d => inc.indexOf(d) === -1), fits = s => locked.every(d => (d.raw || d.key)(s.cfg) === (d.raw || d.key)(ref)) && (tgtLocked || !!s.cfg.sigTgt);
         const pool0 = Object.values(ctx.memo).filter(fits).sort(cmpAll);
         if (full && fits(full) && pool0.indexOf(full) === -1) pool0.unshift(full);
         // One row per mix: settings that differ only where it makes no difference (a field the rule does not
@@ -22879,6 +22929,7 @@
       const t = /^(\d+(?:\.\d+)?)R$/.exec(String(cfg.sigTgt || ""));
       if (!t) why.push(cfg.sigTgt ? "Exit at " + cfg.sigTgt + ": the bot exits in R only" : "Scanner exits: pick an Exit at in R");
       else b.target = +t[1];
+      if (wideRaw(cfg.sigWide || 0) && b.target > WIDE_R) why.push("Wide SL (" + wideLabel(+cfg.sigWide) + ") has no live version yet");
       const sl = slRaw(cfg.sigSl);
       if (sl.mode === "near" || sl.mode === "body" || sl.mode === "wick") { b.sl = sl.mode; b.slGap = +sl.gap; }
       else if (sl.mode === "pct") { b.sl = "pct"; b.slPct = +sl.pct; }
@@ -25003,7 +25054,7 @@
     // 4-5 come back on its next merge (an empty slot never wins over a saved one).
     const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N }, (_, i) => i);
     const slotEmpty = () => SLOT_IDX.map(() => null);
-    const SLOT_KEYS = ["sigTgt", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
+    const SLOT_KEYS = ["sigTgt", "sigWide", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
       "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "sigStocks", "niftyMove", "niftyVol", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
     const SLOT_SKIP = { fib: ["sigTlType", "sigGrade"], trendline: ["sigLvlOff", "sigLvl"] };
@@ -25025,7 +25076,7 @@
     // The shape each setting has when the tab saves it. A slot from another device or an older version can hold
     // anything: a value of the wrong shape is left out (the tab's default stays), since a number for a channel
     // or an object for an exit threw in every Signals draw, on every device the slot synced to (weekly audit 2026-12-06).
-    const SLOT_TYPES = { sigTgt: "s", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
+    const SLOT_TYPES = { sigTgt: "s", sigWide: "n", sigSl: "o", sigEarly: "n", sigStop: "o", sigPart: "o", sigTrail: "o", sigHold: "s", sigChan: "s", sigMarket: "s",
       sigAsset: "s", sigCoins: "s", sigCoinPicks: "a?", sigCoinRank: "s", sigLvlOff: "a", sigLvl: "s", sigTlType: "s", mktFilter: "s", mvFilter: "s", niftyFilter: "s", sigStocks: "s", niftyMove: "s", niftyVol: "s",
       mktTf: "s", sigPeriod: "o", sigNoFee: "b", sigSkipTiny: "b", sigCap: "n", sigCapWin: "s", sigOne: "b", sigDow: "s", sigGrade: "s", sigNews: "s", sigEma: "s", sigVol: "s", sigAdx: "s", sigLp: "o" };
     function slotValOk(k, v) {
@@ -25072,7 +25123,7 @@
     // Filters added after a slot was saved (Max trades, One trade per coin, Weekday, Grade...) are not in it: such a slot
     // means them off. A missing key used to count as "same as now", so Grade A on an older slot showed Saved and could not
     // be saved, and picking the slot left the tab's Grade as it was (lakky, 2026-12-12, v.296).
-    const SLOT_DEFAULTS = { sigCoinRank: "", niftyFilter: "", sigStocks: "", niftyMove: "", niftyVol: "", sigNoFee: false, sigSkipTiny: false, sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigNews: "", sigEma: "", sigVol: "", sigAdx: "" };
+    const SLOT_DEFAULTS = { sigWide: 0, sigCoinRank: "", niftyFilter: "", sigStocks: "", niftyMove: "", niftyVol: "", sigNoFee: false, sigSkipTiny: false, sigCap: 0, sigCapWin: "1d", sigOne: false, sigDow: "", sigGrade: "", sigNews: "", sigEma: "", sigVol: "", sigAdx: "" };
     function slotFull(kind, cfg) {
       const o = {};
       Object.keys(SLOT_DEFAULTS).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && cfg[k] === undefined) o[k] = SLOT_DEFAULTS[k]; });
@@ -25140,6 +25191,7 @@
     function slotTxt(cfg) {
       const tg = cfg.sigTgt || "Scanner exits", sl = slRaw(cfg.sigSl), r = sl.mode ? slRuleOf(sl.mode, sl) : null, st = stopRaw(cfg.sigStop), tr = trailRaw(cfg.sigTrail);
       const bits = [cfg.sigChan ? chanLabel(cfg.sigChan) : "All channels", tg === "Scanner exits" ? tg : "Exit " + tg];
+      if (wideRaw(cfg.sigWide || 0) && /^(2|2\.5|3)R$/.test(tg)) bits.push("1.5R if SL over " + cfg.sigWide + "%");
       if (r) bits.push("SL " + r.short);
       if (earlyRaw(cfg.sigEarly)) bits.push("early " + earlyRaw(cfg.sigEarly) + "%");
       if (st.mode === "shift") bits.push("SL to +" + st.shTo + " at +" + st.shAt); else if (st.mode === "be") bits.push("BE at " + st.beAt);
@@ -25293,7 +25345,7 @@
       if (kind === "trendline") f.push(["Type", t("type")], ["Grade", sigGradeKey() ? sigGradeLabel(sigGradeKey()) : "All"]);
       f.push(["BTC day", t("btc")], ["BTC trend on", mktTf() === "1d" ? "Daily candles" : "4h candles"], ["BTC move", t("btcmv")], ["Nifty day", niftyFilter() ? mktFilterLabel(niftyFilter()) : "All days"], ["Stocks", sigStockTop() ? "Top " + sigStockTop() : "All"], ["Nifty move", niftyMvFilter() || "All"], ["Nifty volatility", niftyVolX() ? "Skip over " + niftyVolX() + "x" : "Off"],
         ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["News trades", sigNewsKey() ? sigNewsLabel() : "Off ±15 min"], ["EMA", sigEmaKey() ? sigEmaLabel(sigEmaKey()) : "Off"], ["BTC volatility", sigVolKey() ? sigVolLabel(sigVolKey()) : "Off"], ["ADX", sigAdxKey() ? sigAdxLabel(sigAdxKey()) : "Off"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Losing phase", t("lp")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
-      const r = [["Exit at", t("tgt")], ["SL", t("sl")], ["Early entry", t("early")], ["Move SL", t("stop")], ["Partial", t("part")], ["Trail TP", t("trail")], ["Hold", t("hold")], ["Fees", state.ui.sigNoFee === true ? "Off" : "On"]];
+      const r = [["Exit at", t("tgt")], ["Wide SL", t("wide")], ["SL", t("sl")], ["Early entry", t("early")], ["Move SL", t("stop")], ["Partial", t("part")], ["Trail TP", t("trail")], ["Hold", t("hold")], ["Fees", state.ui.sigNoFee === true ? "Off" : "On"]];
       return { f, r };
     }
     // The results of one column in one period: the tab's numbers, and what is still being read (started here).
@@ -29630,6 +29682,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.402', pr: 308, title: 'Wide SL: are far targets winning or losing, and Exit at 2.5R', pts: ['Signals → Backtest report → new button Wide SL: pick SL over 2.5%, 3% or 3.5% and see if those alerts win or lose, next to the rest, and what the same trades make at 1R, 1.5R, 2R, 2.5R and 3R.', 'Signals → How each trade is played → new row Wide SL: alerts with an SL over 2.5%, 3% or 3.5% exit at 1.5R; the rest keep your Exit at (2R, 2.5R or 3R). Best settings can try it (What may change), Saved slots keep it. The live bot does not play it yet: a slot with it on says Backtest only.', 'Exit at has 2.5R, in Signals and Analysis.'] },
       { v: '2026-12-25.401', pr: 307, title: 'Honest Trail TP numbers, and more room to save', pts: ['A moved stop (Trail TP, Move SL) is now priced as the live bot can really get it: if the candle that moved the stop closes back past it, the trade ends at that close. Before, it always got the full stop price, so results with the SL at the TP reached read about 17-33% too high. Checked on real 1-minute CoinDCX prices.', 'Saving: if this browser ever fills up, prices it can read again make way before any trade does. BTC prices moved to the large store.', 'What makes the difference needs 30 trades before it names a best group. Auto trade → Result says when the worst fall is bigger than half your wallet.'] },
       { v: '2026-12-25.400', pr: 306, title: 'Past results: the last 2 Every way runs, in full', pts: ['Signals → Best settings → Past results has a new button, Every way, last 2: both tables with all their rows, one under the other, so you can compare them. Use works on every row.', 'You can read them while another search runs. The run on now joins them when it ends.', 'All searches: the Best mix column is wider, so its rows are shorter. Phone: the words Best mix no longer sit on top of the settings.'] },
       { v: '2026-12-24.399', pr: 305, title: 'Demo account on every number on top', pts: ['Signals, numbers on top: under each one, a small Demo line with the same number for the Demo account: trades taken and skipped, win rate, average a trade, profit factor and its deepest fall (% and money, high to low).', 'They differ because the numbers in R count every alert at 1R, while the Demo account has its own balance, risk and limits. Its fall shows its own dates when they are not the same.', 'Net result shows the Demo balance with a fixed risk too (it was R × the risk).'] },
@@ -30174,6 +30227,7 @@
       out.push(['Exit', tg ? tg.k + (tr ? ', ' + tr.label.replace(/^Trail TP ?/i, 'trail ') : '') : 'Scanner', chg.tgt || chg.trail]);
       if (tg) out.push(['Stop', sigSlOn() ? sigSlOn().label : "Alert's own", chg.sl]);
       if (tg) out.push(['Move stop', mv ? mv.label.replace(/^(Move SL|SL shift) ?/i, '') : 'Off', chg.stop]);
+      if (sigWideOn()) out.push(['Wide SL', wideLabel(sigWideOn()), true]);
       if (sigEarlyOn()) out.push(['Early', earlyLabel(sigEarlyOn()), true]);
       if (px) out.push(['Partial', px.label, true]);
       if (btcHere !== false) out.push(['BTC', mktFilter() ? mktDaysTxt() : 'Any', chg.btc]);
@@ -30405,7 +30459,7 @@
       xs.sort((a, b) => { const x = sbtWhen(a.pr.signal), y = sbtWhen(b.pr.signal); return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
       const PER = 12, pages = Math.max(1, Math.ceil(xs.length / PER)), pg = Math.min(plLog.page, pages - 1), shown = xs.slice(pg * PER, pg * PER + PER);
       const tg = sigTgt();
-      const tgtOf = g => { const e = signalEntry(g), s = g.stop; if (s == null || !isFinite(e) || !isFinite(s)) return null; const d = g.side === 'short' ? -1 : 1; return tg && tg.p ? e * (1 + d * tg.p / 100) : e + d * Math.abs(e - s) * (tg && tg.r ? tg.r : 1); };
+      const tgtOf = g => { const e = signalEntry(g), s = g.stop; if (s == null || !isFinite(e) || !isFinite(s)) return null; const d = g.side === 'short' ? -1 : 1; return tg && tg.p ? e * (1 + d * tg.p / 100) : e + d * Math.abs(e - s) * (tg && tg.r ? tgtROf(tg, planSlPct(g) || 0) : 1); };
       const fillOf = pr => { const g = pr.signal; if (tg) { const w = tgtPath(g); if (w && isFinite(w.ft)) { const d = new Date(w.ft + 330 * 60000); return d.toISOString().slice(11, 16); } } return g.fillTs ? new Date(g.fillTs * 1000 + 330 * 60000).toISOString().slice(11, 16) : tgtFilled(pr) === true ? 'yes' : '—'; };
       const dpOf = g => { const v = Math.abs(+signalEntry(g)); return !isFinite(v) || !v ? 2 : v >= 1000 ? 2 : Math.min(6, Math.max(2, 4 - Math.floor(Math.log10(v)))); }, px = (g, v) => v == null || !isFinite(v) ? '—' : (+v).toFixed(dpOf(g));
       const exitPx = (g, o) => { if (!o) return '—'; const e = signalEntry(g), s = g.stop; if (!isFinite(e) || !isFinite(s)) return '—'; return px(g, e + (g.side === 'short' ? -1 : 1) * Math.abs(e - s) * o.r); };
@@ -30448,7 +30502,7 @@
     const PL_CX = [['sum', 'Summary', 0], ['freq', 'Trade frequency', 0], ['growth', 'Growth', 1], ['falls', 'Falls', 1], ['sizes', 'Win / loss sizes', 1], ['big', 'Big wins', 1], ['runs', 'Losing runs', 1],
       ['years', 'Year', 2], ['months', 'Month', 2], ['days', 'Weekday', 2], ['hours', 'Time of day', 2], ['cal', 'Calendar', 2],
       ['side', 'Long / short', 3], ['by', 'Break down by', 3], ['cut', 'What to cut', 3], ['btc', 'BTC trend', 3], ['coins', 'Top coins', 3],
-      ['ends', 'How they ended', 4], ['stops', 'Stop width', 4], ['thin', 'Thin stops', 4]];
+      ['ends', 'How they ended', 4], ['stops', 'Stop width', 4], ['thin', 'Thin stops', 4], ['wide', 'Wide SL', 4]];
     const plCxKey = () => PL_CX.some(x => x[0] === state.ui.plCx) ? state.ui.plCx : 'sum';
     // Days as numbers (since 1 Jan 1970, from the alert's own IST date), and how dates and figures read.
     const CX_MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), CX_DAY = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split(' ');
@@ -30936,8 +30990,33 @@
           facts: [cxF('Total now', cxR(now.st.tot, 2), cxR(now.st.avg, 2) + ' a trade · worst fall ' + cxR(-now.st.maxDD), cxTone(now.st.tot)), R.length > 1 ? cxF('Best average', cxR(av.st.avg, 2), nm(av) + ', ' + cxN(av.st.n, 'trade'), cxTone(av.st.avg)) : null, R.length > 1 ? cxF('Smallest worst fall', ...(r => [cxR(-r.st.maxDD), nm(r) + ', ' + cxN(r.st.n, 'trade'), 'neg'])(R.filter(r => r.st.n).reduce((a, b) => b.st.maxDD < a.st.maxDD ? b : a))) : null],
           draw: W => cxRows(W, R.map((r, i) => ({ l: nm(r), s: cxN(r.st.n, 'alert'), v: r.st.tot, t: r.st.n ? cxR(r.st.tot) : 'none left', f: !i ? CX.ink : r.st.tot < 0 ? CX.neg : CX.pos })), { lab: 206 }), pick: i => [nm(R[i]), cxN(R[i].st.n, 'alert') + ' · ' + cxR(R[i].st.tot, 2) + ' · ' + cxR(R[i].st.avg || 0, 2) + ' each · worst fall ' + cxR(-R[i].st.maxDD, 2)],
           cols: [['Stop at least'], ['Alerts', 1], ['Net R', 1], ['Avg', 1], ['Max DD', 1]], rows: R.map(r => [r.t ? r.t + '%' : 'Any (now)', r.st.n, r.st.n ? '<b>' + plRv(r.st.tot) + '</b>' : '—', r.st.n ? plRv(r.st.avg) : '—', r.st.n ? cxDD(r.st.maxDD) : '—']) };
+      },
+      // Wide SL (v.402, lakky 2026-12-25: "if 1r ... from entry is 3% so sl will be 3% and target will be 6% which is high so for that i want
+      // a report of it to check is it loosing or winning"): the alerts with an SL over the picked %, beside the rest, and the same
+      // trades at every R target (Move SL, Trail TP and Partial as picked), only those every target has a result for.
+      wide(V) {
+        const x = plWideX(), tg = sigTgt(), nf = sigNoFee(), W0 = [], N0 = [];
+        V.T.forEach(t => { const p = planSlPct(t.g); if (p != null) (p > x + 1e-9 ? W0 : N0).push(t); });
+        const sd = stopRaw(), td = trailRaw(), pd = partRaw(), tgs = SIG_TGTS.filter(q => q.r != null), res = tgs.map(() => []);
+        let miss = 0;
+        W0.forEach(t => {
+          const w = tgtPath(t.g), os = w && !w.none ? tgs.map(q => { const mv = stopRuleOf(sd, q); return tgtScore(t.g, w, q, nf, mv, trailRuleOf(td, q), partRuleOf(pd, q, mv)); }) : null;
+          if (os && os.every(Boolean)) os.forEach((o, i) => res[i].push({ ...t, r: o.r })); else miss++;
+        });
+        const st = cxStat(W0), exN = tg ? tg.k + (tg.wide ? ' / 1.5R' : '') : 'scanner exits', E = res[0].length ? tgs.map((q, i) => ({ l: 'Over ' + x + '% at ' + q.k, k: q.k, xs: res[i], st: cxStat(res[i]) })) : [];
+        const R = [{ l: 'SL over ' + x + '%, now', xs: W0, st, now: 1 }, { l: 'SL up to ' + x + '%, now', xs: N0, st: cxStat(N0), now: 1 }].concat(E).filter(r => r.st.n), best = E.length ? E.reduce((a, b) => b.st.tot > a.st.tot ? b : a) : null;
+        const sl = W0.length ? avg(W0.map(t => planSlPct(t.g))) : 0, say = st.tot > 0.004 ? 'Winning. ' : st.tot < -0.004 ? 'Losing. ' : 'Flat. ';
+        return { q: 'Do alerts with a wide SL win or lose?', a: !W0.length ? ['No alert here has ', 'an SL over ' + x + '%', '.'] : [say, cxN(st.n, 'trade') + ' with an SL over ' + x + '% made ' + cxR(st.tot), ' (' + cxR(st.avg, 2) + ' each)' + (best ? '. ' + (best.st.tot > 0.004 ? 'At ' + best.k + ' they do best: ' : 'No target saves them. The best, ' + best.k + ', makes ') + cxR(best.st.tot) : '') + '.'],
+          ctl: '<div class="pl-seg sm">' + WIDE_PCTS.map(v => plChip(v === x, 'SL over ' + v + '%', 'plWideSet(' + v + ')', 'data-wx="' + v + '" aria-pressed="' + (v === x) + '"')).join('') + '</div>',
+          note: st.n && st.n < 30 ? 'Only ' + cxN(st.n, 'trade') + ': too few to trust.' : '',
+          how: 'The top two bars are your results now (' + esc(exN) + '). ' + (E.length ? 'The others play the same wide SL trades at each target' + (miss ? ', ' + cxInt(res[0].length) + ' of ' + cxInt(st.n) + ' (the rest have no prices, or are still open at a bigger target)' : '') + '.' : W0.length ? 'Pick an Exit at in R to see the other targets.' : ''), tip: 'Tap a row for its details', sync: 1,
+          facts: W0.length ? [cxF('Average SL', sl.toFixed(1) + '%', '2R is ' + (sl * 2).toFixed(1) + '% away, 1.5R ' + (sl * 1.5).toFixed(1) + '%'), cxF('SL over ' + x + '%', cxR(st.avg, 2), 'a trade, ' + pct(st.win) + ' won', cxTone(st.avg)), N0.length ? cxF('SL up to ' + x + '%', cxR(cxStat(N0).avg, 2), 'a trade, ' + pct(cxStat(N0).win) + ' won', cxTone(cxStat(N0).avg)) : null, best ? cxF('Best target for them', best.k, cxR(best.st.tot) + ', ' + cxR(best.st.avg, 2) + ' each', cxTone(best.st.tot)) : null] : [],
+          draw: W => cxRows(W, R.map(r => ({ l: r.l, s: cxN(r.st.n, 'trade') + ', ' + pct(r.st.win) + ' won', v: r.st.tot, t: cxR(r.st.tot), f: r.st.tot < 0 ? CX.neg : CX.pos })), { lab: 206 }), pick: i => [R[i].l, cxR(R[i].st.tot) + ' · ' + cxSay(R[i].xs)], cols: cxGc('Alerts'), rows: R.map(cxGr) };
       }
     };
+
+    const plWideX = () => wideRaw(state.ui.plWide || 0) || wideRaw() || WIDE_PCTS[0];   // 2.5% is lakky's base
+    function plWideSet(v) { state.ui.plWide = v; plCxKeep('wide'); focusBack(document.querySelector('[data-wx="' + v + '"]')); }
 
     // ---- Trade frequency (v.371, lakky 2026-12-23: "it tell me trades frequency ... in every 3 days a trade is punch and in bullish
     // trend every 4 days a trades punch and how much long it goes without a trade and reason also and years wise trades frequency ...

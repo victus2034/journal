@@ -2713,7 +2713,7 @@ async function reportChartsRun(seed) {
     }, plan);
     const is = (got, want, m) => check(got === want, m + ': ' + JSON.stringify(got) + ' not ' + JSON.stringify(want));
     is(v.first, 'sum', 'opens on Summary'); check(v.gone, 'the old equity, spread and big wins blocks are gone');
-    is(v.chips, 'Summary, Trade frequency, Growth, Falls, Win / loss sizes, Big wins, Losing runs, Year, Month, Weekday, Time of day, Calendar, Long / short, Break down by, What to cut, BTC trend, Top coins, How they ended, Stop width, Thin stops', 'the buttons');
+    is(v.chips, 'Summary, Trade frequency, Growth, Falls, Win / loss sizes, Big wins, Losing runs, Year, Month, Weekday, Time of day, Calendar, Long / short, Break down by, What to cut, BTC trend, Top coins, How they ended, Stop width, Thin stops, Wide SL', 'the buttons');
     check(/14 trades · 3 Nov 2025 – 10 Mar 2026/.test(v.head), 'the days it covers run to today: ' + v.head);
     const want = {
       growth: ['Yes. +6.9R in 4 months, and 1 of 2 years made money.', { Total: '+6.9R | 14 trades', 'Average trade': '+0.49R | after fees', 'Average month': '+1.7R | 4 months', 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', Now: 'At its high | last new high 25 Feb 2026' },
@@ -5856,7 +5856,7 @@ async function anDemoRun(seed) {
     const look = await page.evaluate(() => ({ which: !!document.querySelector('#anWhichPanel[open] #anPeriodBar'), rules: !!document.querySelector('#anRulesPanel[open] #anTgtBar'),
       exits: [...document.querySelectorAll('#anTgtBar button')].map(b => b.innerText).join(), cards: document.querySelectorAll('#anStrip > div').length,
       coins: [...document.querySelectorAll('#anCoinBar button[data-coins]')].map(b => b.innerText).join(), line: document.getElementById('anDemoLine').classList.contains('hidden') }));
-    check(look.which && look.rules && look.exits === 'My exit,1R,1.5R,2R,3R,1%,2%,3%' && look.cards === 8 && look.coins === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta' && look.line, 'Signals-style panels: ' + JSON.stringify(look));
+    check(look.which && look.rules && look.exits === 'My exit,1R,1.5R,2R,2.5R,3R,1%,2%,3%' && look.cards === 8 && look.coins === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta' && look.line, 'Signals-style panels: ' + JSON.stringify(look));
     await page.waitForTimeout(300);
     check(reads.length === 0, 'no candles read with My exit: ' + reads.join());
     // Fold a panel: it says in one line what it is set to, and stays folded after a reload.
@@ -7269,7 +7269,7 @@ async function exitTargetRun(seed) {
     await page.waitForFunction(() => /2 of 3 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !/reading/.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 10000 });
     const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     // costs 0.0826R; SL = -1 - 0.99*0.05 - 0.0826 = -1.1321; B time exit = 0.3 - 0.0826 = 0.2174
-    const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '3R 2 50% -0.91R -0.46R 0.19 -0.91%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% -0.91R -0.46R 0.19 -0.91%'];
+    const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '2.5R 2 50% -0.91R -0.46R 0.19 -0.91%', '3R 2 50% -0.91R -0.46R 0.19 -0.91%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% -0.91R -0.46R 0.19 -0.91%'];
     check(JSON.stringify(rows) === JSON.stringify(want), 'compare rows:\n       ' + rows.join('\n       '));
     check(calls === 2, 'one candle read per crypto alert, none for NSE: ' + calls);
     // Pick 2R: the whole tab re-scores, and By outcome speaks in targets.
@@ -7289,7 +7289,7 @@ async function exitTargetRun(seed) {
     await page.click('#sigFeeBar button[data-nofee="1"]');
     await page.waitForFunction(() => /no fees/.test(document.getElementById('sigEdgeStrip').innerText));
     const rowsNf = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
-    const wantNf = ['Scanner 2 50% +0.07R +0.03R 1.07 +0.07%', '1R 2 100% +1.30R +0.65R ∞ +1.30%', '1.5R 2 100% +1.80R +0.90R ∞ +1.80%', '2R best 2 100% +2.30R +1.15R ∞ +2.30%', '3R 2 50% -0.75R -0.37R 0.29 -0.75%', '1% 2 100% +1.30R +0.65R ∞ +1.30%', '2% 2 100% +2.30R +1.15R ∞ +2.30%', '3% 2 50% -0.75R -0.37R 0.29 -0.75%'];
+    const wantNf = ['Scanner 2 50% +0.07R +0.03R 1.07 +0.07%', '1R 2 100% +1.30R +0.65R ∞ +1.30%', '1.5R 2 100% +1.80R +0.90R ∞ +1.80%', '2R best 2 100% +2.30R +1.15R ∞ +2.30%', '2.5R 2 50% -0.75R -0.37R 0.29 -0.75%', '3R 2 50% -0.75R -0.37R 0.29 -0.75%', '1% 2 100% +1.30R +0.65R ∞ +1.30%', '2% 2 100% +2.30R +1.15R ∞ +2.30%', '3% 2 50% -0.75R -0.37R 0.29 -0.75%'];
     check(JSON.stringify(rowsNf) === JSON.stringify(wantNf), 'compare rows without fees:\n       ' + rowsNf.join('\n       '));
     const nf = await page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
     check(/Total R \+2\.30R/.test(nf), '2R strip without fees: ' + nf);
@@ -7352,14 +7352,14 @@ async function stopMoveRun(seed) {
     check(/exited at 3R \(BE at 1R, closed after 20 candles\)/.test(st) && /Total R \+0\.08R/.test(st), '3R + BE at 1R strip: ' + st);
     const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     // 1R: both as before (A hits 1R before the move matters; B never reaches 1R). 2R: A at +2.1R (low +1R, above entry) = +1.9174.
-    const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '3R 2 50% +0.08R +0.04R 1.64 +0.08%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% +0.08R +0.04R 1.64 +0.08%'];
+    const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '2.5R 2 50% +0.08R +0.04R 1.64 +0.08%', '3R 2 50% +0.08R +0.04R 1.64 +0.08%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% +0.08R +0.04R 1.64 +0.08%'];
     check(JSON.stringify(rows) === JSON.stringify(want), 'compare rows with BE at 1R:\n       ' + rows.join('\n       '));
     const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
     check(/BE 1/.test(out) && /Time exit 1/.test(out), 'By outcome shows the BE exit: ' + out);
     // The grid: No move vs BE vs shifts, total R on the same alerts.
     const grid = await page.$$eval('#sigStopGrid tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     const cell = (rule, tgt) => page.$eval(`#sigStopGrid td[data-cell="${tgt}~${rule}"]`, td => td.innerText.trim()).catch(() => null);
-    check(grid[0] === 'No move +1.13R +1.63R +2.13R -0.91R', 'no-move row = fixed stop (R targets with an R target): ' + grid[0]);
+    check(grid[0] === 'No move +1.13R +1.63R +2.13R -0.91R -0.91R', 'no-move row = fixed stop (R targets with an R target): ' + grid[0]);
     // shift 1R -> +0.75R at 3R: A 0.75 - 1.0075*0.05 - 0.0826 = +0.6170; B never armed +0.2174 => +0.83R
     check(await cell('shift|1|0.75', '3R') === '+0.83R', 'shift 1R -> +0.75R at 3R: ' + await cell('shift|1|0.75', '3R'));
     // shift 1.5R -> +1R at 2R: the +2.1R candle's low is exactly +1R, so the moved stop
@@ -7487,7 +7487,7 @@ async function partialRun(seed) {
     // The compare table, every target with the same partial. 1R: the level is not under it, so plain 1R: A 0.9174, B 0.2174.
     // 3R: A half at +1R, half stopped: 0.5 + 0.5 x (-1 - 0.99 x 0.05) - 0.0826 = -0.1074; B 0.2174 => +0.11R.
     const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
-    check(rows[1] === '1R 2 100% +1.13R +0.57R ∞ +1.13%' && /^3R 2 50% \+0\.11R \+0\.06R 2\.03/.test(rows[4]) && /50% off at \+1R/.test(await page.evaluate(() => document.getElementById('sigTgtCmp').innerText)), 'compare rows with 50% at 1R:\n       ' + rows.join('\n       '));
+    check(rows[1] === '1R 2 100% +1.13R +0.57R ∞ +1.13%' && /^3R 2 50% \+0\.11R \+0\.06R 2\.03/.test(rows[5]) && /50% off at \+1R/.test(await page.evaluate(() => document.getElementById('sigTgtCmp').innerText)), 'compare rows with 50% at 1R:\n       ' + rows.join('\n       '));
     // Level at the target without Trail TP: warned; with Trail TP it books on the way up.
     await page.evaluate(() => setSigPart('at', '2'));
     check(/below your 2R target/.test(await page.evaluate(() => (document.getElementById('sigPartWarn') || {}).innerText || '')) && await tot() === '+2.13R', 'level at the target: warned, books nothing: ' + await tot());
@@ -7651,6 +7651,68 @@ async function earlyEntryRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals Early entry (0.01-0.2% before the level): re-scored by hand');
   errs.forEach(e => { console.log('     ' + e); failures.push('early entry: ' + e); });
 }
+// "Wide SL" (lakky, 2026-12-25: "if 1r ... from entry is 3% so sl will be 3% and target will be 6% which is high ... check is it
+// loosing or winning"): alerts with an SL over 2.5 / 3 / 3.5% exit at 1.5R, and the report's Wide SL view. By hand, fees 0.0826%:
+//   A long 100, SL 97 (3%): +5% (1.67R), then the stop. 1.5R = +1.4725, SL = -1 - 0.97 x 0.05 / 3 - 0.0275 = -1.0437
+//   B short 200, SL 206.4 (3.2%): 186 (2.19R), then the stop. 2R = +1.9742, 1.5R = +1.4742, SL = -1.0419
+//   C long 50, SL 49.5 (1%): 51.1 (2.2R), then the stop. 2R = +1.9174
+async function wideSlRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  const t0 = Date.parse('2026-10-01T10:00:00+05:30') / 1000, Q = 900;
+  const bars = { AUSD: [[100.2, 99.8, 100], [105, 100, 104], [104, 96, 96.5]], BUSD: [[200.2, 199.8, 200], [200, 186, 187], [207, 187, 206.8]], CUSD: [[50.1, 49.95, 50], [51.1, 50, 51], [51, 49, 49.2]] };
+  await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.india.delta.exchange/'), r => r.abort());
+  await ctx.route('https://api.india.delta.exchange/**', route => {
+    const b = bars[new URL(route.request().url()).searchParams.get('symbol')];
+    return b ? route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: b.map(([high, low, close], i) => ({ time: t0 + i * Q, open: close, high, low, close })) }) }) : route.abort();
+  });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 15000 });
+    await page.evaluate(() => {
+      const sg = (id, side, entry, stop) => ({ id, key: 'k' + id, kind: 'trendline', date: '2026-10-01', time: '10:00', symbol: id, side, score: '', market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H', filled: true, outcome: 'SL', resultR: -1, hasReportR: true, price: entry, stop, entry });
+      state.signals = [sg('A', 'long', 100, 97), sg('B', 'short', 200, 206.4), sg('C', 'long', 50, 49.5)];
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'report', mktFilter: '', sigTgt: '', sigNoFee: false, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: {}, sigSl: {}, sigHold: 'tp', sigEarly: 0, sigAllRows: true });
+      delete state.ui.plWide; delete state.ui.sigWide;
+      switchTab('signals'); renderAll();
+    });
+    await page.evaluate(() => document.querySelector('#sigWideBar button[data-wide="2.5"]').click());
+    check(await page.evaluate(() => state.ui.sigTgt === '2R' && wideRaw() === 2.5), 'picked on Scanner exits: sets Exit at 2R');
+    await page.waitForFunction(() => !tgtBusy && sigView.pairs.every(pr => tgtPath(pr.signal)), null, { timeout: 10000 });
+    const rs = far => page.evaluate(v => { setSigWide(v); return withOutcomeCache(() => inSigScope(() => sigView.pairs.slice().sort((a, b) => a.signal.id < b.signal.id ? -1 : 1).map(pr => +outcomeOf(pr).r.toFixed(4)))) + ' | ' + ((document.getElementById('sigWideNote') || {}).innerText || ''); }, far);
+    for (const [v, want] of [[0, '-1.0437,1.9742,1.9174 | '], [2.5, '1.4725,1.4742,1.9174 | 2 of 3 alerts exit at 1.5R, the rest at 2R'], [3, '-1.0437,1.4742,1.9174 | 1 of 3 alerts exit at 1.5R, the rest at 2R'], [3.5, '-1.0437,1.9742,1.9174 | 0 of 3 alerts exit at 1.5R, the rest at 2R']]) {
+      const got = await rs(v); check(got === want, 'SL over ' + v + '%: ' + got + ' not ' + want);
+    }
+    // An early fill does not change which alerts are wide (A stays at exactly 3%), and its target stays the plan's.
+    check(await page.evaluate(() => { const g = sigWithEarly({ side: 'long', entry: 100, stop: 97 }, 0.2), w = { m: 0.05, sl: 1, e: 0, done: 1, p: [[5 / 3, 0]], ta: -2 };
+      return tgtScore(g, w, tgtWide(SIG_TGTS.find(x => x.k === '2R'), 3), true).label === 'SL' && tgtScore(g, w, tgtWide(SIG_TGTS.find(x => x.k === '2R'), 2.5), true).label === 'Target'; }), 'early entry: the plan\'s own SL % counts');
+    // The report, opened from its button: 2.5% first.
+    const view = () => page.evaluate(() => { const c = document.getElementById('plCx'), one = s => s.replace(/\s+/g, ' ').trim(); return { a: one(c.querySelector('.cx-a').innerText), on: c.querySelector('[data-wx][aria-pressed="true"]').dataset.wx, rows: [...c.querySelectorAll('#plCxNums tbody tr')].map(tr => [...tr.children].map(x => one(x.textContent)).join(' ')) }; });
+    await page.evaluate(() => setSigWide(0));
+    await page.evaluate(() => plCxSet('wide'));
+    let v = await view();
+    check(v.on === '2.5' && v.a === 'Winning. 2 trades with an SL over 2.5% made +0.9R (+0.47R each). At 1.5R they do best: +2.9R.', 'report: ' + JSON.stringify(v));
+    const want = ['SL over 2.5%, now 2 50% +0.47 −1.04 +0.93', 'SL up to 2.5%, now 1 100% +1.92 0.00 +1.92', 'Over 2.5% at 1R 2 100% +0.97 0.00 +1.95', 'Over 2.5% at 1.5R 2 100% +1.47 0.00 +2.95', 'Over 2.5% at 2R 2 50% +0.47 −1.04 +0.93', 'Over 2.5% at 2.5R 2 0% −1.04 −2.09 −2.09', 'Over 2.5% at 3R 2 0% −1.04 −2.09 −2.09'];
+    check(JSON.stringify(v.rows) === JSON.stringify(want), 'report rows: ' + JSON.stringify(v.rows));
+    await page.click('#plCx [data-wx="3.5"]'); v = await view();
+    check(v.on === '3.5' && v.a === 'No alert here has an SL over 3.5%.', 'none over 3.5%: ' + JSON.stringify(v));
+    await page.click('#plCx [data-wx="3"]'); v = await view();
+    check(/^Winning\. 1 trade with an SL over 3% made \+2\.0R/.test(v.a), 'over 3%: only B: ' + v.a);
+    // Best settings' fast engine reads the same R as the tab (3%: -1.0437 + 1.4742 + 1.9174), and the bot is told it can't play it.
+    const eng = await page.evaluate(() => { const c = Object.assign(bsSnap(), { sigTgt: '2R', sigWide: 3 }); return [bsExact(c, bsCtx(c)).tot.toFixed(3), JSON.stringify(slotFull('trendline', c)).includes('"sigWide":3')]; });
+    check(eng[0] === '2.348' && eng[1], 'Best settings engine: ' + JSON.stringify(eng));
+    // Slots, the bot, Best settings and Reset know it.
+    const o = await page.evaluate(() => { setSigWide(3); const c = slotSnap('trendline'), d = BS_DIMS.find(x => x.id === 'wide'), out = { slot: c.sigWide, full: slotFull('trendline', {}).sigWide, txt: slotTxt(c), opts: d.opts(bsSnap()).length, one: d.opts(Object.assign(bsSnap(), { sigTgt: '1R' })).length, stay: bsOpt().off.includes('wide') };
+      resetSigRules(); out.off = wideRaw() === 0 && sigRulesDefault(); setSigTgt('1.5R'); setSigWide(3); out.note = document.getElementById('sigWideNote').innerText; return out; });
+    check(o.slot === 3 && o.full === 0 && /1\.5R if SL over 3%/.test(o.txt) && o.opts === 4 && o.one === 1 && o.stay && o.off && /needs Exit at above 1\.5R/.test(o.note), 'slot, Best settings, Reset: ' + JSON.stringify(o));
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Signals Wide SL (over 2.5 / 3 / 3.5% exits at 1.5R) and its report: by hand');
+  errs.forEach(e => { console.log('     ' + e); failures.push('wide SL: ' + e); });
+}
 // "SL" (lakky, 2026-11-10: "so many ways to see sl ... below or above candle, wick"):
 // each alert played with another stop, re-scored by hand. Two 4H trendline alerts at
 // 10:00 IST (04:30 UTC) on 1 Oct. 4H candles before it (newest first; the 04:00 UTC one
@@ -7787,9 +7849,9 @@ async function slTypeRun(seed) {
     const want = { '1R~': '+1.83R', '1R~wick': '+1.84R', '1R~body': '+1.79R', '1R~near': '+1.79R', '1R~pct': '+1.67R', '3R~pct': '+1.57R', '3R~': '-2.27R', '3R~wick': '-2.26R', '3R~body': '-2.33R', '2R~': '+0.78R', '2R~body': '+0.73R' };
     for (const [k, v] of Object.entries(want)) { const [t, s] = k.split('~'); const got = await cell(t, s); check(got === v, 'grid ' + k + ': ' + got + ' (want ' + v + ')'); }
     check(!(await page.$('#sigSlGrid tr[data-sl="next"]')), 'fib-only types are not offered on trendline alerts');
-    // Fixed 0.5% at the 1% exit: 1% / 0.5% = 2R - 0.1652 = +1.8348 on both.
+    // Fixed 0.5% at the 2.5R exit: 1.25% away, reached by both (+1.6%, -1.25%): 2.5R - 0.1652 = +2.3348 each.
     const saySl = await bkSameNumbers(page, check, 'sl');
-    check(saySl === "Fixed % 0.5% makes the most: +3.67R with the exit at 1%, against +1.83R for the alert's own SL. You use Wick 0.75% with the exit at 1R: +1.84R.", 'Breakdowns > SL type in a line: ' + saySl);
+    check(saySl === "Fixed % 0.5% makes the most: +4.67R with the exit at 2.5R, against \u22122.27R for the alert's own SL. You use Wick 0.75% with the exit at 1R: +1.84R.", 'Breakdowns > SL type in a line: ' + saySl);
     // Click a cell: SL type and target together; the demo account follows.
     await page.click('#sigSlGrid td[data-cell="2R~body"]');
     const picked = await page.evaluate(() => ({ t: state.ui.sigTgt, s: state.ui.sigSl.mode }));
@@ -8746,6 +8808,11 @@ const PARITY_COMBOS = [
   { name: 'fib 1.5R, entry 0.1% early', kind: 'fib', from: '2026-10-10', to: '2026-10-25', tgt: '1.5R', early: 0.1 },
   { name: 'TL 2R, wick SL, BE at 1R, entry 0.05% early', kind: 'trendline', from: '2026-10-10', to: '2026-10-25', tgt: '2R', sl: { mode: 'wick', gap: 0.75 }, stop: { mode: 'be', beAt: 1 }, early: 0.05 },
   { name: 'fib 2%, 1% SL, trail, entry 0.2% early, 20 candles', kind: 'fib', from: '2026-10-10', to: '2026-10-25', tgt: '2%', sl: { mode: 'pct', pct: 1 }, trail: { on: true, stepP: 0.25, gapP: 0.25 }, early: 0.2, hold: '20' },
+  // Wide SL (lakky, 2026-12-25): an SL over that % exits at 1.5R; and Exit at 2.5R.
+  { name: 'fib 2.5R', kind: 'fib', from: '2026-10-10', to: '2026-10-25', tgt: '2.5R' },
+  { name: 'fib 2R, 1.5R if SL over 3%', kind: 'fib', from: '2026-10-10', to: '2026-10-25', tgt: '2R', wide: 3 },
+  { name: 'TL 2.5R, 1.5R if SL over 2.5%, wick or body SL, 0.1% early, trail', kind: 'trendline', from: '2026-10-10', to: '2026-10-25', tgt: '2.5R', wide: 2.5, sl: { mode: 'near', gap: 0.75 }, early: 0.1, trail: { on: true, step: 0.25, gap: 0 } },
+  { name: 'TL 1R, wide SL 3% changes nothing', kind: 'trendline', from: '2026-10-10', to: '2026-10-25', tgt: '1R', wide: 3 },
   // Every condition (lakky, 2026-11-23: "do a backtest of all the alerts and make sure it matches with the
   // backtest of journal with all conditions"): the scanner's own results, fib Next level / L4 box SL, Levels on,
   // touches / breaks, tiny stops; every alert's fill and the strip's numbers are compared too.
@@ -8810,7 +8877,7 @@ async function parityRun() {
       await page.evaluate(c => {
         const u = state.ui;
         Object.assign(u, { sigKind: c.kind, sigChan: c.chan || '', sigMkt: 'all', sigMarket: c.market || '', sigAsset: '', sigPeriod: { mode: 'custom', from: c.from, to: c.to }, sigDay: '', sigCoins: '', mktFilter: '', mvFilter: '', sigSkipTiny: !!c.skipTiny,
-          sigTgt: c.tgt || '', sigHold: c.hold || 'tp', sigNoFee: !!c.nofee, sigLvl: c.lvl || '', sigLvlOff: c.lvlOff || [], sigTlType: c.tl || '', sigSec: 'edge', sigEarly: c.early || 0 });
+          sigTgt: c.tgt || '', sigWide: c.wide || 0, sigHold: c.hold || 'tp', sigNoFee: !!c.nofee, sigLvl: c.lvl || '', sigLvlOff: c.lvlOff || [], sigTlType: c.tl || '', sigSec: 'edge', sigEarly: c.early || 0 });
         u.sigSl = Object.assign({ mode: '', gap: 0.75, pct: 1 }, c.sl || {});
         u.sigStop = Object.assign({ mode: 'off', beAt: 1, shAt: 1, shTo: 0.75, beAtP: 1, shAtP: 1, shToP: 0.5 }, c.stop || {});
         u.sigTrail = Object.assign({ on: false, step: 0.25, gap: 0.25, stepP: 0.25, gapP: 0.25 }, c.trail || {});
@@ -9447,7 +9514,7 @@ async function proLapRun() {
       for (const k of ['overview', 'report', 'edge']) { setSigSec(k); await new Promise(r => setTimeout(r, 100)); const h = document.getElementById('pl_' + k); out[k] = [[...h.querySelectorAll('.cx-sw .cx-grp')].map(g => (g.getAttribute('aria-label') || '') + ':' + g.querySelectorAll('[aria-pressed]').length).join(), h.querySelectorAll('.pl-jump,.pl-grp').length]; }
       return out;
     });
-    check(JSON.stringify(grp) === JSON.stringify({ overview: [':6', 0], report: [':2,How it went:5,When:5,What works:5,Stops:3', 0], edge: [':1,The trade:6,When:3,Where:3,Compare:4', 0] }), 'buttons on top, in their groups: ' + JSON.stringify(grp));
+    check(JSON.stringify(grp) === JSON.stringify({ overview: [':6', 0], report: [':2,How it went:5,When:5,What works:5,Stops:4', 0], edge: [':1,The trade:6,When:3,Where:3,Compare:4', 0] }), 'buttons on top, in their groups: ' + JSON.stringify(grp));
     // Long tables: 10 rows, Show all opens every row and is kept after a redraw, Show less folds it back; short tables get no bar.
     const tf = await page.evaluate(async () => {
       const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
@@ -10678,7 +10745,7 @@ async function sigLightRun(seed) {
     let cp = await page.evaluate(() => { window.__sigAllRows = false; state.ui.sigAllRows = false; renderSignalsTable(); const vis = id => Array.from(document.querySelectorAll('#' + id + ' .sig-row')).filter(r => r.offsetHeight).map(r => r.dataset.k || 'period');
       const o = { which: vis('sigWhichPanel'), rules: vis('sigRulesPanel'), btn: document.querySelector('#sigRulesPanel .sig-more').innerText }; toggleSigRows();
       o.allRules = vis('sigRulesPanel').length; o.btnAll = document.querySelector('#sigRulesPanel .sig-more').innerText; toggleSigRows(); window.__sigAllRows = true; state.ui.sigAllRows = false; renderSignalsTable(); return o; });
-    check(cp.which.join() === 'period' && cp.rules.join() === 'tgt' && /^All filters \(8 more\)$/.test(cp.btn) && cp.allRules === 9 && /fewer/.test(cp.btnAll), 'compact filters: ' + JSON.stringify(cp));
+    check(cp.which.join() === 'period' && cp.rules.join() === 'tgt' && /^All filters \(9 more\)$/.test(cp.btn) && cp.allRules === 10 && /fewer/.test(cp.btnAll), 'compact filters: ' + JSON.stringify(cp));
     const before = await strip();
     let v = await page.evaluate(() => ({
       rows: Array.from(document.querySelectorAll('#sigRulesPanel .sig-row')).filter(r => r.offsetHeight).map(r => r.offsetHeight),
@@ -12020,7 +12087,7 @@ async function multiPickRun() {
       document.querySelector('#sigBestPicks button[data-d="tgt"][data-k="2R"]').click(); if (bsOpt().pick.tgt.join() !== '1R') bad.push('untick 2R ' + JSON.stringify(bsOpt().pick));
       bsSetOpt({ cmp: false });
       if (!document.querySelector('#sigBestCtl [data-bsinc]')) bad.push('May change rows are back');
-      if (bsOpt().off.join() !== '') bad.push('off restored ' + bsOpt().off.join());
+      if (bsOpt().off.join() !== 'wide') bad.push('off restored ' + bsOpt().off.join());
       return bad;
     });
     check(!c.length, 'compare setup: ' + c.join(' | '));
@@ -12216,8 +12283,8 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
-      check(out.rows === 23 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
+      check(out.ids === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.rows === 24 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
       check(out.rnd && out.rnd.k >= 0, 'random settings tried: ' + JSON.stringify(out.rnd));
@@ -12483,7 +12550,7 @@ async function bestSettingsOptionsRun() {
       document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="1"]').click();
       out.sum1 = (document.getElementById('sigBestKeepSum') || {}).textContent || '';
       const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'lvl', 'btcmv', 'asset', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx', 'lp'], base = bsSnap();
-      state.ui.bsOpt = { mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
+      state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
       // The count is filled in just after the card is drawn (a redraw never waits for it).
       out.counting = (document.getElementById('sigBestCount') || {}).textContent || '';
       for (let i = 0; i < 100 && /Counting/.test((document.getElementById('sigBestCount') || {}).textContent || 'Counting'); i++) await new Promise(r => setTimeout(r, 50));
@@ -12518,9 +12585,9 @@ async function bestSettingsOptionsRun() {
           const f = bsFast(c, ctx); if (!f) continue;
           if (f.st.n >= a.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN && !f.need.length) bq = Math.max(bq, sqn(f.st));
         }
-        state.ui.bsOpt = { mode: 'all', rank: 'sqn', off }; await bsRun();
+        state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'sqn', off }; await bsRun();
         out.sqn = { mode: BS.res.mode, byHand: bq, got: sqn(BS.res.combo.st), top: BS.res.top.map(t => sqn(t.st)) };
-        state.ui.bsOpt = { mode: 'quick', rank: 'sure', off }; await bsRun();
+        state.ui.bsOpt = { wd: 1, mode: 'quick', rank: 'sure', off }; await bsRun();
         const su = st => st.n > 1 && st.sd != null ? st.tot - 1.645 * st.sd * Math.sqrt(st.n) : -Infinity;
         out.sure = { got: su(BS.res.combo.st), top: BS.res.top.map(t => su(t.st)) }; }
       // v.340 Win rate (the 95% low end, Wilson) by hand on every mix: Every mix's answer is the best of them (its wins
@@ -12532,12 +12599,12 @@ async function bestSettingsOptionsRun() {
           const f = bsFast(c, ctx); if (!f) continue;
           if (f.st.n >= a.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN && !f.need.length) bw = Math.max(bw, wl(f.st));
         }
-        state.ui.bsOpt = { mode: 'all', rank: 'win', off }; await bsRun();
+        state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'win', off }; await bsRun();
         const R = BS_RANKS_BASE.find(x => x.k === 'win');
         out.win = { mode: BS.res.mode, byHand: bw, got: wl(BS.res.combo.st), top: BS.res.top.map(t => wl(t.st)), small: [R.v({ n: 10, wins: 9 }), R.v({ n: 1000, wins: 700 })], label: R.label }; }
       // v.392 Better than mine with a least Net R of 1R a month, by hand on every mix, all dates and the older 60%: Every mix's answers are the
       // best of them, no row under the limit is listed (or none makes it and the card says so), and your settings score 100 where they win.
-      { state.ui.bsOpt = { mode: 'all', rank: 'up', floor: 1, off }; await bsRun(); const U = BS.res, R = bsRankOf('up'), me = await bsScore(base, ctx), B = bsBase(me), rpm = st => st.tot / (st.days / 365.25 * 12);
+      { state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'up', floor: 1, off }; await bsRun(); const U = BS.res, R = bsRankOf('up'), me = await bsScore(base, ctx), B = bsBase(me), rpm = st => st.tot / (st.days / 365.25 * 12);
         let b1 = -Infinity, b2 = -Infinity; BS_SAFE.floor = 1; BS_SAFE.base = B;
         for (const rc of rules) for (const sc of sets) {
           const c = Object.assign(JSON.parse(J(rc)), JSON.parse(J(BS_KEYS.filter(k => !BS_RULE_KEYS.includes(k)).reduce((o, k) => (o[k] = sc[k], o), {}))));
@@ -12559,7 +12626,7 @@ async function bestSettingsOptionsRun() {
         for (const k of BS_DDS.slice(1)) {
           const L = bsDdOf(k), ok = s => +s.dd.toFixed(2) <= L.hi && +s.dd.toFixed(2) >= L.lo;
           if (out.dd.some(x => x.any === all.some(ok))) continue;
-          state.ui.bsOpt = { mode: 'all', rank: 'tot', dd: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
+          state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', dd: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
           const far = s => bsDdOff(k, s.dd);
           out.dd.push({ k, any, ddl: U.ddl, by: any ? Math.max(...I.map(s => s.tot)) : Math.min(...A.map(far)), got: any ? U.combo.st.tot : far(U.combo.st), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestDd, #sigBestDd') });
         }
@@ -12568,13 +12635,13 @@ async function bestSettingsOptionsRun() {
         out.wr = [];
         for (const k of BS_WRS.slice(1)) {
           const ok = s => +s.win.toFixed(1) >= k;
-          state.ui.bsOpt = { mode: 'all', rank: 'tot', wr: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
+          state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', wr: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
           out.wr.push({ k, any, wrl: U.wrl, by: any ? Math.max(...I.map(s => s.tot)) : Math.max(...A.map(s => +s.win.toFixed(1))), got: any ? U.combo.st.tot : +U.combo.st.win.toFixed(1), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestWr, #sigBestWr') });
         }
         BS_SAFE.wr = undefined; }
       // v.336 Every mix with the Losing phase: only Exit at and the Losing phase may change; its answer = the best by hand.
       { const offL = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt' && id !== 'lp');
-        state.ui.bsOpt = { mode: 'all', rank: 'tot', off: offL }; await bsRun(); const L = BS.res;
+        state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', off: offL }; await bsRun(); const L = BS.res;
         const incL = BS_DIMS.filter(d => offL.indexOf(d.id) === -1 && ctx.dims.indexOf(d) !== -1), cL = bsAllCount(incL, ref, ctx);
         let bestL = -Infinity, triedL = 0;
         for (const rc of cL.rules) for (const sc of cL.sets) {
@@ -12583,12 +12650,12 @@ async function bestSettingsOptionsRun() {
           if (f.st.n >= L.minN && f.tr.n >= BS_HALF_MIN && f.te.n >= BS_HALF_MIN && f.st.tot > bestL) bestL = f.st.tot;
         }
         out.lpEvery = { mode: L.mode, over: L.every && L.every.over, mixes: L.every && L.every.mixes, tried: triedL, sets: cL.sets.length, lpSets: cL.sets.filter(c => bsLpOn(c, ctx)).length, best: bestL, got: L.combo && L.combo.st.tot }; }
-      state.ui.bsOpt = { mode: 'all', rank: 'steady', off }; await bsRun(); const sv = BS.res, so = bsFast(sv.oos.cfg, ctx);
+      state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'steady', off }; await bsRun(); const sv = BS.res, so = bsFast(sv.oos.cfg, ctx);
       out.steady = { byHand: stBest, got: steady(sv.combo.st.n, sv.combo.tr, sv.combo.te), trByHand: trBest, trGot: steady(so.tr.n, so.t1, so.t2), cut2: ctx.cut2 < ctx.cut, totOfTot: a.combo.st.tot, tot: sv.combo.st.tot };
-      state.ui.bsOpt = { mode: 'deep', rank: 'tot', off }; await bsRun(); out.deep = BS.res.combo.st.tot;
-      state.ui.bsOpt = { mode: 'quick', rank: 'tot', off }; await bsRun(); out.quick = [BS.res.mode, BS.res.combo.st.tot];
+      state.ui.bsOpt = { wd: 1, mode: 'deep', rank: 'tot', off }; await bsRun(); out.deep = BS.res.combo.st.tot;
+      state.ui.bsOpt = { wd: 1, mode: 'quick', rank: 'tot', off }; await bsRun(); out.quick = [BS.res.mode, BS.res.combo.st.tot];
       // Best = average R a trade: the top list goes by it, and its first beats the Total R answer on it.
-      state.ui.bsOpt = { mode: 'all', rank: 'avg', off }; await bsRun(); const v = BS.res;
+      state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'avg', off }; await bsRun(); const v = BS.res;
       out.avg = { first: v.combo.st.avg, totFirst: a.combo.st.avg, head: (document.getElementById('sigBestAnswer') || {}).innerText || '' };
       v.top.forEach((t, i) => { if (i && t.st.avg > v.top[i - 1].st.avg + 1e-9) out.bad.push('avg: #' + (i + 1) + ' beats #' + i); });
       delete state.ui.bsOpt; BS.count = null; save();
@@ -12600,13 +12667,13 @@ async function bestSettingsOptionsRun() {
     check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
     check(modes.win && modes.win.mode === 'all' && modes.win.label === 'Win rate' && isFinite(modes.win.got) && Math.abs(modes.win.got - modes.win.byHand) < 1e-6 && modes.win.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9) && modes.win.small[0] < modes.win.small[1], 'Win rate: Every mix = the best by hand, the top list in its order, a few lucky trades rank low: ' + JSON.stringify(modes.win));
     check(modes.sure && isFinite(modes.sure.got) && modes.sure.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Sure R: the top list in its order: ' + JSON.stringify(modes.sure));
-    check(modes.keep0 === 'chan=ChannelAll channelsStays | mkt=MarketAllStays | cap=Max tradesOffStays | one=One trade per coinOffStays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
+    check(modes.keep0 === 'wide=Wide SLoffStays | chan=ChannelAll channelsStays | mkt=MarketAllStays | cap=Max tradesOffStays | one=One trade per coinOffStays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Wide SL off · Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
       && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
-      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp',
+      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp',
       'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
-    check(/^🔒 Stayed as you have it: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+$/.test(modes.kept) && /^Every mix · best = Total R(?: · fall under \d+%)? · \d+ of \d+ may change$/.test(modes.optLine),
+    check(/^🔒 Stayed as you have it: (?:Wide SL .+ · )?SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+$/.test(modes.kept) && /^Every mix · best = Total R(?: · fall under \d+%)? · \d+ of \d+ may change$/.test(modes.optLine),
       'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
-    check(modes.chips === 'tgt,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.off1 === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp,part' && modes.off2 === 'chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp' && modes.offRules === 'type,grade,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.offBack === 'type,grade' && modes.offRules2 === 'type,grade,tgt,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 16/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+    check(modes.chips === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.off1 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp,part' && modes.off2 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp' && modes.offRules === 'wide,type,grade,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.offBack === 'wide,type,grade' && modes.offRules2 === 'type,grade,tgt,wide,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 16/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
     check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
     check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
     check(modes.lpEvery.mode === 'all' && !modes.lpEvery.over && modes.lpEvery.mixes === modes.lpEvery.tried && modes.lpEvery.lpSets >= 3 && isFinite(modes.lpEvery.best) && Math.abs(modes.lpEvery.best - modes.lpEvery.got) < 1e-9, 'Every mix tries the Losing phase too, = the best by hand: ' + JSON.stringify(modes.lpEvery));
@@ -12936,7 +13003,7 @@ async function bestSettingsViewsRun() {
       const half = Math.max(8, Math.round(small.universe / 2));
       check(small.universe === small.allN && small.inView < small.universe && small.universe >= 20 && small.universe < 60 && small.small && !small.widen, 'a 20-59 alert view is searched, over all dates (not the Period\'s ' + small.inView + '): ' + JSON.stringify([small.inView, small.allN, small.universe, small.small]));
       check(small.minN === half && small.minTrain === Math.max(8, Math.round(small.split.nTrain / 2)) && small.luckMin === Math.min(15, Math.max(5, Math.round(Math.min(small.split.nTrain, small.split.nTest) / 2))), 'bars scaled to the view (half the alerts): ' + JSON.stringify([small.minN, half, small.minTrain, small.luckMin, small.split]));
-      check(small.rows === 23 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
+      check(small.rows === 24 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
       check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && new RegExp('all dates \\(2026-10-\\d\\d to ' + today + '\\)').test(small.note), 'small-sample note: ' + small.note);
       // The Scanner row of Exit targets compared with Early entry on: the scanner's own results (it read 0 alerts,
       // "no scanner result for these alerts", because the early copies have none). Expected from the raw alerts.
@@ -15639,7 +15706,7 @@ const CHECKS = [
   demoAccountRun, demoRealRun, demoBotRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
-  earlyEntryRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
+  earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,

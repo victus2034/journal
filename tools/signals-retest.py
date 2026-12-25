@@ -66,6 +66,8 @@ Exit at (1R-3R, 1-3%):
   after the stop check; another share at the Move SL trigger when "book" is set. Shares of the
   whole position, lowest level first. Without Trail TP a level at or past the target books
   nothing. Fees stay one round trip.
+- Wide SL (wide: 2.5 / 3 / 3.5): an alert whose stop is more than wide% from its own entry is played with a
+  1.5R target when the picked R target is above 1.5R.
 - Early entry: the order fills early% before the entry; break alerts keep theirs. Only the fill
   moves; the trade is played in the alert's R, then counted from the fill to the stop:
   (R x risk - adv) / (risk + adv), the fee on the fill's own stop %.
@@ -711,6 +713,9 @@ def main(argv):
         tg = c["tgt"]
         pc = tg.endswith("%")
         tR = float(tg[:-1]) / risk if pc else float(tg[:-1])
+        wide = float(c.get("wide") or 0)
+        if wide and not pc and tR > 1.5 and risk > wide + 1e-9:
+            tR = 1.5  # Wide SL (journal v.402)
         inR = (lambda v: v / risk) if pc else (lambda v: v)
         st = c.get("stop") or {}
         mv_at = mv_to = None
