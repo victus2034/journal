@@ -19657,7 +19657,7 @@
       let b = await bsBeam(starts, ctx, sel, dims, minN, rank, wide);
       for (let n = 1; n <= more && !BS.stop && bsOut(b.sc[sel], bsHalves(b.sc, sel)[2]); n++) {
         if (BS.prog) BS.prog.step = step + ", no mix inside your limits yet: try " + (n + 1) + " of " + (more + 1);
-        const rnd = bsRng(seed + n * 7919), st = [];
+        const rnd = bsRng(seed + n * 7919 + BS_RANKS.findIndex(x => x.k === rank) * 104729), st = [];   // each Best means its own, so Every way looks in more places
         for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
         const a = await bsBeam(st, ctx, sel, dims, minN, rank, wide, n), seen = new Set(), cands = b.cands.concat(a.cands).sort(cmp).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
         b = { cfg: cands[0].cfg, sc: cands[0], tried: b.tried + a.tried, cands };
