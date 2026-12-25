@@ -13853,7 +13853,7 @@ async function botSettingsRun(seed) {
       if (putFail) return route.fulfill({ status: 500, headers: h, body: '{"message":"server error"}' });
       if ((file ? 'sha' + sha : undefined) !== b.sha || b.branch !== 'main') return route.fulfill({ status: 422, headers: h, body: '{"message":"wrong sha"}' });
       file = Buffer.from(b.content, 'base64').toString('utf8'); sha++; puts.push(JSON.parse(file));
-      return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ content: { sha: 'sha' + sha } }) });
+      return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ content: { sha: 'sha' + sha }, commit: { sha: 'c0ffee' + String(sha).padStart(4, '0') } }) });
     }
     return route.fulfill({ status: 404, headers: h, body: '{"message":"Not Found"}' });
   });
@@ -14163,6 +14163,44 @@ async function botSettingsRun(seed) {
     check(/On the live bot$/.test(await addRow('trendline1')) && !(await page.$('#botSetAddList [data-botaddlive="trendline1"]')), 'it cannot go in twice: ' + await addRow('trendline1'));
     check(/On the live bot/.test(await txt('#botStrats')) && !/once saved/.test(await txt('#botStrats [data-botcustom="' + added.custom[0].id + '"]')), 'its card says it is on the bot');
     if (process.env.SHOT) { await page.addStyleTag({ content: '#toastContainer{display:none!important}' }); await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; renderBotSettings(); }); for (const w of [1536, 820, 393]) { await page.setViewportSize({ width: w, height: 900 }); await page.screenshot({ path: process.env.SHOT + 'set' + w + '.png' }); } }
+    // 6f. Dates and previous strategies (v.411; lakky, 2026-12-25: "add date beside the Trendline slot 1 ... add date in previous or
+    // removed strateies and also keep previous stratiges"): from the saved versions, each strategy by its own id, kept for good.
+    const day = s => Date.parse(s + '+05:30') / 1000, id1 = added.custom[0].id;
+    await page.evaluate(([t, id1]) => {
+      const cfg = state.sigSlots.trendline[1].cfg, x = (id, name, slot, bot) => ({ id, name, kind: 'trendline', slot, at: '2026-11-11T10:00:00Z', cfg, bot: bot ? { id } : null, why: bot ? [] : ['x'] });
+      const now = state.ui.botHist && state.ui.botHist.list.slice(-1)[0], v = (sha, s, set) => ({ sha, at: s * 1000, by: '', set }), off = { breaks: false, fib: false, trend: false };
+      const old = x('coldslot2', 'Trendline slot 2', 2, 1), same = x('coldslot1', 'Trendline slot 1', 1, 1);
+      delete state.stratLog;
+      state.ui.botHist = { list: [v('aaaaaa1', t[0], {}), v('aaaaaa2', t[1], { custom: [old] }), v('aaaaaa3', t[2], Object.assign({ custom: [old, x('coldslot1', 'Trendline slot 1', 1, 0)] }, off)),
+        v('aaaaaa4', t[3], Object.assign({ custom: [same] }, off)), v('aaaaaa5', t[4], off)].concat(now ? [now] : [v('aaaaaa6', Date.now() / 1000, Object.assign({ custom: botStratList(botWanted(false).cfg) }, off))]), read: Date.now(), err: '' };
+      const o = (id, cname, cid, at, r, st) => ({ id, pair: 'B-' + id + '_USDT', side: 'long', qty: 1, placed: at, fill: at, exit: st ? 0 : at + 9000, status: st || 'closed', price: 10, sl: 9, kind: 'TL BR', why: '', setup: 'custom', cname, cid, lvl: '', plan: 10, r: st ? null : r, pnl: st ? null : r * 2, risk: 2, rules: 0 });
+      state.ui.botOrders.list = state.ui.botOrders.list.filter(y => y.setup !== 'custom').concat([o('AA', 'Trendline slot 2', 'coldslot2', t[1] + 9000, 1.5), o('BB', 'Trendline slot 2', '', t[2] - 9000, -1), o('CC', 'Trendline slot 2', 'coldslot2', t[2] + 900, 0, 'open'),
+        o('DD', 'Trendline slot 1', '', t[3] + 9000, -1), o('EE', 'Trendline slot 1', id1, Date.now() / 1000 - 60, 2)]);
+      stratLogTake(); state.ui.botDraft = null; botSetMemo = null; renderBotSettings();
+    }, [[day('2026-11-10T10:00:00'), day('2026-11-11T20:33:00'), day('2026-11-15T20:11:00'), day('2026-11-23T14:12:00'), day('2026-11-23T21:59:00')], id1]);
+    const Y = '( 2026)?', prev = id => txt('#botPrev [data-botprev="' + id + '"]'), cardNow = await txt('#botStrats [data-botcustom="' + id1 + '"]');
+    const savedAt = await page.evaluate(id => balTimeText(botStratTime(id).last), id1);
+    check(cardNow.replace(/ \d{4},/, ',').includes('Trendline slot 1 on auto trade since ' + savedAt) && Math.abs(Date.now() - await page.evaluate(id => botStratTime(id).last, id1)) < 300e3 && /So far: 1 closed · \+2\.00R/.test(cardNow), 'the date beside its name, and only its own result: ' + cardNow.slice(0, 260));
+    const p2 = await prev('coldslot2'), p1 = await prev('coldslot1'), pf = await prev('fib');
+    check(/^Previous strategies \(5\)/.test(await txt('#botPrev')) && await page.$$eval('#botPrev [data-botprev]', c => c[0].dataset.botprev) === 'coldslot1', 'every one that was on, the last removed first: ' + (await txt('#botPrev')).slice(0, 200));
+    check(new RegExp('Added 11 Nov' + Y + ', 8:33 PM Removed 23 Nov' + Y + ', 2:12 PM Ran for 12 days 2 \\+1 open closed 1W 1L wins \\+0\\.50R total R', 'i').test(p2), 'old slot 2, its dates and result by hand: ' + p2);
+    check(new RegExp('Added 23 Nov' + Y + ', 2:12 PM Removed 23 Nov' + Y + ', 9:59 PM Ran for 8 hours 1 closed 0W 1L wins -1\\.00R total R', 'i').test(p1), 'the same name before is its own card, from when it went live: ' + p1);
+    check(new RegExp('Removed 15 Nov' + Y + ', 8:11 PM').test(pf) && /On (first trade|before) /.test(pf) && !/Ran for/.test(pf), 'a built-in from before the first saved version: ' + pf);
+    // The log: checked, synced, the same from both sides, and an old device's copy does not bring a removed one back.
+    const log = await page.evaluate(() => {
+      const L = state.stratLog, js = JSON.stringify, stale = L.filter(e => e.id === 'coldslot2').map(e => Object.assign({}, e, { to: 0 })), late = [{ id: 'coldslot2', from: L.find(e => e.id === 'coldslot2').from + 5e6, to: 0, cut: true, x: stale[0].x }];
+      const out = [js(mergeStratLog(L, stale)) === js(L), js(mergeStratLog(stale, L)) === js(L), js(mergeStratLog(late, L)) === js(L), js(mergeStratLog(null, L)) === js(L), js(syncPayload(state).stratLog) === js(L),
+        js(mergeState(Object.assign({}, state, { stratLog: undefined }), Object.assign({}, state)).stratLog) === js(L), cleanStratLog([{ id: 'x"><b>', from: 1 }, { id: 'coldslot2', from: 5 }, 3]) === null];
+      // the saved versions roll over: what was kept stays
+      const keep = state.ui.botHist; state.ui.botHist = Object.assign({}, keep, { list: keep.list.slice(-1) }); out.push(!stratLogTake() || js(state.stratLog.filter(e => e.to)) === js(L.filter(e => e.to))); state.ui.botHist = keep; state.stratLog = L; return out.join(' ');
+    });
+    check(!/false/.test(log), 'the log merges and keeps: ' + log);
+    if (process.env.SHOT) { await page.addStyleTag({ content: '#toastContainer{display:none!important}' }); for (const w of [1536, 820, 393]) { await page.setViewportSize({ width: w, height: w === 393 ? 2600 : 1300 }); await page.screenshot({ path: process.env.SHOT + 'prev' + w + '.png' }); } }
+    await page.evaluate(() => { state.ui.botOffShow = true; switchTab('signals'); setSigKind('auto'); state.ui.vw = Object.assign({}, state.ui.vw, { bot: 'strats' }); renderSignalsTable(); });
+    const desk = await txt('#botDeskStrats');
+    check(new RegExp('Trendline slot 1 since ').test(desk) && new RegExp('Trendline slot 2 11 Nov' + Y + ', 8:33 PM to 23 Nov' + Y + ', 2:12 PM').test(desk) && /With turned off \(\d\)/.test(await txt('#botOffShow')), 'Live bot, Strategies: dates under each name: ' + desk.slice(0, 500) + ' ' + await txt('#botOffShow'));
+    if (process.env.SHOT) for (const w of [1536, 393]) { await page.setViewportSize({ width: w, height: 1300 }); await page.screenshot({ path: process.env.SHOT + 'desk' + w + '.png' }); }
+    await page.evaluate(() => { state.ui.botOffShow = false; openSettings('bot', 'strats'); });
     // a write that fails keeps both in the draft
     putFail = true; await page.evaluate(() => { const x = state.sigSlots.trendline[1]; state.sigSlots.trendline[2] = JSON.parse(JSON.stringify(x)); state.ui.botDraft = null; botSetMemo = null; botStratAdd('trendline', 2); });
     await page.evaluate(() => botStratAddLive('trendline', 3)); putFail = false;
