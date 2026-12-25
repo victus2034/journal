@@ -12879,6 +12879,15 @@ async function searchLanesRun() {
         const w = () => document.querySelector('#sigBestAllT .bs-w'), h = () => w().querySelector('span').clientHeight, h0 = h(), l0 = parseFloat(getComputedStyle(w()).lineHeight), cut = w().querySelector('span').scrollHeight > h0; w().querySelector('button').click(); const h1 = h(); renderBestCard(); const h2 = h(); w().querySelector('button').click();
         out.cut = [cut, h0 <= l0 * 2 + 2, h1 > h0, h2 === h1, h() === h0]; x0.diff = d0; BS.wide = null; renderBestCard(); if (ks() !== base) out.sortBad.push('back');
         const over = Array.from(document.querySelectorAll('#sigBestAllT th')).filter(t => t.scrollWidth > t.clientWidth + 1).map(t => t.textContent); out.fit = [innerWidth, over.join(), getComputedStyle(document.querySelector('.bs-sorts')).display, getComputedStyle(document.querySelector('#sigBestAllT thead')).display]; }
+        // No way inside your limits: every row shows, each marked, with the nearest named. One that fits: only that one, the others left out.
+        { const rows = BS.all.rows, T = () => Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')), ks = () => T().map(t => t.dataset.bsall).join(), base = ks(), G = rows.filter(x => x.grp === 'rank' && x.st), R0 = rows.map(x => x.low), see = () => [T().length, document.querySelectorAll('#sigBestAllT .bs-miss').length, document.getElementById('plAllLow').textContent], rpm = x => x.st.tot / x.st.days * 365.25 / 12, most = Math.max(...G.map(rpm));
+          rows.forEach(x => { x.low = 1e4; }); renderBestCard(); const s1 = see(), say = document.getElementById('sigBest').textContent.includes('No mix fits your limits');
+          G[0].low = 0; renderBestCard(); const s2 = see(); rows.forEach((x, i) => { x.low = R0[i]; }); renderBestCard();
+          out.miss = [s1[0] === G.length && s1[1] === G.length, /^No mix fits your least Net R \(10000\.00R a month\)/.test(s1[2]) && s1[2].includes(Math.abs(most).toFixed(2) + 'R a month'), say, s2[0] === 1 && s2[1] === 0 && /^Left out: /.test(s2[2]), ks() === base]; }
+        // Deep / Thorough try again from other mixes while the best is outside your limits, 3 more times at most, and keep the best of all tries.
+        { const b0 = window.bsBeam, was = Object.assign({}, BS_SAFE), climb = async tots => { let n = 0; window.bsBeam = async () => { const p = { n: 40, tot: tots[n], avg: 1, wins: 20, win: 50, dd: 5, days: 365.25 }, sc = { cfg: { i: n }, st: p, tr: p, te: p, t1: p, t2: p, left: 0 }; n++; return { cfg: sc.cfg, sc, tried: 1, cands: [sc] }; }; const r = await bsClimb([{}], {}, 'st', [], 30, 'win', true, BS_CLIMBS, 5); return n + ':' + r.sc.st.tot; };
+          Object.assign(BS_SAFE, { floor: 10, lim: 0, mpos: false, every: 0, wait: 0, dd: undefined, wr: undefined, base: null });
+          try { out.climb = [await climb([130, 200, 300, 400]), await climb([50, 30, 125, 400]), await climb([50, 70, 60, 40, 500])].join(); BS_SAFE.floor = 0; out.climb += ',' + await climb([-5, 9, 9, 9]); } finally { window.bsBeam = b0; Object.assign(BS_SAFE, was); } }
         vwSet('best', 'past'); plBsSet('past', 'every'); await rd();
         const ids = () => [...document.querySelectorAll('[data-bspw]')].map(x => x.dataset.bspw).join(), a = txt('#sigBestPastW0'), b = txt('#sigBestPastW1'), first = ids() === m.id + ',old1';
         BS.all.pid = m.id; BS.all.running = true; renderBestCard(); await rd(); const run = ids() === 'old1,old2' && !document.querySelector('.bs-pw .pl-a[disabled]'); BS.all.running = false;
@@ -12906,6 +12915,8 @@ async function searchLanesRun() {
     check(r.goOn && r.on.join() === 'true,true,1R,2,14,true', 'a run cut short goes on from there, on its own settings: ' + JSON.stringify([r.goOn, r.on]));
     check(r.single.join() === 'true,true,3,one' && r.del === 2, 'Find best settings outside the page = in it, kept, and deleted: ' + JSON.stringify([r.single, r.del]));
     check(!r.sortBad.length && r.cut.every(Boolean), 'Every way: column titles sort, long mixes fold: ' + JSON.stringify([r.sortBad, r.cut]));
+    check(r.climb === '1:130,3:125,4:70,1:-5', 'a search outside your limits tries again: ' + r.climb);
+    check(r.miss.every(Boolean), 'Every way: with no mix inside your limits the nearest ones show, marked: ' + JSON.stringify(r.miss));
     check(r.pastWays.every(Boolean), 'Past results, Every way: the last two runs in full, without the one running, and Use: ' + JSON.stringify(r.pastWays));
     check(r.days.every(Boolean), 'a kept result is drawn with the candles its search had: ' + JSON.stringify(r.days));
     check(r.idle <= 3, 'a free place stayed empty while searches waited: ' + r.idle);

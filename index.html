@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.404">
+  <meta name="app-version" content="2026-12-25.405">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1256,6 +1256,7 @@
     .bk-tag{display:inline-block;font-size:11px;font-weight:600;line-height:17px;padding:0 6px;margin-left:.35rem;border-radius:4px;border:1px solid var(--line2);background:var(--surface);color:var(--mut);vertical-align:1px;white-space:nowrap}
     /* Auto trade (v.365): the bot's status and last alerts are on its desk (Status, Activity), so the strip that repeats them is the older look's. */
     body.pro-lap #sigBot>:is([data-bothead],[data-botonlinewrap]){display:none}
+    .bk-tag.bs-miss{white-space:normal;margin-left:0;color:var(--neg,#b42318)}
     .bk-tag.best{background:var(--ink);color:var(--paper);border-color:var(--ink)}
     .bk-g td{height:42px;padding-top:.3rem;padding-bottom:.3rem;border:0}.bk-g td.nm{font-weight:600}
     .pl-t.bk-g tbody td.bk-c{cursor:pointer;border:solid var(--surface);border-width:2px 0 0 2px;background:color-mix(in srgb,var(--pos) var(--w),var(--surface))}
@@ -19629,7 +19630,7 @@
       const a = first ? 0.6 : 1.5 / (rounds + 1.5);
       return Math.min(0.97, round ? a + (1 - a) * (round - 1 + at) / (rounds - 1) : a * at);
     }
-    async function bsBeam(starts, ctx, sel, dims, minN, rank, wide) {
+    async function bsBeam(starts, ctx, sel, dims, minN, rank, wide, nth) {
       const cmp = bsCmp(rank, sel, minN), pool = [], seen = new Set(), BEAM = wide ? BS_BEAM_T : BS_BEAM, ROUNDS = wide ? BS_ROUNDS_T : BS_ROUNDS;
       const add = async c => { const k = bsKeyOf(c); if (seen.has(k)) return; seen.add(k); pool.push(await bsScore(c, ctx, k)); };
       for (const c of starts) await add(bsFix(c, ctx));
@@ -19637,13 +19638,31 @@
       let beam = top(), was = beam.map(s => JSON.stringify(s.cfg)).join("\n");
       for (let round = 0; round < ROUNDS && !BS.stop; round++) {
         if (BS.prog) BS.prog.round = round + 1;
-        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st"); for (const o of bsMoves(dim, b.cfg, ctx)) { if (BS.stop) break; await add(o.cfg); } }
+        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = ((nth || 0) + bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st" && !nth)) / ((nth || 0) + 1); for (const o of bsMoves(dim, b.cfg, ctx)) { if (BS.stop) break; await add(o.cfg); } }
         beam = top();
         const now = beam.map(s => JSON.stringify(s.cfg)).join("\n");
         if (now === was) break;
         was = now;
       }
       return { cfg: beam[0].cfg, sc: beam[0], tried: pool.length, cands: pool.slice().sort(cmp).slice(0, BS_ROB_K) };
+    }
+    // Climb again (v.405, lakky 2026-12-25: "if i give full freedom it will find me a best setup"): a beam can end on a mix outside your limits
+    // (least Net R, Max DD, Biggest fall, least win rate) although one inside them is there. Below a limit every Best means climbs by the
+    // shortfall alone, so they all stopped on the same mix (from Scanner exits: +365R, with +537R there to find). While its best is outside,
+    // it starts again from other random mixes, more times at most, and the best of all the climbs counts.
+    const BS_CLIMBS = 3, BS_CLIMBS_WF = 1;
+    const bsOut = (s, m) => !!s && (bsPenR(s, m) < 0 || bsPenD(s) < 0 || bsPenW(s) < 0 || (BS_SAFE.lim > 0 && s.ddp > BS_SAFE.lim));
+    async function bsClimb(starts, ctx, sel, dims, minN, rank, wide, more, seed) {
+      const cmp = bsCmp(rank, sel, minN), step = BS.prog ? BS.prog.step : "";
+      let b = await bsBeam(starts, ctx, sel, dims, minN, rank, wide);
+      for (let n = 1; n <= more && !BS.stop && bsOut(b.sc[sel], bsHalves(b.sc, sel)[2]); n++) {
+        if (BS.prog) BS.prog.step = step + ", no mix inside your limits yet: try " + (n + 1) + " of " + (more + 1);
+        const rnd = bsRng(seed + n * 7919), st = [];
+        for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
+        const a = await bsBeam(st, ctx, sel, dims, minN, rank, wide, n), seen = new Set(), cands = b.cands.concat(a.cands).sort(cmp).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
+        b = { cfg: cands[0].cfg, sc: cands[0], tried: b.tried + a.tried, cands };
+      }
+      return b;
     }
     // Robust value of a scored mix on one part (sel): the lower median of what best means over the mix and every mix
     // one setting away (inc), with how many of those neighbours make money there and their median R a trade.
@@ -19832,7 +19851,7 @@
           const wide = m === "thor", rnd = bsRng(20261220 + k), st = [ref];
           for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(ref, fx, inc, rnd));
           st.push(...bsWide(ref, fx, inc));
-          const b = await bsBeam(st, fx, "tr", inc, minTr, opt.rank, wide); pick = b.sc; cands = b.cands;
+          const b = await bsClimb(st, fx, "tr", inc, minTr, opt.rank, wide, BS_CLIMBS_WF, 20261220 + k); pick = b.sc; cands = b.cands;
         }
         if (opt.rob && pick) { const rb = await bsRobust(cands && cands.length ? cands : [pick], fx, "tr", inc, opt.rank, minTr); if (rb.list[0] && bsOk(rb.list[0], minTr, "tr")) pick = rb.list[0]; }
         if (!pick || !bsOk(pick, minTr, "tr")) { fold.none = true; continue; }
@@ -20049,13 +20068,13 @@
             for (let i = 0; i < nS; i++) starts.push(bsRandom(ref, ctx, inc, rnd));
             starts.push(...bsWide(ref, ctx, inc));
             BS.prog.step = (wide ? "Thorough" : "Deep") + ": every setting together";
-            full = (await bsBeam(starts, ctx, "st", inc, res.minN, opt.rank, wide)).sc;
+            full = (await bsClimb(starts, ctx, "st", inc, res.minN, opt.rank, wide, BS_CLIMBS, 20261202)).sc;
             // The check may not start from anything the newest 40% helped pick (each setting's own best did).
             const st2 = [ref];
             for (let i = 0; i < nS; i++) st2.push(bsRandom(ref, ctx, inc, rnd));
             st2.push(...bsWide(ref, ctx, inc));
             BS.prog.step = "Out-of-sample check: " + (wide ? "Thorough" : "Deep") + " on the older 60% only";
-            const tb = await bsBeam(st2, ctx, "tr", inc, res.minTrain, opt.rank, wide);
+            const tb = await bsClimb(st2, ctx, "tr", inc, res.minTrain, opt.rank, wide, BS_CLIMBS, 20261203);
             trS = tb.sc; trCands = tb.cands;
           }
           // Robust pick on the older 60% too, so the fair test checks the same way of picking.
@@ -20485,9 +20504,11 @@
       return bsPastLine;
     }
     // What Compare every way keeps of one search.
+    // The other limits a mix had to stay inside, beside the least Net R, in words.
+    const bsLimsTxt = f => [f.dd ? "Max DD " + bsDdTxt(f.dd).replace(/^U/, "u") : "", f.wr ? "win rate " + f.wr + "%+" : "", f.lim ? "Biggest fall " + f.lim + "%" : ""].filter(Boolean).join(", ");
     function bsAllRow(r) {
       if (!r || r.err || r.tooFew || !r.combo) return { err: r && r.err ? r.err : r && r.tooFew ? "too few alerts" : "no result" };
-      return { ran: r.mode, low: r.floor && r.floor.miss ? r.floor.need : 0, ddx: r.ddl && r.ddl.miss ? r.ddl.k : '', wrx: r.wrl && r.wrl.miss ? r.wrl.k : 0, cfg: r.combo.cfg, diff: r.combo.diff || [], st: r.combo.st, fair: r.oos && r.oos.test, v: bsVerdict(r), wf: r.wf && r.wf.used ? { n: r.wf.n, tot: r.wf.tot, avg: r.wf.avg, up: r.wf.up, used: r.wf.used } : null, stopped: !!r.stopped };
+      return { ran: r.mode, low: r.floor && r.floor.miss ? r.floor.need : 0, ddx: r.ddl && r.ddl.miss ? r.ddl.k : '', wrx: r.wrl && r.wrl.miss ? r.wrl.k : 0, lims: bsLimsTxt(r.safe || {}), cfg: r.combo.cfg, diff: r.combo.diff || [], st: r.combo.st, fair: r.oos && r.oos.test, v: bsVerdict(r), wf: r.wf && r.wf.used ? { n: r.wf.n, tot: r.wf.tot, avg: r.wf.avg, up: r.wf.up, used: r.wf.used } : null, stopped: !!r.stopped };
     }
     // How many searches at a time: your pick on this device, else by its processor (one core stays free) and
     // memory (a full Deep search takes about 2 GB; browsers often say 8 for any more than that, so 3 needs 16 said).
@@ -21357,7 +21378,7 @@
       const p = BS.prog; if (!p) return null;
       if (!p.plan) { const l = (BS.all && BS.all.helpers || []).filter(h => h.job).map(h => h.prog ? h.prog.left : null); return l.length && l.every(x => x != null) ? Math.max(...l) : null; }   // this page waits for the helpers
       const now = bsPartOf(p.step), f = p.f != null ? p.f : p.total ? (p.done || 0) / p.total : null;
-      const own = bsLeft(p.plan, p.took, now, (Date.now() - p.at) / 1000, f);
+      const own = bsLeft(p.plan, p.took, now, (p.took[now] || 0) + (Date.now() - p.at) / 1000, f);   // a part can have more than one step (bsClimb's next try)
       const a = BS.all; if (own == null || !a || !a.running || !a.ways) return own;
       const secs = (Date.now() - p.t0) / 1000 + own, hs = (a.helpers || []).filter(h => h !== a.lead);
       const wait = a.ways.map(m => {
@@ -29695,6 +29716,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.405', pr: 310, title: 'Best settings: no more empty table, and it tries again', pts: ['Signals → Best settings → Every way: when no mix fits your limits (least Net R, Max DD, least win rate), the nearest ones show, each marked with what it misses. Before, the table was empty.', 'Deep and Thorough: a search that ends outside your limits starts again from other mixes, up to 3 more times. Several Best means used to stop on the same mix under your least Net R while a better one was there.', 'The line under the table says which of your other limits count too.'] },
       { v: '2026-12-25.404', pr: 308, title: 'Wide SL: are far targets winning or losing, and Exit at 2.5R', pts: ['Signals → Backtest report → new button Wide SL: pick SL over 2.5%, 3% or 3.5% and see if those alerts win or lose, next to the rest, and what the same trades make at 1R, 1.5R, 2R, 2.5R and 3R.', 'Signals → How each trade is played → new row Wide SL: alerts with an SL over 2.5%, 3% or 3.5% exit at 1.5R; the rest keep your Exit at (2R, 2.5R or 3R). Best settings can try it (What may change), Saved slots keep it. The live bot does not play it yet: a slot with it on says Backtest only.', 'Exit at has 2.5R, in Signals and Analysis.'] },
       { v: '2026-12-25.403', pr: 309, title: 'Every way: shorter rows, sort by any column', pts: ['Signals → Best settings → Every way: Best mix it found shows two lines. Show all opens the full wording of that row, Show less folds it again. Past results too.', 'Tap a column title (Trades to Verdict) to sort: first tap low to high, second tap high to low, third tap back to the usual order. Max DD sorts by how deep the fall is. On a phone or iPad there is a Sort by list above the rows.'] },
       { v: '2026-12-25.401', pr: 307, title: 'Honest Trail TP numbers, and more room to save', pts: ['A moved stop (Trail TP, Move SL) is now priced as the live bot can really get it: if the candle that moved the stop closes back past it, the trade ends at that close. Before, it always got the full stop price, so results with the SL at the TP reached read about 17-33% too high. Checked on real 1-minute CoinDCX prices.', 'Saving: if this browser ever fills up, prices it can read again make way before any trade does. BTC prices moved to the large store.', 'What makes the difference needs 30 trades before it names a best group. Auto trade → Result says when the worst fall is bigger than half your wallet.'] },
@@ -32857,7 +32879,7 @@
           const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next.', idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
           if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : part ? ['The last run stopped at ', part.n + ' of ' + part.total, '. Those are kept: Go on searches only the others, with the settings it started from.' + (BS.died ? ' The browser ran out of memory last time, so it now does ' + cxN(BS.died, 'search').replace('searchs', 'searches') + ' at a time.' : '')] : ['', 'Not run yet', '. ' + idle], ctl: bsLanesHtml(run), main: run ? prog() : '' };
           const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), top = a.running ? null : plBsWayTop(a);
-          return { q, act, ctl: plBsSeg('all', S) + plBsSortCtl() + bsLanesHtml(run), note: a.sig !== bsSig() ? ['Your settings or the alerts changed since this ran: Run again for numbers that match.'] : [], a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : ['', 'None could be checked', ' on alerts it never saw.'],
+          return { q, act, ctl: plBsSeg('all', S) + plBsSortCtl() + bsLanesHtml(run), note: a.sig !== bsSig() ? ['Your settings or the alerts changed since this ran: Run again for numbers that match.'] : [], a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : plBsNone(a, s) ? ['', 'No mix fits your limits', '. The nearest ones are below.'] : ['', 'None could be checked', ' on alerts it never saw.'],
             main: (a.running ? prog() : '') + plBsWays(a, s, top, i => 'bsUseAll(' + i + ')', { id: 'sigBestAllT' }),
             how: how + ' ' + (s === 'rank' ? 'Search: ' + bsModeOf(a.mode).label + '.' : 'Best means: ' + bsRankOf(a.rank).label + '.'),
             more: plBsWayLow(a, s, 'plAllLow') };
@@ -32904,14 +32926,25 @@
     const PL_BSWH = () => plBsH('newkradxyu').concat([['Verdict']]);
     // The same on cards, which have no column titles.
     const plBsSortCtl = () => { const o = BS.sort; return '<div class="bs-sorts"><label class="bs-sel">Sort by <select data-bsort="sel" onchange="plBsSort(this.value, this.value ? 1 : 0)"><option value="">Usual order</option>' + PL_BSWH().map(c => { const k = (/data-q="(\w)"/.exec(c[2] || '') || [0, 'v'])[1]; return '<option value="' + k + '"' + (o && o.k === k ? ' selected' : '') + '>' + c[0] + '</option>'; }).join('') + '</select></label>' + (o ? '<button type="button" class="pl-btn" data-bsort="dir" onclick="plBsSort(\'' + o.k + '\',' + -o.d + ')">' + (o.d > 0 ? '▲ Low to high' : '▼ High to low') + '</button>' : '') + '</div>'; };
+    // A way that found nothing inside your limits (least Net R, Max DD, least win rate) is left out, unless none of them did: then all show,
+    // each marked, so a full search never ends in an empty table (v.405, lakky 2026-12-25: "does not show anything").
+    const plBsMiss = x => !!(x.low || x.ddx || x.wrx);
+    const plBsNone = (a, s) => { const L = a.rows.filter(x => x.grp === s && x.st); return L.length > 0 && L.every(plBsMiss); };
+    const plBsMissTag = x => [x.ddx ? 'Max DD ' + plDd(x.st) + ', not ' + bsDdTxt(x.ddx).toLowerCase().replace(/r$/, 'R') : '', x.wrx ? 'wins under ' + x.wrx + '%' : '', x.low ? 'under ' + +x.low.toFixed(2) + 'R a month' : ''].filter(Boolean).map(t => ' <span class="bk-tag bs-miss">' + t + '</span>').join('');
     function plBsWays(a, s, top, use, o) {
-      return plTbl([['Way'], ['Best mix it found', 0, '', 'wd']].concat(PL_BSWH().map(plBsTh), [['', 1]]), plBsSorted(a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s && (BS.allLow || !(x[0].low || x[0].ddx || x[0].wrx)))).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
-        return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err), '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', ''] : [x.diff.length ? plBsCut(plBsWords(x.diff), o.id + ':' + x.key + ':' + x.grp + x.k) : 'your settings now', t.n || 0, plEvery(t), plWait(t), t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', w ? plRv(w.tot) : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="' + use(i) + '"' + (o.dis || '') + '>Use</button>' : '']) }; }), { id: o.id, cls: 'pl-stack t1 vt vt-q vt-aw', empty: o.empty });
+      const none = plBsNone(a, s);
+      return plTbl([['Way'], ['Best mix it found', 0, '', 'wd']].concat(PL_BSWH().map(plBsTh), [['', 1]]), plBsSorted(a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s && (BS.allLow || none || !plBsMiss(x[0])))).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
+        return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + plBsMissTag(x) + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err), '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', ''] : [x.diff.length ? plBsCut(plBsWords(x.diff), o.id + ':' + x.key + ':' + x.grp + x.k) : 'your settings now', t.n || 0, plEvery(t), plWait(t), t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', w ? plRv(w.tot) : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="' + use(i) + '"' + (o.dis || '') + '>Use</button>' : '']) }; }), { id: o.id, cls: 'pl-stack t1 vt vt-q vt-aw', empty: o.empty });
     }
     // The ways left out for finding nothing inside your limits, with Show / Hide.
     function plBsWayLow(a, s, id) {
-      const low = a.rows.filter(x => x.grp === s && (x.low || x.ddx || x.wrx));
-      return low.length ? '<p class="cx-how" id="' + id + '">' + (BS.allLow ? '' : '<b>Left out:</b> ') + low.map(x => esc(x.label)).join(', ') + ' found no mix with your ' + [low.some(x => x.ddx) ? 'Max DD (' + bsDdTxt(low.find(x => x.ddx).ddx).replace(/^U/, 'u') + ')' : '', low.some(x => x.wrx) ? 'least win rate (' + low.find(x => x.wrx).wrx + '%)' : '', low.some(x => x.low) ? 'least Net R (' + low.find(x => x.low).low.toFixed(2) + 'R a month)' : ''].filter(Boolean).join(' or ') + '. <button type="button" class="pl-a" onclick="BS.allLow=!BS.allLow;renderBestCard()">' + (BS.allLow ? 'Hide' : 'Show') + '</button></p>' : '';
+      const low = a.rows.filter(x => x.grp === s && plBsMiss(x)); if (!low.length) return '';
+      const lim = [low.some(x => x.ddx) ? 'Max DD (' + bsDdTxt(low.find(x => x.ddx).ddx).replace(/^U/, 'u') + ')' : '', low.some(x => x.wrx) ? 'least win rate (' + low.find(x => x.wrx).wrx + '%)' : '', low.some(x => x.low) ? 'least Net R (' + low.find(x => x.low).low.toFixed(2) + 'R a month)' : ''].filter(Boolean).join(' or '), more = (low.find(x => x.low && x.lims) || {}).lims || '';
+      if (plBsNone(a, s)) {
+        const most = low.filter(x => x.low && bsRpm(x.st) != null).reduce((b, x) => !b || bsRpm(x.st) > bsRpm(b.st) ? x : b, null);
+        return '<p class="cx-how" id="' + id + '"><b>' + (a.running ? 'So far no mix' : 'No mix') + ' fits your ' + lim + '.</b> These are the nearest ones found' + (most ? '; the most is ' + cxR(bsRpm(most.st), 2) + ' a month (' + esc(most.label) + ')' : '') + '.' + (more ? ' Your other limits count too (' + more + '): a looser one, or a lower least Net R, leaves room for more mixes. Both are in Options.' : '') + '</p>';
+      }
+      return '<p class="cx-how" id="' + id + '">' + (BS.allLow ? '' : '<b>Left out:</b> ') + low.map(x => esc(x.label)).join(', ') + ' found no mix with your ' + lim + '. <button type="button" class="pl-a" onclick="BS.allLow=!BS.allLow;renderBestCard()">' + (BS.allLow ? 'Hide' : 'Show') + '</button></p>';
     }
     // Past results, Every way: the last two runs, each with all its rows. They stay readable while another search runs.
     function plBsPastWays(prog) {
