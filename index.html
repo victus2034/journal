@@ -1265,8 +1265,9 @@
     .pl-t.bk-g tbody td.bk-c:hover{box-shadow:inset 0 0 0 1px var(--ink)}
     @media (min-width:640px){.bk-g{table-layout:fixed}.bk-g th:first-child{width:20%}}
     /* Six targets (v.404) on an iPad: the tags stand over the number, so the columns fit. */
+    @media (max-width:639.98px){body.pro-lap .pl-t.vt-er{font-size:11.5px}body.pro-lap .pl-t.vt-er :is(th,td){padding-left:3px;padding-right:3px}body.pro-lap .pl-t.vt-er :is(th,td):first-child{padding-left:7px}body.pro-lap .pl-t.vt-er :is(th,td):last-child{padding-right:6px}body.pro-lap .pl-t.vt-er th{white-space:normal}}
     @media (min-width:640px){body.pro-lap .pl-t.vt-er :is(th,td){padding-left:6px;padding-right:6px}body.pro-lap .pl-t.vt-er :is(th,td):first-child{padding-left:14px}body.pro-lap .pl-t.vt-er :is(th,td):last-child{padding-right:14px}}
-    @media (min-width:640px) and (max-width:1099.98px){body.pro-lap .pl-t:is(.vt-er,.vt-es){font-size:12px}body.pro-lap .pl-t.vt-er :is(th,td){padding-left:4px;padding-right:4px}body.pro-lap .pl-t.vt-es :is(th,td){padding-left:5px;padding-right:5px}body.pro-lap .pl-t.vt-es th{white-space:normal}}
+    @media (min-width:640px) and (max-width:1099.98px){body.pro-lap .pl-t:is(.vt-er,.vt-es){font-size:12px}body.pro-lap .pl-t.vt-er{font-size:11.5px}body.pro-lap .pl-t.vt-er :is(th,td){padding-left:3px;padding-right:3px}body.pro-lap .pl-t.vt-es{font-size:11.5px}body.pro-lap .pl-t.vt-es :is(th,td){padding-left:3px;padding-right:3px}body.pro-lap .pl-t.vt-es :is(th,td):first-child{padding-left:10px}body.pro-lap .pl-t.vt-es :is(th,td):last-child{padding-right:10px}body.pro-lap .pl-t.vt-es th{white-space:normal}}
     @media (min-width:640px) and (max-width:1279px){.bk-g .bk-tag{display:block;width:max-content;margin:0 0 1px auto}}
     body.pro-lap [data-bk]>#sigSetups .pl-sec{border-top:0;padding-top:0}
     .bk-g td.bk-m{font-weight:700}.bk-g td.bk-off{color:var(--dim)}
@@ -18222,7 +18223,7 @@
         if (!sel) return { q, ctl: '<p class="pl-neg">' + esc(E.pk.err) + '</p>' };
         const s = sel.s, L = sel.last, r = sel.runs.map(p => p.R.e), dd = sel.runs.map(p => p.R.dd), ends = mv ? sel.runs.map(p => estMoney(cfg, p.M)) : null;
         const row = (l, w, a, b, c, f) => [l, f(w), f(a), '<b>' + f(b) + '</b>', f(c)], rows = [row('Net R', s.r01, s.r10, s.r, s.r90, v => span(v, R)), row('Trades', s.n01, s.n10, s.n, s.n90, cnt)];
-        if (ends) rows.push(row('Money', s.end01 - cfg.start, s.end10 - cfg.start, s.end - cfg.start, s.end90 - cfg.start, v => span(v, sm)), row('Return', ret(s.end01), ret(s.end10), ret(s.end), ret(s.end90), v => span(v, P)));
+        if (ends) rows.push(row('Money', s.end01 - cfg.start, s.end10 - cfg.start, s.end - cfg.start, s.end90 - cfg.start, v => span(v, x => sm(x).replace(/(\d,\d+)\.\d\d$/, '$1'))), row('Return', ret(s.end01), ret(s.end10), ret(s.end), ret(s.end90), v => span(v, P)));
         rows.push(row('Worst fall', -s.dd99, -s.dd90, -s.dd, -estQ(dd, 0.1), v => '<span class="pl-neg">' + (Math.abs(v) < 0.005 ? '0.00R' : R(v)) + '</span>'));
         rows.push(row('Losing streak', s.ls99, s.ls90, s.ls, s.ls10, v => cnt(v)));
         const C = estCases(B, sel.H, cfg, E.acc), wc = C[C.length - 1];
