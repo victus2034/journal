@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.408">
+  <meta name="app-version" content="2026-12-25.409">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -23189,7 +23189,7 @@
       return p.then(() => renderSignalsTable());
     }
     function botStratBack(id) { if (!BOT_ON_KEY[id]) return; const p = botStratOnOff(BOT_ON_KEY[id], true); renderSignalsTable(); return p.then(() => renderSignalsTable()); }
-    // One tap from a saved slot to the live bot (v.408; lakky, 2026-12-25: "add a strategy button is not showing and make easy
+    // One tap from a saved slot to the live bot (v.409; lakky, 2026-12-25: "add a strategy button is not showing and make easy
     // to add a new strategy"): one confirm writes just this strategy on top of what is saved, like Remove and Add back. No
     // sync, or the write fails: it stays in this device's draft and says so.
     async function botStratAddLive(kind, n) {
@@ -29965,7 +29965,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-25.408', pr: 314, title: '+ Add strategy where you look for it', pts: ['Settings → Auto trade → Strategies, and Signals → Auto trade → Now and Strategies, all have + Add strategy (it was only under Backtest → Setups)', 'It lists your saved slots: Add to live bot sends one to the bot after one OK, Backtest first only tries it here', 'With no strategy on, the list is open by itself in Strategies'] },
+      { v: '2026-12-25.409', pr: 314, title: '+ Add strategy where you look for it', pts: ['Settings → Auto trade → Strategies, and Signals → Auto trade → Now and Strategies, all have + Add strategy (it was only under Backtest → Setups)', 'It lists your saved slots: Add to live bot sends one to the bot after one OK, Backtest first only tries it here', 'With no strategy on, the list is open by itself in Strategies'] },
       { v: '2026-12-25.407', pr: 312, title: 'Live bot: Step up risk, Partial and the Losing phase', pts: ['Settings → Auto trade → Risk and limits → Step up risk: the risk a trade goes up as the bot makes money, by an amount or to a % of each step, and down again after a fall. Off until you turn it on and tap Save to bot.', 'A saved slot with a Partial or a Losing phase can now trade live as it is. A slot with a Partial was Backtest only, and the Losing phase was left out.', 'The Auto trade backtest and the Demo account play the same rules as the bot.'] },
       { v: '2026-12-25.406', pr: 311, title: 'Demo account: risk steps up as your capital grows', pts: ['Signals → Demo account → Settings → Step up risk. Example: ₹10,000 at ₹200 a trade stays at ₹200 until ₹15,000, then goes up every ₹5,000: by an amount (₹250, ₹300 ...) or to 2% of the step (₹300, ₹400 ...). You can change all three numbers.', 'If the capital falls back under a step, the risk goes down again, never under the starting risk.', 'What changed it shows how many trades each risk had, and the result with the same risk all along. Demo only: the live bot does not change.'] },
       { v: '2026-12-25.405', pr: 310, title: 'Best settings: no more empty table, and it tries again', pts: ['Signals → Best settings → Every way: when no mix fits your limits (least Net R, Max DD, least win rate), the nearest ones show, each marked with what it misses. Before, the table was empty.', 'Deep and Thorough: a search that ends outside your limits looks again: first for the best without your Max DD, fall and win rate limits, then it brings that inside them. Up to 2 more times. Several Best means used to stop on the same mix under your least Net R while a better one was there.', 'The line under the table says which of your other limits count too.'] },

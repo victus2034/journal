@@ -14046,7 +14046,7 @@ async function botSettingsRun(seed) {
     const kept = await page.evaluate(() => [!state.ui.botDraft, botCfg().fib, !!document.querySelector('#botPend')].join(' '));
     check(kept === 'true false false' && puts.length === n0 + 5, 'Keep it off drops the device-only change and sends nothing: ' + kept);
     await page.evaluate(() => openSettings('bot'));
-    // 6e. + Add strategy is on the page itself (v.408; lakky, 2026-12-25: "add a strategy button is not showing and make easy to
+    // 6e. + Add strategy is on the page itself (v.409; lakky, 2026-12-25: "add a strategy button is not showing and make easy to
     // add a new strategy"): open by itself with nothing on, one OK writes just that strategy, a slot the bot cannot trade says why.
     await page.evaluate(() => {
       const c = o => ({ at: new Date().toISOString(), cfg: Object.assign({ sigChan: 'CRYPTO 1D', sigTgt: '2R' }, o) });
