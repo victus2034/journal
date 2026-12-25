@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.407">
+  <meta name="app-version" content="2026-12-25.408">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1446,7 +1446,13 @@
     .bot-lp{display:flex;flex-wrap:wrap;gap:.45rem 1.8rem;font-size:13px}.bot-lp>div{display:flex;flex-wrap:wrap;gap:.4rem .6rem;align-items:center}.bot-lp>div>span:first-child{color:var(--mut)}
     #botSetups .bs-rules{display:flex;flex-wrap:wrap;gap:.2rem .3rem;margin:.35rem 0 0}#botSetups .bs-rules span{border:1px solid var(--line2);border-radius:4px;padding:0 .35rem;font-size:11px;line-height:17px;color:var(--mut);white-space:nowrap}
     #botSetups small{display:block;font-size:12px;color:var(--mut);line-height:1.4}#botSetups small.pl-pos{color:var(--pos)}#botSetups td{vertical-align:top;white-space:normal}
-    .bot-add{margin-top:.8rem;font-size:13px}
+    .bot-add{margin-top:.8rem;font-size:13px}.bot-add.top{margin-top:0;width:100%}.bot-add.top>#botAddBar{margin-top:0}
+    /* + Add strategy: a line per saved slot, its buttons at the right (under it on a phone) */
+    .bot-addl{margin-top:.6rem;border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--mut)}.bot-addl>p{margin:0;padding:.7rem .85rem}
+    .ba-r{display:flex;align-items:center;gap:.5rem 1.25rem;padding:.65rem .85rem}.ba-r+.ba-r{border-top:1px solid var(--line)}
+    .ba-t{flex:1 1 auto;min-width:0}.ba-t>*{display:block}.ba-t>b{color:var(--txt);font-size:13.5px}.ba-t>span{line-height:1.45}.ba-t>.ba-no{color:var(--txt)}
+    .ba-b{display:flex;flex-wrap:wrap;gap:.4rem;flex:0 0 auto}.ba-on{color:var(--pos);font-weight:600}
+    @media (max-width:639px){.ba-r{flex-direction:column;align-items:stretch}}
     .pl-chip.on :is(.pl-pos,.pl-neg){color:inherit}
     .bot-warns{display:flex;flex-wrap:wrap;gap:.1rem 1.6rem;flex:1 1 100%;font-size:13.5px}.bot-warns p{margin:0}.bot-warns:not(:has(>p:not([hidden]))){display:none}
     @media (min-width:1100px){#sigBot .cx-m .dc-body{grid-template-rows:minmax(250px,1fr)}#sigBot .cx-m .dc-plot{min-height:250px}.vw-st .vw-card>.pl-box:has(>.vt-bo){display:block}}
@@ -23158,7 +23164,7 @@
       const tab = x.kind === "fib" ? "Fib" : "Trendline";
       return { k: x.id, kind: x.kind, custom: true, on: true, label: x.name || tab + " slot " + (x.slot || "?"),
         what: "Added from " + tab + " slot " + (x.slot || "?") + " on " + fmtDay(x.at.slice(0, 10)) + ": every crypto alert its filters keep",
-        cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(lp ? ["Losing phase: " + lpShort(lp)] : [], x.bot ? [] : ["Backtest only"]), lp, tab0, bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
+        cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(x.bot && x.bot.partQ ? ["Partial " + x.bot.partQ + "% at " + x.bot.partAt + "R"] : [], lp ? ["Losing phase: " + lpShort(lp)] : [], x.bot ? [] : ["Backtest only"]), lp, tab0, bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
     }
     // Add: the picked slot's settings become a strategy. Remove: an added one goes, a built-in one is turned off in the
     // bot (Add back turns it on). Each is a change in your draft: Save in Settings → Auto trade sends it to the bot.
@@ -23167,14 +23173,12 @@
       if (!s) { toast("That slot is empty: save it on the " + (kind === "fib" ? "Fib" : "Trendline") + " tab first"); return; }
       const list = botStratList();
       if (list.length >= BOT_CUSTOM_MAX) { toast("At most " + BOT_CUSTOM_MAX + " added strategies: remove one first"); return; }
-      const tab = kind === "fib" ? "Fib" : "Trendline", same = list.filter(x => x.kind === kind && x.slot === n).length;
-      const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name = tab + " slot " + n + (same ? " (" + (same + 1) + ")" : "");
-      const cfg = JSON.parse(JSON.stringify(s.cfg)), sp = botSpecOf(kind, cfg, id, name);
-      botDraftPut("custom", list.concat([{ id, name, kind, slot: n, at: new Date().toISOString(), cfg, bot: sp.bot, why: sp.why }]));
-      botAddOpen = false; renderSignalsTable();
-      toast(name + " added" + (sp.bot ? ": Save in Settings → Auto trade to send it to the bot" : ": backtest only (" + sp.why[0] + ")"));
+      const x = botSlotEntry(kind, n, s, list);
+      botDraftPut("custom", list.concat([x]));
+      botAddOpen = false; botPendRedraw();
+      toast(x.name + " added" + (x.bot ? ": Save in Settings → Auto trade to send it to the bot" : ": backtest only (" + x.why[0] + ")"));
     }
-    let botRemAsk = "", botAddOpen = false;
+    let botRemAsk = "", botAddOpen = null; // null = not touched: open by itself where no strategy is on
     function botStratRemove(id) {
       if (botRemAsk !== id) { botRemAsk = id; renderSignalsTable(); setTimeout(() => { if (botRemAsk === id) { botRemAsk = ""; renderSignalsTable(); } }, 4000); return; }
       botRemAsk = "";
@@ -23185,18 +23189,54 @@
       return p.then(() => renderSignalsTable());
     }
     function botStratBack(id) { if (!BOT_ON_KEY[id]) return; const p = botStratOnOff(BOT_ON_KEY[id], true); renderSignalsTable(); return p.then(() => renderSignalsTable()); }
-    // The add bar under the setups: every saved slot of both tabs, and the removed built-ins to bring back.
-    function botAddHtml(S) {
-      const gone = S.filter(s => s.gone && !s.custom && !(BOT_ON_KEY[s.k] && botStratPend(BOT_ON_KEY[s.k]) !== undefined)), slots = [];
+    // One tap from a saved slot to the live bot (v.408; lakky, 2026-12-25: "add a strategy button is not showing and make easy
+    // to add a new strategy"): one confirm writes just this strategy on top of what is saved, like Remove and Add back. No
+    // sync, or the write fails: it stays in this device's draft and says so.
+    async function botStratAddLive(kind, n) {
+      const s = SLOT_KINDS.indexOf(kind) !== -1 ? slotsOf(kind)[n - 1] : null;
+      if (!s) { toast("That slot is empty"); return false; }
+      const saved = botStratList(botWanted(false).cfg), mine = "custom" in botDraftSet() ? botStratList(botWanted(true).cfg) : null;
+      if (Math.max(saved.length, mine ? mine.length : 0) >= BOT_CUSTOM_MAX) { toast("At most " + BOT_CUSTOM_MAX + " added strategies: remove one first"); return false; }
+      const x = botSlotEntry(kind, n, s, mine ? saved.concat(mine) : saved);
+      if (!x.bot) { toast(x.name + " is backtest only: " + x.why[0]); return false; }
+      const ok = await botStratWrite("custom", saved.concat([x]), "Add " + x.name + " to the LIVE bot (real money)?\n\n" + botCustomSetup(x).chips.join("\n") + "\n\nRisk " + botMoney(botCfg().risk) + " a trade. It takes new trades from its next tick (about 2 minutes).",
+        x.name + " added: the bot takes its trades from its next tick", x.name + " added here only");
+      if (ok) botDraftKeep("custom", mine ? mine.concat([x]) : undefined);
+      else if (mine && botStratList(botWanted(true).cfg).some(y => y.id === x.id)) botDraftPut("custom", mine.concat([x])); // kept as a draft: the draft's other ones stay too
+      if (ok) botAddOpen = false;
+      botPendRedraw();
+      return ok;
+    }
+    // Saved slot n of a tab as an added strategy; list = the ones there are, for its name.
+    function botSlotEntry(kind, n, s, list) {
+      const same = new Set(list.filter(x => x.kind === kind && x.slot === n).map(x => x.id)).size;
+      const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name = (kind === "fib" ? "Fib" : "Trendline") + " slot " + n + (same ? " (" + (same + 1) + ")" : "");
+      const cfg = JSON.parse(JSON.stringify(s.cfg)), sp = botSpecOf(kind, cfg, id, name);
+      return { id, name, kind, slot: n, at: new Date().toISOString(), cfg, bot: sp.bot, why: sp.why };
+    }
+    function botAddIsOpen(auto) { return botAddOpen === null ? !!auto && !botStratList().length && !BOT_STRATS.some(s => botCfg()[s.on]) : botAddOpen; }
+    function botAddFlip(open) { botAddOpen = !open; botPendRedraw(); }
+    function botAddBtnHtml(id, open) { return '<button type="button" id="' + id + '" class="bot-tog on" aria-expanded="' + open + '" onclick="botAddFlip(' + open + ')">+ Add strategy</button>'; }
+    // Every saved slot of both tabs: what it is, whether the bot can trade it, and the buttons.
+    function botAddListHtml(id) {
+      const has = botStratList(botWanted(false).cfg), here = botStratList(), slots = [];
       SLOT_KINDS.forEach(kind => slotsOf(kind).forEach((s, i) => { if (s) slots.push({ kind, n: i + 1, s }); }));
-      let h = botPendHtml().replace('id="botPend" class="', 'id="botPendSig" class="mt-2 ') + '<div id="botAddBar" class="flex flex-wrap items-center gap-2 mt-2">'
-        + '<button type="button" id="botAddBtn" class="bot-tog' + (botAddOpen ? ' on' : '') + '" onclick="botAddOpen=!botAddOpen;renderSignalsTable()">+ Add strategy from a saved slot</button>'
-        + gone.map(s => '<button type="button" class="bot-tog" data-botback="' + s.k + '" onclick="botStratBack(\'' + s.k + '\')">Add back ' + esc(s.label) + '</button>').join('') + '</div>';
-      if (botAddOpen) {
-        h += '<div id="botAddList" class="mt-2 space-y-1">' + (slots.length ? slots.map(x => '<div class="flex flex-wrap items-center gap-2 text-[11px]"><button type="button" class="bot-tog on" data-botadd="' + x.kind + x.n + '" onclick="botStratAdd(\'' + x.kind + '\',' + x.n + ')">Add</button><b class="text-slate-200">' + (x.kind === "fib" ? "Fib" : "Trendline") + ' slot ' + x.n + '</b><span class="text-slate-500">' + esc(slotTxt(x.s.cfg)) + '</span></div>').join('')
-          : '<p class="text-[11px] text-slate-500">No saved slots yet. On the Fib or Trendline tab, set the filters and rules, then tap Saved → Save.</p>') + '</div>';
-      }
-      return h;
+      if (!slots.length) return '<div id="' + id + '" class="bot-addl"><p>No saved slots yet. On the Fib or Trendline tab, set the filters and rules, then tap Saved → Save.</p></div>';
+      return '<div id="' + id + '" class="bot-addl">' + slots.map(({ kind, n, s }) => {
+        const x = botSlotEntry(kind, n, s, []), a = "('" + kind + "'," + n + ')', key = kind + n, eq = y => y.kind === kind && y.slot === n && JSON.stringify(y.cfg) === JSON.stringify(s.cfg);
+        const on = syncReady() && has.some(eq), dr = !on && here.some(eq);
+        return '<div class="ba-r" data-botaddrow="' + key + '"><div class="ba-t"><b>' + esc(x.name) + '</b><span>' + esc(botCustomSetup(x).chips.filter(c => c !== "Backtest only").join(" · ")) + '</span>'
+          + (x.bot ? '' : '<span class="ba-no">Backtest only: ' + esc(x.why.filter(w => !/played on 1D$/.test(w))[0] || x.why[0] || "no live version") + '</span>') + (dr ? '<span class="ba-no">Added on this device, not saved to the bot yet</span>' : '') + '</div><div class="ba-b">'
+          + (on ? '<span class="ba-on">On the live bot</span>' : (dr ? '' : (x.bot ? '<button type="button" class="bot-tog on" data-botaddlive="' + key + '" onclick="botStratAddLive' + a + '">Add to live bot</button>' : '')
+            + '<button type="button" class="bot-tog" data-botadd="' + key + '" title="Only in the Auto trade backtest on this device, until you save it" onclick="botStratAdd' + a + '">Backtest first</button>')) + '</div></div>';
+      }).join('') + '</div>';
+    }
+    // The add bar in Signals → Auto trade: under the setups (with the removed built-ins to bring back), and over the Live
+    // bot's Now and Strategies (S null).
+    function botAddHtml(S, auto) {
+      const gone = (S || []).filter(s => s.gone && !s.custom && !(BOT_ON_KEY[s.k] && botStratPend(BOT_ON_KEY[s.k]) !== undefined)), open = botAddIsOpen(auto);
+      return botPendHtml().replace('id="botPend" class="', 'id="botPendSig" class="mt-2 ') + '<div id="botAddBar" class="flex flex-wrap items-center gap-2 mt-2">' + botAddBtnHtml('botAddBtn', open)
+        + gone.map(s => '<button type="button" class="bot-tog" data-botback="' + s.k + '" onclick="botStratBack(\'' + s.k + '\')">Add back ' + esc(s.label) + '</button>').join('') + '</div>' + (open ? botAddListHtml('botAddList') : '');
     }
     // BTC's move since its 00:00 UTC open at the alert, in % (the bot's btc_move_at): the last 15m close by then
     // against the close of the candle that ends at 00:00. Null with no BTC 15m prices for it.
@@ -28789,7 +28829,7 @@
           + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(S.label) + '</div><div class="text-[10.5px] text-slate-500">' + esc(S.what) + '</div></div>'
           + '<button type="button" class="bot-tog" data-botsetrem="' + esc(x.id) + '" onclick="botSetCustomRemove(\'' + esc(x.id) + '\')">' + (botSetRemAsk === x.id ? 'Tap again to remove' : 'Remove') + '</button></div>'
           + '<div class="bs-rules">' + S.chips.map(c => '<span>' + esc(c) + '</span>').join('') + '</div>'
-          + '<p class="text-[10.5px] mt-1.5 ' + (x.bot ? 'text-emerald-400">The live bot trades it once saved' : 'text-amber-300">Backtest only: ' + esc((x.why || [])[0] || 'no live version')) + '</p>'
+          + '<p class="text-[10.5px] mt-1.5 ' + (x.bot ? 'text-emerald-400">' + (syncReady() && botStratList(botWanted(false).cfg).some(y => y.id === x.id && y.bot) ? 'On the live bot' : 'The live bot trades it once saved') : 'text-amber-300">Backtest only: ' + esc((x.why || [])[0] || 'no live version')) + '</p>'
           + (cx.n ? '<p class="bs-last">Added strategies so far: <b>' + cx.n + ' closed</b> · ' + rfmt(cx.r) + '</p>' : '')
           + '</div>';
       }).join('');
@@ -28850,7 +28890,7 @@
     function botStratPend(k) { const d = botDraftSet(); if (!syncReady() || !(k in d) || d[k] === null) return undefined; return JSON.stringify(d[k]) === JSON.stringify(botWanted(false).cfg[k]) ? undefined : d[k]; }
     // Added strategies the bot has (saved) that this device's draft took out.
     function botCustomPend() { if (!syncReady() || !("custom" in botDraftSet())) return []; const dr = botStratList(botWanted(true).cfg); return botStratList(botWanted(false).cfg).filter(x => !dr.some(y => y.id === x.id)); }
-    function botPendRedraw() { renderBotSettings(); try { if (state.ui.tab === "signals") renderSignalsTable(); } catch (e) { } }
+    function botPendRedraw() { renderBotSettings(); const v = document.getElementById("view-signals"); if (v && !v.classList.contains("hidden")) renderSignalsTable(); }
     async function botStratPendSend(k) { const v = botStratPend(k); if (v === undefined) return false; const ok = await botStratOnOff(k, v); botPendRedraw(); return ok; }
     function botStratPendKeep(k) { botDraftKeep(k); botPendRedraw(); }
     async function botCustomPendSend(id) { const ok = await botCustomOff(id); botPendRedraw(); return ok; }
@@ -29195,8 +29235,9 @@
       h += botSetCustomHtml(w.cfg, stats) + '</div>';
       const goneB = BOT_STRATS.filter(s => !w.cfg[s.on] && botStratPend(s.on) === undefined);
       h += botPendHtml();
-      h += '<div id="botSetAddBar" class="flex flex-wrap items-center gap-2">' + goneB.map(s => '<button type="button" class="bot-tog" data-botsetback="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Add back ' + esc(s.label) + '</button>').join('')
-        + '<span class="text-[10.5px] text-slate-500">Add a strategy from a saved slot: Signals → Auto trade → + Add strategy.</span></div>';
+      const addO = botAddIsOpen(true);
+      h += '<div id="botSetAddBar" class="flex flex-wrap items-center gap-2">' + botAddBtnHtml('botSetAddBtn', addO) + goneB.map(s => '<button type="button" class="bot-tog" data-botsetback="' + s.on + '" onclick="botSetStratFlip(\'' + s.on + '\')">Add back ' + esc(s.label) + '</button>').join('')
+        + '</div>' + (addO ? botAddListHtml('botSetAddList') : '');
       // 4. Risk and limits: the risk a trade, its size, what stops the bot and how many trades it takes
       h += botLimitsHtml(w, own, draft, errKeys, k, typAll) + '</div>';
       if (w.cfg.killR === 0) h += '<p class="text-[11px] text-amber-300">Kill switch off: nothing stops a losing run.</p>';
@@ -29924,6 +29965,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.408', pr: 0, title: '+ Add strategy where you look for it', pts: ['Settings → Auto trade → Strategies, and Signals → Auto trade → Now and Strategies, all have + Add strategy (it was only under Backtest → Setups)', 'It lists your saved slots: Add to live bot sends one to the bot after one OK, Backtest first only tries it here', 'With no strategy on, the list is open by itself in Strategies'] },
       { v: '2026-12-25.407', pr: 312, title: 'Live bot: Step up risk, Partial and the Losing phase', pts: ['Settings → Auto trade → Risk and limits → Step up risk: the risk a trade goes up as the bot makes money, by an amount or to a % of each step, and down again after a fall. Off until you turn it on and tap Save to bot.', 'A saved slot with a Partial or a Losing phase can now trade live as it is. A slot with a Partial was Backtest only, and the Losing phase was left out.', 'The Auto trade backtest and the Demo account play the same rules as the bot.'] },
       { v: '2026-12-25.406', pr: 311, title: 'Demo account: risk steps up as your capital grows', pts: ['Signals → Demo account → Settings → Step up risk. Example: ₹10,000 at ₹200 a trade stays at ₹200 until ₹15,000, then goes up every ₹5,000: by an amount (₹250, ₹300 ...) or to 2% of the step (₹300, ₹400 ...). You can change all three numbers.', 'If the capital falls back under a step, the risk goes down again, never under the starting risk.', 'What changed it shows how many trades each risk had, and the result with the same risk all along. Demo only: the live bot does not change.'] },
       { v: '2026-12-25.405', pr: 310, title: 'Best settings: no more empty table, and it tries again', pts: ['Signals → Best settings → Every way: when no mix fits your limits (least Net R, Max DD, least win rate), the nearest ones show, each marked with what it misses. Before, the table was empty.', 'Deep and Thorough: a search that ends outside your limits looks again: first for the best without your Max DD, fall and win rate limits, then it brings that inside them. Up to 2 more times. Several Best means used to stop on the same mix under your least Net R while a better one was there.', 'The line under the table says which of your other limits count too.'] },
@@ -32122,7 +32164,7 @@
           const on = botOnline(), k = l && l.kill, used = k && k.limit > 0 ? Math.max(0, Math.min(100, k.down / k.limit * 100)) : 0, today = todayDay(), tdN = ords.filter(x => x.fill && tradeDay(iso(new Date(x.fill * 1000)), hhmm(new Date(x.fill * 1000).getHours() * 60 + new Date(x.fill * 1000).getMinutes())) === today).length, got = l && l.realized != null;
           const kill = k && !(k.limit > 0) ? '<div class="vw-card" id="botDeskKill"><div class="vw-ch"><h4>Kill switch</h4><span class="pl-mut">Off: losses do not stop new trades. Now ' + botMoney(k.down, 2) + ' under the best point</span></div></div>' : k ? '<div class="vw-card" id="botDeskKill"><div class="vw-ch"><h4>Kill switch</h4><span class="pl-mut">' + (k.tripped ? '<b class="pl-neg">Tripped: no new trades</b>' : 'stops new trades ' + botMoney(k.limit, 2) + ' under the best point') + '</span></div><div class="pl-box bot-kill"><div class="pro-meter"><i style="width:' + used.toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>' + botMoney(0, 2) + '</span><span>now ' + botMoney(k.down, 2) + ' down (' + Math.round(used) + '% used)</span><span>' + botMoney(k.limit, 2) + '</span></div></div></div>' : '';
           return { q: 'How is the live bot doing?', act: '<span>CoinDCX, real orders</span>' + set, a: ['', on.label, (/[….]$/.test(on.label) ? ' ' : '. ') + (openN ? cxN(openN, 'open trade') : 'No open trade') + (pendN ? ' and ' + cxN(pendN, 'order') + ' waiting' : '') + '.' + (got ? ' Booked so far: ' + g2(l.realized) + ' on ' + cxN(shut.length, 'closed trade') + '.' : '')],
-            cls: 'cx-sm', main: l ? '<div class="vw-st">' + kill + plBotOpen(botOpenNow() || BOT_NONE) + '</div>' : noFile,
+            ctl: '<div class="bot-add top">' + botAddHtml(null) + '</div>', cls: 'cx-sm', main: l ? '<div class="vw-st">' + kill + plBotOpen(botOpenNow() || BOT_NONE) + '</div>' : noFile,
             facts: [{ ...cxF('Status', on.label, on.why, on.tone === 'on' ? 'pos' : on.tone === 'off' ? 'neg' : '', 'botDeskStatus') }, cxF('Booked', got ? g2(l.realized) : 'not known yet', cxN(shut.length, 'closed trade') + ', ' + R(rSum), got ? T(l.realized) : '', 'botNow_got'), cxF('Win rate', shut.length ? pct(won / shut.length * 100) : 'none closed', won + 'W / ' + (shut.length - won) + 'L', '', 'botNow_win'),
               cxF('Today', cxN(tdN, 'fill'), 'trading day from ' + plDayEnd(), '', 'botNow_today'), cxF('Risk a trade', Number(lc.risk) > 0 ? botMoney(Number(lc.risk), 2) : 'not set', lc.maxLev ? 'leverage cap ' + lc.maxLev + 'x' : '', '', 'botNow_risk')] };
         },
@@ -32133,7 +32175,7 @@
           const old = all.filter(s => !s.on && !s.x.open && s.x.n), show = state.ui.botOffShow === true, X1 = show ? all.filter(s => s.on || s.x.open || s.x.n) : all.filter(s => s.on || s.x.open);
           const on = all.filter(s => s.on), names = on.map(s => s.label).join(', '), onN = sum(on.map(s => s.x.n)), onR = sum(on.map(s => s.x.r)), pnl = sum(on.map(s => s.x.pnl)), offN = sum(all.filter(s => !s.on).map(s => s.x.n)), offR = sum(all.filter(s => !s.on).map(s => s.x.r)), offP = sum(all.filter(s => !s.on).map(s => s.x.pnl)), tr = on.filter(s => s.x.n).sort((p, q) => q.x.r - p.x.r), hi = tr[0], lo = tr[tr.length - 1], say = s => R(s.x.r) + ' in ' + cxN(s.x.n, 'trade');
           return { q: 'Which live strategy earns?', act: set, a: !on.length ? ['', 'No strategy is on', ': the bot places no new trade.'] : !hi ? ['Only ', names, (on.length === 1 ? ' is' : ' are') + ' on. No closed trade yet.'] : hi === lo ? [hi.label + ' made ', say(hi), '.'] : ['Best so far: ', hi.label, ', ' + say(hi) + '. Worst: ' + lo.label + ', ' + say(lo) + '.'],
-            ctl: old.length ? '<div class="pl-seg sm" id="botOffShow">' + [[false, 'On now'], [true, 'With turned off (' + old.length + ')']].map(x => plChip(show === x[0], x[1], 'state.ui.botOffShow=' + x[0] + ';save();renderSignalsTable()', 'data-botoff="' + (x[0] ? 1 : 0) + '"')).join('') + '</div>' : '',
+            ctl: '<div class="bot-add top">' + botAddHtml(null, true) + '</div>' + (old.length ? '<div class="pl-seg sm" id="botOffShow">' + [[false, 'On now'], [true, 'With turned off (' + old.length + ')']].map(x => plChip(show === x[0], x[1], 'state.ui.botOffShow=' + x[0] + ';save();renderSignalsTable()', 'data-botoff="' + (x[0] ? 1 : 0) + '"')).join('') + '</div>' : ''),
             main: plTbl([['Strategy'], ['Now'], ['Risk a trade', 1], ['Trades', 1], ['Won', 1], ['Total R', 1], ['Money', 1], ['Open', 1]], X1.map(s => ['<b>' + esc(s.label) + '</b>', '<span class="pro-dot ' + (s.on ? 'on' : '') + '"></span>' + (s.on ? 'On' : s.x.open ? 'Off, ' + s.x.open + ' still open' : 'Off'), s.on ? botMoney(s.risk || 0, 2) : 'none', s.x.n, s.x.n ? pct(s.x.w / s.x.n * 100) : '0', s.x.n ? '<b>' + plRv(s.x.r) + '</b>' : '0', s.x.n ? plTo(s.x.pnl, g2(s.x.pnl)) : '0', s.x.open]), { id: 'botDeskStrats', cls: 'pl-stack t1 vt vt-bs' }),
             facts: [cxF('On now', cxN(on.length, 'strategy').replace('strategys', 'strategies'), names || 'none'), cxF('On now, made', R(onR), cxN(onN, 'closed trade') + ', ' + g2(pnl), T(onR)), offN ? cxF('Turned off, made', R(offR), cxN(offN, 'closed trade') + ', ' + g2(offP), T(offR)) : null].filter(Boolean), how: 'Closed trades from the bot\'s own order log (real fills). A strategy that is off places no new trade; one with a trade still open stays here until it closes.' };
         },

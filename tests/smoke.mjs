@@ -14046,6 +14046,45 @@ async function botSettingsRun(seed) {
     const kept = await page.evaluate(() => [!state.ui.botDraft, botCfg().fib, !!document.querySelector('#botPend')].join(' '));
     check(kept === 'true false false' && puts.length === n0 + 5, 'Keep it off drops the device-only change and sends nothing: ' + kept);
     await page.evaluate(() => openSettings('bot'));
+    // 6e. + Add strategy is on the page itself (v.408; lakky, 2026-12-25: "add a strategy button is not showing and make easy to
+    // add a new strategy"): open by itself with nothing on, one OK writes just that strategy, a slot the bot cannot trade says why.
+    await page.evaluate(() => {
+      const c = o => ({ at: new Date().toISOString(), cfg: Object.assign({ sigChan: 'CRYPTO 1D', sigTgt: '2R' }, o) });
+      state.ui.botDraft = null; botSetMemo = null; botAddOpen = null;
+      state.sigSlots = { fib: [c({ sigTgt: '2%' })], trendline: [c({ sigPart: { q: 50, at: 1 }, sigLp: { on: true, by: 'days', n: 2, keep: ['rsbr'], hold: '6d' } }), c({ sigTlType: 'rsbr' })] };
+      while (state.sigSlots.fib.length < SLOT_N) state.sigSlots.fib.push({ at: '', cfg: null }); while (state.sigSlots.trendline.length < SLOT_N) state.sigSlots.trendline.push({ at: '', cfg: null });
+      save(); window.__oldLook = false; plSync(); renderAll(); openSettings('bot', 'strats');
+    });
+    const allOff = await page.evaluate(() => !BOT_STRATS.some(s => botCfg()[s.on]) && !botStratList().length), addRow = k => txt('#botSetAddList [data-botaddrow="' + k + '"]');
+    check(allOff && await page.isVisible('#botSetAddBtn') && await page.isVisible('#botSetAddList'), 'nothing on: the list of slots is open by itself (all off: ' + allOff + ')');
+    check(/Backtest only: /.test(await addRow('fib1')) && !(await page.$('#botSetAddList [data-botaddlive="fib1"]')) && /Add to live bot Backtest first$/.test(await addRow('trendline1')) && /Partial 50% at 1R · Losing phase/.test(await addRow('trendline1')), 'each slot says what it is: ' + await addRow('fib1') + ' / ' + await addRow('trendline1'));
+    const n1 = puts.length;
+    answer = false; dialogs = []; await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await page.waitForTimeout(200);
+    check(puts.length === n1 && /^Add Trendline slot 1 to the LIVE bot \(real money\)\?/.test(dialogs[0] || '') && /Risk .* a trade/.test(dialogs[0]) && await page.evaluate(() => !botStratList().length), 'it asks first, Cancel adds nothing: ' + dialogs[0]);
+    answer = true; await page.evaluate(() => { botDraftPut('risk', 3); botStratAdd('trendline', 2); botAddOpen = true; renderBotSettings(); });
+    check(/not saved to the bot yet/.test(await addRow('trendline2')), 'Backtest first: on this device only: ' + await addRow('trendline2'));
+    await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await putsNow(n1 + 1);
+    const added = (puts[n1] || { settings: {} }).settings, left = await page.evaluate(() => [botDraftSet().risk, botStratList(botWanted(true).cfg).map(x => x.name).join(), botStratList(botWanted(false).cfg).map(x => x.name).join()].join(' | '));
+    check(puts.length === n1 + 1 && (added.custom || []).length === 1 && added.custom[0].bot && added.custom[0].bot.partQ === 50 && added.custom[0].bot.lp && !('risk' in added), 'only that strategy is written, with its Partial and phase: ' + JSON.stringify(added).slice(0, 300));
+    check(left === '3 | Trendline slot 2,Trendline slot 1 | Trendline slot 1', 'the rest of the draft stays a draft: ' + left);
+    await page.evaluate(() => { botAddOpen = true; renderBotSettings(); });
+    check(/On the live bot$/.test(await addRow('trendline1')) && !(await page.$('#botSetAddList [data-botaddlive="trendline1"]')), 'it cannot go in twice: ' + await addRow('trendline1'));
+    check(/On the live bot/.test(await txt('#botStrats')) && !/once saved/.test(await txt('#botStrats [data-botcustom="' + added.custom[0].id + '"]')), 'its card says it is on the bot');
+    if (process.env.SHOT) { await page.addStyleTag({ content: '#toastContainer{display:none!important}' }); await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; renderBotSettings(); }); for (const w of [1536, 820, 393]) { await page.setViewportSize({ width: w, height: 900 }); await page.screenshot({ path: process.env.SHOT + 'set' + w + '.png' }); } }
+    // a write that fails keeps both in the draft
+    putFail = true; await page.evaluate(() => { const x = state.sigSlots.trendline[1]; state.sigSlots.trendline[2] = JSON.parse(JSON.stringify(x)); state.ui.botDraft = null; botSetMemo = null; botStratAdd('trendline', 2); });
+    await page.evaluate(() => botStratAddLive('trendline', 3)); putFail = false;
+    check(await page.evaluate(() => botStratList(botWanted(true).cfg).map(x => x.slot).join()) === '1,2,3' && await page.evaluate(() => botStratList(botWanted(false).cfg).length) === 1, 'a failed write keeps every added one as a draft');
+    // Signals → Auto trade: over Now and Strategies too
+    for (const v of ['now', 'strats']) {
+      await page.evaluate(k => { state.ui.botDraft = null; botSetMemo = null; botAddOpen = null; switchTab('signals'); setSigKind('auto'); state.ui.vw = Object.assign({}, state.ui.vw, { bot: k }); renderSignalsTable(); }, v);
+      check(await page.isVisible('#botAddBtn') && !(await page.$('#botAddList')), 'Signals, Live bot, ' + v + ': the button is there, the list closed with a strategy on');
+      await page.click('#botAddBtn');
+      check(await page.isVisible('#botAddList [data-botaddrow="trendline1"]'), v + ': a tap opens the slots');
+      if (process.env.SHOT) for (const w of [1536, 393]) { await page.setViewportSize({ width: w, height: 900 }); await page.screenshot({ path: process.env.SHOT + v + w + '.png' }); }
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); check(wide, v + ' fits the page');
+    }
+    await page.evaluate(() => { window.__oldLook = true; plSync(); botAddOpen = null; renderAll(); openSettings('bot'); });
     // 7. Phone: the card fits.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => renderBotSettings());
