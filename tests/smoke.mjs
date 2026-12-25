@@ -4384,6 +4384,39 @@ async function estimatorRun(seed) {
       return { bad, nMean: mean(runs.map(x => x.n)), nWant: H * mean(dn), nSe: sd(dn) * Math.sqrt(H) / Math.sqrt(1000), rMean: mean(runs.map(x => x.R.e)), rWant: H * mean(dR), rSe: sd(dR) * Math.sqrt(H) / Math.sqrt(1000),
         same: JSON.stringify(runs.map(x => x.R.e)) === JSON.stringify(again.map(x => x.R.e)), days: [estDaysOf(1, 'm'), estDaysOf(3, 'm'), estDaysOf(6, 'm'), estDaysOf(12, 'm'), estDaysOf(1, 'w')] };
     });
+    // v.408: a run keeps losing streaks whole, and every bad case is what it says, by hand.
+    const q = await page.evaluate(() => {
+      let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, o = { bad: 0 };
+      // Losses in a row joined by days = trade by trade (a 0R ends a streak).
+      for (let k = 0; k < 300; k++) {
+        const vs = Array.from({ length: 1 + Math.floor(rnd() * 40) }, () => { const x = rnd(); return x < 0.3 ? 1.5 : x < 0.36 ? 0 : -1; }), days = [];
+        for (let i = 0; i < vs.length;) { const n = Math.floor(rnd() * 4); days.push(vs.slice(i, i + n)); i += n; }
+        let c = 0, mx = 0; vs.forEach(v => { c = v < 0 ? c + 1 : 0; mx = Math.max(mx, c); });
+        const dr = days.map(d => ({ n: d.length, w: 0, l: 0, R: estAgg(d), S: estRunOf(d), M: null }));
+        if (estWalk(dr, j => j, dr.length).ls !== mx || sigRunStats(vs).maxLs !== mx) o.bad++;
+      }
+      // 200 days, one trade a day: win 2R, lose 1R in turn, but days 101-113 all lose (day 100 won): 13 in a row, -13R.
+      const rs = Array.from({ length: 200 }, (_, i) => i > 100 && i < 113 ? -1 : i % 2 ? -1 : 2), B = { rs, days: rs.map((_, i) => [i]), D: 200, first: '2026-01-01' };
+      const k = sigStreakOf(rs), f = sigFallOf(rs); o.k = [k.n, k.r, k.a, k.b]; o.f = [f.dd, f.a, f.b]; o.blk = estBlock(B);
+      const dr = estDayRows(B, null), one = estSum(estSim(dr, 60, 1000, 5, 1), null, false), blk = estSum(estSim(dr, 60, 1000, 5, o.blk), null, false); o.ls99 = [one.ls99, blk.ls99, blk.r01 < blk.r10 && blk.r10 < blk.r]; o.maxLs = Math.max(...estSim(dr, 60, 1000, 5, o.blk).map(x => x.ls));
+      // $100 at 1% of the balance: 13 losses first, then 7 drawn days; the worst real 20 days found by trying all of them.
+      const cfg = { mode: 'pct', start: 100, cur: 'USD' }, A = { mv: rs.map(x => Math.log(1 + x / 100)), rk: rs.map(() => 0.01) }, C = estCases(B, 20, cfg, A), g = x => C.find(y => y.k === x);
+      let lo = Infinity, at = 0; for (let i = 0; i + 20 <= 200; i++) { const t = rs.slice(i, i + 20).reduce((a, b) => a + b, 0); if (t < lo) { lo = t; at = i; } }
+      o.keys = C.map(x => x.k).sort().join(); o.sorted = C.every((x, i) => !i || x.end <= C[i - 1].end + 1e-9);
+      o.real = [g('real').r, lo, g('real').end, rs.slice(at, at + 20).reduce((b, x) => b * (1 + x / 100), 100)];
+      o.streak = [g('streak').low <= 100 * Math.pow(0.99, 13) + 1e-9, g('streak').dd >= 13]; o.order = [g('p01').r <= g('bad').r, g('bad').r <= g('usual').r, g('all').end < g('streak').end, g('edge').end < g('usual').end];
+      // The streak alone, for exactly its 13 days: -13R and $100 x 0.99^13, whatever is drawn.
+      const s12 = estCases(B, 13, cfg, A).find(x => x.k === 'streak'); o.s12 = [s12.r, s12.end, s12.up];
+      // Fixed $2 a trade: the same streak takes $26.
+      o.fix = estCases(B, 13, { mode: 'fixed', start: 100, cur: 'USD' }, { mv: rs.map(x => 2 * x), rk: rs.map(() => 2) }).find(x => x.k === 'streak').end;
+      return o;
+    });
+    const nr = (a, b) => Math.abs(a - b) < 1e-6;
+    check(q.bad === 0, 'losing streak joined by days differs from trade by trade in ' + q.bad + ' of 300');
+    check(q.k.join() === '13,-13,101,113' && q.f.join() === '13,101,113' && q.blk === 30, 'the streak and the biggest fall by hand: ' + JSON.stringify([q.k, q.f, q.blk]));
+    check(q.ls99[1] >= 13 && q.ls99[0] < 13 && q.ls99[2] && q.maxLs <= 26, 'runs keep the 13-loss streak whole, single days do not: ' + JSON.stringify([q.ls99, q.maxLs]));
+    check(q.keys === 'all,bad,edge,fall,p01,real,streak,usual' && q.sorted && nr(q.real[0], q.real[1]) && nr(q.real[2], q.real[3]) && q.streak.every(Boolean) && q.order.every(Boolean), 'what can hit you, by hand: ' + JSON.stringify(q));
+    check(nr(q.s12[0], -13) && nr(q.s12[1], 100 * Math.pow(0.99, 13)) && q.s12[2] === 0 && nr(q.fix, 74), 'the streak on day one: ' + JSON.stringify([q.s12, q.fix]));
     check(p.bad === 0, 'day-joined drawdown differs from trade by trade in ' + p.bad + ' of 200');
     check(Math.abs(p.nMean - p.nWant) < 4 * p.nSe && Math.abs(p.rMean - p.rWant) < 4 * p.rSe && p.same, 'runs average ' + JSON.stringify(p));
     check(JSON.stringify(p.days) === '[30,91,183,365,7]', 'period days: ' + JSON.stringify(p.days));
@@ -5420,8 +5453,14 @@ async function demoBotRun(seed) {
     await page.evaluate(() => vwSet('demo', 'set'));
     const life = await text('#plDemoNow');
     // Losses -2 x 4, the win +4; the four... longest run: db6, db7, db8 (-6); the fall 102 -> 96 is not made back.
-    check(/In real life, at \$2\.00 a trade A losing trade [-−]\$2\.00 on average, fee included A winning trade \+\$4\.00 20 of 100 trades win Longest losing run 3 in a row [-−]\$6\.00 by the end of it Biggest fall [-−]\$6\.00 not back yet Most open at once 2 trades [-−]\$4\.00 if every stop is hit/i.test(life), 'in real life: ' + life);
+    check(/In real life, at \$2\.00 a trade A losing trade [-−]\$2\.00 on average, fee included A winning trade \+\$4\.00 20 of 100 trades win Longest losing streak 3 in a row [-−]\$6\.00 by the end of it Biggest fall [-−]\$6\.00 not back yet Most open at once 2 trades [-−]\$4\.00 if every stop is hit/i.test(life), 'in real life: ' + life);
     for (const k of ['res', 'why', 'risk', 'tr']) { await page.evaluate(k => vwSet('demo', k), k); said[k] = await text('#sigDemo'); }
+    // Worst cases (v.408), by hand from the trades: losses 3 in a row = -$6, the biggest fall = -$6, 2 open at $2 each = -$4.
+    { await page.evaluate(() => vwSet('demo', 'bad'));
+      const b = await page.evaluate(() => ({ hit: [...document.querySelectorAll('#plDmHit tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ').trim()), year: document.querySelectorAll('#plDmYear tbody tr').length, ts: demoLast.run.trades.map(t => +t.pnl.toFixed(2)) }));
+      check(b.ts.join() === '-2,4,-2,-2,-2' || b.ts.filter(x => x < 0).length === 4, 'worst cases, the trades: ' + b.ts.join());
+      check(b.hit.length === 4 && /^Longest losing streak 3 losses in a row [-−]\$6\.00 [-−]6\.0% \$94\.00 \+6\.4%$/.test(b.hit[0]) && /^Biggest fall 3 trades.* [-−]\$6\.00 [-−]6\.0% \$94\.00 \+6\.4%$/.test(b.hit[1]) && /^Every open trade stopped at once 2 trades open.* [-−]\$4\.00 [-−]4\.0% \$96\.00 \+4\.2%$/.test(b.hit[3]) && b.year >= 5, 'worst cases by hand: ' + JSON.stringify(b)); }
+    check(!/<b>|<button/.test(said.res) && /If your longest losing streak \(3 in a row\) came again: on day one it would take \$100\.00 down to \$94\.00/.test(said.res), 'Result says what the streak does again: ' + said.res.slice(-500));
     check(/\$100\.00 became \$96\.00 after 5 trades/.test(said.res) && /Auto trade settings · \$2\.00 risk a trade · max 20x/.test(said.res), 'new look, Result: ' + said.res.slice(0, 500));
     check(/The limits took \$8\.00 off the final balance: they kept out 3 alerts\./.test(said.why) && /Auto trade settings on 6 of 9 past the limits/.test(said.why), 'new look, What changed it: ' + said.why.slice(0, 700));
     check(/\$2\.00 yours \$96\.00/.test(said.risk) && /\$1\.00/.test(said.risk) && /\$10\.00/.test(said.risk), 'new look, Other risk sizes: ' + said.risk.slice(0, 700));
@@ -9581,10 +9620,13 @@ async function proLapRun() {
       const kv = k => one(document.querySelector('#sigEstStats [data-est="' + k + '"]')).replace(/-(?=\d)/g, '−'); o.kv = { r: kv('r'), n: kv('n'), up: kv('up'), last: kv('last') };
       window.__oldLook = false; plSync(); renderAll(); await wait(); return o;
     });
+    // Losing streak on top (v.408): the longest by hand, with its R.
+    const lsc = await page.evaluate(() => { let c = 0, t = 0, n = 0, R = 0; sigGraded(sigView.pairs).forEach(p => { if (p.o.r < 0) { c++; t += p.o.r; if (c > n || (c === n && t < R)) { n = c; R = t; } } else c = t = 0; }); return { n, r: '−' + Math.abs(R).toFixed(2) + 'R', el: (document.getElementById('plLS') || {}).innerText || '', next: [...document.querySelectorAll('#plKpiTop .pl-kpi > div, #plKpiTop.pl-kpi > div')].map(x => x.innerText.split('\n')[0]).slice(-2).join() }; });
+    check(lsc.n > 0 && lsc.el.includes(lsc.n + ' in a row') && lsc.el.includes(lsc.r) && /^max drawdown,losing streak$/i.test(lsc.next), 'losing streak on top, next to max drawdown, by hand: ' + JSON.stringify(lsc));
     const gone = Object.entries(two.demo).filter(([k, v]) => v && v !== '—' && two.old.indexOf(v) === -1);
     check(Object.keys(two.demo).length >= 12 && !gone.length, 'demo account: a figure the older look does not have: ' + JSON.stringify(gone) + ' of ' + JSON.stringify(two.demo) + ' in ' + two.old.slice(0, 900));
     check(two.form && /^With these settings \$[\d,.]+ becomes \$[\d,.]+/.test(two.set0), 'demo settings show what they make: ' + JSON.stringify([two.form, two.set0]));
-    check(two.est.bars > 0 && two.kv.r.indexOf(two.est.r[1]) !== -1 && two.kv.r.indexOf(two.est.r[0] + ' to ' + two.est.r[2]) !== -1 && two.kv.n.indexOf(two.est.n[1]) !== -1 && two.kv.up.indexOf(two.est.up) !== -1 && two.kv.last.indexOf(two.est.last) !== -1 && two.est.a.indexOf(two.est.r[1]) !== -1, 'estimator = the older look: ' + JSON.stringify([two.est, two.kv]));
+    check(two.est.bars > 0 && two.kv.r.indexOf(two.est.r[2]) !== -1 && two.kv.r.indexOf(two.est.r[1] + ' to ' + two.est.r[3]) !== -1 && two.kv.n.indexOf(two.est.n[2]) !== -1 && two.kv.up.indexOf(two.est.up) !== -1 && two.kv.last.indexOf(two.est.last) !== -1 && two.est.a.indexOf(two.est.r[2]) !== -1, 'estimator = the older look: ' + JSON.stringify([two.est, two.kv]));
     await page.evaluate(async () => { setSigSec('best'); await new Promise(r => setTimeout(r, 200)); bsRun(); await new Promise(r => setTimeout(r, 300)); let i = 0; while (BS.busy && i++ < 900) await new Promise(r => setTimeout(r, 100)); });
     await page.waitForTimeout(300);
     const best = await page.evaluate(() => { const r = BS.res, st = r && r.combo && r.combo.st, one = q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, o = {};
@@ -9648,7 +9690,7 @@ async function proLapRun() {
     check(v271.bot === 'Not connected', 'bot card without sync says Not connected: ' + v271.bot);
     // iPad and iPhone (lakky 2026-12-11, laptop signed off): the same layout at every width, numbers 3 / 2 across,
     // nothing pushes the page sideways on any section.
-    for (const [w, h, cols] of [[1180, 820, 6], [820, 1180, 3], [390, 844, 2]]) {
+    for (const [w, h, cols] of [[1180, 820, 7], [820, 1180, 3], [390, 844, 2]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(400);
       for (const sec of ['overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'vsme', 'market']) {
@@ -11047,6 +11089,13 @@ async function fallRun() {
       const ddT = BS_DDS.map(bsDdTxt).join(); if (ddT !== 'Off,Under 5R,Under 10R,Under 15R,Under 20R,Under 25R,Under 30R,Under 35R,1-5R,5-10R,10-15R,15-20R,20-25R,25-30R') bad.push('max DD choices: ' + ddT);
       const wd = state.ui.bsOpt, ddO = [undefined, { v: 3 }, { v: 3, dd: 'u20' }, { v: 3, dd: '5-10' }, { v: 3, dd: 'u7' }, { v: 3, floor: 'near70' }].map(o => { state.ui.bsOpt = o; const b = bsOpt(); return b.dd + '/' + b.floor; }).join(); state.ui.bsOpt = wd;
       if (ddO !== '0/near,0/0,u20/0,5-10/0,0/0,0/near70') bad.push('max DD options: ' + ddO);
+      // The losing streak you accept (v.408), the same way: up to 10 in a row, then 5-10; the nearest first outside it.
+      const Yl = { a: D(90, { ls: 10 }), b: D(900, { ls: 11 }), c: D(80, { ls: 4 }), d: D(950, { ls: 20 }), e: D(100, { ls: 5 }) }, sortL = ls => { BS_SAFE.ls = ls; return Object.keys(Yl).sort((p, q) => R.v(Yl[q], null, null, mine) - R.v(Yl[p], null, null, mine)).join(''); };
+      const lss = [undefined, 'u10', '5-10', '15-20'].map(sortL).join(); if (lss !== 'dbeac,eacbd,eabcd,dbaec') bad.push('losing streak order: ' + lss);
+      BS_SAFE.ls = '5-10'; BS_SAFE.base = { st: mine, tr: null }; if (bsPenL(pt({ ls: 2 })) !== 0 || !(bsPenL(pt({ ls: 11 })) < 0) || !(bsPenL(D(50, { ls: 2 })) < 0)) bad.push('losing streak on a part'); BS_SAFE.base = null; BS_SAFE.ls = undefined;
+      const lsT = BS_LSS.map(bsLsTxt).join(); if (lsT !== 'Off,Up to 5,Up to 10,Up to 15,Up to 20,Up to 25,5-10,10-15,15-20,20-25') bad.push('losing streak choices: ' + lsT);
+      const wdL = state.ui.bsOpt, lsO = [undefined, { v: 3 }, { v: 3, ls: 'u20' }, { v: 3, ls: '10-15' }, { v: 3, ls: 'u7' }].map(o => { state.ui.bsOpt = o; return bsOpt().ls; }).join(); state.ui.bsOpt = wdL;
+      if (lsO !== '0,0,u20,10-15,0') bad.push('losing streak options: ' + lsO);
       // The least win rate (v.398): 49.96% reads 50.0% and passes; under it ranks below every mix that keeps it, the nearest first, whatever R it makes.
       const Wy = { a: D(90, { win: 49.96 }), b: D(900, { win: 49.9 }), c: D(80, { win: 62 }), d: D(950, { win: 31 }) }, sortW = wr => { BS_SAFE.wr = wr; return Object.keys(Wy).sort((p, q) => R.v(Wy[q], null, null, mine) - R.v(Wy[p], null, null, mine)).join(''); };
       const wrs = [undefined, 50, 60].map(sortW).join(); BS_SAFE.wr = undefined; if (wrs !== 'dbac,acbd,cabd') bad.push('least win rate order: ' + wrs);
@@ -12799,6 +12848,15 @@ async function bestSettingsOptionsRun() {
           out.dd.push({ k, any, ddl: U.ddl, by: any ? Math.max(...I.map(s => s.tot)) : Math.min(...A.map(far)), got: any ? U.combo.st.tot : far(U.combo.st), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestDd, #sigBestDd') });
         }
         BS_SAFE.dd = undefined;
+        // v.408 the losing streak the same way.
+        out.ls = [];
+        for (const k of BS_LSS.slice(1)) {
+          const L = bsDdOf(k), ok = s => s.ls <= L.hi && s.ls >= L.lo;
+          if (out.ls.some(x => x.any === all.some(ok) && x.r === !!L.lo)) continue;
+          state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', ls: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0, far = s => bsDdOff(k, s.ls);
+          out.ls.push({ k, any, r: !!L.lo, lsl: U.lsl, by: any ? Math.max(...I.map(s => s.tot)) : Math.min(...A.map(far)), got: any ? U.combo.st.tot : far(U.combo.st), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestLs, #sigBestLs') });
+        }
+        BS_SAFE.ls = undefined;
         // v.398 the least win rate the same way: the most Total R among the mixes that win enough; none = the highest win rate, said so.
         out.wr = [];
         for (const k of BS_WRS.slice(1)) {
@@ -12830,6 +12888,7 @@ async function bestSettingsOptionsRun() {
       return out;
     });
     check(modes.wr && modes.wr.length === 7 && modes.wr.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.wrl.k === x.k && x.wrl.miss === !x.any && x.note === !x.any), 'Least win rate: the most R that keeps it by hand, nothing under it listed, the nearest and a note when none fits: ' + JSON.stringify(modes.wr));
+    check(modes.ls && modes.ls.length && modes.ls.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.lsl.k === x.k && x.lsl.miss === !x.any && x.note === !x.any), 'Losing streak you accept: the most R inside it by hand, nothing outside it listed, the nearest and a note when none fits: ' + JSON.stringify(modes.ls));
     check(modes.dd && modes.dd.length && modes.dd.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.ddl.k === x.k && x.ddl.miss === !x.any), 'Max DD you accept: the most R inside it by hand, nothing outside it listed, the nearest when none fits: ' + JSON.stringify(modes.dd));
     check(modes.up && modes.up.mode === 'all' && modes.up.by.every((v, i) => isFinite(v) && Math.abs(v - modes.up.got[i]) < 1e-6) && modes.up.floor.need === 1 && (modes.up.floor.miss || !modes.up.low) && Math.abs(modes.up.me - 100) < 1e-9, 'Better than mine, 1R a month at least: Every mix = the best by hand on both parts, nothing under it listed: ' + JSON.stringify(modes.up));
     check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
@@ -13036,10 +13095,11 @@ async function searchLanesRun() {
         BS.past = [m].concat(old, keep.filter(x => x !== m)); await bsPastOpen(m.id); plBsSet('all', 'rank'); const live = txt('#sigBestAllT'); 
       // Every way sorts by a column title: low to high, high to low, then as before; a long mix is cut to two lines until Show all.
       { const rows = BS.all.rows, T = () => Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')), ks = () => T().map(t => t.dataset.bsall).join(), base = ks(), tap = k => document.querySelector('#sigBestAllT [data-bsort="' + k + '"]').click();
-        const shown = rows.filter(x => x.grp === 'rank' && x.st), of = () => T().map(t => shown.find(x => 'rank:' + x.k === t.dataset.bsall)), key = { n: x => x.st.n, d: x => x.st.dd, r: x => x.st.tot, k: x => x.st.win, x: x => x.fair && x.fair.n ? x.fair.avg : null, y: x => x.wf ? x.wf.tot : null };
+        const shown = rows.filter(x => x.grp === 'rank' && x.st), of = () => T().map(t => shown.find(x => 'rank:' + x.k === t.dataset.bsall)), key = { n: x => x.st.n, d: x => x.st.dd, l: x => x.st.ls, r: x => x.st.tot, k: x => x.st.win, x: x => x.fair && x.fair.n ? x.fair.avg : null, y: x => x.wf ? x.wf.tot : null };
         plBsSet('all', 'rank'); const b0 = ks(); out.sortBad = [];
         Object.keys(key).forEach(k => [1, -1].forEach(d => { tap(k); const V = of().map(x => key[k](x)), N = V.filter(v => v != null); if (V.length !== shown.length || V.slice(0, N.length).some(v => v == null) || N.some((v, i) => i && (v - N[i - 1]) * d < 0) || document.querySelector('#sigBestAllT th[aria-sort]').getAttribute('aria-sort') !== (d > 0 ? 'ascending' : 'descending')) out.sortBad.push(k + d); }) || tap(k));
         if (ks() !== b0) out.sortBad.push('third tap');
+        { const li = Array.from(document.querySelectorAll('#sigBestAllT thead th')).findIndex(t => /Losing streak/.test(t.textContent)); T().forEach((t, i) => { const x = of()[i]; if (li < 0 || (x.st.n && parseInt(t.children[li].textContent, 10) !== x.st.ls)) out.sortBad.push('streak ' + x.k); }); }
         // Use on a sorted row puts that row's mix on the tab.
         tap('d'); tap('d'); { const was = bsSnap(), i = of().findIndex(x => x.cfg && x.diff.length); if (i >= 0) { const c = of()[i].cfg, u = T()[i].querySelector('td:last-child .pl-a').getAttribute('onclick'); if (JSON.stringify(rows[+/\d+/.exec(u)[0]].cfg) !== JSON.stringify(c)) out.sortBad.push('use'); } bsPut(was); }
         plBsSort('');
@@ -13447,7 +13507,7 @@ async function bestSettingsHonestRun() {
       // Max DD sits next to Avg R in every list of mixes: each row's own fall, walked here from the tab's trades.
       out.ddBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[6]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? (x.st.dd ? '−' + x.st.dd.toFixed(2) : '0') : '—') ? null : x.k + ':' + c.textContent; }).filter(Boolean);
       { const x = rows.find(y => y.st && y.st.n && y.st.dd > 0), was = bsSnap(); bsPut(x.cfg); renderSignalsTable();
-        let e = 0, hi = 0, dd = 0; withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).forEach(p => { e += p.o.r; hi = Math.max(hi, e); dd = Math.max(dd, hi - e); }); out.ddHand = [dd, x.st.dd]; bsPut(was); renderSignalsTable(); }
+        let e = 0, hi = 0, dd = 0, c = 0, ls = 0; withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).forEach(p => { e += p.o.r; hi = Math.max(hi, e); dd = Math.max(dd, hi - e); c = p.o.r < 0 ? c + 1 : 0; ls = Math.max(ls, c); }); out.ddHand = [dd, x.st.dd]; out.lsHand = [ls, x.st.ls]; bsPut(was); renderSignalsTable(); }
       out.winBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[4]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? x.st.win.toFixed(1) + '%' : '—') && Math.abs(x.st.win - x.st.wins / x.st.n * 100) < 1e-9 ? null : x.k + ':' + (c && c.textContent); }).filter(Boolean);
       const pf = rows.find(x => x.k === 'pf');
       state.ui.bsOpt = { mode: 'quick', rank: 'pf', off }; await bsRun(); out.pf = [pf.st.n, pf.st.tot, BS.res.combo.st.n, BS.res.combo.st.tot];
@@ -13456,7 +13516,7 @@ async function bestSettingsHonestRun() {
       delete state.ui.bsOpt; BS.all = null; save();
       return out;
     });
-    check(all.n === 14 && /^rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Max DD|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length && !all.ddBad.length && Math.abs(all.ddHand[0] - all.ddHand[1]) < 1e-6 && all.ddHand[0] > 0, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
+    check(all.n === 14 && /^rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Max DD|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length && !all.ddBad.length && Math.abs(all.ddHand[0] - all.ddHand[1]) < 1e-6 && all.ddHand[0] > 0 && all.lsHand[0] === all.lsHand[1] && all.lsHand[0] > 0, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
     // Indian alerts only: no kind of day (BTC says nothing about them).
     const nse = await page.evaluate(async () => {
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'trendline', sigMarket: 'nse', sigChan: '', sigCoins: '', sigAsset: '', mktFilter: '', mvFilter: '', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); sigFixCoins = true; renderSignalsTable();
