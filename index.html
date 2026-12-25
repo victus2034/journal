@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.406">
+  <meta name="app-version" content="2026-12-25.407">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -527,7 +527,7 @@
     /* A phone: a dropdown with no room beside its name goes under it, as wide as the box (the name takes the room of its own line) */
     @media (max-width:639.98px){.bl-n{flex-grow:999}.bl-c>select{flex:1 1 auto}}
     @media (min-width:640px) and (max-width:1099.98px){.bl-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem 1.5rem}.bl-n{min-height:0}.bl-h{grid-column:1}.bl-c{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.4rem;grid-area:1/2/span 2/3;max-width:25rem}}
-    @media (min-width:1100px){.bl{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:0}.bl-b{display:grid;grid-row:span 4;grid-template-rows:subgrid}}
+    @media (min-width:1100px){.bl{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:0}.bl-b{display:grid;grid-row:span 5;grid-template-rows:subgrid}}
     .bot-setup .bs-nums i{font-style:normal;font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
     .bot-tog{padding:.3rem .7rem;border-radius:8px;border:1px solid var(--line2);font-size:12px;color:var(--mut);white-space:nowrap}
     /* Settings → Auto trade: a value changed here and not saved to the bot yet */
@@ -16358,7 +16358,7 @@
         else if (k === "cap") DEMO_RULES.cap.forEach(w => { B[w] = w === R.cap[1] ? R.cap[0] : 0; });
         else B[k] = R[k];
       });
-      B.up = demoUpOn(d || demoRaw()); // Step up risk is the Demo's own: the live bot has none
+      { const x = d || demoRaw(); B.up = demoUpOn(x) || x.up === "off" && !!botUpOf(c); } // Step up risk picked here, not the live bot's
       B.own = Object.keys(R).filter(k => DEMO_RULES[k].some(x => x === "risk" ? !(Math.abs(B.risk - L.risk) < 0.005) : B[x] !== L[x]));
       return B;
     }
@@ -16373,7 +16373,7 @@
     }
     function demoRule(k, v, w) { demoRulesSave(Object.assign({}, demoRules(), { [k]: k === "risk" ? [v, demoRaw().cur === "INR" ? "INR" : "USD"] : k === "cap" ? [v, w] : v })); }
     // Back to the live bot's: one line, or all of them.
-    function demoRuleBack(k) { if (!k || k === "up") { const d = demoRaw(); d.up = ""; state.ui.sigDemo = d; } const R = demoRules(); if (k) { delete R[k]; if (k === "killR") delete R.back; } demoRulesSave(k ? R : {}); }
+    function demoRuleBack(k) { if (!k || k === "up") { const d = demoRaw(); d.up = ""; delete d.upStep; delete d.upAdd; delete d.upPct; state.ui.sigDemo = d; } const R = demoRules(); if (k) { delete R[k]; if (k === "killR") delete R.back; } demoRulesSave(k ? R : {}); }
     const DEMO_NO_LIMITS = { killR: 0, newsMin: 0, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0 };
     function demoNoLimits() { demoRulesSave(Object.assign({}, demoRules(), { killR: 0, newsMin: 0, maxOpen: 0, maxSidePerDay: 0, cap: [0, "maxPerDay"] })); }
     // The alerts in view that have no result but would be an order: "open" (filled, still running), "wait" (still waiting for its
@@ -16489,16 +16489,25 @@
     // ---- Step up risk (v.406, lakky 2026-12-25: "till it reaches 15k it should be 200 and after 15k its 2% or +50 in every 5k addon") ----
     // The fixed risk holds until the capital has grown a whole step over the start, then goes up: by an amount each step ("add"),
     // or to a % of the step reached ("pct"). It is read from the balance each time a trade is sized, so a fall back under a step
-    // takes the risk down again; never under the starting risk. The live bot has no such rule.
+    // takes the risk down again; never under the starting risk. The live bot has the same rule (v.407, botUpOf).
     // up in sigDemo: "" off, "add", "pct"; upStep / upAdd / upPct only once typed: until then half the start, a quarter of the risk
     // and the risk as a % of the start (₹10,000 at ₹200: every ₹5,000, +₹50, 2%).
     const demoUpOn = d => d.up === "add" || d.up === "pct";
+    // With Auto trade's settings on and nothing picked here, the live bot's own steps, from this account's start.
+    // up "off": turned off here while the bot has it.
+    function demoUpSrc(d, live) {
+      const c = d.bot === true ? botCfg() : null, fx = d.cur === "INR" ? botFxInr() : 1;
+      if (!c || !botUpOf(c) || !live && (demoUpOn(d) || d.up === "off")) return live ? Object.assign({}, d, { up: "" }) : d;
+      const r2 = v => +(v * fx).toFixed(2);
+      return Object.assign({}, d, { up: c.upMode, upStep: r2(c.upStep), upAdd: r2(c.upAdd), upPct: c.upPct, upBot: true });
+    }
     function demoUpVals(d, start, fixed) {
       const or = (v, x) => v == null ? (isFinite(x) ? +x.toPrecision(6) : "") : v;
       return { step: or(d.upStep, start / 2), add: or(d.upAdd, fixed / 4), pct: or(d.upPct, fixed / start * 100) };
     }
     const demoUpAt = (U, bal) => Math.max(0, Math.floor((bal - U.start) / U.step + 1e-9));
-    const demoUpRisk = (U, k) => k > 0 ? U.kind === "add" ? U.base + k * U.add : Math.max(U.base, (U.start + k * U.step) * U.pct / 100) : U.base;
+    // most: the bot's own limit on a trade's risk, on its rule only.
+    const demoUpRisk = (U, k) => k > 0 ? Math.min(U.most || Infinity, U.kind === "add" ? U.base + k * U.add : Math.max(U.base, (U.start + k * U.step) * U.pct / 100)) : U.base;
     const demoUpM = (v, cur) => money(v, cur, Math.abs(v - Math.round(v)) < 0.005 ? 0 : 2);
     // " + ₹50 every ₹5,000 more" / ", then 2% of every ₹5,000 step", after a risk; "" when off.
     const demoUpTxt = c => !c.up ? "" : c.up.kind === "add" ? " + " + demoUpM(c.up.add, c.cur) + " every " + demoUpM(c.up.step, c.cur) + " more" : ", then " + cleanNum(c.up.pct) + "% of every " + demoUpM(c.up.step, c.cur) + " step";
@@ -16512,6 +16521,8 @@
       const d = demoRaw(), start = Number(d.start), pct = Number(d.pct);
       // It steps up a fixed risk: from % of balance, that is the same money at the start.
       if (k && d.bot !== true && d.mode !== "fixed") { d.mode = "fixed"; if (start > 0 && pct > 0) d.fixed = +(start * pct / 100).toPrecision(6); }
+      // The live bot's steps picked up as they are shown, then changed here.
+      if (d.bot === true && botUpOf(botCfg())) { if (k && !demoUpOn(d)) { const x = demoUpSrc(Object.assign({}, d, { up: "" })); ["upStep", "upAdd", "upPct"].forEach(z => { d[z] = x[z]; }); } if (!k) k = "off"; }
       d.up = k; state.ui.sigDemo = d; save();
       if (d.bot === true) demoDrawOut(); else renderSigDemoNow();
     }
@@ -16550,12 +16561,13 @@
       }
       // Step up risk (v.406): with a fixed risk only; its boxes, like Withdrawals', leave the Estimator's money alone.
       let up = null;
-      if (demoUpOn(d) && mode === "fixed" && !live && !err) {
-        const U = demoUpVals(d, start, fixed), step = num(U.step), add = num(U.add), upPct = num(U.pct);
+      const dUp = own ? d : demoUpSrc(d, live);
+      if (demoUpOn(dUp) && mode === "fixed" && !err) {
+        const U = demoUpVals(dUp, start, fixed), step = num(U.step), add = num(U.add), upPct = num(U.pct);
         if (!(step > 0) || !isFinite(step)) wdErr = wdErr || "Step up risk: enter how much the capital must grow for each step, above 0.";
-        else if (d.up === "add" && (!(add > 0) || !isFinite(add))) wdErr = wdErr || "Step up risk: enter the extra risk for each step, above 0.";
-        else if (d.up === "pct" && !(upPct > 0 && upPct <= 100)) wdErr = wdErr || "Step up risk: enter the risk as a % of the step, above 0 and up to 100.";
-        else up = { kind: d.up, start, base: fixed, step, add, pct: upPct };
+        else if (dUp.up === "add" && (!(add > 0) || !isFinite(add))) wdErr = wdErr || "Step up risk: enter the extra risk for each step, above 0.";
+        else if (dUp.up === "pct" && !(upPct > 0 && upPct <= 100)) wdErr = wdErr || "Step up risk: enter the risk as a % of the step, above 0 and up to 100.";
+        else up = { kind: dUp.up, start, base: fixed, step, add, pct: upPct, most: dUp.upBot ? Math.max(fixed, BOT_LIMITS.risk[1] * bot.fx) : 0 };
       }
       // The round trip at the broker's rates, also worked out with fees off for the "with fees" line.
       const feePct = feeOk ? demoFeePct(mk, tk, orders) : null;
@@ -16957,7 +16969,7 @@
       const capOn = BOT_CAP_WINS.filter(([k]) => B[k] > 0), cap = capOn[0] || BOT_CAP_WINS[2], capN = capOn.length ? B[cap[0]] : 5;
       const own = demoOwn(B), R = [], held = T.filter(t => t.m > 0);
       const add = (g, k, l, c, t, x) => R.push({ g, k, l, c, t, x: x || '', own: own.indexOf(k) !== -1,
-        live: own.indexOf(k) === -1 ? '' : k === 'risk' ? m(L.risk) : k === 'cap' ? demoCaps(L) || 'off' : k === 'coin' ? 'on' : k === 'up' ? 'off' : k === 'killR' && L.killR ? num(L.killR) + 'R, stays stopped' : botVal(k, L[k]) });
+        live: own.indexOf(k) === -1 ? '' : k === 'risk' ? m(L.risk) : k === 'cap' ? demoCaps(L) || 'off' : k === 'coin' ? 'on' : k === 'up' ? (upL ? (upL.kind === 'add' ? '+' + botMoney(upC.upAdd) : cleanNum(upC.upPct) + '%') + ' every ' + botMoney(upC.upStep) : 'off') : k === 'killR' && L.killR ? num(L.killR) + 'R, stays stopped' : botVal(k, L[k]) });
       // Where it starts from, and how far the changes here are from the live bot's.
       const lr = run && own.length ? demoRun(rows, demoCfg(false, true)) : run, nl = run ? play(null, DEMO_NO_LIMITS) : null, noLim = Object.keys(DEMO_NO_LIMITS).every(k => !B[k]);
       add('', 'bot', 'Use Auto trade settings', '<span id="sigDemoBotForm" class="dr-c">' + chip(false, 'Off', "demoSet('bot',false)", 'bot', 0).replace('data-drk', 'data-bot="0" data-drk') + chip(true, 'On', "demoSet('bot',true)", 'bot', 1).replace('data-drk', 'data-bot="1" data-drk') + '</span>',
@@ -16972,10 +16984,10 @@
       const typed = d.rules && Array.isArray(d.rules.risk) && d.rules.risk[1] === cfg.cur ? d.rules.risk[0] : isFinite(B.risk) ? num(B.risk) : '', over = B.risk > BOT_LIMITS.risk[1] * B.fx * (1 + 1e-9);
       add(G1, 'risk', 'Risk a trade', '<span class="dr-in">' + sym + box('sigDemoRuleRisk', typed, "demoRule('risk', this.value)", 84) + '</span>' + (cfg.start > 0 ? [1, 2, 3, 5].map(p => { const v = num(cfg.start * p / 100); return chip(Math.abs(B.risk - v) < 0.005, p + '%', "demoRule('risk'," + v + ")", 'risk', p, m(v)); }).join('') : ''),
         okRisk ? 'A full stop costs you ' + risk + ' plus the fee: ' + num(B.risk / cfg.start * 100) + '% of the start. ' + (B.risk < cfg.start ? 'About ' + n(Math.ceil(cfg.start / B.risk - 1e-9)) + ' in a row would empty it.' : 'One stop would empty it.') + (over ? ' The live bot takes at most ' + m(BOT_LIMITS.risk[1] * B.fx) + '.' : '') : 'What you lose when a stop is hit.');
-      const upK = demoUpOn(d) ? d.up : '', upV = demoUpVals(d, cfg.start, cfg.fixed);
+      const dU = demoUpSrc(d), upK = demoUpOn(dU) ? dU.up : '', upV = demoUpVals(dU, cfg.start, cfg.fixed), upC = botCfg(), upL = botUpOf(upC);
       add(G1, 'up', 'Step up risk', chip(!upK, 'Off', "demoUp('')", 'up', 0) + chip(upK === 'add', 'Add an amount', "demoUp('add')", 'up', 'add') + chip(upK === 'pct', '% of the step', "demoUp('pct')", 'up', 'pct')
           + (upK ? '<span class="dr-c dr-2"><span class="dr-in">every ' + sym + box('sigDemoUpStep', upV.step, "demoSet('upStep', this.value)", 90, ' aria-label="Capital for each step"') + 'more,</span>' + (upK === 'add' ? '<span class="dr-in">add ' + sym + box('sigDemoUpAdd', upV.add, "demoSet('upAdd', this.value)", 80, ' aria-label="Extra risk each step"') + '</span>' : '<span class="dr-in">risk' + box('sigDemoUpPct', upV.pct, "demoSet('upPct', this.value)", 70, ' aria-label="Risk as % of the step"') + '%</span>') + '</span>' : ''),
-        demoUpSay(cfg) + (upK ? ' Your live bot doesn\'t do this by itself.' : ''), did(!!cfg.up, { up: null }));
+        demoUpSay(cfg) + (dU.upBot ? ' As your live bot.' : upK && !upL ? ' Your live bot has it off: Settings → Auto trade.' : ''), did(!!cfg.up, { up: null }));
       add(G1, 'minOrderX', 'Smallest order may risk', picks('minOrderX', [1, 2, 3, 5, 10], v => num(v) + 'x', v => m(v * B.risk)),
         'Some coins, like BTC, can\'t be bought small enough to risk just ' + risk + '. ' + (B.minOrderX > 1 ? 'Taken when the smallest order risks up to ' + (okRisk ? m(B.minOrderX * B.risk) : num(B.minOrderX) + 'x') + ', else skipped.' : 'Those are skipped.'), did(B.minOrderX > 1, { lot1Cap: 1 }).replace('Off', 'Skipped'));
       add(G1, 'maxLev', 'Max leverage', picks('maxLev', [5, 10, 20, 30, 50], v => v + 'x'),
@@ -22861,7 +22873,9 @@
       // risk, TL breaks on / off and the kill switch restart (only trades closed since then count; 0 = since the start)
       risk: 1, maxLev: 20, minOrderX: 5, breaks: true, killFrom: 0,
       // risk a trade per strategy (v.235): 0 = the risk above
-      tlRisk: 0, fibRisk: 0, trendRisk: 0
+      tlRisk: 0, fibRisk: 0, trendRisk: 0,
+      // Step up risk (v.407): off / add / pct; the capital it started from, each step, what a step adds or its %, and since when
+      upMode: "off", upStart: 0, upStep: 0, upAdd: 0, upPct: 0, upFrom: 0
     };
     const BOT_CFG_NAMES = {
       fib: "COINDCX_LIVE_FIB", fibLevels: "COINDCX_LIVE_FIB_LEVELS", fibFlat: "COINDCX_LIVE_FIB_BTC_FLAT_PCT", fibSlGap: "COINDCX_LIVE_FIB_SL_GAP_PCT", fibEarly: "COINDCX_LIVE_FIB_EARLY_PCT",
@@ -22873,16 +22887,18 @@
       trendCoins: "COINDCX_LIVE_TREND_COINS", killR: "COINDCX_LIVE_MAX_DRAWDOWN_R", maxOpen: "COINDCX_LIVE_MAX_OPEN",
       maxSidePerDay: "COINDCX_LIVE_MAX_SIDE_PER_DAY", maxPerHour: "COINDCX_LIVE_MAX_PER_HOUR", maxPer4h: "COINDCX_LIVE_MAX_PER_4H", maxPerDay: "COINDCX_LIVE_MAX_PER_DAY", newsMin: "COINDCX_LIVE_NEWS_MIN",
       risk: "COINDCX_LIVE_RISK", maxLev: "COINDCX_LIVE_MAX_LEVERAGE", minOrderX: "COINDCX_LIVE_MIN_ORDER_MAX_X", breaks: "COINDCX_LIVE_BREAKS", killFrom: "COINDCX_LIVE_KILL_FROM",
-      tlRisk: "COINDCX_LIVE_TL_RISK", fibRisk: "COINDCX_LIVE_FIB_RISK", trendRisk: "COINDCX_LIVE_TREND_RISK"
+      tlRisk: "COINDCX_LIVE_TL_RISK", fibRisk: "COINDCX_LIVE_FIB_RISK", trendRisk: "COINDCX_LIVE_TREND_RISK",
+      upMode: "COINDCX_LIVE_UP_MODE", upStart: "COINDCX_LIVE_UP_START", upStep: "COINDCX_LIVE_UP_STEP", upAdd: "COINDCX_LIVE_UP_ADD", upPct: "COINDCX_LIVE_UP_PCT", upFrom: "COINDCX_LIVE_UP_FROM"
     };
     // One value the way botCfg keeps it, or undefined when it does not read as one.
     function botCfgVal(k, v) {
       const d = BOT_CFG_DEF[k];
       if (typeof d === "boolean") return typeof v === "boolean" ? v : undefined;
       // an SL shift can go below the entry (-0.9R); the kill switch restart is a time in seconds
-      if (typeof d === "number") { const x = Number(v), lo = /^(shTo|fibShTo|trendShTo)$/.test(k) ? -1 : 0, hi = k === "killFrom" ? 1e11 : 1000; return v !== null && v !== "" && typeof v !== "boolean" && isFinite(x) && x >= lo && x <= hi ? x : undefined; }
+      if (typeof d === "number") { const x = Number(v), lo = /^(shTo|fibShTo|trendShTo)$/.test(k) ? -1 : 0, hi = k === "killFrom" || k === "upFrom" ? 1e11 : k === "upStart" || k === "upStep" ? 1e6 : 1000; return v !== null && v !== "" && typeof v !== "boolean" && isFinite(x) && x >= lo && x <= hi ? x : undefined; }
       if (k === "brSl") return v === "alert" || v === "wick_body" ? v : undefined;
       if (k === "trendTf") return v === "1d" || v === "4h" ? v : undefined;
+      if (k === "upMode") return v === "off" || v === "add" || v === "pct" ? v : undefined;
       if (k === "fibLevels") return Array.isArray(v) && v.length && v.every(x => FIB_LEVEL_KEYS.indexOf(x) !== -1) ? uniq(v) : undefined;
       if (k === "trendCoins") return Array.isArray(v) && v.length && v.length <= 200 && v.every(x => typeof x === "string" && /^[A-Z0-9]{1,20}$/.test(x)) ? uniq(v) : undefined;
       return undefined;
@@ -22914,6 +22930,7 @@
         else if (typeof d === "number") { const m = e.match(/env_float\(\s*"[^"]*"\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/) || e.match(/^\s*(-?\d+(?:\.\d+)?)\s*$/); if (m) v = Number(m[1]); }
         else if (k === "brSl") { if (env) v = env[1].trim() || "wick_body"; }
         else if (k === "trendTf") { if (env) v = env[1].trim().toLowerCase() === "1d" ? "1d" : "4h"; }
+        else if (k === "upMode") { const m = e.match(/^\s*"(\w+)"\s*$/); if (m) v = m[1]; }
         else if (k === "fibLevels") { if (env) v = env[1].split(",").map(x => x.trim()).filter(Boolean); }
         else if (k === "trendCoins") { const m = e.match(/for\s+\w+\s+in\s*\(([\s\S]*?)\)\s*\.split/), qs = (m ? m[1] : e).match(/"([^"]*)"/g); if (qs) v = qs.map(q => q.slice(1, -1)).join(" ").trim().split(/\s+/).filter(Boolean); }
         const x = botCfgVal(k, v);
@@ -23001,10 +23018,36 @@
        one turns it off in the bot (breaks / fib / trend). ---- */
     const BOT_BUILTIN = ["brk", "fib", "trend"], BOT_CUSTOM_MAX = 6, BOT_CUSTOM_ID = /^c[0-9a-z]{4,20}$/;
     const BOT_ON_KEY = { brk: "breaks", fib: "fib", trend: "trend" };
+    // A slot's Losing phase as a strategy plays it, or null when it has none that changes anything. tests: the filters its trades must
+    // pass in a phase [[row, value]]; rows: the filter rows it keeps for itself.
+    function botSlotLp(kind, cfg) {
+      const lp = lpNorm(cfg.sigLp);
+      if (!lp.on) return null;
+      const rows = { ema: cfg.sigEma, vol: cfg.sigVol, adx: cfg.sigAdx }, val = { ema: v => (sigEmaParse(v) || {}).k, vol: v => sigVolParse(v), adx: v => (sigAdxParse(v) || {}).k };
+      const mine = kind === "fib" ? FIB_LEVEL_KEYS : SIG_TL_ORDER.filter(k => k !== "touch" && k !== "br");
+      lp.tests = lpIndList(lp, rows).map(([k, v]) => [k, val[k](v)]).filter(x => x[1]);
+      lp.rows = lp.ind.filter(k => rows[k]);
+      if (lp.keep) lp.keep = lp.keep.filter(k => mine.indexOf(k) !== -1);
+      lp.sets = null;
+      return lp.keep || lp.tests.length || lp.ex || lp.sl ? lp : null;
+    }
+    // The same as the bot reads it (losing_phase.parse).
+    function botLpSpec(kind, lp) {
+      return { by: lp.by, n: lp.n, hold: lp.hold, keep: lp.keep, tests: lp.tests,
+        ex: lp.ex ? { target: parseFloat(lp.ex.tgt), step: lp.ex.trail.on ? lp.ex.trail.step : 0, gap: lp.ex.trail.on ? lp.ex.trail.gap : 0 } : null,
+        sl: lp.sl ? { mode: lp.sl.mode, at: lp.sl.at || 0, to: lp.sl.to || 0, gap: lp.sl.gap || 0, hold: lp.sl.hold } : null };
+    }
+    // One text per phase of the bot, whichever side wrote it, to tell the two apart (botSyncIssues).
+    function botLpKey(x) {
+      if (!x || typeof x !== "object") return "";
+      const n = v => +Number(v || 0).toFixed(4), e = x.ex, q = x.sl;
+      return cText([x.by, x.n, x.hold, Array.isArray(x.keep) ? x.keep.join("+") || "none" : "all", (Array.isArray(x.tests) ? x.tests : []).map(t => Array.isArray(t) ? t.join(" ") : "").join("+"),
+        e ? [n(e.target), n(e.step), n(e.gap)].join(" ") : "", q ? [q.mode, n(q.at), n(q.to), n(q.gap), q.hold].join(" ") : ""].join(" / "), 600);
+    }
     // The live bot's version of a slot (coindcx_live.custom_spec reads the same shape). Every setting the bot cannot
     // do goes in why, and then there is no bot version at all: a strategy trades as backtested, or not.
     function botSpecOf(kind, cfg, id, name) {
-      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], asset: "", btc: [], mv: [], grade: [], dow: [], ema: "", vol: 0, adx: "", cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0 };
+      const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], asset: "", btc: [], mv: [], grade: [], dow: [], ema: "", vol: 0, adx: "", cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0, partQ: 0, partAt: 0, lp: null };
       if (cfg.sigChan && cfg.sigChan !== "CRYPTO 1D") why.push("the bot trades 1D crypto alerts only (" + chanLabel(cfg.sigChan) + " picked): played on 1D");
       if (kind === "fib") {
         if (cfg.sigLvl) why.push("the Level row (every alert re-scored at one level) is a what-if the bot cannot place");
@@ -23048,13 +23091,23 @@
       else if (st.mode && st.mode !== "off") why.push("Move SL " + st.mode + " has no live version");
       const tr = trailRaw(cfg.sigTrail);
       if (tr.on) { b.step = +tr.step; b.gap = +tr.gap; }
-      if (cfg.sigPart && cfg.sigPart.q > 0) why.push("partial exits have no live version");
+      // Partial and the Losing phase go to the bot too (v.407; lakky, 2026-12-25: "yes make live bot to do it"): take_part in
+      // coindcx_live.py and losing_phase.py play them. Change both together.
+      const ph = botSlotLp(kind, cfg), P = partRaw(cfg.sigPart || {});
+      if (P.beQ > 0 && b.shAt > 0) why.push("Partial at the Move SL trigger has no live version (Partial at an R level has)");
+      if (P.q > 0) {
+        if (b.step > 0 || P.at < b.target) { b.partQ = P.q; b.partAt = P.at; }
+        else if (ph && ph.ex && ph.ex.trail.on) why.push("Partial at " + P.at + "R only plays in the Losing phase here: no live version");   // else the trade ends at its target first
+      }
+      b.lp = ph ? botLpSpec(kind, ph) : null;
       if (cfg.sigHold && cfg.sigHold !== "tp") { const d = parseInt(cfg.sigHold, 10); if (/^\d+d$/.test(cfg.sigHold) && d > 0 && d <= 60) b.hold = d; else why.push("Hold " + cfg.sigHold + " has no live version"); }
       // EMA, BTC volatility and ADX go to the bot too (v.376; lakky, 2026-12-23: "fix this", slot 1 read Backtest only):
       // daily_filters.py plays sigEmaPass, sigVolPass and sigAdxPass. Change both together.
-      b.ema = (sigEmaParse(cfg.sigEma) || {}).k || "";
-      b.vol = sigVolParse(cfg.sigVol);
-      b.adx = (sigAdxParse(cfg.sigAdx) || {}).k || "";
+      // A row the Losing phase keeps for itself counts only in the phase.
+      const off = k => ph && ph.rows.indexOf(k) !== -1;
+      b.ema = off("ema") ? "" : (sigEmaParse(cfg.sigEma) || {}).k || "";
+      b.vol = off("vol") ? 0 : sigVolParse(cfg.sigVol);
+      b.adx = off("adx") ? "" : (sigAdxParse(cfg.sigAdx) || {}).k || "";
       // News trades Only (trades near a release, nothing else): the bot has no such rule. Off / In are fine: the bot's
       // own news window is Settings → Auto trade "No new trade near news", for every strategy (16 Dec audit).
       if (sigNewsParse(cfg.sigNews).mode === "only") why.push("News trades Only (" + sigNewsLabel(cfg.sigNews) + ") has no live version: the bot's news rule only skips trades");
@@ -23082,7 +23135,8 @@
       const list = botStratList();
       let changed = false;
       const next = list.map(x => {
-        if (x.bot) return x;
+        // One sent before the bot could do its Losing phase (v.407) gets it now.
+        if (x.bot && (x.bot.lp || !botSlotLp(x.kind, x.cfg))) return x;
         const sp = botSpecOf(x.kind, x.cfg, x.id, x.name);
         if (!sp.bot) return x;
         changed = true;
@@ -23095,14 +23149,16 @@
     // fees in, every alert those filters keep. Coins and BTC rows are the slot's own.
     function botCustomSetup(x) {
       const cfg = JSON.parse(JSON.stringify(x.cfg));
-      const lpOff = !!(cfg.sigLp && cfg.sigLp.on);
-      delete cfg.sigPeriod; delete cfg.sigNoFee; delete cfg.sigSkipTiny; delete cfg.sigLp;   // the bot has no Losing phase: played without it, and said so
+      // Its Losing phase counts over the trades the account rules let in, so botSim plays it (lp), not the filter chain.
+      const lp = botSlotLp(x.kind, cfg), tab0 = { sigLp: cfg.sigLp, sigEma: cfg.sigEma, sigVol: cfg.sigVol, sigAdx: cfg.sigAdx };
+      if (lp) lp.rows.forEach(k => { cfg[{ ema: "sigEma", vol: "sigVol", adx: "sigAdx" }[k]] = ""; });
+      delete cfg.sigPeriod; delete cfg.sigNoFee; delete cfg.sigSkipTiny; delete cfg.sigLp;
       // 1D crypto, as the bot trades it
       const put = Object.assign({}, BOT_BASE, cfg, { sigMarket: "crypto", sigChan: "CRYPTO 1D" });
       const tab = x.kind === "fib" ? "Fib" : "Trendline";
       return { k: x.id, kind: x.kind, custom: true, on: true, label: x.name || tab + " slot " + (x.slot || "?"),
         what: "Added from " + tab + " slot " + (x.slot || "?") + " on " + fmtDay(x.at.slice(0, 10)) + ": every crypto alert its filters keep",
-        cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(lpOff ? ["Losing phase left out"] : [], x.bot ? [] : ["Backtest only"]), bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
+        cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(lp ? ["Losing phase: " + lpShort(lp)] : [], x.bot ? [] : ["Backtest only"]), lp, tab0, bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
     }
     // Add: the picked slot's settings become a strategy. Remove: an added one goes, a built-in one is turned off in the
     // bot (Add back turns it on). Each is a change in your draft: Save in Settings → Auto trade sends it to the bot.
@@ -23116,7 +23172,7 @@
       const cfg = JSON.parse(JSON.stringify(s.cfg)), sp = botSpecOf(kind, cfg, id, name);
       botDraftPut("custom", list.concat([{ id, name, kind, slot: n, at: new Date().toISOString(), cfg, bot: sp.bot, why: sp.why }]));
       botAddOpen = false; renderSignalsTable();
-      toast(name + " added" + (sp.bot ? ": Save in Settings → Auto trade to send it to the bot" : ": backtest only (" + sp.why[0] + ")") + (cfg.sigLp && cfg.sigLp.on ? ". Losing phase left out: the live bot has none" : ""));
+      toast(name + " added" + (sp.bot ? ": Save in Settings → Auto trade to send it to the bot" : ": backtest only (" + sp.why[0] + ")"));
     }
     let botRemAsk = "", botAddOpen = false;
     function botStratRemove(id) {
@@ -23193,12 +23249,27 @@
         // The daily candles its EMA / BTC volatility / ADX rows read (v.381): nothing on this tab asked for them, so until
         // the Trendline or Fib tab had, those rows kept every alert here.
         const inds = [sigEmaOpt(), sigVolParse(state.ui.sigVol) && { src: "btc" }, sigAdxParse(state.ui.sigAdx) && { src: "coin" }].filter(Boolean);
+        if (s.lp) {
+          s.lp.tests.forEach(([k, v]) => inds.push(k === "ema" ? sigEmaParse(v) : { src: k === "vol" ? "btc" : "coin" }));
+          const lp = botLpPlay(s, c);
+          items.forEach(it => { it.slp = lp; });
+        }
         items.indWait = load && inds.length ? Math.max(...inds.map(x => sigEmaLoad(base, x, renderSignalsTable))) : 0;
         items.span = sigSpanOf(base);   // the days of the setup's alerts before its filters
         return items;
       })));
     }
     let botTimes = false;
+    // A strategy's own Losing phase for botSim: its filters as a test of an alert, and a trade under its own exits / Trail SL (kept on
+    // the item: a run asks for the same ones again).
+    function botLpPlay(s, c) {
+      const fs = s.lp.tests.map(([k, v]) => lpIndTest(k, v));
+      return Object.assign({}, s.lp, { pass: fs.length ? g => fs.every(f => f(g)) : null,
+        alt: s.lp.ex || s.lp.sl ? (it, x, sl) => {
+          const k = (x ? 1 : 0) + (sl ? 2 : 0), box = it.alts || (it.alts = {});
+          return box[k] || (box[k] = botWith(s, c, () => inSigScope(() => withOutcomeCache(() => sigLpAltOf(it.pr, x ? s.lp.ex : null, sl ? s.lp.sl : null)))));
+        } : null });
+    }
     // The bot's account rules over every setup's alerts, in the order they came (lim: { coin, kill }).
     // A taken alert keeps its coin from the alert until it closes; one that never filled until its order is
     // cancelled (fillDays); one still open, for good. No result and no fill known (not read, no SL found): not
@@ -23385,7 +23456,7 @@
     // smallest order when it risks at most minOrderX times the plan, and the leverage that sets the margin it holds. USDT.
     // null: no stop or entry to size from; why "size": even the smallest order risks too much, so the bot sends none.
     function botSendOf(it, c) {
-      const g = it.pr.signal, e = signalEntry(g), p = slPct(g), plan = botStratRisk(c, it.s), k = [e, p, plan, c.maxLev, c.minOrderX].join();
+      const g = it.pr.signal, e = signalEntry(g), p = slPct(g), plan = botItRisk(it, c), k = [e, p, plan, c.maxLev, c.minOrderX].join();
       if (it.ord && it.ord.k === k) return it.ord;
       if (!(e > 0) || !(p > 0) || !(plan > 0)) return null;
       const d = DEMO_DCX[dcxBaseOf(g.symbol)], unit = e * p / 100, most = c.minOrderX * plan, o = { k, plan };
@@ -23413,7 +23484,9 @@
       return w > 0 ? { cash: w, grow: o.wal === "grow" } : null;
     }
     // A closed trade's money: at the size really ordered when the wallet counts, else at its strategy's risk.
-    const botItUsd = (it, c) => it.o.r * (it.w ? it.w.risk : botStratRisk(c, it.s));
+    // up: how many times the risk Step up risk had it at when the trade was placed (botSim).
+    const botItRisk = (it, c) => botStratRisk(c, it.s) * (it.up || 1);
+    const botItUsd = (it, c) => it.o.r * (it.w ? it.w.risk : botItRisk(it, c));
     // lim.wallet: a trade holds its margin from the alert until it closes (or its order is cancelled); one that does not fit beside
     // the others is not placed, as CoinDCX refuses it, and like there it then holds no coin and counts in no limit. grow: the
     // wallet gets every closed trade's money; else it is the same size all along.
@@ -23429,14 +23502,20 @@
       let cash = W ? W.cash : 0, used = 0, low = cash;
       const freeTo = t => { while (held.length && held[0].end <= t) { const a = held.shift(); used -= a.w.m; if (W.grow && a.o) { cash += botItUsd(a, c); low = Math.min(low, cash); } } };
       const lp = lpActive(lim.lp) ? lim.lp : null, clock = lp ? botLpClock(lp) : null;
-      let killFrom = null;
+      const own = {};   // each added strategy's own Losing phase: its clock counts only the trades it took itself (losing_phase.py)
+      // Step up risk (v.407): from upStart on, with the money of the trades closed by each alert.
+      const U = botUpOf(c), bank = [];
+      let capital = U ? U.start : 0, killFrom = null;
       all.forEach(it => {
-        it.skip = ""; it.lp = false; it.sl = false; it.alt = 0; it.w = null;
+        it.skip = ""; it.lp = false; it.sl = false; it.alt = 0; it.w = null; it.up = 1;
         lpPutBack(it);
         if (it.st === "wait" || it.st === "none") { it.skip = it.st; return; }
         if (it.st === "closed") it.end = isFinite(it.xt) ? it.xt : it.t;
         else if (it.st === "open") it.end = Infinity;
         else it.end = it.t + c.fillDays * 864e5;
+        // Its own phase is part of the strategy: the bot asks it before the account's rules.
+        const ck = it.slp ? own[it.s] || (own[it.s] = botLpClock(it.slp)) : null, oph = ck ? ck.at(it.t) : null;
+        if (oph && !botLpKeeps(it.slp, it)) { it.skip = "lp"; skip.lp++; return; }
         if (lim.coin && busy[it.coin] > it.t) { it.skip = "coin"; skip.coin++; return; }
         if (lim.coin && c.maxOpen > 0 && taken.filter(a => a.end > it.t).length >= c.maxOpen) { it.skip = "open"; skip.open++; return; }
         if (lim.rate !== false) {
@@ -23455,12 +23534,13 @@
           it.lp = true;
           if (!botLpKeeps(lp, it)) { it.skip = "lp"; skip.lp++; ph.skipped++; if (it.o) ph.rSkip += it.o.r; return; }
         }
+        if (U) { while (bank.length && bank[0].end <= it.t) capital += botItUsd(bank.shift(), c); it.up = demoUpRisk(U, demoUpAt(U, capital)) / U.base; }
         if (W) {
           freeTo(it.t);
           const q = botSendOf(it, c);
           if (q && q.why) { it.skip = "size"; skip.size++; return; }
           if (q && used + q.m > cash * (1 + 1e-9)) { it.skip = "wallet"; it.short = [q.m, Math.max(0, cash - used)]; skip.wallet++; return; }
-          it.w = q || { m: 0, risk: botStratRisk(c, it.s) };
+          it.w = q || { m: 0, risk: botItRisk(it, c) };
         }
         // The phase's own exits (v.346) and its Trail SL, for its own time (v.368): the trade's result and close under them
         // (it.alt: 1 = the exits, 2 = the Trail SL, 3 = both).
@@ -23472,11 +23552,21 @@
             it.end = it.st === "closed" ? (isFinite(it.xt) ? it.xt : it.t) : it.t + c.fillDays * 864e5;
           }
         }
+        if (ck && it.slp.alt && !it.alt) {
+          const osl = ck.sl(it.t), ex = !!(oph && it.slp.ex);
+          if (ex || osl) {
+            if (it.o0 === undefined) { it.o0 = it.o; it.st0 = it.st; it.xt0 = it.xt; }
+            const a = it.slp.alt(it, ex, osl); it.o = a.o; it.st = a.o ? "closed" : it.st0 === "closed" ? "open" : it.st0; it.xt = a.xt;
+            it.end = it.st === "closed" ? (isFinite(it.xt) ? it.xt : it.t) : it.st === "open" ? Infinity : it.t + c.fillDays * 864e5;
+          }
+        }
         if (ph) { ph.kept++; if (it.o) ph.rKept += it.o.r; }
         busy[it.coin] = it.end;
         taken.push(it);
         if (W) { used += it.w.m; let i = held.length; while (i > 0 && held[i - 1].end > it.end) i--; held.splice(i, 0, it); }
+        if (U && it.o && isFinite(it.end)) { let i = bank.length; while (i > 0 && bank[i - 1].end > it.end) i--; bank.splice(i, 0, it); }
         if (clock && it.o && isFinite(it.end)) clock.add(it);
+        if (ck && it.o && isFinite(it.end)) ck.add(it);
       });
       if (W) held.forEach(a => { if (W.grow && a.o && isFinite(a.end)) { cash += botItUsd(a, c); low = Math.min(low, cash); } });
       return { all, taken, skip, killFrom, phases: clock ? clock.finish() : [], wallet: W ? { start: W.cash, end: cash, low, grow: W.grow } : null };
@@ -23616,7 +23706,7 @@
     }
     function botLpRowsHtml(lp, S, chip, types) {
       const x = lpCtl("bot", lp, types || BOT_LP_TYPES.map(t => t[0]), S, chip), row = (lab, body, id) => '<div class="sig-row"><span class="sig-lab">' + lab + '</span><div class="sig-ctl"' + (id ? ' id="' + id + '"' : '') + '>' + body + '</div></div>';
-      let h = row('Losing phase', x.on + '<span class="text-[11px] text-slate-500">' + (lp.on ? 'backtest only, the live bot is not changed' : 'test what to trade after a losing run') + '</span>', 'botLpBar');
+      let h = row('Losing phase', x.on + '<span class="text-[11px] text-slate-500">' + (lp.on ? 'a test over every strategy, the live bot is not changed' : 'test what to trade after a losing run') + '</span>', 'botLpBar');
       if (!lp.on) return h;
       h += row('Starts after', x.start) + row('Then trade', x.keep);
       if (x.sets) h += row('Of', x.sets);
@@ -23841,7 +23931,7 @@
           : s.mode !== 'off' && late(s.at) ? '<span id="sigLpSlWarn" class="text-amber-300">pick ' + (s.mode === 'follow' ? 'from' : 'at') + ' below the ' + tR + 'R TP: the stop never moves</span>'
           : hint((s.mode === 'off' ? 'the stop stays where it is' : s.mode === 'be' ? 'at +' + s.at + 'R the stop goes to entry' : s.mode === 'shift' ? 'at +' + s.at + 'R the stop goes to ' + rTxt(s.to) : 'from +' + s.at + 'R on, the stop stays ' + s.gap + 'R behind the best price') + (s.hold === 'phase' ? '' : '; its time counts from the phase\'s start'));
       } else sl += hint(rowSl ? 'the stop moves as the Move SL row says: ' + rowSl.label : 'the stop never moves, as the Move SL row says');
-      bar.innerHTML = '<div class="flex flex-wrap items-center gap-1.5">' + onoff + hint(lp.on ? 'backtest only: after a losing run, trade differently for a while' : 'after a losing run, trade only some types or with other exits (Losing phase section)') + '</div>'
+      bar.innerHTML = '<div class="flex flex-wrap items-center gap-1.5">' + onoff + hint(lp.on ? 'after a losing run, trade differently for a while. A slot saved with it keeps it on the live bot' : 'after a losing run, trade only some types or with other exits (Losing phase section)') + '</div>'
         + (lp.on ? pick + line('Starts after', x.start, 'start') + line('Then trade', x.keep, 'keep') + (ind ? line('Filters', ind, 'ind') : '') + line('Exits', ex, 'ex') + (lp.ex ? line('TP', exTp, 'extp') + line('Trail TP', exTr, 'extr') : '') + line('Trail SL', sl, 'sl') + line('For', x.hold + hint(lp.hold === 'win' ? 'the first trade that closes in profit ends it, then every type again' : 'then every type again'), 'hold') : '');
     }
     // The target the phase's trades are played for, in R (null: a % target or the scanner's exits, where a trigger cannot be compared).
@@ -24073,8 +24163,9 @@
       // Filters a setup does not name go back to how the bot plays them (a Weekday or Grade left on from another mix
       // used to stay on and hide alerts the bot takes). One trade per coin stays off: a setup is graded alone, as on the Auto trade tab.
       Object.assign(state.ui, BOT_OPEN_RESET);
-      state.ui.sigLp = slotLpUi(s.kind, null);   // the bot has no Losing phase
+      state.ui.sigLp = slotLpUi(s.kind, s.lp ? s.tab0.sigLp : null);
       Object.keys(s.cfg).forEach(key => { if (key !== "bsPhase") state.ui[key] = JSON.parse(JSON.stringify(s.cfg[key])); });
+      if (s.lp) ["sigEma", "sigVol", "sigAdx"].forEach(key => { state.ui[key] = s.tab0[key] || ""; });
       state.ui.sigKind = s.kind; state.ui.sigDay = ""; state.ui.sigSkipTiny = false; state.ui.sigNoFee = false; state.ui.bsUsed = null;
       let note = "";
       if (k === "trend") { state.ui.sigCoins = "picks"; state.ui.sigCoinPicks = c.trendCoins.slice(); state.ui.mktFilter = "wtr"; state.ui.mktTf = c.trendTf; note = "Coins Picks = the bot's " + c.trendCoins.length + " coins, BTC day With trend"; }
@@ -24132,7 +24223,7 @@
     function botAcctTrades(taken, c) {
       const ps = taken.map(it => slPct(it.pr.signal)).filter(p => p > 0).sort((a, b) => a - b), med = ps.length ? ps[Math.floor(ps.length / 2)] : 2;
       return taken.filter(it => it.st === "closed" || it.st === "open").map(it => {
-        const p = slPct(it.pr.signal) > 0 ? slPct(it.pr.signal) : med, risk = botStratRisk(c, it.s), closed = it.st === "closed";
+        const p = slPct(it.pr.signal) > 0 ? slPct(it.pr.signal) : med, risk = botItRisk(it, c), closed = it.st === "closed";
         return { s: it.s, p, risk, r: closed ? it.o.r : null, usd: closed ? it.o.r * risk : null, t0: isFinite(it.ft) ? it.ft : it.t, t1: closed ? (isFinite(it.xt) ? it.xt : it.t) : Infinity };
       });
     }
@@ -24245,7 +24336,7 @@
     // same with the capital that keeps its bad-case dip inside the one you accept; safe = the most your capital makes inside that
     // dip, at a risk the bot can be set to; now = the bot's risk today. Look only: nothing here writes to the bot.
     function botAcctScale(c, risk) {
-      const z = Object.assign({}, c, { risk });
+      const z = Object.assign({}, c, { risk, upMode: "off" });   // a plan is one risk a trade
       BOT_STRATS.forEach(s => { if (c[s.risk] > 0) z[s.risk] = c[s.risk] * risk / c.risk; });
       return z;
     }
@@ -24715,7 +24806,7 @@
     // When the bot's strategy settings last changed (ms), from the saved versions of bot_settings.json; 0 = not known.
     // Risk, leverage, smallest order, the kill switch and the news window are left out: they change sizes and stops,
     // not which trades it takes or how it exits them.
-    const BOT_FP_SKIP = ["risk", "tlRisk", "fibRisk", "trendRisk", "killFrom", "killR", "newsMin", "maxLev", "minOrderX"];
+    const BOT_FP_SKIP = ["risk", "tlRisk", "fibRisk", "trendRisk", "killFrom", "killR", "newsMin", "maxLev", "minOrderX", "upMode", "upStart", "upStep", "upAdd", "upPct", "upFrom"];
     function botFp(set) {
       const o = {};
       Object.keys(set || {}).sort().forEach(k => { if (BOT_FP_SKIP.indexOf(k) !== -1) return; o[k] = k === "custom" && Array.isArray(set[k]) ? set[k].map(x => x && x.bot ? Object.assign({}, x.bot, { risk: 0 }) : x) : set[k]; });
@@ -24886,7 +24977,7 @@
     }
     function botSpecNames() {
       return { levels: "fib levels", tl: "Type", coins: "Coins", asset: "Assets", btc: "BTC day", mv: "BTC move", grade: "Grade", dow: "Weekday", ema: "EMA", vol: "BTC volatility", adx: "ADX", btcTf: "BTC trend", sl: "SL", slGap: "SL gap",
-      slPct: "SL %", early: "Early entry", target: "Exit at", step: "Trail step", gap: "Trail gap", shAt: "SL shift at", shTo: "SL shift to", hold: "Hold", risk: "Risk", cap: "Max trades", capWin: "Max trades window" };
+      slPct: "SL %", early: "Early entry", target: "Exit at", step: "Trail step", gap: "Trail gap", shAt: "SL shift at", shTo: "SL shift to", hold: "Hold", risk: "Risk", cap: "Max trades", capWin: "Max trades window", partQ: "Partial", partAt: "Partial at", lp: "Losing phase" };
     }
     // Where your saved Auto trade settings and what the bot runs with differ: ["why", ...]. Nothing when the bot has sent
     // no report yet, or you saved nothing.
@@ -24908,7 +24999,7 @@
       if (have) want.forEach(x => {
         const h = have.find(y => y.id === x.id);
         if (!h) { out.push(x.name + ": saved, but the bot does not trade it"); return; }
-        const N = botSpecNames(), d = Object.keys(N).filter(k => k in x.bot && !botSame(x.bot[k], h[k]));
+        const N = botSpecNames(), d = Object.keys(N).filter(k => k in x.bot && !(k === "lp" ? cText(botLpKey(x.bot.lp), 600) === (h.lp || "") : botSame(x.bot[k], h[k])));
         if (d.length) out.push(x.name + ": the bot runs it with a different " + d.map(k => N[k]).join(", ") + (d.some(k => !(k in h)) ? " (an older bot that does not know it)" : ""));
       });
       // a slot saved again after it was added: the bot (and this tab) still play the version that was added
@@ -25236,8 +25327,8 @@
       Object.keys(SLOT_DEFAULTS).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && cfg[k] === undefined) o[k] = SLOT_DEFAULTS[k]; });
       return Object.assign(o, cfg, { sigLp: slotLpNorm(cfg.sigLp) });
     }
-    // Does a slot hold other rules than the version a strategy was added with? The Losing phase is left out: the bot has none.
-    function slotMoved(kind, a, b) { const k = c => { const f = slotFull(kind, c); return JSON.stringify(SLOT_KEYS.map(x => x === "sigLp" ? 0 : f[x])); }; return k(a) !== k(b); }
+    // Does a slot hold other rules than the version a strategy was added with?
+    function slotMoved(kind, a, b) { const k = c => { const f = slotFull(kind, c); return JSON.stringify(SLOT_KEYS.map(x => f[x])); }; return k(a) !== k(b); }
     function slotSame(kind, s) { if (!s) return false; const now = slotSnap(kind); return JSON.stringify(now) === JSON.stringify(Object.assign({}, now, slotFull(kind, s.cfg))); }
     function slotPick(n) {
       const kind = sigKind(), s = slotsOf(kind)[n - 1];
@@ -28080,7 +28171,7 @@
     // A row: { key, g: the alert, sym, t, set, took, cat, why, st, r, label }; r = its result, or what a skipped one would have made.
     function botRecent(x, c, range, load) {
       const builtin = { brk: sig => !!coinOf(sig) && sigIsBreak(sig), fib: sig => !!coinOf(sig), trend: sig => !!coinOf(sig) && c.trendCoins.indexOf(coinOf(sig)) !== -1 };
-      const LIM = { coin: ["coin", "the coin already has a trade"], open: ["slots", c.maxOpen + " trades already open"], kill: ["kill", "kill switch: " + c.killR + "R under the best point"], news: ["news", "a news release within " + c.newsMin + " min"], rate: ["caps", "the new trades limit was reached"], lp: ["lp", "the losing phase test leaves this type out"], size: ["size", "the smallest order risks over " + c.minOrderX + "x your risk a trade"], none: ["stop", "no valid stop or no prices for it"] };
+      const LIM = { coin: ["coin", "the coin already has a trade"], open: ["slots", c.maxOpen + " trades already open"], kill: ["kill", "kill switch: " + c.killR + "R under the best point"], news: ["news", "a news release within " + c.newsMin + " min"], rate: ["caps", "the new trades limit was reached"], lp: ["lp", "the losing phase leaves this one out"], size: ["size", "the smallest order risks over " + c.minOrderX + "x your risk a trade"], none: ["stop", "no valid stop or no prices for it"] };
       // The bot's order: added strategies first, then its own.
       const sets = x.on.filter(y => y.s.custom).concat(x.on.filter(y => !y.s.custom)), labs = {}, out = new Map(), rows = [];
       let wait = 0;
@@ -28435,23 +28526,24 @@
     // [lowest, highest, step, whole number] - the same as coindcx_live.SETTINGS
     const BOT_LIMITS = {
       risk: [0.1, 25, 0.1], maxLev: [1, 50, 1, 1], minOrderX: [1, 10, 0.5], maxOpen: [0, 50, 1, 1], killR: [0, 100, 1], maxSidePerDay: [0, 50, 1, 1], maxPerHour: [0, 50, 1, 1], maxPer4h: [0, 50, 1, 1], maxPerDay: [0, 100, 1, 1], newsMin: [0, 120, 1, 1],
+      upStart: [0, 1e6, 1], upStep: [0, 1e6, 1], upAdd: [0, 25, 0.1], upPct: [0, 100, 0.5],
       tlRisk: [0, 25, 0.1], fibRisk: [0, 25, 0.1], trendRisk: [0, 25, 0.1],
       slGap: [0.1, 10, 0.05], tgt: [0.5, 10, 0.25], step: [0.05, 5, 0.05], gap: [0.05, 5, 0.05], shAt: [0, 10, 0.25], shTo: [-0.9, 10, 0.05], fillDays: [1, 60, 1, 1],
       fibFlat: [0.1, 20, 0.1], fibSlGap: [0.1, 10, 0.05], fibEarly: [0, 2, 0.01], fibTgt: [0.5, 10, 0.25], fibStep: [0.05, 5, 0.05], fibGap: [0.05, 5, 0.05], fibShAt: [0, 10, 0.25], fibShTo: [-0.9, 10, 0.05], fibHold: [0, 60, 1, 1],
       trendEarly: [0, 2, 0.01], trendTgt: [0.5, 10, 0.25], trendStep: [0.05, 5, 0.05], trendGap: [0.05, 5, 0.05], trendShAt: [0, 10, 0.25], trendShTo: [-0.9, 10, 0.05]
     };
     const BOT_BOOLS = ["breaks", "fib", "trend", "touches"];
-    const BOT_CHOICES = { brSl: [["wick_body", "Wick or body"], ["alert", "Alert's own SL"]], trendTf: [["4h", "4h candles"], ["1d", "The day"]] };
+    const BOT_CHOICES = { brSl: [["wick_body", "Wick or body"], ["alert", "Alert's own SL"]], trendTf: [["4h", "4h candles"], ["1d", "The day"]], upMode: [["off", "off"], ["add", "Add an amount"], ["pct", "% of the step"]] };
     // Each setup's exits together: the SL shift goes below the level that triggers it, and that level under the first target.
     const BOT_EXIT_GROUPS = [["TL trades", "tgt", "shAt", "shTo"], ["1D fib", "fibTgt", "fibShAt", "fibShTo"], ["TL with BTC trend", "trendTgt", "trendShAt", "trendShTo"]];
-    const BOT_SET_KEYS = Object.keys(BOT_LIMITS).concat(BOT_BOOLS, Object.keys(BOT_CHOICES), ["fibLevels", "killFrom", "custom"]);
+    const BOT_SET_KEYS = Object.keys(BOT_LIMITS).concat(BOT_BOOLS, Object.keys(BOT_CHOICES), ["fibLevels", "killFrom", "upFrom", "custom"]);
     // The form: [key, label, unit, help]
     // Money settings: typed and shown in the journal's currency, kept in USDT.
-    const BOT_MONEY_KEYS = ["risk", "tlRisk", "fibRisk", "trendRisk"];
+    const BOT_MONEY_KEYS = ["risk", "tlRisk", "fibRisk", "trendRisk", "upStart", "upStep", "upAdd"];
     // The form: the account, then each strategy (its on / off is on its card, BOT_STRATS). [key, label, unit, help]
     // What an account setting does depends on its value: botLimitHelp.
     const BOT_FIELDS = [
-      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade"], ["minOrderX", "Smallest order may risk", "x"], ["maxLev", "Max leverage", "x"],
+      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade"], ["upMode", "Step up risk"], ["upStart", "Step up from a capital of"], ["upStep", "Step up every"], ["upAdd", "Step up adds"], ["upPct", "Step up to", "% of the step"], ["minOrderX", "Smallest order may risk", "x"], ["maxLev", "Max leverage", "x"],
         ["killR", "Kill switch", "R"], ["newsMin", "No new trade near news", "min"], ["maxOpen", "Max open at once"],
         ["maxPerHour", "Max trades, an hour"], ["maxPer4h", "Max trades, 4 hours"], ["maxPerDay", "Max trades, a day"], ["maxSidePerDay", "Max buys / sells a day"]] },
       { g: "TL breaks", k: "tl", f: [["tlRisk", "Risk a trade", "", "Empty = the account's risk"], ["touches", "Touches off the trend (1h confirm)"], ["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
@@ -28473,7 +28565,7 @@
       if (k === "custom") return botCustomErr(v);
       if (k === "fibLevels") return Array.isArray(v) && v.length && uniq(v).length === v.length && v.every(x => FIB_LEVEL_KEYS.indexOf(x) !== -1) ? "" : "pick at least one level";
       if (typeof v !== "number" || !isFinite(v)) return "a number";
-      if (k === "killFrom") return v === 0 || (v >= 1767225600 && v <= Date.now() / 1000 + 86400) ? "" : "not a time";
+      if (k === "killFrom" || k === "upFrom") return v === 0 || (v >= 1767225600 && v <= Date.now() / 1000 + 86400) ? "" : "not a time";
       const L = BOT_LIMITS[k];
       if (!L) return "not a bot setting";
       if (L[3] && v !== Math.round(v)) return "a whole number";
@@ -28505,6 +28597,7 @@
       return { config: j.config && typeof j.config === "object" ? cleanBotSet(j.config) : null,
         settings: st ? { at: typeof st.at === "string" ? cText(st.at, 40) : "", used: Array.isArray(st.used) ? st.used.filter(x => BOT_SET_KEYS.indexOf(x) !== -1) : [], bad: Array.isArray(st.bad) ? st.bad.map(x => cText(x, 200)).slice(0, 40) : [], own: cleanBotSet(st.own) } : null,
         kill: k && botNumOk(k.down) && botNumOk(k.limit) ? { down: k.down, limit: k.limit, from: botNumOk(k.from) ? k.from : 0, tripped: k.tripped === true } : null,
+        step: j.step && botNumOk(j.step.risk) && botNumOk(j.step.capital) ? { risk: j.step.risk, capital: j.step.capital } : null,
         realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), custom: botLiveCustom(j.config && j.config.custom), read: Date.now() };
     }
     // The added strategies as the bot runs them (its config's "custom" specs), kept short: for the journal-vs-bot check.
@@ -28517,6 +28610,7 @@
         if (typeof x.tf === "string" && /^[0-9]{1,2}[mhdw]$/.test(x.tf)) o.tf = x.tf;
         Object.keys(botSpecNames()).forEach(k => {
           const y = x[k];
+          if (k === "lp") { if (y) o.lp = typeof y === "string" ? cText(y, 600) : botLpKey(y); return; }
           if (Array.isArray(y)) o[k] = y.filter(z => typeof z === "string").slice(0, 200).map(z => cText(z, 20));
           else if (typeof y === "number" && isFinite(y)) o[k] = y;
           else if (typeof y === "string") o[k] = cText(y, 20);
@@ -28543,7 +28637,7 @@
     }
     function cleanBotLive(l) {
       if (!l || typeof l !== "object") return null;
-      const c = botLiveOf({ config: l.config, settings: l.settings, kill: l.kill, realized: l.realized });
+      const c = botLiveOf({ config: l.config, settings: l.settings, kill: l.kill, step: l.step, realized: l.realized });
       c.custom = botLiveCustom(l.custom);
       c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(botActiveOf) : [];
       c.stops = Array.isArray(l.stops) ? l.stops.filter(x => botNum(x)).slice(-30) : [];
@@ -28594,7 +28688,7 @@
       if (BOT_CHOICES[k]) { const c = BOT_CHOICES[k].find(x => x[0] === v); return c ? c[1] : String(v); }
       if (k === "custom") return Array.isArray(v) && v.length ? v.map(x => x.name + (x.bot ? " (live)" : " (backtest only)")).join(" + ") : "none";
       if (Array.isArray(v)) return v.join(" + ");
-      if (BOT_MONEY_KEYS.indexOf(k) !== -1) return typeof v !== "number" ? String(v) : !v && k !== "risk" ? "the account's" : botMoney(v);
+      if (BOT_MONEY_KEYS.indexOf(k) !== -1) return typeof v !== "number" ? String(v) : !v && k.slice(0, 2) === "up" ? "not set" : !v && k !== "risk" ? "the account's" : botMoney(v);
       if (v === 0 && BOT_ZERO_OFF.indexOf(k) !== -1) return "off";
       const f = BOT_FIELDS.reduce((a, g) => a || g.f.find(x => x[0] === k), null), u = f && f[2] ? f[2] : "";
       return (typeof v === "number" ? String(+v.toFixed(4)) : String(v)) + (u ? (u === "x" ? "x" : " " + u.replace(/^\+/, "")) : "");
@@ -28640,7 +28734,7 @@
     }
     // When each part of the settings last changed ("account", "tl", "fib", "trend" -> ISO time), kept in the file next to the
     // settings (the bot reads only "settings" and "at"). A key's part: its form group; the on / off switches belong to their strategy.
-    const BOT_PART_OF = { breaks: "tl", touches: "tl", fib: "fib", trend: "trend", killFrom: "account" };
+    const BOT_PART_OF = { breaks: "tl", touches: "tl", fib: "fib", trend: "trend", killFrom: "account", upFrom: "account" };
     function botPartOf(k) {
       if (BOT_PART_OF[k]) return BOT_PART_OF[k];
       const g = BOT_FIELDS.find(x => x.f.some(f => f[0] === k));
@@ -28792,12 +28886,13 @@
     function botFormErrs() {
       const w = botWanted(true), out = [];
       Object.keys(botDraftSet()).forEach(k => { const v = botDraftSet()[k]; if (v !== null) { const e = botSetErr(k, v); if (e) out.push([[k], BOT_LABEL[k] + ": " + e]); } });
+      if (w.cfg.upMode !== "off") { const k = w.cfg.upMode === "add" ? "upAdd" : "upPct"; ["upStart", "upStep", k].forEach(x => { if (!(w.cfg[x] > 0) && !out.some(e => e[0][0] === x)) out.push([[x], BOT_LABEL[x] + ": above 0"]); }); }
       return out.concat(botGroupErrs(w.cfg));
     }
     // Lines "Risk a trade: $1.00 → $2.00" between what is saved and what would be.
     function botChanges(from, to) {
       const out = [];
-      BOT_SET_KEYS.forEach(k => { if (k === "killFrom" && from.killFrom === to.killFrom) return; if (JSON.stringify(from[k]) !== JSON.stringify(to[k])) out.push(BOT_LABEL[k] ? BOT_LABEL[k] + ": " + botVal(k, from[k]) + " → " + botVal(k, to[k]) : "Kill switch counted from: " + botVal(k, to[k])); });
+      BOT_SET_KEYS.forEach(k => { if (k === "upFrom" || k === "killFrom" && from.killFrom === to.killFrom) return; if (JSON.stringify(from[k]) !== JSON.stringify(to[k])) out.push(BOT_LABEL[k] ? BOT_LABEL[k] + ": " + botVal(k, from[k]) + " → " + botVal(k, to[k]) : "Kill switch counted from: " + botVal(k, to[k])); });
       return out;
     }
     async function botSetSave() {
@@ -28950,7 +29045,46 @@
     }
     // Settings → Auto trade → Risk and limits (lakky, 23 Dec: "make these settings cleaner and simple so understanding will be easy
     // and helpful"): a box per subject and a line per setting, each saying what it does with the value it has now, in money.
-    const BOT_LIMIT_BOXES = [["Size of a trade", ["risk", "minOrderX", "maxLev"]], ["When it stops", ["killR", "killNow", "newsMin"]], ["How many trades", ["maxOpen", "cap", "maxSidePerDay"]]];
+    const BOT_LIMIT_BOXES = [["Size of a trade", ["risk", "minOrderX", "maxLev", "up"]], ["When it stops", ["killR", "killNow", "newsMin"]], ["How many trades", ["maxOpen", "cap", "maxSidePerDay"]]];
+    // ---- Step up risk in the bot (v.407, lakky 2026-12-25: "also add setup risk in live bot"): the Demo account's rule
+    // (demoUpRisk) on real trades. Capital = upStart + what the bot's trades closed since upFrom made (coindcx_live.stepped), so money
+    // you add or take out does not move it. Turning it on takes today's wallet as the start; a new start counts from now.
+    const BOT_UP_KEYS = ["upMode", "upStart", "upStep", "upAdd", "upPct", "upFrom"];
+    // The rule of a config as the Demo's (fx: in that currency), or null while off or a number is missing.
+    function botUpOf(c, fx) {
+      const f = fx || 1;
+      return (c.upMode === "add" || c.upMode === "pct") && c.upStart > 0 && c.upStep > 0 ? { kind: c.upMode, start: c.upStart * f, base: c.risk * f, step: c.upStep * f, add: c.upAdd * f, pct: c.upPct, most: Math.max(c.risk, BOT_LIMITS.risk[1]) * f } : null;
+    }
+    function botUpSet(mode) {
+      const d = Object.assign({}, botDraftSet()), w = botWanted(true).cfg, sv = botWanted(false).cfg, fx = botFx(), rnd = v => { const x = v * fx; return +((x >= 20 ? Math.round(x) : +x.toFixed(2)) / fx).toFixed(6); };
+      if (mode === "off" || w.upMode !== "off") d.upMode = mode;
+      else if (sv.upMode !== "off") { BOT_UP_KEYS.forEach(k => { d[k] = sv[k]; }); d.upMode = mode; }  // off and on again before a Save: as it was
+      else {
+        const start = rnd((botWallet() || {}).v || w.risk * 50);
+        Object.assign(d, { upMode: mode, upStart: start, upStep: rnd(start / 2), upAdd: Math.min(rnd(w.risk / 4), BOT_LIMITS.upAdd[1]), upPct: Math.min(100, +(w.risk / start * 100).toFixed(2)), upFrom: Math.floor(Date.now() / 1000) });
+      }
+      botDraftSave(d); botSetMemo = null; save(); renderBotSettings();
+    }
+    function botUpNum(k, raw) {
+      const x = Number(String(raw).trim().replace(",", ".") || NaN), d = Object.assign({}, botDraftSet());
+      if (!isFinite(x)) { toast(BOT_LABEL[k] + ": a number"); renderBotSettings(); return; }
+      d[k] = k === "upPct" ? x : +(x / botFx()).toFixed(6);
+      if (k === "upStart") d.upFrom = Math.floor(Date.now() / 1000);
+      botDraftSave(d); botSetMemo = null; save(); renderBotSettings();
+    }
+    function botUpRow(w, own, draft, errKeys) {
+      const c = w.cfg, on = c.upMode !== "off", cur = viewCur(), sym = esc(curSym(cur)), fx = botFx(), wal = botWallet(), U = botUpOf(c, fx), l = state.ui.botLive, st = l && l.step;
+      const btn = (k, t) => '<button type="button" data-botup="' + k + '" class="' + botSegCls(c.upMode === k) + '" onclick="botUpSet(\'' + k + '\')">' + t + '</button>';
+      const box = (k, m) => '<span class="bl-in"><input type="number" inputmode="decimal" min="0" step="any" data-botfield="' + k + '" aria-label="' + esc(BOT_LABEL[k]) + '" value="' + (c[k] > 0 ? +(c[k] * (m ? fx : 1)).toFixed(2) : '') + '" onchange="botUpNum(\'' + k + '\',this.value)" class="bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24' + (errKeys[k] ? ' border-rose-500' : k in draft ? ' border-amber-500' : '') + '"></span>';
+      let ctl = botSeg(btn('off', 'Off') + btn('add', 'Add an amount') + btn('pct', '% of the step'));
+      const part = (t, k, m, end) => '<span class="inline-flex items-center gap-1.5 whitespace-nowrap">' + t + box(k, m) + (end || '') + '</span>';
+      if (on) ctl += '<span class="flex flex-wrap items-center gap-1.5 text-slate-400">' + part('from ' + sym, 'upStart', 1) + part('every ' + sym, 'upStep', 1, 'more,') + (c.upMode === 'add' ? part('add ' + sym, 'upAdd', 1) : part('risk', 'upPct', 0, '%')) + '</span>';
+      const say = !on ? 'Off: the same risk, whatever your capital. On: it goes up as your capital grows.'
+        : (U ? demoUpSay({ up: U, cur }).replace(/<\/?b>/g, '') : 'Fill in the boxes.') + ' Capital = the start plus what the bot\'s trades make from now on. Never over ' + botMoney(BOT_LIMITS.risk[1]) + ' a trade.'
+          + (st && !BOT_UP_KEYS.some(k => k in draft) ? ' Now: ' + botMoney(st.capital) + ' capital, ' + botMoney(st.risk) + ' a trade.' : '') + (wal && Math.abs(wal.v - c.upStart) > c.upStart * 0.2 && !(st && !('upStart' in draft)) ? ' Your CoinDCX wallet has ' + botMoney(wal.v) + '.' : '');
+      const dk = BOT_UP_KEYS.some(k => k in draft && draft[k] !== botWanted(false).cfg[k]), bad = BOT_UP_KEYS.some(k => errKeys[k]);
+      return botRowHtml('up', 'Step up risk', say, ctl, '', (dk ? ' bot-draft' : '') + (bad ? ' bot-bad' : ''), true);
+    }
     // c: the settings on the page; stop: the bot's usual stop in %.
     function botLimitHelp(key, c, stop) {
       const n = c[key], risk = botMoney(c.risk), few = (x, w) => x + ' ' + w + (x === 1 ? '' : 's');
@@ -28970,7 +29104,7 @@
     }
     // kill: the bot's own count (how far under its best point its closed trades are), against the limit on the page.
     function botLimitsHtml(w, own, draft, errKeys, kill, stop) {
-      const c = w.cfg, F = BOT_FIELDS.find(x => x.k === "money").f, lim = c.killR * c.risk, sv = state.ui.botSaved || {};
+      const c = w.cfg, F = BOT_FIELDS.find(x => x.k === "money").f, lim = c.killR * (c.upMode !== "off" && state.ui.botLive && state.ui.botLive.step && !BOT_UP_KEYS.concat(["risk"]).some(k => k in draft) ? state.ui.botLive.step.risk : c.risk), sv = state.ui.botSaved || {};
       const row = key => {
         if (key === "killNow") {
           if (!(lim > 0) || !kill) return '';
@@ -28978,6 +29112,7 @@
           return '<div class="bl-r" id="botKillNow"><span class="bl-n">Down now</span><div class="bl-c"><span class="bl-v"><b class="' + (past ? 'text-rose-400' : '') + '">' + botMoney(kill.down) + '</b> of ' + botMoney(lim) + '</span></div>'
             + '<div class="bl-h"><div class="pro-meter"><i class="' + (used >= 75 ? 'dn' : '') + '" style="width:' + used.toFixed(1) + '%"></i></div>' + (past ? 'Past the limit: no new trades.' : botMoney(lim - kill.down) + ' more and new trades stop.') + '</div></div>';
         }
+        if (key === "up") return botUpRow(w, own, draft, errKeys);
         const f = key === "cap" ? ["cap", "Max trades"] : F.find(x => x[0] === key);
         return botFieldRow(f[0], f[1], f[2], botLimitHelp(key, c, stop), w, own, draft, errKeys, true);
       };
@@ -29789,6 +29924,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.407', pr: 312, title: 'Live bot: Step up risk, Partial and the Losing phase', pts: ['Settings → Auto trade → Risk and limits → Step up risk: the risk a trade goes up as the bot makes money, by an amount or to a % of each step, and down again after a fall. Off until you turn it on and tap Save to bot.', 'A saved slot with a Partial or a Losing phase can now trade live as it is. A slot with a Partial was Backtest only, and the Losing phase was left out.', 'The Auto trade backtest and the Demo account play the same rules as the bot.'] },
       { v: '2026-12-25.406', pr: 311, title: 'Demo account: risk steps up as your capital grows', pts: ['Signals → Demo account → Settings → Step up risk. Example: ₹10,000 at ₹200 a trade stays at ₹200 until ₹15,000, then goes up every ₹5,000: by an amount (₹250, ₹300 ...) or to 2% of the step (₹300, ₹400 ...). You can change all three numbers.', 'If the capital falls back under a step, the risk goes down again, never under the starting risk.', 'What changed it shows how many trades each risk had, and the result with the same risk all along. Demo only: the live bot does not change.'] },
       { v: '2026-12-25.405', pr: 310, title: 'Best settings: no more empty table, and it tries again', pts: ['Signals → Best settings → Every way: when no mix fits your limits (least Net R, Max DD, least win rate), the nearest ones show, each marked with what it misses. Before, the table was empty.', 'Deep and Thorough: a search that ends outside your limits looks again: first for the best without your Max DD, fall and win rate limits, then it brings that inside them. Up to 2 more times. Several Best means used to stop on the same mix under your least Net R while a better one was there.', 'The line under the table says which of your other limits count too.'] },
       { v: '2026-12-25.404', pr: 308, title: 'Wide SL: are far targets winning or losing, and Exit at 2.5R', pts: ['Signals → Backtest report → new button Wide SL: pick SL over 2.5%, 3% or 3.5% and see if those alerts win or lose, next to the rest, and what the same trades make at 1R, 1.5R, 2R, 2.5R and 3R.', 'Signals → How each trade is played → new row Wide SL: alerts with an SL over 2.5%, 3% or 3.5% exit at 1.5R; the rest keep your Exit at (2R, 2.5R or 3R). Best settings can try it (What may change), Saved slots keep it. The live bot does not play it yet: a slot with it on says Backtest only.', 'Exit at has 2.5R, in Signals and Analysis.'] },
