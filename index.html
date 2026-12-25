@@ -1262,6 +1262,8 @@
     .pl-t.bk-g tbody td.bk-c.dn{background:color-mix(in srgb,var(--neg) var(--w),var(--surface))}
     .pl-t.bk-g tbody td.bk-c:hover{box-shadow:inset 0 0 0 1px var(--ink)}
     @media (min-width:640px){.bk-g{table-layout:fixed}.bk-g th:first-child{width:20%}}
+    /* Six targets (v.402) on an iPad: the tags stand over the number, so the columns fit. */
+    @media (min-width:640px) and (max-width:1279px){.bk-g .bk-tag{display:block;width:max-content;margin:0 0 1px auto}}
     body.pro-lap [data-bk]>#sigSetups .pl-sec{border-top:0;padding-top:0}
     .bk-g td.bk-m{font-weight:700}.bk-g td.bk-off{color:var(--dim)}
     body.pro-lap [data-bk]>:is(#sigTgtCmp,#sigSetups){border-top:0!important;padding-top:0!important;margin-top:0!important;font-family:inherit;font-size:13.5px!important}
@@ -1286,8 +1288,8 @@
       .bk-t.bk-many tbody tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem .4rem;align-items:end}.bk-many td.nm{grid-column:1/5}.bk-many:not(:has(.bk-h)) td.nm{grid-column:1/-1}.bk-many td.bk-h{grid-area:1/5;align-self:start}body.pro-lap .pl-t.bk-many tbody td.bk-h{text-align:right}.bk-many td.nm{font-weight:600}.bk-many td.br{grid-column:1/-1}
       .bk-many td.num::before{content:attr(data-l);display:block;font-size:10.5px;color:var(--dim);line-height:1.3}.bk-many td.num:not([class*=pl-]){color:var(--txt)}.bk-many td:is(.rg,.rs){grid-column:span 2}.bk-many td.gp{grid-column:span 3}
       .vw-ph{display:block}.vw-lap{display:none}.vw-sort{margin-bottom:.6rem}.cx-ctl>.vw-sort{margin:.6rem 0 0}.vw-sort .pl-chip{margin-left:.5rem;vertical-align:middle}
-      .bk-g .bk-tag{display:block;width:max-content;margin:0 0 1px auto}
-      body.pro-lap .pl-t.bk-g :is(th,td){padding-left:.1rem;padding-right:.2rem;font-size:11.5px}body.pro-lap .pl-t.bk-g th{white-space:normal;font-size:10px}body.pro-lap .pl-t.bk-g :is(th,td):first-child{padding-left:.45rem}
+      .bk-g .bk-tag{display:block;width:max-content;margin:0 0 1px auto;padding:0 3px;font-size:9.5px;line-height:14px}
+      body.pro-lap .pl-t.bk-g :is(th,td){padding-left:.1rem;padding-right:.15rem;font-size:11px}body.pro-lap .pl-t.bk-g th{white-space:normal;font-size:9.5px;letter-spacing:0}body.pro-lap .pl-t.bk-g :is(th,td):first-child{padding-left:.45rem}body.pro-lap .pl-t.bk-g :is(th,td):last-child{padding-right:.3rem}
     }
     /* Analysis (v.365): a mistake is one line, so the list is as tall as Position size vs balance beside it; the notes over the tabs keep apart. */
     body.pro-lap #anFlags>div{padding-top:.3rem!important;padding-bottom:.3rem!important;margin-top:0!important}

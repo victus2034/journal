@@ -5979,7 +5979,7 @@ async function anDemoRun(seed) {
     // Reset puts back My exit: no demo line, the usual cards.
     await page.click('#anRulesResetBtn');
     const off = await page.evaluate(() => ({ line: document.getElementById('anDemoLine').classList.contains('hidden'), checked: [...document.querySelectorAll('#anStrip > div')].some(d => /^Return/i.test(d.innerText)), tgt: anTgt(), quick: document.querySelectorAll('#anDemoQuick button').length }));
-    check(off.line && off.checked && !off.tgt && off.quick === 7, 'reset to my exits: ' + JSON.stringify(off));
+    check(off.line && off.checked && !off.tgt && off.quick === 8, 'reset to my exits: ' + JSON.stringify(off));
     // An Auto trade is replayed with the bot's own stop and exits (lakky, 16 Dec: ARB's plan kept +0.65R on the panel's
     // SL shift to +0.75R, while the bot shifts to +0.25R and was closed there). LINK long 10 / 9.9, qty 10, risk $1:
     // +1.1R at 11:00, 9.95 at 12:00. You (the bot) closed at 10.025: +0.25 - 0.10 fee = +$0.15.
