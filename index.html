@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.409">
+  <meta name="app-version" content="2026-12-25.410">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -246,6 +246,7 @@
     .demo-chev{display:inline-block;width:1em;color:var(--dim)}
     .demo-sub>td{padding:.25rem 0 .5rem 1.1rem;background:color-mix(in srgb,var(--hover) 60%,transparent)}
     .demo-tbl td,.demo-tbl th{white-space:nowrap}
+    #sigDemo .demo-tbl td.num,#sigDemo #sigDemoPeriods td:nth-child(n+2){white-space:nowrap}
     .demo-tbl .demo-coins{white-space:normal}
     .demo-tls{position:sticky;left:0;max-width:calc(100vw - 5rem)}
     .demo-tl{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .8rem;padding:.3rem 0;border-bottom:1px dashed var(--line);font-size:11px}
@@ -1388,20 +1389,7 @@
     /* Older blocks kept under a pro section: quiet cards */
     /* Demo account, Estimator and Best settings: the picked option of a row in ink */
     body.pro-lap :is(#sigDemo,#sigEst,#sigBest,#botSetCard) button.text-amber-400.bg-terminal-card{background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
-    /* The Demo account's settings (v.367, a view of their own): a box per subject, a line per setting, the lines of two boxes level with each other */
-    .vw-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem;align-content:start}
-    @media (max-width:899.98px){.vw-forms{grid-template-columns:minmax(0,1fr)}}
-    #sigDemo .vw-forms>div{display:block!important;background:var(--surface);border:1px solid var(--line)!important;border-radius:6px;padding:0!important;margin:0!important}
-    #sigDemo .vw-forms>div>*{display:flex;align-items:center;justify-content:space-between;gap:.4rem 1rem;min-height:54px;padding:.5rem .9rem;border-top:1px solid var(--line);margin:0!important}
-    #sigDemo .vw-forms>div>:first-child{border-top:0}
-    #sigDemo .vw-forms>div>div>span:first-child{display:inline!important;margin:0!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt)!important;font-variant-caps:normal;white-space:nowrap}
-    #sigDemo .vw-forms>div>p{font-size:12.5px!important;line-height:1.5;color:var(--mut)!important}
-    /* Use Auto trade settings (v.375): the switch on a line of its own over the boxes */
-    #sigDemo .vw-forms>.vw-full{grid-column:1/-1}
-    @media (min-width:900px){#sigDemo .vw-forms>.vw-full{display:flex!important;align-items:center}#sigDemo .vw-forms>.vw-full>*{border-top:0}#sigDemo .vw-forms>.vw-full>div{flex:none;padding-right:.3rem}}
-    #plDemoNow{display:flex;flex-direction:column;gap:1.1rem;min-width:0}#plDemoNow>.cx-facts{flex:0 0 auto}
-    @media (max-width:1099.98px){#plDemoNow>.cx-facts+.cx-facts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}#plDemoNow>.cx-facts+.cx-facts>.cx-fh{grid-column:1/-1}#plDemoNow>.cx-facts+.cx-facts>div:last-child{grid-column:auto}}
-    @media (max-width:639.98px){#plDemoNow>.cx-facts+.cx-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    #plDemoNow{display:flex;flex-direction:column;gap:1.1rem;min-width:0}
     .dr-note{margin:-.6rem 0 0;font-size:12px;line-height:1.45;color:var(--mut)}
     body.pro-lap #sigEst{border-top:0!important;padding-top:0!important}
     .vw-top .vw{min-height:0}
@@ -1682,12 +1670,47 @@
     .dr-t{grid-area:t;margin:.3rem 0 0;font-size:12px;line-height:1.45;color:var(--mut)}.dr-t b{font-weight:600;color:var(--txt)}.dr-t i{font-style:normal}
     .dr-own{white-space:nowrap;color:var(--acc)}.dr-own button{min-width:26px;color:var(--acc)}
     .dr-x{grid-area:x;text-align:right;padding-top:5px}.dr-x b{display:block;font-size:14px;font-weight:600;white-space:nowrap}.dr-x i{font-style:normal;font-size:11.5px;color:var(--mut)}
+    .dr-f{border-top:1px solid var(--line)}.dr-g+.dr-f{border-top:0}
+    .dr-h{display:grid;grid-template-columns:148px minmax(0,1fr) auto 64px;align-items:center;gap:0 1rem;width:100%;min-height:42px;padding:.3rem .95rem .3rem 1.15rem;text-align:left;color:var(--txt)}
+    .dr-h:hover{background:var(--hover)}.dr-e{justify-self:end;padding:.22rem .55rem;border:1px solid var(--line2);border-radius:6px;font-size:11.5px;font-weight:500;color:var(--txt)}.dr-h:hover .dr-e{border-color:var(--ink)}
+    .dr-f.open{background:var(--inset)}
+    .dr-h :is(.dr-l,.dr-x){grid-area:auto;padding:0}.dr-h .dr-v{font-size:12.5px;font-weight:600}.dr-h .dr-x{display:flex;align-items:baseline;gap:.5rem;justify-content:flex-end}.dr-h .dr-x i{order:-1}.dr-h .dr-x b{font-size:13px}
+    .dr-f.chg .dr-l{color:var(--acc);font-weight:600}.dr-f.chg .dr-l:before{content:"";position:absolute;left:-10px;top:6px;width:5px;height:5px;border-radius:50%;background:var(--acc)}
+    .dr-f>.dr-c{padding:.15rem .95rem 0 calc(1.15rem + 148px + 1rem)}.dr-f>.dr-t{padding:0 .95rem .75rem calc(1.15rem + 148px + 1rem)}
+    #plDemoFoot summary{cursor:pointer;font-weight:600;color:var(--txt)}
+    .dm{padding:.7rem 1.1rem 0}.dm-y{display:grid;grid-template-columns:112px minmax(0,1fr);border-top:1px solid var(--line)}.dm-y:first-child{border-top:0}
+    .dm-l{align-self:center;display:flex;flex-direction:column;font-size:12.5px;color:var(--mut);line-height:1.4}.dm-l b{font-size:16px;font-weight:600;color:var(--txt)}
+    .dm-r{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}.dm-r>u{position:absolute;left:0;right:0;border-top:1px solid var(--dim)}
+    .dm-c{position:relative;height:100%;min-width:0;border-radius:6px}button.dm-c:hover{background:var(--hover)}button.dm-c.on{background:var(--inset);box-shadow:inset 0 0 0 1px var(--line2)}
+    .dm-c i{position:absolute;left:50%;width:min(26px,62%);transform:translateX(-50%);border-radius:3px}.dm-c i.pos{background:color-mix(in srgb,var(--pos) 60%,var(--surface))}.dm-c i.neg{background:color-mix(in srgb,var(--neg) 60%,var(--surface))}
+    .dm-c b{position:absolute;left:0;right:0;text-align:center;font-size:12px;line-height:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .dm-x{border-top:0}.dm-x .dm-c{text-align:center;font-size:12px;color:var(--mut);padding:.3rem 0 .6rem}
+    .dm-d{margin:0 -1.1rem;padding:.7rem 1.1rem;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}.dm-d b{font-weight:600}.dm-d>b:first-child{color:var(--txt);margin-right:.4rem}
+    .dm-c em{font-style:normal}
+    @media (max-width:639.98px){.dm-c em{display:none}.dm{padding:.5rem .5rem 0}.dm-y{grid-template-columns:minmax(0,1fr)}.dm-l{flex-direction:row;gap:.6rem;align-items:baseline;padding:.45rem .2rem 0}.dm-c b{font-size:9px;letter-spacing:-.03em}.dm-x .dm-c{font-size:10.5px}.dm-x .dm-l{display:none}.dm-d{margin:0 -.5rem;padding:.7rem}}
+    .dr-steps{display:flex;flex-wrap:wrap;margin:.35rem 0 .45rem;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:fit-content;max-width:100%}
+    .dr-steps>span{display:flex;flex-direction:column;gap:2px;padding:.4rem .8rem;border-left:1px solid var(--line)}.dr-steps>span:first-child{border-left:0;background:var(--inset)}
+    .dr-steps b{font-size:13.5px!important}.dr-steps .up b{color:var(--pos)}.dr-as{margin-left:.4rem}
+    .ds-i{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:0 .8rem;padding:.36rem .95rem .4rem;border-top:1px solid var(--line)}
+    .ds .cx-fh{display:flex;align-items:center;min-height:32px;padding:0 .95rem;border-top:1px solid var(--line)}.ds>.cx-fh:first-child{border-top:0}
+    .ds .l{font-size:12.5px;color:var(--mut)}.ds b{text-align:right;font-size:15px;font-weight:600;white-space:nowrap}.ds .s{grid-column:1/-1;font-size:11.5px;line-height:1.35;color:var(--mut);text-align:right}
+    @media (min-width:640px){.cx-tabs::before{content:"";order:1;flex:0 0 100%;margin:-.6rem 0}.cx-tabs:not(:has(.in[aria-label]))::before{display:none}.cx-tabs{gap:.6rem .4rem}.cx-tabs .cx-grp{display:contents}
+      .cx-tabs .cx-grp>span{order:0;display:inline-flex;align-items:center;margin:0;position:static!important;color:var(--txt);font-size:13.5px;font-weight:500;height:34px;padding:0 .9rem;border:1px solid var(--line2);border-radius:5px;cursor:pointer;background:var(--surface)}
+      .cx-tabs .cx-grp>span:hover{border-color:var(--ink)}.cx-tabs .cx-grp.in>span{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+      .cx-tabs .cx-grp[aria-label] .pl-chip{order:2;height:30px;font-size:12.5px}.cx-tabs .cx-grp[aria-label]:not(.in) .pl-chip{display:none}
+      .cx-tabs .cx-grp[aria-label] .pl-chip.on{background:none;color:var(--txt);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}}
+    @media (max-width:639.98px){.cx-tabs{gap:.4rem .3rem}.cx-tabs .cx-grp>.pl-chip{padding:0 .55rem}
+      .cx-tabs .cx-grp>span{display:inline-flex;align-items:center;height:40px;margin:0;padding:0 .55rem;color:var(--txt);border:1px solid var(--line2);border-radius:5px;background:var(--surface)}
+      .cx-tabs .cx-grp.in>span{background:var(--ink);color:var(--paper);border-color:var(--ink)}}
+    @media (min-width:1100px){.dr .dr-now{display:none}#plDemoNow{position:sticky;top:12px;align-self:start}}
     .dr-now{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem 1rem;padding:.6rem .95rem;border-top:1px solid var(--line2);background:var(--inset);border-radius:0 0 6px 6px;font-size:13px}
     .dr-now:empty{display:none}
     @media (max-width:639.98px){.dr{--fh:34px}
       .dr-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"l x" "c c" "t t";gap:.35rem .8rem;padding:.65rem .8rem .7rem 1rem}
       .dr-l{padding-top:0;font-size:13.5px;font-weight:600}.dr-r.chg .dr-l:before{top:7px}.dr-t{margin:0;font-size:12.5px}
       .dr-x{padding-top:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:0 .4rem}.dr-x b{font-size:13.5px}
+      .dr-h{grid-template-columns:minmax(0,1fr) auto auto;min-height:52px;padding:.4rem .8rem .4rem 1rem;gap:0 .7rem}.dr-h .dr-l{grid-area:1/1;font-size:13.5px}.dr-h .dr-v{grid-area:2/1;font-weight:400;color:var(--mut)}.dr-h .dr-x{grid-area:1/2/span 2;flex-direction:column;gap:0;align-items:flex-end}.dr-h .dr-x i{order:0}.dr-e{grid-area:1/3/span 2}
+      .dr-f>:is(.dr-c,.dr-t){padding-left:1rem;padding-right:.8rem}.dr-f>.dr-t{padding-top:.4rem}.dr-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.dr-steps>span{padding:.4rem .6rem;border-top:1px solid var(--line)}
       .dr-g>span+span{display:none}body .dr :is(input,select){font-size:16px}.dr input{min-width:80px}
       .dr-now{bottom:calc(60px + env(safe-area-inset-bottom))}}
   </style>
@@ -15607,14 +15630,14 @@
     // figures (both as tall as each other), and how to read it. Only the view on screen is worked out.
     // G: the groups' names ('': none). L: [{ k, l (button), g (its group), off (nothing in it here: dimmed) }]. fn: what a tap runs, $ = k.
     function vwBar(G, L, cur, fn, attr) {
-      return '<div class="cx-sw">' + G.map((l, i) => {
+      return '<div class="cx-sw' + (G.tabs ? ' cx-tabs' : '') + '">' + G.map((l, i) => {
         const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
         return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span onclick="vwGrp(this)">' + l + '</span>' : '>')
           + B.map(x => plChip(x.k === cur, x.l, fn.replace('$', x.k), attr + '="' + x.k + '" aria-pressed="' + (x.k === cur) + '"' + (x.off ? ' title="Nothing to show for this view"' : '')).replace('"pl-chip', x.off ? '"pl-chip bk-one' : '"pl-chip')).join('') + '</div>';
       }).join('') + '</div>';
     }
     // On a phone a group's name is a tab: only the open group's buttons are drawn there, and the name opens the group.
-    function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && window.innerWidth < 640 && !g.classList.contains('in')) b.click(); }
+    function vwGrp(el) { const g = el.parentElement, b = g.querySelector('.pl-chip'); if (b && (window.innerWidth < 640 || g.parentElement.classList.contains('cx-tabs')) && !g.classList.contains('in')) b.click(); }
     // Its main figures: [{ l, v, s (small line), t (pos / neg), id, h (v and s are html), tip }].
     // vwNb: a sign and its amount ("−₹4,964") never part at the end of a line.
     const vwNb = h => h.replace(/[+\-−][₹$]\d(?:[\d,.]*\d)?/g, '<span class="nb">$&</span>');
@@ -16882,6 +16905,8 @@
     // Settings change: a number only redraws the results, so the box keeps its focus.
     function demoSet(k, v) {
       const d = demoRaw(); if (k === 'cur' && v !== d.cur && d.bot === true) delete d.upAdd; // the bot's risk is converted, so an amount typed beside it starts over
+      // Typing in a Step up box while the Demo follows the live bot's steps: they become the Demo's own, as shown, with this change.
+      if (/^up(Step|Add|Pct)$/.test(k) && !demoUpOn(d)) { const x = demoUpSrc(d); if (x.upBot) ["up", "upStep", "upAdd", "upPct"].forEach(z => { d[z] = x[z]; }); }
       d[k] = v; state.ui.sigDemo = d; save();
       if (/^(mode|cur|real|lot1|wdMode|timing|bot)$/.test(k)) renderSigDemoNow(); else demoDrawOut();
     }
@@ -16903,7 +16928,7 @@
       const host = document.getElementById('sigDemo');
       if (!host) return;
       const d = demoRaw(), cfg = demoCfg(), sym = curSym(cfg.cur), panel = '<div id="sigDemoBotSet" class="dr"></div>';
-      if (cfg.bot && plOn()) { host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm">' + panel + '<div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div>'; demoDrawOut(); return; }
+      if (plOn()) { host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm">' + panel + '<div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div>'; if (!cfg.bot && cfg.real && cfg.broker === 'delta') demoSpecsLoad(); demoDrawOut(); return; }
       const segBtn = (on, label, click, data) => '<button type="button" ' + data + ' onclick="' + click + '" class="px-2 py-1 rounded-md font-semibold ' + (on ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white') + '">' + label + '</button>';
       const seg = btns => '<div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">' + btns + '</div>';
       const box = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
@@ -16920,7 +16945,7 @@
         + ('<div>' + lab('Risk per trade') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(cfg.mode === 'pct', '% of balance', "demoSet('mode','pct')", 'data-mode="pct"') + segBtn(cfg.mode === 'fixed', 'Fixed ' + sym, "demoSet('mode','fixed')", 'data-mode="fixed"'))
         + '<input type="number" id="sigDemoRisk" step="any" min="0" inputmode="decimal" value="' + val(cfg.mode === 'pct' ? d.pct : d.fixed) + '" oninput="demoSet(\'' + (cfg.mode === 'pct' ? 'pct' : 'fixed') + '\', this.value)" style="width:90px" class="' + box + '">'
         + '<span class="text-slate-500">' + (cfg.mode === 'pct' ? '%' : sym) + '</span></div></div>'
-        + '<div>' + lab('Step up risk') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(!upK, 'Off', "demoUp('')", 'data-up="0"') + segBtn(upK === 'add', 'Add an amount', "demoUp('add')", 'data-up="add"') + segBtn(upK === 'pct', '% of the step', "demoUp('pct')", 'data-up="pct"'))
+        + '<div>' + lab('Step up risk') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(!upK, 'Off', "demoUp('')", 'data-up="0"') + segBtn(upK === 'add', 'Add an amount', "demoUp('add')", 'data-up="add"') + segBtn(upK === 'pct', '% of capital', "demoUp('pct')", 'data-up="pct"'))
         + (upK ? '<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">every ' + sym + '</span><input type="number" id="sigDemoUpStep" aria-label="Capital for each step" step="any" min="0" inputmode="decimal" value="' + val(upV.step) + '" oninput="demoSet(\'upStep\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">more,</span></span><span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">' + (upK === 'add' ? 'add ' + sym : 'risk') + '</span>'
           + (upK === 'add' ? '<input type="number" id="sigDemoUpAdd" aria-label="Extra risk each step" step="any" min="0" inputmode="decimal" value="' + val(upV.add) + '" oninput="demoSet(\'upAdd\', this.value)" style="width:80px" class="' + box + '">'
             : '<input type="number" id="sigDemoUpPct" aria-label="Risk as % of the step" step="any" min="0" max="100" inputmode="decimal" value="' + val(upV.pct) + '" oninput="demoSet(\'upPct\', this.value)" style="width:70px" class="' + box + '"><span class="text-slate-500">%</span>') + '</span>' : '') + '</div></div>'
@@ -16929,7 +16954,7 @@
         + DEMO_LEVS.map(l => '<option value="' + l + '"' + (cfg.lev === l ? ' selected' : '') + '>' + (l ? l + 'x' : 'No cap') + '</option>').join('') + '</select></div>'
         + '<div>' + lab('Trades') + seg(segBtn(cfg.timing === 'real', 'As they happen', "demoSet('timing','real')", 'data-timing="real" title="Each trade is sized from the cash on hand when it fills and booked when it closes; open trades hold their margin, so one that does not fit is skipped. What a real account could do."')
           + segBtn(cfg.timing === 'seq', 'One at a time', "demoSet('timing','seq')", 'data-timing="seq" title="Each trade waits for the one before to close (the account before v.221). Overlapping trades compound on results not known yet."')) + '</div>')
-        + (plOn() ? '' : '<button type="button" onclick="demoReset()" class="px-2.5 py-1.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Reset</button>') + '</div>';
+        + ('<button type="button" onclick="demoReset()" class="px-2.5 py-1.5 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">Reset</button>') + '</div>';
       // Fees: which broker the trades are on (or none), how orders fill, and its rates.
       const bk = cfg.broker, on = cfg.feesOn;
       const fees = '<div id="sigDemoFeeForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
@@ -16965,8 +16990,7 @@
             + '</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Take money out each time the balance reaches a target, then trade on from what is left.</p>')
         + '</div>';
-      if (plOn()) host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm"><div class="vw-forms">' + sw + form + real + fees + wdForm + '</div><div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div>';
-      else host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Demo account</h3></div>'
+      host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Demo account</h3></div>'
         + '<p class="text-slate-500 text-[11px] mb-3" title="Results follow the filters above: Exit at, Type or Level, channel, period and BTC day. With real orders on, each trade is placed as ' + esc(vn) + ' would take it: whole contracts, the coin\'s max leverage, no stop tighter than the min.">A pretend account: every graded alert in view, compounded; by default each trade is sized when it fills and booked when it closes, as a real account would. Follows the filters above; fees are your broker\'s (below).</p>'
         + (bot ? panel : sw + form + fees + real + wdForm) + '<div id="sigDemoOut"></div>';
       if (rl && bk === 'delta') demoSpecsLoad();
@@ -16990,74 +17014,120 @@
       const caps = { maxPerHour: 0, maxPer4h: 0, maxPerDay: 0 }, risk = okRisk ? m(B.risk) : 'that little';
       const capOn = BOT_CAP_WINS.filter(([k]) => B[k] > 0), cap = capOn[0] || BOT_CAP_WINS[2], capN = capOn.length ? B[cap[0]] : 5;
       const own = demoOwn(B), R = [], held = T.filter(t => t.m > 0);
-      const add = (g, k, l, c, t, x) => R.push({ g, k, l, c, t, x: x || '', own: own.indexOf(k) !== -1,
+      const add = (g, k, l, c, t, x, v) => R.push({ g, k, l, c, t, x: x || '', v, own: own.indexOf(k) !== -1,
         live: own.indexOf(k) === -1 ? '' : k === 'risk' ? m(L.risk) : k === 'cap' ? demoCaps(L) || 'off' : k === 'coin' ? 'on' : k === 'up' ? (upL ? (upL.kind === 'add' ? '+' + botMoney(upC.upAdd) : cleanNum(upC.upPct) + '%') + ' every ' + botMoney(upC.upStep) : 'off') : k === 'killR' && L.killR ? num(L.killR) + 'R, stays stopped' : botVal(k, L[k]) });
       // Where it starts from, and how far the changes here are from the live bot's.
       const lr = run && own.length ? demoRun(rows, demoCfg(false, true)) : run, nl = run ? play(null, DEMO_NO_LIMITS) : null, noLim = Object.keys(DEMO_NO_LIMITS).every(k => !B[k]);
-      add('', 'bot', 'Use Auto trade settings', '<span id="sigDemoBotForm" class="dr-c">' + chip(false, 'Off', "demoSet('bot',false)", 'bot', 0).replace('data-drk', 'data-bot="0" data-drk') + chip(true, 'On', "demoSet('bot',true)", 'bot', 1).replace('data-drk', 'data-bot="1" data-drk') + '</span>',
-        'Starts as your live bot\'s settings' + (botDraftOn() ? ' (with your unsaved changes)' : '') + '. What you change below stays in this Demo account: <b>the live bot never changes from here</b>.');
-      add('', 'from', 'Quick pick', chip(!own.length, 'As my live bot', 'demoRuleBack()', 'from', 'live', lr ? m(lr.total) : '') + chip(noLim, 'No limits', 'demoNoLimits()', 'from', 'none', nl ? m(nl.total) : ''),
-        own.length ? 'Changed here: ' + own.map(k => esc(DEMO_RULE_NAMES[k])).join(', ') + '.' : 'Nothing changed: this is what your live bot\'s rules would have made.', own.length && run ? eff(run.total - lr.total, 0, 'against your live bot\'s') : '');
+      add('', 'bot', 'Rules', '<span id="sigDemoBotForm" class="dr-c">' + demoFromChips(chip, !own.length, noLim, lr ? m(lr.total) : '', nl ? m(nl.total) : '') + '</span>',
+        (own.length ? 'Changed here: <b>' + own.map(k => esc(DEMO_RULE_NAMES[k])).join(', ') + '</b>.' : 'The same rules as your live bot' + (botDraftOn() ? ', with your unsaved changes' : '') + '.') + ' Changes stay in this Demo account, never in the live bot.', own.length && run ? eff(run.total - lr.total, 0, 'against your live bot') : '');
       // Size of a trade
       const wa = (state.accounts || []).map(a => ({ a, w: cdxWallet(a) })).find(x => x.w && x.w.value > 0), wv = wa ? wa.w.value * (wa.a.currency === cfg.cur ? 1 : cfg.cur === 'INR' ? B.fx : 1 / botFxInr()) : 0, wr = cfg.cur === 'INR' ? Math.round(wv) : num(wv);
-      const G1 = 'Size of a trade', G2 = 'When it stops', G3 = 'How many trades', G4 = 'Fees and orders';
+      const G1 = '', G2 = 'more', G3 = G2, G4 = G2;
       add(G1, 'start', 'Starting balance', chip(cfg.cur === 'USD', '$', "demoSet('cur','USD')", 'cur', 'USD') + chip(cfg.cur === 'INR', '₹', "demoSet('cur','INR')", 'cur', 'INR') + box('sigDemoStart', d.start, "demoSet('start', this.value)", 110) + (wr > 0 ? chip(Number(d.start) === wr, 'My CoinDCX wallet', "demoSet('start'," + wr + ")", 'start', wr, m(wr)) : ''),
-        'What this pretend account starts with.');
+        '');
       const typed = d.rules && Array.isArray(d.rules.risk) && d.rules.risk[1] === cfg.cur ? d.rules.risk[0] : isFinite(B.risk) ? num(B.risk) : '', over = B.risk > BOT_LIMITS.risk[1] * B.fx * (1 + 1e-9);
       add(G1, 'risk', 'Risk a trade', '<span class="dr-in">' + sym + box('sigDemoRuleRisk', typed, "demoRule('risk', this.value)", 84) + '</span>' + (cfg.start > 0 ? [1, 2, 3, 5].map(p => { const v = num(cfg.start * p / 100); return chip(Math.abs(B.risk - v) < 0.005, p + '%', "demoRule('risk'," + v + ")", 'risk', p, m(v)); }).join('') : ''),
         okRisk ? 'A full stop costs you ' + risk + ' plus the fee: ' + num(B.risk / cfg.start * 100) + '% of the start. ' + (B.risk < cfg.start ? 'About ' + n(Math.ceil(cfg.start / B.risk - 1e-9)) + ' in a row would empty it.' : 'One stop would empty it.') + (over ? ' The live bot takes at most ' + m(BOT_LIMITS.risk[1] * B.fx) + '.' : '') : 'What you lose when a stop is hit.');
-      const dU = demoUpSrc(d), upK = demoUpOn(dU) ? dU.up : '', upV = demoUpVals(dU, cfg.start, cfg.fixed), upC = botCfg(), upL = botUpOf(upC);
-      add(G1, 'up', 'Step up risk', chip(!upK, 'Off', "demoUp('')", 'up', 0) + chip(upK === 'add', 'Add an amount', "demoUp('add')", 'up', 'add') + chip(upK === 'pct', '% of the step', "demoUp('pct')", 'up', 'pct')
-          + (upK ? '<span class="dr-c dr-2"><span class="dr-in">every ' + sym + box('sigDemoUpStep', upV.step, "demoSet('upStep', this.value)", 90, ' aria-label="Capital for each step"') + 'more,</span>' + (upK === 'add' ? '<span class="dr-in">add ' + sym + box('sigDemoUpAdd', upV.add, "demoSet('upAdd', this.value)", 80, ' aria-label="Extra risk each step"') + '</span>' : '<span class="dr-in">risk' + box('sigDemoUpPct', upV.pct, "demoSet('upPct', this.value)", 70, ' aria-label="Risk as % of the step"') + '%</span>') + '</span>' : ''),
-        demoUpSay(cfg) + (dU.upBot ? ' As your live bot.' : upK && !upL ? ' Your live bot has it off: Settings → Auto trade.' : ''), did(!!cfg.up, { up: null }));
-      add(G1, 'minOrderX', 'Smallest order may risk', picks('minOrderX', [1, 2, 3, 5, 10], v => num(v) + 'x', v => m(v * B.risk)),
-        'Some coins, like BTC, can\'t be bought small enough to risk just ' + risk + '. ' + (B.minOrderX > 1 ? 'Taken when the smallest order risks up to ' + (okRisk ? m(B.minOrderX * B.risk) : num(B.minOrderX) + 'x') + ', else skipped.' : 'Those are skipped.'), did(B.minOrderX > 1, { lot1Cap: 1 }).replace('Off', 'Skipped'));
-      add(G1, 'maxLev', 'Max leverage', picks('maxLev', [5, 10, 20, 30, 50], v => v + 'x'),
-        'Not what you lose, only the money held while a trade is open' + (held.length ? ': about ' + m(held.reduce((a, t) => a + t.m, 0) / held.length) + ' a trade here' : '') + '.' + (W.margin ? ' ' + few(W.margin, 'alert') + ' did not fit in the free money.' : ''), did(true, { lev: BOT_LIMITS.maxLev[1] }));
+      const dU = demoUpSrc(d), upK = demoUpOn(dU) ? dU.up : '', upC = botCfg(), upL = botUpOf(upC);
+      add(G1, 'up', 'Step up risk', demoUpCtl(cfg, dU, chip, box),
+        demoUpHtml(cfg) + (dU.upBot ? '<i class="dr-as">As your live bot.</i>' : ''), did(!!cfg.up, { up: null }));
+      add(G2, 'minOrderX', 'Smallest order may risk', picks('minOrderX', [1, 2, 3, 5, 10], v => num(v) + 'x', v => m(v * B.risk)),
+        'Some coins, like BTC, can\'t be bought small enough to risk just ' + risk + '. ' + (B.minOrderX > 1 ? 'Taken when the smallest order risks up to ' + (okRisk ? m(B.minOrderX * B.risk) : num(B.minOrderX) + 'x') + ', else skipped.' : 'Those are skipped.'), did(B.minOrderX > 1, { lot1Cap: 1 }).replace('Off', 'Skipped'), 'Up to ' + (okRisk ? m(B.minOrderX * B.risk) : num(B.minOrderX) + 'x'));
+      add(G2, 'maxLev', 'Max leverage', picks('maxLev', [5, 10, 20, 30, 50], v => v + 'x'),
+        'Not what you lose, only the money held while a trade is open' + (held.length ? ': about ' + m(held.reduce((a, t) => a + t.m, 0) / held.length) + ' a trade here' : '') + '.' + (W.margin ? ' ' + few(W.margin, 'alert') + ' did not fit in the free money.' : ''), did(true, { lev: BOT_LIMITS.maxLev[1] }), B.maxLev + 'x');
       // When it stops
       const kd = run && run.killAt ? fmtDayYr(run.killAt.x.pr.signal.date) : '';
       add(G2, 'killR', 'Kill switch', picks('killR', [0, 10, 15, 20, 30], v => num(v) + 'R', v => m(v * B.risk)) + (B.killR > 0 ? '<span class="dr-c dr-2"><span class="dr-s">then</span>' + DEMO_KILL_BACK.map(([v, l]) => chip(B.back === v, l, "demoRule('back'," + v + ")", 'back', v)).join('') + '</span>' : ''),
         B.killR > 0 ? 'No new trades once your closed trades are ' + (okRisk ? m(B.killR * B.risk) : num(B.killR) + 'R') + ' under their best point' + (cfg.up ? ', more once the risk has stepped up' : '') + '. ' + (!run ? '' : !kd ? (run.trips ? 'It stopped ' + few(run.trips, 'time') + ' here, but no alert came while it was stopped.' : 'It never got there here.') : run.kills === 1 && run.killOn && !B.back ? '<b>It stopped on ' + esc(kd) + ' and never started again.</b>' : 'It kept alerts out ' + few(run.kills, 'time') + ', first on ' + esc(kd) + '.' + (run.killOn ? ' The last stop never ended.' : '')) + ' Live, you restart it yourself.' : 'Nothing stops a losing run.',
-        did(B.killR > 0, null, { killR: 0 }));
+        did(B.killR > 0, null, { killR: 0 }), B.killR > 0 ? 'After losing ' + (okRisk ? m(B.killR * B.risk) : num(B.killR) + 'R') : 'Off');
       add(G2, 'newsMin', 'No new trade near news', picks('newsMin', [0, 15, 30, 60, 120], v => v >= 60 && v % 60 === 0 ? few(v / 60, 'hour') : v + ' min'),
-        B.newsMin > 0 ? 'None within ' + few(B.newsMin, 'minute') + ' of US CPI, PPI or FOMC news.' : 'It also trades around US CPI, PPI and FOMC news.', did(B.newsMin > 0, null, { newsMin: 0 }));
+        B.newsMin > 0 ? 'None within ' + few(B.newsMin, 'minute') + ' of US CPI, PPI or FOMC news.' : 'It also trades around US CPI, PPI and FOMC news.', did(B.newsMin > 0, null, { newsMin: 0 }), B.newsMin > 0 ? 'Within ' + few(B.newsMin, 'minute') : 'Off');
       // How many trades
       add(G3, 'maxOpen', 'Max open at once', picks('maxOpen', [0, 3, 5, 10, 15, 20], v => String(v)),
-        B.maxOpen > 0 ? 'With ' + few(B.maxOpen, 'trade') + ' open or waiting to fill, the next alert is skipped.' : 'No limit.' + (run ? ' Here up to ' + n(run.maxOpen) + ' were open or waiting at once.' : ''), did(B.maxOpen > 0, null, { maxOpen: 0 }));
+        B.maxOpen > 0 ? 'With ' + few(B.maxOpen, 'trade') + ' open or waiting to fill, the next alert is skipped.' : 'No limit.' + (run ? ' Here up to ' + n(run.maxOpen) + ' were open or waiting at once.' : ''), did(B.maxOpen > 0, null, { maxOpen: 0 }), B.maxOpen > 0 ? few(B.maxOpen, 'trade') : 'No limit');
       add(G3, 'cap', 'Max trades', chip(!capOn.length, 'Off', "demoRule('cap',0,'maxPerDay')", 'cap', 0) + chip(!!capOn.length, 'On', "demoRule('cap'," + capN + ",'" + cap[0] + "')", 'cap', 1)
           + (capOn.length ? '<select id="sigDemoCapN" aria-label="Max trades" onchange="demoRule(\'cap\',+this.value,\'' + cap[0] + '\')">' + botListWith([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], capN).map(i => '<option value="' + i + '"' + (i === capN ? ' selected' : '') + '>' + few(i, 'trade') + '</option>').join('') + '</select>' + BOT_CAP_WINS.map(([k, t]) => chip(k === cap[0], t, "demoRule('cap'," + capN + ",'" + k + "')", 'capwin', k)).join('') : ''),
-        (capOn.length ? 'After ' + few(capN, 'new trade') + ' in any ' + { maxPerHour: '60 minutes', maxPer4h: '4 hours', maxPerDay: '24 hours' }[cap[0]] + ', the next alert is skipped. Buys and sells together.' + (capOn.length > 1 ? ' Also on: ' + capOn.slice(1).map(([k, t]) => B[k] + ' ' + t).join(', ') + '.' : '') : 'No limit on new trades an hour or a day.') + (sigCapN() ? ' The Max trades filter above is on too.' : ''), did(capOn.length > 0, null, caps));
+        (capOn.length ? 'After ' + few(capN, 'new trade') + ' in any ' + { maxPerHour: '60 minutes', maxPer4h: '4 hours', maxPerDay: '24 hours' }[cap[0]] + ', the next alert is skipped. Buys and sells together.' + (capOn.length > 1 ? ' Also on: ' + capOn.slice(1).map(([k, t]) => B[k] + ' ' + t).join(', ') + '.' : '') : 'No limit on new trades an hour or a day.') + (sigCapN() ? ' The Max trades filter above is on too.' : ''), did(capOn.length > 0, null, caps), capOn.length ? demoCaps(B) : 'No limit');
       add(G3, 'maxSidePerDay', 'Max buys / sells a day', picks('maxSidePerDay', [0, 3, 5, 7, 10], v => v + ' each'),
-        B.maxSidePerDay > 0 ? 'At most ' + few(B.maxSidePerDay, 'new buy') + ' and ' + few(B.maxSidePerDay, 'new sell') + ' a day. A day starts at 5:30 AM.' : 'No limit on new buys or new sells a day.', did(B.maxSidePerDay > 0, null, { maxSidePerDay: 0 }));
+        B.maxSidePerDay > 0 ? 'At most ' + few(B.maxSidePerDay, 'new buy') + ' and ' + few(B.maxSidePerDay, 'new sell') + ' a day. A day starts at 5:30 AM.' : 'No limit on new buys or new sells a day.', did(B.maxSidePerDay > 0, null, { maxSidePerDay: 0 }), B.maxSidePerDay > 0 ? B.maxSidePerDay + ' each' : 'No limit');
       add(G3, 'coin', 'One trade per coin', chip(!B.coin, 'Off', "demoRule('coin',false)", 'coin', 0) + chip(B.coin, 'On', "demoRule('coin',true)", 'coin', 1),
-        (B.coin ? 'While SOL has a trade open or waiting, the next SOL alert is skipped. The live bot always does this.' : 'Several trades on one coin at once. The live bot can\'t do this.') + (sigOneOn() ? ' The same filter above is on too.' : ''), did(B.coin, null, { coin: false }));
+        (B.coin ? 'While SOL has a trade open or waiting, the next SOL alert is skipped. The live bot always does this.' : 'Several trades on one coin at once. The live bot can\'t do this.') + (sigOneOn() ? ' The same filter above is on too.' : ''), did(B.coin, null, { coin: false }), B.coin ? 'On' : 'Off');
       // Fees and orders
-      const bk = cfg.broker, on = cfg.feesOn;
-      add(G4, 'fees', 'Fees', chip(on, 'Included', "demoFees('" + bk + "')", 'fees', 1) + chip(!on, 'Left out', "demoFees('off')", 'fees', 0)
-          + (on ? '<span class="dr-c dr-2"><select id="sigDemoOrders" aria-label="Orders" onchange="demoSet(\'orders\', this.value)">' + DEMO_ORDERS.map(o => '<option value="' + o.k + '"' + (cfg.orders === o.k ? ' selected' : '') + '>' + o.label + '</option>').join('') + '</select><span class="dr-in">maker' + box('sigDemoMk', d['mk_' + bk], "demoSet('mk_" + bk + "', this.value)", 64) + '%</span><span class="dr-in">taker' + box('sigDemoTk', d['tk_' + bk], "demoSet('tk_" + bk + "', this.value)", 64) + '%</span></span>' : ''),
-        on ? (T.length ? '<b>Already taken off the result</b>: ' + m(run.fees) + ' over ' + few(T.length, 'trade') + ', about ' + m(run.fees / T.length) + ' each. ' : '') + demoBroker(bk).label + '\'s rates + ' + DEMO_GST + '% GST. Funding on open trades is not counted.' : 'Left out on this whole tab, so every result is too good.', on && T.length ? '<b class="pl-neg">' + signedMoney(-run.fees, cfg.cur, cfg.cur === 'INR' && run.fees >= 100 ? 0 : 2) + '</b><i>already off</i>' : '');
-      add(G4, 'minStop', 'Min stop', '<span class="dr-in">' + box('sigDemoMinStop', d.minStop, "demoSet('minStop', this.value)", 70) + '%</span>', 'An alert with a stop closer than this, or within ' + DEMO_MIN_TICKS + ' price steps, is skipped.', did(cfg.minStop > 0, { minStop: 0 }));
-      const wdOn = d.wd === true, wm = DEMO_WD_MODES.some(x => x.k === d.wdMode) ? d.wdMode : 'start';
-      add(G4, 'wd', 'Withdrawals', chip(!wdOn, 'Off', 'demoWd(false)', 'wd', 0) + chip(wdOn, 'On', 'demoWd(true)', 'wd', 1)
-          + (wdOn ? '<span class="dr-c dr-2"><span class="dr-in">at ' + sym + box('sigDemoWdAt', d.wdAt, "demoSet('wdAt', this.value)", 104) + '</span>' + DEMO_WD_MODES.map(x => chip(wm === x.k, x.k === 'fixed' ? 'Fixed ' + sym : esc(x.label), "demoSet('wdMode','" + x.k + "')", 'wdmode', x.k)).join('') + (wm === 'fixed' ? '<span class="dr-in">' + sym + box('sigDemoWdAmt', d.wdFixed, "demoSet('wdFixed', this.value)", 84) + '</span>' : wm === 'pct' ? '<span class="dr-in">' + box('sigDemoWdAmt', d.wdPct, "demoSet('wdPct', this.value)", 64) + '%</span>' : '') + '</span>' : ''),
-        wdOn ? 'Each time the balance reaches this, take money out and trade on from what is left.' + (run && cfg.wd ? ' ' + m(run.wd) + ' taken out in ' + few(run.wds.length, 'withdrawal') + '.' : '') : 'Take money out each time the balance reaches a target, then trade on.', wdOn && cfg.wd ? did(true, { wd: null }) : '');
+      demoCostRows(cfg, run, d, { chip, box, few, m, sym, add: (...x) => add(G4, ...x), did, brokers: '' });
       return R;
     }
+    // Fees, min stop and withdrawals: the same lines with the live bot's rules and with your own.
+    function demoCostRows(cfg, run, d, { chip, box, few, m, sym, add, did, brokers }) {
+      const bk = cfg.broker, on = cfg.feesOn, T = run ? run.trades : [];
+      add('fees', 'Fees', (brokers || chip(on, 'Included', "demoFees('" + bk + "')", 'fees', 1)) + chip(!on, 'Left out', "demoFees('off')", 'fees', 0)
+          + (on ? '<span class="dr-c dr-2"><select id="sigDemoOrders" aria-label="Orders" onchange="demoSet(\'orders\', this.value)">' + DEMO_ORDERS.map(o => '<option value="' + o.k + '"' + (cfg.orders === o.k ? ' selected' : '') + '>' + o.label + '</option>').join('') + '</select><span class="dr-in">maker' + box('sigDemoMk', d['mk_' + bk], "demoSet('mk_" + bk + "', this.value)", 64) + '%</span><span class="dr-in">taker' + box('sigDemoTk', d['tk_' + bk], "demoSet('tk_" + bk + "', this.value)", 64) + '%</span></span>' : ''),
+        on ? (T.length ? '<b>Already taken off the result</b>: ' + m(run.fees) + ' over ' + few(T.length, 'trade') + ', about ' + m(run.fees / T.length) + ' each. ' : '') + demoBroker(bk).label + '\'s rates + ' + DEMO_GST + '% GST. Funding on open trades is not counted.' : 'Left out on this whole tab, so every result is too good.', on && T.length ? '<b class="pl-neg">' + signedMoney(-run.fees, cfg.cur, cfg.cur === 'INR' && run.fees >= 100 ? 0 : 2) + '</b><i>already off</i>' : '', on ? demoBroker(bk).label + ', included' : 'Left out');
+      if (cfg.real) add('minStop', 'Min stop', '<span class="dr-in">' + box('sigDemoMinStop', d.minStop, "demoSet('minStop', this.value)", 70) + '%</span>', 'An alert with a stop closer than this, or within ' + DEMO_MIN_TICKS + ' price steps, is skipped.', did ? did(cfg.minStop > 0, { minStop: 0 }) : '', esc(d.minStop === '' || d.minStop == null ? '0' : d.minStop) + '%');
+      const wdOn = d.wd === true, wm = DEMO_WD_MODES.some(x => x.k === d.wdMode) ? d.wdMode : 'start';
+      add('wd', 'Withdrawals', chip(!wdOn, 'Off', 'demoWd(false)', 'wd', 0) + chip(wdOn, 'On', 'demoWd(true)', 'wd', 1)
+          + (wdOn ? '<span class="dr-c dr-2"><span class="dr-in">at ' + sym + box('sigDemoWdAt', d.wdAt, "demoSet('wdAt', this.value)", 104) + '</span>' + DEMO_WD_MODES.map(x => chip(wm === x.k, x.k === 'fixed' ? 'Fixed ' + sym : esc(x.label), "demoSet('wdMode','" + x.k + "')", 'wdmode', x.k)).join('') + (wm === 'fixed' ? '<span class="dr-in">' + sym + box('sigDemoWdAmt', d.wdFixed, "demoSet('wdFixed', this.value)", 84) + '</span>' : wm === 'pct' ? '<span class="dr-in">' + box('sigDemoWdAmt', d.wdPct, "demoSet('wdPct', this.value)", 64) + '%</span>' : '') + '</span>' : ''),
+        wdOn ? 'Each time the balance reaches this, take money out and trade on from what is left.' + (run && cfg.wd ? ' ' + m(run.wd) + ' taken out in ' + few(run.wds.length, 'withdrawal') + '.' : '') : 'Take money out each time the balance reaches a target, then trade on.', wdOn && cfg.wd && did ? did(true, { wd: null }) : '', wdOn ? 'At ' + m(Number(d.wdAt) || 0) : 'Off');
+    }
+    // Rules: the live bot's, no limits, or your own settings (Use Auto trade settings off).
+    function demoFromChips(chip, live, none, lv, nv) {
+      const bot = demoRaw().bot === true;
+      return chip(bot && live, 'As my live bot', bot ? 'demoRuleBack()' : "demoSet('bot',true)", 'from', 'live', lv).replace('data-drk', 'data-bot="1" data-drk') + (bot ? chip(none, 'No limits', 'demoNoLimits()', 'from', 'none', nv) : '')
+        + chip(!bot, 'My own settings', "demoSet('bot',false)", 'from', 'own').replace('data-drk', 'data-bot="0" data-drk');
+    }
+    // Step up risk: its picks and boxes, then what the risk is at each step.
+    function demoUpCtl(cfg, dU, chip, box) {
+      const sym = curSym(cfg.cur), upK = demoUpOn(dU) && cfg.mode === 'fixed' ? dU.up : '', V = demoUpVals(dU, cfg.start, cfg.fixed);
+      return chip(!upK, 'Off', "demoUp('')", 'up', 0) + chip(upK === 'add', 'Add an amount', "demoUp('add')", 'up', 'add') + chip(upK === 'pct', '% of capital', "demoUp('pct')", 'up', 'pct')
+        + (upK ? '<span class="dr-c dr-2"><span class="dr-in">Every ' + sym + box('sigDemoUpStep', V.step, "demoSet('upStep', this.value)", 90, ' aria-label="Capital for each step"') + 'more capital,</span>' + (upK === 'add' ? '<span class="dr-in">add ' + sym + box('sigDemoUpAdd', V.add, "demoSet('upAdd', this.value)", 80, ' aria-label="Extra risk each step"') + 'to the risk</span>' : '<span class="dr-in">risk' + box('sigDemoUpPct', V.pct, "demoSet('upPct', this.value)", 70, ' aria-label="Risk as % of the step"') + '% of it</span>') + '</span>' : '');
+    }
+    function demoUpHtml(c) {
+      const U = c.up; if (!U) return 'Off: every trade risks the same, however much the account grows.';
+      const m = v => demoUpM(v, c.cur), at = k => U.start + k * U.step, K = [0, 1, 2, 3, 4], first = U.kind === 'pct' ? Math.floor((U.base / U.pct * 100 - U.start) / U.step + 1e-9) + 1 : 1;
+      const same = U.kind === 'pct' && demoUpRisk(U, 1) <= U.base + 1e-9, up = +(U.base / U.start * 100).toPrecision(3);
+      return '<span class="dr-steps"><span><i>Capital</i><i>Risk a trade</i><i>Of capital</i></span>' + K.map(k => '<span class="' + (demoUpRisk(U, k) > U.base + 1e-9 ? 'up' : '') + '"><i>' + m(at(k)) + '</i><b>' + m(demoUpRisk(U, k)) + '</b><i>' + +(demoUpRisk(U, k) / at(k) * 100).toFixed(2) + '%</i></span>').join('') + '</span>'
+        + (same ? '<b>' + cleanNum(U.pct) + '% of ' + m(at(1)) + ' is only ' + m(at(1) * U.pct / 100) + ', less than your ' + m(U.base) + '</b>, so the risk stays ' + m(U.base) + ' until ' + m(at(first)) + '. ' + (up > U.pct ? '<button type="button" class="pl-a" onclick="demoSet(\'upPct\',' + up + ')">Use ' + cleanNum(up) + '%</button> to go up at every step. ' : '') : '')
+        + 'Falls back a step when your capital does.';
+    }
+    // Your own settings (Rules: My own settings) as the same lines.
+    function demoOwnRows(cfg, run) {
+      const d = demoRaw(), sym = curSym(cfg.cur), R = [], m = v => money(v, cfg.cur, cfg.cur === 'INR' && Math.abs(v) >= 100 ? 0 : 2), few = (x, w) => Number(x).toLocaleString('en-US') + ' ' + w + (x === 1 ? '' : 's');
+      const chip = (on, lab, fn, k, v, sub) => '<button type="button" class="dr-b' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" data-drk="' + k + '" data-drv="' + v + '" onclick="' + fn + '">' + lab + (sub ? ' <small>' + esc(sub) + '</small>' : '') + '</button>';
+      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
+      const add = (g, k, l, c, t, x, v) => R.push({ g, k, l, c, t: t || '', x: x || '', v }), pct = cfg.mode === 'pct', u1 = cfg.broker === 'coindcx' ? 'min order' : 'contract';
+      add('', 'bot', 'Rules', '<span id="sigDemoBotForm" class="dr-c">' + demoFromChips(chip) + '</span>', 'Your own settings, with none of the live bot\'s limits.');
+      add('', 'start', 'Starting balance', chip(cfg.cur === 'USD', '$', "demoSet('cur','USD')", 'cur', 'USD') + chip(cfg.cur === 'INR', '₹', "demoSet('cur','INR')", 'cur', 'INR') + box('sigDemoStart', d.start, "demoSet('start', this.value)", 110));
+      add('', 'risk', 'Risk a trade', chip(pct, '% of balance', "demoSet('mode','pct')", 'mode', 'pct') + chip(!pct, 'Fixed ' + sym, "demoSet('mode','fixed')", 'mode', 'fixed') + '<span class="dr-in">' + box('sigDemoRisk', pct ? d.pct : d.fixed, "demoSet('" + (pct ? 'pct' : 'fixed') + "', this.value)", 84) + (pct ? '%' : sym) + '</span>',
+        pct ? 'Grows and shrinks with the balance' + (cfg.start > 0 && cfg.pct > 0 ? ': ' + m(cfg.start * cfg.pct / 100) + ' on the first trade.' : '.') : cfg.start > 0 && cfg.fixed > 0 ? 'A full stop costs ' + m(cfg.fixed) + ' plus the fee: ' + +(cfg.fixed / cfg.start * 100).toFixed(2) + '% of the start.' : '');
+      add('', 'up', 'Step up risk', demoUpCtl(cfg, d, chip, box), demoUpHtml(cfg));
+      add('more', 'lev', 'Max leverage', DEMO_LEVS.map(l => chip(cfg.lev === l, l ? l + 'x' : 'No cap', "demoSet('lev'," + l + ")", 'lev', l)).join(''), 'Not what you lose, only the money held while a trade is open.', '', cfg.lev ? cfg.lev + 'x' : 'No cap');
+      add('more', 'timing', 'Trades', chip(cfg.timing === 'real', 'As they happen', "demoSet('timing','real')", 'timing', 'real') + chip(cfg.timing === 'seq', 'One at a time', "demoSet('timing','seq')", 'timing', 'seq'), cfg.timing === 'real' ? 'Sized when it fills, booked when it closes. One that does not fit in the free money is skipped, as in a real account.' : 'Each trade waits for the one before to close.', '', cfg.timing === 'real' ? 'As they happen' : 'One at a time');
+      add('more', 'real', 'Order size', chip(!cfg.real, 'Any size', "demoSet('real',false)", 'real', 0) + chip(cfg.real, 'Real orders', "demoSet('real',true)", 'real', 1)
+        + (cfg.real ? '<span class="dr-c dr-2">' + [['skip', 'Skip if too small'], ['one', 'Take 1 if too small'], ['always', 'Always 1 ' + u1 + ' (test)']].map(x => chip(cfg.lot1 === x[0], x[1], "demoSet('lot1','" + x[0] + "')", 'lot1', x[0])).join('') + (cfg.lot1 === 'one' ? '<select id="sigDemoLot1Cap" aria-label="Most it may risk" onchange="demoSet(\'lot1Cap\', this.value)">' + DEMO_LOT1_CAPS.map(c => '<option value="' + c + '"' + (cfg.lot1Cap === c ? ' selected' : '') + '>' + (c ? 'if it risks up to ' + c + '× the plan' : 'whatever it risks') + '</option>').join('') + '</select>' : '') + '</span>' : ''),
+        cfg.real ? 'Sizes ' + demoBroker(cfg.broker).label + ' would really take, with the coin\'s own max leverage.' : 'Any size, however small, with no leverage limit but yours.', '', cfg.real ? { skip: 'Real, skip if too small', one: 'Real, take 1 if too small', always: 'Always 1 ' + u1 }[cfg.lot1] : 'Any size');
+      demoCostRows(cfg, run, d, { chip, box, few, m, sym, add: (...x) => add('more', ...x), did: null, brokers: demoBrokers().map(b => chip(cfg.feesOn && cfg.broker === b.k, b.label, "demoFees('" + b.k + "')", 'fees', b.k)).join('') });
+      return R;
+    }
+    let demoFill = null, demoLine = ''; // the line of the lower list that is open
+    function demoLineTap(k) { demoLine = demoLine === k ? '' : k; if (demoFill) demoBotFill(...demoFill); focusBack(document.querySelector('[data-drline="' + k + '"]')); }
     // Drawn again after every change; the line whose box is being typed in keeps it (and the cursor), only its words change.
     function demoBotFill(cfg, run, rows) {
       const el = document.getElementById('sigDemoBotSet');
-      if (!el || !cfg.bot) return;
-      const R = demoBotRows(cfg, run, rows), at = document.activeElement, mine = at && el.contains(at), typing = mine && at.tagName === 'INPUT' ? at.closest('[data-dr]') : null;
+      if (!el) return;
+      demoFill = [cfg, run, rows];
+      const R = cfg.bot ? demoBotRows(cfg, run, rows) : demoOwnRows(cfg, run), at = document.activeElement, mine = at && el.contains(at), typing = mine && at.tagName === 'INPUT' ? at.closest('[data-dr]') : null;
       const say = r => r.t + (r.own ? ' <span class="dr-own">Live bot: ' + esc(r.live) + ' <button type="button" aria-label="Back to the live bot\'s ' + esc(r.live) + '" title="Back to the live bot\'s" onclick="demoRuleBack(\'' + r.k + '\')">↺</button></span>' : '');
-      const line = r => '<div class="dr-r' + (r.own ? ' chg' : '') + '" data-dr="' + r.k + '"><span class="dr-l">' + esc(r.l) + '</span><div class="dr-c" role="group" aria-label="' + esc(r.l) + '">' + r.c + '</div><p class="dr-t">' + say(r) + '</p><div class="dr-x">' + r.x + '</div></div>';
+      // The lower list is a line each: its name, what it is set to, what it did; a tap opens its choices.
+      const body = r => '<div class="dr-c" role="group" aria-label="' + esc(r.l) + '">' + r.c + '</div>' + (r.t || r.own ? '<div class="dr-t">' + say(r) + '</div>' : '');
+      const line = r => r.g ? '<div class="dr-f' + (r.own ? ' chg' : '') + (demoLine === r.k ? ' open' : '') + '" data-dr="' + r.k + '"><button type="button" class="dr-h" data-drline="' + r.k + '" aria-expanded="' + (demoLine === r.k) + '" onclick="demoLineTap(\'' + r.k + '\')"><span class="dr-l">' + esc(r.l) + '</span><span class="dr-v">' + r.v + '</span><span class="dr-x">' + (r.x === '<i>Off</i>' ? '' : r.x) + '</span><span class="dr-e">' + (demoLine === r.k ? 'Close' : 'Change') + '</span></button>' + (demoLine === r.k ? body(r) : '') + '</div>'
+        : '<div class="dr-r' + (r.own ? ' chg' : '') + '" data-dr="' + r.k + '"><span class="dr-l">' + esc(r.l) + '</span>' + body(r) + '<div class="dr-x">' + r.x + '</div></div>';
       const sum = !run ? '' : '<span>' + money(cfg.start, cfg.cur) + ' becomes <b class="pl-' + (run.total >= cfg.start ? 'pos' : 'neg') + '">' + money(run.total, cfg.cur) + '</b></span><span>' + Number(run.trades.length).toLocaleString('en-US') + ' trades' + (cfg.feesOn ? ', fees included' : ', fees left out') + '</span>';
       if (typing && el.querySelector('.dr-now')) {
-        R.forEach(r => { const e = el.querySelector('[data-dr="' + r.k + '"]'); if (e !== typing) { e.outerHTML = vwMinus(line(r)); return; } e.classList.toggle('chg', r.own); e.querySelector('.dr-t').innerHTML = vwMinus('<i>' + say(r) + '</i>'); e.querySelector('.dr-x').innerHTML = vwMinus('<i></i>' + r.x); });
+        R.forEach(r => { const e = el.querySelector('[data-dr="' + r.k + '"]'); if (e !== typing) { e.outerHTML = vwMinus(line(r)); return; } e.classList.toggle('chg', r.own); const t = e.querySelector('.dr-t'), v = e.querySelector('.dr-v'); if (t) t.innerHTML = vwMinus('<i></i>' + say(r)); if (v) v.innerHTML = vwMinus('<i></i>' + r.v); e.querySelector('.dr-x').innerHTML = vwMinus('<i></i>' + r.x); });
         el.querySelector('.dr-now').innerHTML = vwMinus(sum); return;
       }
       const back = mine && at.dataset.drk ? '[data-drk="' + at.dataset.drk + '"][data-drv="' + at.dataset.drv + '"]' : mine && at.id ? '#' + at.id : '';
       let g = '';
-      el.innerHTML = vwMinus(R.map(r => { const h = r.g !== g ? '<h4 class="dr-g"><span>' + r.g + '</span>' + (g ? '' : '<span>What it did to the result</span>') + '</h4>' : ''; g = r.g; return h + line(r); }).join('') + '<div class="dr-now" aria-live="polite">' + sum + '</div>');
+      el.innerHTML = vwMinus(R.map(r => { const h = r.g !== g ? '<h4 class="dr-g"><span>More settings: click a line to change it</span>' + (cfg.bot ? '<span>What it did</span>' : '') + '</h4>' : ''; g = r.g; return h + line(r); }).join('') + '<div class="dr-now" aria-live="polite">' + sum + '</div>');
       if (back) focusBack(el.querySelector(back));
     }
     // ---- Line charts with real axes (lakky, 2026-11-08: "graph does not show proper view",
@@ -17404,6 +17474,32 @@
             + '<td class="pr-3 text-right text-slate-300">' + held(st.hold) + '</td><td class="text-right text-slate-200 demo-opt">' + esc(m(st.to)) + '</td></tr>'
             + sub(k, g.ts); }))
         + '</tbody></table></div>' + (pl ? '' : '<p class="text-[10px] text-slate-500 mt-1">Tap a ' + by + ' to see its trades.</p>');
+    }
+    // Months of every year on one page (lakky, 2026-12-25: "add year and month like this ... make the numbers into 10k, 100k, 10.2k and 10m"):
+    // a line a year, a bar a month. mode money: each year on a scale of its own, since the account grows; pct: one scale for all.
+    const demoK = (v, few) => { const a = Math.abs(v), f = (x, u) => (x >= (few ? 9.95 : 99.95) ? x.toFixed(0) : x.toFixed(1).replace(/\.0$/, '')) + u; return a >= 999.5e3 ? f(a / 1e6, 'm') : a >= 999.5 ? f(a / 1e3, 'k') : a.toFixed(0); };
+    const demoKs = (v, sym, few) => (Math.abs(v) < 0.5 ? '' : v > 0 ? '+' : '−') + (sym || '') + demoK(v, few);
+    let demoMoAt = '';
+    function demoMoPick(k) { demoMoAt = k; const b = document.getElementById('sigDemoMonths'); if (b) b.outerHTML = vwMinus(demoMonthsHtml(vwSub('demoMo', DEMO_MO_VIEWS))); focusBack(document.querySelector('[data-demomo="' + k + '"]')); }
+    function demoMoTrades(k) { demoOpen = { [k]: true }; demoWant = k; vwSubSet('demo', 'demoMo', 'list'); }
+    const DEMO_MO_VIEWS = [['money', 'Chart in money'], ['pct', 'Chart in %'], ['list', 'List']];
+    function demoMonthsHtml(mode) {
+      const { T, cfg } = demoLast, by = {}, Y = {}, G = demoPeriods(T, 'month'), sym = curSym(cfg.cur), pctM = mode === 'pct';
+      G.forEach(g => { const st = demoStat(g.ts), y = g.k.slice(0, 4), ret = st.from > 0 ? st.pnl / st.from * 100 : 0; by[g.k] = { lab: g.lab, st, ret, v: pctM ? ret : st.pnl }; const q = Y[y] = Y[y] || { y, pnl: 0, from: st.from, n: 0, vs: [] }; q.pnl += st.pnl; q.n += st.n; q.vs.push(by[g.k].v); });
+      const first = +G[0].k.slice(0, 4), last = +G[G.length - 1].k.slice(0, 4), years = []; for (let y = first; y <= last; y++) years.push(Y[y] || { y, pnl: 0, from: 0, n: 0, vs: [] });
+      const all = [].concat(...years.map(y => y.vs)), RH = 112, PT = 22, pick = by[demoMoAt] ? demoMoAt : G[G.length - 1].k, col = v => v >= 0 ? 'pos' : 'neg';
+      const fig = v => pctM ? (Math.abs(v) < 0.05 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(Math.abs(v) >= 9.95 ? 0 : 1)) + '<em>%</em>' : demoKs(v, '', innerWidth < 640); // a phone has room for +25k, not +25.2k
+      // On a phone a bar's side and colour say the plus.
+      const figN = v => innerWidth < 640 ? fig(v).replace(/^\+/, '') : fig(v);
+      const rows = years.map(y => {
+        const vs = pctM ? all : y.vs, hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), PB = lo < 0 ? 20 : 6, k = (RH - PT - PB) / ((hi - lo) || 1), z = PT + hi * k;
+        const cells = CX_MON.map((_, i) => { const key = y.y + '-' + String(i + 1).padStart(2, '0'), g = by[key]; if (!g) return '<span class="dm-c">' + (key > G[0].k && key < G[G.length - 1].k ? '<b style="top:' + (z - 19).toFixed(1) + 'px">–</b>' : '') + '</span>';
+          const h = Math.max(2, Math.abs(g.v) * k), up = g.v >= 0;
+          return '<button type="button" class="dm-c' + (pick === key ? ' on' : '') + '" data-demomo="' + key + '" aria-label="' + esc(g.lab + ', ' + signedMoney(g.st.pnl, cfg.cur)) + '" onclick="demoMoPick(\'' + key + '\')"><i class="' + col(g.v) + '" style="top:' + (up ? z - h : z).toFixed(1) + 'px;height:' + h.toFixed(1) + 'px"></i><b style="top:' + (up ? z - h - 18 : z + h + 3).toFixed(1) + 'px">' + figN(g.v) + '</b></button>'; }).join('');
+        return '<div class="dm-y"><div class="dm-l"><b>' + y.y + '</b>' + (y.n ? '<span class="pl-' + col(y.pnl) + '" title="' + esc(signedMoney(y.pnl, cfg.cur)) + '">' + demoKs(y.pnl, sym) + '</span><span>' + (y.from > 0 ? pfmt(y.pnl / y.from * 100).replace(/\.\d+/, '') : '') + '</span>' : '<span>no trades</span>') + '</div><div class="dm-r" style="height:' + RH + 'px"><u style="top:' + z.toFixed(1) + 'px"></u>' + cells + '</div></div>'; }).join('');
+      const p = by[pick];
+      return '<div class="pl-box dm" id="sigDemoMonths">' + rows + '<div class="dm-y dm-x"><div class="dm-l"></div><div class="dm-r">' + CX_MON.map(m => '<span class="dm-c">' + m + '</span>').join('') + '</div></div>'
+        + '<div class="dm-d"><b>' + esc(p.lab) + '</b> <b class="pl-' + col(p.st.pnl) + '">' + esc(signedMoney(p.st.pnl, cfg.cur)) + '</b> <span>' + pfmt(p.ret) + ' · ' + p.st.n + ' trade' + (p.st.n === 1 ? '' : 's') + ', ' + p.st.w + ' won · balance ' + esc(money(p.st.to, cfg.cur)) + '</span> <button type="button" class="pl-a" onclick="demoMoTrades(\'' + pick + '\')">See its trades</button></div></div>';
     }
     function demoOrder(by) { return by === "stop" || by === "hold" || by === "dow"; }
     // Worst week / month of the Demo account in money (lakky, 2026-12-05): the same weeks and months as Results by
@@ -17816,9 +17912,8 @@
     // impact in real life"): what a trade gives and takes, the bad stretches and the wait, and a usual month.
     function demoLifeHtml(L) {
       const { T, cfg, run } = L, m = v => money(v, cfg.cur, cfg.cur === 'INR' && Math.abs(v) >= 100 ? 0 : 2), sm = v => signedMoney(v, cfg.cur, cfg.cur === 'INR' && Math.abs(v) >= 100 ? 0 : 2);
-      if (T.length < 2) return '';
+      if (T.length < 2) return { F: [], back: '' };
       const s = k => k === 1 ? '' : 's', avg = X => X.reduce((a, t) => a + t.pnl, 0) / X.length, won = T.filter(t => t.pnl > 0), lost = T.filter(t => t.pnl < 0);
-      const run1 = demoRunOf(T, false);
       // The deepest fall in money (as Max drawdown's amount) and how long until the balance was back at that high.
       const at = t => isFinite(t.xt) ? t.xt : (btDate(t.x.pr.signal.date) || new Date(NaN)).getTime();
       let hi = cfg.start, hiT = T[0].x.ft, fall = null;
@@ -17827,16 +17922,20 @@
       const mo = demoPeriods(T, 'month').map(g => ({ p: g.ts.reduce((a, t) => a + t.pnl, 0), n: g.ts.length })), mid = X => { const a = X.slice().sort((x, y) => x - y), k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
       const F = [lost.length && { id: 'plDm_loseT', l: 'A losing trade', v: sm(avg(lost)), t: 'neg', s: 'on average' + (cfg.feesOn ? ', fee included' : ''), h: 1 },
         won.length && { id: 'plDm_winT', l: 'A winning trade', v: sm(avg(won)), t: 'pos', s: Math.round(won.length / T.length * 100) + ' of 100 trades win', h: 1 },
-        run1 && { id: 'plDm_runL', l: 'Longest losing streak', v: run1.n + ' in a row', s: sm(run1.p) + ' by the end of it', h: 1 },
-        fall && { id: 'plDm_fall', l: 'Biggest fall', v: '-' + m(fall.d), t: 'neg', s: fall.end ? days((fall.end - fall.from) / 864e5) + ' to get back' : 'not back yet', h: 1 },
         run.timed && run.maxOpen ? { id: 'plDm_once', l: 'Most open at once', v: run.maxOpen + ' trade' + s(run.maxOpen), s: '-' + m(run.maxRisk) + ' if every stop is hit' + (run.maxUsed > 0 ? '; ' + m(run.maxUsed) + ' held' : ''), h: 1 } : null,
         mo.length > 1 && { id: 'plDm_month', l: 'A usual month', v: sm(mid(mo.map(x => x.p))), t: mid(mo.map(x => x.p)) < 0 ? 'neg' : 'pos', s: 'about ' + Math.round(mid(mo.map(x => x.n))) + ' trades; ' + mo.filter(x => x.p < 0).length + ' of ' + mo.length + ' months lost', h: 1 }].filter(Boolean);
-      return vwFacts(F, 'cx-tight', 'In real life, at ' + (cfg.mode === 'pct' ? cfg.pct + '%' : m(cfg.fixed)) + ' a trade' + demoUpTxt(cfg)) + '<p class="dr-note">These are past alerts. Live usually makes less: later fills, missed alerts, funding.</p>';
+      return { F, back: !fall ? '' : fall.end ? days((fall.end - fall.from) / 864e5) + ' to get back' : 'not back yet' };
+    }
+
+    // Beside the settings: every number once, a line each.
+    function demoSideHtml(A, life) {
+      const li = f => '<div class="ds-i" id="' + f.id + '"' + (f.tip ? ' title="' + esc(f.tip) + '"' : '') + '><span class="l">' + esc(f.l) + '</span><b class="' + (f.t ? 'pl-' + f.t : '') + '">' + f.v + '</b><span class="s">' + vwNb(f.s || '') + (f.id === 'plDm_dd' && life.back ? ' · ' + life.back : '') + '</span></div>';
+      return '<div class="pl-box ds"><div class="cx-fh">With these settings</div>' + A.map(li).join('') + (life.F.length ? '<div class="cx-fh">What to expect</div>' + life.F.map(li).join('') : '') + '</div><p class="dr-note">Past alerts. Live usually makes less: later fills, missed alerts, funding.</p>';
     }
 
     // ---- Demo account, one view at a time (v.367): what it made first; its settings are a view of their own, with what they make beside them. ----
-    const PL_DMG = ['', 'Trades', 'Why'], PL_DM = [{ k: 'res', l: 'Result' }, { k: 'set', l: 'Settings' }, { k: 'by', l: 'Month, coin, exit…', g: 1 }, { k: 'wl', l: 'Wins and losses', g: 1 }, { k: 'tr', l: 'Every trade', g: 1 },
-      { k: 'why', l: 'What changed it', g: 2 }, { k: 'risk', l: 'Other risk sizes', g: 2 }, { k: 'bad', l: 'Worst cases', g: 2 }, { k: 'tips', l: 'What to improve', g: 2 }];
+    const PL_DMG = Object.assign(['', 'Trades', 'Risk', 'Improve'], { tabs: true }), PL_DM = [{ k: 'res', l: 'Result' }, { k: 'set', l: 'Settings' }, { k: 'by', l: 'Month, coin, exit…', g: 1 }, { k: 'wl', l: 'Wins and losses', g: 1 }, { k: 'tr', l: 'Every trade', g: 1 },
+      { k: 'risk', l: 'Other risk sizes', g: 2 }, { k: 'bad', l: 'Worst cases', g: 2 }, { k: 'tips', l: 'What to improve', g: 3 }, { k: 'why', l: 'What changed it', g: 3 }];
     // Draws the picked view from the last run (demoLast); bad: why there is none.
     function plDmDraw(bad) {
       const host = document.getElementById('plDemo'), set = document.getElementById('plDemoSet'), L = demoLast;
@@ -17862,13 +17961,13 @@
           if (none) return say('by');
           const by = demoBy(), time = DEMO_TIME_BYS.indexOf(by) !== -1, coin = by === 'coin', lab = DEMO_BYS.find(x => x.k === by).label.toLowerCase();
           demoLast.more = '';
-          const main = demoByHtml(), G = time ? demoPeriods(L.T, by).map(g => ({ k: g.lab, st: demoStat(g.ts) })) : demoGroups(L.T, by), hi = G.reduce((a, g) => !a || g.st.pnl > a.st.pnl + 0.005 ? g : a, null), lo = G.reduce((a, g) => !a || g.st.pnl <= a.st.pnl + 0.005 ? g : a, null);
+          const mo = by === 'month' ? vwSub('demoMo', DEMO_MO_VIEWS) : '', main = mo && mo !== 'list' ? demoMonthsHtml(mo) : demoByHtml(), G = time ? demoPeriods(L.T, by).map(g => ({ k: g.lab, st: demoStat(g.ts) })) : demoGroups(L.T, by), hi = G.reduce((a, g) => !a || g.st.pnl > a.st.pnl + 0.005 ? g : a, null), lo = G.reduce((a, g) => !a || g.st.pnl <= a.st.pnl + 0.005 ? g : a, null);
           const up = G.filter(g => g.st.pnl > 0).length, many = G.length > 1, of = g => g.k + ' · ' + g.st.n + ' trade' + s(g.st.n), names = time ? lab + 's' : coin ? 'coins' : 'groups';
           return { q: Q.by, a: many ? ['', up + ' of ' + G.length + ' ' + names, ' made money. Best: ' + hi.k + ' (' + sm(hi.st.pnl) + '), ' + (lo.st.pnl < 0 ? 'worst' : 'lowest') + ': ' + lo.k + ' (' + sm(lo.st.pnl) + ').'] : ['Every trade is in one group: ', G[0].k, ', ' + sm(G[0].st.pnl) + '.'],
-            ctl: '<div class="pl-seg sm">' + DEMO_BYS.map(x => plChip(x.k === by, x.label, "demoSetBy('" + x.k + "')", 'data-demoby="' + x.k + '"')).join('') + '</div>' + (coin ? '<button type="button" id="sigDemoCoinsBtn" class="pl-btn" aria-expanded="' + demoCoinsOpen + '" onclick="demoCoinsToggle()">' + (demoCoinsOpen ? 'Top coins' : 'Every coin (' + G.length + ')') + '</button>' : '') + demoLast.more,
+            ctl: '<div class="pl-seg sm">' + DEMO_BYS.map(x => plChip(x.k === by, x.label, "demoSetBy('" + x.k + "')", 'data-demoby="' + x.k + '"')).join('') + '</div>' + (mo ? vwSeg('demo', 'demoMo', DEMO_MO_VIEWS, mo) : '') + (coin ? '<button type="button" id="sigDemoCoinsBtn" class="pl-btn" aria-expanded="' + demoCoinsOpen + '" onclick="demoCoinsToggle()">' + (demoCoinsOpen ? 'Top coins' : 'Every coin (' + G.length + ')') + '</button>' : '') + demoLast.more,
             main, facts: [{ l: 'Best ' + (time ? lab : coin ? 'coin' : 'group'), v: sm(hi.st.pnl), s: of(hi), t: T(hi.st.pnl) }, { l: (lo.st.pnl < 0 ? 'Worst ' : 'Lowest ') + (time ? lab : coin ? 'coin' : 'group'), v: sm(lo.st.pnl), s: of(lo), t: T(lo.st.pnl) }, { l: 'Made money', v: up + ' of ' + G.length, s: names },
               { l: 'Average ' + (time ? lab : 'a trade'), v: sm((run.total - c.start) / (time ? G.length : n)), s: time ? n + ' trades in ' + G.length + ' ' + names : n + ' trades', t: T(run.total - c.start) }],
-            how: (time ? 'Tap a ' + lab + ' to see its trades. Return is its money on the balance it started with.' : coin && !demoCoinsOpen ? 'Top coins by ' + L.rank + ' against all; a name in grey had no trade here. Tap a row to see its trades.' : (demoOrder(by) ? 'In order of ' + lab : 'Most money first') + '. Tap a row to see its trades.') + (time ? '' : ' ' + LUCK_LEGEND + '.') };
+            how: mo && mo !== 'list' ? 'A line a year, a bar a month: up and green = made money, down and red = lost. k = thousand, m = million. ' + (mo === 'money' ? 'Each year has its own scale, because the account grows; Chart in % puts every year on one scale.' : 'Return is the month\'s money on the balance it started with. Every year uses the same scale.') + ' Tap a month for its exact numbers.' : (time ? 'Tap a ' + lab + ' to see its trades. Return is its money on the balance it started with.' : coin && !demoCoinsOpen ? 'Top coins by ' + L.rank + ' against all; a name in grey had no trade here. Tap a row to see its trades.' : (demoOrder(by) ? 'In order of ' + lab : 'Most money first') + '. Tap a row to see its trades.') + (time ? '' : ' ' + LUCK_LEGEND + '.') };
         },
         wl: () => {
           if (none) return say('wl');
@@ -17928,9 +18027,9 @@
       const on = vwShow(host, 'demo', PL_DMG, PL_DM, V);
       set.classList.toggle('hidden', on !== 'set');
       if (on === 'set') {
-        document.getElementById('plDemoNow').innerHTML = none ? '' : vwMinus(vwFacts(F('end', 'ret', 'n', 'dd', 'lstreak', 'low', 'lev', 'fees').filter(Boolean), 'cx-tight', 'With these settings') + demoLifeHtml(L));
+        document.getElementById('plDemoNow').innerHTML = none ? '' : vwMinus(demoSideHtml(F('end', 'ret', 'n', 'dd', 'lstreak', 'low', 'fees', 'lev').filter(Boolean), demoLifeHtml(L)));
         demoBotFill(c, run, L && L.rows);
-        document.getElementById('plDemoFoot').innerHTML = L && n ? vwMinus('<b>How it works:</b> a pretend account that takes ' + (c.bot ? 'the graded alerts in view that the limits let through. ' : 'every graded alert in view, compounded. ') + esc(L.foot)) : '';
+        document.getElementById('plDemoFoot').innerHTML = L && n ? vwMinus('<details><summary>How it works</summary>A pretend account that takes ' + (c.bot ? 'the graded alerts in view that the limits let through. ' : 'every graded alert in view, compounded. ') + esc(L.foot) + '</details>') : '';
       }
       if (on === 'res' && n) demoChartBind();
     }
@@ -30126,6 +30225,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-25.410', pr: 315, title: 'Demo account: simpler, and a year-by-month chart', pts: ['Settings: balance, risk and Step up risk stay open; every other setting is one line, click it to change it. Five buttons on top instead of nine. Every setting is still there, and the numbers shown twice are one list.', 'Step up risk: a small table shows your risk at each capital, and it says when a % is too small to raise it. Typing in its boxes while the Demo follows the live bot now works.', 'Trades → Month: a line a year and a bar a month, in money or %, with short numbers (10.2k, 1.5m). Click a month for its exact numbers and its trades; List is the table as before.'] },
       { v: '2026-12-25.409', pr: 314, title: '+ Add strategy where you look for it', pts: ['Settings → Auto trade → Strategies, and Signals → Auto trade → Now and Strategies, all have + Add strategy (it was only under Backtest → Setups)', 'It lists your saved slots: Add to live bot sends one to the bot after one OK, Backtest first only tries it here', 'With no strategy on, the list is open by itself in Strategies'] },
       { v: '2026-12-25.408', pr: 313, title: 'Losing streak: on top, as a limit, and in the worst case', pts: ['Signals: Losing streak has its own number on top, next to Max drawdown, with its R, dates and the Demo account\'s own.', 'Best settings: a Losing streak column in every list, and a limit in Options → Safety (up to 5-25 in a row, or 5-10, 10-15, 15-20, 20-25). A mix outside it is left out.', 'Estimator: more realistic. Runs keep losing streaks and bad months whole, with a Worst 1% column and What can hit you: each bad case and what it does. Demo account: the same for your money under Worst cases.'] },
       { v: '2026-12-25.407', pr: 312, title: 'Live bot: Step up risk, Partial and the Losing phase', pts: ['Settings → Auto trade → Risk and limits → Step up risk: the risk a trade goes up as the bot makes money, by an amount or to a % of each step, and down again after a fall. Off until you turn it on and tap Save to bot.', 'A saved slot with a Partial or a Losing phase can now trade live as it is. A slot with a Partial was Backtest only, and the Losing phase was left out.', 'The Auto trade backtest and the Demo account play the same rules as the bot.'] },
