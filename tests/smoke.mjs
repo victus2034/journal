@@ -5515,7 +5515,7 @@ async function demoUpRun(seed) {
     await page.evaluate(() => { const d = demoRaw(); delete d.upStep; delete d.upAdd; delete d.upPct; d.bot = true; d.rules = { risk: ['200', 'INR'], killR: 0 }; state.ui.sigDemo = d; window.__b = JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]); window.__oldLook = false; plSync(); renderAll(); vwSet('demo', 'set'); });
     await page.click('#sigDemoBotSet [data-drk="up"][data-drv="add"]');
     const line = await text('#sigDemoBotSet [data-dr="up"]');
-    check(await cfg() === 'fixed|200|add|5000|50|2|' && /Live bot: off/.test(line) && /₹200 until ₹15,000/.test(line) && /doesn't do this by itself/.test(line) && !/NaN|undefined/.test(line), 'the line on Auto trade\'s settings: ' + await cfg() + ' ' + line);
+    check(await cfg() === 'fixed|200|add|5000|50|2|' && /Live bot: off/.test(line) && /₹200 until ₹15,000/.test(line) && /Your live bot has it off/.test(line) && !/NaN|undefined/.test(line), 'the line on Auto trade\'s settings: ' + await cfg() + ' ' + line);
     for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
       for (const bot of [true, false]) {
@@ -5530,6 +5530,83 @@ async function demoUpRun(seed) {
   await ctx.close();
   if (errs.length) failures.push('Demo step up risk:\n     ' + errs.join('\n     '));
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Demo step up risk: lakky\'s example by hand, up and back down, kill switch, 300 random histories, both settings pages, bad boxes, three sizes, live bot untouched');
+  errs.forEach(e => console.log('     ' + e));
+}
+
+// v.407 (lakky, 2026-12-25: "yes make live bot to do it" / "also add setup risk in live bot"): what a slot's Partial and Losing phase
+// become for the live bot, a strategy's own phase and Step up risk in the Auto trade backtest by hand, and the Settings line.
+async function botUpPhaseRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
+    // 1) the spec, as losing_phase.parse and coindcx_live.custom_spec read it
+    const bad = await page.evaluate(() => {
+      const bad = [], J = JSON.stringify, eq = (a, b, w) => { if (J(a) !== J(b)) bad.push(w + ': ' + J(a) + ' not ' + J(b)); };
+      const base = { sigChan: 'CRYPTO 1D', sigTgt: '2.5R', sigTrail: { on: true, step: 0.25, gap: 0 }, sigEma: 'ext|coin|50|20', sigVol: '1.3', sigAdx: 'gt|35', sigPart: { q: 75, at: 3 },
+        sigLp: { on: true, by: 'days', n: 2, keep: ['rsbr', 'resistance'], hold: '6d', ind: ['vol'], own: { adx: 'lt|35' }, ex: { tgt: '3R', trail: { on: false } }, sl: { mode: 'follow', at: 0.5, gap: 0.5, hold: '5d' } } };
+      const spec = o => botSpecOf('trendline', Object.assign({}, base, o), 'cabcd1', 'x');
+      let x = spec({});
+      eq(x.why, [], 'nothing without a live version');
+      eq([x.bot.partQ, x.bot.partAt, x.bot.ema, x.bot.vol, x.bot.adx], [75, 3, 'ext|coin|50|20', 0, 'gt|35'], 'partial, and the row the phase keeps for itself');
+      eq(x.bot.lp, { by: 'days', n: 2, hold: '6d', keep: ['resistance', 'rsbr'], tests: [['vol', 1.3], ['adx', 'lt|35']], ex: { target: 3, step: 0, gap: 0 }, sl: { mode: 'follow', at: 0.5, to: 0, gap: 0.5, hold: '5d' } }, 'the phase');
+      x = spec({ sigTrail: { on: false }, sigLp: null }); eq([x.bot && x.bot.partQ, x.bot && x.bot.lp], [0, null], 'a Partial past the target of a trade with no trail never plays');
+      x = spec({ sigPart: { q: 50, at: 1, beQ: 25 }, sigStop: { mode: 'be', beAt: 1 } }); eq([x.bot, x.why.length], [null, 1], 'Partial at the Move SL trigger: backtest only');
+      x = spec({ sigLp: Object.assign({}, base.sigLp, { on: false }) }); eq([x.bot.lp, x.bot.vol], [null, 1.3], 'a phase that is off');
+      eq(botCustomErr([{ id: 'cabcd1', name: 'x', kind: 'trendline', slot: 1, at: '', cfg: base, bot: spec({}).bot, why: [] }]), '', 'fits the file');
+      const l = botLiveCustom([Object.assign({}, spec({}).bot)])[0]; eq(l.lp === botLpKey({ sl: { hold: '5d', gap: 0.5, to: 0, at: 0.5, mode: 'follow' }, ex: { target: 3, step: 0, gap: 0 }, tests: [['vol', 1.3], ['adx', 'lt|35']], keep: ['resistance', 'rsbr'], hold: '6d', n: 2, by: 'days' }) && botLiveCustom([l])[0].lp === l.lp, true, 'told apart from the bot\'s own copy');
+      // 2) botSim by hand: strategy A pauses for 7 days after 2 losses of its own; B's losses do not count for it.
+      const T0 = Date.UTC(2026, 7, 3), D = 864e5, it = (s, d, r, days) => ({ s, st: 'closed', t: T0 + d * D, ft: T0 + d * D, xt: T0 + (d + (days || 0.5)) * D, o: { r }, coin: s + d, key: s + d, pr: { signal: { kind: 'trendline', side: 'long', entry: 100, stop: 98, symbol: 'ETHUSD', key: s + d } } });
+      const c = Object.assign({}, botCfg(), { custom: [], maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0, newsMin: 0, killR: 0, risk: 2, upMode: 'off' }), lp = Object.assign(lpNorm({ on: true, by: 'trades', n: 2, keep: [], hold: '7d' }), { sets: null, pass: null, alt: null });
+      const A = [[0, -1], [1, -1], [2, 5], [8, 5], [8.6, 1], [9, -1], [10, -1], [11, 9]].map(z => Object.assign(it('A', z[0], z[1]), { slp: lp })), B = [[0.1, -1], [0.7, -1], [2.1, 3]].map(z => it('B', z[0], z[1]));
+      const run = (items, cc, lim) => botSim(items, cc, Object.assign({ coin: true, kill: false, rate: true }, lim));
+      let q = run(A.concat(B), c); eq([q.taken.map(z => z.key), q.skip.lp], [['A0', 'B0.1', 'B0.7', 'A1', 'B2.1', 'A8.6', 'A9', 'A10'], 3], 'a phase of its own');
+      q = run(A.map(z => Object.assign({}, z, { slp: null })), c); eq(q.taken.length, 8, 'without it every trade goes in');
+      // its own exits: +1R for every trade inside, back to its own after the run
+      const alt = Object.assign({}, lp, { keep: null, ex: { tgt: '1R', trail: { on: false } }, alt: (z, ex, sl) => ({ o: { r: ex && !sl ? 1 : 99 }, xt: z.xt }) }), E = A.map(z => Object.assign({}, z, { slp: alt }));
+      eq(run(E, c).taken.map(z => z.o.r), [-1, -1, 1, 1, 1, -1, -1, 1], 'its own exits'); run(E.map(z => { z.slp = null; return z; }), c); eq(E.map(z => z.o.r), [-1, -1, 5, 5, 1, -1, -1, 9], 'and its own results back');
+      // 3) Step up risk by hand: 100 USDT, 2 a trade, +0.5 every 10 more. +10 -> 2.5; an open trade's money counts once it closed.
+      const u = Object.assign({}, c, { upMode: 'add', upStart: 100, upStep: 10, upAdd: 0.5, upPct: 3 }), S = [[0, 5], [1, 4, 3], [2, -1], [5, -4], [6, 1]].map(z => it('A', z[0], z[1], z[2])), risks = cc => { const o = run(S, cc); return o.taken.map(z => +botItRisk(z, cc).toFixed(4)); };
+      eq(risks(u), [2, 2.5, 2.5, 2.5, 2], 'steps up and back down'); // 110 | 110-2.5=107.5+10 at day 4 = 117.5 | -10 = 107.5
+      eq(risks(Object.assign({}, u, { upMode: 'pct' })), [2, 3.3, 3.3, 3.3, 2], '% of the step'); // 110, then 110-3.3+13.2=119.9 -> 110: 3.3
+      eq(risks(Object.assign({}, u, { risk: 24, upAdd: 5 }))[1], 25, 'never over the bot\'s limit'); eq(risks(c), [2, 2, 2, 2, 2], 'off');
+      return bad;
+    });
+    if (bad.length) errs.push(...bad);
+    // 4) Settings → Auto trade: off by default, on fills in the wallet's numbers, each box, what is wrong, the Demo account follows.
+    await page.evaluate(() => { window.__scannerOpen = true; state.ui.allCur = 'INR'; state.ui.botDraft = null; state.ui.botSaved = { read: Date.now(), settings: { risk: 2 }, at: new Date().toISOString(), sha: 'x' }; window.__fx = botFxInr(); save(); renderAll(); openSettings('bot', 'acct'); });
+    const row = () => page.evaluate(() => (document.querySelector('[data-botrow="up"]') || { innerText: '' }).innerText.replace(/\s+/g, ' ')), set = () => page.evaluate(() => { const c = botWanted(true).cfg; return [c.upMode, c.upStart, c.upStep, c.upAdd, c.upPct, c.upFrom > Date.now() / 1000 - 60]; });
+    check(/Off: the same risk/.test(await row()) && (await set())[0] === 'off', 'off by default: ' + await row());
+    await page.click('[data-botup="add"]');
+    let v = await set(); check(v[0] === 'add' && v[1] > 0 && Math.abs(v[2] - v[1] / 2) < 0.02 && Math.abs(v[3] - 0.5) < 0.02 && v[5], 'on: ' + JSON.stringify(v));
+    const type = async (k, x) => { await page.fill('[data-botrow="up"] [data-botfield="' + k + '"]', String(x)); await page.press('[data-botrow="up"] [data-botfield="' + k + '"]', 'Tab'); };
+    await type('upStart', 10000); await type('upStep', 5000); await type('upAdd', 50);
+    const said = await row(), fx = await page.evaluate(() => __fx);
+    check(/until ₹15,000, then .* from ₹15,000, .* from ₹20,000/.test(said) && !/NaN|undefined|not set/.test(said), 'said in money: ' + said);
+    v = await set(); check(Math.abs(v[1] * fx - 10000) < 0.01 && Math.abs(v[3] * fx - 50) < 0.01, 'kept in USDT: ' + JSON.stringify(v));
+    await page.evaluate(() => { state.ui.sigDemo = Object.assign({}, DEMO_DEF, { bot: true, cur: 'INR', start: 20000 }); });
+    const demo = () => page.evaluate(() => { const f = c => c.up && [c.up.kind, c.up.start, Math.round(c.up.step), Math.round(c.up.add)]; return JSON.stringify([f(demoCfg()), f(demoCfg(false, true)), demoOwn(demoCfg().bot).indexOf('up') !== -1]); });
+    check(await demo() === '[["add",20000,5000,50],["add",20000,5000,50],false]', 'the Demo follows the bot: ' + await demo());
+    await page.evaluate(() => demoUp('')); check(await demo() === '[null,["add",20000,5000,50],true]', 'off in the Demo only: ' + await demo());
+    await page.evaluate(() => { demoRuleBack('up'); renderBotSettings(); }); check(JSON.parse(await demo())[2] === false, 'back to the bot\'s');
+    await type('upStep', 0); check(await page.evaluate(() => botFormErrs().some(e => e[0][0] === 'upStep')), 'a step of 0 cannot be saved');
+    await page.click('[data-botup="off"]'); check(await page.evaluate(() => !botFormErrs().length && botCfg().upMode === 'off'), 'off again');
+    for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => { botUpSet('add'); }); await page.waitForTimeout(100);
+      const o = await page.evaluate(() => ({ in: [...document.querySelectorAll('[data-botrow="up"] input,[data-botrow="up"] button')].every(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= innerWidth; }), over: document.documentElement.scrollWidth > innerWidth + 1 }));
+      check(o.in && !o.over, w + 'px: ' + JSON.stringify(o));
+      if (process.env.SHOT) await page.locator('[data-botrow="up"]').screenshot({ path: process.env.SHOT + w + '.png' });
+    }
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' ')); }
+  await ctx.close();
+  if (errs.length) failures.push('Bot Step up risk / Partial / Losing phase:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Live bot: a slot\'s Partial and Losing phase as the bot reads them, a strategy\'s own phase and Step up risk by hand, the Settings line at three sizes, the Demo follows');
   errs.forEach(e => console.log('     ' + e));
 }
 
@@ -10112,7 +10189,7 @@ async function autoTradeRun() {
         sigChan: 'CRYPTO 1D', sigMarket: 'crypto', sigAsset: 'crypto', sigCoins: '', sigCoinPicks: ['BTC', 'ETH', 'SOL'], sigTlType: '', mktFilter: 'wtr', mvFilter: 'with,flat', mktTf: '4h', sigCap: 7, sigCapWin: '4h', sigOne: true,
         sigDow: '', sigGrade: 'A,B', sigNews: 'keep', sigEma: 'ext|coin|50|20', sigVol: '1.2', sigAdx: 'gt|40' };
       const BOT1 = { id: 'cslot01', name: 'Trendline slot 1', kind: 'trendline', tf: '1d', levels: [], tl: [], coins: [], asset: 'crypto', btc: ['wtr'], btcTf: '4h', mv: ['with', 'flat'], grade: ['A', 'B'], dow: [], ema: 'ext|coin|50|20', vol: 1.2, adx: 'gt|40',
-        cap: 7, capWin: '4h', sl: 'near', slGap: 1, slPct: 0, early: 0, target: 2, step: 0.25, gap: 0, shAt: 1.25, shTo: 0, hold: 0, risk: 0 };
+        cap: 7, capWin: '4h', sl: 'near', slGap: 1, slPct: 0, early: 0, target: 2, step: 0.25, gap: 0, shAt: 1.25, shTo: 0, hold: 0, risk: 0, partQ: 0, partAt: 0, lp: null };
       const of = (cfg, kind) => botSpecOf(kind || 'trendline', cfg, 'cslot01', 'Trendline slot 1'), one = of(SLOT1), sorted = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, o[k]]));
       out.spec = sorted(one.bot) === sorted(BOT1) && !one.why.length;
       out.is = one;
@@ -11157,7 +11234,7 @@ async function lpExitRun() {
     check(ex.exOpts >= 12, 'Best settings exit options (the rules\' own and TP 2R come to the same here, so one) ' + ex.exOpts + ' ' + JSON.stringify(ex.exKeys));
     check(ex.par >= 8 && ex.tots[0] !== ex.tots[1], 'Best settings parity ' + ex.par + ' / totals ' + JSON.stringify(ex.tots));
     // 2b) A saved slot keeps the phase (v.397): save, change, tap it back; Compare plays it from another slot with the same numbers; a slot
-    // from before has none and turns it off, its settings kept; the strategies of Auto trade leave it out and say so.
+    // from before has none and turns it off, its settings kept; the strategies of Auto trade play it (v.407).
     const slotLp = await page.evaluate(() => {
       const bad = [], ok = (v, w) => { if (!v) bad.push(w); }, J = JSON.stringify, was = { slots: J(state.sigSlots || null), on: J(state.ui.sigSlotOn || null), lp: J(state.ui.sigLp) }, note = () => document.getElementById('sigSlotNote').textContent;
       const tot = () => { renderSignalsTable(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs).reduce((a, x) => a + x.o.r, 0))); }, near = (a, b) => Math.abs(a - b) < 1e-9;
@@ -11175,8 +11252,8 @@ async function lpExitRun() {
       ok([mergeSlots(strip, state.sigSlots), mergeSlots(state.sigSlots, strip)].every(m => m.fib[0].cfg.sigLp), 'an older build\'s copy does not drop it');
       state.sigSlots.fib[2] = strip.fib[0]; slotPick(3); ok(!sigLpOpt().on && near(tot(), tOff) && !/changed since/.test(note()), 'an old slot has none'); sigLpSet('onoff', 'on'); ok(J(sigLpOpt()) === lp0, 'On brings its settings back');
       const add = cfg => ({ id: 'cabcd1', name: 'Fib slot 1', kind: 'fib', slot: 1, at: s1.at, cfg, bot: null, why: [] }), a = botCustomSetup(add(s1.cfg)), b = botCustomSetup(add(strip.fib[0].cfg));
-      ok(!a.cfg.sigLp && a.chips.includes('Losing phase left out') && !b.chips.includes('Losing phase left out') && J(botSpecOf('fib', s1.cfg, 'cabcd1', 'x')) === J(botSpecOf('fib', strip.fib[0].cfg, 'cabcd1', 'x')), 'Auto trade ' + a.chips);
-      ok(!slotMoved('fib', s1.cfg, strip.fib[0].cfg) && slotMoved('fib', s1.cfg, Object.assign({}, s1.cfg, { sigTgt: '3R' })), 'moved');
+      ok(!a.cfg.sigLp && !!a.lp && a.chips.some(x => /^Losing phase: /.test(x)) && !b.lp && !b.chips.some(x => /^Losing phase/.test(x)) && botSpecOf('fib', s1.cfg, 'cabcd1', 'x').bot.lp.ex.target === 1 && J(Object.assign(botSpecOf('fib', s1.cfg, 'cabcd1', 'x').bot, { lp: null })) === J(botSpecOf('fib', strip.fib[0].cfg, 'cabcd1', 'x').bot), 'Auto trade ' + a.chips);
+      ok(slotMoved('fib', s1.cfg, strip.fib[0].cfg) && !slotMoved('fib', s1.cfg, JSON.parse(J(s1.cfg))) && slotMoved('fib', s1.cfg, Object.assign({}, s1.cfg, { sigTgt: '3R' })), 'moved');
       state.sigSlots = JSON.parse(was.slots); state.ui.sigSlotOn = JSON.parse(was.on) || {}; state.ui.sigLp = JSON.parse(was.lp); save(); renderSignalsTable();
       return bad;
     });
@@ -13724,8 +13801,8 @@ async function botSettingsRun(seed) {
     // per subject and a row for every account setting (the news one had none from v.301 to v.373), each saying in words and money
     // what it does at the value it has now, and how far down the bot is.
     const boxes = await page.$$eval('#botSetForm .bl-b', b => b.map(x => x.querySelector('h4').textContent + ': ' + [...x.querySelectorAll('.bl-r')].map(r => r.dataset.botrow || r.id).join(' ')).join(' | '));
-    check(boxes === 'Size of a trade: risk minOrderX maxLev | When it stops: killR botKillNow newsMin | How many trades: maxOpen cap maxSidePerDay', 'the boxes of Risk and limits and their rows: ' + boxes);
-    const noRow = await page.evaluate(() => BOT_FIELDS.find(g => g.k === 'money').f.map(f => f[0]).filter(k => !document.querySelector('#botSetForm [data-botrow="' + (BOT_CAP_WINS.some(w => w[0] === k) ? 'cap' : k) + '"]')).join(' '));
+    check(boxes === 'Size of a trade: risk minOrderX maxLev up | When it stops: killR botKillNow newsMin | How many trades: maxOpen cap maxSidePerDay', 'the boxes of Risk and limits and their rows: ' + boxes);
+    const noRow = await page.evaluate(() => BOT_FIELDS.find(g => g.k === 'money').f.map(f => f[0]).filter(k => !document.querySelector('#botSetForm [data-botrow="' + (BOT_CAP_WINS.some(w => w[0] === k) ? 'cap' : /^up[A-Z]/.test(k) ? 'up' : k) + '"]')).join(' '));
     check(!noRow, 'an account setting with no row on the page: ' + noRow);
     const says = k => txt('#botSetForm [data-botrow="' + k + '"] .bl-h'), pick = k => page.$eval('#botSetForm [data-botfield="' + k + '"]', e => e.selectedOptions[0].textContent).catch(() => 'none');
     check(await pick('killR') === '15R ($15.00)' && await txt('#botKillNow') === 'Down now $23.77 of $15.00 Past the limit: no new trades.', 'the kill switch in money and where the bot stands: ' + await pick('killR') + ' · ' + await txt('#botKillNow'));
@@ -13981,7 +14058,7 @@ async function botSettingsRun(seed) {
       await page.setViewportSize({ width: w, height: 900 });
       const at = await page.evaluate(() => {
         const B = [...document.querySelectorAll('#botSetForm .bl-b')], R = B.map(b => [...b.querySelectorAll('.bl-r')].map(r => Math.round(r.getBoundingClientRect().top))), c = document.querySelector('#botSetCard');
-        return { across: new Set(B.map(b => Math.round(b.getBoundingClientRect().left))).size, level: R[0].map((y, i) => new Set(R.map(r => r[i])).size).join(), strats: !!document.querySelector('#botStrats').offsetParent,
+        return { across: new Set(B.map(b => Math.round(b.getBoundingClientRect().left))).size, level: R[0].slice(0, 3).map((y, i) => new Set(R.map(r => r[i])).size).join(), strats: !!document.querySelector('#botStrats').offsetParent,
           out: [...c.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(), q = c.getBoundingClientRect(); return r.width && (r.right > q.right + 1 || r.left < q.left - 1); }).length };
       });
       check(at.across === across && (across === 1 || at.level === '1,1,1') && !at.strats && !at.out, 'Risk and limits at ' + w + ' px: ' + JSON.stringify(at));
@@ -15821,7 +15898,7 @@ const CHECKS = [
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
-  demoAccountRun, demoRealRun, demoBotRun, demoUpRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
+  demoAccountRun, demoRealRun, demoBotRun, demoUpRun, botUpPhaseRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
