@@ -12865,7 +12865,21 @@ async function searchLanesRun() {
       // Past results, Every way: the last two runs with every row as the Every way view shows them, and not the one running now.
       { const tab0 = bsTab(), m = BS.past.find(x => x.type === 'all'), d = await idbGet('bsPast:' + m.id), keep = BS.past, txt = q => [...document.querySelectorAll(q + ' tbody tr')].map(x => x.innerText.replace(/\s+/g, ' ')), rd = async () => { for (let i = 0; i < 100 && !(BS.pastE && BS.pastE.list); i++) await new Promise(x => setTimeout(x, 20)); };
         const old = ['old1', 'old2'].map((id, i) => Object.assign({}, m, { id, at: m.at - (i + 1) * 1000 })); for (const x of old) await idbPut('bsPast:' + x.id, Object.assign({}, d, { id: x.id }));
-        BS.past = [m].concat(old, keep.filter(x => x !== m)); await bsPastOpen(m.id); plBsSet('all', 'rank'); const live = txt('#sigBestAllT'); vwSet('best', 'past'); plBsSet('past', 'every'); await rd();
+        BS.past = [m].concat(old, keep.filter(x => x !== m)); await bsPastOpen(m.id); plBsSet('all', 'rank'); const live = txt('#sigBestAllT'); 
+      // Every way sorts by a column title: low to high, high to low, then as before; a long mix is cut to two lines until Show all.
+      { const rows = BS.all.rows, T = () => Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')), ks = () => T().map(t => t.dataset.bsall).join(), base = ks(), tap = k => document.querySelector('#sigBestAllT [data-bsort="' + k + '"]').click();
+        const shown = rows.filter(x => x.grp === 'rank' && x.st), of = () => T().map(t => shown.find(x => 'rank:' + x.k === t.dataset.bsall)), key = { n: x => x.st.n, d: x => x.st.dd, r: x => x.st.tot, k: x => x.st.win, x: x => x.fair && x.fair.n ? x.fair.avg : null, y: x => x.wf ? x.wf.tot : null };
+        plBsSet('all', 'rank'); const b0 = ks(); out.sortBad = [];
+        Object.keys(key).forEach(k => [1, -1].forEach(d => { tap(k); const V = of().map(x => key[k](x)), N = V.filter(v => v != null); if (V.length !== shown.length || V.slice(0, N.length).some(v => v == null) || N.some((v, i) => i && (v - N[i - 1]) * d < 0) || document.querySelector('#sigBestAllT th[aria-sort]').getAttribute('aria-sort') !== (d > 0 ? 'ascending' : 'descending')) out.sortBad.push(k + d); }) || tap(k));
+        if (ks() !== b0) out.sortBad.push('third tap');
+        // Use on a sorted row puts that row's mix on the tab.
+        tap('d'); tap('d'); { const was = bsSnap(), i = of().findIndex(x => x.cfg && x.diff.length); if (i >= 0) { const c = of()[i].cfg, u = T()[i].querySelector('td:last-child .pl-a').getAttribute('onclick'); if (JSON.stringify(rows[+/\d+/.exec(u)[0]].cfg) !== JSON.stringify(c)) out.sortBad.push('use'); } bsPut(was); }
+        plBsSort('');
+        const x0 = shown.find(x => x.diff.length), d0 = x0.diff; x0.diff = Array(8).fill(d0[0]); renderBestCard();
+        const w = () => document.querySelector('#sigBestAllT .bs-w'), h = () => w().querySelector('span').clientHeight, h0 = h(), l0 = parseFloat(getComputedStyle(w()).lineHeight), cut = w().querySelector('span').scrollHeight > h0; w().querySelector('button').click(); const h1 = h(); renderBestCard(); const h2 = h(); w().querySelector('button').click();
+        out.cut = [cut, h0 <= l0 * 2 + 2, h1 > h0, h2 === h1, h() === h0]; x0.diff = d0; BS.wide = null; renderBestCard(); if (ks() !== base) out.sortBad.push('back');
+        const over = Array.from(document.querySelectorAll('#sigBestAllT th')).filter(t => t.scrollWidth > t.clientWidth + 1).map(t => t.textContent); out.fit = [innerWidth, over.join(), getComputedStyle(document.querySelector('.bs-sorts')).display, getComputedStyle(document.querySelector('#sigBestAllT thead')).display]; }
+        vwSet('best', 'past'); plBsSet('past', 'every'); await rd();
         const ids = () => [...document.querySelectorAll('[data-bspw]')].map(x => x.dataset.bspw).join(), a = txt('#sigBestPastW0'), b = txt('#sigBestPastW1'), first = ids() === m.id + ',old1';
         BS.all.pid = m.id; BS.all.running = true; renderBestCard(); await rd(); const run = ids() === 'old1,old2' && !document.querySelector('.bs-pw .pl-a[disabled]'); BS.all.running = false;
         plBsSet('all', 'mode'); await rd(); const i = BS.pastE.list[0].rows.findIndex(x => x.grp === 'mode' && x.cfg && x.diff.length), cfg = i < 0 ? null : BS.pastE.list[0].rows[i].cfg; setSigKind('trendline'); if (cfg) bsUsePast(m.id, i);
@@ -12891,6 +12905,7 @@ async function searchLanesRun() {
     check(r.past.join() === 'all,14,14' && r.open.every(Boolean), 'a kept run opens as it was: ' + JSON.stringify([r.past, r.open]));
     check(r.goOn && r.on.join() === 'true,true,1R,2,14,true', 'a run cut short goes on from there, on its own settings: ' + JSON.stringify([r.goOn, r.on]));
     check(r.single.join() === 'true,true,3,one' && r.del === 2, 'Find best settings outside the page = in it, kept, and deleted: ' + JSON.stringify([r.single, r.del]));
+    check(!r.sortBad.length && r.cut.every(Boolean), 'Every way: column titles sort, long mixes fold: ' + JSON.stringify([r.sortBad, r.cut]));
     check(r.pastWays.every(Boolean), 'Past results, Every way: the last two runs in full, without the one running, and Use: ' + JSON.stringify(r.pastWays));
     check(r.days.every(Boolean), 'a kept result is drawn with the candles its search had: ' + JSON.stringify(r.days));
     check(r.idle <= 3, 'a free place stayed empty while searches waited: ' + r.idle);

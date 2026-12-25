@@ -715,7 +715,7 @@ def main(argv):
         tR = float(tg[:-1]) / risk if pc else float(tg[:-1])
         wide = float(c.get("wide") or 0)
         if wide and not pc and tR > 1.5 and risk > wide + 1e-9:
-            tR = 1.5  # Wide SL (journal v.402)
+            tR = 1.5  # Wide SL (journal v.404)
         inR = (lambda v: v / risk) if pc else (lambda v: v)
         st = c.get("stop") or {}
         mv_at = mv_to = None
