@@ -13270,6 +13270,53 @@ async function perfectRun() {
   });
 }
 
+async function checksRun() {
+  await bestSettingsPart('Signals tiles turn into the checks, Compare holds 5 strategies with the same checks', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const out = {}, el = id => document.getElementById(id), wait = async f => { for (let i = 0; i < 480 && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
+      window.__oldLook = false; plSync();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', rlOn: true }); sigFixCoins = true; renderSignalsNow();
+      const at = new Date().toISOString(), snap = t => { state.ui.sigTgt = t; return { at, cfg: slotSnap('fib') }; };
+      state.sigSlots = { fib: ['1R', '1.5R', '2R', '2.5R', '3R'].map(snap), trendline: [null, null, null, null, null] }; state.ui.sigTgt = '1R'; stratMemo = null; renderSignalsNow();
+      const cfg = slotSnap('fib'), key = schKey('fib', cfg), got = () => SCH.got.get(key) || {};
+      out.period = schKey('fib', { ...cfg, sigPeriod: { mode: '1m' } }) === key && schKey('fib', { ...cfg, sigTgt: '2R' }) !== key;
+      out.nums = !!el('plNet') && !el('schT_fair') && !SCH.want.top.length;
+      const before = JSON.stringify(Object.keys(state.ui).filter(k => k !== 'sigTiles').sort().map(k => [k, state.ui[k]]));
+      // Marked text is no tap.
+      const rg = document.createRange(); rg.selectNodeContents(el('plNet')); getSelection().addRange(rg); el('plSwap').click(); out.marked = !!el('plNet'); getSelection().removeAllRanges();
+      el('plNet').click(); renderSignalsNow();
+      out.tiles = [...document.querySelectorAll('#plSwap .pl-kpi>div')].map(d => d.id).join(); out.gone = !el('plNet');
+      out.done = await wait(() => got().quick && got().slow && !Object.keys(SCH.run).length); out.err = got().err || '';
+      if (!out.done || !got().quick.st) return out;
+      // By hand, from the tab's own trades: the cuts, the newest 40% and the last half.
+      const q = got().quick, s = got().slow, V = slotCmpRun('fib', cfg, 'all'), D = V.ids && matchSignals('fib').map(pr => pr.signal).filter(g => !isNseSig(g)).length;
+      out.same = V.st.n === q.st.n && Math.abs(V.st.tot - q.st.tot) < 1e-9 && D > 0;
+      const te = V.rows.filter(x => x.d > q.cut); out.fair = te.length === q.te.n && Math.abs(sum(te.map(x => x.r)) - q.te.tot) < 1e-9 && te.length > 0 && q.tr.n + q.te.n === q.st.n;
+      const all = bsWith(bsPick(bsSnap(), BS_NOFILT), () => inSigScope(() => bsPairs(matchSignals('fib'), BS_ALL_DATES).pairs.map(pr => pr.signal.date))).sort(), half = all[Math.floor(all.length * 0.5) - 1], wf = V.rows.filter(x => x.d > half);
+      out.wf = wf.length === q.wf.n && Math.abs(sum(wf.map(x => x.r)) - q.wf.tot) < 1e-9 && q.wf.folds.length === 4;
+      // Every mix one setting away, each worked out the exact way.
+      const ctx = bsCtx(bsSnap()); let n = 0, pos = 0; for (const d of ctx.dims.filter(d => d.id !== 'chan' && d.id !== 'mkt')) for (const m of bsMoves(d, ctx.start, ctx)) { n++; if (bsEval(m.cfg, ctx).st.tot > 0) pos++; }
+      out.near = [n, pos, s.near.n, s.near.pos]; out.rk = [s.rnd, q.tr.n, q.te.n, all.length]; out.rnd = !!s.rnd && s.rnd.pos <= s.rnd.k; out.real = !!s.real;
+      renderSignalsNow(); out.verdict = el('schT_verdict').textContent; out.full = !/working it out/.test(el('plSwap').textContent);
+      { const was = Object.fromEntries(JSON.parse(before)); out.moved = Object.keys({ ...was, ...state.ui }).filter(k => k !== 'sigTiles' && k !== 'oldHeld' && JSON.stringify(was[k]) !== JSON.stringify(state.ui[k])); out.untouched = !out.moved.length; }
+      el('schT_fair').click(); renderSignalsNow(); out.back = !!el('plNet') && !el('schT_fair') && state.ui.sigTiles === undefined;
+      // Compare: every saved slot from the start, Now as the sixth, the checks there with Only differences on, never folded away.
+      state.ui.slotCmpPick = {}; state.ui.slotCmpPer = 'own'; state.ui.slotCmpDiff = false; slotCmpOpen = true; slotCmpDraw();
+      const cols = () => [...document.querySelectorAll('#slotCmp th[data-cmpcol]')].map(x => x.dataset.cmpcol).join(), rows = () => [...document.querySelectorAll('#slotCmpChk tr[data-cmpchk]')].filter(x => x.offsetHeight > 0).length;
+      out.cols = [cols()]; slotCmpPick(0); out.cols.push(cols()); out.rows = [rows()]; slotCmpDiffOnly(true); foldLongTables(); out.rows.push(rows()); out.fold = !document.querySelector('#slotCmpTable.tf-fold');
+      const five = slotsOf('fib').map(x => schKey('fib', x.cfg)); out.quick = await wait(() => five.every(k => (SCH.got.get(k) || {}).quick));
+      out.fairs = document.querySelectorAll('#slotCmpChk tr[data-cmpchk="fair"] td')[1].textContent.includes(q.te.n + ' trade');
+      slotCmpToggle(); out.dropped = !SCH.want.cmp.length && !SCH.want.top.length;
+      return out;
+    });
+    const yes = ['period', 'nums', 'marked', 'gone', 'done', 'same', 'fair', 'wf', 'rnd', 'real', 'full', 'untouched', 'back', 'fold', 'quick', 'fairs', 'dropped'].filter(k => r[k] !== true);
+    check(!yes.length && !r.err, 'checks of a strategy: ' + yes.join(', ') + ' ' + JSON.stringify(r));
+    check(r.tiles === 'schT_every,schT_verdict,schT_fair,schT_live,schT_luck,schT_near,schT_wf,schT_fall', 'the tiles: ' + r.tiles);
+    check(r.near && r.near[0] === r.near[2] && r.near[1] === r.near[3] && r.near[0] > 20, 'nearby mixes, by hand and here: ' + JSON.stringify(r.near));
+    check(r.cols && r.cols.join('|') === '1,2,3,4,5|1,2,3,4,5,0' && r.rows.join() === '9,9', 'five strategies and Now, the checks stay with Only differences: ' + JSON.stringify([r.cols, r.rows]));
+  });
+}
+
 async function searchLanesRun() {
   await bestSettingsPart('Best settings: 3 searches at a time = one at a time', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
@@ -16647,7 +16694,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun, checksRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,

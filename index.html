@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.429">
+  <meta name="app-version" content="2026-12-26.431">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -508,6 +508,7 @@
     .scm-diff{display:inline-flex;align-items:center;gap:.35rem;margin-left:auto;color:var(--mut)}
     .scm-sum{font-size:12.5px;color:var(--mut);margin:.75rem 0 .4rem}
     .scm-tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+    .scm.w5{width:min(1560px,100%)}
     .scm-t{width:100%;border-collapse:collapse;font-size:13px}
     .scm-t th,.scm-t td{padding:.45rem .7rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
     .scm-t th:first-child,.scm-t td:first-child{position:sticky;left:0;background:var(--surface);color:var(--mut);min-width:9.5rem;max-width:12rem;z-index:1}
@@ -521,6 +522,14 @@
     .scm-flag{display:block;font-style:normal;font-size:10.5px;color:#b8860b}
     .scm-best{font-weight:700;box-shadow:inset 0 -2px 0 var(--pos)}
     .scm-foot{font-size:11px;color:var(--dim);margin-top:.6rem}
+    /* The checks on top of Signals (v.431): one tap turns every tile into them, one more turns them back. */
+    #plSwap{cursor:pointer;border-radius:8px}#plSwap:focus-visible{outline:2px solid var(--acc);outline-offset:2px}#plSwap:hover .pl-kpi{border-color:var(--line2)}
+    .sch-say{font-size:12.5px;color:var(--dim);margin:.4rem 0 0;line-height:1.45}.sch-say b{color:var(--mut);font-weight:600}
+    #plSwap .pl-kpi.pl-kpi.sch{grid-template-columns:repeat(8,minmax(0,1fr));gap:1px;background:var(--line)}
+    #plSwap .pl-kpi.pl-kpi.sch>div{border:0!important;background:var(--surface);grid-column:auto!important}
+    #plSwap .pl-kpi.pl-kpi.sch b{font-size:18px;white-space:normal;overflow-wrap:break-word}
+    @media (max-width:1399.98px){#plSwap .pl-kpi.pl-kpi.sch{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    @media (max-width:699.98px){#plSwap .pl-kpi.pl-kpi.sch{grid-template-columns:repeat(2,minmax(0,1fr))}#plSwap .pl-kpi.pl-kpi.sch b{font-size:16.5px}}
     @media (max-width:639px){.scm-wrap{padding:0}.scm{max-height:100vh;height:100%;border-radius:0;padding:.9rem .8rem}.scm-t{font-size:12px}.scm-t th:first-child,.scm-t td:first-child{min-width:7rem}.scm-diff{margin-left:0}.scm-lab{min-width:0;flex-basis:100%}}
     .bot-setups{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:.6rem}
     .bot-setup{border:1px solid var(--line);border-radius:10px;padding:.65rem .75rem;background:var(--inset)}
@@ -21081,10 +21090,11 @@
       const ind = [sigEmaOpt(), sigVolParse(state.ui.sigVol) && { src: "btc" }, sigAdxParse(state.ui.sigAdx) && { src: "coin" }].concat(sigLpInd(sigKind(), true).src.map(src => ({ src }))).filter(Boolean).reduce((a, o) => Math.max(a, sigEmaLoad(cp, o)), 0);
       return { ind, need: walk.map(pr => ({ t: "walk", g: pr.signal, hold })).concat(sl.map(g => ({ t: "slc", g }))), T: sigGraded(pairs).map(x => rlTrade(x.pr, x.o, demoTimesOf(x.o, x.pr.signal))).sort(rlByEnd) };
     }))));
-    async function bsRealOf(c) {
+    // under: puts settings a mix does not hold on the state too (a saved strategy's own BTC trend candles and coin picks).
+    async function bsRealOf(c, under) {
       let x = null;
       for (let i = 0; i < 6 && !BS.stop; i++) {
-        x = bsRealRead(c); if (!x.ind && !x.need.length) break;
+        x = under ? under(() => bsRealRead(c)) : bsRealRead(c); if (!x.ind && !x.need.length) break;
         for (let t = 0; x.ind && sigEmaBusy.size && !BS.stop && t < BS_IND_WAIT; t += 250) await new Promise(res => setTimeout(res, 250));
         if (x.need.length && !await bsRead(x.need)) break;
         await bsBreathe();
@@ -26892,23 +26902,23 @@
 
     /* ---- Compare saved slots (lakky, 2026-12-12: "compare between slot so it will be easy to notice between 2 or 3
        strategies ... what filter matches and what not and how it gives return ... with win rate and many more") ----
-       Up to 4 columns: saved slots of this tab and Now (the tab's settings as they are). Every filter and rule side by
+       Up to 6 columns (4 before v.431): the 5 saved slots of this tab and Now (the tab's settings as they are). Every filter and rule side by
        side (a row whose columns differ is marked), then the results, worked out the tab's own way (bsPairs, sigGraded,
        sigRunStats: the same numbers the tab shows with that slot picked), in each slot's own period or one period for
        all, and Net R by period. Nothing is saved or changed: each slot is put on the state for the sums and taken off. */
-    let slotCmpOpen = false, slotCmpT = 0;
-    const SLOT_CMP_MAX = 4, SLOT_CMP_PERS = [["own", "Own period"], ["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"], ["1m", "1M"]];
+    let slotCmpOpen = false, slotCmpT = 0, slotCmpCols = [];
+    const SLOT_CMP_MAX = SLOT_N + 1, SLOT_CMP_PERS = [["own", "Own period"], ["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"], ["1m", "1M"]];
     function slotCmpToggle() { slotCmpOpen = !slotCmpOpen; renderSlotBar(sigKind()); slotCmpDraw(); }
     function slotCmpPer() { const p = state.ui.slotCmpPer; return SLOT_CMP_PERS.some(x => x[0] === p) ? p : "own"; }
     function setSlotCmpPer(p) { state.ui.slotCmpPer = p; save(); slotCmpDraw(); }
     function slotCmpDiffOnly(v) { state.ui.slotCmpDiff = !!v; save(); slotCmpDraw(); }
-    // The columns: slot numbers, 0 = Now. First open: the picked slot and the next saved ones (Now when fewer than 2).
+    // The columns: slot numbers, 0 = Now. First open: every saved slot (and Now when fewer than 2).
     function slotCmpPicks(kind) {
       const filled = slotsOf(kind).map((s, i) => s ? i + 1 : 0).filter(Boolean), was = state.ui.slotCmpPick && state.ui.slotCmpPick[kind];
       let p = Array.isArray(was) ? was.filter((n, i, a) => (n === 0 || filled.indexOf(n) !== -1) && a.indexOf(n) === i) : null;
       if (!p || !p.length) {
         const cur = slotPicked(kind);
-        p = (filled.indexOf(cur) !== -1 ? [cur] : []).concat(filled.filter(n => n !== cur)).slice(0, 3);
+        p = (filled.indexOf(cur) !== -1 ? [cur] : []).concat(filled.filter(n => n !== cur));
         if (p.length < 2) p.push(0);
         p.sort((a, b) => (a || 99) - (b || 99));
       }
@@ -26967,6 +26977,7 @@
     }
     function slotCmpDraw() {
       clearTimeout(slotCmpT); slotCmpT = 0;
+      if (!slotCmpOpen) schWant("cmp", []);
       let host = document.getElementById('slotCmp');
       const kind = sigKind();
       if (!slotCmpOpen || SLOT_KINDS.indexOf(kind) === -1) { if (host) host.remove(); slotCmpOpen = false; document.body.classList.remove('scm-on'); return; }
@@ -26983,13 +26994,13 @@
       const sc = (v, f) => v == null || !isFinite(v) ? "—" : f(v);
       const R = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "R", P = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
       const tone = v => v > 0 ? "pl-pos" : v < 0 ? "pl-neg" : "";
-      let h = '<div class="scm"><div class="scm-hd"><div><h3>Compare saved strategies</h3><p>' + (kind === "fib" ? "Fib" : "Trendline") + ' alerts · same numbers the tab shows with each one picked</p></div><button type="button" class="scm-x" onclick="slotCmpToggle()" aria-label="Close">×</button></div>';
+      let h = '<div class="scm' + (cols.length > 4 ? ' w5' : '') + '"><div class="scm-hd"><div><h3>Compare saved strategies</h3><p>' + (kind === "fib" ? "Fib" : "Trendline") + ' alerts · same numbers the tab shows with each one picked</p></div><button type="button" class="scm-x" onclick="slotCmpToggle()" aria-label="Close">×</button></div>';
       h += '<div class="scm-bar"><span class="scm-lab">Columns</span>' + [0].concat(SLOT_IDX.map(i => i + 1)).filter(n => !n || slots[n - 1]).map(n => '<button type="button" data-cmppick="' + n + '" class="scm-chip' + (picks.indexOf(n) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(' + n + ')">' + (n ? esc(slotName(kind, n)) + (slots[n - 1].lock ? ' ' + SLOT_LOCK_SVG : '') : 'Now') + '</button>').join('') + '</div>';
       h += '<div class="scm-bar"><span class="scm-lab">Results over</span><div class="seg" id="slotCmpPer">' + SLOT_CMP_PERS.map(x => '<button type="button" data-cmpper="' + x[0] + '" class="' + (x[0] === per ? 'on' : '') + '" onclick="setSlotCmpPer(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>'
         + '<label class="scm-diff"><input type="checkbox" id="slotCmpDiff"' + (diffOnly ? ' checked' : '') + ' onchange="slotCmpDiffOnly(this.checked)"> Only differences</label></div>';
       // Table: settings (filters, then trade rules), results, then Net R by period.
       let nDiff = 0, nSet = 0;
-      const head = '<thead><tr><th></th>' + cols.map(c => '<th data-cmpcol="' + c.n + '"><b>' + esc(c.name) + (c.s && c.s.lock ? ' <span class="sl-lk">' + SLOT_LOCK_SVG + '</span>' : '') + '</b><small>' + esc(c.sub) + '</small>' + (c.n ? '<button type="button" class="scm-open" onclick="slotCmpOpenSlot(' + c.n + ')">Open on tab</button>' : '') + '</th>').join('') + '</tr></thead>';
+      const head = '<thead><tr><th></th>' + cols.map(c => '<th data-cmpcol="' + c.n + '" style="width:' + Math.floor(86 / cols.length) + '%;min-width:140px"><b>' + esc(c.name) + (c.s && c.s.lock ? ' <span class="sl-lk">' + SLOT_LOCK_SVG + '</span>' : '') + '</b><small>' + esc(c.sub) + '</small>' + (c.n ? '<button type="button" class="scm-open" onclick="slotCmpOpenSlot(' + c.n + ')">Open on tab</button>' : '') + '</th>').join('') + '</tr></thead>';
       const setRows = (title, key) => {
         const labels = (cols.find(c => c.res) || { res: { set: { f: [], r: [] } } }).res.set[key].map(x => x[0]);
         let out = '';
@@ -27032,15 +27043,181 @@
       });
       const wait = cols.reduce((a, c) => a + (c.res ? c.res.wait : 0), 0), errs = cols.filter(c => c.err);
       h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
-      h += '<div class="scm-tw"><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + '</tbody></table></div>';
-      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p></div>';
+      // The checks (v.431) have a body of their own: it is filled in as they are worked out, without drawing the rest again. The table
+      // is never folded to 10 rows, or they would be out of sight.
+      h += '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + '</tbody><tbody id="slotCmpChk"></tbody></table></div>';
+      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p><p class="scm-foot" id="slotCmpChkSay">' + schSay(kind) + '</p></div>';
       const sx = host.querySelector('.scm-tw'), keep = sx ? [sx.scrollLeft, host.querySelector('.scm').scrollTop] : null;
       host.innerHTML = h;
+      slotCmpCols = cols.map(c => ({ kind, cfg: c.n ? c.s.cfg : now }));
+      schCmpPaint(); schWant("cmp", slotCmpCols);
       if (keep) { host.querySelector('.scm-tw').scrollLeft = keep[0]; host.querySelector('.scm').scrollTop = keep[1]; }
     }
     // The tab redraws as prices come in: the open compare follows (once the redraws settle).
     function slotCmpSoon() { if (!slotCmpOpen) return; clearTimeout(slotCmpT); slotCmpT = setTimeout(slotCmpDraw, 400); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && slotCmpOpen) slotCmpToggle(); });
+
+    /* =================== CHECKS OF ONE STRATEGY (v.431) ===================
+       lakky, 2026-12-26: "i like the right side table ... if i click one time each and every tile switch or convert into that right side
+       table ... try to add 5 slots in comparison and add that table in the comparison". The facts beside Best settings' "Next to yours",
+       for settings no search has to find: the ones on the tab (tiles on top of Signals) and every saved strategy (Compare).
+       What a check means here: the exact settings, played on each part of the dates. A search's Fair test and Walk-forward check its way
+       of picking (the mix they trade was found without the newer alerts); a saved strategy has no such copy, and it was picked with these
+       dates in view, so only 2020 to 2023 is unseen (schSay says so wherever they show). All dates, the same cuts as Best settings.
+       Two parts, worked out in the background, never during a search: quick (one run of the strategy: how often, fair test, walk-forward,
+       falls) and slow (every mix one setting away, BS_RANDOM random mixes, the test years). The slow part is kept on this device. */
+    const SCH = { got: new Map(), want: { top: [], cmp: [] }, run: {}, timer: 0, read: null }, SCH_STORE = "sigChecks", SCH_DAYS = 3, SCH_MAX = 24;
+    // Everything a result hangs on but the Period (all dates are read). Big wins is the tab's own what-if, as in Best settings.
+    function schKey(kind, cfg) { const f = slotFull(kind, cfg); return bsNameOf("2|" + kind + "|" + sigBigR() + "|" + JSON.stringify(SLOT_KEYS.map(k => k === "sigPeriod" || f[k] === undefined ? null : f[k]))); }
+    const schSig = () => (state.signals || []).length + "|" + todayDay() + "|" + fallRisk();
+    const schSearching = () => BS.busy || !!(BS.all && BS.all.running);
+    // The strategy the live bot trades on this tab, to stand next to: { cfg, name } or null.
+    function schLive(kind) {
+      let L = []; try { L = botSetups().S.filter(s => s.custom && s.kind === kind && s.on && !s.gone).map(s => botStratList(botWanted(false).cfg).concat(botStratList()).find(y => y.id === s.k)); } catch (e) { L = []; }
+      const x = L.find(y => y && y.cfg && y.bot); return x ? { cfg: x.cfg, name: stratNameX(x) } : null;
+    }
+    // Who needs checks now ("top" the tiles, "cmp" Compare): what nobody needs any more is dropped, in the middle too.
+    function schWant(who, list) {
+      SCH.want[who] = list.map(x => ({ kind: x.kind, cfg: x.cfg, key: schKey(x.kind, x.cfg) }));
+      if (!list.length) return;
+      clearTimeout(SCH.timer); SCH.timer = setTimeout(schPump, 500);
+    }
+    // One that failed is tried again a minute later.
+    function schNext() {
+      const L = SCH.want.top.concat(SCH.want.cmp), sig = schSig(), lives = [...new Set(L.map(x => x.kind))].map(k => [k, schLive(k)]).filter(x => x[1]).map(([kind, l]) => ({ kind, cfg: l.cfg, key: schKey(kind, l.cfg) }));
+      const g = x => SCH.got.get(x.key) || {}, q = L.concat(lives).find(x => { const y = g(x).quick; return !y || y.sig !== sig || (y.err && Date.now() - y.err > 60000); });
+      if (q) return Object.assign({ part: "quick" }, q);
+      const s = L.find(x => { const y = g(x), k = y.quick; return !y.slow && y.slowErr !== sig && k && k.st && k.st.n; }); return s ? Object.assign({ part: "slow" }, s) : null;
+    }
+    async function schPump() {
+      clearTimeout(SCH.timer);
+      if (!SCH.read) SCH.read = idbGet(SCH_STORE).then(v => { Object.keys(v || {}).forEach(k => { const x = v[k]; if (x && Date.now() - x.at < SCH_DAYS * 864e5 && !(SCH.got.get(k) || {}).slow) SCH.got.set(k, Object.assign(SCH.got.get(k) || {}, { slow: x })); }); }).catch(() => {});
+      await SCH.read;
+      const j = schNext();
+      if (!j || SCH.run[j.part]) return;   // a quick one goes on beside a slow one, or opening Compare would wait for it
+      if (schSearching()) { schPaint(); SCH.timer = setTimeout(schPump, 4000); return; }
+      SCH.run[j.part] = j.key; schPaint();
+      const rec = SCH.got.get(j.key) || {}, sig = schSig(); SCH.got.set(j.key, rec);
+      let ok = true;
+      try {
+        if (j.part === "quick") rec.quick = Object.assign(await schQuick(j), { sig });
+        else { rec.slow = Object.assign(await schSlow(j), { at: Date.now() }); schStore(); }
+        rec.err = "";
+      } catch (e) {
+        ok = !(e && e.schStop);
+        if (ok) { rec.err = String(e && e.message || e); if (j.part === "quick") rec.quick = { sig, err: Date.now() }; else rec.slowErr = sig; }
+      }
+      delete SCH.run[j.part]; schPaint();
+      SCH.timer = setTimeout(schPump, ok ? 0 : 1000);
+    }
+    function schStore() {
+      const L = [...SCH.got].filter(x => x[1].slow).sort((a, b) => b[1].slow.at - a[1].slow.at).slice(0, SCH_MAX);
+      idbPut(SCH_STORE, Object.fromEntries(L.map(x => [x[0], x[1].slow]))).catch(() => { /* worked out again next time */ });
+    }
+    // One strategy ready to be read: its alerts and lists (bsCtx), and how a mix of it is scored. Every look at the state is made with
+    // all its settings on (the ones a mix does not hold too: BTC trend on 4H / 1D, coin picks, fees), and taken off before anything waits.
+    async function schOpen(j) {
+      const under = fn => slotCmpWith(j.kind, j.cfg, "all", fn), L = () => SCH.want.top.concat(SCH.want.cmp);
+      const stop = () => { if (schSearching() || sigKind() !== j.kind || !(L().some(x => x.key === j.key) || (j.part === "quick" && L().some(x => x.kind === j.kind)))) throw { schStop: 1 }; };
+      let at = Date.now();
+      const breathe = async () => { if (Date.now() - at > 40) { await bsBreathe(); at = Date.now(); stop(); } };
+      BS.stop = false; if (j.part === "quick") BS.fails = {};   // left over from a search that was stopped
+      await bsBtcReady(); stop();
+      // BTC's 15m prices, for a strategy with a BTC move row on: the tab reads them for its own row only, so Compare showed such a slot with no alert.
+      const mv = under(() => mvFilter());
+      if (mv && mvNeedsFetch()) { await mvFetch(); slotCmpSoon(); }
+      for (let i = 0; mv && mvLoading && i < 240; i++) await new Promise(res => setTimeout(res, 250));
+      if (mv && !mvCache().c.length) throw new Error("BTC's 15m prices could not be read");
+      stop();
+      const ctx = under(() => bsCtx(bsSnap())), c = ctx.start;
+      await bsReadMonths(ctx.raw); await bsReadDays(ctx.raw); stop();
+      const read = async f => { let r = under(f); for (let i = 0; r.need.length && i < 3; i++) { await bsRead(r.need); stop(); r = under(f); } await breathe(); return r; };
+      // The cuts Best settings makes with every filter free: the older 60%, the newest 40% and the four stretches.
+      const dates = under(() => bsWith(bsPick(c, BS_NOFILT), () => inSigScope(() => withOutcomeCache(() => bsPairs(ctx.raw, ctx.range).pairs.map(pr => pr.signal.date))))).sort();
+      if (dates.length >= BS_FEW) { ctx.cut = dates[Math.floor(dates.length * BS_SPLIT) - 1]; const tr = dates.filter(d => d <= ctx.cut); ctx.cut2 = tr[Math.max(0, Math.floor(tr.length * BS_SPLIT) - 1)]; }
+      const memo = {}, score = async m => { const k = bsKeyOf(m); return memo[k] || (memo[k] = await read(() => bsFast(m, ctx) || bsEval(m, ctx))); };
+      return { ctx, c, dates, under, stop, read, score };
+    }
+    async function schQuick(j) {
+      const o = await schOpen(j), D = o.dates;
+      if (D.length < BS_FEW) return { few: D.length };
+      const e = await o.read(() => bsEval(o.c, o.ctx));
+      if (bsHole(e.need.length, e.st.n)) throw new Error("the prices of " + cxN(e.need.length, "alert") + " are missing");
+      const T = e.keys.map(k => ({ d: String(k[0]).slice(0, 10), r: k[2] })), rs = T.map(x => x.r);
+      const at = f => D[Math.max(0, Math.floor(D.length * f) - 1)], folds = BS_WF.map((f, i) => { const a = at(f), z = i + 1 < BS_WF.length ? at(BS_WF[i + 1]) : "9", L = T.filter(x => x.d > a && x.d <= z); return { n: L.length, tot: sum(L.map(x => x.r)) }; });
+      const n = sum(folds.map(x => x.n)), tot = sum(folds.map(x => x.tot)), top = rs.slice().sort((a, b) => b - a), k = Math.max(1, Math.round(top.length * 0.05));
+      return { few: 0, cut: o.ctx.cut, st: Object.assign(e.st, { ddp: fallPct(rs, fallRisk()) }), tr: e.tr, te: e.te, wf: { folds, n, tot, avg: n ? tot / n : null, up: folds.filter(x => x.tot > 0).length, used: folds.length }, big: { k, n: rs.length, tot: sum(top.slice(k)) } };
+    }
+    async function schSlow(j) {
+      const o = await schOpen(j), { ctx, c } = o, on = await o.score(c), rules = !!c.sigTgt;
+      if (!on.te) return { near: null, rnd: null, real: null };
+      const dims = ctx.dims.filter(d => d.id !== "chan" && d.id !== "mkt" && !(d.rule && !rules)), lo = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[(b.length - 1) >> 1] : null; };
+      const near = { n: 0, pos: 0, avg: null }, av = [];
+      for (const d of dims) for (const m of o.under(() => bsMoves(d, c, ctx))) { const p = (await o.score(m.cfg)).st; near.n++; if (p && p.n) { av.push(p.tot / p.n); if (p.tot > 0) near.pos++; } }
+      near.avg = lo(av);
+      // Random mixes from the same lists, SL and Hold as they are: the ones with enough trades on both parts, on the newest 40%.
+      const rnd = { k: 0, pos: 0, less: 0 }, seed = bsRng(20261114), rd = dims.filter(d => d.id !== "sl" && d.id !== "hold"), cut = o.dates.filter(d => d <= ctx.cut).length, least = bsLuckMin(cut, o.dates.length - cut);
+      for (let i = 0; i < BS_RANDOM * 4 && rnd.k < BS_RANDOM && rd.length; i++) { const s = await o.score(o.under(() => bsRandom(c, ctx, rd, seed))); if (s.tr.n >= least && s.te.n >= least) { rnd.k++; if (s.te.tot > 0) rnd.pos++; if (on.te.n && s.te.avg < on.te.avg) rnd.less++; } }
+      const why = await bsRealReady(); o.stop();
+      const real = why ? { na: why } : await bsRealOf(c, o.under); o.stop();
+      return { near, rnd, real };
+    }
+    // The verdict: the same seven checks and the same rule as Best settings.
+    function schVerdict(rec) { const q = rec.quick, s = rec.slow || {}; return bsJudge({ train: q.tr, test: q.te, minTrain: BS_MIN_N, wf: q.wf, rob: s.near, avg: q.st.avg, big: q.big, real: s.real }); }
+    // One strategy's checks as cells (cxF) with what they are ranked by (num, higher is better).
+    function schCells(kind, cfg) {
+      const key = schKey(kind, cfg), rec = SCH.got.get(key) || {}, q = rec.quick, s = rec.slow, late = schSearching() ? "after the search" : "working it out…", F = (k, l, v, sub, t, num) => ({ k, l, v, s: sub, t: t || "", num: num == null || !isFinite(num) ? null : num });
+      const L = [["every", "A trade comes every"], ["verdict", "Verdict"], ["fair", "Fair test"], ["live", "Against the live one"], ["luck", "Luck check"], ["near", "Nearby mixes"], ["wf", "Walk-forward test"], ["fall", "Worst fall"], ["real", "2020 to 2023"]], all = (v, sub) => L.map(x => F(x[0], x[1], v, sub));
+      if (!q) return all("…", late);
+      if (q.err) return all("—", "could not be worked out: " + (rec.err || "no answer"));
+      if (q.few || !q.st) return all("—", "too few alerts (" + BS_FEW + " needed)");
+      const st = q.st, te = q.te && q.te.n ? q.te : null, wf = q.wf; if (!st.n) return all("—", "no trades with a result");
+      const rate = x => bsRateTxt(bsRate(x)) || cxR(x.avg, 2) + " a trade", v = s || rec.slowErr ? schVerdict(rec) : null, real = s && s.real, soon = s || !rec.slowErr ? late : "could not be worked out";
+      const live = schLive(kind), mine = live && stratKey(kind, live.cfg) === stratKey(kind, cfg), lq = live && !mine ? (SCH.got.get(schKey(kind, live.cfg)) || {}).quick : null, a = lq && lq.st && lq.st.n ? lq.st : null;
+      const six = a ? [["Net R", st.tot - a.tot], ["win rate", st.win - a.win], ["R a trade", st.avg - a.avg], ["biggest drop", a.dd - st.dd], ["losing streak", a.ls - st.ls], ["months lost", a.mneg - st.mneg]] : null, up = six && six.filter(x => x[1] > 1e-9), dn = six && six.filter(x => x[1] < -1e-9);
+      const cells = {
+        every: F("every", L[0][1], fqDays(st.every), "longest wait " + fqDays(st.wait), "", -st.every),
+        verdict: v ? F("verdict", L[1][1], v.badge.replace(/, .*/, ""), v.pass + " of " + v.of + " checks passed" + (v.ran < v.of ? ", " + (v.of - v.ran) + " could not run" : "") + (v.g === "bad" ? ", but " + v.text.replace(/^[^:]*: /, "").replace("a mix found this way", "it").replace(/, which.*|\.$/, "") : ""), v.k === "ok" ? "pos" : v.k === "luck" ? "neg" : "", v.k === "none" ? null : ({ bad: 0, weak: 1, part: 2, good: 3, strong: 4 })[v.g] * 10 + v.pass) : F("verdict", L[1][1], "…", late),
+        fair: te ? F("fair", L[2][1], rate(te), (bsRate(te) == null ? "" : cxR(te.avg, 2) + " a trade, ") + "newest 40%, " + cxN(te.n, "trade"), cxTone(te.avg), te.avg) : F("fair", L[2][1], "No trades", "on the newest 40%"),
+        live: !live ? F("live", L[3][1], "—", "no strategy of this tab is on Auto trade") : mine ? F("live", L[3][1], "Live now", "this is the one Auto trade plays") : !a ? F("live", L[3][1], lq ? "—" : "…", lq ? live.name + " has no result to compare with" : late) : F("live", L[3][1], up.length + " of 6 better", (dn.length ? "worse: " + dn.map(x => x[0]).join(", ") : "nothing worse") + ". " + live.name + " made " + cxR(a.tot, 1), up.length > dn.length ? "pos" : up.length < dn.length ? "neg" : "", up.length),
+        luck: !s ? F("luck", L[4][1], "…", soon) : !s.rnd || !s.rnd.k ? F("luck", L[4][1], "Too few alerts", "to try random mixes") : F("luck", L[4][1], Math.round(s.rnd.pos / s.rnd.k * 100) + "% win", "of " + s.rnd.k + " random mixes, newest 40%. This one beats " + Math.round(s.rnd.less / s.rnd.k * 100) + "% of them", "", s.rnd.less / s.rnd.k),
+        near: !s ? F("near", L[5][1], "…", soon) : !s.near || !s.near.n ? F("near", L[5][1], "—", "no setting to move") : F("near", L[5][1], s.near.pos + " of " + s.near.n + " win", "one setting away" + (s.near.avg == null ? "" : ", median " + cxR(s.near.avg, 2) + " a trade") + (s.near.pos / s.near.n < 0.4 ? ": a narrow spot" : ""), "", s.near.pos / s.near.n),
+        wf: F("wf", L[6][1], rate(wf.n ? wf : { avg: 0 }), (bsRate(wf) == null ? "" : cxR(wf.avg, 2) + " a trade, ") + cxR(wf.tot, 1) + " total, " + wf.up + " of " + wf.used + " stretches up", cxTone(wf.tot), wf.avg),
+        fall: F("fall", L[7][1], "−" + st.ddp.toFixed(0) + "%", "at " + +(fallRisk() * 100).toFixed(1) + "% risk a trade (your Demo account)", st.ddp >= 30 ? "neg" : "", -st.ddp),
+        real: !s ? F("real", L[8][1], "…", soon) : real && real.v ? F("real", L[8][1], rate({ n: real.test.n, avg: real.test.avg }), (bsRate(real.test) == null ? "" : cxR(real.test.avg, 2) + " a trade, ") + "after real costs, " + cxN(real.test.n, "trade") + " no search has seen", cxTone(real.test.avg), real.test.avg) : F("real", L[8][1], "—", (real && real.na) || "not worked out")
+      };
+      return L.map(x => cells[x[0]]);
+    }
+    const schSay = kind => "<b>The checks:</b> these exact settings on all dates, whatever the Period. Fair test = the newest 40%, Walk-forward = the last half in " + BS_WF.length + " stretches. These settings were picked with those dates in view, so both read better than in a search; "
+      + "only 2020 to 2023 was never seen.";
+    // ---- the tiles on top of Signals ----
+    const schSwap = (html, say) => '<div id="plSwap" role="button" tabindex="0" aria-pressed="' + (state.ui.sigTiles === "checks") + '" onclick="schTap(event)" onkeydown="if((event.key===\'Enter\'||event.key===\' \')&&event.target===this){event.preventDefault();schTap(event)}">' + html + '<p class="sch-say">' + say + '</p></div>';
+    // Marking the text or tapping a mark's own tip is no switch.
+    function schTap(e) {
+      const sel = window.getSelection && window.getSelection();
+      if (e.type === "click" && ((sel && !sel.isCollapsed) || (e.target.closest && e.target.closest("[data-luck]")))) return;
+      const on = state.ui.sigTiles !== "checks";
+      if (on) state.ui.sigTiles = "checks"; else delete state.ui.sigTiles;
+      save(); renderSignalsTable();
+    }
+    function schTop() {
+      const kind = sigKind(), C = schCells(kind, slotSnap(kind)), real = C.find(x => x.k === "real"), rt = real.num == null || /2020/.test(C[1].s) ? "" : ". 2020 to 2023: " + cxR(real.num, 2) + " a trade";
+      return schSwap(plKpi(C.filter(x => x.k !== "real").map(x => ({ l: x.l, v: esc(x.v), t: x.t ? "pl-" + x.t : "", sub: esc(x.s + (x.k === "verdict" ? rt : "")), id: "schT_" + x.k })), "top sch"), schSay(kind) + " Tap again for the numbers.");
+    }
+    // ---- Compare: a block under Net R by period, the same rows whether Only differences is on or off ----
+    function schCmpPaint() {
+      const b = document.getElementById("slotCmpChk"); if (!b || !slotCmpCols.length) return;
+      const C = slotCmpCols.map(x => schCells(x.kind, x.cfg));
+      b.innerHTML = '<tr class="scm-sec"><td colspan="' + (C.length + 1) + '">Checks · all dates</td></tr>' + C[0].map((r, i) => {
+        const v = C.map(c => c[i].num), ok = v.filter(x => x != null), m = Math.max(...ok), best = ok.length > 1 && ok.some(x => x !== m) ? m : null;
+        return '<tr data-cmpchk="' + r.k + '"><td>' + esc(r.l) + '</td>' + C.map(c => '<td class="' + (best != null && c[i].num === best ? "scm-best " : "") + (c[i].t ? "pl-" + c[i].t : "") + '">' + esc(c[i].v) + '<small>' + esc(c[i].s) + '</small></td>').join("") + '</tr>';
+      }).join("");
+    }
+    // Only what shows checks is drawn again.
+    function schPaint() {
+      if (slotCmpOpen) schCmpPaint();
+      const k = document.getElementById("plKpiTop"); if (k && SCH.want.top.length && k.querySelector(".sch") && SLOT_KINDS.indexOf(sigKind()) !== -1) k.innerHTML = schTop();
+    }
 
     /* =================== SIGNAL TIME PERIOD =================== */
     const SIG_PERIODS = [
@@ -31455,6 +31632,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.431', pr: 0, title: 'The checks on the top tiles, and all 5 strategies compared', pts: ['Signals, Fib and Trendline: tap the numbers on top and every tile turns into a check of the strategy on the tab (verdict, fair test, against the live one, luck, nearby mixes, walk-forward, worst fall). Tap again to go back.', 'Compare shows all 5 saved strategies and Now side by side, with the same checks under Net R by period. Only differences never hides them.', 'For a saved strategy the tests play its exact settings. It was picked with those dates in view, so 2020 to 2023 is the part to trust most.'] },
       { v: '2026-12-26.429', pr: 332, title: 'Best settings: Perfect, your 5 strategies in one search, a stricter verdict', pts: ['New Best means Perfect: every setting is free, it keeps all your limits and weighs Net R, R a trade, win rate, losing streak, the fall in the Demo account and in real life together. It searches 3 times as long as Thorough.', 'Options, Start from: All my saved strategies. It compares them on the same alerts, mixes them and looks for one that beats them all.', 'The verdict now needs seven checks, Realistic (2020 to 2023) is one of them. A limit has a little room: 40 may be 42, never 45.'] },
       { v: '2026-12-26.428', pr: 331, title: 'Best settings: tests rated out of 10, best follows the rule', pts: ['Fair test and Walk-forward show a rating out of 10, with the real numbers under it: 10 = +0.40R a trade or more, 5 = +0.20R, 1 = +0.04R or less. What each test means is written above the Every way table.', 'Best in Every way is now the mix that Holds up, has 4 of 4 stretches up, and then the highest Fair test. If none passes, it says so and names the nearest.', 'Runs you already have in Past results are rated and named the same way, no need to search again.'] },
       { v: '2026-12-26.427', pr: 322, title: 'Security: block a code-injection path', pts: ['A crafted record id (from a backup you restore, or a record in the sync repo) can no longer break out of a click handler and run code.', 'Trade, account, goal, strategy, alert and money-in/out ids are now stripped of characters they never legitimately contain.', 'No change to your data or how the journal works.'] },
@@ -32113,15 +32291,17 @@
       }
       document.body.classList.toggle('pl-fopen', plFiltersOpen());
       plHeadPaint(); plTabNames();
-      const k = document.getElementById('plKpiTop');
+      const k = document.getElementById('plKpiTop'), swap = SLOT_KINDS.indexOf(sigKind()) !== -1, chk = swap && state.ui.sigTiles === 'checks';
+      schWant("top", chk ? [{ kind: sigKind(), cfg: slotSnap(sigKind()) }] : []);
       const graded = sigGraded(pairs);
-      if (!graded.length) { k.innerHTML = ''; return; }
+      if (!graded.length && !chk) { k.innerHTML = ''; return; }
+      if (chk) { k.innerHTML = schTop(); return; }
       const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded, pairs), dl = plDemoLines(dm), ls = sigStreakOf(graded.map(x => x.o.r));
       const cur = dm ? dm.cfg.cur : 'USD';
       const moneySub = dm ? 'Demo ' + money(dm.cfg.start, cur) + ' → ' + money(dm.run.total, cur) : st.n + ' graded';
       const sp = sigShown(sigPeriodRange(), sigView.span), spN = spanDays(sp.from, sp.to), spanOk = spN > 0;
       const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
-      k.innerHTML = plKpi([
+      const top = plKpi([
         { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, sub: moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spN.toLocaleString() + (spN === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
         { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts' + dl.n, id: 'plTrades' },
         { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' + dl.win },
@@ -32130,6 +32310,7 @@
         { l: 'Max drawdown', v: st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', t: st.maxDD ? 'pl-neg' : '', sub: (st.maxDD ? fmtDayYr(eq.from) + ' – ' + fmtDayYr(eq.to) : 'no fall') + plDemoFall(dm, eq), id: 'plDD' },
         { l: 'Losing streak', v: ls ? ls.n + ' in a row' : 'None', t: ls ? 'pl-neg' : '', sub: (ls ? plRR(ls.r) + ' · ' + fmtDays(graded[ls.a].pr.signal.date, graded[ls.b].pr.signal.date) : 'no losses') + dl.ls, id: 'plLS', tip: 'The most losses in a row, in the order the alerts fired, and what they cost' }
       ], 'top');
+      k.innerHTML = swap ? schSwap(top, 'Tap the numbers to see the checks: verdict, fair test, luck, nearby mixes, walk-forward, worst fall.') : top;
     }
 
     // The day the Overview's By period counts back from: today while the view reaches it (live), else the view's own last
