@@ -6932,7 +6932,7 @@ async function cleanRun(seed) {
 async function iphoneRun(seed) {
   const errs = [];
   const check = (ok, what) => { if (!ok) errs.push(what); };
-  const secs = [['dashboard', 'setDashSec', ['overview', 'ledger', 'week', 'habits']], ['signals', 'setSigSec', ['alerts', 'report', 'demo', 'est', 'edge', 'vsme', 'market']], ['signals', 'setSigKind', ['fib', 'auto', 'zone']],
+  const secs = [['dashboard', 'setDashSec', ['overview', 'ledger', 'week', 'habits']], ['signals', 'setSigSec', ['alerts', 'report', 'demo', 'est', 'edge', 'mix', 'vsme', 'market']], ['signals', 'setSigKind', ['fib', 'auto', 'zone']],
     ['analysis', 'setAnSec', ['report', 'overview', 'demo', 'size', 'trades', 'market', 'ai']], ['calculator', null, ['quick', 'calculator', 'ladder', 'planner']], ['data', null, ['books', 'connect', 'backup']]];
   const DEVICES = [
     ['iPhone SE', { width: 375, height: 667 }, true, { top: 20, bottom: 0, left: 0, right: 0 }],
@@ -9301,7 +9301,7 @@ COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 // have to scroll much ... make sure everything align with each other"). Every view of every page is opened, its folds too: one view
 // at a time with a question over it, no broken number, nothing past the screen, no table wider than its box, no chart word cut off
 // or run over another. The three grids of Breakdowns > Compare scroll in their own box. Gives back how many views it opened.
-const VIEW_PAGES = [...['best', 'overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'vsme', 'market', 'lp'].map(k => ['Signals ' + k, "state.ui.sigKind = 'trendline'; switchTab('signals'); setSigSec('" + k + "')"]),
+const VIEW_PAGES = [...['best', 'overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'mix', 'vsme', 'market', 'lp'].map(k => ['Signals ' + k, "state.ui.sigKind = 'trendline'; switchTab('signals'); setSigSec('" + k + "')"]),
   ['Auto trade', "state.ui.sigKind = 'auto'; switchTab('signals'); renderSignalsTable()"], ['Dashboard', "state.ui.sigKind = 'trendline'; switchTab('dashboard')"],
   ...['report', 'overview', 'demo', 'size', 'trades', 'market', 'ai'].map(k => ['Analysis ' + k, "switchTab('analysis'); setAnSec('" + k + "')"]), ['Settings', "openSettings('books')"]];
 async function everyView(page, check, at, each) {
@@ -13338,6 +13338,63 @@ async function checksRun() {
   });
 }
 
+// Strategies together (v.434; lakky, 2026-12-26): every set against a recount written here, and how two strategies' trades meet, by hand.
+async function mixRun() {
+  await bestSettingsPart('Strategies together: every set, clashes and same trades, against a recount', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const out = {}, el = id => document.getElementById(id), wait = async f => { for (let i = 0; i < 240 && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
+      window.__oldLook = false; plSync();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigChan: '', mixPick: null, mixFirst: '', mixWal: false }); sigFixCoins = true; renderSignalsNow();
+      const at = new Date().toISOString(), snap = (kind, t, more) => { Object.assign(state.ui, { sigKind: kind, sigTgt: t }, more); const x = { at, cfg: slotSnap(kind) }; Object.assign(state.ui, { sigLvlOff: [] }); return x; };
+      state.sigSlots = { fib: [snap('fib', '1R'), snap('fib', '2R', { sigLvlOff: ['L3'] }), null, null, null], trendline: [snap('trendline', '1.5R'), null, null, null, null] }; state.ui.sigKind = 'fib'; state.ui.sigTgt = '1R'; stratMemo = null; renderSignalsNow();
+      // How two trades meet.
+      const H = 36e5, T = (key, side, a, b, coin) => ({ key, coin: coin || 'BTC', side, ft: a * H, x: b * H, r: 1 }), kind = (a, b) => mixMeet([a], [b]).ev.map(e => e.k).join() || 'none';
+      out.meet = [kind(T('1', 'long', 0, 50), T('1', 'long', 1, 9)), kind(T('1', 'long', 0, 5), T('2', 'long', 20, 30)), kind(T('1', 'long', 0, 50), T('2', 'long', 30, 60)), kind(T('1', 'long', 0, 29), T('2', 'long', 30, 60)),
+        kind(T('1', 'long', 0, 50), T('2', 'short', 30, 60)), kind(T('1', 'long', 0, 20), T('2', 'short', 20, 60)), kind(T('1', 'long', 0, 50), T('2', 'short', 3, 60, 'ETH'))].join();
+      setSigSec('mix'); await wait(() => MIX.memo && (MIX.memo.out || MIX.memo.err)); const M = MIX.memo; out.err = M.err || '';
+      if (!M.out) return Object.assign(out, { stuck: [M.need, M.busy, M.ind] });
+      out.auto = M.P.map(x => x.id).join();   // this tab's own to begin with
+      mixPick('cmixt1'); await wait(() => MIX.memo.out && MIX.memo.P.length === 3); const m = MIX.memo, O = m.out, I = mixItems(m.P), c = m.c, D = 864e5;
+      out.sets = O.sets.map(s => s.key).join();
+      // The recount: one trade a coin, so many one way a UTC day, none near news.
+      const re = ids => {
+        const ev = ids.flatMap((id, n) => I.items[id].filter(x => x.st !== 'wait' && x.st !== 'none').map(x => ({ x, n }))).sort((p, q) => p.x.t - q.x.t || p.n - q.n || (p.x.key < q.x.key ? -1 : 1)), held = {}, day = {}, res = [];
+        let busy = 0, clash = new Set(), got = new Set();
+        ev.forEach(({ x }) => {
+          const h = held[x.coin], sd = x.pr.signal.side === 'short' ? 'short' : 'long', k = Math.floor(x.t / D) + sd, g = newsGapMin(x.t);
+          if (h && h.e > x.t) { busy++; if (h.sd !== sd && (x.st === 'closed' || x.st === 'open')) clash.add(x.key); return; }
+          if ((c.maxSidePerDay > 0 && (day[k] || 0) >= c.maxSidePerDay) || (c.newsMin > 0 && g != null && g <= c.newsMin)) return;
+          day[k] = (day[k] || 0) + 1; got.add(x.key); const e = x.st === 'closed' ? (isFinite(x.xt) ? x.xt : x.t) : x.st === 'open' ? Infinity : x.t + c.fillDays * D; held[x.coin] = { e, sd }; if (x.st === 'closed') res.push([e, x.o.r, x.key]);
+        });
+        res.sort((a, b) => a[0] - b[0] || (a[2] < b[2] ? -1 : 1)); let eq = 0, pk = 0, dd = 0; res.forEach(z => { eq += z[1]; pk = Math.max(pk, eq); dd = Math.max(dd, pk - eq); });
+        return [res.length, eq, dd, [...clash].filter(z => !got.has(z)).length, busy];
+      };
+      out.bad = O.sets.filter(s => { const q = re(s.ids); return s.st.n !== q[0] || Math.abs(s.st.tot - q[1]) > 1e-9 || Math.abs(s.st.dd - q[2]) > 1e-9 || (s.ids.length > 1 && s.against.length !== q[3]); }).map(s => [s.key, s.st.n, s.st.tot, s.against.length, re(s.ids)]);
+      out.n = O.sets.map(s => s.st.n); out.clash = O.sets.map(s => s.against.length);
+      out.each = O.sets.every(s => Math.abs(s.each.tot - sum(s.ids.map(id => O.own[id].st.tot))) < 1e-9);
+      out.share = O.pairs.map(p => [p.ev.filter(e => e.k === 'same').length, O.own[p.a].ts.filter(x => O.own[p.b].ts.some(y => y.key === x.key)).length]);
+      out.rows = document.querySelectorAll('#mixSets tbody tr').length;
+      mixSort('n'); out.sort = document.querySelector('#mixSets tbody tr').dataset.mixset === O.sets.slice().sort((a, b) => b.st.n - a.st.n)[0].key; mixSort('');
+      // A shared trade goes to the one picked to be first.
+      const won = (S, id) => S.out.sets[S.out.sets.length - 1].ts.filter(x => x.s === id).length, w1 = won(MIX.memo, 'cmixf1'), w2 = won(MIX.memo, 'cmixf2');
+      mixSetFirst('cmixf2'); await wait(() => MIX.memo.first === 'cmixf2' && MIX.memo.out); out.first = [w1, won(MIX.memo, 'cmixf1'), w2, won(MIX.memo, 'cmixf2')];
+      out.views = ['one', 'pair', 'list'].map(k => { vwSet('mix', k); return !!document.querySelector('[data-vwon="mix:' + k + '"] .cx-a b'); }).join();
+      const P0 = MIX.memo.out.pairs.find(p => p.ev.some(e => e.k === 'same')); if (P0) { mixList(P0.a + '+' + P0.b, 'same'); out.list = document.querySelectorAll('#mixList tbody tr').length === Math.min(15, P0.ev.filter(e => e.k === 'same').length); }
+      mixPick('cmixf2'); mixPick('cmixt1'); out.two = mixPicked(mixAll()).length;   // never under two
+      state.sigSlots = { fib: [state.sigSlots.fib[0], null, null, null, null], trendline: [null, null, null, null, null] }; mixRedraw(true); out.empty = /Save two strategies/.test(el('pl_mix').textContent);
+      return out;
+    });
+    check(!r.err && !r.stuck, 'it did not work out: ' + JSON.stringify(r));
+    check(r.meet === 'same,near,later,none,against,none,none', 'how two trades meet: ' + r.meet);
+    check(r.auto === 'cmixf1,cmixf2' && r.sets && r.sets.split(',').length === 7, 'picked and sets: ' + r.auto + ' ' + r.sets);
+    check(r.bad && !r.bad.length && r.n.every(x => x > 5), 'sets against the recount: ' + JSON.stringify([r.bad, r.n]));
+    check(r.clash && Math.max(...r.clash) > 0, 'no clash in the data, so none was checked: ' + JSON.stringify(r.clash));
+    check(r.each && r.share.every(x => x[0] === x[1]) && r.share.some(x => x[0] > 0), 'separate accounts and same trades: ' + JSON.stringify([r.each, r.share]));
+    check(r.rows === 7 && r.sort && r.views === 'true,true,true' && r.list !== false && r.two === 2 && r.empty, 'the page: ' + JSON.stringify([r.rows, r.sort, r.views, r.list, r.two, r.empty]));
+    check(r.first && r.first[1] < r.first[0] && r.first[3] > r.first[2], 'who gets a shared trade: ' + JSON.stringify(r.first));
+  });
+}
+
 async function searchLanesRun() {
   await bestSettingsPart('Best settings: 3 searches at a time = one at a time', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
@@ -16715,7 +16772,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun, checksRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun, checksRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
