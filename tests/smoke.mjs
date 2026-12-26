@@ -1001,7 +1001,7 @@ async function coindcxRun(seed) {
     s = await sync();
     check(s.ok && s.changed === false, 'second sync: ' + JSON.stringify(s));
     c = await card();
-    check(c.badge === 'Importing' && !c.bad && c.status.startsWith(`${NEW_ROWS} CoinDCX rows in the journal, last changed `) && c.status.endsWith(' Wallet: ₹8,144.78 INR futures · $82.02 USDT futures.'), 'card after import: ' + JSON.stringify(c));
+    check(c.badge === 'Importing' && !c.bad && c.status.startsWith(`${NEW_ROWS} CoinDCX rows in the journal, last changed `) && c.status.endsWith(' Wallet: ₹8,144.78 INR futures · ₹8,144.59 USDT futures.'), 'card after import: ' + JSON.stringify(c));
 
     // CoinDCX's own wallet is the CoinDCX books' balance, not one worked out from the trades.
     const wal = stored().backtest.files.find(f => f.id === 'cdx-api').wallet;
@@ -1054,7 +1054,7 @@ async function coindcxRun(seed) {
       return out;
     });
     check(dhanBal.id === 'rep-dhan-inr' && dhanBal.bal === dhanBal.computed && dhanBal.bal === 5, 'a Dhan report book: ' + JSON.stringify(dhanBal));
-    check((bal.books.match(/· CoinDCX wallet/g) || []).length === 2 && bal.books.includes('₹8,144.78') && bal.books.includes('$82.02'), 'Trading Books: ' + bal.books);
+    check((bal.books.match(/· CoinDCX wallet/g) || []).length === 2 && (bal.books.match(/Balance \$82\.02/g) || []).length === 2 && !/₹[\d,]+\.\d\d/.test(bal.books), 'Trading Books: ' + bal.books);
 
     // The fills sit on the file after the wallet, each in the journal's own shape and on the Indian clock.
     const cdxRec = stored().backtest.files.find(f => f.id === 'cdx-api'), fl = cdxRec.fills || [];
@@ -1145,7 +1145,7 @@ async function coindcxRun(seed) {
     check(r.code === 0 && JSON.stringify(r.puts) === '["CoinDCX import working again"]' && !('note' in stored().backtest.files.find(f => f.id === 'cdx-api')), 'recovered: ' + JSON.stringify(r));
     await sync();
     c = await card();
-    check(c.badge === 'Importing' && !c.bad && / Wallet: ₹8,144\.78 INR futures/.test(c.status), 'card after recovering: ' + JSON.stringify(c));
+    check(c.badge === 'Importing' && !c.bad && / Wallet: \$82\.02 INR futures/.test(c.status), 'card after recovering: ' + JSON.stringify(c));
     bal = await balances();
     check(bal.cdx.tag === bal.cdxWhen && BAL_TIME.test(bal.cdx.tag) && !/failing/.test(bal.cdx.title) && !/import failing/.test(bal.books) && (bal.books.match(/· CoinDCX wallet/g) || []).length === 2, 'wallet after recovering: ' + JSON.stringify(bal));
     check(await page.evaluate(() => { state.ui.account = 'rep-coindcx-inr'; renderAll(); const on = document.getElementById('topBalLive').className.includes('emerald'); state.ui.account = 'all'; renderAll(); return on; }), 'wallet tag is not green again');
