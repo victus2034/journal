@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.418">
+  <meta name="app-version" content="2026-12-26.419">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1992,7 +1992,7 @@
 
         <button type="button" id="themeBtn" onclick="toggleTheme()" title="Switch light / dark" class="inline-flex items-center justify-center px-2 py-1.5 rounded-lg border border-terminal-border bg-black/40 text-slate-300 hover:text-white text-xs font-mono">☀</button>
         <div class="flex items-center gap-2 text-xs font-mono text-slate-400 bg-black/40 px-3 py-1.5 rounded-lg border border-terminal-border whitespace-nowrap hdr-balbox">
-          <span><span class="hdr-bal">Balance: </span> <strong id="topBalVal" title="Balance" class="text-amber-400">$29.45</strong> <span id="topBalLive" class="hidden text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 align-middle" title="">LIVE</span></span>
+          <span><span class="hdr-bal">Balance: </span> <strong id="topBalVal" title="Balance" class="text-amber-400">—</strong> <span id="topBalLive" class="hidden text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 align-middle" title="">LIVE</span></span>
         </div>
         <button type="button" id="madeBySide" onclick="openAbout()" class="made-by">Made by Shiva</button>
         <button type="button" id="sideKeep" onclick="sideKeepOpen()">Keep menu open</button>
@@ -2136,7 +2136,7 @@
               </div>
               <div class="flex items-center gap-3">
                 <span>Trough: <strong id="chartTroughLabel" class="text-rose-400">-$5.84</strong></span>
-                <span>Balance: <strong id="chartBalLabel" class="text-slate-200 font-bold">$29.45</strong></span>
+                <span>Balance: <strong id="chartBalLabel" class="text-slate-200 font-bold">—</strong></span>
               </div>
             </div>
           </div>
@@ -5338,12 +5338,9 @@
         }
       });
 
-      // Balance is start balance plus every trade ever taken in the books in view,
-      // not just the month on screen, each book converted at its own rate.
       document.getElementById('chartStartLabel').innerText = signedMoney(0, cur);
       document.getElementById('chartPeakLabel').innerText = signedMoney(peak, cur);
       document.getElementById('chartTroughLabel').innerText = signedMoney(Math.min(0, ...dataNet), cur);
-      updateTopBalance(cur);
     }
     // What a day on the equity curve did, for its tip: the running total (or drawdown),
     // that day's P&L and trades, and how far under the high it closed.
@@ -5356,6 +5353,8 @@
       if (metric !== 'dd' && d.dd < -0.005) out.push('Under the high by ' + money(-d.dd, cur));
       return out;
     }
+    // Balance is start balance plus every trade ever taken in the books in view,
+    // not just the month on screen, each book converted at its own rate.
     function updateTopBalance(cur) {
       const curBal = sum(viewBooks().map(a => bookComputedBalance(a) * fxk(a, cur)));
       document.getElementById('topBalVal').innerText = money(curBal, cur);
@@ -8220,18 +8219,18 @@
         const wordCls = fresh ? 'text-emerald-400' : 'text-amber-400';
         const wallet = !live && cdxWallet(a);
         const liveTitle = live ? 'Delta ' + esc(liveDeltaBalance.field) + ', ' + esc(deltaFetchedText())
-          + (fresh ? '' : ' — nothing newer since (is the server\'s import running?); holding this last known figure') + '. Trades + logged money in / out: ' + esc(money(bookComputedBalance(a), a.currency))
-          : wallet ? esc(cdxWalletTitle(wallet)) + '. Trades + logged money in / out: ' + esc(money(bookComputedBalance(a), a.currency)) : 'Starting balance plus every logged trade.';
+          + (fresh ? '' : ' — nothing newer since (is the server\'s import running?); holding this last known figure') + '. Trades + logged money in / out: ' + esc(money(bookComputedBalance(a) * fxk(a, viewCur()), viewCur()))
+          : wallet ? esc(cdxWalletTitle(wallet)) + '. Trades + logged money in / out: ' + esc(money(bookComputedBalance(a) * fxk(a, viewCur()), viewCur())) : 'Starting balance plus every logged trade.';
         // The wallet is the balance (lakky, 21 Nov: "make the wallet balance main"); what the trades and
         // logged money moves add up to is only a check, shown when it is off by more than 1%.
         const comp = bookComputedBalance(a), gap = (live || wallet) ? bookBalance(a) - comp : 0;
         // Small gaps (funding, rounding) are left out: at least $0.50 / ₹40 and 1% of the balance.
         const gapLine = Math.abs(gap) >= Math.max(a.currency === 'INR' ? 40 : 0.5, 0.01 * Math.max(Math.abs(bookBalance(a)), Math.abs(comp)))
-          ? `<div class="text-[10px] text-slate-500 mt-0.5" data-gap="${esc(a.id)}">The wallet is the balance. Your trades and logged money in / out add up to ${esc(money(comp, a.currency))}: the wallet has ${esc(money(Math.abs(gap), a.currency))} ${gap < 0 ? 'less' : 'more'}${live ? ' (funding, or money moved before the import could see it)' : ' (a deposit or withdrawal not logged)'}.</div>` : '';
+          ? `<div class="text-[10px] text-slate-500 mt-0.5" data-gap="${esc(a.id)}">The wallet is the balance. Your trades and logged money in / out add up to ${esc(money(comp * fxk(a, viewCur()), viewCur()))}: the wallet has ${esc(money(Math.abs(gap) * fxk(a, viewCur()), viewCur()))} ${gap < 0 ? 'less' : 'more'}${live ? ' (funding, or money moved before the import could see it)' : ' (a deposit or withdrawal not logged)'}.</div>` : '';
         row.innerHTML = `
           <div>
             <div class="text-white font-bold flex items-center gap-1.5">${esc(a.name)} <span class="text-slate-500 font-normal">${esc(a.currency)}</span>${bookHidden(a) ? ' <span class="text-[10px] font-normal text-amber-400" data-hiddenbook="' + esc(a.id) + '" title="Hidden from every tab (Dashboard, Signals, Analysis, Calculator, goals and totals). Its trades and balance are kept; Show brings it back.">· hidden everywhere</span>' : empty[a.id] ? ' <span class="text-[10px] font-normal text-slate-500" title="Not on the book bar until it has a trade or a starting balance">· hidden from the bar (empty)</span>' : ''}${live ? `<span class="w-1.5 h-1.5 rounded-full ${dotCls}" title="${fresh ? 'Delta wallet, from your server\'s import' : 'Last known Delta wallet — nothing newer from your server\'s import'}"></span>` : ''}</div>
-            <div class="text-[11px] text-slate-400">Balance <span class="text-slate-200" title="${liveTitle}">${money(bookBalance(a), a.currency)}</span>${a.currency !== viewCur() ? ` <span class="text-slate-500">(${money(balIn(a, viewCur()), viewCur())})</span>` : ''}${live ? ` <span class="${wordCls}">· ${fresh ? 'Delta wallet' : esc('Delta wallet from ' + (balTimeText(liveDeltaBalance.at) || 'before'))}</span>` : wallet ? (wallet.old ? ` <span class="text-amber-400">· CoinDCX wallet from ${esc(balTimeText(wallet.at) || 'before')} (import failing)</span>` : ` <span class="text-emerald-400">· CoinDCX wallet</span>`) : ''} · Rate <span class="text-slate-200" title="Rupees per dollar used to show this book in ₹ or $">₹${esc(cleanNum(fxRate(a)))}/$</span> · Daily loss limit <span class="text-slate-200">${a.dailyLossLimit > 0 ? money(a.dailyLossLimit, a.currency) : 'off'}</span> · Max risk <span class="text-slate-200">${esc(a.maxRiskPct || 1)}%</span></div>${gapLine}
+            <div class="text-[11px] text-slate-400">Balance <span class="text-slate-200" title="${liveTitle}">${money(balIn(a, viewCur()), viewCur())}</span>${live ? ` <span class="${wordCls}">· ${fresh ? 'Delta wallet' : esc('Delta wallet from ' + (balTimeText(liveDeltaBalance.at) || 'before'))}</span>` : wallet ? (wallet.old ? ` <span class="text-amber-400">· CoinDCX wallet from ${esc(balTimeText(wallet.at) || 'before')} (import failing)</span>` : ` <span class="text-emerald-400">· CoinDCX wallet</span>`) : ''} · Rate <span class="text-slate-200" title="Rupees per dollar used to show this book in ₹ or $">₹${esc(cleanNum(fxRate(a)))}/$</span> · Daily loss limit <span class="text-slate-200">${a.dailyLossLimit > 0 ? money(a.dailyLossLimit * fxk(a, viewCur()), viewCur()) : 'off'}</span> · Max risk <span class="text-slate-200">${esc(a.maxRiskPct || 1)}%</span></div>${gapLine}
           </div>
           <div class="flex items-center gap-1.5">
             <button type="button" data-hidebook="${esc(a.id)}" onclick="setBookHidden(this.dataset.hidebook, ${bookHidden(a) ? 'false' : 'true'})" title="${bookHidden(a) ? 'Show this book on every tab again' : 'Hide this book from every tab, Signals included. Nothing is deleted.'}" class="px-3 py-1 rounded bg-terminal-card border border-terminal-borderLight hover:border-amber-500/50 ${bookHidden(a) ? 'text-amber-300' : 'text-slate-400'} text-[11px]">${bookHidden(a) ? 'Show' : 'Hide'}</button>
@@ -8608,6 +8607,7 @@
 
       updateGoalDisplays(cur);
       updateRiskStatusStrip(cur);
+      updateTopBalance(cur); // the menu's balance, on every Dashboard view (it was drawn with the chart only)
       updateDuplicateWarning();
       if (plOn()) { plDash(scopedAll, ts, s, days, cur); return; } // the new look draws the view on screen, nothing else
       plDashOff();
@@ -8681,17 +8681,17 @@
         del.className = trade.rep ? 'px-3 py-1.5 text-xs text-sky-300 hover:bg-sky-500/10 rounded-lg border border-sky-500/30' : 'px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10 rounded-lg border border-rose-500/30';
       }
 
-      // P&L and fees in the currency on screen; the book's own figure alongside when converted.
+      // P&L and fees in the currency on screen. Prices are the coin's or the share's own, as on the chart, so without a sign.
       const o = trade.orig || trade, cur = viewCur(), k = fxk(a, cur), pnl0 = derive(o).pnl || 0;
       const isWin = pnl0 >= 0;
-      document.getElementById('inspPnl').innerText = signedMoney(pnl0 * k, cur) + (k !== 1 ? ' (' + signedMoney(pnl0, a.currency) + ')' : '');
+      document.getElementById('inspPnl').innerText = signedMoney(pnl0 * k, cur);
       document.getElementById('inspPnl').className = isWin ? 'text-base font-bold text-emerald-400 mt-1' : 'text-base font-bold text-rose-400 mt-1';
-      document.getElementById('inspEntry').innerText = trade.rep ? (px ? fmtPrice(px.entry, a.currency) : '—') : fmtPrice(trade.entry, a.currency);
-      document.getElementById('inspExit').innerText = trade.rep ? (px ? fmtPrice(px.exit, a.currency) : '—') : fmtPrice(trade.exit, a.currency);
+      document.getElementById('inspEntry').innerText = trade.rep && !px ? '—' : fmtPrice(px ? px.entry : trade.entry, a.currency).replace(/[₹$]/, '');
+      document.getElementById('inspExit').innerText = trade.rep && !px ? '—' : fmtPrice(px ? px.exit : trade.exit, a.currency).replace(/[₹$]/, '');
       document.getElementById('inspSetup').innerText = (trade.setup || 'Discretionary') + (trade.setupAuto ? ' (from alert)' : '');
       document.getElementById('inspDuration').innerText = fmtHeld(heldMins(trade));
       document.getElementById('inspR').innerText = rfmt(trade.r) + (pfmt(tradePct(trade)) ? ' (' + pfmt(tradePct(trade)) + ')' : '') + ((trade.orig || trade).stopSrc === 'alert' ? ' · stop from alert' : (trade.orig || trade).stopSrc === 'bot' ? ' · stop the bot placed' : '');
-      document.getElementById('inspFees').innerText = money((o.fees || 0) * k, cur) + (k !== 1 ? ' (' + money(o.fees || 0, a.currency) + ')' : '');
+      document.getElementById('inspFees').innerText = money((o.fees || 0) * k, cur);
       document.getElementById('inspNotes').innerText = trade.notes ? `"${trade.notes}"` : '"No execution reflection notes entered."';
       {
         const box = document.getElementById('inspAi'), x = aiMarks()[trade.id], u = x && AI_MARK_UI[x.m];
@@ -11286,7 +11286,7 @@
       status.className = "text-[11px] leading-relaxed " + (f && f.note ? "text-rose-300" : "text-slate-300");
       status.innerText = !f ? "Nothing from CoinDCX yet. After the steps below, its trades show up here once GitHub has run and this device has synced."
         : (f.note ? "GitHub's last run failed: " + f.note + " " : "") + `${n} CoinDCX row${n === 1 ? "" : "s"} in the journal, last changed ${new Date(f.updatedAt).toLocaleString()}.`
-          + (f.wallet ? (f.note ? " Last known wallet (from before the failure, so newer deposits and trades are missing): " : " Wallet: ") + [["INR", "INR futures"], ["USD", "USDT futures"]].filter(([k]) => k in f.wallet).map(([k, label]) => money(f.wallet[k], k) + " " + label).join(" · ") + "." : "")
+          + (f.wallet ? (f.note ? " Last known wallet (from before the failure, so newer deposits and trades are missing): " : " Wallet: ") + [["INR", "INR futures"], ["USD", "USDT futures"]].filter(([k]) => k in f.wallet).map(([k, label]) => money(curTo(f.wallet[k], k), viewCur()) + " " + label).join(" · ") + "." : "")
           + (f && state.ui.cdxKickErr ? " This device can't start the hourly import itself (GitHub said " + state.ui.cdxKickErr + "): give the sync token Actions: Read and write, or GitHub's own schedule runs it when it can."
             : f && waiting ? " The run from " + hm(lastRun.at) + " is waiting in GitHub's queue: your server runs one job at a time and starts it when the one ahead ends."
             : f && state.ui.cdxKickAt ? " Import last run " + hm(state.ui.cdxKickAt) + "; this journal starts it every hour while open." : "");
@@ -16896,11 +16896,11 @@
       const d = demoRaw(), B = demoBotOf(d.cur === "INR" ? "INR" : "USD", false, { rules: R }), keep = {};
       B.own.forEach(k => { keep[k] = R[k]; }); // the live bot's value again: not kept, so it follows the bot
       if (B.own.length) d.rules = keep; else delete d.rules;
-      state.ui.sigDemo = d; save(); demoDrawOut();
+      demoKeep(d); save(); demoDrawOut();
     }
     function demoRule(k, v, w) { demoRulesSave(Object.assign({}, demoRules(), { [k]: k === "risk" ? [v, demoRaw().cur === "INR" ? "INR" : "USD"] : k === "cap" ? [v, w] : v })); }
     // Back to the live bot's: one line, or all of them.
-    function demoRuleBack(k) { if (!k || k === "up") { const d = demoRaw(); d.up = ""; delete d.upStep; delete d.upAdd; delete d.upPct; state.ui.sigDemo = d; } const R = demoRules(); if (k) { delete R[k]; if (k === "killR") delete R.back; } demoRulesSave(k ? R : {}); }
+    function demoRuleBack(k) { if (!k || k === "up") { const d = demoRaw(); d.up = ""; delete d.upStep; delete d.upAdd; delete d.upPct; demoKeep(d); } const R = demoRules(); if (k) { delete R[k]; if (k === "killR") delete R.back; } demoRulesSave(k ? R : {}); }
     const DEMO_NO_LIMITS = { killR: 0, newsMin: 0, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0 };
     function demoNoLimits() { demoRulesSave(Object.assign({}, demoRules(), { killR: 0, newsMin: 0, maxOpen: 0, maxSidePerDay: 0, cap: [0, "maxPerDay"] })); }
     // The alerts in view that have no result but would be an order: "open" (filled, still running), "wait" (still waiting for its
@@ -17012,7 +17012,25 @@
     // Round trip in % of the position: the two legs' rates + GST on them.
     function demoFeePct(mk, tk, orders) { const r = { mk, tk }; return demoOrders(orders).legs.reduce((a, l) => a + r[l], 0) * (1 + DEMO_GST / 100); }
     function demoFeePctBreak(mk, tk, orders) { const r = { mk, tk }, legs = demoOrders(orders).legs; return (tk + r[legs[1]]) * (1 + DEMO_GST / 100); }
-    function demoRaw() { const d = state.ui.sigDemo; return Object.assign({}, DEMO_DEF, d && typeof d === "object" ? d : {}); }
+    // The settings in the currency on screen (v.419, lakky 2026-12-26: "whenever i choose inr or doller it should follow that"): the
+    // amounts are kept as typed, with the currency they were typed in, and converted when ₹ / $ is on the other one, at the rate the
+    // broker's orders are worked out at, so the same trades come out the same.
+    const DEMO_MONEY = ["start", "fixed", "wdAt", "wdFixed", "upStep", "upAdd"];
+    function demoKept() { const d = state.ui.sigDemo; return Object.assign({}, DEMO_DEF, d && typeof d === "object" ? d : {}); }
+    function demoRaw() {
+      const d = demoKept(), cur = viewCur(), was = d.cur === "INR" ? "INR" : "USD";
+      if (was !== cur) {
+        const inr = d.bot === true ? botFxInr() : demoBroker(d.broker).k === "coindcx" ? FX_COINDCX : FX_DEFAULT, k = cur === "INR" ? inr : 1 / inr;
+        DEMO_MONEY.forEach(x => { const v = d[x] === "" || d[x] == null ? NaN : Number(d[x]) * k; if (isFinite(v)) d[x] = Math.abs(v) >= 1 ? +v.toFixed(2) : +v.toPrecision(3); });
+      }
+      d.cur = cur; return d;
+    }
+    // Kept again after a change. No amount changed: the amounts stay as they were typed, so ₹10,000 never comes back as ₹9,999.51.
+    function demoKeep(d) {
+      const kept = demoKept(), was = demoRaw();
+      if (DEMO_MONEY.every(x => d[x] === was[x])) { DEMO_MONEY.forEach(x => { if (x in kept) d[x] = kept[x]; }); d.cur = kept.cur; }
+      state.ui.sigDemo = d;
+    }
     // ---- Step up risk (v.406, lakky 2026-12-25: "till it reaches 15k it should be 200 and after 15k its 2% or +50 in every 5k addon") ----
     // The fixed risk holds until the capital has grown a whole step over the start, then goes up: by an amount each step ("add"),
     // or to a % of the step reached ("pct"). It is read from the balance each time a trade is sized, so a fall back under a step
@@ -17050,7 +17068,7 @@
       if (k && d.bot !== true && d.mode !== "fixed") { d.mode = "fixed"; if (start > 0 && pct > 0) d.fixed = +(start * pct / 100).toPrecision(6); }
       // The live bot's steps picked up as they are shown, then changed here.
       if (d.bot === true && botUpOf(botCfg())) { if (k && !demoUpOn(d)) { const x = demoUpSrc(Object.assign({}, d, { up: "" })); ["upStep", "upAdd", "upPct"].forEach(z => { d[z] = x[z]; }); } if (!k) k = "off"; }
-      d.up = k; state.ui.sigDemo = d; save();
+      d.up = k; demoKeep(d); save();
       if (d.bot === true) demoDrawOut(); else renderSigDemoNow();
     }
     // The settings as numbers, and what is wrong with them. own: the account's own settings, whatever the Auto trade switch says;
@@ -17381,16 +17399,17 @@
       const d = demoRaw();
       if (k === "off") { setSigNoFee(true); return; }
       if (d.bot !== true) d.broker = demoBroker(k).k; // Auto trade's settings: CoinDCX, your own pick is kept
-      state.ui.sigDemo = d; save();
+      demoKeep(d); save();
       if (state.ui.sigNoFee === true) setSigNoFee(false); else renderSigDemoNow();
     }
     // Settings change: a number only redraws the results, so the box keeps its focus.
     function demoSet(k, v) {
-      const d = demoRaw(); if (k === 'cur' && v !== d.cur && d.bot === true) delete d.upAdd; // the bot's risk is converted, so an amount typed beside it starts over
+      if (k === 'cur') { state.ui.allCur = v; save(); renderAll(); return; } // the journal's own ₹ / $ switch
+      const d = demoRaw();
       // Typing in a Step up box while the Demo follows the live bot's steps: they become the Demo's own, as shown, with this change.
       if (/^up(Step|Add|Pct)$/.test(k) && !demoUpOn(d)) { const x = demoUpSrc(d); if (x.upBot) ["up", "upStep", "upAdd", "upPct"].forEach(z => { d[z] = x[z]; }); }
-      d[k] = v; state.ui.sigDemo = d; save();
-      if (/^(mode|cur|real|lot1|wdMode|timing|bot)$/.test(k)) renderSigDemoNow(); else demoDrawOut();
+      d[k] = v; demoKeep(d); save();
+      if (/^(mode|real|lot1|wdMode|timing|bot)$/.test(k)) renderSigDemoNow(); else demoDrawOut();
     }
     // Withdrawals on: a target at or under the start becomes 2x the start, and a fixed
     // amount at or over the target half of it, so turning it on shows a result, not an error.
@@ -17401,7 +17420,7 @@
         if (!(Number(d.wdAt) > start)) d.wdAt = +(start * 2).toPrecision(12);
         if (!(Number(d.wdFixed) > 0 && Number(d.wdFixed) < Number(d.wdAt))) d.wdFixed = +(Number(d.wdAt) / 2).toPrecision(12);
       }
-      state.ui.sigDemo = d; save(); renderSigDemoNow();
+      demoKeep(d); save(); renderSigDemoNow();
     }
     // Reset puts the demo's own settings back; Fees with / without is the tab's switch.
     function demoReset() { state.ui.sigDemo = Object.assign({}, DEMO_DEF); demoAll = false; save(); renderSigDemoNow(); }
@@ -17739,7 +17758,7 @@
     function demoMarkOf() { const m = Number(demoRaw().ddMark); return m === 0 || DD_MARKS.includes(m) ? m : 10; }
     let demoChartOf = null;
     function demoMark(k) {
-      const d = demoRaw(); d.ddMark = k; state.ui.sigDemo = d; save();
+      const d = demoRaw(); d.ddMark = k; demoKeep(d); save();
       const el = document.getElementById('sigDemoChart');
       if (!el || !demoChartOf) return;
       el.outerHTML = demoChartHtml(demoChartOf.T, demoChartOf.cfg); demoChartBind();
@@ -17844,7 +17863,7 @@
     // The new look pages the rows (demoByPg); demoWant: the group whose page is to open.
     let demoByPg = 0, demoWant = null;
     function demoByPage(p) { demoByPg = p; demoByDraw(); }
-    function demoSetBy(k) { const d = demoRaw(); d.by = k; state.ui.sigDemo = d; demoOpen = {}; demoByPg = 0; save(); demoByDraw(); }
+    function demoSetBy(k) { const d = demoRaw(); d.by = k; demoKeep(d); demoOpen = {}; demoByPg = 0; save(); demoByDraw(); }
     function demoToggle(k) { demoOpen[k] = !demoOpen[k]; demoByDraw(); }
     // Every coin's own row is folded until tapped (lakky, 2026-12-04: "i dont want specific coin results
     // instead keep it shut and if i want i just click it"); shut again on every visit.
@@ -17855,7 +17874,7 @@
     function demoByDraw() { if (plOn()) return plDmDraw(); const el = document.getElementById('sigDemoBy'); if (el) el.innerHTML = demoByHtml(); }
     // From What to improve: that split, with the group's trades open.
     function demoJump(by, k) {
-      const d = demoRaw(); d.by = by; state.ui.sigDemo = d; save();
+      const d = demoRaw(); d.by = by; demoKeep(d); save();
       demoOpen = {}; demoOpen[k] = true;
       if (by === 'coin' && k.charAt(0) !== '#') demoCoinsOpen = true;
       if (plOn()) { demoWant = k; vwSet('demo', 'by'); } else demoByDraw();
@@ -29840,6 +29859,8 @@
     // ---- the card ----
     // Money in the journal's currency (the ₹ / $ switch): the bot counts in USDT, shown as $ or as ₹ at the CoinDCX rate.
     function botFxInr() { const a = (state.accounts || []).find(x => /coindcx/i.test((x.name || "") + " " + (x.reportBroker || "")) && x.currency === "INR"); return a ? fxRate(a) : FX_COINDCX; }
+    // A CoinDCX amount in the currency on screen.
+    function curTo(v, from) { const c = viewCur(); return from === c ? v : c === "INR" ? v * botFxInr() : v / botFxInr(); }
     function botFx() { return viewCur() === "INR" ? botFxInr() : 1; }
     function botMoney(x, d) { const v = x * botFx(); return money(v, viewCur(), d != null ? d : viewCur() === "INR" && Math.abs(v) >= 100 ? 0 : 2); }
     function botSMoney(x) { const v = x * botFx(); return signedMoney(v, viewCur(), viewCur() === "INR" && Math.abs(v) >= 100 ? 0 : 2); }
@@ -30577,7 +30598,7 @@
           <div class="min-w-0">
             <div class="text-slate-200 font-bold break-all">${esc(f.name)}</div>
             <div class="text-slate-500 text-[11px]">${esc(f.sheet || "")} · ${api ? "first import " + at(f.importedAt) + " · last " + at(f.updatedAt) : "uploaded " + at(f.importedAt)}</div>
-            <div class="text-[11px] text-slate-400">${api ? `${f.rows} rows in the last import · ${f.added} new then · ${now} here now · total ${signedMoney(f.net, f.cur)}` : `${f.rows} rows in the report · ${f.added} added then · ${now} here now · report total ${signedMoney(f.net, f.cur)}`}</div>
+            <div class="text-[11px] text-slate-400">${api ? `${f.rows} rows in the last import · ${f.added} new then · ${now} here now · total ${signedMoney(curTo(f.net, f.cur), viewCur())}` : `${f.rows} rows in the report · ${f.added} added then · ${now} here now · report total ${signedMoney(curTo(f.net, f.cur), viewCur())}`}</div>
             <div class="text-[11px] ${f.checked ? "text-emerald-400" : "text-rose-400"}">${f.checked ? (api ? "✓ Every transaction CoinDCX sent is stored once" : "✓ Every row stored; totals match the report") : (api ? "⚠ The stored rows did not add up to what CoinDCX sent. Remove this; GitHub's next run imports it again." : "⚠ The stored rows did not add up to the report's total. Remove this file and upload it again.")}</div>
             ${api ? `<div class="text-[11px] text-slate-500">Added by GitHub's hourly CoinDCX import. Removed here, it comes back on the next run unless that workflow is turned off.</div>` : ""}
           </div>
@@ -30857,6 +30878,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.419', pr: 324, title: 'Every amount follows ₹ / $, and the menu shows the balance date', pts: ['The balance in the menu follows ₹ / $ on every Dashboard page and shows when it was read. On Open positions and other pages without the chart it stayed on an example figure, $29.45.', 'The Demo account follows ₹ / $ too: its amounts are converted, and so are the Demo lines on top of Signals and the Estimator. Before, it had a currency of its own.', 'Trade details, Trading Books, the CoinDCX import and report totals show only the currency you picked.'] },
       { v: '2026-12-26.418', pr: 323, title: 'Skipped alerts: Saved you or Cost you', pts: ['Signals → Auto trade → Skipped says it in words: Saved you (the alerts would have lost) or Cost you (they would have won), on every reason, every alert and the total.', 'Green is now good for you and red is bad on this page. The numbers are the same.'] },
       { v: '2026-12-26.417', pr: 321, title: 'Locked page: only Log in and About', pts: ['Without a login, no Settings section opens any more', 'One box takes a guest link or your setup code', 'Only this journal\'s own private repository opens it'] },
       { v: '2026-12-26.416', pr: 320, title: 'About: a note from Shiva', pts: ['Settings → About: who made this journal, and an email for questions and ideas.', 'Guests can\'t open Settings, so they get the same note from Made by Shiva.', 'Guests see only the version number: What\'s new and the older versions no longer open for them.'] },
