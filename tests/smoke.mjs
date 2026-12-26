@@ -15561,6 +15561,22 @@ async function liveVsBtRun(seed) {
     check(c.lvb === 'behind' && /Behind the backtest/.test(c.verdict) && /normal -2\.56R to \+4\.36R/.test(c.kpi), 'behind: ' + JSON.stringify(c));
     d = await dash();
     check(/behind its backtest/.test(d.lvb) && /-12\.00R on 12 trades/.test(d.lvb) && /\+0\.90R/.test(d.lvb), 'Dashboard says behind: ' + JSON.stringify(d));
+    // v.421: only the strategies on now are judged. The same 12 losses, placed by a slot since replaced (slot 2, by its id) while
+    // slot 1 alone is on: no red bar, too early at 0 trades, and the 12 on their own line. TL breaks turned off: the same.
+    const one = Object.assign({}, spec, { id: 'cmslot1', name: 'Trendline slot 1', grade: ['A'], ema: 'ext|coin|50|25', vol: 1.3 });
+    const by = (f, who) => { const j = JSON.parse(f); Object.values(j.orders).forEach((o, i) => { const w = who(i); if (w) Object.assign(o, { setup: 'custom', custom_id: w.id, setup_name: w.name }); }); return JSON.stringify(j); };
+    const only1 = cfg({ breaks: false, trend: false, custom: [one] }), offLine = () => page.evaluate(() => (document.getElementById('botLvbOff') || {}).innerText || '');
+    for (const [what, f] of [['old slot', by(file(Array(12).fill(-1), only1), () => spec)], ['breaks off', file(Array(12).fill(-1), only1)]]) {
+      await take(f, true);
+      c = await card(); d = await dash();
+      const off = await offLine();
+      check(c.lvb === 'early' && !d.lvb && /-12\.00R|−12\.00R/.test(off) && /12 closed trades/.test(off), what + ': not judged, own line: ' + JSON.stringify([c.lvb, d.lvb, off]));
+    }
+    // 12 losses of slot 1 itself after 3 wins of the old slot 2: judged, on its own 12 only (12 x 0.147 = +1.76R).
+    await take(by(file([1, 1, 1].concat(Array(12).fill(-1)), only1), i => i < 3 ? spec : one), true);
+    c = await card(); d = await dash();
+    check(c.lvb === 'behind' && /-12\.00R on 12 trades, the backtest expects \+1\.76R/.test(d.lvb) && /turned off are not counted/.test(d.lvb) && /3\.00R on 3 closed trades/.test(await offLine()), 'the strategy on now is still judged: ' + JSON.stringify([c.lvb, d.lvb]));
+    check(/nearest one saved\. It has no EMA, BTC volatility,/.test(c.src), 'says the backtest is only the nearest: ' + c.src);
     // Grade A + with-trend off: the Grade A baseline. Touches on: no baseline, no verdict.
     await take(file(RS, cfg({ trend: false, custom: [Object.assign({}, spec, { grade: ['A'] })] })), true);
     c = await card();

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.420">
+  <meta name="app-version" content="2026-12-26.421">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -25753,24 +25753,39 @@
       out.verdict = n < 10 ? "early" : dd > base.dd ? "deep" : tot < out.lo ? "behind" : tot > out.hi ? "ahead" : "ontrack";
       return out;
     }
+    // o => whether the strategy that placed the bot's order o is on now, as Live bot > Strategies has it (v.421).
+    function botOnNow(c) {
+      const mine = {}; botAddedLive(c).forEach(s => { if (s.on) s.ids.forEach(id => { mine[id] = 1; }); });
+      return o => { const k = botStratOf(o); if (k === "custom") return !!mine[o.id]; const on = c[BOT_STRATS.find(s => s.k === k).on]; return on !== false && on !== 0; };
+    }
+    // How a baseline differs from the added strategy the bot runs: the parts of it no replay in BOT_BASES has ("" = none).
+    function botBaseMiss(specs) {
+      const has = f => (specs || []).some(x => x && typeof x === "object" && f(x.bot || x));
+      return [[x => x.ema, "EMA"], [x => Number(x.vol) > 0, "BTC volatility"], [x => x.adx, "ADX"], [x => Number(x.partQ) > 0, "Partial"], [x => x.lp, "Losing phase"]].filter(y => has(y[0])).map(y => y[1]).join(", ");
+    }
     function botLvbFrom() { return state.ui.lvbFrom === "set" ? "set" : "all"; }
     function botLvbSet(v) { state.ui.lvbFrom = v === "set" ? "set" : "all"; save(); renderAll(); }
     // Everything the card and the Dashboard line need, for the window picked (all live trades, or since the bot's
-    // strategy settings last changed).
+    // strategy settings last changed). Only trades of the strategies on now are judged (v.421, lakky: "yes do it
+    // immediately", on the bar mixing in strategies turned off); the turned-off ones' own total is in v.off.
     function botLvbNow() {
-      const l = state.ui.botLive, c = botLiveCfg(), base = botBaseOf(c, l && Array.isArray(l.custom) ? l.custom : null), since = botStratSince(), mode = botLvbFrom();
+      const l = state.ui.botLive, c = botLiveCfg(), base = botBaseOf(c, l && Array.isArray(l.custom) ? l.custom : null), since = botStratSince(), mode = botLvbFrom(), on = botOnNow(c);
       const from = mode === "set" && since ? Math.floor(since / 1000) : 0;
-      const closed = botClosedLive(from), all = botOrders().filter(o => o.fill && o.fill >= from);
+      const every = botClosedLive(from), closed = every.filter(on), gone = every.filter(o => !on(o)), all = botOrders().filter(o => o.fill && o.fill >= from && on(o));
       const first = all.length ? Math.min(...all.map(o => o.fill)) : 0, weeks = first ? (Date.now() / 1000 - (from || first)) / (7 * 86400) : 0;
       const v = botLvbOf(closed.map(o => o.r), base, weeks, all.length);
       v.mode = mode; v.since = since; v.from = from;
-      v.before = since ? botClosedLive(0).filter(o => (o.exit || o.fill) < since / 1000).length : 0;
+      v.off = { n: gone.length, tot: sum(gone.map(o => o.r)) }; v.miss = base ? botBaseMiss(l && Array.isArray(l.custom) ? l.custom : c.custom) : "";
+      v.before = since ? botClosedLive(0).filter(o => on(o) && (o.exit || o.fill) < since / 1000).length : 0;
       return v;
     }
+    // The turned-off strategies' own line ("" with none), and which backtest it is held against.
+    function botLvbOffSay(v) { return v.off.n ? 'Turned-off strategies: ' + cxR(v.off.tot, 2) + ' on ' + cxN(v.off.n, 'closed trade') + '. Not counted above.' : ''; }
+    function botLvbBaseSay(v) { return v.miss ? 'the nearest one saved. It has no ' + v.miss + ', which your strategy uses, so read it as a rough guide' : 'the bot\'s settings now'; }
     function botLvbHtml() {
       const v = botLvbNow(), b = v.base, rf = x => (x >= 0 ? '+' : '') + x.toFixed(2) + 'R';
       const sinceTxt = v.since ? new Date(v.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-      const seg = '<div class="seg" id="lvbFrom">' + [['all', 'All live trades'], ['set', 'Since settings changed' + (sinceTxt ? ' (' + sinceTxt + ')' : '')]].map(([k, t]) => '<button type="button" data-lvbfrom="' + k + '" class="' + (k === v.mode ? 'on' : '') + '" onclick="botLvbSet(\'' + k + '\')">' + esc(t) + '</button>').join('') + '</div>';
+      const seg = '<div class="seg" id="lvbFrom">' + [['all', 'Strategies on now'], ['set', 'Since settings changed' + (sinceTxt ? ' (' + sinceTxt + ')' : '')]].map(([k, t]) => '<button type="button" data-lvbfrom="' + k + '" class="' + (k === v.mode ? 'on' : '') + '" onclick="botLvbSet(\'' + k + '\')">' + esc(t) + '</button>').join('') + '</div>';
       const VERD = { early: ['Too early to judge', '', 'Needs 10 closed trades; ' + v.n + ' so far.'], ontrack: ['On track', 'pro-pos', 'Live R is inside the range the backtest expects for ' + v.n + ' trades.'],
         ahead: ['Ahead of the backtest', 'pro-pos', 'Live R is above the range the backtest expects. Good, but check it is not one lucky week.'],
         behind: ['Behind the backtest', 'pro-neg', 'Live R is below the range the backtest expects for ' + v.n + ' trades. Worth a look: fills, exits or a setting that changed.'],
@@ -25787,11 +25802,11 @@
         + cell('Trades a week', v.wk != null ? v.wk.toFixed(1) : '—', 'backtest ' + b.wk + (v.wk == null ? ' · needs a week of trading' : ''), v.wk != null && (v.wk < b.wk / 2 || v.wk > b.wk * 2) ? 'pro-neg' : '')
         + cell('Max drawdown', v.dd ? rf(-v.dd) : '0R', 'backtest worst ' + rf(-b.dd), v.dd > b.dd ? 'pro-neg' : '')
         + '</div>';
-      h += '<div class="mt-2">' + seg + '</div>'
+      h += (v.off.n ? '<p class="pro-dim mt-1" id="botLvbOff">' + esc(botLvbOffSay(v)) + '</p>' : '') + '<div class="mt-2">' + seg + '</div>'
         + (v.mode === 'all' && v.before ? '<p class="pro-dim mt-1" id="botLvbMix">' + v.before + ' of these trades closed before the bot\'s strategy settings last changed (' + esc(sinceTxt) + '), under other settings.</p>' : '')
-        + (v.mode === 'set' && !v.since ? '<p class="pro-dim mt-1" id="botLvbMix">The saved versions of the bot\'s settings are not read yet, so this shows every live trade.</p>' : '')
-        + '<p class="pro-dim mt-1" id="botLvbSrc">' + (b ? 'Backtest: ' + esc(b.label) + ', the bot\'s settings now. ' + b.n + ' trades, ' + esc(b.span) + ' (' + esc(b.src) + '). Priced at the scanner\'s exits (alert SL, 1R / 2R / breakeven, fees in), not the bot\'s own trail, so a small gap in average R is normal. ' : '')
-        + 'Live: the bot\'s closed trades from its order log, real fills, fees in. Normal range = 2 standard errors either side of what the backtest expects.</p></div>';
+        + (v.mode === 'set' && !v.since ? '<p class="pro-dim mt-1" id="botLvbMix">The saved versions of the bot\'s settings are not read yet, so this shows every trade of the strategies on now.</p>' : '')
+        + '<p class="pro-dim mt-1" id="botLvbSrc">' + (b ? 'Backtest: ' + esc(b.label) + ', ' + esc(botLvbBaseSay(v)) + '. ' + b.n + ' trades, ' + esc(b.span) + ' (' + esc(b.src) + '). Priced at the scanner\'s exits (alert SL, 1R / 2R / breakeven, fees in), not the bot\'s own trail, so a small gap in average R is normal. ' : '')
+        + 'Live: closed trades of the strategies on now, from the bot\'s order log, real fills, fees in. Normal range = 2 standard errors either side of what the backtest expects.</p></div>';
       return h;
     }
 
@@ -25855,7 +25870,7 @@
         if (d.level === 'over') h += '<div id="dashDDAlert" data-botdd-level="over" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[12px] text-rose-200 mb-2"><b>⚠ Live bot past your drawdown limit:</b> ' + esc(botDDLine(d)) + (d.money > 0 ? ' (' + esc(botMoney(d.money)) + ')' : '') + '. <button type="button" class="underline" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Open Auto trade</button></div>';
         else if (d.level === 'near') h += '<div id="dashDDAlert" data-botdd-level="near" class="border border-amber-500/40 bg-amber-500/10 rounded-lg p-2.5 text-[12px] text-amber-200 mb-2">Live bot close to your drawdown limit: ' + esc(botDDLine(d)) + '. <button type="button" class="underline" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Open Auto trade</button></div>';
         const v = botLvbNow();
-        if (v.verdict === 'behind' || v.verdict === 'deep') h += '<div id="dashLvbAlert" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[12px] text-rose-200 mb-2"><b>Live bot behind its backtest:</b> ' + (v.tot >= 0 ? '+' : '') + v.tot.toFixed(2) + 'R on ' + v.n + ' trades, the backtest expects ' + (v.exp >= 0 ? '+' : '') + v.exp.toFixed(2) + 'R' + (v.verdict === 'deep' ? ' and its drawdown is past the backtest\'s worst' : '') + '. <button type="button" class="underline" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Open Auto trade</button></div>';
+        if (v.verdict === 'behind' || v.verdict === 'deep') h += '<div id="dashLvbAlert" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[12px] text-rose-200 mb-2"><b>Live bot behind its backtest:</b> ' + (v.tot >= 0 ? '+' : '') + v.tot.toFixed(2) + 'R on ' + v.n + ' trades, the backtest expects ' + (v.exp >= 0 ? '+' : '') + v.exp.toFixed(2) + 'R' + (v.verdict === 'deep' ? ' and its drawdown is past the backtest\'s worst' : '') + '.' + (v.off.n ? ' Strategies you turned off are not counted.' : '') + ' <button type="button" class="underline" onclick="state.ui.sigKind=\'auto\';save();switchTab(\'signals\')">Open Auto trade</button></div>';
       } catch (e) { return ''; }
       return h;
     }
@@ -29993,7 +30008,7 @@
       });
       return S.map((s, i) => {
         const os = by[i], cl = os.filter(o => o.status === "closed" && o.r != null), sp = s.sp;
-        return { id: s.id, label: s.label, on: !!sp, t: botStratTime(s.id), first: os.length ? Math.min.apply(null, os.map(o => o.fill || o.placed)) * 1000 : 0, risk: sp && Number((sp.bot || sp).risk) > 0 ? Number((sp.bot || sp).risk) : c.risk,
+        return { id: s.id, label: s.label, on: !!sp, ids: os.map(o => o.id), t: botStratTime(s.id), first: os.length ? Math.min.apply(null, os.map(o => o.fill || o.placed)) * 1000 : 0, risk: sp && Number((sp.bot || sp).risk) > 0 ? Number((sp.bot || sp).risk) : c.risk,
           x: { n: cl.length, w: cl.filter(o => o.r > 0).length, r: sum(cl.map(o => o.r)), pnl: sum(cl.map(o => o.pnl != null ? o.pnl : o.risk ? o.r * o.risk : 0)), open: os.filter(o => o.status === "open").length } };
       });
     }
@@ -30967,6 +30982,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.421', pr: 326, title: 'Live bot warning judges only the strategies that are on', pts: ['The red "Live bot behind its backtest" bar on the Dashboard counts only trades of the strategies on now. It mixed in the ones you turned off.', 'Signals → Auto trade → Against the backtest does the same, and the turned-off strategies have a line of their own there.', 'It also says when the backtest it compares with is only the nearest one saved. Nothing changes on the live bot.'] },
       { v: '2026-12-26.420', pr: 325, title: 'Faster everywhere, nothing removed', pts: ['Opening the journal no longer freezes the page: the alerts load in small steps, so the longest stall on a slow phone went from about 4 seconds to about 1.', 'Dashboard, Analysis and Signals draw faster, also after every filter tap.', 'Same features and same numbers: every view was compared with the version before.'] },
       { v: '2026-12-26.419', pr: 324, title: 'Every amount follows ₹ / $, and the menu shows the balance date', pts: ['The balance in the menu follows ₹ / $ on every Dashboard page and shows when it was read. On Open positions and other pages without the chart it stayed on an example figure, $29.45.', 'The Demo account follows ₹ / $ too: its amounts are converted, and so are the Demo lines on top of Signals and the Estimator. Before, it had a currency of its own.', 'Trade details, Trading Books, the CoinDCX import and report totals show only the currency you picked.'] },
       { v: '2026-12-26.418', pr: 323, title: 'Skipped alerts: Saved you or Cost you', pts: ['Signals → Auto trade → Skipped says it in words: Saved you (the alerts would have lost) or Cost you (they would have won), on every reason, every alert and the total.', 'Green is now good for you and red is bad on this page. The numbers are the same.'] },
@@ -33240,10 +33256,10 @@
             behind: ['Behind the backtest', ': live R is below the range it expects for ' + v.n + ' trades. Worth a look: fills, exits or a setting that changed.'], deep: ['The drawdown is deeper than the backtest\'s', ': live ' + R(-v.dd) + ', its worst over years was ' + (b ? R(-b.dd) : '') + '.'], nobase: ['No backtest for these settings', ': none saved matches the strategies the bot runs now, so there is nothing fair to compare with.'] }[v.verdict];
           const A3 = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3) + 'R', rows = !v.n ? [] : [['Total R', plTo(v.tot, R(v.tot)), b && R(v.exp), b && R(v.lo) + ' to ' + R(v.hi)], ['Average R', plTo(v.avg, A3(v.avg)), b && A3(b.avg), ''], ['Win rate', pct(v.win), b && b.win + '%', b && Math.max(0, Math.round(v.wLo)) + '% to ' + Math.min(100, Math.round(v.wHi)) + '%'],
             ['Trades a week', v.wk != null ? v.wk.toFixed(1) : 'needs a week', b && String(b.wk), ''], ['Max drawdown', v.dd ? '<span class="pl-neg">' + R(-v.dd) + '</span>' : '0R', b && R(-b.dd), b && 'its worst']];
-          return { q: 'Is live trading as good as the backtest?', act: set, a: ['', V[0], V[1]], ctl: '<div class="pl-seg sm" id="lvbFrom">' + [['all', 'All live trades'], ['set', 'Since the settings changed' + (day ? ' (' + day + ')' : '')]].map(x => plChip(x[0] === v.mode, esc(x[1]), "botLvbSet('" + x[0] + "')", 'data-lvbfrom="' + x[0] + '"')).join('') + '</div>',
-            note: v.mode === 'all' && v.before ? [{ id: 'botLvbMix', t: v.before + ' of these trades closed before the bot\'s strategy settings last changed (' + day + '), under other settings.' }] : v.mode === 'set' && !v.since ? [{ id: 'botLvbMix', t: 'The saved versions of the bot\'s settings are not read yet, so this shows every live trade.' }] : '',
+          return { q: 'Is live trading as good as the backtest?', act: set, a: ['', V[0], V[1]], ctl: '<div class="pl-seg sm" id="lvbFrom">' + [['all', 'Strategies on now'], ['set', 'Since the settings changed' + (day ? ' (' + day + ')' : '')]].map(x => plChip(x[0] === v.mode, esc(x[1]), "botLvbSet('" + x[0] + "')", 'data-lvbfrom="' + x[0] + '"')).join('') + '</div>',
+            note: v.mode === 'all' && v.before ? [{ id: 'botLvbMix', t: v.before + ' of these trades closed before the bot\'s strategy settings last changed (' + day + '), under other settings.' }] : v.mode === 'set' && !v.since ? [{ id: 'botLvbMix', t: 'The saved versions of the bot\'s settings are not read yet, so this shows every trade of the strategies on now.' }] : '',
             main: '<div id="botLvb" data-lvb="' + v.verdict + '">' + plTbl(b ? [['Number'], ['Live', 1], ['The backtest expects', 1], ['Normal range', 1]] : [['Number'], ['Live', 1]], rows.map(r => ['<b>' + r[0] + '</b>', r[1]].concat(b ? [r[2], r[3]] : [])), { id: 'botLvbKpi', cls: 'pl-stack t1 vt vt-9', empty: 'No closed live trade in this window yet.' }) + '</div>',
-            facts: [cxF('Live trades', cxInt(v.n), v.mode === 'set' && v.since ? 'since ' + day : 'closed, real fills'), b ? cxF('The backtest', cxInt(b.n) + ' trades', b.span) : null].filter(Boolean), how: (b ? 'Backtest: ' + b.label + ', the bot\'s settings now (' + b.src + '). Priced at the scanner\'s exits (alert SL, 1R / 2R / breakeven, fees in), not the bot\'s own trail, so a small gap in average R is normal. ' : '') + 'Live: the bot\'s closed trades from its order log, real fills, fees in. Normal range = 2 standard errors either side of what the backtest expects.' };
+            facts: [cxF('Live trades', cxInt(v.n), v.mode === 'set' && v.since ? 'since ' + day : 'closed, real fills'), b ? cxF('The backtest', cxInt(b.n) + ' trades', b.span) : null, v.off.n ? cxF('Turned-off strategies', R(v.off.tot), cxN(v.off.n, 'closed trade') + ', not judged', v.off.tot > 0 ? 'pos' : 'neg', 'botLvbOff') : null].filter(Boolean), how: (b ? 'Backtest: ' + b.label + ', ' + botLvbBaseSay(v) + ' (' + b.src + '). Priced at the scanner\'s exits (alert SL, 1R / 2R / breakeven, fees in), not the bot\'s own trail, so a small gap in average R is normal. ' : '') + 'Live: closed trades of the strategies on now, from the bot\'s order log, real fills, fees in. Normal range = 2 standard errors either side of what the backtest expects.' };
         },
         vs() {
           const days = botVsDays(), v = botVsBacktest(S, c, o, days), KIND = { same: 'Matches', diff: 'Different exit', missed: 'Missed by the bot', extra: 'Not in the backtest', open: 'Still open', off: 'Strategy off now' }, cmp = v.rows.length - v.n.off, off = v.n.diff + v.n.missed + v.n.extra, bad = v.rows.filter(r => r.kind !== 'same').concat(v.rows.filter(r => r.kind === 'same')), F = x => typeof x === 'number' ? '<b>' + plRv(x) + '</b>' : '<span class="pl-mut">' + esc(x) + '</span>', pg = vwPage(bad, 9, (state.ui.vwPg || {}).botVs, "vwPgSet('bot','botVs',$)");
