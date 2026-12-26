@@ -114,5 +114,50 @@ export function speedChecks() {
     const want = lpTypesOf(ps.filter(pr => isFinite(tgtAlertMs(pr.signal))).map(pr => ({ pr })));
     if (lpTypesOfPairs(ps).join() !== want.join()) bad.push('lpTypesOfPairs ' + t + ': ' + lpTypesOfPairs(ps).join() + ' vs ' + want.join());
   }
+
+  // v.420: your trades against the alerts, by the day index; the version it replaced went over every alert.
+  const wasSig = state.signals, wasTr = state.trades, days = ['2026-10-01', '2026-10-02', '2026-10-03'], syms = ['BTCUSD', 'ETHUSD', 'SOLUSD', 'MRVL', 'IDBI'], pick = a => a[Math.floor(rnd() * a.length)];
+  const hm = () => String(Math.floor(rnd() * 24)).padStart(2, '0') + ':' + String(Math.floor(rnd() * 60)).padStart(2, '0');
+  const oldMatch = (want, extra, trades) => {
+    const sigs = state.signals.concat(extra).filter(g => (g.kind || 'zone') === want), taken = {}, byDay = {};
+    sigs.forEach(g => { const k = g.date + '|' + g.side; (byDay[k] || (byDay[k] = [])).push(g); });
+    trades.forEach(t => {
+      const tm = toMin(t.time), cands = (byDay[t.date + '|' + t.direction] || []).filter(g => !taken[g.id] && symbolsAgree(t.symbol, g.symbol));
+      if (!cands.length) return;
+      const cost = g => { let c = g.filled === false ? 1000 : 0; const gm = toMin(g.time); if (gm != null && tm != null) { const d = tm - gm; c += d >= 0 ? d : 500 - d; } return c; };
+      cands.sort((x, y) => cost(x) - cost(y)); taken[cands[0].id] = t;
+    });
+    return sigs.map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
+  };
+  const ids = ps => ps.filter(p => p.trade).map(p => p.signal.id + '>' + p.trade.id).join();
+  try {
+    for (let k = 0; k < 12; k++) {
+      const mk = (id, n) => Array.from({ length: n }, (_, i) => { const kind = pick(['zone', 'fib', 'trendline']), line = i % 7, symbol = pick(syms); return Object.assign({ id: id + i, key: kind === 'trendline' ? 'tl|' + symbol + '|4h|' + (line % 2) + '|' + line + '|9' + (rnd() < 0.3 ? '|br' : '') + '@' + i : kind + '|' + i, date: pick(days), time: hm(), side: pick(['long', 'short']), symbol, entry: 100 + rnd(), stop: 99, timeframe: '4H' }, kind === 'zone' ? {} : { kind }, rnd() < 0.3 ? { filled: false } : {}); });
+      state.signals = mk('g', 300); const extra = mk('x', 20);
+      state.trades = Array.from({ length: 40 }, (_, i) => ({ id: 't' + i, accountId: state.accounts[0].id, symbol: pick(['BTCUSDT', 'ETHUSD', 'SOL', 'MRVLBUSD', 'IDBI Bank']), direction: pick(['long', 'short']), date: pick(days), time: hm(), entry: 100 + rnd(), qty: 1 }));
+      const ts = signalTrades().sort(byWhen);
+      ['zone', 'fib', 'trendline'].forEach(kd => {
+        if (ids(matchedPairs(kd, extra, ts)) !== ids(oldMatch(kd, extra, ts))) bad.push('matchedPairs ' + kd + ' ' + k);
+        const h = hiddenBookIds(), a = matchSignals(kd), b = oldMatch(kd, [], ts.filter(t => !h[t.accountId]));
+        if (a.length !== b.length || a.some((p, i) => p.signal !== b[i].signal || p.trade && !b[i].trade || !p.trade && b[i].trade) || ids(a) !== ids(b)) bad.push('matchSignals ' + kd + ' ' + k);
+        if (firstSigDate(kd) !== (state.signals.filter(g => (g.kind || 'zone') === kd).map(g => g.date).sort()[0] || null)) bad.push('firstSigDate ' + kd);
+      });
+      // Only the traded symbols' alerts give each trade the same alert as every symbol's.
+      const full = setupAlertIndex(), few = setupAlertIndex(ts.slice(0, 6));
+      ts.slice(0, 6).forEach(t => { const a = classifyTrade(t, full), b = classifyTrade(t, few); if ((a && a.sig.id + a.rule) !== (b && b.sig.id + b.rule)) bad.push('setupAlertIndex(trades) ' + t.symbol); });
+    }
+    // Sorted in place: the kept places start again.
+    state.signals = [{ id: 'b', date: days[1], time: '10:00', side: 'long', symbol: 'BTCUSD' }, { id: 'a', date: days[0], time: '10:00', side: 'long', symbol: 'BTCUSD' }];
+    matchSignals('zone'); sortSignals();
+    if (matchSignals('zone').map(p => p.signal.id).join() !== 'a,b') bad.push('matchSignals after sortSignals');
+  } finally { state.signals = wasSig; state.trades = wasTr; }
+
+  // v.420: one filter on the view and on the same view before Coins, each alert asked once.
+  const pre = Array.from({ length: 200 }, (_, i) => ({ i })), sub = pre.filter(x => x.i % 3), odd = x => x.i % 2 === 1;
+  let asked = 0; const [k1, k2] = keepBoth(sub, pre, x => { asked++; return odd(x); });
+  if (!same(k1, sub.filter(odd)) || !same(k2, pre.filter(odd)) || asked !== pre.length) bad.push('keepBoth: ' + k1.length + ' / ' + k2.length + ', asked ' + asked);
+  const [k3, k4] = keepBoth(pre, pre, odd); if (k3 !== k4 || !same(k3, pre.filter(odd))) bad.push('keepBoth on one list');
+  // The exit rules are read again when a setting behind them changes.
+  const uiWas = state.ui.sigTgt; inSigScope(() => { state.ui.sigTgt = '1R'; const a = outRules().tg; state.ui.sigTgt = '2R'; const b = outRules().tg; if (!a || a.k !== '1R' || !b || b.k !== '2R') bad.push('outRules'); }); state.ui.sigTgt = uiWas;
   return bad;
 }

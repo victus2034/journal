@@ -29,6 +29,7 @@ import { speedChecks } from './speed-checks.mjs';
 import { openLive } from '../tools/live-page.mjs';
 import { collectWeek, weekMessage, weekRange } from '../tools/weekly-summary.mjs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 const jsQR = createRequire(import.meta.url)('jsqr');
 
 // Several checks run at a time: one that wants a tool quiet mutes that tool's lines (muted.run), not everyone's.
@@ -321,10 +322,10 @@ async function currencyRun(seed) {
     const an = await page.evaluate(() => ({ body: document.getElementById('anBody').innerText, brokers: [...document.querySelectorAll('#anBrokers tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()) }));
     check(an.body.includes('₹') && !an.body.includes('$'), 'Analysis trade list not in rupees: ' + an.body.slice(0, 200));
     check(an.brokers.some(l => l.startsWith('Test Crypto USD @ ₹85 ' + (cryNet >= 0 ? '+' : '') + inr(cryNet * 85))), 'results by broker in rupees: ' + an.brokers.join(' | '));
-    // The inspector shows the rupee figure and the book's own dollars.
-    const insp = await page.evaluate(() => { const t = statScoped().find(x => x.id === 'tr1'); openInspector(t); return { pnl: document.getElementById('inspPnl').innerText, fees: document.getElementById('inspFees').innerText }; });
+    // The inspector shows rupees only (v.419), and the coin's prices without a sign.
+    const insp = await page.evaluate(() => { const t = statScoped().find(x => x.id === 'tr1'); openInspector(t); return { pnl: document.getElementById('inspPnl').innerText, fees: document.getElementById('inspFees').innerText, px: ['inspEntry', 'inspExit'].map(i => document.getElementById(i).innerText) }; });
     const p1 = pnlOf(seed.trades.find(t => t.id === 'tr1')), sg = p1 >= 0 ? '+' : '';
-    check(insp.pnl === sg + inr(p1 * 85) + ' (' + sg + usd(p1) + ')' && insp.fees === inr(0.1 * 85) + ' (' + usd(0.1) + ')', 'inspector: ' + JSON.stringify(insp) + ' expected ' + p1);
+    check(insp.pnl === sg + inr(p1 * 85) && insp.fees === inr(0.1 * 85) && insp.px.every(x => /^[\d,.]+$/.test(x)), 'inspector: ' + JSON.stringify(insp) + ' expected ' + p1);
     await page.evaluate(() => closeInspector());
     // A book's rate is changed in its editor and used everywhere.
     await page.evaluate(() => { switchTab('data'); openBookEditor('acc_cry'); });
@@ -1001,7 +1002,7 @@ async function coindcxRun(seed) {
     s = await sync();
     check(s.ok && s.changed === false, 'second sync: ' + JSON.stringify(s));
     c = await card();
-    check(c.badge === 'Importing' && !c.bad && c.status.startsWith(`${NEW_ROWS} CoinDCX rows in the journal, last changed `) && c.status.endsWith(' Wallet: ₹8,144.78 INR futures · $82.02 USDT futures.'), 'card after import: ' + JSON.stringify(c));
+    check(c.badge === 'Importing' && !c.bad && c.status.startsWith(`${NEW_ROWS} CoinDCX rows in the journal, last changed `) && c.status.endsWith(' Wallet: ₹8,144.78 INR futures · ₹8,144.59 USDT futures.'), 'card after import: ' + JSON.stringify(c));
 
     // CoinDCX's own wallet is the CoinDCX books' balance, not one worked out from the trades.
     const wal = stored().backtest.files.find(f => f.id === 'cdx-api').wallet;
@@ -1054,7 +1055,7 @@ async function coindcxRun(seed) {
       return out;
     });
     check(dhanBal.id === 'rep-dhan-inr' && dhanBal.bal === dhanBal.computed && dhanBal.bal === 5, 'a Dhan report book: ' + JSON.stringify(dhanBal));
-    check((bal.books.match(/· CoinDCX wallet/g) || []).length === 2 && bal.books.includes('₹8,144.78') && bal.books.includes('$82.02'), 'Trading Books: ' + bal.books);
+    check((bal.books.match(/· CoinDCX wallet/g) || []).length === 2 && (bal.books.match(/Balance \$82\.02/g) || []).length === 2 && !/₹[\d,]+\.\d\d/.test(bal.books), 'Trading Books: ' + bal.books);
 
     // The fills sit on the file after the wallet, each in the journal's own shape and on the Indian clock.
     const cdxRec = stored().backtest.files.find(f => f.id === 'cdx-api'), fl = cdxRec.fills || [];
@@ -1145,7 +1146,7 @@ async function coindcxRun(seed) {
     check(r.code === 0 && JSON.stringify(r.puts) === '["CoinDCX import working again"]' && !('note' in stored().backtest.files.find(f => f.id === 'cdx-api')), 'recovered: ' + JSON.stringify(r));
     await sync();
     c = await card();
-    check(c.badge === 'Importing' && !c.bad && / Wallet: ₹8,144\.78 INR futures/.test(c.status), 'card after recovering: ' + JSON.stringify(c));
+    check(c.badge === 'Importing' && !c.bad && / Wallet: \$82\.02 INR futures/.test(c.status), 'card after recovering: ' + JSON.stringify(c));
     bal = await balances();
     check(bal.cdx.tag === bal.cdxWhen && BAL_TIME.test(bal.cdx.tag) && !/failing/.test(bal.cdx.title) && !/import failing/.test(bal.books) && (bal.books.match(/· CoinDCX wallet/g) || []).length === 2, 'wallet after recovering: ' + JSON.stringify(bal));
     check(await page.evaluate(() => { state.ui.account = 'rep-coindcx-inr'; renderAll(); const on = document.getElementById('topBalLive').className.includes('emerald'); state.ui.account = 'all'; renderAll(); return on; }), 'wallet tag is not green again');
@@ -1775,8 +1776,9 @@ async function deltaShareRun(seed) {
   const errs = [];
   const check = (ok, what) => { if (!ok) errs.push(what); };
   const deltaAsks = [];
-  const open = async (vp, s) => {
+  const open = async (vp, s, look) => {
     const ctx = await browser.newContext({ viewport: vp });
+    if (look === 'new') await ctx.addInitScript(() => { window.__oldLook = false; });
     await ctx.route(url => !url.href.startsWith(base), r => { if (/delta\.exchange\/v2\/(wallet|fills)/.test(r.request().url())) deltaAsks.push(r.request().url()); return r.abort(); });
     await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(s || seed));
     const page = await ctx.newPage();
@@ -1866,6 +1868,20 @@ async function deltaShareRun(seed) {
       return { key: state.delta.key || '', sec: state.delta.secret || '', stored: localStorage.getItem('tapeAndTarget.v2').includes('dk-OLD'), live: state.delta.liveBalance && state.delta.liveBalance.value, steps: document.getElementById('dxPcSteps').innerText, badge: document.getElementById('deltaStatusBadge').innerText }; });
     check(!k.key && !k.sec && !k.stored && k.live === 0.02 && k.steps === '' && k.badge === 'Importing', 'PC import works, old key kept: ' + JSON.stringify(k));
     await pc.ctx.close();
+
+    // The menu's balance on a Dashboard view without the chart (lakky, 26 Dec: $29.45 with ₹ picked, no date):
+    // opened there it is the real figure, in the currency picked, with the time it was read.
+    const op = await open({ width: 1366, height: 900 }, Object.assign({}, seed, { delta: { liveBalance: { value: 50, field: 'net equity', at: Date.now() - 600e3 } }, ui: Object.assign({}, seed.ui, { allCur: 'INR', month: 'current', vw: { dash: 'open' } }) }), 'new');
+    const menu = await op.page.evaluate(() => {
+      const read = () => { const t = document.getElementById('topBalLive'); return [document.getElementById('topBalVal').innerText, money(sum(viewBooks().map(a => balIn(a, viewCur()))), viewCur()), t.classList.contains('hidden') ? '' : t.innerText, balTimeText(liveDeltaBalance.at)]; };
+      state.ui.account = deltaAccountId();
+      const first = document.getElementById('topBalVal').innerText, out = { view: document.getElementById('view-dashboard').dataset.dv, first };
+      ['USD', 'INR'].forEach(c => { state.ui.allCur = c; renderAll(); out[c] = read(); });
+      return out;
+    });
+    check(menu.view === 'open' && menu.first.includes('₹') && menu.USD[0] === '$50.00' && menu.INR[0].includes('₹') && menu.INR[0] === menu.INR[1] && menu.INR[2] !== '' && menu.INR[2] === menu.INR[3], 'menu balance on Open positions: ' + JSON.stringify(menu));
+
+    await op.ctx.close();
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
@@ -4122,9 +4138,14 @@ async function demoAccountRun(seed) {
     t = await text();
     check(t.includes('Final balance $' + b.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })), 'no fees → $' + b.toFixed(2) + ': ' + t.slice(0, 500));
     await page.evaluate(() => setSigNoFee(false));
-    // Rupees, then reset to $100 at 1%.
+    // ₹ / $ (v.419, lakky 26 Dec): the journal's one switch. The same account at ₹85 (Delta), the same return, no $ left; an edit that
+    // is not about money keeps the amounts as typed; back on $ it is $1,000 and $10 again. Then reset to $100 at 1%.
     await page.click('#sigDemo button[data-cur="INR"]');
-    check((await text()).includes('Final balance ₹1,010.00'), 'rupee label: ' + (await text()).slice(0, 400));
+    t = await text();
+    check(t.includes('Final balance ₹85,850.00') && t.includes('Return +1.00%') && !/\$\d/.test(t) && await topDD() === 'Demo −2.0% · ₹86,700 → ₹85,000', 'in rupees: ' + await topDD() + ' ' + t.slice(0, 500));
+    check(await page.evaluate(() => { demoSetBy('week'); demoMark(20); const k = state.ui.sigDemo; return [state.ui.allCur, k.cur, k.start, k.fixed, k.by, k.ddMark].join(); }) === 'INR,USD,1000,10,week,20', 'amounts kept as typed: ' + await page.evaluate(() => JSON.stringify(state.ui.sigDemo)));
+    await page.evaluate(() => { [...document.querySelectorAll('#allCurSwitch button')].find(b => b.innerText.includes('$')).click(); });
+    check((await text()).includes('Final balance $1,010.00'), 'the top bar\'s switch turns it back: ' + (await text()).slice(0, 300));
     await page.click('#sigDemo button:has-text("Reset")');
     await realOff();
     check((await text()).includes('Final balance $100.94'), 'reset to $100 at 1%: ' + (await text()).slice(0, 400));
@@ -4303,7 +4324,7 @@ async function demoWithdrawRun(seed) {
     await page.evaluate(() => { state.ui.sigDemo.wd = false; save(); renderSigEstNow(); });
     check((await text('#sigEstStats')) === estOn && !(await text('#sigEstMoney')).includes('withdrawals'), 'estimator the same with withdrawals on or off');
     // ₹ 1,000: turning it on sets ₹2,000; Off goes back to the plain result; Reset turns it off.
-    await page.evaluate(() => { state.ui.sigDemo = { start: 1000, cur: 'INR', mode: 'pct', pct: 10, real: false, wd: false, wdAt: 200, wdFixed: 5000 }; save(); setSigSec('demo'); });
+    await page.evaluate(() => { state.ui.allCur = 'INR'; state.ui.sigDemo = { start: 1000, cur: 'INR', mode: 'pct', pct: 10, real: false, wd: false, wdAt: 200, wdFixed: 5000 }; save(); setSigSec('demo'); });
     await page.click('#sigDemo button[data-wd="1"]');
     st = await page.evaluate(() => state.ui.sigDemo);
     check(st.wdAt === 2000 && st.wdFixed === 1000 && (await text('#sigDemoWdLine')).includes('at ₹2,000.00 or more') && /1 withdrawal \(\d+ Oct\) ₹[\d,.]+ Left in the account/.test(await text('#sigDemoWdLine')), '₹1,000 start: target ₹2,000: ' + JSON.stringify(st) + ' ' + (await text('#sigDemoWdLine')));
@@ -4313,7 +4334,7 @@ async function demoWithdrawRun(seed) {
     await page.click('#sigDemo button:has-text("Reset")');
     st = await page.evaluate(() => state.ui.sigDemo);
     check(st.wd === false && !(await page.$('#sigDemoWdLine')), 'reset turns withdrawals off');
-    await page.evaluate(() => { state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false }; save(); renderSigDemoNow(); });
+    await page.evaluate(() => { state.ui.allCur = 'USD'; state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false }; save(); renderSigDemoNow(); });
     check((await text('#sigDemoStats [data-demo="end"]')) === offEnd, 'off: same as before withdrawals: ' + offEnd);
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
@@ -5593,7 +5614,7 @@ async function demoUpRun(seed) {
         resultR: r, hasReportR: true, price: 100, entry: 100, stop: 98, fillTs: ts(day, '10:00'), endTs: ts(day, '20:00') });
       state.signals = [g(1, 'SOLUSD', '2026-08-17', 30), g(2, 'ETHUSD', '2026-08-18', 2), g(3, 'XRPUSD', '2026-08-19', -1)];
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: true, sigSec: 'demo' });
-      state.ui.sigDemo = { start: 10000, cur: 'INR', mode: 'pct', pct: 2, real: false };
+      state.ui.allCur = 'INR'; state.ui.sigDemo = { start: 10000, cur: 'INR', mode: 'pct', pct: 2, real: false };
       sigViewMemo = null; switchTab('signals'); renderAll();
     });
     const now = () => page.evaluate(() => demoLast ? { n: demoLast.run.trades.length, r: demoLast.run.trades.map(t => +(t.pnl / t.x.r).toFixed(2)).join(), up: demoLast.cfg.up } : null);
@@ -5717,7 +5738,7 @@ async function botUpPhaseRun(seed) {
     const said = await row(), fx = await page.evaluate(() => __fx);
     check(/until ₹15,000, then .* from ₹15,000, .* from ₹20,000/.test(said) && !/NaN|undefined|not set/.test(said), 'said in money: ' + said);
     v = await set(); check(Math.abs(v[1] * fx - 10000) < 0.01 && Math.abs(v[3] * fx - 50) < 0.01, 'kept in USDT: ' + JSON.stringify(v));
-    await page.evaluate(() => { state.ui.sigDemo = Object.assign({}, DEMO_DEF, { bot: true, cur: 'INR', start: 20000 }); });
+    await page.evaluate(() => { state.ui.allCur = 'INR'; state.ui.sigDemo = Object.assign({}, DEMO_DEF, { bot: true, cur: 'INR', start: 20000 }); });
     const demo = () => page.evaluate(() => { const f = c => c.up && [c.up.kind, c.up.start, Math.round(c.up.step), Math.round(c.up.add)]; return JSON.stringify([f(demoCfg()), f(demoCfg(false, true)), demoOwn(demoCfg().bot).indexOf('up') !== -1]); });
     check(await demo() === '[["add",20000,5000,50],["add",20000,5000,50],false]', 'the Demo follows the bot: ' + await demo());
     await page.evaluate(() => demoUp('')); check(await demo() === '[null,["add",20000,5000,50],true]', 'off in the Demo only: ' + await demo());
@@ -10156,7 +10177,7 @@ async function autoTradeRun() {
       setSigKind('trendline'); const tlTgt = state.ui.sigTgt; document.getElementById('sigSlotSave').click(); out.tl = slotPicked('trendline') === 1 && state.sigSlots.trendline[0].cfg.sigTgt === tlTgt && state.sigSlots.trendline[0].cfg.mktFilter === 'wtr';
       setSigKind('fib'); out.bar = document.getElementById('sigSlotBar').getClientRects().length > 0; out.fibEmpty = slotPicked('fib') === 0 && !document.querySelector('#sigSlotSeg .sl-dot.on, #sigSlotSeg button.on');
       state.ui.sigTgt = '2R'; renderSignalsTable(); btn().click();
-      out.s1 = slotPicked('fib') === 1 && btn().disabled && /Slot 1 · saved/.test(note()) && !/changed since/.test(note());
+      out.s1 = slotPicked('fib') === 1 && btn().disabled && /^Fib .*2R · saved/.test(note()) && !/changed since/.test(note());
       state.ui.sigTgt = '1R'; renderSignalsTable(); out.changed = /changed since/.test(note()) && btn().textContent === 'Save changes';
       document.querySelector('#sigSlotSeg [data-slot="2"]').click(); out.empty2 = state.ui.sigTgt === '1R' && btn().textContent === 'Save here';
       btn().click(); out.s2 = state.sigSlots.fib[1].cfg.sigTgt === '1R';
@@ -10189,7 +10210,7 @@ async function autoTradeRun() {
       state.sigSlots = keep.slots; state.ui.sigSlotOn = keep.on; state.sync = keep.sync; renderSignalsTable();
       return out;
     });
-    check(/Slot 1 is empty.*Trendline tab has slot 1 saved$/.test(where.other) && /synced 6 Dec/.test(where.last) && /not synced yet$/.test(where.newer) && !/not synced|Trendline tab/.test(where.synced), 'slot sync line: ' + JSON.stringify(where));
+    check(/^Empty: .*Trendline tab has 1 saved$/.test(where.other) && /synced 6 Dec/.test(where.last) && /not synced yet$/.test(where.newer) && !/not synced|Trendline tab/.test(where.synced), 'slot sync line: ' + JSON.stringify(where));
     // Kept on the device: back after a reload (read before the slot code's constants).
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
@@ -10279,7 +10300,7 @@ async function autoTradeRun() {
     const adGot = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => ({ kind: sigKind(), tgt: state.ui.sigTgt, rows: Object.fromEntries(sigView.pairs.map(pr => { const o = outcomeOf(pr); return [String(pr.signal.key || pr.signal.id), o ? o.r : null]; })) }))));
     const adKeys = Object.keys(adWant), adDiff = adKeys.filter(x => adGot.rows[x] == null || Math.abs(adGot.rows[x] - adWant[x]) > 1e-9);
     const adBad = Object.entries(ad).filter(([k, v]) => !['list', 'id', 'name', 'cfg', 'bot', 'why', 'err'].includes(k) && v !== true).map(([k]) => k);
-    check(!adBad.length && ad.list === 'fib2,trendline1' && ad.name === 'Fib slot 2' && ad.cfg === '1R' && ad.err === '110'
+    check(!adBad.length && ad.list === 'fib2,trendline1' && /^Fib .*1R$/.test(ad.name) && ad.cfg === '1R' && ad.err === '110'
       && adGot.kind === 'fib' && adGot.tgt === '1R' && adKeys.length > 0 && !adDiff.length, 'add / remove strategies: ' + adBad.join(', ') + ' ' + JSON.stringify(ad) + ' diff ' + adDiff.length + '/' + adKeys.length);
     const adRem = await page.evaluate(id => { setSigKind('auto'); botStratRemove(id); botStratRemove(id); const r = !botLast.sets.some(x => x.s.k === id) && !document.querySelector('[data-botback="' + id + '"]') && !botStratList().length; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable(); return r; }, ad.id);
     check(adRem, 'an added strategy is removed for good');
@@ -10336,7 +10357,7 @@ async function autoTradeRun() {
       signalsLoaded = true; botCustomRefresh();
       const mine = botStratList()[0];
       out.refresh = botDraftOn() && sorted(mine.bot) === sorted(BOT1) && !mine.why.length;
-      out.says = botChanges(botWanted(false).cfg, botWanted(true).cfg).join() === 'Added strategies: Trendline slot 1 (backtest only) → Trendline slot 1 (live)';
+      out.says = botChanges(botWanted(false).cfg, botWanted(true).cfg).join() === 'Added strategies: TL Grade A+B with trend 2R (backtest only) → TL Grade A+B with trend 2R (live)';
       renderSignalsTable();
       out.card = ((document.querySelector('#botSetups [data-botlive="cslot01"]') || {}).textContent || '') === 'Live bot trades it once saved in Settings → Auto trade';
       // saved, and the bot has taken it: nothing to say. A bot that does not know the three filters is named.
@@ -10345,7 +10366,7 @@ async function autoTradeRun() {
       const report = custom => { state.ui.botLive = cleanBotLive(Object.assign(botLiveOf({ config: { custom }, settings: { at, used: ['custom'], bad: [], own: {} } }), {})); return botSyncIssues(); };
       out.same = report([one.bot]).length === 0;
       const aged = Object.assign({}, one.bot); ['ema', 'vol', 'adx', 'asset'].forEach(k => delete aged[k]);
-      out.aged = report([aged]).join() === 'Trendline slot 1: the bot runs it with a different Assets, EMA, BTC volatility, ADX (an older bot that does not know it)';
+      out.aged = report([aged]).join() === 'TL Grade A+B with trend 2R: the bot runs it with a different Assets, EMA, BTC volatility, ADX (an older bot that does not know it)';
       out.agedIs = botSyncIssues();
       state.ui.botLive = keep.live; state.ui.botSaved = keep.saved; if (keep.draft) state.ui.botDraft = keep.draft; else delete state.ui.botDraft;
       signalsLoaded = keep.loaded; botSetMemo = null; save(); renderSignalsTable();
@@ -10489,13 +10510,17 @@ async function autoTradeRun() {
       // Skipped opens on every skipped alert (v.390), the bot's own log one tap away.
       const src = k => { const e = document.querySelector('[data-botskipsrc="' + k + '"]'); return e ? [+e.textContent.replace(/[^0-9]/g, ''), e.getAttribute('aria-pressed') || e.className] : [-1]; }, inAll = () => +(document.querySelector('#botSkipCats [data-botskipcat=""]') || { textContent: '-1' }).textContent.match(/-?\d+/)[0];
       const s0 = src(''), n0 = inAll(), rows0 = document.querySelectorAll('#botSkipTable [data-botskip]').length;
+      // v.418: in words, and green = good for you: a skipped loser saved you, a skipped winner cost you.
+      const vr = botSkipRules(botRecent(res, c, sigPeriodRange(), true)).filter(r => r.r != null), sumR = vr.reduce((t, r) => t + r.r, 0), allChip = document.querySelector('#botSkipCats [data-botskipcat=""]');
+      out.did = [[-2, 'Saved you 2.00R', 'pos'], [1.5, 'Cost you 1.50R', 'neg'], [0, 'Made no difference', '']].every(x => botSkipDid(x[0]).t === x[1] && botSkipDid(x[0]).tone === x[2]) && (!vr.length || (allChip.textContent.includes(botSkipDid(sumR).t) && !!allChip.querySelector(sumR < 0 ? '.pl-pos' : '.pl-neg')))
+        && [...document.querySelectorAll('#botSkipTable [data-botskip] td:last-child b')].every(e => /If taken: \+/.test(e.title) ? !!e.querySelector('.pl-neg') && /^Cost you/.test(e.textContent) : !!e.querySelector('.pl-pos') && /^Saved you/.test(e.textContent)); out.didN = [vr.length, sumR, allChip.textContent];
       botSkipSrcSet('bot'); const logN = src('bot')[0], nLog = document.querySelectorAll('#botSkipTable [data-botskip]').length, says = document.getElementById('botSkipSince').textContent;
       out.skipPage = s0[0] === nS && n0 === nS && rows0 === Math.min(7, nS) && logN === botSkipAll(botSetups().S, c, sigPeriodRange(), true).rows.length && nLog === Math.min(7, logN) && /real bot/.test(says); out.skipN = [s0[0], n0, rows0, logN, nLog];
       delete state.ui.botSkipSrc; window.__oldLook = old; plSync();
       save(); renderSignalsTable();
       return out;
     });
-    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && skw.skipPage && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && skw.skipPage && skw.did && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // v.393 Account manager (lakky, 2026-12-24: "nothing gives right data"): the goal sets the risk and the capital, every page moves
     // with what is typed, the trades are the backtest played with that capital as the wallet, and the bot's settings stay as they were.
     const acm = await page.evaluate(() => {
@@ -12725,7 +12750,7 @@ async function bestSettingsRun() {
         sigEmaData.clear(); emaWas.forEach((v, k) => sigEmaData.set(k, v)); sigEmaMemo.clear();   // the made-up candles go: the card's results were read without them
         return out;
       });
-      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, right after Estimator (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
+      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Realistic') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Realistic') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, after Estimator and Realistic (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
       check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Holds up|Likely luck|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
       check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
@@ -14047,7 +14072,7 @@ async function botSettingsRun(seed) {
     check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botPend [data-botpendsend="breaks"]')) && !(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a built-in off in the draft only leaves the cards, with Remove from the bot');
     await page.evaluate(() => botDraftPut('custom', [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }]));
     const cTxt = await txt('#botStrats [data-botcustom="cabcdef"]');
-    check(/Trendline slot 2/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
+    check(/^TL 1\.5R/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
     await page.click('#botStrats [data-botsetrem="cabcdef"]');
     check(/Tap again/.test(await txt('#botStrats [data-botsetrem="cabcdef"]')), 'Remove asks once');
     await page.click('#botStrats [data-botsetrem="cabcdef"]');
@@ -14179,7 +14204,7 @@ async function botSettingsRun(seed) {
     await page.click('#botStrats [data-botsetrem="cother1"]');
     await putsNow(n0 + 2);
     const rm2 = puts[n0 + 1] || { settings: {} };
-    check(dialogs.length === 1 && /^Remove Trendline slot 2 from the LIVE bot/.test(dialogs[0]) && !(rm2.settings.custom || []).length && rm2.settings.trend === false && !(await page.$('#botStrats [data-botcustom="cother1"]')), 'an added strategy is removed from the file: ' + JSON.stringify(rm2.settings));
+    check(dialogs.length === 1 && /^Remove TL 1\.5R from the LIVE bot/.test(dialogs[0]) && !(rm2.settings.custom || []).length && rm2.settings.trend === false && !(await page.$('#botStrats [data-botcustom="cother1"]')), 'an added strategy is removed from the file: ' + JSON.stringify(rm2.settings));
     // the write fails: Add back stays in the draft, Not saved yet; Save failing keeps the draft too
     putFail = true; dialogs = [];
     await page.click('#botSetAddBar [data-botsetback="trend"]');
@@ -14229,17 +14254,17 @@ async function botSettingsRun(seed) {
     check(/Backtest only: /.test(await addRow('fib1')) && !(await page.$('#botSetAddList [data-botaddlive="fib1"]')) && /Add to live bot Backtest first$/.test(await addRow('trendline1')) && /Partial 50% at 1R · Losing phase/.test(await addRow('trendline1')), 'each slot says what it is: ' + await addRow('fib1') + ' / ' + await addRow('trendline1'));
     const n1 = puts.length;
     answer = false; dialogs = []; await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await page.waitForTimeout(200);
-    check(puts.length === n1 && /^Add Trendline slot 1 to the LIVE bot \(real money\)\?/.test(dialogs[0] || '') && /Risk .* a trade/.test(dialogs[0]) && await page.evaluate(() => !botStratList().length), 'it asks first, Cancel adds nothing: ' + dialogs[0]);
+    check(puts.length === n1 && /^Add TL 2R to the LIVE bot \(real money\)\?/.test(dialogs[0] || '') && /Risk .* a trade/.test(dialogs[0]) && await page.evaluate(() => !botStratList().length), 'it asks first, Cancel adds nothing: ' + dialogs[0]);
     answer = true; await page.evaluate(() => { botDraftPut('risk', 3); botStratAdd('trendline', 2); botAddOpen = true; renderBotSettings(); });
     check(/not saved to the bot yet/.test(await addRow('trendline2')), 'Backtest first: on this device only: ' + await addRow('trendline2'));
     await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await putsNow(n1 + 1);
     const added = (puts[n1] || { settings: {} }).settings, left = await page.evaluate(() => [botDraftSet().risk, botStratList(botWanted(true).cfg).map(x => x.name).join(), botStratList(botWanted(false).cfg).map(x => x.name).join()].join(' | '));
     check(puts.length === n1 + 1 && (added.custom || []).length === 1 && added.custom[0].bot && added.custom[0].bot.partQ === 50 && added.custom[0].bot.lp && !('risk' in added), 'only that strategy is written, with its Partial and phase: ' + JSON.stringify(added).slice(0, 300));
-    check(left === '3 | Trendline slot 2,Trendline slot 1 | Trendline slot 1', 'the rest of the draft stays a draft: ' + left);
+    check(left === '3 | TL RS TL BR 2R,TL 2R | TL 2R', 'the rest of the draft stays a draft: ' + left);
     await page.evaluate(() => { botAddOpen = true; renderBotSettings(); });
     check(/On the live bot$/.test(await addRow('trendline1')) && !(await page.$('#botSetAddList [data-botaddlive="trendline1"]')), 'it cannot go in twice: ' + await addRow('trendline1'));
     check(/On the live bot/.test(await txt('#botStrats')) && !/once saved/.test(await txt('#botStrats [data-botcustom="' + added.custom[0].id + '"]')), 'its card says it is on the bot');
-    if (process.env.SHOT) { await page.addStyleTag({ content: '#toastContainer{display:none!important}' }); await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; renderBotSettings(); }); for (const w of [1536, 820, 393]) { await page.setViewportSize({ width: w, height: 900 }); await page.screenshot({ path: process.env.SHOT + 'set' + w + '.png' }); } }
+
     // 6f. Dates and previous strategies (v.411; lakky, 2026-12-25: "add date beside the Trendline slot 1 ... add date in previous or
     // removed strateies and also keep previous stratiges"): from the saved versions, each strategy by its own id, kept for good.
     const day = s => Date.parse(s + '+05:30') / 1000, id1 = added.custom[0].id;
@@ -14257,7 +14282,7 @@ async function botSettingsRun(seed) {
     }, [[day('2026-11-10T10:00:00'), day('2026-11-11T20:33:00'), day('2026-11-15T20:11:00'), day('2026-11-23T14:12:00'), day('2026-11-23T21:59:00')], id1]);
     const Y = '( 2026)?', prev = id => txt('#botPrev [data-botprev="' + id + '"]'), cardNow = await txt('#botStrats [data-botcustom="' + id1 + '"]');
     const savedAt = await page.evaluate(id => balTimeText(botStratTime(id).last), id1);
-    check(cardNow.replace(/ \d{4},/, ',').includes('Trendline slot 1 on auto trade since ' + savedAt) && Math.abs(Date.now() - await page.evaluate(id => botStratTime(id).last, id1)) < 300e3 && /So far: 1 closed · \+2\.00R/.test(cardNow), 'the date beside its name, and only its own result: ' + cardNow.slice(0, 260));
+    check(cardNow.replace(/ \d{4},/, ',').includes('TL 2R on auto trade since ' + savedAt) && Math.abs(Date.now() - await page.evaluate(id => botStratTime(id).last, id1)) < 300e3 && /So far: 1 closed · \+2\.00R/.test(cardNow), 'the date beside its name, and only its own result: ' + cardNow.slice(0, 260));
     const p2 = await prev('coldslot2'), p1 = await prev('coldslot1'), pf = await prev('fib');
     check(/^Previous strategies \(5\)/.test(await txt('#botPrev')) && await page.$$eval('#botPrev [data-botprev]', c => c[0].dataset.botprev) === 'coldslot1', 'every one that was on, the last removed first: ' + (await txt('#botPrev')).slice(0, 200));
     check(new RegExp('Added 11 Nov' + Y + ', 8:33 PM Removed 23 Nov' + Y + ', 2:12 PM Ran for 12 days 2 \\+1 open closed 1W 1L wins \\+0\\.50R total R', 'i').test(p2), 'old slot 2, its dates and result by hand: ' + p2);
@@ -14272,11 +14297,11 @@ async function botSettingsRun(seed) {
       const keep = state.ui.botHist; state.ui.botHist = Object.assign({}, keep, { list: keep.list.slice(-1) }); out.push(!stratLogTake() || js(state.stratLog.filter(e => e.to)) === js(L.filter(e => e.to))); state.ui.botHist = keep; state.stratLog = L; return out.join(' ');
     });
     check(!/false/.test(log), 'the log merges and keeps: ' + log);
-    if (process.env.SHOT) { await page.addStyleTag({ content: '#toastContainer{display:none!important}' }); for (const w of [1536, 820, 393]) { await page.setViewportSize({ width: w, height: w === 393 ? 2600 : 1300 }); await page.screenshot({ path: process.env.SHOT + 'prev' + w + '.png' }); } }
+
     await page.evaluate(() => { state.ui.botOffShow = true; switchTab('signals'); setSigKind('auto'); state.ui.vw = Object.assign({}, state.ui.vw, { bot: 'strats' }); renderSignalsTable(); });
     const desk = await txt('#botDeskStrats');
-    check(new RegExp('Trendline slot 1 since ').test(desk) && new RegExp('Trendline slot 2 11 Nov' + Y + ', 8:33 PM to 23 Nov' + Y + ', 2:12 PM').test(desk) && /With turned off \(\d\)/.test(await txt('#botOffShow')), 'Live bot, Strategies: dates under each name: ' + desk.slice(0, 500) + ' ' + await txt('#botOffShow'));
-    if (process.env.SHOT) for (const w of [1536, 393]) { await page.setViewportSize({ width: w, height: 1300 }); await page.screenshot({ path: process.env.SHOT + 'desk' + w + '.png' }); }
+    check(new RegExp('TL 2R since ').test(desk) && new RegExp('TL RS TL BR 2R 11 Nov' + Y + ', 8:33 PM to 23 Nov' + Y + ', 2:12 PM').test(desk) && /With turned off \(\d\)/.test(await txt('#botOffShow')), 'Live bot, Strategies: dates under each name: ' + desk.slice(0, 500) + ' ' + await txt('#botOffShow'));
+
     await page.evaluate(() => { state.ui.botOffShow = false; openSettings('bot', 'strats'); });
     // a write that fails keeps both in the draft
     putFail = true; await page.evaluate(() => { const x = state.sigSlots.trendline[1]; state.sigSlots.trendline[2] = JSON.parse(JSON.stringify(x)); state.ui.botDraft = null; botSetMemo = null; botStratAdd('trendline', 2); });
@@ -15285,7 +15310,7 @@ async function hideZoneRun(seed) {
       botSetMemo = null; renderAll();
       const tag = n => document.querySelector('#sigSlotSeg [data-slot="' + n + '"] .sl-bot');
       out.tl = !!tag(2) && tag(2).textContent === 'Auto trade' && !tag(2).classList.contains('pend') && !tag(1) && !tag(3) && !tag(4) && !tag(5);
-      out.tlTip = /live bot trades Trendline slot 2/.test(document.querySelector('#sigSlotSeg [data-slot="2"]').title);
+      out.tlTip = /live bot trades TL 1\.5R/.test(document.querySelector('#sigSlotSeg [data-slot="2"]').title);
       out.tlOwn = !document.getElementById('sigSlotBotOwn');
       setSigKind('fib'); renderAll();
       out.fib = !document.querySelector('#sigSlotSeg .sl-bot');
@@ -15460,6 +15485,50 @@ async function botStopRun(seed) {
 // 54.9% wins): expected 12 x 0.075 = +0.90R; spread (sample sd) 0.8213R, range +0.90 -/+ 2 x 0.8213 x sqrt(12)
 // = -4.79R to +6.59R -> on track. Running total peaks at +0.80R after trade 10 and ends at -1.20R: 2.00R down,
 // 2 losses in a row; money at 2 USDT a 1R = 4 USDT under the best point.
+// v.422 (lakky, 2026-12-26: "hard to know strategies by name i mean slot 1 or slot 2 ... all slots can be changed"): a name belongs to
+// the settings. By hand: Grade A + with trend + 2.5R = "TL Grade A with trend 2.5R"; two that read alike get the first part that differs.
+async function stratNameRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!localStorage.getItem('tapeAndTarget.v2')) localStorage.setItem('tapeAndTarget.v2', s); }, JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  let say = null; page.on('dialog', d => say === null ? d.dismiss() : d.accept(say));
+  const bar = () => page.evaluate(() => [...document.querySelectorAll('#sigSlotSeg .sl-nm')].map(x => x.textContent).join(' | '));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const at = '2026-12-20T10:00:00.000Z', A = { sigTgt: '2.5R', sigGrade: 'A', mktFilter: 'wtr' }, B = { sigTgt: '1.5R', sigGrade: 'A,B', sigEma: 'ext|btc|50|25' }, C = Object.assign({}, B, { sigEma: 'ext|coin|50|25' });
+      const x = (id, name, slot, cfg) => ({ id, name, kind: 'trendline', slot, at, cfg, bot: null, why: ['test'] }), t = Date.parse(at);
+      state.sigSlots = { fib: [null, null, null, null, null], trendline: [A, B, C].map(cfg => ({ at, cfg })).concat([null, null]) };
+      // Slot 1 was another strategy before: the bot's log calls both "Trendline slot 1".
+      state.stratLog = [{ id: 'coldone1', from: t - 9e8, to: t, x: x('coldone1', 'Trendline slot 1', 1, { sigTgt: '1R' }) }, { id: 'cnewone1', from: t, to: 0, x: x('cnewone1', 'Trendline slot 1', 1, A) }];
+      save(); setSigKind('trendline'); switchTab('signals'); renderAll();
+    });
+    check(await bar() === 'TL Grade A with trend 2.5R | TL Grade A+B 1.5R | TL Grade A+B 1.5R coin EMA | + | +', 'named by what they do: ' + await bar());
+    const past = await page.evaluate(() => { const t = Date.parse('2026-12-20T10:00:00.000Z'); return [stratShow('coldone1', 'Trendline slot 1'), stratShow('', 'Trendline slot 1', t - 1000), stratShow('', 'Trendline slot 1', t + 1000), stratSay('not taken (Trendline slot 1: BTC 4h sideways)', t - 1000), stratShow('', 'My own', t)].join(' | '); });
+    check(past === 'TL 1R | TL 1R | TL Grade A with trend 2.5R | not taken (TL 1R: BTC 4h sideways) | My own', 'an old log line reads as the strategy it was then: ' + past);
+    // Rename: the slot and the live strategy of the same settings both follow; a name in use is refused; Cancel changes nothing.
+    // (The places are saved once first, so their settings are whole, as the tab saves them.)
+    await page.evaluate(() => { slotPick(1); state.sigSlots.trendline[0].cfg = slotSnap('trendline'); state.stratLog[1].x.cfg = Object.assign(slotSnap('trendline'), { sigChan: 'CRYPTO 1D' }); save(); }); say = 'Main <b>one'; await page.click('#sigSlotName');
+    check((await bar()).startsWith('Main bone | ') && await page.evaluate(() => stratShow('cnewone1', 'Trendline slot 1') + '|' + botSlotEntry('trendline', 1, slotsOf('trendline')[0], []).name) === 'Main bone|Main bone', 'renamed everywhere: ' + await bar());
+    await page.evaluate(() => slotPick(2)); say = 'main bone'; await page.click('#sigSlotName'); say = null; await page.click('#sigSlotName');
+    check(/^Main bone \| TL Grade A\+B 1\.5R \|/.test(await bar()), 'a name in use is refused: ' + await bar());
+    // Saved over with other settings: a new strategy, "v2", and the live one keeps its name. Back to the old settings: the old name.
+    const over = await page.evaluate(() => { slotPick(1); state.ui.sigTgt = '2R'; slotSave(); const a = slotName('trendline', 1), l = stratShow('cnewone1', 'x'); state.ui.sigTgt = '1.5R'; slotSave(); const b = slotName('trendline', 1); state.ui.sigTgt = '2.5R'; slotSave(); return [a, l, b, slotName('trendline', 1)].join('|'); });
+    check(over === 'Main bone v2|Main bone|Main bone v3|Main bone', 'saved over: ' + over);
+    // Kept through a reload, in the sync file, the newer name wins a merge, junk is dropped.
+    await page.reload({ waitUntil: 'load' });
+    const kept = await page.evaluate(() => { const k = stratKey('trendline', slotsOf('trendline')[0].cfg), old = { [k]: { n: 'Old', at: '2020-01-01T00:00:00.000Z' } }; return [slotName('trendline', 1), !!syncPayload(state).stratNames[k], mergeState(Object.assign({}, state, { stratNames: old }), state).stratNames[k].n, cleanStratNames({ bad: 1, [k]: { n: 5 } })].join('|'); });
+    check(kept === 'Main bone|true|Main bone|', 'kept and synced: ' + kept);
+    say = ''; await page.evaluate(() => { setSigKind('trendline'); switchTab('signals'); slotPick(1); }); await page.click('#sigSlotName');
+    check((await bar()).startsWith('TL Grade A with trend 2.5R | '), 'an empty name goes back to what it does: ' + await bar());
+  } catch (e) { errs.push('threw: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Strategy names: by what they do, Rename, old "slot 1" log lines, saved over = v2, synced');
+  errs.forEach(e => { console.log('     ' + e); failures.push('strategy names: ' + e); });
+}
+
 async function liveVsBtRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -15493,7 +15562,7 @@ async function liveVsBtRun(seed) {
     check(/-1\.20R/.test(c.kpi) && /expects \+0\.90R/.test(c.kpi) && /normal -4\.79R to \+6\.59R/.test(c.kpi), 'total R, expected and range by hand: ' + c.kpi);
     check(/-0\.100R/.test(c.kpi) && /backtest \+0\.075R a trade/.test(c.kpi) && /58%/.test(c.kpi) && /backtest 54\.9%/.test(c.kpi) && /normal 26–84%/.test(c.kpi), 'average R and win rate: ' + c.kpi);
     check(/-2\.00R/.test(c.kpi) && /backtest worst -27\.60R/.test(c.kpi), 'max drawdown: ' + c.kpi);
-    check(/Trendline slot 2 \(every grade\) \+ TL with BTC trend \+ TL breaks/.test(c.src) && /1646 trades/.test(c.src), 'names the backtest it used: ' + c.src);
+    check(/1D trendlines with BTC trend \(every grade\) \+ TL with BTC trend \+ TL breaks/.test(c.src) && /1646 trades/.test(c.src), 'names the backtest it used: ' + c.src);
     // Drawdown alert: off until picked; nothing on the Dashboard.
     check(c.dd === 'off' && c.selR === '0' && c.selLs === '0' && /2\.00R under the best point · 2 losses in a row/.test(c.ddNow), 'alert starts off: ' + JSON.stringify(c));
     let d = await dash();
@@ -15537,6 +15606,22 @@ async function liveVsBtRun(seed) {
     check(c.lvb === 'behind' && /Behind the backtest/.test(c.verdict) && /normal -2\.56R to \+4\.36R/.test(c.kpi), 'behind: ' + JSON.stringify(c));
     d = await dash();
     check(/behind its backtest/.test(d.lvb) && /-12\.00R on 12 trades/.test(d.lvb) && /\+0\.90R/.test(d.lvb), 'Dashboard says behind: ' + JSON.stringify(d));
+    // v.421: only the strategies on now are judged. The same 12 losses, placed by a slot since replaced (slot 2, by its id) while
+    // slot 1 alone is on: no red bar, too early at 0 trades, and the 12 on their own line. TL breaks turned off: the same.
+    const one = Object.assign({}, spec, { id: 'cmslot1', name: 'Trendline slot 1', grade: ['A'], ema: 'ext|coin|50|25', vol: 1.3 });
+    const by = (f, who) => { const j = JSON.parse(f); Object.values(j.orders).forEach((o, i) => { const w = who(i); if (w) Object.assign(o, { setup: 'custom', custom_id: w.id, setup_name: w.name }); }); return JSON.stringify(j); };
+    const only1 = cfg({ breaks: false, trend: false, custom: [one] }), offLine = () => page.evaluate(() => (document.getElementById('botLvbOff') || {}).innerText || '');
+    for (const [what, f] of [['old slot', by(file(Array(12).fill(-1), only1), () => spec)], ['breaks off', file(Array(12).fill(-1), only1)]]) {
+      await take(f, true);
+      c = await card(); d = await dash();
+      const off = await offLine();
+      check(c.lvb === 'early' && !d.lvb && /-12\.00R|−12\.00R/.test(off) && /12 closed trades/.test(off), what + ': not judged, own line: ' + JSON.stringify([c.lvb, d.lvb, off]));
+    }
+    // 12 losses of slot 1 itself after 3 wins of the old slot 2: judged, on its own 12 only (12 x 0.147 = +1.76R).
+    await take(by(file([1, 1, 1].concat(Array(12).fill(-1)), only1), i => i < 3 ? spec : one), true);
+    c = await card(); d = await dash();
+    check(c.lvb === 'behind' && /-12\.00R on 12 trades, the backtest expects \+1\.76R/.test(d.lvb) && /turned off are not counted/.test(d.lvb) && /3\.00R on 3 closed trades/.test(await offLine()), 'the strategy on now is still judged: ' + JSON.stringify([c.lvb, d.lvb]));
+    check(/nearest one saved\. It has no EMA, BTC volatility,/.test(c.src), 'says the backtest is only the nearest: ' + c.src);
     // Grade A + with-trend off: the Grade A baseline. Touches on: no baseline, no verdict.
     await take(file(RS, cfg({ trend: false, custom: [Object.assign({}, spec, { grade: ['A'] })] })), true);
     c = await card();
@@ -16291,6 +16376,150 @@ async function guestRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('guests: ' + e); });
 }
 
+// Realistic (lakky, 2026-12-26: "brutal honest ... from 2020 jan"): the maths on made-up trades worked out by hand; the 2020 to 2023
+// alerts are read there and nowhere else; the same answer for every Period, with the older alerts fetched for it; no 2020 file = half.
+async function realisticRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const D = 864e5, day = d => Date.parse(d + 'T10:00:00+05:30'), files = {}, hits = {};
+  // Every 8 days an alert; `won` of every `of` reach 1R, the rest the stop.
+  const put = (f, from, n, won, of) => {
+    const L = Array.from({ length: n }, (_, i) => { const t = (day(from) + i * 8 * D) / 1000; return { id: `tl|BTCUSD|1d|${i % 2}|${i}@${t}|rb`, t, w: i % of < won, s: i % 2 }; });
+    files[f + '_records.jsonl'] = L.map(x => JSON.stringify({ id: x.id, key: x.id.split('@')[0], kind: 'trendline', market: 'crypto', tf: '1d', line: x.s, symbol: 'BTCUSD', price: 100, sent_ts: x.t, rebuild: true,
+      plan: x.s ? { entry: 100, side: 'short', sl: 105, target_r: 1 } : { entry: 100, side: 'long', sl: 95, target_r: 1 } })).join('\n') + '\n';
+    files[f + '_results.json'] = JSON.stringify(Object.fromEntries(L.map(x => [x.id, { outcome: x.w ? '1R' : 'SL', filled: true, resolved: true, r1: x.w, r2: false, sl: !x.w, be: false, fill_ts: x.t + 3600, end_ts: x.t + 90000 }])));
+    files[f + '_meta.json'] = JSON.stringify({ cutoff: '2026-12-25T00:00:00Z', built_at: '2026-12-25T00:00:00Z' });
+  };
+  put('fibtl_rebuild', '2026-06-05', 20, 7, 10); put('fibtl_rebuild_2025', '2025-01-05', 60, 7, 10); put('fibtl_rebuild_2023', '2023-04-05', 75, 7, 10); put('fibtl_rebuild_2020', '2020-01-05', 140, 6, 10);
+  const start = async (view, period, no2020) => {
+    const ctx = await browser.newContext({ viewport: view, timezoneId: 'Asia/Kolkata' });
+    await ctx.route(url => !url.href.startsWith(base), r => {
+      const u = r.request().url(); if (!u.includes('/scanner-runtime-state/')) return r.abort();
+      const f = u.split('/').pop().split('?')[0]; hits[f] = (hits[f] || 0) + 1;
+      if (no2020 && f.startsWith('fibtl_rebuild_2020')) return r.fulfill({ status: 404, body: '' });
+      return r.fulfill({ status: 200, contentType: 'text/plain', body: files[f] || (f.endsWith('.json') ? '{}' : '') });
+    });
+    await ctx.addInitScript(() => { window.__oldLook = false; });
+    const st = Object.assign({}, seed, { ui: { sigKind: 'trendline', sigPeriod: { mode: period, from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });
+    await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+    const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+    await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => signalsLoaded && state.signals.length > 0 && !sigAutoBusy, null, { timeout: 12000 });
+    await page.evaluate(() => { switchTab('signals'); setSigSec('real'); });
+    return { ctx, page };
+  };
+  const ready = page => page.waitForFunction(() => rlMemo.tab && !rlOld.busy && !oldBusy && !rlLate() && (rlOld.sigs || rlOld.err) && document.getElementById('rlVerdict'), null, { timeout: 15000 }).catch(() => errs.push('the verdict never came'));
+  const text = page => page.evaluate(() => document.getElementById('sigReal').innerText.replace(/\s+/g, ' '));
+  try {
+    const { ctx, page } = await start({ width: 1366, height: 900 }, '3m');
+    await ready(page);
+    const a = await page.evaluate(() => { const S = rlMemo.tab.S; return { n: S.n, test: S.test.n, seen: S.seen.n, basis: S.basis, raw: S.test.raw, avg: S.test.avg, h: S.h, inState: state.signals.filter(g => g.date < RB23_FROM).length, extra: sigExtra, period: state.ui.sigPeriod.mode, all: rlAll(() => matchSignals('trendline').length), tab: matchSignals('trendline').length, back: state.ui.sigPeriod.mode }; });
+    check(a.test === 140 && a.seen >= 150 && a.basis === 'test', 'a 3-month Period still reads every year: ' + JSON.stringify(a));
+    check(a.inState === 0 && a.extra === null && a.all === a.tab + 140 && a.back === '3m', 'the test years stay out of the journal: ' + JSON.stringify(a));
+    check(a.raw > 0 && a.avg < a.raw - 0.03 + 1e-9 && a.h <= a.avg + 1e-9, 'honest = the test years less the costs: ' + JSON.stringify(a));
+    const t3 = await text(page);
+    await page.evaluate(() => setSigPeriod('all')); await page.waitForTimeout(400); await ready(page);
+    check(await text(page) === t3, 'All says the same as 3 months');
+    // Best settings and the other sections never see them, on All either.
+    check(await page.evaluate(() => { setSigSec('overview'); return sigView.pairs.length && Math.min(...sigView.pairs.map(p => +p.signal.date.slice(0, 4))); }) === 2023, 'All shows the test years elsewhere');
+    // A saved strategy is called by its name, and not once its settings are changed.
+    const nm = await page.evaluate(() => { const q = () => { setSigSec('real'); vwSet('rl', 'verdict'); return document.querySelector('#sigReal .cx-q').textContent; }, o = [q()]; slotSave(1); slotPick(1); o.push(q(), stratName('trendline', slotsOf('trendline')[0].cfg)); state.ui.sigGrade = 'A'; o.push(rlTabName()); state.ui.sigGrade = ''; return o; });
+    check(nm[0] === 'Is this strategy worth it?' && nm[2] && nm[1] === 'Is ' + nm[2] + ' worth it?' && nm[3] === '', 'the strategy by its name: ' + nm);
+    // Every view draws; the maths by hand.
+    const v = await page.evaluate(() => { setSigSec('real'); return PL_RL.map(x => { vwSet('rl', x.k); const e = document.querySelector('#sigReal .cx-a'); return x.k + ':' + (e ? e.innerText.length : 0) + (/NaN|undefined|Infinity/.test(document.getElementById('sigReal').innerText) ? '!' : ''); }); });
+    check(v.length === 8 && v.every(x => !/!/.test(x) && +x.split(':')[1] > 10), 'every view: ' + v.join(' '));
+    const m = await page.evaluate(() => {
+      const mk = (d, r, side) => ({ d, t: Date.parse(d + 'T06:00:00Z'), ft: Date.parse(d + 'T06:00:00Z'), xt: Date.parse(d + 'T06:00:00Z') + 864e5, r, side: side || 'short', stop: 5, coin: 'BTC', nse: false, g: { symbol: 'BTCUSD' } });
+      const at = (from, i) => iso(new Date(Date.parse(from + 'T12:00:00Z') + i * 7 * 864e5)), o = {};
+      // 160 weeks at -1, -1, +2, +2 (+0.5R) in the test years, 100 at -1, +3 (+1R) after them.
+      const T = [...Array.from({ length: 160 }, (_, i) => mk(at('2020-01-06', i), [-1, -1, 2, 2][i % 4])), ...Array.from({ length: 100 }, (_, i) => mk(at('2024-01-01', i), [-1, 3][i % 2]))], S = rlStudy(T, '');
+      o.h = S.h; o.seen = S.seen.avg; o.pool = sum(S.pool.flat()) / T.length; o.loss = Math.min(...S.pool.flat());
+      const L = rlStudy([mk('2024-01-01', -1, 'long')], ''); o.long = L.seen.avg;   // a day open at a 5% stop: 0.03% / 5% = 0.006R
+      const half = rlStudy(T.slice(160).map(x => ({ ...x })), ''); o.half = [half.basis, half.h, rlVerdict(half)[0]];
+      o.mix = rlStudy(T.map(x => ({ ...x, g: { symbol: 'BTCUSD', timeframe: x.d < RL_TEST_TO ? '1D' : '4H' } })), '').basis;
+      const bad = rlStudy(Array.from({ length: 150 }, (_, i) => mk(at('2020-01-06', i), i % 3 ? -1 : 1)), ''); o.bad = rlVerdict(bad)[0]; o.no = rlGoal(bad, { cap: 100, target: 10, dd: 20, mode: 'pct' }).no;
+      const F = rlFalls([1, -1, -1, -1, 2, -1, 3], T.slice(0, 7)); o.falls = [F.dd, F.ls, Math.round(F.und)];
+      const g = rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }), g2 = rlGoal(S, { cap: 200, target: 50, dd: 20, mode: 'pct' });
+      o.need = Math.abs(g.need - 50 / (g.risk / 100 * S.mo)) < 1e-6; o.f = Math.abs(g.s.f * g.s.dd - 0.2) < 1e-9; o.more = g2.sum.mid < g.sum.mid && Math.abs(g2.mo - 2 * (g.mo * 1)) < 2 * g.mo + 1; o.same = JSON.stringify(rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }).sum.mid) === JSON.stringify(g.sum.mid);
+      const sim = rlSim(S, [12], S.h).at[0]; o.mid = sim.q('r', 0.5) / (S.mo * 12); o.zero = rlSim(S, [12], 0).at[0].up;
+      return o;
+    });
+    const near = (x, y) => Math.abs(x - y) < 1e-6;
+    check(near(m.h, 0.47) && near(m.seen, 0.97) && near(m.pool, 0.47) && near(m.loss, -1.03), 'honest average, wins cut and losses whole: ' + JSON.stringify(m));
+    check(near(m.long, -1.036), 'a long pays funding: ' + m.long);
+    check(m.half[0] === 'half' && near(m.half[1], 0.485) && m.half[2] === 'Not proven', 'no test years = half, not proven: ' + m.half);
+    check(m.mix === 'half', '1D test years do not judge a 4H mix: ' + m.mix);
+    check(m.bad === 'Not worth it' && m.no === true, 'a loser is called one: ' + m.bad);
+    check(m.falls.join() === '3,3,35', 'falls by hand: ' + m.falls);
+    check(m.need && m.f && m.more && m.same && m.mid > 0.8 && m.mid < 1.2 && m.zero > 0.3 && m.zero < 0.7, 'the goal and the drawn years: ' + JSON.stringify(m));
+    await ctx.close();
+    // The file is not there yet: half of the backtest, said so, on a phone, with nothing wider than the screen.
+    const b = await start({ width: 390, height: 844 }, 'all', true); await ready(b.page);
+    const t = await text(b.page), wide = await b.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(/half of its backtest/.test(t) && /could not be read/.test(t) && /Not proven/.test(t) && wide <= 1, 'without the 2020 file: ' + t.slice(0, 300) + ' wide ' + wide);
+    await b.ctx.close();
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  const label = 'Realistic: the honest maths by hand, test years kept out of every other tab, one answer for every Period, a missing file said';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
+// tools/dcx-candles.mjs: the years before CoinDCX come once from Binance's archive (a fake one here), joined where CoinDCX starts.
+async function dcxOlderRun() {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); }, sec = d => Date.parse(d + 'Z') / 1000;
+  const zip = text => { // one deflated file, as Binance packs them
+    const body = zlib.deflateRawSync(Buffer.from(text)), name = Buffer.from('x.csv'), h = Buffer.alloc(30), c = Buffer.alloc(46), e = Buffer.alloc(22);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt32LE(body.length, 18); h.writeUInt32LE(text.length, 22); h.writeUInt16LE(name.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(body.length, 20); c.writeUInt32LE(text.length, 24); c.writeUInt16LE(name.length, 28);
+    e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 8); e.writeUInt16LE(1, 10); e.writeUInt32LE(46 + name.length, 12); e.writeUInt32LE(30 + name.length + body.length, 16);
+    return Buffer.concat([h, name, body, c, name, e]);
+  };
+  const row = (t, p) => [t * 1000, p, p + 1, p - 1, p, 5].join(','), pre = r => 'data/spot/monthly/klines/PEPEUSDT/' + r + '/PEPEUSDT-' + r + '-', t0 = sec('2023-02-10T00:00:00');
+  const store = { [pre('15m') + '2019-10.zip']: row(sec('2019-10-05T00:00:00'), 9), [pre('15m') + '2023-01.zip']: row(sec('2023-01-05T00:00:00'), 2), [pre('15m') + '2023-02.zip']: row(t0 - 900, 3) + '\n' + row(t0, 99), [pre('1d') + '2023-02.zip']: row(t0 - 86400, 4) + '\n' + row(t0, 99) };
+  const srv = http.createServer((q, r) => {
+    const u = new URL(q.url, 'http://x');
+    if (u.searchParams.has('prefix')) return r.end(Object.keys(store).filter(k => k.startsWith(u.searchParams.get('prefix'))).map(k => `<Key>${k}</Key><Key>${k}.CHECKSUM</Key>`).join(''));
+    const x = store[u.pathname.slice(1)]; if (!x) { r.statusCode = 404; return r.end(); } r.end(zip(x));
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dcx-'));
+  try {
+    await new Promise(go => srv.listen(0, '127.0.0.1', go));
+    process.env.BN_BASE = 'http://127.0.0.1:' + srv.address().port;
+    const T = await import(pathToFileURL(path.join(ROOT, 'tools', 'dcx-candles.mjs')).href + '?older');
+    delete process.env.BN_BASE;
+    check(T.bnName('BTC').join() === 'BTCUSDT,1' && T.bnName('1000PEPE').join() === 'PEPEUSDT,1000', 'names');
+    check(T.bnRows('open_time,o\n1735689600000000,1,2,0.5,1.5,9\n', 1)[0][0] === 1735689600, 'microseconds since 2025');
+    const c = { first: t0, d1First: t0, last: t0 + 900 };
+    let no = ''; try { await T.backfill(dir, '1000PEPE', { ...c }); } catch (e) { no = e.message; }
+    check(/not checked out/.test(no) && !fs.readdirSync(dir).length, 'without the month they meet in nothing is written: ' + no);
+    T.write(dir, '1000PEPE.15m.2023-02.json', '1000PEPE', '15m', [[t0, 50, 51, 49, 50]]); T.write(dir, '1000PEPE.1d.json', '1000PEPE', '1d', [[t0, 50, 51, 49, 50]]);
+    const n = await T.backfill(dir, '1000PEPE', c), rows = f => T.rowsOf(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).map(r => r[0] + ':' + r[4]).join(' ');
+    check(n === 2 && c.bn === t0 && c.first === sec('2023-01-05T00:00:00') && c.d1First === t0 - 86400, 'the index entry: ' + n + ' ' + JSON.stringify(c));
+    check(rows('1000PEPE.15m.2023-02.json') === `${t0 - 900}:3000 ${t0}:50` && rows('1000PEPE.1d.json') === `${t0 - 86400}:4000 ${t0}:50`, 'CoinDCX keeps its own candles, Binance the ones before: ' + rows('1000PEPE.15m.2023-02.json') + ' / ' + rows('1000PEPE.1d.json'));
+    const d = { first: t0 }; await T.backfill(dir, 'NOTTHERE', d); check(d.bn === t0 && d.first === t0, 'a coin Binance never had is done too');
+    // LIT was another coin before: its old candles are neither asked for nor filled in from Binance (lakky, 2026-12-26).
+    const born = sec(T.COIN_STARTS.LIT + 'T00:00:00'), asked = [], base = 'http://127.0.0.1:' + srv.address().port, keep = {};
+    srv.removeAllListeners('request');
+    srv.on('request', (q, r) => {
+      const u = new URL(q.url, 'http://x'), g = u.searchParams;
+      if (u.pathname.endsWith('/config.py')) return r.end('CRYPTO_WATCHLIST = [\n    "LITUSD",\n]\n');
+      if (u.pathname !== '/market_data/candlesticks') { asked.push(u.pathname); r.statusCode = 404; return r.end(); }
+      const lit = /LIT/.test(g.get('pair')), step = g.get('resolution') === '1D' ? 86400 : 900, out = [];
+      if (lit) { asked.push(+g.get('from')); for (const t of [born - 400 * 86400, born, born + step]) if (t >= +g.get('from') && t <= +g.get('to')) out.push({ time: t * 1000, open: 2, high: 3, low: 1, close: 2, volume: 1 }); }
+      r.end(JSON.stringify(out));
+    });
+    for (const [k, v] of Object.entries({ BN_BASE: base + '/bn', DCX_BASE: base, SCANNER_BASE: base, DCX_CANDLES_DIR: path.join(dir, 'lit'), DCX_ONLY: 'LIT' })) { keep[k] = process.env[k]; process.env[k] = v; }
+    try {
+      const M = await import(pathToFileURL(path.join(ROOT, 'tools', 'dcx-candles.mjs')).href + '?lit'), res = await M.main((born + 5 * 86400) * 1000), lit = res.idx.coins.LIT;
+      check(lit && lit.first === born && lit.d1First === born && lit.bn === born, 'LIT starts on its own first day: ' + JSON.stringify(lit));
+      check(asked.filter(x => typeof x === 'number').every(x => x >= born) && !asked.some(x => /^\/bn/.test(x)), 'nothing asked from before it: ' + asked.join(' '));
+    } finally { Object.entries(keep).forEach(([k, v]) => { if (v == null) delete process.env[k]; else process.env[k] = v; }); }
+  } catch (e) { errs.push('threw: ' + String(e.stack).split('\n').slice(0, 2).join(' | ')); }
+  srv.close(); fs.rmSync(dir, { recursive: true, force: true });
+  const label = 'CoinDCX candles: older years from Binance once, joined where CoinDCX starts';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
@@ -16304,8 +16533,9 @@ const CHECKS = [
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
-  marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
+  marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
+  realisticRun, dcxOlderRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named

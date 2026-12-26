@@ -46,7 +46,7 @@ function readWeek({ from, to, lead }) {
       botSetItems(s, c, range, true).forEach(it => {
         if (!it.key || it.t < a || it.t >= b) return;
         if (it.need) wait++;
-        (items[it.key] || (items[it.key] = [])).push({ k: s.k, label: s.label, t: it.t, st: it.st, r: it.o ? it.o.r : null, end: isFinite(it.xt) ? it.xt : null, coin: it.coin, g: it.pr.signal });
+        (items[it.key] || (items[it.key] = [])).push({ k: s.k, label: s.label, raw: s.raw, t: it.t, st: it.st, r: it.o ? it.o.r : null, end: isFinite(it.xt) ? it.xt : null, coin: it.coin, g: it.pr.signal });
       });
     });
   });
@@ -56,7 +56,7 @@ function readWeek({ from, to, lead }) {
   const orders = botOrders().filter(o => o.placed * 1000 < to).map(o => {
     const k = near(o.id, seen), L = items[k] || [], mine = { trend: 'trend', fib: 'fib', tl: 'brk' }[botStratOf(o)];
     if (k) seen[k] = 1;
-    const b = L.find(x => o.setup === 'custom' ? x.label === o.cname : x.k === mine) || L[0], closed = o.status === 'closed' && o.exit > 0 && o.exit * 1000 < to;
+    const b = L.find(x => o.setup === 'custom' ? (o.cid ? x.k === o.cid : x.raw === o.cname) : x.k === mine) || L[0], closed = o.status === 'closed' && o.exit > 0 && o.exit * 1000 < to;
     return { coin: coin(o.pair), side: o.side, what: what(o.kind, o.lvl), t: o.placed * 1000, opened: inWeek(o.placed * 1000), closed: closed && inWeek(o.exit * 1000), open: !closed, end: closed ? o.exit * 1000 : null, r: closed ? o.r : null, pnl: closed ? o.pnl : null, bt: b ? { st: b.st, r: b.r } : null };
   });
   const skips = botSkips().filter(x => inWeek(x.t * 1000)).map(x => ({ id: x.id, coin: coin(x.pair), side: x.side, cat: botSkipCat(x), why: botSkipSay(x.why)[1] }));
