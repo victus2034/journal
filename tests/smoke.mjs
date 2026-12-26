@@ -11179,9 +11179,9 @@ async function fallRun() {
         if (o !== 'abedc' || bsNotUpTxt(Q.e) !== 'lost 1 month, no trade in 1 month' || bsNotUp(Q.a)) bad.push('months not in profit: ' + o + ' ' + bsNotUpTxt(Q.e)); }
       BS_SAFE.mpos = false;
       // How often it trades (v.372): a trade at least every 7 days and none missing for more than 90, in days as the page writes them
-      // (7.54 reads 7.5, 92.4 reads 92), with the room of v.429 (7.56 and 92). One limit broken ranks below every mix that keeps both, whatever R it makes, two below one; among
+      // (10.04 reads 10, 93.4 reads 93), with the relief of v.432 (3 days on each: 10 and 93). One limit broken ranks below every mix that keeps both, whatever R it makes, two below one; among
       // the mixes that break as many, the nearest first (v.412: a share of the limit, a fall by its points). Off: the most R first.
-      const F = (every, wait, tot, ddp) => ({ n: 50, tot, ddp: ddp || 20, mneg: 0, every, wait }), L = { a: F(7.54, 92.4, 5), b: F(7.6, 90, 500), c: F(7, 92.6, 300), d: F(8.6, 93, 900), e: F(2, 30, 990, 60) }, by = () => Object.keys(L).sort((p, q) => R.v(L[q]) - R.v(L[p])).join('');
+      const F = (every, wait, tot, ddp) => ({ n: 50, tot, ddp: ddp || 20, mneg: 0, every, wait }), L = { a: F(10.04, 93.4, 5), b: F(10.6, 90, 500), c: F(7, 93.6, 300), d: F(11.6, 94, 900), e: F(2, 30, 990, 60) }, by = () => Object.keys(L).sort((p, q) => R.v(L[q]) - R.v(L[p])).join('');
       const order = [[0, 0, 0], [7, 0, 0], [0, 90, 0], [7, 90, 0], [7, 90, 50]].map(([every, wait, lim]) => { Object.assign(BS_SAFE, { every, wait, lim }); return by(); }).join();
       if (order !== 'edbca,ecabd,ebadc,eacbd,acbed') bad.push('how often: ' + order);
       Object.assign(BS_SAFE, { every: 0, wait: 0, lim: 0 });
@@ -11193,31 +11193,31 @@ async function fallRun() {
       const got = [[0, 0], ['near', 0], ['near', 50], [10, 50]].map(([floor, lim]) => { Object.assign(BS_SAFE, { floor, lim, mpos: true }); return sort(); }).join();
       Object.assign(BS_SAFE, { floor: 0, lim: 0, mpos: false });
       if (got !== 'ebacd,ecdba,cdbae,dbcae') bad.push('least R order: ' + got);
-      // Every step from 1R to 10R a month can be picked, and 9R leaves a mix of 8.3R in (8% room, v.429) and one of 8.2R out.
+      // Every step from 1R to 10R a month can be picked, and 9R leaves a mix of 8.5R in (0.5R relief, v.432) and one of 8.4R out.
       const wf = state.ui.bsOpt, steps = BS_FLOORS.filter(v => typeof v === 'number').join(); state.ui.bsOpt = { v: 3, floor: 9 }; const nine = bsOpt().floor; state.ui.bsOpt = wf;
-      Object.assign(BS_SAFE, { floor: 9 }); const in9 = [R.v(D(298.8), null, null, mine) > 0, R.v(D(295.2), null, null, mine) < 0].join(); BS_SAFE.floor = 0;
+      Object.assign(BS_SAFE, { floor: 9 }); const in9 = [R.v(D(306), null, null, mine) > 0, R.v(D(302.4), null, null, mine) < 0].join(); BS_SAFE.floor = 0;
       if (steps !== '0,1,2,3,4,5,6,7,8,9,10' || nine !== 9 || bsNeed(9, mine) !== 9 || in9 !== 'true,true') bad.push('least R 9R a month: ' + [steps, nine, in9]);
       // Near mine 80 / 70 / 60% of the 2R a month (v.396).
       if ([['near80', 1.6], ['near70', 1.4], ['near60', 1.2]].some(([k, v]) => !near(bsNeed(k, mine), v)) || bsNeed('near60', { s: D(36) }) !== 1) bad.push('least R 80/70/60%');
-      // The Max DD you accept (v.396), in R at the page's 2 decimals: under 10R, then 5-10R, each with its room (v.429: up to 10.8R, from 4.6R). Outside ranks below every mix inside, the nearest
+      // The Max DD you accept (v.396), in R at the page's 2 decimals: under 10R, then 5-10R, each with its relief (v.432: 3R, up to 13R, from 2R). Outside ranks below every mix inside, the nearest
       // first, however much R it makes. On a part of the dates only the upper end counts, and v0 (neighbours of a robust pick) leaves it out.
-      const Y = { a: D(90, { dd: 10.804 }), b: D(900, { dd: 10.81 }), c: D(80, { dd: 4.59 }), d: D(950, { dd: 30 }), e: D(100, { dd: 5 }) }, sortD = dd => { BS_SAFE.dd = dd; return Object.keys(Y).sort((p, q) => R.v(Y[q], null, null, mine) - R.v(Y[p], null, null, mine)).join(''); };
+      const Y = { a: D(90, { dd: 13.004 }), b: D(900, { dd: 13.01 }), c: D(80, { dd: 1.9 }), d: D(950, { dd: 30 }), e: D(100, { dd: 5 }) }, sortD = dd => { BS_SAFE.dd = dd; return Object.keys(Y).sort((p, q) => R.v(Y[q], null, null, mine) - R.v(Y[p], null, null, mine)).join(''); };
       const dds = [undefined, 'u10', '5-10'].map(sortD).join(); if (dds !== 'dbeac,eacbd,eabcd') bad.push('max DD order: ' + dds);
       BS_SAFE.base = { st: mine, tr: null }; const pt = x => D(50, Object.assign({ days: 600 }, x));
-      if (bsPenD(pt({ dd: 2 })) !== 0 || !(bsPenD(pt({ dd: 11 })) < 0) || !(bsPenD(D(50, { dd: 2 })) < 0) || R.v0(Y.d) !== (BS_SAFE.dd = undefined, R.v0(Y.d))) bad.push('max DD on a part');
+      if (bsPenD(pt({ dd: 2 })) !== 0 || !(bsPenD(pt({ dd: 14 })) < 0) || !(bsPenD(D(50, { dd: 1 })) < 0) || R.v0(Y.d) !== (BS_SAFE.dd = undefined, R.v0(Y.d))) bad.push('max DD on a part');
       BS_SAFE.base = null;
       const ddT = BS_DDS.map(bsDdTxt).join(); if (ddT !== 'Off,Under 5R,Under 10R,Under 15R,Under 20R,Under 25R,Under 30R,Under 35R,1-5R,5-10R,10-15R,15-20R,20-25R,25-30R') bad.push('max DD choices: ' + ddT);
       const wd = state.ui.bsOpt, ddO = [undefined, { v: 3 }, { v: 3, dd: 'u20' }, { v: 3, dd: '5-10' }, { v: 3, dd: 'u7' }, { v: 3, floor: 'near70' }].map(o => { state.ui.bsOpt = o; const b = bsOpt(); return b.dd + '/' + b.floor; }).join(); state.ui.bsOpt = wd;
       if (ddO !== '0/near,0/0,u20/0,5-10/0,0/0,0/near70') bad.push('max DD options: ' + ddO);
-      // The losing streak you accept (v.408), the same way: up to 10 in a row, then 5-10; the nearest first outside it.
-      const Yl = { a: D(90, { ls: 10 }), b: D(900, { ls: 11 }), c: D(80, { ls: 4 }), d: D(950, { ls: 20 }), e: D(100, { ls: 5 }) }, sortL = ls => { BS_SAFE.ls = ls; return Object.keys(Yl).sort((p, q) => R.v(Yl[q], null, null, mine) - R.v(Yl[p], null, null, mine)).join(''); };
+      // The losing streak you accept (v.408), the same way: up to 10 in a row, then 5-10 (2 more each way, v.432); the nearest first outside it.
+      const Yl = { a: D(90, { ls: 12 }), b: D(900, { ls: 13 }), c: D(80, { ls: 2 }), d: D(950, { ls: 20 }), e: D(100, { ls: 5 }) }, sortL = ls => { BS_SAFE.ls = ls; return Object.keys(Yl).sort((p, q) => R.v(Yl[q], null, null, mine) - R.v(Yl[p], null, null, mine)).join(''); };
       const lss = [undefined, 'u10', '5-10', '15-20'].map(sortL).join(); if (lss !== 'dbeac,eacbd,eabcd,dbaec') bad.push('losing streak order: ' + lss);
-      BS_SAFE.ls = '5-10'; BS_SAFE.base = { st: mine, tr: null }; if (bsPenL(pt({ ls: 2 })) !== 0 || !(bsPenL(pt({ ls: 11 })) < 0) || !(bsPenL(D(50, { ls: 2 })) < 0)) bad.push('losing streak on a part'); BS_SAFE.base = null; BS_SAFE.ls = undefined;
+      BS_SAFE.ls = '5-10'; BS_SAFE.base = { st: mine, tr: null }; if (bsPenL(pt({ ls: 2 })) !== 0 || !(bsPenL(pt({ ls: 13 })) < 0) || !(bsPenL(D(50, { ls: 2 })) < 0)) bad.push('losing streak on a part'); BS_SAFE.base = null; BS_SAFE.ls = undefined;
       const lsT = BS_LSS.map(bsLsTxt).join(); if (lsT !== 'Off,Up to 5,Up to 10,Up to 15,Up to 20,Up to 25,5-10,10-15,15-20,20-25') bad.push('losing streak choices: ' + lsT);
       const wdL = state.ui.bsOpt, lsO = [undefined, { v: 3 }, { v: 3, ls: 'u20' }, { v: 3, ls: '10-15' }, { v: 3, ls: 'u7' }].map(o => { state.ui.bsOpt = o; return bsOpt().ls; }).join(); state.ui.bsOpt = wdL;
       if (lsO !== '0,0,u20,10-15,0') bad.push('losing streak options: ' + lsO);
-      // The least win rate (v.398), 50% with its room of 2 (v.429): 47.96% reads 48.0% and passes; under it ranks below every mix that keeps it, the nearest first, whatever R it makes.
-      const Wy = { a: D(90, { win: 47.96 }), b: D(900, { win: 47.9 }), c: D(80, { win: 62 }), d: D(950, { win: 31 }) }, sortW = wr => { BS_SAFE.wr = wr; return Object.keys(Wy).sort((p, q) => R.v(Wy[q], null, null, mine) - R.v(Wy[p], null, null, mine)).join(''); };
+      // The least win rate (v.398), 50% with its relief of 3 (v.432): 46.96% reads 47.0% and passes; under it ranks below every mix that keeps it, the nearest first, whatever R it makes.
+      const Wy = { a: D(90, { win: 46.96 }), b: D(900, { win: 46.9 }), c: D(80, { win: 62 }), d: D(950, { win: 31 }) }, sortW = wr => { BS_SAFE.wr = wr; return Object.keys(Wy).sort((p, q) => R.v(Wy[q], null, null, mine) - R.v(Wy[p], null, null, mine)).join(''); };
       const wrs = [undefined, 50, 60].map(sortW).join(); BS_SAFE.wr = undefined; if (wrs !== 'dbac,acbd,cabd') bad.push('least win rate order: ' + wrs);
       const wd2 = state.ui.bsOpt, wrO = [undefined, { v: 3 }, { v: 3, wr: 30 }, { v: 3, wr: 60 }, { v: 3, wr: 33 }].map(o => { state.ui.bsOpt = o; return bsOpt().wr; }).join(); state.ui.bsOpt = wd2;
       if (wrO !== '0,0,30,60,0' || BS_WRS.join() !== '0,30,35,40,45,50,55,60') bad.push('least win rate options: ' + wrO);
@@ -12452,6 +12452,8 @@ async function multiPickRun() {
       const bad = [], picks = [], at = d => Date.parse(d) / 864e5, A = at('2026-10-10'), Z = at('2026-11-09'), wr = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), D = BS_DIMS.find(d => d.id === 'lvls');
       Object.assign(state.ui, { sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); window.__oldLook = false; plSync(); renderSignalsTable();
       const base = bsSnap(), cx = bsCtx(base), keys = bsOptions(D, base, cx).map(o => o.key), mixes = [];
+      // A small relief here, so each limit bites on these few mixes (lakky's 3 days are held in perfectRun).
+      Object.assign(BS_RELIEF, { every: 0.16, wait: 1.12 });
       for (const [every, wait] of [[0, 0], [3, 0], [3, 30], [2, 0], [2, 14]]) {
         bsPut(base); renderSignalsTable();
         state.ui.bsOpt = { v: 2, mode: 'all', rank: 'steady', off: [], cmp: true, pick: { tgt: ['1R', '2R'], lvls: keys }, every, wait };
@@ -12463,8 +12465,8 @@ async function multiPickRun() {
           mixes.push({ k: t + ' ' + (o.key || 'all'), n: T.length, tot: tot(T), every: (Z - A + 1) / days.length, wait: Math.max(...gaps), dd: T.reduce((m, x) => { m.e += x[1]; m.h = Math.max(m.h, m.e); m.d = Math.max(m.d, m.h - m.e); return m; }, { e: 0, h: 0, d: 0 }).d, ok: T.length >= r.minN && a.length >= 3 && b.length >= 3, v: T.length * Math.min(tot(a) / a.length, tot(b) / b.length) });
         }
         bsPut(base); renderSignalsTable();
-        const past = (v, l) => l && v > l + Math.min(2, l * 0.08) + 1e-9, over = m => [[every, wr(m.every)], [wait, wr(m.wait)]].reduce((t, [l, v]) => t + (past(v, l) ? v / l : 0), 0);   // none fits: the nearest first (v.412)
-        const broke = m => (past(wr(m.every), every) ? 1 : 0) + (past(wr(m.wait), wait) ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || over(p) - over(q) || q.v - p.v)[0], s = r.combo.st, say = id => [...((document.getElementById(id) || {}).children || [])].map(x => x.innerText.trim()).join(', ');
+        const past = (v, l, x) => l && v > l + x + 1e-9, over = m => [[every, wr(m.every), 0.16], [wait, wr(m.wait), 1.12]].reduce((t, [l, v, x]) => t + (past(v, l, x) ? v / l : 0), 0);   // none fits: the nearest first (v.412)
+        const broke = m => (past(wr(m.every), every, 0.16) ? 1 : 0) + (past(wr(m.wait), wait, 1.12) ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || over(p) - over(q) || q.v - p.v)[0], s = r.combo.st, say = id => [...((document.getElementById(id) || {}).children || [])].map(x => x.innerText.trim()).join(', ');
         vwSet('best', 'best'); plBsSet('best', 'yours');
         if (s.n !== best.n || Math.abs(s.tot - best.tot) > 1e-6 || Math.abs(s.every - best.every) > 1e-9 || s.wait !== best.wait) bad.push([every, wait] + ': the search ' + JSON.stringify([s.n, s.tot, s.every, s.wait]) + ', by hand ' + JSON.stringify(best));
         // Trade frequency under Other mixes: the best that trades at least that often, and Use puts it on the tab.
@@ -12951,7 +12953,7 @@ async function bestSettingsOptionsRun() {
           if (f.tr.n >= U.minTrain) b2 = Math.max(b2, R.v(f.tr, f.t1, f.t2, B.tr));
         }
         const t = bsFast(U.oos.cfg, ctx);
-        out.up = { mode: U.mode, by: [b1, b2], got: [R.v(U.combo.st, U.combo.tr, U.combo.te, B.st), R.v(t.tr, t.t1, t.t2, B.tr)], floor: U.floor, low: U.top.filter(x => rpm(x.st) < 1 - 1e-9).length, n: U.top.length, note: !!document.getElementById('plBestFloor'), me: steady(me.st.n, me.tr, me.te) > 0 ? R.v0(me.st, me.tr, me.te, B.st) : 100 };
+        out.up = { mode: U.mode, by: [b1, b2], got: [R.v(U.combo.st, U.combo.tr, U.combo.te, B.st), R.v(t.tr, t.t1, t.t2, B.tr)], floor: U.floor, low: U.top.filter(x => rpm(x.st) < 0.5 - 1e-9).length, n: U.top.length, note: !!document.getElementById('plBestFloor'), me: steady(me.st.n, me.tr, me.te) > 0 ? R.v0(me.st, me.tr, me.te, B.st) : 100 };
         BS_SAFE.floor = 0; BS_SAFE.base = null; }
       // v.396 the Max DD you accept, by hand on every mix: the most Total R among the mixes inside it, nothing outside it listed; one no mix can
       // keep says so and answers with the smallest drawdown.
@@ -12962,7 +12964,7 @@ async function bestSettingsOptionsRun() {
         }
         out.dd = [];
         for (const k of BS_DDS.slice(1)) {
-          const L = bsDdOf(k), room = v => Math.min(2, v * 0.08), ok = s => +s.dd.toFixed(2) <= L.hi + room(L.hi) + 1e-9 && +s.dd.toFixed(2) >= L.lo - room(L.lo) - 1e-9;   // v.429: 8% room, 2 at most
+          const L = bsDdOf(k), ok = s => +s.dd.toFixed(2) <= L.hi + 3 + 1e-9 && +s.dd.toFixed(2) >= L.lo - 3 - 1e-9;   // v.432: 3R relief
           if (out.dd.some(x => x.any === all.some(ok))) continue;
           state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', dd: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
           const far = s => bsDdOff(k, s.dd);
@@ -12972,16 +12974,16 @@ async function bestSettingsOptionsRun() {
         // v.408 the losing streak the same way.
         out.ls = [];
         for (const k of BS_LSS.slice(1)) {
-          const L = bsDdOf(k), room = v => Math.min(2, v * 0.08), ok = s => s.ls <= L.hi + room(L.hi) + 1e-9 && s.ls >= L.lo - room(L.lo) - 1e-9;
+          const L = bsDdOf(k), ok = s => s.ls <= L.hi + 2 && s.ls >= L.lo - 2;
           if (out.ls.some(x => x.any === all.some(ok) && x.r === !!L.lo)) continue;
-          state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', ls: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0, far = s => bsDdOff(k, s.ls);
+          state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', ls: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0, far = s => bsDdOff(k, s.ls, 'ls');
           out.ls.push({ k, any, r: !!L.lo, lsl: U.lsl, by: any ? Math.max(...I.map(s => s.tot)) : Math.min(...A.map(far)), got: any ? U.combo.st.tot : far(U.combo.st), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestLs, #sigBestLs') });
         }
         BS_SAFE.ls = undefined;
         // v.398 the least win rate the same way: the most Total R among the mixes that win enough; none = the highest win rate, said so.
         out.wr = [];
         for (const k of BS_WRS.slice(1)) {
-          const ok = s => +s.win.toFixed(1) >= k - Math.min(2, k * 0.08) - 1e-9;
+          const ok = s => +s.win.toFixed(1) >= k - 3 - 1e-9;
           state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', wr: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
           out.wr.push({ k, any, wrl: U.wrl, by: any ? Math.max(...I.map(s => s.tot)) : Math.max(...A.map(s => +s.win.toFixed(1))), got: any ? U.combo.st.tot : +U.combo.st.win.toFixed(1), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestWr, #sigBestWr') });
         }
@@ -13232,9 +13234,10 @@ async function perfectRun() {
       const j = o => { const v = bsJudge({ ...base, ...o }); return [v.g, v.k, v.pass].join(); };
       out.v = [j({}), j({ rob: { n: 100, pos: 50, avg: 0.3 } }), j({ wf: { used: 4, up: 3, n: 300, tot: 60 } }), j({ test: { n: 200, avg: 0.1, sd: 1.2 } }), j({ wf: null }), j({ real: { ...base.real, h: -0.01 } }), j({ test: { n: 200, avg: -0.1, sd: 1 } }), j({ real: { ...base.real, luck: 0.2 } }), j({ wf: { used: 4, up: 4, n: 300, tot: 6 } }), j({ test: null }), j({ real: { na: 'no' } })];
       delete state.ui.bsOpt; out.def = bsOpt().rank;   // a new device starts on Better than mine, never on the long search
-      // Room: 8% of the limit, 2 at most.
-      out.room = [[40, 42], [40, 42.1], [40, 45], [25, 27], [25, 27.1], [10, 10.8], [10, 11]].map(([l, v]) => bsOver(v, l));
-      out.dd = [24, 27, 27.5].map(v => bsDdOff('u25', v) > 0); out.late = [30, 32, 33].map(wait => bsLate({ wait, every: 3 }, { wait: 30, every: 0 }).join());
+      // Relief: lakky's chart (v.432), a fixed amount for each limit whatever value is picked; Max fall keeps 8%, 2 at most.
+      out.room = [['dd', 25, 28], ['dd', 25, 28.1], ['dd', 10, 13], ['ls', 15, 17], ['ls', 15, 18], ['every', 14, 17], ['every', 14, 18], ['wait', 30, 33], ['wait', 30, 34], ['lim', 50, 52], ['lim', 50, 52.1]].map(([k, l, v]) => +bsOver(k, v, l)); out.min = [[9, 8.5], [9, 8.45], [10, 9.5], [10, 9.4]].map(([f, m]) => { BS_SAFE.floor = f; const v = bsPenR({ tot: m * 12, days: 365.25 }) < 0; BS_SAFE.floor = 0; return +v; }).concat([37, 36.9].map(win => { BS_SAFE.wr = 40; const v = bsPenW({ n: 50, win }) < 0; BS_SAFE.wr = undefined; return +v; }));
+      out.moved = [bsLimMoved(bsLimOf(state.ui.bsOpt)), bsLimMoved({ ...bsLimOf(state.ui.bsOpt), rv: BS_RELIEF_V })];
+      out.dd = [24, 28, 28.5].map(v => bsDdOff('u25', v) > 0); out.late = [30, 33, 34].map(wait => bsLate({ wait, every: 3 }, { wait: 30, every: 0 }).join());
       out.bit = bsBit({ n: 50, dd: 26.4, ls: 16, win: 38.5, every: 3, wait: 31, tot: 0 }, { dd: 'u25', ls: 'u15', wr: 40, wait: 30 });
       // Perfect: more is better in each thing it weighs, all else the same.
       const s = o => { const x = { n: 600, tot: 240, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300, ...o }; return bsPerfect(x, { n: 360, tot: x.tot * 0.6 }, { n: 240, tot: x.tot * 0.4 }); }, me = s({});
@@ -13257,22 +13260,22 @@ async function perfectRun() {
       window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'best'); plBsSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } plBsSet('best', 'checks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
       // Keep yours (v.430): a pick with less Net R than yours is not offered as the better one, and the limit yours broke is named.
       { const F = { wait: 30, every: 0, dd: 'u25', ls: 'u15', wr: 40, floor: 9, lim: 0 }, S = o => ({ n: 1000, tot: 470, win: 50, avg: 0.47, dd: 22, ls: 15, every: 4, wait: 25, days: 1366, mneg: 14, mn: 45, ...o }), K = (mine, mix, o, v) => { const k = bsKeep({ opt: { rank: 'perfect' }, safe: F, mine: 'My TL', cur: mine, combo: { st: mix, diff: [1] }, ...o }, v); return k && [k.why, k.name, k.out.join(' | ')].join(); };
-        out.keep = [K(S({ wait: 33 }), S({ tot: 423 })), K(S({ wait: 32 }), S({ tot: 423 })), K(S({ wait: 33 }), S({ tot: 500 })), K(S(), S({ tot: 500 }), {}, { k: 'luck' }), K(S({ tot: -5 }), S({ tot: -9 })), K(S(), S({ tot: 423 }), { opt: { rank: 'avg' } }), K(S({ tot: 100 }), S({ tot: 423 }), { opt: { rank: 'tot' }, five: [{ name: 'A', best: true, st: S({ tot: 100 }) }, { name: 'B', st: S({ ls: 20, dd: 30 }) }] })];
-        const R0 = BS.res, k0 = [R0.five, R0.opt, R0.safe, R0.cur, R0.mine]; Object.assign(R0, { five: null, opt: { ...R0.opt, rank: 'perfect' }, safe: { ...R0.safe, ...F }, cur: { ...R0.cur, tot: R0.combo.st.tot + 50, wait: 33 }, mine: 'My TL' }); plBsSet('best', 'yours');
-        const b = document.getElementById('sigBestUse'); out.keepUi = [/Keep My TL/.test(document.getElementById('sigBest').innerText), /longest wait of 33 days \(your limit is 30, at most 32\)/.test(document.getElementById('sigBest').innerText), !b || !b.classList.contains('ink')]; [R0.five, R0.opt, R0.safe, R0.cur, R0.mine] = k0;
+        out.keep = [K(S({ wait: 34 }), S({ tot: 423 })), K(S({ wait: 33 }), S({ tot: 423 })), K(S({ wait: 34 }), S({ tot: 500 })), K(S(), S({ tot: 500 }), {}, { k: 'luck' }), K(S({ tot: -5 }), S({ tot: -9 })), K(S(), S({ tot: 423 }), { opt: { rank: 'avg' } }), K(S({ tot: 100 }), S({ tot: 423 }), { opt: { rank: 'tot' }, five: [{ name: 'A', best: true, st: S({ tot: 100 }) }, { name: 'B', st: S({ ls: 20, dd: 30 }) }] })];
+        const R0 = BS.res, k0 = [R0.five, R0.opt, R0.safe, R0.cur, R0.mine]; Object.assign(R0, { five: null, opt: { ...R0.opt, rank: 'perfect' }, safe: { ...R0.safe, ...F }, cur: { ...R0.cur, tot: R0.combo.st.tot + 50, wait: 34 }, mine: 'My TL' }); plBsSet('best', 'yours');
+        const b = document.getElementById('sigBestUse'); out.keepUi = [/Keep My TL/.test(document.getElementById('sigBest').innerText), /longest wait of 34 days \(your limit is 30, at most 33\)/.test(document.getElementById('sigBest').innerText), !b || !b.classList.contains('ink')]; [R0.five, R0.opt, R0.safe, R0.cur, R0.mine] = k0;
         // The search itself: Perfect's pick is never under the tab's settings when those are inside the limits.
         const o0 = bsOpt, pr = bsRankOf('perfect'), v0 = pr.v; pr.v = x => -x.tot; out.floor = [];   // a score that likes the least R: only the guard keeps such a mix off the top
          for (const t of ['1R', '2R', '3R']) { state.ui.sigTgt = t; window.bsOpt = () => ({ ...o0(), mode: 'quick', rank: 'perfect', five: false, rob: false, wf: false, off: BS_DIMS.map(d => d.id).filter(id => id !== 'tgt'), floor: 0, dd: 0, ls: 0, wr: 0, every: 0, wait: 0, fall: 0 }); await bsRun(); out.floor.push(BS.res.err || BS.res.combo.st.tot >= BS.res.cur.tot - 1e-9); } window.bsOpt = o0; pr.v = v0; }
       return out;
     });
     check(r.v.join('|') === 'strong,ok,7|good,ok,6|weak,weak,6|weak,weak,5|part,ok,5|bad,luck,6|bad,luck,5|weak,weak,6|weak,weak,6|none,none,3|part,ok,6'.replace('none,none,3', r.v[9]) && /^none,none/.test(r.v[9]), 'the verdict: ' + JSON.stringify(r.v));
-    check(r.room.join() === 'false,true,true,false,true,false,true' && r.dd.join() === 'false,false,true' && r.late.join('|') === '||wait', 'room on limits: ' + JSON.stringify([r.room, r.dd, r.late]));
+    check(r.room.join('') === '01001010101' && r.min.join('') === '010101' && r.moved[1] === false && r.dd.join() === 'false,false,true' && r.late.join('|') === '||wait', 'relief on limits: ' + JSON.stringify([r.room, r.min, r.moved, r.dd, r.late]));
     check(r.def === 'up', 'the start is Better than mine: ' + r.def);
     check(r.bit.length === 4, 'a limit used a little over is named: ' + JSON.stringify(r.bit));
     check(r.up.every(Boolean), 'Perfect weighs each thing the right way: ' + JSON.stringify(r.up));
     check(r.opt.join('|') === 'thor|true|true|false|chan,mkt' && r.back.join() === 'quick,false,false,true', 'Perfect frees everything, and leaves your own options as they were: ' + JSON.stringify([r.opt, r.back]));
     check(r.but, 'a saved strategy that did better in the unseen years is named');
-    check(r.keep.join(';') === 'less,My TL,a longest wait of 33 days (your limit is 30, at most 32);less,My TL,;;trust,My TL,;;;less,B,a Max DD of 30R (your limit is 25R, at most 27R) | 20 losses in a row (your limit is 15, at most 16.2)', 'keep yours, with the limit it breaks: ' + JSON.stringify(r.keep));
+    check(r.keep.join(';') === 'less,My TL,a longest wait of 34 days (your limit is 30, at most 33);less,My TL,;;trust,My TL,;;;less,B,a Max DD of 30R (your limit is 25R, at most 28R) | 20 losses in a row (your limit is 15, at most 17)', 'keep yours, with the limit it breaks: ' + JSON.stringify(r.keep));
     check(r.keepUi.join() === 'true,true,true', 'the page says Keep yours, not Use: ' + JSON.stringify(r.keepUi));
     check(r.floor.join() === 'true,true,true', 'Perfect never picks under the settings on the tab: ' + JSON.stringify(r.floor));
     check(r.trim.join() === '60001,15000,45001,true', 'a long search keeps its best mixes: ' + r.trim);
@@ -13382,10 +13385,10 @@ async function searchLanesRun() {
           G[0].low = 0; renderBestCard(); const s2 = see(); rows.forEach((x, i) => { x.low = R0[i]; }); renderBestCard();
           // Over Longest wait, a trade every, Max fall or Positive every month: left out like the others, or marked when no row fits (v.412).
           const S0 = rows.map(x => x.safe), W = G.map(x => x.st.wait).sort((a, b) => a - b), all = f => rows.forEach(x => { x.safe = { ...S0[0], every: 0, wait: 0, lim: 0, mpos: false, ...f }; });
-          out.late = []; const w0 = Math.floor(W[0] / 1.2); all({ wait: w0 }); renderBestCard(); { const v = see(), t = T()[0].textContent; out.late.push(v[0] === G.length && v[1] === G.length && v[2].startsWith('No mix fits your longest wait (' + fqDays(w0) + ')') && /waits \d+ days, not \d+ days/.test(t)); }
+          out.late = []; const w0 = Math.floor(W[0]) - 4; all({ wait: w0 }); renderBestCard(); { const v = see(), t = T()[0].textContent; out.late.push(v[0] === G.length && v[1] === G.length && v[2].startsWith('No mix fits your longest wait (' + fqDays(w0) + ')') && /waits \d+ days, not \d+ days/.test(t)); }
           out.late.push(plBsWayTop(BS.all) === null);
           G.forEach((x, i) => { x.safe = { ...x.safe, wait: i ? 1 : 9999 }; }); renderBestCard(); { const v = see(); out.late.push(v[0] === 1 && v[1] === 0 && v[2].startsWith('Left out: ') && v[2].includes('longest wait (1 day)')); }
-          for (const f of [{ every: 0.01 }, { lim: 0.01 }, { mpos: true }]) { all(f); out.late.push(G.every(x => bsRowOut(x) === (f.every ? fqRnd(x.st.every) > 0.01 : f.lim ? x.st.ddp > 0.01 : bsNotUp(x.st) > 0))); }
+          for (const f of [{ every: 0.01 }, { lim: 0.01 }, { mpos: true }]) { all(f); out.late.push(G.every(x => bsRowOut(x) === (f.every ? fqRnd(x.st.every) > 3.01 : f.lim ? x.st.ddp > 0.01 : bsNotUp(x.st) > 0))); }
           // The limits in Options moved after the run: the page says so.
           const o0 = state.ui.bsOpt; rows.forEach((x, i) => { x.safe = S0[i]; }); renderBestCard(); const m0 = !!document.getElementById('plAllLims'); state.ui.bsOpt = { ...o0, wait: bsOpt().wait === 30 ? 45 : 30 }; renderBestCard(); const m1 = !!document.getElementById('plAllLims'); state.ui.bsOpt = o0; renderBestCard();
           out.late.push(!m0, m1, bsLimOf({ v: 3, wait: 30 }).wait === 30);
@@ -13396,7 +13399,7 @@ async function searchLanesRun() {
           Object.assign(BS_SAFE, { floor: 10, lim: 0, mpos: false, every: 0, wait: 0, dd: undefined, wr: undefined, base: null });
           try { out.climb = [await climb([130, 200]), await climb([50, 30, 125, 400]), await climb([50, 70, 60, 500])]; BS_SAFE.dd = 'u20'; out.climb.push(await climb([60, 300, 140, 400], [9, 40, 19, 9]), await climb([60, 300, 140, 200, 90, 500], [9, 40, 25, 50, 15, 9])); BS_SAFE.floor = 0; BS_SAFE.dd = undefined; out.climb = out.climb.concat(await climb([-5, 9])).join();
             // Over the longest wait only: climbs with it off, then inside it (v.412).
-            { const w = [40, 40, 33, 40, 28], bm = window.bsBeam; let n = 0, how = ''; window.bsBeam = async () => { how += BS_SAFE.wait ? '+' : '-'; const p = { n: 40, tot: 100 - n, avg: 1, wins: 20, win: 50, dd: 5, days: 365.25, every: 2, wait: w[n] }, sc = { cfg: { i: n }, st: p, tr: p, te: p, t1: p, t2: p, left: 0 }; n++; return { cfg: sc.cfg, sc, tried: 1, cands: [sc] }; }; BS_SAFE.wait = 30; const x = await bsClimb([{}], {}, 'st', [], 30, 'win', true, BS_CLIMBS, 5); out.climbWait = how + ':' + x.sc.st.wait + ':' + BS_SAFE.wait; window.bsBeam = bm; } } finally { window.bsBeam = b0; Object.assign(BS_SAFE, was); } }
+            { const w = [40, 40, 34, 40, 28], bm = window.bsBeam; let n = 0, how = ''; window.bsBeam = async () => { how += BS_SAFE.wait ? '+' : '-'; const p = { n: 40, tot: 100 - n, avg: 1, wins: 20, win: 50, dd: 5, days: 365.25, every: 2, wait: w[n] }, sc = { cfg: { i: n }, st: p, tr: p, te: p, t1: p, t2: p, left: 0 }; n++; return { cfg: sc.cfg, sc, tried: 1, cands: [sc] }; }; BS_SAFE.wait = 30; const x = await bsClimb([{}], {}, 'st', [], 30, 'win', true, BS_CLIMBS, 5); out.climbWait = how + ':' + x.sc.st.wait + ':' + BS_SAFE.wait; window.bsBeam = bm; } } finally { window.bsBeam = b0; Object.assign(BS_SAFE, was); } }
         vwSet('best', 'past'); plBsSet('past', 'every'); await rd();
         const ids = () => [...document.querySelectorAll('[data-bspw]')].map(x => x.dataset.bspw).join(), a = txt('#sigBestPastW0'), b = txt('#sigBestPastW1'), first = ids() === m.id + ',old1';
         BS.all.pid = m.id; BS.all.running = true; renderBestCard(); await rd(); const run = ids() === 'old1,old2' && !document.querySelector('.bs-pw .pl-a[disabled]'); BS.all.running = false;
