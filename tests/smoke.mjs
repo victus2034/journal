@@ -16372,6 +16372,7 @@ async function realisticRun(seed) {
       o.h = S.h; o.seen = S.seen.avg; o.pool = sum(S.pool.flat()) / T.length; o.loss = Math.min(...S.pool.flat());
       const L = rlStudy([mk('2024-01-01', -1, 'long')], ''); o.long = L.seen.avg;   // a day open at a 5% stop: 0.03% / 5% = 0.006R
       const half = rlStudy(T.slice(160).map(x => ({ ...x })), ''); o.half = [half.basis, half.h, rlVerdict(half)[0]];
+      o.mix = rlStudy(T.map(x => ({ ...x, g: { symbol: 'BTCUSD', timeframe: x.d < RL_TEST_TO ? '1D' : '4H' } })), '').basis;
       const bad = rlStudy(Array.from({ length: 150 }, (_, i) => mk(at('2020-01-06', i), i % 3 ? -1 : 1)), ''); o.bad = rlVerdict(bad)[0]; o.no = rlGoal(bad, { cap: 100, target: 10, dd: 20, mode: 'pct' }).no;
       const F = rlFalls([1, -1, -1, -1, 2, -1, 3], T.slice(0, 7)); o.falls = [F.dd, F.ls, Math.round(F.und)];
       const g = rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }), g2 = rlGoal(S, { cap: 200, target: 50, dd: 20, mode: 'pct' });
@@ -16383,6 +16384,7 @@ async function realisticRun(seed) {
     check(near(m.h, 0.47) && near(m.seen, 0.97) && near(m.pool, 0.47) && near(m.loss, -1.03), 'honest average, wins cut and losses whole: ' + JSON.stringify(m));
     check(near(m.long, -1.036), 'a long pays funding: ' + m.long);
     check(m.half[0] === 'half' && near(m.half[1], 0.485) && m.half[2] === 'Not proven', 'no test years = half, not proven: ' + m.half);
+    check(m.mix === 'half', '1D test years do not judge a 4H mix: ' + m.mix);
     check(m.bad === 'Not worth it' && m.no === true, 'a loser is called one: ' + m.bad);
     check(m.falls.join() === '3,3,35', 'falls by hand: ' + m.falls);
     check(m.need && m.f && m.more && m.same && m.mid > 0.8 && m.mid < 1.2 && m.zero > 0.3 && m.zero < 0.7, 'the goal and the drawn years: ' + JSON.stringify(m));

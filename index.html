@@ -33508,7 +33508,9 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       T.forEach(x => { x.n = x.r - RL_SLIP - (x.side === "long" && !x.nse && x.stop > 0 ? RL_FUND * Math.max(0, x.xt - x.ft) / 864e5 / x.stop : 0); });
       const S = { T, n: T.length }, test = T.filter(x => x.d < RL_TEST_TO), seen = T.filter(x => x.d >= RL_TEST_TO), part = L => ({ n: L.length, raw: rlMean(L.map(x => x.r)), avg: rlMean(L.map(x => x.n)), tot: sum(L.map(x => x.r)), win: L.length ? L.filter(x => x.r > 0).length / L.length * 100 : 0, rg: rlRange(L) });
       S.test = part(test); S.seen = part(seen); S.all45 = allFrom ? Object.assign(part(T.filter(x => x.d >= allFrom)), { from: allFrom }) : null;
-      S.basis = S.test.n >= RL_MIN ? "test" : "half";
+      // The test years hold CRYPTO 1D only: they say nothing of a mix that is mostly 4H or Indian alerts.
+      const like = seen.filter(x => !x.nse && (x.g.timeframe || "1D") === "1D").length;
+      S.basis = S.test.n >= RL_MIN && like >= seen.length / 2 ? "test" : "half";
       // Honest: what it kept in the test years, never more than the years it was tuned on. No test years: half of those.
       S.h = S.basis === "test" ? Math.min(S.test.avg, S.seen.n ? S.seen.avg : S.test.avg) : S.seen.avg > 0 ? S.seen.avg * RL_KEEP : S.seen.avg;
       const rg = S.basis === "test" ? S.test.rg : S.seen.rg;
@@ -33590,7 +33592,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     function rlLuck(S) { const z = S.se > 0 ? S.h / S.se : 9, t = 1 / (1 + 0.2316419 * Math.abs(z)), p = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? p : 1 - p; }
     function rlVerdict(S) {
       if (S.h <= 0) return ["Not worth it", "it made nothing" + (S.basis === "test" ? " in the years it was not tuned on" : " here after real costs"), "neg"];
-      if (S.basis !== "test") return ["Not proven", "there are only " + S.test.n + " trades from the test years for this mix, so its backtest cannot be checked", "neg"];
+      if (S.basis !== "test") return ["Not proven", "the test years hold too few trades like these, so its backtest cannot be checked", "neg"];
       const luck = rlLuck(S), l = "it made money in years it was never tuned on, but there is a " + rlPc(luck) + " chance that was luck";
       if (luck > 0.15) return ["Not proven", l, "neg"];
       if (luck > 0.025) return ["Worth a small bet, not proven", l, ""];
@@ -33686,7 +33688,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     }
     const rlAsk = (u, extra) => { const c = curSym(viewCur()), fv = v => v > 0 ? +(v * botFx()).toFixed(2) : '', i = (l, k, v, t) => '<label>' + l + ' <input type="number" step="any" min="0" inputmode="decimal" data-botacct="' + k + '" value="' + v + '" onchange="botAcctSet(\'' + k + '\',this.value)">' + t + '</label>';
       return '<div class="bot-in" id="rlIn">' + i('Capital', 'cap', fv(u.cap), '<span>' + esc(c) + '</span>') + i('Want a month', 'target', fv(u.target), '<span>' + esc(c) + '</span>') + i('Worst dip I accept', u.mode === 'amt' ? 'ddAmt' : 'dd', u.mode === 'amt' ? fv(u.ddAmt) : u.dd, '<select data-botacct="mode" onchange="botAcctSet(\'mode\',this.value)"><option value="pct"' + (u.mode === 'pct' ? ' selected' : '') + '>% of capital</option><option value="amt"' + (u.mode === 'amt' ? ' selected' : '') + '>' + esc(c) + ' amount</option></select>') + '</div>'; };
-    const rlHonest = S => S.basis === 'test' ? 'its average in the ' + cxInt(S.test.n) + ' trades of Jan 2020 to Mar 2023, which no setting was picked on' : 'half of its backtest, as there are only ' + S.test.n + ' test-year trades to check it on';
+    const rlHonest = S => S.basis === 'test' ? 'its average in the ' + cxInt(S.test.n) + ' trades of Jan 2020 to Mar 2023, which no setting was picked on' : 'half of its backtest, as the test years (CRYPTO 1D only) hold too few trades like these to check it on';
     // Can I make this much a month? One answer, whatever the Period. Shared by both pages.
     function rlMoneyView(S, u, id) {
       const M = v => botMoney(v), g = rlGoal(S, u), C = M(u.cap), G = M(u.target), R = v => cxR(v, 2), pcm = v => (v * 100).toFixed(1) + '%';
@@ -33709,7 +33711,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       return {
         verdict() {
           const line = (l, z, why) => { const s = rlSay(z.up); return { cells: ['<b>' + l + '</b>', '<b class="' + (s[1] ? 'pl-' + s[1] : '') + '">' + s[0] + '</b>', rlPc(z.up), Rb(z.q('r', 0.5)) + mon(z.q('r', 0.5)), plTo(z.q('r', 0.1), R(z.q('r', 0.1))) + mon(z.q('r', 0.1)), esc(why)] }; };
-          const a45 = S.all45, rows = [line('Short term, 3 months', at[0], 'too few trades to tell skill from luck'), line('One year', at[1], 'one losing phase can still eat it'), line('Long term, 3 years', at[2], 'only if every trade is taken')];
+          const a45 = S.all45, rows = [line('Short term, 3 months', at[0], S.h > 0 ? 'too few trades to tell skill from luck' : 'a lucky stretch is all that can save it'), line('One year', at[1], S.h > 0 ? 'one losing phase can still eat it' : 'the losses and costs add up'), line('Long term, 3 years', at[2], S.h > 0 ? 'only if every trade is taken' : 'the longer it runs, the more it loses')];
           if (a45 && a45.n) rows.push({ attr: 'data-rl45="1"', cells: ['<b>Since all coins are in</b><span class="bot-since">from ' + esc(fmtDayYr(a45.from)) + '</span>', '<b>' + (a45.raw > S.h ? 'Too good to trust' : a45.raw > 0 ? 'In line' : 'Losing') + '</b>', '', '', '', esc(cxInt(a45.n) + ' trades made ' + R(a45.tot) + ' (' + R(a45.raw) + ' a trade), but in one kind of market, and the settings were picked on it')] });
           rows.push({ cls: 'on', attr: 'data-rlall="1"', cells: ['<b>Overall</b>', '<b class="' + (V[2] ? 'pl-' + V[2] : '') + '">' + V[0] + '</b>', '', '', '', esc(V[1])] });
           return { q: 'Is this strategy worth it?', a: ['', V[0], ': ' + V[1] + '. Expect ' + R(S.h) + ' a trade, not the ' + R(S.seen.raw) + ' the backtest shows.'],
