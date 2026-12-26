@@ -123,9 +123,12 @@ async function lockedRun() {
   const got = await page.evaluate(async () => {
     switchTab('signals'); await autoRefreshAlerts(true); openScannerImport();
     const vis = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'; };
-    // The whole journal is locked (v.291): Signals asked for, Settings shown; the other tabs, books bar and balance hidden.
-    return { locked: scannerLocked(), sigs: state.signals.length, note: vis('journalLockNote') && vis('view-data') && !vis('view-signals') && !vis('view-dashboard'),
-      nav: ['navTab-dashboard', 'navTab-signals', 'navTab-analysis', 'navTab-calculator', 'accountsBar'].filter(vis).concat(vis('navTab-data') ? [] : ['no settings']) };
+    // Only the login and the About note (v.417), whichever tab, section or What's new is asked for.
+    openSettings('connect', 'push'); openSettings('backup', 'backup'); setView('books'); openWhatsNew();
+    const seen = [...document.querySelectorAll('body *')].filter(e => e.checkVisibility({ visibilityProperty: true }));
+    const out = seen.filter(e => e.matches('button,input,a,select,textarea,summary,[onclick],[data-setcard]') && !e.closest('#lockView') && !['themeBtn', 'sideTgl', 'appVerPill', 'sideKeep'].includes(e.id));
+    return { locked: scannerLocked(), sigs: state.signals.length, note: vis('lockView') && vis('view-data') && !vis('view-signals') && !vis('view-dashboard') && /I designed and built/.test(lockAbout.innerText),
+      nav: out.map(e => e.id || e.dataset.setcard || e.innerText.slice(0, 30)).concat(document.getElementById('wnBack') ? ["What's new"] : []) };
   });
   await page.waitForTimeout(500);
   if (scanner) errs.push('stranger fetched scanner data ' + scanner + ' times');
@@ -144,6 +147,59 @@ async function lockedRun() {
   console.log(errs.length ? 'FAIL stranger sees nothing until sync or a trade' : 'ok   stranger sees nothing until sync or a trade (locked, 0 scanner reads, Auto trade hidden)');
   errs.forEach(e => console.log('     ' + e)); if (errs.length) failures.push('locked');
   await ctx.close();
+}
+
+// The login on the locked page (v.417), served at its real address: only the owner's private repository opens it, by token, setup
+// code or guest link. Anything refused leaves nothing behind.
+async function loginRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); }, SITE = 'https://victus2034.github.io/journal/';
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const journal = JSON.stringify(Object.assign({}, seed, { sync: undefined, version: 2, push: { topic: 'victus-realrealrealreal11', on: true, updatedAt: '2026-01-01T00:00:00.000Z' } }));
+  const enc = t => Buffer.from(t).toString('base64');
+  const ctx = await newCtxRaw({ viewport: { width: 390, height: 844 } });
+  await ctx.route(u => !u.href.startsWith(SITE), r => r.abort());
+  await ctx.route(SITE + '**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await ctx.route('https://api.github.com/**', async route => {
+    const q = route.request(), path = new URL(q.url()).pathname, tok = (q.headers().authorization || '').slice(7), reply = (status, d) => route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    if (q.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' } });
+    if (tok !== 'own' && tok !== 'stranger') return reply(401, {});
+    if (path === '/repos/victus2034/journal') return reply(200, { private: false });
+    if (path === '/repos/stranger/x' && tok === 'stranger') return reply(200, { private: true });
+    if (tok !== 'own') return reply(404, {});
+    if (path === '/repos/victus2034/sync') return reply(200, { private: true });
+    if (path === '/repos/victus2034/sync/contents/journal.json') return q.method() === 'GET' ? reply(200, { sha: 's1', size: journal.length, content: enc(journal) }) : reply(200, { content: { sha: 's2' } });
+    reply(404, {});
+  });
+  const open = async () => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push('page error: ' + e.message)); p.on('dialog', d => d.accept()); await p.goto(SITE, { waitUntil: 'load' }); await p.waitForFunction(() => typeof state === 'object' && !!state); return p; };
+  const page = await open();
+  const tryTok = async (repo, tok) => { await page.fill('#lockRepo', repo); await page.fill('#lockToken', tok); await page.click('#lockView details button'); await page.waitForFunction(() => !document.querySelector('#lockView details button').disabled); return page.evaluate(() => [document.querySelector('#lockView details .lk-err').innerText, scannerLocked(), syncReady()]); };
+  try {
+    // Phone alerts turned on before logging in must not replace the owner's.
+    await page.evaluate(() => pushTurnOn());
+    await page.click('#lockView summary');
+    for (const [repo, tok, re] of [['stranger/x', 'stranger', /isn't this journal/], ['victus2034/journal', 'stranger', /isn't private/], ['victus2034/sync', 'stranger', /can't open/], ['victus2034/sync', 'junk', /doesn't know/], ['junk', 'x', /Fill in/]]) {
+      const g = await tryTok(repo, tok); check(re.test(g[0]) && g[1] && !g[2], repo + ' with ' + tok + ' is refused: ' + JSON.stringify(g));
+    }
+    // Someone else's repository saved earlier doesn't count as a login either.
+    check(await page.evaluate(() => { const was = state.sync; state.sync = { repo: 'stranger/x', token: 'stranger' }; const l = scannerLocked(); state.sync = was; return l; }), "a stranger's own repository unlocks nothing");
+    await page.fill('#lockCode', 'hello'); await page.fill('#lockPass', 'x'); await page.click('#lockView form >> nth=0 >> button');
+    await page.waitForFunction(() => /isn't a whole/.test(document.querySelector('#lockView .lk-err').innerText));
+    // A setup code: made by the owner's page, then one for a stranger's repository.
+    const code = repo => page.evaluate(async repo => { const salt = crypto.getRandomValues(new Uint8Array(16)), o = await lockSeal(await lockKdf('pass phrase', salt, 100000), { r: repo, t: repo.startsWith('v') ? 'own' : 'stranger', b: 'main', a: 0 }, SETUP_AAD); return SETUP_TAG + [b64u(salt), '100000', o.i, o.c].join('.'); }, repo);
+    const useCode = async (c, pass) => { await page.fill('#lockCode', c); await page.fill('#lockPass', pass); await page.click('#lockView form >> nth=0 >> button'); await page.waitForFunction(() => !document.querySelector('#lockView form button').disabled); return page.evaluate(() => [document.querySelector('#lockView .lk-err').innerText, scannerLocked()]); };
+    const bad = await useCode(await code('stranger/x'), 'pass phrase'); check(/isn't this journal/.test(bad[0]) && bad[1], "a stranger's setup code: " + JSON.stringify(bad));
+    const good = await code('victus2034/sync'), wrong = await useCode(good, 'nope'); check(/Wrong passphrase/.test(wrong[0]) && wrong[1], 'a wrong passphrase: ' + JSON.stringify(wrong));
+    const ok = await useCode(SITE + '#vjsetup=' + good, 'pass phrase');
+    const inn = await page.evaluate(() => ({ locked: scannerLocked(), cls: document.body.classList.contains('vj-locked'), n: state.trades.length, dash: !document.getElementById('view-dashboard').classList.contains('hidden'), topic: (state.push || {}).topic, pill: appVerPill.disabled, left: lockCode.value + lockPass.value }));
+    check(!ok[1] && !inn.locked && !inn.cls && inn.n === seed.trades.length && inn.dash && inn.topic === 'victus-realrealrealreal11' && !inn.pill && !inn.left, 'the setup code opens the journal: ' + JSON.stringify([ok, inn]));
+    // The token by itself, on a clean page.
+    await page.evaluate(() => { devGone = true; localStorage.clear(); }); await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => typeof state === 'object' && !!state && scannerLocked());
+    await page.click('#lockView summary'); await tryTok('victus2034/sync', 'own');
+    check(await page.evaluate(n => !scannerLocked() && state.trades.length === n, seed.trades.length), 'the token opens the journal');
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + "Log in: only the owner's private repository opens the locked page");
+  errs.forEach(e => { console.log('     ' + e); failures.push('login: ' + e); });
 }
 
 async function run(label, viewport, seed, filler = 0) {
@@ -16249,7 +16305,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, storageFullRun, usersRun, guestRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
