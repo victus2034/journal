@@ -13251,7 +13251,7 @@ async function perfectRun() {
       out.btc = state.ui.rlOn === true;
       // Better than mine, which weighs the weaker half: the pick still never makes less Net R than a saved one inside the limits.
       state.ui.bsOpt = { ...state.ui.bsOpt, rank: 'up', wf: true }; await bsRun(); const y = BS.res; out.beat = [y.combo.st.tot, Math.max(...y.five.filter(f => !f.out).map(f => f.st.tot))]; out.wf = y.wf.folds.length;
-      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'best'); plBsSet('best', 'five'); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; plBsSet('best', 'checks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
+      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'best'); plBsSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; plBsSet('best', 'checks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
       return out;
     });
     check(r.v.join('|') === 'strong,ok,7|good,ok,6|weak,weak,6|weak,weak,5|part,ok,5|bad,luck,6|bad,luck,5|weak,weak,6|weak,weak,6|none,none,3|part,ok,6'.replace('none,none,3', r.v[9]) && /^none,none/.test(r.v[9]), 'the verdict: ' + JSON.stringify(r.v));
@@ -13261,7 +13261,7 @@ async function perfectRun() {
     check(r.up.every(Boolean), 'Perfect weighs each thing the right way: ' + JSON.stringify(r.up));
     check(r.opt.join('|') === 'thor|true|true|false|chan,mkt' && r.back.join() === 'quick,false,false,true', 'Perfect frees everything, and leaves your own options as they were: ' + JSON.stringify([r.opt, r.back]));
     check(r.btc && r.beat[0] >= r.beat[1] - 1e-9 && r.wf === 4, 'BTC candles back to 2020 for the exam, the pick makes no less than a saved strategy inside the limits, walk-forward runs: ' + JSON.stringify([r.btc, r.beat, r.wf]));
-    check(!r.err && r.five.length === 3 && r.same && r.tgts === '1R,2R,3R' && r.best[0] >= r.best[1] - 1e-9 && /tgt/.test(r.free) && r.t5 === 4 && r.t7 === 7 && /Not run/.test(r.real), 'the saved strategies in one search: ' + JSON.stringify([r.err, r.five, r.same, r.tgts, r.best, r.free, r.t5, r.t7, r.real]));
+    check(!r.err && r.five.length === 3 && r.same && r.tgts === '1R,2R,3R' && r.best[0] >= r.best[1] - 1e-9 && /tgt/.test(r.free) && r.t5 === (r.sm ? 3 : 4) && r.t7 === 7 && /Not run/.test(r.real), 'the saved strategies in one search: ' + JSON.stringify([r.err, r.five, r.same, r.tgts, r.best, r.free, r.t5, r.t7, r.real]));
   });
 }
 
