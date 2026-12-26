@@ -14303,6 +14303,39 @@ async function botSettingsRun(seed) {
     check(new RegExp('TL 2R since ').test(desk) && new RegExp('TL RS TL BR 2R 11 Nov' + Y + ', 8:33 PM to 23 Nov' + Y + ', 2:12 PM').test(desk) && /With turned off \(\d\)/.test(await txt('#botOffShow')), 'Live bot, Strategies: dates under each name: ' + desk.slice(0, 500) + ' ' + await txt('#botOffShow'));
 
     await page.evaluate(() => { state.ui.botOffShow = false; openSettings('bot', 'strats'); });
+    // 6g. A live strategy is locked (v.426; lakky, 2026-12-26: "lock the strategy and it should not be change if i change or delete the
+    // strategy in trendline slot ... red box differ from slot 1 ... add an option like match it"): Save and Clear on the tab change
+    // nothing on the bot, the red box says what differs, Match it sends just that after one OK.
+    await page.evaluate(() => { switchTab('signals'); setSigKind('auto'); });
+    const redraw = () => page.evaluate(() => { stratMemo = null; renderSignalsTable(); }), lockBox = () => txt('#view-signals [data-botlock]'), hasBox = async () => !!(await page.$('#view-signals [data-botlock]'));
+    const fileNow = () => page.evaluate(() => JSON.stringify(botSavedSet().custom)), file0 = await fileNow(), n2 = puts.length;
+    check(!(await hasBox()) && /Locked · updated \d/.test(await txt('#botDeskStrats [data-botupd="' + id1 + '"]')), 'same as its slot: no box, Locked and its date: ' + await txt('#botDeskStrats'));
+    await page.evaluate(() => { const s = state.sigSlots.trendline[0]; s.lock = true; s.at = new Date().toISOString(); s.cfg.sigPeriod = { mode: '7d', from: '', to: '' }; s.cfg.sigChan = ''; }); await redraw();
+    check(!(await hasBox()), 'locking the slot, its Period or All for CRYPTO 1D is no difference: ' + (await hasBox() ? await lockBox() : ''));
+    await page.evaluate(() => { const s = state.sigSlots.trendline[0]; delete s.lock; s.saved = '2026-12-20T10:00:00.000Z'; s.cfg = Object.assign({}, s.cfg, { sigTgt: '3R', sigGrade: 'A' }); botDraftPut('risk', 3); }); await redraw();
+    const red = await lockBox();
+    check(/^Differs from Trendline slot 1, saved 20 Dec( 2026)?, 3:30 PM\. The bot still trades TL 2R as it was locked\. Match it to slot 1/.test(red) && /Grade: live All, slot Grade A/.test(red) && /Exit at: live 2R, slot 3R/.test(red) && await page.$$eval('#view-signals [data-botlock] li', l => l.length) === 2, 'the red box: ' + red);
+    const tagBar = await page.evaluate(() => { setSigKind('trendline'); const o = [document.querySelector('[data-slotbot="1"]').textContent, (document.getElementById('plBotUpd') || {}).innerText || '']; setSigKind('auto'); return o.join(' | ').replace(/\s+/g, ' '); });
+    check(/^Differs from Auto trade \| Live strategy updated \d+ \w+.* Slot 1 saved 20 Dec( 2026)?, 3:30 PM, differs$/.test(tagBar), 'the slot tag and the dates beside Live bot: ' + tagBar);
+    answer = false; dialogs = []; await page.click('#view-signals [data-botmatch="' + id1 + '"]'); await page.waitForTimeout(200);
+    check(puts.length === n2 && await fileNow() === file0 && /^Match the LIVE bot \(real money\) to Trendline slot 1\?/.test(dialogs[0] || '') && /Exit at: 2R → 3R/.test(dialogs[0]) && await hasBox(), 'Match it asks with what changes, Cancel sends nothing: ' + dialogs[0]);
+    // the slot cannot go live: it says why, no button; emptied: a line, nothing to match
+    await page.evaluate(() => { window.__s0 = state.sigSlots.trendline[0]; state.sigSlots.trendline[0] = Object.assign({}, __s0, { cfg: Object.assign({}, __s0.cfg, { sigTgt: '2%' }) }); }); await redraw();
+    check(/Can't match: Exit at 2%/.test(await lockBox()) && !(await page.$('#view-signals [data-botmatch]')), 'a slot the bot cannot trade: ' + await lockBox());
+    await page.evaluate(() => { state.sigSlots.trendline[0] = { at: new Date().toISOString(), cfg: null }; }); await redraw();
+    check(/^TL 2R is locked and keeps trading\. Trendline slot 1 is empty now/.test(await lockBox()) && !(await page.$('#view-signals [data-botmatch]')) && await fileNow() === file0 && puts.length === n2, 'cleared: the bot keeps it: ' + await lockBox());
+    await page.evaluate(() => { state.sigSlots.trendline[0] = window.__s0; }); await redraw();
+    // a failed write is a draft, the bot's file stays
+    answer = true; putFail = true; await page.click('#view-signals [data-botmatch="' + id1 + '"]'); await page.waitForTimeout(300); putFail = false;
+    check(await fileNow() === file0 && await page.evaluate(() => botDraftSet().risk === 3 && botStratList(botWanted(true).cfg).map(x => x.cfg.sigTgt).join() === '3R'), 'a failed Match changes nothing on the bot');
+    await page.evaluate(() => { botDraftKeep('custom', undefined); }); await redraw();
+    await page.click('#view-signals [data-botmatch="' + id1 + '"]'); await putsNow(n2 + 1);
+    const m1 = (puts[n2] || { settings: {} }).settings, was1 = JSON.parse(file0)[0], now1 = (m1.custom || [])[0] || {}, rest1 = o => { const y = Object.assign({}, o); delete y.custom; return JSON.stringify(y); };
+    check(puts.length === n2 + 1 && m1.custom.length === 1 && now1.id !== was1.id && now1.bot.id === now1.id && now1.bot.target === 3 && now1.bot.grade.join() === 'A' && now1.slot === 1 && now1.bot.partQ === was1.bot.partQ && rest1(m1) === rest1(added), 'Match it writes the slot\'s rules, nothing else: ' + JSON.stringify(m1).slice(0, 300));
+    await page.waitForTimeout(200); await redraw();
+    check(!(await hasBox()) && await page.evaluate(() => botDraftSet().risk === 3 && !('custom' in botDraftSet())) && await page.evaluate(id => (botStratTime(id) || {}).to > 0, id1), 'then no box, the other draft change stays, the old one is under Previous');
+
+    await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; openSettings('bot', 'strats'); });
     // a write that fails keeps both in the draft
     putFail = true; await page.evaluate(() => { const x = state.sigSlots.trendline[1]; state.sigSlots.trendline[2] = JSON.parse(JSON.stringify(x)); state.ui.botDraft = null; botSetMemo = null; botStratAdd('trendline', 2); });
     await page.evaluate(() => botStratAddLive('trendline', 3)); putFail = false;
