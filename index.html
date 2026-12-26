@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.426">
+  <meta name="app-version" content="2026-12-26.427">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3659,6 +3659,14 @@
     // when drawn); everything numeric is a real number or the record is dropped.
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/, TIME_RE = /^\d{2}:\d{2}$/;
     function cText(v, n) { return String(v == null ? "" : v).slice(0, n || 200); }
+    // Record ids are dropped into inline onclick handlers (openTrade('id'), devSet, …).
+    // There, HTML-escaping alone is not enough: esc() turns ' into &#39;, which the
+    // browser decodes back to ' inside an attribute, so a crafted id could close the
+    // JS string and run code — e.g. from a backup file you restore, or a record written
+    // to the sync repo. Ids are machine-made (uid(), or keys built from them), so
+    // stripping the handful of characters that enable a break-out is safe for every
+    // real id and neutralises the hostile ones. Keeps | : @ . / - that real ids use.
+    function cId(v, n) { return cText(v, n).replace(/['"`\\<>(){};\s]/g, ""); }
     // Biggest position value a trade may have (price × quantity); past it the sums overflow.
     const MAX_TRADE_VALUE = 1e15;
     // A trade or withdrawal date typed by hand: from 2000 up to today (a day ahead for time zones).
@@ -3668,7 +3676,7 @@
       if (!t || typeof t !== "object" || !t.id || !DATE_RE.test(String(t.date))) return null;
       if (t.direction !== "long" && t.direction !== "short") return null;
       const o = Object.assign({}, t);
-      o.id = cText(t.id, 40); o.accountId = cText(t.accountId, 40);
+      o.id = cId(t.id, 40); o.accountId = cId(t.accountId, 40);
       o.entry = cNum(t.entry); o.exit = cNum(t.exit); o.qty = cNum(t.qty);
       if (!(o.entry > 0 && o.exit > 0 && o.qty > 0)) return null;
       if (!(o.entry * o.qty < MAX_TRADE_VALUE && o.exit * o.qty < MAX_TRADE_VALUE)) return null; // would overflow every total
@@ -3706,7 +3714,7 @@
       if (!a || typeof a !== "object" || !a.id) return null;
       const o = Object.assign({}, a);
       const pos = (v, d) => (cNum(v) > 0 ? cNum(v) : d);
-      o.id = cText(a.id, 40); o.name = cText(a.name || "Book", 40);
+      o.id = cId(a.id, 40); o.name = cText(a.name || "Book", 40);
       o.market = a.market === "nse" ? "nse" : "crypto";
       o.currency = a.currency === "INR" ? "INR" : "USD";
       o.startBalance = cNum(a.startBalance) >= 0 ? cNum(a.startBalance) : 0;
@@ -3727,7 +3735,7 @@
     }
     function cleanWithdrawal(w) {
       if (!w || typeof w !== "object" || !w.id || !DATE_RE.test(String(w.date)) || !(cNum(w.amount) > 0)) return null;
-      const o = { id: cText(w.id, 40), accountId: cText(w.accountId, 40), date: String(w.date), amount: cNum(w.amount), note: cText(w.note || "", 120), updatedAt: typeof w.updatedAt === "string" ? w.updatedAt.slice(0, 30) : "" };
+      const o = { id: cId(w.id, 40), accountId: cId(w.accountId, 40), date: String(w.date), amount: cNum(w.amount), note: cText(w.note || "", 120), updatedAt: typeof w.updatedAt === "string" ? w.updatedAt.slice(0, 30) : "" };
       // Money in (a deposit) and the Delta wallet move it came from, when the import found it (wallet as the truth, v.205).
       if (w.kind === "deposit") o.kind = "deposit";
       if (typeof w.src === "string" && w.src) o.src = cText(w.src, 60);
@@ -3736,10 +3744,10 @@
     function cleanGoal(g) {
       if (!g || typeof g !== "object" || !g.id) return null;
       const o = Object.assign({}, g);
-      o.id = cText(g.id, 40); o.title = cText(g.title || "Goal", 80);
+      o.id = cId(g.id, 40); o.title = cText(g.title || "Goal", 80);
       o.target = cNum(g.target) > 0 ? cNum(g.target) : 20;
       o.period = ["day", "week", "month", "quarter", "year"].indexOf(g.period) !== -1 ? g.period : "month";
-      o.accountId = cText(g.accountId || "all", 40);
+      o.accountId = cId(g.accountId || "all", 40);
       if (typeof g.startsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(g.startsOn) && (o.period === "week" || o.period === "month")) o.startsOn = g.startsOn; else delete o.startsOn; // planned ahead: waits for this day
       if (g.cur === "INR" || g.cur === "USD") o.cur = g.cur; else delete o.cur; // the currency its money targets were typed in
       // A goal is a set of optional targets. Older goals carried one metric and one target.
@@ -3760,7 +3768,7 @@
       const name = cText(p.name, 100).trim();
       if (!name) return null;
       const o = Object.assign({}, p);
-      o.id = cText(p.id, 40); o.name = name;
+      o.id = cId(p.id, 40); o.name = name;
       o.rules = (Array.isArray(p.rules) ? p.rules : []).map(r => cText(r, 120).trim()).filter(Boolean).slice(0, 20);
       if (typeof p.levels === "boolean") o.levels = p.levels; else delete o.levels;
       return o;
@@ -3769,7 +3777,7 @@
       if (!g || typeof g !== "object" || !g.id || !DATE_RE.test(String(g.date))) return null;
       if (g.side !== "long" && g.side !== "short") return null;
       const o = Object.assign({}, g);
-      o.id = cText(g.id, 40); o.symbol = cText(g.symbol, 30).toUpperCase();
+      o.id = cId(g.id, 40); o.symbol = cText(g.symbol, 30).toUpperCase();
       o.time = TIME_RE.test(String(g.time || "")) ? g.time : "";
       if (g.kind === "fib" || g.kind === "trendline") o.kind = g.kind; else delete o.kind;
       ["price", "stop", "zoneLow", "zoneHigh", "resultR", "exit", "entry"].forEach(k => { if (g[k] !== undefined && g[k] !== null) { const n = cNum(g[k]); o[k] = isFinite(n) ? n : null; } });
@@ -29808,7 +29816,7 @@
     function botLiveCustom(v) {
       if (!Array.isArray(v)) return null;
       return v.filter(x => x && typeof x === "object" && typeof x.id === "string").slice(0, 6).map(x => {
-        const o = { id: cText(x.id, 30), name: cText(x.name || "", 40) };
+        const o = { id: cId(x.id, 30), name: cText(x.name || "", 40) };
         // kind and timeframe too (v.306): Live vs backtest picks its baseline by them
         if (x.kind === "fib" || x.kind === "trendline") o.kind = x.kind;
         if (typeof x.tf === "string" && /^[0-9]{1,2}[mhdw]$/.test(x.tf)) o.tf = x.tf;
@@ -31180,6 +31188,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.427', pr: 322, title: 'Security: block a code-injection path', pts: ['A crafted record id (from a backup you restore, or a record in the sync repo) can no longer break out of a click handler and run code.', 'Trade, account, goal, strategy, alert and money-in/out ids are now stripped of characters they never legitimately contain.', 'No change to your data or how the journal works.'] },
       { v: '2026-12-26.426', pr: 330, title: 'Live strategies are locked, with a red box when the slot differs', pts: ['A strategy on the live bot is locked: saving over, clearing or renaming its slot does not change what the bot trades.', 'If the slot differs, a red box in Signals → Auto trade → Strategies lists what, live next to slot. Match it sends the slot\'s settings to the bot after one OK.', 'Dates: when each strategy was last updated, in Strategies and beside the Live bot button on the Fib and Trendline tabs.'] },
       { v: '2026-12-26.425', pr: 329, title: 'The 5 coins are back', pts: ['BONK, ATOM, JUP, CRV and TIA are scanned again, with all their past alerts, so Net R counts their trades again.', 'PUMP and LIT stay: 49 coins and metals in all.'] },
       { v: '2026-12-26.424', pr: 328, title: 'Coins cleaned up', pts: ['BONK, ATOM, JUP, CRV and TIA are gone: they failed the 26 Dec volume and pump check. Their alerts leave the journal, your own trades stay.', 'PUMP and LIT come in, with prices from CoinDCX itself.', 'Only the present PUMP and LIT count, not the older coins that had the same names.'] },
