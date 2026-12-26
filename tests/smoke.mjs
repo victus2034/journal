@@ -16145,6 +16145,76 @@ async function usersRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('users: ' + e); });
 }
 
+// Guests (v.415): a link and passcode with a read-only token. The guest sees the journal, sends nothing, can't change
+// it or open Settings; removed (or the token deleted), their copy is cleared. A token that can write is refused.
+async function guestRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); }, REPO = 'me/sync', files = {}, tokens = { own: 'w', ro: 'r', rw: 'w' }, guestPuts = [];
+  const hub = async route => {
+    const req = route.request(), u = new URL(req.url()), name = u.pathname.replace('/repos/' + REPO + '/contents/', ''), tok = ((await req.allHeaders()).authorization || '').replace('Bearer ', '');
+    const reply = (status, data) => route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (!tokens[tok]) return reply(401, { message: 'Bad credentials' });
+    if (!/^(journal|devices|guests)\.json$/.test(name)) return reply(404, {});
+    const f = files[name];
+    if (req.method() === 'GET') return f ? reply(200, { sha: f.sha, size: f.text.length, content: Buffer.from(f.text).toString('base64') }) : reply(404, {});
+    const p = JSON.parse(req.postData()); if (tok === 'ro') { guestPuts.push(p.message); return reply(403, { message: 'Resource not accessible by personal access token' }); }
+    if ((f ? f.sha : undefined) !== p.sha) return reply(409, {});
+    const text = Buffer.from(p.content, 'base64').toString('utf8'); files[name] = { text, sha: crypto.createHash('sha1').update(text + Math.random()).digest('hex') };
+    reply(200, { content: { sha: files[name].sha } });
+  };
+  const open = async (state, url = base) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => r.abort());
+    await ctx.route('https://api.github.com/**', hub);
+    if (state) await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
+    const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message)); page.on('dialog', d => d.accept());
+    await page.goto(url, { waitUntil: 'load' }); return page;
+  };
+  const a = await open(Object.assign({}, seed, { sync: { token: 'own', repo: REPO, branch: 'main', auto: false, lastAt: '', lastSha: '' } }));
+  let g, h;
+  try {
+    await a.evaluate(() => syncNow({ quiet: true })); const n = await a.evaluate(() => { openSettings('connect', 'users'); return state.trades.length; });
+    const make = async (name, tok) => { await a.evaluate(() => openGuest()); await a.fill('#mGuestName', name); if (tok) await a.fill('#mGuestTok', tok); await a.click('#modalSheetSaveBtn'); await a.waitForFunction(() => document.getElementById('mGuestLink') || !document.getElementById('mGuestErr').classList.contains('hidden')); return a.evaluate(() => document.getElementById('mGuestLink') ? { link: mGuestLink.value, pass: mGuestCode.value } : mGuestErr.innerText); };
+    const before = files['journal.json'].sha;
+    check(/your own token/.test(await make('Ravi', 'own')) && /can change your journal/.test(await make('Ravi', 'rw')) && /doesn't know/.test(await make('Ravi', 'nope')), 'own, writing and unknown tokens refused');
+    const k = await make('Ravi', 'ro'), k2 = await (async () => { await a.click('#modalSheetSaveBtn'); return make('Sam'); })(); // the token is kept for the next guest
+    check(k.link.startsWith(base) && /^\w{4}-\w{4}-\w{4}$/.test(k.pass) && !k.link.includes('ro.') && k2.pass !== k.pass && files['journal.json'].sha === before, 'two links, journal untouched: ' + JSON.stringify(k));
+    check(/2 guests/.test(await a.evaluate(() => usersBadge.innerText)) && !/"ro"|own/.test(files['guests.json'].text), 'counted, no token on GitHub');
+    guestPuts.length = 0;
+    // The guest: a wrong passcode, then the right one in small letters.
+    g = await open(null, k.link); await g.waitForSelector('#mGuestPass');
+    check(await g.evaluate(() => location.hash) === '', 'the link leaves the address bar');
+    await g.fill('#mGuestPass', 'AAAA-AAAA-AAAA'); await g.click('#modalSheetSaveBtn'); await g.waitForFunction(() => /Wrong passcode/.test(mGuestErr.innerText));
+    await g.fill('#mGuestPass', k.pass.toLowerCase()); await g.click('#modalSheetSaveBtn'); await g.waitForFunction(() => modalSheet.classList.contains('hidden'));
+    const v = await g.evaluate(() => { switchTab('data'); return { n: state.trades.length, bar: guestBar.innerText || document.getElementById('guestBar').innerText, set: !document.getElementById('view-data').classList.contains('hidden'), nav: document.getElementById('navTab-data').getClientRects().length, lock: !!state.keysLock }; });
+    check(v.n === n && /Guest view for Ravi/.test(v.bar) && !v.set && !v.nav && !v.lock, 'the guest view: ' + JSON.stringify(v));
+    // A change made by a tap is undone; nothing goes to GitHub, by save, by sync or by a direct write.
+    await g.evaluate(() => { const b = document.createElement('button'); b.id = 'tGuest'; b.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;width:60px;height:40px'; b.onclick = () => { state.trades = state.trades.slice(1); state.accounts[0].startBalance = 1; state.goals.push({ id: 'x', title: 'x' }); save(); }; document.body.appendChild(b); });
+    const was = await g.evaluate(() => state.accounts[0].startBalance); await g.click('#tGuest'); await g.waitForTimeout(100);
+    check(JSON.stringify(await g.evaluate(() => [state.trades.length, state.accounts[0].startBalance, state.goals.some(x => x.id === 'x'), JSON.parse(localStorage.getItem('tapeAndTarget.v2')).trades.length])) === JSON.stringify([n, was, false, n]), 'a tapped change is undone');
+    const w = await g.evaluate(async () => { state.trades.pop(); const r = await syncNow({ quiet: true }); return [r.ok, state.trades.length, await syncApi('/contents/bot_settings.json', { method: 'PUT', body: '{}' }).then(() => 'sent', () => 'no')]; });
+    check(JSON.stringify(w) === JSON.stringify([true, n, 'no']) && !guestPuts.length && files['journal.json'].sha === before, 'a sync only reads: ' + JSON.stringify([w, guestPuts]));
+    // The owner's new trade arrives; a reload stays in guest view.
+    await a.evaluate(async () => { state.trades.push(stamp(Object.assign({}, state.trades[0], { id: 'fresh1' }))); save(); await syncNow({ quiet: true }); });
+    await g.reload({ waitUntil: 'load' }); await g.waitForFunction(n => state && state.trades.length === n + 1 && document.body.classList.contains('vj-guest'), n);
+    // On a browser with a journal of its own the link opens nothing.
+    h = await open(seed, k2.link); await h.waitForTimeout(400);
+    check(await h.evaluate(() => !guestOn() && modalSheet.classList.contains('hidden') && state.trades.length) === n, 'never over a journal already there');
+    // Removed: cleared on the next look, and the link opens nothing any more.
+    await a.evaluate(() => closeModalSheet()); await a.click('[data-guest]:has-text("Ravi") button'); await a.waitForFunction(() => !devBusy);
+    await Promise.all([g.waitForEvent('load'), g.evaluate(() => { devAt = 0; syncNow({ quiet: true }); })]); await g.waitForFunction(() => typeof state === 'object' && !!state && localStorage.getItem('vj.removed') === '3');
+    check(await g.evaluate(() => !syncReady() && !state.trades.length && /guest access .* ended/.test(storageAlert.innerText)), 'a removed guest is out');
+    // The token deleted on GitHub: out too, without the list.
+    await h.context().close(); h = await open(null, k2.link); await h.waitForSelector('#mGuestPass'); await h.fill('#mGuestPass', k2.pass); await h.click('#modalSheetSaveBtn'); await h.waitForFunction(n => state.trades.length === n + 1, n);
+    await h.waitForFunction(() => modalSheet.classList.contains('hidden') && !syncBusy); delete tokens.ro;
+    await Promise.all([h.waitForEvent('load'), h.evaluate(() => { devAt = 0; devTick(); })]); await h.waitForFunction(() => typeof state === 'object' && !!state && localStorage.getItem('vj.removed') === '3');
+    check(await h.evaluate(() => !state.trades.length), 'token deleted: out');
+    check(!guestPuts.length, 'no guest ever wrote: ' + guestPuts);
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  for (const p of [a, g, h]) if (p) await p.context().close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Guests: view only by link and passcode, nothing sent, removed for real');
+  errs.forEach(e => { console.log('     ' + e); failures.push('guests: ' + e); });
+}
+
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
@@ -16159,7 +16229,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, storageFullRun, usersRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, storageFullRun, usersRun, guestRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named

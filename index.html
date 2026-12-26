@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.414">
+  <meta name="app-version" content="2026-12-26.415">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1484,6 +1484,8 @@
     /* Locked journal (v.291): a stranger sees Settings only */
     body.vj-locked :is(#navTab-dashboard,#navTab-signals,#navTab-analysis,#navTab-calculator,#accountsBar,.hdr-balbox,#allCurSwitch),
     body.vj-locked .mnav-btn:not([data-tab="data"]){display:none!important}
+    /* Guest view (v.415): Settings and the buttons that change the journal are gone. guestSaved() undoes anything else. */
+    body.vj-guest :is(#navTab-data,.mnav-btn[data-tab="data"],[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="editActiveTrade("],[onclick^="deleteActiveTrade("],[onclick^="openWithdraw("],[onclick^="openReview("],[onclick^="openGoal("],[onclick^="removeGoal("],[onclick^="stepGoal("],[onclick^="openPlay("],[onclick^="removePlay("],[onclick^="slotSave("],[onclick^="slotClear("],[onclick^="slotLock("],[onclick^="deleteSignal("],[onclick^="openDeleteAlerts("],[onclick^="openScannerImport("],[onclick^="botStratAdd"],[onclick^="botStratRemove("],[onclick^="botSetSave("],[onclick^="botKillRestart("],[onclick^="runAiReview("],[onclick^="pickBacktestFile("],[onclick^="exportTradesCsv("]){display:none!important}
   </style>
   <style id="phone-fit">
     /* Closed, the trade inspector is parked just off the right edge: no shadow there, or it shows on the page (v.350). */
@@ -1985,6 +1987,8 @@
 
   <!-- Alert Banners -->
   <div class="max-w-[1600px] w-full mx-auto px-3 sm:px-6 pt-2">
+    <!-- Guest view: shown while the journal is open through a guest link. -->
+    <div id="guestBar" class="hidden flex items-center justify-between gap-3 p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs mb-2"><span id="guestBarText"></span><button type="button" onclick="guestLeave()" style="flex-shrink:0" class="px-3 py-1.5 border border-terminal-border rounded text-slate-200">Leave</button></div>
     <div id="storageAlert" class="hidden p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs font-mono mb-2"></div>
     <div id="storageWarn" class="hidden p-3 rounded-lg bg-amber-950/40 border border-amber-800/60 text-amber-300 text-xs font-mono mb-2"></div>
     <div id="limitBanner" class="hidden p-3 rounded-lg bg-rose-600 border border-rose-400 text-white text-sm font-mono font-bold mb-2 flex items-center gap-2"></div>
@@ -3997,6 +4001,7 @@
     let saveCount = 0;
     function save() {
       saveCount++;
+      if (guestClick) guestSaved();
       const ok = write(JSON.stringify(Object.assign({}, state, { signals: [] })), () => JSON.stringify(Object.assign({}, state, { signals: [], mktCandles: undefined })));
       writeSignals();
       writeSettings();
@@ -4376,6 +4381,7 @@
     }
     function switchTab(tabId) {
       if (journalLock()) tabId = 'data';
+      if (guestOn() && tabId === 'data') { tabId = 'dashboard'; toast("Guest view: Settings are closed"); }
       if (tabId === 'journal') tabId = 'analysis'; // the trade list now lives at the end of Analysis
       if (tabId === 'backtest') tabId = 'analysis'; // broker reports now live in Analysis, under their broker
       const tabs = ['dashboard', 'signals', 'analysis', 'calculator', 'data'];
@@ -9528,6 +9534,8 @@
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28"
       }, opts.headers || {});
+      // A guest only reads. GitHub refuses a guest's token anyway; this saves the try.
+      if (c.guest && opts.method && opts.method !== "GET") return Promise.reject(new Error("guest view"));
       return fetch("https://api.github.com/repos/" + c.repo + path, opts);
     }
     function b64encode(str) {
@@ -9738,7 +9746,7 @@
     let lastSyncFp = null;
     function syncFingerprint(st) { const p = syncPayload(st); delete p.savedAt; return JSON.stringify(p); }
     function syncSoon() {
-      if (syncBusy || !syncReady() || !(state.sync && state.sync.auto)) return;
+      if (syncBusy || !syncReady() || guestOn() || !(state.sync && state.sync.auto)) return;
       if (lastSyncFp !== null && syncFingerprint(state) === lastSyncFp) return;
       clearTimeout(syncTimer);
       // Batched, so importing three hundred rows is one push, not three hundred.
@@ -9802,6 +9810,8 @@
           return { remote: null, sha: j.sha };
         });
       }).then(got => {
+        if (devGone) throw new Error("removed");
+        if (guestOn()) return guestTake(got, fpBefore);
         // A device connecting for the first time may already hold the same
         // trades under different ids; merging would show every trade twice.
         if (got.remote && !c.lastSha && (got.remote.accounts || []).length) {
@@ -9975,8 +9985,8 @@
       return kind + " · " + (app ? "Home Screen app" : /Edg|EdgiOS/.test(ua) ? "Edge" : /OPR|OPiOS|Opera/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet"
         : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Browser");
     }
-    function cleanDevs(j) {
-      const src = j && typeof j === "object" && j.devices && typeof j.devices === "object" && !Array.isArray(j.devices) ? j.devices : {}, out = {};
+    function cleanDevs(j, key = "devices") {
+      const src = j && typeof j === "object" && j[key] && typeof j[key] === "object" && !Array.isArray(j[key]) ? j[key] : {}, out = {};
       const at = v => typeof v === "string" && isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : "";
       Object.keys(src).slice(0, 300).forEach(id => {
         const d = src[id]; if (!/^[a-z0-9]{6,40}$/.test(id) || !d || typeof d !== "object") return;
@@ -9991,11 +10001,11 @@
       return fetch("https://api.github.com/repos/" + c.repo + path, Object.assign({}, opts, { headers: Object.assign({ "Authorization": "Bearer " + c.token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opts.headers || {}) }));
     }
     async function devRead(c) {
-      const res = await devApi(c, "/contents/" + DEV_PATH + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store" });
+      const res = await devApi(c, "/contents/" + (c.file || DEV_PATH) + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store" });
       if (res.status === 404) return { list: {}, sha: null };
       if (!res.ok) throw new Error("GitHub answered " + res.status);
       const j = await res.json();
-      return { list: cleanDevs(JSON.parse(b64decode(j.content))), sha: j.sha }; // unreadable: throws, so it is never written over
+      return { list: cleanDevs(JSON.parse(b64decode(j.content)), c.key), sha: j.sha }; // unreadable: throws, so it is never written over
     }
     // Reads the list, lets `change` edit it and saves it; read again when another device saved in between.
     // `change` returns false when there is nothing to save.
@@ -10005,9 +10015,9 @@
         if (change(got.list) === false) return got.list;
         // Signed out over 30 days ago: off the list.
         Object.keys(got.list).forEach(id => { const g = got.list[id].gone; if (g && Date.now() - Date.parse(g) > 30 * 864e5) delete got.list[id]; });
-        const body = { message: "Journal devices", content: b64encode(JSON.stringify({ version: 1, devices: got.list }, null, 1)), branch: c.branch || "main" };
+        const body = { message: c.key ? "Journal guests" : "Journal devices", content: b64encode(JSON.stringify({ version: 1, [c.key || "devices"]: got.list }, null, 1)), branch: c.branch || "main" };
         if (got.sha) body.sha = got.sha;
-        const res = await devApi(c, "/contents/" + DEV_PATH, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const res = await devApi(c, "/contents/" + (c.file || DEV_PATH), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (res.ok) return got.list;
         if ((res.status !== 409 && res.status !== 422) || i >= 3) throw new Error("GitHub answered " + res.status);
       }
@@ -10020,9 +10030,11 @@
       if (devFor !== key) { devFor = key; devAt = 0; devList = null; devErr = ""; } // another repo or token: another list
       if (!force && Date.now() - devAt < 60e3) return Promise.resolve();
       devP = (async () => {
+        if (c.guest) { await guestCheck(c); return; }
         try {
           const got = await devRead(c), me = got.list[id];
           devAt = Date.now(); devErr = ""; devList = got.list;
+          try { guestList = (await devRead(guestCfg(c))).list; guestErr = ""; } catch (e) { guestErr = "Couldn't read the guests."; }
           if (me && me.removed) { await devWipe(c, id); return; }
           const name = devName();
           if (!me || me.name !== name || Date.now() - Date.parse(me.seen || 0) > DEV_SEEN_MS || !me.seen) {
@@ -10044,31 +10056,31 @@
     async function devWipe(c, id) {
       devGone = true; mem = null;
       // Tell the list it is done, but never wait long for that.
-      await Promise.race([devSave(c, list => { if (!list[id] || !list[id].removed) return false; list[id].gone = new Date().toISOString(); }).catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
-      try { localStorage.setItem(DEV_OUT, "1"); } catch (e) {}
+      if (id) await Promise.race([devSave(c, list => { if (!list[id] || !list[id].removed) return false; list[id].gone = new Date().toISOString(); }).catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
+      try { localStorage.setItem(DEV_OUT, c.guest ? "g" : "1"); } catch (e) {}
       devClearKeys();
       location.reload();
     }
     // On opening: finish a removal (the alerts' database, and anything a running save wrote back). Before load().
     function devBoot() {
       let f = ""; try { f = localStorage.getItem(DEV_OUT) || ""; } catch (e) {}
-      if (f !== "1") return;
+      if (f !== "1" && f !== "g") return;
       devClearKeys();
       try { indexedDB.deleteDatabase(SIG_DB); } catch (e) {}
-      try { localStorage.setItem(DEV_OUT, "2"); } catch (e) {}
+      try { localStorage.setItem(DEV_OUT, f === "g" ? "3" : "2"); } catch (e) {}
     }
     function devOutNote() {
       let f = ""; try { f = localStorage.getItem(DEV_OUT) || ""; } catch (e) {}
-      return f && !syncReady() ? "This device was removed from the journal, and its copy was cleared here. Connect GitHub sync to use it again." : "";
+      return f && !syncReady() ? f === "3" ? "Your guest access to this journal has ended." : "This device was removed from the journal, and its copy was cleared here. Connect GitHub sync to use it again." : "";
     }
     // Another open tab of a removed device goes with it.
-    window.addEventListener("storage", e => { if (e.key === DEV_OUT && e.newValue === "1") { devGone = true; devClearKeys(); location.reload(); } });
+    window.addEventListener("storage", e => { if (e.key === DEV_OUT && (e.newValue === "1" || e.newValue === "g")) { devGone = true; devClearKeys(); location.reload(); } });
     // Also on devices without automatic sync.
     function devKick() { if (!document.hidden) devTick(); }
     document.addEventListener("visibilitychange", devKick);
     setInterval(devKick, 120000);
     function devLeave() {
-      if (!syncReady() || devGone) return;
+      if (!syncReady() || devGone || guestOn()) return;
       const c = Object.assign({}, syncCfg()), id = devMe();
       devFor = ""; devList = null;
       // A removal waiting for this device is kept, or Disconnect would undo it.
@@ -10096,7 +10108,8 @@
       if (!devList) { badge.innerText = devErr ? "No list" : "Reading…"; box.innerHTML = small(devErr ? esc(devErr) : "Reading the list…"); return; }
       const me = devMe(), now = Date.now(), all = Object.keys(devList).map(id => Object.assign({ id }, devList[id]));
       const on = all.filter(d => !d.removed).sort((a, b) => (b.id === me) - (a.id === me) || (b.seen > a.seen ? 1 : -1)), out = all.filter(d => d.removed).sort((a, b) => b.removed > a.removed ? 1 : -1);
-      badge.innerText = on.length + " connected · " + on.filter(d => now - Date.parse(d.seen) < 7 * 864e5).length + " seen this week";
+      const gs = Object.values(guestList || {}).filter(g => !g.removed).length;
+      badge.innerText = on.length + " connected · " + (gs ? gs + (gs === 1 ? " guest · " : " guests · ") : "") + on.filter(d => now - Date.parse(d.seen) < 7 * 864e5).length + " seen this week";
       const row = (d, sub, right) => '<div data-dev="' + d.id + '" class="flex items-center gap-3 border-b border-terminal-border py-2.5"><div class="flex-1 min-w-0"><div class="font-bold text-white text-[13px]">' + esc(d.name)
         + (d.id !== me && !d.removed && now - Date.parse(d.joined) < 3 * 864e5 ? ' <span class="text-amber-300 text-[11px]">New</span>' : '') + '</div><div class="text-slate-400 text-[11px]">' + sub + '</div></div>' + right + '</div>';
       const btn = (d, o, t, cls) => '<button type="button" onclick="devSet(\'' + d.id + '\',' + o + ')"' + (devBusy ? ' disabled' : '') + ' class="px-3 py-1.5 border border-terminal-border rounded ' + cls + '">' + (devBusy === d.id ? "Saving…" : t) + '</button>';
@@ -10106,12 +10119,198 @@
         + (devErr ? '<p class="text-amber-300 text-[11px]">' + esc(devErr) + '</p>' : '')
         + '<div id="usersOn">' + on.map(d => row(d, "Added " + esc(balTimeText(d.joined)) + " · last seen " + (d.id === me ? "now" : esc(balTimeText(d.seen))), d.id === me ? '<span class="text-slate-400 text-[11px]">This device</span>' : btn(d, true, "Remove", "text-rose-400 hover:bg-rose-500/10"))).join("") + '</div>'
         + (out.length ? '<div id="usersOut"><div class="font-bold text-slate-300 pt-1">Removed</div>' + out.map(d => row(d, "Removed " + esc(balTimeText(d.removed)) + (d.gone ? " · signed out " + esc(balTimeText(d.gone)) : " · not signed out yet: it has not opened since"), d.gone ? "" : btn(d, false, "Keep", "text-slate-200"))).join("") + '</div>' : '')
+        + guestsHtml(btn)
         + '<details id="usersLock"' + (was ? ' open' : '') + '><summary class="cursor-pointer text-slate-200">Lock everyone out</summary><div class="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-300">'
         + '<div>For a device you don\'t trust: someone who copied your GitHub token can still get in after Remove. A new token stops them.</div>'
         + '<div>1. Remove the device above first. Once it says signed out, its copy is gone.</div>'
         + '<div>2. On GitHub open your token (' + link("https://github.com/settings/personal-access-tokens", "fine-grained") + ' or ' + link("https://github.com/settings/tokens", "classic") + ') and press Regenerate. The old one stops working at once, on every device.</div>'
         + '<div>3. Paste the new token in Settings → Connections → GitHub sync, here and on each device you keep.</div>'
         + '<div class="text-slate-400">A device locked out only by the new token keeps the copy it already has.</div></div></details>';
+    }
+
+    /* =================== GUESTS: VIEW ONLY (v.415) ===================
+       lakky, 2026-12-26: "guest mode entry in which i can give someone access to my journal without my github code and also it
+       ristrict him to change any settings". A guest link carries a second GitHub token that can only read the sync repo, locked
+       with a passcode, so GitHub itself refuses any change. guests.json in the sync repo says who still has access: the guest's
+       page reads it before every sync, and clears itself once its name is gone, removed, or the token is deleted on GitHub. */
+    const GUEST_PATH = "guests.json", GUEST_TAG = "VG1.", GUEST_AAD = "victus-guest-1";
+    let guestList = null, guestErr = "", guestClick = 0, guestBase = "";
+    function guestOn() { return !!(state && state.sync && state.sync.guest); }
+    function guestCfg(c) { return Object.assign({}, c, { file: GUEST_PATH, key: "guests" }); }
+    async function guestCheck(c) {
+      try {
+        const res = await devApi(c, "/contents/" + GUEST_PATH + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store" });
+        if (res.status === 401) { await devWipe(c, ""); return; } // the token was deleted or ran out
+        if (!res.ok) return;
+        const g = cleanDevs(JSON.parse(b64decode((await res.json()).content)), "guests")[c.guest.id];
+        devAt = Date.now();
+        if (!g || g.removed) await devWipe(c, "");
+      } catch (e) { /* offline or unreadable: asked again next time */ }
+    }
+    // The owner's journal as it is on GitHub, in place of what this page had. Nothing is ever sent.
+    function guestTake(got, fpBefore) {
+      if (got.remote) {
+        const none = { accounts: [], trades: [], goals: [], playbook: [], withdrawals: [], reviews: {}, reviewsAt: {}, repReviews: {}, backtest: { files: [], rows: [] }, aliases: {}, tombstones: {} };
+        const mine = Object.assign({}, state, none); ["sigSlots", "stratLog", "sigHide", "deltaImport", "pushSent"].forEach(k => delete mine[k]);
+        state = mergeState(mine, got.remote);
+        ["keysLock", "push", "pushSent"].forEach(k => delete state[k]); // the owner's own
+        fillFromAlerts(); adoptSyncedBalance();
+      }
+      state.sync.lastAt = new Date().toISOString(); state.sync.lastSha = got.sha;
+      lastSyncFp = syncFingerprint(state); guestClick = 0;
+      save();
+      if (lastSyncFp !== fpBefore) renderAll();
+      return { ok: true, changed: false };
+    }
+    // A tap that changed the journal is undone on the spot. The copy to go back to is taken as the tap starts; what the
+    // page fills in by itself (a trade's alert) comes without a tap and stays.
+    function guestTap() {
+      if (!guestOn()) return;
+      if (!guestClick) guestBase = syncFingerprint(state);
+      clearTimeout(guestClick); guestClick = setTimeout(() => { guestClick = 0; }, 1500);
+    }
+    ["click", "change", "keydown"].forEach(t => window.addEventListener(t, guestTap, true));
+    function guestSaved() {
+      if (!guestOn() || syncFingerprint(state) === guestBase) return;
+      const b = JSON.parse(guestBase);
+      ["accounts", "trades", "goals", "playbook", "aliases", "tombstones", "reviews", "reviewsAt"].forEach(k => { state[k] = b[k]; });
+      state.withdrawals = b.withdrawals || []; state.repReviews = b.repReviews || {}; state.backtest = b.backtest || { files: [], rows: [] };
+      ["sigSlots", "stratLog", "sigHide"].forEach(k => { if (b[k]) state[k] = b[k]; else delete state[k]; });
+      setTimeout(() => { renderAll(); toast("Guest view: nothing can be changed"); }, 0);
+    }
+    function guestBar() {
+      const on = guestOn(), bar = document.getElementById("guestBar"); document.body.classList.toggle("vj-guest", on);
+      if (!bar) return;
+      bar.classList.toggle("hidden", !on);
+      if (on) document.getElementById("guestBarText").innerText = "Guest view" + (state.sync.guest.name ? " for " + state.sync.guest.name : "") + ": you can look at everything, nothing can be changed.";
+    }
+    function guestLeave() {
+      if (!guestOn() || !window.confirm("Leave this journal? It is cleared from this device. The link and passcode open it again.")) return;
+      devGone = true; mem = null; devClearKeys();
+      try { localStorage.setItem(DEV_OUT, "g"); } catch (e) {}
+      location.reload();
+    }
+    // ---- the guest's side: the link, then the passcode ----
+    function parseGuest(text) {
+      const m = String(text || "").replace(/\s+/g, "").match(/VG1\.([A-Za-z0-9_-]{16,64})\.(\d{6,7})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{24,8000})/);
+      return m && +m[2] >= 100000 && +m[2] <= 5000000 ? { s: m[1], n: +m[2], i: m[3], c: m[4] } : null;
+    }
+    const guestPassKey = t => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    function takeGuestLink() {
+      const m = /[#&]vjguest=([^&]+)/.exec(location.hash || ""); if (!m) return;
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      const p = parseGuest(m[1]);
+      if (!p) { toast("This guest link is cut short. Ask for it again."); return; }
+      // Never over a journal that is already here.
+      if (!guestOn() && (syncReady() || (state.trades || []).length)) { toast("This browser already has a journal, so the guest link was not opened. Try it in a private window."); return; }
+      openModalSheet("Open as a guest", body => {
+        body.innerHTML = `<p class="text-slate-300 text-[11px] leading-relaxed">You were invited to look at a trading journal. Type the passcode you were given.</p>
+          <label for="mGuestPass" class="text-slate-400 block">Passcode</label>
+          <input type="text" id="mGuestPass" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white font-mono">
+          <p id="mGuestErr" class="text-rose-300 text-[11px] hidden"></p>`;
+      }, () => {
+        const el = document.getElementById("mGuestPass"), err = document.getElementById("mGuestErr"), btn = document.getElementById("modalSheetSaveBtn");
+        const say = t => { btn.disabled = false; btn.innerText = "Open"; err.innerText = t; err.classList.remove("hidden"); el.select(); };
+        if (!guestPassKey(el.value)) { el.focus(); return false; }
+        btn.disabled = true; btn.innerText = "Opening…";
+        guestOpen(p, el.value).then(why => { if (why) { say(why); return; } closeModalSheet(); }, () => say("Couldn't open it here. Try again."));
+        return false;
+      });
+      document.getElementById("modalSheetSaveBtn").innerText = "Open";
+      document.getElementById("mGuestPass").focus();
+    }
+    async function guestOpen(p, pass) {
+      const o = await lockOpen(await lockKdf(guestPassKey(pass), unb64u(p.s), p.n), p.i, p.c, GUEST_AAD);
+      if (!o || typeof o.t !== "string" || !o.t || !/^[\w.-]+\/[\w.-]+$/.test(o.r || "") || !/^[a-z0-9]{6,40}$/.test(o.g || "")) return "Wrong passcode.";
+      state.sync = { token: o.t, repo: o.r, branch: cText(o.b, 100) || "main", auto: true, lastAt: "", lastSha: "", guest: { id: o.g, name: cText(o.n, 60) } };
+      devFor = ""; devAt = 0;
+      guestBar();
+      const r = await syncNow({ quiet: true });
+      if (devGone) return "";
+      if (!r.ok) { state.sync = { token: "", repo: "", branch: "main", auto: false, lastAt: "", lastSha: "" }; guestBar(); return r.why || "Couldn't read the journal."; }
+      try { localStorage.removeItem(DEV_OUT); } catch (e) {}
+      const el = document.getElementById("storageAlert"); if (el && !storageBroken) el.classList.add("hidden");
+      save(); renderAll(); switchTab("dashboard"); autoRefreshAlerts(true);
+      return "";
+    }
+    window.addEventListener("hashchange", () => { if (state) takeGuestLink(); });
+    // ---- the owner's side, in Users ----
+    function guestsHtml(btn) {
+      const all = Object.keys(guestList || {}).map(id => Object.assign({ id }, guestList[id])).filter(g => !g.removed).sort((a, b) => b.joined > a.joined ? 1 : -1);
+      return '<div id="usersGuests" class="space-y-1.5"><div class="flex items-center justify-between gap-3 pt-1"><div class="font-bold text-slate-300">Guests</div><button type="button" onclick="openGuest()" class="px-3 py-1.5 bg-amber-500 text-black font-bold rounded hover:bg-amber-400">Add a guest</button></div>'
+        + '<p class="text-slate-400 text-[11px] leading-relaxed">A guest sees your trades, money and signals through a link and a passcode, and can change nothing. Settings stay closed to them. They only read, so their last visit can\'t be shown here.</p>'
+        + (guestErr ? '<p class="text-amber-300 text-[11px]">' + esc(guestErr) + '</p>' : '')
+        + all.map(g => '<div data-guest="' + g.id + '" class="flex items-center gap-3 border-b border-terminal-border py-2.5"><div class="flex-1 min-w-0"><div class="font-bold text-white text-[13px]">' + esc(g.name) + '</div><div class="text-slate-400 text-[11px]">Added ' + esc(balTimeText(g.joined)) + '</div></div>'
+          + '<button type="button" onclick="guestRemove(\'' + g.id + '\')"' + (devBusy ? " disabled" : "") + ' class="px-3 py-1.5 border border-terminal-border rounded text-rose-400 hover:bg-rose-500/10">' + (devBusy === g.id ? "Saving…" : "Remove") + '</button></div>').join("") + '</div>';
+    }
+    async function guestRemove(id) {
+      const g = guestList && guestList[id]; if (!g || devBusy || !syncReady()) return;
+      if (!window.confirm("Remove " + g.name + "?\n\nTheir link stops working, and the journal is cleared from their device the next time it opens online.")) return;
+      devBusy = id; renderUsers();
+      try { guestList = await devSave(guestCfg(syncCfg()), list => { if (!list[id]) return false; delete list[id]; }); toast("Removed"); }
+      catch (e) { toast("Couldn't save that: " + String((e && e.message) || e).slice(0, 80)); }
+      devBusy = ""; renderUsers();
+    }
+    // "" when this token can read the journal and nothing more. The write it tries names a version that never existed,
+    // so GitHub changes nothing: 409 means the token could write, 403 or 404 that it can't.
+    async function guestTokenBad(c) {
+      const at = "/contents/" + SYNC_PATH;
+      const got = await devApi(c, at + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store", headers: { Accept: "application/vnd.github.object+json" } });
+      if (got.status === 401) return "GitHub doesn't know this token. Paste it again in full.";
+      if (!got.ok) return "This token can't read your journal. Give it access to " + c.repo + " with Contents: Read-only.";
+      const put = await devApi(c, at, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: "Guest token check", content: b64encode("{}"), sha: "0".repeat(40), branch: c.branch || "main" }) });
+      return put.status === 403 || put.status === 404 ? "" : "This token can change your journal. Make one with Contents: Read-only.";
+    }
+    function openGuest() {
+      if (!syncReady() || guestOn()) return;
+      const have = state.sync.guestTok || "";
+      openModalSheet("Add a guest", body => {
+        body.innerHTML = `<label for="mGuestName" class="text-slate-400 block">Their name</label>
+          <input type="text" id="mGuestName" maxlength="40" autocomplete="off" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white">
+          <label for="mGuestTok" class="text-slate-400 block">Read-only GitHub token</label>
+          <input type="password" id="mGuestTok" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="${have ? "Saved on this device. Leave empty to use it" : "Paste token"}" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white">
+          <details${have ? "" : " open"}><summary class="cursor-pointer text-slate-200 text-[11px]">How to make it (once)</summary><div class="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-300">
+            <div>1. Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="text-sky-400 hover:underline">a new fine-grained token</a> on GitHub and name it Journal guests. When it expires, guest access ends.</div>
+            <div>2. Repository access: Only select repositories, then pick your sync repo.</div>
+            <div>3. Permissions: Contents, set to <b>Read-only</b>. Nothing else.</div>
+            <div>4. Generate it, copy it and paste it here. It is not your own token: deleting it on GitHub ends every guest's access.</div></div></details>
+          <p id="mGuestErr" class="text-rose-300 text-[11px] hidden"></p>`;
+      }, () => {
+        const name = document.getElementById("mGuestName"), tok = document.getElementById("mGuestTok"), err = document.getElementById("mGuestErr"), btn = document.getElementById("modalSheetSaveBtn");
+        const say = t => { btn.disabled = false; btn.innerText = "Make the link"; err.innerText = t; err.classList.remove("hidden"); };
+        if (!name.value.trim()) { name.focus(); return false; }
+        const t = tok.value.trim() || have;
+        if (!t) { tok.focus(); return false; }
+        if (t === syncCfg().token) { say("That is your own token, which can change everything. Make a separate read-only one."); return false; }
+        btn.disabled = true; btn.innerText = "Checking…";
+        guestMake(name.value.trim().slice(0, 40), t).then(r => { if (r.why) say(r.why); else guestShow(r); }, e => say("Couldn't do it (" + String((e && e.message) || e).slice(0, 80) + ")."));
+        return false;
+      });
+      document.getElementById("modalSheetSaveBtn").innerText = "Make the link";
+      document.getElementById("mGuestName").focus();
+    }
+    async function guestMake(name, token) {
+      const c = Object.assign({}, syncCfg()); delete c.guest;
+      const why = await guestTokenBad(Object.assign({}, c, { token })); if (why) return { why };
+      const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", pass = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => abc[b % 32]).join(""); // 32 letters: no bias, 60 bits
+      const id = uid(), salt = crypto.getRandomValues(new Uint8Array(16));
+      const sealed = await lockSeal(await lockKdf(pass, salt, LOCK_ROUNDS), { r: c.repo, t: token, b: c.branch || "main", g: id, n: name }, GUEST_AAD);
+      guestList = await devSave(guestCfg(c), list => { list[id] = { name, joined: new Date().toISOString(), seen: "" }; });
+      state.sync.guestTok = token; save(); renderUsers();
+      const base = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : "https://victus2034.github.io/journal/";
+      return { name, link: base + "#vjguest=" + GUEST_TAG + [b64u(salt), LOCK_ROUNDS, sealed.i, sealed.c].join("."), pass: pass.replace(/(.{4})(?=.)/g, "$1-") };
+    }
+    function guestShow(r) {
+      openModalSheet("Link for " + r.name, body => {
+        const line = (l, id, v) => '<label for="' + id + '" class="text-slate-400 block">' + l + '</label><div class="flex items-center gap-2"><input type="text" readonly id="' + id + '" value="' + esc(v) + '" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-slate-200 font-mono text-[11px]"><button type="button" onclick="guestCopy(\'' + id + '\')" class="px-3 py-1.5 bg-terminal-surface border border-terminal-border text-slate-200 rounded hover:border-amber-500">Copy</button></div>';
+        body.innerHTML = line("Link", "mGuestLink", r.link) + line("Passcode", "mGuestCode", r.pass)
+          + '<p class="text-amber-300 text-[11px] leading-relaxed">Copy both now: they are not shown again. Send the passcode separately from the link. Anyone with both can look at your journal.</p>';
+      }, () => true);
+      document.getElementById("modalSheetSaveBtn").innerText = "Done";
+    }
+    function guestCopy(id) {
+      const el = document.getElementById(id), by = () => { el.focus(); el.select(); toast("Select it and copy"); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(() => toast("Copied"), by); else by();
     }
 
     /* =================== KEYS ON YOUR OTHER DEVICES =================== */
@@ -30559,6 +30758,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.415', pr: 319, title: 'Guest mode: let someone look, not touch', pts: ['Settings → Connections → Users → Add a guest makes a link and a passcode. The guest sees your dashboard, signals and analysis without your GitHub token.', 'View only: Settings are closed to a guest, and GitHub itself refuses any change, because the link carries a separate read-only token (made once, steps in the box).', 'Remove ends a guest\'s access and clears the journal from their device the next time it opens online.'] },
       { v: '2026-12-26.414', pr: 319, title: 'Users: who is connected, and Remove', pts: ['Settings → Connections → Users lists every device connected to your journal: what it is, when it was added and when it was last seen. A device shows once it has opened this version.', 'Remove signs a device out and clears the journal from it the next time it opens online. Until then, Keep takes it back.', 'Lock everyone out: the steps to replace your GitHub token, for a device you don\'t trust.'] },
       { v: '2026-12-25.413', pr: 318, title: 'Least Net R: 9R a month', pts: ['Best settings → Options → Least Net R now has every step from 1R to 10R a month (4R, 6R, 7R, 8R and 9R are new). A little less R asked leaves the search more room for your other limits.'] },
       { v: '2026-12-25.412', pr: 317, title: 'Best settings keeps every limit you set', pts: ['Longest wait and A trade at least every were only a small minus, so mixes over your 30 days still showed. Now a mix outside them is left out, like Max DD. Max fall, Least win rate and Positive every month work the same way.', 'When the best it has is over your wait limit, the search now goes looking for one inside it. If no mix fits all your limits, it says so and marks each one with what it misses, like: waits 33 days, not 30 days.', 'Changed a limit after a search? The page now says those results used the old limits. Kept results are marked too.', 'Positive every month hardly did anything: a mix with 12 lost months counted the same as one with 2. Now the fewest wins, a month without a trade counts as not positive too, and the page says how many are left.'] },
@@ -30903,6 +31103,7 @@
       // The last Delta figure survives a reload: it holds until a newer one arrives.
       if (state.delta && state.delta.liveBalance && typeof state.delta.liveBalance.value === "number") liveDeltaBalance = state.delta.liveBalance;
       dropOldDeltaKey();
+      guestBar();
       renderAll();
       watchStatRows();
       if (loadNotice) {
@@ -30930,6 +31131,7 @@
       // it) is not kept on this device; the key belongs in GitHub's secrets.
       if (state.coindcx) { delete state.coindcx; save(); }
       takeSetupLink();
+      takeGuestLink();
     }
     /* =================== LAPTOP PRO LAYOUT (v.264) ===================
        lakky, 2026-12-11: "the redesign you showed me i want that same with same features ... go with laptop for now".
