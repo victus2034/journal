@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.417">
+  <meta name="app-version" content="2026-12-26.418">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1494,9 +1494,20 @@
       body.pro-lap .pl-daily>div{grid-template-columns:84px 1fr 72px;gap:.5rem;padding:.5rem .7rem}
       body.pro-lap .pl-sec h2,body.pro-lap .pl-sec h3{font-size:16px}
     }
-    /* Locked journal (v.291): a stranger sees Settings only */
-    body.vj-locked :is(#navTab-dashboard,#navTab-signals,#navTab-analysis,#navTab-calculator,#accountsBar,.hdr-balbox,#allCurSwitch),
-    body.vj-locked .mnav-btn:not([data-tab="data"]){display:none!important}
+    /* Locked journal (v.417): a stranger sees the login and the About note, nothing else */
+    #lockView{display:none;max-width:560px;margin:0 auto;padding:1rem 0 2rem}
+    body.vj-locked #lockView{display:grid;gap:1rem}
+    body.vj-locked #view-data>:not(#lockView),body.vj-locked :is(.top-nav,#mobileNav,#accountsBar,.hdr-balbox,#allCurSwitch,#madeBySide,#tradeInspectorDrawer){display:none!important}
+    #lockView .lk{padding:1.6rem 1.7rem;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--txt)}
+    #lockView .lk h2{font-size:23px;font-weight:600;line-height:1.25;margin:0 0 .4rem}
+    #lockView .lk p{font-size:14px;line-height:1.5;color:var(--mut)}
+    #lockView .lk form{display:grid;gap:.45rem;margin-top:1rem}
+    #lockView .lk label{font-size:13px;color:var(--mut)}
+    #lockView .lk input{width:100%;padding:.65rem .75rem;margin-bottom:.4rem;border:1px solid var(--line);border-radius:8px;background:var(--inset);color:var(--txt);font-size:16px}
+    #lockView .lk form button{justify-self:start;min-height:40px;padding:.5rem 1.3rem;border-radius:8px;background:var(--ink);color:var(--paper);font-size:14px;font-weight:600}
+    #lockView .lk form button:disabled{opacity:.6}
+    #lockView .lk summary{margin-top:1.2rem;padding:.4rem 0;font-size:14px;cursor:pointer}
+    #lockView .lk p.lk-err{color:var(--neg)}#lockView .lk p.lk-err:empty{display:none}
     /* Guest view (v.415): Signals, the Calculator and an empty Analysis. No trades ever reach a guest's page, so what is built on them is closed. */
     body.vj-guest :is(#navTab-dashboard,#navTab-data,.mnav-btn:is([data-tab="dashboard"],[data-tab="data"]),#accountsBar,.hdr-balbox,[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],[onclick^="pickBacktestFile("],[onclick^="editActiveTrade("],[onclick^="deleteActiveTrade("]){display:none!important}
   </style>
@@ -3013,7 +3024,33 @@
 
     <!-- TAB: DATA & SYSTEM -->
     <div id="view-data" class="hidden space-y-4 pb-16">
-      <div id="journalLockNote" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs p-3">🔒 Victus Journal is private. Connect GitHub sync below (Connections) to open it.</div>
+      <!-- Not logged in (v.417): this is all there is. -->
+      <div id="lockView">
+        <div class="lk">
+          <h2>Log in</h2>
+          <p>Victus Journal is private.</p>
+          <form onsubmit="lockCodeIn(event)">
+            <label for="lockCode">Guest link or setup code</label>
+            <input type="text" id="lockCode" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <label for="lockPass">Passcode or passphrase</label>
+            <input type="password" id="lockPass" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <p class="lk-err" role="alert"></p>
+            <button type="submit">Log in</button>
+          </form>
+          <details>
+            <summary>Use a GitHub token instead</summary>
+            <form onsubmit="lockTokenIn(event)">
+              <label for="lockRepo">Repository name</label>
+              <input type="password" id="lockRepo" placeholder="owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
+              <label for="lockToken">Access token</label>
+              <input type="password" id="lockToken" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
+              <p class="lk-err" role="alert"></p>
+              <button type="submit">Log in</button>
+            </form>
+          </details>
+        </div>
+        <div id="lockAbout" class="about"></div>
+      </div>
       <!-- Three groups: what the books and rules are, where data comes from, and backups -->
       <div class="pagehead">
         <div>
@@ -4403,13 +4440,66 @@
     }
 
     /* =================== VIEWPORT & TAB NAVIGATION =================== */
-    // Whole journal locked for a stranger (v.291, lakky: "lock whole journal, just settings"): only Settings
-    // shows until GitHub sync is connected (or this device has trades of its own). Returns true while locked.
+    // Whole journal locked for a stranger (v.291). Since v.417 (lakky: "login and about section only") not even Settings opens:
+    // the page is #lockView until someone logs in (or this device has trades of its own). Returns true while locked.
     function journalLock() {
       const on = scannerLocked();
       document.body.classList.toggle('vj-locked', on);
-      const n = document.getElementById('journalLockNote'); if (n) n.classList.toggle('hidden', !on);
+      if (on) {
+        const a = document.getElementById('lockAbout'), c = document.getElementById('aboutCard').innerHTML; if (a.innerHTML !== c) a.innerHTML = c;
+        document.getElementById('appVerPill').disabled = true;
+      } else if (!guestOn()) document.getElementById('appVerPill').disabled = false;
       return on;
+    }
+    // The published page opens with its owner's repository only: a stranger's own GitHub account is no way in.
+    function repoForeign(repo) {
+      const h = /^([\w-]+)\.github\.io$/i.exec(location.hostname);
+      return !!h && String(repo || "").split("/")[0].toLowerCase() !== h[1].toLowerCase();
+    }
+    // "" when this token opens the journal's private repository, else why not. Nothing is unlocked before GitHub has said yes.
+    async function loginBad(repo, token) {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) return "Fill in the repository (owner/repo) and the token.";
+      if (repoForeign(repo)) return "That isn't this journal's repository.";
+      let res; try { res = await devApi({ repo, token }, "", { cache: "no-store" }); } catch (e) { return "Couldn't reach GitHub. Try again."; }
+      if (res.status === 401) return "GitHub doesn't know this token.";
+      if (!res.ok) return "This token can't open that repository.";
+      const j = await res.json().catch(() => null);
+      return j && j.private === true ? "" : "That repository isn't private, so it can't open the journal.";
+    }
+    async function lockForm(ev, work) {
+      ev.preventDefault();
+      const f = ev.target, btn = f.querySelector("button"), err = f.querySelector(".lk-err"); if (btn.disabled) return;
+      btn.disabled = true; btn.innerText = "Checking…"; err.innerText = "";
+      let why; try { why = await work(); } catch (e) { why = "Couldn't log in here. Try again."; }
+      btn.disabled = false; btn.innerText = "Log in"; err.innerText = why || "";
+      if (!why) document.querySelectorAll("#lockView input").forEach(x => { x.value = ""; });
+    }
+    function lockCodeIn(ev) {
+      return lockForm(ev, async () => {
+        const t = document.getElementById("lockCode").value, pass = document.getElementById("lockPass").value, g = parseGuest(t);
+        if (!g && !parseSetupCode(t)) return "That isn't a whole guest link or setup code. Copy it again.";
+        if (!pass) return "Type the passcode or passphrase too.";
+        if (g) return guestOpen(g, pass);
+        const r = await useSetupCode(t, pass); if (r.ok) return "";
+        if (r.connected) { toast(r.why); return ""; }
+        return r.why;
+      });
+    }
+    function lockTokenIn(ev) {
+      return lockForm(ev, async () => {
+        const repo = document.getElementById("lockRepo").value.trim(), token = document.getElementById("lockToken").value.trim(), why = await loginBad(repo, token);
+        if (why) return why;
+        state.sync = { repo, token, branch: "main", auto: true, lastAt: "", lastSha: "" };
+        const r = await lockOpened(() => syncNow({ quiet: true })); if (r && !r.ok && r.why) toast(r.why);
+        return "";
+      });
+    }
+    // Logged in from the locked page. Phone alerts turned on here before v.417 would replace the real ones as the newer change.
+    async function lockOpened(sync) {
+      delete state.push; save();
+      const r = await sync();
+      if (!devGone) { switchTab("dashboard"); renderAll(); }
+      return r;
     }
     function switchTab(tabId) {
       if (journalLock()) tabId = 'data';
@@ -10105,7 +10195,7 @@
     }
     function devOutNote() {
       let f = ""; try { f = localStorage.getItem(DEV_OUT) || ""; } catch (e) {}
-      return f && !syncReady() ? f === "3" ? "Your guest access to this journal has ended." : "This device was removed from the journal, and its copy was cleared here. Connect GitHub sync to use it again." : "";
+      return f && !syncReady() ? f === "3" ? "Your guest access to this journal has ended." : "This device was removed from the journal, and its copy was cleared here. Log in to use it again." : "";
     }
     // Another open tab of a removed device goes with it.
     window.addEventListener("storage", e => { if (e.key === DEV_OUT && (e.newValue === "1" || e.newValue === "g")) { devGone = true; devClearKeys(); location.reload(); } });
@@ -10229,6 +10319,7 @@
     async function guestOpen(p, pass) {
       const o = await lockOpen(await lockKdf(guestPassKey(pass), unb64u(p.s), p.n), p.i, p.c, GUEST_AAD);
       if (!o || typeof o.t !== "string" || !o.t || !/^[\w.-]+\/[\w.-]+$/.test(o.r || "") || !/^[a-z0-9]{6,40}$/.test(o.g || "")) return "Wrong passcode.";
+      if (repoForeign(o.r)) return "This link is for another journal.";
       state.sync = { token: o.t, repo: o.r, branch: cText(o.b, 100) || "main", auto: true, lastAt: "", lastSha: "", guest: { id: o.g, name: cText(o.n, 60) } };
       const g = o.g, res = await devRead(guestCfg(state.sync)).then(x => x.sha ? (x.list[g] ? "" : "This guest link has ended.") : "This guest link doesn't work any more.", () => "Couldn't reach GitHub, or this link has ended.");
       if (res) { state.sync = { token: "", repo: "", branch: "main", auto: false, lastAt: "", lastSha: "" }; return res; }
@@ -10511,6 +10602,7 @@
       const raw = await lockKdf(pass, unb64u(p.s), p.n);
       const o = await lockOpen(raw, p.i, p.c, SETUP_AAD);
       if (!o || typeof o.r !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(o.r) || typeof o.t !== "string" || !o.t) return { ok: false, why: "Wrong passphrase, or the code was cut short when copied." };
+      const locked = scannerLocked(), bad = locked ? await loginBad(o.r, o.t) : ""; if (bad) return { ok: false, why: bad };
       const was = state.sync || {}, same = was.repo === o.r;
       // Someone else's code would send this device's trades to their repo: ask first.
       if (was.repo && was.token && !same && !confirm("This setup code is for a different sync repo than the one this device uses now. Switch this device to it?")) return { ok: false, why: "Kept this device's sync repo." };
@@ -10520,7 +10612,7 @@
       });
       save();
       renderDataView();
-      const r = await syncNow({ quiet: true, setup: true });
+      const go = () => syncNow({ quiet: true, setup: true }), r = await (locked ? lockOpened(go) : go());
       return r && r.ok ? { ok: true } : { ok: false, connected: true, why: (r && r.why) || "Saved, but the first sync didn't finish." };
     }
     function takeSetupLink() {
@@ -27202,7 +27294,7 @@
     }
     // A stranger who opens the public page has no trades and no sync token: the journal reads nothing of the
     // scanner for them (alerts, bot rules, results) until the owner connects GitHub sync or logs a trade.
-    function scannerLocked() { return !!state && !window.__scannerOpen && !syncReady() && !(state.trades || []).length; }
+    function scannerLocked() { return !!state && !window.__scannerOpen && (!syncReady() || repoForeign(syncCfg().repo)) && !(state.trades || []).length; }
     // The market "Load scanner alerts" is set to: what this device takes.
     function loadMkt() { return ["crypto", "nse", "all"].indexOf(state.ui.sigMkt) !== -1 ? state.ui.sigMkt : "crypto"; }
     function autoRefreshAlerts(force) {
@@ -30767,7 +30859,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-26.417', pr: 322, title: 'Security: block a code-injection path', pts: ['A crafted record id (from a backup you restore, or a record in the sync repo) can no longer break out of a click handler and run code.', 'Trade, account, goal, strategy, alert and money-in/out ids are now stripped of characters they never legitimately contain.', 'No change to your data or how the journal works.'] },
+      { v: '2026-12-26.418', pr: 322, title: 'Security: block a code-injection path', pts: ['A crafted record id (from a backup you restore, or a record in the sync repo) can no longer break out of a click handler and run code.', 'Trade, account, goal, strategy, alert and money-in/out ids are now stripped of characters they never legitimately contain.', 'No change to your data or how the journal works.'] },
+      { v: '2026-12-26.417', pr: 321, title: 'Locked page: only Log in and About', pts: ['Without a login, no Settings section opens any more', 'One box takes a guest link or your setup code', 'Only this journal\'s own private repository opens it'] },
       { v: '2026-12-26.416', pr: 320, title: 'About: a note from Shiva', pts: ['Settings → About: who made this journal, and an email for questions and ideas.', 'Guests can\'t open Settings, so they get the same note from Made by Shiva.', 'Guests see only the version number: What\'s new and the older versions no longer open for them.'] },
       { v: '2026-12-26.415', pr: 319, title: 'Guest mode: share Signals, keep your trades private', pts: ['Settings → Connections → Users → Add a guest makes a link and a passcode, without your GitHub token. The guest sees Signals and the Calculator.', 'Your trades, balance, live bot and settings never reach a guest: Analysis is empty for them and Dashboard is closed. Their token can\'t open the repo your trades are in, and the journal checks that before it makes the link.', 'Remove ends a guest\'s access: their page locks the next time it opens online.'] },
       { v: '2026-12-26.414', pr: 319, title: 'Users: who is connected, and Remove', pts: ['Settings → Connections → Users lists every device connected to your journal: what it is, when it was added and when it was last seen. A device shows once it has opened this version.', 'Remove signs a device out and clears the journal from it the next time it opens online. Until then, Keep takes it back.', 'Lock everyone out: the steps to replace your GitHub token, for a device you don\'t trust.'] },
@@ -31083,7 +31176,7 @@
     function verLabel(v) { return 'v' + String(v || '').slice(5); }
     function verDate(v) { const d = new Date(String(v).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
     function openWhatsNew() {
-      if (guestOn()) return; // a guest sees the version number only (v.416)
+      if (guestOn() || scannerLocked()) return; // a guest sees the version number only (v.416)
       closeWhatsNew();
       const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '';
       const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -31131,7 +31224,7 @@
       watchStatRows();
       if (loadNotice) {
         const el = document.getElementById("storageAlert");
-        const msg = loadNotice + (syncReady() ? " Your synced trades will come back from GitHub on the next sync." : " Restore a backup file if you have one.");
+        const msg = loadNotice + (syncReady() ? " Your synced trades will come back from GitHub on the next sync." : " Log in, then restore a backup file if you have one.");
         if (el) { el.classList.remove("hidden"); el.innerText = msg; }
         toast(msg);
       }
