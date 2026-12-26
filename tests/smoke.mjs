@@ -13224,6 +13224,41 @@ async function wayRuleRun() {
   });
 }
 
+// Best settings, v.429: seven checks behind the verdict, a little room on each limit, Perfect, and the search from the saved strategies.
+async function perfectRun() {
+  await bestSettingsPart('Best settings: strict verdict, room on limits, Perfect, all saved strategies in one search', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const out = {}, base = { train: { n: 300, avg: 0.4 }, test: { n: 200, avg: 0.3, sd: 1.2 }, minTrain: 30, wf: { used: 4, up: 4, n: 300, tot: 60 }, rob: { n: 100, pos: 90, avg: 0.3 }, avg: 0.4, big: { k: 10, tot: 30 }, real: { v: ['x', 'y', ''], h: 0.2, luck: 0.02, test: { n: 300, avg: 0.2 } } };
+      const j = o => { const v = bsJudge({ ...base, ...o }); return [v.g, v.k, v.pass].join(); };
+      out.v = [j({}), j({ rob: { n: 100, pos: 50, avg: 0.3 } }), j({ wf: { used: 4, up: 3, n: 300, tot: 60 } }), j({ test: { n: 200, avg: 0.1, sd: 1.2 } }), j({ wf: null }), j({ real: { ...base.real, h: -0.01 } }), j({ test: { n: 200, avg: -0.1, sd: 1 } }), j({ real: { ...base.real, luck: 0.2 } }), j({ wf: { used: 4, up: 4, n: 300, tot: 6 } }), j({ test: null }), j({ real: { na: 'no' } })];
+      // Room: 8% of the limit, 2 at most.
+      out.room = [[40, 42], [40, 42.1], [40, 45], [25, 27], [25, 27.1], [10, 10.8], [10, 11]].map(([l, v]) => bsOver(v, l));
+      out.dd = [24, 27, 27.5].map(v => bsDdOff('u25', v) > 0); out.late = [30, 32, 33].map(wait => bsLate({ wait, every: 3 }, { wait: 30, every: 0 }).join());
+      out.bit = bsBit({ n: 50, dd: 26.4, ls: 16, win: 38.5, every: 3, wait: 31, tot: 0 }, { dd: 'u25', ls: 'u15', wr: 40, wait: 30 });
+      // Perfect: more is better in each thing it weighs, all else the same.
+      const s = o => { const x = { n: 600, tot: 240, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300, ...o }; return bsPerfect(x, { n: 360, tot: x.tot * 0.6 }, { n: 240, tot: x.tot * 0.4 }); }, me = s({});
+      out.up = [s({ tot: 300 }) > me, s({ win: 60 }) > me, s({ sd: 1 }) > me, s({ dd: 60 }) < me, s({ ls: 20 }) < me, s({ mneg: 15 }) < me, s({ tot: -5 }) < 0];
+      state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'perfect', off: ['tgt', 'sl'], cmp: true, pick: { tgt: ['1R'] }, pk: 1, wd: 1, rob: false, wf: false }; const o = bsOpt(); out.opt = [o.mode, o.rob, o.wf, o.cmp, o.off.join()];
+      bsSetOpt({ rank: 'up' }); const b = bsOpt(); out.back = [b.mode, b.rob, b.wf, b.cmp];
+      // The search from the saved strategies: each is scored as the tab plays it, and the pick is never under one inside the limits.
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '' }); sigFixCoins = true; renderSignalsTable();
+      const at = new Date().toISOString(), snap = t => { state.ui.sigTgt = t; return { at, cfg: slotSnap('fib') }; };
+      state.sigSlots = { fib: [snap('1R'), snap('2R'), snap('3R'), null, null], trendline: [null, null, null, null, null] }; state.ui.sigTgt = '1R'; stratMemo = null;
+      const off = BS_DIMS.map(d => d.id).filter(id => id !== 'btc'); state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'tot', off, rob: false, wf: false, five: true, floor: 0 };
+      await bsRun(); const x = BS.res; out.err = x.err || ''; if (x.err) return out;
+      out.five = x.five.map(f => f.name); out.same = x.five.every(f => { const e = bsEval(f.cfg, BS.ctx).st; return e.n === f.st.n && Math.abs(e.tot - f.st.tot) < 1e-9; }); out.tgts = x.five.map(f => f.cfg.sigTgt).join(); out.best = [x.combo.st.tot, Math.max(...x.five.map(f => f.st.tot))]; out.free = x.inc.join();
+      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'best'); plBsSet('best', 'five'); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; plBsSet('best', 'checks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
+      return out;
+    });
+    check(r.v.join('|') === 'strong,ok,7|good,ok,6|weak,weak,6|weak,weak,5|part,ok,5|bad,luck,6|bad,luck,5|weak,weak,6|weak,weak,6|none,none,3|part,ok,6'.replace('none,none,3', r.v[9]) && /^none,none/.test(r.v[9]), 'the verdict: ' + JSON.stringify(r.v));
+    check(r.room.join() === 'false,true,true,false,true,false,true' && r.dd.join() === 'false,false,true' && r.late.join('|') === '||wait', 'room on limits: ' + JSON.stringify([r.room, r.dd, r.late]));
+    check(r.bit.length === 4, 'a limit used a little over is named: ' + JSON.stringify(r.bit));
+    check(r.up.every(Boolean), 'Perfect weighs each thing the right way: ' + JSON.stringify(r.up));
+    check(r.opt.join('|') === 'thor|true|true|false|chan,mkt' && r.back.join() === 'quick,false,false,true', 'Perfect frees everything, and leaves your own options as they were: ' + JSON.stringify([r.opt, r.back]));
+    check(!r.err && r.five.length === 3 && r.same && r.tgts === '1R,2R,3R' && r.best[0] >= r.best[1] - 1e-9 && /tgt/.test(r.free) && r.t5 === 4 && r.t7 === 7 && /Not run/.test(r.real), 'the saved strategies in one search: ' + JSON.stringify([r.err, r.five, r.same, r.tgts, r.best, r.free, r.t5, r.t7, r.real]));
+  });
+}
+
 async function searchLanesRun() {
   await bestSettingsPart('Best settings: 3 searches at a time = one at a time', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
@@ -13694,7 +13729,7 @@ async function bestSettingsHonestRun() {
       delete state.ui.bsOpt; BS.all = null; save();
       return out;
     });
-    check(all.n === 14 && /^rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Max DD|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length && !all.ddBad.length && Math.abs(all.ddHand[0] - all.ddHand[1]) < 1e-6 && all.ddHand[0] > 0 && all.lsHand[0] === all.lsHand[1] && all.lsHand[0] > 0, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
+    check(all.n === 15 && /^rank:perfect,rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Max DD|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length && !all.ddBad.length && Math.abs(all.ddHand[0] - all.ddHand[1]) < 1e-6 && all.ddHand[0] > 0 && all.lsHand[0] === all.lsHand[1] && all.lsHand[0] > 0, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
     // Indian alerts only: no kind of day (BTC says nothing about them).
     const nse = await page.evaluate(async () => {
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'trendline', sigMarket: 'nse', sigChan: '', sigCoins: '', sigAsset: '', mktFilter: '', mvFilter: '', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); sigFixCoins = true; renderSignalsTable();
@@ -16600,7 +16635,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
