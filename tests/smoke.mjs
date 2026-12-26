@@ -16496,6 +16496,23 @@ async function dcxOlderRun() {
     check(n === 2 && c.bn === t0 && c.first === sec('2023-01-05T00:00:00') && c.d1First === t0 - 86400, 'the index entry: ' + n + ' ' + JSON.stringify(c));
     check(rows('1000PEPE.15m.2023-02.json') === `${t0 - 900}:3000 ${t0}:50` && rows('1000PEPE.1d.json') === `${t0 - 86400}:4000 ${t0}:50`, 'CoinDCX keeps its own candles, Binance the ones before: ' + rows('1000PEPE.15m.2023-02.json') + ' / ' + rows('1000PEPE.1d.json'));
     const d = { first: t0 }; await T.backfill(dir, 'NOTTHERE', d); check(d.bn === t0 && d.first === t0, 'a coin Binance never had is done too');
+    // LIT was another coin before: its old candles are neither asked for nor filled in from Binance (lakky, 2026-12-26).
+    const born = sec(T.COIN_STARTS.LIT + 'T00:00:00'), asked = [], base = 'http://127.0.0.1:' + srv.address().port, keep = {};
+    srv.removeAllListeners('request');
+    srv.on('request', (q, r) => {
+      const u = new URL(q.url, 'http://x'), g = u.searchParams;
+      if (u.pathname.endsWith('/config.py')) return r.end('CRYPTO_WATCHLIST = [\n    "LITUSD",\n]\n');
+      if (u.pathname !== '/market_data/candlesticks') { asked.push(u.pathname); r.statusCode = 404; return r.end(); }
+      const lit = /LIT/.test(g.get('pair')), step = g.get('resolution') === '1D' ? 86400 : 900, out = [];
+      if (lit) { asked.push(+g.get('from')); for (const t of [born - 400 * 86400, born, born + step]) if (t >= +g.get('from') && t <= +g.get('to')) out.push({ time: t * 1000, open: 2, high: 3, low: 1, close: 2, volume: 1 }); }
+      r.end(JSON.stringify(out));
+    });
+    for (const [k, v] of Object.entries({ BN_BASE: base + '/bn', DCX_BASE: base, SCANNER_BASE: base, DCX_CANDLES_DIR: path.join(dir, 'lit'), DCX_ONLY: 'LIT' })) { keep[k] = process.env[k]; process.env[k] = v; }
+    try {
+      const M = await import(pathToFileURL(path.join(ROOT, 'tools', 'dcx-candles.mjs')).href + '?lit'), res = await M.main((born + 5 * 86400) * 1000), lit = res.idx.coins.LIT;
+      check(lit && lit.first === born && lit.d1First === born && lit.bn === born, 'LIT starts on its own first day: ' + JSON.stringify(lit));
+      check(asked.filter(x => typeof x === 'number').every(x => x >= born) && !asked.some(x => /^\/bn/.test(x)), 'nothing asked from before it: ' + asked.join(' '));
+    } finally { Object.entries(keep).forEach(([k, v]) => { if (v == null) delete process.env[k]; else process.env[k] = v; }); }
   } catch (e) { errs.push('threw: ' + String(e.stack).split('\n').slice(0, 2).join(' | ')); }
   srv.close(); fs.rmSync(dir, { recursive: true, force: true });
   const label = 'CoinDCX candles: older years from Binance once, joined where CoinDCX starts';
