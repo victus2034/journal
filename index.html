@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.425">
+  <meta name="app-version" content="2026-12-26.426">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -527,6 +527,15 @@
     .bot-setup.off{opacity:.55}
     .bot-since{display:block;font-size:11px;font-weight:400;color:var(--mut)}
     .bot-setup .bot-since{display:inline-block}
+    .bot-upd svg{display:inline-block;width:11px;height:11px;vertical-align:-1px}
+    .bot-lock{border:1px solid color-mix(in srgb,var(--neg) 60%,transparent);background:color-mix(in srgb,var(--neg) 10%,transparent);border-radius:8px;padding:.6rem .75rem;margin:.5rem 0;font-size:12.5px;line-height:1.45;color:var(--txt)}
+    .bot-lock .bk-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .75rem}.bot-lock .bk-h>span{flex:1 1 15rem;min-width:0}.bot-lock .bk-h>span>b:first-child{color:var(--neg)}
+    .bot-lock ul{display:flex;flex-wrap:wrap;gap:.15rem 1.1rem;margin:.35rem 0 0;padding:0;list-style:none;color:var(--mut)}.bot-lock li b{color:var(--txt);font-weight:600}.bot-lock li i{font-style:normal}
+    .bot-lock.none{border-color:var(--line2);background:var(--inset);color:var(--mut)}
+    .sig-slots .sl-bot.diff{color:var(--neg);background:color-mix(in srgb,var(--neg) 14%,transparent);border-color:color-mix(in srgb,var(--neg) 45%,transparent)}
+    .sig-slots .seg button.sl-bot-on.diff{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--neg) 55%,transparent)}
+    .pl-fbtn:has(.pl-upd){flex-wrap:wrap;align-items:center}
+    .pl-upd{flex:0 1 auto;font-size:12px;line-height:1.35;color:var(--mut)}.pl-upd b{color:var(--txt);font-weight:600}.pl-upd b.pl-neg{color:var(--neg)}
     .bot-setup .bot-when{display:grid;grid-template-columns:4.2rem 1fr;gap:.1rem .5rem;font-size:11.5px;margin:.35rem 0;color:var(--txt,#e2e8f0)}
     .bot-setup .bot-when i{font-style:normal;color:var(--mut)}
     .bot-setup .bs-rules,#botNowSetups .bs-rules{display:flex;flex-wrap:wrap;gap:.25rem;margin:.35rem 0}
@@ -24120,7 +24129,7 @@
       SLOT_KINDS.forEach(kind => slotsOf(kind).forEach((s, i) => { if (s) slots.push({ kind, n: i + 1, s }); }));
       if (!slots.length) return '<div id="' + id + '" class="bot-addl"><p>Nothing saved yet. On the Fib or Trendline tab, set the filters and rules, then tap Saved → Save.</p></div>';
       return '<div id="' + id + '" class="bot-addl">' + slots.map(({ kind, n, s }) => {
-        const x = botSlotEntry(kind, n, s, []), a = "('" + kind + "'," + n + ')', key = kind + n, eq = y => y.kind === kind && y.slot === n && JSON.stringify(y.cfg) === JSON.stringify(s.cfg);
+        const x = botSlotEntry(kind, n, s, []), a = "('" + kind + "'," + n + ')', key = kind + n, eq = y => y.kind === kind && y.slot === n && stratKey(kind, y.cfg) === stratKey(kind, s.cfg);
         const on = syncReady() && has.some(eq), dr = !on && here.some(eq);
         return '<div class="ba-r" data-botaddrow="' + key + '"><div class="ba-t"><b>' + esc(x.name) + '</b><span>' + esc(botCustomSetup(x).chips.filter(c => c !== "Backtest only").join(" · ")) + '</span>'
           + (x.bot ? '' : '<span class="ba-no">Backtest only: ' + esc(x.why.filter(w => !/played on 1D$/.test(w))[0] || x.why[0] || "no live version") + '</span>') + (dr ? '<span class="ba-no">Added on this device, not saved to the bot yet</span>' : '') + '</div><div class="ba-b">'
@@ -24132,7 +24141,7 @@
     // bot's Now and Strategies (S null).
     function botAddHtml(S, auto) {
       const gone = (S || []).filter(s => s.gone && !s.custom && !(BOT_ON_KEY[s.k] && botStratPend(BOT_ON_KEY[s.k]) !== undefined)), open = botAddIsOpen(auto);
-      return botPendHtml().replace('id="botPend" class="', 'id="botPendSig" class="mt-2 ') + '<div id="botAddBar" class="flex flex-wrap items-center gap-2 mt-2">' + botAddBtnHtml('botAddBtn', open)
+      return botLocksHtml() + botPendHtml().replace('id="botPend" class="', 'id="botPendSig" class="mt-2 ') + '<div id="botAddBar" class="flex flex-wrap items-center gap-2 mt-2">' + botAddBtnHtml('botAddBtn', open)
         + gone.map(s => '<button type="button" class="bot-tog" data-botback="' + s.k + '" onclick="botStratBack(\'' + s.k + '\')">Add back ' + esc(s.label) + '</button>').join('') + '</div>' + (open ? botAddListHtml('botAddList') : '');
     }
     // BTC's move since its 00:00 UTC open at the alert, in % (the bot's btc_move_at): the last 15m close by then
@@ -25947,11 +25956,6 @@
         const N = botSpecNames(), d = Object.keys(N).filter(k => k in x.bot && !(k === "lp" ? cText(botLpKey(x.bot.lp), 600) === (h.lp || "") : botSame(x.bot[k], h[k])));
         if (d.length) out.push(stratNameX(x) + ": the bot runs it with a different " + d.map(k => N[k]).join(", ") + (d.some(k => !(k in h)) ? " (an older bot that does not know it)" : ""));
       });
-      // a slot saved again after it was added: the bot (and this tab) still play the version that was added
-      (Array.isArray(set.custom) ? set.custom : []).forEach(x => {
-        const sl = x && SLOT_KINDS.indexOf(x.kind) !== -1 && x.slot ? slotsOf(x.kind)[x.slot - 1] : null;
-        if (sl && sl.at && x.at && sl.at > x.at && x.cfg && slotMoved(x.kind, sl.cfg, x.cfg)) out.push(stratNameX(x) + ": " + "its saved settings changed after you added it. The bot trades the added version: Remove and add it again to send the new one");
-      });
       return out;
     }
     function botSyncHtml(id) {
@@ -26372,6 +26376,76 @@
     function slotRename() { const kind = sigKind(), n = slotPicked(kind), x = n ? slotsOf(kind)[n - 1] : null; return x ? stratRename(kind, x.cfg) : false; }
     // Does a slot hold other rules than the version a strategy was added with?
     function slotMoved(kind, a, b) { const k = c => { const f = slotFull(kind, c); return JSON.stringify(SLOT_KEYS.map(x => f[x])); }; return k(a) !== k(b); }
+    /* ---- A live strategy is locked (v.426; lakky, 2026-12-26: "lock the strategy and it should not be change if i change or delete
+       the strategy in trendline slot ... if it differs from trendline it shows in red box ... add an option like match it"). The bot's
+       file holds its own copy of the settings, so Save, Clear or Rename on the tab never touch it. What was missing: saying when the
+       saved slot moved away from it, and one tap to send the slot's settings over (botStratMatch). ---- */
+    // The settings that differ, in the words of Compare: [[label, live, slot]]. What the bot does not trade by (period, fees shown,
+    // All or CRYPTO 1D: it trades crypto 1D either way) is no difference.
+    const LOCK_SKIP = ["Period", "Market", "Fees", "Skip tiny stops"];
+    function stratDiff(kind, live, slot) {
+      if (stratKey(kind, live) === stratKey(kind, slot)) return [];
+      const read = cfg => slotCmpWith(kind, cfg, "own", () => { const s = slotCmpSettings(kind, cfg); return s.r.concat(s.f); });
+      const usesBtc = c => !!(c.mktFilter || c.sigGrade), d1 = c => !c.sigChan || c.sigChan === "CRYPTO 1D";
+      const a = read(live), b = read(slot), out = [];
+      a.forEach(([l, v], i) => {
+        const w = b[i][1];
+        if (v === w || LOCK_SKIP.indexOf(l) !== -1 || (l === "Channel" && d1(live) && d1(slot)) || (l === "BTC trend on" && !usesBtc(live) && !usesBtc(slot))) return;
+        out.push([l, String(v == null ? "Off" : v), String(w == null ? "Off" : w)]);
+      });
+      if (!out.length) { const sp = c => JSON.stringify(botSpecOf(kind, c, "", "")); if (sp(live) !== sp(slot)) out.push(["Other rules", "its own", "changed"]); }
+      return out;
+    }
+    // A strategy on the live bot next to the slot it came from: null when it has none, else { x, tab, s (null: the slot is empty now), diff }.
+    function botLockOf(x) {
+      if (!x || !x.bot || !x.cfg || SLOT_KINDS.indexOf(x.kind) === -1 || !(x.slot >= 1 && x.slot <= SLOT_N)) return null;
+      const s = slotsOf(x.kind)[x.slot - 1];
+      return { x, s, tab: (x.kind === "fib" ? "Fib" : "Trendline") + " slot " + x.slot, diff: s ? stratDiff(x.kind, x.cfg, s.cfg) : [] };
+    }
+    // The red box: what differs, and Match it. "" while they are the same. An emptied slot only gets a line: there is nothing to match.
+    function botLockHtml(x) {
+      const L = botLockOf(x);
+      if (!L || (L.s && !L.diff.length)) return "";
+      const nm = '<b>' + esc(stratNameX(x)) + '</b>';
+      if (!L.s) return '<div class="bot-lock none" data-botlock="' + esc(x.id) + '">' + nm + ' is locked and keeps trading. ' + esc(L.tab) + ' is empty now, so there is nothing to match.</div>';
+      const sp = botSpecOf(x.kind, L.s.cfg, x.id, ""), no = sp.bot ? "" : sp.why.filter(w => !/played on 1D$/.test(w))[0] || "no live version", more = L.diff.length - 8;
+      return '<div class="bot-lock" role="alert" data-botlock="' + esc(x.id) + '"><div class="bk-h"><span><b>Differs from ' + esc(L.tab) + '</b>, saved ' + esc(botWhen(Date.parse(L.s.saved || L.s.at))) + '. The bot still trades ' + nm + ' as it was locked.</span>'
+        + (no ? '' : '<button type="button" class="bot-tog on" data-botmatch="' + esc(x.id) + '" onclick="botStratMatch(\'' + esc(x.id) + '\')">Match it to slot ' + x.slot + '</button>') + '</div>'
+        + '<ul>' + L.diff.slice(0, 8).map(d => '<li><i>' + esc(d[0]) + ':</i> ' + (d[1].length + d[2].length > 110 ? '<b>changed</b>' : 'live <b>' + esc(d[1]) + '</b>, slot <b>' + esc(d[2]) + '</b>') + '</li>').join('') + (more > 0 ? '<li>and ' + more + ' more</li>' : '') + '</ul>'
+        + (no ? '<div>Can\'t match: ' + esc(no) + '.</div>' : '') + '</div>';
+    }
+    // Every live strategy's box, for the Auto trade pages.
+    function botLocksHtml() { let L = []; try { L = botStratList(botWanted(false).cfg); } catch (e) { L = []; } return L.map(botLockHtml).join(''); }
+    // Match it: the slot's settings take the live strategy's place, after one confirm that lists what changes. It is a new strategy (new
+    // id, like a slot added again): its results start clean, and the old one stays under Previous strategies.
+    async function botStratMatch(id) {
+      const saved = botStratList(botWanted(false).cfg), x = saved.find(y => y.id === id), L = botLockOf(x);
+      if (!L || !L.s || !L.diff.length) { toast("Nothing to match"); botPendRedraw(); return false; }
+      const rest = saved.filter(y => y.id !== id), k = stratKey(x.kind, L.s.cfg), twin = rest.find(y => y.kind === x.kind && y.bot && stratKey(y.kind, y.cfg) === k);
+      if (twin) { toast("The live bot already trades " + stratNameX(twin)); return false; }
+      const e = botSlotEntry(x.kind, x.slot, L.s, rest), mine = "custom" in botDraftSet() ? botStratList(botWanted(true).cfg) : null, put = l => l.map(y => y.id === id ? e : y);
+      if (!e.bot) { toast("Can't match: " + e.why[0]); return false; }
+      if (x.bot.risk > 0) e.bot.risk = x.bot.risk;   // a risk of its own stays
+      const ok = await botStratWrite("custom", put(saved), "Match the LIVE bot (real money) to " + L.tab + "?\n\n" + L.diff.map(d => d[0] + ": " + d[1] + " → " + d[2]).join("\n")
+        + "\n\nNew trades use it from the bot's next tick (about 2 minutes). Open trades keep their own stops and exits. It counts as a new strategy: its results start from zero, the old one stays under Previous strategies.",
+        "Matched: the bot trades " + L.tab + "'s settings from its next tick", "Matched here only");
+      if (ok) botDraftKeep("custom", mine ? put(mine) : undefined);
+      else if (mine && botStratList(botWanted(true).cfg).some(y => y.id === e.id)) botDraftPut("custom", put(mine));   // kept as a draft: the draft's other ones stay too
+      botPendRedraw();
+      return ok;
+    }
+    // When a strategy's settings last changed (ms, 0 = not known): an added one's are locked in when it is added or matched; the bot's
+    // own three have a time in its file.
+    function botStratUpd(id, x) {
+      const own = BOT_STRATS.find(s => s.on === id || s.k === id), sv = state.ui.botSaved || {};
+      if (own) return Date.parse((sv.changed || {})[botPartOf(own.on)] || "") || 0;
+      x = x || botStratList(botWanted(false).cfg).concat(botStratList()).find(y => y.id === id);
+      return x ? Date.parse(x.at) || 0 : 0;
+    }
+    function botUpdHtml(id, x) {
+      const t = botStratUpd(id, x), lk = !BOT_STRATS.some(s => s.on === id);
+      return lk || t ? '<span class="bot-since bot-upd" data-botupd="' + esc(id) + '"' + (lk ? ' title="Locked: saving over or clearing the slot does not change it"' : '') + '>' + (lk ? SLOT_LOCK_SVG + ' Locked' + (t ? ' · ' : '') : '') + (t ? '<span style="white-space:nowrap">updated ' + esc(botWhen(t)) + '</span>' : '') + '</span>' : '';
+    }
     function slotSame(kind, s) { if (!s) return false; const now = slotSnap(kind); return JSON.stringify(now) === JSON.stringify(Object.assign({}, now, slotFull(kind, s.cfg))); }
     function slotPick(n) {
       const kind = sigKind(), s = slotsOf(kind)[n - 1];
@@ -26496,10 +26570,10 @@
       botStratList(live).forEach(x => {
         if (!fit(x)) return;
         ids[x.id] = 1;
-        const sl = slotsOf(kind)[x.slot - 1], moved = !!(sl && sl.at && x.at && sl.at > x.at && slotMoved(kind, sl.cfg, x.cfg));
+        const L = botLockOf(x), moved = !!(L && L.s && L.diff.length);
         const gone = !botStratList(draft).some(y => y.id === x.id);
-        out.slots[x.slot] = { live: true, tip: "Auto trade: the live bot trades " + stratNameX(x)
-          + (moved ? ". Its settings here changed after it was added: the bot trades the version added " + fmtDay(x.at.slice(0, 10)) : "") + (gone ? ". Removed here, not sent to the bot yet" : "") };
+        out.slots[x.slot] = { live: true, moved, tip: "Auto trade: the live bot trades " + stratNameX(x)
+          + (moved ? ". It is locked with the settings of " + botWhen(Date.parse(x.at)) + ", this slot differs: Signals → Auto trade → Strategies has Match it" : "") + (gone ? ". Removed here, not sent to the bot yet" : "") };
       });
       botStratList(draft).forEach(x => {
         if (!fit(x) || ids[x.id] || out.slots[x.slot]) return;
@@ -26526,7 +26600,7 @@
       const asking = slotClearAsk && Date.now() - slotClearAsk < 4000;
       const lk = !!(s && s.lock), filled = slots.filter(Boolean).length, bt = slotBotTags(kind);
       const btTip = i => bt.slots[i] ? ' · ' + bt.slots[i].tip : '';
-      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? '' : ' pend') : ''].filter(Boolean).join(' ') + '" title="' + (slots[i - 1] ? esc(slotName(kind, i) + ' · ' + (slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')"' + (slots[i - 1] ? '' : ' aria-label="Empty place"') + '><span class="sl-nm">' + (slots[i - 1] ? esc(slotName(kind, i)) : '+') + '</span>' + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>').join('') + '</div>'
+      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') : ''].filter(Boolean).join(' ') + '" title="' + (slots[i - 1] ? esc(slotName(kind, i) + ' · ' + (slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')"' + (slots[i - 1] ? '' : ' aria-label="Empty place"') + '><span class="sl-nm">' + (slots[i - 1] ? esc(slotName(kind, i)) : '+') + '</span>' + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? bt.slots[i].moved ? 'Differs from Auto trade' : 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>').join('') + '</div>'
         + (bt.own.length ? '<span id="sigSlotBotOwn" class="sl-bot sl-bot-own" title="' + esc('The live bot also trades its own ' + bt.own.join(' and ') + ' setup' + (bt.own.length > 1 ? 's' : '') + ' on this tab (not a saved slot): Signals → Auto trade shows ' + (bt.own.length > 1 ? 'them' : 'it')) + '">Auto trade: ' + esc(bt.own.join(', ')) + '</span>' : '')
         + (lk ? '<button type="button" id="sigSlotSave" class="sl-act" disabled title="Unlock it to save over it">Locked</button>'
           : '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>')
@@ -29920,9 +29994,9 @@
       return botStratList(cfg).map(x => {
         const S = botCustomSetup(x), t = botStratTime(x.id), live = x.bot && botStratList(botWanted(false).cfg).some(y => y.id === x.id && y.bot), cx = (botAddedLive(cfg).find(y => y.id === x.id) || {}).x || {};
         return '<div class="bot-setup" data-botstrat="' + esc(x.id) + '" data-botcustom="' + esc(x.id) + '">'
-          + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(S.label) + (live && t && !t.to ? ' <span class="bot-since" data-botsince="' + esc(x.id) + '">on auto trade since ' + esc(botWhen(t.last)) + '</span>' : '') + '</div><div class="text-[10.5px] text-slate-500">' + esc(S.what) + '</div></div>'
+          + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-white font-bold">' + esc(S.label) + (live && t && !t.to ? ' <span class="bot-since" data-botsince="' + esc(x.id) + '">on auto trade since ' + esc(botWhen(t.last)) + '</span>' : '') + (live ? ' ' + botUpdHtml(x.id, x) : '') + '</div><div class="text-[10.5px] text-slate-500">' + esc(S.what) + '</div></div>'
           + '<button type="button" class="bot-tog" data-botname="' + esc(x.id) + '" onclick="stratRenameId(\'' + esc(x.id) + '\')">Rename</button><button type="button" class="bot-tog" data-botsetrem="' + esc(x.id) + '" onclick="botSetCustomRemove(\'' + esc(x.id) + '\')">' + (botSetRemAsk === x.id ? 'Tap again to remove' : 'Remove') + '</button></div>'
-          + '<div class="bs-rules">' + S.chips.map(c => '<span>' + esc(c) + '</span>').join('') + '</div>'
+          + '<div class="bs-rules">' + S.chips.map(c => '<span>' + esc(c) + '</span>').join('') + '</div>' + (live ? botLockHtml(x) : '')
           + '<p class="text-[10.5px] mt-1.5 ' + (x.bot ? 'text-emerald-400">' + (syncReady() && botStratList(botWanted(false).cfg).some(y => y.id === x.id && y.bot) ? 'On the live bot' : 'The live bot trades it once saved') : 'text-amber-300">Backtest only: ' + esc((x.why || [])[0] || 'no live version')) + '</p>'
           + (live ? '<p class="bs-last">So far: ' + (cx.n ? '<b>' + cx.n + ' closed</b> · ' + rfmt(cx.r) : '<b>no closed trade yet</b>') + (cx.open ? ' · ' + cx.open + ' open' : '') + '</p>' : '')
           + '</div>';
@@ -31106,6 +31180,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.426', pr: 330, title: 'Live strategies are locked, with a red box when the slot differs', pts: ['A strategy on the live bot is locked: saving over, clearing or renaming its slot does not change what the bot trades.', 'If the slot differs, a red box in Signals → Auto trade → Strategies lists what, live next to slot. Match it sends the slot\'s settings to the bot after one OK.', 'Dates: when each strategy was last updated, in Strategies and beside the Live bot button on the Fib and Trendline tabs.'] },
       { v: '2026-12-26.425', pr: 329, title: 'The 5 coins are back', pts: ['BONK, ATOM, JUP, CRV and TIA are scanned again, with all their past alerts, so Net R counts their trades again.', 'PUMP and LIT stay: 49 coins and metals in all.'] },
       { v: '2026-12-26.424', pr: 328, title: 'Coins cleaned up', pts: ['BONK, ATOM, JUP, CRV and TIA are gone: they failed the 26 Dec volume and pump check. Their alerts leave the journal, your own trades stay.', 'PUMP and LIT come in, with prices from CoinDCX itself.', 'Only the present PUMP and LIT count, not the older coins that had the same names.'] },
       { v: '2026-12-26.423', pr: 327, title: 'Realistic: the honest answer', pts: ['Signals → Realistic: is the strategy worth it for 3 months, 1 year and 3 years, what it can earn, how bad a losing phase gets, and how wars, crashes, news and sudden moves hit it.', 'It is judged on Jan 2020 to Mar 2023, years no setting was picked on. Those alerts show only here, so your other numbers do not change.', 'Auto trade → Account manager → Realistic answer: can your capital make the monthly amount you want, in how many days and with what fall. The Period button does not change it.'] },
@@ -31738,9 +31813,16 @@
       let S = [];
       try { S = botSetups().S.filter(x => x.kind === kind && x.on && !x.gone); } catch (e) { return ''; }
       if (!S.length) return '';
-      if (S.length === 1) return '<button type="button" id="plBotReset" class="pl-btn" onclick="botOpenIn(\'' + esc(S[0].k) + '\')" title="Set every filter and rule to the live bot\'s ' + esc(S[0].label) + '">Live bot</button>';
+      if (S.length === 1) return '<button type="button" id="plBotReset" class="pl-btn" onclick="botOpenIn(\'' + esc(S[0].k) + '\')" title="Set every filter and rule to the live bot\'s ' + esc(S[0].label) + '">Live bot</button>' + plBotUpd(S);
       return '<details id="plBotReset" class="pl-botm"><summary class="pl-btn" title="Set every filter and rule to one of the live bot\'s setups">Live bot ▾</summary><div class="pl-botm-l">'
-        + S.map(x => '<button type="button" data-botopen="' + esc(x.k) + '" onclick="botOpenIn(\'' + esc(x.k) + '\')">' + esc(x.label) + '</button>').join('') + '</div></details>';
+        + S.map(x => '<button type="button" data-botopen="' + esc(x.k) + '" onclick="botOpenIn(\'' + esc(x.k) + '\')">' + esc(x.label) + '</button>').join('') + '</div></details>' + plBotUpd(S);
+    }
+    // Beside it: when the live strategy (the newest of them) last changed, and the slot it came from (v.426).
+    function plBotUpd(S) {
+      const L = S.map(s => ({ s, t: botStratUpd(s.k) })).filter(y => y.t).sort((p, q) => q.t - p.t)[0];
+      if (!L) return '';
+      const x = L.s.custom ? botStratList(botWanted(false).cfg).concat(botStratList()).find(y => y.id === L.s.k) : null, k = x ? botLockOf(x) : null;
+      return '<span id="plBotUpd" class="pl-upd" title="' + esc(L.s.label) + '">Live strategy updated <b>' + esc(botWhen(L.t)) + '</b>' + (k && k.s ? '<br>Slot ' + x.slot + ' saved <b>' + esc(botWhen(Date.parse(k.s.saved || k.s.at))) + '</b>' + (k.diff.length ? ', <b class="pl-neg">differs</b>' : '') : '') + '</span>';
     }
     function plSigHead(pairs) {
       let host = document.getElementById('plHead');
@@ -33354,7 +33436,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           const on = all.filter(s => s.on), names = on.map(s => s.label).join(', '), onN = sum(on.map(s => s.x.n)), onR = sum(on.map(s => s.x.r)), pnl = sum(on.map(s => s.x.pnl)), offN = sum(all.filter(s => !s.on).map(s => s.x.n)), offR = sum(all.filter(s => !s.on).map(s => s.x.r)), offP = sum(all.filter(s => !s.on).map(s => s.x.pnl)), tr = on.filter(s => s.x.n).sort((p, q) => q.x.r - p.x.r), hi = tr[0], lo = tr[tr.length - 1], say = s => R(s.x.r) + ' in ' + cxN(s.x.n, 'trade');
           return { q: 'Which live strategy earns?', act: set, a: !on.length ? ['', 'No strategy is on', ': the bot places no new trade.'] : !hi ? ['Only ', names, (on.length === 1 ? ' is' : ' are') + ' on. No closed trade yet.'] : hi === lo ? [hi.label + ' made ', say(hi), '.'] : ['Best so far: ', hi.label, ', ' + say(hi) + '. Worst: ' + lo.label + ', ' + say(lo) + '.'],
             ctl: '<div class="bot-add top">' + botAddHtml(null, true) + '</div>' + (old.length ? '<div class="pl-seg sm" id="botOffShow">' + [[false, 'On now'], [true, 'With turned off (' + old.length + ')']].map(x => plChip(show === x[0], x[1], 'state.ui.botOffShow=' + x[0] + ';save();renderSignalsTable()', 'data-botoff="' + (x[0] ? 1 : 0) + '"')).join('') + '</div>' : ''),
-            main: plTbl([['Strategy'], ['Now'], ['Risk a trade', 1], ['Trades', 1], ['Won', 1], ['Total R', 1], ['Money', 1], ['Open', 1]], X1.map(s => ['<b>' + esc(s.label) + '</b><span class="bot-since">' + esc(botStratDates(s)) + '</span>', '<span class="pro-dot ' + (s.on ? 'on' : '') + '"></span>' + (s.on ? 'On' : s.x.open ? 'Off, ' + s.x.open + ' still open' : 'Off'), s.on ? botMoney(s.risk || 0, 2) : 'none', s.x.n, s.x.n ? pct(s.x.w / s.x.n * 100) : '0', s.x.n ? '<b>' + plRv(s.x.r) + '</b>' : '0', s.x.n ? plTo(s.x.pnl, g2(s.x.pnl)) : '0', s.x.open]), { id: 'botDeskStrats', cls: 'pl-stack t1 vt vt-bs' }),
+            main: plTbl([['Strategy'], ['Now'], ['Risk a trade', 1], ['Trades', 1], ['Won', 1], ['Total R', 1], ['Money', 1], ['Open', 1]], X1.map(s => ['<b>' + esc(s.label) + '</b><span class="bot-since">' + esc(botStratDates(s)) + '</span>' + (s.on ? botUpdHtml(s.id) : ''), '<span class="pro-dot ' + (s.on ? 'on' : '') + '"></span>' + (s.on ? 'On' : s.x.open ? 'Off, ' + s.x.open + ' still open' : 'Off'), s.on ? botMoney(s.risk || 0, 2) : 'none', s.x.n, s.x.n ? pct(s.x.w / s.x.n * 100) : '0', s.x.n ? '<b>' + plRv(s.x.r) + '</b>' : '0', s.x.n ? plTo(s.x.pnl, g2(s.x.pnl)) : '0', s.x.open]), { id: 'botDeskStrats', cls: 'pl-stack t1 vt vt-bs' }),
             facts: [cxF('On now', cxN(on.length, 'strategy').replace('strategys', 'strategies'), names || 'none'), cxF('On now, made', R(onR), cxN(onN, 'closed trade') + ', ' + g2(pnl), T(onR)), offN ? cxF('Turned off, made', R(offR), cxN(offN, 'closed trade') + ', ' + g2(offP), T(offR)) : null].filter(Boolean), how: 'Closed trades from the bot\'s own order log (real fills). A strategy that is off places no new trade; one with a trade still open stays here until it closes.' };
         },
         seen() {
