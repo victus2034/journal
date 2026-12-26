@@ -12751,7 +12751,7 @@ async function bestSettingsRun() {
         return out;
       });
       check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Realistic') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Realistic') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, after Estimator and Realistic (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
-      check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Holds up|Likely luck|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
+      check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Strong|Good|Weak|Don't trust it|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
       check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
       check(deep.same >= 1, 'same-trade mixes are folded into one row (rows with others: ' + deep.same + ')');
@@ -12962,7 +12962,7 @@ async function bestSettingsOptionsRun() {
         }
         out.dd = [];
         for (const k of BS_DDS.slice(1)) {
-          const L = bsDdOf(k), ok = s => +s.dd.toFixed(2) <= L.hi && +s.dd.toFixed(2) >= L.lo;
+          const L = bsDdOf(k), room = v => Math.min(2, v * 0.08), ok = s => +s.dd.toFixed(2) <= L.hi + room(L.hi) + 1e-9 && +s.dd.toFixed(2) >= L.lo - room(L.lo) - 1e-9;   // v.429: 8% room, 2 at most
           if (out.dd.some(x => x.any === all.some(ok))) continue;
           state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', dd: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
           const far = s => bsDdOff(k, s.dd);
@@ -12972,7 +12972,7 @@ async function bestSettingsOptionsRun() {
         // v.408 the losing streak the same way.
         out.ls = [];
         for (const k of BS_LSS.slice(1)) {
-          const L = bsDdOf(k), ok = s => s.ls <= L.hi && s.ls >= L.lo;
+          const L = bsDdOf(k), room = v => Math.min(2, v * 0.08), ok = s => s.ls <= L.hi + room(L.hi) + 1e-9 && s.ls >= L.lo - room(L.lo) - 1e-9;
           if (out.ls.some(x => x.any === all.some(ok) && x.r === !!L.lo)) continue;
           state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', ls: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0, far = s => bsDdOff(k, s.ls);
           out.ls.push({ k, any, r: !!L.lo, lsl: U.lsl, by: any ? Math.max(...I.map(s => s.tot)) : Math.min(...A.map(far)), got: any ? U.combo.st.tot : far(U.combo.st), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestLs, #sigBestLs') });
@@ -12981,7 +12981,7 @@ async function bestSettingsOptionsRun() {
         // v.398 the least win rate the same way: the most Total R among the mixes that win enough; none = the highest win rate, said so.
         out.wr = [];
         for (const k of BS_WRS.slice(1)) {
-          const ok = s => +s.win.toFixed(1) >= k;
+          const ok = s => +s.win.toFixed(1) >= k - Math.min(2, k * 0.08) - 1e-9;
           state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', wr: k, off }; await bsRun(); const U = BS.res, A = all.filter(s => s.n >= U.minN), I = A.filter(ok), any = I.length > 0;
           out.wr.push({ k, any, wrl: U.wrl, by: any ? Math.max(...I.map(s => s.tot)) : Math.max(...A.map(s => +s.win.toFixed(1))), got: any ? U.combo.st.tot : +U.combo.st.win.toFixed(1), bad: any ? U.top.filter(x => !ok(x.st)).length : 0, note: !!document.querySelector('#plBestWr, #sigBestWr') });
         }
@@ -13231,6 +13231,7 @@ async function perfectRun() {
       const out = {}, base = { train: { n: 300, avg: 0.4 }, test: { n: 200, avg: 0.3, sd: 1.2 }, minTrain: 30, wf: { used: 4, up: 4, n: 300, tot: 60 }, rob: { n: 100, pos: 90, avg: 0.3 }, avg: 0.4, big: { k: 10, tot: 30 }, real: { v: ['x', 'y', ''], h: 0.2, luck: 0.02, test: { n: 300, avg: 0.2 } } };
       const j = o => { const v = bsJudge({ ...base, ...o }); return [v.g, v.k, v.pass].join(); };
       out.v = [j({}), j({ rob: { n: 100, pos: 50, avg: 0.3 } }), j({ wf: { used: 4, up: 3, n: 300, tot: 60 } }), j({ test: { n: 200, avg: 0.1, sd: 1.2 } }), j({ wf: null }), j({ real: { ...base.real, h: -0.01 } }), j({ test: { n: 200, avg: -0.1, sd: 1 } }), j({ real: { ...base.real, luck: 0.2 } }), j({ wf: { used: 4, up: 4, n: 300, tot: 6 } }), j({ test: null }), j({ real: { na: 'no' } })];
+      delete state.ui.bsOpt; out.def = bsOpt().rank;   // a new device starts on Better than mine, never on the long search
       // Room: 8% of the limit, 2 at most.
       out.room = [[40, 42], [40, 42.1], [40, 45], [25, 27], [25, 27.1], [10, 10.8], [10, 11]].map(([l, v]) => bsOver(v, l));
       out.dd = [24, 27, 27.5].map(v => bsDdOff('u25', v) > 0); out.late = [30, 32, 33].map(wait => bsLate({ wait, every: 3 }, { wait: 30, every: 0 }).join());
@@ -13252,6 +13253,7 @@ async function perfectRun() {
     });
     check(r.v.join('|') === 'strong,ok,7|good,ok,6|weak,weak,6|weak,weak,5|part,ok,5|bad,luck,6|bad,luck,5|weak,weak,6|weak,weak,6|none,none,3|part,ok,6'.replace('none,none,3', r.v[9]) && /^none,none/.test(r.v[9]), 'the verdict: ' + JSON.stringify(r.v));
     check(r.room.join() === 'false,true,true,false,true,false,true' && r.dd.join() === 'false,false,true' && r.late.join('|') === '||wait', 'room on limits: ' + JSON.stringify([r.room, r.dd, r.late]));
+    check(r.def === 'up', 'the start is Better than mine: ' + r.def);
     check(r.bit.length === 4, 'a limit used a little over is named: ' + JSON.stringify(r.bit));
     check(r.up.every(Boolean), 'Perfect weighs each thing the right way: ' + JSON.stringify(r.up));
     check(r.opt.join('|') === 'thor|true|true|false|chan,mkt' && r.back.join() === 'quick,false,false,true', 'Perfect frees everything, and leaves your own options as they were: ' + JSON.stringify([r.opt, r.back]));
@@ -13607,7 +13609,7 @@ async function timeLeftRun() {
       out.up = [true, false].every(first => { was = -1; for (let r = 0; r < 10; r++) for (let a = 0; a <= 1; a += 0.25) { const f = bsBeamF(r, a, 10, first); if (f < was - 1e-9) return false; was = f; } return true; });
       return out;
     });
-    check(p.n === 16 && p.worst < 0.02, 'time left on a known speed is off by ' + p.worst + ' (' + p.n + ' parts)');
+    check(p.n === 17 && p.worst < 0.02, 'time left on a known speed is off by ' + p.worst + ' (' + p.n + ' parts)');
     check(p.early === null, 'the first second already claims a time: ' + p.early);
     check(p.txt.join('|') === 'A few seconds left|About 50 seconds left|About 2 min left|About 10 min left|About 1 h 2 min left|About 2 h 2 min left|Working out the time left', 'words: ' + p.txt.join('|'));
     check(p.up && p.beam[2] < 1, 'a round goes backwards ' + JSON.stringify(p.beam));
@@ -13618,7 +13620,8 @@ async function timeLeftRun() {
       const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'btc', 'cap'].indexOf(id) === -1), out = { shown: 0, back: false, bad: [], lim: 0, no: 0 };
       const strip = x => JSON.stringify([x.combo && x.combo.cfg, x.combo && x.combo.st, x.oos && x.oos.test, x.top.map(t => [t.cfg, t.st])]);
       // Each search on its own, then the same ones inside Compare every way.
-      const alone = {}, ranks = BS_RANKS.splice(3), modes = BS_MODES.filter(m => m.k === 'quick'), rest = BS_MODES.splice(0, BS_MODES.length, ...modes);
+      const alone = {}, ranks = BS_RANKS.splice(0), modes = BS_MODES.filter(m => m.k === 'quick'), rest = BS_MODES.splice(0, BS_MODES.length, ...modes);
+      BS_RANKS.push(...ranks.filter(x => x.k !== 'perfect').slice(0, 3));   // Perfect always searches Thorough: too long here
       try {
         for (const x of BS_RANKS) { state.ui.bsOpt = { mode: 'quick', rank: x.k, off }; await bsRun(); alone[x.k] = strip(BS.res); }
         state.ui.bsOpt = { mode: 'quick', rank: BS_RANKS[0].k, off };
@@ -13627,7 +13630,7 @@ async function timeLeftRun() {
         window.bsRun = async () => { await run(); if (strip(BS.res) !== alone[state.ui.bsOpt.rank]) out.bad.push(state.ui.bsOpt.rank); };
         try { await bsRunAll(); } finally { window.bsProgTxt = real; window.bsRun = run; }
         out.rows = BS.all.rows.length; out.kept = !!BS.all.keep;
-      } finally { BS_RANKS.push(...ranks); BS_MODES.splice(0, BS_MODES.length, ...rest); }
+      } finally { BS_RANKS.splice(0, BS_RANKS.length, ...ranks); BS_MODES.splice(0, BS_MODES.length, ...rest); }
       // Max trades alone: the fast numbers are the tab's, with an SL that some alerts have no candle for.
       const c0 = BS.ctx, ref = BS.res.ref;
       for (const gap of [0.75, 2, 3]) for (const cap of [1, 2, 3]) for (const win of ['1h', '1d']) {

@@ -20455,7 +20455,7 @@
     // The two halves a rank reads for one mix: older 60% / newest 40% on every alert, the two parts of the older 60% on it; then your settings there.
     const bsHalves = (s, sel) => (sel || "st") === "st" ? [s.tr, s.te, BS_SAFE.base && BS_SAFE.base.st] : [s.t1, s.t2, BS_SAFE.base && BS_SAFE.base.tr];
     const bsRv = (R, s, sel) => s && s[sel || "st"] ? R.v(s[sel || "st"], ...bsHalves(s, sel)) : -Infinity;
-    const bsRankOf = k => BS_RANKS.find(x => x.k === k) || BS_RANKS[0];
+    const bsRankOf = k => BS_RANKS.find(x => x.k === k) || BS_RANKS.find(x => x.k === "up") || BS_RANKS[0];   // nothing chosen = Better than mine
     const bsModeOf = k => BS_MODES.find(x => x.k === k) || BS_MODES[1];
     // Channel, Market and Type stay as you have them unless you say (lakky, 2026-12-03: "i want it to test on 1d and
     // but do not fix with specific type"): the search moved a CRYPTO 1D view to all crypto channels, or picked one
