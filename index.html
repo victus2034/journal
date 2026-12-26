@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.434">
+  <meta name="app-version" content="2026-12-26.435">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1292,6 +1292,7 @@
     .bk-b.two::before{content:"";position:absolute;left:var(--z);top:-.9rem;bottom:-.9rem;width:1px;background:var(--mut)}
     .bk-t td:is(.nm,.bk-h,.bs,.ws),.bk-s td.bk-h{white-space:nowrap}.bk-h{font-weight:600}.bk-h[data-h=ok]{color:var(--pos)}.bk-h:is([data-h=luck],[data-h=lose]){color:var(--neg)}.bk-h:is([data-h=weak],[data-h=maybe]){color:var(--mut)}.bk-h:is([data-h=few],[data-h=no]){color:var(--dim);font-weight:400}
     .bk-mid td{color:var(--mut);font-size:13px;background:var(--inset)}
+    #mixSets th { white-space: normal; }
     .mix-row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;width:100%}.mix-row+.mix-row{margin-top:.5rem}.mix-chips{display:flex;flex-wrap:wrap;gap:.4rem}.mix-row .pl-chip{border:1px solid var(--line2);border-radius:5px}.mix-lab{font-size:12.5px;color:var(--mut);min-width:5.6rem}.mix-lab.in{min-width:0;margin-left:.9rem}.mix-l{font-weight:700}
     @media (max-width:639.98px){.mix-lab,.mix-lab.in{flex-basis:100%;min-width:0;margin:0}}
     .bk-same{font-size:13px;line-height:1.5;color:var(--mut);margin:.7rem .1rem 0}.bk-same b{font-weight:600;color:var(--txt)}
@@ -31672,6 +31673,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.435', pr: 338, title: 'Strategies together: the tiles\' Net R too', pts: ['Every set shows the Net R from the tiles next to the Net R with the live bot\'s limits.', 'A new table says where the difference goes: the limit on new trades one way a day, a coin already in a trade, news and other timeframes.'] },
       { v: '2026-12-26.434', pr: 337, title: 'Strategies together', pts: ['Signals → Dig deeper → Strategies together: pick 2 to 5 saved strategies and see what every set of them makes on one account, next to each one alone.', 'Pair by pair counts the same trades, the same way at another time, and the clashes (one buys while the other sells that coin). Trade by trade lists each one.', 'It follows the live bot: one trade a coin, so the first keeps it and the second is skipped. Nothing here changes the bot.'] },
       { v: '2026-12-26.433', pr: 336, title: 'Best settings: Relief on or off', pts: ['Options has a Relief button, On or Off. On keeps your relief on each limit (25R may be 28R, 30 days may be 33).', 'Off makes every limit exact: 25R is 25R and 30 days is 30.', 'A result found with the other choice says so, and asks you to search again.'] },
       { v: '2026-12-26.432', pr: 335, title: 'Best settings: your own relief on each limit', pts: ['Every limit now has a fixed relief: least Net R 0.5R a month, Max DD 3R, losing streak 2, win rate 3 points, a trade every and longest wait 3 days each. 25R may be 28R, 30 days may be 33, never more.', 'It stays the same size when you pick another limit. Before, it was 8% of the limit and 2 at most.', 'Results from before say they were held to the old relief: search again to use the new one.'] },
@@ -35113,6 +35115,28 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       M.sig = JSON.stringify([P.map(x => { const l = items[x.id]; return [x.id, stratKey(x.kind, x.cfg), l.length, l.filter(it => it.st === "closed").length, +sum(l.map(it => it.o ? it.o.r : 0)).toFixed(4)]; }), M.first, per, todayDay(), M.wal, c.maxSidePerDay, c.maxPerHour, c.maxPer4h, c.maxPerDay, c.maxOpen, c.newsMin, c.risk, c.fillDays, c.maxLev, c.minOrderX, c.upMode, c.upStart, c.upStep, c.upAdd, c.upPct]);
       return M;
     }
+    // What the tiles on top show with each one picked. It reads every alert held, other timeframes too, so it runs in the background, and again
+    // only when alerts or prices came in (mixTabKey).
+    const mixTabKey = () => [state.signals.length, Object.keys(tgtCache()).length, Object.keys(tgtLive).length, sigEmaData.size].join("|");
+    async function mixTabs(M) {
+      const key = mixTabKey(), tab = {}, pair = q => [q.st.n, q.st.tot];
+      let wait = 0;
+      for (const x of M.P) { const q = slotCmpRun(x.kind, x.cfg, M.per); tab[x.id] = [pair(q), pair(slotCmpRun(x.kind, Object.assign({}, x.cfg, { sigChan: "CRYPTO 1D", sigMarket: "crypto" }), M.per))]; wait = Math.max(wait, q.wait); await new Promise(z => setTimeout(z, 0)); if (MIX.memo !== M) return false; }
+      M.tab = tab; M.tabKey = key; M.tabWait = wait;
+      return true;
+    }
+    async function mixTabsAgain(M) {
+      M.tabbing = true;
+      try { if (await mixTabs(M) && M.out) { M.P.forEach(x => { M.out.why[x.id].splice(0, 2, ...M.tab[x.id]); }); if (sigCurSec() === "mix") { VW_DRAW_MIX(); if (M.tabWait > 0) { clearTimeout(MIX.timer); MIX.timer = setTimeout(() => { if (sigCurSec() === "mix" && MIX.memo === M && (tgtBusy || slcBusy || M.tabKey !== mixTabKey())) mixRedraw(true); }, 2500); } } } } finally { M.tabbing = false; }
+    }
+    // Where the tiles' Net R goes on the way to a strategy's Net R here (v.435; lakky, 2026-12-26: "it shows wrong net of all three"): the
+    // tiles count every alert the filters keep, the bot skips some. One limit after the other, each step [n, R] so far. A skipped
+    // trade can also move the strategy's own Losing phase, and that counts in the step that skipped it.
+    function mixWhy(M, x, own) {
+      const run = (lim, l) => { const s = mixStat(mixTrades(botSim(M.items[x.id], Object.assign({}, M.c, { custom: [{ id: x.id }] }, lim), l).taken).filter(t => t.t >= M.from)); return [s.n, s.tot]; };
+      const off = { maxSidePerDay: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0 };
+      return [...M.tab[x.id], run(off, { coin: false }), run({}, { coin: false }), run({}, { coin: true }), [own.st.n, own.st.tot]];
+    }
     // Every set of the picked ones: alone first, then by how many.
     function mixCombos(ids) { const out = []; for (let m = 1; m < 1 << ids.length; m++) out.push(ids.filter((x, i) => m >> i & 1)); return out.sort((a, b) => a.length - b.length); }
     // Worked out a set at a time, so the page stays awake. A newer run ends an older one.
@@ -35128,7 +35152,9 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         const own = {}; sets.filter(s => s.ids.length === 1).forEach(s => { own[s.ids[0]] = s; });
         sets.forEach(s => { s.key = s.ids.join("+"); s.each = mixStat([].concat(...s.ids.map(id => own[id].ts))); });
         const pairs = []; M.P.forEach((a, i) => M.P.slice(i + 1).forEach(b => pairs.push(Object.assign(mixMeet(own[a.id].ts, own[b.id].ts), { a: a.id, b: b.id, na: own[a.id].ts.length, nb: own[b.id].ts.length }))));
-        M.out = { sets, own, pairs };
+        if (!await mixTabs(M) || run !== MIX.run) return;
+        const why = {}; M.P.forEach(x => { why[x.id] = mixWhy(M, x, own[x.id]); });
+        M.out = { sets, own, pairs, why };
       } catch (e) { M.err = String(e && e.message || e); }
       M.items = null;
       if (run === MIX.run && sigCurSec() === "mix") VW_DRAW_MIX();
@@ -35141,7 +35167,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       const one = top(O.sets.filter(s => s.ids.length === 1)), two = top(O.sets.filter(s => s.ids.length > 1));
       return { one, two, pays: !!two && (!one || (two.st.tot > one.st.tot && two.st.per >= one.st.per)) };
     }
-    const MIX_COLS = [["n", "Trades", s => s.st.n], ["tot", "Net R", s => s.st.tot], ["avg", "Avg R", s => s.st.avg], ["win", "Win", s => s.st.win], ["dd", "Worst fall", s => s.st.dd], ["ls", "Losing streak", s => s.st.ls], ["per", "Net per 1R fall", s => s.st.per], ["way", "Missed, same way", s => s.way.length], ["against", "Missed, against", s => s.against.length], ["et", "Separate accounts: Net R", s => s.each.tot], ["ed", "Their worst fall", s => s.each.dd]];
+    const MIX_COLS = [["n", "Trades", s => s.st.n], ["tab", "Net R on the tiles", s => s.ids.length === 1 && MIX.memo && MIX.memo.out ? MIX.memo.out.why[s.ids[0]][0][1] : null], ["tot", "Net R, bot's limits", s => s.st.tot], ["avg", "Avg R", s => s.st.avg], ["win", "Win", s => s.st.win], ["dd", "Worst fall", s => s.st.dd], ["ls", "Losing streak", s => s.st.ls], ["per", "Net per 1R fall", s => s.st.per], ["way", "Missed, same way", s => s.way.length], ["against", "Missed, against", s => s.against.length], ["et", "Separate accounts: Net R", s => s.each.tot], ["ed", "Their worst fall", s => s.each.dd]];
     // A column title: high to low, low to high, then the usual order (best first).
     function mixSort(k) { const o = MIX.sort; MIX.sort = !k ? null : !o || o.k !== k ? { k, d: -1 } : o.d < 0 ? { k, d: 1 } : null; VW_DRAW_MIX(); focusBack(document.querySelector('[data-mixsort="' + k + '"]')); }
     function mixOpen(key) { state.ui.mixSet = key; vwSet("mix", "one"); }
@@ -35168,6 +35194,9 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         const busy = (m.need > 0 && (tgtBusy || slcBusy)) || m.ind > 0;
         M.busy = busy && !M.out;
         if (busy) MIX.timer = setTimeout(() => { if (sigCurSec() === "mix" && sigKind() !== "auto" && MIX.memo === M) mixRedraw(true); }, 2500);
+        if (M.out && !M.tabbing && M.tabKey !== mixTabKey()) mixTabsAgain(M);
+        // Other timeframes the tiles count too: their prices can come in after this page is done.
+        else if (M.out && !busy && M.tabWait > 0 && (tgtBusy || slcBusy)) MIX.timer = setTimeout(() => { if (sigCurSec() === "mix" && MIX.memo === M) mixRedraw(true); }, 2500);
         if (!M.busy && !M.out && !M.going) { M.going = true; setTimeout(() => { if (MIX.memo === M) mixWork(M); }, 0); }
       }
       const live = P.length ? new Set(["fib", "trendline"].map(k => schLive(k)).map((x, i) => x && stratKey(["fib", "trendline"][i], x.cfg)).filter(Boolean)) : new Set();
@@ -35190,10 +35219,10 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           const say = !B.one ? ['', 'None of them made money on these dates', '.'] : B.pays ? ['Together is better here: ', ltr(B.two.ids) + ' made ' + RR(B.two.st.tot) + ' with a worst fall of ' + B.two.st.dd.toFixed(1) + 'R', '. The best alone, ' + at[B.one.ids[0]].name + ', made ' + RR(B.one.st.tot) + ' with ' + B.one.st.dd.toFixed(1) + 'R.']
             : ['One alone is better: ', at[B.one.ids[0]].name + ' made ' + RR(B.one.st.tot) + ' with a worst fall of ' + B.one.st.dd.toFixed(1) + 'R', !B.two ? '.' : '. The best together, ' + ltr(B.two.ids) + ', made ' + RR(B.two.st.tot) + ' with ' + B.two.st.dd.toFixed(1) + 'R.'];
           const th = c => ['<button type="button" class="bs-so" data-mixsort="' + c[0] + '" onclick="mixSort(\'' + c[0] + '\')">' + c[1] + '</button>', 1, o && o.k === c[0] ? ' aria-sort="' + (o.d > 0 ? 'ascending' : 'descending') + '"' : ''];
-          return { q: 'Can your strategies run together?', a: say, note: miss.concat(B.pays && O.sets.length > 3 ? ['It is the best of ' + (O.sets.length - P.length) + ' sets, picked after seeing the results, so part of it can be luck.' + (M.per === 'all' ? '' : ' Check it on All dates too.')] : []), ctl: ctl + vwSortBox(MIX_COLS, o && o.k, o && o.d > 0, 'mixSort'), wide: 1,
+          return { q: 'Can your strategies run together?', a: say, more: mixWhyHtml(M, badge, at), note: miss.concat(M.P.some(x => Math.abs(O.why[x.id][0][1] - O.why[x.id][5][1]) >= 0.05) ? ['Net R here is not the Net R on the tiles: the tiles count every alert, the bot has to skip some. The table at the bottom shows where the difference goes.'] : []).concat(M.tabWait > 0 && (tgtBusy || slcBusy) ? ['The tiles\' Net R is still changing: reading prices for ' + cxN(M.tabWait, 'more alert') + '.'] : []).concat(B.pays && O.sets.length > 3 ? ['It is the best of ' + (O.sets.length - P.length) + ' sets, picked after seeing the results, so part of it can be luck.' + (M.per === 'all' ? '' : ' Check it on All dates too.')] : []), ctl: ctl + vwSortBox(MIX_COLS, o && o.k, o && o.d > 0, 'mixSort'), wide: 1,
             main: plTbl([['Set']].concat(MIX_COLS.map(th)), S.map(s => { const t = s.st, solo = s.ids.length === 1, z = (n, L) => solo ? '—' : n + (n ? ' <span class="pl-cs">' + plNum(mixAvg(L)) + 'R avg</span>' : ''); return { cls: s === B.one || s === B.two ? 'on' : '', attr: 'data-mixset="' + s.key + '"',
               cells: [(solo ? badge(s.ids[0]) + ' ' + esc(at[s.ids[0]].name) + ' <span class="pl-cs">alone</span>' : '<button type="button" class="pl-a" title="' + esc(s.ids.map(id => at[id].name).join(' + ')) + '" onclick="mixOpen(\'' + s.key + '\')">' + ltr(s.ids) + '</button>') + (s === B.one ? ' <span class="bk-tag best">best alone</span>' : s === B.two ? ' <span class="bk-tag best">best together</span>' : ''),
-                t.n, plRv(t.tot, 1), plRv(t.avg), plPct(t.win), dn(t.dd), t.ls, t.per == null ? '—' : t.per.toFixed(1), z(s.way.length, s.way), z(s.against.length, s.against), solo ? '—' : plRv(s.each.tot, 1), solo ? '—' : dn(s.each.dd)] }; }), { id: 'mixSets', cls: 'pl-stack t1' }),
+                t.n, solo ? plRv(O.why[s.ids[0]][0][1], 1) : '—', plRv(t.tot, 1), plRv(t.avg), plPct(t.win), dn(t.dd), t.ls, t.per == null ? '—' : t.per.toFixed(1), z(s.way.length, s.way), z(s.against.length, s.against), solo ? '—' : plRv(s.each.tot, 1), solo ? '—' : dn(s.each.dd)] }; }), { id: 'mixSets', cls: 'pl-stack t1' }),
             how: rules + 'Best = the most Net R for every 1R of worst fall. Missed = the coin already had a trade, so this alert was skipped: the same way, or against it (a buy while a sell is open). Separate accounts = every strategy takes all its own trades, each with its own risk: compare it with one strategy at that many times the risk.' };
         },
         one() {
@@ -35228,6 +35257,13 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
             how: 'Times are IST, when each trade filled. Made = its result in R after fees, each strategy played alone with its own SL and exits.' };
         }
       });
+    }
+    function mixWhyHtml(M, badge, at) {
+      const W = M.P.map(x => [x, M.out.why[x.id]]), c = M.c, cols = [["Other timeframes and markets", 0], ["News and Losing phase", 1], [c.maxSidePerDay > 0 ? "Max " + c.maxSidePerDay + " new trades one way a day" + (c.maxPerHour || c.maxPer4h || c.maxPerDay ? ", other limits" : "") : "Limits on new trades", 2], ["Coin already in a trade", 3], ["Wallet full", 4]]
+        .filter(q => q[1] === 2 || q[1] === 3 || W.some(w => w[1][q[1]][0] !== w[1][q[1] + 1][0] || Math.abs(w[1][q[1] + 1][1] - w[1][q[1]][1]) >= 0.05));
+      const cnt = n => ' <span class="pl-cs">' + cxN(n, 'trade') + '</span>', step = (a, b) => { const n = b[0] - a[0]; return plRv(b[1] - a[1], 1) + ' <span class="pl-cs">' + (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '</span>'; };
+      return plSec('Why is it not the Net R on the tiles?', '', plTbl([['Strategy'], ['On the tiles', 1]].concat(cols.map(q => [q[0], 1]), [['With the bot\'s limits', 1]]), W.map(([x, w]) => ({ attr: 'data-mixwhy="' + x.id + '"', cells: [badge(x.id) + ' ' + esc(at[x.id].name), plRv(w[0][1], 1) + cnt(w[0][0])].concat(cols.map(q => step(w[q[1]], w[q[1] + 1])), ['<b>' + plRv(w[5][1], 1) + '</b>' + cnt(w[5][0])]) })), { id: 'mixWhy', cls: 'pl-stack t1' })
+        + '<p class="cx-how"><b>How to read it:</b> read a row from left to right: the tiles\' Net R, what each rule of the bot takes away or adds, and what is left. The small number is how many trades. Each limit is your own setting in Settings → Auto trade, except one trade a coin, which is CoinDCX\'s.</p>');
     }
     function mixList(id, k) {
       if (id) state.ui.mixPair = id;
