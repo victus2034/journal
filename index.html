@@ -20685,6 +20685,7 @@
       let b = await bsBeam(starts, ctx, sel, dims, minN, rank, wide), nth = 1;
       for (let n = 1; n <= more && !BS.stop && bsOut(b.sc[sel], bsHalves(b.sc, sel)[2]); n++) {
         if (BS.prog) BS.prog.step = step + ", no mix inside your limits yet: try " + (n + 1) + " of " + (more + 1);
+        bsTrim(ctx, rank, sel, minN);
         let st = starts;
         if (!any || n > 1) {
           // Each Best means its own random mixes, so Every way looks in more places.
@@ -20700,12 +20701,24 @@
       }
       return b;
     }
+    // Perfect scores several hundred thousand mixes, about 5 KB each: kept in full they took 2 GB and the browser stops a page at 4. Past
+    // BS_MEMO the best BS_MEMO_KEEP stay, by what this part ranks and by all alerts (the lists are made from those); one left out is
+    // only worked out again if the search comes back to it.
+    const BS_MEMO = 50000, BS_MEMO_KEEP = 15000;
+    function bsTrim(ctx, rank, sel, minN) {
+      if (rank !== "perfect" || BS.keepMemo) return;
+      const E = Object.entries(ctx.memo); if (E.length <= BS_MEMO) return;
+      const v = bsRankOf(rank).v, keep = {}, top = k => E.map(e => [e, e[1][k] && bsOk(e[1], minN, k) ? v(e[1][k], ...bsHalves(e[1], k)) : -Infinity]).sort((a, b) => b[1] === a[1] ? 0 : b[1] - a[1]).slice(0, BS_MEMO_KEEP).forEach(([[key, x]]) => { keep[key] = x; });
+      top(sel); if (sel !== "st") top("st");
+      ctx.gone = (ctx.gone || 0) + E.length - Object.keys(keep).length; ctx.memo = keep;
+    }
     // Perfect: the whole climb BS_PERF times, each from other random mixes, and the best of all of them.
     async function bsPasses(starts, ctx, sel, dims, minN, rank, wide, more, seed) {
       let b = await bsClimb(starts, ctx, sel, dims, minN, rank, wide, more, seed);
       for (let n = 1; rank === "perfect" && n < BS_PERF && !BS.stop; n++) {
         const step = BS.prog ? BS.prog.step.replace(/, (no mix inside|look ).*$/, "") : "", rnd = bsRng(seed + n * 15485863), st = [];
         if (BS.prog) BS.prog.step = step + ", look " + (n + 1) + " of " + BS_PERF;
+        bsTrim(ctx, rank, sel, minN);
         for (let i = 0; i < BS_STARTS_T; i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
         const a = await bsClimb(st, ctx, sel, dims, minN, rank, wide, more, seed + n), seen = new Set();
         const cands = b.cands.concat(a.cands).sort(bsCmp(rank, sel, minN)).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
@@ -21306,7 +21319,7 @@
         if (F.ls) res.lsl = cut1.ls;
         if (F.wr) res.wrl = cut1.wr;
         if (F.floor) res.floor = { k: F.floor, need: bsNeed(F.floor, mine0), low: cut1.floor.out, miss: cut1.floor.miss };
-        res.scored = Object.keys(ctx.memo).length;
+        res.scored = Object.keys(ctx.memo).length + (ctx.gone || 0);
         res.fits = pool1.length;
         // Shown in full: the exact way once more (Filled / No fill too). The fast numbers must be the same.
         const sameOf = s => { const g = grp.get(s); return g ? g.all.length - 1 : 0; };
