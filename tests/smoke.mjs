@@ -10489,13 +10489,17 @@ async function autoTradeRun() {
       // Skipped opens on every skipped alert (v.390), the bot's own log one tap away.
       const src = k => { const e = document.querySelector('[data-botskipsrc="' + k + '"]'); return e ? [+e.textContent.replace(/[^0-9]/g, ''), e.getAttribute('aria-pressed') || e.className] : [-1]; }, inAll = () => +(document.querySelector('#botSkipCats [data-botskipcat=""]') || { textContent: '-1' }).textContent.match(/-?\d+/)[0];
       const s0 = src(''), n0 = inAll(), rows0 = document.querySelectorAll('#botSkipTable [data-botskip]').length;
+      // v.418: in words, and green = good for you: a skipped loser saved you, a skipped winner cost you.
+      const vr = botSkipRules(botRecent(res, c, sigPeriodRange(), true)).filter(r => r.r != null), sumR = vr.reduce((t, r) => t + r.r, 0), allChip = document.querySelector('#botSkipCats [data-botskipcat=""]');
+      out.did = [[-2, 'Saved you 2.00R', 'pos'], [1.5, 'Cost you 1.50R', 'neg'], [0, 'Made no difference', '']].every(x => botSkipDid(x[0]).t === x[1] && botSkipDid(x[0]).tone === x[2]) && (!vr.length || (allChip.textContent.includes(botSkipDid(sumR).t) && !!allChip.querySelector(sumR < 0 ? '.pl-pos' : '.pl-neg')))
+        && [...document.querySelectorAll('#botSkipTable [data-botskip] td:last-child b')].every(e => /If taken: \+/.test(e.title) ? !!e.querySelector('.pl-neg') && /^Cost you/.test(e.textContent) : !!e.querySelector('.pl-pos') && /^Saved you/.test(e.textContent)); out.didN = [vr.length, sumR, allChip.textContent];
       botSkipSrcSet('bot'); const logN = src('bot')[0], nLog = document.querySelectorAll('#botSkipTable [data-botskip]').length, says = document.getElementById('botSkipSince').textContent;
       out.skipPage = s0[0] === nS && n0 === nS && rows0 === Math.min(7, nS) && logN === botSkipAll(botSetups().S, c, sigPeriodRange(), true).rows.length && nLog === Math.min(7, logN) && /real bot/.test(says); out.skipN = [s0[0], n0, rows0, logN, nLog];
       delete state.ui.botSkipSrc; window.__oldLook = old; plSync();
       save(); renderSignalsTable();
       return out;
     });
-    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && skw.skipPage && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
+    check(!skw.wait && skw.whole && skw.same && skw.btc > 0 && skw.btcOk && skw.log && skw.old && skw.noRules && skw.three && skw.page && skw.skipPage && skw.did && !skw.blk && skw.blkPage && /caps/.test(skw.cats) && /other/.test(skw.cats), 'recent alerts, traded or skipped and why: ' + JSON.stringify(skw));
     // v.393 Account manager (lakky, 2026-12-24: "nothing gives right data"): the goal sets the risk and the capital, every page moves
     // with what is typed, the trades are the backtest played with that capital as the wallet, and the bot's settings stay as they were.
     const acm = await page.evaluate(() => {
