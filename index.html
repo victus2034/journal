@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.422">
+  <meta name="app-version" content="2026-12-26.423">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2441,6 +2441,10 @@
 
       <section data-sigsec="est" class="space-y-4 hidden">
         <div id="sigEst" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
+      </section>
+
+      <section data-sigsec="real" class="space-y-4 hidden">
+        <div id="sigReal" class="bg-terminal-card border border-terminal-border rounded-xl p-4 font-mono text-xs"></div>
       </section>
 
       <section data-sigsec="fall" class="space-y-4 hidden">
@@ -12446,10 +12450,12 @@
     }
     const dayPlaces = (K, date, side) => { const d = K.days.get(date); return (d && d[side]) || []; };
     // A hidden book's trades are left out (Signals shows no Delta trade while Delta is hidden).
+    let sigExtra = null; // the test years' alerts, while Realistic reads them (rlAll)
     function matchSignals(kind) {
       const K = sigsOfKind(kind || "zone"), h = hiddenBookIds();
       const taken = takenBy(signalTrades().filter(t => !h[t.accountId]).sort(byWhen), (d, side) => dayPlaces(K, d, side).map(i => K.sigs[i]));
-      return K.sigs.map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
+      const L = K.sigs.map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
+      return sigExtra ? L.concat(sigExtra.filter(g => g.kind === kind).map(sig => ({ signal: sig, trade: null }))) : L;
     }
     // Only the alerts a trade took, in the alerts' order, with every book's trades (trades: signalTrades() by time) and extra
     // alerts to pair with (tradeAlertMap's trade copies of dropped symbols). It looks at the days you traded, not at every alert.
@@ -15233,17 +15239,20 @@
     // rebuilt history left those fills out), "keep" = every trade, "skip:N" / "only:N" = leave out / only trades within
     // N minutes. Dates: BLS release calendar (with the 2025 shutdown changes) and the Fed's FOMC calendar; the scanner
     // keeps the same list (research/zone_rebuild.py NEWS_TS).
-    const NEWS_CPI = ["2023-01-12", "2023-02-14", "2023-03-14", "2023-04-12", "2023-05-10", "2023-06-13", "2023-07-12", "2023-08-10", "2023-09-13", "2023-10-12", "2023-11-14", "2023-12-12",
+    const NEWS_CPI = ["2020-01-14", "2020-02-13", "2020-03-11", "2020-04-10", "2020-05-12", "2020-06-10", "2020-07-14", "2020-08-12", "2020-09-11", "2020-10-13", "2020-11-12", "2020-12-10", "2021-01-13", "2021-02-10", "2021-03-10", "2021-04-13", "2021-05-12", "2021-06-10", "2021-07-13", "2021-08-11", "2021-09-14", "2021-10-13", "2021-11-10", "2021-12-10", "2022-01-12", "2022-02-10", "2022-03-10", "2022-04-12", "2022-05-11", "2022-06-10", "2022-07-13", "2022-08-10", "2022-09-13", "2022-10-13", "2022-11-10", "2022-12-13",
+      "2023-01-12", "2023-02-14", "2023-03-14", "2023-04-12", "2023-05-10", "2023-06-13", "2023-07-12", "2023-08-10", "2023-09-13", "2023-10-12", "2023-11-14", "2023-12-12",
       "2024-01-11", "2024-02-13", "2024-03-12", "2024-04-10", "2024-05-15", "2024-06-12", "2024-07-11", "2024-08-14", "2024-09-11", "2024-10-10", "2024-11-13", "2024-12-11",
       "2025-01-15", "2025-02-12", "2025-03-12", "2025-04-10", "2025-05-13", "2025-06-11", "2025-07-15", "2025-08-12", "2025-09-11", "2025-10-24", "2025-12-18",
       "2026-01-13", "2026-02-13", "2026-03-11", "2026-04-10", "2026-05-12", "2026-06-10", "2026-07-14", "2026-08-12", "2026-09-11", "2026-10-14", "2026-11-10", "2026-12-10",
       "2027-01-13", "2027-02-11", "2027-03-10", "2027-04-13", "2027-05-12", "2027-06-10", "2027-07-14", "2027-08-11", "2027-09-14", "2027-10-14", "2027-11-10", "2027-12-10"];
-    const NEWS_PPI = ["2023-01-18", "2023-02-16", "2023-03-15", "2023-04-13", "2023-05-11", "2023-06-14", "2023-07-13", "2023-08-11", "2023-09-14", "2023-10-11", "2023-11-15", "2023-12-13",
+    const NEWS_PPI = ["2020-01-15", "2020-02-19", "2020-03-12", "2020-04-09", "2020-05-13", "2020-06-11", "2020-07-10", "2020-08-11", "2020-09-10", "2020-10-14", "2020-11-13", "2020-12-11", "2021-01-15", "2021-02-17", "2021-03-12", "2021-04-09", "2021-05-13", "2021-06-15", "2021-07-14", "2021-08-12", "2021-09-10", "2021-10-14", "2021-11-09", "2021-12-14", "2022-01-13", "2022-02-15", "2022-03-15", "2022-04-13", "2022-05-12", "2022-06-14", "2022-07-14", "2022-08-11", "2022-09-14", "2022-10-12", "2022-11-15", "2022-12-09",
+      "2023-01-18", "2023-02-16", "2023-03-15", "2023-04-13", "2023-05-11", "2023-06-14", "2023-07-13", "2023-08-11", "2023-09-14", "2023-10-11", "2023-11-15", "2023-12-13",
       "2024-01-12", "2024-02-16", "2024-03-14", "2024-04-11", "2024-05-14", "2024-06-13", "2024-07-12", "2024-08-13", "2024-09-12", "2024-10-11", "2024-11-14", "2024-12-12",
       "2025-01-14", "2025-02-13", "2025-03-13", "2025-04-11", "2025-05-15", "2025-06-12", "2025-07-16", "2025-08-14", "2025-09-10", "2025-11-25",
       "2026-01-14", "2026-01-30", "2026-02-27", "2026-03-18", "2026-04-14", "2026-05-13", "2026-06-11", "2026-07-15", "2026-08-13", "2026-09-10", "2026-10-15", "2026-11-13", "2026-12-15",
       "2027-01-14", "2027-02-12", "2027-03-12", "2027-04-14", "2027-05-13", "2027-06-11", "2027-07-15", "2027-08-10", "2027-09-10", "2027-10-15", "2027-11-12", "2027-12-15"];
-    const NEWS_FOMC = ["2023-02-01", "2023-03-22", "2023-05-03", "2023-06-14", "2023-07-26", "2023-09-20", "2023-11-01", "2023-12-13",
+    const NEWS_FOMC = ["2020-01-29", "2020-04-29", "2020-06-10", "2020-07-29", "2020-09-16", "2020-11-05", "2020-12-16", "2021-01-27", "2021-03-17", "2021-04-28", "2021-06-16", "2021-07-28", "2021-09-22", "2021-11-03", "2021-12-15", "2022-01-26", "2022-03-16", "2022-05-04", "2022-06-15", "2022-07-27", "2022-09-21", "2022-11-02", "2022-12-14",
+      "2023-02-01", "2023-03-22", "2023-05-03", "2023-06-14", "2023-07-26", "2023-09-20", "2023-11-01", "2023-12-13",
       "2024-01-31", "2024-03-20", "2024-05-01", "2024-06-12", "2024-07-31", "2024-09-18", "2024-11-07", "2024-12-18",
       "2025-01-29", "2025-03-19", "2025-05-07", "2025-06-18", "2025-07-30", "2025-09-17", "2025-10-29", "2025-12-10",
       "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
@@ -22526,7 +22535,7 @@
     // crypto alert this device holds (lakky, 2026-12-10 audit: with the 1 Jan 2025 history loaded, alerts older than
     // 400 days had no BTC move and no BTC day - left out under every BTC filter - and those older than ~14 months
     // fell back from the 4h trend to the day's). The 60 days are the trend's 40-candle warm-up. Never before 1 Feb 2023.
-    const MKT_MIN_DAYS = 400, MKT_FLOOR_S = Date.UTC(2023, 1, 1) / 1000; // 1 Feb 2023 (the Apr 2023 history's warm-up; was 1 Nov 2024)
+    const MKT_MIN_DAYS = 400, MKT_FLOOR_S = Date.UTC(2019, 10, 1) / 1000; // 1 Nov 2019 (the Jan 2020 history's warm-up; was 1 Feb 2023)
     let mktOldMemo = { list: null, n: -1, d: "" };
     function mktOldestDay() {
       const list = (state && state.signals) || [];
@@ -22535,7 +22544,7 @@
         list.forEach(g => { if (g.date && !isNseSig(g) && (!d || g.date < d)) d = g.date; });
         mktOldMemo = { list, n: list.length, d };
       }
-      return mktOldMemo.d;
+      return state && state.ui && state.ui.rlOn === true && (!mktOldMemo.d || RB20_FROM < mktOldMemo.d) ? RB20_FROM : mktOldMemo.d; // Realistic reads back to 2020
     }
     // Days of BTC history wanted, from now.
     function mktLookbackDays() {
@@ -23605,7 +23614,7 @@
       const t = c ? c.dataset.t : box.dataset.d; if (box.dataset.now !== t) { box.dataset.now = t; box.innerHTML = t; }
     }
     /* =================== SECTION TABS (Signals and Analysis) =================== */
-    const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "lp", label: "Losing phase", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
+    const SIG_SECS = [{ k: "overview", label: "Overview", grp: "Results" }, { k: "alerts", label: "Alerts", grp: "Results" }, { k: "report", label: "Backtest report", grp: "Results" }, { k: "demo", label: "Demo account", grp: "Money" }, { k: "est", label: "Estimator", grp: "Money" }, { k: "real", label: "Realistic", grp: "Money" }, { k: "best", label: "Best settings", grp: "Improve" }, { k: "fall", label: "Losing stretch", grp: "Improve" }, { k: "lp", label: "Losing phase", grp: "Improve" }, { k: "edge", label: "Edge & breakdowns", grp: "Dig deeper" }, { k: "vsme", label: "Alert vs my trade", grp: "Dig deeper" }, { k: "market", label: "Market days", grp: "Dig deeper" }];
     const CALC_SECS = [{ k: "quick", label: "Quick size" }, { k: "calculator", label: "Full calculator" }, { k: "ladder", label: "SL ladder" }, { k: "planner", label: "Goal planner" }];
     const DASH_SECS = [{ k: "overview", label: "Equity & calendar" }, { k: "ledger", label: "Day's trades" }, { k: "week", label: "Week & grade" }, { k: "habits", label: "Time & habits" }];
     // The Dashboard's sections and, on the new look, the view each one became (v.367): opening one opens the other.
@@ -23660,6 +23669,7 @@
       report: pairs => renderSigBacktest(pairs),
       demo: pairs => renderSigDemo(pairs),
       est: pairs => renderSigEst(pairs),
+      real: () => renderSigReal(),
       fall: pairs => { if (plOn()) plFall(pairs); else renderSigFall(pairs); },
       lp: () => renderSigLp(),
       best: () => renderBestCard(),
@@ -25323,12 +25333,6 @@
     }
     // Months until the capital has grown to `to` with the profits left in (the risk follows the balance): middle and slow (1 in 5)
     // run, null = not within 5 years.
-    function botAcctGrowTo(W, cap, to) {
-      const rnd = botAcctRng(20261225), max = Math.round(W.per * 60), out = [];
-      for (let i = 0; i < 500; i++) { let e = cap, j = 0; while (e < to && j < max && e > cap * 0.05) { W.U[Math.floor(rnd() * W.U.length)].forEach(v => { e += v * e / cap; }); j++; } out.push(e >= to ? j / W.per : Infinity); }
-      out.sort((a, b) => a - b);
-      const f = v => isFinite(v) ? v : null; return { mid: f(out[250]), slow: f(out[400]) };
-    }
     let botAcctMemo = null;
     function botAcctPlans(x, c, u, o) {
       const key = JSON.stringify([c, [u.cap, u.target, u.dd, u.ddAmt, u.mode], o.coin, o.kill, o.rate, o.wal, o.cash, x.lp, x.botSpan, lpItemsSig(x.onItems)]);
@@ -25380,8 +25384,7 @@
           if (d) Object.assign(v.goal, { hit1: d[0].hit, hit3: d[1].hit, loss1: d[0].loss, loss3: d[1].loss });
         }
         if (v.safeAt) {
-          const s = add("safe", "The most my capital makes safely", v.safeAt, u.cap);
-          if (s && v.goal && v.goal.cap > u.cap) v.growTo = botAcctGrowTo(s.W, u.cap, v.goal.cap);
+          add("safe", "The most my capital makes safely", v.safeAt, u.cap);
         }
         add("now", "As the bot is now", c.risk, u.cap);
       }
@@ -26919,7 +26922,12 @@
       // CoinDCX's 15m candles start ~Apr 2023): its own files, read only when the range reaches before RB23_BEFORE.
       ftr23Rec: "fibtl_rebuild_2023_records.jsonl",
       ftr23Res: "fibtl_rebuild_2023_results.json",
-      ftr23Meta: "fibtl_rebuild_2023_meta.json"
+      ftr23Meta: "fibtl_rebuild_2023_meta.json",
+      // And 1D from 1 Jan 2020 to 31 Mar 2023 (lakky, 2026-12-26: "increase the size from 3years to 6 years start from 2020 jan"),
+      // on Binance's spot candles, as CoinDCX's futures start in 2023: the covid crash, the 2021 bull run, Luna and FTX.
+      ftr20Rec: "fibtl_rebuild_2020_records.jsonl",
+      ftr20Res: "fibtl_rebuild_2020_results.json",
+      ftr20Meta: "fibtl_rebuild_2020_meta.json"
     };
     // One of these files. A refused, cut or timed-out read is tried twice more (v.360: a file GitHub refused once counted as
     // an empty one, so its alerts or results stayed away until the next app update). null: there is no such file (404).
@@ -26938,7 +26946,7 @@
         }
       }
     }
-    const RB25_BEFORE = "2026-06-01", RB23_BEFORE = "2025-01-01", RB23_FROM = "2023-04-01";
+    const RB25_BEFORE = "2026-06-01", RB23_BEFORE = "2025-01-01", RB23_FROM = "2023-04-01", RB20_FROM = "2020-01-01";
     // 30m S/R zones are off in the scanner (since 2026-10-16) and their history is
     // dropped here (lakky, 2026-10-27): no 30m zone alert is loaded or kept.
     const isZoneSig = g => !g.kind;
@@ -27277,7 +27285,7 @@
     }
     // The older files the Period on screen reaches, and the parts of them it shows: [{ set, parts }].
     function oldView() {
-      const r = sigPeriodRange(), v = viewParts(true), out = [];
+      const r = rlShown() ? { from: "", to: "" } : sigPeriodRange(), v = viewParts(true), out = [];
       OLD_SETS.forEach(set => {
         if ((r.from && r.from >= set.to) || (r.to && r.to < set.from)) return;
         const o = { set, parts: [] };
@@ -31098,6 +31106,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.423', pr: 327, title: 'Realistic: the honest answer', pts: ['Signals → Realistic: is the strategy worth it for 3 months, 1 year and 3 years, what it can earn, how bad a losing phase gets, and how wars, crashes, news and sudden moves hit it.', 'It is judged on Jan 2020 to Mar 2023, years no setting was picked on. Those alerts show only here, so your other numbers do not change.', 'Auto trade → Account manager → Realistic answer: can your capital make the monthly amount you want, in how many days and with what fall. The Period button does not change it.'] },
       { v: '2026-12-26.422', pr: 326, title: 'Strategies have real names, not slot 1 or slot 2', pts: ['Every saved strategy is named by what it does, like "TL Grade A with trend 2.5R". Rename gives it a name of your own, on all your devices.', 'The name belongs to its settings: the saved row, Auto trade, Settings, Skipped and past bot trades all show the same one. Save other settings over it and it is a new strategy: "Your name v2".', 'Old bot trades that said "Trendline slot 2" show the name of the strategy that made them. Nothing changes on the live bot.'] },
       { v: '2026-12-26.421', pr: 326, title: 'Live bot warning judges only the strategies that are on', pts: ['The red "Live bot behind its backtest" bar on the Dashboard counts only trades of the strategies on now. It mixed in the ones you turned off.', 'Signals → Auto trade → Against the backtest does the same, and the turned-off strategies have a line of their own there.', 'It also says when the backtest it compares with is only the nearest one saved. Nothing changes on the live bot.'] },
       { v: '2026-12-26.420', pr: 325, title: 'Faster everywhere, nothing removed', pts: ['Opening the journal no longer freezes the page: the alerts load in small steps, so the longest stall on a slow phone went from about 4 seconds to about 1.', 'Dashboard, Analysis and Signals draw faster, also after every filter tap.', 'Same features and same numbers: every view was compared with the version before.'] },
@@ -33239,7 +33248,7 @@
     const PL_BOTG = ['Live bot', 'Backtest', 'Account manager'];
     const PL_BOT = [['now', 'Now', 0], ['strats', 'Strategies', 0], ['seen', 'Activity', 0], ['skip', 'Skipped', 0], ['lvb', 'Against the backtest', 0], ['vs', 'Trade by trade', 0], ['dd', 'Drawdown alert', 0],
       ['res', 'Result', 1], ['sets', 'Setups', 1], ['months', 'Months', 1], ['trades', 'Trades', 1], ['lp', 'Losing phase', 1], ['rules', 'Rules and limits', 1], ['recent', 'Recent alerts', 1], ['block', 'What blocks trades', 1],
-      ['plan', 'What to risk', 2], ['worst', 'Worst cases', 2], ['ahead', 'Months ahead', 2], ['part', 'Each strategy', 2], ['sweep', 'Stops and exits', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
+      ['real', 'Realistic answer', 2], ['plan', 'What to risk', 2], ['worst', 'Worst cases', 2], ['ahead', 'Months ahead', 2], ['part', 'Each strategy', 2], ['sweep', 'Stops and exits', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
     const plDayEnd = () => dayCutoff() ? hhmm(dayCutoff()) + ' IST' : 'midnight';
     const plWarn = (t, id) => '<p class="pl-warn"' + (id ? ' id="' + id + '"' : '') + '>' + t + '</p>', plLinkBtn = (t, fn) => '<button type="button" class="pl-a" onclick="' + fn + '">' + t + '</button>';
     // A number that is money or R, green or red by its sign.
@@ -33322,7 +33331,7 @@
         const n = v.plans.find(y => y.k === 'need'), sf = v.plans.find(y => y.k === 'safe');
         return [n ? cxF('Least capital for it', M(n.cash), v.goal.capDip >= v.goal.capMargin ? 'so a bad stretch of ' + M(v.goal.dip) + ' stays inside ' + v.pct.toFixed(0) + '%' : 'to hold the margin of ' + n.a.margin.most + ' trades at once', '', 'botGoalCap') : null,
           sf ? cxF('Your ' + M(u.cap) + ' can aim for', M(sf.avg) + ' a month', 'at ' + M(sf.risk) + ' a trade, bad stretch ' + M(sf.dip), 'pos', 'botGoalSafe') : u.cap > 0 ? cxF('Your ' + M(u.cap) + ' can aim for', 'Nothing safe', 'no risk keeps the dip inside ' + M(v.limit), 'neg', 'botGoalSafe') : null,
-          v.growTo ? cxF('Or grow into it', v.growTo.mid == null ? 'Over 5 years' : inN(v.growTo.mid), 'leaving the profits in, until you have ' + M(n.cash) + (v.growTo.slow == null ? '' : '; slow run ' + v.growTo.slow.toFixed(0)), '', 'botGoalGrow') : null,
+n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer', 'one honest time, the same for every Period', '', 'botGoalGrow') : null,
           n && u.target > 0 ? cxF('If live is half as good', M(u.target / 2) + ' a month', 'at the same risk', '', 'botGoalHalf') : null,
           shut.length ? cxF('The live bot so far', R(rSum), cxN(shut.length, 'closed trade') + ', every strategy', T(rSum), 'botGoalLive') : null].filter(Boolean);
       };
@@ -33470,6 +33479,14 @@
           return { q: 'Which rules does this backtest play?', act: set, ctl: top(1), a: ['', live ? 'The bot\'s own report of what it runs' : at ? 'The bot\'s config.py' : 'The bot\'s config of ' + BOT_CFG_AT, (at ? ', read ' + when(at) : ' (load the scanner alerts to read it again)') + (live && Object.keys(botWanted(false).set).length ? ', plus your saved settings' : '') + '.'], main: '<div id="botLimBar">' + plTbl([['Limit'], ['In the bot'], ['What it does', 0, '', 'wd'], ['In this backtest']], rows.map(r => ['<b>' + r[0] + '</b>', esc(r[1]), esc(r[2]), r[3]]), { cls: 'pl-stack t1 vt vt-bl' }) + '</div>',
             note: botRulesLine() ? [{ id: 'botSource', t: 'The bot says: ' + botRulesLine() + '.' }] : '', how: 'A limit off here changes this backtest only. How it differs from the live bot: prices are CoinDCX\'s 15m candles (Delta\'s for an alert from before CoinDCX listed the coin; the bot gets real fills), every trade is 1R (the bot\'s smallest order can risk up to 5x its plan), an alert is placed as it was sent (the bot can be a tick late), and a stop moved on a candle that closes back past it ends the trade at that close, as the bot\'s own exit at market does.' };
         }),
+        // One answer for the goal, whatever the Period button says (lakky, 2026-12-26: "24 months ... shows me like 20 months, and in all 48").
+        real() {
+          rlOldKick(); setTimeout(oldKick, 0); if (state.ui.rlOn !== true) { state.ui.rlOn = true; save(); }
+          const got = rlBotTrades(S, c, o), Z = rlGet('bot', got), w = rlWarn(Z, got), K = [['money', 'Can I make it'], ['verdict', 'Is it worth it'], ['bad', 'If it keeps losing'], ['world', 'World events'], ['days', 'Days and sides'], ['today', 'Right now']], k = vwSub('botReal', K), top1 = rlAsk(u, 1) + vwSeg('bot', 'botReal', K, k) + (w ? '<div class="bot-warns">' + w + '</div>' : '');
+          if (!got.on) return { q: 'Can it make the money you want?', ctl: rlAsk(u, 1), a: ['', 'No strategy is on', ': add one from a saved slot and this answers for it.'] };
+          if (Z.n < 20 || rlEarly(got)) return { q: 'Can it make the money you want?', ctl: top1, a: rlEarly(got) ? ['', 'Reading prices', ': the answer comes once they are in.'] : ['', 'Too few trades', ': ' + Z.n + ' with a result, and an honest answer needs at least 20.'] };
+          const v = rlViews(Z, got, u, true)[k](); return Object.assign(v, { ctl: top1 + (k === 'money' ? '' : v.ctl || '') });
+        },
         plan: ac('How much should the bot risk a trade?', (v, p, x, base, ctl0, pick) => {
           const g = v.goal, K = [['plans', 'Plans']].concat(g ? [['bad', 'If a bad stretch hits'], ['odds', 'Chances']] : []), k = vwSub('botPlan', K), seg = K.length > 1 ? vwSeg('bot', 'botPlan', K, k) : '', ctl = ctl0 + seg;
           if (k === 'bad') return { ctl, a: ['A goal of ', M(g.target) + ' a month', ' (' + M(g.yr) + ' a year) asks for ' + M(g.cap) + ' of capital and ' + M(g.risk) + ' at risk a trade.'],
@@ -33520,6 +33537,389 @@
       if (was) { const n = host.querySelector('input[data-botacct="' + was.k + '"]'); if (n) { n.value = was.v; n.focus({ preventScroll: true }); } }
     }
     VW_DRAW.bot = () => renderBotTab();
+
+    /* =================== REALISTIC (Signals → Realistic, and Auto trade → Realistic answer) =================== */
+    // lakky, 2026-12-26: "i want an realistic tab ... brutal honest, i dont want it to make me happy". A backtest flatters: its settings
+    // were picked on the same dates. So 1 Jan 2020 to 31 Mar 2023 are the test years: their alerts are read here only, never by Best
+    // settings or any other tab, and what a strategy made in them is the honest average every figure here is worked out from. The Period
+    // button changes nothing here. The Auto trade page plays the bot's own strategies and limits the same way.
+    const RL_TEST_TO = RB23_FROM, RL_MIN = 100, RL_RUNS = 600, RL_SEED = 20261226, RL_MO = 30.44;
+    // What a real order loses that the backtest does not count: a stop hit in a sudden move fills past its price (0.03R a trade over 601
+    // stops of 2020 - 2026, measured on 15m candles), and a long pays CoinDCX's funding, taken as 0.01% every 8 hours (its usual rate).
+    const RL_SLIP = 0.03, RL_FUND = 0.03;
+    // With no test years to go by, half of the backtest: the saved trendline slots kept a quarter to a half of theirs in the test years.
+    const RL_KEEP = 0.5;
+    // World events a crypto trader felt, by the dates they ran: kind, first day, last day ("" = still going), what happened.
+    const RL_KINDS = { war: "War", health: "Pandemic", shock: "Crypto shock", econ: "Economy", good: "Good news" };
+    const RL_EVENTS = [
+      ["health", "2020-02-20", "2020-04-15", "Covid crash (BTC lost 39% on 12 Mar)"],
+      ["good", "2020-10-21", "2021-04-14", "Bull run: PayPal, Tesla and Coinbase"],
+      ["shock", "2021-05-12", "2021-07-20", "China bans mining, leverage wiped out"],
+      ["war", "2022-02-24", "2022-03-31", "Russia invades Ukraine"],
+      ["econ", "2022-03-16", "2022-12-31", "Fast rate hikes, recession fear"],
+      ["shock", "2022-05-07", "2022-06-30", "Luna, Celsius and 3AC collapse"],
+      ["shock", "2022-11-06", "2022-12-31", "FTX goes bankrupt"],
+      ["econ", "2023-03-08", "2023-03-31", "US bank failures (SVB), USDC wobbles"],
+      ["war", "2023-10-07", "2023-10-31", "Israel and Hamas war starts"],
+      ["good", "2024-01-10", "2024-03-14", "US Bitcoin ETFs start"],
+      ["econ", "2024-08-01", "2024-08-31", "Yen shock, recession scare"],
+      ["good", "2024-11-05", "2024-12-17", "US election, BTC passes 100,000"],
+      ["econ", "2025-04-02", "2025-04-30", "US tariffs, stock market crash"],
+      ["war", "2025-06-13", "2025-06-30", "Israel and Iran war, US strikes"],
+      ["shock", "2025-10-10", "2025-11-21", "Biggest wipe-out of leverage ever"],
+      ["shock", "2026-02-01", "2026-02-15", "Sell-off, BTC lost 14% on 5 Feb"],
+      ["war", "2026-02-28", "2026-04-07", "US and Israel at war with Iran"],
+      ["econ", "2026-09-16", "", "US raises rates again"],
+      ["shock", "2026-10-29", "2026-11-15", "Binance hacked"],
+      ["shock", "2026-12-02", "2026-12-15", "Crash after the quantum warning"]
+    ];
+    // The test years' alerts (CRYPTO 1D, the scanner's rules played on 2020 - 23 prices), in memory only: { sigs, busy, err, at }.
+    let rlOld = { sigs: null, busy: false, err: "", at: 0 };
+    function rlOldKick() {
+      if (rlOld.sigs || rlOld.busy || scannerLocked() || (rlOld.at && Date.now() - rlOld.at < SIG_RETRY_MS)) return;
+      rlOld.busy = true;
+      const set = { k: "ftr20" }, parts = ["fib", "trendline"].map(ty => oldPart("ftr20", "crypto", ty, "1D"));
+      oldRead(set, parts).then(x => {
+        rlOld.sigs = parseFibTl(x.rec, x.res, "{}").records.filter(r => r.date >= RB20_FROM && r.date < RL_TEST_TO && r.kind).map(r => Object.assign({ id: "rl:" + r.key }, r));
+        rlOld.err = "";
+      }).catch(e => { rlOld.err = String(e && e.message || e); }).finally(() => { rlOld.busy = false; rlOld.at = Date.now(); renderSignalsTable(); });
+    }
+    // Realistic is on screen (its section, or its page in Auto trade): every older alert is wanted, whatever the Period (oldView).
+    function rlShown() { return !!state && !!state.ui && (sigKind() === "auto" ? vwKey("bot", PL_BOT) === "real" : state.ui.sigSec === "real"); }
+    // The older alerts of Apr 2023 on that are still to come: { msg } or null.
+    const rlLate = () => rlShown() && oldMissing(oldView()).length ? oldState() : null;
+    const rlSigs = () => (rlOld.sigs || []).filter(g => !sigDropped(g));
+    // fn over every date there is, the test years too, fees in, whatever the Period button says.
+    function rlAll(fn) {
+      const u = state.ui, was = { p: u.sigPeriod, d: u.sigDay, f: u.sigNoFee }, memo = sigOutMemo, lo = sigLpOut;
+      u.sigPeriod = { mode: "all", from: "", to: "" }; u.sigDay = ""; u.sigNoFee = false; sigOutMemo = null; sigLpOut = null; sigExtra = rlSigs();
+      try { return fn(); } finally { sigExtra = null; sigOutMemo = memo; sigLpOut = lo; u.sigPeriod = was.p; if (was.d === undefined) delete u.sigDay; else u.sigDay = was.d; if (was.f === undefined) delete u.sigNoFee; else u.sigNoFee = was.f; }
+    }
+    // One graded alert as a trade here.
+    const rlTrade = (pr, o, tm) => ({ d: pr.signal.date, t: tgtAlertMs(pr.signal), ft: isFinite(tm.ft) ? tm.ft : tgtAlertMs(pr.signal), xt: isFinite(tm.xt) ? tm.xt : tgtAlertMs(pr.signal), r: o.r, side: pr.signal.side === "short" ? "short" : "long", stop: slPct(pr.signal) || 0, coin: coinOf(pr.signal) || String(pr.signal.symbol || ""), nse: isNseSig(pr.signal), g: pr.signal, label: String(o.label || "") });
+    const rlByEnd = (a, b) => a.xt - b.xt || a.t - b.t || (a.coin < b.coin ? -1 : 1);
+    // The tab's own settings: { T, wait }.
+    function rlTabTrades() {
+      return rlAll(() => inSigScope(() => withOutcomeCache(() => {
+        const { pairs, base, lpOut } = bsPairs(matchSignals(sigKind()), sigPeriodRange()); sigLpOut = lpOut;
+        const { walk, sl } = sigToRead(pairs);
+        // The daily candles its EMA / BTC volatility / ADX rows read come first: without them those rows keep every alert.
+        const ind = [sigEmaOpt(), sigVolParse(state.ui.sigVol) && { src: "btc" }, sigAdxParse(state.ui.sigAdx) && { src: "coin" }].concat(sigLpInd(sigKind(), true).src.map(src => ({ src }))).filter(Boolean).reduce((a, o) => Math.max(a, sigEmaLoad(base, o, renderSignalsTable)), 0);
+        if (ind) return { T: [], wait: 0, ind };
+        if (walk.length) tgtLoad(walk);
+        if (sl.length) setTimeout(() => slcLoad(sl), 0);
+        return { T: sigGraded(pairs).map(x => rlTrade(x.pr, x.o, demoTimesOf(x.o, x.pr.signal))).sort(rlByEnd), wait: walk.length + sl.length, ind };
+      })));
+    }
+    // The bot's strategies under its account limits (the kill switch and the wallet left out: the worst falls must be whole).
+    function rlBotTrades(S, c, o) {
+      return rlAll(() => {
+        const all = { from: "", to: "" }, use = S.filter(s => !s.gone && s.on && o.off.indexOf(s.k) === -1), on = use.map(s => botSetItems(s, c, all, true)), items = [].concat(...on);
+        const lp = botLpOpt(), sim = botSim(items, c, { coin: o.coin, kill: false, rate: o.rate, lp, wallet: null });
+        return { T: sim.taken.filter(it => it.o).map(it => rlTrade(it.pr, it.o, { ft: it.ft, xt: it.xt })).sort(rlByEnd), wait: items.filter(it => it.need).length, ind: Math.max(0, ...on.map(x => x.indWait || 0)), on: on.length, name: use.length === 1 ? use[0].label : 'the live mix of ' + use.length + ' strategies' };
+      });
+    }
+    const rlMean = L => L.length ? sum(L) / L.length : 0;
+    const rlDay = t => Math.floor(t / 864e5), rlWeek = t => Math.floor((t / 864e5 + 3) / 7);
+    // The day the last coin of the crypto list came to CoinDCX (bn: its first candle there, where older ones are Binance's). "" when the candle list is not read.
+    function rlAllFrom(T) {
+      const m = {}; T.forEach(x => { if (!x.nse && !/^XA[UG]$/.test(x.coin)) m[x.g.symbol] = 1; });
+      let last = 0; Object.keys(m).forEach(s => { const c = dcxCoin(s); const f = c && (c.bn || c.first); if (f > last) last = f; });
+      return last ? iso(new Date(last * 1000)) : "";
+    }
+    // The range the average could really have: whole weeks drawn again, as trades of one week win and lose together.
+    function rlRange(T) {
+      const W = new Map(); T.forEach(x => { const k = rlWeek(x.t), w = W.get(k) || [0, 0]; w[0] += x.n; w[1]++; W.set(k, w); });
+      const L = [...W.values()], rnd = botAcctRng(RL_SEED), out = [];
+      if (L.length < 5) return null;
+      for (let i = 0; i < 1000; i++) { let a = 0, n = 0; for (let j = 0; j < L.length; j++) { const w = L[Math.floor(rnd() * L.length)]; a += w[0]; n += w[1]; } out.push(a / n); }
+      out.sort((a, b) => a - b);
+      return { lo: out[25], hi: out[975], se: (out[841] - out[159]) / 2 };
+    }
+    // The study every figure comes from. n = a trade after the costs above.
+    function rlStudy(T, allFrom) {
+      T.forEach(x => { x.n = x.r - RL_SLIP - (x.side === "long" && !x.nse && x.stop > 0 ? RL_FUND * Math.max(0, x.xt - x.ft) / 864e5 / x.stop : 0); });
+      const S = { T, n: T.length }, test = T.filter(x => x.d < RL_TEST_TO), seen = T.filter(x => x.d >= RL_TEST_TO), part = L => ({ n: L.length, raw: rlMean(L.map(x => x.r)), avg: rlMean(L.map(x => x.n)), tot: sum(L.map(x => x.r)), win: L.length ? L.filter(x => x.r > 0).length / L.length * 100 : 0, rg: rlRange(L) });
+      S.test = part(test); S.seen = part(seen); S.all45 = allFrom ? Object.assign(part(T.filter(x => x.d >= allFrom)), { from: allFrom }) : null;
+      // The test years hold CRYPTO 1D only: they say nothing of a mix that is mostly 4H or Indian alerts.
+      const like = seen.filter(x => !x.nse && (x.g.timeframe || "1D") === "1D").length;
+      S.basis = S.test.n >= RL_MIN && like >= seen.length / 2 ? "test" : "half";
+      // Honest: what it kept in the test years, never more than the years it was tuned on. No test years: half of those.
+      S.h = S.basis === "test" ? Math.min(S.test.avg, S.seen.n ? S.seen.avg : S.test.avg) : S.seen.avg > 0 ? S.seen.avg * RL_KEEP : S.seen.avg;
+      const rg = S.basis === "test" ? S.test.rg : S.seen.rg;
+      S.se = rg ? rg.se : Math.abs(S.h); S.lo = S.h - 1.96 * S.se; S.hi = S.h + 1.96 * S.se;
+      if (!T.length) return S;
+      // Losses stay whole, wins shrink until the average is the honest one. pool: the weeks, in order.
+      const mean = rlMean(T.map(x => x.n)), up = sum(T.filter(x => x.n > 0).map(x => x.n)) / T.length;
+      S.cut = up > 0 ? Math.max(0, 1 + (S.h - mean) / up) : 1; S.up = up * S.cut;
+      const a = Math.min(...T.map(x => rlWeek(x.t))), z = Math.max(...T.map(x => rlWeek(x.t)));
+      S.pool = Array.from({ length: z - a + 1 }, () => []);
+      T.forEach(x => S.pool[rlWeek(x.t) - a].push(x.n > 0 ? x.n * S.cut : x.n));
+      const per = (from, to) => T.filter(x => x.d >= from).length / Math.max(1, (rlDay(Date.now()) - rlDay(Date.parse(from + "T00:00:00Z"))) / RL_MO), y = new Date(); y.setMonth(y.getMonth() - 24);
+      const from = S.all45 && S.all45.n >= 50 && rlDay(Date.now()) - rlDay(Date.parse(allFrom)) > 180 ? allFrom : iso(y) > T[0].d ? iso(y) : T[0].d;
+      S.per = per(from); S.perFrom = from; S.wk = S.per > 0 ? S.per / (T.length / S.pool.length) : 0;   // weeks of the history a month from now is worth
+      S.mo = S.h * S.per;
+      S.big = rlFalls(T.map(x => x.n), T);
+      return S;
+    }
+    // The falls that really happened: deepest, longest under a high, most losses in a row, months below zero in a row, most open on one side.
+    function rlFalls(rs, T) {
+      let e = 0, pk = 0, pkAt = 0, dd = 0, a = 0, b = 0, und = 0, ua = 0, ub = 0, ls = 0, c = 0;
+      rs.forEach((r, i) => { e += r; c = r < 0 ? c + 1 : 0; ls = Math.max(ls, c); if (e >= pk) { pk = e; pkAt = i; } else { if (pk - e > dd) { dd = pk - e; a = pkAt; b = i; } if (T[i].xt - T[pkAt].xt > und) { und = T[i].xt - T[pkAt].xt; ua = pkAt; ub = i; } } });
+      const M = {}; T.forEach((x, i) => { const k = x.d.slice(0, 7); M[k] = (M[k] || 0) + rs[i]; });
+      const ks = Object.keys(M).sort(); let run = 0, mrun = 0; ks.forEach(k => { run = M[k] < 0 ? run + 1 : 0; mrun = Math.max(mrun, run); });
+      const most = side => { const ev = []; T.forEach(x => { if (x.side === side) ev.push([x.ft, 1], [x.xt, -1]); }); ev.sort((p, q) => p[0] - q[0] || p[1] - q[1]); let n = 0, m = 0; ev.forEach(v => { n += v[1]; m = Math.max(m, n); }); return m; };
+      return { dd, from: T[a].xt, to: T[b].xt, und: und / 864e5, uFrom: T[ua].xt, uTo: T[ub].xt, ls, mrun, neg: ks.filter(k => M[k] < 0).length, months: ks.length, worst: ks.length ? ks.reduce((p, k) => M[k] < M[p] ? k : p) : "", M, open: Math.max(most("long"), most("short")) };
+    }
+    // The next months, drawn RL_RUNS times: 8 weeks in a row at a time (losing phases stay whole), and each run with its own average inside
+    // the range, as nobody knows the true one. at: months to stop at. edge: this average instead (0 = it stopped working).
+    // o.f = the risk as a share of the balance: money, 1 = the start; o.goals: the balances to time. Kept per study.
+    function rlSim(S, at, edge, o) {
+      const key = JSON.stringify([at, edge == null ? "" : edge, o || 0]), M = S.memo || (S.memo = {});
+      if (M[key]) return M[key];
+      const rnd = botAcctRng(RL_SEED), H = Math.max(...at), wk = S.wk || 0, stop = at.map(m => Math.max(1, Math.round(m * wk))), n = stop[at.indexOf(H)], P = S.pool, out = at.map(() => ({ r: [], dd: [], ls: [], und: [], e: [], low: [] })), hit = o && o.goals ? o.goals.map(() => []) : [];
+      const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+      for (let i = 0; i < RL_RUNS; i++) {
+        const h = edge == null ? S.h + S.se * gauss() : edge, k = S.up > 0 ? Math.max(0, 1 + (h - S.h) / S.up) : 1;
+        let r = 0, pk = 0, dd = 0, c = 0, ls = 0, w = 0, left = 0, since = 0, und = 0, e = 1, epk = 1, fall = 0;
+        const done = hit.map(() => 0);
+        for (let j = 1; j <= n; j++) {
+          if (!left) { w = Math.floor(rnd() * P.length); left = 8; } else w = (w + 1) % P.length;
+          left--;
+          const L = P[w];
+          for (let q = 0; q < L.length; q++) {
+            const v = L[q] > 0 ? L[q] * k : L[q]; r += v; c = v < 0 ? c + 1 : 0; if (c > ls) ls = c;
+            if (r > pk) { pk = r; since = j; } else if (pk - r > dd) dd = pk - r;
+            if (o) { e = Math.max(0, e * (1 + o.f * v)); if (e > epk) epk = e; else if (1 - e / epk > fall) fall = 1 - e / epk; }
+          }
+          if (j - since > und) und = j - since;
+          for (let g = 0; g < done.length; g++) if (!done[g] && e >= o.goals[g]) { done[g] = 1; hit[g].push(j / wk); }
+          for (let z = 0; z < stop.length; z++) if (stop[z] === j) { const y = out[z]; y.r.push(r); y.dd.push(dd); y.ls.push(ls); y.und.push(und / wk); y.e.push(e); y.low.push(fall); }
+        }
+        done.forEach((d, g) => { if (!d) hit[g].push(Infinity); });
+      }
+      const Q = (L, p) => L[Math.min(L.length - 1, Math.max(0, Math.round(p * (L.length - 1))))];
+      const res = { at: out.map((y, z) => { const up = y.r.filter(v => v > 0).length / RL_RUNS; Object.values(y).forEach(L => L.sort((a, b) => a - b)); return { m: at[z], up, q: (k, p) => Q(y[k], p) }; }), hit: hit.map(L => { L.sort((a, b) => a - b); return { mid: Q(L, 0.5), slow: Q(L, 0.8), by: m => L.filter(v => v <= m).length / RL_RUNS }; }) };
+      return M[key] = res;
+    }
+    // The risk a trade that keeps a bad year's fall (1 in 20) inside the dip you accept, as a share of the balance.
+    function rlSafe(S, u) {
+      const pct = u.mode === "amt" ? u.cap > 0 && u.ddAmt > 0 ? Math.min(90, u.ddAmt / u.cap * 100) : 20 : u.dd, dd = Math.max(rlSim(S, [3, 12, 36]).at[1].q("dd", 0.95), S.big.dd);
+      return { pct, dd, f: dd > 0 ? pct / 100 / dd : 0 };
+    }
+    // Everything about the money: how long until the profit is the goal, until the capital earns it a month, and what it falls on the way.
+    function rlGoal(S, u) {
+      const s = rlSafe(S, u), cap = u.cap, G = u.target, mo = s.f * S.mo, v = { s, cap, G, mo, risk: s.f * cap };
+      if (!(cap > 0) || !(G > 0) || !(mo > 0)) { v.no = !(mo > 0); return v; }
+      v.need = G / mo; v.force = G / S.mo;
+      const X = rlSim(S, [12, 24, 36, 60, 120], null, { f: s.f, goals: [1 + G / cap, 2, Math.max(1, v.need / cap)] });
+      v.X = X; v.sum = X.hit[0]; v.dbl = X.hit[1]; v.pace = X.hit[2];
+      // The goal every month from day one: the risk it takes, and how often it ends the account within a year (down 80%).
+      const F = rlSim(S, [12], null, { f: v.force / cap, goals: [1e9] }); v.dead = (() => { let n = 0; for (let i = 0; i < 100; i++) if (F.at[0].q("low", i / 99) >= 0.8) n++; return n / 100; })();
+      return v;
+    }
+    const rlPc = v => (v * 100).toFixed(0) + "%", rlT = m => !isFinite(m) ? "over 10 years" : m < 1.5 ? "about a month" : m < 23.5 ? "about " + Math.round(m) + " months" : "about " + (m / 12 < 4 ? (Math.round(m / 6) / 2) : Math.round(m / 12)) + " years";
+    // The verdict on a chance of profit, said plainly.
+    const rlSay = up => up >= 0.9 ? ["Likely a profit", "pos"] : up >= 0.75 ? ["Probably a profit", "pos"] : up >= 0.6 ? ["More up than down", ""] : up >= 0.45 ? ["A coin toss", "neg"] : ["Likely a loss", "neg"];
+    // The chance its true average is zero or less (a bell curve round the honest average).
+    function rlLuck(S) { const z = S.se > 0 ? S.h / S.se : 9, t = 1 / (1 + 0.2316419 * Math.abs(z)), p = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? p : 1 - p; }
+    function rlVerdict(S) {
+      if (S.h <= 0) return ["Not worth it", "it made nothing" + (S.basis === "test" ? " in the years it was not tuned on" : " here after real costs"), "neg"];
+      if (S.basis !== "test") return ["Not proven", "the test years hold too few trades like these, so its backtest cannot be checked", "neg"];
+      const luck = rlLuck(S), l = "it made money in years it was never tuned on, but there is a " + rlPc(luck) + " chance that was luck";
+      if (luck > 0.15) return ["Not proven", l, "neg"];
+      if (luck > 0.025) return ["Worth a small bet, not proven", l, ""];
+      return S.h >= 0.15 ? ["Worth it, as a slow earner", "it still made money in years it was never tuned on", "pos"] : ["Barely worth it", "the profit left after real costs is thin", ""];
+    }
+    // Trades by world event; BTC's move from the close before to the end's close.
+    function rlEvents(T) {
+      const by = mktCache().byDate || {}, today = utcDay(), px = d => { for (let i = 0; i < 4; i++) { const x = by[d]; if (x) return x.c; d = iso(new Date(Date.parse(d + "T12:00:00Z") - 864e5)); } return null; };
+      return RL_EVENTS.map(([kind, a, b, what]) => {
+        const z = b || today, L = T.filter(x => x.d >= a && x.d <= z), p0 = px(iso(new Date(Date.parse(a + "T12:00:00Z") - 864e5))), p1 = px(z > today ? today : z);
+        return { kind, a, b, what, n: L.length, r: sum(L.map(x => x.n)), avg: rlMean(L.map(x => x.n)), btc: p0 && p1 ? (p1 / p0 - 1) * 100 : null };
+      });
+    }
+    // One split of the trades (weekday, side...), test years against the years after: a group holds only when both say the same.
+    function rlSplit(T, of, order) {
+      const m = new Map(); T.forEach(x => { const k = of(x); if (k != null) (m.get(k) || m.set(k, []).get(k)).push(x); });
+      return [...m].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([k, L]) => {
+        const a = L.filter(x => x.d < RL_TEST_TO), b = L.filter(x => x.d >= RL_TEST_TO), A = rlMean(a.map(x => x.n)), B = rlMean(b.map(x => x.n)), few = a.length < 20 || b.length < 20;
+        return { k, n: L.length, a: a.length ? A : null, an: a.length, b: b.length ? B : null, bn: b.length, say: few ? "few" : A > 0.05 && B > 0.05 ? "good" : A < -0.05 && B < -0.05 ? "bad" : "flip" };
+      });
+    }
+    const RL_HOURS = ["00 to 06", "06 to 12", "12 to 18", "18 to 24"];
+    // Sudden moves: each trade that ended at its first stop, by the 15m candles around it. Sudden = a candle of the last hour at least 4x
+    // the usual size (the middle one of the day before). back: it then reached +1R before another 1R against it. past: how far past the
+    // stop that candle closed (R), which is what a market order there really gets. Kept while the app is open.
+    const RL_SUDDEN = 4;
+    let rlSpk = { m: new Map(), busy: false, n: 0, of: 0, fail: 0 };
+    async function rlSpkOne(x) {
+      const en = signalEntry(x.g), rk = Math.abs(en - x.g.stop), s = x.side === "short" ? -1 : 1, t0 = Math.floor(x.ft / 1000);
+      const k = await dcxRows(x.g.symbol, "15m", t0 - 86400, Math.floor(x.xt / 1000) + 10 * 86400).catch(() => null);
+      if (!k || k.length < 60 || !(rk > 0)) return null;
+      const lo = c => (s > 0 ? c.low - en : en - c.high) / rk, hi = c => (s > 0 ? c.high - en : en - c.low) / rk, i = k.findIndex(c => c.time >= t0 && lo(c) <= -1 + 1e-9);
+      if (i < 8) return null;
+      const size = c => (c.high - c.low) / c.close, base = k.slice(Math.max(0, i - 96), i).map(size).sort((a, b) => a - b), med = base[base.length >> 1], big = med > 0 ? Math.max(...k.slice(Math.max(0, i - 3), i + 1).map(size)) / med : 0;
+      let back = 0; for (let j = i + 1; j < k.length; j++) { if (lo(k[j]) <= -2) break; if (hi(k[j]) >= 1) { back = 1; break; } }
+      return { big, back, past: Math.max(0, -1 - (k[i].close - en) * s / rk), h: istParts(new Date(k[i].time * 1000)).hour, soon: k[i].time - t0 < 86400 };
+    }
+    const rlStops = T => T.filter(x => !x.nse && x.r < -0.8 && x.stop > 0 && x.g.stop > 0);
+    function rlSpkKick(T) {
+      if (rlSpk.busy) return;
+      const L = rlStops(T).filter(x => !rlSpk.m.has(x.g.key)); if (!L.length) return;
+      rlSpk.busy = true; rlSpk.n = 0; rlSpk.of = L.length;
+      const one = async () => { while (L.length) { const x = L.pop(); let v = null; try { v = await rlSpkOne(x); } catch (e) { rlSpk.fail++; } rlSpk.m.set(x.g.key, v); rlSpk.n++; } };
+      Promise.all([1, 2, 3, 4, 5, 6].map(one)).finally(() => { rlSpk.busy = false; renderSignalsTable(); });
+      const tick = () => { const e = document.getElementById("rlSpkN"); if (e) e.textContent = rlSpk.n + " of " + rlSpk.of; if (rlSpk.busy) setTimeout(tick, 400); }; setTimeout(tick, 200);
+    }
+    function rlSudden(T) {
+      const all = rlStops(T), L = all.map(x => ({ x, v: rlSpk.m.get(x.g.key) })).filter(y => y.v), a = L.filter(y => y.v.big >= RL_SUDDEN), b = L.filter(y => y.v.big < RL_SUDDEN), part = Y => ({ n: Y.length, back: rlMean(Y.map(y => y.v.back)), past: rlMean(Y.map(y => y.v.past)) });
+      const h = RL_HOURS.map((l, i) => ({ l, n: a.filter(y => Math.floor(+y.v.h / 6) === i).length }));
+      return { left: all.filter(x => !rlSpk.m.has(x.g.key)).length, all: all.length, n: L.length, sud: part(a), calm: part(b), h, soon: rlMean(L.map(y => y.v.soon ? 1 : 0)), cost: T.length ? sum(L.map(y => y.v.past)) / T.length : 0 };
+    }
+    // Today, the way a trader looks before pressing the button: what stands now, and what trades taken in the same state made.
+    function rlToday(T, bot) {
+      const now = Date.now(), day = todayDay(), hm = hhmm(new Date().getHours() * 60 + new Date().getMinutes()), avg = L => ({ n: L.length, r: rlMean(L.map(x => x.n)) }), out = [], C = T.filter(x => !x.nse);
+      const add = (what, is, L, note, tone) => { const v = L ? avg(L) : null; out.push({ what, is, v, note, tone: tone || (!v || v.n < 20 ? "" : v.r > 0.05 ? "pos" : "neg") }); };
+      const b = mktBiasOn(day, hm), bl = { bull: "Rising", bear: "Falling", side: "Sideways" }[b];
+      if (bl) { const at = C.filter(x => mktBiasOn(x.g.date, x.g.time) === b), sd = [["long", "buys"], ["short", "sells"]].map(([k, l]) => [l, avg(at.filter(x => x.side === k))]).filter(x => x[1].n); add("BTC trend", bl, at, at.length ? sd.map(x => x[0] + " " + cxR(x[1].r, 2) + " (" + x[1].n + ")").join(", ") : "its own filters take no trade in this trend", at.length ? "" : "neg"); }
+      const p = mvPriceAt(now), q = mvPriceAt(now - 864e5);
+      if (p && q) { const m = (p / q - 1) * 100, big = Math.abs(m) >= 3; add("BTC in 24 hours", (m >= 0 ? "+" : "−") + Math.abs(m).toFixed(1) + "%", C.filter(x => { const a = mvPriceAt(x.t), c = mvPriceAt(x.t - 864e5); return a && c && (Math.abs(a / c - 1) >= 0.03) === big; }), big ? "days with a 3% move or more" : "days with a move under 3%"); }
+      const nw = NEWS_MS.filter(t => t > now && t < now + 2 * 864e5)[0], near = t => NEWS_MS.some(n => n > t && n < t + 864e5);
+      add("US news in 48 hours", nw ? "Yes, " + balTimeText(nw) : "None", C.filter(x => near(x.t) === !!nw), nw ? "trades taken within a day before CPI, PPI or the Fed" : "trades with no big news in the next day");
+      const live = RL_EVENTS.filter(e => !e[2])[0]; if (live) add("World now", live[3], C.filter(x => x.d >= live[1]), "trades since " + fmtDayYr(live[1]));
+      if (bot) { const act = ((state.ui.botLive || {}).active || []).filter(x => x.status === "open"), l = act.filter(x => x.side !== "short" && x.side !== "sell").length, s = act.length - l, m = Math.max(l, s); add("Open on one side", m ? cxN(m, l >= s ? "buy" : "sell") : "None", null, m >= 4 ? "one market move hits them all at once" : "room for more", m >= 4 ? "neg" : "pos"); }
+      return out;
+    }
+    const RL_NOT = [
+      ["CoinDCX hacked, frozen or closed", "Everything in the account can be gone. It happened to Mt. Gox, FTX, WazirX and in Oct 2026 to Binance", "Keep only what the bot needs there"],
+      ["Tax in India", "30% on each profit, and a loss cannot be set off against another trade's profit, if the taxman treats it as a crypto asset", "Ask a CA: this can turn a small edge into a loss"],
+      ["The bot, server or internet stops", "The stop order rests on the exchange, but a new trade or a moved stop is missed", "Look at Auto trade → Now each day"],
+      ["A coin is removed or halted", "The trade closes at whatever price is left", "One trade per coin keeps it to about 1R"],
+      ["You step in", "Skipping after losses, or raising the risk after wins, is the most common way a good system loses", "The numbers here need every trade taken"],
+      ["The edge wears off", "Markets change. No test shows the date", "Use the stop rule under If it keeps losing"]
+    ];
+    const PL_RLG = ['The answer', 'What moves it', 'Before a trade'];
+    const PL_RL = [['verdict', 'Verdict', 0], ['money', 'Money', 0], ['bad', 'If it keeps losing', 0], ['world', 'World events', 1], ['sudden', 'Sudden moves', 1], ['days', 'Days and sides', 1], ['today', 'Right now', 2], ['not', 'Not counted', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
+    let rlMemo = {};
+    // The study for one page ("tab" / "bot"), kept until its trades change: { S, u, wait, why }.
+    function rlGet(page, got) {
+      const T = got.T, key = T.length + "|" + got.wait + "|" + (T.length ? T[0].d + T[T.length - 1].xt : "") + "|" + sum(T.map(x => x.r)).toFixed(4) + "|" + sum(T.map(x => x.xt % 1e7)), m = rlMemo[page];
+      if (m && m.key === key) { m.S.wait = got.wait; return m.S; }
+      const S = rlStudy(T, rlAllFrom(T)); S.wait = got.wait; rlMemo[page] = { key, S };
+      return S;
+    }
+    const rlBusy = got => !!(got.ind || rlOld.busy || oldBusy || mktLoading || mvLoading || ((tgtBusy || slcBusy) && got.wait));
+    // Not enough read yet to say anything: no verdict on half of the trades.
+    const rlEarly = got => got.ind || rlOld.busy || !!rlLate() || (rlBusy(got) && got.wait > 0.05 * (got.T.length + got.wait));
+    // What is still coming in, over every view.
+    function rlWarn(S, got) {
+      const late = rlLate();
+      return (late ? plWarn(esc(late.msg), 'rlLate') : '') + (rlOld.busy ? plWarn('Reading the alerts of Jan 2020 to Mar 2023…', 'rlOldWait') : !rlOld.sigs && rlOld.err ? plWarn('The alerts of 2020 to 2023 could not be read (' + esc(rlOld.err) + '), so there are no test years yet. It tries again in 2 minutes.', 'rlOldWait') : '')
+        + (rlBusy(got) ? plWarn('Reading prices' + (got.wait ? ' for ' + cxN(got.wait, 'alert') : '') + (tgtProg ? ' (' + tgtProg.done + ' of ' + tgtProg.total + ')' : '') + '. The first time takes a few minutes; the numbers settle once it is done.', 'rlWait')
+          : got.wait ? plWarn(cxN(got.wait, 'alert') + ' could not be priced and ' + (got.wait === 1 ? 'is' : 'are') + ' left out.', 'rlWait') : '');
+    }
+    const rlAsk = (u, extra) => { const c = curSym(viewCur()), fv = v => v > 0 ? +(v * botFx()).toFixed(2) : '', i = (l, k, v, t) => '<label>' + l + ' <input type="number" step="any" min="0" inputmode="decimal" data-botacct="' + k + '" value="' + v + '" onchange="botAcctSet(\'' + k + '\',this.value)">' + t + '</label>';
+      return '<div class="bot-in" id="rlIn">' + i('Capital', 'cap', fv(u.cap), '<span>' + esc(c) + '</span>') + i('Want a month', 'target', fv(u.target), '<span>' + esc(c) + '</span>') + i('Worst dip I accept', u.mode === 'amt' ? 'ddAmt' : 'dd', u.mode === 'amt' ? fv(u.ddAmt) : u.dd, '<select data-botacct="mode" onchange="botAcctSet(\'mode\',this.value)"><option value="pct"' + (u.mode === 'pct' ? ' selected' : '') + '>% of capital</option><option value="amt"' + (u.mode === 'amt' ? ' selected' : '') + '>' + esc(c) + ' amount</option></select>') + '</div>'; };
+    const rlHonest = S => S.basis === 'test' ? 'its average in the ' + cxInt(S.test.n) + ' trades of Jan 2020 to Mar 2023, which no setting was picked on' : 'half of its backtest, as the test years (CRYPTO 1D only) hold too few trades like these to check it on';
+    // Can I make this much a month? One answer, whatever the Period. Shared by both pages.
+    function rlMoneyView(S, u, id) {
+      const M = v => botMoney(v), g = rlGoal(S, u), C = M(u.cap), G = M(u.target), R = v => cxR(v, 2), pcm = v => (v * 100).toFixed(1) + '%';
+      if (g.no) return { q: 'Can it make the money you want?', a: ['No. ', 'This makes nothing after real costs', ', so no amount of time or capital reaches a goal.'] };
+      if (!(u.cap > 0) || !(u.target > 0)) return { q: 'Can it make the money you want?', a: ['Type your ', 'capital and what you want a month', ' above.'], facts: [cxF('Honest pace', R(S.mo) + ' a month', S.per.toFixed(0) + ' trades a month at ' + R(S.h) + ' each')] };
+      const now = g.need <= u.cap, small = g.risk < BOT_LIMITS.risk[0], y = g.X.at, row = (z, l) => { const w = v => M(u.cap * v); return { attr: 'data-rlrow="' + z.m + '"', cells: ['<b>' + l + '</b>', '<span class="pl-neg">' + w(z.q('e', 0.1)) + '</span>', '<b>' + w(z.q('e', 0.5)) + '</b>', '<span class="pl-pos">' + w(z.q('e', 0.9)) + '</span>', '<b class="' + (g.sum.by(z.m) >= 0.6 ? 'pl-pos' : g.sum.by(z.m) < 0.4 ? 'pl-neg' : '') + '">' + rlPc(g.sum.by(z.m)) + '</b>', rlPc(g.pace.by(z.m)), '<span class="pl-neg">−' + rlPc(z.q('low', 0.5)) + '</span>'] }; };
+      return { q: 'Can ' + C + ' make ' + G + ' a month?',
+        a: now ? ['Yes, on average: ', C + ' can make ' + G + ' a month inside your dip', '. Some months still lose.'] : ['No. Safely, ' + C + ' makes ', 'about ' + M(g.mo * u.cap) + ' a month', ', not ' + G + '. A total profit of ' + G + ' takes ' + rlT(g.sum.mid) + '. ' + G + ' every month needs ' + M(g.need) + ', and growing into that takes ' + rlT(g.pace.mid) + '.'],
+        main: plTbl([['After'], ['Bad (1 in 10)', 1], ['Middle', 1], ['Good (1 in 10)', 1], ['Profit goal', 1], ['Monthly goal', 1], ['Worst fall', 1]], y.map((z, i) => row(z, cxN(z.m / 12, 'year'))), { id: id + 'Money', cls: 'pl-stack t1 vt vt-9' }),
+        facts: [cxF('Days to ' + G + ' profit', isFinite(g.sum.mid) ? 'about ' + cxInt(Math.round(g.sum.mid * RL_MO / 10) * 10) + ' days' : 'over 10 years', '1 in 5 takes ' + (isFinite(g.sum.slow) ? 'over ' + cxInt(Math.round(g.sum.slow * RL_MO / 10) * 10) + ' days' : 'over 10 years'), '', id + 'Days'),
+          cxF('Risk a trade', M(g.risk), pcm(g.s.f) + ' of the balance, so a 1 in 20 bad year stays inside ' + g.s.pct.toFixed(0) + '%', '', id + 'Risk'), cxF('Safe pace', pcm(g.mo) + ' a month', 'on average; profits left in', 'pos', id + 'Pace'),
+          now ? null : cxF('If you force ' + G + ' a month', M(g.force) + ' at risk a trade', rlPc(g.dead) + ' chance the account loses 80% within a year', 'neg', id + 'Force'), cxF('Doubles your money', rlT(g.dbl.mid), rlPc(g.dbl.by(12)) + ' chance within a year', '', id + 'Dbl')].filter(Boolean),
+        note: small ? [{ t: 'The bot\'s smallest risk is ' + M(BOT_LIMITS.risk[0]) + ' a trade, more than this capital can safely carry.' }] : '',
+        how: 'The Period button changes nothing here. Each trade earns the honest average (' + R(S.h) + '), ' + rlHonest(S) + '. ' + cxInt(RL_RUNS) + ' futures, each built from real 8-week stretches, the losing ones too. Profit goal = ' + G + ' made in all, Monthly goal = the balance is big enough to make ' + G + ' a month: the chance of each by then. Profits stay in and the risk follows the balance. Tax is not counted.' };
+    }
+    // The views. bot: the Auto trade page.
+    function rlViews(S, got, u, bot) {
+      const R = v => cxR(v, 2), Rb = v => plTo(v, '<b>' + R(v) + '</b>'), A2 = v => v == null ? 'none' : plTo(v, R(v)), M = v => botMoney(v), rk = u.cap > 0 ? rlSafe(S, u).f * u.cap : 0, mon = v => rk > 0 ? '<span class="pl-cs"> ' + botSMoney(v * rk) + '</span>' : '', atR = rk > 0 ? ' Money is at ' + M(rk) + ' a trade, the most ' + M(u.cap) + ' carries safely.' : '', fd = t => fmtDayYr(iso(new Date(t)));
+      const X = rlSim(S, [3, 12, 36]), at = X.at, V = rlVerdict(S), shut = botOrders().filter(x => x.status === 'closed' && x.r != null), live = sum(shut.map(x => x.r));
+      return {
+        verdict() {
+          const line = (l, z, why) => { const s = rlSay(z.up); return { cells: ['<b>' + l + '</b>', '<b class="' + (s[1] ? 'pl-' + s[1] : '') + '">' + s[0] + '</b>', rlPc(z.up), Rb(z.q('r', 0.5)) + mon(z.q('r', 0.5)), plTo(z.q('r', 0.1), R(z.q('r', 0.1))) + mon(z.q('r', 0.1)), esc(why)] }; };
+          const a45 = S.all45, rows = [line('Short term, 3 months', at[0], S.h > 0 ? 'too few trades to tell skill from luck' : 'a lucky stretch is all that can save it'), line('One year', at[1], S.h > 0 ? 'one losing phase can still eat it' : 'the losses and costs add up'), line('Long term, 3 years', at[2], S.h > 0 ? 'only if every trade is taken' : 'the longer it runs, the more it loses')];
+          if (a45 && a45.n) rows.push({ attr: 'data-rl45="1"', cells: ['<b>Since all coins are in</b><span class="bot-since">from ' + esc(fmtDayYr(a45.from)) + '</span>', '<b>' + (a45.raw > S.h ? 'Too good to trust' : a45.raw > 0 ? 'In line' : 'Losing') + '</b>', '', '', '', esc(cxInt(a45.n) + ' trades made ' + R(a45.tot) + ' (' + R(a45.raw) + ' a trade), but in one kind of market, and the settings were picked on it')] });
+          rows.push({ cls: 'on', attr: 'data-rlall="1"', cells: ['<b>Overall</b>', '<b class="' + (V[2] ? 'pl-' + V[2] : '') + '">' + V[0] + '</b>', '', '', '', esc(V[1])] });
+          return { q: rlTitle(got.name), a: ['', V[0], ': ' + V[1] + '. Expect ' + R(S.h) + ' a trade, not the ' + R(S.seen.raw) + ' the backtest shows.'],
+            wide: 1, main: plTbl([['How long'], ['Verdict', 0, '', 'w2'], ['Chance of profit', 1], ['Middle result', 1], ['Bad (1 in 10)', 1], ['Why', 0, '', 'wd']], rows, { id: 'rlVerdict', cls: 'pl-stack t1 vt vt-9', whole: 1 }),
+            facts: [cxF('The backtest says', R(S.seen.raw) + ' a trade', cxInt(S.seen.n) + ' trades since Apr 2023, the years its settings were picked on', '', 'rlSeen'), cxF('In the test years', S.test.n ? R(S.test.raw) + ' a trade' : 'no trades', S.test.n ? cxInt(S.test.n) + ' trades, Jan 2020 to Mar 2023, never used to pick anything' : 'this mix has none in 2020 to 2023', S.test.n ? cxTone(S.test.raw) : '', 'rlTest'),
+              cxF('Honest, after real costs', R(S.h) + ' a trade', 'true value anywhere from ' + R(S.lo) + ' to ' + R(S.hi), cxTone(S.h), 'rlH'), shut.length ? cxF('Real money so far', R(live), cxN(shut.length, 'live trade') + ', every strategy the bot ran', cxTone(live), 'rlLive') : null].filter(Boolean),
+            how: 'Honest = ' + rlHonest(S) + ', less ' + RL_SLIP + 'R a trade for stops that fill past their price and ' + (RL_FUND / 3).toFixed(2) + '% every 8 hours of funding on buys (assumed). Chances come from ' + cxInt(RL_RUNS) + ' futures built from real 8-week stretches.' + atR };
+        },
+        money: () => ({ ctl: rlAsk(u), ...rlMoneyView(S, u, 'rl') }),
+        bad() {
+          const b = S.big, dead = rlSim(S, [3, 12, 36], 0).at, one = at[1], lim = Math.max(b.dd, one.q('dd', 0.95)), ul = one.q('und', 0.95), cap = v => rk > 0 && u.cap > 0 ? ' (' + rlPc(v * rk / u.cap) + ' of ' + M(u.cap) + ')' : '';
+          const row = (l, z, q, r) => ['<b>' + l + '</b>', '<span class="pl-neg">−' + z.q('dd', q).toFixed(0) + 'R</span>' + mon(-z.q('dd', q)), z.q('ls', q) + ' in a row', rlT(z.q('und', q)).replace('about ', ''), r == null ? '' : A2(r) + mon(r)];
+          return { q: 'What if the losing goes on?', a: ['It already fell ', '−' + b.dd.toFixed(1) + 'R' + (rk > 0 ? ', about ' + M(b.dd * rk) : ''), ' (' + fd(b.from) + ' to ' + fd(b.to) + ')' + '. Plan for −' + lim.toFixed(0) + 'R' + (rk > 0 ? cap(lim) : '') + ' in one bad year.'],
+            main: plTbl([['What can happen'], ['Deepest fall', 1], ['Losses', 1], ['Longest wait for a new high', 1, '', 'w2'], ['Result', 1]], [['<b>It really happened</b>', '<span class="pl-neg">−' + b.dd.toFixed(1) + 'R</span>' + mon(-b.dd), b.ls + ' in a row', Math.round(b.und) + ' days', ''], row('A normal year', one, 0.5, one.q('r', 0.5)), row('A bad year, 1 in 10', one, 0.9, one.q('r', 0.1)), row('A terrible year, 1 in 100', one, 0.99, one.q('r', 0.01)), row('Three bad years, 1 in 10', at[2], 0.9, at[2].q('r', 0.1)), row('It stopped working, one year', dead[1], 0.5, dead[1].q('r', 0.5)), row('It stopped working, 1 in 10', dead[1], 0.9, dead[1].q('r', 0.1))].map((c, i) => ({ attr: 'data-rlbad="' + i + '"', cells: c })), { id: 'rlBad', cls: 'pl-stack t1 vt vt-9', whole: 1 }),
+            facts: [cxF('Stop and rethink at', '−' + lim.toFixed(0) + 'R from the best point', 'only 1 in 20 years falls that far while it still works', 'neg', 'rlStop'), cxF('Or no new high for', rlT(ul), 'only 1 in 20 years waits that long'), cxF('One shock, every trade at once', '−' + b.open + 'R', 'the most ever open on one side was ' + b.open + ' trades', 'neg', 'rlShock'), cxF('Losing months', b.neg + ' of ' + b.months, b.mrun + ' in a row at most; worst ' + fmtMonthYr(b.worst) + ', ' + R(b.M[b.worst]), 'neg')],
+            how: 'Falls are measured from the best point. It stopped working = the wins only pay for the losses and costs from tomorrow.' + atR };
+        },
+        world() {
+          const E = rlEvents(S.T.filter(x => !x.nse)), bad = E.filter(e => e.kind !== 'good'), K = [['when', 'By date']].concat([['kind', 'By kind'], ['btc', 'Big BTC days']]), k = vwSub('rlWorld', K), seg = vwSeg(bot ? 'bot' : 'rl', 'rlWorld', K, k), L = S.T.filter(x => !x.nse), inBad = L.filter(x => bad.some(e => x.d >= e.a && x.d <= (e.b || '9999'))), out = L.filter(x => !E.some(e => x.d >= e.a && x.d <= (e.b || '9999'))), lose = bad.filter(e => e.n && e.r < 0), hi = lose.slice().sort((a, b) => a.r - b.r)[0], iA = rlMean(inBad.map(x => x.n)), oA = rlMean(out.map(x => x.n));
+          const a = !L.length ? ['', 'No crypto trades', ' in this mix.'] : ['In bad news it made ', R(iA) + ' a trade', ', in quiet times ' + R(oA) + '.' + (hi ? ' It lost in ' + lose.length + ' of ' + bad.filter(e => e.n).length + ' bad events, most in: ' + hi.what + ' (' + R(hi.r) + ').' : '')], how = 'Trades taken between those dates, after real costs, on settings picked later. Few trades in a crisis means the filters kept it out, not that it is safe: a trade already open can still fall past its stop. No one can tell when the next war, ban or hack comes.';
+          const btc = v => v == null ? 'none' : plTo(v, (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(0) + '%');
+          if (k === 'kind') return { q: 'How do wars, crashes and good news hit it?', a, ctl: seg, main: plTbl([['Kind'], ['Times', 1], ['Trades', 1], ['A trade', 1], ['Total R', 1], ['Made money in', 1]], Object.keys(RL_KINDS).map(x => { const Q = E.filter(e => e.kind === x), n = sum(Q.map(e => e.n)), r = sum(Q.map(e => e.r)), w = Q.filter(e => e.n); return ['<b>' + RL_KINDS[x] + '</b>', Q.length, n, n ? A2(r / n) : 'none', n ? Rb(r) : 'none', w.length ? w.filter(e => e.r > 0).length + ' of ' + w.length : 'no trades']; }), { id: 'rlKinds', cls: 'pl-stack t1 vt vt-9' }), how };
+          if (k === 'btc') {
+            const by = mktCache().byDate || {}, D = {}; L.forEach(x => { const d = utcDay(x.xt); (D[d] || (D[d] = [])).push(x.n); });
+            const G = [['BTC fell 8% or more', p => p <= -8], ['BTC fell 4 to 8%', p => p > -8 && p <= -4], ['BTC moved under 4%', p => p > -4 && p < 4], ['BTC rose 4 to 8%', p => p >= 4 && p < 8], ['BTC rose 8% or more', p => p >= 8]].map(([l, f]) => { const ds = Object.keys(by).filter(d => d >= S.T[0].d && f(by[d].pct)), rs = [].concat(...ds.map(d => D[d] || [])), wd = ds.filter(d => D[d]).map(d => [d, sum(D[d])]).sort((a, b) => a[1] - b[1])[0]; return { l, n: ds.length, t: rs.length, r: sum(rs), a: rlMean(rs), wd }; });
+            return { q: 'What do big BTC days do to open trades?', a: ['On days BTC fell 8% or more it booked ', R(G[0].r), ' in ' + cxN(G[0].t, 'trade') + ' over ' + cxN(G[0].n, 'day') + '.'], ctl: seg, main: plTbl([['That day'], ['Days', 1], ['Trades closed', 1], ['A trade', 1], ['Total R', 1], ['Worst day', 1, '', 'w2']], G.map(x => ['<b>' + x.l + '</b>', x.n, x.t, x.t ? A2(x.a) : 'none', x.t ? Rb(x.r) : 'none', x.wd ? esc(fmtDayYr(x.wd[0])) + ' ' + A2(x.wd[1]) : 'none']), { id: 'rlBtc', cls: 'pl-stack t1 vt vt-9' }), how: 'Trades by the day they closed (UTC day, BTC open to close), after real costs.' };
+          }
+          return { q: 'How do wars, crashes and good news hit it?', a, ctl: seg, main: plTbl([['What happened', 0, '', 'wd'], ['Kind'], ['When', 0, '', 'w2'], ['BTC', 1], ['Trades', 1], ['A trade', 1], ['Total R', 1]], E.slice().reverse().map(e => ({ attr: 'data-rlev="' + e.a + '"', cells: ['<b>' + esc(e.what) + '</b>', RL_KINDS[e.kind], esc(e.b ? fmtSpan(e.a, e.b) : 'since ' + fmtDayYr(e.a)), btc(e.btc), e.n, e.n ? A2(e.avg) : 'none', e.n ? Rb(e.r) : 'stayed out'] })), { id: 'rlEvents', cls: 'pl-stack t1 vt vt-9' }), how };
+        },
+        sudden() {
+          rlSpkKick(S.T);
+          const s = rlSudden(S.T), c = s.sud, d = s.calm, share = s.n ? c.n / s.n : 0, wait = s.left ? plWarn('Reading the candles around each stop: <span id="rlSpkN">' + rlSpk.n + ' of ' + rlSpk.of + '</span>.') : '';
+          if (!s.n) return { q: 'Do sudden moves take your SL?', ctl: wait, a: s.left ? ['', 'Reading', ' the 15m candles around each stop.'] : ['', 'No stopped crypto trade', ' to look at.'] };
+          const robbed = c.back > d.back + 0.05;
+          return { q: 'Do sudden moves take your SL?', ctl: wait, a: [rlPc(share) + ' of your stops were hit by a sudden move. ', robbed ? 'They do steal trades' : 'But they rarely steal a winner', ': only ' + rlPc(c.back) + ' of those then reached +1R, against ' + rlPc(d.back) + ' after a calm stop.'].map((t, i) => i === 2 && robbed ? t.replace('only ', '') : t),
+            main: plTbl([['How the SL was hit'], ['Trades', 1], ['Then reached +1R', 1], ['Closed past the SL by', 1]], [['<b>Sudden move</b>, a candle ' + RL_SUDDEN + 'x its usual size', c.n, rlPc(c.back), '<span class="pl-neg">' + c.past.toFixed(2) + 'R</span>'], ['<b>Calm move</b>', d.n, rlPc(d.back), d.past.toFixed(2) + 'R']], { id: 'rlSudden', cls: 'pl-stack t1 vt vt-9' }) + '<div class="pl-sh" style="margin-top:14px"><h3>When sudden stops hit (IST)</h3></div>' + plTbl([['Hours'], ['Sudden stops', 1], ['Share', 1]], s.h.map(x => ['<b>' + x.l + '</b>', x.n, rlPc(c.n ? x.n / c.n : 0)]), { id: 'rlSpkH', cls: 'pl-stack t1 vt vt-9' }),
+            facts: [cxF('What it costs', s.cost.toFixed(2) + 'R a trade', 'stops filled past their price; already taken off every number here', 'neg', 'rlSpkCost'), cxF('Stopped within a day', rlPc(s.soon), 'of all ' + cxInt(s.n) + ' stops looked at'), cxF('What to do', robbed ? 'Try a wider SL' : 'Leave the SL where it is', robbed ? 'on the SL row, then look here again' : 'waiting for a candle to close past it did not help when tested')],
+            how: 'Every trade stopped at its first SL, on 15m candles. Sudden = one of the last hour\'s candles was at least ' + RL_SUDDEN + 'x the usual size of the day before. Candle size stands in for volume, which these files do not hold. By chance alone about a third would reach +1R before losing another 1R.' };
+        },
+        days() {
+          const DW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], ist = x => new Date(x.ft + 198e5), K = [['dow', 'Weekday'], ['side', 'Buys and sells'], ['hour', 'Entry time'], ['btc', 'BTC trend'], ['mon', 'Month']], k = vwSub('rlDays', K), MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const of = { dow: x => DW[(new Date(x.d + 'T12:00:00Z').getUTCDay() + 6) % 7], side: x => x.side === 'short' ? 'Sells' : 'Buys', hour: x => RL_HOURS[Math.floor(ist(x).getUTCHours() / 6)], btc: x => x.nse ? null : { bull: 'Rising', bear: 'Falling', side: 'Sideways' }[mktBiasOn(x.g.date, x.g.time)], mon: x => MN[+x.d.slice(5, 7) - 1] }[k], D = rlSplit(S.T, of, { dow: DW, side: ['Buys', 'Sells'], hour: RL_HOURS, btc: ['Rising', 'Sideways', 'Falling'], mon: MN }[k]);
+          const SAY = { good: ['Good both times', 'pos'], bad: ['Bad both times', 'neg'], flip: ['Changed: ignore it', ''], few: ['Too few trades', ''] }, g = D.filter(x => x.say === 'good').map(x => x.k), b = D.filter(x => x.say === 'bad').map(x => x.k), f = D.filter(x => x.say === 'flip').map(x => x.k);
+          return { q: 'When does it do well, and when badly?', ctl: vwSeg(bot ? 'bot' : 'rl', 'rlDays', K, k), a: g.length || b.length ? ['', (g.length ? 'Good in both periods: ' + g.join(', ') : '') + (b.length ? (g.length ? '. ' : '') + 'Bad in both: ' + b.join(', ') : ''), (f.length ? '. Changed between them, so no rule: ' + f.join(', ') : '') + '.'] : ['', 'Nothing here holds', ': no group was good or bad in both periods.'],
+            main: plTbl([[K.find(x => x[0] === k)[1]], ['Trades', 1], ['Test years', 1], ['Since Apr 2023', 1], ['What to make of it', 0, '', 'w2']], D.map(x => ({ attr: 'data-rlday="' + x.k + '"', cells: ['<b>' + x.k + '</b>', x.n, A2(x.a) + ' <span class="pl-cs">' + x.an + '</span>', A2(x.b) + ' <span class="pl-cs">' + x.bn + '</span>', '<span class="' + (SAY[x.say][1] ? 'pl-' + SAY[x.say][1] : 'pl-mut') + '">' + SAY[x.say][0] + '</span>'] })), { id: 'rlDays', cls: 'pl-stack t1 vt vt-9', whole: 1 }),
+            how: 'R a trade after real costs, the number of trades beside it. Test years = Jan 2020 to Mar 2023. A day that was good in one period and bad in the other is luck, so do not skip trades on it.' + (k === 'hour' ? ' Entry time in IST; a 1D break always enters at the 05:30 daily close.' : '') };
+        },
+        today() {
+          const L = rlToday(S.T, bot), no = L.filter(x => x.tone === 'neg').length, ok = L.filter(x => x.tone === 'pos').length;
+          return { q: 'What would I check before a trade today?', a: ['', no ? cxN(no, 'thing') + ' speak' + (no === 1 ? 's' : '') + ' against it' : 'Nothing speaks against it', ', ' + ok + ' for it. These are facts to weigh, not a signal: the strategy\'s own filters decide.'],
+            main: plTbl([['Check'], ['Now', 0, '', 'w2'], ['Trades like this made', 1, '', 'w2'], ['Which trades', 0, '', 'wd']], L.map(x => ({ cells: ['<b>' + esc(x.what) + '</b>', '<span class="' + (x.tone ? 'pl-' + x.tone : '') + '">' + esc(x.is) + '</span>', x.v ? x.v.n ? A2(x.v.r) + ' <span class="pl-cs">' + x.v.n + ' trades' + (x.v.n < 20 ? ', too few' : '') + '</span>' : 'none yet' : '', esc(x.note)] })), { id: 'rlToday', cls: 'pl-stack t1 vt vt-9', whole: 1 }),
+            how: 'From this strategy\'s own trades since 2020, after real costs. The journal has no news feed: before a trade, look for a war, hack or ban headline yourself.' };
+        },
+        not: () => ({ q: 'What can still hurt that no number here shows?', a: ['The biggest risk is not the strategy: ', 'it is the money sitting on one exchange', '.'], main: plTbl([['What', 0, '', 'w2'], ['What it does', 0, '', 'wd'], ['What to do', 0, '', 'wd']], RL_NOT.map(x => ['<b>' + esc(x[0]) + '</b>', esc(x[1]), esc(x[2])]), { id: 'rlNot', cls: 'pl-stack t1 vt', whole: 1 }), how: 'None of these is in the backtest, the chances or the money figures.' })
+      };
+    }
+    // "Is TL Grade A with trend 2.5R worth it?": the strategy's name (strategy names, v.422).
+    const rlTitle = n => 'Is ' + (n || 'this strategy') + ' worth it?';
+    // The saved strategy on screen, only while the tab still shows its settings.
+    function rlTabName() { const k = sigKind(), n = SLOT_KINDS.indexOf(k) !== -1 ? slotPicked(k) : 0, x = n ? slotsOf(k)[n - 1] : null; return x && stratKey(k, slotSnap(k)) === stratKey(k, x.cfg) ? stratName(k, x.cfg) : ''; }
+    // Signals → Realistic: the tab's own settings.
+    function renderSigReal() {
+      const host = document.getElementById('sigReal'); if (!host) return;
+      rlOldKick(); if (state.ui.rlOn !== true) { state.ui.rlOn = true; save(); }   // BTC's candles are read back to Nov 2019 from now on
+      if (mktNeedsFetch() && !mktLoading) mktFetch().then(renderSignalsTable);
+      mvLoadFor(renderSignalsTable, true);
+      const got = Object.assign(rlTabTrades(), { name: rlTabName() }), S = rlGet('tab', got), warn = rlWarn(S, got);
+      setTimeout(oldKick, 0);
+      const early = rlEarly(got), f = S.n >= 20 && !early ? rlViews(S, got, botAcctUi(), false) : Object.fromEntries(PL_RL.map(x => [x.k, () => ({ q: rlTitle(got.name), a: early ? ['', 'Reading prices', ': the answer comes once they are in.'] : ['', 'Too few trades', ': ' + S.n + ' with a result, and a verdict needs at least 20. Loosen a filter.'] })]));
+      const all = Object.fromEntries(Object.keys(f).map(k => [k, () => { const v = f[k](); return Object.assign(v, { ctl: (warn ? '<div class="bot-warns">' + warn + '</div>' : '') + (v.ctl || '') }); }]));
+      const el = document.activeElement, was = el && host.contains(el) && el.dataset.botacct && el.tagName === 'INPUT' ? { k: el.dataset.botacct, v: el.value } : null;
+      vwShow(host, 'rl', PL_RLG, PL_RL, all);
+      if (was) { const e = host.querySelector('input[data-botacct="' + was.k + '"]'); if (e) { e.value = was.v; e.focus({ preventScroll: true }); } }
+    }
+    VW_DRAW.rl = renderSigReal;
 
     // ---- Analysis (v.367): its filters folded to one line, like Signals', and one view at a time in every section. renderAnalysis
     // works the trades out once (plAnX); a tap on a view draws from that. ----

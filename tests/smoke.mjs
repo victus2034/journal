@@ -29,6 +29,7 @@ import { speedChecks } from './speed-checks.mjs';
 import { openLive } from '../tools/live-page.mjs';
 import { collectWeek, weekMessage, weekRange } from '../tools/weekly-summary.mjs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 const jsQR = createRequire(import.meta.url)('jsqr');
 
 // Several checks run at a time: one that wants a tool quiet mutes that tool's lines (muted.run), not everyone's.
@@ -12749,7 +12750,7 @@ async function bestSettingsRun() {
         sigEmaData.clear(); emaWas.forEach((v, k) => sigEmaData.set(k, v)); sigEmaMemo.clear();   // the made-up candles go: the card's results were read without them
         return out;
       });
-      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, right after Estimator (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
+      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Realistic') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Realistic') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, after Estimator and Realistic (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
       check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Holds up|Likely luck|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
       check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
@@ -16375,6 +16376,133 @@ async function guestRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('guests: ' + e); });
 }
 
+// Realistic (lakky, 2026-12-26: "brutal honest ... from 2020 jan"): the maths on made-up trades worked out by hand; the 2020 to 2023
+// alerts are read there and nowhere else; the same answer for every Period, with the older alerts fetched for it; no 2020 file = half.
+async function realisticRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const D = 864e5, day = d => Date.parse(d + 'T10:00:00+05:30'), files = {}, hits = {};
+  // Every 8 days an alert; `won` of every `of` reach 1R, the rest the stop.
+  const put = (f, from, n, won, of) => {
+    const L = Array.from({ length: n }, (_, i) => { const t = (day(from) + i * 8 * D) / 1000; return { id: `tl|BTCUSD|1d|${i % 2}|${i}@${t}|rb`, t, w: i % of < won, s: i % 2 }; });
+    files[f + '_records.jsonl'] = L.map(x => JSON.stringify({ id: x.id, key: x.id.split('@')[0], kind: 'trendline', market: 'crypto', tf: '1d', line: x.s, symbol: 'BTCUSD', price: 100, sent_ts: x.t, rebuild: true,
+      plan: x.s ? { entry: 100, side: 'short', sl: 105, target_r: 1 } : { entry: 100, side: 'long', sl: 95, target_r: 1 } })).join('\n') + '\n';
+    files[f + '_results.json'] = JSON.stringify(Object.fromEntries(L.map(x => [x.id, { outcome: x.w ? '1R' : 'SL', filled: true, resolved: true, r1: x.w, r2: false, sl: !x.w, be: false, fill_ts: x.t + 3600, end_ts: x.t + 90000 }])));
+    files[f + '_meta.json'] = JSON.stringify({ cutoff: '2026-12-25T00:00:00Z', built_at: '2026-12-25T00:00:00Z' });
+  };
+  put('fibtl_rebuild', '2026-06-05', 20, 7, 10); put('fibtl_rebuild_2025', '2025-01-05', 60, 7, 10); put('fibtl_rebuild_2023', '2023-04-05', 75, 7, 10); put('fibtl_rebuild_2020', '2020-01-05', 140, 6, 10);
+  const start = async (view, period, no2020) => {
+    const ctx = await browser.newContext({ viewport: view, timezoneId: 'Asia/Kolkata' });
+    await ctx.route(url => !url.href.startsWith(base), r => {
+      const u = r.request().url(); if (!u.includes('/scanner-runtime-state/')) return r.abort();
+      const f = u.split('/').pop().split('?')[0]; hits[f] = (hits[f] || 0) + 1;
+      if (no2020 && f.startsWith('fibtl_rebuild_2020')) return r.fulfill({ status: 404, body: '' });
+      return r.fulfill({ status: 200, contentType: 'text/plain', body: files[f] || (f.endsWith('.json') ? '{}' : '') });
+    });
+    await ctx.addInitScript(() => { window.__oldLook = false; });
+    const st = Object.assign({}, seed, { ui: { sigKind: 'trendline', sigPeriod: { mode: period, from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });
+    await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+    const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+    await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => signalsLoaded && state.signals.length > 0 && !sigAutoBusy, null, { timeout: 12000 });
+    await page.evaluate(() => { switchTab('signals'); setSigSec('real'); });
+    return { ctx, page };
+  };
+  const ready = page => page.waitForFunction(() => rlMemo.tab && !rlOld.busy && !oldBusy && !rlLate() && (rlOld.sigs || rlOld.err) && document.getElementById('rlVerdict'), null, { timeout: 15000 }).catch(() => errs.push('the verdict never came'));
+  const text = page => page.evaluate(() => document.getElementById('sigReal').innerText.replace(/\s+/g, ' '));
+  try {
+    const { ctx, page } = await start({ width: 1366, height: 900 }, '3m');
+    await ready(page);
+    const a = await page.evaluate(() => { const S = rlMemo.tab.S; return { n: S.n, test: S.test.n, seen: S.seen.n, basis: S.basis, raw: S.test.raw, avg: S.test.avg, h: S.h, inState: state.signals.filter(g => g.date < RB23_FROM).length, extra: sigExtra, period: state.ui.sigPeriod.mode, all: rlAll(() => matchSignals('trendline').length), tab: matchSignals('trendline').length, back: state.ui.sigPeriod.mode }; });
+    check(a.test === 140 && a.seen >= 150 && a.basis === 'test', 'a 3-month Period still reads every year: ' + JSON.stringify(a));
+    check(a.inState === 0 && a.extra === null && a.all === a.tab + 140 && a.back === '3m', 'the test years stay out of the journal: ' + JSON.stringify(a));
+    check(a.raw > 0 && a.avg < a.raw - 0.03 + 1e-9 && a.h <= a.avg + 1e-9, 'honest = the test years less the costs: ' + JSON.stringify(a));
+    const t3 = await text(page);
+    await page.evaluate(() => setSigPeriod('all')); await page.waitForTimeout(400); await ready(page);
+    check(await text(page) === t3, 'All says the same as 3 months');
+    // Best settings and the other sections never see them, on All either.
+    check(await page.evaluate(() => { setSigSec('overview'); return sigView.pairs.length && Math.min(...sigView.pairs.map(p => +p.signal.date.slice(0, 4))); }) === 2023, 'All shows the test years elsewhere');
+    // A saved strategy is called by its name, and not once its settings are changed.
+    const nm = await page.evaluate(() => { const q = () => { setSigSec('real'); vwSet('rl', 'verdict'); return document.querySelector('#sigReal .cx-q').textContent; }, o = [q()]; slotSave(1); slotPick(1); o.push(q(), stratName('trendline', slotsOf('trendline')[0].cfg)); state.ui.sigGrade = 'A'; o.push(rlTabName()); state.ui.sigGrade = ''; return o; });
+    check(nm[0] === 'Is this strategy worth it?' && nm[2] && nm[1] === 'Is ' + nm[2] + ' worth it?' && nm[3] === '', 'the strategy by its name: ' + nm);
+    // Every view draws; the maths by hand.
+    const v = await page.evaluate(() => { setSigSec('real'); return PL_RL.map(x => { vwSet('rl', x.k); const e = document.querySelector('#sigReal .cx-a'); return x.k + ':' + (e ? e.innerText.length : 0) + (/NaN|undefined|Infinity/.test(document.getElementById('sigReal').innerText) ? '!' : ''); }); });
+    check(v.length === 8 && v.every(x => !/!/.test(x) && +x.split(':')[1] > 10), 'every view: ' + v.join(' '));
+    const m = await page.evaluate(() => {
+      const mk = (d, r, side) => ({ d, t: Date.parse(d + 'T06:00:00Z'), ft: Date.parse(d + 'T06:00:00Z'), xt: Date.parse(d + 'T06:00:00Z') + 864e5, r, side: side || 'short', stop: 5, coin: 'BTC', nse: false, g: { symbol: 'BTCUSD' } });
+      const at = (from, i) => iso(new Date(Date.parse(from + 'T12:00:00Z') + i * 7 * 864e5)), o = {};
+      // 160 weeks at -1, -1, +2, +2 (+0.5R) in the test years, 100 at -1, +3 (+1R) after them.
+      const T = [...Array.from({ length: 160 }, (_, i) => mk(at('2020-01-06', i), [-1, -1, 2, 2][i % 4])), ...Array.from({ length: 100 }, (_, i) => mk(at('2024-01-01', i), [-1, 3][i % 2]))], S = rlStudy(T, '');
+      o.h = S.h; o.seen = S.seen.avg; o.pool = sum(S.pool.flat()) / T.length; o.loss = Math.min(...S.pool.flat());
+      const L = rlStudy([mk('2024-01-01', -1, 'long')], ''); o.long = L.seen.avg;   // a day open at a 5% stop: 0.03% / 5% = 0.006R
+      const half = rlStudy(T.slice(160).map(x => ({ ...x })), ''); o.half = [half.basis, half.h, rlVerdict(half)[0]];
+      o.mix = rlStudy(T.map(x => ({ ...x, g: { symbol: 'BTCUSD', timeframe: x.d < RL_TEST_TO ? '1D' : '4H' } })), '').basis;
+      const bad = rlStudy(Array.from({ length: 150 }, (_, i) => mk(at('2020-01-06', i), i % 3 ? -1 : 1)), ''); o.bad = rlVerdict(bad)[0]; o.no = rlGoal(bad, { cap: 100, target: 10, dd: 20, mode: 'pct' }).no;
+      const F = rlFalls([1, -1, -1, -1, 2, -1, 3], T.slice(0, 7)); o.falls = [F.dd, F.ls, Math.round(F.und)];
+      const g = rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }), g2 = rlGoal(S, { cap: 200, target: 50, dd: 20, mode: 'pct' });
+      o.need = Math.abs(g.need - 50 / (g.risk / 100 * S.mo)) < 1e-6; o.f = Math.abs(g.s.f * g.s.dd - 0.2) < 1e-9; o.more = g2.sum.mid < g.sum.mid && Math.abs(g2.mo - 2 * (g.mo * 1)) < 2 * g.mo + 1; o.same = JSON.stringify(rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }).sum.mid) === JSON.stringify(g.sum.mid);
+      const sim = rlSim(S, [12], S.h).at[0]; o.mid = sim.q('r', 0.5) / (S.mo * 12); o.zero = rlSim(S, [12], 0).at[0].up;
+      return o;
+    });
+    const near = (x, y) => Math.abs(x - y) < 1e-6;
+    check(near(m.h, 0.47) && near(m.seen, 0.97) && near(m.pool, 0.47) && near(m.loss, -1.03), 'honest average, wins cut and losses whole: ' + JSON.stringify(m));
+    check(near(m.long, -1.036), 'a long pays funding: ' + m.long);
+    check(m.half[0] === 'half' && near(m.half[1], 0.485) && m.half[2] === 'Not proven', 'no test years = half, not proven: ' + m.half);
+    check(m.mix === 'half', '1D test years do not judge a 4H mix: ' + m.mix);
+    check(m.bad === 'Not worth it' && m.no === true, 'a loser is called one: ' + m.bad);
+    check(m.falls.join() === '3,3,35', 'falls by hand: ' + m.falls);
+    check(m.need && m.f && m.more && m.same && m.mid > 0.8 && m.mid < 1.2 && m.zero > 0.3 && m.zero < 0.7, 'the goal and the drawn years: ' + JSON.stringify(m));
+    await ctx.close();
+    // The file is not there yet: half of the backtest, said so, on a phone, with nothing wider than the screen.
+    const b = await start({ width: 390, height: 844 }, 'all', true); await ready(b.page);
+    const t = await text(b.page), wide = await b.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(/half of its backtest/.test(t) && /could not be read/.test(t) && /Not proven/.test(t) && wide <= 1, 'without the 2020 file: ' + t.slice(0, 300) + ' wide ' + wide);
+    await b.ctx.close();
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  const label = 'Realistic: the honest maths by hand, test years kept out of every other tab, one answer for every Period, a missing file said';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
+// tools/dcx-candles.mjs: the years before CoinDCX come once from Binance's archive (a fake one here), joined where CoinDCX starts.
+async function dcxOlderRun() {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); }, sec = d => Date.parse(d + 'Z') / 1000;
+  const zip = text => { // one deflated file, as Binance packs them
+    const body = zlib.deflateRawSync(Buffer.from(text)), name = Buffer.from('x.csv'), h = Buffer.alloc(30), c = Buffer.alloc(46), e = Buffer.alloc(22);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt32LE(body.length, 18); h.writeUInt32LE(text.length, 22); h.writeUInt16LE(name.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(body.length, 20); c.writeUInt32LE(text.length, 24); c.writeUInt16LE(name.length, 28);
+    e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 8); e.writeUInt16LE(1, 10); e.writeUInt32LE(46 + name.length, 12); e.writeUInt32LE(30 + name.length + body.length, 16);
+    return Buffer.concat([h, name, body, c, name, e]);
+  };
+  const row = (t, p) => [t * 1000, p, p + 1, p - 1, p, 5].join(','), pre = r => 'data/spot/monthly/klines/PEPEUSDT/' + r + '/PEPEUSDT-' + r + '-', t0 = sec('2023-02-10T00:00:00');
+  const store = { [pre('15m') + '2019-10.zip']: row(sec('2019-10-05T00:00:00'), 9), [pre('15m') + '2023-01.zip']: row(sec('2023-01-05T00:00:00'), 2), [pre('15m') + '2023-02.zip']: row(t0 - 900, 3) + '\n' + row(t0, 99), [pre('1d') + '2023-02.zip']: row(t0 - 86400, 4) + '\n' + row(t0, 99) };
+  const srv = http.createServer((q, r) => {
+    const u = new URL(q.url, 'http://x');
+    if (u.searchParams.has('prefix')) return r.end(Object.keys(store).filter(k => k.startsWith(u.searchParams.get('prefix'))).map(k => `<Key>${k}</Key><Key>${k}.CHECKSUM</Key>`).join(''));
+    const x = store[u.pathname.slice(1)]; if (!x) { r.statusCode = 404; return r.end(); } r.end(zip(x));
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dcx-'));
+  try {
+    await new Promise(go => srv.listen(0, '127.0.0.1', go));
+    process.env.BN_BASE = 'http://127.0.0.1:' + srv.address().port;
+    const T = await import(pathToFileURL(path.join(ROOT, 'tools', 'dcx-candles.mjs')).href + '?older');
+    delete process.env.BN_BASE;
+    check(T.bnName('BTC').join() === 'BTCUSDT,1' && T.bnName('1000PEPE').join() === 'PEPEUSDT,1000', 'names');
+    check(T.bnRows('open_time,o\n1735689600000000,1,2,0.5,1.5,9\n', 1)[0][0] === 1735689600, 'microseconds since 2025');
+    const c = { first: t0, d1First: t0, last: t0 + 900 };
+    let no = ''; try { await T.backfill(dir, '1000PEPE', { ...c }); } catch (e) { no = e.message; }
+    check(/not checked out/.test(no) && !fs.readdirSync(dir).length, 'without the month they meet in nothing is written: ' + no);
+    T.write(dir, '1000PEPE.15m.2023-02.json', '1000PEPE', '15m', [[t0, 50, 51, 49, 50]]); T.write(dir, '1000PEPE.1d.json', '1000PEPE', '1d', [[t0, 50, 51, 49, 50]]);
+    const n = await T.backfill(dir, '1000PEPE', c), rows = f => T.rowsOf(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).map(r => r[0] + ':' + r[4]).join(' ');
+    check(n === 2 && c.bn === t0 && c.first === sec('2023-01-05T00:00:00') && c.d1First === t0 - 86400, 'the index entry: ' + n + ' ' + JSON.stringify(c));
+    check(rows('1000PEPE.15m.2023-02.json') === `${t0 - 900}:3000 ${t0}:50` && rows('1000PEPE.1d.json') === `${t0 - 86400}:4000 ${t0}:50`, 'CoinDCX keeps its own candles, Binance the ones before: ' + rows('1000PEPE.15m.2023-02.json') + ' / ' + rows('1000PEPE.1d.json'));
+    const d = { first: t0 }; await T.backfill(dir, 'NOTTHERE', d); check(d.bn === t0 && d.first === t0, 'a coin Binance never had is done too');
+  } catch (e) { errs.push('threw: ' + String(e.stack).split('\n').slice(0, 2).join(' | ')); }
+  srv.close(); fs.rmSync(dir, { recursive: true, force: true });
+  const label = 'CoinDCX candles: older years from Binance once, joined where CoinDCX starts';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
@@ -16390,6 +16518,7 @@ const CHECKS = [
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
+  realisticRun, dcxOlderRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
