@@ -321,10 +321,10 @@ async function currencyRun(seed) {
     const an = await page.evaluate(() => ({ body: document.getElementById('anBody').innerText, brokers: [...document.querySelectorAll('#anBrokers tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()) }));
     check(an.body.includes('₹') && !an.body.includes('$'), 'Analysis trade list not in rupees: ' + an.body.slice(0, 200));
     check(an.brokers.some(l => l.startsWith('Test Crypto USD @ ₹85 ' + (cryNet >= 0 ? '+' : '') + inr(cryNet * 85))), 'results by broker in rupees: ' + an.brokers.join(' | '));
-    // The inspector shows the rupee figure and the book's own dollars.
-    const insp = await page.evaluate(() => { const t = statScoped().find(x => x.id === 'tr1'); openInspector(t); return { pnl: document.getElementById('inspPnl').innerText, fees: document.getElementById('inspFees').innerText }; });
+    // The inspector shows rupees only (v.419), and the coin's prices without a sign.
+    const insp = await page.evaluate(() => { const t = statScoped().find(x => x.id === 'tr1'); openInspector(t); return { pnl: document.getElementById('inspPnl').innerText, fees: document.getElementById('inspFees').innerText, px: ['inspEntry', 'inspExit'].map(i => document.getElementById(i).innerText) }; });
     const p1 = pnlOf(seed.trades.find(t => t.id === 'tr1')), sg = p1 >= 0 ? '+' : '';
-    check(insp.pnl === sg + inr(p1 * 85) + ' (' + sg + usd(p1) + ')' && insp.fees === inr(0.1 * 85) + ' (' + usd(0.1) + ')', 'inspector: ' + JSON.stringify(insp) + ' expected ' + p1);
+    check(insp.pnl === sg + inr(p1 * 85) && insp.fees === inr(0.1 * 85) && insp.px.every(x => /^[\d,.]+$/.test(x)), 'inspector: ' + JSON.stringify(insp) + ' expected ' + p1);
     await page.evaluate(() => closeInspector());
     // A book's rate is changed in its editor and used everywhere.
     await page.evaluate(() => { switchTab('data'); openBookEditor('acc_cry'); });
@@ -1775,8 +1775,9 @@ async function deltaShareRun(seed) {
   const errs = [];
   const check = (ok, what) => { if (!ok) errs.push(what); };
   const deltaAsks = [];
-  const open = async (vp, s) => {
+  const open = async (vp, s, look) => {
     const ctx = await browser.newContext({ viewport: vp });
+    if (look === 'new') await ctx.addInitScript(() => { window.__oldLook = false; });
     await ctx.route(url => !url.href.startsWith(base), r => { if (/delta\.exchange\/v2\/(wallet|fills)/.test(r.request().url())) deltaAsks.push(r.request().url()); return r.abort(); });
     await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(s || seed));
     const page = await ctx.newPage();
@@ -1866,6 +1867,20 @@ async function deltaShareRun(seed) {
       return { key: state.delta.key || '', sec: state.delta.secret || '', stored: localStorage.getItem('tapeAndTarget.v2').includes('dk-OLD'), live: state.delta.liveBalance && state.delta.liveBalance.value, steps: document.getElementById('dxPcSteps').innerText, badge: document.getElementById('deltaStatusBadge').innerText }; });
     check(!k.key && !k.sec && !k.stored && k.live === 0.02 && k.steps === '' && k.badge === 'Importing', 'PC import works, old key kept: ' + JSON.stringify(k));
     await pc.ctx.close();
+
+    // The menu's balance on a Dashboard view without the chart (lakky, 26 Dec: $29.45 with ₹ picked, no date):
+    // opened there it is the real figure, in the currency picked, with the time it was read.
+    const op = await open({ width: 1366, height: 900 }, Object.assign({}, seed, { delta: { liveBalance: { value: 50, field: 'net equity', at: Date.now() - 600e3 } }, ui: Object.assign({}, seed.ui, { allCur: 'INR', month: 'current', vw: { dash: 'open' } }) }), 'new');
+    const menu = await op.page.evaluate(() => {
+      const read = () => { const t = document.getElementById('topBalLive'); return [document.getElementById('topBalVal').innerText, money(sum(viewBooks().map(a => balIn(a, viewCur()))), viewCur()), t.classList.contains('hidden') ? '' : t.innerText, balTimeText(liveDeltaBalance.at)]; };
+      state.ui.account = deltaAccountId();
+      const first = document.getElementById('topBalVal').innerText, out = { view: document.getElementById('view-dashboard').dataset.dv, first };
+      ['USD', 'INR'].forEach(c => { state.ui.allCur = c; renderAll(); out[c] = read(); });
+      return out;
+    });
+    check(menu.view === 'open' && menu.first.includes('₹') && menu.USD[0] === '$50.00' && menu.INR[0].includes('₹') && menu.INR[0] === menu.INR[1] && menu.INR[2] !== '' && menu.INR[2] === menu.INR[3], 'menu balance on Open positions: ' + JSON.stringify(menu));
+
+    await op.ctx.close();
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
@@ -4122,9 +4137,14 @@ async function demoAccountRun(seed) {
     t = await text();
     check(t.includes('Final balance $' + b.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })), 'no fees → $' + b.toFixed(2) + ': ' + t.slice(0, 500));
     await page.evaluate(() => setSigNoFee(false));
-    // Rupees, then reset to $100 at 1%.
+    // ₹ / $ (v.419, lakky 26 Dec): the journal's one switch. The same account at ₹85 (Delta), the same return, no $ left; an edit that
+    // is not about money keeps the amounts as typed; back on $ it is $1,000 and $10 again. Then reset to $100 at 1%.
     await page.click('#sigDemo button[data-cur="INR"]');
-    check((await text()).includes('Final balance ₹1,010.00'), 'rupee label: ' + (await text()).slice(0, 400));
+    t = await text();
+    check(t.includes('Final balance ₹85,850.00') && t.includes('Return +1.00%') && !/\$\d/.test(t) && await topDD() === 'Demo −2.0% · ₹86,700 → ₹85,000', 'in rupees: ' + await topDD() + ' ' + t.slice(0, 500));
+    check(await page.evaluate(() => { demoSetBy('week'); demoMark(20); const k = state.ui.sigDemo; return [state.ui.allCur, k.cur, k.start, k.fixed, k.by, k.ddMark].join(); }) === 'INR,USD,1000,10,week,20', 'amounts kept as typed: ' + await page.evaluate(() => JSON.stringify(state.ui.sigDemo)));
+    await page.evaluate(() => { [...document.querySelectorAll('#allCurSwitch button')].find(b => b.innerText.includes('$')).click(); });
+    check((await text()).includes('Final balance $1,010.00'), 'the top bar\'s switch turns it back: ' + (await text()).slice(0, 300));
     await page.click('#sigDemo button:has-text("Reset")');
     await realOff();
     check((await text()).includes('Final balance $100.94'), 'reset to $100 at 1%: ' + (await text()).slice(0, 400));
@@ -4303,7 +4323,7 @@ async function demoWithdrawRun(seed) {
     await page.evaluate(() => { state.ui.sigDemo.wd = false; save(); renderSigEstNow(); });
     check((await text('#sigEstStats')) === estOn && !(await text('#sigEstMoney')).includes('withdrawals'), 'estimator the same with withdrawals on or off');
     // ₹ 1,000: turning it on sets ₹2,000; Off goes back to the plain result; Reset turns it off.
-    await page.evaluate(() => { state.ui.sigDemo = { start: 1000, cur: 'INR', mode: 'pct', pct: 10, real: false, wd: false, wdAt: 200, wdFixed: 5000 }; save(); setSigSec('demo'); });
+    await page.evaluate(() => { state.ui.allCur = 'INR'; state.ui.sigDemo = { start: 1000, cur: 'INR', mode: 'pct', pct: 10, real: false, wd: false, wdAt: 200, wdFixed: 5000 }; save(); setSigSec('demo'); });
     await page.click('#sigDemo button[data-wd="1"]');
     st = await page.evaluate(() => state.ui.sigDemo);
     check(st.wdAt === 2000 && st.wdFixed === 1000 && (await text('#sigDemoWdLine')).includes('at ₹2,000.00 or more') && /1 withdrawal \(\d+ Oct\) ₹[\d,.]+ Left in the account/.test(await text('#sigDemoWdLine')), '₹1,000 start: target ₹2,000: ' + JSON.stringify(st) + ' ' + (await text('#sigDemoWdLine')));
@@ -4313,7 +4333,7 @@ async function demoWithdrawRun(seed) {
     await page.click('#sigDemo button:has-text("Reset")');
     st = await page.evaluate(() => state.ui.sigDemo);
     check(st.wd === false && !(await page.$('#sigDemoWdLine')), 'reset turns withdrawals off');
-    await page.evaluate(() => { state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false }; save(); renderSigDemoNow(); });
+    await page.evaluate(() => { state.ui.allCur = 'USD'; state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false }; save(); renderSigDemoNow(); });
     check((await text('#sigDemoStats [data-demo="end"]')) === offEnd, 'off: same as before withdrawals: ' + offEnd);
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
@@ -5593,7 +5613,7 @@ async function demoUpRun(seed) {
         resultR: r, hasReportR: true, price: 100, entry: 100, stop: 98, fillTs: ts(day, '10:00'), endTs: ts(day, '20:00') });
       state.signals = [g(1, 'SOLUSD', '2026-08-17', 30), g(2, 'ETHUSD', '2026-08-18', 2), g(3, 'XRPUSD', '2026-08-19', -1)];
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: true, sigSec: 'demo' });
-      state.ui.sigDemo = { start: 10000, cur: 'INR', mode: 'pct', pct: 2, real: false };
+      state.ui.allCur = 'INR'; state.ui.sigDemo = { start: 10000, cur: 'INR', mode: 'pct', pct: 2, real: false };
       sigViewMemo = null; switchTab('signals'); renderAll();
     });
     const now = () => page.evaluate(() => demoLast ? { n: demoLast.run.trades.length, r: demoLast.run.trades.map(t => +(t.pnl / t.x.r).toFixed(2)).join(), up: demoLast.cfg.up } : null);
@@ -5717,7 +5737,7 @@ async function botUpPhaseRun(seed) {
     const said = await row(), fx = await page.evaluate(() => __fx);
     check(/until ₹15,000, then .* from ₹15,000, .* from ₹20,000/.test(said) && !/NaN|undefined|not set/.test(said), 'said in money: ' + said);
     v = await set(); check(Math.abs(v[1] * fx - 10000) < 0.01 && Math.abs(v[3] * fx - 50) < 0.01, 'kept in USDT: ' + JSON.stringify(v));
-    await page.evaluate(() => { state.ui.sigDemo = Object.assign({}, DEMO_DEF, { bot: true, cur: 'INR', start: 20000 }); });
+    await page.evaluate(() => { state.ui.allCur = 'INR'; state.ui.sigDemo = Object.assign({}, DEMO_DEF, { bot: true, cur: 'INR', start: 20000 }); });
     const demo = () => page.evaluate(() => { const f = c => c.up && [c.up.kind, c.up.start, Math.round(c.up.step), Math.round(c.up.add)]; return JSON.stringify([f(demoCfg()), f(demoCfg(false, true)), demoOwn(demoCfg().bot).indexOf('up') !== -1]); });
     check(await demo() === '[["add",20000,5000,50],["add",20000,5000,50],false]', 'the Demo follows the bot: ' + await demo());
     await page.evaluate(() => demoUp('')); check(await demo() === '[null,["add",20000,5000,50],true]', 'off in the Demo only: ' + await demo());
@@ -14243,7 +14263,7 @@ async function botSettingsRun(seed) {
     await page.evaluate(() => { botAddOpen = true; renderBotSettings(); });
     check(/On the live bot$/.test(await addRow('trendline1')) && !(await page.$('#botSetAddList [data-botaddlive="trendline1"]')), 'it cannot go in twice: ' + await addRow('trendline1'));
     check(/On the live bot/.test(await txt('#botStrats')) && !/once saved/.test(await txt('#botStrats [data-botcustom="' + added.custom[0].id + '"]')), 'its card says it is on the bot');
-    if (process.env.SHOT) { await page.addStyleTag({ content: '#toastContainer{display:none!important}' }); await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; renderBotSettings(); }); for (const w of [1536, 820, 393]) { await page.setViewportSize({ width: w, height: 900 }); await page.screenshot({ path: process.env.SHOT + 'set' + w + '.png' }); } }
+
     // 6f. Dates and previous strategies (v.411; lakky, 2026-12-25: "add date beside the Trendline slot 1 ... add date in previous or
     // removed strateies and also keep previous stratiges"): from the saved versions, each strategy by its own id, kept for good.
     const day = s => Date.parse(s + '+05:30') / 1000, id1 = added.custom[0].id;
@@ -14276,11 +14296,11 @@ async function botSettingsRun(seed) {
       const keep = state.ui.botHist; state.ui.botHist = Object.assign({}, keep, { list: keep.list.slice(-1) }); out.push(!stratLogTake() || js(state.stratLog.filter(e => e.to)) === js(L.filter(e => e.to))); state.ui.botHist = keep; state.stratLog = L; return out.join(' ');
     });
     check(!/false/.test(log), 'the log merges and keeps: ' + log);
-    if (process.env.SHOT) { await page.addStyleTag({ content: '#toastContainer{display:none!important}' }); for (const w of [1536, 820, 393]) { await page.setViewportSize({ width: w, height: w === 393 ? 2600 : 1300 }); await page.screenshot({ path: process.env.SHOT + 'prev' + w + '.png' }); } }
+
     await page.evaluate(() => { state.ui.botOffShow = true; switchTab('signals'); setSigKind('auto'); state.ui.vw = Object.assign({}, state.ui.vw, { bot: 'strats' }); renderSignalsTable(); });
     const desk = await txt('#botDeskStrats');
     check(new RegExp('Trendline slot 1 since ').test(desk) && new RegExp('Trendline slot 2 11 Nov' + Y + ', 8:33 PM to 23 Nov' + Y + ', 2:12 PM').test(desk) && /With turned off \(\d\)/.test(await txt('#botOffShow')), 'Live bot, Strategies: dates under each name: ' + desk.slice(0, 500) + ' ' + await txt('#botOffShow'));
-    if (process.env.SHOT) for (const w of [1536, 393]) { await page.setViewportSize({ width: w, height: 1300 }); await page.screenshot({ path: process.env.SHOT + 'desk' + w + '.png' }); }
+
     await page.evaluate(() => { state.ui.botOffShow = false; openSettings('bot', 'strats'); });
     // a write that fails keeps both in the draft
     putFail = true; await page.evaluate(() => { const x = state.sigSlots.trendline[1]; state.sigSlots.trendline[2] = JSON.parse(JSON.stringify(x)); state.ui.botDraft = null; botSetMemo = null; botStratAdd('trendline', 2); });
