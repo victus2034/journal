@@ -19683,7 +19683,8 @@
     let bsReadGen = 0, bsWalkGen = 0;   // a price walk changes outcomes only (bsWalkGen)
     // So do new BTC candles (BTC day, BTC move, bull / bear / sideways) and new daily candles (EMA, volatility, ADX).
     function bsMemoOf(ctx) {
-      const mc = mktCache(), st = [bsReadGen, mc.byDate, mc.h4, mc.fetchedAt, mktTf(), utcDay(), mvCache(), mvCache().fetchedAt, sigEmaGen];
+      // No BTC 15-minute candles yet: mvCache() makes a new empty one each time, which dropped the memos on every read.
+      const mc = mktCache(), mv = mvCache(), st = [bsReadGen, mc.byDate, mc.h4, mc.fetchedAt, mktTf(), utcDay(), mv.t0 > 0 ? mv : 0, mv.fetchedAt, sigEmaGen];
       let m = ctx.P;
       if (!m || m.st.some((v, i) => v !== st[i])) m = ctx.P = { st, A: new Map(), F: m && m.st.every((v, i) => !i || v === st[i]) ? m.F : new Map(), O: new Map(), wg: bsWalkGen };
       if (m.wg !== bsWalkGen) { m.O = new Map(); m.wg = bsWalkGen; }
