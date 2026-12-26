@@ -13373,6 +13373,10 @@ async function mixRun() {
       out.n = O.sets.map(s => s.st.n); out.clash = O.sets.map(s => s.against.length);
       out.each = O.sets.every(s => Math.abs(s.each.tot - sum(s.ids.map(id => O.own[id].st.tot))) < 1e-9);
       out.share = O.pairs.map(p => [p.ev.filter(e => e.k === 'same').length, O.own[p.a].ts.filter(x => O.own[p.b].ts.some(y => y.key === x.key)).length]);
+      // The tiles' Net R, and every step from it to the Net R here.
+      out.why = m.P.every(x => { const w = O.why[x.id], t = slotCmpRun(x.kind, x.cfg, 'all').st, free = I.items[x.id].filter(i => i.st === 'closed'); return w[0][0] === t.n && Math.abs(w[0][1] - t.tot) < 1e-9 && Math.abs(w[5][1] - O.own[x.id].st.tot) < 1e-9 && (c.newsMin > 0 || (w[2][0] === free.length && Math.abs(w[2][1] - sum(free.map(i => i.o.r))) < 1e-9)); });
+      out.whyRow = m.P.every(x => { const v = [...document.querySelectorAll('[data-mixwhy="' + x.id + '"] td.num')].map(td => { const e = td.querySelector('span,b') || td; return parseFloat(e.textContent.replace('−', '-').replace('+', '')) || 0; }), n = v.length; return n >= 4 && Math.abs(sum(v.slice(0, n - 1)) - v[n - 1]) < 0.06 * n; });
+      out.tabCol = Math.abs(MIX_COLS.find(z => z[0] === 'tab')[2](O.own.cmixf1) - O.why.cmixf1[0][1]) < 1e-9;
       out.rows = document.querySelectorAll('#mixSets tbody tr').length;
       mixSort('n'); out.sort = document.querySelector('#mixSets tbody tr').dataset.mixset === O.sets.slice().sort((a, b) => b.st.n - a.st.n)[0].key; mixSort('');
       // A shared trade goes to the one picked to be first.
@@ -13391,6 +13395,7 @@ async function mixRun() {
     check(r.clash && Math.max(...r.clash) > 0, 'no clash in the data, so none was checked: ' + JSON.stringify(r.clash));
     check(r.each && r.share.every(x => x[0] === x[1]) && r.share.some(x => x[0] > 0), 'separate accounts and same trades: ' + JSON.stringify([r.each, r.share]));
     check(r.rows === 7 && r.sort && r.views === 'true,true,true' && r.list !== false && r.two === 2 && r.empty, 'the page: ' + JSON.stringify([r.rows, r.sort, r.views, r.list, r.two, r.empty]));
+    check(r.why && r.whyRow && r.tabCol, 'from the tiles to here: ' + JSON.stringify([r.why, r.whyRow, r.tabCol]));
     check(r.first && r.first[1] < r.first[0] && r.first[3] > r.first[2], 'who gets a shared trade: ' + JSON.stringify(r.first));
   });
 }
