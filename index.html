@@ -1484,8 +1484,8 @@
     /* Locked journal (v.291): a stranger sees Settings only */
     body.vj-locked :is(#navTab-dashboard,#navTab-signals,#navTab-analysis,#navTab-calculator,#accountsBar,.hdr-balbox,#allCurSwitch),
     body.vj-locked .mnav-btn:not([data-tab="data"]){display:none!important}
-    /* Guest view (v.415): Settings and the buttons that change the journal are gone. guestSaved() undoes anything else. */
-    body.vj-guest :is(#navTab-data,.mnav-btn[data-tab="data"],[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="editActiveTrade("],[onclick^="deleteActiveTrade("],[onclick^="openWithdraw("],[onclick^="openReview("],[onclick^="openGoal("],[onclick^="removeGoal("],[onclick^="stepGoal("],[onclick^="openPlay("],[onclick^="removePlay("],[onclick^="slotSave("],[onclick^="slotClear("],[onclick^="slotLock("],[onclick^="deleteSignal("],[onclick^="openDeleteAlerts("],[onclick^="openScannerImport("],[onclick^="botStratAdd"],[onclick^="botStratRemove("],[onclick^="botSetSave("],[onclick^="botKillRestart("],[onclick^="runAiReview("],[onclick^="pickBacktestFile("],[onclick^="exportTradesCsv("]){display:none!important}
+    /* Guest view (v.415): Signals, the Calculator and an empty Analysis. No trades ever reach a guest's page, so what is built on them is closed. */
+    body.vj-guest :is(#navTab-dashboard,#navTab-data,.mnav-btn:is([data-tab="dashboard"],[data-tab="data"]),#accountsBar,.hdr-balbox,[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],[onclick^="pickBacktestFile("],[onclick^="editActiveTrade("],[onclick^="deleteActiveTrade("]){display:none!important}
   </style>
   <style id="phone-fit">
     /* Closed, the trade inspector is parked just off the right edge: no shadow there, or it shows on the page (v.350). */
@@ -4001,7 +4001,6 @@
     let saveCount = 0;
     function save() {
       saveCount++;
-      if (guestClick) guestSaved();
       const ok = write(JSON.stringify(Object.assign({}, state, { signals: [] })), () => JSON.stringify(Object.assign({}, state, { signals: [], mktCandles: undefined })));
       writeSignals();
       writeSettings();
@@ -4381,7 +4380,7 @@
     }
     function switchTab(tabId) {
       if (journalLock()) tabId = 'data';
-      if (guestOn() && tabId === 'data') { tabId = 'dashboard'; toast("Guest view: Settings are closed"); }
+      if (guestOn() && (tabId === 'dashboard' || tabId === 'data')) tabId = 'signals'; // the rest is the owner's own
       if (tabId === 'journal') tabId = 'analysis'; // the trade list now lives at the end of Analysis
       if (tabId === 'backtest') tabId = 'analysis'; // broker reports now live in Analysis, under their broker
       const tabs = ['dashboard', 'signals', 'analysis', 'calculator', 'data'];
@@ -5704,7 +5703,8 @@
        Zone: not the Signals tabs (Fib opens in its place), not Analysis's alert type row. Trades taken on a zone alert
        stay in every total. Synced (journal.json "sigHide", the newer change wins), so every device hides it. ---- */
     const SIG_HIDEABLE = ["zone"];
-    function kindHidden(k) { return SIG_HIDEABLE.indexOf(k) !== -1 && !!(state && state.sigHide && state.sigHide[k] === true); }
+    function kindHidden(k) { if (k === "auto" && guestOn()) return true; // the live bot is the owner's
+      return SIG_HIDEABLE.indexOf(k) !== -1 && !!(state && state.sigHide && state.sigHide[k] === true); }
     function cleanSigHide(h) {
       if (!h || typeof h !== "object" || Array.isArray(h)) return null;
       const o = {}; let any = false;
@@ -9778,6 +9778,8 @@
     }
     function syncNow(opts = {}) {
       if (!syncReady()) return Promise.resolve({ ok: false, why: "not-set-up" });
+      // A guest has nothing to sync: only whether they may still look.
+      if (guestOn()) return devTick().then(() => ({ ok: !devGone, changed: false }));
       if (syncBusy) return Promise.resolve({ ok: false, why: "busy" });
       syncBusy = true;
       const c = syncCfg();
@@ -9811,7 +9813,6 @@
         });
       }).then(got => {
         if (devGone) throw new Error("removed");
-        if (guestOn()) return guestTake(got, fpBefore);
         // A device connecting for the first time may already hold the same
         // trades under different ids; merging would show every trade twice.
         if (got.remote && !c.lastSha && (got.remote.accounts || []).length) {
@@ -10012,7 +10013,7 @@
     async function devSave(c, change, first) {
       for (let i = 0; ; i++) {
         const got = i || !first ? await devRead(c) : first;
-        if (change(got.list) === false) return got.list;
+        if (change(got.list, got.sha) === false) return got.list;
         // Signed out over 30 days ago: off the list.
         Object.keys(got.list).forEach(id => { const g = got.list[id].gone; if (g && Date.now() - Date.parse(g) > 30 * 864e5) delete got.list[id]; });
         const body = { message: c.key ? "Journal guests" : "Journal devices", content: b64encode(JSON.stringify({ version: 1, [c.key || "devices"]: got.list }, null, 1)), branch: c.branch || "main" };
@@ -10130,13 +10131,16 @@
 
     /* =================== GUESTS: VIEW ONLY (v.415) ===================
        lakky, 2026-12-26: "guest mode entry in which i can give someone access to my journal without my github code and also it
-       ristrict him to change any settings". A guest link carries a second GitHub token that can only read the sync repo, locked
-       with a passcode, so GitHub itself refuses any change. guests.json in the sync repo says who still has access: the guest's
-       page reads it before every sync, and clears itself once its name is gone, removed, or the token is deleted on GitHub. */
+       ristrict him to change any settings", then "my trades needs to be hide from everywhere" and "analysis tab needs to be empty".
+       A token that can read the sync repo can read every trade in it, whatever the page hides. So a guest never gets one: their
+       token reads a second repo (guestRepo) that holds only the list of guests. They see Signals (the scanner's own alerts),
+       the Calculator and an Analysis tab with nothing in it. The link carries that token locked with a passcode. A guest's page asks the list before showing more, and
+       clears itself once its name is gone or the token is deleted on GitHub. */
     const GUEST_PATH = "guests.json", GUEST_TAG = "VG1.", GUEST_AAD = "victus-guest-1";
-    let guestList = null, guestErr = "", guestClick = 0, guestBase = "";
+    let guestList = null, guestErr = "";
     function guestOn() { return !!(state && state.sync && state.sync.guest); }
-    function guestCfg(c) { return Object.assign({}, c, { file: GUEST_PATH, key: "guests" }); }
+    function guestRepo(c) { return String(c.repo || "").split("/")[0] + "/journal-guest"; }
+    function guestCfg(c) { return Object.assign({}, c, { repo: guestRepo(c), branch: "main", file: GUEST_PATH, key: "guests" }); }
     async function guestCheck(c) {
       try {
         const res = await devApi(c, "/contents/" + GUEST_PATH + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store" });
@@ -10147,42 +10151,11 @@
         if (!g || g.removed) await devWipe(c, "");
       } catch (e) { /* offline or unreadable: asked again next time */ }
     }
-    // The owner's journal as it is on GitHub, in place of what this page had. Nothing is ever sent.
-    function guestTake(got, fpBefore) {
-      if (got.remote) {
-        const none = { accounts: [], trades: [], goals: [], playbook: [], withdrawals: [], reviews: {}, reviewsAt: {}, repReviews: {}, backtest: { files: [], rows: [] }, aliases: {}, tombstones: {} };
-        const mine = Object.assign({}, state, none); ["sigSlots", "stratLog", "sigHide", "deltaImport", "pushSent"].forEach(k => delete mine[k]);
-        state = mergeState(mine, got.remote);
-        ["keysLock", "push", "pushSent"].forEach(k => delete state[k]); // the owner's own
-        fillFromAlerts(); adoptSyncedBalance();
-      }
-      state.sync.lastAt = new Date().toISOString(); state.sync.lastSha = got.sha;
-      lastSyncFp = syncFingerprint(state); guestClick = 0;
-      save();
-      if (lastSyncFp !== fpBefore) renderAll();
-      return { ok: true, changed: false };
-    }
-    // A tap that changed the journal is undone on the spot. The copy to go back to is taken as the tap starts; what the
-    // page fills in by itself (a trade's alert) comes without a tap and stays.
-    function guestTap() {
-      if (!guestOn()) return;
-      if (!guestClick) guestBase = syncFingerprint(state);
-      clearTimeout(guestClick); guestClick = setTimeout(() => { guestClick = 0; }, 1500);
-    }
-    ["click", "change", "keydown"].forEach(t => window.addEventListener(t, guestTap, true));
-    function guestSaved() {
-      if (!guestOn() || syncFingerprint(state) === guestBase) return;
-      const b = JSON.parse(guestBase);
-      ["accounts", "trades", "goals", "playbook", "aliases", "tombstones", "reviews", "reviewsAt"].forEach(k => { state[k] = b[k]; });
-      state.withdrawals = b.withdrawals || []; state.repReviews = b.repReviews || {}; state.backtest = b.backtest || { files: [], rows: [] };
-      ["sigSlots", "stratLog", "sigHide"].forEach(k => { if (b[k]) state[k] = b[k]; else delete state[k]; });
-      setTimeout(() => { renderAll(); toast("Guest view: nothing can be changed"); }, 0);
-    }
     function guestBar() {
       const on = guestOn(), bar = document.getElementById("guestBar"); document.body.classList.toggle("vj-guest", on);
       if (!bar) return;
       bar.classList.toggle("hidden", !on);
-      if (on) document.getElementById("guestBarText").innerText = "Guest view" + (state.sync.guest.name ? " for " + state.sync.guest.name : "") + ": you can look at everything, nothing can be changed.";
+      if (on) document.getElementById("guestBarText").innerText = "Guest view" + (state.sync.guest.name ? " for " + state.sync.guest.name : "") + ": Signals and the Calculator. The owner's trades and settings are not shared.";
     }
     function guestLeave() {
       if (!guestOn() || !window.confirm("Leave this journal? It is cleared from this device. The link and passcode open it again.")) return;
@@ -10204,7 +10177,7 @@
       // Never over a journal that is already here.
       if (!guestOn() && (syncReady() || (state.trades || []).length)) { toast("This browser already has a journal, so the guest link was not opened. Try it in a private window."); return; }
       openModalSheet("Open as a guest", body => {
-        body.innerHTML = `<p class="text-slate-300 text-[11px] leading-relaxed">You were invited to look at a trading journal. Type the passcode you were given.</p>
+        body.innerHTML = `<p class="text-slate-300 text-[11px] leading-relaxed">You were invited to look at this journal's signals. Type the passcode you were given.</p>
           <label for="mGuestPass" class="text-slate-400 block">Passcode</label>
           <input type="text" id="mGuestPass" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white font-mono">
           <p id="mGuestErr" class="text-rose-300 text-[11px] hidden"></p>`;
@@ -10223,14 +10196,12 @@
       const o = await lockOpen(await lockKdf(guestPassKey(pass), unb64u(p.s), p.n), p.i, p.c, GUEST_AAD);
       if (!o || typeof o.t !== "string" || !o.t || !/^[\w.-]+\/[\w.-]+$/.test(o.r || "") || !/^[a-z0-9]{6,40}$/.test(o.g || "")) return "Wrong passcode.";
       state.sync = { token: o.t, repo: o.r, branch: cText(o.b, 100) || "main", auto: true, lastAt: "", lastSha: "", guest: { id: o.g, name: cText(o.n, 60) } };
-      devFor = ""; devAt = 0;
-      guestBar();
-      const r = await syncNow({ quiet: true });
-      if (devGone) return "";
-      if (!r.ok) { state.sync = { token: "", repo: "", branch: "main", auto: false, lastAt: "", lastSha: "" }; guestBar(); return r.why || "Couldn't read the journal."; }
+      const g = o.g, res = await devRead(guestCfg(state.sync)).then(x => x.sha ? (x.list[g] ? "" : "This guest link has ended.") : "This guest link doesn't work any more.", () => "Couldn't reach GitHub, or this link has ended.");
+      if (res) { state.sync = { token: "", repo: "", branch: "main", auto: false, lastAt: "", lastSha: "" }; return res; }
+      devFor = ""; devAt = 0; guestBar();
       try { localStorage.removeItem(DEV_OUT); } catch (e) {}
       const el = document.getElementById("storageAlert"); if (el && !storageBroken) el.classList.add("hidden");
-      save(); renderAll(); switchTab("dashboard"); autoRefreshAlerts(true);
+      save(); renderAll(); switchTab("signals"); autoRefreshAlerts(true);
       return "";
     }
     window.addEventListener("hashchange", () => { if (state) takeGuestLink(); });
@@ -10238,28 +10209,29 @@
     function guestsHtml(btn) {
       const all = Object.keys(guestList || {}).map(id => Object.assign({ id }, guestList[id])).filter(g => !g.removed).sort((a, b) => b.joined > a.joined ? 1 : -1);
       return '<div id="usersGuests" class="space-y-1.5"><div class="flex items-center justify-between gap-3 pt-1"><div class="font-bold text-slate-300">Guests</div><button type="button" onclick="openGuest()" class="px-3 py-1.5 bg-amber-500 text-black font-bold rounded hover:bg-amber-400">Add a guest</button></div>'
-        + '<p class="text-slate-400 text-[11px] leading-relaxed">A guest sees your trades, money and signals through a link and a passcode, and can change nothing. Settings stay closed to them. They only read, so their last visit can\'t be shown here.</p>'
+        + '<p class="text-slate-400 text-[11px] leading-relaxed">A guest sees Signals and the Calculator through a link and a passcode. Your trades, balance, live bot and settings never reach them: Analysis is empty and Dashboard is closed. Their last visit can\'t be shown here.</p>'
         + (guestErr ? '<p class="text-amber-300 text-[11px]">' + esc(guestErr) + '</p>' : '')
         + all.map(g => '<div data-guest="' + g.id + '" class="flex items-center gap-3 border-b border-terminal-border py-2.5"><div class="flex-1 min-w-0"><div class="font-bold text-white text-[13px]">' + esc(g.name) + '</div><div class="text-slate-400 text-[11px]">Added ' + esc(balTimeText(g.joined)) + '</div></div>'
           + '<button type="button" onclick="guestRemove(\'' + g.id + '\')"' + (devBusy ? " disabled" : "") + ' class="px-3 py-1.5 border border-terminal-border rounded text-rose-400 hover:bg-rose-500/10">' + (devBusy === g.id ? "Saving…" : "Remove") + '</button></div>').join("") + '</div>';
     }
     async function guestRemove(id) {
       const g = guestList && guestList[id]; if (!g || devBusy || !syncReady()) return;
-      if (!window.confirm("Remove " + g.name + "?\n\nTheir link stops working, and the journal is cleared from their device the next time it opens online.")) return;
+      if (!window.confirm("Remove " + g.name + "?\n\nTheir link stops working, and their page locks the next time it opens online.")) return;
       devBusy = id; renderUsers();
       try { guestList = await devSave(guestCfg(syncCfg()), list => { if (!list[id]) return false; delete list[id]; }); toast("Removed"); }
       catch (e) { toast("Couldn't save that: " + String((e && e.message) || e).slice(0, 80)); }
       devBusy = ""; renderUsers();
     }
-    // "" when this token can read the journal and nothing more. The write it tries names a version that never existed,
-    // so GitHub changes nothing: 409 means the token could write, 403 or 404 that it can't.
-    async function guestTokenBad(c) {
-      const at = "/contents/" + SYNC_PATH;
-      const got = await devApi(c, at + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store", headers: { Accept: "application/vnd.github.object+json" } });
-      if (got.status === 401) return "GitHub doesn't know this token. Paste it again in full.";
-      if (!got.ok) return "This token can't read your journal. Give it access to " + c.repo + " with Contents: Read-only.";
-      const put = await devApi(c, at, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: "Guest token check", content: b64encode("{}"), sha: "0".repeat(40), branch: c.branch || "main" }) });
-      return put.status === 403 || put.status === 404 ? "" : "This token can change your journal. Make one with Contents: Read-only.";
+    // "" when this token reads the guest repo and nothing else: not the journal, and no writing. The write it tries names a
+    // version that never existed, so GitHub changes nothing: 409 means the token could write, 403 or 404 that it can't.
+    async function guestTokenBad(c, token) {
+      const g = Object.assign(guestCfg(c), { token }), mine = await devApi(Object.assign({}, c, { token }), "/contents/" + SYNC_PATH + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store", headers: { Accept: "application/vnd.github.object+json" } });
+      if (mine.status === 401) return "GitHub doesn't know this token. Paste it again in full.";
+      if (mine.status !== 403 && mine.status !== 404) return "This token can read your trades. Make one that has only " + g.repo + " selected.";
+      const got = await devApi(g, "/contents/" + GUEST_PATH + "?ref=main", { cache: "no-store" });
+      if (!got.ok) return "This token can't read " + g.repo + ". Select that repository, with Contents: Read-only.";
+      const put = await devApi(g, "/contents/" + GUEST_PATH, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: "Guest token check", content: b64encode("{}"), sha: "0".repeat(40), branch: "main" }) });
+      return put.status === 403 || put.status === 404 ? "" : "This token can change the guest list. Set Contents to Read-only.";
     }
     function openGuest() {
       if (!syncReady() || guestOn()) return;
@@ -10270,10 +10242,10 @@
           <label for="mGuestTok" class="text-slate-400 block">Read-only GitHub token</label>
           <input type="password" id="mGuestTok" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="${have ? "Saved on this device. Leave empty to use it" : "Paste token"}" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white">
           <details${have ? "" : " open"}><summary class="cursor-pointer text-slate-200 text-[11px]">How to make it (once)</summary><div class="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-300">
-            <div>1. Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="text-sky-400 hover:underline">a new fine-grained token</a> on GitHub and name it Journal guests. When it expires, guest access ends.</div>
-            <div>2. Repository access: Only select repositories, then pick your sync repo.</div>
-            <div>3. Permissions: Contents, set to <b>Read-only</b>. Nothing else.</div>
-            <div>4. Generate it, copy it and paste it here. It is not your own token: deleting it on GitHub ends every guest's access.</div></div></details>
+            <div>1. <a href="https://github.com/new?name=journal-guest&visibility=private" target="_blank" rel="noopener" class="text-sky-400 hover:underline">Make a private repository</a> called <b>journal-guest</b>, with Add README on. It only ever holds the list of guests.</div>
+            <div>2. Open <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" class="text-sky-400 hover:underline">your own journal token</a>, Edit, and add journal-guest to its repositories.</div>
+            <div>3. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="text-sky-400 hover:underline">Make a new token</a> for guests: Only select repositories, <b>journal-guest only</b>. Permissions: Contents, <b>Read-only</b>.</div>
+            <div>4. Paste the new token here. When it expires or you delete it, every guest is out.</div></div></details>
           <p id="mGuestErr" class="text-rose-300 text-[11px] hidden"></p>`;
       }, () => {
         const name = document.getElementById("mGuestName"), tok = document.getElementById("mGuestTok"), err = document.getElementById("mGuestErr"), btn = document.getElementById("modalSheetSaveBtn");
@@ -10291,10 +10263,13 @@
     }
     async function guestMake(name, token) {
       const c = Object.assign({}, syncCfg()); delete c.guest;
-      const why = await guestTokenBad(Object.assign({}, c, { token })); if (why) return { why };
+      // The list first: it proves your own token can write there, and gives the guest's token something to read.
+      try { guestList = await devSave(guestCfg(c), (list, sha) => sha ? false : undefined); }
+      catch (e) { return { why: "Your own token can't write to " + guestRepo(c) + " yet. Check steps 1 and 2." }; }
+      const why = await guestTokenBad(c, token); if (why) return { why };
       const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", pass = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => abc[b % 32]).join(""); // 32 letters: no bias, 60 bits
       const id = uid(), salt = crypto.getRandomValues(new Uint8Array(16));
-      const sealed = await lockSeal(await lockKdf(pass, salt, LOCK_ROUNDS), { r: c.repo, t: token, b: c.branch || "main", g: id, n: name }, GUEST_AAD);
+      const sealed = await lockSeal(await lockKdf(pass, salt, LOCK_ROUNDS), { r: guestRepo(c), t: token, b: "main", g: id, n: name }, GUEST_AAD);
       guestList = await devSave(guestCfg(c), list => { list[id] = { name, joined: new Date().toISOString(), seen: "" }; });
       state.sync.guestTok = token; save(); renderUsers();
       const base = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : "https://victus2034.github.io/journal/";
@@ -10304,7 +10279,7 @@
       openModalSheet("Link for " + r.name, body => {
         const line = (l, id, v) => '<label for="' + id + '" class="text-slate-400 block">' + l + '</label><div class="flex items-center gap-2"><input type="text" readonly id="' + id + '" value="' + esc(v) + '" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-slate-200 font-mono text-[11px]"><button type="button" onclick="guestCopy(\'' + id + '\')" class="px-3 py-1.5 bg-terminal-surface border border-terminal-border text-slate-200 rounded hover:border-amber-500">Copy</button></div>';
         body.innerHTML = line("Link", "mGuestLink", r.link) + line("Passcode", "mGuestCode", r.pass)
-          + '<p class="text-amber-300 text-[11px] leading-relaxed">Copy both now: they are not shown again. Send the passcode separately from the link. Anyone with both can look at your journal.</p>';
+          + '<p class="text-amber-300 text-[11px] leading-relaxed">Copy both now: they are not shown again. Send the passcode separately from the link. Anyone with both can open the guest view.</p>';
       }, () => true);
       document.getElementById("modalSheetSaveBtn").innerText = "Done";
     }
@@ -30758,7 +30733,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-26.415', pr: 319, title: 'Guest mode: let someone look, not touch', pts: ['Settings → Connections → Users → Add a guest makes a link and a passcode. The guest sees your dashboard, signals and analysis without your GitHub token.', 'View only: Settings are closed to a guest, and GitHub itself refuses any change, because the link carries a separate read-only token (made once, steps in the box).', 'Remove ends a guest\'s access and clears the journal from their device the next time it opens online.'] },
+      { v: '2026-12-26.415', pr: 319, title: 'Guest mode: share Signals, keep your trades private', pts: ['Settings → Connections → Users → Add a guest makes a link and a passcode, without your GitHub token. The guest sees Signals and the Calculator.', 'Your trades, balance, live bot and settings never reach a guest: Analysis is empty for them and Dashboard is closed. Their token can\'t open the repo your trades are in, and the journal checks that before it makes the link.', 'Remove ends a guest\'s access: their page locks the next time it opens online.'] },
       { v: '2026-12-26.414', pr: 319, title: 'Users: who is connected, and Remove', pts: ['Settings → Connections → Users lists every device connected to your journal: what it is, when it was added and when it was last seen. A device shows once it has opened this version.', 'Remove signs a device out and clears the journal from it the next time it opens online. Until then, Keep takes it back.', 'Lock everyone out: the steps to replace your GitHub token, for a device you don\'t trust.'] },
       { v: '2026-12-25.413', pr: 318, title: 'Least Net R: 9R a month', pts: ['Best settings → Options → Least Net R now has every step from 1R to 10R a month (4R, 6R, 7R, 8R and 9R are new). A little less R asked leaves the search more room for your other limits.'] },
       { v: '2026-12-25.412', pr: 317, title: 'Best settings keeps every limit you set', pts: ['Longest wait and A trade at least every were only a small minus, so mixes over your 30 days still showed. Now a mix outside them is left out, like Max DD. Max fall, Least win rate and Positive every month work the same way.', 'When the best it has is over your wait limit, the search now goes looking for one inside it. If no mix fits all your limits, it says so and marks each one with what it misses, like: waits 33 days, not 30 days.', 'Changed a limit after a search? The page now says those results used the old limits. Kept results are marked too.', 'Positive every month hardly did anything: a mix with 12 lost months counted the same as one with 2. Now the fewest wins, a month without a trade counts as not positive too, and the page says how many are left.'] },
@@ -31105,6 +31080,7 @@
       dropOldDeltaKey();
       guestBar();
       renderAll();
+      if (guestOn()) switchTab('signals');
       watchStatRows();
       if (loadNotice) {
         const el = document.getElementById("storageAlert");
