@@ -19581,7 +19581,7 @@
     function bsPairsIn(raw, range, when, noTiny, m, noLp, selOnly) {
       const ak = m ? JSON.stringify(BS_A_KEYS.map(k => state.ui[k])) + "|" + range.from + "|" + range.to : "";
       let a = m ? m.A.get(ak) : null;
-      if (!a) a = bsPairsA(raw, range);
+      if (!a) a = bsPairsA(raw, range, m);
       if (m && !m.A.has(ak)) m.A.set(ak, a);
       const { mkt, chan, cryptoHere, assetMode, coinPool, coinKeep } = a;
       // Filters that read each alert on its own: [key, test]. With a memo each one's answer per alert is kept.
@@ -19634,7 +19634,9 @@
     }
     // The settings bsPairsA reads (with the alerts and the date range).
     const BS_A_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigSl", "sigEarly", "sigMarket", "sigChan", "sigAsset", "sigCoins", "sigCoinRank", "sigCoinPicks"];
-    function bsPairsA(raw, range) {
+    // Level, Type, Market, Channel and the dates: the same alerts under every Coins, Assets, SL and Early entry, so kept (m.B, the last 60).
+    const BS_B_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigMarket", "sigChan"];
+    function bsPairsB(raw, range) {
       const all = sigLvlPairs(raw);
       const inPer = pr => (!range.from || pr.signal.date >= range.from) && (!range.to || pr.signal.date <= range.to);
       const mkt = sigMarketMode(), mktKeep = marketTestOf(mkt);
@@ -19644,6 +19646,13 @@
       if (chan && mktKeep && !mktPairs.some(pr => chanKey(pr.signal) === chan) && all.some(pr => chanKey(pr.signal) === chan)) chan = "";
       const chanPairs = chan ? mktPairs.filter(pr => chanKey(pr.signal) === chan) : mktPairs;
       const inRange = chanPairs.filter(inPer);
+      return { all, mkt, has, chan, chanPairs, inRange, hasNse: all.some(pr => isNseSig(pr.signal)) };
+    }
+    function bsPairsA(raw, range, m) {
+      const bk = m ? JSON.stringify(BS_B_KEYS.map(k => state.ui[k])) + "|" + range.from + "|" + range.to + "|" + raw.length : "";
+      let b = m && m.B ? m.B.get(bk) : null;
+      if (!b) { b = bsPairsB(raw, range); if (m) { m.B = m.B || new Map(); m.B.set(bk, b); if (m.B.size > 60) m.B.delete(m.B.keys().next().value); } }
+      const { mkt, has, chan, chanPairs, inRange } = b;
       const cryptoHere = has.crypto && mkt !== "nse" && !(chan && chanPairs.length && chanPairs.every(pr => isNseSig(pr.signal)));
       const assetMode = cryptoHere ? sigAssetMode() : "", assetKeep = assetTestOf(assetMode);
       const coinPool = assetKeep ? inRange.filter(pr => assetKeep(pr.signal)) : inRange;
@@ -19651,7 +19660,7 @@
       const coinKeep = bothKeep(assetKeep, coinKeepOf(coinSet));
       // The SL and Early entry copies last (v.378), only of the alerts these filters keep: none of them reads the stop or the entry.
       const pairs = sigEarlyPairs(sigSlPairs(coinKeep ? inRange.filter(pr => coinKeep(pr.signal)) : inRange));
-      return { mkt, chan, cryptoHere, assetMode, coinPool, coinKeep, pairs, hasNse: all.some(pr => isNseSig(pr.signal)) };
+      return { mkt, chan, cryptoHere, assetMode, coinPool, coinKeep, pairs, hasNse: b.hasNse };
     }
     // A search's memos (bsPairs): new prices read (bsReadGen) drop them, since SL copies and outcomes change.
     let bsReadGen = 0, bsWalkGen = 0;   // a price walk changes outcomes only (bsWalkGen)
@@ -20455,6 +20464,8 @@
     // The two halves a rank reads for one mix: older 60% / newest 40% on every alert, the two parts of the older 60% on it; then your settings there.
     const bsHalves = (s, sel) => (sel || "st") === "st" ? [s.tr, s.te, BS_SAFE.base && BS_SAFE.base.st] : [s.t1, s.t2, BS_SAFE.base && BS_SAFE.base.tr];
     const bsRv = (R, s, sel) => s && s[sel || "st"] ? R.v(s[sel || "st"], ...bsHalves(s, sel)) : -Infinity;
+    // Every way leaves Perfect out: it is a search of its own (every setting free, three times as long as Thorough), not your options once more.
+    const BS_RANKS_WAY = () => BS_RANKS.filter(x => x.k !== "perfect");
     const bsRankOf = k => BS_RANKS.find(x => x.k === k) || BS_RANKS.find(x => x.k === "up") || BS_RANKS[0];   // nothing chosen = Better than mine
     const bsModeOf = k => BS_MODES.find(x => x.k === k) || BS_MODES[1];
     // Channel, Market and Type stay as you have them unless you say (lakky, 2026-12-03: "i want it to test on 1d and
@@ -20867,7 +20878,7 @@
           if (ex.over) m = "deep";
           else { cands = []; for (const c of ex.topTr) cands.push(await bsScore(c, fx)); cands.sort(bsCmp(opt.rank, "tr", minTr)); pick = cands[0] || null; }
         }
-        if (m === "quick") { pick = (await bsGreedy(ref, fx, "tr", inc, minTr, opt.rank)).sc; cands = [pick]; }
+        if (m === "quick") { pick = opt.five ? await bsQuickOf(bsBlindOf(ref, fx, inc, 20261220 + k), fx, "tr", inc, minTr, opt.rank) : (await bsGreedy(ref, fx, "tr", inc, minTr, opt.rank)).sc; cands = [pick]; }
         if (m === "deep" || m === "thor") {
           const wide = m === "thor", rnd = bsRng(20261220 + k), st = [ref];
           for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(ref, fx, inc, rnd));
@@ -20994,7 +21005,7 @@
       const at = ctx.cut, get = [];
       for (const x of L) get.push(await bsScore(x.cfg, ctx));
       ctx.cut = at; ctx.memo = {};
-      const val = s => s.st && s.st.n ? (bsRankOf(opt.rank).k === "tot" ? s.st.tot : (s.st.tot > 0 ? s.st.tot / Math.sqrt(Math.max(1, s.st.dd || 0)) : s.st.tot)) : -Infinity;
+      const val = s => s.st && s.st.n ? (bsOut(s.st, null) ? -1e6 : 0) + (bsRankOf(opt.rank).k === "tot" ? s.st.tot : (s.st.tot > 0 ? s.st.tot / Math.sqrt(Math.max(1, s.st.dd || 0)) : s.st.tot)) : -Infinity;
       let best = 0; get.forEach((s, i) => { if (val(s) > val(get[best])) best = i; });
       const diff = ctx.dims.filter(d => new Set(L.map(x => String((d.raw || d.key)(x.cfg)))).size > 1).map(d => d.id);
       opt.off = opt.off.filter(k => diff.indexOf(k) === -1);
@@ -21007,10 +21018,25 @@
       for (let i = 0; L.length > 1 && i < BS_FIVE_MIX; i++) { const c = JSON.parse(JSON.stringify(five.best.cfg)); inc.forEach(d => { const from = L[Math.floor(rnd() * L.length)]; c[d.k] = JSON.parse(JSON.stringify(from[d.k] === undefined ? null : from[d.k])); if (d.k === "sigCap") c.sigCapWin = from.sigCapWin; }); out.push(c); }
       return out;
     }
+    // Quick from more than one start: one setting at a time from each, the best of them. One random start alone often ends outside every
+    // limit, and the walk-forward then has no pick. bsBlindOf: starts no saved strategy had a part in.
+    const bsBlindOf = (c, ctx, inc, seed) => { const rnd = bsRng(seed); return [c, bsRandom(c, ctx, inc, rnd), bsRandom(c, ctx, inc, rnd)].concat(bsWide(c, ctx, inc)); };
+    async function bsQuickOf(starts, ctx, sel, inc, minN, rank) {
+      const got = [];
+      for (const c of starts) { if (BS.stop && got.length) break; got.push((await bsGreedy(c, ctx, sel, inc, minN, rank)).sc); }
+      return got.sort(bsCmp(rank, sel, minN))[0];
+    }
     // ---- Realistic, inside Best settings (v.429, lakky 2026-12-26: "when it searches for a best settings it should consider also realistic one") ----
     // The test years (Jan 2020 to Mar 2023) are an exam at the end: no mix is ever scored, ranked or changed by them, or they would be one
     // more thing it was fitted to. The finished picks, best first, are played on them once: one that lost money there goes under the next.
     const BS_REAL_K = 5;
+    // BTC's candles before a search (at most 10 s; offline it goes on without them), back to 2020 for the exam: without the old ones BTC
+    // day With trend dropped nearly every alert of those years, and the exam read "too few to judge".
+    async function bsBtcReady() {
+      if (!BS.noReal && SLOT_KINDS.indexOf(sigKind()) !== -1 && state.ui.rlOn !== true) { state.ui.rlOn = true; save(); }
+      if (mktNeedsFetch() && !mktLoading) mktFetch();
+      for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
+    }
     async function bsRealReady() {
       if (SLOT_KINDS.indexOf(sigKind()) === -1) return "the test years hold fib and trendline alerts only";
       rlOldKick();
@@ -21083,8 +21109,7 @@
       try {
         // BTC's daily candles (the BTC day filter and the bull / bear / sideways split): the tab loads them on its own;
         // a search started first waits for them (at most 10 s; offline it goes on without them).
-        if (mktNeedsFetch() && !mktLoading) mktFetch();
-        for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
+        await bsBtcReady();
         const opt = bsOpt(); bsSafeSet(opt);
         BS.prog.plan = bsPlan({ mode: bsPaceKey(opt), rob: opt.rob, wf: opt.wf, days: !BS.noPhases });
         let cur0 = bsCmpStart(bsSnap(), opt); const ctx = bsCtx(cur0), all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
@@ -21182,9 +21207,9 @@
           }
           if (mode === "quick") {
             BS.prog.step = "Quick: one setting at a time";
-            full = (await bsGreedy(ref, ctx, "st", inc, res.minN, opt.rank)).sc;
+            full = five ? await bsQuickOf(five.list.map(x => x.cfg), ctx, "st", inc, res.minN, opt.rank) : (await bsGreedy(ref, ctx, "st", inc, res.minN, opt.rank)).sc;
             BS.prog.step = "Out-of-sample check: the same search on the older 60% only";
-            trS = (await bsGreedy(ref, ctx, "tr", inc, res.minTrain, opt.rank)).sc;
+            trS = five ? await bsQuickOf(bsBlindOf(blind, ctx, inc, 20261203), ctx, "tr", inc, res.minTrain, opt.rank) : (await bsGreedy(ref, ctx, "tr", inc, res.minTrain, opt.rank)).sc;
           }
           if (mode === "deep" || mode === "thor") {
             const wide = mode === "thor", nS = wide ? BS_STARTS_T : BS_STARTS, rnd = bsRng(20261202), starts = [ref];
@@ -21254,7 +21279,11 @@
           }
           return [L, cut];
         };
-        const [okPool, cut1] = inside(true), pacePool = inside(false)[0];
+        const [okPool0, cut1] = inside(true), pacePool = inside(false)[0];
+        // From your saved strategies: a mix that makes less Net R than one of them inside your limits did not beat them, so it is no pick.
+        let mineTot = -Infinity;
+        if (five) for (const x of five.list) { const s = await bsScore(x.cfg, ctx); if (bsOk(s, res.minN) && !bsOut(s.st, mine0)) mineTot = Math.max(mineTot, s.st.tot); }
+        const over = okPool0.filter(s => s.st.tot >= mineTot - 1e-6), okPool = over.length ? over : okPool0;
         if (F.dd) res.ddl = cut1.dd;
         if (F.ls) res.lsl = cut1.ls;
         if (F.wr) res.wrl = cut1.wr;
@@ -21431,8 +21460,7 @@
     // Before a helper starts: BTC's candles (at most 10 s) and the prices, so each starts with a copy and none reads them again.
     async function bsWarm() {
       BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
-      if (mktNeedsFetch() && !mktLoading) mktFetch();
-      for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
+      await bsBtcReady();
       const raw = matchSignals(sigKind());
       await bsReadMonths(raw); await bsReadDays(raw);
       if (!BS.stop) { BS.prog.step = "Reading the alerts of 2020 to 2023"; await bsRealReady(); }   // once, for every helper
@@ -21507,7 +21535,7 @@
       if (BS.busy || BS.all && BS.all.running) return;
       const uiOpt = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null; if (on) state.ui.bsOpt = on.opt ? JSON.parse(JSON.stringify(on.opt)) : null;
       const raw0 = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null, o0 = bsOpt(), mine = o0.mode + "|" + o0.rank;
-      const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: o0.mode, rank: x.k })).concat(BS_MODES.map(m => ({ grp: "mode", k: m.k, label: m.label, mode: m.k, rank: bsModeRank(o0.rank) })));
+      const ways = BS_RANKS_WAY().map(x => ({ grp: "rank", k: x.k, label: x.label, mode: o0.mode, rank: x.k })).concat(BS_MODES.map(m => ({ grp: "mode", k: m.k, label: m.label, mode: m.k, rank: bsModeRank(o0.rank) })));
       const keyOf = w => w.mode + "|" + w.rank, got = on ? Object.assign({}, on.got) : {}, todo = ways.filter((w, i) => ways.findIndex(x => keyOf(x) === keyOf(w)) === i && !got[keyOf(w)]);
       todo.sort((a, b) => (keyOf(b) === mine) - (keyOf(a) === mine));
       const all = BS.all = { rows: [], ways: [], took: {}, keep: null, running: true, total: ways.length, mode: o0.mode, rank: o0.rank, sig: bsSig(), helpers: [], lead: null, now: "", done: 0, t0: Date.now() };
@@ -21615,7 +21643,7 @@
     }
     // The rows of a kept Compare every way: each Best means, then each search kind.
     function bsPastWays(d) {
-      const ways = BS_RANKS.map(x => ({ grp: "rank", k: x.k, label: x.label, mode: d.mode, rank: x.k })).concat(BS_MODES.map(x => ({ grp: "mode", k: x.k, label: x.label, mode: x.k, rank: bsModeRank(d.rank) })));
+      const ways = BS_RANKS_WAY().map(x => ({ grp: "rank", k: x.k, label: x.label, mode: d.mode, rank: x.k })).concat(BS_MODES.map(x => ({ grp: "mode", k: x.k, label: x.label, mode: x.k, rank: bsModeRank(d.rank) })));
       const old = bsLimOf(d.opt || undefined);   // a run kept before v.412 has no limits on its rows: those of its options
       return ways.filter(x => d.got[x.mode + "|" + x.rank]).map(x => Object.assign({}, d.got[x.mode + "|" + x.rank], d.got[x.mode + "|" + x.rank].safe ? {} : { safe: old }, { key: x.mode + "|" + x.rank }, x)).map(x => Object.assign(x, x.err ? {} : { v: bsJudgeRow(x) }));
     }
@@ -21799,7 +21827,7 @@
     function bsUseAll(i) { const x = BS.all && BS.all.rows[i]; if (x && x.cfg) bsUseCfg(x.cfg, { v: x.v, test: x.fair }); }
     // The Compare every way card: what it does, its button, and the table (each Best means, then each search kind).
     function bsAllHtml() {
-      const a = BS.all, dis = BS.busy ? ' disabled' : '', n = BS_RANKS.length + BS_MODES.length, run = BS.busy || !!(a && a.running);
+      const a = BS.all, dis = BS.busy ? ' disabled' : '', n = BS_RANKS_WAY().length + BS_MODES.length, run = BS.busy || !!(a && a.running);
       let h = '<div id="sigBestAll2" class="bs-all"><div class="bs-allh"><div><b>Compare every way</b><span>Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.</span></div>'
         + '<button type="button" id="sigBestRunAll" class="bs-go" onclick="bsRunAll()"' + dis + '>' + (a && a.rows.length && !a.running ? 'Run again' : 'Run every way') + '</button></div>' + bsLanesHtml(run);
       if (a && a.running) h += '<p class="bs-allp">Running ' + (a.done || 0) + ' of ' + a.total + (a.now ? ' · ' + esc(a.now) : '') + '…</p>';
@@ -35022,7 +35050,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         }),
         all() {
           const part = run ? null : bsPastPart(), more = part && !(all && all.id !== part.id && all.rows.length === all.total) ? '<button type="button" id="sigBestGoOn" class="pl-btn ink" onclick="bsPastGo(\'' + part.id + '\')">Go on from ' + part.n + ' of ' + part.total + '</button>' : '';
-          const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = PL_BSHOWT, idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
+          const a = all, n = BS_RANKS_WAY().length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = PL_BSHOWT, idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
           if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : part ? ['The last run stopped at ', part.n + ' of ' + part.total, '. Those are kept: Go on searches only the others, with the settings it started from.' + (BS.died ? ' The browser ran out of memory last time, so it now does ' + cxN(BS.died, 'search').replace('searchs', 'searches') + ' at a time.' : '')] : ['', 'Not run yet', '. ' + idle], ctl: bsLanesHtml(run), main: run ? prog() : '' };
           const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), top = a.running ? null : plBsWayTop(a);
           return { q, act, ctl: plBsSeg('all', S) + plBsSortCtl() + bsLanesHtml(run), note: [a.sig !== bsSig() ? 'Your settings or the alerts changed since this ran: Run again for numbers that match.' : '', !a.running && bsLimMoved((a.rows.find(x => x.safe) || {}).safe) ? { id: 'plAllLims', t: BS_LIM_MOVED } : ''].filter(Boolean), a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', plBsWayName(top), ' is the best: ' + (top.v.pass != null ? 'it passed ' + top.v.pass + ' of ' + top.v.of + ' checks, more than any other or with the highest Fair test, and' : 'it holds up,') + ' all ' + BS_WF.length + ' stretches made money' + (top.v.pass != null ? '. Fair test' : ', and its Fair test is the highest of those') + (bsRate(top.fair) == null ? '' : ', ' + bsRateTxt(bsRate(top.fair))) + ' (' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + ').'] : plBsNone(a, s) ? ['', 'No mix fits your limits', '. The nearest ones are below.'] : plBsWayNear(a) || ['', 'None could be checked', ' on alerts it never saw.'],
