@@ -356,6 +356,7 @@
     .chip-on{background:color-mix(in srgb,var(--acc) 16%,transparent)!important;color:var(--acc)!important;border:1px solid color-mix(in srgb,var(--acc) 45%,transparent)!important;font-weight:600}
     /* What's new: the version pill opens the update log */
     #appVerPill{cursor:pointer}
+    body.vj-guest #appVerPill{pointer-events:none;cursor:default}
     @media (max-width:419px){#appVerPill .vp-date{display:none}} /* phone: just v134, so the header stays one line */
     #appVerPill:hover{color:var(--txt)!important;border-color:var(--mut)!important}
     #wnBack{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:4.5rem 1rem 1rem}
@@ -10177,6 +10178,7 @@
     }
     function guestBar() {
       const on = guestOn(), bar = document.getElementById("guestBar"); document.body.classList.toggle("vj-guest", on);
+      const pill = document.getElementById("appVerPill"); pill.disabled = on; pill.setAttribute("aria-label", on ? "Version" : "What's new"); if (on) pill.title = "";
       if (!bar) return;
       bar.classList.toggle("hidden", !on);
       if (on) document.getElementById("guestBarText").innerText = "Guest view" + (state.sync.guest.name ? " for " + state.sync.guest.name : "") + ": Signals and the Calculator. The owner's trades and settings are not shared.";
@@ -30757,7 +30759,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-26.416', pr: 320, title: 'About: a note from Shiva', pts: ['Settings → About: who made this journal, and an email for questions and ideas.', 'Guests can\'t open Settings, so they get the same note from Made by Shiva.'] },
+      { v: '2026-12-26.416', pr: 320, title: 'About: a note from Shiva', pts: ['Settings → About: who made this journal, and an email for questions and ideas.', 'Guests can\'t open Settings, so they get the same note from Made by Shiva.', 'Guests see only the version number: What\'s new and the older versions no longer open for them.'] },
       { v: '2026-12-26.415', pr: 319, title: 'Guest mode: share Signals, keep your trades private', pts: ['Settings → Connections → Users → Add a guest makes a link and a passcode, without your GitHub token. The guest sees Signals and the Calculator.', 'Your trades, balance, live bot and settings never reach a guest: Analysis is empty for them and Dashboard is closed. Their token can\'t open the repo your trades are in, and the journal checks that before it makes the link.', 'Remove ends a guest\'s access: their page locks the next time it opens online.'] },
       { v: '2026-12-26.414', pr: 319, title: 'Users: who is connected, and Remove', pts: ['Settings → Connections → Users lists every device connected to your journal: what it is, when it was added and when it was last seen. A device shows once it has opened this version.', 'Remove signs a device out and clears the journal from it the next time it opens online. Until then, Keep takes it back.', 'Lock everyone out: the steps to replace your GitHub token, for a device you don\'t trust.'] },
       { v: '2026-12-25.413', pr: 318, title: 'Least Net R: 9R a month', pts: ['Best settings → Options → Least Net R now has every step from 1R to 10R a month (4R, 6R, 7R, 8R and 9R are new). A little less R asked leaves the search more room for your other limits.'] },
@@ -31072,6 +31074,7 @@
     function verLabel(v) { return 'v' + String(v || '').slice(5); }
     function verDate(v) { const d = new Date(String(v).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
     function openWhatsNew() {
+      if (guestOn()) return; // a guest sees the version number only (v.416)
       closeWhatsNew();
       const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '';
       const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

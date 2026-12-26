@@ -16214,6 +16214,9 @@ async function guestRun(seed) {
       const ab = await g.evaluate(() => { const b = document.getElementById('wnBox'), r = b.getBoundingClientRect(); return { t: b.innerText, to: b.querySelector('a').getAttribute('href'), fits: r.left >= 0 && r.right <= innerWidth, img: b.querySelector('img').src.startsWith('data:image') }; });
       check(/Hi, I’m Shiva \(lakky\)/.test(ab.t) && ab.to === 'mailto:victusjournal03@gmail.com' && ab.fits && ab.img, 'About for a guest at ' + w + ': ' + JSON.stringify(ab)); await g.keyboard.press('Escape');
     }
+    // The version number shows, and What's new stays shut for a guest however it is asked for; the owner still has it.
+    const ver = p => p.evaluate(() => { const v = document.getElementById('appVerPill'); v.click(); openWhatsNew(); const o = !!document.getElementById('wnBack'); closeWhatsNew(); return [/^v[\d-]/.test(v.innerText.trim()), o, v.title].join(); });
+    check(await ver(g) === 'true,false,' && /^true,true/.test(await ver(a)), 'a guest sees the version number only: ' + [await ver(g), await ver(a)].join(' | '));
     check(!(await a.locator('.made-by:visible').count()), 'the owner has About in Settings, not the guest link');
     // On a browser with a journal of its own the link opens nothing.
     h = await open(seed, k2.link); await h.waitForTimeout(400);
