@@ -16488,12 +16488,12 @@ async function guestRun(seed) {
     check(await h.evaluate(() => !guestOn() && modalSheet.classList.contains('hidden') && state.trades.length) === n, 'never over a journal already there');
     // Removed: locked on the next look, and the link opens nothing any more.
     await a.evaluate(() => closeModalSheet()); await a.click('[data-guest]:has-text("Ravi") button'); await a.waitForFunction(() => !devBusy);
-    await Promise.all([g.waitForEvent('load'), g.evaluate(async () => { await devP; devAt = 0; devTick(); })]); await out(g);
+    await Promise.all([g.waitForEvent('load'), g.evaluate(() => { setTimeout(async () => { await devP; devAt = 0; devTick(); }, 0); })]); await out(g);
     check(await g.evaluate(() => !syncReady() && scannerLocked() && /guest access .* ended/.test(storageAlert.innerText)), 'a removed guest is out');
     await g.goto('about:blank'); await g.goto(k.link, { waitUntil: 'load' }); await enter(g, k.pass); await g.waitForFunction(() => /has ended/.test(mGuestErr.innerText));
     // The token deleted on GitHub: out too, without the list.
     await h.context().close(); h = await open(null, k2.link); await enter(h, k2.pass); await h.waitForFunction(() => guestOn() && modalSheet.classList.contains('hidden')); delete tokens.ro;
-    await Promise.all([h.waitForEvent('load'), h.evaluate(async () => { await devP; devAt = 0; devTick(); })]); await out(h);
+    await Promise.all([h.waitForEvent('load'), h.evaluate(() => { setTimeout(async () => { await devP; devAt = 0; devTick(); }, 0); })]); await out(h);
   } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
   for (const p of [a, g, h]) if (p) await p.context().close();
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Guests: Signals by link and passcode, never a trade, removed for real');
