@@ -13239,6 +13239,12 @@ async function perfectRun() {
       out.moved = [bsLimMoved(bsLimOf(state.ui.bsOpt)), bsLimMoved({ ...bsLimOf(state.ui.bsOpt), rv: BS_RELIEF_V })];
       out.dd = [24, 28, 28.5].map(v => bsDdOff('u25', v) > 0); out.late = [30, 33, 34].map(wait => bsLate({ wait, every: 3 }, { wait: 30, every: 0 }).join());
       out.bit = bsBit({ n: 50, dd: 26.4, ls: 16, win: 38.5, every: 3, wait: 31, tot: 0 }, { dd: 'u25', ls: 'u15', wr: 40, wait: 30 });
+      // Relief off (v.433): every limit exact, in the search, on the page and in the words; an older run (no rel) had it on.
+      { const X = { dd: 'u25', ls: 'u15', wr: 40, wait: 30, every: 14, floor: 9, lim: 50, rel: false }, st = { n: 50, dd: 26.4, ls: 16, win: 38.5, every: 15, wait: 31, tot: 8.8 * 12, days: 365.25, ddp: 51 }, at = { ...st, dd: 25, ls: 15, win: 40, every: 14, wait: 30, tot: 9 * 12 + 0.01, ddp: 50 };
+        const o0 = state.ui.bsOpt, pen = (rel, x) => { bsSafeSet({ dd: 'u25', ls: 'u15', wr: 40, wait: 30, every: 14, floor: 9, fall: 50, rel }); const v = [bsPenD(x), bsPenL(x), bsPenW(x), bsPenF(x), bsPenR(x), bsPen(x)].map(n => +(n < 0)).join(''); bsSafeSet({}); return v; };
+        out.rel = [pen(true, st), pen(false, st), pen(false, at), bsBreaks(st, X).length, bsBreaks(st, { ...X, rel: true }).length, bsBreaks(at, X).length, bsBit(st, X).length, bsBit(st, { ...X, rel: undefined }).length, bsBreaks(st, X).some(t => /at most|at least/.test(t))];
+        const L = rel => ({ v: 3, dd: 'u25', rel }), kept = { ...bsLimOf(L(true)), rel: undefined, rv: BS_RELIEF_V }; state.ui.bsOpt = L(true); out.relMoved = [bsLimMoved(kept)]; state.ui.bsOpt = L(false); out.relMoved.push(bsLimMoved(kept), bsLimMoved({ ...bsLimOf(L(false)), rv: BS_RELIEF_V }));
+        if (o0) state.ui.bsOpt = o0; else delete state.ui.bsOpt; out.relDef = bsOpt().rel; }
       // Perfect: more is better in each thing it weighs, all else the same.
       const s = o => { const x = { n: 600, tot: 240, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300, ...o }; return bsPerfect(x, { n: 360, tot: x.tot * 0.6 }, { n: 240, tot: x.tot * 0.4 }); }, me = s({});
       out.up = [s({ tot: 300 }) > me, s({ win: 60 }) > me, s({ sd: 1 }) > me, s({ dd: 60 }) < me, s({ ls: 20 }) < me, s({ mneg: 15 }) < me, s({ tot: -5 }) < 0];
@@ -13270,6 +13276,7 @@ async function perfectRun() {
     });
     check(r.v.join('|') === 'strong,ok,7|good,ok,6|weak,weak,6|weak,weak,5|part,ok,5|bad,luck,6|bad,luck,5|weak,weak,6|weak,weak,6|none,none,3|part,ok,6'.replace('none,none,3', r.v[9]) && /^none,none/.test(r.v[9]), 'the verdict: ' + JSON.stringify(r.v));
     check(r.room.join('') === '01001010101' && r.min.join('') === '010101' && r.moved[1] === false && r.dd.join() === 'false,false,true' && r.late.join('|') === '||wait', 'relief on limits: ' + JSON.stringify([r.room, r.min, r.moved, r.dd, r.late]));
+    check(r.rel.join() === '000000,111111,000000,7,0,0,0,7,false' && r.relMoved.join() === 'false,true,false' && r.relDef === true, 'relief on or off: ' + JSON.stringify([r.rel, r.relMoved, r.relDef]));
     check(r.def === 'up', 'the start is Better than mine: ' + r.def);
     check(r.bit.length === 4, 'a limit used a little over is named: ' + JSON.stringify(r.bit));
     check(r.up.every(Boolean), 'Perfect weighs each thing the right way: ' + JSON.stringify(r.up));
