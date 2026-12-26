@@ -10177,7 +10177,7 @@ async function autoTradeRun() {
       setSigKind('trendline'); const tlTgt = state.ui.sigTgt; document.getElementById('sigSlotSave').click(); out.tl = slotPicked('trendline') === 1 && state.sigSlots.trendline[0].cfg.sigTgt === tlTgt && state.sigSlots.trendline[0].cfg.mktFilter === 'wtr';
       setSigKind('fib'); out.bar = document.getElementById('sigSlotBar').getClientRects().length > 0; out.fibEmpty = slotPicked('fib') === 0 && !document.querySelector('#sigSlotSeg .sl-dot.on, #sigSlotSeg button.on');
       state.ui.sigTgt = '2R'; renderSignalsTable(); btn().click();
-      out.s1 = slotPicked('fib') === 1 && btn().disabled && /Slot 1 · saved/.test(note()) && !/changed since/.test(note());
+      out.s1 = slotPicked('fib') === 1 && btn().disabled && /^Fib .*2R · saved/.test(note()) && !/changed since/.test(note());
       state.ui.sigTgt = '1R'; renderSignalsTable(); out.changed = /changed since/.test(note()) && btn().textContent === 'Save changes';
       document.querySelector('#sigSlotSeg [data-slot="2"]').click(); out.empty2 = state.ui.sigTgt === '1R' && btn().textContent === 'Save here';
       btn().click(); out.s2 = state.sigSlots.fib[1].cfg.sigTgt === '1R';
@@ -10210,7 +10210,7 @@ async function autoTradeRun() {
       state.sigSlots = keep.slots; state.ui.sigSlotOn = keep.on; state.sync = keep.sync; renderSignalsTable();
       return out;
     });
-    check(/Slot 1 is empty.*Trendline tab has slot 1 saved$/.test(where.other) && /synced 6 Dec/.test(where.last) && /not synced yet$/.test(where.newer) && !/not synced|Trendline tab/.test(where.synced), 'slot sync line: ' + JSON.stringify(where));
+    check(/^Empty: .*Trendline tab has 1 saved$/.test(where.other) && /synced 6 Dec/.test(where.last) && /not synced yet$/.test(where.newer) && !/not synced|Trendline tab/.test(where.synced), 'slot sync line: ' + JSON.stringify(where));
     // Kept on the device: back after a reload (read before the slot code's constants).
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady, null, { timeout: 20000 });
@@ -10300,7 +10300,7 @@ async function autoTradeRun() {
     const adGot = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => ({ kind: sigKind(), tgt: state.ui.sigTgt, rows: Object.fromEntries(sigView.pairs.map(pr => { const o = outcomeOf(pr); return [String(pr.signal.key || pr.signal.id), o ? o.r : null]; })) }))));
     const adKeys = Object.keys(adWant), adDiff = adKeys.filter(x => adGot.rows[x] == null || Math.abs(adGot.rows[x] - adWant[x]) > 1e-9);
     const adBad = Object.entries(ad).filter(([k, v]) => !['list', 'id', 'name', 'cfg', 'bot', 'why', 'err'].includes(k) && v !== true).map(([k]) => k);
-    check(!adBad.length && ad.list === 'fib2,trendline1' && ad.name === 'Fib slot 2' && ad.cfg === '1R' && ad.err === '110'
+    check(!adBad.length && ad.list === 'fib2,trendline1' && /^Fib .*1R$/.test(ad.name) && ad.cfg === '1R' && ad.err === '110'
       && adGot.kind === 'fib' && adGot.tgt === '1R' && adKeys.length > 0 && !adDiff.length, 'add / remove strategies: ' + adBad.join(', ') + ' ' + JSON.stringify(ad) + ' diff ' + adDiff.length + '/' + adKeys.length);
     const adRem = await page.evaluate(id => { setSigKind('auto'); botStratRemove(id); botStratRemove(id); const r = !botLast.sets.some(x => x.s.k === id) && !document.querySelector('[data-botback="' + id + '"]') && !botStratList().length; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable(); return r; }, ad.id);
     check(adRem, 'an added strategy is removed for good');
@@ -10357,7 +10357,7 @@ async function autoTradeRun() {
       signalsLoaded = true; botCustomRefresh();
       const mine = botStratList()[0];
       out.refresh = botDraftOn() && sorted(mine.bot) === sorted(BOT1) && !mine.why.length;
-      out.says = botChanges(botWanted(false).cfg, botWanted(true).cfg).join() === 'Added strategies: Trendline slot 1 (backtest only) → Trendline slot 1 (live)';
+      out.says = botChanges(botWanted(false).cfg, botWanted(true).cfg).join() === 'Added strategies: TL Grade A+B with trend 2R (backtest only) → TL Grade A+B with trend 2R (live)';
       renderSignalsTable();
       out.card = ((document.querySelector('#botSetups [data-botlive="cslot01"]') || {}).textContent || '') === 'Live bot trades it once saved in Settings → Auto trade';
       // saved, and the bot has taken it: nothing to say. A bot that does not know the three filters is named.
@@ -10366,7 +10366,7 @@ async function autoTradeRun() {
       const report = custom => { state.ui.botLive = cleanBotLive(Object.assign(botLiveOf({ config: { custom }, settings: { at, used: ['custom'], bad: [], own: {} } }), {})); return botSyncIssues(); };
       out.same = report([one.bot]).length === 0;
       const aged = Object.assign({}, one.bot); ['ema', 'vol', 'adx', 'asset'].forEach(k => delete aged[k]);
-      out.aged = report([aged]).join() === 'Trendline slot 1: the bot runs it with a different Assets, EMA, BTC volatility, ADX (an older bot that does not know it)';
+      out.aged = report([aged]).join() === 'TL Grade A+B with trend 2R: the bot runs it with a different Assets, EMA, BTC volatility, ADX (an older bot that does not know it)';
       out.agedIs = botSyncIssues();
       state.ui.botLive = keep.live; state.ui.botSaved = keep.saved; if (keep.draft) state.ui.botDraft = keep.draft; else delete state.ui.botDraft;
       signalsLoaded = keep.loaded; botSetMemo = null; save(); renderSignalsTable();
@@ -14072,7 +14072,7 @@ async function botSettingsRun(seed) {
     check(!(await page.$('#botStrats [data-botstrat="tl"]')) && !!(await page.$('#botPend [data-botpendsend="breaks"]')) && !(await page.$('#botSetAddBar [data-botsetback="breaks"]')), 'a built-in off in the draft only leaves the cards, with Remove from the bot');
     await page.evaluate(() => botDraftPut('custom', [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }]));
     const cTxt = await txt('#botStrats [data-botcustom="cabcdef"]');
-    check(/Trendline slot 2/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
+    check(/^TL 1\.5R/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
     await page.click('#botStrats [data-botsetrem="cabcdef"]');
     check(/Tap again/.test(await txt('#botStrats [data-botsetrem="cabcdef"]')), 'Remove asks once');
     await page.click('#botStrats [data-botsetrem="cabcdef"]');
@@ -14204,7 +14204,7 @@ async function botSettingsRun(seed) {
     await page.click('#botStrats [data-botsetrem="cother1"]');
     await putsNow(n0 + 2);
     const rm2 = puts[n0 + 1] || { settings: {} };
-    check(dialogs.length === 1 && /^Remove Trendline slot 2 from the LIVE bot/.test(dialogs[0]) && !(rm2.settings.custom || []).length && rm2.settings.trend === false && !(await page.$('#botStrats [data-botcustom="cother1"]')), 'an added strategy is removed from the file: ' + JSON.stringify(rm2.settings));
+    check(dialogs.length === 1 && /^Remove TL 1\.5R from the LIVE bot/.test(dialogs[0]) && !(rm2.settings.custom || []).length && rm2.settings.trend === false && !(await page.$('#botStrats [data-botcustom="cother1"]')), 'an added strategy is removed from the file: ' + JSON.stringify(rm2.settings));
     // the write fails: Add back stays in the draft, Not saved yet; Save failing keeps the draft too
     putFail = true; dialogs = [];
     await page.click('#botSetAddBar [data-botsetback="trend"]');
@@ -14254,13 +14254,13 @@ async function botSettingsRun(seed) {
     check(/Backtest only: /.test(await addRow('fib1')) && !(await page.$('#botSetAddList [data-botaddlive="fib1"]')) && /Add to live bot Backtest first$/.test(await addRow('trendline1')) && /Partial 50% at 1R · Losing phase/.test(await addRow('trendline1')), 'each slot says what it is: ' + await addRow('fib1') + ' / ' + await addRow('trendline1'));
     const n1 = puts.length;
     answer = false; dialogs = []; await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await page.waitForTimeout(200);
-    check(puts.length === n1 && /^Add Trendline slot 1 to the LIVE bot \(real money\)\?/.test(dialogs[0] || '') && /Risk .* a trade/.test(dialogs[0]) && await page.evaluate(() => !botStratList().length), 'it asks first, Cancel adds nothing: ' + dialogs[0]);
+    check(puts.length === n1 && /^Add TL 2R to the LIVE bot \(real money\)\?/.test(dialogs[0] || '') && /Risk .* a trade/.test(dialogs[0]) && await page.evaluate(() => !botStratList().length), 'it asks first, Cancel adds nothing: ' + dialogs[0]);
     answer = true; await page.evaluate(() => { botDraftPut('risk', 3); botStratAdd('trendline', 2); botAddOpen = true; renderBotSettings(); });
     check(/not saved to the bot yet/.test(await addRow('trendline2')), 'Backtest first: on this device only: ' + await addRow('trendline2'));
     await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await putsNow(n1 + 1);
     const added = (puts[n1] || { settings: {} }).settings, left = await page.evaluate(() => [botDraftSet().risk, botStratList(botWanted(true).cfg).map(x => x.name).join(), botStratList(botWanted(false).cfg).map(x => x.name).join()].join(' | '));
     check(puts.length === n1 + 1 && (added.custom || []).length === 1 && added.custom[0].bot && added.custom[0].bot.partQ === 50 && added.custom[0].bot.lp && !('risk' in added), 'only that strategy is written, with its Partial and phase: ' + JSON.stringify(added).slice(0, 300));
-    check(left === '3 | Trendline slot 2,Trendline slot 1 | Trendline slot 1', 'the rest of the draft stays a draft: ' + left);
+    check(left === '3 | TL RS TL BR 2R,TL 2R | TL 2R', 'the rest of the draft stays a draft: ' + left);
     await page.evaluate(() => { botAddOpen = true; renderBotSettings(); });
     check(/On the live bot$/.test(await addRow('trendline1')) && !(await page.$('#botSetAddList [data-botaddlive="trendline1"]')), 'it cannot go in twice: ' + await addRow('trendline1'));
     check(/On the live bot/.test(await txt('#botStrats')) && !/once saved/.test(await txt('#botStrats [data-botcustom="' + added.custom[0].id + '"]')), 'its card says it is on the bot');
@@ -14282,7 +14282,7 @@ async function botSettingsRun(seed) {
     }, [[day('2026-11-10T10:00:00'), day('2026-11-11T20:33:00'), day('2026-11-15T20:11:00'), day('2026-11-23T14:12:00'), day('2026-11-23T21:59:00')], id1]);
     const Y = '( 2026)?', prev = id => txt('#botPrev [data-botprev="' + id + '"]'), cardNow = await txt('#botStrats [data-botcustom="' + id1 + '"]');
     const savedAt = await page.evaluate(id => balTimeText(botStratTime(id).last), id1);
-    check(cardNow.replace(/ \d{4},/, ',').includes('Trendline slot 1 on auto trade since ' + savedAt) && Math.abs(Date.now() - await page.evaluate(id => botStratTime(id).last, id1)) < 300e3 && /So far: 1 closed · \+2\.00R/.test(cardNow), 'the date beside its name, and only its own result: ' + cardNow.slice(0, 260));
+    check(cardNow.replace(/ \d{4},/, ',').includes('TL 2R on auto trade since ' + savedAt) && Math.abs(Date.now() - await page.evaluate(id => botStratTime(id).last, id1)) < 300e3 && /So far: 1 closed · \+2\.00R/.test(cardNow), 'the date beside its name, and only its own result: ' + cardNow.slice(0, 260));
     const p2 = await prev('coldslot2'), p1 = await prev('coldslot1'), pf = await prev('fib');
     check(/^Previous strategies \(5\)/.test(await txt('#botPrev')) && await page.$$eval('#botPrev [data-botprev]', c => c[0].dataset.botprev) === 'coldslot1', 'every one that was on, the last removed first: ' + (await txt('#botPrev')).slice(0, 200));
     check(new RegExp('Added 11 Nov' + Y + ', 8:33 PM Removed 23 Nov' + Y + ', 2:12 PM Ran for 12 days 2 \\+1 open closed 1W 1L wins \\+0\\.50R total R', 'i').test(p2), 'old slot 2, its dates and result by hand: ' + p2);
@@ -14300,7 +14300,7 @@ async function botSettingsRun(seed) {
 
     await page.evaluate(() => { state.ui.botOffShow = true; switchTab('signals'); setSigKind('auto'); state.ui.vw = Object.assign({}, state.ui.vw, { bot: 'strats' }); renderSignalsTable(); });
     const desk = await txt('#botDeskStrats');
-    check(new RegExp('Trendline slot 1 since ').test(desk) && new RegExp('Trendline slot 2 11 Nov' + Y + ', 8:33 PM to 23 Nov' + Y + ', 2:12 PM').test(desk) && /With turned off \(\d\)/.test(await txt('#botOffShow')), 'Live bot, Strategies: dates under each name: ' + desk.slice(0, 500) + ' ' + await txt('#botOffShow'));
+    check(new RegExp('TL 2R since ').test(desk) && new RegExp('TL RS TL BR 2R 11 Nov' + Y + ', 8:33 PM to 23 Nov' + Y + ', 2:12 PM').test(desk) && /With turned off \(\d\)/.test(await txt('#botOffShow')), 'Live bot, Strategies: dates under each name: ' + desk.slice(0, 500) + ' ' + await txt('#botOffShow'));
 
     await page.evaluate(() => { state.ui.botOffShow = false; openSettings('bot', 'strats'); });
     // a write that fails keeps both in the draft
@@ -15310,7 +15310,7 @@ async function hideZoneRun(seed) {
       botSetMemo = null; renderAll();
       const tag = n => document.querySelector('#sigSlotSeg [data-slot="' + n + '"] .sl-bot');
       out.tl = !!tag(2) && tag(2).textContent === 'Auto trade' && !tag(2).classList.contains('pend') && !tag(1) && !tag(3) && !tag(4) && !tag(5);
-      out.tlTip = /live bot trades Trendline slot 2/.test(document.querySelector('#sigSlotSeg [data-slot="2"]').title);
+      out.tlTip = /live bot trades TL 1\.5R/.test(document.querySelector('#sigSlotSeg [data-slot="2"]').title);
       out.tlOwn = !document.getElementById('sigSlotBotOwn');
       setSigKind('fib'); renderAll();
       out.fib = !document.querySelector('#sigSlotSeg .sl-bot');
@@ -15485,6 +15485,50 @@ async function botStopRun(seed) {
 // 54.9% wins): expected 12 x 0.075 = +0.90R; spread (sample sd) 0.8213R, range +0.90 -/+ 2 x 0.8213 x sqrt(12)
 // = -4.79R to +6.59R -> on track. Running total peaks at +0.80R after trade 10 and ends at -1.20R: 2.00R down,
 // 2 losses in a row; money at 2 USDT a 1R = 4 USDT under the best point.
+// v.422 (lakky, 2026-12-26: "hard to know strategies by name i mean slot 1 or slot 2 ... all slots can be changed"): a name belongs to
+// the settings. By hand: Grade A + with trend + 2.5R = "TL Grade A with trend 2.5R"; two that read alike get the first part that differs.
+async function stratNameRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!localStorage.getItem('tapeAndTarget.v2')) localStorage.setItem('tapeAndTarget.v2', s); }, JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  let say = null; page.on('dialog', d => say === null ? d.dismiss() : d.accept(say));
+  const bar = () => page.evaluate(() => [...document.querySelectorAll('#sigSlotSeg .sl-nm')].map(x => x.textContent).join(' | '));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const at = '2026-12-20T10:00:00.000Z', A = { sigTgt: '2.5R', sigGrade: 'A', mktFilter: 'wtr' }, B = { sigTgt: '1.5R', sigGrade: 'A,B', sigEma: 'ext|btc|50|25' }, C = Object.assign({}, B, { sigEma: 'ext|coin|50|25' });
+      const x = (id, name, slot, cfg) => ({ id, name, kind: 'trendline', slot, at, cfg, bot: null, why: ['test'] }), t = Date.parse(at);
+      state.sigSlots = { fib: [null, null, null, null, null], trendline: [A, B, C].map(cfg => ({ at, cfg })).concat([null, null]) };
+      // Slot 1 was another strategy before: the bot's log calls both "Trendline slot 1".
+      state.stratLog = [{ id: 'coldone1', from: t - 9e8, to: t, x: x('coldone1', 'Trendline slot 1', 1, { sigTgt: '1R' }) }, { id: 'cnewone1', from: t, to: 0, x: x('cnewone1', 'Trendline slot 1', 1, A) }];
+      save(); setSigKind('trendline'); switchTab('signals'); renderAll();
+    });
+    check(await bar() === 'TL Grade A with trend 2.5R | TL Grade A+B 1.5R | TL Grade A+B 1.5R coin EMA | + | +', 'named by what they do: ' + await bar());
+    const past = await page.evaluate(() => { const t = Date.parse('2026-12-20T10:00:00.000Z'); return [stratShow('coldone1', 'Trendline slot 1'), stratShow('', 'Trendline slot 1', t - 1000), stratShow('', 'Trendline slot 1', t + 1000), stratSay('not taken (Trendline slot 1: BTC 4h sideways)', t - 1000), stratShow('', 'My own', t)].join(' | '); });
+    check(past === 'TL 1R | TL 1R | TL Grade A with trend 2.5R | not taken (TL 1R: BTC 4h sideways) | My own', 'an old log line reads as the strategy it was then: ' + past);
+    // Rename: the slot and the live strategy of the same settings both follow; a name in use is refused; Cancel changes nothing.
+    // (The places are saved once first, so their settings are whole, as the tab saves them.)
+    await page.evaluate(() => { slotPick(1); state.sigSlots.trendline[0].cfg = slotSnap('trendline'); state.stratLog[1].x.cfg = Object.assign(slotSnap('trendline'), { sigChan: 'CRYPTO 1D' }); save(); }); say = 'Main <b>one'; await page.click('#sigSlotName');
+    check((await bar()).startsWith('Main bone | ') && await page.evaluate(() => stratShow('cnewone1', 'Trendline slot 1') + '|' + botSlotEntry('trendline', 1, slotsOf('trendline')[0], []).name) === 'Main bone|Main bone', 'renamed everywhere: ' + await bar());
+    await page.evaluate(() => slotPick(2)); say = 'main bone'; await page.click('#sigSlotName'); say = null; await page.click('#sigSlotName');
+    check(/^Main bone \| TL Grade A\+B 1\.5R \|/.test(await bar()), 'a name in use is refused: ' + await bar());
+    // Saved over with other settings: a new strategy, "v2", and the live one keeps its name. Back to the old settings: the old name.
+    const over = await page.evaluate(() => { slotPick(1); state.ui.sigTgt = '2R'; slotSave(); const a = slotName('trendline', 1), l = stratShow('cnewone1', 'x'); state.ui.sigTgt = '1.5R'; slotSave(); const b = slotName('trendline', 1); state.ui.sigTgt = '2.5R'; slotSave(); return [a, l, b, slotName('trendline', 1)].join('|'); });
+    check(over === 'Main bone v2|Main bone|Main bone v3|Main bone', 'saved over: ' + over);
+    // Kept through a reload, in the sync file, the newer name wins a merge, junk is dropped.
+    await page.reload({ waitUntil: 'load' });
+    const kept = await page.evaluate(() => { const k = stratKey('trendline', slotsOf('trendline')[0].cfg), old = { [k]: { n: 'Old', at: '2020-01-01T00:00:00.000Z' } }; return [slotName('trendline', 1), !!syncPayload(state).stratNames[k], mergeState(Object.assign({}, state, { stratNames: old }), state).stratNames[k].n, cleanStratNames({ bad: 1, [k]: { n: 5 } })].join('|'); });
+    check(kept === 'Main bone|true|Main bone|', 'kept and synced: ' + kept);
+    say = ''; await page.evaluate(() => { setSigKind('trendline'); switchTab('signals'); slotPick(1); }); await page.click('#sigSlotName');
+    check((await bar()).startsWith('TL Grade A with trend 2.5R | '), 'an empty name goes back to what it does: ' + await bar());
+  } catch (e) { errs.push('threw: ' + e.message); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Strategy names: by what they do, Rename, old "slot 1" log lines, saved over = v2, synced');
+  errs.forEach(e => { console.log('     ' + e); failures.push('strategy names: ' + e); });
+}
+
 async function liveVsBtRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -15518,7 +15562,7 @@ async function liveVsBtRun(seed) {
     check(/-1\.20R/.test(c.kpi) && /expects \+0\.90R/.test(c.kpi) && /normal -4\.79R to \+6\.59R/.test(c.kpi), 'total R, expected and range by hand: ' + c.kpi);
     check(/-0\.100R/.test(c.kpi) && /backtest \+0\.075R a trade/.test(c.kpi) && /58%/.test(c.kpi) && /backtest 54\.9%/.test(c.kpi) && /normal 26–84%/.test(c.kpi), 'average R and win rate: ' + c.kpi);
     check(/-2\.00R/.test(c.kpi) && /backtest worst -27\.60R/.test(c.kpi), 'max drawdown: ' + c.kpi);
-    check(/Trendline slot 2 \(every grade\) \+ TL with BTC trend \+ TL breaks/.test(c.src) && /1646 trades/.test(c.src), 'names the backtest it used: ' + c.src);
+    check(/1D trendlines with BTC trend \(every grade\) \+ TL with BTC trend \+ TL breaks/.test(c.src) && /1646 trades/.test(c.src), 'names the backtest it used: ' + c.src);
     // Drawdown alert: off until picked; nothing on the Dashboard.
     check(c.dd === 'off' && c.selR === '0' && c.selLs === '0' && /2\.00R under the best point · 2 losses in a row/.test(c.ddNow), 'alert starts off: ' + JSON.stringify(c));
     let d = await dash();
@@ -15562,6 +15606,22 @@ async function liveVsBtRun(seed) {
     check(c.lvb === 'behind' && /Behind the backtest/.test(c.verdict) && /normal -2\.56R to \+4\.36R/.test(c.kpi), 'behind: ' + JSON.stringify(c));
     d = await dash();
     check(/behind its backtest/.test(d.lvb) && /-12\.00R on 12 trades/.test(d.lvb) && /\+0\.90R/.test(d.lvb), 'Dashboard says behind: ' + JSON.stringify(d));
+    // v.421: only the strategies on now are judged. The same 12 losses, placed by a slot since replaced (slot 2, by its id) while
+    // slot 1 alone is on: no red bar, too early at 0 trades, and the 12 on their own line. TL breaks turned off: the same.
+    const one = Object.assign({}, spec, { id: 'cmslot1', name: 'Trendline slot 1', grade: ['A'], ema: 'ext|coin|50|25', vol: 1.3 });
+    const by = (f, who) => { const j = JSON.parse(f); Object.values(j.orders).forEach((o, i) => { const w = who(i); if (w) Object.assign(o, { setup: 'custom', custom_id: w.id, setup_name: w.name }); }); return JSON.stringify(j); };
+    const only1 = cfg({ breaks: false, trend: false, custom: [one] }), offLine = () => page.evaluate(() => (document.getElementById('botLvbOff') || {}).innerText || '');
+    for (const [what, f] of [['old slot', by(file(Array(12).fill(-1), only1), () => spec)], ['breaks off', file(Array(12).fill(-1), only1)]]) {
+      await take(f, true);
+      c = await card(); d = await dash();
+      const off = await offLine();
+      check(c.lvb === 'early' && !d.lvb && /-12\.00R|−12\.00R/.test(off) && /12 closed trades/.test(off), what + ': not judged, own line: ' + JSON.stringify([c.lvb, d.lvb, off]));
+    }
+    // 12 losses of slot 1 itself after 3 wins of the old slot 2: judged, on its own 12 only (12 x 0.147 = +1.76R).
+    await take(by(file([1, 1, 1].concat(Array(12).fill(-1)), only1), i => i < 3 ? spec : one), true);
+    c = await card(); d = await dash();
+    check(c.lvb === 'behind' && /-12\.00R on 12 trades, the backtest expects \+1\.76R/.test(d.lvb) && /turned off are not counted/.test(d.lvb) && /3\.00R on 3 closed trades/.test(await offLine()), 'the strategy on now is still judged: ' + JSON.stringify([c.lvb, d.lvb]));
+    check(/nearest one saved\. It has no EMA, BTC volatility,/.test(c.src), 'says the backtest is only the nearest: ' + c.src);
     // Grade A + with-trend off: the Grade A baseline. Touches on: no baseline, no verdict.
     await take(file(RS, cfg({ trend: false, custom: [Object.assign({}, spec, { grade: ['A'] })] })), true);
     c = await card();
@@ -16361,6 +16421,9 @@ async function realisticRun(seed) {
     check(await text(page) === t3, 'All says the same as 3 months');
     // Best settings and the other sections never see them, on All either.
     check(await page.evaluate(() => { setSigSec('overview'); return sigView.pairs.length && Math.min(...sigView.pairs.map(p => +p.signal.date.slice(0, 4))); }) === 2023, 'All shows the test years elsewhere');
+    // A saved strategy is called by its name, and not once its settings are changed.
+    const nm = await page.evaluate(() => { const q = () => { setSigSec('real'); vwSet('rl', 'verdict'); return document.querySelector('#sigReal .cx-q').textContent; }, o = [q()]; slotSave(1); slotPick(1); o.push(q(), stratName('trendline', slotsOf('trendline')[0].cfg)); state.ui.sigGrade = 'A'; o.push(rlTabName()); state.ui.sigGrade = ''; return o; });
+    check(nm[0] === 'Is this strategy worth it?' && nm[2] && nm[1] === 'Is ' + nm[2] + ' worth it?' && nm[3] === '', 'the strategy by its name: ' + nm);
     // Every view draws; the maths by hand.
     const v = await page.evaluate(() => { setSigSec('real'); return PL_RL.map(x => { vwSet('rl', x.k); const e = document.querySelector('#sigReal .cx-a'); return x.k + ':' + (e ? e.innerText.length : 0) + (/NaN|undefined|Infinity/.test(document.getElementById('sigReal').innerText) ? '!' : ''); }); });
     check(v.length === 8 && v.every(x => !/!/.test(x) && +x.split(':')[1] > 10), 'every view: ' + v.join(' '));
@@ -16453,7 +16516,7 @@ const CHECKS = [
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
-  marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
+  marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun,
 ];
