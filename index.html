@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.419">
+  <meta name="app-version" content="2026-12-26.420">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -4016,10 +4016,18 @@
       const done = () => { signalsLoaded = true; };
       if (!sigIdbOk) { done(); savedSignalsRef = legacy != null ? state.signals : null; return Promise.resolve(); }
       const slow = new Promise((res, rej) => setTimeout(() => rej(new Error("IndexedDB did not answer")), 25000));
-      return Promise.race([Promise.all([idbGet(SIG_KEY), idbGet(SENT_KEY).catch(() => null)]), slow]).then(([stored, sent]) => {
+      return Promise.race([Promise.all([idbGet(SIG_KEY), idbGet(SENT_KEY).catch(() => null)]), slow]).then(async ([stored, sent]) => {
+        // In short steps with a breath between them (v.420): in one go, 70,000 alerts froze a phone for seconds after opening.
+        await bsBreathe();
         readSentStored(sent);
         let list = null;
         try { const v = typeof stored === "string" ? JSON.parse(stored) : null; list = Array.isArray(v) ? v : null; } catch (e) { list = null; }
+        const clean = [];
+        for (let i = 0; list && i < list.length; i += 8000) {
+          await bsBreathe();
+          for (let j = i; j < Math.min(list.length, i + 8000); j++) { const g = cleanSignal(list[j]); if (g) clean.push(g); }
+        }
+        await bsBreathe();
         done();
         const here = state.signals || [];
         if (!list) { // nothing stored yet: an older build's copy, or what was read meanwhile, moves in
@@ -4027,12 +4035,12 @@
           return;
         }
         signalsBytes = stored.length;
-        const clean = sanitizeState({ accounts: state.accounts, trades: [], signals: list }).signals;
         state.signals = joinSignals(clean, here).filter(g => !sigDeleted(g));
         if (state.signals.length === clean.length && !here.length && legacy == null) savedSignalsRef = state.signals;
         else { savedSignalsRef = null; sortSignals(); writeSignals(); }
         // Alerts on symbols the scanner dropped go for good, and the shorter list is saved.
         if (purgeDropped()) save();
+        await bsBreathe();
         renderAll();
       }, () => {
         // It did not open, tried again too: this visit keeps its alerts on the page (and reads the scanner), the stored
@@ -5805,7 +5813,12 @@
     // ---- Signals calendar ----
     // Market + timeframe of an alert, e.g. "CRYPTO 30M". Compared without case or spacing.
     const SIG_CHANNELS = ["CRYPTO 4H", "CRYPTO 1D", "CRYPTO 1W", "CRYPTO 1MO", "NSE 4H", "NSE 1D", "NSE 1W", "NSE 1MO"];
-    function chanKey(sig) { return String(sig.channel || "").trim().toUpperCase().replace(/\s+/g, " ") || "NO CHANNEL"; }
+    const chanKeyKeep = new Map();
+    function chanKey(sig) {
+      const c = String(sig.channel || ""); let k = chanKeyKeep.get(c);
+      if (k === undefined) { if (chanKeyKeep.size > 500) chanKeyKeep.clear(); chanKeyKeep.set(c, k = c.trim().toUpperCase().replace(/\s+/g, " ") || "NO CHANNEL"); }
+      return k;
+    }
     function chanLabel(k) { return k.replace(/ (\d+)([MH])$/, (m, n, u) => " " + n + u.toLowerCase()).replace(/ 1MO$/, " 1M"); }
     const FIBTL_CHANNELS = ["CRYPTO 4H", "CRYPTO 1D", "CRYPTO 1W", "CRYPTO 1MO", "NSE 4H", "NSE 1D", "NSE 1W", "NSE 1MO"];
     const SIG_KINDS = [{ k: "zone", label: "Zone alerts" }, { k: "fib", label: "Fib alerts" }, { k: "trendline", label: "Trendline alerts" }, { k: "auto", label: "Auto trade" }];
@@ -5978,6 +5991,15 @@
     function sigPx(v) { const x = +v; return isFinite(x) ? x.toFixed(4).replace(/\.?0+$/, '') : '—'; }
     function renderSignalsTable() { const t0 = performance.now(); try { return withOutcomeCache(() => inSigScope(renderSignalsNow)); } finally { sigDrawMs = performance.now() - t0; sigDrawnAt = Date.now(); setTimeout(oldKick, 0); } }
     function sigRedrawDue(last) { return Date.now() - Math.max(last, sigDrawnAt) > Math.max(1500, Math.min(6000, sigDrawMs * 8)); }
+    // One per-alert filter on the view (pairs) and on the same view before Coins (pre), v.420. ok: the verdicts already read for
+    // pairs, in its order; an alert that is in both lists (the same pair, in the same order) is asked once, not twice.
+    function keepBoth(pairs, pre, test, ok) {
+      const yes = ok || pairs.map(test), kept = pairs.filter((pr, i) => yes[i]);
+      if (pre === pairs) return [kept, kept];
+      let j = 0;
+      const out = pre.filter(pr => pairs[j] === pr ? yes[j++] : test(pr));
+      return [kept, out];
+    }
     function renderSignalsNow() {
       const tbody = document.getElementById('signalsTableBody');
       if (!tbody) return;
@@ -6131,17 +6153,19 @@
       renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, sigSecTap);
       renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere);
       renderSlotBar(kind);
-      if (mfSig) { pairs = pairs.filter(pr => mktPassSig(pr.signal)); preCoin = preCoin.filter(pr => mktPassSig(pr.signal)); }
-      if (niftyHere && indFiltersOn()) { pairs = pairs.filter(pr => indPassSig(pr.signal)); preCoin = preCoin.filter(pr => indPassSig(pr.signal)); }
+      const both = (test, ok) => { [pairs, preCoin] = keepBoth(pairs, preCoin, test, ok); };
+      if (mfSig) both(pr => mktPassSig(pr.signal));
+      if (niftyHere && indFiltersOn()) both(pr => indPassSig(pr.signal));
       // News trades: by each trade's fill, so before Max trades / One trade per coin (a left-out trade takes no place).
-      renderSigNewsBar(pairs);
-      pairs = sigNewsPairs(pairs); preCoin = sigNewsPairs(preCoin);
+      const newsR = sigNewsRaw(), newsD = pairs.map(sigNewsDist);
+      renderSigNewsBar(newsD);
+      if (newsR.mode !== "keep") both(pr => sigNewsKeep(sigNewsDist(pr), newsR), newsD.map(d => sigNewsKeep(d, newsR)));
       const dowK = sigDowKey(), dowN0 = pairs.length;
       renderSigDowBar(sigDowCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
-      if (dowK) { pairs = pairs.filter(pr => sigDowPass(pr.signal, dowK)); preCoin = preCoin.filter(pr => sigDowPass(pr.signal, dowK)); }
-      const grK = sigGradeKey(), grN0 = pairs.length;
-      renderSigGradeBar(kind, sigGradeCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
-      if (grK) { pairs = pairs.filter(pr => sigGradePass(pr.signal, grK)); preCoin = preCoin.filter(pr => sigGradePass(pr.signal, grK)); }
+      if (dowK) both(pr => sigDowPass(pr.signal, dowK));
+      const grK = sigGradeKey(), grN0 = pairs.length, grOf = pairs.map(pr => sigGradeOf(pr.signal));
+      renderSigGradeBar(kind, sigGradeCounts(state.ui.sigSkipTiny === true ? grOf.filter((g, i) => { const p = slPct(pairs[i].signal); return !(p != null && p < TINY_STOP_PCT); }) : grOf));
+      if (grK) both(pr => sigGradePass(pr.signal, grK), grOf.map(g => hasSel(grK, g)));
       // EMA (v.326): crypto only, like the BTC rows; the daily candles load in the background and the tab redraws.
       // Losing phase only (v.335, lakky 2026-12-20: "i want ema to work only in lossing phase only and in adx to work
       // evertime"): an indicator picked in the Losing phase row is not used here; the phase uses it on its own trades.
@@ -6153,42 +6177,47 @@
       renderSigIndBar(btcHere);
       document.querySelectorAll('#view-signals .sig-row[data-k="ind"]').forEach(r => r.classList.toggle('hidden', !btcHere));
       document.querySelectorAll('#view-signals .sig-row.ind-sub').forEach(r => { r.classList.toggle('hidden', !indShown); r.classList.toggle('ind-open', indShown); });
+      // The daily candles are asked for once a draw per source (coin / BTC): the lists only get shorter from here.
+      const asked = {}, emaAsk = src => { if (!asked[src]) { asked[src] = 1; sigEmaLoad(preCoin, { src }, renderSignalsTable); } };
       if (emaO) {
-        sigEmaLoad(preCoin, emaO, renderSignalsTable);
-        renderSigEmaBar(sigEmaCounts(pairs, emaO));
-        if (!lpInd.skip.ema) { pairs = pairs.filter(pr => sigEmaPass(pr.signal, emaO)); preCoin = preCoin.filter(pr => sigEmaPass(pr.signal, emaO)); }
+        emaAsk(emaO.src);
+        const c = sigEmaCounts(pairs, emaO);
+        renderSigEmaBar(c);
+        if (!lpInd.skip.ema) both(pr => sigEmaPass(pr.signal, emaO), c.ok);
       } else renderSigEmaBar(null);
       // BTC volatility and ADX (v.327): crypto only, read on the same daily candles as EMA.
       const volX = btcHere ? sigVolParse(state.ui.sigVol) : 0, adxO = btcHere ? sigAdxParse(state.ui.sigAdx) : null, volN0 = pairs.length;
       if (volX) {
-        sigEmaLoad(preCoin, { src: "btc" }, renderSignalsTable);
-        renderSigVolBar(sigIndCounts(pairs, "btc", "atrRel", sig => sigVolPass(sig, volX)));
-        if (!lpInd.skip.vol) { pairs = pairs.filter(pr => sigVolPass(pr.signal, volX)); preCoin = preCoin.filter(pr => sigVolPass(pr.signal, volX)); }
+        emaAsk("btc");
+        const c = sigIndCounts(pairs, "btc", "atrRel", v => sigVolOk(v, volX));
+        renderSigVolBar(c);
+        if (!lpInd.skip.vol) both(pr => sigVolPass(pr.signal, volX), c.ok);
       } else renderSigVolBar(null);
       const adxN0 = pairs.length;
       if (adxO) {
-        sigEmaLoad(preCoin, { src: "coin" }, renderSignalsTable);
-        renderSigAdxBar(sigIndCounts(pairs, "coin", "adx", sig => sigAdxPass(sig, adxO)));
-        if (!lpInd.skip.adx) { pairs = pairs.filter(pr => sigAdxPass(pr.signal, adxO)); preCoin = preCoin.filter(pr => sigAdxPass(pr.signal, adxO)); }
+        emaAsk("coin");
+        const c = sigIndCounts(pairs, "coin", "adx", v => sigAdxOk(v, adxO));
+        renderSigAdxBar(c);
+        if (!lpInd.skip.adx) both(pr => sigAdxPass(pr.signal, adxO), c.ok);
       } else renderSigAdxBar(null);
-      lpInd.src.forEach(src => sigEmaLoad(preCoin, { src }, renderSignalsTable));   // the phase's own filters (v.368)
+      lpInd.src.forEach(emaAsk);   // the phase's own filters (v.368)
       renderSigCapBar(); renderSigOneBar();
       // Max trades / One trade per coin pick from what every alert did: price all of them, not only those kept
       // (2026-12-10 audit: an alert dropped while its neighbours were still loading was never priced, so whether it
       // blocked its coin, and what the cap kept after it, depended on load order - 5-15R off on lakky's setup).
       const preLimit = pairs;
-      if (sigLimitOn()) { pairs = sigCapPairs(pairs); preCoin = sigCapPairs(preCoin); }
+      if (sigLimitOn()) { const same = preCoin === pairs; pairs = sigCapPairs(pairs); preCoin = same ? pairs : sigCapPairs(preCoin); }
       // Losing phase (v.321): after Max trades / One trade per coin, as the bot would only count trades it took.
       const preLp = pairs, lpOnT = sigLpHere(kind) && lpActive(sigLpFull(kind, btcHere));
       sigView.preLp = preLp;
       renderSigLpBar(kind, preLp, btcHere);
-      if (lpOnT) { const lo = new Map(); pairs = sigLpPairs(pairs, kind, btcHere, lo); preCoin = sigLpPairs(preCoin, kind, btcHere); if (lo.size) sigLpOut = lo; }
+      if (lpOnT) { const lo = new Map(), same = preCoin === pairs; pairs = sigLpPairs(pairs, kind, btcHere, lo); preCoin = same ? pairs : sigLpPairs(preCoin, kind, btcHere); if (lo.size) sigLpOut = lo; }
       // Big wins (v.341): last of all, a what-if on the results (the report's Big wins block reads the alerts from before it).
       const bigX = sigBigR();
       sigView.preBig = pairs;
       renderSigBigBar(pairs);
       renderSigWideBar(pairs);
-      if (bigX) { pairs = pairs.filter(pr => !sigIsBig(pr, bigX)); preCoin = preCoin.filter(pr => !sigIsBig(pr, bigX)); }
+      if (bigX) both(pr => !sigIsBig(pr, bigX));
 
       // Alerts whose stop is under 0.2% cannot be traded profitably: the 0.10% round-trip
       // fee alone is over half of R, and stop slippage adds more. They swing the
@@ -6240,9 +6269,9 @@
       // Trades of yours that no alert explains. Only days from the first loaded
       // alert onwards can be judged: before that there is simply no alert data.
       const matchedIds = new Set(rawPairs.filter(p => p.trade).map(p => p.trade.id));
-      const firstSigDate = (state.signals || []).filter(g => (g.kind || "zone") === kind).map(g => g.date).sort()[0] || null;
+      const firstSigD = firstSigDate(kind);
       const hid = hiddenBookIds();
-      let orphans = firstSigDate ? signalTrades().filter(t => t.date >= firstSigDate && !matchedIds.has(t.id) && !hid[t.accountId]) : [];
+      let orphans = firstSigD ? signalTrades().filter(t => t.date >= firstSigD && !matchedIds.has(t.id) && !hid[t.accountId]) : [];
       if (chan) orphans = []; // your own trades carry no channel
       if (range.from) orphans = orphans.filter(t => t.date >= range.from);
       if (range.to) orphans = orphans.filter(t => t.date <= range.to);
@@ -6292,7 +6321,7 @@
         tbody.appendChild(cap);
         if (!orphans.length) {
           const empty = document.createElement('tr');
-          empty.innerHTML = `<td colspan="14" class="text-center py-8 text-slate-500">${firstSigDate ? "Every trade in this period matches an alert." : "Load the scanner alerts first, so there is something to match your trades against."}</td>`;
+          empty.innerHTML = `<td colspan="14" class="text-center py-8 text-slate-500">${firstSigD ? "Every trade in this period matches an alert." : "Load the scanner alerts first, so there is something to match your trades against."}</td>`;
           tbody.appendChild(empty);
           return;
         }
@@ -6760,7 +6789,7 @@
       ts.forEach(t => { (byAcc[t.accountId] = byAcc[t.accountId] || []).push(t); });
       // The alert behind each trade, the same one Analysis files it under (its stop, or "no alert").
       const am = tradeAlertMap(), sigOf = {}; Object.keys(am).forEach(id => { sigOf[id] = am[id].sig; });
-      const firstSig = (state.signals || []).map(g => g.date).sort()[0] || null;
+      const firstSig = firstSigDate();
       // A report trade is dated by its close; it opened its hold before that.
       const entryMs = t => new Date(t.date + "T" + (t.time || "00:00") + ":00").getTime() - (t.rep ? (t.held || 0) * 60000 : 0);
       const rows = [];
@@ -8056,7 +8085,7 @@
 
       // ---- summary cards ----
       // Clean or not is the rule scorecard's call (just below), so the two always agree.
-      const firstSig = (state.signals || []).map(g => g.date).sort()[0] || null;
+      const firstSig = firstSigDate();
       rows.forEach(x => { x.alertKnown = !!firstSig && x.t.date >= firstSig; });
       const brokeOne = rows.filter(x => AN_RULES.some(r => (!r.applies || r.applies(x)) && r.broke(x)));
       const over = rows.filter(x => x.flags.indexOf("oversize") !== -1);
@@ -8867,32 +8896,43 @@
       return null;
     }
     // A trendline break alert: its key ends "|br" (tl|SYM|tf|line|t1|t2|br@sent).
-    function isTlBreak(g) { return /\|br$/.test(String(g.key || "").split("@")[0]); }
+    function isTlBreak(g) { const k = String(g.key || ""), z = k.indexOf("@"); return (z === -1 ? k : k.slice(0, z)).endsWith("|br"); }
     // Fib and trendline alerts by symbol, for classifyTrade: the loaded ones, and the
     // ones Discord sent that the scanner's rebuilt history replaced (sentSigs).
     // Memo on the two lists (v.271): every change to either builds a new array, and Analysis rebuilt this
     // ~100ms index on every redraw.
+    // trades: only the symbols these trades are on (v.420: a dozen coins of some 350 symbols); left out = every symbol.
     let setupIdxMemo = null;
-    function setupAlertIndex() {
-      if (setupIdxMemo && setupIdxMemo.s === state.signals && setupIdxMemo.sent === sentSigs) return setupIdxMemo.idx;
-      const idx = setupAlertIndex0();
-      setupIdxMemo = { s: state.signals, sent: sentSigs, idx };
+    function setupAlertIndex(trades) {
+      const syms = trades ? uniq(trades.map(t => normSym(t.symbol))).sort() : null, k = syms ? syms.join("|") : "*";
+      if (setupIdxMemo && setupIdxMemo.k === k && setupIdxMemo.s === state.signals && setupIdxMemo.sent === sentSigs) return setupIdxMemo.idx;
+      const idx = setupAlertIndex0(syms);
+      setupIdxMemo = { k, s: state.signals, sent: sentSigs, idx };
       return idx;
     }
-    function setupAlertIndex0() {
-      const idx = {};
+    function setupAlertIndex0(syms) {
+      const idx = {}, want = new Map(), wanted = v => { let y = want.get(v); if (y === undefined) want.set(v, y = syms.some(x => symbolsAgree(x, v))); return y; };
       (state.signals || []).concat(sentSigs).forEach(g => {
-        if (g.kind !== "fib" && g.kind !== "trendline") return;
+        if (g.kind !== "fib" && g.kind !== "trendline" || (syms && !wanted(g.symbol))) return;
         const ms = istMs(g.date, g.time);
         if (!isFinite(ms)) return;
         const k = normSym(g.symbol);
         (idx[k] || (idx[k] = [])).push({ g, ms });
       });
-      // When each line broke (its first break alert): a touch of it after that is no touch.
-      const lineOf = g => String(g.key || "").split("@")[0].split("|").slice(0, 6).join("|");
-      const broke = {};
-      Object.keys(idx).forEach(k => idx[k].forEach(x => { if (x.g.kind === "trendline" && isTlBreak(x.g)) { const l = lineOf(x.g); if (!(broke[l] <= x.ms)) broke[l] = x.ms; } }));
-      Object.keys(idx).forEach(k => idx[k].forEach(x => { if (x.g.kind === "trendline" && !isTlBreak(x.g) && broke[lineOf(x.g)] != null) x.broke = broke[lineOf(x.g)]; }));
+      // When each line broke (its first break alert): a touch of it after that is no touch. A line = the key's first six "|" fields
+      // before "@", read in place (v.420: split() over 70,000 keys, three times each, was a fifth of opening the journal).
+      const lineOf = g => {
+        const key = String(g.key || ""), z = key.indexOf("@"), end = z === -1 ? key.length : z; let a = -1;
+        for (let i = 0; i < 6; i++) { a = key.indexOf("|", a + 1); if (a === -1 || a >= end) return key.slice(0, end); }
+        return key.slice(0, a);
+      };
+      const broke = new Map(), touch = [];
+      Object.keys(idx).forEach(k => idx[k].forEach(x => {
+        if (x.g.kind !== "trendline") return;
+        if (!isTlBreak(x.g)) { touch.push(x); return; }
+        const l = lineOf(x.g); if (!(broke.get(l) <= x.ms)) broke.set(l, x.ms);
+      }));
+      if (broke.size) touch.forEach(x => { const b = broke.get(lineOf(x.g)); if (b != null) x.broke = b; });
       // Each symbol's alerts by time too (v.347), so a trade reads only the alerts of its own days (alertsNear).
       Object.keys(idx).forEach(k => { const a = idx[k], ord = a.map((x, i) => i).sort((i, j) => a[i].ms - a[j].ms || i - j); a.byMs = { ord, ms: ord.map(i => a[i].ms) }; });
       return idx;
@@ -8977,14 +9017,13 @@
     // it fits (classifyTrade), else the alert it was paired with on its day, the one
     // closest to its entry when several alert types paired it.
     function tradeAlertMap() {
-      const pair = {}, copies = sentSigs.filter(isTradeCopy);
-      Object.keys(KIND_SETUP).forEach(kind => matchSignals(kind, copies, true).forEach(p => {
-        if (!p.trade) return;
+      const pair = {}, copies = sentSigs.filter(isTradeCopy), trades = signalTrades().sort(byWhen);
+      Object.keys(KIND_SETUP).forEach(kind => matchedPairs(kind, copies, trades).forEach(p => {
         const gap = priceGap(p.trade.entry, signalEntry(p.signal)), cur = pair[p.trade.id];
         if (!cur || gap < cur.gap) pair[p.trade.id] = { kind, sig: p.signal, gap };
       }));
-      const idx = setupAlertIndex(), out = {}, bot = botOrders().length ? botMatches() : {};
-      signalTrades().forEach(t => {
+      const idx = setupAlertIndex(trades), out = {}, bot = botOrders().length ? botMatches() : {};
+      trades.forEach(t => {
         const o = bot[t.id], p = pair[t.id];
         // A trade the live bot placed is its own order's alert (lakky, 6 Dec: "it traded on 4h and 1d"): every bot order
         // is a 1D alert, but XMR / SOL / ENA / UNI went to the 4H break sent the same minute, its price a bit closer.
@@ -12311,7 +12350,15 @@
     /* =================== SIGNAL MATCHING & IMPORT =================== */
     // Broker names and alert tickers rarely agree ("IDBI Bank" vs "IDBI") —
     // compare on letters alone and accept a clear prefix either way.
+    // Kept per name (v.420): matching your trades to the alerts asked it again for every alert of the day.
+    const normSymKeep = new Map();
     function normSym(v) {
+      if (typeof v !== "string") return normSymNow(v);
+      let x = normSymKeep.get(v);
+      if (x === undefined) { if (normSymKeep.size > 5000) normSymKeep.clear(); normSymKeep.set(v, x = normSymNow(v)); }
+      return x;
+    }
+    function normSymNow(v) {
       // Quote currency and exchange suffixes are dropped, so "BTC" (a pasted alert)
       // and "BTCUSD" (Delta) compare equal. Never strips a symbol down to nothing.
       const s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -12351,21 +12398,24 @@
     // P&L in the currency the prices are in. A CoinDCX rupee book books rupees
     // on USDT prices, so its P&L is turned into dollars at the book's rate.
     function pricePnl(t) { return t.rep ? (derive(t).pnl || 0) * fxk(acct(t.accountId), "USD") : derive(t).pnl; }
-    // extra: more alerts to pair with (tradeAlertMap's trade copies of dropped symbols).
-    // A hidden book's trades are left out (Signals shows no Delta trade while Delta is hidden);
-    // allBooks keeps them, for tradeAlertMap, which fills in every trade's setup.
-    function matchSignals(kind, extra, allBooks) {
-      const want = kind || "zone", h = allBooks ? {} : hiddenBookIds();
-      const trades = signalTrades().filter(t => !h[t.accountId]).sort(byWhen);
-      const sigs = (extra && extra.length ? (state.signals || []).concat(extra) : (state.signals || [])).filter(g => (g.kind || "zone") === want);
+    // The loaded alerts by type, each with its places by day and side, kept until the list is replaced (v.420): the Dashboard,
+    // Analysis and Signals sorted every alert into days again on each draw. Every change to the alerts builds a new list.
+    let sigKindIdx = null;
+    function sigsOfKind(want) {
+      const all = state.signals || [];
+      if (!sigKindIdx || sigKindIdx.of !== all || sigKindIdx.n !== all.length) sigKindIdx = { of: all, n: all.length, by: {} };
+      const had = sigKindIdx.by[want];
+      if (had) return had;
+      const sigs = all.filter(g => (g.kind || "zone") === want), days = new Map();
+      sigs.forEach((g, i) => { let d = days.get(g.date); if (!d) days.set(g.date, d = {}); (d[g.side] || (d[g.side] = [])).push(i); });
+      return sigKindIdx.by[want] = { sigs, days };
+    }
+    // Which alert each trade took: { alert id: trade }. candsOf(date, side): the alerts of a trade's own day and side.
+    function takenBy(trades, candsOf) {
       const taken = {}; // signal id -> trade
-      // Bucket alerts by day and side once, so each trade only looks at its own
-      // day instead of scanning every alert (thousands once the scanner is loaded).
-      const byDay = {};
-      sigs.forEach(g => { const k = g.date + "|" + g.side; (byDay[k] || (byDay[k] = [])).push(g); });
       trades.forEach(t => {
         const tm = toMin(t.time);
-        const cands = (byDay[t.date + "|" + t.direction] || []).filter(g => !taken[g.id] && symbolsAgree(t.symbol, g.symbol));
+        const cands = candsOf(t.date, t.direction).filter(g => !taken[g.id] && symbolsAgree(t.symbol, g.symbol));
         if (!cands.length) return;
         const cost = g => {
           let c = g.filled === false ? 1000 : 0;
@@ -12376,7 +12426,29 @@
         cands.sort((x, y) => cost(x) - cost(y));
         taken[cands[0].id] = t;
       });
-      return sigs.map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
+      return taken;
+    }
+    // The day of the first loaded alert (of a type), or null.
+    function firstSigDate(kind) {
+      let m = null;
+      (kind ? [kind] : uniq((state.signals || []).map(g => g.kind || "zone"))).forEach(k => sigsOfKind(k).days.forEach((v, d) => { if (d && (m == null || d < m)) m = d; }));
+      return m;
+    }
+    const dayPlaces = (K, date, side) => { const d = K.days.get(date); return (d && d[side]) || []; };
+    // A hidden book's trades are left out (Signals shows no Delta trade while Delta is hidden).
+    function matchSignals(kind) {
+      const K = sigsOfKind(kind || "zone"), h = hiddenBookIds();
+      const taken = takenBy(signalTrades().filter(t => !h[t.accountId]).sort(byWhen), (d, side) => dayPlaces(K, d, side).map(i => K.sigs[i]));
+      return K.sigs.map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
+    }
+    // Only the alerts a trade took, in the alerts' order, with every book's trades (trades: signalTrades() by time) and extra
+    // alerts to pair with (tradeAlertMap's trade copies of dropped symbols). It looks at the days you traded, not at every alert.
+    function matchedPairs(kind, extra, trades) {
+      const K = sigsOfKind(kind), more = extra.filter(g => (g.kind || "zone") === kind);
+      const taken = takenBy(trades, (d, side) => dayPlaces(K, d, side).map(i => K.sigs[i]).concat(more.filter(g => g.date === d && g.side === side)));
+      const at = new Set();
+      trades.forEach(t => ["long", "short"].forEach(side => dayPlaces(K, t.date, side).forEach(i => { if (taken[K.sigs[i].id]) at.add(i); })));
+      return [...at].sort((a, b) => a - b).map(i => K.sigs[i]).concat(more.filter(g => taken[g.id])).map(sig => ({ signal: sig, trade: taken[sig.id] }));
     }
 
     /* =================== SIGNAL EDGE ANALYSIS =================== */
@@ -12434,8 +12506,10 @@
     }
     function sigKeyBox(sig) {
       if (!sig || typeof sig !== "object") return null;
-      let m = sigKeyKeep.get(sig);
-      if (!m || SIG_KEY_FIELDS.some((f, i) => m.f[i] !== sig[f])) { m = { f: SIG_KEY_FIELDS.map(f => sig[f]) }; sigKeyKeep.set(sig, m); }
+      let m = sigKeyKeep.get(sig), f = m && m.f;
+      // Field by field, in SIG_KEY_FIELDS' order: a loop over the names was an eighth of a Signals draw (v.420).
+      if (!m || f[0] !== sig.key || f[1] !== sig.symbol || f[2] !== sig.date || f[3] !== sig.time || f[4] !== sig.side || f[5] !== sig.entry || f[6] !== sig.zoneLow || f[7] !== sig.zoneHigh
+        || f[8] !== sig.stop || f[9] !== sig.rb || f[10] !== sig.kind || f[11] !== sig.market) { m = { f: SIG_KEY_FIELDS.map(x => sig[x]) }; sigKeyKeep.set(sig, m); }
       if (m.src !== undefined && (m.dm !== dcxMeta || m.dl !== demoLive)) { delete m.src; delete m.htp; delete m.h20; }
       return m;
     }
@@ -12449,11 +12523,20 @@
       sigOutMemo.set(sig, v);
       return v;
     }
+    // The exit rules in force, worked out again only when one of the settings behind them changes (v.420: once an alert before).
+    // A setting is always replaced, never edited in place (stopRaw, trailRaw, partRaw hand out new objects).
+    let outRulesKeep = null;
+    function outRules() {
+      const u = state.ui, k = outRulesKeep;
+      if (k && k.ui === u && k.scope === tgtScope && k.t === u.sigTgt && k.w === u.sigWide && k.s === u.sigStop && k.r === u.sigTrail && k.p === u.sigPart && k.f === u.sigNoFee) return k;
+      return outRulesKeep = { ui: u, scope: tgtScope, t: u.sigTgt, w: u.sigWide, s: u.sigStop, r: u.sigTrail, p: u.sigPart, f: u.sigNoFee,
+        nf: sigNoFee(), tg: tgtScope ? sigTgt() : null, mv: sigStopMove(), tr: sigTrail(), px: sigPart() };
+    }
     function outcomeNow(pair) {
-      const nf = sigNoFee(), base = scanR(pair, nf), tg = tgtScope ? sigTgt() : null;
+      const R = outRules(), nf = R.nf, base = scanR(pair, nf), tg = R.tg;
       if (!tg) return base;
       if (!base && !tgtBase(pair)) return null;
-      const o = tgtScore(pair.signal, tgtPath(pair.signal), tg, nf, sigStopMove(), sigTrail(), sigPart());
+      const o = tgtScore(pair.signal, tgtPath(pair.signal), tg, nf, R.mv, R.tr, R.px);
       return o ? { r: o.r, source: "target", label: o.label, at: o.at } : null;
     }
     // Fees: the scanner's results are after its round-trip fee, Delta's 0.02% maker in
@@ -13404,8 +13487,9 @@
     // A "Till TP / SL" walk kept before Trail TP stopped at the biggest target (no tr):
     // read again, so it is left out until then.
     function tgtPath(sig, hold) {
-      const tp = (hold || sigHold()) === "tp", ok = w => w && (!tp || w.none || w.tr) ? w : null;
-      const k = tgtHoldKey(sig, hold); return ok(tgtCache()[k] || tgtLive[k] || (bsIn ? bsWalkOf(k, sig, hold || sigHold()) : null));
+      hold = hold || sigHold();
+      const k = tgtHoldKey(sig, hold), w = (tgtMem || tgtCache())[k] || tgtLive[k] || (bsIn ? bsWalkOf(k, sig, hold) : null);
+      return w && (hold !== "tp" || w.none || w.tr) ? w : null;
     }
     // Best settings (bsWith): an alert on CoinDCX candles that are here is walked on the spot, and only the last walks are kept (v.379). They
     // were all kept before: a long search held 100,000s of them, over 1 GB.
@@ -14029,9 +14113,9 @@
       return out;
     }
     function tgtCoverNote(pairs) {
-      const graded = pairs.filter(pr => tgtBase(pr));
+      const graded = pairs.filter(pr => tgtBase(pr)), walks = graded.map(pr => tgtPath(pr.signal));
       const need = !!(sigStopRule() || sigTrailRule() || sigPartRule());
-      const have = graded.filter(pr => { const w = tgtPath(pr.signal); return w && (w.none || !need || Array.isArray(w.p)); }).length;
+      const have = walks.filter(w => w && (w.none || !need || Array.isArray(w.p))).length;
       const bits = [`${have} of ${graded.length} graded alerts have price data`];
       // NSE: candles from the sync repo's nse-candles branch (nseSeries).
       const nse = pairs.filter(pr => isNseSig(pr.signal));
@@ -14043,7 +14127,7 @@
       }
       const tg = sigTgt();
       if (tg && sigHold() === "tp") {
-        const mv = sigStopRule(), tr = sigTrailRule(), px = sigPartRule(), open = graded.filter(pr => { const w = tgtPath(pr.signal); return w && !w.none && !tgtScore(pr.signal, w, tg, false, mv, tr, px); }).length;
+        const mv = sigStopRule(), tr = sigTrailRule(), px = sigPartRule(), open = graded.filter((pr, i) => { const w = walks[i]; return w && !w.none && !tgtScore(pr.signal, w, tg, false, mv, tr, px); }).length;
         if (open) bits.push(`${open} still open (no TP or SL yet)`);
       }
       if (tgtProg) bits.push(`reading prices ${tgtProg.done}/${tgtProg.total}…`);
@@ -14798,7 +14882,9 @@
     function sigEmaPass(sig, o) {
       o = o || sigEmaOpt();
       if (!o) return true;
-      const v = sigEmaVal(sig, o);
+      return sigEmaOk(sigEmaVal(sig, o), o);
+    }
+    function sigEmaOk(v, o) {
       if (v == null) return o.rule === "ext" || o.rule === "nochop";
       if (o.rule === "stack" || o.rule === "cross") return v === 1;
       if (o.rule === "nochop") return v === 0;
@@ -14906,9 +14992,10 @@
       note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Changes this page only; a slot added on Auto trade takes it to the live bot.';
       bar.appendChild(note);
     }
+    // ok: each alert's verdict in the list's order, for the filter itself (keepBoth).
     function sigEmaCounts(pairs, o) {
-      const c = { all: pairs.length, keep: 0, none: 0, wait: 0 };
-      pairs.forEach(pr => { const v = sigEmaVal(pr.signal, o); if (v === undefined) c.wait++; else if (v === null) c.none++; if (sigEmaPass(pr.signal, o)) c.keep++; });
+      const c = { all: pairs.length, keep: 0, none: 0, wait: 0, ok: [] };
+      pairs.forEach(pr => { const v = sigEmaVal(pr.signal, o), y = sigEmaOk(v, o); if (v === undefined) c.wait++; else if (v === null) c.none++; if (y) c.keep++; c.ok.push(y); });
       return c;
     }
     // BTC volatility and ADX (v.327, lakky, 2026-12-16: "Add both", after the indicator research in
@@ -14988,14 +15075,14 @@
     }
     function sigVolPass(sig, x) {
       if (!x) return true;
-      const v = sigIndVal(sig, "btc", "atrRel");
-      return v == null || v <= x;
+      return sigVolOk(sigIndVal(sig, "btc", "atrRel"), x);
     }
+    function sigVolOk(v, x) { return v == null || v <= x; }
     function sigAdxPass(sig, o) {
       if (!o) return true;
-      const v = sigIndVal(sig, "coin", "adx");
-      return v == null || (o.rule === "gt" ? v <= o.lvl : v >= o.lvl);
+      return sigAdxOk(sigIndVal(sig, "coin", "adx"), o);
     }
+    function sigAdxOk(v, o) { return v == null || (o.rule === "gt" ? v <= o.lvl : v >= o.lvl); }
     function setSigVol(x) { state.ui.sigVol = sigVolParse(x) ? String(sigVolParse(x)) : ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
     function setSigAdx(patch) {
       const o = sigAdxParse(state.ui.sigAdx) || { rule: "", lvl: 30 }, x = Object.assign({}, o, patch);
@@ -15003,10 +15090,10 @@
       state.ui.sigAdx = x.rule ? (sigAdxParse(x.rule + "|" + x.lvl) || {}).k || "" : "";
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
-    // cnt: { all, keep, none, wait } before / after the row.
+    // cnt: { all, keep, none, wait } before / after the row; pass(value) says who stays (ok, as sigEmaCounts').
     function sigIndCounts(pairs, src, f, pass) {
-      const c = { all: pairs.length, keep: 0, none: 0, wait: 0 };
-      pairs.forEach(pr => { const v = sigIndVal(pr.signal, src, f); if (v === undefined) c.wait++; else if (v === null) c.none++; if (pass(pr.signal)) c.keep++; });
+      const c = { all: pairs.length, keep: 0, none: 0, wait: 0, ok: [] };
+      pairs.forEach(pr => { const v = sigIndVal(pr.signal, src, f), y = pass(v); if (v === undefined) c.wait++; else if (v === null) c.none++; if (y) c.keep++; c.ok.push(y); });
       return c;
     }
     function sigIndNote(bar, id, cnt) {
@@ -15211,11 +15298,11 @@
       state.ui.sigNews = m === "keep" ? "keep" : m === "skip" && n === SIG_NEWS_DEF ? "" : m + ":" + n;
       sigVisible = SIG_PAGE; save(); renderSignalsTable();
     }
-    // cnt: { all, near: { min: trades within min } } before the News row.
-    function renderSigNewsBar(pairs) {
+    // ds: each alert's minutes to the nearest release (sigNewsDist), before the News row.
+    function renderSigNewsBar(ds) {
       const bar = document.getElementById('sigNewsBar');
       if (!bar) return;
-      const r = sigNewsRaw(), ds = pairs.map(sigNewsDist), trades = ds.filter(d => d != null).length;
+      const r = sigNewsRaw(), trades = ds.filter(d => d != null).length;
       const near = m => ds.filter(d => d != null && d <= m).length;
       bar.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
       bar.title = "US CPI / PPI (08:30 New York) and FOMC (14:00 New York) releases. In: every trade counts. No trades: leave out trades that filled within the minutes picked, before or after a release. Only: just those trades. The fill is the walk's 15m candle with Exit at, else the scanner's fill candle (wider).";
@@ -15255,7 +15342,7 @@
     function sigGradePass(sig, k) { return !k || hasSel(k, sigGradeOf(sig)); }
     function sigGradeLabel(k) { return "Grade " + selOf(k, SIG_GRADES).join(" + "); }
     function setSigGrade(k) { state.ui.sigGrade = !k ? "" : toggleSel(sigGradeKey(), k, SIG_GRADES); if (selOf(state.ui.sigGrade, SIG_GRADES).length === 3) state.ui.sigGrade = ""; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
-    function sigGradeCounts(pairs) { const c = { all: pairs.length }; pairs.forEach(pr => { const k = sigGradeOf(pr.signal); if (k) c[k] = (c[k] || 0) + 1; }); return c; }
+    function sigGradeCounts(grades) { const c = { all: grades.length }; grades.forEach(k => { if (k) c[k] = (c[k] || 0) + 1; }); return c; }
     function renderSigGradeBar(kind, cnt) {
       const wrap = document.getElementById('sigGradeWrap'), bar = document.getElementById('sigGradeBar');
       if (!wrap || !bar) return;
@@ -18925,7 +19012,7 @@
     function renderRuleScorecard(rows, cur) {
       const host = document.getElementById('anRules');
       if (!host) return;
-      const firstSig = (state.signals || []).map(g => g.date).sort()[0] || null;
+      const firstSig = firstSigDate();
       rows.forEach(x => { x.alertKnown = !!firstSig && x.t.date >= firstSig; });
       const head = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Rule scorecard</h3></div>';
       const brokeAny = x => AN_RULES.some(r => (!r.applies || r.applies(x)) && r.broke(x));
@@ -22519,8 +22606,9 @@
     function mktBiasOn(date, time) {
       const c = mktCache(), tf = mktTf(), today = utcDay();
       if (!mktBiasMemo || mktBiasMemo.byDate !== c.byDate || mktBiasMemo.h4 !== c.h4 || mktBiasMemo.at !== c.fetchedAt || mktBiasMemo.tf !== tf || mktBiasMemo.today !== today) mktBiasMemo = { byDate: c.byDate, h4: c.h4, at: c.fetchedAt, tf, today, m: new Map() };
-      const k = date + ' ' + (time || ''), m = mktBiasMemo.m;
-      if (m.has(k)) return m.get(k);
+      const k = time || ''; let m = mktBiasMemo.m.get(date);
+      if (!m) mktBiasMemo.m.set(date, m = new Map());
+      const had = m.get(k); if (had !== undefined) return had;
       const h = mkt4hBiasAt(date, time), t = h ? null : mktTrendOn(mktDayOf(date, time)), v = h || (t ? t.bias : null);
       m.set(k, v);
       return v;
@@ -26944,6 +27032,7 @@
     function sortSignals() {
       const at = g => (g.date || "") + " " + (g.time || ""), id = g => g.key || g.id || "", by = (x, y) => x < y ? -1 : x > y ? 1 : 0;
       state.signals.sort((a, b) => by(at(a), at(b)) || by(id(a), id(b)));   // one minute: by key, so every device has one order
+      sigKindIdx = setupIdxMemo = null;   // sorted in place: the places kept from before are another order's
     }
 
     // zone_rebuild_meta.json / fibtl_rebuild_meta.json -> { cutoff: "YYYY-MM-DD HH:MM" IST, closed, from, builtAt } or null.
@@ -30878,6 +30967,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.420', pr: 325, title: 'Faster everywhere, nothing removed', pts: ['Opening the journal no longer freezes the page: the alerts load in small steps, so the longest stall on a slow phone went from about 4 seconds to about 1.', 'Dashboard, Analysis and Signals draw faster, also after every filter tap.', 'Same features and same numbers: every view was compared with the version before.'] },
       { v: '2026-12-26.419', pr: 324, title: 'Every amount follows ₹ / $, and the menu shows the balance date', pts: ['The balance in the menu follows ₹ / $ on every Dashboard page and shows when it was read. On Open positions and other pages without the chart it stayed on an example figure, $29.45.', 'The Demo account follows ₹ / $ too: its amounts are converted, and so are the Demo lines on top of Signals and the Estimator. Before, it had a currency of its own.', 'Trade details, Trading Books, the CoinDCX import and report totals show only the currency you picked.'] },
       { v: '2026-12-26.418', pr: 323, title: 'Skipped alerts: Saved you or Cost you', pts: ['Signals → Auto trade → Skipped says it in words: Saved you (the alerts would have lost) or Cost you (they would have won), on every reason, every alert and the total.', 'Green is now good for you and red is bad on this page. The numbers are the same.'] },
       { v: '2026-12-26.417', pr: 321, title: 'Locked page: only Log in and About', pts: ['Without a login, no Settings section opens any more', 'One box takes a guest link or your setup code', 'Only this journal\'s own private repository opens it'] },
