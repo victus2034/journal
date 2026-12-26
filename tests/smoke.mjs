@@ -16081,6 +16081,150 @@ async function storageFullRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('storage full: ' + e); });
 }
 
+// Users (v.414): devices.json lists each connected device; Remove signs one out and clears its copy, never the
+// Study journal's keys on the same site; Keep takes it back; Disconnect leaves the list; an unreadable list is left alone.
+async function usersRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); }, REPO = 'me/sync', files = {};
+  const hub = async route => {
+    const req = route.request(), u = new URL(req.url()), name = u.pathname.replace('/repos/' + REPO + '/contents/', '');
+    const reply = (status, data) => route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (!/^(journal|devices)\.json$/.test(name)) return reply(404, {});
+    const f = files[name];
+    if (req.method() === 'GET') return f ? reply(200, { sha: f.sha, size: f.text.length, content: Buffer.from(f.text).toString('base64') }) : reply(404, {});
+    const p = JSON.parse(req.postData()); if ((f ? f.sha : undefined) !== p.sha) return reply(409, {});
+    const text = Buffer.from(p.content, 'base64').toString('utf8'); files[name] = { text, sha: crypto.createHash('sha1').update(text + Math.random()).digest('hex') };
+    reply(200, { content: { sha: files[name].sha } });
+  };
+  const devs = () => JSON.parse(files['devices.json'].text).devices, find = re => Object.entries(devs()).find(([, d]) => re.test(d.name));
+  const open = async (opts, trades) => {
+    const ctx = await browser.newContext(Object.assign({ timezoneId: 'Asia/Kolkata' }, opts));
+    await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => r.abort());
+    await ctx.route('https://api.github.com/**', hub);
+    const s = Object.assign({}, seed, { trades, sync: { token: 't', repo: REPO, branch: 'main', auto: false, lastAt: '', lastSha: '' } });
+    await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.gemini', '{"key":"k"}'); localStorage.setItem('examJournal', 'study'); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(s));
+    const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message)); page.on('dialog', d => d.accept());
+    await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => !!devList); return { ctx, page };
+  };
+  const A = await open({ viewport: { width: 1366, height: 900 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36' }, seed.trades);
+  const PH = { viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1' };
+  const B = await open(PH, []);
+  const a = A.page, b = B.page, list = p => p.evaluate(async () => { await devTick(true); openSettings('connect', 'users'); return { badge: usersBadge.innerText, on: [...document.querySelectorAll('#usersOn [data-dev]')].map(x => x.innerText.replace(/\s+/g, ' ')), out: [...document.querySelectorAll('#usersOut [data-dev]')].map(x => x.innerText.replace(/\s+/g, ' ')) }; });
+  try {
+    await a.evaluate(() => syncNow({ quiet: true })); await b.evaluate(() => syncNow({ quiet: true }));
+    const N = await a.evaluate(() => state.trades.length); check(N > 0 && await b.evaluate(() => state.trades.length) === N, 'the phone has the trades');
+    let l = await list(a);
+    check(l.badge === '2 connected · 2 seen this week' && /^Windows PC · Chrome Added .* last seen now This device$/.test(l.on[0]) && /^iPhone · Safari New Added .* Remove$/.test(l.on[1]) && !l.out.length, 'the list: ' + JSON.stringify(l));
+    // Checked again within the hour: nothing to save.
+    const sha = files['devices.json'].sha; await list(b); check(files['devices.json'].sha === sha, 'no save for a second look');
+    // Remove, take it back, remove for good.
+    const click = async t => { await a.click('#view-data [data-dev] button:has-text("' + t + '")'); await a.waitForFunction(() => !devBusy); };
+    await click('Remove'); check(find(/iPhone/)[1].removed && /not signed out yet/.test((await list(a)).out[0]), 'marked removed');
+    await click('Keep'); await list(b); check(!find(/iPhone/)[1].removed && await b.evaluate(() => syncReady()), 'kept, still signed in');
+    await click('Remove');
+    // It has a trade nobody has seen: it goes with the copy, and never reaches the journal.
+    const before = files['journal.json'].sha;
+    await b.evaluate(() => { state.trades.push(stamp(Object.assign({}, state.trades[0], { id: 'late1' }))); save(); devAt = 0; });
+    await Promise.all([b.waitForEvent('load'), b.evaluate(() => { syncNow({ quiet: true }); })]);
+    await b.waitForFunction(() => typeof state === 'object' && !!state && localStorage.getItem('vj.removed') === '2');
+    const w = await b.evaluate(async () => { await signalsReady; return { sync: syncReady(), trades: state.trades.length, ai: localStorage.getItem('tapeAndTarget.gemini'), study: localStorage.getItem('examJournal'), locked: (window.__scannerOpen = false, scannerLocked()), note: storageAlert.innerText, left: Object.values(localStorage).some(v => /"token":"t"/.test(v)) }; });
+    check(!w.sync && !w.trades && !w.ai && w.study === 'study' && w.locked && /was removed/.test(w.note) && !w.left, 'signed out and cleared: ' + JSON.stringify(w));
+    check(files['journal.json'].sha === before && !/late1/.test(files['journal.json'].text), 'a removed device sends nothing');
+    l = await list(a); check(l.badge.startsWith('1 connected') && /signed out/.test(l.out[0]) && !/Keep/.test(l.out[0]), 'signed out on the list: ' + JSON.stringify(l));
+    // Connected again: a new line on the list, the notice gone.
+    await b.evaluate(async r => { state.sync = { token: 't', repo: r, branch: 'main', auto: false, lastAt: '', lastSha: '' }; await syncNow({ quiet: true }); }, REPO);
+    check(await b.evaluate(() => state.trades.length) === N && await b.evaluate(() => localStorage.getItem('vj.removed')) === null && Object.values(devs()).filter(d => /iPhone/.test(d.name)).length === 2, 'back in as a new device');
+    await b.evaluate(() => disconnectSync()); await b.waitForTimeout(500);
+    check(Object.values(devs()).filter(d => /iPhone/.test(d.name) && !d.removed).length === 0 && await b.evaluate(() => state.trades.length) === N, 'Disconnect leaves the list and keeps the trades');
+    // A list that can't be read is never written over, and the journal still syncs.
+    files['devices.json'] = { text: '{"devices":', sha: 'torn' };
+    const s = await a.evaluate(async () => { devAt = 0; const r = await syncNow({ quiet: true }); return [r.ok, devErr]; });
+    check(s[0] === true && /Couldn't read/.test(s[1]) && files['devices.json'].sha === 'torn', 'a torn list: ' + JSON.stringify(s));
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await A.ctx.close(); await B.ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Users: connected devices listed, Remove signs one out');
+  errs.forEach(e => { console.log('     ' + e); failures.push('users: ' + e); });
+}
+
+// Guests (v.415): a link and passcode to Signals, never to a trade. The guest's token reads only the guest list's own repo
+// (one that can read the journal, or write, is refused); Analysis is empty, Dashboard, Settings and the bot are closed;
+// removed, or the token deleted, the page locks.
+async function guestRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); }, SYNC = 'me/sync', GUEST = 'me/journal-guest', files = {}, seen = [];
+  // What each token may do in each repo: r reads, w also writes.
+  const tokens = { own: { [SYNC]: 'w' }, ro: { [GUEST]: 'r' }, both: { [SYNC]: 'r', [GUEST]: 'r' }, rw: { [GUEST]: 'w' } };
+  const hub = async route => {
+    const req = route.request(), u = new URL(req.url()), m = u.pathname.match(/^\/repos\/([^/]+\/[^/]+)\/contents\/(.+)$/), tok = ((await req.allHeaders()).authorization || '').replace('Bearer ', '');
+    const reply = (status, data) => route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (tok === 'ro') seen.push(req.method() + ' ' + u.pathname);
+    if (!tokens[tok]) return reply(401, { message: 'Bad credentials' });
+    const may = m && tokens[tok][m[1]], f = m && files[m[1] + '/' + m[2]];
+    if (!may) return reply(404, {});
+    if (req.method() === 'GET') return f ? reply(200, { sha: f.sha, size: f.text.length, content: Buffer.from(f.text).toString('base64') }) : reply(404, {});
+    if (may !== 'w') return reply(403, { message: 'Resource not accessible by personal access token' });
+    const p = JSON.parse(req.postData()); if ((f ? f.sha : undefined) !== p.sha) return reply(409, {});
+    const text = Buffer.from(p.content, 'base64').toString('utf8'), sha = crypto.createHash('sha1').update(text + Math.random()).digest('hex'); files[m[1] + '/' + m[2]] = { text, sha };
+    reply(200, { content: { sha } });
+  };
+  const open = async (state, url = base) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => r.abort());
+    await ctx.route('https://api.github.com/**', hub);
+    await ctx.addInitScript(() => { window.__scannerOpen = false; });
+    if (state) await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
+    const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message)); page.on('dialog', d => d.accept());
+    page.setDefaultTimeout(10000);
+    await page.goto(url, { waitUntil: 'load' }); return page;
+  };
+  const out = p => p.waitForFunction(() => typeof state === 'object' && !!state && localStorage.getItem('vj.removed') === '3');
+  const enter = async (p, pass) => { await p.waitForSelector('#mGuestPass'); await p.fill('#mGuestPass', pass); await p.click('#modalSheetSaveBtn'); };
+  const a = await open(Object.assign({}, seed, { sync: { token: 'own', repo: SYNC, branch: 'main', auto: false, lastAt: '', lastSha: '' } }));
+  let g, h;
+  try {
+    await a.evaluate(() => syncNow({ quiet: true })); const n = await a.evaluate(() => { openSettings('connect', 'users'); return state.trades.length; }), before = files[SYNC + '/journal.json'].sha;
+    const make = async (name, tok) => {
+      await a.evaluate(() => openGuest()); await a.fill('#mGuestName', name); if (tok) await a.fill('#mGuestTok', tok); await a.click('#modalSheetSaveBtn');
+      await a.waitForFunction(() => document.getElementById('mGuestLink') || !document.getElementById('mGuestErr').classList.contains('hidden'));
+      return a.evaluate(() => document.getElementById('mGuestLink') ? { link: mGuestLink.value, pass: mGuestCode.value } : mGuestErr.innerText);
+    };
+    check(/own token/.test(await make('Ravi', 'own')) && /steps 1 and 2/.test(await make('Ravi', 'ro')), 'own token refused; the guest repo is needed first');
+    tokens.own[GUEST] = 'w';
+    const bad = [await make('Ravi', 'both'), await make('Ravi', 'rw'), await make('Ravi', 'nope')];
+    check(/can read your trades/.test(bad[0]) && /can change the guest list/.test(bad[1]) && /doesn't know/.test(bad[2]), 'tokens that open too much are refused: ' + bad.join(' | '));
+    const k = await make('Ravi', 'ro'); await a.click('#modalSheetSaveBtn'); const k2 = await make('Sam'); // the token is kept for the next guest
+    check(k.link && k.link.startsWith(base) && /^\w{4}-\w{4}-\w{4}$/.test(k.pass) && k2.pass !== k.pass && files[SYNC + '/journal.json'].sha === before, 'two links, journal untouched: ' + JSON.stringify(k));
+    check(/2 guests/.test(await a.evaluate(() => usersBadge.innerText)) && !/"ro"|own/.test(files[GUEST + '/guests.json'].text), 'counted, no token on GitHub');
+    seen.length = 0;
+    // The guest: a wrong passcode, then the right one in small letters.
+    g = await open(null, k.link); await enter(g, 'AAAA-AAAA-AAAA'); await g.waitForFunction(() => /Wrong passcode/.test(mGuestErr.innerText));
+    check(await g.evaluate(() => location.hash) === '', 'the link leaves the address bar');
+    await enter(g, k.pass.toLowerCase()); await g.waitForFunction(() => modalSheet.classList.contains('hidden'));
+    const v = await g.evaluate(async () => {
+      const tabs = ['dashboard', 'signals', 'analysis', 'calculator', 'data'], on = () => tabs.filter(t => !document.getElementById('view-' + t).classList.contains('hidden')).join(), at = tabs.map(t => { switchTab(t); return on(); }).join();
+      setSigKind('auto'); await syncNow({ quiet: true });
+      return { at, n: state.trades.length, bar: document.getElementById('guestBar').innerText, nav: tabs.filter(t => document.getElementById('navTab-' + t).getClientRects().length).join(), bal: document.querySelector('.hdr-balbox').getClientRects().length, kind: sigKind(), locked: scannerLocked(), bot: botOrders().length };
+    });
+    check(!v.n && /Guest view for Ravi/.test(v.bar) && v.nav === 'signals,analysis,calculator' && !v.bal && v.kind !== 'auto' && !v.locked && !v.bot && v.at === 'signals,signals,analysis,calculator,signals', 'the guest view: ' + JSON.stringify(v));
+    const mine = await a.evaluate(() => state.trades.slice(0, 20).map(t => t.id)), held = await g.evaluate(() => document.body.innerText + Object.values(localStorage).join());
+    check(n > 0 && !mine.some(id => held.includes('"id":"' + id + '"')) && !held.includes(SYNC), 'nothing of the journal on the guest page: ' + [n, held.includes(SYNC)]);
+    await g.reload({ waitUntil: 'load' }); await g.waitForFunction(() => state && document.body.classList.contains('vj-guest') && document.getElementById('view-dashboard').classList.contains('hidden'));
+    const other = seen.filter(x => !/^GET \/repos\/me\/journal-guest\//.test(x)); check(seen.length > 0 && !other.length, 'the guest token only ever reads the guest repo: ' + other);
+    // On a browser with a journal of its own the link opens nothing.
+    h = await open(seed, k2.link); await h.waitForTimeout(400);
+    check(await h.evaluate(() => !guestOn() && modalSheet.classList.contains('hidden') && state.trades.length) === n, 'never over a journal already there');
+    // Removed: locked on the next look, and the link opens nothing any more.
+    await a.evaluate(() => closeModalSheet()); await a.click('[data-guest]:has-text("Ravi") button'); await a.waitForFunction(() => !devBusy);
+    await Promise.all([g.waitForEvent('load'), g.evaluate(async () => { await devP; devAt = 0; devTick(); })]); await out(g);
+    check(await g.evaluate(() => !syncReady() && scannerLocked() && /guest access .* ended/.test(storageAlert.innerText)), 'a removed guest is out');
+    await g.goto('about:blank'); await g.goto(k.link, { waitUntil: 'load' }); await enter(g, k.pass); await g.waitForFunction(() => /has ended/.test(mGuestErr.innerText));
+    // The token deleted on GitHub: out too, without the list.
+    await h.context().close(); h = await open(null, k2.link); await enter(h, k2.pass); await h.waitForFunction(() => guestOn() && modalSheet.classList.contains('hidden')); delete tokens.ro;
+    await Promise.all([h.waitForEvent('load'), h.evaluate(async () => { await devP; devAt = 0; devTick(); })]); await out(h);
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  for (const p of [a, g, h]) if (p) await p.context().close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Guests: Signals by link and passcode, never a trade, removed for real');
+  errs.forEach(e => { console.log('     ' + e); failures.push('guests: ' + e); });
+}
+
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
@@ -16095,7 +16239,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, storageFullRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, storageFullRun, usersRun, guestRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
