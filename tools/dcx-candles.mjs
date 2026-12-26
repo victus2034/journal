@@ -50,6 +50,9 @@ export const STARTS = { '15m': '2023-02-01', '1d': '2021-01-01' };
 const OLD_15M_START = '2024-11-01';
 // Binance's 15m from here (BTC's 4h trend and a 1D candle SL warm up before the first alert, 1 Jan 2020).
 const BN_15M_START = '2019-11';
+// Names that were another coin before (LIT was Litentry until Jan 2025, PUMP another token until Jul 2025): only candles from
+// the present coin's first CoinDCX day count, and nothing is fetched from before it. The scanner's COINDCX_CANDLE_STARTS.
+export const COIN_STARTS = { LIT: '2026-03-17', PUMP: '2025-11-05' };
 const sec = d => Date.parse(d + 'T00:00:00Z') / 1000;
 export const monthOf = t => new Date(t * 1000).toISOString().slice(0, 7);
 
@@ -177,13 +180,14 @@ export async function main(nowMs = Date.now()) {
       const b = todo.shift(), pair = 'B-' + b + '_USDT', was = idx.coins[b] || {};
       try {
         // 15m: from the last candle kept (asked again, laid over it) or STARTS.
-        const from15 = was.last ? was.last : sec(STARTS['15m']);
+        const born = COIN_STARTS[b] ? sec(COIN_STARTS[b]) : 0;
+        const from15 = was.last ? was.last : Math.max(born, sec(STARTS['15m']));
         const rows = await readAll(pair, '15m', from15, now);
         // Backfill: a coin asked only from a later start gets the months before it, once. Those
         // months are new files (never checked out), and the backfill ends where the kept ones start.
         const asked = was.last ? (was.from || sec(OLD_15M_START)) : sec(STARTS['15m']);
         const older = was.last && asked > sec(STARTS['15m']) ? (await readAll(pair, '15m', sec(STARTS['15m']), asked)).filter(r => r[0] < asked) : [];
-        const d1From = was.d1Last ? was.d1Last : sec(STARTS['1d']);
+        const d1From = was.d1Last ? was.d1Last : Math.max(born, sec(STARTS['1d']));
         const days = await readAll(pair, '1d', d1From, now);
         if (!rows.length && !days.length && !was.last) { none++; continue; }
         const months = byMonth(rows);
@@ -205,6 +209,7 @@ export async function main(nowMs = Date.now()) {
         if (older.length) c.first = Math.min(c.first || Infinity, older[0][0]);
         if (rows.length) { c.first = Math.min(c.first || Infinity, rows[0][0]); c.last = Math.max(c.last || 0, rows[rows.length - 1][0]); }
         if (days.length) { c.d1First = Math.min(c.d1First || Infinity, days[0][0]); c.d1Last = Math.max(c.d1Last || 0, days[days.length - 1][0]); }
+        if (born && c.first && c.bn == null) c.bn = c.first;
         idx.coins[b] = c;
         read++;
       } catch (e) { failed++; console.log('skip ' + b + ': ' + e.message); }
