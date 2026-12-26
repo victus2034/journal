@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.427">
+  <meta name="app-version" content="2026-12-26.428">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1792,6 +1792,8 @@
     @media (min-width:1280px) and (max-width:1439.98px){.vt-top.vt-q :is(th,td){padding-left:.2rem;padding-right:.2rem;font-size:12.5px}.vt-top.vt-q th{font-size:10.5px;letter-spacing:0}.vt-top.vt-q th[data-q=n]{width:48px}.vt-top.vt-q th[data-q=k]{width:42px}.vt-top.vt-q th[data-q=e]{width:56px}.vt-top.vt-q th[data-q=w]{width:54px}.vt-top.vt-q th[data-q=r]{width:92px}.vt-top.vt-q th[data-q=a]{width:46px}.vt-top.vt-q th[data-q=d]{width:60px}.vt-top.vt-q th[data-q=l]{width:52px}.vt-top.vt-q th[data-q=o]{width:48px}.vt-top.vt-q th[data-q=z]{width:52px}.vt-top.vt-q th[data-q=f]{width:46px}.vt-top.vt-q th[data-q=m]{width:58px}.vt-top.vt-q th[data-q=b]{width:48px}.vt-top.vt-q th:last-child{width:72px}}
     @media (min-width:1100px) and (max-width:1279.98px){.vt-ps.vt-q :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-ps.vt-q th:last-child{width:185px}}
     @media (min-width:1100px) and (max-width:1279.98px){.vt-aw.vt-q :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-aw.vt-q th:nth-child(1){width:104px}.vt-aw.vt-q th:nth-child(14){width:92px}.vt-aw.vt-q th:last-child{width:42px}.vt-aw.vt-q th:is([data-q=n],[data-q=k]){width:48px}.vt-aw.vt-q th:is([data-q=e],[data-q=w],[data-q=d]){width:62px}.vt-aw.vt-q th[data-q=y]{width:66px}.vt-aw.vt-q th[data-q=u]{width:76px}}
+    .bs-of{font-style:normal;font-weight:400;font-size:.78em;color:var(--mut)}.bs-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem 1.6rem;padding:.7rem .9rem;margin-bottom:.8rem;font-size:13px}.bs-key p{color:var(--mut);line-height:1.4}.bs-key p b{color:var(--txt)}@media (max-width:760px){.bs-key{grid-template-columns:1fr}}
+    @media (min-width:1100px){.vt-aw.vt-q.vt-aw th[data-q=x],.vt-aw.vt-q.vt-aw th[data-q=y]{width:86px}.vt-aw.vt-q.vt-aw th[data-q=u]{width:78px}.vt-ps.vt-q.vt-ps th:nth-child(10){width:86px}}
     /* Every way: the best mix in two lines with Show all, and column titles that sort (cards have a Sort by list instead) */
     .bs-w>span{display:block}
     .bs-w.cut>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -21411,7 +21413,18 @@
     let bsPastLine = Promise.resolve(), bsPastAsked = false;
     function bsPastLoad() {
       if (bsPastAsked) return; bsPastAsked = true; bsBeatRead();
-      bsPastLine = bsPastLine.then(async () => { let v = null; try { v = await idbGet(BS_PAST); } catch (e) { /* none */ } BS.past = Array.isArray(v) ? v.filter(x => x && x.id) : []; renderBestCard(); });
+      bsPastLine = bsPastLine.then(async () => { let v = null; try { v = await idbGet(BS_PAST); } catch (e) { /* none */ } BS.past = Array.isArray(v) ? v.filter(x => x && x.id) : []; renderBestCard(); await bsPastRule(); });
+    }
+    // Runs of Compare every way kept before v.428 named their best row by the fair test alone: named again by today's rule, once.
+    async function bsPastRule() {
+      const old = BS.past.filter(x => x.type === "all" && x.near === undefined); if (!old.length) return;
+      for (const m of old) {
+        let d = null; try { d = await idbGet(BS_PAST + ":" + m.id); } catch (e) { /* left as it is */ }
+        if (!d || !d.got) continue;
+        const top = bsWayPick(bsPastWays(d)); m.near = !top.best; if (top.row) m.best = top.row;
+      }
+      try { await idbPut(BS_PAST, BS.past); } catch (e) { /* done again next time */ }
+      renderBestCard();
     }
     function bsPastPut(meta, data) {
       let copy; try { copy = structuredClone(data); } catch (e) { return; }
@@ -21429,8 +21442,8 @@
     // A search that was stopped is not kept in it: it is run again when the rest are.
     function bsPastAll(p, all) {
       const rows = all.rows.filter(x => !x.stopped), got = Object.fromEntries(Object.entries(p.got).filter(x => !x[1].stopped)), mine = p.mine && !p.mine.res.stopped ? p.mine : null; if (!rows.length) return;
-      const ok = rows.filter(x => !bsRowOut(x) && x.fair && x.fair.n && x.v && x.v.k !== "none"), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null) || rows.find(x => x.st) || null;
-      bsPastPut({ id: p.id, type: "all", at: all.t0, kind: p.tab.sigKind || "zone", view: bsPastView(p.tab.sigKind || "zone", p.tab), opt: { mode: all.mode, rank: all.rank }, sig: all.sig, n: rows.length, total: all.total, best: top, line: bsOptLine() },
+      const top = bsWayPick(rows), one = top.row || rows.find(x => x.st) || null;
+      bsPastPut({ id: p.id, type: "all", at: all.t0, kind: p.tab.sigKind || "zone", view: bsPastView(p.tab.sigKind || "zone", p.tab), opt: { mode: all.mode, rank: all.rank }, sig: all.sig, n: rows.length, total: all.total, best: one, near: !top.best, line: bsOptLine() },
         { id: p.id, opt: p.opt, tab: p.tab, got, mine, sig: all.sig, total: all.total, mode: all.mode, rank: all.rank });
     }
     // The rows of a kept Compare every way: each Best means, then each search kind.
@@ -21502,6 +21515,17 @@
     const bsRowLate = x => { const s = x.st, f = x.safe; return !s || !s.n || !f ? [] : bsLate(s, f).concat(f.lim && s.ddp > f.lim ? "fall" : [], f.mpos && bsNotUp(s) ? "mpos" : []); };
     // Outside a limit you set: never a row to follow while another is inside them all.
     const bsRowOut = x => !!(x.low || x.ddx || x.lsx || x.wrx || bsRowLate(x).length);
+    // Fair test and Walk-forward out of 10 (v.428), on one fixed scale, so a mix keeps its rating whatever the other rows are: R a
+    // trade on alerts the search never saw, BS_RATE_R a point: 10 = +0.40R or more, 5 = +0.20R, 1 = +0.04R or less. x: { n, avg }.
+    const BS_RATE_R = 0.04, bsRate = x => !x || !(x.n >= BS_MIN_N) || x.avg == null || !isFinite(x.avg) ? null : Math.max(1, Math.min(10, x.avg / BS_RATE_R));
+    const bsRateTxt = v => v == null ? '' : v.toFixed(1).replace(/\.0$/, '') + '/10';
+    // The best row of Compare every way, one rule for every place that names it (v.428): Holds up, then every walk-forward stretch
+    // up, then the highest fair test. best: false = it is only the nearest, no row passes the first two.
+    function bsWayPick(rows) {
+      const grade = x => ({ ok: 2, weak: 1 })[x.v.k] || 0, up = x => x.wf ? x.wf.up : 0, by = (a, b) => grade(a) - grade(b) || up(a) - up(b) || (Math.abs(a.fair.avg - b.fair.avg) > 1e-9 ? a.fair.avg - b.fair.avg : 0);
+      const row = rows.filter(x => !bsRowOut(x) && x.fair && x.fair.n && x.v && x.v.k !== 'none').reduce((b, x) => !b || by(x, b) > 0 ? x : b, null);
+      return { row, best: !!row && row.v.k === 'ok' && up(row) === BS_WF.length };
+    }
     // The limits as one text, to tell that they changed since a search ran.
     const bsLimKey = f => [f.lim, f.mpos, f.every, f.wait, f.floor, f.dd, f.ls, f.wr].map(v => v || 0).join("|");
     // The limits in saved options (o: as in state.ui.bsOpt), named as a result keeps them.
@@ -21607,7 +21631,7 @@
       if (a && a.running) h += '<p class="bs-allp">Running ' + (a.done || 0) + ' of ' + a.total + (a.now ? ' · ' + esc(a.now) : '') + '…</p>';
       if (!a || !a.rows.length) return h + '</div>';
       if (a.sig !== bsSig()) h += '<p class="bs-allp bs-acc">Your settings or the alerts changed since this ran: Run again for numbers that match.</p>';
-      const ok = a.running ? [] : a.rows.filter(x => x.fair && x.fair.n && x.v && x.v.k !== 'none'), top = ok.reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null);
+      const pick = a.running ? null : bsWayPick(a.rows), top = pick && pick.best ? pick.row : null;
       const tn = v => v == null || !isFinite(v) ? '' : v > 0 ? ' class="g"' : v < 0 ? ' class="r"' : '';
       const grpName = { rank: 'Each Best means (search: ' + esc(bsModeOf(a.mode).label) + ')', mode: 'Each search (Best means: ' + esc(bsRankOf(a.rank).label) + ')' };
       let g = '';
@@ -21615,7 +21639,7 @@
       a.rows.forEach((x, i) => {
         if (x.grp !== g) { g = x.grp; h += '<tr class="grp"><td colspan="11">' + grpName[g] + '</td></tr>'; }
         const best = top && x.key === top.key;
-        h += '<tr data-bsall="' + x.grp + ':' + x.k + '"' + (best ? ' class="best"' : '') + '><td><b>' + esc(x.label) + '</b>' + (best ? ' <i>Best fair test</i>' : '') + (x.ran && x.ran !== x.mode ? '<div class="d">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</div>' : '') + (x.stopped ? '<div class="d">stopped early</div>' : '') + '</td>';
+        h += '<tr data-bsall="' + x.grp + ':' + x.k + '"' + (best ? ' class="best"' : '') + '><td><b>' + esc(x.label) + '</b>' + (best ? ' <i>Best</i>' : '') + (x.ran && x.ran !== x.mode ? '<div class="d">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</div>' : '') + (x.stopped ? '<div class="d">stopped early</div>' : '') + '</td>';
         if (x.err) { h += '<td class="d" colspan="11">' + esc(x.err) + '</td></tr>'; return; }
         const st = x.st || {}, f = x.fair, w = x.wf;
         h += '<td class="d">' + (x.diff.length ? x.diff.map(d => esc(d.label) + ' ' + esc(bsShort(d))).join(' · ') : 'your settings now') + '</td>'
@@ -21805,6 +21829,8 @@
         'Alerts with no trade are left out of every number and counted in the Data line: entry never reached, still open, no price data, and a stop on the wrong side of the entry (bad data).',
         'Only settings the tab can really show (no crypto market on an NSE channel, no Coins where there are no coins, no level without alerts).',
         '<b>Fair test:</b> the same search on the older 60% of the alerts only, then read on the newest 40% it never saw. This is the number to trust.',
+        '<b>Walk-forward:</b> the same test ' + BS_WF.length + ' times: learn from the past, trade the next stretch, move on. Stretches up = how many of them made money.',
+        '<b>Rating out of 10:</b> the R a trade in that test, on one fixed scale: 10 = +0.40R or more, 5 = +0.20R, 1 = +0.04R or less, or a loss. Under ' + BS_MIN_N + ' trades gets no rating.',
         '<b>Better than mine</b> scores your settings 100 on the same dates. More R at the weaker half\'s pace, more trades won, a smaller fall and fewer months lost lift a mix above it. Winning less often than yours costs it extra.',
         '<b>Least Net R</b> leaves out a mix that makes less a month than you ask (near yours at first), so 180 safe trades that earn nothing cannot win. The older 60% and each walk-forward cut are held to what yours made there.',
         '<b>Steady</b> ranks a mix by its trades × the weaker half\'s average R, so one lucky stretch cannot win.',
@@ -31188,6 +31214,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.428', pr: 331, title: 'Best settings: tests rated out of 10, best follows the rule', pts: ['Fair test and Walk-forward show a rating out of 10, with the real numbers under it: 10 = +0.40R a trade or more, 5 = +0.20R, 1 = +0.04R or less. What each test means is written above the Every way table.', 'Best in Every way is now the mix that Holds up, has 4 of 4 stretches up, and then the highest Fair test. If none passes, it says so and names the nearest.', 'Runs you already have in Past results are rated and named the same way, no need to search again.'] },
       { v: '2026-12-26.427', pr: 322, title: 'Security: block a code-injection path', pts: ['A crafted record id (from a backup you restore, or a record in the sync repo) can no longer break out of a click handler and run code.', 'Trade, account, goal, strategy, alert and money-in/out ids are now stripped of characters they never legitimately contain.', 'No change to your data or how the journal works.'] },
       { v: '2026-12-26.426', pr: 330, title: 'Live strategies are locked, with a red box when the slot differs', pts: ['A strategy on the live bot is locked: saving over, clearing or renaming its slot does not change what the bot trades.', 'If the slot differs, a red box in Signals → Auto trade → Strategies lists what, live next to slot. Match it sends the slot\'s settings to the bot after one OK.', 'Dates: when each strategy was last updated, in Strategies and beside the Live bot button on the Fib and Trendline tabs.'] },
       { v: '2026-12-26.425', pr: 329, title: 'The 5 coins are back', pts: ['BONK, ATOM, JUP, CRV and TIA are scanned again, with all their past alerts, so Net R counts their trades again.', 'PUMP and LIT stay: 49 coins and metals in all.'] },
@@ -34561,7 +34588,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     const plEvery = s => s && s.tdays ? fqDays(s.every) : '—', plWait = s => s && s.tdays ? fqDays(s.wait) : '—';
     const plMo = s => bsRpm(s) == null || !s.n ? '' : '<small class="bs-mo">' + plNum(bsRpm(s)) + ' a month</small>';
     // The figures every table of results here has, in one order.
-    const PL_BSC = { n: ['Trades'], e: ['A trade every', 'All days divided by the days a trade came'], w: ['Longest wait', 'The most days in a row without a trade'], k: ['Won'], r: ['Net R'], a: ['Avg R'], g: ['Avg R range', '95% range of the average R'], p: ['Profit factor'], d: ['Max DD', 'Max drawdown: the deepest fall from a high, in R'], l: ['Losing streak', 'The most losses in a row, in the order the alerts fired'], t: ['Net %'], o: ['Older 60%'], z: ['Newest 40%'], f: ['Worst fall'], m: ['Months lost'], b: ['Nearby win'], x: ['Fair test'], y: ['Walk-forward'], u: ['Stretches up'] };
+    const PL_BSC = { n: ['Trades'], e: ['A trade every', 'All days divided by the days a trade came'], w: ['Longest wait', 'The most days in a row without a trade'], k: ['Won'], r: ['Net R'], a: ['Avg R'], g: ['Avg R range', '95% range of the average R'], p: ['Profit factor'], d: ['Max DD', 'Max drawdown: the deepest fall from a high, in R'], l: ['Losing streak', 'The most losses in a row, in the order the alerts fired'], t: ['Net %'], o: ['Older 60%'], z: ['Newest 40%'], f: ['Worst fall'], m: ['Months lost'], b: ['Nearby win'], x: ['Fair test', 'Out of 10: profit a trade on the newest 40% of alerts, which the search never saw'], y: ['Walk-forward', 'Out of 10: profit a trade when it learns from the past and trades the next stretch, 4 times'], u: ['Stretches up', 'How many walk-forward stretches made money'] };
     // Max drawdown in R, next to Avg R in every list of mixes (v.395).
     const plDd = s => !s || !s.n || s.dd == null ? '—' : s.dd ? '<span class="pl-neg">−' + s.dd.toFixed(2) + '</span>' : '0';
     const plLs = s => !s || !s.n || s.ls == null ? '—' : String(s.ls);
@@ -34651,11 +34678,11 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           return { q: Q, ...top, cls: s === 'yours' ? 'cx-sm' : '',
             a: diff.length ? ['The best mix made ', cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade'), (cur ? ', your settings ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') : '') + '. ' + oft + say[v.k]] : ['Your settings are ', 'already the best mix', ': ' + cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade') + '. ' + oft + say[v.k]],
             main: s === 'nums' ? plBsAll(st, cur, 'Best mix', 'Yours now') : s === 'base' ? plTbl([['About'], ['']], base(), { id: 'plBestBase', cls: 'vt vt-base' }) : plTbl([['Measure'], ['Best mix', 1], ['Yours now', 1], ['Better by', 1]], nums(), { id: 'plBestNums', cls: 'vt vt-bm' }),
-            facts: s !== 'yours' ? null : [cxF('A trade comes every', fqDays(st.every), (late.join() === 'every' ? 'over your limit, ' : '') + 'longest wait ' + fqDays(st.wait) + ({ every: '', wait: ', over your limit', 'every,wait': ', both over your limits' }[late.join()] ?? (!lims.length ? '' : ', inside your limit' + (both ? 's' : ''))), late.length ? 'neg' : '', 'plBestEvery'), cxF('Verdict', v.badge, 'on alerts the search never saw', v.k === 'ok' ? 'pos' : v.k === 'luck' ? 'neg' : '', 'sigBestBadge'), cxF('Fair test', te && te.n ? cxR(te.avg, 2) + ' a trade' : 'No trades', te && te.n ? 'newest 40%, ' + cxN(te.n, 'trade') : 'on the newest 40%', te && te.n ? cxTone(te.avg) : ''),
+            facts: s !== 'yours' ? null : [cxF('A trade comes every', fqDays(st.every), (late.join() === 'every' ? 'over your limit, ' : '') + 'longest wait ' + fqDays(st.wait) + ({ every: '', wait: ', over your limit', 'every,wait': ', both over your limits' }[late.join()] ?? (!lims.length ? '' : ', inside your limit' + (both ? 's' : ''))), late.length ? 'neg' : '', 'plBestEvery'), cxF('Verdict', v.badge, 'on alerts the search never saw', v.k === 'ok' ? 'pos' : v.k === 'luck' ? 'neg' : '', 'sigBestBadge'), cxF('Fair test', te && te.n ? bsRateTxt(bsRate(te)) || cxR(te.avg, 2) + ' a trade' : 'No trades', te && te.n ? (bsRate(te) == null ? '' : cxR(te.avg, 2) + ' a trade, ') + 'newest 40%, ' + cxN(te.n, 'trade') : 'on the newest 40%', te && te.n ? cxTone(te.avg) : ''),
               five ? cxF('Against yours', up5.length + ' of ' + five.length + ' better', (dn5.length ? 'worse: ' + dn5.map(x => x[0]).join(', ') : 'nothing worse') + (te && te.n && ct && ct.n ? '. Fair test ' + cxR(te.tot, 1) + ', yours ' + cxR(ct.tot, 1) : ''), up5.length > dn5.length ? 'pos' : up5.length < dn5.length ? 'neg' : '', 'plBestUp') : null,
               cxF('Luck check', rk && rk.k ? Math.round(rk.testPos / rk.k * 100) + '% win' : 'Too few alerts', rk && rk.k ? 'of ' + rk.k + ' random mixes, newest 40%' : 'to try random mixes'),
               rb && rb.n ? cxF('Nearby mixes', rb.pos + ' of ' + rb.n + ' win', 'one setting away' + (rb.avg != null ? ', median ' + cxR(rb.avg, 2) + ' a trade' : '') + (rb.pos / rb.n < 0.4 ? ': a narrow spot' : ''), '', 'sigBestRobust') : null,
-              wf ? cxF('Walk-forward test', wf.used ? cxR(wf.tot, 2) : 'Too few alerts', wf.used ? wf.up + ' of ' + wf.used + ' stretches up, yours ' + cxR(wf.cur.tot, 2) : 'before each cut to search', wf.used ? cxTone(wf.tot) : '', 'sigBestWalk') : null,
+              wf ? cxF('Walk-forward test', wf.used ? bsRateTxt(bsRate(wf)) || cxR(wf.tot, 2) : 'Too few alerts', wf.used ? (bsRate(wf) == null ? '' : cxR(wf.avg, 2) + ' a trade, ' + cxR(wf.tot, 2) + ' total, ') + wf.up + ' of ' + wf.used + ' stretches up, yours ' + cxR(wf.cur.tot, 2) : 'before each cut to search', wf.used ? cxTone(wf.tot) : '', 'sigBestWalk') : null,
               st.ddp != null ? cxF('Worst fall', '−' + st.ddp.toFixed(0) + '%', 'at ' + risk + (sf.lim ? (st.ddp > sf.lim ? ', over' : ', inside') + ' your ' + sf.lim + '% limit' : ''), st.ddp >= 30 ? 'neg' : '') : null],
             how: s === 'base' ? '' : v.text + ' The best of many tries is partly luck: trust the fair test, not the top number. Use puts these settings on the tab, with Period on All.' };
         }),
@@ -34670,9 +34697,9 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         fair: res(() => {
           const oos = r.oos, wf = r.wf, rk = r.rnd, S = [['fair', 'Fair test'], ['nums', 'Every number']].concat(wf && wf.folds && wf.folds.length ? [['wf', 'Walk-forward']] : []), s = plBsSub('fair', S), te = oos.test && oos.test.n ? oos.test : null, half = '<span class="pl-mut">newest 40%</span>', old = '<span class="pl-mut">older 60%</span>';
           const mine = ctx ? bsDescribe(ctx.start, ctx.dims, ctx) : [], vs = xs => (xs || []).filter(x => { const y = mine.find(z => z.id === x.id); return !y || y.text !== x.text; });
-          const facts = [cxF('Verdict', v.badge, 'on alerts the search never saw', v.k === 'ok' ? 'pos' : v.k === 'luck' ? 'neg' : ''), cxF('Newest 40%', te ? cxR(te.avg, 2) + ' a trade' : 'No trades', te ? cxN(te.n, 'trade') + ', ' + (oos.train && oos.train.n ? cxR(oos.train.avg, 2) + ' on the older 60%' : '') : '', te ? cxTone(te.avg) : ''),
+          const facts = [cxF('Verdict', v.badge, 'on alerts the search never saw', v.k === 'ok' ? 'pos' : v.k === 'luck' ? 'neg' : ''), cxF('Fair test, newest 40%', te ? bsRateTxt(bsRate(te)) || cxR(te.avg, 2) + ' a trade' : 'No trades', te ? (bsRate(te) == null ? '' : cxR(te.avg, 2) + ' a trade, ') + cxN(te.n, 'trade') + ', ' + (oos.train && oos.train.n ? cxR(oos.train.avg, 2) + ' on the older 60%' : '') : '', te ? cxTone(te.avg) : ''),
             cxF('Luck check', rk && rk.k ? rk.testPos + ' of ' + rk.k + ' win' : 'Too few alerts', rk && rk.k ? 'random mixes on the newest 40%, median ' + cxR(rk.testMed, 2) : 'for random mixes with ' + (r.luckMin || 15) + '+ trades in both parts', '', 'sigBestLuck'),
-            rk && rk.k ? cxF('What picking the best costs', cxR(rk.topTrain, 2) + ' → ' + cxR(rk.topTest, 2), 'the 10 best random mixes, older then newest') : null, wf ? cxF('Walk-forward test', wf.used ? cxR(wf.tot, 2) : 'Too few alerts', wf.used ? wf.up + ' of ' + wf.used + ' stretches up on ' + cxN(wf.n, 'trade') : 'before each cut to search', wf.used ? cxTone(wf.tot) : '') : null];
+            rk && rk.k ? cxF('What picking the best costs', cxR(rk.topTrain, 2) + ' → ' + cxR(rk.topTest, 2), 'the 10 best random mixes, older then newest') : null, wf ? cxF('Walk-forward test', wf.used ? bsRateTxt(bsRate(wf)) || cxR(wf.tot, 2) : 'Too few alerts', wf.used ? (bsRate(wf) == null ? '' : cxR(wf.avg, 2) + ' a trade, ' + cxR(wf.tot, 2) + ' total, ') + wf.up + ' of ' + wf.used + ' stretches up on ' + cxN(wf.n, 'trade') : 'before each cut to search', wf.used ? cxTone(wf.tot) : '') : null];
           const W = () => plTbl([['Searched up to'], ['Then traded'], ['Its pick, next to yours'], ['Trades', 1], ['Net R', 1], ['Avg R', 1], ['Yours', 1], ['Net R', 1], ['Avg R', 1]],
             wf.folds.map(f => ['<b>' + fmtDayYr(f.cut) + '</b> ' + old.replace('older 60%', f.nTrain + ' alerts'), f.from ? fmtDayYr(f.from) + ' – ' + fmtDayYr(f.to) : '—', f.lines ? (vs(f.lines).length ? words(vs(f.lines)) : 'the settings you have') : f.few ? 'too few alerts to search' : 'no mix had enough trades'].concat(f.n != null ? [f.n, f.n ? '<b>' + plRv(f.tot) + '</b>' : '—', f.n ? plRv(f.avg) : '—', f.cur.n, f.cur.n ? plRv(f.cur.tot) : '—', f.cur.n ? plRv(f.cur.avg) : '—'] : ['—', '—', '—', '—', '—', '—']))
               .concat(wf.used ? [{ cls: 'pl-sumr', cells: ['<b>All stretches</b>', '', '', wf.n, '<b>' + plRv(wf.tot) + '</b>', wf.n ? plRv(wf.avg) : '—', wf.cur.n, plRv(wf.cur.tot), wf.cur.n ? plRv(wf.cur.avg) : '—'] }] : []), { id: 'sigBestWalkT', cls: 'vt vt-wf' });
@@ -34792,11 +34819,11 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         }),
         all() {
           const part = run ? null : bsPastPart(), more = part && !(all && all.id !== part.id && all.rows.length === all.total) ? '<button type="button" id="sigBestGoOn" class="pl-btn ink" onclick="bsPastGo(\'' + part.id + '\')">Go on from ' + part.n + ' of ' + part.total + '</button>' : '';
-          const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next.', idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
+          const a = all, n = BS_RANKS.length + BS_MODES.length, act = BS.busy ? go : more + btn('sigBestRunAll', a && a.rows.length ? 'Run again' : 'Run every way', 'bsRunAll()', !more), q = 'Which way of searching holds up best?', how = PL_BSHOWT, idle = 'Runs the search once for each Best means and once for each search kind, on the same alerts, with your other options. About ' + (n - 1) + ' searches, so it takes a while.';
           if (!a || !a.rows.length) return { q, act, a: run ? ['', 'Still searching', '.'] : part ? ['The last run stopped at ', part.n + ' of ' + part.total, '. Those are kept: Go on searches only the others, with the settings it started from.' + (BS.died ? ' The browser ran out of memory last time, so it now does ' + cxN(BS.died, 'search').replace('searchs', 'searches') + ' at a time.' : '')] : ['', 'Not run yet', '. ' + idle], ctl: bsLanesHtml(run), main: run ? prog() : '' };
           const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), top = a.running ? null : plBsWayTop(a);
-          return { q, act, ctl: plBsSeg('all', S) + plBsSortCtl() + bsLanesHtml(run), note: [a.sig !== bsSig() ? 'Your settings or the alerts changed since this ran: Run again for numbers that match.' : '', !a.running && bsLimMoved((a.rows.find(x => x.safe) || {}).safe) ? { id: 'plAllLims', t: BS_LIM_MOVED } : ''].filter(Boolean), a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', top.label + (top.grp === 'mode' ? ' search' : ''), ' did best on alerts it never saw: ' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + '.'] : plBsNone(a, s) ? ['', 'No mix fits your limits', '. The nearest ones are below.'] : ['', 'None could be checked', ' on alerts it never saw.'],
-            main: (a.running ? prog() : '') + plBsWays(a, s, top, i => 'bsUseAll(' + i + ')', { id: 'sigBestAllT' }),
+          return { q, act, ctl: plBsSeg('all', S) + plBsSortCtl() + bsLanesHtml(run), note: [a.sig !== bsSig() ? 'Your settings or the alerts changed since this ran: Run again for numbers that match.' : '', !a.running && bsLimMoved((a.rows.find(x => x.safe) || {}).safe) ? { id: 'plAllLims', t: BS_LIM_MOVED } : ''].filter(Boolean), a: a.running ? ['', 'Running ' + (a.done || 0) + ' of ' + a.total, (a.now ? ', ' + a.now : '') + '…'] : top ? ['', plBsWayName(top), ' is the best: it holds up, all ' + BS_WF.length + ' stretches made money, and its Fair test is the highest of those' + (bsRate(top.fair) == null ? '' : ', ' + bsRateTxt(bsRate(top.fair))) + ' (' + cxR(top.fair.avg, 2) + ' a trade over ' + cxN(top.fair.n, 'trade') + ').'] : plBsNone(a, s) ? ['', 'No mix fits your limits', '. The nearest ones are below.'] : plBsWayNear(a) || ['', 'None could be checked', ' on alerts it never saw.'],
+            main: (a.running ? prog() : '') + plBsKey() + plBsWays(a, s, top, i => 'bsUseAll(' + i + ')', { id: 'sigBestAllT' }),
             how: how + ' ' + (s === 'rank' ? 'Search: ' + bsModeOf(a.mode).label + '.' : 'Best means: ' + bsRankOf(a.rank).label + '.'),
             more: plBsWayLow(a, s, 'plAllLow') };
         },
@@ -34812,7 +34839,19 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     }
     VW_DRAW.best = () => renderBestCard();
     // One Compare every way as a table, a row for each way: the run on the Every way view, and the kept ones in Past results.
-    const plBsWayTop = a => a.rows.filter(x => !bsRowOut(x) && x.fair && x.fair.n && x.v && x.v.k !== 'none').reduce((b, x) => !b || x.fair.avg > b.fair.avg + 1e-9 ? x : b, null);
+    const plBsWayTop = a => { const p = bsWayPick(a.rows); return p.best ? p.row : null; };
+    const plBsWayName = x => x.label + (x.grp === 'mode' ? ' search' : '');
+    // A test out of 10 with the real numbers under it (x: { n, avg }); too few trades: the real number alone.
+    const plRate = (x, more) => { const v = bsRate(x), t = plNum(x.avg) + ' a trade'; return '<b' + (x.avg < 0 ? ' class="pl-neg"' : v >= 5 ? ' class="pl-pos"' : '') + '>' + (v == null ? plNum(x.avg) : bsRateTxt(v).replace('/10', '<i class="bs-of">/10</i>')) + '</b><small class="bs-mo">' + (v == null ? 'only ' + cxN(x.n, 'trade') : t) + '</small>' + (more ? '<small class="bs-mo">' + more + '</small>' : ''); };
+    // Why no row is called best, with the nearest one.
+    function plBsWayNear(a) {
+      const x = bsWayPick(a.rows).row, L = BS_WF.length; if (!x) return null;
+      if (!a.rows.some(y => y.wf)) return ['', 'No best yet', ': the Walk-forward test was off or had too few alerts. Turn it on in Options and run again. Highest so far: ' + plBsWayName(x) + '.'];
+      return ['', 'No mix passes the whole rule', ' (Holds up, then ' + L + ' of ' + L + ' stretches up). The nearest is ' + plBsWayName(x) + ': ' + x.v.badge.replace(/^\S+\s/, '').toLowerCase() + ', ' + (x.wf ? x.wf.up + ' of ' + x.wf.used + ' stretches up' : 'no walk-forward') + '.'];
+    }
+    // What the two tests and the rating mean, above the table.
+    const plBsKey = () => '<div class="pl-box bs-key" id="plBsKey">' + [['Fair test', 'The search learns on the older 60% of alerts, then trades the newest 40% it never saw.'], ['Walk-forward', 'The same test ' + BS_WF.length + ' times: learn from the past, trade the next stretch, move on. Stretches up = how many made money.'], ['Rating out of 10', 'Profit a trade in that test: <b>10</b> = +0.40R or more, <b>5</b> = +0.20R, <b>1</b> = +0.04R or less, or a loss.']].map(x => '<div><b>' + x[0] + '</b><p>' + x[1] + '</p></div>').join('') + '</div>';
+    const PL_BSHOWT = 'Best = Holds up, then every stretch up, then the highest Fair test. Both tests check the way of searching: the mix they traded was found without the newest alerts, so it can differ from the mix in the row.';
     const plBsWords = xs => xs.map(d => '<span class="pl-mut">' + esc(d.label) + '</span> ' + esc(bsShort(d))).join(' · ');
     // A long mix is cut to two lines; Show all opens that row (BS.wide, for this visit).
     function plBsCut(html, key) {
@@ -34825,7 +34864,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       (BS.wide = BS.wide || {})[k] = on; b.parentNode.classList.toggle('cut', !on); b.setAttribute('aria-expanded', on); b.textContent = on ? 'Show less' : 'Show all';
     }
     // Every way's rows by one column (BS.sort, for this visit): low to high, high to low, then the usual order. A row without the number stays last.
-    const PL_BSO = { n: x => x.st.n, e: x => x.st.tdays ? x.st.every : null, w: x => x.st.tdays ? x.st.wait : null, k: x => x.st.win, r: x => x.st.tot, a: x => x.st.avg, d: x => x.st.dd, l: x => x.st.ls, x: x => x.fair && x.fair.n ? x.fair.avg : null, y: x => x.wf ? x.wf.tot : null, u: x => x.wf && x.wf.used ? x.wf.up / x.wf.used : null, v: x => x.v ? [null, 'luck', 'weak', 'ok'].indexOf(x.v.k) : null };
+    const PL_BSO = { n: x => x.st.n, e: x => x.st.tdays ? x.st.every : null, w: x => x.st.tdays ? x.st.wait : null, k: x => x.st.win, r: x => x.st.tot, a: x => x.st.avg, d: x => x.st.dd, l: x => x.st.ls, x: x => x.fair && x.fair.n ? x.fair.avg : null, y: x => x.wf && x.wf.n ? x.wf.tot / x.wf.n : null, u: x => x.wf && x.wf.used ? x.wf.up / x.wf.used : null, v: x => x.v ? [null, 'luck', 'weak', 'ok'].indexOf(x.v.k) : null };
     function plBsSorted(L) {
       const o = BS.sort, f = o && PL_BSO[o.k];
       if (!f) return L;
@@ -34853,7 +34892,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     function plBsWays(a, s, top, use, o) {
       const none = plBsNone(a, s);
       return plTbl([['Way'], ['Best mix it found', 0, '', 'wd']].concat(PL_BSWH().map(plBsTh), [['', 1]]), plBsSorted(a.rows.map((x, i) => [x, i]).filter(x => x[0].grp === s && (BS.allLow || none || !plBsMiss(x[0])))).map(([x, i]) => { const t = x.st || {}, f = x.fair, w = x.wf, best = top && x.key === top.key;
-        return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + plBsMissTag(x) + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err)].concat(Array(12).fill('—'), ['']) : [x.diff.length ? plBsCut(plBsWords(x.diff), o.id + ':' + x.key + ':' + x.grp + x.k) : 'your settings now', t.n || 0, plEvery(t), plWait(t), t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), plLs(t), f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', w ? plRv(w.tot) : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="' + use(i) + '"' + (o.dis || '') + '>Use</button>' : '']) }; }), { id: o.id, cls: 'pl-stack t1 vt vt-q vt-aw', empty: o.empty });
+        return { cls: best ? 'on' : '', attr: 'data-bsall="' + x.grp + ':' + x.k + '"', cells: ['<b>' + esc(x.label) + '</b>' + (best ? ' <span class="bk-tag best">best</span>' : '') + plBsMissTag(x) + (x.ran && x.ran !== x.mode ? ' <span class="pl-mut">too many mixes: ran ' + esc(bsModeOf(x.ran).label) + '</span>' : '') + (x.stopped ? ' <span class="pl-mut">stopped early</span>' : '')].concat(x.err ? [esc(x.err)].concat(Array(12).fill('—'), ['']) : [x.diff.length ? plBsCut(plBsWords(x.diff), o.id + ':' + x.key + ':' + x.grp + x.k) : 'your settings now', t.n || 0, plEvery(t), plWait(t), t.n && t.win != null ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), plLs(t), f && f.n ? plRate(f) : '—', w ? plRate({ n: w.n, avg: w.n ? w.tot / w.n : 0 }, plNum(w.tot) + ' total') : '—', w ? w.up + ' of ' + w.used : '—', x.v ? esc(x.v.badge) : '—', x.cfg && x.diff.length ? '<button type="button" class="pl-a" onclick="' + use(i) + '"' + (o.dis || '') + '>Use</button>' : '']) }; }), { id: o.id, cls: 'pl-stack t1 vt vt-q vt-aw', empty: o.empty });
     }
     // The ways left out for finding nothing inside your limits, with Show / Hide.
     function plBsWayLow(a, s, id) {
@@ -34873,12 +34912,12 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       const S = [['rank', 'Each Best means'], ['mode', 'Each search']], s = plBsSub('all', S), dis = prog ? ' disabled' : '';
       const one = (a, n) => {
         const m = a.m, top = plBsWayTop(a), part = m.n < m.total, need = !!prog && sigKind() !== a.kind;
-        return '<section class="bs-pw" data-bspw="' + a.id + '"><div class="bs-pwh"><div><h4>' + (n ? 'Before that' : 'Latest') + ': ' + bsPastAt(m.at) + '</h4><p class="pl-mut">' + esc(m.view + ' · ' + bsModeOf(a.mode).label + ' · ' + bsRankOf(a.rank).label) + ' · ' + m.n + ' of ' + m.total + ' done' + (top ? ' · <b>' + esc(top.label) + (top.grp === 'mode' ? ' search' : '') + '</b> did best on the fair test: ' + plRv(top.fair.avg) + ' a trade' : '') + '</p></div><div class="bs-pwb">'
+        return '<section class="bs-pw" data-bspw="' + a.id + '"><div class="bs-pwh"><div><h4>' + (n ? 'Before that' : 'Latest') + ': ' + bsPastAt(m.at) + '</h4><p class="pl-mut">' + esc(m.view + ' · ' + bsModeOf(a.mode).label + ' · ' + bsRankOf(a.rank).label) + ' · ' + m.n + ' of ' + m.total + ' done' + (top ? ' · <b>' + esc(top.label) + (top.grp === 'mode' ? ' search' : '') + '</b> is the best' : part ? '' : ' · no mix passes the whole rule') + '</p></div><div class="bs-pwb">'
           + (part ? '<button type="button" class="pl-btn ink" onclick="bsPastGo(\'' + a.id + '\')" title="Searches only the ones not done, with the settings it started from"' + dis + '>Go on</button> ' : '') + '<button type="button" class="pl-btn" onclick="bsPastOpen(\'' + a.id + '\')"' + dis + '>Open</button></div></div>'
           + plBsWays(a, s, top, i => "bsUsePast('" + a.id + "'," + i + ')', { id: 'sigBestPastW' + n, dis: need ? ' disabled' : '', empty: part ? 'It stopped before these.' : '' }) + plBsWayLow(a, s, 'plPastLow' + n) + '</section>';
       };
-      return { q, a: ['', E.length === 1 ? 'The last run' : 'The last ' + E.length + ' runs', ', every row as it was found. Nothing is searched.'], ctl: seg + plBsSeg('all', S) + plBsSortCtl() + prog, main: E.map(one).join(''),
-        how: 'Fair test: R a trade on the newest 40% each search never saw. Walk-forward: total R of its picks made on the past only, traded on what came next. The numbers are from the day each ran.' + (prog && BS.all && BS.all.running ? ' The run on now is added when it ends.' : '') };
+      return { q, a: ['', E.length === 1 ? 'The last run' : 'The last ' + E.length + ' runs', ', every row as it was found. Nothing is searched.'], ctl: seg + plBsSeg('all', S) + plBsSortCtl() + prog, main: plBsKey() + E.map(one).join(''),
+        how: PL_BSHOWT + ' The numbers are from the day each ran.' + (prog && BS.all && BS.all.running ? ' The run on now is added when it ends.' : '') };
     }
     const PL_BSPAST = [['list', 'All searches'], ['every', 'Every way, last ' + BS_PAST_WAYS]];
     // Past results: every search kept on this device, newest first; Open shows one as it was, with nothing searched again.
@@ -34893,7 +34932,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         main: plTbl([['When'], ['Search', 0, '', 'wd'], ['Alerts', 0, '', 'wd'], ['Best mix it found', 0, '', 'wd']].concat(plBsH('nradl'), [['Fair test', 1], ['Verdict'], ['', 1]]), P.rows.map(x => {
           const b = x.best || {}, t = b.st || {}, f = b.fair, all = x.type === 'all', on = all && x.n < x.total;
           return { attr: 'data-bspast="' + x.id + '"', cells: ['<b>' + bsPastAt(x.at) + '</b>', (all ? '<b>Every way</b>, ' + x.n + ' of ' + x.total + ' done · ' : '') + esc(bsModeOf(x.opt.mode).label + ' · ' + bsRankOf(x.opt.rank).label) + (b.stopped ? ' <span class="pl-mut">stopped early</span>' : ''), esc(x.view),
-            (all && b.label ? '<b>' + esc(b.label) + '</b>: ' : '') + (b.diff && b.diff.length ? plBsCut(plBsWords(b.diff), 'past:' + x.id) : 'the settings you had'), t.n || 0, t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), plLs(t), f && f.n ? '<b>' + plRv(f.avg) + '</b>' : '—', b.v ? esc(b.v.badge) : '—',
+            (all && b.label ? (x.near ? '<span class="pl-mut">no best, nearest</span> ' : '') + '<b>' + esc(b.label) + '</b>: ' : '') + (b.diff && b.diff.length ? plBsCut(plBsWords(b.diff), 'past:' + x.id) : 'the settings you had'), t.n || 0, t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), plLs(t), f && f.n ? plRate(f) : '—', b.v ? esc(b.v.badge) : '—',
             (on ? '<button type="button" class="pl-btn ink" data-bspastgo="' + x.id + '" onclick="bsPastGo(\'' + x.id + '\')" title="Searches only the ones not done, with the settings it started from"' + dis + '>Go on</button> ' : '') + '<button type="button" class="pl-btn" data-bspastopen="' + x.id + '" onclick="bsPastOpen(\'' + x.id + '\')"' + dis + '>Open</button> <button type="button" class="pl-a" aria-label="Delete this kept result" onclick="bsPastDel(\'' + x.id + '\')"' + dis + '>Delete</button>'] }; }), { id: 'sigBestPastT', cls: 'pl-stack t1 vt vt-q vt-ps' }), how };
     }
     // What the search may change: the same three lists as What it changes. A setting is one line: what you have, and Stays or

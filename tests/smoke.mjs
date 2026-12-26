@@ -13180,6 +13180,50 @@ async function dcxWalkRun() {
 
 // v.379 (lakky, 2026-12-23: "is it possible to search atleast 2 or 3 at a time"): Compare every way with 3 searches at a time = one at a
 // time, row by row; a helper that fails gives its search back; Stop ends all of them; nothing is saved by a helper.
+// Compare every way (v.428): Fair test and Walk-forward out of 10 on a fixed scale, and one rule for "best" wherever it is named:
+// Holds up, then 4 of 4 stretches up, then the highest fair test. The rows are lakky's run of 26 Dec 2026.
+async function wayRuleRun() {
+  await bestSettingsPart('Best settings: tests out of 10, and best follows the rule', async ({ page, check }) => {
+    await page.setViewportSize({ width: 1536, height: 900 });
+    const r = await page.evaluate(async () => {
+      const R = [['sure', 1172, 418.49, 24.43, 13, 0.29, 89.93, 4, 'ok'], ['sqn', 1068, 419.28, 19.82, 15, 0.30, 84.60, 4, 'ok'], ['tot', 1137, 430.46, 24, 13, 0.29, 93.21, 4, 'ok'], ['pct', 1186, 414.96, 24.14, 15, 0.13, 73.52, 4, 'weak'], ['up', 1140, 423.63, 22.14, 13, 0.33, 50.37, 3, 'ok'], ['steady', 1091, 408.76, 19.82, 15, 0.30, 47.58, 3, 'ok']];
+      const badge = { ok: '✅ Holds up', weak: '⚠️ Holds up weakly', luck: '❌ Likely luck' }, cfg = bsSnap();
+      const rows = R.map(([k, n, tot, dd, ls, f, w, up, v]) => ({ grp: 'rank', k, key: 'thor|' + k, label: bsRankOf(k).label, mode: 'thor', rank: k, ran: 'thor', cfg, diff: [{ id: 'tgt', label: 'Exit at', text: '2R' }, { id: 'adx', label: 'ADX', text: 'Skip over 30' }], st: { n, tot, avg: tot / n, win: 48, dd, ls, days: 1366, tdays: 430, every: 3.2, wait: 25 }, fair: { n: 390, avg: f, tot: f * 390 }, wf: { n: 540, tot: w, avg: w / 540, up, used: 4 }, v: { k: v, badge: badge[v] } }));
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R' }); sigFixCoins = true; window.__oldLook = false; plSync(); renderSignalsTable(); setSigSec('best'); vwSet('best', 'all'); BS.sort = null;
+      const T = () => document.getElementById('sigBestAllT'), txt = () => document.getElementById('sigBest').innerText.replace(/\s+/g, ' '), tags = () => [...T().querySelectorAll('.bk-tag.best')].map(x => x.closest('tr').dataset.bsall).join();
+      const show = xs => { BS.all = { rows: xs, ways: [], took: {}, running: false, total: 14, mode: 'thor', rank: 'up', sig: bsSig(), done: xs.length, helpers: [] }; renderBestCard(); return [tags(), txt()]; };
+      const cell = (k, q) => { const i = [...T().querySelectorAll('thead th')].findIndex(t => t.querySelector('[data-bsort="' + q + '"]')); return T().querySelector('[data-bsall="rank:' + k + '"]').children[i].innerText.replace(/\s+/g, ' ').trim(); };
+      const out = { run: show(rows), cells: [cell('sqn', 'x'), cell('pct', 'x'), cell('sure', 'y'), cell('steady', 'y')], key: document.getElementById('plBsKey').innerText.replace(/\s+/g, ' ') };
+      // The same mix keeps its rating without the other rows.
+      show(rows.slice(1, 2)); out.alone = cell('sqn', 'x');
+      out.none = show(rows.slice(4)); out.weak = show(rows.slice(3, 4)); out.off = show(rows.map(x => ({ ...x, wf: null })));
+      out.few = show([{ ...rows[0], fair: { n: 12, avg: 0.9, tot: 10.8 } }]) && cell('sure', 'x');
+      out.rate = [-0.2, 0, 0.04, 0.2, 0.3, 0.4, 1].map(avg => bsRateTxt(bsRate({ n: 100, avg })));
+      // Kept runs: a new one names its best by the rule, one from before v.428 is named again, once.
+      BS.all = null; bsPastLoad(); await bsPastLine;
+      const got = Object.fromEntries(rows.map(x => [x.mode + '|' + x.rank, x])), tab = bsTab(), P = { id: 'aNew', opt: {}, tab, got, mine: null };
+      bsPastAll(P, { rows, t0: 2, mode: 'thor', rank: 'up', sig: 'x', total: 14 }); await bsPastLine;
+      const m = BS.past.find(x => x.id === 'aNew'); out.kept = [m.best.k, m.near];
+      m.best = rows[4]; delete m.near; await bsPastRule(); const d = (await idbGet('bsPast')).find(x => x.id === 'aNew'); out.again = [d.best.k, d.near];
+      vwSet('best', 'past'); plBsSet('past', 'every'); for (let i = 0; i < 100 && !document.querySelector('.bs-pw'); i++) await new Promise(x => setTimeout(x, 20));
+      out.past = [document.querySelector('.bs-pwh p').innerText, [...document.querySelectorAll('.bs-pw .bk-tag.best')].map(x => x.closest('tr').dataset.bsall).join()];
+      vwSet('best', 'all'); show(rows);
+      return out;
+    });
+    check(r.run[0] === 'rank:sqn' && /Quality is the best: it holds up, all 4 stretches made money, and its Fair test is the highest of those, 7\.5\/10 \(\+0\.30R a trade over 390 trades\)/.test(r.run[1]), 'best = Holds up, 4 of 4, then the fair test: ' + JSON.stringify([r.run[0], r.run[1].slice(0, 500)]));
+    check(r.cells.join('|') === '7.5/10 +0.30 a trade|3.3/10 +0.13 a trade|4.2/10 +0.17 a trade +89.93 total|2.2/10 +0.09 a trade +47.58 total' && r.alone === r.cells[0], 'ratings with the real numbers, the same without the other rows: ' + JSON.stringify([r.cells, r.alone]));
+    check(r.rate.join() === '1/10,1/10,1/10,5/10,7.5/10,10/10,10/10' && /10 = \+0\.40R or more, 5 = \+0\.20R, 1 = \+0\.04R or less/.test(r.key), 'the scale, and the page says it: ' + JSON.stringify([r.rate, r.key]));
+    check(!r.none[0] && /No mix passes the whole rule/.test(r.none[1]) && /nearest is Better than mine: holds up, 3 of 4 stretches up/.test(r.none[1]) && !r.weak[0] && /nearest is Total %: holds up weakly, 4 of 4/.test(r.weak[1]) && !r.off[0] && /No best yet: the Walk-forward test was off/.test(r.off[1]), 'no row passes: none is called best, the nearest is named: ' + JSON.stringify([r.none, r.weak, r.off].map(x => [x[0], x[1].slice(0, 400)])));
+    check(/^\+0\.90 only 12 trades$/.test(r.few), 'too few trades get no rating: ' + r.few);
+    check(r.kept.join() === 'sqn,false' && r.again.join() === 'sqn,false' && /Quality is the best/.test(r.past[0]) && r.past[1] === 'rank:sqn', 'Past results name the same best, older runs too: ' + JSON.stringify([r.kept, r.again, r.past]));
+    for (const w of [1100, 1280, 1536]) {
+      await page.setViewportSize({ width: w, height: 900 }); await page.evaluate(() => renderBestCard());
+      const over = await page.evaluate(() => [...document.querySelectorAll('#sigBestAllT :is(th,td)')].filter(t => t.scrollWidth > t.clientWidth + 1).map(t => t.innerText.slice(0, 30)));
+      check(!over.length, 'a cell is cut off at ' + w + ': ' + over.join(' | '));
+    }
+  });
+}
+
 async function searchLanesRun() {
   await bestSettingsPart('Best settings: 3 searches at a time = one at a time', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
@@ -13216,7 +13260,7 @@ async function searchLanesRun() {
         BS.past = [m].concat(old, keep.filter(x => x !== m)); await bsPastOpen(m.id); plBsSet('all', 'rank'); const live = txt('#sigBestAllT'); 
       // Every way sorts by a column title: low to high, high to low, then as before; a long mix is cut to two lines until Show all.
       { const rows = BS.all.rows, T = () => Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')), ks = () => T().map(t => t.dataset.bsall).join(), base = ks(), tap = k => document.querySelector('#sigBestAllT [data-bsort="' + k + '"]').click();
-        const shown = rows.filter(x => x.grp === 'rank' && x.st), of = () => T().map(t => shown.find(x => 'rank:' + x.k === t.dataset.bsall)), key = { n: x => x.st.n, d: x => x.st.dd, l: x => x.st.ls, r: x => x.st.tot, k: x => x.st.win, x: x => x.fair && x.fair.n ? x.fair.avg : null, y: x => x.wf ? x.wf.tot : null };
+        const shown = rows.filter(x => x.grp === 'rank' && x.st), of = () => T().map(t => shown.find(x => 'rank:' + x.k === t.dataset.bsall)), key = { n: x => x.st.n, d: x => x.st.dd, l: x => x.st.ls, r: x => x.st.tot, k: x => x.st.win, x: x => x.fair && x.fair.n ? x.fair.avg : null, y: x => x.wf && x.wf.n ? x.wf.tot / x.wf.n : null };
         plBsSet('all', 'rank'); const b0 = ks(); out.sortBad = [];
         Object.keys(key).forEach(k => [1, -1].forEach(d => { tap(k); const V = of().map(x => key[k](x)), N = V.filter(v => v != null); if (V.length !== shown.length || V.slice(0, N.length).some(v => v == null) || N.some((v, i) => i && (v - N[i - 1]) * d < 0) || document.querySelector('#sigBestAllT th[aria-sort]').getAttribute('aria-sort') !== (d > 0 ? 'ascending' : 'descending')) out.sortBad.push(k + d); }) || tap(k));
         if (ks() !== b0) out.sortBad.push('third tap');
@@ -16556,7 +16600,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
