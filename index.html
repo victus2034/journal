@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.415">
+  <meta name="app-version" content="2026-12-26.416">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -361,6 +361,18 @@
     #wnBack{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:4.5rem 1rem 1rem}
     html.light #wnBack{background:rgba(15,23,42,.25)}
     #wnBox{background:var(--surface);border:1px solid var(--line);border-radius:14px;width:100%;max-width:520px;max-height:calc(100vh - 6rem);display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+    .about{max-width:640px;padding:1.6rem 1.7rem;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--txt)}
+    .about img{border-radius:50%;margin-bottom:.9rem}
+    .about h3{font-size:23px!important;font-weight:600;line-height:1.25;margin:0 0 .6rem}
+    .about p{font-size:16px;line-height:1.55;margin:0 0 .5rem}
+    .about a{display:inline-block;margin-top:.4rem;padding:.4rem 0;font-size:15px;color:var(--txt);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+    #wnBox .about{border:0;padding:.2rem 1.5rem 1.5rem}
+    .made-by{color:var(--txt);font-size:12px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;flex-shrink:0;min-height:32px}
+    #madeBySide{display:none}
+    @media (min-width:1440px){
+      body.vj-guest:not(.side-min) #madeBySide,body.vj-guest.side-open #madeBySide{display:block;position:fixed;left:22px;bottom:16px}
+      body.vj-guest:not(.side-min) #guestBar .made-by{display:none}
+    }
     .wn-head{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.15rem .35rem}
     .wn-head h2{font-size:16px;font-weight:600;color:var(--txt)}
     .wn-head button{font-size:13px;color:var(--acc);font-weight:500}
@@ -1970,6 +1982,7 @@
         <div class="flex items-center gap-2 text-xs font-mono text-slate-400 bg-black/40 px-3 py-1.5 rounded-lg border border-terminal-border whitespace-nowrap hdr-balbox">
           <span><span class="hdr-bal">Balance: </span> <strong id="topBalVal" title="Balance" class="text-amber-400">$29.45</strong> <span id="topBalLive" class="hidden text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 align-middle" title="">LIVE</span></span>
         </div>
+        <button type="button" id="madeBySide" onclick="openAbout()" class="made-by">Made by Shiva</button>
         <button type="button" id="sideKeep" onclick="sideKeepOpen()">Keep menu open</button>
       </div>
 
@@ -1988,7 +2001,7 @@
   <!-- Alert Banners -->
   <div class="max-w-[1600px] w-full mx-auto px-3 sm:px-6 pt-2">
     <!-- Guest view: shown while the journal is open through a guest link. -->
-    <div id="guestBar" class="hidden flex items-center justify-between gap-3 p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs mb-2"><span id="guestBarText"></span><button type="button" onclick="guestLeave()" style="flex-shrink:0" class="px-3 py-1.5 border border-terminal-border rounded text-slate-200">Leave</button></div>
+    <div id="guestBar" class="hidden flex items-center justify-between gap-3 p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs mb-2"><span id="guestBarText"></span><button type="button" onclick="openAbout()" class="made-by ml-auto">Made by Shiva</button><button type="button" onclick="guestLeave()" style="flex-shrink:0" class="px-3 py-1.5 border border-terminal-border rounded text-slate-200">Leave</button></div>
     <div id="storageAlert" class="hidden p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs font-mono mb-2"></div>
     <div id="storageWarn" class="hidden p-3 rounded-lg bg-amber-950/40 border border-amber-800/60 text-amber-300 text-xs font-mono mb-2"></div>
     <div id="limitBanner" class="hidden p-3 rounded-lg bg-rose-600 border border-rose-400 text-white text-sm font-mono font-bold mb-2 flex items-center gap-2"></div>
@@ -3263,6 +3276,17 @@
             <button onclick="openWipeModal()" class="px-3 py-1.5 text-rose-400 hover:bg-rose-500/10 border border-rose-500/30 rounded ml-auto">Purge Data</button>
           </div>
           <p id="storageUsage" class="text-[10px] text-slate-500"></p>
+        </div>
+      </section>
+
+      <!-- About (v.416): who made the journal. A guest, who has no Settings, opens the same note with "Made by Shiva" (openAbout). -->
+      <section data-setsec="about" class="space-y-4 hidden">
+        <div data-setcard="about" id="aboutCard" class="about">
+          <img alt="" width="44" height="44">
+          <h3>Hi, I’m Shiva (lakky)</h3>
+          <p>I designed and built this journal myself.</p>
+          <p>Questions or ideas? I’d love to hear from you.</p>
+          <a href="mailto:victusjournal03@gmail.com">victusjournal03@gmail.com</a>
         </div>
       </section>
     </div>
@@ -8191,12 +8215,12 @@
     }
 
     // Settings in three groups. A link elsewhere can open the right one.
-    const SET_SECS = [{ k: "books", label: "Books & rules" }, { k: "bot", label: "Auto trade" }, { k: "connect", label: "Connections" }, { k: "backup", label: "Backup" }];
+    const SET_SECS = [{ k: "books", label: "Books & rules" }, { k: "bot", label: "Auto trade" }, { k: "connect", label: "Connections" }, { k: "backup", label: "Backup" }, { k: "about", label: "About" }];
     // The new look has one card open at a time, its button on top in its section's group (v.367). g: its place in SET_SECS; c: the
     // card, where the key is not its name (the bot's own card is long: what it does now, its strategies, its account's limits).
     const SET_VIEWS = [{ k: 'books', g: 0, l: 'Trading books' }, { k: 'types', g: 0, l: 'Alert types' }, { k: 'play', g: 0, l: 'Setup playbook' }, { k: 'day', g: 0, l: 'Trading day' },
       { k: 'botnow', g: 1, l: 'The bot now', c: 'bot' }, { k: 'strats', g: 1, l: 'Strategies', c: 'bot' }, { k: 'acct', g: 1, l: 'Risk and limits', c: 'bot' },
-      { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'users', g: 2, l: 'Users' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'check', g: 2, l: 'Number check' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }];
+      { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'users', g: 2, l: 'Users' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'check', g: 2, l: 'Number check' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }, { k: 'about', g: 4, l: 'About me' }];
     function setShow() {
       const v = document.getElementById('view-data'), was = document.getElementById('plSet'); if (!v) return;
       if (!plOn()) { if (was) was.remove(); return; }
@@ -30733,6 +30757,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.416', pr: 320, title: 'About: a note from Shiva', pts: ['Settings → About: who made this journal, and an email for questions and ideas.', 'Guests can\'t open Settings, so they get the same note from Made by Shiva.'] },
       { v: '2026-12-26.415', pr: 319, title: 'Guest mode: share Signals, keep your trades private', pts: ['Settings → Connections → Users → Add a guest makes a link and a passcode, without your GitHub token. The guest sees Signals and the Calculator.', 'Your trades, balance, live bot and settings never reach a guest: Analysis is empty for them and Dashboard is closed. Their token can\'t open the repo your trades are in, and the journal checks that before it makes the link.', 'Remove ends a guest\'s access: their page locks the next time it opens online.'] },
       { v: '2026-12-26.414', pr: 319, title: 'Users: who is connected, and Remove', pts: ['Settings → Connections → Users lists every device connected to your journal: what it is, when it was added and when it was last seen. A device shows once it has opened this version.', 'Remove signs a device out and clears the journal from it the next time it opens online. Until then, Keep takes it back.', 'Lock everyone out: the steps to replace your GitHub token, for a device you don\'t trust.'] },
       { v: '2026-12-25.413', pr: 318, title: 'Least Net R: 9R a month', pts: ['Best settings → Options → Least Net R now has every step from 1R to 10R a month (4R, 6R, 7R, 8R and 9R are new). A little less R asked leaves the search more room for your other limits.'] },
@@ -31064,9 +31089,19 @@
       back.addEventListener('click', ev => { if (ev.target === back) closeWhatsNew(); });
       document.body.appendChild(back);
     }
+    // The About note over the page, for a guest: the same card Settings has.
+    function openAbout() {
+      closeWhatsNew();
+      const back = document.createElement('div');
+      back.id = 'wnBack';
+      back.innerHTML = '<div id="wnBox" role="dialog" aria-modal="true" aria-label="About"><div class="wn-head"><h2>About</h2><button type="button" onclick="closeWhatsNew()">Close</button></div><div class="about">' + document.getElementById('aboutCard').innerHTML + '</div></div>';
+      back.addEventListener('click', ev => { if (ev.target === back) closeWhatsNew(); });
+      document.body.appendChild(back);
+    }
     function closeWhatsNew() { const b = document.getElementById('wnBack'); if (b) b.remove(); }
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('wnBack')) closeWhatsNew(); });
     function startApp() {
+      document.querySelector('#aboutCard img').src = document.querySelector('header img').src;
       const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '';
       const pill = document.getElementById('appVerPill');
       if (pill && ver) { pill.innerHTML = 'v<span class="vp-date">' + ver.slice(5, 11) + '</span>' + ver.slice(11); pill.title = 'This copy: ' + ver + '. Tap to see what\'s new.'; }

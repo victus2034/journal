@@ -6754,7 +6754,7 @@ async function layoutRun(seed) {
     check(v.score && v.strip === v.score, 'strip and scorecard agree: ' + JSON.stringify([v.strip, v.score]));
     check(v.allTrades.here && v.allTrades.closed, 'All trades folded under Trades: ' + JSON.stringify(v.allTrades));
     check(v.labels === null || (/^25-01-15/.test(v.labels[0]) && /^\d\d-\d\d-\d\d/.test(v.labels[1])), 'size chart labels over two years: ' + JSON.stringify(v.labels));
-    check(v.set === 'Books & rules|Auto trade|Connections|Backup' && v.setBooks && v.setConnect && v.setBackup && v.nav === 'Settings', 'settings groups: ' + JSON.stringify([v.set, v.setBooks, v.setConnect, v.setBackup, v.nav]));
+    check(v.set === 'Books & rules|Auto trade|Connections|Backup|About' && v.setBooks && v.setConnect && v.setBackup && v.nav === 'Settings', 'settings groups: ' + JSON.stringify([v.set, v.setBooks, v.setConnect, v.setBackup, v.nav]));
     check(v.calcCry.id === 'acc_cry' && Math.abs(v.calcCry.cap - v.calcCry.bal) < 0.005, 'calculator sizes from the header book: ' + JSON.stringify(v.calcCry));
     check(v.calcAll.id === v.calcAll.want, 'calculator on All accounts uses the book traded last: ' + JSON.stringify(v.calcAll));
     check(v.calcCustom.id === '' && v.calcCustom.picked === true, 'Custom picked by hand stays: ' + JSON.stringify(v.calcCustom));
@@ -13894,7 +13894,7 @@ async function botSettingsRun(seed) {
     await page.waitForFunction(() => state.ui.botSaved && state.ui.botSaved.read, null, { timeout: 5000 });
     // 1. What it trades with now, as the bot said.
     const bar = await page.$$eval('#setSecBar button', b => b.map(x => x.innerText.trim() + (x.classList.contains('on') ? '*' : '')).join(' | '));
-    check(bar === 'Books & rules | Auto trade* | Connections | Backup', 'Settings has an Auto trade section, open: ' + bar);
+    check(bar === 'Books & rules | Auto trade* | Connections | Backup | About', 'Settings has an Auto trade section, open: ' + bar);
     const cards = await page.$$eval('#botNow [data-botnow]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
     check(/Risk a trade \$1\.00 account default · up to 5x/.test(cards), 'risk a trade in dollars (the ₹ / $ switch is on $): ' + cards);
     check(/Open trades 2 \+ 1 waiting margin ≈ \$13\.06 · at risk \$3\.00/.test(cards), 'open trades with margin (0.5 x 200 / 10 + 12.5 / 8 + 15 / 10) and risk: ' + cards);
@@ -16208,6 +16208,13 @@ async function guestRun(seed) {
     check(n > 0 && !mine.some(id => held.includes('"id":"' + id + '"')) && !held.includes(SYNC), 'nothing of the journal on the guest page: ' + [n, held.includes(SYNC)]);
     await g.reload({ waitUntil: 'load' }); await g.waitForFunction(() => state && document.body.classList.contains('vj-guest') && document.getElementById('view-dashboard').classList.contains('hidden'));
     const other = seen.filter(x => !/^GET \/repos\/me\/journal-guest\//.test(x)); check(seen.length > 0 && !other.length, 'the guest token only ever reads the guest repo: ' + other);
+    // The About note: from the menu on a wide screen, from the guest bar on a phone. One link at a time, and the email opens a mail.
+    for (const w of [1500, 390]) {
+      await g.setViewportSize({ width: w, height: 800 }); await g.locator('.made-by:visible').click();
+      const ab = await g.evaluate(() => { const b = document.getElementById('wnBox'), r = b.getBoundingClientRect(); return { t: b.innerText, to: b.querySelector('a').getAttribute('href'), fits: r.left >= 0 && r.right <= innerWidth, img: b.querySelector('img').src.startsWith('data:image') }; });
+      check(/Hi, I’m Shiva \(lakky\)/.test(ab.t) && ab.to === 'mailto:victusjournal03@gmail.com' && ab.fits && ab.img, 'About for a guest at ' + w + ': ' + JSON.stringify(ab)); await g.keyboard.press('Escape');
+    }
+    check(!(await a.locator('.made-by:visible').count()), 'the owner has About in Settings, not the guest link');
     // On a browser with a journal of its own the link opens nothing.
     h = await open(seed, k2.link); await h.waitForTimeout(400);
     check(await h.evaluate(() => !guestOn() && modalSheet.classList.contains('hidden') && state.trades.length) === n, 'never over a journal already there');
