@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.429">
+  <meta name="app-version" content="2026-12-26.430">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -21314,6 +21314,8 @@
         // From your saved strategies: a mix that makes less Net R than one of them inside your limits did not beat them, so it is no pick.
         let mineTot = -Infinity;
         if (five) for (const x of five.list) { const s = await bsScore(x.cfg, ctx); if (bsOk(s, res.minN) && !bsOut(s.st, mine0)) mineTot = Math.max(mineTot, s.st.tot); }
+        // Perfect against the settings on the tab: the same (v.430).
+        else if (opt.rank === "perfect" && bsOk(sc0, res.minN) && fits(sc0) && !bsOut(sc0.st, mine0)) mineTot = sc0.st.tot;
         const over = okPool0.filter(s => s.st.tot >= mineTot - 1e-6), okPool = over.length ? over : okPool0;
         if (F.dd) res.ddl = cut1.dd;
         if (F.ls) res.lsl = cut1.ls;
@@ -21386,6 +21388,7 @@
           for (const x of five.list) { const s = await bsScore(x.cfg, ctx); res.five.push({ n: x.n, name: x.name, other: x.other, cfg: x.cfg, best: x === five.best, st: s.st, real: why || BS.stop || BS.noPhases ? null : await bsRealOf(x.cfg), out: bsPen(s.st) + bsPenD(s.st) + bsPenL(s.st) + bsPenW(s.st) + bsPenF(s.st) + bsPenR(s.st, mine0) < 0, up: bsRv(R, b.tr ? { st: b.st, tr: b.tr, te: b.te } : b) > bsRv(R, s) + 1e-9, same: Math.abs((s.st.tot || 0) - b.st.tot) < 1e-6 && s.st.n === b.st.n }); }
         }
         res.cur = bsExact(cur0, ctx);
+        res.mine = five ? "" : rlTabName();
         res.ref = scRef.st;
         res.curSplit = { tr: sc0.tr, te: sc0.te };
         // 5) out of sample: the same search on the older 60% only, read on the newest 40%
@@ -21745,6 +21748,31 @@
       return [over(s.dd == null ? null : Math.round(s.dd * 100) / 100, hi(f.dd)) ? "Max DD " + r1(s.dd) + "R for " + hi(f.dd) + "R" : "", over(s.ls, hi(f.ls)) ? s.ls + " losses in a row for " + hi(f.ls) : "", f.wr && s.win != null && +s.win.toFixed(1) < f.wr && +s.win.toFixed(1) >= f.wr - bsRoom(f.wr) ? "won " + s.win.toFixed(1) + "% for " + f.wr + "%" : "",
         over(fqRnd(s.every), f.every) ? "a trade every " + fqDays(s.every) + " for " + fqDays(f.every) : "", over(fqRnd(s.wait), f.wait) ? "wait " + fqDays(s.wait) + " for " + fqDays(f.wait) : "", over(s.ddp, f.lim) ? "fall " + r1(s.ddp) + "% for " + f.lim + "%" : "",
         typeof f.floor === "number" && f.floor > 0 && m != null && m < f.floor - 1e-9 && m >= f.floor - bsRoom(f.floor) - 1e-9 ? m.toFixed(2) + "R a month for " + f.floor + "R" : ""].filter(Boolean);
+    };
+    // The limits a strategy of yours breaks, each with the limit and the room it has: "a longest wait of 33 days (your limit is 30, at most 32)".
+    const bsBreaks = (s, f) => {
+      if (!s || !s.n || !f) return []; const L = [], r1 = v => +(+v).toFixed(1), hi = l => ", at most " + r1(l + bsRoom(l)), m = bsRpm(s), add = (t, l) => L.push(t + " (your limit is " + l + ")");
+      const dd = bsDdOf(f.dd), ls = bsDdOf(f.ls), late = bsLate(s, f);
+      if (dd && bsDdOff(f.dd, s.dd) > 0) add("a Max DD of " + r1(s.dd) + "R", dd.lo ? bsDdTxt(f.dd) : dd.hi + "R" + hi(dd.hi) + "R");
+      if (ls && s.ls != null && bsDdOff(f.ls, s.ls) > 0) add(s.ls + " losses in a row", ls.lo ? bsLsTxt(f.ls) : ls.hi + hi(ls.hi));
+      if (f.wr && s.win != null && +s.win.toFixed(1) < f.wr - bsRoom(f.wr) - 1e-9) add("a win rate of " + s.win.toFixed(1) + "%", f.wr + "%, at least " + r1(f.wr - bsRoom(f.wr)) + "%");
+      if (late.indexOf("every") !== -1) add("a trade every " + fqDays(s.every), f.every + hi(f.every));
+      if (late.indexOf("wait") !== -1) add("a longest wait of " + fqDays(s.wait), f.wait + hi(f.wait));
+      if (f.lim && bsOver(s.ddp, f.lim)) add("a fall of " + r1(s.ddp) + "%", f.lim + "%" + hi(f.lim) + "%");
+      if (f.mpos && bsNotUp(s)) add(bsNotUp(s) + " months not in profit", "none");
+      if (typeof f.floor === "number" && m != null && m < f.floor - bsRoom(f.floor) - 1e-9) add(m.toFixed(1) + "R a month", f.floor + "R");
+      return L;
+    };
+    // Keep yours (v.430, lakky 2026-12-26: "in perfect it gives bad result as compare to current one"): Perfect, or a search from your saved
+    // strategies, whose best mix makes less Net R than a strategy of yours, or lost money on alerts it had not seen. It is never offered as the
+    // better one then. Yours can only be ahead by breaking a limit (inside them all the pick is never under it): said which. Read from the
+    // result, so searches kept before v.430 say it too. null: the mix stands.
+    const bsKeep = (r, v) => {
+      const st = r && r.combo && r.combo.st; if (!st || !st.n || !(r.five || r.opt && r.opt.rank === "perfect")) return null;
+      const L = (r.five || []).map(x => ({ name: x.name, st: x.st })).concat(r.cur ? [{ name: r.five ? (r.five.find(x => x.best) || {}).name : r.mine || "", st: r.cur }] : []).filter(x => x.st && x.st.n && x.st.tot > 0);
+      const top = L.reduce((b, x) => !b || x.st.tot > b.st.tot + 1e-6 ? x : b, null); if (!top) return null;
+      if (top.st.tot > st.tot + 1e-6) return { why: "less", name: top.name, st: top.st, out: bsBreaks(top.st, r.safe) };
+      return v && v.k === "luck" && r.combo.diff && r.combo.diff.length ? { why: "trust", name: top.name, st: top.st, out: [] } : null;
     };
     // Outside a limit you set: never a row to follow while another is inside them all.
     const bsRowOut = x => !!(x.low || x.ddx || x.lsx || x.wrx || bsRowLate(x).length);
@@ -31455,6 +31483,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.430', pr: 333, title: 'Best settings: Perfect never puts a worse mix above yours', pts: ['When your strategy made more Net R than the best mix found, the answer is now "Keep" your strategy, and it names the limit yours broke (for example a longest wait of 33 days for 30).', 'The same when the new mix made more on paper but lost money on alerts it had not seen.', 'If your strategy is inside all your limits, Perfect never picks a mix that makes less Net R. Results you already have say it too, no need to search again.'] },
       { v: '2026-12-26.429', pr: 332, title: 'Best settings: Perfect, your 5 strategies in one search, a stricter verdict', pts: ['New Best means Perfect: every setting is free, it keeps all your limits and weighs Net R, R a trade, win rate, losing streak, the fall in the Demo account and in real life together. It searches 3 times as long as Thorough.', 'Options, Start from: All my saved strategies. It compares them on the same alerts, mixes them and looks for one that beats them all.', 'The verdict now needs seven checks, Realistic (2020 to 2023) is one of them. A limit has a little room: 40 may be 42, never 45.'] },
       { v: '2026-12-26.428', pr: 331, title: 'Best settings: tests rated out of 10, best follows the rule', pts: ['Fair test and Walk-forward show a rating out of 10, with the real numbers under it: 10 = +0.40R a trade or more, 5 = +0.20R, 1 = +0.04R or less. What each test means is written above the Every way table.', 'Best in Every way is now the mix that Holds up, has 4 of 4 stretches up, and then the highest Fair test. If none passes, it says so and names the nearest.', 'Runs you already have in Past results are rated and named the same way, no need to search again.'] },
       { v: '2026-12-26.427', pr: 322, title: 'Security: block a code-injection path', pts: ['A crafted record id (from a backup you restore, or a record in the sync repo) can no longer break out of a click handler and run code.', 'Trade, account, goal, strategy, alert and money-in/out ids are now stripped of characters they never legitimately contain.', 'No change to your data or how the journal works.'] },
@@ -34934,14 +34963,16 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
               ['plBestKept', 'Stays as you have it', r.kept && r.kept.length ? words(r.kept) : 'nothing, every setting could change'], ['plBestClose', 'Close mixes', esc([cb.closeMixes ? cxN(cb.closeMixes, 'close mix').replace('mixs', 'mixes') + ' within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it' + (cb.closeVary.length ? ' (' + cb.closeVary.join(', ') + ' change little here)' : '') + ': the result does not hang on one exact number.' : 'None within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it.', cb.same ? cxInt(cb.same) + ' other mix' + (cb.same === 1 ? ' gives' : 'es give') + ' the same trades (' + cb.vary.join(', ') + ' change' + (cb.vary.length === 1 ? 's' : '') + ' nothing here).' : ''].filter(Boolean).join(' '))],
               ['plBestView', 'Alerts searched', esc(cxInt(r.universe) + ' ' + (SIG_KINDS.find(x => x.k === r.kind) || SIG_KINDS[0]).label.toLowerCase() + (r.view ? ' (' + r.view + ')' : '') + ' · ' + r.per)], ['plBestSearch', 'Search', esc((r.scored || r.evals || 0).toLocaleString() + ' mixes in ' + (r.secs || 0) + 's (' + bsModeOf(r.mode || 'quick').label + ') · best = ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + (r.refTgt && ctx && !ctx.start.sigTgt ? ' · rules tried at Exit ' + r.refTgt + ' (you are on Scanner exits)' : '') + (r.reread ? ' · ' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown' : ''))],
               ['plBestData', 'Data', esc(dt)]].filter(Boolean).map(x => ({ attr: 'id="' + x[0] + '"', cells: ['<b>' + x[1] + '</b>', x[2]] })); };
+          const kp = bsKeep(r, v), kn = kp && (kp.name ? esc(kp.name) : 'your settings');
           const mine5 = r.five && r.five.find(x => x.best);   // from your saved strategies: compared with the best of them, not with what the tab has now
-          const top = { act: (diff.length || r.five ? btn('sigBestUse', 'Use these settings', "bsUse('combo.cfg')", 1) : '') + go,
-            ctl: '<div class="pl-bchips" id="plBestDiff">' + (diff.length ? '<span class="pl-mut">Change ' + diff.length + ' setting' + (diff.length === 1 ? '' : 's') + (mine5 ? ' of ' + esc(mine5.name) : '') + '</span>' + diff.map(x => '<span class="pl-bchip"><i>' + esc(x.label) + '</i> ' + esc(bsShort(x)) + '</span>').join('') : '<span class="pl-bchip">Same as ' + (mine5 ? esc(mine5.name) : 'your settings now') + '</span>') + '</div>' + plBsSeg('best', S) };
+          const top = { act: (diff.length || r.five ? btn('sigBestUse', kp ? 'Use the new mix anyway' : 'Use these settings', "bsUse('combo.cfg')", !kp) : '') + go,
+            ctl: '<div class="pl-bchips" id="plBestDiff">' + (diff.length ? '<span class="pl-mut">' + (kp ? 'The new mix changes ' : 'Change ') + diff.length + ' setting' + (diff.length === 1 ? '' : 's') + (mine5 ? ' of ' + esc(mine5.name) : '') + '</span>' + diff.map(x => '<span class="pl-bchip"><i>' + esc(x.label) + '</i> ' + esc(bsShort(x)) + '</span>').join('') : '<span class="pl-bchip">Same as ' + (mine5 ? esc(mine5.name) : 'your settings now') + '</span>') + '</div>' + plBsSeg('best', S) };
           if (s === 'checks') return { ...plBsChecks(v, cb.real), ...top };
           if (s === 'five' && r.five) return { ...plBsFive(r), ...top };
           if (s === 'often') return { ...plBsOften(cb.cfg, cur ? ctx.start : null, ctx, lims, late), ...top };
           return { q: Q, ...top, cls: s === 'yours' ? 'cx-sm' : '',
-            a: diff.length ? ['The best mix made ', cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade'), (cur ? ', ' + (mine5 ? esc(mine5.name) : 'your settings') + ' ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') : '') + '. ' + oft + say[v.k]] : [mine5 ? esc(mine5.name) + ' is ' : 'Your settings are ', 'already the best mix', ': ' + cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade') + '. ' + oft + say[v.k]],
+            a: kp ? ['Keep ', kn, kp.why === 'less' ? ': it made ' + cxR(kp.st.tot, 2) + ', the best mix inside your limits ' + cxR(st.tot, 2) + '. ' + (kp.out.length ? (kp.name ? kn : 'Yours') + ' was left out of the search for ' + kp.out.join(' and ') + '. To let it compete, loosen ' + (kp.out.length > 1 ? 'those limits' : 'that limit') + ' in Options.' : 'Nothing it tried beat it.')
+              : ': the new mix made more on paper (' + cxR(st.tot, 2) + ' against ' + cxR(kp.st.tot, 2) + '), but ' + v.text.replace(/^Don't trust it: /, '')] : diff.length ? ['The best mix made ', cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade'), (cur ? ', ' + (mine5 ? esc(mine5.name) : 'your settings') + ' ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') : '') + '. ' + oft + say[v.k]] : [mine5 ? esc(mine5.name) + ' is ' : 'Your settings are ', 'already the best mix', ': ' + cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade') + '. ' + oft + say[v.k]],
             main: s === 'nums' ? plBsAll(st, cur, 'Best mix', mine5 ? 'Best of yours' : 'Yours now') : s === 'base' ? plTbl([['About'], ['']], base(), { id: 'plBestBase', cls: 'vt vt-base' }) : plTbl([['Measure'], ['Best mix', 1], [mine5 ? 'Best of yours' : 'Yours now', 1], ['Better by', 1]], nums(), { id: 'plBestNums', cls: 'vt vt-bm' }),
             facts: s !== 'yours' ? null : [cxF('A trade comes every', fqDays(st.every), (late.join() === 'every' ? 'over your limit, ' : '') + 'longest wait ' + fqDays(st.wait) + ({ every: '', wait: ', over your limit', 'every,wait': ', both over your limits' }[late.join()] ?? (!lims.length ? '' : ', inside your limit' + (both ? 's' : ''))), late.length ? 'neg' : '', 'plBestEvery'), cxF('Verdict', v.badge, 'on alerts the search never saw', v.k === 'ok' ? 'pos' : v.k === 'luck' ? 'neg' : '', 'sigBestBadge'), cxF('Fair test', te && te.n ? bsRateTxt(bsRate(te)) || cxR(te.avg, 2) + ' a trade' : 'No trades', te && te.n ? (bsRate(te) == null ? '' : cxR(te.avg, 2) + ' a trade, ') + 'newest 40%, ' + cxN(te.n, 'trade') : 'on the newest 40%', te && te.n ? cxTone(te.avg) : ''),
               five ? cxF('Against yours', up5.length + ' of ' + five.length + ' better', (dn5.length ? 'worse: ' + dn5.map(x => x[0]).join(', ') : 'nothing worse') + (te && te.n && ct && ct.n ? '. Fair test ' + cxR(te.tot, 1) + ', yours ' + cxR(ct.tot, 1) : ''), up5.length > dn5.length ? 'pos' : up5.length < dn5.length ? 'neg' : '', 'plBestUp') : null,
@@ -34955,7 +34986,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           const lineOf = id => (cb.lines || []).find(x => x.id === id), on = id => diff.some(x => x.id === id), mut = t => '<span class="pl-mut">' + t + '</span>';
           const rows = (r.dims || []).map(d => ({ id: d.id, rule: d.rule, on: on(d.id), cells: [esc(d.label), esc(d.now), on(d.id) && lineOf(d.id) ? '<b>' + esc(bsShort(lineOf(d.id))) + '</b>' : mut(d.locked ? 'stays' : 'same')] }))
             .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => ({ id: x.id, rule: x.rule, cells: [esc(x.label), esc(x.text), mut('stays')] })));
-          return { q: 'What does the best mix change?', a: diff.length ? ['It changes ', diff.length + ' of ' + cxN(rows.length, 'setting'), ': ' + diff.map(x => x.label + ' to ' + bsShort(x)).join(', ') + '.'] : ['It changes ', 'nothing', r.five ? ': ' + r.five.find(x => x.best).name + ' is already the best mix.' : ': your settings are already the best mix.'], act: (diff.length ? btn('sigBestUse', 'Use these settings', "bsUse('combo.cfg')", 1) : '') + go,
+          return { q: 'What does the best mix change?', a: diff.length ? ['It changes ', diff.length + ' of ' + cxN(rows.length, 'setting'), ': ' + diff.map(x => x.label + ' to ' + bsShort(x)).join(', ') + '.'] : ['It changes ', 'nothing', r.five ? ': ' + r.five.find(x => x.best).name + ' is already the best mix.' : ': your settings are already the best mix.'], act: (diff.length ? btn('sigBestUse', bsKeep(r, v) ? 'Use the new mix anyway' : 'Use these settings', "bsUse('combo.cfg')", !bsKeep(r, v)) : '') + go,
             main: '<div id="plBestCh">' + vwCards(PL_BSD.map((t, i) => [t, '', plTbl([['Setting'], ['Now'], ['Best mix']], rows.filter(x => plBsG(x) === i).map(x => ({ cls: x.on ? 'pl-diffr' : '', cells: x.cells })), { cls: 'vt vt-ch' })])) + '</div>',
             how: 'Same = the search could change it and kept what you have. Stays = you told it not to touch it (Search, What may change).' };
         }),
