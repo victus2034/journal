@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-25.413">
+  <meta name="app-version" content="2026-12-26.414">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1385,7 +1385,7 @@
     #plSet{margin:.6rem 0 0}body.pro-lap #setSecBar{display:none}
     body.pro-lap #view-data [data-setcard]:not(.sv-on){display:none!important}
     body.pro-lap #view-data [data-setsec]>.grid{display:block}
-    body.pro-lap #view-data .sv-on:is([data-setcard="types"],[data-setcard="day"],[data-setcard="sync"],[data-setcard="delta"],[data-setcard="cdx"],[data-setcard="ai"],[data-setcard="push"],[data-setcard="check"],[data-setcard="backup"]){max-width:940px}
+    body.pro-lap #view-data .sv-on:is([data-setcard="types"],[data-setcard="day"],[data-setcard="sync"],[data-setcard="users"],[data-setcard="delta"],[data-setcard="cdx"],[data-setcard="ai"],[data-setcard="push"],[data-setcard="check"],[data-setcard="backup"]){max-width:940px}
     body.pro-lap #view-data .sv-on h3{font-family:var(--serif)!important;line-height:1.25;font-size:21px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
     body.pro-lap #botSetCard[data-bsv="botnow"] #botSetForm,body.pro-lap #botSetCard[data-bsv="strats"] [data-botgroup="money"],body.pro-lap #botSetCard[data-bsv="acct"] #botSetForm>*:not([data-botgroup="money"]){display:none}
     body.pro-lap #botSetCard:not([data-bsv="botnow"])>:is([data-botonlinewrap],[data-botonlinewrap]+p,#botNow,#botNow+p){display:none}
@@ -3105,6 +3105,18 @@
             <div id="keysBox" class="pt-2 border-t border-terminal-border space-y-2"></div>
           </div>
 
+          <!-- Users: the devices connected to this journal (devices.json in the sync repo). Filled by renderUsers. -->
+          <div data-setcard="users" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
+            <div class="flex items-center justify-between border-b border-terminal-border pb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <h3 class="font-bold text-white uppercase tracking-wider">Users</h3>
+              </div>
+              <span id="usersBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Not connected</span>
+            </div>
+            <div id="usersBox" class="space-y-3"></div>
+          </div>
+
           <!-- Delta Exchange Import: a GitHub job on your server (the IP the key is whitelisted for) imports for every device. No Delta key in the journal. -->
           <div data-setcard="delta" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs">
             <div class="flex items-center justify-between border-b border-terminal-border pb-2">
@@ -3409,6 +3421,7 @@
     // No room (v.401, lakky 2026-12-24: "make sure memory of journal is not full ... so it will store new data"): the kept prices
     // make way first, then BTC's candles inside the journal's own copy (slim), before a new trade is left in memory only.
     function write(v, slim) {
+      if (devGone) return true; // removed from the journal: nothing is kept here any more
       try {
         try { localStorage.setItem(KEY, v); }
         catch (e) {
@@ -8177,7 +8190,7 @@
     // card, where the key is not its name (the bot's own card is long: what it does now, its strategies, its account's limits).
     const SET_VIEWS = [{ k: 'books', g: 0, l: 'Trading books' }, { k: 'types', g: 0, l: 'Alert types' }, { k: 'play', g: 0, l: 'Setup playbook' }, { k: 'day', g: 0, l: 'Trading day' },
       { k: 'botnow', g: 1, l: 'The bot now', c: 'bot' }, { k: 'strats', g: 1, l: 'Strategies', c: 'bot' }, { k: 'acct', g: 1, l: 'Risk and limits', c: 'bot' },
-      { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'check', g: 2, l: 'Number check' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }];
+      { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'users', g: 2, l: 'Users' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'check', g: 2, l: 'Number check' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }];
     function setShow() {
       const v = document.getElementById('view-data'), was = document.getElementById('plSet'); if (!v) return;
       if (!plOn()) { if (was) was.remove(); return; }
@@ -8388,6 +8401,7 @@
       renderAiKeyCard();
       renderPushCard();
       renderNumCheck();
+      renderUsers();
       if (state.ui.setSec === "connect") numCheckKick();
       const dcSel = document.getElementById('dayCutoffSel');
       if (dcSel) dcSel.value = String(dayCutoff());
@@ -9763,9 +9777,13 @@
       const fpBefore = syncFingerprint(state);
       setSyncStatus("Syncing...");
       const ref = "?ref=" + encodeURIComponent(c.branch || "main");
-      // no-store: GitHub lets a browser reuse this answer for 60s, which names a
-      // file version that has since been replaced and makes the save a conflict.
-      return syncApi("/contents/" + SYNC_PATH + ref, { cache: "no-store" }).then(res => {
+      // A device you removed sends nothing more: that is read before anything is sent.
+      return devTick().then(() => {
+        if (devGone) throw new Error("removed");
+        // no-store: GitHub lets a browser reuse this answer for 60s, which names a
+        // file version that has since been replaced and makes the save a conflict.
+        return syncApi("/contents/" + SYNC_PATH + ref, { cache: "no-store" });
+      }).then(res => {
         if (res.status === 404) return { remote: null, sha: null };
         if (!res.ok) return refusal(res);
         return res.json().then(j => {
@@ -9846,6 +9864,7 @@
         });
       }).catch(err => {
         const m = String((err && err.message) || "");
+        if (devGone) return { ok: false, why: "This device was removed from the journal." };
         // Another device saved between this one reading and writing. Nothing
         // is lost: read again, merge again, save again.
         if (/conflict/.test(m) && !opts.retried) {
@@ -9928,10 +9947,171 @@
     }
 
     function disconnectSync() {
+      devLeave();
       state.sync = { token: "", repo: "", branch: "main", auto: false, lastAt: "", lastSha: "" };
       save();
       renderDataView();
       toast("GitHub repository disconnected");
+    }
+
+    /* =================== USERS: THE DEVICES CONNECTED (v.414) ===================
+       lakky, 2026-12-26: "add an user tracker in settings so i can see how many people login and also remove them".
+       The journal has no accounts: a device is in when it holds the sync token. Each one writes itself into
+       devices.json in the sync repo (its own file: an older build would drop an unknown field of journal.json).
+       Remove marks it there; the device reads that before every sync, clears its copy of the journal and its keys,
+       and locks. It can't stop someone who copied the token itself: only a new token on GitHub does. */
+    const DEV_PATH = "devices.json", DEV_KEY = "vj.device", DEV_OUT = "vj.removed", DEV_SEEN_MS = 3600e3;
+    let devList = null, devErr = "", devAt = 0, devFor = "", devP = null, devGone = false, devBusy = "";
+    function devMe() {
+      let id = ""; try { id = localStorage.getItem(DEV_KEY) || ""; } catch (e) {}
+      if (!/^[a-z0-9]{6,40}$/.test(id)) { id = devMe.id || (devMe.id = uid() + uid()); try { localStorage.setItem(DEV_KEY, id); } catch (e) {} }
+      return id;
+    }
+    function devName() {
+      const n = navigator, ua = n.userAgent || "", touchMac = /Macintosh/.test(ua) && n.maxTouchPoints > 1; // an iPad says it is a Mac
+      const kind = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || touchMac ? "iPad" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android phone" : "Android tablet")
+        : /Windows/.test(ua) ? "Windows PC" : /CrOS/.test(ua) ? "Chromebook" : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux PC" : "Device";
+      const app = n.standalone === true || matchMedia("(display-mode: standalone)").matches;
+      return kind + " · " + (app ? "Home Screen app" : /Edg|EdgiOS/.test(ua) ? "Edge" : /OPR|OPiOS|Opera/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet"
+        : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Browser");
+    }
+    function cleanDevs(j) {
+      const src = j && typeof j === "object" && j.devices && typeof j.devices === "object" && !Array.isArray(j.devices) ? j.devices : {}, out = {};
+      const at = v => typeof v === "string" && isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : "";
+      Object.keys(src).slice(0, 300).forEach(id => {
+        const d = src[id]; if (!/^[a-z0-9]{6,40}$/.test(id) || !d || typeof d !== "object") return;
+        const o = { name: cText(d.name, 60) || "Device", joined: at(d.joined), seen: at(d.seen) };
+        if (at(d.removed)) o.removed = at(d.removed);
+        if (o.removed && at(d.gone)) o.gone = at(d.gone);
+        out[id] = o;
+      });
+      return out;
+    }
+    function devApi(c, path, opts = {}) {
+      return fetch("https://api.github.com/repos/" + c.repo + path, Object.assign({}, opts, { headers: Object.assign({ "Authorization": "Bearer " + c.token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opts.headers || {}) }));
+    }
+    async function devRead(c) {
+      const res = await devApi(c, "/contents/" + DEV_PATH + "?ref=" + encodeURIComponent(c.branch || "main"), { cache: "no-store" });
+      if (res.status === 404) return { list: {}, sha: null };
+      if (!res.ok) throw new Error("GitHub answered " + res.status);
+      const j = await res.json();
+      return { list: cleanDevs(JSON.parse(b64decode(j.content))), sha: j.sha }; // unreadable: throws, so it is never written over
+    }
+    // Reads the list, lets `change` edit it and saves it; read again when another device saved in between.
+    // `change` returns false when there is nothing to save.
+    async function devSave(c, change, first) {
+      for (let i = 0; ; i++) {
+        const got = i || !first ? await devRead(c) : first;
+        if (change(got.list) === false) return got.list;
+        // Signed out over 30 days ago: off the list.
+        Object.keys(got.list).forEach(id => { const g = got.list[id].gone; if (g && Date.now() - Date.parse(g) > 30 * 864e5) delete got.list[id]; });
+        const body = { message: "Journal devices", content: b64encode(JSON.stringify({ version: 1, devices: got.list }, null, 1)), branch: c.branch || "main" };
+        if (got.sha) body.sha = got.sha;
+        const res = await devApi(c, "/contents/" + DEV_PATH, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (res.ok) return got.list;
+        if ((res.status !== 409 && res.status !== 422) || i >= 3) throw new Error("GitHub answered " + res.status);
+      }
+    }
+    // This device's check-in: was it removed, and once an hour its "last seen". Never throws: a sync goes on without it.
+    function devTick(force) {
+      if (devGone || !state || !syncReady()) return Promise.resolve();
+      if (devP) return devP;
+      const c = Object.assign({}, syncCfg()), id = devMe(), key = c.repo + "|" + c.token;
+      if (devFor !== key) { devFor = key; devAt = 0; devList = null; devErr = ""; } // another repo or token: another list
+      if (!force && Date.now() - devAt < 60e3) return Promise.resolve();
+      devP = (async () => {
+        try {
+          const got = await devRead(c), me = got.list[id];
+          devAt = Date.now(); devErr = ""; devList = got.list;
+          if (me && me.removed) { await devWipe(c, id); return; }
+          const name = devName();
+          if (!me || me.name !== name || Date.now() - Date.parse(me.seen || 0) > DEV_SEEN_MS || !me.seen) {
+            devList = await devSave(c, list => {
+              const now = new Date().toISOString(), old = list[id];
+              if (old && old.removed) return false; // removed in between: the next check signs it out
+              list[id] = { name, joined: (old && old.joined) || now, seen: now };
+            }, got);
+          }
+          try { localStorage.removeItem(DEV_OUT); } catch (e) {}
+        } catch (e) { devAt = Date.now(); devErr = "Couldn't read or save the list (" + String((e && e.message) || e).slice(0, 80) + ")."; }
+      })().then(() => { devP = null; if (!devGone) renderUsers(); });
+      return devP;
+    }
+    // The journal's own keys only: the Study journal is on the same site and shares this storage.
+    function devClearKeys() {
+      try { Object.keys(localStorage).filter(k => /^(tapeAndTarget|vj)\./.test(k) && k !== DEV_OUT).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    }
+    async function devWipe(c, id) {
+      devGone = true; mem = null;
+      // Tell the list it is done, but never wait long for that.
+      await Promise.race([devSave(c, list => { if (!list[id] || !list[id].removed) return false; list[id].gone = new Date().toISOString(); }).catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
+      try { localStorage.setItem(DEV_OUT, "1"); } catch (e) {}
+      devClearKeys();
+      location.reload();
+    }
+    // On opening: finish a removal (the alerts' database, and anything a running save wrote back). Before load().
+    function devBoot() {
+      let f = ""; try { f = localStorage.getItem(DEV_OUT) || ""; } catch (e) {}
+      if (f !== "1") return;
+      devClearKeys();
+      try { indexedDB.deleteDatabase(SIG_DB); } catch (e) {}
+      try { localStorage.setItem(DEV_OUT, "2"); } catch (e) {}
+    }
+    function devOutNote() {
+      let f = ""; try { f = localStorage.getItem(DEV_OUT) || ""; } catch (e) {}
+      return f && !syncReady() ? "This device was removed from the journal, and its copy was cleared here. Connect GitHub sync to use it again." : "";
+    }
+    // Another open tab of a removed device goes with it.
+    window.addEventListener("storage", e => { if (e.key === DEV_OUT && e.newValue === "1") { devGone = true; devClearKeys(); location.reload(); } });
+    // Also on devices without automatic sync.
+    function devKick() { if (!document.hidden) devTick(); }
+    document.addEventListener("visibilitychange", devKick);
+    setInterval(devKick, 120000);
+    function devLeave() {
+      if (!syncReady() || devGone) return;
+      const c = Object.assign({}, syncCfg()), id = devMe();
+      devFor = ""; devList = null;
+      // A removal waiting for this device is kept, or Disconnect would undo it.
+      devSave(c, list => { if (!list[id] || list[id].removed) return false; delete list[id]; }).catch(() => {});
+    }
+    async function devSet(id, out) {
+      const d = devList && devList[id]; if (!d || devBusy || !syncReady()) return;
+      if (out && !window.confirm("Remove " + d.name + "?\n\nThe next time it opens the journal online it is signed out and its copy is cleared. Trades it never synced are lost.")) return;
+      devBusy = id; renderUsers();
+      try {
+        let late = false;
+        devList = await devSave(Object.assign({}, syncCfg()), list => {
+          const x = list[id]; if (!x) return false;
+          if (out) { x.removed = new Date().toISOString(); delete x.gone; }
+          else if (x.gone) { late = true; return false; } else delete x.removed;
+        });
+        toast(late ? "Too late: it is already signed out" : out ? "Removed. It is signed out the next time it opens online" : "Kept");
+      } catch (e) { toast("Couldn't save that: " + String((e && e.message) || e).slice(0, 80)); }
+      devBusy = ""; renderUsers();
+    }
+    function renderUsers() {
+      const box = document.getElementById("usersBox"), badge = document.getElementById("usersBadge"); if (!box || !badge || !state) return;
+      const small = t => '<p class="text-slate-400 text-[11px] leading-relaxed">' + t + '</p>';
+      if (!syncReady()) { badge.innerText = "Not connected"; box.innerHTML = small("Connect GitHub sync first: the list is kept in your sync repo."); return; }
+      if (!devList) { badge.innerText = devErr ? "No list" : "Reading…"; box.innerHTML = small(devErr ? esc(devErr) : "Reading the list…"); return; }
+      const me = devMe(), now = Date.now(), all = Object.keys(devList).map(id => Object.assign({ id }, devList[id]));
+      const on = all.filter(d => !d.removed).sort((a, b) => (b.id === me) - (a.id === me) || (b.seen > a.seen ? 1 : -1)), out = all.filter(d => d.removed).sort((a, b) => b.removed > a.removed ? 1 : -1);
+      badge.innerText = on.length + " connected · " + on.filter(d => now - Date.parse(d.seen) < 7 * 864e5).length + " seen this week";
+      const row = (d, sub, right) => '<div data-dev="' + d.id + '" class="flex items-center gap-3 border-b border-terminal-border py-2.5"><div class="flex-1 min-w-0"><div class="font-bold text-white text-[13px]">' + esc(d.name)
+        + (d.id !== me && !d.removed && now - Date.parse(d.joined) < 3 * 864e5 ? ' <span class="text-amber-300 text-[11px]">New</span>' : '') + '</div><div class="text-slate-400 text-[11px]">' + sub + '</div></div>' + right + '</div>';
+      const btn = (d, o, t, cls) => '<button type="button" onclick="devSet(\'' + d.id + '\',' + o + ')"' + (devBusy ? ' disabled' : '') + ' class="px-3 py-1.5 border border-terminal-border rounded ' + cls + '">' + (devBusy === d.id ? "Saving…" : t) + '</button>';
+      const open = document.getElementById("usersLock"), was = !!(open && open.open);
+      const link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener" class="text-sky-400 hover:underline">' + t + '</a>';
+      box.innerHTML = small("Every device connected to your journal. Remove signs a device out and clears the journal from it the next time it opens online. A device shows here once it has opened version 414 or newer.")
+        + (devErr ? '<p class="text-amber-300 text-[11px]">' + esc(devErr) + '</p>' : '')
+        + '<div id="usersOn">' + on.map(d => row(d, "Added " + esc(balTimeText(d.joined)) + " · last seen " + (d.id === me ? "now" : esc(balTimeText(d.seen))), d.id === me ? '<span class="text-slate-400 text-[11px]">This device</span>' : btn(d, true, "Remove", "text-rose-400 hover:bg-rose-500/10"))).join("") + '</div>'
+        + (out.length ? '<div id="usersOut"><div class="font-bold text-slate-300 pt-1">Removed</div>' + out.map(d => row(d, "Removed " + esc(balTimeText(d.removed)) + (d.gone ? " · signed out " + esc(balTimeText(d.gone)) : " · not signed out yet: it has not opened since"), d.gone ? "" : btn(d, false, "Keep", "text-slate-200"))).join("") + '</div>' : '')
+        + '<details id="usersLock"' + (was ? ' open' : '') + '><summary class="cursor-pointer text-slate-200">Lock everyone out</summary><div class="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-300">'
+        + '<div>For a device you don\'t trust: someone who copied your GitHub token can still get in after Remove. A new token stops them.</div>'
+        + '<div>1. Remove the device above first. Once it says signed out, its copy is gone.</div>'
+        + '<div>2. On GitHub open your token (' + link("https://github.com/settings/personal-access-tokens", "fine-grained") + ' or ' + link("https://github.com/settings/tokens", "classic") + ') and press Regenerate. The old one stops working at once, on every device.</div>'
+        + '<div>3. Paste the new token in Settings → Connections → GitHub sync, here and on each device you keep.</div>'
+        + '<div class="text-slate-400">A device locked out only by the new token keeps the copy it already has.</div></div></details>';
     }
 
     /* =================== KEYS ON YOUR OTHER DEVICES =================== */
@@ -30379,6 +30559,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-26.414', pr: 319, title: 'Users: who is connected, and Remove', pts: ['Settings → Connections → Users lists every device connected to your journal: what it is, when it was added and when it was last seen. A device shows once it has opened this version.', 'Remove signs a device out and clears the journal from it the next time it opens online. Until then, Keep takes it back.', 'Lock everyone out: the steps to replace your GitHub token, for a device you don\'t trust.'] },
       { v: '2026-12-25.413', pr: 318, title: 'Least Net R: 9R a month', pts: ['Best settings → Options → Least Net R now has every step from 1R to 10R a month (4R, 6R, 7R, 8R and 9R are new). A little less R asked leaves the search more room for your other limits.'] },
       { v: '2026-12-25.412', pr: 317, title: 'Best settings keeps every limit you set', pts: ['Longest wait and A trade at least every were only a small minus, so mixes over your 30 days still showed. Now a mix outside them is left out, like Max DD. Max fall, Least win rate and Positive every month work the same way.', 'When the best it has is over your wait limit, the search now goes looking for one inside it. If no mix fits all your limits, it says so and marks each one with what it misses, like: waits 33 days, not 30 days.', 'Changed a limit after a search? The page now says those results used the old limits. Kept results are marked too.', 'Positive every month hardly did anything: a mix with 12 lost months counted the same as one with 2. Now the fewest wins, a month without a trade counts as not positive too, and the page says how many are left.'] },
       { v: '2026-12-25.411', pr: 316, title: 'Dates on your live strategies, and the previous ones kept', pts: ['Settings → Auto trade → Strategies: beside each strategy, the date and time it went on auto trade, and only its own results.', 'Previous strategies: every one you removed, with the date added, the date removed, how long it ran, its trades, wins, R, money and settings. Kept for good, on all your devices.', 'Signals → Auto trade → Live bot → Strategies shows the same dates. A slot saved again counts as a new strategy, not mixed with the old one.'] },
@@ -30714,6 +30895,7 @@
       const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '';
       const pill = document.getElementById('appVerPill');
       if (pill && ver) { pill.innerHTML = 'v<span class="vp-date">' + ver.slice(5, 11) + '</span>' + ver.slice(11); pill.title = 'This copy: ' + ver + '. Tap to see what\'s new.'; }
+      devBoot();
       state = load();
       signalsReady = loadSignalsStore();
       tgtBoot();
@@ -30729,12 +30911,14 @@
         if (el) { el.classList.remove("hidden"); el.innerText = msg; }
         toast(msg);
       }
+      { const t = devOutNote(), el = document.getElementById("storageAlert"); if (t) { if (el) { el.classList.remove("hidden"); el.innerText = t; } toast(t); } }
       window.addEventListener('resize', () => {
         if (mainEquityChartInstance) mainEquityChartInstance.resize();
       });
       setSyncStatus(syncReady() ? "Sync ready" : "Sync not connected");
       applyThemeButton();
       renderStorageUsage();
+      setTimeout(devKick, 1200);
       setTimeout(syncPull, 1500);
       // A device that never kept the alerts Discord sent reads the scanner now, not in 10 minutes.
       signalsReady.catch(() => {}).then(() => setTimeout(() => (sigAutoP || Promise.resolve()).then(() => autoRefreshAlerts(!sentStored && sigIdbOk)), (state.signals || []).length ? 2500 : 300)); // none here: at once
