@@ -19636,7 +19636,24 @@
     const BS_A_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigSl", "sigEarly", "sigMarket", "sigChan", "sigAsset", "sigCoins", "sigCoinRank", "sigCoinPicks"];
     // Level, Type, Market, Channel and the dates: the same alerts under every Coins, Assets, SL and Early entry, so kept (m.B, the last 60).
     const BS_B_KEYS = ["sigLvlOff", "sigTlType", "sigLvl", "sigMarket", "sigChan"];
-    function bsPairsB(raw, range) {
+    // What the Type, Market and Channel tests read of each alert, once per list (m.X): its type class, its channel, Indian or not. A random
+    // mix asks for a new set of types each time, and reading 75,000 alerts again for each took most of the luck check.
+    function bsRawIx(raw) {
+      const cls = new Uint16Array(raw.length), nse = new Uint8Array(raw.length), ch = new Array(raw.length), at = new Map(), of = [];
+      raw.forEach((pr, i) => { const g = pr.signal, k = g.kind !== "trendline" ? "" : sigTlLine(g) + "|" + (g.side === "short" ? "s" : "l") + "|" + sigIsBreak(g); let c = at.get(k); if (c === undefined) { at.set(k, c = of.length); of.push(k ? g : null); } cls[i] = c; nse[i] = isNseSig(g) ? 1 : 0; ch[i] = chanKey(g); });
+      return { raw, n: raw.length, cls, of, nse, ch };
+    }
+    function bsPairsB(raw, range, m) {
+      if (m && !sigLvlOff().length && (sigTlKey() || !sigLvl())) {
+        const X = m.X && m.X.raw === raw && m.X.n === raw.length ? m.X : (m.X = bsRawIx(raw)), tt = sigTlKey(), pass = X.of.map(g => !tt || (!!g && sigTlPass(g, tt)));
+        const mkt = sigMarketMode(), keep = marketTestOf(mkt); let chan = state.ui.sigChan || "", crypto = false, hasNse = false, inChan = false, inBoth = false;
+        const on = [];
+        for (let i = 0; i < raw.length; i++) { if (!pass[X.cls[i]]) continue; on.push(i); if (X.nse[i]) hasNse = true; else crypto = true; }
+        const kept = keep ? on.filter(i => keep(raw[i].signal)) : on;
+        if (chan && keep) { inBoth = kept.some(i => X.ch[i] === chan); inChan = inBoth || on.some(i => X.ch[i] === chan); if (!inBoth && inChan) chan = ""; }
+        const chanPairs = (chan ? kept.filter(i => X.ch[i] === chan) : kept).map(i => raw[i]);
+        return { mkt, has: { crypto }, chan, chanPairs, inRange: range.from || range.to ? chanPairs.filter(pr => (!range.from || pr.signal.date >= range.from) && (!range.to || pr.signal.date <= range.to)) : chanPairs, hasNse };
+      }
       const all = sigLvlPairs(raw);
       const inPer = pr => (!range.from || pr.signal.date >= range.from) && (!range.to || pr.signal.date <= range.to);
       const mkt = sigMarketMode(), mktKeep = marketTestOf(mkt);
@@ -19646,12 +19663,12 @@
       if (chan && mktKeep && !mktPairs.some(pr => chanKey(pr.signal) === chan) && all.some(pr => chanKey(pr.signal) === chan)) chan = "";
       const chanPairs = chan ? mktPairs.filter(pr => chanKey(pr.signal) === chan) : mktPairs;
       const inRange = chanPairs.filter(inPer);
-      return { all, mkt, has, chan, chanPairs, inRange, hasNse: all.some(pr => isNseSig(pr.signal)) };
+      return { mkt, has, chan, chanPairs, inRange, hasNse: all.some(pr => isNseSig(pr.signal)) };
     }
     function bsPairsA(raw, range, m) {
       const bk = m ? JSON.stringify(BS_B_KEYS.map(k => state.ui[k])) + "|" + range.from + "|" + range.to + "|" + raw.length : "";
       let b = m && m.B ? m.B.get(bk) : null;
-      if (!b) { b = bsPairsB(raw, range); if (m) { m.B = m.B || new Map(); m.B.set(bk, b); if (m.B.size > 60) m.B.delete(m.B.keys().next().value); } }
+      if (!b) { b = bsPairsB(raw, range, m); if (m) { m.B = m.B || new Map(); m.B.set(bk, b); if (m.B.size > 60) m.B.delete(m.B.keys().next().value); } }
       const { mkt, has, chan, chanPairs, inRange } = b;
       const cryptoHere = has.crypto && mkt !== "nse" && !(chan && chanPairs.length && chanPairs.every(pr => isNseSig(pr.signal)));
       const assetMode = cryptoHere ? sigAssetMode() : "", assetKeep = assetTestOf(assetMode);
