@@ -9403,6 +9403,17 @@ async function mostCoinsRun() {
       const first = {}; state.signals.filter(g => g.kind === 'trendline' && !isNseSig(g)).forEach(g => { if (!first[g.symbol] || g.date < first[g.symbol]) first[g.symbol] = g.date; });
       const days = Object.values(first).sort(), need = Math.min(41, Math.ceil(days.length * 0.87)), out = { n: days.length, need, want: days[need - 1], btn: (document.getElementById('plMcBtn') || {}).innerText };
       await bsRun(); out.all = [BS.ctx.range.from, card(BS.res), bsFromOf(BS.res)]; bsUse('combo.cfg'); await wait(); out.allTab = [sigPeriod().mode, ...tab()];
+      // Most coins and All vs Most coins: the All dates search's mixes counted on both, and Use shows the page's numbers on the tab.
+      { const text = id => { const e = document.getElementById(id); return e ? [...e.querySelectorAll('tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')) : []; }, top = BS.res.top.length;
+        const was = bsRun; let ran = 0; bsRun = function () { ran++; return was.apply(this, arguments); };
+        setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
+        const J = BS.mcx, g = J.got[JSON.stringify(BS.res.combo.cfg)], three = s => [s.n, +s.tot.toFixed(4)]; out.pg = { from: J.from, all: three(g.all), mc: three(g.mc), rows: text('plBestMc').length, list: J.list.length, top, ran, left: Object.values(J.got).map(x => x.left) };
+        vwSet('best', 'mcvs'); out.vs = [text('plBestMcVs').length, text('plBestMcVs').find(t => t.startsWith('Best mix')), BS.mcx === J, document.querySelector('[data-vwon^="best:"]').innerText.slice(0, 300)];
+        bsUseMc(0); await wait(); out.pgTab = [sigPeriod().from, ...tab()];
+        // A run of Every way kept without its single search: a row each, one group's buttons.
+        const keep = BS.res, kc = BS.ctx; BS.res = null; BS.ctx = null; BS.all = { rows: [{ grp: 'rank', k: 'tot', key: 'a', label: 'Net R', cfg: keep.combo.cfg, diff: keep.combo.diff, st: keep.combo.st, safe: {}, v: bsVerdict(keep) }, { grp: 'mode', k: 'quick', key: 'b', label: 'Quick', cfg: keep.top[1].cfg, diff: keep.top[1].diff, st: keep.top[1].st, safe: {}, v: bsVerdict(keep) }], running: false, total: 2, helpers: [], took: {}, ways: [] };
+        setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx !== J && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
+        out.ew = [text('plBestMc').length, [...document.querySelectorAll('[data-bsub^="mc:"]')].map(b => b.innerText).join()]; BS.all = null; renderBestCard(); out.no = /No search open/.test(document.querySelector('[data-vwon^="best:"]').innerText); bsRun = was; Object.assign(state.ui, { sigPeriod: { mode: 'all', from: '', to: '' } }); }
       BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
       out.hint = document.getElementById('sigBestDatesCtl').innerText.replace(/\s+/g, ' '); out.line = bsOptLine();
       await bsRun(); const R = BS.res; out.mc = [BS.ctx.range.from, card(R), bsFromOf(R), R.split.from, R.per, R.wf.folds.every(f => f.cut >= BS.ctx.range.from)]; out.early = bsTrades(R.combo.cfg, BS.ctx).filter(x => x.d < out.want).length;
@@ -9412,6 +9423,9 @@ async function mostCoinsRun() {
     const say = JSON.stringify(r);
     check(r.n >= 5 && r.btn === 'Most coins (' + r.need + '+)' && r.opt === r.btn && r.hint.includes('Only alerts from') && r.line.includes('Most coins dates'), 'the button and the option: ' + say);
     check(r.all[0] === '' && r.all[2] === '' && r.allTab[0] === 'all' && r.allTab[1] === r.all[1][0] && r.allTab[2] === r.all[1][1], 'All dates as before: ' + say);
+    check(r.pg.from === r.want && !r.pg.ran && r.pg.all.join() === r.all[1].join() && r.pg.rows === r.pg.list && r.pg.list >= r.pg.top && r.pg.left.every(n => !n) && r.pg.mc[0] > 0 && r.pg.mc[0] < r.pg.all[0], 'the Most coins page counts every mix found, nothing searched: ' + say);
+    check(r.pgTab[0] === r.want && r.pgTab[1] === r.pg.mc[0] && r.pgTab[2] === r.pg.mc[1], 'Use on the Most coins page shows its numbers on the tab: ' + say);
+    check(r.vs[0] === r.pg.list && r.vs[1].includes('All ' + r.pg.all[0]) && r.vs[2] && r.ew.join() === '1,Each Best means,Each search' && r.no, 'All vs Most coins, a kept Every way, no search open: ' + say);
     check(r.mc[0] === r.want && r.mc[2] === r.want && r.mc[3] >= r.want && r.mc[5] && !r.early && r.mc[4].startsWith('the Most coins period') && r.mc[1][0] > 0 && r.mc[1][0] < r.all[1][0], 'the search reads from that day only: ' + say);
     check(r.mcTab[0] === 'custom' && r.mcTab[1] === r.want && r.mcTab[2] === '' && r.mcTab[3] === r.mc[1][0] && r.mcTab[4] === r.mc[1][1] && r.on && /the Most coins period .*the same as your Period/.test(r.scope), 'Use shows the same numbers on the tab: ' + say);
     check(r.kept === r.want && !r.moved && r.moved2, 'a kept result keeps its dates, and says when Options changed: ' + say);
