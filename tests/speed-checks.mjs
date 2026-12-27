@@ -32,7 +32,9 @@ export function speedChecks() {
   };
   const lists = [[], [0], [-0], [1], [-1], [0, -0, 0], [2, 2, 2], [-1, -1, 0, 0, 1.5]];
   for (let k = 0; k < 60; k++) lists.push(Array.from({ length: 1 + Math.floor(rnd() * 400) }, () => rnd() < 0.1 ? 0 : +(rnd() * 4 - 1.6).toFixed(rnd() < 0.5 ? 2 : 6)));
-  lists.forEach((rs, i) => { if (!same(sigRunStats(rs), runOld(rs))) bad.push('sigRunStats list ' + i + ': ' + JSON.stringify(sigRunStats(rs)) + ' vs ' + JSON.stringify(runOld(rs))); });
+  // (se, nd: the error of the average by day, v.440: honestCountRun holds those.)
+  const run = rs => { const { se, nd, ...o } = sigRunStats(rs); return o; };
+  lists.forEach((rs, i) => { if (!same(run(rs), runOld(rs))) bad.push('sigRunStats list ' + i + ': ' + JSON.stringify(sigRunStats(rs)) + ' vs ' + JSON.stringify(runOld(rs))); });
   // Past the length Math.max(...) can take, it still works.
   const big = Array.from({ length: 300000 }, (_, i) => Math.sin(i) * 2);
   try { const s = sigRunStats(big); if (s.best !== arrMax(big) || s.worst !== arrMin(big) || s.n !== 300000) bad.push('sigRunStats 300k best/worst'); } catch (e) { bad.push('sigRunStats 300k threw ' + e.message); }
