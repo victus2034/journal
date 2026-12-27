@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-27.442">
+  <meta name="app-version" content="2026-12-27.444">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -31868,6 +31868,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-27.444', pr: 347, title: 'Alert log: open trades say why they are open', pts: ['An open trade now shows how many days it has run, the price now, its R now and the best R it reached. Before, the row was only dashes and looked stuck.', 'TRX of 1 Nov is truly open: it fell to 0.25367, just short of its target at 0.25273, and never reached its stop.', 'No result changed: an open trade still counts in the totals only when it closes.'] },
       { v: '2026-12-27.442', pr: 345, title: 'Past trades: exit prices, latest 20 only', pts: ['Every exit said "not saved" until the bot\'s file was read again: the page now reads it as you open it, and takes an exit the bot did not write down from your imported fills.', 'It shows the latest 20 trades of the Period, 10 to a page, and every number on the page counts those same trades. For older ones pick a month.', 'The bot\'s own test orders are not strategy trades, so they are not counted; the page says so.'] },
       { v: '2026-12-27.441', pr: 344, title: 'Live bot: past trades', pts: ['Signals → Auto trade → Live bot has a new button, Past trades: every trade the live bot closed, newest first, with the last one and its result on top.', 'Each trade shows its strategy, how long it was held, entry and exit price, why it closed, and its result in R and money. Tap Won or Lost to see only those.', 'Period works here too (1 Day to All, a month, or your own dates): the table and the numbers beside it follow it.', 'On Now, tap Last trade to open it.'] },
       { v: '2026-12-27.440', pr: 343, title: 'More honest numbers: 4 loopholes closed', pts: ['One candle that breaks two or three trendlines of a coin counts as one trade, not two or three. TL Grade A with trend 2.5R: 862 trades and +430R before, 794 trades and +390R now.', 'Best settings: Fair test and Walk-forward start from random settings, never from yours, and a note names the filters they cannot test. The luck checks count the trades of one day together, so the likely range is wider.', 'EMA, BTC volatility and ADX read their daily prices again when a new day closes or a read failed. Before, they were read once a visit and a failed read let every trade through without a word.'] },
@@ -32751,12 +32752,26 @@
       const dpOf = g => { const v = Math.abs(+signalEntry(g)); return !isFinite(v) || !v ? 2 : v >= 1000 ? 2 : Math.min(6, Math.max(2, 4 - Math.floor(Math.log10(v)))); }, px = (g, v) => v == null || !isFinite(v) ? '—' : (+v).toFixed(dpOf(g));
       const exitPx = (g, o) => { if (!o) return '—'; const e = signalEntry(g), s = g.stop; if (!isFinite(e) || !isFinite(s)) return '—'; return px(g, e + (g.side === 'short' ? -1 : 1) * Math.abs(e - s) * o.r); };
       const fibOn = plLog.pairs.some(pr => pr.signal.kind === 'fib'), EXN = { SL: 'Stop', '+1R': 'Target 1R', '+2R': 'Target 2R', BE: 'Break-even', TP: 'Target' };
+      // An open trade says how long it runs, its last price read, its R there and how near it came (v.444, lakky, 2026-12-27: "showing a
+      // trade live since 1 nov": TRX was truly open, it turned 0.4% before its target, but the row was all dashes and read as a fault).
+      const openOf = x => {
+        if (x.s[0] !== 'open') return null;
+        const g = x.pr.signal, w = tg ? tgtPath(g) : null, from = w && isFinite(w.ft) ? w.ft : g.fillTs ? g.fillTs * 1000 : NaN, days = Math.floor((Date.now() - from) / 864e5), out = { days: days >= 1 ? cxN(days, 'day') : '' };
+        const o = w && !w.none ? tgtScore(g, w, tg, sigNoFee(), sigStopMove(), sigTrail(), sigPart(), true) : null, e = g.eePct && g.eeBase > 0 ? g.eeBase : signalEntry(g), risk = Math.abs(e - g.stop) / e;
+        if (!o || !isFinite(o.r) || !(risk > 0) || !isFinite(w.e)) return out;
+        // Its candles are still being read (month by month), or the coin has none after that day: no old price as the price now.
+        const last = w.te != null && isFinite(from) ? from + w.te * 60000 : NaN;
+        if (Date.now() - last > 4 * 864e5) return { days: '', upTo: fmtDayYr(new Date(last + 330 * 60000).toISOString().slice(0, 10)) };
+        return Object.assign(out, { r: o.r, px: e * (1 + (g.side === 'short' ? -1 : 1) * w.e), best: isFinite(w.m) ? Math.max(0, w.m / risk) : null });
+      };
       const rows = shown.map(x => {
+        const op = openOf(x);
         const g = x.pr.signal, mo = myOutcome(x.pr), t = x.pr.trade, pnl = t ? pnlIn(t, viewCur()) : null;
         const lb = x.o ? x.o.label || g.outcome || '' : x.s[0] === 'unf' ? 'Expired' : '—';
         return [esc(fmtDayYr(g.date).replace(' ', '\u00a0') + ' ' + (g.time || '')), '<b>' + plSym(g.symbol) + '</b>', plTf(g), esc(plSetup(g).replace(/ L\d$/, ''))].concat(fibOn ? [esc((g.kind === 'fib' && (fibGeom(g) || {}).entryLevel) || '—')] : []).concat([plSide(g),
-          px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), tg && x.s[0] === 'none' ? '—' : esc(fillOf(x.pr)), exitPx(g, x.o), esc(EXN[lb] || lb), plDot(x.s),
-          x.o ? plRv(x.o.r) : '—', t ? '<span class="' + plTone(pnl) + '" title="Your trade' + (mo ? ': ' + rfmt(mo.r) : '') + '">' + (pnl == null || !isFinite(pnl) ? 'taken' : signedMoney(pnl, viewCur())) + '</span>' : '—']);
+          px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), tg && x.s[0] === 'none' ? '—' : esc(fillOf(x.pr)), op && op.px ? '<span class="text-slate-400" title="The last price read: this trade is still running">now ' + px(g, op.px) + '</span>' : exitPx(g, x.o),
+          op && op.upTo ? 'Prices read up to ' + esc(op.upTo) : op ? '<span title="Neither its stop nor its target has traded yet">Not hit yet' + (op.best != null ? ' · best ' + rfmt(op.best) : '') + '</span>' : esc(EXN[lb] || lb), plDot(op && op.days ? [x.s[0], x.s[1] + ' · ' + op.days, x.s[2]] : x.s),
+          x.o ? plRv(x.o.r) : op && op.r != null ? '<span title="If it closed at the last price read, fees counted. Not in the totals until it closes">' + plRv(op.r) + ' now</span>' : '—', t ? '<span class="' + plTone(pnl) + '" title="Your trade' + (mo ? ': ' + rfmt(mo.r) : '') + '">' + (pnl == null || !isFinite(pnl) ? 'taken' : signedMoney(pnl, viewCur())) + '</span>' : '—']);
       });
       host.innerHTML = plSec('Alert log', all.length + ' alerts · showing ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length),
         '<div class="pl-box pl-ctl"><div class="pl-seg">' + F.map(f => plChip(plLog.f === f[0], f[1] + ' ' + n(f[0]), "plLogSet('f','" + f[0] + "')", 'data-plf="' + f[0] + '"')).join('') + '</div>'

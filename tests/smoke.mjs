@@ -9792,6 +9792,11 @@ async function proLapRun() {
         for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 4 && !tgtProg && !slcProg) break; }
         const n = withOutcomeCache(() => inSigScope(() => sigOpenNow(sigView.pairs)));
         out[k] = { chips: [...document.querySelectorAll('#pl_alerts [data-plf]')].map(b => +b.innerText.split(' ').pop()), open: rows('open'), none: rows('none'), n: [n.n, n.none, n.noData, n.unread] };
+        // The open row against its own price walk, worked out here: price now, best R, R now (v.444).
+        if (k === 'own') out.own.live = withOutcomeCache(() => inSigScope(() => { const g = sigView.pairs.find(p => p.signal.id === 'running').signal, w = tgtPath(g), risk = Math.abs(g.entry - g.stop) / g.entry;
+          return { px: g.entry * (1 + (g.side === 'short' ? -1 : 1) * w.e), best: Math.max(0, w.m / risk), r: w.e / risk - sigFeePct(g) / 100 / risk, days: Math.floor((Date.now() - w.ft) / 864e5) }; }));
+        // Candles read only up to 10 days ago: no old price passed off as the price now.
+        if (k === 'own') { const w = withOutcomeCache(() => inSigScope(() => tgtPath(sigView.pairs.find(p => p.signal.id === 'running').signal))), te = w.te; w.te = (Date.now() - 10 * 864e5 - w.ft) / 60000; out.own.part = rows('open')[0]; w.te = te; }
       }
       plLogSet('f', 'all'); Object.assign(state.ui, { sigTgt: '', sigSl: undefined }); state.signals = keep; renderSignalsTable();
       return out;
@@ -9799,6 +9804,10 @@ async function proLapRun() {
     check(Object.values(opn).every(v => v.chips[0] > 3 && v.chips.slice(1).reduce((x, y) => x + y, 0) === v.chips[0]), 'alert log chips add up to All: ' + JSON.stringify(Object.values(opn).map(v => v.chips)));
     check(opn.scanner.open.length === 1 && /ETH.*Open/.test(opn.scanner.open[0]) && opn.scanner.none.length === 1 && /Timed out/.test(opn.scanner.none[0]) && opn.scanner.n.join() === '1,1,0,0', 'Scanner exit, open / timed out: ' + JSON.stringify(opn.scanner));
     check(opn.own.open.length === 1 && /^\d+ Oct \d\d:\d\d\|ETH/.test(opn.own.open[0]) && opn.own.none.length === 1 && /^12 Apr 2023 .*UNI.*No price data/.test(opn.own.none[0]) && opn.own.n.join() === '1,0,1,0', 'Exit 2R, open / no prices: ' + JSON.stringify(opn.own));
+    const lv = opn.own.live, lvRow = opn.own.open[0].split('|'), num = t => parseFloat(String(t).replace('\u2212', '-').replace(/^[^\d+-]*/, ''));
+    check(/^now /.test(lvRow[9]) && Math.abs(num(lvRow[9]) / lv.px - 1) < 1e-4 && /^Not hit yet · best /.test(lvRow[10]) && Math.abs(num(lvRow[10].split('best ')[1]) - lv.best) < 0.006 && Math.abs(num(lvRow[12]) - lv.r) < 0.006 && / now$/.test(lvRow[12])
+      && lvRow[11] === 'Open' + (lv.days ? ' · ' + lv.days + (lv.days === 1 ? ' day' : ' days') : ''), 'open row: days, price now, best and R now: ' + JSON.stringify([lvRow, lv]));
+    check(/\|—\|Prices read up to \d+ \w+\|Open\|—\|/.test(opn.own.part), 'open row with candles read part of the way: ' + opn.own.part);
     check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*LONG\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
     // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
     await page.evaluate(() => setSigSec('demo'));
