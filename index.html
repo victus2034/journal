@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-27.436">
+  <meta name="app-version" content="2026-12-27.437">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1141,7 +1141,7 @@
       .vt-dy th:first-child{width:auto}.vt-dy th:nth-child(2){width:58px}.vt-dy th:nth-child(3){width:54px}.vt-dy th:nth-child(4){width:78px}.vt-dy th:nth-child(5){width:66px}.vt-dy :is(th,td):not(:first-child){padding-left:.4rem}.vt-dy td{height:42px}.vt-g5 th:first-child{width:42%}.vt-g5 td{height:38px}.vt-nr th:first-child{width:16%}.vt-nr td{height:40px}
       .vt-g5.vt-mo th:first-child{width:19%}.vt-my th:first-child{width:7%}.vt-my th:last-child{width:9%}.vt-my :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-my td{height:48px}
       .vt-wf th:nth-child(1){width:17%}.vt-wf th:nth-child(2){width:17%}.vt-wf th:nth-child(3){width:28%}.vt-wf td{height:48px}
-      .vt-top th:nth-child(1){width:42px}.vt-top th:last-child{width:146px}.vt-aw th:nth-child(1){width:150px}.vt-aw th:nth-child(14){width:132px}.vt-aw th:last-child{width:54px}.vt-aw.vt-q th[data-q=u]{width:84px}.vt-aw.vt-q th[data-q=r]{width:98px}.vt-ps th:nth-child(1){width:8%}.vt-ps th:nth-child(2){width:12%}.vt-ps th:nth-child(3){width:9%}.vt-ps th:nth-child(5),.vt-ps th:nth-child(7){width:5%}.vt-ps th:nth-child(6){width:9.5%}.vt-ps th:nth-child(8),.vt-ps th:nth-child(9){width:6%}.vt-ps th:nth-child(10){width:7%}.vt-ps th:nth-child(11){width:8%}.vt-ps th:last-child{width:200px}
+      .vt-top th:nth-child(1){width:42px}.vt-top th:last-child{width:146px}:is(.vt-aw,.vt-mc,.vt-mv) th:nth-child(1){width:150px}.vt-mc th:last-child{width:54px}.vt-mv th:nth-child(n+3){width:78px}.vt-mv th:last-child{width:112px}.vt-mc.vt-q th[data-q=r]{width:112px}.vt-aw th:nth-child(14){width:132px}.vt-aw th:last-child{width:54px}.vt-aw.vt-q th[data-q=u]{width:84px}.vt-aw.vt-q th[data-q=r]{width:98px}.vt-ps th:nth-child(1){width:8%}.vt-ps th:nth-child(2){width:12%}.vt-ps th:nth-child(3){width:9%}.vt-ps th:nth-child(5),.vt-ps th:nth-child(7){width:5%}.vt-ps th:nth-child(6){width:9.5%}.vt-ps th:nth-child(8),.vt-ps th:nth-child(9){width:6%}.vt-ps th:nth-child(10){width:7%}.vt-ps th:nth-child(11){width:8%}.vt-ps th:last-child{width:200px}
       /* Best settings' numbers: each column as wide as its longest number, the same on every table; the words take the rest */
       .vt-q th{white-space:normal;vertical-align:bottom}.vt-q th:is([data-q=n],[data-q=k]){width:56px}.vt-q th[data-q=e]{width:74px}.vt-q th:is([data-q=w],[data-q=r]){width:78px}.vt-q th:is([data-q=a],[data-q=x]){width:60px}.vt-q th[data-q=g]{width:120px}.vt-q th[data-q=p]{width:58px}.vt-q th[data-q=d]{width:68px}.vt-q th[data-q=l]{width:48px}.vt-q th[data-q=t]{width:88px}.vt-q th:is([data-q=o],[data-q=z],[data-q=u]){width:66px}.vt-q th[data-q=f]{width:58px}.vt-q th:is([data-q=m],[data-q=y]){width:74px}.vt-q th[data-q=b]{width:96px}
       .vt-pc th:nth-child(1){width:215px}.vt-pc th:last-child{width:76px}.vt-pc td{height:46px}
@@ -1238,6 +1238,7 @@
       #sigBestTable td:first-child{grid-area:1/1;font-weight:600}#sigBestTable td:nth-child(2){grid-area:1/2/auto/span 2}#sigBestTable td:nth-child(3){grid-area:1/4/auto/span 2}
       .vt-f td:first-child{grid-area:1/1/auto/span 3}.vt-f td:nth-child(2){grid-area:1/4/auto/span 3}.vt-f .nb td:first-child{display:none!important}.vt-f .nb td:nth-child(2){grid-area:1/1/auto/-1}
       .vt-pc tbody tr{--k:10}.vt-pc td:first-child{grid-area:1/1/auto/span 3}.vt-pc td:nth-child(2){grid-area:1/4/auto/span 4}
+      :is(.vt-mc,.vt-mv) tbody tr{--k:8}:is(.vt-mc,.vt-mv) td:first-child{grid-area:1/1/auto/span 3}:is(.vt-mc,.vt-mv) td:nth-child(2){grid-area:1/4/auto/span 5}
       .vt-aw tbody tr{--k:11}.vt-aw td:first-child{grid-area:1/1/auto/span 2}.vt-aw td:nth-child(2){grid-area:1/3/auto/span 4}.vt-aw td:nth-child(14){grid-area:1/7/auto/span 2}
       .vt-ps tbody tr{--k:6}.vt-ps td:first-child{grid-area:1/1/auto/span 2}.vt-ps td:nth-child(2),.vt-ps td:nth-child(3),.vt-ps td:nth-child(4),.vt-ps td:last-child[data-l=""]{grid-area:auto/1/auto/-1;justify-self:start}
       .cx-sw:has([aria-label]){flex-direction:column;gap:.45rem}
@@ -1800,7 +1801,7 @@
     .bs-sel{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
     .bs-sel select{height:32px;padding:0 8px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--txt);font-size:12px}
     /* Lists of mixes: the numbers take what they need, the settings the rest (13 numbers since v.408 left them 55px) */
-    @media (min-width:1100px){:is(.vt-top,.vt-aw).vt-q :is(th,td){padding-left:.4rem;padding-right:.4rem}:is(.vt-top,.vt-aw).vt-q th[data-q=n]{width:56px}:is(.vt-top,.vt-aw).vt-q th[data-q=k]{width:52px}:is(.vt-top,.vt-aw).vt-q th:is([data-q=e],[data-q=w]){width:66px}:is(.vt-top,.vt-aw).vt-q th[data-q=a]{width:56px}:is(.vt-top,.vt-aw).vt-q th[data-q=d]{width:70px}:is(.vt-top,.vt-aw).vt-q th[data-q=l]{width:62px}:is(.vt-top,.vt-aw).vt-q th:is([data-q=o],[data-q=z],[data-q=x],[data-q=f],[data-q=b]){width:60px}:is(.vt-top,.vt-aw).vt-q th[data-q=y]{width:70px}:is(.vt-top,.vt-aw).vt-q th[data-q=m]{width:70px}.vt-top.vt-q th[data-q=r]{width:100px}.vt-top th:nth-child(1){width:30px}.vt-top th:last-child{width:80px}.vt-top td:last-child .pl-acts{display:flex;flex-direction:column;align-items:flex-end;gap:.3rem;white-space:normal}.vt-ps.vt-q th:nth-child(6){width:11%}}
+    @media (min-width:1100px){:is(.vt-top,.vt-aw).vt-q :is(th,td){padding-left:.4rem;padding-right:.4rem}:is(.vt-top,.vt-aw).vt-q th[data-q=n]{width:56px}:is(.vt-top,.vt-aw).vt-q th[data-q=k]{width:52px}:is(.vt-top,.vt-aw).vt-q th:is([data-q=e],[data-q=w]){width:66px}:is(.vt-top,.vt-aw).vt-q th[data-q=a]{width:56px}:is(.vt-top,.vt-aw).vt-q th[data-q=d]{width:70px}:is(.vt-top,.vt-aw).vt-q th[data-q=l]{width:62px}.vt-mc.vt-q th[data-q=l]{width:74px}:is(.vt-top,.vt-aw).vt-q th:is([data-q=o],[data-q=z],[data-q=x],[data-q=f],[data-q=b]){width:60px}:is(.vt-top,.vt-aw).vt-q th[data-q=y]{width:70px}:is(.vt-top,.vt-aw).vt-q th[data-q=m]{width:70px}.vt-top.vt-q th[data-q=r]{width:100px}.vt-top th:nth-child(1){width:30px}.vt-top th:last-child{width:80px}.vt-top td:last-child .pl-acts{display:flex;flex-direction:column;align-items:flex-end;gap:.3rem;white-space:normal}.vt-ps.vt-q th:nth-child(6){width:11%}}
     @media (min-width:1280px) and (max-width:1439.98px){.vt-top.vt-q :is(th,td){padding-left:.2rem;padding-right:.2rem;font-size:12.5px}.vt-top.vt-q th{font-size:10.5px;letter-spacing:0}.vt-top.vt-q th[data-q=n]{width:48px}.vt-top.vt-q th[data-q=k]{width:42px}.vt-top.vt-q th[data-q=e]{width:56px}.vt-top.vt-q th[data-q=w]{width:54px}.vt-top.vt-q th[data-q=r]{width:92px}.vt-top.vt-q th[data-q=a]{width:46px}.vt-top.vt-q th[data-q=d]{width:60px}.vt-top.vt-q th[data-q=l]{width:52px}.vt-top.vt-q th[data-q=o]{width:48px}.vt-top.vt-q th[data-q=z]{width:52px}.vt-top.vt-q th[data-q=f]{width:46px}.vt-top.vt-q th[data-q=m]{width:58px}.vt-top.vt-q th[data-q=b]{width:48px}.vt-top.vt-q th:last-child{width:72px}}
     @media (min-width:1100px) and (max-width:1279.98px){.vt-ps.vt-q :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-ps.vt-q th:last-child{width:185px}}
     @media (min-width:1100px) and (max-width:1279.98px){.vt-aw.vt-q :is(th,td){padding-left:.3rem;padding-right:.3rem}.vt-aw.vt-q th:nth-child(1){width:104px}.vt-aw.vt-q th:nth-child(14){width:92px}.vt-aw.vt-q th:last-child{width:42px}.vt-aw.vt-q th:is([data-q=n],[data-q=k]){width:48px}.vt-aw.vt-q th:is([data-q=e],[data-q=w],[data-q=d]){width:62px}.vt-aw.vt-q th[data-q=y]{width:66px}.vt-aw.vt-q th[data-q=u]{width:76px}}
@@ -20529,7 +20530,7 @@
       const on = k => !o ? true : k in o ? !!o[k] : o.v === 3;
       // The limits on how often it trades (v.372): on for everyone the same way, at a trade every 7 days and 90 days without one.
       const lim = (k, L, def) => o && L.indexOf(o[k]) !== -1 ? o[k] : !o || o.v === 3 ? def : 0;
-      return { v: 3, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, fall: o && BS_FALLS.indexOf(o.fall) !== -1 ? o.fall : BS_FALL_DEF, mpos: !!(o && o.mpos), rel: !(o && o.rel === false), dd: o && BS_DDS.indexOf(o.dd) !== -1 ? o.dd : 0, ls: o && BS_LSS.indexOf(o.ls) !== -1 ? o.ls : 0, wr: o && BS_WRS.indexOf(o.wr) !== -1 ? o.wr : 0, every: lim("every", BS_EVERYS, BS_EVERY_DEF), wait: lim("wait", BS_WAITS, BS_WAIT_DEF), floor: !o ? BS_FLOOR_DEF : BS_FLOORS.indexOf(o.floor) !== -1 ? o.floor : 0, rob: on("rob"), wf: on("wf"), five: !!(o && o.five), cmp, pick, pk: 1, wd: 1, offBase, off: cmp ? BS_DIMS.filter(d => !pick[d.id]).map(d => d.id) : offBase };
+      return { v: 3, mode: bsModeOf(o && o.mode).k, rank: bsRankOf(o && o.rank).k, fall: o && BS_FALLS.indexOf(o.fall) !== -1 ? o.fall : BS_FALL_DEF, mpos: !!(o && o.mpos), mc: !!(o && o.mc), rel: !(o && o.rel === false), dd: o && BS_DDS.indexOf(o.dd) !== -1 ? o.dd : 0, ls: o && BS_LSS.indexOf(o.ls) !== -1 ? o.ls : 0, wr: o && BS_WRS.indexOf(o.wr) !== -1 ? o.wr : 0, every: lim("every", BS_EVERYS, BS_EVERY_DEF), wait: lim("wait", BS_WAITS, BS_WAIT_DEF), floor: !o ? BS_FLOOR_DEF : BS_FLOORS.indexOf(o.floor) !== -1 ? o.floor : 0, rob: on("rob"), wf: on("wf"), five: !!(o && o.five), cmp, pick, pk: 1, wd: 1, offBase, off: cmp ? BS_DIMS.filter(d => !pick[d.id]).map(d => d.id) : offBase };
     }
     function bsSetOpt(p) { if (BS.busy) return; const b = bsOptRaw(); state.ui.bsOpt = Object.assign(b, p); if (!("off" in p)) state.ui.bsOpt.off = b.offBase; delete state.ui.bsOpt.offBase; BS.count = null; save(); renderBestCard(); }
     // Find best (v.398, lakky 2026-12-24: "i want to know is there any better option present"): the setting is ticked as "*", so
@@ -20888,8 +20889,19 @@
     // it gives me results based on that period"): the tab's Period (and a day picked on the calendar) only says which
     // alerts the tab lists; the search always reads every date, and the answer shows the pick in your Period too.
     const BS_ALL_DATES = Object.freeze({ from: "", to: "" });
-    function bsCtx(cur0) {
-      const kind = sigKind(), ctx = { kind, range: BS_ALL_DATES, raw: matchSignals(kind), dims: bsDimsFor(kind), memo: {}, views: new Map(), chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
+    // Unless Options says Most coins (v.437): then every part of the search (the fair test, walk-forward, your settings) reads the alerts from that
+    // day on only. The day is the Most coins button's; while the search may change Coins, all of them count.
+    function bsMc(o, c = bsSnap()) {
+      const key = [bsSig(), JSON.stringify(c), o.off.indexOf("coins") === -1].join("|");
+      if (BS.mc && BS.mc.key === key && BS.mc.at === utcDay()) return BS.mc.v;
+      const raw = matchSignals(sigKind()), v = bsWith(o.off.indexOf("coins") === -1 ? bsPick(c, { sigCoins: "" }) : c, () => inSigScope(() => mcOf(fqCoins(bsPairs(raw, BS_ALL_DATES, null, true, null, true).base))));
+      BS.mc = { key, at: utcDay(), v }; return v;
+    }
+    const bsRangeOf = o => { const m = o.mc ? bsMc(o) : null; return m ? { from: m.from, to: "" } : BS_ALL_DATES; };
+    // The dates a result covers, in words. r: a result (safe: what it was held to).
+    const bsFromOf = r => r && r.safe && r.safe.from || "";
+    function bsCtx(cur0, range) {
+      const kind = sigKind(), ctx = { kind, range: range || BS_ALL_DATES, raw: matchSignals(kind), dims: bsDimsFor(kind), memo: {}, views: new Map(), chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
       ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigLp: null }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
         .forEach(pr => { const k = chanKey(pr.signal); cc[k] = 1; ctx.chanMkt[k] = m; ctx.mkts[m] = 1; }));
       ctx.chans = FIBTL_CHANNELS.filter(k => cc[k]).concat(Object.keys(cc).filter(k => FIBTL_CHANNELS.indexOf(k) === -1));
@@ -21162,7 +21174,8 @@
         await bsBtcReady();
         const opt = bsOpt(); bsSafeSet(opt);
         BS.prog.plan = bsPlan({ mode: bsPaceKey(opt), rob: opt.rob, wf: opt.wf, days: !BS.noPhases });
-        let cur0 = bsCmpStart(bsSnap(), opt); const ctx = bsCtx(cur0), all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
+        let cur0 = bsCmpStart(bsSnap(), opt); const ctx = bsCtx(cur0, bsRangeOf(opt)), all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
+        BS_SAFE.mc = opt.mc; BS_SAFE.from = range.from;
         await bsReadMonths(raw);
         const five = opt.five ? await bsFiveStart(cur0, ctx, opt) : null;
         if (five) { cur0 = five.best.cfg; ctx.start = cur0; }
@@ -21191,12 +21204,12 @@
         const av = bsWith(five || opt.rank === "perfect" ? bsPick(cur0, BS_NOFILT) : cur0, () => inSigScope(() => bsPairs(raw, range))), all = av.pairs, cov = sigCover(sigSpanOf(av.base), range);
         const dates = all.map(pr => pr.signal.date).sort();
         ctx.covTo = cov.to;
-        const res = { at: Date.now(), kind, universe: all.length, range, dims: [], notes: indNote, opt, safe: { lim: BS_SAFE.lim, mpos: BS_SAFE.mpos, f: BS_SAFE.f, every: BS_SAFE.every, wait: BS_SAFE.wait, floor: BS_SAFE.floor, dd: BS_SAFE.dd, ls: BS_SAFE.ls, wr: BS_SAFE.wr, rel: BS_SAFE.rel, rv: BS_RELIEF_V }, inc: inc.map(d => d.id) };
+        const res = { at: Date.now(), kind, universe: all.length, range, dims: [], notes: indNote, opt, safe: { lim: BS_SAFE.lim, mpos: BS_SAFE.mpos, f: BS_SAFE.f, every: BS_SAFE.every, wait: BS_SAFE.wait, floor: BS_SAFE.floor, dd: BS_SAFE.dd, ls: BS_SAFE.ls, wr: BS_SAFE.wr, rel: BS_SAFE.rel, rv: BS_RELIEF_V, mc: BS_SAFE.mc, from: BS_SAFE.from }, inc: inc.map(d => d.id) };
         res.locked = dims.filter(d => inc.indexOf(d) === -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => d.label);
         res.kept = dims.filter(d => opt.off.indexOf(d.id) !== -1 && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).map(d => ({ id: d.id, label: d.label, text: d.text(cur0), rule: !!d.rule }));
         res.sig = bsSig();
         res.view = dims.filter(d => !d.rule && !(d.crypto && !bsView(cur0, ctx).cryptoHere)).filter(d => !/^(All|All channels|All days|Both|all four|As entered)$/.test(d.text(cur0))).map(d => d.label + " " + d.text(cur0)).join(" · ");
-        res.per = "all dates" + (dates.length ? " (" + cov.from + " to " + cov.to + ")" : "");
+        res.per = (range.from ? "the Most coins period" : "all dates") + (dates.length ? " (" + cov.from + " to " + cov.to + ")" : "");
         if (dates.length < BS_FEW) { res.tooFew = true; BS.res = res; return; }
         res.small = dates.length < BS_FIRM;
         const cut = dates[Math.floor(dates.length * BS_SPLIT) - 1];
@@ -21456,14 +21469,15 @@
     function bsSig() { return [sigKind(), state.ui.sigAsset || "", state.ui.sigSkipTiny === true ? 1 : 0, state.ui.sigNoFee === true ? 1 : 0, sigBigR(), (state.signals || []).length, state.ui.sigCoinRank || "", JSON.stringify(state.ui.sigCoinPicks || []), JSON.stringify(bsSnap())].join("|"); }
     // Use these settings on the tab.
     // fair: { v, test } of a pick with a fair test of its own (a kind of BTC day); else the search's.
-    function bsUseCfg(o, fair) {
+    function bsUseCfg(o, fair, safe) {
       if (!o) return;
       // A result without a Losing phase (one from before v.336) leaves the tab's as it is.
       BS_KEYS.forEach(k => { if (k === "sigLp" && o[k] == null) return; if (o[k] === null || o[k] === undefined || k === "bsPhase") delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(o[k])); });
       // Every number the search shows is over all dates (bsCtx), so Use puts the tab on all dates too: with a shorter
       // Period the tab showed only part of the card's trades (lakky, 2026-12-15: the card said +161.07R on 841 trades,
       // the tab +29.79R on 184 in 12 Months). The card says so next to the numbers and gives the Period's own result.
-      state.ui.sigDay = ""; { const p = sigPeriod(); p.mode = "all"; delete p.worst; }
+      // A search of the Most coins period puts the tab on that Period (safe: the row's own, else the result's).
+      sigSetFrom(bsFromOf(safe ? { safe } : BS.res));
       // Settings found by a search: the tab shows the search's fair test verdict on them until they change (v.217).
       // The settings are read back as the tab keeps them on its next draw (sigLuckNow), so Coins fixed by the tab match.
       const r = BS.res, v = fair ? fair.v : r && r.oos ? bsVerdict(r) : null, te = fair ? fair.test : r && r.oos ? r.oos.test : null;
@@ -21544,7 +21558,7 @@
       BS.prog = { evals: q.evals, reads: q.reads, step: q.step, round: q.round, total: q.total, done: q.done, f: q.f, took: q.took, plan: q.plan, t0: h.t0, at: q.at, pc: was && was.t0 === h.t0 ? was.pc : 0 };
     }
     // A result with what the card reads beside it, to send, to keep (bsPastSave) and to show again (bsShow).
-    const BS_CX = ["start", "cut", "cut2", "covTo", "nowMs", "indPart"];
+    const BS_CX = ["range", "start", "cut", "cut2", "covTo", "nowMs", "indPart"];
     function bsPack() {
       const cx = {}; if (BS.ctx) BS_CX.forEach(k => { if (BS.ctx[k] !== undefined) cx[k] = BS.ctx[k]; });
       return { kind: BS.ctx ? BS.ctx.kind : sigKind(), res: BS.res, cx };
@@ -21713,10 +21727,10 @@
     function bsUsePast(id, i) {
       const a = ((BS.pastE || {}).list || []).find(x => x.id === id), x = a && a.rows[i]; if (!x || !x.cfg) return;
       if (sigKind() !== a.kind) { if (BS.busy || BS.all && BS.all.running) return; setSigKind(a.kind); }
-      bsUseCfg(x.cfg, { v: x.v, test: x.fair });
+      bsUseCfg(x.cfg, { v: x.v, test: x.fair }, x.safe || {});
     }
     const bsPastX = id => (BS.past || []).find(x => x.id === id);
-    async function bsPastOpen(id) {
+    async function bsPastOpen(id, view) {
       const m = bsPastX(id); if (!m || BS.busy || BS.all && BS.all.running) return;
       let d = null; try { d = await idbGet(BS_PAST + ":" + id); } catch (e) { /* below */ }
       if (!d) { toast("That result is not on this device any more"); return bsPastDel(id); }
@@ -21728,8 +21742,47 @@
         BS.all = { id, rows, ways: [], took: {}, keep: null, running: false, total: d.total, mode: d.mode, rank: d.rank, sig: d.sig, helpers: [], now: "", done: rows.length, past: m.at };
       }
       if (one) { bsShow(one); one.res.past = m.at; await bsWarmCtx(); }
-      plBsOpen(m.type === "all" ? "all" : "best"); save(); renderBestCard();
+      plBsOpen(view || (m.type === "all" ? "all" : "best")); save(); renderBestCard();
     }
+    // Most coins next to All dates, from one search (lakky, 2026-12-27: "i dont want to run two times same search like for all and for 41
+    // coins"): the mixes the search in view found (each row of Every way; the best mix, the top mixes and your settings of a single
+    // search), each counted again on all dates and on the Most coins dates. Nothing is searched, so a kept result works too.
+    function bsMcList() {
+      const r = BS.res, a = BS.all, L = [];
+      if (a) a.rows.forEach((x, i) => { if (x.cfg && x.st) L.push({ grp: x.grp, id: x.grp + ":" + x.k, row: x, label: x.label, cfg: x.cfg, diff: x.diff || [], safe: x.safe, fair: { v: x.v, test: x.fair } }); });
+      if (r && !r.err && !r.tooFew && r.combo && r.combo.cfg) {
+        const seen = new Set(), fair = { v: bsVerdict(r), test: r.oos && r.oos.test }, add = (id, label, cfg, diff, mine) => { const k = JSON.stringify(cfg); if (!cfg || seen.has(k)) return; seen.add(k); L.push({ grp: "one", id: "one:" + id, label, cfg, diff: diff || [], safe: r.safe, fair, mine }); };
+        add("best", "Best mix", r.combo.cfg, r.combo.diff); if (BS.ctx) add("mine", "Your settings", BS.ctx.start, [], true);
+        (r.top || []).forEach((t, i) => add(i, "Top mix " + (i + 1), t.cfg, t.diff));
+      }
+      return L;
+    }
+    // The count of those mixes: { list, from, m, got: mix -> { all, mc, left }, n, of, done }, started when a page asks for it.
+    function bsMcJob() {
+      const list = bsMcList(); if (!list.length) return null;
+      const own = (list.find(x => x.safe && x.safe.from) || {}).safe, m = bsMc(bsOpt(), BS.res && BS.ctx ? BS.ctx.start : undefined), from = own ? own.from : m && m.from; if (!from) return { few: true };
+      const cfgs = [...new Set(list.map(x => JSON.stringify(x.cfg)))], key = JSON.stringify([from, sigKind(), (state.signals || []).length, sigBigR(), state.ui.sigNoFee === true, state.ui.sigSkipTiny === true, state.ui.sigAsset || "", utcDay(), cfgs]), h = BS.mcx;
+      if (h && h.key === key) return Object.assign(h, { list });
+      const job = BS.mcx = { key, list, from, own: !!own, m: m && m.from === from ? m : null, got: {}, n: 0, of: cfgs.length, done: false };
+      bsMcRun(job, cfgs).catch(() => { job.err = true; }).then(() => { if (BS.mcx === job && (job.done || job.err) && /^mc/.test(vwKey("best", PL_BS))) renderBestCard(); });
+      return job;
+    }
+    async function bsMcRun(job, cfgs) {
+      const on = () => BS.mcx === job && !BS.busy && !(BS.all && BS.all.running), raw = matchSignals(sigKind());
+      const all = { raw, range: BS_ALL_DATES, cut: null, cut2: null }, mc = { raw, range: { from: job.from, to: "" }, cut: null, cut2: null };
+      await bsBreathe(); if (mktNeedsFetch() && !mktLoading) mktFetch();
+      for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
+      await bsReadMonths(raw); await bsReadDays(raw); if (on()) BS.stop = false;
+      for (const k of cfgs) {
+        const c = JSON.parse(k); let a = null;
+        for (let i = 0; i < 4; i++) { if (!on()) { if (BS.mcx === job) BS.mcx = null; return; } a = bsEval(c, all); if (!a.need.length || i === 3) break; await bsRead(a.need); }
+        job.got[k] = { all: a.st, mc: bsEval(c, mc).st, left: a.need.length }; job.n++;
+        const el = document.getElementById("plMcxN"); if (el) { el.textContent = job.n + " of " + job.of; el.closest(".pl-box").querySelector("i").style.width = 100 * job.n / job.of + "%"; }
+        await bsBreathe();
+      }
+      job.done = true;
+    }
+    function bsUseMc(i) { const j = BS.mcx, x = j && j.list[i]; if (x) bsUseCfg(x.cfg, x.fair, { from: j.from }); }
     // The prices and candles a result's report reads (the helper read its own), before it is drawn: after a search, and for a kept one.
     async function bsWarmCtx() {
       const r = BS.res, ctx = BS.ctx; if (!ctx || !r || !r.combo) return;
@@ -21808,11 +21861,11 @@
       return { row, best: !!row && row.v.k === 'ok' && up(row) === BS_WF.length };
     }
     // The limits as one text, to tell that they changed since a search ran.
-    const bsLimKey = f => [f.lim, f.mpos, f.every, f.wait, f.floor, f.dd, f.ls, f.wr].map(v => v || 0).join("|") + (f.rel === false && bsLimAny(f) ? "|exact" : "");
+    const bsLimKey = f => [f.lim, f.mpos, f.every, f.wait, f.floor, f.dd, f.ls, f.wr].map(v => v || 0).join("|") + (f.rel === false && bsLimAny(f) ? "|exact" : "") + (f.mc ? "|coins" : "");
     const bsLimAny = f => !!(f.dd || f.ls || f.wr || f.lim || f.every || f.wait || typeof f.floor === "number" && f.floor);   // limits the relief works on
     // The limits in saved options (o: as in state.ui.bsOpt), named as a result keeps them.
-    function bsLimOf(o) { const was = state.ui.bsOpt; state.ui.bsOpt = o; try { const x = bsOpt(); return { lim: x.fall, mpos: x.mpos, rel: x.rel, every: x.every, wait: x.wait, floor: x.floor, dd: x.dd, ls: x.ls, wr: x.wr }; } finally { if (was === undefined) delete state.ui.bsOpt; else state.ui.bsOpt = was; } }
-    const bsLimMoved = f => !!f && (bsLimKey(f) !== bsLimKey(bsLimOf(state.ui.bsOpt)) || f.rel !== false && f.rv !== BS_RELIEF_V && !!(f.dd || f.ls || f.wr || f.every || f.wait || typeof f.floor === "number" && f.floor)), BS_LIM_MOVED = "Your limits in Options, or their relief, changed since this ran: these mixes were held to the old ones. Run again to use the new ones.";
+    function bsLimOf(o) { const was = state.ui.bsOpt; state.ui.bsOpt = o; try { const x = bsOpt(); return { lim: x.fall, mpos: x.mpos, rel: x.rel, mc: x.mc, every: x.every, wait: x.wait, floor: x.floor, dd: x.dd, ls: x.ls, wr: x.wr }; } finally { if (was === undefined) delete state.ui.bsOpt; else state.ui.bsOpt = was; } }
+    const bsLimMoved = f => !!f && (bsLimKey(f) !== bsLimKey(bsLimOf(state.ui.bsOpt)) || f.rel !== false && f.rv !== BS_RELIEF_V && !!(f.dd || f.ls || f.wr || f.every || f.wait || typeof f.floor === "number" && f.floor)), BS_LIM_MOVED = "Your dates or limits in Options, or their relief, changed since this ran: these mixes were held to the old ones. Run again to use the new ones.";
     function bsAllRow(r) {
       if (!r || r.err || r.tooFew || !r.combo) return { err: r && r.err ? r.err : r && r.tooFew ? "too few alerts" : "no result" };
       return { ran: r.mode, low: r.floor && r.floor.miss ? r.floor.need : 0, ddx: r.ddl && r.ddl.miss ? r.ddl.k : '', lsx: r.lsl && r.lsl.miss ? r.lsl.k : '', wrx: r.wrl && r.wrl.miss ? r.wrl.k : 0, lims: bsLimsTxt(r.safe || {}), safe: r.safe || null, cfg: r.combo.cfg, diff: r.combo.diff || [], st: r.combo.st, fair: r.oos && r.oos.test, v: bsVerdict(r), wf: r.wf && r.wf.used ? { n: r.wf.n, tot: r.wf.tot, avg: r.wf.avg, up: r.wf.up, used: r.wf.used } : null, stopped: !!r.stopped };
@@ -21904,7 +21957,7 @@
         }).catch(x => postMessage({ bad: String(x && x.message || x) }));
       };
     }
-    function bsUseAll(i) { const x = BS.all && BS.all.rows[i]; if (x && x.cfg) bsUseCfg(x.cfg, { v: x.v, test: x.fair }); }
+    function bsUseAll(i) { const x = BS.all && BS.all.rows[i]; if (x && x.cfg) bsUseCfg(x.cfg, { v: x.v, test: x.fair }, x.safe || {}); }
     // The Compare every way card: what it does, its button, and the table (each Best means, then each search kind).
     function bsAllHtml() {
       const a = BS.all, dis = BS.busy ? ' disabled' : '', n = BS_RANKS_WAY().length + BS_MODES.length, run = BS.busy || !!(a && a.running);
@@ -21985,7 +22038,7 @@
     function bsCountNow() {
       const key = bsSig() + "|" + JSON.stringify(bsOpt());
       if (BS.count && BS.count.key === key) return BS.count;
-      const opt = bsOpt(), cur0 = bsCmpStart(bsSnap(), opt), ctx = bsCtx(cur0), tgtLocked = opt.off.indexOf("tgt") !== -1;
+      const opt = bsOpt(), cur0 = bsCmpStart(bsSnap(), opt), ctx = bsCtx(cur0, bsRangeOf(opt)), tgtLocked = opt.off.indexOf("tgt") !== -1;
       const ref = cur0.sigTgt || tgtLocked ? cur0 : bsFix(bsPick(cur0, { sigTgt: "1R" }), ctx);
       const inc = ctx.dims.filter(d => opt.off.indexOf(d.id) === -1 && !(d.rule && !ref.sigTgt));
       let rules = 1, sets = 1, sumO = 0;
@@ -22038,6 +22091,10 @@
       if (SLOT_KINDS.indexOf(sigKind()) !== -1) { const n = slotsOf(sigKind()).filter(Boolean).length;
         h += row('Start from', 'what it must beat', wrap(seg(!o.five, 'data-bsfive="0"', 'bsSetOpt({five:false})', 'My settings now', 'The settings on the tab') + (n > 1 ? seg(o.five, 'data-bsfive="1"', 'bsSetOpt({five:true})', 'All my ' + n + ' saved strategies', 'Compares your saved strategies on the same alerts, mixes them with each other and looks for one that beats them all') : ''))
           + hint(n < 2 ? 'Save two or more strategies on this tab to compare them here.' : o.five ? 'It compares ' + slotsOf(sigKind()).map((x, i) => x ? esc(slotName(sigKind(), i + 1)) : '').filter(Boolean).join(', ') + ' on the same alerts, mixes their settings with each other and looks for one that beats them all. Every setting they differ in may change.' : 'The search starts from the settings on the tab.'), 'sigBestFive'); }
+      // Which dates (v.437, lakky 2026-12-27: "i want that filter in best settings"): all, or from the day most of your coins had alerts.
+      { const m = bsMc(o), on = o.mc && !!m;
+        h += row('Dates', 'which alerts it reads', wrap(seg(!on, 'data-bsmc="0"', 'bsSetOpt({mc:false})', 'All dates', 'Every alert on file') + (m ? seg(on, 'data-bsmc="1"', 'bsSetOpt({mc:true})', 'Most ' + m.w + ' (' + m.need + '+)', 'Only from ' + fmtDayY(m.from) + ', when at least ' + m.need + ' of your ' + m.n + ' ' + m.w + ' had alerts') : ''))
+          + hint(!m ? 'Every alert on file.' : on ? 'Only alerts from ' + fmtDayY(m.from) + ', when at least ' + m.need + ' of your ' + m.n + ' ' + m.w + ' had alerts. The fair test and Walk-forward use these dates too. Realistic still plays 2020 to 2023.' : 'Every alert on file, the early years with fewer ' + m.w + ' too. Most ' + m.w + ' reads from ' + fmtDayY(m.from) + ' only.'), 'sigBestDatesCtl'); }
       // The least Net R (v.392): what a pick must make a month.
       h += row('Least Net R', 'what a pick must make', '<div class="bs-line"><label class="bs-sel" title="' + esc('Net R divided by all the months searched. A mix that makes less is left out of the results, however safe it looks.') + '">At least <select id="bsFloorSel" onchange="bsSetOpt({floor:+this.value||(this.value===\'0\'?0:this.value)})"' + dis + '>'
         + BS_FLOORS.map(v => '<option value="' + v + '"' + (v === o.floor ? ' selected' : '') + '>' + bsFloorTxt(v) + '</option>').join('') + '</select></label></div>'
@@ -22107,15 +22164,15 @@
     // Search options in one line, for the folded panel's title once there is a result.
     function bsOptLine() {
       const often = o => (o.wr ? ' · ' + o.wr + '% won or more' : '') + (o.dd ? ' · Max DD ' + bsDdTxt(o.dd).toLowerCase().replace(/r$/, 'R') : '') + (o.ls ? ' · losing streak ' + bsLsLow(o.ls) : '') + (o.floor ? ' · Net R ' + (BS_NEAR[o.floor] ? (o.floor === 'near' ? '' : Math.round(BS_NEAR[o.floor] * 100) + '% ') + (o.floor === 'near' ? 'near mine or more' : 'of mine or more') : o.floor === 'mine' ? 'as much as mine' : 'at least ' + o.floor + 'R a month') : '') + (o.every ? ' · a trade every ' + fqDays(o.every) + ' or sooner' : '') + (o.wait ? ' · no wait over ' + fqDays(o.wait) : '') + (!o.rel && bsLimAny(bsLimOf(state.ui.bsOpt)) ? ' · relief off' : ''), o = bsOpt(), dims = bsDimsFor(sigKind()), n = dims.filter(d => o.off.indexOf(d.id) === -1).length, kept = dims.filter(d => o.off.indexOf(d.id) !== -1).map(d => d.label);
-      if (o.cmp) return 'Compare my picks · ' + cxN(dims.map(d => o.pick[d.id] || []).filter(a => a.length > 1 || bsPickAll(a)).length, 'setting') + ' may change · ' + bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + often(o);
+      if (o.cmp) return 'Compare my picks · ' + (o.mc ? 'Most coins dates · ' : '') + cxN(dims.map(d => o.pick[d.id] || []).filter(a => a.length > 1 || bsPickAll(a)).length, 'setting') + ' may change · ' + bsModeOf(o.mode).label + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + often(o);
       // v.337: the stays list is in the panel and the answer, so the title stays one short line.
-      return bsModeOf(o.mode).label + (o.five ? ' · from my saved strategies' : '') + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + often(o) + (o.rob ? ' · robust' : '') + (o.wf ? ' · walk-forward' : '') + ' · ' + n + ' of ' + dims.length + ' may change' + (kept.length ? '' : ' · nothing stays');
+      return bsModeOf(o.mode).label + (o.mc ? ' · Most coins dates' : '') + (o.five ? ' · from my saved strategies' : '') + ' · best = ' + bsRankOf(o.rank).label + (o.fall ? ' · fall under ' + o.fall + '%' : '') + (o.mpos ? ' · every month +' : '') + often(o) + (o.rob ? ' · robust' : '') + (o.wf ? ' · walk-forward' : '') + ' · ' + n + ' of ' + dims.length + ' may change' + (kept.length ? '' : ' · nothing stays');
     }
     // Only a tap is kept: the toggle the browser fires for a block drawn open changes nothing (its default stays).
     function bsFoldToggle(el, lazy) { const id = el.dataset.fold, was = !!BS.fold[id]; if (BS.fold[id] == null && el.open === (el.dataset.o === '1')) return; BS.fold[id] = el.open; if (lazy && el.open && !was) renderBestCard(); }
     // How the search works, in points (folded).
     function bsHowHtml(r) {
-      const pts = ['<b>The verdict:</b> seven checks: Fair test, not just luck, every walk-forward stretch up, walk-forward pays, nearby settings win too, not a few lucky wins, and Realistic. Strong = all passed. The page The 7 checks shows each one.', '<b>Realistic:</b> the finished pick plays Jan 2020 to Mar 2023 once, as an exam. The search never ranks a mix by those years. A pick that lost money there goes under the next one.', '<b>Perfect</b> multiplies Net R (at the weaker half\'s pace), R a trade, Net R against the fall to expect in real life, win rate, months not lost and losing streak, so a mix poor at one of them cannot win on another. Your limits always come first.', 'Tries the settings set to May change on the alerts in view over <b>all dates</b>: this kind and the filters you have. Your Period only changes what the tab lists (the answer also shows the pick in it). Settings set to Stays are never changed.',
+      const pts = ['<b>The verdict:</b> seven checks: Fair test, not just luck, every walk-forward stretch up, walk-forward pays, nearby settings win too, not a few lucky wins, and Realistic. Strong = all passed. The page The 7 checks shows each one.', '<b>Realistic:</b> the finished pick plays Jan 2020 to Mar 2023 once, as an exam. The search never ranks a mix by those years. A pick that lost money there goes under the next one.', '<b>Perfect</b> multiplies Net R (at the weaker half\'s pace), R a trade, Net R against the fall to expect in real life, win rate, months not lost and losing streak, so a mix poor at one of them cannot win on another. Your limits always come first.', 'Tries the settings set to May change on the alerts in view over <b>all dates</b> (or the Most coins period, if Options says so): this kind and the filters you have. Your Period only changes what the tab lists (the answer also shows the pick in it). Settings set to Stays are never changed.',
         '<b>Bull, bear &amp; sideways:</b> the best mix on each kind of BTC day, and a search of its own for each kind of day, with its own fair test. Every mix runs on every day, as on the tab, and only its trades on that kind of day count (BTC day stays free: on a bullish day With trend means buys only). Crypto only.',
         'Alerts with no trade are left out of every number and counted in the Data line: entry never reached, still open, no price data, and a stop on the wrong side of the entry (bad data).',
         'Only settings the tab can really show (no crypto market on an NSE channel, no Coins where there are no coins, no level without alerts).',
@@ -22284,17 +22341,17 @@
     // Use moves the Period to All so the tab shows the card's numbers.
     function bsScopeTxt(r) {
       const sp = r.split, rg = sigPeriodRange(), per = bsInPeriod(r), pc = x => x && x.n ? rfmt(x.tot) + ' on ' + x.n.toLocaleString() + ' trade' + (x.n === 1 ? '' : 's') : 'no trades';
-      const dates = 'These numbers are over all dates' + (sp && sp.from ? ' (' + fmtDayY(sp.from) + ' to ' + fmtDayY(sp.to) + ')' : '');
-      if (!rg.from && !rg.to) return dates + ', the same as your Period.';
+      const from = bsFromOf(r), dates = 'These numbers are over ' + (from ? 'the Most coins period' : 'all dates') + (sp && sp.from ? ' (' + fmtDayY(sp.from) + ' to ' + fmtDayY(sp.to) + ')' : '');
+      if ((rg.from || '') === from && !rg.to) return dates + ', the same as your Period.';
       let t = dates + ', not your Period.';
       if (per) t += ' In your ' + per.label + ' only: ' + (per.reading ? 'reading prices…' : 'best mix ' + pc(per.best) + '.');
-      return t + ' Use sets Period to All, so Signals shows the same numbers.';
+      return t + ' Use sets Period to ' + (from ? 'it' : 'All') + ', so Signals shows the same numbers.';
     }
     // The best mix and your settings in the tab's Period only (worked out when drawn, so it follows the Period).
     function bsInPeriod(r) {
       if (BS.busy) return null;   // drawn once the search is over (it reads prices of its own)
       const rg = sigPeriodRange(), ctx = BS.ctx;
-      if (!ctx || !r.combo || !r.combo.cfg || (!rg.from && !rg.to)) return null;
+      if (!ctx || !r.combo || !r.combo.cfg || (!rg.to && (rg.from || '') === bsFromOf(r))) return null;
       const k = JSON.stringify([rg, r.at]);
       if (BS.per && BS.per.k === k && BS.per.v) return BS.per.v;
       let v = null, need = [];
@@ -22572,7 +22629,7 @@
       } else h += '<p class="text-slate-400">No mix had ' + r.minN + '+ trades with every walk read.</p>';
       if (cur) h += '<p class="text-[11px] text-slate-400 mt-1">Your settings now: ' + rfmt(cur.tot) + ' on ' + cur.n + ' trades' + (cur.n ? ' (' + rfmt(cur.avg) + ' a trade)' : '') + (cb.diff && cb.diff.length ? ' · this is <b class="' + bsTone(dTot) + '">' + rfmt(dTot) + '</b> more' : '') + '</p>';
       const per = bsInPeriod(r), pc = x => x && x.n ? '<b class="' + bsTone(x.tot) + '">' + rfmt(x.tot) + '</b> on ' + x.n + ' trade' + (x.n === 1 ? '' : 's') : 'no trades';
-      if (per) h += '<p id="sigBestPer" class="text-[11px] text-slate-400 mt-1"' + (per.reading ? ' data-reading="1"' : '') + '>In your ' + esc(per.label) + ' only: ' + (per.reading ? 'reading prices…' : 'best mix ' + pc(per.best) + ' · your settings ' + pc(per.cur)) + ' <span class="text-slate-500">(the search itself reads all dates)</span></p>';
+      if (per) h += '<p id="sigBestPer" class="text-[11px] text-slate-400 mt-1"' + (per.reading ? ' data-reading="1"' : '') + '>In your ' + esc(per.label) + ' only: ' + (per.reading ? 'reading prices…' : 'best mix ' + pc(per.best) + ' · your settings ' + pc(per.cur)) + ' <span class="text-slate-500">(the search itself reads ' + (bsFromOf(r) ? 'the Most coins period' : 'all dates') + ')</span></p>';
       h += '<div class="mt-2 text-[11px] text-slate-500">' + (cb.diff && cb.diff.length ? 'Change ' + cb.diff.length + ' setting' + (cb.diff.length === 1 ? '' : 's') + ':' : 'Same as your settings now.') + '</div>';
       if (cb.diff && cb.diff.length) h += '<div class="flex flex-wrap gap-1.5 mt-1">' + cb.diff.map(x => '<span class="px-2 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-[12px] text-emerald-300"><span class="text-slate-400">' + esc(x.label) + '</span> ' + esc(bsShort(x)) + '</span>').join('') + '</div>';
       if (r.kept && r.kept.length) h += '<p id="sigBestKept" class="text-[11px] text-slate-400 mt-1.5">🔒 Stayed as you have it: ' + r.kept.map(x => '<span class="whitespace-nowrap"><span class="text-slate-500">' + esc(x.label) + '</span> ' + esc(x.text) + '</span>').join(' · ') + '</p>';
@@ -22742,7 +22799,7 @@
       const run = BS.busy || !!(BS.all && BS.all.running);
       let h = '<div class="flex flex-wrap items-center justify-between gap-2 mb-1"><h3 class="text-sm font-bold text-white">Best settings</h3>'
         + (BS.busy ? '<button type="button" id="sigBestStop" onclick="bsCancel()" class="px-3 py-1.5 rounded-md border border-terminal-border text-slate-300 hover:border-amber-500 text-[12px]">Stop</button>' : '<button type="button" id="sigBestRun" onclick="bsGo()" class="px-3 py-1.5 rounded-md bg-amber-500/20 border border-amber-500/60 text-amber-200 hover:bg-amber-500/30 font-semibold text-[12px]">' + (r ? '↻ Search again' : '▶ Find best settings') + '</button>') + '</div>';
-      h += '<p class="text-[11px] text-slate-400 mb-2">Finds the settings that did best on the alerts in view over all dates (your Period does not limit it), and checks if they hold up.</p>';
+      h += '<p class="text-[11px] text-slate-400 mb-2">Finds the settings that did best on the alerts in view over ' + (bsOpt().mc ? 'the Most coins period' : 'all dates') + ' (your Period does not limit it), and checks if they hold up.</p>';
       h += '<div id="sigBestWarn" class="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 text-[11px] px-3 py-2 mb-3 leading-relaxed"><b>The best of many tries is partly luck.</b> Trust the fair test (out-of-sample), not the top number.</div>';
       if (BS.busy) {
         const t = bsProgTxt();
@@ -22756,7 +22813,7 @@
       if (!r && !run) h += bsFoldHtml('how', 'How it works', bsHowHtml(null), false);
       if (run) h += '<p id="sigBestWait" class="text-[12px] text-slate-400">Still searching. The best mix shows here when every step is done. Stop shows the best found so far.</p>';
       else if (r && r.err) h += '<p class="text-rose-300">Could not finish: ' + esc(r.err) + '</p>';
-      else if (r && r.tooFew) h += '<p id="sigBestFew" class="text-slate-400">Only ' + r.universe + ' alerts in view (' + esc([r.view, r.per].filter(Boolean).join(' · ')) + ')' + ': too few to search (' + BS_FEW + ' needed), even over all dates. Pick a wider Channel, Market, Coins or Level.</p>';
+      else if (r && r.tooFew) h += '<p id="sigBestFew" class="text-slate-400">Only ' + r.universe + ' alerts in view (' + esc([r.view, r.per].filter(Boolean).join(' · ')) + ')' + ': too few to search (' + BS_FEW + ' needed)' + (bsFromOf(r) ? '. Pick All dates in Options, or' : ', even over all dates. Pick') + ' a wider Channel, Market, Coins or Level.</p>';
       else if (r) {
         if (stale) h += '<p id="sigBestStale" class="text-amber-300 mb-2">Your settings or the alerts changed since this search: the numbers below are for the settings it started from. <button type="button" class="underline" onclick="bsRun()">Search again</button></p>';
         // A small view is searched, but says how little it rests on.
@@ -31675,6 +31732,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-27.437', pr: 340, title: 'Most coins: only the dates with 41 or more coins', pts: ['New button beside Live bot on Fib and Trendline: Most coins (41+). It starts the Period on the day at least 41 of your coins had alerts: 13 Sep 2024 on your crypto trendlines. There were 25 at the end of 2023. Tap again for All dates.', 'Best settings, two new pages under Other mixes: Most coins and All vs Most coins. One search on All dates (Every way, a single search or a kept one) now shows its mixes on both, with no second search. To search those dates alone: Options, Dates.', 'Backtest report, Trade frequency: the Coins of each year now show its start and its end, like 25-41.'] },
       { v: '2026-12-27.436', pr: 339, title: 'Weekly audit: bad Analysis picks', pts: ['A Channel or Pair pick of the wrong shape (from a hand-edited backup) no longer breaks Analysis or shows [object Object]: it is cleared on load.'] },
       { v: '2026-12-26.435', pr: 338, title: 'Strategies together: the tiles\' Net R too', pts: ['Every set shows the Net R from the tiles next to the Net R with the live bot\'s limits.', 'A new table says where the difference goes: the limit on new trades one way a day, a coin already in a trade, news and other timeframes.'] },
       { v: '2026-12-26.434', pr: 337, title: 'Strategies together', pts: ['Signals → Dig deeper → Strategies together: pick 2 to 5 saved strategies and see what every set of them makes on one account, next to each one alone.', 'Pair by pair counts the same trades, the same way at another time, and the clashes (one buys while the other sells that coin). Trade by trade lists each one.', 'It follows the live bot: one trade a coin, so the first keeps it and the second is skipped. Nothing here changes the bot.'] },
@@ -32299,7 +32357,7 @@
       const chips = plFilterChips(), anyChg = chips.some(c => c[2]);
       f.innerHTML = '<div class="pl-fl">' + chips.map(c => '<span class="pl-f"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
         + '<div class="pl-fbtn"><button type="button" id="plAllFilters" class="pl-btn ink" onclick="plToggleFilters()">' + (plFiltersOpen() ? 'Close filters' : 'All filters') + '</button>'
-        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + '</div>' + plGapNote() + plOlderNote();
+        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + plMcBtn() + '</div>' + plMcNote() + plGapNote() + plOlderNote();
     }
     // The newest trade is over a week old though alerts kept coming: say so in every Period, with the filters that left them out.
     function plGapNote() {
@@ -32329,6 +32387,38 @@
       const x = L.s.custom ? botStratList(botWanted(false).cfg).concat(botStratList()).find(y => y.id === L.s.k) : null, k = x ? botLockOf(x) : null;
       return '<span id="plBotUpd" class="pl-upd" title="' + esc(L.s.label) + '">Live strategy updated <b>' + esc(botWhen(L.t)) + '</b>' + (k && k.s ? '<br>Slot ' + x.slot + ' saved <b>' + esc(botWhen(Date.parse(k.s.saved || k.s.at))) + '</b>' + (k.diff.length ? ', <b class="pl-neg">differs</b>' : '') : '') + '</span>';
     }
+    // Most coins (lakky, 2026-12-27: "a period where at least 4/5 of coins are available"): in 2023 only about half of the coins had alerts,
+    // so an all-dates result mixes small and full years. lakky's pick from the coin-by-coin list: at least 41 coins (13 Sep 2024 on crypto 1D
+    // trendlines, of 47). A shorter list (a Coins or Assets filter) and the Indian stocks go by the same share, 87%. from: the day that many had had
+    // their first alert (counted as the Coins column of Trade frequency counts them), need: how many that is, n: how many there are now.
+    // Null under 5 coins. C: the view's coins (fqCoins).
+    const MC_COINS = 41, MC_SHARE = 0.87;
+    function mcOf(C) {
+      if (C.n < 5) return null;
+      const share = Math.ceil(C.n * MC_SHARE - 1e-9), need = C.l === 'Coins' ? Math.min(MC_COINS, share) : share;
+      return { from: C.nth(need), need, n: C.n, w: C.l === 'Stocks' ? 'stocks' : 'coins' };
+    }
+    // The Period from a day on, its end left open so it keeps running to today; '' = All.
+    function sigSetFrom(from) {
+      const p = sigPeriod(), f = document.getElementById('sigCustomFrom'), t = document.getElementById('sigCustomTo');
+      p.mode = from ? 'custom' : 'all'; p.from = from || ''; p.to = ''; delete p.worst; state.ui.sigDay = '';
+      if (f) f.value = p.from; if (t) t.value = '';
+    }
+    function plMc() {
+      const v = sigView, L = v && v.left; if (!L || !L.coins || SLOT_KINDS.indexOf(sigKind()) === -1) return null;
+      return v.mc !== undefined ? v.mc : (v.mc = mcOf(L.coins()));
+    }
+    function plMcOn(m) { const p = sigPeriod(); return !!m && !state.ui.sigDay && p.mode === 'custom' && p.from === m.from && !p.to; }
+    function plMcBtn() {
+      const m = plMc(); if (!m) return '';
+      const on = plMcOn(m);
+      return '<button type="button" id="plMcBtn" class="pl-btn' + (on ? ' ink' : '') + '" aria-pressed="' + on + '" onclick="plMcTap()" title="' + (on ? 'Back to All dates' : 'Period from ' + fmtDayY(m.from) + ', when at least ' + m.need + ' of your ' + m.n + ' ' + m.w + ' had alerts') + '">Most ' + m.w + ' (' + m.need + '+)</button>';
+    }
+    function plMcNote() {
+      const m = plMc();
+      return plMcOn(m) ? '<div id="plMcNote" class="pl-older"><b>From ' + fmtDayY(m.from) + '</b>: at least ' + m.need + ' of your ' + m.n + ' ' + m.w + ' had alerts by then. Tap Most ' + m.w + ' again for All dates.</div>' : '';
+    }
+    function plMcTap() { const m = plMc(); if (!m) return; sigSetFrom(plMcOn(m) ? '' : m.from); sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
     function plSigHead(pairs) {
       let host = document.getElementById('plHead');
       if (!host) {
@@ -33202,7 +33292,9 @@
         const d = plDay(pr), was = at.get(c); if (!was || d < was) at.set(c, d); if (!was && isNseSig(g)) nse.add(c);
       });
       const days = L => L.map(c => at.get(c)).sort(), D = days([...at.keys()]), S = days([...nse]), upTo = (L, d) => { const t = fqIso(d); let i = 0; while (i < L.length && L[i] <= t) i++; return i; }, by = d => upTo(D, d), no = d => by(d) - upTo(S, d);
-      return { by, coin: no, say: d => { const c = no(d), s = by(d) - c; return [c || !s ? cxN(c, 'coin') : '', s ? cxN(s, 'stock') : ''].filter(Boolean).join(', '); }, l: !S.length ? 'Coins' : S.length === D.length ? 'Stocks' : 'Coins, stocks', off: out.size, pick: top ? 'Stocks filter (Top ' + top + ')' : 'Coins filter (' + (SIG_COIN_MODES.find(x => x.k === sigCoinMode()) || {}).label + ')' };
+      // start(a, z): the coins a year began with, so what the year before ended with. The alerts on file begin with every coin that was there already, each on the day of its own first
+      // alert, so the first 30 days on file count as that year's start.
+      return { by, start: (a, z) => { const f = D.length ? cxNo(+D[0].slice(0, 4), +D[0].slice(5, 7) - 1, +D[0].slice(8, 10)) + 29 : a; return by(Math.min(z, Math.max(cxY(a - 1) < cxY(a) ? a - 1 : a, f))); }, n: D.length, nth: k => D[k - 1] || '', coin: no, say: d => { const c = no(d), s = by(d) - c; return [c || !s ? cxN(c, 'coin') : '', s ? cxN(s, 'stock') : ''].filter(Boolean).join(', '); }, l: !S.length ? 'Coins' : S.length === D.length ? 'Stocks' : 'Coins, stocks', off: out.size, pick: top ? 'Stocks filter (Top ' + top + ')' : 'Coins filter (' + (SIG_COIN_MODES.find(x => x.k === sigCoinMode()) || {}).label + ')' };
     }
     const fqCoinsOf = V => V.coins || (V.coins = !V.cfg && sigView && sigView.left && sigView.left.coins ? sigView.left.coins() : fqCoins(V.pairs));
     // Do fewer coins explain the years (or months) with fewer trades? few: the first ones, with under 90% of the coins there are now. The coins
@@ -33228,7 +33320,7 @@
       const C = fqCoinsOf(V), nC = C.by(V.Z), row = (l, sub, d, n, td, w, say) => ({ l, sub, d, n, td, w, mo: n / (d || 1) * len, say, c: nC }), came = (a, b) => { const xs = D.filter(q => q[0] >= a && q[0] < b); return [sum(xs.map(q => q[1].length)), xs.length]; };
       const year = cxY(V.A) !== cxY(V.Z), clip = (a, b) => F.W.map(w => ({ a: Math.max(w.a, a), b: Math.min(w.b, b) })).filter(w => w.b > w.a).map(w => ({ ...w, n: w.b - w.a })).reduce((p, q) => q.n > p.n ? q : p, { n: 0 });
       const all = row('Overall', '', days, T.length, D.length, (F.top[0] || { n: 0 }).n, F.top[0] && F.top[0].n > 1 ? cxSpan(F.top[0].a, F.top[0].b) : '');
-      const Y = V.axis(year).map(y => { const a = Math.max(V.A, cxNo(y.y, y.m, 1)), b = Math.min(V.Z + 1, cxNo(y.y, y.m + (year ? 12 : 1), 1)), [c, td] = came(a, b), w = clip(a, b); return { ...row(y.l, '', b - a, c, td, w.n, w.n > 1 ? cxDm(w.a) + ' – ' + cxDm(w.b) : ''), f: a, t: b - 1, c: C.by(b - 1) }; });
+      const Y = V.axis(year).map(y => { const a = Math.max(V.A, cxNo(y.y, y.m, 1)), b = Math.min(V.Z + 1, cxNo(y.y, y.m + (year ? 12 : 1), 1)), [c, td] = came(a, b), w = clip(a, b); return { ...row(y.l, '', b - a, c, td, w.n, w.n > 1 ? cxDm(w.a) + ' – ' + cxDm(w.b) : ''), f: a, t: b - 1, c: C.by(b - 1), ...(year ? { c0: C.start(a, b - 1) } : {}) }; });
       const Tr = btc ? fqTrends(V, F).map(t => ({ ...row(t.l, pct(t.share) + ' of the time', t.days, t.n, t.td, t.w, ''), k: t.k, of: ' ' + t.l.toLowerCase(), c: C.coin(V.Z) })) : [];
       return { all, Tr, Y, year, unit, sub, came, coins: { ...C, n: nC, why: fqCoinSay(C, nC, Y, year, V.Z) }, trends: 'In each BTC trend' + (mktTf() === '4h' ? ' (4h)' : '') + (mix ? ', crypto trades' : '') };
     }
@@ -33237,7 +33329,7 @@
         const { T, D, end, now, usual, days, open } = F, n = T.length, ev = days / D.length, per = n / D.length, few = per % 1, { all, Tr, Y, year, unit, sub, came, trends, coins: C } = V.rows || (V.rows = fqRows(V, F));
         const hi = Math.max(...[all].concat(Tr, Y).map(r => r.mo)), room = hi.toFixed(1).length, inDays = (v, r) => fqDays(v).replace(' ', (r.of || '') + ' ');
         const name = (r, b) => (b ? '<b>' : '') + esc(r.l) + (b ? '</b>' : '') + (r.sub ? ' <span class="pl-s">' + r.sub + '</span>' : '');
-        const cells = (r, b) => [name(r, b), '<span class="fq-m">every </span><b class="fq-e">' + fqDays(r.d / r.td) + '</b>', fqBar(r.mo, hi, r.mo.toFixed(1) + '<span class="fq-m"> a ' + unit + '</span>', b ? 'ink' : '', room), cxInt(r.n), cxInt(r.c), cxInt(r.td) + ' <span class="pl-s">' + (r.td > Math.round(r.d) ? 'in ' : 'of ') + cxInt(r.d) + '</span>', (r.n / r.td).toFixed(1), inDays(r.w, r) + (r.say ? ' <span class="pl-s">' + r.say + '</span>' : '')];
+        const cells = (r, b) => [name(r, b), '<span class="fq-m">every </span><b class="fq-e">' + fqDays(r.d / r.td) + '</b>', fqBar(r.mo, hi, r.mo.toFixed(1) + '<span class="fq-m"> a ' + unit + '</span>', b ? 'ink' : '', room), cxInt(r.n), r.c0 != null ? '<span class="whitespace-nowrap">' + cxInt(r.c0) + '-' + cxInt(r.c) + '</span>' : cxInt(r.c), cxInt(r.td) + ' <span class="pl-s">' + (r.td > Math.round(r.d) ? 'in ' : 'of ') + cxInt(r.d) + '</span>', (r.n / r.td).toFixed(1), inDays(r.w, r) + (r.say ? ' <span class="pl-s">' + r.say + '</span>' : '')];
         // V.cfg: a mix of Best settings, not the view on screen, so the reasons (sigView.left) are not known.
         const off = r => r.k && !r.d ? 'BTC was not' + r.of + ' in these days' : 'No trade in ' + inDays(r.d, r) + (V.cfg ? '' : ': ') + (V.cfg ? '' : !r.k ? fqLead(r) : mktFilter() && !['long', 'short'].some(s => mktDayPass(mktFilter(), r.k, s)) ? 'your BTC day filter (' + mktFilterLabel(mktFilter()) + ') skips them' : 'no alert passed your filters');
         const line = r => r.td ? cells(r) : { cells: [name(r), '<b class="fq-e">never</b>', '<span class="fq-no">' + esc(off(r)) + '</span>'], last: 1 }, head = full => ({ full, cls: 'fq-h' });
@@ -33249,7 +33341,7 @@
             sub ? cxF('Trades a ' + sub, (n / days * (sub === 'week' ? 7 : 1)).toFixed(1), days >= 180 ? 'about ' + cxInt(n / days * 365) + ' a year' : cxN(n, 'trade') + ' in ' + cxN(days, 'day')) : null,
             cxF(C.l, cxInt(C.n), C.why || (h => (C.n === 1 ? 'it' : h === C.n ? 'every one' : cxInt(h) + ' of them') + ' had a trade')(new Set(T.map(x => plCoin(x.g))).size), '', 'plFqCoins'), M.length > 1 ? cxF('Busiest month', cxN(busy.n, 'trade'), busy.l) : null, M.length > 1 ? cxF('Months with no trade', none.length ? none.length + ' of ' + M.length : 'None', none.length ? none.slice(-3).map(m => m.l).join(', ') + (none.length > 3 ? ' …' : '') : 'every month had one') : null,
             at ? cxF('Usual time', at.l.replace(' daily close', ''), pct(at.st.n / V.n * 100) + ' come ' + (/close/.test(at.l) ? 'at the daily close' : 'then')) : null],
-          cls: 'cx-sm', how: 'A trade comes every = all days ÷ days with a trade. ' + C.l + ' = how many had an alert by then.' + (Tr.length ? ' A trend\'s row counts only that trend\'s days, its longest wait too.' : '') + (Tr.some(r => r.td > Math.round(r.d)) ? ' A date can have hours of two trends, so a busy one can have a trade on more dates than it has days.' : '') + (open ? ' The ' + (open === 1 ? 'trade' : cxInt(open)) + ' still open count' + (open === 1 ? 's' : '') + ' too.' : '') };
+          cls: 'cx-sm', how: 'A trade comes every = all days ÷ days with a trade. ' + C.l + ' = how many had an alert by then' + (year && Y.length > 1 ? ', in each year at its start and its end' : '') + '.' + (Tr.length ? ' A trend\'s row counts only that trend\'s days, its longest wait too.' : '') + (Tr.some(r => r.td > Math.round(r.d)) ? ' A date can have hours of two trends, so a busy one can have a trade on more dates than it has days.' : '') + (open ? ' The ' + (open === 1 ? 'trade' : cxInt(open)) + ' still open count' + (open === 1 ? 's' : '') + ' too.' : '') };
       },
       waits(V, F) {
         const { D, top, end, now, usual } = F, long = top.filter(w => w.n > 14).length, open = plFqAll && long > 5, T5 = top.filter(w => w.n > 1).slice(0, open ? long : 5), q = 'How long can it go without a trade?';
@@ -35283,7 +35375,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     const PL_BSG = ['', 'Check it', 'Other mixes', 'Search'];
     // k, button, group, 1: it needs a result.
     const PL_BS = [['best', 'Best mix', 0, 1], ['chg', 'What it changes', 0, 1], ['fair', 'Fair test', 1, 1], ['days', 'Bull, bear, sideways', 1, 1], ['fall', 'Biggest fall', 1, 1], ['rep', 'Report', 1, 1],
-      ['top', 'Top mixes', 2, 1], ['each', 'Each setting', 2, 1], ['pace', 'Trade frequency', 2, 1], ['all', 'Every way', 2], ['past', 'Past results', 2], ['opts', 'Options', 3], ['may', 'What may change', 3], ['how', 'How it works', 3]].map(x => ({ k: x[0], l: x[1], g: x[2], r: !!x[3] }));
+      ['top', 'Top mixes', 2, 1], ['each', 'Each setting', 2, 1], ['pace', 'Trade frequency', 2, 1], ['all', 'Every way', 2], ['mc', 'Most coins', 2], ['mcvs', 'All vs Most coins', 2], ['past', 'Past results', 2], ['opts', 'Options', 3], ['may', 'What may change', 3], ['how', 'How it works', 3]].map(x => ({ k: x[0], l: x[1], g: x[2], r: !!x[3] }));
     // The settings in three lists of about one length, the same on every view that lists them.
     const PL_BSD = ['How each trade is played', 'Which alerts', 'Market and limits'], PL_BSM = ['btc', 'btcmv', 'nifty', 'niftymv', 'niftyvol', 'cap', 'one', 'ema', 'vol', 'adx', 'lp'];
     const plBsG = d => d.rule ? 0 : PL_BSM.indexOf(d.id) === -1 ? 1 : 2;
@@ -35369,7 +35461,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         r.stopped ? 'Stopped before the end: the numbers are for what it had scored by then.' : null].concat(r.notes || []).filter(Boolean);
       const Q = 'Which settings did best?';
       const wait = () => ({ q: 'Searching for the best settings', act: go, a: ['', 'Still searching', '. The best mix shows here when every step is done. Stop shows the best found so far.'], main: prog() });
-      const bad = () => r.err ? { q: Q, act: go, a: ['', 'The search could not finish', ': ' + r.err] } : { q: Q, act: go, a: ['', 'Only ' + cxN(r.universe, 'alert') + ' in view', ' (' + [r.view, r.per].filter(Boolean).join(' · ') + '): too few to search (' + BS_FEW + ' needed), even over all dates. Pick a wider Channel, Market, Coins or Level.'] };
+      const bad = () => r.err ? { q: Q, act: go, a: ['', 'The search could not finish', ': ' + r.err] } : { q: Q, act: go, a: ['', 'Only ' + cxN(r.universe, 'alert') + ' in view', ' (' + [r.view, r.per].filter(Boolean).join(' · ') + '): too few to search (' + BS_FEW + ' needed)' + (bsFromOf(r) ? '. Pick All dates in Options, or' : ', even over all dates. Pick') + ' a wider Channel, Market, Coins or Level.'] };
       const res = f => () => run ? wait() : r.err || r.tooFew ? bad() : { act: go, note: notes, ...f() };
       const none = q => ({ q, a: ['', 'No mix', ' had ' + r.minN + '+ trades with every price read.'] });
       const F = {
@@ -35396,7 +35488,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           const lim = sf.lim ? (bsOver("lim", st.ddp, sf.lim, sf) ? 'No mix with ' + r.minN + '+ trades stayed under your ' + sf.lim + '% limit: this is the best of the rest, so treat it as risky. Let more settings change, or lower the risk in the Demo account.' : 'Inside your ' + sf.lim + '% limit.') : '', mp = sf.mpos ? (bsNotUp(st) ? 'No mix it tried was positive every month: this one is the nearest, ' + bsNotUpTxt(st) + '.' : 'Positive in every month (' + st.mn + ' of ' + st.mn + ').') : '';
           const deep = st.ddp >= 50 ? 'A fall this deep takes a very long climb back: a ' + st.ddp.toFixed(0) + '% fall needs +' + Math.round(st.ddp / (100 - st.ddp) * 100) + '% to get even. See Biggest fall for why.' : '', pt = x => x && x.n ? rfmt(x.tot) + ' on ' + cxN(x.n, 'trade') : 'no trades';
           const base = () => { const d = document.createElement('div'); d.innerHTML = bsDataHtml(r); const dt = d.textContent.replace(/^Data: /, '');
-            return [['plBestScope', 'Dates', esc(bsScopeTxt(r))], per ? ['plBestPer', 'In your ' + esc(per.label), per.reading ? 'reading prices…' : 'best mix ' + pt(per.best) + ' · your settings ' + pt(per.cur) + ' (the search itself reads all dates)'] : null, ['plBestSafe', 'Safety', esc(['Worst fall ' + st.ddp.toFixed(0) + '% from a peak, at ' + risk + ' (your Demo account).', 'Longest losing run ' + st.ls + '.', cb.te && cb.te.n && cb.te.ddp != null ? 'The newest 40% fell ' + cb.te.ddp.toFixed(0) + '%.' : '', lim, mp, deep].filter(Boolean).join(' '))],
+            return [['plBestScope', 'Dates', esc(bsScopeTxt(r))], per ? ['plBestPer', 'In your ' + esc(per.label), per.reading ? 'reading prices…' : 'best mix ' + pt(per.best) + ' · your settings ' + pt(per.cur) + ' (the search itself reads ' + (bsFromOf(r) ? 'the Most coins period' : 'all dates') + ')'] : null, ['plBestSafe', 'Safety', esc(['Worst fall ' + st.ddp.toFixed(0) + '% from a peak, at ' + risk + ' (your Demo account).', 'Longest losing run ' + st.ls + '.', cb.te && cb.te.n && cb.te.ddp != null ? 'The newest 40% fell ' + cb.te.ddp.toFixed(0) + '%.' : '', lim, mp, deep].filter(Boolean).join(' '))],
               ['plBestOften', 'Trade frequency', esc('A trade came on ' + cxInt(st.tdays) + ' of ' + cxN(st.days, 'day') + ', one every ' + fqDays(st.every) + '. The longest wait was ' + fqDays(st.wait) + ', the last trade came ' + (st.now ? cxN(st.now, 'day') + ' ago' : 'today') + (st.open ? ' (' + st.open + ' still open)' : '') + '. ' + (!lims.length ? 'No limit on it (Options).' : 'Your limits: ' + lims.join(' and ') + '. ' + (!late.length ? 'It keeps ' + (both ? 'both.' : 'it.') : 'It breaks ' + (late.length > 1 ? 'both' : !both ? 'it' : late[0] === 'every' ? 'the first' : 'the second') + ': no mix it tried passes them.')))],
               ['plBestKept', 'Stays as you have it', r.kept && r.kept.length ? words(r.kept) : 'nothing, every setting could change'], ['plBestClose', 'Close mixes', esc([cb.closeMixes ? cxN(cb.closeMixes, 'close mix').replace('mixs', 'mixes') + ' within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it' + (cb.closeVary.length ? ' (' + cb.closeVary.join(', ') + ' change little here)' : '') + ': the result does not hang on one exact number.' : 'None within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it.', cb.same ? cxInt(cb.same) + ' other mix' + (cb.same === 1 ? ' gives' : 'es give') + ' the same trades (' + cb.vary.join(', ') + ' change' + (cb.vary.length === 1 ? 's' : '') + ' nothing here).' : ''].filter(Boolean).join(' '))],
               ['plBestView', 'Alerts searched', esc(cxInt(r.universe) + ' ' + (SIG_KINDS.find(x => x.k === r.kind) || SIG_KINDS[0]).label.toLowerCase() + (r.view ? ' (' + r.view + ')' : '') + ' · ' + r.per)], ['plBestSearch', 'Search', esc((r.scored || r.evals || 0).toLocaleString() + ' mixes in ' + (r.secs || 0) + 's (' + bsModeOf(r.mode || 'quick').label + ') · best = ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + (r.refTgt && ctx && !ctx.start.sigTgt ? ' · rules tried at Exit ' + r.refTgt + ' (you are on Scanner exits)' : '') + (r.reread ? ' · ' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown' : ''))],
@@ -35440,8 +35532,8 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           if (s === 'wf') return { q: 'Would searching again and again have paid?', ctl: plBsSeg('fair', S), a: wf.used ? ['Its picks made ', cxR(wf.tot, 2) + ' on ' + cxN(wf.n, 'trade'), ', ' + wf.up + ' of ' + wf.used + ' stretches up. Your settings made ' + cxR(wf.cur.tot, 2) + ' on ' + cxN(wf.cur.n, 'trade') + ' in the same time.'] : ['', 'Too few alerts', ' before each cut to search.'], main: W(),
             how: 'Each row: the search read only the alerts up to that day, then its pick traded the stretch after it. It shows what following the search would have made.' };
           return { q: 'Does it hold up on alerts it never saw?', ctl: plBsSeg('fair', S), a: te ? ['Found on the older alerts, it made ', cxR(te.avg, 2) + ' a trade on the newest', '. ' + v.text] : ['', v.text, ''],
-            main: s === 'nums' ? (te ? plBsAll(te, oos.curTest, 'Newest 40%', 'Yours, newest 40%') : '<div class="pl-box pl-empty">No trades on the newest 40%.</div>') : plTbl([['Settings'], ['Alerts']].concat(PL_BSH), [['<b>Best on the older 60%</b>', old, oos.train], ['', half, oos.test], ['<b>Your settings now</b>', old, oos.curTrain], ['', half, oos.curTest], ['<b>Best mix on all dates</b>', old, cb.tr], ['', half, cb.te]].map((x, i) => ({ cls: i % 2 ? 'nb' : '', cells: [x[0], x[1]].concat(plBsNine(x[2])) })), { id: 'plBestFair', cls: 'pl-stack t1 vt vt-q vt-f' }),
-            facts: s === 'nums' ? null : facts, wide: 1, how: 'The same search, run on the older 60% only (up to ' + fmtDayYr(r.split.cut) + '), then read on the newest 40% it never saw. This is the number to trust. Best mix on all dates has seen both parts.',
+            main: s === 'nums' ? (te ? plBsAll(te, oos.curTest, 'Newest 40%', 'Yours, newest 40%') : '<div class="pl-box pl-empty">No trades on the newest 40%.</div>') : plTbl([['Settings'], ['Alerts']].concat(PL_BSH), [['<b>Best on the older 60%</b>', old, oos.train], ['', half, oos.test], ['<b>Your settings now</b>', old, oos.curTrain], ['', half, oos.curTest], ['<b>Best mix on ' + (bsFromOf(r) ? 'the whole period' : 'all dates') + '</b>', old, cb.tr], ['', half, cb.te]].map((x, i) => ({ cls: i % 2 ? 'nb' : '', cells: [x[0], x[1]].concat(plBsNine(x[2])) })), { id: 'plBestFair', cls: 'pl-stack t1 vt vt-q vt-f' }),
+            facts: s === 'nums' ? null : facts, wide: 1, how: 'The same search, run on the older 60% only (up to ' + fmtDayYr(r.split.cut) + '), then read on the newest 40% it never saw. This is the number to trust. Best mix on ' + (bsFromOf(r) ? 'the whole period' : 'all dates') + ' has seen both parts.',
             more: line('Its settings:', vs(oos.lines).length ? words(vs(oos.lines)) + ', the rest as you have them.' : 'the ones you have.') + (rk && rk.k ? line('Luck check:', rk.k + ' random settings from the same lists. On the older 60% ' + rk.trainPos + ' of ' + rk.k + ' win (median ' + cxR(rk.trainMed, 2) + ' a trade), on the newest 40% ' + rk.testPos + ' of ' + rk.k + ' (median ' + cxR(rk.testMed, 2) + ').') : '') };
         }),
         days: res(() => {
@@ -35561,11 +35653,13 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
             how: how + ' ' + (s === 'rank' ? 'Search: ' + bsModeOf(a.mode).label + '.' : 'Best means: ' + bsRankOf(a.rank).label + '.'),
             more: plBsWayLow(a, s, 'plAllLow') };
         },
+        mc: () => plBsMc(false, run, prog, go, btn),
+        mcvs: () => plBsMc(true, run, prog, go, btn),
         past: () => plBsPast(run ? prog() : ''),
         opts: () => ({ q: 'How should it search?', act: go, a: ['Now: ', bsOptLine(), '.'], ctl: run ? prog() : bsLanesHtml(run, 'Every way: searches at a time'), main: bsCtlHtml('opts') }),
         may: () => ({ q: 'What may the search change?', act: go, ...(bsOpt().rank === 'perfect' ? { a: ['Perfect may change ', 'every setting', ', only Channel and Market stay. Pick another Best means in Options to choose them yourself.'], main: '' } : plBsMay(run)), ...(run ? { note: [], ctl: prog() } : {}) }),
         how() { const d = document.createElement('div'); d.innerHTML = bsHowHtml(done ? r : null); const P = [...d.querySelectorAll('li')].map(x => x.innerHTML), foot = d.querySelector('p'), h = Math.ceil(P.length / 2), ul = xs => '<ul class="pl-box bs-how">' + xs.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-          return { q: 'How does it work?', act: go, ctl: run ? prog() : '', a: ['It finds the settings that did best on the alerts in view over all dates, then checks if they hold up. ', 'The best of many tries is partly luck', ': trust the fair test, not the top number.'], main: '<div class="vw-g" style="--n:2">' + ul(P.slice(0, h)) + ul(P.slice(h)) + '</div>' + (foot ? '<p class="cx-how">' + foot.innerHTML + '</p>' : '') }; }
+          return { q: 'How does it work?', act: go, ctl: run ? prog() : '', a: ['It finds the settings that did best on the alerts in view over ' + (bsOpt().mc ? 'the Most coins period' : 'all dates') + ', then checks if they hold up. ', 'The best of many tries is partly luck', ': trust the fair test, not the top number.'], main: '<div class="vw-g" style="--n:2">' + ul(P.slice(0, h)) + ul(P.slice(h)) + '</div>' + (foot ? '<p class="cx-how">' + foot.innerHTML + '</p>' : '') }; }
       };
       host.dataset.nofold = '';   // its long tables have pages of their own
       vwShow(host, 'best', PL_BSG, L, F, null, key);
@@ -35614,7 +35708,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     const plBsTh = c => { const k = (/data-q="(\w)"/.exec(c[2] || '') || [0, 'v'])[1], o = BS.sort; return ['<button type="button" class="bs-so" data-bsort="' + k + '" onclick="plBsSort(\'' + k + '\')">' + c[0] + '</button>', c[1], (c[2] || '') + (o && o.k === k ? ' aria-sort="' + (o.d > 0 ? 'ascending' : 'descending') + '"' : '')]; };
     const PL_BSWH = () => plBsH('newkradlxyu').concat([['Verdict']]);
     // The same on cards, which have no column titles.
-    const plBsSortCtl = () => { const o = BS.sort; return '<div class="bs-sorts"><label class="bs-sel">Sort by <select data-bsort="sel" onchange="plBsSort(this.value, this.value ? 1 : 0)"><option value="">Usual order</option>' + PL_BSWH().map(c => { const k = (/data-q="(\w)"/.exec(c[2] || '') || [0, 'v'])[1]; return '<option value="' + k + '"' + (o && o.k === k ? ' selected' : '') + '>' + c[0] + '</option>'; }).join('') + '</select></label>' + (o ? '<button type="button" class="pl-btn" data-bsort="dir" onclick="plBsSort(\'' + o.k + '\',' + -o.d + ')">' + (o.d > 0 ? '▲ Low to high' : '▼ High to low') + '</button>' : '') + '</div>'; };
+    const plBsSortCtl = ks => { const o = BS.sort, H = ks ? plBsH(ks) : PL_BSWH(); return '<div class="bs-sorts"><label class="bs-sel">Sort by <select data-bsort="sel" onchange="plBsSort(this.value, this.value ? 1 : 0)"><option value="">Usual order</option>' + H.map(c => { const k = (/data-q="(\w)"/.exec(c[2] || '') || [0, 'v'])[1]; return '<option value="' + k + '"' + (o && o.k === k ? ' selected' : '') + '>' + c[0] + '</option>'; }).join('') + '</select></label>' + (o ? '<button type="button" class="pl-btn" data-bsort="dir" onclick="plBsSort(\'' + o.k + '\',' + -o.d + ')">' + (o.d > 0 ? '▲ Low to high' : '▼ High to low') + '</button>' : '') + '</div>'; };
     // A way that found nothing inside your limits (any of them, since v.412) is left out, unless none of them did: then all show,
     // each marked, so a full search never ends in an empty table (v.405, lakky 2026-12-25: "does not show anything").
     const plBsMiss = bsRowOut;
@@ -35637,6 +35731,35 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         return '<p class="cx-how" id="' + id + '"><b>' + (a.running ? 'So far no mix' : 'No mix') + ' fits your ' + lim + '.</b> These are the nearest ones found' + (most ? '; the most is ' + cxR(bsRpm(most.st), 2) + ' a month (' + esc(most.label) + ')' : '') + '.' + (more ? ' Your other limits count too (' + more + '): a looser one, or a lower least Net R, leaves room for more mixes. Both are in Options.' : '') + '</p>';
       }
       return '<p class="cx-how" id="' + id + '">' + (BS.allLow ? '' : '<b>Left out:</b> ') + low.map(x => esc(x.label)).join(', ') + ' found no mix with your ' + lim + '. <button type="button" class="pl-a" onclick="BS.allLow=!BS.allLow;renderBestCard()">' + (BS.allLow ? 'Hide' : 'Show') + '</button></p>';
+    }
+    // Most coins, and All vs Most coins: the mixes of the search in view, counted on those dates (bsMcJob).
+    const PL_BSMC = [['rank', 'Each Best means'], ['mode', 'Each search'], ['one', 'Single search']];
+    function plBsMc(vs, run, prog, go, btn) {
+      const q = vs ? 'All dates or Most coins: where do they do better?' : 'How do the same mixes do on the Most coins dates?', wide = x => x.diff.length ? plBsCut(plBsWords(x.diff), 'mc:' + x.id) : x.mine ? 'what you had' : 'your settings now';
+      if (run) return { q, act: go, a: ['', 'Still searching', '. When it ends, its mixes are counted here on both, without another search.'], main: prog() };
+      const j = bsMcJob(), last = (BS.past || []).find(x => x.kind === sigKind());
+      if (!j) return { q, act: (last ? btn('plMcLast', 'Open the last kept search', "bsPastOpen('" + last.id + "','" + (vs ? 'mcvs' : 'mc') + "')", true) : '') + go, a: ['', 'No search open', '. Run one on All dates, or open a kept one in Past results: its mixes are counted here without searching again.'] };
+      if (j.few) return { q, act: go, a: ['', 'Too few coins', ' in view for a Most coins period (5 needed).'] };
+      const day = fmtDayY(j.from), m = j.m, since = 'from ' + day + (m ? ' (' + m.need + ' or more of ' + m.n + ' ' + m.w + ')' : '');
+      if (!j.done) return { q, act: go, a: j.err ? ['', 'The count could not finish', '. Open the page again to retry.'] : ['', 'Counting', ' the mixes it found on both. Nothing is searched.'], main: j.err ? '' : '<div class="pl-box bs-prog"><div class="bs-ph"><p>Mixes counted</p><b class="bs-left" id="plMcxN">' + j.n + ' of ' + j.of + '</b></div><div class="bs-pb"><i style="width:' + 100 * j.n / j.of + '%"></i></div></div>' };
+      const S = PL_BSMC.filter(x => j.list.some(y => y.grp === x[0])), s = plBsSub('mc', S), a = BS.all, none = s !== 'one' && plBsNone(a, s);
+      const L = j.list.map((x, i) => { const g = j.got[JSON.stringify(x.cfg)]; return { ...x, i, all: g.all, st: g.mc, left: g.left }; }).filter(x => x.grp === s && (!x.row || none || BS.allLow || !plBsMiss(x.row)));
+      const more = s === 'one' ? '' : plBsWayLow(a, s, 'plMcLow'), note = j.own ? [{ id: 'plMcOwn', t: 'This search read the Most coins dates only, so its mixes were picked for them. For a fair compare, search on All dates.' }] : [], ctl = S.length > 1 ? plBsSeg('mc', S) : '';
+      const tail = 'The search picked these mixes on ' + (j.own ? 'the Most coins dates' : 'all dates') + ', and they are only counted again here. A search on the Most coins dates alone (Options, Dates) may pick another mix.', unread = x => x.left ? ' <span class="pl-mut">' + x.left + ' unread</span>' : '';
+      if (!vs) {
+        const R = L.slice().sort((x, y) => y.st.tot - x.st.tot), top = R.find(x => x.st.n);
+        return { q, act: go, note, ctl: ctl + plBsSortCtl('newkradl'), more, a: top ? ['', top.label, ' makes the most: ' + cxR(top.st.tot, 2) + ' on ' + cxN(top.st.n, 'trade') + ', ' + cxR(top.st.avg, 2) + ' a trade, ' + since + '.'] : ['', 'No trades', ' ' + since + '.'],
+          main: plTbl([['Mix'], ['Settings', 0, '', 'wd']].concat(plBsH('newkradl').map(plBsTh), [['', 1]]), plBsSorted(R.map(x => [x])).map(([x]) => { const t = x.st, out = bsOutTxt(t, x.safe);
+            return { cls: x === top ? 'on' : '', attr: 'data-bsmcr="' + x.id + '"', cells: ['<b>' + esc(x.label) + '</b>' + (x === top ? ' <span class="bk-tag best">most Net R</span>' : '') + (out ? ' <span class="bk-tag bs-miss" title="Outside your limits on these dates">' + out + '</span>' : '') + unread(x), wide(x), t.n || 0, plEvery(t), plWait(t), t.n ? pct(t.win) : '—', t.n ? '<b>' + plRv(t.tot) + '</b>' + plMo(t) : '—', t.n ? plRv(t.avg) : '—', plDd(t), plLs(t), '<button type="button" class="pl-a" onclick="bsUseMc(' + x.i + ')">Use</button>'] }; }), { id: 'plBestMc', cls: 'pl-stack t1 vt vt-q vt-mc' }),
+          how: 'Counted ' + since + ' to today. ' + tail + ' Use puts the tab on that mix and these dates.' };
+      }
+      // One row a mix: the Most coins number, All dates under it. Net R has more years on All dates, so the winner goes by R a trade.
+      const by = x => x.all.n && x.st.n ? Math.round((x.st.avg - x.all.avg) * 100) / 100 : null, best = s === 'one' ? null : plBsWayTop(a), C = L.filter(x => by(x) != null), up = C.filter(x => by(x) > 0).length, dn = C.filter(x => by(x) < 0).length, ex = C.find(x => x.row && x.row === best) || C[0];
+      const two = (x, f) => (x.st.n ? '<b>' + f(x.st) + '</b>' : '—') + '<small class="bs-mo">All ' + (x.all.n ? f(x.all) : '—') + '</small>', rm = t => bsRpm(t) == null ? '—' : plRv(bsRpm(t));
+      return { q, act: go, note, ctl, more, a: !C.length ? ['', 'No trades to compare', '.'] : up === dn ? ['', 'About even', ': ' + up + ' of ' + C.length + ' mixes make more a trade on Most coins, ' + dn + ' on All dates.'] : [up > dn ? 'Most coins: ' : 'All dates: ', Math.max(up, dn) + ' of ' + C.length + ' mixes', ' make more a trade there. ' + ex.label + ' on Most coins: ' + cxR(ex.st.avg, 2) + ' a trade, on All dates ' + cxR(ex.all.avg, 2) + '.'],
+        main: plTbl([['Mix'], ['Settings', 0, '', 'wd']].concat(['Trades', 'A trade every', 'Won', 'Net R', 'R a month', 'Avg R', 'Max DD', 'Losing streak'].map(t => [t, 1]), [['Better on', 0, 'title="By the average R of a trade"']]), L.map(x => { const d = by(x);
+          return { attr: 'data-bsmcv="' + x.id + '"', cells: ['<b>' + esc(x.label) + '</b>' + unread(x), wide(x), two(x, t => t.n), two(x, plEvery), two(x, t => pct(t.win)), two(x, t => plRv(t.tot)), two(x, rm), two(x, t => plRv(t.avg)), two(x, plDd), two(x, plLs), d == null ? '—' : !d ? 'Same' : '<b>' + (d > 0 ? 'Most coins' : 'All dates') + '</b><small class="bs-mo">by ' + Math.abs(d).toFixed(2) + 'R a trade</small>'] }; }), { id: 'plBestMcVs', cls: 'pl-stack t1 vt vt-q vt-mv' }),
+        how: 'Bold = Most coins, ' + since + '. Under it = All dates. All dates has more years, so compare R a month and Avg R, not Net R. ' + tail };
     }
     // Past results, Every way: the last two runs, each with all its rows. They stay readable while another search runs.
     function plBsPastWays(prog) {

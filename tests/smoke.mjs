@@ -2827,7 +2827,7 @@ async function reportChartsRun(seed) {
         ['Fill rate 100.0% 14 filled, 0 not', 'R a week +0.38R over 18 weeks', 'Average win +2.33R 6 trades', 'Average loss −0.89R 8 trades', 'Payoff ratio 2.63 average win / average loss · needs 28% wins to break even', 'Recovery factor 1.35 total / worst fall · longest 7 alerts under a high', 'Streaks 4 W · 6 L most wins and most losses in a row', 'Best / worst +5.00 / −1.00 R, single trade', 'Spread (SD) 1.96R how far results swing · SQN 0.94 weak', 'Alerts a day 0.1 in this view · 128 days']],
       // 13 days with a trade in 128. The waits between them: 2 9 18 2 5 10 7 13 12 23 2 11, then 13 to today; a year's row cuts them at New Year.
       freq: ['A trade comes about every 10 days: 14 trades on 13 of 128 days, one at a time.', { 'Right now': '13 days without a trade | the last one came on 25 Feb 2026', 'Usual wait': '9.5 days | 50% of the waits are 9.5 days or less', 'Trades a week': '0.8 | 14 trades in 128 days', 'Coins': '14 | every one had a trade', 'Busiest month': '5 trades | Dec 2025', 'Months with no trade': '1 of 5 | Mar 2026', 'Usual time': '05:30 | 50% come at the daily close' }, [], [], '',
-        ['Overall every 9.8 days 3.3 a month 14 14 13 of 128 1.1 23 days 20 Jan – 12 Feb 2026', 'In each year', '2025 every 7.4 days 4.6 a month 9 9 8 of 59 1.1 18 days 14 Nov – 2 Dec', '2026 every 14 days 2.2 a month 5 14 5 of 69 1.0 23 days 20 Jan – 12 Feb']],
+        ['Overall every 9.8 days 3.3 a month 14 14 13 of 128 1.1 23 days 20 Jan – 12 Feb 2026', 'In each year', '2025 every 7.4 days 4.6 a month 9 5-9 8 of 59 1.1 18 days 14 Nov – 2 Dec', '2026 every 14 days 2.2 a month 5 9-14 5 of 69 1.0 23 days 20 Jan – 12 Feb']],
       by: ['By long / short, Long made the most (+4.90R), Short made the least (+2.00R).', {}, [], [], '', ['Long +4.90R 7 7 100% 57% +0.70 3.33 −1.10 +3.50 −1.00', 'Short +2.00R 7 7 100% 29% +0.29 1.40 −5.00 +5.00 −1.00']]
     };
     for (const k of Object.keys(want)) {
@@ -2931,7 +2931,7 @@ async function tradeFreqRun(seed) {
     same(await read(plan, {}), {
       often: { q: 'How often does a trade come?', on: 'often', a: 'A trade comes about every 13 days: 8 trades and 1 still open on 8 of 100 days, one at a time.', head: '| A trade comes every | Trades a month | Trades | Coins | Days with a trade | Trades that day | Longest wait',
         rows: [['Overall 13 days 2.7 9 17 8 of 100 1.1 30 days 14 Jan – 13 Feb 2026', 'In each BTC trend (4h)', 'Bullish 50% of the time 10 days 3.7 6 17 5 of 50 1.2 17 bullish days', 'Bearish 40% of the time 13 days 2.3 3 17 3 of 40 1.0 30 bearish days', 'Sideways 10% of the time never No trade in 10 sideways days: your BTC day filter (With trend) skips them',
-          'In each year', '2025 10 days 3.9 4 6 3 of 31 1.3 17 days 5 Dec – 22 Dec', '2026 14 days 2.2 5 17 5 of 69 1.0 30 days 14 Jan – 13 Feb']],
+          'In each year', '2025 10 days 3.9 4 6-6 3 of 31 1.3 17 days 5 Dec – 22 Dec', '2026 14 days 2.2 5 6-17 5 of 69 1.0 30 days 14 Jan – 13 Feb']],
         facts: { 'Right now': '5 days without a trade | the last one came on 5 Mar 2026, still open', 'Usual wait': '10 days | 57% of the waits are 10 days or less', 'Trades a week': '0.6 | 9 trades in 100 days', 'Coins': '17 | 5 of them had a trade', 'Busiest month': '4 trades | Dec 2025', 'Months with no trade': 'None | every month had one', 'Usual time': '05:30 | 75% come at the daily close' } },
       // The waits: 1 (from the start), 3, 17, 21, 2, 30, 10, 10, then 5 to today.
       waits: { a: 'The longest was 30 days (14 Jan – 13 Feb 2026).', rows: [['14 Jan – 13 Feb 2026 30 4 BTC day left out 3: BTC was sideways or against the alert · Weekday 2', '22 Dec 2025 – 12 Jan 2026 21 2 BTC day left out all 2: BTC was sideways or against the alert', '5 Dec – 22 Dec 2025 17 0 No alert came', '23 Feb – 5 Mar 2026 10 1 No result 1 alert passed your filters: 1 unfilled', '13 Feb – 23 Feb 2026 10 1 Weekday left out the only one']],
@@ -2967,7 +2967,7 @@ async function tradeFreqRun(seed) {
     await page.evaluate(() => { mktTrendOn = d => ({ bias: d < '2026-01-01' ? 'bull' : 'bear' }); });
     same(await read(plan, { mktFilter: '', mktTf: '1d', sigDow: '', sigCap: 0 }), {
       often: { a: 'A trade comes about every 6 days: 19 trades and 1 still open on 18 of 100 days, one at a time.', rows: [['Overall 5.6 days 6.1 20 17 18 of 100 1.1 17 days 5 Dec – 22 Dec 2025', 'In each BTC trend', 'Bullish 31% of the time 7.8 days 5.8 6 17 4 of 31 1.5 17 bullish days', 'Bearish 69% of the time 4.9 days 6.2 14 17 14 of 69 1.0 10 bearish days', 'Sideways 0% of the time never BTC was not sideways in these days',
-        'In each year', '2025 7.8 days 5.9 6 6 4 of 31 1.5 17 days 5 Dec – 22 Dec', '2026 4.9 days 6.2 14 17 14 of 69 1.0 10 days 2 Jan – 12 Jan']] },
+        'In each year', '2025 7.8 days 5.9 6 6-6 4 of 31 1.5 17 days 5 Dec – 22 Dec', '2026 4.9 days 6.2 14 6-17 14 of 69 1.0 10 days 2 Jan – 12 Jan']] },
       why: { a: 'Nothing left out: every alert in this view is kept.', rows: [['No result 1 unfilled 1 5% 1', 'Became trades the 19 in this report, 1 still open 20 95% 95%']], facts: { 'Alerts that came': '21 | 0.2 a day, from 17 coins', 'Became trades': '20 | 95% of the alerts', 'Days with no trade': '82 | of 100 days, 82%', 'All alerts left out': '0 days | 0% of the days with no trade', 'No alert came at all': '81 days | and on 1 day one passed with no result' } }
     }, 'no filters');
     // A trade every 20 days from 1 Jan 2025, none since 27 Dec (73 days): BTC day left out the one alert after it. Show all opens every wait over 2 weeks.
@@ -2984,12 +2984,19 @@ async function tradeFreqRun(seed) {
     // coins with 48 trades and then 6 with one each: 0.13 a day and 0.09, no fewer.
     const months = '01 02 03 04 05 06 07 08 09 10 11 12'.split(' '), run = (coins, dates, mk) => dates.flatMap(d => coins.split(' ').map(c => [d + ' 05:30', c, 'long', 1, 1, d + ' 06:00', d + ' 13:00', mk])), six = run('AAA BBB CCC DDD EEE FFF', ['2026-01-05', '2026-02-05', '2026-03-05']);
     const two = { sigPeriod: { mode: 'custom', from: '2025-01-01', to: '' }, mktFilter: '', sigDow: '', sigCap: 0 }, in25 = (coins, n) => run(coins, months.filter((m, i) => i % (12 / n) === 0).map(m => '2025-' + m + '-10')).concat(six);
-    const box = r => [r.often.facts.Coins || r.often.facts.Stocks || r.often.facts['Coins, stocks'], r.why.facts['Alerts that came'].split(', from ')[1], r.often.rows[0].filter(x => /^(Overall|20\d\d) /.test(x)).map(x => x.replace(/^(\S+) .*? days? [\d.]+ (\d+) (\d+) .*$/, '$1 $2 $3')).join(', ')];
+    const box = r => [r.often.facts.Coins || r.often.facts.Stocks || r.often.facts['Coins, stocks'], r.why.facts['Alerts that came'].split(', from ')[1], r.often.rows[0].filter(x => /^(Overall|20\d\d) /.test(x)).map(x => x.replace(/^(\S+) .*? days? [\d.]+ (\d+) (?:\d+-)?(\d+) .*$/, '$1 $2 $3')).join(', ')];
     for (const [rows, want] of [[in25('AAA BBB', 12), ['6 | 2 in 2025, so fewer trades then', '6 coins', 'Overall 42 6, 2025 24 2, 2026 18 6']], [in25('AAA BBB CCC DDD', 6), ['6 | 4 in 2025, part of why trades were fewer', '6 coins', 'Overall 42 6, 2025 24 4, 2026 18 6']],
       [run('AAA BBB CCC DDD EEE', ['2025-01-10', '2025-03-10', '2025-05-10', '2025-07-10', '2025-09-10']).concat(six), ['6 | 5 in 2025, not the main reason for fewer trades', '6 coins', 'Overall 43 6, 2025 25 5, 2026 18 6']], [in25('AAA BBB CCC DDD EEE FFF', 4), ['6 | same every year, so it is something else', '6 coins', 'Overall 42 6, 2025 24 6, 2026 18 6']],
       [run('AAA BBB', months.flatMap(m => ['2025-' + m + '-10', '2025-' + m + '-20'])).concat(six.slice(0, 6)), ['6 | 2 in 2025, but no fewer trades then', '6 coins', 'Overall 54 6, 2025 48 2, 2026 6 6']]]) { const r = await read(rows, two); is(box(r), want, 'is it the coins'); check(!Object.values(r).some(x => x.odd), 'coins: a broken number'); }
     // A coin counts from its first alert whatever the Period, one your filters stop too: 2026 alone still has the 6, a month each.
     is(box(await read(in25('AAA BBB', 12).concat([['2025-06-01 05:30', 'GGG', 'long', 1, null, '', '']]), { ...two, sigPeriod: { mode: 'custom', from: '2026-01-01', to: '' } })), ['7 | same every month', '7 coins', 'Overall 18 7'], 'the coins of 2026 alone');
+    // Most coins (v.437): six coins, one more each month: 87% of 6 is all 6, from 10 Jun 2025. Two taps: that Period with an open end, then All.
+    const steps = 'AAA BBB CCC DDD EEE FFF'.split(' ').map((c, i) => ['2025-0' + (i + 1) + '-10 05:30', c, 'long', 1, 1, '2025-0' + (i + 1) + '-10 06:00', '2025-0' + (i + 1) + '-10 13:00']), all = { ...two, sigPeriod: { mode: 'all', from: '', to: '' } };
+    const mc = () => page.evaluate(() => { const b = document.getElementById('plMcBtn'), n = document.getElementById('plMcNote'), p = state.ui.sigPeriod; return !b ? 'none' : [b.innerText, b.getAttribute('aria-pressed'), p.mode, p.from, p.to, sigView.pairs.length, n ? n.innerText : ''].join('|'); });
+    await read(steps, all); is(await mc(), 'Most coins (6+)|false|all|||6|', 'Most coins, off');
+    await page.click('#plMcBtn'); is(await mc(), 'Most coins (6+)|true|custom|2025-06-10||1|From 10 Jun 2025: at least 6 of your 6 coins had alerts by then. Tap Most coins again for All dates.', 'Most coins, on');
+    await page.click('#plMcBtn'); is(await mc(), 'Most coins (6+)|false|all|||6|', 'Most coins, off again');
+    await read(steps.slice(0, 4), all); is(await mc(), 'none', 'Most coins: too few coins to say');
     // Your Coins filter leaves some out; on the Indian market the stocks and their Top N; both markets together.
     is(box(await read(in25('AAA BBB', 12), { ...two, sigCoins: 'picks', sigCoinPicks: ['AAA', 'BBB'] })), ['2 | your Coins filter (Picks) leaves out 4', '2 coins', 'Overall 30 2, 2025 24 2, 2026 6 2'], 'a Coins filter on');
     const best = () => page.evaluate(() => { const c = bsSnap(), cx = bsCtx(c), v = bsCx(c, cx), w = bsCx(Object.assign({}, c, { sigCoins: '', sigCoinPicks: [], sigStocks: '' }), cx); BS.cx = null; return [v, w].map(x => x.rows.coins.l + ' ' + x.rows.coins.n + ': ' + x.rows.Y.map(y => y.c).join(' ')); });
@@ -9356,6 +9363,79 @@ const tradeSome = page => page.evaluate(() => {
       qty: +(120 / e).toPrecision(3), fees: 0.123, leverage: 10, setup: ['Resistance TL', 'SP TL BR', 'FIB L2', ''][i % 4], rules: [true, false, i % 2 === 0, true, true], notes: '', confidence: i % 5 + 1, tagsMistakes: i % 4 ? [] : [MISTAKE_TAGS[0]], tagsPositives: i % 3 ? [] : [POSITIVE_TAGS[0]], updatedAt: now }; });
   Object.assign(state.ui, { account: 'all', month: '2026-10' }); renderAll();
 });
+// Best settings on the Most coins dates (v.437, lakky 2026-12-27): the whole search reads from that day on, Use puts the tab on the same
+// dates with the same numbers, and All dates is as before.
+async function mostCoinsRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = {
+    'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n',
+    'fibtl_rebuild_results.json': JSON.stringify(fx.results),
+    'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
+  };
+  const ctx = await browser.newContext({ viewport: { width: 1536, height: 800 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end');
+      const rows = (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await startAt(page, new Date(fx.now * 1000));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    const r = await page.evaluate(async () => {
+      const off = ['chan', 'mkt', 'type', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx', 'lp', 'wide', 'coins', 'asset'], opt = { v: 2, mode: 'quick', rank: 'tot', wf: true, off };
+      const wait = async () => { for (let i = 0, q = 0; i < 400 && q < 3; i++) { await new Promise(res => setTimeout(res, 150)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { q = 0; continue; } q++; renderSignalsTable(); } };
+      const tab = () => { const L = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); return [L.length, +L.reduce((t, x) => t + x.o.r, 0).toFixed(4), L.map(x => x.pr.signal.date).sort()[0]]; }, card = x => [x.combo.st.n, +x.combo.st.tot.toFixed(4)];
+      Object.assign(state.ui, { sigKind: 'trendline', sigMarket: 'crypto', sigChan: '', sigSec: 'best', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { ...opt } }); switchTab('signals'); renderSignalsTable(); await wait();
+      // By hand: each coin's first crypto trendline alert, and the day 87% of them (41 at most) had one.
+      const first = {}; state.signals.filter(g => g.kind === 'trendline' && !isNseSig(g)).forEach(g => { if (!first[g.symbol] || g.date < first[g.symbol]) first[g.symbol] = g.date; });
+      const days = Object.values(first).sort(), need = Math.min(41, Math.ceil(days.length * 0.87)), out = { n: days.length, need, want: days[need - 1], btn: (document.getElementById('plMcBtn') || {}).innerText };
+      await bsRun(); out.all = [BS.ctx.range.from, card(BS.res), bsFromOf(BS.res)]; bsUse('combo.cfg'); await wait(); out.allTab = [sigPeriod().mode, ...tab()];
+      // Most coins and All vs Most coins: the All dates search's mixes counted on both, and Use shows the page's numbers on the tab.
+      { const text = id => { const e = document.getElementById(id); return e ? [...e.querySelectorAll('tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')) : []; }, top = BS.res.top.length;
+        const was = bsRun; let ran = 0; bsRun = function () { ran++; return was.apply(this, arguments); };
+        setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
+        const J = BS.mcx, g = J.got[JSON.stringify(BS.res.combo.cfg)], three = s => [s.n, +s.tot.toFixed(4)]; out.pg = { from: J.from, all: three(g.all), mc: three(g.mc), rows: text('plBestMc').length, list: J.list.length, top, ran, left: Object.values(J.got).map(x => x.left) };
+        vwSet('best', 'mcvs'); out.vs = [text('plBestMcVs').length, text('plBestMcVs').find(t => t.startsWith('Best mix')), BS.mcx === J, document.querySelector('[data-vwon^="best:"]').innerText.slice(0, 300)];
+        bsUseMc(0); await wait(); out.pgTab = [sigPeriod().from, ...tab()];
+        // A run of Every way kept without its single search: a row each, one group's buttons.
+        const keep = BS.res, kc = BS.ctx; BS.res = null; BS.ctx = null; BS.all = { rows: [{ grp: 'rank', k: 'tot', key: 'a', label: 'Net R', cfg: keep.combo.cfg, diff: keep.combo.diff, st: keep.combo.st, safe: {}, v: bsVerdict(keep) }, { grp: 'mode', k: 'quick', key: 'b', label: 'Quick', cfg: keep.top[1].cfg, diff: keep.top[1].diff, st: keep.top[1].st, safe: {}, v: bsVerdict(keep) }], running: false, total: 2, helpers: [], took: {}, ways: [] };
+        setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx !== J && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
+        out.ew = [text('plBestMc').length, [...document.querySelectorAll('[data-bsub^="mc:"]')].map(b => b.innerText).join()]; BS.all = null; renderBestCard(); out.no = /No search open/.test(document.querySelector('[data-vwon^="best:"]').innerText); bsRun = was; Object.assign(state.ui, { sigPeriod: { mode: 'all', from: '', to: '' } }); }
+      BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
+      out.hint = document.getElementById('sigBestDatesCtl').innerText.replace(/\s+/g, ' '); out.line = bsOptLine();
+      await bsRun(); const R = BS.res; out.mc = [BS.ctx.range.from, card(R), bsFromOf(R), R.split.from, R.per, R.wf.folds.every(f => f.cut >= BS.ctx.range.from)]; out.early = bsTrades(R.combo.cfg, BS.ctx).filter(x => x.d < out.want).length;
+      bsUse('combo.cfg'); await wait(); out.mcTab = [sigPeriod().mode, sigPeriod().from, sigPeriod().to, ...tab()]; out.on = plMcOn(plMc()); out.scope = bsScopeTxt(R); out.moved = bsLimMoved(R.safe);
+      const kept = structuredClone(bsPack()); bsShow(kept); out.kept = BS.ctx.range.from; bsSetOpt({ mc: false }); out.moved2 = bsLimMoved(R.safe); return out;
+    });
+    const say = JSON.stringify(r);
+    check(r.n >= 5 && r.btn === 'Most coins (' + r.need + '+)' && r.opt === r.btn && r.hint.includes('Only alerts from') && r.line.includes('Most coins dates'), 'the button and the option: ' + say);
+    check(r.all[0] === '' && r.all[2] === '' && r.allTab[0] === 'all' && r.allTab[1] === r.all[1][0] && r.allTab[2] === r.all[1][1], 'All dates as before: ' + say);
+    check(r.pg.from === r.want && !r.pg.ran && r.pg.all.join() === r.all[1].join() && r.pg.rows === r.pg.list && r.pg.list >= r.pg.top && r.pg.left.every(n => !n) && r.pg.mc[0] > 0 && r.pg.mc[0] < r.pg.all[0], 'the Most coins page counts every mix found, nothing searched: ' + say);
+    check(r.pgTab[0] === r.want && r.pgTab[1] === r.pg.mc[0] && r.pgTab[2] === r.pg.mc[1], 'Use on the Most coins page shows its numbers on the tab: ' + say);
+    check(r.vs[0] === r.pg.list && r.vs[1].includes('All ' + r.pg.all[0]) && r.vs[2] && r.ew.join() === '1,Each Best means,Each search' && r.no, 'All vs Most coins, a kept Every way, no search open: ' + say);
+    check(r.mc[0] === r.want && r.mc[2] === r.want && r.mc[3] >= r.want && r.mc[5] && !r.early && r.mc[4].startsWith('the Most coins period') && r.mc[1][0] > 0 && r.mc[1][0] < r.all[1][0], 'the search reads from that day only: ' + say);
+    check(r.mcTab[0] === 'custom' && r.mcTab[1] === r.want && r.mcTab[2] === '' && r.mcTab[3] === r.mc[1][0] && r.mcTab[4] === r.mc[1][1] && r.on && /the Most coins period .*the same as your Period/.test(r.scope), 'Use shows the same numbers on the tab: ' + say);
+    check(r.kept === r.want && !r.moved && r.moved2, 'a kept result keeps its dates, and says when Options changed: ' + say);
+    console.log('     most coins: ' + r.need + ' of ' + r.n + ' from ' + r.want + ', all ' + r.all[1].join(' / ') + 'R, most coins ' + r.mc[1].join(' / ') + 'R');
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Most coins: Best settings searches those dates, Use shows the same');
+  errs.forEach(e => { console.log('     ' + e); failures.push('most coins: ' + e); });
+}
+
 // Phone, the look people see (iphoneRun runs with the old look, so it missed this). lakky's iPhone screenshot, 2026-12-22:
 // Best settings slid sideways, rows cut off on the left, blank space on the right.
 async function phoneFitRun() {
@@ -16795,7 +16875,7 @@ const CHECKS = [
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
-  realisticRun, dcxOlderRun,
+  realisticRun, dcxOlderRun, mostCoinsRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
