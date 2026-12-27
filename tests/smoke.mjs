@@ -9414,7 +9414,7 @@ async function mostCoinsRun() {
         const keep = BS.res, kc = BS.ctx; BS.res = null; BS.ctx = null; BS.all = { rows: [{ grp: 'rank', k: 'tot', key: 'a', label: 'Net R', cfg: keep.combo.cfg, diff: keep.combo.diff, st: keep.combo.st, safe: {}, v: bsVerdict(keep) }, { grp: 'mode', k: 'quick', key: 'b', label: 'Quick', cfg: keep.top[1].cfg, diff: keep.top[1].diff, st: keep.top[1].st, safe: {}, v: bsVerdict(keep) }], running: false, total: 2, helpers: [], took: {}, ways: [] };
         setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx !== J && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
         out.ew = [text('plBestMc').length, [...document.querySelectorAll('[data-bsub^="mc:"]')].map(b => b.innerText).join()]; BS.all = null; renderBestCard(); out.no = /No search open/.test(document.querySelector('[data-vwon^="best:"]').innerText); bsRun = was; Object.assign(state.ui, { sigPeriod: { mode: 'all', from: '', to: '' } }); }
-      BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
+      BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); document.querySelector('[data-bsline="Dates"]').click(); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
       out.hint = document.getElementById('sigBestDatesCtl').innerText.replace(/\s+/g, ' '); out.line = bsOptLine();
       await bsRun(); const R = BS.res; out.mc = [BS.ctx.range.from, card(R), bsFromOf(R), R.split.from, R.per, R.wf.folds.every(f => f.cut >= BS.ctx.range.from)]; out.early = bsTrades(R.combo.cfg, BS.ctx).filter(x => x.d < out.want).length;
       bsUse('combo.cfg'); await wait(); out.mcTab = [sigPeriod().mode, sigPeriod().from, sigPeriod().to, ...tab()]; out.on = plMcOn(plMc()); out.scope = bsScopeTxt(R); out.moved = bsLimMoved(R.safe);
@@ -9476,7 +9476,7 @@ async function phoneFitRun() {
     await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
     await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
     await page.evaluate(async () => {
-      Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'best', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { v: 2, mode: 'quick', rank: 'steady', off: ['cap', 'one'], every: 2, wait: 14 } });
+      Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'best', bsCols: 'main', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { v: 2, mode: 'quick', rank: 'steady', off: ['cap', 'one'], every: 2, wait: 14 } });
       switchTab('signals'); renderSignalsTable(); await bsRun();
     });
     await page.waitForFunction(() => document.getElementById('plBestNums'), null, { timeout: 60000 });
@@ -9828,9 +9828,9 @@ async function proLapRun() {
     await page.waitForTimeout(300);
     const best = await page.evaluate(() => { const r = BS.res, st = r && r.combo && r.combo.st, one = q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, o = {};
       const row = (id, l) => [...document.querySelectorAll('#' + id + ' tbody tr')].filter(tr => tr.cells[0].innerText === l).map(tr => tr.cells[1].innerText.trim()).join();
-      vwSet('best', 'best'); plBsSet('best', 'yours'); o.tot = row('plBestNums', 'Total R'); o.n = row('plBestNums', 'Trades'); o.a = one('[data-sigsec="best"] .cx-a'); o.want = st && st.n ? [(st.tot >= 0 ? '+' : '−') + Math.abs(st.tot).toFixed(2), String(st.n)] : null;
+      vwSet('best', 'best'); o.tot = row('plBestNums', 'Total R'); o.n = row('plBestNums', 'Trades'); o.a = one('[data-sigsec="best"] .cx-a'); o.want = st && st.n ? [(st.tot >= 0 ? '+' : '−') + Math.abs(st.tot).toFixed(2), String(st.n)] : null;
       // What the numbers cover (v.312): all dates, not the Period.
-      plBsSet('best', 'base'); o.scope = one('#plBestScope td:nth-child(2)'); plBsSet('best', 'yours');
+      vwSet('best', 'base'); o.scope = one('#plBestScope td:nth-child(2)');
       vwSet('best', 'top'); o.top = document.querySelectorAll('#plBestTop tbody tr').length; o.wantTop = r && r.top ? Math.min(5, r.top.length) : -1;
       vwSet('best', 'best'); o.old = ['plBest', 'plBestCall', 'sigBestAnswer'].filter(id => document.getElementById(id)).join(); return o; });
     check(best.want && best.tot === best.want[0] && best.n === best.want[1] && best.a.indexOf(best.want[0] + 'R on ' + best.want[1] + ' trades') !== -1 && best.top === best.wantTop && !best.old, 'best settings summary = the search result: ' + JSON.stringify(best));
@@ -12552,10 +12552,10 @@ async function multiPickRun() {
           const tot = xs => xs.reduce((a, x) => a + x[1], 0), a = T.filter(x => x[0] <= r.split.cut), b = T.filter(x => x[0] > r.split.cut), gaps = days.concat(Z).map((d, i) => d - (i ? days[i - 1] : A));
           mixes.push({ k: t + ' ' + (o.key || 'all'), n: T.length, tot: tot(T), every: (Z - A + 1) / days.length, wait: Math.max(...gaps), dd: T.reduce((m, x) => { m.e += x[1]; m.h = Math.max(m.h, m.e); m.d = Math.max(m.d, m.h - m.e); return m; }, { e: 0, h: 0, d: 0 }).d, ok: T.length >= r.minN && a.length >= 3 && b.length >= 3, v: T.length * Math.min(tot(a) / a.length, tot(b) / b.length) });
         }
-        bsPut(base); renderSignalsTable();
+        bsPut(base); state.ui.bsCols = 'all'; renderSignalsTable();
         const past = (v, l, x) => l && v > l + x + 1e-9, over = m => [[every, wr(m.every), 0.16], [wait, wr(m.wait), 1.12]].reduce((t, [l, v, x]) => t + (past(v, l, x) ? v / l : 0), 0);   // none fits: the nearest first (v.412)
-        const broke = m => (past(wr(m.every), every, 0.16) ? 1 : 0) + (past(wr(m.wait), wait, 1.12) ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || over(p) - over(q) || q.v - p.v)[0], s = r.combo.st, say = id => [...((document.getElementById(id) || {}).children || [])].map(x => x.innerText.trim()).join(', ');
-        vwSet('best', 'best'); plBsSet('best', 'yours');
+        const broke = m => (past(wr(m.every), every, 0.16) ? 1 : 0) + (past(wr(m.wait), wait, 1.12) ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || over(p) - over(q) || q.v - p.v)[0], s = r.combo.st, num = l => { const t = [...document.querySelectorAll('#plBestNums tbody tr')].find(x => x.cells[0].innerText === l); return t ? t.cells[1].innerText.trim() : ''; };
+        vwSet('best', 'best');
         if (s.n !== best.n || Math.abs(s.tot - best.tot) > 1e-6 || Math.abs(s.every - best.every) > 1e-9 || s.wait !== best.wait) bad.push([every, wait] + ': the search ' + JSON.stringify([s.n, s.tot, s.every, s.wait]) + ', by hand ' + JSON.stringify(best));
         // Trade frequency under Other mixes: the best that trades at least that often, and Use puts it on the tab.
         if (!every && !wait) {
@@ -12566,14 +12566,14 @@ async function multiPickRun() {
           if (!(best.dd > 0) || pd !== wantDd || td !== wantDd) bad.push('Max DD: by hand ' + wantDd + ', Trade frequency ' + pd + ', Top mixes ' + td);
           document.querySelector('#plBestPace [data-bspaceuse="1"]').click(); picks.push('Use: ' + state.ui.sigTgt + ' without ' + state.ui.sigLvlOff.join()); vwSet('best', 'best');
         }
-        picks.push(best.k + ' | ' + say('plBestEvery').replace('A trade comes every, ', '') + ' | ' + ((document.getElementById('plBestLate') || {}).innerText || '').split(', so')[0]);
+        picks.push(best.k + ' | ' + num('A trade comes every') + ', longest wait ' + num('Longest wait') + ((document.getElementById('plBestEvery') || {}).innerText || '').replace(/^/, ', ').replace(/^, $/, '') + ' | ' + ((document.getElementById('plBestLate') || {}).innerText || '').split(', so')[0]);
       }
       return { bad, picks };
     });
     check(!often.bad.length, 'limits on how often, the search and each mix by hand: ' + often.bad.join(' | '));
     const want = ['No limit, or 5 days best mix 32 3.1 days 16 days +4.26 | 3 days 40 2.2 days 15 days −2.67 | Your settings now 63 2.2 days 15 days −2.72', 'Use: 1R without L1,L3', '1R L1,L2 | 3.1 days, longest wait 16 days | ',
-      '1R L1,L2 | 3.1 days, longest wait 16 days, inside your limit | ', '1R L1,L2 | 3.1 days, longest wait 16 days, inside your limits | ', '1R L1,L3 | 2.2 days, over your limit, longest wait 15 days | No mix it tried keeps your limit (a trade every 2 days or sooner) inside your other limits',
-      '1R L1,L3 | 2.2 days, over your limit, longest wait 15 days | No mix it tried keeps both your limits (a trade every 2 days or sooner, no wait over 14 days) inside your other limits'];
+      '1R L1,L2 | 3.1 days, longest wait 16 days, Inside your trade frequency limit. | ', '1R L1,L2 | 3.1 days, longest wait 16 days, Inside your trade frequency limits. | ', '1R L1,L3 | 2.2 days, longest wait 15 days, Over your limit: a trade every 2.2 days. | No mix it tried keeps your limit (a trade every 2 days or sooner) inside your other limits',
+      '1R L1,L3 | 2.2 days, longest wait 15 days, Over your limit: a trade every 2.2 days. | No mix it tried keeps both your limits (a trade every 2 days or sooner, no wait over 14 days) inside your other limits'];
     check(JSON.stringify(often.picks) === JSON.stringify(want), 'limits on how often: ' + often.picks.join('\n       '));
   } catch (e) { errs.push('exception: ' + e.message); }
   await ctx.close();
@@ -13351,11 +13351,18 @@ async function perfectRun() {
       // A long Perfect search keeps only its best mixes in memory: the best by hand is among them, the rest are counted.
       { const S = i => { const q = { n: 60, tot: (i * 7919) % 60001, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300 }; return { cfg: { i }, st: q, tr: q, te: q, t1: q, t2: q }; }, c = { memo: {} }; for (let i = 0; i < 60001; i++) c.memo['k' + i] = S(i);
         const all = Object.values(c.memo).sort((a, b) => b.st.tot - a.st.tot); bsTrim(c, 'tot', 'st', 5); const was = Object.keys(c.memo).length; bsTrim(c, 'perfect', 'st', 5); const now = new Set(Object.values(c.memo)); out.trim = [was, now.size, c.gone, all.slice(0, 15000).every(x => now.has(x))]; }
-      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'best'); plBsSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } plBsSet('best', 'checks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
+      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } vwSet('best', 'chks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
+      // The simpler page (v.439): six buttons, the answer's tiles and tables = the search result, folded columns, one Set up line open.
+      { const q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, z = BS.res, f2 = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
+        vwSet('best', 'best'); const cards = all('#plBestNums tbody tr').map(t => t.cells[0].innerText);
+        out.page = { tabs: PL_BSG.length, bar: all('#plBestTopBar').length, run: all('#sigBestRun').length, tile: q('.bs-hero').innerText.includes(f2(z.combo.st.tot) + 'R'), dots: all('.bs-dots i').length === bsVerdict(z).list.length, rows: cards.length, diff: all('#plBestDiff p').length === z.combo.diff.length };
+        vwSet('best', 'top'); const n0 = all('#plBestTop thead th').length; q('#plBsCols').click(); const n1 = all('#plBestTop thead th').length; q('#plBsCols').click(); out.page.cols = n0 < n1 && all('#plBestTop thead th').length === n0;
+        vwSet('best', 'opts'); const open = () => all('.bs-lnb').filter(see).length; out.page.lines = [open()]; ['Safety', 'Dates'].forEach(k => { q('[data-bsline="' + k + '"]').click(); out.page.lines.push(open()); }); q('[data-bsline="Dates"]').click(); out.page.lines.push(open());
+        const a = 'After 2 days: A + B + C · TP 3R', b = 'After 2 days: A + B + D · TP 3R'; out.page.from = [bsFromTo(a, b), bsFromTo('1R', '2R'), bsFromTo('', '<b')]; }
       // Keep yours (v.430): a pick with less Net R than yours is not offered as the better one, and the limit yours broke is named.
       { const F = { wait: 30, every: 0, dd: 'u25', ls: 'u15', wr: 40, floor: 9, lim: 0 }, S = o => ({ n: 1000, tot: 470, win: 50, avg: 0.47, dd: 22, ls: 15, every: 4, wait: 25, days: 1366, mneg: 14, mn: 45, ...o }), K = (mine, mix, o, v) => { const k = bsKeep({ opt: { rank: 'perfect' }, safe: F, mine: 'My TL', cur: mine, combo: { st: mix, diff: [1] }, ...o }, v); return k && [k.why, k.name, k.out.join(' | ')].join(); };
         out.keep = [K(S({ wait: 34 }), S({ tot: 423 })), K(S({ wait: 33 }), S({ tot: 423 })), K(S({ wait: 34 }), S({ tot: 500 })), K(S(), S({ tot: 500 }), {}, { k: 'luck' }), K(S({ tot: -5 }), S({ tot: -9 })), K(S(), S({ tot: 423 }), { opt: { rank: 'avg' } }), K(S({ tot: 100 }), S({ tot: 423 }), { opt: { rank: 'tot' }, five: [{ name: 'A', best: true, st: S({ tot: 100 }) }, { name: 'B', st: S({ ls: 20, dd: 30 }) }] })];
-        const R0 = BS.res, k0 = [R0.five, R0.opt, R0.safe, R0.cur, R0.mine]; Object.assign(R0, { five: null, opt: { ...R0.opt, rank: 'perfect' }, safe: { ...R0.safe, ...F }, cur: { ...R0.cur, tot: R0.combo.st.tot + 50, wait: 34 }, mine: 'My TL' }); plBsSet('best', 'yours');
+        const R0 = BS.res, k0 = [R0.five, R0.opt, R0.safe, R0.cur, R0.mine]; Object.assign(R0, { five: null, opt: { ...R0.opt, rank: 'perfect' }, safe: { ...R0.safe, ...F }, cur: { ...R0.cur, tot: R0.combo.st.tot + 50, wait: 34 }, mine: 'My TL' }); vwSet('best', 'best');
         const b = document.getElementById('sigBestUse'); out.keepUi = [/Keep My TL/.test(document.getElementById('sigBest').innerText), /longest wait of 34 days \(your limit is 30, at most 33\)/.test(document.getElementById('sigBest').innerText), !b || !b.classList.contains('ink')]; [R0.five, R0.opt, R0.safe, R0.cur, R0.mine] = k0;
         // The search itself: Perfect's pick is never under the tab's settings when those are inside the limits.
         const o0 = bsOpt, pr = bsRankOf('perfect'), v0 = pr.v; pr.v = x => -x.tot; out.floor = [];   // a score that likes the least R: only the guard keeps such a mix off the top
@@ -13369,6 +13376,7 @@ async function perfectRun() {
     check(r.bit.length === 4, 'a limit used a little over is named: ' + JSON.stringify(r.bit));
     check(r.up.every(Boolean), 'Perfect weighs each thing the right way: ' + JSON.stringify(r.up));
     check(r.opt.join('|') === 'thor|true|true|false|chan,mkt' && r.back.join() === 'quick,false,false,true', 'Perfect frees everything, and leaves your own options as they were: ' + JSON.stringify([r.opt, r.back]));
+    { const p = r.page; check(p.tabs === 6 && p.bar === 1 && p.run === 1 && p.tile && p.dots && p.rows === 12 && p.diff && p.cols && p.lines.join() === '0,1,1,0' && p.from.join('|') === '<s>C</s> → <b>D</b> <span class="pl-mut">(the rest of it stays)</span>|<s>1R</s> → <b>2R</b>|<b>&lt;b</b>', 'the simpler Best settings page: ' + JSON.stringify(p)); }
     check(r.but, 'a saved strategy that did better in the unseen years is named');
     check(r.keep.join(';') === 'less,My TL,a longest wait of 34 days (your limit is 30, at most 33);less,My TL,;;trust,My TL,;;;less,B,a Max DD of 30R (your limit is 25R, at most 28R) | 20 losses in a row (your limit is 15, at most 17)', 'keep yours, with the limit it breaks: ' + JSON.stringify(r.keep));
     check(r.keepUi.join() === 'true,true,true', 'the page says Keep yours, not Use: ' + JSON.stringify(r.keepUi));
@@ -13508,7 +13516,7 @@ async function searchLanesRun() {
       await idbPut(SIG_KEY, JSON.stringify(state.signals.filter((g, i) => i % 2))); const other = new BroadcastChannel(SIG_KEY), tell = setInterval(() => other.postMessage(1), 300);
       out.three = await go(3); clearInterval(look); clearInterval(tell); other.close(); await idbPut(SIG_KEY, list0); if (sigChannel) sigChannel.onmessage = heard;
       // Kept (v.380): the whole run, opened again; then one cut short, gone on with from other settings on the tab.
-      const all1 = () => JSON.stringify([BS.res.combo, BS.res.oos, BS.res.dims, BS.res.top, BS.res.phases]), rep1 = () => { vwSet('best', 'rep'); return document.getElementById('sigBest').innerText; };
+      const all1 = () => JSON.stringify([BS.res.combo, BS.res.oos, BS.res.dims, BS.res.top, BS.res.phases]), rep1 = () => { vwSet('best', 'rep'); return document.getElementById('sigBest').innerText.replace(document.querySelector('#sigBest .bs-top').innerText, ''); };
       window.__oldLook = false; plSync(); await bsPastLine; const m = BS.past[0], full0 = all1(), text0 = rep1(); out.past = [m.type, m.n, m.total];
       BS.res = BS.ctx = BS.all = null; await bsPastOpen(m.id); out.open = [rows() === out.three[0], all1() === full0, rep1().replace(/A kept result, searched [^\n]*\n+/, '').replace(/\s+/g, ' ') === text0.replace(/\s+/g, ' ')];
       const d = await idbGet('bsPast:' + m.id), ks = Object.keys(d.got); ks.slice(4).forEach(k => delete d.got[k]); await idbPut('bsPast:' + m.id, d); await idbPut('bsPast', BS.past = BS.past.map(x => x.id === m.id ? Object.assign({}, x, { n: 4 }) : x));
@@ -13521,6 +13529,7 @@ async function searchLanesRun() {
       // A kept result's report is drawn with the daily candles of every alert the search had (without them its EMA filter left trades out).
       sigEmaData.clear(); BS.res = BS.ctx = null; await bsPastOpen(BS.past[0].id); const days = BS.ctx.raw.filter(p => !isNseSig(p.signal)), t9 = BS.res.top.concat(BS.res.combo);
       out.days = [days.length > 0 && days.every(p => sigEmaEnough(sigEmaData.get(sigEmaDataKey(sigEmaSym(p.signal, 'coin'))), tgtAlertMs(p.signal))), t9.length > 1 && t9.every(t => { const x = bsEval(t.cfg, BS.ctx).st; return x.n === t.st.n && Math.abs(x.tot - t.st.tot) < 1e-9; })];
+      state.ui.bsCols = 'all';
       // Past results, Every way: the last two runs with every row as the Every way view shows them, and not the one running now.
       { const tab0 = bsTab(), m = BS.past.find(x => x.type === 'all'), d = await idbGet('bsPast:' + m.id), keep = BS.past, txt = q => [...document.querySelectorAll(q + ' tbody tr')].map(x => x.innerText.replace(/\s+/g, ' ')), rd = async () => { for (let i = 0; i < 100 && !(BS.pastE && BS.pastE.list); i++) await new Promise(x => setTimeout(x, 20)); };
         const old = ['old1', 'old2'].map((id, i) => Object.assign({}, m, { id, at: m.at - (i + 1) * 1000 })); for (const x of old) await idbPut('bsPast:' + x.id, Object.assign({}, d, { id: x.id }));
