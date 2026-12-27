@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-26.435">
+  <meta name="app-version" content="2026-12-27.436">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3861,6 +3861,8 @@
       SLOT_KEYS.forEach(k => { if (s.ui[k] !== undefined && s.ui[k] !== null && !slotValOk(k, s.ui[k])) delete s.ui[k]; });
       // A picked day or the last auto check of the wrong shape (hand-edited backup) broke every Signals draw / showed NaN:NaN (v.333).
       if (s.ui.sigDay !== undefined && !(typeof s.ui.sigDay === "string" && /^(\d{4}-\d{2}-\d{2})?$/.test(s.ui.sigDay))) delete s.ui.sigDay;
+      // Analysis Channel / Pair picks are text: another shape (hand-edited backup) broke Analysis / showed [object Object] (v.436).
+      ["anChan", "anPair"].forEach(k => { if (s.ui[k] !== undefined && typeof s.ui[k] !== "string") delete s.ui[k]; });
       if (s.ui.sigAutoAt !== undefined && !(typeof s.ui.sigAutoAt === "number" && isFinite(s.ui.sigAutoAt) && s.ui.sigAutoAt >= 0)) delete s.ui.sigAutoAt;
       if (s.ui.sigDel !== undefined) { const sd = cleanSigDel(s.ui.sigDel); if (sd) s.ui.sigDel = sd; else delete s.ui.sigDel; }
       if (s.ui.sigLive !== undefined && !(s.ui.sigLive && Array.isArray(s.ui.sigLive.list) && s.ui.sigLive.list.every(b => typeof b === "string" && b.length <= 20))) delete s.ui.sigLive;
@@ -31673,6 +31675,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-27.436', pr: 339, title: 'Weekly audit: bad Analysis picks', pts: ['A Channel or Pair pick of the wrong shape (from a hand-edited backup) no longer breaks Analysis or shows [object Object]: it is cleared on load.'] },
       { v: '2026-12-26.435', pr: 338, title: 'Strategies together: the tiles\' Net R too', pts: ['Every set shows the Net R from the tiles next to the Net R with the live bot\'s limits.', 'A new table says where the difference goes: the limit on new trades one way a day, a coin already in a trade, news and other timeframes.'] },
       { v: '2026-12-26.434', pr: 337, title: 'Strategies together', pts: ['Signals → Dig deeper → Strategies together: pick 2 to 5 saved strategies and see what every set of them makes on one account, next to each one alone.', 'Pair by pair counts the same trades, the same way at another time, and the clashes (one buys while the other sells that coin). Trade by trade lists each one.', 'It follows the live bot: one trade a coin, so the first keeps it and the second is skipped. Nothing here changes the bot.'] },
       { v: '2026-12-26.433', pr: 336, title: 'Best settings: Relief on or off', pts: ['Options has a Relief button, On or Off. On keeps your relief on each limit (25R may be 28R, 30 days may be 33).', 'Off makes every limit exact: 25R is 25R and 30 days is 30.', 'A result found with the other choice says so, and asks you to search again.'] },
