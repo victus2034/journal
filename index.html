@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-27.437">
+  <meta name="app-version" content="2026-12-27.438">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -27007,10 +27007,18 @@
        sigRunStats: the same numbers the tab shows with that slot picked), in each slot's own period or one period for
        all, and Net R by period. Nothing is saved or changed: each slot is put on the state for the sums and taken off. */
     let slotCmpOpen = false, slotCmpT = 0, slotCmpCols = [];
-    const SLOT_CMP_MAX = SLOT_N + 1, SLOT_CMP_PERS = [["own", "Own period"], ["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"], ["1m", "1M"]];
+    const SLOT_CMP_MAX = SLOT_N + 1, SLOT_CMP_PERS = [["own", "Own period"], ["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"], ["1m", "1M"], ["mc", "Most coins"]];
     function slotCmpToggle() { slotCmpOpen = !slotCmpOpen; renderSlotBar(sigKind()); slotCmpDraw(); }
     function slotCmpPer() { const p = state.ui.slotCmpPer; return SLOT_CMP_PERS.some(x => x[0] === p) ? p : "own"; }
     function setSlotCmpPer(p) { state.ui.slotCmpPer = p; save(); slotCmpDraw(); }
+    // Most coins (lakky, 2026-12-27): the Most coins button's day (mcOf), one day for every column: of the crypto alerts of this tab's kind with
+    // no filter on, or of the Indian ones when every column plays only those. Null under 5 coins: the choice is not offered.
+    let slotCmpMcAt = { key: "", v: null };
+    function slotCmpMc(kind, cfgs) {
+      const mkt = cfgs.length && cfgs.every(c => c.sigMarket === "nse" || /^NSE\b/.test(c.sigChan || "")) ? "nse" : "crypto", key = [kind, mkt, (state.signals || []).length, utcDay()].join("|");
+      if (slotCmpMcAt.key !== key) slotCmpMcAt = { key, v: bsWith(bsPick(bsSnap(), Object.assign({}, BS_NOFILT, { sigMarket: mkt, sigChan: "", sigAsset: "" })), () => inSigScope(() => mcOf(fqCoins(bsPairs(matchSignals(kind), BS_ALL_DATES, null, true, null, true).base)))) };
+      return slotCmpMcAt.v;
+    }
     function slotCmpDiffOnly(v) { state.ui.slotCmpDiff = !!v; save(); slotCmpDraw(); }
     // The columns: slot numbers, 0 = Now. First open: every saved slot (and Now when fewer than 2).
     function slotCmpPicks(kind) {
@@ -27031,12 +27039,12 @@
       state.ui.slotCmpPick = Object.assign({}, state.ui.slotCmpPick, { [kind]: p }); save(); slotCmpDraw();
     }
     function slotCmpOpenSlot(n) { slotCmpOpen = false; slotCmpDraw(); if (n) slotPick(n); else renderSignalsTable(); }
-    // Settings a slot is played with, on state for fn, back after it. per: "own" = the slot's period, else that one.
+    // Settings a slot is played with, on state for fn, back after it. per: "own" = the slot's period, else that one (its name, or a Period of its own).
     const SLOT_CMP_UI = SLOT_KEYS.concat(["sigKind", "sigDay", "bsPhase"]);
     function slotCmpWith(kind, cfg, per, fn) {
       const put = Object.assign({}, slotFull(kind, cfg), { sigKind: kind, sigDay: "" }), was = {};
       put.sigLp = slotLpUi(kind, put.sigLp);
-      if (per && per !== "own") put.sigPeriod = { mode: per, from: "", to: "" };
+      if (per && per !== "own") put.sigPeriod = typeof per === "object" ? per : { mode: per, from: "", to: "" };
       SLOT_CMP_UI.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (put[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(put[k])); });
       const memo = sigOutMemo, lo = sigLpOut; sigOutMemo = null; sigLpOut = null;
       try { return fn(); } finally { sigOutMemo = memo; sigLpOut = lo; SLOT_CMP_UI.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
@@ -27083,12 +27091,13 @@
       if (!slotCmpOpen || SLOT_KINDS.indexOf(kind) === -1) { if (host) host.remove(); slotCmpOpen = false; document.body.classList.remove('scm-on'); return; }
       if (!host) { host = document.createElement('div'); host.id = 'slotCmp'; host.className = 'scm-wrap'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', 'Compare saved slots'); host.onclick = e => { if (e.target === host) slotCmpToggle(); }; document.body.appendChild(host); }
       document.body.classList.add('scm-on');
-      const slots = slotsOf(kind), picks = slotCmpPicks(kind), per = slotCmpPer(), diffOnly = state.ui.slotCmpDiff === true, now = slotSnap(kind);
+      const slots = slotsOf(kind), picks = slotCmpPicks(kind), diffOnly = state.ui.slotCmpDiff === true, now = slotSnap(kind);
+      const mc = slotCmpMc(kind, picks.map(n => n ? slots[n - 1].cfg : now)), per = slotCmpPer() === "mc" && !mc ? "own" : slotCmpPer(), over = per === "mc" ? { mode: "custom", from: mc.from, to: "" } : per, mcSay = mc ? 'from ' + fmtDayY(mc.from) + ', ' + mc.need + ' or more of ' + mc.n + ' ' + mc.w : '';
       const at = x => new Date(x.saved || x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const cols = picks.map(n => {
         const s = n ? slots[n - 1] : null, cfg = n ? s.cfg : now;
         let res = null, all = null, err = "";
-        try { res = slotCmpRun(kind, cfg, per); all = per === "all" ? res : slotCmpRun(kind, cfg, "all"); } catch (e) { err = String(e && e.message || e); }
+        try { res = slotCmpRun(kind, cfg, over); all = per === "all" ? res : slotCmpRun(kind, cfg, "all"); } catch (e) { err = String(e && e.message || e); }
         return { n, s, name: n ? slotName(kind, n) : "Now", sub: n ? (s.lock ? "Locked · " : "") + "saved " + at(s) : "the tab as it is", res, all, err };
       });
       const sc = (v, f) => v == null || !isFinite(v) ? "—" : f(v);
@@ -27096,7 +27105,7 @@
       const tone = v => v > 0 ? "pl-pos" : v < 0 ? "pl-neg" : "";
       let h = '<div class="scm' + (cols.length > 4 ? ' w5' : '') + '"><div class="scm-hd"><div><h3>Compare saved strategies</h3><p>' + (kind === "fib" ? "Fib" : "Trendline") + ' alerts · same numbers the tab shows with each one picked</p></div><button type="button" class="scm-x" onclick="slotCmpToggle()" aria-label="Close">×</button></div>';
       h += '<div class="scm-bar"><span class="scm-lab">Columns</span>' + [0].concat(SLOT_IDX.map(i => i + 1)).filter(n => !n || slots[n - 1]).map(n => '<button type="button" data-cmppick="' + n + '" class="scm-chip' + (picks.indexOf(n) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(' + n + ')">' + (n ? esc(slotName(kind, n)) + (slots[n - 1].lock ? ' ' + SLOT_LOCK_SVG : '') : 'Now') + '</button>').join('') + '</div>';
-      h += '<div class="scm-bar"><span class="scm-lab">Results over</span><div class="seg" id="slotCmpPer">' + SLOT_CMP_PERS.map(x => '<button type="button" data-cmpper="' + x[0] + '" class="' + (x[0] === per ? 'on' : '') + '" onclick="setSlotCmpPer(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>'
+      h += '<div class="scm-bar"><span class="scm-lab">Results over</span><div class="seg" id="slotCmpPer" style="flex-wrap:wrap;height:auto">' + SLOT_CMP_PERS.filter(x => x[0] !== "mc" || mc).map(x => '<button type="button" data-cmpper="' + x[0] + '"' + (x[0] === "mc" ? ' title="Only alerts ' + mcSay + '"' : '') + ' class="' + (x[0] === per ? 'on' : '') + '" onclick="setSlotCmpPer(\'' + x[0] + '\')">' + x[1] + (x[0] === "mc" ? ' (' + mc.need + '+)' : '') + '</button>').join('') + '</div>'
         + '<label class="scm-diff"><input type="checkbox" id="slotCmpDiff"' + (diffOnly ? ' checked' : '') + ' onchange="slotCmpDiffOnly(this.checked)"> Only differences</label></div>';
       // Table: settings (filters, then trade rules), results, then Net R by period.
       let nDiff = 0, nSet = 0;
@@ -27127,7 +27136,7 @@
       ];
       if (cols.length > 1 && cols[0].res) M.push(["Same alerts as " + cols[0].name, (c, i) => i ? (c.ids.size ? [...c.ids].filter(x => cols[0].res.ids.has(x)).length / c.ids.size * 100 : null) : null, v => v.toFixed(0) + "%", 0]);
       const best = (vals, b) => { if (!b || cols.length < 2) return null; const ok = vals.filter(v => v != null && isFinite(v)); if (ok.length < 2) return null; const m = b > 0 ? Math.max(...ok) : Math.min(...ok); return ok.filter(v => v === m).length === ok.length ? null : m; };
-      let resHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Results · ' + (per === "own" ? "each slot's own period" : SLOT_CMP_PERS.find(x => x[0] === per)[1] === "All" ? "all dates" : "last " + SLOT_CMP_PERS.find(x => x[0] === per)[1].replace("M", " months").replace(/^1 months/, "1 month")) + '</td></tr>';
+      let resHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Results · ' + (per === "own" ? "each slot's own period" : per === "mc" ? "Most coins, " + mcSay : SLOT_CMP_PERS.find(x => x[0] === per)[1] === "All" ? "all dates" : "last " + SLOT_CMP_PERS.find(x => x[0] === per)[1].replace("M", " months").replace(/^1 months/, "1 month")) + '</td></tr>';
       M.forEach(m => {
         const vals = cols.map((c, i) => c.res ? m[1](c.res, i) : null), b = best(vals, m[3]);
         if (vals.every(v => v == null)) return;
@@ -27136,13 +27145,13 @@
       // Net R by period, from the all-dates run (the alert's date cut, like the Best settings fair test).
       const today = iso(new Date()), cut = m => { const d = new Date(); d.setMonth(d.getMonth() - m); return iso(d); };
       let perHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Net R by period</td></tr>';
-      [["Last 1 month", cut(1)], ["Last 3 months", cut(3)], ["Last 6 months", cut(6)], ["Last 12 months", cut(12)], ["All dates", ""]].forEach(([lab, from]) => {
+      [["Last 1 month", cut(1)], ["Last 3 months", cut(3)], ["Last 6 months", cut(6)], ["Last 12 months", cut(12)]].concat(mc ? [["Most coins", mc.from]] : [], [["All dates", ""]]).forEach(([lab, from]) => {
         const sts = cols.map(c => { if (!c.all) return null; const rs = c.all.rows.filter(x => !from || (x.d >= from && x.d <= today)).map(x => x.r); return rs.length ? sigRunStats(rs) : null; });
         const b = best(sts.map(s => s ? s.tot : null), 1);
         perHtml += '<tr data-cmpper-row="' + esc(lab) + '"><td>' + lab + '</td>' + sts.map(s => '<td class="' + (s && b != null && s.tot === b ? 'scm-best ' : '') + (s ? tone(s.tot) : '') + '">' + (s ? R(s.tot) + '<small>' + s.n + ' trades · ' + s.win.toFixed(0) + '% win</small>' : '—') + '</td>').join('') + '</tr>';
       });
       const wait = cols.reduce((a, c) => a + (c.res ? c.res.wait : 0), 0), errs = cols.filter(c => c.err);
-      h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
+      h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (per === "mc" ? ' · results ' + mcSay : '') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
       // The checks (v.431) have a body of their own: it is filled in as they are worked out, without drawing the rest again. The table
       // is never folded to 10 rows, or they would be out of sight.
       h += '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + '</tbody><tbody id="slotCmpChk"></tbody></table></div>';
@@ -31732,6 +31741,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-27.438', pr: 341, title: 'Compare strategies: Most coins', pts: ['Results over has Most coins (41+) after 1M: every column on the same dates as the Most coins button, 13 Sep 2024 to today for crypto trendlines.', 'Net R by period has a Most coins row too.'] },
       { v: '2026-12-27.437', pr: 340, title: 'Most coins: only the dates with 41 or more coins', pts: ['New button beside Live bot on Fib and Trendline: Most coins (41+). It starts the Period on the day at least 41 of your coins had alerts: 13 Sep 2024 on your crypto trendlines. There were 25 at the end of 2023. Tap again for All dates.', 'Best settings, two new pages under Other mixes: Most coins and All vs Most coins. One search on All dates (Every way, a single search or a kept one) now shows its mixes on both, with no second search. To search those dates alone: Options, Dates.', 'Backtest report, Trade frequency: the Coins of each year now show its start and its end, like 25-41.'] },
       { v: '2026-12-27.436', pr: 339, title: 'Weekly audit: bad Analysis picks', pts: ['A Channel or Pair pick of the wrong shape (from a hand-edited backup) no longer breaks Analysis or shows [object Object]: it is cleared on load.'] },
       { v: '2026-12-26.435', pr: 338, title: 'Strategies together: the tiles\' Net R too', pts: ['Every set shows the Net R from the tiles next to the Net R with the live bot\'s limits.', 'A new table says where the difference goes: the limit on new trades one way a day, a coin already in a trade, news and other timeframes.'] },

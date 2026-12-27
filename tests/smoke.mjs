@@ -9418,6 +9418,13 @@ async function mostCoinsRun() {
       out.hint = document.getElementById('sigBestDatesCtl').innerText.replace(/\s+/g, ' '); out.line = bsOptLine();
       await bsRun(); const R = BS.res; out.mc = [BS.ctx.range.from, card(R), bsFromOf(R), R.split.from, R.per, R.wf.folds.every(f => f.cut >= BS.ctx.range.from)]; out.early = bsTrades(R.combo.cfg, BS.ctx).filter(x => x.d < out.want).length;
       bsUse('combo.cfg'); await wait(); out.mcTab = [sigPeriod().mode, sigPeriod().from, sigPeriod().to, ...tab()]; out.on = plMcOn(plMc()); out.scope = bsScopeTxt(R); out.moved = bsLimMoved(R.safe);
+      // Compare saved strategies: Results over, Most coins = the tab on that Period (Now, and a slot saved on All dates).
+      { const cell = (n, k) => { const e = document.querySelector('#slotCmp tr[data-cmpres="' + k + '"]'); return e ? e.cells[n].innerText.split('\n')[0].replace('−', '-') : ''; };
+        const want = tab(); slotCmpOpen = true; state.ui.slotCmpPer = 'own'; slotCmpDraw(); const b = document.querySelector('#slotCmp [data-cmpper="mc"]'); out.cmp = { btn: b && b.innerText, last: [...document.querySelectorAll('#slotCmp [data-cmpper]')].pop() === b };
+        sigSetFrom(''); if (b) b.click(); for (let i = 0; i < 60 && /reading/.test(document.getElementById('slotCmpSum').innerText); i++) { await new Promise(z => setTimeout(z, 100)); slotCmpDraw(); }
+        const col = document.querySelectorAll('#slotCmp thead th').length - 1, row = document.querySelector('#slotCmp tr[data-cmpper-row="Most coins"]');
+        Object.assign(out.cmp, { net: cell(col, 'Net result'), n: cell(col, 'Trades'), want: [want[0], (want[1] > 0 ? '+' : '') + want[1].toFixed(2) + 'R'], row: row && row.cells[col].innerText.replace(/\s+/g, ' '), sum: document.getElementById('slotCmpSum').innerText, mode: sigPeriod().mode });
+        slotCmpToggle(); sigSetFrom(out.want); state.ui.slotCmpPer = 'own'; }
       const kept = structuredClone(bsPack()); bsShow(kept); out.kept = BS.ctx.range.from; bsSetOpt({ mc: false }); out.moved2 = bsLimMoved(R.safe); return out;
     });
     const say = JSON.stringify(r);
@@ -9428,6 +9435,7 @@ async function mostCoinsRun() {
     check(r.vs[0] === r.pg.list && r.vs[1].includes('All ' + r.pg.all[0]) && r.vs[2] && r.ew.join() === '1,Each Best means,Each search' && r.no, 'All vs Most coins, a kept Every way, no search open: ' + say);
     check(r.mc[0] === r.want && r.mc[2] === r.want && r.mc[3] >= r.want && r.mc[5] && !r.early && r.mc[4].startsWith('the Most coins period') && r.mc[1][0] > 0 && r.mc[1][0] < r.all[1][0], 'the search reads from that day only: ' + say);
     check(r.mcTab[0] === 'custom' && r.mcTab[1] === r.want && r.mcTab[2] === '' && r.mcTab[3] === r.mc[1][0] && r.mcTab[4] === r.mc[1][1] && r.on && /the Most coins period .*the same as your Period/.test(r.scope), 'Use shows the same numbers on the tab: ' + say);
+    check(r.cmp.btn === r.btn && r.cmp.last && +r.cmp.n === r.cmp.want[0] && r.cmp.net === r.cmp.want[1] && r.cmp.row.startsWith(r.cmp.want[1]) && r.cmp.sum.includes('results from') && r.cmp.mode === 'all', 'Compare strategies over Most coins = the tab on it: ' + say);
     check(r.kept === r.want && !r.moved && r.moved2, 'a kept result keeps its dates, and says when Options changed: ' + say);
     console.log('     most coins: ' + r.need + ' of ' + r.n + ' from ' + r.want + ', all ' + r.all[1].join(' / ') + 'R, most coins ' + r.mc[1].join(' / ') + 'R');
   } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
@@ -10323,7 +10331,7 @@ async function autoTradeRun() {
       out.exitDiff = row('Exit at') && row('Exit at').classList.contains('scm-dif') && /2R.*1R.*1\.5R/.test(row('Exit at').textContent);
       out.chanSame = row('Market') && row('Market').classList.contains('scm-same');
       out.results = ['Net result', 'Trades', 'Alerts', 'Open now'].every(l => host.querySelector('tr[data-cmpres="' + l + '"]'));
-      out.periods = host.querySelectorAll('tr[data-cmpper-row]').length === 5;
+      out.periods = host.querySelectorAll('tr[data-cmpper-row]').length === 5 + (host.querySelector('[data-cmpper="mc"]') ? 1 : 0);
       // Same numbers as the tab with the slot picked.
       const tabTot = () => withOutcomeCache(() => inSigScope(() => sum(sigGraded(sigView.pairs).map(x => x.o.r))));
       out.tab1 = Math.abs(slotCmpRun('fib', slotsOf('fib')[0].cfg, 'own').st.tot - tabTot()) < 1e-9;
