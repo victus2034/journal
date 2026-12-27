@@ -10489,6 +10489,22 @@ async function autoTradeRun() {
     });
     check(vs.names.br > 0 && vs.names.no > 0 && vs.names.other && vs.names.n.same === vs.names.br + vs.names.no && vs.names.n.extra === 2 && vs.names.n.diff === 0, 'the bot\'s own keys find the rebuilt alerts: ' + JSON.stringify(vs.names));
     check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
+    // v.441 Past trades (lakky, 2026-12-27: "when was the last trade and its result", "also add its holding time").
+    const past = await page.evaluate(() => {
+      const keep = state.ui.botOrders, ui = JSON.stringify([state.ui.vw || null, state.ui.vwPg || null, state.ui.vwSub || null]), T = Date.UTC(2026, 11, 1) / 1000, old = window.__oldLook; window.__oldLook = false; plSync();
+      const raw = (id, side, fill, exit, r, more) => Object.assign({ id, pair: 'B-' + id.split('|')[1] + '_USDT', side, placed_ts: fill || T, fill_ts: fill, exit_ts: exit, status: 'closed', exchange_id: 'x', fill_price: 10, sl: 9, r, pnl: r * 2, risk: 2 }, more);
+      const orders = {}; [raw('tlbreak|AAA|1', 'long', T, T + 900, -1, { exit_why: 'SL', exit_price: 9 }), raw('fib|BBB|1', 'short', T, T + 7 * 86400 + 20 * 3600, 2, { kind: 'fib', level: 'L4', exit_why: 'Trail TP' }), raw('tl|CCC|1', 'long', T + 60, T + 60 + 4 * 3600 + 300, 0.5, { setup: 'trend' }), raw('tl|DDD|1', 'long', null, T + 5000, null), Object.assign(raw('tl|EEE|1', 'long', T, null, null), { status: 'open' })].forEach(o => { orders[o.id] = o; });
+      state.ui.botOrders = { list: Object.values(orders).map(botOrderOf).filter(Boolean), at: 1, read: 1, err: '', rules: '' }; state.ui.botOrders = cleanBotOrders(JSON.parse(JSON.stringify(state.ui.botOrders)));
+      delete state.ui.vwPg; delete state.ui.vwSub; vwSet('bot', 'past');
+      const rows = () => [...document.querySelectorAll('#botPastT [data-botpast]')].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim())), out = { rows: rows(), head: document.getElementById('sigBot').textContent, held: [null, 0, 59, 3600, 3900, 86400].map(botHeld) };
+      vwSubSet('bot', 'botPast', 'lost'); out.lost = rows().map(r => r[1]); vwSubSet('bot', 'botPast', '');
+      vwSet('bot', 'now'); const b = document.querySelector('#botNow_last button'); out.now = b ? b.closest('#botNow_last').textContent : ''; if (b) b.click(); out.opens = !!document.getElementById('botPastT');
+      state.ui.botOrders = { list: [], at: 1, read: 1, err: '', rules: '' }; vwSet('bot', 'past'); out.none = /No closed trade yet|Not read yet/.test(document.getElementById('sigBot').textContent) && !document.getElementById('botPastT');
+      const u = JSON.parse(ui); ['vw', 'vwPg', 'vwSub'].forEach((k, i) => { if (u[i]) state.ui[k] = u[i]; else delete state.ui[k]; }); state.ui.botOrders = keep; window.__oldLook = old; plSync(); save(); renderSignalsTable();
+      return out;
+    });
+    check(past.rows.map(r => r[1]).join() === 'BBB,CCC,AAA' && past.rows.map(r => r[4]).join() === '7d 20h,4h 5m,15m' && /^1D fib L4$/.test(past.rows[0][3]) && /^\+2\.00/.test(past.rows[0][8]) && past.rows[2][6] === '9' && past.rows[0][6] === 'not saved' && past.rows[2][7] === 'SL' && /BBB sell, \+2\.00R.*held 7d 20h/.test(past.head)
+      && past.held.join() === 'not known,0m,1m,1h,1h 5m,1d' && past.lost.join() === 'AAA' && /BBB.*2\.00R.*held 7d 20h/.test(past.now) && past.opens && past.none, 'live bot past trades: ' + JSON.stringify(past).slice(0, 1500));
     // v.305: Skipped by the bot (lakky, 2026-12-14: "Build 1 and 2"). Alerts the live bot passed on, played with the
     // rules of the setup that would have taken them: the same result as the setup's own replay.
     const skp = await page.evaluate(async () => {
