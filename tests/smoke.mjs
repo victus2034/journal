@@ -2822,8 +2822,8 @@ async function reportChartsRun(seed) {
         ['Any stop (now) 14 alerts · +6.90R · +0.49R each · worst fall −5.10R', 'At least 0.75% 4 alerts · +12.50R · +3.13R each · worst fall 0R'], ['Any (now) 14 +6.90 +0.49 −5.10', '0.75% 4 +12.50 +3.13 0.00'], '.+'],
       cut: ['Without Stop: 0.5 - 0.75% the total is +12.5R instead of +6.9R.', { 'Total now': '+6.90R | +0.49R a trade · worst fall −5.1R', 'Best skip adds': '+5.60R | Stop: 0.5 - 0.75%, 10 alerts', 'Average left': '+3.13R | now +0.49R a trade', 'Worst fall left': '0R | now −5.1R', 'Groups that lost': '2 | of 5 or more alerts each' },
         ['Now 14 trades · +6.90R · +0.49R each · worst fall −5.10R', 'Without Hour: 12 – 18 they made −1.10R · the rest: 7 trades · +8.00R · +1.14R each · worst fall −3.00R'], ['Nothing (now) — — +6.90 +0.49 −5.10', 'Stop: 0.5 - 0.75% 10 −5.60 +12.50 +3.13 0.00', 'Hour: 12 – 18 7 −1.10 +8.00 +1.14 −3.00'], '.++'],
-      // Tables: the 95% ranges are Student's t on 14 results (±2.160 × 1.963 ÷ √14) and Wilson's for 6 wins of 14; ten weeks have a trade, four of them up.
-      sum: ['Too few to tell: only 14 trades, needs 30+.', { Sample: 'Too few to trust · 14 | under 30 results: one or two trades swing it', 'Average R, 95% range': '−0.64R to +1.63R | average +0.49R: could still be zero', 'Win rate, 95% range': '21% to 67% | now 43% · break-even 28% at this payoff', 'First half · second half': '+0.20R · +0.79R | 7 · 7 alerts per half: same sign in both halves', 'Months · weeks in profit': '2 of 4 · 4 of 10 | net R above zero', 'Still open': '0 | nothing waiting' }, [], [], '',
+      // Tables: the 95% ranges are Student's t on 13 days (±2.179 × 0.549, the error with the two trades of 5 Nov added up as one day) and Wilson's for 6 wins of 14; ten weeks have a trade, four of them up.
+      sum: ['Too few to tell: only 14 trades, needs 30+.', { Sample: 'Too few to trust · 14 | under 30 results: one or two trades swing it', 'Average R, 95% range': '−0.70R to +1.69R | average +0.49R: could still be zero', 'Win rate, 95% range': '21% to 67% | now 43% · break-even 28% at this payoff', 'First half · second half': '+0.20R · +0.79R | 7 · 7 alerts per half: same sign in both halves', 'Months · weeks in profit': '2 of 4 · 4 of 10 | net R above zero', 'Still open': '0 | nothing waiting' }, [], [], '',
         ['Fill rate 100.0% 14 filled, 0 not', 'R a week +0.38R over 18 weeks', 'Average win +2.33R 6 trades', 'Average loss −0.89R 8 trades', 'Payoff ratio 2.63 average win / average loss · needs 28% wins to break even', 'Recovery factor 1.35 total / worst fall · longest 7 alerts under a high', 'Streaks 4 W · 6 L most wins and most losses in a row', 'Best / worst +5.00 / −1.00 R, single trade', 'Spread (SD) 1.96R how far results swing · SQN 0.94 weak', 'Alerts a day 0.1 in this view · 128 days']],
       // 13 days with a trade in 128. The waits between them: 2 9 18 2 5 10 7 13 12 23 2 11, then 13 to today; a year's row cuts them at New Year.
       freq: ['A trade comes about every 10 days: 14 trades on 13 of 128 days, one at a time.', { 'Right now': '13 days without a trade | the last one came on 25 Feb 2026', 'Usual wait': '9.5 days | 50% of the waits are 9.5 days or less', 'Trades a week': '0.8 | 14 trades in 128 days', 'Coins': '14 | every one had a trade', 'Busiest month': '5 trades | Dec 2025', 'Months with no trade': '1 of 5 | Mar 2026', 'Usual time': '05:30 | 50% come at the daily close' }, [], [], '',
@@ -13032,7 +13032,7 @@ async function bestSettingsOptionsRun() {
         state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'sqn', off }; await bsRun();
         out.sqn = { mode: BS.res.mode, byHand: bq, got: sqn(BS.res.combo.st), top: BS.res.top.map(t => sqn(t.st)) };
         state.ui.bsOpt = { wd: 1, mode: 'quick', rank: 'sure', off }; await bsRun();
-        const su = st => st.n > 1 && st.sd != null ? st.tot - 1.645 * st.sd * Math.sqrt(st.n) : -Infinity;
+        const su = st => st.n > 1 && st.sd != null ? st.tot - 1.645 * st.se * st.n : -Infinity;
         out.sure = { got: su(BS.res.combo.st), top: BS.res.top.map(t => su(t.st)) }; }
       // v.340 Win rate (the 95% low end, Wilson) by hand on every mix: Every mix's answer is the best of them (its wins
       // are counted in bsLean), the top list goes by it, and 9 wins in 10 rank below 700 in 1,000.
@@ -13107,6 +13107,14 @@ async function bestSettingsOptionsRun() {
       out.steady = { byHand: stBest, got: steady(sv.combo.st.n, sv.combo.tr, sv.combo.te), trByHand: trBest, trGot: steady(so.tr.n, so.t1, so.t2), cut2: ctx.cut2 < ctx.cut, totOfTot: a.combo.st.tot, tot: sv.combo.st.tot };
       state.ui.bsOpt = { wd: 1, mode: 'deep', rank: 'tot', off }; await bsRun(); out.deep = BS.res.combo.st.tot;
       state.ui.bsOpt = { wd: 1, mode: 'quick', rank: 'tot', off }; await bsRun(); out.quick = [BS.res.mode, BS.res.combo.st.tot];
+      // v.440: a search on the older dates only (Fair test, Walk-forward, the kinds of day) never starts from the settings on screen.
+      { const g0 = bsGreedy, p0 = bsPasses, mine = bsKeyOf(ref), seen = { quick: [], deep: [] }; let m = 'quick';
+        const note = (c, sel) => seen[m].push([sel, bsKeyOf(Object.assign({}, c, { bsPhase: ref.bsPhase })) === mine]);
+        window.bsGreedy = (c, x, sel, ...a) => { note(c, sel); return g0(c, x, sel, ...a); };
+        window.bsPasses = (st, x, sel, ...a) => { st.forEach(c => note(c, sel)); return p0(st, x, sel, ...a); };
+        try { for (m of ['quick', 'deep']) { state.ui.bsOpt = { wd: 1, mode: m, rank: 'tot', off, wf: true }; await bsRun(); } } finally { window.bsGreedy = g0; window.bsPasses = p0; }
+        const cnt = L => ({ tr: L.filter(x => x[0] === 'tr').length, trMine: L.filter(x => x[0] === 'tr' && x[1]).length, stMine: L.filter(x => x[0] === 'st' && x[1]).length });
+        out.blind = { quick: cnt(seen.quick), deep: cnt(seen.deep) }; }
       // Best = average R a trade: the top list goes by it, and its first beats the Total R answer on it.
       state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'avg', off }; await bsRun(); const v = BS.res;
       out.avg = { first: v.combo.st.avg, totFirst: a.combo.st.avg, head: (document.getElementById('sigBestAnswer') || {}).innerText || '' };
@@ -13114,6 +13122,7 @@ async function bestSettingsOptionsRun() {
       delete state.ui.bsOpt; BS.count = null; save();
       return out;
     });
+    check(modes.blind.quick.tr >= 9 && !modes.blind.quick.trMine && modes.blind.quick.stMine >= 1 && modes.blind.deep.tr >= 9 && !modes.blind.deep.trMine && modes.blind.deep.stMine >= 1, 'the search itself starts from your settings, every check on the older dates from random ones: ' + JSON.stringify(modes.blind));
     check(modes.wr && modes.wr.length === 7 && modes.wr.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.wrl.k === x.k && x.wrl.miss === !x.any && x.note === !x.any), 'Least win rate: the most R that keeps it by hand, nothing under it listed, the nearest and a note when none fits: ' + JSON.stringify(modes.wr));
     check(modes.ls && modes.ls.length && modes.ls.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.lsl.k === x.k && x.lsl.miss === !x.any && x.note === !x.any), 'Losing streak you accept: the most R inside it by hand, nothing outside it listed, the nearest and a note when none fits: ' + JSON.stringify(modes.ls));
     check(modes.dd && modes.dd.length && modes.dd.every(x => Math.abs(x.by - x.got) < 1e-6 && !x.bad && x.ddl.k === x.k && x.ddl.miss === !x.any), 'Max DD you accept: the most R inside it by hand, nothing outside it listed, the nearest when none fits: ' + JSON.stringify(modes.dd));
@@ -15314,6 +15323,67 @@ async function btcMoveRun(seed) {
 
 // lakky (9 Dec): "one trade per coin filter in signals". A coin with an open trade takes no new alert (the Auto trade
 // rule); the trade is open from its alert to its exit; an alert with no result blocks nothing; it shares one pass with Max trades.
+// v.440, the audit of 27 Dec 2026: one trade told by several trendlines counts once, the error of an average goes by day, and the
+// daily candles behind EMA / BTC volatility / ADX are read again when they are old or a read failed.
+async function honestCountRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    const r = await page.evaluate(async () => {
+      const out = {}, was = state.signals, trades = state.trades;
+      // One candle through three support lines of SOL; the same day a break with another stop, a touch at the same prices, ETH, and the day before.
+      const g = (id, key, o) => Object.assign({ id, key, kind: 'trendline', symbol: 'SOLUSD', date: '2026-12-01', time: '05:35', side: 'short', timeframe: '1D', entry: 130.5, stop: 135.2 }, o);
+      state.signals = [g('b', 'tl|SOLUSD|1d|0|20|90|br@1796083200|rb'), g('a', 'tl|SOLUSD|1d|0|10|90|br@1796083200|rb'), g('c', 'tl|SOLUSD|1d|0|30|90|br@1796083200|rb'),
+        g('d', 'tl|SOLUSD|1d|0|40|90|br@1796083200|rb', { stop: 136 }), g('t', 'tl|SOLUSD|1d|0|50|90@1796083200|rb'), g('e', 'tl|ETHUSD|1d|0|10|90|br@1796083200|rb', { symbol: 'ETHUSD' }), g('f', 'tl|SOLUSD|1d|0|10|90|br@1795996800|rb', { date: '2026-11-30' })];
+      state.trades = [{ id: 'x1', accountId: state.accounts[0].id, symbol: 'SOLUSD', direction: 'short', date: '2026-12-01', time: '05:40', entry: 130.5, qty: 1 }];
+      const m = matchSignals('trendline');
+      out.ids = m.map(p => p.signal.id).join(); out.taken = m.filter(p => p.trade).map(p => p.signal.id).join();
+      const near = botKeyNear(m.map(p => p.signal.key));
+      out.near = [near('tlbreak|SOLUSD|1d|0|30|90@1796083500', {}), near('tl|SOLUSD|1d|0|20|90|br@1796083200|rb', {}), near('tlbreak|SOLUSD|1d|0|77|90@1796083500', {})];
+      out.twins = sigTwinKeys('tl|SOLUSD|1d|0|10|90|br@1796083200|rb').length;
+      state.signals = was; state.trades = trades;
+      // By hand: two days of two trades that went together. Error by trade 0.577, by day root(2 x 8) / 4 = 1. Days apart in the list count the same.
+      const d = (rs, ds) => sigRunStats(rs, ds);
+      out.se = [d([1, 1, -1, -1]).se, d([1, 1, -1, -1], ['a', 'a', 'b', 'b']).se, d([1, -1, 1, -1], ['a', 'b', 'a', 'b']).se, d([1, -1, 1, -1], ['a', 'a', 'b', 'b']).se, d([1, 1, -1, -1], ['a', 'a', 'a', 'a']).se];
+      const st = d([1, 1, -1, -1], ['a', 'a', 'b', 'b']), mr = sigMeanRange(st); out.range = [mr.hi, sigT95(1)];
+      // Kept by an older version: no error in it, read as before.
+      out.old = sigMeanRange({ n: 4, avg: 0, sd: 2 }).hi - sigT95(3);
+      // Daily candles: 3 days old, then a fresh read, then reads that fail.
+      const DAY = 86400, today = Math.floor(Date.now() / 1000 / DAY) * DAY, rows = to => { const L = []; for (let t = today - 700 * DAY; t <= to; t += DAY) L.push({ time: t, open: 100, high: 101, low: 99, close: t > today - 4 * DAY ? 50 : 100 }); return L; };
+      const real = candleJson; let mode = 'ok', asked = 0; window.candleJson = async () => { asked++; if (mode === 'fail') throw new Error('offline'); return { success: true, result: rows(today) }; };
+      const sig = { symbol: 'SOLUSD', side: 'long', kind: 'trendline', date: iso(new Date()), time: String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0') }, pr = { signal: sig }, o = { rule: 'with', src: 'coin', n: 9 };
+      const key = sigEmaDataKey(sigEmaSym(sig, 'coin')), load = async () => { const a = asked, left = sigEmaLoad([pr], o); for (let i = 0; i < 100 && sigEmaBusy.size; i++) await new Promise(z => setTimeout(z, 10)); return [left, asked > a]; };
+      sigEmaPut(key, rows(today - 4 * DAY), 0); const c = sigEmaData.get(key); c.at = Date.now();
+      out.fresh = [(await load())[1], sigEmaOldN([pr], 'coin'), /1 alert judged on older prices/.test(sigEmaSay(1))];   // just read: not again yet
+      c.at = Date.now() - 3600e3; const v0 = sigEmaVal(sig, o); out.again = [(await load())[1], v0, sigEmaVal(sig, o) < 0, sigEmaOldN([pr], 'coin')];
+      out.running = sigEmaData.get(key).t.some(t => t === today);   // the day still running is no closed candle
+      mode = 'fail'; sigEmaData.get(key).at = Date.now() - 6 * DAY * 1000; sigEmaData.get(key).t = sigEmaData.get(key).t.slice(0, -3); ['c', 'h', 'l'].forEach(k => { sigEmaData.get(key)[k] = sigEmaData.get(key)[k].slice(0, -3); });
+      out.kept = [(await load())[1], !!sigEmaData.get(key), /could not load the daily candles of .*offline/.test(sigEmaSay(0)), (await load())[1]];
+      sigEmaBad.get(key).at -= SIG_EMA_FAIL; mode = 'ok'; out.back = [(await load())[1], sigEmaBad.size, sigEmaSay(0)];
+      sigEmaData.delete(key); mode = 'fail'; await load(); out.none = [sigEmaVal(sig, o), sigEmaBad.size]; sigEmaBad.get(key).at -= SIG_EMA_FAIL; mode = 'ok'; await load(); out.none.push(sigEmaVal(sig, o) < 0);
+      window.candleJson = real; sigEmaData.clear(); sigEmaMemo.clear();
+      return out;
+    });
+    const J = JSON.stringify, near = (a, b) => Math.abs(a - b) < 1e-9;
+    check(r.ids === 'a,d,t,e,f' && r.taken === 'a', 'three lines broken by one candle are one alert, and your trade is on it; another stop, a touch, another coin or day stay: ' + J([r.ids, r.taken]));
+    check(r.near[0] === 'tl|SOLUSD|1d|0|10|90|br@1796083200|rb' && r.near[1] === r.near[0] && r.near[2] === '' && r.twins === 3, "the bot's order on a copy finds the alert that was kept: " + J([r.near, r.twins]));
+    check(near(r.se[0], Math.sqrt(4 / 3) / 2) && near(r.se[1], 1) && near(r.se[2], 1) && near(r.se[3], r.se[0]) && near(r.se[4], r.se[0]) && near(r.range[0], r.range[1]) && near(r.old, 0), 'the error of the average by day: ' + J([r.se, r.range, r.old]));
+    check(J(r.fresh) === '[false,1,true]', 'older candles, read a moment ago: not read again yet, and the row says so: ' + J(r.fresh));
+    check(r.again[0] === true && Math.abs(r.again[1]) < 1e-9 && r.again[2] === true && r.again[3] === 0 && r.running === false, 'an hour later they are read again and the alert is judged on the last closed day: ' + J([r.again, r.running]));
+    check(J(r.kept) === '[true,true,true,false]' && J(r.back) === '[true,0,""]', 'a failed read keeps the candles there are, says so, and is tried again after its wait: ' + J([r.kept, r.back]));
+    check(r.none[0] === null && r.none[1] === 1 && r.none[2] === true, 'with no candles at all a failed read is tried again too: ' + J(r.none));
+  } catch (e) { errs.push('threw: ' + e.message.split('\n')[0]); }
+  await ctx.close();
+  const label = 'One trade counted once, luck by day, daily candles read again (v.440)';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
 async function onePerCoinRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -16906,7 +16976,7 @@ const CHECKS = [
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
-  marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
+  marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun, mostCoinsRun,
 ];
