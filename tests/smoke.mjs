@@ -2990,6 +2990,13 @@ async function tradeFreqRun(seed) {
       [run('AAA BBB', months.flatMap(m => ['2025-' + m + '-10', '2025-' + m + '-20'])).concat(six.slice(0, 6)), ['6 | 2 in 2025, but no fewer trades then', '6 coins', 'Overall 54 6, 2025 48 2, 2026 6 6']]]) { const r = await read(rows, two); is(box(r), want, 'is it the coins'); check(!Object.values(r).some(x => x.odd), 'coins: a broken number'); }
     // A coin counts from its first alert whatever the Period, one your filters stop too: 2026 alone still has the 6, a month each.
     is(box(await read(in25('AAA BBB', 12).concat([['2025-06-01 05:30', 'GGG', 'long', 1, null, '', '']]), { ...two, sigPeriod: { mode: 'custom', from: '2026-01-01', to: '' } })), ['7 | same every month', '7 coins', 'Overall 18 7'], 'the coins of 2026 alone');
+    // Most coins (v.437): six coins, one more each month: 87% of 6 is all 6, from 10 Jun 2025. Two taps: that Period with an open end, then All.
+    const steps = 'AAA BBB CCC DDD EEE FFF'.split(' ').map((c, i) => ['2025-0' + (i + 1) + '-10 05:30', c, 'long', 1, 1, '2025-0' + (i + 1) + '-10 06:00', '2025-0' + (i + 1) + '-10 13:00']), all = { ...two, sigPeriod: { mode: 'all', from: '', to: '' } };
+    const mc = () => page.evaluate(() => { const b = document.getElementById('plMcBtn'), n = document.getElementById('plMcNote'), p = state.ui.sigPeriod; return !b ? 'none' : [b.innerText, b.getAttribute('aria-pressed'), p.mode, p.from, p.to, sigView.pairs.length, n ? n.innerText : ''].join('|'); });
+    await read(steps, all); is(await mc(), 'Most coins (6+)|false|all|||6|', 'Most coins, off');
+    await page.click('#plMcBtn'); is(await mc(), 'Most coins (6+)|true|custom|2025-06-10||1|From 10 Jun 2025: at least 6 of your 6 coins had alerts by then. Tap Most coins again for All dates.', 'Most coins, on');
+    await page.click('#plMcBtn'); is(await mc(), 'Most coins (6+)|false|all|||6|', 'Most coins, off again');
+    await read(steps.slice(0, 4), all); is(await mc(), 'none', 'Most coins: too few coins to say');
     // Your Coins filter leaves some out; on the Indian market the stocks and their Top N; both markets together.
     is(box(await read(in25('AAA BBB', 12), { ...two, sigCoins: 'picks', sigCoinPicks: ['AAA', 'BBB'] })), ['2 | your Coins filter (Picks) leaves out 4', '2 coins', 'Overall 30 2, 2025 24 2, 2026 6 2'], 'a Coins filter on');
     const best = () => page.evaluate(() => { const c = bsSnap(), cx = bsCtx(c), v = bsCx(c, cx), w = bsCx(Object.assign({}, c, { sigCoins: '', sigCoinPicks: [], sigStocks: '' }), cx); BS.cx = null; return [v, w].map(x => x.rows.coins.l + ' ' + x.rows.coins.n + ': ' + x.rows.Y.map(y => y.c).join(' ')); });
@@ -9356,6 +9363,65 @@ const tradeSome = page => page.evaluate(() => {
       qty: +(120 / e).toPrecision(3), fees: 0.123, leverage: 10, setup: ['Resistance TL', 'SP TL BR', 'FIB L2', ''][i % 4], rules: [true, false, i % 2 === 0, true, true], notes: '', confidence: i % 5 + 1, tagsMistakes: i % 4 ? [] : [MISTAKE_TAGS[0]], tagsPositives: i % 3 ? [] : [POSITIVE_TAGS[0]], updatedAt: now }; });
   Object.assign(state.ui, { account: 'all', month: '2026-10' }); renderAll();
 });
+// Best settings on the Most coins dates (v.437, lakky 2026-12-27): the whole search reads from that day on, Use puts the tab on the same
+// dates with the same numbers, and All dates is as before.
+async function mostCoinsRun() {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
+  const files = {
+    'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n',
+    'fibtl_rebuild_results.json': JSON.stringify(fx.results),
+    'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
+  };
+  const ctx = await browser.newContext({ viewport: { width: 1536, height: 800 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end');
+      const rows = (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  page.on('dialog', d => d.dismiss());
+  try {
+    await startAt(page, new Date(fx.now * 1000));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 20000 });
+    await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) { /* offline */ } });
+    const r = await page.evaluate(async () => {
+      const off = ['chan', 'mkt', 'type', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx', 'lp', 'wide', 'coins', 'asset'], opt = { v: 2, mode: 'quick', rank: 'tot', wf: true, off };
+      const wait = async () => { for (let i = 0, q = 0; i < 400 && q < 3; i++) { await new Promise(res => setTimeout(res, 150)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { q = 0; continue; } q++; renderSignalsTable(); } };
+      const tab = () => { const L = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); return [L.length, +L.reduce((t, x) => t + x.o.r, 0).toFixed(4), L.map(x => x.pr.signal.date).sort()[0]]; }, card = x => [x.combo.st.n, +x.combo.st.tot.toFixed(4)];
+      Object.assign(state.ui, { sigKind: 'trendline', sigMarket: 'crypto', sigChan: '', sigSec: 'best', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { ...opt } }); switchTab('signals'); renderSignalsTable(); await wait();
+      // By hand: each coin's first crypto trendline alert, and the day 87% of them (41 at most) had one.
+      const first = {}; state.signals.filter(g => g.kind === 'trendline' && !isNseSig(g)).forEach(g => { if (!first[g.symbol] || g.date < first[g.symbol]) first[g.symbol] = g.date; });
+      const days = Object.values(first).sort(), need = Math.min(41, Math.ceil(days.length * 0.87)), out = { n: days.length, need, want: days[need - 1], btn: (document.getElementById('plMcBtn') || {}).innerText };
+      await bsRun(); out.all = [BS.ctx.range.from, card(BS.res), bsFromOf(BS.res)]; bsUse('combo.cfg'); await wait(); out.allTab = [sigPeriod().mode, ...tab()];
+      BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
+      out.hint = document.getElementById('sigBestDatesCtl').innerText.replace(/\s+/g, ' '); out.line = bsOptLine();
+      await bsRun(); const R = BS.res; out.mc = [BS.ctx.range.from, card(R), bsFromOf(R), R.split.from, R.per, R.wf.folds.every(f => f.cut >= BS.ctx.range.from)]; out.early = bsTrades(R.combo.cfg, BS.ctx).filter(x => x.d < out.want).length;
+      bsUse('combo.cfg'); await wait(); out.mcTab = [sigPeriod().mode, sigPeriod().from, sigPeriod().to, ...tab()]; out.on = plMcOn(plMc()); out.scope = bsScopeTxt(R); out.moved = bsLimMoved(R.safe);
+      const kept = structuredClone(bsPack()); bsShow(kept); out.kept = BS.ctx.range.from; bsSetOpt({ mc: false }); out.moved2 = bsLimMoved(R.safe); return out;
+    });
+    const say = JSON.stringify(r);
+    check(r.n >= 5 && r.btn === 'Most coins (' + r.need + '+)' && r.opt === r.btn && r.hint.includes('Only alerts from') && r.line.includes('Most coins dates'), 'the button and the option: ' + say);
+    check(r.all[0] === '' && r.all[2] === '' && r.allTab[0] === 'all' && r.allTab[1] === r.all[1][0] && r.allTab[2] === r.all[1][1], 'All dates as before: ' + say);
+    check(r.mc[0] === r.want && r.mc[2] === r.want && r.mc[3] >= r.want && r.mc[5] && !r.early && r.mc[4].startsWith('the Most coins period') && r.mc[1][0] > 0 && r.mc[1][0] < r.all[1][0], 'the search reads from that day only: ' + say);
+    check(r.mcTab[0] === 'custom' && r.mcTab[1] === r.want && r.mcTab[2] === '' && r.mcTab[3] === r.mc[1][0] && r.mcTab[4] === r.mc[1][1] && r.on && /the Most coins period .*the same as your Period/.test(r.scope), 'Use shows the same numbers on the tab: ' + say);
+    check(r.kept === r.want && !r.moved && r.moved2, 'a kept result keeps its dates, and says when Options changed: ' + say);
+    console.log('     most coins: ' + r.need + ' of ' + r.n + ' from ' + r.want + ', all ' + r.all[1].join(' / ') + 'R, most coins ' + r.mc[1].join(' / ') + 'R');
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Most coins: Best settings searches those dates, Use shows the same');
+  errs.forEach(e => { console.log('     ' + e); failures.push('most coins: ' + e); });
+}
+
 // Phone, the look people see (iphoneRun runs with the old look, so it missed this). lakky's iPhone screenshot, 2026-12-22:
 // Best settings slid sideways, rows cut off on the left, blank space on the right.
 async function phoneFitRun() {
@@ -16795,7 +16861,7 @@ const CHECKS = [
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
-  realisticRun, dcxOlderRun,
+  realisticRun, dcxOlderRun, mostCoinsRun,
 ];
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
