@@ -10490,7 +10490,7 @@ async function autoTradeRun() {
     check(vs.names.br > 0 && vs.names.no > 0 && vs.names.other && vs.names.n.same === vs.names.br + vs.names.no && vs.names.n.extra === 2 && vs.names.n.diff === 0, 'the bot\'s own keys find the rebuilt alerts: ' + JSON.stringify(vs.names));
     check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
     // v.441 Past trades (lakky, 2026-12-27: "when was the last trade and its result", "also add its holding time").
-    const past = await page.evaluate(() => {
+    const past = await page.evaluate(async () => {
       const keep = state.ui.botOrders, ui = JSON.stringify([state.ui.vw || null, state.ui.vwPg || null, state.ui.vwSub || null, state.ui.sigPeriod || null, state.ui.sigDay || null]), T = Date.UTC(2026, 11, 1) / 1000, old = window.__oldLook; window.__oldLook = false; plSync();
       const raw = (id, side, fill, exit, r, more) => Object.assign({ id, pair: 'B-' + id.split('|')[1] + '_USDT', side, placed_ts: fill || T, fill_ts: fill, exit_ts: exit, status: 'closed', exchange_id: 'x', fill_price: 10, sl: 9, r, pnl: r * 2, risk: 2 }, more);
       const orders = {}; [raw('tlbreak|AAA|1', 'long', T, T + 900, -1, { exit_why: 'SL', exit_price: 9 }), raw('fib|BBB|1', 'short', T, T + 7 * 86400 + 20 * 3600, 2, { kind: 'fib', level: 'L4', exit_why: 'Trail TP' }), raw('tl|CCC|1', 'long', T + 60, T + 60 + 4 * 3600 + 300, 0.5, { setup: 'trend' }), raw('tl|DDD|1', 'long', null, T + 5000, null), Object.assign(raw('tl|EEE|1', 'long', T, null, null), { status: 'open' })].forEach(o => { orders[o.id] = o; });
@@ -10503,10 +10503,23 @@ async function autoTradeRun() {
       out.per = [per('2026-12-01', '2026-12-01'), per('2026-12-09', '2026-12-09'), per('2026-12-02', '2026-12-08')]; out.chips = [...document.querySelectorAll('#sigBot [data-botper]')].map(e => e.dataset.botper).join() === SIG_PERIODS.map(p => p.k).join();
       document.querySelector('#sigBot [data-botper="all"]').click(); out.perAll = rows().length; const p0 = JSON.parse(per0); state.ui.sigPeriod = p0[0] || { mode: 'all', from: '', to: '' }; state.ui.sigDay = p0[1];
       vwSet('bot', 'now'); const b = document.querySelector('#botNow_last button'); out.now = b ? b.closest('#botNow_last').textContent : ''; if (b) b.click(); out.opens = !!document.getElementById('botPastT');
+      // v.442: the latest 20 at most, every number on the page counting those; an exit missing from the bot's file from the imported trade;
+      // and a copy with no exits asks for the bot's file once.
+      const mk = (i, more) => botOrderOf(raw('tlbreak|C' + i + '|1', 'long', T + i * 7200, T + i * 7200 + 3600, i % 2 ? 1 : -1, Object.assign({ exit_price: 11 }, more)));
+      state.ui.botOrders = { list: Array.from({ length: 25 }, (_, i) => mk(i, i === 24 ? { exit_price: null } : {})), at: 2, read: 1, err: '', rules: '' };
+      await new Promise(z => setTimeout(z, 20));   // the first draw's own ask is out of the way
+      const tr0 = state.trades, kick = botOrdersKick; let asked = 0; botOrdersKick = f => { if (f) asked++; }; botPastAsked = false;
+      state.trades = tr0.concat([{ id: 'pastX', symbol: 'C24USDT', side: 'long', qty: null, entry: 10, exit: 12.5, date: iso(new Date((T + 24 * 7200) * 1000)), time: hhmm(new Date((T + 24 * 7200) * 1000).getHours() * 60 + new Date((T + 24 * 7200) * 1000).getMinutes()) }]);
+      const m0 = botMatches; botMatches = () => ({ pastX: state.ui.botOrders.list[24] });
+      state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; state.ui.sigDay = ''; vwSet('bot', 'past'); const pg1 = rows();
+      out.cap = { n1: pg1.length, first: pg1[0].slice(1, 2).concat(pg1[0][6]).join(), n: document.getElementById('botPast_n').textContent, win: document.getElementById('botPast_win').textContent, span: document.getElementById('botPastSpan').textContent, chip: document.querySelector('[data-vws="botPast:"]').textContent };
+      vwPgSet('bot', 'botPast', 1); const pg2 = rows(); out.cap.n2 = pg2.length; out.cap.last = pg2[pg2.length - 1][1]; botMatches = m0; state.trades = tr0;
+      state.ui.botOrders.list.forEach(o => { o.xp = 0; }); renderSignalsTable(); out.kick = new Promise(z => setTimeout(() => { botOrdersKick = kick; z(asked); }, 30));
       state.ui.botOrders = { list: [], at: 1, read: 1, err: '', rules: '' }; vwSet('bot', 'past'); out.none = /No closed trade yet|Not read yet/.test(document.getElementById('sigBot').textContent) && !document.getElementById('botPastT');
-      const u = JSON.parse(ui); ['vw', 'vwPg', 'vwSub', 'sigPeriod', 'sigDay'].forEach((k, i) => { if (u[i]) state.ui[k] = u[i]; else delete state.ui[k]; }); state.ui.botOrders = keep; window.__oldLook = old; plSync(); save(); renderSignalsTable();
+      const u = JSON.parse(ui); ['vw', 'vwPg', 'vwSub', 'sigPeriod', 'sigDay'].forEach((k, i) => { if (u[i]) state.ui[k] = u[i]; else delete state.ui[k]; }); state.ui.botOrders = keep; window.__oldLook = old; plSync(); save(); renderSignalsTable(); out.kick = await out.kick;
       return out;
     });
+    check(past.cap.n1 === 10 && past.cap.n2 === 10 && past.cap.first === 'C24,12.5' && past.cap.last === 'C5' && /^Latest 20 trades.*0R20 trades/.test(past.cap.n) && /50%10W \/ 10L/.test(past.cap.win) && /^Latest 20 trades, closed since/.test(past.cap.span) && past.cap.chip === 'All 20' && past.kick === 1, 'past trades: latest 20, exits: ' + JSON.stringify([past.cap, past.kick]));
     check(past.rows.map(r => r[1]).join() === 'BBB,CCC,AAA' && past.rows.map(r => r[4]).join() === '7d 20h,4h 5m,15m' && /^1D fib L4$/.test(past.rows[0][3]) && /^\+2\.00/.test(past.rows[0][8]) && past.rows[2][6] === '9' && past.rows[0][6] === 'not saved' && past.rows[2][7] === 'SL' && /BBB sell, \+2\.00R.*held 7d 20h/.test(past.head)
       && past.held.join() === 'not known,0m,1m,1h,1h 5m,1d' && past.lost.join() === 'AAA' && /BBB.*2\.00R.*held 7d 20h/.test(past.now) && past.opens && past.none && past.chips && past.perAll === 3
       && past.per[0][0] === 'CCC,AAA' && /.0\.50R2 trades/.test(past.per[0][1]) && /50%1W \/ 1L/.test(past.per[0][2]) && /2h 10m/.test(past.per[0][3]) && past.per[1][0] === 'BBB' && /100%/.test(past.per[1][2]) && past.per[2][0] === '' && /none0 trades in this period/.test(past.per[2][1]) && past.per.every(x => x[4]), 'live bot past trades: ' + JSON.stringify(past).slice(0, 1500));
