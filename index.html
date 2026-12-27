@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-27.439">
+  <meta name="app-version" content="2026-12-27.440">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -12472,6 +12472,26 @@
       sigs.forEach((g, i) => { let d = days.get(g.date); if (!d) days.set(g.date, d = {}); (d[g.side] || (d[g.side] = [])).push(i); });
       return sigKindIdx.by[want] = { sigs, days };
     }
+    // The same trade told twice (v.440, audit 2026-12-27): a candle that breaks two or three trendlines of one coin sends an alert for each,
+    // all with the same entry, stop and result. The bot (and you) take one, so the backtest counts one: the first by its key.
+    // tools/signals-retest.py leaves out the same ones. off: the copies' ids, of: { kept alert's key: the copies' keys }.
+    const sigTwinKey = g => g.symbol + "|" + normTf(g.timeframe) + "|" + g.side + "|" + g.date + "|" + g.entry + "|" + g.stop;
+    function sigTwinsIn(sigs) {
+      const first = new Map(), off = new Set(), of = {};
+      sigs.forEach(g => {
+        if (!sigIsBreak(g) || !(g.entry > 0) || !(g.stop > 0)) return;
+        const k = sigTwinKey(g), a = first.get(k);
+        if (!a) { first.set(k, g); return; }
+        const swap = String(g.key) < String(a.key), keep = swap ? g : a, drop = swap ? a : g;
+        if (swap) first.set(k, g);
+        off.add(drop.id);
+        of[keep.key] = (of[keep.key] || []).concat(drop.key, of[drop.key] || []); if (swap) delete of[drop.key];
+      });
+      return { off, of };
+    }
+    function sigTwins() { const K = sigsOfKind("trendline"); return K.twins || (K.twins = sigTwinsIn(K.sigs)); }
+    // An alert's key with its copies' keys: an order of the bot can be on any of them.
+    function sigTwinKeys(key) { return [key].concat(sigTwins().of[key] || []); }
     // Which alert each trade took: { alert id: trade }. candsOf(date, side): the alerts of a trade's own day and side.
     function takenBy(trades, candsOf) {
       const taken = {}; // signal id -> trade
@@ -12501,9 +12521,12 @@
     let sigExtra = null; // the test years' alerts, while Realistic reads them (rlAll)
     function matchSignals(kind) {
       const K = sigsOfKind(kind || "zone"), h = hiddenBookIds();
-      const taken = takenBy(signalTrades().filter(t => !h[t.accountId]).sort(byWhen), (d, side) => dayPlaces(K, d, side).map(i => K.sigs[i]));
-      const L = K.sigs.map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
-      return sigExtra ? L.concat(sigExtra.filter(g => g.kind === kind).map(sig => ({ signal: sig, trade: null }))) : L;
+      const off = kind === "trendline" ? sigTwins().off : null, once = off && off.size ? L => L.filter(g => !off.has(g.id)) : L => L;
+      const taken = takenBy(signalTrades().filter(t => !h[t.accountId]).sort(byWhen), (d, side) => once(dayPlaces(K, d, side).map(i => K.sigs[i])));
+      const L = once(K.sigs).map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
+      if (!sigExtra) return L;
+      const more = sigExtra.filter(g => g.kind === kind), out = kind === "trendline" ? sigTwinsIn(more).off : null;
+      return L.concat((out ? more.filter(g => !out.has(g.id)) : more).map(sig => ({ signal: sig, trade: null })));
     }
     // Only the alerts a trade took, in the alerts' order, with every book's trades (trades: signalTrades() by time) and extra
     // alerts to pair with (tradeAlertMap's trade copies of dropped symbols). It looks at the days you traded, not at every alert.
@@ -14852,10 +14875,15 @@
       if (o.rule === "cross") return (o.src === "btc" ? "BTC" : "coin") + " EMA" + o.n + " over / under EMA" + o.m + " with the trade";
       return o.rule === "with" ? "with " + of + " trend" : o.rule === "against" ? "against " + of + " trend" : "not over " + o.pct + "% past " + of;
     }
-    // Daily candles per symbol and source: { t: open times (s), c / h / l: close, high, low, from, e: { n: EMA },
+    // Daily candles per symbol and source: { t: open times (s), c / h / l: close, high, low, from, at: when read (ms), e: { n: EMA },
     // x: ATR / ADX (v.327) }, null = none. The BTC volatility and ADX rows read the same candles.
     const sigEmaData = new Map(), sigEmaBusy = new Set(), sigEmaMemo = new Map();
-    let sigEmaQ = [], sigEmaReading = 0, sigEmaDrawT = 0, sigEmaErr = "", sigEmaGen = 0;   // gen: candles put (bsPairs' memo)
+    // Read again (v.440, audit 2026-12-27): they were read once a visit, so a page left open judged new alerts on old prices, and one failed
+    // read left the row off for the whole visit, without a word. Now the newest closed day an alert needs is asked for again every
+    // SIG_EMA_AGAIN (just over dcxTree's own time, else it would get the same list), and a failed read after SIG_EMA_FAIL, then twice that...
+    const SIG_EMA_AGAIN = 10 * 60000 + 5000, SIG_EMA_FAIL = 2 * 60000, sigEmaBad = new Map();   // bad: key -> { at, n: tries, sym, why }
+    let sigEmaLaterT = 0;
+    let sigEmaQ = [], sigEmaReading = 0, sigEmaDrawT = 0, sigEmaGen = 0;   // gen: candles put (bsPairs' memo)
     function sigEmaSym(sig, src) { return src === "btc" ? MKT_SYMBOL : isNseSig(sig) ? "" : tgtSym(sig.symbol); }
     function sigEmaDataKey(sym) { return sym + "|" + (dcxCoin(sym) ? "dcx" : ""); }
     // Pure: closes -> EMA, seeded with the first close.
@@ -14865,18 +14893,41 @@
       return o;
     }
     // Pure: Delta-style candles ({ time, close }) -> the kept form, oldest first, one per day.
+    // A day still running when it was read is left out: its close was not one yet.
     function sigEmaPut(key, rows, from) {
-      const m = new Map();
-      (rows || []).forEach(k => { const t = +k.time, c = +k.close; if (t > 0 && c > 0) m.set(t, [c, +k.high > 0 ? +k.high : c, +k.low > 0 ? +k.low : c]); });
+      const m = new Map(), done = Date.now() / 1000 - 86400;
+      (rows || []).forEach(k => { const t = +k.time, c = +k.close; if (t > 0 && t <= done && c > 0) m.set(t, [c, +k.high > 0 ? +k.high : c, +k.low > 0 ? +k.low : c]); });
       const ts = [...m.keys()].sort((a, b) => a - b), col = j => Float64Array.from(ts.map(t => m.get(t)[j]));
-      const d = ts.length ? { t: Float64Array.from(ts), c: col(0), h: col(1), l: col(2), from: from >= 0 ? from : ts[0], e: {} } : null;
-      sigEmaData.set(key, d); sigEmaMemo.clear(); sigEmaGen++;
+      const d = ts.length ? { t: Float64Array.from(ts), c: col(0), h: col(1), l: col(2), from: from >= 0 ? from : ts[0], at: Date.now(), e: {} } : null;
+      sigEmaData.set(key, d); sigEmaBad.delete(key); sigEmaMemo.clear(); sigEmaGen++;
       return d;
     }
     // The first day an alert at ms needs (EMA200 settles in a few hundred days); candles read from before it are enough.
-    // No candles at all (or a failed read) stays so for this visit: never read again over and over.
+    // No candles at all stays so for this visit: never read again over and over.
     function sigEmaFrom(ms) { return Math.floor(ms / 1000 / 86400 - SIG_EMA_BACK_D) * 86400; }
     function sigEmaEnough(d, ms) { return !d || !isFinite(ms) || d.from <= sigEmaFrom(ms) + 86400; }
+    // Do the candles miss the last day closed by the alert? Its row then reads the day before (up to 3 days back, sigEmaAt).
+    // Read 3 days after the alert and still not there = it never comes (a coin no longer listed): not asked for again.
+    const SIG_EMA_LATE = 3 * 86400000;
+    function sigEmaOld(d, ms) { return !!d && isFinite(ms) && d.t[d.t.length - 1] < (Math.floor(ms / 86400000) - 1) * 86400 && d.at < ms + SIG_EMA_LATE; }
+    // Is a read due for this alert? None yet, not far enough back, a failed one whose wait is over, or candles older than it needs.
+    function sigEmaDue(key, ms) {
+      if (!sigEmaData.has(key)) return true;
+      const d = sigEmaData.get(key), bad = sigEmaBad.get(key), now = Date.now();
+      if (bad) return now - bad.at >= SIG_EMA_FAIL * 2 ** Math.min(bad.n - 1, 4);
+      return !sigEmaEnough(d, ms) || (sigEmaOld(d, ms) && now - d.at >= SIG_EMA_AGAIN);
+    }
+    // What the note under a row says of reads that failed and of alerts judged on an older day (n), "" when all is well.
+    function sigEmaSay(n) {
+      const b = [...sigEmaBad.values()];
+      return [b.length ? 'could not load the daily candles of ' + b.slice(0, 3).map(x => x.sym).join(', ') + (b.length > 3 ? ' and ' + (b.length - 3) + ' more' : '') + ' (' + b[0].why + '), so this row is not sure there: trying again' : '',
+        n ? n + (n === 1 ? ' alert' : ' alerts') + ' judged on older prices: the last daily candle is not in yet, asking again' : ''].filter(Boolean).join(' · ');
+    }
+    function sigEmaOldN(pairs, src) {
+      let n = 0, lo = Infinity; sigEmaData.forEach(d => { if (d) lo = Math.min(lo, d.at - SIG_EMA_LATE); });
+      pairs.forEach(pr => { const ms = tgtAlertMs(pr.signal); if (!(ms > lo)) return; const s = sigEmaSym(pr.signal, src); if (s && sigEmaOld(sigEmaData.get(sigEmaDataKey(s)), ms)) n++; });
+      return n;
+    }
     // { c: close, e: EMA } of the last daily candle closed by ms, or null (no candles, under n of them, or a gap over 3 days).
     function sigEmaAt(d, ms, n) {
       if (!d || !isFinite(ms)) return null;
@@ -14958,15 +15009,20 @@
     // time; one redraw a moment after candles land. Returns how many symbols are still loading.
     function sigEmaLoad(pairs, o, redraw) {
       if (!o) return 0;
-      const need = new Map();
+      const need = new Map(); let later = 0;
       pairs.forEach(pr => {
         const sym = sigEmaSym(pr.signal, o.src), ms = tgtAlertMs(pr.signal);
         if (!sym || !isFinite(ms)) return;
         const key = sigEmaDataKey(sym), from = sigEmaFrom(ms);
-        if (sigEmaData.has(key) && sigEmaEnough(sigEmaData.get(key), ms)) return;
+        const d = sigEmaData.get(key);
+        if (sigEmaOld(d, ms)) later = SIG_EMA_AGAIN;
+        if (!sigEmaDue(key, ms)) return;
         const w = need.get(key);
-        if (!w || from < w.from) need.set(key, { sym, key, from });
+        if (!w || from < w.from) need.set(key, { sym, key, from: d ? Math.min(from, d.from) : from });
       });
+      // Nothing else may draw the page again: come back by itself for a read that failed (5 times at most) or a day that is not in yet.
+      sigEmaBad.forEach(b => { if (b.n <= 5) later = Math.min(later || Infinity, SIG_EMA_FAIL * 2 ** (b.n - 1)); });
+      if (later && redraw && !sigEmaLaterT) sigEmaLaterT = setTimeout(() => { sigEmaLaterT = 0; redraw(); }, later + 1000);
       need.forEach(w => { if (!sigEmaBusy.has(w.key)) { sigEmaBusy.add(w.key); sigEmaQ.push(w); } });
       const pump = () => {
         while (sigEmaReading < SIG_EMA_READS && sigEmaQ.length) {
@@ -14977,7 +15033,8 @@
             .then(j => { if (!j || j.success !== true || !Array.isArray(j.result)) throw new Error("bad response"); rows.push(...j.result); return page(from + (SIG_EMA_PAGE_D + 1) * 86400); });
           page(w.from)
             .then(() => { sigEmaPut(w.key, rows, w.from); })
-            .catch(e => { sigEmaErr = "could not load " + w.sym + " daily candles (" + (e.message || e) + ")"; sigEmaPut(w.key, [], w.from); })
+            // Candles read before stay; with none the row has no value there until a read gets through.
+            .catch(e => { const b = sigEmaBad.get(w.key), bad = { at: Date.now(), n: (b ? b.n : 0) + 1, sym: w.sym, why: e.message || String(e) }; if (!sigEmaData.get(w.key)) sigEmaPut(w.key, [], w.from); sigEmaBad.set(w.key, bad); })
             .finally(() => {
               sigEmaReading--; sigEmaBusy.delete(w.key); pump();
               if (redraw && !sigEmaDrawT) sigEmaDrawT = setTimeout(() => { sigEmaDrawT = 0; redraw(); }, sigEmaBusy.size ? 1500 : 200);
@@ -15052,7 +15109,7 @@
       else if (cnt) bits.push('keeps ' + cnt.keep + ' of ' + cnt.all + ' alerts');
       if (cnt && cnt.wait) bits.push('loading daily candles (' + cnt.wait + ' to go)');
       if (cnt && cnt.none) bits.push(cnt.none + ' with no EMA yet (' + (o.rule === 'ext' || o.rule === 'nochop' ? 'kept' : 'left out') + ')');
-      if (sigEmaErr && !(cnt && cnt.wait)) bits.push(sigEmaErr);
+      if (!(cnt && cnt.wait)) { const t = sigEmaSay(cnt ? cnt.old : 0); if (t) bits.push(t); }
       note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Changes this page only; a slot added on Auto trade takes it to the live bot.';
       bar.appendChild(note);
     }
@@ -15060,6 +15117,7 @@
     function sigEmaCounts(pairs, o) {
       const c = { all: pairs.length, keep: 0, none: 0, wait: 0, ok: [] };
       pairs.forEach(pr => { const v = sigEmaVal(pr.signal, o), y = sigEmaOk(v, o); if (v === undefined) c.wait++; else if (v === null) c.none++; if (y) c.keep++; c.ok.push(y); });
+      c.old = sigEmaOldN(pairs, o.src);
       return c;
     }
     // BTC volatility and ADX (v.327, lakky, 2026-12-16: "Add both", after the indicator research in
@@ -15158,6 +15216,7 @@
     function sigIndCounts(pairs, src, f, pass) {
       const c = { all: pairs.length, keep: 0, none: 0, wait: 0, ok: [] };
       pairs.forEach(pr => { const v = sigIndVal(pr.signal, src, f), y = pass(v); if (v === undefined) c.wait++; else if (v === null) c.none++; if (y) c.keep++; c.ok.push(y); });
+      c.old = sigEmaOldN(pairs, src);
       return c;
     }
     function sigIndNote(bar, id, cnt) {
@@ -15168,7 +15227,7 @@
       else if (cnt) bits.push('keeps ' + cnt.keep + ' of ' + cnt.all + ' alerts');
       if (cnt && cnt.wait) bits.push('loading daily candles (' + cnt.wait + ' to go)');
       if (cnt && cnt.none) bits.push(cnt.none + ' with no value yet (kept)');
-      if (sigEmaErr && !(cnt && cnt.wait)) bits.push(sigEmaErr);
+      if (!(cnt && cnt.wait)) { const t = sigEmaSay(cnt ? cnt.old : 0); if (t) bits.push(t); }
       note.innerText = bits.join(' · ') + (bits.length ? '. ' : '') + 'Changes this page only; a slot added on Auto trade takes it to the live bot.';
       bar.appendChild(note);
     }
@@ -16554,7 +16613,8 @@
     // v.347: one pass instead of six (it runs on every group of every table, 100+ times a report), each sum added in
     // the same order as before, so every figure is the same to the last digit. Best / worst no longer spread the list
     // into Math.max (which stops working past ~120k results).
-    function sigRunStats(rs) {
+    // ds: each result's day (any order), where the caller has them: se, the error of the average, then goes by day (sigDaySe).
+    function sigRunStats(rs, ds) {
       const n = rs.length;
       let gw = 0, sl = 0, tot = 0, nw = 0, nl = 0, best = -Infinity, worst = Infinity;
       let eq = 0, peak = 0, maxDD = 0, under = 0, longest = 0, ws = 0, ls = 0, maxWs = 0, maxLs = 0;
@@ -16571,8 +16631,9 @@
       }
       const gl = -sl, mean = n ? tot / n : null;
       let sq = 0; if (n > 1) for (let i = 0; i < n; i++) sq += (rs[i] - mean) * (rs[i] - mean);
-      const sd = n > 1 ? Math.sqrt(sq / (n - 1)) : null;
+      const sd = n > 1 ? Math.sqrt(sq / (n - 1)) : null, by = ds && n > 1 ? sigDaySe(rs, ds, mean) : null;
       return {
+        se: n > 1 ? Math.max(sd / Math.sqrt(n), by ? by.se : 0) : null, nd: by ? by.days : null,
         n, wins: nw, losses: nl, win: n ? nw / n * 100 : null, tot, avg: mean,
         avgWin: nw ? gw / nw : null, avgLoss: nl ? -gl / nl : null,
         payoff: nw && nl ? (gw / nw) / (gl / nl) : null,
@@ -16580,6 +16641,18 @@
         maxDD, longestDD: longest, recovery: maxDD > 0 ? tot / maxDD : null, maxWs, maxLs,
         best: n ? best : null, worst: n ? worst : null
       };
+    }
+    // How far the average can be off when a day's trades win or lose together (v.440, audit 2026-12-27): 20 trades of one falling day are
+    // nearer to one bet than to 20. Each day's distance from the average is added up first (error clustered by day), so the trades of a day
+    // count as separate only as far as they really went their own way. Null with one day.
+    function sigDaySe(rs, ds, mean) {
+      const m = new Map(); let last, sq = 0;
+      const n = rs.length; let run = 0;
+      for (let i = 0; i < n; i++) { const d = ds[i]; if (i && d !== last) { m.set(last, (m.get(last) || 0) + run); run = 0; } last = d; run += rs[i] - mean; }
+      if (n) m.set(last, (m.get(last) || 0) + run);
+      const G = m.size; if (G < 2) return null;
+      m.forEach(v => { sq += v * v; });
+      return { se: Math.sqrt(G / (G - 1) * sq) / n, days: G };
     }
     // The longest losing streak of a run of results, as sigRunStats counts it (0R ends one): n losses from place a to b and their R.
     // The dearest of equal ones.
@@ -16593,18 +16666,19 @@
     // Student's t for a 95% range with df degrees of freedom (1.96 for large samples;
     // a small one gets a wider range: 2.36 at df 7, 2.05 at df 29).
     function sigT95(df) { const z = 1.959964; return df >= 1 ? z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df * df) : Infinity; }
-    // 95% range of the average R: mean ± t × spread ÷ √n. Null under 2 results.
-    function sigMeanRange(st) { if (!st || st.n < 2 || st.sd == null) return null; const h = sigT95(st.n - 1) * st.sd / Math.sqrt(st.n); return { lo: st.avg - h, hi: st.avg + h }; }
+    // 95% range of the average R: mean ± t × its error (st.se: by day where the days are known, else spread ÷ √n, as results kept
+    // before v.440 have it). Null under 2 results.
+    function sigMeanRange(st) { if (!st || st.n < 2 || st.sd == null) return null; const h = sigT95((st.nd || st.n) - 1) * (st.se != null ? st.se : st.sd / Math.sqrt(st.n)); return { lo: st.avg - h, hi: st.avg + h }; }
     // Wilson 95% range of a win rate, in %.
     function sigWinRange(w, n) {
       if (!n) return null;
       const z = 1.96, p = w / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
       return { lo: Math.max(0, c - h) * 100, hi: Math.min(1, c + h) * 100 };
     }
-    // Two sets of results: is the gap in average R more than luck? Welch's t.
-    function sigGap(a, b) {
+    // Two sets of results: is the gap in average R more than luck? Welch's t. da, db: their days (see sigDaySe).
+    function sigGap(a, b, da, db) {
       if (a.length < 2 || b.length < 2) return null;
-      const sa = sigRunStats(a), sb = sigRunStats(b), se = Math.sqrt(sa.sd * sa.sd / a.length + sb.sd * sb.sd / b.length), gap = sa.avg - sb.avg;
+      const sa = sigRunStats(a, da), sb = sigRunStats(b, db), se = Math.sqrt(sa.se * sa.se + sb.se * sb.se), gap = sa.avg - sb.avg;
       return { gap, t: se > 0 ? gap / se : (gap > 0 ? Infinity : gap < 0 ? -Infinity : 0), a: sa, b: sb };
     }
     function sigGapWord(g) {
@@ -16644,7 +16718,7 @@
     }
     // rows: [{ d: the alert's date, r }], any order; cut: luckCut of the alerts in view.
     function luckOf(rows, cut) {
-      const st = sigRunStats(rows.map(x => x.r)), n = st.n, av = v => v.length ? sum(v) / v.length : null;
+      const st = sigRunStats(rows.map(x => x.r), rows.map(x => x.d)), n = st.n, av = v => v.length ? sum(v) / v.length : null;
       const a = cut == null ? [] : rows.filter(x => x.d <= cut).map(x => x.r), b = cut == null ? [] : rows.filter(x => x.d > cut).map(x => x.r);
       const o = { n, avg: st.avg, tot: st.tot, a: { n: a.length, avg: av(a) }, b: { n: b.length, avg: av(b) }, mr: sigMeanRange(st) };
       o.part = 'older 60% ' + (a.length ? rfmt(o.a.avg) : '—') + ' a trade (' + a.length + ') · newest 40% ' + (b.length ? rfmt(o.b.avg) : '—') + ' (' + b.length + ')';
@@ -16661,6 +16735,7 @@
       return o;
     }
     // Graded alerts ({ pr, o }) as luckOf rows.
+    const sigDays = graded => graded.map(x => x.pr.signal.date);
     const luckRows = graded => graded.map(x => ({ d: x.pr.signal.date, r: x.o.r }));
     // A row's mark: tap or hover says why. The icon is drawn by CSS (::before), so a row's text stays its own when read
     // or copied.
@@ -16740,7 +16815,7 @@
       const gCoin = graded.map(x => coinOf(x.pr.signal)), aCoin = all.map(pr => coinOf(pr.signal)); // once, not once per group (v.271)
       const grp = (label, sub, keep, k) => {
         const gs = graded.filter((x, i) => keep(gCoin[i])), rs = gs.map(x => x.o.r);
-        return { label, sub, k, alerts: aCoin.filter(keep).length, rs, st: sigRunStats(rs), lk: luckOf(luckRows(gs), cut) };
+        return { label, sub, k, alerts: aCoin.filter(keep).length, rs, st: sigRunStats(rs, sigDays(gs)), lk: luckOf(luckRows(gs), cut) };
       };
       const rk = sigCoinRank() === 'alerts' ? 'most alerts' : sigCoinRank() === 'vol' ? 'volume' : 'market cap';
       const groups = !all.length ? [] : [grp('All crypto', Object.keys(counts).length + ' coins', () => true, ''), grp('Top 3', t3.join(', '), inS(t3), 'top3'), grp('Top 5', t5.join(', '), inS(t5), 'top5'),
@@ -16750,7 +16825,7 @@
       // Crypto against xStocks, and what each broker lists (lakky, 2026-11-13), over every alert in view.
       const mgrp = (label, sub, test, k) => {
         const gs = gradedNn.filter(x => test(x.pr.signal)), rs = gs.map(x => x.o.r);
-        return { label, sub, k, alerts: nn.filter(pr => test(pr.signal)).length, rs, st: sigRunStats(rs), lk: luckOf(luckRows(gs), cut) };
+        return { label, sub, k, alerts: nn.filter(pr => test(pr.signal)).length, rs, st: sigRunStats(rs, sigDays(gs)), lk: luckOf(luckRows(gs), cut) };
       };
       const kindIs = k => g => symKind(g) === k;
       const markets = [mgrp('xStocks', 'tokenised US stocks', kindIs('stock'), 'xstock'), mgrp('Gold, silver, oil', '', kindIs('other'), null),
@@ -16758,10 +16833,11 @@
       if (!all.length) markets.unshift(mgrp('Crypto', 'coins', kindIs('coin'), 'crypto'));
       const each = !all.length ? [] : t5.concat(picks.filter(c => t5.indexOf(c) === -1)).map(c => grp(c, '', x => x === c, null));
       // Each group against the rest: { a, b (its name, the other side's), g: sigGap (null: too few to compare) }. xStocks against crypto the same way.
-      const vs = (a, set) => ({ a, b: 'the rest', g: sigGap(graded.filter(x => inS(set)(coinOf(x.pr.signal))).map(x => x.o.r), graded.filter(x => notS(set)(coinOf(x.pr.signal))).map(x => x.o.r)) });
+      const gapOf = (a, b) => sigGap(a.map(x => x.o.r), b.map(x => x.o.r), sigDays(a), sigDays(b));
+      const vs = (a, set) => ({ a, b: 'the rest', g: gapOf(graded.filter(x => inS(set)(coinOf(x.pr.signal))), graded.filter(x => notS(set)(coinOf(x.pr.signal)))) });
       const V = !all.length ? [] : [['Top 3', t3], ['Top 5', t5], ['Top 10 by volume', t10]].concat(t20.length < nCoins ? [['Top 20 by volume', t20]] : [], t30.length < nCoins && t30.length !== t20.length ? [['Top 30 by volume', t30]] : [], picks.length ? [['Your picks', picks]] : []).filter(x => x[1].length).map(x => vs(x[0], x[1]));
-      const sa = gradedNn.filter(x => symKind(x.pr.signal) === 'stock').map(x => x.o.r), sb = gradedNn.filter(x => symKind(x.pr.signal) === 'coin').map(x => x.o.r);
-      if (sa.length && sb.length) V.push({ a: 'xStocks', b: 'crypto', mk: 1, g: sigGap(sa, sb) });
+      const sa = gradedNn.filter(x => symKind(x.pr.signal) === 'stock'), sb = gradedNn.filter(x => symKind(x.pr.signal) === 'coin');
+      if (sa.length && sb.length) V.push({ a: 'xStocks', b: 'crypto', mk: 1, g: gapOf(sa, sb) });
       groups.forEach(g => { g.on = g.k != null && g.k === cur && !!(g.k || asset !== 'xstock'); }); markets.forEach(g => { g.on = g.k != null && (asset ? g.k === asset && !cur : g.k === cur); });
       return { groups, markets, each, vs: V, rk };
     }
@@ -16816,7 +16892,7 @@
       // The laptop / iPad / iPhone look draws its own report; the older one under it is hidden, so it is not built.
       if (plOn()) { withOutcomeCache(() => inSigScope(() => plReport(pairs))); return; }
       if (!graded.length) { host.innerHTML = head + '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
-      const rs = graded.map(x => x.o.r), st = sigRunStats(rs);
+      const rs = graded.map(x => x.o.r), st = sigRunStats(rs, sigDays(graded));
       const filled = pairs.filter(pr => pr.signal.filled === true).length, nofill = pairs.filter(pr => pr.signal.filled === false).length;
       const timeouts = pairs.filter(pr => pr.signal.outcome === "timeout").length;
       const first = graded[0].pr.signal.date, last = graded[graded.length - 1].pr.signal.date;
@@ -18852,7 +18928,8 @@
         add('real', 'The worst real stretch again', fmtSpan(day(d0), day(d0 + H - 1)), [estWalk(dr, j => at + j, H)], 0.5);
       }
       // The edge itself is weaker live than in the backtest: every trade makes the low end of the 95% range of the average.
-      const st = sigRunStats(B.rs), mr = sigMeanRange(st), sh = mr && mr.lo < st.avg ? mr.lo - st.avg : 0;
+      const dn = []; B.days.forEach((ix, j) => ix.forEach(i => { dn[i] = j; }));
+      const st = sigRunStats(B.rs, dn), mr = sigMeanRange(st), sh = mr && mr.lo < st.avg ? mr.lo - st.avg : 0;
       const rs2 = B.rs.map(x => x + sh), mv2 = mv ? mv.map((x, i) => !A.rk[i] ? x : cfg.mode === 'pct' ? Math.log(Math.max(1e-9, Math.exp(x) + sh * A.rk[i])) : x + sh * A.rk[i]) : null, dr2 = sh ? estDayRows({ days: B.days, rs: rs2 }, mv2) : dr;
       if (sh) add('edge', 'Live does worse than the backtest', rfmt(mr.lo) + ' a trade, not ' + rfmt(st.avg), sim(dr2), 0.5);
       add('p01', 'A very bad run', '1 in 100 does worse', usual, 0.01);
@@ -19840,9 +19917,10 @@
     }
     const bsOften = (sp, tdays, wait, now) => ({ days: sp.d, tdays, every: tdays ? sp.d / tdays : null, wait, now });
     // Numbers of one run of results (in the order they fired), as the card keeps them: sigRunStats plus the % moves.
-    function bsStats(rs, ps, alerts, ds) {
-      const run = sigRunStats(rs), j = v => v == null || !isFinite(v) ? null : v, mo = ds ? bsMonths(ds, rs) : { mneg: 0, mn: 0 };
-      return { ddp: fallPct(rs, BS_SAFE.f), mneg: mo.mneg, mn: mo.mn, alerts: alerts == null ? null : alerts, n: rs.length, wins: run.wins, losses: run.losses, win: run.win, tot: run.tot, avg: run.avg, sd: run.sd, avgWin: run.avgWin, avgLoss: run.avgLoss, payoff: run.payoff, pf: run.pf === Infinity ? 1e9 : run.pf, sqn: run.sqn,
+    // ds: each result's month, dn: its day (the error of the average goes by day).
+    function bsStats(rs, ps, alerts, ds, dn) {
+      const run = sigRunStats(rs, dn), j = v => v == null || !isFinite(v) ? null : v, mo = ds ? bsMonths(ds, rs) : { mneg: 0, mn: 0 };
+      return { ddp: fallPct(rs, BS_SAFE.f), mneg: mo.mneg, mn: mo.mn, alerts: alerts == null ? null : alerts, n: rs.length, wins: run.wins, losses: run.losses, win: run.win, tot: run.tot, avg: run.avg, sd: run.sd, se: run.se, nd: run.nd, avgWin: run.avgWin, avgLoss: run.avgLoss, payoff: run.payoff, pf: run.pf === Infinity ? 1e9 : run.pf, sqn: run.sqn,
         dd: run.maxDD, longDD: run.longestDD, ls: run.maxLs, ws: run.maxWs, best: j(run.best), worst: j(run.worst), totPct: ps.length ? sum(ps) : null, avgPct: ps.length ? sum(ps) / ps.length : null };
     }
     // The tab's numbers for these settings (sync), the exact way: the whole filter chain and every result worked out
@@ -19862,8 +19940,8 @@
         // Big wins (v.341) last, as the tab: a win over the row's R is left out of the numbers (lakky, 2026-12-21: Use showed other numbers).
         const bx = sigBigR(), rows = sigGraded(pairs).filter(x => !(bx && x.o.r > bx)), pOf = x => { const v = sigOutPct(x.pr); return v != null && isFinite(v) ? v : null; };
         const dOf = list => list.map(x => x.pr.signal.date || "");
-        const part = list => bsStats(list.map(x => x.o.r), list.map(pOf).filter(v => v != null), null, dOf(list));
-        const st = bsStats(rows.map(x => x.o.r), rows.map(pOf).filter(v => v != null), pairs.length, dOf(rows));
+        const part = list => bsStats(list.map(x => x.o.r), list.map(pOf).filter(v => v != null), null, dOf(list), dOf(list));
+        const st = bsStats(rows.map(x => x.o.r), rows.map(pOf).filter(v => v != null), pairs.length, dOf(rows), dOf(rows));
         // How often: the trades with a result and those still open, in the order they came.
         const kOf = pr => sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || ""), live = pairs.filter(pr => plState(pr)[0] === "open"), T = rows.map(x => x.pr).concat(live).map(pr => ({ g: pr.signal, k: kOf(pr) })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0).map(x => x.g);
         const pk = ph || c.bsPhase || "", sp = bsSpan(ctx, bp.cov, pk), ck = T.map(bsClockAt(ctx, pk)), dn = T.map(g => bsDn(g.date)), often = (k, ok) => bsFreq(T.map((g, i) => i).filter(i => ok(T[i])), ck, dn, sp[k]);
@@ -20068,7 +20146,7 @@
       const f0 = bsSet(c, ctx);
       if (!f0) return null;
       // Held to one kind of day, the other days' results are read only where the Losing phase or a limit hangs on them.
-      const e0 = bsRule(c, ctx), lpc = bsLpFull(c, ctx), lim = bsLimited(c), fr = lpc || lim ? f0 : bsDay(f0, u, c.bsPhase), need = bsFill(c, ctx, e0, fr), f1 = lim ? bsLimit(c, u, e0, fr) : fr, lx = lpc ? bsLpCut(lpc, u, e0, f1, bsLpE2(lpc, c, ctx, f1, need)) : null, f = bsDay(lx ? lx.f : f1, u, c.bsPhase), e = lx ? lx.e : e0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], a = [[], [], []], b = [[], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
+      const e0 = bsRule(c, ctx), lpc = bsLpFull(c, ctx), lim = bsLimited(c), fr = lpc || lim ? f0 : bsDay(f0, u, c.bsPhase), need = bsFill(c, ctx, e0, fr), f1 = lim ? bsLimit(c, u, e0, fr) : fr, lx = lpc ? bsLpCut(lpc, u, e0, f1, bsLpE2(lpc, c, ctx, f1, need)) : null, f = bsDay(lx ? lx.f : f1, u, c.bsPhase), e = lx ? lx.e : e0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], dn = [], a = [[], [], [], []], b = [[], [], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
       const sp = bsSpan(ctx, f0.cov, c.bsPhase), ck = bsCk(u, ctx, c.bsPhase), T = [], Ta = [], Tb = [];
       let alerts = 0;
       const bx = sigBigR();   // Big wins left out last, as the tab (bsEval)
@@ -20083,12 +20161,12 @@
         T.push(i); if (cut) (half[i] === 2 ? Tb : Ta).push(i);
         if (!(s & 2)) continue;
         const r = e.r[i], p = e.p[i], h = half[i] === 2 ? b : a;
-        rs.push(r); h[0].push(r); ds.push(u.mon[i]); h[2].push(u.mon[i]);
+        rs.push(r); h[0].push(r); ds.push(u.mon[i]); h[2].push(u.mon[i]); dn.push(u.dn[i]); h[3].push(u.dn[i]);
         if (cut2 && h === a) { const t = half[i] ? t2 : t1; t.n++; t.tot += r; }
         if (p === p) { ps.push(p); h[1].push(p); }
       }
       const often = (L, k) => bsFreq(L, ck, u.dn, sp[k]);
-      return { need, st: Object.assign(bsStats(rs, ps, alerts, ds), often(T, "st")), tr: cut ? Object.assign(bsStats(a[0], a[1], null, a[2]), often(Ta, "tr")) : null, te: cut ? Object.assign(bsStats(b[0], b[1], null, b[2]), often(Tb, "te")) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
+      return { need, st: Object.assign(bsStats(rs, ps, alerts, ds, dn), often(T, "st")), tr: cut ? Object.assign(bsStats(a[0], a[1], null, a[2], a[3]), often(Ta, "tr")) : null, te: cut ? Object.assign(bsStats(b[0], b[1], null, b[2], b[3]), often(Tb, "te")) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
     }
     // ---- the Losing phase in Best settings (v.336, lakky 2026-12-20: "in best settings loosing phase does not include") ----
     // The phase reads each taken trade's result, so like One trade per coin it is taken per set of rules: after
@@ -20494,9 +20572,9 @@
       { k: "up", rec: true, sub: "Steadier, more won", label: "Better than mine", tip: "Your settings now score 100. More R in the weaker half, more trades won, a smaller fall and fewer months lost each lift a mix above them", v: bsUp },
       { k: "steady", sub: "Wins in both halves", label: "Steady", tip: "Wins in both halves of the alerts, not one lucky stretch", v: bsSteady },
       // Sure R and Quality (lakky, 2026-12-20: "is there any alternate of best means"): both read how much the trades swing.
-      // Sure R = Total R minus 1.645 x the spread x root of the trades: the total in a bad-luck case (the 95% lower bound),
+      // Sure R = Total R minus 1.645 x its error (by day, sigDaySe; until v.440 the spread x root of the trades): the total in a bad-luck case (the 95% lower bound),
       // so few trades or wild swings score low. Quality = Van Tharp's SQN: root of the trades (100 at most) x Avg R / spread.
-      { k: "sure", sub: "Total R, bad-luck case", label: "Sure R", tip: "Total R in a bad-luck case (95% worst likely): few trades or big swings score low", v: s => s.n > 1 && s.sd != null ? s.tot - 1.645 * s.sd * Math.sqrt(s.n) : -Infinity },
+      { k: "sure", sub: "Total R, bad-luck case", label: "Sure R", tip: "Total R in a bad-luck case (95% worst likely): few trades or big swings score low", v: s => s.n > 1 && s.sd != null ? s.tot - 1.645 * (s.se != null ? s.se * s.n : s.sd * Math.sqrt(s.n)) : -Infinity },
       { k: "sqn", sub: "Avg R ÷ swings (SQN)", label: "Quality", tip: "Average R a trade divided by how much the trades swing, times the root of the trades (SQN): smooth results first", v: s => s.n > 1 && s.sd > 0 ? Math.sqrt(Math.min(s.n, 100)) * s.avg / s.sd : -Infinity },
       { k: "tot", sub: "Most R in total", label: "Total R", tip: "Most R in total", v: s => s.tot },
       { k: "avg", sub: "Most R a trade", label: "Avg R", tip: "Most R a trade", v: s => s.avg == null ? -Infinity : s.avg },
@@ -20942,6 +21020,7 @@
         if (trD.length < BS_FEW || !fold.from) { fold.few = true; continue; }
         BS.prog.step = "Walk-forward " + (k + 1) + " of " + BS_WF.length + ": searching up to " + cut;
         const fx = Object.assign({}, ctx, { cut, cut2: trD[Math.max(0, Math.floor(trD.length * BS_SPLIT) - 1)], memo: {} }), minTr = bsMinFor(trD.length);
+        const blind = bsRandom(ref, fx, inc, bsRng(20261227 + k));   // never your settings (see bsRun); Every mix tries them all, so it needs no start
         BS_SAFE.base = bsBase(await bsScore(cur0, fx));   // yours up to this cut only
         let pick = null, cands = null, m = mode;
         if (m === "all") {
@@ -20949,11 +21028,11 @@
           if (ex.over) m = "deep";
           else { cands = []; for (const c of ex.topTr) cands.push(await bsScore(c, fx)); cands.sort(bsCmp(opt.rank, "tr", minTr)); pick = cands[0] || null; }
         }
-        if (m === "quick") { pick = opt.five ? await bsQuickOf(bsBlindOf(ref, fx, inc, 20261220 + k), fx, "tr", inc, minTr, opt.rank) : (await bsGreedy(ref, fx, "tr", inc, minTr, opt.rank)).sc; cands = [pick]; }
+        if (m === "quick") { pick = await bsQuickOf(bsBlindOf(blind, fx, inc, 20261220 + k), fx, "tr", inc, minTr, opt.rank); cands = [pick]; }
         if (m === "deep" || m === "thor") {
-          const wide = m === "thor", rnd = bsRng(20261220 + k), st = [ref];
+          const wide = m === "thor", rnd = bsRng(20261220 + k), st = [blind];
           for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(ref, fx, inc, rnd));
-          st.push(...bsWide(ref, fx, inc));
+          st.push(...bsWide(blind, fx, inc));
           const b = await bsPasses(st, fx, "tr", inc, minTr, opt.rank, wide, BS_CLIMBS_WF, 20261220 + k); pick = b.sc; cands = b.cands;
         }
         if (opt.rob && pick) { const rb = await bsRobust(cands && cands.length ? cands : [pick], fx, "tr", inc, opt.rank, minTr); if (rb.list[0] && bsOk(rb.list[0], minTr, "tr")) pick = rb.list[0]; }
@@ -20994,7 +21073,8 @@
         if (!dims.length) { row.none = true; continue; }
         const minN = bsMinFor(alerts.length), minTr = bsMinFor(nTr), go = (st, sel, m) => mode === "quick" ? bsGreedy(st[0], ctx, sel, dims, m, opt.rank) : bsBeam(st, ctx, sel, dims, m, opt.rank, mode === "thor");
         const wide = bsWide(base, ctx, dims), full = (await go([bsPick(best.cfg, { bsPhase: p }), base].concat(wide), "st", minN)).sc;
-        const fair = (await go([base].concat(wide), "tr", minTr)).sc;
+        const st0 = bsBlindOf(bsRandom(base, ctx, dims, bsRng(20261227)), ctx, dims, 20261203);   // blind, as the fair test of the whole search
+        const fair = mode === "quick" ? await bsQuickOf(st0, ctx, "tr", dims, minTr, opt.rank) : (await go(st0, "tr", minTr)).sc;
         row.minN = minN; row.minTrain = minTr;
         if (bsOk(full, minN)) {
           // day: the BTC day Use puts on the tab for a pick with none. That kind, where the tab then shows these very trades; All days,
@@ -21090,7 +21170,7 @@
       return out;
     }
     // Quick from more than one start: one setting at a time from each, the best of them. One random start alone often ends outside every
-    // limit, and the walk-forward then has no pick. bsBlindOf: starts no saved strategy had a part in.
+    // limit, and the walk-forward then has no pick. bsBlindOf: starts neither your settings nor a saved strategy had a part in.
     const bsBlindOf = (c, ctx, inc, seed) => { const rnd = bsRng(seed); return [c, bsRandom(c, ctx, inc, rnd), bsRandom(c, ctx, inc, rnd)].concat(bsWide(c, ctx, inc)); };
     async function bsQuickOf(starts, ctx, sel, inc, minN, rank) {
       const got = [];
@@ -21146,7 +21226,7 @@
     function bsChecks(x) {
       const L = [], add = (k, l, ok, t) => L.push({ k, l, ok, t }), R = v => cxR(v, 2) + " a trade", te = x.test && x.test.n ? x.test : null, tr = x.train, wf = x.wf && x.wf.used ? x.wf : null, wa = wf && wf.n ? wf.tot / wf.n : null, rl = x.real, rb = x.rob && x.rob.n ? x.rob : null;
       add("fair", "Fair test", !te || x.fairOk == null && !tr ? null : x.fairOk != null ? x.fairOk : te.avg > 0 && te.avg >= tr.avg * 0.5 && te.n >= BS_MIN_N, !te ? "no trades on the newest 40%" : R(te.avg) + " on the newest 40%" + (tr ? ", " + R(tr.avg) + " on the older 60%" : "") + ". Must keep half" + (te.n < BS_MIN_N ? ", on " + BS_MIN_N + "+ trades" : ""));
-      const lo = te && te.sd != null && te.n > 1 ? te.avg - 1.645 * te.sd / Math.sqrt(te.n) : null;
+      const lo = te && te.sd != null && te.n > 1 ? te.avg - 1.645 * (te.se != null ? te.se : te.sd / Math.sqrt(te.n)) : null;
       add("luck", "Not just luck", lo == null ? null : lo > 0, lo == null ? "needs the newest 40%" : "even in a bad-luck case (1 in 20) the newest 40% makes " + R(lo) + ". Must stay above zero");
       add("wf", "Every stretch up", !wf ? null : wf.up === wf.used && wf.used === BS_WF.length, !wf ? "Walk-forward did not run" : wf.up + " of " + BS_WF.length + " walk-forward stretches made money. All must");
       add("wfr", "Walk-forward pays", wa == null ? null : wa >= BS_WF_AVG, wa == null ? "Walk-forward did not run" : R(wa) + " over all stretches. Must be " + cxR(BS_WF_AVG, 2) + " or more, as real costs take about " + RL_SLIP + "R");
@@ -21206,6 +21286,7 @@
             sigEmaLoad(cp, { src: "coin" }); sigEmaLoad(cp, { src: "btc" });
             for (let t = 0; sigEmaBusy.size && !BS.stop && t < BS_IND_WAIT; t += 250) await new Promise(res => setTimeout(res, 250));
             if (sigEmaBusy.size) { ctx.indPart = true; indDims.forEach(d => inc.splice(inc.indexOf(d), 1)); indNote.push((indDims.length ? indDims.map(d => d.label).join(", ") + " stayed as they are, and their" : "The EMA, BTC volatility and ADX") + " rows below are partly read: daily candles still loading (" + sigEmaBusy.size + " coins to go). Run it again in a minute."); }
+            const bad = sigEmaSay(0); if (bad) indNote.push("EMA, BTC volatility and ADX: " + bad + ". Run it again in a few minutes.");
           }
         }
         // The alerts in view now: they set the older 60% / newest 40% date cut and the fewest trades an option needs
@@ -21259,8 +21340,13 @@
         // 2) every setting it may change, together (the others stay from here on: bsUni)
         ctx.stay = dims.filter(d => inc.indexOf(d) === -1).map(d => d.id); ctx.U = {}; ctx.F = new Map(); ctx.R = new Map();
         if (ctx.share) { const k = all0.keep; if (k.U) { ctx.U = k.U; ctx.F = k.F; ctx.R = k.R; } else { k.U = ctx.U; k.F = ctx.F; k.R = ctx.R; } }
-        const blind = five ? bsRandom(ref, ctx, inc, bsRng(20261227)) : ref;
+        // Where every check on part of the dates starts (v.440): a random mix, never your settings or a saved strategy. Those were picked with
+        // the newest 40% in view, and a search that starts there finds them again (audit, 2026-12-27: +0.37R a trade against +0.02 to +0.20R).
+        const blind = bsRandom(ref, ctx, inc, bsRng(20261227));
         let full = null, trS = null, trCands = null, mode = opt.mode;
+        // A filter that stays was picked with every date in view, the newest 40% too: no blind start takes that out of the checks (v.440).
+        const kept = dims.filter(d => inc.indexOf(d) === -1 && !d.rule && ["chan", "mkt", "asset"].indexOf(d.id) === -1 && String(d.key(ref)) !== String(d.key(bsPick(ref, BS_NOFILT)))).map(d => d.label);
+        if (inc.length && kept.length) res.notes.push("The Fair test cannot test " + kept.join(", ") + ": you set " + (kept.length === 1 ? "it" : "them") + " to Stays, and picked " + (kept.length === 1 ? "it" : "them") + " knowing these dates. So the real result may be lower. May change tests " + (kept.length === 1 ? "it" : "them") + " too.");
         if (!inc.length) res.notes.push("Every setting stays as it is, so there is nothing to search: set the ones it may change to May change.");
         else {
           if (mode === "all") {
@@ -21282,7 +21368,7 @@
             BS.prog.step = "Quick: one setting at a time";
             full = five ? await bsQuickOf(five.list.map(x => x.cfg), ctx, "st", inc, res.minN, opt.rank) : (await bsGreedy(ref, ctx, "st", inc, res.minN, opt.rank)).sc;
             BS.prog.step = "Out-of-sample check: the same search on the older 60% only";
-            trS = five ? await bsQuickOf(bsBlindOf(blind, ctx, inc, 20261203), ctx, "tr", inc, res.minTrain, opt.rank) : (await bsGreedy(ref, ctx, "tr", inc, res.minTrain, opt.rank)).sc;
+            trS = await bsQuickOf(bsBlindOf(blind, ctx, inc, 20261203), ctx, "tr", inc, res.minTrain, opt.rank);
           }
           if (mode === "deep" || mode === "thor") {
             const wide = mode === "thor", nS = wide ? BS_STARTS_T : BS_STARTS, rnd = bsRng(20261202), starts = [ref];
@@ -21296,7 +21382,7 @@
             BS.prog.step = (wide ? "Thorough" : "Deep") + ": every setting together";
             full = (await bsPasses(starts, ctx, "st", inc, res.minN, opt.rank, wide, BS_CLIMBS, 20261202)).sc;
             // The check may not start from anything the newest 40% helped pick (each setting's own best did).
-            // With your saved strategies in it, it starts from random mixes only: they were picked with those alerts too.
+            // Nor from your settings or a saved strategy (blind): random mixes only.
             const st2 = [blind];
             for (let i = 0; i < nS; i++) st2.push(bsRandom(ref, ctx, inc, rnd));
             st2.push(...bsWide(blind, ctx, inc));
@@ -21453,7 +21539,7 @@
         // The scored mixes are not needed any more: the parts below score their own (v.380; the tests keep them to look at: BS.keepMemo).
         if (!BS.keepMemo) ctx.memo = {}; [pool0, pool1, pool, okAll, okPool, pacePool].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
         // 7b) walk-forward: the same search (and pick) on the past only, traded on the stretch after it, 4 times
-        res.wf = opt.wf ? await bsWalk(ctx, cur0, blind, inc, opt, mode, dates) : null;
+        res.wf = opt.wf ? await bsWalk(ctx, cur0, ref, inc, opt, mode, dates) : null;
         // 8) bull, bear and sideways BTC days: the best mix on each, and a search of its own for each
         res.phases = BS.noPhases ? { rows: [] } : await bsPhases(res, ctx, cur0, ref, inc, opt, mode);
         BS.prog.step = "Done";
@@ -22193,7 +22279,7 @@
         '<b>Bull, bear &amp; sideways:</b> the best mix on each kind of BTC day, and a search of its own for each kind of day, with its own fair test. Every mix runs on every day, as on the tab, and only its trades on that kind of day count (BTC day stays free: on a bullish day With trend means buys only). Crypto only.',
         'Alerts with no trade are left out of every number and counted in the Data line: entry never reached, still open, no price data, and a stop on the wrong side of the entry (bad data).',
         'Only settings the tab can really show (no crypto market on an NSE channel, no Coins where there are no coins, no level without alerts).',
-        '<b>Fair test:</b> the same search on the older 60% of the alerts only, then read on the newest 40% it never saw. This is the number to trust.',
+        '<b>Fair test:</b> the same search on the older 60% of the alerts only, then read on the newest 40% it never saw. It starts from random settings, never from yours: those were picked with the newest 40% in view. A filter on Stays is not tested. This is the number to trust.',
         '<b>Walk-forward:</b> the same test ' + BS_WF.length + ' times: learn from the past, trade the next stretch, move on. Stretches up = how many of them made money.',
         '<b>Rating out of 10:</b> the R a trade in that test, on one fixed scale: 10 = +0.40R or more, 5 = +0.20R, 1 = +0.04R or less, or a loss. Under ' + BS_MIN_N + ' trades gets no rating.',
         '<b>Better than mine</b> scores your settings 100 on the same dates. More R at the weaker half\'s pace, more trades won, a smaller fall and fewer months lost lift a mix above it. Winning less often than yours costs it extra.',
@@ -23231,7 +23317,7 @@
       });
       const row = (k, v, mine, w) => {
         const g = v && !w.hide ? v.graded : [], ts = (mine || []).map(x => x.p), st = plStat(g), ps = g.map(x => pctOfR(x.o.r, slPct(x.pr.signal))).filter(p => p != null);
-        return { k, st, wait: w.n, go: w.go, cand: w.cand, hide: w.hide, rs: g.map(x => x.o.r), days: new Set(ctx.own ? (mine || []).map(x => x.d) : g.map(x => x.pr.signal.date)).size, p: ps.length ? avg(ps) : null, pt: ps.length ? sum(ps) : null,
+        return { k, st, wait: w.n, go: w.go, cand: w.cand, hide: w.hide, rs: g.map(x => x.o.r), ds: sigDays(g), td: (mine || []).map(x => x.d), days: new Set(ctx.own ? (mine || []).map(x => x.d) : g.map(x => x.pr.signal.date)).size, p: ps.length ? avg(ps) : null, pt: ps.length ? sum(ps) : null,
           lk: g.length ? luckOf(luckRows(g), luckCut(v.pairs)) : null, ts, me: sigRunStats(ts) };
       };
       const out = { day: {}, mv: {}, mvOn, trades: T.length, nse: (ctx.pairs || []).length - all.length };
@@ -23281,7 +23367,7 @@
       const x = own ? w.me : w.st, y = own ? a.me : a.st, f = v => own ? signedMoney(v, cur) : plRR(v), what = own ? "trades" : "alerts";
       if (!x.n && !y.n) return ["", 'No ' + (own ? "closed trades" : "graded alerts") + ' to compare yet.', ""];
       if (x.n < 10 || y.n < 10) return ["", 'Too few to compare here: ' + x.n.toLocaleString("en-US") + ' ' + what + ' with ' + txt + ', ' + y.n.toLocaleString("en-US") + ' against it.', ""];
-      const g = sigGap(own ? w.ts : w.rs, own ? a.ts : a.rs), win = g.gap >= 0, b = win ? x : y, luck = Math.abs(g.t) >= 2 ? "likely real, not luck" : Math.abs(g.t) >= 1 ? "maybe, needs more " + what : "could be luck";
+      const g = sigGap(own ? w.ts : w.rs, own ? a.ts : a.rs, own ? w.td : w.ds, own ? a.td : a.ds), win = g.gap >= 0, b = win ? x : y, luck = Math.abs(g.t) >= 2 ? "likely real, not luck" : Math.abs(g.t) >= 1 ? "maybe, needs more " + what : "could be luck";
       if (Math.abs(g.t) < 0.5) return ['With ' + txt + ' or against it makes no clear difference:', ' ' + f(x.avg) + ' a trade with it, ' + f(y.avg) + ' against it.', ""];
       return [(win ? "With " : "Against ") + txt + (b.avg > 0 ? " does better:" : " loses less:"), ' ' + f(b.avg) + ' a trade, ' + f((win ? y : x).avg) + (win ? " against it" : " with it") + ' (' + luck + ').', b.avg > 0 ? " up" : " dn"];
     }
@@ -26377,9 +26463,10 @@
     // (id, taken) => which of keys is that alert ("" when none is); taken: keys already matched.
     function botKeyNear(keys) {
       const own = {}, by = {};
-      keys.forEach(k => { const x = botKeyOf(k); own[k] = 1; (by[x.base] || (by[x.base] = [])).push({ k, t: x.t }); });
+      // k2: the key itself or one of its copies (v.440: one candle through two lines is one alert here, the bot's order can be on either).
+      keys.forEach(k => sigTwinKeys(k).forEach(k2 => { const x = botKeyOf(k2); own[k2] = own[k2] || k; (by[x.base] || (by[x.base] = [])).push({ k, t: x.t }); }));
       return (id, taken) => {
-        if (own[id]) return id;
+        if (own[id]) return own[id];
         const x = botKeyOf(id), far = y => Math.abs(y.t - x.t), L = (by[x.base] || []).filter(y => far(y) <= 86400 && !(taken && taken[y.k]));
         return L.length ? L.reduce((a, b) => far(b) < far(a) ? b : a).k : "";
       };
@@ -29834,7 +29921,7 @@
       });
       let wait = 0;
       Object.values(bySet).forEach(g => {
-        const s2 = Object.assign({}, g.s, { cfg: Object.assign({}, g.s.cfg, BOT_SKIP_OPEN), keep: sig => !!g.ids[botKeyOf(sig.key || sig.id).base] });
+        const s2 = Object.assign({}, g.s, { cfg: Object.assign({}, g.s.cfg, BOT_SKIP_OPEN), keep: sig => sigTwinKeys(sig.key || sig.id).some(k => g.ids[botKeyOf(k).base]) });
         let items = [];
         try { items = botSetItems(s2, c, botSkipWide(range), load); } catch (e) { items = []; }
         const byKey = {}, seen = {}; items.forEach(it => { if (it.key && !byKey[it.key]) byKey[it.key] = it; });
@@ -31759,6 +31846,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-27.440', pr: 343, title: 'More honest numbers: 4 loopholes closed', pts: ['One candle that breaks two or three trendlines of a coin counts as one trade, not two or three. TL Grade A with trend 2.5R: 862 trades and +430R before, 794 trades and +390R now.', 'Best settings: Fair test and Walk-forward start from random settings, never from yours, and a note names the filters they cannot test. The luck checks count the trades of one day together, so the likely range is wider.', 'EMA, BTC volatility and ADX read their daily prices again when a new day closes or a read failed. Before, they were read once a visit and a failed read let every trade through without a word.'] },
       { v: '2026-12-27.439', pr: 342, title: 'Best settings: new, simpler page', pts: ['Six buttons instead of 16: Answer, Can I trust it?, Its trades, Other mixes, Past searches, Set up. Each opens its own small row of pages, and no number was dropped.', 'The answer comes first: keep yours or switch, four big numbers, the 7 checks, and only the part of a setting that changes. While it searches you see each step and how long it took.', 'Set up is one line per choice with Change. Long tables show their main columns; All columns brings back the rest.'] },
       { v: '2026-12-27.438', pr: 341, title: 'Compare strategies: Most coins', pts: ['Results over has Most coins (41+) after 1M: every column on the same dates as the Most coins button, 13 Sep 2024 to today for crypto trendlines.', 'Net R by period has a Most coins row too.'] },
       { v: '2026-12-27.437', pr: 340, title: 'Most coins: only the dates with 41 or more coins', pts: ['New button beside Live bot on Fib and Trendline: Most coins (41+). It starts the Period on the day at least 41 of your coins had alerts: 13 Sep 2024 on your crypto trendlines. There were 25 at the end of 2023. Tap again for All dates.', 'Best settings, two new pages under Other mixes: Most coins and All vs Most coins. One search on All dates (Every way, a single search or a kept one) now shows its mixes on both, with no second search. To search those dates alone: Options, Dates.', 'Backtest report, Trade frequency: the Coins of each year now show its start and its end, like 25-41.'] },
@@ -32323,7 +32411,7 @@
       return '<div class="pl-chart' + (withDd ? '' : ' nodd') + '">' + h + '</div>';
     }
     // Stats of a group of graded rows.
-    const plStat = xs => sigRunStats(xs.map(x => x.o.r));
+    const plStat = xs => sigRunStats(xs.map(x => x.o.r), sigDays(xs));
     function plGroups(graded, keyFn, order) {
       const m = new Map();
       graded.forEach(x => { const k = keyFn(x.pr.signal, x.o); if (k == null || k === '') return; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
@@ -32692,7 +32780,7 @@
     // How long a view is: "3 years 7 months", or days under two months.
     const cxLong = (a, b) => { const z = b + 1, m = (cxY(z) - cxY(a)) * 12 + cxM(z) - cxM(a) - (cxAt(z).getUTCDate() < cxAt(a).getUTCDate() ? 1 : 0); return m < 2 ? cxN(b - a + 1, 'day') : [m >= 12 ? cxN(Math.floor(m / 12), 'year') : '', m % 12 ? cxN(m % 12, 'month') : ''].filter(Boolean).join(' '); };
     const cxWait = (a, b) => b - a < 365 ? cxN(b - a, 'day') : cxLong(a, b - 1), cxBack = f => f.up == null ? 'not back yet' : f.c === f.a ? 'new high the same day' : 'new high after ' + cxWait(f.a, f.c);
-    const cxStat = xs => sigRunStats(xs.map(x => x.r));
+    const cxStat = xs => sigRunStats(xs.map(x => x.r), xs.map(x => x.d));
     const cxDays = T => { const m = new Map(); T.forEach(x => { const g = m.get(x.d); if (g) g.push(x); else m.set(x.d, [x]); }); return m; };
     // One group in a line, for the tap line under the chart.
     function cxSay(xs) {
@@ -35241,7 +35329,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     }
     // What the tiles on top show with each one picked. It reads every alert held, other timeframes too, so it runs in the background, and again
     // only when alerts or prices came in (mixTabKey).
-    const mixTabKey = () => [state.signals.length, Object.keys(tgtCache()).length, Object.keys(tgtLive).length, sigEmaData.size].join("|");
+    const mixTabKey = () => [state.signals.length, Object.keys(tgtCache()).length, Object.keys(tgtLive).length, sigEmaGen].join("|");
     async function mixTabs(M) {
       const key = mixTabKey(), tab = {}, pair = q => [q.st.n, q.st.tot];
       let wait = 0;

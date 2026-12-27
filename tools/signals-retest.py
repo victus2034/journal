@@ -20,6 +20,8 @@ Which alerts (each rule lakky's):
 - Only symbols the scanner still watches (its config.py lists: crypto, gold / silver, xStocks)
   and NSE from 1 Sep 2026.
 - Every alert's time is its IST minute.
+- One candle that breaks several trendlines of a coin sends an alert for each, with the same entry and
+  stop: one trade, so only the first by key counts (v.440, lakky's audit of 27 Dec 2026).
 
 Filters, in the tab's order: Level / Levels on / Type (fib: the level it entered at, from the
 record; Level = every fib played at that level - its own alert or the scanner's what-if, same
@@ -393,10 +395,22 @@ def load_fixture(path):
     D.now = fx["now"]
     D.series = {k: series_from(rows, D.now) for k, rows in fx["candles"].items()}
     D.nse_files = fx.get("nse") or {}
-    D.alerts = [a for a in (fibtl_alert(r, fx["results"], None, None) for r in fx["records"] if r.get("market") in ("crypto", "nse")) if a]
+    D.alerts = one_per_break([a for a in (fibtl_alert(r, fx["results"], None, None) for r in fx["records"] if r.get("market") in ("crypto", "nse")) if a])
     D.kinds = None  # every symbol is watched
     D.dcx, D.delta, D.vol = set(), set(), {}
     return D
+
+
+def one_per_break(alerts):
+    """Trendline breaks with the same coin, timeframe, side, day, entry and stop: the first by key stays."""
+    def same(a):
+        return (a["raw"], a["tf"], a["side"], a["date"], a["entry"], a["stop"]) if a["kind"] == "trendline" and a["brk"] else None
+    first = {}
+    for a in alerts:
+        k = same(a)
+        if k and (k not in first or a["key"] < first[k]):
+            first[k] = a["key"]
+    return [a for a in alerts if not same(a) or first[same(a)] == a["key"]]
 
 
 def load_snapshot(data, nse_dir, config, research):
@@ -472,7 +486,7 @@ def load_snapshot(data, nse_dir, config, research):
         elif D.kinds is not None and base_of(a["raw"]) not in D.kinds:
             continue  # a symbol the scanner no longer watches
         out.append(a)
-    D.alerts = out
+    D.alerts = one_per_break(out)
     return D
 
 
