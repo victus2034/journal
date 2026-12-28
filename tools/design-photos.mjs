@@ -41,7 +41,7 @@ async function openNow([dev, w, h, dpr, touch], theme) {
   const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: touch, hasTouch: touch, timezoneId: 'Asia/Kolkata' });
   await ctx.addInitScript(([t, by]) => {
-    window.__oldLook = false; window.__sigAllRows = false; localStorage.setItem('tapeAndTarget.theme', t);
+    window.__scannerOpen = true; window.__oldLook = false; window.__sigAllRows = false; localStorage.setItem('tapeAndTarget.theme', t);
     const Real = Date, at = () => Real.now() + by; window.Date = new Proxy(Real, { construct: (D, a, n) => Reflect.construct(D, a.length ? a : [at()], n), apply: () => new Real(at()).toString(), get: (D, k) => k === 'now' ? at : Reflect.get(D, k) });
   }, [theme, fx.now * 1000 - Date.now()]);
   await ctx.route(u => !u.href.startsWith(base), r => {
