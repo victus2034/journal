@@ -106,7 +106,7 @@ async function inventory() {
       }
     } catch (e) { errors.push(name + ': ' + e.message.slice(0, 160)); }
   }
-  const filters = await page.evaluate(() => [...document.querySelectorAll('#view-signals .sig-row')].map(r => ({ k: r.dataset.k, text: (r.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 260) })));
+  const filters = await page.evaluate(() => [...document.querySelectorAll('#view-signals .sig-row')].map(r => ({ k: r.dataset.k, label: ((r.querySelector('.sig-l,.sig-lbl,span,label') || {}).textContent || '').trim(), text: [...new Set([...r.querySelectorAll('button,option')].map(b => (b.textContent || '').replace(/\s+/g, ' ').replace(/(?<=[a-z ])\d+$/i, '').trim()).filter(Boolean))].join(', ') })));
   const shell = await page.evaluate(() => [...document.querySelectorAll('header button,.mnav button')].map(b => (b.innerText || b.title || b.getAttribute('aria-label') || '').trim()));
   fs.writeFileSync(path.join(OUT, 'inventory.json'), JSON.stringify({ filters, shell, views: out, errors }, null, 1)); console.log(out.length + ' views listed'); await ctx.close();
 }
