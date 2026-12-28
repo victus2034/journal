@@ -66,12 +66,32 @@ function readWeek({ from, to, lead }) {
       busy: orders.some(o => o.coin === x.coin && o.t <= x.t && (o.open || o.end > x.t)) };
   });
   const live = state.ui.botLive || {};
-  return { orders, skips, missed, wait, read: !!(state.ui.botOrders && state.ui.botOrders.read && !state.ui.botOrders.err && state.ui.botHist && !state.ui.botHist.err), fx: botFx(), kill: !!(live.kill && live.kill.tripped), on: Object.keys(on), alerts: Object.keys(items).length };
+  return { orders, skips, missed, wait, fx: botFx(), kill: !!(live.kill && live.kill.tripped), on: Object.keys(on), alerts: Object.keys(items).length };
 }
 
-export async function collectWeek({ page }, wk) {
-  await page.evaluate(() => { switchTab('signals'); setSigKind('auto'); return Promise.all([botOrdersKick(true), botSetKick(true), botHistKick(true)]); });
-  await settled(page);
+// Runs in the page. What of the bot could not be read from GitHub, and why; '' = all of it was.
+function botUnread() {
+  const u = state.ui, say = (c, what) => !c || !c.read ? what + ': no answer' : c.err ? what + ': ' + c.err : '';
+  return [say(u.botOrders, 'its trades'), say(u.botSaved, 'its settings'), say(u.botHist, 'its older settings')].filter(Boolean).join(', ');
+}
+// The bot's files are some 20 reads from GitHub, one after the other. One that failed used to lose the whole message
+// (27 Dec 2026, the first Sunday), so they are read again, up to TRIES times, a little later each time.
+const TRIES = 4;
+async function readBot(page, pause) {
+  for (let i = 1; ; i++) {
+    await page.evaluate(() => Promise.all([botOrdersKick(true), botSetKick(true), botHistKick(true)]));
+    await settled(page, i === 1 ? 240000 : 60000);
+    const bad = await page.evaluate(botUnread);
+    if (!bad || i >= TRIES) return bad;
+    console.log(`Try ${i} of ${TRIES}, not read: ${bad}`);
+    await page.waitForTimeout(i * pause);
+  }
+}
+
+export async function collectWeek({ page }, wk, pause = 10000) {
+  await page.evaluate(() => { switchTab('signals'); setSigKind('auto'); });
+  const bad = await readBot(page, pause);
+  if (bad) return { read: false, bad };
   await page.evaluate(() => mktFetch().then(() => mvFetch()));
   let d = null;
   for (let i = 0; i < 12; i++) {
@@ -79,7 +99,7 @@ export async function collectWeek({ page }, wk) {
     const quiet = await settled(page, 60000);
     if (quiet && !d.wait && i) break;
   }
-  return page.evaluate(readWeek, { ...wk, lead: LEAD });
+  return { ...await page.evaluate(readWeek, { ...wk, lead: LEAD }), read: true, bad: '' };
 }
 
 // ---- the message ----
@@ -155,7 +175,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try { d = await collectWeek(h, wk); } finally { await h.close(); }
   if (h.errors.length) console.log('Page errors:', h.errors.slice(0, 3).join(' | '));
   // The bot's log not read = no message: "no trades" would be wrong. The next try of the day sends it.
-  if (!d.read) { console.log("::error::Weekly summary not sent: could not read the bot's log"); process.exit(1); }
+  if (!d.read) { console.log(`::error::Weekly summary not sent: could not read the bot's log (${d.bad})`); process.exit(1); }
   const m = weekMessage(d, wk);
   if (dry) { console.log(m.title + '\n' + m.message); process.exit(0); }
   const why = await sendPush(cfg, m);

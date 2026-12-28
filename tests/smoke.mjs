@@ -16129,8 +16129,10 @@ async function weeklySummaryRun() {
     [brk2]: { id: brk2, pair: 'B-ADA_USDT', symbol: 'ADAUSD', side: 'short', status: 'error', placed_ts: sec('2026-10-23T05:35:00'), sent_ts: sec('2026-10-23T05:31:00'), reason: 'CoinDCX: HTTP 400 {"message":"Insufficient funds"}' } } };
   const set = JSON.stringify({ version: 1, at: '2026-09-01T00:00:00Z', settings: { fib: false, trend: false } }), json = v => ({ contentType: 'application/json', body: JSON.stringify(v) });
   const state = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
-  const writes = [];
+  const writes = [], drop = { log: 1, dates: 1 };   // the bot's log and its settings' dates each fail once: read again, not given up (27 Dec 2026)
   const answer = u => {
+    if (/coindcx_live_state\.json$/.test(u.pathname) && drop.log-- > 0) return { status: 502, body: '' };
+    if (/\/commits$/.test(u.pathname) && drop.dates-- > 0) return { status: 403, body: '{}' };
     if (u.pathname.includes('/scanner-runtime-state/')) return { body: state[u.pathname.split('/').pop()] || '' };
     if (/history\/candles/.test(u.pathname)) {
       const q = u.searchParams, a = +q.get('start'), b = +q.get('end');
@@ -16147,16 +16149,16 @@ async function weeklySummaryRun() {
   try {
     h = await openLive({ file, token: 't', repo: 'victus/sync', answer, now: fx.now * 1000 });
     h.page.on('response', r => { if (!/^(GET|OPTIONS)$/.test(r.request().method())) writes.push(r.url()); });
-    const wk = weekRange(0, '2026-10-24'), got = await collectWeek(h, wk), msg = weekMessage(got, wk);
+    const wk = weekRange(0, '2026-10-24'), got = await collectWeek(h, wk, 500), msg = weekMessage(got, wk);
     const b = got.orders[0] && got.orders[0].bt, x = got.missed.find(y => y.coin === 'ADA');
-    check(got.read && !got.wait && got.orders.length === 1 && got.on.join() === 'TL breaks', 'the week read: ' + JSON.stringify(got).slice(0, 600));
+    check(got.read && drop.log < 0 && drop.dates < 0 && !got.wait && got.orders.length === 1 && got.on.join() === 'TL breaks', 'the week read: ' + JSON.stringify(got).slice(0, 600));
     check(b && b.st === 'closed' && isFinite(b.r) && x && x.cat === 'error' && !x.busy, 'the bot\'s trade next to the backtest\'s, the unpaid one missed: ' + JSON.stringify([got.orders, got.missed]).slice(0, 600));
     check(/^Bot 18–24 Oct: −1\.0R/.test(msg.title) && /ADA sell −1\.0R, backtest [+−]?\d/.test(msg.message) && /MISSED: 1 trade[^]*ADA sell [^\n]*not enough money/.test(msg.message), 'its message: ' + msg.title + '\n' + msg.message);
     const wrote = await h.page.evaluate(() => fetch('https://api.github.com/x', { method: 'PUT', body: '1' }).then(() => 1, () => 0));
     check(wrote === 0 && !writes.length && !h.errors.length, 'the page only reads: ' + JSON.stringify([wrote, writes, h.errors]));
   } catch (e) { errs.push('page: ' + (e.stack || e.message).slice(0, 400)); } finally { if (h) await h.close(); fs.rmSync(dir, { recursive: true, force: true }); }
   if (errs.length) failures.push('Weekly summary:\n     ' + errs.join('\n     '));
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekly summary: the week, the words, bot next to backtest on the real page, read only' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekly summary: the week, the words, bot next to backtest on the real page, a failed read tried again, read only' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
 }
 
 // Phone alerts (v.208): the Delta and CoinDCX imports read `push` from journal.json

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-27.444">
+  <meta name="app-version" content="2026-12-28.445">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -31871,6 +31871,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-28.445', pr: 348, title: 'Weekly bot summary: reaches your phone', pts: ['When GitHub does not give the bot\'s log at once, the summary reads it again, up to 4 times. Before, one failed read lost the message.', 'If it still cannot read it, the run says what was missing.'] },
       { v: '2026-12-27.444', pr: 347, title: 'Alert log: open trades say why they are open', pts: ['An open trade now shows how many days it has run, the price now, its R now and the best R it reached. Before, the row was only dashes and looked stuck.', 'TRX of 1 Nov is truly open: it fell to 0.25367, just short of its target at 0.25273, and never reached its stop.', 'No result changed: an open trade still counts in the totals only when it closes.'] },
       { v: '2026-12-27.443', pr: 346, title: 'Past trades: what your strategy would take', pts: ['Signals → Auto trade → Past trades now shows the trades the strategy on now would have taken in the Period you pick, with the result. Old real trades are gone from it.', 'With no trade in the Period it says why the alerts were skipped, and shows the last trade before it.', 'A trade is the same in every Period. Trades your limits left out are counted beside it.'] },
       { v: '2026-12-27.442', pr: 345, title: 'Past trades: exit prices, latest 20 only', pts: ['Every exit said "not saved" until the bot\'s file was read again: the page now reads it as you open it, and takes an exit the bot did not write down from your imported fills.', 'It shows the latest 20 trades of the Period, 10 to a page, and every number on the page counts those same trades. For older ones pick a month.', 'The bot\'s own test orders are not strategy trades, so they are not counted; the page says so.'] },
