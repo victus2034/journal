@@ -1,12 +1,12 @@
 // Photos and measurements of every main page, on made-up sample trades and the tests' own alerts (no real data), at
 // iPhone, iPad and laptop size, light and dark. Run by .github/workflows/design-photos.yml on the redesign branch only.
-//   node tools/design-photos.mjs now     the app as it is     -> design-out/now/*.png + design-out/now.json
-//   node tools/design-photos.mjs new     design/*.html        -> design-out/new/*.png + design-out/new.json
+//   node tools/design-photos.mjs now     the app as it is     -> design-out/now/*.jpg + design-out/now.json
+//   node tools/design-photos.mjs new     design/*.html        -> design-out/new/*.jpg + design-out/new.json
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), WHAT = process.argv[2] || 'now', OUT = path.join(ROOT, 'design-out');
 fs.mkdirSync(path.join(OUT, WHAT), { recursive: true });
-const SIZES = [['iphone', 393, 852, 3, true], ['ipad', 820, 1180, 2, true], ['laptop', 1440, 900, 1, false]], THEMES = ['light', 'dark'];
+const SIZES = [['iphone', 393, 852, 2, true], ['ipad', 820, 1180, 2, true], ['laptop', 1440, 900, 1, false]], THEMES = ['light', 'dark'];
 const server = http.createServer((q, r) => {
   const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0]));
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
@@ -71,7 +71,7 @@ async function now([dev, w, h, dpr, touch], theme) {
   for (const [name, go] of PAGES) {
     const t = await page.evaluate(new Function('return (async()=>{const t=performance.now();try{(' + go + ')()}catch(e){return "ERR "+e.message}const d=performance.now()-t;scrollTo(0,0);await new Promise(r=>setTimeout(r,500));return Math.round(d)})()'));
     result.push({ dev, theme, page: name, ms: t, boot, ...(await page.evaluate(measure)) });
-    if (/^(home|signals|report|best|auto|analysis|calc|books|alerts)$/.test(name)) await page.screenshot({ path: path.join(OUT, 'now', name + '-' + dev + '-' + theme + '.png') });
+    if (/^(home|signals|report|best|auto|analysis|calc|books|alerts)$/.test(name)) await page.screenshot({ path: path.join(OUT, 'now', name + '-' + dev + '-' + theme + '.jpg'), type: 'jpeg', quality: 82 });
   }
   await ctx.close();
 }
@@ -82,7 +82,7 @@ async function mock([dev, w, h, dpr, touch], theme) {
   for (const [d, p] of shots) {
     await page.goto(base + 'design/index.html?d=' + d + '&p=' + p + '&t=' + theme); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(80);
     result.push({ design: d, page: p, dev, theme, ...(await page.evaluate(measure)) });
-    await page.screenshot({ path: path.join(OUT, 'new', d + '-' + p + '-' + dev + '-' + theme + '.png') });
+    await page.screenshot({ path: path.join(OUT, 'new', d + '-' + p + '-' + dev + '-' + theme + '.jpg'), type: 'jpeg', quality: 82 });
   }
   await ctx.close();
 }
