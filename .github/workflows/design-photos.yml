@@ -25,7 +25,9 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
       - run: npx playwright install --with-deps chromium
       - run: node tools/design-photos.mjs now
-        if: ${{ !hashFiles('design/index.html') }}
+        if: ${{ !hashFiles('design-out/now.json') }}
+      - run: node tools/design-photos.mjs inventory
+        if: ${{ !hashFiles('design-out/inventory.json') }}
       - run: node tools/design-photos.mjs new
         if: ${{ hashFiles('design/index.html') }}
       # Kept on this branch, so they can be looked at from anywhere. The folder goes before any merge.
