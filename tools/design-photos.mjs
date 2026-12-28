@@ -1,0 +1,92 @@
+// Photos and measurements of every main page, on made-up sample trades and the tests' own alerts (no real data), at
+// iPhone, iPad and laptop size, light and dark. Run by .github/workflows/design-photos.yml on the redesign branch only.
+//   node tools/design-photos.mjs now     the app as it is     -> design-out/now/*.png + design-out/now.json
+//   node tools/design-photos.mjs new     design/*.html        -> design-out/new/*.png + design-out/new.json
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+import { chromium } from 'playwright';
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), WHAT = process.argv[2] || 'now', OUT = path.join(ROOT, 'design-out');
+fs.mkdirSync(path.join(OUT, WHAT), { recursive: true });
+const SIZES = [['iphone', 393, 852, 3, true], ['ipad', 820, 1180, 2, true], ['laptop', 1440, 900, 1, false]], THEMES = ['light', 'dark'];
+const server = http.createServer((q, r) => {
+  const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0]));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = 'http://127.0.0.1:' + server.address().port + '/', browser = await chromium.launch();
+
+// What a page measures: height in screens, text under 11px, weak contrast, small tap targets, sideways scroll, hidden leftovers.
+const measure = () => {
+  const W = innerWidth, seen = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && +c.opacity > 0.05; };
+  const rgb = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const p = m[1].split(/[ ,/]+/).map(Number); return [p[0], p[1], p[2], p[3] == null ? 1 : p[3]]; };
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const back = e => { const L = []; for (let p = e; p; p = p.parentElement) { const c = rgb(getComputedStyle(p).backgroundColor); if (c && c[3] > 0) { L.push(c); if (c[3] >= 0.99) break; } } let b = [255, 255, 255]; L.reverse().forEach(c => { b = b.map((v, i) => v * (1 - c[3]) + c[i] * c[3]); }); return b; };
+  const all = [...document.body.querySelectorAll('*')], small = {}, sizes = {}; let texts = 0, tiny = 0, weak = 0; const weakEg = {};
+  all.forEach(e => {
+    const own = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()); if (!own || !seen(e) || e.closest('svg')) return;
+    const c = getComputedStyle(e), px = parseFloat(c.fontSize), f = rgb(c.color); texts++; sizes[px] = (sizes[px] || 0) + 1; if (px < 11) tiny++;
+    if (!f) return; const b = back(e), t = b.map((v, i) => v * (1 - f[3]) + f[i] * f[3]), a = lum(t), z = lum(b), r = (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05);
+    if (r < (px >= 24 || (px >= 18.6 && +c.fontWeight >= 700) ? 3 : 4.5) && !e.closest('[disabled]')) { weak++; const k = (e.className && String(e.className).slice(0, 40) || e.tagName) + ' ' + r.toFixed(1); weakEg[k] = (weakEg[k] || 0) + 1; }
+  });
+  const taps = [...document.querySelectorAll('button,a[href],select,input,summary,[onclick]')].filter(seen), low = taps.filter(e => { const r = e.getBoundingClientRect(); return r.height < 32 || r.width < 24; });
+  low.forEach(e => { const k = (e.id ? '#' + e.id : e.className ? '.' + String(e.className).split(' ')[0] : e.tagName); small[k] = (small[k] || 0) + 1; });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return { screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(1), wide: document.documentElement.scrollWidth - W, nodes: all.length, hidden: all.filter(e => !e.getClientRects().length).length, texts, tiny, sizes: Object.keys(sizes).length, weak, weakEg: top(weakEg), taps: taps.length, under32: low.length, small: top(small), under44: taps.filter(e => e.getBoundingClientRect().height < 44).length };
+};
+const result = [], errors = [];
+
+async function now([dev, w, h, dpr, touch], theme) {
+  const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests/fixtures/signals-parity.json.gz'))).toString('utf8'));
+  const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: touch, hasTouch: touch, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(([t, by]) => {
+    window.__oldLook = false; window.__sigAllRows = false; localStorage.setItem('tapeAndTarget.theme', t);
+    const Real = Date, at = () => Real.now() + by; window.Date = new Proxy(Real, { construct: (D, a, n) => Reflect.construct(D, a.length ? a : [at()], n), apply: () => new Real(at()).toString(), get: (D, k) => k === 'now' ? at : Reflect.get(D, k) });
+  }, [theme, fx.now * 1000 - Date.now()]);
+  await ctx.route(u => !u.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
+    if (u.includes('chart.umd.js')) return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/javascript', body: fs.readFileSync(path.join(ROOT, 'node_modules/chart.js/dist/chart.umd.js')) });
+    if (u.startsWith('https://api.india.delta.exchange/v2/history/candles')) {
+      const q = new URL(u).searchParams, a = +q.get('start'), b = +q.get('end'), rows = (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b);
+      return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify({ success: true, result: rows.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) }) });
+    }
+    return r.abort();
+  });
+  const page = await ctx.newPage(); page.on('pageerror', e => errors.push(dev + ' ' + theme + ': ' + e.message)); page.on('dialog', d => d.dismiss());
+  const t0 = Date.now(); await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => typeof signalsReady !== 'undefined', null, { timeout: 30000 }); const boot = Date.now() - t0;
+  await page.evaluate(async () => { await signalsReady; try { await autoRefreshAlerts(true); } catch (e) {} });
+  await page.evaluate(() => {
+    const at = new Date().toISOString(), G = state.signals.filter(g => g.kind === 'trendline' && g.stop > 0 && g.filled);
+    state.accounts.push({ id: 'acc_ph', name: 'CoinDCX', hidden: false, market: 'crypto', currency: 'USD', startBalance: 500, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: at });
+    state.trades = Array.from({ length: 40 }, (_, i) => { const g = G[Math.floor(i * G.length / 40)], long = g.side === 'long', e = +(signalEntry(g) * 1.001).toPrecision(6), up = i % 5 < 3 ? 1.014 : 0.991;
+      return { id: 'ph' + i, accountId: 'acc_ph', date: g.date, time: g.time || '09:45', exitDate: g.date, exitTime: '23:59', symbol: g.symbol, direction: g.side, entry: e, exit: +(e * (long ? up : 2 - up)).toPrecision(6), stop: i % 6 ? g.stop : 0, qty: +(120 / e).toPrecision(3), fees: 0.123, leverage: 10, setup: ['Resistance TL', 'SP TL BR', 'FIB L2', ''][i % 4], rules: [true, false, i % 2 === 0, true, true], notes: '', confidence: i % 5 + 1, tagsMistakes: i % 4 ? [] : [MISTAKE_TAGS[0]], tagsPositives: i % 3 ? [] : [POSITIVE_TAGS[0]], updatedAt: at }; });
+    state.goals = [{ id: 'g1', title: 'Monthly goal', target: 20, metric: 'net_pnl', targets: { net_pnl: 20 }, period: 'month', accountId: 'all', days: 'all', updatedAt: at }];
+    Object.assign(state.ui, { account: 'all', month: '2026-10', sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' } }); renderAll();
+  });
+  const PAGES = [['home', () => switchTab('dashboard')], ['signals', () => { switchTab('signals'); setSigSec('overview'); }], ['alerts', () => { switchTab('signals'); setSigSec('alerts'); }], ['report', () => { switchTab('signals'); setSigSec('report'); }],
+    ['demo', () => { switchTab('signals'); setSigSec('demo'); }], ['est', () => { switchTab('signals'); setSigSec('est'); }], ['real', () => { switchTab('signals'); setSigSec('real'); }], ['best', () => { switchTab('signals'); setSigSec('best'); }], ['fall', () => { switchTab('signals'); setSigSec('fall'); }], ['lp', () => { switchTab('signals'); setSigSec('lp'); }],
+    ['edge', () => { switchTab('signals'); setSigSec('edge'); }], ['vsme', () => { switchTab('signals'); setSigSec('vsme'); }], ['market', () => { switchTab('signals'); setSigSec('market'); }], ['auto', () => { state.ui.sigKind = 'auto'; switchTab('signals'); renderSignalsTable(); }],
+    ['analysis', () => { state.ui.sigKind = 'trendline'; switchTab('analysis'); setAnSec('overview'); }], ['size', () => { switchTab('analysis'); setAnSec('size'); }], ['trades', () => { switchTab('analysis'); setAnSec('trades'); }], ['calc', () => switchTab('calculator')], ['books', () => openSettings('books')], ['setbot', () => openSettings('bot')], ['connect', () => openSettings('connect')]];
+  for (const [name, go] of PAGES) {
+    const t = await page.evaluate(new Function('return (async()=>{const t=performance.now();try{(' + go + ')()}catch(e){return "ERR "+e.message}const d=performance.now()-t;scrollTo(0,0);await new Promise(r=>setTimeout(r,500));return Math.round(d)})()'));
+    result.push({ dev, theme, page: name, ms: t, boot, ...(await page.evaluate(measure)) });
+    if (/^(home|signals|report|best|auto|analysis|calc|books|alerts)$/.test(name)) await page.screenshot({ path: path.join(OUT, 'now', name + '-' + dev + '-' + theme + '.png') });
+  }
+  await ctx.close();
+}
+async function mock([dev, w, h, dpr, touch], theme) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: touch, hasTouch: touch, timezoneId: 'Asia/Kolkata' }), page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(dev + ' ' + theme + ': ' + e.message));
+  await page.goto(base + 'design/index.html'); const shots = await page.evaluate(() => window.SHOTS);
+  for (const [d, p] of shots) {
+    await page.goto(base + 'design/index.html?d=' + d + '&p=' + p + '&t=' + theme); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(80);
+    result.push({ design: d, page: p, dev, theme, ...(await page.evaluate(measure)) });
+    await page.screenshot({ path: path.join(OUT, 'new', d + '-' + p + '-' + dev + '-' + theme + '.png') });
+  }
+  await ctx.close();
+}
+const jobs = SIZES.flatMap(s => THEMES.map(t => [s, t])), run = WHAT === 'new' ? mock : now;
+await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const [s, t] = jobs.shift(); try { await run(s, t); } catch (e) { errors.push(s[0] + ' ' + t + ' stopped: ' + e.message); } } }));
+fs.writeFileSync(path.join(OUT, WHAT + '.json'), JSON.stringify({ result, errors }, null, 1)); console.log(result.length + ' pages, errors: ' + JSON.stringify(errors.slice(0, 10)));
+await browser.close(); server.close();

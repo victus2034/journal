@@ -1,0 +1,36 @@
+name: Design photos
+
+# Redesign branch only: photos of the app and of the new designs on made-up sample data. Not for main.
+on:
+  push:
+    branches: [claude/journal-redesign-v41c2q]
+    paths: ['design/**', 'tools/design-photos.mjs', '.github/workflows/design-photos.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/design-photos.mjs now
+        if: ${{ !hashFiles('design/index.html') }}
+      - run: node tools/design-photos.mjs new
+        if: ${{ hashFiles('design/index.html') }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-photos
+          path: design-out
+          retention-days: 3
