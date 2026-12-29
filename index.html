@@ -33025,6 +33025,8 @@
       const r = P && P.n ? sum(N.open.map(x => { const z = botPosNow(x, botPxOf(x.pair)); return z.r != null ? z.r : 0; })) : null;
       put(b, P && P.n ? botSMoney(P.tot) : N.open.length ? 'No price' : botMoney(0, 2), say + ', ' + N.pend.length + ' waiting' + (P && P.n ? ', ' + P.at : ''), r != null ? c2Tag(r, cxAbs(r, 2)) : '');
     }
+    // Turning an iPad or narrowing the window: the menu changes at once (the pages are drawn again a moment later, plResizeT).
+    window.addEventListener('resize', () => { if (c2Up) c2Layout(); });
     let plResizeT = 0;
     window.addEventListener('resize', () => { clearTimeout(plResizeT); plResizeT = setTimeout(() => { if (plSync() && typeof renderAll === 'function') renderAll(); }, 150); });
     // ---- small builders ----
