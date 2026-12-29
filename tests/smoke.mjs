@@ -9701,6 +9701,16 @@ async function proLapRun() {
     check(head.trades.indexOf(String(head.sum.n)) !== -1, 'header Trades shows ' + head.sum.n + ': ' + JSON.stringify(head.trades));
     check(head.panelsHidden && head.chips >= 5, 'filters folded into the summary bar: ' + head.chips + ' chips');
     check(head.kindMoved, 'kind bar beside the title');
+    // v.450: the settings line is closed until Show settings, stays as left, and Reset and the gap note do not depend on it.
+    const setLine = await page.evaluate(() => {
+      const keep = JSON.stringify([state.ui.sigDow || '', state.ui.sigSetShow]), vis = s => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; };
+      const at = () => [vis('#plSetLine'), (document.getElementById('plSetShow') || {}).innerText || '', vis('#plReset')].join();
+      const o = []; delete state.ui.sigSetShow; state.ui.sigDow = 'mon'; renderSignalsTable(); o.push(at());
+      document.getElementById('plSetShow').click(); o.push(at()); renderSignalsTable(); o.push(at());
+      document.getElementById('plSetShow').click(); o.push(at());
+      const k = JSON.parse(keep); state.ui.sigDow = k[0]; if (k[1] === undefined || k[1] === null) delete state.ui.sigSetShow; else state.ui.sigSetShow = k[1]; renderSignalsTable(); return o;
+    });
+    check(JSON.stringify(setLine) === JSON.stringify(['false,Show settings,true', 'true,Hide settings,true', 'true,Hide settings,true', 'false,Show settings,true']), 'the settings line opens and closes: ' + JSON.stringify(setLine));
     // By period never reads 0 on a view that ends before today (lakky, 2026-12-21: Today / This week / This month /
     // Last 30 days all 0 on an older view). The fixture's alerts end ~2 weeks before its clock: counted back from the
     // newest alert; a past custom Period from its own last day; rows within the view, All the same as the header.

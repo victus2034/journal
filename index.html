@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.449">
+  <meta name="app-version" content="2026-12-29.450">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2153,6 +2153,8 @@
     .pl-fbar .pl-btn{height:30px!important;font-size:13px!important;padding:0 10px!important}
     .pl-older{font-size:13px!important;color:var(--mut)!important}
     .pl-upd{font-size:12px!important;color:var(--dim)!important}
+    .c2-shut .pl-fl,.c2-shut .pl-upd:not(:has(.pl-neg)){display:none!important}
+    .pl-fbar#plFbar:not(.c2-shut)>.pl-fl{flex:1 0 100%!important}
     .sig-panel{border:1px solid var(--line)!important;border-radius:var(--rad)!important;background:var(--surface)!important;box-shadow:none!important}
     /* ---- the card: one big number, its chart, the figures in one even row ---- */
     .pl-kpi.top,body.pro-lap .pl-kpi.top,#anStrip:not(.hidden){display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:0!important;padding:0 8px!important;border:1px solid var(--line)!important;border-radius:var(--rad)!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(17,18,20,.04)!important;overflow:hidden!important}
@@ -2501,6 +2503,7 @@
       body.pro-lap #view-signals .pagehead{flex-wrap:wrap!important}
       body.pro-lap #plHeadR,body.pro-lap #view-signals .pagehead>#plHeadR{flex:1 1 0!important;min-width:0!important;flex-wrap:nowrap!important}
       #plHeadR>*{flex:0 0 auto!important}#plHeadR>#c2PerD{flex:0 1 auto!important;min-width:0!important}#plHeadR>#c2PerD>summary{width:100%!important}
+      body.pro-lap #view-signals .pagehead>#plHeadR{gap:6px!important}#plHeadR :is(.c2-ob>summary,.pl-btn){padding:0 7px!important;font-size:13.5px!important}
       body[data-c2tab="auto"] #plHeadR{flex-wrap:wrap!important}
       #c2AnR{max-width:100%!important;min-width:0!important}
     }
@@ -32525,6 +32528,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.450', pr: 353, title: 'Signals: strategy settings behind Show settings', pts: ['The long line with every filter and rule of your strategy is closed now. Tap Show settings to read it, Hide settings to close it. It stays the way you leave it.', 'The number on Filters still says how many are changed. A note still shows when your live strategy and its slot differ.', 'iPhone: the dates button in Signals says Dates, not A...'] },
       { v: '2026-12-29.449', pr: 352, title: 'Alert log: how long each trade was held', pts: ['Every trade shows the day and time it filled, the day and time it exited, and how long it was held.', 'Pick a setup to see only its trades. A small table on top gives each setup its trades, win rate, net result and the usual time to a win or a loss.', 'Entry, stop, target and exit price are hidden. Show prices brings them back.'] },
       { v: '2026-12-29.448', pr: 351, title: 'Compare: how much the strategies trade the same', pts: ['New block How much the trades match: for each strategy, how many of its trades the others and the live Auto trade strategy take too, in % and in trades.', 'Same alerts as now stands against the strategy Auto trade runs now, not the first column. Change it in Auto trade and this row follows.', 'It uses the dates you pick under Results over.'] },
       { v: '2026-12-29.447', pr: 350, title: 'Star your favourite strategies', pts: ['Signals → Saved: a star stands in front of every saved strategy. Tap it to mark a favourite, tap again to take it off. It works on locked ones too and does not open the strategy.', 'You can star more than one. The order stays as it is, and the stars sync to your other devices.', 'Long names show in full.'] },
@@ -33299,12 +33303,17 @@
       const chgN = chips.slice(1).filter(c => c[2]).length, all = plFiltersOpen() ? (window.innerWidth < 640 ? 'Close' : 'Close filters') : 'Filters' + (chgN ? ' <i class="n">' + chgN + '</i>' : '');
       if (b2) {
         b2.innerHTML = '<button type="button" id="plAllFilters" class="pl-btn" aria-expanded="' + plFiltersOpen() + '" onclick="plToggleFilters()">' + all + '</button>';
-        const p = sigPeriod(); document.getElementById('c2PerD').firstChild.firstChild.textContent = state.ui.sigDay ? fmtDayY(state.ui.sigDay) : p.mode === 'all' ? 'All dates' : p.mode === 'custom' ? sigSpanText(sigPeriodRange(), sigView && sigView.span) || 'Custom' : sigPeriodLabel(p.mode);
+        const p = sigPeriod(); document.getElementById('c2PerD').firstChild.firstChild.textContent = state.ui.sigDay ? fmtDayY(state.ui.sigDay) : p.mode === 'all' ? (window.innerWidth < 640 ? 'Dates' : 'All dates') : p.mode === 'custom' ? sigSpanText(sigPeriodRange(), sigView && sigView.span) || 'Custom' : sigPeriodLabel(p.mode);
       }
-      f.innerHTML = '<div class="pl-fl">' + (b2 && !chgN ? '<span class="pl-f c2-nof"><i>Every filter at its default</i></span>' : '') + chips.map((c, i) => '<span class="pl-f' + (!c[2] || !i ? ' def' : '') + '"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
+      // The settings line is long with a full strategy on: closed until Show settings (lakky, 2026-12-29), and it stays as left. A live strategy whose slot differs still says so.
+      const fold = !!b2 && chgN > 0, shut = fold && state.ui.sigSetShow !== true;
+      f.classList.toggle('c2-shut', shut);
+      f.innerHTML = '<div class="pl-fl" id="plSetLine">' + (b2 && !chgN ? '<span class="pl-f c2-nof"><i>Every filter at its default</i></span>' : '') + chips.map((c, i) => '<span class="pl-f' + (!c[2] || !i ? ' def' : '') + '"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
         + '<div class="pl-fbtn">' + (b2 ? '' : '<button type="button" id="plAllFilters" class="pl-btn ink" onclick="plToggleFilters()">' + (plFiltersOpen() ? 'Close filters' : 'All filters') + '</button>')
+        + (fold ? '<button type="button" id="plSetShow" class="pl-btn" aria-expanded="' + !shut + '" aria-controls="plSetLine" onclick="plSetTap()">' + (shut ? 'Show settings' : 'Hide settings') + '</button>' : '')
         + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + plMcBtn() + '</div>' + plMcNote() + plGapNote() + plOlderNote();
     }
+    function plSetTap() { state.ui.sigSetShow = state.ui.sigSetShow !== true; save(); plHeadPaint(); const b = document.getElementById('plSetShow'); if (b) b.focus({ preventScroll: true }); }
     // The newest trade is over a week old though alerts kept coming: say so in every Period, with the filters that left them out.
     function plGapNote() {
       const g = state.ui.sigDay ? null : sigView && sigView.gap;
