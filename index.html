@@ -28470,7 +28470,7 @@
       [["Last 1 month", cut(1)], ["Last 3 months", cut(3)], ["Last 6 months", cut(6)], ["Last 12 months", cut(12)]].concat(mc ? [["Most coins", mc.from]] : [], [["All dates", ""]]).forEach(([lab, from]) => {
         const sts = cols.map(c => { if (!c.all) return null; const rs = c.all.rows.filter(x => !from || (x.d >= from && x.d <= today)).map(x => x.r); return rs.length ? sigRunStats(rs) : null; });
         const b = best(sts.map(s => s ? s.tot : null), 1);
-        perHtml += '<tr data-cmpper-row="' + esc(lab) + '"><td>' + lab + '</td>' + sts.map(s => '<td class="' + (s && b != null && s.tot === b ? 'scm-best ' : '') + (s ? tone(s.tot) : '') + '">' + (s ? R(s.tot) + '<small>' + s.n + ' trades · ' + s.win.toFixed(0) + '% win</small>' : '—') + '</td>').join('') + '</tr>';
+        perHtml += '<tr data-cmpper-row="' + esc(lab) + '"><td>' + lab + (mixed && from && from === (mc || {}).from ? '<small>from ' + fmtDayY(from) + ' for both types' + (mcs.length > 1 && mcs[0].from !== mcs[1].from ? ', the later of their two days' : '') + '</small>' : '') + '</td>' + sts.map(s => '<td class="' + (s && b != null && s.tot === b ? 'scm-best ' : '') + (s ? tone(s.tot) : '') + '">' + (s ? R(s.tot) + '<small>' + s.n + ' trades · ' + s.win.toFixed(0) + '% win</small>' : '—') + '</td>').join('') + '</tr>';
       });
       // How much the trades match: under each strategy, the share of its trades the row's strategy takes too.
       let mtHtml = '';

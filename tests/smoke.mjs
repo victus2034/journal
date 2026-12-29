@@ -13799,7 +13799,7 @@ async function cmpTypesRun() {
         eq(W + ' columns', Object.keys(M).join(), '1,2,fib:1,fib:2'); eq(W + ' types', $('.scm-ty').map(x => x.textContent).join(), 'Trendline,Trendline,Fib,Fib');
         ok(!$('tr[data-cmprow]').length && $('#slotCmpSetBtn').length === 1 && !$('#slotCmpDiff').length, W + ' settings are not folded');
         ok(+/(-?\d+)/.exec(M['1'].Trades)[1] > 5 && +/(-?\d+)/.exec(M['fib:1'].Trades)[1] > 5 || per === '1m', W + ' too few trades');
-        for (const [own, tag, map] of [[T, ' (Trendline)', { 1: '1', 2: '2' }], [F, ' (Fib)', { 1: 'fib:1', 2: 'fib:2' }]]) for (const c of ['1', '2']) for (const k of Object.keys(own[c]).filter(k => !k.startsWith('set '))) {
+        for (const [own, tag, map] of [[T, ' (Trendline)', { 1: '1', 2: '2' }], [F, ' (Fib)', { 1: 'fib:1', 2: 'fib:2' }]]) for (const c of ['1', '2']) for (const k of Object.keys(own[c]).filter(k => !k.startsWith('set ') && k !== 'Most coins')) {
           const key = /^(Same alerts|match )/.test(k) ? k + tag : k; if (M[map[c]][key] !== own[c][k]) bad.push(W + ' ' + map[c] + ' ' + key + ': ' + J([M[map[c]][key], own[c][k]]));
         }
         // Across the types: never a number.
@@ -13812,7 +13812,7 @@ async function cmpTypesRun() {
       // From the Fib tab the other way round; one type alone reads as before, with no mark.
       { const M = await open('fib', [1, 'trendline:2'], 'all'), T = await open('trendline', [2], 'all'); eq('from Fib', M['trendline:2']['Net result'], T['2']['Net result']); ok(!$('.scm-ty').length && $('tr[data-cmprow]').length > 20 && $('#slotCmpDiff').length === 1, 'one type is not as before'); }
       // Most coins: one day for every column, the later one.
-      { const a = slotCmpMc('fib', [S.fib[0].cfg]), b = slotCmpMc('trendline', [S.trendline[0].cfg]), M = await open('trendline', [1, 'fib:1'], 'mc'), day = a && b ? (a.from > b.from ? a : b).from : (a || b || {}).from; out.mc = [a && a.from, b && b.from]; if (day) { const f = slotCmpRun('fib', S.fib[0].cfg, { mode: 'custom', from: day, to: '' }); ok(M['fib:1'].Trades.startsWith(f.st.n + 'of '), 'Most coins day ' + J([day, M['fib:1'].Trades, f.st.n])); } }
+      { const a = slotCmpMc('fib', [S.fib[0].cfg]), b = slotCmpMc('trendline', [S.trendline[0].cfg]), M = await open('trendline', [1, 'fib:1'], 'mc'), day = a && b ? (a.from > b.from ? a : b).from : (a || b || {}).from; out.mc = [a && a.from, b && b.from]; if (day) { const row = $('tr[data-cmpper-row="Most coins"]')[0], hand = (k, c) => { const x = slotCmpRun(k, c, 'all').rows.filter(z => z.d >= day); return cxInt(x.length) + ' trades'; }; ok(row.cells[1].textContent.includes(hand('trendline', S.trendline[0].cfg)) && row.cells[2].textContent.includes(hand('fib', S.fib[0].cfg)) && row.cells[0].textContent.includes(fmtDayY(day) + ' for both types'), 'Most coins row: ' + row.textContent + ' by hand ' + hand('trendline', S.trendline[0].cfg) + ', ' + hand('fib', S.fib[0].cfg)); const f = slotCmpRun('fib', S.fib[0].cfg, { mode: 'custom', from: day, to: '' }); ok(M['fib:1'].Trades.startsWith(f.st.n + 'of '), 'Most coins day ' + J([day, M['fib:1'].Trades, f.st.n])); } }
       // The checks of a Fib strategy, worked out with the Trendline tab open, are those of the Fib tab.
       const cells = k => J(schCells(k, S[k][0].cfg)), done = k => { const g = SCH.got.get(schKey(k, S[k][0].cfg)) || {}; return g.quick && g.slow; };
       live(L2); SCH.got.clear(); await open('trendline', [1, 'fib:1'], 'all'); out.cross = await wait(() => done('fib') && done('trendline') && !Object.keys(SCH.run).length); const A = [cells('fib'), cells('trendline')];
@@ -13828,7 +13828,7 @@ async function cmpTypesRun() {
       { const f = state.sigSlots.fib; state.sigSlots.fib = [null, null, null, null, null]; await open('trendline', [1, 'fib:1'], 'all'); out.gone = [$('thead th[data-cmpcol]').length, /No saved Fib strategy/.test(document.getElementById('slotCmpRest').textContent)].join(); state.sigSlots.fib = f; }
       out.bad = bad; return out;
     });
-    check(!r.bad.length, r.bad.length + ' differ: ' + r.bad.slice(0, 8).join(' | '));
+    check(!r.bad.length, r.bad.length + ' differ: ' + r.bad.slice(0, 14).join(' | '));
     check(r.cross && r.own && r.shown === 9 && r.went && r.none && r.gone === '1,true' && r.sets > 25, 'side by side: ' + JSON.stringify({ ...r, bad: 0 }));
     // It fits: nothing wider than the screen but the table, which slides in its own box; the types' marks and the settings line in view.
     for (const [w, h] of [[1440, 900], [820, 1180], [390, 844]]) {
