@@ -11,5 +11,5 @@ export const start = (port, auto) => new Promise(ok => { const s = http.createSe
   if (u.pathname === '/candles') { const p = u.searchParams, a = +p.get('start'), b = +p.get('end'); return send('application/json', JSON.stringify({ success: true, result: (fx.candles[p.get('symbol') + '_' + p.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b).map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })) })); }
   if (u.pathname !== '/') return send('text/plain', '', 404);
   const ref = u.searchParams.get('v') === 'old' && fs.existsSync(path.join(ROOT, 'old.html')) ? 'old.html' : 'index.html';
-  send('text/html; charset=utf-8', fs.readFileSync(path.join(ROOT, ref), 'utf8').replace('<head>', () => '<head><script>' + INIT + (auto || '') + '</script>'));
+  send('text/html; charset=utf-8', fs.readFileSync(path.join(ROOT, ref), 'utf8').replace("connect-src ", "connect-src 'self' ").replace('<head>', () => '<head><script>' + INIT + (auto || '') + '</script>'));
 }); s.listen(port, '127.0.0.1', () => ok(s)); });
