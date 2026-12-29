@@ -7482,8 +7482,9 @@ async function keysLockRun(seed) {
     c = await card(C.page);
     check(c.badge === 'Locked' && (await keysOf(C.page)).gk === 'AIza-from-phone', 'C keeps its key and asks for the new passphrase: ' + JSON.stringify(c));
     await C.page.fill('#keysPassInput', PASS2);
-    // A newer lock arrives between typing and the tap: the box is drawn again with the passphrase still in it.
-    await C.page.evaluate(() => { const at = state.keysLock.at; state.keysLock.at = at + ' '; renderKeysCard(); state.keysLock.at = at; });
+    // A newer lock arrives between typing and the tap: the box is drawn again with the passphrase still in it. Drawn once more
+    // after the date is put back: else the next redraw (a sync's end) swaps the button in the middle of the tap, and the tap is lost.
+    await C.page.evaluate(() => { const at = state.keysLock.at; state.keysLock.at = at + ' '; renderKeysCard(); state.keysLock.at = at; renderKeysCard(); });
     check(await C.page.inputValue('#keysPassInput') === PASS2, 'the typed passphrase was lost when the card was drawn again');
     await C.page.click('#keysBox button:has-text("Unlock")');
     await until(C.page, () => (document.getElementById('keysBadge') || {}).innerText === 'On');
