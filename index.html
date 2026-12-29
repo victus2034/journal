@@ -2213,7 +2213,7 @@
     .cx-grp .pl-chip.on{background:none!important;color:var(--txt)!important;font-weight:550!important;box-shadow:inset 0 -2px var(--ink)!important}
     .cx-grp .pl-chip.bk-one:not(.on){opacity:.6!important}
     @media (min-width:1100px){
-      .cx-sw.c2-many{flex-direction:column!important;padding:8px 0!important}
+      .cx-sw.c2-many,body.pro-lap .cx-sw.c2-many{flex-direction:column!important;padding:8px 0!important}
       .c2-many .cx-grp{display:grid!important;grid-template-columns:128px minmax(0,1fr)!important;align-items:baseline!important}
       .c2-many .cx-grp>span{display:block!important;grid-column:1!important;margin:0!important;font-size:13.5px!important;color:var(--dim)!important;position:static!important}
       .c2-many .cx-grp>.c2-w{grid-column:2!important}
@@ -2393,6 +2393,29 @@
     .c2-pop .sig-ctl{display:block!important;padding:0!important}
     #c2PerD>.c2-pop,#c2AnPerD>.c2-pop{min-width:300px!important;padding:10px!important}
     @media (max-width:639.98px){.c2-pop :is(#sigPeriodBar,#anPeriodBar)>button{min-height:46px!important;font-size:15.5px!important}#c2AnR{justify-content:flex-start!important}}
+    .sr-only{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+    .c2-side button::before,.c2-side button::after{content:none!important}
+    .pagehead .c2-x{display:none!important}
+    #sigFresh{display:block!important;font-size:13px!important}
+    .pagehead .pl-span{display:inline!important;margin:0!important;font-size:inherit!important;opacity:1!important;color:inherit!important}
+    @media (max-width:1099.98px){.cx-sw,body.pro-lap .cx-sw{border-bottom-width:0!important}.cx-sw.shut{border-bottom-width:1px!important}}
+    @media (max-width:639.98px){
+      .mnav{display:flex!important;justify-content:stretch!important}.mnav>*{flex:1 1 0!important;min-width:0!important}
+      .c2-ob>summary svg{display:none!important}
+      body.pro-lap #plHeadR,body.pro-lap #view-signals .pagehead>#plHeadR,#c2AnR{gap:6px!important}
+      .pagehead{column-gap:6px!important;row-gap:12px!important}
+    }
+    header :is(.hdr-left,.hdr-right){flex:0 0 auto!important}
+    .c2-rail #c2Foot{font-size:11px!important;gap:4px!important}.c2-rail #c2Foot #appVerPill{font-size:11.5px!important}.c2-rail #appVerPill .vp-date{display:none!important}
+    body.pro-lap .cx-sw.c2-one .cx-grp:not(.in),#sigBot .cx-sw.c2-one:has([aria-label]) .cx-grp:not(.in){display:none!important}
+    .c2-card+.cx-sw{margin-top:20px!important}
+    #view-analysis>div.flex:not(:has(>*)),#view-signals>div.flex:not(:has(>*)){display:none!important}
+    #anStrip:not(.hidden)>*>:nth-child(1){order:2!important;font-size:13px!important;color:var(--dim)!important}
+    #anStrip:not(.hidden)>*>:nth-child(2){order:1!important;font-size:17px!important;font-weight:550!important;line-height:1.35!important;letter-spacing:-.015em!important;color:var(--txt)!important}
+    #anStrip:not(.hidden)>*>:nth-child(n+3){order:3!important;font-size:12.5px!important;line-height:1.4!important;color:var(--dim)!important}
+    .bot-add button,.bot-tog{height:36px!important;min-height:0!important;padding:0 12px!important;border:1px solid var(--line2)!important;border-radius:8px!important;background:var(--bg)!important;color:var(--txt)!important;font-size:14px!important;font-weight:450!important}
+    .bot-add{margin:0!important}.bot-add>div{margin:0!important}
+    @media (min-width:1100px){#anStrip:not(.hidden)>:first-child>:nth-child(2){font-size:26px!important;font-weight:500!important;letter-spacing:-.03em!important;line-height:1.2!important}#anStrip:not(.hidden){grid-template-columns:minmax(0,1.4fr) repeat(7,minmax(0,1fr))!important}}
 
     }
   </style>
@@ -2739,7 +2762,7 @@
       <div class="pagehead">
         <div>
           <h2>Signals</h2>
-          <p>How the scanner's alerts did, and how you traded them. <span id="sigFresh"></span></p>
+          <p><span class="c2-x">How the scanner's alerts did, and how you traded them. </span><span id="sigFresh"></span></p>
         </div>
           <div class="flex flex-wrap items-center gap-2">
             <button onclick="openScannerImport()" class="px-2.5 py-1 text-xs font-mono bg-amber-500 text-black font-bold rounded">Load scanner alerts</button>
@@ -3200,7 +3223,7 @@
       <div class="pagehead">
         <div>
           <h2>Analysis</h2>
-          <p>Every trade checked against your balance at that moment, and what went wrong. Pick a broker to see its results on their own.</p>
+          <p><span id="anSay">Every trade checked against your balance at that moment, and what went wrong. Pick a broker to see its results on their own.</span></p>
         </div>
         <button type="button" onclick="pickBacktestFile()" title="Upload a broker's Excel or CSV trade report, such as CoinDCX" class="px-3 py-1.5 rounded-lg border border-terminal-border text-xs text-slate-300 hover:text-white hover:border-amber-500">+ Upload broker report</button>
         <input type="file" id="btFileInput" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="hidden" onchange="handleBacktestFile(this)">
@@ -5773,7 +5796,7 @@
             borderColor: stroke,
             borderWidth: 2.5,
             pointBackgroundColor: stroke,
-            pointBorderColor: '#05080E',
+            pointBorderColor: c2c ? getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() : '#05080E',
             pointBorderWidth: 2,
             // Many days: the line alone, a dot only where the pointer is.
             pointRadius: c2c ? c => c.dataIndex === c.dataset.data.length - 1 ? 4.5 : 0 : days.length > 40 ? 0 : days.length > 15 ? 2.5 : 4,
@@ -5800,8 +5823,8 @@
           },
           scales: {
             x: {
-              grid: { color: gridC() },
-              ticks: { color: c2c ? proDim() : '#64748B', font: { family: 'Inter', size: c2c ? 12 : 10 }, maxTicksLimit: 7, maxRotation: 0, autoSkip: true }
+              grid: { color: gridC(), display: !c2c },
+              ticks: { color: c2c ? proDim() : '#64748B', font: { family: 'Inter', size: c2c ? 12 : 10 }, maxTicksLimit: c2c && window.innerWidth < 640 ? 4 : 7, maxRotation: 0, autoSkip: true }
             },
             y: {
               // Zero (where the month started) drawn stronger than the other lines.
@@ -16738,7 +16761,7 @@
       // C2: a row of plain tabs on a laptop; on an iPad and an iPhone a list, with x.n (the view's answer) beside its name. With another
       // view than the first open, or over 9 of them, the list is shut to one line that opens it.
       if (c2Up) {
-        const many = !G.one && !G.flat && G.filter(Boolean).length > 1, at = L.find(x => x.k === cur) || L[0], shut = at !== L[0] || L.length > 9, N = G.one ? L.filter(x => (x.g || 0) === (at.g || 0)) : L;
+        const many = !G.one && !G.plain && G.filter(Boolean).length > 1, at = L.find(x => x.k === cur) || L[0], shut = at !== L[0] || L.length > 9, N = G.one ? L.filter(x => (x.g || 0) === (at.g || 0)) : L;
         return (G.head || '') + '<div class="cx-sw' + (many ? ' c2-many' : '') + (G.one ? ' c2-one' : '') + (G.one ? at !== N[0] ? ' shut' : '' : shut ? ' shut' : '') + '"><button type="button" class="c2-cur" onclick="c2Views(this)"><span>' + at.l + '</span><i>All ' + N.length + ' views</i></button>' + G.map((l, i) => {
           const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
           return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span>' + l + '</span>' : '>') + '<div class="c2-w">'
@@ -32729,7 +32752,7 @@
         if (!plMoved) plMoved = { box, slot, anchor: box.nextSibling, parent: box.parentElement };
         let r = document.getElementById('plHeadR');
         if (on && !r) { r = document.createElement('div'); r.id = 'plHeadR'; r.className = 'pl-only'; head.insertBefore(r, head.children[1] || null); }
-        if (on && r && plMoved.box.parentElement !== r) { r.appendChild(plMoved.box); if (plMoved.slot) r.appendChild(plMoved.slot); }
+        if (on && r && !c2Up && plMoved.box.parentElement !== r) { r.appendChild(plMoved.box); if (plMoved.slot) r.appendChild(plMoved.slot); }
         if (!on && r && plMoved.box.parentElement === r) { plMoved.parent.insertBefore(plMoved.box, plMoved.anchor); if (plMoved.slot) plMoved.parent.insertBefore(plMoved.slot, plMoved.box.nextSibling); }
       }
       // Max trades, One trade per coin, Weekday (v.277, lakky: "shift weekday to other side") and Grade (v.295, "shift the grade
@@ -32808,6 +32831,7 @@
       const ah = document.querySelector('#view-analysis .pagehead'), ar = c2Make('<div id="c2AnR"></div>', ah, ah.querySelector('button')), ao = (id, l) => c2Make(c2Dd(id, l, 'c2-ob', true), ar);
       c2Put($('anBrokerBar'), ao('c2BookD', 'All books').lastChild); c2Put($('anKindBar'), ao('c2AnKindD', 'All trades').lastChild); c2Put($('anPeriodBar').parentElement, ao('c2AnPerD', 'All dates').lastChild);
       c2Make('<span id="c2AnBtns"></span>', ar);
+      const as = $('anSay'); c2Make('<span id="c2AnSub"></span>', as.parentElement); c2Put(as, $('anHowLive').parentElement); // the sentence stands with how it is worked out
       c2Layout();
     }
     const c2Narrow = () => c2Up && window.innerWidth < 1280;
@@ -33137,7 +33161,7 @@
       const sp = sigShown(sigPeriodRange(), sigView.span), spN = spanDays(sp.from, sp.to), spanOk = spN > 0;
       const half = lk && lk.a && lk.b && lk.a.n && lk.b.n ? (lk.a.avg > 0 && lk.b.avg > 0 ? 'wins in both halves' : lk.a.avg <= 0 && lk.b.avg <= 0 ? 'loses in both halves' : 'wins in one half only') : '';
       const top = plKpi([
-        { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, tag: c2Up ? c2Tag(st.avg, cxAbs(st.avg) + ' a trade') : '', sub: c2Up ? (eq.atHigh ? 'at a new high' : cxAbs(-eq.sinceHigh) + ' under its last high') : moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spN.toLocaleString() + (spN === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
+        { l: 'Net result', v: plRR(st.tot), t: plTone(st.tot), big: 1, tag: c2Up ? c2Tag(st.avg, cxAbs(st.avg, 2) + ' a trade') : '', sub: c2Up ? (eq.atHigh ? 'at a new high' : cxAbs(-eq.sinceHigh) + ' under its last high') : moneySub + (spanOk ? '<span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + spN.toLocaleString() + (spN === 1 ? ' day' : ' days') + '</span>' : ''), id: 'plNet' },
         { l: 'Trades', v: st.n, sub: 'of ' + pairs.length + ' alerts' + dl.n, id: 'plTrades' },
         { l: 'Win rate', v: plPct(st.win), sub: st.wins + ' W · ' + st.losses + ' L' + dl.win },
         { l: 'Avg trade', v: plRR(st.avg), t: plTone(st.avg), sub: '<span class="luck-m" data-luck="' + lk.k + '" title="' + esc(lk.label + ': ' + lk.why + '. ' + lk.part) + '"></span>' + esc(half && half.indexOf(lk.label.toLowerCase()) === 0 ? half[0].toUpperCase() + half.slice(1) : lk.label + (half ? ' · ' + half : '')) + dl.avg, id: 'plAvg' },
@@ -36753,7 +36777,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       }
       const mon = c2Up ? '' : '<label class="pl-sel">Month <select id="plDashMon" class="fsel-s' + (mk === curMonthKey() ? '' : ' set') + '" onchange="dashMonthSet(this.value)">' + [...document.getElementById('fMonth').options].map(o => '<option value="' + o.value + '"' + (o.selected ? ' selected' : '') + '>' + esc(o.text) + '</option>').join('') + '</select></label>';
       const inP = mk === 'all' ? ' over all your trades' : ' in ' + monthName(mk, 'long'), none = 'No trades' + (mk === 'all' ? ' yet' : ' in ' + monthName(mk, 'long') + (mk === curMonthKey() ? ' yet' : '')) + '.', empty = t => '<div class="pl-box pl-empty">' + t + '</div>', dayW = d => parseDay(d).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + fmtDay(d);
-      const v = vwShow(box, 'dash', Object.assign(['Now', 'Look back'], { flat: true }), L, {
+      const v = vwShow(box, 'dash', Object.assign(['Now', 'Look back'], { plain: true }), L, {
         now() {
           const left = mk === curMonthKey() ? weekdaysLeft(new Date(+mk.slice(0, 4), +mk.slice(5), 0)) : 0, won = ts.filter(t => t.pnl > 0), lost = ts.filter(t => t.pnl < 0), fees = sum(ts.map(t => t.fees || 0)), ret = dashReturnOf(s, cur), S = days.slice().sort((a, b) => b.net - a.net), hi = S[0], lo = S[S.length - 1], up = days.filter(d => d.net > 0).length;
           let run = 0, top = 0; ts.slice().sort(byWhen).forEach(t => { run = t.pnl < 0 ? run + 1 : t.pnl > 0 ? 0 : run; top = Math.max(top, run); });

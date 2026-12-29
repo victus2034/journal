@@ -63,7 +63,18 @@ async function openNow([dev, w, h, dpr, touch], theme) {
     state.accounts.push({ id: 'acc_ph', name: 'CoinDCX', hidden: false, market: 'crypto', currency: 'USD', startBalance: 500, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: at });
     state.trades = Array.from({ length: 40 }, (_, i) => { const g = G[Math.floor(i * G.length / 40)], long = g.side === 'long', e = +(signalEntry(g) * 1.001).toPrecision(6), up = i % 5 < 3 ? 1.014 : 0.991;
       return { id: 'ph' + i, accountId: 'acc_ph', date: g.date, time: g.time || '09:45', exitDate: g.date, exitTime: '23:59', symbol: g.symbol, direction: g.side, entry: e, exit: +(e * (long ? up : 2 - up)).toPrecision(6), stop: i % 6 ? g.stop : 0, qty: +(120 / e).toPrecision(3), fees: 0.123, leverage: 10, setup: ['Resistance TL', 'SP TL BR', 'FIB L2', ''][i % 4], rules: [true, false, i % 2 === 0, true, true], notes: '', confidence: i % 5 + 1, tagsMistakes: i % 4 ? [] : [MISTAKE_TAGS[0]], tagsPositives: i % 3 ? [] : [POSITIVE_TAGS[0]], updatedAt: at }; });
-    state.goals = [{ id: 'g1', title: 'Monthly goal', target: 20, metric: 'net_pnl', targets: { net_pnl: 20 }, period: 'month', accountId: 'all', days: 'all', updatedAt: at }];
+    state.goals = [{ id: 'g1', title: 'Monthly goal', target: 1700, metric: 'net_pnl', targets: { net_pnl: 1700 }, period: 'month', accountId: 'all', days: 'all', updatedAt: at }];
+    // A made-up bot: two open trades, 31 closed ones.
+    if (typeof c2Shell === 'function') {
+      const T = Math.floor(Date.now() / 1000), day = 86400, R = [1.4, -1, 0.5, 1.5, -1, -1.02, 1.5, 0.5, -1, 1.45, 1.5];
+      const coins = ['ZEC', 'LINK', 'ADA', 'SOL', 'ETH', 'XRP', 'DOGE', 'AVAX'];
+      state.ui.botRun = { read: Date.now(), status: 'in_progress', at: Date.now() - 2 * 3600e3 };
+      state.ui.botLive = { config: { risk: 2, maxLev: 10, breaks: true, trend: false, fib: false, killR: 0 }, settings: null, kill: { limit: 0, down: 1.2, tripped: false }, realized: 12.4, read: Date.now(),
+        active: [{ pair: 'DELTA:ZECUSD', side: 'long', status: 'open', entry: 46.10, qty: 1.1, stopPct: 3.8, risk: 2, lev: 10, stopR: -1, bestR: 1.2 }, { pair: 'DELTA:LINKUSD', side: 'short', status: 'open', entry: 14.22, qty: 6, stopPct: 2.32, risk: 2, lev: 10, stopR: -1, bestR: 0.2 }],
+        seen: coins.map((c, i) => ({ t: T - i * 5400, sym: c, what: i % 2 ? '1D resistance TL sell' : '1D support TL buy', why: i % 3 ? 'coin already has a trade' : '', traded: i % 3 === 0, status: i % 3 ? 'skipped' : 'placed' })) };
+      state.ui.botOrders = cleanBotOrders({ list: Array.from({ length: 31 }, (_, i) => ({ id: 'tlbreak|' + coins[i % 8] + '|1d|' + i, pair: 'DELTA:' + coins[i % 8] + 'USD', side: i % 2 ? 'short' : 'long', qty: 1, placed: T - (31 - i) * day * 0.9 - 600, fill: T - (31 - i) * day * 0.9, exit: T - (31 - i) * day * 0.9 + 40000, status: 'closed', price: 10, sl: 9.7, kind: 'TL BR', why: R[i % 11] > 0 ? 'Trail TP' : 'SL', setup: 'breaks', lvl: '', plan: 10, r: R[i % 11] })), at: Date.now(), read: Date.now() });
+      botPx = { at: Date.now(), map: { ZEC: 47.92, LINK: 14.25 }, busy: false, tried: Date.now() };
+    }
     Object.assign(state.ui, { account: 'all', month: '2026-10', sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' } }); renderAll();
   });
   return { page, ctx, boot };
