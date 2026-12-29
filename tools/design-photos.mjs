@@ -147,6 +147,11 @@ async function setup(size, theme) {
   await shot('perfect', true);
   await page.evaluate(async () => { state.ui.bsOpt = Object.assign({}, bsOpt(), { rank: 'up' }); BS.line = 'Start and dates'; vwSet('best', 'opts'); await new Promise(r => setTimeout(r, 900)); scrollTo(0, 0); await new Promise(r => setTimeout(r, 300)); });
   await shot('lines', true);
+  if (WHAT === 'after') for (const k of ['Best means', 'How to search', 'Start and dates', 'Limits', 'may', 'how']) {
+    await page.evaluate(async k => { document.activeElement.blur(); if (k.length > 3) { BS.line = k; vwSet('best', 'opts'); } else { BS.line = ''; vwSet('best', k); } await new Promise(r => setTimeout(r, 700)); document.querySelectorAll('#mobileNav,header').forEach(e => { e.style.visibility = 'hidden'; }); }, k);
+    await page.locator('#sigBest').screenshot({ path: path.join(OUT, WHAT, 'row-' + k.replace(/ /g, '') + '-' + dev + '-' + theme + '.png') });
+  }
+  await page.evaluate(() => document.querySelectorAll('#mobileNav,header').forEach(e => { e.style.visibility = ''; }));
   await page.evaluate(async () => { setSigSec('report'); plCxSet('sum'); await new Promise(r => setTimeout(r, 900)); scrollTo(0, 0); });
   await shot('report', true); result.push({ dev, theme }); await ctx.close();
 }
