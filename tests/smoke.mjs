@@ -8432,13 +8432,18 @@ async function trailRun(seed) {
       const t = Date.parse('2026-10-15T17:30:00+05:30') / 1000, d = 86400;
       const early = tgtWalk(sig, [{ time: t, high: 101, low: 100.5, close: 100.8 }], 1440, 'tp');
       const over = tgtWalk(sig, Array.from({ length: 21 }, (_, i) => ({ time: t + i * d, high: 102, low: 100.5, close: 101 })), 1440, 'tp');
-      const late = tgtWalk(sig, [{ time: t, high: 101, low: 100.5, close: 100.8 }, { time: t + 15 * d, high: 100.5, low: 97, close: 97.5 }], 1440, 'tp');
+      const quiet = n => Array.from({ length: n }, (_, i) => ({ time: t + i * d, high: 101, low: 100.5, close: 100.8 })), late = tgtWalk(sig, quiet(15).concat({ time: t + 15 * d, high: 100.5, low: 97, close: 97.5 }), 1440, 'tp');
+      // v.446: over a day with no candle while the trade waits or runs = its result is not known; one that was over before stays, and a day is no hole.
+      const bar = (i, high, low, close) => ({ time: t + i * d, high, low, close }), none = L => tgtWalk(sig, L, 1440, 'tp');
+      const holes = [none([bar(0, 101, 100.5, 100.8), bar(9, 100.5, 97, 97.5)]).none === TGT_HOLE, none([bar(0, 101, 99.9, 100.8), bar(9, 101, 97, 97.5)]).none === TGT_HOLE, none([bar(0, 101, 99.9, 100.8), bar(1, 101, 97.9, 98), bar(9, 120, 100, 119)]).sl === 1,
+        none([bar(0, 101, 99.9, 100.8), bar(2, 101, 97.9, 98)]).sl === 1, none(quiet(20).concat(bar(40, 101, 97, 98))).none === 'entry not reached', tgtNoData({ none: TGT_HOLE })];
       const was = state.ui.sigTgt; state.ui.sigTgt = '1.5R';
       const base = !!tgtBase({ signal: sig }), nse = !!tgtBase({ signal: Object.assign({}, sig, { market: 'NSE' }) });
       state.ui.sigTgt = ''; const off = !!tgtBase({ signal: sig }); state.ui.sigTgt = was;
-      return { early, over, late: [late.sl, late.none], base, nse, off };
+      return { early, over, late: [late.sl, late.none], base, nse, off, holes };
     });
     check(fw.early.none && fw.early.wait === 1 && fw.over.none && !fw.over.wait && fw.late[0] === 1 && !fw.late[1], 'fill window: wait while open, filled on day 15: ' + JSON.stringify(fw));
+    check(fw.holes.every(Boolean), 'a hole of over a day in the candles, by hand: ' + JSON.stringify(fw.holes));
     check(fw.base && !fw.nse && !fw.off, 'Exit at walks a scanner "no fill" crypto alert, not NSE, not with Scanner: ' + JSON.stringify(fw));
     check(pure.rec === '{"p":[[1,0.5],[1.005,0.9],[1.02,0.75]],"ta":null}' && pure.rnd === '{"p":[[2.2496,1.9996]],"ta":null}', 'path kept for Trail TP: ' + pure.rec + ' ' + pure.rnd);
     check(JSON.stringify(pure.w3) === '[0,1]' && JSON.stringify(pure.w4) === '[1,1,1.9]' && pure.w20[1] === undefined, 'till TP / SL walk past 3R: ' + JSON.stringify(pure));
@@ -8753,7 +8758,7 @@ async function nseCandlesRun() {
       const inside = tgtWalkNse(sig, rows, '20');
       return { fill: !fill.none, crypto: crypto.none || '', hold: [hold20.sl, hold20.done], tp: [tillTp.sl, tillTp.done], inside: [inside.sl, inside.done] };
     });
-    check(walk.fill && walk.crypto === 'entry not reached', 'fill window counts NSE 4H candles: ' + JSON.stringify(walk));
+    check(walk.fill && walk.crypto === 'no candles for over a day', 'fill window counts NSE 4H candles: ' + JSON.stringify(walk));
     check(JSON.stringify(walk.hold) === '[0,1]' && JSON.stringify(walk.tp) === '[1,1]' && JSON.stringify(walk.inside) === '[1,1]', '20-candle hold counts NSE candles (stop on the 21st outside, on the 20th inside): ' + JSON.stringify(walk));
     // Kept on the device: after a reload the files come from IndexedDB, only the list is read.
     await page.waitForTimeout(400);
@@ -13308,7 +13313,7 @@ async function dcxWalkRun() {
         const rows = between(down(t0 - TGT_RES * 60000), Math.ceil(tgtEnd(g, hold, now) / 1000));
         const o = t0 < now - 86400000 && !between(down(t0 - 86400000), Math.ceil(t0 / 1000)).length ? { none: 'entry not reached', gap: 1 }
           : rows.length ? tgtWalk(g, rows, TGT_RES, hold) : { none: 'no CoinDCX candles yet' };
-        out.n++; out[w.sl ? 'sl' : w.none ? 'none' : w.done ? 'done' : 'open']++;
+        out.n++; if (w.none === TGT_HOLE) out.hole = (out.hole || 0) + 1; out[w.sl ? 'sl' : w.none ? 'none' : w.done ? 'done' : 'open']++;
         const a = can(w), b = can(Object.assign({}, o, { v: TGT_WALK_V }));
         if (a !== b) out.bad.push([g.side, g.timeframe, hold, a.slice(0, 200), b.slice(0, 200)]);
       }
@@ -13320,7 +13325,7 @@ async function dcxWalkRun() {
       delete dcxMem[k1]; out.miss = dcxWalk(g1, 'tp').miss === k1;
       out.nBad = out.bad.length; out.bad = out.bad.slice(0, 3); return out;
     });
-    check(r.n >= 1400 && r.nBad === 0 && r.sl > 50 && r.none > 50 && r.open + r.done > 50, 'fast walk = full walk: ' + JSON.stringify(r));
+    check(r.n >= 1400 && r.nBad === 0 && r.sl > 50 && r.none > 50 && r.hole > 20 && r.open + r.done > 50, 'fast walk = full walk: ' + JSON.stringify(r));
     check(r.miss, 'a month not read yet is asked for by name');
     check(r.kept.join() === '3,4', 'copies of an alert kept during a search: ' + r.kept);
   });

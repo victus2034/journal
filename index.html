@@ -13796,7 +13796,7 @@
     // A "no candles" kept from before the bStocks names were known is read again once.
     // No candles at all (Delta doesn't list the coin, or the NSE job has none for the stock
     // yet): kept for this visit only, so it is read again next time.
-    function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles" || w.none === "no CoinDCX candles yet"); }
+    function tgtNoData(w) { return !!w && (w.none === "no candles on Delta" || w.none === "no NSE candles" || w.none === "no CoinDCX candles yet" || w.none === TGT_HOLE); }
     function tgtStale(sig, w) { return !!w && w.none === "no candles on Delta" && !w.via && tgtSym(sig.symbol) !== tgtPlain(sig.symbol); }
     function tgtKey(sig) {
       const m = sigKeyBox(sig);
@@ -13858,6 +13858,9 @@
     // or the candles run out (still open).
     // Early entry (sig.eeBase): fills at signalEntry (the early price); every level, the
     // band and the path are from the alert's own entry, as tgtScore reads them.
+    // A trade with no candle for over a day while it waits or runs (v.446, the audit of 28 Dec 2026: FET has none from 30 Jun to
+    // 7 Nov 2025) has no known result: a stop or a target in the hole would be read weeks late. It is "no price data", not a win or -1R.
+    const TGT_HOLE = "no candles for over a day", TGT_HOLE_MS = 86400000;
     function tgtWalk(sig, candles, resMin, hold) {
       const entry = sig.eeBase || signalEntry(sig), fill = signalEntry(sig), stop = sig.stop, s = sig.side === "short" ? -1 : 1;
       const tfMs = tfMinutes(sig.timeframe) * 60000, resMs = resMin * 60000, t0 = tgtAlertMs(sig);
@@ -13877,10 +13880,13 @@
       }
       const fi = bars.findIndex((k, i) => i >= from && k.t < t0 + TGT_BARS * tfMs && (s > 0 ? k.l <= fill : k.h >= fill));
       // Not reached yet while the fill window is still open: "wait", read again later.
-      const seenTo = bars.length ? bars[bars.length - 1].t + (bars[bars.length - 1].r || resMs) : 0;
+      const seenTo = bars.length ? bars[bars.length - 1].t + (bars[bars.length - 1].r || resMs) : 0, fillBy = t0 + TGT_BARS * tfMs;
+      let hole = -1, upTo = t0;   // the first bar after a hole, and where the candles before it end
+      for (let i = 0; i < bars.length; i++) { if (bars[i].t - upTo > TGT_HOLE_MS) { hole = i; break; } upTo = bars[i].t + (bars[i].r || resMs); }
+      if (hole >= 0 && (fi < 0 ? upTo < fillBy : fi >= hole)) return { none: TGT_HOLE };
       if (fi < 0) return seenTo < t0 + TGT_BARS * tfMs ? { none: "entry not reached", wait: 1 } : { none: "entry not reached" };
-      const tp = hold === "tp";
-      return walkFrom(entry, stop, s, bars, fi, tp ? Infinity : bars[fi].t + TGT_BARS * tfMs, resMs);
+      const tp = hold === "tp", w = walkFrom(entry, stop, s, hole < 0 ? bars : bars.slice(0, hole), fi, tp ? Infinity : bars[fi].t + TGT_BARS * tfMs, resMs);
+      return hole >= 0 && !w.sl && !w.done ? { none: TGT_HOLE } : w;
     }
     // Pure: tgtWalk for an NSE alert, on Yahoo's 60m candles. The fill window (20 candles
     // of the alert's timeframe, its own first) and the 20-candle hold count NSE candles
@@ -14328,7 +14334,7 @@
       const tp = hold === "tp", entry = sig.eeBase || signalEntry(sig), fill = signalEntry(sig), stop = sig.stop, up = sig.side !== "short", s = up ? 1 : -1;
       const from = Math.floor(Math.floor((t0 - resMs) / 1000) / res) * res, until = Math.ceil(tgtEnd(sig, hold, now) / 1000), fillBy = t0 + TGT_BARS * tfMs;
       const mv = p => s * (p - entry) / entry, edge = entry * (1 + s * tgtBandFrac(sig));
-      let any = false, wait = !tgtLate(sig), seenTo = 0, was = -Infinity;
+      let any = false, wait = !tgtLate(sig), seenTo = 0, was = -Infinity, upTo = t0;
       // From the fill on: walkFrom's own numbers.
       let ft = -1, end = Infinity, m = 0, since = Infinity, cap = 0, rec = null, back = 0, lastT = 0, lastC = 0, best = 0, dip = Infinity;
       const out = (o, r) => Object.assign(o, r, tp ? { tr: 1 } : {}, { ft, v: TGT_WALK_V }), mn = t => Math.round((t - ft) / 60000);
@@ -14343,6 +14349,8 @@
           any = true;
           const t = d[i] * 1000;
           if (!(t + resMs > t0)) continue;
+          if (t - upTo > TGT_HOLE_MS && upTo < (ft < 0 ? fillBy : end)) return { none: TGT_HOLE, v: TGT_WALK_V };   // as tgtWalk
+          upTo = t + resMs;
           const h = d[i + 2], l = d[i + 3], cl = d[i + 4];
           if (ft < 0) {
             if (t >= fillBy) return { none: "entry not reached", v: TGT_WALK_V };
@@ -14442,7 +14450,7 @@
     // 5 (NSE 6, v.401) = made since a path keeps its candles' closes (tgtRec).
     // NSE_WALK_V: the same for NSE walks. 5 = made since "60" covers the days Yahoo has no 60m candles for (tools/nse-candles.mjs,
     // lakky 2026-12-22): an older walk could go from the alert to a candle months later, and is made once more.
-    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 5, NSE_WALK_V = 6;
+    const TGT_RES = 15, TGT_RES_K = "15m", TGT_WALK_V = 6, NSE_WALK_V = 6;
     // A walk still open (no TP or SL yet) is walked again after this long, as new candles come in.
     const TGT_LIVE_MS = 5 * 60000;
     // One read from Delta. Busy (429) or a server error: asked again, twice, a little later.
@@ -14697,7 +14705,7 @@
       timeout: ["Timed out", "Entered, but neither TP nor SL came within the scanner's time limit, so it books no result"],
       none: ["Not graded", "The scanner gave this alert no result"],
       unread: ["Prices not read", "Its prices are not read yet: the result comes once they are"],
-      noData: ["No price data", "No candles to play it on: it is older than the coin's first candles, or the coin has none"],
+      noData: ["No price data", "No candles to play it on: it is older than the coin's first candles, the coin has none, or they stop for over a day while the trade runs"],
       noStop: ["No SL", "The SL picked finds no stop for it, so there is no trade"],
       badStop: ["Bad SL", "Its SL is on the wrong side of the entry, so there is no trade"]
     };
