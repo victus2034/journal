@@ -1,0 +1,33 @@
+name: Shift probe
+
+# Temporary, for one bug on one branch (the page too far right on an iPhone). Goes before any merge.
+on:
+  push:
+    branches: [claude/iphone-page-shift-outn5u]
+    paths: ['tools/shift/**', '.github/workflows/shift-probe.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium webkit
+      - run: git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && if cmp -s old.html index.html; then rm old.html; fi
+      - run: node tools/shift/pw.mjs
+      - if: always()
+        run: bash tools/shift/keep.sh pw
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && if cmp -s old.html index.html; then rm old.html; fi
+      - run: node tools/shift/sim.mjs
+      - if: always()
+        run: bash tools/shift/keep.sh sim
