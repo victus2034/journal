@@ -28,3 +28,4 @@ jobs:
           sed -i 's/#c2Page{min-width:0!important;overflow:hidden!important;/#c2Page{/' index.html
           if npm test -- phoneDragRun > out.txt 2>&1; then cat out.txt; echo "::error::passed without the shorter name"; exit 1; fi
           echo "::notice::$(grep -A1 'FAIL Phone' out.txt | tail -1 | cut -c1-400)"
+# again
