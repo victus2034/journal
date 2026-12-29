@@ -9333,7 +9333,10 @@ async function everyView(page, check, at, each) {
         }
         const odd = /NaN|undefined|Infinity|\bnull\b|\[object/.exec(txt); if (odd) out.push('reads ' + txt.slice(Math.max(0, odd.index - 40), odd.index + 30));
         const past = [...document.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > W + 1 && !boxed(e); }).slice(0, 3).map(e => e.tagName + '#' + ((e.closest('[id]') || {}).id) + ' to ' + Math.round(e.getBoundingClientRect().right)); out.push(...past);
-        if (document.documentElement.scrollWidth > W) out.push('page is ' + document.documentElement.scrollWidth + 'px wide');
+        if (document.documentElement.scrollWidth > W) { // the words that run past their own box say where
+          const r = document.createRange(), it = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), at = []; while (it.nextNode() && at.length < 2) { r.selectNodeContents(it.currentNode); const q = r.getBoundingClientRect(); if (q.width && q.right > W + 1 && !boxed(it.currentNode.parentElement)) at.push(it.currentNode.textContent.trim().slice(0, 40) + ' in ' + it.currentNode.parentElement.outerHTML.slice(0, 60)); }
+          out.push('page is ' + document.documentElement.scrollWidth + 'px wide: ' + at.join(', '));
+        }
         [...document.querySelectorAll('main table')].filter(t => seen(t) && !['bkExitT', 'bkMoveT', 'sigSlGrid'].includes(t.id) && t.scrollWidth > t.parentElement.clientWidth + 1).forEach(t => out.push('table ' + t.id + ' ' + t.scrollWidth + '/' + t.parentElement.clientWidth));
         // A phone's cards: the numbers of a line start at one height, whether a name or a number over or beside them takes one line or two.
         document.querySelectorAll('main .pl-t.t1 tbody tr').forEach(tr => {
