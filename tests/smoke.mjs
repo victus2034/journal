@@ -2774,7 +2774,7 @@ async function reportChartsRun(seed) {
       out.head = one(document.querySelector('#plCx .cx-act').innerText);
       out.gone = !document.querySelector('#pl_report .pl-bars, #pl_report .pl-chart, #plBigWins') && !['Equity curve', 'Spread of results'].some(t => [...document.querySelectorAll('#pl_report h3')].some(h => h.innerText.trim() === t));
       // v.454: a button for each group, its other charts as lines with their answers.
-      out.lines = PL_CXG.map((l, i) => { const K = PL_CX.filter(x => x[2] === i); document.querySelector('#plCx [data-cx="' + K[0][0] + '"]').click(); return [...document.querySelectorAll('#plCx :is([data-cxf],[data-cxgo])')].map(b => b.querySelector('b').innerText + (b.querySelector('span').innerText.trim() ? '' : ' (no answer)')).join(', '); });
+      out.lines = PL_CXG.map((l, i) => { const K = PL_CX.filter(x => x[2] === i); document.querySelector('#plCx [data-cx="' + K[0][0] + '"]').click(); return [...document.querySelectorAll('#plCx [data-cxf]')].map(b => b.querySelector('b').innerText + (b.querySelector('span').innerText.trim() ? '' : ' (no answer)')).join(', '); });
       PL_CX.map(x => x[0]).forEach(k => {
         if (k === 'by') state.ui.sigBtDim = 'side';
         { const b = document.querySelector('#plCx :is([data-cx="' + k + '"],[data-cxf="' + k + '"])'); if (b) b.click(); else plCxSet(k); }
@@ -2789,7 +2789,7 @@ async function reportChartsRun(seed) {
     const is = (got, want, m) => check(got === want, m + ': ' + JSON.stringify(got) + ' not ' + JSON.stringify(want));
     is(v.first, 'sum', 'opens on Summary'); check(v.gone, 'the old equity, spread and big wins blocks are gone');
     is(v.chips, 'Summary, How it went, When, What works, Stops', 'the buttons');
-    is(v.lines.join(' | '), ['Trade frequency', 'Falls, Win / loss sizes, Big wins, Losing runs', 'Month, Weekday, Time of day, Calendar', 'Break down by, What to cut, BTC trend, Top coins', 'Stop width, Thin stops, Wide SL'].join(' | '), 'the lines under each');
+    is(v.lines.join(' | '), ['', 'Falls, Win / loss sizes, Big wins, Losing runs', 'Month, Weekday, Time of day, Calendar', 'Break down by, What to cut, BTC trend, Top coins', 'Stop width, Thin stops, Wide SL'].join(' | '), 'the lines under each');
     check(/14 trades · 3 Nov 2025 – 10 Mar 2026/.test(v.head), 'the days it covers run to today: ' + v.head);
     const want = {
       growth: ['Yes. +6.9R in 4 months, and 1 of 2 years made money.', { Total: '+6.9R | 14 trades', 'Average trade': '+0.49R | after fees', 'Average month': '+1.7R | 4 months', 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', Now: 'At its high | last new high 25 Feb 2026' },
@@ -2985,8 +2985,8 @@ async function tradeFreqRun(seed) {
     is(await page.evaluate(() => { const on = () => document.querySelector('#sigSecBar .tab.on').innerText.trim(), vis = k => !document.querySelector('[data-sigsec="' + k + '"]').classList.contains('hidden'), T = [...document.querySelectorAll('#sigSecBar .tab')].map(b => b.innerText.trim()), out = [T.slice(0, 3).join(), T.includes('Alerts')];
       document.querySelector('#plCx [data-fq="alerts"]').click(); out.push(sigCurSec(), on(), vis('alerts'), vis('freq'), /Alert log/.test(document.getElementById('pl_alerts').innerText));
       document.querySelector('#pl_alerts [data-fq="waits"]').click(); out.push(sigCurSec(), on(), state.ui.plFq, vis('alerts'));
-      setSigSec('report'); out.push(document.querySelectorAll('#plCx').length, !!document.querySelector('#pl_report #plCx [data-cx]')); document.querySelector('#plCx [data-cxgo="freq"]').click(); out.push(sigCurSec()); return out.join('|'); }),
-      'Overview,Trade frequency,Backtest report|false|alerts|Trade frequency|true|false|true|freq|Trade frequency|waits|false|1|true|freq', 'Trade frequency in the menu, Alerts inside it');
+      setSigSec('report'); out.push(document.querySelectorAll('#plCx').length, !!document.querySelector('#pl_report #plCx [data-cx]')); out.push(/Trade frequency/.test(document.getElementById('pl_report').innerText)); [...document.querySelectorAll('#sigSecBar .tab')].find(b => b.innerText.trim() === 'Trade frequency').click(); out.push(sigCurSec(), document.querySelectorAll('#plCx [data-fq]').length); return out.join('|'); }),
+      'Overview,Trade frequency,Backtest report|false|alerts|Trade frequency|true|false|true|freq|Trade frequency|waits|false|1|true|false|freq|5', 'Trade frequency in the menu, Alerts inside it, no line for it in the report');
     await page.click('#plCx [data-fq="waits"]'); const count = () => page.evaluate(() => document.querySelectorAll('#plFqW tbody tr').length + ' ' + document.querySelector('#plCx .pl-pager .pl-a').innerText);
     is(await count(), '5 Show all 19', 'five waits first'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '19 Show the 5 longest', 'then all of them'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '5 Show all 19', 'and back');
     // Is it the coins? 2025 has 24 or 25 trades in 365 days, 2026 has 18 in 69, by 6 coins with 3 each, so 0.26 a day and 0.043 a coin. Had
@@ -13636,6 +13636,29 @@ async function perfectRun() {
          for (const t of ['1R', '2R', '3R']) { state.ui.sigTgt = t; window.bsOpt = () => ({ ...o0(), mode: 'quick', rank: 'perfect', five: false, rob: false, wf: false, off: BS_DIMS.map(d => d.id).filter(id => id !== 'tgt'), floor: 0, dd: 0, ls: 0, wr: 0, every: 0, wait: 0, fall: 0 }); await bsRun(); out.floor.push(BS.res.err || BS.res.combo.st.tot >= BS.res.cur.tot - 1e-9); } window.bsOpt = o0; pr.v = v0; }
       return out;
     });
+    // Set up (v.458, lakky: "what may change ... bug", "align is not there"): under every Best means each line opens to something, and
+    // Change, Close and Open start and end at the same place.
+    const vp0 = page.viewportSize(), setup = [];
+    for (const [w, h] of [[1920, 1080], [820, 1180], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      setup.push(...await page.evaluate(w => {
+        const bad = [], q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, keep = JSON.stringify(state.ui.bsOpt), res = BS.res, wasNew = window.__oldLook; window.__oldLook = false; plSync(); setSigSec('best');
+        const line = n => { const L = all('.vw-fb>i,.bs-ln>button>i').filter(see).map(e => { const x = e.getBoundingClientRect(), c = getComputedStyle(e); return [e.textContent, Math.round(x.left), Math.round(x.right), c.color, c.fontSize].join(); }), P = L.map(x => x.split(',').slice(1).join()); if (L.length < 6 || new Set(P).size !== 1) bad.push(w + ' ' + n + ' links not in line: ' + L.join(' / ')); const o = all('.vw-fb>i,.bs-ln>button>i').filter(e => see(e) && e.scrollWidth > e.clientWidth); if (o.length) bad.push(w + ' ' + n + ' word cut'); };
+        for (const x of BS_RANKS) {
+          state.ui.bsOpt = { ...JSON.parse(keep), rank: x.k, off: [], cmp: false }; BS.line = 'Best means'; vwSet('best', 'opts'); if (all('.vw-fi').length) bad.push('a line was open'); line(x.k);
+          for (const k of ['may', 'how']) { q('[data-vwf="best:' + k + '"]').click(); const f = q('[data-vwon="best:' + k + '"] .vw-fi'); if (!f || f.innerText.trim().length < 60 || f.getBoundingClientRect().height < 80) bad.push(w + ' ' + x.k + ' ' + k + ' opens empty'); if (k === 'may') { const n = all('[data-bsinc]').length, m = bsDimsFor(sigKind()).length; if (n !== m) bad.push(x.k + ' lists ' + n + ' of ' + m + ' settings'); line(x.k + ' may'); } q('[data-vwf="best:' + k + '"]').click(); }
+          for (const [k] of BS_LINES) { if (BS.line !== k) q('[data-bsline="' + k + '"]').click(); const e = all('.bs-ln.open .bs-lnb')[0]; if (!e || e.innerText.trim().length < 20) bad.push(x.k + ' ' + k + ' opens empty'); }
+        }
+        // Perfect: the list is to read, only Channel and Market stay, and its button opens Best means.
+        state.ui.bsOpt = { ...JSON.parse(keep), rank: 'perfect' }; vwSet('best', 'may'); const L = all('[data-bsinc]'), stay = L.filter(e => e.dataset.keep === '1').map(e => e.dataset.bsinc).sort().join(); if (stay !== 'chan,mkt' || L.some(e => e.tagName === 'BUTTON')) bad.push('Perfect stays: ' + stay);
+        if (/in Options/.test(document.getElementById('sigBest').innerText)) bad.push('sends to Options'); q('#sigBestMeans').click(); if (!all('.bs-ln.open [data-bsrank]').filter(see).length || all('.vw-fi').length) bad.push('the button does not open Best means');
+        // Every line of the page opens to something, with a result and without.
+        for (const none of [false, true]) { BS.res = none ? null : res; for (const [g, ks] of VW_PG.best) for (const k of ks.slice(1)) { vwSet('best', ks[0]); const b = q('[data-vwf="best:' + k + '"]'); if (!b) continue; vwSet('best', k); const f = q('.vw-f.on[data-vwon="best:' + k + '"] .vw-fi'); if (f && !f.innerText.trim() && !f.querySelector('svg,canvas')) bad.push(w + (none ? ' no result ' : ' ') + g + ' / ' + k + ' opens empty'); } }
+        BS.res = res; BS.line = ''; state.ui.bsOpt = JSON.parse(keep); window.__oldLook = wasNew; plSync(); vwSet('best', 'best'); return bad;
+      }, w));
+    }
+    await page.setViewportSize(vp0);
+    check(!setup.length, 'Set up: ' + setup.slice(0, 12).join(' | '));
     check(r.v.join('|') === 'strong,ok,7|good,ok,6|weak,weak,6|weak,weak,5|part,ok,5|bad,luck,6|bad,luck,5|weak,weak,6|weak,weak,6|none,none,3|part,ok,6'.replace('none,none,3', r.v[9]) && /^none,none/.test(r.v[9]), 'the verdict: ' + JSON.stringify(r.v));
     check(r.room.join('') === '01001010101' && r.min.join('') === '010101' && r.moved[1] === false && r.dd.join() === 'false,false,true' && r.late.join('|') === '||wait', 'relief on limits: ' + JSON.stringify([r.room, r.min, r.moved, r.dd, r.late]));
     check(r.rel.join() === '000000,111111,000000,7,0,0,0,7,false' && r.relMoved.join() === 'false,true,false' && r.relDef === true, 'relief on or off: ' + JSON.stringify([r.rel, r.relMoved, r.relDef]));
