@@ -37,7 +37,9 @@ export async function readNumbers(page, settle, { say = () => {}, walk = true } 
       const kinds = [...new Set(cu.map(x => x.kind))], gold = { XAUUSD: 1, XAGUSD: 1 };
       // only when no strategy picks coins, types, levels or weekdays itself: then all alerts of its kind are its own
       const plain = kinds.length && cu.every(x => ['coins', 'tl', 'levels', 'dow'].every(f => !(x[f] || []).length)) && !['breaks', 'touches', 'fib', 'trend'].some(f => (live.config || {})[f]);
-      const L = state.signals.filter(g => kinds.includes(g.kind) && String(g.timeframe || '').toLowerCase() === '1d' && !/\.NS$/.test(g.symbol) && inR(g.date));
+      // one candle through two lines is one alert on this page (v.440), so its copies are left out here too
+      const off = kinds.includes('trendline') ? sigTwins().off : new Set();
+      const L = state.signals.filter(g => !off.has(g.id) && kinds.includes(g.kind) && String(g.timeframe || '').toLowerCase() === '1d' && !/\.NS$/.test(g.symbol) && inR(g.date));
       return { plain, n: L.filter(g => !(gold[g.symbol] && cu.every(x => x.asset === 'crypto'))).length };
     });
     const s = await page.evaluate(() => {

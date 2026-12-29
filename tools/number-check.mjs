@@ -175,8 +175,8 @@ export const CHECKS = [
   } },
   { id: 'bot-alerts', group: 'Live bot', title: 'The bot answered every alert it should trade', run(c) {
     if (!need(c.alerts, c.bot)) return null;
-    const on = botKinds(c.bot), O = c.bot.orders || {}, from = Math.max(c.bot.started_ts || 0, c.now - 7 * DAY);
-    const L = c.alerts.filter(r => r.market === 'crypto' && r.tf === '1d' && on[r.kind] && r.sent_ts > from && c.now - r.sent_ts > 3 * 3600), miss = L.filter(r => !O[r.id]);
+    const O = c.bot.orders || {}, from = Math.max(c.bot.started_ts || 0, c.now - 7 * DAY);
+    const L = c.alerts.filter(r => r.market === 'crypto' && r.tf === '1d' && botWants(c.bot, r) && r.sent_ts > from && c.now - r.sent_ts > 3 * 3600), miss = L.filter(r => !O[r.id]);
     return { n: L.length, sig: miss.map(r => r.id).join(), bad: miss.length ? [`${plural(miss.length, 'alert')} of the last 7 days not in the bot's log, traded or skipped: ${some(miss.map(r => bare(r.symbol) + ' ' + nice(dayOf(r.sent_ts))))}`] : [] };
   } },
   { id: 'bot-zero', group: 'Live bot', title: 'Each live strategy takes some trades', run(c) {
@@ -275,6 +275,13 @@ export const CHECKS = [
 function botKinds(bot) {
   const g = bot.config || {}, out = {}; (g.custom || []).forEach(s => { out[s.kind] = 1; });
   if (g.breaks || g.touches || g.trend) out.trendline = 1; if (g.fib) out.fib = 1; return out;
+}
+// Whether the bot looks at this alert at all. What no live strategy is for (gold and silver, a coin, level or weekday
+// it does not pick) the bot passes without a word in its log (coindcx_live.custom_wants); line types picked are not judged.
+function botWants(bot, r) {
+  const g = bot.config || {}, own = r.kind === 'fib' ? g.fib : r.kind === 'trendline' && (g.breaks || g.touches || g.trend), has = (l, x) => !(l || []).length || l.includes(x);
+  const day = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(dayOf(r.sent_ts) + 'T00:00:00Z').getUTCDay()];
+  return !!own || (g.custom || []).some(s => s.kind === r.kind && !(s.asset === 'crypto' && /^XA[UG]USD$/.test(r.symbol)) && has((s.coins || []).map(bare), bare(r.symbol)) && (r.kind !== 'fib' || has(s.levels, r.level)) && has(s.dow, day) && !(s.tl || []).length);
 }
 function counts(c) {
   const j = c.journal, o = { 'Your trades': (j.trades || []).length, 'CoinDCX rows': ((j.backtest || {}).rows || []).length, 'Bot orders': Object.keys((c.bot || {}).orders || {}).length };

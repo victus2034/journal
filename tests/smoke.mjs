@@ -16747,6 +16747,11 @@ async function numberCheckRun(seed) {
   is('graded', c => { c.results = Object.fromEntries(Object.entries(results).filter(([k]) => !k.includes('ETH'))); });
   is('candles', c => { delete c.dcxCandles.coins.ETH; });
   is('bot-alerts', c => { c.bot.orders = Object.fromEntries(Object.entries(orders).filter(([k]) => k !== alerts[2].id)); });
+  // gold and silver, or a coin the strategy does not pick: the bot passes them without a word (v.451)
+  const gold = c => { c.alerts.push({ ...c.alerts[2], id: 'tl|XAGUSD|1d|9@' + (now - DAY), symbol: 'XAGUSD', sent_ts: now - DAY }); c.results = { ...c.results, ['tl|XAGUSD|1d|9@' + (now - DAY)]: {} }; };
+  is('bot-alerts', gold);
+  is('', c => { gold(c); c.bot.config.custom[0].asset = 'crypto'; });
+  is('', c => { gold(c); c.bot.config.custom[0].coins = ['BTC', 'ETH']; });
   is('bot-zero', c => { c.bot.config.custom[0].id = 's2'; });
   is('bot-money', c => { c.bot.realized = -9; });
   is('bot-settings', c => { c.bot.settings.at = '2026-12-01T00:00:00Z'; });
