@@ -4,7 +4,7 @@ name: Shift probe
 on:
   push:
     branches: [claude/iphone-page-shift-outn5u]
-    paths: ['tools/shift/**', '.github/workflows/shift-probe.yml']
+    paths: ['index.html', 'tools/shift/**', '.github/workflows/shift-probe.yml']
 
 permissions:
   contents: write
