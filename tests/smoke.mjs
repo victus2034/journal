@@ -2998,8 +2998,32 @@ async function tradeFreqRun(seed) {
     const steps = 'AAA BBB CCC DDD EEE FFF'.split(' ').map((c, i) => ['2025-0' + (i + 1) + '-10 05:30', c, 'long', 1, 1, '2025-0' + (i + 1) + '-10 06:00', '2025-0' + (i + 1) + '-10 13:00']), all = { ...two, sigPeriod: { mode: 'all', from: '', to: '' } };
     const mc = () => page.evaluate(() => { const b = document.getElementById('plMcBtn'), n = document.getElementById('plMcNote'), p = state.ui.sigPeriod; return !b ? 'none' : [b.innerText, b.getAttribute('aria-pressed'), p.mode, p.from, p.to, sigView.pairs.length, n ? n.innerText : ''].join('|'); });
     await read(steps, all); is(await mc(), 'Most coins (6+)|false|all|||6|', 'Most coins, off');
-    await page.click('#plMcBtn'); is(await mc(), 'Most coins (6+)|true|custom|2025-06-10||1|From 10 Jun 2025: at least 6 of your 6 coins had alerts by then. Tap Most coins again for All dates.', 'Most coins, on');
+    await page.click('#plMcBtn'); is(await mc(), 'Most coins (6+)|true|custom|2025-06-10||1|From 10 Jun 2025: at least 6 of your 6 coins had alerts by then. On for every strategy until you tap Most coins again (All dates).', 'Most coins, on');
     await page.click('#plMcBtn'); is(await mc(), 'Most coins (6+)|false|all|||6|', 'Most coins, off again');
+    // It stays on for every strategy (v.457): a saved one opened keeps the day and is not "changed since", saving keeps the strategy's own dates,
+    // a coin filter does not move the day; a period by hand, or a second tap, ends it for all of them.
+    is(await page.evaluate(() => {
+      const kind = 'trendline', at = new Date().toISOString(), out = [], P = () => { const p = sigPeriod(); return [state.ui.sigMc || '-', p.mode, p.from].join(' '); };
+      const cfg = o => ({ at, cfg: Object.assign(slotSnap(kind), o) }), was = [state.sigSlots, state.ui.sigSlotOn, state.ui.sigKind];
+      state.sigSlots = { fib: slotEmpty(), trendline: slotEmpty() };
+      state.sigSlots.trendline[0] = cfg({ sigPeriod: { mode: '3m', from: '', to: '' } }); state.sigSlots.trendline[1] = cfg({ sigCoins: 'picks', sigCoinPicks: ['AAA', 'BBB'] }); stratMemo = null;
+      slotPick(1); out.push(P()); plMcTap(); out.push(P());
+      slotPick(2); out.push(P(), document.getElementById('plMcBtn').innerText); slotPick(1); out.push(P(), slotSame(kind, slotsOf(kind)[0]));
+      slotSave(); out.push(slotsOf(kind)[0].cfg.sigPeriod.mode);
+      setSigKind('fib'); setSigKind(kind); renderSignalsNow(); out.push(P());
+      sigShowWorst('w', '2025-03-01', '2025-03-07', 'x'); sigWorstBack(); out.push(P());
+      setSigPeriod('6m'); slotPick(1); out.push(P());
+      plMcTap(); plMcTap(); slotPick(2); out.push(P());
+      [state.sigSlots, state.ui.sigSlotOn, state.ui.sigKind] = was; stratMemo = null; renderSignalsNow();
+      return out.join('|');
+    }), '- 3m |2025-06-10 custom 2025-06-10|2025-06-10 custom 2025-06-10|Most coins (6+)|2025-06-10 custom 2025-06-10|true|3m|2025-06-10 custom 2025-06-10|2025-06-10 custom 2025-06-10|- 3m |- all ', 'Most coins stays on for every strategy');
+    // Green and red on the Overview (v.457), by hand: wins of 2R and losses of 1R need 33.3% to break even, so 45% is green, 35% plain, 30% red;
+    // wins of 1R need 50%, so 45% is red. Under 20 trades nothing but a bad number has a colour.
+    is(await page.evaluate(() => {
+      const T = (w, l, a, dd, ls) => { const rs = [...Array(w).fill(a), ...Array(l).fill(-1)], x = plTones({ n: rs.length, pf: w * a / l }, rs, dd, ls); return [x.win, x.pf, x.dd, x.ls].map(y => y.slice(3) || '-').join(' '); };
+      return [T(45, 55, 2, 8, 5), T(35, 65, 2, 12, 7), T(30, 70, 2, 15.1, 10), T(45, 55, 1, 15, 9), T(5, 4, 2, 2, 2)].join('|');
+    }), 'pos pos pos pos|- - - -|neg neg neg neg|neg neg - -|- - - -', 'green and red on the Overview');
+    await read(steps, all); is(await page.evaluate(() => { const c = q => getComputedStyle(document.querySelector(q)).color, v = getComputedStyle(document.documentElement), h = x => 'rgb(' + x.trim().slice(1).match(/../g).map(y => parseInt(y, 16)).join(', ') + ')'; return c('#plNet b') === h(v.getPropertyValue('--pos')) && c('#plTrades b') !== c('#plNet b'); }), true, 'the main number is really green');
     await read(steps.slice(0, 4), all); is(await mc(), 'none', 'Most coins: too few coins to say');
     // Your Coins filter leaves some out; on the Indian market the stocks and their Top N; both markets together.
     is(box(await read(in25('AAA BBB', 12), { ...two, sigCoins: 'picks', sigCoinPicks: ['AAA', 'BBB'] })), ['2 | your Coins filter (Picks) leaves out 4', '2 coins', 'Overall 30 2, 2025 24 2, 2026 6 2'], 'a Coins filter on');
@@ -13650,6 +13674,7 @@ async function checksRun() {
       out.wf = wf.length === q.wf.n && Math.abs(sum(wf.map(x => x.r)) - q.wf.tot) < 1e-9 && q.wf.folds.length === 4;
       // Every mix one setting away, each worked out the exact way.
       const ctx = bsCtx(bsSnap()); let n = 0, pos = 0; for (const d of ctx.dims.filter(d => d.id !== 'chan' && d.id !== 'mkt')) for (const m of bsMoves(d, ctx.start, ctx)) { n++; if (bsEval(m.cfg, ctx).st.tot > 0) pos++; }
+      { const C = schCells('fib', cfg), t = k => C.find(x => x.k === k).t, sh = s.near.pos / s.near.n, lk = s.rnd && s.rnd.k ? s.rnd.less / s.rnd.k : null, rate = bsRate(q.te); out.tones = t('near') === (sh >= 0.6 ? 'pos' : sh < 0.4 ? 'neg' : '') && t('luck') === (lk == null ? '' : lk >= 0.8 ? 'pos' : lk < 0.5 ? 'neg' : '') && t('fall') === (q.st.ddp >= 30 ? 'neg' : q.st.ddp <= 15 ? 'pos' : '') && t('fair') === (q.te.avg < 0 || (rate != null && rate < 2) ? 'neg' : rate == null || rate >= 5 ? 'pos' : ''); }
       out.near = [n, pos, s.near.n, s.near.pos]; out.rk = [s.rnd, q.tr.n, q.te.n, all.length]; out.rnd = !!s.rnd && s.rnd.pos <= s.rnd.k; out.real = !!s.real;
       renderSignalsNow(); out.verdict = el('schT_verdict').textContent; out.full = !/working it out/.test(el('plSwap').textContent);
       { const was = Object.fromEntries(JSON.parse(before)); out.moved = Object.keys({ ...was, ...state.ui }).filter(k => k !== 'sigTiles' && k !== 'oldHeld' && JSON.stringify(was[k]) !== JSON.stringify(state.ui[k])); out.untouched = !out.moved.length; }
@@ -13663,7 +13688,7 @@ async function checksRun() {
       slotCmpToggle(); out.dropped = !SCH.want.cmp.length && !SCH.want.top.length;
       return out;
     });
-    const yes = ['period', 'nums', 'marked', 'gone', 'done', 'same', 'fair', 'wf', 'rnd', 'real', 'full', 'untouched', 'back', 'fold', 'quick', 'fairs', 'dropped'].filter(k => r[k] !== true);
+    const yes = ['period', 'nums', 'marked', 'gone', 'done', 'same', 'fair', 'wf', 'rnd', 'real', 'full', 'untouched', 'back', 'fold', 'quick', 'fairs', 'dropped', 'tones'].filter(k => r[k] !== true);
     check(!yes.length && !r.err, 'checks of a strategy: ' + yes.join(', ') + ' ' + JSON.stringify(r));
     check(r.tiles === 'schT_every,schT_verdict,schT_fair,schT_live,schT_luck,schT_near,schT_wf,schT_fall', 'the tiles: ' + r.tiles);
     check(r.near && r.near[0] === r.near[2] && r.near[1] === r.near[3] && r.near[0] > 20, 'nearby mixes, by hand and here: ' + JSON.stringify(r.near));
