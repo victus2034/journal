@@ -4,30 +4,19 @@ name: Shift probe
 on:
   push:
     branches: [claude/iphone-page-shift-outn5u]
-    paths: ['index.html', 'tools/shift/**', '.github/workflows/shift-probe.yml']
+    paths: ['tools/shift/**', '.github/workflows/shift-probe.yml']
 
 permissions:
   contents: write
 
 jobs:
-  engines:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium webkit
-      - run: git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && if cmp -s old.html index.html; then rm old.html; fi
-      - run: node tools/shift/pw.mjs
-      - if: always()
-        run: bash tools/shift/keep.sh pw
   iphone:
-    runs-on: macos-15
+    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26, macos-14, macos-15-intel] } }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && if cmp -s old.html index.html; then rm old.html; fi
-      - run: node tools/shift/sim.mjs
+      - run: SIM_OUT=sim-${{ matrix.mac }} node tools/shift/sim.mjs
       - if: always()
-        run: bash tools/shift/keep.sh sim
+        run: bash tools/shift/keep.sh sim-${{ matrix.mac }}

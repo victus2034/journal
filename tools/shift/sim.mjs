@@ -1,6 +1,6 @@
 // Temporary: real Safari in an iPhone simulator, dragged by a test's finger (ui/DragTests.swift). The page reports where it stands.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { start, logs, hook, ROOT } from './server.mjs';
-const OUT = path.join(ROOT, 'shift-out/sim'); fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
+const OUT = path.join(ROOT, 'shift-out/' + (process.env.SIM_OUT || 'sim')); fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 const t0 = Date.now(), nap = ms => new Promise(r => setTimeout(r, ms)), put = x => logs.push({ at: Date.now() - t0, ...x });
 const sh = (cmd, ...a) => new Promise(ok => { const p = spawn(cmd, a, { cwd: path.join(ROOT, 'tools/shift/ui') }); let o = ''; p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('close', c => { if (c) put({ note: cmd + ' ' + a.slice(0, 3).join(' ') + ' exit ' + c + ' ' + o.slice(-1500) }); ok(o); }); p.on('error', e => ok('')); });
 const auto = `;(()=>{const C=new URLSearchParams(location.search).get('c')||'',say=(t,x)=>fetch('/log',{method:'POST',body:JSON.stringify(Object.assign({c:location.search},__m(t),x||{}))}).catch(()=>{});
