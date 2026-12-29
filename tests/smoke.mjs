@@ -10993,6 +10993,8 @@ async function marketSwitchRun(seed) {
     // Both markets from the Load dialog.
     await page.evaluate(() => openScannerImport()); await page.selectOption('#scanMarket', 'all');
     await page.waitForFunction(() => !document.getElementById('modalSheetSaveBtn').disabled, null, { timeout: 8000 }).catch(() => {});
+    const both = await page.evaluate(() => [document.getElementById('scanStatus').innerText, ...['crypto', 'nse'].map(m => ((document.querySelector('[data-scanmkt="' + m + '"]') || {}).innerText || '').replace(/\s+/g, ' ')), document.getElementById('modalSheetSaveBtn').innerText]);
+    check(/^4 alerts/.test(both[0]) && /^Crypto .* 2$/.test(both[1]) && /^Indian .* 2$/.test(both[2]) && both[3] === 'Load both', 'the box counts each market (v.456): ' + JSON.stringify(both));
     await page.click('#modalSheetSaveBtn'); await idle();
     v = await look();
     check(v.sw && v.on === 'crypto' && !/INFY|WIPRO/.test(v.list), 'both loaded: the switch shows, still one market in memory: ' + JSON.stringify(v));
@@ -11011,6 +11013,8 @@ async function marketSwitchRun(seed) {
     check(a[0].startsWith('20201D,20221D,') && a[0].split(',').length === 4 && a[1] === 2, 'All reaches 2020 (1D), searches see none of it: ' + JSON.stringify(a));
     check(b[0].split(',').length === 2 + n60 && !/2020/.test(b[0]), '60 Months: ' + JSON.stringify(b));
     check(c[0].split(',').length === 2, '36 Months has none of it: ' + JSON.stringify([c, yr]));
+    const gone = await page.evaluate(() => { const was = state.ui.sigDel; state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; state.ui.sigDel = { 'crypto|trendline|1D': [['', '9999']] }; renderSignalsTable(); const n = sigView.pairs.filter(p => p.signal.date < '2023').length; if (was) state.ui.sigDel = was; else delete state.ui.sigDel; renderSignalsTable(); return [n, sigView.pairs.filter(p => p.signal.date < '2023').length]; });
+    check(gone.join() === '0,2', 'deleted crypto trendlines: the 2020 ones do not show either (v.456): ' + gone);
     // One market and one timeframe: no switch, no menu, the other timeframe's alerts leave the device.
     await page.evaluate(() => { state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; openScannerImport(); }); await page.selectOption('#scanMarket', 'crypto'); await page.click('#scanTf [data-tf="1D"]');
     await page.waitForFunction(() => !document.getElementById('modalSheetSaveBtn').disabled, null, { timeout: 8000 }).catch(() => {});
@@ -15038,7 +15042,8 @@ async function botSettingsRun(seed) {
     await page.click('#view-signals [data-botmatch="' + id1 + '"]'); await putsNow(n2 + 1);
     const m1 = (puts[n2] || { settings: {} }).settings, was1 = JSON.parse(file0)[0], now1 = (m1.custom || [])[0] || {}, rest1 = o => { const y = Object.assign({}, o); delete y.custom; return JSON.stringify(y); };
     check(puts.length === n2 + 1 && m1.custom.length === 1 && now1.id !== was1.id && now1.bot.id === now1.id && now1.bot.target === 3 && now1.bot.grade.join() === 'A' && now1.slot === 1 && now1.bot.partQ === was1.bot.partQ && rest1(m1) === rest1(added), 'Match it writes the slot\'s rules, nothing else: ' + JSON.stringify(m1).slice(0, 300));
-    await page.waitForTimeout(200); await redraw();
+    // The page takes the change in once the write has answered: that is waited for, not a fixed time (a slow machine needed more).
+    await page.waitForFunction(id => !('custom' in botDraftSet()) && (botStratTime(id) || {}).to > 0, id1, { timeout: 5000 }).catch(() => {}); await redraw();
     check(!(await hasBox()) && await page.evaluate(() => botDraftSet().risk === 3 && !('custom' in botDraftSet())) && await page.evaluate(id => (botStratTime(id) || {}).to > 0, id1), 'then no box, the other draft change stays, the old one is under Previous');
 
     await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; openSettings('bot', 'strats'); });
