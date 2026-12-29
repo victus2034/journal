@@ -13312,12 +13312,17 @@ async function dcxWalkRun() {
         const a = can(w), b = can(Object.assign({}, o, { v: TGT_WALK_V }));
         if (a !== b) out.bad.push([g.side, g.timeframe, hold, a.slice(0, 200), b.slice(0, 200)]);
       }
+      // A search keeps only the last few SL and Early entry copies of an alert (v.446: from v.429 on it kept them all, two functions had one name).
+      { const g = Object.assign({ id: 'trim', symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 100, price: 100, low: 100, high: 100, stop: 95 }, at(all[9000].time * 1000)); bsIn++;
+        for (let i = 1; i <= 60; i++) { sigWithEarly(g, i / 100); sigWithSl(g, { k: 'pct|' + i, mode: 'pct', v: i / 10, short: i + '%' }); } bsIn--;
+        out.kept = [Object.keys(sigEeMemo.get(g)).length, Object.keys(sigSlMemo.get(g)).length]; }
       const k1 = Object.keys(months)[1], g1 = Object.assign({ symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 1, price: 1, low: 1, high: 1, stop: .5 }, at(months[k1][0] * 1000 + 5 * 864e5));
       delete dcxMem[k1]; out.miss = dcxWalk(g1, 'tp').miss === k1;
       out.nBad = out.bad.length; out.bad = out.bad.slice(0, 3); return out;
     });
     check(r.n >= 1400 && r.nBad === 0 && r.sl > 50 && r.none > 50 && r.open + r.done > 50, 'fast walk = full walk: ' + JSON.stringify(r));
     check(r.miss, 'a month not read yet is asked for by name');
+    check(r.kept.join() === '3,4', 'copies of an alert kept during a search: ' + r.kept);
   });
 }
 
