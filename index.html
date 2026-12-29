@@ -1564,6 +1564,9 @@
     /* Phone tables (v.350, lakky's iPhone screenshot of Best settings: "not properly optimised"). Nothing slides the page
        sideways: small tables fit, the widest ones (.pl-stack) turn into cards, the rest scroll in their own box with
        the first column held in place. */
+    /* A finger moves the page up and down only (v.460, lakky: "screen data is moving right and left", only while dragging).
+       Tables and bars that scroll sideways still do, each in its own box. */
+    @media (max-width:639.98px),(pointer:coarse){html{overflow-x:hidden;overscroll-behavior-x:none}}
     @media (max-width:639.98px){
       main{overflow-x:clip}
       /* A title keeps its line; a long note goes under it instead of squeezing it. */
