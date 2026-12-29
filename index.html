@@ -2161,14 +2161,12 @@
     @media (min-width:1100px){
       body.pro-lap .pl-kpi.c2-card:has(>.c2-ch)>div:first-child{grid-column:1/3!important;grid-row:1!important}
       body.pro-lap .pl-kpi.c2-card>.c2-ch{grid-column:3/-1!important;grid-row:1!important;padding:20px 14px 8px!important}
-      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch)),.c2-nochart .pl-kpi.c2-card{grid-template-columns:minmax(0,1.7fr) repeat(6,minmax(0,1fr))!important}
-      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch))>div:first-child,body.pro-lap .c2-nochart .pl-kpi.c2-card>div:first-child{grid-column:auto!important;grid-row:auto!important;padding:14px 14px 16px!important}
-      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch))>div:first-child b.big,body.pro-lap .c2-nochart .pl-kpi.c2-card b.big{font-size:28px!important;margin:2px 0 0!important}
-      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch)) .c2-tag,.c2-nochart .c2-tag{display:none!important}
+      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch)){grid-template-columns:minmax(0,1.7fr) repeat(6,minmax(0,1fr))!important}
+      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch))>div:first-child{grid-column:auto!important;grid-row:auto!important;padding:14px 14px 16px!important}
+      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch))>div:first-child b.big{font-size:28px!important;margin:2px 0 0!important}
+      body.pro-lap .pl-kpi.c2-card:not(:has(>.c2-ch)) .c2-tag{display:none!important}
     }
-    .c2-nochart .pl-kpi.c2-card>.c2-ch{display:none!important}
     .pl-kpi.c2-card:has(>.c2-ch)::after{content:""!important;grid-column:1/-1!important;grid-row:2!important;height:0!important;border-top:1px solid var(--line)!important;margin:0 -8px!important}
-    .c2-nochart .pl-kpi.c2-card::after{content:none!important}
     .sch-say{margin:8px 0 0!important;font-size:13px!important;color:var(--dim)!important}
     body.pro-lap .pl-kpi.sch{grid-template-columns:repeat(4,minmax(0,1fr))!important}
     body.pro-lap .pl-kpi.sch>div:nth-child(n+5){border-top:1px solid var(--line)!important}
@@ -2410,12 +2408,54 @@
     body.pro-lap .cx-sw.c2-one .cx-grp:not(.in),#sigBot .cx-sw.c2-one:has([aria-label]) .cx-grp:not(.in){display:none!important}
     .c2-card+.cx-sw{margin-top:20px!important}
     #view-analysis>div.flex:not(:has(>*)),#view-signals>div.flex:not(:has(>*)){display:none!important}
-    #anStrip:not(.hidden)>*>:nth-child(1){order:2!important;font-size:13px!important;color:var(--dim)!important}
-    #anStrip:not(.hidden)>*>:nth-child(2){order:1!important;font-size:17px!important;font-weight:550!important;line-height:1.35!important;letter-spacing:-.015em!important;color:var(--txt)!important}
-    #anStrip:not(.hidden)>*>:nth-child(n+3){order:3!important;font-size:12.5px!important;line-height:1.4!important;color:var(--dim)!important}
     .bot-add button,.bot-tog{height:36px!important;min-height:0!important;padding:0 12px!important;border:1px solid var(--line2)!important;border-radius:8px!important;background:var(--bg)!important;color:var(--txt)!important;font-size:14px!important;font-weight:450!important}
     .bot-add{margin:0!important}.bot-add>div{margin:0!important}
-    @media (min-width:1100px){#anStrip:not(.hidden)>:first-child>:nth-child(2){font-size:26px!important;font-weight:500!important;letter-spacing:-.03em!important;line-height:1.2!important}#anStrip:not(.hidden){grid-template-columns:minmax(0,1.4fr) repeat(7,minmax(0,1fr))!important}}
+    #navTab-auto{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='8' width='16' height='11' rx='2'/%3E%3Cpath d='M12 4v4M9 13h.01M15 13h.01'/%3E%3C/svg%3E")!important}
+    body.pro-lap .c2-card+.cx-sw{margin-top:20px!important}
+    #plDashOpen{margin:0 0 18px!important}
+    .luck-m::before{content:""!important;display:inline-block!important;width:8px!important;height:8px!important;border-radius:50%!important;background:var(--dim)!important}
+    .luck-m[data-luck=ok]::before{content:""!important;background:var(--pos)!important}.luck-m:is([data-luck=lose],[data-luck=luck])::before{content:""!important;background:var(--neg)!important}.luck-m:is([data-luck=weak],[data-luck=few])::before{content:""!important}
+    @media (max-width:639.98px){
+      #c2MoreD>summary.mnav-btn{display:flex!important;width:100%!important;font-size:12px!important}
+      .c2-ob>summary,.pagehead .menu>summary,.pagehead .pl-btn{padding:0 10px!important}
+      #view-signals .pagehead .menu>summary{width:42px!important;justify-content:center!important;font-size:0!important}
+      #view-signals .pagehead .menu>summary::after{content:"\22EF"!important;font-size:20px!important}
+    }
+
+    #anStrip:not(.hidden)>*>div{display:contents!important}
+    #anStrip:not(.hidden)>*>span:first-child{order:2!important;font-size:13px!important;color:var(--dim)!important}
+    #anStrip:not(.hidden) .mono-num{order:1!important;margin:0!important;font-size:17px!important;font-weight:550!important;line-height:1.35!important;letter-spacing:-.015em!important;color:var(--txt)!important}
+    #anStrip:not(.hidden) .mono-num *{color:inherit!important}
+    #anStrip:not(.hidden) .mono-num+div{order:3!important;font-size:12.5px!important;line-height:1.4!important;color:var(--dim)!important;white-space:normal!important}
+    @media (min-width:1100px){#anStrip:not(.hidden){grid-template-columns:minmax(0,1.4fr) repeat(7,minmax(0,1fr))!important}#anStrip:not(.hidden)>:first-child .mono-num{font-size:26px!important;font-weight:500!important;letter-spacing:-.03em!important;line-height:1.25!important}#anStrip:not(.hidden)>:first-child>span:first-child{order:0!important;font-size:14px!important}}
+    .cx-m>.pl-box:first-child,.vw-card>.pl-box{flex:0 0 auto!important}
+    .pl-chip.on{background:var(--hover)!important;color:var(--txt)!important;font-weight:550!important}
+    .luck-line,.demo-note,.vw-nt>.demo-note{padding:2px 0!important;border:0!important;border-radius:0!important;background:none!important;font-size:13.5px!important}
+    .luck-line .luck-b{font-size:13.5px!important;font-weight:600!important}
+    .pl-t th,.pl-t.vt th{white-space:normal!important;line-height:1.25!important;vertical-align:bottom!important}
+    .vw-sk{margin-top:28px!important}
+    .vw-st{gap:28px!important}
+    #sigReal,#btCheck{border:0!important;border-radius:0!important;background:none!important;padding:0!important;box-shadow:none!important}
+    .pl-warn,#view-signals .pl-warn{color:var(--mut)!important}
+    .bs-top,.bs-ctl.bs-lns{border:0!important;border-radius:0!important;background:none!important;padding-left:0!important;padding-right:0!important}
+    .bs-lns .bs-ln>button{padding-left:0!important;padding-right:0!important}
+    .bs-ln{border-color:var(--line)!important}
+    #sigBestCount{background:none!important;padding-left:0!important}
+    .dc-mk,.dc-mk:is(.t20,.t30,.t40,.t50){--mk:var(--neg)!important}
+    rect.dc-mk{fill-opacity:.09!important}rect.dc-mk.up{fill-opacity:.04!important}
+    path.dc-mk{stroke-width:2!important}
+    .dc-lbl,.dc-lbl:is(.t0,.t20){color:#fff!important;border-radius:6px!important;font-weight:600!important}
+    html:not(.light) .dc-lbl{color:#000!important}
+    .dc-mkbar>button{height:32px!important;border-radius:8px!important;font-weight:450!important;color:var(--txt)!important;background:var(--bg)!important}
+    .dc-mkbar>button[aria-pressed=true]{background:var(--hover)!important;color:var(--txt)!important;border-color:var(--ink)!important;font-weight:550!important}
+    .dc-startlab{left:auto!important;right:.3rem!important}
+    .dc-ddfill{fill:color-mix(in srgb,var(--neg) 16%,transparent)!important;stroke:var(--neg)!important}
+    line.dc-thr{stroke:var(--neg)!important}
+    :is(.bg-slate-800,.bg-slate-700,.bg-slate-900){background-color:var(--hover)!important}
+    input:is([type=checkbox],[type=radio],[type=range]){accent-color:var(--ink)!important}
+    .pl-ic.warn{color:var(--mut)!important;background:var(--hover)!important}
+    .c2-many .cx-grp .pl-chip.bk-one:not(.on){height:34px!important}
+    @media (max-width:1099.98px){.c2-many .cx-grp .pl-chip.bk-one:not(.on){height:48px!important}}
 
     }
   </style>
@@ -7382,30 +7422,30 @@
     function renderAnSizeChart(rows, id) {
       const canvas = document.getElementById(id || 'anSizeChart');
       if (!canvas || typeof Chart === 'undefined') return;
-      const lt = document.documentElement.classList.contains('light'), szA = lt ? '#F59E0B' : '#ffffff', szB = lt ? '#38BDF8' : '#8f8f8f'; // white / grey in dark mode (v.353)
+      const lt = document.documentElement.classList.contains('light'), szA = lt ? '#F59E0B' : '#ffffff', szB = lt ? '#38BDF8' : '#8f8f8f', cv = k => c2Up ? getComputedStyle(document.documentElement).getPropertyValue(k).trim() : ''; // white / grey in dark mode (v.353); in C2 ink and grey in both
       const asc = rows.slice().reverse();
       const cur = viewCur();
       // Trades from more than one year: keep the year in the label (26-10-22), or the axis reads out of order.
       const yrs = asc.length && asc[0].t.date.slice(0, 4) !== asc[asc.length - 1].t.date.slice(0, 4);
       const labels = asc.map(x => x.t.date.slice(yrs ? 2 : 5) + (x.t.time ? ' ' + x.t.time : ''));
       const over = asc.map(x => x.flags.indexOf('oversize') !== -1), days = new Set(asc.map(x => x.t.date)).size; // over a few days the axis needs no times: the box on a dot has them
-      const mono = { family: 'Inter', size: 10 };
+      const mono = { family: 'Inter', size: c2Up ? 12 : 10 };
       if (anChartInstance) anChartInstance.destroy();
       anChartInstance = new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
           labels,
           datasets: [
-            { label: 'Position ÷ balance', data: asc.map(x => x.xBal != null ? +x.xBal.toFixed(2) : null), borderColor: szA, backgroundColor: szA + '1f', borderWidth: 2, tension: 0.2, fill: true, spanGaps: true, yAxisID: 'y',
-              pointBackgroundColor: over.map(o => o ? '#F43F5E' : '#34D399'), pointBorderColor: '#05080E', pointBorderWidth: 1.5, pointRadius: asc.length > 80 ? 2 : 4, pointHoverRadius: 6, pointHitRadius: 8 },
-            { label: 'Your limit', data: asc.map(x => x.a.maxNotionalX || 3), borderColor: '#F43F5E', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, fill: false, yAxisID: 'y' },
-            { label: 'Balance then', data: asc.map(x => x.before > 0 ? +(x.before * x.k).toFixed(2) : null), borderColor: szB, borderWidth: 1.5, pointRadius: 0, tension: 0.2, spanGaps: true, yAxisID: 'y2' }
+            { label: 'Position ÷ balance', data: asc.map(x => x.xBal != null ? +x.xBal.toFixed(2) : null), borderColor: cv('--ink') || szA, backgroundColor: (cv('--ink') || szA) + (c2Up ? '12' : '1f'), borderWidth: 2, tension: 0.2, fill: true, spanGaps: true, yAxisID: 'y',
+              pointBackgroundColor: over.map(o => o ? cv('--neg') || '#F43F5E' : cv('--ink') || '#34D399'), pointBorderColor: cv('--surface') || '#05080E', pointBorderWidth: 1.5, pointRadius: asc.length > 80 ? 2 : 4, pointHoverRadius: 6, pointHitRadius: 8 },
+            { label: 'Your limit', data: asc.map(x => x.a.maxNotionalX || 3), borderColor: cv('--neg') || '#F43F5E', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, fill: false, yAxisID: 'y' },
+            { label: 'Balance then', data: asc.map(x => x.before > 0 ? +(x.before * x.k).toFixed(2) : null), borderColor: cv('--dim') || szB, borderWidth: 1.5, pointRadius: 0, tension: 0.2, spanGaps: true, yAxisID: 'y2' }
           ]
         },
         options: {
           responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { labels: { color: '#94A3B8', font: mono, boxWidth: 12 } },
+            legend: { labels: { color: cv('--dim') || '#94A3B8', font: mono, boxWidth: 12 } },
             tooltip: Object.assign(chartTip(), {
               displayColors: true,
               callbacks: {
@@ -7422,9 +7462,9 @@
             })
           },
           scales: {
-            x: { grid: { color: gridC() }, ticks: { color: '#64748B', font: mono, maxTicksLimit: window.innerWidth < 640 ? 4 : 8, maxRotation: 0, autoSkip: true, callback: v => { const t = asc[v] && asc[v].t; return !t ? '' : days < 6 ? labels[v] : (yrs ? fmtDayYr : fmtDay)(t.date); } } },
-            y: { position: 'left', beginAtZero: true, grid: { color: gridC() }, ticks: { color: '#64748B', font: mono, callback: v => v + '×' } },
-            y2: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: szB, font: mono, callback: v => money(v, cur, 0) } }
+            x: { grid: { color: gridC() }, ticks: { color: cv('--dim') || '#64748B', font: mono, maxTicksLimit: window.innerWidth < 640 ? 4 : 8, maxRotation: 0, autoSkip: true, callback: v => { const t = asc[v] && asc[v].t; return !t ? '' : days < 6 ? labels[v] : (yrs ? fmtDayYr : fmtDay)(t.date); } } },
+            y: { position: 'left', beginAtZero: true, grid: { color: gridC() }, ticks: { color: cv('--dim') || '#64748B', font: mono, callback: v => v + '×' } },
+            y2: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: cv('--dim') || szB, font: mono, callback: v => money(v, cur, 0) } }
           }
         }
       });
@@ -30771,7 +30811,7 @@
             if (!isFinite(px)) return;
             cx.strokeStyle = 'rgba(251, 191, 36, 0.85)'; cx.lineWidth = 1.5; cx.setLineDash([4, 3]);
             cx.beginPath(); cx.moveTo(px, a.top); cx.lineTo(px, a.bottom); cx.stroke();
-            cx.setLineDash([]); cx.fillStyle = '#FBBF24'; cx.font = '11px Inter, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top';
+            cx.setLineDash([]); cx.fillStyle = c2Up ? proInk() : '#FBBF24'; cx.font = '11px Inter, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top';
             cx.fillText('⚙', Math.min(Math.max(px, a.left + 6), a.right - 6), a.top + 1);
           });
           cx.restore();
@@ -32303,7 +32343,7 @@
     // Chart tips: bigger text than the axes, no colour box, room to read on an iPad.
     function chartTip() {
       const light = document.documentElement.classList.contains('light'); // black and white in dark mode (v.353)
-      return { backgroundColor: light ? '#0D1422' : '#161616', borderColor: light ? '#24344E' : '#454545', borderWidth: 1, padding: 10, displayColors: false,
+      return { backgroundColor: light ? (c2Up ? '#111214' : '#0D1422') : '#161616', borderColor: light ? (c2Up ? '#111214' : '#24344E') : '#454545', borderWidth: 1, padding: 10, displayColors: false,
         titleFont: { family: 'Inter', size: 12, weight: '600' }, bodyFont: { family: 'Inter', size: 12 }, footerFont: { family: 'Inter', size: 11, weight: '400' }, footerColor: '#94A3B8', bodySpacing: 3 };
     }
     // "Thu, 5 Nov 2026" from "2026-11-05".
@@ -32831,7 +32871,7 @@
       const ah = document.querySelector('#view-analysis .pagehead'), ar = c2Make('<div id="c2AnR"></div>', ah, ah.querySelector('button')), ao = (id, l) => c2Make(c2Dd(id, l, 'c2-ob', true), ar);
       c2Put($('anBrokerBar'), ao('c2BookD', 'All books').lastChild); c2Put($('anKindBar'), ao('c2AnKindD', 'All trades').lastChild); c2Put($('anPeriodBar').parentElement, ao('c2AnPerD', 'All dates').lastChild);
       c2Make('<span id="c2AnBtns"></span>', ar);
-      const as = $('anSay'); c2Make('<span id="c2AnSub"></span>', as.parentElement); c2Put(as, $('anHowLive').parentElement); // the sentence stands with how it is worked out
+      const as = $('anSay'); c2Make('<span id="c2AnSub"></span>', as.parentElement); c2Put(as, $('anHowLive'), $('anHowLive').firstElementChild.nextSibling); // the sentence stands with how it is worked out
       c2Layout();
     }
     const c2Narrow = () => c2Up && window.innerWidth < 1280;
@@ -32867,7 +32907,7 @@
         $('c2BotBar').classList.toggle('bot-hide', !auto); $('c2BotBar').innerHTML = PL_BOTG.map((l, i) => '<button type="button" class="tab' + (i === g ? ' on' : '') + '" onclick="c2BotGrp(' + i + ')">' + l + '</button>').join('');
         $('c2KindD').firstChild.firstChild.textContent = kd ? kd.label.replace(/ alerts$/, '') : 'Alerts';
         $('c2SlotD').firstChild.firstChild.textContent = 'Saved' + (n ? ' ' + n : ''); $('c2SlotD').hidden = SLOT_KINDS.indexOf(sigKind()) === -1;
-        document.getElementById('plHead') && document.getElementById('plHead').classList.toggle('c2-nochart', sigCurSec() !== 'overview');
+        const ch = document.querySelector('#plKpiTop .c2-ch'); if (ch && sigCurSec() !== 'overview') ch.remove(); // the growth line is the Overview's: elsewhere the card is one row
         if (auto) $('c2SigSub').textContent = '';
       } else if (v === 'analysis') document.querySelector('#view-analysis .pagehead h2').textContent = (anSecList().find(x => x.k === anCurSec()) || {}).label.replace(/ \(\d+\)$/, '');
     }
@@ -36711,7 +36751,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     }
     // C2: the month is the page's title (tap it for another one), its result the big number beside its growth line, the rest in one row.
     function c2DashTop({ td, tdN, mR, tdR, goal, g, gk }) {
-      const { ts, s, cur, mk } = plDashX, n = L => cxN(L, 'trade'), gp = gk && gk.metric === 'net_pnl' ? goalProgress(g, cur) : null, left = mk === curMonthKey() ? weekdaysLeft(new Date(+mk.slice(0, 4), +mk.slice(5), 0)) : 0, O = botOpenNow(), T = O && plBotOpenT(O), rem = gp ? gk.target - gp.net : null;
+      const { ts, s, cur, mk } = plDashX, n = L => cxN(L, 'trade'), gp = gk && gk.metric === 'net_pnl' && mk === curMonthKey() ? goalProgress(g, cur) : null, left = mk === curMonthKey() ? weekdaysLeft(new Date(+mk.slice(0, 4), +mk.slice(5), 0)) : 0, O = botOpenNow(), T = O && plBotOpenT(O), rem = gp ? gk.target - gp.net : null;
       const sel = '<label class="c2-title"><span class="sr-only">Month</span><select id="plDashMon" onchange="dashMonthSet(this.value)">' + [...document.getElementById('fMonth').options].map(o => '<option value="' + o.value + '"' + (o.selected ? ' selected' : '') + '>' + esc(o.text) + '</option>').join('') + '</select>' + C2_DN + '</label>';
       const say = [n(s.n), rem == null ? '' : rem > 0.005 ? money(rem, cur) + ' to go to your ' + money(gk.target, cur, gk.target % 1 ? 2 : 0) + ' goal' : 'your ' + money(gk.target, cur, gk.target % 1 ? 2 : 0) + ' goal is reached', left ? cxN(left, 'trading day') + ' left' : ''].filter(Boolean).join(', ');
       const card = plKpi([
