@@ -9494,8 +9494,8 @@ async function phoneFitRun() {
     await tradeSome(page);
     const n = await everyView(page, check, 'on the phone', async name => {
       if (name !== 'Signals alerts') return;
-      const c = await page.evaluate(() => { const r = document.querySelector('#plLogT tbody tr'), td = l => r.querySelector('td[data-l="' + l + '"]').getBoundingClientRect(); return { grid: getComputedStyle(r).display, first: td('Symbol').top < td('Entry').top, label: getComputedStyle(r.querySelector('td[data-l="Entry"]'), '::before').content }; });
-      check(c.grid === 'grid' && c.first && c.label === '"Entry"', 'alert log card: ' + JSON.stringify(c));
+      const c = await page.evaluate(() => { const r = document.querySelector('#plLogT tbody tr'), td = l => r.querySelector('td[data-l="' + l + '"]').getBoundingClientRect(); return { grid: getComputedStyle(r).display, first: td('Symbol').top < td('Held').top, label: getComputedStyle(r.querySelector('td[data-l="Held"]'), '::before').content }; });
+      check(c.grid === 'grid' && c.first && c.label === '"Held"', 'alert log card: ' + JSON.stringify(c));
       const cut = await page.evaluate(() => [...document.querySelectorAll('#pl_alerts [data-plf]')].filter(b => b.getBoundingClientRect().right > innerWidth).map(b => b.innerText));
       check(!cut.length, 'alert log chips cut off at the screen edge: ' + cut.join(', '));
     });
@@ -9786,7 +9786,7 @@ async function proLapRun() {
     // Alert log: the Won chip lists only wins, the search keeps one coin.
     await page.evaluate(() => setSigSec('alerts'));
     const log = await page.evaluate(() => {
-      plLogSet('f', 'won');
+      state.ui.plLogPx = false; plLogSet('f', 'won');
       const won = [...document.querySelectorAll('#plLogT tbody tr')].every(tr => /Win/.test(tr.innerText));
       plLogSet('f', 'all'); plLog.q = 'ETH'; plAlertsDraw();
       const eth = [...document.querySelectorAll('#plLogT tbody tr')].every(tr => /ETH/.test(tr.innerText));
@@ -9794,11 +9794,33 @@ async function proLapRun() {
       return { won, eth, n: document.querySelectorAll('#plLogT tbody tr').length };
     });
     check(log.won && log.eth && log.n > 0 && log.n <= 25, 'alert log filters and pages: ' + JSON.stringify(log));
+    // When each trade filled and exited, how long it was held, and each setup's results (v.449), against the walks and by hand.
+    const hold = await page.evaluate(async () => {
+      Object.assign(state.ui, { sigTgt: '2R' }); renderSignalsTable();
+      for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 4 && !tgtProg && !tgtBusy) break; }
+      const day = ms => new Date(ms + 330 * 60000).toISOString().slice(8, 16).replace('T', ' ').replace(/^0/, ''), bad = [], mins = t => { const m = /^(?:(\d+)d )?(?:(\d+)h ?)?(?:(\d+)m)?$/.exec(t); return m && t ? (m[1] || 0) * 1440 + (m[2] || 0) * 60 + +(m[3] || 0) : t === 'same candle' ? 0 : NaN; };
+      const G = withOutcomeCache(() => inSigScope(() => sigView.pairs.map(p => ({ g: p.signal, o: outcomeOf(p), w: tgtPath(p.signal), k: plSetup(p.signal).trim() })).filter(x => x.o)));
+      const cells = () => { const out = []; plLog.page = 0; plAlertsDraw(); for (;;) { document.querySelectorAll('#plLogT tbody tr').forEach(tr => out.push(Object.fromEntries([...tr.cells].map(c => [c.dataset.l, c.innerText.replace(/\s+/g, ' ')])))); const nx = [...document.querySelectorAll('#pl_alerts .pl-pager button')].find(b => /Next/.test(b.innerText)); if (!nx) return out; nx.click(); } };
+      plLogSet('f', 'all'); const rows = cells().filter(r => /Win|Loss|Break/.test(r.Status));
+      const want = G.map(x => [x.g.symbol.replace(/USDT?$/, ''), day(x.w.ft).replace(' ', ' '), day(x.w.ft + x.o.at * 60000), x.o.at]);
+      const short = t => t.replace(/ [A-Z][a-z]+( \d{4})?/, '');
+      rows.forEach(r => { if (!want.some(w => w[0] === r.Symbol && w[1] === short(r.Filled) && w[2] === short(r.Exited) && Math.abs(mins(r.Held) - w[3]) < (w[3] >= 1440 ? 60 : 1))) bad.push(r); });
+      const S = [...document.querySelectorAll('#plLogS tbody tr')].map(t => [...t.cells].map(c => c.innerText.trim())), num = t => parseFloat(t.replace('\u2212', '-')), sums = [], ks = [...new Set(G.map(x => x.k))];
+      ks.forEach(k => { const xs = G.filter(x => x.k === k), r = S.find(z => z[0] === k); sums.push(!!r && +r[1] === xs.length && Math.abs(num(r[4]) - xs.reduce((a, x) => a + x.o.r, 0)) < 0.006); });
+      document.querySelector('#plLogS tr[data-pls="' + ks[0] + '"] button').click();
+      const only = cells(), sel = document.getElementById('plLogSel').value;
+      plLogSet('s', ''); const heads = [...document.querySelectorAll('#plLogT th')].map(t => t.innerText.trim()).join(); document.getElementById('plLogPx').click(); const px = [...document.querySelectorAll('#plLogT th')].map(t => t.innerText.trim()).join(); document.getElementById('plLogPx').click();
+      Object.assign(state.ui, { sigTgt: '' }); renderSignalsTable();
+      return { n: rows.length, g: G.length, bad: bad.slice(0, 2), sums, only: only.length > 0 && only.every(r => r.Setup === ks[0]), sel: sel === ks[0], heads, px };
+    });
+    check(hold.n > 0 && hold.n === hold.g && !hold.bad.length, 'alert log filled, exited and held = the price walks: ' + JSON.stringify(hold));
+    check(hold.sums.length > 0 && hold.sums.every(Boolean) && hold.only && hold.sel, 'alert log by setup: ' + JSON.stringify(hold));
+    check(/Filled,Exited,Held/.test(hold.heads) && !/Entry|Stop|Target/.test(hold.heads) && /Entry,Stop,Target,Filled,Exit,/.test(hold.px), 'alert log prices hidden till asked: ' + hold.heads + ' / ' + hold.px);
     // Open lists only trades still running (v.356, lakky: "it shows trades of apr are open": alerts of Apr 2023, older than
     // their coin's first candles, so no SL, no price walk and a made-up target). Those and the scanner's timeouts are under
     // No result with the reason, the chips add up to All, and only another year's date says its year.
     const opn = await page.evaluate(async () => {
-      const keep = state.signals, out = {};
+      const keep = state.signals, out = {}; state.ui.plLogPx = true;
       const a = { ...keep.find(s => s.kind === 'trendline' && s.symbol === 'ETHUSD' && s.filled === true), timeframe: '1D', channel: 'CRYPTO 1D', resultR: null, endTs: 0 }, up = a.side === 'long' ? 1 : -1;
       state.signals = keep.concat([
         { ...a, id: 'oldUni', symbol: 'UNIUSD', date: '2023-04-12', fillTs: 0, side: 'long', entry: 5.762, stop: 5.562, outcome: '+1R', resultR: 1 },
@@ -9818,7 +9840,7 @@ async function proLapRun() {
           // The fill time is not known: neither is when that price was, so it is not shown as the price now (v.446).
           const g = sigView.pairs.find(p => p.signal.id === 'running').signal, ft = w.ft, f = g.fillTs; delete w.ft; g.fillTs = 0; out.own.noTime = rows('open')[0] || ''; w.ft = ft; g.fillTs = f; }
       }
-      plLogSet('f', 'all'); Object.assign(state.ui, { sigTgt: '', sigSl: undefined }); state.signals = keep; renderSignalsTable();
+      plLogSet('f', 'all'); Object.assign(state.ui, { sigTgt: '', sigSl: undefined, plLogPx: false }); state.signals = keep; renderSignalsTable();
       return out;
     });
     check(Object.values(opn).every(v => v.chips[0] > 3 && v.chips.slice(1).reduce((x, y) => x + y, 0) === v.chips[0]), 'alert log chips add up to All: ' + JSON.stringify(Object.values(opn).map(v => v.chips)));
