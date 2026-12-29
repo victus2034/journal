@@ -9811,7 +9811,9 @@ async function proLapRun() {
         if (k === 'own') out.own.live = withOutcomeCache(() => inSigScope(() => { const g = sigView.pairs.find(p => p.signal.id === 'running').signal, w = tgtPath(g), risk = Math.abs(g.entry - g.stop) / g.entry;
           return { px: g.entry * (1 + (g.side === 'short' ? -1 : 1) * w.e), best: Math.max(0, w.m / risk), r: w.e / risk - sigFeePct(g) / 100 / risk, days: Math.floor((Date.now() - w.ft) / 864e5) }; }));
         // Candles read only up to 10 days ago: no old price passed off as the price now.
-        if (k === 'own') { const w = withOutcomeCache(() => inSigScope(() => tgtPath(sigView.pairs.find(p => p.signal.id === 'running').signal))), te = w.te; w.te = (Date.now() - 10 * 864e5 - w.ft) / 60000; out.own.part = rows('open')[0]; w.te = te; }
+        if (k === 'own') { const w = withOutcomeCache(() => inSigScope(() => tgtPath(sigView.pairs.find(p => p.signal.id === 'running').signal))), te = w.te; w.te = (Date.now() - 10 * 864e5 - w.ft) / 60000; out.own.part = rows('open')[0]; w.te = te;
+          // The fill time is not known: neither is when that price was, so it is not shown as the price now (v.446).
+          const g = sigView.pairs.find(p => p.signal.id === 'running').signal, ft = w.ft, f = g.fillTs; delete w.ft; g.fillTs = 0; out.own.noTime = rows('open')[0] || ''; w.ft = ft; g.fillTs = f; }
       }
       plLogSet('f', 'all'); Object.assign(state.ui, { sigTgt: '', sigSl: undefined }); state.signals = keep; renderSignalsTable();
       return out;
@@ -9822,6 +9824,7 @@ async function proLapRun() {
     const lv = opn.own.live, lvRow = opn.own.open[0].split('|'), num = t => parseFloat(String(t).replace('\u2212', '-').replace(/^[^\d+-]*/, ''));
     check(/^now /.test(lvRow[9]) && Math.abs(num(lvRow[9]) / lv.px - 1) < 1e-4 && /^Not hit yet · best /.test(lvRow[10]) && Math.abs(num(lvRow[10].split('best ')[1]) - lv.best) < 0.006 && Math.abs(num(lvRow[12]) - lv.r) < 0.006 && / now$/.test(lvRow[12])
       && lvRow[11] === 'Open' + (lv.days ? ' · ' + lv.days + (lv.days === 1 ? ' day' : ' days') : ''), 'open row: days, price now, best and R now: ' + JSON.stringify([lvRow, lv]));
+    check(/ETH/.test(opn.own.noTime) && !/now /.test(opn.own.noTime), 'open row with no fill time: ' + opn.own.noTime);
     check(/\|—\|Prices read up to \d+ \w+\|Open\|—\|/.test(opn.own.part), 'open row with candles read part of the way: ' + opn.own.part);
     check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*Long\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
     // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
@@ -16926,11 +16929,14 @@ async function realisticRun(seed) {
       const F = rlFalls([1, -1, -1, -1, 2, -1, 3], T.slice(0, 7)); o.falls = [F.dd, F.ls, Math.round(F.und)];
       const g = rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }), g2 = rlGoal(S, { cap: 200, target: 50, dd: 20, mode: 'pct' });
       o.need = Math.abs(g.need - 50 / (g.risk / 100 * S.mo)) < 1e-6; o.f = Math.abs(g.s.f * g.s.dd - 0.2) < 1e-9; o.more = g2.sum.mid < g.sum.mid && Math.abs(g2.mo - 2 * (g.mo * 1)) < 2 * g.mo + 1; o.same = JSON.stringify(rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }).sum.mid) === JSON.stringify(g.sum.mid);
+      // Right now, US news in 48 hours: a trade 30 hours before the news belongs with it (v.446: the trades were split at 24 hours).
+      { const N = NEWS_MS.filter(t => t < Date.now()), e = N.find((t, i) => i > 3 && t - N[i - 1] > 6 * 864e5), day = ms => new Date(ms).toISOString().slice(0, 10), tr = (t, n) => ({ t, n, d: day(t), side: 'long', x: null, g: { symbol: 'BTCUSD', date: day(t), time: '10:00' } }), nw = NEWS_MS.some(t => t > Date.now() && t < Date.now() + 2 * 864e5), v = rlToday([tr(e - 30 * 36e5, 1), tr(e - 72 * 36e5, -1)], false).find(x => x.what === 'US news in 48 hours').v; o.news = [v.n, v.r === (nw ? 1 : -1)]; }
       const sim = rlSim(S, [12], S.h).at[0]; o.mid = sim.q('r', 0.5) / (S.mo * 12); o.zero = rlSim(S, [12], 0).at[0].up;
       return o;
     });
     const near = (x, y) => Math.abs(x - y) < 1e-6;
     check(near(m.h, 0.47) && near(m.seen, 0.97) && near(m.pool, 0.47) && near(m.loss, -1.03), 'honest average, wins cut and losses whole: ' + JSON.stringify(m));
+    check(m.news.join() === '1,true', 'US news in 48 hours, its trades: ' + m.news);
     check(near(m.long, -1.036), 'a long pays funding: ' + m.long);
     check(m.half[0] === 'half' && near(m.half[1], 0.485) && m.half[2] === 'Not proven', 'no test years = half, not proven: ' + m.half);
     check(m.mix === 'half', '1D test years do not judge a 4H mix: ' + m.mix);

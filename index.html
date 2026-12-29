@@ -33477,6 +33477,7 @@
         if (!o || !isFinite(o.r) || !(risk > 0) || !isFinite(w.e)) return out;
         // Its candles are still being read (month by month), or the coin has none after that day: no old price as the price now.
         const last = w.te != null && isFinite(from) ? from + w.te * 60000 : NaN;
+        if (!isFinite(last)) return out;   // not known when that price was: not shown as the price now
         if (Date.now() - last > 4 * 864e5) return { days: '', upTo: fmtDayYr(new Date(last + 330 * 60000).toISOString().slice(0, 10)) };
         return Object.assign(out, { r: o.r, px: e * (1 + (g.side === 'short' ? -1 : 1) * w.e), best: isFinite(w.m) ? Math.max(0, w.m / risk) : null });
       };
@@ -35387,8 +35388,8 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       if (bl) { const at = C.filter(x => mktBiasOn(x.g.date, x.g.time) === b), sd = [["long", "buys"], ["short", "sells"]].map(([k, l]) => [l, avg(at.filter(x => x.side === k))]).filter(x => x[1].n); add("BTC trend", bl, at, at.length ? sd.map(x => x[0] + " " + cxR(x[1].r, 2) + " (" + x[1].n + ")").join(", ") : "its own filters take no trade in this trend", at.length ? "" : "neg"); }
       const p = mvPriceAt(now), q = mvPriceAt(now - 864e5);
       if (p && q) { const m = (p / q - 1) * 100, big = Math.abs(m) >= 3; add("BTC in 24 hours", (m >= 0 ? "+" : "−") + Math.abs(m).toFixed(1) + "%", C.filter(x => { const a = mvPriceAt(x.t), c = mvPriceAt(x.t - 864e5); return a && c && (Math.abs(a / c - 1) >= 0.03) === big; }), big ? "days with a 3% move or more" : "days with a move under 3%"); }
-      const nw = NEWS_MS.filter(t => t > now && t < now + 2 * 864e5)[0], near = t => NEWS_MS.some(n => n > t && n < t + 864e5);
-      add("US news in 48 hours", nw ? "Yes, " + balTimeText(nw) : "None", C.filter(x => near(x.t) === !!nw), nw ? "trades taken within a day before CPI, PPI or the Fed" : "trades with no big news in the next day");
+      const nw = NEWS_MS.filter(t => t > now && t < now + 2 * 864e5)[0], near = t => NEWS_MS.some(n => n > t && n < t + 2 * 864e5);
+      add("US news in 48 hours", nw ? "Yes, " + balTimeText(nw) : "None", C.filter(x => near(x.t) === !!nw), nw ? "trades taken within two days before CPI, PPI or the Fed" : "trades with no big news in the next two days");
       const live = RL_EVENTS.filter(e => !e[2])[0]; if (live) add("World now", live[3], C.filter(x => x.d >= live[1]), "trades since " + fmtDayYr(live[1]));
       if (bot) { const act = ((state.ui.botLive || {}).active || []).filter(x => x.status === "open"), l = act.filter(x => x.side !== "short" && x.side !== "sell").length, s = act.length - l, m = Math.max(l, s); add("Open on one side", m ? cxN(m, l >= s ? "buy" : "sell") : "None", null, m >= 4 ? "one market move hits them all at once" : "room for more", m >= 4 ? "neg" : "pos"); }
       return out;
