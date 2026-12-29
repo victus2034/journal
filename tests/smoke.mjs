@@ -8608,6 +8608,12 @@ async function nseCandlesRun() {
     // A day at 5x the daily price (a split) is brought to it; a normal day, and one whose last hour is 12% off, are kept.
     const odd = [[t9(2), 100, 101, 99.5, 100], [t9(2) + H, 100, 112, 100, 112]], sc = tool.onDailyScale(hrs(0, 5).concat(hrs(1, 1), odd), [D(0), D(1), D(2)]);
     check(JSON.stringify(sc) === JSON.stringify(hrs(0, 1).concat(hrs(1, 1), odd)), 'a 5x day is scaled, the others kept: ' + JSON.stringify(sc));
+    // Only some hours of a day at 4x (BOSCHLTD, 17 Jul 2026): those come to the daily price, the others stay.
+    const mixd = [[t9(0), 400, 404, 398, 400], [t9(0) + H, 100, 100.5, 99.5, 100], [t9(0) + 2 * H, 400, 402, 396, 400]], mx = tool.onDailyScale(mixd, [D(0)]);
+    check(JSON.stringify(mx) === JSON.stringify([[t9(0), 100, 101, 99.5, 100], mixd[1], [t9(0) + 2 * H, 100, 100.5, 99, 100]]), 'hours on another scale brought to the day: ' + JSON.stringify(mx));
+    // Yahoo has no daily candle yet for the session just over (the run of 29 Dec 2026, 02:20 IST): built from its hours; not an old day's, nor from one lone print.
+    const dd = k => ({ t: t9(k) * 1000, o: 100, h: 101, l: 99, c: 100 }), late = (t9(2) + 17 * H) * 1000, add = tool.addLastDays([dd(0), dd(1)], hrs(1, 1).concat(hrs(2, 2)), late);
+    check(JSON.stringify(add) === JSON.stringify([dd(0), dd(1), { t: t9(2) * 1000, o: 200, h: 202, l: 198, c: 200 }]) && tool.addLastDays([dd(0)], [[t9(1), 100, 101, 99, 100]], late).length === 1 && tool.addLastDays([dd(0)], hrs(2, 1), late + 9 * 864e5).length === 1, 'the last session\'s daily candle: ' + JSON.stringify(add));
     // Day 0 has its hours; day 1 one lone print; day 2 is a holiday (the last close repeated); day 3 has nothing; day 4 is before the start.
     const lone = [[t9(1) + 6 * H, 100, 100, 100, 100]], flat = [t9(2), 100, 100, 100, 100], fill = tool.fillDays(hrs(0, 1).concat(lone), [D(0), D(1), flat, D(3)], t9(0));
     check(JSON.stringify(fill) === JSON.stringify(hrs(0, 1).concat([D(1), D(3)])) && tool.fillDays([], [D(0), D(3)], t9(1)).length === 1, 'missing days filled, a holiday not: ' + JSON.stringify(fill));
@@ -12850,8 +12856,8 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
-      check(out.rows === 24 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
+      check(out.ids === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.rows === 28 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
       check(out.rnd && out.rnd.k >= 0, 'random settings tried: ' + JSON.stringify(out.rnd));
@@ -13253,13 +13259,13 @@ async function bestSettingsOptionsRun() {
     check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
     check(modes.win && modes.win.mode === 'all' && modes.win.label === 'Win rate' && isFinite(modes.win.got) && Math.abs(modes.win.got - modes.win.byHand) < 1e-6 && modes.win.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9) && modes.win.small[0] < modes.win.small[1], 'Win rate: Every mix = the best by hand, the top list in its order, a few lucky trades rank low: ' + JSON.stringify(modes.win));
     check(modes.sure && isFinite(modes.sure.got) && modes.sure.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Sure R: the top list in its order: ' + JSON.stringify(modes.sure));
-    check(modes.keep0 === 'wide=Wide SLoffStays | chan=ChannelAll channelsStays | mkt=MarketAllStays | cap=Max tradesOffStays | one=One trade per coinOffStays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Wide SL off · Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
+    check(modes.keep0 === 'wide=Wide SLoffStays | chan=ChannelAll channelsStays | mkt=MarketAllStays | cap=Max tradesOffStays | one=One trade per coinOffStays | niftyvol=Nifty volatilitynot used here (Indian alerts only)Stays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Wide SL off · Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
       && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
-      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp',
+      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'wide,chan,mkt,type,cap,one,niftyvol,dow,grade,news,ema,vol,adx,lp',
       'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
     check(/^🔒 Stayed as you have it: (?:Wide SL .+ · )?SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+$/.test(modes.kept) && /^Every mix · best = Total R(?: · fall under \d+%)? · \d+ of \d+ may change$/.test(modes.optLine),
       'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
-    check(modes.chips === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.off1 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp,part' && modes.off2 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,lp' && modes.offRules === 'wide,type,grade,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,dow,news,ema,vol,adx,lp' && modes.offBack === 'wide,type,grade' && modes.offRules2 === 'type,grade,tgt,wide,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 16/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+    check(modes.chips === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.off1 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp,part' && modes.off2 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp' && modes.offRules === 'wide,type,grade,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.offBack === 'wide,type,grade' && modes.offRules2 === 'type,grade,tgt,wide,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 20/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
     check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
     check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
     check(modes.lpEvery.mode === 'all' && !modes.lpEvery.over && modes.lpEvery.mixes === modes.lpEvery.tried && modes.lpEvery.lpSets >= 3 && isFinite(modes.lpEvery.best) && Math.abs(modes.lpEvery.best - modes.lpEvery.got) < 1e-9, 'Every mix tries the Losing phase too, = the best by hand: ' + JSON.stringify(modes.lpEvery));
@@ -13939,6 +13945,51 @@ async function bestSettingsViewsRun() {
       check(ind.uses >= 4 && ind.bad.length === 0, 'every Use lands on settings the tab keeps, with alerts (' + ind.uses + '): ' + JSON.stringify(ind.bad.slice(0, 5)));
       check(!ind.stale0 && ind.stale1, 'the card says so once the settings moved (after Use): ' + JSON.stringify([ind.stale0, ind.stale1]));
     }
+    // 8b) The Indian settings (v.452, lakky 2026-12-29: "both does not include same filters"): Stocks, Nifty day, Nifty move and Nifty
+    // volatility are tried with Indian alerts in view, never with crypto. Each option = the tab with it on, fast = exact, two at once keep
+    // what both keep, and a search over the four gives what the tab shows. The Nifty here is made up: up, down, flat, with wild stretches.
+    const inds = await page.evaluate(async () => {
+      const J = JSON.stringify, out = { bad: [], opts: {} }, ids = ['stocks', 'nifty', 'niftymv', 'niftyvol'], D = ids.map(id => BS_DIMS.find(d => d.id === id));
+      const keep = [niftyRows, niftyAt, niftyH1, niftyD1, niftyVolRows], d1 = [], h1 = [], top = NSE_RANK_OF.get('AIIL'), put = c => BS_KEYS.forEach(k => { state.ui[k] = JSON.parse(J(c[k])); });
+      let p = 20000, i = 0;
+      for (let t = Date.parse('2025-06-02T09:15:00+05:30'); t < Date.now(); t += 864e5) {
+        const w = new Date(t + 198e5).getUTCDay(); if (!w || w === 6) continue;
+        const o = p, wild = i % 60 > 45 ? 4 : 1; p *= 1 + [0.006, -0.007, 0.0005][Math.floor(i++ / 9) % 3];
+        d1.push({ time: t / 1000, open: o, high: Math.max(o, p) * (1 + 0.002 * wild), low: Math.min(o, p) * (1 - 0.002 * wild), close: p });
+        for (let h = 0; h < 7; h++) { const c = o + (p - o) * (h + 1) / 7; h1.push({ time: t / 1000 + h * 3600, open: c, high: c, low: c, close: c }); }
+      }
+      niftyRows = niftyTrendRows(d1, '2099-01-01'); niftyAt = Date.now(); niftyD1 = d1; niftyH1 = h1; niftyVolRows = niftyVolSeries(d1, '2099-01-01');
+      NSE_RANK_OF.set('AIIL', 7);   // one of the five stocks here among the biggest
+      try {
+        Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: 'keep', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'trendline', sigAsset: '', sigMarket: 'nse', sigChan: '', sigCoins: '', sigTlType: '', sigTgt: '1R', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigPart: { q: 0, beQ: 0 }, sigTrail: { on: false }, sigLvlOff: [], sigLvl: '', mktFilter: '', mvFilter: '', sigLp: null, sigSkipTiny: false, sigBig: 0, sigCap: 0, sigOne: false, sigPeriod: { mode: 'all' }, sigDay: '' });
+        renderSignalsTable();
+        const c0 = bsSnap(), cx = bsCtx(c0);
+        for (const d of D) {
+          BS.busy = true; const L = bsOptions(d, c0, cx); out.opts[d.id] = L.map(o => o.label).join();
+          for (const o of L) {
+            BS.busy = true; const f = bsFast(o.cfg, cx), v = bsView(o.cfg, cx).n; BS.busy = false;
+            const e = bsEval(o.cfg, cx); put(o.cfg); renderSignalsTable(); const n = sigView.pairs.length; put(c0);
+            if (!f || f.st.n !== e.st.n || Math.abs(f.st.tot - e.st.tot) > 1e-9 || v !== n || !n) out.bad.push(d.id + ' ' + o.label + ': ' + [f && f.st.n, e.st.n, v, n]);
+          }
+        }
+        const kept = k => new Set(bsWith(bsPick(c0, k), () => bsPairs(cx.raw, cx.range)).pairs.map(x => x.signal.id)), a = kept({ sigStocks: '200' }), b = kept({ niftyMove: 'with' });
+        out.both = [bsView(bsPick(c0, { sigStocks: '200', niftyMove: 'with' }), cx).n, [...a].filter(x => b.has(x)).length];
+        const cr = bsPick(c0, { sigMarket: 'crypto' }), cy = bsCtx(cr); out.crypto = D.map(d => d.opts(cr, cy).length).join() + ' ' + D[0].why(cr, cy);
+        state.ui.sigMarket = 'crypto'; delete state.ui.bsOpt; out.listed = bsDimsFor('trendline').filter(d => d.ind).length; state.ui.sigMarket = 'nse'; out.listed += '/' + bsDimsFor('trendline').filter(d => d.ind).length;
+        state.ui.bsOpt = { v: 3, nf: 1, wd: 1, mode: 'all', rank: 'tot', off: BS_DIMS.map(d => d.id).filter(id => ids.indexOf(id) === -1), rob: false, wf: false, floor: 0, every: 0, wait: 0 };
+        renderSignalsTable(); await bsRun();
+        const r = BS.res; out.err = r.err || ''; out.inc = r.inc.join(); out.tried = r.dims.filter(d => ids.indexOf(d.id) !== -1 && d.opts.length > 1).map(d => d.id).join();
+        if (r.combo) { put(r.combo.cfg); renderSignalsTable(); const e = bsEval(bsSnap(), bsCtx(bsSnap())).st; out.combo = [r.combo.st.n, e.n, Math.abs(r.combo.st.tot - e.tot) < 1e-9, e.tot >= bsEval(c0, cx).st.tot - 1e-9]; put(c0); }
+        // Options saved before: each stands as Coins, BTC day, BTC move and BTC volatility did, and only then.
+        state.ui.bsOpt = { v: 3, wd: 1, off: ['btc', 'vol'] }; out.old = bsOptRaw().off.join();
+        state.ui.bsOpt = { v: 3, wd: 1, nf: 1, off: ['btc', 'vol'] }; out.known = bsOptRaw().off.join();
+      } finally { BS.busy = false; BS.res = null; NSE_RANK_OF.set('AIIL', top); [niftyRows, niftyAt, niftyH1, niftyD1, niftyVolRows] = keep; delete state.ui.bsOpt; ['niftyFilter', 'sigStocks', 'niftyMove', 'niftyVol'].forEach(k => { state.ui[k] = ''; }); }
+      return out;
+    });
+    check(!inds.bad.length && /^All,Top \d/.test(inds.opts.stocks) && /Bullish.*With trend/.test(inds.opts.nifty) && /With Nifty/.test(inds.opts.niftymv) && /Skip over/.test(inds.opts.niftyvol), 'Indian settings: every option = the tab, fast = exact: ' + JSON.stringify([inds.opts, inds.bad.slice(0, 5)]));
+    check(inds.both[0] === inds.both[1] && inds.both[0] > 0 && /^0,0,0,0 not used/.test(inds.crypto) && inds.listed === '0/4', 'two Indian filters at once keep what both keep; a crypto search has none: ' + JSON.stringify([inds.both, inds.crypto, inds.listed]));
+    check(!inds.err && inds.inc === 'stocks,nifty,niftymv,niftyvol' && inds.tried === inds.inc && inds.combo && inds.combo[0] === inds.combo[1] && inds.combo[2] && inds.combo[3], 'a search tries the four and its best mix is what the tab shows: ' + JSON.stringify([inds.inc, inds.tried, inds.combo, inds.err]));
+    check(inds.old === 'nifty,niftyvol,btc,vol' && inds.known === 'btc,vol', 'saved options: the Indian settings stand as their crypto twins, once: ' + JSON.stringify([inds.old, inds.known]));
     // 9) A view too thin to search (under 20 alerts, all dates) says so, with what it is.
     const few = await page.evaluate(async () => {
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'fib', sigAsset: '', sigMarket: 'crypto', sigChan: 'CRYPTO 1D', sigCoins: 'dcx', sigTgt: '1R', sigStop: { mode: 'off' }, sigTrail: { on: false }, sigLvlOff: [], sigLvl: '', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '' }); sigFixCoins = true; renderSignalsTable();
