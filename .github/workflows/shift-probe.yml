@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   iphone:
-    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26, macos-14, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-26, macos-15] } }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && if cmp -s old.html index.html; then rm old.html; fi

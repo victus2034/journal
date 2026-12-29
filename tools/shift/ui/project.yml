@@ -5,13 +5,13 @@ targets:
     type: application
     platform: iOS
     sources: [Host.swift]
-    settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO }
+    settings: { GENERATE_INFOPLIST_FILE: YES }
   DragTests:
     type: bundle.ui-testing
     platform: iOS
     sources: [DragTests.swift]
     dependencies: [{ target: Host }]
-    settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO, TEST_TARGET_NAME: Host }
+    settings: { GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: Host }
 schemes:
   DragTests:
     build: { targets: { Host: all, DragTests: [test] } }
