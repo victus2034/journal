@@ -2456,6 +2456,15 @@
     .pl-ic.warn{color:var(--mut)!important;background:var(--hover)!important}
     .c2-many .cx-grp .pl-chip.bk-one:not(.on){height:34px!important}
     @media (max-width:1099.98px){.c2-many .cx-grp .pl-chip.bk-one:not(.on){height:48px!important}}
+    @media (max-width:639.98px){
+      .bk-t tbody tr{padding-left:0!important;padding-right:0!important}
+      body:not([data-c2sec="overview"]) #plKpiTop .pl-kpi.c2-card .pl-s,body:not([data-c2sec="overview"]) #plKpiTop .sch-say{display:none!important}
+      body:not([data-c2sec="overview"]) #plKpiTop .pl-kpi.c2-card>div:first-child{padding:12px 14px 4px!important}
+      body:not([data-c2sec="overview"]) #plKpiTop .pl-kpi.c2-card>div:first-child b.big{font-size:28px!important;margin:2px 0 0!important}
+      body:not([data-c2sec="overview"]) #plKpiTop .pl-kpi.c2-card>div{padding-top:8px!important;padding-bottom:10px!important}
+      body:not([data-c2sec="overview"]) #plKpiTop .c2-tag{top:14px!important}
+    }
+    #anStrip .mono-num :is(small,span){font-size:12px!important}
 
     }
   </style>
@@ -16801,7 +16810,7 @@
       // C2: a row of plain tabs on a laptop; on an iPad and an iPhone a list, with x.n (the view's answer) beside its name. With another
       // view than the first open, or over 9 of them, the list is shut to one line that opens it.
       if (c2Up) {
-        const many = !G.one && !G.plain && G.filter(Boolean).length > 1, at = L.find(x => x.k === cur) || L[0], shut = at !== L[0] || L.length > 9, N = G.one ? L.filter(x => (x.g || 0) === (at.g || 0)) : L;
+        const many = !G.one && !G.plain && G.filter(Boolean).length > 1, at = L.find(x => x.k === cur) || L[0], shut = at !== L[0] || L.length > 9 || many, N = G.one ? L.filter(x => (x.g || 0) === (at.g || 0)) : L;
         return (G.head || '') + '<div class="cx-sw' + (many ? ' c2-many' : '') + (G.one ? ' c2-one' : '') + (G.one ? at !== N[0] ? ' shut' : '' : shut ? ' shut' : '') + '"><button type="button" class="c2-cur" onclick="c2Views(this)"><span>' + at.l + '</span><i>All ' + N.length + ' views</i></button>' + G.map((l, i) => {
           const B = L.filter(x => (x.g || 0) === i); if (!B.length) return '';
           return '<div class="cx-grp' + (B.some(x => x.k === cur) ? ' in' : '') + '" role="group"' + (l ? ' aria-label="' + l + '"><span>' + l + '</span>' : '>') + '<div class="c2-w">'
@@ -32832,7 +32841,7 @@
         c2Moves.reverse().forEach(m => { m.at.parentNode.insertBefore(m.el, m.at); m.at.remove(); }); c2Moves = [];
         c2Made.forEach(e => e.remove()); c2Made = [];
         document.body.classList.remove('c2-full', 'c2-rail'); document.querySelectorAll('[data-c2was]').forEach(e => { e.textContent = e.dataset.c2was; delete e.dataset.c2was; });
-        document.querySelectorAll('[aria-current="page"]').forEach(e => e.removeAttribute('aria-current')); delete document.body.dataset.c2tab;
+        document.querySelectorAll('[aria-current="page"]').forEach(e => e.removeAttribute('aria-current')); delete document.body.dataset.c2tab; delete document.body.dataset.c2sec;
         return;
       }
       const nav = document.querySelector('.top-nav'), mob = $('mobileNav'), row = document.querySelector('header .hdr-row');
@@ -32897,7 +32906,7 @@
     function c2Nav() {
       if (!c2Up) return;
       const $ = id => document.getElementById(id), v = ['dashboard', 'signals', 'analysis', 'calculator', 'data'].find(k => !$('view-' + k).classList.contains('hidden')) || 'dashboard', auto = sigKind() === 'auto', tab = v === 'signals' && auto ? 'auto' : v;
-      document.body.dataset.c2tab = tab;
+      document.body.dataset.c2tab = tab; document.body.dataset.c2sec = v === 'signals' && !auto ? sigCurSec() : '';
       [...document.querySelectorAll('.top-nav>button')].forEach(b => { if (b.id === 'navTab-' + tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       [...document.querySelectorAll('#mobileNav .mnav-btn[data-tab]')].forEach(b => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       const nm = { dashboard: 'Home', signals: 'Signals', auto: 'Auto trade', analysis: 'Analysis', calculator: 'Calculator', data: 'Settings' }[tab]; $('c2Page').textContent = nm;
