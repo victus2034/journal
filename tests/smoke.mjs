@@ -9504,7 +9504,7 @@ async function phoneDragRun() {
   await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message)); page.on('dialog', d => d.dismiss());
-  const at = () => page.evaluate(() => { const x = q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }, D = document.documentElement, c = getComputedStyle(D); const o = { ox: c.overflowX, os: c.overscrollBehaviorX, wide: document.getElementById('c2Top').scrollWidth - innerWidth }; document.body.scrollLeft = 200; scrollTo(200, 0); return { ...o, moved: scrollX + document.body.scrollLeft, top: x('#c2Top'), main: x('main') }; });
+  const at = () => page.evaluate(() => { const x = q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }, D = document.documentElement, c = getComputedStyle(D); const o = { ox: c.overflowX, os: c.overscrollBehaviorX, bal: document.getElementById('topBalVal').innerText, room: Math.round(document.querySelector('#c2Top>.c2-r').getBoundingClientRect().left - document.getElementById('c2Page').getBoundingClientRect().right), wide: Math.round(document.querySelector('#c2Top>.c2-r').getBoundingClientRect().right) - innerWidth }; document.body.scrollLeft = 200; scrollTo(200, 0); return { ...o, moved: scrollX + document.body.scrollLeft, top: x('#c2Top'), main: x('main') }; });
   try {
     await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => document.body.classList.contains('c2'), null, { timeout: 20000 });
     await page.evaluate(() => { state.accounts = [{ id: 'acc_long', name: 'CoinDCX Futures main account of the year', hidden: false, market: 'crypto', currency: 'INR', startBalance: 123456789, maxRiskPct: 1, updatedAt: new Date().toISOString() }]; state.ui.account = 'all'; renderAll(); });
@@ -9512,7 +9512,7 @@ async function phoneDragRun() {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250);
       for (const [tab, setter, list] of [['dashboard', 'setDashSec', ['overview']], ['signals', 'setSigSec', ['overview', 'alerts', 'best', 'market']], ['analysis', 'setAnSec', ['overview', 'trades']], ['calculator', '', ['quick', 'calculator', 'ladder', 'planner']], ['data', '', ['books', 'bot', 'connect', 'backup', 'about']]]) for (const k of list) {
         await page.evaluate(([tab, setter, k]) => { if (tab === 'calculator') { switchTab(tab); calcUpdate({ view: k }); } else if (tab === 'data') openSettings(k); else { switchTab(tab); window[setter](k); } }, [tab, setter, k]); await page.waitForTimeout(80);
-        const m = await at(); check(m.ox === 'hidden' && m.os === 'none' && m.wide <= 0 && !m.moved && [m.top, m.main].every(x => x[0] === 0 && x[1] === w), tab + ' ' + k + ' at ' + w + 'px: the page can move sideways ' + JSON.stringify(m));
+        const m = await at(); check(m.ox === 'hidden' && m.os === 'none' && m.wide <= 0 && m.room >= 0 && !m.moved && m.bal.length > 12 && [m.top, m.main].every(x => x[0] === 0 && x[1] === w), tab + ' ' + k + ' at ' + w + 'px: the page can move sideways ' + JSON.stringify(m));
       }
     }
     // Sideways and back: an iPad's menu of icons, then the whole screen again. The page still scrolls down, a wide table sideways.
