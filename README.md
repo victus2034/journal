@@ -4,6 +4,16 @@ An intraday trading journal and workstation in a single file, `index.html`. No b
 
 ## Layout
 
+**Design C2 (v.446, lakky 2026-12-29: "Go with c2", from photos of A, B, C and C2; "inspire only the way it allign and cleaner look with simplicity")**: the look every device gets. Two parts, both easy to find: `<style id="c2">` (one cascade layer where every line is `!important`, so it wins over every older style whatever its selector; the Inter font is inside it) and the block *THE C2 LOOK* in the script (`c2Shell`, `c2Layout`, `c2Nav`, `c2Go`). Nothing is drawn twice: `c2Put` **moves** the older elements (menu, account list, section lists, filter rows, saved strategies) into their new places and puts them back when the look is off, so ids and handlers stay the same.
+- **Menu**: 232px at the side from 1280px (the open tab's sections stand under it), a 76px icon strip on an iPad or when shrunk (‹ / ›), five buttons below on an iPhone (Calculator, Settings and the version behind **More**). **Auto trade** is a place of its own there; underneath it is still the Signals tab with `sigKind` auto (`c2Go`).
+- **Top bar** `#c2Top`: the page, the account with its balance (list of accounts and ₹ / $ behind it, `#c2Acct`), light / dark.
+- **Page title**: the open section's name; on an iPad and iPhone it opens the list of sections. On Home it is the month, and picks the month.
+- **Signals head**: alert type, dates, Filters, Saved, More. The line under it names only the filters that differ from their defaults (all of them while the filters are open).
+- **The card** (`.c2-card`): one big number with its line chart, then six figures. The chart shows on Home and Overview; on the other sections the card is one row. The Demo's own numbers are in Overview → Now and in Demo account.
+- **Views**: a row of words on a laptop, a list with each view's answer on an iPad and iPhone, shut to one line where there are more than nine.
+- Green and red are for profit and loss only; everything else is black, white and grey. No text under 11px; buttons on an iPad and iPhone are 44px.
+- The parts below describe the older look where they speak of colours, boxes and positions; what each view holds and how it counts is unchanged. Tests that set `window.__oldLook = true` still open the older look (`c2Shell(false)`).
+
 Every tab starts with its title and one line of filters, then one row of section tabs (a line under the open one); only the picked section shows.
 
 **Header**: one line from 1024px up (the book switcher scrolls sideways if it runs out); on an iPad in portrait (640-1023px) two lines since v.206, brand and books, then tabs, theme and balance (the tabs used to slide over the version pill and squeeze the books to 10px); phones get the bottom tab bar. The balance is drawn on every tab and Dashboard view, in the currency picked, with the time it was read (v.419: Dashboard views without the chart kept the page's example figure).

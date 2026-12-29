@@ -128,6 +128,7 @@ async function lockedRun() {
     openSettings('connect', 'push'); openSettings('backup', 'backup'); setView('books'); openWhatsNew();
     const seen = [...document.querySelectorAll('body *')].filter(e => e.checkVisibility({ visibilityProperty: true }));
     const out = seen.filter(e => e.matches('button,input,a,select,textarea,summary,[onclick],[data-setcard]') && !e.closest('#lockView') && !['themeBtn', 'sideTgl', 'appVerPill', 'sideKeep'].includes(e.id));
+    seen.filter(e => e.closest('#view-data') && !e.closest('#lockView') && e.id !== 'view-data').slice(0, 3).forEach(e => out.push(e)); // no title or text of Settings either (v.446)
     return { locked: scannerLocked(), sigs: state.signals.length, note: vis('lockView') && vis('view-data') && !vis('view-signals') && !vis('view-dashboard') && /I designed and built/.test(lockAbout.innerText),
       nav: out.map(e => e.id || e.dataset.setcard || e.innerText.slice(0, 30)).concat(document.getElementById('wnBack') ? ["What's new"] : []) };
   });
@@ -2749,7 +2750,7 @@ async function reportChartsRun(seed) {
   // date, side, R. The running total: 2 1 0 3.5 2.5 1.5 1.4 0.4 -0.6 -1.6 -0.6 4.4 4.9 6.9
   const plan = [['2025-11-03', 'L', 2], ['2025-11-05', 'S', -1], ['2025-11-05', 'L', -1], ['2025-11-14', 'L', 3.5], ['2025-12-02', 'S', -1], ['2025-12-04', 'S', -1], ['2025-12-09', 'L', -0.1], ['2025-12-19', 'L', -1],
     ['2025-12-26', 'S', -1], ['2026-01-08', 'S', -1], ['2026-01-20', 'L', 1], ['2026-02-12', 'S', 5], ['2026-02-14', 'L', 0.5], ['2026-02-25', 'S', 2]];
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  const ctx = await browser.newContext({ viewport: { width: 1640, height: 900 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
@@ -3065,7 +3066,7 @@ async function bestDaysRun(seed) {
     // Best mix | yours | best for the kind (trades, Net R) | alerts. Five pairs of weeks; on bearish days with the phase on a pair is 2 trades -2R, then
     // 5 +4R, or 4 +5R at one trade a day (Monday's second trade out). BTC day Bearish on the tab would leave the phase without Friday's
     // win, so Use keeps All days there. The newest 40% are the last two pairs.
-    const no = (r, n, one) => 'No: keep one setting for every day. On the newest bullish and bearish days a setting for each made +' + r + '.00R on ' + n + ' trades, one for all days +' + one + '.00R on ' + n + '.', fair = (r, n) => '✅ Holds up Found on the older 60% only, +' + r + 'R a trade on the newest 40% (' + n + ' trades).';
+    const no = (r, n, one) => 'No: keep one setting for every day. On the newest bullish and bearish days a setting for each made +' + r + '.00R on ' + n + ' trades, one for all days +' + one + '.00R on ' + n + '.', fair = (r, n) => '✓ Holds up Found on the older 60% only, +' + r + 'R a trade on the newest 40% (' + n + ' trades).';
     is(await read(true, { cap: ['', '1/1d'] }), { bad: [], bull: '20 +10.00 | 20 +10.00 | 20 +10.00 | 20 alerts', bear: '30 +15.00 | 35 +10.00 | 30 +15.00 | 35 alerts', side: '10 0.00 | 10 0.00 | 0 — | 10 alerts', fair: fair('0.50', 12), set: 'Max trades 1 trade per day (BTC day stays on All days: its Losing phase counts every day)',
       a: no(10, 20, 10), best: '60 25', use: 'All days, 1, 30 15, 60 25' }, 'with the phase');
     // Without it nothing hangs on the other days: a pair is 9 trades +6R (8 +7R), and Use picks Bearish.
@@ -3314,7 +3315,7 @@ async function homeVsMeRun(seed) {
   const home = (account, month, allCur) => page.evaluate(([account, month, allCur]) => {
     const one = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '', cells = q => Object.fromEntries([...document.querySelectorAll(q)].map(d => { const t = one(d), l = one(d.querySelector('span')); return [l.toLowerCase(), t.slice(l.length).trim()]; }));
     Object.assign(state.ui, { account, month, allCur, dashSec: 'overview' }); state.ui.vw = { dash: 'now' }; switchTab('dashboard'); renderAll();
-    const o = { a: one(document.querySelector('#plDashV .cx-a')), top: cells('#plDash .pl-kpi > div'), row: cells('#plDashNums .pl-kpi > div') };
+    const o = { a: one(document.querySelector('#plDashV .cx-a')), top: cells('#plDash .pl-kpi > div:not(.c2-ch)'), row: cells('#plDashNums .cx-facts > div') };
     vwSet('dash', 'last'); o.last = [...document.querySelectorAll('#dashRecent tbody tr')].map(tr => [...tr.cells].map(one).join(' '));
     vwSet('dash', 'cal'); o.day = [...document.querySelectorAll('#plCalSlot #calGridCells > div')].map(one).filter(t => /trade/.test(t));
     return o;
@@ -3325,7 +3326,7 @@ async function homeVsMeRun(seed) {
     await page.evaluate(file => { botOrdersTake(file); }, JSON.stringify({ version: 1, orders: Object.fromEntries(orders.map(o => [o.id, o])) }));
     // Delta, November: +0.648482 -1.060668 +0.158482 +0.958482 = +0.704778 after 0.166072 fees; R +0.6826 -1.0486 +0.7924 = +0.43 on three.
     let h = await home('acc_dx', '2026-11', 'USD');
-    is([h.a, h.top['nov p&l'], h.top['win rate'], h.top['average trade']], ['You are $0.70 ahead in November.', '+$0.70 +0.4R, 4 trades', '75% 3 won, 1 lost', '+0.14R +$0.18 a trade, 3 with a stop'], 'top numbers');
+    is([h.a, h.top['net p&l'], h.top['win rate'], h.top['average trade']], ['You are $0.70 ahead in November.', '+$0.70 after $0.17 fees ↑ 0.4R', '75% 3 won, 1 lost', '+0.14R +$0.18 a trade, 3 with a stop'], 'top numbers');
     is(h.row, { 'gross p&l': '+$0.87 before $0.17 fees', 'profit factor': '1.66 positive edge', return: '+1.41% on $50.00', 'max drawdown': '−$1.06 peak to trough', 'losing run': '0 now longest 1 in a row', 'limit breaches': '0 rule intact',
       'average win': '+$0.59 3 trades', 'average loss': '−$1.06 1 trade', 'best day': '+$1.12 20 Nov, 2 trades', 'worst day': '−$1.06 19 Nov, 1 trade', 'days in profit': '2 of 3 67%', fees: '$0.17 $0.04 a trade' }, 'month row');
     is(h.last, ['20 Nov 09:03 DOGEUSD Long none Manual +$0.96 no stop', '20 Nov 09:02 SUIUSD Long none Manual +$0.16 +0.79R', '20 Nov 09:01 ENAUSD Long none Manual −$1.06 −1.05R', '19 Nov 20:23 AVAXUSD Long none Auto +$0.65 +0.68R'], 'latest trades: the bot\'s stop gives its R, without a stop it says so');
@@ -3333,10 +3334,12 @@ async function homeVsMeRun(seed) {
     is(h.day, ['18 1 trade +$0.65 +0.7R', '19 1 trade −$1.06 −1.0R', '20 2 trades +$1.12 +0.8R'], 'calendar days: trades, money and R');
     // The bot's CoinDCX short: 97.699 INR on 10 x (2.10 - 2.00) of a 2,000 INR position on 20 USDT = 100 INR risked.
     h = await home('rep-coindcx-inr', '2026-11', 'INR');
-    is([h.last, h.top['nov p&l'], h.top['average trade']], [['23 Nov 12:00 NEAR/USDT Short none Auto +₹97.70 +0.98R'], '+₹97.70 +1.0R, 1 trade', '+0.98R +₹97.70 a trade'], 'a CoinDCX trade of the bot: its side and its R');
-    // The equity card goes back to its own section in the older look, and up again in the new one.
+    is([h.last, h.top['net p&l'], h.top['average trade']], [['23 Nov 12:00 NEAR/USDT Short none Auto +₹97.70 +0.98R'], '+₹97.70 after ₹2.30 fees ↑ 1.0R', '+0.98R +₹97.70 a trade'], 'a CoinDCX trade of the bot: its side and its R');
+    // The equity line stands in the card on top on every view (v.446); in the older look it goes back to its own section, and up again in the new one.
     const eq = await page.evaluate(() => { const at = () => { const c = document.querySelectorAll('#dashEqCard'); return c.length + (c[0].closest('#plDash') ? ' top' : c[0].closest('[data-dashsec="overview"]') ? ' section' : ' lost'); }, o = [at()]; vwSet('dash', 'now'); o.push(at()); window.__oldLook = true; plSync(); renderAll(); o.push(at()); window.__oldLook = false; plSync(); renderAll(); o.push(at()); return o; });
-    is(eq, ['1 section', '1 top', '1 section', '1 top'], 'one equity card through a change of view and of look');
+    is(eq, ['1 top', '1 top', '1 section', '1 top'], 'one equity card through a change of view and of look');
+    // The trade window: a won trade's R is green, a lost one's red (it was always red until v.446).
+    is(await page.evaluate(() => ['avax', 'ena'].map(id => { openInspector(hydrate(state.trades.find(t => t.id === id))); const e = document.getElementById('inspR'), r = [e.innerText.slice(0, 5), /emerald/.test(e.className) ? 'green' : /rose/.test(e.className) ? 'red' : '']; closeInspector(); return r; })), [['+0.68', 'green'], ['-1.05', 'red']], 'R in the trade window');
     // Alert vs my trade: AVAX's alert made 2R, you +0.68R; ENA both the full stop; SUI's alert stopped out, you +0.79R; DOGE's alert is open.
     const vs = () => page.evaluate(() => { const one = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '', h = document.getElementById('pl_vsme'), rows = q => [...h.querySelectorAll(q + ' tbody tr')].map(tr => [...tr.cells].map(one).join(' | ')), o = {};
       vwSet('vsme', 'sum'); Object.assign(o, { a: one(h.querySelector('.cx-a')), kpi: [...h.querySelectorAll('.cx-facts > div')].map(one), why: rows('#plVsWhy') });
@@ -3348,8 +3351,8 @@ async function homeVsMeRun(seed) {
       switchTab('signals'); renderAll();
     });
     // Entry vs alert: 6.968 for 6.95 = +0.26%, 0.10519 for 0.105 = +0.18%, 0 = +0.15% on average. % = the price move, yours after fees.
-    const four = ['20 Nov 06:30 | DOGE | LONG | Support TL 1D | +0.00% | still open | +0.96 +4.79% | — | The alert is still open', '20 Nov 05:30 | SUI | LONG | Support TL 1D | +0.00% | −1.00 −2.86% | +0.79 +2.26% | +1.79 +5.12% | Better than the alert',
-      '20 Nov 04:30 | ENA | LONG | Support TL 1D | +0.18% | −1.00 −11.43% | −1.05 −11.86% | −0.05 −0.43% | As planned', '18 Nov 21:32 | AVAX | LONG | Support TL 1D | +0.26% | +2.00 +5.76% | +0.68 +1.86% | −1.32 −3.89% | Closed early at +0.7R'];
+    const four = ['20 Nov 06:30 | DOGE | Long | Support TL 1D | +0.00% | still open | +0.96 +4.79% | — | The alert is still open', '20 Nov 05:30 | SUI | Long | Support TL 1D | +0.00% | −1.00 −2.86% | +0.79 +2.26% | +1.79 +5.12% | Better than the alert',
+      '20 Nov 04:30 | ENA | Long | Support TL 1D | +0.18% | −1.00 −11.43% | −1.05 −11.86% | −0.05 −0.43% | As planned', '18 Nov 21:32 | AVAX | Long | Support TL 1D | +0.26% | +2.00 +5.76% | +0.68 +1.86% | −1.32 −3.89% | Closed early at +0.7R'];
     const nums = ['Matched trades 3 you took an alert', 'Alerts, as planned 0.00R the same 3 · −8.53%', 'Your result +0.43R your real fills · −7.74%', 'Difference +0.43R +0.14R a trade', 'Entry vs alert +0.15% worse price on average'], both = 'The numbers are the 3 with a result on both sides; the other one is in the table too.';
     let w = await vs();
     is([w.kpi, w.rows, w.say], [nums, four, both], 'alert vs my trade');
@@ -8432,13 +8435,18 @@ async function trailRun(seed) {
       const t = Date.parse('2026-10-15T17:30:00+05:30') / 1000, d = 86400;
       const early = tgtWalk(sig, [{ time: t, high: 101, low: 100.5, close: 100.8 }], 1440, 'tp');
       const over = tgtWalk(sig, Array.from({ length: 21 }, (_, i) => ({ time: t + i * d, high: 102, low: 100.5, close: 101 })), 1440, 'tp');
-      const late = tgtWalk(sig, [{ time: t, high: 101, low: 100.5, close: 100.8 }, { time: t + 15 * d, high: 100.5, low: 97, close: 97.5 }], 1440, 'tp');
+      const quiet = n => Array.from({ length: n }, (_, i) => ({ time: t + i * d, high: 101, low: 100.5, close: 100.8 })), late = tgtWalk(sig, quiet(15).concat({ time: t + 15 * d, high: 100.5, low: 97, close: 97.5 }), 1440, 'tp');
+      // v.446: over a day with no candle while the trade waits or runs = its result is not known; one that was over before stays, and a day is no hole.
+      const bar = (i, high, low, close) => ({ time: t + i * d, high, low, close }), none = L => tgtWalk(sig, L, 1440, 'tp');
+      const holes = [none([bar(0, 101, 100.5, 100.8), bar(9, 100.5, 97, 97.5)]).none === TGT_HOLE, none([bar(0, 101, 99.9, 100.8), bar(9, 101, 97, 97.5)]).none === TGT_HOLE, none([bar(0, 101, 99.9, 100.8), bar(1, 101, 97.9, 98), bar(9, 120, 100, 119)]).sl === 1,
+        none([bar(0, 101, 99.9, 100.8), bar(2, 101, 97.9, 98)]).sl === 1, none(quiet(20).concat(bar(40, 101, 97, 98))).none === 'entry not reached', tgtNoData({ none: TGT_HOLE })];
       const was = state.ui.sigTgt; state.ui.sigTgt = '1.5R';
       const base = !!tgtBase({ signal: sig }), nse = !!tgtBase({ signal: Object.assign({}, sig, { market: 'NSE' }) });
       state.ui.sigTgt = ''; const off = !!tgtBase({ signal: sig }); state.ui.sigTgt = was;
-      return { early, over, late: [late.sl, late.none], base, nse, off };
+      return { early, over, late: [late.sl, late.none], base, nse, off, holes };
     });
     check(fw.early.none && fw.early.wait === 1 && fw.over.none && !fw.over.wait && fw.late[0] === 1 && !fw.late[1], 'fill window: wait while open, filled on day 15: ' + JSON.stringify(fw));
+    check(fw.holes.every(Boolean), 'a hole of over a day in the candles, by hand: ' + JSON.stringify(fw.holes));
     check(fw.base && !fw.nse && !fw.off, 'Exit at walks a scanner "no fill" crypto alert, not NSE, not with Scanner: ' + JSON.stringify(fw));
     check(pure.rec === '{"p":[[1,0.5],[1.005,0.9],[1.02,0.75]],"ta":null}' && pure.rnd === '{"p":[[2.2496,1.9996]],"ta":null}', 'path kept for Trail TP: ' + pure.rec + ' ' + pure.rnd);
     check(JSON.stringify(pure.w3) === '[0,1]' && JSON.stringify(pure.w4) === '[1,1,1.9]' && pure.w20[1] === undefined, 'till TP / SL walk past 3R: ' + JSON.stringify(pure));
@@ -8491,7 +8499,7 @@ async function tgtHeadRun(seed) {
       const again = tgtCache()[k];
       return { v: w.v, head: sc(w), coarse: sc(coarse), again: again && again.v === TGT_WALK_V && sc(again) };
     }, [sigOf(day), hr]);
-    check(r.v === 5 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
+    check(r.v === 6 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
     check(JSON.stringify(r.coarse) === '["Trail TP",2.44875]', 'one 1h candle hides the dip: ' + JSON.stringify(r.coarse));
     check(JSON.stringify(r.again) === '["Trail TP",0.9495]', 'a walk kept by an older build is walked again on 15m: ' + JSON.stringify(r.again));
     // Reads: only 15m, whole blocks of 1800 candles, each once, and only the block(s) the
@@ -8753,7 +8761,7 @@ async function nseCandlesRun() {
       const inside = tgtWalkNse(sig, rows, '20');
       return { fill: !fill.none, crypto: crypto.none || '', hold: [hold20.sl, hold20.done], tp: [tillTp.sl, tillTp.done], inside: [inside.sl, inside.done] };
     });
-    check(walk.fill && walk.crypto === 'entry not reached', 'fill window counts NSE 4H candles: ' + JSON.stringify(walk));
+    check(walk.fill && walk.crypto === 'no candles for over a day', 'fill window counts NSE 4H candles: ' + JSON.stringify(walk));
     check(JSON.stringify(walk.hold) === '[0,1]' && JSON.stringify(walk.tp) === '[1,1]' && JSON.stringify(walk.inside) === '[1,1]', '20-candle hold counts NSE candles (stop on the 21st outside, on the 20th inside): ' + JSON.stringify(walk));
     // Kept on the device: after a reload the files come from IndexedDB, only the list is read.
     await page.waitForTimeout(400);
@@ -9333,7 +9341,10 @@ async function everyView(page, check, at, each) {
         }
         const odd = /NaN|undefined|Infinity|\bnull\b|\[object/.exec(txt); if (odd) out.push('reads ' + txt.slice(Math.max(0, odd.index - 40), odd.index + 30));
         const past = [...document.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > W + 1 && !boxed(e); }).slice(0, 3).map(e => e.tagName + '#' + ((e.closest('[id]') || {}).id) + ' to ' + Math.round(e.getBoundingClientRect().right)); out.push(...past);
-        if (document.documentElement.scrollWidth > W) out.push('page is ' + document.documentElement.scrollWidth + 'px wide');
+        if (document.documentElement.scrollWidth > W) { // the words that run past their own box say where
+          const r = document.createRange(), it = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), at = []; while (it.nextNode() && at.length < 2) { r.selectNodeContents(it.currentNode); const q = r.getBoundingClientRect(); if (q.width && q.right > W + 1 && !boxed(it.currentNode.parentElement)) at.push(it.currentNode.textContent.trim().slice(0, 40) + ' in ' + it.currentNode.parentElement.outerHTML.slice(0, 60)); }
+          out.push('page is ' + document.documentElement.scrollWidth + 'px wide: ' + at.join(', '));
+        }
         [...document.querySelectorAll('main table')].filter(t => seen(t) && !['bkExitT', 'bkMoveT', 'sigSlGrid'].includes(t.id) && t.scrollWidth > t.parentElement.clientWidth + 1).forEach(t => out.push('table ' + t.id + ' ' + t.scrollWidth + '/' + t.parentElement.clientWidth));
         // A phone's cards: the numbers of a line start at one height, whether a name or a number over or beside them takes one line or two.
         document.querySelectorAll('main .pl-t.t1 tbody tr').forEach(tr => {
@@ -9508,19 +9519,25 @@ async function phoneFitRun() {
       const bad = [], seen = new Set();
       for (const [t, go] of [['signals', () => setSigSec('best')], ['dashboard', () => setDashSec('overview')], ['analysis', () => setAnSec('report')], ['calculator', () => calcUpdate({ view: 'quick' })], ['data', () => openSettings('books')]]) {
         switchTab(t); go(); await new Promise(r => setTimeout(r, 100));
-        [...document.querySelectorAll('main .tabs, main .seg')].filter(e => e.offsetParent).forEach(e => { seen.add(e.id); e.scrollTop = 99; if (e.scrollTop || e.scrollHeight > e.clientHeight || getComputedStyle(e).overflowY !== 'hidden') bad.push(t + ' #' + e.id + ' ' + e.scrollHeight + '/' + e.clientHeight); });
+        [...document.querySelectorAll('main .tabs, main .seg')].filter(e => e.offsetParent && /auto|scroll/.test(getComputedStyle(e).overflowX)).forEach(e => { seen.add(e.id); e.scrollTop = 99; if (e.scrollTop || e.scrollHeight > e.clientHeight || getComputedStyle(e).overflowY !== 'hidden') bad.push(t + ' #' + e.id + ' ' + e.scrollHeight + '/' + e.clientHeight); });
       }
       return { bad, n: seen.size };
     });
-    check(!bars.bad.length && bars.n >= 6, 'tab bars that scroll up and down (' + bars.n + ' seen): ' + bars.bad.join(', '));
-    // The open section's tab is in view, and a redraw does not move the bar.
+    check(!bars.bad.length, 'tab bars that scroll up and down (' + bars.n + ' seen): ' + bars.bad.join(', '));
+    // The title names the open section and opens the list of all of them, the open one marked and in view; a pick closes it (v.446, before: a bar of tabs).
     const tab = await page.evaluate(async () => {
-      switchTab('signals'); const bar = document.getElementById('sigSecBar'), out = [];
-      for (const k of ['overview', 'market', 'lp', 'overview']) { setSigSec(k); await new Promise(r => setTimeout(r, 60)); const b = bar.getBoundingClientRect(), t = bar.querySelector('.tab.on').getBoundingClientRect(); if (t.left < b.left - 1 || t.right > b.right + 1) out.push(k + ' ' + Math.round(t.left) + '-' + Math.round(t.right)); }
-      bar.scrollLeft = 150; renderSignalsTable(); await new Promise(r => setTimeout(r, 60)); if (Math.abs(bar.scrollLeft - 150) > 2) out.push('redraw moved the bar to ' + bar.scrollLeft);
+      switchTab('signals'); const d = document.getElementById('c2PickSig'), bar = document.getElementById('sigSecBar'), out = [], wait = () => new Promise(r => setTimeout(r, 60));
+      for (const k of ['overview', 'market', 'lp', 'overview']) {
+        setSigSec(k); await wait(); const on = bar.querySelector('.tab.on'), h = document.querySelector('#view-signals .pagehead h2').innerText.trim(), l = sigSecList().find(x => x.k === k).label;
+        if (![l, 'Breakdowns', 'Market'].includes(h)) out.push(k + ' is titled ' + h);
+        d.open = true; await wait(); const p = d.lastElementChild.getBoundingClientRect(); on.scrollIntoView({ block: 'nearest' }); const t = on.getBoundingClientRect();
+        if (!(t.width > 100 && t.top >= p.top - 1 && t.bottom <= p.bottom + 1 && p.bottom <= innerHeight + 1)) out.push(k + ' is not in the list: ' + [t.top, t.bottom, p.top, p.bottom].map(Math.round));
+        if (bar.querySelectorAll('.tab').length < 12) out.push('only ' + bar.querySelectorAll('.tab').length + ' sections in the list');
+        on.click(); await wait(); if (d.open) out.push(k + ': the list stays open after a pick');
+      }
       return out;
     });
-    check(!tab.length, 'open section tab out of view: ' + tab.join(', '));
+    check(!tab.length, 'the list of sections: ' + tab.join(', '));
     // The closed trade inspector leaves no shadow at the right edge; open, it has one.
     const dr = await page.evaluate(() => { const d = document.getElementById('tradeInspectorDrawer'), v = () => getComputedStyle(d).boxShadow === 'none', a = v(); d.classList.remove('translate-x-full'); const b = v(); d.classList.add('translate-x-full'); return [a, b]; });
     check(dr[0] && !dr[1], 'trade inspector shadow off when closed / open: ' + dr);
@@ -9606,7 +9623,8 @@ async function filterLookRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push('filter look: ' + e); });
 }
 
-// v.353 (lakky 2026-12-22): dark mode is black and white, green / red only for profit and loss; light mode keeps its paper look.
+// v.353 (lakky 2026-12-22): dark mode is black and white, green / red only for profit and loss. v.446 (design C2): the main number stands on
+// the page's own dark card, not a white one, and light mode is white in place of paper.
 async function darkBwRun() {
   const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -9621,20 +9639,20 @@ async function darkBwRun() {
       const cs = el => getComputedStyle(el), root = cs(document.documentElement), v = k => root.getPropertyValue(k).trim();
       const big = document.querySelector('.pl-kpi b.big'), rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
       const lum = c => { const f = rgb(c).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
-      const card = cs(big.parentElement).backgroundColor, a = lum(cs(big).color), b = lum(card);
+      const card = cs(big.closest('.pl-kpi')).backgroundColor, a = lum(cs(big).color), b = lum(card);
       return { body: cs(document.body).backgroundColor, card, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), ink: proInk(), tip: chartTip().backgroundColor,
         grey: ['--bg', '--surface', '--inset', '--hover', '--line', '--line2', '--txt', '--mut', '--dim', '--acc', '--ink', '--paper'].filter(k => !/^#(..)\1\1$|^#(.)\2\2$/.test(v(k))), pos: v('--pos'), neg: v('--neg') };
     });
     const dark = await read();
-    check(dark.body === 'rgb(0, 0, 0)' && dark.card === 'rgb(255, 255, 255)' && dark.ratio >= 4.5, 'black page, main number readable on a white card: ' + JSON.stringify(dark));
-    check(dark.grey.length === 0 && dark.pos === '#35d07f' && dark.neg === '#ff6262' && dark.ink === 'rgb(255, 255, 255)', 'only green / red have colour: ' + JSON.stringify(dark));
+    check(dark.body === 'rgb(0, 0, 0)' && dark.card === 'rgb(10, 10, 10)' && dark.ratio >= 4.5, 'black page, main number readable on its card: ' + JSON.stringify(dark));
+    check(dark.grey.length === 0 && dark.pos === '#35d07f' && dark.neg === '#ff6e6e' && dark.ink === 'rgb(255, 255, 255)', 'only green / red have colour: ' + JSON.stringify(dark));
     await page.evaluate(() => toggleTheme());
     const light = await read();
-    check(light.body === 'rgb(247, 245, 240)' && light.card === 'rgba(0, 0, 0, 0)' && light.pos === '#17704a' && light.ink === 'rgb(26, 25, 21)' && light.tip === '#0D1422', 'light mode unchanged: ' + JSON.stringify(light));
+    check(light.body === 'rgb(255, 255, 255)' && light.card === 'rgb(255, 255, 255)' && light.ratio >= 4.5 && light.pos === '#0f7a45' && light.neg === '#c43131', 'light mode white, main number readable: ' + JSON.stringify(light));
   } catch (e) { errs.push(String(e.message).split('\n')[0]); }
   await ctx.close();
   if (errs.length) failures.push('dark black and white: ' + errs.join(' ; '));
-  console.log(`${errs.length ? 'FAIL' : 'ok  '} dark mode black and white, light mode unchanged` + (errs.length ? ' ' + errs.join(' ; ') : ''));
+  console.log(`${errs.length ? 'FAIL' : 'ok  '} dark mode black and white, light mode white` + (errs.length ? ' ' + errs.join(' ; ') : ''));
 }
 
 async function proLapRun() {
@@ -9717,24 +9735,24 @@ async function proLapRun() {
       return { behind: behind.length, rows };
     });
     check(lazyLog.behind === 0 && lazyLog.rows > 0, 'Alerts list drawn only when its section opens: ' + JSON.stringify(lazyLog));
-    // v.316 (lakky: "make that trend tab permeant ... for everyone"): every kind tab has the Trendline header:
-    // title + line, kind bar (+ Saved) row under it from the left, and the title's line wraps the same on every tab. Load / More
-    // stand at the right, on the title's own line on a laptop (v.367: a row less to scroll past), under the kind bar on a phone.
+    // v.316 (lakky: "make that trend tab permeant ... for everyone"): every kind has the Trendline header. Since v.446 (design C2) that is
+    // the title and its line at the left and the small menus (type, dates, filters, saved, more) in one row: at the right of the title on a
+    // laptop, under it from the left on a phone. Auto trade is a page of its own with its own buttons.
     for (const [w, h] of [[1920, 1000], [1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(300);
       const lay = {};
-      for (const k of ['zone', 'fib', 'trendline', 'auto']) {
+      for (const k of ['zone', 'fib', 'trendline']) {
         lay[k] = await page.evaluate(async k => {
           setSigKind(k); await new Promise(r => setTimeout(r, 250));
           const hd = document.querySelector('#view-signals .pagehead'), ttl = hd.children[0], r = document.getElementById('plHeadR'),
             btn = [...hd.children].find(x => x !== ttl && x !== r), b = el => el.getBoundingClientRect();
           const H = b(hd), T = b(ttl), R = b(r), B = b(btn), P = b(ttl.querySelector('p'));
-          return { below: R.top >= T.bottom - 1, left: Math.abs(R.left - H.left) <= 2, btnAt: B.top >= R.bottom - 1 ? 'under' : B.bottom <= R.top + 1 && B.left >= T.right - 1 ? 'title' : 'over', btnRight: Math.abs(B.right - H.right) <= 2,
-            pH: Math.round(P.height), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+          return { below: R.top >= T.bottom - 1, left: Math.abs(R.left - H.left) <= 2, beside: R.left >= T.right - 1 && R.top < T.bottom, row: Math.abs((B.top + B.bottom) - (R.top + R.bottom)) <= 3 && B.left >= R.right - 1, btnRight: B.right <= H.right + 1 && (innerWidth < 640 || B.right >= H.right - 2),
+            pH: innerWidth < 640 ? 0 : Math.round(P.height), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
         }, k);
         const L = lay[k];
-        check(L.below && L.left && L.btnAt === (w > 640 ? 'title' : 'under') && L.btnRight && L.wide <= 1, w + 'px ' + k + ': Trendline header layout ' + JSON.stringify(L));
+        check((w > 640 ? L.beside : L.below && L.left) && L.row && L.btnRight && L.wide <= 1, w + 'px ' + k + ': Trendline header layout ' + JSON.stringify(L));
       }
       check(new Set(Object.values(lay).map(x => x.pH)).size === 1, w + 'px: title line the same height on every tab ' + JSON.stringify(Object.fromEntries(Object.entries(lay).map(([k, x]) => [k, x.pH]))));
     }
@@ -9796,7 +9814,9 @@ async function proLapRun() {
         if (k === 'own') out.own.live = withOutcomeCache(() => inSigScope(() => { const g = sigView.pairs.find(p => p.signal.id === 'running').signal, w = tgtPath(g), risk = Math.abs(g.entry - g.stop) / g.entry;
           return { px: g.entry * (1 + (g.side === 'short' ? -1 : 1) * w.e), best: Math.max(0, w.m / risk), r: w.e / risk - sigFeePct(g) / 100 / risk, days: Math.floor((Date.now() - w.ft) / 864e5) }; }));
         // Candles read only up to 10 days ago: no old price passed off as the price now.
-        if (k === 'own') { const w = withOutcomeCache(() => inSigScope(() => tgtPath(sigView.pairs.find(p => p.signal.id === 'running').signal))), te = w.te; w.te = (Date.now() - 10 * 864e5 - w.ft) / 60000; out.own.part = rows('open')[0]; w.te = te; }
+        if (k === 'own') { const w = withOutcomeCache(() => inSigScope(() => tgtPath(sigView.pairs.find(p => p.signal.id === 'running').signal))), te = w.te; w.te = (Date.now() - 10 * 864e5 - w.ft) / 60000; out.own.part = rows('open')[0]; w.te = te;
+          // The fill time is not known: neither is when that price was, so it is not shown as the price now (v.446).
+          const g = sigView.pairs.find(p => p.signal.id === 'running').signal, ft = w.ft, f = g.fillTs; delete w.ft; g.fillTs = 0; out.own.noTime = rows('open')[0] || ''; w.ft = ft; g.fillTs = f; }
       }
       plLogSet('f', 'all'); Object.assign(state.ui, { sigTgt: '', sigSl: undefined }); state.signals = keep; renderSignalsTable();
       return out;
@@ -9807,8 +9827,9 @@ async function proLapRun() {
     const lv = opn.own.live, lvRow = opn.own.open[0].split('|'), num = t => parseFloat(String(t).replace('\u2212', '-').replace(/^[^\d+-]*/, ''));
     check(/^now /.test(lvRow[9]) && Math.abs(num(lvRow[9]) / lv.px - 1) < 1e-4 && /^Not hit yet · best /.test(lvRow[10]) && Math.abs(num(lvRow[10].split('best ')[1]) - lv.best) < 0.006 && Math.abs(num(lvRow[12]) - lv.r) < 0.006 && / now$/.test(lvRow[12])
       && lvRow[11] === 'Open' + (lv.days ? ' · ' + lv.days + (lv.days === 1 ? ' day' : ' days') : ''), 'open row: days, price now, best and R now: ' + JSON.stringify([lvRow, lv]));
+    check(/ETH/.test(opn.own.noTime) && !/now /.test(opn.own.noTime), 'open row with no fill time: ' + opn.own.noTime);
     check(/\|—\|Prices read up to \d+ \w+\|Open\|—\|/.test(opn.own.part), 'open row with candles read part of the way: ' + opn.own.part);
-    check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*LONG\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
+    check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*Long\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
     // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
     await page.evaluate(() => setSigSec('demo'));
     await page.waitForTimeout(500);
@@ -9847,7 +9868,7 @@ async function proLapRun() {
     // Every view on lakky's laptop, and on an iPad both ways: one at a time, nothing cut off (the phone: phoneFitRun).
     await tradeSome(page);
     // Alert vs my trade > Trade by trade on an iPad mini: it stood at the edge at 820px (one run in four 11px over) and was cut at 744px.
-    await page.setViewportSize({ width: 744, height: 1133 }); const vs = await page.evaluate(() => { setSigSec('vsme'); vwSet('vsme', 'each'); const T = document.getElementById('plVsT'); return [T.scrollWidth, T.parentElement.clientWidth, T.rows.length]; });
+    await page.setViewportSize({ width: 744, height: 1133 }); await page.waitForTimeout(200); const vs = await page.evaluate(() => { setSigSec('vsme'); vwSet('vsme', 'each'); const T = document.getElementById('plVsT'); return [T.scrollWidth, T.parentElement.clientWidth, T.rows.length]; });
     check(vs[2] > 5 && vs[0] <= vs[1] + 1, 'Trade by trade on an iPad mini fits: ' + vs);
     for (const [w, h, at] of [[1536, 730, 'on the laptop'], [1180, 820, 'on an iPad sideways'], [820, 1180, 'on an iPad']]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200);
@@ -9857,8 +9878,8 @@ async function proLapRun() {
     // Dashboard: its 6 numbers on the dashboard only.
     await page.evaluate(() => switchTab('dashboard'));
     await page.waitForTimeout(300);
-    const dash = await page.evaluate(() => ({ kpi: document.querySelector('#plDash .pl-kpi').children.length, vis: document.getElementById('plDash').offsetParent !== null, tabs: [...document.querySelectorAll('#plDash [data-vwb]')].map(b => b.innerText.trim()).join(), bar: document.getElementById('dashSecBar').offsetParent !== null }));
-    check(dash.vis && dash.kpi === 6, 'dashboard pro numbers: ' + JSON.stringify(dash));
+    const dash = await page.evaluate(() => ({ kpi: document.querySelectorAll('#plDash .pl-kpi > :not(.c2-ch)').length, vis: document.getElementById('plDash').offsetParent !== null, tabs: [...document.querySelectorAll('#plDash [data-vwb]')].map(b => b.innerText.trim()).join(), bar: document.getElementById('dashSecBar').offsetParent !== null }));
+    check(dash.vis && dash.kpi === 7, 'dashboard pro numbers: ' + JSON.stringify(dash));
     // Its views have their buttons on top, so the older tabs are gone (v.367).
     check(dash.tabs === "This month,Open positions,Latest trades,Goal and today,Calendar,Day's trades,Week,Time of day,Mistakes" && !dash.bar, 'Home buttons: ' + JSON.stringify(dash));
     await page.evaluate(() => switchTab('signals'));
@@ -9894,9 +9915,9 @@ async function proLapRun() {
     check(v271.biasSame && v271.tfReset, 'mktBiasOn memo = fresh read, resets on Day/4h: ' + JSON.stringify(v271));
     check(v271.idxKept, 'setupAlertIndex kept between redraws, rebuilt for new alerts');
     check(v271.bot === 'Not connected', 'bot card without sync says Not connected: ' + v271.bot);
-    // iPad and iPhone (lakky 2026-12-11, laptop signed off): the same layout at every width, numbers 3 / 2 across,
+    // iPad and iPhone (lakky 2026-12-11, laptop signed off): the same layout at every width, numbers 6 / 3 / 3 across (v.446),
     // nothing pushes the page sideways on any section.
-    for (const [w, h, cols] of [[1180, 820, 7], [820, 1180, 3], [390, 844, 2]]) {
+    for (const [w, h, cols] of [[1180, 820, 6], [820, 1180, 3], [390, 844, 3]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(400);
       for (const sec of ['overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'vsme', 'market']) {
@@ -13298,16 +13319,21 @@ async function dcxWalkRun() {
         const rows = between(down(t0 - TGT_RES * 60000), Math.ceil(tgtEnd(g, hold, now) / 1000));
         const o = t0 < now - 86400000 && !between(down(t0 - 86400000), Math.ceil(t0 / 1000)).length ? { none: 'entry not reached', gap: 1 }
           : rows.length ? tgtWalk(g, rows, TGT_RES, hold) : { none: 'no CoinDCX candles yet' };
-        out.n++; out[w.sl ? 'sl' : w.none ? 'none' : w.done ? 'done' : 'open']++;
+        out.n++; if (w.none === TGT_HOLE) out.hole = (out.hole || 0) + 1; out[w.sl ? 'sl' : w.none ? 'none' : w.done ? 'done' : 'open']++;
         const a = can(w), b = can(Object.assign({}, o, { v: TGT_WALK_V }));
         if (a !== b) out.bad.push([g.side, g.timeframe, hold, a.slice(0, 200), b.slice(0, 200)]);
       }
+      // A search keeps only the last few SL and Early entry copies of an alert (v.446: from v.429 on it kept them all, two functions had one name).
+      { const g = Object.assign({ id: 'trim', symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 100, price: 100, low: 100, high: 100, stop: 95 }, at(all[3000].time * 1000)); bsIn++;
+        for (let i = 1; i <= 60; i++) { sigWithEarly(g, i / 100); sigWithSl(g, { k: 'pct|' + i, mode: 'pct', v: i / 10, short: i + '%' }); } bsIn--;
+        out.kept = [Object.keys(sigEeMemo.get(g)).length, Object.keys(sigSlMemo.get(g)).length]; }
       const k1 = Object.keys(months)[1], g1 = Object.assign({ symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 1, price: 1, low: 1, high: 1, stop: .5 }, at(months[k1][0] * 1000 + 5 * 864e5));
       delete dcxMem[k1]; out.miss = dcxWalk(g1, 'tp').miss === k1;
       out.nBad = out.bad.length; out.bad = out.bad.slice(0, 3); return out;
     });
-    check(r.n >= 1400 && r.nBad === 0 && r.sl > 50 && r.none > 50 && r.open + r.done > 50, 'fast walk = full walk: ' + JSON.stringify(r));
+    check(r.n >= 1400 && r.nBad === 0 && r.sl > 50 && r.none > 50 && r.hole > 20 && r.open + r.done > 50, 'fast walk = full walk: ' + JSON.stringify(r));
     check(r.miss, 'a month not read yet is asked for by name');
+    check(r.kept.join() === '3,4', 'copies of an alert kept during a search: ' + r.kept);
   });
 }
 
@@ -13393,7 +13419,7 @@ async function perfectRun() {
       state.ui.bsOpt = { ...state.ui.bsOpt, rank: 'up', wf: true }; await bsRun(); const y = BS.res; out.beat = [y.combo.st.tot, Math.max(...y.five.filter(f => !f.out).map(f => f.st.tot))]; out.wf = y.wf.folds.length;
       // A long Perfect search keeps only its best mixes in memory: the best by hand is among them, the rest are counted.
       { const S = i => { const q = { n: 60, tot: (i * 7919) % 60001, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300 }; return { cfg: { i }, st: q, tr: q, te: q, t1: q, t2: q }; }, c = { memo: {} }; for (let i = 0; i < 60001; i++) c.memo['k' + i] = S(i);
-        const all = Object.values(c.memo).sort((a, b) => b.st.tot - a.st.tot); bsTrim(c, 'tot', 'st', 5); const was = Object.keys(c.memo).length; bsTrim(c, 'perfect', 'st', 5); const now = new Set(Object.values(c.memo)); out.trim = [was, now.size, c.gone, all.slice(0, 15000).every(x => now.has(x))]; }
+        const all = Object.values(c.memo).sort((a, b) => b.st.tot - a.st.tot); bsMemoTrim(c, 'tot', 'st', 5); const was = Object.keys(c.memo).length; bsMemoTrim(c, 'perfect', 'st', 5); const now = new Set(Object.values(c.memo)); out.trim = [was, now.size, c.gone, all.slice(0, 15000).every(x => now.has(x))]; }
       window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } vwSet('best', 'chks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
       // The simpler page (v.439): six buttons, the answer's tiles and tables = the search result, folded columns, one Set up line open.
       { const q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, z = BS.res, f2 = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
@@ -15603,9 +15629,9 @@ async function speedRun() {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Faster stats, fall odds, alert matching and curves give the same numbers as before');
 }
 
-// Left menu shrinks to icons (v.328): ‹ makes a 64px icon strip, each icon still opens its tab, › opens the
+// Left menu shrinks to icons (v.328): ‹ makes a 76px icon strip (the name under each icon, v.446), each icon still opens its tab, › opens the
 // full menu over the page, a tab pick / the shade / Esc closes it, the choice survives a reload, and
-// "Keep menu open" brings the full sidebar back. Under 1440px (no sidebar) the button never shows.
+// "Keep menu open" brings the full sidebar back. An iPad has the strip and its button too, a phone the bar below instead (v.446).
 async function sideMenuRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -15626,12 +15652,12 @@ async function sideMenuRun(seed) {
     let a = await look();
     check(!a.min && a.w > 200 && a.pad > 200 && a.h1 > 0, 'starts as the full sidebar ' + JSON.stringify(a));
     await page.click('#sideTgl'); a = await look();
-    check(a.min && !a.open && a.w === 64 && a.pad === 64 && a.h1 === 0 && a.bal === 0, '‹ did not shrink to the icon strip ' + JSON.stringify(a));
+    check(a.min && !a.open && a.w === 76 && a.pad === 76 && a.h1 === 0 && a.bal > 0, '‹ did not shrink to the icon strip ' + JSON.stringify(a));
     check(a.txt === 'Analysis', 'tab name gone from innerText: ' + a.txt);
     await page.click('#navTab-analysis'); a = await look();
     check(/view-analysis/.test(a.tab) && a.min && !a.open, 'icon did not open Analysis ' + JSON.stringify(a));
     await page.click('#sideTgl'); a = await look();
-    check(a.open && a.w > 200 && a.pad === 64 && a.shade === 'block' && a.h1 > 0 && a.bal > 0, '› did not open the full menu over the page ' + JSON.stringify(a));
+    check(a.open && a.w > 200 && a.pad === 76 && a.shade === 'block' && a.h1 > 0 && a.bal > 0, '› did not open the full menu over the page ' + JSON.stringify(a));
     await page.click('#navTab-calculator'); a = await look();
     check(!a.open && a.min && /view-calculator/.test(a.tab), 'picking a tab did not close the menu ' + JSON.stringify(a));
     await page.click('#sideTgl'); await page.mouse.click(1200, 600); a = await look();
@@ -15639,13 +15665,16 @@ async function sideMenuRun(seed) {
     await page.click('#sideTgl'); await page.keyboard.press('Escape'); a = await look();
     check(!a.open, 'Esc did not close the menu');
     await page.reload({ waitUntil: 'load' }); a = await look();
-    check(a.min && a.w === 64, 'icon strip not remembered after reload ' + JSON.stringify(a));
+    check(a.min && a.w === 76, 'icon strip not remembered after reload ' + JSON.stringify(a));
     await page.click('#sideTgl'); await page.click('#sideKeep'); a = await look();
     check(!a.min && !a.open && a.w > 200 && a.pad > 200, 'Keep menu open did not bring the sidebar back ' + JSON.stringify(a));
     await page.reload({ waitUntil: 'load' }); a = await look();
     check(!a.min, 'full sidebar not remembered');
-    await page.setViewportSize({ width: 1200, height: 800 });
-    check(await page.evaluate(() => getComputedStyle(document.getElementById('sideTgl')).display) === 'none', 'menu button shows without a sidebar');
+    await page.setViewportSize({ width: 1180, height: 820 }); a = await look();
+    check(a.w === 76 && a.pad === 76 && !a.open, 'iPad: not the icon strip ' + JSON.stringify(a));
+    await page.click('#sideTgl'); a = await look(); check(a.open && a.w > 200 && a.pad === 76, 'iPad: › did not open the menu ' + JSON.stringify(a)); await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200);
+    check(await page.evaluate(() => !document.getElementById('sideTgl').offsetParent && !document.querySelector('header').offsetParent && getComputedStyle(document.body).paddingLeft === '0px' && document.querySelectorAll('#mobileNav > *').length === 5), 'phone: a menu at the side, or not five buttons below');
   } catch (e) {
     errs.push('threw: ' + e.message);
   } finally {
@@ -16821,6 +16850,14 @@ async function guestRun(seed) {
     // The version number shows, and What's new stays shut for a guest however it is asked for; the owner still has it.
     const ver = p => p.evaluate(() => { const v = document.getElementById('appVerPill'); v.click(); openWhatsNew(); const o = !!document.getElementById('wnBack'); closeWhatsNew(); return [/^v[\d-]/.test(v.innerText.trim()), o, v.title].join(); });
     check(await ver(g) === 'true,false,' && /^true,true/.test(await ver(a)), 'a guest sees the version number only: ' + [await ver(g), await ver(a)].join(' | '));
+    // On today's look a guest sees no way into Settings, imports or edits, on any section (v.446).
+    const doors = await g.evaluate(async () => {
+      const was = window.__oldLook, out = []; window.__oldLook = false; plSync(); renderAll();
+      for (const k of ['overview', 'alerts', 'demo', 'best', 'vsme']) { switchTab('signals'); setSigSec(k); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('#view-signals .pagehead details').forEach(d => { d.open = true; });
+        document.querySelectorAll('[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],#navTab-data,#navTab-dashboard,#navTab-auto,#c2Acct').forEach(e => { if (e.getClientRects().length) out.push(k + ': ' + (e.id || e.innerText.trim().slice(0, 30))); }); }
+      const up = document.body.classList.contains('c2'); window.__oldLook = was; plSync(); renderAll(); return { up, out };
+    });
+    check(doors.up && !doors.out.length, 'a guest on today\'s look: ' + JSON.stringify(doors));
     check(!(await a.locator('.made-by:visible').count()), 'the owner has About in Settings, not the guest link');
     // On a browser with a journal of its own the link opens nothing.
     h = await open(seed, k2.link); await h.waitForTimeout(400);
@@ -16903,11 +16940,14 @@ async function realisticRun(seed) {
       const F = rlFalls([1, -1, -1, -1, 2, -1, 3], T.slice(0, 7)); o.falls = [F.dd, F.ls, Math.round(F.und)];
       const g = rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }), g2 = rlGoal(S, { cap: 200, target: 50, dd: 20, mode: 'pct' });
       o.need = Math.abs(g.need - 50 / (g.risk / 100 * S.mo)) < 1e-6; o.f = Math.abs(g.s.f * g.s.dd - 0.2) < 1e-9; o.more = g2.sum.mid < g.sum.mid && Math.abs(g2.mo - 2 * (g.mo * 1)) < 2 * g.mo + 1; o.same = JSON.stringify(rlGoal(S, { cap: 100, target: 50, dd: 20, mode: 'pct' }).sum.mid) === JSON.stringify(g.sum.mid);
+      // Right now, US news in 48 hours: a trade 30 hours before the news belongs with it (v.446: the trades were split at 24 hours).
+      { const N = NEWS_MS.filter(t => t < Date.now()), e = N.find((t, i) => i > 3 && t - N[i - 1] > 6 * 864e5), day = ms => new Date(ms).toISOString().slice(0, 10), tr = (t, n) => ({ t, n, d: day(t), side: 'long', x: null, g: { symbol: 'BTCUSD', date: day(t), time: '10:00' } }), nw = NEWS_MS.some(t => t > Date.now() && t < Date.now() + 2 * 864e5), v = rlToday([tr(e - 30 * 36e5, 1), tr(e - 72 * 36e5, -1)], false).find(x => x.what === 'US news in 48 hours').v; o.news = [v.n, v.r === (nw ? 1 : -1)]; }
       const sim = rlSim(S, [12], S.h).at[0]; o.mid = sim.q('r', 0.5) / (S.mo * 12); o.zero = rlSim(S, [12], 0).at[0].up;
       return o;
     });
     const near = (x, y) => Math.abs(x - y) < 1e-6;
     check(near(m.h, 0.47) && near(m.seen, 0.97) && near(m.pool, 0.47) && near(m.loss, -1.03), 'honest average, wins cut and losses whole: ' + JSON.stringify(m));
+    check(m.news.join() === '1,true', 'US news in 48 hours, its trades: ' + m.news);
     check(near(m.long, -1.036), 'a long pays funding: ' + m.long);
     check(m.half[0] === 'half' && near(m.half[1], 0.485) && m.half[2] === 'Not proven', 'no test years = half, not proven: ' + m.half);
     check(m.mix === 'half', '1D test years do not judge a 4H mix: ' + m.mix);
