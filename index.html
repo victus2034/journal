@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.450">
+  <meta name="app-version" content="2026-12-29.451">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -32528,6 +32528,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.451', pr: 354, title: 'Number check: two false alarms gone', pts: ['The daily check said the Auto trade alerts do not add up. They do: one candle through two lines is one alert there, and the check counted both.', 'It also said the bot missed gold and silver alerts. Your live strategy trades crypto only, so the bot leaves them out on purpose.', 'No number in the journal changes.'] },
       { v: '2026-12-29.450', pr: 353, title: 'Signals: strategy settings behind Show settings', pts: ['The long line with every filter and rule of your strategy is closed now. Tap Show settings to read it, Hide settings to close it. It stays the way you leave it.', 'The number on Filters still says how many are changed. A note still shows when your live strategy and its slot differ.', 'iPhone: the dates button in Signals says Dates, not A...'] },
       { v: '2026-12-29.449', pr: 352, title: 'Alert log: how long each trade was held', pts: ['Every trade shows the day and time it filled, the day and time it exited, and how long it was held.', 'Pick a setup to see only its trades. A small table on top gives each setup its trades, win rate, net result and the usual time to a win or a loss.', 'Entry, stop, target and exit price are hidden. Show prices brings them back.'] },
       { v: '2026-12-29.448', pr: 351, title: 'Compare: how much the strategies trade the same', pts: ['New block How much the trades match: for each strategy, how many of its trades the others and the live Auto trade strategy take too, in % and in trades.', 'Same alerts as now stands against the strategy Auto trade runs now, not the first column. Change it in Auto trade and this row follows.', 'It uses the dates you pick under Results over.'] },
