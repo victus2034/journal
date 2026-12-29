@@ -13737,12 +13737,19 @@ async function searchSplitRun() {
       const ctx = ctx0;
       const up = Object.assign({}, ctx, { upTo: true }); out.up = []; out.upN = 0;
       for (const sigTgt of ['1R', '2R', '3R']) for (const mktFilter of ['', 'bull', 'bear']) { const c = Object.assign(bsSnap(), { sigTgt, mktFilter }), a = bsFast(c, ctx), b = bsFast(c, up); if (!a || !b) { out.up.push('no answer'); continue; } out.upN += a.tr.n; if (txt([a.tr, a.t1, a.t2]) !== txt([b.tr, b.t1, b.t2]) || b.te || b.st) out.up.push([sigTgt, mktFilter, a.tr.n, b.tr.n]); }
+      // Options that hang on results (Max trades, One trade per coin, News trades), listed before any price is read = after: a list counted
+      // too early was kept, and the search ended on another mix.
+      const lists = async sure => { const x = Object.assign(bsCtx(bsSnap()), { fastView: true }), l = []; for (const sigTgt of ['1R', '2R']) for (const more of [{ sigOne: true }, { sigCap: 1, sigCapWin: '1d' }]) for (const id of ['one', 'news', 'cap', 'dow']) { const d = BS_DIMS.find(q => q.id === id), c = bsFix(Object.assign(bsSnap(), { sigTgt, sigOne: false, sigCap: 0 }, more), x); l.push(id + JSON.stringify((sure ? await bsSure(() => bsMoves(d, c, x)) : bsMoves(d, c, x)).map(o => o.cfg))); } return l; };
+      const kept = [tgtCache(), tgtLive].map(o => [o, Object.assign({}, o)]), cold = () => { kept.forEach(([o]) => Object.keys(o).forEach(k => delete o[k])); BS.fails = {}; bsWalkGen++; bsReadGen++; };
+      cold(); const bare = await lists(false); cold(); const first = await lists(true), then = await lists(true); kept.forEach(([o, was]) => Object.assign(o, was)); bsWalkGen++; bsReadGen++;
+      out.lists = [first.length, first.filter((x, i) => x !== then[i]).length, bare.filter((x, i) => x !== then[i]).length];
       mktBiasOn = bias; delete state.ui.bsOpt; localStorage.removeItem('vj.bsLanes'); save(); return out;
     });
     check(r.same.join() === 'true,true' && r.wf >= 2 && r.days.split(',').length === 3 && /\+/.test(r.days), 'one search on 3 cores = 1 = the page: ' + JSON.stringify([r.same, r.wf, r.days, r.diff]));
     check(!r.none && new Set(r.went.map(x => x[1])).size === r.went.length && r.went.some(x => x[0] > 0 && /^wf/.test(x[1])) && r.went.some(x => /^best/.test(x[1])), 'each part done once, beside the search: ' + JSON.stringify([r.none, r.went]));
     check(r.lost && r.broke && r.back === 1, 'a helper that fails gives its part back: ' + JSON.stringify([r.lost, r.broke, r.back]));
     check(r.stop.join() === '3,true,false,false,' || r.stop.join() === '2,true,false,false,', 'Stop ends every helper: ' + JSON.stringify(r.stop));
+    check(r.lists[0] === 16 && !r.lists[1] && r.lists[2] > 0, 'options listed before the prices are read = after: ' + JSON.stringify(r.lists));
     check(!r.up.length && r.upN > 50 && !r.mark, 'played up to the cut = the older part of all: ' + JSON.stringify([r.up, r.upN, r.mark]));
   });
 }

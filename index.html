@@ -20439,7 +20439,8 @@
       const key = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : ""));
       const V = ctx.views, had = V.get(key); if (had) return had;
       const kept = v => { V.set(key, v); if (V.size > BS_VIEWS) V.delete(V.keys().next().value); return v; };
-      const q = bsViewFast(c, ctx);
+      const n0 = bsMissN, q = bsViewFast(c, ctx);
+      if (n0 !== bsMissN) return q;   // counted with prices still unread: not kept (bsSure)
       return kept(q || bsWith(c, () => inSigScope(() => {
         const v = bsPairs(ctx.raw, ctx.range, null, false, ctx, true), lv = {};
         v.pairs.forEach(pr => { const g = fibGeom(pr.signal); if (g && g.entryLevel) lv[g.entryLevel] = 1; });
@@ -20463,7 +20464,7 @@
       if (!f0) return null;
       const u = bsUni(ctx, c.sigLvl);
       let f = f0;
-      if (bsLimited(c)) { const e = bsRule(c, ctx); bsFill(c, ctx, e, f0); f = bsLimit(c, u, e, f0); }
+      if (bsLimited(c)) { const e = bsRule(c, ctx); const miss = bsFill(c, ctx, e, f0).filter(bsAskable); if (miss.length) { bsMissN++; if (BS.unread) BS.unread.push(...miss); } f = bsLimit(c, u, e, f0); }
       const d = bsDay(f, u, c.bsPhase), lv = {};
       if (!u.h1) { const h = u.pairs.map(pr => bsIdHash(bsId(pr.signal))); u.h1 = Int32Array.from(h, x => x[0]); u.h2 = Int32Array.from(h, x => x[1]); u.lv = u.pairs.map(pr => { const g = fibGeom(pr.signal); return g && g.entryLevel || ""; }); }
       const fpOf = l => { let a = 0, b = 0; for (let j = 0; j < l.length; j++) { a = (a + u.h1[l[j]]) | 0; b = (b + u.h2[l[j]]) | 0; } return l.length + ":" + a + ":" + b; };
@@ -20585,9 +20586,22 @@
       const one = async () => { while (i < todo.length && !BS.stop && bad < 8) { const f = todo[i++]; try { await dcxFile(f); } catch (e) { bad++; } if (BS.prog) BS.prog.f = i / todo.length; await bsTick(); } };
       await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(one));
     }
+    // Max trades, One trade per coin and News trades read the results, so a list of options counted before every price is here can be wrong, and
+    // it was kept: the same search could end on another mix, depending on what had been read before (v.453). bsSure works the list out, reads
+    // what it lacked and works it out again.
+    let bsMissN = 0;
+    const bsAskOf = it => it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold), bsAskable = it => ((BS.fails || {})[bsAskOf(it)] || 0) < BS_READ_TRIES;
+    async function bsSure(f) {
+      for (let pass = 0; ; pass++) {
+        const was = BS.unread, miss = BS.unread = []; let v;
+        try { v = f(); } finally { BS.unread = was; }
+        if (!miss.length || BS.stop || pass > 2) return v;
+        await bsRead(miss);
+      }
+    }
     async function bsRead(need) {
-      const fails = BS.fails || (BS.fails = {}), kOf = it => it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold);
-      const seen = {}, todo = need.filter(it => { const k = kOf(it); return seen[k] || (fails[k] || 0) >= BS_READ_TRIES ? false : (seen[k] = true); });
+      const fails = BS.fails || (BS.fails = {}), kOf = bsAskOf;
+      const seen = {}, todo = need.filter(it => { const k = kOf(it); return seen[k] || !bsAskable(it) ? false : (seen[k] = true); });
       let i = 0, got = 0, gotW = 0;
       const one = async it => {
         if (it.t === "slc") { const k = slcKey(it.g); if (tgtCache()[k] || slcLive[k]) return; const st = await slcOne(it.g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; got++; return; }
@@ -21405,7 +21419,7 @@
         let changed = false;
         for (const dim of dims) {
           if (BS.stop) return { cfg: cur, sc: best };
-          for (const o of bsMoves(dim, cur, ctx)) {
+          for (const o of await bsSure(() => bsMoves(dim, cur, ctx))) {
             const s = await bsScore(o.cfg, ctx);
             if (bsOk(s, minN, sel) && cmp(s, best) < 0) { cur = o.cfg; best = s; changed = true; }
           }
@@ -21417,15 +21431,22 @@
     // A random mix from the same lists (each setting in turn takes a random option), for Deep's starts and the luck check.
     function bsRandom(start, ctx, dims, rnd) {
       let c = JSON.parse(JSON.stringify(start));
-      for (const d of dims) { const o = bsOptions(d, c, ctx).filter(x => !(d.id === "tgt" && !x.cfg.sigTgt)); if (o.length) c = o[Math.floor(rnd() * o.length)].cfg; }
+      for (const d of dims) c = bsRandomOne(bsOptions(d, c, ctx), d, c, rnd);
+      return c;
+    }
+    const bsRandomOne = (l, d, c, rnd) => { const o = l.filter(x => !(d.id === "tgt" && !x.cfg.sigTgt)); return o.length ? o[Math.floor(rnd() * o.length)].cfg : c; };
+    // The same, with every price its lists hang on read first.
+    async function bsRandomSure(start, ctx, dims, rnd) {
+      let c = JSON.parse(JSON.stringify(start));
+      for (const d of dims) c = bsRandomOne(await bsSure(() => bsOptions(d, c, ctx)), d, c, rnd);
       return c;
     }
     // With a limit on how often a mix must trade, the search also starts from the mix with the most alerts (each filter it may change
     // on the option that keeps the most), so a mix that trades often enough is found where there is one.
-    function bsWide(start, ctx, dims) {
+    async function bsWide(start, ctx, dims) {
       if (!BS_SAFE.every && !BS_SAFE.wait) return [];
       let c = bsFix(start, ctx);
-      BS_SET_ORDER.concat(["cap", "one", "news"]).forEach(id => { const d = dims.find(x => x.id === id), o = d ? bsOptions(d, c, ctx).reduce((b, x) => !b || bsView(x.cfg, ctx).n > bsView(b.cfg, ctx).n ? x : b, null) : null; if (o) c = o.cfg; });
+      const ids = BS_SET_ORDER.concat(["cap", "one", "news"]); for (const id of ids) { const d = dims.find(x => x.id === id), o = d ? await bsSure(() => bsOptions(d, c, ctx).reduce((b, x) => !b || bsView(x.cfg, ctx).n > bsView(b.cfg, ctx).n ? x : b, null)) : null; if (o) c = o.cfg; }
       return [c];
     }
     // Deep: a beam. The BS_BEAM best mixes so far each try every possible change of every setting; the best BS_BEAM of
@@ -21444,7 +21465,7 @@
       let beam = top(), was = beam.map(s => JSON.stringify(s.cfg)).join("\n");
       for (let round = 0; round < ROUNDS && !BS.stop; round++) {
         if (BS.prog) BS.prog.round = round + 1;
-        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = ((nth || 0) + bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st" && !nth)) / ((nth || 0) + 1); for (const o of bsMoves(dim, b.cfg, ctx)) { if (BS.stop) break; await add(o.cfg); } }
+        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = ((nth || 0) + bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st" && !nth)) / ((nth || 0) + 1); for (const o of await bsSure(() => bsMoves(dim, b.cfg, ctx))) { if (BS.stop) break; await add(o.cfg); } }
         beam = top();
         const now = beam.map(s => JSON.stringify(s.cfg)).join("\n");
         if (now === was) break;
@@ -21471,7 +21492,7 @@
         if (!any || n > 1) {
           // Each Best means its own random mixes, so Every way looks in more places.
           const rnd = bsRng(seed + n * 7919 + BS_RANKS.findIndex(x => x.k === rank) * 104729); st = [];
-          for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
+          for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(await bsRandomSure(starts[0], ctx, dims, rnd));
         }
         if (any) {
           Object.assign(BS_SAFE, { dd: undefined, ls: undefined, wr: undefined, lim: 0, every: 0, wait: 0 });
@@ -21500,7 +21521,7 @@
         const step = BS.prog ? BS.prog.step.replace(/, (no mix inside|look ).*$/, "") : "", rnd = bsRng(seed + n * 15485863), st = [];
         if (BS.prog) BS.prog.step = step + ", look " + (n + 1) + " of " + BS_PERF;
         bsMemoTrim(ctx, rank, sel, minN);
-        for (let i = 0; i < BS_STARTS_T; i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
+        for (let i = 0; i < BS_STARTS_T; i++) st.push(await bsRandomSure(starts[0], ctx, dims, rnd));
         const a = await bsClimb(st, ctx, sel, dims, minN, rank, wide, more, seed + n), seen = new Set();
         const cands = b.cands.concat(a.cands).sort(bsCmp(rank, sel, minN)).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
         b = { cfg: cands[0].cfg, sc: cands[0], tried: b.tried + a.tried, cands };
@@ -21514,7 +21535,7 @@
       const v = bsRankOf(rank).v0, val = x => !x || !x[sel] || bsHole(x.left, (x.st || x.tr).n) ? -Infinity : v(x[sel], ...bsHalves(x, sel));
       const vals = [val(s)], avgs = [];
       let n = 0, pos = 0;
-      for (const d of inc) for (const o of bsMoves(d, s.cfg, ctx)) {
+      for (const d of inc) for (const o of await bsSure(() => bsMoves(d, s.cfg, ctx))) {
         if (BS.stop) break;
         const x = await bsScore(o.cfg, ctx), p = x[sel];
         n++; if (p && p.n && p.tot > 0) pos++; if (p && p.n) avgs.push(p.tot / p.n); vals.push(val(x));
@@ -21559,7 +21580,7 @@
     // The numbers a rank reads, from Every mix's running sums (the same as sigRunStats gives for them).
     const bsLean = (n, tot, gw, gl, pc, pn, dd, ddp, mneg, mn, sq, wins, often, ls) => ({ ...often, n, wins, win: n ? wins / n * 100 : null, tot, avg: n ? tot / n : null, sd: n > 1 && sq != null ? Math.sqrt(Math.max(0, sq - tot * tot / n) / (n - 1)) : null, totPct: pn ? pc : null, pf: gl > 0 ? gw / gl : gw > 0 ? 1e9 : null, dd, ddp, mneg, mn, ls });
     async function bsEvery(start, ctx, inc, minN, minTr, rank) {
-      const { rd, fd, rules, sets } = bsAllCount(inc, start, ctx);
+      const { rd, fd, rules, sets } = await bsSure(() => bsAllCount(inc, start, ctx));
       const out = { nRules: rules.length, nSets: sets.length };
       if (rules.length > BS_ALL_RULES) out.over = "more than " + BS_ALL_RULES.toLocaleString() + " sets of rules";
       else if (sets.length > BS_ALL_SETS) out.over = "more than " + BS_ALL_SETS.toLocaleString() + " sets of alerts";
@@ -21691,7 +21712,7 @@
       BS.prog.step = "Walk-forward " + (k + 1) + " of " + BS_WF.length + ": searching up to " + cut;
       const full = Object.assign({}, ctx, { cut, cut2: trD[Math.max(0, Math.floor(trD.length * BS_SPLIT) - 1)], memo: {} }), minTr = bsMinFor(trD.length);
       const fx = Object.assign({}, full, { memo: {}, upTo: true });   // the search itself plays nothing after the cut (bsFast)
-      const blind = bsRandom(ref, fx, inc, bsRng(20261227 + k));   // never your settings (see bsRun); Every mix tries them all, so it needs no start
+      const blind = await bsRandomSure(ref, fx, inc, bsRng(20261227 + k));   // never your settings (see bsRun); Every mix tries them all, so it needs no start
       BS_SAFE.base = bsBase(await bsScore(cur0, full));   // yours up to this cut only
       let pick = null, cands = null, m = mode;
       if (m === "all") {
@@ -21699,11 +21720,11 @@
         if (ex.over) m = "deep";
         else { cands = []; for (const c of ex.topTr) cands.push(await bsScore(c, fx)); cands.sort(bsCmp(opt.rank, "tr", minTr)); pick = cands[0] || null; }
       }
-      if (m === "quick") { pick = await bsQuickOf(bsBlindOf(blind, fx, inc, 20261220 + k), fx, "tr", inc, minTr, opt.rank); cands = [pick]; }
+      if (m === "quick") { pick = await bsQuickOf(await bsBlindOf(blind, fx, inc, 20261220 + k), fx, "tr", inc, minTr, opt.rank); cands = [pick]; }
       if (m === "deep" || m === "thor") {
         const wide = m === "thor", rnd = bsRng(20261220 + k), st = [blind];
-        for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(ref, fx, inc, rnd));
-        st.push(...bsWide(blind, fx, inc));
+        for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(await bsRandomSure(ref, fx, inc, rnd));
+        st.push(...await bsWide(blind, fx, inc));
         const b = await bsPasses(st, fx, "tr", inc, minTr, opt.rank, wide, BS_CLIMBS_WF, 20261220 + k); pick = b.sc; cands = b.cands;
       }
       if (opt.rob && pick) { const rb = await bsRobust(cands && cands.length ? cands : [pick], fx, "tr", inc, opt.rank, minTr); if (rb.list[0] && bsOk(rb.list[0], minTr, "tr")) pick = rb.list[0]; }
@@ -21745,18 +21766,18 @@
     // Its fair test: blind, as the fair test of the whole search, on the older 60% only. It does not hang on the best mix.
     async function bsPhaseFair(p, ctx, cur0, ref, dims, opt, mode) {
       const q = bsPhaseSet(p, ctx, cur0, ref); if (q.n < BS_FEW || !dims.length) return null;
-      const st = bsBlindOf(bsRandom(q.base, ctx, dims, bsRng(20261227)), ctx, dims, 20261203), x = Object.assign({}, ctx, { memo: {}, upTo: true });
+      const st = await bsBlindOf(await bsRandomSure(q.base, ctx, dims, bsRng(20261227)), ctx, dims, 20261203), x = Object.assign({}, ctx, { memo: {}, upTo: true });
       const f = mode === "quick" ? await bsQuickOf(st, x, "tr", dims, q.minTr, opt.rank) : (await bsPhaseGo(st, x, "tr", dims, q.minTr, opt, mode)).sc;
       const s = await bsScore(f.cfg, Object.assign({}, ctx, { memo: {} }));
       return { cfg: s.cfg, tr: s.tr, te: s.te };
     }
     // The best mix and your settings on those days, and the best found for them.
     async function bsPhaseBest(p, best, ctx, cur0, ref, dims, opt, mode) {
-      const q = bsPhaseSet(p, ctx, cur0, ref), bIn = bsEval(best, ctx, q.on, p), x = Object.assign({}, ctx, { memo: {} });
+      const q = bsPhaseSet(p, ctx, cur0, ref); await bsScore(best, ctx); const bIn = bsEval(best, ctx, q.on, p), x = Object.assign({}, ctx, { memo: {} });
       const row = { k: p, alerts: q.n, nTrain: q.nTr, nTest: q.n - q.nTr, best: bIn.st, bestTr: bIn.tr, bestTe: bIn.te, cur: q.cIn.st };
       if (q.n < BS_FEW) { row.few = true; return row; }
       if (!dims.length) { row.none = true; return row; }
-      const full = (await bsPhaseGo([bsPick(best, { bsPhase: p }), q.base].concat(bsWide(q.base, ctx, dims)), x, "st", dims, q.minN, opt, mode)).sc;
+      const full = (await bsPhaseGo([bsPick(best, { bsPhase: p }), q.base].concat(await bsWide(q.base, ctx, dims)), x, "st", dims, q.minN, opt, mode)).sc;
       row.minN = q.minN; row.minTrain = q.minTr;
       if (bsOk(full, q.minN)) {
         // day: the BTC day Use puts on the tab for a pick with none. That kind, where the tab then shows these very trades; All days,
@@ -21903,7 +21924,7 @@
     }
     // Quick from more than one start: one setting at a time from each, the best of them. One random start alone often ends outside every
     // limit, and the walk-forward then has no pick. bsBlindOf: starts neither your settings nor a saved strategy had a part in.
-    const bsBlindOf = (c, ctx, inc, seed) => { const rnd = bsRng(seed); return [c, bsRandom(c, ctx, inc, rnd), bsRandom(c, ctx, inc, rnd)].concat(bsWide(c, ctx, inc)); };
+    const bsBlindOf = async (c, ctx, inc, seed) => { const rnd = bsRng(seed); return [c, await bsRandomSure(c, ctx, inc, rnd), await bsRandomSure(c, ctx, inc, rnd)].concat(await bsWide(c, ctx, inc)); };
     async function bsQuickOf(starts, ctx, sel, inc, minN, rank) {
       const got = [];
       for (const c of starts) { if (BS.stop && got.length) break; got.push((await bsGreedy(c, ctx, sel, inc, minN, rank)).sc); }
@@ -22058,7 +22079,7 @@
         for (const dim of dims) {
           if (BS.stop) break;
           BS.prog.f = dims.indexOf(dim) / dims.length;
-          const baseC = dim.rule && dim.id !== "tgt" ? ref : cur0, opts = bsOptions(dim, baseC, ctx), row = { id: dim.id, label: dim.label, rule: !!dim.rule, locked: inc.indexOf(dim) === -1, now: (dim.nowText || dim.text)(baseC), nowKey: dim.key(baseC), opts: [] };
+          const baseC = dim.rule && dim.id !== "tgt" ? ref : cur0, opts = await bsSure(() => bsOptions(dim, baseC, ctx)), row = { id: dim.id, label: dim.label, rule: !!dim.rule, locked: inc.indexOf(dim) === -1, now: (dim.nowText || dim.text)(baseC), nowKey: dim.key(baseC), opts: [] };
           for (const o of opts) { const s = await bsScore(o.cfg, ctx); row.opts.push({ label: o.label, key: o.key, cfg: o.cfg, st: s.st, tr: s.tr, te: s.te, left: s.left, now: o.now }); }
           // One option only: nothing else is possible with the other settings as they are (the row says why).
           if (row.opts.length < 2) row.only = dim.why ? dim.why(baseC, ctx) : "no other option has alerts here";
@@ -22076,7 +22097,7 @@
         if (BS.side) { await bsSplitRun([ctx, cur0, ref, inc, opt, opt.mode, dates]); return; }
         // Where every check on part of the dates starts (v.440): a random mix, never your settings or a saved strategy. Those were picked with
         // the newest 40% in view, and a search that starts there finds them again (audit, 2026-12-27: +0.37R a trade against +0.02 to +0.20R).
-        const blind = bsRandom(ref, ctx, inc, bsRng(20261227));
+        const blind = await bsRandomSure(ref, ctx, inc, bsRng(20261227));
         let full = null, trS = null, trCands = null, mode = opt.mode;
         // A filter that stays was picked with every date in view, the newest 40% too: no blind start takes that out of the checks (v.440).
         const kept = dims.filter(d => inc.indexOf(d) === -1 && !d.rule && ["chan", "mkt", "asset"].indexOf(d.id) === -1 && String(d.key(ref)) !== String(d.key(bsPick(ref, BS_NOFILT)))).map(d => d.label);
@@ -22102,7 +22123,7 @@
             BS.prog.step = "Quick: one setting at a time";
             full = five ? await bsQuickOf(five.list.map(x => x.cfg), ctx, "st", inc, res.minN, opt.rank) : (await bsGreedy(ref, ctx, "st", inc, res.minN, opt.rank)).sc;
             BS.prog.step = "Out-of-sample check: the same search on the older 60% only";
-            trS = await bsQuickOf(bsBlindOf(blind, ctx, inc, 20261203), ctx, "tr", inc, res.minTrain, opt.rank);
+            trS = await bsQuickOf(await bsBlindOf(blind, ctx, inc, 20261203), ctx, "tr", inc, res.minTrain, opt.rank);
           }
           if (mode === "deep" || mode === "thor") {
             const wide = mode === "thor", nS = wide ? BS_STARTS_T : BS_STARTS, rnd = bsRng(20261202), starts = [ref];
@@ -22111,15 +22132,15 @@
             if (five) starts.push(...bsFiveMix(five, inc));
             res.dims.forEach(r => { const d = inc.find(x => x.id === r.id); if (d && r.bestBy && !r.only) mix[d.k] = JSON.parse(JSON.stringify(r.bestBy.cfg[d.k])); });
             starts.push(mix);
-            for (let i = 0; i < nS; i++) starts.push(bsRandom(ref, ctx, inc, rnd));
-            starts.push(...bsWide(ref, ctx, inc));
+            for (let i = 0; i < nS; i++) starts.push(await bsRandomSure(ref, ctx, inc, rnd));
+            starts.push(...await bsWide(ref, ctx, inc));
             BS.prog.step = (wide ? "Thorough" : "Deep") + ": every setting together";
             full = (await bsPasses(starts, ctx, "st", inc, res.minN, opt.rank, wide, BS_CLIMBS, 20261202)).sc;
             // The check may not start from anything the newest 40% helped pick (each setting's own best did).
             // Nor from your settings or a saved strategy (blind): random mixes only.
             const st2 = [blind];
-            for (let i = 0; i < nS; i++) st2.push(bsRandom(ref, ctx, inc, rnd));
-            st2.push(...bsWide(blind, ctx, inc));
+            for (let i = 0; i < nS; i++) st2.push(await bsRandomSure(ref, ctx, inc, rnd));
+            st2.push(...await bsWide(blind, ctx, inc));
             BS.prog.step = "Out-of-sample check: " + (wide ? "Thorough" : "Deep") + " on the older 60% only";
             const tb = await bsPasses(st2, ctx, "tr", inc, res.minTrain, opt.rank, wide, BS_CLIMBS, 20261203);
             trS = tb.sc; trCands = tb.cands;
@@ -22137,7 +22158,7 @@
         const rnd2 = bsRng(20261114), rows = [], rdims = inc.filter(d => d.id !== "sl" && d.id !== "hold");
         res.luckMin = bsLuckMin(res.split.nTrain, res.split.nTest);
         for (let i = 0; i < BS_RANDOM * 4 && rows.length < BS_RANDOM && rdims.length && !BS.stop; i++) {
-          const s = await bsScore(bsRandom(ref, ctx, rdims, rnd2), ctx);
+          const s = await bsScore(await bsRandomSure(ref, ctx, rdims, rnd2), ctx);
           if (s.tr.n >= res.luckMin && s.te.n >= res.luckMin) rows.push({ a: s.tr, b: s.te });
           BS.prog.f = Math.max(rows.length / BS_RANDOM, (i + 1) / (BS_RANDOM * 4));
         }
@@ -22263,7 +22284,7 @@
           if (BS.stop) break;
           BS.prog.f = inc.indexOf(d) / inc.length;
           const list = [];
-          for (const o of bsOptions(d, b.cfg, ctx).filter(o => !(d.id === "tgt" && !o.cfg.sigTgt))) { const s = await bsScore(o.cfg, ctx); list.push({ label: o.label, now: o.now, st: s.st, left: s.left }); }
+          for (const o of (await bsSure(() => bsOptions(d, b.cfg, ctx))).filter(o => !(d.id === "tgt" && !o.cfg.sigTgt))) { const s = await bsScore(o.cfg, ctx); list.push({ label: o.label, now: o.now, st: s.st, left: s.left }); }
           if (list.length > 1) res.near.push({ id: d.id, label: d.label, opts: list });
         }
         // 7) what the numbers rest on: the alerts, the trades, and why the others made none
@@ -32693,7 +32714,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-29.453', pr: 356, title: 'Best settings: one search is much faster', pts: ['Find best settings now does its walk-forward and its bull, bear and sideways searches side by side, and no longer works out trades after the dates it is testing.', 'Every answer is the same as before: same best mix, same numbers.', 'Options → Processor cores for a search (1, 2, 3) sets how much of your laptop it may use. Pick 1 if it gets slow.'] },
+      { v: '2026-12-29.453', pr: 356, title: 'Best settings: one search 3x faster', pts: ['Find best settings now does its walk-forward and its bull, bear and sideways searches side by side, and no longer works out trades after the dates it is testing.', 'Fixed: a few options could be listed before their prices were read, so the walk-forward or the market days could end on another mix when you searched again. The same search now gives the same answer every time.', 'Options → Processor cores for a search (1, 2, 3) sets how much of your laptop it may use. Pick 1 if it gets slow.'] },
       { v: '2026-12-29.451', pr: 354, title: 'Number check: two false alarms gone', pts: ['The daily check said the Auto trade alerts do not add up. They do: one candle through two lines is one alert there, and the check counted both.', 'It also said the bot missed gold and silver alerts. Your live strategy trades crypto only, so the bot leaves them out on purpose.', 'No number in the journal changes.'] },
       { v: '2026-12-29.450', pr: 353, title: 'Signals: strategy settings behind Show settings', pts: ['The long line with every filter and rule of your strategy is closed now. Tap Show settings to read it, Hide settings to close it. It stays the way you leave it.', 'The number on Filters still says how many are changed. A note still shows when your live strategy and its slot differ.', 'iPhone: the dates button in Signals says Dates, not A...'] },
       { v: '2026-12-29.449', pr: 352, title: 'Alert log: how long each trade was held', pts: ['Every trade shows the day and time it filled, the day and time it exited, and how long it was held.', 'Pick a setup to see only its trades. A small table on top gives each setup its trades, win rate, net result and the usual time to a win or a loss.', 'Entry, stop, target and exit price are hidden. Show prices brings them back.'] },
