@@ -128,6 +128,7 @@ async function lockedRun() {
     openSettings('connect', 'push'); openSettings('backup', 'backup'); setView('books'); openWhatsNew();
     const seen = [...document.querySelectorAll('body *')].filter(e => e.checkVisibility({ visibilityProperty: true }));
     const out = seen.filter(e => e.matches('button,input,a,select,textarea,summary,[onclick],[data-setcard]') && !e.closest('#lockView') && !['themeBtn', 'sideTgl', 'appVerPill', 'sideKeep'].includes(e.id));
+    seen.filter(e => e.closest('#view-data') && !e.closest('#lockView') && e.id !== 'view-data').slice(0, 3).forEach(e => out.push(e)); // no title or text of Settings either (v.446)
     return { locked: scannerLocked(), sigs: state.signals.length, note: vis('lockView') && vis('view-data') && !vis('view-signals') && !vis('view-dashboard') && /I designed and built/.test(lockAbout.innerText),
       nav: out.map(e => e.id || e.dataset.setcard || e.innerText.slice(0, 30)).concat(document.getElementById('wnBack') ? ["What's new"] : []) };
   });
@@ -16849,6 +16850,14 @@ async function guestRun(seed) {
     // The version number shows, and What's new stays shut for a guest however it is asked for; the owner still has it.
     const ver = p => p.evaluate(() => { const v = document.getElementById('appVerPill'); v.click(); openWhatsNew(); const o = !!document.getElementById('wnBack'); closeWhatsNew(); return [/^v[\d-]/.test(v.innerText.trim()), o, v.title].join(); });
     check(await ver(g) === 'true,false,' && /^true,true/.test(await ver(a)), 'a guest sees the version number only: ' + [await ver(g), await ver(a)].join(' | '));
+    // On today's look a guest sees no way into Settings, imports or edits, on any section (v.446).
+    const doors = await g.evaluate(async () => {
+      const was = window.__oldLook, out = []; window.__oldLook = false; plSync(); renderAll();
+      for (const k of ['overview', 'alerts', 'demo', 'best', 'vsme']) { switchTab('signals'); setSigSec(k); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('#view-signals .pagehead details').forEach(d => { d.open = true; });
+        document.querySelectorAll('[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],#navTab-data,#navTab-dashboard,#navTab-auto,#c2Acct').forEach(e => { if (e.getClientRects().length) out.push(k + ': ' + (e.id || e.innerText.trim().slice(0, 30))); }); }
+      const up = document.body.classList.contains('c2'); window.__oldLook = was; plSync(); renderAll(); return { up, out };
+    });
+    check(doors.up && !doors.out.length, 'a guest on today\'s look: ' + JSON.stringify(doors));
     check(!(await a.locator('.made-by:visible').count()), 'the owner has About in Settings, not the guest link');
     // On a browser with a journal of its own the link opens nothing.
     h = await open(seed, k2.link); await h.waitForTimeout(400);

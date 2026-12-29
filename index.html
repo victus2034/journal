@@ -2531,6 +2531,10 @@
     #inspSide{border:0!important;background:none!important;padding:0!important;color:var(--txt)!important;font-weight:450!important;font-size:12px!important}
     body.vj-locked #c2Page{visibility:hidden!important}
     :is(#botDeskOpen,#dashBotOpen) td:nth-child(2) *{color:var(--txt)!important}
+    /* what the page hides stays hidden: C2's own display lines above win over every older one, these win over them */
+    .hidden:not([class*=":block"]):not([class*=":flex"]):not([class*=":inline"]):not([class*=":grid"]):not([class*=":table"]):not(#c2-),[hidden]:not(#c2-){display:none!important}
+    html body.vj-locked #view-data>:not(#lockView):not(#c2-){display:none!important}
+    html body.vj-guest :is([onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],[onclick^="pickBacktestFile("],[onclick^="editActiveTrade("],[onclick^="deleteActiveTrade("]):not(#c2-):not(#c2-){display:none!important}
 
     }
   </style>

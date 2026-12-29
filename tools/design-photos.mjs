@@ -32,8 +32,10 @@ const measure = () => {
   });
   const taps = [...document.querySelectorAll('button,a[href],select,input,summary,[onclick]')].filter(seen), low = taps.filter(e => { const r = e.getBoundingClientRect(); return r.height < 32 || r.width < 24; });
   low.forEach(e => { const k = (e.id ? '#' + e.id : e.className ? '.' + String(e.className).split(' ')[0] : e.tagName); small[k] = (small[k] || 0) + 1; });
+  // Shown by the C2 style though the older styles hide it.
+  const css = document.getElementById('c2'), un = {}; if (css && !css.disabled) { const L = all.filter(e => e.getClientRects().length); css.disabled = true; L.filter(e => getComputedStyle(e).display === 'none').forEach(e => { const k = (e.id ? '#' + e.id : e.tagName + '.' + String(e.className).slice(0, 40)) + ' ' + (e.textContent || '').trim().slice(0, 24); un[k] = (un[k] || 0) + 1; }); css.disabled = false; }
   const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  return { screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(1), wide: document.documentElement.scrollWidth - W, nodes: all.length, hidden: all.filter(e => !e.getClientRects().length).length, texts, tiny, tinyEg: top(tinyEg), sizes: Object.keys(sizes).length, weak, weakEg: top(weakEg), taps: taps.length, under32: low.length, small: top(small), under44: taps.filter(e => e.getBoundingClientRect().height < 44).length };
+  return { screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(1), wide: document.documentElement.scrollWidth - W, nodes: all.length, hidden: all.filter(e => !e.getClientRects().length).length, texts, tiny, tinyEg: top(tinyEg), unhid: Object.keys(un).slice(0, 12), sizes: Object.keys(sizes).length, weak, weakEg: top(weakEg), taps: taps.length, under32: low.length, small: top(small), under44: taps.filter(e => e.getBoundingClientRect().height < 44).length };
 };
 const result = [], errors = [];
 
