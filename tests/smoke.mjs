@@ -3053,7 +3053,7 @@ async function bestDaysRun(seed) {
         const r = BS.res, cx = BS.ctx, o = { bad: [] }; if (!r || r.err || r.tooFew || !r.phases.rows.length) return { bad: ['no result ' + JSON.stringify(r && (r.err || r.universe))] };
         document.querySelectorAll('#sigBestPhases [data-bsphase]').forEach(b => { o[b.dataset.bsphase] = [...b.querySelectorAll('tbody tr')].map(tr => tr.cells[1].innerText + ' ' + tr.cells[3].innerText).join(' | ') + ' | ' + r.phases.rows.find(x => x.k === b.dataset.bsphase).alerts + ' alerts'; });
         const bear = document.querySelector('#sigBestPhases [data-bsphase="bear"]'), ps = [...bear.querySelectorAll('p')].map(p => one(p.innerText)), btn = bear.querySelector('[data-bsphaseuse]');
-        o.fair = ps.find(t => /Found on the older/.test(t)); o.set = btn ? ps[ps.length - 2] : ''; o.a = one(document.querySelector('#sigBest .cx-a').innerText); o.best = r.combo.st.n + ' ' + r.combo.st.tot;
+        o.fair = ps.find(t => /Found on the older/.test(t)); o.set = btn ? ps[ps.length - 2] : ''; o.a = one(document.querySelector('#sigBest .vw-f.on .vw-fb span').innerText); o.best = r.combo.st.n + ' ' + r.combo.st.tot;
         const start = cx.start, dims = cx.dims.filter(d => pick[d.id]), near = (a, b) => a === b || Math.abs(a - b) < 1e-9, F = ['n', 'tot', 'win', 'dd', 'every', 'wait', 'now', 'tdays', 'days'];
         const mixes = dims.flatMap(d => bsOptions(d, start, cx)).map(x => x.cfg);
         mixes.forEach((c, i) => { let n = 0, tot = 0; const all = bsEval(c, cx).st;
@@ -3273,7 +3273,7 @@ async function viewTapsRun(seed) {
     const few = await page.evaluate(() => {
       state.signals = Array.from({ length: 12 }, (_, i) => ({ id: 'f' + i, key: 'f' + i, kind: 'trendline', date: '2026-11-' + String(3 + i).padStart(2, '0'), time: '10:00', symbol: 'ETHUSD', side: 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D', filled: true, outcome: i % 3 ? '+1.5R' : 'SL', resultR: i % 3 ? 1.5 : -1, hasReportR: true, price: 100, entry: 100, stop: 95 }));
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '' }); switchTab('signals'); renderAll();
-      const a = s => { const e = document.querySelector(s + ' .cx-a'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+      const a = s => { const e = document.querySelector(s + ' .vw-f.on .vw-fb span'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
       setSigSec('est'); vwSet('est', 'all'); const e = a('[data-sigsec="est"]'); setSigSec('overview'); vwSet('overview', 'next'); return [e, a('#pl_overview')];
     });
     check(few.every(x => /^Too few trades to (trust|tell): 12 trades in this view, an estimate needs 30 or more\.$/.test(x)), 'few trades are named first: ' + JSON.stringify(few));
@@ -3496,7 +3496,7 @@ async function allDatesRun(seed) {
       state.signals = L.map(([date, r], i) => ({ id: 'ad' + i, key: 'ad' + i, kind: 'trendline', date, time: '10:00', symbol: 'D' + i + 'USD', side: 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
         filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, entry: 100, stop: 99 }));
       Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'overview', sigChan: '', mktFilter: '', mvFilter: '', sigTgt: '', sigNoFee: false, sigDow: 'mon', sigNews: 'keep', sigCap: 0, sigOne: false, sigLp: null });
-      state.ui.vw = { overview: 'per' };
+      state.ui.vw = { overview: 'now' }; state.ui.vwOpen = { overview: { per: 1 } };
       switchTab('signals');
     });
     const all = await view(P('all')), y = await view(P('12m'));
@@ -9335,7 +9335,7 @@ async function everyView(page, check, at, each) {
     await page.evaluate(go); await page.waitForTimeout(120);
     const views = await page.evaluate(() => { const bar = [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length); return bar ? [...bar.querySelectorAll('[aria-pressed]')].map(b => { const a = ['data-cx', 'data-bkb', 'data-vwb', 'data-setview'].find(x => b.hasAttribute(x)); return { a, k: b.getAttribute(a), l: b.textContent.trim() }; }) : []; });
     // A page with no buttons still has its lines (v.454): each button is opened, then every line under it, one after the other.
-    const LINES = ['data-vwf', 'data-bkf', 'data-cxf'], step = async v => { if (v && v.a !== 'line') await page.evaluate(v => [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length).querySelector('[' + v.a + '="' + v.k + '"]').click(), v);
+    const LINES = ['data-vwf', 'data-bkf', 'data-cxf'], step = async v => { if (v && v.a !== 'line') await page.evaluate(v => [...[...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length).querySelectorAll('[' + v.a + ']')].find(b => b.textContent.trim() === v.l).click(), v); // by its name: a button stands for the view last open in it
       return (await page.evaluate(L => L.flatMap(a => [...document.querySelectorAll('main [' + a + ']')].filter(b => b.getClientRects().length && b.getAttribute('aria-expanded') === 'false').map(b => ({ a: 'line', la: a, k: b.getAttribute(a), l: b.querySelector('b').textContent }))), LINES)); };
     const todo = []; for (const v of views.length ? views : [null]) { todo.push(v); todo.push(...(await step(v)).map(x => ({ ...x, l: (v ? v.l + ' > ' : '') + x.l }))); }
     for (const v of todo) {
@@ -9350,8 +9350,8 @@ async function everyView(page, check, at, each) {
         const W = document.documentElement.clientWidth, seen = e => e.getClientRects().length, out = [], secs = [...document.querySelectorAll('main :is(.cx-sec,.vw-fi)')].filter(seen), txt = secs.map(s => s.innerText).join(' ');
         const boxed = e => { for (let p = e.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) if (['auto', 'scroll', 'hidden'].includes(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= W + 1) return true; return false; };
         if (v && v.a !== 'data-setview' && v.a !== 'line') {
-          const on = [...document.querySelectorAll('main .cx-sw')].filter(seen).flatMap(b => [...b.querySelectorAll('[aria-pressed="true"]')]).map(b => b.getAttribute(v.a));
-          if (secs.filter(s => s.matches('.cx-sec')).length !== 1 || on.join() !== v.k) out.push(secs.length + ' views open, pressed: ' + on.join());
+          const on = [...document.querySelectorAll('main .cx-sw')].filter(seen).flatMap(b => [...b.querySelectorAll('[aria-pressed="true"]')]).filter(b => b.hasAttribute(v.a)).map(b => b.textContent.trim());
+          if (secs.filter(s => s.matches('.cx-sec')).length !== 1 || on.join() !== v.l) out.push(secs.length + ' views open, pressed: ' + on.join());
           if (secs[0] && !(secs[0].querySelector('.cx-q') || {}).textContent) out.push('no question over it');
         }
         if (v && v.la === 'data-vwf' && secs.length !== 2) out.push(secs.length - 1 + ' lines open');
@@ -9435,12 +9435,12 @@ async function mostCoinsRun() {
         const was = bsRun; let ran = 0; bsRun = function () { ran++; return was.apply(this, arguments); };
         setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
         const J = BS.mcx, g = J.got[JSON.stringify(BS.res.combo.cfg)], three = s => [s.n, +s.tot.toFixed(4)]; out.pg = { from: J.from, all: three(g.all), mc: three(g.mc), rows: text('plBestMc').length, list: J.list.length, top, ran, left: Object.values(J.got).map(x => x.left) };
-        vwSet('best', 'mcvs'); out.vs = [text('plBestMcVs').length, text('plBestMcVs').find(t => t.startsWith('Best mix')), BS.mcx === J, document.querySelector('[data-vwon^="best:"]').innerText.slice(0, 300)];
+        vwSet('best', 'mcvs'); out.vs = [text('plBestMcVs').length, text('plBestMcVs').find(t => t.startsWith('Best mix')), BS.mcx === J, document.querySelector('.vw-f.on').innerText.slice(0, 300)];
         bsUseMc(0); await wait(); out.pgTab = [sigPeriod().from, ...tab()];
         // A run of Every way kept without its single search: a row each, one group's buttons.
         const keep = BS.res, kc = BS.ctx; BS.res = null; BS.ctx = null; BS.all = { rows: [{ grp: 'rank', k: 'tot', key: 'a', label: 'Net R', cfg: keep.combo.cfg, diff: keep.combo.diff, st: keep.combo.st, safe: {}, v: bsVerdict(keep) }, { grp: 'mode', k: 'quick', key: 'b', label: 'Quick', cfg: keep.top[1].cfg, diff: keep.top[1].diff, st: keep.top[1].st, safe: {}, v: bsVerdict(keep) }], running: false, total: 2, helpers: [], took: {}, ways: [] };
         setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx !== J && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
-        out.ew = [text('plBestMc').length, [...document.querySelectorAll('[data-bsub^="mc:"]')].map(b => b.innerText).join()]; BS.all = null; renderBestCard(); out.no = /No search open/.test(document.querySelector('[data-vwon^="best:"]').innerText); bsRun = was; Object.assign(state.ui, { sigPeriod: { mode: 'all', from: '', to: '' } }); }
+        out.ew = [text('plBestMc').length, [...document.querySelectorAll('[data-bsub^="mc:"]')].map(b => b.innerText).join()]; BS.all = null; renderBestCard(); out.no = /No search open/.test(document.getElementById('sigBest').innerText); bsRun = was; Object.assign(state.ui, { sigPeriod: { mode: 'all', from: '', to: '' } }); }
       BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); document.querySelector('[data-bsline="Start and dates"]').click(); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
       out.hint = document.getElementById('sigBestDatesCtl').innerText.replace(/\s+/g, ' '); out.line = bsOptLine();
       await bsRun(); const R = BS.res; out.mc = [BS.ctx.range.from, card(R), bsFromOf(R), R.split.from, R.per, R.wf.folds.every(f => f.cut >= BS.ctx.range.from)]; out.early = bsTrades(R.combo.cfg, BS.ctx).filter(x => x.d < out.want).length;
@@ -9506,7 +9506,7 @@ async function phoneFitRun() {
       Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'best', bsCols: 'main', sigPeriod: { mode: 'all', from: '', to: '' }, bsOpt: { v: 2, mode: 'quick', rank: 'steady', off: ['cap', 'one'], every: 2, wait: 14 } });
       switchTab('signals'); renderSignalsTable(); await bsRun();
     });
-    await page.waitForFunction(() => document.getElementById('plBestNums'), null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector('#sigBest .bs-hero'), null, { timeout: 60000 });
     await tradeSome(page);
     const n = await everyView(page, check, 'on the phone', async name => {
       if (name !== 'Signals alerts') return;
@@ -9906,7 +9906,7 @@ async function proLapRun() {
     await page.waitForTimeout(300);
     const best = await page.evaluate(() => { const r = BS.res, st = r && r.combo && r.combo.st, one = q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, o = {};
       const row = (id, l) => [...document.querySelectorAll('#' + id + ' tbody tr')].filter(tr => tr.cells[0].innerText === l).map(tr => tr.cells[1].innerText.trim()).join();
-      vwSet('best', 'best'); o.tot = row('plBestNums', 'Total R'); o.n = row('plBestNums', 'Trades'); o.a = one('[data-sigsec="best"] .cx-a'); o.want = st && st.n ? [(st.tot >= 0 ? '+' : '−') + Math.abs(st.tot).toFixed(2), String(st.n)] : null;
+      vwSet('best', 'cmp'); o.tot = row('plBestNums', 'Total R'); o.n = row('plBestNums', 'Trades'); o.a = one('[data-sigsec="best"] .cx-a'); o.want = st && st.n ? [(st.tot >= 0 ? '+' : '−') + Math.abs(st.tot).toFixed(2), String(st.n)] : null;
       // What the numbers cover (v.312): all dates, not the Period.
       vwSet('best', 'base'); o.scope = one('#plBestScope td:nth-child(2)');
       vwSet('best', 'top'); o.top = document.querySelectorAll('#plBestTop tbody tr').length; o.wantTop = r && r.top ? Math.min(5, r.top.length) : -1;
@@ -9999,7 +9999,7 @@ async function proLapRun() {
       for (const k of ['overview', 'report', 'edge']) { setSigSec(k); await new Promise(r => setTimeout(r, 100)); const h = document.getElementById('pl_' + k); out[k] = [[...h.querySelectorAll('.cx-sw .cx-grp')].map(g => (g.getAttribute('aria-label') || '') + ':' + g.querySelectorAll('[aria-pressed]').length).join(), h.querySelectorAll('.pl-jump,.pl-grp').length]; }
       return out;
     });
-    check(JSON.stringify(grp) === JSON.stringify({ overview: [':6', 0], report: [':2,How it went:5,When:5,What works:5,Stops:4', 0], edge: [':1,The trade:6,When:3,Where:3,Compare:4', 0] }), 'buttons on top, in their groups: ' + JSON.stringify(grp));
+    check(JSON.stringify(grp) === JSON.stringify({ overview: ['', 0], report: [':5', 0], edge: [':5', 0] }), 'buttons on top, in their groups: ' + JSON.stringify(grp));
     // Long tables: 10 rows, Show all opens every row and is kept after a redraw, Show less folds it back; short tables get no bar.
     const tf = await page.evaluate(async () => {
       const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
@@ -11085,7 +11085,7 @@ async function alertLoadRun(seed) {
   });
   // The layout people see. noStore: this one opening of the page cannot open the browser's store.
   await ctx.addInitScript(() => { window.__oldLook = false; if (sessionStorage.getItem('noStore')) { sessionStorage.removeItem('noStore'); IDBFactory.prototype.open = function () { throw new Error('store closed'); }; } });
-  const st = Object.assign({}, seed, { ui: { sigKind: 'trendline', sigPeriod: { mode: '3m', from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });
+  const st = Object.assign({}, seed, { ui: { sigKind: 'trendline', sigNews: 'keep', sigPeriod: { mode: '3m', from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });   // news kept: an alert 20 days old may fall on a news day
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -11104,7 +11104,7 @@ async function alertLoadRun(seed) {
     check(old25() === 0 && await line() === '', 'a 3-month view reads no older file: ' + JSON.stringify(hits) + await line());
     await page.evaluate(() => setSigPeriod('all')); await has(5);
     check(await list() === TL && await line() === '', 'All brings the older trendline alerts by itself: ' + await list() + ' / ' + await line());
-    check(await page.evaluate(() => sigView.pairs.length) === 4, 'and shows them');
+    const nP = await page.evaluate(() => [sigView.pairs.length, state.signals.map(g => g.date).sort().join()]); check(nP[0] === 4, 'and shows them: ' + nP.join(' '));
     await page.evaluate(() => setSigKind('fib')); await has(6);
     check(await list() === ALL, 'the fib tab brings its own: ' + await list());
     // Opened again: all there, no big file read twice.
@@ -11574,7 +11574,7 @@ async function lpPage(errs) {
   // A view of the tab, once every setup in it has been tried.
   const view = async (k, sub) => {
     await page.evaluate(([k, sub]) => { vwSet('lp', k); if (sub) vwSubSet('lp', sub[0], sub[1]); }, [k, sub]);
-    await page.waitForFunction(() => !document.getElementById('sigLpTrying'), null, { timeout: 90000 });
+    await page.waitForFunction(() => !document.querySelector('[id^="sigLpTrying_"]'), null, { timeout: 90000 });
   };
   return { fx, ctx, page, settle, daily, view };
 }
@@ -11718,7 +11718,7 @@ async function lpExitRun() {
     await daily(); await view('ema');
     const et = await page.evaluate(async () => {
       const bad = [], out = {}, q = s => document.querySelector(s), num = v => { const x = document.createElement('i'); x.innerHTML = plRv(v); return x.textContent; };
-      const T = LP_TRY.ema, trs = [...document.querySelectorAll('#sigLpTry tr[data-siglptry]')];
+      const T = LP_TRY.ema, trs = [...document.querySelectorAll('#sigLpTry_ema tr[data-siglptry]')];
       out.n = T.rows.length;
       const want = SIG_EMA_NS.length * 2 * (2 + SIG_EMA_PCTS.length) + 2 * (2 + SIG_EMA_CROSSES.length);
       if (T.rows.length !== want || new Set(T.rows.map(r => r.k)).size !== want || sigEmaSuggest('fib').some(x => !T.by.has(x[0])) || T.rows.some(r => (sigEmaParse(r.k) || {}).k !== r.k)) bad.push('setups ' + T.rows.length + ', want ' + want);
@@ -11735,7 +11735,7 @@ async function lpExitRun() {
       // tap one: the phase's own EMA, marked, and the tab's total = the row
       const row = T.by.get(trs[1].dataset.siglptry); trs[1].click();
       if ((sigLpOpt('fib').own || {}).ema !== row.k || state.ui.sigEma) bad.push('tap: ' + JSON.stringify(sigLpOpt('fib')));
-      const tapped = q('#sigLpTry tr[data-siglptry="' + row.k + '"]'); if (!tapped || !tapped.classList.contains('on')) bad.push('tapped row not marked');
+      const tapped = q('#sigLpTry_ema tr[data-siglptry="' + row.k + '"]'); if (!tapped || !tapped.classList.contains('on')) bad.push('tapped row not marked');
       if (!q('#sigLpInd [data-siglpown="ema"]')) bad.push('no chip for the phase\'s own EMA');
       vwSet('lp', 'cmp');
       const cell = lab => { const tr = q('#sigLpCmp [data-siglprow="' + lab + '"]'); return tr ? tr.cells[2].textContent : ''; };
@@ -11745,7 +11745,7 @@ async function lpExitRun() {
       const gw = rs.filter(r => r > 0).reduce((a, r) => a + r, 0), gl = -rs.filter(r => r < 0).reduce((a, r) => a + r, 0), inN = sim.taken.filter(it => it.o && it.lp).length;
       if (cell('Profit factor') !== (gw / gl).toFixed(2)) bad.push('profit factor ' + cell('Profit factor') + ' vs ' + (gw / gl).toFixed(2));
       const inW = sim.taken.filter(it => it.o && it.lp && it.o.r > 0).length;
-      const wins = rs.filter(r => r > 0), ins = [...document.querySelectorAll('#sigLp .cx-facts > div')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /^Went in during them/.test(x)) || '';
+      const wins = rs.filter(r => r > 0), ins = [...document.querySelectorAll('#sigLp .vw-f.on .cx-facts > div')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /^Went in during them/.test(x)) || '';
       if (!ins.includes(Math.round(inW / inN * 100) + '% of ' + inN + ' closed won')) bad.push('trades inside: ' + ins + ' vs ' + inW + ' of ' + inN);
       [['Average win', num(gw / wins.length)], ['Best trade', num(Math.max(...rs))], ['Worst trade', num(Math.min(...rs))], ['Trades', String(rs.length)]].forEach(x => { if (cell(x[0]) !== x[1]) bad.push(x[0] + ' ' + cell(x[0]) + ' vs by hand ' + x[1]); });
       q('#sigLpInd [data-siglpown="ema"]').click(); if (sigLpOpt('fib').own) bad.push('a tap on the chip takes it off');
@@ -11894,7 +11894,7 @@ async function lpTrailRun() {
     check(vs.n === 5 + (2 + 3 + 4 + 5 + 6) + 5 * 4 && vs.time === 10 && vs.dif > 10, 'Trail SL: ' + JSON.stringify(vs));
     check(vv.dif > 1 && va.dif > 5 && vv.n === 4 && /^Only your BTC volatility row \(skip over 1\.5x\)/.test(vv.base[0]) && va.n === 10 && va.base[0] === 'No ADX filter in the phase', 'BTC volatility / ADX: ' + JSON.stringify([vv, va]));
     // off, a view still tries them; a tap turns the phase on
-    await put({ on: false, keep: ['spbr'] }); await view('sl'); const off = await page.evaluate(() => { const r = LP_TRY.sl.rows[3]; if (sigLpOpt().on) return 'on'; document.querySelector('#sigLpTry tr[data-siglptry]').click(); return sigLpOpt().on && sigLpOpt().sl && r ? '' : JSON.stringify(sigLpOpt()); }); check(!off, 'from Off: ' + off);
+    await put({ on: false, keep: ['spbr'] }); await view('sl'); const off = await page.evaluate(() => { const r = LP_TRY.sl.rows[3]; if (sigLpOpt().on) return 'on'; document.querySelector('#sigLpTry_sl tr[data-siglptry]').click(); return sigLpOpt().on && sigLpOpt().sl && r ? '' : JSON.stringify(sigLpOpt()); }); check(!off, 'from Off: ' + off);
     // 5) Best mixes in all four Best by orders (win rate and max drawdown since v.370): one pair worked out by hand (each type mix with
     // each ADX limit), Use puts the shown numbers on the tab, and every column is what the tab's trades then give, one after another.
     await page.evaluate(() => {
@@ -11931,7 +11931,7 @@ async function lpTrailRun() {
         // Every column by hand: normal, yours, then the first five rows as they are put on.
         const N = items.filter(it => it.o).map(it => ({ r: it.o.r, t: it.t })).sort((a, b) => a.t - b.t), nT = N.reduce((a, x) => a + x.r, 0), cut = N[Math.floor(N.length * 0.7) - 1].t, is = (tr, L, what) => { const h = rowOf(L, nT, cut, 3); if (!tr || cellsOf(tr) !== h) bad.push(what + ': ' + (tr && cellsOf(tr)) + ', by hand ' + h); };
         is(trs[trs.length - 1], N, 'normal'); is(trs[trs.length - 2], tabRs(), 'Yours now');
-        const box = l => { const e = [...document.querySelectorAll('#sigLp .cx-facts > div')].find(x => x.firstElementChild.textContent === l); return e ? [...e.children].slice(1).map(x => x.textContent.replace(/\u00a0/g, ' ')).join(' | ') : ''; }, c0 = cellsOf(trs[0]).split(' | '), cN = cellsOf(trs[trs.length - 1]).split(' | '), ddOf = c => c[4].split('R−');
+        const box = l => { const e = [...document.querySelectorAll('#sigLp .vw-f.on .cx-facts > div')].find(x => x.firstElementChild.textContent === l); return e ? [...e.children].slice(1).map(x => x.textContent.replace(/\u00a0/g, ' ')).join(' | ') : ''; }, c0 = cellsOf(trs[0]).split(' | '), cN = cellsOf(trs[trs.length - 1]).split(' | '), ddOf = c => c[4].split('R−');
         if (box('Its win rate') !== c0[1] + ' | normal ' + cN[1] || box('Its max drawdown') !== ddOf(c0)[0] + 'R | −' + ddOf(c0)[1] + ' of the account, normal ' + ddOf(cN)[0] + 'R (−' + ddOf(cN)[1] + ')') bad.push('boxes: ' + box('Its win rate') + ' / ' + box('Its max drawdown'));
         const said = document.querySelector('#sigLp .cx-a, #sigLp .vw-a, #sigLp').innerText.replace(/\u00a0/g, ' '); if (!said.includes(c0[2] + 'R, ' + c0[1] + ' won, max drawdown ' + ddOf(c0)[0].slice(1) + 'R.')) bad.push('the answer: ' + said.slice(0, 400));
         shown.slice(0, 5).forEach((x, i) => { const use = document.querySelector('#sigLpBest tr[data-siglptry="' + x.k + '"] button'); if (use) use.click(); else if (!i) bad.push('no Use on the best row'); const t = tabNow(); if (t.n !== x.st.trades || !near(t.tot, x.st.tot)) bad.push('Use ' + x.lab + ': ' + JSON.stringify(t) + ' vs ' + x.st.trades + ' / ' + x.st.tot); const on = document.querySelector('#sigLpBest tr[data-siglptry="' + x.k + '"]'); if (!on.classList.contains('on') || on.querySelector('button')) bad.push('row in use not marked: ' + x.lab); is(on, tabRs(), 'columns of ' + x.lab); });
@@ -11951,7 +11951,7 @@ async function lpTrailRun() {
       await view(v, ['sigLpRank', by]);
       const o = await page.evaluate(([v, by]) => {
         const T = LP_TRY[v], n0 = T.base[0].st.trades, fit = r => r.st.trades >= 10 && r.st.rdd != null && r.st.trades * 2 >= n0, val = r => by === 'dd' ? -r.st.dd : r.st.win, first = (a, b) => fit(b) - fit(a) || (near(val(a), val(b)) ? b.st.tot - a.st.tot : val(b) - val(a));
-        const say = r => [(r.st.win == null ? 'none' : r.st.win.toFixed(1) + '%'), (r.st.dd ? '−' + r.st.dd.toFixed(1) + 'R' : '0R')].join(' '), trs = [...document.querySelectorAll('#sigLpTry tr[data-siglptry]')], page = trs.slice(0, trs.length - T.base.length), want = v === 'adx' ? T.rows : T.rows.slice().sort(first).slice(0, 8), star = document.querySelector('#sigLpTry .pl-star'), best = T.base.concat(T.rows).sort(first)[0];
+        const say = r => [(r.st.win == null ? 'none' : r.st.win.toFixed(1) + '%'), (r.st.dd ? '−' + r.st.dd.toFixed(1) + 'R' : '0R')].join(' '), trs = [...document.querySelectorAll('#sigLpTry_' + v + ' tr[data-siglptry]')], page = trs.slice(0, trs.length - T.base.length), want = v === 'adx' ? T.rows : T.rows.slice().sort(first).slice(0, 8), star = document.querySelector('#sigLpTry_' + v + ' .pl-star'), best = T.base.concat(T.rows).sort(first)[0];
         const st = star ? T.by.get(star.closest('tr').dataset.siglptry) : null, bad = page.length !== want.length || page.some((tr, i) => { const c = [...tr.cells].map(x => x.textContent), r = T.by.get(tr.dataset.siglptry); return c[4] + ' ' + c[7] !== say(want[i]) || c[4] + ' ' + c[7] !== say(r) || !near(r.st.tot, want[i].st.tot); });
         return { bad: bad ? page.map(tr => tr.innerText).join(' / ') + ' want ' + want.map(say).join(' / ') : '', star: st ? near(val(st), val(best)) && near(st.st.tot, best.st.tot) : !page.some(tr => T.by.get(tr.dataset.siglptry) === best), left: T.rows.filter(r => !fit(r)).length };
       }, [v, by]);
@@ -12709,7 +12709,7 @@ async function multiPickRun() {
         bsPut(base); state.ui.bsCols = 'all'; renderSignalsTable();
         const past = (v, l, x) => l && v > l + x + 1e-9, over = m => [[every, wr(m.every), 0.16], [wait, wr(m.wait), 1.12]].reduce((t, [l, v, x]) => t + (past(v, l, x) ? v / l : 0), 0);   // none fits: the nearest first (v.412)
         const broke = m => (past(wr(m.every), every, 0.16) ? 1 : 0) + (past(wr(m.wait), wait, 1.12) ? 1 : 0), best = mixes.filter(m => m.ok).sort((p, q) => broke(p) - broke(q) || over(p) - over(q) || q.v - p.v)[0], s = r.combo.st, num = l => { const t = [...document.querySelectorAll('#plBestNums tbody tr')].find(x => x.cells[0].innerText === l); return t ? t.cells[1].innerText.trim() : ''; };
-        vwSet('best', 'best');
+        vwSet('best', 'cmp');
         if (s.n !== best.n || Math.abs(s.tot - best.tot) > 1e-6 || Math.abs(s.every - best.every) > 1e-9 || s.wait !== best.wait) bad.push([every, wait] + ': the search ' + JSON.stringify([s.n, s.tot, s.every, s.wait]) + ', by hand ' + JSON.stringify(best));
         // Trade frequency under Other mixes: the best that trades at least that often, and Use puts it on the tab.
         if (!every && !wait) {
@@ -12720,6 +12720,7 @@ async function multiPickRun() {
           if (!(best.dd > 0) || pd !== wantDd || td !== wantDd) bad.push('Max DD: by hand ' + wantDd + ', Trade frequency ' + pd + ', Top mixes ' + td);
           document.querySelector('#plBestPace [data-bspaceuse="1"]').click(); picks.push('Use: ' + state.ui.sigTgt + ' without ' + state.ui.sigLvlOff.join()); vwSet('best', 'best');
         }
+        vwSet('best', 'cmp');
         picks.push(best.k + ' | ' + num('A trade comes every') + ', longest wait ' + num('Longest wait') + ((document.getElementById('plBestEvery') || {}).innerText || '').replace(/^/, ', ').replace(/^, $/, '') + ' | ' + ((document.getElementById('plBestLate') || {}).innerText || '').split(', so')[0]);
       }
       return { bad, picks };
@@ -13520,9 +13521,9 @@ async function perfectRun() {
       { const S = i => { const q = { n: 60, tot: (i * 7919) % 60001, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300 }; return { cfg: { i }, st: q, tr: q, te: q, t1: q, t2: q }; }, c = { memo: {} }; for (let i = 0; i < 60001; i++) c.memo['k' + i] = S(i);
         const all = Object.values(c.memo).sort((a, b) => b.st.tot - a.st.tot); bsMemoTrim(c, 'tot', 'st', 5); const was = Object.keys(c.memo).length; bsMemoTrim(c, 'perfect', 'st', 5); const now = new Set(Object.values(c.memo)); out.trim = [was, now.size, c.gone, all.slice(0, 15000).every(x => now.has(x))]; }
       window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } vwSet('best', 'chks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
-      // The simpler page (v.439): six buttons, the answer's tiles and tables = the search result, folded columns, one Set up line open.
+      // The simpler page (v.439, v.454): five buttons, the answer's tiles and tables = the search result, folded columns, one Set up line open.
       { const q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, z = BS.res, f2 = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
-        vwSet('best', 'best'); const cards = all('#plBestNums tbody tr').map(t => t.cells[0].innerText);
+        vwSet('best', 'cmp'); const cards = all('#plBestNums tbody tr').map(t => t.cells[0].innerText);
         out.page = { tabs: VW_PG.best.length, bar: all('#plBestTopBar').length, run: all('#sigBestRun').length, tile: q('.bs-hero').innerText.includes(f2(z.combo.st.tot) + 'R'), dots: all('.bs-dots i').length === bsVerdict(z).list.length, rows: cards.length, diff: all('#plBestDiff p').length === z.combo.diff.length };
         vwSet('best', 'top'); const n0 = all('#plBestTop thead th').length; q('#plBsCols').click(); const n1 = all('#plBestTop thead th').length; q('#plBsCols').click(); out.page.cols = n0 < n1 && all('#plBestTop thead th').length === n0;
         vwSet('best', 'opts'); const open = () => all('.bs-lnb').filter(see).length; out.page.lines = [open()]; ['Limits', 'Start and dates'].forEach(k => { q('[data-bsline="' + k + '"]').click(); out.page.lines.push(open()); }); q('[data-bsline="Start and dates"]').click(); out.page.lines.push(open());
@@ -13544,7 +13545,7 @@ async function perfectRun() {
     check(r.bit.length === 4, 'a limit used a little over is named: ' + JSON.stringify(r.bit));
     check(r.up.every(Boolean), 'Perfect weighs each thing the right way: ' + JSON.stringify(r.up));
     check(r.opt.join('|') === 'thor|true|true|false|chan,mkt' && r.back.join() === 'quick,false,false,true', 'Perfect frees everything, and leaves your own options as they were: ' + JSON.stringify([r.opt, r.back]));
-    { const p = r.page; check(p.tabs === 6 && p.bar === 1 && p.run === 1 && p.tile && p.dots && p.rows === 12 && p.diff && p.cols && p.lines.join() === '0,1,1,0' && p.from.join('|') === '<s>C</s> → <b>D</b> <span class="pl-mut">(the rest of it stays)</span>|<s>1R</s> → <b>2R</b>|<b>&lt;b</b>', 'the simpler Best settings page: ' + JSON.stringify(p)); }
+    { const p = r.page; check(p.tabs === 5 && p.bar === 1 && p.run === 1 && p.tile && p.dots && p.rows === 12 && p.diff && p.cols && p.lines.join() === '0,1,1,0' && p.from.join('|') === '<s>C</s> → <b>D</b> <span class="pl-mut">(the rest of it stays)</span>|<s>1R</s> → <b>2R</b>|<b>&lt;b</b>', 'the simpler Best settings page: ' + JSON.stringify(p)); }
     check(r.but, 'a saved strategy that did better in the unseen years is named');
     check(r.keep.join(';') === 'less,My TL,a longest wait of 34 days (your limit is 30, at most 33);less,My TL,;;trust,My TL,;;;less,B,a Max DD of 30R (your limit is 25R, at most 28R) | 20 losses in a row (your limit is 15, at most 17)', 'keep yours, with the limit it breaks: ' + JSON.stringify(r.keep));
     check(r.keepUi.join() === 'true,true,true', 'the page says Keep yours, not Use: ' + JSON.stringify(r.keepUi));
@@ -13702,7 +13703,7 @@ out.why = m.P.map(x => { const w = O.why[x.id], t = slotCmpRun(x.kind, x.cfg, 'a
       // A shared trade goes to the one picked to be first.
       const won = (S, id) => S.out.sets[S.out.sets.length - 1].ts.filter(x => x.s === id).length, w1 = won(MIX.memo, 'cmixf1'), w2 = won(MIX.memo, 'cmixf2');
       mixSetFirst('cmixf2'); await wait(() => MIX.memo.first === 'cmixf2' && MIX.memo.out); out.first = [w1, won(MIX.memo, 'cmixf1'), w2, won(MIX.memo, 'cmixf2')];
-      out.views = ['one', 'pair', 'list'].map(k => { vwSet('mix', k); return !!document.querySelector('[data-vwon="mix:' + k + '"] .cx-a b'); }).join();
+      out.views = ['one', 'pair', 'list'].map(k => { vwSet('mix', k); return !!document.querySelector('.vw-f.on[data-vwon="mix:' + k + '"] .vw-fb strong'); }).join();
       const P0 = MIX.memo.out.pairs.find(p => p.ev.some(e => e.k === 'same')); if (P0) { mixList(P0.a + '+' + P0.b, 'same'); out.list = document.querySelectorAll('#mixList tbody tr').length === Math.min(15, P0.ev.filter(e => e.k === 'same').length); }
       mixPick('cmixf2'); mixPick('cmixt1'); out.two = mixPicked(mixAll()).length;   // never under two
       state.sigSlots = { fib: [state.sigSlots.fib[0], null, null, null, null], trendline: [null, null, null, null, null] }; mixRedraw(true); out.empty = /Save two strategies/.test(el('pl_mix').textContent);
@@ -15193,16 +15194,16 @@ async function marketLookRun(seed) {
     const D = '2026-10-02', inDay = (d, t) => { const at = Date.parse(d + 'T' + t + ':00+05:30'); return day(at) === D; };
     const nA = signals.filter(g => inDay(g.date, g.time)).length, nT = trades.filter(t => inDay(t.date, t.time)).length;
     await page.evaluate(() => vwSet('sigMkt', 'days')); await page.click('#mktCalSignals [data-day="' + D + '"]');
-    const dayV = () => page.evaluate(() => { const k = {}; document.querySelectorAll('#mktCalSignals .cx-facts>div').forEach(d => { k[d.querySelector('.l').textContent] = d.querySelector('b').textContent; }); return { on: document.querySelector('#mktCalSignals [data-vwon]').dataset.vwon, h: document.querySelector('#mktCalSignals .cx-sec h3').textContent, k, bars: document.querySelectorAll('#mktCalSignals .mk-c.up,#mktCalSignals .mk-c.dn').length }; });
+    const dayV = () => page.evaluate(() => { const k = {}; document.querySelectorAll('#mktCalSignals .vw-f.on .cx-facts>div').forEach(d => { k[d.querySelector('.l').textContent] = d.querySelector('b').textContent; }); return { on: (document.querySelector('#mktCalSignals .vw-f.on') || document.querySelector('#mktCalSignals [data-vwon]')).dataset.vwon, k, bars: document.querySelectorAll('#mktCalSignals .mk-c.up,#mktCalSignals .mk-c.dn').length }; });
     const d1 = await dayV();
-    check(d1.on === 'sigMkt:hours' && d1.h === 'What did BTC do on Fri, 2 Oct 2026?' && d1.bars === 24 && nA > 0 && d1.k.Alerts === String(nA) && d1.k['My trades'] === String(nT) && d1.k['BTC that day'] === want[1][1], 'a tapped day: ' + JSON.stringify([d1, nA, nT]));
+    check(d1.on === 'sigMkt:hours' && d1.bars === 24 && nA > 0 && d1.k.Alerts === String(nA) && d1.k['My trades'] === String(nT) && d1.k['BTC that day'] === want[1][1], 'a tapped day: ' + JSON.stringify([d1, nA, nT]));
     // Reading an hour: the pointer over a bar puts its numbers in the line above the chart.
     await page.hover('#mktCalSignals .mk-c:nth-child(5)');
     check(/^09:30 – 10:30 swing \d/.test(await page.evaluate(() => document.querySelector('#mktCalSignals .mk-read').textContent)), 'an hour is read out');
     const sel = await page.evaluate(() => { vwSet('sigMkt', 'days'); const s = [...document.querySelectorAll('#mktCalSignals .mk-d.sel')].map(b => b.dataset.day); vwSet('sigMkt', 'hours'); return s.join(); });
     await page.click('#mktCalSignals button:has-text("Back to the 30-day average")');
     const d2 = await dayV();
-    check(sel === D && d2.on === 'sigMkt:hours' && d2.h === 'When does BTC move the most?' && !d2.bars, 'back to the average: ' + JSON.stringify([sel, d2]));
+    check(sel === D && d2.on === 'sigMkt:hours' && !d2.bars, 'back to the average: ' + JSON.stringify([sel, d2]));
     // 5. Analysis: the same section with your trades first, equal to its own header.
     const an = await page.evaluate(() => {
       state.ui.mktFilter = 'wtr'; save(); switchTab('analysis'); setAnSec('market'); renderAll(); vwSet('anMkt', 'trend');
@@ -15320,7 +15321,7 @@ async function marketReadsRun(seed) {
     for (const [name, ui] of [['plain', {}], ['near SL', { sigSl: { mode: 'near', gap: 0.75, pct: 1 } }], ['Max 1 a day, one per coin, 1.5% SL', { sigCap: 1, sigCapWin: '1d', sigOne: true, sigSl: { mode: 'pct', gap: 0.75, pct: 1.5 } }], ['With BTC or flat', { sigCap: 0, sigOne: false, mvFilter: 'with,flat' }]]) {
       await page.evaluate(ui => { Object.assign(state.ui, ui); save(); renderSignalsTable(); }, ui);
       const list = [];   // the two tables have a button each; the prices a table needs are read once it is open
-      for (const v of ['move', 'trend']) { await page.evaluate(v => vwSet('sigMkt', v), v); await quiet(); list.push(...await page.evaluate(() => { const tx = e => (e ? e.textContent : '').trim(); return [...document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]')].map(tr => ({ mv: !!tr.dataset.mvrow, k: tr.dataset.mkrow || tr.dataset.mvrow, t: [2, 3, 4, 1].map(i => tx(tr.cells[i])) })).filter(x => x.k !== 'none'); })); }
+      for (const v of ['move', 'trend']) { await page.evaluate(v => vwSet('sigMkt', v), v); await quiet(); list.push(...(await page.evaluate(() => { const tx = e => (e ? e.textContent : '').trim(); return [...document.querySelectorAll('#mktCalSignals [data-mkrow], #mktCalSignals [data-mvrow]')].map(tr => ({ mv: !!tr.dataset.mvrow, k: tr.dataset.mkrow || tr.dataset.mvrow, t: [2, 3, 4, 1].map(i => tx(tr.cells[i])) })).filter(x => x.k !== 'none'); })).filter(x => x.mv === (v === 'move'))); }
       const bad = await page.evaluate(list => {
         const tx = e => (e ? e.textContent : '').trim(), num = x => +String(x).replace(/−/g, '-').replace(/[^\d.-]/g, ''), bad = [], ui = JSON.stringify(state.ui);
         const head = () => { const o = {}; document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { const l = tx(d.querySelector('.pl-l')); if (!(l in o)) o[l] = num(tx(d.querySelector('b'))); }); return [o['Trades'], o['Win rate'], o['Avg trade'], o['Net result']]; };

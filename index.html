@@ -16961,9 +16961,10 @@
       return (o.main && F.length && !o.wide ? '<div class="cx-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="cx-m">' + o.main + '</div>' + vwFacts(F, '', o.fh) + '</div>' : (o.main || '') + (!F.length ? '' : o.main ? vwFacts(F, 'cx-row') : '<div class="cx-two">' + vwFacts(F) + '</div>'))
         + (o.how ? '<p class="cx-how"><b>How to read it:</b> ' + vwNb(esc(o.how)) + '</p>' : '') + (o.howH ? '<p class="cx-how">' + vwNb(o.howH) + '</p>' : '') + (o.more || '');
     }
+    const vwNotes = N => [].concat(N || []).map(n => '<p class="cx-note"' + (n.id ? ' id="' + n.id + '"' : '') + '>' + vwNb(esc(n.t || n)) + '</p>').join('');
     function vwSec(o) {
       return '<section class="pl-sec cx-sec' + (o.quiet ? ' c2-quiet' : '') + '"' + (o.attr || '') + '><div class="cx-hd"><h3 class="cx-q">' + esc(o.q) + '</h3>' + (o.act ? '<div class="cx-act">' + o.act + '</div>' : '') + '</div>'
-        + (o.a ? '<p class="cx-a">' + vwNb(esc(o.a[0])) + '<b>' + vwNb(esc(o.a[1])) + '</b>' + vwNb(esc(o.a[2])) + '</p>' : '') + [].concat(o.note || []).map(n => '<p class="cx-note"' + (n.id ? ' id="' + n.id + '"' : '') + '>' + vwNb(esc(n.t || n)) + '</p>').join('')
+        + (o.a ? '<p class="cx-a">' + vwNb(esc(o.a[0])) + '<b>' + vwNb(esc(o.a[1])) + '</b>' + vwNb(esc(o.a[2])) + '</p>' : '') + vwNotes(o.note)
         + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + (o.body ? '' : vwBody(o)) + '</section>';
     }
     // A name inside a sentence: "BTC move" stays, "Stop width" becomes "stop width".
@@ -17017,11 +17018,11 @@
     const vwLine = (attr, l, a, on) => '<button type="button" class="vw-fb" ' + attr + ' aria-expanded="' + !!on + '"><b>' + l + '</b><span>' + (a ? vwNb(esc(a[0])) + '<strong>' + vwNb(esc(a[1])) + '</strong>' + vwNb(esc(a[2])) : '') + '</span><i>' + (on ? 'Close' : 'Open') + '</i></button>';
     function vwPages(host, p, G, L, f, key, body) {
       const P = vwPgOf(p, L), want = (VW_WAS[p] || {})[key] || key, at = P.find(x => x.k === want) || P.find(x => x.V.some(v => v.k === want)) || P.find(x => !x.off), top = at.V[0];
-      const m = f[top.k](), H = '<div class="cx vw">' + (P.length < 2 ? G.head || '' : vwBar(Object.assign([''], { head: G.head || '' }), P, at.k, "vwSet('" + p + "','$')", 'data-vwb')) + vwSec({ ...m, body: !!body, attr: ' data-vwon="' + p + ':' + top.k + '"' });
+      const m = f[top.k](), said = [].concat(m.note || []).map(x => x.t || x), H = '<div class="cx vw">' + (P.length < 2 ? G.head || '' : vwBar(Object.assign([''], { head: G.head || '' }), P, at.k, "vwSet('" + p + "','$')", 'data-vwb')) + vwSec({ ...m, body: !!body, attr: ' data-vwon="' + p + ':' + top.k + '"' });
       const F = (at.V.slice(1).some(x => !x.h || vwOpen(p, x.k)) ? '<div class="vw-fs">' + at.V.slice(1).filter(x => !x.h || vwOpen(p, x.k)).map(x => {
         const on = vwOpen(p, x.k), o = x.s && !on ? { a: x.s() } : f[x.k](), act = o.act && o.act !== m.act && !/id="sigBestUse"/.test(o.act) ? o.act : '';
         return '<section class="vw-f' + (on ? ' on' : '') + '" data-vwon="' + p + ':' + x.k + '">' + vwLine('data-vwf="' + p + ':' + x.k + '" onclick="vwFold(\'' + p + '\',\'' + x.k + '\')"', x.l, o.a, on)
-          + (on ? '<div class="vw-fi">' + (act ? '<div class="cx-act">' + act + '</div>' : '') + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + vwBody({ ...o, more: o.more === m.more ? '' : o.more }) + '</div>' : '') + '</section>'; }).join('') + '</div>' : '');
+          + (on ? '<div class="vw-fi">' + (act ? '<div class="cx-act">' + act + '</div>' : '') + vwNotes([].concat(o.note || []).filter(x => said.indexOf(x.t || x) === -1)) + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + vwBody({ ...o, more: o.more === m.more ? '' : o.more }) + '</div>' : '') + '</section>'; }).join('') + '</div>' : '');
       if (body) body.innerHTML = vwMinus(vwBody(m) + F);
       host.innerHTML = vwMinus(H + (body ? '' : F) + '</div>');
       return top.k;
@@ -17033,12 +17034,15 @@
       host.innerHTML = vwMinus('<div class="cx vw">' + vwBar(G, L, k, "vwSet('" + p + "','$')", 'data-vwb') + vwSec(o) + '</div>');
       return k;
     }
-    function vwSet(p, k) {
+    function vwGo(p, k) {
       let vk = '';
       if (p === 'best' && (k === 'mc' || k === 'mcvs')) BS.sub = Object.assign({}, BS.sub, { mcw: k });
-      // A view that is a line on its page opens there.
-      if (VW_PG[p]) { k = (VW_WAS[p] || {})[k] || k; const f = VW_PG[p].map(x => x[1]), was = (state.ui.vw || {})[p]; if (!f.some(x => x[0] === k)) { vwOpenSet(p, k, true); vk = (f.find(x => x.indexOf(k) !== -1 && x[0] === was) || f.find(x => x.indexOf(k) !== -1) || [k])[0]; } }
-      state.ui.vw = Object.assign({}, state.ui.vw, { [p]: vk || k }); save();
+      // A view that is a line on its page opens there; a button opens its page with every line closed.
+      if (VW_PG[p]) { k = (VW_WAS[p] || {})[k] || k; const f = VW_PG[p].map(x => x[1]), was = (state.ui.vw || {})[p]; if (f.some(x => x[0] === k)) vwOpenSet(p); else { vwOpenSet(p, k, true); vk = f.some(x => x[0] === was && x.indexOf(k) !== -1) ? was : k; } }
+      state.ui.vw = Object.assign({}, state.ui.vw, { [p]: vk || k }); return k;
+    }
+    function vwSet(p, k) {
+      k = vwGo(p, k); save();
       withOutcomeCache(() => inSigScope(VW_DRAW[p]));
       const s = document.querySelector('[data-vwon^="' + p + ':"]'), h = s && s.closest('.vw'), b = h && h.querySelector('[data-vwb="' + k + '"]'); focusBack(b);
       const fo = h && h.querySelector('[data-vwf="' + p + ':' + k + '"]'); if (fo) { fo.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
@@ -24290,7 +24294,7 @@
     function mktPickDay(hostId, ds) {
       state.ui.mktDay = state.ui.mktDay === ds ? "" : ds;
       // One view at a time: a day tapped in the month opens its hours; there, another day or the average stays on the hours.
-      if (plOn()) { const p = mktPage(hostId), k = vwKey(p, PL_MKT); vwSet(p, k === 'days' && state.ui.mktDay ? 'hours' : k); return; }
+      if (plOn()) { const p = mktPage(hostId), k = vwOpen(p, 'hours') ? 'hours' : vwKey(p, PL_MKT); vwSet(p, k === 'days' && state.ui.mktDay ? 'hours' : k); return; }
       save(); renderMarketCalendar(hostId);
       const el = document.getElementById(hostId + 'Hourly'), top = el && state.ui.mktDay ? el.getBoundingClientRect().top : 0;
       // Beside the boxes on a wide screen it is in view already; under them on a phone it is brought up.
@@ -26419,8 +26423,8 @@
         if (set() !== was) { delete LP_TRY[id]; return; }
         const end = performance.now() + ms; let r;
         try { do r = it.next(); while (!r.done && performance.now() < end); } catch (e) { T.wait = "Could not test this: " + (e.message || e); console.error(e); return; }
-        if (r.done) { Object.assign(T, r.value, { wait: "", by: new Map([].concat(r.value.base, r.value.rows, r.value.times || []).map(o => [o.k, o])) }); if (!first && document.getElementById('sigLpTrying')) draw(); return; }
-        const el = document.getElementById('sigLpTrying'); if (el) el.textContent = lpTryWait(T);
+        if (r.done) { Object.assign(T, r.value, { wait: "", by: new Map([].concat(r.value.base, r.value.rows, r.value.times || []).map(o => [o.k, o])) }); if (!first && document.getElementById('sigLpTrying_' + id)) draw(); return; }
+        const el = document.getElementById('sigLpTrying_' + id); if (el) el.textContent = lpTryWait(T);
         setTimeout(() => step(LP_TRY_SLICE), 0);
       };
       step(LP_TRY_SLICE * 3, true);
@@ -35198,9 +35202,9 @@
       const rk = where === 'sig' ? vwSub('sigLpRank', LP_TRY_BY) : 'rdd', rkSeg = '<div class="pl-seg sm"><span>Best by</span>' + LP_TRY_BY.map(x => plChip(x[0] === rk, x[1], "vwSubSet('lp','sigLpRank','" + x[0] + "')", 'data-vws="sigLpRank:' + x[0] + '" aria-pressed="' + (x[0] === rk) + '"')).join('') + '</div>';
       // The answer's numbers, and what the stars and the notes say of the order picked.
       const three = (s, vs) => R(s.tot) + ', ' + won(s.win) + (vs ? ', ' : ' won, max drawdown ') + F(s.dd), rkIs = { rdd: 'R ÷ fall (total R ÷ max drawdown)', tot: 'total R', win: 'win rate', dd: 'max drawdown' }[rk], rkStar = stars('by ' + rkIs + ', from ' + (lpTryHalf(rk) ? 'half of the usual trades' : '10 trades') + ' or more'), rkFew = rk === 'win' ? 'a few trades can win by luck' : 'what hardly trades hardly falls';
-      const trying = (q, T, ctl) => ({ ...o, q, a: ['', T.wait, '…'], ctl: ctl || '', main: '<div class="pl-box pl-empty" id="sigLpTrying">' + esc(lpTryWait(T)) + '</div>' });
+      const trying = (q, T, ctl, id) => ({ ...o, q, a: ['', T.wait, '…'], ctl: ctl || '', main: '<div class="pl-box pl-empty" id="sigLpTrying_' + id + '">' + esc(lpTryWait(T)) + '</div>' });
       const tried = (id, q, l1, of) => {
-        const T = rep.tries(id), tk = 'sigLpTry_' + id; if (T.wait) return trying(q, T);
+        const T = rep.tries(id), tk = 'sigLpTry_' + id; if (T.wait) return trying(q, T, '', id);
         const v = of(T), K = v.K, g = K ? vwSub(tk, K) : 'all', tm = g === 'time' ? v.time : null, inOwn = LP_TRY_IND[id], cur = tm ? tm.cur : inOwn ? (lp.own && lp.own[id]) || (lp.on && lp.ind.indexOf(id) !== -1 ? sigIndRows()[id] : '') : v.cur;
         const all = tm ? T.times : T.rows, L0 = tm || g === 'all' ? all : all.filter(r => g === 'multi' ? ['stack', 'cross', 'nochop'].indexOf(r.g) !== -1 : r.g === g), b0 = T.base[0], L = K && !tm ? lpTryRank(L0, rk, b0.st.trades) : L0, base = tm ? [] : T.base, best = lpTryTop(base.concat(all), rk, b0.st.trades), mine = all.concat(base).find(r => r.k === cur) || b0;
         const pg = K && !tm ? vwPage(L, 8, (state.ui.vwPg || {})[tk], "vwPgSet('lp','" + tk + "',$)") : { rows: L, html: '' }, n = (r, k) => v.with && r.st.slN ? r.st['sl' + k] : r.st['in' + k];
@@ -35208,7 +35212,7 @@
         const fig = (l, r) => cxF(l, R(r.st.tot), r.lab + ', ' + won(r.st.win) + ' won, max drawdown ' + F(r.st.dd), cxTone(r.st.tot)), nm0 = b0.lab.replace(/ \(.*/, '');
         return { ...o, q: tm ? tm.q : q, a: !best ? ['', 'Too few trades', ' to compare.'] : best === b0 ? ['', 'None of them beat “' + nm0 + '”', ': ' + three(b0.st) + '.'] : ['Best in the past: ', best.lab, ', ' + three(best.st) + (tm ? '.' : '. ' + nm0 + ': ' + three(b0.st, 1) + '.')],
           ctl: '<div class="lp-ctl">' + (K ? vwSeg('lp', tk, K, g) : '') + rkSeg + '</div>' + pg.html,
-          main: plTbl([[tm ? tm.l : l1], ['Trades', 1], [v.with ? 'With it' : 'In the phase', 1], ['Their R', 1], ['Win rate', 1], ['Total R', 1], ['Average R', 1], ['Max drawdown', 1], ['R ÷ fall', 1, rdT]], pg.rows.map(r => row(r)).concat(base.map(r => row(r, 'mut'))), { id: 'sigLpTry', cls: 'pl-stack t1 vt vt-le' }),
+          main: plTbl([[tm ? tm.l : l1], ['Trades', 1], [v.with ? 'With it' : 'In the phase', 1], ['Their R', 1], ['Win rate', 1], ['Total R', 1], ['Average R', 1], ['Max drawdown', 1], ['R ÷ fall', 1, rdT]], pg.rows.map(r => row(r)).concat(base.map(r => row(r, 'mut'))), { id: 'sigLpTry_' + id, cls: 'pl-stack t1 vt vt-le' }),
           facts: best ? [fig('Best ★', best), mine === best ? cxF('Yours now', 'The best one', mine.lab) : fig('Yours now', mine), cxF('Normal, no phase', R(b.tot), cxN(b.trades, 'trade') + ', ' + won(b.win) + ' won, max drawdown ' + F(b.dd), cxTone(b.tot)), cxF('Setups tried', cxInt(all.length), 'with your start, length and other picks')] : [],
           how: (tm ? tm.how : v.how) + (lpTryHalf(rk) ? 'Best by ' + rkIs + ' counts only what takes half the trades of “' + nm0 + '” or more: ' + rkFew + '. ' : '') + (T.row ? 'Your ' + lpIndName(id) + ' row (' + indShort(id, T.row) + ') works for every trade, so each one here comes on top of it; tap ' + lpIndName(id) + ' under Filters to use the row only in the phase. ' : '') + 'Your other picks stay as they are. Tap a row to use it. ' + hw };
       };
@@ -35242,7 +35246,7 @@
             main: plTbl(cols('The phase lasts'), rep.holds.map(r => tap(r, r === mine, [nm(r.hold) + (r === best ? star : '')].concat(nums(r)), fn + "('hold','" + r.hold + "')", nm(r.hold))), { id: p + 'Holds', cls: 'pl-stack t1 vt vt-lm6' }), facts: side(best, best && nm(best.hold).toLowerCase(), mine, nm(lp.hold).toLowerCase()), how: 'The same start and types, only the length changes. Tap a row to use it. ' + hw };
         },
         best() {
-          const q = 'Which 2 or 3 settings work best together?', id = Object.keys(LP_TRY_MIX).find(k => LP_TRY_MIX[k] === rk), T = rep.tries(id); if (T.wait) return trying(q, T, rkSeg);
+          const q = 'Which 2 or 3 settings work best together?', id = Object.keys(LP_TRY_MIX).find(k => LP_TRY_MIX[k] === rk), T = rep.tries(id); if (T.wait) return trying(q, T, rkSeg, id);
           const K = [['23', '2 or 3 settings'], ['2', '2 settings'], ['3', '3 settings'], ['1', 'One alone']], g = vwSub('sigLpMix', K), base = T.base[0].st, L = lpTryRank(T.rows.filter(r => g.indexOf(String(r.n)) !== -1), rk, base.trades), top = lpTryTop(L, rk, base.trades);
           const mine = lpActive(Object.assign({}, lp)) ? T.run({ keep: lp.keep, ex: lp.ex, sl: lp.sl, own: lp.own, ind: lp.ind, rows: sigIndRows() }) : null, like = s => mine && s.trades === mine.trades && Math.abs(s.tot - mine.tot) < 1e-9 && Math.abs(s.dd - mine.dd) < 1e-9;
           // The max drawdown in R, and under it what it does to the account at the Demo account's risk a trade.
@@ -36812,7 +36816,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     const plBsSeg = (v, L) => { const c = plBsSub(v, L); return '<div class="pl-seg sm">' + L.map(x => plChip(x[0] === c, x[1], "plBsSet('" + v + "','" + x[0] + "')", 'data-bsub="' + v + ':' + x[0] + '" aria-pressed="' + (x[0] === c) + '"')).join('') + '</div>'; };
     function plBsSet(v, k) { (BS.sub = BS.sub || {})[v] = k; renderBestCard(); const b = document.querySelector('#sigBest [data-bsub="' + v + ':' + k + '"]'); focusBack(b); }
     function plBsPg(v, p) { (BS.pg = BS.pg || {})[v] = p; renderBestCard(); }
-    function plBsOpen(k) { state.ui.vw = Object.assign({}, state.ui.vw, { best: k }); }
+    function plBsOpen(k) { vwGo('best', k); }
     // How often a mix trades, in words ("4.1 days"), as the report's Trade frequency writes it.
     const plEvery = s => s && s.tdays ? fqDays(s.every) : '—', plWait = s => s && s.tdays ? fqDays(s.wait) : '—';
     const plMo = s => bsRpm(s) == null || !s.n ? '' : '<small class="bs-mo">' + plNum(bsRpm(s)) + ' a month</small>';
@@ -37088,7 +37092,8 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           const S = PL_BSD.map((t, i) => [String(i), t]).filter(x => r.dims.some(d => plBsG(d) === +x[0])).concat([['opt', 'Every option']]), s = plBsSub('each', S), wins = r.dims.filter(d => !d.only && d.bestTot && !d.bestTot.now && d.bestTot.st.tot > (d.nowSt && d.nowSt.n ? d.nowSt.tot : 0));
           const top = wins.slice().sort((a, b) => b.bestTot.st.tot - a.bestTot.st.tot)[0], a = top ? ['One change that helps most: ', top.label + ' to ' + top.bestTot.label, ', ' + cxR(top.bestTot.st.tot, 2) + ' on ' + cxN(top.bestTot.st.n, 'trade') + (cur ? ' against ' + cxR(cur.tot, 2) : '') + '.'] : ['', 'No single change', ' beats the settings you have.'];
           if (s === 'opt') {
-            const D = r.dims.filter(d => d.opts.length), d = D.find(x => x.id === BS.eachOpt) || D[0], P = vwPage(d.opts.slice().sort((a, b) => (b.st.n ? b.st.tot : -1e9) - (a.st.n ? a.st.tot : -1e9)), 11, (BS.pg || {}).opt, "plBsPg('opt',$)");
+            const D = r.dims.filter(d => d.opts.length); if (!D.length) return { q: 'How does every option do?', a: ['', 'Nothing to compare', ': no setting has another option with alerts here.'] };
+            const d = D.find(x => x.id === BS.eachOpt) || D[0], P = vwPage(d.opts.slice().sort((a, b) => (b.st.n ? b.st.tot : -1e9) - (a.st.n ? a.st.tot : -1e9)), 11, (BS.pg || {}).opt, "plBsPg('opt',$)");
             return { q: 'How does every option of ' + d.label + ' do?', a: ['You have ', d.now, '. ' + (d.opts.length === 1 ? 'No other option has alerts here.' : cxN(d.opts.length, 'option') + ', the most R first.')], ctl: plBsSeg('each', S) + '<label class="bs-sel">Setting <select id="sigBestOptD" onchange="BS.eachOpt=this.value;(BS.pg=BS.pg||{}).opt=0;renderBestCard()">' + D.map(x => '<option value="' + x.id + '"' + (x === d ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></label>' + plBsColBtn() + P.html,
               main: plBsT('nkrad', [['Option']].concat(PL_BSH), P.rows.map(o => ({ cls: o.now ? 'on' : '', cells: ['<b>' + esc(o.label) + '</b>' + (o.now ? ' <span class="bk-tag">now</span>' : '') + (o.left ? ' <span class="pl-mut">' + o.left + ' unread</span>' : '')].concat(plBsNine(o.st)) })), { id: 'sigBestAll', cls: 'pl-stack t1 vt vt-q' }), how: 'That one setting changed, the others as you have them.' };
           }
