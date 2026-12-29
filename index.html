@@ -2148,7 +2148,8 @@
     .pl-kpi.top b,body.pro-lap .pl-kpi.top b,body.pro-lap .pl-kpi.r2 b{order:1!important;font-size:17px!important;font-weight:550!important;line-height:1.35!important;letter-spacing:-.015em!important;color:var(--txt)!important;white-space:normal!important;overflow:visible!important}
     .pl-kpi.top .pl-l{order:2!important;font-size:13px!important;color:var(--dim)!important}
     .pl-kpi.top .pl-s{order:3!important;font-size:12.5px!important;line-height:1.4!important;color:var(--dim)!important}
-    .pl-l,.pro-kpi span,.cx-fh,.pl-t th,.statrow>*>span:first-child,.kv>span:first-child,main table thead th,main table th{font-variant-caps:normal!important;letter-spacing:0!important;text-transform:none!important;font-weight:450!important;font-size:13px!important;color:var(--dim)!important}
+    .pl-l,.pro-kpi span,.cx-fh,.statrow>*>span:first-child,.kv>span:first-child{font-variant-caps:normal!important;letter-spacing:0!important;text-transform:none!important;font-weight:450!important;font-size:13px!important;color:var(--dim)!important}
+    .pl-t th,main table thead th,main table th{font-variant-caps:normal!important;letter-spacing:0!important;text-transform:none!important;font-weight:450!important;color:var(--dim)!important}
     body.pro-lap .pl-kpi.c2-card>div:first-child{grid-column:1/-1!important;padding:20px 14px 18px!important}
     .pl-kpi.c2-card>div:first-child .pl-l{order:0!important;font-size:14.5px!important}
     body.pro-lap .pl-kpi.c2-card>div:first-child b.big{order:1!important;margin:10px 0 2px!important;font-size:44px!important;line-height:1.1!important;font-weight:500!important;letter-spacing:-.04em!important;white-space:nowrap!important}
@@ -2273,8 +2274,8 @@
     .pl-box{border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
     .pl-box:has(>.pl-t),.pl-box:has(>table){border-top:1px solid var(--line)!important;border-bottom:1px solid var(--line)!important}
     .pl-box.pl-empty,.pl-old,.pl-ctl,.bs-list,.bot-kill{padding:14px 0!important;border-top:1px solid var(--line)!important}
-    .pl-t,.pl-t.tight{font-size:14px!important}
-    .pl-t th,main table thead th,main table th{background:none!important;border-bottom:1px solid var(--line)!important;font-size:13px!important}
+    .pl-t th,main table thead th,main table th{background:none!important;border-bottom:1px solid var(--line)!important;font-size:12.5px!important}
+    @media (max-width:1279.98px){.pl-t th,main table thead th,main table th{font-size:12px!important}}
     .pl-t :is(td,th):first-child{padding-left:0!important}.pl-t :is(td,th):last-child{padding-right:0!important}
     .pl-t td{border-color:var(--line)!important}
     .pl-t tbody tr:hover td{background:var(--hover)!important}
@@ -2370,7 +2371,7 @@
       .pl-t.pl-stack tbody tr,body.pro-lap #tradeLedgerTableBody tr,#plOvLat tbody tr,#sigDemoTrades.pl-t tbody tr{padding-left:0!important;padding-right:0!important}
       .pl-t:not(.pl-stack) td:first-child{background:var(--bg)!important}
       .pl-t.pl-stack td::before{font-size:12px!important}
-      body.pro-lap .pl-t{font-size:14px!important}
+      body.pro-lap .pl-t.pl-stack,body.pro-lap .pl-daily{font-size:14px!important}
       .cx-box{padding:6px 0 0!important}.cx-read{margin:10px 0 0!important;padding:10px 0!important}
       body.pro-lap .pl-daily>div{grid-template-columns:96px minmax(0,1fr) 66px!important;height:34px!important;padding:0!important;font-size:14.5px!important}
       main>div>.tabs{gap:0 22px!important}
@@ -2413,8 +2414,6 @@
     #navTab-auto{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='8' width='16' height='11' rx='2'/%3E%3Cpath d='M12 4v4M9 13h.01M15 13h.01'/%3E%3C/svg%3E")!important}
     body.pro-lap .c2-card+.cx-sw{margin-top:20px!important}
     #plDashOpen{margin:0 0 18px!important}
-    .luck-m::before{content:""!important;display:inline-block!important;width:8px!important;height:8px!important;border-radius:50%!important;background:var(--dim)!important}
-    .luck-m[data-luck=ok]::before{content:""!important;background:var(--pos)!important}.luck-m:is([data-luck=lose],[data-luck=luck])::before{content:""!important;background:var(--neg)!important}.luck-m:is([data-luck=weak],[data-luck=few])::before{content:""!important}
     @media (max-width:639.98px){
       #c2MoreD>summary.mnav-btn{display:flex!important;width:100%!important;font-size:12px!important}
       .c2-ob>summary,.pagehead .menu>summary,.pagehead .pl-btn{padding:0 10px!important}
@@ -2465,6 +2464,33 @@
       body:not([data-c2sec="overview"]) #plKpiTop .c2-tag{top:14px!important}
     }
     #anStrip .mono-num :is(small,span){font-size:12px!important}
+
+    /* small menus: what is shut takes no room */
+    .c2-dd:not([open])>.c2-pop{display:none!important}
+    .c2-ob>summary{max-width:210px!important}
+    .c2-ob>summary>span{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
+    .c2-full:not(.side-open) .c2-pick>.c2-pop{display:none!important}
+    .c2-pop #sigKindBar{width:100%!important}
+    .c2-pop #sigKindBar>button{justify-content:flex-start!important;gap:4px!important;width:100%!important}
+    .c2-pop #sigKindBar>button .cnt{margin-left:auto!important;padding-left:20px!important}
+    .c2-pop #sigKindBar>button[data-kind="auto"]{display:none!important}
+    .c2-pop #sigSlotSeg>button .c2-em{color:var(--dim)!important;font-weight:450!important}
+    .sig-slots .sl-bot,.sig-slots .sl-bot.pend{color:var(--txt)!important;background:var(--hover)!important;border-color:var(--line2)!important;font-size:12px!important;line-height:20px!important}
+    .sig-slots .seg button.sl-bot-on,.sig-slots .seg button.sl-bot-on.pend{box-shadow:none!important}
+    .pagehead .menu>summary{font-size:14px!important}
+    .cx-grp .pl-chip:focus-visible{outline-offset:-3px!important;border-radius:8px!important}
+    .dc-startlab{font-size:12px!important}
+    .luck-line{margin:0 0 14px!important;font-size:13px!important}
+    .luck-m::before,.luck-m[data-luck]::before{width:auto!important;height:auto!important;border-radius:0!important;background:none!important;font-weight:700!important;font-size:13px!important;color:var(--dim)!important}
+    .luck-m[data-luck="ok"]::before{content:"\2713"!important;color:var(--pos)!important}.luck-m[data-luck="weak"]::before{content:"\2248"!important}.luck-m[data-luck="luck"]::before{content:"\2715"!important;color:var(--neg)!important}.luck-m[data-luck="lose"]::before{content:"\2212"!important;color:var(--neg)!important}.luck-m[data-luck="few"]::before{content:"?"!important}
+    @media (min-width:640px){body.pro-lap #plHeadR,body.pro-lap #view-signals .pagehead>#plHeadR{margin-left:auto!important}.pagehead{column-gap:8px!important}}
+    @media (max-width:639.98px){
+      body.pro-lap #view-signals .pagehead{flex-wrap:wrap!important}
+      body.pro-lap #plHeadR,body.pro-lap #view-signals .pagehead>#plHeadR{flex:1 1 0!important;min-width:0!important;flex-wrap:nowrap!important}
+      #plHeadR>*{flex:0 0 auto!important}#plHeadR>#c2PerD{flex:0 1 auto!important;min-width:0!important}#plHeadR>#c2PerD>summary{width:100%!important}
+      body[data-c2tab="auto"] #plHeadR{flex-wrap:wrap!important}
+      #c2AnR{max-width:100%!important;min-width:0!important}
+    }
 
     }
   </style>
@@ -16573,7 +16599,7 @@
           + `<td class="pr-2 text-right">${x.pf == null ? '—' : x.pf === Infinity ? '∞' : x.pf.toFixed(2)}</td>`
           + `<td class="text-right">${x.totP == null ? '—' : (x.totP >= 0 ? '+' : '') + x.totP.toFixed(2) + '%'}</td></tr>`);
       });
-      h += '</tbody></table></div><p class="luck-legend text-[10px] text-slate-400 mt-1">' + LUCK_LEGEND + '. The best of ' + SIG_TGTS.length + ' rows is partly luck too.</p><p class="text-[10px] text-slate-500 mt-2">' + foot + '</p>';
+      h += '</tbody></table></div><p class="luck-legend text-[10px] text-slate-400 mt-1">' + c2Mark(LUCK_LEGEND) + '. The best of ' + SIG_TGTS.length + ' rows is partly luck too.</p><p class="text-[10px] text-slate-500 mt-2">' + foot + '</p>';
       h += renderStopGrid(pairs, tgs, nf, cur, mvR, sigStopUnit() === "%" ? trOf({ p: 1 }) : trOf({ r: 1 }), pxR);
       h += renderSlGrid(pairs, tgs, nf, cur);
       host.innerHTML = h;
@@ -16863,7 +16889,7 @@
     }
     function vwPgSet(p, t, n) { state.ui.vwPg = Object.assign({}, state.ui.vwPg, { [t]: n }); save(); withOutcomeCache(() => inSigScope(VW_DRAW[p])); }
     // One minus sign on a page: the older parts write "-3.06", the new ones "−3.06" (as wide as a plus, so the columns line up). Text only, no attributes.
-    const vwMinus = h => h.replace(/>[^<]+</g, t => t.replace(/(^>|[\s(\u00a0])-(?=[₹$]?\d)/g, '$1−'));
+    const vwMinus = h => c2Mark(h).replace(/>[^<]+</g, t => t.replace(/(^>|[\s(\u00a0])-(?=[₹$]?\d)/g, '$1−'));
     // A page of views: the picked one (state.ui.vw[page], else the first) drawn into host. f: { key: () => the view }; back: which.
     // VW_DRAW[page] draws the page again after a tap on one of its buttons. key: the view to show when the picked one cannot be.
     const VW_DRAW = {}, vwKey = (p, L) => { const k = (state.ui.vw || {})[p]; return L.some(x => x.k === k) ? k : L[0].k; };
@@ -17235,7 +17261,7 @@
     function luckMark(o) { return o ? '<span class="luck-m" data-luck="' + o.k + '" role="img" aria-label="' + esc(o.label) + '" title="' + esc(o.label + ': ' + o.why + '. ' + o.part) + '"></span>' : ''; }
     // A result's badge, its reason beside it.
     function luckLine(o, id, extra) {
-      return '<div' + (id ? ' id="' + id + '"' : '') + ' data-luck="' + o.k + '" class="luck-line flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 ' + o.box + '"><span class="luck-b font-bold text-[12px] ' + o.tone + '">' + o.icon + ' ' + o.label + '</span>'
+      return '<div' + (id ? ' id="' + id + '"' : '') + ' data-luck="' + o.k + '" class="luck-line flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 ' + o.box + '"><span class="luck-b font-bold text-[12px] ' + o.tone + '">' + c2Mark(o.icon) + ' ' + o.label + '</span>'
         + '<span class="text-[11px] text-slate-300">' + esc(o.why) + '</span><span class="text-[11px] text-slate-500">' + esc(o.part) + '</span>' + (extra || '') + '</div>';
     }
     // On a phone a title never shows: a tap on a mark opens its reason under it (any other tap closes it).
@@ -17357,7 +17383,7 @@
         + (markets.length ? '<tr class="grp"><td colspan="10">Markets and brokers</td></tr>' + markets.map(g => row(g, g.on)).join('') : '')
         + (each.length ? '<tr class="grp"><td colspan="10">Each coin</td></tr>' + each.map(g => row(g, false)).join('') : '')
         + '</tbody></table></div><div class="sig-verdict">' + C.vs.map(vs).join('') + '</div>'
-        + '<p class="luck-legend text-[10px] text-slate-400 mt-1">' + LUCK_LEGEND + '.</p><p class="text-[10px] text-slate-500 mt-1">A gap counts as likely real when it is about twice its own uncertainty (Welch t ≥ 2), each side with 10+ results. Pick a group with Coins above to see every number for it alone.</p></div>';
+        + '<p class="luck-legend text-[10px] text-slate-400 mt-1">' + c2Mark(LUCK_LEGEND) + '.</p><p class="text-[10px] text-slate-500 mt-1">A gap counts as likely real when it is about twice its own uncertainty (Welch t ≥ 2), each side with 10+ results. Pick a group with Coins above to see every number for it alone.</p></div>';
     }
     const sbtWhen = g => (g.date || "") + " " + (g.time || "");
     // The view the report was last drawn from, so sorting a table or exporting needs no recount.
@@ -17505,7 +17531,7 @@
           + td(r.dd == null ? '—' : '-' + r.dd.toFixed(2) + 'R', 'text-rose-400') + td(rfmt(r.best), 'text-emerald-400') + td(rfmt(r.worst), 'text-rose-400') + td(r.taken || '—', 'text-amber-300') + '</tr>').join('')
         + '</tbody></table></div>'
         + (rows.length > LIMIT ? '<div class="text-center mt-2"><button type="button" onclick="btShowAllRows()" class="px-3 py-1 rounded border border-terminal-border text-slate-300 hover:border-amber-500 text-[11px]">' + (btShowAll ? 'Show top ' + LIMIT : 'Show all ' + rows.length) + '</button></div>' : '')
-        + (lcut !== undefined ? '<p class="luck-legend text-[10px] text-slate-400 mt-1">' + LUCK_LEGEND + '.</p>' : '') + '<p class="text-[10px] text-slate-500 mt-1">Click a column to sort. Max DD is the deepest fall inside that group, its alerts in order at 1R. Taken = alerts you traded.</p></div>';
+        + (lcut !== undefined ? '<p class="luck-legend text-[10px] text-slate-400 mt-1">' + c2Mark(LUCK_LEGEND) + '.</p>' : '') + '<p class="text-[10px] text-slate-500 mt-1">Click a column to sort. Max DD is the deepest fall inside that group, its alerts in order at 1R. Taken = alerts you traded.</p></div>';
 
       host.innerHTML = head + '<p class="text-slate-500 text-[11px] mb-3">Every graded alert in view at 1R, in the order they fired, after fees.</p>'
         + stats + monthRunPlain(graded.map(x => ({ d: x.pr.signal.date, r: x.o.r })), 'sigBtMonthRun') + sigSureHtml(graded, pairs, st) + curve + sigCoinCompareHtml(sigView && sigView.preCoin ? sigView.preCoin : pairs)
@@ -18628,7 +18654,7 @@
       const tone = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400', byLab = DEMO_BYS.find(x => x.k === by).label;
       const seg = '<div class="demo-bys flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">' + DEMO_BYS.map(x => '<button type="button" data-demoby="' + x.k + '" onclick="demoSetBy(\'' + x.k + '\')" class="px-2 py-1 rounded-md font-semibold ' + (x.k === by ? SEG_ON : SEG_OFF) + '">' + x.label + '</button>').join('') + '</div>';
       const head = pl ? '' : '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Results by ' + esc(byLab.toLowerCase()) + '</div>' + seg + '</div>'
-        + (DEMO_TIME_BYS.indexOf(by) === -1 ? '<p class="luck-legend text-[10px] text-slate-400 mb-2">' + LUCK_LEGEND + '.</p>' : '');
+        + (DEMO_TIME_BYS.indexOf(by) === -1 ? '<p class="luck-legend text-[10px] text-slate-400 mb-2">' + c2Mark(LUCK_LEGEND) + '.</p>' : '');
       // A trade on one line, for a row that is open.
       const tradeLine = t => { const g = t.x.pr.signal;
         return '<div class="demo-tl"><span class="text-slate-500">#' + (t.i + 1) + '</span><span class="text-slate-400">' + esc(fmtDay(g.date) + ' ' + (g.time || '')) + '</span>'
@@ -19191,7 +19217,7 @@
             ctl: '<div class="pl-seg sm">' + DEMO_BYS.map(x => plChip(x.k === by, x.label, "demoSetBy('" + x.k + "')", 'data-demoby="' + x.k + '"')).join('') + '</div>' + (mo ? vwSeg('demo', 'demoMo', DEMO_MO_VIEWS, mo) : '') + (coin ? '<button type="button" id="sigDemoCoinsBtn" class="pl-btn" aria-expanded="' + demoCoinsOpen + '" onclick="demoCoinsToggle()">' + (demoCoinsOpen ? 'Top coins' : 'Every coin (' + G.length + ')') + '</button>' : '') + demoLast.more,
             main, facts: [{ l: 'Best ' + (time ? lab : coin ? 'coin' : 'group'), v: sm(hi.st.pnl), s: of(hi), t: T(hi.st.pnl) }, { l: (lo.st.pnl < 0 ? 'Worst ' : 'Lowest ') + (time ? lab : coin ? 'coin' : 'group'), v: sm(lo.st.pnl), s: of(lo), t: T(lo.st.pnl) }, { l: 'Made money', v: up + ' of ' + G.length, s: names },
               { l: 'Average ' + (time ? lab : 'a trade'), v: sm((run.total - c.start) / (time ? G.length : n)), s: time ? n + ' trades in ' + G.length + ' ' + names : n + ' trades', t: T(run.total - c.start) }],
-            how: mo && mo !== 'list' ? 'A line a year, a bar a month: up and green = made money, down and red = lost. k = thousand, m = million. ' + (mo === 'money' ? 'Each year has its own scale, because the account grows; Chart in % puts every year on one scale.' : 'Return is the month\'s money on the balance it started with. Every year uses the same scale.') + ' Tap a month for its exact numbers.' : (time ? 'Tap a ' + lab + ' to see its trades. Return is its money on the balance it started with.' : coin && !demoCoinsOpen ? 'Top coins by ' + L.rank + ' against all; a name in grey had no trade here. Tap a row to see its trades.' : (demoOrder(by) ? 'In order of ' + lab : 'Most money first') + '. Tap a row to see its trades.') + (time ? '' : ' ' + LUCK_LEGEND + '.') };
+            how: mo && mo !== 'list' ? 'A line a year, a bar a month: up and green = made money, down and red = lost. k = thousand, m = million. ' + (mo === 'money' ? 'Each year has its own scale, because the account grows; Chart in % puts every year on one scale.' : 'Return is the month\'s money on the balance it started with. Every year uses the same scale.') + ' Tap a month for its exact numbers.' : (time ? 'Tap a ' + lab + ' to see its trades. Return is its money on the balance it started with.' : coin && !demoCoinsOpen ? 'Top coins by ' + L.rank + ' against all; a name in grey had no trade here. Tap a row to see its trades.' : (demoOrder(by) ? 'In order of ' + lab : 'Most money first') + '. Tap a row to see its trades.') + (time ? '' : ' ' + c2Mark(LUCK_LEGEND) + '.') };
         },
         wl: () => {
           if (none) return say('wl');
@@ -19987,7 +20013,7 @@
       });
       const top = document.getElementById('sigBdTop');
       if (top) top.innerHTML = !graded ? `<div class="card p-4 text-center text-[11px] text-slate-500">${note}</div>`
-        : (same.length ? `<span>Same for all ${graded} graded alert${graded === 1 ? '' : 's'}</span>` + same.map(x => `<span class="bd-same">${x}</span>`).join('') : '') + `<span class="luck-legend text-[10px] text-slate-400">${LUCK_LEGEND}</span>`;
+        : (same.length ? `<span>Same for all ${graded} graded alert${graded === 1 ? '' : 's'}</span>` + same.map(x => `<span class="bd-same">${x}</span>`).join('') : '') + `<span class="luck-legend text-[10px] text-slate-400">${c2Mark(LUCK_LEGEND)}</span>`;
       bdLayout(true);
     }
 
@@ -26590,6 +26616,7 @@
     // Redraws only the Open positions cards (Dashboard and Auto trade), not the whole page.
     function botOpenRedraw() {
       if (plOn()) plDashOpenNow();
+      c2OpenCells();
       [['dashBotOpen', 'dash'], ['botDeskOpen', 'bot']].forEach(([id, k]) => {
         const el = document.getElementById(id); if (!el) return;
         const tmp = document.createElement('div'); tmp.innerHTML = proBotOpenHtml(k, el.dataset.link ? decodeURIComponent(el.dataset.link) : '');
@@ -27607,7 +27634,7 @@
       const asking = slotClearAsk && Date.now() - slotClearAsk < 4000;
       const lk = !!(s && s.lock), filled = slots.filter(Boolean).length, bt = slotBotTags(kind);
       const btTip = i => bt.slots[i] ? ' · ' + bt.slots[i].tip : '';
-      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') : ''].filter(Boolean).join(' ') + '" title="' + (slots[i - 1] ? esc(slotName(kind, i) + ' · ' + (slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')"' + (slots[i - 1] ? '' : ' aria-label="Empty place"') + '><span class="sl-nm">' + (slots[i - 1] ? esc(slotName(kind, i)) : '+') + '</span>' + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? bt.slots[i].moved ? 'Differs from Auto trade' : 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>').join('') + '</div>'
+      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') : ''].filter(Boolean).join(' ') + '" title="' + (slots[i - 1] ? esc(slotName(kind, i) + ' · ' + (slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')"' + (slots[i - 1] ? '' : ' aria-label="Empty place"') + '><span class="sl-nm">' + (slots[i - 1] ? esc(slotName(kind, i)) : c2Up ? '+ <span class="c2-em">Empty place ' + i + '</span>' : '+') + '</span>' + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? bt.slots[i].moved ? 'Differs from Auto trade' : 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>').join('') + '</div>'
         + (bt.own.length ? '<span id="sigSlotBotOwn" class="sl-bot sl-bot-own" title="' + esc('The live bot also trades its own ' + bt.own.join(' and ') + ' setup' + (bt.own.length > 1 ? 's' : '') + ' on this tab (not a saved slot): Signals → Auto trade shows ' + (bt.own.length > 1 ? 'them' : 'it')) + '">Auto trade: ' + esc(bt.own.join(', ')) + '</span>' : '')
         + (lk ? '<button type="button" id="sigSlotSave" class="sl-act" disabled title="Unlock it to save over it">Locked</button>'
           : '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>')
@@ -32823,6 +32850,8 @@
        in their new places, so every button keeps its id and its own code. plSync turns it on; the older look (tests set
        window.__oldLook) gets everything back where it stood. */
     const C2_DN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    // The marks of the luck checks: plain signs, not colour emoji.
+    const C2_MARKS = { '✅': '✓', '⚠️': '≈', '❌': '✕', '⛔': '−', '❔': '?', '🟡': '≈' }, c2Mark = t => c2Up ? String(t).replace(/✅|⚠️|❌|⛔|❔|🟡/g, m => C2_MARKS[m]) : t;
     let c2Up = false, c2Moves = [], c2Made = [], c2Graded = null;
     // Put an element somewhere else and remember where it stood.
     function c2Put(el, to, before) {
@@ -32936,6 +32965,16 @@
       });
     }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.c2-dd[open]').forEach(d => { d.open = false; d.firstElementChild.focus(); }); });
+    // The open trades' money on the top cards (Home and Auto trade), written again when prices come in; the rest of the card stays.
+    function c2OpenCells() {
+      if (!c2Up) return;
+      const N = botOpenNow(), P = N && plBotOpenT(N), d = document.getElementById('c2OpenD'), b = document.getElementById('c2OpenB'), say = N ? cxN(N.open.length, 'position') : '';
+      if (!N) return;
+      const put = (el, v, s, tag) => { if (!el) return; el.querySelector('b').innerHTML = vwMinus(v); el.querySelector('.pl-s').innerHTML = s; const t = el.querySelector('.c2-tag'); if (t) t.remove(); if (tag) el.insertAdjacentHTML('beforeend', vwMinus(tag)); };
+      put(d, !N.open.length ? 'None' : P.n ? botSMoney(P.tot) : 'No price', say + (N.pend.length ? ', ' + N.pend.length + ' waiting' : ''));
+      const r = P && P.n ? sum(N.open.map(x => { const z = botPosNow(x, botPxOf(x.pair)); return z.r != null ? z.r : 0; })) : null;
+      put(b, P && P.n ? botSMoney(P.tot) : N.open.length ? 'No price' : botMoney(0, 2), say + ', ' + N.pend.length + ' waiting' + (P && P.n ? ', ' + P.at : ''), r != null ? c2Tag(r, cxAbs(r, 2)) : '');
+    }
     let plResizeT = 0;
     window.addEventListener('resize', () => { clearTimeout(plResizeT); plResizeT = setTimeout(() => { if (plSync() && typeof renderAll === 'function') renderAll(); }, 150); });
     // ---- small builders ----
@@ -33117,7 +33156,7 @@
       const f = document.getElementById('plFbar'); if (!f) return;
       const chips = plFilterChips(), anyChg = chips.some(c => c[2]), b2 = document.getElementById('c2Btns');
       // C2: the dates and Filters stand beside the title; the line under it says only what differs from the defaults, all of it with the filters open.
-      const chgN = chips.slice(1).filter(c => c[2]).length, all = plFiltersOpen() ? 'Close filters' : 'Filters' + (chgN ? ' <i class="n">' + chgN + '</i>' : '');
+      const chgN = chips.slice(1).filter(c => c[2]).length, all = plFiltersOpen() ? (window.innerWidth < 640 ? 'Close' : 'Close filters') : 'Filters' + (chgN ? ' <i class="n">' + chgN + '</i>' : '');
       if (b2) {
         b2.innerHTML = '<button type="button" id="plAllFilters" class="pl-btn" aria-expanded="' + plFiltersOpen() + '" onclick="plToggleFilters()">' + all + '</button>';
         const p = sigPeriod(); document.getElementById('c2PerD').firstChild.firstChild.textContent = state.ui.sigDay ? fmtDayY(state.ui.sigDay) : p.mode === 'all' ? 'All dates' : p.mode === 'custom' ? sigSpanText(sigPeriodRange(), sigView && sigView.span) || 'Custom' : sigPeriodLabel(p.mode);
@@ -33201,7 +33240,7 @@
       schWant("top", chk ? [{ kind: sigKind(), cfg: slotSnap(sigKind()) }] : []);
       const graded = sigGraded(pairs);
       c2Graded = graded; const sub2 = document.getElementById('c2SigSub');
-      if (sub2) { const sp = sigShown(sigPeriodRange(), sigView.span), n = spanDays(sp.from, sp.to); sub2.innerHTML = cxN(graded.length, 'trade') + ' from ' + cxN(pairs.length, 'alert') + (n > 0 ? '<span class="pl-span" id="plSpan">, ' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + n.toLocaleString() + (n === 1 ? ' day' : ' days') + '</span>' : ''); }
+      if (sub2) { const sp = sigShown(sigPeriodRange(), sigView.span), n = spanDays(sp.from, sp.to); sub2.innerHTML = cxN(graded.length, 'trade') + ' from ' + cxN(pairs.length, 'alert') + (n > 0 ? ', <span class="pl-span" id="plSpan">' + esc(fmtSpan(sp.from, sp.to)) + ' · ' + n.toLocaleString() + (n === 1 ? ' day' : ' days') + '</span>' : ''); }
       if (!graded.length && !chk) { k.innerHTML = ''; return; }
       if (chk) { k.innerHTML = schTop(); return; }
       const st = plStat(graded), eq = plEq(graded), lk = sigLuckNow(pairs), dm = plDemo(graded, pairs), dl = plDemoLines(dm), ls = sigStreakOf(graded.map(x => x.o.r));
@@ -34827,7 +34866,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       };
       const c2BotTop = () => {
         const N = botOpenNow(), P = N && plBotOpenT(N), F = botFacts(), rO = P && P.n ? sum(N.open.map(x => { const z = botPosNow(x, botPxOf(x.pair)); return z.r != null ? z.r : 0; })) : null;
-        return vwMinus(plKpi([{ l: 'Open now', v: P && P.n ? botSMoney(P.tot) : openN ? 'No price' : botMoney(0, 2), big: 1, sub: cxN(openN, 'position') + ', ' + pendN + ' waiting' + (P && P.n ? ', ' + P.at : ''), tag: rO != null ? c2Tag(rO, cxAbs(rO, 2)) : '' }].concat(F.map(x => ({ l: x.l, v: esc(x.v), sub: esc(x.s), id: x.id }))), 'top c2-card c2-bot'));
+        return vwMinus(plKpi([{ id: 'c2OpenB', l: 'Open now', v: P && P.n ? botSMoney(P.tot) : openN ? 'No price' : botMoney(0, 2), big: 1, sub: cxN(openN, 'position') + ', ' + pendN + ' waiting' + (P && P.n ? ', ' + P.at : ''), tag: rO != null ? c2Tag(rO, cxAbs(rO, 2)) : '' }].concat(F.map(x => ({ l: x.l, v: esc(x.v), sub: esc(x.s), id: x.id }))), 'top c2-card c2-bot'));
       };
       const c2BotSay = () => { const on = botOnline(); return esc(on.label) + ', CoinDCX, real orders' + (l && l.read ? ', read ' + esc(when(l.read)) : ''); };
       const f = {
@@ -36772,7 +36811,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         mR.length ? { l: 'Average trade', v: plRR(avg(mR)), sub: signedMoney(s.net / s.n, cur) + ' a trade' + (mR.length < s.n ? ', ' + mR.length + ' with a stop' : '') }
           : { l: 'Average trade', v: s.n ? signedMoney(s.net / s.n, cur) : 'None yet', sub: s.n ? 'no stops for R' : 'no trades yet' },
         { l: 'Goal', v: goal.v, sub: goal.sub, tip: g ? g.title : '' },
-        { l: 'Open now', v: !O || !O.open.length ? 'None' : T.n ? botSMoney(T.tot) : 'No price', sub: O ? cxN(O.open.length, 'position') + (O.pend.length ? ', ' + O.pend.length + ' waiting' : '') : 'the live bot' }
+        { l: 'Open now', v: !O || !O.open.length ? 'None' : T.n ? botSMoney(T.tot) : 'No price', sub: O ? cxN(O.open.length, 'position') + (O.pend.length ? ', ' + O.pend.length + ' waiting' : '') : 'the live bot', id: 'c2OpenD' }
       ].filter(Boolean), 'top c2-card');
       return ['<div class="pagehead"><div>' + sel + '<p>' + say + '</p></div></div>', card];
     }
