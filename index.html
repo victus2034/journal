@@ -2392,6 +2392,8 @@
       body,body.c2-rail,body.c2-full,body.c2-full.side-open{padding-left:0!important}
       main{padding:16px 16px calc(104px + env(safe-area-inset-bottom))!important}
       #c2Top{height:56px!important;padding:0 6px 0 16px!important}
+      /* On a small phone the page's name gives way to the balance, or the page could be pushed sideways (v.460) */
+      #c2Page{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}#c2Top>.c2-r{flex:none!important}
       body>div.max-w-\[1600px\]{padding:0 16px!important}
       #c2Top>.mkt-sw{display:none!important}
       .mkt-ph:not(.off){display:inline-flex!important;position:absolute!important;right:0!important;top:0!important;z-index:2}

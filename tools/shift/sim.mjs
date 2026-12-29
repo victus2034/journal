@@ -1,23 +1,31 @@
-// Temporary: real Safari in an iPhone simulator. The page reports what it measures; the Mac turns the phone.
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { start, logs, ROOT } from './server.mjs';
-const OUT = path.join(ROOT, 'shift-out/sim'); fs.mkdirSync(OUT, { recursive: true });
-const auto = `;(()=>{const say=(t,x)=>fetch('/log',{method:'POST',body:JSON.stringify(Object.assign({t:Math.round(performance.now()),v:location.search},__m(t),x||{}))}).catch(()=>{});
-['resize','orientationchange','pageshow','visibilitychange'].forEach(n=>addEventListener(n,()=>{if(document.body)say('event '+n)},true));visualViewport.addEventListener('resize',()=>say('event vv'));
-addEventListener('load',async()=>{try{for(let i=0;i<100&&typeof signalsReady==='undefined';i++)await new Promise(r=>setTimeout(r,100));say('loaded');await __sample();say('READY')}catch(e){say('ERR '+e.message)}setInterval(()=>say('tick'),1500)});})();`;
-const s = await start(8123, auto), nap = ms => new Promise(r => setTimeout(r, ms)), notes = [];
-const sh = (...a) => { try { return execFileSync(a[0], a.slice(1), { encoding: 'utf8', timeout: 240000 }); } catch (e) { notes.push(a.join(' ').slice(0, 120) + ' -> ' + String(e.stderr || e.message).slice(0, 300)); return ''; } };
-const L = JSON.parse(sh('xcrun', 'simctl', 'list', 'devices', 'available', '-j') || '{"devices":{}}').devices, all = Object.entries(L).flatMap(([k, v]) => v.map(d => ({ ...d, os: k.split('.').pop() }))).filter(d => /^iPhone 1[5-7]( Pro)?$/.test(d.name)), dev = all[all.length - 1];
-notes.push('device ' + JSON.stringify(dev && [dev.name, dev.os]));
-sh('xcrun', 'simctl', 'boot', dev.udid); sh('xcrun', 'simctl', 'bootstatus', dev.udid, '-b'); sh('open', '-a', 'Simulator'); await nap(8000);
-const mark = t => logs.push({ mark: t }), shot = n => sh('xcrun', 'simctl', 'io', dev.udid, 'screenshot', path.join(OUT, n + '.png'));
-const turn = k => { sh('osascript', '-e', 'tell application "Simulator" to activate', '-e', 'delay 0.5', '-e', 'tell application "System Events" to key code ' + k + ' using command down'); };
-for (const v of fs.existsSync(path.join(ROOT, 'old.html')) ? ['old', 'new'] : ['old']) {
-  mark('== ' + v); const from = logs.length; sh('xcrun', 'simctl', 'openurl', dev.udid, 'http://127.0.0.1:8123/?v=' + v);
-  for (let i = 0; i < 120 && !logs.slice(from).some(x => /^(READY|ERR)/.test(x.tag || '')); i++) await nap(1000);
-  await nap(1500); shot(v + '-1-opened');
-  mark('turn left'); turn(123); await nap(5000); shot(v + '-2-sideways'); mark('turn back'); turn(124); await nap(5000); shot(v + '-3-back');
-  mark('turn right'); turn(124); await nap(1200); mark('turn back'); turn(123); await nap(5000); shot(v + '-4-back-again');
-  mark('leave'); sh('xcrun', 'simctl', 'launch', dev.udid, 'com.apple.Preferences'); await nap(5000); mark('return'); sh('xcrun', 'simctl', 'launch', dev.udid, 'com.apple.mobilesafari'); await nap(5000); shot(v + '-5-returned');
-  mark('leave sideways'); turn(123); await nap(3000); sh('xcrun', 'simctl', 'launch', dev.udid, 'com.apple.Preferences'); await nap(3000); turn(124); await nap(3000); mark('return upright'); sh('xcrun', 'simctl', 'launch', dev.udid, 'com.apple.mobilesafari'); await nap(5000); shot(v + '-6-returned-upright');
-}
-fs.writeFileSync(path.join(OUT, 'sim.json'), notes.map(x => JSON.stringify({ note: x })).concat(logs.map(x => JSON.stringify(x))).join('\n')); s.close(); process.exit(0);
+// Temporary: real Safari in an iPhone simulator, dragged by a test's finger (ui/DragTests.swift). The page reports where it stands.
+import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { start, logs, hook, ROOT } from './server.mjs';
+const OUT = path.join(ROOT, 'shift-out/sim'); fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
+const t0 = Date.now(), nap = ms => new Promise(r => setTimeout(r, ms)), put = x => logs.push({ at: Date.now() - t0, ...x });
+const sh = (cmd, ...a) => new Promise(ok => { const p = spawn(cmd, a, { cwd: path.join(ROOT, 'tools/shift/ui') }); let o = ''; p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('close', c => { if (c) put({ note: cmd + ' ' + a.slice(0, 3).join(' ') + ' exit ' + c + ' ' + o.slice(-1500) }); ok(o); }); p.on('error', e => ok('')); });
+const auto = `;(()=>{const C=new URLSearchParams(location.search).get('c')||'',say=(t,x)=>fetch('/log',{method:'POST',body:JSON.stringify(Object.assign({c:location.search},__m(t),x||{}))}).catch(()=>{});
+['resize','orientationchange','pageshow'].forEach(n=>addEventListener(n,()=>{if(document.body)say('event '+n)},true));
+addEventListener('load',async()=>{try{for(let i=0;i<100&&typeof signalsReady==='undefined';i++)await new Promise(r=>setTimeout(r,100));
+if(C==='home'||C==='alerts'){const b=window.bsRun;window.bsRun=async()=>{};await __sample();}else await __sample();
+if(C==='home')switchTab('dashboard');if(C==='alerts')setSigSec('alerts');
+if(C==='big'){state.accounts.forEach(a=>{a.name='CoinDCX Futures main account of the year';a.currency='INR';a.startBalance=123456789});renderAll();}
+await new Promise(r=>setTimeout(r,500));if(C==='menu')document.getElementById('c2SlotD').open=true;scrollTo(0,0);say('READY')}catch(e){say('READY',{err:e.message})}
+let was='';setInterval(()=>{const D=document.documentElement,v=visualViewport,q=s=>{const e=document.querySelector(s);return e&&e.getClientRects().length?Math.round(e.getBoundingClientRect().left):null},k=[scrollX,scrollY,v.pageLeft,v.offsetLeft,v.scale,D.scrollWidth,innerWidth,q('#c2Top'),q('main'),q('#mobileNav')].map(x=>x==null?x:Math.round(x*100)/100),j=k.join();if(j!==was){was=j;fetch('/log',{method:'POST',body:JSON.stringify({c:location.search,k})}).catch(()=>{})}},120)});})();`;
+const VS = fs.existsSync(path.join(ROOT, 'old.html')) ? ['old', 'new'] : ['old'], CASES = VS.flatMap(v => ['plain-turn', 'big', 'menu', 'home', 'alerts'].map(c => 'v=' + v + '&c=' + c));
+let dev = null, cur = '', from = 0;
+hook.fn = (u, send) => {
+  if (u.pathname === '/cases') { send(CASES.join('\n')); return true; }
+  if (u.pathname === '/ready') { (async () => { for (let i = 0; i < 180 && !logs.slice(from).some(x => x.tag === 'READY'); i++) await nap(500); send('ok'); })(); return true; }
+  if (u.pathname === '/mark') { const m = u.searchParams.get('m'); put({ mark: m }); if (m.startsWith('CASE ')) { cur = m.slice(5).replace(/v=|c=/g, '').replace('&', '-'); from = logs.length; }
+    if (/^(drag|sideways|upright)/.test(m) && dev) setTimeout(() => sh('xcrun', 'simctl', 'io', dev.udid, 'screenshot', '--type=jpeg', path.join(OUT, cur + '-' + m.replace('drag ', '') + '.jpg')), 1500);
+    send('ok'); return true; }
+};
+const s = await start(8123, auto);
+const L = JSON.parse(await sh('xcrun', 'simctl', 'list', 'devices', 'available', '-j') || '{"devices":{}}').devices, all = Object.entries(L).flatMap(([k, v]) => v.map(d => ({ ...d, os: k.split('.').pop() }))).filter(d => /^iPhone 1[5-7]( Pro)?$/.test(d.name));
+dev = all[all.length - 1]; put({ note: 'device ' + dev.name + ' ' + dev.os });
+const save = () => fs.writeFileSync(path.join(OUT, 'sim.json'), logs.map(x => JSON.stringify(x)).join('\n'));
+await Promise.all([sh('xcrun', 'simctl', 'boot', dev.udid), sh('brew', 'list', 'xcodegen').then(o => /xcodegen/.test(o) ? 0 : sh('brew', 'install', 'xcodegen')).then(() => sh('xcodegen', 'generate'))]);
+await sh('xcrun', 'simctl', 'bootstatus', dev.udid, '-b'); put({ note: 'booted' });
+const kill = setTimeout(() => { put({ note: 'out of time' }); save(); process.exit(0); }, 14 * 60e3);
+const o = await sh('xcodebuild', 'test', '-project', 'Shift.xcodeproj', '-scheme', 'DragTests', '-destination', 'id=' + dev.udid); put({ note: 'xcodebuild ' + o.slice(-1200) });
+clearTimeout(kill); save(); s.close(); process.exit(0);

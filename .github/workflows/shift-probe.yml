@@ -24,7 +24,7 @@ jobs:
         run: bash tools/shift/keep.sh pw
   iphone:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && if cmp -s old.html index.html; then rm old.html; fi
