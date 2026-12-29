@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.455">
+  <meta name="app-version" content="2026-12-29.456">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -13286,7 +13286,7 @@
       const off = kind === "trendline" ? sigTwins().off : null, once = off && off.size ? L => L.filter(g => !off.has(g.id)) : L => L;
       const taken = takenBy(signalTrades().filter(t => !h[t.accountId]).sort(byWhen), (d, side) => once(dayPlaces(K, d, side).map(i => K.sigs[i])));
       const L = once(K.sigs).map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
-      const X = sigExtra || (s20On() && tgtScope ? rlSigs() : null); // the older years: on the Signals tab only, never for a search (bsRaw)
+      const X = sigExtra || (s20On() && tgtScope ? rlSigs().filter(g => !sigDeleted(g)) : null); // the older years: on the Signals tab only, never for a search (bsRaw)
       if (!X) return L;
       const more = X.filter(g => g.kind === kind), out = kind === "trendline" ? sigTwinsIn(more).off : null;
       return L.concat((out ? more.filter(g => !out.has(g.id)) : more).map(sig => ({ signal: sig, trade: null })));
@@ -29871,6 +29871,7 @@
           return mkt.value === "all" || (mkt.value === "nse" ? isNse : !isNse);
         };
 
+        const s20Pick = (tfs, tys) => (!tfs.length || tfs.indexOf("1D") !== -1) && (!tys.length || tys.some(t => t === "fib" || t === "trendline"));
         async function refresh() {
           const my = ++runId;
           plan = { fresh: [], upgrades: [], tfs: picked.slice(), types: pickedTy.slice(), mks: [mkt.value] };
@@ -29902,13 +29903,23 @@
                 .forEach(t => (picked.length ? picked : IMP_TFS).forEach(tf => o.parts.push(oldPart(set.k, m, t, tf)))));
               return o;
             }).filter(o => o.parts.length);
+            // Crypto + Indian: the market that is not on screen is counted too (v.456), so its files are read as well.
+            const other = mktOn !== "all" && mktSel.value === "all" ? (mktOn === "nse" ? "crypto" : "nse") : "";
+            const olderOther = !other ? [] : OLD_SETS.filter(set => set.mks.indexOf(other) !== -1 && (cut0 === null || cut0 < set.to)).map(set => {
+              const parts = [];
+              ["fib", "trendline"].filter(t => !pickedTy.length || pickedTy.indexOf(t) !== -1).forEach(t => (picked.length ? picked : IMP_TFS).forEach(tf => parts.push(oldPart(set.k, other, t, tf))));
+              return { set, parts };
+            }).filter(o => o.parts.length);
             const olderGot = Promise.all(older.map(o => Promise.all([oldBuiltRead(o.set), once(o.parts.join(), () => oldRead(o.set, o.parts))])));
-            olderGot.catch(() => {}); // a failure is told below, with the others
-            if (need.zone && wantCrypto) jobs.push(["c4", fetchText("cryptoLive4h")]);
-            if (need.zone && wantNse) jobs.push(["n4", fetchText("nseLive4h")]);
+            const otherGot = Promise.all(olderOther.map(o => once(o.parts.join(), () => oldRead(o.set, o.parts))));
+            olderGot.catch(() => {}); otherGot.catch(() => {}); // a failure is told below, with the others
+            if (need.zone && (wantCrypto || other === "crypto")) jobs.push(["c4", fetchText("cryptoLive4h")]);
+            if (need.zone && (wantNse || other === "nse")) jobs.push(["n4", fetchText("nseLive4h")]);
             const got = {}; const texts = await Promise.all(jobs.map(j => j[1]));
             jobs.forEach((j, i) => { got[j[0]] = texts[i]; });
             (await olderGot).forEach((x, i) => { got[older[i].set.k + "Rec"] = x[1].rec; got[older[i].set.k + "Res"] = x[1].res; });
+            const got2 = Object.assign({}, got); older.forEach(o => { delete got2[o.set.k + "Rec"]; delete got2[o.set.k + "Res"]; });
+            (await otherGot).forEach((x, i) => { got2[olderOther[i].set.k + "Rec"] = x.rec; got2[olderOther[i].set.k + "Res"] = x.res; });
             if (my !== runId) return;
 
             // The rebuilt history comes in whole whatever the range, if this device lacks it.
@@ -29924,6 +29935,12 @@
             const incoming = built.incoming, fresh = built.fresh, upgrades = built.upgrades;
             plan = Object.assign(built, { whole, mks, del, tfs: picked.slice(), types: pickedTy.slice(), older: older.filter(o => o.whole) });
             const legacy = (state.signals || []).filter(g => !g.key && g.tradeId).length;
+            // How many the other market has for this pick. Its own list is on the device under its own name: it loads when you go there.
+            let theirs = null;
+            if (other) {
+              const mine = state.signals; state.signals = [];
+              try { theirs = buildScannerPlan(got2, cutoffOf(), r => rbMkt(r) === other, true, false, tfOkNow(), impTypeTest(pickedTy), del).incoming; } finally { state.signals = mine; }
+            }
 
             const filled = incoming.filter(r => r.filled === true && typeof r.resultR === "number");
             const latest = incoming.map(r => r.date + " " + (r.time || "")).sort().pop();
@@ -29942,8 +29959,18 @@
             out.innerHTML = "";
             out.appendChild(Object.assign(document.createElement("div"), { innerText: msgOut }));
             out.insertAdjacentHTML("beforeend", thin);
+            if (theirs) {
+              const span = L => { const d = L.map(x => x.date).filter(Boolean).sort(); return d.length ? fmtDayYr(d[0]) + " to " + fmtDayYr(d[d.length - 1]) : "none for this pick"; };
+              const row = (m, L) => `<div class="flex justify-between gap-3 py-1 border-t border-terminal-border" data-scanmkt="${m}"><span><b class="text-white">${m === "nse" ? "Indian" : "Crypto"}</b> · ${esc(span(L))}</span><b class="text-white">${cxInt(L.length)}</b></div>`;
+              const L = { [mktOn]: incoming, [other]: theirs };
+              status.innerText = `${cxInt(incoming.length + theirs.length)} alerts · ${pickedTy.length ? pickedTy.map(t => IMP_TYPE_LABEL[t]).join(" + ") : "all types"} · ${picked.length ? picked.join(" + ") : "all timeframes"}`;
+              const backAll = back0 + theirs.filter(g => sigDeleted(g)).length;
+              out.innerHTML = `<div class="my-2">${row("crypto", L.crypto)}${row("nse", L.nse)}</div><p>${other === "nse" ? "Indian" : "Crypto"} alerts load when you tap ${other === "nse" ? "Indian" : "Crypto"} on top.${backAll ? " This brings back " + cxInt(backAll) + " you deleted." : ""}${legacy ? " " + legacy + " signals were loaded by an older version: press More → Delete alerts first, then load again, or they will show twice." : ""}</p>`;
+            }
+            const oldFrom = (mktOn === "crypto" || theirs) && cut === null && s20Pick(picked, pickedTy);
+            if (oldFrom) out.insertAdjacentHTML("beforeend", '<p class="mt-1">Crypto also goes back to January 2020 (1D): pick 48 Months, 60 Months or All dates.</p>');
             const pickChanged = impTfKey(picked) !== impTfKey() || impTypeKey(pickedTy) !== impTypeKey() || (mktOn !== "all" && mktSel.value !== mktLoaded()) || back.value !== impBackOf(state.ui.sigImpBack);
-            setBtn(fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : pickChanged ? "Save choice" : "Import", !!(fresh.length || upgrades.length) || pickChanged);
+            setBtn(theirs && (pickChanged || fresh.length || upgrades.length) ? "Load both" : fresh.length || upgrades.length ? `Import ${fresh.length + upgrades.length}` : pickChanged ? "Save choice" : "Import", !!(fresh.length || upgrades.length) || pickChanged);
           } catch (err) {
             if (my !== runId) return;
             status.className = "text-rose-400 text-[11px] mt-3";
@@ -33071,6 +33098,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.456', pr: 359, title: 'Load alerts: Crypto + Indian counts both', pts: ['With Crypto + Indian picked, the box shows how many alerts each market has. It showed only the market on screen, so it read the same as Crypto.', 'Fixed: after deleting all crypto fibs or trendlines, the ones from 2020 to March 2023 still showed on Signals.'] },
       { v: '2026-12-29.455', pr: 358, title: 'Crypto and Indian, one at a time', pts: ['Only one market\'s alerts are open at a time, so every page draws faster. Load Crypto + Indian and a switch stands on top; each market keeps its own dates, filters and strategy.', 'New timeframe menu beside the dates. It shows when you load more than one timeframe.', 'Crypto fibs and trendlines go back to January 2020, 1D only before April 2023: pick 48 Months, 60 Months or All. Best settings never reads those years, so they stay a fair test.'] },
       { v: '2026-12-29.454', pr: 357, title: 'Signals: fewer options, answers in words', pts: ['Every Signals page has a few buttons now. The first answer stands open; the rest are lines that say their answer in words, and Open shows the numbers. Best settings goes from 26 pages to 5 buttons. No number is gone.', 'The version stands at the top right, on every page and on the phone, so you see at once that an update is live. The word CoinDCX is off the top; your balance stays.', 'The menu folds like This PC in Windows: the arrow before Signals, Auto trade or Analysis, or before a group such as Money, hides or shows its pages.'] },
       { v: '2026-12-29.453', pr: 356, title: 'Best settings: one search 3x faster', pts: ['Find best settings now does its walk-forward and its bull, bear and sideways searches side by side, and no longer works out trades after the dates it is testing.', 'Fixed: with Max trades, One trade per coin or News trades on, the walk-forward or the market days could end on another mix, depending on what was searched before. The same search now gives the same answer every time.', 'Options → Processor cores for a search (1, 2, 3) sets how much of your laptop it may use. Pick 1 if it gets slow.'] },
