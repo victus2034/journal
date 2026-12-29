@@ -13576,6 +13576,59 @@ async function checksRun() {
   });
 }
 
+// Compare: how much the strategies trade the same (v.448; lakky, 2026-12-29), every cell against a recount written here.
+async function cmpMatchRun() {
+  await bestSettingsPart('Compare: how much each strategy matches the live one and the others, against a recount', async ({ page, check, settle }) => {
+    await page.evaluate(() => {
+      window.__oldLook = false; plSync();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '' }); sigFixCoins = true; renderSignalsNow();
+      const at = new Date().toISOString(), base = slotSnap('fib'), S = o => ({ at, cfg: Object.assign({}, base, o) });
+      // 1 all, 2 L3 + L4 only, 3 the same as 2 with another exit, 4 L2 only (nothing shared with 2).
+      state.sigSlots = { fib: [S({}), S({ sigLvlOff: ['L1', 'L2'] }), S({ sigLvlOff: ['L1', 'L2'], sigTgt: '3R' }), S({ sigLvlOff: ['L1', 'L3', 'L4'] }), null], trendline: [null, null, null, null, null] }; stratMemo = null;
+      window.__live = cfg => { delete state.ui.botDraft; state.ui.botSaved = { read: Date.now(), at, settings: { custom: cfg ? [{ id: 'clive01', name: 'Live fib', kind: 'fib', slot: 1, at, cfg, bot: { kind: 'fib' }, why: [] }] : [] } }; botSetMemo = null; };
+      state.ui.slotCmpPick = {}; state.ui.slotCmpDiff = false; state.ui.slotCmpPer = 'all'; slotCmpOpen = true; slotCmpDraw();
+    });
+    await settle();
+    const r = await page.evaluate(() => {
+      const out = {}, cfgs = slotsOf('fib').filter(Boolean).map(x => x.cfg), $ = q => [...document.querySelectorAll('#slotCmp ' + q)];
+      // By hand: the tab with that slot's settings on, its closed trades by alert.
+      const hand = (cfg, per) => slotCmpWith('fib', cfg, per, () => inSigScope(() => withOutcomeCache(() => { const p = bsPairs(matchSignals('fib'), sigPeriodRange()).pairs; return { al: p.map(x => x.signal.id + ''), tr: p.filter(x => outcomeOf(x)).map(x => x.signal.id + '') }; })));
+      const cell = (a, b, w) => { const n = a.filter(x => b.indexOf(x) !== -1).length; return a.length ? Math.round(n / a.length * 100) + '%' + n + ' of ' + a.length + ' ' + w : '—'; };
+      const rows = () => $('tr[data-cmpmatch]').map(t => [t.dataset.cmpmatch, t.dataset.live || '', ...[...t.cells].slice(1).map(c => c.textContent)]);
+      const same = () => $('tr[data-cmpres^="Same alerts as"]').map(t => [t.dataset.cmpres, ...[...t.cells].slice(1).map(c => c.textContent)]);
+      const bad = [], eq = (w, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(w + ' ' + JSON.stringify([a, b])); };
+      const all = cfgs.map(c => hand(c, 'all'));
+      out.sizes = all.map(x => x.tr.length);
+      // No live strategy: against the first column, then every strategy against every other.
+      __live(null); slotCmpDraw();
+      eq('none', rows(), all.map((x, i) => [String(i + 1), '', ...all.map((y, j) => i === j ? '—itself' : cell(y.tr, x.tr, 'trades'))]));
+      eq('none same', [same().length, same()[0].slice(1)], [1, all.map((y, j) => j ? cell(y.al, all[0].al, 'alerts') : '—')]); out.first = same()[0][0];
+      // The live one is column 2: its row first, named once.
+      __live(cfgs[1]); slotCmpDraw();
+      eq('col order', rows().map(x => x[0] + x[1]), ['21', '1', '3', '4']);
+      eq('col row', rows()[0].slice(2), all.map((y, j) => j === 1 ? '—the live strategy' : cell(y.tr, all[1].tr, 'trades')));
+      eq('col same', same()[0].slice(1), all.map((y, j) => j === 1 ? '—the live strategy' : cell(y.al, all[1].al, 'alerts'))); out.live = same()[0][0]; out.one = same().length;
+      // A live one that is no column has a row of its own; a draft in Auto trade is not live yet.
+      const other = Object.assign({}, cfgs[0], { sigLvlOff: ['L1', 'L2', 'L3'] }), o = hand(other, 'all');
+      __live(other); state.ui.botDraft = { settings: { custom: null } }; botSetMemo = null; slotCmpDraw();
+      eq('own order', rows().map(x => x[0] + x[1]), ['live1', '1', '2', '3', '4']);
+      eq('own row', rows()[0].slice(2), all.map(y => cell(y.tr, o.tr, 'trades')));
+      delete state.ui.botDraft; botSetMemo = null;
+      // One column still stands against the live one. Own period: different saved Periods read all dates, the same ones their own.
+      state.ui.slotCmpPick = { fib: [2] }; slotCmpDraw(); eq('one col', rows().map(x => x[0]), ['live', '2']);
+      state.ui.slotCmpPick = {}; __live(cfgs[1]); state.ui.slotCmpPer = 'own'; state.sigSlots.fib[3].cfg.sigPeriod = { mode: 'custom', from: '2026-10-22', to: '2026-10-22' }; slotCmpDraw(); out.cut = hand(cfgs[3], 'own').tr.length < all[3].tr.length;
+      eq('periods', rows()[0].slice(2), all.map((y, j) => j === 1 ? '—the live strategy' : cell(y.tr, all[1].tr, 'trades')));
+      out.says = /all dates/.test(document.getElementById('slotCmpMatchSay').textContent);
+      state.ui.slotCmpPer = '1m'; slotCmpDraw(); const m1 = cfgs.map(c => hand(c, '1m')); out.m1 = m1.map(x => x.tr.length);
+      eq('1m', rows()[0].slice(2), m1.map((y, j) => j === 1 ? '—the live strategy' : cell(y.tr, m1[1].tr, 'trades')));
+      out.quiet = !/all dates/.test(document.getElementById('slotCmpMatchSay').textContent);
+      out.bad = bad; return out;
+    });
+    check(!r.bad.length && r.one === 1 && r.cut && r.says && r.quiet && /^Same alerts as Auto trade now: /.test(r.live) && !/Auto trade/.test(r.first), 'match table: ' + JSON.stringify(r));
+    check(r.sizes[1] > 5 && r.sizes[3] > 0 && r.sizes[0] > r.sizes[1], 'enough trades to compare: ' + JSON.stringify([r.sizes, r.m1]));
+  });
+}
+
 // Strategies together (v.434; lakky, 2026-12-26): every set against a recount written here, and how two strategies' trades meet, by hand.
 async function mixRun() {
   await bestSettingsPart('Strategies together: every set, clashes and same trades, against a recount', async ({ page, check }) => {
@@ -17099,7 +17152,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun, checksRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
