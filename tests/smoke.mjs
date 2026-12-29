@@ -13711,6 +13711,60 @@ out.why = m.P.map(x => { const w = O.why[x.id], t = slotCmpRun(x.kind, x.cfg, 'a
   });
 }
 
+async function searchSplitRun() {
+  // v.453 (lakky, 2026-12-29: one fib search took "49 minutes, and so far it is not done"): the walk-forward and the market days go to
+  // helpers beside the search. Every number = one core's = the page's own; a helper that fails gives its part back; Stop stops them all.
+  await bestSettingsPart('Best settings: one search on 3 cores = on 1 = in the page', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigDay: '', sigChan: '', sigMarket: '', mktFilter: '', mvFilter: '' });
+      sigFixCoins = true; renderSignalsTable(); setSigSec('best');
+      const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'btc', 'lp'].indexOf(id) === -1), real = bsHelper, make = bsSplitter, out = { parts: [], went: [] };
+      // Bull, bear and sideways days, set by date here and in the helpers (the fixture has no BTC candles).
+      const kindOf = d => d <= '2026-10-15' ? 'bull' : d <= '2026-10-20' ? 'bear' : 'side', bias = mktBiasOn; mktBiasOn = d => kindOf(d);
+      const page0 = bsHelperPage; window.bsHelperPage = { toString: () => 'function () { (' + page0 + ')(); const kindOf = ' + kindOf + '; mktBiasOn = d => kindOf(d); const D = Date, off = ' + Date.now() + ' - D.now(); self.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }' };
+      const opt = () => { state.ui.bsOpt = { v: 3, mode: 'deep', rank: 'steady', off, rob: true, wf: true }; };
+      const all = () => { const x = BS.res; return { combo: x.combo, oos: x.oos, dims: x.dims, top: x.top, phases: x.phases, wf: x.wf, rob: x.rob, err: x.err }; };
+      const txt = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(a => [a, v[a]])) : v);
+      // Which helper did which part.
+      window.bsSplitter = (hs, ...a) => { const X = make(hs, ...a), ask = X.ask; X.ask = (h, m) => { if (m.id) out.parts.push([hs.indexOf(h), m.id]); ask(h, m); }; return X; };
+      const go = async n => { bsLanesSet(n); opt(); await bsGo(); return all(); };
+      opt(); await bsRun(); const here = all(), ctx0 = BS.ctx, one = await go(1); out.none = out.parts.length;
+      const three = await go(3); out.went = out.parts.splice(0);
+      out.same = [txt(one) === txt(here), txt(three) === txt(here)]; out.wf = here.wf && here.wf.folds && here.wf.folds.length; out.days = here.phases ? here.phases.rows.map(x => x.k + (x.fair ? '+' : '')).join() : ''; out.mark = localStorage.getItem('vj.bsRun');
+      const diff = []; const cmp = (a, b, at) => { if (diff.length > 5) return; if (a && b && typeof a === 'object' && typeof b === 'object') new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => cmp(a[k], b[k], at + '.' + k)); else if (a !== b && !(a !== a && b !== b)) diff.push([at, a, b]); }; cmp(here, three, ''); out.diff = diff;
+      // The second helper dies on its first part.
+      let n = 0; window.bsHelper = (...a) => { const h = real(...a); if (h && ++n === 2) { const post = h.w.postMessage.bind(h.w); h.w.postMessage = m => { post(m); if (m.ans && m.ans.id && !out.lost) { out.lost = m.ans.id; h.w.dispatchEvent(new ErrorEvent('error', { message: 'out of memory' })); } }; } return h; };
+      try { out.broke = txt(await go(3)) === txt(here); out.back = out.parts.splice(0).filter(x => x[1] === out.lost).length; } finally { window.bsHelper = real; }
+      // Stop, as soon as every helper has a part.
+      const t0 = Date.now(), p = go(3); let sides = 0; await new Promise(x => { const t = setInterval(() => { sides = BS.lone && BS.lone.sides ? BS.lone.sides.filter(h => h.part).length : 0; if (sides > 1 || !BS.busy) { clearInterval(t); x(); } }, 20); });
+      bsCancel(); await p; out.stop = [sides, Date.now() - t0 < 30000, BS.busy, !!BS.lone, localStorage.getItem('vj.bsRun')];
+      window.bsSplitter = make; window.bsHelperPage = page0;
+      // Played only up to the cut: the older part and its halves are the ones of the whole list.
+      const ctx = ctx0;
+      const up = Object.assign({}, ctx, { upTo: true }); out.up = []; out.upN = 0;
+      for (const sigTgt of ['1R', '2R', '3R']) for (const mktFilter of ['', 'bull', 'bear']) { const c = Object.assign(bsSnap(), { sigTgt, mktFilter }), a = bsFast(c, ctx), b = bsFast(c, up); if (!a || !b) { out.up.push('no answer'); continue; } out.upN += a.tr.n; if (txt([a.tr, a.t1, a.t2]) !== txt([b.tr, b.t1, b.t2]) || b.te || b.st) out.up.push([sigTgt, mktFilter, a.tr.n, b.tr.n]); }
+      // Options that hang on results (Max trades, One trade per coin, News trades), listed before any price is read = after: a list counted
+      // too early was kept, and the search ended on another mix.
+      const lists = async sure => { const x = Object.assign(bsCtx(bsSnap()), { fastView: true }), l = []; for (const sigTgt of ['1R', '2R']) for (const more of [{ sigOne: true }, { sigCap: 1, sigCapWin: '1d' }]) for (const id of ['one', 'news', 'cap', 'dow']) { const d = BS_DIMS.find(q => q.id === id), c = bsFix(Object.assign(bsSnap(), { sigTgt, sigOne: false, sigCap: 0 }, more), x); l.push(id + JSON.stringify((sure ? await bsSure(() => bsMoves(d, c, x)) : bsMoves(d, c, x)).map(o => o.cfg))); } return l; };
+      const kept = [tgtCache(), tgtLive].map(o => [o, Object.assign({}, o)]), cold = () => { kept.forEach(([o]) => Object.keys(o).forEach(k => delete o[k])); BS.fails = {}; bsWalkGen++; bsReadGen++; };
+      cold(); const bare = await lists(false); cold(); const first = await lists(true), then = await lists(true); kept.forEach(([o, was]) => Object.assign(o, was)); bsWalkGen++; bsReadGen++;
+      out.lists = [first.length, first.filter((x, i) => x !== then[i]).length, bare.filter((x, i) => x !== then[i]).length];
+      // One trade per coin and Max trades keep other alerts under another Exit at or Hold: a view asked after another set of rules = asked first.
+      const asks = []; for (const sigTgt of ['1R', '3R']) for (const sigHold of ['tp', '20']) for (const more of [{ sigOne: true }, { sigCap: 1, sigCapWin: '4h' }]) asks.push(Object.assign(bsSnap(), { sigTgt, sigHold, sigOne: false, sigCap: 0 }, more));
+      const views = l => { const x = Object.assign(bsCtx(bsSnap()), { fastView: true }); return l.map(c => bsView(c, x).fp); }, alone = asks.map(c => views([c])[0]);
+      out.views = [views(asks).join() === alone.join(), views(asks.slice().reverse()).reverse().join() === alone.join(), new Set(alone).size];
+      mktBiasOn = bias; delete state.ui.bsOpt; localStorage.removeItem('vj.bsLanes'); save(); return out;
+    });
+    check(r.same.join() === 'true,true' && r.wf >= 2 && r.days.split(',').length === 3 && /\+/.test(r.days), 'one search on 3 cores = 1 = the page: ' + JSON.stringify([r.same, r.wf, r.days, r.diff]));
+    check(!r.none && new Set(r.went.map(x => x[1])).size === r.went.length && r.went.some(x => x[0] > 0 && /^wf/.test(x[1])) && r.went.some(x => /^best/.test(x[1])), 'each part done once, beside the search: ' + JSON.stringify([r.none, r.went]));
+    check(r.lost && r.broke && r.back === 1, 'a helper that fails gives its part back: ' + JSON.stringify([r.lost, r.broke, r.back]));
+    check(r.stop.join() === '3,true,false,false,' || r.stop.join() === '2,true,false,false,', 'Stop ends every helper: ' + JSON.stringify(r.stop));
+    check(r.lists[0] === 16 && !r.lists[1] && r.lists[2] > 0, 'options listed before the prices are read = after: ' + JSON.stringify(r.lists));
+    check(r.views[0] && r.views[1] && r.views[2] > 2, 'the alerts a mix keeps do not hang on what was asked before: ' + JSON.stringify(r.views));
+    check(!r.up.length && r.upN > 50 && !r.mark, 'played up to the cut = the older part of all: ' + JSON.stringify([r.up, r.upN, r.mark]));
+  });
+}
+
 async function searchLanesRun() {
   await bestSettingsPart('Best settings: 3 searches at a time = one at a time', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
@@ -17219,7 +17273,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,

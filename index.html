@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.452">
+  <meta name="app-version" content="2026-12-29.453">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -14350,6 +14350,8 @@
     // equal). A month not read yet: { miss: its file }; rows this cannot play: { slow: 1 } (the old way then).
     const dcxMonKeep = new Map();
     function dcxMonKey(m) { let k = dcxMonKeep.get(m); if (!k) dcxMonKeep.set(m, k = Math.floor(m / 12) + "-" + String(m % 12 + 1).padStart(2, "0")); return k; }
+    const dcxFileKeep = new Map();   // a coin's month -> its file
+    function dcxMonFile(pre, m) { let c = dcxFileKeep.get(pre); if (!c) dcxFileKeep.set(pre, c = new Map()); let f = c.get(m); if (!f) c.set(m, f = pre + dcxMonKey(m) + ".json"); return f; }
     const dcxMonOf = sec => { const d = new Date(sec * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
     const dcxLo = (d, t) => { let a = 0, b = d.length / 5; while (a < b) { const m = (a + b) >> 1; if (d[m * 5] < t) a = m + 1; else b = m; } return a * 5; };
     function dcxWalk(sig, hold) {
@@ -14358,7 +14360,7 @@
       const now = Date.now(), t0 = tgtAlertMs(sig), tfMs = tfMinutes(sig.timeframe) * 60000, resMs = TGT_RES * 60000, res = TGT_RES * 60, pre = c.base + ".15m.";
       // A month's rows: null = the branch has none, undefined = not read yet (miss says which).
       let miss = "";
-      const month = m => { const f = pre + dcxMonKey(m) + ".json"; if (!dcxIx[f]) return null; const b = dcxMem[f]; if (b && b.d && b.sha === dcxIx[f]) return b.d; miss = f; return undefined; };
+      const month = m => { const f = dcxMonFile(pre, m); if (!dcxIx[f]) return null; const b = dcxMem[f]; if (b && b.d && b.sha === dcxIx[f]) return b.d; miss = f; return undefined; };
       // No candle in the day before the alert: a miss (tgtOne).
       if (t0 < now - 86400000) {
         const a = Math.floor(Math.floor((t0 - 86400000) / 1000) / res) * res, b = Math.ceil(t0 / 1000);
@@ -17234,8 +17236,16 @@
     // nearer to one bet than to 20. Each day's distance from the average is added up first (error clustered by day), so the trades of a day
     // count as separate only as far as they really went their own way. Null with one day.
     function sigDaySe(rs, ds, mean) {
-      const m = new Map(); let last, sq = 0;
-      const n = rs.length; let run = 0;
+      const n = rs.length; let run = 0, last, sq = 0;
+      // Days in order, each in one stretch (Best settings): the same sums without a list of days.
+      let k = 1, i = 1;
+      if (n && typeof ds[0] === "number") {
+        run = rs[0] - mean;
+        for (; i < n && ds[i] >= ds[i - 1]; i++) { if (ds[i] !== ds[i - 1]) { sq += run * run; run = 0; k++; } run += rs[i] - mean; }
+        if (i === n) { sq += run * run; return k < 2 ? null : { se: Math.sqrt(k / (k - 1) * sq) / n, days: k }; }
+        run = 0; sq = 0;
+      }
+      const m = new Map();
       for (let i = 0; i < n; i++) { const d = ds[i]; if (i && d !== last) { m.set(last, (m.get(last) || 0) + run); run = 0; } last = d; run += rs[i] - mean; }
       if (n) m.set(last, (m.get(last) || 0) + run);
       const G = m.size; if (G < 2) return null;
@@ -20162,7 +20172,7 @@
     // Months (by the alert's date) with trades, and how many of them lost.
     function bsMonths(ds, rs) {
       let mk = "", mt = 0, mneg = 0, mn = 0;
-      for (let i = 0; i < rs.length; i++) { const m = String(ds[i] || "").slice(0, 7); if (m !== mk) { if (mk) { mn++; if (mt < -1e-9) mneg++; } mk = m; mt = 0; } mt += rs[i]; }
+      for (let i = 0; i < rs.length; i++) { if (i && ds[i] === ds[i - 1]) { mt += rs[i]; continue; } const m = String(ds[i] || "").slice(0, 7); if (m !== mk) { if (mk) { mn++; if (mt < -1e-9) mneg++; } mk = m; mt = 0; } mt += rs[i]; }
       if (mk) { mn++; if (mt < -1e-9) mneg++; }
       return { mneg, mn };
     }
@@ -20271,8 +20281,10 @@
     }
     // The alerts of the view (bsPairsA) and which of them the filters that read each alert on its own keep: { a, ok: one list of 0 / 1 per
     // filter }. Settings on state.ui, memo as in bsPairs.
-    function bsSel(raw, range, ctx) { return bsPairsIn(raw, range, null, true, bsMemoOf(ctx), true, true); }
-    function bsPairsIn(raw, range, when, noTiny, m, noLp, selOnly) {
+    // u: the search's list (bsUni). Each filter is asked once per alert of it: every set of Coins or Levels asked them all again.
+    function bsSel(raw, range, ctx, u) { return bsPairsIn(raw, range, null, true, bsMemoOf(ctx), true, true, u); }
+    function bsPlaces(a, u) { const had = a.f.get(u); if (had) return had; const pl = Int32Array.from(a.pairs, pr => { const i = u.at.get(bsId(pr.signal)); return i === undefined ? -1 : i; }); a.f.set(u, pl); return pl; }
+    function bsPairsIn(raw, range, when, noTiny, m, noLp, selOnly, u) {
       const ak = m ? JSON.stringify(BS_A_KEYS.map(k => state.ui[k])) + "|" + range.from + "|" + range.to : "";
       let a = m ? m.A.get(ak) : null;
       if (!a) a = bsPairsA(raw, range, m);
@@ -20302,7 +20314,18 @@
         let f = a.f || (a.f = m.F.get(fk));
         if (!f) m.F.set(fk, f = a.f = new Map());
         else a.f = f;
-        const ok = steps.map(([k, t]) => { let v = f.get(k); if (!v) f.set(k, v = Uint8Array.from(a.pairs, pr => t(pr.signal) ? 1 : 0)); return v; });
+        const ok = steps.map(([k, t]) => {
+          let v = f.get(k); if (v) return v;
+          if (!u) v = Uint8Array.from(a.pairs, pr => t(pr.signal) ? 1 : 0);
+          else {
+            const pl = bsPlaces(a, u), n = pl.length; let G = m.F.get(u), q;
+            if (!G) m.F.set(u, G = new Map());
+            q = G.get(k); if (!q) G.set(k, q = new Uint8Array(u.pairs.length));   // 0 not asked, 1 left out, 2 kept
+            v = new Uint8Array(n);
+            for (let i = 0; i < n; i++) { const j = pl[i]; if (j < 0) { v[i] = t(a.pairs[i].signal) ? 1 : 0; continue; } let x = q[j]; if (!x) q[j] = x = t(a.pairs[i].signal) ? 2 : 1; v[i] = x - 1; }
+          }
+          f.set(k, v); return v;
+        });
         if (selOnly) return { a, ok };
         pairs = a.pairs.filter((pr, i) => ok.every(v => v[i]));
       }
@@ -20415,13 +20438,16 @@
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
     // rules: the rules in force are part of the key (News trades reads each trade's fill).
     function bsView(c, ctx, rules) {
+      // With Max trades, One trade per coin or News trades on, which alerts stay hangs on the rules too: kept without them, a view worked out
+      // under one Exit at answered for another, and the search depended on which came first (v.453).
       // The Losing phase is left out (v.336): it hangs on each trade's result, so it is taken per set of rules when a mix
       // is scored (bsLpCut); here only the indicators it keeps for itself count. With it in, every option of every filter
       // under a mix with a phase on ran the whole chain and the phase again (the search took minutes more).
-      const key = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : ""));
+      const key = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules || bsLimited(c) ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : ""));
       const V = ctx.views, had = V.get(key); if (had) return had;
       const kept = v => { V.set(key, v); if (V.size > BS_VIEWS) V.delete(V.keys().next().value); return v; };
-      const q = bsViewFast(c, ctx);
+      const n0 = bsMissN, q = bsViewFast(c, ctx);
+      if (n0 !== bsMissN) return q;   // counted with prices still unread: not kept (bsSure)
       return kept(q || bsWith(c, () => inSigScope(() => {
         const v = bsPairs(ctx.raw, ctx.range, null, false, ctx, true), lv = {};
         v.pairs.forEach(pr => { const g = fibGeom(pr.signal); if (g && g.entryLevel) lv[g.entryLevel] = 1; });
@@ -20445,7 +20471,7 @@
       if (!f0) return null;
       const u = bsUni(ctx, c.sigLvl);
       let f = f0;
-      if (bsLimited(c)) { const e = bsRule(c, ctx); bsFill(c, ctx, e, f0); f = bsLimit(c, u, e, f0); }
+      if (bsLimited(c)) { const e = bsRule(c, ctx); const miss = bsFill(c, ctx, e, f0).filter(bsAskable); if (miss.length) { bsMissN++; if (BS.unread) BS.unread.push(...miss); } f = bsLimit(c, u, e, f0); }
       const d = bsDay(f, u, c.bsPhase), lv = {};
       if (!u.h1) { const h = u.pairs.map(pr => bsIdHash(bsId(pr.signal))); u.h1 = Int32Array.from(h, x => x[0]); u.h2 = Int32Array.from(h, x => x[1]); u.lv = u.pairs.map(pr => { const g = fibGeom(pr.signal); return g && g.entryLevel || ""; }); }
       const fpOf = l => { let a = 0, b = 0; for (let j = 0; j < l.length; j++) { a = (a + u.h1[l[j]]) | 0; b = (b + u.h2[l[j]]) | 0; } return l.length + ":" + a + ":" + b; };
@@ -20567,9 +20593,22 @@
       const one = async () => { while (i < todo.length && !BS.stop && bad < 8) { const f = todo[i++]; try { await dcxFile(f); } catch (e) { bad++; } if (BS.prog) BS.prog.f = i / todo.length; await bsTick(); } };
       await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(one));
     }
+    // Max trades, One trade per coin and News trades read the results, so a list of options counted before every price is here can be wrong, and
+    // it was kept: the same search could end on another mix, depending on what had been read before (v.453). bsSure works the list out, reads
+    // what it lacked and works it out again.
+    let bsMissN = 0;
+    const bsAskOf = it => it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold), bsAskable = it => ((BS.fails || {})[bsAskOf(it)] || 0) < BS_READ_TRIES;
+    async function bsSure(f) {
+      for (let pass = 0; ; pass++) {
+        const was = BS.unread, miss = BS.unread = []; let v;
+        try { v = f(); } finally { BS.unread = was; }
+        if (!miss.length || BS.stop || pass > 2) return v;
+        await bsRead(miss);
+      }
+    }
     async function bsRead(need) {
-      const fails = BS.fails || (BS.fails = {}), kOf = it => it.t === "slc" ? "s|" + slcKey(it.g) : "w|" + tgtHoldKey(it.g, it.hold);
-      const seen = {}, todo = need.filter(it => { const k = kOf(it); return seen[k] || (fails[k] || 0) >= BS_READ_TRIES ? false : (seen[k] = true); });
+      const fails = BS.fails || (BS.fails = {}), kOf = bsAskOf;
+      const seen = {}, todo = need.filter(it => { const k = kOf(it); return seen[k] || !bsAskable(it) ? false : (seen[k] = true); });
       let i = 0, got = 0, gotW = 0;
       const one = async it => {
         if (it.t === "slc") { const k = slcKey(it.g); if (tgtCache()[k] || slcLive[k]) return; const st = await slcOne(it.g); if (st.none === "no NSE candles") slcLive[k] = st; else tgtCache()[k] = st; got++; return; }
@@ -20609,7 +20648,7 @@
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
       const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), dn: Int32Array.from(rows, x => bsDn(x.pr.signal.date)), ck: {}, at: new Map() };
       rows.forEach((x, i) => u.at.set(bsId(x.pr.signal), i));
-      u.ok = u.at.size === rows.length;
+      u.ok = u.at.size === rows.length && u.date.every((d, i) => !i || !(u.date[i - 1] > d));
       return (ctx.U[lvl] = u);
     }
     // Each alert's place on the clock (bsClockAt), for all days or one kind of BTC day.
@@ -20630,10 +20669,8 @@
       // trade's minutes from news, bsLimit leaves them out before Max trades / One trade per coin).
       const lim = Object.assign(bsLimited(c) ? { sigCap: 0, sigOne: false } : {}, { sigNews: "keep" });
       if (ok) bsWith(Object.assign({}, c, { sigSl: { mode: "" }, sigEarly: 0, bsPhase: "" }, lim), () => inSigScope(() => {
-        const { a, ok: ks } = bsSel(ctx.raw, ctx.range, ctx), at = a.f, n = a.pairs.length;
-        // Each alert's place, once per list of alerts (the filters only leave some out).
-        let pl = at.get(u);
-        if (!pl) at.set(u, pl = Int32Array.from(a.pairs, pr => { const i = u.at.get(bsId(pr.signal)); return i === undefined ? -1 : i; }));
+        const { a, ok: ks } = bsSel(ctx.raw, ctx.range, ctx, u), n = a.pairs.length;
+        const pl = bsPlaces(a, u);   // each alert's place, once per list of alerts (the filters only leave some out)
         const out = new Int32Array(n);
         let k = 0;
         next: for (let i = 0; i < n; i++) { for (let q = 0; q < ks.length; q++) if (!ks[q][i]) continue next; if (pl[i] < 0) { ok = false; return; } out[k++] = pl[i]; }
@@ -20738,28 +20775,37 @@
       if (!u.ok) return null;
       const f0 = bsSet(c, ctx);
       if (!f0) return null;
+      // ctx.upTo: a search on the dates up to ctx.cut only (the walk-forward and market-day checks). Whatever comes later cannot change a trade
+      // before it, and those searches rank by the older part alone, so the later alerts are not played at all (st and te are null then).
+      const cut = ctx.cut, cut2 = ctx.cut2, part = !!(ctx.upTo && cut), f00 = part ? f0.subarray(0, bsUpTo(u, f0, cut)) : f0;
       // Held to one kind of day, the other days' results are read only where the Losing phase or a limit hangs on them.
-      const e0 = bsRule(c, ctx), lpc = bsLpFull(c, ctx), lim = bsLimited(c), fr = lpc || lim ? f0 : bsDay(f0, u, c.bsPhase), need = bsFill(c, ctx, e0, fr), f1 = lim ? bsLimit(c, u, e0, fr) : fr, lx = lpc ? bsLpCut(lpc, u, e0, f1, bsLpE2(lpc, c, ctx, f1, need)) : null, f = bsDay(lx ? lx.f : f1, u, c.bsPhase), e = lx ? lx.e : e0, cut = ctx.cut, cut2 = ctx.cut2, rs = [], ps = [], ds = [], dn = [], a = [[], [], [], []], b = [[], [], [], []], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
-      const sp = bsSpan(ctx, f0.cov, c.bsPhase), ck = bsCk(u, ctx, c.bsPhase), T = [], Ta = [], Tb = [];
-      let alerts = 0;
-      const bx = sigBigR();   // Big wins left out last, as the tab (bsEval)
-      // Which part each alert is in: 2 the newest, 1 the older part's own newest, 0 before that.
-      const hk = (cut || "") + "|" + (cut2 || ""), H = u.half || (u.half = {});
-      const half = H[hk] || (H[hk] = Uint8Array.from(u.date, d => cut && d > cut ? 2 : cut2 && d > cut2 ? 1 : 0));
+      const e0 = bsRule(c, ctx), lpc = bsLpFull(c, ctx), lim = bsLimited(c), fr = lpc || lim ? f00 : bsDay(f00, u, c.bsPhase), need = bsFill(c, ctx, e0, fr), f1 = lim ? bsLimit(c, u, e0, fr) : fr, lx = lpc ? bsLpCut(lpc, u, e0, f1, bsLpE2(lpc, c, ctx, f1, need)) : null, f = bsDay(lx ? lx.f : f1, u, c.bsPhase), e = lx ? lx.e : e0, rs = [], ps = [], ds = [], dn = [], T = [], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
+      const sp = bsSpan(ctx, f0.cov, c.bsPhase), ck = bsCk(u, ctx, c.bsPhase), bx = sigBigR();   // Big wins left out last, as the tab (bsEval)
+      // The alerts stand in order of their dates (bsUni), so the newest part starts at one place: xr, xp and xt say where in each list.
+      const n0 = cut ? bsUpTo(u, f, cut) : f.length, n1 = cut2 ? bsUpTo(u, f, cut2) : 0;
+      let alerts = 0, xr = 0, xp = 0, xt = 0;
       for (let j = 0; j < f.length; j++) {
+        if (j === n0) { xr = rs.length; xp = ps.length; xt = T.length; }
         const i = f[j], s = e.s[i];
         if (s & 4) continue;
         alerts++;
         if (!(s & 34) || (s & 2 && bx && e.r[i] > bx)) continue;
-        T.push(i); if (cut) (half[i] === 2 ? Tb : Ta).push(i);
+        T.push(i);
         if (!(s & 2)) continue;
-        const r = e.r[i], p = e.p[i], h = half[i] === 2 ? b : a;
-        rs.push(r); h[0].push(r); ds.push(u.mon[i]); h[2].push(u.mon[i]); dn.push(u.dn[i]); h[3].push(u.dn[i]);
-        if (cut2 && h === a) { const t = half[i] ? t2 : t1; t.n++; t.tot += r; }
-        if (p === p) { ps.push(p); h[1].push(p); }
+        const r = e.r[i], p = e.p[i];
+        rs.push(r); ds.push(u.mon[i]); dn.push(u.dn[i]);
+        if (cut2 && j < n0) { const t = j < n1 ? t1 : t2; t.n++; t.tot += r; }
+        if (p === p) ps.push(p);
       }
-      const often = (L, k) => bsFreq(L, ck, u.dn, sp[k]);
-      return { need, st: Object.assign(bsStats(rs, ps, alerts, ds, dn), often(T, "st")), tr: cut ? Object.assign(bsStats(a[0], a[1], null, a[2], a[3]), often(Ta, "tr")) : null, te: cut ? Object.assign(bsStats(b[0], b[1], null, b[2], b[3]), often(Tb, "te")) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
+      if (n0 >= f.length) { xr = rs.length; xp = ps.length; xt = T.length; }
+      const of = (k, al, a, z, pa, pz, ta, tz) => { const all = a === 0 && z === rs.length && pa === 0 && pz === ps.length && ta === 0 && tz === T.length, q = (L, x, y) => all ? L : L.slice(x, y); return Object.assign(bsStats(q(rs, a, z), q(ps, pa, pz), al, q(ds, a, z), q(dn, a, z)), bsFreq(q(T, ta, tz), ck, u.dn, sp[k])); };
+      return { need, st: part ? null : of("st", alerts, 0, rs.length, 0, ps.length, 0, T.length), tr: cut ? of("tr", null, 0, xr, 0, xp, 0, xt) : null, te: cut && !part ? of("te", null, xr, rs.length, xp, ps.length, xt, T.length) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
+    }
+    // How many of the places f stand on a date up to cut (bsUni's list is in order of its dates).
+    function bsUpTo(u, f, cut) {
+      const C = u.cutN || (u.cutN = {}), lo = (n, at) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (at(m)) a = m + 1; else b = m; } return a; };
+      const n = C[cut] !== undefined ? C[cut] : (C[cut] = lo(u.date.length, i => !(u.date[i] > cut)));
+      return lo(f.length, i => f[i] < n);
     }
     // ---- the Losing phase in Best settings (v.336, lakky 2026-12-20: "in best settings loosing phase does not include") ----
     // The phase reads each taken trade's result, so like One trade per coin it is taken per set of rules: after
@@ -20783,11 +20829,60 @@
     // The places f without the alerts the phase leaves out: sigLpItems' trades from the kept results (a tiny stop left
     // out of the stats counts for nothing, as on the tab), then the tab's own run (sigLpRun).
     // e2 (v.346): the results under the phase's own exits and Trail SL (bsLpE2); the trades it played with them get those (a copy
-    // of e is returned).
+    // of e is returned: one list per bsUni, written over by the next call).
+    // botLpClock for a search, asked at times that only go forward: the closed trades' ends and results stand in two kept lists instead of
+    // an object each. The same steps and answers (the smoke test's bsFast == bsEval holds them equal).
+    const bsLpBuf = { e: new Float64Array(0), r: new Float64Array(0) };
+    function bsLpClock(lp, room) {
+      if (bsLpBuf.e.length < room) { bsLpBuf.e = new Float64Array(room * 2); bsLpBuf.r = new Float64Array(room * 2); }
+      const E = bsLpBuf.e, R = bsLpBuf.r, need = lp.n, trades = lp.by === "trades";
+      let n = 0, c = 0, on = false, s0 = 0, any = false, was = 0, from = -Infinity, asked = -1, askedDay = NaN;   // c: how many ended by now
+      // A new phase by time t: its start, or NaN.
+      const trigger = t => {
+        const today = trades ? 0 : botLpDayOf(t);
+        if (asked === c && (trades || askedDay === today)) return NaN;   // nothing closed since it last said no
+        asked = c; askedDay = today;
+        let k = 0;
+        if (trades) {
+          let s = NaN;
+          for (let i = c - 1; i >= 0 && E[i] > from; i--) { const r = R[i]; if (r > 0) return NaN; if (r < 0) { if (s !== s) s = E[i]; if (++k >= need) return s; } }
+          return NaN;
+        }
+        let day = null, sum = 0, last = null;
+        const close = () => { if (day == null) return 0; if (!(sum < -1e-9)) return -1; if (last == null) last = day; return ++k >= need ? 1 : 0; };
+        for (let i = c - 1; i >= 0 && E[i] > from; i--) {
+          const d = botLpDayOf(E[i]);
+          if (d >= today) continue;
+          if (d !== day) { const q = close(); if (q === -1) return NaN; if (q === 1) return botLpDayStart(last + 1); day = d; sum = 0; }
+          sum += R[i];
+        }
+        return close() === 1 ? botLpDayStart(last + 1) : NaN;
+      };
+      const endOf = (h, s, t) => {
+        if (h !== "win") return s + BOT_LP_MS[h] <= t ? s + BOT_LP_MS[h] : Infinity;
+        let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (E[m] <= s) lo = m + 1; else hi = m; }
+        for (let i = lo; i < n && E[i] <= t; i++) if (R[i] > 0) return E[i];
+        return Infinity;
+      };
+      return {
+        add(end, r) { let i = n++; while (i > 0 && E[i - 1] > end) { E[i] = E[i - 1]; R[i] = R[i - 1]; i--; } E[i] = end; R[i] = r; if (i < c) { c = 0; asked = -1; } },
+        sl(t) { return !!lp.sl && (on || any) && (lp.sl.hold === "phase" ? on : endOf(lp.sl.hold, on ? s0 : was, t) === Infinity); },
+        at(t) {
+          while (c < n && E[c] <= t) c++;
+          for (let guard = 0; guard < 1e4; guard++) {
+            if (on) { const e = endOf(lp.hold, s0, t); if (e === Infinity) return true; any = true; was = s0; from = e; on = false; asked = -1; }
+            const g = trigger(t);
+            if (g !== g) return false;
+            s0 = Math.max(g, from); on = true;
+          }
+          return on;
+        }
+      };
+    }
     function bsLpCut(lp, u, e, f, e2) {
       // botSim's steps with no other limit on (sigLpRun), on the kept results: the phase's own clock (botLpClock) decides; the alerts by time,
       // then key (v.378: a list of trades was made and sorted again for every mix, half the time of a search with a phase on).
-      const N = f.length, order = bsByTime(u, f), clock = botLpClock(lp), out = u.keep, ok = lp.bsOk || (lp.bsOk = new Map());
+      const N = f.length, order = bsByTime(u, f), clock = bsLpClock(lp, N), out = u.keep, ok = lp.bsOk || (lp.bsOk = new Map());
       let K = ok.get(u), dropped = false, ee = e;
       if (!K) ok.set(u, K = new Uint8Array(u.pairs.length));   // which alerts the phase keeps: 0 not asked yet, 1 yes, 2 no
       for (let j = 0; j < N; j++) {
@@ -20802,9 +20897,9 @@
         let E = e;
         if (e2) {
           const alt = (ph && lp.ex ? 1 : 0) + (clock.sl(t) ? 2 : 0);
-          if (alt) { E = e2[alt]; if (ee === e) ee = { r: e.r.slice(), p: e.p.slice(), s: e.s.slice(), x: e.x, nw: e.nw }; ee.r[i] = E.r[i]; ee.p[i] = E.p[i]; ee.s[i] = E.s[i]; }
+          if (alt) { E = e2[alt]; if (ee === e) { ee = u.lpE || (u.lpE = { r: new Float64Array(e.r.length), p: new Float64Array(e.r.length), s: new Uint8Array(e.r.length) }); ee.r.set(e.r); ee.p.set(e.p); ee.s.set(e.s); ee.x = e.x; ee.nw = e.nw; } ee.r[i] = E.r[i]; ee.p[i] = E.p[i]; ee.s[i] = E.s[i]; }
         }
-        if ((E.s[i] & 6) === 2) { const x = E.x[i]; clock.add({ end: isFinite(x) ? Math.max(x, t) : t, o: { r: E.r[i] } }); }
+        if ((E.s[i] & 6) === 2) { const x = E.x[i]; clock.add(isFinite(x) ? Math.max(x, t) : t, E.r[i]); }
       }
       return { f: dropped ? f.filter(i => out[i]) : f, e: ee };
     }
@@ -20932,7 +21027,7 @@
       if (!key) key = bsKeyOf(c);
       if (ctx.memo[key]) return ctx.memo[key];
       // Compare every way: a mix an earlier of its searches scored (same alerts, same cuts) has the same numbers.
-      const cuts = ctx.share ? (ctx.cut || "") + "|" + (ctx.cut2 || "") : "", kept = cuts ? ctx.share.get(cuts) || ctx.share.set(cuts, new Map()).get(cuts) : null, had = kept ? kept.get(key) : null;
+      const cuts = ctx.share ? (ctx.cut || "") + "|" + (ctx.cut2 || "") + (ctx.upTo ? "|part" : "") : "", kept = cuts ? ctx.share.get(cuts) || ctx.share.set(cuts, new Map()).get(cuts) : null, had = kept ? kept.get(key) : null;
       if (had) { if (BS.prog) BS.prog.evals++; await bsTick(); return (ctx.memo[key] = had); }
       let r = bsFast(c, ctx);
       const slow = !r;
@@ -21333,6 +21428,13 @@
         return ka < kb ? -1 : ka > kb ? 1 : 0;
       };
     }
+    // bsCmp's order for a growing list (a beam ranks every mix it scored again after each round): each mix's value and name are worked out
+    // once. The limits (BS_SAFE) must stay as they are while it is used. add(mix), top(k): the first k in bsCmp's order.
+    function bsRankList(rank, sel, minN) {
+      const v = bsRankOf(rank).v, L = [], key = x => x.k || (x.k = JSON.stringify(x.s.cfg));
+      const cmp = (a, b) => { if (a.ok !== b.ok) return a.ok ? -1 : 1; if (Math.abs(a.v - b.v) > 1e-9) return b.v > a.v ? 1 : -1; const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; };
+      return { get n() { return L.length; }, add(s) { L.push({ s, ok: bsOk(s, minN, sel), v: s[sel] ? v(s[sel], ...bsHalves(s, sel)) : -Infinity, k: "" }); }, top: k => L.slice().sort(cmp).slice(0, k).map(x => x.s) };
+    }
     // The options of one setting the search may move to from c (Scanner is a baseline, never a pick).
     const bsMoves = (dim, c, ctx) => bsOptions(dim, c, ctx).filter(o => !o.now && !(dim.id === "tgt" && !o.cfg.sigTgt));
     // Quick: each setting in turn takes its best option, until a round changes nothing.
@@ -21343,7 +21445,7 @@
         let changed = false;
         for (const dim of dims) {
           if (BS.stop) return { cfg: cur, sc: best };
-          for (const o of bsMoves(dim, cur, ctx)) {
+          for (const o of await bsSure(() => bsMoves(dim, cur, ctx))) {
             const s = await bsScore(o.cfg, ctx);
             if (bsOk(s, minN, sel) && cmp(s, best) < 0) { cur = o.cfg; best = s; changed = true; }
           }
@@ -21355,15 +21457,22 @@
     // A random mix from the same lists (each setting in turn takes a random option), for Deep's starts and the luck check.
     function bsRandom(start, ctx, dims, rnd) {
       let c = JSON.parse(JSON.stringify(start));
-      for (const d of dims) { const o = bsOptions(d, c, ctx).filter(x => !(d.id === "tgt" && !x.cfg.sigTgt)); if (o.length) c = o[Math.floor(rnd() * o.length)].cfg; }
+      for (const d of dims) c = bsRandomOne(bsOptions(d, c, ctx), d, c, rnd);
+      return c;
+    }
+    const bsRandomOne = (l, d, c, rnd) => { const o = l.filter(x => !(d.id === "tgt" && !x.cfg.sigTgt)); return o.length ? o[Math.floor(rnd() * o.length)].cfg : c; };
+    // The same, with every price its lists hang on read first.
+    async function bsRandomSure(start, ctx, dims, rnd) {
+      let c = JSON.parse(JSON.stringify(start));
+      for (const d of dims) c = bsRandomOne(await bsSure(() => bsOptions(d, c, ctx)), d, c, rnd);
       return c;
     }
     // With a limit on how often a mix must trade, the search also starts from the mix with the most alerts (each filter it may change
     // on the option that keeps the most), so a mix that trades often enough is found where there is one.
-    function bsWide(start, ctx, dims) {
+    async function bsWide(start, ctx, dims) {
       if (!BS_SAFE.every && !BS_SAFE.wait) return [];
       let c = bsFix(start, ctx);
-      BS_SET_ORDER.concat(["cap", "one", "news"]).forEach(id => { const d = dims.find(x => x.id === id), o = d ? bsOptions(d, c, ctx).reduce((b, x) => !b || bsView(x.cfg, ctx).n > bsView(b.cfg, ctx).n ? x : b, null) : null; if (o) c = o.cfg; });
+      const ids = BS_SET_ORDER.concat(["cap", "one", "news"]); for (const id of ids) { const d = dims.find(x => x.id === id), o = d ? await bsSure(() => bsOptions(d, c, ctx).reduce((b, x) => !b || bsView(x.cfg, ctx).n > bsView(b.cfg, ctx).n ? x : b, null)) : null; if (o) c = o.cfg; }
       return [c];
     }
     // Deep: a beam. The BS_BEAM best mixes so far each try every possible change of every setting; the best BS_BEAM of
@@ -21375,20 +21484,20 @@
       return Math.min(0.97, round ? a + (1 - a) * (round - 1 + at) / (rounds - 1) : a * at);
     }
     async function bsBeam(starts, ctx, sel, dims, minN, rank, wide, nth) {
-      const cmp = bsCmp(rank, sel, minN), pool = [], seen = new Set(), BEAM = wide ? BS_BEAM_T : BS_BEAM, ROUNDS = wide ? BS_ROUNDS_T : BS_ROUNDS;
-      const add = async c => { const k = bsKeyOf(c); if (seen.has(k)) return; seen.add(k); pool.push(await bsScore(c, ctx, k)); };
+      const pool = bsRankList(rank, sel, minN), seen = new Set(), BEAM = wide ? BS_BEAM_T : BS_BEAM, ROUNDS = wide ? BS_ROUNDS_T : BS_ROUNDS;
+      const add = async c => { const k = bsKeyOf(c); if (seen.has(k)) return; seen.add(k); pool.add(await bsScore(c, ctx, k)); };
       for (const c of starts) await add(bsFix(c, ctx));
-      const top = () => pool.slice().sort(cmp).slice(0, BEAM);
+      const top = () => pool.top(BEAM);
       let beam = top(), was = beam.map(s => JSON.stringify(s.cfg)).join("\n");
       for (let round = 0; round < ROUNDS && !BS.stop; round++) {
         if (BS.prog) BS.prog.round = round + 1;
-        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = ((nth || 0) + bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st" && !nth)) / ((nth || 0) + 1); for (const o of bsMoves(dim, b.cfg, ctx)) { if (BS.stop) break; await add(o.cfg); } }
+        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = ((nth || 0) + bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st" && !nth)) / ((nth || 0) + 1); for (const o of await bsSure(() => bsMoves(dim, b.cfg, ctx))) { if (BS.stop) break; await add(o.cfg); } }
         beam = top();
         const now = beam.map(s => JSON.stringify(s.cfg)).join("\n");
         if (now === was) break;
         was = now;
       }
-      return { cfg: beam[0].cfg, sc: beam[0], tried: pool.length, cands: pool.slice().sort(cmp).slice(0, BS_ROB_K) };
+      return { cfg: beam[0].cfg, sc: beam[0], tried: pool.n, cands: pool.top(BS_ROB_K) };
     }
     // Climb again (v.405, lakky 2026-12-25: "if i give full freedom it will find me a best setup"): a beam can end on a mix outside your limits
     // (least Net R, Max DD, losing streak, Biggest fall, least win rate, how often it trades) although one inside them is there. Under a limit every Best means climbs by the
@@ -21409,7 +21518,7 @@
         if (!any || n > 1) {
           // Each Best means its own random mixes, so Every way looks in more places.
           const rnd = bsRng(seed + n * 7919 + BS_RANKS.findIndex(x => x.k === rank) * 104729); st = [];
-          for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
+          for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(await bsRandomSure(starts[0], ctx, dims, rnd));
         }
         if (any) {
           Object.assign(BS_SAFE, { dd: undefined, ls: undefined, wr: undefined, lim: 0, every: 0, wait: 0 });
@@ -21428,7 +21537,7 @@
       if (rank !== "perfect" || BS.keepMemo) return;
       const E = Object.entries(ctx.memo); if (E.length <= BS_MEMO) return;
       const v = bsRankOf(rank).v, keep = {}, top = k => E.map(e => [e, e[1][k] && bsOk(e[1], minN, k) ? v(e[1][k], ...bsHalves(e[1], k)) : -Infinity]).sort((a, b) => b[1] === a[1] ? 0 : b[1] - a[1]).slice(0, BS_MEMO_KEEP).forEach(([[key, x]]) => { keep[key] = x; });
-      top(sel); if (sel !== "st") top("st");
+      top(sel); if (sel !== "st" && !ctx.upTo) top("st");
       ctx.gone = (ctx.gone || 0) + E.length - Object.keys(keep).length; ctx.memo = keep;
     }
     // Perfect: the whole climb BS_PERF times, each from other random mixes, and the best of all of them.
@@ -21438,7 +21547,7 @@
         const step = BS.prog ? BS.prog.step.replace(/, (no mix inside|look ).*$/, "") : "", rnd = bsRng(seed + n * 15485863), st = [];
         if (BS.prog) BS.prog.step = step + ", look " + (n + 1) + " of " + BS_PERF;
         bsMemoTrim(ctx, rank, sel, minN);
-        for (let i = 0; i < BS_STARTS_T; i++) st.push(bsRandom(starts[0], ctx, dims, rnd));
+        for (let i = 0; i < BS_STARTS_T; i++) st.push(await bsRandomSure(starts[0], ctx, dims, rnd));
         const a = await bsClimb(st, ctx, sel, dims, minN, rank, wide, more, seed + n), seen = new Set();
         const cands = b.cands.concat(a.cands).sort(bsCmp(rank, sel, minN)).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
         b = { cfg: cands[0].cfg, sc: cands[0], tried: b.tried + a.tried, cands };
@@ -21452,7 +21561,7 @@
       const v = bsRankOf(rank).v0, val = x => !x || !x[sel] || bsHole(x.left, (x.st || x.tr).n) ? -Infinity : v(x[sel], ...bsHalves(x, sel));
       const vals = [val(s)], avgs = [];
       let n = 0, pos = 0;
-      for (const d of inc) for (const o of bsMoves(d, s.cfg, ctx)) {
+      for (const d of inc) for (const o of await bsSure(() => bsMoves(d, s.cfg, ctx))) {
         if (BS.stop) break;
         const x = await bsScore(o.cfg, ctx), p = x[sel];
         n++; if (p && p.n && p.tot > 0) pos++; if (p && p.n) avgs.push(p.tot / p.n); vals.push(val(x));
@@ -21497,7 +21606,7 @@
     // The numbers a rank reads, from Every mix's running sums (the same as sigRunStats gives for them).
     const bsLean = (n, tot, gw, gl, pc, pn, dd, ddp, mneg, mn, sq, wins, often, ls) => ({ ...often, n, wins, win: n ? wins / n * 100 : null, tot, avg: n ? tot / n : null, sd: n > 1 && sq != null ? Math.sqrt(Math.max(0, sq - tot * tot / n) / (n - 1)) : null, totPct: pn ? pc : null, pf: gl > 0 ? gw / gl : gw > 0 ? 1e9 : null, dd, ddp, mneg, mn, ls });
     async function bsEvery(start, ctx, inc, minN, minTr, rank) {
-      const { rd, fd, rules, sets } = bsAllCount(inc, start, ctx);
+      const { rd, fd, rules, sets } = await bsSure(() => bsAllCount(inc, start, ctx));
       const out = { nRules: rules.length, nSets: sets.length };
       if (rules.length > BS_ALL_RULES) out.over = "more than " + BS_ALL_RULES.toLocaleString() + " sets of rules";
       else if (sets.length > BS_ALL_SETS) out.over = "more than " + BS_ALL_SETS.toLocaleString() + " sets of alerts";
@@ -21621,42 +21730,46 @@
     // up to it only (its own 60 / 40 split inside for Steady), picks the way the card does (robust when on), and that
     // pick trades the alerts from the cut to the next one (the last stretch runs to the newest alert). Nothing after a
     // cut is read before its stretch. Your settings are read on the same stretches.
-    async function bsWalk(ctx, cur0, ref, inc, opt, mode, dates) {
+    async function bsWalkFold(k, ctx, cur0, ref, inc, opt, mode, dates) {
+      const at = f => dates[Math.max(0, Math.floor(dates.length * f) - 1)];
+      const cut = at(BS_WF[k]), end = k + 1 < BS_WF.length ? at(BS_WF[k + 1]) : null, trD = dates.filter(d => d <= cut);
+      const fold = { cut, from: dates.find(d => d > cut) || null, to: end || ctx.covTo || dates[dates.length - 1], nTrain: trD.length };
+      if (trD.length < BS_FEW || !fold.from) { fold.few = true; return fold; }
+      BS.prog.step = "Walk-forward " + (k + 1) + " of " + BS_WF.length + ": searching up to " + cut;
+      const full = Object.assign({}, ctx, { cut, cut2: trD[Math.max(0, Math.floor(trD.length * BS_SPLIT) - 1)], memo: {} }), minTr = bsMinFor(trD.length);
+      const fx = Object.assign({}, full, { memo: {}, upTo: true });   // the search itself plays nothing after the cut (bsFast)
+      const blind = await bsRandomSure(ref, fx, inc, bsRng(20261227 + k));   // never your settings (see bsRun); Every mix tries them all, so it needs no start
+      BS_SAFE.base = bsBase(await bsScore(cur0, full));   // yours up to this cut only
+      let pick = null, cands = null, m = mode;
+      if (m === "all") {
+        const ex = await bsEvery(ref, fx, inc, minTr, minTr, opt.rank);
+        if (ex.over) m = "deep";
+        else { cands = []; for (const c of ex.topTr) cands.push(await bsScore(c, fx)); cands.sort(bsCmp(opt.rank, "tr", minTr)); pick = cands[0] || null; }
+      }
+      if (m === "quick") { pick = await bsQuickOf(await bsBlindOf(blind, fx, inc, 20261220 + k), fx, "tr", inc, minTr, opt.rank); cands = [pick]; }
+      if (m === "deep" || m === "thor") {
+        const wide = m === "thor", rnd = bsRng(20261220 + k), st = [blind];
+        for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(await bsRandomSure(ref, fx, inc, rnd));
+        st.push(...await bsWide(blind, fx, inc));
+        const b = await bsPasses(st, fx, "tr", inc, minTr, opt.rank, wide, BS_CLIMBS_WF, 20261220 + k); pick = b.sc; cands = b.cands;
+      }
+      if (opt.rob && pick) { const rb = await bsRobust(cands && cands.length ? cands : [pick], fx, "tr", inc, opt.rank, minTr); if (rb.list[0] && bsOk(rb.list[0], minTr, "tr")) pick = rb.list[0]; }
+      if (!pick || !bsOk(pick, minTr, "tr")) { fold.none = true; return fold; }
+      // The stretch after the cut = (up to its end) minus (up to the cut): counts and R add up.
+      const span = async c => {
+        const a = await bsScore(c, full), b = end ? (await bsScore(c, Object.assign({}, full, { cut: end, cut2: null, memo: {} }))).tr : a.st;
+        return { n: b.n - a.tr.n, tot: b.tot - a.tr.tot };
+      };
+      const t = await span(pick.cfg), c = await span(cur0);
+      Object.assign(fold, { cfg: pick.cfg, lines: bsDescribe(pick.cfg, inc, ctx), train: pick.tr, n: t.n, tot: t.tot, avg: t.n ? t.tot / t.n : null, cur: { n: c.n, tot: c.tot, avg: c.n ? c.tot / c.n : null } });
+      return fold;
+    }
+    // got (v.453): the parts worked out side by side (bsSplitRun), by name.
+    async function bsWalk(ctx, cur0, ref, inc, opt, mode, dates, got) {
       const out = { folds: [] };
       if (!inc.length) return out;
-      const at = f => dates[Math.max(0, Math.floor(dates.length * f) - 1)], base0 = BS_SAFE.base;
-      for (let k = 0; k < BS_WF.length && !BS.stop; k++) {
-        const cut = at(BS_WF[k]), end = k + 1 < BS_WF.length ? at(BS_WF[k + 1]) : null, trD = dates.filter(d => d <= cut);
-        const fold = { cut, from: dates.find(d => d > cut) || null, to: end || ctx.covTo || dates[dates.length - 1], nTrain: trD.length };
-        out.folds.push(fold);
-        if (trD.length < BS_FEW || !fold.from) { fold.few = true; continue; }
-        BS.prog.step = "Walk-forward " + (k + 1) + " of " + BS_WF.length + ": searching up to " + cut;
-        const fx = Object.assign({}, ctx, { cut, cut2: trD[Math.max(0, Math.floor(trD.length * BS_SPLIT) - 1)], memo: {} }), minTr = bsMinFor(trD.length);
-        const blind = bsRandom(ref, fx, inc, bsRng(20261227 + k));   // never your settings (see bsRun); Every mix tries them all, so it needs no start
-        BS_SAFE.base = bsBase(await bsScore(cur0, fx));   // yours up to this cut only
-        let pick = null, cands = null, m = mode;
-        if (m === "all") {
-          const ex = await bsEvery(ref, fx, inc, minTr, minTr, opt.rank);
-          if (ex.over) m = "deep";
-          else { cands = []; for (const c of ex.topTr) cands.push(await bsScore(c, fx)); cands.sort(bsCmp(opt.rank, "tr", minTr)); pick = cands[0] || null; }
-        }
-        if (m === "quick") { pick = await bsQuickOf(bsBlindOf(blind, fx, inc, 20261220 + k), fx, "tr", inc, minTr, opt.rank); cands = [pick]; }
-        if (m === "deep" || m === "thor") {
-          const wide = m === "thor", rnd = bsRng(20261220 + k), st = [blind];
-          for (let i = 0; i < (wide ? BS_STARTS_T : BS_STARTS); i++) st.push(bsRandom(ref, fx, inc, rnd));
-          st.push(...bsWide(blind, fx, inc));
-          const b = await bsPasses(st, fx, "tr", inc, minTr, opt.rank, wide, BS_CLIMBS_WF, 20261220 + k); pick = b.sc; cands = b.cands;
-        }
-        if (opt.rob && pick) { const rb = await bsRobust(cands && cands.length ? cands : [pick], fx, "tr", inc, opt.rank, minTr); if (rb.list[0] && bsOk(rb.list[0], minTr, "tr")) pick = rb.list[0]; }
-        if (!pick || !bsOk(pick, minTr, "tr")) { fold.none = true; continue; }
-        // The stretch after the cut = (up to its end) minus (up to the cut): counts and R add up.
-        const span = async c => {
-          const a = await bsScore(c, fx), b = end ? (await bsScore(c, Object.assign({}, fx, { cut: end, cut2: null, memo: {} }))).tr : a.st;
-          return { n: b.n - a.tr.n, tot: b.tot - a.tr.tot };
-        };
-        const t = await span(pick.cfg), c = await span(cur0);
-        Object.assign(fold, { cfg: pick.cfg, lines: bsDescribe(pick.cfg, inc, ctx), train: pick.tr, n: t.n, tot: t.tot, avg: t.n ? t.tot / t.n : null, cur: { n: c.n, tot: c.tot, avg: c.n ? c.tot / c.n : null } });
-      }
+      const base0 = BS_SAFE.base;
+      for (let k = 0; k < BS_WF.length && !(BS.stop && !got); k++) { const f = got ? got["wf" + k] : await bsWalkFold(k, ctx, cur0, ref, inc, opt, mode, dates); if (f) out.folds.push(f); }
       BS_SAFE.base = base0;
       const used = out.folds.filter(f => f.n != null);
       out.n = sum(used.map(f => f.n)); out.tot = sum(used.map(f => f.tot)); out.avg = out.n ? out.tot / out.n : null;
@@ -21665,37 +21778,91 @@
       out.cur = { n: cn, tot: ct, avg: cn ? ct / cn : null };
       return out;
     }
-    async function bsPhases(res, ctx, cur0, ref, inc, opt, mode) {
-      const out = { rows: [] };
-      if (!bsView(cur0, ctx).cryptoHere) { out.why = "nse"; return out; }
-      if (!ctx.raw.some(pr => !isNseSig(pr.signal) && bsPhaseOf(pr.signal))) { out.why = "nobtc"; return out; }
-      // The kind of day is held by bsPhase, so BTC day stays free: on a bullish day With trend means buys only. Every mix here runs on
-      // every day, as the best mix and yours beside it do, and the trades of that kind of day are what it is scored on (bsPairs).
-      const best = res.combo, dims = inc, cut = ctx.cut, base0 = BS_SAFE.base;
-      for (const p of BS_PHASES) {
-        if (BS.stop) break;
-        BS.prog.step = "Bull, bear and sideways: " + MKT_LABEL[p] + " days";
-        if (!BS.keepMemo) ctx.memo = {};
-        const on = g => bsPhaseOf(g) === p, bIn = bsEval(best.cfg, ctx, on, p), cIn = bsEval(cur0, ctx, on, p); BS_SAFE.base = bsBase(cIn);
-        const base = bsFix(bsPick(ref, { bsPhase: p }), ctx), alerts = bsWith(base, () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs));
-        const nTr = alerts.filter(pr => pr.signal.date <= cut).length;
-        const row = { k: p, alerts: alerts.length, nTrain: nTr, nTest: alerts.length - nTr, best: bIn.st, bestTr: bIn.tr, bestTe: bIn.te, cur: cIn.st };
-        out.rows.push(row);
-        if (alerts.length < BS_FEW) { row.few = true; continue; }
-        if (!dims.length) { row.none = true; continue; }
-        const minN = bsMinFor(alerts.length), minTr = bsMinFor(nTr), go = (st, sel, m) => mode === "quick" ? bsGreedy(st[0], ctx, sel, dims, m, opt.rank) : bsBeam(st, ctx, sel, dims, m, opt.rank, mode === "thor");
-        const wide = bsWide(base, ctx, dims), full = (await go([bsPick(best.cfg, { bsPhase: p }), base].concat(wide), "st", minN)).sc;
-        const st0 = bsBlindOf(bsRandom(base, ctx, dims, bsRng(20261227)), ctx, dims, 20261203);   // blind, as the fair test of the whole search
-        const fair = mode === "quick" ? await bsQuickOf(st0, ctx, "tr", dims, minTr, opt.rank) : (await go(st0, "tr", minTr)).sc;
-        row.minN = minN; row.minTrain = minTr;
-        if (bsOk(full, minN)) {
-          // day: the BTC day Use puts on the tab for a pick with none. That kind, where the tab then shows these very trades; All days,
-          // where the pick needs the other days too (its Losing phase, One trade per coin or Max trades counts them).
-          const mine = bsEval(full.cfg, ctx), of = x => JSON.stringify([x.keys, x.st.open]), day = full.cfg.mktFilter ? "" : of(bsEval(bsPick(full.cfg, { mktFilter: p, bsPhase: "" }), ctx)) === of(mine) ? p : "";
-          row.pick = { cfg: full.cfg, day, st: mine.st, tr: full.tr, te: full.te, diff: bsDiff(full.cfg, cur0, ctx.dims, ctx) };
+    // Why there is no bull / bear / sideways part here ("" = there is).
+    const bsPhaseWhy = (ctx, cur0) => !bsView(cur0, ctx).cryptoHere ? "nse" : !ctx.raw.some(pr => !isNseSig(pr.signal) && bsPhaseOf(pr.signal)) ? "nobtc" : "";
+    // The kind of day is held by bsPhase, so BTC day stays free: on a bullish day With trend means buys only. Every mix here runs on
+    // every day, as the best mix and yours beside it do, and the trades of that kind of day are what it is scored on (bsPairs).
+    function bsPhaseSet(p, ctx, cur0, ref) {
+      BS.prog.step = "Bull, bear and sideways: " + MKT_LABEL[p] + " days";
+      const on = g => bsPhaseOf(g) === p, cIn = bsEval(cur0, ctx, on, p); BS_SAFE.base = bsBase(cIn);
+      const base = bsFix(bsPick(ref, { bsPhase: p }), ctx), alerts = bsWith(base, () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs)), nTr = alerts.filter(pr => pr.signal.date <= ctx.cut).length;
+      return { on, cIn, base, n: alerts.length, nTr, minN: bsMinFor(alerts.length), minTr: bsMinFor(nTr) };
+    }
+    const bsPhaseGo = (st, x, sel, dims, m, opt, mode) => mode === "quick" ? bsGreedy(st[0], x, sel, dims, m, opt.rank) : bsBeam(st, x, sel, dims, m, opt.rank, mode === "thor");
+    // Its fair test: blind, as the fair test of the whole search, on the older 60% only. It does not hang on the best mix.
+    async function bsPhaseFair(p, ctx, cur0, ref, dims, opt, mode) {
+      const q = bsPhaseSet(p, ctx, cur0, ref); if (q.n < BS_FEW || !dims.length) return null;
+      const st = await bsBlindOf(await bsRandomSure(q.base, ctx, dims, bsRng(20261227)), ctx, dims, 20261203), x = Object.assign({}, ctx, { memo: {}, upTo: true });
+      const f = mode === "quick" ? await bsQuickOf(st, x, "tr", dims, q.minTr, opt.rank) : (await bsPhaseGo(st, x, "tr", dims, q.minTr, opt, mode)).sc;
+      const s = await bsScore(f.cfg, Object.assign({}, ctx, { memo: {} }));
+      return { cfg: s.cfg, tr: s.tr, te: s.te };
+    }
+    // The best mix and your settings on those days, and the best found for them.
+    async function bsPhaseBest(p, best, ctx, cur0, ref, dims, opt, mode) {
+      const q = bsPhaseSet(p, ctx, cur0, ref); await bsScore(best, ctx); const bIn = bsEval(best, ctx, q.on, p), x = Object.assign({}, ctx, { memo: {} });
+      const row = { k: p, alerts: q.n, nTrain: q.nTr, nTest: q.n - q.nTr, best: bIn.st, bestTr: bIn.tr, bestTe: bIn.te, cur: q.cIn.st };
+      if (q.n < BS_FEW) { row.few = true; return row; }
+      if (!dims.length) { row.none = true; return row; }
+      const full = (await bsPhaseGo([bsPick(best, { bsPhase: p }), q.base].concat(await bsWide(q.base, ctx, dims)), x, "st", dims, q.minN, opt, mode)).sc;
+      row.minN = q.minN; row.minTrain = q.minTr;
+      if (bsOk(full, q.minN)) {
+        // day: the BTC day Use puts on the tab for a pick with none. That kind, where the tab then shows these very trades; All days,
+        // where the pick needs the other days too (its Losing phase, One trade per coin or Max trades counts them).
+        const mine = bsEval(full.cfg, ctx), of = y => JSON.stringify([y.keys, y.st.open]), day = full.cfg.mktFilter ? "" : of(bsEval(bsPick(full.cfg, { mktFilter: p, bsPhase: "" }), ctx)) === of(mine) ? p : "";
+        row.pick = { cfg: full.cfg, day, st: mine.st, tr: full.tr, te: full.te, diff: bsDiff(full.cfg, cur0, ctx.dims, ctx) };
+      }
+      return row;
+    }
+    // ---- one search shared by the helpers (v.453, lakky 2026-12-29: a fib search took "49 minutes, and so far it is not done") ----
+    // The walk-forward's four searches and the market days' six each stand on their own (their own dates, random starts and scores), and
+    // were done one after the other on one core. With 2 or 3 searches at a time (bsLanes) the other helpers take them while the first looks
+    // for the best mix; the first then takes what is left. The numbers are the same whoever works them out.
+    // A part by its name: wf0-3, fair-bull ..., best-bull ... (these start from the best mix, so they come last).
+    const bsSplitParts = (opt, days) => (opt.wf ? BS_WF.map((x, k) => "wf" + (BS_WF.length - 1 - k)) : []).concat(days ? BS_PHASES.map(p => "fair-" + p) : []);
+    const bsSplitOne = (id, best, a) => { const [ctx, cur0, ref, inc, opt, mode, dates] = a, p = id.split("-"); return !inc.length || !id.startsWith("wf") && bsPhaseWhy(ctx, cur0) ? null : id.startsWith("wf") ? bsWalkFold(+id.slice(2), ctx, cur0, ref, inc, opt, mode, dates) : p[0] === "fair" ? bsPhaseFair(p[1], ctx, cur0, ref, inc, opt, mode) : bsPhaseBest(p[1], best, ctx, cur0, ref, inc, opt, mode); };
+    // In a helper: asks the page for a part, works it out, hands it over with the next ask, until the page says that is all (every part's
+    // answer, for the first helper). first: { best, days }.
+    async function bsSplitRun(a, first) {
+      const base0 = BS_SAFE.base;
+      let q = await BS.split({ first: first || null });
+      while (q.id) { const v = await bsSplitOne(q.id, q.best, a); BS_SAFE.base = base0; q = await BS.split({ id: q.id, v }); }
+      return q.all;
+    }
+    // In the page: hands the parts out. hs: the helpers, the first one runs the search. The page's own list of parts (Q), who does what (h.part).
+    function bsSplitter(hs, opt, days) {
+      const X = { Q: bsSplitParts(opt, days), got: {}, wait: [], best: null, all: 0, main: hs[0], out: false };
+      X.all = X.Q.length + (days ? BS_PHASES.length : 0);
+      const say = (h, m) => { X.wait = X.wait.filter(x => x !== h); h.w.postMessage({ ans: m }); };
+      X.serve = () => {
+        const busy = () => hs.some(h => h.part);
+        for (const h of X.wait.slice().sort((a, b) => (b === X.main) - (a === X.main))) {
+          if (h === X.main && (X.out || BS.stop)) { say(h, { all: X.got }); continue; }
+          if (BS.stop) continue;
+          const id = X.Q.shift();
+          if (id) { h.part = id; say(h, { id, best: X.best }); } else if (h === X.main && !busy()) say(h, { all: X.got });
         }
-        row.fair = { cfg: fair.cfg, train: fair.tr, test: fair.te, lines: bsDescribe(fair.cfg, ctx.dims, ctx) };
-        row.v = bsVerdictOf(row.fair.train, row.fair.test, minTr);
+      };
+      X.ask = (h, m) => {
+        if (m.id) { X.got[m.id] = m.v; h.part = ""; }
+        if (m.first) { X.best = m.first.best; if (!m.first.wf) X.Q = X.Q.filter(id => !id.startsWith("wf")); X.Q = m.first.days ? X.Q.concat(BS_PHASES.map(p => "best-" + p)) : X.Q.filter(id => id.startsWith("wf")); X.all = Object.keys(X.got).length + X.Q.length + hs.filter(x => x.part).length; }
+        X.wait.push(h); X.serve();
+      };
+      // A helper that failed gives its part back.
+      X.drop = h => { const i = hs.indexOf(h); if (i > 0) hs.splice(i, 1); X.wait = X.wait.filter(x => x !== h); if (h.part) X.Q.unshift(h.part); h.part = h.job = null; try { h.w.terminate(); } catch (e) { /* gone */ } X.serve(); };
+      return X;
+    }
+    async function bsPhases(res, ctx, cur0, ref, inc, opt, mode, got) {
+      const out = { rows: [] }, why = bsPhaseWhy(ctx, cur0);
+      if (why) { out.why = why; return out; }
+      const base0 = BS_SAFE.base;
+      for (const p of BS_PHASES) {
+        if (BS.stop && !got) break;
+        const row = got ? got["best-" + p] : await bsPhaseBest(p, res.combo.cfg, ctx, cur0, ref, inc, opt, mode); if (!row) continue;
+        out.rows.push(row);
+        if (row.few || row.none) continue;
+        const f = got ? got["fair-" + p] : await bsPhaseFair(p, ctx, cur0, ref, inc, opt, mode); if (!f) continue;
+        row.fair = { cfg: f.cfg, train: f.tr, test: f.te, lines: bsDescribe(f.cfg, ctx.dims, ctx) };
+        row.v = bsVerdictOf(row.fair.train, row.fair.test, row.minTrain);
       }
       BS_SAFE.base = base0;
       // Switching by the kind of day vs one setting for every day, both found on the older 60% only and read on the
@@ -21783,7 +21950,7 @@
     }
     // Quick from more than one start: one setting at a time from each, the best of them. One random start alone often ends outside every
     // limit, and the walk-forward then has no pick. bsBlindOf: starts neither your settings nor a saved strategy had a part in.
-    const bsBlindOf = (c, ctx, inc, seed) => { const rnd = bsRng(seed); return [c, bsRandom(c, ctx, inc, rnd), bsRandom(c, ctx, inc, rnd)].concat(bsWide(c, ctx, inc)); };
+    const bsBlindOf = async (c, ctx, inc, seed) => { const rnd = bsRng(seed); return [c, await bsRandomSure(c, ctx, inc, rnd), await bsRandomSure(c, ctx, inc, rnd)].concat(await bsWide(c, ctx, inc)); };
     async function bsQuickOf(starts, ctx, sel, inc, minN, rank) {
       const got = [];
       for (const c of starts) { if (BS.stop && got.length) break; got.push((await bsGreedy(c, ctx, sel, inc, minN, rank)).sc); }
@@ -21880,7 +22047,7 @@
         // a search started first waits for them (at most 10 s; offline it goes on without them).
         await bsBtcReady();
         const opt = bsOpt(); bsSafeSet(opt);
-        BS.prog.plan = bsPlan({ mode: bsPaceKey(opt), rob: opt.rob, wf: opt.wf, days: !BS.noPhases });
+        BS.prog.plan = bsPlan({ mode: bsPaceKey(opt), rob: opt.rob, wf: opt.wf, days: !BS.noPhases, lanes: BS.split ? BS.lanes : 1 });
         let cur0 = bsCmpStart(bsSnap(), opt); const ctx = bsCtx(cur0, bsRangeOf(opt)), all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
         BS_SAFE.mc = opt.mc; BS_SAFE.from = range.from;
         await bsReadMonths(raw);
@@ -21943,7 +22110,7 @@
         for (const dim of dims) {
           if (BS.stop) break;
           BS.prog.f = dims.indexOf(dim) / dims.length;
-          const baseC = dim.rule && dim.id !== "tgt" ? ref : cur0, opts = bsOptions(dim, baseC, ctx), row = { id: dim.id, label: dim.label, rule: !!dim.rule, locked: inc.indexOf(dim) === -1, now: (dim.nowText || dim.text)(baseC), nowKey: dim.key(baseC), opts: [] };
+          const baseC = dim.rule && dim.id !== "tgt" ? ref : cur0, opts = await bsSure(() => bsOptions(dim, baseC, ctx)), row = { id: dim.id, label: dim.label, rule: !!dim.rule, locked: inc.indexOf(dim) === -1, now: (dim.nowText || dim.text)(baseC), nowKey: dim.key(baseC), opts: [] };
           for (const o of opts) { const s = await bsScore(o.cfg, ctx); row.opts.push({ label: o.label, key: o.key, cfg: o.cfg, st: s.st, tr: s.tr, te: s.te, left: s.left, now: o.now }); }
           // One option only: nothing else is possible with the other settings as they are (the row says why).
           if (row.opts.length < 2) row.only = dim.why ? dim.why(baseC, ctx) : "no other option has alerts here";
@@ -21957,9 +22124,11 @@
         // 2) every setting it may change, together (the others stay from here on: bsUni)
         ctx.stay = dims.filter(d => inc.indexOf(d) === -1).map(d => d.id); ctx.U = {}; ctx.F = new Map(); ctx.R = new Map();
         if (ctx.share) { const k = all0.keep; if (k.U) { ctx.U = k.U; ctx.F = k.F; ctx.R = k.R; } else { k.U = ctx.U; k.F = ctx.F; k.R = ctx.R; } }
+        // A helper beside the first one (bsSplitRun): it is here for the parts of the search it is handed, not for the search.
+        if (BS.side) { await bsSplitRun([ctx, cur0, ref, inc, opt, opt.mode, dates]); return; }
         // Where every check on part of the dates starts (v.440): a random mix, never your settings or a saved strategy. Those were picked with
         // the newest 40% in view, and a search that starts there finds them again (audit, 2026-12-27: +0.37R a trade against +0.02 to +0.20R).
-        const blind = bsRandom(ref, ctx, inc, bsRng(20261227));
+        const blind = await bsRandomSure(ref, ctx, inc, bsRng(20261227));
         let full = null, trS = null, trCands = null, mode = opt.mode;
         // A filter that stays was picked with every date in view, the newest 40% too: no blind start takes that out of the checks (v.440).
         const kept = dims.filter(d => inc.indexOf(d) === -1 && !d.rule && ["chan", "mkt", "asset"].indexOf(d.id) === -1 && String(d.key(ref)) !== String(d.key(bsPick(ref, BS_NOFILT)))).map(d => d.label);
@@ -21985,7 +22154,7 @@
             BS.prog.step = "Quick: one setting at a time";
             full = five ? await bsQuickOf(five.list.map(x => x.cfg), ctx, "st", inc, res.minN, opt.rank) : (await bsGreedy(ref, ctx, "st", inc, res.minN, opt.rank)).sc;
             BS.prog.step = "Out-of-sample check: the same search on the older 60% only";
-            trS = await bsQuickOf(bsBlindOf(blind, ctx, inc, 20261203), ctx, "tr", inc, res.minTrain, opt.rank);
+            trS = await bsQuickOf(await bsBlindOf(blind, ctx, inc, 20261203), ctx, "tr", inc, res.minTrain, opt.rank);
           }
           if (mode === "deep" || mode === "thor") {
             const wide = mode === "thor", nS = wide ? BS_STARTS_T : BS_STARTS, rnd = bsRng(20261202), starts = [ref];
@@ -21994,15 +22163,15 @@
             if (five) starts.push(...bsFiveMix(five, inc));
             res.dims.forEach(r => { const d = inc.find(x => x.id === r.id); if (d && r.bestBy && !r.only) mix[d.k] = JSON.parse(JSON.stringify(r.bestBy.cfg[d.k])); });
             starts.push(mix);
-            for (let i = 0; i < nS; i++) starts.push(bsRandom(ref, ctx, inc, rnd));
-            starts.push(...bsWide(ref, ctx, inc));
+            for (let i = 0; i < nS; i++) starts.push(await bsRandomSure(ref, ctx, inc, rnd));
+            starts.push(...await bsWide(ref, ctx, inc));
             BS.prog.step = (wide ? "Thorough" : "Deep") + ": every setting together";
             full = (await bsPasses(starts, ctx, "st", inc, res.minN, opt.rank, wide, BS_CLIMBS, 20261202)).sc;
             // The check may not start from anything the newest 40% helped pick (each setting's own best did).
             // Nor from your settings or a saved strategy (blind): random mixes only.
             const st2 = [blind];
-            for (let i = 0; i < nS; i++) st2.push(bsRandom(ref, ctx, inc, rnd));
-            st2.push(...bsWide(blind, ctx, inc));
+            for (let i = 0; i < nS; i++) st2.push(await bsRandomSure(ref, ctx, inc, rnd));
+            st2.push(...await bsWide(blind, ctx, inc));
             BS.prog.step = "Out-of-sample check: " + (wide ? "Thorough" : "Deep") + " on the older 60% only";
             const tb = await bsPasses(st2, ctx, "tr", inc, res.minTrain, opt.rank, wide, BS_CLIMBS, 20261203);
             trS = tb.sc; trCands = tb.cands;
@@ -22020,7 +22189,7 @@
         const rnd2 = bsRng(20261114), rows = [], rdims = inc.filter(d => d.id !== "sl" && d.id !== "hold");
         res.luckMin = bsLuckMin(res.split.nTrain, res.split.nTest);
         for (let i = 0; i < BS_RANDOM * 4 && rows.length < BS_RANDOM && rdims.length && !BS.stop; i++) {
-          const s = await bsScore(bsRandom(ref, ctx, rdims, rnd2), ctx);
+          const s = await bsScore(await bsRandomSure(ref, ctx, rdims, rnd2), ctx);
           if (s.tr.n >= res.luckMin && s.te.n >= res.luckMin) rows.push({ a: s.tr, b: s.te });
           BS.prog.f = Math.max(rows.length / BS_RANDOM, (i + 1) / (BS_RANDOM * 4));
         }
@@ -22146,7 +22315,7 @@
           if (BS.stop) break;
           BS.prog.f = inc.indexOf(d) / inc.length;
           const list = [];
-          for (const o of bsOptions(d, b.cfg, ctx).filter(o => !(d.id === "tgt" && !o.cfg.sigTgt))) { const s = await bsScore(o.cfg, ctx); list.push({ label: o.label, now: o.now, st: s.st, left: s.left }); }
+          for (const o of (await bsSure(() => bsOptions(d, b.cfg, ctx))).filter(o => !(d.id === "tgt" && !o.cfg.sigTgt))) { const s = await bsScore(o.cfg, ctx); list.push({ label: o.label, now: o.now, st: s.st, left: s.left }); }
           if (list.length > 1) res.near.push({ id: d.id, label: d.label, opts: list });
         }
         // 7) what the numbers rest on: the alerts, the trades, and why the others made none
@@ -22156,9 +22325,13 @@
         // The scored mixes are not needed any more: the parts below score their own (v.380; the tests keep them to look at: BS.keepMemo).
         if (!BS.keepMemo) ctx.memo = {}; [pool0, pool1, pool, okAll, okPool, pacePool].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
         // 7b) walk-forward: the same search (and pick) on the past only, traded on the stretch after it, 4 times
-        res.wf = opt.wf ? await bsWalk(ctx, cur0, ref, inc, opt, mode, dates) : null;
+        // With more helpers (BS.split) these are shared out, and most are done by now.
+        const days = !BS.noPhases && !bsPhaseWhy(ctx, cur0);
+        if (BS.split) BS.prog.step = "Walk-forward and market days, side by side";
+        const got = BS.split ? await bsSplitRun([ctx, cur0, ref, inc, opt, mode, dates], { best: res.combo.cfg, days, wf: opt.wf && inc.length > 0 }) : null;
+        res.wf = opt.wf ? await bsWalk(ctx, cur0, ref, inc, opt, mode, dates, got) : null;
         // 8) bull, bear and sideways BTC days: the best mix on each, and a search of its own for each
-        res.phases = BS.noPhases ? { rows: [] } : await bsPhases(res, ctx, cur0, ref, inc, opt, mode);
+        res.phases = BS.noPhases ? { rows: [] } : await bsPhases(res, ctx, cur0, ref, inc, opt, mode, got);
         BS.prog.step = "Done";
         res.laps = laps.filter(x => x[1] >= 0);
         res.evals = BS.prog.evals;
@@ -22206,7 +22379,7 @@
     // as it is; With / Against trend stays (on that kind of day it means buys or sells only).
     function bsUsePhase(k) { const p = BS.res && BS.res.phases && BS.res.phases.rows.find(x => x.k === k); if (p && p.pick) bsUseCfg(Object.assign({}, p.pick.cfg, { mktFilter: p.pick.cfg.mktFilter || p.pick.day, bsPhase: "" }), { v: p.v, test: p.fair.test }); }
     function bsPick1(i) { BS.pick = i; if (plOn()) { (BS.pg = BS.pg || {}).mon = null; return vwSet('best', 'rep'); } BS.fold.rep = true; renderBestCard(); const el = document.getElementById('sigBestReport'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-    function bsCancel() { BS.stop = true; const a = BS.all; if (BS.lone) BS.lone.w.postMessage({ stop: 1 }); if (a && a.running) { a.stop = true; (a.helpers || []).forEach(h => h.w.postMessage({ stop: 1 })); } }
+    function bsCancel() { BS.stop = true; const a = BS.all; if (BS.lone) { (BS.lone.sides || [BS.lone]).forEach(h => h.w.postMessage({ stop: 1 })); if (BS.lone.split) BS.lone.split.serve(); } if (a && a.running) { a.stop = true; (a.helpers || []).forEach(h => h.w.postMessage({ stop: 1 })); } }
     // Compare every way (lakky, 2026-12-20: "best results of each best means and also of search"): the search with your
     // options once for each Best means (your search kind) and once for each search kind (your Best means), on the same
     // alerts; a pair already run is not run again. Bull / bear / sideways is left out of these runs (it is its own
@@ -22222,7 +22395,7 @@
     // (bsHelper), 1 to 3 at a time, and the page only draws how far they are. A search does not hang on the others, so the numbers are the
     // same. A helper that fails gives its search back; where none can run, the page does it as before.
     function bsAway() { return typeof Worker !== "undefined"; }
-    // A mark on this device while Compare every way runs, taken off when it ends or the page is closed. Found at the next visit = the
+    // A mark on this device while Compare every way (or one search with helpers beside it, bsGo) runs, taken off when it ends or the page is closed. Found at the next visit = the
     // browser stopped the page (out of memory): from then on one search less at a time (BS.died: how many it does now).
     const BS_RUN_KEY = "vj.bsRun";
     let bsBeatAt = 0;
@@ -22236,7 +22409,7 @@
       bsBeat(false); BS.died = Math.max(1, Math.min(BS_LANES, m.n) - 1 || 1);
       try { localStorage.setItem(BS_LANES_KEY, String(BS.died)); } catch (e) { /* the default */ }
     }
-    window.addEventListener("pagehide", () => { if (BS.all && BS.all.running) bsBeat(false); });
+    window.addEventListener("pagehide", () => { if (BS.all && BS.all.running || BS.lone) bsBeat(false); });
     // Before a helper starts: BTC's candles (at most 10 s) and the prices, so each starts with a copy and none reads them again.
     async function bsWarm() {
       BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
@@ -22261,6 +22434,7 @@
         const d = e.data;
         if (d.prog) { if (h.job) { h.prog = Object.assign(d.prog, { at: Date.now() - (d.prog.age || 0) }); on.prog(); } }
         else if (d.pace) bsPaceSave(d.pace[0], d.pace[1]);
+        else if (d.ask) on.ask(d.ask);
         else if (d.bad) on.fail(d.bad);
         else if (d.row && h.job) on.row(d);
       };
@@ -22268,7 +22442,8 @@
     // The card's progress is this helper's.
     function bsMirror(h) {
       const q = h && h.prog, was = BS.prog; if (!q) return;
-      BS.prog = { evals: q.evals, reads: q.reads, step: q.step, round: q.round, total: q.total, done: q.done, f: q.f, took: q.took, plan: q.plan, t0: h.t0, at: q.at, pc: was && was.t0 === h.t0 ? was.pc : 0 };
+      const S = h.split, on = S ? h.sides.filter(x => x !== h && x.prog) : [], add = k => q[k] + sum(on.map(x => x.prog[k]));
+      BS.prog = { evals: add("evals"), reads: add("reads"), step: q.step, round: q.round, total: q.total, done: q.done, f: S && /^(Walk|Bull)/.test(q.step) ? Object.keys(S.got).length / S.all : q.f, took: q.took, plan: q.plan, t0: h.t0, at: q.at, pc: was && was.t0 === h.t0 ? was.pc : 0 };
     }
     // A result with what the card reads beside it, to send, to keep (bsPastSave) and to show again (bsShow).
     const BS_CX = ["range", "start", "cut", "cut2", "covTo", "nowMs", "indPart"];
@@ -22288,15 +22463,20 @@
       const sig = bsSig(), job = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null;
       bsFresh(); BS.busy = true; if (plOn()) plBsOpen("best");
       let got = null, h = null;
-      const end = () => { if (h) try { h.w.terminate(); } catch (e) { /* gone */ } BS.lone = null; };
+      const hs = [], end = () => { hs.concat(h || []).forEach(x => { try { x.w.terminate(); } catch (e) { /* gone */ } }); if (BS.lone && BS.lone.split) bsBeat(false); BS.lone = null; };
       try {
         const warm = bsWarm(); renderBestCard(); await warm;
         h = BS.stop ? null : bsHelper(false, true);
         if (h) {
-          BS.lone = h; h.job = { mode: bsOpt().mode }; h.t0 = Date.now();
+          BS.lone = h; h.job = { mode: bsOpt().mode }; h.t0 = Date.now(); hs.push(h);
+          // Others beside it for the walk-forward and the market days, as many as your Searches at a time (bsSplitRun). Every mix keeps to one.
+          const o = bsOpt(), slim = o.off.indexOf("chan") !== -1 && o.off.indexOf("mkt") !== -1;
+          for (let i = 1; i < bsLanes() && o.mode !== "all"; i++) { const x = bsHelper(slim, true); if (!x) break; x.job = { side: 1 }; x.t0 = Date.now(); hs.push(x); }
+          const X = h.split = hs.length > 1 ? bsSplitter(hs, o, true) : null; h.sides = hs;
           got = await new Promise(res => {
-            bsListen(h, { fail: why => { BS.lonely = why; res(null); }, prog: () => { bsMirror(h); renderBestCard(); }, row: d => res(d.full) });
-            h.w.postMessage({ job, full: 1 });
+            bsListen(h, { fail: why => { BS.lonely = why; res(null); }, prog: () => { if (X) bsBeat(true); bsMirror(h); renderBestCard(); }, row: d => res(d.full), ask: m => X.ask(h, m) });
+            h.w.postMessage({ job, full: 1, split: X ? hs.length : 0 });
+            hs.slice(1).forEach(x => { bsListen(x, { fail: why => { BS.lonely = why; X.drop(x); }, prog: () => renderBestCard(), row: () => {}, ask: m => X.ask(x, m) }); x.w.postMessage({ job, full: 1, split: hs.length, side: 1 }); });
             // Stopped: it hands over the best it had by then (at most 20 s).
             const t = setInterval(() => { if (BS.lone !== h) return clearInterval(t); if (BS.stop) { h.stopAt = h.stopAt || Date.now(); if (Date.now() - h.stopAt > 20000) res(null); } }, 500);
           });
@@ -22598,7 +22778,7 @@
     function bsLanesHtml(run, label) {
       if (typeof Worker === "undefined") return "";
       const on = bsLanes();
-      return '<div id="sigBestLanes" class="bs-lanes" title="More at a time is quicker, and uses more of the processor and about 1 GB of memory each. If the laptop gets slow, pick 1."><span>' + (label || 'Searches at a time') + '</span>' + [1, 2, 3].map(n => '<button type="button" class="pl-chip' + (n === on ? ' on' : '') + '" aria-pressed="' + (n === on) + '"' + (run ? ' disabled' : '') + ' onclick="bsLanesSet(' + n + ')">' + n + '</button>').join('') + '</div>';
+      return '<div id="sigBestLanes" class="bs-lanes" title="More at a time is quicker, and uses more of the processor and about 1 GB of memory each. One search uses them for its walk-forward and market days; Every way runs that many searches side by side. If the laptop gets slow, pick 1."><span>' + (label || 'Searches at a time') + '</span>' + [1, 2, 3].map(n => '<button type="button" class="pl-chip' + (n === on ? ' on' : '') + '" aria-pressed="' + (n === on) + '"' + (run ? ' disabled' : '') + ' onclick="bsLanesSet(' + n + ')">' + n + '</button>').join('') + '</div>';
     }
     // A helper: this page's own code in a Web Worker, with a stand-in for the page and a copy of the alerts, prices and settings as they are
     // now. It never saves, syncs or draws: those are switched off in it (bsHelperMain). null: this browser cannot.
@@ -22658,14 +22838,17 @@
         try { localStorage.setItem(BS_PACE_KEY, JSON.stringify(d.pace)); } catch (e) { /* the measured shares do */ }
         BS.all = { rows: [], ways: [], took: {}, keep: null, running: true, total: 1 }; BS.noPhases = true;
       };
-      let line = Promise.resolve();
+      let line = Promise.resolve(), told = null;
       onmessage = e => {
         const d = e.data;
+        if (d.ans) { const f = told; told = null; if (f) f(d.ans); return; }
         if (d.stop) { BS.stop = true; if (BS.all) BS.all.stop = true; return; }
         line = line.then(async () => {
           if (d.hand) { take(d.hand); if (d.alone) BS.all = null; return; }
           state.ui.bsOpt = d.job; sent = 0; BS.noPhases = !d.full;
+          BS.lanes = d.split || 0; BS.side = !!d.side; BS.split = d.split ? m => new Promise(res => { told = res; postMessage({ ask: m }); }) : null;
           await bsRun();
+          if (d.side) { if (BS.res && BS.res.err) throw new Error(BS.res.err); return; }
           const row = bsAllRow(BS.res); if (BS.all) BS.all.rows.push(row);
           postMessage({ row, full: d.full ? bsPack() : null });
           BS.res = BS.ctx = null;
@@ -23443,7 +23626,8 @@
     // (seconds), or from BS_PACE0 (measured on lakky's 1D trendlines); how fast this search runs against that is read from the
     // parts done so far, so the time settles as it goes.
     const BS_PARTS = [["ind", /^Reading /], ["each", BS_STEPS[0]], ["main", BS_STEPS[1]], ["oos", BS_STEPS[2]], ["rob1", BS_STEPS[3]], ["luck", BS_STEPS[4]], ["top", /^The top/], ["rob2", /^Robust pick: every/], ["real", /^Realistic/], ["near", BS_STEPS[6]],
-      ["wf1", /^Walk-forward 1/], ["wf2", /^Walk-forward 2/], ["wf3", /^Walk-forward 3/], ["wf4", /^Walk-forward 4/], ["d1", /^Bull, bear and sideways: Bull/], ["d2", /^Bull, bear and sideways: Bear/], ["d3", /^Bull, bear and sideways: Side/]];
+      ["wf1", /^Walk-forward 1/], ["wf2", /^Walk-forward 2/], ["wf3", /^Walk-forward 3/], ["wf4", /^Walk-forward 4/], ["d1", /^Bull, bear and sideways: Bull/], ["d2", /^Bull, bear and sideways: Bear/], ["d3", /^Bull, bear and sideways: Side/], ["par", /^Walk-forward and/]];
+    const BS_PAR = /^(wf|d)\d$/;   // the parts the helpers share (bsSplitRun): one part, "par", in the plan of such a search
     const BS_PACE0 = {
       quick: { ind: 1, each: 11, main: 10, oos: 6, rob1: 1, luck: 100, top: 1, rob2: 11, real: 20, near: 1, wf1: 8, wf2: 16, wf3: 8, wf4: 7, d1: 16, d2: 14, d3: 1 },
       deep: { ind: 1, each: 15, main: 75, oos: 38, rob1: 4, luck: 26, top: 1, rob2: 12, real: 20, near: 1, wf1: 44, wf2: 43, wf3: 44, wf4: 43, d1: 67, d2: 50, d3: 1 },
@@ -23451,7 +23635,7 @@
       perfect: { ind: 1, each: 60, main: 400, oos: 450, rob1: 8, luck: 25, top: 1, rob2: 40, real: 40, near: 1, wf1: 300, wf2: 320, wf3: 380, wf4: 380, d1: 420, d2: 290, d3: 45 } };
     const bsPaceKey = o => o.rank === "perfect" ? "perfect" : o.mode;   // Perfect takes its own time
     const BS_PACE_KEY = "vj.bsPace";
-    const bsPartOf = s => (BS_PARTS.find(x => x[1].test(s)) || [""])[0];
+    const bsPartOf = s => { const k = (BS_PARTS.find(x => x[1].test(s)) || [""])[0]; return BS_PAR.test(k) && BS.prog && BS.prog.plan && BS.prog.plan.par ? "par" : k; };
     function bsPaceRead() { try { const v = JSON.parse(localStorage.getItem(BS_PACE_KEY) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
     function bsPaceSave(mode, t) { try { const v = bsPaceRead(); v[mode] = t; localStorage.setItem(BS_PACE_KEY, JSON.stringify(v)); } catch (e) { /* no room: the measured shares do */ } }
     // The parts this search will run, with the seconds each is expected to take.
@@ -23459,7 +23643,11 @@
       const had = bsPaceRead()[o.mode], base = BS_PACE0[o.mode] || BS_PACE0.deep, num = v => typeof v === "number" && isFinite(v) && v >= 0;
       const use = k => (k !== "rob1" && k !== "rob2" || o.rob) && (!/^wf/.test(k) || o.wf) && (!/^d\d/.test(k) || o.days);
       const known = had && typeof had === "object" ? sum(Object.keys(base).filter(k => num(had[k])).map(k => had[k])) / Math.max(1e-9, sum(Object.keys(base).filter(k => num(had[k])).map(k => base[k]))) : 0;
-      return { mode: o.mode, known: known > 0, parts: BS_PARTS.map(x => x[0]).filter(k => k in base && use(k)).map(k => ({ k, w: known > 0 && num(had[k]) ? had[k] : base[k] * (known > 0 ? known : 1) })) };
+      const parts = BS_PARTS.map(x => x[0]).filter(k => k in base && use(k)).map(k => ({ k, w: known > 0 && num(had[k]) ? had[k] : base[k] * (known > 0 ? known : 1) }));
+      const one = parts.filter(x => !BS_PAR.test(x.k)), shared = parts.filter(x => BS_PAR.test(x.k)), W = l => l.reduce((t, x) => t + x.w, 0), n = o.lanes || 1;
+      if (n < 2 || !shared.length) return { mode: o.mode, known: known > 0, parts };
+      // Shared out: what is left once the first helper is through, never less than the last market days (a third of theirs).
+      return { mode: o.mode, known: known > 0, par: n, parts: one.concat({ k: "par", w: Math.max(W(shared.filter(x => x.k[0] === "d")) / 3, (W(one) + W(shared)) / n - W(one), 1) }) };
     }
     // Seconds left of the search running (null: too early to say). Pure: plan, the seconds each part done took, the part it is on,
     // the seconds in it, and how far that part is (0-1, null when it cannot tell).
@@ -23509,7 +23697,7 @@
       p.pc = Math.max(p.pc || 0, Math.min(0.99, pc));   // never backwards
       const cl = v => v < 90 ? Math.round(v) + "s" : Math.floor(v / 60) + " min " + Math.round(v % 60) + "s";
       return { pc: (p.pc * 100).toFixed(1), left: bsLeftTxt(left),
-        more: all ? (a.helpers || []).filter(h => h.job && h !== a.lead).map(h => '<p class="bs-lane"><b>' + esc(h.job.label) + '</b> · ' + (h.prog ? esc(h.prog.step) + (h.prog.round ? ' · round ' + h.prog.round : '') + ' · ' + Math.round(h.prog.pc) + '%' : 'Starting') + '</p>').join('') : '',
+        more: all ? (a.helpers || []).filter(h => h.job && h !== a.lead).map(h => '<p class="bs-lane"><b>' + esc(h.job.label) + '</b> · ' + (h.prog ? esc(h.prog.step) + (h.prog.round ? ' · round ' + h.prog.round : '') + ' · ' + Math.round(h.prog.pc) + '%' : 'Starting') + '</p>').join('') : BS.lone && BS.lone.split ? BS.lone.sides.filter(h => h !== BS.lone && h.part && h.prog).map(h => '<p class="bs-lane"><b>At the same time</b> · ' + esc(h.prog.step) + (h.prog.round ? ' · round ' + h.prog.round : '') + '</p>').join('') : '',
         head: (all ? '<b>Compare every way ' + (a.helpers && a.helpers.length ? (a.done || 0) + ' of ' + a.total + ' done, ' + a.helpers.filter(h => h.job).length + ' searching now' + (a.now ? '</b> · <b>' + esc(a.now) : '') : ((a.done || 0) + 1) + ' of ' + a.total + ' (' + esc(a.now || '') + ')') + '</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + SR.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : ''),
         foot: p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + cl(all && a.t0 ? (Date.now() - a.t0) / 1000 : s) + ' so far' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') };
     }
@@ -32571,6 +32759,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.453', pr: 356, title: 'Best settings: one search 3x faster', pts: ['Find best settings now does its walk-forward and its bull, bear and sideways searches side by side, and no longer works out trades after the dates it is testing.', 'Fixed: with Max trades, One trade per coin or News trades on, the walk-forward or the market days could end on another mix, depending on what was searched before. The same search now gives the same answer every time.', 'Options → Processor cores for a search (1, 2, 3) sets how much of your laptop it may use. Pick 1 if it gets slow.'] },
       { v: '2026-12-29.452', pr: 355, title: 'Best settings: Indian filters', pts: ['With Indian alerts alone in view, the search now tries Stocks (Top 10 to 200), Nifty day, Nifty move and Nifty volatility. Before, it left them as you had them.', 'A crypto search does not list them, and an Indian one still skips Coins and every BTC filter.', 'Indian candles: the last session no longer goes missing from the daily chart on a late run, and one Bosch day with mixed prices is right.'] },
       { v: '2026-12-29.451', pr: 354, title: 'Number check: two false alarms gone', pts: ['The daily check said the Auto trade alerts do not add up. They do: one candle through two lines is one alert there, and the check counted both.', 'It also said the bot missed gold and silver alerts. Your live strategy trades crypto only, so the bot leaves them out on purpose.', 'No number in the journal changes.'] },
       { v: '2026-12-29.450', pr: 353, title: 'Signals: strategy settings behind Show settings', pts: ['The long line with every filter and rule of your strategy is closed now. Tap Show settings to read it, Hide settings to close it. It stays the way you leave it.', 'The number on Filters still says how many are changed. A note still shows when your live strategy and its slot differ.', 'iPhone: the dates button in Signals says Dates, not A...'] },
@@ -36577,7 +36766,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     }
     const plSecs = t => t < 90 ? Math.round(t) + 's' : Math.round(t / 60) + ' min';
     // The parts of the search running, ticked off as they end: how long each took, and about how long the ones left take.
-    const PL_BSP = [['Read the daily candles', 'ind'], ['Try each setting on its own', 'each'], ['Try settings together', 'main'], ['Fair test: search the older 60% only', 'oos', 'rob1'], ['Luck check: random mixes', 'luck'], ['Rank the best mixes and their neighbours', 'top', 'rob2'], ['Realistic: 2020 to 2023', 'real'], ['How steady the best one is', 'near'], ['Walk-forward: 4 searches on the past', 'wf1', 'wf2', 'wf3', 'wf4'], ['Bull, bear and sideways days', 'd1', 'd2', 'd3']];
+    const PL_BSP = [['Read the daily candles', 'ind'], ['Try each setting on its own', 'each'], ['Try settings together', 'main'], ['Fair test: search the older 60% only', 'oos', 'rob1'], ['Luck check: random mixes', 'luck'], ['Rank the best mixes and their neighbours', 'top', 'rob2'], ['Realistic: 2020 to 2023', 'real'], ['How steady the best one is', 'near'], ['Walk-forward: 4 searches on the past', 'wf1', 'wf2', 'wf3', 'wf4'], ['Bull, bear and sideways days', 'd1', 'd2', 'd3'], ['Walk-forward and market days, side by side', 'par']];
     function bsStepRows() {
       const p = BS.prog, plan = p && p.plan; if (!plan) return [];
       const at = bsPartOf(p.step), ks = plan.parts.map(x => x.k), i = ks.indexOf(at), over = k => ks.indexOf(k) < i || (p.took[k] > 0 && k !== at);
@@ -36808,7 +36997,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         mc: () => plBsMc(false, run, prog, go, btn),
         mcvs: () => plBsMc(true, run, prog, go, btn),
         past: () => plBsPast(run ? ' ' : ''),
-        opts: () => { const o = bsOpt(), D = bsDimsFor(sigKind()), n = D.filter(d => o.off.indexOf(d.id) === -1).length; return { q: 'How should it search?', a: ['', run ? 'A search is running' : 'Tap a line to change it', run ? ', so these are locked until it ends.' : '. What is set here counts for the next search.'], main: bsCtlHtml('opts').replace('class="bs-ctl"', 'class="bs-ctl bs-lns"').replace('<p id="sigBestCount"', '<div class="bs-ln"><button type="button" onclick="vwSet(\'best\',\'may\')"><b>What may change</b><span>' + (o.cmp ? 'Only the options you ticked' : n + ' of ' + D.length + ' settings') + '</span><i>Open ›</i></button></div><p id="sigBestCount"'), more: run ? '' : bsLanesHtml(run, 'Every way: searches at a time') }; },
+        opts: () => { const o = bsOpt(), D = bsDimsFor(sigKind()), n = D.filter(d => o.off.indexOf(d.id) === -1).length; return { q: 'How should it search?', a: ['', run ? 'A search is running' : 'Tap a line to change it', run ? ', so these are locked until it ends.' : '. What is set here counts for the next search.'], main: bsCtlHtml('opts').replace('class="bs-ctl"', 'class="bs-ctl bs-lns"').replace('<p id="sigBestCount"', '<div class="bs-ln"><button type="button" onclick="vwSet(\'best\',\'may\')"><b>What may change</b><span>' + (o.cmp ? 'Only the options you ticked' : n + ' of ' + D.length + ' settings') + '</span><i>Open ›</i></button></div><p id="sigBestCount"'), more: run ? '' : bsLanesHtml(run, 'Processor cores for a search') }; },
         may: () => ({ q: 'What may the search change?', act: go, ...(bsOpt().rank === 'perfect' ? { a: ['Perfect may change ', 'every setting', ', only Channel and Market stay. Pick another Best means in Options to choose them yourself.'], main: '' } : plBsMay(run)), ...(run ? { note: [], ctl: prog() } : {}) }),
         how() { const d = document.createElement('div'); d.innerHTML = bsHowHtml(done ? r : null); const P = [...d.querySelectorAll('li')].map(x => x.innerHTML), foot = d.querySelector('p'), h = Math.ceil(P.length / 2), ul = xs => '<ul class="pl-box bs-how">' + xs.map(x => '<li>' + x + '</li>').join('') + '</ul>';
           return { q: 'How does it work?', act: go, ctl: run ? prog() : '', a: ['It finds the settings that did best on the alerts in view over ' + (bsOpt().mc ? 'the Most coins period' : 'all dates') + ', then checks if they hold up. ', 'The best of many tries is partly luck', ': trust the fair test, not the top number.'], main: '<div class="vw-g" style="--n:2">' + ul(P.slice(0, h)) + ul(P.slice(h)) + '</div>' + (foot ? '<p class="cx-how">' + foot.innerHTML + '</p>' : '') }; }
