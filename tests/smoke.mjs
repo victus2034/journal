@@ -15042,7 +15042,8 @@ async function botSettingsRun(seed) {
     await page.click('#view-signals [data-botmatch="' + id1 + '"]'); await putsNow(n2 + 1);
     const m1 = (puts[n2] || { settings: {} }).settings, was1 = JSON.parse(file0)[0], now1 = (m1.custom || [])[0] || {}, rest1 = o => { const y = Object.assign({}, o); delete y.custom; return JSON.stringify(y); };
     check(puts.length === n2 + 1 && m1.custom.length === 1 && now1.id !== was1.id && now1.bot.id === now1.id && now1.bot.target === 3 && now1.bot.grade.join() === 'A' && now1.slot === 1 && now1.bot.partQ === was1.bot.partQ && rest1(m1) === rest1(added), 'Match it writes the slot\'s rules, nothing else: ' + JSON.stringify(m1).slice(0, 300));
-    await page.waitForTimeout(200); await redraw();
+    // The page takes the change in once the write has answered: that is waited for, not a fixed time (a slow machine needed more).
+    await page.waitForFunction(id => !('custom' in botDraftSet()) && (botStratTime(id) || {}).to > 0, id1, { timeout: 5000 }).catch(() => {}); await redraw();
     check(!(await hasBox()) && await page.evaluate(() => botDraftSet().risk === 3 && !('custom' in botDraftSet())) && await page.evaluate(id => (botStratTime(id) || {}).to > 0, id1), 'then no box, the other draft change stays, the old one is under Previous');
 
     await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; openSettings('bot', 'strats'); });
