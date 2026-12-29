@@ -1,29 +1,54 @@
 {
  "result": [
   {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "home",
+   "ms": 43,
+   "boot": 568,
+   "screens": 2.8,
+   "wide": 0,
+   "nodes": 1515,
+   "hidden": 1233,
+   "texts": 144,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 41,
+   "under32": 2,
+   "small": [
+    [
+     ".pl-a",
+     2
+    ]
+   ],
+   "under44": 20
+  },
+  {
    "dev": "ipad",
    "theme": "light",
    "page": "home",
-   "ms": 40,
-   "boot": 558,
+   "ms": 36,
+   "boot": 638,
    "screens": 1.2,
    "wide": 0,
-   "nodes": 1507,
-   "hidden": 1237,
-   "texts": 143,
+   "nodes": 1514,
+   "hidden": 1241,
+   "texts": 145,
    "tiny": 0,
    "sizes": 11,
    "weak": 0,
    "weakEg": [],
-   "taps": 40,
-   "under32": 9,
+   "taps": 41,
+   "under32": 10,
    "small": [
     [
-     "#appVerPill",
-     1
+     ".pl-a",
+     2
     ],
     [
-     ".pl-a",
+     "#appVerPill",
      1
     ],
     [
@@ -51,74 +76,49 @@
      1
     ]
    ],
+   "under44": 21
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "home",
+   "ms": 36,
+   "boot": 579,
+   "screens": 2.8,
+   "wide": 0,
+   "nodes": 1514,
+   "hidden": 1233,
+   "texts": 144,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 41,
+   "under32": 2,
+   "small": [
+    [
+     ".pl-a",
+     2
+    ]
+   ],
    "under44": 20
   },
   {
    "dev": "iphone",
    "theme": "dark",
-   "page": "home",
-   "ms": 41,
-   "boot": 558,
-   "screens": 2.8,
-   "wide": 0,
-   "nodes": 1508,
-   "hidden": 1230,
-   "texts": 141,
-   "tiny": 0,
-   "sizes": 10,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 40,
-   "under32": 1,
-   "small": [
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 19
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "home",
-   "ms": 38,
-   "boot": 559,
-   "screens": 2.8,
-   "wide": 0,
-   "nodes": 1507,
-   "hidden": 1230,
-   "texts": 141,
-   "tiny": 0,
-   "sizes": 10,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 40,
-   "under32": 1,
-   "small": [
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 19
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
    "page": "signals",
-   "ms": 74,
-   "boot": 558,
-   "screens": 2.8,
+   "ms": 59,
+   "boot": 568,
+   "screens": 2.6,
    "wide": 0,
-   "nodes": 2243,
-   "hidden": 1887,
-   "texts": 183,
+   "nodes": 2247,
+   "hidden": 1900,
+   "texts": 181,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 80,
+   "taps": 78,
    "under32": 4,
    "small": [
     [
@@ -134,24 +134,24 @@
      1
     ]
    ],
-   "under44": 27
+   "under44": 16
   },
   {
    "dev": "iphone",
    "theme": "light",
    "page": "signals",
-   "ms": 72,
-   "boot": 559,
-   "screens": 2.8,
+   "ms": 60,
+   "boot": 579,
+   "screens": 2.6,
    "wide": 0,
-   "nodes": 2242,
-   "hidden": 1887,
-   "texts": 183,
+   "nodes": 2246,
+   "hidden": 1900,
+   "texts": 181,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 80,
+   "taps": 78,
    "under32": 4,
    "small": [
     [
@@ -167,30 +167,26 @@
      1
     ]
    ],
-   "under44": 27
+   "under44": 16
   },
   {
    "dev": "ipad",
    "theme": "light",
    "page": "signals",
-   "ms": 71,
-   "boot": 558,
-   "screens": 1.4,
+   "ms": 59,
+   "boot": 638,
+   "screens": 1.3,
    "wide": 0,
-   "nodes": 2242,
-   "hidden": 1888,
-   "texts": 191,
+   "nodes": 2246,
+   "hidden": 1896,
+   "texts": 188,
    "tiny": 0,
    "sizes": 13,
    "weak": 0,
    "weakEg": [],
-   "taps": 80,
-   "under32": 20,
+   "taps": 78,
+   "under32": 11,
    "small": [
-    [
-     "BUTTON",
-     8
-    ],
     [
      ".pl-a",
      2
@@ -208,237 +204,7 @@
      1
     ],
     [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ]
-   ],
-   "under44": 39
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "alerts",
-   "ms": 38,
-   "boot": 558,
-   "screens": 3.8,
-   "wide": 0,
-   "nodes": 2513,
-   "hidden": 2004,
-   "texts": 308,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 32
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "alerts",
-   "ms": 40,
-   "boot": 559,
-   "screens": 3.8,
-   "wide": 0,
-   "nodes": 2512,
-   "hidden": 2004,
-   "texts": 308,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 32
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "alerts",
-   "ms": 38,
-   "boot": 558,
-   "screens": 1.5,
-   "wide": 0,
-   "nodes": 2512,
-   "hidden": 1991,
-   "texts": 328,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 24,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-chip",
-     5
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ]
-   ],
-   "under44": 44
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "report",
-   "ms": 24,
-   "boot": 558,
-   "screens": 2.8,
-   "wide": 0,
-   "nodes": 2606,
-   "hidden": 2244,
-   "texts": 193,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "report",
-   "ms": 27,
-   "boot": 559,
-   "screens": 2.8,
-   "wide": 0,
-   "nodes": 2605,
-   "hidden": 2244,
-   "texts": 193,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "report",
-   "ms": 29,
-   "boot": 558,
-   "screens": 1.5,
-   "wide": 0,
-   "nodes": 2605,
-   "hidden": 2247,
-   "texts": 199,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 18,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     "#plBotReset",
      1
     ],
     [
@@ -448,459 +214,9 @@
     [
      ".p-1",
      1
-    ]
-   ],
-   "under44": 38
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "demo",
-   "ms": 44,
-   "boot": 558,
-   "screens": 3.3,
-   "wide": 0,
-   "nodes": 2758,
-   "hidden": 2379,
-   "texts": 203,
-   "tiny": 1,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 88,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
     ],
     [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 33
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "demo",
-   "ms": 41,
-   "boot": 559,
-   "screens": 3.3,
-   "wide": 0,
-   "nodes": 2757,
-   "hidden": 2379,
-   "texts": 203,
-   "tiny": 1,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 88,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 33
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "est",
-   "ms": 80,
-   "boot": 558,
-   "screens": 4,
-   "wide": 0,
-   "nodes": 3057,
-   "hidden": 2522,
-   "texts": 258,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "demo",
-   "ms": 44,
-   "boot": 558,
-   "screens": 1.7,
-   "wide": 0,
-   "nodes": 2757,
-   "hidden": 2380,
-   "texts": 211,
-   "tiny": 1,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 88,
-   "under32": 19,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 45
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "est",
-   "ms": 80,
-   "boot": 559,
-   "screens": 4,
-   "wide": 0,
-   "nodes": 3056,
-   "hidden": 2522,
-   "texts": 258,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "real",
-   "ms": 50,
-   "boot": 558,
-   "screens": 3.1,
-   "wide": 0,
-   "nodes": 3171,
-   "hidden": 2825,
-   "texts": 168,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 79,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 25
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "est",
-   "ms": 116,
-   "boot": 558,
-   "screens": 2,
-   "wide": 0,
-   "nodes": 3056,
-   "hidden": 2546,
-   "texts": 262,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 19,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 38
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "best",
-   "ms": 38,
-   "boot": 558,
-   "screens": 2.4,
-   "wide": 0,
-   "nodes": 3466,
-   "hidden": 3136,
-   "texts": 172,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 1,
-   "weakEg": [
-    [
-     "pl-chip on 1.0",
-     1
-    ]
-   ],
-   "taps": 87,
-   "under32": 5,
-   "small": [
-    [
-     ".pl-chip",
-     3
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 28
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "real",
-   "ms": 64,
-   "boot": 559,
-   "screens": 3.1,
-   "wide": 0,
-   "nodes": 3170,
-   "hidden": 2825,
-   "texts": 168,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 79,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 25
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "fall",
-   "ms": 35,
-   "boot": 558,
-   "screens": 2.7,
-   "wide": 0,
-   "nodes": 3565,
-   "hidden": 3225,
-   "texts": 174,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 77,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "real",
-   "ms": 69,
-   "boot": 558,
-   "screens": 1.5,
-   "wide": 0,
-   "nodes": 3170,
-   "hidden": 2830,
-   "texts": 179,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 79,
-   "under32": 18,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 37
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "best",
-   "ms": 40,
-   "boot": 559,
-   "screens": 2.4,
-   "wide": 0,
-   "nodes": 3465,
-   "hidden": 3136,
-   "texts": 172,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 1,
-   "weakEg": [
-    [
-     "pl-chip on 1.0",
-     1
-    ]
-   ],
-   "taps": 87,
-   "under32": 5,
-   "small": [
-    [
-     ".pl-chip",
-     3
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
+     "#inspDelBtn",
      1
     ]
    ],
@@ -909,1368 +225,21 @@
   {
    "dev": "iphone",
    "theme": "dark",
-   "page": "lp",
-   "ms": 37,
-   "boot": 558,
-   "screens": 3.6,
-   "wide": 0,
-   "nodes": 3747,
-   "hidden": 3331,
-   "texts": 198,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 87,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "best",
-   "ms": 35,
-   "boot": 558,
-   "screens": 1.4,
-   "wide": 0,
-   "nodes": 3465,
-   "hidden": 3139,
-   "texts": 178,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 1,
-   "weakEg": [
-    [
-     "pl-chip on 1.0",
-     1
-    ]
-   ],
-   "taps": 87,
-   "under32": 21,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-chip",
-     3
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ]
-   ],
-   "under44": 40
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "fall",
-   "ms": 32,
-   "boot": 559,
-   "screens": 2.7,
-   "wide": 0,
-   "nodes": 3564,
-   "hidden": 3225,
-   "texts": 174,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 77,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "edge",
-   "ms": 23,
-   "boot": 558,
-   "screens": 2.9,
-   "wide": 0,
-   "nodes": 3929,
-   "hidden": 3530,
-   "texts": 200,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 11,
-   "small": [
-    [
-     ".bk-n",
-     9
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 34
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "fall",
-   "ms": 28,
-   "boot": 558,
-   "screens": 1.2,
-   "wide": 0,
-   "nodes": 3564,
-   "hidden": 3235,
-   "texts": 174,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 77,
-   "under32": 18,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 38
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "lp",
+   "page": "alerts",
    "ms": 31,
-   "boot": 559,
-   "screens": 3.6,
+   "boot": 568,
+   "screens": 3.5,
    "wide": 0,
-   "nodes": 3746,
-   "hidden": 3331,
-   "texts": 198,
+   "nodes": 2517,
+   "hidden": 2017,
+   "texts": 306,
    "tiny": 0,
    "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 87,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "vsme",
-   "ms": 20,
-   "boot": 558,
-   "screens": 2.7,
-   "wide": 0,
-   "nodes": 4064,
-   "hidden": 3687,
-   "texts": 179,
-   "tiny": 2,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "edge",
-   "ms": 29,
-   "boot": 559,
-   "screens": 2.9,
-   "wide": 0,
-   "nodes": 3928,
-   "hidden": 3530,
-   "texts": 200,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 11,
-   "small": [
-    [
-     ".bk-n",
-     9
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 34
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "lp",
-   "ms": 29,
-   "boot": 558,
-   "screens": 1.6,
-   "wide": 0,
-   "nodes": 3746,
-   "hidden": 3359,
-   "texts": 197,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 87,
-   "under32": 18,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 38
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "market",
-   "ms": 19,
-   "boot": 558,
-   "screens": 2,
-   "wide": 0,
-   "nodes": 4104,
-   "hidden": 3818,
-   "texts": 149,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 77,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 25
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "auto",
-   "ms": 29,
-   "boot": 558,
-   "screens": 2.1,
-   "wide": 0,
-   "nodes": 4236,
-   "hidden": 3982,
-   "texts": 119,
-   "tiny": 0,
-   "sizes": 12,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 42,
-   "under32": 0,
-   "small": [],
-   "under44": 13
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "vsme",
-   "ms": 26,
-   "boot": 559,
-   "screens": 2.7,
-   "wide": 0,
-   "nodes": 4063,
-   "hidden": 3687,
-   "texts": 179,
-   "tiny": 2,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 3,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 26
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "edge",
-   "ms": 28,
-   "boot": 558,
-   "screens": 1.4,
-   "wide": 0,
-   "nodes": 3928,
-   "hidden": 3526,
-   "texts": 211,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 27,
-   "small": [
-    [
-     ".bk-n",
-     9
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ]
-   ],
-   "under44": 46
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "analysis",
-   "ms": 49,
-   "boot": 558,
-   "screens": 2.2,
-   "wide": 0,
-   "nodes": 4587,
-   "hidden": 4297,
-   "texts": 142,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 53,
-   "under32": 1,
-   "small": [
-    [
-     ".cursor-pointer",
-     1
-    ]
-   ],
-   "under44": 10
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "market",
-   "ms": 26,
-   "boot": 559,
-   "screens": 2,
-   "wide": 0,
-   "nodes": 4103,
-   "hidden": 3818,
-   "texts": 149,
-   "tiny": 0,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 77,
-   "under32": 2,
-   "small": [
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ]
-   ],
-   "under44": 25
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "vsme",
-   "ms": 32,
-   "boot": 558,
-   "screens": 1.3,
-   "wide": 0,
-   "nodes": 4063,
-   "hidden": 3703,
-   "texts": 185,
-   "tiny": 2,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 19,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ]
-   ],
-   "under44": 38
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "size",
-   "ms": 68,
-   "boot": 558,
-   "screens": 2.3,
-   "wide": 0,
-   "nodes": 4624,
-   "hidden": 4359,
-   "texts": 125,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 50,
-   "under32": 1,
-   "small": [
-    [
-     ".cursor-pointer",
-     1
-    ]
-   ],
-   "under44": 10
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "auto",
-   "ms": 27,
-   "boot": 559,
-   "screens": 2.1,
-   "wide": 0,
-   "nodes": 4235,
-   "hidden": 3982,
-   "texts": 119,
-   "tiny": 0,
-   "sizes": 12,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 42,
-   "under32": 0,
-   "small": [],
-   "under44": 13
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "market",
-   "ms": 33,
-   "boot": 558,
-   "screens": 1.1,
-   "wide": 0,
-   "nodes": 4103,
-   "hidden": 3821,
-   "texts": 155,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 77,
-   "under32": 18,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 37
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "trades",
-   "ms": 67,
-   "boot": 558,
-   "screens": 4.1,
-   "wide": 0,
-   "nodes": 4990,
-   "hidden": 4411,
-   "texts": 250,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 75,
-   "under32": 5,
-   "small": [
-    [
-     ".pl-a",
-     4
-    ],
-    [
-     ".cursor-pointer",
-     1
-    ]
-   ],
-   "under44": 24
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "analysis",
-   "ms": 64,
-   "boot": 559,
-   "screens": 2.2,
-   "wide": 0,
-   "nodes": 4586,
-   "hidden": 4297,
-   "texts": 142,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 53,
-   "under32": 1,
-   "small": [
-    [
-     ".cursor-pointer",
-     1
-    ]
-   ],
-   "under44": 10
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "auto",
-   "ms": 24,
-   "boot": 558,
-   "screens": 1,
-   "wide": 0,
-   "nodes": 4235,
-   "hidden": 3996,
-   "texts": 112,
-   "tiny": 0,
-   "sizes": 12,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 42,
-   "under32": 10,
-   "small": [
-    [
-     "BUTTON",
-     3
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     "#botAddBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
-    ]
-   ],
-   "under44": 14
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "calc",
-   "ms": 18,
-   "boot": 558,
-   "screens": 1.4,
-   "wide": 0,
-   "nodes": 5141,
-   "hidden": 4980,
-   "texts": 73,
-   "tiny": 0,
-   "sizes": 8,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 30,
-   "under32": 0,
-   "small": [],
-   "under44": 13
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "size",
-   "ms": 81,
-   "boot": 559,
-   "screens": 2.3,
-   "wide": 0,
-   "nodes": 4623,
-   "hidden": 4359,
-   "texts": 125,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 50,
-   "under32": 1,
-   "small": [
-    [
-     ".cursor-pointer",
-     1
-    ]
-   ],
-   "under44": 10
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "analysis",
-   "ms": 66,
-   "boot": 558,
-   "screens": 1,
-   "wide": 0,
-   "nodes": 4586,
-   "hidden": 4300,
-   "texts": 146,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 53,
-   "under32": 7,
-   "small": [
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     "#anMonthPick",
-     1
-    ],
-    [
-     ".cursor-pointer",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
-    ]
-   ],
-   "under44": 16
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "books",
-   "ms": 17,
-   "boot": 558,
-   "screens": 1.1,
-   "wide": 0,
-   "nodes": 5592,
-   "hidden": 5431,
-   "texts": 76,
-   "tiny": 0,
-   "sizes": 8,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 28,
-   "under32": 1,
-   "small": [
-    [
-     "#manualLogBtn",
-     1
-    ]
-   ],
-   "under44": 14
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "trades",
-   "ms": 65,
-   "boot": 559,
-   "screens": 4.1,
-   "wide": 0,
-   "nodes": 4989,
-   "hidden": 4411,
-   "texts": 250,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 75,
-   "under32": 5,
-   "small": [
-    [
-     ".pl-a",
-     4
-    ],
-    [
-     ".cursor-pointer",
-     1
-    ]
-   ],
-   "under44": 24
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "setbot",
-   "ms": 13,
-   "boot": 558,
-   "screens": 1.4,
-   "wide": 0,
-   "nodes": 5592,
-   "hidden": 5429,
-   "texts": 72,
-   "tiny": 0,
-   "sizes": 10,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 27,
-   "under32": 1,
-   "small": [
-    [
-     ".underline",
-     1
-    ]
-   ],
-   "under44": 13
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "size",
-   "ms": 73,
-   "boot": 558,
-   "screens": 1.2,
-   "wide": 0,
-   "nodes": 4623,
-   "hidden": 4366,
-   "texts": 127,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 50,
-   "under32": 7,
-   "small": [
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     "#anMonthPick",
-     1
-    ],
-    [
-     ".cursor-pointer",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
-    ]
-   ],
-   "under44": 16
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "calc",
-   "ms": 18,
-   "boot": 559,
-   "screens": 1.4,
-   "wide": 0,
-   "nodes": 5140,
-   "hidden": 4980,
-   "texts": 73,
-   "tiny": 0,
-   "sizes": 8,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 30,
-   "under32": 0,
-   "small": [],
-   "under44": 13
-  },
-  {
-   "dev": "iphone",
-   "theme": "dark",
-   "page": "connect",
-   "ms": 11,
-   "boot": 558,
-   "screens": 1.2,
-   "wide": 0,
-   "nodes": 5592,
-   "hidden": 5444,
-   "texts": 60,
-   "tiny": 0,
-   "sizes": 8,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 28,
-   "under32": 1,
-   "small": [
-    [
-     "#syncAutoCheckbox",
-     1
-    ]
-   ],
-   "under44": 14
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "trades",
-   "ms": 65,
-   "boot": 558,
-   "screens": 1.3,
-   "wide": 0,
-   "nodes": 4989,
-   "hidden": 4496,
-   "texts": 252,
-   "tiny": 0,
-   "sizes": 16,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 75,
-   "under32": 21,
-   "small": [
-    [
-     ".px-2",
-     10
-    ],
-    [
-     ".pl-a",
-     4
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     "#anMonthPick",
-     1
-    ],
-    [
-     ".cursor-pointer",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ]
-   ],
-   "under44": 30
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "books",
-   "ms": 18,
-   "boot": 559,
-   "screens": 1.1,
-   "wide": 0,
-   "nodes": 5591,
-   "hidden": 5431,
-   "texts": 76,
-   "tiny": 0,
-   "sizes": 8,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 28,
-   "under32": 1,
-   "small": [
-    [
-     "#manualLogBtn",
-     1
-    ]
-   ],
-   "under44": 14
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "calc",
-   "ms": 18,
-   "boot": 558,
-   "screens": 1,
-   "wide": 0,
-   "nodes": 5140,
-   "hidden": 4987,
-   "texts": 75,
-   "tiny": 0,
-   "sizes": 11,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 30,
-   "under32": 6,
-   "small": [
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     "#calcAccount",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
-    ]
-   ],
-   "under44": 14
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "setbot",
-   "ms": 9,
-   "boot": 559,
-   "screens": 1.4,
-   "wide": 0,
-   "nodes": 5591,
-   "hidden": 5429,
-   "texts": 72,
-   "tiny": 0,
-   "sizes": 10,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 27,
-   "under32": 1,
-   "small": [
-    [
-     ".underline",
-     1
-    ]
-   ],
-   "under44": 13
-  },
-  {
-   "dev": "ipad",
-   "theme": "dark",
-   "page": "home",
-   "ms": 42,
-   "boot": 513,
-   "screens": 1.2,
-   "wide": 0,
-   "nodes": 1508,
-   "hidden": 1237,
-   "texts": 143,
-   "tiny": 0,
-   "sizes": 11,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 40,
-   "under32": 9,
-   "small": [
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ],
-    [
-     "#btnMetNet",
-     1
-    ],
-    [
-     "#btnMetGross",
-     1
-    ],
-    [
-     "#btnMetDD",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ]
-   ],
-   "under44": 20
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "books",
-   "ms": 17,
-   "boot": 558,
-   "screens": 1,
-   "wide": 0,
-   "nodes": 5591,
-   "hidden": 5438,
-   "texts": 78,
-   "tiny": 0,
-   "sizes": 11,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 28,
-   "under32": 12,
-   "small": [
-    [
-     ".px-3",
-     7
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     "#manualLogBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
-    ]
-   ],
-   "under44": 15
-  },
-  {
-   "dev": "iphone",
-   "theme": "light",
-   "page": "connect",
-   "ms": 10,
-   "boot": 559,
-   "screens": 1.2,
-   "wide": 0,
-   "nodes": 5591,
-   "hidden": 5444,
-   "texts": 60,
-   "tiny": 0,
-   "sizes": 8,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 28,
-   "under32": 1,
-   "small": [
-    [
-     "#syncAutoCheckbox",
-     1
-    ]
-   ],
-   "under44": 14
-  },
-  {
-   "dev": "ipad",
-   "theme": "dark",
-   "page": "signals",
-   "ms": 77,
-   "boot": 513,
-   "screens": 1.4,
-   "wide": 0,
-   "nodes": 2243,
-   "hidden": 1888,
-   "texts": 191,
-   "tiny": 0,
-   "sizes": 13,
    "weak": 0,
    "weakEg": [],
    "taps": 80,
-   "under32": 20,
+   "under32": 3,
    "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-a",
-     2
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
     [
      ".sig-monthpick",
      1
@@ -2280,471 +249,68 @@
      1
     ],
     [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ]
-   ],
-   "under44": 39
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "setbot",
-   "ms": 9,
-   "boot": 558,
-   "screens": 1,
-   "wide": 0,
-   "nodes": 5591,
-   "hidden": 5436,
-   "texts": 74,
-   "tiny": 0,
-   "sizes": 12,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 27,
-   "under32": 11,
-   "small": [
-    [
-     ".px-1.5",
-     2
-    ],
-    [
-     ".px-3",
-     2
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".underline",
-     1
-    ],
-    [
-     "#botSaveBtn",
-     1
-    ],
-    [
-     "#botKillBtn2",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ]
-   ],
-   "under44": 14
-  },
-  {
-   "dev": "ipad",
-   "theme": "dark",
-   "page": "alerts",
-   "ms": 69,
-   "boot": 513,
-   "screens": 1.5,
-   "wide": 0,
-   "nodes": 2513,
-   "hidden": 1991,
-   "texts": 328,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 24,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-chip",
-     5
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ]
-   ],
-   "under44": 44
-  },
-  {
-   "dev": "ipad",
-   "theme": "light",
-   "page": "connect",
-   "ms": 8,
-   "boot": 558,
-   "screens": 1,
-   "wide": 0,
-   "nodes": 5591,
-   "hidden": 5451,
-   "texts": 62,
-   "tiny": 0,
-   "sizes": 11,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 28,
-   "under32": 10,
-   "small": [
-    [
-     ".px-3",
-     5
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     "#syncAutoCheckbox",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
-    ]
-   ],
-   "under44": 15
-  },
-  {
-   "dev": "laptop",
-   "theme": "light",
-   "page": "home",
-   "ms": 32,
-   "boot": 414,
-   "screens": 1.2,
-   "wide": -15,
-   "nodes": 1507,
-   "hidden": 1229,
-   "texts": 147,
-   "tiny": 0,
-   "sizes": 10,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 41,
-   "under32": 17,
-   "small": [
-    [
-     "DIV",
-     7
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ],
-    [
-     "#btnMetNet",
-     1
-    ],
-    [
-     "#btnMetGross",
-     1
-    ],
-    [
-     "#btnMetDD",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 30
-  },
-  {
-   "dev": "ipad",
-   "theme": "dark",
-   "page": "report",
-   "ms": 38,
-   "boot": 513,
-   "screens": 1.5,
-   "wide": 0,
-   "nodes": 2606,
-   "hidden": 2247,
-   "texts": 199,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 18,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 38
-  },
-  {
-   "dev": "laptop",
-   "theme": "light",
-   "page": "signals",
-   "ms": 54,
-   "boot": 414,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 2242,
-   "hidden": 1883,
-   "texts": 195,
-   "tiny": 0,
-   "sizes": 13,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 81,
-   "under32": 34,
-   "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-a",
-     2
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ]
-   ],
-   "under44": 71
-  },
-  {
-   "dev": "laptop",
-   "theme": "dark",
-   "page": "home",
-   "ms": 24,
-   "boot": 346,
-   "screens": 1.2,
-   "wide": -15,
-   "nodes": 1508,
-   "hidden": 1229,
-   "texts": 147,
-   "tiny": 0,
-   "sizes": 10,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 41,
-   "under32": 17,
-   "small": [
-    [
-     "DIV",
-     7
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".pl-a",
-     1
-    ],
-    [
-     "#btnMetNet",
-     1
-    ],
-    [
-     "#btnMetGross",
-     1
-    ],
-    [
-     "#btnMetDD",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 30
-  },
-  {
-   "dev": "ipad",
-   "theme": "dark",
-   "page": "demo",
-   "ms": 42,
-   "boot": 513,
-   "screens": 1.7,
-   "wide": 0,
-   "nodes": 2758,
-   "hidden": 2380,
-   "texts": 211,
-   "tiny": 1,
-   "sizes": 15,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 88,
-   "under32": 19,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
      ".pl-a",
      1
     ]
    ],
-   "under44": 45
+   "under44": 21
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
    "theme": "light",
    "page": "alerts",
    "ms": 45,
-   "boot": 414,
-   "screens": 1.6,
-   "wide": -15,
-   "nodes": 2512,
-   "hidden": 1990,
-   "texts": 330,
+   "boot": 579,
+   "screens": 3.5,
+   "wide": 0,
+   "nodes": 2516,
+   "hidden": 2017,
+   "texts": 306,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 3,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 21
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "alerts",
+   "ms": 34,
+   "boot": 638,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 2516,
+   "hidden": 1999,
+   "texts": 325,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 82,
-   "under32": 38,
+   "taps": 80,
+   "under32": 15,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
     [
      ".pl-chip",
      5
     ],
     [
-     "#sideTgl",
-     1
-    ],
-    [
      "#appVerPill",
      1
     ],
@@ -2757,105 +323,7 @@
      1
     ],
     [
-     ".on",
-     1
-    ]
-   ],
-   "under44": 79
-  },
-  {
-   "dev": "laptop",
-   "theme": "dark",
-   "page": "signals",
-   "ms": 50,
-   "boot": 346,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 2243,
-   "hidden": 1883,
-   "texts": 195,
-   "tiny": 0,
-   "sizes": 13,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 81,
-   "under32": 34,
-   "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-a",
-     2
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ]
-   ],
-   "under44": 71
-  },
-  {
-   "dev": "ipad",
-   "theme": "dark",
-   "page": "est",
-   "ms": 72,
-   "boot": 513,
-   "screens": 2,
-   "wide": 0,
-   "nodes": 3057,
-   "hidden": 2546,
-   "texts": 262,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 74,
-   "under32": 19,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     "#plBotReset",
      1
     ],
     [
@@ -2865,44 +333,61 @@
     [
      ".pl-a",
      1
+    ],
+    [
+     ".p-1",
+     1
     ]
    ],
-   "under44": 38
+   "under44": 33
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "report",
+   "ms": 20,
+   "boot": 568,
+   "screens": 2.6,
+   "wide": 0,
+   "nodes": 2610,
+   "hidden": 2257,
+   "texts": 191,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 2,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ]
+   ],
+   "under44": 15
+  },
+  {
+   "dev": "iphone",
    "theme": "light",
    "page": "report",
-   "ms": 27,
-   "boot": 414,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 2605,
-   "hidden": 2218,
-   "texts": 220,
+   "ms": 23,
+   "boot": 579,
+   "screens": 2.6,
+   "wide": 0,
+   "nodes": 2609,
+   "hidden": 2257,
+   "texts": 191,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 94,
-   "under32": 32,
+   "taps": 72,
+   "under32": 2,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
     [
      ".sig-monthpick",
      1
@@ -2910,93 +395,28 @@
     [
      "#sigMonthPick",
      1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
     ]
    ],
-   "under44": 70
-  },
-  {
-   "dev": "laptop",
-   "theme": "dark",
-   "page": "alerts",
-   "ms": 36,
-   "boot": 346,
-   "screens": 1.6,
-   "wide": -15,
-   "nodes": 2513,
-   "hidden": 1990,
-   "texts": 330,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 82,
-   "under32": 38,
-   "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-chip",
-     5
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ]
-   ],
-   "under44": 79
+   "under44": 15
   },
   {
    "dev": "ipad",
-   "theme": "dark",
-   "page": "real",
-   "ms": 53,
-   "boot": 513,
-   "screens": 1.5,
+   "theme": "light",
+   "page": "report",
+   "ms": 33,
+   "boot": 638,
+   "screens": 1.4,
    "wide": 0,
-   "nodes": 3171,
-   "hidden": 2830,
-   "texts": 179,
+   "nodes": 2609,
+   "hidden": 2255,
+   "texts": 196,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 79,
-   "under32": 18,
+   "taps": 72,
+   "under32": 9,
    "small": [
-    [
-     "BUTTON",
-     8
-    ],
     [
      "#appVerPill",
      1
@@ -3010,11 +430,7 @@
      1
     ],
     [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     "#plBotReset",
      1
     ],
     [
@@ -3024,40 +440,135 @@
     [
      ".p-1",
      1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
     ]
    ],
-   "under44": 37
+   "under44": 27
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "demo",
+   "ms": 45,
+   "boot": 568,
+   "screens": 3.2,
+   "wide": 0,
+   "nodes": 2762,
+   "hidden": 2389,
+   "texts": 204,
+   "tiny": 1,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 86,
+   "under32": 3,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 22
+  },
+  {
+   "dev": "iphone",
    "theme": "light",
    "page": "demo",
-   "ms": 59,
-   "boot": 414,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 2757,
-   "hidden": 2370,
-   "texts": 214,
+   "ms": 34,
+   "boot": 579,
+   "screens": 3.2,
+   "wide": 0,
+   "nodes": 2761,
+   "hidden": 2389,
+   "texts": 204,
+   "tiny": 1,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 86,
+   "under32": 3,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 22
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "est",
+   "ms": 69,
+   "boot": 568,
+   "screens": 3.7,
+   "wide": 0,
+   "nodes": 3061,
+   "hidden": 2535,
+   "texts": 256,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 3,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 15
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "demo",
+   "ms": 34,
+   "boot": 638,
+   "screens": 1.6,
+   "wide": 0,
+   "nodes": 2761,
+   "hidden": 2385,
+   "texts": 211,
    "tiny": 1,
    "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 89,
-   "under32": 33,
+   "taps": 86,
+   "under32": 10,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
     [
      "#appVerPill",
      1
@@ -3071,46 +582,108 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
      1
     ],
     [
-     ".pl-btn",
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
      1
     ]
    ],
-   "under44": 77
+   "under44": 34
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
+   "theme": "light",
+   "page": "est",
+   "ms": 61,
+   "boot": 579,
+   "screens": 3.7,
+   "wide": 0,
+   "nodes": 3060,
+   "hidden": 2535,
+   "texts": 256,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 3,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 15
+  },
+  {
+   "dev": "iphone",
    "theme": "dark",
-   "page": "report",
-   "ms": 43,
-   "boot": 346,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 2606,
-   "hidden": 2218,
-   "texts": 220,
+   "page": "real",
+   "ms": 48,
+   "boot": 568,
+   "screens": 3,
+   "wide": 0,
+   "nodes": 3179,
+   "hidden": 2835,
+   "texts": 171,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 77,
+   "under32": 2,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ]
+   ],
+   "under44": 14
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "est",
+   "ms": 91,
+   "boot": 638,
+   "screens": 1.8,
+   "wide": 0,
+   "nodes": 3060,
+   "hidden": 2554,
+   "texts": 259,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 94,
-   "under32": 32,
+   "taps": 72,
+   "under32": 10,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
     [
      "#appVerPill",
      1
@@ -3124,29 +697,41 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
      1
     ],
     [
-     ".pl-btn",
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
      1
     ]
    ],
-   "under44": 70
+   "under44": 27
   },
   {
-   "dev": "ipad",
+   "dev": "iphone",
    "theme": "dark",
    "page": "best",
    "ms": 32,
-   "boot": 513,
-   "screens": 1.4,
+   "boot": 568,
+   "screens": 2.2,
    "wide": 0,
-   "nodes": 3466,
-   "hidden": 3139,
-   "texts": 178,
+   "nodes": 3474,
+   "hidden": 3153,
+   "texts": 170,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 15,
    "weak": 1,
    "weakEg": [
     [
@@ -3154,78 +739,42 @@
      1
     ]
    ],
-   "taps": 87,
-   "under32": 21,
+   "taps": 85,
+   "under32": 5,
    "small": [
-    [
-     "BUTTON",
-     8
-    ],
     [
      ".pl-chip",
      3
     ],
     [
-     "#appVerPill",
-     1
-    ],
-    [
      ".sig-monthpick",
      1
     ],
     [
      "#sigMonthPick",
      1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
     ]
    ],
-   "under44": 40
+   "under44": 17
   },
   {
-   "dev": "laptop",
-   "theme": "dark",
-   "page": "demo",
-   "ms": 49,
-   "boot": 346,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 2758,
-   "hidden": 2370,
-   "texts": 214,
-   "tiny": 1,
+   "dev": "iphone",
+   "theme": "light",
+   "page": "real",
+   "ms": 69,
+   "boot": 579,
+   "screens": 3,
+   "wide": 0,
+   "nodes": 3178,
+   "hidden": 2835,
+   "texts": 171,
+   "tiny": 0,
    "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 89,
-   "under32": 33,
+   "taps": 77,
+   "under32": 2,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
     [
      ".sig-monthpick",
      1
@@ -3233,93 +782,28 @@
     [
      "#sigMonthPick",
      1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
     ]
    ],
-   "under44": 77
-  },
-  {
-   "dev": "laptop",
-   "theme": "light",
-   "page": "est",
-   "ms": 89,
-   "boot": 414,
-   "screens": 1.8,
-   "wide": -15,
-   "nodes": 3056,
-   "hidden": 2537,
-   "texts": 269,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 80,
-   "under32": 33,
-   "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ]
-   ],
-   "under44": 70
+   "under44": 14
   },
   {
    "dev": "ipad",
-   "theme": "dark",
-   "page": "fall",
-   "ms": 25,
-   "boot": 513,
-   "screens": 1.2,
+   "theme": "light",
+   "page": "real",
+   "ms": 76,
+   "boot": 638,
+   "screens": 1.4,
    "wide": 0,
-   "nodes": 3565,
-   "hidden": 3235,
-   "texts": 174,
+   "nodes": 3178,
+   "hidden": 2835,
+   "texts": 181,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
    "taps": 77,
-   "under32": 18,
+   "under32": 9,
    "small": [
-    [
-     "BUTTON",
-     8
-    ],
     [
      "#appVerPill",
      1
@@ -3333,11 +817,7 @@
      1
     ],
     [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     "#plBotReset",
      1
     ],
     [
@@ -3347,44 +827,36 @@
     [
      ".p-1",
      1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
     ]
    ],
-   "under44": 38
+   "under44": 26
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
    "theme": "dark",
-   "page": "est",
-   "ms": 63,
-   "boot": 346,
-   "screens": 1.8,
-   "wide": -15,
-   "nodes": 3057,
-   "hidden": 2537,
-   "texts": 269,
+   "page": "fall",
+   "ms": 34,
+   "boot": 568,
+   "screens": 2.4,
+   "wide": 0,
+   "nodes": 3573,
+   "hidden": 3242,
+   "texts": 172,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 80,
-   "under32": 33,
+   "taps": 75,
+   "under32": 2,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
     [
      ".sig-monthpick",
      1
@@ -3392,51 +864,36 @@
     [
      "#sigMonthPick",
      1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
     ]
    ],
-   "under44": 70
+   "under44": 15
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
    "theme": "light",
-   "page": "real",
-   "ms": 51,
-   "boot": 414,
-   "screens": 1.3,
-   "wide": -15,
-   "nodes": 3170,
-   "hidden": 2822,
-   "texts": 183,
+   "page": "best",
+   "ms": 27,
+   "boot": 579,
+   "screens": 2.2,
+   "wide": 0,
+   "nodes": 3473,
+   "hidden": 3153,
+   "texts": 170,
    "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 80,
-   "under32": 32,
+   "sizes": 15,
+   "weak": 1,
+   "weakEg": [
+    [
+     "pl-chip on 1.0",
+     1
+    ]
+   ],
+   "taps": 85,
+   "under32": 5,
    "small": [
     [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
+     ".pl-chip",
+     3
     ],
     [
      ".sig-monthpick",
@@ -3445,135 +902,50 @@
     [
      "#sigMonthPick",
      1
-    ],
+    ]
+   ],
+   "under44": 17
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "lp",
+   "ms": 43,
+   "boot": 568,
+   "screens": 3.4,
+   "wide": 0,
+   "nodes": 3755,
+   "hidden": 3346,
+   "texts": 198,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 85,
+   "under32": 2,
+   "small": [
     [
-     ".on",
+     ".sig-monthpick",
      1
     ],
     [
-     ".pl-btn",
+     "#sigMonthPick",
      1
     ]
    ],
-   "under44": 69
+   "under44": 15
   },
   {
    "dev": "ipad",
-   "theme": "dark",
-   "page": "lp",
-   "ms": 33,
-   "boot": 513,
-   "screens": 1.6,
-   "wide": 0,
-   "nodes": 3747,
-   "hidden": 3359,
-   "texts": 197,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 87,
-   "under32": 18,
-   "small": [
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ],
-    [
-     "#plMcBtn",
-     1
-    ],
-    [
-     ".p-1",
-     1
-    ]
-   ],
-   "under44": 38
-  },
-  {
-   "dev": "laptop",
-   "theme": "dark",
-   "page": "real",
-   "ms": 65,
-   "boot": 346,
-   "screens": 1.3,
-   "wide": -15,
-   "nodes": 3171,
-   "hidden": 2822,
-   "texts": 183,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 80,
-   "under32": 32,
-   "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ]
-   ],
-   "under44": 69
-  },
-  {
-   "dev": "laptop",
    "theme": "light",
    "page": "best",
-   "ms": 36,
-   "boot": 414,
-   "screens": 1.7,
-   "wide": -15,
-   "nodes": 3465,
-   "hidden": 3099,
-   "texts": 208,
+   "ms": 30,
+   "boot": 638,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 3473,
+   "hidden": 3151,
+   "texts": 175,
    "tiny": 0,
    "sizes": 14,
    "weak": 1,
@@ -3583,24 +955,12 @@
      1
     ]
    ],
-   "taps": 116,
-   "under32": 35,
+   "taps": 85,
+   "under32": 12,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
     [
      ".pl-chip",
      3
-    ],
-    [
-     "#sideTgl",
-     1
     ],
     [
      "#appVerPill",
@@ -3615,38 +975,104 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
      1
     ]
    ],
-   "under44": 73
+   "under44": 29
   },
   {
-   "dev": "ipad",
-   "theme": "dark",
-   "page": "edge",
-   "ms": 38,
-   "boot": 513,
-   "screens": 1.4,
+   "dev": "iphone",
+   "theme": "light",
+   "page": "fall",
+   "ms": 22,
+   "boot": 579,
+   "screens": 2.4,
    "wide": 0,
-   "nodes": 3929,
-   "hidden": 3526,
-   "texts": 211,
+   "nodes": 3572,
+   "hidden": 3242,
+   "texts": 172,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 82,
-   "under32": 27,
+   "taps": 75,
+   "under32": 2,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ]
+   ],
+   "under44": 15
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "edge",
+   "ms": 20,
+   "boot": 568,
+   "screens": 2.6,
+   "wide": 0,
+   "nodes": 3937,
+   "hidden": 3547,
+   "texts": 198,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 11,
    "small": [
     [
      ".bk-n",
      9
     ],
     [
-     "BUTTON",
-     8
+     ".sig-monthpick",
+     1
     ],
+    [
+     "#sigMonthPick",
+     1
+    ]
+   ],
+   "under44": 23
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "fall",
+   "ms": 19,
+   "boot": 638,
+   "screens": 1.1,
+   "wide": 0,
+   "nodes": 3572,
+   "hidden": 3247,
+   "texts": 171,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 75,
+   "under32": 9,
+   "small": [
     [
      "#appVerPill",
      1
@@ -3660,63 +1086,75 @@
      1
     ],
     [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     "#plBotReset",
      1
     ],
     [
      "#plMcBtn",
      1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
     ]
    ],
-   "under44": 46
+   "under44": 27
   },
   {
-   "dev": "laptop",
-   "theme": "dark",
-   "page": "best",
-   "ms": 26,
-   "boot": 346,
-   "screens": 1.7,
-   "wide": -15,
-   "nodes": 3466,
-   "hidden": 3099,
-   "texts": 208,
+   "dev": "iphone",
+   "theme": "light",
+   "page": "lp",
+   "ms": 21,
+   "boot": 579,
+   "screens": 3.4,
+   "wide": 0,
+   "nodes": 3754,
+   "hidden": 3346,
+   "texts": 198,
    "tiny": 0,
-   "sizes": 14,
-   "weak": 1,
-   "weakEg": [
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 85,
+   "under32": 2,
+   "small": [
     [
-     "pl-chip on 1.0",
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
      1
     ]
    ],
-   "taps": 116,
-   "under32": 35,
+   "under44": 15
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "vsme",
+   "ms": 17,
+   "boot": 568,
+   "screens": 2.4,
+   "wide": 0,
+   "nodes": 4072,
+   "hidden": 3704,
+   "texts": 177,
+   "tiny": 2,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 3,
    "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     ".pl-chip",
-     3
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
     [
      ".sig-monthpick",
      1
@@ -3726,41 +1164,148 @@
      1
     ],
     [
-     ".on",
+     ".pl-a",
      1
     ]
    ],
-   "under44": 73
+   "under44": 15
   },
   {
-   "dev": "laptop",
+   "dev": "ipad",
    "theme": "light",
-   "page": "fall",
-   "ms": 30,
-   "boot": 414,
-   "screens": 1.2,
-   "wide": -15,
-   "nodes": 3564,
-   "hidden": 3231,
-   "texts": 177,
+   "page": "lp",
+   "ms": 23,
+   "boot": 638,
+   "screens": 1.5,
+   "wide": 0,
+   "nodes": 3754,
+   "hidden": 3369,
+   "texts": 196,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 78,
-   "under32": 32,
+   "taps": 85,
+   "under32": 9,
    "small": [
     [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
+     "#appVerPill",
      1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 27
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "edge",
+   "ms": 20,
+   "boot": 579,
+   "screens": 2.6,
+   "wide": 0,
+   "nodes": 3936,
+   "hidden": 3547,
+   "texts": 198,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 11,
+   "small": [
+    [
+     ".bk-n",
+     9
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ]
+   ],
+   "under44": 23
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "market",
+   "ms": 16,
+   "boot": 568,
+   "screens": 1.8,
+   "wide": 0,
+   "nodes": 4112,
+   "hidden": 3833,
+   "texts": 149,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 75,
+   "under32": 2,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ]
+   ],
+   "under44": 14
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "edge",
+   "ms": 32,
+   "boot": 638,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 3936,
+   "hidden": 3538,
+   "texts": 208,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 18,
+   "small": [
+    [
+     ".bk-n",
+     9
     ],
     [
      "#appVerPill",
@@ -3775,38 +1320,149 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
      1
     ],
     [
-     ".pl-btn",
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
      1
     ]
    ],
-   "under44": 70
+   "under44": 35
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "vsme",
+   "ms": 47,
+   "boot": 579,
+   "screens": 2.4,
+   "wide": 0,
+   "nodes": 4071,
+   "hidden": 3704,
+   "texts": 177,
+   "tiny": 2,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 3,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 15
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "auto",
+   "ms": 22,
+   "boot": 568,
+   "screens": 2.2,
+   "wide": 0,
+   "nodes": 4284,
+   "hidden": 4010,
+   "texts": 123,
+   "tiny": 0,
+   "sizes": 11,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 38,
+   "under32": 0,
+   "small": [],
+   "under44": 9
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "analysis",
+   "ms": 49,
+   "boot": 568,
+   "screens": 2.1,
+   "wide": 0,
+   "nodes": 4635,
+   "hidden": 4350,
+   "texts": 142,
+   "tiny": 0,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 53,
+   "under32": 1,
+   "small": [
+    [
+     ".cursor-pointer",
+     1
+    ]
+   ],
+   "under44": 10
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "market",
+   "ms": 23,
+   "boot": 579,
+   "screens": 1.8,
+   "wide": 0,
+   "nodes": 4111,
+   "hidden": 3833,
+   "texts": 149,
+   "tiny": 0,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 75,
+   "under32": 2,
+   "small": [
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ]
+   ],
+   "under44": 14
   },
   {
    "dev": "ipad",
-   "theme": "dark",
+   "theme": "light",
    "page": "vsme",
-   "ms": 29,
-   "boot": 513,
-   "screens": 1.3,
+   "ms": 28,
+   "boot": 638,
+   "screens": 1.2,
    "wide": 0,
-   "nodes": 4064,
-   "hidden": 3703,
-   "texts": 185,
+   "nodes": 4071,
+   "hidden": 3715,
+   "texts": 182,
    "tiny": 2,
    "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 74,
-   "under32": 19,
+   "taps": 72,
+   "under32": 10,
    "small": [
-    [
-     "BUTTON",
-     8
-    ],
     [
      "#appVerPill",
      1
@@ -3820,11 +1476,7 @@
      1
     ],
     [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     "#plBotReset",
      1
     ],
     [
@@ -3834,138 +1486,81 @@
     [
      ".pl-a",
      1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
     ]
    ],
-   "under44": 38
+   "under44": 27
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
    "theme": "dark",
-   "page": "fall",
-   "ms": 22,
-   "boot": 346,
-   "screens": 1.2,
-   "wide": -15,
-   "nodes": 3565,
-   "hidden": 3231,
-   "texts": 177,
+   "page": "size",
+   "ms": 80,
+   "boot": 568,
+   "screens": 2.1,
+   "wide": 0,
+   "nodes": 4672,
+   "hidden": 4412,
+   "texts": 125,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 78,
-   "under32": 32,
+   "taps": 50,
+   "under32": 1,
    "small": [
     [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     ".cursor-pointer",
      1
     ]
    ],
-   "under44": 70
+   "under44": 10
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
    "theme": "light",
-   "page": "lp",
-   "ms": 32,
-   "boot": 414,
-   "screens": 1.4,
-   "wide": -15,
-   "nodes": 3746,
-   "hidden": 3351,
-   "texts": 200,
+   "page": "auto",
+   "ms": 39,
+   "boot": 579,
+   "screens": 2.2,
+   "wide": 0,
+   "nodes": 4283,
+   "hidden": 4010,
+   "texts": 123,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 11,
    "weak": 0,
    "weakEg": [],
-   "taps": 88,
-   "under32": 32,
-   "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
-     1
-    ]
-   ],
-   "under44": 77
+   "taps": 38,
+   "under32": 0,
+   "small": [],
+   "under44": 9
   },
   {
    "dev": "ipad",
-   "theme": "dark",
+   "theme": "light",
    "page": "market",
-   "ms": 20,
-   "boot": 513,
-   "screens": 1.1,
+   "ms": 25,
+   "boot": 638,
+   "screens": 1,
    "wide": 0,
-   "nodes": 4104,
-   "hidden": 3821,
-   "texts": 155,
+   "nodes": 4111,
+   "hidden": 3831,
+   "texts": 154,
    "tiny": 0,
    "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 77,
-   "under32": 18,
+   "taps": 75,
+   "under32": 9,
    "small": [
-    [
-     "BUTTON",
-     8
-    ],
     [
      "#appVerPill",
      1
@@ -3979,11 +1574,7 @@
      1
     ],
     [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     "#plBotReset",
      1
     ],
     [
@@ -3993,201 +1584,482 @@
     [
      ".p-1",
      1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
     ]
    ],
-   "under44": 37
+   "under44": 26
   },
   {
-   "dev": "laptop",
+   "dev": "iphone",
    "theme": "dark",
-   "page": "lp",
-   "ms": 31,
-   "boot": 346,
-   "screens": 1.4,
-   "wide": -15,
-   "nodes": 3747,
-   "hidden": 3351,
-   "texts": 200,
+   "page": "trades",
+   "ms": 75,
+   "boot": 568,
+   "screens": 4,
+   "wide": 0,
+   "nodes": 5038,
+   "hidden": 4464,
+   "texts": 250,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 88,
-   "under32": 32,
+   "taps": 75,
+   "under32": 5,
    "small": [
     [
-     ".tab",
-     13
+     ".pl-a",
+     4
     ],
     [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ],
-    [
-     ".pl-btn",
+     ".cursor-pointer",
      1
     ]
    ],
-   "under44": 77
+   "under44": 24
   },
   {
-   "dev": "laptop",
-   "theme": "dark",
-   "page": "edge",
-   "ms": 41,
-   "boot": 346,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 3929,
-   "hidden": 3501,
-   "texts": 228,
-   "tiny": 0,
-   "sizes": 14,
-   "weak": 0,
-   "weakEg": [],
-   "taps": 98,
-   "under32": 41,
-   "small": [
-    [
-     ".tab",
-     13
-    ],
-    [
-     ".bk-n",
-     9
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
-     1
-    ]
-   ],
-   "under44": 78
-  },
-  {
-   "dev": "laptop",
+   "dev": "iphone",
    "theme": "light",
-   "page": "edge",
-   "ms": 46,
-   "boot": 414,
-   "screens": 1.5,
-   "wide": -15,
-   "nodes": 3928,
-   "hidden": 3501,
-   "texts": 228,
+   "page": "analysis",
+   "ms": 61,
+   "boot": 579,
+   "screens": 2.1,
+   "wide": 0,
+   "nodes": 4634,
+   "hidden": 4350,
+   "texts": 142,
    "tiny": 0,
-   "sizes": 14,
+   "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 98,
-   "under32": 41,
+   "taps": 53,
+   "under32": 1,
    "small": [
     [
-     ".tab",
-     13
-    ],
-    [
-     ".bk-n",
-     9
-    ],
-    [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
-     1
-    ],
-    [
-     "#appVerPill",
-     1
-    ],
-    [
-     ".sig-monthpick",
-     1
-    ],
-    [
-     "#sigMonthPick",
-     1
-    ],
-    [
-     ".on",
+     ".cursor-pointer",
      1
     ]
    ],
-   "under44": 78
+   "under44": 10
   },
   {
    "dev": "ipad",
-   "theme": "dark",
+   "theme": "light",
    "page": "auto",
-   "ms": 20,
-   "boot": 513,
+   "ms": 39,
+   "boot": 638,
    "screens": 1,
    "wide": 0,
-   "nodes": 4236,
-   "hidden": 3996,
-   "texts": 112,
+   "nodes": 4283,
+   "hidden": 4020,
+   "texts": 126,
    "tiny": 0,
    "sizes": 12,
    "weak": 0,
    "weakEg": [],
-   "taps": 42,
-   "under32": 10,
+   "taps": 38,
+   "under32": 5,
    "small": [
     [
-     "BUTTON",
-     3
+     "#appVerPill",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 10
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "calc",
+   "ms": 16,
+   "boot": 568,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 5189,
+   "hidden": 5028,
+   "texts": 73,
+   "tiny": 0,
+   "sizes": 8,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 30,
+   "under32": 0,
+   "small": [],
+   "under44": 13
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "size",
+   "ms": 75,
+   "boot": 579,
+   "screens": 2.1,
+   "wide": 0,
+   "nodes": 4671,
+   "hidden": 4412,
+   "texts": 125,
+   "tiny": 0,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 50,
+   "under32": 1,
+   "small": [
+    [
+     ".cursor-pointer",
+     1
+    ]
+   ],
+   "under44": 10
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "analysis",
+   "ms": 61,
+   "boot": 638,
+   "screens": 1,
+   "wide": 0,
+   "nodes": 4634,
+   "hidden": 4348,
+   "texts": 145,
+   "tiny": 0,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 53,
+   "under32": 7,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#anMonthPick",
+     1
+    ],
+    [
+     ".cursor-pointer",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 16
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "books",
+   "ms": 15,
+   "boot": 568,
+   "screens": 1.1,
+   "wide": 0,
+   "nodes": 5477,
+   "hidden": 5316,
+   "texts": 76,
+   "tiny": 0,
+   "sizes": 8,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 28,
+   "under32": 1,
+   "small": [
+    [
+     "#manualLogBtn",
+     1
+    ]
+   ],
+   "under44": 14
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "trades",
+   "ms": 73,
+   "boot": 579,
+   "screens": 4,
+   "wide": 0,
+   "nodes": 5037,
+   "hidden": 4464,
+   "texts": 250,
+   "tiny": 0,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 75,
+   "under32": 5,
+   "small": [
+    [
+     ".pl-a",
+     4
+    ],
+    [
+     ".cursor-pointer",
+     1
+    ]
+   ],
+   "under44": 24
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "setbot",
+   "ms": 10,
+   "boot": 568,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 5477,
+   "hidden": 5312,
+   "texts": 74,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 26,
+   "under32": 1,
+   "small": [
+    [
+     ".underline",
+     1
+    ]
+   ],
+   "under44": 12
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "size",
+   "ms": 82,
+   "boot": 638,
+   "screens": 1.1,
+   "wide": 0,
+   "nodes": 4671,
+   "hidden": 4414,
+   "texts": 126,
+   "tiny": 0,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 50,
+   "under32": 7,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#anMonthPick",
+     1
+    ],
+    [
+     ".cursor-pointer",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 16
+  },
+  {
+   "dev": "iphone",
+   "theme": "dark",
+   "page": "connect",
+   "ms": 9,
+   "boot": 568,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 5477,
+   "hidden": 5329,
+   "texts": 60,
+   "tiny": 0,
+   "sizes": 8,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 28,
+   "under32": 1,
+   "small": [
+    [
+     "#syncAutoCheckbox",
+     1
+    ]
+   ],
+   "under44": 14
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "calc",
+   "ms": 19,
+   "boot": 579,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 5188,
+   "hidden": 5028,
+   "texts": 73,
+   "tiny": 0,
+   "sizes": 8,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 30,
+   "under32": 0,
+   "small": [],
+   "under44": 13
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "trades",
+   "ms": 65,
+   "boot": 638,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 5037,
+   "hidden": 4544,
+   "texts": 251,
+   "tiny": 0,
+   "sizes": 16,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 75,
+   "under32": 21,
+   "small": [
+    [
+     ".px-2",
+     10
+    ],
+    [
+     ".pl-a",
+     4
     ],
     [
      "#appVerPill",
      1
     ],
     [
-     ".on",
+     "#anMonthPick",
      1
     ],
     [
-     "#botAddBtn",
+     ".cursor-pointer",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 30
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "books",
+   "ms": 17,
+   "boot": 579,
+   "screens": 1.1,
+   "wide": 0,
+   "nodes": 5476,
+   "hidden": 5316,
+   "texts": 76,
+   "tiny": 0,
+   "sizes": 8,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 28,
+   "under32": 1,
+   "small": [
+    [
+     "#manualLogBtn",
+     1
+    ]
+   ],
+   "under44": 14
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "calc",
+   "ms": 19,
+   "boot": 638,
+   "screens": 1,
+   "wide": 0,
+   "nodes": 5188,
+   "hidden": 5036,
+   "texts": 74,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 30,
+   "under32": 6,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#calcAccount",
      1
     ],
     [
@@ -4210,34 +2082,174 @@
    "under44": 14
   },
   {
-   "dev": "laptop",
+   "dev": "ipad",
    "theme": "dark",
-   "page": "vsme",
-   "ms": 36,
-   "boot": 346,
+   "page": "home",
+   "ms": 41,
+   "boot": 485,
    "screens": 1.2,
-   "wide": -15,
-   "nodes": 4064,
-   "hidden": 3699,
-   "texts": 188,
-   "tiny": 2,
-   "sizes": 15,
+   "wide": 0,
+   "nodes": 1515,
+   "hidden": 1241,
+   "texts": 145,
+   "tiny": 0,
+   "sizes": 11,
    "weak": 0,
    "weakEg": [],
-   "taps": 75,
-   "under32": 33,
+   "taps": 41,
+   "under32": 10,
    "small": [
     [
-     ".tab",
-     13
+     ".pl-a",
+     2
     ],
     [
-     "BUTTON",
-     8
-    ],
-    [
-     "#sideTgl",
+     "#appVerPill",
      1
+    ],
+    [
+     "#btnMetNet",
+     1
+    ],
+    [
+     "#btnMetGross",
+     1
+    ],
+    [
+     "#btnMetDD",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 21
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "setbot",
+   "ms": 8,
+   "boot": 579,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 5476,
+   "hidden": 5312,
+   "texts": 74,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 26,
+   "under32": 1,
+   "small": [
+    [
+     ".underline",
+     1
+    ]
+   ],
+   "under44": 12
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "books",
+   "ms": 13,
+   "boot": 638,
+   "screens": 1,
+   "wide": 0,
+   "nodes": 5476,
+   "hidden": 5324,
+   "texts": 77,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 28,
+   "under32": 12,
+   "small": [
+    [
+     ".px-3",
+     7
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#manualLogBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 15
+  },
+  {
+   "dev": "iphone",
+   "theme": "light",
+   "page": "connect",
+   "ms": 8,
+   "boot": 579,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 5476,
+   "hidden": 5329,
+   "texts": 60,
+   "tiny": 0,
+   "sizes": 8,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 28,
+   "under32": 1,
+   "small": [
+    [
+     "#syncAutoCheckbox",
+     1
+    ]
+   ],
+   "under44": 14
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "signals",
+   "ms": 68,
+   "boot": 485,
+   "screens": 1.3,
+   "wide": 0,
+   "nodes": 2247,
+   "hidden": 1896,
+   "texts": 188,
+   "tiny": 0,
+   "sizes": 13,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 78,
+   "under32": 11,
+   "small": [
+    [
+     ".pl-a",
+     2
     ],
     [
      "#appVerPill",
@@ -4252,41 +2264,359 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
      1
     ],
     [
-     ".pl-btn",
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
      1
     ]
    ],
-   "under44": 70
+   "under44": 28
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "setbot",
+   "ms": 8,
+   "boot": 638,
+   "screens": 1,
+   "wide": 0,
+   "nodes": 5476,
+   "hidden": 5320,
+   "texts": 75,
+   "tiny": 0,
+   "sizes": 12,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 26,
+   "under32": 10,
+   "small": [
+    [
+     ".px-1.5",
+     2
+    ],
+    [
+     ".px-3",
+     2
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".underline",
+     1
+    ],
+    [
+     "#botSaveBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 13
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "alerts",
+   "ms": 57,
+   "boot": 485,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 2517,
+   "hidden": 1999,
+   "texts": 325,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 15,
+   "small": [
+    [
+     ".pl-chip",
+     5
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 33
+  },
+  {
+   "dev": "ipad",
+   "theme": "light",
+   "page": "connect",
+   "ms": 8,
+   "boot": 638,
+   "screens": 1,
+   "wide": 0,
+   "nodes": 5476,
+   "hidden": 5337,
+   "texts": 61,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 28,
+   "under32": 10,
+   "small": [
+    [
+     ".px-3",
+     5
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#syncAutoCheckbox",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 15
   },
   {
    "dev": "laptop",
    "theme": "light",
-   "page": "vsme",
-   "ms": 34,
-   "boot": 414,
+   "page": "home",
+   "ms": 32,
+   "boot": 406,
    "screens": 1.2,
    "wide": -15,
-   "nodes": 4063,
-   "hidden": 3699,
-   "texts": 188,
-   "tiny": 2,
+   "nodes": 1514,
+   "hidden": 1232,
+   "texts": 150,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 42,
+   "under32": 18,
+   "small": [
+    [
+     "DIV",
+     7
+    ],
+    [
+     ".pl-a",
+     2
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#btnMetNet",
+     1
+    ],
+    [
+     "#btnMetGross",
+     1
+    ],
+    [
+     "#btnMetDD",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 31
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "report",
+   "ms": 28,
+   "boot": 485,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 2610,
+   "hidden": 2255,
+   "texts": 196,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 9,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 27
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "demo",
+   "ms": 54,
+   "boot": 485,
+   "screens": 1.6,
+   "wide": 0,
+   "nodes": 2762,
+   "hidden": 2385,
+   "texts": 211,
+   "tiny": 1,
    "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 75,
-   "under32": 33,
+   "taps": 86,
+   "under32": 10,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ]
+   ],
+   "under44": 34
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "signals",
+   "ms": 51,
+   "boot": 406,
+   "screens": 1.3,
+   "wide": -15,
+   "nodes": 2246,
+   "hidden": 1890,
+   "texts": 193,
+   "tiny": 0,
+   "sizes": 13,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 79,
+   "under32": 25,
    "small": [
     [
      ".tab",
      13
     ],
     [
-     "BUTTON",
-     8
+     ".pl-a",
+     2
     ],
     [
      "#sideTgl",
@@ -4305,27 +2635,1567 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
      1
     ],
     [
-     ".pl-btn",
+     "#plMcBtn",
      1
     ]
    ],
-   "under44": 70
+   "under44": 69
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "home",
+   "ms": 24,
+   "boot": 400,
+   "screens": 1.2,
+   "wide": -15,
+   "nodes": 1515,
+   "hidden": 1232,
+   "texts": 150,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 42,
+   "under32": 18,
+   "small": [
+    [
+     "DIV",
+     7
+    ],
+    [
+     ".pl-a",
+     2
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#btnMetNet",
+     1
+    ],
+    [
+     "#btnMetGross",
+     1
+    ],
+    [
+     "#btnMetDD",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 31
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "alerts",
+   "ms": 46,
+   "boot": 406,
+   "screens": 1.4,
+   "wide": -15,
+   "nodes": 2516,
+   "hidden": 1997,
+   "texts": 328,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 29,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     ".pl-chip",
+     5
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ]
+   ],
+   "under44": 77
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "est",
+   "ms": 77,
+   "boot": 485,
+   "screens": 1.8,
+   "wide": 0,
+   "nodes": 3061,
+   "hidden": 2554,
+   "texts": 259,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 10,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ]
+   ],
+   "under44": 27
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "signals",
+   "ms": 40,
+   "boot": 400,
+   "screens": 1.3,
+   "wide": -15,
+   "nodes": 2247,
+   "hidden": 1890,
+   "texts": 193,
+   "tiny": 0,
+   "sizes": 13,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 79,
+   "under32": 25,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     ".pl-a",
+     2
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ]
+   ],
+   "under44": 69
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "report",
+   "ms": 30,
+   "boot": 406,
+   "screens": 1.4,
+   "wide": -15,
+   "nodes": 2609,
+   "hidden": 2221,
+   "texts": 222,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 92,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 89
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "real",
+   "ms": 62,
+   "boot": 485,
+   "screens": 1.4,
+   "wide": 0,
+   "nodes": 3179,
+   "hidden": 2835,
+   "texts": 181,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 77,
+   "under32": 9,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 26
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "alerts",
+   "ms": 61,
+   "boot": 400,
+   "screens": 1.4,
+   "wide": -15,
+   "nodes": 2517,
+   "hidden": 1997,
+   "texts": 328,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 29,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     ".pl-chip",
+     5
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ]
+   ],
+   "under44": 77
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "best",
+   "ms": 32,
+   "boot": 485,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 3474,
+   "hidden": 3151,
+   "texts": 175,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 1,
+   "weakEg": [
+    [
+     "pl-chip on 1.0",
+     1
+    ]
+   ],
+   "taps": 85,
+   "under32": 12,
+   "small": [
+    [
+     ".pl-chip",
+     3
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ]
+   ],
+   "under44": 29
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "demo",
+   "ms": 56,
+   "boot": 406,
+   "screens": 1.5,
+   "wide": -15,
+   "nodes": 2761,
+   "hidden": 2374,
+   "texts": 215,
+   "tiny": 1,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 87,
+   "under32": 24,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 84
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "report",
+   "ms": 44,
+   "boot": 400,
+   "screens": 1.4,
+   "wide": -15,
+   "nodes": 2610,
+   "hidden": 2221,
+   "texts": 222,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 92,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 89
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "fall",
+   "ms": 29,
+   "boot": 485,
+   "screens": 1.1,
+   "wide": 0,
+   "nodes": 3573,
+   "hidden": 3247,
+   "texts": 171,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 75,
+   "under32": 9,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 27
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "demo",
+   "ms": 38,
+   "boot": 400,
+   "screens": 1.5,
+   "wide": -15,
+   "nodes": 2762,
+   "hidden": 2374,
+   "texts": 215,
+   "tiny": 1,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 87,
+   "under32": 24,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 84
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "est",
+   "ms": 62,
+   "boot": 406,
+   "screens": 1.7,
+   "wide": -15,
+   "nodes": 3060,
+   "hidden": 2542,
+   "texts": 269,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 78,
+   "under32": 24,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 75
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "lp",
+   "ms": 33,
+   "boot": 485,
+   "screens": 1.5,
+   "wide": 0,
+   "nodes": 3755,
+   "hidden": 3369,
+   "texts": 196,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 85,
+   "under32": 9,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 27
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "est",
+   "ms": 69,
+   "boot": 400,
+   "screens": 1.7,
+   "wide": -15,
+   "nodes": 3061,
+   "hidden": 2542,
+   "texts": 269,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 78,
+   "under32": 24,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ]
+   ],
+   "under44": 75
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "real",
+   "ms": 44,
+   "boot": 406,
+   "screens": 1.2,
+   "wide": -15,
+   "nodes": 3178,
+   "hidden": 2826,
+   "texts": 187,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 78,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 75
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "edge",
+   "ms": 28,
+   "boot": 485,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 3937,
+   "hidden": 3538,
+   "texts": 208,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 80,
+   "under32": 18,
+   "small": [
+    [
+     ".bk-n",
+     9
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ]
+   ],
+   "under44": 35
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "real",
+   "ms": 65,
+   "boot": 400,
+   "screens": 1.2,
+   "wide": -15,
+   "nodes": 3179,
+   "hidden": 2826,
+   "texts": 187,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 78,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 75
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "best",
+   "ms": 30,
+   "boot": 406,
+   "screens": 1.6,
+   "wide": -15,
+   "nodes": 3473,
+   "hidden": 3105,
+   "texts": 211,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 1,
+   "weakEg": [
+    [
+     "pl-chip on 1.0",
+     1
+    ]
+   ],
+   "taps": 114,
+   "under32": 26,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     ".pl-chip",
+     3
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ]
+   ],
+   "under44": 78
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "vsme",
+   "ms": 35,
+   "boot": 485,
+   "screens": 1.2,
+   "wide": 0,
+   "nodes": 4072,
+   "hidden": 3715,
+   "texts": 182,
+   "tiny": 2,
+   "sizes": 15,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 72,
+   "under32": 10,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ]
+   ],
+   "under44": 27
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "best",
+   "ms": 28,
+   "boot": 400,
+   "screens": 1.6,
+   "wide": -15,
+   "nodes": 3474,
+   "hidden": 3105,
+   "texts": 211,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 1,
+   "weakEg": [
+    [
+     "pl-chip on 1.0",
+     1
+    ]
+   ],
+   "taps": 114,
+   "under32": 26,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     ".pl-chip",
+     3
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ]
+   ],
+   "under44": 78
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "fall",
+   "ms": 20,
+   "boot": 406,
+   "screens": 1,
+   "wide": -15,
+   "nodes": 3572,
+   "hidden": 3242,
+   "texts": 175,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 76,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 68
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "fall",
+   "ms": 20,
+   "boot": 400,
+   "screens": 1,
+   "wide": -15,
+   "nodes": 3573,
+   "hidden": 3242,
+   "texts": 175,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 76,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 68
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "market",
+   "ms": 18,
+   "boot": 485,
+   "screens": 1,
+   "wide": 0,
+   "nodes": 4112,
+   "hidden": 3831,
+   "texts": 154,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 75,
+   "under32": 9,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ]
+   ],
+   "under44": 26
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "lp",
+   "ms": 33,
+   "boot": 406,
+   "screens": 1.3,
+   "wide": -15,
+   "nodes": 3754,
+   "hidden": 3360,
+   "texts": 200,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 86,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 83
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "lp",
+   "ms": 28,
+   "boot": 400,
+   "screens": 1.3,
+   "wide": -15,
+   "nodes": 3755,
+   "hidden": 3360,
+   "texts": 200,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 86,
+   "under32": 23,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ]
+   ],
+   "under44": 83
+  },
+  {
+   "dev": "ipad",
+   "theme": "dark",
+   "page": "auto",
+   "ms": 24,
+   "boot": 485,
+   "screens": 1,
+   "wide": 0,
+   "nodes": 4284,
+   "hidden": 4020,
+   "texts": 126,
+   "tiny": 0,
+   "sizes": 12,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 38,
+   "under32": 5,
+   "small": [
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 10
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "edge",
+   "ms": 28,
+   "boot": 406,
+   "screens": 1.5,
+   "wide": -15,
+   "nodes": 3936,
+   "hidden": 3508,
+   "texts": 230,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 96,
+   "under32": 32,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     ".bk-n",
+     9
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ]
+   ],
+   "under44": 91
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
+   "page": "edge",
+   "ms": 24,
+   "boot": 400,
+   "screens": 1.5,
+   "wide": -15,
+   "nodes": 3937,
+   "hidden": 3508,
+   "texts": 230,
+   "tiny": 0,
+   "sizes": 14,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 96,
+   "under32": 32,
+   "small": [
+    [
+     ".tab",
+     13
+    ],
+    [
+     ".bk-n",
+     9
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     ".sig-monthpick",
+     1
+    ],
+    [
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
+     1
+    ]
+   ],
+   "under44": 91
   },
   {
    "dev": "ipad",
    "theme": "dark",
    "page": "analysis",
-   "ms": 57,
-   "boot": 513,
+   "ms": 39,
+   "boot": 485,
    "screens": 1,
    "wide": 0,
-   "nodes": 4587,
-   "hidden": 4300,
-   "texts": 146,
+   "nodes": 4635,
+   "hidden": 4348,
+   "texts": 145,
    "tiny": 0,
    "sizes": 16,
    "weak": 0,
@@ -4366,29 +4236,25 @@
   },
   {
    "dev": "laptop",
-   "theme": "dark",
-   "page": "market",
-   "ms": 24,
-   "boot": 346,
+   "theme": "light",
+   "page": "vsme",
+   "ms": 25,
+   "boot": 406,
    "screens": 1,
    "wide": -15,
-   "nodes": 4104,
-   "hidden": 3815,
-   "texts": 158,
-   "tiny": 0,
-   "sizes": 14,
+   "nodes": 4071,
+   "hidden": 3710,
+   "texts": 186,
+   "tiny": 2,
+   "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 78,
-   "under32": 32,
+   "taps": 73,
+   "under32": 24,
    "small": [
     [
      ".tab",
      13
-    ],
-    [
-     "BUTTON",
-     8
     ],
     [
      "#sideTgl",
@@ -4407,41 +4273,41 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
      1
     ],
     [
-     ".pl-btn",
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
      1
     ]
    ],
-   "under44": 69
+   "under44": 68
   },
   {
    "dev": "laptop",
-   "theme": "light",
-   "page": "market",
-   "ms": 37,
-   "boot": 414,
+   "theme": "dark",
+   "page": "vsme",
+   "ms": 22,
+   "boot": 400,
    "screens": 1,
    "wide": -15,
-   "nodes": 4103,
-   "hidden": 3815,
-   "texts": 158,
-   "tiny": 0,
-   "sizes": 14,
+   "nodes": 4072,
+   "hidden": 3710,
+   "texts": 186,
+   "tiny": 2,
+   "sizes": 15,
    "weak": 0,
    "weakEg": [],
-   "taps": 78,
-   "under32": 32,
+   "taps": 73,
+   "under32": 24,
    "small": [
     [
      ".tab",
      13
-    ],
-    [
-     "BUTTON",
-     8
     ],
     [
      "#sideTgl",
@@ -4460,27 +4326,31 @@
      1
     ],
     [
-     ".on",
+     "#plBotReset",
      1
     ],
     [
-     ".pl-btn",
+     "#plMcBtn",
+     1
+    ],
+    [
+     ".pl-a",
      1
     ]
    ],
-   "under44": 69
+   "under44": 68
   },
   {
    "dev": "ipad",
    "theme": "dark",
    "page": "size",
-   "ms": 91,
-   "boot": 513,
-   "screens": 1.2,
+   "ms": 48,
+   "boot": 485,
+   "screens": 1.1,
    "wide": 0,
-   "nodes": 4624,
-   "hidden": 4366,
-   "texts": 127,
+   "nodes": 4672,
+   "hidden": 4414,
+   "texts": 126,
    "tiny": 0,
    "sizes": 16,
    "weak": 0,
@@ -4522,28 +4392,24 @@
   {
    "dev": "laptop",
    "theme": "dark",
-   "page": "auto",
-   "ms": 15,
-   "boot": 346,
+   "page": "market",
+   "ms": 24,
+   "boot": 400,
    "screens": 1,
    "wide": -15,
-   "nodes": 4236,
-   "hidden": 3973,
-   "texts": 130,
+   "nodes": 4112,
+   "hidden": 3824,
+   "texts": 158,
    "tiny": 0,
-   "sizes": 12,
+   "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 57,
-   "under32": 14,
+   "taps": 76,
+   "under32": 23,
    "small": [
     [
      ".tab",
-     3
-    ],
-    [
-     "BUTTON",
-     3
+     13
     ],
     [
      "#sideTgl",
@@ -4554,49 +4420,49 @@
      1
     ],
     [
-     ".on",
+     ".sig-monthpick",
      1
     ],
     [
-     "#botAddBtn",
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
      1
     ],
     [
      ".p-1",
      1
-    ],
-    [
-     "#inspDelBtn",
-     1
     ]
    ],
-   "under44": 33
+   "under44": 73
   },
   {
    "dev": "laptop",
    "theme": "light",
-   "page": "auto",
-   "ms": 17,
-   "boot": 414,
+   "page": "market",
+   "ms": 36,
+   "boot": 406,
    "screens": 1,
    "wide": -15,
-   "nodes": 4235,
-   "hidden": 3973,
-   "texts": 130,
+   "nodes": 4111,
+   "hidden": 3824,
+   "texts": 158,
    "tiny": 0,
-   "sizes": 12,
+   "sizes": 14,
    "weak": 0,
    "weakEg": [],
-   "taps": 57,
-   "under32": 14,
+   "taps": 76,
+   "under32": 23,
    "small": [
     [
      ".tab",
-     3
-    ],
-    [
-     "BUTTON",
-     3
+     13
     ],
     [
      "#sideTgl",
@@ -4607,35 +4473,39 @@
      1
     ],
     [
-     ".on",
+     ".sig-monthpick",
      1
     ],
     [
-     "#botAddBtn",
+     "#sigMonthPick",
+     1
+    ],
+    [
+     "#plBotReset",
+     1
+    ],
+    [
+     "#plMcBtn",
      1
     ],
     [
      ".p-1",
      1
-    ],
-    [
-     "#inspDelBtn",
-     1
     ]
    ],
-   "under44": 33
+   "under44": 73
   },
   {
    "dev": "ipad",
    "theme": "dark",
    "page": "trades",
    "ms": 71,
-   "boot": 513,
-   "screens": 1.3,
+   "boot": 485,
+   "screens": 1.2,
    "wide": 0,
-   "nodes": 4990,
-   "hidden": 4496,
-   "texts": 252,
+   "nodes": 5038,
+   "hidden": 4544,
+   "texts": 251,
    "tiny": 0,
    "sizes": 16,
    "weak": 0,
@@ -4681,24 +4551,24 @@
   {
    "dev": "laptop",
    "theme": "dark",
-   "page": "analysis",
-   "ms": 61,
-   "boot": 346,
+   "page": "auto",
+   "ms": 22,
+   "boot": 400,
    "screens": 1,
    "wide": -15,
-   "nodes": 4587,
-   "hidden": 4295,
-   "texts": 150,
+   "nodes": 4284,
+   "hidden": 4015,
+   "texts": 130,
    "tiny": 0,
-   "sizes": 16,
+   "sizes": 11,
    "weak": 0,
    "weakEg": [],
-   "taps": 54,
-   "under32": 15,
+   "taps": 39,
+   "under32": 9,
    "small": [
     [
      ".tab",
-     7
+     3
     ],
     [
      "#sideTgl",
@@ -4706,14 +4576,6 @@
     ],
     [
      "#appVerPill",
-     1
-    ],
-    [
-     "#anMonthPick",
-     1
-    ],
-    [
-     ".cursor-pointer",
      1
     ],
     [
@@ -4727,31 +4589,35 @@
     [
      ".px-3",
      1
+    ],
+    [
+     ".px-3.5",
+     1
     ]
    ],
-   "under44": 47
+   "under44": 29
   },
   {
    "dev": "laptop",
    "theme": "light",
-   "page": "analysis",
-   "ms": 60,
-   "boot": 414,
+   "page": "auto",
+   "ms": 19,
+   "boot": 406,
    "screens": 1,
    "wide": -15,
-   "nodes": 4586,
-   "hidden": 4295,
-   "texts": 150,
+   "nodes": 4283,
+   "hidden": 4015,
+   "texts": 130,
    "tiny": 0,
-   "sizes": 16,
+   "sizes": 11,
    "weak": 0,
    "weakEg": [],
-   "taps": 54,
-   "under32": 15,
+   "taps": 39,
+   "under32": 9,
    "small": [
     [
      ".tab",
-     7
+     3
     ],
     [
      "#sideTgl",
@@ -4759,14 +4625,6 @@
     ],
     [
      "#appVerPill",
-     1
-    ],
-    [
-     "#anMonthPick",
-     1
-    ],
-    [
-     ".cursor-pointer",
      1
     ],
     [
@@ -4780,23 +4638,27 @@
     [
      ".px-3",
      1
+    ],
+    [
+     ".px-3.5",
+     1
     ]
    ],
-   "under44": 47
+   "under44": 29
   },
   {
    "dev": "ipad",
    "theme": "dark",
    "page": "calc",
-   "ms": 20,
-   "boot": 513,
+   "ms": 18,
+   "boot": 485,
    "screens": 1,
    "wide": 0,
-   "nodes": 5141,
-   "hidden": 4987,
-   "texts": 75,
+   "nodes": 5189,
+   "hidden": 5036,
+   "texts": 74,
    "tiny": 0,
-   "sizes": 11,
+   "sizes": 10,
    "weak": 0,
    "weakEg": [],
    "taps": 30,
@@ -4832,19 +4694,19 @@
   {
    "dev": "laptop",
    "theme": "dark",
-   "page": "size",
-   "ms": 80,
-   "boot": 346,
-   "screens": 1.2,
+   "page": "analysis",
+   "ms": 55,
+   "boot": 400,
+   "screens": 1,
    "wide": -15,
-   "nodes": 4624,
-   "hidden": 4361,
-   "texts": 131,
-   "tiny": 0,
+   "nodes": 4635,
+   "hidden": 4342,
+   "texts": 150,
+   "tiny": 2,
    "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 51,
+   "taps": 54,
    "under32": 15,
    "small": [
     [
@@ -4885,19 +4747,19 @@
   {
    "dev": "laptop",
    "theme": "light",
-   "page": "size",
-   "ms": 69,
-   "boot": 414,
-   "screens": 1.2,
+   "page": "analysis",
+   "ms": 59,
+   "boot": 406,
+   "screens": 1,
    "wide": -15,
-   "nodes": 4623,
-   "hidden": 4361,
-   "texts": 131,
-   "tiny": 0,
+   "nodes": 4634,
+   "hidden": 4342,
+   "texts": 150,
+   "tiny": 2,
    "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 51,
+   "taps": 54,
    "under32": 15,
    "small": [
     [
@@ -4939,15 +4801,15 @@
    "dev": "ipad",
    "theme": "dark",
    "page": "books",
-   "ms": 18,
-   "boot": 513,
+   "ms": 17,
+   "boot": 485,
    "screens": 1,
    "wide": 0,
-   "nodes": 5592,
-   "hidden": 5438,
-   "texts": 78,
+   "nodes": 5477,
+   "hidden": 5324,
+   "texts": 77,
    "tiny": 0,
-   "sizes": 11,
+   "sizes": 10,
    "weak": 0,
    "weakEg": [],
    "taps": 28,
@@ -4983,32 +4845,24 @@
   {
    "dev": "laptop",
    "theme": "dark",
-   "page": "trades",
-   "ms": 74,
-   "boot": 346,
-   "screens": 1.3,
+   "page": "size",
+   "ms": 86,
+   "boot": 400,
+   "screens": 1.1,
    "wide": -15,
-   "nodes": 4990,
-   "hidden": 4491,
-   "texts": 256,
-   "tiny": 0,
+   "nodes": 4672,
+   "hidden": 4408,
+   "texts": 131,
+   "tiny": 2,
    "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 76,
-   "under32": 29,
+   "taps": 51,
+   "under32": 15,
    "small": [
-    [
-     ".px-2",
-     10
-    ],
     [
      ".tab",
      7
-    ],
-    [
-     ".pl-a",
-     4
     ],
     [
      "#sideTgl",
@@ -5029,39 +4883,39 @@
     [
      ".p-1",
      1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
     ]
    ],
-   "under44": 62
+   "under44": 47
   },
   {
    "dev": "laptop",
    "theme": "light",
-   "page": "trades",
-   "ms": 66,
-   "boot": 414,
-   "screens": 1.3,
+   "page": "size",
+   "ms": 74,
+   "boot": 406,
+   "screens": 1.1,
    "wide": -15,
-   "nodes": 4989,
-   "hidden": 4491,
-   "texts": 256,
-   "tiny": 0,
+   "nodes": 4671,
+   "hidden": 4408,
+   "texts": 131,
+   "tiny": 2,
    "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 76,
-   "under32": 29,
+   "taps": 51,
+   "under32": 15,
    "small": [
-    [
-     ".px-2",
-     10
-    ],
     [
      ".tab",
      7
-    ],
-    [
-     ".pl-a",
-     4
     ],
     [
      "#sideTgl",
@@ -5082,27 +4936,35 @@
     [
      ".p-1",
      1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
     ]
    ],
-   "under44": 62
+   "under44": 47
   },
   {
    "dev": "ipad",
    "theme": "dark",
    "page": "setbot",
-   "ms": 10,
-   "boot": 513,
+   "ms": 7,
+   "boot": 485,
    "screens": 1,
    "wide": 0,
-   "nodes": 5592,
-   "hidden": 5436,
-   "texts": 74,
+   "nodes": 5477,
+   "hidden": 5320,
+   "texts": 75,
    "tiny": 0,
    "sizes": 12,
    "weak": 0,
    "weakEg": [],
-   "taps": 27,
-   "under32": 11,
+   "taps": 26,
+   "under32": 10,
    "small": [
     [
      ".px-1.5",
@@ -5125,38 +4987,50 @@
      1
     ],
     [
-     "#botKillBtn2",
-     1
-    ],
-    [
      ".p-1",
      1
     ],
     [
      "#inspDelBtn",
      1
+    ],
+    [
+     ".px-3.5",
+     1
     ]
    ],
-   "under44": 14
+   "under44": 13
   },
   {
    "dev": "laptop",
    "theme": "dark",
-   "page": "calc",
-   "ms": 15,
-   "boot": 346,
-   "screens": 1,
+   "page": "trades",
+   "ms": 79,
+   "boot": 400,
+   "screens": 1.3,
    "wide": -15,
-   "nodes": 5141,
-   "hidden": 4984,
-   "texts": 78,
-   "tiny": 0,
-   "sizes": 10,
+   "nodes": 5038,
+   "hidden": 4538,
+   "texts": 256,
+   "tiny": 2,
+   "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 30,
-   "under32": 7,
+   "taps": 76,
+   "under32": 29,
    "small": [
+    [
+     ".px-2",
+     10
+    ],
+    [
+     ".tab",
+     7
+    ],
+    [
+     ".pl-a",
+     4
+    ],
     [
      "#sideTgl",
      1
@@ -5166,46 +5040,50 @@
      1
     ],
     [
-     "#calcAccount",
+     "#anMonthPick",
+     1
+    ],
+    [
+     ".cursor-pointer",
      1
     ],
     [
      ".p-1",
      1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
     ]
    ],
-   "under44": 24
+   "under44": 62
   },
   {
    "dev": "laptop",
    "theme": "light",
-   "page": "calc",
-   "ms": 20,
-   "boot": 414,
-   "screens": 1,
+   "page": "trades",
+   "ms": 76,
+   "boot": 406,
+   "screens": 1.3,
    "wide": -15,
-   "nodes": 5140,
-   "hidden": 4984,
-   "texts": 78,
-   "tiny": 0,
-   "sizes": 10,
+   "nodes": 5037,
+   "hidden": 4538,
+   "texts": 256,
+   "tiny": 2,
+   "sizes": 16,
    "weak": 0,
    "weakEg": [],
-   "taps": 30,
-   "under32": 7,
+   "taps": 76,
+   "under32": 29,
    "small": [
+    [
+     ".px-2",
+     10
+    ],
+    [
+     ".tab",
+     7
+    ],
+    [
+     ".pl-a",
+     4
+    ],
     [
      "#sideTgl",
      1
@@ -5215,41 +5093,33 @@
      1
     ],
     [
-     "#calcAccount",
+     "#anMonthPick",
+     1
+    ],
+    [
+     ".cursor-pointer",
      1
     ],
     [
      ".p-1",
      1
-    ],
-    [
-     "#inspDelBtn",
-     1
-    ],
-    [
-     ".px-3",
-     1
-    ],
-    [
-     ".px-3.5",
-     1
     ]
    ],
-   "under44": 24
+   "under44": 62
   },
   {
    "dev": "ipad",
    "theme": "dark",
    "page": "connect",
-   "ms": 9,
-   "boot": 513,
+   "ms": 8,
+   "boot": 485,
    "screens": 1,
    "wide": 0,
-   "nodes": 5592,
-   "hidden": 5451,
-   "texts": 62,
+   "nodes": 5477,
+   "hidden": 5337,
+   "texts": 61,
    "tiny": 0,
-   "sizes": 11,
+   "sizes": 10,
    "weak": 0,
    "weakEg": [],
    "taps": 28,
@@ -5285,25 +5155,21 @@
   {
    "dev": "laptop",
    "theme": "dark",
-   "page": "books",
+   "page": "calc",
    "ms": 16,
-   "boot": 346,
+   "boot": 400,
    "screens": 1,
    "wide": -15,
-   "nodes": 5592,
-   "hidden": 5411,
-   "texts": 96,
+   "nodes": 5189,
+   "hidden": 5032,
+   "texts": 78,
    "tiny": 0,
    "sizes": 10,
    "weak": 0,
    "weakEg": [],
-   "taps": 44,
-   "under32": 13,
+   "taps": 30,
+   "under32": 7,
    "small": [
-    [
-     ".px-3",
-     7
-    ],
     [
      "#sideTgl",
      1
@@ -5313,7 +5179,7 @@
      1
     ],
     [
-     "#manualLogBtn",
+     "#calcAccount",
      1
     ],
     [
@@ -5325,25 +5191,78 @@
      1
     ],
     [
+     ".px-3",
+     1
+    ],
+    [
      ".px-3.5",
      1
     ]
    ],
-   "under44": 25
+   "under44": 24
   },
   {
    "dev": "laptop",
    "theme": "light",
+   "page": "calc",
+   "ms": 15,
+   "boot": 406,
+   "screens": 1,
+   "wide": -15,
+   "nodes": 5188,
+   "hidden": 5032,
+   "texts": 78,
+   "tiny": 0,
+   "sizes": 10,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 30,
+   "under32": 7,
+   "small": [
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#calcAccount",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 24
+  },
+  {
+   "dev": "laptop",
+   "theme": "dark",
    "page": "books",
    "ms": 14,
-   "boot": 414,
+   "boot": 400,
    "screens": 1,
    "wide": -15,
-   "nodes": 5591,
-   "hidden": 5411,
-   "texts": 96,
+   "nodes": 5477,
+   "hidden": 5291,
+   "texts": 101,
    "tiny": 0,
-   "sizes": 10,
+   "sizes": 11,
    "weak": 0,
    "weakEg": [],
    "taps": 44,
@@ -5378,25 +5297,74 @@
      1
     ]
    ],
-   "under44": 25
+   "under44": 42
+  },
+  {
+   "dev": "laptop",
+   "theme": "light",
+   "page": "books",
+   "ms": 12,
+   "boot": 406,
+   "screens": 1,
+   "wide": -15,
+   "nodes": 5476,
+   "hidden": 5291,
+   "texts": 101,
+   "tiny": 0,
+   "sizes": 11,
+   "weak": 0,
+   "weakEg": [],
+   "taps": 44,
+   "under32": 13,
+   "small": [
+    [
+     ".px-3",
+     7
+    ],
+    [
+     "#sideTgl",
+     1
+    ],
+    [
+     "#appVerPill",
+     1
+    ],
+    [
+     "#manualLogBtn",
+     1
+    ],
+    [
+     ".p-1",
+     1
+    ],
+    [
+     "#inspDelBtn",
+     1
+    ],
+    [
+     ".px-3.5",
+     1
+    ]
+   ],
+   "under44": 42
   },
   {
    "dev": "laptop",
    "theme": "dark",
    "page": "setbot",
-   "ms": 11,
-   "boot": 346,
+   "ms": 7,
+   "boot": 400,
    "screens": 1,
    "wide": -15,
-   "nodes": 5592,
-   "hidden": 5409,
-   "texts": 92,
+   "nodes": 5477,
+   "hidden": 5287,
+   "texts": 99,
    "tiny": 0,
-   "sizes": 11,
+   "sizes": 12,
    "weak": 0,
    "weakEg": [],
-   "taps": 43,
-   "under32": 12,
+   "taps": 42,
+   "under32": 11,
    "small": [
     [
      ".px-1.5",
@@ -5423,33 +5391,33 @@
      1
     ],
     [
-     "#botKillBtn2",
+     ".p-1",
      1
     ],
     [
-     ".p-1",
+     "#inspDelBtn",
      1
     ]
    ],
-   "under44": 24
+   "under44": 40
   },
   {
    "dev": "laptop",
    "theme": "light",
    "page": "setbot",
-   "ms": 8,
-   "boot": 414,
+   "ms": 7,
+   "boot": 406,
    "screens": 1,
    "wide": -15,
-   "nodes": 5591,
-   "hidden": 5409,
-   "texts": 92,
+   "nodes": 5476,
+   "hidden": 5287,
+   "texts": 99,
    "tiny": 0,
-   "sizes": 11,
+   "sizes": 12,
    "weak": 0,
    "weakEg": [],
-   "taps": 43,
-   "under32": 12,
+   "taps": 42,
+   "under32": 11,
    "small": [
     [
      ".px-1.5",
@@ -5476,29 +5444,29 @@
      1
     ],
     [
-     "#botKillBtn2",
+     ".p-1",
      1
     ],
     [
-     ".p-1",
+     "#inspDelBtn",
      1
     ]
    ],
-   "under44": 24
+   "under44": 40
   },
   {
    "dev": "laptop",
    "theme": "dark",
    "page": "connect",
-   "ms": 8,
-   "boot": 346,
+   "ms": 6,
+   "boot": 400,
    "screens": 1,
    "wide": -15,
-   "nodes": 5592,
-   "hidden": 5424,
-   "texts": 80,
+   "nodes": 5477,
+   "hidden": 5304,
+   "texts": 85,
    "tiny": 0,
-   "sizes": 10,
+   "sizes": 11,
    "weak": 0,
    "weakEg": [],
    "taps": 44,
@@ -5533,21 +5501,21 @@
      1
     ]
    ],
-   "under44": 25
+   "under44": 42
   },
   {
    "dev": "laptop",
    "theme": "light",
    "page": "connect",
-   "ms": 9,
-   "boot": 414,
+   "ms": 7,
+   "boot": 406,
    "screens": 1,
    "wide": -15,
-   "nodes": 5591,
-   "hidden": 5424,
-   "texts": 80,
+   "nodes": 5476,
+   "hidden": 5304,
+   "texts": 85,
    "tiny": 0,
-   "sizes": 10,
+   "sizes": 11,
    "weak": 0,
    "weakEg": [],
    "taps": 44,
@@ -5582,7 +5550,7 @@
      1
     ]
    ],
-   "under44": 25
+   "under44": 42
   }
  ],
  "errors": []
