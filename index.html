@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.458">
+  <meta name="app-version" content="2026-12-29.459">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -522,6 +522,8 @@
     .scm-flag{display:block;font-style:normal;font-size:10.5px;color:#b8860b}
     .scm-best{font-weight:700;box-shadow:inset 0 -2px 0 var(--pos)}
     .scm-foot{font-size:11px;color:var(--dim);margin-top:.6rem}
+    .scm-ty{display:inline-block;margin-bottom:.3rem;padding:0 .45rem;border:1px solid var(--line2);border-radius:5px;font-size:11.5px;line-height:18px;color:var(--mut)}.scm-none{color:var(--dim)}
+    .scm-fold td{padding:0 .7rem;position:static!important;max-width:none!important}.scm-fold .vw-fb{max-width:min(1040px,calc(100vw - 5rem));position:sticky;left:.7rem}
     /* The checks on top of Signals (v.431): one tap turns every tile into them, one more turns them back. */
     #plSwap{cursor:pointer;border-radius:8px}#plSwap:focus-visible{outline:2px solid var(--acc);outline-offset:2px}#plSwap:hover .pl-kpi{border-color:var(--line2)}
     .sch-say{font-size:12.5px;color:var(--dim);margin:.4rem 0 0;line-height:1.45}.sch-say b{color:var(--mut);font-weight:600}
@@ -28265,7 +28267,7 @@
         + (s ? '<button type="button" id="sigSlotName" class="sl-act" onclick="slotRename()">Rename</button>' : '')
         + (s ? '<button type="button" id="sigSlotLock" class="sl-act sl-ico' + (lk ? ' on' : '') + '" onclick="slotLock()" title="' + (lk ? 'Unlock it' : 'Lock it: no Save or Clear by mistake') + '" aria-label="' + (lk ? 'Unlock' : 'Lock') + '">' + (lk ? SLOT_LOCK_SVG : SLOT_UNLOCK_SVG) + '</button>' : '')
         + (s && !lk ? '<button type="button" id="sigSlotClear" class="sl-act" onclick="slotClear()">' + (asking ? 'Sure? Clear' : 'Clear') + '</button>' : '')
-        + '<button type="button" id="sigSlotCmp" class="sl-act' + (slotCmpOpen ? ' on' : '') + '"' + (filled ? '' : ' disabled') + ' onclick="slotCmpToggle()" title="Compare saved strategies side by side: settings and results">Compare</button>'
+        + '<button type="button" id="sigSlotCmp" class="sl-act' + (slotCmpOpen ? ' on' : '') + '"' + (filled || slotCmpRest(kind).length ? '' : ' disabled') + ' onclick="slotCmpToggle()" title="Compare saved strategies side by side: settings and results">Compare</button>'
         + '<span id="sigSlotNote" class="sl-note">' + note + '</span>';
       slotCmpSoon();
       bar.title = String(note || '').replace(/<[^>]+>/g, '');
@@ -28292,18 +28294,24 @@
     // Most coins (lakky, 2026-12-27): the Most coins button's day (mcOf), one day for every column: of the crypto alerts of this tab's kind with
     // no filter on, or of the Indian ones when every column plays only those. Null under 5 coins: the choice is not offered.
     // 1D alerts alone (v.457): 4H ones start a coin earlier, so loading them moved the day lakky picked (13 Sep 2024 to 20 Jul). None loaded: all.
-    let slotCmpMcAt = { key: "", v: null };
+    const slotCmpMcAt = new Map();
     function slotCmpMc(kind, cfgs) {
       const mkt = cfgs.length && cfgs.every(c => c.sigMarket === "nse" || /^NSE\b/.test(c.sigChan || "")) ? "nse" : "crypto", key = [kind, mkt, (state.signals || []).length, utcDay()].join("|");
       const day = ch => bsWith(bsPick(bsSnap(), Object.assign({}, BS_NOFILT, { sigMarket: mkt, sigChan: ch, sigAsset: "" })), () => inSigScope(() => mcOf(fqCoins(bsPairs(bsRaw(kind), BS_ALL_DATES, null, true, null, true).base))));
-      if (slotCmpMcAt.key !== key) slotCmpMcAt = { key, v: day(mkt === "nse" ? "NSE 1D" : "CRYPTO 1D") || day("") };
-      return slotCmpMcAt.v;
+      if (!slotCmpMcAt.has(key)) { if (slotCmpMcAt.size > 7) slotCmpMcAt.clear(); slotCmpMcAt.set(key, day(mkt === "nse" ? "NSE 1D" : "CRYPTO 1D") || day("")); }
+      return slotCmpMcAt.get(key);
     }
     function slotCmpDiffOnly(v) { state.ui.slotCmpDiff = !!v; save(); slotCmpDraw(); }
+    // Trendline and Fib side by side (lakky, 2026-12-29: "add option to compare from trendline and fib"): a strategy saved on the other tab is
+    // picked as "fib:2", after this tab's own (numbers). Each is run as its own type (slotCmpRun by its kind), so its numbers are those of its tab.
+    const SLOT_CMP_KL = { fib: "Fib", trendline: "Trendline" }, slotCmpOther = kind => SLOT_KINDS.find(k => k !== kind);
+    const slotCmpOf = (kind, id) => typeof id === "string" ? { kind: id.split(":")[0], n: +id.split(":")[1] } : { kind, n: id };
+    const slotCmpHas = (kind, id) => { const x = slotCmpOf(kind, id), s = x.n && slotsOf(x.kind)[x.n - 1]; return !!s && mktHas(slotMkt(s.cfg)); };
+    const slotCmpRest = kind => { const o = slotCmpOther(kind); return SLOT_IDX.map(i => o + ":" + (i + 1)).filter(id => slotCmpHas(kind, id)); };
     // The columns: slot numbers, 0 = Now. First open: every saved slot (and Now when fewer than 2).
     function slotCmpPicks(kind) {
       const filled = slotsOf(kind).map((s, i) => s && mktHas(slotMkt(s.cfg)) ? i + 1 : 0).filter(Boolean), was = state.ui.slotCmpPick && state.ui.slotCmpPick[kind];
-      let p = Array.isArray(was) ? was.filter((n, i, a) => (n === 0 || filled.indexOf(n) !== -1) && a.indexOf(n) === i) : null;
+      let p = Array.isArray(was) ? was.filter((n, i, a) => (n === 0 || filled.indexOf(n) !== -1 || slotCmpRest(kind).indexOf(n) !== -1) && a.indexOf(n) === i) : null;
       if (!p || !p.length) {
         const cur = slotPicked(kind);
         p = (filled.indexOf(cur) !== -1 ? [cur] : []).concat(filled.filter(n => n !== cur));
@@ -28315,10 +28323,11 @@
     function slotCmpPick(n) {
       const kind = sigKind(), p = slotCmpPicks(kind), i = p.indexOf(n);
       if (i !== -1) { if (p.length <= 1) return; p.splice(i, 1); }
-      else { if (p.length >= SLOT_CMP_MAX) { toast("Up to " + SLOT_CMP_MAX + " at a time"); return; } p.push(n); p.sort((a, b) => (a || 99) - (b || 99)); }
+      else { if (p.length >= SLOT_CMP_MAX) { toast("Up to " + SLOT_CMP_MAX + " at a time"); return; } p.push(n); const at = x => typeof x === "string" ? 100 + slotCmpOf(kind, x).n : x || 99; p.sort((a, b) => at(a) - at(b)); }
       state.ui.slotCmpPick = Object.assign({}, state.ui.slotCmpPick, { [kind]: p }); save(); slotCmpDraw();
     }
-    function slotCmpOpenSlot(n) { slotCmpOpen = false; slotCmpDraw(); if (n) slotPick(n); else renderSignalsTable(); }
+    function slotCmpOpenSlot(id) { const x = slotCmpOf(sigKind(), id); slotCmpOpen = false; slotCmpDraw(); if (x.kind !== sigKind()) setSigKind(x.kind); if (x.n) slotPick(x.n); else renderSignalsTable(); }
+    function slotCmpSetTap() { state.ui.slotCmpSet = state.ui.slotCmpSet !== true; save(); slotCmpDraw(); const b = document.getElementById("slotCmpSetBtn"); if (b) { b.scrollIntoView({ block: "nearest" }); focusBack(b); } }
     // Settings a slot is played with, on state for fn, back after it. per: "own" = the slot's period, else that one (its name, or a Period of its own).
     const SLOT_CMP_UI = SLOT_KEYS.concat(["sigKind", "sigDay", "bsPhase"]);
     function slotCmpWith(kind, cfg, per, fn) {
@@ -28391,32 +28400,39 @@
       if (!host) { host = document.createElement('div'); host.id = 'slotCmp'; host.className = 'scm-wrap'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', 'Compare saved slots'); host.onclick = e => { if (e.target === host) slotCmpToggle(); }; document.body.appendChild(host); }
       document.body.classList.add('scm-on');
       const slots = slotsOf(kind), picks = slotCmpPicks(kind), diffOnly = state.ui.slotCmpDiff === true, now = slotSnap(kind);
-      const mc = slotCmpMc(kind, picks.map(n => n ? slots[n - 1].cfg : now)), per = slotCmpPer() === "mc" && !mc ? "own" : slotCmpPer(), over = per === "mc" ? { mode: "custom", from: mc.from, to: "" } : per, mcSay = mc ? 'from ' + fmtDayY(mc.from) + ', ' + mc.need + ' or more of ' + mc.n + ' ' + mc.w : '';
+      const X = picks.map(id => { const x = slotCmpOf(kind, id), s = x.n ? slotsOf(x.kind)[x.n - 1] : null; return { id, kind: x.kind, n: x.n, s, cfg: s ? s.cfg : now }; });
+      const setOn = state.ui.slotCmpSet === true;
+      const kinds = [kind, slotCmpOther(kind)].filter(k => X.some(x => x.kind === k)), mixed = kinds.length > 1, marked = mixed || kinds[0] !== kind, loaded = sigKindCounts(mktOn === "all" ? "" : mktOn), noAl = kinds.filter(k => !loaded[k]);
+      // Most coins stays one day for every column: with both types the later of the two days, when each has that many.
+      const mcs = kinds.map(k => { const was = state.ui.sigKind; state.ui.sigKind = k; try { return slotCmpMc(k, X.filter(x => x.kind === k).map(x => x.cfg)); } finally { state.ui.sigKind = was; } }).filter(Boolean);
+      const mc = mcs.reduce((a, m) => !a || m.from > a.from ? m : a, null), per = slotCmpPer() === "mc" && !mc ? "own" : slotCmpPer(), over = per === "mc" ? { mode: "custom", from: mc.from, to: "" } : per, mcSay = mc ? 'from ' + fmtDayY(mc.from) + ', ' + mc.need + ' or more of ' + mc.n + ' ' + mc.w : '';
       const at = x => new Date(x.saved || x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      const cols = picks.map(n => {
-        const s = n ? slots[n - 1] : null, cfg = n ? s.cfg : now;
+      const cols = X.map(x => {
         let res = null, all = null, err = "";
-        try { res = slotCmpRun(kind, cfg, over); all = per === "all" ? res : slotCmpRun(kind, cfg, "all"); } catch (e) { err = String(e && e.message || e); }
-        return { n, s, name: n ? slotName(kind, n) : "Now", sub: n ? (s.lock ? "Locked · " : "") + "saved " + at(s) : "the tab as it is", res, all, err };
+        try { res = slotCmpRun(x.kind, x.cfg, over); all = per === "all" ? res : slotCmpRun(x.kind, x.cfg, "all"); } catch (e) { err = String(e && e.message || e); }
+        return Object.assign(x, { name: x.n ? slotName(x.kind, x.n) : "Now", sub: x.n ? (x.s.lock ? "Locked · " : "") + "saved " + at(x.s) : "the tab as it is", res, all, err });
       });
       const sc = (v, f) => v == null || !isFinite(v) ? "—" : f(v);
       const R = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "R", P = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
       const tone = v => v > 0 ? "pl-pos" : v < 0 ? "pl-neg" : "";
-      let h = '<div class="scm' + (cols.length > 4 ? ' w5' : '') + '"><div class="scm-hd"><div><h3>Compare saved strategies</h3><p>' + (kind === "fib" ? "Fib" : "Trendline") + ' alerts · same numbers the tab shows with each one picked</p></div><button type="button" class="scm-x" onclick="slotCmpToggle()" aria-label="Close">×</button></div>';
+      let h = '<div class="scm' + (cols.length > 4 ? ' w5' : '') + '"><div class="scm-hd"><div><h3>Compare saved strategies</h3><p>' + (mixed ? 'Trendline and Fib · each on its own type\'s alerts with its own settings, the same numbers its tab shows' : SLOT_CMP_KL[kinds[0]] + ' alerts · same numbers the tab shows with each one picked') + '</p></div><button type="button" class="scm-x" onclick="slotCmpToggle()" aria-label="Close">×</button></div>';
       h += '<div class="scm-bar"><span class="scm-lab">Columns</span>' + [0].concat(SLOT_IDX.map(i => i + 1)).filter(n => !n || slots[n - 1]).map(n => '<button type="button" data-cmppick="' + n + '" class="scm-chip' + (picks.indexOf(n) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(' + n + ')">' + (n ? esc(slotName(kind, n)) + (slots[n - 1].lock ? ' ' + SLOT_LOCK_SVG : '') : 'Now') + '</button>').join('') + '</div>';
+      const rest = slotCmpRest(kind), oth = SLOT_CMP_KL[slotCmpOther(kind)];
+      h += '<div class="scm-bar" id="slotCmpRest"><span class="scm-lab">Add ' + oth + '</span>' + (rest.length ? rest.map(id => { const x = slotCmpOf(kind, id); return '<button type="button" data-cmppick="' + id + '" aria-pressed="' + (picks.indexOf(id) !== -1) + '" class="scm-chip' + (picks.indexOf(id) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(\'' + id + '\')">' + esc(slotName(x.kind, x.n)) + (slotLocked(x.kind, x.n) ? ' ' + SLOT_LOCK_SVG : '') + '</button>'; }).join('') : '<span class="scm-none">No saved ' + oth + ' strategy' + (mktOn === "all" ? '' : ' in this market') + ' yet</span>') + '</div>';
       h += '<div class="scm-bar"><span class="scm-lab">Results over</span><div class="seg" id="slotCmpPer" style="flex-wrap:wrap;height:auto">' + SLOT_CMP_PERS.filter(x => x[0] !== "mc" || mc).map(x => '<button type="button" data-cmpper="' + x[0] + '"' + (x[0] === "mc" ? ' title="Only alerts ' + mcSay + '"' : '') + ' class="' + (x[0] === per ? 'on' : '') + '" onclick="setSlotCmpPer(\'' + x[0] + '\')">' + x[1] + (x[0] === "mc" ? ' (' + mc.need + '+)' : '') + '</button>').join('') + '</div>'
-        + '<label class="scm-diff"><input type="checkbox" id="slotCmpDiff"' + (diffOnly ? ' checked' : '') + ' onchange="slotCmpDiffOnly(this.checked)"> Only differences</label></div>';
+        + (mixed && !setOn ? '' : '<label class="scm-diff"><input type="checkbox" id="slotCmpDiff"' + (diffOnly ? ' checked' : '') + ' onchange="slotCmpDiffOnly(this.checked)"> Only differences</label>') + '</div>';
       // Table: settings (filters, then trade rules), results, then Net R by period.
       let nDiff = 0, nSet = 0;
-      const head = '<thead><tr><th></th>' + cols.map(c => '<th data-cmpcol="' + c.n + '" style="width:' + Math.floor(86 / cols.length) + '%;min-width:140px"><b>' + esc(c.name) + (c.s && c.s.lock ? ' <span class="sl-lk">' + SLOT_LOCK_SVG + '</span>' : '') + '</b><small>' + esc(c.sub) + '</small>' + (c.n ? '<button type="button" class="scm-open" onclick="slotCmpOpenSlot(' + c.n + ')">Open on tab</button>' : '') + '</th>').join('') + '</tr></thead>';
+      const head = '<thead><tr><th></th>' + cols.map(c => '<th data-cmpcol="' + c.id + '" style="width:' + Math.floor(86 / cols.length) + '%;min-width:140px">' + (marked ? '<span class="scm-ty">' + SLOT_CMP_KL[c.kind] + '</span>' : '') + '<b>' + esc(c.name) + (c.s && c.s.lock ? ' <span class="sl-lk">' + SLOT_LOCK_SVG + '</span>' : '') + '</b><small>' + esc(c.sub) + '</small>' + (c.n ? '<button type="button" class="scm-open" onclick="slotCmpOpenSlot(' + (typeof c.id === "string" ? "\'" + c.id + "\'" : c.id) + ')">Open on ' + (marked ? 'its ' : '') + 'tab</button>' : '') + '</th>').join('') + '</tr></thead>';
       const setRows = (title, key) => {
-        const labels = (cols.find(c => c.res) || { res: { set: { f: [], r: [] } } }).res.set[key].map(x => x[0]);
+        // A row of one type only (Levels, Type, Grade) stands where that type has it; the other type's cells say so.
+        const labels = [], seen = {}; kinds.forEach(k => { const c = cols.find(x => x.kind === k && x.res); let at = -1; (c ? c.res.set[key] : []).forEach(([l]) => { const i = labels.indexOf(l); if (i !== -1) at = i; else { labels.splice(++at, 0, l); seen[l] = k; } }); });
         let out = '';
-        labels.forEach((lab, i) => {
-          const vals = cols.map(c => c.res ? String(c.res.set[key][i][1] == null ? "—" : c.res.set[key][i][1]) : "—"), diff = cols.length > 1 && vals.some(v => v !== vals[0]);
+        labels.forEach(lab => {
+          const got = cols.map(c => c.res ? c.res.set[key].find(x => x[0] === lab) : [lab, null]), vals = got.map(x => x ? String(x[1] == null ? "—" : x[1]) : null), ok = vals.filter(v => v !== null), diff = ok.length > 1 && ok.some(v => v !== ok[0]);
           nSet++; if (diff) nDiff++;
           if (diffOnly && !diff) return;
-          out += '<tr class="' + (diff ? 'scm-dif' : 'scm-same') + '" data-cmprow="' + esc(lab) + '"><td>' + esc(lab) + (diff ? '<i class="scm-flag">differs</i>' : '') + '</td>' + vals.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>';
+          out += '<tr class="' + (diff ? 'scm-dif' : 'scm-same') + '" data-cmprow="' + esc(lab) + '"><td>' + esc(lab) + (diff ? '<i class="scm-flag">differs</i>' : '') + '</td>' + vals.map(v => '<td>' + (v === null ? '<span class="scm-none">' + SLOT_CMP_KL[seen[lab]] + ' only</span>' : esc(v)) + '</td>').join('') + '</tr>';
         });
         return out ? '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">' + title + '</td></tr>' + out : '';
       };
@@ -28433,15 +28449,19 @@
         ["Longest win streak", c => c.st.n ? c.st.maxWs : null, v => v + "", 1], ["Longest losing streak", c => c.st.n ? c.st.maxLs : null, v => v + "", -1],
         ["SQN", c => c.st.sqn, v => v.toFixed(2), 1], ["Open now", c => c.open, v => v + "", 0], ["Alerts", c => c.alerts, v => v + "", 0, null, c => c.from ? fmtSpan(c.from, c.to) : ""]
       ];
-      // Against the live strategy, or the first column while Auto trade has none on this tab.
-      const mt = slotCmpMatch(kind, cols, now, per, over), al = (x, i) => cols[i] === x.c || !mt.cols[i] || !x.s ? null : slotCmpShare(mt.cols[i].al, x.s.al);
-      const ref = mt.rows.filter(x => x.live); if (!ref.length && cols.length > 1) ref.push(mt.rows[0]);
-      ref.forEach(x => M.push(["Same alerts as " + (x.live ? "Auto trade now: " : "") + x.name, (c, i) => { const v = al(x, i); return v && v.pct; }, v => v.toFixed(0) + "%", 0, null, (c, i) => { const v = al(x, i); return v ? v.n + " of " + v.of + " alerts" : cols[i] === x.c && x.live ? "the live strategy" : ""; }]));
+      // Against the live strategy, or the first column while Auto trade has none on this tab. Each type is matched on its own: a Trendline
+      // and a Fib strategy never trade the same alert, so those cells say so and give no number.
+      const MT = kinds.map(k => Object.assign(slotCmpMatch(k, cols.filter(c => c.kind === k), now, per, over), { kind: k })), sets = new Map(), OTHER = "other type, other alerts";
+      MT.forEach(m => { cols.filter(c => c.kind === m.kind).forEach((c, i) => sets.set(c, m.cols[i])); m.rows.forEach(x => { x.kind = m.kind; x.lab = (x.live ? "Auto trade now: " : "") + x.name; }); });
+      const mt = { all: MT.some(m => m.all), wait: sum(MT.map(m => m.wait)), rows: MT.flatMap(m => m.rows) }, ty = x => mixed ? " (" + SLOT_CMP_KL[x.kind] + ")" : "";
+      const al = (x, i) => cols[i] === x.c || cols[i].kind !== x.kind || !sets.get(cols[i]) || !x.s ? null : slotCmpShare(sets.get(cols[i]).al, x.s.al);
+      const ref = MT.flatMap(m => { const L = m.rows.filter(x => x.live); return L.length || cols.filter(c => c.kind === m.kind).length < 2 ? L : [m.rows[0]]; });
+      ref.forEach(x => M.push(["Same alerts as " + x.lab + ty(x), (c, i) => { const v = al(x, i); return v && v.pct; }, v => v.toFixed(0) + "%", 0, null, (c, i) => { const v = al(x, i); return v ? v.n + " of " + v.of + " alerts" : cols[i].kind !== x.kind ? OTHER : cols[i] === x.c && x.live ? "the live strategy" : ""; }, mixed]));
       const best = (vals, b) => { if (!b || cols.length < 2) return null; const ok = vals.filter(v => v != null && isFinite(v)); if (ok.length < 2) return null; const m = b > 0 ? Math.max(...ok) : Math.min(...ok); return ok.filter(v => v === m).length === ok.length ? null : m; };
       let resHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Results · ' + (per === "own" ? "each slot's own period" : per === "mc" ? "Most coins, " + mcSay : SLOT_CMP_PERS.find(x => x[0] === per)[1] === "All" ? "all dates" : "last " + SLOT_CMP_PERS.find(x => x[0] === per)[1].replace("M", " months").replace(/^1 months/, "1 month")) + '</td></tr>';
       M.forEach(m => {
         const vals = cols.map((c, i) => c.res ? m[1](c.res, i) : null), b = best(vals, m[3]);
-        if (vals.every(v => v == null)) return;
+        if (vals.every(v => v == null) && !m[6]) return;
         resHtml += '<tr data-cmpres="' + esc(m[0]) + '"><td>' + esc(m[0]) + '</td>' + vals.map((v, i) => { const c = cols[i]; return '<td class="' + (b != null && v === b ? 'scm-best ' : '') + (m[4] && v != null ? m[4](v) : '') + '">' + sc(v, m[2]) + (m[5] && c.res ? '<small>' + esc(m[5](c.res, i)) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
       });
       // Net R by period, from the all-dates run (the alert's date cut, like the Best settings fair test).
@@ -28454,27 +28474,29 @@
       });
       // How much the trades match: under each strategy, the share of its trades the row's strategy takes too.
       let mtHtml = '';
-      if (mt.rows.some(x => cols.some(c => c !== x.c))) {
-        mtHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">How much the trades match' + (mt.all ? ' · all dates' : '') + '</td></tr>';
+      if (mixed || mt.rows.some(x => cols.some(c => c !== x.c))) {
+        mtHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">How much the trades match' + (mt.all ? ' · ' + (MT.every(m => m.all) ? '' : MT.filter(m => m.all).map(m => SLOT_CMP_KL[m.kind]).join() + ': ') + 'all dates' : '') + '</td></tr>';
         // The names again: the ones on top are out of sight this far down, and this part is read by column.
         mtHtml += '<tr class="scm-mth"><td>Also trades of ↓</td>' + cols.map(c => '<td><b>' + esc(c.name) + '</b></td>').join('') + '</tr>';
         mt.rows.forEach(x => {
-          mtHtml += '<tr data-cmpmatch="' + (x.c ? x.c.n : "live") + '"' + (x.live ? ' data-live="1"' : '') + '><td>' + (x.live ? 'Auto trade now: ' : '') + esc(x.name) + '</td>' + cols.map((c, i) => {
+          mtHtml += '<tr data-cmpmatch="' + (x.c ? x.c.id : "live") + '"' + (x.live ? ' data-live="1"' : '') + '><td>' + esc(x.lab) + esc(ty(x)) + '</td>' + cols.map(c => {
             if (c === x.c) return '<td>—<small>' + (x.live ? 'the live strategy' : 'itself') + '</small></td>';
-            const v = mt.cols[i] && x.s ? slotCmpShare(mt.cols[i].tr, x.s.tr) : null;
+            if (c.kind !== x.kind) return '<td>—<small>' + OTHER + '</small></td>';
+            const v = sets.get(c) && x.s ? slotCmpShare(sets.get(c).tr, x.s.tr) : null;
             return '<td>' + (v ? v.pct.toFixed(0) + '%<small>' + v.n + ' of ' + v.of + ' trades</small>' : '—') + '</td>';
           }).join('') + '</tr>';
         });
       }
       const wait = cols.reduce((a, c) => a + (c.res ? c.res.wait : 0), mt.wait), errs = cols.filter(c => c.err);
-      h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (per === "mc" ? ' · results ' + mcSay : '') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
+      h += '<p class="scm-sum" id="slotCmpSum">' + (mixed ? kinds.map(k => cols.filter(c => c.kind === k).length + ' ' + SLOT_CMP_KL[k]).join(' and ') + ' side by side' : cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (noAl.length ? ' · <span class="pl-neg">no ' + noAl.map(k => SLOT_CMP_KL[k]).join(' or ') + ' alerts are loaded, so ' + (noAl.length < kinds.length ? 'its columns are' : 'the columns are') + ' empty</span>' : '') + (per === "mc" ? ' · results ' + mcSay : '') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
       // The checks (v.431) have a body of their own: it is filled in as they are worked out, without drawing the rest again. The table
       // is never folded to 10 rows, or they would be out of sight.
-      h += '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + mtHtml + '</tbody><tbody id="slotCmpChk"></tbody></table></div>';
-      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p>' + (mtHtml ? '<p class="scm-foot" id="slotCmpMatchSay">How much the trades match: read down a column. 84% means 84 of 100 trades of the strategy on top are also trades of the strategy on the left. The other way round can differ, because one of them may trade more. Same trade = the same alert, closed in both; its R can differ, as each strategy has its own exits.' + (mt.all ? ' The saved Periods differ, so this part reads all dates.' : '') + '</p>' : '') + '<p class="scm-foot" id="slotCmpChkSay">' + schSay(kind) + '</p></div>';
+      h += '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + (mixed ? '' : setHtml) + resHtml + perHtml + mtHtml + '</tbody><tbody id="slotCmpChk"></tbody>'
+        + (mixed ? '<tbody id="slotCmpSet"><tr class="scm-fold"><td colspan="' + (cols.length + 1) + '"><button type="button" id="slotCmpSetBtn" class="vw-fb" aria-expanded="' + setOn + '" onclick="slotCmpSetTap()"><b>Settings</b><span>' + nDiff + ' of ' + nSet + ' differ. Levels are Fib only, Type and Grade Trendline only.</span><i>' + (setOn ? 'Close' : 'Open') + '</i></button></td></tr>' + (setOn ? setHtml : '') + '</tbody>' : '') + '</table></div>';
+      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p>' + (mtHtml ? '<p class="scm-foot" id="slotCmpMatchSay">How much the trades match: read down a column. 84% means 84 of 100 trades of the strategy on top are also trades of the strategy on the left. The other way round can differ, because one of them may trade more. Same trade = the same alert, closed in both; its R can differ, as each strategy has its own exits.' + (mt.all ? ' The saved Periods differ, so this part reads all dates.' : '') + (mixed ? ' A Trendline and a Fib strategy never trade the same alert, so they are not matched with each other; Against the live one reads each next to the live strategy of its own type.' : '') + '</p>' : '') + '<p class="scm-foot" id="slotCmpChkSay">' + schSay(kind) + '</p></div>';
       const sx = host.querySelector('.scm-tw'), keep = sx ? [sx.scrollLeft, host.querySelector('.scm').scrollTop] : null;
       host.innerHTML = h;
-      slotCmpCols = cols.map(c => ({ kind, cfg: c.n ? c.s.cfg : now }));
+      slotCmpCols = cols.map(c => ({ kind: c.kind, cfg: c.cfg }));
       schCmpPaint(); schWant("cmp", slotCmpCols);
       if (keep) { host.querySelector('.scm-tw').scrollLeft = keep[0]; host.querySelector('.scm').scrollTop = keep[1]; }
     }
@@ -28548,7 +28570,7 @@
     // all its settings on (the ones a mix does not hold too: BTC trend on 4H / 1D, coin picks, fees), and taken off before anything waits.
     async function schOpen(j) {
       const under = fn => slotCmpWith(j.kind, j.cfg, "all", fn), L = () => SCH.want.top.concat(SCH.want.cmp);
-      const stop = () => { if (schSearching() || sigKind() !== j.kind || !(L().some(x => x.key === j.key) || (j.part === "quick" && L().some(x => x.kind === j.kind)))) throw { schStop: 1 }; };
+      const stop = () => { if (schSearching() || SLOT_KINDS.indexOf(sigKind()) === -1 || !(L().some(x => x.key === j.key) || (j.part === "quick" && L().some(x => x.kind === j.kind)))) throw { schStop: 1 }; };
       let at = Date.now();
       const breathe = async () => { if (Date.now() - at > 40) { await bsBreathe(); at = Date.now(); stop(); } };
       BS.stop = false; if (j.part === "quick") BS.fails = {};   // left over from a search that was stopped
@@ -28639,10 +28661,10 @@
     // ---- Compare: a block under Net R by period, the same rows whether Only differences is on or off ----
     function schCmpPaint() {
       const b = document.getElementById("slotCmpChk"); if (!b || !slotCmpCols.length) return;
-      const C = slotCmpCols.map(x => schCells(x.kind, x.cfg));
+      const C = slotCmpCols.map(x => schCells(x.kind, x.cfg)), mixed = slotCmpCols.some(x => x.kind !== slotCmpCols[0].kind), say = (c, i) => mixed ? c.s.replace("no strategy of this tab", "no " + SLOT_CMP_KL[slotCmpCols[i].kind] + " strategy") : c.s;
       b.innerHTML = '<tr class="scm-sec"><td colspan="' + (C.length + 1) + '">Checks · all dates</td></tr>' + C[0].map((r, i) => {
-        const v = C.map(c => c[i].num), ok = v.filter(x => x != null), m = Math.max(...ok), best = ok.length > 1 && ok.some(x => x !== m) ? m : null;
-        return '<tr data-cmpchk="' + r.k + '"><td>' + esc(r.l) + '</td>' + C.map(c => '<td class="' + (best != null && c[i].num === best ? "scm-best " : "") + (c[i].t ? "pl-" + c[i].t : "") + '">' + esc(c[i].v) + '<small>' + esc(c[i].s) + '</small></td>').join("") + '</tr>';
+        const v = C.map(c => c[i].num), ok = v.filter(x => x != null), m = Math.max(...ok), best = ok.length > 1 && ok.some(x => x !== m) && !(mixed && r.k === "live") ? m : null; // two types, two live strategies: no best of them
+        return '<tr data-cmpchk="' + r.k + '"><td>' + esc(r.l) + '</td>' + C.map((c, k) => '<td class="' + (best != null && c[i].num === best ? "scm-best " : "") + (c[i].t ? "pl-" + c[i].t : "") + '">' + esc(c[i].v) + '<small>' + esc(say(c[i], k)) + '</small></td>').join("") + '</tr>';
       }).join("");
     }
     // Only what shows checks is drawn again.
@@ -33123,6 +33145,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.459', pr: 362, title: 'Compare: Trendline and Fib side by side', pts: ['Signals → Saved → Compare: a second row of names lets you add your saved Fib strategies to the Trendline ones, and the other way round. Each column says its type.', 'With both types picked it shows Results, Net R by period, How much the trades match and Checks. The settings are behind one line at the end.', 'Each strategy plays its own type\'s alerts with its own settings, so its numbers are the same as in its own tab. Comparing one type is as before.'] },
       { v: '2026-12-29.458', pr: 361, title: 'Best settings: What may change opens again', pts: ['With Best means on Perfect, Set up → What may change opened to an empty space. It now lists every setting: what you have, and if the search may change it. A button there takes you to Best means, to choose them yourself.', 'Change, Close and Open on the right now stand in one line, start and end, in one colour, on every page that has them.', 'Backtest report: the Trade frequency line is gone, as it has its own page in the menu with the same numbers.'] },
       { v: '2026-12-29.457', pr: 360, title: 'Most coins stays on, colours, Trade frequency in the menu', pts: ['Tap Most coins once and every strategy you open is shown from that day, on Fib and Trendline, in Crypto and Indian. Tap it again for All dates.', 'All strategies use the same day, also ones with few coins, so you can compare them fairly. Saved strategies keep their own dates.', 'Overview numbers are green when good and red when bad: net result, win rate, average, profit factor, max drawdown and losing streak. The checks tile too.', 'Trade frequency is in the Signals menu now: how often, longest waits, why no trade, other details, and Alerts as its last button.'] },
       { v: '2026-12-29.456', pr: 359, title: 'Load alerts: Crypto + Indian counts both', pts: ['With Crypto + Indian picked, the box shows how many alerts each market has. It showed only the market on screen, so it read the same as Crypto.', 'Fixed: after deleting all crypto fibs or trendlines, the ones from 2020 to March 2023 still showed on Signals.'] },
