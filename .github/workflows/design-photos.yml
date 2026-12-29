@@ -25,8 +25,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > before.html && PAGE=before.html node tools/design-photos.mjs before
-      - run: node tools/design-photos.mjs after
+      - run: git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > before.html
+      - run: |
+          node tools/design-photos.mjs after & (PAGE=before.html INV=old node tools/design-photos.mjs inventory-built) & node tools/design-photos.mjs inventory-built; wait
       # Kept on this branch, so they can be looked at from anywhere. The folder goes before any merge.
       - if: always()
         run: |

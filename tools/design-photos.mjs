@@ -7,7 +7,7 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), WHAT = process.argv[2] || 'now', OUT = path.join(ROOT, 'design-out');
-if (!WHAT.startsWith('inventory')) fs.mkdirSync(path.join(OUT, WHAT), { recursive: true });
+fs.mkdirSync(OUT, { recursive: true }); if (!WHAT.startsWith('inventory')) fs.mkdirSync(path.join(OUT, WHAT), { recursive: true });
 const SIZES = [['iphone', 393, 852, 2, true], ['ipad', 820, 1180, 2, true], ['laptop', 1920, 1000, 1, false]], THEMES = ['light', 'dark'];
 const server = http.createServer((q, r) => {
   const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]) === '/' ? (process.env.PAGE || 'index.html') : decodeURIComponent(q.url.split('?')[0]));
@@ -128,7 +128,7 @@ async function inventory() {
   }
   const filters = await page.evaluate(() => [...document.querySelectorAll('#view-signals .sig-row')].map(r => ({ k: r.dataset.k, label: ((r.querySelector('.sig-l,.sig-lbl,span,label') || {}).textContent || '').trim(), text: [...new Set([...r.querySelectorAll('button,option')].map(b => (b.textContent || '').replace(/\s+/g, ' ').replace(/(?<=[a-z ])\d+$/i, '').trim()).filter(Boolean))].join(', ') })));
   const shell = await page.evaluate(() => [...document.querySelectorAll('header button,.mnav button')].map(b => (b.innerText || b.title || b.getAttribute('aria-label') || '').trim()));
-  fs.writeFileSync(path.join(OUT, WHAT + '.json'), JSON.stringify({ filters, shell, views: out, errors }, null, 1)); console.log(out.length + ' views listed'); await ctx.close();
+  fs.writeFileSync(path.join(OUT, WHAT + (process.env.INV || '') + '.json'), JSON.stringify({ filters, shell, views: out, errors }, null, 1)); console.log(out.length + ' views listed'); await ctx.close();
 }
 async function mock([dev, w, h, dpr, touch], theme) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: touch, hasTouch: touch, timezoneId: 'Asia/Kolkata' }), page = await ctx.newPage();
