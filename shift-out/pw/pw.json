@@ -1,0 +1,5 @@
+{"run":"webkit old 430","errs":["stopped: page.evaluate: TypeError: undefined is not an object (evaluating 'g.side')"]}
+{"run":"webkit old 375","errs":["stopped: page.evaluate: TypeError: undefined is not an object (evaluating 'g.side')"]}
+{"run":"webkit old 320","errs":["stopped: page.evaluate: TypeError: undefined is not an object (evaluating 'g.side')"]}
+{"run":"webkit old 393","errs":["stopped: page.evaluate: TypeError: undefined is not an object (evaluating 'g.side')"]}
+{"run":"chromium old 393","errs":["stopped: page.evaluate: TypeError: Cannot read properties of undefined (reading 'side')\n    at http://127.0.0.1:34055/?v=old:24:112\n    at Array.from (<anonymous>)\n    at window.__sample (http://127.0.0.1:34055/?v=old:24:26)\n    at async <anonymous>:316:30"]}
