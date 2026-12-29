@@ -4,7 +4,7 @@ name: Design photos
 on:
   push:
     branches: [claude/journal-redesign-v41c2q]
-    paths: ['design/**', 'tools/design-photos.mjs', '.github/workflows/design-photos.yml']
+    paths: ['index.html', 'design/**', 'tools/design-photos.mjs', '.github/workflows/design-photos.yml']
 
 permissions:
   contents: write
@@ -29,8 +29,7 @@ jobs:
         if: ${{ !hashFiles('design-out/now.json') }}
       - run: node tools/design-photos.mjs inventory
         if: ${{ !hashFiles('design-out/inventory.json') }}
-      - run: node tools/design-photos.mjs new
-        if: ${{ hashFiles('design/index.html') }}
+      - run: node tools/design-photos.mjs built
       # Kept on this branch, so they can be looked at from anywhere. The folder goes before any merge.
       - if: always()
         run: |

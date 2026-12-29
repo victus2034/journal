@@ -2,6 +2,7 @@
 // iPhone, iPad and laptop size, light and dark. Run by .github/workflows/design-photos.yml on the redesign branch only.
 //   node tools/design-photos.mjs now     the app as it is     -> design-out/now/*.jpg + design-out/now.json
 //   node tools/design-photos.mjs inventory   every view's titles, columns, numbers, buttons -> design-out/inventory.json
+//   node tools/design-photos.mjs built   the app as built, whole pages in light -> design-out/built
 //   node tools/design-photos.mjs new     design/*.html        -> design-out/new/*.jpg + design-out/new.json
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { chromium } from 'playwright';
@@ -76,7 +77,7 @@ async function now(size, theme) {
   for (const [name, go] of PAGES) {
     const t = await page.evaluate(new Function('return (async()=>{const t=performance.now();try{(' + go + ')()}catch(e){return "ERR "+e.message}const d=performance.now()-t;scrollTo(0,0);await new Promise(r=>setTimeout(r,500));return Math.round(d)})()'));
     result.push({ dev, theme, page: name, ms: t, boot, ...(await page.evaluate(measure)) });
-    if (/^(home|signals|report|best|auto|analysis|calc|books|alerts)$/.test(name)) await page.screenshot({ path: path.join(OUT, 'now', name + '-' + dev + '-' + theme + '.jpg'), type: 'jpeg', quality: 82 });
+    if (WHAT === 'built' || /^(home|signals|report|best|auto|analysis|calc|books|alerts)$/.test(name)) await page.screenshot({ fullPage: WHAT === 'built' && theme === 'light', path: path.join(OUT, WHAT, name + '-' + dev + '-' + theme + '.jpg'), type: 'jpeg', quality: 82 });
   }
   await ctx.close();
 }
