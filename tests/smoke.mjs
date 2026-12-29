@@ -13778,6 +13778,67 @@ async function cmpMatchRun() {
   });
 }
 
+// Compare: Trendline and Fib side by side (lakky, 2026-12-29): each column the same numbers as in its own tab, nothing matched across the types.
+async function cmpTypesRun() {
+  await bestSettingsPart('Compare: Trendline and Fib side by side, every number as in its own tab', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const bad = [], out = {}, J = JSON.stringify, eq = (w, a, b) => { if (J(a) !== J(b)) bad.push(w + ' ' + J([a, b]).slice(0, 400)); }, ok = (v, w) => { if (!v) bad.push(w); }, $ = q => [...document.querySelectorAll('#slotCmp ' + q)], wait = async (f, n) => { for (let i = 0; i < (n || 240) && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
+      window.__oldLook = false; plSync();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', rlOn: true }); sigFixCoins = true; renderSignalsNow();
+      const at = '2026-10-20T10:00:00.000Z', snap = (kind, o) => { const was = state.ui.sigKind; state.ui.sigKind = kind; const cfg = Object.assign(slotSnap(kind), o); state.ui.sigKind = was; return { at, saved: at, cfg }; };
+      state.sigSlots = { fib: [snap('fib', { sigTgt: '1R' }), snap('fib', { sigTgt: '2R', sigLvlOff: ['L1'], sigPeriod: { mode: 'custom', from: '2026-10-18', to: '' } }), null, null, null], trendline: [snap('trendline', { sigTgt: '1.5R' }), snap('trendline', { sigTgt: '2R', sigTlType: 'br' }), null, null, null] }; stratMemo = null;
+      const live = L => { delete state.ui.botDraft; state.ui.botSaved = { read: Date.now(), at, settings: { custom: L.map(([kind, cfg], i) => ({ id: 'clive0' + i, name: 'Live ' + kind, kind, slot: 1, at, cfg, bot: { kind }, why: [] })) } }; botSetMemo = null; };
+      const S = state.sigSlots, L2 = [['trendline', S.trendline[1].cfg], ['fib', S.fib[0].cfg]];
+      // What each column says, by row: { col: { row: text } }.
+      const read = () => { const C = $('thead th[data-cmpcol]').map(t => t.dataset.cmpcol), o = {}; C.forEach((c, i) => { o[c] = {}; $('tr:is([data-cmpres],[data-cmpper-row],[data-cmpmatch],[data-cmprow])').forEach(t => { o[c][t.dataset.cmpres || t.dataset.cmpperRow || (t.dataset.cmpmatch ? 'match ' + t.cells[0].textContent : 'set ' + t.dataset.cmprow)] = t.cells[i + 1].textContent; }); }); return o; };
+      const open = async (kind, picks, per) => { setSigKind(kind); Object.assign(state.ui, { slotCmpPick: { [kind]: picks }, slotCmpPer: per, slotCmpDiff: false, slotCmpSet: false, sigPeriod: { mode: 'all', from: '', to: '' } }); slotCmpOpen = true; slotCmpDraw(); await wait(() => { if (!/reading/.test(document.getElementById('slotCmpSum').textContent)) return true; slotCmpDraw(); return false; }, 60); return read(); };
+      const ui0 = () => Object.fromEntries(Object.keys(state.ui).filter(k => !/^slotCmp|^(sigKind|sigChan|sigDay|sigPeriod|botSaved|oldHeld)$/.test(k)).map(k => [k, J(state.ui[k])])), before = ui0();
+      for (const [name, lv] of [['no live', []], ['live', L2]]) for (const per of ['all', 'own', '1m']) {
+        live(lv);
+        const F = await open('fib', [1, 2], per), T = await open('trendline', [1, 2], per), M = await open('trendline', [1, 2, 'fib:1', 'fib:2'], per), W = name + ' ' + per;
+        eq(W + ' columns', Object.keys(M).join(), '1,2,fib:1,fib:2'); eq(W + ' types', $('.scm-ty').map(x => x.textContent).join(), 'Trendline,Trendline,Fib,Fib');
+        ok(!$('tr[data-cmprow]').length && $('#slotCmpSetBtn').length === 1 && !$('#slotCmpDiff').length, W + ' settings are not folded');
+        ok(+/(-?\d+)/.exec(M['1'].Trades)[1] > 5 && +/(-?\d+)/.exec(M['fib:1'].Trades)[1] > 5 || per === '1m', W + ' too few trades');
+        for (const [own, tag, map] of [[T, ' (Trendline)', { 1: '1', 2: '2' }], [F, ' (Fib)', { 1: 'fib:1', 2: 'fib:2' }]]) for (const c of ['1', '2']) for (const k of Object.keys(own[c]).filter(k => !k.startsWith('set ') && k !== 'Most coins')) {
+          const key = /^(Same alerts|match )/.test(k) ? k + tag : k; if (M[map[c]][key] !== own[c][k]) bad.push(W + ' ' + map[c] + ' ' + key + ': ' + J([M[map[c]][key], own[c][k]]));
+        }
+        // Across the types: never a number.
+        const X = Object.keys(M['1']).filter(k => /^(Same alerts|match )/.test(k)); ok(X.length >= 6, W + ' rows that match ' + X.length);
+        X.forEach(k => ['1', '2', 'fib:1', 'fib:2'].forEach(c => { if (/\(Fib\)$/.test(k) === c.startsWith('fib')) return; if (M[c][k] !== '—other type, other alerts') bad.push(W + ' ' + c + ' ' + k + ' says ' + M[c][k]); }));
+        out[W] = [M['1'].Trades, M['fib:2'].Trades];
+      }
+      // The settings: one line, opened on a tap; a row of one type says so for the other.
+      document.getElementById('slotCmpSetBtn').click(); { const M = read(), F = await open('fib', [1, 2], '1m'); ok(M['1']['set Levels'] === 'Fib only' && M['fib:1']['set Grade'] === 'Trendline only', 'rows of one type'); ['1', '2'].forEach(c => Object.keys(F[c]).filter(k => k.startsWith('set ')).forEach(k => { if (M['fib:' + c][k] !== F[c][k]) bad.push(k + ' ' + J([M['fib:' + c][k], F[c][k]])); })); out.sets = Object.keys(M['1']).filter(k => k.startsWith('set ')).length; }
+      // From the Fib tab the other way round; one type alone reads as before, with no mark.
+      { const M = await open('fib', [1, 'trendline:2'], 'all'), T = await open('trendline', [2], 'all'); eq('from Fib', M['trendline:2']['Net result'], T['2']['Net result']); ok(!$('.scm-ty').length && $('tr[data-cmprow]').length > 20 && $('#slotCmpDiff').length === 1, 'one type is not as before'); }
+      // Most coins: one day for every column, the later one.
+      { const a = slotCmpMc('fib', [S.fib[0].cfg]), b = slotCmpMc('trendline', [S.trendline[0].cfg]), M = await open('trendline', [1, 'fib:1'], 'mc'), day = a && b ? (a.from > b.from ? a : b).from : (a || b || {}).from; out.mc = [a && a.from, b && b.from]; if (day) { const row = $('tr[data-cmpper-row="Most coins"]')[0], hand = (k, c) => { const x = slotCmpRun(k, c, 'all').rows.filter(z => z.d >= day); return cxInt(x.length) + ' trades'; }; ok(row.cells[1].textContent.includes(hand('trendline', S.trendline[0].cfg)) && row.cells[2].textContent.includes(hand('fib', S.fib[0].cfg)) && row.cells[0].textContent.includes(fmtDayY(day) + ' for both types'), 'Most coins row: ' + row.textContent + ' by hand ' + hand('trendline', S.trendline[0].cfg) + ', ' + hand('fib', S.fib[0].cfg)); const f = slotCmpRun('fib', S.fib[0].cfg, { mode: 'custom', from: day, to: '' }); ok(M['fib:1'].Trades.startsWith(f.st.n + 'of '), 'Most coins day ' + J([day, M['fib:1'].Trades, f.st.n])); } }
+      // The checks of a Fib strategy, worked out with the Trendline tab open, are those of the Fib tab.
+      const cells = k => J(schCells(k, S[k][0].cfg)), done = k => { const g = SCH.got.get(schKey(k, S[k][0].cfg)) || {}; return g.quick && g.slow; };
+      live(L2); SCH.got.clear(); await open('trendline', [1, 'fib:1'], 'all'); out.cross = await wait(() => done('fib') && done('trendline') && !Object.keys(SCH.run).length); const A = [cells('fib'), cells('trendline')];
+      out.shown = $('tr[data-cmpchk]').length; ok(!$('tr[data-cmpchk="live"] .scm-best').length, 'a best against two live strategies'); ok(/Live now/.test($('tr[data-cmpchk="live"]')[0].cells[2].textContent), 'the live Fib one: ' + $('tr[data-cmpchk="live"]')[0].textContent);
+      SCH.got.clear(); await open('fib', [1], 'all'); out.own = await wait(() => done('fib') && !Object.keys(SCH.run).length); eq('checks Fib', A[0], cells('fib'));
+      SCH.got.clear(); await open('trendline', [1], 'all'); await wait(() => done('trendline') && !Object.keys(SCH.run).length); eq('checks Trendline', A[1], cells('trendline'));
+      live([]); await open('trendline', [1, 'fib:1'], 'all'); await wait(() => ['fib', 'trendline'].every(k => (SCH.got.get(schKey(k, S[k][0].cfg)) || {}).quick)); schCmpPaint(); ok(/no Fib strategy is on Auto trade/.test($('tr[data-cmpchk="live"]')[0].cells[2].textContent), 'no live Fib one'); 
+      // At most six, a second tap takes one off, Open on its tab goes to the other type with it picked.
+      slotCmpPick('fib:2'); slotCmpPick('fib:1'); eq('picks', state.ui.slotCmpPick.trendline, [1, 'fib:2']); { const now = ui0(); eq('left as it was', Object.keys({ ...now, ...before }).filter(k => now[k] !== before[k]).map(k => [k, before[k], now[k]]), []); }
+      $('th[data-cmpcol="fib:2"] .scm-open')[0].click(); out.went = sigKind() === 'fib' && slotPicked('fib') === 2 && !document.getElementById('slotCmp') && state.ui.sigTgt === '2R';
+      // No Fib alerts on the device: it says so, not a strategy with no trades.
+      { const was = state.signals; state.signals = was.filter(g => g.kind !== 'fib'); await open('trendline', [1, 'fib:1'], 'all'); out.none = /no Fib alerts are loaded/.test(document.getElementById('slotCmpSum').textContent); state.signals = was; }
+      { const f = state.sigSlots.fib; state.sigSlots.fib = [null, null, null, null, null]; await open('trendline', [1, 'fib:1'], 'all'); out.gone = [$('thead th[data-cmpcol]').length, /No saved Fib strategy/.test(document.getElementById('slotCmpRest').textContent)].join(); state.sigSlots.fib = f; }
+      out.bad = bad; return out;
+    });
+    check(!r.bad.length, r.bad.length + ' differ: ' + r.bad.slice(0, 14).join(' | '));
+    check(r.cross && r.own && r.shown === 9 && r.went && r.none && r.gone === '1,true' && r.sets > 25, 'side by side: ' + JSON.stringify({ ...r, bad: 0 }));
+    // It fits: nothing wider than the screen but the table, which slides in its own box; the types' marks and the settings line in view.
+    for (const [w, h] of [[1440, 900], [820, 1180], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      const f = await page.evaluate(async () => { setSigKind('trendline'); Object.assign(state.ui, { slotCmpPick: { trendline: [1, 2, 'fib:1', 'fib:2'] }, slotCmpPer: 'all', slotCmpSet: false }); slotCmpOpen = true; slotCmpDraw(); await new Promise(z => setTimeout(z, 200)); const b = document.querySelector('#slotCmp .scm'), t = document.getElementById('slotCmpSetBtn'); t.scrollIntoView(); const q = t.getBoundingClientRect(); return [b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - innerWidth, Math.round(q.left) >= 0, q.right <= innerWidth + 1, q.height >= 40]; });
+      check(f[0] <= 1 && f[1] <= 0 && f[2] && f[3] && f[4], 'Compare with both types at ' + w + ': ' + JSON.stringify(f));
+    }
+  });
+}
+
 // Strategies together (v.434; lakky, 2026-12-26): every set against a recount written here, and how two strategies' trades meet, by hand.
 async function mixRun() {
   await bestSettingsPart('Strategies together: every set, clashes and same trades, against a recount', async ({ page, check }) => {
@@ -17406,7 +17467,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
