@@ -9,6 +9,7 @@ An intraday trading journal and workstation in a single file, `index.html`. No b
 - **Top bar** `#c2Top`: the page, the account with its balance (list of accounts and ₹ / $ behind it, `#c2Acct`), light / dark.
 - **Page title**: the open section's name; on an iPad and iPhone it opens the list of sections. On Home it is the month, and picks the month.
 - **Signals head**: alert type, dates, Filters, Saved, More. The line under it names only the filters that differ from their defaults (all of them while the filters are open).
+- **Star on a saved strategy** (v.447, lakky 2026-12-29: "add a star button beside the strategy so it help to know whats fav"): in Saved, a star in front of each name (`slotStar`). It marks only: it does not open the strategy, works on locked ones, more than one can have it, and the order stays. Kept in the slot as `star` with its own time `starAt`, so it syncs apart from the settings (`slotStarFrom`): it stays through lock, rename, Save changes, backup and restore, and goes with Clear. The bot's file never holds it.
 - **The card** (`.c2-card`): one big number with its line chart, then six figures. The chart shows on Home and Overview; on the other sections the card is one row. The Demo's own numbers are in Overview → Now and in Demo account.
 - **Views**: a row of words on a laptop, a list with each view's answer on an iPad and iPhone, shut to one line where there are more than nine.
 - Green and red are for profit and loss only; everything else is black, white and grey. No text under 11px; buttons on an iPad and iPhone are 44px.

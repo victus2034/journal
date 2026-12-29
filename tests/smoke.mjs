@@ -10378,6 +10378,57 @@ async function autoTradeRun() {
     });
     const lbad = Object.entries(lc).filter(([k, v]) => !['cols', 'pickNow'].includes(k) && v !== true).map(([k]) => k);
     check(!lbad.length && lc.cols === '1,2,5' && lc.pickNow === '1,2,5,0', 'slot lock + compare: ' + lbad.join(', ') + ' ' + JSON.stringify(lc));
+    // A star on a saved strategy (v.447, lakky: "add a star button beside the strategy"): marks only, on locked ones too, and stays.
+    const starKeep = await page.evaluate(() => {
+      const keep = { slots: JSON.stringify(state.sigSlots), on: JSON.stringify(state.ui.sigSlotOn || {}), names: JSON.stringify(state.stratNames || null), ui: JSON.stringify(slotSnap('fib')), tags: slotBotTags };
+      const at = '2026-12-01T10:00:00.000Z', c = (t, more, x) => Object.assign({ at, saved: at, cfg: Object.assign(slotSnap('fib'), { sigTgt: t }, more) }, x);
+      window.__oldLook = false; plSync(); renderAll(); switchTab('signals'); setSigKind('fib'); setSigSec('overview');
+      state.sigSlots = { fib: [c('1R', {}, { lock: true }), c('1.5R', {}, { lock: true }), c('2R'), { at, cfg: null }, c('3R')], trendline: slotEmpty() }; state.ui.sigSlotOn = { fib: 3 };
+      stratNamePut(stratKey('fib', state.sigSlots.fib[1].cfg), 'Fib with trend 1.5R no partial, long one'); slotPick(3);
+      window.slotBotTags = () => ({ slots: { 2: { live: true, tip: 'live' } }, own: [] }); renderSignalsTable();
+      window.__starKeep = keep; return true;
+    });
+    const starSee = [], vpWas = page.viewportSize();
+    for (const [w, h] of [[1440, 900], [820, 1180], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(() => { c2Layout(); document.getElementById('c2SlotD').open = true; });
+      const box = n => page.locator('#sigSlotSeg [data-star="' + n + '"]').click();
+      await box(2); await box(5); await box(5); await box(1);
+      starSee.push(await page.evaluate(w => {
+        const seg = document.getElementById('sigSlotSeg'), bad = [], r = e => e.getBoundingClientRect(), q = (n, s) => seg.querySelector('[data-slot="' + n + '"] ' + s), ok = (v, t) => { if (!v) bad.push(t); };
+        const F = state.sigSlots.fib, on = [...seg.querySelectorAll('[data-star]')].map(b => b.dataset.star + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' ');
+        ok(on === '1* 2* 3 5', 'stars ' + on); ok(document.getElementById('c2SlotD').open, 'the menu shut'); ok(state.ui.sigTgt === '2R' && slotPicked('fib') === 3, 'a star opened the strategy');
+        ok(F.map(x => x.cfg && x.cfg.sigTgt).join() === '1R,1.5R,2R,,3R' && F.every(x => x.at === '2026-12-01T10:00:00.000Z') && F[0].lock && F[1].lock, 'a star changed a slot');
+        const lk = [1, 2].map(n => r(q(n, '.sl-lk')).right); ok(Math.abs(lk[0] - lk[1]) < 1, 'the locks do not line up ' + lk);
+        [1, 2, 3, 5].forEach(n => {
+          const row = r(seg.querySelector('[data-slot="' + n + '"]')), st = r(seg.querySelector('[data-star="' + n + '"]')), nm = q(n, '.sl-nm'), g = r(nm), rest = [...seg.querySelectorAll('[data-slot="' + n + '"] :is(.sl-lk,.sl-dot,.sl-bot)')].map(r);
+          ok(st.width >= 40 && st.height >= (w < 1024 ? 44 : 38), n + ' star is small ' + [st.width, st.height]); ok(st.top >= row.top - 1 && st.bottom <= row.bottom + 1 && st.left >= row.left - 1, n + ' star off its row'); ok(st.right <= g.left + 1, n + ' star on the name');
+          ok(nm.scrollWidth <= nm.clientWidth + 1 && getComputedStyle(nm).textOverflow !== 'ellipsis' || nm.scrollWidth <= nm.clientWidth, n + ' name cut'); ok(rest.every(x => x.left >= g.right - 1 && x.right <= row.right + 1), n + ' name runs into the lock or tag'); ok(row.right <= innerWidth && row.left >= 0, n + ' off the screen');
+        });
+        const p = getComputedStyle(seg.querySelector('[data-star="1"] svg')), ink = getComputedStyle(seg.querySelector('[data-slot="1"]')).color; ok(p.fill === ink, 'a star is not in ink: ' + p.fill);
+        slotStar(1); slotStar(2); return bad;
+      }, w));
+    }
+    await page.setViewportSize(vpWas);
+    check(starSee.every(b => !b.length), 'star on saved strategies: ' + JSON.stringify(starSee));
+    const starData = await page.evaluate(() => {
+      const bad = [], ok = (v, t) => { if (!v) bad.push(t); }, J = JSON.stringify, K = window.__starKeep, F = () => state.sigSlots.fib, old = () => { const o = JSON.parse(J(state.sigSlots)); o.fib.forEach(x => { if (x) { delete x.star; delete x.starAt; } }); return o; };
+      const spec = J(botSpecOf('fib', F()[0].cfg, 'x', '')), entry = J(botSlotEntry('fib', 1, F()[0], []).cfg);
+      slotStar(1); slotStar(3); slotStar(4); ok(F()[0].star === true && F()[2].star === true && !F()[3].star && F()[3].cfg === null, 'marks'); ok(J(botSpecOf('fib', F()[0].cfg, 'x', '')) === spec && J(botSlotEntry('fib', 1, F()[0], []).cfg) === entry && !/star/i.test(J(botSlotEntry('fib', 1, F()[0], []))), 'the bot would read it');
+      const p = JSON.parse(J(syncPayload(state))); ok(p.sigSlots.fib[0].star === true, 'not synced'); ok(sanitizeState(JSON.parse(J(state))).sigSlots.fib[0].star === true, 'lost on a reload or restore'); ok(cleanSlots({ fib: [{ at: 'x', cfg: { sigTgt: '2R' }, star: 'yes', starAt: 5 }] }).fib[0].star === undefined, 'junk');
+      // Another device: one on an older build drops the star, one saved over it before it knew, one took the star off later.
+      ok([mergeSlots(old(), state.sigSlots), mergeSlots(state.sigSlots, old())].every(m => m.fib[0].star === true), 'an older build takes it off');
+      const nw = old(); nw.fib[0].at = '2027-06-01T00:00:00.000Z'; nw.fib[0].cfg.sigTgt = '2.5R'; ok([mergeSlots(nw, state.sigSlots), mergeSlots(state.sigSlots, nw)].every(m => m.fib[0].star === true && m.fib[0].cfg.sigTgt === '2.5R'), 'a newer save there');
+      const off = JSON.parse(J(state.sigSlots)); delete off.fib[0].star; off.fib[0].starAt = '2099-01-01T00:00:00.000Z'; ok([mergeSlots(off, state.sigSlots), mergeSlots(state.sigSlots, off)].every(m => !m.fib[0].star && m.fib[0].cfg.sigTgt === '1R'), 'taken off there');
+      // Lock, rename and Save changes keep it; Clear takes it, and an older copy does not bring it back on the next one saved there.
+      slotPick(3); slotLock(); slotLock(); ok(F()[2].star === true, 'lock'); stratNamePut(stratKey('fib', F()[2].cfg), 'My other name'); renderSignalsTable(); ok(document.querySelector('#sigSlotSeg [data-star="3"]').getAttribute('aria-pressed') === 'true' && /My other name/.test(document.querySelector('#sigSlotSeg [data-star="3"]').title), 'rename');
+      state.ui.sigTgt = '2.5R'; slotSave(); ok(F()[2].star === true && F()[2].cfg.sigTgt === '2.5R', 'save changes');
+      const before = JSON.parse(J(state.sigSlots)); slotClear(); slotClear(); ok(F()[2].cfg === null && !mergeSlots(before, state.sigSlots).fib[2].star, 'clear'); state.ui.sigTgt = '2R'; slotSave(); ok(F()[2].cfg && !F()[2].star && [mergeSlots(before, state.sigSlots), mergeSlots(state.sigSlots, before)].every(m => m.fib[2].cfg.sigTgt === '2R' && !m.fib[2].star), 'a new one in a cleared place');
+      window.slotBotTags = K.tags; state.sigSlots = JSON.parse(K.slots); state.ui.sigSlotOn = JSON.parse(K.on); const nm = JSON.parse(K.names); if (nm) state.stratNames = nm; else delete state.stratNames; stratMemo = null; const c = JSON.parse(K.ui); Object.keys(c).forEach(k => { if (k !== 'sigLp') state.ui[k] = c[k]; });
+      document.getElementById('c2SlotD').open = false; window.__oldLook = true; plSync(); save(); renderAll(); switchTab('signals'); setSigKind('fib');
+      return bad;
+    });
+    check(starKeep && !starData.length, 'a star stays with its strategy: ' + starData.join(', '));
     // Add a strategy from a saved slot, remove one, add a built-in back (lakky, 2026-12-11): changes in the bot draft.
     const ad = await page.evaluate(() => {
       const out = {};
@@ -16854,7 +16905,7 @@ async function guestRun(seed) {
     const doors = await g.evaluate(async () => {
       const was = window.__oldLook, out = []; window.__oldLook = false; plSync(); renderAll();
       for (const k of ['overview', 'alerts', 'demo', 'best', 'vsme']) { switchTab('signals'); setSigSec(k); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('#view-signals .pagehead details').forEach(d => { d.open = true; });
-        document.querySelectorAll('[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],#navTab-data,#navTab-dashboard,#navTab-auto,#c2Acct').forEach(e => { if (e.getClientRects().length) out.push(k + ': ' + (e.id || e.innerText.trim().slice(0, 30))); }); }
+        document.querySelectorAll('[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],[onclick^="slotStar("],#navTab-data,#navTab-dashboard,#navTab-auto,#c2Acct').forEach(e => { if (e.getClientRects().length) out.push(k + ': ' + (e.id || e.innerText.trim().slice(0, 30))); }); }
       const up = document.body.classList.contains('c2'); window.__oldLook = was; plSync(); renderAll(); return { up, out };
     });
     check(doors.up && !doors.out.length, 'a guest on today\'s look: ' + JSON.stringify(doors));
