@@ -8496,7 +8496,7 @@ async function tgtHeadRun(seed) {
       const again = tgtCache()[k];
       return { v: w.v, head: sc(w), coarse: sc(coarse), again: again && again.v === TGT_WALK_V && sc(again) };
     }, [sigOf(day), hr]);
-    check(r.v === 5 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
+    check(r.v === 6 && JSON.stringify(r.head) === '["Trail TP",0.9495]', '15m: Trail TP ends at +1R on the dip: ' + JSON.stringify(r));
     check(JSON.stringify(r.coarse) === '["Trail TP",2.44875]', 'one 1h candle hides the dip: ' + JSON.stringify(r.coarse));
     check(JSON.stringify(r.again) === '["Trail TP",0.9495]', 'a walk kept by an older build is walked again on 15m: ' + JSON.stringify(r.again));
     // Reads: only 15m, whole blocks of 1800 candles, each once, and only the block(s) the
@@ -13321,7 +13321,7 @@ async function dcxWalkRun() {
         if (a !== b) out.bad.push([g.side, g.timeframe, hold, a.slice(0, 200), b.slice(0, 200)]);
       }
       // A search keeps only the last few SL and Early entry copies of an alert (v.446: from v.429 on it kept them all, two functions had one name).
-      { const g = Object.assign({ id: 'trim', symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 100, price: 100, low: 100, high: 100, stop: 95 }, at(all[9000].time * 1000)); bsIn++;
+      { const g = Object.assign({ id: 'trim', symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 100, price: 100, low: 100, high: 100, stop: 95 }, at(all[3000].time * 1000)); bsIn++;
         for (let i = 1; i <= 60; i++) { sigWithEarly(g, i / 100); sigWithSl(g, { k: 'pct|' + i, mode: 'pct', v: i / 10, short: i + '%' }); } bsIn--;
         out.kept = [Object.keys(sigEeMemo.get(g)).length, Object.keys(sigSlMemo.get(g)).length]; }
       const k1 = Object.keys(months)[1], g1 = Object.assign({ symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 1, price: 1, low: 1, high: 1, stop: .5 }, at(months[k1][0] * 1000 + 5 * 864e5));
@@ -13416,7 +13416,7 @@ async function perfectRun() {
       state.ui.bsOpt = { ...state.ui.bsOpt, rank: 'up', wf: true }; await bsRun(); const y = BS.res; out.beat = [y.combo.st.tot, Math.max(...y.five.filter(f => !f.out).map(f => f.st.tot))]; out.wf = y.wf.folds.length;
       // A long Perfect search keeps only its best mixes in memory: the best by hand is among them, the rest are counted.
       { const S = i => { const q = { n: 60, tot: (i * 7919) % 60001, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300 }; return { cfg: { i }, st: q, tr: q, te: q, t1: q, t2: q }; }, c = { memo: {} }; for (let i = 0; i < 60001; i++) c.memo['k' + i] = S(i);
-        const all = Object.values(c.memo).sort((a, b) => b.st.tot - a.st.tot); bsTrim(c, 'tot', 'st', 5); const was = Object.keys(c.memo).length; bsTrim(c, 'perfect', 'st', 5); const now = new Set(Object.values(c.memo)); out.trim = [was, now.size, c.gone, all.slice(0, 15000).every(x => now.has(x))]; }
+        const all = Object.values(c.memo).sort((a, b) => b.st.tot - a.st.tot); bsMemoTrim(c, 'tot', 'st', 5); const was = Object.keys(c.memo).length; bsMemoTrim(c, 'perfect', 'st', 5); const now = new Set(Object.values(c.memo)); out.trim = [was, now.size, c.gone, all.slice(0, 15000).every(x => now.has(x))]; }
       window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } vwSet('best', 'chks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
       // The simpler page (v.439): six buttons, the answer's tiles and tables = the search result, folded columns, one Set up line open.
       { const q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, z = BS.res, f2 = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
