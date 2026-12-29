@@ -7,7 +7,7 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), WHAT = process.argv[2] || 'now', OUT = path.join(ROOT, 'design-out');
-fs.mkdirSync(path.join(OUT, WHAT), { recursive: true });
+if (!WHAT.startsWith('inventory')) fs.mkdirSync(path.join(OUT, WHAT), { recursive: true });
 const SIZES = [['iphone', 393, 852, 2, true], ['ipad', 820, 1180, 2, true], ['laptop', 1440, 900, 1, false]], THEMES = ['light', 'dark'];
 const server = http.createServer((q, r) => {
   const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]) === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0]));
@@ -101,11 +101,12 @@ async function inventory() {
   const { page, ctx } = await openNow(SIZES[2], 'light'), out = [], nap = ms => page.waitForTimeout(ms);
   await page.evaluate(async () => { Object.assign(state.ui, { sigKind: 'trendline', sigSec: 'best', bsCols: 'all', bsOpt: { v: 2, mode: 'quick', rank: 'steady', off: ['cap', 'one'], every: 2, wait: 14 } }); switchTab('signals'); renderSignalsTable(); await bsRun(); });
   await page.waitForFunction(() => document.getElementById('plBestNums'), null, { timeout: 90000 }).catch(e => errors.push('best settings did not finish: ' + e.message.slice(0, 80)));
-  const grab = (tab, view, sub) => page.evaluate(([tab, view, sub]) => {
+  const grab = (tab, view, sub) => page.evaluate(([tab, view, sub, built]) => {
     const root = document.querySelector('main'), seen = e => e.getClientRects().length > 0, t = e => (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim(), uniq = L => [...new Set(L.filter(x => x && x.length < 90))];
     const q = s => [...root.querySelectorAll(s)].filter(seen);
-    return { tab, view, sub, titles: uniq(q('h2,h3,h4,.cx-q,legend,summary').map(t)), columns: uniq(q('th').map(t)), rows: uniq(q('tbody tr td:first-child').map(t)).slice(0, 40), labels: uniq(q('.cx-fk,.pl-kpi span,.pro-kpi span,.pl-kpi small,dt,label,.sig-lbl,.lbl,.cx-facts > * > :first-child').map(t)), buttons: uniq(q('button,summary,a[href]').map(e => t(e) || e.title || e.getAttribute('aria-label'))), fields: uniq(q('input,select,textarea').map(e => e.getAttribute('aria-label') || e.placeholder || e.id || e.name)), choices: uniq(q('select').flatMap(s => [...s.options].map(t))), tips: q('[title]').length, charts: q('canvas,svg').filter(e => e.getBoundingClientRect().width > 120).length };
-  }, [tab, view, sub]);
+    if (built) document.querySelectorAll('main details, #c2Acct').forEach(d => { d.open = true; });
+    return { tab, view, sub, full: built ? document.body.innerText.replace(/\s+/g, ' ') + ' ' + [...document.querySelectorAll('main input,main select,main textarea,main button,#c2Top button')].filter(seen).map(e => [e.getAttribute('aria-label'), e.placeholder, e.title, e.id].join(' ')).join(' ') : undefined, titles: uniq(q('h2,h3,h4,.cx-q,legend,summary').map(t)), columns: uniq(q('th').map(t)), rows: uniq(q('tbody tr td:first-child').map(t)).slice(0, 40), labels: uniq(q('.cx-fk,.pl-kpi span,.pro-kpi span,.pl-kpi small,dt,label,.sig-lbl,.lbl,.cx-facts > * > :first-child').map(t)), buttons: uniq(q('button,summary,a[href]').map(e => t(e) || e.title || e.getAttribute('aria-label'))), fields: uniq(q('input,select,textarea').map(e => e.getAttribute('aria-label') || e.placeholder || e.id || e.name)), choices: uniq(q('select').flatMap(s => [...s.options].map(t))), tips: q('[title]').length, charts: q('canvas,svg').filter(e => e.getBoundingClientRect().width > 120).length };
+  }, [tab, view, sub, WHAT === 'inventory-built']);
   const S = ['overview', 'alerts', 'report', 'demo', 'est', 'real', 'best', 'fall', 'lp', 'edge', 'mix', 'vsme', 'market'];
   const P = S.map(k => ['Signals / ' + k, "state.ui.sigKind='trendline';switchTab('signals');setSigSec('" + k + "')"]).concat([['Signals fib / overview', "state.ui.sigKind='fib';switchTab('signals');setSigSec('overview')"], ['Signals fib / edge', "state.ui.sigKind='fib';switchTab('signals');setSigSec('edge')"], ['Auto trade', "state.ui.sigKind='auto';switchTab('signals');renderSignalsTable()"], ['Dashboard', "state.ui.sigKind='trendline';switchTab('dashboard')"]],
     ['overview', 'demo', 'size', 'trades', 'market', 'ai', 'report'].map(k => ['Analysis / ' + k, "switchTab('analysis');setAnSec('" + k + "')"]), ['quick', 'calculator', 'ladder', 'planner'].map(k => ['Calculator / ' + k, "switchTab('calculator');calcUpdate({view:'" + k + "'})"]), ['books', 'bot', 'connect', 'backup', 'about'].map(k => ['Settings / ' + k, "openSettings('" + k + "')"]));
@@ -123,7 +124,7 @@ async function inventory() {
   }
   const filters = await page.evaluate(() => [...document.querySelectorAll('#view-signals .sig-row')].map(r => ({ k: r.dataset.k, label: ((r.querySelector('.sig-l,.sig-lbl,span,label') || {}).textContent || '').trim(), text: [...new Set([...r.querySelectorAll('button,option')].map(b => (b.textContent || '').replace(/\s+/g, ' ').replace(/(?<=[a-z ])\d+$/i, '').trim()).filter(Boolean))].join(', ') })));
   const shell = await page.evaluate(() => [...document.querySelectorAll('header button,.mnav button')].map(b => (b.innerText || b.title || b.getAttribute('aria-label') || '').trim()));
-  fs.writeFileSync(path.join(OUT, 'inventory.json'), JSON.stringify({ filters, shell, views: out, errors }, null, 1)); console.log(out.length + ' views listed'); await ctx.close();
+  fs.writeFileSync(path.join(OUT, WHAT + '.json'), JSON.stringify({ filters, shell, views: out, errors }, null, 1)); console.log(out.length + ' views listed'); await ctx.close();
 }
 async function mock([dev, w, h, dpr, touch], theme) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: touch, hasTouch: touch, timezoneId: 'Asia/Kolkata' }), page = await ctx.newPage();
@@ -136,7 +137,7 @@ async function mock([dev, w, h, dpr, touch], theme) {
   }
   await ctx.close();
 }
-if (WHAT === 'inventory') { await inventory(); await browser.close(); server.close(); process.exit(0); }
+if (WHAT.startsWith('inventory')) { await inventory(); await browser.close(); server.close(); process.exit(0); }
 const jobs = SIZES.flatMap(s => THEMES.map(t => [s, t])), run = WHAT === 'new' ? mock : now;
 await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const [s, t] = jobs.shift(); try { await run(s, t); } catch (e) { errors.push(s[0] + ' ' + t + ' stopped: ' + e.message); } } }));
 fs.writeFileSync(path.join(OUT, WHAT + '.json'), JSON.stringify({ result, errors }, null, 1)); console.log(result.length + ' pages, errors: ' + JSON.stringify(errors.slice(0, 10)));

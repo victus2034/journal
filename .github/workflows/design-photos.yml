@@ -30,6 +30,7 @@ jobs:
       - run: node tools/design-photos.mjs inventory
         if: ${{ !hashFiles('design-out/inventory.json') }}
       - run: node tools/design-photos.mjs built
+      - run: node tools/design-photos.mjs inventory-built
       # Kept on this branch, so they can be looked at from anywhere. The folder goes before any merge.
       - if: always()
         run: |
