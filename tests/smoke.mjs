@@ -9495,6 +9495,38 @@ async function mostCoinsRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push('most coins: ' + e); });
 }
 
+// A finger moves the page up and down only (v.460, lakky 2026-12-29: "screen data is moving right and left", only while
+// dragging). On a phone the page itself never moves sideways, not even with long names and a long balance; tables still do.
+// A real finger on a real iPhone's Safari cannot be played here: it was, once, in the iPhone simulator (journal PR of v.460).
+async function phoneDragRun() {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Kolkata' });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message)); page.on('dialog', d => d.dismiss());
+  const at = () => page.evaluate(() => { const x = q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }, D = document.documentElement, c = getComputedStyle(D); const o = { ox: c.overflowX, os: c.overscrollBehaviorX, bal: document.getElementById('topBalVal').innerText, room: Math.round(document.querySelector('#c2Top>.c2-r').getBoundingClientRect().left - document.getElementById('c2Page').getBoundingClientRect().right), wide: Math.round(document.querySelector('#c2Top>.c2-r').getBoundingClientRect().right) - D.clientWidth }; document.body.scrollLeft = 200; scrollTo(200, 0); return { ...o, moved: scrollX + document.body.scrollLeft, top: x('#c2Top'), main: x('main') }; });
+  try {
+    await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => document.body.classList.contains('c2'), null, { timeout: 20000 });
+    await page.evaluate(() => { state.accounts = [{ id: 'acc_long', name: 'CoinDCX Futures main account of the year', hidden: false, market: 'crypto', currency: 'INR', startBalance: 123456789, maxRiskPct: 1, updatedAt: new Date().toISOString() }]; state.ui.account = 'all'; renderAll(); });
+    for (const [w, h] of [[393, 852], [320, 568]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250);
+      for (const [tab, setter, list] of [['dashboard', 'setDashSec', ['overview']], ['signals', 'setSigSec', ['overview', 'alerts', 'best', 'market']], ['analysis', 'setAnSec', ['overview', 'trades']], ['calculator', '', ['quick', 'calculator', 'ladder', 'planner']], ['data', '', ['books', 'bot', 'connect', 'backup', 'about']]]) for (const k of list) {
+        await page.evaluate(([tab, setter, k]) => { if (tab === 'calculator') { switchTab(tab); calcUpdate({ view: k }); } else if (tab === 'data') openSettings(k); else { switchTab(tab); window[setter](k); } }, [tab, setter, k]); await page.waitForTimeout(80);
+        const m = await at(); check(m.ox === 'hidden' && m.os === 'none' && m.wide <= 0 && m.room >= 0 && !m.moved && m.bal.length > 12 && [m.top, m.main].every(x => x[0] === 0 && x[1] === w), tab + ' ' + k + ' at ' + w + 'px: the page can move sideways ' + JSON.stringify(m));
+      }
+    }
+    // Sideways and back: an iPad's menu of icons, then the whole screen again. The page still scrolls down, a wide table sideways.
+    await page.setViewportSize({ width: 852, height: 393 }); await page.waitForTimeout(250); check((await at()).top[0] === 76, 'sideways: no menu of icons');
+    await page.setViewportSize({ width: 393, height: 852 }); await page.waitForTimeout(250); const back = await at(); check(back.top[0] === 0 && back.top[1] === 393, 'turned back: ' + JSON.stringify(back));
+    const box = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'overflow-x-auto'; d.innerHTML = '<div style="width:900px;height:3000px"></div>'; document.querySelector('main').appendChild(d); d.scrollLeft = 120; scrollTo(0, 150); const o = [d.scrollLeft, Math.round(scrollY)]; d.remove(); return o; });
+    check(box[0] === 120 && box[1] === 150, 'a wide table scrolls sideways and the page down: ' + box);
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  const label = 'Phone: the page never moves sideways, at 393 and 320px, with a long balance; wide tables still scroll in their box';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push('phone drag: ' + e); });
+}
+
 // Phone, the look people see (iphoneRun runs with the old look, so it missed this). lakky's iPhone screenshot, 2026-12-22:
 // Best settings slid sideways, rows cut off on the left, blank space on the right.
 async function phoneFitRun() {
@@ -17466,7 +17498,7 @@ async function dcxOlderRun() {
 
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
-  proLapRun, iphoneRun, phoneFitRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
+  proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
   bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,

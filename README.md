@@ -13,6 +13,7 @@ An intraday trading journal and workstation in a single file, `index.html`. No b
 - **The card** (`.c2-card`): one big number with its line chart, then six figures. The chart shows on Home and Overview; on the other sections the card is one row. The Demo's own numbers are in Overview → Now and in Demo account.
 - **Views**: a row of words on a laptop, a list with each view's answer on an iPad and iPhone, shut to one line where there are more than nine.
 - Green and red are for profit and loss only; everything else is black, white and grey. No text under 11px; buttons on an iPad and iPhone are 44px.
+- **No sideways page on a phone (v.460, lakky 2026-12-29: "screen data is moving right and left", only while dragging)**: `overflow-x:hidden` and `overscroll-behavior-x:none` on `html` for phones and touch screens (`<style id="phone-fit">`), and the page name on top (`#c2Page`) gives way to a long balance. Wide tables scroll in their own box. Test: `phoneDragRun`.
 - The parts below describe the older look where they speak of colours, boxes and positions; what each view holds and how it counts is unchanged. Tests that set `window.__oldLook = true` still open the older look (`c2Shell(false)`).
 
 Every tab starts with its title and one line of filters, then one row of section tabs (a line under the open one); only the picked section shows.

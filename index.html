@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.459">
+  <meta name="app-version" content="2026-12-29.460">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1566,6 +1566,9 @@
     /* Phone tables (v.350, lakky's iPhone screenshot of Best settings: "not properly optimised"). Nothing slides the page
        sideways: small tables fit, the widest ones (.pl-stack) turn into cards, the rest scroll in their own box with
        the first column held in place. */
+    /* A finger moves the page up and down only (v.460, lakky: "screen data is moving right and left", only while dragging).
+       Tables and bars that scroll sideways still do, each in its own box. */
+    @media (max-width:639.98px),(pointer:coarse){html{overflow-x:hidden;overscroll-behavior-x:none}}
     @media (max-width:639.98px){
       main{overflow-x:clip}
       /* A title keeps its line; a long note goes under it instead of squeezing it. */
@@ -2393,6 +2396,8 @@
       body{padding-left:0!important}
       main{padding:16px 16px calc(104px + env(safe-area-inset-bottom))!important}
       #c2Top{height:56px!important;padding:0 6px 0 16px!important}
+      /* On a small phone the page's name gives way to the balance, or the page could be pushed sideways (v.460) */
+      #c2Page{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}#c2Top>.c2-r{flex:none!important}
       body>div.max-w-\[1600px\]{padding:0 16px!important}
       #c2Top>.mkt-sw{display:none!important}
       .mkt-ph:not(.off){display:inline-flex!important;position:absolute!important;right:0!important;top:0!important;z-index:2}
@@ -33145,6 +33150,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.460', pr: 363, title: 'iPhone: the page no longer slides sideways', pts: ['A finger moves the page up and down only. Before, a drag to the side pulled the whole page with it. Wide tables still scroll sideways in their own box.', 'On a small iPhone the page name on top gets shorter when the balance is long, so nothing runs off the screen.'] },
       { v: '2026-12-29.459', pr: 362, title: 'Compare: Trendline and Fib side by side', pts: ['Signals → Saved → Compare: a second row of names lets you add your saved Fib strategies to the Trendline ones, and the other way round. Each column says its type.', 'With both types picked it shows Results, Net R by period, How much the trades match and Checks. The settings are behind one line at the end.', 'Each strategy plays its own type\'s alerts with its own settings, so its numbers are the same as in its own tab. Comparing one type is as before.'] },
       { v: '2026-12-29.458', pr: 361, title: 'Best settings: What may change opens again', pts: ['With Best means on Perfect, Set up → What may change opened to an empty space. It now lists every setting: what you have, and if the search may change it. A button there takes you to Best means, to choose them yourself.', 'Change, Close and Open on the right now stand in one line, start and end, in one colour, on every page that has them.', 'Backtest report: the Trade frequency line is gone, as it has its own page in the menu with the same numbers.'] },
       { v: '2026-12-29.457', pr: 360, title: 'Most coins stays on, colours, Trade frequency in the menu', pts: ['Tap Most coins once and every strategy you open is shown from that day, on Fib and Trendline, in Crypto and Indian. Tap it again for All dates.', 'All strategies use the same day, also ones with few coins, so you can compare them fairly. Saved strategies keep their own dates.', 'Overview numbers are green when good and red when bad: net result, win rate, average, profit factor, max drawdown and losing streak. The checks tile too.', 'Trade frequency is in the Signals menu now: how often, longest waits, why no trade, other details, and Alerts as its last button.'] },
