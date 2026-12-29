@@ -3685,7 +3685,7 @@ async function worstSpanRun(seed) {
     const pickSigMonth = k => page.evaluate(k => { const sel = document.getElementById('sigMonthPick'); sel.value = k; sel.dispatchEvent(new Event('change')); }, k);
     const mOpts = await page.evaluate(() => { const sel = document.getElementById('sigMonthPick'); return sel ? [['now', iso(new Date()).slice(0, 7)]].concat([...sel.options].map(o => [o.value, o.textContent])) : []; });
     const mNow = mOpts.shift();
-    check(mOpts.length >= 3 && mOpts[0][1] === 'Month' && mOpts[1][0] === 'mo:' + (mNow && mNow[1]) && JSON.stringify(mOpts[mOpts.length - 1]) === '["mo:2026-10","Oct \'26"]'
+    check(mOpts.length >= 3 && mOpts[0][1] === 'Month' && mOpts[1][0] === 'mo:' + (mNow && mNow[1]) && JSON.stringify(mOpts[mOpts.length - 1]) === '["mo:2020-01","Jan \'20"]'
       && mOpts.some(o => o[0] === 'mo:2026-11' && o[1] === "Nov '26"), 'Signals Month options: ' + JSON.stringify(mOpts));
     await pickSigMonth('mo:2026-10');
     v = await view();
@@ -11469,7 +11469,7 @@ async function fallRun() {
         if (r.from !== iso(d) || r.to !== iso(new Date())) bad.push('range ' + m + ' ' + JSON.stringify(r));
         if (sigPeriodLabel(m) !== n + ' Months') bad.push('label ' + m + ' ' + sigPeriodLabel(m));
       });
-      if (sigMonthsOf('13m') || sigMonthsOf('35m') || sigMonthsOf('48m') || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
+      if (sigMonthsOf('13m') || sigMonthsOf('35m') || sigMonthsOf('47m') || sigMonthsOf('48m') !== 48 || sigMonthsOf('60m') !== 60 || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
       // Fall by hand: f 10%, +1 -1 -1 +1 -> 1.1, .99, .891, .9801: peak 1.1, low .891 = 19%.
       if (!near(fallPct([1, -1, -1, 1], 0.1), 100 * (1 - 0.891 / 1.1))) bad.push('fallPct ' + fallPct([1, -1, -1, 1], 0.1));
       const m = bsMonths(['2026-01-02', '2026-01-09', '2026-02-01', '2026-03-01', '2026-03-05'], [1, -0.5, -1, 2, -1]);
@@ -11713,7 +11713,7 @@ async function lpExitRun() {
     const slotLp = await page.evaluate(() => {
       const bad = [], ok = (v, w) => { if (!v) bad.push(w); }, J = JSON.stringify, was = { slots: J(state.sigSlots || null), on: J(state.ui.sigSlotOn || null), lp: J(state.ui.sigLp) }, note = () => document.getElementById('sigSlotNote').textContent;
       const tot = () => { renderSignalsTable(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs).reduce((a, x) => a + x.o.r, 0))); }, near = (a, b) => Math.abs(a - b) < 1e-9;
-      state.sigSlots = null; state.ui.sigSlotOn = {}; state.ui.sigLp = Object.assign({}, state.ui.sigLp, { trendline: { on: true, by: 'days', n: 4 } });
+      state.sigSlots = null; state.ui.sigSlotOn = {}; state.ui.sigMarket = 'crypto'; state.ui.sigLp = Object.assign({}, state.ui.sigLp, { trendline: { on: true, by: 'days', n: 4 } });
       const lp0 = J(sigLpOpt()), t0 = tot(); slotSave(); const s1 = slotsOf('fib')[0];
       ok(s1.cfg.sigLp && s1.cfg.sigLp.on && s1.cfg.sigLp.ex.tgt === '1R' && !s1.cfg.sigLp.trendline, 'saved ' + J(s1.cfg.sigLp)); renderSignalsTable();
       ok(!/changed since/.test(note()) && /Losing phase: .*TP 1R/.test(note()), 'note ' + note());
@@ -13625,7 +13625,7 @@ async function checksRun() {
     const r = await page.evaluate(async () => {
       const out = {}, el = id => document.getElementById(id), wait = async f => { for (let i = 0; i < 480 && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
       window.__oldLook = false; plSync();
-      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', rlOn: true }); sigFixCoins = true; renderSignalsNow();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', rlOn: true }); sigFixCoins = true; renderSignalsNow();
       const at = new Date().toISOString(), snap = t => { state.ui.sigTgt = t; return { at, cfg: slotSnap('fib') }; };
       state.sigSlots = { fib: ['1R', '1.5R', '2R', '2.5R', '3R'].map(snap), trendline: [null, null, null, null, null] }; state.ui.sigTgt = '1R'; stratMemo = null; renderSignalsNow();
       const cfg = slotSnap('fib'), key = schKey('fib', cfg), got = () => SCH.got.get(key) || {};
