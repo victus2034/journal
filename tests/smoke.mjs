@@ -3337,6 +3337,8 @@ async function homeVsMeRun(seed) {
     // The equity line stands in the card on top on every view (v.446); in the older look it goes back to its own section, and up again in the new one.
     const eq = await page.evaluate(() => { const at = () => { const c = document.querySelectorAll('#dashEqCard'); return c.length + (c[0].closest('#plDash') ? ' top' : c[0].closest('[data-dashsec="overview"]') ? ' section' : ' lost'); }, o = [at()]; vwSet('dash', 'now'); o.push(at()); window.__oldLook = true; plSync(); renderAll(); o.push(at()); window.__oldLook = false; plSync(); renderAll(); o.push(at()); return o; });
     is(eq, ['1 top', '1 top', '1 section', '1 top'], 'one equity card through a change of view and of look');
+    // The trade window: a won trade's R is green, a lost one's red (it was always red until v.446).
+    is(await page.evaluate(() => ['avax', 'ena'].map(id => { openInspector(hydrate(state.trades.find(t => t.id === id))); const e = document.getElementById('inspR'), r = [e.innerText.slice(0, 5), /emerald/.test(e.className) ? 'green' : /rose/.test(e.className) ? 'red' : '']; closeInspector(); return r; })), [['+0.68', 'green'], ['-1.05', 'red']], 'R in the trade window');
     // Alert vs my trade: AVAX's alert made 2R, you +0.68R; ENA both the full stop; SUI's alert stopped out, you +0.79R; DOGE's alert is open.
     const vs = () => page.evaluate(() => { const one = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '', h = document.getElementById('pl_vsme'), rows = q => [...h.querySelectorAll(q + ' tbody tr')].map(tr => [...tr.cells].map(one).join(' | ')), o = {};
       vwSet('vsme', 'sum'); Object.assign(o, { a: one(h.querySelector('.cx-a')), kpi: [...h.querySelectorAll('.cx-facts > div')].map(one), why: rows('#plVsWhy') });

@@ -9324,6 +9324,7 @@
       document.getElementById('inspSetup').innerText = (trade.setup || 'Discretionary') + (trade.setupAuto ? ' (from alert)' : '');
       document.getElementById('inspDuration').innerText = fmtHeld(heldMins(trade));
       document.getElementById('inspR').innerText = rfmt(trade.r) + (pfmt(tradePct(trade)) ? ' (' + pfmt(tradePct(trade)) + ')' : '') + ((trade.orig || trade).stopSrc === 'alert' ? ' · stop from alert' : (trade.orig || trade).stopSrc === 'bot' ? ' · stop the bot placed' : '');
+      document.getElementById('inspR').className = (trade.r > 0 ? 'text-emerald-400' : trade.r < 0 ? 'text-rose-400' : 'text-slate-200') + ' font-bold';
       document.getElementById('inspFees').innerText = money((o.fees || 0) * k, cur);
       document.getElementById('inspNotes').innerText = trade.notes ? `"${trade.notes}"` : '"No execution reflection notes entered."';
       {
