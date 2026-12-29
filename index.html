@@ -2388,7 +2388,8 @@
     /* ---- iPhone ---- */
     @media (max-width:639.98px){
       header.sticky{display:none!important}
-      body{padding-left:0!important}
+      /* No side menu on a phone, so no room kept for it, whatever class the body still has (v.460) */
+      body,body.c2-rail,body.c2-full,body.c2-full.side-open{padding-left:0!important}
       main{padding:16px 16px calc(104px + env(safe-area-inset-bottom))!important}
       #c2Top{height:56px!important;padding:0 6px 0 16px!important}
       body>div.max-w-\[1600px\]{padding:0 16px!important}
@@ -33691,11 +33692,13 @@
       const g = e.target.closest && e.target.closest('.c2-side .tab-grp'); if (!g || (t === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault(); navFold('g:' + g.dataset.g);
     }));
-    const c2Narrow = () => c2Up && window.innerWidth < 1280;
+    // Phone, iPad or laptop: asked of the screen the styles go by. window.innerWidth is not that on an iPhone: turned back upright it can
+    // still give the sideways width, and the page then kept the iPad menu's room on its left (v.460, lakky's Best settings).
+    const c2Mq = { phone: matchMedia('(max-width:639.98px)'), wide: matchMedia('(min-width:1280px)') }, c2Narrow = () => c2Up && !c2Mq.wide.matches;
     // Laptop: the whole menu. iPad, or a menu shrunk to icons: icons, and the sections open from the page's title. iPhone: the bar below.
     function c2Layout() {
       if (!c2Up) return;
-      const B = document.body.classList, phone = window.innerWidth < 640, open = B.contains('side-open') && !phone, full = !phone && (open || (window.innerWidth >= 1280 && !B.contains('side-min'))), $ = id => document.getElementById(id);
+      const B = document.body.classList, phone = c2Mq.phone.matches, open = B.contains('side-open') && !phone, full = !phone && (open || (c2Mq.wide.matches && !B.contains('side-min'))), $ = id => document.getElementById(id);
       B.toggle('c2-full', full); B.toggle('c2-rail', !phone && !full);
       const at = (id, k, pick) => c2Put($(id), full ? document.querySelector('[data-c2side="' + k + '"]') : $(pick).lastChild);
       at('sigSecBar', 'signals', 'c2PickSig'); at('c2BotBar', 'auto', 'c2PickSig'); at('anSecBar', 'analysis', 'c2PickAn');
@@ -33760,7 +33763,10 @@
     // Turning an iPad or narrowing the window: the menu changes at once (the pages are drawn again a moment later, plResizeT).
     window.addEventListener('resize', () => { if (c2Up) c2Layout(); });
     let plResizeT = 0;
-    window.addEventListener('resize', () => { clearTimeout(plResizeT); plResizeT = setTimeout(() => { if (plSync() && typeof renderAll === 'function') renderAll(); }, 150); });
+    const plResized = () => { clearTimeout(plResizeT); plResizeT = setTimeout(() => { if (plSync() && typeof renderAll === 'function') renderAll(); }, 150); };
+    window.addEventListener('resize', plResized);
+    // The styles changed size: the menu and the pages follow, also where a phone sent its resize too early.
+    [c2Mq.phone, c2Mq.wide].forEach(m => m.addEventListener('change', () => { if (c2Up) c2Layout(); plResized(); }));
     // ---- small builders ----
     const plTone = v => v == null || !isFinite(v) || Math.abs(v) < 0.005 ? '' : v > 0 ? 'pl-pos' : 'pl-neg';
     const plNum = (v, dp = 2) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(dp);
