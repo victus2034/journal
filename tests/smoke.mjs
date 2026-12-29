@@ -13792,7 +13792,7 @@ async function cmpTypesRun() {
       // What each column says, by row: { col: { row: text } }.
       const read = () => { const C = $('thead th[data-cmpcol]').map(t => t.dataset.cmpcol), o = {}; C.forEach((c, i) => { o[c] = {}; $('tr:is([data-cmpres],[data-cmpper-row],[data-cmpmatch],[data-cmprow])').forEach(t => { o[c][t.dataset.cmpres || t.dataset.cmpperRow || (t.dataset.cmpmatch ? 'match ' + t.cells[0].textContent : 'set ' + t.dataset.cmprow)] = t.cells[i + 1].textContent; }); }); return o; };
       const open = async (kind, picks, per) => { setSigKind(kind); Object.assign(state.ui, { slotCmpPick: { [kind]: picks }, slotCmpPer: per, slotCmpDiff: false, slotCmpSet: false, sigPeriod: { mode: 'all', from: '', to: '' } }); slotCmpOpen = true; slotCmpDraw(); await wait(() => { if (!/reading/.test(document.getElementById('slotCmpSum').textContent)) return true; slotCmpDraw(); return false; }, 60); return read(); };
-      const ui0 = () => J(Object.keys(state.ui).filter(k => !/^slotCmp|^sigKind$|^sigChan$|^sigDay$|^sigPeriod$|^botSaved$|^sigView/.test(k)).sort().map(k => [k, state.ui[k]])), before = ui0();
+      const ui0 = () => Object.fromEntries(Object.keys(state.ui).filter(k => !/^slotCmp|^(sigKind|sigChan|sigDay|sigPeriod|botSaved|oldHeld)$/.test(k)).map(k => [k, J(state.ui[k])])), before = ui0();
       for (const [name, lv] of [['no live', []], ['live', L2]]) for (const per of ['all', 'own', '1m']) {
         live(lv);
         const F = await open('fib', [1, 2], per), T = await open('trendline', [1, 2], per), M = await open('trendline', [1, 2, 'fib:1', 'fib:2'], per), W = name + ' ' + per;
@@ -13819,9 +13819,9 @@ async function cmpTypesRun() {
       out.shown = $('tr[data-cmpchk]').length; ok(!$('tr[data-cmpchk="live"] .scm-best').length, 'a best against two live strategies'); ok(/Live now/.test($('tr[data-cmpchk="live"]')[0].cells[2].textContent), 'the live Fib one: ' + $('tr[data-cmpchk="live"]')[0].textContent);
       SCH.got.clear(); await open('fib', [1], 'all'); out.own = await wait(() => done('fib') && !Object.keys(SCH.run).length); eq('checks Fib', A[0], cells('fib'));
       SCH.got.clear(); await open('trendline', [1], 'all'); await wait(() => done('trendline') && !Object.keys(SCH.run).length); eq('checks Trendline', A[1], cells('trendline'));
-      live([]); await open('trendline', [1, 'fib:1'], 'all'); ok(/no Fib strategy is on Auto trade/.test($('tr[data-cmpchk="live"]')[0].cells[2].textContent), 'no live Fib one'); 
+      live([]); await open('trendline', [1, 'fib:1'], 'all'); await wait(() => ['fib', 'trendline'].every(k => (SCH.got.get(schKey(k, S[k][0].cfg)) || {}).quick)); schCmpPaint(); ok(/no Fib strategy is on Auto trade/.test($('tr[data-cmpchk="live"]')[0].cells[2].textContent), 'no live Fib one'); 
       // At most six, a second tap takes one off, Open on its tab goes to the other type with it picked.
-      slotCmpPick('fib:2'); slotCmpPick('fib:1'); eq('picks', state.ui.slotCmpPick.trendline, [1, 'fib:2']); eq('ui left as it was', ui0(), before);
+      slotCmpPick('fib:2'); slotCmpPick('fib:1'); eq('picks', state.ui.slotCmpPick.trendline, [1, 'fib:2']); { const now = ui0(); eq('left as it was', Object.keys({ ...now, ...before }).filter(k => now[k] !== before[k]).map(k => [k, before[k], now[k]]), []); }
       $('th[data-cmpcol="fib:2"] .scm-open')[0].click(); out.went = sigKind() === 'fib' && slotPicked('fib') === 2 && !document.getElementById('slotCmp') && state.ui.sigTgt === '2R';
       // No Fib alerts on the device: it says so, not a strategy with no trades.
       { const was = state.signals; state.signals = was.filter(g => g.kind !== 'fib'); await open('trendline', [1, 'fib:1'], 'all'); out.none = /no Fib alerts are loaded/.test(document.getElementById('slotCmpSum').textContent); state.signals = was; }
