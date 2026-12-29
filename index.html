@@ -20438,10 +20438,12 @@
     // and the fib levels the alerts entered at. Rules only matter when tiny stops are left out (the SL sets the stop).
     // rules: the rules in force are part of the key (News trades reads each trade's fill).
     function bsView(c, ctx, rules) {
+      // With Max trades, One trade per coin or News trades on, which alerts stay hangs on the rules too: kept without them, a view worked out
+      // under one Exit at answered for another, and the search depended on which came first (v.453).
       // The Losing phase is left out (v.336): it hangs on each trade's result, so it is taken per set of rules when a mix
       // is scored (bsLpCut); here only the indicators it keeps for itself count. With it in, every option of every filter
       // under a mix with a phase on ran the whole chain and the phase again (the search took minutes more).
-      const key = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : ""));
+      const key = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : c[k])) + (rules || bsLimited(c) ? "|r" + JSON.stringify(BS_RULE_KEYS.map(k => c[k])) : state.ui.sigSkipTiny === true ? JSON.stringify([c.sigTgt, c.sigSl, c.sigEarly]) : ""));
       const V = ctx.views, had = V.get(key); if (had) return had;
       const kept = v => { V.set(key, v); if (V.size > BS_VIEWS) V.delete(V.keys().next().value); return v; };
       const n0 = bsMissN, q = bsViewFast(c, ctx);
@@ -32757,7 +32759,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-29.453', pr: 356, title: 'Best settings: one search 3x faster', pts: ['Find best settings now does its walk-forward and its bull, bear and sideways searches side by side, and no longer works out trades after the dates it is testing.', 'Fixed: a few options could be listed before their prices were read, so the walk-forward or the market days could end on another mix when you searched again. The same search now gives the same answer every time.', 'Options → Processor cores for a search (1, 2, 3) sets how much of your laptop it may use. Pick 1 if it gets slow.'] },
+      { v: '2026-12-29.453', pr: 356, title: 'Best settings: one search 3x faster', pts: ['Find best settings now does its walk-forward and its bull, bear and sideways searches side by side, and no longer works out trades after the dates it is testing.', 'Fixed: with Max trades, One trade per coin or News trades on, the walk-forward or the market days could end on another mix, depending on what was searched before. The same search now gives the same answer every time.', 'Options → Processor cores for a search (1, 2, 3) sets how much of your laptop it may use. Pick 1 if it gets slow.'] },
       { v: '2026-12-29.452', pr: 355, title: 'Best settings: Indian filters', pts: ['With Indian alerts alone in view, the search now tries Stocks (Top 10 to 200), Nifty day, Nifty move and Nifty volatility. Before, it left them as you had them.', 'A crypto search does not list them, and an Indian one still skips Coins and every BTC filter.', 'Indian candles: the last session no longer goes missing from the daily chart on a late run, and one Bosch day with mixed prices is right.'] },
       { v: '2026-12-29.451', pr: 354, title: 'Number check: two false alarms gone', pts: ['The daily check said the Auto trade alerts do not add up. They do: one candle through two lines is one alert there, and the check counted both.', 'It also said the bot missed gold and silver alerts. Your live strategy trades crypto only, so the bot leaves them out on purpose.', 'No number in the journal changes.'] },
       { v: '2026-12-29.450', pr: 353, title: 'Signals: strategy settings behind Show settings', pts: ['The long line with every filter and rule of your strategy is closed now. Tap Show settings to read it, Hide settings to close it. It stays the way you leave it.', 'The number on Filters still says how many are changed. A note still shows when your live strategy and its slot differ.', 'iPhone: the dates button in Signals says Dates, not A...'] },

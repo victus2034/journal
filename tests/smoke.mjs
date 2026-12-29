@@ -13749,6 +13749,10 @@ async function searchSplitRun() {
       const kept = [tgtCache(), tgtLive].map(o => [o, Object.assign({}, o)]), cold = () => { kept.forEach(([o]) => Object.keys(o).forEach(k => delete o[k])); BS.fails = {}; bsWalkGen++; bsReadGen++; };
       cold(); const bare = await lists(false); cold(); const first = await lists(true), then = await lists(true); kept.forEach(([o, was]) => Object.assign(o, was)); bsWalkGen++; bsReadGen++;
       out.lists = [first.length, first.filter((x, i) => x !== then[i]).length, bare.filter((x, i) => x !== then[i]).length];
+      // One trade per coin and Max trades keep other alerts under another Exit at or Hold: a view asked after another set of rules = asked first.
+      const asks = []; for (const sigTgt of ['1R', '3R']) for (const sigHold of ['tp', '20']) for (const more of [{ sigOne: true }, { sigCap: 1, sigCapWin: '4h' }]) asks.push(Object.assign(bsSnap(), { sigTgt, sigHold, sigOne: false, sigCap: 0 }, more));
+      const views = l => { const x = Object.assign(bsCtx(bsSnap()), { fastView: true }); return l.map(c => bsView(c, x).fp); }, alone = asks.map(c => views([c])[0]);
+      out.views = [views(asks).join() === alone.join(), views(asks.slice().reverse()).reverse().join() === alone.join(), new Set(alone).size];
       mktBiasOn = bias; delete state.ui.bsOpt; localStorage.removeItem('vj.bsLanes'); save(); return out;
     });
     check(r.same.join() === 'true,true' && r.wf >= 2 && r.days.split(',').length === 3 && /\+/.test(r.days), 'one search on 3 cores = 1 = the page: ' + JSON.stringify([r.same, r.wf, r.days, r.diff]));
@@ -13756,6 +13760,7 @@ async function searchSplitRun() {
     check(r.lost && r.broke && r.back === 1, 'a helper that fails gives its part back: ' + JSON.stringify([r.lost, r.broke, r.back]));
     check(r.stop.join() === '3,true,false,false,' || r.stop.join() === '2,true,false,false,', 'Stop ends every helper: ' + JSON.stringify(r.stop));
     check(r.lists[0] === 16 && !r.lists[1] && r.lists[2] > 0, 'options listed before the prices are read = after: ' + JSON.stringify(r.lists));
+    check(r.views[0] && r.views[1] && r.views[2] > 2, 'the alerts a mix keeps do not hang on what was asked before: ' + JSON.stringify(r.views));
     check(!r.up.length && r.upN > 50 && !r.mark, 'played up to the cut = the older part of all: ' + JSON.stringify([r.up, r.upN, r.mark]));
   });
 }
