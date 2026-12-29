@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.453">
+  <meta name="app-version" content="2026-12-29.454">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1461,7 +1461,7 @@
     .bs-lanes{display:flex;align-items:center;gap:.35rem;font-size:13px;color:var(--mut)}.bs-lanes span{margin-right:.25rem}.bs-lanes .pl-chip{border:1px solid var(--line2);border-radius:5px;min-width:34px;min-height:30px}.bs-lane{margin:.35rem 0 0!important;font-size:12.5px;color:var(--mut)}.bs-lane b{color:var(--txt)}
     .bs-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.35rem 1.2rem;padding:.6rem .9rem .65rem;margin-bottom:.8rem;font-size:13.5px}.bs-top p{margin:0;font-size:12.5px;line-height:1.45}.bs-tl p:first-child{font-size:13.5px}.bs-tr{display:flex;align-items:center;gap:.6rem}.bs-top .bs-left{font-size:14px;font-weight:600;white-space:nowrap}.bs-top .bs-pb,.bs-top .bs-lane{grid-column:1/-1;margin:.1rem 0}.bs-top .bs-pb i{display:block;height:100%;background:var(--ink)}
     .bs-ln{border-top:1px solid var(--line)}.bs-ln:first-child{border-top:0}.bs-ln>button{display:grid;grid-template-columns:170px minmax(0,1fr) 64px;gap:0 1rem;align-items:center;width:100%;min-height:44px;padding:.35rem 1rem;text-align:left;font-size:13.5px;color:var(--txt)}.bs-ln>button:hover{background:var(--hover)}.bs-ln>button b{font-weight:600}.bs-ln>button i{font-style:normal;font-size:12.5px;text-align:right;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.bs-ln.open{background:var(--inset)}.bs-lnb{padding:.2rem 1rem .9rem calc(170px + 2rem)}.bs-lnb[hidden]{display:none}
-    .vt-b3 th:first-child{width:40%}.vt-b3 :is(td,th){padding-left:.7rem;padding-right:.7rem}@media (min-width:1100px){.vt-chk th:nth-child(1){width:22%}.vt-chk th:nth-child(2){width:11%}}#plBestNums .vw-card>.pl-box{flex:0 0 auto}@media (min-width:640px) and (max-width:1279.98px){#plBestNums .vt-b3 th:first-child{width:33%}#plBestNums .vt-b3 :is(td,th){padding-left:.5rem!important;padding-right:.5rem!important}}
+    .vt-b3 th:first-child{width:40%}.vt-b3 :is(td,th){padding-left:.7rem;padding-right:.7rem}@media (min-width:1100px){.vt-chk th:nth-child(1){width:20%}.vt-chk th:nth-child(2){width:10%}.vt-chk th:nth-child(4){width:70px}}#plBestNums .vw-card>.pl-box{flex:0 0 auto}@media (min-width:640px) and (max-width:1279.98px){#plBestNums .vt-b3 th:first-child{width:33%}#plBestNums .vt-b3 :is(td,th){padding-left:.5rem!important;padding-right:.5rem!important}}
     .bs-hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:1rem}.bs-hero>*{display:flex;flex-direction:column;gap:2px;padding:.7rem 1rem .75rem;border-left:1px solid var(--line);text-align:left;min-width:0}.bs-hero>:first-child{border-left:0}.bs-hero .l{font-size:12.5px;color:var(--mut)}.bs-hero .s{font-size:12.5px;color:var(--mut)}.bs-hero b{font-family:var(--serif);font-weight:600;font-size:25px;line-height:1.25}.bs-hero b i,.bs-hero b span+i{font-style:normal;font-size:14px;color:var(--mut)}.bs-hero>button:hover{background:var(--inset)}.bs-amb{color:var(--warn,#b7791f)}
     .bs-dots{display:flex;gap:4px;flex-wrap:wrap}.bs-dots i{font-style:normal;font-size:11px;font-weight:700;width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid var(--line2);color:var(--mut)}.bs-dots .y{color:var(--pos);border-color:var(--pos)}.bs-dots .n{color:var(--neg);border-color:var(--neg)}
     .bs-chg{padding:.6rem 1rem .7rem;margin-bottom:1rem}.bs-chg h4{margin:0 0 .3rem;font-size:13.5px;font-weight:600;color:var(--txt)}.bs-chg>div{columns:2;column-gap:2rem}.bs-chg p{margin:0;padding:.14rem 0;font-size:13px;line-height:1.45;break-inside:avoid}.bs-chg s{color:var(--mut);text-decoration-color:var(--line2)}
@@ -2021,6 +2021,11 @@
     .c2-r{display:flex!important;align-items:center!important;gap:6px!important}
     #c2Acct>summary{gap:8px!important;height:44px!important;padding:0 4px!important;font-size:14.5px!important;border:0!important}
     #c2Acct>summary b{font-weight:550!important}
+    #c2Acct>summary:has(.hdr-balbox:not(.hidden) #topBalVal:not(:empty)) b.usual{display:none!important}
+    .c2-ver{display:inline-flex!important;align-items:center!important}
+    .c2-ver #appVerPill{min-height:44px!important;padding:0 6px!important;border:0!important;background:none!important;color:var(--mut)!important;font-size:14px!important;font-weight:450!important;white-space:nowrap!important}
+    .c2-ver #appVerPill:hover{color:var(--txt)!important}
+    .c2-ver #syncPulse{display:inline-block!important;margin-right:6px!important}
     .hdr-balbox{display:inline-flex!important;padding:0!important;border:0!important;background:none!important;font-size:14.5px!important;color:var(--dim)!important}
     .hdr-balbox .hdr-bal{display:none!important}
     #topBalVal{font-weight:450!important;color:var(--dim)!important;font-size:14.5px!important}
@@ -2060,6 +2065,18 @@
     .c2-rail .top-nav{align-items:stretch!important;margin:0!important}
     .c2-side{display:none!important}
     .c2-full .top-nav>button[aria-current]+.c2-side{display:block!important;padding:2px 0 6px!important}
+    .c2-full .top-nav>button[aria-current]+.c2-side.shut{display:none!important}
+    .c2-side .tab.nav-shut:not(.on){display:none!important}
+    .c2-tw{position:relative!important;height:0!important;margin-bottom:-2px!important}
+    .c2-rail .c2-tw{display:none!important}
+    .c2-tw .c2-tg::before,.c2-tw .c2-tg::after{content:none!important}
+    .c2-tg{position:absolute!important;left:-14px!important;top:0!important;width:24px!important;height:36px!important;display:grid!important;place-items:center!important;padding:0!important;border:0!important;background:none!important;color:var(--dim)!important;z-index:1!important}
+    .c2-tg:hover,.c2-side .tab-grp:hover{color:var(--txt)!important}
+    :is(.c2-tg,.c2-side .tab-grp) svg{width:12px!important;height:12px!important;transition:transform .12s!important}
+    :is(.c2-tg,.c2-side .tab-grp)[aria-expanded="true"] svg{transform:rotate(90deg)!important}
+    .c2-side .tab-grp{position:relative!important;cursor:pointer!important;user-select:none!important}
+    .c2-side .tab-grp svg{position:absolute!important;left:20px!important;top:10px!important}
+    .c2-pop .tabs .tab-grp svg{display:none!important}
     .c2-side .tabs{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:0!important;padding:0!important;border:0!important;overflow:visible!important}
     .c2-side .tabs .tab{display:flex!important;align-items:center!important;justify-content:space-between!important;height:27px!important;margin:0!important;padding:0 10px 0 40px!important;border:0!important;border-radius:8px!important;font-size:14px!important;font-weight:450!important;color:var(--mut)!important}
     .c2-side .tabs .tab:hover{color:var(--txt)!important}
@@ -2067,10 +2084,8 @@
     .c2-side .tabs .tab-grp,.c2-pop .tabs .tab-grp{display:block!important;margin:0!important;padding:7px 10px 2px 40px!important;border:0!important;font-size:12.5px!important;font-weight:450!important;letter-spacing:0!important;text-transform:none!important;color:var(--dim)!important;opacity:1!important;min-height:0!important;align-self:auto!important}
     .c2-side .cnt,.c2-pop .tabs .cnt{font-size:13px!important;color:var(--dim)!important;font-weight:450!important}
     #c2Foot{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:2px 8px!important;margin-top:auto!important;padding:18px 10px 0!important;font-size:13px!important;color:var(--dim)!important}
-    #c2Foot #appVerPill{height:auto!important;padding:0!important;border:0!important;background:none!important;color:var(--dim)!important;font-size:13px!important;font-weight:450!important}
-    #c2Foot #appVerPill:hover,#c2Foot .made-by:hover{color:var(--txt)!important}
+    #c2Foot .made-by:hover{color:var(--txt)!important}
     #c2Foot .made-by{padding:0!important;border:0!important;background:none!important;font-size:13px!important;color:var(--dim)!important;text-align:left!important;flex-basis:100%!important}
-    #c2Foot #syncPulse{display:inline-block!important}
     #sideKeep{display:none!important}
     body.side-open.side-min #sideKeep{display:block!important;flex-basis:100%!important;margin:6px 0 0!important;padding:0!important;font-size:13px!important;text-align:left!important;text-decoration:underline!important;color:var(--dim)!important}
     .c2-rail #c2Foot{justify-content:center!important;padding:12px 0 0!important;text-align:center!important}
@@ -2250,6 +2265,16 @@
     }
     @media (max-width:639.98px){.cx-sw,body.pro-lap .cx-sw{grid-template-columns:minmax(0,1fr)!important}}
     /* ---- a view: its question, its answer, what shows it ---- */
+    .vw-fs{margin-top:22px;border-top:1px solid var(--line)!important}
+    .bs-lsub{padding:.7rem 0 .4rem}.bs-lsub+.bs-lsub{border-top:1px solid var(--line)}.bs-lsub h5{margin:0 0 .45rem;font-size:13.5px;font-weight:550;color:var(--txt)}.bs-lsub h5 span{font-weight:450;color:var(--mut)}
+    .vw-fs.up{margin:0 0 22px;border-top:0}
+    .vw-f{border:solid var(--line)!important;border-width:0 0 1px!important;border-bottom:1px solid var(--line);scroll-margin-top:12px}
+    .vw-fb{display:grid;grid-template-columns:170px minmax(0,1fr) 48px;gap:0 16px;align-items:center;width:100%;min-height:56px;padding:10px 0;text-align:left;font-size:14.5px;line-height:1.45;color:var(--mut)}
+    .vw-fb b{font-weight:550;color:var(--txt)}.vw-fb strong{font-weight:500;color:var(--txt)}.vw-fb i{font-style:normal;font-size:13px;text-align:right;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+    .vw-fb:hover i{color:var(--txt)}
+    .vw-fi{padding:6px 0 26px}.vw-fi>.cx-act{display:flex;justify-content:flex-end;gap:10px;margin-bottom:10px}
+    .vw-fi .vw-h{margin:26px 0 10px!important;font-size:15px!important;font-weight:600!important;color:var(--txt)!important}.vw-h span{font-weight:450;color:var(--mut)}
+    @media (max-width:639.98px){.vw-fb{grid-template-columns:minmax(0,1fr) 46px!important;grid-template-rows:auto auto!important;gap:3px 10px!important;height:auto!important;max-height:none!important;padding:14px 0!important;align-content:center}.vw-fb span{grid-column:1/-1;grid-row:2}}
     .vw,#plDashV .vw,body.pro-lap #view-signals [data-sigsec]{min-height:0!important}
     .pl-sec,.cx-sec{border:0!important;padding:0!important}
     .pl-sec:not(.cx-sec):not(:first-child),details.pl-fold{border-top:1px solid var(--line)!important;padding-top:18px!important}
@@ -2361,7 +2386,7 @@
       .mnav-btn.on:not([aria-current]){color:var(--dim)!important;font-weight:450!important}
       #c2MoreD .c2-pop .mnav-btn{flex-direction:row!important;justify-content:flex-start!important;gap:14px!important;width:100%!important;height:52px!important;font-size:16px!important;color:var(--txt)!important}
       #c2MoreD #c2Foot{padding:14px 0 4px!important;margin-top:8px!important;border-top:1px solid var(--line)!important;font-size:14px!important;gap:10px 14px!important}
-      #c2MoreD #c2Foot :is(#appVerPill,.made-by){font-size:14px!important;min-height:36px!important;flex-basis:auto!important}
+      #c2MoreD #c2Foot .made-by{font-size:14px!important;min-height:36px!important;flex-basis:auto!important}
       .c2-dd[open]::before{content:""!important;position:fixed!important;inset:0!important;background:rgba(0,0,0,.4)!important;z-index:58!important}
       .c2-pop{position:fixed!important;inset:auto 0 0 0!important;max-width:none!important;width:auto!important;max-height:78vh!important;padding:12px 16px calc(20px + env(safe-area-inset-bottom))!important;border:0!important;border-radius:18px 18px 0 0!important;z-index:59!important;box-shadow:none!important}
       .c2-pick>.c2-pop{left:0!important;right:0!important}
@@ -2420,7 +2445,7 @@
       .pagehead{column-gap:6px!important;row-gap:12px!important}
     }
     header :is(.hdr-left,.hdr-right){flex:0 0 auto!important}
-    .c2-rail #c2Foot{font-size:11px!important;gap:4px!important}.c2-rail #c2Foot #appVerPill{font-size:11.5px!important}.c2-rail #appVerPill .vp-date{display:none!important}
+    .c2-rail #c2Foot{font-size:11px!important;gap:4px!important}
     body.pro-lap .cx-sw.c2-one .cx-grp:not(.in),#sigBot .cx-sw.c2-one:has([aria-label]) .cx-grp:not(.in){display:none!important}
     .c2-card+.cx-sw{margin-top:20px!important}
     #view-analysis>div.flex:not(:has(>*)),#view-signals>div.flex:not(:has(>*)){display:none!important}
@@ -5210,7 +5235,8 @@
       shown.forEach(a => {
         bar.appendChild(createBtn(a.id, `${esc(a.name)} <span class="text-slate-500">${a.reportBroker ? 'report' : esc(a.defaultLeverage || 1) + 'x'}</span>`, selected() === a.id));
       });
-      const an = document.getElementById('c2AcctName'); if (an) an.textContent = selected() === 'all' ? 'All accounts' : (state.accounts.find(a => a.id === selected()) || {}).name || 'All accounts';
+      // CoinDCX is the usual book: its balance says enough on top (lakky, 2026-12-29). Any other book keeps its name, so it is clear what is shown.
+      const an = document.getElementById('c2AcctName'); if (an) { an.textContent = selected() === 'all' ? 'All accounts' : (state.accounts.find(a => a.id === selected()) || {}).name || 'All accounts'; an.classList.toggle('usual', an.textContent.trim() === 'CoinDCX'); }
     }
 
     // Balance a book had at the start of a period: its starting balance plus every
@@ -16964,16 +16990,58 @@
     // A page of views: the picked one (state.ui.vw[page], else the first) drawn into host. f: { key: () => the view }; back: which.
     // VW_DRAW[page] draws the page again after a tap on one of its buttons. key: the view to show when the picked one cannot be.
     const VW_DRAW = {}, vwKey = (p, L) => { const k = (state.ui.vw || {})[p]; return L.some(x => x.k === k) ? k : L[0].k; };
+    // v.454 (lakky, 2026-12-29: "make less options ... merge 2 or 3 options in one so it easy to know what data actually wants to
+    // say"): a page of views can be a few buttons (VW_PG[p]: [button, its views]). The first view of a page stands open; the others
+    // are lines under it, each with its name and its answer in words, and a tap opens its numbers in place. VW_WAS: older names.
+    const VW_PG = {}, VW_WAS = {};
+    Object.assign(VW_PG, {
+      overview: [['Now', ['now', 'per', 'typ', 'big', 'next', 'lat']]],
+      demo: [['Result', ['res', 'by', 'wl', 'tr']], ['Risk', ['risk', 'bad']], ['What to improve', ['tips', 'why']], ['Settings', ['set']]],
+      est: ['1w', '1m', '3m', '6m', '12m', 'custom'].map(k => ['', [k, 'all']]),
+      rl: [['The answer', ['verdict', 'money', 'bad']], ['What moves it', ['world', 'sudden', 'days']], ['Before a trade', ['today', 'not']]],
+      fall: [['The falls', ['falls', 'runs', 'why']], ['Will it happen again', ['odds', 'phase']]],
+      lp: [['What to trade', ['mix', 'cmp', 'best']], ['Try other settings', ['start', 'hold', 'exit', 'sl', 'ema', 'vol', 'adx']], ['Past phases', ['type', 'set', 'list']]],
+      vsme: [['Summary', ['sum', 'each']]],
+      mix: [['Every set', ['sets', 'one', 'pair', 'list']]],
+      sigMkt: [['Your results', ['trend', 'move']], ['BTC', ['days', 'hours', 'nums', 'how']]] });
+    const vwPgOf = (p, L) => VW_PG[p].map(([l, ks]) => [l, ks.map(k => L.find(x => x.k === k)).filter(Boolean)]).filter(x => x[1].length).map(([l, A]) => { const on = A.filter(x => !x.off), V = on.length ? on : A.slice(0, 1); return { l: l || V[0].l, V, k: V[0].k, off: !on.length }; });
+    function vwOpen(p, k) { return !!((state.ui.vwOpen || {})[p] || {})[k]; }
+    function vwOpenSet(p, k, on) { state.ui.vwOpen = Object.assign({}, state.ui.vwOpen, { [p]: on ? { [k]: 1 } : {} }); } // one open at a time
+    // The line tapped stays where it is on the screen: another one above it may just have closed.
+    function vwFold(p, k) {
+      const at = () => document.querySelector('[data-vwf="' + p + ':' + k + '"]'), y = b => b ? b.getBoundingClientRect().top : 0, was = y(at());
+      vwOpenSet(p, k, !vwOpen(p, k)); save(); withOutcomeCache(() => inSigScope(VW_DRAW[p]));
+      const b = at(), by = y(b) - was; if (b && Math.abs(by) > 4) window.scrollBy({ top: by, behavior: 'instant' }); focusBack(b);
+    }
+    // A line: its name, its answer in words, Open or Close.
+    const vwLine = (attr, l, a, on) => '<button type="button" class="vw-fb" ' + attr + ' aria-expanded="' + !!on + '"><b>' + l + '</b><span>' + (a ? vwNb(esc(a[0])) + '<strong>' + vwNb(esc(a[1])) + '</strong>' + vwNb(esc(a[2])) : '') + '</span><i>' + (on ? 'Close' : 'Open') + '</i></button>';
+    function vwPages(host, p, G, L, f, key, body) {
+      const P = vwPgOf(p, L), want = (VW_WAS[p] || {})[key] || key, at = P.find(x => x.k === want) || P.find(x => x.V.some(v => v.k === want)) || P.find(x => !x.off), top = at.V[0];
+      const m = f[top.k](), H = '<div class="cx vw">' + (P.length < 2 ? G.head || '' : vwBar(Object.assign([''], { head: G.head || '' }), P, at.k, "vwSet('" + p + "','$')", 'data-vwb')) + vwSec({ ...m, body: !!body, attr: ' data-vwon="' + p + ':' + top.k + '"' });
+      const F = (at.V.slice(1).some(x => !x.h || vwOpen(p, x.k)) ? '<div class="vw-fs">' + at.V.slice(1).filter(x => !x.h || vwOpen(p, x.k)).map(x => {
+        const on = vwOpen(p, x.k), o = x.s && !on ? { a: x.s() } : f[x.k](), act = o.act && o.act !== m.act && !/id="sigBestUse"/.test(o.act) ? o.act : '';
+        return '<section class="vw-f' + (on ? ' on' : '') + '" data-vwon="' + p + ':' + x.k + '">' + vwLine('data-vwf="' + p + ':' + x.k + '" onclick="vwFold(\'' + p + '\',\'' + x.k + '\')"', x.l, o.a, on)
+          + (on ? '<div class="vw-fi">' + (act ? '<div class="cx-act">' + act + '</div>' : '') + (o.ctl ? '<div class="cx-ctl">' + o.ctl + '</div>' : '') + vwBody({ ...o, more: o.more === m.more ? '' : o.more }) + '</div>' : '') + '</section>'; }).join('') + '</div>' : '');
+      if (body) body.innerHTML = vwMinus(vwBody(m) + F);
+      host.innerHTML = vwMinus(H + (body ? '' : F) + '</div>');
+      return top.k;
+    }
     function vwShow(host, p, G, L, f, body, key) {
+      if (VW_PG[p]) return vwPages(host, p, G, L, f, key || (state.ui.vw || {})[p], body);
       const k = key || vwKey(p, L), o = { ...f[k](), body: !!body, attr: ' data-vwon="' + p + ':' + k + '"' };
       if (body) body.innerHTML = vwMinus(vwBody(o));
       host.innerHTML = vwMinus('<div class="cx vw">' + vwBar(G, L, k, "vwSet('" + p + "','$')", 'data-vwb') + vwSec(o) + '</div>');
       return k;
     }
     function vwSet(p, k) {
-      state.ui.vw = Object.assign({}, state.ui.vw, { [p]: k }); save();
+      let vk = '';
+      if (p === 'best' && (k === 'mc' || k === 'mcvs')) BS.sub = Object.assign({}, BS.sub, { mcw: k });
+      // A view that is a line on its page opens there.
+      if (VW_PG[p]) { k = (VW_WAS[p] || {})[k] || k; const f = VW_PG[p].map(x => x[1]), was = (state.ui.vw || {})[p]; if (!f.some(x => x[0] === k)) { vwOpenSet(p, k, true); vk = (f.find(x => x.indexOf(k) !== -1 && x[0] === was) || f.find(x => x.indexOf(k) !== -1) || [k])[0]; } }
+      state.ui.vw = Object.assign({}, state.ui.vw, { [p]: vk || k }); save();
       withOutcomeCache(() => inSigScope(VW_DRAW[p]));
       const s = document.querySelector('[data-vwon^="' + p + ':"]'), h = s && s.closest('.vw'), b = h && h.querySelector('[data-vwb="' + k + '"]'); focusBack(b);
+      const fo = h && h.querySelector('[data-vwf="' + p + ':' + k + '"]'); if (fo) { fo.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       vwFit(h && (h.closest('[data-sigsec]') || h));
     }
     // On a phone these tables are cards, with no column names to sort by: a list above them does it.
@@ -19563,9 +19631,9 @@
     }
     function estPick(k) { if (plOn()) vwSet('est', k); else estSet("p", k); }
     // The new look (v.367): a button per period, and Every period beside each other.
-    const PL_ESTG = ['How long', 'Compare'], PL_EST = EST_PERIODS.map(p => ({ k: p.k, l: p.label })).concat([{ k: 'custom', l: 'Custom' }, { k: 'all', l: 'Every period', g: 1 }]);
-    const plEstKey = () => (state.ui.vw || {}).est === 'all' ? 'all' : PL_EST.some(x => x.k === estRaw().p) ? estRaw().p : '1m';
-    VW_DRAW.est = () => { const k = vwKey('est', PL_EST); if (k !== 'all') { const e = estRaw(); e.p = k; state.ui.sigEst = e; save(); } renderSigEstNow(); };
+    const PL_ESTG = ['How long', 'Compare'], PL_EST = EST_PERIODS.map(p => ({ k: p.k, l: p.label })).concat([{ k: 'custom', l: 'Custom' }, { k: 'all', l: 'Every period', g: 1, s: () => ['All of them side by side', '', ', 1 week to 12 months.'] }]);
+    const plEstKey = () => PL_EST.some(x => x.k === estRaw().p) ? estRaw().p : '1m';
+    VW_DRAW.est = () => { const v = vwKey('est', PL_EST), e = estRaw(); e.p = v === 'all' ? plEstKey() : v; state.ui.sigEst = e; save(); renderSigEstNow(); };
     function renderSigEstNow() {
       const host = document.getElementById('sigEst');
       if (!host) return;
@@ -19575,7 +19643,7 @@
       const long = '<input type="number" id="sigEstN" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
         + '<select id="sigEstU" onchange="estSet(\'u\', this.value)" class="' + box + '">' + EST_UNITS.map(u => '<option value="' + u.k + '"' + (e.u === u.k ? ' selected' : '') + '>' + u.label + '</option>').join('') + '</select>';
       // The box to type in stands between the words and the figures: neither draws it again.
-      if (plOn()) { host.innerHTML = '<div id="plEstV" class="vw-top"></div>' + (cust && plEstKey() !== 'all' ? '<div id="sigEstForm" class="vw-ask"><span>How long</span>' + long + '</div>' : '') + '<div id="plEst"></div>'; estDrawOut(); return; }
+      if (plOn()) { host.innerHTML = '<div id="plEstV" class="vw-top"></div>' + (cust ? '<div id="sigEstForm" class="vw-ask"><span>How long</span>' + long + '</div>' : '') + '<div id="plEst"></div>'; estDrawOut(); return; }
       host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Estimator</h3></div>'
         + '<p class="text-slate-500 text-[11px] mb-3">Pick a period: what the alerts in view would likely make in it, from their own history. Follows every filter above.</p>'
         + '<div id="sigEstForm" class="flex flex-wrap items-end gap-3 mb-3 pb-3 border-b border-terminal-border">'
@@ -19608,7 +19676,7 @@
         return { k, label, H, s, last, lastEnd: last && mv ? estMoney(cfg, last.M) : null, runs };
       };
       // One period on the screen: only that one is worked out.
-      const list = EST_PERIODS.filter(p => !pl || on === 'all' || on === p.k).map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
+      const list = EST_PERIODS.filter(p => !pl || vwOpen('est', 'all') || on === p.k).map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
       if (pk.k === 'custom' && !pk.err) list.push(one('custom', pk.label, pk.days));
       const sel = pk.err ? null : list.find(x => x.k === pk.k);
       const ret = v => v == null ? null : (v - cfg.start) / cfg.start * 100;
@@ -22657,7 +22725,7 @@
       const cfgs = [...new Set(list.map(x => JSON.stringify(x.cfg)))], key = JSON.stringify([from, sigKind(), (state.signals || []).length, sigBigR(), state.ui.sigNoFee === true, state.ui.sigSkipTiny === true, state.ui.sigAsset || "", utcDay(), cfgs]), h = BS.mcx;
       if (h && h.key === key) return Object.assign(h, { list });
       const job = BS.mcx = { key, list, from, own: !!own, m: m && m.from === from ? m : null, got: {}, n: 0, of: cfgs.length, done: false };
-      bsMcRun(job, cfgs).catch(() => { job.err = true; }).then(() => { if (BS.mcx === job && (job.done || job.err) && /^mc/.test(vwKey("best", PL_BS))) renderBestCard(); });
+      bsMcRun(job, cfgs).catch(() => { job.err = true; }).then(() => { if (BS.mcx === job && (job.done || job.err) && vwOpen("best", "mc")) renderBestCard(); });
       return job;
     }
     async function bsMcRun(job, cfgs) {
@@ -22975,6 +23043,7 @@
     function bsLineTap(b) { const k = b.dataset.bsline; BS.line = BS.line === k ? '' : k; renderBestCard(); focusBack(document.querySelector('[data-bsline="' + k + '"]')); }
     // The limits set, in words, for the Set up page's lines.
     const bsLimsNow = o => ({ safe: [o.dd ? 'Max DD ' + bsDdTxt(o.dd).toLowerCase().replace(/r$/, 'R') : '', o.ls ? 'losing streak ' + bsLsLow(o.ls) : '', o.wr ? o.wr + '% won or more' : '', o.fall ? 'fall under ' + o.fall + '%' : '', o.mpos ? 'positive every month' : ''].filter(Boolean), often: [o.every ? 'a trade every ' + fqDays(o.every) + ' or sooner' : '', o.wait ? 'no wait over ' + fqDays(o.wait) : ''].filter(Boolean) });
+    const BS_LINES = [['Best means', ['Best means']], ['How to search', ['Search', 'Honest checks']], ['Start and dates', ['Start from', 'Dates']], ['Limits', ['Least Net R', 'Safety', 'Trade frequency', 'Relief']]];
     function bsCtlHtml(part) {
       // v.337 (lakky, 2026-12-20: "make it more professional and cleaner"): one settings sheet, a label column and a
       // control column per row (style#bs-ctl), the search kinds as three cards that say what each does and how long.
@@ -22986,12 +23055,13 @@
       const vals = part !== 'opts' ? null : (() => { const l = bsLimsNow(o), m = bsMc(o); return {
         'Search': bsModeOf(o.mode).label + ', ' + bsModeOf(o.mode).what.toLowerCase(), 'Best means': bsRankOf(o.rank).label + ', ' + bsRankOf(o.rank).sub.toLowerCase(), 'Start from': o.five ? 'All my ' + slotsOf(sigKind()).filter(Boolean).length + ' saved strategies' : 'My settings now', 'Dates': o.mc && m ? 'Most ' + m.w + ', from ' + fmtDayY(m.from) : 'All dates',
         'Least Net R': bsFloorTxt(o.floor), 'Safety': l.safe.join(' · ') || 'No limit', 'Trade frequency': l.often.join(' · ') || 'No limit', 'Relief': o.rel ? 'On, a little past a limit still counts' : 'Off, every limit is exact', 'Honest checks': [o.rob ? 'Robust pick' : '', o.wf ? 'Walk-forward test' : ''].filter(Boolean).join(' + ') || 'Off' }; })();
-      const row = (lab, sub, inner, id) => vals ? '<div class="bs-ln' + (BS.line === lab ? ' open' : '') + '"' + (id ? ' id="' + id + '"' : '') + '><button type="button" data-bsline="' + lab + '" aria-expanded="' + (BS.line === lab) + '" onclick="bsLineTap(this)"><b>' + lab + '</b><span>' + esc(vals[lab]) + '</span><i>' + (BS.line === lab ? 'Close' : 'Change') + '</i></button><div class="bs-lnb"' + (BS.line === lab ? '' : ' hidden') + '>' + inner + '</div></div>' : '<div class="bs-row"' + (id ? ' id="' + id + '"' : '') + '><div class="bs-lab">' + lab + (sub ? '<span>' + sub + '</span>' : '') + '</div><div class="bs-val">' + inner + '</div></div>';
+      // v.454: nine lines are four, the ones that belong together in one (BS_LINES).
+      const got = {}, row = (lab, sub, inner, id) => vals ? (got[lab] = '<div class="bs-lsub"' + (id ? ' id="' + id + '"' : '') + '><h5>' + lab + (sub ? ' <span>' + sub + '</span>' : '') + '</h5>' + inner + '</div>', '') : '<div class="bs-row"' + (id ? ' id="' + id + '"' : '') + '><div class="bs-lab">' + lab + (sub ? '<span>' + sub + '</span>' : '') + '</div><div class="bs-val">' + inner + '</div></div>';
       let h = '<div id="sigBestCtl" class="bs-ctl">';
       h += row('Search', 'how hard it looks', '<div class="bs-modes">' + BS_MODES.map(m => '<button type="button" data-bsmode="' + m.k + '" onclick="bsSetOpt({mode:\'' + m.k + '\'})" title="' + esc(m.tip) + '"' + (m.k === o.mode ? ' class="on"' : '') + (o.rank === 'perfect' ? ' disabled' : dis) + '><b>' + m.label + (m.rec ? ' <i>Recommended</i>' : '') + '</b><span>' + m.what + '</span><em>' + m.time + '</em></button>').join('') + '</div>');
       // Each way to rank says what it means under its name (lakky, 2026-12-20: "add a little details inside all titles").
       h += row('Best means', 'how mixes are ranked', '<div class="bs-modes bs-ranks">' + BS_RANKS.map(x => '<button type="button" data-bsrank="' + x.k + '" onclick="bsSetOpt({rank:\'' + x.k + '\'})" title="' + esc(x.tip) + '"' + (x.k === o.rank ? ' class="on"' : '') + dis + '><b>' + x.label + (x.rec ? ' <i>Recommended</i>' : '') + '</b><span>' + x.sub + '</span></button>').join('') + '</div>' + hint(esc(bsRankOf(o.rank).tip)));
-      if (o.rank === 'perfect') h += '<div class="pl-box bs-perf" id="sigBestPerf"><b>Perfect takes full freedom.</b> Every setting may change, only Channel and Market stay (the alerts you trade). It always runs Thorough ' + BS_PERF + ' times over, with Robust pick and Walk-forward on, so it can take an hour or more. Your limits below still count.</div>';
+      if (o.rank === 'perfect') { const perf = '<div class="pl-box bs-perf" id="sigBestPerf"><b>Perfect takes full freedom.</b> Every setting may change, only Channel and Market stay (the alerts you trade). It always runs Thorough ' + BS_PERF + ' times over, with Robust pick and Walk-forward on, so it can take an hour or more. Your limits below still count.</div>'; if (vals) got['Best means'] += perf; else h += perf; }
       // Start from your saved strategies (v.429).
       if (SLOT_KINDS.indexOf(sigKind()) !== -1) { const n = slotsOf(sigKind()).filter(Boolean).length;
         h += row('Start from', 'what it must beat', wrap(seg(!o.five, 'data-bsfive="0"', 'bsSetOpt({five:false})', 'My settings now', 'The settings on the tab') + (n > 1 ? seg(o.five, 'data-bsfive="1"', 'bsSetOpt({five:true})', 'All my ' + n + ' saved strategies', 'Compares your saved strategies on the same alerts, mixes them with each other and looks for one that beats them all') : ''))
@@ -23025,6 +23095,8 @@
       h += row('Honest checks', 'slower, more reliable', wrap(seg(o.rob, 'data-bsrob="' + (o.rob ? 1 : 0) + '"', "bsSetOpt({rob:" + (!o.rob) + "})", (o.rob ? '✓ ' : '') + 'Robust pick', 'The best ' + BS_ROB_K + ' mixes are ranked again by how they and every mix one setting away do, so a lucky spike on one exact setting cannot win')
         + seg(o.wf, 'data-bswf="' + (o.wf ? 1 : 0) + '"', "bsSetOpt({wf:" + (!o.wf) + "})", (o.wf ? '✓ ' : '') + 'Walk-forward test', 'Four more searches, each on the past only, each traded on the stretch after it'))
         + hint('Robust: nearby settings must win too, not one lucky spike. Walk-forward: ' + BS_WF.length + ' searches on the past only, each traded on what came next.'), 'sigBestHonest');
+      if (vals) h += BS_LINES.map(([lab, ks]) => { const on = BS.line === lab, L = ks.filter(k => got[k]), V = L.map(k => vals[k]), say = lab === 'Limits' ? V.map((v, i) => L[i] === 'Relief' ? (o.rel ? 'relief on' : 'relief off') : v === 'No limit' || v === 'Off' ? '' : L[i] === 'Least Net R' ? 'Net R ' + v.toLowerCase().replace(/r a month/, 'R a month') : v.toLowerCase()).filter(Boolean).join(' · ') : V.join(' · ');
+        return '<div class="bs-ln' + (on ? ' open' : '') + '"><button type="button" data-bsline="' + lab + '" aria-expanded="' + on + '" onclick="bsLineTap(this)"><b>' + lab + '</b><span>' + esc(say) + '</span><i>' + (on ? 'Close' : 'Change') + '</i></button><div class="bs-lnb"' + (on ? '' : ' hidden') + '>' + L.map(k => got[k]).join('') + (lab === 'How to search' ? bsLanesHtml(BS.busy, 'Every way: searches at a time') : '') + '</div></div>'; }).join('');
       if (part !== 'opts') {
       // Compare my picks (lakky, 2026-12-09: "test between 1r and 1.5r, compare wick and body ... and many more"):
       // tick the options of each setting to compare; only those are tried together, every other setting stays.
@@ -24759,7 +24831,7 @@
     // ---- Market, one view at a time (v.367, lakky 2026-12-22: the Breakdowns switch "for all"): the two BTC tables with BTC now
     // beside them, BTC's days, its hours as bars and as numbers, and how it is worked out. Only the view on screen is worked out,
     // so the prices of the alerts your BTC filters leave out are read once a BTC table is open.
-    const PL_MKT = [{ k: 'trend', l: 'BTC trend' }, { k: 'move', l: 'BTC move' }, { k: 'days', g: 1, l: 'Day by day' }, { k: 'hours', g: 1, l: 'Hour by hour' }, { k: 'nums', g: 1, l: 'Hours in numbers' }, { k: 'how', g: 1, l: 'How it works' }];
+    const PL_MKT = [{ k: 'trend', l: 'BTC trend' }, { k: 'move', l: 'BTC move' }, { k: 'days', g: 1, l: 'Day by day' }, { k: 'hours', g: 1, l: 'Hour by hour' }, { k: 'nums', g: 1, l: 'Hours in numbers', s: () => ['All 24 hours in one table.', '', ''] }, { k: 'how', g: 1, l: 'How it works', s: () => ['What bullish, bearish and sideways mean here.', '', ''] }];
     const mktPage = hostId => (mktCtx[hostId] || {}).own ? 'anMkt' : 'sigMkt';
     VW_DRAW.sigMkt = () => renderMarketCalendar('mktCalSignals'); VW_DRAW.anMkt = () => inAnScope(() => renderMarketCalendar('mktCalAnalysis'));
     // What could not be read, once more. k: 'mv' BTC's 15m prices, 'hr' its hours, else its daily and 4h candles.
@@ -24967,6 +25039,7 @@
         b.onclick = () => onPick(x.k);
         bar.appendChild(b);
       });
+      navFolds();
       document.querySelectorAll('[' + attr + ']').forEach(el => el.classList.toggle('hidden', el.getAttribute(attr) !== cur));
       // A newly opened section's tab comes into view in a bar that scrolls sideways (phones); a redraw leaves the bar where it is.
       const on = bar.querySelector('.tab.on');
@@ -32759,6 +32832,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.454', pr: 357, title: 'Signals: fewer options, answers in words', pts: ['Every Signals page has a few buttons now. The first answer stands open; the rest are lines that say their answer in words, and Open shows the numbers. Best settings goes from 26 pages to 5 buttons. No number is gone.', 'The version stands at the top right, on every page and on the phone, so you see at once that an update is live. The word CoinDCX is off the top; your balance stays.', 'The menu folds like This PC in Windows: the arrow before Signals, Auto trade or Analysis, or before a group such as Money, hides or shows its pages.'] },
       { v: '2026-12-29.453', pr: 356, title: 'Best settings: one search 3x faster', pts: ['Find best settings now does its walk-forward and its bull, bear and sideways searches side by side, and no longer works out trades after the dates it is testing.', 'Fixed: with Max trades, One trade per coin or News trades on, the walk-forward or the market days could end on another mix, depending on what was searched before. The same search now gives the same answer every time.', 'Options → Processor cores for a search (1, 2, 3) sets how much of your laptop it may use. Pick 1 if it gets slow.'] },
       { v: '2026-12-29.452', pr: 355, title: 'Best settings: Indian filters', pts: ['With Indian alerts alone in view, the search now tries Stocks (Top 10 to 200), Nifty day, Nifty move and Nifty volatility. Before, it left them as you had them.', 'A crypto search does not list them, and an Indian one still skips Coins and every BTC filter.', 'Indian candles: the last session no longer goes missing from the daily chart on a late run, and one Bosch day with mixed prices is right.'] },
       { v: '2026-12-29.451', pr: 354, title: 'Number check: two false alarms gone', pts: ['The daily check said the Auto trade alerts do not add up. They do: one candle through two lines is one alert there, and the check counted both.', 'It also said the bot missed gold and silver alerts. Your live strategy trades crypto only, so the bot leaves them out on purpose.', 'No number in the journal changes.'] },
@@ -33254,13 +33328,17 @@
       const top = c2Make('<div id="c2Top"><span id="c2Page"></span><div class="c2-r">' + c2Dd('c2Acct', '', '', true) + '</div></div>', document.body, mob.nextSibling);
       const acct = $('c2Acct'), sum = acct.firstChild; sum.setAttribute('aria-label', 'Account and currency'); sum.firstChild.outerHTML = '<b id="c2AcctName"></b>';
       c2Put(document.querySelector('.hdr-balbox'), sum, sum.lastChild); c2Put($('accountsBar'), acct.lastChild); c2Put($('themeBtn'), top.lastChild);
+      // v.454 (lakky, 2026-12-29): the version stands on top at the right, to see at a glance that an update is live.
+      ['appVerPill', 'syncPulse'].forEach(id => c2Put($(id), c2Make('<span class="c2-ver"></span>', top.lastChild)));
       // The menu: Auto trade has its own place, the open tab's sections stand under it.
       const name = (el, t) => { el.dataset.c2was = el.textContent; el.textContent = t; };
       name($('navTab-dashboard'), 'Home');
       c2Make('<div class="c2-g">Trading</div>', nav, nav.firstChild); c2Make('<div class="c2-g">Tools</div>', nav, $('navTab-calculator'));
       c2Make('<button type="button" id="navTab-auto" data-name="Auto trade" onclick="c2Go(\'auto\')">Auto trade</button>', nav, $('navTab-analysis'));
       [['signals', 'navTab-signals'], ['auto', 'navTab-auto'], ['analysis', 'navTab-analysis']].forEach(x => c2Make('<div class="c2-side" data-c2side="' + x[0] + '"></div>', nav, $(x[1]).nextSibling));
-      c2Make('<div id="c2Foot"></div>', row); ['appVerPill', 'syncPulse', 'madeBySide', 'sideKeep'].forEach(id => c2Put($(id), $('c2Foot')));
+      // An arrow before each title with pages under it, as before This PC in Windows: down = its pages show, right = put away.
+      [['signals', 'Signals'], ['auto', 'Auto trade'], ['analysis', 'Analysis']].forEach(x => c2Make('<div class="c2-tw"><button type="button" class="c2-tg" data-navf="' + x[0] + '" data-l="' + x[1] + '" onclick="navFold(\'' + x[0] + '\')">' + NAV_AR + '</button></div>', nav, $('navTab-' + x[0])));
+      c2Make('<div id="c2Foot"></div>', row); ['madeBySide', 'sideKeep'].forEach(id => c2Put($(id), $('c2Foot')));
       // The iPhone's bar: five buttons, Calculator and Settings behind More.
       c2Make('<button type="button" class="mnav-btn" data-tab="auto" onclick="c2Go(\'auto\')"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 8h12a2 2 0 012 2v7a2 2 0 01-2 2H6a2 2 0 01-2-2v-7a2 2 0 012-2zM12 4v4M9 13h.01M15 13h.01"/></svg>Auto trade</button>', mob, mob.querySelector('[data-tab="analysis"]'));
       const more = c2Make('<details id="c2MoreD" class="c2-dd" data-once><summary class="mnav-btn"><svg fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More</summary><div class="c2-pop"></div></details>', mob);
@@ -33288,6 +33366,33 @@
       const as = $('anSay'); c2Make('<span id="c2AnSub"></span>', as.parentElement); c2Put(as, $('anHowLive'), $('anHowLive').firstElementChild.nextSibling); // the sentence stands with how it is worked out
       c2Layout();
     }
+    // The menu's folds (state.ui.navShut): a title's pages, or one group of them ("g:Results"). The page open stays in view in a
+    // group put away. The arrow of a title that is not open opens it, with its pages.
+    const NAV_AR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>';
+    function navFold(k) {
+      const o = Object.assign({}, state.ui.navShut), away = k.slice(0, 2) !== 'g:' && document.body.dataset.c2tab !== k;
+      if (o[k] || away) delete o[k]; else o[k] = 1;
+      state.ui.navShut = o; save();
+      if (away) { if (k === 'analysis') switchTab(k); else c2Go(k); }
+      navFolds();
+    }
+    function navFolds() {
+      if (!c2Up) return;
+      const o = state.ui.navShut || {}, tab = document.body.dataset.c2tab;
+      document.querySelectorAll('.c2-tg').forEach(b => { const k = b.dataset.navf, on = k === tab && !o[k]; b.setAttribute('aria-expanded', on); b.title = (on ? 'Hide the pages of ' : 'Show the pages of ') + b.dataset.l; b.setAttribute('aria-label', b.title); });
+      document.querySelectorAll('.c2-side').forEach(d => {
+        d.classList.toggle('shut', !!o[d.dataset.c2side]); let g = '';
+        d.querySelectorAll('.tab-grp,.tab').forEach(e => {
+          if (!e.classList.contains('tab-grp')) { e.classList.toggle('nav-shut', !!g && !!o['g:' + g]); return; }
+          g = e.dataset.g || (e.dataset.g = e.textContent); if (!e.querySelector('svg')) e.insertAdjacentHTML('afterbegin', NAV_AR);
+          e.setAttribute('role', 'button'); e.tabIndex = 0; e.setAttribute('aria-expanded', !o['g:' + g]);
+        });
+      });
+    }
+    ['click', 'keydown'].forEach(t => document.addEventListener(t, e => {
+      const g = e.target.closest && e.target.closest('.c2-side .tab-grp'); if (!g || (t === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault(); navFold('g:' + g.dataset.g);
+    }));
     const c2Narrow = () => c2Up && window.innerWidth < 1280;
     // Laptop: the whole menu. iPad, or a menu shrunk to icons: icons, and the sections open from the page's title. iPhone: the bar below.
     function c2Layout() {
@@ -33298,6 +33403,7 @@
       at('sigSecBar', 'signals', 'c2PickSig'); at('c2BotBar', 'auto', 'c2PickSig'); at('anSecBar', 'analysis', 'c2PickAn');
       const foot = $('c2Foot'), to = phone ? $('c2MoreD').lastChild : document.querySelector('header .hdr-row'); if (foot.parentNode !== to) to.appendChild(foot);
       const t = $('sideTgl'); if (t && full && !open) { t.innerHTML = '&#8249;'; } else if (t && !open) t.innerHTML = '&#8250;';
+      navFolds();
     }
     // Signals and Auto trade are two places in the menu and one tab underneath: the alert type kept is the last one looked at.
     function c2Go(k) {
@@ -33324,6 +33430,7 @@
         const ch = document.querySelector('#plKpiTop .c2-ch'); if (ch && sigCurSec() !== 'overview') ch.remove(); // the growth line is the Overview's: elsewhere the card is one row
         if (auto) $('c2SigSub').textContent = '';
       } else if (v === 'analysis') document.querySelector('#view-analysis .pagehead h2').textContent = (anSecList().find(x => x.k === anCurSec()) || {}).label.replace(/ \(\d+\)$/, '');
+      navFolds();
     }
     // A group of Auto trade opens on the view last seen in it.
     function c2BotGrp(i) { const was = (state.ui.c2Bot || {})[i], x = PL_BOT.find(y => y.k === was && y.g === i) || PL_BOT.find(y => y.g === i); vwSet('bot', x.k); }
@@ -34664,10 +34771,13 @@
     function plCxHtml() {
       const k = plCxKey(), V = plCx.V, v = PL_CXV[k](V), nar = window.innerWidth < 640, noCoin = !V.pairs.some(pr => !isNseSig(pr.signal));
       Object.assign(plCx, { k, v, g: null, pick: null, w: 0, nar });
-      return vwBar(PL_CXG, PL_CX.map(x => ({ k: x[0], l: x[1], g: x[2], off: noCoin && (x[0] === 'btc' || x[0] === 'coins') })), k, "plCxSet('$')", 'data-cx')
+      // v.454: a button for each group; its charts are lines with their answers, one open at a time.
+      const g0 = PL_CX.find(x => x[0] === k)[2], off = c => noCoin && (c === 'btc' || c === 'coins'), P = PL_CXG.map((l, i) => { const K = PL_CX.filter(x => x[2] === i); return { l: l || 'Summary', k: i === g0 ? k : K[0][0] }; }), mates = PL_CX.filter(x => x[2] === g0 && (x[0] === k || !off(x[0])));
+      const line = x => { const o = PL_CXV[x[0]](V); return '<section class="vw-f">' + vwLine('data-cxf="' + x[0] + '" onclick="plCxSet(\'' + x[0] + '\')"', x[1], o.a) + '</section>'; }, at = mates.findIndex(x => x[0] === k), box = xs => xs.length ? '<div class="vw-fs">' + xs.map(line).join('') + '</div>' : '';
+      return vwBar([''], P, k, "plCxSet('$')", 'data-cx') + box(mates.slice(0, at)).replace('vw-fs', 'vw-fs up')
         + vwSec({ ...v, attr: ' data-cxon="' + k + '"', act: '<span>' + plCxInfo() + '</span><button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>',
           main: v.draw ? '<div class="pl-box cx-box"><div class="cx-plot" id="plCxPlot" tabindex="0"></div><div class="cx-read" id="plCxRead" aria-live="polite"></div></div>' : v.main,
-          more: v.flat ? '<div id="plCxNums" class="cx-un">' + plCxNums() + '</div>' + (v.foot || '') : v.more || !v.rows ? v.more : '<details class="cx-more" data-nofold' + (state.ui.plCxT === true ? ' open' : '') + ' ontoggle="plCxFold(this)"><summary>Show the numbers behind it</summary><div id="plCxNums">' + plCxNums() + '</div></details>' });
+          more: v.flat ? '<div id="plCxNums" class="cx-un">' + plCxNums() + '</div>' + (v.foot || '') : v.more || !v.rows ? v.more : '<details class="cx-more" data-nofold' + (state.ui.plCxT === true ? ' open' : '') + ' ontoggle="plCxFold(this)"><summary>Show the numbers behind it</summary><div id="plCxNums">' + plCxNums() + '</div></details>' }) + box(mates.slice(at + 1));
     }
     function plCxFold(el) { if ((state.ui.plCxT === true) !== el.open) { state.ui.plCxT = el.open; save(); } }
     function plCxNums() { const { v, nar } = plCx, n = nar && v.rowsN; return plTbl(n ? v.colsN : v.cols, n ? v.rowsN : v.rows, { id: v.id || 'plCxT', cls: n ? 'cx-turn' : 'pl-stack t1 vt' + (v.flat ? ' ' + v.flat : '') }); }
@@ -35071,6 +35181,8 @@
     // the older look's card (lpCardHtml), each in its own view: { L: the buttons that have something to show, f: their views }.
     // v.368: Best mixes and a view for every setting of the phase (Signals only, sigLpTry works them out).
     const PL_LPG = ['', 'Try others', 'Past phases'], PL_LP = [['mix', 'What to trade', 0], ['best', 'Best mixes', 0], ['cmp', 'With and without', 0], ['start', 'Its start', 1], ['hold', 'Its length', 1], ['exit', 'TP and trail', 1], ['sl', 'Trail SL', 1], ['ema', 'EMA', 1], ['vol', 'BTC volatility', 1], ['adx', 'ADX', 1], ['type', 'Each type', 2], ['set', 'Each strategy', 2], ['list', 'Every phase', 2]];
+    // Trying a setting runs every one of its values: its line says what it does, the numbers come when it is opened.
+    const LP_SAY = { best: 'Every mix of types and settings, best first', start: 'How many losses should start it', hold: 'How long it should last', exit: 'Another TP or trail while it lasts', sl: 'How close the trail SL should follow', ema: 'Only trades with this EMA trend', vol: 'Skip trades when BTC is too wild', adx: 'Skip trends that are too weak or too strong' };
     function plLpViews(where, rep, lp, S, per) {
       const bot = where === 'bot', p = bot ? 'botLp' : 'sigLp', dp = 'data-' + p.toLowerCase(), fn = p + 'Set', has = lp.keep != null || !!lp.pass || !!lp.alt, b = rep.base, w = rep.now, R = v => cxR(v, 2), F = v => v.toFixed(1) + 'R';
       const run = (by, n) => n + (by === 'days' ? ' losing days' : ' losses') + ' in a row', hold = lpHoldTxt, mix = k => k.length ? k.map(lpTypeLab).join(' + ') : 'Nothing (a pause)';
@@ -35169,7 +35281,7 @@
         }
       };
       const can = { best: !!rep.tries, exit: !!rep.tries, sl: !!rep.tries, ema: !!rep.crypto, vol: !!rep.crypto, adx: !!rep.crypto, cmp: has, start: has, hold: has, type: rep.byType.length > 0, set: rep.bySet.length > 1, list: has && rep.phases.length > 0 };
-      return { L: PL_LP.filter(x => can[x[0]] !== false).map(x => ({ k: x[0], l: x[1], g: x[2] })), f };
+      return { L: PL_LP.filter(x => can[x[0]] !== false).map(x => ({ k: x[0], l: x[1], g: x[2], s: LP_SAY[x[0]] && (() => [LP_SAY[x[0]] + '.', '', '']) })), f };
     }
     VW_DRAW.lp = () => renderSigLp();
     // Opens the filters at one row ("Its settings"), and marks the row for a moment.
@@ -36348,7 +36460,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     function plEdge(pairs) {
       const host = plHost('edge'); if (!host) return;
       const graded = sigGraded(pairs), n = graded.length, k = bkKey(), was = bkNow;
-      host.parentElement.dataset.bk = n ? k : 'none'; bkNow = null;
+      host.parentElement.dataset.bk = n ? k : 'none'; bkNow = null; if (!n && document.getElementById('plEdgeMore')) document.getElementById('plEdgeMore').innerHTML = '';
       if (!n) { host.innerHTML = '<div class="pl-box pl-empty">No alerts with a result in this view yet.</div>'; return; }
       const L = bkList(), d = L.find(x => x.k === k), cut = luckCut(pairs); let v;
       if (k === 'sum') v = bkSummary(graded, cut);
@@ -36360,7 +36472,13 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         v = vwSec({ q: d.q, a: bkAnswer(o, n), main: o.gs.length ? vwSortBox([['tot', 'Net R'], ['n', 'Trades'], ['win', 'Won'], ['avg', 'Average']], (state.ui.plBkSort || {}).k || '', (state.ui.plBkSort || {}).d > 0, 'bkSort') + '<div class="pl-box bk-box" data-nofold>' + bkTable(o, n, cut) + '<div class="cx-read" id="plBkRead" aria-live="polite"></div></div>' : '', facts: F,
           how: o.gs.length ? 'The bar is what a group added up to, green made money and red lost. ' + (d.k === 'out' ? 'Share = how many of all the trades ended that way.' : 'Holds up = it made money in the older 60% of the trades and in the newest 40% too.') : '' });
       }
-      host.innerHTML = '<div class="cx' + (k === 'sum' || d.of ? ' vw' : '') + '">' + vwBar(BK_GRP, L.map(x => ({ k: x.k, l: x.l, g: x.g, off: x.of && !bkMany(x, graded) })), k, "bkSet('$')", 'data-bkb') + v + '</div>';
+      // v.454: a button for each group; its splits are lines with their answers, one open at a time. A comparison's table stands
+      // under this block, so the lines after it go into one of their own at the end.
+      const G = BK_GRP.map((l, i) => { const A = L.filter(x => x.g === i), on = A.filter(x => !x.of || bkMany(x, graded)); return { l: l || 'Summary', A: on.concat(A.filter(x => on.indexOf(x) === -1)), on: on.length }; }).filter(x => x.A.length), M = G.find(x => x.A.indexOf(d) !== -1).A, at = M.indexOf(d);
+      const lines = (xs, up) => xs.length ? '<div class="vw-fs' + (up ? ' up' : '') + '">' + xs.map(x => '<section class="vw-f">' + vwLine('data-bkf="' + x.k + '" onclick="bkSet(\'' + x.k + '\')"', x.l, x.of ? bkAnswer(bkOf(x, graded, cut), n) : [x.q, '', '']) + '</section>').join('') + '</div>' : '';
+      host.innerHTML = vwMinus('<div class="cx' + (k === 'sum' || d.of ? ' vw' : '') + '">' + vwBar([''], G.map(x => ({ k: x.A === M ? k : x.A[0].k, l: x.l, off: !x.on })), k, "bkSet('$')", 'data-bkb') + lines(M.slice(0, at), 1) + v + (d.of ? lines(M.slice(at + 1)) : '') + '</div>');
+      let tail = document.getElementById('plEdgeMore'); if (!tail) { tail = document.createElement('div'); tail.id = 'plEdgeMore'; tail.className = 'pl-host'; host.parentElement.appendChild(tail); }
+      tail.innerHTML = d.of || k === 'sum' ? '' : '<div class="cx vw">' + lines(M.slice(at + 1)) + '</div>';
       // A redraw (every few minutes, or a price that came in) keeps the row that was tapped.
       if (bkNow) bkShow(was && was.d === bkNow.d && was.on != null ? was.on : null);
     }
@@ -36677,12 +36795,15 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     // mixes, and the search's own options. ----
     // v.439 (lakky, 2026-12-27: "organize and make it clean, simple and fast and to the point"): six buttons in the order you ask the
     // questions, each with its own pages in a second row, and one strip above them for the search itself.
-    const PL_BSG = Object.assign(['Answer', 'Can I trust it?', 'Its trades', 'Other mixes', '', 'Set up'], { tabs: true });
-    // k, button, group, 1: it needs a result.
-    const PL_BS = [['best', 'In short', 0, 1], ['five', 'Your strategies', 0, 1], ['chg', 'Every setting', 0, 1], ['often', 'How often it trades', 0, 1], ['nums', 'Every number', 0, 1], ['base', 'What it rests on', 0, 1],
-      ['chks', 'The checks', 1, 1], ['fair', 'Fair test', 1, 1], ['wf', 'Walk-forward', 1, 1], ['fnums', 'Newest 40%, every number', 1, 1], ['days', 'Bull, bear, sideways', 1, 1], ['fall', 'Biggest fall', 1, 1],
-      ['rep', 'Curve', 2, 1], ['rmon', 'Month by month', 2, 1], ['rrun', 'Months up and down', 2, 1], ['rwhere', 'Where it wins', 2, 1], ['rcoin', 'Coins', 2, 1], ['rfreq', 'Trade frequency', 2, 1], ['rnums', 'Every number', 2, 1], ['rnear', 'How steady', 2, 1],
-      ['top', 'Top mixes', 3, 1], ['each', 'Each setting', 3, 1], ['pace', 'Trading more often', 3, 1], ['all', 'Every way', 3], ['mc', 'Most coins', 3], ['mcvs', 'All vs Most coins', 3], ['past', 'Past searches', 4], ['opts', 'Options', 5], ['may', 'What may change', 5], ['how', 'How it works', 5]].map(x => ({ k: x[0], l: x[1], g: x[2], r: !!x[3] }));
+    // v.454: five buttons, 26 pages down to 5. What said the same twice is one line now (VW_WAS: where each older page went).
+    // k, name, 1: it needs a result.
+    const BS_PROOF = ['fair', 'wf', 'near'], BS_CHKTO = { fair: 'fair', luck: 'fair', wf: 'wf', wfr: 'wf', near: 'near' };   // a check's own numbers open from its row
+    const PL_BS = [['best', 'In short', 1], ['chg', 'Every setting', 1], ['cmp', 'Next to yours', 1], ['five', 'Your strategies', 1], ['base', 'About this search', 1],
+      ['chks', 'The checks', 1], ['fair', 'Fair test', 1], ['wf', 'Walk-forward', 1], ['near', 'One step away', 1], ['days', 'Bull, bear, sideways', 1], ['fall', 'Biggest fall', 1],
+      ['rep', 'Curve', 1], ['rmon', 'Months', 1], ['rwhere', 'Where it wins', 1], ['often', 'How often it trades', 1], ['rnums', 'Every number', 1],
+      ['top', 'Top mixes', 1], ['each', 'One setting at a time', 1], ['pace', 'Trading more often', 1], ['all', 'Every way'], ['mc', 'Most coins'], ['past', 'Past searches'], ['opts', 'Options'], ['may', 'What may change'], ['how', 'How it works']].map(x => ({ k: x[0], l: x[1], r: !!x[2] }));
+    VW_PG.best = [['Answer', ['best', 'chg', 'cmp', 'five', 'base']], ['Can I trust it?', ['chks', 'fair', 'wf', 'near', 'days', 'fall']], ['Its trades', ['rep', 'rmon', 'rwhere', 'often', 'rnums']], ['Other mixes', ['top', 'each', 'pace', 'all', 'mc', 'past']], ['Set up', ['opts', 'may', 'how']]];
+    VW_WAS.best = { nums: 'cmp', fnums: 'fair', rnear: 'near', rrun: 'rmon', rcoin: 'rwhere', rfreq: 'often', mcvs: 'mc' };
     // The settings in three lists of about one length, the same on every view that lists them.
     const PL_BSD = ['How each trade is played', 'Which alerts', 'Market and limits'], PL_BSM = ['btc', 'btcmv', 'nifty', 'niftymv', 'niftyvol', 'cap', 'one', 'ema', 'vol', 'adx', 'lp'];
     const plBsG = d => d.rule ? 0 : PL_BSM.indexOf(d.id) === -1 ? 1 : 2;
@@ -36717,8 +36838,8 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     const plBsColBtn = () => '<button type="button" class="pl-btn" id="plBsCols" aria-pressed="' + plBsWideOn() + '" onclick="plBsColTap()">' + (plBsWideOn() ? 'Main columns only' : 'All columns') + '</button>';
     function plBsColTap() { state.ui.bsCols = plBsWideOn() ? '' : 'all'; save(); renderBestCard(); focusBack(document.getElementById('plBsCols')); }
     // Every number of one mix next to another's, in two tables of the same length.
-    function plBsAll(a, b, la, lb) {
-      const A = bsNums(a), B = b && b.n ? bsNums(b) : null, R = A.map((x, i) => [x[0], '<b>' + x[1] + '</b>'].concat(B ? [B[i][1]] : [])), h = Math.ceil(R.length / 2);
+    function plBsAll(a, b, la, lb, said) {
+      const A = bsNums(a), B = b && b.n ? bsNums(b) : null, R = A.map((x, i) => [x[0], '<b>' + x[1] + '</b>'].concat(B ? [B[i][1]] : [])).filter(x => !said || !said.test(x[0])), h = Math.ceil(R.length / 2);
       const T = xs => plTbl([['Number'], [la, 1]].concat(B ? [[lb, 1]] : []), xs, { cls: 'vt vt-bn' });
       return '<div id="sigBestFull" class="vw-g" style="--n:2">' + T(R.slice(0, h)) + T(R.slice(h)) + '</div>';
     }
@@ -36740,9 +36861,10 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     }
     // The checks behind the verdict, one line each.
     function plBsChecks(v, real) {
-      const L = v.list || [], x = real && real.v ? real : null;
+      const L = v.list || [], x = real && real.v ? real : null, have = k => k === 'fair' || !!BS.res && (k === 'wf' ? !!(BS.res.wf && BS.res.wf.folds && BS.res.wf.folds.length) : !!(BS.res.near && BS.res.near.length)), first = {};
+      const to = c => { const k = BS_CHKTO[c.k]; if (!k || first[k] || !have(k)) return ''; first[k] = 1; const on = vwOpen('best', k); return '<button type="button" class="pl-a" data-bsproof="' + k + '" aria-expanded="' + on + '" onclick="' + (on ? "vwFold('best','" : "vwSet('best','") + k + '\')">' + (on ? 'Close' : 'See it') + '</button>'; };
       return { q: 'Can you believe it?', a: ['', v.badge.replace(/^\S+\s/, '').replace(/, .*/, ''), '. ' + v.text.replace(/^[^:]*: (.)/, (m, c) => c.toUpperCase())],
-        main: plTbl([['Check'], ['Result'], ['What it found', 0, '', 'wd']], L.map(c => ({ attr: 'data-bschk="' + c.k + '"', cells: ['<b>' + c.l + '</b>', c.ok == null ? '<span class="pl-mut">Not run</span>' : c.ok ? '<b class="pl-pos">✓ Pass</b>' : '<b class="pl-neg">✗ Miss</b>', esc(c.t[0].toUpperCase() + c.t.slice(1)) + '.'] })), { id: 'plBestChecks', cls: 'pl-stack t1 vt vt-chk' }),
+        main: plTbl([['Check'], ['Result'], ['What it found', 0, '', 'wd'], ['', 1]], L.map(c => ({ attr: 'data-bschk="' + c.k + '"', cells: ['<b>' + c.l + '</b>', c.ok == null ? '<span class="pl-mut">Not run</span>' : c.ok ? '<b class="pl-pos">✓ Pass</b>' : '<b class="pl-neg">✗ Miss</b>', esc(c.t[0].toUpperCase() + c.t.slice(1)) + '.', to(c)] })), { id: 'plBestChecks', cls: 'pl-stack t1 vt vt-chk' }),
         facts: x ? [cxF('Expect in real life', cxR(x.h, 2) + ' a trade', 'anywhere from ' + cxR(x.lo, 2) + ' to ' + cxR(x.hi, 2) + ', about ' + cxR(x.mo, 1) + ' a month', cxTone(x.h), 'plBestReal'), cxF('Fall to be ready for', '−' + x.dd.toFixed(0) + 'R', 'a bad year, 1 in 20', 'neg'), cxF('Chance of a profit', Math.round(x.up * 100) + '%', 'after one year', x.up >= 0.75 ? 'pos' : ''), cxF('Realistic says', x.v[0], x.v[1], x.v[2])] : null,
         how: 'Strong = all ' + L.length + ' passed. Good = one missed, but never the fair test, walk-forward or Realistic. Weak = more missed. Don\'t trust it = it lost money on alerts it had not seen. Realistic is an exam at the end: the search never picks by those years, so they stay a true test.' };
     }
@@ -36779,8 +36901,9 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     function plBsDraw(host) {
       bsPastLoad();
       const r = BS.res, all = BS.all, run = BS.busy || !!(all && all.running), done = !!r && !r.err && !r.tooFew && !run, isR = k => PL_BS.find(x => x.k === k).r;
-      const has = k => !done || (k === 'five' ? !!r.five : k === 'wf' ? !!(r.wf && r.wf.folds && r.wf.folds.length) : k === 'rnear' ? !(BS.pick > 0) && !!(r.near && r.near.length) : true);
-      const L = PL_BS.filter(x => has(x.k)).map(x => ({ ...x, l: x.k === 'five' && done ? 'Your ' + r.five.length + ' strategies' : x.l, off: x.r && !done })), want = vwKey('best', L), key = !r && !run && isR(want) ? 'opts' : want;
+      const has = k => !done || (k === 'five' ? !!r.five : k === 'wf' ? !!(r.wf && r.wf.folds && r.wf.folds.length) : k === 'near' ? !!(r.near && r.near.length) : k === 'rnums' ? BS.pick > 0 : true);
+      const L = PL_BS.filter(x => has(x.k))
+        .map(x => ({ ...x, l: x.k === 'five' && done ? 'Your ' + r.five.length + ' strategies' : x.l, off: x.r && !done, h: BS_PROOF.indexOf(x.k) !== -1, s: x.k === 'mc' ? () => ['The same mixes counted only from the day ', 'most of your coins had alerts', ', next to all dates.'] : null })), w0 = (state.ui.vw || {}).best, want = L.some(x => x.k === ((VW_WAS.best)[w0] || w0)) ? VW_WAS.best[w0] || w0 : L[0].k, key = !r && !run && isR(want) ? 'opts' : want;
       const cb = done && r.combo || {}, st = cb.st && cb.st.n ? cb.st : null, cur = done && r.cur && r.cur.n ? r.cur : null, v = done ? bsVerdict(r) : null, diff = cb.diff || [], ctx = BS.ctx;
       const btn = (id, label, fn, ink) => '<button type="button" id="' + id + '" class="pl-btn' + (ink ? ' ink' : '') + '" onclick="' + fn + '">' + label + '</button>';
       const goB = BS.busy ? btn('sigBestStop', 'Stop', 'bsCancel()') : btn('sigBestRun', r ? '↻ Search again' : '▶ Find best settings', 'bsGo()', !done), go = '';   // it stands in the strip on top, once for every page
@@ -36804,7 +36927,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       const res = f => () => run ? wait() : r.err || r.tooFew ? bad() : { act: go, note: notes, ...f() };
       const none = q => ({ q, a: ['', 'No mix', ' had ' + r.minN + '+ trades with every price read.'] });
       const F = {
-        ...Object.fromEntries(['best', 'five', 'often', 'nums', 'base', 'chks'].map(s0 => [s0, res(() => {
+        ...Object.fromEntries(['best', 'five', 'often', 'cmp', 'base', 'chks'].map(s0 => [s0, res(() => {
           if (!st) return none(Q);
           const s = s0 === 'best' ? 'yours' : s0, te = r.oos.test, rk = r.rnd, rb = cb.rob, wf = r.wf, sf = r.safe || { f: BS_SAFE.f }, fp = sf.f * 100, risk = (fp % 1 ? fp.toFixed(1) : fp.toFixed(0)) + '% risk a trade', per = bsInPeriod(r);
           const by = (a, b, f, low) => a == null || b == null || !isFinite(a) || !isFinite(b) ? '—' : '<span class="' + plTone(low ? b - a : a - b) + '">' + f(a - b) + '</span>', sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x), dd = x => fqRnd(Math.abs(x)) ? (x > 0 ? '+' : '−') + fqDays(Math.abs(x)) : '—';
@@ -36840,25 +36963,26 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           if (s === 'often') return { ...plBsOften(cb.cfg, cur ? ctx.start : null, ctx, lims, late), ...top };
           const who = mine5 ? esc(mine5.name) : 'Yours now', oldOf = x => ((r.dims || []).find(d => d.id === x.id) || {}).now;
           const small = L => plTbl([['Measure'], ['Best mix', 1], [mine5 ? 'Best of yours' : 'Yours', 1], ['Better by', 1]], L, { cls: 'vt vt-b3' }), N = nums(), pickN = xs => xs.map(l => N.find(x => x[0] === l)).filter(Boolean);
+          const said = /^(Trades with a result|A trade comes every|Longest wait|Win rate|Total R|Average R|Profit factor|Max drawdown|Losing run)$/, tabs = () => '<div id="plBestNums">' + vwCards([['Profit', '', small(pickN(['Total R', 'R a month', 'Avg R a trade', 'Win rate', 'Profit factor']))], ['Risk', '<span class="pl-mut">at ' + risk + '</span>', small(pickN(['Max drawdown', 'Longest losing streak', 'Worst fall at your Demo risk', 'Months lost']))], ['How often', '', small(pickN(['Trades', 'A trade comes every', 'Longest wait']))]]) + '</div>' + '<h4 class="vw-h">The rest of its numbers</h4>' + plBsAll(st, cur, 'Best mix', mine5 ? 'Best of yours' : 'Yours now', said);
           const tile = (l, big, tone, sub, id) => '<div' + (id ? ' id="' + id + '"' : '') + '><span class="l">' + l + '</span><b class="' + tone + '">' + big + '</b><span class="s">' + sub + '</span></div>';
           const say1 = kp ? 'Keep ' + kn : !diff.length ? (mine5 ? esc(mine5.name) + ' is' : 'Yours are') + ' already the best' : v.k === 'ok' ? 'Worth switching to' : v.k === 'weak' ? 'Better on paper, not proven' : v.k === 'luck' ? 'Do not use it' : 'Too few trades to be sure';
-          return { q: s === 'nums' ? 'Every number, next to yours' : s === 'base' ? 'What does it rest on?' : say1, ...top,
-            a: s !== 'yours' ? [who + ' next to the best mix: ', cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade'), cur ? ', against ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') + '.' : '.'] : kp ? ['', kp.why === 'less' ? 'It still makes more' : 'The new mix is better on paper only', kp.why === 'less' ? ': it made ' + cxR(kp.st.tot, 2) + ', the best mix inside your limits ' + cxR(st.tot, 2) + '. ' + (kp.out.length ? (kp.name ? kn : 'Yours') + ' was left out of the search for ' + kp.out.join(' and ') + '. To let it compete, loosen ' + (kp.out.length > 1 ? 'those limits' : 'that limit') + ' in Options' + (r.safe && r.safe.rel === false && !bsBreaks(kp.st, { ...r.safe, rel: true }).length ? ', or turn Relief on' : '') + '.' : bsLimMoved(r.safe) ? 'It fits your limits now that they have more relief: search again to let it compete.' : 'Nothing it tried beat it.')
+          return { q: s === 'cmp' ? 'Next to yours, every number' : s === 'base' ? 'What does it rest on?' : say1, ...top,
+            a: s === 'base' ? ['It read ', cxInt(r.universe) + ' alerts', ' and scored ' + cxInt(r.scored || r.evals || 0) + ' mixes. What the numbers rest on, in points.'] : s === 'cmp' && five ? ['Better on ', up5.length + ' of ' + five.length + ' numbers', dn5.length ? ', worse on ' + dn5.map(x => x[0]).join(', ') + '.' : ', worse on none.'] : s !== 'yours' ? [who + ' next to the best mix: ', cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade'), cur ? ', against ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') + '.' : '.'] : kp ? ['', kp.why === 'less' ? 'It still makes more' : 'The new mix is better on paper only', kp.why === 'less' ? ': it made ' + cxR(kp.st.tot, 2) + ', the best mix inside your limits ' + cxR(st.tot, 2) + '. ' + (kp.out.length ? (kp.name ? kn : 'Yours') + ' was left out of the search for ' + kp.out.join(' and ') + '. To let it compete, loosen ' + (kp.out.length > 1 ? 'those limits' : 'that limit') + ' in Options' + (r.safe && r.safe.rel === false && !bsBreaks(kp.st, { ...r.safe, rel: true }).length ? ', or turn Relief on' : '') + '.' : bsLimMoved(r.safe) ? 'It fits your limits now that they have more relief: search again to let it compete.' : 'Nothing it tried beat it.')
               : ': it made ' + cxR(st.tot, 2) + ' against ' + cxR(kp.st.tot, 2) + ', but ' + v.text.replace(/^Don't trust it: /, '')] : diff.length ? ['The best mix made ', cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade'), (cur ? ', ' + (mine5 ? esc(mine5.name) : 'your settings') + ' ' + cxR(cur.tot, 2) + ' on ' + cxN(cur.n, 'trade') : '') + '. ' + say[v.k]] : ['', 'Nothing it tried beat it', ': ' + cxR(st.tot, 2) + ' on ' + cxN(st.n, 'trade') + '. ' + say[v.k]],
-            main: s === 'nums' ? plBsAll(st, cur, 'Best mix', mine5 ? 'Best of yours' : 'Yours now') : s === 'base' ? plTbl([['About'], ['']], base(), { id: 'plBestBase', cls: 'vt vt-base' })
+            main: s === 'cmp' ? tabs() : s === 'base' ? plTbl([['About'], ['']], base(), { id: 'plBestBase', cls: 'vt vt-base' })
               : '<div class="pl-box bs-hero">' + tile(diff.length ? 'Net R of the new mix' : 'Net R', cxR(st.tot, 2), st.tot > 0 ? 'pl-pos' : 'pl-neg', cur ? who + ' ' + cxR(cur.tot, 2) : cxN(st.n, 'trade'))
                 + tile('On alerts it never saw', te && te.n ? cxR(te.avg, 2) + '<i> a trade</i>' : 'No trades', te && te.n ? (te.avg > 0 ? 'pl-pos' : 'pl-neg') : '', te && te.n ? (bsRate(te) == null ? '' : 'Fair test ' + bsRateTxt(bsRate(te)) + ', ') + cxN(te.n, 'trade') : 'on the newest 40%', 'plBestFairT')
                 + tile('Deepest fall', plDd(st) + '<i>R</i>', '', (cur ? who + ' ' + plDd(cur) + 'R' : 'from a high'))
                 + '<button type="button" id="sigBestBadge" onclick="vwSet(\'best\',\'chks\')"><span class="l">Can I trust it?</span><b class="' + (v.k === 'ok' ? 'pl-pos' : v.k === 'luck' ? 'pl-neg' : 'bs-amb') + '">' + esc(v.badge.replace(/^\S+\s/, '')) + '</b><span class="bs-dots">' + (v.list || []).map(c => '<i class="' + (c.ok == null ? '' : c.ok ? 'y' : 'n') + '" title="' + esc(c.l + ': ' + c.t) + '">' + (c.ok == null ? '–' : c.ok ? '✓' : '✗') + '</i>').join('') + '</span></button></div>'
                 + (diff.length ? '<div class="pl-box bs-chg" id="plBestDiff"><h4>' + (kp ? 'The new mix changes ' : 'Change ') + cxN(diff.length, 'setting') + (mine5 ? ' of ' + esc(mine5.name) : '') + '</h4><div>' + diff.map(x => '<p><span class="pl-mut">' + esc(x.label) + '</span> ' + bsFromTo(oldOf(x), bsShort(x)) + '</p>').join('') + '</div></div>' : '')
-                + '<div id="plBestNums">' + vwCards([['Profit', '', small(pickN(['Total R', 'R a month', 'Avg R a trade', 'Win rate', 'Profit factor']))], ['Risk', '<span class="pl-mut">at ' + risk + '</span>', small(pickN(['Max drawdown', 'Longest losing streak', 'Worst fall at your Demo risk', 'Months lost']))], ['How often', '', small(pickN(['Trades', 'A trade comes every', 'Longest wait']))]]) + '</div>',
-            more: s !== 'yours' || !five ? '' : '<p class="cx-how" id="plBestUp"><b>Against yours:</b> better on ' + up5.length + ' of ' + five.length + (dn5.length ? ', worse on ' + dn5.map(x => x[0]).join(', ') : ', worse on nothing') + '.' + (te && te.n && ct && ct.n ? ' On the newest 40%: ' + cxR(te.tot, 1) + ' against ' + cxR(ct.tot, 1) + '.' : '') + (lims.length ? ' <span id="plBestEvery">' + (late.length ? 'Over your limit: ' + late.map(k => k === 'every' ? 'a trade every ' + fqDays(st.every) : 'a wait of ' + fqDays(st.wait)).join(', ') + '.' : 'Inside your trade frequency limit' + (both ? 's' : '') + '.') + '</span>' : '') + '</p>' };
+                + '',
+            more: s !== 'cmp' || !five ? '' : '<p class="cx-how" id="plBestUp"><b>Against yours:</b> better on ' + up5.length + ' of ' + five.length + (dn5.length ? ', worse on ' + dn5.map(x => x[0]).join(', ') : ', worse on nothing') + '.' + (te && te.n && ct && ct.n ? ' On the newest 40%: ' + cxR(te.tot, 1) + ' against ' + cxR(ct.tot, 1) + '.' : '') + (lims.length ? ' <span id="plBestEvery">' + (late.length ? 'Over your limit: ' + late.map(k => k === 'every' ? 'a trade every ' + fqDays(st.every) : 'a wait of ' + fqDays(st.wait)).join(', ') + '.' : 'Inside your trade frequency limit' + (both ? 's' : '') + '.') + '</span>' : '') + '</p>' };
         })])),
         chg: res(() => {
           const lineOf = id => (cb.lines || []).find(x => x.id === id), on = id => diff.some(x => x.id === id), mut = t => '<span class="pl-mut">' + t + '</span>';
           const rows = (r.dims || []).map(d => ({ id: d.id, rule: d.rule, on: on(d.id), cells: [esc(d.label), esc(d.now), on(d.id) && lineOf(d.id) ? '<b>' + esc(bsShort(lineOf(d.id))) + '</b>' : mut(d.locked ? 'stays' : 'same')] }))
             .concat((r.kept || []).filter(x => !(r.dims || []).some(d => d.label === x.label)).map(x => ({ id: x.id, rule: x.rule, cells: [esc(x.label), esc(x.text), mut('stays')] })));
-          return { q: 'What does the best mix change?', a: diff.length ? ['It changes ', diff.length + ' of ' + cxN(rows.length, 'setting'), ': ' + diff.map(x => x.label + ' to ' + bsShort(x)).join(', ') + '.'] : ['It changes ', 'nothing', r.five ? ': ' + r.five.find(x => x.best).name + ' is already the best mix.' : ': your settings are already the best mix.'], act: (diff.length ? btn('sigBestUse', bsKeep(r, v) ? 'Use the new mix anyway' : 'Use these settings', "bsUse('combo.cfg')", !bsKeep(r, v)) : '') + go,
+          return { q: 'What does the best mix change?', a: diff.length ? ['It changes ', diff.length + ' of ' + cxN(rows.length, 'setting'), '. The rest stay as you have them.'] : ['It changes ', 'nothing', r.five ? ': ' + r.five.find(x => x.best).name + ' is already the best mix.' : ': your settings are already the best mix.'], act: (diff.length ? btn('sigBestUse', bsKeep(r, v) ? 'Use the new mix anyway' : 'Use these settings', "bsUse('combo.cfg')", !bsKeep(r, v)) : '') + go,
             main: '<div id="plBestCh">' + vwCards(PL_BSD.map((t, i) => [t, '', plTbl([['Setting'], ['Now'], ['Best mix']], rows.filter(x => plBsG(x) === i).map(x => ({ cls: x.on ? 'pl-diffr' : '', cells: x.cells })), { cls: 'vt vt-ch' })])) + '</div>',
             how: 'Same = the search could change it and kept what you have. Stays = you told it not to touch it (Set up, What may change).' };
         }),
@@ -36896,9 +37020,9 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         }),
         fall: res(() => {
           if (!st || !ctx) return none('How bad was its worst fall?');
-          if (!r.fallA) { BS_SAFE.f = r.safe ? r.safe.f : BS_SAFE.f; r.fallA = fallAnalyse(fallRows(bsTrades(cb.cfg, ctx)), BS_SAFE.f); }
+          let fa = r.fallA; if (!fa) { BS_SAFE.f = r.safe ? r.safe.f : BS_SAFE.f; const T = fallRows(bsTrades(cb.cfg, ctx)); fa = fallAnalyse(T, BS_SAFE.f); if (T.length) r.fallA = fa; } // counted before the prices were in: not kept
           const S = [['why', 'Why it fell'], ['phase', 'Good and bad periods'], ['odds', 'Will it happen again']], s = plBsSub('fall', S);
-          return { ...plFallViews(() => r.fallA, 'plBsFall')[s](), ctl: plBsSeg('fall', S) };
+          return { ...plFallViews(() => fa, 'plBsFall')[s](), ctl: plBsSeg('fall', S) };
         }),
         ...Object.fromEntries([['rep', 'curve'], ['rmon', 'mon'], ['rrun', 'run'], ['rwhere', 'where'], ['rcoin', 'coin'], ['rfreq', 'freq'], ['rnums', 'nums'], ['rnear', 'near']].map(([pk, s]) => [pk, res(() => {
           const i = Math.min(BS.pick || 0, r.top.length - 1), t = r.top[i], nm = i ? 'mix #' + (i + 1) : 'the best mix', q = 'How did ' + nm + ' do?';
@@ -36997,13 +37121,24 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         mc: () => plBsMc(false, run, prog, go, btn),
         mcvs: () => plBsMc(true, run, prog, go, btn),
         past: () => plBsPast(run ? ' ' : ''),
-        opts: () => { const o = bsOpt(), D = bsDimsFor(sigKind()), n = D.filter(d => o.off.indexOf(d.id) === -1).length; return { q: 'How should it search?', a: ['', run ? 'A search is running' : 'Tap a line to change it', run ? ', so these are locked until it ends.' : '. What is set here counts for the next search.'], main: bsCtlHtml('opts').replace('class="bs-ctl"', 'class="bs-ctl bs-lns"').replace('<p id="sigBestCount"', '<div class="bs-ln"><button type="button" onclick="vwSet(\'best\',\'may\')"><b>What may change</b><span>' + (o.cmp ? 'Only the options you ticked' : n + ' of ' + D.length + ' settings') + '</span><i>Open ›</i></button></div><p id="sigBestCount"'), more: run ? '' : bsLanesHtml(run, 'Processor cores for a search') }; },
+        opts: () => { return { q: 'How should it search?', a: ['', run ? 'A search is running' : 'Tap a line to change it', run ? ', so these are locked until it ends.' : '. What is set here counts for the next search.'], main: bsCtlHtml('opts').replace('class="bs-ctl"', 'class="bs-ctl bs-lns"'), more: run ? '' : bsLanesHtml(run, 'Processor cores for a search') }; },
         may: () => ({ q: 'What may the search change?', act: go, ...(bsOpt().rank === 'perfect' ? { a: ['Perfect may change ', 'every setting', ', only Channel and Market stay. Pick another Best means in Options to choose them yourself.'], main: '' } : plBsMay(run)), ...(run ? { note: [], ctl: prog() } : {}) }),
         how() { const d = document.createElement('div'); d.innerHTML = bsHowHtml(done ? r : null); const P = [...d.querySelectorAll('li')].map(x => x.innerHTML), foot = d.querySelector('p'), h = Math.ceil(P.length / 2), ul = xs => '<ul class="pl-box bs-how">' + xs.map(x => '<li>' + x + '</li>').join('') + '</ul>';
           return { q: 'How does it work?', act: go, ctl: run ? prog() : '', a: ['It finds the settings that did best on the alerts in view over ' + (bsOpt().mc ? 'the Most coins period' : 'all dates') + ', then checks if they hold up. ', 'The best of many tries is partly luck', ': trust the fair test, not the top number.'], main: '<div class="vw-g" style="--n:2">' + ul(P.slice(0, h)) + ul(P.slice(h)) + '</div>' + (foot ? '<p class="cx-how">' + foot.innerHTML + '</p>' : '') }; }
       };
+      // Two or three older pages as one: the second's table under the first's, with its own line.
+      const both = (a, l, b) => ({ ...a, how: '', main: vwBody({ ...a, how: '', more: '' }) + (b.main ? '<h4 class="vw-h">' + l + (b.a ? ' <span>' + esc(b.a.join('')) + '</span>' : '') + '</h4>' + (b.ctl ? '<div class="cx-ctl">' + b.ctl + '</div>' : '') + vwBody({ ...b, how: '', more: '' }) : ''), facts: null, howH: '', more: [a.how, b.how].filter(Boolean).map(t => '<p class="cx-how"><b>How to read it:</b> ' + esc(t) + '</p>').join('') + (a.more || '') });
+      const F0 = { ...F }, okR = done && !!st;
+      if (okR) {
+        F.fair = () => both(F0.fair(), 'Newest 40%, every number', { ...F0.fnums(), a: null, how: '' });
+        F.rmon = () => both(F0.rrun(), 'Month by month.', F0.rmon());
+        F.rwhere = () => both(F0.rwhere(), 'Coins.', F0.rcoin());
+        F.often = () => { const b = F0.rfreq(); if (BS.pick > 0 || !b.main) return b; const w = /<p class="cx-how"><b>Longest waits:.*?<\/p>/.exec(b.more || ''), o = both(F0.often(), 'The best mix, more closely', { ...b, a: null, how: '' }); return { ...o, more: (w ? w[0] : '') + o.more }; };
+        F.near = () => { const was = BS.pick; BS.pick = 0; try { return F0.rnear(); } finally { BS.pick = was; } };
+      }
+      F.mc = () => { const S = [['mc', 'Most coins'], ['mcvs', 'Next to All dates']], k = plBsSub('mcw', S), o = F0[k](); return { ...o, ctl: plBsSeg('mcw', S) + (o.ctl || '') }; };
       host.dataset.nofold = '';   // its long tables have pages of their own
-      vwShow(host, 'best', Object.assign(PL_BSG.slice(), { tabs: true, head: strip() }), L, F, null, key);
+      vwShow(host, 'best', Object.assign([''], { head: strip() }), L, F, null, key);
       if (document.getElementById('sigBestCurvePlot')) curveBind('sigBestCurve');
     }
     VW_DRAW.best = () => renderBestCard();

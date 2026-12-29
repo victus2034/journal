@@ -2773,9 +2773,11 @@ async function reportChartsRun(seed) {
       out.chips = [...document.querySelectorAll('#plCx [data-cx]')].map(b => b.innerText).join(', ');
       out.head = one(document.querySelector('#plCx .cx-act').innerText);
       out.gone = !document.querySelector('#pl_report .pl-bars, #pl_report .pl-chart, #plBigWins') && !['Equity curve', 'Spread of results'].some(t => [...document.querySelectorAll('#pl_report h3')].some(h => h.innerText.trim() === t));
-      [...document.querySelectorAll('#plCx [data-cx]')].map(b => b.dataset.cx).forEach(k => {
+      // v.454: a button for each group, its other charts as lines with their answers.
+      out.lines = PL_CXG.map((l, i) => { const K = PL_CX.filter(x => x[2] === i); document.querySelector('#plCx [data-cx="' + K[0][0] + '"]').click(); return [...document.querySelectorAll('#plCx [data-cxf]')].map(b => b.querySelector('b').innerText + (b.querySelector('span').innerText.trim() ? '' : ' (no answer)')).join(', '); });
+      PL_CX.map(x => x[0]).forEach(k => {
         if (k === 'by') state.ui.sigBtDim = 'side';
-        document.querySelector('#plCx [data-cx="' + k + '"]').click();
+        { const b = document.querySelector('#plCx :is([data-cx="' + k + '"],[data-cxf="' + k + '"])'); if (b) b.click(); else plCxSet(k); }
         const c = document.getElementById('plCx'), on = [...c.querySelectorAll('[data-cx][aria-pressed="true"]')].map(b => b.dataset.cx).join(), many = c.querySelectorAll('.cx-sec').length;
         const tap = !plCx.g ? [] : [plCx.g.at ? 1 : 0, plCx.g.count - 1].map(i => { plCxShow(i); return one(document.getElementById('plCxRead').innerText); });
         const facts = {}; c.querySelectorAll('.cx-facts > div').forEach(d => { const t = [...d.children].map(x => one(x.innerText)); facts[t[0]] = t.slice(1).join(' | '); });
@@ -2786,7 +2788,8 @@ async function reportChartsRun(seed) {
     }, plan);
     const is = (got, want, m) => check(got === want, m + ': ' + JSON.stringify(got) + ' not ' + JSON.stringify(want));
     is(v.first, 'sum', 'opens on Summary'); check(v.gone, 'the old equity, spread and big wins blocks are gone');
-    is(v.chips, 'Summary, Trade frequency, Growth, Falls, Win / loss sizes, Big wins, Losing runs, Year, Month, Weekday, Time of day, Calendar, Long / short, Break down by, What to cut, BTC trend, Top coins, How they ended, Stop width, Thin stops, Wide SL', 'the buttons');
+    is(v.chips, 'Summary, How it went, When, What works, Stops', 'the buttons');
+    is(v.lines.join(' | '), ['Trade frequency', 'Falls, Win / loss sizes, Big wins, Losing runs', 'Month, Weekday, Time of day, Calendar', 'Break down by, What to cut, BTC trend, Top coins', 'Stop width, Thin stops, Wide SL'].join(' | '), 'the lines under each');
     check(/14 trades · 3 Nov 2025 – 10 Mar 2026/.test(v.head), 'the days it covers run to today: ' + v.head);
     const want = {
       growth: ['Yes. +6.9R in 4 months, and 1 of 2 years made money.', { Total: '+6.9R | 14 trades', 'Average trade': '+0.49R | after fees', 'Average month': '+1.7R | 4 months', 'Worst fall': '−5.1R | 14 Nov 2025 – 8 Jan 2026', Now: 'At its high | last new high 25 Feb 2026' },
@@ -2839,7 +2842,7 @@ async function reportChartsRun(seed) {
     }
     check(['Worst fall −5.1R', 'new high after 90 days', '+6.9R'].every(t => v.growth.svg.includes(t)), 'words on the growth chart: ' + v.growth.svg.join(' | '));
     // A real pointer and the arrow keys; the fold and the chart are kept through a redraw and a reload.
-    await page.click('#plCx [data-cx="days"]');
+    await page.evaluate(() => plCxSet('days'));
     await page.click('#plCx .cx-more > summary');
     await page.evaluate(() => document.getElementById('plCxPlot').scrollIntoView({ block: 'center' }));
     const b = await (await page.$('#plCxPlot .cx-b[data-i="3"]')).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -3121,7 +3124,7 @@ async function breakdownsRun(seed) {
     return { on: [...h.querySelectorAll('[data-bkb][aria-pressed="true"]')].map(b => b.dataset.bkb).join(), q: one(h.querySelector('.cx-q')), a: one(h.querySelector('.cx-a')), facts, tap: one(document.getElementById('plBkRead')),
       rows: [...h.querySelectorAll('#plBkT tbody tr')].map(tr => [...tr.cells].map(one).filter(Boolean).join(' ')), picked: [...h.querySelectorAll('#plBkT tbody tr.on')].map(tr => one(tr.cells[0])).join(), same: one(h.querySelector('.bk-same')) };
   });
-  const tapB = k => page.click('#pl_edge [data-bkb="' + k + '"]');
+  const tapB = k => page.evaluate(k => { const b = document.querySelector('[data-sigsec="edge"] [data-bkf="' + k + '"]'); if (b) b.click(); else bkSet(k); }, k);
   try {
     await page.clock.install({ time: new Date('2026-03-05T12:00:00+05:30') }); await page.clock.resume();
     await page.goto(base, { waitUntil: 'load' }); await ready();
@@ -3138,7 +3141,7 @@ async function breakdownsRun(seed) {
     // The buttons, in their groups; one with a single group is dimmed. Nothing of the old page is left under it.
     const sw = await page.evaluate(() => ({ groups: [...document.querySelectorAll('#pl_edge .cx-sw .cx-grp')].map(g => (g.getAttribute('aria-label') || '') + ': ' + [...g.querySelectorAll('[data-bkb]')].map(b => b.innerText.trim() + (b.classList.contains('bk-one') ? '*' : '')).join(', ')),
       old: ['sigBdTop', 'sigBdGrid', 'sigTgtCmp', 'sigSetups', 'sigEdgeStrip'].filter(id => { const e = document.getElementById(id); return e && e.offsetParent !== null && e.innerText.trim(); }) }));
-    is(sw.groups, [': Summary', 'The trade: Type, Timeframe*, Long / short, Outcome, Stop distance, Grade', 'When: BTC trend*, Weekday, Hour', 'Where: Channel*, Sector*, Coin', 'Compare: Exit, Move SL, SL type, Setups'], 'buttons (* = one group only)');
+    is(sw.groups, [': Summary, The trade, When, Where, Compare'], 'buttons');
     is(sw.old, [], 'old blocks still shown under Breakdowns');
     // It opens on the Summary: the surest and widest gap first, and what is the same for every trade.
     let v = await read();
@@ -9331,21 +9334,27 @@ async function everyView(page, check, at, each) {
   for (const [name, go] of VIEW_PAGES) {
     await page.evaluate(go); await page.waitForTimeout(120);
     const views = await page.evaluate(() => { const bar = [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length); return bar ? [...bar.querySelectorAll('[aria-pressed]')].map(b => { const a = ['data-cx', 'data-bkb', 'data-vwb', 'data-setview'].find(x => b.hasAttribute(x)); return { a, k: b.getAttribute(a), l: b.textContent.trim() }; }) : []; });
-    for (const v of views.length ? views : [null]) {
-      if (v) await page.evaluate(v => [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length).querySelector('[' + v.a + '="' + v.k + '"]').click(), v);
+    // A page with no buttons still has its lines (v.454): each button is opened, then every line under it, one after the other.
+    const LINES = ['data-vwf', 'data-bkf', 'data-cxf'], step = async v => { if (v && v.a !== 'line') await page.evaluate(v => [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length).querySelector('[' + v.a + '="' + v.k + '"]').click(), v);
+      return (await page.evaluate(L => L.flatMap(a => [...document.querySelectorAll('main [' + a + ']')].filter(b => b.getClientRects().length && b.getAttribute('aria-expanded') === 'false').map(b => ({ a: 'line', la: a, k: b.getAttribute(a), l: b.querySelector('b').textContent }))), LINES)); };
+    const todo = []; for (const v of views.length ? views : [null]) { todo.push(v); todo.push(...(await step(v)).map(x => ({ ...x, l: (v ? v.l + ' > ' : '') + x.l }))); }
+    for (const v of todo) {
+      if (v && v.a !== 'line') await step(v);
+      else if (v && !await page.evaluate(v => { const b = [...document.querySelectorAll('main [' + v.la + '="' + v.k + '"]')].find(b => b.getClientRects().length); if (!b) return false; if (b.getAttribute('aria-expanded') === 'false') b.click(); return true; }, v)) { check(false, name + ' > ' + v.l + ' ' + at + ': its line is gone'); continue; }
       // Small buttons inside a view open pages of their own: the report's Trade frequency (data-fq) and Best settings' (data-bsub).
-      const subs = v ? await page.evaluate(() => ['data-fq', 'data-bsub'].flatMap(a => [...document.querySelectorAll('main .cx-sec [' + a + ']')].filter(b => b.getClientRects().length).map(b => [a, b.getAttribute(a), b.textContent.trim()]))) : [];
+      const subs = v ? await page.evaluate(() => ['data-fq', 'data-bsub'].flatMap(a => [...document.querySelectorAll('main :is(.cx-sec,.vw-fi) [' + a + ']')].filter(b => b.getClientRects().length).map(b => [a, b.getAttribute(a), b.textContent.trim()]))) : [];
       for (const f of subs.length ? subs : [null]) {
-      if (f) await page.evaluate(([a, k]) => document.querySelector('main .cx-sec [' + a + '="' + k + '"]').click(), f);
-      await page.evaluate(() => document.querySelectorAll('main .cx-sec details').forEach(d => { d.open = true; })); await page.waitForTimeout(50);
+      if (f) await page.evaluate(([a, k]) => document.querySelector('main :is(.cx-sec,.vw-fi) [' + a + '="' + k + '"]').click(), f);
+      await page.evaluate(() => document.querySelectorAll('main :is(.cx-sec,.vw-fi) details').forEach(d => { d.open = true; })); await page.waitForTimeout(50);
       const bad = await page.evaluate(v => {
-        const W = document.documentElement.clientWidth, seen = e => e.getClientRects().length, out = [], secs = [...document.querySelectorAll('main .cx-sec')].filter(seen), txt = secs.map(s => s.innerText).join(' ');
+        const W = document.documentElement.clientWidth, seen = e => e.getClientRects().length, out = [], secs = [...document.querySelectorAll('main :is(.cx-sec,.vw-fi)')].filter(seen), txt = secs.map(s => s.innerText).join(' ');
         const boxed = e => { for (let p = e.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) if (['auto', 'scroll', 'hidden'].includes(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= W + 1) return true; return false; };
-        if (v && v.a !== 'data-setview') {
+        if (v && v.a !== 'data-setview' && v.a !== 'line') {
           const on = [...document.querySelectorAll('main .cx-sw')].filter(seen).flatMap(b => [...b.querySelectorAll('[aria-pressed="true"]')]).map(b => b.getAttribute(v.a));
-          if (secs.length !== 1 || on.join() !== v.k) out.push(secs.length + ' views open, pressed: ' + on.join());
+          if (secs.filter(s => s.matches('.cx-sec')).length !== 1 || on.join() !== v.k) out.push(secs.length + ' views open, pressed: ' + on.join());
           if (secs[0] && !(secs[0].querySelector('.cx-q') || {}).textContent) out.push('no question over it');
         }
+        if (v && v.la === 'data-vwf' && secs.length !== 2) out.push(secs.length - 1 + ' lines open');
         const odd = /NaN|undefined|Infinity|\bnull\b|\[object/.exec(txt); if (odd) out.push('reads ' + txt.slice(Math.max(0, odd.index - 40), odd.index + 30));
         const past = [...document.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > W + 1 && !boxed(e); }).slice(0, 3).map(e => e.tagName + '#' + ((e.closest('[id]') || {}).id) + ' to ' + Math.round(e.getBoundingClientRect().right)); out.push(...past);
         if (document.documentElement.scrollWidth > W) { // the words that run past their own box say where
@@ -9432,7 +9441,7 @@ async function mostCoinsRun() {
         const keep = BS.res, kc = BS.ctx; BS.res = null; BS.ctx = null; BS.all = { rows: [{ grp: 'rank', k: 'tot', key: 'a', label: 'Net R', cfg: keep.combo.cfg, diff: keep.combo.diff, st: keep.combo.st, safe: {}, v: bsVerdict(keep) }, { grp: 'mode', k: 'quick', key: 'b', label: 'Quick', cfg: keep.top[1].cfg, diff: keep.top[1].diff, st: keep.top[1].st, safe: {}, v: bsVerdict(keep) }], running: false, total: 2, helpers: [], took: {}, ways: [] };
         setSigSec('best'); plBsOpen('mc'); renderBestCard(); for (let i = 0; i < 400 && !(BS.mcx && BS.mcx !== J && BS.mcx.done); i++) await new Promise(z => setTimeout(z, 100));
         out.ew = [text('plBestMc').length, [...document.querySelectorAll('[data-bsub^="mc:"]')].map(b => b.innerText).join()]; BS.all = null; renderBestCard(); out.no = /No search open/.test(document.querySelector('[data-vwon^="best:"]').innerText); bsRun = was; Object.assign(state.ui, { sigPeriod: { mode: 'all', from: '', to: '' } }); }
-      BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); document.querySelector('[data-bsline="Dates"]').click(); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
+      BS.res = null; setSigSec('best'); plBsOpen('opts'); renderBestCard(); await new Promise(z => setTimeout(z, 200)); document.querySelector('[data-bsline="Start and dates"]').click(); const b = document.querySelector('[data-bsmc="1"]'); out.opt = b && b.innerText; if (b) b.click(); await new Promise(z => setTimeout(z, 200));
       out.hint = document.getElementById('sigBestDatesCtl').innerText.replace(/\s+/g, ' '); out.line = bsOptLine();
       await bsRun(); const R = BS.res; out.mc = [BS.ctx.range.from, card(R), bsFromOf(R), R.split.from, R.per, R.wf.folds.every(f => f.cut >= BS.ctx.range.from)]; out.early = bsTrades(R.combo.cfg, BS.ctx).filter(x => x.d < out.want).length;
       bsUse('combo.cfg'); await wait(); out.mcTab = [sigPeriod().mode, sigPeriod().from, sigPeriod().to, ...tab()]; out.on = plMcOn(plMc()); out.scope = bsScopeTxt(R); out.moved = bsLimMoved(R.safe);
@@ -9700,7 +9709,7 @@ async function proLapRun() {
       const sum = withOutcomeCache(() => inSigScope(() => { const g = sigGraded(sigView.pairs); return { tot: rfmt(g.reduce((a, x) => a + x.o.r, 0)).replace('-', '−'), n: g.length }; }));
       const vis = el => !!el && el.offsetParent !== null;
       return { lap: document.body.classList.contains('pro-lap'), net: t('plNet'), trades: t('plTrades'), sum, panelsHidden: !vis(document.querySelector('#view-signals .sig-panels')),
-        kindMoved: !!document.querySelector('#plHeadR #sigKindBar'), chips: document.querySelectorAll('#plFbar .pl-f').length, oldOv: vis(document.getElementById('sigOverview')), ov: [...document.querySelectorAll('#pl_overview [data-vwb]')].map(b => b.innerText.trim()).join() };
+        kindMoved: !!document.querySelector('#plHeadR #sigKindBar'), chips: document.querySelectorAll('#plFbar .pl-f').length, oldOv: vis(document.getElementById('sigOverview')), ov: [...document.querySelectorAll('#pl_overview [data-vwf] b')].map(b => b.innerText.trim()).join() };
     });
     check(head.lap, 'body.pro-lap at 1440px');
     check(head.net.indexOf(head.sum.tot) !== -1, 'header Net result ' + JSON.stringify(head.net) + ' = the graded total ' + head.sum.tot);
@@ -9722,7 +9731,7 @@ async function proLapRun() {
     // newest alert; a past custom Period from its own last day; rows within the view, All the same as the header.
     const per = await page.evaluate(async () => {
       const rows = () => [...document.querySelectorAll('#plOvPeriod tbody tr')].map(r => [...r.cells].map(c => c.innerText.trim()));
-      const note = () => document.getElementById('plOvPeriod').closest('.cx-sec').innerText;
+      const note = () => document.getElementById('plOvPeriod').closest(':is(.cx-sec,.vw-fi)').innerText;
       vwSet('overview', 'per');
       const a = { rows: rows(), note: note() };
       const ds = sigView.pairs.map(pr => pr.signal.date).sort(), mid = ds[Math.floor(ds.length / 2)];
@@ -9776,7 +9785,7 @@ async function proLapRun() {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => { setSigKind('trendline'); state.ui.sigSec = 'overview'; renderSignalsTable(); });
     await page.waitForTimeout(300);
-    check(!head.oldOv && head.ov === "Now,By period,By type and market,Big wins,What's next,Latest alerts", 'Overview is the pro one: ' + head.ov);
+    check(!head.oldOv && head.ov === "By period,By type and market,Big wins,What's next,Latest alerts", 'Overview is the pro one: ' + head.ov);
     // All filters opens the panels; Reset shows once a filter is changed.
     await page.click('#plAllFilters');
     check(await page.evaluate(() => document.querySelector('#view-signals .sig-panels').offsetParent !== null), 'All filters opens the panels');
@@ -13514,9 +13523,9 @@ async function perfectRun() {
       // The simpler page (v.439): six buttons, the answer's tiles and tables = the search result, folded columns, one Set up line open.
       { const q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, z = BS.res, f2 = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
         vwSet('best', 'best'); const cards = all('#plBestNums tbody tr').map(t => t.cells[0].innerText);
-        out.page = { tabs: PL_BSG.length, bar: all('#plBestTopBar').length, run: all('#sigBestRun').length, tile: q('.bs-hero').innerText.includes(f2(z.combo.st.tot) + 'R'), dots: all('.bs-dots i').length === bsVerdict(z).list.length, rows: cards.length, diff: all('#plBestDiff p').length === z.combo.diff.length };
+        out.page = { tabs: VW_PG.best.length, bar: all('#plBestTopBar').length, run: all('#sigBestRun').length, tile: q('.bs-hero').innerText.includes(f2(z.combo.st.tot) + 'R'), dots: all('.bs-dots i').length === bsVerdict(z).list.length, rows: cards.length, diff: all('#plBestDiff p').length === z.combo.diff.length };
         vwSet('best', 'top'); const n0 = all('#plBestTop thead th').length; q('#plBsCols').click(); const n1 = all('#plBestTop thead th').length; q('#plBsCols').click(); out.page.cols = n0 < n1 && all('#plBestTop thead th').length === n0;
-        vwSet('best', 'opts'); const open = () => all('.bs-lnb').filter(see).length; out.page.lines = [open()]; ['Safety', 'Dates'].forEach(k => { q('[data-bsline="' + k + '"]').click(); out.page.lines.push(open()); }); q('[data-bsline="Dates"]').click(); out.page.lines.push(open());
+        vwSet('best', 'opts'); const open = () => all('.bs-lnb').filter(see).length; out.page.lines = [open()]; ['Limits', 'Start and dates'].forEach(k => { q('[data-bsline="' + k + '"]').click(); out.page.lines.push(open()); }); q('[data-bsline="Start and dates"]').click(); out.page.lines.push(open());
         const a = 'After 2 days: A + B + C · TP 3R', b = 'After 2 days: A + B + D · TP 3R'; out.page.from = [bsFromTo(a, b), bsFromTo('1R', '2R'), bsFromTo('', '<b')]; }
       // Keep yours (v.430): a pick with less Net R than yours is not offered as the better one, and the limit yours broke is named.
       { const F = { wait: 30, every: 0, dd: 'u25', ls: 'u15', wr: 40, floor: 9, lim: 0 }, S = o => ({ n: 1000, tot: 470, win: 50, avg: 0.47, dd: 22, ls: 15, every: 4, wait: 25, days: 1366, mneg: 14, mn: 45, ...o }), K = (mine, mix, o, v) => { const k = bsKeep({ opt: { rank: 'perfect' }, safe: F, mine: 'My TL', cur: mine, combo: { st: mix, diff: [1] }, ...o }, v); return k && [k.why, k.name, k.out.join(' | ')].join(); };
