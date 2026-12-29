@@ -2615,8 +2615,8 @@ async function fibTlRun(seed) {
       const now = () => Object.keys(old).map(k => { const g = state.signals.find(s => s.key === k); return g ? [g.outcome, g.resultR] : null; });
       state.ui.sigAutoAt = 0; await autoRefreshAlerts(true);
       const same = now();
-      state.ui.sigPriceVer = '2026-11-09.179'; state.ui.sigAutoAt = 0; await autoRefreshAlerts(true);
-      return { same, upd: now(), ver: state.ui.sigPriceVer === appVersion() };
+      state.ui.sigPriceVers = {}; state.ui.sigAutoAt = 0; await autoRefreshAlerts(true);
+      return { same, upd: now(), ver: state.ui.sigPriceVers[mktOn] === appVersion() };
     });
     check(rp.same.slice(0, 3).every(x => x && x[0] === '+1R' && Math.abs(x[1] - 0.9725) < 1e-4) && rp.same[3] && rp.same[3][0] === '+2R', 'recent copies re-priced, old one waits for an update: ' + JSON.stringify(rp.same));
     check(rp.upd[3] && rp.upd[3][0] === '+1R' && Math.abs(rp.upd[3][1] - 0.9917) < 1e-4 && rp.ver, 'old copy re-priced after an app update: ' + JSON.stringify(rp));
@@ -3685,7 +3685,7 @@ async function worstSpanRun(seed) {
     const pickSigMonth = k => page.evaluate(k => { const sel = document.getElementById('sigMonthPick'); sel.value = k; sel.dispatchEvent(new Event('change')); }, k);
     const mOpts = await page.evaluate(() => { const sel = document.getElementById('sigMonthPick'); return sel ? [['now', iso(new Date()).slice(0, 7)]].concat([...sel.options].map(o => [o.value, o.textContent])) : []; });
     const mNow = mOpts.shift();
-    check(mOpts.length >= 3 && mOpts[0][1] === 'Month' && mOpts[1][0] === 'mo:' + (mNow && mNow[1]) && JSON.stringify(mOpts[mOpts.length - 1]) === '["mo:2026-10","Oct \'26"]'
+    check(mOpts.length >= 3 && mOpts[0][1] === 'Month' && mOpts[1][0] === 'mo:' + (mNow && mNow[1]) && JSON.stringify(mOpts[mOpts.length - 1]) === '["mo:2020-01","Jan \'20"]'
       && mOpts.some(o => o[0] === 'mo:2026-11' && o[1] === "Nov '26"), 'Signals Month options: ' + JSON.stringify(mOpts));
     await pickSigMonth('mo:2026-10');
     v = await view();
@@ -4721,24 +4721,23 @@ async function marketFilterRun(seed) {
     // Worked out here, not by the app: what each pick keeps.
     const want = f => { const k = PLAN.filter(f); return { n: k.length, r: (k.reduce((t, x) => t + x[2], 0) >= 0 ? '+' : '') + k.reduce((t, x) => t + x[2], 0).toFixed(2) + 'R' }; };
     const all = await read();
-    check(all.rows === 'Market,Channel,Assets,Coins', 'Market sits above Channel: ' + all.rows);
-    check(all.market === 'All 9,Crypto 6,Indian 3' && all.n === 9, 'Market buttons: ' + JSON.stringify(all));
+    check(all.rows === 'Channel,Assets,Coins', 'no Market row (v.455, the switch on top): ' + all.rows);
+    check(all.n === 9, 'both markets in one list: ' + JSON.stringify(all));
     // Indian: NSE channels only, Assets and Coins hidden, the NSE alerts' own R.
-    await click('#sigMarketBar button[data-market="nse"]');
+    await page.evaluate(() => setSigMarket('nse'));
     const nse = await read(), wN = want(x => isNse(x[1]));
     check(nse.n === wN.n && nse.r === wN.r && !nse.assetsOn && !nse.coinsOn, 'Indian: ' + JSON.stringify(nse) + ' want ' + JSON.stringify(wN));
     check(JSON.stringify(nse.chans) === JSON.stringify(['All Indian channels (3)', 'NSE 4h (1)', 'NSE 1D (2)']), 'Indian channels: ' + JSON.stringify(nse.chans));
-    check(/Indian market/.test(nse.sum), 'summary names the market: ' + nse.sum);
     await chanPick('NSE 1D');
     const n1d = await read();
     check(n1d.n === 2 && n1d.r === '-0.00R' || n1d.n === 2 && n1d.r === '+1.00R', 'Indian + NSE 1D: ' + JSON.stringify(n1d));
     // Crypto: the NSE channel goes, crypto channels only; Assets and Coins back.
-    await click('#sigMarketBar button[data-market="crypto"]');
+    await page.evaluate(() => setSigMarket('crypto'));
     const cr = await read(), wC = want(x => !isNse(x[1]));
     check(cr.chan === '' && cr.n === wC.n && cr.r === wC.r && cr.assetsOn && cr.coinsOn && JSON.stringify(cr.chans) === JSON.stringify(['All crypto channels (6)', 'CRYPTO 4h (3)', 'CRYPTO 1D (3)']), 'Crypto: ' + JSON.stringify(cr));
     // All + an NSE channel: Assets / Coins hidden and off even if set.
     await page.evaluate(() => { state.ui.sigAsset = 'crypto'; state.ui.sigCoins = 'dcx'; });
-    await click('#sigMarketBar button[data-market=""]');
+    await page.evaluate(() => setSigMarket(''));
     await chanPick('NSE 4H');
     const n4 = await read();
     check(n4.n === 1 && n4.r === '+2.00R' && !n4.assetsOn && !n4.coinsOn && !/Crypto only|CoinDCX/.test(n4.sum), 'All + NSE 4H ignores Assets / Coins: ' + JSON.stringify(n4));
@@ -4813,11 +4812,6 @@ async function marketFilterRun(seed) {
       + 'xstock+all=2 xstock+top3=2(all) xstock+top5=2(all) xstock+picks=2(all) xstock+dcx=2(all) xstock+delta=2', 'every combo: ' + combos.join(' '));
     // Indian with nothing: a device with no NSE alerts greys it and says how to get them.
     await page.evaluate(() => { state.signals = state.signals.filter(g => !isNseSig(g)); Object.assign(state.ui, { sigAsset: '', sigCoins: '', sigMarket: '' }); renderSignalsTable(); });
-    const noNse = await page.evaluate(() => { const b = document.querySelector('#sigMarketBar button[data-market="nse"]'); return { dis: b.getAttribute('aria-disabled'), title: b.title }; });
-    check(noNse.dis === 'true' && /Load scanner alerts/.test(noNse.title), 'no NSE alerts: Indian greyed: ' + JSON.stringify(noNse));
-    await page.evaluate(() => { state.ui.sigMarket = 'nse'; renderSignalsTable(); });
-    const nn = await read();
-    check(nn.empty === 'choice' && /Your load choice leaves out Indian alerts/.test(nn.emptyTxt), 'Indian with no NSE alerts: ' + JSON.stringify(nn));
     await page.evaluate(() => setSigMarket(''));
     // Phone: the Market row fits, no sideways scroll.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -8650,7 +8644,7 @@ async function nseCandlesRun() {
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && typeof signalsReady !== 'undefined');
     await page.evaluate(async sig => {
-      await signalsReady;
+      await signalsReady; mktOn = state.ui.mktOn = state.ui.sigMkt = 'all'; state.ui.sigMarket = 'nse';
       state.signals = [sig];
       state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigCoins: '', sigSec: 'edge', mktFilter: '', sigTgt: '1R', sigHold: 'tp', sigNoFee: false, sigSl: { mode: '', gap: 0.75, pct: 1 }, sigStop: { mode: 'off' }, sigTrail: { on: false }, sigPart: { q: 0 } });
@@ -8812,7 +8806,7 @@ async function sigStoreRun(seed) {
   page.on('dialog', d => d.dismiss());
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForTimeout(3500);
-  const idbCount = () => page.evaluate(() => idbGet(SIG_KEY).then(v => JSON.parse(v || '[]').length));
+  const idbCount = () => page.evaluate(() => idbGet(sigStoreKey(mktOn)).then(v => JSON.parse(v || '[]').length));
   const a = await page.evaluate(() => ({ n: state.signals.length, ls: localStorage.getItem(SIG_KEY), warn: !document.getElementById('storageWarn').classList.contains('hidden'), line: document.getElementById('storageUsage').innerText, trades: state.trades.length }));
   if (a.n !== sigs.length) errs.push('expected ' + sigs.length + ' alerts after migration, found ' + a.n);
   if (a.ls !== null) errs.push('old localStorage alerts copy should be removed after the move');
@@ -9210,14 +9204,14 @@ async function parityRun() {
     await page.evaluate(async () => {
       await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
       // Both markets; NSE candles read with the sync token.
-      state.ui.sigMkt = 'all';
+      state.ui.sigMkt = state.ui.mktOn = mktOn = 'all';
       state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
       await autoRefreshAlerts(true); switchTab('signals');
     });
     for (const c of PARITY_COMBOS) {
       await page.evaluate(c => {
         const u = state.ui;
-        Object.assign(u, { sigKind: c.kind, sigChan: c.chan || '', sigMkt: 'all', sigMarket: c.market || '', sigAsset: '', sigPeriod: { mode: 'custom', from: c.from, to: c.to }, sigDay: '', sigCoins: '', mktFilter: '', mvFilter: '', sigSkipTiny: !!c.skipTiny,
+        Object.assign(u, { sigKind: c.kind, sigChan: c.chan || '', sigMkt: 'all', mktOn: 'all', sigMarket: c.market || '', sigAsset: '', sigPeriod: { mode: 'custom', from: c.from, to: c.to }, sigDay: '', sigCoins: '', mktFilter: '', mvFilter: '', sigSkipTiny: !!c.skipTiny,
           sigTgt: c.tgt || '', sigWide: c.wide || 0, sigHold: c.hold || 'tp', sigNoFee: !!c.nofee, sigLvl: c.lvl || '', sigLvlOff: c.lvlOff || [], sigTlType: c.tl || '', sigSec: 'edge', sigEarly: c.early || 0 });
         u.sigSl = Object.assign({ mode: '', gap: 0.75, pct: 1 }, c.sl || {});
         u.sigStop = Object.assign({ mode: 'off', beAt: 1, shAt: 1, shTo: 0.75, beAtP: 1, shAtP: 1, shToP: 0.5 }, c.stop || {});
@@ -9772,7 +9766,7 @@ async function proLapRun() {
         lay[k] = await page.evaluate(async k => {
           setSigKind(k); await new Promise(r => setTimeout(r, 250));
           const hd = document.querySelector('#view-signals .pagehead'), ttl = hd.children[0], r = document.getElementById('plHeadR'),
-            btn = [...hd.children].find(x => x !== ttl && x !== r), b = el => el.getBoundingClientRect();
+            btn = [...hd.children].find(x => x !== ttl && x !== r && !x.classList.contains('mkt-ph')), b = el => el.getBoundingClientRect();
           const H = b(hd), T = b(ttl), R = b(r), B = b(btn), P = b(ttl.querySelector('p'));
           return { below: R.top >= T.bottom - 1, left: Math.abs(R.left - H.left) <= 2, beside: R.left >= T.right - 1 && R.top < T.bottom, row: Math.abs((B.top + B.bottom) - (R.top + R.bottom)) <= 3 && B.left >= R.right - 1, btnRight: B.right <= H.right + 1 && (innerWidth < 640 || B.right >= H.right - 2),
             pH: innerWidth < 640 ? 0 : Math.round(P.height), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
@@ -10152,7 +10146,7 @@ async function autoTradeRun() {
     await page.evaluate(() => {
       window.__loaded = (async () => {
         await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
-        state.ui.sigMkt = 'all'; await autoRefreshAlerts(true); switchTab('signals');
+        state.ui.sigMkt = state.ui.mktOn = mktOn = 'all'; await autoRefreshAlerts(true); switchTab('signals');
         state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; setSigKind('auto');
       })().then(() => { window.__loadedAs = 'ok'; }, e => { window.__loadedAs = 'threw ' + e.message; });
     });
@@ -10880,13 +10874,13 @@ async function droppedCoinsRun(seed) {
     market: sym === 'RELIANCE' ? 'NSE' : 'CRYPTO', timeframe: '1D', channel: (sym === 'RELIANCE' ? 'NSE' : 'CRYPTO') + ' 1D', filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: 98, entry: 100 }));
   const t0 = seed.trades.find(t => t.accountId === 'acc_cry');
   const qnt = Object.assign({}, t0, { id: 'trq', date: '2026-10-15', exitDate: '2026-10-15', time: '10:30', exitTime: '12:00', symbol: 'QNTUSD', direction: 'long', entry: 100, stop: 98, exit: 102, setup: '', playRules: undefined });
-  const st = Object.assign({}, seed, { trades: seed.trades.concat([qnt]), ui: { sigDropped: 'show', sigMkt: 'crypto', sigKind: 'fib' } });
+  const st = Object.assign({}, seed, { trades: seed.trades.concat([qnt]), ui: { sigDropped: 'show', sigMkt: 'crypto', mktOn: 'all', sigKind: 'fib' } });
   await ctx.addInitScript(([s, g]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.signals', g); sessionStorage.setItem('seeded', '1'); } }, [JSON.stringify(st), JSON.stringify(sigs)]);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
   const settle = () => page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded && state.ui.sigAutoAt && !sigAutoBusy, null, { timeout: 10000 });
-  const stored = () => page.evaluate(async () => { const v = JSON.parse(await idbGet(SIG_KEY) || '[]'), c = JSON.parse(await idbGet('tapeAndTarget.sentSigs') || '[]'); return { n: v.length, syms: v.map(g => g.symbol).sort().join(','), copies: c.filter(g => /^trade:/.test(g.id)).map(g => g.key).sort().join(',') }; });
+  const stored = () => page.evaluate(async () => { const v = JSON.parse(await idbGet(sigStoreKey(mktOn)) || '[]'), c = JSON.parse(await idbGet('tapeAndTarget.sentSigs') || '[]'); return { n: v.length, syms: v.map(g => g.symbol).sort().join(','), copies: c.filter(g => /^trade:/.test(g.id)).map(g => g.key).sort().join(',') }; });
   try {
     await page.goto(base, { waitUntil: 'load' });
     await settle();
@@ -10964,6 +10958,74 @@ async function droppedCoinsRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
+// One market at a time (lakky, 2026-12-29, v.455): only the market on screen is in memory; Crypto | Indian shows once both are loaded, the
+// timeframe menu once there is more than one; a trade keeps its alert whichever market is on; 48 / 60 Months and All reach 2020, 1D only.
+async function marketSwitchRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  const D = 864e5, now = Date.now(), at = ms => new Date(ms).toISOString();
+  const rec = (kind, sym, mkt, tf, ms) => JSON.stringify({ id: kind + '|' + sym + '|' + tf + '@' + Math.floor(ms / 1000) + '|rb', key: kind + '|' + sym + '|' + tf, kind, market: mkt, tf, plan: { entry: 100, side: 'long', sl: 98, target_r: 1 }, price: 100.5, sent_ts: Math.floor(ms / 1000), symbol: sym, rebuild: true });
+  const at20 = Date.parse('2020-02-03T10:00:00Z'), at22 = Date.parse('2022-06-06T10:00:00Z');
+  const files = {
+    'fibtl_rebuild_records.jsonl': [rec('trendline', 'BTCUSD', 'crypto', '1d', now - 5 * D), rec('trendline', 'ETHUSD', 'crypto', '4h', now - 6 * D), rec('trendline', 'INFY.NS', 'nse', '1d', now - 5 * D), rec('trendline', 'WIPRO.NS', 'nse', '4h', now - 7 * D)].join('\n') + '\n',
+    'fibtl_rebuild_meta.json': JSON.stringify({ since: at(now - 90 * D), cutoff: at(now - 4 * D), built_at: at(now - 4 * D) }),
+    'fibtl_rebuild_2020_records.jsonl': [rec('trendline', 'BTCUSD', 'crypto', '1d', at20), rec('trendline', 'XRPUSD', 'crypto', '1d', at22)].join('\n') + '\n',
+    'fibtl_rebuild_2020_meta.json': JSON.stringify({ since: '2020-01-01T00:00:00Z', cutoff: '2023-04-01T00:00:00Z', built_at: at(now - 4 * D) }),
+  };
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url();
+    if (u.includes('/scanner-runtime-state/')) { const f = u.split('/').pop().split('?')[0]; return r.fulfill({ status: 200, contentType: 'text/plain', body: files[f] || (f.endsWith('.json') ? '{}' : '') }); }
+    return r.abort();
+  });
+  const day = new Date(now - 5 * D + 5.5 * 36e5).toISOString().slice(0, 10), t = (id, symbol) => Object.assign({}, seed.trades[0], { id, date: day, exitDate: day, time: '23:58', exitTime: '23:59', symbol, direction: 'long', entry: 100, stop: 98, exit: 102, setup: '', playRules: undefined });
+  const st = Object.assign({}, seed, { trades: seed.trades.concat([t('trbtc', 'BTCUSD'), t('trinfy', 'INFY')]), ui: { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' } } });
+  await ctx.addInitScript(x => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', x); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+  await ctx.addInitScript(() => { window.__oldLook = false; });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const idle = async () => { await page.waitForFunction(() => typeof signalsLoaded !== 'undefined' && signalsLoaded && state.ui.sigAutoAt && !sigAutoBusy && !oldBusy && !mktBusy && !rlOld.busy, null, { timeout: 10000 }); await page.waitForTimeout(300); };
+  const look = () => page.evaluate(() => { const vis = q => [...document.querySelectorAll(q)].some(e => e.offsetWidth > 0), m = tradeAlertMap(), of = id => ((m[id] || {}).sig || {}).symbol || ''; return { on: mktOn, list: state.signals.map(g => g.symbol + ':' + g.timeframe).sort().join(' '), sw: vis('.mkt-sw'), tf: vis('#c2TfD'), tfs: [...document.querySelectorAll('#sigTfBar [data-tfm]')].map(b => b.dataset.tfm).join(), tags: of('trbtc') + ',' + of('trinfy') }; });
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.evaluate(() => switchTab('signals')); await idle();
+    let v = await look();
+    check(v.on === 'crypto' && v.list === 'BTCUSD:1D ETHUSD:4H' && !v.sw && v.tf, 'a new device: crypto only, no switch, the timeframe menu for 4H and 1D: ' + JSON.stringify(v));
+    // Both markets from the Load dialog.
+    await page.evaluate(() => openScannerImport()); await page.selectOption('#scanMarket', 'all');
+    await page.waitForFunction(() => !document.getElementById('modalSheetSaveBtn').disabled, null, { timeout: 8000 }).catch(() => {});
+    await page.click('#modalSheetSaveBtn'); await idle();
+    v = await look();
+    check(v.sw && v.on === 'crypto' && !/INFY|WIPRO/.test(v.list), 'both loaded: the switch shows, still one market in memory: ' + JSON.stringify(v));
+    await page.evaluate(() => mktPick('nse')); await idle();
+    v = await look();
+    check(v.on === 'nse' && v.list === 'INFY:1D WIPRO:4H' && v.tf && !/CRYPTO/.test(v.tfs), 'Indian: only the Indian alerts, its own timeframes: ' + JSON.stringify(v));
+    check(v.tags === 'BTCUSD,INFY', 'trades of both markets keep their alert on Indian: ' + v.tags);
+    check(await page.evaluate(() => !sigPeriods().some(x => /48m|60m/.test(JSON.stringify(x)))), 'no 48 / 60 Months on Indian');
+    await page.evaluate(() => mktPick('crypto')); await idle();
+    v = await look();
+    check(v.on === 'crypto' && v.list === 'BTCUSD:1D ETHUSD:4H' && v.tags === 'BTCUSD,INFY', 'and back: ' + JSON.stringify(v));
+    // 2020: read when the Period reaches it, seen by the tab, never by a search.
+    const old = async mode => { await page.evaluate(m => { state.ui.sigPeriod = { mode: m, from: '', to: '' }; renderSignalsTable(); }, mode); await idle(); await page.waitForFunction(() => sigView.pairs.length > 2, null, { timeout: 6000 }).catch(() => {}); return page.evaluate(() => [sigView.pairs.map(p => p.signal.date.slice(0, 4) + p.signal.timeframe).sort().join(), bsRaw('trendline').length]); };
+    const yr = new Date(now - 5 * D).toISOString().slice(0, 4), a = await old('all'), b = await old('60m'), c = await old('36m');
+    const n60 = [at20, at22].filter(x => { const d = new Date(now); d.setMonth(d.getMonth() - 60); return x >= d; }).length;
+    check(a[0].startsWith('20201D,20221D,') && a[0].split(',').length === 4 && a[1] === 2, 'All reaches 2020 (1D), searches see none of it: ' + JSON.stringify(a));
+    check(b[0].split(',').length === 2 + n60 && !/2020/.test(b[0]), '60 Months: ' + JSON.stringify(b));
+    check(c[0].split(',').length === 2, '36 Months has none of it: ' + JSON.stringify([c, yr]));
+    // One market and one timeframe: no switch, no menu, the other timeframe's alerts leave the device.
+    await page.evaluate(() => { state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; openScannerImport(); }); await page.selectOption('#scanMarket', 'crypto'); await page.click('#scanTf [data-tf="1D"]');
+    await page.waitForFunction(() => !document.getElementById('modalSheetSaveBtn').disabled, null, { timeout: 8000 }).catch(() => {});
+    await page.click('#modalSheetSaveBtn'); await idle();
+    v = await look();
+    check(!v.sw && !v.tf && v.list === 'BTCUSD:1D', 'crypto 1D only: neither shows, 4H gone: ' + JSON.stringify(v));
+    await page.reload({ waitUntil: 'load' }); await page.evaluate(() => switchTab('signals')); await idle();
+    v = await look();
+    check(!v.sw && !v.tf && v.list === 'BTCUSD:1D', 'the same after a reload: ' + JSON.stringify(v));
+  } catch (e) { errs.push('threw: ' + e.message.split('\n')[0]); }
+  await ctx.close();
+  if (errs.length) { console.log('FAIL One market at a time\n     ' + errs.join('\n     ')); failures.push('One market at a time:\n     ' + errs.join('\n     ')); }
+  else console.log('ok   One market at a time: load choice, switch, timeframe menu, trade tags, 48 / 60 Months and All back to 2020 (1D, never searched)');
+}
+
 
 // Delete alerts (lakky, 2026-12-22: "i only want to remove alerts of trendline of crypto"): only the picked type,
 // market, timeframe and dates go, they stay away at the next scanner read and after reopening, newer ones still come
@@ -10997,17 +11059,17 @@ async function deleteAlertsRun(seed) {
   const again = () => page.evaluate(() => autoRefreshAlerts(true));
   const open = () => page.evaluate(() => { switchTab('signals'); document.querySelector('#view-signals details.menu button[onclick*="openDeleteAlerts"]').click(); });
   const sum = () => page.evaluate(() => [document.getElementById('delSum').innerText, document.getElementById('modalSheetSaveBtn').innerText]);
-  const ALL = 'f:BTCUSD:1D f:WIPRO:4H t:BTCUSD:1D t:ETHUSD:4H t:INFY:1D t:SOLUSD:1D', LEFT = 'f:BTCUSD:1D f:WIPRO:4H t:INFY:1D';
+  const ALL = 'f:BTCUSD:1D t:BTCUSD:1D t:ETHUSD:4H t:SOLUSD:1D', LEFT = 'f:BTCUSD:1D';
   try {
     await page.goto(base, { waitUntil: 'load' }); await ready();
-    check(await list() === ALL, 'all six alerts loaded: ' + await list());
+    check(await list() === ALL, 'the four crypto alerts loaded, Indian ones wait for the switch: ' + await list());
     await open();
     let s = await sum();
-    check(/^Crypto · Trendline · all timeframes · all dates: 3 of 6 alerts$/.test(s[0]) && s[1] === 'Delete 3', 'opens on the tab\'s type and market, with the count: ' + JSON.stringify(s));
+    check(/^Crypto · Trendline · all timeframes · all dates: 3 of 4 alerts$/.test(s[0]) && s[1] === 'Delete 3', 'opens on the tab\'s type and market, with the count: ' + JSON.stringify(s));
     // Every pick changes the count; Cancel deletes nothing.
     await page.click('#delTf button[data-v="4H"]'); s = await sum(); check(s[1] === 'Delete 1', '4H only: ' + s);
-    await page.click('#delTf button[data-v=""]'); await page.click('#delMkt button[data-v=""]'); s = await sum(); check(s[1] === 'Delete 4', 'both markets: ' + s);
-    await page.click('#delType button[data-v="fib"]'); s = await sum(); check(/Fib \+ Trendline/.test(s[0]) && s[1] === 'Delete 6', 'fib too: ' + s);
+    await page.click('#delTf button[data-v=""]');
+    await page.click('#delType button[data-v="fib"]'); s = await sum(); check(/Fib \+ Trendline/.test(s[0]) && s[1] === 'Delete 4', 'fib too: ' + s);
     await page.fill('#delTo', '2020-01-01'); await page.waitForTimeout(50);
     check(await page.evaluate(() => document.getElementById('modalSheetSaveBtn').disabled), 'nothing in range: the button is off');
     await page.evaluate(() => closeModalSheet());
@@ -11028,24 +11090,26 @@ async function deleteAlertsRun(seed) {
     await again(); check(await list() === LEFT + ' t:XRPUSD:1D', 'a newer one still comes in: ' + await list());
     // Load scanner alerts, Trendline + 1D, last month: brings back SOL 1D, not BTC (60 days old) nor ETH 4H.
     const load = async (back, tf) => {
-      await page.evaluate(() => openScannerImport()); await page.selectOption('#scanMarket', 'crypto'); await page.selectOption('#scanBack', back);
+      await page.evaluate(() => openScannerImport()); await page.selectOption('#scanMarket', 'all'); await page.selectOption('#scanBack', back);
       await page.click('#scanTf button[data-tf="' + tf + '"]');
       await page.waitForFunction(() => /alerts/.test(document.getElementById('scanStatus').innerText) && !document.getElementById('modalSheetSaveBtn').disabled, null, { timeout: 8000 }); await page.waitForTimeout(200);
       const o = await page.evaluate(() => document.getElementById('scanOut').innerText);
       await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(200); return o;
     };
     let o = await load('1', '1D');
-    check(/brings back 1 you deleted/.test(o) && await list() === 'f:BTCUSD:1D f:WIPRO:4H t:INFY:1D t:SOLUSD:1D t:XRPUSD:1D', 'Load 1D, last month brings back SOL only: ' + o + ' / ' + await list());
+    check(/brings back 1 you deleted/.test(o) && await list() === 'f:BTCUSD:1D t:SOLUSD:1D t:XRPUSD:1D', 'Load 1D, last month brings back SOL only: ' + o + ' / ' + await list());
     await page.evaluate(() => { state.ui.sigImpTf = []; save(); });
     await again(); check(!/ETHUSD|t:BTCUSD/.test(await list()), 'the rest stays deleted: ' + await list());
     o = await load('0', '');
     check(/brings back 2 you deleted/.test(o) && await list() === ALL + ' t:XRPUSD:1D' && await page.evaluate(() => state.ui.sigDel === undefined), 'Load from the start brings all back: ' + o + ' / ' + await list());
-    // By date: from 20 days ago on, every type and market.
+    // By date: from 20 days ago on, every type; the Indian ones are not touched.
     await open();
-    await page.click('#delType button[data-v=""]'); await page.click('#delMkt button[data-v=""]');
+    await page.click('#delType button[data-v=""]');
     await page.fill('#delFrom', new Date(now - 20 * D).toISOString().slice(0, 10));
     await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(200); await again();
-    check(/^f:WIPRO:4H t:BTCUSD:1D( t:XRPUSD:1D)?$/.test(await list()), 'only the last 20 days deleted: ' + await list());
+    check(/^t:BTCUSD:1D( t:XRPUSD:1D)?$/.test(await list()), 'only the last 20 days deleted: ' + await list());
+    await page.evaluate(() => mktPick('nse')); await page.waitForFunction(() => signalsLoaded && !mktBusy && !sigAutoBusy && state.signals.length === 2, null, { timeout: 8000 }).catch(() => {});
+    check(await list() === 'f:WIPRO:4H t:INFY:1D', 'the Indian alerts are all there: ' + await list());
     // A saved list of the wrong shape is dropped, not trusted.
     const bad = await page.evaluate(() => [cleanSigDel([1]), cleanSigDel({ 'x|fib|1D': [['', '2026-01-01 00:00']] }), cleanSigDel({ 'nse|fib|1D': [['b', 2], null] }), JSON.stringify(cleanSigDel({ 'nse|fib|': [['', '2026-01-01 00:00']] }))]);
     check(bad.slice(0, 3).every(x => x === null) && bad[3] === '{"nse|fib|":[["","2026-01-01 00:00"]]}', 'cleanSigDel: ' + JSON.stringify(bad));
@@ -11135,7 +11199,7 @@ async function alertLoadRun(seed) {
     check(await why() === 'choice: Your load choice (Fib) leaves out trendline alerts. Load trendline alerts', 'left out by the load choice: ' + await why());
     await page.click('#sigEmpty button'); await has(6);
     check(await list() === ALL && await why() === '', 'its button loads them: ' + await list() + ' ' + await why());
-    await page.evaluate(() => { openDeleteAlerts(); }); await page.click('#delMkt button[data-v="crypto"]'); await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
+    await page.evaluate(() => { openDeleteAlerts(); }); await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(300);
     check(/^deleted: You deleted these alerts on this device\. Bring them back$/.test(await why()) && await line() === '', 'deleted by you, said once: ' + await why() + ' / ' + await line());
     await page.click('#sigEmpty button'); await has(6);
     check(await list() === ALL && await page.evaluate(() => !state.ui.sigDel), 'Bring them back: ' + await list());
@@ -11195,7 +11259,7 @@ async function alertLoadRun(seed) {
     files['fibtl_rebuild_meta.json'] = JSON.stringify({ cutoff: at(t0 - 2 * D), built_at: 'b2', closed: { 'crypto|1M': at(t0 - 18 * D) } });
     const back = await page.evaluate(async today => {
       state.ui.sigImpType = []; state.signals = [Object.assign({}, state.signals[0], { id: 'new', key: 'new|1|2|3', date: today, resultR: 1, outcome: '+1R' })];
-      const read = async ver => { state.ui.rbHeld = { stamp: '|b2', tf: 'all', ty: 'all', crypto: 0, nse: 0 }; state.ui.sigPriceVer = ver; await autoRefreshAlerts(true); return state.signals.filter(g => g.timeframe === '1MO').length; };
+      const read = async ver => { state.ui.rbHeld = { stamp: '|b2', tf: 'all', ty: 'all', crypto: 0, nse: 0 }; state.ui.sigPriceVers = { [mktOn]: ver }; await autoRefreshAlerts(true); return state.signals.filter(g => g.timeframe === '1MO').length; };
       return [await read(appVersion()), await read('an older build')].join();
     }, at(t0).slice(0, 10));
     check(back === '0,1', 'the first read after an update brings the open month back: ' + back);
@@ -11233,12 +11297,12 @@ async function nseSinceRun(seed) {
     row('ns5', 'ITC', '2024-12-12', 2), row('ns6', 'BTCUSD', '2024-12-10', 2)];
   const t0 = seed.trades.find(t => t.accountId === 'acc_nse') || seed.trades[0];
   const itc = Object.assign({}, t0, { id: 'tritc', accountId: 'acc_nse', date: '2024-12-12', exitDate: '2024-12-12', time: '10:30', exitTime: '12:00', symbol: 'ITC', direction: 'long', entry: 100, stop: 98, exit: 102, setup: '', playRules: undefined });
-  const st = Object.assign({}, seed, { trades: seed.trades.concat([itc]), ui: { sigMkt: 'all', sigKind: 'fib' } });
+  const st = Object.assign({}, seed, { trades: seed.trades.concat([itc]), ui: { sigMkt: 'all', mktOn: 'all', sigKind: 'fib' } });
   await ctx.addInitScript(([s, g]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.signals', g); sessionStorage.setItem('seeded', '1'); } }, [JSON.stringify(st), JSON.stringify(sigs)]);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   page.on('dialog', d => d.dismiss());
-  const stored = () => page.evaluate(async () => { const v = JSON.parse(await idbGet(SIG_KEY) || '[]'); return v.map(g => g.symbol).sort().join(','); });
+  const stored = () => page.evaluate(async () => { const v = JSON.parse(await idbGet(sigStoreKey(mktOn)) || '[]'); return v.map(g => g.symbol).sort().join(','); });
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded && state.ui.sigAutoAt && !sigAutoBusy, null, { timeout: 10000 });
@@ -11249,7 +11313,7 @@ async function nseSinceRun(seed) {
       copies: sentSigs.filter(isTradeCopy).map(g => g.symbol + '@' + g.date).sort().join(','),
       itc: ((tradeAlertMap().tritc || {}).sig || {}).symbol || '',
       edge: ['2024-12-31', '2025-01-01'].map(d => sigOld({ market: 'NSE', date: d }) ? 'x' : '-').join('') + (sigOld({ market: 'CRYPTO', date: '2026-06-01', symbol: 'BTCUSD' }) ? 'x' : '-') + (sigOld({ market: 'NSE' }) ? 'x' : '-'),
-      tip: (document.querySelector('#sigMarketBar [title]') || {}).title || ''
+      tip: (() => { const b = document.createElement('span'); b.className = 'mkt-sw'; document.body.appendChild(b); mktPaint(); const t = b.querySelector('[data-mkt="nse"]').title; b.remove(); return t; })()
     }));
     check(v.fib === 'BTCUSD,HDFCBANK,INFY', 'NSE fib alerts before 1 Jan 2025 deleted, crypto December kept: ' + v.fib);
     check(v.tl === 'BTCUSD@2026-08-20,INFY@2026-08-20,WIPRO@2026-09-02', 'scanner read takes NSE August 2026 (from 1 Jan 2025 now) and crypto: ' + v.tl);
@@ -11405,7 +11469,7 @@ async function fallRun() {
         if (r.from !== iso(d) || r.to !== iso(new Date())) bad.push('range ' + m + ' ' + JSON.stringify(r));
         if (sigPeriodLabel(m) !== n + ' Months') bad.push('label ' + m + ' ' + sigPeriodLabel(m));
       });
-      if (sigMonthsOf('13m') || sigMonthsOf('35m') || sigMonthsOf('48m') || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
+      if (sigMonthsOf('13m') || sigMonthsOf('35m') || sigMonthsOf('47m') || sigMonthsOf('48m') !== 48 || sigMonthsOf('60m') !== 60 || sigMonthsOf('0m') || sigMonthsOf('x') || sigPeriodLabel('1m') !== '1 Month' || sigPeriodLabel('all') !== 'All') bad.push('month parse');
       // Fall by hand: f 10%, +1 -1 -1 +1 -> 1.1, .99, .891, .9801: peak 1.1, low .891 = 19%.
       if (!near(fallPct([1, -1, -1, 1], 0.1), 100 * (1 - 0.891 / 1.1))) bad.push('fallPct ' + fallPct([1, -1, -1, 1], 0.1));
       const m = bsMonths(['2026-01-02', '2026-01-09', '2026-02-01', '2026-03-01', '2026-03-05'], [1, -0.5, -1, 2, -1]);
@@ -11553,7 +11617,7 @@ async function lpPage(errs) {
   await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && typeof signalsReady !== 'undefined', null, { timeout: 20000 });
   await page.evaluate(async () => {
     await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
-    state.ui.sigMkt = 'all';
+    state.ui.sigMkt = state.ui.mktOn = mktOn = 'all';
     await autoRefreshAlerts(true); switchTab('signals');
     Object.assign(state.ui, { sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '2R', sigTrail: { on: false }, sigStop: { mode: 'off' }, sigNews: 'keep', sigDow: '', sigGrade: '', sigEma: '', sigVol: '', sigAdx: '', sigBig: 0, sigSec: 'lp' });
     delete state.ui.sigLp; save(); renderSignalsTable();
@@ -11649,7 +11713,7 @@ async function lpExitRun() {
     const slotLp = await page.evaluate(() => {
       const bad = [], ok = (v, w) => { if (!v) bad.push(w); }, J = JSON.stringify, was = { slots: J(state.sigSlots || null), on: J(state.ui.sigSlotOn || null), lp: J(state.ui.sigLp) }, note = () => document.getElementById('sigSlotNote').textContent;
       const tot = () => { renderSignalsTable(); return withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs).reduce((a, x) => a + x.o.r, 0))); }, near = (a, b) => Math.abs(a - b) < 1e-9;
-      state.sigSlots = null; state.ui.sigSlotOn = {}; state.ui.sigLp = Object.assign({}, state.ui.sigLp, { trendline: { on: true, by: 'days', n: 4 } });
+      state.sigSlots = null; state.ui.sigSlotOn = {}; state.ui.sigMarket = 'crypto'; state.ui.sigLp = Object.assign({}, state.ui.sigLp, { trendline: { on: true, by: 'days', n: 4 } });
       const lp0 = J(sigLpOpt()), t0 = tot(); slotSave(); const s1 = slotsOf('fib')[0];
       ok(s1.cfg.sigLp && s1.cfg.sigLp.on && s1.cfg.sigLp.ex.tgt === '1R' && !s1.cfg.sigLp.trendline, 'saved ' + J(s1.cfg.sigLp)); renderSignalsTable();
       ok(!/changed since/.test(note()) && /Losing phase: .*TP 1R/.test(note()), 'note ' + note());
@@ -12768,7 +12832,7 @@ async function bestSettingsPart(label, body) {
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && typeof signalsReady !== 'undefined', null, { timeout: 20000 });
     await page.evaluate(async () => {
       await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
-      state.ui.sigMkt = 'all';
+      state.ui.sigMkt = state.ui.mktOn = mktOn = 'all';
       state.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
       await autoRefreshAlerts(true); switchTab('signals');
       Object.assign(state.ui, { sigCap: 0, sigOne: false, sigCapWin: '1d', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigCoins: '', mktFilter: '', sigTgt: '', sigHold: 'tp', sigNoFee: false, sigLvl: '', sigLvlOff: [], sigTlType: '', sigSec: 'best' });
@@ -12866,8 +12930,8 @@ async function bestSettingsRun() {
     check(!out.err, 'search failed: ' + out.err);
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
-      check(out.ids === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
-      check(out.rows === 28 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
+      check(out.ids === 'tgt,wide,sl,early,stop,part,trail,hold,chan,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
+      check(out.rows === 27 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
       check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
       check(out.rnd && out.rnd.k >= 0, 'random settings tried: ' + JSON.stringify(out.rnd));
@@ -13269,13 +13333,13 @@ async function bestSettingsOptionsRun() {
     check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
     check(modes.win && modes.win.mode === 'all' && modes.win.label === 'Win rate' && isFinite(modes.win.got) && Math.abs(modes.win.got - modes.win.byHand) < 1e-6 && modes.win.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9) && modes.win.small[0] < modes.win.small[1], 'Win rate: Every mix = the best by hand, the top list in its order, a few lucky trades rank low: ' + JSON.stringify(modes.win));
     check(modes.sure && isFinite(modes.sure.got) && modes.sure.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Sure R: the top list in its order: ' + JSON.stringify(modes.sure));
-    check(modes.keep0 === 'wide=Wide SLoffStays | chan=ChannelAll channelsStays | mkt=MarketAllStays | cap=Max tradesOffStays | one=One trade per coinOffStays | niftyvol=Nifty volatilitynot used here (Indian alerts only)Stays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Wide SL off · Channel All channels · Market All · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
+    check(modes.keep0 === 'wide=Wide SLoffStays | chan=ChannelAll channelsStays | cap=Max tradesOffStays | one=One trade per coinOffStays | niftyvol=Nifty volatilitynot used here (Indian alerts only)Stays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Wide SL off · Channel All channels · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Levels, Level, BTC day, BTC move$/.test(modes.sum0)
       && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
-      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'wide,chan,mkt,type,cap,one,niftyvol,dow,grade,news,ema,vol,adx,lp',
+      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'wide,chan,type,cap,one,niftyvol,dow,grade,news,ema,vol,adx,lp',
       'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
     check(/^🔒 Stayed as you have it: (?:Wide SL .+ · )?SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Level .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+$/.test(modes.kept) && /^Every mix · best = Total R(?: · fall under \d+%)? · \d+ of \d+ may change$/.test(modes.optLine),
       'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
-    check(modes.chips === 'tgt,wide,sl,early,stop,part,trail,hold,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.off1 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp,part' && modes.off2 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp' && modes.offRules === 'wide,type,grade,chan,mkt,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.offBack === 'wide,type,grade' && modes.offRules2 === 'type,grade,tgt,wide,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 20/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+    check(modes.chips === 'tgt,wide,sl,early,stop,part,trail,hold,chan,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.off1 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp,part' && modes.off2 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp' && modes.offRules === 'wide,mkt,type,grade,chan,asset,coins,lvls,lvl,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.offBack === 'wide,mkt,type,grade' && modes.offRules2 === 'mkt,type,grade,tgt,wide,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 19/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
     check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
     check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
     check(modes.lpEvery.mode === 'all' && !modes.lpEvery.over && modes.lpEvery.mixes === modes.lpEvery.tried && modes.lpEvery.lpSets >= 3 && isFinite(modes.lpEvery.best) && Math.abs(modes.lpEvery.best - modes.lpEvery.got) < 1e-9, 'Every mix tries the Losing phase too, = the best by hand: ' + JSON.stringify(modes.lpEvery));
@@ -13377,11 +13441,11 @@ async function bestSettingsPossible(part) {
     check(['one', 'news', 'ema', 'adx'].every(id => audit.n.most[id] > 1), 'One trade per coin, News trades, EMA and ADX had options to try: ' + JSON.stringify(audit.n.most));
     const sh = audit.shape;
     // The screenshot's view: Indian market on an NSE channel, Coins left on CoinDCX.
-    check(sh['nse|NSE 4H|dcx|mkt'] === '*Indian' && sh['nse|NSE 4H|dcx|coins'] === '*CoinDCX', 'NSE channel: no other Market, no Coins to try: ' + JSON.stringify([sh['nse|NSE 4H|dcx|mkt'], sh['nse|NSE 4H|dcx|coins']]));
+    check(!sh['nse|NSE 4H|dcx|mkt'] && sh['nse|NSE 4H|dcx|coins'] === '*CoinDCX', 'NSE channel: no other Market, no Coins to try: ' + JSON.stringify([sh['nse|NSE 4H|dcx|mkt'], sh['nse|NSE 4H|dcx|coins']]));
     check(/^All Indian channels, \*NSE 4h/.test(sh['nse|NSE 4H|dcx|chan']) && !/CRYPTO/.test(sh['nse|NSE 4H|dcx|chan']), 'Indian market: Indian channels only: ' + sh['nse|NSE 4H|dcx|chan']);
     check(sh['nse|NSE 4H|dcx|lvls'] && !/L1/.test(sh['nse|NSE 4H|dcx|lvls']), 'no level set with a level that has no alerts (NSE 4H has no L1): ' + sh['nse|NSE 4H|dcx|lvls']);
-    check(/^Crypto \(Coins CoinDCX\), \*Indian$/.test(sh['nse||dcx|mkt']), 'Indian, all channels: Crypto says the Coins pick comes back on, All folds into it: ' + sh['nse||dcx|mkt']);
-    check(sh['crypto|CRYPTO 4H||mkt'] === '*Crypto' && !/NSE/.test(sh['crypto|CRYPTO 4H||chan']) && /Top 3/.test(sh['crypto|CRYPTO 4H||coins']), 'crypto channel: its own market, its own channels, Coins to try: ' + JSON.stringify([sh['crypto|CRYPTO 4H||mkt'], sh['crypto|CRYPTO 4H||chan'], sh['crypto|CRYPTO 4H||coins']]));
+    check(!Object.keys(sh).some(k => /\|mkt$/.test(k)), 'one market at a time (v.455): the search has no Market row');
+    check(!/NSE/.test(sh['crypto|CRYPTO 4H||chan']) && /Top 3/.test(sh['crypto|CRYPTO 4H||coins']), 'crypto channel: its own market, its own channels, Coins to try: ' + JSON.stringify([sh['crypto|CRYPTO 4H||mkt'], sh['crypto|CRYPTO 4H||chan'], sh['crypto|CRYPTO 4H||coins']]));
   });
 }
 async function bestSettingsPossible1Run() { await bestSettingsPossible(0); }
@@ -13561,7 +13625,7 @@ async function checksRun() {
     const r = await page.evaluate(async () => {
       const out = {}, el = id => document.getElementById(id), wait = async f => { for (let i = 0; i < 480 && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
       window.__oldLook = false; plSync();
-      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', rlOn: true }); sigFixCoins = true; renderSignalsNow();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', rlOn: true }); sigFixCoins = true; renderSignalsNow();
       const at = new Date().toISOString(), snap = t => { state.ui.sigTgt = t; return { at, cfg: slotSnap('fib') }; };
       state.sigSlots = { fib: ['1R', '1.5R', '2R', '2.5R', '3R'].map(snap), trendline: [null, null, null, null, null] }; state.ui.sigTgt = '1R'; stratMemo = null; renderSignalsNow();
       const cfg = slotSnap('fib'), key = schKey('fib', cfg), got = () => SCH.got.get(key) || {};
@@ -13662,7 +13726,7 @@ async function mixRun() {
     const r = await page.evaluate(async () => {
       const out = {}, el = id => document.getElementById(id), wait = async f => { for (let i = 0; i < 240 && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
       window.__oldLook = false; plSync();
-      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigChan: '', mixPick: null, mixFirst: '', mixWal: false }); sigFixCoins = true; renderSignalsNow();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', mixPick: null, mixFirst: '', mixWal: false }); sigFixCoins = true; renderSignalsNow();
       const at = new Date().toISOString(), snap = (kind, t, more) => { Object.assign(state.ui, { sigKind: kind, sigTgt: t }, more); const x = { at, cfg: slotSnap(kind) }; Object.assign(state.ui, { sigLvlOff: [] }); return x; };
       state.sigSlots = { fib: [snap('fib', '1R'), snap('fib', '2R', { sigLvlOff: ['L3'] }), null, null, null], trendline: [snap('trendline', '1.5R'), null, null, null, null] }; state.ui.sigKind = 'fib'; state.ui.sigTgt = '1R'; stratMemo = null; renderSignalsNow();
       // How two trades meet.
@@ -13788,9 +13852,9 @@ async function searchLanesRun() {
       let full = false; out.idle = 0;
       const look = setInterval(() => { const h = BS.all && BS.all.helpers; if (h && BS.busy) { const n = h.filter(x => x.job).length; out.most = Math.max(out.most, n); if (n === 3) full = true; else if (full && BS.all.ways.length) out.idle++; const p = document.getElementById('sigBestProg'); if (p && p.querySelector('.bs-lane')) out.lanes = p.innerText; } }, 20);
       // The page saves its alerts while it searches (here a list cut in half): a helper goes on with the ones it was given.
-      const list0 = await idbGet(SIG_KEY), heard = sigChannel && sigChannel.onmessage; if (sigChannel) sigChannel.onmessage = null;
-      await idbPut(SIG_KEY, JSON.stringify(state.signals.filter((g, i) => i % 2))); const other = new BroadcastChannel(SIG_KEY), tell = setInterval(() => other.postMessage(1), 300);
-      out.three = await go(3); clearInterval(look); clearInterval(tell); other.close(); await idbPut(SIG_KEY, list0); if (sigChannel) sigChannel.onmessage = heard;
+      const list0 = await idbGet(sigStoreKey(mktOn)), heard = sigChannel && sigChannel.onmessage; if (sigChannel) sigChannel.onmessage = null;
+      await idbPut(sigStoreKey(mktOn), JSON.stringify(state.signals.filter((g, i) => i % 2))); const other = new BroadcastChannel(SIG_KEY), tell = setInterval(() => other.postMessage(1), 300);
+      out.three = await go(3); clearInterval(look); clearInterval(tell); other.close(); await idbPut(sigStoreKey(mktOn), list0); if (sigChannel) sigChannel.onmessage = heard;
       // Kept (v.380): the whole run, opened again; then one cut short, gone on with from other settings on the tab.
       const all1 = () => JSON.stringify([BS.res.combo, BS.res.oos, BS.res.dims, BS.res.top, BS.res.phases]), rep1 = () => { vwSet('best', 'rep'); return document.getElementById('sigBest').innerText.replace(document.querySelector('#sigBest .bs-top').innerText, ''); };
       window.__oldLook = false; plSync(); await bsPastLine; const m = BS.past[0], full0 = all1(), text0 = rep1(); out.past = [m.type, m.n, m.total];
@@ -13934,7 +13998,7 @@ async function bestSettingsViewsRun() {
       if (!r || r.err || r.tooFew) return { err: r ? r.err || 'too few: ' + r.universe : 'no result' };
       const row = id => document.querySelector('#sigBestTable tr[data-bs="' + id + '"]'), txt = id => row(id).textContent.replace(/\s+/g, ' ');
       const out = { inView, universe: r.universe, head: document.getElementById('sigBestView').innerText, coins: txt('coins'), coinsUse: !!row('coins').querySelector('button'), coinsOnly: row('coins').dataset.only === '1',
-        mkt: r.dims.find(d => d.id === 'mkt').opts.map(o => o.label).join(', '), chan: r.dims.find(d => d.id === 'chan').opts.map(o => o.label).join(', '), stop: txt('stop'), comboCoins: r.combo.lines.some(x => x.id === 'coins'),
+        mkt: r.dims.some(d => d.id === 'mkt'), chan: r.dims.find(d => d.id === 'chan').opts.map(o => o.label).join(', '), stop: txt('stop'), comboCoins: r.combo.lines.some(x => x.id === 'coins'),
         avgNowUse: [...document.querySelectorAll('#sigBestTable tr[data-bsavg]')].filter(tr => /\(now\)/.test(tr.textContent) && tr.querySelector('button')).length, stale0: !!document.getElementById('sigBestStale'), bad: [] };
       // Every Use on the card (each row's best, best Avg R, the combination) and the out-of-sample settings.
       const cfgs = [['combination', r.combo.cfg, r.combo.st.n], ['out of sample', r.oos.cfg, null]];
@@ -13953,9 +14017,9 @@ async function bestSettingsViewsRun() {
     });
     check(!ind.err, 'Indian trendline search: ' + ind.err);
     if (!ind.err) {
-      check(ind.universe === ind.inView && ind.universe >= 60 && new RegExp('^' + ind.universe + ' trendline alerts in view \\(Channel All Indian channels · Market Indian').test(ind.head) && !/Coins/.test(ind.head), 'the search starts from the alerts in view and says which: ' + JSON.stringify([ind.inView, ind.universe, ind.head.slice(0, 110)]));
+      check(ind.universe === ind.inView && ind.universe >= 60 && new RegExp('^' + ind.universe + ' trendline alerts in view \\(Channel All Indian channels · Max trades Off').test(ind.head) && !/Coins/.test(ind.head), 'the search starts from the alerts in view and says which: ' + JSON.stringify([ind.inView, ind.universe, ind.head.slice(0, 110)]));
       check(ind.coinsOnly && !ind.coinsUse && /not used: no crypto alerts in this view/.test(ind.coins) && !ind.comboCoins, 'Indian market: Coins has nothing to try, no Use, and is left out of the combination: ' + JSON.stringify([ind.coins.slice(0, 70), ind.coinsUse, ind.comboCoins]));
-      check(/Crypto \(Crypto only, Coins CoinDCX\)/.test(ind.mkt) && !/CRYPTO/.test(ind.chan) && /^All Indian channels/.test(ind.chan), 'Market and Channel options: ' + JSON.stringify([ind.mkt, ind.chan]));
+      check(!ind.mkt && !/CRYPTO/.test(ind.chan) && /^All Indian channels/.test(ind.chan), 'Market and Channel options: ' + JSON.stringify([ind.mkt, ind.chan]));
       check(/off \(BE at 1% never fires/.test(ind.stop) && ind.avgNowUse === 0, 'Now says the Move SL cannot fire; no Use on the settings you already have: ' + JSON.stringify([ind.stop.slice(0, 80), ind.avgNowUse]));
       check(ind.uses >= 4 && ind.bad.length === 0, 'every Use lands on settings the tab keeps, with alerts (' + ind.uses + '): ' + JSON.stringify(ind.bad.slice(0, 5)));
       check(!ind.stale0 && ind.stale1, 'the card says so once the settings moved (after Use): ' + JSON.stringify([ind.stale0, ind.stale1]));
@@ -14033,7 +14097,7 @@ async function bestSettingsViewsRun() {
       const half = Math.max(8, Math.round(small.universe / 2));
       check(small.universe === small.allN && small.inView < small.universe && small.universe >= 20 && small.universe < 60 && small.small && !small.widen, 'a 20-59 alert view is searched, over all dates (not the Period\'s ' + small.inView + '): ' + JSON.stringify([small.inView, small.allN, small.universe, small.small]));
       check(small.minN === half && small.minTrain === Math.max(8, Math.round(small.split.nTrain / 2)) && small.luckMin === Math.min(15, Math.max(5, Math.round(Math.min(small.split.nTrain, small.split.nTest) / 2))), 'bars scaled to the view (half the alerts): ' + JSON.stringify([small.minN, half, small.minTrain, small.luckMin, small.split]));
-      check(small.rows === 24 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
+      check(small.rows === 23 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
       check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && new RegExp('all dates \\(2026-10-\\d\\d to ' + today + '\\)').test(small.note), 'small-sample note: ' + small.note);
       // The Scanner row of Exit targets compared with Early entry on: the scanner's own results (it read 0 alerts,
       // "no scanner result for these alerts", because the early copies have none). Expected from the raw alerts.
@@ -15488,7 +15552,7 @@ async function btcDayCountsRun(seed) {
     await page.evaluate(() => { state.ui.mktFilter = ''; save(); });
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
-  if (errs.length) failures.push('BTC day counts:\n     ' + errs.join('\n     '));
+  if (errs.length) { console.log('     ' + errs.join('\n     ')); failures.push('BTC day counts:\n     ' + errs.join('\n     ')); }
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'BTC day / move rows count each option; empty view names the filter (period vs BTC day), Signals + Analysis');
 }
 
@@ -17177,7 +17241,7 @@ async function realisticRun(seed) {
     await page.evaluate(() => setSigPeriod('all')); await page.waitForTimeout(400); await ready(page);
     check(await text(page) === t3, 'All says the same as 3 months');
     // Best settings and the other sections never see them, on All either.
-    check(await page.evaluate(() => { setSigSec('overview'); return sigView.pairs.length && Math.min(...sigView.pairs.map(p => +p.signal.date.slice(0, 4))); }) === 2023, 'All shows the test years elsewhere');
+    check(await page.evaluate(() => { setSigSec('overview'); return sigView.pairs.length && Math.min(...sigView.pairs.map(p => +p.signal.date.slice(0, 4))); }) === 2020 && await page.evaluate(() => Math.min(...bsRaw(sigKind()).map(p => +p.signal.date.slice(0, 4)))) === 2023, 'All goes back to 2020 (v.455), what a search reads to 2023');
     // A saved strategy is called by its name, and not once its settings are changed.
     const nm = await page.evaluate(() => { const q = () => { setSigSec('real'); vwSet('rl', 'verdict'); return document.querySelector('#sigReal .cx-q').textContent; }, o = [q()]; slotSave(1); slotPick(1); o.push(q(), stratName('trendline', slotsOf('trendline')[0].cfg)); state.ui.sigGrade = 'A'; o.push(rlTabName()); state.ui.sigGrade = ''; return o; });
     check(nm[0] === 'Is this strategy worth it?' && nm[2] && nm[1] === 'Is ' + nm[2] + ' worth it?' && nm[3] === '', 'the strategy by its name: ' + nm);
@@ -17291,12 +17355,13 @@ const CHECKS = [
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
-  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
+  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun, mostCoinsRun,
 ];
+const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
 const names = CHECKS.map(f => f.name), only = process.argv.slice(2);   // npm test -- pushRun goalPctRun runs just those
@@ -17312,7 +17377,10 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
     const from = Date.now();
     let timer;
     const stuck = new Promise((_, no) => { timer = setTimeout(() => no(new Error('still running after ' + STUCK_MIN + ' minutes')), STUCK_MIN * 60e3); });
-    try { await Promise.race([check(fixture()), stuck]); } catch (e) { stop(check.name + ' stopped: ' + (e.stack || e)); }
+    // These checks put alerts of both markets in one list and count them by hand: the journal shows one market at a time
+    // (v.455, marketSwitchRun), so they ask for both ("all", which no button does).
+    const data = fixture(); if (MIXED.has(check.name)) Object.assign(data.ui, { mktOn: 'all', sigMkt: 'all' });
+    try { await Promise.race([check(data), stuck]); } catch (e) { stop(check.name + ' stopped: ' + (e.stack || e)); }
     clearTimeout(timer);
     took.push([check.name, seconds(from)]);
   }
