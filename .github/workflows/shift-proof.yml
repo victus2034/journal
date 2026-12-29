@@ -1,0 +1,30 @@
+name: Shift proof
+
+# Temporary (goes before any merge): the new check must fail on the page as it was, and pass on the new one.
+on:
+  push:
+    branches: [claude/iphone-page-shift-outn5u]
+    paths: ['.github/workflows/shift-proof.yml']
+
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: New page passes
+        run: npm test -- phoneDragRun phoneFitRun
+      - name: Old page fails
+        run: |
+          git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > index.html
+          if npm test -- phoneDragRun > out.txt 2>&1; then cat out.txt; echo "::error::the old page passed"; exit 1; fi
+          grep -A4 FAIL out.txt | cut -c1-400; echo "::notice::$(grep -A2 'FAIL Phone' out.txt | tail -2 | cut -c1-600 | tr '\n' ' ')"
+          git checkout index.html
+      - name: Page without the shorter name fails
+        run: |
+          sed -i 's/#c2Page{min-width:0!important;overflow:hidden!important;/#c2Page{/' index.html
+          if npm test -- phoneDragRun > out.txt 2>&1; then echo "::error::passed without the shorter name"; exit 1; fi
+          echo "::notice::$(grep -A1 'FAIL Phone' out.txt | tail -1 | cut -c1-400)"
