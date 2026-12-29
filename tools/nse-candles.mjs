@@ -159,8 +159,10 @@ export function onDailyScale(rows, days) {
   const d1 = new Map((days || []).map(r => [r[0], r])), out = [];
   byDay(rows).forEach((g, day) => {
     const d = d1.get(day), off = d && (Math.min(...g.map(r => r[3])) > d[2] * 1.1 || Math.max(...g.map(r => r[2])) < d[3] * 0.9);
-    const x = off ? d[4] / g[g.length - 1][4] : 1;
-    g.forEach(r => out.push(off ? [r[0]].concat(r.slice(1).map(v => Math.fround(v * x))) : r));
+    // Only some of the day's rows on another scale (BOSCHLTD 17 Jul 2026: 4x its price but for three hours): those alone.
+    const far = d ? g.filter(r => r[3] > d[2] * 1.3 || r[2] < d[3] * 0.7) : [], some = !off && far.length > 0, last = g[g.length - 1];
+    const x = off || (some && far.includes(last)) ? d[4] / last[4] : some ? (d[2] + d[3]) / (Math.max(...far.map(r => r[2])) + Math.min(...far.map(r => r[3]))) : 1;
+    g.forEach(r => out.push(off || (some && far.includes(r)) ? [r[0]].concat(r.slice(1).map(v => Math.fround(v * x))) : r));
   });
   return out;
 }
@@ -177,6 +179,18 @@ export function unfilled(rows, days) {
   const d1 = new Map((days || []).map(r => [r[0], r])), out = [];
   byDay(rows).forEach((g, day) => { const d = d1.get(day); if (!(d && g.length === 1 && g[0].every((v, i) => v === d[i]))) out.push(...g); });
   return out;
+}
+// Pure: the last days' daily candles Yahoo leaves out (between midnight and the next open it has none for the session just
+// over, on every stock at once: the run of 29 Dec 2026 02:20 IST had no 28 Dec), built from that day's 60m rows. days: Yahoo's
+// { t ms, o, h, l, c }. The next run's read takes its place once Yahoo has the day.
+export function addLastDays(days, rows, now) {
+  const have = new Set(days.map(k => candleStart(k.t, '1D'))), add = [];
+  byDay(rows).forEach((g, day) => {
+    const t = day * 1000, w = ist(t).dow;
+    if (have.has(t) || t < now - 7 * DAY || w === 0 || w === 6 || g.filter(r => r[2] > r[3]).length < 2) return;
+    add.push({ t, o: g[0][1], h: Math.max(...g.map(r => r[2])), l: Math.min(...g.map(r => r[3])), c: g[g.length - 1][4] });
+  });
+  return add.length ? days.concat(add).sort((a, b) => a.t - b.t) : days;
 }
 // The previous IST month's first day: candles before it go to the ".a" file.
 export function cutOf(now) { const p = ist(now); return atIst(p.y, p.m - 1, 1, 0) / 1000; }
@@ -197,8 +211,9 @@ export async function main(now = Date.now()) {
     while (todo.length) {
       const s = todo.shift();
       try {
-        const [h1, d1] = [await yahoo(s, '60m', h1From, now), await yahoo(s, '1d', from['1M'], now)];
-        if (!h1.length && !d1.length) { kept++; continue; }
+        const h1 = await yahoo(s, '60m', h1From, now), days = await yahoo(s, '1d', from['1M'], now);
+        if (!h1.length && !days.length) { kept++; continue; }
+        const d1 = days.length ? addLastDays(days, noTicks(h1.map(k => [k.t / 1000, k.o, k.h, k.l, k.c])), now) : days;
         const fresh = {
           '60': h1.filter(k => k.t >= from['60']).map(k => [k.t / 1000, k.o, k.h, k.l, k.c]),
           '4H': build(h1.filter(k => k.t >= from['4H']), '4H'),
