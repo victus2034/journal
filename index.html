@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.448">
+  <meta name="app-version" content="2026-12-29.449">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1219,6 +1219,7 @@
       #plLogT [data-l="Entry"]{grid-area:1/4}#plLogT [data-l="Filled"]{grid-area:2/4}#plLogT [data-l="Stop"]{grid-area:1/5}#plLogT [data-l="Exit"]{grid-area:2/5}#plLogT [data-l="Target"]{grid-area:1/6}#plLogT [data-l="Exit reason"]{grid-area:2/6;text-align:right}
       #plLogT [data-l="Status"]{grid-area:1/7;padding-left:.8rem!important}#plLogT [data-l="R"]{grid-area:1/8}#plLogT [data-l="My P&L"]{grid-area:2/8}
       #plLogT td:is([data-l="Alert (IST)"],[data-l="TF"],[data-l="Filled"],[data-l="Exit reason"]){color:var(--mut)}
+      #plLogT.lg-t [data-l="Filled"]{grid-area:1/4/2/6;color:inherit}#plLogT.lg-t [data-l="Exited"]{grid-area:2/4/3/6}#plLogT.lg-t [data-l="Held"]{grid-area:1/6}
       /* Top coins: two lines to a group and to the head */
       #plTcT,#plTcT :is(thead,tbody){display:block}
       #plTcT tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) 52px 44px 56px 118px 126px 66px;gap:.12rem .5rem;padding:.45rem .8rem;border-top:1px solid var(--line);align-items:center}#plTcT:not(:has(.rs)) tr{grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 56px 56px 64px 124px 0 64px}#plTcT thead tr{border-top:0;background:var(--inset)}
@@ -1660,6 +1661,7 @@
       #plLogT td[data-l="Target"]{order:11}
       #plLogT td[data-l="Exit"]{order:12}
       #plLogT td[data-l="Filled"]{order:13}
+      #plLogT td[data-l="Exited"]{order:14}#plLogT td[data-l="Held"]{order:14}#plLogT.lg-t td[data-l="Filled"]::before{display:block}
       #plLogT td[data-l="Level"]{order:14}
       #plLogT td[data-l="Exit reason"]{order:15;grid-column:span 2}
       #plLogT td:is([data-l="Filled"],[data-l="Level"],[data-l="Exit reason"],[data-l="My P&L"])::before{display:inline;margin-right:.3rem}
@@ -32523,6 +32525,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.449', pr: 352, title: 'Alert log: how long each trade was held', pts: ['Every trade shows the day and time it filled, the day and time it exited, and how long it was held.', 'Pick a setup to see only its trades. A small table on top gives each setup its trades, win rate, net result and the usual time to a win or a loss.', 'Entry, stop, target and exit price are hidden. Show prices brings them back.'] },
       { v: '2026-12-29.448', pr: 351, title: 'Compare: how much the strategies trade the same', pts: ['New block How much the trades match: for each strategy, how many of its trades the others and the live Auto trade strategy take too, in % and in trades.', 'Same alerts as now stands against the strategy Auto trade runs now, not the first column. Change it in Auto trade and this row follows.', 'It uses the dates you pick under Results over.'] },
       { v: '2026-12-29.447', pr: 350, title: 'Star your favourite strategies', pts: ['Signals → Saved: a star stands in front of every saved strategy. Tap it to mark a favourite, tap again to take it off. It works on locked ones too and does not open the strategy.', 'You can star more than one. The order stays as it is, and the stars sync to your other devices.', 'Long names show in full.'] },
       { v: '2026-12-29.446', pr: 349, title: 'A cleaner look on every page', pts: ['One big number with its chart, then plain rows. The menu stands at the side, on an iPhone it is five buttons below. Every page, view and number is still there.', 'Signals: alert type, dates, filters and saved strategies are small menus beside the title. Auto trade has its own place in the menu.', 'From the audit: a trade that runs into a day or more with no candles is now No price data, not a win or a loss (up to 4 trades in 9,500).'] },
@@ -33543,7 +33546,29 @@
     }
 
     // ---- Alert log ----
-    let plLog = { f: 'all', q: '', old: false, page: 0, pairs: [] };
+    let plLog = { f: 'all', q: '', s: '', old: false, page: 0, pairs: [] };
+    // When a trade filled, when it closed (ms) and the minutes between (v.449, lakky 2026-12-29: "on what day it got filled and on what
+    // day it exited ... how much time it takes to hit an SL or a TP"). NaN / null where the price walk or the scanner kept no time.
+    function plLogTimes(g, o, tg) {
+      const w = tg ? tgtPath(g) : null, ft = w && isFinite(w.ft) ? w.ft : g.fillTs ? g.fillTs * 1000 : NaN, held = o && isFinite(ft) ? demoHoldOf(o, g) : null;
+      return { ft, xt: held != null ? ft + held * 60000 : NaN, held };
+    }
+    // An exit in the candle it filled in has no measured time.
+    const plLogHeld = m => m == null ? '—' : m < 1 ? 'same candle' : btHeld(Math.round(m));
+    const plLogDay = ms => { const d = new Date(ms + 330 * 60000).toISOString(); return (fmtDayYr(d.slice(0, 10)) + ' ' + d.slice(11, 16)).replace(/ /g, '\u00a0'); };
+    const plLogSetup = g => plSetup(g).trim();
+    // Each setup's results, one row each; a tap keeps only that setup in the log.
+    function plLogBySetup(all, tg) {
+      const by = {}, mid = a => { if (!a.length) return null; a.sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+      const add = (k, x, h) => { const b = by[k] || (by[k] = { n: 0, w: 0, tot: 0, hw: [], hl: [] }); if (!x.o) return; b.n++; b.tot += x.o.r; if (x.s[0] === 'won') b.w++; if (h != null) { if (x.s[0] === 'won') b.hw.push(h); else if (x.s[0] === 'lost') b.hl.push(h); } };
+      all.forEach(x => { const h = x.o ? plLogTimes(x.pr.signal, x.o, tg).held : null; add('', x, h); add(x.k, x, h); });
+      const ks = Object.keys(by).filter(Boolean).sort((a, b) => by[b].n - by[a].n || (a < b ? -1 : 1));
+      if (!ks.length) return '';
+      const row = k => { const b = by[k]; return { cls: plLog.s === k ? 'on' : '', attr: 'data-pls="' + esc(k) + '" onclick="plLogSet(\'s\',this.dataset.pls)"',
+        cells: ['<button type="button" class="pl-a" aria-pressed="' + (plLog.s === k) + '">' + esc(k || 'All setups') + '</button>', b.n, b.n ? plPct(b.w / b.n * 100) : '—', b.n ? plRv(b.tot / b.n) + 'R' : '—', b.n ? plRv(b.tot) + 'R' : '—', plLogHeld(mid(b.hw)), plLogHeld(mid(b.hl))] }; };
+      return plTbl([['Setup'], ['Trades', 1], ['Win rate', 1], ['Avg trade', 1], ['Net result', 1], ['Time to win', 1, 'title="The middle one of the winning trades: half closed sooner, half later"'], ['Time to loss', 1, 'title="The middle one of the losing trades: half closed sooner, half later"']],
+        (ks.length > 1 ? [''] : []).concat(ks).map(row), { id: 'plLogS', cls: 'pl-stack t1 vt go', whole: true });
+    }
     function plLogSet(k, v) { plLog[k] = v; if (k !== 'page') plLog.page = 0; if (k === 'old' && v && sigView && sigView.calLater) { renderSignalsTable(); return; } plAlertsDraw(); }
     const plAlertsDrawRaw = () => withOutcomeCache(() => inSigScope(plAlertsDraw0));
     // Drawn when the Alerts section is open (SIG_LAZY.alerts), not on every redraw behind another section (v.348).
@@ -33552,19 +33577,22 @@
     function plAlertsDraw0() {
       const host = plHost('alerts'); if (!host) return;
       document.querySelector('#view-signals [data-sigsec="alerts"]').classList.toggle('pl-old', !!plLog.old);
-      const all = plLog.pairs.map(pr => ({ pr, s: plState(pr), o: outcomeOf(pr) }));
+      const tg = sigTgt(), q = plLog.q.trim().toUpperCase();
+      // The coin searched counts in the setups' results, and the coin and the setup in the chips.
+      const every = plLog.pairs.map(pr => ({ pr, s: plState(pr), o: outcomeOf(pr), k: plLogSetup(pr.signal) }));
+      const coin = q ? every.filter(x => String(x.pr.signal.symbol || '').toUpperCase().indexOf(q) !== -1) : every;
+      const setups = Array.from(new Set(every.map(x => x.k))).sort();
+      if (plLog.s && !setups.includes(plLog.s)) plLog.s = '';
+      const all = plLog.s ? coin.filter(x => x.k === plLog.s) : coin, pxOn = state.ui.plLogPx === true;
       // Every alert is in one chip besides All (Open: also those waiting for their entry), so the chips add up to it.
       const inF = (x, k) => k === 'all' || x.s[0] === k || (k === 'open' && x.s[0] === 'wait'), cnt = {};
       all.forEach(x => { const k = x.s[0] === 'wait' ? 'open' : x.s[0]; cnt[k] = (cnt[k] || 0) + 1; });
       const n = k => k === 'all' ? all.length : cnt[k] || 0;
       const F = [['all', 'All'], ['open', 'Open'], ['won', 'Won'], ['lost', 'Lost'], ['be', 'Break-even'], ['unf', 'Unfilled'], ['none', 'No result']].filter(f => (f[0] !== 'be' && f[0] !== 'none') || plLog.f === f[0] || n(f[0]));
-      const q = plLog.q.trim().toUpperCase();
-      let xs = all.filter(x => inF(x, plLog.f));
-      if (q) xs = xs.filter(x => String(x.pr.signal.symbol || '').toUpperCase().indexOf(q) !== -1);
+      const xs = all.filter(x => inF(x, plLog.f));
       const asc = state.ui.plLogAsc === true;
       xs.sort((a, b) => { const x = sbtWhen(a.pr.signal), y = sbtWhen(b.pr.signal); return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
       const PER = 12, pages = Math.max(1, Math.ceil(xs.length / PER)), pg = Math.min(plLog.page, pages - 1), shown = xs.slice(pg * PER, pg * PER + PER);
-      const tg = sigTgt();
       const tgtOf = g => { const e = signalEntry(g), s = g.stop; if (s == null || !isFinite(e) || !isFinite(s)) return null; const d = g.side === 'short' ? -1 : 1; return tg && tg.p ? e * (1 + d * tg.p / 100) : e + d * Math.abs(e - s) * (tg && tg.r ? tgtROf(tg, planSlPct(g) || 0) : 1); };
       const fillOf = pr => { const g = pr.signal; if (tg) { const w = tgtPath(g); if (w && isFinite(w.ft)) { const d = new Date(w.ft + 330 * 60000); return d.toISOString().slice(11, 16); } } return g.fillTs ? new Date(g.fillTs * 1000 + 330 * 60000).toISOString().slice(11, 16) : tgtFilled(pr) === true ? 'yes' : '—'; };
       const dpOf = g => { const v = Math.abs(+signalEntry(g)); return !isFinite(v) || !v ? 2 : v >= 1000 ? 2 : Math.min(6, Math.max(2, 4 - Math.floor(Math.log10(v)))); }, px = (g, v) => v == null || !isFinite(v) ? '—' : (+v).toFixed(dpOf(g));
@@ -33574,7 +33602,7 @@
       // trade live since 1 nov": TRX was truly open, it turned 0.4% before its target, but the row was all dashes and read as a fault).
       const openOf = x => {
         if (x.s[0] !== 'open') return null;
-        const g = x.pr.signal, w = tg ? tgtPath(g) : null, from = w && isFinite(w.ft) ? w.ft : g.fillTs ? g.fillTs * 1000 : NaN, days = Math.floor((Date.now() - from) / 864e5), out = { days: days >= 1 ? cxN(days, 'day') : '' };
+        const g = x.pr.signal, w = tg ? tgtPath(g) : null, from = w && isFinite(w.ft) ? w.ft : g.fillTs ? g.fillTs * 1000 : NaN, days = Math.floor((Date.now() - from) / 864e5), out = { run: (Date.now() - from) / 60000, days: days >= 1 ? cxN(days, 'day') : '' };
         const o = w && !w.none ? tgtScore(g, w, tg, sigNoFee(), sigStopMove(), sigTrail(), sigPart(), true) : null, e = g.eePct && g.eeBase > 0 ? g.eeBase : signalEntry(g), risk = Math.abs(e - g.stop) / e;
         if (!o || !isFinite(o.r) || !(risk > 0) || !isFinite(w.e)) return out;
         // Its candles are still being read (month by month), or the coin has none after that day: no old price as the price now.
@@ -33587,18 +33615,24 @@
         const op = openOf(x);
         const g = x.pr.signal, mo = myOutcome(x.pr), t = x.pr.trade, pnl = t ? pnlIn(t, viewCur()) : null;
         const lb = x.o ? x.o.label || g.outcome || '' : x.s[0] === 'unf' ? 'Expired' : '—';
-        return [esc(fmtDayYr(g.date).replace(' ', '\u00a0') + ' ' + (g.time || '')), '<b>' + plSym(g.symbol) + '</b>', plTf(g), esc(plSetup(g).replace(/ L\d$/, ''))].concat(fibOn ? [esc((g.kind === 'fib' && (fibGeom(g) || {}).entryLevel) || '—')] : []).concat([plSide(g),
-          px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), tg && x.s[0] === 'none' ? '—' : esc(fillOf(x.pr)), op && op.px ? '<span class="text-slate-400" title="The last price read: this trade is still running">now ' + px(g, op.px) + '</span>' : exitPx(g, x.o),
-          op && op.upTo ? 'Prices read up to ' + esc(op.upTo) : op ? '<span title="Neither its stop nor its target has traded yet">Not hit yet' + (op.best != null ? ' · best ' + rfmt(op.best) : '') + '</span>' : esc(EXN[lb] || lb), plDot(op && op.days ? [x.s[0], x.s[1] + ' · ' + op.days, x.s[2]] : x.s),
+        const tm = plLogTimes(g, x.o, tg), at = v => isFinite(v) ? plLogDay(v) : '—', live = x.s[0] === 'open', dead = x.s[0] === 'none' || x.s[0] === 'unf' || x.s[0] === 'wait';
+        const when = () => [dead ? '—' : at(tm.ft), live ? '<span class="text-slate-400">Still open</span>' : at(tm.xt),
+          live ? (op && op.run >= 1 && !op.upTo ? '<span class="text-slate-400" title="Still running: its time so far">' + plLogHeld(op.run) + '</span>' : '—') : plLogHeld(tm.held)];
+        const prices = () => [px(g, signalEntry(g)), px(g, g.stop), px(g, tgtOf(g)), tg && x.s[0] === 'none' ? '—' : esc(fillOf(x.pr)), op && op.px ? '<span class="text-slate-400" title="The last price read: this trade is still running">now ' + px(g, op.px) + '</span>' : exitPx(g, x.o)];
+        return [esc(fmtDayYr(g.date).replace(' ', '\u00a0') + ' ' + (g.time || '')), '<b>' + plSym(g.symbol) + '</b>', plTf(g), esc(plSetup(g).replace(/ L\d$/, ''))].concat(fibOn ? [esc((g.kind === 'fib' && (fibGeom(g) || {}).entryLevel) || '—')] : []).concat([plSide(g)], pxOn ? prices() : when(), [
+          op && op.upTo ? 'Prices read up to ' + esc(op.upTo) : op ? '<span title="Neither its stop nor its target has traded yet">Not hit yet' + (op.best != null ? ' · best ' + rfmt(op.best) : '') + '</span>' : esc(EXN[lb] || lb), plDot(pxOn && op && op.days ? [x.s[0], x.s[1] + ' · ' + op.days, x.s[2]] : x.s),
           x.o ? plRv(x.o.r) : op && op.r != null ? '<span title="If it closed at the last price read, fees counted. Not in the totals until it closes">' + plRv(op.r) + ' now</span>' : '—', t ? '<span class="' + plTone(pnl) + '" title="Your trade' + (mo ? ': ' + rfmt(mo.r) : '') + '">' + (pnl == null || !isFinite(pnl) ? 'taken' : signedMoney(pnl, viewCur())) + '</span>' : '—']);
       });
       host.innerHTML = plSec('Alert log', all.length + ' alerts · showing ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length),
-        '<div class="pl-box pl-ctl"><div class="pl-seg">' + F.map(f => plChip(plLog.f === f[0], f[1] + ' ' + n(f[0]), "plLogSet('f','" + f[0] + "')", 'data-plf="' + f[0] + '"')).join('') + '</div>'
+        plLogBySetup(coin, tg)
+        + '<div class="pl-box pl-ctl"><div class="pl-seg">' + F.map(f => plChip(plLog.f === f[0], f[1] + ' ' + n(f[0]), "plLogSet('f','" + f[0] + "')", 'data-plf="' + f[0] + '"')).join('') + '</div>'
+        + '<label class="pl-sel"><select id="plLogSel" aria-label="Setup" class="fsel-s' + (plLog.s ? ' set' : '') + '" onchange="plLogSet(\'s\',this.value)"><option value="">All setups</option>' + setups.map(k => '<option value="' + esc(k) + '"' + (k === plLog.s ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></label>'
         + '<input id="plLogQ" class="pl-in" placeholder="Search symbol" value="' + esc(plLog.q) + '" oninput="plLog.q=this.value;plLog.page=0;clearTimeout(plLog.t);plLog.t=setTimeout(()=>{plAlertsDraw();const i=document.getElementById(\'plLogQ\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">'
         + '<button type="button" class="pl-btn" onclick="state.ui.plLogAsc=!(state.ui.plLogAsc===true);save();plAlertsDraw()">' + (asc ? 'Oldest first ▴' : 'Newest first ▾') + '</button>'
+        + '<button type="button" class="pl-btn" id="plLogPx" onclick="state.ui.plLogPx=!(state.ui.plLogPx===true);save();plAlertsDraw()">' + (pxOn ? 'Hide prices' : 'Show prices') + '</button>'
         + '<button type="button" class="pl-btn" onclick="exportSigBacktestCsv()">Export CSV</button>'
         + '<button type="button" class="pl-btn" id="plLogOld" onclick="plLogSet(\'old\',!plLog.old)">' + (plLog.old ? 'Hide calendar + trade links' : 'Calendar + trade links') + '</button></div>'
-        + plTbl([['Alert (IST)'], ['Symbol'], ['TF'], ['Setup']].concat(fibOn ? [['Level']] : []).concat([['Side'], ['Entry', 1], ['Stop', 1], ['Target', 1], ['Filled', 1], ['Exit', 1], ['Exit reason'], ['Status'], ['R', 1], ['My P&L', 1]]), rows, { id: 'plLogT', cls: 'tight pl-stack', empty: 'No alerts match.' })
+        + plTbl([['Alert (IST)'], ['Symbol'], ['TF'], ['Setup']].concat(fibOn ? [['Level']] : []).concat([['Side']], pxOn ? [['Entry', 1], ['Stop', 1], ['Target', 1], ['Filled', 1], ['Exit', 1]] : [['Filled'], ['Exited'], ['Held', 1]], [['Exit reason'], ['Status'], ['R', 1], ['My P&L', 1]]), rows, { id: 'plLogT', cls: 'tight pl-stack' + (pxOn ? '' : ' lg-t'), empty: 'No alerts match.' })
         + '<div class="pl-pager"><span>Rows ' + (xs.length ? pg * PER + 1 : 0) + '–' + (pg * PER + shown.length) + ' of ' + xs.length + '</span><span>'
         + (pg > 0 ? '<button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg - 1) + ')">‹ Prev</button>' : '') + (pg < pages - 1 ? ' <button type="button" class="pl-a" onclick="plLogSet(\'page\',' + (pg + 1) + ')">Next ›</button>' : '') + '</span></div>');
     }
