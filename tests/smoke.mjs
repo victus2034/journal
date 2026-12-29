@@ -3065,7 +3065,7 @@ async function bestDaysRun(seed) {
     // Best mix | yours | best for the kind (trades, Net R) | alerts. Five pairs of weeks; on bearish days with the phase on a pair is 2 trades -2R, then
     // 5 +4R, or 4 +5R at one trade a day (Monday's second trade out). BTC day Bearish on the tab would leave the phase without Friday's
     // win, so Use keeps All days there. The newest 40% are the last two pairs.
-    const no = (r, n, one) => 'No: keep one setting for every day. On the newest bullish and bearish days a setting for each made +' + r + '.00R on ' + n + ' trades, one for all days +' + one + '.00R on ' + n + '.', fair = (r, n) => '✅ Holds up Found on the older 60% only, +' + r + 'R a trade on the newest 40% (' + n + ' trades).';
+    const no = (r, n, one) => 'No: keep one setting for every day. On the newest bullish and bearish days a setting for each made +' + r + '.00R on ' + n + ' trades, one for all days +' + one + '.00R on ' + n + '.', fair = (r, n) => '✓ Holds up Found on the older 60% only, +' + r + 'R a trade on the newest 40% (' + n + ' trades).';
     is(await read(true, { cap: ['', '1/1d'] }), { bad: [], bull: '20 +10.00 | 20 +10.00 | 20 +10.00 | 20 alerts', bear: '30 +15.00 | 35 +10.00 | 30 +15.00 | 35 alerts', side: '10 0.00 | 10 0.00 | 0 — | 10 alerts', fair: fair('0.50', 12), set: 'Max trades 1 trade per day (BTC day stays on All days: its Losing phase counts every day)',
       a: no(10, 20, 10), best: '60 25', use: 'All days, 1, 30 15, 60 25' }, 'with the phase');
     // Without it nothing hangs on the other days: a pair is 9 trades +6R (8 +7R), and Use picks Bearish.
@@ -3348,8 +3348,8 @@ async function homeVsMeRun(seed) {
       switchTab('signals'); renderAll();
     });
     // Entry vs alert: 6.968 for 6.95 = +0.26%, 0.10519 for 0.105 = +0.18%, 0 = +0.15% on average. % = the price move, yours after fees.
-    const four = ['20 Nov 06:30 | DOGE | LONG | Support TL 1D | +0.00% | still open | +0.96 +4.79% | — | The alert is still open', '20 Nov 05:30 | SUI | LONG | Support TL 1D | +0.00% | −1.00 −2.86% | +0.79 +2.26% | +1.79 +5.12% | Better than the alert',
-      '20 Nov 04:30 | ENA | LONG | Support TL 1D | +0.18% | −1.00 −11.43% | −1.05 −11.86% | −0.05 −0.43% | As planned', '18 Nov 21:32 | AVAX | LONG | Support TL 1D | +0.26% | +2.00 +5.76% | +0.68 +1.86% | −1.32 −3.89% | Closed early at +0.7R'];
+    const four = ['20 Nov 06:30 | DOGE | Long | Support TL 1D | +0.00% | still open | +0.96 +4.79% | — | The alert is still open', '20 Nov 05:30 | SUI | Long | Support TL 1D | +0.00% | −1.00 −2.86% | +0.79 +2.26% | +1.79 +5.12% | Better than the alert',
+      '20 Nov 04:30 | ENA | Long | Support TL 1D | +0.18% | −1.00 −11.43% | −1.05 −11.86% | −0.05 −0.43% | As planned', '18 Nov 21:32 | AVAX | Long | Support TL 1D | +0.26% | +2.00 +5.76% | +0.68 +1.86% | −1.32 −3.89% | Closed early at +0.7R'];
     const nums = ['Matched trades 3 you took an alert', 'Alerts, as planned 0.00R the same 3 · −8.53%', 'Your result +0.43R your real fills · −7.74%', 'Difference +0.43R +0.14R a trade', 'Entry vs alert +0.15% worse price on average'], both = 'The numbers are the 3 with a result on both sides; the other one is in the table too.';
     let w = await vs();
     is([w.kpi, w.rows, w.say], [nums, four, both], 'alert vs my trade');
@@ -9815,7 +9815,7 @@ async function proLapRun() {
     check(/^now /.test(lvRow[9]) && Math.abs(num(lvRow[9]) / lv.px - 1) < 1e-4 && /^Not hit yet · best /.test(lvRow[10]) && Math.abs(num(lvRow[10].split('best ')[1]) - lv.best) < 0.006 && Math.abs(num(lvRow[12]) - lv.r) < 0.006 && / now$/.test(lvRow[12])
       && lvRow[11] === 'Open' + (lv.days ? ' · ' + lv.days + (lv.days === 1 ? ' day' : ' days') : ''), 'open row: days, price now, best and R now: ' + JSON.stringify([lvRow, lv]));
     check(/\|—\|Prices read up to \d+ \w+\|Open\|—\|/.test(opn.own.part), 'open row with candles read part of the way: ' + opn.own.part);
-    check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*LONG\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
+    check(!opn.near.open.some(r => /UNI/.test(r)) && opn.near.none.some(r => /^12 Apr 2023 .*UNI.*Long\|5\.7620\|—\|—\|—\|—\|—\|No price data/.test(r)), 'Exit 2R with the SL on a candle, no candles = no stop, no target, not open: ' + JSON.stringify(opn.near));
     // Demo account, Estimator, Best settings (v.265): laid out like the mocks, numbers straight from their engines.
     await page.evaluate(() => setSigSec('demo'));
     await page.waitForTimeout(500);
