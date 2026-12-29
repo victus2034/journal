@@ -11,7 +11,7 @@ await __sample();
 if(C==='home')switchTab('dashboard');if(C==='big'){state.accounts.forEach(a=>{a.name='CoinDCX Futures main account of the year';a.currency='INR';a.startBalance=123456789});renderAll();}
 await new Promise(r=>setTimeout(r,500));if(C==='menu')document.getElementById('c2SlotD').open=true;scrollTo(0,0);say('READY')}catch(e){say('READY',{err:e.message})}
 let was='';setInterval(()=>{const D=document.documentElement,v=visualViewport,q=s=>{const e=document.querySelector(s);return e&&e.getClientRects().length?Math.round(e.getBoundingClientRect().left):null},k=[scrollX,scrollY,v.pageLeft,v.offsetLeft,v.scale,D.scrollWidth,innerWidth,q('#c2Top'),q('main'),q('#mobileNav')].map(x=>x==null?x:Math.round(x*100)/100),j=k.join();if(j!==was){was=j;fetch('/log',{method:'POST',body:JSON.stringify({c:location.search,k})}).catch(()=>{})}},120)});})();`;
-const VS = fs.existsSync(path.join(ROOT, 'old.html')) ? ['old', 'new'] : ['old'], CASES = VS.flatMap(v => ['plain-turn', 'menu', 'big', 'home'].map(c => 'v=' + v + '&c=' + c));
+const VS = fs.existsSync(path.join(ROOT, 'old.html')) ? ['old', 'new'] : ['old'], CASES = VS.flatMap(v => ['plain-turn', 'big', 'home'].map(c => 'v=' + v + '&c=' + c));
 let dev = null, cur = '', from = 0;
 hook.fn = (u, send) => {
   if (u.pathname === '/cases') { send(CASES.join('\n')); return true; }

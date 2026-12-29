@@ -7,11 +7,11 @@ on:
     paths: ['tools/shift/**', '.github/workflows/shift-probe.yml']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   iphone:
-    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-26, macos-15] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:
@@ -19,4 +19,6 @@ jobs:
       - run: git fetch -q --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && if cmp -s old.html index.html; then rm old.html; fi
       - run: SIM_OUT=sim-${{ matrix.mac }} node tools/shift/sim.mjs
       - if: always()
-        run: bash tools/shift/keep.sh sim-${{ matrix.mac }}
+        run: |
+          cd shift-out/sim-${{ matrix.mac }} && sed 's/^/SIM /' sim.json | cut -c1-900
+          for f in *-right.jpg *-right-after-turn.jpg; do sips -Z 700 "$f" --out s.jpg >/dev/null && echo "JPG $f $(base64 -i s.jpg | tr -d '\n')"; done
