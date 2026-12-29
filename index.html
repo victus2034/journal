@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.446">
+  <meta name="app-version" content="2026-12-29.448">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -27783,9 +27783,28 @@
         const cov = sigCover(sigSpanOf(base), range), from = range.from || cov.from, to = range.to || cov.to, days = spanDays(cov.from, cov.to);
         return { st: sigRunStats(rs), alerts: pairs.length, totPct: ps.length ? sum(ps) : null, avgPct: ps.length ? sum(ps) / ps.length : null, filled, unfilled,
           open: sigOpenNow(pairs).n, wait: walk.length + waitSl.length, ind, weeks: days ? days / 7 : null, from, to,
-          ids: new Set(pairs.map(pr => String(pr.signal.id))), rows: rows.map(x => ({ d: x.pr.signal.date || "", r: x.o.r })), set: slotCmpSettings(kind, cfg) };
+          ids: new Set(pairs.map(pr => String(pr.signal.id))), rows: rows.map(x => ({ id: String(x.pr.signal.id), d: x.pr.signal.date || "", r: x.o.r })), set: slotCmpSettings(kind, cfg) };
       })));
     }
+    // How much the strategies trade the same (lakky, 2026-12-29: "replace same alert as trendline grade A to like current auto trade
+    // strategy ... a table which shows how much each strategy matches all the trades with each other"). The rows: what the live bot runs on
+    // this tab (schLives; a column of its own settings stands for it), then every column. The runs over the picked dates; Own period with
+    // different saved Periods reads all dates, or two strategies would differ by their dates alone.
+    function slotCmpMatch(kind, cols, now, per, over) {
+      const cfgOf = c => c.n ? c.s.cfg : now, C = cols.map(c => ({ c, key: stratKey(kind, cfgOf(c)) })), live = [];
+      schLives(kind).forEach(l => { const key = stratKey(kind, l.cfg), x = C.find(y => y.key === key); if (!live.some(y => y.key === key)) live.push({ key, name: x ? x.c.name : l.name, cfg: l.cfg, c: x ? x.c : null }); });
+      const all = per === "own" && new Set(cols.map(cfgOf).concat(live.map(l => l.cfg)).map(g => { const p = g.sigPeriod || {}; return JSON.stringify([p.mode || "all", p.mode === "custom" ? [p.from || "", p.to || ""] : 0]); })).size > 1;
+      const set = res => res ? { al: res.ids, tr: new Set(res.rows.map(x => x.id)) } : null, runOf = c => all ? c.all : c.res;
+      let wait = 0;
+      const rows = live.map(l => {
+        let res = l.c ? runOf(l.c) : null;
+        if (!l.c) { try { res = slotCmpRun(kind, l.cfg, all ? "all" : over); wait += res.wait; } catch (e) { res = null; } }
+        return { name: l.name, live: true, c: l.c, s: set(res) };
+      }).concat(C.filter(y => !live.some(l => l.c === y.c)).map(y => ({ name: y.c.name, live: false, c: y.c, s: set(runOf(y.c)) })));
+      return { all, wait, rows, cols: cols.map(c => set(runOf(c))) };
+    }
+    // How many of a are in b too: { n, of, pct }, or null when a has none.
+    function slotCmpShare(a, b) { if (!a || !b || !a.size) return null; let n = 0; a.forEach(x => { if (b.has(x)) n++; }); return { n, of: a.size, pct: n / a.size * 100 }; }
     function slotCmpDraw() {
       clearTimeout(slotCmpT); slotCmpT = 0;
       if (!slotCmpOpen) schWant("cmp", []);
@@ -27837,13 +27856,16 @@
         ["Longest win streak", c => c.st.n ? c.st.maxWs : null, v => v + "", 1], ["Longest losing streak", c => c.st.n ? c.st.maxLs : null, v => v + "", -1],
         ["SQN", c => c.st.sqn, v => v.toFixed(2), 1], ["Open now", c => c.open, v => v + "", 0], ["Alerts", c => c.alerts, v => v + "", 0, null, c => c.from ? fmtSpan(c.from, c.to) : ""]
       ];
-      if (cols.length > 1 && cols[0].res) M.push(["Same alerts as " + cols[0].name, (c, i) => i ? (c.ids.size ? [...c.ids].filter(x => cols[0].res.ids.has(x)).length / c.ids.size * 100 : null) : null, v => v.toFixed(0) + "%", 0]);
+      // Against the live strategy, or the first column while Auto trade has none on this tab.
+      const mt = slotCmpMatch(kind, cols, now, per, over), al = (x, i) => cols[i] === x.c || !mt.cols[i] || !x.s ? null : slotCmpShare(mt.cols[i].al, x.s.al);
+      const ref = mt.rows.filter(x => x.live); if (!ref.length && cols.length > 1) ref.push(mt.rows[0]);
+      ref.forEach(x => M.push(["Same alerts as " + (x.live ? "Auto trade now: " : "") + x.name, (c, i) => { const v = al(x, i); return v && v.pct; }, v => v.toFixed(0) + "%", 0, null, (c, i) => { const v = al(x, i); return v ? v.n + " of " + v.of + " alerts" : cols[i] === x.c && x.live ? "the live strategy" : ""; }]));
       const best = (vals, b) => { if (!b || cols.length < 2) return null; const ok = vals.filter(v => v != null && isFinite(v)); if (ok.length < 2) return null; const m = b > 0 ? Math.max(...ok) : Math.min(...ok); return ok.filter(v => v === m).length === ok.length ? null : m; };
       let resHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Results · ' + (per === "own" ? "each slot's own period" : per === "mc" ? "Most coins, " + mcSay : SLOT_CMP_PERS.find(x => x[0] === per)[1] === "All" ? "all dates" : "last " + SLOT_CMP_PERS.find(x => x[0] === per)[1].replace("M", " months").replace(/^1 months/, "1 month")) + '</td></tr>';
       M.forEach(m => {
         const vals = cols.map((c, i) => c.res ? m[1](c.res, i) : null), b = best(vals, m[3]);
         if (vals.every(v => v == null)) return;
-        resHtml += '<tr data-cmpres="' + esc(m[0]) + '"><td>' + esc(m[0]) + '</td>' + vals.map((v, i) => { const c = cols[i]; return '<td class="' + (b != null && v === b ? 'scm-best ' : '') + (m[4] && v != null ? m[4](v) : '') + '">' + sc(v, m[2]) + (m[5] && c.res ? '<small>' + esc(m[5](c.res)) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
+        resHtml += '<tr data-cmpres="' + esc(m[0]) + '"><td>' + esc(m[0]) + '</td>' + vals.map((v, i) => { const c = cols[i]; return '<td class="' + (b != null && v === b ? 'scm-best ' : '') + (m[4] && v != null ? m[4](v) : '') + '">' + sc(v, m[2]) + (m[5] && c.res ? '<small>' + esc(m[5](c.res, i)) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
       });
       // Net R by period, from the all-dates run (the alert's date cut, like the Best settings fair test).
       const today = iso(new Date()), cut = m => { const d = new Date(); d.setMonth(d.getMonth() - m); return iso(d); };
@@ -27853,12 +27875,26 @@
         const b = best(sts.map(s => s ? s.tot : null), 1);
         perHtml += '<tr data-cmpper-row="' + esc(lab) + '"><td>' + lab + '</td>' + sts.map(s => '<td class="' + (s && b != null && s.tot === b ? 'scm-best ' : '') + (s ? tone(s.tot) : '') + '">' + (s ? R(s.tot) + '<small>' + s.n + ' trades · ' + s.win.toFixed(0) + '% win</small>' : '—') + '</td>').join('') + '</tr>';
       });
-      const wait = cols.reduce((a, c) => a + (c.res ? c.res.wait : 0), 0), errs = cols.filter(c => c.err);
+      // How much the trades match: under each strategy, the share of its trades the row's strategy takes too.
+      let mtHtml = '';
+      if (mt.rows.some(x => cols.some(c => c !== x.c))) {
+        mtHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">How much the trades match' + (mt.all ? ' · all dates' : '') + '</td></tr>';
+        // The names again: the ones on top are out of sight this far down, and this part is read by column.
+        mtHtml += '<tr class="scm-mth"><td>Also trades of ↓</td>' + cols.map(c => '<td><b>' + esc(c.name) + '</b></td>').join('') + '</tr>';
+        mt.rows.forEach(x => {
+          mtHtml += '<tr data-cmpmatch="' + (x.c ? x.c.n : "live") + '"' + (x.live ? ' data-live="1"' : '') + '><td>' + (x.live ? 'Auto trade now: ' : '') + esc(x.name) + '</td>' + cols.map((c, i) => {
+            if (c === x.c) return '<td>—<small>' + (x.live ? 'the live strategy' : 'itself') + '</small></td>';
+            const v = mt.cols[i] && x.s ? slotCmpShare(mt.cols[i].tr, x.s.tr) : null;
+            return '<td>' + (v ? v.pct.toFixed(0) + '%<small>' + v.n + ' of ' + v.of + ' trades</small>' : '—') + '</td>';
+          }).join('') + '</tr>';
+        });
+      }
+      const wait = cols.reduce((a, c) => a + (c.res ? c.res.wait : 0), mt.wait), errs = cols.filter(c => c.err);
       h += '<p class="scm-sum" id="slotCmpSum">' + (cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (per === "mc" ? ' · results ' + mcSay : '') + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
       // The checks (v.431) have a body of their own: it is filled in as they are worked out, without drawing the rest again. The table
       // is never folded to 10 rows, or they would be out of sight.
-      h += '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + '</tbody><tbody id="slotCmpChk"></tbody></table></div>';
-      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p><p class="scm-foot" id="slotCmpChkSay">' + schSay(kind) + '</p></div>';
+      h += '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + setHtml + resHtml + perHtml + mtHtml + '</tbody><tbody id="slotCmpChk"></tbody></table></div>';
+      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p>' + (mtHtml ? '<p class="scm-foot" id="slotCmpMatchSay">How much the trades match: read down a column. 84% means 84 of 100 trades of the strategy on top are also trades of the strategy on the left. The other way round can differ, because one of them may trade more. Same trade = the same alert, closed in both; its R can differ, as each strategy has its own exits.' + (mt.all ? ' The saved Periods differ, so this part reads all dates.' : '') + '</p>' : '') + '<p class="scm-foot" id="slotCmpChkSay">' + schSay(kind) + '</p></div>';
       const sx = host.querySelector('.scm-tw'), keep = sx ? [sx.scrollLeft, host.querySelector('.scm').scrollTop] : null;
       host.innerHTML = h;
       slotCmpCols = cols.map(c => ({ kind, cfg: c.n ? c.s.cfg : now }));
@@ -27887,6 +27923,11 @@
     function schLive(kind) {
       let L = []; try { L = botSetups().S.filter(s => s.custom && s.kind === kind && s.on && !s.gone).map(s => botStratList(botWanted(false).cfg).concat(botStratList()).find(y => y.id === s.k)); } catch (e) { L = []; }
       const x = L.find(y => y && y.cfg && y.bot); return x ? { cfg: x.cfg, name: stratNameX(x) } : null;
+    }
+    // All of them, in the bot's order, as last saved for the bot: a change in Auto trade counts once it is saved. [{ cfg, name }]
+    function schLives(kind) {
+      let L = []; try { L = botStratList(botWanted(false).cfg); } catch (e) { L = []; }
+      return L.filter(y => y && y.kind === kind && y.cfg && y.bot).map(y => ({ cfg: y.cfg, name: stratNameX(y) }));
     }
     // Who needs checks now ("top" the tiles, "cmp" Compare): what nobody needs any more is dropped, in the middle too.
     function schWant(who, list) {
@@ -32445,6 +32486,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.448', pr: 351, title: 'Compare: how much the strategies trade the same', pts: ['New block How much the trades match: for each strategy, how many of its trades the others and the live Auto trade strategy take too, in % and in trades.', 'Same alerts as now stands against the strategy Auto trade runs now, not the first column. Change it in Auto trade and this row follows.', 'It uses the dates you pick under Results over.'] },
       { v: '2026-12-29.446', pr: 349, title: 'A cleaner look on every page', pts: ['One big number with its chart, then plain rows. The menu stands at the side, on an iPhone it is five buttons below. Every page, view and number is still there.', 'Signals: alert type, dates, filters and saved strategies are small menus beside the title. Auto trade has its own place in the menu.', 'From the audit: a trade that runs into a day or more with no candles is now No price data, not a win or a loss (up to 4 trades in 9,500).'] },
       { v: '2026-12-28.445', pr: 348, title: 'Weekly bot summary: reaches your phone', pts: ['When GitHub does not give the bot\'s log at once, the summary reads it again, up to 4 times. Before, one failed read lost the message.', 'If it still cannot read it, the run says what was missing.'] },
       { v: '2026-12-27.444', pr: 347, title: 'Alert log: open trades say why they are open', pts: ['An open trade now shows how many days it has run, the price now, its R now and the best R it reached. Before, the row was only dashes and looked stuck.', 'TRX of 1 Nov is truly open: it fell to 0.25367, just short of its target at 0.25273, and never reached its stop.', 'No result changed: an open trade still counts in the totals only when it closes.'] },
