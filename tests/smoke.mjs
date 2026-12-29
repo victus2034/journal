@@ -2774,11 +2774,11 @@ async function reportChartsRun(seed) {
       out.head = one(document.querySelector('#plCx .cx-act').innerText);
       out.gone = !document.querySelector('#pl_report .pl-bars, #pl_report .pl-chart, #plBigWins') && !['Equity curve', 'Spread of results'].some(t => [...document.querySelectorAll('#pl_report h3')].some(h => h.innerText.trim() === t));
       // v.454: a button for each group, its other charts as lines with their answers.
-      out.lines = PL_CXG.map((l, i) => { const K = PL_CX.filter(x => x[2] === i); document.querySelector('#plCx [data-cx="' + K[0][0] + '"]').click(); return [...document.querySelectorAll('#plCx [data-cxf]')].map(b => b.querySelector('b').innerText + (b.querySelector('span').innerText.trim() ? '' : ' (no answer)')).join(', '); });
+      out.lines = PL_CXG.map((l, i) => { const K = PL_CX.filter(x => x[2] === i); document.querySelector('#plCx [data-cx="' + K[0][0] + '"]').click(); return [...document.querySelectorAll('#plCx :is([data-cxf],[data-cxgo])')].map(b => b.querySelector('b').innerText + (b.querySelector('span').innerText.trim() ? '' : ' (no answer)')).join(', '); });
       PL_CX.map(x => x[0]).forEach(k => {
         if (k === 'by') state.ui.sigBtDim = 'side';
         { const b = document.querySelector('#plCx :is([data-cx="' + k + '"],[data-cxf="' + k + '"])'); if (b) b.click(); else plCxSet(k); }
-        const c = document.getElementById('plCx'), on = [...c.querySelectorAll('[data-cx][aria-pressed="true"]')].map(b => b.dataset.cx).join(), many = c.querySelectorAll('.cx-sec').length;
+        const c = document.getElementById('plCx'), on = k === 'freq' ? sigCurSec() : [...c.querySelectorAll('[data-cx][aria-pressed="true"]')].map(b => b.dataset.cx).join(), many = c.querySelectorAll('.cx-sec').length;
         const tap = !plCx.g ? [] : [plCx.g.at ? 1 : 0, plCx.g.count - 1].map(i => { plCxShow(i); return one(document.getElementById('plCxRead').innerText); });
         const facts = {}; c.querySelectorAll('.cx-facts > div').forEach(d => { const t = [...d.children].map(x => one(x.innerText)); facts[t[0]] = t.slice(1).join(' | '); });
         out[k] = { on, many, q: one(c.querySelector('.cx-q').innerText), a: one(c.querySelector('.cx-a').innerText), facts, tap, rows: [...c.querySelectorAll('#plCxNums tbody tr')].map(tr => [...tr.children].map(x => one(x.textContent)).join(' ')), bars: [...c.querySelectorAll('#plCxPlot .cx-b')].map(b => /neg/.test(b.getAttribute('fill')) ? '-' : /pos/.test(b.getAttribute('fill')) ? '+' : '.').join(''), svg: [...c.querySelectorAll('#plCxPlot text')].map(t => t.textContent),
@@ -2864,7 +2864,7 @@ async function reportChartsRun(seed) {
     // One side, one trade, no loss, nothing: every chart still says something and never NaN.
     const odd = await page.evaluate(() => {
       const G = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))), out = [], sets = { one: G.slice(0, 1), wins: G.filter(x => x.o.r > 0), losses: G.filter(x => x.o.r < 0), longs: G.filter(x => x.pr.signal.side === 'long') };
-      for (const n of Object.keys(sets)) { withOutcomeCache(() => inSigScope(() => { plCharts(sets[n], sets[n].map(x => x.pr)); })); for (const [k, f] of PL_CX.flatMap(([k]) => k === 'freq' ? PL_FQ.map(([f]) => [k, f]) : [[k]])) { if (f) state.ui.plFq = f; plCxSet(k); const t = document.getElementById('plCx').innerText + [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).join(' '); if (/NaN|undefined|Infinity|null/.test(t) || !document.querySelector('#plCx .cx-a').innerText.trim()) out.push(n + ' ' + (f || k) + ': ' + t.slice(0, 120)); } }
+      for (const n of Object.keys(sets)) { withOutcomeCache(() => inSigScope(() => { plCharts(sets[n], sets[n].map(x => x.pr)); })); for (const [k, f] of PL_CX.flatMap(([k]) => k === 'freq' ? PL_FQ.map(([f]) => [k, f]) : [[k]])) { state.ui.sigSec = f ? 'freq' : 'report'; if (f) { state.ui.plFq = f; plCxDraw(); } else plCxSet(k); const t = document.getElementById('plCx').innerText + [...document.querySelectorAll('#plCxPlot text')].map(x => x.textContent).join(' '); if (/NaN|undefined|Infinity|null/.test(t) || !document.querySelector('#plCx .cx-a').innerText.trim()) out.push(n + ' ' + (f || k) + ': ' + t.slice(0, 120)); } }
       return out;
     });
     check(!odd.length, 'odd views: ' + odd.join(' | '));
@@ -2913,7 +2913,7 @@ async function tradeFreqRun(seed) {
         state.signals = rows.map(([t, sym, side, br, r, fill, end, own], i) => ({ id: 'fq' + i, key: 'tl|' + sym + '|1d|' + ((side === 'long') === !!br ? 1 : 0) + '|' + i + '|' + (i + 1) + (br ? '|br' : ''), kind: 'trendline', date: t.slice(0, 10), time: t.slice(11), symbol: sym + ((own || market) === 'NSE' ? '' : 'USD'), side, score: '', market: own || market || 'CRYPTO', timeframe: '1D', channel: (own || market || 'CRYPTO') + ' 1D',
           filled: !!fill, fillTs: at(fill), endTs: at(end), outcome: r == null ? '' : r > 0 ? '+1R' : 'SL', resultR: r, hasReportR: r != null, entry: 100, price: 100, stop: side === 'long' ? 98 : 102 }));
         Object.assign(state.ui, off, { sigKind: 'trendline', sigPeriod: { mode: 'custom', from: '2025-12-01', to: '' }, mktFilter: 'wtr', mktTf: '4h', sigDow: 'mon,tue,wed,thu,fri', sigCap: 2, sigCapWin: '1d' }, ui);
-        switchTab('signals'); renderAll(); setSigSec('report'); plCxSet('freq');
+        switchTab('signals'); renderAll(); setSigSec('report'); plCxSet('freq'); if (sigCurSec() !== 'freq' || document.querySelectorAll('#plCx').length !== 1) throw new Error('Trade frequency has no page of its own');
       };
       // BTC: bullish to 30 Dec, sideways to 9 Jan, bearish to 18 Feb, then bullish. A 4h candle every 4 hours, the last one at 20:00 today.
       const trend = []; for (let t = at('2025-11-30 00:00'); t <= at('2026-03-10 20:00'); t += 14400) trend.push({ from: t, bias: t < at('2025-12-31 00:00') ? 'bull' : t < at('2026-01-10 00:00') ? 'side' : t < at('2026-02-19 00:00') ? 'bear' : 'bull' });
@@ -2981,6 +2981,12 @@ async function tradeFreqRun(seed) {
       waits: { a: 'The longest was 73 days (27 Dec 2025 – now). It is still going: BTC day left out the only alert that came.', foot: 'The 5 longest of 19 waits over 2 weeks. One alert can fail several filters, so the reasons add up to more than the alerts that came. Show all 19' },
       more: { a: 'Never more than one at a time. A trade usually stays open 7 hours.' }
     }, 'a trade every 20 days');
+    // Trade frequency is in the menu in the Alerts place, and Alerts is its last button (v.457).
+    is(await page.evaluate(() => { const on = () => document.querySelector('#sigSecBar .tab.on').innerText.trim(), vis = k => !document.querySelector('[data-sigsec="' + k + '"]').classList.contains('hidden'), T = [...document.querySelectorAll('#sigSecBar .tab')].map(b => b.innerText.trim()), out = [T.slice(0, 3).join(), T.includes('Alerts')];
+      document.querySelector('#plCx [data-fq="alerts"]').click(); out.push(sigCurSec(), on(), vis('alerts'), vis('freq'), /Alert log/.test(document.getElementById('pl_alerts').innerText));
+      document.querySelector('#pl_alerts [data-fq="waits"]').click(); out.push(sigCurSec(), on(), state.ui.plFq, vis('alerts'));
+      setSigSec('report'); out.push(document.querySelectorAll('#plCx').length, !!document.querySelector('#pl_report #plCx [data-cx]')); document.querySelector('#plCx [data-cxgo="freq"]').click(); out.push(sigCurSec()); return out.join('|'); }),
+      'Overview,Trade frequency,Backtest report|false|alerts|Trade frequency|true|false|true|freq|Trade frequency|waits|false|1|true|freq', 'Trade frequency in the menu, Alerts inside it');
     await page.click('#plCx [data-fq="waits"]'); const count = () => page.evaluate(() => document.querySelectorAll('#plFqW tbody tr').length + ' ' + document.querySelector('#plCx .pl-pager .pl-a').innerText);
     is(await count(), '5 Show all 19', 'five waits first'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '19 Show the 5 longest', 'then all of them'); await page.click('#plCx .pl-pager .pl-a'); is(await count(), '5 Show all 19', 'and back');
     // Is it the coins? 2025 has 24 or 25 trades in 365 days, 2026 has 18 in 69, by 6 coins with 3 each, so 0.26 a day and 0.043 a coin. Had
@@ -9344,14 +9350,14 @@ COINDCX_LIVE_TREND_SHIFT_TO_R = 0.5
 // have to scroll much ... make sure everything align with each other"). Every view of every page is opened, its folds too: one view
 // at a time with a question over it, no broken number, nothing past the screen, no table wider than its box, no chart word cut off
 // or run over another. The three grids of Breakdowns > Compare scroll in their own box. Gives back how many views it opened.
-const VIEW_PAGES = [...['best', 'overview', 'alerts', 'report', 'demo', 'est', 'fall', 'edge', 'mix', 'vsme', 'market', 'lp'].map(k => ['Signals ' + k, "state.ui.sigKind = 'trendline'; switchTab('signals'); setSigSec('" + k + "')"]),
+const VIEW_PAGES = [...['best', 'overview', 'freq', 'report', 'demo', 'est', 'fall', 'edge', 'mix', 'vsme', 'market', 'lp'].map(k => ['Signals ' + k, "state.ui.sigKind = 'trendline'; switchTab('signals'); setSigSec('" + k + "')"]),
   ['Auto trade', "state.ui.sigKind = 'auto'; switchTab('signals'); renderSignalsTable()"], ['Dashboard', "state.ui.sigKind = 'trendline'; switchTab('dashboard')"],
   ...['report', 'overview', 'demo', 'size', 'trades', 'market', 'ai'].map(k => ['Analysis ' + k, "switchTab('analysis'); setAnSec('" + k + "')"]), ['Settings', "openSettings('books')"]];
 async function everyView(page, check, at, each) {
   let n = 0;
   for (const [name, go] of VIEW_PAGES) {
     await page.evaluate(go); await page.waitForTimeout(120);
-    const views = await page.evaluate(() => { const bar = [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length); return bar ? [...bar.querySelectorAll('[aria-pressed]')].map(b => { const a = ['data-cx', 'data-bkb', 'data-vwb', 'data-setview'].find(x => b.hasAttribute(x)); return { a, k: b.getAttribute(a), l: b.textContent.trim() }; }) : []; });
+    const views = await page.evaluate(() => { const bar = [...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length); return bar ? [...bar.querySelectorAll('[aria-pressed]')].map(b => { const a = ['data-cx', 'data-bkb', 'data-vwb', 'data-setview', 'data-fq'].find(x => b.hasAttribute(x)); return { a, k: b.getAttribute(a), l: b.textContent.trim() }; }) : []; });
     // A page with no buttons still has its lines (v.454): each button is opened, then every line under it, one after the other.
     const LINES = ['data-vwf', 'data-bkf', 'data-cxf'], step = async v => { if (v && v.a !== 'line') await page.evaluate(v => [...[...document.querySelectorAll('main .cx-sw')].find(b => b.getClientRects().length).querySelectorAll('[' + v.a + ']')].find(b => b.textContent.trim() === v.l).click(), v); // by its name: a button stands for the view last open in it
       return (await page.evaluate(L => L.flatMap(a => [...document.querySelectorAll('main [' + a + ']')].filter(b => b.getClientRects().length && b.getAttribute('aria-expanded') === 'false').map(b => ({ a: 'line', la: a, k: b.getAttribute(a), l: b.querySelector('b').textContent }))), LINES)); };
@@ -9359,8 +9365,8 @@ async function everyView(page, check, at, each) {
     for (const v of todo) {
       if (v && v.a !== 'line') await step(v);
       else if (v && !await page.evaluate(v => { const b = [...document.querySelectorAll('main [' + v.la + '="' + v.k + '"]')].find(b => b.getClientRects().length); if (!b) return false; if (b.getAttribute('aria-expanded') === 'false') b.click(); return true; }, v)) { check(false, name + ' > ' + v.l + ' ' + at + ': its line is gone'); continue; }
-      // Small buttons inside a view open pages of their own: the report's Trade frequency (data-fq) and Best settings' (data-bsub).
-      const subs = v ? await page.evaluate(() => ['data-fq', 'data-bsub'].flatMap(a => [...document.querySelectorAll('main :is(.cx-sec,.vw-fi) [' + a + ']')].filter(b => b.getClientRects().length).map(b => [a, b.getAttribute(a), b.textContent.trim()]))) : [];
+      // Small buttons inside a view open pages of their own: Best settings' (data-bsub).
+      const subs = v ? await page.evaluate(() => ['data-bsub'].flatMap(a => [...document.querySelectorAll('main :is(.cx-sec,.vw-fi) [' + a + ']')].filter(b => b.getClientRects().length).map(b => [a, b.getAttribute(a), b.textContent.trim()]))) : [];
       for (const f of subs.length ? subs : [null]) {
       if (f) await page.evaluate(([a, k]) => document.querySelector('main :is(.cx-sec,.vw-fi) [' + a + '="' + k + '"]').click(), f);
       await page.evaluate(() => document.querySelectorAll('main :is(.cx-sec,.vw-fi) details').forEach(d => { d.open = true; })); await page.waitForTimeout(50);
@@ -9369,7 +9375,7 @@ async function everyView(page, check, at, each) {
         const boxed = e => { for (let p = e.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) if (['auto', 'scroll', 'hidden'].includes(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= W + 1) return true; return false; };
         if (v && v.a !== 'data-setview' && v.a !== 'line') {
           const on = [...document.querySelectorAll('main .cx-sw')].filter(seen).flatMap(b => [...b.querySelectorAll('[aria-pressed="true"]')]).filter(b => b.hasAttribute(v.a)).map(b => b.textContent.trim());
-          if (secs.filter(s => s.matches('.cx-sec')).length !== 1 || on.join() !== v.l) out.push(secs.length + ' views open, pressed: ' + on.join());
+          if (secs.filter(s => s.matches('.cx-sec')).length !== (v.a === 'data-fq' && v.k === 'alerts' ? 0 : 1) || on.join() !== v.l) out.push(secs.length + ' views open, pressed: ' + on.join());
           if (secs[0] && !(secs[0].querySelector('.cx-q') || {}).textContent) out.push('no question over it');
         }
         if (v && v.la === 'data-vwf' && secs.length !== 2) out.push(secs.length - 1 + ' lines open');
