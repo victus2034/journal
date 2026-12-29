@@ -9495,38 +9495,36 @@ async function mostCoinsRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push('most coins: ' + e); });
 }
 
-// Turning an iPhone (v.460, lakky's screenshot of Best settings, 2026-12-29: the page stood too far right, an empty strip on
-// its left): turned back upright, an iPhone can still give the sideways width as window.innerWidth, and the page kept the
-// room of the iPad's side menu. The page must go by the width the styles go by. An iPad keeps its menu of icons.
-async function phoneTurnRun() {
+// A finger moves the page up and down only (v.460, lakky 2026-12-29: "screen data is moving right and left", only while
+// dragging). On a phone the page itself never moves sideways, not even with long names and a long balance; tables still do.
+// A real finger on a real iPhone's Safari cannot be played here: it was, once, in the iPhone simulator (journal PR of v.460).
+async function phoneDragRun() {
   const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; const g = Object.getOwnPropertyDescriptor(window, 'innerWidth').get; Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => window.__late || g.call(window) }); });
+  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message)); page.on('dialog', d => d.dismiss());
-  const at = () => page.evaluate(() => { const x = q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }; scrollTo(200, 0); return { iw: innerWidth, pad: getComputedStyle(document.body).paddingLeft, top: x('#c2Top'), main: x('main'), moved: scrollX, rail: document.body.classList.contains('c2-rail'), foot: !!document.querySelector('#c2MoreD #c2Foot') }; });
-  const full = (m, w, when) => check(m.pad === '0px' && [m.top, m.main].every(x => x[0] === 0 && x[1] === w) && !m.moved && !m.rail && m.foot, when + ': the page does not fill the phone ' + JSON.stringify(m));
+  const at = () => page.evaluate(() => { const x = q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }, D = document.documentElement, c = getComputedStyle(D); const o = { ox: c.overflowX, os: c.overscrollBehaviorX, wide: document.getElementById('c2Top').scrollWidth - innerWidth }; document.body.scrollLeft = 200; scrollTo(200, 0); return { ...o, moved: scrollX + document.body.scrollLeft, top: x('#c2Top'), main: x('main') }; });
   try {
     await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => document.body.classList.contains('c2'), null, { timeout: 20000 });
-    for (const sec of ['best', 'overview']) {
-      await page.evaluate(k => { switchTab('signals'); setSigSec(k); }, sec); full(await at(), 393, sec + ' opened');
-      await page.setViewportSize({ width: 852, height: 393 }); await page.waitForTimeout(250);
-      const side = await at(); check(side.pad === '76px' && side.rail, sec + ' sideways: no menu of icons ' + JSON.stringify(side));
-      await page.evaluate(() => { window.__late = 852; }); await page.setViewportSize({ width: 393, height: 852 }); await page.waitForTimeout(400);
-      const m = await at(); check(m.iw === 852, 'the late width was not played'); full(m, 393, sec + ' turned back, width told late');
-      await page.evaluate(() => { document.body.classList.add('c2-rail'); }); const c = await at(); check(c.pad === '0px' && c.top[0] === 0, sec + ': a phone keeps room for the side menu ' + JSON.stringify(c));
-      await page.evaluate(() => { document.body.classList.remove('c2-rail'); window.__late = 0; });
+    await page.evaluate(() => { state.accounts = [{ id: 'acc_long', name: 'CoinDCX Futures main account of the year', hidden: false, market: 'crypto', currency: 'INR', startBalance: 123456789, maxRiskPct: 1, updatedAt: new Date().toISOString() }]; state.ui.account = 'all'; renderAll(); });
+    for (const [w, h] of [[393, 852], [320, 568]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250);
+      for (const [tab, setter, list] of [['dashboard', 'setDashSec', ['overview']], ['signals', 'setSigSec', ['overview', 'alerts', 'best', 'market']], ['analysis', 'setAnSec', ['overview', 'trades']], ['calculator', '', ['quick', 'calculator', 'ladder', 'planner']], ['data', '', ['books', 'bot', 'connect', 'backup', 'about']]]) for (const k of list) {
+        await page.evaluate(([tab, setter, k]) => { if (tab === 'calculator') { switchTab(tab); calcUpdate({ view: k }); } else if (tab === 'data') openSettings(k); else { switchTab(tab); window[setter](k); } }, [tab, setter, k]); await page.waitForTimeout(80);
+        const m = await at(); check(m.ox === 'hidden' && m.os === 'none' && m.wide <= 0 && !m.moved && [m.top, m.main].every(x => x[0] === 0 && x[1] === w), tab + ' ' + k + ' at ' + w + 'px: the page can move sideways ' + JSON.stringify(m));
+      }
     }
-    await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(250);
-    for (const [tab, setter, list] of [['dashboard', 'setDashSec', ['overview']], ['signals', 'setSigSec', ['overview', 'alerts', 'best', 'market']], ['analysis', 'setAnSec', ['overview', 'trades']], ['calculator', '', ['quick', 'calculator', 'ladder', 'planner']], ['data', '', ['books', 'bot', 'connect', 'backup', 'about']]]) for (const k of list) {
-      await page.evaluate(([tab, setter, k]) => { if (tab === 'calculator') { switchTab(tab); calcUpdate({ view: k }); } else if (tab === 'data') openSettings(k); else { switchTab(tab); window[setter](k); } }, [tab, setter, k]); await page.waitForTimeout(80);
-      full(await at(), 320, tab + ' ' + k + ' at 320px');
-    }
+    // Sideways and back: an iPad's menu of icons, then the whole screen again. The page still scrolls down, a wide table sideways.
+    await page.setViewportSize({ width: 852, height: 393 }); await page.waitForTimeout(250); check((await at()).top[0] === 76, 'sideways: no menu of icons');
+    await page.setViewportSize({ width: 393, height: 852 }); await page.waitForTimeout(250); const back = await at(); check(back.top[0] === 0 && back.top[1] === 393, 'turned back: ' + JSON.stringify(back));
+    const box = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'overflow-x-auto'; d.innerHTML = '<div style="width:900px;height:3000px"></div>'; document.querySelector('main').appendChild(d); d.scrollLeft = 120; scrollTo(0, 150); const o = [d.scrollLeft, Math.round(scrollY)]; d.remove(); return o; });
+    check(box[0] === 120 && box[1] === 150, 'a wide table scrolls sideways and the page down: ' + box);
   } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
   await ctx.close();
-  const label = 'iPhone turned sideways and back: the page fills the screen, no strip on its left, also when the phone tells its width late';
+  const label = 'Phone: the page never moves sideways, at 393 and 320px, with a long balance; wide tables still scroll in their box';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
-  errs.forEach(e => { console.log('     ' + e); failures.push('phone turn: ' + e); });
+  errs.forEach(e => { console.log('     ' + e); failures.push('phone drag: ' + e); });
 }
 
 // Phone, the look people see (iphoneRun runs with the old look, so it missed this). lakky's iPhone screenshot, 2026-12-22:
@@ -17439,7 +17437,7 @@ async function dcxOlderRun() {
 
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
-  proLapRun, iphoneRun, phoneFitRun, phoneTurnRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
+  proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
   bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.458">
+  <meta name="app-version" content="2026-12-29.460">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -33128,6 +33128,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-29.460', pr: 363, title: 'iPhone: the page no longer slides sideways', pts: ['A finger moves the page up and down only. Before, a drag to the side pulled the whole page with it. Wide tables still scroll sideways in their own box.', 'On a small iPhone the page name on top gets shorter when the balance is long, so nothing runs off the screen.'] },
       { v: '2026-12-29.458', pr: 361, title: 'Best settings: What may change opens again', pts: ['With Best means on Perfect, Set up → What may change opened to an empty space. It now lists every setting: what you have, and if the search may change it. A button there takes you to Best means, to choose them yourself.', 'Change, Close and Open on the right now stand in one line, start and end, in one colour, on every page that has them.', 'Backtest report: the Trade frequency line is gone, as it has its own page in the menu with the same numbers.'] },
       { v: '2026-12-29.457', pr: 360, title: 'Most coins stays on, colours, Trade frequency in the menu', pts: ['Tap Most coins once and every strategy you open is shown from that day, on Fib and Trendline, in Crypto and Indian. Tap it again for All dates.', 'All strategies use the same day, also ones with few coins, so you can compare them fairly. Saved strategies keep their own dates.', 'Overview numbers are green when good and red when bad: net result, win rate, average, profit factor, max drawdown and losing streak. The checks tile too.', 'Trade frequency is in the Signals menu now: how often, longest waits, why no trade, other details, and Alerts as its last button.'] },
       { v: '2026-12-29.456', pr: 359, title: 'Load alerts: Crypto + Indian counts both', pts: ['With Crypto + Indian picked, the box shows how many alerts each market has. It showed only the market on screen, so it read the same as Crypto.', 'Fixed: after deleting all crypto fibs or trendlines, the ones from 2020 to March 2023 still showed on Signals.'] },
