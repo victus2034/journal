@@ -11176,12 +11176,123 @@ async function deleteAlertsRun(seed) {
     check(/^t:BTCUSD:1D( t:XRPUSD:1D)?$/.test(await list()), 'only the last 20 days deleted: ' + await list());
     await page.evaluate(() => mktPick('nse')); await page.waitForFunction(() => signalsLoaded && !mktBusy && !sigAutoBusy && state.signals.length === 2, null, { timeout: 8000 }).catch(() => {});
     check(await list() === 'f:WIPRO:4H t:INFY:1D', 'the Indian alerts are all there: ' + await list());
+    // Indian alerts deleted, then loaded back while the crypto side is on (lakky, 2026-12-30): the switch brings every one of them, not only
+    // those since the last rebuild (1,420 of 17,600 came back, and Best settings searched those).
+    const side = (m, n) => page.evaluate(m => mktPick(m), m).then(() => page.waitForFunction(([m, n]) => mktOn === m && signalsLoaded && !mktBusy && !sigAutoBusy && state.signals.length >= n, [m, n], { timeout: 8000 })).catch(() => {});
+    await open(); await page.click('#delType button[data-v=""]'); await page.click('#modalSheetSaveBtn'); await page.waitForTimeout(200); await again();
+    check(await list() === '', 'the Indian alerts are deleted: ' + await list());
+    await side('crypto', 1); o = await load('0', ''); await side('nse', 2);
+    check(await list() === 'f:WIPRO:4H t:INFY:1D', 'loaded back from the crypto side, the Indian ones are whole again: ' + await list());
+    // A device that was left short this way before v.465 is counted once more when it opens.
+    const heal = await page.evaluate(() => { const u = v => sanitizeState(Object.assign(JSON.parse(JSON.stringify(state)), { ui: Object.assign({}, state.ui, { rbHeld: { nse: 0 }, oldHeld: { a: [0, ''] }, heldV: v }) })).ui; const a = u(undefined), b = u(2); return [a.rbHeld === undefined, a.oldHeld === undefined, a.heldV, !!b.rbHeld, !!b.oldHeld].join(); });
+    check(heal === 'true,true,2,true,true', 'a short device reads the history again, once: ' + heal);
     // A saved list of the wrong shape is dropped, not trusted.
     const bad = await page.evaluate(() => [cleanSigDel([1]), cleanSigDel({ 'x|fib|1D': [['', '2026-01-01 00:00']] }), cleanSigDel({ 'nse|fib|1D': [['b', 2], null] }), JSON.stringify(cleanSigDel({ 'nse|fib|': [['', '2026-01-01 00:00']] }))]);
     check(bad.slice(0, 3).every(x => x === null) && bad[3] === '{"nse|fib|":[["","2026-01-01 00:00"]]}', 'cleanSigDel: ' + JSON.stringify(bad));
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
   await ctx.close();
   const label = 'Signals: Delete alerts by type, market, timeframe and dates; they stay deleted until loaded again';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
+// Best settings searches every alert the scanner has (lakky, 2026-12-30: "its working so fast and not searching accuratly"): it read only what
+// this device held, 532 of 17,600 Indian alerts. With 3 Months picked the older histories come in first, the card says how many alerts and from
+// when, an Indian search lists no crypto-only step, and what could not be read, or was deleted here, is told under the result.
+async function bestAllAlertsRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  const D = 864e5, ist = d => Date.parse(d + 'T00:00:00+05:30'), rnd = (x => () => (x = (x * 16807) % 2147483647) / 2147483647)(7), SY = ['INFY', 'TCS', 'WIPRO'];
+  const today = ist(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)), wk = d => new Date(d + 5.5 * 3600e3).getUTCDay() % 6 !== 0;
+  // Hourly candles from Jan 2025 to yesterday, seven a session, and an alert a little from the price on every 5th of the days below.
+  const kl = {}, rec = {}, res = {}, files = {}, hits = {};
+  for (const y of SY) { let c = 100; kl[y] = []; for (let d = ist('2025-01-01'); d < today; d += D) if (wk(d)) for (let h = 0; h < 7; h++) { const o = c; c = Math.max(20, c * (1 + (rnd() - .5) * .02)); kl[y].push([(d + (555 + 60 * h) * 6e4) / 1000, o, Math.max(o, c) * (1 + rnd() * .004), Math.min(o, c) * (1 - rnd() * .004), c].map(v => +v.toFixed(3))); } }
+  const put = (f, from, n) => {
+    rec[f] = []; res[f] = {};
+    for (let d = from, i = 0; i < n && d < today - 2 * D; d += D) for (const y of SY) {
+      const k = kl[y].find(k => k[0] * 1000 >= d); if (!wk(d) || !k || rnd() < .5) continue;
+      const long = rnd() < .5, e = +(k[1] * (long ? .995 : 1.005)).toFixed(2), sent = k[0] + 60 * 5, id = 'tl|' + y + '.NS|1d|0|1|' + sent + '@' + sent + '|rb'; i++;
+      rec[f].push(JSON.stringify({ id, key: id.split('@')[0], kind: 'trendline', market: 'nse', tf: '1d', line: 0, plan: { entry: e, side: long ? 'long' : 'short', sl: +(e * (long ? .98 : 1.02)).toFixed(2), target_r: 1 }, price: k[1], sent_ts: sent, symbol: y + '.NS', rebuild: true }));
+      res[f][id] = { alert_id: id, resolved: true, filled: true, outcome: i % 2 ? '1R' : 'SL', net_r: i % 2 ? .9 : -1.1, end_ts: sent + 5 * 86400 };
+    }
+    files[f + '_records.jsonl'] = rec[f].join('\n') + '\n'; files[f + '_results.json'] = JSON.stringify(res[f]);
+    files[f + '_meta.json'] = JSON.stringify({ since: new Date(from).toISOString(), cutoff: new Date(f === 'fibtl_rebuild' ? today - D : from + 200 * D).toISOString(), built_at: 'b1' });
+  };
+  put('fibtl_rebuild', today - 40 * D, 30); put('fibtl_rebuild_2025', ist('2025-02-03'), 40);
+  const N = rec.fibtl_rebuild.length, OLD = rec.fibtl_rebuild_2025.length;
+  let no25 = false;
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    const u = r.request().url().split('?')[0], f = u.split('/').pop(), ok = body => r.fulfill({ status: 200, contentType: 'text/plain', body });
+    if (u.includes('/scanner-runtime-state/')) { hits[f] = (hits[f] || 0) + 1; return no25 && /_2025_/.test(f) ? r.fulfill({ status: 404, body: 'no' }) : ok(files[f] || (f.endsWith('.json') ? '{}' : '')); }
+    if (/\/git\/trees\/nse-candles$/.test(u)) return ok(JSON.stringify({ tree: SY.map(y => ({ path: y + '.a.json', type: 'blob', sha: 'sha' + y })) }));
+    if (/\/git\/blobs\/sha/.test(u)) return ok(JSON.stringify({ s: { 60: kl[f.slice(3)] } }));
+    return r.abort();
+  });
+  const st = Object.assign({}, seed, { sync: { token: 'x', repo: 'a/b', branch: 'main', auto: false }, ui: { mktOn: 'nse', sigMkt: 'all', sigKind: 'trendline', sigChan: 'NSE 1D', sigNews: 'keep', sigPeriod: { mode: '3m', from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const search = () => page.evaluate(async () => {
+    state.ui.bsOpt = Object.assign({}, bsOpt(), { rank: 'steady', mode: 'quick', rob: false, wf: true, mc: false, off: BS_KEEP_DEFAULT.concat(dimsOff) });
+    const seen = [], t = setInterval(() => { const p = BS.prog; if (p && p.plan) { seen[0] = p.plan.parts.map(x => x.k).join(); if (p.read) seen[1] = bsProgTxt().foot.split(' · ')[0]; } }, 20);
+    await bsRun(); clearInterval(t);
+    const r = BS.res; return { n: r.universe, per: r.per, few: !!r.tooFew, notes: r.notes || [], plan: seen[0], foot: seen[1], period: state.ui.sigPeriod.mode, held: state.signals.length };
+  });
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => tgtReady && signalsLoaded && state.ui.sigAutoAt && !sigAutoBusy && !mktBusy, null, { timeout: 15000 });
+    await page.evaluate(() => { switchTab('signals'); window.dimsOff = BS_DIMS.map(d => d.id).filter(k => ['tgt', 'dow', 'sl'].indexOf(k) === -1); });
+    await page.waitForTimeout(300);
+    const at0 = await page.evaluate(() => state.signals.length);
+    check(at0 === N && !hits['fibtl_rebuild_2025_records.jsonl'], '3 Months holds the newest history only: ' + at0 + ' of ' + N);
+    let r = await search();
+    check(r.n === N + OLD && r.held === N + OLD && /2025-0[12]-\d\d to /.test(r.per) && r.period === '3m' && !r.notes.some(x => /could not be read|You deleted/.test(x)), 'the search reads every alert, whatever the Period: ' + JSON.stringify(r) + ' of ' + (N + OLD));
+    check(new RegExp('^' + (N + OLD) + ' alerts, \\d+ (Jan|Feb) 2025 to \\d').test(r.foot || ''), 'the card says how many and from when: ' + r.foot);
+    check(r.plan && !/ind|real|d1/.test(r.plan) && /wf1/.test(r.plan), 'an Indian search lists no crypto-only step: ' + r.plan);
+    // The older file cannot be read: the search goes on with what is here, and says so.
+    const drop = () => page.evaluate(() => { state.signals = state.signals.filter(g => g.date >= '2026'); state.ui.oldHeld = {}; oldFailAt = 0; });
+    no25 = true; await drop(); r = await search();
+    check(r.n === N && /^The alerts of Jan 2025 to May 2026 could not be read, so this search did not see them/.test(r.notes[0] || ''), 'alerts it could not read are told: ' + JSON.stringify(r));
+    // Deleted here: told too.
+    no25 = false; await drop(); await page.evaluate(() => { state.ui.sigDel = { 'nse|trendline|1D': [['', '2026-01-01 00:00']] }; }); r = await search();
+    check(r.n === N && r.notes.some(x => /^You deleted some of these alerts on this device/.test(x)), 'alerts you deleted are told: ' + JSON.stringify(r));
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  const label = 'Best settings: searches every alert since the history starts, and says what it could not see';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
+// The Indian walk Best settings uses (nseWalk, v.465) gives the same trade as the tab's (tgtWalkNse): fills, best and worst move, stop, time end.
+async function nseWalkRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => localStorage.setItem('tapeAndTarget.v2', s), JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => tgtReady, null, { timeout: 8000 });
+    const r = await page.evaluate(() => {
+      let x = 11; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647, rows = [], T0 = Date.parse('2025-01-01T09:15:00+05:30') / 1000;
+      let c = 100; for (let d = 0; d < 500; d++) { if ((d + 3) % 7 < 2 || d % 41 === 9) continue; for (let h = 0; h < 7; h++) { if (rnd() < .01) continue; const o = c; c = Math.max(10, c * (1 + (rnd() - .5) * .03)); rows.push({ time: T0 + d * 86400 + h * 3600, open: o, high: Math.max(o, c) * (1 + rnd() * .006), low: Math.min(o, c) * (1 - rnd() * .006), close: c }); } }
+      nseGot.INFY = { 60: rows };
+      const out = { n: 0, none: 0, wait: 0, sl: 0, time: 0, p: 0, bad: [] }, S = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
+      for (let i = 0; i < 1500; i++) {
+        const at = Math.floor(rnd() * rows.length), k = rows[at], long = rnd() < .5, s = long ? 1 : -1, e = k.close * (1 - s * rnd() * .02), t = new Date((k.time + Math.floor(rnd() * 3600)) * 1000 + 19800e3).toISOString();
+        const g = { kind: rnd() < .5 ? 'fib' : 'trendline', symbol: 'INFY', market: 'NSE', timeframe: ['4H', '1D', '1W', '1MO'][Math.floor(rnd() * 4)], side: long ? 'long' : 'short', date: t.slice(0, 10), time: t.slice(11, 16), entry: e, stop: e * (1 - s * (.003 + rnd() * .1)) };
+        if (rnd() < .3) { g.eeBase = e; g.eePct = .1; g.entry = e * (1 + s * .001); }
+        for (const hold of ['tp', '20']) {
+          const a = Object.assign(tgtWalkNse(g, rows, hold), { v: NSE_WALK_V }), b = nseWalk(g, hold);
+          out.n++; if (a.wait) out.wait++; else if (a.none) out.none++; if (a.sl) out.sl++; if (a.done) out.time++; if (a.p && a.p.length) out.p++;
+          if (S(a) !== S(b) && out.bad.length < 3) out.bad.push([g.timeframe, hold, S(a).slice(0, 160), S(b).slice(0, 160)]);
+        }
+      }
+      return Object.assign(out, { unread: nseWalk({ symbol: 'TCS', market: 'NSE' }, 'tp') });
+    });
+    check(!r.bad.length && r.n === 3000, 'both walks agree on every trade: ' + JSON.stringify(r));
+    check(r.none > 20 && r.sl > 300 && r.time > 50 && r.p > 300 && r.unread === null, 'and the trades cover fills, misses, stops and time ends: ' + JSON.stringify(Object.assign({}, r, { bad: 0 })));
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  const label = 'Best settings: the faster Indian walk gives the same trades as the tab';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
@@ -17719,7 +17830,7 @@ const CHECKS = [
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
-  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
+  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, bestAllAlertsRun, nseWalkRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
