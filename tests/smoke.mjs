@@ -12191,6 +12191,7 @@ async function weekdayRun() {
       if (!/wins over 2R left out/.test(document.getElementById('sigRulesSum').innerText)) bad.push('rules summary');
       if (!/amber/.test(document.querySelector('#sigBigBar button[data-big="2"]').className)) bad.push('bar shows the pick');
       if (!document.getElementById('sigBigNote')) bad.push('no note');
+      if (!/Best settings leaves out the same wins\. The live bot ignores it/.test(document.getElementById('sigBigBar').title)) bad.push('the tip is wrong about Best settings: ' + document.getElementById('sigBigBar').title);
       eq(inSigScope(() => bsPairs(matchSignals(sigKind()), sigPeriodRange()).pairs.length), all, 'Best settings ignores Big wins');
       plCxSet('big'); if (!document.querySelector('#plCx [data-cxon="big"]') || !document.getElementById('plBigT')) bad.push('report chart missing');
       eq(sigBigG(sigView.pairs).length, g.length, 'report block reads the alerts before the filter');
