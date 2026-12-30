@@ -11248,6 +11248,9 @@ async function bestAllAlertsRun(seed) {
     check(r.n === N + OLD && r.held === N + OLD && /2025-0[12]-\d\d to /.test(r.per) && r.period === '3m' && !r.notes.some(x => /could not be read|You deleted/.test(x)), 'the search reads every alert, whatever the Period: ' + JSON.stringify(r) + ' of ' + (N + OLD));
     check(new RegExp('^' + (N + OLD) + ' alerts, \\d+ (Jan|Feb) 2025 to \\d').test(r.foot || ''), 'the card says how many and from when: ' + r.foot);
     check(r.plan && !/ind|real|d1/.test(r.plan) && /wf1/.test(r.plan), 'an Indian search lists no crypto-only step: ' + r.plan);
+    // Use sets Period to All: on the Indian side Signals then shows the same numbers, on crypto 1D it adds the years no search reads, and says so.
+    const said = await page.evaluate(() => { const was = [mktOn, state.ui.sigChan, state.ui.sigMarket], a = bsScopeTxt(BS.res); mktOn = state.ui.sigMarket = 'crypto'; state.ui.sigChan = 'CRYPTO 1D'; const b = bsScopeTxt(BS.res); state.ui.sigChan = 'CRYPTO 4H'; const c = bsScopeTxt(BS.res); [mktOn, state.ui.sigChan, state.ui.sigMarket] = was; return [a, b, c].map(t => /so Signals shows the same numbers\.$/.test(t) + '/' + /Use sets Period to All\. On crypto 1D, Signals adds Jan 2020 to March 2023/.test(t)).join(); });
+    check(said === 'true/false,false/true,true/false', 'what Use shows on the tab is told: ' + said);
     // The older file cannot be read: the search goes on with what is here, and says so.
     const drop = () => page.evaluate(() => { state.signals = state.signals.filter(g => g.date >= '2026'); state.ui.oldHeld = {}; oldFailAt = 0; });
     no25 = true; await drop(); r = await search();
