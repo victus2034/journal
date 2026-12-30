@@ -13871,6 +13871,94 @@ async function cmpTypesRun() {
   });
 }
 
+// Big wins in Compare (lakky, 2026-12-30: "add big wins in compare like as filter and also as tile"): with it on every column says what the
+// Signals page shows for that strategy with the same Big wins pick, and the tile says what the Overview's Big wins says.
+async function cmpBigRun() {
+  await bestSettingsPart('Compare: Big wins as a filter and a tile, the same numbers as the Signals page', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const bad = [], out = { seen: [] }, J = JSON.stringify, eq = (w, a, b) => { if (J(a) !== J(b)) bad.push(w + ' ' + J([a, b]).slice(0, 400)); }, ok = (v, w) => { if (!v) bad.push(w); }, $ = q => [...document.querySelectorAll('#slotCmp ' + q)], wait = async (f, n) => { for (let i = 0; i < (n || 240) && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
+      window.__oldLook = false; plSync();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', sigBig: 0, slotCmpBig: 0, rlOn: true }); sigFixCoins = true; renderSignalsNow();
+      const at = '2026-10-20T10:00:00.000Z', snap = (kind, o) => { const was = state.ui.sigKind; state.ui.sigKind = kind; const cfg = Object.assign(slotSnap(kind), o); state.ui.sigKind = was; return { at, saved: at, cfg }; };
+      // A plain one, one with a limit on how many trades (a left-out win still took its place) and its own dates, one of two alerts or so.
+      state.sigSlots = { fib: [snap('fib', { sigTgt: '3R' }), snap('fib', { sigTgt: '2.5R', sigCap: 2, sigCapWin: '1d', sigPeriod: { mode: 'custom', from: '2026-10-18', to: '' } }), snap('fib', { sigPeriod: { mode: 'custom', from: '2026-10-24', to: '2026-10-24' } }), null, null],
+        trendline: [snap('trendline', { sigTgt: '2R', sigSkipTiny: true }), snap('trendline', { sigTgt: '1R' }), null, null, null] }; stratMemo = null;
+      const S = state.sigSlots, saved = J(S), ids = [1, 2, 3, 'trendline:1', 'trendline:2'], of = id => slotCmpOf('fib', id), cfg = id => { const x = of(id); return S[x.kind][x.n - 1].cfg; };
+      delete state.ui.botDraft; state.ui.botSaved = { read: Date.now(), at, settings: { custom: [{ id: 'clive01', name: 'Live fib', kind: 'fib', slot: 1, at, cfg: S.fib[1].cfg, bot: { kind: 'fib' }, why: [] }] } }; botSetMemo = null;
+      const open = async (per, x) => { if (sigKind() !== 'fib') setSigKind('fib'); Object.assign(state.ui, { slotCmpPick: { fib: ids }, slotCmpPer: per, slotCmpBig: x || 0, slotCmpSet: false }); slotCmpOpen = true; slotCmpDraw(); await wait(() => { if (!/reading/.test(document.getElementById('slotCmpSum').textContent)) return true; slotCmpDraw(); return false; }, 60); };
+      await open('all'); await open('own');
+      // Results by hand from here: in the sample no win is over 3R and every strategy loses, so a win counts more by the alert's day.
+      const real = window.outcomeOf; window.outcomeOf = pr => { const o = real(pr); return o && o.r > 0 ? Object.assign({}, o, { r: o.r * (1 + +String(pr.signal.date).slice(-1) % 3) }) : o; };
+      const cell = (row, i) => { const t = $('tr[data-cmpres="' + row + '"]')[0]; return t ? t.cells[i + 1].firstChild.textContent : null; }, small = (row, i) => { const t = $('tr[data-cmpres="' + row + '"]')[0].cells[i + 1].querySelector('small'); return t ? t.textContent : ''; };
+      const two = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2), table = () => $('tr[data-cmpres],tr[data-cmpper-row]').map(t => t.textContent), same = () => $('tr[data-cmpmatch],tr[data-cmpres^="Same alerts"]').map(t => t.textContent);
+      const mc = ['fib', 'trendline'].map(k => slotCmpMc(k, ids.filter(id => of(id).kind === k).map(cfg))).filter(Boolean).map(m => m.from).sort().pop();
+      for (const per of ['own', 'all', '1m'].concat(mc ? ['mc'] : [])) {
+        await open(per); const all0 = table(), same0 = same(), tile0 = $('.scm-bigc').map(c => c.querySelector('p').textContent);
+        let runs = 0; const was = window.slotCmpRun; window.slotCmpRun = (...a) => { runs++; return was(...a); };
+        for (const x of [2, 3, 5]) {
+          $('[data-cmpbigr="' + x + '"]')[0].click();
+          const W = per + ' >' + x; eq(W + ' match', same(), same0); eq(W + ' tile', $('.scm-bigc').map(c => c.querySelector('p').textContent), tile0);
+          ok($('[data-cmpbigr].on').length === 1 && $('[data-cmpbigr].on')[0].dataset.cmpbigr === x + '' && $('.scm-hd p')[0].textContent.endsWith('its tab shows with Big wins on > ' + x + 'R') && document.getElementById('slotCmpSum').textContent.includes('wins over ' + x + 'R left out'), W + ' does not say so');
+          const C = ids.map((id, i) => ({ id, net: cell('Net result', i), pct: cell('Net %', i), n: cell('Trades', i), al: small('Trades', i), win: small('Win rate', i), fill: cell('Fill rate', i), pf: cell('Profit factor', i), dd: cell('Max drawdown', i), tile: $('.scm-bigc')[i].textContent }));
+          slotCmpToggle();
+          // The Signals page: the strategy opened there, the same dates, its own Big wins row on x.
+          ids.forEach((id, i) => inSigScope(() => {
+            const q = of(id); if (sigKind() !== q.kind) setSigKind(q.kind); slotPick(q.n); if (per !== 'own') state.ui.sigPeriod = per === 'mc' ? { mode: 'custom', from: mc, to: '' } : { mode: per, from: '', to: '' };
+            state.ui.sigBig = x; renderSignalsNow();
+            const P = sigView.pairs, L = P.map(pr => [outcomeOf(pr), pr]).filter(t => t[0]).sort((a, b) => { const k = t => sbtWhen(t[1].signal) + '\u0000' + (t[1].signal.key || ''); return k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0; }).map(t => ({ r: t[0].r, p: t[0].r * slPct(t[1].signal) }));
+            const tot = L.reduce((a, t) => a + t.r, 0), won = L.filter(t => t.r > 0), lost = L.filter(t => t.r < 0), gain = won.reduce((a, t) => a + t.r, 0), loss = -lost.reduce((a, t) => a + t.r, 0), f = P.map(pr => tgtFilled(pr)), c = C[i]; let e = 0, top = 0, dd = 0; L.forEach(t => { e += t.r; top = Math.max(top, e); dd = Math.max(dd, top - e); });
+            const w = W + ' ' + id + ' ';
+            if (L.length) { eq(w + 'net', c.net, two(tot) + 'R'); eq(w + 'net %', c.pct, two(sum(sigGraded(P).map(t => sigOutPct(t.pr)))) + '%'); eq(w + 'won', c.win, won.length + ' W · ' + lost.length + ' L'); eq(w + 'drawdown', c.dd, dd ? '−' + dd.toFixed(2) + 'R' : '0R'); if (loss) eq(w + 'profit factor', c.pf, (gain / loss).toFixed(2)); }
+            eq(w + 'trades', c.n, L.length + ''); ok(c.al.startsWith('of ' + P.length + ' alerts'), w + 'alerts ' + c.al + ' not ' + P.length);
+            const yes = f.filter(v => v === true).length, no = f.filter(v => v === false).length; if (yes + no) eq(w + 'fill rate', c.fill, (yes / (yes + no) * 100).toFixed(1) + '%');
+            // What it left out, and the answer of the Overview's Big wins.
+            const cut = sigGraded(sigView.preBig).filter(t => t.o.r > x), g = sigBigG(P), tiny = state.ui.sigSkipTiny === true;
+            if (!tiny) { ok(cut.length ? c.al.includes(cut.length + ' win') : !/left out/.test(c.al), w + 'left out ' + c.al + ' not ' + cut.length); ok(c.tile.includes(PL_CXV.big({ big: g }).a.join('')), w + 'tile ' + c.tile); }
+            if (g.length < 5) ok(/Too few trades to tell/.test(c.tile), w + 'few: ' + c.tile); else if (!tiny) ok(c.tile.includes('Wins over ' + x + 'R left out' + cut.length), w + 'tile count ' + c.tile);
+            out.seen.push([per, x, id, L.length, cut.length, g.length]);
+          }));
+          // Neither page changed the other's pick.
+          eq(W + ' kept', [state.ui.slotCmpBig, state.ui.sigBig], [x, x]); state.ui.sigBig = 0; await open(per); runs = 0;
+        }
+        $('[data-cmpbigr="4"]')[0].click(); eq(per + ' runs for a tap', runs, 0); window.slotCmpRun = was;
+        $('[data-cmpbigr="0"]')[0].click(); eq(per + ' Keep all is as before', table(), all0); ok(!$('#slotCmpBigSay').length && !/left out/.test(document.getElementById('slotCmp').textContent), per + ' Keep all still says left out');
+      }
+      out.tiles = $('.scm-bigc').map(c => c.textContent);
+      // The tab's own row leaves Compare alone, which says what its numbers stand for; the checks follow the tab's.
+      { const t = table(); state.ui.sigBig = 2; slotCmpDraw(); eq('the tab\'s row', table(), t); ok(/with Big wins on Keep all$/.test($('.scm-hd p')[0].textContent), 'says Keep all'); schCmpPaint(); ok(/wins over 2R left out, as on the tab/.test($('#slotCmpChk .scm-sec')[0].textContent), 'checks say'); state.ui.sigBig = 0; }
+      state.ui.slotCmpBig = 7; slotCmpDraw(); ok($('[data-cmpbigr].on')[0].dataset.cmpbigr === '0', 'odd value = Keep all'); setSlotCmpBig(3); schCmpPaint(); ok(/every win kept/.test($('#slotCmpChk .scm-sec')[0].textContent), 'checks say every win kept');
+      // Prices that came in since the last draw are read, not the runs from before.
+      { window.outcomeOf = real; slotCmpSoon(); setSlotCmpBig(0); const a = table(); slotCmpDraw(); eq('a tap while a redraw is due', a, table()); }
+      eq('saved strategies', J(state.sigSlots), saved); state.ui.slotCmpBig = 0; slotCmpToggle();
+      // The three answers, by hand.
+      const G = rs => rs.map((r, i) => ({ o: { r }, pr: { signal: { symbol: 'BTCUSD', date: '2026-10-' + String(10 + i % 20) } } })), T = (rs, x) => { const run = { graded: G(rs), rows: rs.map((r, i) => ({ id: i + '', d: '', r, p: r, f: true })), alerts: rs.length, filled: rs.length, ...slotCmpNums(rs.map(r => ({ r, p: r }))) }, d = document.createElement('div'); d.innerHTML = slotCmpBigTile([{ id: 1, kind: 'fib', name: 'A <b>', raw: run, res: slotCmpLess(run, x) }], x, false); return d.textContent; };
+      out.hand = [T([5, 3, 1, 1, -1, -1, -1, -1, -1, -1], 0), T([2, 1, 1, 1, 1, -1, -1, -1, 1, 1], 0), T([3, 3, -1, -1, -1, -1, -1, -1, -1], 2.5), T([5, 3, 1, 1, 1, 1, -1, -1], 2), T([1, 2], 0)];
+      out.bad = bad; return out;
+    });
+    check(!r.bad.length, r.bad.length + ' differ: ' + r.bad.slice(0, 14).join(' | '));
+    const S = r.seen; check(S.length >= 45 && S.filter(x => x[4] > 0).length >= 15 && S.some(x => !x[4]) && S.some(x => x[5] < 5), 'the sample leaves wins out, none, and has a small one: ' + JSON.stringify(S));
+    const [yes, no, lose, cut, few] = r.hand;
+    check(/A <b>/.test(yes) && /Yes\. Without the best trade the rest loses 1\.0R/.test(yes) && /Best 5% made\+5\.0R1 trade, 125% of the total/.test(yes) && /Total without them−1\.0Rwith them \+4\.0R/.test(yes) && /Wins over 2R21 over 3R, 1 over 4R/.test(yes), 'rests on one trade: ' + yes);
+    check(/No\. Take out the best trade and it still makes \+3\.0R/.test(no) && /Wins over 2R0its biggest win is not over 2R/.test(no), 'spread out: ' + no);
+    check(/It loses overall, −1\.0R/.test(lose) && /Wins over 2\.5R left out2 wins, \+6\.0RNet goes from −1\.0R to −7\.0R\. That is every win it has/.test(lose), 'a losing one: ' + lose);
+    check(/Wins over 2R left out2 wins, \+8\.0RNet goes from \+10\.0R to \+2\.0R$/.test(cut) && /Too few trades to tell/.test(few), 'two left out: ' + cut + ' / ' + few);
+    // It fits: the row and the tile inside the window, no sideways slide, with two and with six strategies, in both looks.
+    for (const [w, h] of [[1440, 900], [1180, 820], [820, 1180], [390, 844], [320, 640]]) for (const light of [false, true]) {
+      await page.setViewportSize({ width: w, height: h });
+      const f = await page.evaluate(async light => {
+        const L = document.documentElement.classList, was = L.contains('light'); L.toggle('light', light); const out = [];
+        for (const p of [[1, 'trendline:1'], [0, 1, 2, 3, 'trendline:1', 'trendline:2']]) {
+          setSigKind('fib'); Object.assign(state.ui, { slotCmpPick: { fib: p }, slotCmpPer: 'all', slotCmpBig: 2.5, slotCmpSet: false }); slotCmpOpen = true; slotCmpDraw(); await new Promise(z => setTimeout(z, 150));
+          const b = document.querySelector('#slotCmp .scm'), box = b.getBoundingClientRect(), inside = [...document.querySelectorAll('#slotCmpBig button,#slotCmpBigT,#slotCmpBigT dd,#slotCmpBigT p')].filter(e => { const q = e.getBoundingClientRect(); return q.left < box.left - 1 || q.right > box.right + 1 || e.scrollWidth > e.clientWidth + 1 && e.tagName !== 'BUTTON'; }).length;
+          out.push([b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - innerWidth, inside, document.querySelectorAll('.scm-bigc').length]);
+        }
+        slotCmpToggle(); L.toggle('light', was); return out;
+      }, light);
+      check(f.every((x, i) => x[0] <= 1 && x[1] <= 0 && !x[2] && x[3] === [2, 6][i]), 'Big wins in Compare at ' + w + (light ? ' light' : ' dark') + ': ' + JSON.stringify(f));
+    }
+  });
+}
+
 // Strategies together (v.434; lakky, 2026-12-26): every set against a recount written here, and how two strategies' trades meet, by hand.
 async function mixRun() {
   await bestSettingsPart('Strategies together: every set, clashes and same trades, against a recount', async ({ page, check }) => {
@@ -17499,7 +17587,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
