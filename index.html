@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-29.460">
+  <meta name="app-version" content="2026-12-30.462">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -31682,6 +31682,9 @@
         const wrap = el.parentElement; if (wrap && wrap.dataset.botonlinewrap) wrap.innerHTML = botOnlineHtml(id);
       });
       const st = document.getElementById("botDeskStatus"); if (st) st.innerHTML = botDeskStatus();
+      // Gone off, or back on: the badge over the settings says so too (it keeps what is being typed).
+      const b = document.getElementById("botSetBadge"), off = botOnline().tone === "off";
+      if (b && off !== (b.dataset.off === "1") && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#botSetCard"))) renderBotSettings();
     }
 
     /* =================== AUTO TRADE SETTINGS (Settings → Auto trade, v.233) =================== */
@@ -31882,6 +31885,7 @@
     async function botSetRead() {
       try {
         const got = await botSetGet(), was = state.ui.botSaved;
+        delete got.raw;
         const changed = !was || !was.read || was.sha !== got.sha || JSON.stringify(was.settings || {}) !== JSON.stringify(got.settings || {});
         state.ui.botSaved = Object.assign({ read: Date.now(), err: "" }, got);
         // Settings saved on another device after this device's draft: the saved file wins, so every device shows the
@@ -31900,11 +31904,13 @@
     // The file now: { settings, at, sha } (no file: nothing set).
     async function botSetGet() {
       const res = await syncApi("/contents/" + BOT_SET_PATH + "?ref=" + encodeURIComponent(syncCfg().branch || "main"));
-      if (res.status === 404) return { settings: {}, at: "", sha: "" };
+      if (res.status === 404) return { settings: {}, raw: {}, at: "", sha: "" };
       if (!res.ok) throw new Error("GitHub " + res.status);
       const j = await res.json();
       let doc = null; try { doc = JSON.parse(b64decode(j.content || "")); } catch (e) { doc = null; }
-      return { settings: cleanBotSet(doc && doc.settings), at: doc && typeof doc.at === "string" ? cText(doc.at, 40) : "", changed: cleanBotChanged(doc && doc.changed), sha: cText(j.sha || "", 80) };
+      // A file that does not read is not "nothing set": a save on top of it would have put strategies you removed back on.
+      if (!doc || typeof doc !== "object" || !doc.settings || typeof doc.settings !== "object" || Array.isArray(doc.settings)) throw new Error("the bot's settings file does not read (bot_settings.json in the sync repo)");
+      return { settings: cleanBotSet(doc.settings), raw: doc.settings, at: doc && typeof doc.at === "string" ? cText(doc.at, 40) : "", changed: cleanBotChanged(doc && doc.changed), sha: cText(j.sha || "", 80) };
     }
     // When each part of the settings last changed ("account", "tl", "fib", "trend" -> ISO time), kept in the file next to the
     // settings (the bot reads only "settings" and "at"). A key's part: its form group; the on / off switches belong to their strategy.
@@ -31915,10 +31921,45 @@
       return g ? (g.k === "money" ? "account" : g.k) : "account";
     }
     function cleanBotChanged(o) { const out = {}; ["account", "tl", "fib", "trend"].forEach(k => { const v = o && typeof o === "object" ? o[k] : null; if (typeof v === "string" && isFinite(Date.parse(v))) out[k] = v.slice(0, 40); }); return out; }
-    async function botSetPut(settings, keys) {
-      const br = syncCfg().branch || "main", doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion(), settings };
+    // What this device changed (was -> want) put on the file as it is now. Audit 30 Dec: a Save wrote this device's whole copy of the
+    // settings, read up to 10 minutes before, so a strategy removed or a risk lowered on another device in between came back on the live
+    // bot without a word. A setting changed on both is not guessed: { clash } names it. Keys this version does not know stay as they are.
+    function botSetMerge(was, want, now) {
+      const J = v => JSON.stringify(v), out = Object.assign({}, now), seen = cleanBotSet(now), clash = [];
+      BOT_SET_KEYS.forEach(k => {
+        if (J(was[k]) === J(want[k])) return;
+        if (J(seen[k]) !== J(was[k]) && J(seen[k]) !== J(want[k])) {
+          if (k !== "custom") { clash.push(k); return; }
+          // Added strategies go one by one: what was added or taken out here, on the list there.
+          const w0 = botStratList({ custom: was.custom }), w1 = botStratList({ custom: want.custom }), id = x => x && x.id, find = (l, x) => l.find(y => id(y) === id(x));
+          const there = botStratList({ custom: now.custom });
+          if (w1.some(x => find(w0, x) && J(find(w0, x)) !== J(x) && J(find(there, x)) !== J(find(w0, x)))) { clash.push(k); return; }
+          const list = there.filter(x => !find(w0, x) || find(w1, x)).map(x => find(w0, x) && J(find(w0, x)) !== J(find(w1, x)) ? find(w1, x) : x);
+          w1.forEach(x => { if (!find(w0, x) && !find(list, x)) list.push(x); });
+          if (list.length > BOT_CUSTOM_MAX) { clash.push(k); return; }
+          out.custom = list;
+          return;
+        }
+        if (want[k] === undefined) delete out[k]; else out[k] = want[k];
+      });
+      return { settings: out, clash };
+    }
+    async function botSetPut(want, keys) {
+      const br = syncCfg().branch || "main", doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion() }, sv = state.ui.botSaved, was = botSavedSet();
+      // Until the file was read once, this device only knows the bot's report, which has the added strategies in another form.
+      if (!sv || !sv.read) { setTimeout(() => botSetKick(true), 0); throw new Error("the bot's settings are not read yet: try again in a moment"); }
       for (let tries = 0; tries < 2; tries++) {
-        const now = await botSetGet();
+        const now = await botSetGet(), m = botSetMerge(was, want, now.raw);
+        delete now.raw;
+        if (m.clash.length) {
+          // What is on the bot now shows, and your change stays under it as Not saved yet.
+          state.ui.botSaved = Object.assign({ read: Date.now(), err: "" }, now);
+          const d = Object.assign({}, botDraftSet());
+          m.clash.forEach(k => { d[k] = want[k] === undefined ? null : want[k]; });
+          botDraftSave(d); botSetMemo = null; save();
+          throw new Error("changed on another device too: " + m.clash.map(k => BOT_LABEL[k] || "Kill switch restart").join(", ") + ". Check Not saved yet, then save again");
+        }
+        const settings = doc.settings = m.settings;
         doc.changed = Object.assign({}, cleanBotChanged(now.changed), cleanBotChanged(state.ui.botSaved && state.ui.botSaved.changed));
         (keys || []).forEach(k => { doc.changed[botPartOf(k)] = doc.at; });
         const body = { message: "Bot settings from the journal", content: b64encode(JSON.stringify(doc, null, 1) + "\n"), branch: br };
@@ -32369,10 +32410,12 @@
       // By its own report: a strategy of its own on (TL touches trade with the breaks off too), or an added one it can trade (one
       // that is backtest only never reaches it)
       const idle = !!l && !live.touches && !BOT_STRATS.some(s => live[s.on]) && !(l.custom || live.custom || []).some(x => x && x.bot !== null);
-      const badge = !l ? ['No report yet', 'bg-slate-800 text-slate-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : idle ? ['No live strategy', 'bg-amber-500/15 text-amber-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
+      // Audit 30 Dec: it said Trading in green over a bot that was off, and while the bot could not read these settings.
+      const light = botOnline(), lost = !!(l && l.settings && l.settings.bad.some(x => /none used$/.test(x)));
+      const badge = !l ? ['No report yet', 'bg-slate-800 text-slate-300'] : light.tone === 'off' ? [light.label, 'bg-rose-500/15 text-rose-300'] : lost ? ['No new trades', 'bg-rose-500/15 text-rose-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : idle ? ['No live strategy', 'bg-amber-500/15 text-amber-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
       h += '<div class="flex items-center gap-1.5"><span id="botCurSwitch" class="flex gap-1" title="Every amount here in rupees or dollars (the same switch as the top bar). Rupees at ₹' + cleanNum(botFxInr()) + ' a USDT">'
         + ['INR', 'USD'].map(c => '<button type="button" data-botcur="' + c + '" onclick="botSetCur(\'' + c + '\')" class="px-1.5 py-0.5 rounded text-[10px] ' + (c === cur ? 'font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40' : 'text-slate-400 border border-terminal-border') + '">' + curSym(c) + ' ' + c + '</button>').join('') + '</span>'
-        + '<span id="botSetBadge" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div></div>';
+        + '<span id="botSetBadge" data-off="' + (light.tone === 'off' ? 1 : 0) + '" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div></div>';
       h += '<div data-botonlinewrap="1" class="bg-terminal-surface border border-terminal-border rounded-lg px-2.5 py-1.5">' + botOnlineHtml('botOnline') + '</div>';
       h += '<p class="text-slate-400 text-[11px] leading-relaxed">The live bot trades real money on CoinDCX (and Delta), each strategy with its own rules and risk. Change anything below and Save to bot: it uses it from its next tick, for new trades.</p>';
       if (!ready) h += '<p class="text-amber-300 text-[11px]">Connect GitHub sync first (Settings → Connections): the bot\'s report and your settings live in your sync repo.</p>';
@@ -32393,7 +32436,8 @@
       else if (!savedAt) status = 'No settings from the journal: the bot runs on its own config.';
       else status = 'Your settings saved ' + esc(balTimeText(savedAt)) + ': ' + (took ? '<span class="text-emerald-400">the bot runs with them</span>' : l && l.config ? '<span class="text-amber-300">waiting for the bot to read them (every ~2 minutes)</span>' : 'the bot reads them once its new version runs');
       if (idle) status += '. <span id="botIdle" class="text-amber-300">No strategy trades live, so it takes no new trades.</span>';
-      if (took && st.bad.length) status += '<div class="text-rose-300">Not used by the bot: ' + esc(st.bad.join('; ')) + '</div>';
+      if (lost) status += '<div id="botLost" class="text-rose-300">The bot can\'t read its settings, so it takes no new trades. Open trades go on. The file is bot_settings.json in your sync repo: its history on GitHub has the last good one. (' + esc(st.bad.join('; ')) + ')</div>';
+      else if (took && st.bad.length) status += '<div class="text-rose-300">Not used by the bot: ' + esc(st.bad.join('; ')) + '</div>';
       h += '<div id="botSetStatus" class="text-[11px] text-slate-300 leading-relaxed border-t border-terminal-border pt-2">' + status + botSyncHtml('botSyncSet') + '</div>';
       // 3. Each strategy: on / off, its results so far, its risk and what a trade uses, its entry / SL / exits
       const S = botSetups(w.cfg).S, row = (f, g) => botFieldRow(f[0], f[1], f[2], f[3], w, own, draft, errKeys);
@@ -33150,6 +33194,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-30.462', pr: 365, title: 'Auto trade: two devices, and a true badge', pts: ['Save to bot sends only what you changed. Before, a phone that had not read the newest settings put its old copy back on the live bot, with a strategy you had removed or a risk you had lowered.', 'The same setting changed on two devices is not guessed: yours stays under Not saved yet, and it tells you.', 'The badge says Offline when the bot is off, and No new trades when it can\'t read its settings. It said Trading in green for both.'] },
       { v: '2026-12-29.460', pr: 363, title: 'iPhone: the page no longer slides sideways', pts: ['A finger moves the page up and down only. Before, a drag to the side pulled the whole page with it. Wide tables still scroll sideways in their own box.', 'On a small iPhone the page name on top gets shorter when the balance is long, so nothing runs off the screen.'] },
       { v: '2026-12-29.459', pr: 362, title: 'Compare: Trendline and Fib side by side', pts: ['Signals → Saved → Compare: a second row of names lets you add your saved Fib strategies to the Trendline ones, and the other way round. Each column says its type.', 'With both types picked it shows Results, Net R by period, How much the trades match and Checks. The settings are behind one line at the end.', 'Each strategy plays its own type\'s alerts with its own settings, so its numbers are the same as in its own tab. Comparing one type is as before.'] },
       { v: '2026-12-29.458', pr: 361, title: 'Best settings: What may change opens again', pts: ['With Best means on Perfect, Set up → What may change opened to an empty space. It now lists every setting: what you have, and if the search may change it. A button there takes you to Best means, to choose them yourself.', 'Change, Close and Open on the right now stand in one line, start and end, in one colour, on every page that has them.', 'Backtest report: the Trade frequency line is gone, as it has its own page in the menu with the same numbers.'] },
