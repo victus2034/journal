@@ -14146,6 +14146,56 @@ async function cmpTypesRun() {
 
 // Big wins in Compare (lakky, 2026-12-30: "add big wins in compare like as filter and also as tile"): with it on every column says what the
 // Signals page shows for that strategy with the same Big wins pick, and the tile says what the Overview's Big wins says.
+// Compare > Demo money: 10,000 for five periods, against the Demo account on the Signals page with the strategy opened there.
+async function cmpDemoRun() {
+  await bestSettingsPart('Compare: Demo money, the same as the Demo account from 10,000', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const bad = [], out = { seen: [] }, J = JSON.stringify, eq = (w, a, b) => { if (J(a) !== J(b)) bad.push(w + ' ' + J([a, b]).slice(0, 300)); }, $ = q => [...document.querySelectorAll('#slotCmp ' + q)];
+      window.__oldLook = false; plSync();
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', sigBig: 0, slotCmpBig: 0, rlOn: true, allCur: 'INR' }); sigFixCoins = true; renderSignalsNow();
+      const at = '2026-10-20T10:00:00.000Z', snap = (kind, o) => { const was = state.ui.sigKind; state.ui.sigKind = kind; const cfg = Object.assign(slotSnap(kind), o); state.ui.sigKind = was; return { at, saved: at, cfg }; };
+      state.sigSlots = { fib: [snap('fib', { sigTgt: '3R' }), snap('fib', { sigTgt: '1R', sigNoFee: true }), null, null, null], trendline: [snap('trendline', { sigTgt: '2R' }), null, null, null, null] }; stratMemo = null;
+      const ids = [1, 2, 'trendline:1'], num = t => +t.replace(/[^\d.]/g, '');
+      const open = async () => { if (sigKind() !== 'fib') setSigKind('fib'); Object.assign(state.ui, { slotCmpPick: { fib: ids }, slotCmpPer: 'own' }); slotCmpOpen = true; slotCmpDraw(); for (let i = 0; i < 60 && /reading/.test(document.getElementById('slotCmpSum').textContent); i++) { await new Promise(z => setTimeout(z, 250)); slotCmpDraw(); } };
+      const back = (m, d) => { const x = new Date(); x.setMonth(x.getMonth() - m); x.setDate(x.getDate() - d); return iso(x); }, from = { 'Last 1 week': back(0, 7), 'Last 1 month': back(1, 0), 'Last 3 months': back(3, 0), 'Last 6 months': back(6, 0), 'Last 1 year': back(12, 0) };
+      eq('days', SLOT_CMP_DEMO_PERS.map(x => slotCmpSince(x[1], x[2])), Object.values(from));
+      // The sample's alerts all lie inside one month: five days among them stand for the five periods.
+      { const D = [...new Set(state.signals.filter(g => g.kind === 'fib').map(g => g.date))].sort(), K = Object.keys(from), q = f => D[Math.floor((D.length - 1) * f)]; [0.9, 0.7, 0.5, 0.3, 0.1].forEach((f, i) => { from[K[i]] = q(f); }); const was = window.slotCmpSince; window.slotCmpSince = (m, d) => { const i = SLOT_CMP_DEMO_PERS.findIndex(x => x[1] === m && (x[2] || 0) === (d || 0)); return i === -1 ? was(m, d) : from[K[i]]; }; }
+      // Your own settings (another start, withdrawals on), and the live bot's rules.
+      for (const [w, dm] of [['pct', { start: 500, cur: 'INR', mode: 'pct', pct: 2, broker: 'coindcx', lot1: 'one', wd: true, wdAt: 1000 }], ['fixed', { start: 10000, cur: 'INR', mode: 'fixed', fixed: 200, broker: 'coindcx', real: false }], ['bot', { start: 700, cur: 'INR', bot: true }]]) for (const big of [0, 2]) {
+        state.ui.sigDemo = dm; state.ui.slotCmpBig = big; await open();
+        const T = $('tr[data-cmpdemo]').map(t => [t.dataset.cmpdemo, ...[...t.cells].slice(1).map(c => [c.firstChild.textContent, (c.querySelector('small') || {}).textContent || '', c.className])]);
+        eq(w + ' rows', T.map(t => t[0]), Object.keys(from)); eq(w + ' kept', J(state.ui.sigDemo), J(dm));
+        const head = $('.scm-sec').map(t => t.textContent).find(t => /^Demo money/.test(t)) || ''; if (!/starts with ₹10,000/.test(head) || !!big !== /left out/.test(head)) bad.push(w + ' head ' + head);
+        slotCmpToggle();
+        ids.forEach((id, i) => T.forEach(t => inSigScope(() => {
+          const q = slotCmpOf('fib', id); if (sigKind() !== q.kind) setSigKind(q.kind); slotPick(q.n);
+          state.ui.sigPeriod = { mode: 'custom', from: from[t[0]], to: iso(new Date()) }; state.ui.sigBig = big; state.ui.sigDemo = Object.assign({}, dm, { start: 10000, wd: false }); renderSignalsNow(); renderSigDemo(sigView.pairs);
+          const cfg = demoCfg(), run = demoRun(demoPlay(cfg, cfg.feesOn), cfg), n = sigGraded(sigView.pairs).length, W = [w, big, id, t[0]].join(' '), c = t[i + 1];
+          if (!n) { if (c[0] !== '—' || !/no closed/.test(c[1])) bad.push(W + ' empty ' + c); }
+          else { if (Math.abs(num(c[0]) - run.total) > 0.51) bad.push(W + ' money ' + c[0] + ' not ' + run.total); if (!c[1].startsWith((run.ret > 0 ? '+' : run.ret < 0 ? '−' : '') + Math.abs(run.ret).toFixed(2) + '%')) bad.push(W + ' % ' + c[1] + ' not ' + run.ret);
+            if (!c[1].includes(run.trades.length === n ? n + ' trade' : run.trades.length + ' of ' + n + ' trades taken')) bad.push(W + ' trades ' + c[1] + ' not ' + run.trades.length + '/' + n); if (run.maxDDPct && !c[1].includes('biggest fall −' + run.maxDDPct.toFixed(1) + '%')) bad.push(W + ' fall ' + c[1]); }
+          out.seen.push([W, n, c[0], c[1]]); state.ui.sigDemo = dm; state.ui.sigBig = 0;
+        })));
+      }
+      // Another currency on screen: the same account, so the same % (the risk is kept to the cent, hence 0.3).
+      const pc = () => $('tr[data-cmpdemo] small').map(x => x.textContent.split(' ')[0]);
+      state.ui.slotCmpBig = 0; state.ui.sigDemo = { start: 10000, cur: 'INR', mode: 'fixed', fixed: 200, broker: 'coindcx', real: false }; await open(); const a = pc(); state.ui.allCur = 'USD'; slotCmpDraw(); const b = pc(); a.forEach((x, i) => { if (Math.abs(parseFloat(x.replace('−', '-')) - parseFloat(b[i].replace('−', '-'))) > 0.3) bad.push('$ ' + x + ' ' + b[i]); }); state.ui.allCur = 'INR';
+      state.ui.sigDemo = { cur: 'INR', mode: 'pct', pct: 0 }; slotCmpDraw(); out.err = $('.scm-t')[0].textContent.includes('Enter the risk per trade as a % above 0.') && !$('tr[data-cmpdemo]').length;
+      state.ui.sigDemo = { start: 1, cur: 'INR', mode: 'pct', pct: 2, broker: 'coindcx' }; slotCmpDraw(); out.bad = bad; return out;
+    });
+    check(!r.bad.length, r.bad.length + ' differ: ' + r.bad.slice(0, 10).join(' | '));
+    check(r.err, 'a wrong Demo setting is said, not played');
+    check(r.seen.filter(x => x[1]).length >= 30 && new Set(r.seen.map(x => x[2])).size > 15, 'the sample has trades: ' + JSON.stringify(r.seen.slice(0, 20)));
+    if (process.env.SHOW) console.log(JSON.stringify(r.seen, null, 0));
+    for (const [w, h] of [[1440, 900], [820, 1180], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      const f = await page.evaluate(() => { const b = document.querySelector('#slotCmp .scm'); document.querySelector('tr[data-cmpdemo]').scrollIntoView({ block: 'center' }); return [b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - innerWidth]; });
+      check(f[0] <= 1 && f[1] <= 0, 'Demo money at ' + w + ': ' + f);
+      if (process.env.SHOW) await page.screenshot({ path: '/tmp/dm' + w + '.png' });
+    }
+  });
+}
 async function cmpBigRun() {
   await bestSettingsPart('Compare: Big wins as a filter and a tile, the same numbers as the Signals page', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
@@ -17984,7 +18034,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, cmpDemoRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
