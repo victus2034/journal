@@ -14297,6 +14297,59 @@ out.why = m.P.map(x => { const w = O.why[x.id], t = slotCmpRun(x.kind, x.cfg, 'a
   });
 }
 
+async function searchKeepsRun() {
+  // v.467 (lakky, 2026-12-30: a search is interrupted "many times like back to back"): the ranked list lets go of the mixes that cannot win,
+  // new alerts are no changed settings, and a running search holds the tab.
+  await bestSettingsPart('Best settings: a search runs to its end', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const out = {}, J = JSON.stringify, rnd = bsRng(7);
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigDay: '', sigChan: '', sigMarket: '', mktFilter: '', mvFilter: '' });
+      sigFixCoins = true; renderSignalsTable(); setSigSec('best');
+      // 23,000 mixes, many equal and many with too few trades: the first ten = a plain sort of all of them, at every look; few are held.
+      const all = [], L = bsRankList('avg', 'st', 30), cmp = bsCmp('avg', 'st', 30); out.top = true; out.most = 0;
+      for (let i = 0; i < 23000; i++) {
+        const n = Math.floor(rnd() * (i < 3000 ? 29 : 200)), a = Math.round((rnd() - 0.6) * 40) / 20, p = { n, tot: a * n, avg: a, wins: n >> 1, win: 50, dd: 5, days: 900, every: 3, wait: 10, mn: 30, mneg: 5, ls: 4, ddp: 10, pf: 1.2 };
+        const s = { cfg: { i: (i * 7919) % 23000 }, st: p, tr: p, te: p, t1: p, t2: p }; all.push(s); L.add(s); out.most = Math.max(out.most, L.held);
+        if (i % 4600 === 4599) out.top = out.top && J(L.top(10).map(x => x.cfg.i)) === J(all.slice().sort(cmp).slice(0, 10).map(x => x.cfg.i));
+      }
+      out.n = L.n;
+      // This page's clock is set to the fixture's day: the helpers' too.
+      const page0 = bsHelperPage; window.bsHelperPage = { toString: () => 'function () { (' + page0 + ')(); const D = Date, off = ' + Date.now() + ' - D.now(); self.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }' };
+      // Held while it runs, let go after.
+      const quits = () => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }, locks = async () => navigator.locks ? (await navigator.locks.query()).held.filter(x => x.name === 'vj.search').length : -1;
+      const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'btc'].indexOf(id) === -1), opt = () => { state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; };
+      bsLanesSet(1); opt(); out.free0 = [quits(), await locks()];
+      const go = bsGo(); await new Promise(x => setTimeout(x, 60)); out.busy = [BS.busy, quits(), await locks()];
+      // An alert comes in while it searches.
+      for (let i = 0; i < 400 && !BS.lone; i++) await new Promise(x => setTimeout(x, 10));
+      const list = state.signals, one = JSON.parse(J(list.find(g => g.kind === 'fib'))), d = new Date(Date.now() + 864e5); one.id = 'new1'; one.date = d.toISOString().slice(0, 10); one.time = '10:00';
+      state.signals = list.concat(one); await go; renderBestCard();
+      const tag = () => (document.querySelector('.bs-top .bs-miss') || {}).textContent || '', say = () => [tag(), !!document.getElementById('sigBestStale'), (document.getElementById('sigBestNew') || {}).textContent || ''];
+      window.__oldLook = false; plSync(); vwSet('best', 'best'); out.free1 = [quits(), await locks(), localStorage.getItem('vj.bsRun')];
+      out.sig = BS.res.sig !== bsSig(); out.fresh = say();
+      const t0 = state.ui.sigTgt, best = BS.res.combo.cfg; state.ui.sigTgt = '3R'; renderBestCard(); out.set = say(); state.ui.sigTgt = t0;
+      const was = bsSnap(); BS_KEYS.forEach(k => { state.ui[k] = JSON.parse(J(best[k] === undefined ? null : best[k])); }); renderBestCard(); out.used = [J(bsSnap()) === J(best), say()[0]]; bsPut(was);
+      state.signals = list.slice(0, Math.floor(list.length / 2)); renderBestCard(); out.cut = say()[0]; state.signals = list; renderBestCard();
+      // The first helper fails: once more in a new one, never in the page.
+      let n = 0, here = 0; const real = bsHelper, run = bsRun, combo = J(BS.res.combo); window.bsRun = (...a) => { here++; return run(...a); };
+      window.bsHelper = (...a) => { const h = real(...a); if (h && !n++) { const post = h.w.postMessage.bind(h.w); h.w.postMessage = m => { post(m); if ('job' in m) setTimeout(() => h.w.dispatchEvent(new ErrorEvent('error', { message: 'out of memory' })), 30); }; } return h; };
+      try { opt(); await bsGo(); out.again = [n, here, J(BS.res.combo) === combo]; } finally { window.bsHelper = real; window.bsRun = run; }
+      // The market is switched before the end: nothing is drawn on the wrong alerts, the result is under Past results.
+      const m0 = mktOn; opt(); const p = bsGo(); for (let i = 0; i < 400 && !BS.lone; i++) await new Promise(x => setTimeout(x, 10)); mktOn = 'nse'; await p; await bsPastLine; out.other = [!!BS.res, BS.busy, BS.past[0].mkt === m0]; mktOn = m0;
+      // A page the browser closed says so at the next visit.
+      localStorage.setItem('vj.bsRun', J({ t: Date.now() - 60000, n: 3 })); BS.res = null; bsBeatRead(); renderBestCard(); out.died = (document.querySelector('.bs-top') || {}).textContent || '';
+      delete state.ui.bsOpt; localStorage.removeItem('vj.bsLanes'); return out;
+    });
+    check(r.top && r.n === 23000 && r.most <= 5000, 'the ranked list keeps the right mixes and few of them: ' + JSON.stringify([r.top, r.n, r.most]));
+    check(!r.free0[0] && r.free0[1] < 1 && r.busy[0] && r.busy[1] && r.busy[2] !== 0 && !r.free1[0] && r.free1[1] < 1 && !r.free1[2], 'the tab is held while it searches only: ' + JSON.stringify([r.free0, r.busy, r.free1]));
+    check(r.sig && !r.fresh[0] && !r.fresh[1] && /^.*1 alert came in after this search started/.test(r.fresh[2]), 'a new alert is no changed setting: ' + JSON.stringify([r.sig, r.fresh]));
+    check(/settings changed/.test(r.set[0]) && r.set[1] && r.used[0] && !r.used[1] && /alerts changed/.test(r.cut), 'a changed setting and half the alerts gone still say so, Use of the best mix does not: ' + JSON.stringify([r.set, r.used, r.cut]));
+    check(r.again.join() === '2,0,true', 'a failed search starts again beside the page: ' + JSON.stringify(r.again));
+    check(!r.other[0] && !r.other[1] && r.other[2], 'the market switched meanwhile: ' + JSON.stringify(r.other));
+    check(/cut off/.test(r.died) && /2 searches at a time/.test(r.died), 'a search cut off is named: ' + r.died);
+  });
+}
+
 async function searchSplitRun() {
   // v.453 (lakky, 2026-12-29: one fib search took "49 minutes, and so far it is not done"): the walk-forward and the market days go to
   // helpers beside the search. Every number = one core's = the page's own; a helper that fails gives its part back; Stop stops them all.
@@ -17984,7 +18037,7 @@ async function dcxOlderRun() {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, searchKeepsRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
