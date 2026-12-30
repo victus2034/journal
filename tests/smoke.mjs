@@ -11251,6 +11251,18 @@ async function bestAllAlertsRun(seed) {
     // Use sets Period to All: on the Indian side Signals then shows the same numbers, on crypto 1D it adds the years no search reads, and says so.
     const said = await page.evaluate(() => { const was = [mktOn, state.ui.sigChan, state.ui.sigMarket], a = bsScopeTxt(BS.res); mktOn = state.ui.sigMarket = 'crypto'; state.ui.sigChan = 'CRYPTO 1D'; const b = bsScopeTxt(BS.res); state.ui.sigChan = 'CRYPTO 4H'; const c = bsScopeTxt(BS.res); [mktOn, state.ui.sigChan, state.ui.sigMarket] = was; return [a, b, c].map(t => /so Signals shows the same numbers\.$/.test(t) + '/' + /Use sets Period to All\. On crypto 1D, Signals adds Jan 2020 to March 2023/.test(t)).join(); });
     check(said === 'true/false,false/true,true/false', 'what Use shows on the tab is told: ' + said);
+    // Only news trades under an exit not read yet: an alert's fill is not known before its prices are, so it was out of the view and never read,
+    // and Use showed 2 of the search's 43 trades (v.465). Asked for first = asked for once every price is here.
+    const news = await page.evaluate(async () => {
+      const wait = async () => { for (let i = 0, q = 0; i < 400 && q < 3; i++) { await new Promise(res => setTimeout(res, 30)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { q = 0; continue; } q++; renderSignalsTable(); } };
+      const was = JSON.stringify(state.ui), times = NEWS_MS.slice(), n = async k => { state.ui.sigNews = k; renderSignalsTable(); await wait(); return sigView.pairs.length; };
+      NEWS_MS.length = 0; for (let t = Date.parse('2025-01-01T10:30:00+05:30'); t < Date.now(); t += 864e5) NEWS_MS.push(t);   // 10:30 every day: inside the Indian session
+      Object.assign(state.ui, { sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '2R', sigHold: '20' });
+      const out = [await n('only:30'), await n('keep'), await n('only:30')];
+      NEWS_MS.splice(0, NEWS_MS.length, ...times); state.ui = JSON.parse(was); renderSignalsTable(); await wait();
+      return out;
+    });
+    check(news[0] > 5 && news[0] === news[2] && news[0] < news[1], 'Only news trades reads what it needs: ' + news);
     // The older file cannot be read: the search goes on with what is here, and says so.
     const drop = () => page.evaluate(() => { state.signals = state.signals.filter(g => g.date >= '2026'); state.ui.oldHeld = {}; oldFailAt = 0; });
     no25 = true; await drop(); r = await search();

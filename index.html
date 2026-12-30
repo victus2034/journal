@@ -6998,6 +6998,8 @@
       // News trades: by each trade's fill, so before Max trades / One trade per coin (a left-out trade takes no place).
       const newsR = sigNewsRaw(), newsD = pairs.map(sigNewsDist);
       renderSigNewsBar(newsD);
+      // Only news trades: an alert not read yet has no known fill, so it is out of the view, and was never read (v.465).
+      const newsAsk = newsR.mode === "only" && sigTgt() ? pairs.filter((pr, i) => newsD[i] == null) : [];
       if (newsR.mode !== "keep") both(pr => sigNewsKeep(sigNewsDist(pr), newsR), newsD.map(d => sigNewsKeep(d, newsR)));
       const dowK = sigDowKey(), dowN0 = pairs.length;
       renderSigDowBar(sigDowCounts(state.ui.sigSkipTiny === true ? pairs.filter(pr => { const p = slPct(pr.signal); return !(p != null && p < TINY_STOP_PCT); }) : pairs));
@@ -7090,7 +7092,7 @@
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
       // A losing phase with its own exits (v.346) reads the walks even when Exit at is Scanner.
-      if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { sigView.mkt.pre = sigLimitOn() || lpOnT ? preLimit : sigView.pairs; const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : []); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
+      if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { sigView.mkt.pre = sigLimitOn() || lpOnT ? preLimit : sigView.pairs; const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : [], newsAsk); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
       sigView.span = sigCover(sigSpanOf(inView), range);
       // What the rule filters worked on: the note under them and the Calendar's empty months read who left the alerts out (sigLeftBy).
       const left = sigView.left = plOn() ? { inView, kept: sigView.pairs, o: { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, rest: [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]], coins: () => fqCoins(chanPairs, assetKeep, coinKeepOf(coinSet)) } : null;
@@ -28470,7 +28472,7 @@
         sigLpOut = lpOut;   // the phase's own exits on the trades it took, as the tab
         // The daily candles its filters read, the phase's own too: nothing on the tab asked for another slot's.
         const ind = [sigEmaOpt(), sigVolParse(state.ui.sigVol) && { src: "btc" }, sigAdxParse(state.ui.sigAdx) && { src: "coin" }].concat(sigLpInd(kind, true).src.map(src => ({ src }))).filter(Boolean).reduce((a, o) => Math.max(a, sigEmaLoad(base, o, renderSignalsTable)), 0);
-        const { walk, sl: waitSl } = sigToRead(sigTgt() ? pairs : []);
+        const { walk, sl: waitSl } = sigToRead(!sigTgt() ? [] : sigNewsRaw().mode === "only" ? pairs.concat(base.filter(pr => sigNewsDist(pr) == null)) : pairs);
         if (walk.length) tgtLoad(walk);   // its first part reads the hold and target now: this column's
         if (waitSl.length) setTimeout(() => slcLoad(waitSl), 0);
         const graded = sigGraded(pairs), rows = graded.map(x => ({ id: String(x.pr.signal.id), d: x.pr.signal.date || "", r: x.o.r, p: sigOutPct(x.pr), f: tgtFilled(x.pr) === true }));
@@ -33348,7 +33350,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-30.465', pr: 368, title: 'Best settings searches every alert', pts: ['Best settings now brings in every alert the scanner has before it starts, whatever your Period. Before, it searched only what your device held: after Delete alerts and Load scanner alerts, that could be a few hundred of 17,600 Indian daily trendlines. A device left short fills up by itself.', 'The card says how many alerts it reads and from which date, and the result says so if some could not be read or were deleted here. On crypto 1D it also says that Signals adds Jan 2020 to March 2023 to All, years no search reads.', 'Indian searches read prices about 10 times faster, and no longer list crypto-only steps as done in 0 seconds. All dates of Indian alerts still take long, as there are many more to read.'] },
+      { v: '2026-12-30.465', pr: 368, title: 'Best settings searches every alert', pts: ['Best settings now brings in every alert the scanner has before it starts, whatever your Period. Before, it searched only what your device held: after Delete alerts and Load scanner alerts, that could be a few hundred of 17,600 Indian daily trendlines. A device left short fills up by itself, and a search takes longer, as it has more to read.', 'The card says how many alerts it reads and from which date, and the result says so if some could not be read or were deleted here. On crypto 1D it also says that Signals adds Jan 2020 to March 2023 to All, years no search reads.', 'Indian searches read prices about 10 times faster, and no longer list crypto-only steps as done in 0 seconds. With News trades on Only, Signals now reads every alert it needs: before, it could show fewer trades than the search had found.'] },
       { v: '2026-12-30.464', pr: 367, title: 'Saved: Indian and crypto each have their own', pts: ['Signals → Saved on Indian shows only strategies saved on Indian, and crypto only crypto ones. Before, both markets showed the same list. Compare, Best settings and the Auto trade list follow the same rule.', 'Each market has 5 places on Fib and 5 on Trendline, so five crypto saves leave Indian its own five. Save, Clear, Lock, Rename and the star work on the market you are on only.', 'Nothing you saved is moved or changed, and the live bot trades what it traded. Reload the journal on all your devices: one still on the older version does not show the new Indian saves.'] },
       { v: '2026-12-30.463', pr: 366, title: 'Big wins: the tip says what Best settings does', pts: ['The tip on the Big wins row in Signals said Best settings ignores it. It does not: while the row is on, Best settings leaves out the same wins. The tip says so now.', 'Only the words changed. No number is different.'] },
       { v: '2026-12-30.462', pr: 365, title: 'Auto trade: two devices, and a true badge', pts: ['Save to bot sends only what you changed. Before, a phone that had not read the newest settings put its old copy back on the live bot, with a strategy you had removed or a risk you had lowered.', 'The same setting changed on two devices is not guessed: yours stays under Not saved yet, and it tells you.', 'The badge says Offline when the bot is off, and No new trades when it can\'t read its settings. It said Trading in green for both.'] },
