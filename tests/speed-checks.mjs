@@ -109,10 +109,10 @@ export function speedChecks() {
   }));
   if (sigIsBreak(null) !== brOld(null)) bad.push('sigIsBreak null');
   ['NSE', 'nse', 'Nse', 'nSE', 'crypto', 'CRYPTO', '', undefined, null, 'NSE ', ' nse', 'nse2'].forEach(m => { if (isNseSig({ market: m }) !== nseOld({ market: m })) bad.push('isNseSig ' + JSON.stringify(m)); });
-  const kinds = ['trendline', 'fib', 'zone'], lvls = ['L1', 'L2', 'L3', 'L4', ''];
+  const kinds = ['trendline', 'fib', 'zone'], lvls = ['|L1', '|L2', '', '|L4'];
   for (let t = 0; t < 40; t++) {
-    const ps = Array.from({ length: Math.floor(rnd() * 60) }, (_, i) => ({ signal: { kind: kinds[Math.floor(rnd() * 3)], side: rnd() < 0.5 ? 'short' : 'long', key: 'x|y|1d|' + Math.floor(rnd() * 3) + '|' + i,
-      lvlWhatIf: rnd() < 0.5 ? lvls[Math.floor(rnd() * 5)] : '', date: rnd() < 0.15 ? 'bad' : '2026-12-' + String(1 + Math.floor(rnd() * 28)).padStart(2, '0'), time: '10:00' } }));
+    const ps = Array.from({ length: Math.floor(rnd() * 60) }, (_, i) => ({ signal: { kind: kinds[Math.floor(rnd() * 3)], side: rnd() < 0.5 ? 'short' : 'long', key: rnd() < 0.5 ? 'x|y|1d|' + Math.floor(rnd() * 3) + '|' + i : 'fib|y|1d|1|' + i + '|110|2' + lvls[Math.floor(rnd() * 4)], entry: 60, stop: 40,
+      date: rnd() < 0.15 ? 'bad' : '2026-12-' + String(1 + Math.floor(rnd() * 28)).padStart(2, '0'), time: '10:00' } }));
     const want = lpTypesOf(ps.filter(pr => isFinite(tgtAlertMs(pr.signal))).map(pr => ({ pr })));
     if (lpTypesOfPairs(ps).join() !== want.join()) bad.push('lpTypesOfPairs ' + t + ': ' + lpTypesOfPairs(ps).join() + ' vs ' + want.join());
   }
