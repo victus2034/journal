@@ -13745,7 +13745,7 @@ async function checksRun() {
       state.ui.slotCmpPick = {}; state.ui.slotCmpPer = 'own'; state.ui.slotCmpDiff = false; slotCmpOpen = true; slotCmpDraw();
       const cols = () => [...document.querySelectorAll('#slotCmp th[data-cmpcol]')].map(x => x.dataset.cmpcol).join(), rows = () => [...document.querySelectorAll('#slotCmpChk tr[data-cmpchk]')].filter(x => x.offsetHeight > 0).length;
       out.cols = [cols()]; slotCmpPick(0); out.cols.push(cols()); out.rows = [rows()]; slotCmpDiffOnly(true); foldLongTables(); out.rows.push(rows()); out.fold = !document.querySelector('#slotCmpTable.tf-fold');
-      const five = slotsOf('fib').map(x => schKey('fib', x.cfg)); out.quick = await wait(() => five.every(k => (SCH.got.get(k) || {}).quick));
+      const five = slotsOf('fib').filter(Boolean).map(x => schKey('fib', x.cfg)); out.quick = await wait(() => five.length === 5 && five.every(k => (SCH.got.get(k) || {}).quick));
       out.fairs = document.querySelectorAll('#slotCmpChk tr[data-cmpchk="fair"] td')[1].textContent.includes(q.te.n + ' trade');
       slotCmpToggle(); out.dropped = !SCH.want.cmp.length && !SCH.want.top.length;
       return out;
@@ -16601,6 +16601,99 @@ async function stratNameRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('strategy names: ' + e); });
 }
 
+// v.464 (lakky, 2026-12-30: "bug in indian market it shows saved of crypto so fix it"): each market has its own saved strategies.
+// Nothing done on one market shows, saves over, clears, locks, stars or names the other's; five crypto saves leave Indian its five
+// places; a save from before the switch holds no market and stays where it is; a device on an older build (places 1-5 only) loses none.
+async function slotMarketRun(seed) {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); };
+  const at = '2026-12-20T10:00:00.000Z', S = (cfg, more) => Object.assign({ at, saved: at, cfg }, more);
+  // Trendline: five crypto ones, two from before the switch with no market. Fib: place 2 is an older Indian one (by its channel only).
+  const slots = {
+    trendline: [S({ sigTgt: '2.5R', sigGrade: 'A', mktFilter: 'wtr', sigMarket: '' }, { lock: true }), S({ sigTgt: '1R' }, { lock: true }), S({ sigTgt: '2R', sigMarket: 'crypto' }), S({ sigTgt: '3R', sigMarket: 'crypto' }, { star: true, starAt: at }), S({ sigTgt: '1.5R', sigMarket: 'crypto' })],
+    fib: [S({ sigTgt: '1R' }), S({ sigTgt: '2R', sigChan: 'NSE 1D' }, { lock: true }), S({ sigTgt: '3R', sigChan: 'CRYPTO 1D' }), null, null],
+  };
+  const live = { id: 'clive0001', name: 'Trendline slot 1', kind: 'trendline', slot: 1, at, cfg: slots.trendline[0].cfg, bot: { id: 'clive0001' }, why: [] };
+  const st = Object.assign({}, seed, { sigSlots: slots, ui: { sigKind: 'trendline', sigMkt: 'all', mktOn: 'crypto', sigMarket: 'crypto', botSaved: { read: Date.now(), at, settings: { custom: [live] }, err: '' }, sigLive: { list: ['*'], at: 0 } } });
+  for (const [w, h] of [[1366, 900], [390, 844]]) {
+    const W = w + 'px: ', ctx = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Asia/Kolkata' });
+    await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+    await ctx.addInitScript(s => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+    const page = await ctx.newPage(); page.on('pageerror', e => errs.push(W + 'page error: ' + e.message)); page.on('dialog', d => d.accept('Renamed'));
+    const ready = () => page.waitForFunction(() => typeof signalsLoaded !== 'undefined' && signalsLoaded && !mktBusy, null, { timeout: 10000 });
+    const go = async (m, kind) => { await page.evaluate(([m, kind]) => { switchTab('signals'); mktPick(m); setSigKind(kind); }, [m, kind]); await ready(); await page.waitForTimeout(100); };
+    // The menu as it is drawn: the names, their places, the stars, the picked number on its button.
+    const menu = () => page.evaluate(() => ({ names: [...document.querySelectorAll('#sigSlotSeg .sl-nm')].map(x => x.textContent.trim()).join(' | '), at: [...document.querySelectorAll('#sigSlotSeg [data-slot]')].map(b => b.dataset.slot).join(), stars: [...document.querySelectorAll('#sigSlotSeg [data-star]')].map(b => b.dataset.star).join(),
+      tag: [...document.querySelectorAll('#sigSlotSeg .sl-bot')].map(b => b.dataset.slotbot).join(), btn: document.querySelector('#c2SlotD summary') ? document.querySelector('#c2SlotD summary').textContent.trim() : '', on: mktOn }));
+    const EMPTY = [1, 2, 3, 4, 5].map(i => '+ Empty place ' + i), TL = ['TL Grade A with trend 2.5R', 'TL 1R', 'TL 2R', 'TL 3R', 'TL 1.5R'].join(' | ');
+    try {
+      await page.goto(base, { waitUntil: 'load' }); await ready();
+      await go('crypto', 'trendline'); let m = await menu();
+      check(m.names === TL && m.at === '1,2,3,4,5' && m.stars === m.at && m.tag === '1', W + 'crypto shows its five: ' + JSON.stringify(m));
+      await go('nse', 'trendline'); m = await menu();
+      check(m.on === 'nse' && m.names === EMPTY.join(' | ') && !m.stars && !m.tag, W + 'Indian shows no crypto one: ' + JSON.stringify(m));
+      // On Indian with a crypto place still picked, and its number asked for by hand: nothing of crypto moves.
+      const safe = await page.evaluate(() => {
+        const J = JSON.stringify, C = () => J([1, 2, 3, 4, 5].map(n => slotsOf('trendline')[n - 1])), bot = () => J([state.ui.botSaved, state.ui.botDraft]), before = C(), b0 = bot(), out = {};
+        for (const n of [1, 3, 4]) { state.ui.sigSlotOn = { trendline: n }; renderSignalsTable(); slotStar(n); slotClear(); slotClear(); slotLock(); slotRename(); slotPick(n); }
+        out.kept = C() === before && mktOn === 'nse'; out.names = Object.keys(cleanStratNames(state.stratNames) || {}).length;
+        // Five saves on Indian next to the five crypto ones, the sixth is refused.
+        state.ui.sigSlotOn = { trendline: 3 }; out.at = [];
+        for (const t of ['1R', '1.5R', '2R', '2.5R', '3R', '1R']) { state.ui.sigTgt = t; slotSave(); out.at.push(slotPicked('trendline')); state.ui.sigSlotOn = {}; }
+        out.still = C() === before; out.mk = slotsOf('trendline').slice(5, 10).map(x => x && x.cfg.sigMarket + x.cfg.sigTgt).join(); out.n = slotsOf('trendline').filter(Boolean).length; out.bot = bot() === b0;
+        slotPick(7); return out;
+      });
+      check(safe.kept && safe.names === 0, W + 'Indian cannot star, clear, lock, rename or open a crypto one: ' + JSON.stringify(safe));
+      check(safe.still && safe.at.join() === '6,7,8,9,10,0' && safe.mk === 'nse1R,nse1.5R,nse2R,nse2.5R,nse3R' && safe.n === 10, W + 'five Indian saves beside five crypto ones: ' + JSON.stringify(safe));
+      check(safe.bot, W + 'the live bot\'s settings changed');
+      await page.waitForTimeout(200); m = await menu();
+      check(m.at === '6,7,8,9,10' && /^Saved 2/.test(m.btn) && !/Empty/.test(m.names), W + 'the Indian menu: ' + JSON.stringify(m));
+      // Its own star, lock, rename and clear work, on it alone.
+      const own = await page.evaluate(() => { const C = () => JSON.stringify(slotsOf('trendline').slice(0, 5)), b = C(); slotStar(7); slotLock(); slotRename(); const x = slotsOf('trendline')[6], nm = slotName('trendline', 7); slotLock(); slotPick(10); slotClear(); slotClear(); return [x.star, x.lock, nm, !slotsOf('trendline')[9], C() === b, slotPicked('trendline')].join(); });
+      check(own === 'true,true,Renamed,true,true,10', W + 'an Indian one\'s own buttons: ' + own);
+      // Every other list of saved strategies: Compare (columns, the other type), the search, the sets, the live bot's.
+      const lists = () => page.evaluate(() => {
+        const k = sigKind(), P = q => [...document.querySelectorAll('#slotCmp ' + q)].map(b => b.dataset.cmppick).join(); slotCmpOpen = true; slotCmpDraw();
+        const out = { cols: P('.scm-bar:not(#slotCmpRest) [data-cmppick]'), rest: P('#slotCmpRest [data-cmppick]'), live: document.querySelectorAll('#slotCmp [data-live]').length, on: slotCmpPicks(k).join() }; slotCmpToggle();
+        const d = document.createElement('div'); d.innerHTML = bsCtlHtml(); out.five = ((d.querySelector('[data-bsfive="1"]') || {}).textContent || ''); out.mix = mixAll().map(x => x.kind[0] + x.n).join();
+        d.innerHTML = botAddListHtml('x'); out.bot = [...d.querySelectorAll('[data-botaddrow]')].map(x => x.dataset.botaddrow).join(); return out;
+      });
+      const BOT = 'fib1,fib3,trendline1,trendline2,trendline3,trendline4,trendline5';
+      let l = await lists();
+      check(l.cols === '0,6,7,8,9' && l.rest === 'fib:2' && l.on === '6,7,8,9' && !l.live && l.five === 'All my 4 saved strategies' && l.mix === 't6,t7,t8,t9,f2' && l.bot === BOT, W + 'lists on Indian: ' + JSON.stringify(l));
+      check(await page.evaluate(() => { const n = botStratList().length; botStratAdd('trendline', 6); return botStratList().length === n; }), W + 'an Indian one went to the live bot\'s list');
+      await go('nse', 'fib'); m = await menu(); check(m.at === '2,6,7,8,9' && m.names === ['Fib 2R'].concat(EMPTY.slice(1)).join(' | '), W + 'an older Indian save, known by its channel: ' + JSON.stringify(m));
+      // Crypto again: as it was, its picked place its own, and its Fib tab has five places though an Indian one holds place 2.
+      await go('crypto', 'trendline'); m = await menu(); l = await lists();
+      check(m.names === TL && m.at === '1,2,3,4,5' && m.tag === '1' && await page.evaluate(() => slotPicked('trendline') < 6), W + 'crypto after all that: ' + JSON.stringify(m));
+      check(l.cols === '0,1,2,3,4,5' && l.rest === 'fib:1,fib:3' && l.five === 'All my 5 saved strategies' && l.mix === 't1,t2,t3,t4,t5,f1,f3' && l.bot === BOT, W + 'lists on crypto: ' + JSON.stringify(l));
+      await go('crypto', 'fib');
+      const fib = await page.evaluate(() => { const at = []; for (const t of ['1.5R', '2R', '2.5R', '1R']) { state.ui.sigSlotOn = {}; state.ui.sigTgt = t; slotSave(); at.push(slotPicked('fib')); } const x = slotsOf('fib')[1]; return at.join() + ' ' + (x.cfg.sigChan === 'NSE 1D' && x.lock) + ' ' + slotPlaces('fib').join(); });
+      check(fib === '4,5,11,0 true 1,3,4,5,11', W + 'crypto Fib has five of its own: ' + fib);
+      // A device on the build before this one: it reads and writes places 1-5 only. Whatever it sends, no save is lost, and its own newer
+      // save, lock and star still arrive.
+      const old = await page.evaluate(() => {
+        const J = JSON.stringify, copy = x => JSON.parse(J(x)), cut = p => { p = copy(p); Object.keys(p.sigSlots).forEach(k => { p.sigSlots[k] = [0, 1, 2, 3, 4].map(i => p.sigSlots[k][i] || null); }); return p; };
+        const mine = J(cleanSlots(state.sigSlots)), sent = cut(syncPayload(state)), out = {};
+        out.same = J(cleanSlots(mergeState(state, sent).sigSlots)) === mine && J(cleanSlots(mergeState(copy(state), copy(syncPayload(state))).sigSlots)) === mine;
+        const t = sent.sigSlots.trendline; t[2] = { at: '2099-01-01T00:00:00.000Z', saved: '2099-01-01T00:00:00.000Z', cfg: Object.assign({}, t[2].cfg, { sigTgt: '2%' }) }; t[4].star = true; t[4].starAt = '2099-01-01T00:00:00.000Z';
+        const m = mergeState(state, sent).sigSlots; out.theirs = m.trendline[2].cfg.sigTgt + m.trendline[4].star; out.rest = [0, 1, 3, 5, 6, 7, 8].every(i => J(m.trendline[i]) === J(state.sigSlots.trendline[i])) && J(cleanSlots(m).fib) === J(cleanSlots(state.sigSlots).fib);
+        // Read back after a reload or from a backup; and with no save past place 5 the file is what it always was.
+        out.back = J(sanitizeState(copy(state)).sigSlots) === mine; out.plain = J(cleanSlots(cut(syncPayload(state)).sigSlots)) === J(cut(syncPayload(state)).sigSlots); return out;
+      });
+      check(old.same && old.theirs === '2%true' && old.rest && old.back && old.plain, W + 'sync with an older build: ' + JSON.stringify(old));
+      await page.reload({ waitUntil: 'load' }); await ready(); await go('nse', 'trendline'); m = await menu();
+      check(m.at === '6,7,8,9,10' && m.names === 'TL 1R | Renamed | TL 2R | TL 2.5R | + Empty place 5', W + 'after a reload: ' + JSON.stringify(m));
+      // The open menu: every row its own line, a star beside each saved one, inside the screen.
+      await page.click('#c2SlotD summary'); await page.waitForTimeout(150);
+      const rows = await page.evaluate(() => { const b = [...document.querySelectorAll('#sigSlotSeg [data-slot]')].map(e => [e.getBoundingClientRect(), document.querySelector('#sigSlotSeg [data-star="' + e.dataset.slot + '"]')]); return b.length === 5 && b.every(([r, s], i) => r.height >= 40 && r.left >= 0 && r.right <= innerWidth && (!i || r.top >= b[i - 1][0].bottom - 1) && (!s || Math.abs(s.getBoundingClientRect().top + s.getBoundingClientRect().height / 2 - r.top - r.height / 2) < 3)) && document.documentElement.scrollWidth <= innerWidth; });
+      check(rows, W + 'the open menu is out of line');
+    } catch (e) { errs.push(W + 'threw: ' + e.message.split('\n')[0]); }
+    await ctx.close();
+  }
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Saved strategies: each market has its own five, neither touches the other, an older build loses none');
+  errs.forEach(e => { console.log('     ' + e); failures.push('saved per market: ' + e); });
+}
+
 async function liveVsBtRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -17626,7 +17719,7 @@ const CHECKS = [
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
-  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
+  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,

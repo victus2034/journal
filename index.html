@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-30.463">
+  <meta name="app-version" content="2026-12-30.464">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -23283,7 +23283,7 @@
       const hint = t => '<p class="bs-hint">' + t + '</p>';
       // The laptop's Set up page: a line for each choice with what it is now; a tap opens it (one at a time, BS.line).
       const vals = part !== 'opts' ? null : (() => { const l = bsLimsNow(o), m = bsMc(o); return {
-        'Search': bsModeOf(o.mode).label + ', ' + bsModeOf(o.mode).what.toLowerCase(), 'Best means': bsRankOf(o.rank).label + ', ' + bsRankOf(o.rank).sub.toLowerCase(), 'Start from': o.five ? 'All my ' + slotsOf(sigKind()).filter(Boolean).length + ' saved strategies' : 'My settings now', 'Dates': o.mc && m ? 'Most ' + m.w + ', from ' + fmtDayY(m.from) : 'All dates',
+        'Search': bsModeOf(o.mode).label + ', ' + bsModeOf(o.mode).what.toLowerCase(), 'Best means': bsRankOf(o.rank).label + ', ' + bsRankOf(o.rank).sub.toLowerCase(), 'Start from': o.five ? 'All my ' + slotFilled(sigKind()).length + ' saved strategies' : 'My settings now', 'Dates': o.mc && m ? 'Most ' + m.w + ', from ' + fmtDayY(m.from) : 'All dates',
         'Least Net R': bsFloorTxt(o.floor), 'Safety': l.safe.join(' · ') || 'No limit', 'Trade frequency': l.often.join(' · ') || 'No limit', 'Relief': o.rel ? 'On, a little past a limit still counts' : 'Off, every limit is exact', 'Honest checks': [o.rob ? 'Robust pick' : '', o.wf ? 'Walk-forward test' : ''].filter(Boolean).join(' + ') || 'Off' }; })();
       // v.454: nine lines are four, the ones that belong together in one (BS_LINES).
       const got = {}, row = (lab, sub, inner, id) => vals ? (got[lab] = '<div class="bs-lsub"' + (id ? ' id="' + id + '"' : '') + '><h5>' + lab + (sub ? ' <span>' + sub + '</span>' : '') + '</h5>' + inner + '</div>', '') : '<div class="bs-row"' + (id ? ' id="' + id + '"' : '') + '><div class="bs-lab">' + lab + (sub ? '<span>' + sub + '</span>' : '') + '</div><div class="bs-val">' + inner + '</div></div>';
@@ -23293,9 +23293,9 @@
       h += row('Best means', 'how mixes are ranked', '<div class="bs-modes bs-ranks">' + BS_RANKS.map(x => '<button type="button" data-bsrank="' + x.k + '" onclick="bsSetOpt({rank:\'' + x.k + '\'})" title="' + esc(x.tip) + '"' + (x.k === o.rank ? ' class="on"' : '') + dis + '><b>' + x.label + (x.rec ? ' <i>Recommended</i>' : '') + '</b><span>' + x.sub + '</span></button>').join('') + '</div>' + hint(esc(bsRankOf(o.rank).tip)));
       if (o.rank === 'perfect') { const perf = '<div class="pl-box bs-perf" id="sigBestPerf"><b>Perfect takes full freedom.</b> Every setting may change, only Channel and Market stay (the alerts you trade). It always runs Thorough ' + BS_PERF + ' times over, with Robust pick and Walk-forward on, so it can take an hour or more. Your limits below still count.</div>'; if (vals) got['Best means'] += perf; else h += perf; }
       // Start from your saved strategies (v.429).
-      if (SLOT_KINDS.indexOf(sigKind()) !== -1) { const n = slotsOf(sigKind()).filter(Boolean).length;
+      if (SLOT_KINDS.indexOf(sigKind()) !== -1) { const n = slotFilled(sigKind()).length;
         h += row('Start from', 'what it must beat', wrap(seg(!o.five, 'data-bsfive="0"', 'bsSetOpt({five:false})', 'My settings now', 'The settings on the tab') + (n > 1 ? seg(o.five, 'data-bsfive="1"', 'bsSetOpt({five:true})', 'All my ' + n + ' saved strategies', 'Compares your saved strategies on the same alerts, mixes them with each other and looks for one that beats them all') : ''))
-          + hint(n < 2 ? 'Save two or more strategies on this tab to compare them here.' : o.five ? 'It compares ' + slotsOf(sigKind()).map((x, i) => x ? esc(slotName(sigKind(), i + 1)) : '').filter(Boolean).join(', ') + ' on the same alerts, mixes their settings with each other and looks for one that beats them all. Every setting they differ in may change.' : 'The search starts from the settings on the tab.'), 'sigBestFive'); }
+          + hint(n < 2 ? 'Save two or more strategies on this tab to compare them here.' : o.five ? 'It compares ' + slotFilled(sigKind()).map(i => esc(slotName(sigKind(), i))).join(', ') + ' on the same alerts, mixes their settings with each other and looks for one that beats them all. Every setting they differ in may change.' : 'The search starts from the settings on the tab.'), 'sigBestFive'); }
       // Which dates (v.437, lakky 2026-12-27: "i want that filter in best settings"): all, or from the day most of your coins had alerts.
       { const m = bsMc(o), on = o.mc && !!m;
         h += row('Dates', 'which alerts it reads', wrap(seg(!on, 'data-bsmc="0"', 'bsSetOpt({mc:false})', 'All dates', 'Every alert on file') + (m ? seg(on, 'data-bsmc="1"', 'bsSetOpt({mc:true})', 'Most ' + m.w + ' (' + m.need + '+)', 'Only from ' + fmtDayY(m.from) + ', when at least ' + m.need + ' of your ' + m.n + ' ' + m.w + ' had alerts') : ''))
@@ -25686,10 +25686,12 @@
         what: "Added from the " + tab + " tab on " + fmtDay(x.at.slice(0, 10)) + ": every crypto alert its filters keep",
         cfg: put, chips: slotTxt(put).split(" · ").filter(Boolean).concat(x.bot && x.bot.partQ ? ["Partial " + x.bot.partQ + "% at " + x.bot.partAt + "R"] : [], lp ? ["Losing phase: " + lpShort(lp)] : [], x.bot ? [] : ["Backtest only"]), lp, tab0, bot: x.bot, why: x.why || [], keep: sig => !!coinOf(sig) };
     }
+    // A crypto save, or null: an Indian one never goes to the bot.
+    function botSlotAt(kind, n) { const s = SLOT_KINDS.indexOf(kind) !== -1 ? slotsOf(kind)[n - 1] : null; return s && slotMkt(s.cfg) === "crypto" ? s : null; }
     // Add: the picked slot's settings become a strategy. Remove: an added one goes, a built-in one is turned off in the
     // bot (Add back turns it on). Each is a change in your draft: Save in Settings → Auto trade sends it to the bot.
     function botStratAdd(kind, n) {
-      const s = SLOT_KINDS.indexOf(kind) !== -1 ? slotsOf(kind)[n - 1] : null;
+      const s = botSlotAt(kind, n);
       if (!s) { toast("Nothing is saved there: save it on the " + (kind === "fib" ? "Fib" : "Trendline") + " tab first"); return; }
       const list = botStratList();
       if (list.length >= BOT_CUSTOM_MAX) { toast("At most " + BOT_CUSTOM_MAX + " added strategies: remove one first"); return; }
@@ -25713,7 +25715,7 @@
     // to add a new strategy"): one confirm writes just this strategy on top of what is saved, like Remove and Add back. No
     // sync, or the write fails: it stays in this device's draft and says so.
     async function botStratAddLive(kind, n) {
-      const s = SLOT_KINDS.indexOf(kind) !== -1 ? slotsOf(kind)[n - 1] : null;
+      const s = botSlotAt(kind, n);
       if (!s) { toast("Nothing is saved there"); return false; }
       const saved = botStratList(botWanted(false).cfg), mine = "custom" in botDraftSet() ? botStratList(botWanted(true).cfg) : null;
       if (Math.max(saved.length, mine ? mine.length : 0) >= BOT_CUSTOM_MAX) { toast("At most " + BOT_CUSTOM_MAX + " added strategies: remove one first"); return false; }
@@ -25737,10 +25739,10 @@
     function botAddIsOpen(auto) { return botAddOpen === null ? !!auto && !botStratList().length && !BOT_STRATS.some(s => botCfg()[s.on]) : botAddOpen; }
     function botAddFlip(open) { botAddOpen = !open; botPendRedraw(); }
     function botAddBtnHtml(id, open) { return '<button type="button" id="' + id + '" class="bot-tog on" aria-expanded="' + open + '" onclick="botAddFlip(' + open + ')">+ Add strategy</button>'; }
-    // Every saved slot of both tabs: what it is, whether the bot can trade it, and the buttons.
+    // Every crypto save of both tabs (the bot trades no Indian stock): what it is, whether the bot can trade it, and the buttons.
     function botAddListHtml(id) {
       const has = botStratList(botWanted(false).cfg), here = botStratList(), slots = [];
-      SLOT_KINDS.forEach(kind => slotsOf(kind).forEach((s, i) => { if (s) slots.push({ kind, n: i + 1, s }); }));
+      SLOT_KINDS.forEach(kind => slotsOf(kind).forEach((s, i) => { if (s && slotMkt(s.cfg) === "crypto") slots.push({ kind, n: i + 1, s }); }));
       if (!slots.length) return '<div id="' + id + '" class="bot-addl"><p>Nothing saved yet. On the Fib or Trendline tab, set the filters and rules, then tap Saved → Save.</p></div>';
       return '<div id="' + id + '" class="bot-addl">' + slots.map(({ kind, n, s }) => {
         const x = botSlotEntry(kind, n, s, []), a = "('" + kind + "'," + n + ')', key = kind + n, eq = y => y.kind === kind && y.slot === n && stratKey(kind, y.cfg) === stratKey(kind, s.cfg);
@@ -27839,8 +27841,15 @@
     // v.298 (lakky, 2026-12-12: "add more slots", "add max 5 slot"): 5 slots a tab. Slots 1-3 keep their places, so a strategy added from
     // "Trendline slot 2" still reads slot 2; a build before v.298 reads (and syncs) slots 1-3 only, and the newer device's
     // 4-5 come back on its next merge (an empty slot never wins over a saved one).
-    const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N }, (_, i) => i);
-    const slotEmpty = () => SLOT_IDX.map(() => null);
+    // v.464 (lakky, 2026-12-30: "bug in indian market it shows saved of crypto so fix it"): 5 places a tab in each market. All are in the one
+    // synced list, by place: a new Indian save goes to 6-10, crypto to 1-5 (11-15 where an Indian one saved before v.464 holds one of those).
+    // Nothing saved is moved: a save belongs to its own market (slotMkt) wherever it is. A build before v.464 reads and syncs 1-5 only, as
+    // above, so it can neither show nor save over 6-15.
+    const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N * 3 }, (_, i) => i);
+    const slotHome = (n, m) => m === "nse" ? n > SLOT_N && n <= SLOT_N * 2 : n <= SLOT_N || n > SLOT_N * 2;
+    const slotEmpty = () => Array(SLOT_N).fill(null);
+    // The list as it is kept: no empty tail after place 5, so a journal with no save past it syncs as it always did.
+    const slotTrim = a => { let n = a.length; while (n > SLOT_N && !a[n - 1]) n--; return a.slice(0, n); };
     const SLOT_KEYS = ["sigTgt", "sigWide", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
       "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "sigStocks", "niftyMove", "niftyVol", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
@@ -27897,7 +27906,7 @@
     function cleanSlots(v) {
       if (!v || typeof v !== "object") return null;
       const out = {};
-      SLOT_KINDS.forEach(k => { const a = Array.isArray(v[k]) ? v[k] : []; out[k] = SLOT_IDX.map(i => cleanSlot(a[i])); });
+      SLOT_KINDS.forEach(k => { const a = Array.isArray(v[k]) ? v[k] : []; out[k] = slotTrim(SLOT_IDX.map(i => cleanSlot(a[i]))); });
       return SLOT_KINDS.some(k => out[k].some(Boolean)) ? out : null;
     }
     // The star merges by its own time, whichever save wins: a star here and a save there both stay, and a device still on a build before
@@ -27912,11 +27921,20 @@
       a = cleanSlots(a); b = cleanSlots(b);
       if (!a || !b) return a || b || null;
       const out = {};
-      SLOT_KINDS.forEach(k => { out[k] = SLOT_IDX.map(i => { const x = a[k][i], y = b[k][i]; return !x ? y : !y ? x : (y.at > x.at || (y.at === x.at && y.cfg && x.cfg && y.cfg.sigLp && !x.cfg.sigLp) ? slotStarFrom(y, x) : slotStarFrom(x, y)); }); });
+      SLOT_KINDS.forEach(k => { out[k] = slotTrim(SLOT_IDX.map(i => { const x = a[k][i] || null, y = b[k][i] || null; return !x ? y : !y ? x : (y.at > x.at || (y.at === x.at && y.cfg && x.cfg && y.cfg.sigLp && !x.cfg.sigLp) ? slotStarFrom(y, x) : slotStarFrom(x, y)); })); });
       return out;
     }
     function slotsOf(kind) { const v = state.sigSlots && Array.isArray(state.sigSlots[kind]) ? state.sigSlots[kind] : []; return SLOT_IDX.map(i => v[i] && v[i].cfg ? v[i] : null); }
-    function slotPicked(kind) { const p = state.ui.sigSlotOn && state.ui.sigSlotOn[kind]; return p >= 1 && p <= SLOT_N ? p : 0; }
+    // The places of the market on screen, in order: its own saves, and empty ones up to 5. Everything the Saved menu shows, saves, clears,
+    // locks, stars and compares goes through here, so one market never touches the other's (slotsOf has both, by place).
+    function slotPlaces(kind) {
+      const all = slotsOf(kind), own = SLOT_IDX.map(i => i + 1).filter(n => all[n - 1] && mktHas(slotMkt(all[n - 1].cfg)));
+      return own.concat(SLOT_IDX.map(i => i + 1).filter(n => !all[n - 1] && slotHome(n, mktOn)).slice(0, Math.max(0, SLOT_N - own.length))).sort((a, b) => a - b);
+    }
+    function slotFilled(kind) { const all = slotsOf(kind); return slotPlaces(kind).filter(n => all[n - 1]); }
+    // The picked place (0 = none), and what it is called on screen: 1-5 in either market.
+    function slotPicked(kind) { const p = state.ui.sigSlotOn && state.ui.sigSlotOn[kind]; return slotPlaces(kind).indexOf(p) !== -1 ? p : 0; }
+    const slotNo = (kind, n) => slotPlaces(kind).indexOf(n) + 1;
     // Filters added after a slot was saved (Max trades, One trade per coin, Weekday, Grade...) are not in it: such a slot
     // means them off. A missing key used to count as "same as now", so Grade A on an older slot showed Saved and could not
     // be saved, and picking the slot left the tab's Grade as it was (lakky, 2026-12-12, v.296).
@@ -27982,10 +28000,10 @@
     let stratMemo = null;
     function stratAll() {
       if (stratMemo) return stratMemo;
-      const M = { key: {}, id: {}, raw: {} }, used = {}, mine = cleanStratNames(state.stratNames) || {};
+      const M = { key: {}, id: {}, raw: {}, mkt: {} }, both = { crypto: {}, nse: {} }, mine = cleanStratNames(state.stratNames) || {};
       stratMemo = M; Promise.resolve().then(() => { stratMemo = null; });
       const add = (kind, cfg, raw) => {
-        const k = stratKey(kind, cfg);
+        const k = stratKey(kind, cfg), m = slotMkt(cfg), used = both[m];   // alike in the other market is no reason for a "(2)"
         if (M.key[k]) return k;
         let n = mine[k] && mine[k].n || (raw && !STRAT_SLOT_NAME.test(raw) ? raw : "");
         if (!n) {
@@ -27993,7 +28011,7 @@
           if (used[n]) { const p = stratBits(used[n]), q = stratBits(cfg), i = q.findIndex((x, j) => x && x !== p[j]); if (i !== -1) n = a + " " + q[i]; }
           for (let i = 2; used[n]; i++) n = a + " (" + i + ")";
         }
-        used[n] = cfg; M.key[k] = cText(n, STRAT_NAME_MAX); return k;
+        used[n] = cfg; M.key[k] = cText(n, STRAT_NAME_MAX); M.mkt[k] = m; return k;
       };
       const seen = x => { if (!x || !x.cfg || SLOT_KINDS.indexOf(x.kind) === -1) return; M.id[x.id] = add(x.kind, x.cfg, x.name); const L = M.raw[x.name] || (M.raw[x.name] = []); if (L.indexOf(x.id) === -1) L.push(x.id); };
       (cleanStratLog(state.stratLog) || []).forEach(e => seen(e.x));
@@ -28020,9 +28038,9 @@
       const k = stratKey(kind, cfg), now = stratName(kind, cfg), had = (cleanStratNames(state.stratNames) || {})[k];
       const v = prompt("Name of this strategy (empty = named by what it does: " + stratAuto(kind, cfg) + ")", now);
       if (v === null) return false;
-      const n = cText(v, STRAT_NAME_MAX).replace(/[<>"]/g, "").replace(/\s+/g, " ").trim(), all = stratAll().key;
+      const n = cText(v, STRAT_NAME_MAX).replace(/[<>"]/g, "").replace(/\s+/g, " ").trim(), { key: all, mkt } = stratAll(), m = slotMkt(cfg);
       if (n === now || (!n && !had)) return false;
-      if (n && Object.keys(all).some(y => y !== k && all[y].toLowerCase() === n.toLowerCase())) { toast("Another strategy has that name"); return false; }
+      if (n && Object.keys(all).some(y => y !== k && mkt[y] === m && all[y].toLowerCase() === n.toLowerCase())) { toast("Another strategy has that name"); return false; }
       stratNamePut(k, n); save(); renderAll(); if (typeof renderBotSettings === "function") renderBotSettings();
       toast(n ? "Named " + n : "Named by what it does again"); slotPush();
       return true;
@@ -28054,16 +28072,16 @@
     }
     // A strategy on the live bot next to the slot it came from: null when it has none, else { x, tab, s (null: the slot is empty now), diff }.
     function botLockOf(x) {
-      if (!x || !x.bot || !x.cfg || SLOT_KINDS.indexOf(x.kind) === -1 || !(x.slot >= 1 && x.slot <= SLOT_N)) return null;
-      const s = slotsOf(x.kind)[x.slot - 1];
-      return { x, s, tab: (x.kind === "fib" ? "Fib" : "Trendline") + " slot " + x.slot, diff: s ? stratDiff(x.kind, x.cfg, s.cfg) : [] };
+      if (!x || !x.bot || !x.cfg || SLOT_KINDS.indexOf(x.kind) === -1 || !(x.slot >= 1 && x.slot <= SLOT_IDX.length)) return null;
+      const at = slotsOf(x.kind)[x.slot - 1], s = at && slotMkt(at.cfg) === "crypto" ? at : null;   // the bot trades crypto only
+      return { x, s, nse: !!at && !s, tab: (x.kind === "fib" ? "Fib" : "Trendline") + " slot " + x.slot, diff: s ? stratDiff(x.kind, x.cfg, s.cfg) : [] };
     }
     // The red box: what differs, and Match it. "" while they are the same. An emptied slot only gets a line: there is nothing to match.
     function botLockHtml(x) {
       const L = botLockOf(x);
       if (!L || (L.s && !L.diff.length)) return "";
       const nm = '<b>' + esc(stratNameX(x)) + '</b>';
-      if (!L.s) return '<div class="bot-lock none" data-botlock="' + esc(x.id) + '">' + nm + ' is locked and keeps trading. ' + esc(L.tab) + ' is empty now, so there is nothing to match.</div>';
+      if (!L.s) return '<div class="bot-lock none" data-botlock="' + esc(x.id) + '">' + nm + ' is locked and keeps trading. ' + esc(L.tab) + (L.nse ? ' holds an Indian strategy now' : ' is empty now') + ', so there is nothing to match.</div>';
       const sp = botSpecOf(x.kind, L.s.cfg, x.id, ""), no = sp.bot ? "" : sp.why.filter(w => !/played on 1D$/.test(w))[0] || "no live version", more = L.diff.length - 8;
       return '<div class="bot-lock" role="alert" data-botlock="' + esc(x.id) + '"><div class="bk-h"><span><b>Differs from ' + esc(L.tab) + '</b>, saved ' + esc(botWhen(Date.parse(L.s.saved || L.s.at))) + '. The bot still trades ' + nm + ' as it was locked.</span>'
         + (no ? '' : '<button type="button" class="bot-tog on" data-botmatch="' + esc(x.id) + '" onclick="botStratMatch(\'' + esc(x.id) + '\')">Match it to slot ' + x.slot + '</button>') + '</div>'
@@ -28105,6 +28123,7 @@
     function slotSame(kind, s) { if (!s) return false; const now = slotSnap(kind), f = slotFull(kind, s.cfg); if (state.ui.sigMc) delete f.sigPeriod; return JSON.stringify(now) === JSON.stringify(Object.assign({}, now, f)); } // Most coins is no change of the strategy's own
     function slotPick(n) {
       const kind = sigKind(), s = slotsOf(kind)[n - 1];
+      if (slotPlaces(kind).indexOf(n) === -1) return;
       state.ui.sigSlotOn = Object.assign({}, state.ui.sigSlotOn, { [kind]: n });
       slotClearAsk = 0;
       if (s) {
@@ -28123,11 +28142,11 @@
     function slotSave() {
       const kind = sigKind();
       let n = slotPicked(kind);
-      if (!n) { const i = slotsOf(kind).findIndex(s => !s); if (i === -1) { toast("All " + SLOT_N + " places are used: tap the one to save over"); return; } n = i + 1; }
+      if (!n) { const have = slotsOf(kind); n = slotPlaces(kind).find(p => !have[p - 1]) || 0; if (!n) { toast("All " + SLOT_N + " places are used: tap the one to save over"); return; } }
       if (slotLocked(kind, n)) { toast(slotName(kind, n) + " is locked: unlock it to save over it"); return; }
       const all = cleanSlots(state.sigSlots) || { fib: slotEmpty(), trendline: slotEmpty() }, now = new Date().toISOString();
       // Saved over one you named: other settings are another strategy, so it is "<name> v2" (or keeps the name it has already).
-      const was = all[kind][n - 1], cfg = slotSnap(kind), names = cleanStratNames(state.stratNames) || {}, own = was && was.cfg ? names[stratKey(kind, was.cfg)] : null, nk = stratKey(kind, cfg);
+      const was = all[kind][n - 1], cfg = Object.assign(slotSnap(kind), mktOn === "all" ? {} : { sigMarket: mktOn }), names = cleanStratNames(state.stratNames) || {}, own = was && was.cfg ? names[stratKey(kind, was.cfg)] : null, nk = stratKey(kind, cfg);
       // Most coins is on for every strategy, so it is not saved as this one's dates: it keeps its own (a new one: All dates).
       if (state.ui.sigMc) cfg.sigPeriod = (was && was.cfg && was.cfg.sigPeriod) || { mode: "all", from: "", to: "" };
       all[kind][n - 1] = { at: now, saved: now, cfg };
@@ -28172,7 +28191,7 @@
     // Star / unstar a saved strategy, locked or not (v.447). Only a mark: its settings, their time, the order and the tab stay as they are.
     function slotStar(n) {
       const kind = sigKind(), all = cleanSlots(state.sigSlots), x = all && all[kind] && all[kind][n - 1];
-      if (!x || !x.cfg) return;
+      if (!x || !x.cfg || slotPlaces(kind).indexOf(n) === -1) return;
       if (x.star) delete x.star; else x.star = true;
       x.starAt = new Date().toISOString();
       state.sigSlots = all; save(); renderSlotBar(kind);
@@ -28207,9 +28226,9 @@
     // A slot saved on the other tab, a save not on GitHub yet, or this device's last sync: said on the bar, so an
     // empty slot is never a silent mystery.
     function slotSyncOn() { return typeof syncReady === "function" && syncReady() && !!(state.sync && state.sync.auto); }
-    function slotWhere(kind, slots, s) {
-      const bits = [], other = SLOT_KINDS.find(k => k !== kind), os = slotsOf(other).filter(Boolean);
-      if (!slots.some(Boolean) && os.length) bits.push((other === "fib" ? "Fib" : "Trendline") + " tab has " + os.length + " saved");
+    function slotWhere(kind, s) {
+      const bits = [], other = SLOT_KINDS.find(k => k !== kind), os = slotFilled(other);
+      if (!slotFilled(kind).length && os.length) bits.push((other === "fib" ? "Fib" : "Trendline") + " tab has " + os.length + " saved");
       if (syncReady()) {
         const last = state.sync.lastAt || "";
         if (s && (!last || s.at > last)) bits.push('<span class="text-amber-300">not synced yet</span>');
@@ -28232,12 +28251,13 @@
        or its report were read once (no guessing from the defaults). ---- */
     function slotBotTags(kind) {
       const out = { slots: {}, own: [] };
+      if (mktOn === "nse") return out;   // the live bot trades crypto only
       const sv = state.ui.botSaved, l = state.ui.botLive;
       if (!((sv && sv.read) || (l && l.config))) return out;
       let live, draft;
       try { live = botWanted(false).cfg; draft = botCfg(); } catch (e) { return out; }
       const ids = {};
-      const fit = x => x && x.kind === kind && x.bot && Number.isInteger(x.slot) && x.slot >= 1 && x.slot <= SLOT_N;
+      const fit = x => x && x.kind === kind && x.bot && Number.isInteger(x.slot) && x.slot >= 1 && x.slot <= SLOT_IDX.length;
       botStratList(live).forEach(x => {
         if (!fit(x)) return;
         ids[x.id] = 1;
@@ -28261,17 +28281,17 @@
       const show = SLOT_KINDS.indexOf(kind) !== -1;
       bar.classList.toggle('hidden', !show);
       if (!show) { bar.innerHTML = ''; if (slotCmpOpen) { slotCmpOpen = false; slotCmpDraw(); } return; }
-      const slots = slotsOf(kind), n = slotPicked(kind), s = n ? slots[n - 1] : null, same = s ? slotSame(kind, s) : false;
+      const slots = slotsOf(kind), places = slotPlaces(kind), n = slotPicked(kind), s = n ? slots[n - 1] : null, same = s ? slotSame(kind, s) : false;
       const at = x => new Date(x.saved || x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       let note;
-      if (!n) note = slots.some(Boolean) ? 'Tap one to put its settings on the tab' : 'Save the filters and rules here, to come back to them';
+      if (!n) note = slotFilled(kind).length ? 'Tap one to put its settings on the tab' : 'Save the filters and rules here, to come back to them';
       else if (!s) note = 'Empty: Save keeps the settings now here';
       else note = '<b>' + esc(slotName(kind, n)) + '</b>' + (s.lock ? ' · locked' : '') + ' · saved ' + at(s) + (same ? '' : s.lock ? ' · <span class="text-amber-300">changed since (locked: it keeps its settings)</span>' : ' · <span class="text-amber-300">changed since</span>') + ' · ' + esc(slotTxt(s.cfg));
-      note += slotWhere(kind, slots, s);
+      note += slotWhere(kind, s);
       const asking = slotClearAsk && Date.now() - slotClearAsk < 4000;
-      const lk = !!(s && s.lock), filled = slots.filter(Boolean).length, bt = slotBotTags(kind);
+      const lk = !!(s && s.lock), filled = slotFilled(kind).length, bt = slotBotTags(kind);
       const btTip = i => bt.slots[i] ? ' · ' + bt.slots[i].tip : '';
-      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + SLOT_IDX.map(j => j + 1).map(i => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') : ''].filter(Boolean).join(' ') + '"' + (c2Up ? ' style="grid-row:' + i + '"' : '') + ' title="' + (slots[i - 1] ? esc(slotName(kind, i) + ' · ' + (slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')"' + (slots[i - 1] ? '' : ' aria-label="Empty place"') + '><span class="sl-nm">' + (slots[i - 1] ? esc(slotName(kind, i)) : c2Up ? '+ <span class="c2-em">Empty place ' + i + '</span>' : '+') + '</span>' + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? bt.slots[i].moved ? 'Differs from Auto trade' : 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>' + (c2Up && slots[i - 1] ? slotStarBtn(kind, i, slots[i - 1]) : '')).join('') + '</div>'
+      bar.innerHTML = '<span class="sl-lab">Saved</span><div class="seg" id="sigSlotSeg">' + places.map((i, j) => '<button type="button" data-slot="' + i + '" class="' + [i === n ? 'on' : '', bt.slots[i] ? 'sl-bot-on' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') : ''].filter(Boolean).join(' ') + '"' + (c2Up ? ' style="grid-row:' + (j + 1) + '"' : '') + ' title="' + (slots[i - 1] ? esc(slotName(kind, i) + ' · ' + (slots[i - 1].lock ? 'Locked · ' : '') + 'Saved ' + at(slots[i - 1]) + ': ' + slotTxt(slots[i - 1].cfg) + btTip(i)) : esc('Empty' + btTip(i))) + '" onclick="slotPick(' + i + ')"' + (slots[i - 1] ? '' : ' aria-label="Empty place"') + '><span class="sl-nm">' + (slots[i - 1] ? esc(slotName(kind, i)) : c2Up ? '+ <span class="c2-em">Empty place ' + (j + 1) + '</span>' : '+') + '</span>' + (slots[i - 1] ? (slots[i - 1].lock ? '<span class="sl-lk" aria-label="locked">' + SLOT_LOCK_SVG + '</span>' : '<span class="sl-dot" aria-label="saved"></span>') : '') + (bt.slots[i] ? '<span class="sl-bot' + (bt.slots[i].live ? bt.slots[i].moved ? ' diff' : '' : ' pend') + '" data-slotbot="' + i + '">' + (bt.slots[i].live ? bt.slots[i].moved ? 'Differs from Auto trade' : 'Auto trade' : 'Auto trade?') + '</span>' : '') + '</button>' + (c2Up && slots[i - 1] ? slotStarBtn(kind, i, slots[i - 1], j + 1) : '')).join('') + '</div>'
         + (bt.own.length ? '<span id="sigSlotBotOwn" class="sl-bot sl-bot-own" title="' + esc('The live bot also trades its own ' + bt.own.join(' and ') + ' setup' + (bt.own.length > 1 ? 's' : '') + ' on this tab (not a saved slot): Signals → Auto trade shows ' + (bt.own.length > 1 ? 'them' : 'it')) + '">Auto trade: ' + esc(bt.own.join(', ')) + '</span>' : '')
         + (lk ? '<button type="button" id="sigSlotSave" class="sl-act" disabled title="Unlock it to save over it">Locked</button>'
           : '<button type="button" id="sigSlotSave" class="sl-act' + (s && same ? '' : ' go') + '"' + (s && same ? ' disabled' : '') + ' onclick="slotSave()">' + (s ? (same ? 'Saved' : 'Save changes') : n ? 'Save here' : 'Save') + '</button>')
@@ -28283,9 +28303,9 @@
       slotCmpSoon();
       bar.title = String(note || '').replace(/<[^>]+>/g, '');
     }
-    function slotStarBtn(kind, i, s) {
+    function slotStarBtn(kind, i, s, row) {
       const t = (s.star ? 'Take the star off ' : 'Star ') + slotName(kind, i);
-      return '<button type="button" class="sl-star" data-star="' + i + '" style="grid-row:' + i + '" aria-pressed="' + !!s.star + '" aria-label="' + esc(t) + '" title="' + esc(t) + '" onclick="slotStar(' + i + ')">' + SLOT_STAR_SVG + '</button>';
+      return '<button type="button" class="sl-star" data-star="' + i + '" style="grid-row:' + row + '" aria-pressed="' + !!s.star + '" aria-label="' + esc(t) + '" title="' + esc(t) + '" onclick="slotStar(' + i + ')">' + SLOT_STAR_SVG + '</button>';
     }
     const SLOT_STAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
     const SLOT_LOCK_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
@@ -28323,9 +28343,10 @@
     const slotCmpOf = (kind, id) => typeof id === "string" ? { kind: id.split(":")[0], n: +id.split(":")[1] } : { kind, n: id };
     const slotCmpHas = (kind, id) => { const x = slotCmpOf(kind, id), s = x.n && slotsOf(x.kind)[x.n - 1]; return !!s && mktHas(slotMkt(s.cfg)); };
     const slotCmpRest = kind => { const o = slotCmpOther(kind); return SLOT_IDX.map(i => o + ":" + (i + 1)).filter(id => slotCmpHas(kind, id)); };
+    const slotCmpKey = kind => mktOn === "nse" ? kind + "|nse" : kind;   // each market keeps its own columns
     // The columns: slot numbers, 0 = Now. First open: every saved slot (and Now when fewer than 2).
     function slotCmpPicks(kind) {
-      const filled = slotsOf(kind).map((s, i) => s && mktHas(slotMkt(s.cfg)) ? i + 1 : 0).filter(Boolean), was = state.ui.slotCmpPick && state.ui.slotCmpPick[kind];
+      const filled = slotFilled(kind), was = state.ui.slotCmpPick && state.ui.slotCmpPick[slotCmpKey(kind)];
       let p = Array.isArray(was) ? was.filter((n, i, a) => (n === 0 || filled.indexOf(n) !== -1 || slotCmpRest(kind).indexOf(n) !== -1) && a.indexOf(n) === i) : null;
       if (!p || !p.length) {
         const cur = slotPicked(kind);
@@ -28339,7 +28360,7 @@
       const kind = sigKind(), p = slotCmpPicks(kind), i = p.indexOf(n);
       if (i !== -1) { if (p.length <= 1) return; p.splice(i, 1); }
       else { if (p.length >= SLOT_CMP_MAX) { toast("Up to " + SLOT_CMP_MAX + " at a time"); return; } p.push(n); const at = x => typeof x === "string" ? 100 + slotCmpOf(kind, x).n : x || 99; p.sort((a, b) => at(a) - at(b)); }
-      state.ui.slotCmpPick = Object.assign({}, state.ui.slotCmpPick, { [kind]: p }); save(); slotCmpDraw();
+      state.ui.slotCmpPick = Object.assign({}, state.ui.slotCmpPick, { [slotCmpKey(kind)]: p }); save(); slotCmpDraw();
     }
     function slotCmpOpenSlot(id) { const x = slotCmpOf(sigKind(), id); slotCmpOpen = false; slotCmpDraw(); if (x.kind !== sigKind()) setSigKind(x.kind); if (x.n) slotPick(x.n); else renderSignalsTable(); }
     function slotCmpSetTap() { state.ui.slotCmpSet = state.ui.slotCmpSet !== true; save(); slotCmpDraw(); const b = document.getElementById("slotCmpSetBtn"); if (b) { b.scrollIntoView({ block: "nearest" }); focusBack(b); } }
@@ -28458,7 +28479,7 @@
       const R = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "R", P = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
       const tone = v => v > 0 ? "pl-pos" : v < 0 ? "pl-neg" : "";
       let h = '<div class="scm' + (cols.length > 4 ? ' w5' : '') + '"><div class="scm-hd"><div><h3>Compare saved strategies</h3><p>' + (mixed ? 'Trendline and Fib · each on its own type\'s alerts with its own settings, the same numbers its tab shows' + asTab : SLOT_CMP_KL[kinds[0]] + ' alerts · same numbers the tab shows with each one picked' + (asTab && ',' + asTab)) + '</p></div><button type="button" class="scm-x" onclick="slotCmpToggle()" aria-label="Close">×</button></div>';
-      h += '<div class="scm-bar"><span class="scm-lab">Columns</span>' + [0].concat(SLOT_IDX.map(i => i + 1)).filter(n => !n || slots[n - 1]).map(n => '<button type="button" data-cmppick="' + n + '" class="scm-chip' + (picks.indexOf(n) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(' + n + ')">' + (n ? esc(slotName(kind, n)) + (slots[n - 1].lock ? ' ' + SLOT_LOCK_SVG : '') : 'Now') + '</button>').join('') + '</div>';
+      h += '<div class="scm-bar"><span class="scm-lab">Columns</span>' + [0].concat(slotFilled(kind)).map(n => '<button type="button" data-cmppick="' + n + '" class="scm-chip' + (picks.indexOf(n) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(' + n + ')">' + (n ? esc(slotName(kind, n)) + (slots[n - 1].lock ? ' ' + SLOT_LOCK_SVG : '') : 'Now') + '</button>').join('') + '</div>';
       const rest = slotCmpRest(kind), oth = SLOT_CMP_KL[slotCmpOther(kind)];
       h += '<div class="scm-bar" id="slotCmpRest"><span class="scm-lab">Add ' + oth + '</span>' + (rest.length ? rest.map(id => { const x = slotCmpOf(kind, id); return '<button type="button" data-cmppick="' + id + '" aria-pressed="' + (picks.indexOf(id) !== -1) + '" class="scm-chip' + (picks.indexOf(id) !== -1 ? ' on' : '') + '" onclick="slotCmpPick(\'' + id + '\')">' + esc(slotName(x.kind, x.n)) + (slotLocked(x.kind, x.n) ? ' ' + SLOT_LOCK_SVG : '') + '</button>'; }).join('') : '<span class="scm-none">No saved ' + oth + ' strategy' + (mktOn === "all" ? '' : ' in this market') + ' yet</span>') + '</div>';
       h += '<div class="scm-bar"><span class="scm-lab">Results over</span><div class="seg" id="slotCmpPer" style="flex-wrap:wrap;height:auto">' + SLOT_CMP_PERS.filter(x => x[0] !== "mc" || mc).map(x => '<button type="button" data-cmpper="' + x[0] + '"' + (x[0] === "mc" ? ' title="Only alerts ' + mcSay + '"' : '') + ' class="' + (x[0] === per ? 'on' : '') + '" onclick="setSlotCmpPer(\'' + x[0] + '\')">' + x[1] + (x[0] === "mc" ? ' (' + mc.need + '+)' : '') + '</button>').join('') + '</div>'
@@ -28563,11 +28584,13 @@
     const schSearching = () => BS.busy || !!(BS.all && BS.all.running);
     // The strategy the live bot trades on this tab, to stand next to: { cfg, name } or null.
     function schLive(kind) {
+      if (mktOn === "nse") return null;   // the bot trades crypto only: nothing of it on Indian
       let L = []; try { L = botSetups().S.filter(s => s.custom && s.kind === kind && s.on && !s.gone).map(s => botStratList(botWanted(false).cfg).concat(botStratList()).find(y => y.id === s.k)); } catch (e) { L = []; }
       const x = L.find(y => y && y.cfg && y.bot); return x ? { cfg: x.cfg, name: stratNameX(x) } : null;
     }
     // All of them, in the bot's order, as last saved for the bot: a change in Auto trade counts once it is saved. [{ cfg, name }]
     function schLives(kind) {
+      if (mktOn === "nse") return [];
       let L = []; try { L = botStratList(botWanted(false).cfg); } catch (e) { L = []; }
       return L.filter(y => y && y.kind === kind && y.cfg && y.bot).map(y => ({ cfg: y.cfg, name: stratNameX(y) }));
     }
@@ -33234,6 +33257,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-30.464', pr: 367, title: 'Saved: Indian and crypto each have their own', pts: ['Signals → Saved on Indian shows only strategies saved on Indian, and crypto only crypto ones. Before, both markets showed the same list. Compare, Best settings and the Auto trade list follow the same rule.', 'Each market has 5 places on Fib and 5 on Trendline, so five crypto saves leave Indian its own five. Save, Clear, Lock, Rename and the star work on the market you are on only.', 'Nothing you saved is moved or changed, and the live bot trades what it traded. Reload the journal on all your devices: one still on the older version does not show the new Indian saves.'] },
       { v: '2026-12-30.463', pr: 366, title: 'Big wins: the tip says what Best settings does', pts: ['The tip on the Big wins row in Signals said Best settings ignores it. It does not: while the row is on, Best settings leaves out the same wins. The tip says so now.', 'Only the words changed. No number is different.'] },
       { v: '2026-12-30.462', pr: 365, title: 'Auto trade: two devices, and a true badge', pts: ['Save to bot sends only what you changed. Before, a phone that had not read the newest settings put its old copy back on the live bot, with a strategy you had removed or a risk you had lowered.', 'The same setting changed on two devices is not guessed: yours stays under Not saved yet, and it tells you.', 'The badge says Offline when the bot is off, and No new trades when it can\'t read its settings. It said Trading in green for both.'] },
       { v: '2026-12-30.461', pr: 364, title: 'Compare: Big wins as a filter and a tile', pts: ['Signals → Saved → Compare has a Big wins row, like the one in Signals: leave out every win over 2R to 5R in all columns at once, and see what each strategy made without them.', 'New Big wins tile above the table. For each strategy it says in one line if a few big wins carry it, with what its best 5% made, the total without them, its best trade, and how many wins are over 2R, 3R, 4R and 5R.', 'It is only a what-if inside Compare. Your saved strategies, the Big wins row in Signals and the live bot do not change.'] },
@@ -33841,7 +33865,7 @@
         document.querySelector('#view-signals .pagehead h2').textContent = auto ? PL_BOTG[g] : C2_SEC[sec] || sec;
         $('c2BotBar').classList.toggle('bot-hide', !auto); $('c2BotBar').innerHTML = PL_BOTG.map((l, i) => '<button type="button" class="tab' + (i === g ? ' on' : '') + '" onclick="c2BotGrp(' + i + ')">' + l + '</button>').join('');
         $('c2KindD').firstChild.firstChild.textContent = kd ? kd.label.replace(/ alerts$/, '') : 'Alerts';
-        $('c2SlotD').firstChild.firstChild.textContent = 'Saved' + (n ? ' ' + n : ''); $('c2SlotD').hidden = SLOT_KINDS.indexOf(sigKind()) === -1;
+        $('c2SlotD').firstChild.firstChild.textContent = 'Saved' + (n ? ' ' + slotNo(sigKind(), n) : ''); $('c2SlotD').hidden = SLOT_KINDS.indexOf(sigKind()) === -1;
         const ch = document.querySelector('#plKpiTop .c2-ch'); if (ch && sigCurSec() !== 'overview') ch.remove(); // the growth line is the Overview's: elsewhere the card is one row
         if (auto) $('c2SigSub').textContent = '';
       } else if (v === 'analysis') document.querySelector('#view-analysis .pagehead h2').textContent = (anSecList().find(x => x.k === anCurSec()) || {}).label.replace(/ \(\d+\)$/, '');
@@ -37025,7 +37049,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
        played alone. Same trade: the same alert. Same way: another alert on that coin and side, filled within a day of it, or later while
        the first was open. Against: a buy and a sell on one coin, open together. CoinDCX holds one position a coin, so on one account the
        second is skipped, whichever way it goes. */
-    const MIX_MAX = 5, MIX_DAY = 864e5, MIX_PERS = [["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"]], MIX_ABC = "ABCDEFGHIJ";
+    const MIX_MAX = 5, MIX_DAY = 864e5, MIX_PERS = [["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"]], MIX_ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const MIX_VIEWS = [{ k: "sets", l: "Every set" }, { k: "one", l: "One set" }, { k: "pair", l: "Pair by pair" }, { k: "list", l: "Trade by trade" }];
     const MIX_TYPES = [["against", "Against"], ["near", "Same way, within a day"], ["later", "Same way, later"], ["same", "Same trade"]];
     const MIX = { memo: null, run: 0, sort: null, timer: 0 };
