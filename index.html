@@ -28750,7 +28750,7 @@
           dmHtml += '<tr data-cmpdemo="' + lab + '"><td>' + lab + '</td>' + rs.map(x => {
             if (!x) return '<td>—<small>no closed trades</small></td>';
             const u = x.run, k = u.trades.length; if (u.tooBig) return '<td>—<small>too large to count</small></td>';
-            return '<td class="' + (b != null && u.total === b ? 'scm-best ' : '') + tone(u.total - C.start) + '">' + esc(m(u.total)) + '<small>' + P(u.ret) + ' · ' + (k === x.n ? cxN(k, 'trade') : k + ' of ' + x.n + ' trades taken') + (u.maxDDPct ? ' · biggest fall −' + u.maxDDPct.toFixed(1) + '%' : '') + (u.blownAt != null ? ' · account emptied' : '') + '</small></td>';
+            return '<td class="' + (b != null && u.total === b ? 'scm-best ' : '') + tone(u.total - C.start) + '">' + esc(m(u.total)) + '<small>' + P(u.ret) + ' · ' + (k === x.n ? cxN(k, 'trade') : k + ' of ' + x.n + ' trades taken') + (u.maxDDPct ? '<br>biggest fall −' + u.maxDDPct.toFixed(1) + '%' : '') + (u.blownAt != null ? ' · account emptied' : '') + '</small></td>';
           }).join('') + '</tr>';
         });
         if (!er) dmSay = '<p class="scm-foot" id="slotCmpDemoSay">Demo money: a new account of ' + esc(m0(C.start)) + ' started that long ago, on the alerts sent since, ' + (C.feesOn ? 'after fees' : 'fees off') + '. It uses your Demo account settings: ' + esc((C.bot ? demoBotName(C) + ', ' : '') + (C.mode === 'fixed' ? m0(C.fixed) + ' a trade' + demoUpTxt(C) : cleanNum(C.pct) + '% of the balance a trade') + (C.lev ? ', up to ' + C.lev + 'x' : '') + ', ' + demoBroker(C.broker).label) + '. Only the start is fixed here and withdrawals are off. Trades not taken did not fit: the order was too small or too big, no margin was left, or a limit was hit.</p>';
