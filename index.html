@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-30.462">
+  <meta name="app-version" content="2026-12-30.463">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -15500,7 +15500,7 @@
     }
     // Big wins (lakky, 2026-12-20: "a filter to turn off big trades ... more than 2r, 2.5r ... 5r"): leave out every win over
     // N R from the results, to see what the rest made on its own. A what-if on results only: it runs last, after Max trades /
-    // One trade per coin / Losing phase (a left-out win still took its place), and Best settings and the bot ignore it. Compare has a row of its own (setSlotCmpBig).
+    // One trade per coin / Losing phase (a left-out win still took its place). Best settings leaves out the same wins since v.344 (bsEval), the bot ignores it, and Compare has a row of its own (setSlotCmpBig).
     const SIG_BIG_RS = [2, 2.5, 3, 3.5, 4, 4.5, 5];
     function sigBigR() { const v = +state.ui.sigBig; return SIG_BIG_RS.indexOf(v) !== -1 ? v : 0; }
     function sigBigLabel(v) { return 'wins over ' + v + 'R left out'; }
@@ -15511,7 +15511,7 @@
       if (!bar) return;
       const x = sigBigR();
       bar.className = 'flex flex-wrap items-center gap-2 text-[11px] font-mono';
-      bar.title = "Leave out every win bigger than the R you pick, to see how much the result leans on a few big runners. Backtest what-if only: Best settings and the bot ignore it. Compare has its own Big wins row.";
+      bar.title = "Leave out every win bigger than the R you pick, to see how much the result leans on a few big runners. It is a backtest what-if. While it is on, Best settings leaves out the same wins. The live bot ignores it, and Compare has its own Big wins row.";
       const d = document.createElement('div'); d.className = 'flex flex-wrap items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border';
       [[0, 'Keep all']].concat(SIG_BIG_RS.map(v => [v, '> ' + v + 'R'])).forEach(([v, t]) => {
         const b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-big', String(v));
@@ -33234,6 +33234,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-30.463', pr: 366, title: 'Big wins: the tip says what Best settings does', pts: ['The tip on the Big wins row in Signals said Best settings ignores it. It does not: while the row is on, Best settings leaves out the same wins. The tip says so now.', 'Only the words changed. No number is different.'] },
       { v: '2026-12-30.462', pr: 365, title: 'Auto trade: two devices, and a true badge', pts: ['Save to bot sends only what you changed. Before, a phone that had not read the newest settings put its old copy back on the live bot, with a strategy you had removed or a risk you had lowered.', 'The same setting changed on two devices is not guessed: yours stays under Not saved yet, and it tells you.', 'The badge says Offline when the bot is off, and No new trades when it can\'t read its settings. It said Trading in green for both.'] },
       { v: '2026-12-30.461', pr: 364, title: 'Compare: Big wins as a filter and a tile', pts: ['Signals → Saved → Compare has a Big wins row, like the one in Signals: leave out every win over 2R to 5R in all columns at once, and see what each strategy made without them.', 'New Big wins tile above the table. For each strategy it says in one line if a few big wins carry it, with what its best 5% made, the total without them, its best trade, and how many wins are over 2R, 3R, 4R and 5R.', 'It is only a what-if inside Compare. Your saved strategies, the Big wins row in Signals and the live bot do not change.'] },
       { v: '2026-12-29.460', pr: 363, title: 'iPhone: the page no longer slides sideways', pts: ['A finger moves the page up and down only. Before, a drag to the side pulled the whole page with it. Wide tables still scroll sideways in their own box.', 'On a small iPhone the page name on top gets shorter when the balance is long, so nothing runs off the screen.'] },
