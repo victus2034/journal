@@ -21030,9 +21030,11 @@
       let e = ctx.R.get(k);
       if (e) { ctx.R.delete(k); ctx.R.set(k, e); return e; }
       const n = bsUni(ctx, c.sigLvl).pairs.length;
-      e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n), x: new Float64Array(n).fill(NaN), nw: new Float64Array(n).fill(NaN) };
+      // Full: the set used longest ago makes room, and its lists are used again (v.465: a third of a long search went on making and clearing them).
+      if (ctx.R.size >= Math.max(BS_RULE_CACHE[0], Math.min(BS_RULE_CACHE[1], BS_RULE_CELLS / Math.max(n, 1)))) { const [k0, e0] = ctx.R.entries().next().value; ctx.R.delete(k0); if (e0.s.length === n) { e = e0; e.s.fill(0); } }
+      if (!e) e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n), x: new Float64Array(n), nw: new Float64Array(n) };
+      e.x.fill(NaN); e.nw.fill(NaN);
       ctx.R.set(k, e);
-      if (ctx.R.size > Math.max(BS_RULE_CACHE[0], Math.min(BS_RULE_CACHE[1], BS_RULE_CELLS / Math.max(n, 1)))) ctx.R.delete(ctx.R.keys().next().value);
       return e;
     }
     // Works out the results at places idx not done yet (or done while a walk was unread). s per alert: 0 not done,
@@ -21757,11 +21759,15 @@
       return "Period " + (p.mode === "custom" ? (r.from || "start") + " to " + (r.to || "now") : sigPeriodLabel(p.mode));
     }
     // Better of two scored mixes by what best means here; equal ones by their settings, so a search always ends the same.
+    // Of the mixes with too few trades the one nearest the fewest needed comes first (v.465). By value, a lucky handful was on top, so a climb from
+    // a random mix that kept few alerts went on to fewer: two of Perfect's three looks ended on 17 and 8 trades with 213 needed, and found nothing.
+    const bsLack = (s, minN, sel) => Math.max(0, (minN || BS_MIN_N) - (s && s[sel] ? s[sel].n : 0));
     function bsCmp(rank, sel, minN) {
       const v = bsRankOf(rank).v;
       return (a, b) => {
         const oa = bsOk(a, minN, sel), ob = bsOk(b, minN, sel);
         if (oa !== ob) return oa ? -1 : 1;
+        if (!oa) { const d = bsLack(a, minN, sel || "st") - bsLack(b, minN, sel || "st"); if (d) return d; }
         const x = a[sel] ? v(a[sel], ...bsHalves(a, sel)) : -Infinity, y = b[sel] ? v(b[sel], ...bsHalves(b, sel)) : -Infinity;
         if (Math.abs(x - y) > 1e-9) return y > x ? 1 : -1;
         const ka = JSON.stringify(a.cfg), kb = JSON.stringify(b.cfg);
@@ -21772,8 +21778,8 @@
     // once. The limits (BS_SAFE) must stay as they are while it is used. add(mix), top(k): the first k in bsCmp's order.
     function bsRankList(rank, sel, minN) {
       const v = bsRankOf(rank).v, L = [], key = x => x.k || (x.k = JSON.stringify(x.s.cfg));
-      const cmp = (a, b) => { if (a.ok !== b.ok) return a.ok ? -1 : 1; if (Math.abs(a.v - b.v) > 1e-9) return b.v > a.v ? 1 : -1; const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; };
-      return { get n() { return L.length; }, add(s) { L.push({ s, ok: bsOk(s, minN, sel), v: s[sel] ? v(s[sel], ...bsHalves(s, sel)) : -Infinity, k: "" }); }, top: k => L.slice().sort(cmp).slice(0, k).map(x => x.s) };
+      const cmp = (a, b) => { if (a.ok !== b.ok) return a.ok ? -1 : 1; if (a.sh !== b.sh) return a.sh - b.sh; if (Math.abs(a.v - b.v) > 1e-9) return b.v > a.v ? 1 : -1; const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; };
+      return { get n() { return L.length; }, add(s) { const ok = bsOk(s, minN, sel); L.push({ s, ok, sh: ok ? 0 : bsLack(s, minN, sel), v: s[sel] ? v(s[sel], ...bsHalves(s, sel)) : -Infinity, k: "" }); }, top: k => L.slice().sort(cmp).slice(0, k).map(x => x.s) };
     }
     // The options of one setting the search may move to from c (Scanner is a baseline, never a pick).
     const bsMoves = (dim, c, ctx) => bsOptions(dim, c, ctx).filter(o => !o.now && !(dim.id === "tgt" && !o.cfg.sigTgt));
@@ -21823,6 +21829,8 @@
       const a = first ? 0.6 : 1.5 / (rounds + 1.5);
       return Math.min(0.97, round ? a + (1 - a) * (round - 1 + at) / (rounds - 1) : a * at);
     }
+    // Perfect's looks (bsPasses) share one step: the first is done at a third of it, not at its end.
+    const bsLookF = f => { const l = BS.prog.look; return l ? (l[0] + f) / l[1] : f; };
     async function bsBeam(starts, ctx, sel, dims, minN, rank, wide, nth) {
       const pool = bsRankList(rank, sel, minN), seen = new Set(), BEAM = wide ? BS_BEAM_T : BS_BEAM, ROUNDS = wide ? BS_ROUNDS_T : BS_ROUNDS;
       const add = async c => { const k = bsKeyOf(c); if (seen.has(k)) return; seen.add(k); pool.add(await bsScore(c, ctx, k)); };
@@ -21831,7 +21839,7 @@
       let beam = top(), was = beam.map(s => JSON.stringify(s.cfg)).join("\n");
       for (let round = 0; round < ROUNDS && !BS.stop; round++) {
         if (BS.prog) BS.prog.round = round + 1;
-        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = ((nth || 0) + bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st" && !nth)) / ((nth || 0) + 1); for (const o of await bsSure(() => bsMoves(dim, b.cfg, ctx))) { if (BS.stop) break; await add(o.cfg); } }
+        for (const [i, b] of beam.entries()) for (const [j, dim] of dims.entries()) { if (BS.prog) BS.prog.f = bsLookF(((nth || 0) + bsBeamF(round, (i + j / dims.length) / beam.length, ROUNDS, sel === "st" && !nth)) / ((nth || 0) + 1)); for (const o of await bsSure(() => bsMoves(dim, b.cfg, ctx))) { if (BS.stop) break; await add(o.cfg); } }
         beam = top();
         const now = beam.map(s => JSON.stringify(s.cfg)).join("\n");
         if (now === was) break;
@@ -21880,19 +21888,57 @@
       top(sel); if (sel !== "st" && !ctx.upTo) top("st");
       ctx.gone = (ctx.gone || 0) + E.length - Object.keys(keep).length; ctx.memo = keep;
     }
-    // Perfect: the whole climb BS_PERF times, each from other random mixes, and the best of all of them.
+    // Perfect looks BS_PERF times: the first is Thorough's own search, the others are BS_HILLS climbs each (bsHills). Up to v.464 all three were
+    // Thorough's: its ten mixes soon differ in one setting only, so a look ends on one hill, and a far better mix can stand on another. On the real
+    // alerts (Dec 30, 2026, three searches, the limits on) the climbs found a mix 1.3 to 2 times as good by the same rule, in about the same time.
     async function bsPasses(starts, ctx, sel, dims, minN, rank, wide, more, seed) {
-      let b = await bsClimb(starts, ctx, sel, dims, minN, rank, wide, more, seed);
+      if (BS.prog) BS.prog.look = rank === "perfect" ? [0, BS_PERF] : null;
+      let b = await bsClimb(starts, ctx, sel, dims, minN, rank, wide, more, seed), ends = b.cands;
       for (let n = 1; rank === "perfect" && n < BS_PERF && !BS.stop; n++) {
-        const step = BS.prog ? BS.prog.step.replace(/, (no mix inside|look ).*$/, "") : "", rnd = bsRng(seed + n * 15485863), st = [];
-        if (BS.prog) BS.prog.step = step + ", look " + (n + 1) + " of " + BS_PERF;
+        const step = BS.prog ? BS.prog.step.replace(/, (no mix inside|look ).*$/, "") : "";
+        if (BS.prog) { BS.prog.step = step + ", look " + (n + 1) + " of " + BS_PERF; BS.prog.look = [n, BS_PERF]; }
         bsMemoTrim(ctx, rank, sel, minN);
-        for (let i = 0; i < BS_STARTS_T; i++) st.push(await bsRandomSure(starts[0], ctx, dims, rnd));
-        const a = await bsClimb(st, ctx, sel, dims, minN, rank, wide, more, seed + n), seen = new Set();
-        const cands = b.cands.concat(a.cands).sort(bsCmp(rank, sel, minN)).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
-        b = { cfg: cands[0].cfg, sc: cands[0], tried: b.tried + a.tried, cands };
+        const a = await bsHills(starts[0], n > 1 ? ends : null, ctx, sel, dims, minN, rank, seed + n * 15485863), seen = new Set();
+        ends = bsApart(ends.concat(a.ends), sel, bsCmp(rank, sel, minN));
+        // Last, Thorough's search once more, from the best ends: it also sees changes that only pay two at a time.
+        const z = n === BS_PERF - 1 && !BS.stop ? await bsBeam(ends.slice(0, BS_BEAM_T).map(s => s.cfg), ctx, sel, dims, minN, rank, wide, 1) : { cands: [], tried: 0 };
+        const cands = b.cands.concat(a.cands, z.cands).sort(bsCmp(rank, sel, minN)).filter(s => { const k = bsKeyOf(s.cfg); return seen.has(k) ? false : (seen.add(k), true); }).slice(0, BS_ROB_K);
+        b = { cfg: cands[0].cfg, sc: cands[0], tried: b.tried + a.tried + z.tried, cands };
       }
+      if (BS.prog) BS.prog.look = null;
       return b;
+    }
+    // Best first, one of each kind: two mixes with the same trades and the same Net R count as one.
+    const bsApart = (L, sel, cmp) => { const had = new Set(); return L.slice().sort(cmp).filter(s => { const t = s[sel] || {}, k = t.n + ":" + (t.tot || 0).toFixed(6); return had.has(k) ? false : (had.add(k), true); }); };
+    // One mix at a time uphill: each setting in turn, in a new order every round, takes its best option, until none of them has a better one. The climbs
+    // start on random mixes, or, given the ends of the climbs before (from), on two of the best of those put together: the exits of one with the
+    // filters of the other, or half the settings of each, a few of them random. The filters come before the exits in a round: new exits are worked
+    // out for every alert the filters keep, and that is most of the time. ends: where each climb stopped.
+    const BS_HILLS = 24, BS_HILL_ROUNDS = 8, BS_HILL_TOP = 12, BS_HILL_NEW = 0.06;
+    async function bsHills(start, from, ctx, sel, dims, minN, rank, seed) {
+      const pool = bsRankList(rank, sel, minN), seen = new Set(), ends = [], rnd = bsRng(seed), cmp = bsCmp(rank, sel, minN);
+      const score = async c => { const k = bsKeyOf(c), s = await bsScore(c, ctx, k); if (!seen.has(k)) { seen.add(k); pool.add(s); } return s; };
+      const mixed = l => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      for (let n = 0; n < BS_HILLS && !(BS.stop && ends.length); n++) {
+        let c;
+        if (from) {
+          const T = bsApart(from.concat(ends), sel, cmp).slice(0, BS_HILL_TOP), x = T[Math.floor(Math.pow(rnd(), 1.5) * T.length)].cfg, y = T[Math.floor(rnd() * T.length)].cfg, take = dims.filter(d => n % 2 ? rnd() < 0.5 : d.rule);
+          c = bsFix(bsPick(y, Object.assign({}, ...take.map(d => d.id === "cap" ? { sigCap: x.sigCap, sigCapWin: x.sigCapWin } : { [d.k]: x[d.k] }))), ctx);
+          for (const d of dims) if (rnd() < BS_HILL_NEW) c = bsRandomOne(await bsSure(() => bsOptions(d, c, ctx)), d, c, rnd);
+        } else c = await bsRandomSure(start, ctx, dims, rnd);
+        let at = await score(bsFix(c, ctx)), left = new Set(dims);
+        for (let round = 0; round < BS_HILL_ROUNDS && left.size && !BS.stop; round++) {
+          for (const [i, d] of mixed(dims.filter(d => !d.rule)).concat(mixed(dims.filter(d => d.rule))).entries()) {
+            if (!left.has(d)) continue;
+            if (BS.prog) BS.prog.f = bsLookF((n + (round + i / dims.length) / BS_HILL_ROUNDS) / BS_HILLS);
+            const was = at;
+            for (const o of await bsSure(() => bsMoves(d, was.cfg, ctx))) { if (BS.stop) break; const s = await score(o.cfg); if (cmp(s, at) < 0) at = s; }
+            if (at === was) left.delete(d); else left = new Set(dims.filter(x => x !== d));
+          }
+        }
+        ends.push(at); bsMemoTrim(ctx, rank, sel, minN);
+      }
+      return { cfg: pool.top(1)[0].cfg, tried: pool.n, cands: pool.top(BS_ROB_K), ends };
     }
     // Robust value of a scored mix on one part (sel): the lower median of what best means over the mix and every mix
     // one setting away (inc), with how many of those neighbours make money there and their median R a trade.
@@ -23366,7 +23412,7 @@
       h += row('Search', 'how hard it looks', '<div class="bs-modes">' + BS_MODES.map(m => '<button type="button" data-bsmode="' + m.k + '" onclick="bsSetOpt({mode:\'' + m.k + '\'})" title="' + esc(m.tip) + '"' + (m.k === o.mode ? ' class="on"' : '') + (o.rank === 'perfect' ? ' disabled' : dis) + '><b>' + m.label + (m.rec ? ' <i>Recommended</i>' : '') + '</b><span>' + m.what + '</span><em>' + m.time + '</em></button>').join('') + '</div>');
       // Each way to rank says what it means under its name (lakky, 2026-12-20: "add a little details inside all titles").
       h += row('Best means', 'how mixes are ranked', '<div class="bs-modes bs-ranks">' + BS_RANKS.map(x => '<button type="button" data-bsrank="' + x.k + '" onclick="bsSetOpt({rank:\'' + x.k + '\'})" title="' + esc(x.tip) + '"' + (x.k === o.rank ? ' class="on"' : '') + dis + '><b>' + x.label + (x.rec ? ' <i>Recommended</i>' : '') + '</b><span>' + x.sub + '</span></button>').join('') + '</div>' + hint(esc(bsRankOf(o.rank).tip)));
-      if (o.rank === 'perfect') { const perf = '<div class="pl-box bs-perf" id="sigBestPerf"><b>Perfect takes full freedom.</b> Every setting may change, only Channel and Market stay (the alerts you trade). It always runs Thorough ' + BS_PERF + ' times over, with Robust pick and Walk-forward on. The time follows how many alerts it reads: a minute or two for a few hundred, an hour or more for many thousands. Your limits below still count.</div>'; if (vals) got['Best means'] += perf; else h += perf; }
+      if (o.rank === 'perfect') { const perf = '<div class="pl-box bs-perf" id="sigBestPerf"><b>Perfect takes full freedom.</b> Every setting may change, only Channel and Market stay (the alerts you trade). It runs Thorough, then climbs again from ' + BS_HILLS * (BS_PERF - 1) + ' other places, with Robust pick and Walk-forward on. The time follows how many alerts it reads: a minute or two for a few hundred, an hour or more for many thousands. Your limits below still count.</div>'; if (vals) got['Best means'] += perf; else h += perf; }
       // Start from your saved strategies (v.429).
       if (SLOT_KINDS.indexOf(sigKind()) !== -1) { const n = slotFilled(sigKind()).length;
         h += row('Start from', 'what it must beat', wrap(seg(!o.five, 'data-bsfive="0"', 'bsSetOpt({five:false})', 'My settings now', 'The settings on the tab') + (n > 1 ? seg(o.five, 'data-bsfive="1"', 'bsSetOpt({five:true})', 'All my ' + n + ' saved strategies', 'Compares your saved strategies on the same alerts, mixes them with each other and looks for one that beats them all') : ''))
@@ -33350,7 +33396,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-30.465', pr: 368, title: 'Best settings searches every alert', pts: ['Best settings now brings in every alert the scanner has before it starts, whatever your Period. Before, it searched only what your device held: after Delete alerts and Load scanner alerts, that could be a few hundred of 17,600 Indian daily trendlines. A device left short fills up by itself, and a search takes longer, as it has more to read.', 'The card says how many alerts it reads and from which date, and the result says so if some could not be read or were deleted here. On crypto 1D it also says that Signals adds Jan 2020 to March 2023 to All, years no search reads.', 'Indian searches read prices about 10 times faster, and no longer list crypto-only steps as done in 0 seconds. With News trades on Only, Signals now reads every alert it needs: before, it could show fewer trades than the search had found.'] },
+      { v: '2026-12-30.465', pr: 368, title: 'Best settings searches every alert, and searches harder', pts: ['Best settings now reads every alert the scanner has, whatever your Period. Before, it read only what your device held, which after Delete alerts and Load scanner alerts could be a few hundred of 17,600 Indian daily trendlines. The card shows how many it reads and from which date, and the result says what it could not read.', 'Perfect finds better mixes in about the same time: after Thorough it climbs again from 48 other places, where it used to run Thorough three times and often ended on the same kind of mix. A search that starts on a mix with too few trades now goes for enough trades first.', 'Indian searches read prices about 10 times faster and no longer list crypto-only steps. With News trades on Only, Signals shows every trade the search counts.'] },
       { v: '2026-12-30.464', pr: 367, title: 'Saved: Indian and crypto each have their own', pts: ['Signals → Saved on Indian shows only strategies saved on Indian, and crypto only crypto ones. Before, both markets showed the same list. Compare, Best settings and the Auto trade list follow the same rule.', 'Each market has 5 places on Fib and 5 on Trendline, so five crypto saves leave Indian its own five. Save, Clear, Lock, Rename and the star work on the market you are on only.', 'Nothing you saved is moved or changed, and the live bot trades what it traded. Reload the journal on all your devices: one still on the older version does not show the new Indian saves.'] },
       { v: '2026-12-30.463', pr: 366, title: 'Big wins: the tip says what Best settings does', pts: ['The tip on the Big wins row in Signals said Best settings ignores it. It does not: while the row is on, Best settings leaves out the same wins. The tip says so now.', 'Only the words changed. No number is different.'] },
       { v: '2026-12-30.462', pr: 365, title: 'Auto trade: two devices, and a true badge', pts: ['Save to bot sends only what you changed. Before, a phone that had not read the newest settings put its old copy back on the live bot, with a strategy you had removed or a risk you had lowered.', 'The same setting changed on two devices is not guessed: yours stays under Not saved yet, and it tells you.', 'The badge says Offline when the bot is off, and No new trades when it can\'t read its settings. It said Trading in green for both.'] },

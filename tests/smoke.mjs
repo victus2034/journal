@@ -11312,6 +11312,53 @@ async function nseWalkRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
 
+// Best settings, the search itself (v.465, lakky 2026-12-30: "its working so fast and not searching accuratly"), on made-up settings whose best mix
+// is known: Perfect finds it although it takes several settings together, and a climb that starts on a mix with too few trades gets to enough of them.
+async function bestClimbRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => localStorage.setItem('tapeAndTarget.v2', s), JSON.stringify(seed));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await page.goto(base, { waitUntil: 'load' }); await page.waitForFunction(() => tgtReady, null, { timeout: 8000 });
+    const r = await page.evaluate(async () => {
+      const was = ['bsScore', 'bsOptions', 'bsFix'].map(k => [k, window[k]]), prog = BS.prog, K = 16, V = 6, out = { top: [], steps: new Set() };
+      const mix = (c, tot, n) => { const q = { n, tot, avg: tot / n, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300 }; return { cfg: JSON.parse(JSON.stringify(c)), st: q, tr: q, te: q, t1: q, t2: q }; };
+      const dims = Array.from({ length: K }, (_, i) => ({ id: 'x' + i, k: 'x' + i, rule: i % 2 === 0 })), of = f => Object.fromEntries(dims.map((d, i) => [d.k, f(i)]));
+      window.bsFix = c => c; window.bsOptions = (d, c) => Array.from({ length: V }, (_, v) => ({ now: c[d.k] === v, cfg: Object.assign({}, c, { [d.k]: v }) }));
+      const make = f => { window.bsScore = async (c, x, k) => { k = k || bsKeyOf(c); return x.memo[k] || (x.memo[k] = f(c)); }; };
+      let lastF = 0; out.back = 0; const step = { set step(v) { this.s = v; out.steps.add(v); }, get step() { return this.s; }, s: 'x', evals: 0, set f(v) { if (v > 1 || v < lastF - 0.35) out.back++; lastF = v; } }; BS.prog = step; bsSafeSet({});
+      try {
+        // The first setting picks one of six ways to trade, each with its own best for the rest. Five of them start at 84 and end at 94; the sixth
+        // starts near 0 and ends at 180, so among ten mixes kept by value it is dropped before it climbs.
+        for (let s = 1; s <= 6; s++) {
+          const rnd = bsRng(s), good = s % V, G = dims.map(() => Math.floor(rnd() * V)), best = Array.from({ length: V }, (_, w) => G.map(g => w === good ? g : (g + 1 + Math.floor(rnd() * (V - 1))) % V));
+          make(c => { const w = c.x0, m = dims.filter((d, i) => i && c[d.k] === best[w][i]).length; return mix(c, w === good ? m * 180 / (K - 1) : 84 + m * 10 / (K - 1), 300); });
+          const st = Array.from({ length: 17 }, () => of(() => Math.floor(rnd() * V)));
+          out.top.push(Math.round((await bsPasses(st, { memo: {} }, 'st', dims, 60, 'perfect', true, 2, 20261202)).sc.st.tot));
+        }
+        // Fewer trades look better here, 60 are needed and one change adds 15 at most: only going for more trades gets there.
+        make(c => { const n = 2 + 3 * sum(dims.map(d => c[d.k])); return mix(c, 300 - n, n); });
+        out.few = (await bsBeam([of(() => 0)], { memo: {} }, 'st', dims, 60, 'perfect', true)).sc.st.n;
+        // Both orders of a list, the climb's own and the plain one, agree on mixes with enough and with too few trades.
+        const L = [], rnd = bsRng(5); for (let i = 0; i < 400; i++) L.push(await bsScore(of(() => Math.floor(rnd() * V)), { memo: {} })); const pool = bsRankList('perfect', 'st', 120); L.forEach(x => pool.add(x));
+        const a = pool.top(400), b = L.slice().sort(bsCmp('perfect', 'st', 120)); out.order = [a.every((x, i) => bsKeyOf(x.cfg) === bsKeyOf(b[i].cfg)), a.filter(x => x.st.n < 120).length > 50, a.filter(x => x.st.n >= 120).length > 50];
+      } finally { was.forEach(([k, f]) => { window[k] = f; }); BS.prog = prog; }
+      out.steps = [...out.steps].filter(x => /look/.test(x)); return out;
+    });
+    check(r.top.every(v => v === 180), 'Perfect finds the way that starts low and ends highest, 180 every time: ' + r.top.join());
+    check(r.steps.join() === 'x, look 2 of 3,x, look 3 of 3', 'and says which look it is on: ' + r.steps.join());
+    check(r.back <= 6, 'how far it is goes on from look to look, back to the start only for the next search: ' + r.back);
+    check(r.few >= 60, 'a climb from a mix with too few trades ends with the 60 it needs, not with fewer: ' + r.few);
+    check(r.order.every(Boolean), 'the climb ranks a list as the plain order does: ' + r.order.join());
+  } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 2).join(' | ')); }
+  await ctx.close();
+  const label = 'Best settings: Perfect finds the best of a made-up set, and a climb gets to enough trades';
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
+  errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
+}
+
 // Alerts show without a hand load (lakky, 2026-12-22: "it shows load 2 different data to view it ... sometimes it does not
 // show data in all untill i load it"): a refused file is asked for again, the older histories come in for the view on screen
 // and only for it, nothing saved is wiped or taken twice, and an empty tab says why, with a button that fixes it.
@@ -13772,6 +13819,9 @@ async function perfectRun() {
       await bsRun(); const x = BS.res; out.err = x.err || ''; if (x.err) return out;
       out.five = x.five.map(f => f.name); out.same = x.five.every(f => { const e = bsEval(f.cfg, BS.ctx).st; return e.n === f.st.n && Math.abs(e.tot - f.st.tot) < 1e-9; }); out.tgts = x.five.map(f => f.cfg.sigTgt).join(); out.best = [x.combo.st.tot, Math.max(...x.five.map(f => f.st.tot))]; out.free = x.inc.join();
       out.btc = state.ui.rlOn === true;
+      // A long search uses the lists of the exits it dropped again (v.465): the same mixes give the same numbers when hardly any set of exits is kept.
+      { const c = BS.ctx, D = c.dims.filter(d => d.id !== 'chan' && d.id !== 'mkt'), rnd = bsRng(9), L = [], keep = BS_RULE_CACHE.slice(), S = () => { c.R = new Map(); return L.map(m => JSON.stringify(bsFast(m, c).st)); };
+        for (let i = 0; i < 60; i++) L.push(await bsRandomSure(x.combo.cfg, c, D, rnd)); for (const m of L) await bsScore(m, c); const a = S(), sets = c.R.size; BS_RULE_CACHE[0] = BS_RULE_CACHE[1] = 6; const b = S(); out.reuse = [a.join() === b.join(), sets > 30, c.R.size, a.filter(t => JSON.parse(t).n > 0).length > 20]; BS_RULE_CACHE[0] = keep[0]; BS_RULE_CACHE[1] = keep[1]; c.R = new Map(); }
       // Better than mine, which weighs the weaker half: the pick still never makes less Net R than a saved one inside the limits.
       state.ui.bsOpt = { ...state.ui.bsOpt, rank: 'up', wf: true }; await bsRun(); const y = BS.res; out.beat = [y.combo.st.tot, Math.max(...y.five.filter(f => !f.out).map(f => f.st.tot))]; out.wf = y.wf.folds.length;
       // A long Perfect search keeps only its best mixes in memory: the best by hand is among them, the rest are counted.
@@ -13831,6 +13881,7 @@ async function perfectRun() {
     check(r.keepUi.join() === 'true,true,true', 'the page says Keep yours, not Use: ' + JSON.stringify(r.keepUi));
     check(r.floor.join() === 'true,true,true', 'Perfect never picks under the settings on the tab: ' + JSON.stringify(r.floor));
     check(r.trim.join() === '60001,15000,45001,true', 'a long search keeps its best mixes: ' + r.trim);
+    check(r.reuse[0] && r.reuse[1] && r.reuse[2] <= 6 && r.reuse[3], 'the same mixes give the same numbers when the lists of the exits dropped are used again: ' + r.reuse.join());
     check(r.btc && r.beat[0] >= r.beat[1] - 1e-9 && r.wf === 4, 'BTC candles back to 2020 for the exam, the pick makes no less than a saved strategy inside the limits, walk-forward runs: ' + JSON.stringify([r.btc, r.beat, r.wf]));
     check(!r.err && r.five.length === 3 && r.same && r.tgts === '1R,2R,3R' && r.best[0] >= r.best[1] - 1e-9 && /tgt/.test(r.free) && r.t5 === (r.sm ? 3 : 4) && r.t7 === 7 && /Not run/.test(r.real), 'the saved strategies in one search: ' + JSON.stringify([r.err, r.five, r.same, r.tgts, r.best, r.free, r.t5, r.t7, r.real]));
   });
@@ -17846,7 +17897,7 @@ const CHECKS = [
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
-  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, bestAllAlertsRun, nseWalkRun, alertLoadRun, fallRun, multiPickRun,
+  badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, bestAllAlertsRun, nseWalkRun, bestClimbRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
