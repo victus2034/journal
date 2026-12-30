@@ -15116,6 +15116,34 @@ async function botSettingsRun(seed) {
     check(keep === 3, 'a draft made after that save stays: ' + keep);
     const oldNoAt = await page.evaluate(async () => { state.ui.botDraft = sanitizeState(Object.assign(JSON.parse(JSON.stringify(state)), { ui: Object.assign({}, state.ui, { botDraft: { settings: { fib: true } } }) })).ui.botDraft; await botSetKick(true); return !state.ui.botDraft; });
     check(oldNoAt, 'a draft from an older build (no time) gives way to the saved file');
+    // 6b2. Two devices (audit 30 Dec): a Save sends only what this device changed, on the file as it is now. It wrote its whole copy, up to
+    // 10 minutes old, so what another device had lowered or removed came back on the live bot.
+    const keepFile = file, keepReport = report, keepRun = botRun, nTwo = puts.length;
+    const laptop = f => { const d = JSON.parse(file); f(d.settings); d.at = new Date().toISOString(); file = JSON.stringify(d); sha++; };
+    await page.evaluate(async () => { openSettings('bot'); await botSetKick(true); });
+    laptop(s => { s.risk = 0.5; s.custom = []; s.newerKey = 7; });
+    await page.evaluate(async () => { botDraftPut('maxLev', 7); await botSetSave(); });
+    const two = (puts[nTwo] || {}).settings || {};
+    check(puts.length === nTwo + 1 && two.maxLev === 7 && two.risk === 0.5 && !(two.custom || []).length && two.fib === false && two.newerKey === 7, 'an old copy saves only its own change: the lower risk, the removed strategy and a newer key stay: ' + JSON.stringify(two));
+    laptop(s => { s.risk = 0.25; });
+    const both = await page.evaluate(async () => { botDraftPut('risk', 3); await botSetSave(); return [botDraftSet().risk, botSavedSet().risk].join(' '); });
+    check(puts.length === nTwo + 1 && both === '3 0.25' && JSON.parse(file).settings.risk === 0.25, 'the same setting changed on both: not saved, mine stays a draft over theirs: ' + both + ' ' + puts.length);
+    await page.evaluate(() => botSetSave());
+    check(puts.length === nTwo + 2 && JSON.parse(file).settings.risk === 3, 'saved once it was seen: ' + JSON.stringify(JSON.parse(file).settings));
+    file = '{"settings": {"ri'; sha++;
+    const broken = await page.evaluate(async () => { botDraftPut('risk', 1.5); await botSetSave(); return botDraftSet().risk; });
+    check(puts.length === nTwo + 2 && file === '{"settings": {"ri' && broken === 1.5, 'a file that does not read is not written over: ' + broken + ' ' + file);
+    // The badge is the bot's true state: off, or running without its settings, is not Trading.
+    const badgeNow = async () => { await page.evaluate(async () => { await botRunKick(true); await botOrdersKick(true); renderBotSettings(); }); return txt('#botSetBadge'); };
+    report = Object.assign({}, report, { kill: { down: 0, limit: 15, from: 0, tripped: false } });
+    const b1 = await badgeNow();
+    botRun = Object.assign({}, botRun, { status: 'completed', conclusion: 'failure', updated_at: new Date(Date.now() - 3 * 3600e3).toISOString() });
+    const b2 = await badgeNow();
+    botRun = keepRun; report = Object.assign({}, report, { settings: { at: '', used: [], bad: ['bot_settings.json is not valid JSON: none used'], own } });
+    const b3 = await badgeNow();
+    check([b1, b2, b3].join(' | ') === 'Trading | Offline | No new trades' && /can't read its settings, so it takes no new trades/.test(await txt('#botLost')), 'badge: ' + [b1, b2, b3].join(' | ') + ' ' + await txt('#botLost'));
+    file = keepFile; report = keepReport; sha++;
+    await page.evaluate(async () => { botSetDiscard(); await botRunKick(true); await botOrdersKick(true); await botSetKick(true); });
     // 6c. Remove / Add back go to the bot file at once (v.310; lakky, 15 Dec: "it still shows strategies which i already
     // removed ... every time"). One confirm; only that change is written, on top of the saved file; the rest of the draft
     // stays; a reload, a new read of the file and another device all keep it; a write that fails keeps it as a draft.
@@ -16716,7 +16744,7 @@ async function weeklySummaryRun() {
   const set = JSON.stringify({ version: 1, at: '2026-09-01T00:00:00Z', settings: { fib: false, trend: false } }), json = v => ({ contentType: 'application/json', body: JSON.stringify(v) });
   const state = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
   const writes = [], drop = { log: 1, dates: 1 };   // the bot's log and its settings' dates each fail once: read again, not given up (27 Dec 2026)
-  const answer = u => {
+  const answer = (u, h = {}) => {
     if (/coindcx_live_state\.json$/.test(u.pathname) && drop.log-- > 0) return { status: 502, body: '' };
     if (/\/commits$/.test(u.pathname) && drop.dates-- > 0) return { status: 403, body: '{}' };
     if (u.pathname.includes('/scanner-runtime-state/')) return { body: state[u.pathname.split('/').pop()] || '' };
@@ -16725,7 +16753,9 @@ async function weeklySummaryRun() {
       return json({ success: true, result: (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b).map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })).reverse() });
     }
     if (/\/commits$/.test(u.pathname)) return json([{ sha: 'a'.repeat(40), commit: { committer: { date: '2026-09-01T00:00:00Z' } } }]);
-    if (/contents\/bot_settings\.json$/.test(u.pathname)) return { body: set };
+    // As GitHub answers: the file itself only when raw is asked for, else JSON with the content in base64. This gave the file for both, which
+    // the page read as "nothing set" until v.462.
+    if (/contents\/bot_settings\.json$/.test(u.pathname)) return /raw/.test(h.accept || '') ? { body: set } : json({ sha: 'b'.repeat(40), content: Buffer.from(set).toString('base64') });
     if (/contents\/coindcx_live_state\.json$/.test(u.pathname)) return { body: JSON.stringify(bot) };
     return { status: 404, body: '{}' };
   };
