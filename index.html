@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-30.467">
+  <meta name="app-version" content="2026-12-30.468">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18205,10 +18205,12 @@
     // broker's orders are worked out at, so the same trades come out the same.
     const DEMO_MONEY = ["start", "fixed", "wdAt", "wdFixed", "upStep", "upAdd"];
     function demoKept() { const d = state.ui.sigDemo; return Object.assign({}, DEMO_DEF, d && typeof d === "object" ? d : {}); }
+    // The rate its amounts are converted at when the screen is on the other currency.
+    function demoFxTo(d, cur) { const inr = d.bot === true ? botFxInr() : demoBroker(d.broker).k === "coindcx" ? FX_COINDCX : FX_DEFAULT; return cur === "INR" ? inr : 1 / inr; }
     function demoRaw() {
       const d = demoKept(), cur = viewCur(), was = d.cur === "INR" ? "INR" : "USD";
       if (was !== cur) {
-        const inr = d.bot === true ? botFxInr() : demoBroker(d.broker).k === "coindcx" ? FX_COINDCX : FX_DEFAULT, k = cur === "INR" ? inr : 1 / inr;
+        const k = demoFxTo(d, cur);
         DEMO_MONEY.forEach(x => { const v = d[x] === "" || d[x] == null ? NaN : Number(d[x]) * k; if (isFinite(v)) d[x] = Math.abs(v) >= 1 ? +v.toFixed(2) : +v.toPrecision(3); });
       }
       d.cur = cur; return d;
@@ -18260,9 +18262,9 @@
       if (d.bot === true) demoDrawOut(); else renderSigDemoNow();
     }
     // The settings as numbers, and what is wrong with them. own: the account's own settings, whatever the Auto trade switch says;
-    // live: with the live bot's rules, without what was changed here.
-    function demoCfg(own, live) {
-      const d = demoRaw(), num = v => (v === "" || v == null) ? NaN : Number(v), cur = d.cur === "INR" ? "INR" : "USD";
+    // live: with the live bot's rules, without what was changed here. over: settings put in place of the kept ones (Compare's 10,000).
+    function demoCfg(own, live, over) {
+      const d = Object.assign(demoRaw(), over), num = v => (v === "" || v == null) ? NaN : Number(v), cur = d.cur === "INR" ? "INR" : "USD";
       const bot = d.bot === true && !own ? demoBotOf(cur, live) : null;
       if (bot) Object.assign(d, { mode: "fixed", fixed: bot.risk, lev: bot.maxLev, broker: "coindcx", real: true, lot1: "one", timing: "real" });
       const start = num(d.start), pct = num(d.pct), fixed = num(d.fixed), lev = num(d.lev);
@@ -21820,7 +21822,7 @@
     function bsRankList(rank, sel, minN) {
       const v = bsRankOf(rank).v, L = [], key = x => x.k || (x.k = JSON.stringify(x.s.cfg));
       const cmp = (a, b) => { if (a.ok !== b.ok) return a.ok ? -1 : 1; if (a.sh !== b.sh) return a.sh - b.sh; if (Math.abs(a.v - b.v) > 1e-9) return b.v > a.v ? 1 : -1; const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; };
-      // Only the best ones stay (v.467): this list held on to every mix scored, however much bsMemoTrim let go. top asks for 10 at most.
+      // Only the best ones stay (v.468): this list held on to every mix scored, however much bsMemoTrim let go. top asks for 10 at most.
       let gone = 0;
       const trim = () => { L.sort(cmp); gone += L.length - BS_POOL_KEEP; L.length = BS_POOL_KEEP; };
       return { get n() { return L.length + gone; }, get held() { return L.length; }, add(s) { if (L.length >= BS_POOL) trim(); const ok = bsOk(s, minN, sel); L.push({ s, ok, sh: ok ? 0 : bsLack(s, minN, sel), v: s[sel] ? v(s[sel], ...bsHalves(s, sel)) : -Infinity, k: "" }); }, top: k => L.slice().sort(cmp).slice(0, k).map(x => x.s) };
@@ -22823,7 +22825,7 @@
     // The Period is not in it: the search reads all dates (only its "In your Period" line follows the Period, drawn anew).
     function bsSig() { return [sigKind(), state.ui.sigAsset || "", state.ui.sigSkipTiny === true ? 1 : 0, state.ui.sigNoFee === true ? 1 : 0, sigBigR(), (state.signals || []).length, state.ui.sigCoinRank || "", JSON.stringify(state.ui.sigCoinPicks || []), JSON.stringify(bsSnap())].concat(lvlNow().l1 ? l1Sigs(true).length : []).join("|"); }
     // What changed since a result's search (sig: its bsSig): "set" your settings, "alerts" many alerts loaded or deleted, else "". New alerts are no such
-    // change (v.467, lakky 2026-12-30): the scanner is read every 10 minutes, so a search of 28 minutes was marked "settings changed since" the moment it
+    // change (v.468, lakky 2026-12-30): the scanner is read every 10 minutes, so a search of 28 minutes was marked "settings changed since" the moment it
     // ended, and again after each next one. Nor is Use of its own best mix (cfg).
     const bsSigSplit = sig => { const p = String(sig).split("|"), n = +p[5]; p.splice(5, 1); if (/^\d+$/.test(p[p.length - 1])) p.pop(); return { n, set: p.join("|") }; };
     function bsMoved(sig, at, cfg) {
@@ -22893,7 +22895,7 @@
       try { localStorage.setItem(BS_LANES_KEY, String(BS.died)); } catch (e) { /* the default */ }
     }
     // A running search holds a lock, or Chrome's Energy Saver freezes the tab after 5 minutes behind another one; and leaving or refreshing the page asks
-    // first (v.467).
+    // first (v.468).
     let bsHeld = null;
     function bsHold(on) {
       if (on && !bsHeld) {
@@ -22964,7 +22966,7 @@
       try {
         const warm = bsWarm(); renderBestCard(); await warm;
         sig = bsSig();   // older alerts may have come in
-        // A search that fails starts again, once, in one helper alone (v.467): it went on in the page itself, which froze until the end of it.
+        // A search that fails starts again, once, in one helper alone (v.468): it went on in the page itself, which froze until the end of it.
         for (let go = 0; go < 2 && !got && !BS.stop && mkt === mktOn; go++) {
         h = BS.stop ? null : bsHelper(false, true);
         if (h) {
@@ -22985,7 +22987,7 @@
         }
         if (got) {
           got.res.sig = sig; bsGapTo(got.res); got.mkt = mkt; bsPastOne(got); BS.stop = false;
-          // Crypto / Indian was switched meanwhile (v.467): its report cannot be drawn on the other market's alerts. It is kept, and opens there.
+          // Crypto / Indian was switched meanwhile (v.468): its report cannot be drawn on the other market's alerts. It is kept, and opens there.
           if (mkt === mktOn) { bsShow(got); await bsWarmCtx(); } else { BS.res = BS.ctx = null; toast("The " + (mkt === "nse" ? "Indian" : "crypto") + " search is done: open it under Past results"); }
         }
       } finally { end(); bsHold(false); BS.busy = false; BS.prog = null; BS.died = 0; }
@@ -23286,7 +23288,7 @@
       return mem < 8 || cpu < 4 ? 1 : mem < 16 || cpu < 8 ? 2 : 3;
     }
     // All helpers and the page share 4 GB (a browser's limit for one page), and the lists a helper keeps grow with the alerts: 23,500 alerts (every
-    // timeframe loaded) took over 1 GB in each of three before the search had even begun, and the browser closed the page (v.467). So two then.
+    // timeframe loaded) took over 1 GB in each of three before the search had even begun, and the browser closed the page (v.468). So two then.
     const BS_LANES_BIG = 12000;
     function bsLanesFit() { const n = bsLanes(), k = sigKind(); return n > 2 && (state.signals || []).reduce((a, g) => a + ((g.kind || "zone") === k ? 1 : 0), 0) > BS_LANES_BIG ? 2 : n; }
     function bsLanesSet(n) { try { localStorage.setItem(BS_LANES_KEY, String(n)); } catch (e) { /* this visit's default stays */ } renderBestCard(); }
@@ -28613,6 +28615,23 @@
       const r = [["Exit at", t("tgt")], ["Wide SL", t("wide")], ["SL", t("sl")], ["Early entry", t("early")], ["Move SL", t("stop")], ["Partial", t("part")], ["Trail TP", t("trail")], ["Hold", t("hold")], ["Fees", state.ui.sigNoFee === true ? "Off" : "On"]];
       return { f, r };
     }
+    // Demo money (lakky, 2026-12-30: "add demo account money like start with 10k and for 1w,1m,3m,6m, 1year"): the Demo account on this
+    // column's alerts since each day, always from 10,000, a new account every time. The 10,000 is in the currency the Demo's amounts were
+    // typed in, converted like them, so ₹ / $ never changes what the account can take.
+    const SLOT_CMP_DEMO = 10000, SLOT_CMP_DEMO_PERS = [["Last 1 week", 0, 7], ["Last 1 month", 1], ["Last 3 months", 3], ["Last 6 months", 6], ["Last 1 year", 12]];
+    function slotCmpSince(m, days) { const d = new Date(); d.setMonth(d.getMonth() - m); d.setDate(d.getDate() - (days || 0)); return iso(d); }
+    function slotCmpDemoCfg() { const k = demoKept(), was = k.cur === "INR" ? "INR" : "USD", cur = viewCur(); return demoCfg(false, false, { start: was === cur ? SLOT_CMP_DEMO : +(SLOT_CMP_DEMO * demoFxTo(k, cur)).toFixed(2), wd: false }); }
+    // Its rows of the last year with the strategy's own exits and fees, so with the slot on state. r: the result Big wins looks at.
+    function slotCmpDemoRows(graded, pairs) {
+      const cfg = slotCmpDemoCfg(); if (cfg.err || cfg.wdErr) return { cfg, rows: [] };
+      const from = slotCmpSince(12), on = pr => (pr.signal.date || "") >= from, g = graded.filter(x => on(x.pr)), rOf = new Map(g.map(x => [x.pr, x.o.r]));
+      return { cfg, rows: demoPlay(cfg, cfg.feesOn, demoRowsFor(g, pairs.filter(on), cfg, sigNoFee())).map(x => ({ d: x.pr.signal.date || "", r: x.st ? null : rOf.get(x.pr), x })) };
+    }
+    // One account: the alerts from that day to today, without the wins over big R. n: those with a result.
+    function slotCmpDemoRun(D, from, to, big) {
+      const L = D.rows.filter(t => t.d >= from && t.d <= to && !(big && t.r > big)), n = L.filter(t => t.r != null).length;
+      return n ? { n, run: demoRun(L.map(t => t.x), D.cfg) } : null;
+    }
     // The results of one column in one period: the tab's numbers, and what is still being read (started here).
     function slotCmpRun(kind, cfg, per) {
       return slotCmpWith(kind, cfg, per, () => inSigScope(() => withOutcomeCache(() => {
@@ -28631,6 +28650,7 @@
         const cov = sigCover(sigSpanOf(base), range), from = range.from || cov.from, to = range.to || cov.to, days = spanDays(cov.from, cov.to);
         return { ...slotCmpNums(rows), alerts: pairs.length, filled, unfilled, graded,
           open: sigOpenNow(pairs).n, wait: walk.length + waitSl.length, ind, weeks: days ? days / 7 : null, from, to,
+          demo: per === "all" ? slotCmpDemoRows(graded, pairs) : null,
           ids: new Set(pairs.map(pr => String(pr.signal.id))), rows, set: slotCmpSettings(kind, cfg) };
       })));
     }
@@ -28755,13 +28775,30 @@
         resHtml += '<tr data-cmpres="' + esc(m[0]) + '"><td>' + esc(m[0]) + '</td>' + vals.map((v, i) => { const c = cols[i]; return '<td class="' + (b != null && v === b ? 'scm-best ' : '') + (m[4] && v != null ? m[4](v) : '') + '">' + sc(v, m[2]) + (m[5] && c.res ? '<small>' + esc(m[5](c.res, i)) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
       });
       // Net R by period, from the all-dates run (the alert's date cut, like the Best settings fair test).
-      const today = iso(new Date()), cut = m => { const d = new Date(); d.setMonth(d.getMonth() - m); return iso(d); };
+      const today = iso(new Date()), cut = m => slotCmpSince(m);
       let perHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Net R by period' + less + '</td></tr>';
       [["Last 1 month", cut(1)], ["Last 3 months", cut(3)], ["Last 6 months", cut(6)], ["Last 12 months", cut(12)]].concat(mc ? [["Most coins", mc.from]] : [], [["All dates", ""]]).forEach(([lab, from]) => {
         const sts = cols.map(c => { if (!c.all) return null; const rs = c.all.rows.filter(x => !from || (x.d >= from && x.d <= today)).map(x => x.r); return rs.length ? sigRunStats(rs) : null; });
         const b = best(sts.map(s => s ? s.tot : null), 1);
         perHtml += '<tr data-cmpper-row="' + esc(lab) + '"><td>' + lab + (mixed && from && from === (mc || {}).from ? '<small>from ' + fmtDayY(from) + ' for both types' + (mcs.length > 1 && mcs[0].from !== mcs[1].from ? ', the later of their two days' : '') + '</small>' : '') + '</td>' + sts.map(s => '<td class="' + (s && b != null && s.tot === b ? 'scm-best ' : '') + (s ? tone(s.tot) : '') + '">' + (s ? R(s.tot) + '<small>' + s.n + ' trades · ' + s.win.toFixed(0) + '% win</small>' : '—') + '</td>').join('') + '</tr>';
       });
+      // Demo money: 10,000 started that long ago.
+      let dmHtml = '', dmSay = '';
+      const dc = (cols.find(c => c.rawAll && c.rawAll.demo) || { rawAll: {} }).rawAll.demo;
+      if (dc) {
+        const C = dc.cfg, er = C.err || C.wdErr, m0 = v => demoUpM(v, C.cur), m = v => money(v, C.cur, v >= 1000 ? 0 : 2);
+        dmHtml = '<tr class="scm-sec"><td colspan="' + (cols.length + 1) + '">Demo money · each starts with ' + esc(m0(er ? SLOT_CMP_DEMO : C.start)) + less + '</td></tr>';
+        if (er) dmHtml += '<tr><td>Demo account</td><td colspan="' + cols.length + '">' + esc(er) + '</td></tr>';
+        else SLOT_CMP_DEMO_PERS.forEach(([lab, mo, days]) => {
+          const from = slotCmpSince(mo, days), rs = cols.map(c => c.rawAll && c.rawAll.demo ? slotCmpDemoRun(c.rawAll.demo, from, today, big) : null), b = best(rs.map(x => x && !x.run.tooBig ? x.run.total : null), 1);
+          dmHtml += '<tr data-cmpdemo="' + lab + '"><td>' + lab + '</td>' + rs.map(x => {
+            if (!x) return '<td>—<small>no closed trades</small></td>';
+            const u = x.run, k = u.trades.length; if (u.tooBig) return '<td>—<small>too large to count</small></td>';
+            return '<td class="' + (b != null && u.total === b ? 'scm-best ' : '') + tone(u.total - C.start) + '">' + esc(m(u.total)) + '<small>' + P(u.ret) + ' · ' + (k === x.n ? cxN(k, 'trade') : k + ' of ' + x.n + ' trades taken') + (u.maxDDPct ? '<br>biggest fall −' + u.maxDDPct.toFixed(1) + '%' : '') + (u.blownAt != null ? ' · account emptied' : '') + '</small></td>';
+          }).join('') + '</tr>';
+        });
+        if (!er) dmSay = '<p class="scm-foot" id="slotCmpDemoSay">Demo money: a new account of ' + esc(m0(C.start)) + ' started that long ago, on the alerts sent since, ' + (C.feesOn ? 'after fees' : 'fees off') + '. It uses your Demo account settings: ' + esc((C.bot ? demoBotName(C) + ', ' : '') + (C.mode === 'fixed' ? m0(C.fixed) + ' a trade' + demoUpTxt(C) : cleanNum(C.pct) + '% of the balance a trade') + (C.lev ? ', up to ' + C.lev + 'x' : '') + ', ' + demoBroker(C.broker).label) + '. Only the start is fixed here and withdrawals are off. Trades not taken did not fit: the order was too small or too big, no margin was left, or a limit was hit.</p>';
+      }
       // How much the trades match: under each strategy, the share of its trades the row's strategy takes too.
       let mtHtml = '';
       if (mixed || mt.rows.some(x => cols.some(c => c !== x.c))) {
@@ -28781,9 +28818,9 @@
       h += '<p class="scm-sum" id="slotCmpSum">' + (mixed ? kinds.map(k => cols.filter(c => c.kind === k).length + ' ' + SLOT_CMP_KL[k]).join(' and ') + ' side by side' : cols.length > 1 ? nDiff + ' of ' + nSet + ' settings differ' : 'Pick another column to compare') + (noAl.length ? ' · <span class="pl-neg">no ' + noAl.map(k => SLOT_CMP_KL[k]).join(' or ') + ' alerts are loaded, so ' + (noAl.length < kinds.length ? 'its columns are' : 'the columns are') + ' empty</span>' : '') + (per === "mc" ? ' · results ' + mcSay : '') + less + (wait ? ' · reading prices for ' + wait + ' alerts, the numbers fill in' : cols.some(c => c.res && c.res.ind) ? ' · reading daily candles, the numbers fill in' : '') + (errs.length ? ' · <span class="pl-neg">' + esc(errs[0].name + ': ' + errs[0].err) + '</span>' : '') + '</p>';
       // The checks (v.431) have a body of their own: it is filled in as they are worked out, without drawing the rest again. The table
       // is never folded to 10 rows, or they would be out of sight.
-      h += slotCmpBigTile(cols, big, marked) + '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + (mixed ? '' : setHtml) + resHtml + perHtml + mtHtml + '</tbody><tbody id="slotCmpChk"></tbody>'
+      h += slotCmpBigTile(cols, big, marked) + '<div class="scm-tw" data-nofold><table class="scm-t" id="slotCmpTable">' + head + '<tbody>' + (mixed ? '' : setHtml) + resHtml + perHtml + dmHtml + mtHtml + '</tbody><tbody id="slotCmpChk"></tbody>'
         + (mixed ? '<tbody id="slotCmpSet"><tr class="scm-fold"><td colspan="' + (cols.length + 1) + '"><button type="button" id="slotCmpSetBtn" class="vw-fb" aria-expanded="' + setOn + '" onclick="slotCmpSetTap()"><b>Settings</b><span>' + nDiff + ' of ' + nSet + ' differ. Levels are Fib only, Type and Grade Trendline only.</span><i>' + (setOn ? 'Close' : 'Open') + '</i></button></td></tr>' + (setOn ? setHtml : '') + '</tbody>' : '') + '</table></div>';
-      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p>' + (big ? '<p class="scm-foot" id="slotCmpBigSay">Big wins on &gt; ' + big + 'R: every win over ' + big + 'R is out of Results and Net R by period, to see what the rest made on its own. It is a what-if: the saved strategies, the tab and the live bot keep every win. A strategy whose target is above ' + big + 'R loses its normal wins too, so look at how many were left out.</p>' : '') + (mtHtml ? '<p class="scm-foot" id="slotCmpMatchSay">How much the trades match: read down a column. 84% means 84 of 100 trades of the strategy on top are also trades of the strategy on the left. The other way round can differ, because one of them may trade more. Same trade = the same alert, closed in both; its R can differ, as each strategy has its own exits.' + (mt.all ? ' The saved Periods differ, so this part reads all dates.' : '') + (mixed ? ' A Trendline and a Fib strategy never trade the same alert, so they are not matched with each other; Against the live one reads each next to the live strategy of its own type.' : '') + '</p>' : '') + '<p class="scm-foot" id="slotCmpChkSay">' + schSay(kind) + '</p></div>';
+      h += '<p class="scm-foot">Marked rows: the columns differ. Green: the best of the columns. Results under Own period use each slot\'s saved Period; Net R by period cuts all dates by the alert\'s date.</p>' + dmSay + (big ? '<p class="scm-foot" id="slotCmpBigSay">Big wins on &gt; ' + big + 'R: every win over ' + big + 'R is out of Results, Net R by period and Demo money, to see what the rest made on its own. It is a what-if: the saved strategies, the tab and the live bot keep every win. A strategy whose target is above ' + big + 'R loses its normal wins too, so look at how many were left out.</p>' : '') + (mtHtml ? '<p class="scm-foot" id="slotCmpMatchSay">How much the trades match: read down a column. 84% means 84 of 100 trades of the strategy on top are also trades of the strategy on the left. The other way round can differ, because one of them may trade more. Same trade = the same alert, closed in both; its R can differ, as each strategy has its own exits.' + (mt.all ? ' The saved Periods differ, so this part reads all dates.' : '') + (mixed ? ' A Trendline and a Fib strategy never trade the same alert, so they are not matched with each other; Against the live one reads each next to the live strategy of its own type.' : '') + '</p>' : '') + '<p class="scm-foot" id="slotCmpChkSay">' + schSay(kind) + '</p></div>';
       const sx = host.querySelector('.scm-tw'), was = sx ? [sx.scrollLeft, host.querySelector('.scm').scrollTop] : null;
       host.innerHTML = h;
       slotCmpCols = cols.map(c => ({ kind: c.kind, cfg: c.cfg }));
@@ -33485,7 +33522,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-30.467', pr: 371, title: 'Best settings: a search runs to its end', pts: ['With many alerts loaded (every timeframe), three searches side by side could fill the browser\'s memory, and it closed the page in the middle. Each one keeps less now, and over 12,000 alerts two run at a time. Same answer.', '"Settings changed since" shows only when you changed a setting. New alerts, read every 10 minutes, set it off before, often the moment a search ended. A line says how many came in instead.', 'While a search runs, Chrome does not freeze the tab behind another one, closing or refreshing asks first, and switching Crypto / Indian no longer spoils the result: it waits under Past results.'] },
+      { v: '2026-12-30.468', pr: 371, title: 'Best settings: a search runs to its end', pts: ['With many alerts loaded (every timeframe), three searches side by side could fill the browser\'s memory, and it closed the page in the middle. Each one keeps less now, and over 12,000 alerts two run at a time. Same answer.', '"Settings changed since" shows only when you changed a setting. New alerts, read every 10 minutes, set it off before, often the moment a search ended. A line says how many came in instead.', 'While a search runs, Chrome does not freeze the tab behind another one, closing or refreshing asks first, and switching Crypto / Indian no longer spoils the result: it waits under Past results.'] },
+      { v: '2026-12-30.467', pr: 370, title: 'Compare: what 10,000 would be now', pts: ['Signals → Saved → Compare has a Demo money part under Net R by period: 10,000 started 1 week, 1 month, 3 months, 6 months and 1 year ago, and what each strategy made of it, after fees.', 'Under each amount: the gain in %, how many trades the account could take, and its biggest fall on the way.', 'It follows your Demo account settings (risk a trade, broker, fees, limits). Only the start is always 10,000, and withdrawals are off.'] },
       { v: '2026-12-30.466', pr: 369, title: 'Fib levels: L4 and L1 show their alerts', pts: ['Signals → Fib has one Level row now: All, L1, L2, L3, L4. Tap one for that level alone, tap a second to add it. Before, two rows worked against each other: with L2 and L3 on, L4 showed no data though it has over a thousand crypto 1D alerts.', 'L1 has a history of its own, played on the same prices and dates as the other levels. It is for the backtest only: the scanner sends no L1 alerts, so the live bot has none to trade. It loads when you tap L1 and is never part of All.', 'If a level has no alerts in your view, it says so and shows which levels do. Numbers of L2, L3, L4, All and your saved strategies are the same as before.'] },
       { v: '2026-12-30.465', pr: 368, title: 'Best settings searches every alert, and searches harder', pts: ['Best settings now reads every alert the scanner has, whatever your Period. Before, it read only what your device held, which after Delete alerts and Load scanner alerts could be a few hundred of 17,600 Indian daily trendlines. The card shows how many it reads and from which date, and the result says what it could not read.', 'Perfect searches harder: after Thorough it climbs again from 48 other places, where it used to run Thorough three times and often ended on the same kind of mix. Crypto can take about twice as long, Indian about the same.', 'Indian searches read prices about 10 times faster and no longer list crypto-only steps. With News trades on Only, Signals shows every trade the search counts.'] },
       { v: '2026-12-30.464', pr: 367, title: 'Saved: Indian and crypto each have their own', pts: ['Signals → Saved on Indian shows only strategies saved on Indian, and crypto only crypto ones. Before, both markets showed the same list. Compare, Best settings and the Auto trade list follow the same rule.', 'Each market has 5 places on Fib and 5 on Trendline, so five crypto saves leave Indian its own five. Save, Clear, Lock, Rename and the star work on the market you are on only.', 'Nothing you saved is moved or changed, and the live bot trades what it traded. Reload the journal on all your devices: one still on the older version does not show the new Indian saves.'] },
