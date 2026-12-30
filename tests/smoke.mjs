@@ -13745,7 +13745,7 @@ async function checksRun() {
       state.ui.slotCmpPick = {}; state.ui.slotCmpPer = 'own'; state.ui.slotCmpDiff = false; slotCmpOpen = true; slotCmpDraw();
       const cols = () => [...document.querySelectorAll('#slotCmp th[data-cmpcol]')].map(x => x.dataset.cmpcol).join(), rows = () => [...document.querySelectorAll('#slotCmpChk tr[data-cmpchk]')].filter(x => x.offsetHeight > 0).length;
       out.cols = [cols()]; slotCmpPick(0); out.cols.push(cols()); out.rows = [rows()]; slotCmpDiffOnly(true); foldLongTables(); out.rows.push(rows()); out.fold = !document.querySelector('#slotCmpTable.tf-fold');
-      const five = slotsOf('fib').map(x => schKey('fib', x.cfg)); out.quick = await wait(() => five.every(k => (SCH.got.get(k) || {}).quick));
+      const five = slotsOf('fib').filter(Boolean).map(x => schKey('fib', x.cfg)); out.quick = await wait(() => five.length === 5 && five.every(k => (SCH.got.get(k) || {}).quick));
       out.fairs = document.querySelectorAll('#slotCmpChk tr[data-cmpchk="fair"] td')[1].textContent.includes(q.te.n + ' trade');
       slotCmpToggle(); out.dropped = !SCH.want.cmp.length && !SCH.want.top.length;
       return out;
