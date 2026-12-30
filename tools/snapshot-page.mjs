@@ -106,8 +106,8 @@ export async function openSnapshot({ data, nse, config, from, dcx }) {
   });
   // from (YYYY-MM-DD, before 1 Jun 2026): also the 1 Jan 2025 history, as Load scanner alerts with that range does.
   if (from) await page.evaluate(async from => {
-    const keys = ['fin', 'pen', 'ft', 'ftr', 'flv', 'zr4h', 'zrHtf', 'zrHtfRes', 'zrMeta', 'ftrRec', 'ftrRes', 'ftrMeta', 'ftr25Rec', 'ftr25Res', 'c4'];
-    const name = { fin: 'finalized', pen: 'pending', ft: 'fibtl', ftr: 'fibtlRes', flv: 'fibLv', c4: 'cryptoLive4h' };
+    const keys = ['fin', 'pen', 'ft', 'ftr', 'zr4h', 'zrHtf', 'zrHtfRes', 'zrMeta', 'ftrRec', 'ftrRes', 'ftrMeta', 'ftr25Rec', 'ftr25Res', 'c4'];
+    const name = { fin: 'finalized', pen: 'pending', ft: 'fibtl', ftr: 'fibtlRes', c4: 'cryptoLive4h' };
     const got = {};
     await Promise.all(keys.map(async k => { try { const r = await fetch(SCANNER_BASE + SCANNER_FILES[name[k] || k]); got[k] = r.ok ? await r.text() : ''; } catch (e) { got[k] = ''; } }));
     const plan = buildScannerPlan(got, from, r => !/^NSE$/i.test(r.market), true, false);

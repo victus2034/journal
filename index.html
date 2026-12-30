@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-30.465">
+  <meta name="app-version" content="2026-12-30.466">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2997,8 +2997,7 @@
           <div id="sigAssetWrap" class="sig-row" data-k="asset"><span class="sig-lab">Assets</span><div id="sigAssetBar" class="sig-ctl"></div></div>
           <div id="sigCoinWrap" class="sig-row" data-k="coins"><span class="sig-lab">Coins</span><div id="sigCoinBar" class="sig-ctl"></div></div>
           <div class="sig-row hidden" data-k="stocks"><span class="sig-lab">Stocks</span><div class="sig-ctl"><div id="sigStockBar"></div></div></div>
-          <div id="sigLvlOnWrap" class="sig-row" data-k="lvlon"><span class="sig-lab">Levels on</span><div class="sig-ctl"><div id="sigLvlOnBar"></div></div></div>
-          <div id="sigLvlWrap" class="sig-row" data-k="lvl"><span class="sig-lab">Level</span><div class="sig-ctl"><div id="sigLvlBar"></div></div></div>
+          <div id="sigLvlWrap" class="sig-row" data-k="lvl"><span class="sig-lab">Level</span><div class="sig-ctl"><div id="sigLvlBar"></div><div id="sigLvlNote" class="text-[11px] text-slate-400 hidden"></div></div></div>
           <div id="sigTlWrap" class="sig-row" data-k="tl"><span class="sig-lab">Type</span><div class="sig-ctl"><div id="sigTlBar"></div></div></div>
           <div id="sigGradeWrap" class="sig-row" data-k="grade"><span class="sig-lab">Grade</span><div class="sig-ctl"><div id="sigGradeBar"></div></div></div>
           <div class="sig-row" data-k="btc"><span class="sig-lab">BTC day</span><div class="sig-ctl"><div id="sigMktBar"></div></div></div>
@@ -6841,6 +6840,7 @@
       sigLpOut = null;
       if (signalsLoaded) mktFollow();
       if (signalsLoaded && s20On()) { rlOldKick(); if (rlOld.sigs && rlOld.sigs.length && state.ui.rlOn !== true) { state.ui.rlOn = true; save(); } } // BTC's candles are read back to Nov 2019 too
+      if (signalsLoaded && lvlNow().l1) l1Kick();
       mktPaint();
       plSync();
       const kind = sigKind();
@@ -6924,7 +6924,7 @@
       const niftyHere = has.nse && !cryptoHere && mkt !== "crypto";
       if (hint && niftyHere && niftyFilter()) hint.innerText += ` · ${niftyDaysTxt()} only`;
       if (hint && niftyHere) indHintBits().forEach(t => { hint.innerText += ` · ${t}`; });
-      if (hint && sigLvl()) hint.innerText += ` · entered at ${sigLvl()}`;
+      if (hint && lvlNow().on.length) hint.innerText += ` · fib ${lvlNow().txt} only`;
       if (hint && sigTlKey()) hint.innerText += ` · ${sigTlLabel(sigTlKey())} only`;
 
       // --- signals scoped to the period, matched against trades ---
@@ -6986,7 +6986,6 @@
       renderSigTrailBar();
       renderSigHoldBar();
       renderSigFeeBar();
-      renderSigLvlOnBar(kind);
       renderSigLvlBar(kind);
       renderSigTlBar(kind);
       renderSecBar('sigSecBar', sigSecList(), 'data-sigsec', state.ui.sigSec, sigSecTap);
@@ -7083,7 +7082,7 @@
       sigView.pairs = skipTiny ? pairs.filter(pr => !isTiny(pr)) : pairs;
       // Nothing left: the strip says which filter emptied the view, with the way back,
       // instead of a row of dashes (lakky, 2026-11-14: xStocks + CoinDCX showed only dashes).
-      sigView.emptySt = { kind, all: allPairs.length, mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
+      sigView.emptySt = { kind, all: allPairs.length, lv: () => sigLvlCounts(rawPairs, { mktKeep, chan, inPer }), mkt, mktN: mktPairs.length, chan, chanN: chanPairs.length, rangeN: inRange.length,
         range, lastDate: chanPairs.reduce((m, pr) => pr.signal.date > m && (!range.from || pr.signal.date < range.from) ? pr.signal.date : m, ""),
         asset: assetMode, assetN: coinPool.length, coinSet, coinN, blocks, dayN: pairs.length, mf: btcHere ? mktFilter() : "", mv: btcHere ? mvFilter() : "", dayCnt: mktN.day, moveCnt: mktN.move,
         nf: niftyHere ? niftyFilter() : "", nfCnt, ind: niftyHere && !!(sigStockTop() || niftyMvFilter() || niftyVolX()), dow: dowK, dowN0, grade: grK, gradeN0: grN0, ema: emaO ? emaO.k : "", emaN0, vol: volX ? String(volX) : "", volN0, adx: adxO ? adxO.k : "", adxN0 };
@@ -7235,7 +7234,7 @@
           ? { label: "entered · open", why: "The scanner saw price reach this entry, but the trade was still inside its 6-hour evaluation window when the report ran. It gets its result in the next report." }
           : { label: "entered · unclear", why: "The scanner saw this entry, but stop and target traded inside the same candle and it could not tell which came first, so it gives no result." };
         const zoneNote = zr ? `<div class="text-[10px] font-normal text-slate-500" title="The scanner graded the ${esc(zr.from)} alert on this same zone and counts this one as a repeat of it">zone result · ${esc(zr.from)} alert${zr.outcome && zr.resultR != null ? " · " + esc(outcomeTxt[zr.outcome] || zr.outcome) : ""}</div>` : "";
-        const lvlTag = (sig.lvlWhatIf ? `<div class="text-[10px] font-normal text-sky-300" title="This alert entered at another level; this is the scanner's what-if as if entered at ${sig.lvlWhatIf}, same stop">what-if ${sig.lvlWhatIf}</div>` : "")
+        const lvlTag = (sig.l1h ? `<div class="text-[10px] font-normal text-sky-300" title="Played on past prices for the backtest. The scanner sends no L1 alerts, so the live bot has none to trade">L1 · backtest only</div>` : "")
           + (sig.slWhatIf ? `<div class="text-[10px] font-normal text-sky-300" title="Played with this SL (${esc(sig.slShort || "")}) in the numbers above; the result here is the scanner's, on the alert's own SL ${sig.slFrom && sig.slFrom.stop != null ? (+sig.slFrom.stop).toFixed(4) : ""}">SL ${esc(sig.slShort || "")}${sig.slWait ? " · reading" : sig.slNone ? " · none" : ""}</div>` : "")
           + (sig.eePct ? `<div class="text-[10px] font-normal text-sky-300" title="Played from an entry ${sig.eePct}% early (${(+entry).toFixed(4)} instead of the alert's ${(+sig.eeBase).toFixed(4)}) in the numbers above; the result here is the scanner's, at the alert's own entry">early ${sig.eePct}%</div>` : "");
         const sigHtml = lvlTag + (sig.filled === false ? '<span class="text-slate-600 font-normal" title="Price never reached the entry zone">—</span>'
@@ -13308,7 +13307,9 @@
     }
     // The alerts a search or a check reads: the test years (Jan 2020 to Mar 2023) are never among them, whatever Period is picked.
     let s20Off = false;
-    function bsRaw(kind) { const was = s20Off; s20Off = true; try { return matchSignals(kind); } finally { s20Off = was; } }
+    // l1: with the L1 history, though the tab is not on L1 now (a result found with it, opened again).
+    function bsRaw(kind, l1) { const was = s20Off, ask = l1Ask; s20Off = true; l1Ask = !!l1; try { return matchSignals(kind); } finally { s20Off = was; l1Ask = ask; } }
+    let l1Ask = false, l1No = false; // l1No, Auto trade: the bot gets no L1 alert, so its pages never play the L1 history
     const dayPlaces = (K, date, side) => { const d = K.days.get(date); return (d && d[side]) || []; };
     // A hidden book's trades are left out (Signals shows no Delta trade while Delta is hidden).
     let sigExtra = null; // the test years' alerts, while Realistic reads them (rlAll)
@@ -13316,11 +13317,15 @@
       const K = sigsOfKind(kind || "zone"), h = hiddenBookIds();
       const off = kind === "trendline" ? sigTwins().off : null, once = off && off.size ? L => L.filter(g => !off.has(g.id)) : L => L;
       const taken = takenBy(signalTrades().filter(t => !h[t.accountId]).sort(byWhen), (d, side) => once(dayPlaces(K, d, side).map(i => K.sigs[i])));
-      const L = once(K.sigs).map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
+      let L = once(K.sigs).map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
       const X = sigExtra || (s20On() && tgtScope ? rlSigs().filter(g => !sigDeleted(g)) : null); // the older years: on the Signals tab only, never for a search (bsRaw)
-      if (!X) return L;
+      // The L1 history, once L1 is picked: for this tab and a search only. It holds the few L1 alerts sent in Oct and Nov too, so those give way.
+      const H = kind === "fib" && !l1No && (tgtScope || s20Off) && bsRawL1() ? l1Sigs(!!X) : [];
+      if (H.length) L = L.filter(pr => pr.trade || pr.signal.rb || (fibGeom(pr.signal) || {}).entryLevel !== "L1");
+      const h1 = H.map(sig => ({ signal: sig, trade: null }));
+      if (!X) return H.length ? L.concat(h1) : L;
       const more = X.filter(g => g.kind === kind), out = kind === "trendline" ? sigTwinsIn(more).off : null;
-      return L.concat((out ? more.filter(g => !out.has(g.id)) : more).map(sig => ({ signal: sig, trade: null })));
+      return L.concat((out ? more.filter(g => !out.has(g.id)) : more).map(sig => ({ signal: sig, trade: null })), h1);
     }
     // Only the alerts a trade took, in the alerts' order, with every book's trades (trades: signalTrades() by time) and extra
     // alerts to pair with (tradeAlertMap's trade copies of dropped symbols). It looks at the days you traded, not at every alert.
@@ -13834,7 +13839,7 @@
     function slFibStop(sig, mode) {
       const g = fibGeom(sig);
       if (!g) return null;
-      const k = sig.lvlWhatIf || g.entryLevel, rk = FIB_RATIOS[k], e = sig.eeBase || signalEntry(sig);
+      const k = g.entryLevel, rk = FIB_RATIOS[k], e = sig.eeBase || signalEntry(sig);
       if (!rk) return null;
       const span = (e - g.top) / rk, box = FIB_RATIOS.L4 - FIB_RATIOS.L3, pad = box * 0.25;
       const next = { L1: FIB_RATIOS.L2, L2: FIB_RATIOS.L3, L3: FIB_RATIOS.L4, L4: FIB_RATIOS.L4 + box };
@@ -15585,26 +15590,86 @@
       bar.appendChild(w);
     }
     function renderSigFeeBar() { renderPlayFeeBar(PLAY.sig); }
-    // Level (fib alerts only): every fib alert scored as if it entered at one level,
-    // so each level can be backtested on its own. An alert that entered there keeps
-    // its own result; one that entered at another level takes the scanner's what-if
-    // for this level (same alert, same stop, entry at the level); alerts with neither
-    // are left out. Everything on the tab follows it (lakky, 2026-10-31).
-    function sigLvl() { return sigKind() === 'fib' && FIB_LEVEL_KEYS.indexOf(state.ui.sigLvl) !== -1 ? state.ui.sigLvl : ""; }
-    function setSigLvl(k) { state.ui.sigLvl = k; sigVisible = SIG_PAGE; save(); renderSignalsTable(); }
-    const sigLvlMemo = new WeakMap();
-    function sigAtLevel(sig, k) {
-      const g = fibGeom(sig);
-      if (!g) return null;
-      if (g.entryLevel === k) return sig;
-      const w = sig.fibWhatIf && sig.fibWhatIf[k];
-      if (!w || !(w.entry > 0)) return null;
-      // One copy per alert and level, so caches keyed by the alert keep working.
-      let m = sigLvlMemo.get(sig);
-      if (!m) { m = {}; sigLvlMemo.set(sig, m); }
-      const ck = [w.entry, w.filled, w.outcome, w.resultR].join('|');
-      if (!m[k] || m[k].ck !== ck) m[k] = { ck, sig: Object.assign({}, sig, { entry: w.entry, filled: w.filled, outcome: w.outcome === "not reached" ? "" : w.outcome, resultR: w.resultR, hasReportR: true, lvlWhatIf: k, fillTs: undefined, endTs: undefined }) };
-      return m[k].sig;
+    // Level (fib alerts only): the alerts by the level they entered at, one or more of L1-L4, or All. Until v.465 there were two rows: Levels on
+    // left levels out, and Level then scored what was left as if it had entered at one level. With L2 + L3 on, Level L4 had no L4 alert left to
+    // show (lakky, 2026-12-30: "when i switch to l4 or l1 it shows no data"), and its re-scored numbers covered 1,517 alerts out of 126,000.
+    // Kept as before in state.ui.sigLvlOff: the levels left out ([] = All, every alert the scanner sends). L1H in it: L1 is picked, which adds
+    // the L1 history (l1Hist). A pick of the old Level row (sigLvl) is read as that level alone.
+    const L1H = "+L1";
+    function lvlOf(off, lvl) {
+      const a = Array.isArray(off) ? off : [];
+      let out = FIB_LEVEL_KEYS.filter(k => a.indexOf(k) !== -1), l1 = a.indexOf(L1H) !== -1;
+      if (FIB_LEVEL_KEYS.indexOf(lvl) !== -1) { out = FIB_LEVEL_KEYS.filter(k => k !== lvl); l1 = lvl === "L1"; }
+      if (out.length === 3 && out.indexOf("L1") === -1) l1 = true;
+      if (l1) out = out.filter(k => k !== "L1");
+      if (out.length === FIB_LEVEL_KEYS.length) out = [];   // every level left out: no pick at all
+      const on = !out.length && !l1 ? [] : FIB_LEVEL_KEYS.filter(k => out.indexOf(k) === -1 && (k !== "L1" || l1));
+      return { off: out, l1, on, keep: (l1 ? [L1H] : []).concat(out), txt: on.length ? on.join(" + ") : "All" };
+    }
+    // on: the levels picked, as sigLvlOff keeps them.
+    function lvlKeep(on) { return !on.length ? [] : (on.indexOf("L1") !== -1 ? [L1H] : []).concat(FIB_LEVEL_KEYS.filter(k => on.indexOf(k) === -1)); }
+    function lvlNow() { return sigKind() === 'fib' ? lvlOf(state.ui.sigLvlOff, state.ui.sigLvl) : lvlOf(); }
+    // only: that level alone (the empty view's buttons); else a tap adds or takes away a level, as in the Type row.
+    function setSigLvl(k, only) {
+      const on = lvlNow().on, now = !k ? [] : only ? [k] : on.indexOf(k) === -1 ? on.concat(k) : on.filter(x => x !== k);
+      state.ui.sigLvlOff = lvlKeep(now); state.ui.sigLvl = ""; sigVisible = SIG_PAGE; save(); renderSignalsTable();
+    }
+    function sigLvlOnPairs(pairs) {
+      const v = lvlNow();
+      if (!v.off.length && (v.l1 || !pairs.some(pr => pr.signal.l1h))) return pairs;
+      return pairs.filter(pr => { if (pr.signal.l1h) return v.l1; const g = v.off.length ? fibGeom(pr.signal) : null; return !g || !g.entryLevel || v.off.indexOf(g.entryLevel) === -1; });
+    }
+    // How many alerts each level has in this market, channel and period (all: together), for the view the row left empty.
+    function sigLvlCounts(raw, o) {
+      const n = { all: 0 };
+      raw.forEach(pr => { const g = pr.signal; if (g.l1h || (o.mktKeep && !o.mktKeep(g)) || (o.chan && chanKey(g) !== o.chan) || !o.inPer(pr)) return; n.all++; const k = (fibGeom(g) || {}).entryLevel; if (k) n[k] = (n[k] || 0) + 1; });
+      return n;
+    }
+    /* ---- The L1 history (lakky, 2026-12-30: "when i switch to l4 or l1 it shows no data"). The scanner sends no L1 alerts since 10 Nov 2026
+       (lakky: "ignore l1"), and its rebuilt history follows what it sends, so L1 had nothing to show. The same replay was run for L1 alone
+       (the scanner's research/fibtl_rebuild_l1.py): same prices, rules and dates as the L2-L4 history, in files of its own. It is read only
+       once L1 is picked, kept in memory only, and marked l1h: All, the other levels, Auto trade and the live bot never see it. ---- */
+    let l1Hist = { sigs: {}, busy: false, err: "", at: 0 };   // sigs: { crypto: [...], nse: [...] }
+    const l1Mks = () => { const m = sigMarketMode(); return m ? [m] : ["crypto", "nse"]; };
+    const l1Here = () => l1Mks().every(m => !!l1Hist.sigs[m]);
+    function l1Kick(again) {
+      const want = l1Mks().filter(m => !l1Hist.sigs[m]);
+      if (!want.length || l1Hist.busy || scannerLocked() || (!again && l1Hist.err && Date.now() - l1Hist.at < SIG_RETRY_MS)) return;
+      l1Hist.busy = true;
+      oldRead({ k: "ftrL1" }, [].concat(...want.map(m => IMP_TFS.map(tf => oldPart("ftrL1", m, "fib", tf))))).then(x => {
+        const got = { crypto: [], nse: [] }, on = l1Mks();
+        parseFibTl(x.rec, x.res).records.forEach(g => { got[mktOfSig(g)].push(Object.assign({ id: "l1:" + g.key }, g, { l1h: true })); });
+        Object.keys(l1Hist.sigs).forEach(m => { if (on.indexOf(m) === -1) delete l1Hist.sigs[m]; });   // the market that was open before
+        want.forEach(m => { l1Hist.sigs[m] = got[m]; });
+        l1Hist.err = "";
+      }).catch(e => { l1Hist.err = String(e && e.message || e); }).finally(() => { l1Hist.busy = false; l1Hist.at = Date.now(); renderSignalsTable(); slotCmpSoon(); });
+    }
+    // Its alerts as this device keeps alerts: no dropped coin, nothing you deleted or left out of the load. old: the years before Apr 2023 too.
+    let l1Memo = { k: null, v: [] };
+    function l1Sigs(old) {
+      const k = [l1Hist.sigs.crypto, l1Hist.sigs.nse, liveSet(), JSON.stringify(state.ui.sigDel || 0), impTfKey(), old];
+      if (!l1Memo.k || k.some((x, i) => x !== l1Memo.k[i])) {
+        const tfOk = impTfTest(impTfs());
+        l1Memo = { k, v: (l1Hist.sigs.crypto || []).concat(l1Hist.sigs.nse || []).filter(g => (old || g.date >= RB23_FROM) && tfOk(g) && !sigGone(g) && !sigDeleted(g)) };
+      }
+      return l1Memo.v;
+    }
+    // How it stands, in words, while L1 is picked: { k: on / wait / none (no such files) / err, t }.
+    function l1Say() {
+      if (!lvlNow().l1) return null;
+      if (l1Here()) {
+        const to = l1Mks().reduce((m, k) => l1Hist.sigs[k].reduce((a, g) => g.date > a ? g.date : a, m), "");
+        return { k: "on", t: "L1 is for the backtest only" + (to ? ", played on past prices up to " + fmtDayY(to) : "") + ". The scanner sends no L1 alerts, so the live bot has none to trade." };
+      }
+      if (l1Hist.err && !l1Hist.busy) return /404/.test(l1Hist.err) ? { k: "none", t: "There is no L1 history to read yet, and the scanner sends no L1 alerts." } : { k: "err", t: "The L1 alerts could not be read. It tries again by itself." };
+      return { k: "wait", t: "Reading the L1 alerts…" };
+    }
+    // Does a search read it: L1 is picked, or one of the saved strategies it starts from has it.
+    function bsRawL1() { return lvlNow().l1 || l1Ask || (s20Off && sigKind() === "fib" && !!(state.ui.bsOpt && state.ui.bsOpt.five) && slotsOf("fib").some(x => x && x.cfg && mktHas(slotMkt(x.cfg)) && lvlOf(x.cfg.sigLvlOff, x.cfg.sigLvl).l1)); }
+    async function l1Wait() {
+      l1Kick(true);
+      for (let i = 0; l1Hist.busy && !BS.stop && i < 720; i++) await new Promise(res => setTimeout(res, 250));
+      return l1Here();
     }
     // Type (trendline alerts only): the lower line's support alerts (longs) or the
     // upper line's resistance alerts (shorts), and the breaks: a short through the
@@ -16352,62 +16417,28 @@
       const b = a === -1 ? -1 : key.indexOf("|", a + 1), l = a === -1 ? NaN : parseInt(b === -1 ? key.slice(a + 1) : key.slice(a + 1, b), 10);
       return l === 0 || l === 1 ? l : sig.side === "short" ? 1 : 0;
     }
-    // Levels on/off (lakky, 2026-11-10: "check is l2 profitable or not"): fib alerts by the level they
-    // actually entered at; switch any of L1-L4 off and everything on the tab follows. The Level row
-    // above is the other way round (every alert re-scored at one level).
-    function sigLvlOff() { return sigKind() === 'fib' && Array.isArray(state.ui.sigLvlOff) ? state.ui.sigLvlOff.filter(k => FIB_LEVEL_KEYS.indexOf(k) !== -1) : []; }
-    function toggleSigLvlOn(k) {
-      const off = sigLvlOff().slice(), i = off.indexOf(k);
-      if (i === -1) off.push(k); else off.splice(i, 1);
-      state.ui.sigLvlOff = off; sigVisible = SIG_PAGE; save(); renderSignalsTable();
-    }
-    function sigLvlOnPairs(pairs) {
-      const off = sigLvlOff();
-      if (!off.length) return pairs;
-      return pairs.filter(pr => { const g = fibGeom(pr.signal); return !g || !g.entryLevel || off.indexOf(g.entryLevel) === -1; });
-    }
-    function renderSigLvlOnBar(kind) {
-      const wrap = document.getElementById('sigLvlOnWrap'), bar = document.getElementById('sigLvlOnBar');
-      if (!wrap || !bar) return;
-      wrap.classList.toggle('hidden', kind !== 'fib');
-      const off = sigLvlOff();
-      bar.className = 'flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
-      bar.title = "Switch fib levels on or off by the level the alert entered at. Off levels are left out of every number on this tab.";
-      bar.innerHTML = '';
-      FIB_LEVEL_KEYS.forEach(k => {
-        const on = off.indexOf(k) === -1;
-        const b = document.createElement('button'); b.type = 'button';
-        b.dataset.lvlon = k; b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.className = 'px-2 py-1 rounded-md font-semibold ' + (on ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-500 line-through hover:text-white');
-        b.innerText = k;
-        b.onclick = () => toggleSigLvlOn(k);
-        bar.appendChild(b);
-      });
-    }
     function sigLvlPairs(pairs) {
       pairs = sigLvlOnPairs(pairs);
       const tt = sigTlKey();
-      if (tt) return pairs.filter(pr => pr.signal.kind === "trendline" && sigTlPass(pr.signal, tt));
-      const k = sigLvl();
-      if (!k) return pairs;
-      return pairs.map(pr => { const s = sigAtLevel(pr.signal, k); return !s ? null : s === pr.signal ? pr : Object.assign({}, pr, { signal: s }); }).filter(Boolean);
+      return tt ? pairs.filter(pr => pr.signal.kind === "trendline" && sigTlPass(pr.signal, tt)) : pairs;
     }
     function renderSigLvlBar(kind) {
       const wrap = document.getElementById('sigLvlWrap'), bar = document.getElementById('sigLvlBar');
       if (!wrap || !bar) return;
       wrap.classList.toggle('hidden', kind !== 'fib');
-      const cur = sigLvl();
+      const on = lvlNow().on, say = l1Say(), note = document.getElementById('sigLvlNote');
       bar.className = 'flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono';
-      bar.title = "Backtest one fib level: every fib alert as if entered there, same stop. Alerts that entered at another level use the scanner's daily what-if for this one (marked what-if).";
+      bar.title = "The alerts by the fib level they entered at. All: every alert the scanner sends (L2, L3 and L4). Tap one level for it alone, a second one to add it. L1 is for the backtest only: the scanner sends no L1 alerts.";
       bar.innerHTML = '';
       [""].concat(FIB_LEVEL_KEYS).forEach(k => {
-        const b = document.createElement('button'); b.type = 'button';
-        b.dataset.lvl = k;
-        b.className = 'px-2 py-1 rounded-md font-semibold ' + (k === cur ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
+        const b = document.createElement('button'), lit = k ? on.indexOf(k) !== -1 : !on.length; b.type = 'button';
+        b.dataset.lvl = k; b.setAttribute('aria-pressed', lit ? 'true' : 'false');
+        b.className = 'px-2 py-1 rounded-md font-semibold ' + (lit ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white');
         b.innerText = k || "All";
         b.onclick = () => setSigLvl(k);
         bar.appendChild(b);
       });
+      if (note) { note.classList.toggle('hidden', !say); note.innerText = say ? say.t : ''; }
     }
     // ---- Coins (lakky, 2026-11-07: "comparison on top 3-5 cryptos alerts vs all crypto
     // alerts so i can confirm it better"). Keeps only the biggest coins' alerts, or the
@@ -16836,10 +16867,10 @@
     // period is a normal pick.
     function sigRowsChanged(coinSet, assetMode, btcHere, niftyHere) {
       const p = partRaw(), btcOn = btcHere !== false;
-      return { chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvlon: sigLvlOff().length > 0, lvl: !!sigLvl(), tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), stocks: !!niftyHere && !!sigStockTop(), niftymv: !!niftyHere && !!niftyMvFilter(), niftyvol: !!niftyHere && !!niftyVolX(), cap: sigCapN() > 0, one: sigOneOn(), lp: sigLpHere(sigKind()) && sigLpOpt().on, dow: !!sigDowKey(), news: !!sigNewsKey(), grade: !!sigGradeKey(), ind: btcOn && sigIndShown(), ema: btcOn && !!sigEmaKey(), vol: btcOn && !!sigVolKey(), adx: btcOn && !!sigAdxKey(),
+      return { chan: !!state.ui.sigChan, asset: !!assetMode, coins: !!coinSet, lvl: lvlNow().on.length > 0, tl: !!sigTlKey(), btc: btcOn && !!mktFilter(), btcmv: btcOn && !!mvFilter(), nifty: !!niftyHere && !!niftyFilter(), stocks: !!niftyHere && !!sigStockTop(), niftymv: !!niftyHere && !!niftyMvFilter(), niftyvol: !!niftyHere && !!niftyVolX(), cap: sigCapN() > 0, one: sigOneOn(), lp: sigLpHere(sigKind()) && sigLpOpt().on, dow: !!sigDowKey(), news: !!sigNewsKey(), grade: !!sigGradeKey(), ind: btcOn && sigIndShown(), ema: btcOn && !!sigEmaKey(), vol: btcOn && !!sigVolKey(), adx: btcOn && !!sigAdxKey(),
         tgt: !!sigTgt(), wide: !!wideRaw(), sl: !!slRaw().mode, early: !!earlyRaw(), stop: stopRaw().mode !== "off", part: !!(p.q || p.beQ), trail: !!trailRaw().on, hold: sigHold() !== "tp", fee: state.ui.sigNoFee === true, big: !!sigBigR() };
     }
-    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvlon", "lvl", "tl", "grade", "btc", "btcmv", "dow", "news", "ind", "ema", "vol", "adx", "nifty", "stocks", "niftymv", "niftyvol", "cap", "one", "lp"];
+    const SIG_WHICH_KEYS = ["market", "chan", "asset", "coins", "lvl", "tl", "grade", "btc", "btcmv", "dow", "news", "ind", "ema", "vol", "adx", "nifty", "stocks", "niftymv", "niftyvol", "cap", "one", "lp"];
     // One line per panel, shown when it is folded (and each panel's Reset button).
     function renderSigPanelSums(kind, coinSet, assetMode, btcHere, niftyHere) {
       initPanelFolds();
@@ -16859,7 +16890,7 @@
         bits.push(state.ui.sigChan ? chanLabel(state.ui.sigChan) : 'all channels');
         if (assetMode) bits.push(assetOf(assetMode).label + ' only');
         if (coinSet) bits.push(coinSetTxt(coinSet, cm.label));
-        if (sigLvl()) bits.push(sigLvl());
+        if (lvlNow().on.length) bits.push(lvlNow().txt);
         if (sigTlKey()) bits.push(sigTlLabel(sigTlKey()));
         if (sigGradeKey()) bits.push(sigGradeLabel(sigGradeKey()));
         if (btcHere !== false && mktFilter()) bits.push(mktDaysTxt());
@@ -18981,7 +19012,7 @@
     const DEMO_DOWS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     // Fib level (L1-L4) or trendline type, as the Level and Type filters name them.
     function demoSetupOf(g) {
-      if (g.kind === "fib") { const k = g.lvlWhatIf || (fibGeom(g) || {}).entryLevel; return k ? "Fib " + k : "Fib"; }
+      if (g.kind === "fib") { const k = (fibGeom(g) || {}).entryLevel; return k ? "Fib " + k : "Fib"; }
       if (g.kind === "trendline") { const tg = tlGeom(g), t = tg && SIG_TL_TYPES.find(x => x.k && x.line === tg.line && x.side === (g.side === "short" ? "short" : "long")); return t ? t.label : "Trendline"; }
       return "Zone";
     }
@@ -20154,6 +20185,13 @@
       // None on this device: say when it is how they load (still coming, deleted, left out by the load choice), with one tap to them.
       const lw = !st.all || !st.mktN || !st.chanN ? sigLoadWhy(kl, btn) : null;
       if (lw) return lw;
+      // The Level row emptied it: the levels that do have alerts here, with a tap to each, or where the L1 history stands.
+      if (!st.rangeN && st.lv && st.kind === "fib" && lvlNow().on.length) {
+        const v = lvlNow(), l1 = l1Say(), n = st.lv(), has = FIB_LEVEL_KEYS.filter(k => n[k] && k !== "L1" && v.on.indexOf(k) === -1);
+        const fix = has.map(k => btn(k + ' (' + n[k].toLocaleString() + ')', "setSigLvl('" + k + "',1)")).join(' ') + (n.all ? ' ' + btn('All levels (' + n.all.toLocaleString() + ')', "setSigLvl('')") : '');
+        if (l1 && l1.k !== "on") return { why: 'level', msg: l1.t, fix };
+        if (has.length) return { why: 'level', msg: 'No ' + v.txt + ' alerts in this view. Other levels have some: ' + has.map(k => k + ' ' + n[k].toLocaleString()).join(', ') + '.', fix };
+      }
       if (!st.all) return { why: 'none', msg: 'No ' + kl + ' loaded yet.', fix: btn('Load scanner alerts', 'openScannerImport()') };
       if (!st.mktN) return { why: 'market', msg: 'No ' + marketOf(st.mkt).label + ' ' + kl + ' on this device' + (st.mkt === 'nse' ? ': load scanner alerts with market NSE or All.' : '.'), fix: btn('Market: All', "setSigMarket('')") };
       if (!st.chanN) return { why: 'channel', msg: 'No ' + kl + ' on ' + chanLabel(st.chan) + '.', fix: btn('All channels', "state.ui.sigChan='';save();renderSignalsTable()") };
@@ -20577,7 +20615,7 @@
     function bsSnap() {
       const tg = sigTgt();
       return JSON.parse(JSON.stringify({ sigTgt: tg ? tg.k : "", sigWide: wideRaw(), sigSl: slRaw(), sigEarly: earlyRaw(), sigStop: stopRaw(), sigPart: partRaw(), sigTrail: trailRaw(), sigHold: sigHold(), sigChan: state.ui.sigChan || "",
-        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: sigLvlOff().slice().sort(), sigLvl: sigLvl(), sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), sigStocks: sigStockKey(), niftyMove: niftyMvFilter(), niftyVol: niftyVolKey(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey(), sigEma: sigEmaKey(), sigVol: sigVolKey(), sigAdx: sigAdxKey(), sigLp: bsLpSnap() }));
+        sigMarket: sigMarketMode(), sigAsset: sigAssetMode(), sigCoins: sigCoinMode(), sigLvlOff: lvlNow().keep, sigLvl: "", sigTlType: sigTlKey(), mktFilter: mktFilter(), mvFilter: mvFilter(), niftyFilter: niftyFilter(), sigStocks: sigStockKey(), niftyMove: niftyMvFilter(), niftyVol: niftyVolKey(), bsPhase: "", sigCap: sigCapN(), sigCapWin: sigCapWin(), sigOne: sigOneOn(), sigDow: sigDowKey(), sigGrade: sigGradeKey(), sigNews: sigNewsKey(), sigEma: sigEmaKey(), sigVol: sigVolKey(), sigAdx: sigAdxKey(), sigLp: bsLpSnap() }));
     }
     // The Losing phase as Best settings holds it (v.336): the whole sigLp object, this tab's own one read the way the tab
     // reads it (the other tab's stays as it is, so Use never changes it).
@@ -20691,12 +20729,12 @@
     // mix asks for a new set of types each time, and reading 75,000 alerts again for each took most of the luck check.
     function bsRawIx(raw) {
       const cls = new Uint16Array(raw.length), nse = new Uint8Array(raw.length), ch = new Array(raw.length), at = new Map(), of = [];
-      raw.forEach((pr, i) => { const g = pr.signal, k = g.kind !== "trendline" ? "" : sigTlLine(g) + "|" + (g.side === "short" ? "s" : "l") + "|" + sigIsBreak(g); let c = at.get(k); if (c === undefined) { at.set(k, c = of.length); of.push(k ? g : null); } cls[i] = c; nse[i] = isNseSig(g) ? 1 : 0; ch[i] = chanKey(g); });
+      raw.forEach((pr, i) => { const g = pr.signal, k = g.kind !== "trendline" ? (g.l1h ? L1H : "") : sigTlLine(g) + "|" + (g.side === "short" ? "s" : "l") + "|" + sigIsBreak(g); let c = at.get(k); if (c === undefined) { at.set(k, c = of.length); of.push(k ? g : null); } cls[i] = c; nse[i] = isNseSig(g) ? 1 : 0; ch[i] = chanKey(g); });
       return { raw, n: raw.length, cls, of, nse, ch };
     }
     function bsPairsB(raw, range, m) {
-      if (m && !sigLvlOff().length && (sigTlKey() || !sigLvl())) {
-        const X = m.X && m.X.raw === raw && m.X.n === raw.length ? m.X : (m.X = bsRawIx(raw)), tt = sigTlKey(), pass = X.of.map(g => !tt || (!!g && sigTlPass(g, tt)));
+      if (m && !lvlNow().off.length) {
+        const X = m.X && m.X.raw === raw && m.X.n === raw.length ? m.X : (m.X = bsRawIx(raw)), tt = sigTlKey(), l1 = lvlNow().l1, pass = X.of.map(g => g && g.l1h ? l1 : !tt || (!!g && sigTlPass(g, tt)));
         const mkt = sigMarketMode(), keep = marketTestOf(mkt); let chan = state.ui.sigChan || "", crypto = false, hasNse = false, inChan = false, inBoth = false;
         const on = [];
         for (let i = 0; i < raw.length; i++) { if (!pass[X.cls[i]]) continue; on.push(i); if (X.nse[i]) hasNse = true; else crypto = true; }
@@ -20798,7 +20836,7 @@
       if (!(BS.busy || ctx.fastView) || ctx.uniOn || state.ui.sigSkipTiny === true) return null;
       const f0 = bsSet(c, ctx);
       if (!f0) return null;
-      const u = bsUni(ctx, c.sigLvl);
+      const u = bsUni(ctx, bsL1(c));
       let f = f0;
       if (bsLimited(c)) { const e = bsRule(c, ctx); const miss = bsFill(c, ctx, e, f0).filter(bsAskable); if (miss.length) { bsMissN++; if (BS.unread) BS.unread.push(...miss); } f = bsLimit(c, u, e, f0); }
       const d = bsDay(f, u, c.bsPhase), lv = {};
@@ -20969,15 +21007,17 @@
     // (the filters). Each alert's result depends on the rules and the alert only, so it is worked out once per set of
     // rules (bsRule, bsFill) and each filter's alerts once (bsSet); a mix then adds those results up in sigGraded's
     // order and hands them to sigRunStats, like bsEval. bsFast == bsEval is held by the smoke test.
-    const bsId = g => g.id + (g.lvlWhatIf ? "@" + g.lvlWhatIf : "");
-    // Every alert any filter can keep at one Level (each filter at all, the alert's own SL and entry, tiny stops in),
+    const bsId = g => g.id;
+    // Which list of alerts a mix is read from: with the L1 history in it (L1H), or without ("").
+    const bsL1 = c => Array.isArray(c.sigLvlOff) && c.sigLvlOff.indexOf(L1H) !== -1 ? L1H : "";
+    // Every alert any filter can keep, with the L1 history or without it (each filter at all, the alert's own SL and entry, tiny stops in),
     // in sigGraded's order (its time and key; equal ones in the order they came, as its stable sort keeps them).
     // ctx.stay (v.373): the settings the search leaves alone, once each was tried on its own. Those filters stay on here, so the list is
     // shorter and the results of more sets of rules fit in memory. An alert outside it is no harm: that mix is read the exact way (bsSet).
     function bsUni(ctx, lvl) {
       lvl = lvl || "";
       if (ctx.U[lvl]) return ctx.U[lvl];
-      const all = { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigStocks: "", niftyMove: "", niftyVol: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: lvl, sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigDow: "", sigGrade: "", sigLp: null };
+      const all = { sigMarket: "", sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: lvl ? [lvl] : [], sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigStocks: "", niftyMove: "", niftyVol: "", bsPhase: "", sigCap: 0, sigCapWin: "1d", sigOne: false, sigLvl: "", sigSl: { mode: "" }, sigEarly: 0, sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigDow: "", sigGrade: "", sigLp: null };
       // Market and Channel change each other, and a Losing phase takes an indicator over: those stay together or not at all (the
       // indicators not while their candles still load).
       if (ctx.stay) [["mkt", "chan"], ["type"], ["dow"], ["grade"], ["stocks"], ["nifty"], ["niftymv"], ["niftyvol"]].concat(ctx.indPart ? [] : [["lp", "ema", "vol", "adx"]]).forEach(g => { if (g.every(id => ctx.stay.indexOf(id) !== -1)) g.forEach(id => { delete all[BS_DIMS.find(d => d.id === id).k]; }); });
@@ -21001,7 +21041,7 @@
       // the kind of day a search is held to (bsDay, after the phase).
       const vk = bsNameOf(JSON.stringify(BS_VIEW_KEYS.map(k => k === "sigLp" ? bsLpSkipKey(c) : k === "bsPhase" ? "" : c[k])));
       if (ctx.F.has(vk)) { const had = ctx.F.get(vk); ctx.F.delete(vk); ctx.F.set(vk, had); return had; }
-      const u = bsUni(ctx, c.sigLvl);
+      const u = bsUni(ctx, bsL1(c));
       let ok = u.ok, cov = null, f = null, A = null;
       // One trade per coin hangs on each trade's exit, so it (and Max trades, which counts only kept alerts) is
       // applied per set of rules in bsFast (bsLimit); the set itself is taken with both off.
@@ -21023,13 +21063,13 @@
       while (ctx.F.cells > BS_SET_CELLS && ctx.F.size > 1) { const [k0, f0] = ctx.F.entries().next().value; ctx.F.delete(k0); ctx.F.cells -= size(f0); }
       return f;
     }
-    // Per-alert results of one set of rules at one Level (kept for the last sets used, BS_RULE_CACHE and BS_RULE_CELLS).
-    const bsRuleKey = c => JSON.stringify([c.sigLvl || ""].concat(BS_RULE_KEYS.map(k => c[k])));
+    // Per-alert results of one set of rules, with or without the L1 history (kept for the last sets used, BS_RULE_CACHE and BS_RULE_CELLS).
+    const bsRuleKey = c => JSON.stringify([bsL1(c)].concat(BS_RULE_KEYS.map(k => c[k])));
     function bsRule(c, ctx) {
       const k = bsRuleKey(c);
       let e = ctx.R.get(k);
       if (e) { ctx.R.delete(k); ctx.R.set(k, e); return e; }
-      const n = bsUni(ctx, c.sigLvl).pairs.length;
+      const n = bsUni(ctx, bsL1(c)).pairs.length;
       // Full: the set used longest ago makes room, and its lists are used again (v.465: a third of a long search went on making and clearing them).
       if (ctx.R.size >= Math.max(BS_RULE_CACHE[0], Math.min(BS_RULE_CACHE[1], BS_RULE_CELLS / Math.max(n, 1)))) { const [k0, e0] = ctx.R.entries().next().value; ctx.R.delete(k0); if (e0.s.length === n) { e = e0; e.s.fill(0); } }
       if (!e) e = { r: new Float64Array(n), p: new Float64Array(n), s: new Uint8Array(n), x: new Float64Array(n), nw: new Float64Array(n) };
@@ -21042,7 +21082,7 @@
     // + 16 (no order: no stop, or a stop past the entry) + 32 (filled and still open: it counts for how often it trades).
     // The same steps as bsEval on the same alert: its SL copy, then its early-entry copy, then outcomeOf.
     function bsFill(c, ctx, e, idx) {
-      const u = bsUni(ctx, c.sigLvl), todo = [];
+      const u = bsUni(ctx, bsL1(c)), todo = [];
       for (let j = 0; j < idx.length; j++) { const s = e.s[idx[j]]; if (!s || s & 8) todo.push(idx[j]); }
       if (!todo.length) return [];
       const need = [];
@@ -21113,7 +21153,7 @@
     // Settings -> the tab's numbers (sync), from the kept results; null when the exact way is needed.
     // tr / te: the older and newest part (ctx.cut), so every mix scored carries both.
     function bsFast(c, ctx) {
-      const u = bsUni(ctx, c.sigLvl);
+      const u = bsUni(ctx, bsL1(c));
       if (!u.ok) return null;
       const f0 = bsSet(c, ctx);
       if (!f0) return null;
@@ -21463,13 +21503,13 @@
       { id: "coins", k: "sigCoins", label: "Coins", crypto: true, key: c => c.sigCoins, text: c => (SIG_COIN_MODES.find(m => m.k === c.sigCoins) || SIG_COIN_MODES[0]).label,
         why: (c, ctx) => bsView(c, ctx).cryptoHere ? "no other Coins option keeps other alerts here" : "not used: no crypto alerts in this view",
         opts: (c, ctx) => bsView(c, ctx).cryptoHere ? sigCoinModes().map(m => ({ label: m.label, patch: { sigCoins: m.k } })) : [] },
-      { id: "lvls", k: "sigLvlOff", label: "Levels", fib: true, key: c => c.sigLvlOff.join(","), text: c => { const on = FIB_LEVEL_KEYS.filter(k => c.sigLvlOff.indexOf(k) === -1); return on.length === 4 ? "all four" : on.join(" + "); },
+      { id: "lvls", k: "sigLvlOff", label: "Level", fib: true, key: c => c.sigLvlOff.join(","), text: c => lvlOf(c.sigLvlOff).txt,
         why: () => "only one level has alerts here",
-        // Sets of the levels that have alerts here (L1 has none since the scanner dropped it: "L1 + L3" was just L3).
-        opts: (c, ctx) => { const has = bsView(bsPick(c, { sigLvlOff: [], sigLvl: "" }), ctx).levels, out = [];
-          for (let m = (1 << has.length) - 1; m >= 1; m--) { const on = has.filter((k, i) => m & (1 << i)), all = on.length === has.length; out.push({ label: all ? "all four" : on.join(" + "), patch: { sigLvlOff: all ? [] : FIB_LEVEL_KEYS.filter(k => on.indexOf(k) === -1) } }); }
+        // Sets of the levels that have alerts here. L1 only when you picked it: the scanner sends none, so the search never brings it up by itself.
+        opts: (c, ctx) => { if (ctx.l1 === undefined) ctx.l1 = ctx.raw.some(pr => pr.signal.l1h);
+          const l1 = ctx.l1, has = bsView(bsPick(c, { sigLvlOff: l1 ? [L1H] : [] }), ctx).levels.filter(k => l1 || k !== "L1"), out = [];
+          for (let m = (1 << has.length) - 1; m >= 1; m--) { const on = has.filter((k, i) => m & (1 << i)), keep = on.length < has.length ? lvlKeep(on) : on.indexOf("L1") === -1 ? [] : [L1H]; out.push({ label: keep.length ? on.join(" + ") : "All", patch: { sigLvlOff: keep, sigLvl: "" } }); }
           return out; } },
-      { id: "lvl", k: "sigLvl", label: "Level", fib: true, key: c => c.sigLvl, text: c => c.sigLvl || "As entered", why: () => "no level has a what-if here", opts: () => [""].concat(FIB_LEVEL_KEYS).map(k => ({ label: k || "As entered", patch: { sigLvl: k } })) },
       { id: "type", k: "sigTlType", label: "Type", tl: true, key: c => c.sigTlType, text: c => c.sigTlType ? sigTlLabel(c.sigTlType) : "All", opts: () => SIG_TL_TYPES.map(x => ({ label: x.label, patch: { sigTlType: x.k } })) },
       // BTC day / BTC move: crypto filters (off with only Indian alerts in view), With / Against trend since v.217.
       { id: "btc", k: "mktFilter", label: "BTC day", crypto: true, key: c => c.mktFilter, text: c => c.mktFilter ? mktFilterLabel(c.mktFilter) : "All days",
@@ -21971,7 +22011,7 @@
     // News trades, Max trades and One trade per coin hang on each trade (bsLimit): Every mix keeps them as they are.
     // The Losing phase (v.336) is tried, last (its options read the indicator rows): a set with a phase on is cut per set
     // of rules (bsLpCut), as the search scores it.
-    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "lvl", "type", "btc", "btcmv", "stocks", "nifty", "niftymv", "niftyvol", "dow", "grade", "ema", "vol", "adx", "lp"];
+    const BS_SET_ORDER = ["mkt", "chan", "asset", "coins", "lvls", "type", "btc", "btcmv", "stocks", "nifty", "niftymv", "niftyvol", "dow", "grade", "ema", "vol", "adx", "lp"];
     function bsEnum(dims, start, ctx, keyOf, cap) {
       const out = [], seen = new Set();
       const go = (i, c) => {
@@ -21998,14 +22038,14 @@
       if (rules.length > BS_ALL_RULES) out.over = "more than " + BS_ALL_RULES.toLocaleString() + " sets of rules";
       else if (sets.length > BS_ALL_SETS) out.over = "more than " + BS_ALL_SETS.toLocaleString() + " sets of alerts";
       if (out.over) return out;
-      // The sets by Level (each Level is its own list of alerts), with their places and where the newest 40% start.
+      // The sets by their list of alerts (bsL1), with their places and where the newest 40% start.
       const byLvl = {};
       for (const c of sets) {
-        const f = bsSet(c, ctx), u = bsUni(ctx, c.sigLvl);
+        const f = bsSet(c, ctx), u = bsUni(ctx, bsL1(c));
         if (!f) { out.over = "a set of alerts the quick way cannot read"; return out; }
         let at = f.length, at2 = f.length; if (ctx.cut) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut) { at = j; break; }
         if (ctx.cut2) for (let j = 0; j < f.length; j++) if (u.date[f[j]] > ctx.cut2) { at2 = j; break; }
-        (byLvl[c.sigLvl || ""] = byLvl[c.sigLvl || ""] || []).push({ c, f, at, at2, lp: bsLpFull(c, ctx), sp: bsSpan(ctx, f.cov, c.bsPhase), ck: bsCk(u, ctx, c.bsPhase) });
+        (byLvl[bsL1(c)] = byLvl[bsL1(c)] || []).push({ c, f, at, at2, lp: bsLpFull(c, ctx), sp: bsSpan(ctx, f.cov, c.bsPhase), ck: bsCk(u, ctx, c.bsPhase) });
       }
       const ops = Object.values(byLvl).reduce((t, l) => t + l.reduce((x, s) => x + s.f.length, 0), 0) * rules.length;
       out.ops = ops; out.mixes = rules.length * sets.length;
@@ -22018,7 +22058,7 @@
         const u = bsUni(ctx, lvl), ff = BS_SAFE.f, bx = sigBigR();
         const union = new Int32Array([...new Set(list.flatMap(s => Array.from(s.f)))].sort((a, b) => a - b));
         for (let ri = 0; ri < rules.length && !BS.stop; ri++) {
-          const rc = bsPick(rules[ri], { sigLvl: lvl }), e0 = bsRule(rc, ctx), e = e0;
+          const rc = bsPick(rules[ri], { sigLvlOff: lvl ? [lvl] : [], sigLvl: "" }), e0 = bsRule(rc, ctx), e = e0;
           // Rules on every alert any set holds, walks read first (three tries, as bsScore).
           for (let pass = 0; pass < 4; pass++) { const need = bsFill(rc, ctx, e, union); if (!need.length || pass === 3 || BS.stop) break; await bsRead(need); }
           // A phase's own exits (v.346): those rules on the same alerts, read the same way, once per kind of exit.
@@ -22097,7 +22137,7 @@
     // The dates a result covers, in words. r: a result (safe: what it was held to).
     const bsFromOf = r => r && r.safe && r.safe.from || "";
     function bsCtx(cur0, range) {
-      const kind = sigKind(), ctx = { kind, range: range || BS_ALL_DATES, raw: bsRaw(kind), dims: bsDimsFor(kind), memo: {}, views: new Map(), chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
+      const kind = sigKind(), ctx = { kind, range: range || BS_ALL_DATES, raw: bsRaw(kind, !!bsL1(cur0)), dims: bsDimsFor(kind), memo: {}, views: new Map(), chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
       ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigStocks: "", niftyMove: "", niftyVol: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigLp: null }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
         .forEach(pr => { const k = chanKey(pr.signal); cc[k] = 1; ctx.chanMkt[k] = m; ctx.mkts[m] = 1; }));
       ctx.chans = FIBTL_CHANNELS.filter(k => cc[k]).concat(Object.keys(cc).filter(k => FIBTL_CHANNELS.indexOf(k) === -1));
@@ -22383,6 +22423,13 @@
           v.mks.some(m => v.types.some(t => v.tfs.some(tf => (del[m + "|" + t + "|" + tf] || []).length))) ? "You deleted some of these alerts on this device, so this search did not see them. Load scanner alerts brings them back." : ""].filter(Boolean).join(" ");
       } finally { BS.wantOld = false; }
     }
+    // The L1 history, when L1 is picked (or a saved strategy the search starts from has it).
+    function bsL1Wanted() { const was = s20Off; s20Off = true; try { return bsRawL1(); } finally { s20Off = was; } }
+    async function bsL1Ready() {
+      if (!bsL1Wanted() || !document.getElementById('view-signals')) return;   // (a helper has the page's)
+      if (BS.prog) BS.prog.step = "Reading the older alerts";
+      if (!await l1Wait()) BS.gap = [BS.gap, "The L1 alerts could not be read, so this search did not see them."].filter(Boolean).join(" ");
+    }
     const bsGapTo = res => { if (res && res.notes && BS.gap) res.notes.unshift(BS.gap); };
     async function bsRealReady() {
       if (SLOT_KINDS.indexOf(sigKind()) === -1) return "the test years hold fib and trendline alerts only";
@@ -22458,6 +22505,7 @@
         // BTC's daily candles (the BTC day filter and the bull / bear / sideways split): the tab loads them on its own;
         // a search started first waits for them (at most 10 s; offline it goes on without them).
         await bsHistReady();
+        await bsL1Ready();
         await bsBtcReady();
         const opt = bsOpt(); bsSafeSet(opt);
         let cur0 = bsCmpStart(bsSnap(), opt); const ctx = bsCtx(cur0, bsRangeOf(opt)), cry = bsView(cur0, ctx).cryptoHere, all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
@@ -22769,7 +22817,7 @@
     // What the result was made from: a change in kind, alerts or any setting on the tab makes it stale
     // (the Now column and "the others as you have them now" are the settings the search started from).
     // The Period is not in it: the search reads all dates (only its "In your Period" line follows the Period, drawn anew).
-    function bsSig() { return [sigKind(), state.ui.sigAsset || "", state.ui.sigSkipTiny === true ? 1 : 0, state.ui.sigNoFee === true ? 1 : 0, sigBigR(), (state.signals || []).length, state.ui.sigCoinRank || "", JSON.stringify(state.ui.sigCoinPicks || []), JSON.stringify(bsSnap())].join("|"); }
+    function bsSig() { return [sigKind(), state.ui.sigAsset || "", state.ui.sigSkipTiny === true ? 1 : 0, state.ui.sigNoFee === true ? 1 : 0, sigBigR(), (state.signals || []).length, state.ui.sigCoinRank || "", JSON.stringify(state.ui.sigCoinPicks || []), JSON.stringify(bsSnap())].concat(lvlNow().l1 ? l1Sigs(true).length : []).join("|"); }
     // Use these settings on the tab.
     // fair: { v, test } of a pick with a fair test of its own (a kind of BTC day); else the search's.
     function bsUseCfg(o, fair, safe) {
@@ -22831,6 +22879,7 @@
     async function bsWarm() {
       BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
       await bsHistReady();   // first: how far back BTC's candles are read hangs on the oldest alert
+      await bsL1Ready();
       await bsBtcReady();
       const raw = bsRaw(sigKind());
       await bsReadMonths(raw); await bsReadDays(raw);
@@ -23102,6 +23151,8 @@
       const host = document.querySelector("#sigBestPastT"); if (host) host.style.opacity = .5;
       if (mktNeedsFetch() && !mktLoading) mktFetch();
       for (let i = 0; mktLoading && i < 100; i++) await new Promise(res => setTimeout(res, 100));
+      // Found with L1 picked, and its history is not here (a result of another visit): read first.
+      if (!ctx.raw.some(pr => pr.signal.l1h) && [ctx.start, r.combo.cfg].concat((r.top || []).map(t => t.cfg)).some(c => c && bsL1(c)) && await l1Wait()) { delete ctx.P; delete ctx.l1; Object.assign(ctx, { raw: bsRaw(ctx.kind, true), views: new Map(), U: {}, F: new Map(), R: new Map() }); }
       await bsReadMonths(ctx.raw); await bsReadDays(ctx.raw);
       const cfgs = [ctx.start, r.combo.cfg].concat((r.top || []).map(t => t.cfg)), seen = new Set();
       for (const c of cfgs) {
@@ -23218,10 +23269,11 @@
       const kind = sigKind(), keep = slim && marketTestOf(sigMarketMode()), chan = slim ? state.ui.sigChan || "" : "";
       let signals = (state.signals || []).filter(g => (g.kind || "zone") === kind);
       if (keep || chan) { const some = signals.filter(g => (!keep || keep(g)) && (!chan || chanKey(g) === chan)); if (some.length) signals = some; }
-      const of = new Set(), mem = {}, names = new Set(signals.filter(g => !isNseSig(g)).map(g => g.symbol));
+      const l1 = {}; if (bsL1Wanted()) Object.keys(l1Hist.sigs).forEach(m => { l1[m] = l1Hist.sigs[m].filter(g => (!keep || keep(g)) && (!chan || chanKey(g) === chan)); });
+      const of = new Set(), mem = {}, names = new Set(signals.concat(l1.crypto || []).filter(g => !isNseSig(g)).map(g => g.symbol));
       if (dcxMeta) names.forEach(x => of.add(dcxCoin(tgtSym(x)).base));
       Object.keys(dcxMem).forEach(k => { const b = dcxMem[k]; if (b.d && of.has(k.split(".15m.")[0])) mem[k] = { sha: b.sha, d: b.d }; });
-      return { state: JSON.parse(JSON.stringify(Object.assign({}, state, { signals: [] }))), signals, pace: bsPaceRead(), old: rlOld.sigs ? rlOld.sigs.filter(g => g.kind === kind) : null,
+      return { state: JSON.parse(JSON.stringify(Object.assign({}, state, { signals: [] }))), signals, pace: bsPaceRead(), old: rlOld.sigs ? rlOld.sigs.filter(g => g.kind === kind) : null, l1,
         tgtMem, tgtLive, slcLive, nseIdx, nseIdxAt, dcxIx, dcxIxAt, dcxMeta, dcxErr, mem, ema: sigEmaData, demoLive, mv: mvCache(), niftyRows, niftyAt, niftyH1, niftyD1, niftyVolRows, mktHr };
     }
     // What the options list counts as in view, by Market and Channel alone (it is drawn before a search has read the alerts).
@@ -23250,7 +23302,7 @@
       const pace = bsPaceSave; self.bsPaceSave = (mode, t) => { pace(mode, t); postMessage({ pace: [mode, t] }); };
       const take = d => {
         state = d.state; state.signals = d.signals; mktOn = mktOfUi(state.ui); tgtMem = d.tgtMem; tgtReady = true; signalsReady = Promise.resolve(); signalsLoaded = true;
-        nseIdx = d.nseIdx; nseIdxAt = d.nseIdxAt; dcxIx = d.dcxIx; dcxIxAt = d.dcxIxAt; dcxMeta = d.dcxMeta; dcxErr = d.dcxErr; demoLive = d.demoLive; mvC = d.mv; mktHr = d.mktHr; if (d.old) rlOld = { sigs: d.old, busy: false, err: "", at: Date.now() };
+        nseIdx = d.nseIdx; nseIdxAt = d.nseIdxAt; dcxIx = d.dcxIx; dcxIxAt = d.dcxIxAt; dcxMeta = d.dcxMeta; dcxErr = d.dcxErr; demoLive = d.demoLive; mvC = d.mv; mktHr = d.mktHr; if (d.old) rlOld = { sigs: d.old, busy: false, err: "", at: Date.now() }; l1Hist = { sigs: d.l1 || {}, busy: false, err: "", at: Date.now() };
         niftyRows = d.niftyRows; niftyAt = d.niftyAt; niftyH1 = d.niftyH1; niftyD1 = d.niftyD1; niftyVolRows = d.niftyVolRows;
         Object.assign(tgtLive, d.tgtLive); Object.assign(slcLive, d.slcLive);
         d.ema.forEach((v, k) => sigEmaData.set(k, v)); sigEmaGen++;
@@ -25700,9 +25752,11 @@
       const why = [], b = { id, name, kind, tf: "1d", levels: [], tl: [], coins: [], asset: "", btc: [], mv: [], grade: [], dow: [], ema: "", vol: 0, adx: "", cap: 0, capWin: "1d", btcTf: cfg.mktTf === "1d" ? "1d" : "4h", sl: "alert", slGap: 0, slPct: 0, early: 0, target: 0, step: 0, gap: 0, shAt: 0, shTo: 0, hold: 0, risk: 0, partQ: 0, partAt: 0, lp: null };
       if (cfg.sigChan && cfg.sigChan !== "CRYPTO 1D") why.push("the bot trades 1D crypto alerts only (" + chanLabel(cfg.sigChan) + " picked): played on 1D");
       if (kind === "fib") {
-        if (cfg.sigLvl) why.push("the Level row (every alert re-scored at one level) is a what-if the bot cannot place");
-        b.levels = FIB_LEVEL_KEYS.filter(k => (cfg.sigLvlOff || []).indexOf(k) === -1);
-        if (!b.levels.length) why.push("no fib level on");
+        const lv = lvlOf(cfg.sigLvlOff, cfg.sigLvl);
+        if (lv.l1) why.push("Level L1: the scanner sends no L1 alerts, so the bot has none to trade");
+        const none = !cfg.sigLvl && Array.isArray(cfg.sigLvlOff) && FIB_LEVEL_KEYS.every(k => cfg.sigLvlOff.indexOf(k) !== -1);
+        b.levels = none ? [] : FIB_LEVEL_KEYS.filter(k => lv.off.indexOf(k) === -1);
+        if (none) why.push("no fib level on");
       } else b.tl = String(cfg.sigTlType || "").split(",").filter(x => SIG_TL_ORDER.indexOf(x) !== -1);
       const cm = SIG_COIN_MODES.find(x => x.k === (cfg.sigCoins || ""));
       if (cm && cm.k === "picks") b.coins = (cfg.sigCoinPicks || SIG_COIN_PICKS).slice();
@@ -25907,8 +25961,8 @@
     function botWith(s, c, fn) {
       const put = Object.assign({}, s.cfg, { sigKind: s.kind, sigNoFee: false, sigSkipTiny: false, mktTf: s.custom && s.cfg.mktTf ? s.cfg.mktTf : c.trendTf, sigDay: "", sigNews: "keep" }), was = {}; // the bot trades through news (no News trades rule yet)
       BOT_UI_KEYS.forEach(k => { was[k] = state.ui[k] === undefined ? { none: 1 } : { v: state.ui[k] }; if (put[k] === undefined) delete state.ui[k]; else state.ui[k] = JSON.parse(JSON.stringify(put[k])); });
-      const memo = sigOutMemo, lo = sigLpOut; sigOutMemo = null; sigLpOut = null;
-      try { return fn(); } finally { sigOutMemo = memo; sigLpOut = lo; BOT_UI_KEYS.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
+      const memo = sigOutMemo, lo = sigLpOut, no = l1No; sigOutMemo = null; sigLpOut = null; l1No = true;
+      try { return fn(); } finally { sigOutMemo = memo; sigLpOut = lo; l1No = no; BOT_UI_KEYS.forEach(k => { if (was[k].none) delete state.ui[k]; else state.ui[k] = was[k].v; }); }
     }
     // Every alert a setup takes in the period: its result (null while open, not filled or not read yet), whether it
     // filled, and when it went in, filled and closed (ms). load: start reading what is missing.
@@ -26073,7 +26127,7 @@
     // An alert's type for the phase: its Type row type for a trendline (by line and side, as sigTlPass), its entry level for a fib.
     function botLpType(g) {
       if (!g) return "";
-      if (g.kind === "fib") return g.lvlWhatIf || (fibGeom(g) || {}).entryLevel || "";
+      if (g.kind === "fib") return (fibGeom(g) || {}).entryLevel || "";
       if (g.kind !== "trendline") return "";
       const sh = g.side === "short";
       return sigTlLine(g) === 0 ? (sh ? "spbr" : "support") : (sh ? "resistance" : "rsbr");
@@ -28066,7 +28120,10 @@
     function slotFull(kind, cfg) {
       const o = {};
       Object.keys(SLOT_DEFAULTS).forEach(k => { if ((SLOT_SKIP[kind] || []).indexOf(k) === -1 && cfg[k] === undefined) o[k] = SLOT_DEFAULTS[k]; });
-      return Object.assign(o, cfg, { sigLp: slotLpNorm(cfg.sigLp), sigMarket: slotMkt(cfg) });
+      Object.assign(o, cfg, { sigLp: slotLpNorm(cfg.sigLp), sigMarket: slotMkt(cfg) });
+      // One saved before v.466 may hold a pick of the old Level row: read as that level alone. Any other is left as it is, so its name (stratKey) stays.
+      if (kind === "fib" && FIB_LEVEL_KEYS.indexOf(o.sigLvl) !== -1) { o.sigLvlOff = lvlOf(o.sigLvlOff, o.sigLvl).keep; o.sigLvl = ""; }
+      return o;
     }
     // The market a saved strategy is for. Saved before v.455 with both: crypto, as the live bot trades it, unless it has an Indian channel or filter.
     function slotMkt(cfg) {
@@ -28107,7 +28164,7 @@
     function stratAuto(kind, cfg) {
       cfg = cfg || {};
       const b = [kind === "fib" ? "Fib" : "TL"], T = { wtr: "with trend", atr: "against trend" };
-      if (kind === "fib") { if (cfg.sigLvl) b.push(cfg.sigLvl); else if (Array.isArray(cfg.sigLvlOff) && cfg.sigLvlOff.length) b.push(FIB_LEVEL_KEYS.filter(k => cfg.sigLvlOff.indexOf(k) === -1).join("+")); }
+      if (kind === "fib") { const lv = lvlOf(cfg.sigLvlOff, cfg.sigLvl).on; if (lv.length) b.push(lv.join("+")); }
       else { if (cfg.sigGrade) b.push("Grade " + String(cfg.sigGrade).replace(/,/g, "+")); if (cfg.sigTlType) b.push(String(cfg.sigTlType).split(",").length > 1 ? String(cfg.sigTlType).split(",").length + " types" : sigTlLabel(cfg.sigTlType)); }
       if (cfg.sigCoins) b.push((SIG_COIN_MODES.find(x => x.k === cfg.sigCoins) || { label: "my coins" }).label);
       if (cfg.mktFilter) b.push(T[cfg.mktFilter] || "BTC " + String(mktFilterLabel(cfg.mktFilter)).toLowerCase());
@@ -28342,7 +28399,7 @@
       if (sigVolParse(cfg.sigVol)) bits.push("BTC volatility " + sigVolLabel(cfg.sigVol));
       if (sigAdxParse(cfg.sigAdx)) bits.push("ADX " + sigAdxLabel(cfg.sigAdx));
       if (cfg.sigLp && cfg.sigLp.on) bits.push("Losing phase: " + lpShort(lpNorm(cfg.sigLp)));
-      if (Array.isArray(cfg.sigLvlOff) && cfg.sigLvlOff.length) bits.push(FIB_LEVEL_KEYS.filter(k => cfg.sigLvlOff.indexOf(k) === -1).join("+"));
+      if (lvlOf(cfg.sigLvlOff, cfg.sigLvl).on.length) bits.push(lvlOf(cfg.sigLvlOff, cfg.sigLvl).on.join("+"));
       if (cfg.sigPeriod && cfg.sigPeriod.mode && cfg.sigPeriod.mode !== "all") bits.push(sigPeriodLabel(cfg.sigPeriod.mode));
       return bits.filter(Boolean).join(" · ");
     }
@@ -28505,7 +28562,7 @@
       const c = bsSnap(), t = id => dims[id] ? dims[id].text(c) : null, p = cfg.sigPeriod || { mode: "all" };
       const coins = () => { let x = t("coins"); const pk = state.ui.sigCoinPicks; if (c.sigCoins === "picks" && Array.isArray(pk)) x += " (" + pk.length + ": " + pk.slice(0, 8).join(", ") + (pk.length > 8 ? "…" : "") + ")"; else if (/^top/.test(c.sigCoins)) x += " by " + ({ cap: "market cap", vol: "volume", alerts: "alerts" })[sigCoinRank()]; return x; };
       const f = [["Period", p.mode === "custom" ? (p.from || "…") + " to " + (p.to || "…") : sigPeriodLabel(p.mode || "all")], ["Market", marketOf(c.sigMarket).label], ["Channel", t("chan")], ["Assets", t("asset")], ["Coins", coins()]];
-      if (kind === "fib") f.push(["Levels", t("lvls")], ["Level", t("lvl")]);
+      if (kind === "fib") f.push(["Level", t("lvls")]);
       if (kind === "trendline") f.push(["Type", t("type")], ["Grade", sigGradeKey() ? sigGradeLabel(sigGradeKey()) : "All"]);
       f.push(["BTC day", t("btc")], ["BTC trend on", mktTf() === "1d" ? "Daily candles" : "4h candles"], ["BTC move", t("btcmv")], ["Nifty day", niftyFilter() ? mktFilterLabel(niftyFilter()) : "All days"], ["Stocks", sigStockTop() ? "Top " + sigStockTop() : "All"], ["Nifty move", niftyMvFilter() || "All"], ["Nifty volatility", niftyVolX() ? "Skip over " + niftyVolX() + "x" : "Off"],
         ["Weekday", sigDowKey() ? sigDowLabel(sigDowKey()) : "All days"], ["News trades", sigNewsKey() ? sigNewsLabel() : "Off ±15 min"], ["EMA", sigEmaKey() ? sigEmaLabel(sigEmaKey()) : "Off"], ["BTC volatility", sigVolKey() ? sigVolLabel(sigVolKey()) : "Off"], ["ADX", sigAdxKey() ? sigAdxLabel(sigAdxKey()) : "Off"], ["Max trades", t("cap")], ["One trade per coin", t("one")], ["Losing phase", t("lp")], ["Skip tiny stops", slotCmpOnOff(state.ui.sigSkipTiny === true)]);
@@ -28515,6 +28572,7 @@
     // The results of one column in one period: the tab's numbers, and what is still being read (started here).
     function slotCmpRun(kind, cfg, per) {
       return slotCmpWith(kind, cfg, per, () => inSigScope(() => withOutcomeCache(() => {
+        if (lvlNow().l1) l1Kick();
         const range = sigPeriodRange(), { pairs, base, lpOut } = bsPairs(matchSignals(kind), range);
         sigLpOut = lpOut;   // the phase's own exits on the trades it took, as the tab
         // The daily candles its filters read, the phase's own too: nothing on the tab asked for another slot's.
@@ -28771,6 +28829,7 @@
       for (let i = 0; mv && mvLoading && i < 240; i++) await new Promise(res => setTimeout(res, 250));
       if (mv && !mvCache().c.length) throw new Error("BTC's 15m prices could not be read");
       stop();
+      if (under(() => lvlNow().l1)) { let ok = under(l1Here); if (!ok) { under(() => l1Kick(true)); for (let i = 0; l1Hist.busy && i < 720; i++) await new Promise(res => setTimeout(res, 250)); ok = under(l1Here); } if (!ok) throw new Error("the L1 alerts could not be read"); stop(); }
       const ctx = under(() => bsCtx(bsSnap())), c = ctx.start;
       await bsReadMonths(ctx.raw); await bsReadDays(ctx.raw); stop();
       const read = async f => { let r = under(f); for (let i = 0; r.need.length && i < 3; i++) { await bsRead(r.need); stop(); r = under(f); } await breathe(); return r; };
@@ -29078,7 +29137,6 @@
       nseLive4h: "nse_alert_records.jsonl",
       fibtl: "fib_trendline_alert_records.jsonl",
       fibtlRes: "fib_trendline_results.json",
-      fibLv: "fib_level_results.json",
       // The S/R zone backtest rebuilt under today's rules, Sep 1 to `cutoff` (lakky,
       // 2026-10-27; the scanner's research/zone_rebuild.py): 4H rows like the finalized
       // file, 1D/1W/1M like the fib/trendline records. Zone alerts before the cutoff
@@ -29106,7 +29164,10 @@
       // on Binance's spot candles, as CoinDCX's futures start in 2023: the covid crash, the 2021 bull run, Luna and FTX.
       ftr20Rec: "fibtl_rebuild_2020_records.jsonl",
       ftr20Res: "fibtl_rebuild_2020_results.json",
-      ftr20Meta: "fibtl_rebuild_2020_meta.json"
+      ftr20Meta: "fibtl_rebuild_2020_meta.json",
+      // The fib L1 alerts alone, all dates, for the backtest (research/fibtl_rebuild_l1.py): read only once L1 is picked (l1Kick).
+      ftrL1Rec: "fibtl_rebuild_l1_records.jsonl",
+      ftrL1Res: "fibtl_rebuild_l1_results.json"
     };
     // One of these files. A refused, cut or timed-out read is tried twice more (v.360: a file GitHub refused once counted as
     // an empty one, so its alerts or results stayed away until the next app update). null: there is no such file (404).
@@ -29138,13 +29199,10 @@
     // is held for 2R. Each less the same round-trip cost the scanner uses (price, below).
     // A timeout gets no R, as in the scanner's own win rate.
     // recText / resText: the files' text, or their rows / results already parsed (oldRead).
-    function parseFibTl(recText, resText, lvText) {
+    function parseFibTl(recText, resText) {
       const { rows, skipped } = Array.isArray(recText) ? { rows: recText, skipped: 0 } : scannerJsonLines(recText || "");
-      let res = {}, lvRes = {};
+      let res = {};
       try { res = (typeof resText === "object" ? resText : JSON.parse(resText || "{}")) || {}; } catch (e) { res = {}; }
-      // What-ifs at L1 / L2 / L4 (fib_level_whatif.py): the same alert, entered at
-      // another level, same stop, priced by the same rules as the real one.
-      try { lvRes = JSON.parse(lvText || "{}") || {}; } catch (e) { lvRes = {}; }
       // Round-trip cost % - the scanner's fib_trendline_trades.COST_PCT (Delta 0.0826%).
       const COST = { crypto: 0.0826, nse: 0.1063 };
       // Breakeven stop, % past entry once +0.5R trades - the scanner's
@@ -29202,17 +29260,6 @@
         // When it filled and when it closed (seconds), for the Backtest report's time in trade.
         const xr = res[r.id] || null, fillTs = xr && xr.filled && n(xr.fill_ts) != null ? n(xr.fill_ts) : undefined;
         const endTs = fillTs != null && xr.resolved && n(xr.end_ts) != null ? n(xr.end_ts) : undefined;
-        let whatIf;
-        const lv = r.kind === "fib" ? lvRes[r.id] : null;
-        if (lv && typeof lv === "object") {
-          whatIf = {};
-          ["L1", "L2", "L4"].forEach(k => {
-            const y = lv[k];
-            if (!y || typeof y !== "object" || n(y.entry) == null) return;
-            const p = y.outcome === "not reached" ? { filled: false, outcome: "not reached", resultR: null, rank: 3 } : price(y, n(y.entry), sl, r.market, r.plan.side, tp1);
-            whatIf[k] = { entry: n(y.entry), filled: p.filled, outcome: p.outcome, resultR: p.resultR != null ? +p.resultR.toFixed(4) : null, done: y.resolved === true };
-          });
-        }
         const market = r.market === "nse" ? "NSE" : "CRYPTO", tf = TF[r.tf] || String(r.tf || "").toUpperCase();
         // 1D/1W/1M S/R zones (kind "zone") are zone alerts, scored by the fib/trendline report.
         const isZone = r.kind === "zone";
@@ -29225,7 +29272,7 @@
           side: r.plan.side === "short" ? "short" : "long", score: "",
           market, timeframe: tf, channel: market + " " + tf,
           filled, outcome, resultR: resultR != null ? +resultR.toFixed(4) : null, hasReportR: true,
-          price: n(r.price), stop: sl, entry, srcRank: rank, fibWhatIf: whatIf, rb: r.rebuild ? true : undefined, fillTs, endTs,
+          price: n(r.price), stop: sl, entry, srcRank: rank, rb: r.rebuild ? true : undefined, fillTs, endTs,
           // The line's prices at its two anchors (their times are in the key), so its
           // price at any minute is known: SUPPORT / RESISTANCE / broken for your trades.
           tl: r.kind === "trendline" && Array.isArray(r.from) && Array.isArray(r.to) && n(r.from[0]) != null && n(r.to[0]) != null ? [n(r.from[0]), n(r.to[0])] : undefined
@@ -29566,7 +29613,7 @@
       if (got.n4) add(parseLiveAlerts(got.n4, "NSE"));
       add(parseScannerRecords(got.pen || "", 2));
       add(parseScannerRecords(got.fin || "", 3));
-      add(parseFibTl(got.ft, got.ftr, got.flv));
+      add(parseFibTl(got.ft, got.ftr));
       // The rebuilt zone backtest replaces every live zone alert before its cutoff.
       const zr = rebuildInfo(got.zrMeta);
       if (zr) {
@@ -29666,8 +29713,6 @@
           || (r.hasReportR && r.srcRank >= signalRank(ex) && (r.outcome === "timeout" || r.outcome === "open") && r.resultR == null && typeof ex.resultR === "number")
           // the scanner's result booked another way (v.180: a fib's open "1R" is +1R, not open)
           || (r.hasReportR && r.srcRank >= signalRank(ex) && r.outcome && r.outcome !== ex.outcome)
-          // new or changed L1 / L2 / L4 what-ifs
-          || (r.fibWhatIf && JSON.stringify(r.fibWhatIf) !== JSON.stringify(ex.fibWhatIf || null))
           // a trendline's anchors, for alerts saved before they were kept
           || (r.tl && !ex.tl)
           // when it filled and closed, for alerts saved before those were kept
@@ -29767,7 +29812,6 @@
         const files = [["zrMeta", "zrMeta", ""], ["ftrMeta", "ftrMeta", ""]];
         if (need.zone) files.push(["fin", "finalized"], ["pen", "pending"], ["zr4h", "zr4h", ""], ["zrHtf", "zrHtf", ""], ["zrHtfRes", "zrHtfRes", "{}"]);
         if (need.live) files.push(["ft", "fibtl", ""], ["ftr", "fibtlRes", "{}"]);
-        if (need.fib) files.push(["flv", "fibLv", "{}"]);
         if (need.ft) files.push(["ftrRec", "ftrRec", ""], ["ftrRes", "ftrRes", "{}"]);
         if (need.zone && mk !== "nse") files.push(["c4", "cryptoLive4h"]);
         if (need.zone && mk !== "crypto") files.push(["n4", "nseLive4h"]);
@@ -29898,7 +29942,8 @@
     // The same as one line under the filters, unless the empty tab's own message (sigEmptyWhy) says it already. The Auto
     // trade tab has no such message, so there the line also says why it has no alerts at all.
     function oldNote() {
-      const y = s20Note(); if (y) return y;
+      const y = s20Note(), z = l1Say(); if (y) return y;
+      if (z && z.k !== "on" && !(sigView && sigView.empty)) return esc(z.t);
       if (sigKind() !== "auto" && sigView && sigView.empty && /^(opening|loading|unreached|deleted|older)$/.test(sigView.empty.why)) return "";
       const link = (label, js) => ' <button type="button" class="pl-a underline" onclick="' + js + '">' + esc(label) + '</button>', o = oldState();
       if (o) return esc(o.msg) + (o.fix ? link(o.fix[0], o.fix[1]) : "");
@@ -30146,7 +30191,6 @@
               ["zr4h", fetchText("zr4h", "")], ["zrHtf", fetchText("zrHtf", "")], ["zrHtfRes", fetchText("zrHtfRes", "{}")]);
             // Fib and trendline files are newer; if there is none the zone alerts still load.
             if (need.live) jobs.push(["ft", fetchText("fibtl", "")], ["ftr", fetchText("fibtlRes", "{}")]);
-            if (need.fib) jobs.push(["flv", fetchText("fibLv", "{}")]);
             if (need.ft) jobs.push(["ftrRec", fetchText("ftrRec", "")], ["ftrRes", fetchText("ftrRes", "{}")]);
             // The older histories (large) only when the range reaches before the base rebuild, and of them only this pick.
             const cut0 = cutoffOf(), older = OLD_SETS.filter(set => cut0 === null || cut0 < set.to).map(set => {
@@ -33143,7 +33187,7 @@
     // Opens the trade form with the alert's symbol, side, entry and stop filled in,
     // in the book for its market, so the trade pairs with the alert by itself.
     function logFromSignal(id) {
-      const sig = (state.signals || []).find(g => g.id === id) || (rlOld.sigs || []).find(g => g.id === id);
+      const sig = (state.signals || []).find(g => g.id === id) || (rlOld.sigs || []).find(g => g.id === id) || [].concat(...Object.values(l1Hist.sigs)).find(g => g.id === id);
       if (!sig) return;
       const nse = sig.market === "nse" || /^NSE/.test(chanKey(sig)) || /\.(NS|BO)$/.test(sig.symbol);
       const book = shownBooks().find(a => a.market === (nse ? "nse" : "crypto") && !a.reportBroker) || shownBooks().find(a => a.market === (nse ? "nse" : "crypto")) || state.accounts[0];
@@ -33397,6 +33441,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-30.466', pr: 369, title: 'Fib levels: L4 and L1 show their alerts', pts: ['Signals → Fib has one Level row now: All, L1, L2, L3, L4. Tap one for that level alone, tap a second to add it. Before, two rows worked against each other: with L2 and L3 on, L4 showed no data though it has over a thousand crypto 1D alerts.', 'L1 has a history of its own, played on the same prices and dates as the other levels. It is for the backtest only: the scanner sends no L1 alerts, so the live bot has none to trade. It loads when you tap L1 and is never part of All.', 'If a level has no alerts in your view, it says so and shows which levels do. Numbers of L2, L3, L4, All and your saved strategies are the same as before.'] },
       { v: '2026-12-30.465', pr: 368, title: 'Best settings searches every alert, and searches harder', pts: ['Best settings now reads every alert the scanner has, whatever your Period. Before, it read only what your device held, which after Delete alerts and Load scanner alerts could be a few hundred of 17,600 Indian daily trendlines. The card shows how many it reads and from which date, and the result says what it could not read.', 'Perfect searches harder: after Thorough it climbs again from 48 other places, where it used to run Thorough three times and often ended on the same kind of mix. Crypto can take about twice as long, Indian about the same.', 'Indian searches read prices about 10 times faster and no longer list crypto-only steps. With News trades on Only, Signals shows every trade the search counts.'] },
       { v: '2026-12-30.464', pr: 367, title: 'Saved: Indian and crypto each have their own', pts: ['Signals → Saved on Indian shows only strategies saved on Indian, and crypto only crypto ones. Before, both markets showed the same list. Compare, Best settings and the Auto trade list follow the same rule.', 'Each market has 5 places on Fib and 5 on Trendline, so five crypto saves leave Indian its own five. Save, Clear, Lock, Rename and the star work on the market you are on only.', 'Nothing you saved is moved or changed, and the live bot trades what it traded. Reload the journal on all your devices: one still on the older version does not show the new Indian saves.'] },
       { v: '2026-12-30.463', pr: 366, title: 'Big wins: the tip says what Best settings does', pts: ['The tip on the Big wins row in Signals said Best settings ignores it. It does not: while the row is on, Best settings leaves out the same wins. The tip says so now.', 'Only the words changed. No number is different.'] },
@@ -34190,7 +34235,7 @@
       if (niftyHere && btcHere === false) out.push(['Stocks', sigStockTop() ? 'Top ' + sigStockTop() : 'All', chg.stocks]);
       else out.push(['Coins', coinSet ? (cm && cm.k ? cm.label : coinSetTxt(coinSet, cm.label)) : 'All', chg.coins]);
       if (kind === 'trendline') out.push(['Type', sigTlKey() ? sigTlLabel(sigTlKey()) : 'All', chg.tl]);
-      if (kind === 'fib') out.push(['Level', sigLvl() || (sigLvlOff().length ? 'L1-L4 − ' + sigLvlOff().join(',') : 'All'), chg.lvl || chg.lvlon]);
+      if (kind === 'fib') out.push(['Level', lvlNow().txt, chg.lvl]);
       out.push(['Exit', tg ? tg.k + (tr ? ', ' + tr.label.replace(/^Trail TP ?/i, 'trail ') : '') : 'Scanner', chg.tgt || chg.trail]);
       if (tg) out.push(['Stop', sigSlOn() ? sigSlOn().label : "Alert's own", chg.sl]);
       if (tg) out.push(['Move stop', mv ? mv.label.replace(/^(Move SL|SL shift) ?/i, '') : 'Off', chg.stop]);
@@ -36302,7 +36347,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       rlOld.busy = true;
       const set = { k: "ftr20" }, parts = ["fib", "trendline"].map(ty => oldPart("ftr20", "crypto", ty, "1D"));
       oldRead(set, parts).then(x => {
-        rlOld.sigs = parseFibTl(x.rec, x.res, "{}").records.filter(r => r.date >= RB20_FROM && r.date < RL_TEST_TO && r.kind).map(r => Object.assign({ id: "rl:" + r.key }, r));
+        rlOld.sigs = parseFibTl(x.rec, x.res).records.filter(r => r.date >= RB20_FROM && r.date < RL_TEST_TO && r.kind).map(r => Object.assign({ id: "rl:" + r.key }, r));
         rlOld.err = "";
       }).catch(e => { rlOld.err = String(e && e.message || e); }).finally(() => { rlOld.busy = false; rlOld.at = Date.now(); renderSignalsTable(); });
     }
@@ -36531,9 +36576,9 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       const S = rlStudy(T, rlAllFrom(T)); S.wait = got.wait; rlMemo[page] = { key, S };
       return S;
     }
-    const rlBusy = got => !!(got.ind || rlOld.busy || oldBusy || mktLoading || mvLoading || ((tgtBusy || slcBusy) && got.wait));
+    const rlBusy = got => !!(got.ind || rlOld.busy || l1Hist.busy || oldBusy || mktLoading || mvLoading || ((tgtBusy || slcBusy) && got.wait));
     // Not enough read yet to say anything: no verdict on half of the trades.
-    const rlEarly = got => got.ind || rlOld.busy || !!rlLate() || (rlBusy(got) && got.wait > 0.05 * (got.T.length + got.wait));
+    const rlEarly = got => got.ind || rlOld.busy || l1Hist.busy || !!rlLate() || (rlBusy(got) && got.wait > 0.05 * (got.T.length + got.wait));
     // What is still coming in, over every view.
     function rlWarn(S, got) {
       const late = rlLate();
