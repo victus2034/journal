@@ -11836,7 +11836,7 @@ async function fallRun() {
       // Every step from 1R to 10R a month can be picked, and 9R leaves a mix of 8.5R in (0.5R relief, v.432) and one of 8.4R out.
       const wf = state.ui.bsOpt, steps = BS_FLOORS.filter(v => typeof v === 'number').join(); state.ui.bsOpt = { v: 3, floor: 9 }; const nine = bsOpt().floor; state.ui.bsOpt = wf;
       Object.assign(BS_SAFE, { floor: 9 }); const in9 = [R.v(D(306), null, null, mine) > 0, R.v(D(302.4), null, null, mine) < 0].join(); BS_SAFE.floor = 0;
-      if (steps !== '0,1,2,3,4,5,6,7,8,9,10' || nine !== 9 || bsNeed(9, mine) !== 9 || in9 !== 'true,true') bad.push('least R 9R a month: ' + [steps, nine, in9]);
+      if (steps !== '0,1,2,3,4,5,6,7,8,9,10,12,15' || nine !== 9 || bsNeed(9, mine) !== 9 || in9 !== 'true,true') bad.push('least R 9R a month: ' + [steps, nine, in9]);
       // Near mine 80 / 70 / 60% of the 2R a month (v.396).
       if ([['near80', 1.6], ['near70', 1.4], ['near60', 1.2]].some(([k, v]) => !near(bsNeed(k, mine), v)) || bsNeed('near60', { s: D(36) }) !== 1) bad.push('least R 80/70/60%');
       // The Max DD you accept (v.396), in R at the page's 2 decimals: under 10R, then 5-10R, each with its relief (v.432: 3R, up to 13R, from 2R). Outside ranks below every mix inside, the nearest
@@ -18084,10 +18084,45 @@ async function dcxOlderRun() {
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
 
+// Best settings aims past every limit (v.469, lakky 2026-12-30: "the number i choose should not be limit ... it search for more and if not found then go 9r").
+async function aimRun(data) {
+  await bestSettingsPart('Best settings: aims past every limit, down to your numbers', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      const out = {}, was = state.ui.bsOpt, near = (a, b) => Math.abs(a - b) < 1e-9;
+      out.def = [undefined, { v: 3 }, { v: 3, aim: false }, { mode: 'quick' }].map(o => { state.ui.bsOpt = o; return bsOpt().aim; }).join(); state.ui.bsOpt = was;
+      const S = o => ({ n: 600, tot: 110, win: 50, avg: 0.2, sd: 1.3, dd: 20, ddp: 30, ls: 10, every: 7, wait: 20, days: 365.25, mneg: 0, mn: 12, ...o }), half = s => [{ n: 360, tot: s.tot * 0.6 }, { n: 240, tot: s.tot * 0.4 }];
+      bsSafeSet({ floor: 5, dd: 'u25', ls: 'u15', wr: 40, every: 14, wait: 30, fall: 50, aim: true });
+      const T = bsRankOf('tot'), v = s => T.v(s, ...half(s)), me = S(), m = v(me);
+      // By hand: R a month's share past its limit x the average of the six others', 2 at most each.
+      const g = [25 / 20, 15 / 10, (50 / 40) ** 2, 50 / 30, 2, 1.5]; out.hand = near(m, 110 * 110 / 12 / 5 * g.reduce((t, x) => t * x, 1) ** (1 / 6));
+      out.up = [S({ tot: 130 }), S({ dd: 13 }), S({ ls: 8 }), S({ win: 55 }), S({ ddp: 26 }), S({ wait: 16 })].map(x => v(x) >= m).join(); bsSafeSet({ dd: 'u25', aim: true }); out.one = [v(S({ dd: 15 })) > v(S({ dd: 24 })), near(v(S({ dd: 12.5 })), v(S({ dd: 5 }))), v(S({ dd: 27, tot: 500 })) > 0, v(S({ dd: 28.5, tot: 5000 })) < v(S({ tot: 1 }))].join();
+      bsSafeSet({ dd: 'u25' }); out.off = near(v(S({ dd: 15 })), v(S({ dd: 24 }))); bsSafeSet({ dd: '10-15', aim: true }); out.range = near(v(S({ dd: 10 })), v(S({ dd: 8 }))); bsSafeSet({});
+      // The search: Every mix, against every mix scored and ranked here.
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '' }); sigFixCoins = true; renderSignalsTable();
+      const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'stop', 'lvls'].indexOf(id) === -1); out.got = []; BS.keepMemo = true;
+      for (const mode of ['all', 'deep']) {
+        const o = { v: 3, wd: 1, nf: 1, mode, rank: 'tot', off, rob: false, wf: false, floor: 0, every: 0, wait: 0, fall: 0, dd: 'u35', ls: 'u25', wr: 30 };
+        state.ui.bsOpt = { ...o, aim: true }; await bsRun(); const x = BS.res, ctx = BS.ctx; if (x.err || !x.combo) { out.err = x.err || 'no pick'; return out; }
+        const inc = ctx.dims.filter(d => x.inc.indexOf(d.id) !== -1), c = bsAllCount(inc, bsFix(ctx.start, ctx), ctx); let best = -Infinity, most = -Infinity, dd = Infinity, n = 0; bsSafeSet({});
+        for (const a of c.rules) for (const b of c.sets) { const k = JSON.parse(JSON.stringify(a)); BS_KEYS.filter(z => BS_RULE_KEYS.indexOf(z) === -1).forEach(z => { k[z] = JSON.parse(JSON.stringify(b[z] === undefined ? null : b[z])); }); if (!k.sigTgt) continue; const f = bsFast(k, ctx); if (!f || f.need.length || f.st.n < x.minN || f.tr.n < BS_HALF_MIN || f.te.n < BS_HALF_MIN) continue; const s = f.st;
+          if (+s.dd.toFixed(2) > 38 || s.ls > 27 || +s.win.toFixed(1) < 27) continue; n++; const A = Math.exp([35 / Math.max(1, s.dd), 25 / Math.max(1, s.ls), (s.win / 30) ** 2].reduce((t, q) => t + Math.log(Math.min(2, Math.max(0.2, q))), 0) / 3); best = Math.max(best, s.tot > 0 ? s.tot * A : s.tot / A); most = Math.max(most, s.win); dd = Math.min(dd, s.dd); }
+        bsSafeSet(o.v ? { ...o, aim: true } : {}); const w = bsRankOf('tot').v(x.combo.st, x.combo.tr, x.combo.te); bsSafeSet({}); const far = k => x.aim && x.aim.rows.find(q => q.k === k).far.v;
+        out.got.push([mode === 'all' ? near(w, best) : w <= best + 1e-9 && w >= best * 0.9 - 1e-9, n > 20, x.aim && x.aim.rows.map(q => q.k).join('+'), mode !== 'all' || far('wr') <= most + 1e-9 && far('dd') >= dd - 1e-9, w, best]);
+      }
+      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'aim'); out.rows = document.querySelectorAll('#plBestAim tbody tr').length;
+      BS.line = 'Limits'; vwSet('best', 'opts'); const b = document.querySelector('[data-bsaim="0"]'); b.click(); out.ui = [bsOpt().aim, /goes for the best on every limit/.test(document.getElementById('sigBestAimCtl').innerText)]; document.querySelector('[data-bsaim="1"]').click(); out.ui.push(bsOpt().aim, /the smallest Max DD, the shortest losing streak and the highest win rate/.test(document.getElementById('sigBestAimCtl').innerText));
+      return out;
+    });
+    check(r.def === 'true,true,false,false', 'aim is on unless turned off: ' + r.def);
+    check(r.hand && r.up === 'true,true,true,true,true,true' && r.one === 'true,true,true,true' && r.off && r.range, 'how far past the limits counts: ' + JSON.stringify(r));
+    check(!r.err && r.got.every(x => x[0] && x[1] && x[2] === 'dd+ls+wr' && x[3]), 'the search takes the best past all limits: ' + JSON.stringify([r.err, r.got]));
+    check(r.rows === 3 && r.ui.join() === 'false,false,true,true', 'the page and the switch: ' + JSON.stringify([r.rows, r.ui]));
+  });
+}
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, searchKeepsRun, wayRuleRun, perfectRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, cmpDemoRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, searchKeepsRun, wayRuleRun, perfectRun, aimRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, cmpDemoRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
