@@ -21147,7 +21147,7 @@
       let P = C.get(k);
       if (P) { C.delete(k); C.set(k, P); return P; }
       C.set(k, P = new Array(u.pairs.length).fill(null));
-      if (C.size > Math.max(BS_PLAYED[0], Math.min(BS_PLAYED[1], BS_PLAYED[2] / Math.max(1, P.length)))) C.delete(C.keys().next().value);
+      if (C.size > Math.max(BS_PLAYED[0], Math.min(BS_PLAYED[1], BS_PLAYED[2] / (BS.many || 1) / Math.max(1, P.length)))) C.delete(C.keys().next().value);
       return P;
     }
     // Settings -> the tab's numbers (sync), from the kept results; null when the exact way is needed.
@@ -21820,8 +21820,7 @@
     function bsRankList(rank, sel, minN) {
       const v = bsRankOf(rank).v, L = [], key = x => x.k || (x.k = JSON.stringify(x.s.cfg));
       const cmp = (a, b) => { if (a.ok !== b.ok) return a.ok ? -1 : 1; if (a.sh !== b.sh) return a.sh - b.sh; if (Math.abs(a.v - b.v) > 1e-9) return b.v > a.v ? 1 : -1; const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; };
-      // Only the best ones stay (v.467): this list held on to every mix scored, about 5 KB each, however much bsMemoTrim let go. Perfect's 48 climbs
-      // score hundreds of thousands, so the browser ran out of memory and closed the page in the middle of a search. top asks for 10 at most.
+      // Only the best ones stay (v.467): this list held on to every mix scored, however much bsMemoTrim let go. top asks for 10 at most.
       let gone = 0;
       const trim = () => { L.sort(cmp); gone += L.length - BS_POOL_KEEP; L.length = BS_POOL_KEEP; };
       return { get n() { return L.length + gone; }, get held() { return L.length; }, add(s) { if (L.length >= BS_POOL) trim(); const ok = bsOk(s, minN, sel); L.push({ s, ok, sh: ok ? 0 : bsLack(s, minN, sel), v: s[sel] ? v(s[sel], ...bsHalves(s, sel)) : -Infinity, k: "" }); }, top: k => L.slice().sort(cmp).slice(0, k).map(x => x.s) };
@@ -22885,7 +22884,7 @@
     let bsBeatAt = 0;
     function bsBeat(on) {
       const t = Date.now(); if (on && t - bsBeatAt < 3000) return; bsBeatAt = on ? t : 0;
-      try { if (on) localStorage.setItem(BS_RUN_KEY, JSON.stringify({ t, n: bsLanes() })); else localStorage.removeItem(BS_RUN_KEY); } catch (e) { /* no mark then */ }
+      try { if (on) localStorage.setItem(BS_RUN_KEY, JSON.stringify({ t, n: bsLanesFit() })); else localStorage.removeItem(BS_RUN_KEY); } catch (e) { /* no mark then */ }
     }
     function bsBeatRead() {
       let m = null; try { m = JSON.parse(localStorage.getItem(BS_RUN_KEY)); } catch (e) { /* none */ }
@@ -22972,7 +22971,7 @@
           BS.lone = h; h.job = { mode: bsOpt().mode }; h.t0 = Date.now(); hs.push(h);
           // Others beside it for the walk-forward and the market days, as many as your Searches at a time (bsSplitRun). Every mix keeps to one.
           const o = bsOpt(), slim = o.off.indexOf("chan") !== -1 && o.off.indexOf("mkt") !== -1;
-          for (let i = 1; !go && i < bsLanes() && o.mode !== "all"; i++) { const x = bsHelper(slim, true); if (!x) break; x.job = { side: 1 }; x.t0 = Date.now(); hs.push(x); }
+          for (let i = 1; !go && i < bsLanesFit() && o.mode !== "all"; i++) { const x = bsHelper(slim, true); if (!x) break; x.job = { side: 1 }; x.t0 = Date.now(); hs.push(x); }
           const X = h.split = hs.length > 1 ? bsSplitter(hs, o, true) : null; h.sides = hs;
           got = await new Promise(res => {
             bsListen(h, { fail: why => { BS.lonely = why; res(null); }, prog: () => { bsBeat(true); bsMirror(h); renderBestCard(); }, row: d => res(d.full), ask: m => X.ask(h, m) });
@@ -23026,7 +23025,7 @@
         if (todo.length && bsAway()) {
           bsFresh(); BS.busy = true; bsHold(true); tell(); const warm = bsWarm(); renderBestCard(); await warm;
           all.sig = bsSig();   // older alerts may have come in
-          for (let i = 0, n = Math.min(bsLanes(), todo.length); i < n && !all.stop; i++) {
+          for (let i = 0, n = Math.min(bsLanesFit(), todo.length); i < n && !all.stop; i++) {
             const h = bsHelper(slim && (i > 0 || !!got[mine])); if (!h) break;
             all.helpers.push(h);
             bsListen(h, {
@@ -23286,6 +23285,10 @@
       const cpu = navigator.hardwareConcurrency || 1, mem = navigator.deviceMemory || 0;
       return mem < 8 || cpu < 4 ? 1 : mem < 16 || cpu < 8 ? 2 : 3;
     }
+    // All helpers and the page share 4 GB (a browser's limit for one page), and the lists a helper keeps grow with the alerts: 23,500 alerts (every
+    // timeframe loaded) took over 1 GB in each of three before the search had even begun, and the browser closed the page (v.467). So two then.
+    const BS_LANES_BIG = 12000;
+    function bsLanesFit() { const n = bsLanes(), k = sigKind(); return n > 2 && (state.signals || []).reduce((a, g) => a + ((g.kind || "zone") === k ? 1 : 0), 0) > BS_LANES_BIG ? 2 : n; }
     function bsLanesSet(n) { try { localStorage.setItem(BS_LANES_KEY, String(n)); } catch (e) { /* this visit's default stays */ } renderBestCard(); }
     function bsLanesHtml(run, label) {
       if (typeof Worker === "undefined") return "";
@@ -23299,7 +23302,7 @@
         const code = [...document.scripts].map(x => x.textContent).find(t => t.indexOf("function bsHelperMain(") !== -1);
         const url = URL.createObjectURL(new Blob(["(" + bsHelperPage + ")();\n" + code + "\nbsHelperMain();\n"], { type: "text/javascript" })), w = new Worker(url);
         setTimeout(() => URL.revokeObjectURL(url), 60000);
-        w.postMessage({ hand: bsHand(slim), alone: !!alone });
+        w.postMessage({ hand: bsHand(slim), alone: !!alone, many: bsLanesFit() });
         return { w, slim: !!slim, job: null, prog: null, t0: 0 };
       } catch (e) { if (BS.all) BS.all.helperErr = String(e && e.message || e); return null; }
     }
@@ -23357,7 +23360,7 @@
         if (d.ans) { const f = told; told = null; if (f) f(d.ans); return; }
         if (d.stop) { BS.stop = true; if (BS.all) BS.all.stop = true; return; }
         line = line.then(async () => {
-          if (d.hand) { take(d.hand); if (d.alone) BS.all = null; return; }
+          if (d.hand) { BS.many = d.many || 1; take(d.hand); if (d.alone) BS.all = null; return; }
           state.ui.bsOpt = d.job; sent = 0; BS.noPhases = !d.full;
           BS.lanes = d.split || 0; BS.side = !!d.side; BS.split = d.split ? m => new Promise(res => { told = res; postMessage({ ask: m }); }) : null;
           await bsRun();
@@ -33482,7 +33485,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-30.467', pr: 371, title: 'Best settings: a search runs to its end', pts: ['Perfect kept every mix it scored in memory, so the browser could run out and close the page in the middle of a search. It keeps only the best ones now: same answer, far less memory.', '"Settings changed since" shows only when you changed a setting. New alerts, read every 10 minutes, set it off before, often the moment a search ended. A line says how many came in instead.', 'While a search runs, Chrome does not freeze the tab behind another one, closing or refreshing asks first, and switching Crypto / Indian no longer spoils the result: it waits under Past results.'] },
+      { v: '2026-12-30.467', pr: 371, title: 'Best settings: a search runs to its end', pts: ['With many alerts loaded (every timeframe), three searches side by side could fill the browser\'s memory, and it closed the page in the middle. Each one keeps less now, and over 12,000 alerts two run at a time. Same answer.', '"Settings changed since" shows only when you changed a setting. New alerts, read every 10 minutes, set it off before, often the moment a search ended. A line says how many came in instead.', 'While a search runs, Chrome does not freeze the tab behind another one, closing or refreshing asks first, and switching Crypto / Indian no longer spoils the result: it waits under Past results.'] },
       { v: '2026-12-30.466', pr: 369, title: 'Fib levels: L4 and L1 show their alerts', pts: ['Signals → Fib has one Level row now: All, L1, L2, L3, L4. Tap one for that level alone, tap a second to add it. Before, two rows worked against each other: with L2 and L3 on, L4 showed no data though it has over a thousand crypto 1D alerts.', 'L1 has a history of its own, played on the same prices and dates as the other levels. It is for the backtest only: the scanner sends no L1 alerts, so the live bot has none to trade. It loads when you tap L1 and is never part of All.', 'If a level has no alerts in your view, it says so and shows which levels do. Numbers of L2, L3, L4, All and your saved strategies are the same as before.'] },
       { v: '2026-12-30.465', pr: 368, title: 'Best settings searches every alert, and searches harder', pts: ['Best settings now reads every alert the scanner has, whatever your Period. Before, it read only what your device held, which after Delete alerts and Load scanner alerts could be a few hundred of 17,600 Indian daily trendlines. The card shows how many it reads and from which date, and the result says what it could not read.', 'Perfect searches harder: after Thorough it climbs again from 48 other places, where it used to run Thorough three times and often ended on the same kind of mix. Crypto can take about twice as long, Indian about the same.', 'Indian searches read prices about 10 times faster and no longer list crypto-only steps. With News trades on Only, Signals shows every trade the search counts.'] },
       { v: '2026-12-30.464', pr: 367, title: 'Saved: Indian and crypto each have their own', pts: ['Signals → Saved on Indian shows only strategies saved on Indian, and crypto only crypto ones. Before, both markets showed the same list. Compare, Best settings and the Auto trade list follow the same rule.', 'Each market has 5 places on Fib and 5 on Trendline, so five crypto saves leave Indian its own five. Save, Clear, Lock, Rename and the star work on the market you are on only.', 'Nothing you saved is moved or changed, and the live bot trades what it traded. Reload the journal on all your devices: one still on the older version does not show the new Indian saves.'] },
