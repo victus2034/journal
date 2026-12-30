@@ -31942,7 +31942,9 @@
         }
         if (want[k] === undefined) delete out[k]; else out[k] = want[k];
       });
-      return { settings: out, clash };
+      const settings = {};   // in the order this device has them, what only the file has at the end
+      Object.keys(want).concat(Object.keys(out)).forEach(k => { if (k in out) settings[k] = out[k]; });
+      return { settings, clash };
     }
     async function botSetPut(want, keys) {
       const br = syncCfg().branch || "main", doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion() }, sv = state.ui.botSaved, was = botSavedSet();

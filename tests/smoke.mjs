@@ -16655,7 +16655,7 @@ async function weeklySummaryRun() {
   const set = JSON.stringify({ version: 1, at: '2026-09-01T00:00:00Z', settings: { fib: false, trend: false } }), json = v => ({ contentType: 'application/json', body: JSON.stringify(v) });
   const state = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
   const writes = [], drop = { log: 1, dates: 1 };   // the bot's log and its settings' dates each fail once: read again, not given up (27 Dec 2026)
-  const answer = u => {
+  const answer = (u, h = {}) => {
     if (/coindcx_live_state\.json$/.test(u.pathname) && drop.log-- > 0) return { status: 502, body: '' };
     if (/\/commits$/.test(u.pathname) && drop.dates-- > 0) return { status: 403, body: '{}' };
     if (u.pathname.includes('/scanner-runtime-state/')) return { body: state[u.pathname.split('/').pop()] || '' };
@@ -16664,7 +16664,9 @@ async function weeklySummaryRun() {
       return json({ success: true, result: (fx.candles[q.get('symbol') + '_' + q.get('resolution')] || []).filter(x => x[0] >= a && x[0] <= b).map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 })).reverse() });
     }
     if (/\/commits$/.test(u.pathname)) return json([{ sha: 'a'.repeat(40), commit: { committer: { date: '2026-09-01T00:00:00Z' } } }]);
-    if (/contents\/bot_settings\.json$/.test(u.pathname)) return { body: set };
+    // As GitHub answers: the file itself only when raw is asked for, else JSON with the content in base64. This gave the file for both, which
+    // the page read as "nothing set" until v.462.
+    if (/contents\/bot_settings\.json$/.test(u.pathname)) return /raw/.test(h.accept || '') ? { body: set } : json({ sha: 'b'.repeat(40), content: Buffer.from(set).toString('base64') });
     if (/contents\/coindcx_live_state\.json$/.test(u.pathname)) return { body: JSON.stringify(bot) };
     return { status: 404, body: '{}' };
   };
