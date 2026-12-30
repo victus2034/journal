@@ -11233,8 +11233,8 @@ async function bestAllAlertsRun(seed) {
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
   const search = () => page.evaluate(async () => {
     state.ui.bsOpt = Object.assign({}, bsOpt(), { rank: 'steady', mode: 'quick', rob: false, wf: true, mc: false, off: BS_KEEP_DEFAULT.concat(dimsOff) });
-    const seen = [], t = setInterval(() => { const p = BS.prog; if (p && p.plan) { seen[0] = p.plan.parts.map(x => x.k).join(); if (p.read) seen[1] = bsProgTxt().foot.split(' · ')[0]; } }, 20);
-    await bsRun(); clearInterval(t);
+    const seen = [], was = bsScore; bsScore = (...a) => { const p = BS.prog; if (p && p.plan) { seen[0] = p.plan.parts.map(x => x.k).join(); if (p.read) seen[1] = bsProgTxt().foot.split(' · ')[0]; } return was(...a); };
+    try { await bsRun(); } finally { bsScore = was; }
     const r = BS.res; return { n: r.universe, per: r.per, few: !!r.tooFew, notes: r.notes || [], plan: seen[0], foot: seen[1], period: state.ui.sigPeriod.mode, held: state.signals.length };
   });
   try {
@@ -14698,6 +14698,7 @@ async function bestSettingsHonestRun() {
       // Max DD sits next to Avg R in every list of mixes: each row's own fall, walked here from the tab's trades.
       out.ddBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[6]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? (x.st.dd ? '−' + x.st.dd.toFixed(2) : '0') : '—') ? null : x.k + ':' + c.textContent; }).filter(Boolean);
       { const x = rows.find(y => y.st && y.st.n && y.st.dd > 0), was = bsSnap(); bsPut(x.cfg); renderSignalsTable();
+        for (let i = 0, q = 0; i < 200 && q < 3; i++) { await new Promise(res => setTimeout(res, 50)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { q = 0; continue; } q++; renderSignalsTable(); }   // the tab reads its own walks (v.465: a search keeps the Indian ones to itself)
         let e = 0, hi = 0, dd = 0, c = 0, ls = 0; withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).forEach(p => { e += p.o.r; hi = Math.max(hi, e); dd = Math.max(dd, hi - e); c = p.o.r < 0 ? c + 1 : 0; ls = Math.max(ls, c); }); out.ddHand = [dd, x.st.dd]; out.lsHand = [ls, x.st.ls]; bsPut(was); renderSignalsTable(); }
       out.winBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[4]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? x.st.win.toFixed(1) + '%' : '—') && Math.abs(x.st.win - x.st.wins / x.st.n * 100) < 1e-9 ? null : x.k + ':' + (c && c.textContent); }).filter(Boolean);
       const pf = rows.find(x => x.k === 'pf');
