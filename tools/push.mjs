@@ -9,16 +9,18 @@
 //   money     Delta deposits / withdrawals the import logged; CoinDCX wallet
 //             money no trade explains, two runs in a row
 //   problems  an import failing two runs in a row, then once when it works again
+//   updates   a new version of the journal is live on its page (the CoinDCX import looks, about every 15 minutes)
 //   searches  a Best settings search in the journal starting and ending (search-alert.mjs, not the imports)
 // ntfy.sh passes them to Apple's push service, so an iPhone gets them with the
 // app closed. Anyone who knows the topic could read them, so it is long and
 // random, and the journal can make a new one.
 //
 // What each import remembers between runs (an outage already reported, CoinDCX
-// wallet money not explained yet) is `pushSent` in journal.json, which the
+// wallet money not explained yet, the newest journal version told) is `pushSent` in journal.json, which the
 // journal carries as it is. Without `push` nothing here sends or writes anything.
 //
-//   NTFY_URL   where alerts go (https://ntfy.sh; tests point it at a fake)
+//   NTFY_URL       where alerts go (https://ntfy.sh; tests point it at a fake)
+//   JOURNAL_PAGE   the journal's page (tests point it at a fake)
 
 const TOPIC_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
@@ -27,7 +29,7 @@ export function pushConfig(data, env = process.env) {
   if (!p || typeof p !== 'object' || Array.isArray(p) || p.on === false || !TOPIC_RE.test(String(p.topic || ''))) return null;
   return {
     topic: String(p.topic), base: String(env.NTFY_URL || 'https://ntfy.sh').replace(/\/+$/, ''),
-    trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false, searches: p.searches !== false
+    trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false, searches: p.searches !== false, updates: p.updates !== false
   };
 }
 
@@ -145,4 +147,36 @@ export function outageStep(cfg, was, prevNote, note, name) {
     return { down: false, alert: cfg.problems ? { title: `${name} import works again`, message: 'New trades and the wallet are coming in again.', tags: ['white_check_mark'] } : null };
   }
   return { down: down && cfg.problems, alert: null };
+}
+
+// ---- a new version of the journal (lakky, 31 Dec: "also alert when new update is pushed") ----
+// Read from the page itself, not from GitHub's merges, so the alert means the new version really opens.
+// The last version told is looked up in the page's own What's new list, by number or else by pull request, so it doesn't
+// matter how versions are numbered, and an older page coming back tells nothing.
+const pageVersion = html => (html.match(/<meta name="app-version" content="([\w.-]{1,40})"/) || [])[1] || '';
+const shortVer = v => v.replace(/^\d{4}-\d\d-\d\d(?=\.\d+$)/, '');   // "2026-12-31.486" is v.486
+// { v, pr, titles of the updates since `seen` { v, pr }, newest first }; null when there is nothing to note or the page
+// can't be read (the next run looks again). The page is 4 MB: the rest is read only when its first bytes say a new version.
+export async function readLiveVersion(seen, env = process.env) {
+  const url = env.JOURNAL_PAGE || 'https://victus2034.github.io/journal/';
+  const get = async headers => { const r = await fetch(url, { headers, signal: AbortSignal.timeout(20000) }); return r.ok ? r.text() : ''; };
+  try {
+    const head = pageVersion(await get({ Range: 'bytes=0-4095', 'Accept-Encoding': 'identity' }));
+    if (!head || head === seen.v) return null;
+    const html = await get({}), v = pageVersion(html);
+    const list = [...html.matchAll(/^\s*\{ v: '([\w.-]+)', pr: (\d+), title: '((?:[^'\\]|\\.)*)'/gm)].map(m => ({ v: m[1], pr: Number(m[2]), title: m[3].replace(/\\(.)/g, '$1') }));
+    if (!list.length || list[0].v !== v) return null;
+    let at = 0;
+    if (seen.v) { at = list.findIndex(x => x.v === seen.v); if (at < 0) at = list.findIndex(x => x.pr === seen.pr); }
+    return at < 0 ? null : { v, pr: list[0].pr, titles: list.slice(0, at).map(x => x.title) };
+  } catch (e) { return null; }
+}
+// Notes the version in journal.json; { moved, alert }. The first look, a new number alone, and a look with the switch off only note it.
+export function updateStep(data, cfg, live) {
+  if (!live) return { moved: false, alert: null };
+  const moved = setSent(data, 'app', { v: live.v, pr: live.pr }), T = live.titles;
+  if (!moved || !T.length || !cfg.updates) return { moved, alert: null };
+  const shown = T.slice(0, 6).map(t => T.length > 1 ? '• ' + t : t);
+  if (T.length > 6) shown.push(`+ ${T.length - 6} more`);
+  return { moved, alert: { title: `Journal updated to v${shortVer(live.v)}`, message: shown.concat('It is live: close the journal and open it again to get it.').join('\n'), tags: ['sparkles'] } };
 }

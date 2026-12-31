@@ -19,12 +19,13 @@
 //   COINDCX_BASE                          tests point this at a fake CoinDCX
 //   IP_URL                                where this PC's public IP is read (api.ipify.org)
 //   NTFY_URL                              where phone alerts go (ntfy.sh), when the journal turned them on (tools/push.mjs)
+//   JOURNAL_PAGE                          the journal's page, looked at for a new version (tools/push.mjs)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { closedTrades, openedTrades } from './trade-alerts.mjs';
-import { pushConfig, sendAll, sentOf, setSent, tradesAlert, openedAlert, outageStep, money } from './push.mjs';
+import { pushConfig, sendAll, sentOf, setSent, tradesAlert, openedAlert, outageStep, money, readLiveVersion, updateStep } from './push.mjs';
 
 const env = process.env;
 const CDX_BASE = (env.COINDCX_BASE || 'https://api.coindcx.com').replace(/\/+$/, '');
@@ -487,14 +488,17 @@ async function main() {
   // The journal keeps 300 characters of it; the same here, or each would keep rewriting the other.
   const note = failed ? failed.slice(0, 300) : null;
 
-  let res, push = null, bot;
+  let res, push = null, bot, live, up;
   for (let attempt = 1; ; attempt++) {
     push = pushConfig(data);
     if (bot === undefined && push && push.trades && hasTrade(data, rows)) bot = await readBot();
     res = apply(data, rows, note, wallet, fillRead && fillRead.fills, push, bot);
-    if (!res.changed) break;
+    if (live === undefined && push) live = await readLiveVersion(sentOf(data, 'app'));
+    up = push ? updateStep(data, push, live) : { moved: false, alert: null };
+    if (up.alert) res.alerts.push(up.alert);
+    if (!res.changed && !up.moved) break;
     data.savedAt = new Date().toISOString();
-    const message = res.added ? `CoinDCX: ${res.added} new row${res.added === 1 ? '' : 's'}` : failed && res.noteMoved ? 'CoinDCX import failed' : res.noteMoved ? 'CoinDCX import working again' : res.walletMoved ? 'CoinDCX wallet balance' : res.fillsMoved ? 'CoinDCX trade prices' : res.sentMoved ? 'CoinDCX: phone alert' : failed ? 'CoinDCX import failed' : 'CoinDCX trade prices';
+    const message = res.added ? `CoinDCX: ${res.added} new row${res.added === 1 ? '' : 's'}` : failed && res.noteMoved ? 'CoinDCX import failed' : res.noteMoved ? 'CoinDCX import working again' : res.walletMoved ? 'CoinDCX wallet balance' : res.fillsMoved ? 'CoinDCX trade prices' : res.sentMoved ? 'CoinDCX: phone alert' : up.moved && !res.changed ? 'Journal version noted' : failed ? 'CoinDCX import failed' : 'CoinDCX trade prices';
     if (await writeJournal(data, sha, message)) break;
     if (attempt >= 4) throw new Error(`${SYNC_PATH} kept changing while saving; the next run tries again.`);
     ({ data, sha } = await readJournal());
