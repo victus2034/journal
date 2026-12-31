@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.478">
+  <meta name="app-version" content="2026-12-31.480">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1135,6 +1135,7 @@
       .vt-bk th:nth-child(1){width:12.5%}.vt-bk th:nth-child(2){width:8.5%}.vt-bk th:nth-child(3){width:18%}.vt-bk th:last-child{width:15%}.vt-bk td{height:44px;line-height:1.35;padding-top:.4rem!important;padding-bottom:.4rem!important}.vt-bk :is(th,td){padding-left:.5rem;padding-right:.5rem}
       .vt-bb th:nth-child(1){width:25%}.vt-bb th:nth-child(4){width:19%}.vt-bb th:nth-child(2){width:11%}.vt-bb th:nth-child(3){width:12%}.vt-bb th:last-child{width:20%}.vt-bb td{height:42px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}
       .vt-pt th:nth-child(1){width:16%}.vt-pt th:nth-child(2){width:10%}.vt-pt th:nth-child(3){width:7%}.vt-pt th:nth-child(4){width:15%}.vt-pt th:nth-child(5){width:10%}.vt-pt th:nth-child(6){width:11%}.vt-pt th:last-child{width:15%}.vt-pt td{height:44px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-pt td:is(:nth-child(4),:nth-child(7)){white-space:normal!important}.vt-pt :is(th,td){padding-left:.45rem;padding-right:.45rem}.vt-pw th:nth-child(1){width:26%}.vt-pw th:nth-child(2){width:12%}.vt-pw td{white-space:normal!important}
+      .vt-bh th:first-child{width:22%}.vt-bh td{height:40px;white-space:normal!important;line-height:1.45}
       .vt-bv th:nth-child(1){width:15%}.vt-bv th:nth-child(2){width:10%}.vt-bv th:nth-child(3){width:33%}.vt-bv th:last-child{width:18%}.vt-bv td{height:40px}
       .vt-bp th:first-child{width:50.5%}.vt-bp th:nth-child(5){width:6.8%}.vt-bp th:last-child{width:14%}#botSetups td.num small{white-space:nowrap}.vt-bp :is(th,td){padding-left:.4rem;padding-right:.4rem}.vt-bp td{padding-top:.5rem!important;padding-bottom:.55rem!important}#sigBot .vt-lc td{height:31px;padding-top:.15rem!important;padding-bottom:.15rem!important}.vt-od th:first-child{width:46%}.vt-od td{height:48px}.vt-bg th:first-child{width:17%}.vt-bg th:last-child{width:22%}.vt-bt th:nth-child(1){width:17%}.vt-bt th:nth-child(2){width:11%}.vt-bt th:nth-child(3){width:28%}.vt-bt td{height:40px}
       .vt-bl th:nth-child(1){width:17%}.vt-bl th:nth-child(2){width:24%}.vt-bl th:last-child{width:14%}.vt-bl td{height:52px;white-space:normal!important;line-height:1.45}
@@ -1405,7 +1406,7 @@
     #plEqSlot,#plCalSlot{display:flex;flex:1 1 auto}#plEqSlot>#dashEqCard,#plCalSlot>#dashCalCard{flex:1 1 auto;min-width:0;padding:0;border:0!important;border-radius:0;box-shadow:none;background:none!important}
     #plEqSlot>#dashEqCard>div:first-child{border:0;padding:0;min-height:30px;flex-wrap:nowrap}#plEqSlot :is(h2+*,.bg-amber-400){display:none}#plEqSlot h2,body.pro-lap #plEqSlot h2{font-family:var(--serif)!important;font-size:17px!important;font-weight:600!important;letter-spacing:0;text-transform:none;color:var(--txt)!important}
     #plEqSlot #equitySubtitle{display:inline}#plEqSlot>#dashEqCard>.relative{margin:0;min-height:186px;padding:10px 12px 2px 8px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:var(--surface)}#plEqSlot canvas{inset:10px auto auto 8px}
-    #plEqSlot #eqBotMarks{margin:0;padding:0 1rem .3rem;background:var(--surface);border:solid var(--line);border-width:0 1px}#plEqSlot>#dashEqCard>div:last-child{margin:0;padding:.45rem 1rem .5rem;border:1px solid var(--line);border-radius:0 0 6px 6px;background:var(--surface);font-size:12.5px}
+    #plEqSlot>#dashEqCard>div:last-child{margin:0;padding:.45rem 1rem .5rem;border:1px solid var(--line);border-radius:0 0 6px 6px;background:var(--surface);font-size:12.5px}
     #plCalSlot>#dashCalCard{display:flex;flex-direction:column}#plCalSlot>#dashCalCard>div:is(:first-child,:last-child){display:none}#plCalSlot #calGridCells{flex:1;grid-auto-rows:minmax(62px,1fr);gap:5px}#plCalSlot #calGridCells>div{height:auto;padding:.4rem .55rem;border-radius:4px}#plCalSlot .grid-cols-7:not(#calGridCells){padding:0 0 .4rem}
     #plCalSlot #calGridCells :is(.text-\[10px\],.text-\[11px\]){font-size:12px!important}#plCalSlot #calGridCells .mono-num{font-size:14px!important}#plCalSlot .cal-x{font-size:12px}
     #plEqSlot :is(h2,button){white-space:nowrap}
@@ -2247,7 +2248,6 @@
     #plEqSlot>#dashEqCard>div:first-child button.font-semibold{color:var(--txt)!important;font-weight:550!important;box-shadow:inset 0 -2px var(--ink)!important}
     #plEqSlot>#dashEqCard>.relative{flex:1 1 auto!important;min-height:186px!important;margin:0!important;padding:0!important;border:0!important;background:none!important}
     #plEqSlot canvas{inset:0!important}
-    #plEqSlot #eqBotMarks{padding:6px 0 0!important;border:0!important;background:none!important;font-size:13px!important}
     #plEqSlot>#dashEqCard>div:last-child{margin:6px 0 0!important;padding:0!important;border:0!important;background:none!important;font-size:12.5px!important;color:var(--dim)!important}
     #plEqSlot>#dashEqCard>div:last-child strong{font-weight:500!important;color:var(--mut)!important}
     /* ---- views: plain tabs on a laptop, a list with each view's answer on an iPad and an iPhone ---- */
@@ -2793,7 +2793,6 @@
             <div class="relative w-full flex-1 min-h-[260px] mt-3">
               <canvas id="mainEquityChart" class="absolute inset-0 w-full h-full"></canvas>
             </div>
-            <div id="eqBotMarks" class="hidden mt-2 text-[11px] font-mono text-slate-400 leading-relaxed"></div>
 
             <div class="mt-2.5 pt-2 border-t border-terminal-border flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-400 gap-2">
               <div class="flex items-center gap-3">
@@ -6123,17 +6122,10 @@
 
       if (mainEquityChartInstance) { mainEquityChartInstance.destroy(); mainEquityChartInstance = null; }
 
-      // Each live bot setting change in view: a dashed line on the day it took effect, its words in the tip and under
-      // the curve (v.305).
-      const marks = botSetMarks(days), marksEl = document.getElementById('eqBotMarks');
-      if (marksEl) { marksEl.innerHTML = botMarksHtml(marks); marksEl.classList.toggle('hidden', !marks.length); }
-      const markTip = j => [].concat(...marks.filter(m => m.i === j || (j === days.length - 1 && m.i === days.length)).map(m => m.changes.map(ch => '⚙ ' + (m.i === days.length ? 'After this day, ' : '') + botMarkTime(ch.at) + ': ' + ch.lines.join(' · '))));
-
       // Chart.js comes from a CDN. Offline or blocked, the rest of the dashboard
       // (balance, KPIs, calendar, ledger) still has to draw.
       if (typeof Chart !== 'undefined') mainEquityChartInstance = new Chart(ctx, {
         type: 'line',
-        plugins: [botMarkPlugin(marks)],
         data: {
           labels: labels.length ? labels : ['Start'],
           datasets: [{
@@ -6162,7 +6154,7 @@
             tooltip: Object.assign(chartTip(), {
               callbacks: {
                 title: items => { const d = days[items[0].dataIndex]; return d ? longDay(d.date) : ''; },
-                label: c => [].concat(eqTipLines(days[c.dataIndex], activeChartMetric, cur) || [], markTip(c.dataIndex))
+                label: c => eqTipLines(days[c.dataIndex], activeChartMetric, cur) || []
               }
             })
           },
@@ -32101,7 +32093,7 @@
     // as { list: [{ sha, at (ms), by, set }], read, err }. The journal reads the commit list at most every 30 minutes,
     // and each version's file once (a commit never changes). A version where the file was deleted is set {}: the bot's
     // own settings. The Dashboard's equity curve marks the day of each change.
-    const BOT_HIST_MS = 30 * 60000, BOT_HIST_MAX = 40;
+    const BOT_HIST_MS = 30 * 60000, BOT_HIST_MAX = 100;
     function cleanBotHist(c) {
       if (!c || typeof c !== "object" || !Array.isArray(c.list)) return null;
       const list = c.list.filter(x => x && typeof x === "object" && typeof x.sha === "string" && /^[0-9a-f]{7,64}$/.test(x.sha) && Number(x.at) > 0)
@@ -32143,7 +32135,7 @@
        to know when it is placed in auto trade and add date in previous or removed strateies and also keep previous stratiges").
        state.stratLog = [{ id, from (ms), to (ms, 0 = still on), cut, x }]: one entry per time it was on. id = the added strategy's own,
        or breaks / fib / trend; x = the added strategy as it was saved (name, slot, settings). cut = it was on before the first saved
-       version, so its real start is not known. Read from the saved versions (botHist holds the newest 40), kept for good and synced. ---- */
+       version, so its real start is not known. Read from the saved versions (botHist holds the newest 100), kept for good and synced. ---- */
     const STRAT_LOG_MAX = 80;
     function cleanStratLog(v) {
       if (!Array.isArray(v)) return null;
@@ -32232,8 +32224,11 @@
     function botSetChanges() {
       const c = state.ui.botHist, list = c && Array.isArray(c.list) ? c.list : [], out = [];
       let prev = {}, base = {}, last = null;
-      list.forEach(v => {
-        const set = v.set || {}, join = last && v.at - last.at < 5 * 60000;
+      list.forEach((v, i) => {
+        const set = v.set || {};
+        // The list is full: what stood before its oldest version is not known.
+        if (!i && list.length >= BOT_HIST_MAX) { prev = set; return; }
+        const join = last && v.at - last.at < 5 * 60000;
         if (!join) base = prev;
         const lines = botHistLines(base, set);
         prev = set;
@@ -32243,48 +32238,6 @@
         out.push(ch); last = ch;
       });
       return out;
-    }
-    // The changes that fall on an equity curve of daily points (days: [{ date }], oldest first). A change sits at the
-    // first day on or after it (i); one after the last day but in its month sits at the right edge (i = days.length).
-    // Changes on the same point are one mark.
-    function botSetMarks(days) {
-      if (!days || !days.length) return [];
-      const first = days[0].date, last = days[days.length - 1].date, marks = [];
-      botSetChanges().forEach(ch => {
-        if (ch.day < first) return;
-        let i = days.findIndex(d => d.date >= ch.day);
-        if (i === -1) { if (ch.day.slice(0, 7) !== last.slice(0, 7)) return; i = days.length; }
-        const m = marks.find(x => x.i === i);
-        if (m) { m.changes.push(ch); return; }
-        marks.push({ i, changes: [ch] });
-      });
-      return marks;
-    }
-    // Chart.js plugin: a dashed amber line and a gear at each mark (between the day before and the day it falls on).
-    function botMarkPlugin(marks) {
-      return {
-        id: 'botSetMarks',
-        afterDatasetsDraw(chart) {
-          if (!marks.length) return;
-          const x = chart.scales.x, a = chart.chartArea, cx = chart.ctx, n = chart.data.labels.length;
-          cx.save();
-          marks.forEach(m => {
-            const px = m.i >= n ? a.right - 1 : m.i > 0 ? (x.getPixelForValue(m.i - 1) + x.getPixelForValue(m.i)) / 2 : x.getPixelForValue(0);
-            if (!isFinite(px)) return;
-            cx.strokeStyle = 'rgba(251, 191, 36, 0.85)'; cx.lineWidth = 1.5; cx.setLineDash([4, 3]);
-            cx.beginPath(); cx.moveTo(px, a.top); cx.lineTo(px, a.bottom); cx.stroke();
-            cx.setLineDash([]); cx.fillStyle = c2Up ? proInk() : '#FBBF24'; cx.font = '11px Inter, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top';
-            cx.fillText('⚙', Math.min(Math.max(px, a.left + 6), a.right - 6), a.top + 1);
-          });
-          cx.restore();
-        }
-      };
-    }
-    function botMarkTime(ms) { return new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('Sept', 'Sep'); }
-    // The lines under the curve: each mark of the view, its time and what changed.
-    function botMarksHtml(marks) {
-      if (!marks.length) return '';
-      return '<span class="text-amber-300">⚙ Bot settings changed</span> ' + marks.map(m => m.changes.map(ch => '<span data-botmark="' + ch.at + '" class="block sm:inline sm:mr-3"><b class="text-slate-200">' + esc(botMarkTime(ch.at)) + '</b> ' + esc(ch.lines.join(' · ')) + '</span>').join('')).join('');
     }
 
     /* =================== IS THE BOT ONLINE? (v.236) =================== */
@@ -33888,6 +33841,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.480', pr: 0, title: 'Bot settings changes moved to Auto trade', pts: ['Home: the Bot settings changed text and its dashed lines on the chart are gone.', 'Signals → Auto trade → Live bot has a new button, Settings changes: every change with its date and time, newest first.'] },
       { v: '2026-12-31.478', pr: 381, title: 'Estimator inside the Demo account', pts: ['Signals → Demo account has a new button beside Settings: Estimator. Pick 1 week to 12 months, your own length, or Every period, and see what the account would likely make with the settings you have there.', 'Step up risk now counts in the Estimator and in Worst cases (next 12 months). Until now both kept your first risk all along, so their money changes if you have it on.', 'The Estimator page is still there and shows the same numbers.'] },
       { v: '2026-12-31.477', pr: 380, title: 'By % growth reads in percentages', pts: ['Settings → Auto trade → Step up risk → By % growth: the first box is now the % your capital must grow, not a ₹ amount. The steps read as Capital up 25%, up 56.3% ...', 'The capital it counts from is a small line under it. Tap Change to set it.'] },
       { v: '2026-12-31.476', pr: 379, title: 'Step up risk: Auto trade shows the right money', pts: ['With Step up risk on, the Auto trade backtest raised the risk but kept your wallet at its first size, so it skipped most trades and showed less money than with it off. The wallet now grows and falls with the results too.', 'The Demo account on the live bot\'s rules stops at the bot\'s limit a trade (about ₹2,483), as the bot does. Before, the same rule showed about 8 times more there.'] },
@@ -36427,7 +36381,7 @@
     // ---- Auto trade (v.367): one view at a time, in three groups. What the live bot did needs nothing of the backtest, so those
     // views open at once; the backtest of its setups (botCalc) is worked out when a view that shows it is open. ----
     const PL_BOTG = ['Live bot', 'Backtest', 'Account manager'];
-    const PL_BOT = [['now', 'Now', 0], ['past', 'Past trades', 0], ['strats', 'Strategies', 0], ['seen', 'Activity', 0], ['skip', 'Skipped', 0], ['lvb', 'Against the backtest', 0], ['vs', 'Trade by trade', 0], ['dd', 'Drawdown alert', 0],
+    const PL_BOT = [['now', 'Now', 0], ['past', 'Past trades', 0], ['strats', 'Strategies', 0], ['hist', 'Settings changes', 0], ['seen', 'Activity', 0], ['skip', 'Skipped', 0], ['lvb', 'Against the backtest', 0], ['vs', 'Trade by trade', 0], ['dd', 'Drawdown alert', 0],
       ['res', 'Result', 1], ['sets', 'Setups', 1], ['months', 'Months', 1], ['trades', 'Trades', 1], ['lp', 'Losing phase', 1], ['rules', 'Rules and limits', 1], ['recent', 'Recent alerts', 1], ['block', 'What blocks trades', 1],
       ['real', 'Realistic answer', 2], ['plan', 'What to risk', 2], ['step', 'Step up risk', 2], ['worst', 'Worst cases', 2], ['ahead', 'Months ahead', 2], ['part', 'Each strategy', 2], ['sweep', 'Stops and exits', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
     const plDayEnd = () => dayCutoff() ? hhmm(dayCutoff()) + ' IST' : 'midnight';
@@ -36579,6 +36533,14 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
             ctl: '<div class="bot-add top">' + botAddHtml(null, true) + '</div>' + (old.length ? '<div class="pl-seg sm" id="botOffShow">' + [[false, 'On now'], [true, 'With turned off (' + old.length + ')']].map(x => plChip(show === x[0], x[1], 'state.ui.botOffShow=' + x[0] + ';save();renderSignalsTable()', 'data-botoff="' + (x[0] ? 1 : 0) + '"')).join('') + '</div>' : ''),
             main: plTbl([['Strategy'], ['Now'], ['Risk a trade', 1], ['Trades', 1], ['Won', 1], ['Total R', 1], ['Money', 1], ['Open', 1]], X1.map(s => ['<b>' + esc(s.label) + '</b><span class="bot-since">' + esc(botStratDates(s)) + '</span>' + (s.on ? botUpdHtml(s.id) : ''), '<span class="pro-dot ' + (s.on ? 'on' : '') + '"></span>' + (s.on ? 'On' : s.x.open ? 'Off, ' + s.x.open + ' still open' : 'Off'), s.on ? botMoney(s.risk || 0, 2) : 'none', s.x.n, s.x.n ? pct(s.x.w / s.x.n * 100) : '0', s.x.n ? '<b>' + plRv(s.x.r) + '</b>' : '0', s.x.n ? plTo(s.x.pnl, g2(s.x.pnl)) : '0', s.x.open]), { id: 'botDeskStrats', cls: 'pl-stack t1 vt vt-bs' }),
             facts: [cxF('On now', cxN(on.length, 'strategy').replace('strategys', 'strategies'), names || 'none'), cxF('On now, made', R(onR), cxN(onN, 'closed trade') + ', ' + g2(pnl), T(onR)), offN ? cxF('Turned off, made', R(offR), cxN(offN, 'closed trade') + ', ' + g2(offP), T(offR)) : null].filter(Boolean), how: 'Closed trades from the bot\'s own order log (real fills). A strategy that is off places no new trade; one with a trade still open stays here until it closes.' };
+        },
+        // Every change of the bot's settings, newest first (v.480; until then a text and lines on the Home chart).
+        hist() {
+          const L = botSetChanges().reverse(), h = state.ui.botHist || {}, pg = vwPage(L, 10, (state.ui.vwPg || {}).botHist, "vwPgSet('bot','botHist',$)"), m0 = todayDay().slice(0, 7), nM = L.filter(y => y.day.slice(0, 7) === m0).length;
+          const line = t => { const i = t.indexOf(': '); return '<div>' + (i === -1 ? '<b>' + esc(t) + '</b>' : '<b>' + esc(t.slice(0, i)) + '</b> <span class="pl-mut">' + esc(t.slice(i + 2)) + '</span>') + '</div>'; };
+          return { q: 'What did you change on the bot?', act: set, a: L.length ? ['Last change ', dayAt(L[0].at), '. ' + cxN(L.length, 'change') + ' in all, ' + nM + ' this month.'] : ['', h.read && !h.err ? 'No change yet' : 'Not read yet', h.read && !h.err ? ': the bot runs its own settings.' : ': the saved versions are read with the sync token (Settings → Sync).'],
+            ctl: pg.html, main: plTbl([['When'], ['What changed', 0, '', 'wd']], pg.rows.map(y => ({ attr: 'data-bothist="' + y.at + '"', cells: [dayAt(y.at), y.lines.map(line).join('')] })), { id: 'botHistT', cls: 'pl-stack t1 vt vt-bh', empty: 'No change of the bot\'s settings yet.' }),
+            how: 'Each save of the bot\'s settings from the journal, newest first. Saves within 5 minutes of each other are one change.' };
         },
         seen() {
           const L = (l && l.seen) || [], in24 = L.filter(x => x.t >= Date.now() / 1000 - 86400), tr = in24.filter(x => x.traded).length;
