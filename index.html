@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.36">
+  <meta name="app-version" content="12.37">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1098,6 +1098,8 @@
     .cx-two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1.1rem;align-items:stretch}
     .cx-two>.cx-facts:first-child{max-width:300px}
     .cx-two:has(.demo-sub){align-items:start}
+    /* A laptop: beside the 300px of facts a table of bars had 14 to 174px left for its bars, so they vanished. The facts go under it there. */
+    @media (min-width:1280px) and (max-width:1535.98px){.cx-two:has(>.cx-facts):has(>.cx-m .vt .bk-b){grid-template-columns:minmax(0,1fr)}.cx-two:has(>.cx-m .vt .bk-b)>.cx-facts{flex-direction:row;flex-wrap:wrap}.cx-two:has(>.cx-m .vt .bk-b)>.cx-facts>div{flex:1 1 150px;border-top:0}}
     .cx-box{padding:1.15rem 1.3rem 0;display:flex;flex-direction:column}
     .cx-box>.cx-plot{flex:1 0 auto}
     .cx-plot{cursor:pointer;touch-action:pan-y;outline-offset:6px;-webkit-tap-highlight-color:transparent}
@@ -6808,9 +6810,9 @@
       const mine = taken.map(pr => myOutcome(pr)).filter(Boolean).map(o => o.r);
       return {
         n: pairs.length,
-        filled: pairs.filter(pr => pr.signal.filled === true).length,
-        unfilled: pairs.filter(pr => pr.signal.filled === false).length,
-        waiting: pairs.filter(pr => pr.signal.filled !== true && pr.signal.filled !== false).length,
+        filled: pairs.filter(pr => tgtFilled(pr) === true).length,
+        unfilled: pairs.filter(pr => tgtFilled(pr) === false).length,
+        waiting: pairs.filter(pr => tgtFilled(pr) === null).length,
         graded: scored.length, wins: rs.filter(r => r > 0).length, net: sum(rs), netPct: sumPct(scored.map(sigOutPct)),
         taken: taken.length, pnl: sum(taken.map(pr => pnlIn(pr.trade, viewCur()))),
         // Every book's P&L converted into the currency on screen.
@@ -8117,7 +8119,7 @@
           { label: "Net P&L" + (anNoFee() ? " (no fees)" : ""), val: sm(res.net), sub: `${res.wins}W / ${res.losses}L` + (anNoFee() ? " · before fees" : " · fees " + money(sum(rows.map(x => x.t.fees || 0)), cur)), color: pos(res.net), id: "net" },
           { label: "Win rate", val: pct(res.winRate), sub: `avg ${wins.length ? signedMoney(avg(wins.map(x => x.t.pnl)), cur) : "—"} / ${losses.length ? signedMoney(avg(losses.map(x => x.t.pnl)), cur) : "—"}`, tip: "Average win / average loss", color: res.winRate >= 50 ? "text-emerald-400" : "text-amber-400", id: "win" },
           { label: "Average R", val: rsAn.length ? rfmt(avg(rsAn)) : "—", sub: rsAn.length ? `${rsAn.length} with a stop · total ${rfmt(sum(rsAn))}` : "no stop known", color: !rsAn.length ? "text-slate-200" : pos(avg(rsAn)), id: "avgr" },
-          { label: "Profit factor", val: !res.n ? "—" : res.pf === Infinity ? "∞" : res.pf.toFixed(2), sub: "won ÷ lost", tip: "Money won ÷ money lost: above 1 makes money", color: res.pf >= 1 ? "text-emerald-400" : "text-rose-400", id: "pf" },
+          { label: "Profit factor", val: !res.n || !res.wins && !res.losses ? "—" : res.pf === Infinity ? "∞" : res.pf.toFixed(2), sub: !res.n || res.wins || res.losses ? "won ÷ lost" : "no win or loss yet", tip: "Money won ÷ money lost: above 1 makes money", color: res.pf >= 1 ? "text-emerald-400" : "text-rose-400", id: "pf" },
           { label: "Max drawdown", val: esc(money(-run.maxDD, cur)), sub: `worst run: ${run.maxLs} loss${run.maxLs === 1 ? "" : "es"} in a row`, color: run.maxDD > 0 ? "text-rose-400" : "text-slate-200", id: "dd", tip: "The deepest fall of your running P&L from a high, trades in the order you took them." },
           { label: "Best / worst", val: statPair([sm(best.t.pnl), "text-emerald-400", esc(btSym(best.t.symbol))], [sm(worst.t.pnl), "text-rose-400", esc(btSym(worst.t.symbol))]), sub: "", color: "text-slate-200", id: "bw", tip: "Best and worst single trade" },
           retCard(res.net, extra.rg, cur),
@@ -15463,13 +15465,12 @@
       if (ms < b1) return 1;
       return ms < Math.floor((b1 + 1900 * 15 * M) / (240 * M)) * 240 * M ? 15 : 240;
     }
-    // The plan's exit time: on a 15m / 4h candle only the candle is known, so "~" and its span in the tip.
-    function anPlanOutHtml(d) {
-      if (!isFinite(d.planOut)) return '';
-      const st = istStamp(d.planOut), coarse = d.planRes > 1, sz = d.planRes === 15 ? '15m' : '4h';
-      const tip = coarse ? 'Hit inside the ' + sz + ' candle ' + st.slice(11) + '–' + istStamp(d.planOut + d.planRes * 60000).slice(11) + ' IST: only ' + sz + ' candles are read this far after the entry' : 'When the plan closed: ' + d.label + ' (IST)';
-      return '<div class="text-[10px] text-slate-500" data-out="plan" title="' + esc(tip) + '">' + (coarse ? '~' : '') + esc(st) + '</div>';
+    // The plan's exit time in words: on a 15m / 4h candle only the candle is known, so its span.
+    function anPlanTip(d) {
+      const st = istStamp(d.planOut), sz = d.planRes === 15 ? '15m' : '4h';
+      return d.planRes > 1 ? 'Hit inside the ' + sz + ' candle ' + st.slice(11) + '–' + istStamp(d.planOut + d.planRes * 60000).slice(11) + ' IST: only ' + sz + ' candles are read this far after the entry' : 'When the plan closed: ' + d.label + ' (IST)';
     }
+    function anPlanOutHtml(d) { return isFinite(d.planOut) ? '<div class="text-[10px] text-slate-500" data-out="plan" title="' + esc(anPlanTip(d)) + '">' + (d.planRes > 1 ? '~' : '') + esc(istStamp(d.planOut)) + '</div>' : ''; }
     // What the difference says about the exit you took.
     const AN_VERDICTS = {
       early: { label: "Closed before the TP", bad: 1, why: "The plan reached its target (or trailed past it), but you closed with less." },
@@ -18103,7 +18104,7 @@
       // Breakdown table: pick a dimension, sort by any column.
       const dim = btDim();
       const groups = {};
-      pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [], lr: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
+      pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [], lr: [] }); g.alerts++; const f = tgtFilled(pr); if (f === true) g.filled++; if (f === false) g.nofill++; if (pr.trade) g.taken++; });
       graded.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; g.rs.push(x.o.r); g.lr.push({ d: x.pr.signal.date, r: x.o.r }); });
       // A week, a month or a year sits in one part of the alerts, so it gets no holds-up mark.
       const lcut = dim.k === 'week' || dim.k === 'month' || dim.k === 'year' ? undefined : luckCut(pairs);
@@ -19062,7 +19063,7 @@
         + '<div class="dc-head"><span class="text-amber-300 font-bold">' + o.title + '</span><span class="text-slate-500">' + (o.side ? o.side + ' · ' : '') + (matchMedia('(hover: hover)').matches ? 'Hover' : 'Tap or drag') + ' to see ' + (o.what || 'a point') + '</span></div>' + (o.ctl || '')
         + '<div class="dc-body">'
         + '<div class="dc-y">' + ax.ticks.map(v => '<span style="top:' + yPct(v) + '">' + esc(o.fmt(v, ax.step)) + '</span>').join('') + '</div>'
-        + '<div class="dc-plot" id="' + o.id + 'Plot"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(o.aria || o.title) + '">'
+        + '<div class="dc-plot" id="' + o.id + 'Plot"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(String(o.aria || o.title).replace(/&amp;/g, "&")) + '">'
         + '<defs><linearGradient id="' + fill + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".28"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>'
         + grid + '<path d="' + area + '" fill="url(#' + fill + ')"/>' + mkBand(H)
         + '<line x1="0" x2="' + W + '" y1="' + Y(v0) + '" y2="' + Y(v0) + '" class="dc-start" vector-effect="non-scaling-stroke"/>'
@@ -20504,7 +20505,7 @@
           b.id = 'sigNotFinal';
           b.className = 'col-span-full text-[12px] font-mono px-2.5 py-1.5 rounded-lg border ' + (cv0.loading ? 'border-amber-500/40 bg-amber-500/10 text-amber-200' : 'border-rose-500/50 bg-rose-500/10 text-rose-200');
           b.innerHTML = cv0.loading ? `Not final yet: loading prices${cv0.prog ? ' ' + esc(cv0.prog) : ''}. ${cv0.missing} of ${cv0.graded} alerts have no result yet, so these numbers will still change.`
-            : `Not final: ${cv0.missing} of ${cv0.graded} alerts have no price data, so they are left out of these numbers.` + (cv0.fail ? ' <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '');
+            : `Not final: ${cv0.missing} of ${cv0.graded} alerts have no price data, so they are left out of these numbers.` + (navigator.onLine === false ? ' You are offline: prices load once the connection is back.' : '') + (cv0.fail ? ' <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '');
           strip.appendChild(b);
         }
         // The new layout shows only the two notes above from this strip (CSS hides the rest; its own header has the numbers),
@@ -25678,7 +25679,7 @@
       const hours = main => {
         const x = mktHoursOf(hostId, ctx), day = x.day, at = L => L.map(mktHour).join(', '), prev = day && utcDay(Date.parse(day + 'T00:00:00Z') - 864e5), next = day && mktNextDay(day), nav = (d, l, off) => '<button type="button" class="pl-chip" onclick="mktPickDay(\'' + hostId + '\',\'' + d + '\')"' + (off ? ' disabled' : '') + '>' + l + '</button>';
         const i0 = x.hr.top[0], i1 = x.hr.low[0], sw = i => x.hr.avg[i].toFixed(2) + '%', sr = x.sr, trades = [cxF('Alerts', cxInt(x.an), sr.length ? cxInt(sr.length) + ' graded, ' + plRR(sum(sr)) : x.an ? 'no result yet' : 'none in this view'), cxF('My trades', cxInt(x.tn), x.tn ? signedMoney(x.tp, cur) : 'none in this view')];
-        return { q: day ? 'What did BTC do on ' + x.name + '?' : 'When does BTC move the most?', a: x.hr.n ? [day ? 'It moved most at ' : 'Most at ', at(x.hr.top) + ' IST', ', least at ' + at(x.hr.low) + '.'] : null,
+        return { q: day ? 'What did BTC do on ' + x.name + '?' : 'When does BTC move the most?', a: x.hr.n ? [day ? 'On ' + x.name + ' BTC moved most at ' : 'Most at ', at(x.hr.top) + ' IST', ', least at ' + at(x.hr.low) + '.'] : null,
           ctl: day ? '<div class="pl-seg sm">' + nav(prev, '‹ ' + esc(fmtDay(prev))) + nav(next, esc(fmtDay(next)) + ' ›', next > utcDay()) + '</div>' + '<div class="pl-seg sm">' + nav(day, '✕ Back to the ' + x.days + '-day average') + '</div>' : swap,
           facts: day ? F(x.kpi) : (x.hr.n ? [cxF('Busiest hour', mktHour(i0), 'swings ' + sw(i0) + ' on average'), cxF('Quietest hour', mktHour(i1), 'swings ' + sw(i1) + ' on average')] : []).concat(trades),
           main: x.none ? '<div class="pl-box pl-empty">' + x.none + '</div>' : main(x), attrs: x };
@@ -33933,6 +33934,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.37', pr: 395, title: 'Small laptop screens, and the right Fill rate', date: '2027-01-01', pts: ['On a screen 1280 to 1535 wide the bars in Breakdowns, Trade frequency and Market days had no room and vanished. The facts beside them now stand under the table there.', 'Analysis > Report: the marks beside a small curve repeated (-$1, -$1, $0). They show cents now. Profit factor says no win or loss yet in place of 0.00.', 'The weekly check now also opens every page at that size and looks for bars with no room.', 'Signals > Backtest report: Fill rate and the breakdown tables counted the scanner\'s fills even with an Exit at or Early entry picked (81 filled for 90 trades). They now count the fills of the rules picked.', 'Back in view: the price move in %, the day you picked in Hour by hour, why prices are missing when offline, and the candle a plan closed in (Demo vs you).'] },
       { v: '12.36', pr: 394, title: 'Three more bugs fixed', date: '2027-01-01', pts: ['Analysis: a tap on BTC day or BTC move did nothing until you had opened the Market page once. It works right away now.', 'Estimator: a Period with no alerts left the page empty. It says why now.', 'Alert log, My trades with no alert: the first line printed code in place of a date.'] },
       { v: '12.35', pr: 393, title: 'The weekly check opens every page', date: '2026-12-31', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.', 'Signals: Move SL, Trail TP, Partial and SL change nothing while Exit at is on Scanner. The row now says so. After "see it" on a worst week or month, the way back to your Period is on the page again.'] },
       { v: '12.34', pr: 391, title: 'New version numbers, with dates', date: '2026-12-31', pts: ['Every update since the first one has a new number. A big update raises the first number (v12), a small update or fix the second (v12.1).', 'Each one shows its date and its old number, and the big ones are marked. Nothing else changed.'] },
@@ -35590,12 +35592,15 @@
       },
       // The numbers the header does not show, each with what it says, and how far to trust them (Kept from the older report: How sure).
       sum(V) {
-        const { st, pairs } = V, yes = pairs.filter(pr => pr.signal.filled === true).length, no = pairs.filter(pr => pr.signal.filled === false).length, days = Math.max(1, sigDaysOf(pairs).n), lk = sigLuckNow(pairs);
+        const { st, pairs } = V, yes = pairs.filter(pr => tgtFilled(pr) === true).length, no = pairs.filter(pr => tgtFilled(pr) === false).length, days = Math.max(1, sigDaysOf(pairs).n), lk = sigLuckNow(pairs);
+        // What the old look's Total R and Average R cards said beside the R: each trade's move from entry to exit, added up.
+        const pm = V.src.map(x => sigOutPct(x.pr)).filter(v => v != null);
         const R = [['Fill rate', yes + no ? plPct(yes / (yes + no) * 100) : '—', cxInt(yes) + ' filled, ' + cxInt(no) + ' not'],
+          ['Price move', pm.length ? plMinus(pfmt(sumPct(pm))) : '—', (pm.length ? plMinus(pfmt(sumPct(pm) / pm.length)) + ' a trade · ' : '') + 'entry to exit, no leverage', plTone(sumPct(pm))],
           ['R a week', plRR(st.tot / days * 7), 'over ' + (days / 7).toFixed(0) + ' weeks', plTone(st.tot)],
           ['Average win', plRR(st.avgWin), cxN(st.wins, 'trade'), 'pl-pos'], ['Average loss', plRR(st.avgLoss), cxN(st.losses, 'trade'), 'pl-neg'],
           ['Payoff ratio', st.payoff != null ? st.payoff.toFixed(2) : '—', 'average win / average loss' + (st.payoff ? ' · needs ' + pct(100 / (1 + st.payoff)) + ' wins to break even' : '')],
-          ['Recovery factor', st.recovery != null ? st.recovery.toFixed(2) : '—', 'total / worst fall · longest ' + cxInt(st.longestDD) + ' alerts under a high'],
+          ['Recovery factor', st.recovery != null ? st.recovery.toFixed(2) : '—', 'total / worst fall · longest ' + cxN(st.longestDD, 'alert') + ' under a high'],
           ['Streaks', st.maxWs + ' W · ' + st.maxLs + ' L', 'most wins and most losses in a row'],
           ['Best / worst', plNum(st.best) + ' / ' + plNum(st.worst), 'R, single trade'],
           ['Spread (SD)', st.sd != null ? st.sd.toFixed(2) + 'R' : '—', 'how far results swing · SQN ' + (st.sqn != null ? st.sqn.toFixed(2) + (st.sqn >= 2 ? ' good' : st.sqn >= 1 ? ' fair' : ' weak') : '—')],
@@ -35620,7 +35625,7 @@
         // One channel only: a table of one row says what the top says, so the first kind with something to compare opens.
         const dim = D.some(d => d.k === state.ui.sigBtDim) ? btDim() : D.find(d => pairs.some(pr => d.fn(pr.signal) !== d.fn(pairs[0].signal))) || btDim();
         const groups = {};
-        pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
+        pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; const f = tgtFilled(pr); if (f === true) g.filled++; if (f === false) g.nofill++; if (pr.trade) g.taken++; });
         src.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; if (g) g.rs.push(x.o.r); });
         const rows = Object.keys(groups).map(k => { const g = groups[k], s = sigRunStats(g.rs); return { key: k, alerts: g.alerts, taken: g.taken, fill: (g.filled + g.nofill) ? g.filled / (g.filled + g.nofill) * 100 : null, n: s.n, win: s.win, avg: s.avg, tot: g.rs.length ? s.tot : null, pf: s.pf, dd: g.rs.length ? s.maxDD : null, best: s.best, worst: s.worst }; });
         const nm = r => dim.show ? dim.show(r.key) : r.key, S = rows.filter(r => r.n).sort((a, b) => b.tot - a.tot), hi = S[0], lo = S[S.length - 1];
@@ -37349,6 +37354,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
 
     // Report: the running total, by pair, by day; a broker report's book adds what its files add up to.
     function plAnReport(host) {
+      const kd = V => Math.max(0, ...V) - Math.min(0, ...V) < 8 ? 2 : 0; // a small total: cents, or the marks read -$1, -$1, $0
       const { rows, cur, BT, pool } = plAnX, M = (v, dp) => signedMoney(v, cur, dp), dp = repDp(cur), s = btStats(rows.map(x => anRepTrade(x.t)).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : 0)), C = s.closed, day = t => t.end.slice(0, 10);
       const cnt = {}; (BT ? BT.inCur.map(t => t.sym) : pool.map(x => x.t.symbol)).forEach(p => { cnt[p] = (cnt[p] || 0) + 1; });
       const cur0 = BT ? BT.pair === 'all' ? '' : BT.pair : state.ui.anPair || '', all = sum(Object.values(cnt)), fn = BT ? "btPick('btPair',this.value||'all')" : "anSet('anPair',this.value)";
@@ -37358,7 +37364,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         eq() {
           let e = 0, pk = 0, at = 0; const EQ = [0].concat(C.map(t => (e += t.net))), DD = EQ.map((v, i) => { if (v > pk) { pk = v; at = i; } return v - pk; }), under = -DD[DD.length - 1];
           return { q: 'How has your money moved?', act, cls: 'cx-sm', a: under > 0.005 ? ['You are ', money(under, cur, dp) + ' under your best point', at ? ' of ' + fmtDayYr(day(C[at - 1])) + '.' : ', which is where you started.'] : ['You are ', 'at your best point so far', '.'],
-            main: curveHtml({ id: 'plAnEq', title: 'Net P&amp;L so far, trade by trade', what: 'a trade', side: '', vals: EQ, fmt: v => v ? M(v, 0) : money(0, cur, 0), startLab: () => 'start', dd: DD, ddFmt: v => v ? M(v, 0) : money(0, cur, 0), ddLab: 'Under the last high', date: j => fmtDayYr(day(C[j - 1])),
+            main: curveHtml({ id: 'plAnEq', title: 'Net P&amp;L so far, trade by trade', what: 'a trade', side: '', vals: EQ, fmt: v => v ? M(v, kd(EQ)) : money(0, cur, 0), startLab: () => 'start', dd: DD, ddFmt: v => v ? M(v, kd(DD)) : money(0, cur, 0), ddLab: 'Under the last high', date: j => fmtDayYr(day(C[j - 1])),
               tip: j => !j ? '<b>Start</b><div>' + esc(money(0, cur)) + '</div>' : '<b>' + esc(btSym(C[j - 1].sym)) + '</b> ' + esc(btWhen(C[j - 1].end)) + [].concat(btTipLines(C, EQ, j, cur)).map(l => '<div>' + esc(l) + '</div>').join('') }),
             facts: [cxF('Closed trades', cxInt(s.n), fmtSpan(C[0].day, C[C.length - 1].day)), cxF('Average trade', M(s.avg, dp), anNoFee() ? 'before fees' : 'after fees', plMoTone(s.avg)), cxF('Average win and loss', M(s.avgWin, dp) + ' / ' + M(s.avgLoss, dp), ''),
               cxF('Longest runs', s.winRun + ' won, ' + s.lossRun + ' lost', 'in a row'), cxF('Fees', money(s.fees, cur, dp), s.funding ? 'funding ' + M(s.funding, dp) : ''), cxF('Average hold', s.avgHeld == null ? 'not known' : btHeld(Math.round(s.avgHeld)), ''), BT ? cxF('Open now', String(BT.s.open.length), BT.s.open.length ? M(BT.s.openNet) + ' so far' : 'no open trade') : null].filter(Boolean) };
@@ -37455,7 +37461,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           const pick = anDemoPick && G.some(x => x.k === anDemoPick) ? anDemoPick : '', L = pick ? P.filter(z => z.d.verdict === pick) : P, pg = plAnPg('anDemo', 8, L, 'demo'), px = v => cleanNum(+(+v).toPrecision(6)), two = (a, b) => a + '<small>' + b + '</small>', at = ms => isFinite(ms) ? balTimeText(ms) : '';
           return { q: 'What did you do with each trade?', a: say, ctl: '<div class="pl-seg sm">' + [['', 'All', n]].concat(G.map(x => [x.k, x.v.label, x.g.length])).map(x => plChip(pick === x[0], esc(x[1]) + ' ' + x[2], "anDemoPick='" + x[0] + "';vwPgSet('an_demo','anDemo',0)", 'data-verdict="' + x[0] + '"')).join('') + '</div>' + pg.html,
             main: plTbl([['Trade'], ['Entry and SL'], ['You', 1], ['You closed'], ['The plan', 1], ['The plan closed'], ['Against the plan', 1], ['What you did']], pg.rows.map(z => { const t = z.x.t, o = t.orig || t, d = z.d, v = AN_VERDICTS[d.verdict], out = o.rep ? o.px && o.px.exit : o.exit; return { attr: 'data-demorow="' + esc(t.id) + '" onclick="plAnOpen(this.dataset.demorow)"', cells: [two('<b>' + esc(btSym(t.symbol)) + '</b> ' + plTo(d.px.side === 'long' ? 1 : -1, d.px.side === 'long' ? 'Long' : 'Short'), esc(at(d.px.inMs))), two(px(d.px.entry), 'SL ' + px(d.px.stop)),
-              two(plTo(d.you, M(d.you)), rfmt(d.youR)), two(out > 0 ? px(out) : 'price not known', esc(at(d.youOut))), two(plTo(d.money, M(d.money)), rfmt(d.r)), two(esc(d.label) + (d.bot ? ' <span class="pl-mut" title="' + esc(d.bot) + '">(the bot\'s exits)</span>' : ''), (d.planRes > 1 ? '~' : '') + esc(at(d.planOut))), '<b>' + plTo(-d.diff, M(-d.diff)) + '</b>', '<span class="' + (v.bad > 0 ? 'pl-neg' : v.bad < 0 ? 'pl-pos' : '') + '" title="' + esc(v.why) + '">' + esc(v.label) + '</span>'] }; }), { id: 'anDemoTable', cls: 'pl-stack t1 vt vt-dt go' }),
+              two(plTo(d.you, M(d.you)), rfmt(d.youR)), two(out > 0 ? px(out) : 'price not known', esc(at(d.youOut))), two(plTo(d.money, M(d.money)), rfmt(d.r)), two(esc(d.label) + (d.bot ? ' <span class="pl-mut" title="' + esc(d.bot) + '">(the bot\'s exits)</span>' : ''), isFinite(d.planOut) ? '<span title="' + esc(anPlanTip(d)) + '">' + (d.planRes > 1 ? '~' : '') + esc(at(d.planOut)) + '</span>' : ''), '<b>' + plTo(-d.diff, M(-d.diff)) + '</b>', '<span class="' + (v.bad > 0 ? 'pl-neg' : v.bad < 0 ? 'pl-pos' : '') + '" title="' + esc(v.why) + '">' + esc(v.label) + '</span>'] }; }), { id: 'anDemoTable', cls: 'pl-stack t1 vt vt-dt go' }),
             how: 'Newest first; times in IST. ~ = known to the 15m or 4h candle only. Tap a trade to open it.' };
         }
       });
@@ -38149,6 +38155,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       const rows = bsStepRows(); if (!rows.length) return '';
       return '<ol class="pl-box bs-steps" id="sigBestWait">' + rows.map(x => '<li class="' + x.st + '"><i>' + (x.st === 'done' ? '✓' : x.st === 'now' ? '●' : '') + '</i><span>' + x.l + '</span><small>' + (x.st === 'done' ? plSecs(x.t) : x.st === 'now' ? 'now' : '') + '</small></li>').join('') + '</ol>';
     }
+    const bsPerTxt = r => String(r.per).replace(/\d{4}-\d\d-\d\d/g, d => fmtDayYr(d));   // the dates a search read, as every other date is written
     function plBsDraw(host) {
       bsPastLoad();
       const r = BS.res, all = BS.all, run = BS.busy || !!(all && all.running), done = !!r && !r.err && !r.tooFew && !run, isR = k => PL_BS.find(x => x.k === k).r;
@@ -38168,15 +38175,15 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         const o = bsOpt();
         if (!done && !r && BS.died) return bar('', '<b id="sigBestCut">The last search was cut off</b><p class="pl-mut">The browser closed the page before it ended, most often out of memory. The next one runs ' + cxN(BS.died, 'search').replace('searchs', 'searches') + ' at a time.</p>', '');
         if (!done) return bar('', '<b>' + (r ? 'No result' : 'No search yet') + '</b>' + (set ? '<p class="pl-mut">Next: ' + esc(bsOptLine()) + ' ' + set + '</p>' : '<p class="pl-mut">It starts with what is set below.</p>'), '');
-        return bar('', '<b>' + (r.past ? 'Kept result, ' + bsPastAt(r.past) : 'Searched ' + cxInt(r.universe) + ' alerts in ' + plSecs(r.secs || 0)) + '</b>' + (moved ? ' <span class="bk-tag bs-miss">' + (moved === 'set' ? 'settings' : 'alerts') + ' changed since</span>' : '') + '<p class="pl-mut">' + esc(bsModeOf(r.mode || 'quick').label + ' search · best = ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + ' · ' + String(r.per).replace(/\d{4}-\d\d-\d\d/g, fmtDayYr)) + '</p>', '');
+        return bar('', '<b>' + (r.past ? 'Kept result, ' + bsPastAt(r.past) : 'Searched ' + cxInt(r.universe) + ' alerts in ' + plSecs(r.secs || 0)) + '</b>' + (moved ? ' <span class="bk-tag bs-miss">' + (moved === 'set' ? 'settings' : 'alerts') + ' changed since</span>' : '') + '<p class="pl-mut">' + esc(bsModeOf(r.mode || 'quick').label + ' search · best = ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + ' · ' + bsPerTxt(r)) + '</p>', '');
       };
       const fresh = done && !moved && r.sig !== bsSig() ? bsNewSince(r.at, r.kind) : 0;
       const notes = !done ? [] : [fresh ? { id: 'sigBestNew', t: bsNewTxt(fresh) } : null, moved ? { id: 'sigBestStale', t: 'Your settings or the alerts changed since this search: the numbers are for the settings it started from. Search again for new ones.' } : null, bsLimMoved(r.safe) ? { id: 'plBestLims', t: BS_LIM_MOVED.replace('Run again', 'Search again') } : null,
-        r.small ? { id: 'sigBestSmall', t: 'Small sample: ' + r.universe + ' alerts (' + r.per + '). A pick needs only ' + r.minN + '+ trades here (' + BS_MIN_N + '+ from ' + BS_FIRM + ' alerts), so a few lucky trades can decide it. Read it as a hint, not a rule.' } : null,
+        r.small ? { id: 'sigBestSmall', t: 'Small sample: ' + r.universe + ' alerts, ' + bsPerTxt(r) + '. A pick needs only ' + r.minN + '+ trades here (' + BS_MIN_N + '+ from ' + BS_FIRM + ' alerts), so a few lucky trades can decide it. Read it as a hint, not a rule.' } : null,
         r.stopped ? 'Stopped before the end: the numbers are for what it had scored by then.' : null].concat(r.notes || []).filter(Boolean);
       const Q = 'Which settings did best?';
       const wait = () => ({ q: 'Searching for the best settings', act: go, a: ['', 'Still searching', '. The answer shows here when every step is done. Stop shows the best found so far.'], main: plBsSteps(), how: 'You can leave this tab while it runs. Past searches and Set up stay open.' });
-      const bad = () => r.err ? { q: Q, act: go, a: ['', 'The search could not finish', ': ' + r.err] } : { q: Q, act: go, a: ['', 'Only ' + cxN(r.universe, 'alert') + ' in view', ' (' + [r.view, r.per].filter(Boolean).join(' · ') + '): too few to search (' + BS_FEW + ' needed)' + (bsFromOf(r) ? '. Pick All dates in Set up, or' : ', even over all dates. Pick') + ' a wider Channel, Market, Coins or Level.'] };
+      const bad = () => r.err ? { q: Q, act: go, a: ['', 'The search could not finish', ': ' + r.err] } : { q: Q, act: go, a: ['', 'Only ' + cxN(r.universe, 'alert') + ' in view', ' (' + [r.view, bsPerTxt(r)].filter(Boolean).join(' · ') + '): too few to search (' + BS_FEW + ' needed)' + (bsFromOf(r) ? '. Pick All dates in Set up, or' : ', even over all dates. Pick') + ' a wider Channel, Market, Coins or Level.'] };
       const res = f => () => run ? wait() : r.err || r.tooFew ? bad() : { act: go, note: notes, ...f() };
       const none = q => ({ q, a: ['', 'No mix', ' had ' + r.minN + '+ trades with every price read.'] });
       const F = {
@@ -38206,7 +38213,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
             return [['plBestScope', 'Dates', esc(bsScopeTxt(r))], per ? ['plBestPer', 'In your ' + esc(per.label), per.reading ? 'reading prices…' : 'best mix ' + pt(per.best) + ' · your settings ' + pt(per.cur) + ' (the search itself reads ' + (bsFromOf(r) ? 'the Most coins period' : 'all dates') + ')'] : null, ['plBestSafe', 'Safety', esc(['Worst fall ' + st.ddp.toFixed(0) + '% from a peak, at ' + risk + ' (your Demo account).', 'Longest losing run ' + st.ls + '.', cb.te && cb.te.n && cb.te.ddp != null ? 'The newest 40% fell ' + cb.te.ddp.toFixed(0) + '%.' : '', lim, mp, deep].filter(Boolean).join(' '))],
               ['plBestOften', 'Trade frequency', esc('A trade came on ' + cxInt(st.tdays) + ' of ' + cxN(st.days, 'day') + ', one every ' + fqDays(st.every) + '. The longest wait was ' + fqDays(st.wait) + ', the last trade came ' + (st.now ? cxN(st.now, 'day') + ' ago' : 'today') + (st.open ? ' (' + st.open + ' still open)' : '') + '. ' + (!lims.length ? 'No limit on it (Set up).' : 'Your limits: ' + lims.join(' and ') + '. ' + (!late.length ? 'It keeps ' + (both ? 'both.' : 'it.') : 'It breaks ' + (late.length > 1 ? 'both' : !both ? 'it' : late[0] === 'every' ? 'the first' : 'the second') + ': no mix it tried passes them.')))],
               ['plBestKept', 'Stays as you have it', r.kept && r.kept.length ? words(r.kept) : 'nothing, every setting could change'], ['plBestClose', 'Close mixes', esc([cb.closeMixes ? cxN(cb.closeMixes, 'close mix').replace('mixs', 'mixes') + ' within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it' + (cb.closeVary.length ? ' (' + cb.closeVary.join(', ') + ' change little here)' : '') + ': the result does not hang on one exact number.' : 'None within ' + (r.closeR || BS_CLOSE_R) + 'R a trade of it.', cb.same ? cxInt(cb.same) + ' other mix' + (cb.same === 1 ? ' gives' : 'es give') + ' the same trades (' + cb.vary.join(', ') + ' change' + (cb.vary.length === 1 ? 's' : '') + ' nothing here).' : ''].filter(Boolean).join(' '))],
-              ['plBestView', 'Alerts searched', esc(cxInt(r.universe) + ' ' + (SIG_KINDS.find(x => x.k === r.kind) || SIG_KINDS[0]).label.toLowerCase() + (r.view ? ' (' + r.view + ')' : '') + ' · ' + r.per)], ['plBestSearch', 'Search', esc((r.scored || r.evals || 0).toLocaleString() + ' mixes in ' + (r.secs || 0) + 's (' + bsModeOf(r.mode || 'quick').label + ') · best = ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + (r.refTgt && ctx && !ctx.start.sigTgt ? ' · rules tried at Exit ' + r.refTgt + ' (you are on Scanner exits)' : '') + (r.reread ? ' · ' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown' : ''))],
+              ['plBestView', 'Alerts searched', esc(cxInt(r.universe) + ' ' + (SIG_KINDS.find(x => x.k === r.kind) || SIG_KINDS[0]).label.toLowerCase() + (r.view ? ' (' + r.view + ')' : '') + ' · ' + bsPerTxt(r))], ['plBestSearch', 'Search', esc((r.scored || r.evals || 0).toLocaleString() + ' mixes in ' + (r.secs || 0) + 's (' + bsModeOf(r.mode || 'quick').label + ') · best = ' + bsRankOf(r.opt ? r.opt.rank : 'steady').label + (r.refTgt && ctx && !ctx.start.sigTgt ? ' · rules tried at Exit ' + r.refTgt + ' (you are on Scanner exits)' : '') + (r.reread ? ' · ' + r.reread + (r.reread === 1 ? ' result was' : ' results were') + ' checked again the slow, exact way; the exact numbers are shown' : ''))],
               ['plBestData', 'Data', esc(dt)]].filter(Boolean).map(x => ({ attr: 'id="' + x[0] + '"', cells: ['<b>' + x[1] + '</b>', x[2]] })); };
           const kp = bsKeep(r, v), kn = kp && (kp.name ? esc(kp.name) : 'your settings');
           const mine5 = r.five && r.five.find(x => x.best);   // from your saved strategies: compared with the best of them, not with what the tab has now

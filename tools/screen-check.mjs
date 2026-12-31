@@ -23,10 +23,11 @@ import { ODD } from './number-check-page.mjs';
 import { openClone } from './sync-clone.mjs';
 import { pushConfig, sendPush } from './push.mjs';
 
-// Tapped on a laptop and on the phone (its menus and folds are its own); light only changes colours, so it is looked at.
+// Tapped on a laptop and on the phone (its menus and folds are its own); light is only looked at, on a 13-14 inch laptop's width:
+// there the bars of a table had no room and vanished, which a wide screen never showed (Jan 2027).
 export const SCREENS = {
   dark: { name: 'laptop, dark', dark: true, viewport: { width: 1520, height: 800 } },
-  light: { name: 'laptop, light', taps: false, viewport: { width: 1520, height: 800 } },
+  light: { name: 'small laptop, light', taps: false, viewport: { width: 1366, height: 768 } },
   phone: { name: 'phone, dark', taps: true, dark: true, phone: true, viewport: { width: 390, height: 800 } }
 };
 export const PARTS = ['home', 'analysis', 'calculator', 'settings', 'zone', 'fib', 'trendline', 'auto'];
@@ -67,6 +68,8 @@ function look(odd) {
     if (box) { const q = box[0].getBoundingClientRect(); if (/hidden|clip/.test(box[1].overflowX) && box[1].textOverflow !== 'ellipsis' && q.width > 5 && (r.right > q.right + 3 || r.left < q.left - 3)) put('cut', say); }
     else if (r.right > W + 3 && r.left < W) put('cut', say);
   }
+  // A bar with no room: its figure stands over the next column.
+  document.querySelectorAll('.bk-b b').forEach(b => { const c = b.closest('td'); if (c && b.checkVisibility() && (b.getBoundingClientRect().right > c.getBoundingClientRect().right + 3 || b.parentElement.clientWidth < 24)) put('cut', 'the bar of ' + b.textContent.trim()); });
   // A control in lakky's words, never its name in the code: the words beside it on the page.
   const beside = q => {
     const own = q.labels && q.labels[0] && q.labels[0].innerText;
