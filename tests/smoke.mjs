@@ -17529,6 +17529,15 @@ async function screenCheckRun() {
     // A page that opens to nothing, as Day's trades did.
     await h.page.evaluate(() => { document.getElementById('view-calculator').innerHTML = '<div><button data-vwb="a" aria-pressed="true">Day</button></div>'; });
     check((await walkPart(h, 'calculator', { patience: 400 })).out.some(o => o.kind === 'empty'), 'an empty page is found');
+    // Pages behind the Backtest report's buttons, a second row of them, and a folded line are all opened (v.489).
+    await h.page.evaluate(() => {
+      const v = document.getElementById('view-calculator'); window.planted = [];
+      const draw = (a, b) => { v.innerHTML = ['sum', 'when'].map(k => `<button data-cx="${k}" aria-pressed="${a === k}">${k}</button>`).join('') + (a === 'when' ? ['year', 'day'].map(k => `<button data-cx="${k}" aria-pressed="${b === k}">${k}</button>`).join('') : '') + `<p>The words of the page ${a} ${b || ''} are long enough.</p><button data-vwf="x" aria-expanded="false">fold</button>` + (b === 'day' ? '<p>Total NaN</p>' : '');
+        v.querySelectorAll('[data-cx]').forEach(x => { x.onclick = () => { const k = x.dataset.cx; window.planted.push(k); draw(/sum|when/.test(k) ? k : 'when', /sum|when/.test(k) ? '' : k); }; }); v.querySelector('[data-vwf]').onclick = e => { e.target.setAttribute('aria-expanded', 'true'); window.planted.push('fold'); }; };
+      draw('sum');
+    });
+    const deep = await walkPart(h, 'calculator', { patience: 400, taps: false }), went = await h.page.evaluate(() => [...new Set(window.planted)].sort().join());
+    check(went === 'day,fold,sum,when,year' && deep.out.length === 1 && deep.out[0].where === 'Calculator > when > day', 'a page behind a second row of buttons: ' + went + ' ' + JSON.stringify(deep.out));
     // On a phone: a title under the clock, a box that zooms the page, a closed list that is cut off.
     await h.close(); h = await openLive({ file, token: 't', repo: 'victus/sync', answer: () => ({ status: 404, body: '{}' }), dark: true, phone: true, viewport: { width: 390, height: 800 } });
     const ph = await walkPart(h, 'calculator', { patience: 400, taps: false });

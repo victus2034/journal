@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.487">
+  <meta name="app-version" content="2026-12-31.489">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18835,10 +18835,10 @@
       const wdOn = d.wd === true, wm = DEMO_WD_MODES.some(x => x.k === d.wdMode) ? d.wdMode : 'start';
       const wdForm = '<div id="sigDemoWdForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
         + '<div>' + lab('Withdrawals') + seg(segBtn(!wdOn, 'Off', 'demoWd(false)', 'data-wd="0"') + segBtn(wdOn, 'On', 'demoWd(true)', 'data-wd="1"')) + '</div>'
-        + (wdOn ? '<div>' + lab('When balance reaches') + '<div class="flex items-center gap-1.5"><span class="text-slate-500">' + sym + '</span><input type="number" id="sigDemoWdAt" step="any" min="0" inputmode="decimal" value="' + val(d.wdAt) + '" oninput="demoSet(\'wdAt\', this.value)" style="width:110px" class="' + box + '"></div></div>'
+        + (wdOn ? '<div>' + lab('When balance reaches') + '<div class="flex items-center gap-1.5"><span class="text-slate-500">' + sym + '</span><input type="number" id="sigDemoWdAt" aria-label="When the balance reaches" step="any" min="0" inputmode="decimal" value="' + val(d.wdAt) + '" oninput="demoSet(\'wdAt\', this.value)" style="width:110px" class="' + box + '"></div></div>'
           + '<div>' + lab('Withdraw') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(DEMO_WD_MODES.map(x => segBtn(wm === x.k, x.k === 'fixed' ? 'Fixed ' + sym : esc(x.label), "demoSet('wdMode','" + x.k + "')", 'data-wdmode="' + x.k + '"')).join(''))
-            + (wm === 'fixed' ? '<input type="number" id="sigDemoWdAmt" step="any" min="0" inputmode="decimal" value="' + val(d.wdFixed) + '" oninput="demoSet(\'wdFixed\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">' + sym + '</span>'
-              : wm === 'pct' ? '<input type="number" id="sigDemoWdAmt" step="any" min="0" max="100" inputmode="decimal" value="' + val(d.wdPct) + '" oninput="demoSet(\'wdPct\', this.value)" style="width:70px" class="' + box + '"><span class="text-slate-500">%</span>' : '')
+            + (wm === 'fixed' ? '<input type="number" id="sigDemoWdAmt" aria-label="How much to take out" step="any" min="0" inputmode="decimal" value="' + val(d.wdFixed) + '" oninput="demoSet(\'wdFixed\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">' + sym + '</span>'
+              : wm === 'pct' ? '<input type="number" id="sigDemoWdAmt" aria-label="How much to take out" step="any" min="0" max="100" inputmode="decimal" value="' + val(d.wdPct) + '" oninput="demoSet(\'wdPct\', this.value)" style="width:70px" class="' + box + '"><span class="text-slate-500">%</span>' : '')
             + '</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Take money out each time the balance reaches a target, then trade on from what is left.</p>')
         + '</div>';
@@ -18852,6 +18852,9 @@
     // The Demo's Settings with Auto trade's rules on (v.380, lakky: "easy to use as we have in filters"): a line per rule in the
     // look of the filter rows, what it does in plain words with this account's money, and at the right what it did to the result: this
     // run against the same one with that rule off. Every pick stays in the Demo (demoRule).
+    // What each number box of the Demo account's settings is, for a screen reader (the words beside it are not tied to it).
+    const DEMO_BOX = { sigDemoStart: 'Starting balance', sigDemoRisk: 'Risk per trade', sigDemoRuleRisk: 'Risk a trade', sigDemoMinStop: 'Smallest stop, %', sigDemoMk: 'Maker fee, %', sigDemoTk: 'Taker fee, %', sigDemoUpAdd: 'Raise the risk by',
+      sigDemoUpGrow: 'Capital growth for a step, %', sigDemoUpPct: 'Risk at each step, %', sigDemoUpRise: 'Raise the risk by, %', sigDemoUpStep: 'Capital for a step', sigDemoWdAmt: 'How much to take out', sigDemoWdAt: 'When the balance reaches' };
     // Each line: k = its rule, l = name, c = controls, t = the words, x = what it did.
     function demoBotRows(cfg, run, rows) {
       const d = demoRaw(), B = cfg.bot, L = demoBotOf(cfg.cur, true), sym = curSym(cfg.cur), W = run ? run.why : {}, T = run ? run.trades : [];
@@ -18859,7 +18862,7 @@
       const chip = (on, lab, fn, k, v, sub) => '<button type="button" class="dr-b' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" data-drk="' + k + '" data-drv="' + v + '" onclick="' + fn + '">' + lab + (sub ? ' <small>' + esc(sub) + '</small>' : '') + '</button>';
       // The usual picks, with the live bot's and the one picked here among them.
       const picks = (k, list, lab, sub) => botListWith(botListWith(list, L[k]), B[k]).map(v => chip(B[k] === v, v ? lab(v) : 'Off', "demoRule('" + k + "'," + v + ")", k, v, v && sub && okRisk ? sub(v) : '')).join('');
-      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
+      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" aria-label="' + (DEMO_BOX[id] || '') + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
       const eff = (dv, dn, sub) => Math.abs(dv) < cfg.start * 1e-6 && !dn ? '<i>No effect here</i>' : '<b class="pl-' + (dv < 0 ? 'neg' : 'pos') + '">' + signedMoney(dv, cfg.cur, cfg.cur === 'INR' && Math.abs(dv) >= 100 ? 0 : 2) + '</b><i>' + (sub || (dn ? few(Math.abs(dn), (dn < 0 ? 'fewer' : 'more') + ' trade') : 'same trades')) + '</i>';
       const play = (o, b) => demoRun(rows, Object.assign({}, cfg, o, { bot: Object.assign({}, B, b) }));
       const did = (on, o, b) => { if (!run) return ''; if (!on) return '<i>Off</i>'; const r = play(o, b); return eff(run.total - r.total, T.length - r.trades.length); };
@@ -18957,7 +18960,7 @@
     function demoOwnRows(cfg, run) {
       const d = demoRaw(), sym = curSym(cfg.cur), R = [], m = v => money(v, cfg.cur, cfg.cur === 'INR' && Math.abs(v) >= 100 ? 0 : 2), few = (x, w) => Number(x).toLocaleString('en-US') + ' ' + w + (x === 1 ? '' : 's');
       const chip = (on, lab, fn, k, v, sub) => '<button type="button" class="dr-b' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" data-drk="' + k + '" data-drv="' + v + '" onclick="' + fn + '">' + lab + (sub ? ' <small>' + esc(sub) + '</small>' : '') + '</button>';
-      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
+      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" aria-label="' + (DEMO_BOX[id] || '') + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
       const add = (g, k, l, c, t, x, v) => R.push({ g, k, l, c, t: t || '', x: x || '', v }), pct = cfg.mode === 'pct', u1 = cfg.broker === 'coindcx' ? 'min order' : 'contract';
       add('', 'bot', 'Rules', '<span id="sigDemoBotForm" class="dr-c">' + demoFromChips(chip) + '</span>', 'Your own settings, with none of the live bot\'s limits.');
       add('', 'start', 'Starting balance', chip(cfg.cur === 'USD', '$', "demoSet('cur','USD')", 'cur', 'USD') + chip(cfg.cur === 'INR', '₹', "demoSet('cur','INR')", 'cur', 'INR') + box('sigDemoStart', d.start, "demoSet('start', this.value)", 110));
@@ -20151,7 +20154,7 @@
     const EST_BOX = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
     function estLongBox(box) {
       const e = estRaw();
-      return '<input type="number" id="sigEstN" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
+      return '<input type="number" id="sigEstN" aria-label="How long" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
         + '<select id="sigEstU" onchange="estSet(\'u\', this.value)" class="' + box + '">' + EST_UNITS.map(u => '<option value="' + u.k + '"' + (e.u === u.k ? ' selected' : '') + '>' + u.label + '</option>').join('') + '</select>';
     }
     function renderSigEstNow() {
@@ -33006,7 +33009,7 @@
         // a money setting is typed in the journal's currency and kept in USDT (4 decimals)
         const L = BOT_LIMITS[key], m = BOT_MONEY_KEYS.indexOf(key) !== -1, fx = m ? botFx() : 1, strat = m && key !== "risk";
         const shown = botNumOk(v) && !(strat && !v) ? +(v * fx).toFixed(m ? 2 : 4) : '';
-        const box = '<input type="number" inputmode="decimal" data-botfield="' + key + '" value="' + shown + '" min="' + +(L[0] * fx).toFixed(2) + '" max="' + +(L[1] * fx).toFixed(2) + '" step="' + (m && fx !== 1 ? 1 : L[2]) + '"'
+        const box = '<input type="number" inputmode="decimal" data-botfield="' + key + '" aria-label="' + esc(BOT_LABEL[key] || '') + '" value="' + shown + '" min="' + +(L[0] * fx).toFixed(2) + '" max="' + +(L[1] * fx).toFixed(2) + '" step="' + (m && fx !== 1 ? 1 : L[2]) + '"'
           + (strat ? ' placeholder="' + esc(botMoney(w.cfg.risk)) + '"' : '') + ' onchange="botSetNum(\'' + key + '\',this.value)" class="' + inp + (bad ? ' border-rose-500' : dk ? ' border-amber-500' : '') + '">', u = '<span class="text-slate-500">' + esc(m ? curSym(viewCur()) : unit || '') + '</span>';
         ctl = lim ? '<span class="bl-in">' + u + box + '</span>' : box + u;
       }
@@ -33922,6 +33925,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.489', pr: 0, title: 'The weekly check opens every page', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.'] },
       { v: '2026-12-31.487', pr: 392, title: 'iPhone: the top bar is back', pts: ['In the home-screen app the bar with the page name, your account, the balance and the theme button was hidden under the clock. It now starts below it. On its side, the menu keeps clear of the notch.', 'Tapping the search and list boxes in Alert log, Analysis and Auto trade no longer zooms the page in, and the month on Home is not cut off.', 'The weekly screen check looks for all three on the phone.'] },
       { v: '2026-12-31.486', pr: 389, title: 'Clearer screen check message', pts: ['The weekly screen check\'s phone message says in plain words what is wrong and where, joins the same fault on S/R, Fib and Trendline into one line, and says you have nothing to do.', 'The check now also taps the buttons on the phone size. Light mode is still only looked at.'] },
       { v: '2026-12-31.484', pr: 387, title: 'Crypto / Indian switches faster', pts: ['On a computer the other market now stays ready in memory, so a switch no longer reads all its alerts from the disk and works everything out again: 2 to 4 times faster on your data.', 'The button turns at once when you tap it. Every page still works on one market only, and a phone reads the other one from the device as before.'] },
