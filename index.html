@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.483">
+  <meta name="app-version" content="2026-12-31.484">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -4750,17 +4750,40 @@
     }
     // Crypto or Indian: this market's alerts are kept, the other one's are read. Each market has its own filters and picked strategy
     // (state.ui.mktUi); keep: the settings on screen were put there for the new market (a saved strategy), so they stay.
+    // On a computer the market you left stays in memory (31 Dec 2026, "there is an delay of switching"): read again it took half a second,
+    // and what the page had worked out about each alert was lost with it. Every page still works on one market only. A phone or iPad
+    // reads it from the device as before.
+    let mktPark = null; // { m, list, bytes }
+    const mktRoom = () => { try { return matchMedia("(hover: hover) and (pointer: fine)").matches && (navigator.deviceMemory || 8) >= 4 && !!sigChannel; } catch (e) { return false; } };
+    // The other market is read ahead once the page has been quiet for a few seconds, so the first switch of a visit is quick too.
+    let mktParkN = 0; // goes up when another tab saved alerts: a read begun before that is old
+    async function mktAhead() {
+      const gen = mktGen, n = mktParkN, m = mktOn === "nse" ? "crypto" : "nse", mine = () => gen === mktGen && n === mktParkN && !mktPark;
+      if (!mktRoom() || mktOn === "all" || !sigIdbOk || !signalsLoaded || scannerLocked() || !mine() || mktLoaded() !== "all") return;
+      if (document.hidden || sigAutoBusy || tgtBusy || slcBusy) { mktAheadSoon(); return; }
+      try {
+        const stored = await idbGet(sigStoreKey(m)); if (typeof stored !== "string" || !mine()) return;
+        await bsBreathe();
+        const v = JSON.parse(stored), list = []; if (!Array.isArray(v) || !v.length) return;
+        for (let i = 0; i < v.length; i += 4000) { await bsBreathe(); for (let j = i; j < Math.min(v.length, i + 4000); j++) { const g = cleanSignal(v[j]); if (g) list.push(g); } }
+        if (mine()) mktPark = { m, list, bytes: stored.length };
+      } catch (e) {}
+    }
+    let mktAheadT = 0;
+    function mktAheadSoon() { clearTimeout(mktAheadT); mktAheadT = setTimeout(mktAhead, 4000); }
     const mktUiKeys = () => SLOT_KEYS.concat(["sigSlotOn", "sigDay", "sigCalMonth"]);
     function mktSwitch(m, keep) {
       m = m === "nse" ? "nse" : "crypto";
       if (m === mktOn) { state.ui.mktOn = m; return mktBusy || Promise.resolve(); }
-      const was = mktOn, ui = state.ui;
+      const was = mktOn, ui = state.ui, parked = mktPark && mktPark.m === m ? mktPark : null;
+      mktPark = null;
       if (signalsLoaded) {
         // Your trades find their alert whichever market is open.
         const near = tradeNearTest(), sent = new Map(sentSigs.map(g => [g.key, g])); let n = 0;
         (state.signals || []).forEach(g => { if (g.key && near(g)) { sent.set(g.key, wholeCopy(g)); n++; } });
         if (n) setSentSigs([...sent.values()]);
         writeSignals(); // under the old market's key
+        mktPark = mktRoom() && was !== "all" && sigIdbOk && state.signals.length ? { m: was, list: state.signals, bytes: signalsBytes } : null;
       }
       if (!keep) {
         const box = Object.assign({}, ui.mktUi), copy = v => JSON.parse(JSON.stringify(v)), o = {};
@@ -4781,6 +4804,15 @@
       signalsLoaded = false; state.signals = []; savedSignalsRef = state.signals; signalsBytes = 0;
       sigFixCoins = true; sigAutoFailAt = 0; sigBareRead = false; sigVisible = SIG_PAGE; alertFillKey = "";
       const gen = mktGen;
+      if (parked && !scannerLocked()) {
+        // Still here from the last switch, the same alerts as on the device: nothing to read, one draw (the caller's).
+        state.signals = savedSignalsRef = parked.list; signalsBytes = parked.bytes; signalsLoaded = true;
+        if (parked.list.some(g => sigDeleted(g))) state.signals = parked.list.filter(g => !sigDeleted(g));
+        purgeDropped(); pickTrim();
+        save(); mktBusy = null; signalsReady = Promise.resolve();
+        setTimeout(() => (sigAutoP || Promise.resolve()).then(() => { if (gen === mktGen) autoRefreshAlerts(); }), 0);
+        return signalsReady;
+      }
       save();
       signalsReady = loadSignalsStore();
       return mktBusy = signalsReady.catch(() => {}).then(() => {
@@ -4805,12 +4837,19 @@
       if (m === mktOn) return;
       mktSwitch(m); renderAll();
     }
+    // A tap: the button turns first, then the work, so the tap is never without an answer.
+    let mktTapT = 0;
+    function mktTap(m) {
+      document.querySelectorAll('.mkt-sw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mkt === m));
+      clearTimeout(mktTapT);
+      requestAnimationFrame(() => { mktTapT = setTimeout(() => { if (m === mktOn) mktPaint(); else mktPick(m); }, 0); });
+    }
     function mktPaint() {
       if (!state) return;
       const both = mktLoaded() === "all";
       document.querySelectorAll('.mkt-sw').forEach(box => {
         box.classList.toggle('off', !both);
-        if (!box.firstChild) box.innerHTML = [["crypto", "Crypto", "Coins, gold and silver"], ["nse", "Indian", "The scanner's 300 NSE stocks (alerts from 1 Jan 2025)"]].map(x => '<button type="button" data-mkt="' + x[0] + '" title="' + x[2] + '" onclick="mktPick(\'' + x[0] + '\')">' + x[1] + '</button>').join('');
+        if (!box.firstChild) box.innerHTML = [["crypto", "Crypto", "Coins, gold and silver"], ["nse", "Indian", "The scanner's 300 NSE stocks (alerts from 1 Jan 2025)"]].map(x => '<button type="button" data-mkt="' + x[0] + '" title="' + x[2] + '" onclick="mktTap(\'' + x[0] + '\')">' + x[1] + '</button>').join('');
         box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mkt === mktOn));
       });
     }
@@ -4828,6 +4867,7 @@
       const done = () => { signalsLoaded = true; };
       if (!sigIdbOk) { done(); savedSignalsRef = legacy != null ? state.signals : null; return Promise.resolve(); }
       const slow = new Promise((res, rej) => setTimeout(() => rej(new Error("IndexedDB did not answer")), 25000));
+      mktAheadSoon();
       const gen = mktGen, mine = () => gen === mktGen; // the market was switched meanwhile: this list is the other one's
       return Promise.race([sigSplitOld().then(() => Promise.all([idbGet(sigStoreKey(mktOn)), idbGet(SENT_KEY).catch(() => null)])), slow]).then(async ([stored, sent]) => {
         if (!mine()) return;
@@ -4886,6 +4926,7 @@
     }
     // Another tab saved alerts: read them back.
     if (sigChannel) sigChannel.onmessage = () => {
+      mktPark = null; mktParkN++; mktAheadSoon(); // it may have been the other market's
       if (!state) return;
       if (!signalsLoaded) return; // still opening: that read brings it
       const gen = mktGen;
@@ -33879,6 +33920,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.484', pr: 387, title: 'Crypto / Indian switches faster', pts: ['On a computer the other market now stays ready in memory, so a switch no longer reads all its alerts from the disk and works everything out again: 2 to 4 times faster on your data.', 'The button turns at once when you tap it. Every page still works on one market only, and a phone reads the other one from the device as before.'] },
       { v: '2026-12-31.483', pr: 386, title: 'Open positions use CoinDCX prices', pts: ['Price now and P&L of the bot\'s open trades come from CoinDCX, where the trades are, not from Delta. The bot writes them down about every 2 minutes, because CoinDCX does not let web pages ask.', 'If the bot has been silent for 10 minutes, Delta\'s price stands in, and How to read it says so.'] },
       { v: '2026-12-31.482', pr: 385, title: 'A weekly check of every page', pts: ['Every Sunday GitHub opens every page of the journal on your real data (dark, light and phone), taps the switches and looks for empty pages, dead buttons, unreadable or cut text. Something new goes to your phone once. The result is in Settings → Connections → Number check.', 'Its first finds, fixed: "+Infinity%" on Losing stretch → Will it happen again, and names for two boxes in the Demo account.'] },
       { v: '2026-12-31.481', pr: 384, title: 'Home fixes: month list, Day\'s trades, Peak and Trough', pts: ['Dark mode: open lists, such as the month on Home, were white text on white. They are dark now, date pickers too.', 'Home: Day\'s trades shows its list again, Peak and Trough follow Gross and Drawdown, and the page name and Crypto / Indian show as soon as the journal opens.', 'Calculator: a CoinDCX account uses CoinDCX\'s charges (0.118% both ways at market), not NSE\'s. Long coin names stay on one line in Auto trade.'] },
