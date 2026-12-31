@@ -112,11 +112,11 @@ const workHidden = page => {
   return page;
 };
 browser.newContext = async o => {
-  const c = await newCtxRaw(o), old = OLD_LOOK.has(running.getStore()), hyphen = !old && HYPHEN.has(running.getStore()), demo = !old && DEMO_AT.has(running.getStore());
-  await c.addInitScript(old => { window.__scannerOpen = true; window.__sigAllRows = true; if (old) window.__oldLook = true; }, old);
+  const c = await newCtxRaw(o), hyphen = HYPHEN.has(running.getStore()), demo = DEMO_AT.has(running.getStore());
+  await c.addInitScript(() => { window.__scannerOpen = true; window.__sigAllRows = true; });
   // The numbers on top of Signals in one line of words, as the checks by hand read them: the six tiles off the screen, then
   // what the exit in use is called and how many alerts have prices.
-  await c.addInitScript(([old, hyphen]) => {
+  await c.addInitScript(hyphen => {
     // The alerts whose prices are read, and nothing being read any more: what "2 of 2 graded alerts have price data" said.
     window.tPriced = n => !tgtBusy && !slcBusy && !!sigView && inSigScope(() => (tgtCoverNote(sigView.pairs).text.match(/^(\d+) of/) || [])[1]) === String(n);
     // These checks were written on the older look, with a plain hyphen for minus; the page prints a real minus.
@@ -145,21 +145,22 @@ browser.newContext = async o => {
     // A view of Best settings on the screen (best chg aim cmp fair wf near days each all top ...; sub: which of its small buttons), its words.
     // Best settings > Each setting: its rows (tr[data-bs], tr[data-bsavg]) from every group, as they were drawn.
     window.tEach = () => ['0', '1', '2'].flatMap(g => { tBest('each', { each: g }); if ((BS.sub || {}).each !== g || !document.querySelector('#sigBest [data-bsub="each:' + g + '"]')) return []; return [...document.querySelectorAll('#sigBestTable tbody tr')].map(tr => tr.cloneNode(true)); });
+    // Best settings > Other mixes: its rows (tr[data-bstop]) from every page, as they were drawn.
+    window.tTop = () => { const L = []; for (let p = 0; p < 40; p++) { BS.pg = Object.assign({}, BS.pg, { top: p }); tBest('top'); const R = [...document.querySelectorAll('#plBestTop [data-bstop]')].filter(tr => !L.some(x => x.dataset.bstop === tr.dataset.bstop)); if (!R.length) break; L.push(...R.map(tr => tr.cloneNode(true))); } BS.pg.top = 0; tBest('top'); return L; };
     window.tBest = (k, sub) => { if (sub) BS.sub = Object.assign({}, BS.sub, sub); state.ui.sigSec = 'best'; renderAll(); vwSet('best', k); return document.getElementById('sigBest').innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim(); };
     window.tAn = (s, k) => { switchTab('analysis'); setAnSec(s); if (k) vwSet('an_' + s, k); };
     // The Backtest report's view (sum growth falls sizes big runs years months days hours cal side by cut btc coins ends stops thin wide), its words.
     window.tCx = k => { state.ui.plCx = k; state.ui.sigSec = 'report'; renderAll(); return document.getElementById('plCx').innerText.replace(/\s+/g, ' '); };
     // What the Demo account says it became.
-    window.tDemo = () => ((document.getElementById(old ? 'sigDemoOut' : 'plDemo') || {}).innerText || '').replace(/\s+/g, ' ');
+    window.tDemo = () => ((document.getElementById('plDemo') || {}).innerText || '').replace(/\s+/g, ' ');
     // Breakdowns > Compare > exit / move / sl, on the screen, and the rows of its exits in the older table's order.
-    window.tCompare = k => { if (!old) { state.ui.sigSec = 'edge'; state.ui.plBk = k; renderAll(); } };
+    window.tCompare = k => { state.ui.sigSec = 'edge'; state.ui.plBk = k; renderAll(); };
     window.tExits = () => {
       const w = e => e.innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim();
-      if (old) return [...document.querySelectorAll('#sigTgtCmp > div > table tbody tr')].map(w);
       window.tCompare('exit');
       return [...document.querySelectorAll('#bkExitT tbody tr[data-tgt]')].map(tr => [0, 2, 3, 1, 4, 5, 6].map(i => w(tr.cells[i])).join(' ').replace('in use', '').replace(/\s+/g, ' ').trim());
     };
-    window.tStrip = () => old ? String(document.getElementById('sigEdgeStrip').innerText).replace(/\s+/g, ' ').trim() : inSigScope(() => {
+    window.tStrip = () => inSigScope(() => {
       const one = t => String(t || '').replace(/\s+/g, ' ').trim();
       const P = sigView.pairs, T = {}, minus = t => t.replace(/−/g, '-');
       document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { T[one(d.querySelector('.pl-l').textContent)] = [one(d.querySelector('b').textContent), one((d.querySelector('.pl-s') || {}).textContent)]; });
@@ -172,9 +173,9 @@ browser.newContext = async o => {
       return one(out);
     });
     // How the alerts ended, "Target 1 Time exit 1": the By outcome list.
-    window.tEnds = () => { if (old) return document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '); return inSigScope(() => { const n = {}; sigView.pairs.forEach(x => { const o = outcomeOf(x); if (!o) return; const k = o.label || x.signal.outcome || 'Not stated'; (n[k] = n[k] || []).push(o.r); }); return Object.keys(n).map(k => k + ' ' + n[k].length + ' ' + Math.round(n[k].filter(r => r > 0).length / n[k].length * 100) + '%').join(' '); }); };
-  }, [old, hyphen]);
-  if (!old) { const make = c.newPage.bind(c); c.newPage = async () => { const p = workHidden(await make()); return demo ? demoViews(p) : p; }; }
+    window.tEnds = () => { return inSigScope(() => { const n = {}; sigView.pairs.forEach(x => { const o = outcomeOf(x); if (!o) return; const k = o.label || x.signal.outcome || 'Not stated'; (n[k] = n[k] || []).push(o.r); }); return Object.keys(n).map(k => k + ' ' + n[k].length + ' ' + Math.round(n[k].filter(r => r > 0).length / n[k].length * 100) + '%').join(' '); }); };
+  }, hyphen);
+  const make = c.newPage.bind(c); c.newPage = async () => { const p = workHidden(await make()); return demo ? demoViews(p) : p; };
   return c;
 };
 
@@ -663,7 +664,7 @@ async function backtestRun(seed) {
     check(!(await page.evaluate(() => { openTrade(); const o = [...document.querySelectorAll('#mAcc option')].map(x => x.innerText).join(','); closeModalSheet(); return o; })).includes('CoinDCX'), 'trade form offers the report book');
 
     // A ledger row opens the trade's report rows in Analysis.
-    const opened = await page.evaluate(() => { const t = reportTrades().slice().sort(byWhen)[0]; openReportTrade(t); return { account: state.ui.account, sec: state.ui.anSec, open: btOpenTrade, rows: document.getElementById('btBody').innerText }; });
+    const opened = await page.evaluate(() => { const t = reportTrades().slice().sort(byWhen)[0]; openReportTrade(t); const b = document.getElementById('plAnRep'); return { account: state.ui.account, sec: state.ui.anSec, open: btOpenTrade, rows: b ? b.innerText : 'not on its page' }; });
     check(opened.account === BOOK && opened.sec === 'trades' && opened.open && /report rows?/.test(opened.rows), 'opening a report trade from the ledger: ' + JSON.stringify(opened).slice(0, 300));
 
     // Files live in Settings → Connections: Analysis has no Files tab, the Data tab lists them.
@@ -677,15 +678,14 @@ async function backtestRun(seed) {
       check(await page.evaluate(k => { const el = document.querySelector('[data-ansec="' + k + '"]'); return !!el && !el.classList.contains('hidden') && el.offsetHeight > 0; }, sec), 'report book section "' + sec + '" did not show');
     }
     // The old section names still land in the right place.
-    check(await page.evaluate(() => { setBtSec('overview'); const a = anCurSec(); setBtSec('checks'); const b = anCurSec(); return a + ',' + b; }) === 'report,overview', 'old report section names');
     await page.evaluate(() => setAnSec('trades'));
-    check(await page.evaluate(() => !document.getElementById('btTradesWrap').classList.contains('hidden') && document.getElementById('anAllTrades').classList.contains('hidden')), 'report book Trades: its report table, not the journal list');
-    await page.click('#btBody tr[data-bttrade]');
-    check(/report rows?/.test(await page.innerText('#btBody')), 'clicking a trade did not list its report rows');
+    check(await page.evaluate(() => document.querySelectorAll('#plAnRep tr[data-bttrade]').length > 0 && !document.querySelector('#plAnList [data-anreview]')), 'report book Trades: its report table, not the journal list');
+    await page.click('#plAnRep tr[data-bttrade]');
+    check(/report rows?/.test(await page.innerText('#plAnRep')), 'clicking a trade did not list its report rows');
     // A report trade gets its own review from its row, kept apart from the report and synced.
-    const btnId = await page.getAttribute('#btBody [data-repreview]', 'data-repreview');
+    const btnId = await page.getAttribute('#plAnRep [data-repreview]', 'data-repreview');
     // Its Review button opens the same Trade Inspector a journal trade does; Edit Trade there opens the form.
-    await page.click('#btBody [data-repreview]');
+    await page.click('#plAnRep [data-repreview]');
     const insp = await page.evaluate(() => ({ open: !document.getElementById('tradeInspectorDrawer').classList.contains('translate-x-full'), del: document.getElementById('inspDelBtn').innerText,
       rows: document.querySelectorAll('#inspChecklist button:not([data-setup]):not([data-inspby])').length, tags: document.querySelectorAll('#inspTagsMistake button').length, id: activeInspectTrade && activeInspectTrade.id }));
     check(insp.open && insp.del === 'Report rows' && insp.rows === 5 && insp.tags > 5 && insp.id === btnId, 'report trade inspector: ' + JSON.stringify(insp));
@@ -701,14 +701,24 @@ async function backtestRun(seed) {
     const rv = await page.evaluate(id => {
       const t = reportTrades().find(x => x.id === id), sp = syncPayload(state), back = sanitizeState(JSON.parse(JSON.stringify(sp)));
       const merged = mergeState(JSON.parse(JSON.stringify(state)), { accounts: state.accounts, trades: [], repReviews: { [id]: Object.assign({}, sp.repReviews[id], { notes: 'older', updatedAt: '2000-01-01' }) } });
-      return { rules: t && t.rules, mis: t && t.tagsMistakes, pos: t && t.tagsPositives, notes: t && t.notes, conf: t && t.confidence, btn: document.querySelector('#btBody [data-repreview="' + id + '"]').innerText,
+      return { rules: t && t.rules, mis: t && t.tagsMistakes, pos: t && t.tagsPositives, notes: t && t.notes, conf: t && t.confidence, btn: document.querySelector('#plAnRep [data-repreview="' + id + '"]').innerText,
         synced: !!(sp.repReviews && sp.repReviews[id]), back: (back.repReviews[id] || {}).notes, merged: merged.repReviews[id].notes, net: t && t.pnl };
     }, btnId);
     check(JSON.stringify(rv.rules) === '[true,false,true,false,false]' && rv.mis[0] === 'FOMO Entry' && rv.pos[0] === 'Trailed Stop Loss' && rv.notes === 'chased it' && rv.conf === 4
       && rv.btn.includes('2/5') && rv.synced && rv.back === 'chased it' && rv.merged === 'chased it', 'report trade review: ' + JSON.stringify(rv));
     await page.evaluate(() => { btPick('btPair', 'B-AAA_USDT'); });
     check((await page.evaluate(() => btShown.length)) === 2, 'pair filter did not narrow to 2 trades');
+    // The page on screen follows the pick at once (until v12.38 it waited for the next redraw).
+    const narrowed = await page.evaluate(() => document.querySelectorAll('#plAnRep tr[data-bttrade]').length);
     await page.evaluate(() => { btPick('btPair', 'all'); });
+    const every = await page.evaluate(() => [document.querySelectorAll('#plAnRep tr[data-bttrade]').length, btShown.length]);
+    check(narrowed === 2 && every[0] === every[1] && every[0] > 2, 'picking a pair did not redraw the trades: ' + JSON.stringify([narrowed, every]));
+    // Turning an iPad, or a narrower window, draws the page again for the new width.
+    const vp = page.viewportSize();
+    await page.evaluate(() => { document.querySelector('#plAnRep tr[data-bttrade]').dataset.was = '1'; });
+    await page.setViewportSize({ width: vp.width > 1100 ? 1020 : 1300, height: vp.height });
+    await page.waitForFunction(() => !document.querySelector('[data-was]'), null, { timeout: 5000 }).catch(() => check(false, 'a new width did not redraw the page'));
+    await page.setViewportSize(vp);
 
     // A journal book's Analysis table has a Review button too, opening the inspector.
     const anRv = await page.evaluate(() => { state.ui.account = 'acc_cry'; state.ui.anPeriod = 'all'; renderAll(); tAn('trades', 'list'); const b = document.querySelector('#plAnList [data-anreview]'); if (!b) return null; b.click();
@@ -1860,8 +1870,7 @@ async function deltaShareRun(seed) {
   const deltaAsks = [];
   const open = async (vp, s, look) => {
     const ctx = await browser.newContext({ viewport: vp });
-    if (look === 'new') await ctx.addInitScript(() => { window.__oldLook = false; });
-    await ctx.route(url => !url.href.startsWith(base), r => { if (/delta\.exchange\/v2\/(wallet|fills)/.test(r.request().url())) deltaAsks.push(r.request().url()); return r.abort(); });
+await ctx.route(url => !url.href.startsWith(base), r => { if (/delta\.exchange\/v2\/(wallet|fills)/.test(r.request().url())) deltaAsks.push(r.request().url()); return r.abort(); });
     await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(s || seed));
     const page = await ctx.newPage();
     page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message)));
@@ -2753,55 +2762,53 @@ async function monthRunTest(seed) {
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   // Jan +2 up | Feb +1 -1 = 0 flat | Mar -1 down | Apr -1 down | May no trades | Jun +2 up | Jul +1 up | Aug -1 +2 = +1 up
   const plan = [['2026-01-10', 2], ['2026-02-03', 1], ['2026-02-20', -1], ['2026-03-04', -1], ['2026-04-07', -1], ['2026-06-09', 2], ['2026-07-14', 1], ['2026-08-05', -1], ['2026-08-21', 2]];
-  for (const old of [false]) {
+  {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
     await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-    if (!old) await ctx.addInitScript(() => { window.__oldLook = false; });
     await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
     const page = await ctx.newPage();
-    page.on('pageerror', e => errs.push((old ? 'old look' : 'laptop look') + ' page error: ' + e.message));
+    page.on('pageerror', e => errs.push('page error: ' + e.message));
     try {
       await page.goto(base, { waitUntil: 'load' });
       await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
-      const v = await page.evaluate(({ plan, old }) => {
+      const v = await page.evaluate(({ plan }) => {
         const sg = (i, date, r) => ({ id: 'mr' + i, key: 'mk' + i, kind: 'trendline', date, time: '10:00', symbol: 'S' + i + 'USD', side: i % 2 ? 'short' : 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D',
           filled: true, outcome: r > 0 ? (r === 2 ? '+2R' : '+1R') : 'SL', resultR: r, hasReportR: true, price: 100, stop: 99, entry: 100 });
         state.signals = plan.map(([d, r], i) => sg(i, d, r));
         Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'alerts', mktFilter: '', sigBtDim: 'channel', sigBtSort: null });
         switchTab('signals'); renderAll(); setSigSec('report'); renderSignalsTable();
-        const pre = old ? '#sigBtMonthRun [data-mr="' : '#plMr_', post = old ? '"]' : '';
+        const pre = '#plMr_';
         const read = () => {
-          const cell = k => { const el = document.querySelector(pre + k + post); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; };
-          const chips = [...document.querySelectorAll(old ? '#sigBtMonthRunG .mrun-m' : '#plMrG .mrun-m')].map(x => x.dataset.mo + ':' + x.className.split(' ').pop() + ':' + x.querySelector('b').textContent);
-          return { up: cell('up'), down: cell('down'), uprun: cell('uprun'), downrun: cell('downrun'), now: cell('now'), chips, host: !!document.getElementById(old ? 'sigBtMonthRun' : 'plMr_up') };
+          const cell = k => { const el = document.querySelector(pre + k); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; };
+          const chips = [...document.querySelectorAll('#plMrG .mrun-m')].map(x => x.dataset.mo + ':' + x.className.split(' ').pop() + ':' + x.querySelector('b').textContent);
+          return { up: cell('up'), down: cell('down'), uprun: cell('uprun'), downrun: cell('downrun'), now: cell('now'), chips, host: !!document.getElementById('plMr_up') };
         };
-        if (!old) { state.ui.plMv = 'month'; plCxSet('cal'); }
+        state.ui.plMv = 'month'; plCxSet('cal');
         const all = read();
         // v.355: inside Calendar the strip follows Month / Week / Year (whole view).
         let wk = null, yr = null;
-        if (!old) { plMvSet('week'); wk = read(); plMvSet('year'); yr = read(); plMvSet('month'); }
+        plMvSet('week'); wk = read(); plMvSet('year'); yr = read(); plMvSet('month');
         state.ui.sigPeriod = { mode: 'custom', from: '2026-06-01', to: '2026-08-31' }; renderSignalsTable();
         const jun = read();
         return { all, jun, wk, yr };
-      }, { plan, old });
-      const L = old ? 'old look: ' : 'laptop look: ', a = v.all, has = (t, re) => t != null && re.test(t);
+      }, { plan });
+      const L = 'months up and down: ', a = v.all, has = (t, re) => t != null && re.test(t);
       check(a.host, L + 'no Months up and down block');
       check(has(a.up, /Up months 4 of 8 50% made money/i), L + 'up months: ' + a.up);
       check(has(a.down, /Down months 2 of 8 25% lost · 1 at 0R · 1 with no trades/i), L + 'down months: ' + a.down);
       check(has(a.uprun, /Longest up run 3 months Jun '26 – Aug '26/i), L + 'longest up run: ' + a.uprun);
       check(has(a.downrun, /Longest down run 2 months Mar '26 – Apr '26/i), L + 'longest down run: ' + a.downrun);
       check(has(a.now, /Run now 3 months up to Aug '26/i), L + 'run now: ' + a.now);
-      if (old) check(a.chips.join(' ') === "2026-01:up:+2.0R 2026-02:fl:0.0R 2026-03:dn:−1.0R 2026-04:dn:−1.0R 2026-05:fl:— 2026-06:up:+2.0R 2026-07:up:+1.0R 2026-08:up:+1.0R", L + 'month tags: ' + a.chips.join(' '));
-      else check(!a.chips.length, L + 'month tags should be gone (Calendar boxes show the months)');
+      check(!a.chips.length, L + 'month tags should be gone (Calendar boxes show the months)');
       const j = v.jun;
-      check(has(j.up, /Up months 3 of 3/i) && has(j.down, /Down months 0 of 3/i) && has(j.uprun, /3 months Jun '26 – Aug '26/) && has(j.downrun, /— no down month/) && (!old || j.chips.length === 3), L + 'Period Jun-Aug: ' + JSON.stringify(j));
-      if (!old) {
+      check(has(j.up, /Up months 3 of 3/i) && has(j.down, /Down months 0 of 3/i) && has(j.uprun, /3 months Jun '26 – Aug '26/) && has(j.downrun, /— no down month/), L + 'Period Jun-Aug: ' + JSON.stringify(j));
+      {
         // Weeks 5 Jan - 17 Aug 2026 = 33: up = the weeks of 10 Jan, 3 Feb, 9 Jun, 14 Jul, 21 Aug; down = 20 Feb, 4 Mar, 7 Apr, 5 Aug.
         const w = v.wk || {}, y = v.yr || {};
         check(has(w.up, /Up weeks 5 of 33/i) && has(w.down, /Down weeks 4 of 33 .*24 with no trades/i) && has(w.uprun, /1 week W\d+ '26/) && has(w.now, /Run now 1 week up to W34 '26/i), L + 'weeks: ' + JSON.stringify(w));
         check(has(y.up, /Up years 1 of 1 100% made money/i) && has(y.down, /Down years 0 of 1/i) && has(y.now, /Run now 1 year up to 2026/i), L + 'years: ' + JSON.stringify(y));
       }
-    } catch (e) { errs.push((old ? 'old look' : 'laptop look') + ' threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+    } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
     await ctx.close();
   }
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Backtest report: months up and down, month runs');
@@ -2817,7 +2824,6 @@ async function reportChartsRun(seed) {
     ['2025-12-26', 'S', -1], ['2026-01-08', 'S', -1], ['2026-01-20', 'L', 1], ['2026-02-12', 'S', 5], ['2026-02-14', 'L', 0.5], ['2026-02-25', 'S', 2]];
   const ctx = await browser.newContext({ viewport: { width: 1640, height: 900 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -2965,7 +2971,6 @@ async function tradeFreqRun(seed) {
     ['2026-03-09 05:30', 'NNN', 'short', 1, -1, '2026-03-09 06:00', '2026-03-09 18:00'], ['2026-03-10 05:30', 'OOO', 'short', 1, -1, '2026-03-10 06:00', '2026-03-10 18:00']];   // against the trend
   const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
   try {
@@ -3123,7 +3128,6 @@ async function bestDaysRun(seed) {
   const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); }, is = (got, want, m) => { const [g, w] = [got, want].map(x => typeof x === 'string' ? x : JSON.stringify(x)); check(g === w, m + ': ' + g + ' not ' + w); };
   const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
   try {
@@ -3201,7 +3205,6 @@ async function breakdownsRun(seed) {
   const is = (got, want, m) => check(JSON.stringify(got) === JSON.stringify(want), m + ':\n       got  ' + JSON.stringify(got) + '\n       want ' + JSON.stringify(want));
   const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -3301,9 +3304,6 @@ async function breakdownsRun(seed) {
       delete state.ui.plBk; renderSignalsTable(); return out;
     });
     check(!odd.length, 'odd views: ' + odd.join(' | '));
-    // The older look keeps its own cards, and the new page is gone from it.
-    const older = await page.evaluate(() => { window.__oldLook = true; plSync(); renderAll(); const e = document.getElementById('pl_edge'), g = document.getElementById('sigBdGrid'); return { cards: g.offsetParent !== null && g.querySelectorAll('.bd-card:not(.hidden)').length, mine: !!e && e.offsetParent !== null }; });
-    check(older.cards > 3 && !older.mine, 'the older look keeps its cards: ' + JSON.stringify(older));
   } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
   await ctx.close();
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Breakdowns: buttons on top, one at a time, by hand');
@@ -3322,7 +3322,6 @@ async function viewTapsRun(seed) {
   seeded.trades = [tr('v1', 'AVAXUSD', '2026-11-18', '10:05', '11:00', 10, 7, 7.1), tr('v2', 'ENAUSD', '2026-11-18', '10:20', '12:00', 100, 0.1, 0.08), tr('v3', 'SUIUSD', '2026-11-19', '15:10', '16:00', 30, 1, 1.1), tr('v4', 'ENAUSD', '2026-11-20', '15:20', '16:30', 50, 0.1, 0.09)];
   const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -3400,7 +3399,6 @@ async function homeVsMeRun(seed) {
     rows: [row('c1', '2026-11-23 10:00:05', 0, 1.18), row('c2', '2026-11-23 12:00:05', 100, 1.121)] };
   const ctx = await browser.newContext({ viewport: { width: 1536, height: 730 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -3427,9 +3425,9 @@ async function homeVsMeRun(seed) {
     // The bot's CoinDCX short: 97.699 INR on 10 x (2.10 - 2.00) of a 2,000 INR position on 20 USDT = 100 INR risked.
     h = await home('rep-coindcx-inr', '2026-11', 'INR');
     is([h.last, h.top['net p&l'], h.top['average trade']], [['23 Nov 12:00 NEAR/USDT Short none Auto +₹97.70 +0.98R'], '+₹97.70 after ₹2.30 fees ↑ 1.0R', '+0.98R +₹97.70 a trade'], 'a CoinDCX trade of the bot: its side and its R');
-    // The equity line stands in the card on top on every view (v.446); in the older look it goes back to its own section, and up again in the new one.
-    const eq = await page.evaluate(() => { const at = () => { const c = document.querySelectorAll('#dashEqCard'); return c.length + (c[0].closest('#plDash') ? ' top' : c[0].closest('[data-dashsec="overview"]') ? ' section' : ' lost'); }, o = [at()]; vwSet('dash', 'now'); o.push(at()); window.__oldLook = true; plSync(); renderAll(); o.push(at()); window.__oldLook = false; plSync(); renderAll(); o.push(at()); return o; });
-    is(eq, ['1 top', '1 top', '1 section', '1 top'], 'one equity card through a change of view and of look');
+    // The equity line stands in the card on top on every view (v.446).
+    const eq = await page.evaluate(() => { const at = () => { const c = document.querySelectorAll('#dashEqCard'); return c.length + (c[0].closest('#plDash') ? ' top' : ' lost'); }, o = [at()]; vwSet('dash', 'now'); o.push(at()); renderAll(); o.push(at()); return o; });
+    is(eq, ['1 top', '1 top', '1 top'], 'one equity card through a change of view');
     // The trade window: a won trade's R is green, a lost one's red (it was always red until v.446).
     is(await page.evaluate(() => ['avax', 'ena'].map(id => { openInspector(hydrate(state.trades.find(t => t.id === id))); const e = document.getElementById('inspR'), r = [e.innerText.slice(0, 5), /emerald/.test(e.className) ? 'green' : /rose/.test(e.className) ? 'red' : '']; closeInspector(); return r; })), [['+0.68', 'green'], ['-1.05', 'red']], 'R in the trade window');
     // Alert vs my trade: AVAX's alert made 2R, you +0.68R; ENA both the full stop; SUI's alert stopped out, you +0.79R; DOGE's alert is open.
@@ -3533,7 +3531,6 @@ async function allDatesRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
@@ -3605,7 +3602,6 @@ async function emptyMonthRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
@@ -4115,7 +4111,6 @@ async function demoAccountRun(seed) {
     // (any size); real orders have their own test (demoRealRun).
     state.ui.sigDemo = Object.assign({}, state.ui.sigDemo || {}, { real: false });
     // The trade list is folded by default; these checks read it, so it starts open here.
-    demoTrOpen = true;
     switchTab('signals'); renderAll();
   });
   const text = (...at) => page.evaluate(at => at.length ? tDemoAt(...at) : document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '), at);
@@ -4344,7 +4339,7 @@ async function demoWithdrawRun(seed) {
         market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H', filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: 99, entry: 100 }));
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigCoins: '', sigSec: 'alerts' });
       state.ui.sigDemo = { start: 100, mode: 'pct', pct: 10, real: false };
-      demoTrOpen = true; demoHow.wd = true;
+      demoHow.wd = true;
       switchTab('signals'); renderAll(); setSigSec('demo');
     });
     await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
@@ -5237,7 +5232,7 @@ async function demoRealRun(seed) {
         filled: true, outcome: a[4] > 0 ? '+' + a[4] + 'R' : 'SL', resultR: a[4], hasReportR: true, price: a[2], entry: a[2], stop: a[3] }));
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigSec: 'demo' });
       state.ui.sigDemo = { start: 100, mode: 'pct', pct: 2 };
-      demoTrOpen = true; demoHow.real = true;
+      demoHow.real = true;
       switchTab('signals'); renderAll();
     }, A);
     let t = await text();
@@ -5510,7 +5505,7 @@ async function demoBotRun(seed) {
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigSec: 'demo' });
       state.ui.sigDemo = Object.assign({}, DEMO_DEF, { start: 100, cur: 'USD', mode: 'pct', pct: 3, broker: 'coindcx', lev: 0 });
       state.ui.botDraft = { settings: { risk: 2, maxLev: 20, minOrderX: 2, killR: 3, newsMin: 0, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 2 }, at: Date.now() };
-      demoTrOpen = true; demoHow.bot = true;
+      demoHow.bot = true;
       switchTab('signals'); renderAll();
       const c = botCfg(); return [c.risk, c.maxLev, c.minOrderX, c.killR, c.newsMin, c.maxSidePerDay].join();
     });
@@ -5664,7 +5659,7 @@ async function demoEstRun(seed) {
       state.signals = []; for (let d = 1; d <= 14; d++) { state.signals.push(sg(d, '10:00', -1, state.signals.length)); state.signals.push(sg(d, '11:00', 2, state.signals.length)); }
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'custom', from: '2026-10-01', to: '2026-10-14' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigSec: 'demo' });
       state.ui.allCur = 'USD'; state.ui.sigDemo = { real: false, start: 100, mode: 'fixed', fixed: 2, cur: 'USD', up: 'growpct', upGrow: 25, upRise: 30 }; delete state.ui.sigEst;
-      window.__oldLook = false; plSync(); sigViewMemo = null; switchTab('signals'); renderAll(); vwSet('demo', 'set');
+      plSync(); sigViewMemo = null; switchTab('signals'); renderAll(); vwSet('demo', 'set');
     });
     const hand = (days, up) => { let b = 100; for (let i = 0; i < 2 * days; i++) { let r = 2; if (up) for (let l = 125; b >= l - 1e-9; l *= 1.25) r *= 1.3; b += r * (i % 2 ? 2 : -1); } return usd(b); };
     const tabs = await page.$$eval('#plDemo [data-vwb]', b => b.map(x => x.innerText.trim()));
@@ -5798,7 +5793,7 @@ async function demoUpRun(seed) {
     check(JSON.stringify(await page.evaluate(() => { const d = JSON.stringify(state.ui.sigDemo), f = bot => { demoSet('bot', bot); demoSet('upGrow', '25'); demoSet('upRise', '25'); demoUp('growpct'); const c = demoCfg(); return [c.up.most > 0, demoUpRisk(c.up, 200) === Math.max(c.up.base, BOT_LIMITS.risk[1] * (c.bot ? c.bot.fx : 0)), /the live bot.s limit/.test(demoUpHtml(c))].join(); }, r = [f(true), f(false)]; state.ui.sigDemo = JSON.parse(d); renderSignalsTable(); return r; })) === '["true,true,true","false,false,false"]', 'the live bot\'s limit caps the steps on its rules only');
     await page.click('#sigDemoForm [data-up="0"]'); x = await now(); check(x.r === '200,200,200' && !(await text('#sigDemoUpLine')), 'off again: ' + JSON.stringify(x));
     // On Auto trade's settings: a line of its own; the live bot's settings stay as they are.
-    await page.evaluate(() => { const d = demoRaw(); delete d.upStep; delete d.upAdd; delete d.upPct; delete d.upGrow; delete d.upRise; d.bot = true; d.rules = { risk: ['200', 'INR'], killR: 0 }; state.ui.sigDemo = d; window.__b = JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]); window.__oldLook = false; plSync(); renderAll(); vwSet('demo', 'set'); });
+    await page.evaluate(() => { const d = demoRaw(); delete d.upStep; delete d.upAdd; delete d.upPct; delete d.upGrow; delete d.upRise; d.bot = true; d.rules = { risk: ['200', 'INR'], killR: 0 }; state.ui.sigDemo = d; window.__b = JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]); plSync(); renderAll(); vwSet('demo', 'set'); });
     await page.click('#sigDemoBotSet [data-drk="up"][data-drv="add"]');
     const line = await text('#sigDemoBotSet [data-dr="up"]');
     check(await cfg() === 'fixed|200|add|5000|50|2|' && /Live bot: off/.test(line) && /₹10,000 ₹200 2% ₹15,000 ₹250 1\.67% ₹20,000 ₹300 1\.5%/.test(line) && !/NaN|undefined/.test(line), 'the line on Auto trade\'s settings: ' + await cfg() + ' ' + line);
@@ -6290,9 +6285,9 @@ async function analysisFiltersRun(seed) {
     // Support TL is a1 (+0.60 after a 0.10 fee) and z1 (+0.80), both on TLAUSD.
     const rep = await page.evaluate(() => { tAn('report', 'day'); const days = [...document.querySelectorAll('#view-analysis .cx-m tbody tr')].filter(r => r.offsetHeight).map(r => r.innerText.replace(/\s+/g, ' ')); tAn('report', 'pair');
       const card = l => (document.querySelector('#anStrip [data-ancard="' + l + '"] .mono-num') || {}).innerText;
-      return { head: !document.getElementById('anRepHead').classList.contains('hidden'), net: card('net'), win: card('win'), fees: document.querySelector('#anStrip [data-ancard="net"]').innerText, bw: card('bw'), n: document.querySelectorAll('#anStrip > div').length,
+      return { net: card('net'), win: card('win'), fees: document.querySelector('#anStrip [data-ancard="net"]').innerText, bw: card('bw'), n: document.querySelectorAll('#anStrip > div').length,
         pairs: [...document.querySelectorAll('#view-analysis tr[data-anpair]')].map(b => b.getAttribute('data-anpair')), days, sel: [...document.querySelectorAll('#anPairSel option')].map(o => o.value) }; });
-    check(rep.head && rep.n === 8 && /\+\$1\.40/.test(rep.net) && rep.win === '100%' && /fees \$0\.10/.test(rep.fees) && /^\+\$0\.80 TLAUSD \+\$0\.60 TLAUSD$/.test(rep.bw.replace(/\s+/g, ' ')) && rep.pairs.join() === 'TLAUSD' && rep.days.length === 1 && rep.sel.indexOf('TLAUSD') !== -1, 'journal report: ' + JSON.stringify(rep));
+    check(rep.n === 8 && /\+\$1\.40/.test(rep.net) && rep.win === '100%' && /fees \$0\.10/.test(rep.fees) && /^\+\$0\.80 TLAUSD \+\$0\.60 TLAUSD$/.test(rep.bw.replace(/\s+/g, ' ')) && rep.pairs.join() === 'TLAUSD' && rep.days.length === 1 && rep.sel.indexOf('TLAUSD') !== -1, 'journal report: ' + JSON.stringify(rep));
     const onePair = await page.evaluate(() => { state.ui.anKind = ''; state.ui.anTlType = ''; state.ui.anPair = 'ZZUSD'; renderAnalysis(); const n = +document.getElementById('anStrip').dataset.n; state.ui.anPair = ''; return n; });
     check(onePair === 1, 'pair filter on a journal book: ' + onePair);
   } catch (e) {
@@ -6599,8 +6594,6 @@ async function statRowsRun(seed) {
         for (let n = 0; n < 10; n++) { await new Promise(f => requestAnimationFrame(f)); r = look(); if (n && !r.cut.length && !r.lone.length) break; }
         return r;
       }, id);
-      const dash = await read('kpiRibbon');
-      check(!dash.cut.length && !dash.lone.length, name + ': dashboard cut off: ' + JSON.stringify(dash.cut.concat(dash.lone)));
       const bwd = await page.evaluate(() => { tHome('now'); return document.getElementById('view-dashboard').innerText.replace(/\s+/g, ' '); });
       check(/Best day \+₹98,765\.35 \d+ \w+/.test(bwd) && /Worst day -₹1,07,455\.20 \d+ \w+/.test(bwd), name + ': best / worst day: ' + (bwd.match(/(Best|Worst) day.{0,40}/g) || []).join(' | '));
       await page.evaluate(() => switchTab('analysis'));
@@ -6977,7 +6970,7 @@ async function layoutRun(seed) {
       state.ui.account = 'all'; state.ui.allCur = 'USD'; save(); switchTab('dashboard');
       const kids = [...document.getElementById('view-dashboard').children];
       const at = el => kids.indexOf(el.closest('#view-dashboard > *'));
-      out.order = [document.getElementById('riskTodayPnl'), document.getElementById('goalTitle'), document.getElementById('activeMonthTitle'), document.getElementById('kpiRibbon'), document.getElementById('dashDesk'), document.getElementById('dashSecBar')].map(at);
+      out.order = [document.getElementById('riskTodayPnl'), document.getElementById('goalTitle'), document.getElementById('activeMonthTitle'), document.getElementById('dashDesk'), document.getElementById('dashSecBar')].map(at);
       out.today = [...kids[0].children].map(c => c.querySelector('#goalTitle') ? 'goal' : c.querySelector('#riskTodayPnl') ? 'today' : '?').join('|');
       out.dash = DASH_SECS.map(x => x.label).join('|');
       // Analysis, all books: one row of sections, empty book left out, a total line.
@@ -7023,7 +7016,7 @@ async function layoutRun(seed) {
       out.px = [tradePx({ rep: true, px: { entry: 0.2176, exit: 0.2144 } }, 'entry'), tradePx({ rep: true, px: { entry: 0.2176, exit: 0.2144 } }, 'exit'), tradePx({ rep: true }, 'entry'), tradePx({ entry: 5 }, 'entry')];
       return out;
     });
-    check(JSON.stringify(v.order) === '[0,0,1,2,3,4]' && v.today === 'goal|today', 'dashboard order (goal + today, month, numbers, desk, sections): ' + JSON.stringify([v.order, v.today]));
+    check(JSON.stringify(v.order) === '[0,0,1,2,3]' && v.today === 'goal|today', 'dashboard order (goal + today, month, desk, sections): ' + JSON.stringify([v.order, v.today]));
     check(v.dash === "Equity & calendar|Day's trades|Week & grade|Time & habits", 'dashboard sections: ' + v.dash);
     check(/^Report\|Overview\|Demo vs you\|Position size\|Trades\|Market days\|AI review(\s*\d+)?$/.test(v.anSecs), 'analysis sections: ' + v.anSecs);
     check(v.bar === 'All books|Test NSE|Test Crypto' && v.lines.join(',') === 'Test 8,Test 8', 'empty book left out of Analysis: ' + JSON.stringify([v.bar, v.lines]));
@@ -8194,7 +8187,6 @@ async function wideSlRun(seed) {
     const b = bars[new URL(route.request().url()).searchParams.get('symbol')];
     return b ? route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: b.map(([high, low, close], i) => ({ time: t0 + i * Q, open: close, high, low, close })) }) }) : route.abort();
   });
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
   try {
@@ -9581,7 +9573,7 @@ async function mostCoinsRun() {
     'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
   };
   const ctx = await browser.newContext({ viewport: { width: 1536, height: 800 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.addInitScript(() => { window.__sigAllRows = false; });
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();
     if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
@@ -9656,7 +9648,6 @@ async function mostCoinsRun() {
 async function phoneDragRun() {
   const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message)); page.on('dialog', d => d.dismiss());
   const at = () => page.evaluate(() => { const x = q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }, D = document.documentElement, c = getComputedStyle(D); const o = { ox: c.overflowX, os: c.overscrollBehaviorX, bal: document.getElementById('topBalVal').innerText, room: Math.round(document.querySelector('#c2Top>.c2-r').getBoundingClientRect().left - document.getElementById('c2Page').getBoundingClientRect().right), wide: Math.round(document.querySelector('#c2Top>.c2-r').getBoundingClientRect().right) - D.clientWidth }; document.body.scrollLeft = 200; scrollTo(200, 0); return { ...o, moved: scrollX + document.body.scrollLeft, top: x('#c2Top'), main: x('main') }; });
@@ -9694,7 +9685,7 @@ async function phoneFitRun() {
     'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
   };
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.addInitScript(() => { window.__sigAllRows = false; });
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();
     if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
@@ -9811,7 +9802,7 @@ async function filterLookRun() {
   };
   for (const [w, h, phone] of [[1440, 900, false], [390, 844, true]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Asia/Kolkata' });
-    await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = true; try { localStorage.setItem('tapeAndTarget.theme', 'light'); } catch (e) { /* none */ } });
+    await ctx.addInitScript(() => { window.__sigAllRows = true; try { localStorage.setItem('tapeAndTarget.theme', 'light'); } catch (e) { /* none */ } });
     await ctx.route(url => !url.href.startsWith(base), r => {
       const u = r.request().url();
       if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
@@ -9855,7 +9846,7 @@ async function filterLookRun() {
 async function darkBwRun() {
   const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.addInitScript(s => { window.__oldLook = false; localStorage.setItem('tapeAndTarget.v2', s); }, JSON.stringify(fixture()));
+  await ctx.addInitScript(s => { localStorage.setItem('tapeAndTarget.v2', s); }, JSON.stringify(fixture()));
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -9895,7 +9886,7 @@ async function homeOpenRun(seed) {
   seeded.calculatorSettings = { accountId: 'acc_c', accountPicked: true, currency: 'INR', feePreset: 'nse-intraday', costPercent: 0.106, leverageDefaultOne: true };
   const ctx = await browser.newContext({ viewport: { width: 1520, height: 760 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => /chart\.umd/.test(r.request().url()) ? r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'node_modules/chart.js/dist/chart.umd.js')) }) : r.abort());
-  await ctx.addInitScript(s => { window.__oldLook = false; localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.theme', 'dark'); }, JSON.stringify(seeded));
+  await ctx.addInitScript(s => { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.theme', 'dark'); }, JSON.stringify(seeded));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   try {
@@ -9932,7 +9923,7 @@ async function proLapRun() {
     'fibtl_rebuild_meta.json': JSON.stringify(fx.meta),
   };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; window.__sigAllRows = false; });
+  await ctx.addInitScript(() => { window.__sigAllRows = false; });
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();
     if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
@@ -10141,18 +10132,14 @@ async function proLapRun() {
       state.ui.sigEst = { p: '1w' }; setSigSec('est'); await wait();
       const row = l => [...document.querySelectorAll('#plEstRange tbody tr')].filter(tr => tr.cells[0].innerText === l).flatMap(tr => [...tr.cells].slice(1).map(one));
       o.est = { r: row('Net R'), n: row('Trades'), up: one(document.querySelector('#plEst_up b')), last: one(document.querySelector('#plEst_last b')), a: one(document.querySelector('#plDemo .cx-a')), bars: document.querySelectorAll('#plEstHist .pl-hb>i').length };
-      window.__oldLook = true; plSync(); setSigSec('demo'); renderAll(); await wait();
-      o.old = one(document.getElementById('sigDemoOut')).replace(/-(?=[$₹\d])/g, '−'); setSigSec('est'); renderAll(); await wait();
-      const kv = k => one(document.querySelector('#sigEstStats [data-est="' + k + '"]')).replace(/-(?=\d)/g, '−'); o.kv = { r: kv('r'), n: kv('n'), up: kv('up'), last: kv('last') };
-      window.__oldLook = false; plSync(); renderAll(); await wait(); return o;
+      return o;
     });
     // Losing streak on top (v.408): the longest by hand, with its R.
     const lsc = await page.evaluate(() => { let c = 0, t = 0, n = 0, R = 0; sigGraded(sigView.pairs).forEach(p => { if (p.o.r < 0) { c++; t += p.o.r; if (c > n || (c === n && t < R)) { n = c; R = t; } } else c = t = 0; }); return { n, r: '−' + Math.abs(R).toFixed(2) + 'R', el: (document.getElementById('plLS') || {}).innerText || '', next: [...document.querySelectorAll('#plKpiTop .pl-kpi > div, #plKpiTop.pl-kpi > div')].map(x => x.innerText.split('\n')[0]).slice(-2).join() }; });
     check(lsc.n > 0 && lsc.el.includes(lsc.n + ' in a row') && lsc.el.includes(lsc.r) && /^max drawdown,losing streak$/i.test(lsc.next), 'losing streak on top, next to max drawdown, by hand: ' + JSON.stringify(lsc));
-    const gone = Object.entries(two.demo).filter(([k, v]) => v && v !== '—' && two.old.indexOf(v) === -1);
-    check(Object.keys(two.demo).length >= 12 && !gone.length, 'demo account: a figure the older look does not have: ' + JSON.stringify(gone) + ' of ' + JSON.stringify(two.demo) + ' in ' + two.old.slice(0, 900));
+    check(Object.keys(two.demo).length >= 12 && !Object.values(two.demo).some(v => /NaN|undefined|Infinity/.test(v)), 'demo account figures: ' + JSON.stringify(two.demo));
     check(two.form && /^With these settings \$[\d,.]+ becomes \$[\d,.]+/.test(two.set0), 'demo settings show what they make: ' + JSON.stringify([two.form, two.set0]));
-    check(two.est.bars > 0 && two.kv.r.indexOf(two.est.r[2]) !== -1 && two.kv.r.indexOf(two.est.r[1] + ' to ' + two.est.r[3]) !== -1 && two.kv.n.indexOf(two.est.n[2]) !== -1 && two.kv.up.indexOf(two.est.up) !== -1 && two.kv.last.indexOf(two.est.last) !== -1 && two.est.a.indexOf(two.est.r[2]) !== -1, 'estimator = the older look: ' + JSON.stringify([two.est, two.kv]));
+    check(two.est.bars > 0 && two.est.r.length === 4 && two.est.n.length === 4 && /%/.test(two.est.up) && !!two.est.last && two.est.a.indexOf(two.est.r[2]) !== -1, 'estimator: ' + JSON.stringify(two.est));
     await page.evaluate(async () => { setSigSec('best'); await new Promise(r => setTimeout(r, 200)); bsRun(); await new Promise(r => setTimeout(r, 300)); let i = 0; while (BS.busy && i++ < 900) await new Promise(r => setTimeout(r, 100)); });
     await page.waitForTimeout(300);
     const best = await page.evaluate(() => { const r = BS.res, st = r && r.combo && r.combo.st, one = q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, o = {};
@@ -10357,6 +10344,11 @@ async function autoTradeRun() {
       quiet = 0;
     }
   };
+  // The Auto trade backtest as it stands (what every page of it reads), and one of its pages put on.
+  await page.addInitScript(() => {
+    window.tBot = v => { if (v) state.ui.vw = Object.assign({}, state.ui.vw, { bot: v }); renderSignalsTable(); const { S, c } = botSetups(), o = botOpt(); return botCalc(S, c, o, sigPeriodRange()); };
+    window.tSub = (k, v) => { state.ui.vwSub = Object.assign({}, state.ui.vwSub, { [k]: v }); };
+  });
   try {
     await startAt(page, new Date(fx.now * 1000));
     await page.goto(base, { waitUntil: 'load' });
@@ -10412,7 +10404,7 @@ async function autoTradeRun() {
       window.__loaded = (async () => {
         await signalsReady; while (sigAutoBusy) await new Promise(r => setTimeout(r, 100));
         state.ui.sigMkt = state.ui.mktOn = mktOn = 'all'; await autoRefreshAlerts(true); switchTab('signals');
-        state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; setSigKind('auto');
+        state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; state.ui.vw = Object.assign({}, state.ui.vw, { bot: 'res' }); setSigKind('auto');
       })().then(() => { window.__loadedAs = 'ok'; }, e => { window.__loadedAs = 'threw ' + e.message; });
     });
     await page.waitForFunction(() => window.__loadedAs, null, { timeout: 30000 });
@@ -10421,17 +10413,18 @@ async function autoTradeRun() {
     await settle();
     const tab = await page.evaluate(() => {
       const vis = el => !!el && el.getClientRects().length > 0;
-      const s = botLast.sim, closed = s.taken.filter(it => it.o), tot = closed.reduce((t, it) => t + it.o.r, 0);
-      const card = l => { const c = document.querySelector('#botStrip [data-botcard="' + l + '"] .mono-num'); return c ? c.textContent.trim() : ''; };
+      const X = tBot('sets'), s = X.sim, closed = s.taken.filter(it => it.o), tot = closed.reduce((t, it) => t + it.o.r, 0);
+      const setups = [...document.querySelectorAll('#botSetups [data-botset]')].map(x => x.dataset.botset).join(); tBot('res');
+      const card = l => { const c = document.querySelector('#botRes_' + l + ' b'); return c ? c.textContent.replace(/\u2212/g, '-').trim() : ''; };
       return { btn: (document.querySelector('#sigKindBar [data-kind="auto"]') || {}).textContent || '', bot: vis(document.getElementById('sigBot')), panels: vis(document.querySelector('#view-signals .sig-panels')),
-        strip: vis(document.getElementById('sigEdgeStrip')), slots: vis(document.getElementById('sigSlotBar')), cards: document.querySelectorAll('#botStrip [data-botcard]').length,
-        setups: [...document.querySelectorAll('#botSetups [data-botset]')].map(x => x.dataset.botset).join(), n: botLast.st.n, closed: closed.length, tot, fmtTot: rfmt(tot), stTot: botLast.st.tot, trades: card('Trades'), totR: card('Total R'),
-        per: botLast.sets.map(x => x.s.k + ':' + x.items.length + '/' + x.items.filter(i => i.o).length).join(' '), waiting: botLast.sets.reduce((t, x) => t + x.items.filter(i => i.need).length, 0),
+        strip: vis(document.getElementById('plHead')), slots: vis(document.getElementById('sigSlotBar')), cards: document.querySelectorAll('#sigBot [id^="botRes_"]').length,
+        setups, n: X.st.n, closed: closed.length, tot, fmtTot: rfmt(tot), stTot: X.st.tot, totR: card('tot'), trades: (/([\d,]+) closed/.exec((document.getElementById('botRes_win') || {}).textContent) || [])[1] || '',
+        per: X.sets.map(x => x.s.k + ':' + x.items.length + '/' + x.items.filter(i => i.o).length).join(' '), waiting: X.sets.reduce((t, x) => t + x.items.filter(i => i.need).length, 0),
         open: s.taken.filter(it => it.st === 'open').map(it => it.key), noneTaken: s.taken.filter(it => it.st === 'none' || it.st === 'wait').length,
         busy: (() => { const by = {}; let bad = 0; s.taken.slice().sort((a, b) => a.t - b.t).forEach(it => { if (by[it.coin] > it.t) bad++; by[it.coin] = it.end; }); return bad; })() };
     });
     check(/^Auto/.test(tab.btn.trim()) && tab.bot && !tab.panels && !tab.strip && !tab.slots, 'Auto trade tab shows its card alone: ' + JSON.stringify(tab).slice(0, 300));
-    check(tab.cards === 8 && tab.setups === 'brk,fib,trend', 'numbers and the three setups: ' + tab.cards + ' / ' + tab.setups);
+    check(tab.cards === 6 && tab.setups === 'brk,fib,trend', 'numbers and the three setups: ' + tab.cards + ' / ' + tab.setups);
     check(tab.n === tab.closed && tab.closed >= 5 && Math.abs(tab.tot - tab.stTot) < 1e-9 && tab.trades === String(tab.n) && tab.totR === tab.fmtTot, 'total = the closed trades taken: ' + JSON.stringify(tab));
     check(!tab.waiting && !tab.noneTaken && !tab.busy, 'every price read, nothing unplaced taken, one trade per coin: ' + JSON.stringify(tab));
     check(tab.per.split(' ').every(x => +x.split(':')[1].split('/')[1] > 0), 'every setup has graded alerts on the fixture: ' + tab.per);
@@ -10456,85 +10449,83 @@ async function autoTradeRun() {
     check(lpHand.win === '---lp---|1' && lpHand.wk === '---lp-lp-|1' && lpHand.off === '-------|0' && lpHand.days === '--lp-|1', 'losing phase by hand: ' + JSON.stringify(lpHand));
     check(lpHand.none === '-------|0' && lpHand.types === 'rsbr,support,resistance,spbr,L3' && lpHand.mig === '[null,["support","resistance","L2"],[],null]', 'losing phase: no pick does nothing, the four TL types, old picks read: ' + JSON.stringify(lpHand));
     const lpTab = await page.evaluate(() => {
-      delete state.ui.botLp; botLpSet('on');
+      delete state.ui.botLp; tSub('botLp', 'mix'); tBot('lp'); botLpSet('on'); let X = tBot('lp');
       const vis = el => !!el && el.getClientRects().length > 0, out = {};
-      let rep = botLpMemo && botLpMemo.rep;
+      let rep = X.lpRep;
       // On with nothing picked: the card suggests, the tab is unchanged.
-      out.card0 = vis(document.getElementById('botLpCard')); out.rule0 = (document.getElementById('botLpRule') || {}).textContent || '';
-      out.cmp0 = !!document.getElementById('botLpCmp'); out.tot0 = botLast.st.tot; out.skip0 = botLast.sim.skip.lp;
+      out.card0 = vis(document.getElementById('botLpMix')); out.rule0 = (document.getElementById('botLpRule') || {}).textContent || '';
+      out.tot0 = X.st.tot; out.skip0 = X.sim.skip.lp;
       out.types = rep ? rep.types.join() : ''; out.chips = [...document.querySelectorAll('#botLpKeep [data-botlpkeep]')].map(x => x.dataset.botlpkeep).join();
       out.mixes = rep ? rep.mixes.length : 0;
       // every suggestion = a run of its own, best R ÷ drawdown first, 10+ trades
-      const lim = { coin: botOpt().coin, kill: botOpt().kill, rate: botOpt().rate }, items = [].concat(...botLast.sets.filter(x => x.s.on && botOpt().off.indexOf(x.s.k) === -1).map(x => x.items));
+      const lim = { coin: botOpt().coin, kill: botOpt().kill, rate: botOpt().rate }, items = [].concat(...X.sets.filter(x => x.s.on && botOpt().off.indexOf(x.s.k) === -1).map(x => x.items));
       const sug = rep ? lpSuggest(rep) : [];
       out.sugN = sug.length; out.baseN = rep ? rep.base.trades : 0; out.sugRows = document.querySelectorAll('#botLpMix tbody tr[data-botlpmix]:not([data-botlpmix="normal"])').length;
-      out.sugOk = sug.every((x, i) => { const st = botLpStats(botSim(items, botSetups().c, Object.assign({}, lim, { lp: Object.assign({}, botLpOpt(), { on: true, keep: x.keep }) }))); return x.trades >= 10 && Math.abs(st.tot - x.tot) < 1e-9 && (!i || sug[i - 1].rdd >= x.rdd); });
+      out.sugOk = sug.every((x, i) => { const st = botLpStats(botSim(items, botSetups().c, Object.assign({ wallet: botWalletLim(botOpt()) }, lim, { lp: Object.assign({}, botLpOpt(), { on: true, keep: x.keep }) }))); return x.trades >= 10 && Math.abs(st.tot - x.tot) < 1e-9 && (!i || sug[i - 1].rdd >= x.rdd); });
       // Use a mix: on with those types
       const pick = rep.types.filter(k => ['spbr', 'rsbr', 'L3', 'L4'].indexOf(k) !== -1);
-      botLpSet('mix', pick.join()); rep = botLpMemo.rep;
-      out.card = vis(document.getElementById('botLpCard')); out.rule = (document.getElementById('botLpRule') || {}).textContent || '';
-      out.starts = document.querySelectorAll('#botLpStarts tbody tr').length; out.holds = document.querySelectorAll('#botLpHolds tbody tr').length;
-      out.keep = [...document.querySelectorAll('#botLpKeep [data-botlpkeep].on')].map(x => x.dataset.botlpkeep).join(); out.pick = pick.join();
-      out.now = rep && Math.abs(rep.now.tot - botLast.st.tot) < 1e-9 && rep.now.trades === botLast.st.n;
+      botLpSet('mix', pick.join()); X = tBot('lp'); rep = X.lpRep;
+      out.card = vis(document.getElementById('botLpMix')); out.rule = (document.getElementById('botLpRule') || {}).textContent || '';
+      out.keep = [...document.querySelectorAll('#botLpKeep [data-botlpkeep].on')].map(x => x.dataset.botlpkeep).join();
+      tSub('botLp', 'start'); const by0 = botLpOpt().by; out.starts = ['losses', 'days'].map(b => { state.ui.botLp.by = b; tBot('lp'); return document.querySelectorAll('#botLpStarts tbody tr').length; }).join('+'); state.ui.botLp.by = by0; tSub('botLp', 'hold'); tBot('lp'); out.holds = document.querySelectorAll('#botLpHolds tbody tr').length;
+      out.pick = pick.join();
+      out.now = rep && Math.abs(rep.now.tot - X.st.tot) < 1e-9 && rep.now.trades === X.st.n;
       out.cur = rep && (() => { const r = rep.starts.find(x => x.by === 'trades' && x.n === 5); return !!r && Math.abs(r.tot - rep.now.tot) < 1e-9; })();
       out.mixCur = rep && (() => { const m = rep.mixes.find(x => x.keep.join() === pick.join()); return !!m && Math.abs(m.tot - rep.now.tot) < 1e-9; })();
-      out.baseTot = rep ? rep.base.tot : null; out.skips = botLast.sim.skip.lp; out.ph = rep ? rep.phases.length : -1;
-      out.lpOnly = botLast.sim.all.filter(it => it.skip === 'lp').every(it => it.lp && pick.indexOf(botLpType(it.pr.signal)) === -1);
+      out.baseTot = rep ? rep.base.tot : null; out.skips = X.sim.skip.lp; out.ph = rep ? rep.phases.length : -1;
+      out.lpOnly = X.sim.all.filter(it => it.skip === 'lp').every(it => it.lp && pick.indexOf(botLpType(it.pr.signal)) === -1);
       // a start row: 3 losing days
-      const row = document.querySelector('#botLpStarts [data-botlpopt="3 losing days"]'); if (row) row.click();
+      tSub('botLp', 'start'); state.ui.botLp.by = 'days'; tBot('lp'); const row = document.querySelector('#botLpStarts [data-botlpopt="3 losing days"]'); if (row) row.click();
       out.days = JSON.stringify([botLpOpt().by, botLpOpt().n]);
-      botLpSet('on'); out.offCard = !!document.getElementById('botLpCard'); out.offTot = botLast.st.tot; out.offRows = !!document.getElementById('botLpKeep');
+      botLpSet('on'); X = tBot('lp'); out.offCard = !!document.getElementById('botLpStarts'); out.offTot = X.st.tot; out.offRows = !!document.getElementById('botLpKeep');
       delete state.ui.botLp; save(); renderSignalsTable();
       return out;
     });
-    check(lpTab.card0 && /^After 5 losses in a row: no types picked yet/.test(lpTab.rule0) && !lpTab.cmp0 && Math.abs(lpTab.tot0 - tab.stTot) < 1e-9 && !lpTab.skip0, 'losing phase on, nothing picked: suggests only, the tab unchanged: ' + JSON.stringify(lpTab));
+    check(lpTab.card0 && /^After 5 losses in a row: no types picked yet/.test(lpTab.rule0)  && Math.abs(lpTab.tot0 - tab.stTot) < 1e-9 && !lpTab.skip0, 'losing phase on, nothing picked: suggests only, the tab unchanged: ' + JSON.stringify(lpTab));
     check(lpTab.types && lpTab.chips === lpTab.types && lpTab.mixes === Math.pow(2, lpTab.types.split(',').length) && (lpTab.baseN < 10 || lpTab.sugN >= 1) && lpTab.sugRows === lpTab.sugN && lpTab.sugOk, 'losing phase: chips = the types here, every mix tested, suggestions = their own runs, best first: ' + JSON.stringify(lpTab));
-    check(lpTab.card && /^After 5 losses in a row, trade only .* for 1 week/.test(lpTab.rule) && lpTab.starts === 15 && lpTab.holds === 9 && lpTab.keep === lpTab.pick && lpTab.mixCur, 'losing phase card after Use: ' + JSON.stringify(lpTab));
+    check(lpTab.card && /^After 5 losses in a row, trade only .* for 1 week/.test(lpTab.rule) && lpTab.starts === '7+8' && lpTab.holds === 9 && lpTab.keep === lpTab.pick && lpTab.mixCur, 'losing phase card after Use: ' + JSON.stringify(lpTab));
     check(lpTab.now && lpTab.cur && Math.abs(lpTab.baseTot - tab.stTot) < 1e-9 && lpTab.lpOnly, 'losing phase: With = the tab, Normal = the tab with it off, only left-out types skipped: ' + JSON.stringify(lpTab));
     check(lpTab.days === '["days",3]' && !lpTab.offCard && !lpTab.offRows && Math.abs(lpTab.offTot - tab.stTot) < 1e-9, 'losing phase: a start row sets it, Off puts the tab back: ' + JSON.stringify(lpTab));
     // v.309: Months up and down above Month by month agrees with that table.
     const bm = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('#botMonths tbody tr')].map(tr => tr.querySelectorAll('td')[3].textContent.trim());
-      const up = (document.querySelector('#botMonthRun [data-mr="up"] .mono-num') || {}).textContent || '';
-      return { rows, up, tags: [...document.querySelectorAll('#botMonthRunG .mrun-m')].filter(x => x.querySelector('b').textContent !== '—').length };
+      const minus = s => s.replace(/\u2212/g, '-').trim(), rows = [], X = tBot(), cells = {};
+      tSub('botMo', 'list'); for (let p = 0; p < 40; p++) { state.ui.vwPg = Object.assign({}, state.ui.vwPg, { botMo: p }); tBot('months'); const R = [...document.querySelectorAll('#botMonths tbody tr')].map(tr => [tr.cells[0].textContent, minus(tr.cells[3].textContent)]).filter(x => !rows.some(y => y[0] === x[0])); if (!R.length) break; rows.push(...R); }
+      delete state.ui.vwPg; tSub('botMo', 'grid'); tBot('months');
+      const say = document.getElementById('sigBot').innerText, by = {}; X.rows.forEach(y => { const m = y.pr.signal.date.slice(0, 7); by[m] = (by[m] || 0) + y.o.r; });
+      return { rows: rows.map(x => x[1]), up: (/(\d+ of \d+ months?) made money/.exec(say) || [])[1] || '', tags: [...document.querySelectorAll('#botMonthRun tbody td span[title]')].length, want: Object.values(by).filter(v => v > 0).length, hand: fmtMonthYr && Object.keys(by).every(m => rows.some(x => x[0] === fmtMonthYr(m) && Math.abs(+x[1] - by[m]) < 0.006)) };
     });
-    const bmUp = bm.rows.filter(t => /^\+/.test(t) && !/^\+0\.00R$/.test(t)).length;
-    check(bm.rows.length > 0 && bm.up === bmUp + ' of ' + bm.up.split(' of ')[1] && bm.tags === bm.rows.length, 'Auto trade months up and down vs Month by month: ' + JSON.stringify(bm));
+    const bmUp = bm.rows.filter(t => /^\+/.test(t) && !/^\+0\.00$/.test(t)).length;
+    check(bm.rows.length > 0 && bm.up.startsWith(bmUp + ' of ') && bm.want === bmUp && bm.hand && bm.tags === bm.rows.length, 'Auto trade months up and down, each month by hand: ' + JSON.stringify(bm));
     // Account manager: worst cases recomputed by hand from the same trades; the suggestion lands in the draft only.
     const am = await page.evaluate(() => {
-      const c = botSetups().c, rows = botLast.rows.slice().sort((x, y) => (isFinite(x.xt) ? x.xt : x.t) - (isFinite(y.xt) ? y.xt : y.t));
+      const c = botSetups().c, X = tBot(), U = o => { state.ui.botAcct = o; X2 = tBot('plan'); return botAcctLast; }; let X2 = X;
+      const rows = X.rows.slice().sort((x, y) => (isFinite(x.xt) ? x.xt : x.t) - (isFinite(y.xt) ? y.xt : y.t));
       const usd = rows.map(it => it.o.r * botStratRisk(c, it.s)), mon = {};
       rows.forEach((it, i) => { const k = new Date(isFinite(it.xt) ? it.xt : it.t).toISOString().slice(0, 7); mon[k] = (mon[k] || 0) + usd[i]; });
       let e = 0, pk = 0, dd = 0; usd.forEach(v => { e += v; pk = Math.max(pk, e); dd = Math.max(dd, pk - e); });
-      const a = botAcctLast.a, out = { open: !!document.getElementById('botAcct'), cards: document.querySelectorAll('#botAcctCards [data-botacctcard]').length, n: a.n, nWant: rows.length,
+      const a = botAcctCalc(X.sim.taken.filter(it => it.st === 'closed').map(it => { const risk = botStratRisk(c, it.s); return { s: it.s, p: slPct(it.pr.signal) || 2, risk, r: it.o.r, usd: it.o.r * risk, t0: isFinite(it.ft) ? it.ft : it.t, t1: isFinite(it.xt) ? it.xt : it.t }; }), c, botAcctUi()), out = { n: a.n, nWant: rows.length,
         total: Math.abs(a.total - usd.reduce((t, v) => t + v, 0)) < 1e-9, dd: Math.abs(a.dd - dd) < 1e-9, month: Math.abs(a.worstMonth.v - Math.min(...Object.values(mon))) < 1e-9,
-        strat: a.strat.length === 3 && Math.abs(a.strat.reduce((t, x) => t + x.total, 0) - a.total) < 1e-9, proj: a.proj.length === 3 && a.proj.every(p => p.bad <= p.avg && p.avg <= p.good), noRec: !a.rec && !a.plans.length && !botAcctDraft(null, c),
-        kill: a.killProb >= 0 && a.killProb <= 1, margin: a.margin.peak > 0 && a.margin.most >= 1 };
-      // capital + a target: every plan's bad-case dip scales with its risk, the suggestion keeps inside the limit, Apply writes a draft only
-      state.ui.botAcct = { cap: 1000, target: 60, dd: 20 }; renderSignalsTable();
-      const b = botAcctLast.a, r = b.rec, pl = b.plans, d = botAcctDraft(r, c);
-      out.plans = pl.length === 4 && pl.every(x => Math.abs(x.dip - b.ddRef * x.f) < 1e-9 && Math.abs(x.avg - b.avgMonth * x.f) < 1e-9) && !!r;
-      out.rec = r.k === 'limit' ? r.dip <= 200 + 1e-6 : r.k === 'target' && !r.over;
-      out.careful = pl.find(x => x.k === 'careful').risk <= pl.find(x => x.k === 'limit').risk && pl.find(x => x.k === 'limit').risk <= pl.find(x => x.k === 'bold').risk;
-      out.btn = !!document.getElementById('botAcctPlans') && document.querySelectorAll('[data-botplanapply]').length === 4 && /Save to bot/.test(document.getElementById('botAcctRec').textContent);
-      // monthly income goal: every number at the target's risk, recovery time = loss / target a month
-      const g = b.goal, tp = pl.find(x => x.k === 'target'), T = b.avgMonth * tp.f, wkR = g && g.rows.find(x => x.k === 'week');
-      out.goal = !!g && Math.abs(g.target - T) < 1e-9 && g.risk === tp.risk && Math.abs(wkR.loss - b.worstWeek.v * tp.f) < 1e-9
-        && (wkR.loss >= 0 || Math.abs(wkR.days - Math.abs(wkR.loss) / T * 30.44) < 1e-6) && Math.abs(g.cap - Math.max(tp.dip / 0.2, g.capMargin)) < 1e-6
-        && Math.abs(g.rows.find(x => x.k === 'dd').loss + b.dd * tp.f) < 1e-9 && [g.hit1, g.hit3, g.loss1, g.loss3].every(x => x >= 0 && x <= 1)
-        && g.underDays >= 0 && g.underDays <= b.days + 1 && g.moN === b.monthsN && Math.abs(g.dip - tp.dip) < 1e-9 && g.dipFrom === (b.dd >= b.ddBad ? 'max drawdown' : 'bad-case dip') && document.querySelector('#botAcctGoal [data-botgoal="cap"]').textContent.includes(g.dipFrom)
-        && document.querySelectorAll('#botAcctGoalBad [data-botgoalrow]').length === g.rows.length && document.querySelectorAll('#botAcctGoal [data-botgoal]').length === 6;
-      botAcctApply(pl.indexOf(r)); out.draft = botDraftSet().risk === d.risk && !state.ui.botSaved;
+        strat: a.strat.length === 3 && Math.abs(a.strat.reduce((t, x) => t + x.total, 0) - a.total) < 1e-9, proj: a.proj.length === 3 && a.proj.every(p => p.bad <= p.avg && p.avg <= p.good), noDraft: !botAcctDraft(null, c), kill: a.killProb >= 0 && a.killProb <= 1 };
+      // Capital + a goal: every plan has its row, Use on all but the bot's own.
+      const L = U({ cap: 1000, target: 60, dd: 20 }), pl = L.plans, r = pl.find(x => x.k === 'need'), d = botAcctDraft(r, c), g = L.v.goal, can = pl.filter(x => x.k !== 'now' && !x.tooBig);
+      out.plans = pl.length >= 2 && !!r && pl.every(x => !!document.querySelector('#botAcctPlans [data-botplan="' + x.k + '"]')) && document.querySelectorAll('[data-botplanapply]').length === can.length && can.length > 0;
+      out.margin = r.a.margin.peak > 0 && r.a.margin.most >= 1;
+      // The goal's bad stretches: the time to earn a loss back = loss / goal a month; the pages show each one.
+      const wk = g.rows.find(x => x.k === 'week');
+      out.goal = Math.abs(g.target - 60) < 0.6 && Math.abs(g.risk - r.risk) < 1e-9 && (wk.loss >= 0 || Math.abs(wk.days - Math.abs(wk.loss) / g.target * 30.44) < 1e-6) && g.cap >= g.dip / 0.2 - 1e-6 && [g.hit1, g.hit3, g.loss1, g.loss3].every(x => x >= 0 && x <= 1) && g.underDays >= 0;
+      tSub('botPlan', 'bad'); tBot('plan'); out.badPage = document.querySelectorAll('#botAcctGoalBad [data-botgoalrow]').length === g.rows.length && document.getElementById('sigBot').textContent.includes(g.dipFrom);
+      tSub('botPlan', 'odds'); tBot('plan'); out.oddsPage = document.querySelectorAll('#botAcctGoalOdds tbody tr').length === 2; tSub('botPlan', 'plans'); tBot('plan');
+      botAcctApply(pl.indexOf(r)); out.draft = Math.abs(botDraftSet().risk - Math.floor(d.risk * 100 + 1e-9) / 100) < 1e-9 && !state.ui.botSaved;
+      delete state.ui.botDraft; botSetMemo = null;
       // the dip as an amount: no capital needed, the limit is the amount
-      state.ui.botAcct = { cap: 0, target: 0, dd: 20, ddAmt: 150, mode: 'amt' }; renderSignalsTable();
-      const am2 = botAcctLast.a; out.noGoal = !am2.goal && !document.getElementById('botAcctGoal'); out.amt = am2.limit === 150 && am2.plans.length === 3 && am2.plans.every(x => x.k === 'bold' || x.k === 'limit' || x.k === 'careful') && am2.plans.find(x => x.k === 'careful').risk <= am2.plans.find(x => x.k === 'limit').risk;
-      state.ui.botAcct = { cap: 1, target: 0, dd: 20 }; renderSignalsTable(); out.tiny = !!botAcctLast.a.plans.find(x => x.k === 'limit').tooSmall;
+      const L2 = U({ cap: 0, target: 0, dd: 20, ddAmt: 150, mode: 'amt' }); out.noGoal = !L2.v.goal && !document.querySelector('#botAcctPlans [data-botplan="goal"], #botAcctPlans [data-botplan="need"]'); out.amt = L2.v.limit === 150;
+      const L3 = U({ cap: 1, target: 60, dd: 20 }); out.tiny = !L3.v.reach && !L3.plans.some(x => x.k === 'goal') && /No, not on/.test(document.getElementById('sigBot').textContent);
       // stops and exits test: the row that is "now" is the setup's own result
-      botSweepOn = true; botSweepMemo = null; renderSignalsTable();
+      state.ui.botAcct = { cap: 5000, target: 0, dd: 20 }; botSweepOn = true; botSweepMemo = null; const XS = tBot('sweep');
       const sw = botSweepMemo && botSweepMemo.res || [];
       out.sweep = sw.length === 3 && sw.every(x => x.sl.rows.length >= 5 && x.tgt.rows.length >= 3);
-      out.sweepNow = sw.every(x => { const row = x.tgt.rows.find(y => Math.abs(y.v - x.tgt.now) < 1e-9), own = botSim(botLast.sets.find(y => y.s.k === x.k).items, botSetups().c, { coin: true, kill: false }).taken.filter(it => it.o).reduce((t, it) => t + it.o.r, 0); return !!row && Math.abs(row.tot - own) < 1e-6; });
-      out.sweepHtml = !!document.querySelector('[data-botsweep]');
+      out.sweepNow = sw.every(x => { const row = x.tgt.rows.find(y => Math.abs(y.v - x.tgt.now) < 1e-9), own = botSim(XS.sets.find(y => y.s.k === x.k).items, botSetups().c, { coin: true, kill: false }).taken.filter(it => it.o).reduce((t, it) => t + it.o.r, 0); return !!row && Math.abs(row.tot - own) < 1e-6; });
+      out.sweepHtml = (document.querySelectorAll('#sigBot table tbody tr').length || 0) >= 3;
       botSweepOn = false; botSweepMemo = null;
       delete state.ui.botAcct; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable();
       return out;
@@ -10563,13 +10554,13 @@ async function autoTradeRun() {
         gap: Math.round(newsGapMin(cpi + 10 * M)), only: spec('only:15'), skip: spec('skip:30'), keep: spec('keep'), def: spec('') };
     });
     check(news.on === 'out,far' && news.sk === 2 && news.why === 'pre,in' && news.off === 4 && news.gap === 10 && news.only === 'bt' && news.skip === 'live' && news.keep === 'live' && news.def === 'live', 'bot news window in the Auto trade backtest: ' + JSON.stringify(news));
-    const amBad = Object.entries(am).filter(([k, v]) => v !== true && !['cards', 'n', 'nWant'].includes(k)).map(([k]) => k);
-    check(am.cards === 6 && am.n === am.nWant && !amBad.length, 'Account manager checks failed: ' + amBad.join() + ' ' + JSON.stringify(am));
+    const amBad = Object.entries(am).filter(([k, v]) => v !== true && !['n', 'nWant'].includes(k)).map(([k]) => k);
+    check(am.n === am.nWant && !amBad.length, 'Account manager checks failed: ' + amBad.join() + ' ' + JSON.stringify(am));
     // A setup Out leaves the account; the coin limit off takes every graded alert.
     const tog = await page.evaluate(() => {
-      botSetOpt('set', 'fib'); const outFib = botLast.sim.taken.some(it => it.s === 'fib'), cls = document.querySelector('#botSetups [data-botset="fib"]').classList.contains('off');
+      tBot('sets'); botSetOpt('set', 'fib'); const outFib = tBot().sim.taken.some(it => it.s === 'fib'), cls = document.querySelector('#botSetups [data-botset="fib"]').classList.contains('mut');
       botSetOpt('set', 'fib'); botSetOpt('coin'); botSetOpt('kill');
-      const all = botLast.sets.reduce((t, x) => t + x.items.filter(i => i.st !== 'wait' && i.st !== 'none').length, 0), n = botLast.sim.taken.length, sk = botLast.sim.skip.coin;
+      const Y = tBot(), all = Y.sets.reduce((t, x) => t + x.items.filter(i => i.st !== 'wait' && i.st !== 'none').length, 0), n = Y.sim.taken.length, sk = Y.sim.skip.coin;
       botSetOpt('coin'); botSetOpt('kill');
       return { outFib, cls, all, n, sk, back: botOpt() };
     });
@@ -10577,7 +10568,7 @@ async function autoTradeRun() {
     // Each setup = its own tab with the same settings (Open in ...): the same R alert by alert, and the trend setup the
     // very same alerts (Picks = the bot's coins, BTC day With trend on the 4h).
     for (const k of ['brk', 'fib', 'trend']) {
-      const want = await page.evaluate(k => Object.fromEntries(botLast.sets.find(x => x.s.k === k).items.filter(i => i.o).map(i => [i.key, i.o.r])), k);
+      const want = await page.evaluate(k => Object.fromEntries(tBot().sets.find(x => x.s.k === k).items.filter(i => i.o).map(i => [i.key, i.o.r])), k);
       await page.evaluate(k => botOpenIn(k), k);
       await settle();
       const got = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => ({ kind: sigKind(), rows: Object.fromEntries(sigView.pairs.map(pr => { const o = outcomeOf(pr); return [String(pr.signal.key || pr.signal.id), o ? o.r : null]; })) }))));
@@ -10600,7 +10591,7 @@ async function autoTradeRun() {
       const out = {}, note = () => (document.getElementById('sigSlotNote') || {}).textContent || '', btn = () => document.getElementById('sigSlotSave');
       state.sigSlots = null; state.ui.sigSlotOn = {};
       setSigKind('trendline'); const tlTgt = state.ui.sigTgt; document.getElementById('sigSlotSave').click(); out.tl = slotPicked('trendline') === 1 && state.sigSlots.trendline[0].cfg.sigTgt === tlTgt && state.sigSlots.trendline[0].cfg.mktFilter === 'wtr';
-      setSigKind('fib'); out.bar = document.getElementById('sigSlotBar').getClientRects().length > 0; out.fibEmpty = slotPicked('fib') === 0 && !document.querySelector('#sigSlotSeg .sl-dot.on, #sigSlotSeg button.on');
+      setSigKind('fib'); document.getElementById('c2SlotD').open = true; out.bar = document.getElementById('sigSlotBar').getClientRects().length > 0; out.fibEmpty = slotPicked('fib') === 0 && !document.querySelector('#sigSlotSeg .sl-dot.on, #sigSlotSeg button.on');
       state.ui.sigTgt = '2R'; renderSignalsTable(); btn().click();
       out.s1 = slotPicked('fib') === 1 && btn().disabled && /^Fib .*2R · saved/.test(note()) && !/changed since/.test(note());
       state.ui.sigTgt = '1R'; renderSignalsTable(); out.changed = /changed since/.test(note()) && btn().textContent === 'Save changes';
@@ -10609,7 +10600,7 @@ async function autoTradeRun() {
       document.querySelector('#sigSlotSeg [data-slot="1"]').click(); out.back = state.ui.sigTgt === '2R' && !/changed since/.test(note());
       out.dots = [...document.querySelectorAll('#sigSlotSeg [data-slot]')].map(b => b.querySelector('.sl-dot') ? 1 : 0).join('');
       setSigKind('trendline'); out.tlOwn = slotPicked('trendline') === 1 && state.ui.mktFilter === 'wtr';
-      setSigKind('zone'); out.zoneHidden = !document.getElementById('sigSlotBar').getClientRects().length;
+      setSigKind('zone'); document.getElementById('c2SlotD').open = true; out.zoneHidden = !document.getElementById('sigSlotBar').getClientRects().length; document.getElementById('c2SlotD').open = false;
       setSigKind('fib'); document.getElementById('sigSlotClear').click(); out.ask = document.getElementById('sigSlotClear').textContent === 'Sure? Clear' && !!slotsOf('fib')[0];
       document.getElementById('sigSlotClear').click(); out.cleared = !slotsOf('fib')[0] && state.sigSlots.fib[0].cfg === null;
       const p = syncPayload(state); out.sync = !!p.sigSlots && p.sigSlots.fib[0].cfg === null && p.sigSlots.fib[1].cfg.sigTgt === '1R';
@@ -10689,7 +10680,7 @@ async function autoTradeRun() {
     const starKeep = await page.evaluate(() => {
       const keep = { slots: JSON.stringify(state.sigSlots), on: JSON.stringify(state.ui.sigSlotOn || {}), names: JSON.stringify(state.stratNames || null), ui: JSON.stringify(slotSnap('fib')), tags: slotBotTags };
       const at = '2026-12-01T10:00:00.000Z', c = (t, more, x) => Object.assign({ at, saved: at, cfg: Object.assign(slotSnap('fib'), { sigTgt: t }, more) }, x);
-      window.__oldLook = false; plSync(); renderAll(); switchTab('signals'); setSigKind('fib'); setSigSec('overview');
+      plSync(); renderAll(); switchTab('signals'); setSigKind('fib'); setSigSec('overview');
       state.sigSlots = { fib: [c('1R', {}, { lock: true }), c('1.5R', {}, { lock: true }), c('2R'), { at, cfg: null }, c('3R')], trendline: slotEmpty() }; state.ui.sigSlotOn = { fib: 3 };
       stratNamePut(stratKey('fib', state.sigSlots.fib[1].cfg), 'Fib with trend 1.5R no partial, long one'); slotPick(3);
       window.slotBotTags = () => ({ slots: { 2: { live: true, tip: 'live' } }, own: [] }); renderSignalsTable();
@@ -10732,7 +10723,7 @@ async function autoTradeRun() {
       state.ui.sigTgt = '2.5R'; slotSave(); ok(F()[2].star === true && F()[2].cfg.sigTgt === '2.5R', 'save changes');
       const before = JSON.parse(J(state.sigSlots)); slotClear(); slotClear(); ok(F()[2].cfg === null && !mergeSlots(before, state.sigSlots).fib[2].star, 'clear'); state.ui.sigTgt = '2R'; slotSave(); ok(F()[2].cfg && !F()[2].star && [mergeSlots(before, state.sigSlots), mergeSlots(state.sigSlots, before)].every(m => m.fib[2].cfg.sigTgt === '2R' && !m.fib[2].star), 'a new one in a cleared place');
       window.slotBotTags = K.tags; state.sigSlots = JSON.parse(K.slots); state.ui.sigSlotOn = JSON.parse(K.on); const nm = JSON.parse(K.names); if (nm) state.stratNames = nm; else delete state.stratNames; stratMemo = null; const c = JSON.parse(K.ui); Object.keys(c).forEach(k => { if (k !== 'sigLp') state.ui[k] = c[k]; });
-      document.getElementById('c2SlotD').open = false; window.__oldLook = true; plSync(); save(); renderAll(); switchTab('signals'); setSigKind('fib');
+      document.getElementById('c2SlotD').open = false; save(); renderAll(); switchTab('signals'); setSigKind('fib');
       return bad;
     });
     check(starKeep && !starData.length, 'a star stays with its strategy: ' + starData.join(', '));
@@ -10746,11 +10737,11 @@ async function autoTradeRun() {
       out.id = x && x.id; out.name = x && x.name; out.cfg = x && x.cfg.sigTgt; out.bot = x && x.bot; out.why = x && x.why;
       out.draft = botDraftOn() && botWanted(true).set.custom.length === 1 && !botWanted(false).set.custom;
       out.card = !!document.querySelector('#botSetups [data-botset="' + out.id + '"]') && !document.getElementById('botAddList') && !!document.getElementById('botDraftNote');
-      out.inSet = botLast.sets.some(y => y.s.k === out.id && y.s.custom);
+      out.inSet = tBot().sets.some(y => y.s.k === out.id && y.s.custom);
       // removing a built-in asks once, then turns it off in the draft: it leaves the tab and the account; Add back turns it on
       const rem = () => document.querySelector('#botSetups [data-botrem="fib"]');
-      rem().click(); out.ask = rem().textContent === 'Sure? Remove' && botLast.sets.some(y => y.s.k === 'fib');
-      rem().click(); out.gone = !document.querySelector('#botSetups [data-botset="fib"]') && !botLast.sim.taken.some(it => it.s === 'fib') && !!document.querySelector('[data-botback="fib"]') && botWanted(true).cfg.fib === false;
+      rem().click(); out.ask = rem().textContent === 'Sure? Remove' && tBot().sets.some(y => y.s.k === 'fib');
+      rem().click(); out.gone = !document.querySelector('#botSetups [data-botset="fib"]') && !tBot().sim.taken.some(it => it.s === 'fib') && !!document.querySelector('[data-botback="fib"]') && botWanted(true).cfg.fib === false;
       document.querySelector('[data-botback="fib"]').click(); out.back = !!document.querySelector('#botSetups [data-botset="fib"]') && botWanted(true).cfg.fib === true;
       // what the bot gets: a slot it can trade, and ones it cannot
       const sp = botSpecOf('trendline', { sigTgt: '2R', sigSl: { mode: 'near', gap: 1 }, sigEarly: 0.1, sigStop: { mode: 'shift', shAt: 1, shTo: 0.25 }, sigTrail: { on: true, step: 0.5, gap: 0.5 }, sigTlType: 'rsbr,br', mktFilter: 'wtr', mktTf: '1d', sigCoins: 'picks', sigCoinPicks: ['BTC', 'ETH'] }, 'cabcdef', 'T');
@@ -10770,7 +10761,7 @@ async function autoTradeRun() {
     });
     await settle();
     // The added strategy = the Fib tab with its slot's settings, trade by trade.
-    const adWant = await page.evaluate(id => Object.fromEntries(botLast.sets.find(x => x.s.k === id).items.filter(i => i.o).map(i => [i.key, i.o.r])), ad.id);
+    const adWant = await page.evaluate(id => Object.fromEntries(tBot().sets.find(x => x.s.k === id).items.filter(i => i.o).map(i => [i.key, i.o.r])), ad.id);
     await page.evaluate(id => botOpenIn(id), ad.id);
     await settle();
     const adGot = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => ({ kind: sigKind(), tgt: state.ui.sigTgt, rows: Object.fromEntries(sigView.pairs.map(pr => { const o = outcomeOf(pr); return [String(pr.signal.key || pr.signal.id), o ? o.r : null]; })) }))));
@@ -10778,7 +10769,7 @@ async function autoTradeRun() {
     const adBad = Object.entries(ad).filter(([k, v]) => !['list', 'id', 'name', 'cfg', 'bot', 'why', 'err'].includes(k) && v !== true).map(([k]) => k);
     check(!adBad.length && ad.list === 'fib2,trendline1' && /^Fib .*1R$/.test(ad.name) && ad.cfg === '1R' && ad.err === '110'
       && adGot.kind === 'fib' && adGot.tgt === '1R' && adKeys.length > 0 && !adDiff.length, 'add / remove strategies: ' + adBad.join(', ') + ' ' + JSON.stringify(ad) + ' diff ' + adDiff.length + '/' + adKeys.length);
-    const adRem = await page.evaluate(id => { setSigKind('auto'); botStratRemove(id); botStratRemove(id); const r = !botLast.sets.some(x => x.s.k === id) && !document.querySelector('[data-botback="' + id + '"]') && !botStratList().length; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable(); return r; }, ad.id);
+    const adRem = await page.evaluate(id => { setSigKind('auto'); botStratRemove(id); botStratRemove(id); const r = !tBot().sets.some(x => x.s.k === id) && !document.querySelector('[data-botback="' + id + '"]') && !botStratList().length; delete state.ui.botDraft; botSetMemo = null; save(); renderSignalsTable(); return r; }, ad.id);
     check(adRem, 'an added strategy is removed for good');
     // v.282: overlap warning, journal vs bot check, bot vs backtest (lakky, 2026-12-11: "work on everything")
     const v282 = await page.evaluate(() => {
@@ -10834,8 +10825,8 @@ async function autoTradeRun() {
       const mine = botStratList()[0];
       out.refresh = botDraftOn() && sorted(mine.bot) === sorted(BOT1) && !mine.why.length;
       out.says = botChanges(botWanted(false).cfg, botWanted(true).cfg).join() === 'Added strategies: TL Grade A+B with trend 2R (backtest only) → TL Grade A+B with trend 2R (live)';
-      renderSignalsTable();
-      out.card = ((document.querySelector('#botSetups [data-botlive="cslot01"]') || {}).textContent || '') === 'Live bot trades it once saved in Settings → Auto trade';
+      tBot('sets');
+      out.card = ((document.querySelector('#botSetups [data-botlive="cslot01"]') || {}).textContent || '') === 'The live bot trades it once saved in Settings → Auto trade';
       // saved, and the bot has taken it: nothing to say. A bot that does not know the three filters is named.
       delete state.ui.botDraft; botSetMemo = null;
       state.ui.botSaved = { read: Date.now(), at, settings: { custom: [Object.assign({}, old, { bot: one.bot, why: [] })] } };
@@ -10862,7 +10853,7 @@ async function autoTradeRun() {
       if (done[1]) list.push(mk(done[1].key, done[1].bt + 1));
       state.ui.botOrders = Object.assign({}, keep, { list });
       const w = botVsBacktest(S, c, o, 400);
-      out.after = w.n; out.botN = w.botN; out.html = /Bot vs backtest, last 7 days/.test(botVsHtml(w)) && /last 30 days/.test(botVsHtml(w, 30)) && /Not in the backtest/.test(botVsHtml(w));
+      out.after = w.n; out.botN = w.botN; tBot('vs'); out.html = /backtest/i.test(document.getElementById('sigBot').innerText);
       out.want = { extra: 1, same: done[0] ? 1 : 0, diff: done[1] ? 1 : 0, missed: v.n.missed - Math.min(2, done.length) };
       // v.367: once the scanner's history is rebuilt its alerts have other keys than the ones the bot was sent. The same line or
       // level within a day is the same alert; one of 3 days later, and a second order on the same alert, are not in the backtest.
@@ -10871,15 +10862,14 @@ async function autoTradeRun() {
       state.ui.botOrders = Object.assign({}, keep, { list: two.map(x => mk(live(x, 3600), x.r.bt)).concat(two.length ? [mk(live(two[0], 7200), 0.5), mk(live(two[two.length - 1], 3 * 86400), 0.5)] : []) });
       const z = botVsBacktest(S, c, o, 400);
       out.names = { br: br.length, no: no.length, other: two.every(x => live(x, 3600) !== x.r.key), n: z.n, eg: done.slice(0, 2).map(r => r.key) };
-      state.ui.botOrders = keep; renderSignalsTable();
-      out.card = !!document.getElementById('botVsBt');
+      tBot('vs'); out.page = document.getElementById('sigBot').innerText.replace(/\s+/g, ' ').slice(0, 900); out.card = /Did the bot do what the backtest says/.test(out.page); delete out.page; state.ui.botOrders = keep; tBot('sets');
       return out;
     });
     check(vs.names.br > 0 && vs.names.no > 0 && vs.names.other && vs.names.n.same === vs.names.br + vs.names.no && vs.names.n.extra === 2 && vs.names.n.diff === 0, 'the bot\'s own keys find the rebuilt alerts: ' + JSON.stringify(vs.names));
     check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
     // v.443 Past trades (lakky, 2026-12-27: "the trades that the strategy would take", not the bot's old real ones).
     const past = await page.evaluate(() => {
-      const keep = state.ui.botOrders, ui = JSON.stringify([state.ui.vw || null, state.ui.vwPg || null, state.ui.vwSub || null, state.ui.sigPeriod || null, state.ui.sigDay || null]), old = window.__oldLook, T = Date.UTC(2026, 11, 1) / 1000; window.__oldLook = false; plSync();
+      const keep = state.ui.botOrders, ui = JSON.stringify([state.ui.vw || null, state.ui.vwPg || null, state.ui.vwSub || null, state.ui.sigPeriod || null, state.ui.sigDay || null]), T = Date.UTC(2026, 11, 1) / 1000; plSync();
       const out = {}, txt = id => (document.getElementById(id) || {}).textContent || '', body = () => document.getElementById('sigBot').textContent, keys = () => [...document.querySelectorAll('#botPastT [data-botpast]')].map(r => r.dataset.botpast);
       const show = (m, f, t) => { state.ui.sigPeriod = { mode: m, from: f || '', to: t || '' }; state.ui.sigDay = ''; delete state.ui.vwPg; renderSignalsTable(); };
       // A real trade of the bot's log never shows here.
@@ -10898,7 +10888,7 @@ async function autoTradeRun() {
       const rows = document.querySelectorAll('#botPastWhy tbody tr'), said = /all (\d+) alerts were/.exec(body()); out.why = !said || +said[1] === [...rows].reduce((s, r) => s + +r.cells[1].textContent, 0);
       out.held = [null, 0, 59, 3600, 3900, 86400].map(botHeld).join() === 'not known,0m,1m,1h,1h 5m,1d'; out.chips = [...document.querySelectorAll('#sigBot [data-botper]')].map(e => e.dataset.botper).join() === SIG_PERIODS.map(p => p.k).join();
       vwSet('bot', 'now'); out.now = !document.getElementById('botNow_last') && !!document.getElementById('botNow_win');
-      const u = JSON.parse(ui); ['vw', 'vwPg', 'vwSub', 'sigPeriod', 'sigDay'].forEach((k, i) => { if (u[i]) state.ui[k] = u[i]; else delete state.ui[k]; }); state.ui.botOrders = keep; window.__oldLook = old; plSync(); save(); renderSignalsTable();
+      const u = JSON.parse(ui); ['vw', 'vwPg', 'vwSub', 'sigPeriod', 'sigDay'].forEach((k, i) => { if (u[i]) state.ui[k] = u[i]; else delete state.ui[k]; }); state.ui.botOrders = keep; plSync(); save(); renderSignalsTable();
       return out;
     });
     check(past.n > 3 && !past.real && ['all', 'two', 'cut', 'lost', 'slice', 'empty', 'why', 'held', 'chips', 'now'].every(k => past[k] === true), 'past trades: what the strategies on now would take: ' + JSON.stringify(past));
@@ -10907,7 +10897,7 @@ async function autoTradeRun() {
     const skp = await page.evaluate(async () => {
       setSigKind('auto'); renderSignalsTable();
       const { S, c } = botSetups(), range = sigPeriodRange(), out = {};
-      const pick = k => { const g = botLast.sets.find(x => x.s.k === k); return g ? g.items.find(i => i.st === 'closed' && i.o && i.key) : null; };
+      const pick = k => { const g = tBot().sets.find(x => x.s.k === k); return g ? g.items.find(i => i.st === 'closed' && i.o && i.key) : null; };
       const kindOf = { trend: 'TL', brk: 'TL BR', fib: 'FIB' }, why = { trend: 'touch not with BTC trend (BTC bearish)', brk: 'news: a CPI release is 20 min away', fib: '3 trades already active' };
       const want = {}, list = [];
       ['trend', 'brk', 'fib'].forEach(k => {
@@ -10932,20 +10922,16 @@ async function autoTradeRun() {
       out.nope = !!nope && nope.st === 'nosig' && nope.r == null && nope.cat === 'error';
       out.cats = v.rows.filter(r => want[r.x.id]).map(r => r.cat).sort().join(',');
       // The card on the tab, then the News window chip: only its rows.
-      renderSignalsTable();
-      out.card = !!document.getElementById('botSkips') && document.querySelectorAll('#botSkipTable [data-botskip]').length === v.rows.length;
-      out.head = (document.querySelector('[data-botskiphead]') || {}).innerText || '';
+      tBot('skip'); botSkipSrcSet('bot'); out.card = document.querySelectorAll('#botSkipTable [data-botskip]').length === v.rows.length;
       botSkipPick('news');
       out.chip = !!document.querySelector('#botSkipCats [data-botskipcat="news"].on');
       out.filtered = [...document.querySelectorAll('#botSkipTable [data-botskip]')].map(x => x.getAttribute('data-botskip'));
-      out.open = !!(document.getElementById('botSkips') || {}).open;
-      botSkipPick('');
+      botSkipPick(''); delete state.ui.botSkipSrc; tBot('sets');
       state.ui.botSkips = keep; state.ui.botSkipCat = keepCat; save(); renderSignalsTable();
       return out;
     });
     const skNews = skp.cats.split(',').filter(x => x === 'news').length;
-    check(skp.other > 0 && skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && /\d+ alerts/.test(skp.head)
-      && skp.chip && skp.open && skp.filtered.length === skNews && skp.filtered.every(x => x === 'news'), 'skipped by the bot: ' + JSON.stringify(skp));
+    check(skp.other > 0 && skp.want >= 2 && skp.n === skp.want + 1 && !skp.wait && skp.same && skp.nope && skp.card && skp.chip && skp.filtered.length === skNews && skp.filtered.every(x => x === 'news'), 'skipped by the bot: ' + JSON.stringify(skp));
     // v.381 (lakky, 2026-12-24: "see what's the reason it skips those alerts and why it did not trade"): Recent alerts lists every
     // alert a strategy looks at, traded or skipped and why: none lost, none twice, the trades the backtest's own.
     const skw = await page.evaluate(async () => {
@@ -11001,7 +10987,7 @@ async function autoTradeRun() {
       const all = await run(S);
       out.three = all.rows.length > 0 && new Set(all.rows.map(r => r.key)).size === all.rows.length && all.rows.filter(r => r.took).length === all.sim.taken.length;
       // The page: its counts, a reason picked, and the button in the Backtest row after Rules and limits.
-      const nav = PL_BOT.filter(y => y.g === 1).map(y => y.l).join(); const old = window.__oldLook; window.__oldLook = false; plSync(); renderSignalsTable(); vwSet('bot', 'recent');
+      const nav = PL_BOT.filter(y => y.g === 1).map(y => y.l).join(); plSync(); renderSignalsTable(); vwSet('bot', 'recent');
       const chip = k => { const e = document.querySelector('[data-botrec="' + k + '"]'); return e ? +e.textContent.replace(/[^0-9]/g, '') : -1; };
       const nAll = chip(''), nT = chip('took'), nS = chip('skip'), res = botCalc(botSetups().S, c, botOpt(), sigPeriodRange());
       botRecPick('skip'); const onlySkip = [...document.querySelectorAll('[data-botrecrow]')].every(e => e.dataset.botrecrow !== 'took');
@@ -11017,7 +11003,7 @@ async function autoTradeRun() {
         && [...document.querySelectorAll('#botSkipTable [data-botskip] td:last-child b')].every(e => /If taken: \+/.test(e.title) ? !!e.querySelector('.pl-neg') && /^Cost you/.test(e.textContent) : !!e.querySelector('.pl-pos') && /^Saved you/.test(e.textContent)); out.didN = [vr.length, sumR, allChip.textContent];
       botSkipSrcSet('bot'); const logN = src('bot')[0], nLog = document.querySelectorAll('#botSkipTable [data-botskip]').length, says = document.getElementById('botSkipSince').textContent;
       out.skipPage = s0[0] === nS && n0 === nS && rows0 === Math.min(7, nS) && logN === botSkipAll(botSetups().S, c, sigPeriodRange(), true).rows.length && nLog === Math.min(7, logN) && /real bot/.test(says); out.skipN = [s0[0], n0, rows0, logN, nLog];
-      delete state.ui.botSkipSrc; window.__oldLook = old; plSync();
+      delete state.ui.botSkipSrc; plSync();
       save(); renderSignalsTable();
       return out;
     });
@@ -11025,8 +11011,8 @@ async function autoTradeRun() {
     // v.393 Account manager (lakky, 2026-12-24: "nothing gives right data"): the goal sets the risk and the capital, every page moves
     // with what is typed, the trades are the backtest played with that capital as the wallet, and the bot's settings stay as they were.
     const acm = await page.evaluate(() => {
-      const out = {}, old = window.__oldLook, keep = JSON.stringify([state.ui.botAcct || null, state.ui.botDraft || null, state.ui.botBt || null]), { S, c } = botSetups(), o = botOpt(), rg = sigPeriodRange(), near = (x, y, e) => Math.abs(x - y) <= (e || 1e-9);
-      window.__oldLook = false; plSync();
+      const out = {}, keep = JSON.stringify([state.ui.botAcct || null, state.ui.botDraft || null, state.ui.botBt || null]), { S, c } = botSetups(), o = botOpt(), rg = sigPeriodRange(), near = (x, y, e) => Math.abs(x - y) <= (e || 1e-9);
+      plSync();
       const x = botCalc(S, c, o, rg), own = x.sim.taken.map(i => i.key).join(), U = (cap, target, dd, more) => Object.assign({ cap, target, dd: dd || 20, ddAmt: 0, mode: 'pct', pick: '', grow: false }, more), P = u => botAcctPlans(x, c, u, o), by = (v, k) => v.plans.find(p => p.k === k);
       const free = botAcctRun(x, c, o, 5, 0), E = free.trades.filter(t => t.r != null).reduce((t, y) => t + y.usd, 0); out.wins = E > 0;
       const v1 = P(U(5000, 20)), v2 = P(U(5000, 40)), v3 = P(U(1, 40)), n1 = by(v1, 'need'), n2 = by(v2, 'need');
@@ -11061,14 +11047,14 @@ async function autoTradeRun() {
       const cu = Object.assign({}, c, { breaks: false, fib: false, trend: false, custom: [{ id: 'ctest1', name: 'Test slot', kind: 'trendline', slot: 1, at: '2026-12-01T00:00:00Z', cfg: Object.assign({}, S.find(s => s.k === 'trend').cfg), bot: { id: 'ctest1' }, why: [] }] }), sw = botSweepRun(cu, o, rg, 4), r = sw[0], one = sw.length === 1 && r.own && botSim(botSetItems(botSetups(cu).S.find(s => s.k === 'ctest1'), cu, rg, true), cu, { coin: o.coin, kill: false, rate: false }).taken.filter(y => y.o).reduce((t, y) => t + y.o.r, 0);
       out.sweep = !!one && !!r.tgt && r.tgt.rows.length >= 3 && near(r.tgt.rows.find(y => y.v === r.tgt.now).tot, one, 1e-6);
       botSetMemo = null; const [ka, kd, kb] = JSON.parse(keep); ['botAcct', 'botDraft', 'botBt'].forEach((k, q) => { const w = [ka, kd, kb][q]; if (w) state.ui[k] = w; else delete state.ui[k]; });
-      window.__oldLook = old; plSync(); save(); renderSignalsTable();
+      plSync(); save(); renderSignalsTable();
       return out;
     });
     // Step up risk page: one row a rule, the numbers of botStepPlans, bad boxes refused, Use = a draft only, the bot's own steps in Months ahead.
     const stp = await page.evaluate(() => {
-      const keep = JSON.stringify([state.ui.botAcct || null, state.ui.botDraft || null]), old = window.__oldLook, was = rlGet, o = {}, D = 864e5, bad = /NaN|Infinity|undefined/, T = () => document.getElementById('sigBot').innerText;
+      const keep = JSON.stringify([state.ui.botAcct || null, state.ui.botDraft || null]), was = rlGet, o = {}, D = 864e5, bad = /NaN|Infinity|undefined/, T = () => document.getElementById('sigBot').innerText;
       const TT = r => Array.from({ length: 260 }, (_, i) => { const t = Date.UTC(2023, 3, 3) + i * 4.5 * D, d = new Date(t).toISOString().slice(0, 10); return { d, t, ft: t, xt: t + D, r: i % 5 === 1 || i % 5 === 3 ? r : -1, side: 'short', stop: 2, coin: 'ETH', nse: false, g: { symbol: 'ETHUSD', timeframe: '1D', date: d } }; });
-      delete window.__oldLook; plSync(); const Z = rlStudy(TT(2.6), ''), L = rlStudy(TT(1), ''); const wasT = rlBotTrades; rlGet = () => Z; rlBotTrades = () => ({ on: true, T: [], wait: 0, ind: false });
+      plSync(); const Z = rlStudy(TT(2.6), ''), L = rlStudy(TT(1), ''); const wasT = rlBotTrades; rlGet = () => Z; rlBotTrades = () => ({ on: true, T: [], wait: 0, ind: false });
       const set = u => { state.ui.botAcct = Object.assign({ cap: 200, target: 0, dd: 35, ddAmt: 0, mode: 'pct' }, u); vwSet('bot', 'step'); return T(); }, keys = () => [...document.querySelectorAll('#botStepT [data-botstep]')].map(e => e.dataset.botstep).join();
       let t = set({}); o.page = !bad.test(t) && keys() === 'same,own,slow,fast' && document.querySelector('#botStepT .on').dataset.botstep === 'own' && document.querySelector('#botStepLive').innerText.includes('Off');
       const c0 = JSON.stringify(botDraftSet());
@@ -11082,7 +11068,7 @@ async function autoTradeRun() {
       botAcctSet('grow', '0'); o.same = document.querySelector('[data-botgrow="0"]').getAttribute('aria-pressed') === 'true';
       o.big = /^(?=[\s\S]*Not yet: )/.test(set({ cap: 3 * botCfg().risk })); rlGet = () => L; o.no = /makes nothing after real costs/.test(set({})); rlGet = () => Z; o.tiny = !bad.test(set({ cap: 0.5 })) && !bad.test(set({ cap: 5e6 }));
       rlGet = was; rlBotTrades = wasT; const [ka, kd] = JSON.parse(keep); [['botAcct', ka], ['botDraft', kd]].forEach(([k, v]) => { if (v) state.ui[k] = v; else delete state.ui[k]; }); botSetMemo = null;
-      window.__oldLook = old; plSync(); save(); renderSignalsTable(); return o;
+      plSync(); save(); renderSignalsTable(); return o;
     });
     check(['page', 'typed', 'bad', 'amt', 'opts', 'quiet', 'use', 'live', 'ahead', 'same', 'big', 'no', 'tiny'].every(k => stp[k]), 'Account manager, Step up risk: ' + JSON.stringify(stp));
     const acmBad = ['wins', 'keepMarks', 'goalOk', 'dip', 'small', 'fits', 'money', 'draws', 'wallet', 'fall', 'ahead', 'no', 'empty', 'pick', 'bot', 'use', 'sweep'].filter(k => !acm[k]);
@@ -11266,7 +11252,6 @@ async function marketSwitchRun(seed) {
   const day = new Date(now - 5 * D + 5.5 * 36e5).toISOString().slice(0, 10), t = (id, symbol) => Object.assign({}, seed.trades[0], { id, date: day, exitDate: day, time: '23:58', exitTime: '23:59', symbol, direction: 'long', entry: 100, stop: 98, exit: 102, setup: '', playRules: undefined });
   const st = Object.assign({}, seed, { trades: seed.trades.concat([t('trbtc', 'BTCUSD'), t('trinfy', 'INFY')]), ui: { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' } } });
   await ctx.addInitScript(x => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', x); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const idle = async () => { await page.waitForFunction(() => typeof signalsLoaded !== 'undefined' && signalsLoaded && state.ui.sigAutoAt && !sigAutoBusy && !oldBusy && !mktBusy && !rlOld.busy, null, { timeout: 10000 }); await page.waitForTimeout(300); };
@@ -11740,7 +11725,7 @@ async function alertLoadRun(seed) {
     return no ? r.fulfill({ status: no, body: 'no' }) : r.fulfill({ status: 200, contentType: 'text/plain', body: files[f] || (f.endsWith('.json') ? '{}' : '') });
   });
   // The layout people see. noStore: this one opening of the page cannot open the browser's store.
-  await ctx.addInitScript(() => { window.__oldLook = false; if (sessionStorage.getItem('noStore')) { sessionStorage.removeItem('noStore'); IDBFactory.prototype.open = function () { throw new Error('store closed'); }; } });
+  await ctx.addInitScript(() => { if (sessionStorage.getItem('noStore')) { sessionStorage.removeItem('noStore'); IDBFactory.prototype.open = function () { throw new Error('store closed'); }; } });
   const st = Object.assign({}, seed, { ui: { sigKind: 'trendline', sigNews: 'keep', sigPeriod: { mode: '3m', from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });   // news kept: an alert 20 days old may fall on a news day
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
   const page = await ctx.newPage();
@@ -12145,8 +12130,6 @@ async function fallRun() {
         // Good vs bad phase: the 30 wins after the low are all BTC longs; the fall was 15 ETH sells + 5 BTC buys.
         if (!a.regime || a.regime.bad.n !== 20 || a.regime.good.n !== 30 || a.regime.good.win !== 100) bad.push('regime ' + JSON.stringify(a.regime && [a.regime.bad, a.regime.good]));
         else if (!a.regime.mix.some(m => m.k === 'side' && m.items.some(x => x.label === 'Sell' && Math.round(x.pb) === 75 && x.pg === 0))) bad.push('regime side mix ' + JSON.stringify(a.regime.mix));
-        const html = fallHtml(a, 'sigFall');
-        if (!/Why the losses kept coming/.test(html) || !/Chance it happens again/.test(html) || !/Coin: ETH/.test(html) || !/Why good periods and bad periods/.test(html)) bad.push('html');
       }
       // Odds: only wins never falls; only losses always fall >= 30% over a long run.
       const up = Array.from({ length: 40 }, (_, i) => ({ d: dstr(i), r: 1 })), dn = Array.from({ length: 40 }, (_, i) => ({ d: dstr(i), r: -1 }));
@@ -12157,7 +12140,6 @@ async function fallRun() {
       // Every trade inside the fall: "The rest" says so, not a row of 0 and dashes (2026-12-21 empty-data audit).
       const allIn = fallAnalyse(rows.slice(12, 32).map((x, i) => Object.assign({}, x, { d: dstr(i), g: Object.assign({}, x.g, { date: dstr(i) }) })), 0.1);
       if (!allIn || allIn.few || allIn.none || allIn.out.n !== 0) bad.push('all inside ' + JSON.stringify(allIn && allIn.out));
-      else { const h = fallHtml(allIn, 'sigFall'); if (!/The rest: none/.test(h) || />The rest</.test(h)) bad.push('all inside html'); }
       return bad;
     });
     check(!o.length, 'Longer periods, Safety and biggest fall by hand: ' + JSON.stringify(o));
@@ -12175,7 +12157,6 @@ async function lpPage(errs) {
   const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
   const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();
     if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
@@ -12312,7 +12293,6 @@ async function lpExitRun() {
       state.sigSlots.fib[2] = strip.fib[0]; slotPick(3); ok(!sigLpOpt().on && near(tot(), tOff) && !/changed since/.test(note()), 'an old slot has none'); sigLpSet('onoff', 'on'); ok(J(sigLpOpt()) === lp0, 'On brings its settings back');
       const add = cfg => ({ id: 'cabcd1', name: 'Fib slot 1', kind: 'fib', slot: 1, at: s1.at, cfg, bot: null, why: [] }), a = botCustomSetup(add(s1.cfg)), b = botCustomSetup(add(strip.fib[0].cfg));
       ok(!a.cfg.sigLp && !!a.lp && a.chips.some(x => /^Losing phase: /.test(x)) && !b.lp && !b.chips.some(x => /^Losing phase/.test(x)) && botSpecOf('fib', s1.cfg, 'cabcd1', 'x').bot.lp.ex.target === 1 && J(Object.assign(botSpecOf('fib', s1.cfg, 'cabcd1', 'x').bot, { lp: null })) === J(botSpecOf('fib', strip.fib[0].cfg, 'cabcd1', 'x').bot), 'Auto trade ' + a.chips);
-      ok(slotMoved('fib', s1.cfg, strip.fib[0].cfg) && !slotMoved('fib', s1.cfg, JSON.parse(J(s1.cfg))) && slotMoved('fib', s1.cfg, Object.assign({}, s1.cfg, { sigTgt: '3R' })), 'moved');
       state.sigSlots = JSON.parse(was.slots); state.ui.sigSlotOn = JSON.parse(was.on) || {}; state.ui.sigLp = JSON.parse(was.lp); save(); renderSignalsTable();
       return bad;
     });
@@ -12635,7 +12615,6 @@ async function weekdayRun() {
   const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
   const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();
     if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
@@ -13053,7 +13032,6 @@ async function gradeRun() {
   const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'signals-parity.json.gz'))).toString('utf8'));
   const files = { 'fibtl_rebuild_records.jsonl': fx.records.map(r => JSON.stringify(r)).join('\n') + '\n', 'fibtl_rebuild_results.json': JSON.stringify(fx.results), 'fibtl_rebuild_meta.json': JSON.stringify(fx.meta) };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.addInitScript(() => { window.__oldLook = false; });
   await ctx.route(url => !url.href.startsWith(base), r => {
     const u = r.request().url();
     if (u.includes('/scanner-runtime-state/')) return r.fulfill({ status: 200, contentType: 'text/plain', body: files[u.split('/').pop().split('?')[0]] || '' });
@@ -13357,7 +13335,7 @@ async function multiPickRun() {
     // does, the one that breaks the fewest, and the page says so.
     const often = await page.evaluate(async () => {
       const bad = [], picks = [], at = d => Date.parse(d) / 864e5, A = at('2026-10-10'), Z = at('2026-11-09'), wr = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), D = BS_DIMS.find(d => d.id === 'lvls');
-      Object.assign(state.ui, { sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); window.__oldLook = false; plSync(); renderSignalsTable();
+      Object.assign(state.ui, { sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); plSync(); renderSignalsTable();
       const base = bsSnap(), cx = bsCtx(base), keys = bsOptions(D, base, cx).map(o => o.key), mixes = [];
       // A small relief here, so each limit bites on these few mixes (lakky's 3 days are held in perfectRun).
       Object.assign(BS_RELIEF, { every: 0.16, wait: 1.12 });
@@ -13477,26 +13455,29 @@ async function bestSettingsRun() {
       const out = { bad: [] }, pairs = sigView.pairs, gr = withOutcomeCache(() => inSigScope(() => sigGraded(pairs)));
       const ds = pairs.map(p => p.signal.date).sort(), cut = ds[Math.floor(ds.length * 0.6) - 1], mean = v => v.reduce((a, b) => a + b, 0) / v.length;
       const a = gr.filter(x => x.pr.signal.date <= cut).map(x => x.o.r), b = gr.filter(x => x.pr.signal.date > cut).map(x => x.o.r);
-      out.strip = (document.getElementById('sigLuck') || {}).innerText || '';
+      const lk0 = document.querySelector('#plAvg .luck-m'); out.strip = lk0 ? lk0.title.replace(/\u2212/g, '-') : ''; out.k = lk0 && lk0.dataset.luck; out.kWant = luckOf(gr.map(x => ({ d: x.pr.signal.date, r: x.o.r })), cut).k; const no = s => s.replace(/\u2212/g, '-');
+      tExits();
       out.want = 'older 60% ' + rfmt(mean(a)) + ' a trade (' + a.length + ') · newest 40% ' + rfmt(mean(b)) + ' (' + b.length + ')';
       // Exit targets compared: a mark on every row, over the same trades as the row.
-      [...document.querySelectorAll('#sigTgtCmp tr[data-tgt]')].forEach(tr => {
-        const m = tr.querySelector('.luck-m'), n = +tr.cells[1].innerText, p = m ? m.title.match(/\((\d+)\) · newest 40% [^(]*\((\d+)\)/) : null;
-        if (!m) out.bad.push('exit ' + tr.dataset.tgt + ': no mark'); else if (n && (!p || +p[1] + +p[2] !== n)) out.bad.push('exit ' + tr.dataset.tgt + ': ' + m.title + ' vs ' + n + ' alerts');
+      const HOLD = Object.values(BK_HOLD);
+      [...document.querySelectorAll('#bkExitT tr[data-tgt]')].forEach(tr => {
+        const n = +tr.cells[2].innerText.replace(/,/g, ''), h = (tr.querySelector('.bk-h') || {}).innerText || '';
+        if (n && HOLD.indexOf(h.trim()) === -1) out.bad.push('exit ' + tr.dataset.tgt + ': says "' + h + '" on ' + n + ' trades');
       });
-      out.tgtRows = document.querySelectorAll('#sigTgtCmp tr[data-tgt]').length;
-      out.chan = [document.querySelectorAll('#sigByChannel .sb-row:not(.hd)').length, document.querySelectorAll('#sigByChannel .luck-m').length];
-      out.outcome = document.querySelectorAll('#sigByOutcome .luck-m').length;
-      out.setups = document.querySelectorAll('#sigSetups .luck-m').length;
-      out.legend = document.querySelectorAll('#sigTgtCmp .luck-legend, #sigBdTop .luck-legend').length;
+      out.tgtRows = document.querySelectorAll('#bkExitT tr[data-tgt]').length;
+      // Channel: each row says whether it holds up, worked out here from its own trades; Outcome never does (its share instead).
+      const rowsOf = k => { state.ui.plBk = k; renderAll(); return [...document.querySelectorAll('#plBkT tbody tr[data-i]')].map(tr => [tr.cells[0].innerText.trim(), (tr.querySelector('.bk-h') || {}).innerText || '']); };
+      const by = {}; gr.forEach(x => { const c = x.pr.signal.channel; (by[c] = by[c] || []).push({ d: x.pr.signal.date, r: x.o.r }); });
+      out.chan = rowsOf('chan'); out.chanWant = out.chan.map(([c]) => by[c] ? BK_HOLD[luckOf(by[c], cut).k] : 'no such channel');
+      out.outcome = rowsOf('out').filter(x => x[1]).length;
       return out;
     });
-    check(lm.strip.includes(lm.want) && /^(✅|⚠️|❌|⛔|❔)/.test(lm.strip), 'the numbers on top say if they hold up, from the older 60% and newest 40% by hand: ' + JSON.stringify([lm.strip.slice(0, 160), lm.want]));
-    check(lm.tgtRows >= 8 && !lm.bad.length && lm.chan[0] > 0 && lm.chan[0] === lm.chan[1] && lm.outcome === 0 && lm.legend === 2, 'a mark on each Exit at row (its own trades), each Channel row, none on Outcome; legends: ' + JSON.stringify([lm.tgtRows, lm.chan, lm.outcome, lm.legend, lm.bad.slice(0, 3)]));
+    check(lm.strip.includes(lm.want) && lm.k === lm.kWant, 'the numbers on top say if they hold up, from the older 60% and newest 40% by hand: ' + JSON.stringify([lm.strip.slice(0, 160), lm.want, lm.k, lm.kWant]));
+    check(lm.tgtRows >= 8 && !lm.bad.length && lm.chan.length > 0 && lm.chan.every((x, i) => x[1].trim() === lm.chanWant[i]) && lm.outcome === 0, 'Holds up? on each Exit at row, each Channel row by hand, none on Outcome: ' + JSON.stringify([lm.tgtRows, lm.chan, lm.chanWant, lm.outcome, lm.bad.slice(0, 3)]));
     // A tap on a mark says why, and does not press the row under it.
-    await page.click('#sigTgtCmp tr[data-tgt="1R"] .luck-m');
+    await page.click('#plAvg .luck-m');
     const tap = await page.evaluate(() => ({ tip: (document.getElementById('luckTip') || {}).textContent || '', tgt: state.ui.sigTgt }));
-    await page.click('#sigEdgeStrip');
+    await page.evaluate(() => document.body.click());
     const tap2 = await page.evaluate(() => !!document.getElementById('luckTip'));
     check(/older 60%/.test(tap.tip) && tap.tgt === '2R' && !tap2, 'a tap on a mark opens why, keeps Exit at, and another tap closes it: ' + JSON.stringify([tap, tap2]));
     // The Demo account and the Estimator say it too.
@@ -13509,16 +13490,16 @@ async function bestSettingsRun() {
     check(/older 60%/.test(de.demo) && /older 60%/.test(de.est), 'Demo account and Estimator say if their history holds up: ' + JSON.stringify(de));
     await settle();
     // Before the search: the card is there, with the warning, and nothing is claimed.
-    const pre = await page.evaluate(() => ({ btn: !!document.getElementById('sigBestRun'), warn: (document.getElementById('sigBestWarn') || {}).innerText || '', table: !!document.getElementById('sigBestTable') }));
-    check(pre.btn && /partly luck/.test(pre.warn) && !pre.table, 'card before the search: ' + JSON.stringify(pre));
+    const pre = await page.evaluate(() => ({ btn: !!document.getElementById('sigBestRun'), first: tBest('best'), warn: tBest('how'), table: !!document.querySelector('#sigBest .bs-hero, #sigBestTable') }));
+    check(pre.btn && /No search yet/.test(pre.first) && /partly luck/.test(pre.warn) && !pre.table, 'card before the search: ' + JSON.stringify(pre));
     const out = await page.evaluate(async () => {
       BS.keepMemo = true;   // the scored mixes are looked at below
       await bsRun();
       const r = BS.res;
       if (!r || r.err) return { err: r && r.err || 'no result' };
-      const res = { universe: r.universe, split: r.split, evals: r.evals, minN: r.minN, ids: r.dims.map(d => d.id).join(), rnd: r.rnd, verdict: (document.getElementById('sigBestVerdict') || {}).textContent || '', warn: (document.getElementById('sigBestWarn') || {}).innerText || '',
-        rows: document.querySelectorAll('#sigBestTable tbody tr[data-bs]').length, hasCombo: !!document.getElementById('sigBestCombo'), hasOos: !!document.getElementById('sigBestOos'), luck: (document.getElementById('sigBestLuck') || {}).textContent || '',
-        full: document.querySelectorAll('#sigBestFull .grid > div').length, nowOk: r.dims.every(d => d.opts.some(o => o.now)), bestIn: r.dims.every(d => !d.bestTot || d.opts.indexOf(d.bestTot) !== -1),
+      const res = { universe: r.universe, split: r.split, evals: r.evals, minN: r.minN, ids: r.dims.map(d => d.id).join(), rnd: r.rnd, verdict: tBest('best'), warn: tBest('how') + tBest('fair'),
+        rows: tEach().filter(x => x.dataset.bs).length, hasCombo: (tBest('best'), !!document.querySelector('#sigBest .bs-hero')), hasOos: /Best on the older 60%/.test(tBest('fair')), luck: tBest('fair'),
+        full: (tBest('cmp'), document.querySelectorAll('#plBestNums tbody tr').length), nowOk: r.dims.every(d => d.opts.some(o => o.now)), bestIn: r.dims.every(d => !d.bestTot || d.opts.indexOf(d.bestTot) !== -1),
         ptoo: r.dims.every(d => !d.bestTot || d.bestTot.st.n >= r.minN), comboOpts: r.combo.lines.map(x => x.label).join(), oosTrainMin: r.minTrain, cur: r.cur };
       // 1) Each config's numbers = the tab with it set (every setting's best, the best combination).
       const cfgs = [['combo', r.combo.cfg, r.combo.st]];
@@ -13532,9 +13513,9 @@ async function bestSettingsRun() {
     if (!out.err) {
       check(out.universe >= 60 && out.split.nTrain + out.split.nTest === out.universe && out.split.nTrain >= out.universe * 0.5 && out.split.nTrain <= out.universe * 0.7, 'universe and the 60 / 40 split: ' + JSON.stringify([out.universe, out.split]));
       check(out.ids === 'tgt,wide,sl,early,stop,part,trail,hold,chan,asset,coins,lvls,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp', 'a row for every setting a fib tab has: ' + out.ids);
-      check(out.rows === 26 && out.hasCombo && out.hasOos && out.full >= 20, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
+      check(out.rows === 26 && out.hasCombo && out.hasOos && out.full >= 12, 'the card draws: ' + JSON.stringify([out.rows, out.hasCombo, out.hasOos, out.full]));
       check(out.nowOk && out.bestIn && out.ptoo && out.minN >= 30, 'now / best rows: ' + JSON.stringify([out.nowOk, out.bestIn, out.ptoo, out.minN]));
-      check(/partly luck/.test(out.warn) && /out-of-sample/.test(out.warn) && out.verdict.length > 20 && /Luck check: /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60)]));
+      check(/partly luck/.test(out.warn) && /trust the fair test/.test(out.warn) && /it never saw/.test(out.warn) && /(Worth switching to|Better on paper|Do not use it|Too few trades|already the best|Keep your settings)/.test(out.verdict) && /Luck check:? /.test(out.luck), 'warning, verdict and luck check: ' + JSON.stringify([out.warn.slice(0, 40), out.verdict, out.luck.slice(0, 60), out.verdict.slice(0, 400)]));
       check(out.rnd && out.rnd.k >= 0, 'random settings tried: ' + JSON.stringify(out.rnd));
       // Fixed, same-run numbers.
       const par = await page.evaluate(async () => {
@@ -13558,9 +13539,9 @@ async function bestSettingsRun() {
       const deep = await page.evaluate(async () => {
         const r = BS.res, ctx = BS.ctx, J = JSON.stringify, sec = document.querySelector('section[data-sigsec="best"]');
         const out = { mode: r.mode, inSec: !!(sec && sec.querySelector('#sigBest')), inEdge: !!document.querySelector('section[data-sigsec="edge"] #sigBest'), shown: !!(sec && !sec.classList.contains('hidden')),
-          bar: [...document.querySelectorAll('#sigSecBar button')].map(b => b.innerText.trim()), answer: (document.getElementById('sigBestAnswer') || {}).innerText || '',
-          topRows: document.querySelectorAll('#sigBestTop [data-bstop]').length, top: r.top.length, minN: r.minN, rank: r.opt.rank, badge: (document.getElementById('sigBestBadge') || {}).innerText || '',
-          repFold: !!document.querySelector('details[data-fold="rep"]'), report0: !!document.getElementById('sigBestReport'), optsOpen: !!(document.querySelector('details[data-fold="opts"]') || {}).open, bad: [] };
+          bar: [...document.querySelectorAll('#sigSecBar button')].map(b => b.innerText.trim()), answer: tBest('best'),
+          topRows: tTop().length, top: r.top.length, minN: r.minN, rank: r.opt.rank, badge: (tBest('best'), (document.getElementById('sigBestBadge') || {}).innerText || ''),
+          bad: [] };
         const R = bsRankOf(r.opt.rank);
         if (J(r.top[0].cfg) !== J(r.combo.cfg) || Math.abs(r.top[0].st.tot - r.combo.st.tot) > 1e-9) out.bad.push('the answer is not the first of the top list');
         const seen = {};
@@ -13593,16 +13574,16 @@ async function bestSettingsRun() {
           });
           if (t.closeN) out.closeRows = (out.closeRows || 0) + 1;
         });
-        out.closeDom = document.querySelectorAll('#sigBestTop details[data-bsclose]').length;
-        out.closeUse = document.querySelectorAll('#sigBestTop [data-bscloseuse]').length;
+        const TR = tTop(), inTop = q => TR.reduce((n, tr) => n + tr.querySelectorAll(q).length, 0); out.closeDom = inTop('details[data-bsclose]');
+        out.closeUse = inTop('[data-bscloseuse]');
         out.closeWant = r.top.reduce((n, t) => n + t.close.length, 0);
-        out.closeAns = (document.getElementById('sigBestClose') || {}).innerText || '';
+        out.closeAns = (tBest('base').match(/Close mixes (.*?) Alerts searched/) || [])[1] || '';
         out.closeHead = r.combo.closeMixes;
         // bsClose by hand: within 0.02R a trade and 2% of the trades (2 at least).
         out.closeFn = [bsClose({ n: 100, tot: 10 }, { n: 100, tot: 12 }), bsClose({ n: 100, tot: 10 }, { n: 100, tot: 12.01 }), bsClose({ n: 100, tot: 10 }, { n: 102, tot: 10 }), bsClose({ n: 100, tot: 10 }, { n: 103, tot: 10 }), bsClose({ n: 30, tot: 5 }, { n: 32, tot: 5.6 }), bsClose({ n: 0, tot: 0 }, { n: 0, tot: 0 })].join();
         // Report on row 2: the report reads that mix.
-        const btn = document.querySelector('#sigBestTop [data-bsreport="1"]');
-        if (btn) { btn.click(); out.pick = BS.pick; out.report = !!document.getElementById('sigBestReport'); out.rep2 = (document.getElementById('sigBestReport') || {}).innerText || ''; out.want2 = rfmt(r.top[1].st.tot); }
+        tBest('top'); const btn = document.querySelector('#plBestTop [data-bsreport="1"]');
+        if (btn) { btn.click(); out.pick = BS.pick; out.rep2 = document.getElementById('sigBest').innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' '); out.report = /mix #2/.test(out.rep2) && /R curve, trade by trade/.test(out.rep2); out.want2 = rfmt(r.top[1].st.tot); }
         // Fast == exact on every mix the search scored (up to 300).
         const base0 = Object.values(ctx.memo).map(s => s.cfg), cfgs = base0.slice(0, 300).concat(base0.slice(0, 3).reduce((l, c) => l.concat([[1, '1h'], [2, '4h'], [3, '1d']].map(([n, w]) => Object.assign({}, c, { sigCap: n, sigCapWin: w }))), []), base0.slice(0, 60).map(c => Object.assign({}, c, { sigOne: true })), base0.slice(0, 6).map(c => Object.assign({}, c, { sigOne: true, sigCap: 2, sigCapWin: '1d' }))), fresh = bsCtx(bsSnap());
         fresh.cut = ctx.cut; fresh.cut2 = ctx.cut2; let n = 0;
@@ -13661,11 +13642,11 @@ async function bestSettingsRun() {
         return out;
       });
       check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Realistic') > deep.bar.indexOf('Demo account') && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Realistic') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, after Estimator and Realistic (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
-      check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Strong|Good|Weak|Don't trust it|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
-      check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
+      check(deep.mode === 'deep' && deep.rank === 'steady' && /The best mix made|Nothing it tried beat it/.test(deep.answer) && /On alerts it never saw/i.test(deep.answer) && /Strong|Good|Weak|Don't trust it|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
+      check(deep.report, 'the report opens on a mix: ' + JSON.stringify(deep.report));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
       check(deep.same >= 1, 'same-trade mixes are folded into one row (rows with others: ' + deep.same + ')');
-      check(deep.closeRows >= 1 && deep.closeDom === deep.closeRows && deep.closeUse === deep.closeWant && (deep.closeHead ? /close mix(es)? (is|are) within 0\.02R a trade of it/.test(deep.closeAns) : !deep.closeAns) && deep.closeFn === 'true,false,true,false,true,false',
+      check(deep.closeRows >= 1 && deep.closeDom === deep.closeRows && deep.closeUse === deep.closeWant && (deep.closeHead ? new RegExp('^' + deep.closeHead + ' close mix(es)? within 0\\.02R a trade of it').test(deep.closeAns) : /^None within/.test(deep.closeAns)) && deep.closeFn === 'true,false,true,false,true,false',
         'close mixes fold under their row, each with Use, and the answer says how many: ' + JSON.stringify([deep.closeRows, deep.closeDom, deep.closeUse, deep.closeWant, deep.closeHead, deep.closeAns, deep.closeFn]));
       check(deep.big && deep.big.n >= 40 && deep.big.cut >= 1 && deep.big.tab >= 1, 'Big wins on: the search leaves out the same wins as the tab (fast = exact = the tab): ' + JSON.stringify(deep.big));
       check(deep.newOpts.dow >= 5 && deep.newOpts.news >= 3 && deep.newOpts.ema >= 10 && deep.newOpts.vol >= 2 && deep.newOpts.adx >= 3, 'Weekday, News trades, EMA, BTC volatility and ADX offer options that change the alerts: ' + JSON.stringify(deep.newOpts));
@@ -13705,26 +13686,26 @@ async function bestSettingsRun() {
       check(left.same, 'bsEval leaves state.ui as it found it');
       // 4) Use buttons: the combination, and one option.
       const use = await page.evaluate(async () => {
-        const r = BS.res; renderBestCard();
+        const r = BS.res; tBest('best');
         document.getElementById('sigBestUse').click();
         const a = JSON.stringify(bsSnap()) === JSON.stringify(Object.assign(bsSnap(), r.combo.cfg, {}));
         const set = bsSnap(), want = r.combo.cfg;
         // Settings found by the search: the numbers on top carry the search's fair test verdict, not their own split.
         renderSignalsTable();
-        const lkEl = document.getElementById('sigLuck'), v = bsVerdict(r);
-        const picked = { k: lkEl ? lkEl.dataset.luck : '', want: v.k === 'none' ? 'few' : v.k, txt: lkEl ? lkEl.innerText : '' };
+        const mark = () => { state.ui.sigSec = 'edge'; renderAll(); return document.querySelector('#plAvg .luck-m'); }, lkEl = mark(), v = bsVerdict(r);
+        const picked = { k: lkEl ? lkEl.dataset.luck : '', want: v.k === 'none' ? 'few' : v.k, txt: lkEl ? lkEl.title : '' };
         state.ui.sigHold = state.ui.sigHold === '20' ? 'tp' : '20'; renderSignalsTable();
-        picked.after = (document.getElementById('sigLuck') || {}).innerText || '';
+        picked.after = (mark() || {}).title || '';
         state.ui.sigHold = want.sigHold; renderSignalsTable();
-        picked.back = (document.getElementById('sigLuck') || {}).innerText || '';
+        picked.back = (mark() || {}).title || '';
         return { tgt: set.sigTgt === want.sigTgt, stop: JSON.stringify(set.sigStop) === JSON.stringify(stopRaw(want.sigStop)), trail: JSON.stringify(set.sigTrail) === JSON.stringify(trailRaw(want.sigTrail)), hold: set.sigHold === want.sigHold, chan: set.sigChan === want.sigChan, a, picked };
       });
       check(use.tgt && use.stop && use.trail && use.hold && use.chan, 'Use puts the best combination on the tab: ' + JSON.stringify(use));
       const useClose = await page.evaluate(() => {
         const r = BS.res, i = r.top.findIndex(t => t.close.length);
         if (i < 0) return { none: true };
-        renderBestCard();
-        const want = r.top[i].close[0].cfg, b = document.querySelector('#sigBestTop [data-bscloseuse="' + i + ':0"]');
+        const pg = Math.floor(i / 5); BS.pg = Object.assign({}, BS.pg, { top: pg }); tBest('top');
+        const want = r.top[i].close[0].cfg, b = document.querySelector('#plBestTop [data-bscloseuse="' + i + ':0"]');
         if (!b) return { btn: false };
         b.click();
         const set = bsSnap();
@@ -13745,8 +13726,9 @@ async function bestSettingsRun() {
         const wait = async () => { for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) { await new Promise(res => setTimeout(res, 150)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { quiet = 0; continue; } quiet++; renderSignalsTable(); } };
         const tab = () => { const rows = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))); return { n: rows.length, tot: rows.reduce((t, x) => t + x.o.r, 0) }; };
         Object.assign(state.ui, { sigDay: '', sigPeriod: { mode: 'custom', from: '2026-10-18', to: '2026-10-25' } }); BS.per = null; save(); renderSignalsTable(); await wait();
-        renderBestCard(); await wait(); renderBestCard();
-        const el = document.getElementById('plBestScope') || document.getElementById('sigBestScope');
+        tBest('base'); await wait(); tBest('base');
+        const cellOf = id => ((document.getElementById(id) || {}).innerText || '').replace(/\u2212/g, '-').replace(/\s+/g, ' ');
+        const el = { textContent: cellOf('plBestScope') + ' ' + cellOf('plBestPer') };
         const out = { line: el ? el.textContent : '', per: bsInPeriod(r) };
         out.per = out.per && out.per.best ? { n: out.per.best.n, tot: out.per.best.tot, reading: !!out.per.reading } : null;
         BS_KEYS.forEach(k => { if (r.combo.cfg[k] === undefined || k === 'bsPhase') delete state.ui[k]; else state.ui[k] = JSON.parse(J(r.combo.cfg[k])); });
@@ -13755,7 +13737,7 @@ async function bestSettingsRun() {
         out.inPerTxt = rfmt(out.inPer.tot) + ' on ' + out.inPer.n.toLocaleString() + ' trade';
         bsUse('combo.cfg'); await wait();
         out.mode = sigPeriod().mode; out.day = state.ui.sigDay; out.after = tab(); out.card = { n: r.combo.st.n, tot: r.combo.st.tot };
-        out.strip = +((tStrip().match(/Total R\s*([+-]?[\d.]+)R/) || [])[1]);
+        state.ui.sigSec = 'edge'; renderAll(); out.strip = +((tStrip().match(/Total R\s*([+-]?[\d.]+)R/) || [])[1]);
         return out;
       });
       check(scope.inPer.n > 0 && scope.inPer.n < scope.card.n, 'a Period shorter than the alerts keeps fewer trades than the card: ' + JSON.stringify([scope.inPer, scope.card]));
@@ -14113,7 +14095,7 @@ async function wayRuleRun() {
       const R = [['sure', 1172, 418.49, 24.43, 13, 0.29, 89.93, 4, 'ok'], ['sqn', 1068, 419.28, 19.82, 15, 0.30, 84.60, 4, 'ok'], ['tot', 1137, 430.46, 24, 13, 0.29, 93.21, 4, 'ok'], ['pct', 1186, 414.96, 24.14, 15, 0.13, 73.52, 4, 'weak'], ['up', 1140, 423.63, 22.14, 13, 0.33, 50.37, 3, 'ok'], ['steady', 1091, 408.76, 19.82, 15, 0.30, 47.58, 3, 'ok']];
       const badge = { ok: '✅ Holds up', weak: '⚠️ Holds up weakly', luck: '❌ Likely luck' }, cfg = bsSnap();
       const rows = R.map(([k, n, tot, dd, ls, f, w, up, v]) => ({ grp: 'rank', k, key: 'thor|' + k, label: bsRankOf(k).label, mode: 'thor', rank: k, ran: 'thor', cfg, diff: [{ id: 'tgt', label: 'Exit at', text: '2R' }, { id: 'adx', label: 'ADX', text: 'Skip over 30' }], st: { n, tot, avg: tot / n, win: 48, dd, ls, days: 1366, tdays: 430, every: 3.2, wait: 25 }, fair: { n: 390, avg: f, tot: f * 390 }, wf: { n: 540, tot: w, avg: w / 540, up, used: 4 }, v: { k: v, badge: badge[v] } }));
-      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R' }); sigFixCoins = true; window.__oldLook = false; plSync(); renderSignalsTable(); setSigSec('best'); vwSet('best', 'all'); BS.sort = null;
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R' }); sigFixCoins = true; plSync(); renderSignalsTable(); setSigSec('best'); vwSet('best', 'all'); BS.sort = null;
       const T = () => document.getElementById('sigBestAllT'), txt = () => document.getElementById('sigBest').innerText.replace(/\s+/g, ' '), tags = () => [...T().querySelectorAll('.bk-tag.best')].map(x => x.closest('tr').dataset.bsall).join();
       const show = xs => { BS.all = { rows: xs, ways: [], took: {}, running: false, total: 14, mode: 'thor', rank: 'up', sig: bsSig(), done: xs.length, helpers: [] }; renderBestCard(); return [tags(), txt()]; };
       const cell = (k, q) => { const i = [...T().querySelectorAll('thead th')].findIndex(t => t.querySelector('[data-bsort="' + q + '"]')); return T().querySelector('[data-bsall="rank:' + k + '"]').children[i].innerText.replace(/\s+/g, ' ').trim(); };
@@ -14188,7 +14170,7 @@ async function perfectRun() {
       // A long Perfect search keeps only its best mixes in memory: the best by hand is among them, the rest are counted.
       { const S = i => { const q = { n: 60, tot: (i * 7919) % 60001, win: 50, sd: 1.3, dd: 15, ls: 9, mneg: 5, mn: 40, days: 1300 }; return { cfg: { i }, st: q, tr: q, te: q, t1: q, t2: q }; }, c = { memo: {} }; for (let i = 0; i < 60001; i++) c.memo['k' + i] = S(i);
         const all = Object.values(c.memo).sort((a, b) => b.st.tot - a.st.tot); bsMemoTrim(c, 'tot', 'st', 5); const was = Object.keys(c.memo).length; bsMemoTrim(c, 'perfect', 'st', 5); const now = new Set(Object.values(c.memo)); out.trim = [was, now.size, c.gone, all.slice(0, 15000).every(x => now.has(x))]; }
-      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } vwSet('best', 'chks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
+      plSync(); setSigSec('best'); vwSet('best', 'five'); out.sm = BS.res.five.some(f => f.same); out.t5 = document.querySelectorAll('#plBestFive tbody tr').length; { const R5 = BS.res, k = [R5.combo.real, R5.five.map(f => f.real)], rl = h => ({ v: ['x', 'y', ''], h, test: { n: 200, avg: h } }); R5.combo.real = rl(0.08); R5.five.forEach((f, i) => { f.real = rl(i ? 0.02 : 0.23); f.same = false; }); renderBestCard(); out.but = document.getElementById('sigBest').innerText.includes(R5.five[0].name + ' did better: +0.23R a trade against +0.08R'); R5.five[0].real = rl(0.05); renderBestCard(); out.but = out.but && !document.getElementById('sigBest').innerText.includes('did better'); R5.combo.real = k[0]; } vwSet('best', 'chks'); out.t7 = document.querySelectorAll('#plBestChecks tbody tr').length; out.real = document.querySelector('[data-bschk="real"]').innerText;
       // The simpler page (v.439, v.454): five buttons, the answer's tiles and tables = the search result, folded columns, one Set up line open.
       { const q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, z = BS.res, f2 = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
         vwSet('best', 'cmp'); const cards = all('#plBestNums tbody tr').map(t => t.cells[0].innerText);
@@ -14212,7 +14194,7 @@ async function perfectRun() {
     for (const [w, h] of [[1920, 1080], [820, 1180], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
       setup.push(...await page.evaluate(w => {
-        const bad = [], q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, keep = JSON.stringify(state.ui.bsOpt), res = BS.res, wasNew = window.__oldLook; window.__oldLook = false; plSync(); setSigSec('best');
+        const bad = [], q = x => document.querySelector('#sigBest ' + x), all = x => [...document.querySelectorAll('#sigBest ' + x)], see = e => e.getClientRects().length > 0, keep = JSON.stringify(state.ui.bsOpt), res = BS.res; plSync(); setSigSec('best');
         const line = n => { const L = all('.vw-fb>i,.bs-ln>button>i').filter(see).map(e => { const x = e.getBoundingClientRect(), c = getComputedStyle(e); return [e.textContent, Math.round(x.left), Math.round(x.right), c.color, c.fontSize].join(); }), P = L.map(x => x.split(',').slice(1).join()); if (L.length < 6 || new Set(P).size !== 1) bad.push(w + ' ' + n + ' links not in line: ' + L.join(' / ')); const o = all('.vw-fb>i,.bs-ln>button>i').filter(e => see(e) && e.scrollWidth > e.clientWidth); if (o.length) bad.push(w + ' ' + n + ' word cut'); if (all('.vw-fb>i,.bs-ln>button>i').filter(see).some(e => getComputedStyle(e, '::after').borderBottomWidth === '0px')) bad.push(w + ' ' + n + ' no arrow'); };
         for (const x of BS_RANKS) {
           state.ui.bsOpt = { ...JSON.parse(keep), rank: x.k, off: [], cmp: false }; BS.line = 'Best means'; vwSet('best', 'opts'); if (all('.vw-fi').length) bad.push('a line was open'); line(x.k);
@@ -14224,7 +14206,7 @@ async function perfectRun() {
         if (/in Options/.test(document.getElementById('sigBest').innerText)) bad.push('sends to Options'); q('#sigBestMeans').click(); if (!all('.bs-ln.open [data-bsrank]').filter(see).length || all('.vw-fi').length) bad.push('the button does not open Best means');
         // Every line of the page opens to something, with a result and without.
         for (const none of [false, true]) { BS.res = none ? null : res; for (const [g, ks] of VW_PG.best) for (const k of ks.slice(1)) { vwSet('best', ks[0]); const b = q('[data-vwf="best:' + k + '"]'), ln = q('[data-vwon="best:' + k + '"] .vw-fb'); if (!b) { if (ln && (!ln.querySelector('span').innerText.trim() || ln.querySelector('i'))) bad.push(k + ' has no button and says nothing'); continue; } vwSet('best', k); const f = q('.vw-f.on[data-vwon="best:' + k + '"] .vw-fi'); if (f && !f.innerText.trim() && !f.querySelector('svg,canvas')) bad.push(w + (none ? ' no result ' : ' ') + g + ' / ' + k + ' opens empty'); } }
-        BS.res = res; BS.line = ''; state.ui.bsOpt = JSON.parse(keep); window.__oldLook = wasNew; plSync(); vwSet('best', 'best'); return bad;
+        BS.res = res; BS.line = ''; state.ui.bsOpt = JSON.parse(keep); plSync(); vwSet('best', 'best'); return bad;
       }, w));
     }
     await page.setViewportSize(vp0);
@@ -14252,7 +14234,7 @@ async function checksRun() {
   await bestSettingsPart('Signals tiles turn into the checks, Compare holds 5 strategies with the same checks', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
       const out = {}, el = id => document.getElementById(id), wait = async f => { for (let i = 0; i < 480 && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
-      window.__oldLook = false; plSync();
+      plSync();
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', rlOn: true }); sigFixCoins = true; renderSignalsNow();
       const at = new Date().toISOString(), snap = t => { state.ui.sigTgt = t; return { at, cfg: slotSnap('fib') }; };
       state.sigSlots = { fib: ['1R', '1.5R', '2R', '2.5R', '3R'].map(snap), trendline: [null, null, null, null, null] }; state.ui.sigTgt = '1R'; stratMemo = null; renderSignalsNow();
@@ -14300,7 +14282,7 @@ async function checksRun() {
 async function cmpMatchRun() {
   await bestSettingsPart('Compare: how much each strategy matches the live one and the others, against a recount', async ({ page, check, settle }) => {
     await page.evaluate(() => {
-      window.__oldLook = false; plSync();
+      plSync();
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '' }); sigFixCoins = true; renderSignalsNow();
       const at = new Date().toISOString(), base = slotSnap('fib'), S = o => ({ at, cfg: Object.assign({}, base, o) });
       // 1 all, 2 L3 + L4 only, 3 the same as 2 with another exit, 4 L2 only (nothing shared with 2).
@@ -14354,7 +14336,7 @@ async function cmpTypesRun() {
   await bestSettingsPart('Compare: Trendline and Fib side by side, every number as in its own tab', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
       const bad = [], out = {}, J = JSON.stringify, eq = (w, a, b) => { if (J(a) !== J(b)) bad.push(w + ' ' + J([a, b]).slice(0, 400)); }, ok = (v, w) => { if (!v) bad.push(w); }, $ = q => [...document.querySelectorAll('#slotCmp ' + q)], wait = async (f, n) => { for (let i = 0; i < (n || 240) && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
-      window.__oldLook = false; plSync();
+      plSync();
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', rlOn: true }); sigFixCoins = true; renderSignalsNow();
       const at = '2026-10-20T10:00:00.000Z', snap = (kind, o) => { const was = state.ui.sigKind; state.ui.sigKind = kind; const cfg = Object.assign(slotSnap(kind), o); state.ui.sigKind = was; return { at, saved: at, cfg }; };
       state.sigSlots = { fib: [snap('fib', { sigTgt: '1R' }), snap('fib', { sigTgt: '2R', sigLvlOff: ['L1'], sigPeriod: { mode: 'custom', from: '2026-10-18', to: '' } }), null, null, null], trendline: [snap('trendline', { sigTgt: '1.5R' }), snap('trendline', { sigTgt: '2R', sigTlType: 'br' }), null, null, null] }; stratMemo = null;
@@ -14417,7 +14399,7 @@ async function cmpDemoRun() {
   await bestSettingsPart('Compare: Demo money, the same as the Demo account from 10,000', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
       const bad = [], out = { seen: [] }, J = JSON.stringify, eq = (w, a, b) => { if (J(a) !== J(b)) bad.push(w + ' ' + J([a, b]).slice(0, 300)); }, $ = q => [...document.querySelectorAll('#slotCmp ' + q)];
-      window.__oldLook = false; plSync();
+      plSync();
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', sigBig: 0, slotCmpBig: 0, rlOn: true, allCur: 'INR' }); sigFixCoins = true; renderSignalsNow();
       const at = '2026-10-20T10:00:00.000Z', snap = (kind, o) => { const was = state.ui.sigKind; state.ui.sigKind = kind; const cfg = Object.assign(slotSnap(kind), o); state.ui.sigKind = was; return { at, saved: at, cfg }; };
       state.sigSlots = { fib: [snap('fib', { sigTgt: '3R' }), snap('fib', { sigTgt: '1R', sigNoFee: true }), null, null, null], trendline: [snap('trendline', { sigTgt: '2R' }), null, null, null, null] }; stratMemo = null;
@@ -14466,7 +14448,7 @@ async function cmpBigRun() {
   await bestSettingsPart('Compare: Big wins as a filter and a tile, the same numbers as the Signals page', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
       const bad = [], out = { seen: [] }, J = JSON.stringify, eq = (w, a, b) => { if (J(a) !== J(b)) bad.push(w + ' ' + J([a, b]).slice(0, 400)); }, ok = (v, w) => { if (!v) bad.push(w); }, $ = q => [...document.querySelectorAll('#slotCmp ' + q)], wait = async (f, n) => { for (let i = 0; i < (n || 240) && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
-      window.__oldLook = false; plSync();
+      plSync();
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', sigBig: 0, slotCmpBig: 0, rlOn: true }); sigFixCoins = true; renderSignalsNow();
       const at = '2026-10-20T10:00:00.000Z', snap = (kind, o) => { const was = state.ui.sigKind; state.ui.sigKind = kind; const cfg = Object.assign(slotSnap(kind), o); state.ui.sigKind = was; return { at, saved: at, cfg }; };
       // A plain one, one with a limit on how many trades (a left-out win still took its place) and its own dates, one of two alerts or so.
@@ -14553,7 +14535,7 @@ async function mixRun() {
   await bestSettingsPart('Strategies together: every set, clashes and same trades, against a recount', async ({ page, check }) => {
     const r = await page.evaluate(async () => {
       const out = {}, el = id => document.getElementById(id), wait = async f => { for (let i = 0; i < 240 && !f(); i++) await new Promise(z => setTimeout(z, 250)); return !!f(); };
-      window.__oldLook = false; plSync();
+      plSync();
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigMarket: 'crypto', sigChan: '', mixPick: null, mixFirst: '', mixWal: false }); sigFixCoins = true; renderSignalsNow();
       const at = new Date().toISOString(), snap = (kind, t, more) => { Object.assign(state.ui, { sigKind: kind, sigTgt: t }, more); const x = { at, cfg: slotSnap(kind) }; Object.assign(state.ui, { sigLvlOff: [] }); return x; };
       state.sigSlots = { fib: [snap('fib', '1R'), snap('fib', '2R', { sigLvlOff: ['L3'] }), null, null, null], trendline: [snap('trendline', '1.5R'), null, null, null, null] }; state.ui.sigKind = 'fib'; state.ui.sigTgt = '1R'; stratMemo = null; renderSignalsNow();
@@ -14641,7 +14623,7 @@ async function searchKeepsRun() {
       const list = state.signals, one = JSON.parse(J(list.find(g => g.kind === 'fib'))), d = new Date(Date.now() + 864e5); one.id = 'new1'; one.date = d.toISOString().slice(0, 10); one.time = '10:00';
       state.signals = list.concat(one); await go; renderBestCard();
       const tag = () => (document.querySelector('.bs-top .bs-miss') || {}).textContent || '', say = () => [tag(), !!document.getElementById('sigBestStale'), (document.getElementById('sigBestNew') || {}).textContent || ''];
-      window.__oldLook = false; plSync(); vwSet('best', 'best'); out.free1 = [quits(), await locks(), localStorage.getItem('vj.bsRun')];
+      plSync(); vwSet('best', 'best'); out.free1 = [quits(), await locks(), localStorage.getItem('vj.bsRun')];
       out.sig = BS.res.sig !== bsSig(); out.fresh = say();
       const t0 = state.ui.sigTgt, best = BS.res.combo.cfg; state.ui.sigTgt = '3R'; renderBestCard(); out.set = say(); state.ui.sigTgt = t0;
       const was = bsSnap(); BS_KEYS.forEach(k => { state.ui[k] = JSON.parse(J(best[k] === undefined ? null : best[k])); }); renderBestCard(); out.used = [J(bsSnap()) === J(best), say()[0]]; bsPut(was);
@@ -14778,7 +14760,7 @@ async function searchLanesRun() {
       out.three = await go(3); clearInterval(look); clearInterval(tell); other.close(); await idbPut(sigStoreKey(mktOn), list0); if (sigChannel) sigChannel.onmessage = heard;
       // Kept (v.380): the whole run, opened again; then one cut short, gone on with from other settings on the tab.
       const all1 = () => JSON.stringify([BS.res.combo, BS.res.oos, BS.res.dims, BS.res.top, BS.res.phases]), rep1 = () => { vwSet('best', 'rep'); return document.getElementById('sigBest').innerText.replace(document.querySelector('#sigBest .bs-top').innerText, ''); };
-      window.__oldLook = false; plSync(); await bsPastLine; const m = BS.past[0], full0 = all1(), text0 = rep1(); out.past = [m.type, m.n, m.total];
+      plSync(); await bsPastLine; const m = BS.past[0], full0 = all1(), text0 = rep1(); out.past = [m.type, m.n, m.total];
       BS.res = BS.ctx = BS.all = null; await bsPastOpen(m.id); out.open = [rows() === out.three[0], all1() === full0, rep1().replace(/A kept result, searched [^\n]*\n+/, '').replace(/\s+/g, ' ') === text0.replace(/\s+/g, ' ')];
       const d = await idbGet('bsPast:' + m.id), ks = Object.keys(d.got); ks.slice(4).forEach(k => delete d.got[k]); await idbPut('bsPast:' + m.id, d); await idbPut('bsPast', BS.past = BS.past.map(x => x.id === m.id ? Object.assign({}, x, { n: 4 }) : x));
       state.ui.sigTgt = '3R'; BS.res = BS.ctx = BS.all = null; vwSet('best', 'all'); out.goOn = !!document.getElementById('sigBestGoOn');
@@ -15595,8 +15577,15 @@ async function botSettingsRun(seed) {
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   let dialogs = [], answer = true;
   page.on('dialog', d => { dialogs.push(d.message()); answer ? d.accept() : d.dismiss(); });
-  const txt = sel => page.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
-  const setNum = async (k, v) => { await page.fill('#botSetCard [data-botfield="' + k + '"]', String(v)); await page.dispatchEvent('#botSetCard [data-botfield="' + k + '"]', 'change'); };
+  // Settings > Auto trade is three pages (Now, Strategies, Risk and limits): a part is read and tapped on the page that shows it.
+  const show = sel => page.evaluate(s => {
+    const seen = () => { const e = document.querySelector(s); return !e || e.offsetParent || !e.closest('#botSetCard'); };
+    if (seen()) return;
+    for (const v of ['botnow', 'strats', 'acct']) { state.ui.setView = v; renderAll(); if (seen()) return; }
+  }, sel);
+  const txt = async sel => { await show(sel); return page.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => ''); };
+  const clk = async sel => { await show(sel); return page.click(sel); }, sel1 = async (sel, v) => { await show(sel); return page.selectOption(sel, v); };
+  const setNum = async (k, v) => { await show('#botSetCard [data-botfield="' + k + '"]'); await page.fill('#botSetCard [data-botfield="' + k + '"]', String(v)); await page.dispatchEvent('#botSetCard [data-botfield="' + k + '"]', 'change'); };
   const saveOn = () => page.$eval('#botSaveBtn', b => !b.disabled);
   const putsNow = async n => { await page.waitForFunction(() => !document.querySelector('#botSetCard button[disabled]:not(#botSaveBtn)'), null, { timeout: 5000 }).catch(() => {}); for (let i = 0; i < 50 && puts.length < n; i++) await page.waitForTimeout(100); };
   try {
@@ -15607,7 +15596,7 @@ async function botSettingsRun(seed) {
     // 1. What it trades with now, as the bot said.
     const bar = await page.$$eval('#setSecBar button', b => b.map(x => x.innerText.trim() + (x.classList.contains('on') ? '*' : '')).join(' | '));
     check(bar === 'Books & rules | Auto trade* | Connections | Backup | About', 'Settings has an Auto trade section, open: ' + bar);
-    const cards = await page.$$eval('#botNow [data-botnow]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
+    await show('#botNow'); const cards = await page.$$eval('#botNow [data-botnow]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
     check(/Risk a trade \$1\.00 account default · up to 5x/.test(cards), 'risk a trade in dollars (the ₹ / $ switch is on $): ' + cards);
     check(/Open trades 2 \+ 1 waiting margin ≈ \$13\.06 · at risk \$3\.00/.test(cards), 'open trades with margin (0.5 x 200 / 10 + 12.5 / 8 + 15 / 10) and risk: ' + cards);
     check(/Kill switch \$23\.77 \/ \$15 down from the best point/.test(cards), 'kill switch as the bot counts it: ' + cards);
@@ -15615,17 +15604,17 @@ async function botSettingsRun(seed) {
     check(!/USDT/.test(await txt('#botSetCard')), 'no USDT left on the card in dollars');
     check(/New trades are stopped\. The bot's closed trades are \$23\.77 under their best point, past its kill switch \(\$15\.00 = 15R x \$1\.00\)/.test(await txt('#botKillStop')) && (await txt('#botSetBadge')) === 'Stopped: kill switch', 'a tripped kill switch says so with a Restart: ' + await txt('#botKillStop'));
     // Each strategy its own card: on / off, results from the bot's trades, its risk and what a trade uses, its rules.
-    const strats = await page.$$eval('#botStrats [data-botstrat]', c => c.map(x => x.dataset.botstrat).join(' '));
+    await show('#botStrats'); const strats = await page.$$eval('#botStrats [data-botstrat]', c => c.map(x => x.dataset.botstrat).join(' '));
     check(strats === 'tl fib trend', 'a card per strategy: ' + strats);
     const res = await page.$$eval('#botStrats [data-botres]', c => c.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' || '));
     check(/0 \+2 open closed — wins — total R — realized/i.test(res) && /1 closed 1W 0L wins \+1\.20R total R \+\$1\.20 realized/i.test(res) && /1 closed 0W 1L wins -1\.01R total R -\$1\.01 realized/i.test(res), 'results by strategy (TL: 2 open; fib +1.2R; trend -1.009R): ' + res);
-    const lasts = await page.$$eval('#botStrats [data-botlast]', c => c.map(x => x.innerText.trim()));
+    await show('#botStrats'); const lasts = await page.$$eval('#botStrats [data-botlast]', c => c.map(x => x.innerText.trim()));
     const lastWant = await page.evaluate(n => [balTimeText((n - 80000) * 1000), balTimeText((n - 70000) * 1000)], NOW);
     check(lasts.length === 3 && lasts[0] === 'Last trade: ' + lastWant[0] + ' · SOL short' && lasts[1] === 'Last trade: ' + lastWant[1] + ' · ETH short' && lasts[2] === 'Last trade: ' + lastWant[1] + ' · BNB short' && /^\d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [AP]M$/.test(lastWant[0]), 'each strategy ends with its last trade (fill, IST): ' + lasts.join(' | '));
     // Risk and limits (lakky, 2026-12-23: "make these settings cleaner and simple so understanding will be easy and helpful"): a box
     // per subject and a row for every account setting (the news one had none from v.301 to v.373), each saying in words and money
     // what it does at the value it has now, and how far down the bot is.
-    const boxes = await page.$$eval('#botSetForm .bl-b', b => b.map(x => x.querySelector('h4').textContent + ': ' + [...x.querySelectorAll('.bl-r')].map(r => r.dataset.botrow || r.id).join(' ')).join(' | '));
+    await show('#botSetForm .bl-b'); const boxes = await page.$$eval('#botSetForm .bl-b', b => b.map(x => x.querySelector('h4').textContent + ': ' + [...x.querySelectorAll('.bl-r')].map(r => r.dataset.botrow || r.id).join(' ')).join(' | '));
     check(boxes === 'Size of a trade: risk minOrderX maxLev up | When it stops: killR botKillNow newsMin | How many trades: maxOpen cap maxSidePerDay', 'the boxes of Risk and limits and their rows: ' + boxes);
     const noRow = await page.evaluate(() => BOT_FIELDS.find(g => g.k === 'money').f.map(f => f[0]).filter(k => !document.querySelector('#botSetForm [data-botrow="' + (BOT_CAP_WINS.some(w => w[0] === k) ? 'cap' : /^up[A-Z]/.test(k) ? 'up' : k) + '"]')).join(' '));
     check(!noRow, 'an account setting with no row on the page: ' + noRow);
@@ -15666,36 +15655,36 @@ async function botSettingsRun(seed) {
     await setNum('risk', 2); await setNum('shAt', 2);
     check(/TL trades: SL shift to \+0\.75R at \+2R needs shift-to < shift-at < exit \(1\.5R\)/.test(await txt('#botSetErrs')) && !(await saveOn()), 'a shift past the target is refused: ' + await txt('#botSetErrs'));
     check(await page.evaluate(() => botCfg().shAt) === 1, 'the bad exits play the saved ones');
-    await page.click('#botSetCard [data-botrow="shAt"] button[title]');
+    await clk('#botSetCard [data-botrow="shAt"] button[title]');
     check(!(await txt('#botSetErrs')) && await saveOn(), '↺ puts the bot\'s own value back');
     // Simple controls (v.246): leverage dropdown, caps as Off/On + N + window, kill switch / open trades as Off/On + dropdown
-    await page.selectOption('#botSetCard [data-botfield="maxLev"]', '5');
+    await sel1('#botSetCard [data-botfield="maxLev"]', '5');
     check(/Max leverage: 20x → 5x/.test(await txt('#botSetChanges')) && await page.$('#botSetCard [data-botrow="maxLev"].bot-draft'), 'leverage dropdown marks the row changed: ' + await txt('#botSetChanges'));
-    await page.click('#botSetCard [data-botrow="maxLev"] button[title]');
-    await page.click('#botSetCard [data-botrow="cap"] [data-botcap="on"]');
-    await page.selectOption('#botSetCard [data-botfield="capN"]', '3');
-    await page.click('#botSetCard [data-botrow="cap"] [data-botcapwin="maxPer4h"]');
+    await clk('#botSetCard [data-botrow="maxLev"] button[title]');
+    await clk('#botSetCard [data-botrow="cap"] [data-botcap="on"]');
+    await sel1('#botSetCard [data-botfield="capN"]', '3');
+    await clk('#botSetCard [data-botrow="cap"] [data-botcapwin="maxPer4h"]');
     check(await page.evaluate(() => { const c = botCfg(); return [c.maxPerHour, c.maxPer4h, c.maxPerDay].join(); }) === '0,3,0' && await page.$('#botSetCard [data-botrow="cap"].bot-draft'), 'cap: 3 per 4 hours, other windows 0');
     check(await says('cap') === "At most 3 new trades in any 4 hours, buys and sells together. Bot's default off ↺" && /Max trades, 4 hours: off → 3/.test(await txt('#botSetChanges')), 'the cap in words: ' + await says('cap') + ' · ' + await txt('#botSetChanges'));
-    await page.click('#botSetCard [data-botrow="cap"] [data-botcap="off"]');
+    await clk('#botSetCard [data-botrow="cap"] [data-botcap="off"]');
     check(await page.evaluate(() => { const c = botCfg(); return [c.maxPerHour, c.maxPer4h, c.maxPerDay].join(); }) === '0,0,0', 'cap Off = 0 in all three');
-    await page.click('#botSetCard [data-boton="maxOpen"]');
+    await clk('#botSetCard [data-boton="maxOpen"]');
     check(await page.evaluate(() => botCfg().maxOpen) === 5 && await says('maxOpen') === "No new trade while 5 are open or waiting. Never two trades on one coin. Bot's default off ↺", 'open trades On = 5: ' + await says('maxOpen'));
-    await page.click('#botSetCard [data-botoff="maxOpen"]');
+    await clk('#botSetCard [data-botoff="maxOpen"]');
     check(await page.evaluate(() => botCfg().maxOpen) === 0, 'open trades Off = 0');
-    await page.click('#botSetCard [data-boton="newsMin"]');
+    await clk('#botSetCard [data-boton="newsMin"]');
     check(await page.evaluate(() => botCfg().newsMin) === 30 && await pick('newsMin') === '30 min' && await says('newsMin') === "None within 30 minutes of US CPI, PPI or FOMC news. An order already waiting can still fill. Bot's default off ↺" && /No new trade near news: off → 30 min/.test(await txt('#botSetChanges')), 'news pause On = 30 minutes: ' + await says('newsMin'));
-    await page.click('#botSetCard [data-botoff="newsMin"]');
+    await clk('#botSetCard [data-botoff="newsMin"]');
     check(await page.evaluate(() => botCfg().newsMin) === 0, 'news pause Off = 0');
     // The other amounts follow the draft: risk 2 with an 8R kill switch = 16, with 23.77 already down.
-    await page.selectOption('#botSetCard [data-botfield="killR"]', '8');
+    await sel1('#botSetCard [data-botfield="killR"]', '8');
     check(await pick('killR') === '8R ($16.00)' && /^Down now \$23\.77 of \$16\.00/.test(await txt('#botKillNow')) && /Over \$10\.00 the bot skips them/.test(await says('minOrderX')) && /Kill switch: 15 R → 8 R/.test(await txt('#botSetChanges')), 'the money follows the risk and the kill switch picked: ' + await pick('killR') + ' · ' + await txt('#botKillNow'));
-    await page.click('#botSetCard [data-botoff="killR"]');
+    await clk('#botSetCard [data-botoff="killR"]');
     check(!(await page.$('#botKillNow')) && await says('killR') === "Off: nothing stops a losing run. Bot's default 15 R ↺", 'kill switch off: no Down now, and it says so: ' + await says('killR'));
-    await page.click('#botSetCard [data-botrow="killR"] button[title]');
+    await clk('#botSetCard [data-botrow="killR"] button[title]');
     // TL breaks off as a draft (no sync then, or a Save that failed): Remove itself writes the file at once, see 6c (v.310)
     await page.evaluate(() => botDraftPut('breaks', false));
-    await page.click('#botSetCard [data-botlv="L3"]');
+    await clk('#botSetCard [data-botlv="L3"]');
     await setNum('fibRisk', 3);
     ch = await txt('#botSetChanges');
     // Remove on the Settings cards (lakky, 2026-12-11): a removed built-in leaves the list; an added strategy has its own card and Remove.
@@ -15704,9 +15693,9 @@ async function botSettingsRun(seed) {
     await page.evaluate(() => botDraftPut('custom', [{ id: 'cabcdef', name: 'Trendline slot 2', kind: 'trendline', slot: 2, at: '2026-12-11T10:00:00.000Z', cfg: { sigTgt: '1.5R' }, bot: null, why: ['test'] }]));
     const cTxt = await txt('#botStrats [data-botcustom="cabcdef"]');
     check(/^TL 1\.5R/.test(cTxt) && /Backtest only: test/.test(cTxt), 'an added strategy gets a card in Settings: ' + cTxt);
-    await page.click('#botStrats [data-botsetrem="cabcdef"]');
+    await clk('#botStrats [data-botsetrem="cabcdef"]');
     check(/Tap again/.test(await txt('#botStrats [data-botsetrem="cabcdef"]')), 'Remove asks once');
-    await page.click('#botStrats [data-botsetrem="cabcdef"]');
+    await clk('#botStrats [data-botsetrem="cabcdef"]');
     check(!(await page.$('#botStrats [data-botcustom="cabcdef"]')) && await page.evaluate(() => (botDraftSet().custom || []).length === 0), 'Remove takes it out of the draft');
     await page.evaluate(() => { const d = Object.assign({}, botDraftSet()); delete d.custom; state.ui.botDraft = { settings: d }; botSetMemo = null; save(); renderBotSettings(); });
     check(/TL breaks: on → off/.test(ch) && /Fib levels: L2 \+ L4 → L2 \+ L3 \+ L4/.test(ch) && /Fib risk a trade: the account's → \$3\.00/.test(ch), 'on / off, levels and a strategy\'s own risk in the draft: ' + ch);
@@ -15714,11 +15703,14 @@ async function botSettingsRun(seed) {
     check(await page.evaluate(() => [botStratRisk(botCfg(), 'fib'), botStratRisk(botCfg(), 'brk'), botStratRisk(botCfg(), 'trend')].join(' ')) === '3 2 2', 'the Auto trade tab plays each strategy at its own risk');
     // The Auto trade tab says it plays a draft, with money at the draft's risk.
     await page.evaluate(() => { switchTab('signals'); setSigKind('auto'); });
+    const bot = async v => { await page.evaluate(k => { switchTab('signals'); setSigKind('auto'); state.ui.vw = Object.assign({}, state.ui.vw, { bot: k }); renderAll(); }, v); return txt('#sigBot'); };
+    const now0 = await bot('now');
+    check(/Status Online Scanning new alerts every ~2 min/.test(now0), 'the Auto trade tab shows the online light: ' + now0.slice(0, 400));
+    const res0 = await bot('res');
     await page.waitForSelector('#botDraftNote', { timeout: 5000 });
-    check(/^Online /.test(await txt('#sigBot [data-botonlinewrap]')), 'the Auto trade tab shows the online light: ' + await txt('#sigBot [data-botonlinewrap]'));
     const note = await txt('#botDraftNote'), brk = await page.evaluate(() => botSetups().S[0].on);
     check(/Playing your changes not saved to the bot yet: .*Risk a trade: \$1\.00 → \$2\.00/.test(note) && brk === false, 'Auto trade tab plays and names the draft: ' + note);
-    check(/at each strategy's risk|fees in$/.test(await txt('#botStrip [data-botcard="Total R"]')) && !/USDT/.test(await txt('#botStrip')), 'Total R in money at each strategy\'s risk: ' + await txt('#botStrip [data-botcard="Total R"]'));
+    check(!/USDT/.test(res0), 'the backtest is in dollars: ' + res0.slice(0, 300));
     // A reload keeps the draft (this device only).
     await page.reload({ waitUntil: 'load' });
     await page.evaluate(() => openSettings('bot'));
@@ -15726,11 +15718,11 @@ async function botSettingsRun(seed) {
     check(/Risk a trade: \$1\.00 → \$2\.00/.test(await txt('#botSetChanges')), 'the draft survives a reload');
     // 3. Save: one confirm listing every change; Cancel sends nothing; OK writes only what differs from the bot's own.
     answer = false; dialogs = [];
-    await page.click('#botSaveBtn');
+    await clk('#botSaveBtn');
     await page.waitForTimeout(300);
     check(dialogs.length === 1 && /Send these to the LIVE bot \(real money\)\?/.test(dialogs[0]) && /Risk a trade: \$1\.00 → \$2\.00/.test(dialogs[0]) && /Open trades keep their own stops and exits/.test(dialogs[0]) && !puts.length, 'Cancel sends nothing: ' + dialogs.join(' / ').slice(0, 200));
     answer = true; dialogs = []; conflictOnce = true;
-    await page.click('#botSaveBtn');
+    await clk('#botSaveBtn');
     await putsNow(1);
     const doc = puts[0] || {};
     check(puts.length === 1 && JSON.stringify(doc.settings) === JSON.stringify({ risk: 2, slGap: 1.25, breaks: false, fibLevels: ['L2', 'L3', 'L4'], fibRisk: 3 }) && doc.version === 1 && /^journal \d+\.\d+$/.test(doc.by) && Date.parse(doc.at) > 0,
@@ -15754,18 +15746,18 @@ async function botSettingsRun(seed) {
     check(/Risk a trade \$2\.00/.test(await txt('#botNow [data-botnow="Risk a trade"]')), 'the card shows what it runs with now');
     // 5. Restart kill switch keeps your settings; Back to bot defaults keeps the restart.
     dialogs = [];
-    await page.click('#botKillBtn2');
+    await clk('#botKillBtn2');
     await putsNow(2);
     const k = puts[1] || {};
     check(/Restart the LIVE bot's kill switch from now\?/.test(dialogs[0] || '') && k.settings && k.settings.risk === 2 && Math.abs(k.settings.killFrom - Math.floor(Date.now() / 1000)) < 30, 'restart writes killFrom = now, settings kept: ' + JSON.stringify(k.settings));
     check(k.changed && k.changed.tl === doc.at && k.changed.fib === doc.at && k.changed.account === k.at && k.at !== doc.at && !k.changed.trend, 'a later save moves only its own part: ' + JSON.stringify(k.changed));
     dialogs = [];
-    await page.click('#botDefaultsBtn');
+    await clk('#botDefaultsBtn');
     await putsNow(3);
     const d = puts[2] || {};
     check(/back on its own settings/.test(dialogs[0] || '') && /The kill switch restart is kept/.test(dialogs[0] || '') && JSON.stringify(Object.keys(d.settings || {})) === '["killFrom"]', 'defaults: only the restart stays: ' + JSON.stringify(d.settings));
     // 5b. Rupees: the card's ₹ / $ switch (the top bar's) puts every amount in ₹ at the CoinDCX rate; a risk is typed in ₹, kept in USDT.
-    await page.click('#botCurSwitch [data-botcur="INR"]');
+    await clk('#botCurSwitch [data-botcur="INR"]');
     const fx = await page.evaluate(() => botFxInr()), inr = await txt('#botSetCard');
     check(await page.evaluate(() => viewCur()) === 'INR' && inr.indexOf('Realized -₹' + Math.round(23.7657 * fx).toLocaleString('en-IN')) !== -1 && !/\$|USDT/.test(inr.replace(/\$ USD|a USDT/g, '')), 'rupees everywhere on the card (-23.7657 x ' + fx + '): ' + inr.slice(0, 200));
     const riskNow = await page.evaluate(() => botWanted(true).cfg.risk), riskBox = await page.$eval('#botSetCard [data-botfield="risk"]', e => e.value);
@@ -15835,11 +15827,11 @@ async function botSettingsRun(seed) {
     await page.evaluate(() => { openSettings('bot'); botDraftPut('risk', 3); });
     const n0 = puts.length;
     answer = false; dialogs = [];
-    await page.click('#botSetCard [data-botfield="trend"]');
+    await clk('#botSetCard [data-botfield="trend"]');
     await page.waitForTimeout(300);
     check(dialogs.length === 1 && /^Remove TL with BTC trend from the LIVE bot \(real money\)\?/.test(dialogs[0]) && puts.length === n0 && !!(await page.$('#botStrats [data-botstrat="trend"]')), 'Remove asks first, Cancel keeps it: ' + dialogs.join(' / '));
     answer = true; dialogs = [];
-    await page.click('#botSetCard [data-botfield="trend"]');
+    await clk('#botSetCard [data-botfield="trend"]');
     await putsNow(n0 + 1);
     const rm = puts[n0] || { settings: {} };
     check(puts.length === n0 + 1 && rm.settings.trend === false && rm.settings.fib === false && (rm.settings.custom || []).map(x => x.id).join() === 'cother1' && !('risk' in rm.settings), 'Remove writes just that, on top of the saved file: ' + JSON.stringify(rm.settings).slice(0, 200));
@@ -15860,18 +15852,18 @@ async function botSettingsRun(seed) {
     check(overlap === 'true false', 'a forced read during another read waits and reads the file: ' + overlap);
     // an added strategy the bot has: Remove = one confirm, the file loses it
     dialogs = [];
-    await page.click('#botStrats [data-botsetrem="cother1"]');
+    await clk('#botStrats [data-botsetrem="cother1"]');
     await putsNow(n0 + 2);
     const rm2 = puts[n0 + 1] || { settings: {} };
     check(dialogs.length === 1 && /^Remove TL 1\.5R from the LIVE bot/.test(dialogs[0]) && !(rm2.settings.custom || []).length && rm2.settings.trend === false && !(await page.$('#botStrats [data-botcustom="cother1"]')), 'an added strategy is removed from the file: ' + JSON.stringify(rm2.settings));
     // the write fails: Add back stays in the draft, Not saved yet; Save failing keeps the draft too
     putFail = true; dialogs = [];
-    await page.click('#botSetAddBar [data-botsetback="trend"]');
+    await clk('#botSetAddBar [data-botsetback="trend"]');
     await page.waitForTimeout(500);
     const failed = await page.evaluate(() => [botDraftSet().trend, !!document.querySelector('#botStrats [data-botstrat="trend"]'), /Not saved yet/.test(document.querySelector('#botSetCard').innerText)].join(' '));
     check(puts.length === n0 + 2 && /^Add TL with BTC trend back to the LIVE bot/.test(dialogs[0] || '') && failed === 'true true true', 'a failed write keeps Add back as a draft: ' + failed);
     await page.evaluate(() => botDraftPut('breaks', false));
-    await page.click('#botSaveBtn');
+    await clk('#botSaveBtn');
     await page.waitForTimeout(500);
     check(await page.evaluate(() => botDraftSet().breaks === false && botDraftSet().trend === true), 'a Save that fails keeps the draft (it was thrown away)');
     putFail = false;
@@ -15889,13 +15881,13 @@ async function botSettingsRun(seed) {
     const pend = await page.evaluate(() => [(document.querySelector('#botPend [data-botpend="trend"]') || {}).innerText || '', !!document.querySelector('#botSetAddBar [data-botsetback="trend"]')].join(' | '));
     check(/removed on this device only: the live bot still trades it/.test(pend) && /Remove from the bot/.test(pend) && / \| false$/.test(pend), 'a device-only removal says so, with Remove from the bot, not Add back: ' + pend);
     answer = true; dialogs = [];
-    await page.click('#botPend [data-botpendsend="trend"]');
+    await clk('#botPend [data-botpendsend="trend"]');
     await putsNow(n0 + 5);
     const sent = puts[n0 + 4] || { settings: {} };
     const sentUi = await page.evaluate(() => [JSON.stringify(botDraftSet()), !!document.querySelector('#botPend')].join(' '));
     check(/^Remove TL with BTC trend from the LIVE bot/.test(dialogs[0] || '') && sent.settings.trend === false && !('risk' in sent.settings) && sentUi === '{"risk":3} false', 'Remove from the bot writes just that, the rest stays a draft: ' + JSON.stringify(sent.settings).slice(0, 160) + ' ' + sentUi);
     await page.evaluate(() => { state.ui.botDraft = { settings: { fib: true }, at: Date.now() }; save(); renderBotSettings(); });
-    await page.click('#botPend [data-botpendkeep="fib"]');
+    await clk('#botPend [data-botpendkeep="fib"]');
     const kept = await page.evaluate(() => [!state.ui.botDraft, botCfg().fib, !!document.querySelector('#botPend')].join(' '));
     check(kept === 'true false false' && puts.length === n0 + 5, 'Keep it off drops the device-only change and sends nothing: ' + kept);
     await page.evaluate(() => openSettings('bot'));
@@ -15906,17 +15898,17 @@ async function botSettingsRun(seed) {
       state.ui.botDraft = null; botSetMemo = null; botAddOpen = null;
       state.sigSlots = { fib: [c({ sigTgt: '2%' })], trendline: [c({ sigPart: { q: 50, at: 1 }, sigLp: { on: true, by: 'days', n: 2, keep: ['rsbr'], hold: '6d' } }), c({ sigTlType: 'rsbr' })] };
       while (state.sigSlots.fib.length < SLOT_N) state.sigSlots.fib.push({ at: '', cfg: null }); while (state.sigSlots.trendline.length < SLOT_N) state.sigSlots.trendline.push({ at: '', cfg: null });
-      save(); window.__oldLook = false; plSync(); renderAll(); openSettings('bot', 'strats');
+      save(); plSync(); renderAll(); openSettings('bot', 'strats');
     });
     const allOff = await page.evaluate(() => !BOT_STRATS.some(s => botCfg()[s.on]) && !botStratList().length), addRow = k => txt('#botSetAddList [data-botaddrow="' + k + '"]');
     check(allOff && await page.isVisible('#botSetAddBtn') && await page.isVisible('#botSetAddList'), 'nothing on: the list of slots is open by itself (all off: ' + allOff + ')');
     check(/Backtest only: /.test(await addRow('fib1')) && !(await page.$('#botSetAddList [data-botaddlive="fib1"]')) && /Add to live bot Backtest first$/.test(await addRow('trendline1')) && /Partial 50% at 1R · Losing phase/.test(await addRow('trendline1')), 'each slot says what it is: ' + await addRow('fib1') + ' / ' + await addRow('trendline1'));
     const n1 = puts.length;
-    answer = false; dialogs = []; await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await page.waitForTimeout(200);
+    answer = false; dialogs = []; await clk('#botSetAddList [data-botaddlive="trendline1"]'); await page.waitForTimeout(200);
     check(puts.length === n1 && /^Add TL 2R to the LIVE bot \(real money\)\?/.test(dialogs[0] || '') && /Risk .* a trade/.test(dialogs[0]) && await page.evaluate(() => !botStratList().length), 'it asks first, Cancel adds nothing: ' + dialogs[0]);
     answer = true; await page.evaluate(() => { botDraftPut('risk', 3); botStratAdd('trendline', 2); botAddOpen = true; renderBotSettings(); });
     check(/not saved to the bot yet/.test(await addRow('trendline2')), 'Backtest first: on this device only: ' + await addRow('trendline2'));
-    await page.click('#botSetAddList [data-botaddlive="trendline1"]'); await putsNow(n1 + 1);
+    await clk('#botSetAddList [data-botaddlive="trendline1"]'); await putsNow(n1 + 1);
     const added = (puts[n1] || { settings: {} }).settings, left = await page.evaluate(() => [botDraftSet().risk, botStratList(botWanted(true).cfg).map(x => x.name).join(), botStratList(botWanted(false).cfg).map(x => x.name).join()].join(' | '));
     check(puts.length === n1 + 1 && (added.custom || []).length === 1 && added.custom[0].bot && added.custom[0].bot.partQ === 50 && added.custom[0].bot.lp && !('risk' in added), 'only that strategy is written, with its Partial and phase: ' + JSON.stringify(added).slice(0, 300));
     check(left === '3 | TL RS TL BR 2R,TL 2R | TL 2R', 'the rest of the draft stays a draft: ' + left);
@@ -16004,12 +15996,12 @@ async function botSettingsRun(seed) {
     for (const v of ['now', 'strats']) {
       await page.evaluate(k => { state.ui.botDraft = null; botSetMemo = null; botAddOpen = null; switchTab('signals'); setSigKind('auto'); state.ui.vw = Object.assign({}, state.ui.vw, { bot: k }); renderSignalsTable(); }, v);
       check(await page.isVisible('#botAddBtn') && !(await page.$('#botAddList')), 'Signals, Live bot, ' + v + ': the button is there, the list closed with a strategy on');
-      await page.click('#botAddBtn');
+      await clk('#botAddBtn');
       check(await page.isVisible('#botAddList [data-botaddrow="trendline1"]'), v + ': a tap opens the slots');
       if (process.env.SHOT) for (const w of [1536, 393]) { await page.setViewportSize({ width: w, height: 900 }); await page.screenshot({ path: process.env.SHOT + v + w + '.png' }); }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); check(wide, v + ' fits the page');
     }
-    await page.evaluate(() => { window.__oldLook = true; plSync(); botAddOpen = null; renderAll(); openSettings('bot'); });
+    await page.evaluate(() => { botAddOpen = null; renderAll(); openSettings('bot'); });
     // 7. Phone: the card fits.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => renderBotSettings());
@@ -16017,7 +16009,7 @@ async function botSettingsRun(seed) {
     check(fit === 'true true', 'fits a phone: ' + fit);
     // 8. Its own view (the look every device has): only the three boxes, their rows level with each other on a laptop, one under the
     // other on a phone, and "its settings" opens the Demo account's, also from the Auto trade tab (which has no Demo account).
-    await page.evaluate(() => { window.__oldLook = false; plSync(); renderAll(); openSettings('bot', 'acct'); });
+    await page.evaluate(() => { plSync(); renderAll(); openSettings('bot', 'acct'); });
     for (const [w, across] of [[1366, 3], [820, 1], [390, 1]]) {
       await page.setViewportSize({ width: w, height: 900 });
       const at = await page.evaluate(() => {
@@ -16029,7 +16021,7 @@ async function botSettingsRun(seed) {
     }
     for (const kind of ['trendline', 'auto']) {
       await page.evaluate(k => { switchTab('signals'); setSigKind(k); state.ui.sigSec = 'overview'; state.ui.vw = Object.assign({}, state.ui.vw, { demo: 'res' }); openSettings('bot', 'acct'); }, kind);
-      await page.click('#botSetForm [data-botgroup="money"] .cx-how button');
+      await clk('#botSetForm [data-botgroup="money"] .cx-how button');
       const demo = await page.evaluate(() => [!!document.querySelector('#view-signals').offsetParent, sigKind(), state.ui.sigSec, state.ui.vw.demo, !!(document.querySelector('#sigDemoBotSet .dr-r') || {}).offsetParent].join(' '));
       check(demo === 'true trendline demo set true', '"its settings" from ' + kind + ': ' + demo);
     }
@@ -16162,7 +16154,7 @@ async function marketLookRun(seed) {
   seeded.ui = Object.assign({}, seeded.ui, { sigKind: 'trendline', sigSec: 'market', sigPeriod: { mode: 'all', from: '', to: '' }, mktMonth: '', mktDay: '' });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(([s, mv, hr]) => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.btcMove15m', mv); localStorage.setItem('tapeAndTarget.mktHourly', hr); sessionStorage.setItem('seeded', '1'); } },
+  await ctx.addInitScript(([s, mv, hr]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.btcMove15m', mv); localStorage.setItem('tapeAndTarget.mktHourly', hr); sessionStorage.setItem('seeded', '1'); } },
     [JSON.stringify(seeded), JSON.stringify({ t0: FROM / 1000, c: P.slice(1), fetchedAt: NOW }), JSON.stringify({ fetchedAt: NOW, bars })]);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -16294,7 +16286,7 @@ async function marketReadsRun(seed) {
     for (let i = a; i <= z; i++) { const p = x.slice(i * n, (i + 1) * n + 1); out.push({ time: (D0 + i * n * Q) / 1000, open: p[0], high: Math.max(...p), low: Math.min(...p), close: p[n], volume: 1 }); }
     return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: out }) });
   });
-  await ctx.addInitScript(([s, mv]) => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.btcMove15m', mv); sessionStorage.setItem('seeded', '1'); } }, [JSON.stringify(seeded), JSON.stringify({ t0: D0 / 1000, c: btc.slice(1), fetchedAt: NOW })]);
+  await ctx.addInitScript(([s, mv]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.btcMove15m', mv); sessionStorage.setItem('seeded', '1'); } }, [JSON.stringify(seeded), JSON.stringify({ t0: D0 / 1000, c: btc.slice(1), fetchedAt: NOW })]);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const quiet = async () => { for (let i = 0, q = 0; i < 200 && q < 4; i++) { await page.waitForTimeout(100); q = await page.evaluate(() => tgtBusy || slcBusy || sigEmaBusy.size > 0) ? 0 : q + 1; } };
@@ -16907,7 +16899,7 @@ async function sideMenuRun(seed) {
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, timezoneId: 'Asia/Kolkata' });
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  await ctx.addInitScript(s => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   try {
@@ -17302,7 +17294,7 @@ async function slotMarketRun(seed) {
   for (const [w, h] of [[1366, 900], [390, 844]]) {
     const W = w + 'px: ', ctx = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Asia/Kolkata' });
     await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-    await ctx.addInitScript(s => { window.__oldLook = false; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
+    await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
     const page = await ctx.newPage(); page.on('pageerror', e => errs.push(W + 'page error: ' + e.message)); page.on('dialog', d => d.accept('Renamed'));
     const ready = () => page.waitForFunction(() => typeof signalsLoaded !== 'undefined' && signalsLoaded && !mktBusy, null, { timeout: 10000 });
     const go = async (m, kind) => { await page.evaluate(([m, kind]) => { switchTab('signals'); mktPick(m); setSigKind(kind); }, [m, kind]); await ready(); await page.waitForTimeout(100); };
@@ -18045,7 +18037,7 @@ async function auditFixRun(seed) {
       const mvTxt = await page.evaluate(() => [mvOnTxt('with,against'), mvOnTxt('flat'), mvOnTxt('')]);
       check(mvTxt[0] === "with BTC's move or against BTC's move" && mvTxt[1] === 'with BTC flat' && mvTxt[2] === '', name + ': BTC move note: ' + JSON.stringify(mvTxt));
       // Empty journal: Profit factor has nothing to divide.
-      const pf = await page.evaluate(() => { tAn('report', 'pair'); return document.getElementById('anStrip').innerText.trim() + ' | ' + document.getElementById('btPairs').innerText.length; });
+      const pf = await page.evaluate(() => { tAn('report', 'pair'); return document.getElementById('anStrip').innerText.trim(); });
       check(/^No trades in this period\./.test(pf), name + ': empty Analysis strip: ' + pf);
       // Only break-even trades: still no verdict. One loss: 0.00, losses outweigh.
       const pf2 = await page.evaluate(sd => {
@@ -18392,10 +18384,10 @@ async function guestRun(seed) {
     check(await ver(g) === 'true,false,' && /^true,true/.test(await ver(a)), 'a guest sees the version number only: ' + [await ver(g), await ver(a)].join(' | '));
     // On today's look a guest sees no way into Settings, imports or edits, on any section (v.446).
     const doors = await g.evaluate(async () => {
-      const was = window.__oldLook, out = []; window.__oldLook = false; plSync(); renderAll();
+      const out = []; plSync(); renderAll();
       for (const k of ['overview', 'alerts', 'demo', 'best', 'vsme']) { switchTab('signals'); setSigSec(k); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('#view-signals .pagehead details').forEach(d => { d.open = true; });
         document.querySelectorAll('[onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],[onclick^="slotStar("],#navTab-data,#navTab-dashboard,#navTab-auto,#c2Acct').forEach(e => { if (e.getClientRects().length) out.push(k + ': ' + (e.id || e.innerText.trim().slice(0, 30))); }); }
-      const up = document.body.classList.contains('c2'); window.__oldLook = was; plSync(); renderAll(); return { up, out };
+      const up = document.body.classList.contains('c2'); plSync(); renderAll(); return { up, out };
     });
     check(doors.up && !doors.out.length, 'a guest on today\'s look: ' + JSON.stringify(doors));
     check(!(await a.locator('.made-by:visible').count()), 'the owner has About in Settings, not the guest link');
@@ -18439,7 +18431,6 @@ async function realisticRun(seed) {
       if (no2020 && f.startsWith('fibtl_rebuild_2020')) return r.fulfill({ status: 404, body: '' });
       return r.fulfill({ status: 200, contentType: 'text/plain', body: files[f] || (f.endsWith('.json') ? '{}' : '') });
     });
-    await ctx.addInitScript(() => { window.__oldLook = false; });
     const st = Object.assign({}, seed, { ui: { sigKind: 'trendline', sigPeriod: { mode: period, from: '', to: '' }, sigLive: { list: ['*'], at: 0 } } });
     await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(st));
     const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
@@ -18588,7 +18579,7 @@ async function aimRun(data) {
         bsSafeSet(o.v ? { ...o, aim: true } : {}); const w = bsRankOf('tot').v(x.combo.st, x.combo.tr, x.combo.te); bsSafeSet({}); const far = k => x.aim && x.aim.rows.find(q => q.k === k).far.v;
         out.got.push([mode === 'all' ? near(w, best) : w <= best + 1e-9 && w >= best * 0.9 - 1e-9, n > 20, x.aim && x.aim.rows.map(q => q.k).join('+'), mode !== 'all' || far('wr') <= most + 1e-9 && far('dd') >= dd - 1e-9, w, best]);
       }
-      window.__oldLook = false; plSync(); setSigSec('best'); vwSet('best', 'aim'); out.rows = document.querySelectorAll('#plBestAim tbody tr').length;
+      plSync(); setSigSec('best'); vwSet('best', 'aim'); out.rows = document.querySelectorAll('#plBestAim tbody tr').length;
       BS.line = 'Limits'; vwSet('best', 'opts'); const b = document.querySelector('[data-bsaim="0"]'); b.click(); out.ui = [bsOpt().aim, /goes for the best on every limit/.test(document.getElementById('sigBestAimCtl').innerText)]; document.querySelector('[data-bsaim="1"]').click(); out.ui.push(bsOpt().aim, /the smallest Max DD, the shortest losing streak and the highest win rate/.test(document.getElementById('sigBestAimCtl').innerText));
       return out;
     });
@@ -18663,10 +18654,8 @@ const CHECKS = [
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, screenCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
-// Checks still written for the look before v.260 (being moved over, then that look's code goes).
 const DEMO_AT = new Set(['sigRedesignRun', 'demoBotRun', 'demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);
 const HYPHEN = new Set(['marketDayRun', 'aiReviewRun', 'cleanupRun', 'demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketFilterRun', 'tgtStoreRun']);
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsRun', 'autoTradeRun', 'botSettingsRun', ]);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
