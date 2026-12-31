@@ -5,7 +5,7 @@
 // the ntfy app on the phone subscribes to, and saves it in journal.json as
 // `push` with the alert types picked there. The imports read it and, after
 // they saved what they found, send one alert per kind:
-//   trades    trades that closed (Delta trades, CoinDCX transactions with a P&L)
+//   trades    trades that opened (CoinDCX) and closed (Delta trades, CoinDCX transactions with a P&L)
 //   money     Delta deposits / withdrawals the import logged; CoinDCX wallet
 //             money no trade explains, two runs in a row
 //   problems  an import failing two runs in a row, then once when it works again
@@ -97,6 +97,14 @@ export function tradesAlert(name, lines, cur) {
   const total = lines.reduce((s, x) => s + x.pnl, 0), shown = lines.slice(0, 6).map(x => `${x.label} ${money(x.pnl, cur)}`);
   if (lines.length > 6) shown.push(`+ ${lines.length - 6} more`);
   return { title: `${name}: ${plural(lines.length, 'trade')} closed, ${money(total, cur)}`, message: shown.join('\n'), tags: [total >= 0 ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'] };
+}
+// lines: [{ label, side 'buy' | 'sell' | '', qty, price, sl, auto }]
+export function openedAlert(name, lines) {
+  if (!lines.length) return null;
+  const n = v => String(Number(Number(v).toPrecision(6)));
+  const shown = lines.slice(0, 6).map(x => [x.label + (x.side ? ` ${x.side === 'buy' ? 'Buy' : 'Sell'} ${n(x.qty)} at ${n(x.price)}` : ''), x.sl ? 'SL ' + n(x.sl) : '', x.auto ? 'Auto' : ''].filter(Boolean).join(' · '));
+  if (lines.length > 6) shown.push(`+ ${lines.length - 6} more`);
+  return { title: `${name}: ${plural(lines.length, 'trade')} opened`, message: shown.join('\n'), tags: ['inbox_tray'] };
 }
 // moves: [{ amount (+ in, − out), date 'YYYY-MM-DD' }]
 export function movesAlert(name, moves, cur) {
