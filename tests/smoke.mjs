@@ -105,13 +105,19 @@ const workHidden = page => {
   return page;
 };
 browser.newContext = async o => {
-  const c = await newCtxRaw(o), old = OLD_LOOK.has(running.getStore());
+  const c = await newCtxRaw(o), old = OLD_LOOK.has(running.getStore()), hyphen = HYPHEN.has(running.getStore());
   await c.addInitScript(old => { window.__scannerOpen = true; window.__sigAllRows = true; if (old) window.__oldLook = true; }, old);
   // The numbers on top of Signals in one line of words, as the checks by hand read them: the six tiles off the screen, then
   // what the exit in use is called and how many alerts have prices.
-  await c.addInitScript(old => {
+  await c.addInitScript(([old, hyphen]) => {
     // The alerts whose prices are read, and nothing being read any more: what "2 of 2 graded alerts have price data" said.
     window.tPriced = n => !tgtBusy && !slcBusy && !!sigView && inSigScope(() => (tgtCoverNote(sigView.pairs).text.match(/^(\d+) of/) || [])[1]) === String(n);
+    // These checks were written on the older look, with a plain hyphen for minus; the page prints a real minus.
+    if (hyphen) { const g = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText'); Object.defineProperty(HTMLElement.prototype, 'innerText', { ...g, get() { return g.get.call(this).replace(/\u2212/g, '-'); } }); }
+    // The Demo account's words on one or more of its views (res set by wl tr risk bad tips why est), back to the first one asked after.
+    window.tDemoAt = (...ks) => { const read = k => { vwSet('demo', k); return document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '); }, out = ks.map(read).join(' '); if (ks.length) vwSet('demo', 'set'); return out; };
+    // Opens one of the settings lines (lev timing real fees minStop wd): only an open one shows its choices.
+    window.tDemoLine = k => { vwSet('demo', 'set'); if (demoLine !== k) demoLineTap(k); };
     // What the Demo account says it became.
     window.tDemo = () => ((document.getElementById(old ? 'sigDemoOut' : 'plDemo') || {}).innerText || '').replace(/\s+/g, ' ');
     // Breakdowns > Compare > exit / move / sl, on the screen, and the rows of its exits in the older table's order.
@@ -136,7 +142,7 @@ browser.newContext = async o => {
     });
     // How the alerts ended, "Target 1 Time exit 1": the By outcome list.
     window.tEnds = () => { if (old) return document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '); return inSigScope(() => { const n = {}; sigView.pairs.forEach(x => { const o = outcomeOf(x); if (!o) return; const k = o.label || x.signal.outcome || 'Not stated'; (n[k] = n[k] || []).push(o.r); }); return Object.keys(n).map(k => k + ' ' + n[k].length + ' ' + Math.round(n[k].filter(r => r > 0).length / n[k].length * 100) + '%').join(' '); }); };
-  }, old);
+  }, [old, hyphen]);
   if (!old) { const make = c.newPage.bind(c); c.newPage = async () => workHidden(await make()); }
   return c;
 };
@@ -4107,8 +4113,9 @@ async function demoAccountRun(seed) {
     demoTrOpen = true;
     switchTab('signals'); renderAll();
   });
-  const text = () => page.evaluate(() => document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '));
-  const realOff = () => page.click('#sigDemo button[data-real="0"]');
+  const text = (...at) => page.evaluate(at => at.length ? tDemoAt(...at) : document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '), at);
+  const trades = f => page.evaluate(() => vwSet('demo', 'tr')).then(f).then(v => page.evaluate(() => vwSet('demo', 'set')).then(() => v));
+  const realOff = () => page.evaluate(() => tDemoLine('real')).then(() => page.click('#sigDemoBotSet [data-drk="real"][data-drv="0"]')).then(() => page.evaluate(() => tDemoLine('fees')));
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => { state.ui.sigSec = 'alerts'; });
@@ -4116,13 +4123,16 @@ async function demoAccountRun(seed) {
     check(await text() === '', 'Demo account waits until opened');
     await page.evaluate(() => setSigSec('demo'));
     // 1% of the balance: 100 → 102 → 100.98 → 99.9702 → 100.9699 → 99.9602 → 101.9594 → 100.9398.
+    await page.evaluate(() => vwSet('demo', 'set'));
     let t = await text();
     ['Final balance $100.94', 'from $100.00 · peak $102.00', 'Return +0.94%', 'Trades 7', '3W / 4L', 'Max drawdown -2.00%', '-$2.04 at most', 'Lowest balance $99.96', 'Leverage needed 1.0x']
       .forEach(x => check(t.includes(x), 'default demo should show "' + x + '": ' + t.slice(0, 700)));
-    check(/Same alerts, other risk sizes .*2% \$101\.76 \+1\.76%/.test(t), '2% row (100 → 101.7586): ' + t.slice(0, 1400));
-    const first = await page.$eval('#sigDemoTrades tbody tr', tr => tr.innerText.replace(/\s+/g, ' ').trim());
-    check(/^7 2026-10-07 10:00 S6USD Long 4H 1\.00% -1\.00R SL \$1\.02 \$101\.96 · 1\.0x — -\$0\.08 -\$1\.02 \$100\.94$/.test(first), 'newest trade first, with its fee: ' + first);
-    check((await text()).includes('Real orders off') && (await text()).includes('every trade at its exact risk ÷ stop size') && (await text()).includes('(0 of 7 placed)'), 'real orders off says so, and that none of these made-up coins is on Delta');
+    t = await text('risk');
+    check(/2% \$101\.76 \+1\.76%/.test(t), '2% row (100 → 101.7586): ' + t.slice(0, 1400));
+    const first = await trades(() => page.$eval('#sigDemoTrades tbody tr', tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    check(/^7 7 Oct 10:00 S6USD Long 4H 1\.00% -1\.00R SL \$1\.02 \$101\.96 · 1\.0x — -\$0\.08 -\$1\.02 \$100\.94$/.test(first), 'newest trade first, with its fee: ' + first);
+    t = await text('why');
+    check(t.includes('Real orders off') && t.includes('every trade at its exact risk ÷ stop size') && t.includes('(0 of 7 placed)'), 'real orders off says so, and that none of these made-up coins is on Delta: ' + t);
     // Fees (lakky, 2026-11-07): on by default at Delta's rates and said in money. Worked out
     // here apart from the app: each result already carries 0.0826R of fee on a 1% stop, so the
     // fee paid is risk × 0.0826 and the result before fees is R + 0.0826.
@@ -4130,51 +4140,56 @@ async function demoAccountRun(seed) {
     const play = feePct => { let b = 100, f = 0; RS.forEach(r => { const risk = b / 100, fee = risk * feePct; f += fee; b += risk * (r + 0.0826) - fee; }); return { b, f }; };
     const usd = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const lm = play(0.0826), none = play(0), mm = play(0.118), ll = play(0.0472);
-    t = await text();
-    // v.229: the key numbers show; the rates are folded under Details until tapped, and stay open across redraws.
-    check(t.includes('Fees on · Delta ' + usd(lm.f) + ' paid') && t.includes('Rate (limit in, market out) 0.0826%') && !t.includes('maker in'), 'fee note: broker, paid and rate, the legs folded: ' + t.slice(0, 900));
+    t = await text('set', 'why');
+    // Under What changed it, its Details open from the start; a tap folds them.
+    check(t.includes('Fees on · Delta ' + usd(lm.f) + ' paid') && t.includes('Rate (limit in, market out) 0.0826%'), 'fee note: broker, paid and rate: ' + t.slice(0, 900));
     check(t.includes('Per trade (7 trades) about ' + usd(lm.f / 7)) && t.includes('Without fees ' + usd(none.b)) && t.includes('Final balance ' + usd(lm.b)) && t.includes('after fees'), 'fees paid ' + usd(lm.f) + ', without ' + usd(none.b) + ': ' + t.slice(0, 900));
     // The tap and a redraw in the same moment (Exit at prices landing): it must stay open, so the state is set on the
     // tap itself, not on the toggle event a task later (CI caught this: the redraw drew it shut).
-    await page.evaluate(() => { document.querySelector('#sigDemoFeeLine summary').click(); renderSigDemoNow(); });
-    t = await text();
-    check(t.includes('Limit in, market out: 0.02% maker in + 0.05% taker out + 18% GST = 0.0826% of each position') && await page.evaluate(() => demoHow.fee === true), 'Details opens the fee legs: ' + t.slice(0, 900));
-    const feeCol = await page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.children[8].innerText.trim()));
+    await page.evaluate(() => { vwSet('demo', 'why'); document.querySelector('#sigDemoFeeLine summary').click(); renderSigDemoNow(); });
+    t = await text('set', 'why');
+    check(!t.includes('0.02% maker in') && await page.evaluate(() => demoHow.fee === false), 'Details folds the fee legs: ' + t.slice(0, 900));
+    await page.evaluate(() => { vwSet('demo', 'why'); document.querySelector('#sigDemoFeeLine summary').click(); });
+    t = await text('why');
+    check(t.includes('Limit in, market out: 0.02% maker in + 0.05% taker out + 18% GST = 0.0826% of each position'), 'and opens them again: ' + t.slice(0, 900));
+    const feeCol = await trades(() => page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.children[8].innerText.trim())));
     check(feeCol.length === 7 && feeCol.every(x => /^-\$0\.0[89]$/.test(x)), 'a fee on every trade: ' + JSON.stringify(feeCol));
     // Market in and out: 0.05% + 0.05% + GST = 0.118%; limit both: 0.0472%.
+    await page.evaluate(() => tDemoLine('fees'));
     await page.selectOption('#sigDemoOrders', 'mm');
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('0.05% taker in + 0.05% taker out + 18% GST = 0.1180%') && t.includes('Final balance ' + usd(mm.b)) && t.includes(usd(mm.f) + ' paid'), 'market in and out (Details still open after the redraw) → ' + usd(mm.b) + ': ' + t.slice(0, 700));
     await page.selectOption('#sigDemoOrders', 'll');
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('= 0.0472%') && t.includes('Final balance ' + usd(ll.b)), 'limit in and out → ' + usd(ll.b) + ': ' + t.slice(0, 700));
     await page.selectOption('#sigDemoOrders', 'lm');
     // CoinDCX: same rates as Delta on lakky's fills, so the same balance; its rates are its own.
-    await page.click('#sigDemo button[data-broker="coindcx"]');
-    t = await text();
+    await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="coindcx"]');
+    t = await text('set', 'why');
     check(t.includes('Fees on · CoinDCX') && t.includes('Rate (limit in') && t.includes('Final balance ' + usd(lm.b)), 'CoinDCX: ' + t.slice(0, 700));
     await page.fill('#sigDemoTk', '0.1');
-    const dcx = play((0.02 + 0.1) * 1.18);
-    t = await text();
-    check(t.includes('0.02% maker in + 0.1% taker out + 18% GST = 0.1416%') && t.includes('Final balance ' + usd(dcx.b)), 'CoinDCX taker 0.1% → ' + usd(dcx.b) + ': ' + t.slice(0, 700));
     check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'sigDemoTk', 'typing a fee keeps focus');
-    await page.click('#sigDemo button[data-broker="delta"]');
-    check(await page.inputValue('#sigDemoTk') === '0.05' && (await text()).includes('Final balance ' + usd(lm.b)), 'Delta keeps its own 0.05% taker');
-    for (const v of ['', '-0.01', '2']) { await page.fill('#sigDemoMk', v); check((await text()).includes('Enter the maker and taker fees'), 'maker "' + v + '" says what is wrong: ' + (await text()).slice(0, 300)); }
+    const dcx = play((0.02 + 0.1) * 1.18);
+    t = await text('set', 'why');
+    check(t.includes('0.02% maker in + 0.1% taker out + 18% GST = 0.1416%') && t.includes('Final balance ' + usd(dcx.b)), 'CoinDCX taker 0.1% → ' + usd(dcx.b) + ': ' + t.slice(0, 700));
+    
+    await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="delta"]');
+    check(await page.inputValue('#sigDemoTk') === '0.05' && (await text('set', 'why')).includes('Final balance ' + usd(lm.b)), 'Delta keeps its own 0.05% taker');
+    for (const v of ['', '-0.01', '2']) { await page.fill('#sigDemoMk', v); check((await text('set', 'why')).includes('Enter the maker and taker fees'), 'maker "' + v + '" says what is wrong: ' + (await text('set', 'why')).slice(0, 300)); }
     await page.fill('#sigDemoMk', '0.02');
     // No fees is the tab's Fees switch: the line says off and what fees would have cost.
-    await page.click('#sigDemo button[data-broker="off"]');
-    t = await text();
+    await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="0"]');
+    t = await text('set', 'why');
     check(await page.evaluate(() => state.ui.sigNoFee === true) && t.includes('Fees off') && t.includes('Final balance ' + usd(none.b)) && t.includes("With Delta's fees (limit in, market out, 0.0826%) " + usd(lm.b)) && !(await page.$('#sigDemoOrders')), 'no fees: ' + t.slice(0, 700));
     check(await page.$eval('#sigFeeBar button[data-nofee="1"]', b => b.className.includes('text-amber-400')), 'the tab Fees switch shows Without');
-    await page.click('#sigDemo button:has-text("Charge fees")');
-    t = await text();
+    await page.evaluate(() => vwSet('demo', 'why')); await page.click('#sigDemo button:has-text("Charge fees")'); await page.evaluate(() => vwSet('demo', 'set'));
+    t = await text('set', 'why');
     check(await page.evaluate(() => state.ui.sigNoFee === false) && t.includes('Fees on · Delta') && t.includes('Final balance ' + usd(lm.b)), 'charge fees turns them back on: ' + t.slice(0, 400));
     // Reset puts the broker, orders and rates back.
-    await page.selectOption('#sigDemoOrders', 'mm'); await page.click('#sigDemo button[data-broker="coindcx"]');
+    await page.selectOption('#sigDemoOrders', 'mm'); await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="coindcx"]');
     await page.click('#sigDemo button:has-text("Reset")');
-    check(await page.inputValue('#sigDemoOrders') === 'lm' && (await text()).includes('Fees on · Delta') && (await page.inputValue('#sigDemoTk')) === '0.05', 'reset: Delta, limit in, market out');
-    check((await text()).includes('Real orders on · Delta'), 'reset turns real orders back on');
+    check(await page.inputValue('#sigDemoOrders') === 'lm' && (await text('set', 'why')).includes('Fees on · Delta') && (await page.inputValue('#sigDemoTk')) === '0.05', 'reset: Delta, limit in, market out');
+    check((await text('set', 'why')).includes('Real orders on · Delta'), 'reset turns real orders back on');
     await realOff();
     // Under Max drawdown on top of Signals: the same account's deepest fall, 102 → 100.98 → 99.9702 → 100.9699 → 99.9602.
     const topDD = () => page.evaluate(() => { const g = sigGraded(sigView.pairs), d = document.createElement('div'); d.innerHTML = plDemoFall(plDemo(g, sigView.pairs), plEq(g)); return [...d.firstChild.childNodes].map(x => x.textContent).join(' | '); });
@@ -4184,13 +4199,13 @@ async function demoAccountRun(seed) {
     check(await topDD() === 'Demo −2.0% · $102.00 → $99.96 | 1 Oct – 5 Oct', 'Demo fall under Max drawdown: ' + await topDD());
     // A new balance redraws the results and keeps the box focused.
     await page.fill('#sigDemoStart', '1000');
-    t = await text();
-    check(t.includes('Final balance $1,009.40') && t.includes('Return +0.94%'), '$1,000 start: ' + t.slice(0, 500));
     check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'sigDemoStart', 'typing keeps focus in the balance box');
+    t = await text('set', 'why');
+    check(t.includes('Final balance $1,009.40') && t.includes('Return +0.94%'), '$1,000 start: ' + t.slice(0, 500));
     // Fixed $10: 1000 → 1020 → 1010 → 1000 → 1010 → 1000 → 1020 → 1010; deepest fall 20 from 1020.
-    await page.click('#sigDemo button[data-mode="fixed"]');
+    await page.click('#sigDemoBotSet [data-drk="mode"][data-drv="fixed"]');
     await page.fill('#sigDemoRisk', '10');
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('Final balance $1,010.00') && t.includes('Return +1.00%') && t.includes('Max drawdown -1.96%') && t.includes('-$20.00 at most'), 'fixed $10: ' + t.slice(0, 600));
     check(await topDD() === 'Demo −2.0% · $1,020 → $1,000', 'fixed $10: Demo fall under Max drawdown: ' + await topDD());
     // Kept on the device: a reload opens on the same settings.
@@ -4202,27 +4217,27 @@ async function demoAccountRun(seed) {
     // Fees off: each result gets 0.0826% / 1% = 0.0826R back (worked out here, apart from the app).
     await page.evaluate(() => setSigNoFee(true));
     let b = 1000; [2, -1, -1, 1, -1, 2, -1].forEach(r => { b += 10 * (r + 0.0826); });
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('Final balance $' + b.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })), 'no fees → $' + b.toFixed(2) + ': ' + t.slice(0, 500));
     await page.evaluate(() => setSigNoFee(false));
     // ₹ / $ (v.419, lakky 26 Dec): the journal's one switch. The same account at ₹85 (Delta), the same return, no $ left; an edit that
     // is not about money keeps the amounts as typed; back on $ it is $1,000 and $10 again. Then reset to $100 at 1%.
-    await page.click('#sigDemo button[data-cur="INR"]');
-    t = await text();
+    await page.click('#sigDemoBotSet [data-drk="cur"][data-drv="INR"]');
+    t = await text('set', 'why');
     check(t.includes('Final balance ₹85,850.00') && t.includes('Return +1.00%') && !/\$\d/.test(t) && await topDD() === 'Demo −2.0% · ₹86,700 → ₹85,000', 'in rupees: ' + await topDD() + ' ' + t.slice(0, 500));
     check(await page.evaluate(() => { demoSetBy('week'); demoMark(20); const k = state.ui.sigDemo; return [state.ui.allCur, k.cur, k.start, k.fixed, k.by, k.ddMark].join(); }) === 'INR,USD,1000,10,week,20', 'amounts kept as typed: ' + await page.evaluate(() => JSON.stringify(state.ui.sigDemo)));
-    await page.evaluate(() => { [...document.querySelectorAll('#allCurSwitch button')].find(b => b.innerText.includes('$')).click(); });
-    check((await text()).includes('Final balance $1,010.00'), 'the top bar\'s switch turns it back: ' + (await text()).slice(0, 300));
+    await page.evaluate(() => document.querySelector('#allCurSwitch button[data-cur="USD"]').click());
+    check((await text('set', 'why')).includes('Final balance $1,010.00'), 'the top bar\'s switch turns it back: ' + (await text('set', 'why')).slice(0, 300));
     await page.click('#sigDemo button:has-text("Reset")');
     await realOff();
-    check((await text()).includes('Final balance $100.94'), 'reset to $100 at 1%: ' + (await text()).slice(0, 400));
+    check((await text('set', 'why')).includes('Final balance $100.94'), 'reset to $100 at 1%: ' + (await text('set', 'why')).slice(0, 400));
     // Wrong inputs say what is wrong instead of drawing nonsense.
     const bad = [['#sigDemoStart', '', 'Enter a starting balance above 0.'], ['#sigDemoStart', '-5', 'Enter a starting balance above 0.'], ['#sigDemoStart', '1e13', 'too large'], ['#sigDemoStart', '100', 'Final balance $100.94'],
       ['#sigDemoRisk', '0', 'as a % above 0'], ['#sigDemoRisk', '150', "can't be more than 100%"], ['#sigDemoRisk', '1', 'Final balance $100.94']];
     for (const [sel, val, want] of bad) { await page.fill(sel, val); const x = await text(); check(x.includes(want), sel + ' = "' + val + '" should say "' + want + '": ' + x.slice(0, 300)); }
-    await page.click('#sigDemo button[data-mode="fixed"]');
+    await page.click('#sigDemoBotSet [data-drk="mode"][data-drv="fixed"]');
     await page.fill('#sigDemoRisk', '500');
-    check((await text()).includes('more than the starting balance'), 'risk over the balance warns');
+    check((await text('set', 'why')).includes('more than the starting balance'), 'risk over the balance warns');
     // Pure checks: a leverage cap, a blown account, and a stop the account can't pay.
     const p = await page.evaluate(() => {
       const rows = [2, -1, -1, 1, -1, 2, -1].map(r => ({ r, slp: 1 }));
@@ -4245,7 +4260,7 @@ async function demoAccountRun(seed) {
     check(Math.abs(p.pl[0] - 0.2126) < 1e-9 && Math.abs(p.pl[1] - 0.236) < 1e-9 && p.pl[2] === 0 && p.off.every(x => x === 0), 'NSE 0.1063% / crypto 0.118% on a 0.5% stop, none without a stop or with fees off: ' + JSON.stringify(p));
     await page.fill('#sigDemoStart', '100'); await page.fill('#sigDemoRisk', '60');
     await page.evaluate(() => { state.signals.forEach(g => { if (g.resultR != null) g.resultR = -1; }); renderAll(); });
-    t = await text();
+    t = await text('set', 'why');
     check(/Account blown on trade 2 of 7/.test(t) && t.includes('Final balance $0.00') && t.includes('Trades 2'), 'blown account says so: ' + t.slice(0, 500));
     // Phone: no sideways scroll on the page.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -18611,7 +18626,8 @@ const CHECKS = [
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 // Checks still written for the look before v.260 (being moved over, then that look's code goes).
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'demoAccountRun', 'demoRealRun', 'sigRedesignRun', 'worstSpanRun', 'demoBotRun', 'demoUpRun', 'coinVenueRun', 'marketFilterRun', 'demoWithdrawRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'demoDeepRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'aiReviewRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun']);
+const HYPHEN = new Set(['demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'parityRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'multiPickRun', 'marketFilterRun', 'tgtStoreRun']);
+const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'demoRealRun', 'sigRedesignRun', 'worstSpanRun', 'demoBotRun', 'demoUpRun', 'coinVenueRun', 'marketFilterRun', 'demoWithdrawRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'demoDeepRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'aiReviewRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun']);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
