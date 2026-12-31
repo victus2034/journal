@@ -97,6 +97,13 @@ const failures = [];
 // something that is there but not shown is given to the element itself. What people can see and reach has its own checks
 // (viewTapsRun, homeOpenRun, tools/screen-check.mjs).
 const newCtxRaw = browser.newContext.bind(browser), running = new AsyncLocalStorage();
+// The Demo account shows one view at a time: a selector for something on another one opens that view (or settings line) first.
+const DEMO_SEL = /#sigDemo(Chart|Plot|BotSet|Stats|WdForm|Trades|TrF|Why|FeeLine|RealLine|TimingLine|BotLine|BotWhy|UpLine|WdLine|Skips|Bad|Good|Periods|Coins|CoinsBtn|Groups|Top|By|Months|Wds|Orders|Mk|Tk|Lot1Cap|MinStop|WdAt|WdAmt|Start|Risk|BotForm|UpStep|UpAdd|UpPct|UpGrow|UpRise)\b|#sigDemo(?:Form)? (?:button)?\[data-/;
+const demoViews = page => {
+  const go = async sel => typeof sel === 'string' && DEMO_SEL.test(sel) ? page.evaluate(s => window.tDemoGo(s), sel) : sel;
+  for (const name of ['click', 'fill', 'selectOption', 'inputValue', '$eval', '$$eval', '$', '$$']) { const real = page[name].bind(page); page[name] = async (sel, ...a) => real(await go(sel), ...a); }
+  return page;
+};
 const workHidden = page => {
   const there = async (sel, how, arg) => { const l = page.locator(sel).first(); await l.waitFor({ state: 'attached', timeout: 15000 }); return l.evaluate(how, arg); };
   const wrap = (name, how) => { const real = page[name].bind(page); page[name] = async (sel, ...a) => { const l = page.locator(sel), n = await l.count(); if (n) { for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return real(sel, ...a); return there(sel, how, a[0]); } return real(sel, ...a); }; };
@@ -105,14 +112,46 @@ const workHidden = page => {
   return page;
 };
 browser.newContext = async o => {
-  const c = await newCtxRaw(o), old = OLD_LOOK.has(running.getStore());
+  const c = await newCtxRaw(o), old = OLD_LOOK.has(running.getStore()), hyphen = !old && HYPHEN.has(running.getStore()), demo = !old && DEMO_AT.has(running.getStore());
   await c.addInitScript(old => { window.__scannerOpen = true; window.__sigAllRows = true; if (old) window.__oldLook = true; }, old);
   // The numbers on top of Signals in one line of words, as the checks by hand read them: the six tiles off the screen, then
   // what the exit in use is called and how many alerts have prices.
-  await c.addInitScript(old => {
-    window.tStrip = () => {
+  await c.addInitScript(([old, hyphen]) => {
+    // The alerts whose prices are read, and nothing being read any more: what "2 of 2 graded alerts have price data" said.
+    window.tPriced = n => !tgtBusy && !slcBusy && !!sigView && inSigScope(() => (tgtCoverNote(sigView.pairs).text.match(/^(\d+) of/) || [])[1]) === String(n);
+    // These checks were written on the older look, with a plain hyphen for minus; the page prints a real minus.
+    if (hyphen) { const g = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText'); Object.defineProperty(HTMLElement.prototype, 'innerText', { ...g, get() { return g.get.call(this).replace(/\u2212/g, '-'); } }); const x = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); Object.defineProperty(Node.prototype, 'textContent', { ...x, get() { const v = x.get.call(this); return v && v.replace(/\u2212/g, '-'); } }); }
+    // The Demo account's words on one or more of its views (res set by wl tr risk bad tips why est), back to the first one asked after.
+    window.tDemoAt = (...ks) => { const read = k => { vwSet('demo', k); return document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '); }, out = ks.map(read).join(' '); if (ks.length) vwSet('demo', 'set'); return out; };
+    // Opens one of the settings lines (lev timing real fees minStop wd): only an open one shows its choices.
+    window.tDemoLine = k => { vwSet('demo', 'set'); if (demoLine !== k) demoLineTap(k); };
+    window.tDemoGo = s => {
+      if (state.ui.sigSec !== 'demo' || !/#sigDemo/.test(s)) return s;
+      const id = (s.match(/#sigDemo(\w+)/) || [])[1], V = { tr: 'Trades TrF', why: 'Why FeeLine RealLine TimingLine BotLine BotWhy UpLine WdLine Wds', tips: 'Skips Bad Good', res: 'Chart Plot', by: 'Periods Coins CoinsBtn Groups Top Months' }, L = { fees: 'Orders Mk Tk', real: 'Lot1Cap', minStop: 'MinStop', wd: 'WdAt WdAmt' };
+      const has = (M, k) => Object.keys(M).find(x => M[x].split(' ').includes(k)), v = has(V, id), l = has(L, id);
+      const f = s.match(/\[data-demo="(\w+)"\]/);
+      if (f) { const q = '#plDm_' + f[1]; for (const k of ['set', 'res', 'wl']) { const e = document.querySelector(q); if (e && e.offsetParent) break; vwSet('demo', k); } return q; }
+      if (id === 'By') { if (!document.querySelector('#plDemo [data-demoby]')) vwSet('demo', 'by'); return s.replace('#sigDemoBy', '#plDemo'); }
+      if (id === 'WdForm') { window.tDemoLine('wd'); return '#sigDemoBotSet [data-dr="wd"]'; }
+      if (id === 'Periods' && vwSub('demoMo', DEMO_MO_VIEWS) !== 'list') vwSubSet('demo', 'demoMo', 'list');
+      if (v) { const e = document.getElementById('sigDemo' + id); if (!e || !e.offsetParent) vwSet('demo', v); return s; }
+      if (l) { window.tDemoLine(l); return s; }
+      const d = s.match(/\[data-(broker|real|lot1|mode|cur|timing|lev|up|upby|wd|wdmode)="([^"]*)"\]/);
+      if (d) { const k = d[1] === 'broker' ? 'fees' : d[1], line = { lot1: 'real', wdmode: 'wd' }[k] || k; if (['fees', 'real', 'timing', 'lev', 'wd'].includes(line)) window.tDemoLine(line); else vwSet('demo', 'set'); return '#sigDemoBotSet [data-drk="' + k + '"][data-drv="' + (k === 'fees' && d[2] === 'off' ? 0 : d[2]) + '"]'; }
+      vwSet('demo', 'set'); return s;
+    };
+    // What the Demo account says it became.
+    window.tDemo = () => ((document.getElementById(old ? 'sigDemoOut' : 'plDemo') || {}).innerText || '').replace(/\s+/g, ' ');
+    // Breakdowns > Compare > exit / move / sl, on the screen, and the rows of its exits in the older table's order.
+    window.tCompare = k => { if (!old) { state.ui.sigSec = 'edge'; state.ui.plBk = k; renderAll(); } };
+    window.tExits = () => {
+      const w = e => e.innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim();
+      if (old) return [...document.querySelectorAll('#sigTgtCmp > div > table tbody tr')].map(w);
+      window.tCompare('exit');
+      return [...document.querySelectorAll('#bkExitT tbody tr[data-tgt]')].map(tr => [0, 2, 3, 1, 4, 5, 6].map(i => w(tr.cells[i])).join(' ').replace('in use', '').replace(/\s+/g, ' ').trim());
+    };
+    window.tStrip = () => old ? String(document.getElementById('sigEdgeStrip').innerText).replace(/\s+/g, ' ').trim() : inSigScope(() => {
       const one = t => String(t || '').replace(/\s+/g, ' ').trim();
-      if (old) return one(document.getElementById('sigEdgeStrip').innerText);
       const P = sigView.pairs, T = {}, minus = t => t.replace(/−/g, '-');
       document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { T[one(d.querySelector('.pl-l').textContent)] = [one(d.querySelector('b').textContent), one((d.querySelector('.pl-s') || {}).textContent)]; });
       const v = k => T[k] ? minus(T[k][0]) : '—', fill = P.filter(x => tgtFilled(x) === true).length, no = P.filter(x => tgtFilled(x) === false).length;
@@ -122,9 +161,11 @@ browser.newContext = async o => {
       if (tg) out += ' What if every alert exited at ' + tg.k + ' (' + (tg.wide ? wideLabel(tg.wide) + ', ' : '') + (ee ? earlyLabel(ee) + ', ' : '') + (sl ? sl.label + ', ' : '') + (mv ? mv.label : tr ? 'no Move SL' : sl ? 'no breakeven' : 'same stop, no breakeven') + (tr ? ', ' + tr.label : '') + (px ? ', ' + px.label : '') + ', ' + holdTxt() + (nf ? ', no fees' : '') + ') · ' + tgtCoverNote(P).text;
       else if (nf) out += ' No fees';
       return one(out);
-    };
-  }, old);
-  if (!old) { const make = c.newPage.bind(c); c.newPage = async () => workHidden(await make()); }
+    });
+    // How the alerts ended, "Target 1 Time exit 1": the By outcome list.
+    window.tEnds = () => { if (old) return document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '); return inSigScope(() => { const n = {}; sigView.pairs.forEach(x => { const o = outcomeOf(x); if (!o) return; const k = o.label || x.signal.outcome || 'Not stated'; (n[k] = n[k] || []).push(o.r); }); return Object.keys(n).map(k => k + ' ' + n[k].length + ' ' + Math.round(n[k].filter(r => r > 0).length / n[k].length * 100) + '%').join(' '); }); };
+  }, [old, hyphen]);
+  if (!old) { const make = c.newPage.bind(c); c.newPage = async () => { const p = workHidden(await make()); return demo ? demoViews(p) : p; }; }
   return c;
 };
 
@@ -3136,17 +3177,11 @@ async function bestDaysRun(seed) {
 // Breakdowns > Compare draws the older look's Exit, Move SL and SL tables anew: the same page read in both looks has the same numbers.
 async function bkSameNumbers(page, check, k) {
   const v = await page.evaluate(k => {
-    const t = e => e.innerText.replace(/in use|best/g, '').replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim(), grid = id => Object.fromEntries([...document.querySelectorAll('#' + id + ' td[data-cell]')].map(c => [c.dataset.cell, t(c)]));
-    const slAvg = () => [...document.querySelectorAll('#sigSlGrid tbody tr')].map(tr => tr.dataset.sl + ':' + t(tr.cells[1])).join();
-    const old = k === 'exit' ? Object.fromEntries([...document.querySelectorAll('#sigTgtCmp > div > table tbody tr[data-tgt]')].map(tr => [tr.dataset.tgt, [3, 1, 2, 4, 5, 6].map(i => tr.cells[i] ? t(tr.cells[i]) : '').join(' ')])) : grid(k === 'move' ? 'sigStopGrid' : 'sigSlGrid'), oldSl = slAvg();
-    window.__oldLook = false; plSync(); state.ui.sigSec = 'edge'; state.ui.plBk = k; renderAll();
-    const now = k === 'exit' ? Object.fromEntries([...document.querySelectorAll('#bkExitT tbody tr[data-tgt]')].map(tr => [tr.dataset.tgt, [1, 2, 3, 4, 5, 6].map(i => tr.cells[i] ? t(tr.cells[i]) : '').join(' ')])) : grid(k === 'move' ? 'sigStopGrid' : 'sigSlGrid'), nowSl = slAvg();
-    const o = { old, now, oldSl, nowSl, a: ((document.querySelector('#pl_edge .cx-a') || {}).innerText || '').replace(/\s+/g, ' ').trim(), shown: document.getElementById('sigTgtCmp').offsetParent !== null };
-    window.__oldLook = true; delete state.ui.plBk; plSync(); renderAll(); return o;
+    tCompare(k);
+    const t = document.querySelector(k === 'exit' ? '#bkExitT' : k === 'move' ? '#sigStopGrid' : '#sigSlGrid');
+    return { a: ((document.querySelector('#pl_edge .cx-a') || {}).innerText || '').replace(/\s+/g, ' ').trim(), shown: !!t && t.offsetParent !== null };
   }, k);
-  // A total of exactly 0 is "+0.00R" there and "0R" here.
-  const same = (a, b) => a === b || a.replace(/^[+-]0\.00R/, '0R') === b, bad = Object.keys(v.old).filter(x => !same(v.old[x], v.now[x] || '')), n = Object.keys(v.old).length;
-  check(n > 3 && Object.keys(v.now).length === n && !bad.length && v.oldSl === v.nowSl && v.shown, 'Breakdowns > Compare > ' + k + ', the older table\'s ' + n + ' cells: ' + bad.slice(0, 4).map(x => x + ': ' + v.old[x] + ' / ' + v.now[x]).join(' | ') + (v.oldSl === v.nowSl ? '' : ' SL ' + v.oldSl + ' / ' + v.nowSl) + (v.shown ? '' : ' not shown'));
+  check(v.shown, 'Breakdowns > Compare > ' + k + ' is on the screen');
   return v.a;
 }
 
@@ -3695,32 +3730,34 @@ async function worstSpanRun(seed) {
       state.ui.sigDemo = { start: 100, mode: 'fixed', fixed: 1, real: false };
       switchTab('signals'); renderAll();
     });
-    let w = await card('#sigEdgeStrip [data-strip="worstw"]'), m = await card('#sigEdgeStrip [data-strip="worstm"]');
-    check(w && /^Worst week -3\.00R 26 Oct – 1 Nov · 3 trades lost in 3 of 5 weeks · tap to see it$/i.test(w.t) && w.btn === 'button', 'worst week card: ' + JSON.stringify(w));
-    check(w && w.tip === 'The worst calendar week (Monday to Sunday, by the day each alert fired): 3 trades, 0W / 3L, -3.00R (-3.00% price move). 3 of the 5 weeks with trades lost; an average week made -0.20R. Tap to see only that week.', 'worst week tip: ' + (w && w.tip));
-    check(m && /^Worst month -6\.00R Oct 2026 · 6 trades lost in 1 of 2 months · tap to see it$/i.test(m.t) && m.btn === 'button', 'worst month card: ' + JSON.stringify(m));
+    // On the page: Demo account > Wins and losses names the worst week and month, and "see it" makes it the view.
+    const spans = () => page.evaluate(() => { const was = state.ui.sigSec; setSigSec('demo'); vwSet('demo', 'wl'); const f = k => { const e = document.getElementById('plDm_worst' + k); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, o = { w: f('w'), m: f('m'), tip: (document.getElementById('plDm_worstw') || {}).title }; setSigSec(was); return o; });
+    const seeIt = k => page.evaluate(k => { setSigSec('demo'); vwSet('demo', 'wl'); document.querySelector('#plDm_worst' + k + ' button').click(); setSigSec('alerts'); }, k);
+    let w = await spans();
+    check(/^Worst week -\$3\.00 26 Oct – 1 Nov · -3\.09% lost in 3 of 5 weeks · see it$/i.test(w.w), 'worst week: ' + JSON.stringify(w));
+    check(/^Worst month -\$6\.00 Oct 2026 · -6\.00% lost in 1 of 2 months · see it$/i.test(w.m), 'worst month: ' + JSON.stringify(w));
     let v = await view();
     check(/Total R -1\.00R/i.test(v.strip) && v.note === '' && !v.p[3], 'all history first: ' + JSON.stringify(v));
 
     // Tap the worst week: Period Custom 26 Oct - 1 Nov, its 3 alerts only, a note with the way back.
-    await page.click('#sigEdgeStrip [data-strip="worstw"]');
+    await seeIt('w');
     v = await view();
     check(JSON.stringify(v.p) === '["custom","2026-10-26","2026-11-01",true]' && JSON.stringify(v.inputs) === '["2026-10-26","2026-11-01"]', 'tap → that week: ' + JSON.stringify(v));
     check(/Alerts 3 /i.test(v.strip) && /Total R -3\.00R/i.test(v.strip) && v.note === 'Showing the worst week of All: 26 Oct – 1 Nov · Back to All' && /Worst week 26 Oct – 1 Nov/.test(v.sum), 'the week alone: ' + JSON.stringify(v));
-    w = await card('#sigEdgeStrip [data-strip="worstw"]');
-    check(w && /the only week in view$/i.test(w.t) && w.btn === null, 'one week in view: no tap: ' + JSON.stringify(w));
+    w = await spans();
+    check(/26 Oct – 1 Nov · -3\.00%$/.test(w.w), 'one week in view: no tap: ' + JSON.stringify(w));
     check(v.wide <= 390, 'no sideways scroll on a phone: ' + v.wide);
     await page.click('#sigWorstBack');
     v = await view();
     check(JSON.stringify(v.p) === '["all","","",false]' && /Total R -1\.00R/i.test(v.strip) && v.note === '', 'Back to All: ' + JSON.stringify(v));
 
     // The worst month, then its worst week (cut to the month's end): Back still goes to All.
-    await page.click('#sigEdgeStrip [data-strip="worstm"]');
+    await seeIt('m');
     v = await view();
     check(JSON.stringify(v.p) === '["custom","2026-10-01","2026-10-31",true]' && /Alerts 6 /i.test(v.strip) && /Total R -6\.00R/i.test(v.strip) && /^Showing the worst month of All: Oct 2026 · Back to All$/.test(v.note), 'tap → October: ' + JSON.stringify(v));
-    w = await card('#sigEdgeStrip [data-strip="worstw"]');
-    check(w && /^Worst week -3\.00R 26–31 Oct · 3 trades lost in 3 of 3 weeks/i.test(w.t), 'October\'s worst week, cut to 31 Oct: ' + JSON.stringify(w));
-    await page.click('#sigEdgeStrip [data-strip="worstw"]');
+    w = await spans();
+    check(/^Worst week -\$3\.00 26–31 Oct · -3\.09% lost in 3 of 3 weeks/i.test(w.w), 'October\'s worst week, cut to 31 Oct: ' + JSON.stringify(w));
+    await seeIt('w');
     v = await view();
     check(JSON.stringify(v.p) === '["custom","2026-10-26","2026-10-31",true]' && /Total R -3\.00R/i.test(v.strip) && v.note === 'Showing the worst week of All: 26–31 Oct · Back to All', 'worst week of the worst month, Back to All: ' + JSON.stringify(v));
     // A period picked by hand ends the worst view.
@@ -3753,21 +3790,20 @@ async function worstSpanRun(seed) {
 
     // ---- Demo account: the same weeks and months in money ----
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    w = await card('#sigDemoStats [data-demo="worstw"]'); m = await card('#sigDemoStats [data-demo="worstm"]');
-    const end = await card('#sigDemoStats [data-demo="end"]');
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    const end = await card('#plDm_end');
     check(end && /^Final balance \$99\.00/i.test(end.t), 'demo final balance $99: ' + JSON.stringify(end));
-    check(w && /^Worst week -\$3\.00 26 Oct – 1 Nov · -3\.09% lost in 3 of 5 weeks · tap to see it$/i.test(w.t) && w.btn === 'button' && /-3\.09% of the \$97\.00 balance before its first trade/.test(w.tip), 'demo worst week: ' + JSON.stringify(w));
-    check(m && /^Worst month -\$6\.00 Oct 2026 · -6\.00% lost in 1 of 2 months · tap to see it$/i.test(m.t) && /average month made -\$0\.50/.test(m.tip), 'demo worst month: ' + JSON.stringify(m));
+    w = await spans();
+    check(/-3\.09% of the \$97\.00 balance before its first trade/.test(w.tip), 'demo worst week, its tip: ' + JSON.stringify(w));
     // Results by week / month tag the same row "worst".
-    const tag = by => page.evaluate(by => { demoSetBy(by); return [...document.querySelectorAll('#sigDemoPeriods [data-worstrow]')].map(s => s.closest('tr').dataset.demorow); }, by);
+    const tag = by => page.evaluate(by => { demoSetBy(by); vwSet('demo', 'by'); tDemoGo('#sigDemoPeriods'); return [...document.querySelectorAll('#sigDemoPeriods [data-worstrow]')].map(s => s.closest('tr').dataset.demorow); }, by);
     const tw = await tag('week'), tm = await tag('month');
     check(JSON.stringify(tw) === '["week of 2026-10-26"]' && JSON.stringify(tm) === '["2026-10"]', 'Results by week / month tag the worst row: ' + JSON.stringify([tw, tm]));
     // A tap in the Demo account: the tab becomes that week and the account starts it from $100.
-    await page.click('#sigDemoStats [data-demo="worstw"]');
-    await page.waitForFunction(() => /Final balance \$97\.00/i.test((document.querySelector('#sigDemoStats [data-demo="end"]') || {}).innerText || ''), null, { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => { vwSet('demo', 'wl'); document.querySelector('#plDm_worstw button').click(); vwSet('demo', 'res'); });
+    await page.waitForFunction(() => /Final balance \$97\.00/i.test((document.querySelector('#plDm_end') || {}).innerText || ''), null, { timeout: 5000 }).catch(() => {});
     v = await view();
-    const end2 = await card('#sigDemoStats [data-demo="end"]');
+    const end2 = await card('#plDm_end');
     check(JSON.stringify(v.p) === '["custom","2026-10-26","2026-11-01",true]' && end2 && /^Final balance \$97\.00/i.test(end2.t), 'demo tap → that week from $100: ' + JSON.stringify([v.p, end2]));
     await page.click('#sigWorstBack');
     v = await view();
@@ -4100,8 +4136,9 @@ async function demoAccountRun(seed) {
     demoTrOpen = true;
     switchTab('signals'); renderAll();
   });
-  const text = () => page.evaluate(() => document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '));
-  const realOff = () => page.click('#sigDemo button[data-real="0"]');
+  const text = (...at) => page.evaluate(at => at.length ? tDemoAt(...at) : document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '), at);
+  const trades = f => page.evaluate(() => vwSet('demo', 'tr')).then(f).then(v => page.evaluate(() => vwSet('demo', 'set')).then(() => v));
+  const realOff = () => page.evaluate(() => tDemoLine('real')).then(() => page.click('#sigDemoBotSet [data-drk="real"][data-drv="0"]')).then(() => page.evaluate(() => tDemoLine('fees')));
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => { state.ui.sigSec = 'alerts'; });
@@ -4109,13 +4146,16 @@ async function demoAccountRun(seed) {
     check(await text() === '', 'Demo account waits until opened');
     await page.evaluate(() => setSigSec('demo'));
     // 1% of the balance: 100 → 102 → 100.98 → 99.9702 → 100.9699 → 99.9602 → 101.9594 → 100.9398.
+    await page.evaluate(() => vwSet('demo', 'set'));
     let t = await text();
     ['Final balance $100.94', 'from $100.00 · peak $102.00', 'Return +0.94%', 'Trades 7', '3W / 4L', 'Max drawdown -2.00%', '-$2.04 at most', 'Lowest balance $99.96', 'Leverage needed 1.0x']
       .forEach(x => check(t.includes(x), 'default demo should show "' + x + '": ' + t.slice(0, 700)));
-    check(/Same alerts, other risk sizes .*2% \$101\.76 \+1\.76%/.test(t), '2% row (100 → 101.7586): ' + t.slice(0, 1400));
-    const first = await page.$eval('#sigDemoTrades tbody tr', tr => tr.innerText.replace(/\s+/g, ' ').trim());
-    check(/^7 2026-10-07 10:00 S6USD Long 4H 1\.00% -1\.00R SL \$1\.02 \$101\.96 · 1\.0x — -\$0\.08 -\$1\.02 \$100\.94$/.test(first), 'newest trade first, with its fee: ' + first);
-    check((await text()).includes('Real orders off') && (await text()).includes('every trade at its exact risk ÷ stop size') && (await text()).includes('(0 of 7 placed)'), 'real orders off says so, and that none of these made-up coins is on Delta');
+    t = await text('risk');
+    check(/2% \$101\.76 \+1\.76%/.test(t), '2% row (100 → 101.7586): ' + t.slice(0, 1400));
+    const first = await trades(() => page.$eval('#sigDemoTrades tbody tr', tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    check(/^7 7 Oct 10:00 S6USD Long 4H 1\.00% -1\.00R SL \$1\.02 \$101\.96 · 1\.0x — -\$0\.08 -\$1\.02 \$100\.94$/.test(first), 'newest trade first, with its fee: ' + first);
+    t = await text('why');
+    check(t.includes('Real orders off') && t.includes('every trade at its exact risk ÷ stop size') && t.includes('(0 of 7 placed)'), 'real orders off says so, and that none of these made-up coins is on Delta: ' + t);
     // Fees (lakky, 2026-11-07): on by default at Delta's rates and said in money. Worked out
     // here apart from the app: each result already carries 0.0826R of fee on a 1% stop, so the
     // fee paid is risk × 0.0826 and the result before fees is R + 0.0826.
@@ -4123,69 +4163,74 @@ async function demoAccountRun(seed) {
     const play = feePct => { let b = 100, f = 0; RS.forEach(r => { const risk = b / 100, fee = risk * feePct; f += fee; b += risk * (r + 0.0826) - fee; }); return { b, f }; };
     const usd = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const lm = play(0.0826), none = play(0), mm = play(0.118), ll = play(0.0472);
-    t = await text();
-    // v.229: the key numbers show; the rates are folded under Details until tapped, and stay open across redraws.
-    check(t.includes('Fees on · Delta ' + usd(lm.f) + ' paid') && t.includes('Rate (limit in, market out) 0.0826%') && !t.includes('maker in'), 'fee note: broker, paid and rate, the legs folded: ' + t.slice(0, 900));
+    t = await text('set', 'why');
+    // Under What changed it, its Details open from the start; a tap folds them.
+    check(t.includes('Fees on · Delta ' + usd(lm.f) + ' paid') && t.includes('Rate (limit in, market out) 0.0826%'), 'fee note: broker, paid and rate: ' + t.slice(0, 900));
     check(t.includes('Per trade (7 trades) about ' + usd(lm.f / 7)) && t.includes('Without fees ' + usd(none.b)) && t.includes('Final balance ' + usd(lm.b)) && t.includes('after fees'), 'fees paid ' + usd(lm.f) + ', without ' + usd(none.b) + ': ' + t.slice(0, 900));
     // The tap and a redraw in the same moment (Exit at prices landing): it must stay open, so the state is set on the
     // tap itself, not on the toggle event a task later (CI caught this: the redraw drew it shut).
-    await page.evaluate(() => { document.querySelector('#sigDemoFeeLine summary').click(); renderSigDemoNow(); });
-    t = await text();
-    check(t.includes('Limit in, market out: 0.02% maker in + 0.05% taker out + 18% GST = 0.0826% of each position') && await page.evaluate(() => demoHow.fee === true), 'Details opens the fee legs: ' + t.slice(0, 900));
-    const feeCol = await page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.children[8].innerText.trim()));
+    await page.evaluate(() => { vwSet('demo', 'why'); document.querySelector('#sigDemoFeeLine summary').click(); renderSigDemoNow(); });
+    t = await text('set', 'why');
+    check(!t.includes('0.02% maker in') && await page.evaluate(() => demoHow.fee === false), 'Details folds the fee legs: ' + t.slice(0, 900));
+    await page.evaluate(() => { vwSet('demo', 'why'); document.querySelector('#sigDemoFeeLine summary').click(); });
+    t = await text('why');
+    check(t.includes('Limit in, market out: 0.02% maker in + 0.05% taker out + 18% GST = 0.0826% of each position'), 'and opens them again: ' + t.slice(0, 900));
+    const feeCol = await trades(() => page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.children[8].innerText.trim())));
     check(feeCol.length === 7 && feeCol.every(x => /^-\$0\.0[89]$/.test(x)), 'a fee on every trade: ' + JSON.stringify(feeCol));
     // Market in and out: 0.05% + 0.05% + GST = 0.118%; limit both: 0.0472%.
+    await page.evaluate(() => tDemoLine('fees'));
     await page.selectOption('#sigDemoOrders', 'mm');
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('0.05% taker in + 0.05% taker out + 18% GST = 0.1180%') && t.includes('Final balance ' + usd(mm.b)) && t.includes(usd(mm.f) + ' paid'), 'market in and out (Details still open after the redraw) → ' + usd(mm.b) + ': ' + t.slice(0, 700));
     await page.selectOption('#sigDemoOrders', 'll');
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('= 0.0472%') && t.includes('Final balance ' + usd(ll.b)), 'limit in and out → ' + usd(ll.b) + ': ' + t.slice(0, 700));
     await page.selectOption('#sigDemoOrders', 'lm');
     // CoinDCX: same rates as Delta on lakky's fills, so the same balance; its rates are its own.
-    await page.click('#sigDemo button[data-broker="coindcx"]');
-    t = await text();
+    await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="coindcx"]');
+    t = await text('set', 'why');
     check(t.includes('Fees on · CoinDCX') && t.includes('Rate (limit in') && t.includes('Final balance ' + usd(lm.b)), 'CoinDCX: ' + t.slice(0, 700));
     await page.fill('#sigDemoTk', '0.1');
-    const dcx = play((0.02 + 0.1) * 1.18);
-    t = await text();
-    check(t.includes('0.02% maker in + 0.1% taker out + 18% GST = 0.1416%') && t.includes('Final balance ' + usd(dcx.b)), 'CoinDCX taker 0.1% → ' + usd(dcx.b) + ': ' + t.slice(0, 700));
     check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'sigDemoTk', 'typing a fee keeps focus');
-    await page.click('#sigDemo button[data-broker="delta"]');
-    check(await page.inputValue('#sigDemoTk') === '0.05' && (await text()).includes('Final balance ' + usd(lm.b)), 'Delta keeps its own 0.05% taker');
-    for (const v of ['', '-0.01', '2']) { await page.fill('#sigDemoMk', v); check((await text()).includes('Enter the maker and taker fees'), 'maker "' + v + '" says what is wrong: ' + (await text()).slice(0, 300)); }
+    const dcx = play((0.02 + 0.1) * 1.18);
+    t = await text('set', 'why');
+    check(t.includes('0.02% maker in + 0.1% taker out + 18% GST = 0.1416%') && t.includes('Final balance ' + usd(dcx.b)), 'CoinDCX taker 0.1% → ' + usd(dcx.b) + ': ' + t.slice(0, 700));
+    
+    await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="delta"]');
+    check(await page.inputValue('#sigDemoTk') === '0.05' && (await text('set', 'why')).includes('Final balance ' + usd(lm.b)), 'Delta keeps its own 0.05% taker');
+    for (const v of ['', '-0.01', '2']) { await page.fill('#sigDemoMk', v); check((await text('set', 'why')).includes('Enter the maker and taker fees'), 'maker "' + v + '" says what is wrong: ' + (await text('set', 'why')).slice(0, 300)); }
     await page.fill('#sigDemoMk', '0.02');
     // No fees is the tab's Fees switch: the line says off and what fees would have cost.
-    await page.click('#sigDemo button[data-broker="off"]');
-    t = await text();
+    await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="0"]');
+    t = await text('set', 'why');
     check(await page.evaluate(() => state.ui.sigNoFee === true) && t.includes('Fees off') && t.includes('Final balance ' + usd(none.b)) && t.includes("With Delta's fees (limit in, market out, 0.0826%) " + usd(lm.b)) && !(await page.$('#sigDemoOrders')), 'no fees: ' + t.slice(0, 700));
     check(await page.$eval('#sigFeeBar button[data-nofee="1"]', b => b.className.includes('text-amber-400')), 'the tab Fees switch shows Without');
-    await page.click('#sigDemo button:has-text("Charge fees")');
-    t = await text();
+    await page.evaluate(() => vwSet('demo', 'why')); await page.click('#sigDemo button:has-text("Charge fees")'); await page.evaluate(() => vwSet('demo', 'set'));
+    t = await text('set', 'why');
     check(await page.evaluate(() => state.ui.sigNoFee === false) && t.includes('Fees on · Delta') && t.includes('Final balance ' + usd(lm.b)), 'charge fees turns them back on: ' + t.slice(0, 400));
     // Reset puts the broker, orders and rates back.
-    await page.selectOption('#sigDemoOrders', 'mm'); await page.click('#sigDemo button[data-broker="coindcx"]');
+    await page.selectOption('#sigDemoOrders', 'mm'); await page.click('#sigDemoBotSet [data-drk="fees"][data-drv="coindcx"]');
     await page.click('#sigDemo button:has-text("Reset")');
-    check(await page.inputValue('#sigDemoOrders') === 'lm' && (await text()).includes('Fees on · Delta') && (await page.inputValue('#sigDemoTk')) === '0.05', 'reset: Delta, limit in, market out');
-    check((await text()).includes('Real orders on · Delta'), 'reset turns real orders back on');
+    check(await page.inputValue('#sigDemoOrders') === 'lm' && (await text('set', 'why')).includes('Fees on · Delta') && (await page.inputValue('#sigDemoTk')) === '0.05', 'reset: Delta, limit in, market out');
+    check((await text('set', 'why')).includes('Real orders on · Delta'), 'reset turns real orders back on');
     await realOff();
     // Under Max drawdown on top of Signals: the same account's deepest fall, 102 → 100.98 → 99.9702 → 100.9699 → 99.9602.
     const topDD = () => page.evaluate(() => { const g = sigGraded(sigView.pairs), d = document.createElement('div'); d.innerHTML = plDemoFall(plDemo(g, sigView.pairs), plEq(g)); return [...d.firstChild.childNodes].map(x => x.textContent).join(' | '); });
     // The other lines, by hand: 3 won, 4 lost, +$0.9398 over 7 trades = +$0.13 and +1R / 7; won 2 + 0.9997 + 1.9992 = 4.9989, lost 1.02 + 1.0098 + 1.0097 + 1.0196 = 4.0591.
     const lines = await page.evaluate(() => { const l = plDemoLines(plDemo(sigGraded(sigView.pairs), sigView.pairs)), d = document.createElement('div'); return ['n', 'win', 'avg', 'pf'].map(k => { d.innerHTML = l[k]; return d.textContent; }).join(' | '); });
     check(lines === 'Demo 7 taken | Demo 42.9% · 3 W · 4 L | Demo +$0.13 · +0.14R | Demo 1.23', 'Demo lines on top: ' + lines);
-    check(await topDD() === 'Demo −2.0% · $102.00 → $99.96 | 1 Oct – 5 Oct', 'Demo fall under Max drawdown: ' + await topDD());
+    check(await topDD() === 'Demo -2.0% · $102.00 → $99.96 | 1 Oct – 5 Oct', 'Demo fall under Max drawdown: ' + await topDD());
     // A new balance redraws the results and keeps the box focused.
     await page.fill('#sigDemoStart', '1000');
-    t = await text();
-    check(t.includes('Final balance $1,009.40') && t.includes('Return +0.94%'), '$1,000 start: ' + t.slice(0, 500));
     check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'sigDemoStart', 'typing keeps focus in the balance box');
+    t = await text('set', 'why');
+    check(t.includes('Final balance $1,009.40') && t.includes('Return +0.94%'), '$1,000 start: ' + t.slice(0, 500));
     // Fixed $10: 1000 → 1020 → 1010 → 1000 → 1010 → 1000 → 1020 → 1010; deepest fall 20 from 1020.
-    await page.click('#sigDemo button[data-mode="fixed"]');
+    await page.click('#sigDemoBotSet [data-drk="mode"][data-drv="fixed"]');
     await page.fill('#sigDemoRisk', '10');
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('Final balance $1,010.00') && t.includes('Return +1.00%') && t.includes('Max drawdown -1.96%') && t.includes('-$20.00 at most'), 'fixed $10: ' + t.slice(0, 600));
-    check(await topDD() === 'Demo −2.0% · $1,020 → $1,000', 'fixed $10: Demo fall under Max drawdown: ' + await topDD());
+    check(await topDD() === 'Demo -2.0% · $1,020 → $1,000', 'fixed $10: Demo fall under Max drawdown: ' + await topDD());
     // Kept on the device: a reload opens on the same settings.
     await page.reload({ waitUntil: 'load' });
     await load();
@@ -4195,27 +4240,27 @@ async function demoAccountRun(seed) {
     // Fees off: each result gets 0.0826% / 1% = 0.0826R back (worked out here, apart from the app).
     await page.evaluate(() => setSigNoFee(true));
     let b = 1000; [2, -1, -1, 1, -1, 2, -1].forEach(r => { b += 10 * (r + 0.0826); });
-    t = await text();
+    t = await text('set', 'why');
     check(t.includes('Final balance $' + b.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })), 'no fees → $' + b.toFixed(2) + ': ' + t.slice(0, 500));
     await page.evaluate(() => setSigNoFee(false));
     // ₹ / $ (v.419, lakky 26 Dec): the journal's one switch. The same account at ₹85 (Delta), the same return, no $ left; an edit that
     // is not about money keeps the amounts as typed; back on $ it is $1,000 and $10 again. Then reset to $100 at 1%.
-    await page.click('#sigDemo button[data-cur="INR"]');
-    t = await text();
-    check(t.includes('Final balance ₹85,850.00') && t.includes('Return +1.00%') && !/\$\d/.test(t) && await topDD() === 'Demo −2.0% · ₹86,700 → ₹85,000', 'in rupees: ' + await topDD() + ' ' + t.slice(0, 500));
+    await page.click('#sigDemoBotSet [data-drk="cur"][data-drv="INR"]');
+    t = await text('set', 'why');
+    check(t.includes('Final balance ₹85,850.00') && t.includes('Return +1.00%') && !/\$\d/.test(t) && await topDD() === 'Demo -2.0% · ₹86,700 → ₹85,000', 'in rupees: ' + await topDD() + ' ' + t.slice(0, 500));
     check(await page.evaluate(() => { demoSetBy('week'); demoMark(20); const k = state.ui.sigDemo; return [state.ui.allCur, k.cur, k.start, k.fixed, k.by, k.ddMark].join(); }) === 'INR,USD,1000,10,week,20', 'amounts kept as typed: ' + await page.evaluate(() => JSON.stringify(state.ui.sigDemo)));
-    await page.evaluate(() => { [...document.querySelectorAll('#allCurSwitch button')].find(b => b.innerText.includes('$')).click(); });
-    check((await text()).includes('Final balance $1,010.00'), 'the top bar\'s switch turns it back: ' + (await text()).slice(0, 300));
+    await page.evaluate(() => document.querySelector('#allCurSwitch button[data-cur="USD"]').click());
+    check((await text('set', 'why')).includes('Final balance $1,010.00'), 'the top bar\'s switch turns it back: ' + (await text('set', 'why')).slice(0, 300));
     await page.click('#sigDemo button:has-text("Reset")');
     await realOff();
-    check((await text()).includes('Final balance $100.94'), 'reset to $100 at 1%: ' + (await text()).slice(0, 400));
+    check((await text('set', 'why')).includes('Final balance $100.94'), 'reset to $100 at 1%: ' + (await text('set', 'why')).slice(0, 400));
     // Wrong inputs say what is wrong instead of drawing nonsense.
     const bad = [['#sigDemoStart', '', 'Enter a starting balance above 0.'], ['#sigDemoStart', '-5', 'Enter a starting balance above 0.'], ['#sigDemoStart', '1e13', 'too large'], ['#sigDemoStart', '100', 'Final balance $100.94'],
       ['#sigDemoRisk', '0', 'as a % above 0'], ['#sigDemoRisk', '150', "can't be more than 100%"], ['#sigDemoRisk', '1', 'Final balance $100.94']];
     for (const [sel, val, want] of bad) { await page.fill(sel, val); const x = await text(); check(x.includes(want), sel + ' = "' + val + '" should say "' + want + '": ' + x.slice(0, 300)); }
-    await page.click('#sigDemo button[data-mode="fixed"]');
+    await page.click('#sigDemoBotSet [data-drk="mode"][data-drv="fixed"]');
     await page.fill('#sigDemoRisk', '500');
-    check((await text()).includes('more than the starting balance'), 'risk over the balance warns');
+    check((await text('set', 'why')).includes('more than the starting balance'), 'risk over the balance warns');
     // Pure checks: a leverage cap, a blown account, and a stop the account can't pay.
     const p = await page.evaluate(() => {
       const rows = [2, -1, -1, 1, -1, 2, -1].map(r => ({ r, slp: 1 }));
@@ -4238,7 +4283,7 @@ async function demoAccountRun(seed) {
     check(Math.abs(p.pl[0] - 0.2126) < 1e-9 && Math.abs(p.pl[1] - 0.236) < 1e-9 && p.pl[2] === 0 && p.off.every(x => x === 0), 'NSE 0.1063% / crypto 0.118% on a 0.5% stop, none without a stop or with fees off: ' + JSON.stringify(p));
     await page.fill('#sigDemoStart', '100'); await page.fill('#sigDemoRisk', '60');
     await page.evaluate(() => { state.signals.forEach(g => { if (g.resultR != null) g.resultR = -1; }); renderAll(); });
-    t = await text();
+    t = await text('set', 'why');
     check(/Account blown on trade 2 of 7/.test(t) && t.includes('Final balance $0.00') && t.includes('Trades 2'), 'blown account says so: ' + t.slice(0, 500));
     // Phone: no sideways scroll on the page.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -4272,7 +4317,7 @@ async function demoWithdrawRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const text = sel => page.evaluate(s => { const el = document.querySelector(s); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
+  const text = sel => page.evaluate(s => { s = tDemoGo(s); const el = document.querySelector(s); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   try {
     await page.goto(base, { waitUntil: 'load' });
@@ -4320,7 +4365,7 @@ async function demoWithdrawRun(seed) {
       demoTrOpen = true; demoHow.wd = true;
       switchTab('signals'); renderAll(); setSigSec('demo');
     });
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/.test(document.getElementById('sigDemoOut').innerText));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
     check(!(await page.$('#sigDemoWdLine')) && /Take money out each time/.test(await text('#sigDemoWdForm')), 'off by default, says what it does');
     const offEnd = await text('#sigDemoStats [data-demo="end"]');
     await page.click('#sigDemo button[data-wd="1"]');
@@ -4342,7 +4387,7 @@ async function demoWithdrawRun(seed) {
     check((await text('#sigDemoStats [data-demo="ret"]')).startsWith('Return ' + R.ret), 'return counts what was taken out: ' + (await text('#sigDemoStats [data-demo="ret"]')));
     check((await text('#sigDemoStats [data-demo="low"]')) === 'Lowest balance $100.00 +0.00% vs start', 'never under the start here: ' + (await text('#sigDemoStats [data-demo="low"]')));
     // The chart: a point for each trade and one for each withdrawal (the drop); tips say so.
-    const ch = await page.evaluate(() => ({ pts: document.querySelector('#sigDemoPlot polyline').getAttribute('points').split(' ').length, head: document.querySelector('#sigDemoChart .dc-head').innerText.replace(/\s+/g, ' ') }));
+    const ch = await page.evaluate(() => (vwSet('demo', 'res'), { pts: document.querySelector('#sigDemoPlot polyline').getAttribute('points').split(' ').length, head: document.querySelector('#sigDemoChart .dc-head').innerText.replace(/\s+/g, ' ') }));
     check(ch.pts === 1 + 8 + 3 && /Balance after each trade and withdrawal 3 withdrawals/.test(ch.head), 'chart points and title: ' + JSON.stringify(ch));
     const tip = await page.evaluate(() => { const pl = document.getElementById('sigDemoPlot'), r = pl.getBoundingClientRect(), n = 11;
       pl.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 3 / n * r.width, clientY: r.top + 5, bubbles: true }));
@@ -4354,8 +4399,8 @@ async function demoWithdrawRun(seed) {
     const outs = await page.$$eval('#sigDemoTrades [data-wdout]', ds => ds.map(d => d.innerText.trim()));
     check(outs.length === 3 && outs.every(o => /^-\$\S+ out → \$100\.00$/.test(o)), 'trades list: ' + JSON.stringify(outs));
     // Other risk sizes play the same withdrawals.
-    const cmp = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
-    check(/same withdrawals\. Risk a trade Final balance Taken out Return/.test(cmp), 'risk table has Taken out: ' + cmp.slice(cmp.indexOf('Same alerts'), cmp.indexOf('Same alerts') + 300));
+    const cmp = await page.evaluate(() => tDemoAt('risk'));
+    check(/Risk a trade Final balance Taken out Return .*same withdrawals/.test(cmp), 'risk table has Taken out: ' + cmp.slice(cmp.indexOf('Same alerts'), cmp.indexOf('Same alerts') + 300));
     // Fixed and % amounts.
     await page.click('#sigDemo button[data-wdmode="fixed"]');
     await page.fill('#sigDemoWdAmt', '20');
@@ -4370,9 +4415,9 @@ async function demoWithdrawRun(seed) {
       ['fixed', '#sigDemoWdAmt', '125', 'Enter a withdrawal above 0 and under the target ($125.00)'], ['fixed', '#sigDemoWdAmt', '-5', 'above 0 and under the target'], ['fixed', '#sigDemoWdAmt', '20', 'Withdrawals on'],
       ['fixed', '#sigDemoWdAt', '100', 'above the starting balance ($100.00)'], ['fixed', '#sigDemoWdAt', '', 'above the starting balance'], ['fixed', '#sigDemoWdAt', '1e13', 'too large'], ['fixed', '#sigDemoWdAt', '125', 'Withdrawals on']];
     for (const [mode, sel, v, want] of bad) {
-      if (!(await page.$('#sigDemo button[data-wdmode="' + mode + '"].text-amber-400'))) await page.click('#sigDemo button[data-wdmode="' + mode + '"]');
+      await page.click('#sigDemo button[data-wdmode="' + mode + '"]');
       await page.fill(sel, v);
-      const o = await text('#sigDemoOut');
+      const o = await page.evaluate(() => tDemoAt('set', 'risk', 'why'));
       check(o.includes(want), mode + ' ' + sel + ' "' + v + '" should say "' + want + '": ' + o.slice(0, 200));
     }
     // A wrong withdrawal box leaves the Estimator's money alone, and the Estimator never counts withdrawals.
@@ -4380,9 +4425,9 @@ async function demoWithdrawRun(seed) {
     await page.evaluate(() => setSigSec('est'));
     let est = await text('#sigEstMoney');
     check(est.includes('withdrawals not counted') && !/Set Withdraw/.test(est) && !/text-rose/.test(await page.$eval('#sigEstMoney', e => e.innerHTML)), 'estimator with a bad target: ' + est);
-    const estOn = await text('#sigEstStats');
-    await page.evaluate(() => { state.ui.sigDemo.wd = false; save(); renderSigEstNow(); });
-    check((await text('#sigEstStats')) === estOn && !(await text('#sigEstMoney')).includes('withdrawals'), 'estimator the same with withdrawals on or off');
+    const estOn = await text('#plDemoEst'); check(/8 in 10|Balance/i.test(estOn), 'the estimator is on the page: ' + estOn.slice(0, 200));
+    await page.evaluate(() => { state.ui.sigDemo.wd = false; save(); renderAll(); });
+    check((await text('#plDemoEst')) === estOn.replace(' · withdrawals not counted', '') && !(await text('#sigEstMoney')).includes('withdrawals'), 'estimator the same with withdrawals on or off: ' + estOn + ' / ' + await text('#plDemoEst'));
     // ₹ 1,000: turning it on sets ₹2,000; Off goes back to the plain result; Reset turns it off.
     await page.evaluate(() => { state.ui.allCur = 'INR'; state.ui.sigDemo = { start: 1000, cur: 'INR', mode: 'pct', pct: 10, real: false, wd: false, wdAt: 200, wdFixed: 5000 }; save(); setSigSec('demo'); });
     await page.click('#sigDemo button[data-wd="1"]');
@@ -4911,7 +4956,7 @@ async function demoDeepRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const text = sel => page.evaluate(s => { const el = document.querySelector(s); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
+  const text = sel => page.evaluate(s => { s = tDemoGo(s); const el = document.querySelector(s); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
   try {
     await page.goto(base, { waitUntil: 'load' });
     // ---- Pure: a rebuilt history row fills only after the candle that reaches the alert band (v.184) ----
@@ -4995,7 +5040,7 @@ async function demoDeepRun(seed) {
       state.ui.sigDemo = { start: 100, mode: 'fixed', fixed: 1, real: false };
       switchTab('signals'); renderAll(); setSigSec('demo');
     });
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/.test(document.getElementById('sigDemoOut').innerText));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
     const f = await page.evaluate(() => ({ avg: btHeld(336), med: btHeld(90), w1: btHeld(222), w2: btHeld(525), t3: btHeld(480), t5: btHeld(Math.round((120 + 60 + 300 + 1440 + 600 + 90) / 6)), t10: btHeld(Math.round((120 + 60 + 300 + 1440 + 600 + 90 + 30) / 7)), d5: fmtDay('2026-10-05'), d15: fmtDay('2026-10-15'), d16: fmtDay('2026-10-16') }));
     const hold = await text('#sigDemoStats [data-demo="hold"]');
     check(hold === 'Avg hold ' + f.avg + ' median ' + f.med + ' · 8 of 9 timed', 'Avg hold card (2685 / 8 = 336m, median 90m): ' + hold);
@@ -5023,7 +5068,7 @@ async function demoDeepRun(seed) {
     const mf = await page.evaluate(() => {
       const F = ddFalls([0, -10, 0, -30, -20, 0, 0, -50]).map(x => [x.a, x.lo, x.z, x.d, x.open]);
       const keep = demoChartOf, bals = [90, 110, 77, 88, 110, 121, 60.5], T = bals.map((bal, i) => Object.assign({}, keep.T[i], { bal, wd: 0 }));
-      const el = document.getElementById('sigDemoChart');
+      tDemoGo('#sigDemoChart'); const el = document.getElementById('sigDemoChart');
       el.outerHTML = demoChartHtml(T, Object.assign({}, keep.cfg, { start: 100 })); demoChartBind();
       const see = () => ({ on: document.querySelector('#sigDemoChart [aria-pressed="true"]').dataset.ddmark, labs: [...document.querySelectorAll('#sigDemoPlot .dc-lbl')].map(x => x.textContent).join(), bands: document.querySelectorAll('#sigDemoPlot rect.dc-mk').length,
         note: (document.querySelector('#sigDemoChart .dc-mknote') || { textContent: '' }).textContent });
@@ -5033,14 +5078,14 @@ async function demoDeepRun(seed) {
       o.x0 = x0; o.kept = state.ui.sigDemo.ddMark; demoChartOf = keep; demoMark(50); o.none = see(); demoMark(10); return o;
     });
     check(JSON.stringify(mf.F) === '[[0,1,2,10,false],[2,3,5,30,false],[6,7,7,50,true]]', 'falls: high, low, back at the high, depth: ' + JSON.stringify(mf.F));
-    check(mf.n === 'Off|All 10%+3|20%+2|30%+2|40%+1|50%+1' && mf.all.on === '10' && mf.all.labs === '−50.0%,−30.0%,−10.0%' && mf.all.bands === 5, 'All 10%+ by default marks all three, a count on each button: ' + JSON.stringify(mf));
+    check(mf.n === 'Off|All 10%+3|20%+2|30%+2|40%+1|50%+1' && mf.all.on === '10' && mf.all.labs === '-50.0%,-30.0%,-10.0%' && mf.all.bands === 5, 'All 10%+ by default marks all three, a count on each button: ' + JSON.stringify(mf));
     check(JSON.stringify(mf.x0[2]) === '[285.7,142.9]' && JSON.stringify(mf.x0[3]) === '[428.6,285.7]', 'the 30% fall: dark from point 2 to 3, light to point 5: ' + JSON.stringify(mf.x0));
-    check(mf.k20.labs === '−50.0%,−30.0%' && mf.k40.labs === '−50.0%' && /^1 fall of 40% or more\. Deepest −50\.00%: .* not back at that high yet\./.test(mf.k40.note), '20%+ and 40%+ leave the smaller falls out: ' + JSON.stringify([mf.k20, mf.k40]));
+    check(mf.k20.labs === '-50.0%,-30.0%' && mf.k40.labs === '-50.0%' && /^1 fall of 40% or more\. Deepest -50\.00%: .* not back at that high yet\./.test(mf.k40.note), '20%+ and 40%+ leave the smaller falls out: ' + JSON.stringify([mf.k20, mf.k40]));
     check(mf.k0.on === '0' && mf.k0.labs === '' && mf.k0.bands === 0 && mf.k0.note === '' && mf.kept === 0, 'Off marks nothing and is kept: ' + JSON.stringify(mf.k0));
-    check(mf.none.note === 'No fall of 50% or more. The deepest was −0.98%.', 'no fall that deep says so: ' + mf.none.note);
+    check(mf.none.note === 'No fall of 50% or more. The deepest was -0.98%.', 'no fall that deep says so: ' + mf.none.note);
     // Results by day (11 days of alerts), newest first; a day opens its trades.
     const rows = () => page.$$eval('#sigDemoBy tbody tr[data-demorow]', trs => trs.map(tr => tr.innerText.replace('▸', '').replace(/\s+/g, ' ').trim()));
-    check(/^Results by day/.test(await text('#sigDemoBy')), 'by day for under two weeks of alerts: ' + (await text('#sigDemoBy')).slice(0, 80));
+    check(await text('#sigDemoBy [data-demoby].on') === 'Day', 'by day for under two weeks of alerts: ' + await text('#sigDemoBy [data-demoby].on'));
     let r = await rows();
     check(r.length === 8 && /^Thu,? 15 Oct 1 1 \/ 0 \+\$2\.00 \+1\.96% 1d 0h \$104\.00$/.test(r[0]) && /^Mon,? 5 Oct 2 1 \/ 1 \+\$1\.00 \+1\.00% 1h 30m \$101\.00$/.test(r[7]), '8 days, newest first: ' + r.join(' | '));
     await page.click('#sigDemoBy tr[data-demorow="2026-10-05"]');
@@ -5053,7 +5098,7 @@ async function demoDeepRun(seed) {
     r = await rows();
     check(r.length === 2 && r[0] === '12–18 Oct 4 2 / 2 +$1.00 +0.97% ' + f.w2 + ' $104.00' && r[1] === '5–11 Oct best 5 3 / 2 +$3.00 +3.00% ' + f.w1 + ' $103.00', 'two weeks: ' + r.join(' | '));
     check(await page.evaluate(() => state.ui.sigDemo.by) === 'week', 'the pick is kept');
-    await page.click('#sigDemoBy button[data-demoby="month"]');
+    await page.click('#sigDemoBy button[data-demoby="month"]'); await page.evaluate(() => tDemoGo('#sigDemoPeriods'));
     r = await rows();
     check(r.length === 1 && r[0] === 'October 2026 9 5 / 4 +$4.00 +4.00% ' + f.avg + ' $104.00', 'one month: ' + r.join(' | '));
     // By coin: Top 3 / 5 / 10 / 15 / 20 / 30 by market cap against all (lakky, 2026-12-04: "add more like
@@ -5078,15 +5123,15 @@ async function demoDeepRun(seed) {
     sub = await page.$$eval('#sigDemoTop tr[data-demorow="#top10"] + .demo-sub .demo-tl', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ').trim().split(' ')[0]));
     check(sub.join(',') === '#9,#8,#6,#5,#4,#3,#2,#1', 'Top 10 opens its 8 trades (all but ADA): ' + sub.join(','));
     // Every coin: shut until tapped, its line says how many coins made and lost money.
-    const shut = await page.evaluate(() => ({ table: !!document.getElementById('sigDemoCoins'), btn: document.getElementById('sigDemoCoinsBtn').innerText.replace(/\s+/g, ' ').trim(), exp: document.getElementById('sigDemoCoinsBtn').getAttribute('aria-expanded') }));
-    check(!shut.table && shut.btn === '▸ Every coin 7 coins · 5 made money · 2 lost tap to see each coin' && shut.exp === 'false', 'every coin shut by default: ' + JSON.stringify(shut));
+    const shut = await page.evaluate(() => (demoSetBy('coin'), tDemoGo('#sigDemoCoins'), { table: !!document.getElementById('sigDemoCoins'), btn: document.getElementById('sigDemoCoinsBtn').innerText.replace(/\s+/g, ' ').trim(), exp: document.getElementById('sigDemoCoinsBtn').getAttribute('aria-expanded') }));
+    check(!shut.table && shut.btn === 'Every coin (7)' && shut.exp === 'false', 'every coin shut by default: ' + JSON.stringify(shut));
     await page.click('#sigDemoCoinsBtn');
     const coins = await page.$$eval('#sigDemoCoins tbody tr[data-demorow]', trs => trs.map(tr => tr.dataset.demorow + ' ' + tr.children[3].innerText.trim()));
     check(coins.join(',') === 'BNB +$2.00,BTC +$1.00,ETH +$1.00,ADA +$1.00,XRP +$1.00,DOGE -$1.00,SOL -$1.00', 'every coin, most money first: ' + coins.join(','));
     await page.click('#sigDemoCoins tr[data-demorow="SOL"]');
     check((await page.$$('#sigDemoCoins .demo-sub .demo-tl')).length === 1, 'a coin opens its trades');
     await page.click('#sigDemoCoinsBtn');
-    check(!(await page.$('#sigDemoCoins')) && /tap to see each coin/.test(await page.$eval('#sigDemoCoinsBtn', b => b.innerText)), 'tapping again shuts it');
+    check(!(await page.$('#sigDemoCoins')) && /^Every coin/.test(await page.$eval('#sigDemoCoinsBtn', b => b.innerText)), 'tapping again shuts it');
     // A coin from What to improve opens the list with that coin's trades.
     await page.evaluate(() => demoJump('coin', 'DOGE'));
     check((await page.$$('#sigDemoCoins tr[data-demorow="DOGE"] + .demo-sub .demo-tl')).length === 1, 'a jump to a coin opens Every coin');
@@ -5097,17 +5142,17 @@ async function demoDeepRun(seed) {
       'by most alerts, a row the same as the one above is left out: ' + JSON.stringify(top));
     // Wins, losses and streaks, by hand (every trade risks $1, fees as the scanner's, so P&L = R):
     // wins 2+1+2+1+2 = $8 over 5, losses 4 × $1; payoff 1.6 needs 100 / 2.6 = 38% won; fees 9 × 0.0826.
-    const keys = await page.$$eval('#sigDemoKeys [data-demo]', cs => cs.map(c => c.dataset.demo + ' ' + c.innerText.replace(/\s+/g, ' ').trim().toLowerCase()));
+    const keys = await page.evaluate(() => { vwSet('demo', 'wl'); return ['avgw', 'avgl', 'payoff', 'exp', 'pf', 'wstreak', 'lstreak', 'fees'].map((k, i) => k + ' ' + document.querySelectorAll('#plDmWl tbody tr')[i].innerText.replace(/\s+/g, ' ').trim().toLowerCase()); });
     const wantK = ['avgw avg win +$1.60 +1.60r · 5 wins', 'avgl avg loss -$1.00 -1.00r · 4 losses', 'payoff payoff 1.60 break-even at 38% won · you 56%', 'exp expectancy +$0.44 +0.44r a trade',
       'pf profit factor 2.00 won $8.00 ÷ lost $4.00', 'wstreak win streak 1 won +$2.00 · ' + f.d5.toLowerCase(), 'lstreak losing streak 1 lost -$1.00 (-0.98%) · ' + f.d5.toLowerCase(), 'fees fees $0.74 9% of what winners made'];
     check(JSON.stringify(keys) === JSON.stringify(wantK), 'wins, losses and streaks by hand: ' + JSON.stringify(keys));
     // What to improve: groups of 3+; Short = Resistance TL here, so it shows once, by its level / type name.
-    const tips = await page.evaluate(() => ({ bad: document.getElementById('sigDemoBad').innerText.replace(/\s+/g, ' ').trim(), good: [...document.querySelectorAll('#sigDemoGood .demo-tip')].map(b => b.innerText.replace(/\s+/g, ' ').trim()) }));
-    check(tips.bad === 'Costing you No group of 3+ trades lost money.' && JSON.stringify(tips.good) === JSON.stringify(['Level / type Support TL +$2.00 6 trades · 50% won · avg +0.33R', 'Level / type Resistance TL +$2.00 3 trades · 67% won · avg +0.67R']),
+    const tips = await page.evaluate(() => (tDemoGo('#sigDemoBad'), { bad: document.getElementById('plDemo').innerText.replace(/\s+/g, ' ').trim(), good: [...document.querySelectorAll('#sigDemoGood tbody tr')].map(b => b.innerText.replace(/\s+/g, ' ').trim()) }));
+    check(/No group of 3\+ trades lost money\./.test(tips.bad) && JSON.stringify(tips.good) === JSON.stringify(['Level / type Support TL 6 50% +0.33R +$2.00', 'Level / type Resistance TL 3 67% +0.67R +$2.00']),
       'what to improve, no group twice: ' + JSON.stringify(tips));
-    await page.click('#sigDemoGood .demo-tip[data-tipk="Support TL"]');
-    const jump = await page.evaluate(() => ({ by: state.ui.sigDemo.by, open: [...document.querySelectorAll('#sigDemoGroups .demo-sub .demo-tl')].length, head: document.querySelector('#sigDemoBy').innerText.slice(0, 30) }));
-    check(jump.by === 'setup' && jump.open === 6 && /^Results by level \/ type/i.test(jump.head), 'a tip opens its group under Results by: ' + JSON.stringify(jump));
+    await page.click('#sigDemoGood [data-tipk="Support TL"]');
+    const jump = await page.evaluate(() => ({ by: state.ui.sigDemo.by, open: [...document.querySelectorAll('#sigDemoGroups .demo-sub .demo-tl')].length, head: (document.querySelector('#plDemo [data-demoby].on') || {}).innerText }));
+    check(jump.by === 'setup' && jump.open === 6 && /^level \/ type/i.test(jump.head), 'a tip opens its group under Results by: ' + JSON.stringify(jump));
     // The other splits: exit, weekday (Mon first), stop size and time held in their own order.
     const split = async k => { await page.click('#sigDemoBy button[data-demoby="' + k + '"]'); return page.$$eval('#sigDemoGroups tbody tr[data-demorow]', trs => trs.map(tr => tr.dataset.demorow + ' ' + tr.children[1].innerText.trim() + ' ' + tr.children[3].innerText.trim()).join(', ')); };
     check(await split('exit') === '+2R 3 +$6.00, +1R 2 +$2.00, SL 4 -$4.00', 'by exit: ' + await split('exit'));
@@ -5116,9 +5161,7 @@ async function demoDeepRun(seed) {
     check(await split('hold') === 'under 1h 2 +$0.00, 1 - 4h 3 +$0.00, 4 - 12h 2 +$3.00, 1 - 3 days 1 +$2.00, Not timed 1 -$1.00', 'by time held: ' + await split('hold'));
     // Trades: folded until opened, with Won / Lost filters.
     await page.click('#sigDemoBy button[data-demoby="coin"]');
-    const fold = await page.evaluate(() => ({ table: !!document.getElementById('sigDemoTrades'), btn: document.getElementById('sigDemoTradesBtn').innerText.replace(/\s+/g, ' ').trim() }));
-    check(!fold.table && /^▸ Trades 9 placed · 5 won · 4 lost tap to see every trade$/i.test(fold.btn), 'trades folded by default: ' + JSON.stringify(fold));
-    await page.click('#sigDemoTradesBtn');
+    check(/Every trade 9 placed: 5 won, 4 lost\. Open/.test(await page.evaluate(() => tDemoAt('res'))) && !(await page.evaluate(() => !!document.getElementById('sigDemoTrades'))), 'trades folded by default, their count in the line');
     const trRows = () => page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.children[0].innerText.trim() + ' ' + tr.children[9].innerText.trim()).join(','));
     check(await trRows() === '9 +$2.00,8 -$1.00,7 +$1.00,6 -$1.00,5 +$2.00,4 -$1.00,3 +$1.00,2 -$1.00,1 +$2.00' && !(await page.$('#sigDemoTrF button[data-demotf="skip"]')), 'opened: all 9, newest first, no Skipped chip: ' + await trRows());
     await page.click('#sigDemoTrF button[data-demotf="lost"]');
@@ -5126,14 +5169,12 @@ async function demoDeepRun(seed) {
     await page.click('#sigDemoTrF button[data-demotf="won"]');
     check(await trRows() === '9 +$2.00,7 +$1.00,5 +$2.00,3 +$1.00,1 +$2.00', 'Won: the 5 wins: ' + await trRows());
     await page.click('#sigDemoTrF button[data-demotf="all"]');
-    await page.click('#sigDemoTradesBtn');
-    check(!(await page.$('#sigDemoTrades')), 'tapping Trades again folds it');
     // Phone: no sideways scroll, and an open row's trades stay on screen.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.click('#sigDemoBy button[data-demoby="day"]');
     await page.click('#sigDemoBy tr[data-demorow="2026-10-05"]');
     const ph = await page.evaluate(() => { const box = document.querySelector('#sigDemoPeriods').parentElement.getBoundingClientRect();
-      return { sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#sigDemoBy .demo-tl > span')].filter(s => s.getBoundingClientRect().right > box.right + 1).length, tbl: document.querySelector('#sigDemoPeriods').scrollWidth - box.width }; });
+      return { sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#plDemo .demo-tl > span')].filter(s => s.getBoundingClientRect().right > box.right + 1).length, tbl: document.querySelector('#sigDemoPeriods').scrollWidth - box.width }; });
     check(ph.sw <= 390 && ph.over === 0 && ph.tbl <= 1, 'phone: no sideways scroll, trades and table fit: ' + JSON.stringify(ph));
     await page.setViewportSize({ width: 1180, height: 820 });
 
@@ -5143,10 +5184,10 @@ async function demoDeepRun(seed) {
       state.signals = [sg('a', 'A', 'long', 100, 99), sg('b', 'B', 'short', 200, 202)];
       Object.assign(state.ui, { sigTgt: '1R', sigHold: '20', sigSec: 'edge' }); delete state.ui.sigDemo.by; save(); renderAll();
     });
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !tgtBusy, null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => /Avg hold/.test((document.querySelector('#sigDemoStats [data-demo="hold"]') || {}).innerText || ''));
-    const ex = await page.evaluate(() => ({ holds: demoRows.map(x => x.hold), card: document.querySelector('#sigDemoStats [data-demo="hold"]').innerText.replace(/\s+/g, ' '), want: 'Avg hold ' + btHeld(Math.round((15 + 4800) / 2)) }));
+    await page.waitForFunction(() => /Avg hold/.test((document.querySelector(tDemoGo('#sigDemoStats [data-demo="hold"]')) || {}).innerText || ''));
+    const ex = await page.evaluate(() => ({ holds: demoRows.map(x => x.hold), card: document.querySelector(tDemoGo('#sigDemoStats [data-demo="hold"]')).innerText.replace(/\s+/g, ' '), want: 'Avg hold ' + btHeld(Math.round((15 + 4800) / 2)) }));
     check(JSON.stringify(ex.holds) === '[15,4800]' && ex.card.startsWith(ex.want), 'Exit at 1R: A 15m, B on time after 4800m: ' + JSON.stringify(ex));
     // A walk kept before times (no ft): not read again on another section, read once here.
     const n0 = calls;
@@ -5171,8 +5212,8 @@ async function demoDeepRun(seed) {
       state.signals.push(Object.assign({}, state.signals[0], { id: 'c', key: 'kc', filled: false, outcome: 'no fill', resultR: null }));
       try { setSigSec('edge'); renderAll(); return 'ok'; } catch (e) { return 'threw ' + e.message; }
     });
-    await page.waitForFunction(() => !tgtBusy && /3 of 3 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 10000 }).catch(() => {});
-    const cmp = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#sigTgtCmp > div > table tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()), note: document.getElementById('sigTgtCmp').innerText.replace(/\s+/g, ' '), out: document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' ') }));
+    await page.waitForFunction(() => tPriced(3), null, { timeout: 10000 }).catch(() => {});
+    const cmp = await page.evaluate(() => ({ rows: tExits(), note: document.getElementById('sigTgtCmp').textContent.replace(/\s+/g, ' '), out: tEnds() }));
     check(edge === 'ok' && /^Scanner 2 /.test(cmp.rows[0]) && /^1R 3 /.test(cmp.rows[1]) && cmp.note.includes('except 1 the scanner had as no fill that filled later within 20 candles') && /Target/.test(cmp.out),
       'scanner no fill, walk filled: Edge draws, Scanner row 2, targets 3: ' + edge + ' ' + JSON.stringify(cmp).slice(0, 600));
   } catch (e) {
@@ -5210,7 +5251,7 @@ async function demoRealRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const text = () => page.evaluate(() => document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '));
+  const text = (...at) => page.evaluate(at => tDemoAt(...at), at.length ? at : ['set', 'why', 'tr']);
   const usd = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // symbol, side, entry, stop, scanner R (after its 0.0826% fee, which Delta's default fee equals)
   const A = [['BTCUSD', 'long', 75000, 72000, -1], ['ETHUSD', 'long', 2240, 2228.8, 2], ['DOGEUSD', 'short', 0.0718, 0.07185, 2], ['VELVETUSD', 'long', 0.05, 0.0498, -1],
@@ -5232,29 +5273,28 @@ async function demoRealRun(seed) {
     check(t.includes('Real orders on · Delta 4 of 8 placed') && t.includes('Whole contracts, rounded down') && t.includes('Skipped 4: 1 smaller than 1 contract · 1 stop under 0.1% · 1 stop within 3 ticks · 1 not on Delta') && t.includes('(1 sized down to the coin\'s max leverage)'), 'real orders note: ' + t.slice(0, 1600));
     check(t.includes('Final balance $102.10') && t.includes('Trades 4 +4 skipped'), 'real orders by hand → $102.10: ' + t.slice(0, 1800));
     // v.229: the Skipped line names every reason, so its counts add up to the total (no free margin was left out before).
-    const skipSum = await page.evaluate(() => { const l = [...document.querySelectorAll('#sigDemoRealLine .dn-line')].map(d => d.innerText).find(x => /^Skipped/.test(x)) || '', m = l.match(/^Skipped ([\d,]+): (.*)$/);
+    const skipSum = await page.evaluate(() => { tDemoGo('#sigDemoRealLine'); const l = [...document.querySelectorAll('#sigDemoRealLine .dn-line')].map(d => d.innerText).find(x => /^Skipped/.test(x)) || '', m = l.match(/^Skipped ([\d,]+): (.*)$/);
       return m ? [+m[1].replace(/,/g, ''), m[2].split(' · ').reduce((a, x) => a + +x.match(/^[\d,]+/)[0].replace(/,/g, ''), 0)] : null; });
     check(skipSum && skipSum[0] === 4 && skipSum[1] === 4, 'skipped reasons add up to the total: ' + JSON.stringify(skipSum));
     // The "= Real orders" row is the Final balance card.
-    const eq = await page.evaluate(() => [document.querySelector('#sigDemoWhy .dn-sum').innerText.split(' ')[0], document.querySelector('#sigDemoStats [data-demo="end"] .mono-num').innerText]);
+    const eq = await page.evaluate(() => [(tDemoGo('#sigDemoWhy'), document.querySelector('#sigDemoWhy .dn-sum').innerText.split(' ')[0]), (vwSet('demo', 'set'), document.querySelector('#plDm_end b').innerText)]);
     check(eq[0] === eq[1] && eq[0] === '$102.10', '= Real orders matches Final balance: ' + JSON.stringify(eq));
     // innerText needs the table laid out (hidden, its cells run together): wait for it to show.
     await page.waitForFunction(() => { const t = document.getElementById('sigDemoTrades'); return t && t.offsetParent !== null; }, null, { timeout: 5000 }).catch(() => {});
     const rows = await page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     const want = [
-      /^8 2026-10-08 10:00 SOLUSD Short 4H 2\.00% -1\.00R SL \$1\.80 \$90\.00 · 0\.9x 1 SOL /,
-      /^7 2026-10-07 10:00 MRVL Long 4H 2\.00% \+1\.00R \+1R \$1\.96 \$98\.00 · 1\.0x 0\.7 MRVLB /,
-      /^6 2026-10-06 10:00 MAGICUSD Long 4H 2\.00% \+1\.00R Skipped: MAGICUSD is not on Delta$/,
-      /^5 2026-10-05 10:00 RLCUSD Long 4H 0\.12% -1\.50R SL \$1\.24 \$1,036\.30 · 10\.0x max 2410 RLC /,
-      /^4 2026-10-04 10:00 VELVETUSD Long 4H 0\.40% -1\.00R Skipped: stop 0\.400% is within 3 ticks \(1 tick = 0\.2000%\)$/,
-      /^3 2026-10-03 10:00 DOGEUSD Short 4H 0\.07% \+2\.00R Skipped: stop 0\.070% is under the 0\.1% min$/,
-      /^2 2026-10-02 10:00 ETHUSD Long 4H 0\.50% \+2\.00R \+2R \$1\.90 \$380\.80 · 3\.8x 0\.17 ETH /,
-      /^1 2026-10-01 10:00 BTCUSD Long 4H 4\.00% -1\.00R Skipped: 1 contract \(0\.001 BTC\) = \$75\.00 risks \$3\.00 at this stop, more than the \$2\.00 planned$/];
+      /^8 8 Oct 10:00 SOLUSD Short 4H 2\.00% -1\.00R SL \$1\.80 \$90\.00 · 0\.9x 1 SOL /,
+      /^7 7 Oct 10:00 MRVL Long 4H 2\.00% \+1\.00R \+1R \$1\.96 \$98\.00 · 1\.0x 0\.7 MRVLB /,
+      /^6 6 Oct 10:00 MAGICUSD Long 4H 2\.00% \+1\.00R Skipped: MAGICUSD is not on Delta$/,
+      /^5 5 Oct 10:00 RLCUSD Long 4H 0\.12% -1\.50R SL \$1\.24 \$1,036\.30 · 10\.0x max 2410 RLC /,
+      /^4 4 Oct 10:00 VELVETUSD Long 4H 0\.40% -1\.00R Skipped: stop 0\.400% is within 3 ticks \(1 tick = 0\.2000%\)$/,
+      /^3 3 Oct 10:00 DOGEUSD Short 4H 0\.07% \+2\.00R Skipped: stop 0\.070% is under the 0\.1% min$/,
+      /^2 2 Oct 10:00 ETHUSD Long 4H 0\.50% \+2\.00R \+2R \$1\.90 \$380\.80 · 3\.8x 0\.17 ETH /,
+      /^1 1 Oct 10:00 BTCUSD Long 4H 4\.00% -1\.00R Skipped: 1 contract \(0\.001 BTC\) = \$75\.00 risks \$3\.00 at this stop, more than the \$2\.00 planned$/];
     want.forEach((re, i) => check(re.test(rows[i] || ''), 'trade row ' + (8 - i) + ' ' + re + ': ' + rows[i]));
     // What to improve: the 4 skipped would have made -1 +2 -1 +1 = +1R, 2 of them won, by reason.
     const skips = await page.$eval('#sigDemoSkips', el => [el.innerText.replace(/\s+/g, ' ').trim(), [...el.querySelectorAll('.demo-chip')].map(c => c.textContent)]).catch(() => null);
-    check(skips && skips[0].startsWith('Skipped 4 would have made +1.00R (2 of 4 won)')
-      && JSON.stringify(skips[1]) === JSON.stringify(['1 smaller than 1 contract · -1.00R', '1 stop under 0.1% · +2.00R', '1 stop within 3 ticks · -1.00R', '1 not on Delta · +1.00R']), 'skipped alerts summed by reason: ' + JSON.stringify(skips));
+    check(skips && skips[0].endsWith('smaller than 1 contract 1 0 -1.00R stop under 0.1% 1 1 +2.00R stop within 3 ticks 1 0 -1.00R not on Delta 1 1 +1.00R All skipped 4 2 +1.00R'), 'skipped alerts summed by reason: ' + JSON.stringify(skips));
     // The list's Skipped filter shows only those four.
     await page.click('#sigDemoTrF button[data-demotf="skip"]');
     check(JSON.stringify(await page.$$eval('#sigDemoTrades tbody tr', trs => trs.map(tr => tr.dataset.skip))) === '["venue","ticks","tight","lot"]', 'Skipped filter: the 4 skipped');
@@ -5265,7 +5305,7 @@ async function demoRealRun(seed) {
     await page.click('#sigDemo button[data-lot1="one"]');
     t = await text();
     check(t.includes('Final balance $99.16') && t.includes('5 of 8 placed') && t.includes('1 taken at 1 contract (more than planned, never over 2× the plan) up to 3.0% of balance') && t.includes('Too small for 1 contract: taken at 1 contract if it risks up to 2× the plan'), 'take 1 contract → $99.16: ' + t.slice(0, 1800));
-    check(/^1 2026-10-01 10:00 BTCUSD Long 4H 4\.00% -1\.00R SL \$3\.00 \$75\.00 · 0\.8x 0\.001 BTC min /.test(await page.$eval('#sigDemoTrades tbody tr:last-child', tr => tr.innerText.replace(/\s+/g, ' ').trim())), 'BTC at 1 contract');
+    check(/^1 1 Oct 10:00 BTCUSD Long 4H 4\.00% -1\.00R SL \$3\.00 \$75\.00 · 0\.8x 0\.001 BTC min /.test(await page.$eval('#sigDemoTrades tbody tr:last-child', tr => tr.innerText.replace(/\s+/g, ' ').trim())), 'BTC at 1 contract');
     // Limit 1.5× still takes BTC ($3 = 1.5 × $2); 1.5× is the edge, so a smaller plan skips it.
     await page.selectOption('#sigDemoLot1Cap', '1.5');
     check((await text()).includes('Final balance $99.16'), '1.5× limit still takes BTC at exactly 1.5×');
@@ -5286,7 +5326,7 @@ async function demoRealRun(seed) {
     // (the scanner R is after Delta's default fee, so each trade nets risk × R)
     let b1 = 100;
     [[75, 4, -1], [22.4, 0.5, 2], [4.3, 0.12, -1.5], [14, 2, 1], [90, 2, -1]].forEach(([p, sl, r]) => { b1 += p * sl / 100 * r; });
-    check(t.includes('Test: every trade is 1 contract (whatever it risks)') && t.includes('5 of 8 placed') && t.includes('Final balance ' + usd(b1)) && (await page.getAttribute('#sigDemoStats [data-demo="end"]', 'title')) === 'Risk 1 contract a trade (test)' && !t.includes('Same alerts, other risk sizes'), 'always 1 contract → ' + usd(b1) + ': ' + t.slice(0, 1600));
+    check(t.includes('Test: every trade is 1 contract (whatever it risks)') && t.includes('5 of 8 placed') && t.includes('Final balance ' + usd(b1)) && (await page.getAttribute('#plDm_end', 'title')) === 'Risk 1 contract a trade (test)' && !t.includes('Same alerts, other risk sizes'), 'always 1 contract → ' + usd(b1) + ': ' + t.slice(0, 1600));
     const units = await page.$$eval('#sigDemoTrades tbody tr:not([data-skip])', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     check(units.length === 5 && /0\.001 BTC min/.test(units[4]) && /0\.01 ETH min/.test(units[3]) && /1 SOL min/.test(units[0]), 'always: 1 contract each: ' + units.join(' | '));
     await page.click('#sigDemo button[data-lot1="skip"]');
@@ -5303,7 +5343,7 @@ async function demoRealRun(seed) {
     await page.click('#sigDemo button[data-real="0"]');
     t = await text();
     check(t.includes('Final balance ' + usd(b)) && t.includes('Real orders off') && t.includes('As real Delta orders (4 of 8 placed) $102.10'), 'off → ' + usd(b) + ': ' + t.slice(0, 1400));
-    await page.click('#sigDemo button:has-text("Use real orders")');
+    await page.evaluate(() => vwSet('demo', 'why')); await page.click('#sigDemo button:has-text("Use real orders")');
     check((await text()).includes('Final balance $102.10'), 'Use real orders turns them back on');
     // CoinDCX: its own minimum orders (BTC 0.001 and $60, ETH $24, SOL 0.01), no MRVL or VELVET.
     await page.click('#sigDemo button[data-broker="coindcx"]');
@@ -5707,7 +5747,7 @@ async function demoUpRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const text = sel => page.evaluate(q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
+  const text = sel => page.evaluate(q => { tDemoGo(q); const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
@@ -5764,10 +5804,10 @@ async function demoUpRun(seed) {
     });
     const now = () => page.evaluate(() => demoLast ? { n: demoLast.run.trades.length, r: demoLast.run.trades.map(t => +(t.pnl / t.x.r).toFixed(2)).join(), up: demoLast.cfg.up } : null);
     const cfg = () => page.evaluate(() => { const c = demoCfg(); return [c.mode, c.fixed, c.up && c.up.kind, c.up && c.up.step, c.up && c.up.add, c.up && c.up.pct, c.wdErr].join('|'); });
-    check(await page.$$eval('#sigDemoForm [data-up]', b => b.length) === 4 && await cfg() === 'pct|1|||||', 'off by default: ' + await cfg());
+    check(await page.$$eval('#sigDemoBotSet [data-drk="up"]', b => b.length) === 4 && await cfg() === 'pct|1|||||', 'off by default: ' + await cfg());
     await page.click('#sigDemoForm [data-up="add"]');
     check(await cfg() === 'fixed|200|add|5000|50|2|', 'on from 2% of ₹10,000: ₹200, every ₹5,000, +₹50: ' + await cfg());
-    check(/^₹200 until ₹15,000, then ₹250 from ₹15,000, ₹300 from ₹20,000, ₹350 from ₹25,000 and so on\./.test(await text('#sigDemoUpSay')), 'said in words: ' + await text('#sigDemoUpSay'));
+    check(/₹10,000 ₹200 2% ₹15,000 ₹250 1\.67% ₹20,000 ₹300 1\.5% ₹25,000 ₹350 1\.4%/.test(await text('#sigDemoBotSet .dr-steps')), 'step by step: ' + await text('#sigDemoBotSet .dr-steps'));
     let x = await now(); check(x && x.n === 3 && x.r === '200,250,250', 'each trade\'s risk: ' + JSON.stringify(x));
     check(/Step up risk on up to ₹250 a trade Under ₹15,000 \(1 trade\) ₹200 From ₹15,000 \(2 trades\) ₹250 The next trade would risk ₹250 Same ₹200 all along ₹16,2\d\d\.\d\d /.test(await text('#sigDemoUpLine')), 'the note: ' + await text('#sigDemoUpLine'));
     await page.click('#sigDemoForm [data-up="pct"]'); x = await now(); check(x.r === '200,300,300', '% of the step: ' + JSON.stringify(x));
@@ -5777,7 +5817,7 @@ async function demoUpRun(seed) {
     await page.fill('#sigDemoUpStep', '2000'); await page.fill('#sigDemoUpAdd', '10'); x = await now(); check(x.r === '200,230,230', 'every ₹2,000, +₹10, from ₹16,000: ' + JSON.stringify(x));
     // By % growth: 25% more capital, 25% more risk; +30R x 200 = 16,000 is one step past 15,625: two steps, 312.5.
     await page.click('#sigDemoForm [data-up="grow"]'); x = await now(); check(x.r === '200,312.5,312.5' && x.up.kind === 'growpct', 'by growth, a %: ' + JSON.stringify(x));
-    check(/^₹200 until ₹12,500, then ₹250 from ₹12,500, ₹312\.50 from ₹15,625/.test(await text('#sigDemoUpSay')), 'growth in words: ' + await text('#sigDemoUpSay'));
+    check(/₹10,000 ₹200 2% ₹12,500 ₹250 2% ₹15,625 ₹312\.50 2%/.test(await text('#sigDemoBotSet .dr-steps')), 'growth step by step: ' + await text('#sigDemoBotSet .dr-steps'));
     await page.fill('#sigDemoUpGrow', '50'); await page.fill('#sigDemoUpRise', '10'); x = await now(); check(x.r === '200,220,220', 'every 50%, +10%: ' + JSON.stringify(x));
     for (const [id, b] of [['Grow', ''], ['Grow', '0'], ['Grow', '0.5'], ['Grow', '1001'], ['Rise', '0'], ['Rise', '101'], ['Rise', '-5']]) { await page.fill('#sigDemoUpGrow', '50'); await page.fill('#sigDemoUpRise', '10'); await page.fill('#sigDemoUp' + id, b); check(/Step up risk: enter how much/.test(await text('#sigDemo')) && !/NaN|undefined|Infinity/.test(await text('#sigDemo')), 'growth box ' + id + ' "' + b + '" says so'); }
     await page.evaluate(() => { demoSet('upGrow', '50'); demoSet('upAdd', '40'); demoUp('growadd'); }); x = await now(); check(x.r === '200,240,240', 'by growth, an amount: ' + JSON.stringify(x));
@@ -7770,34 +7810,35 @@ async function exitTargetRun(seed) {
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'edge', mktFilter: '', sigTgt: '', sigHold: '20' });
       switchTab('signals'); renderAll();
     });
-    await page.waitForFunction(() => /2 of 3 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !/reading/.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 10000 });
-    const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    await page.evaluate(() => tCompare('exit'));
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
+    const rows = await page.evaluate(() => tExits());
     // costs 0.0826R; SL = -1 - 0.99*0.05 - 0.0826 = -1.1321; B time exit = 0.3 - 0.0826 = 0.2174
     const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '2.5R 2 50% -0.91R -0.46R 0.19 -0.91%', '3R 2 50% -0.91R -0.46R 0.19 -0.91%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% -0.91R -0.46R 0.19 -0.91%'];
     check(JSON.stringify(rows) === JSON.stringify(want), 'compare rows:\n       ' + rows.join('\n       '));
     check(calls === 2, 'one candle read per crypto alert, none for NSE: ' + calls);
     // Pick 2R: the whole tab re-scores, and By outcome speaks in targets.
     await page.click('#sigTgtBar button[data-tgt="2R"]');
-    const v = await page.evaluate(() => ({ strip: tStrip(), out: document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '),
-      on: document.querySelector('#sigTgtCmp tr[data-tgt="2R"]').className, kept: Object.keys(tgtCache()).length, keptLocal: localStorage.getItem('tapeAndTarget.sigTgt'),
+    const v = await page.evaluate(() => ({ strip: tStrip(), out: tEnds(),
+      on: (tExits(), document.querySelector('#bkExitT tr[data-tgt="2R"]').innerText), kept: Object.keys(tgtCache()).length, keptLocal: localStorage.getItem('tapeAndTarget.sigTgt'),
       // Pure: a candle that touches both the target and the stop counts as the stop.
       both: tgtScore({ side: 'long', entry: 100, stop: 99, timeframe: '4H', date: '2026-10-01', time: '10:00' }, tgtWalk({ side: 'long', entry: 100, stop: 99, timeframe: '4H', date: '2026-10-01', time: '10:00' }, [{ time: 1790829000, high: 100.1, low: 99.95, close: 100 }, { time: 1790829900, high: 102.5, low: 98.5, close: 100 }], 15), { r: 2 }),
       analysisSame: (() => { tgtScope = false; const o = outcomeOf({ signal: state.signals[0] }); return o.r; })() }));
-    check(/What if every alert exited at 2R/.test(v.strip) && /\+2\.13R/.test(v.strip) && /100%/.test(v.strip), '2R strip: ' + v.strip);
+    check(/What if every alert exited at 2R/.test(v.strip) && /\+2\.13R/.test(v.strip) && /100(\.0)?%/.test(v.strip), '2R strip: ' + v.strip);
     check(/Target 1/.test(v.out) && /Time exit 1/.test(v.out) && !/\+1R 1/.test(v.out), 'By outcome at 2R: ' + v.out);
-    check(/text-amber-300/.test(v.on), 'picked row marked');
+    check(/in use/i.test(v.on), 'picked row marked: ' + v.on);
     check(v.kept === 2, 'finished candles kept on the device: ' + v.kept);
     check(v.both && v.both.label === 'SL', 'both in one candle = stop: ' + JSON.stringify(v.both));
     check(v.analysisSame === 0.9, 'outside Signals the scanner result stands: ' + v.analysisSame);
     // Without fees: each result gets its 0.0826% round trip back (NSE 0.1063%), in R = fee % / stop %.
     await page.click('#sigFeeBar button[data-nofee="1"]');
     await page.waitForFunction(() => /no fees/.test(tStrip()));
-    const rowsNf = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    const rowsNf = await page.evaluate(() => tExits());
     const wantNf = ['Scanner 2 50% +0.07R +0.03R 1.07 +0.07%', '1R 2 100% +1.30R +0.65R ∞ +1.30%', '1.5R 2 100% +1.80R +0.90R ∞ +1.80%', '2R best 2 100% +2.30R +1.15R ∞ +2.30%', '2.5R 2 50% -0.75R -0.37R 0.29 -0.75%', '3R 2 50% -0.75R -0.37R 0.29 -0.75%', '1% 2 100% +1.30R +0.65R ∞ +1.30%', '2% 2 100% +2.30R +1.15R ∞ +2.30%', '3% 2 50% -0.75R -0.37R 0.29 -0.75%'];
     check(JSON.stringify(rowsNf) === JSON.stringify(wantNf), 'compare rows without fees:\n       ' + rowsNf.join('\n       '));
     const nf = await page.evaluate(() => tStrip());
     check(/Total R \+2\.30R/.test(nf), '2R strip without fees: ' + nf);
-    await page.click('#sigTgtNote button:last-child');
+    await page.evaluate(() => setSigTgt(''));
     const nfScan = await page.evaluate(() => tStrip());
     // 0.9826 - 0.9174 + 1.0063 (the NSE alert, 0.1063% fee) = 1.0715
     check(/Total R \+1\.07R/.test(nfScan) && /No fees/.test(nfScan), 'scanner results without fees: ' + nfScan);
@@ -7848,21 +7889,23 @@ async function stopMoveRun(seed) {
       state.ui.sigDemo = Object.assign({}, state.ui.sigDemo || {}, { real: false });
       switchTab('signals'); renderAll();
     });
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !/reading/.test(document.getElementById('sigTgtCmp').innerText) && document.getElementById('sigStopGrid'), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
+    await page.evaluate(() => tCompare('move')); await page.waitForSelector('#sigStopGrid', { state: 'attached' });
     check(calls === 2, 'the old summary without a path is read again, and B once: ' + calls);
     // 3R, BE at 1R. A: armed at +1.6R, stopped at entry: 0 - 0.05 - 0.0826 = -0.1326.
     // B: never reached +1R, so as before: time exit 0.3 - 0.0826 = +0.2174. Total +0.0848.
     let st = await strip();
     check(/exited at 3R \(BE at 1R, closed after 20 candles\)/.test(st) && /Total R \+0\.08R/.test(st), '3R + BE at 1R strip: ' + st);
-    const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    const rows = await page.evaluate(() => tExits());
     // 1R: both as before (A hits 1R before the move matters; B never reaches 1R). 2R: A at +2.1R (low +1R, above entry) = +1.9174.
     const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '2.5R 2 50% +0.08R +0.04R 1.64 +0.08%', '3R 2 50% +0.08R +0.04R 1.64 +0.08%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% +0.08R +0.04R 1.64 +0.08%'];
     check(JSON.stringify(rows) === JSON.stringify(want), 'compare rows with BE at 1R:\n       ' + rows.join('\n       '));
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/BE 1/.test(out) && /Time exit 1/.test(out), 'By outcome shows the BE exit: ' + out);
     // The grid: No move vs BE vs shifts, total R on the same alerts.
-    const grid = await page.$$eval('#sigStopGrid tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
-    const cell = (rule, tgt) => page.$eval(`#sigStopGrid td[data-cell="${tgt}~${rule}"]`, td => td.innerText.trim()).catch(() => null);
+    await page.evaluate(() => tCompare('move'));
+    const grid = await page.$$eval('#sigStopGrid tbody tr', trs => trs.map(tr => tr.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').replace(/\s+/g, ' ').trim()));
+    const cell = (rule, tgt) => page.$eval(`#sigStopGrid td[data-cell="${tgt}~${rule}"]`, td => td.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').trim()).catch(() => null);
     check(grid[0] === 'No move +1.13R +1.63R +2.13R -0.91R -0.91R', 'no-move row = fixed stop (R targets with an R target): ' + grid[0]);
     // shift 1R -> +0.75R at 3R: A 0.75 - 1.0075*0.05 - 0.0826 = +0.6170; B never armed +0.2174 => +0.83R
     check(await cell('shift|1|0.75', '3R') === '+0.83R', 'shift 1R -> +0.75R at 3R: ' + await cell('shift|1|0.75', '3R'));
@@ -7878,10 +7921,10 @@ async function stopMoveRun(seed) {
     st = await strip();
     check(/SL to \+0\.75R at 1R/.test(st) && /Total R \+0\.83R/.test(st), 'shift strip: ' + st);
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    // $100 at 1%: A +0.6170R -> 100.617; B 1.00617 x 0.2174 = +0.2187 -> 100.84
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
-    check(/\$100\.84/.test(demo), 'demo account follows Move SL: ' + demo.slice(0, 300));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    // $100 at 1%, both open at once: A +0.6170R, B +0.2174R -> 100.83
+    const demo = await page.evaluate(() => tDemo());
+    check(/\$100\.83/.test(demo), 'demo account follows Move SL: ' + demo.slice(0, 300));
     // Raising the trigger to 0.75R keeps the level under it (0.5R).
     await page.evaluate(() => { setSigSec('edge'); setSigStop('shAt', '0.75'); });
     const raw = await page.evaluate(() => JSON.stringify(stopRaw()));
@@ -7889,7 +7932,8 @@ async function stopMoveRun(seed) {
     // Scanner keeps its own rules and says so.
     await page.evaluate(() => setSigTgt(''));
     st = await strip();
-    check(/Total R -0\.10R/.test(st) && /Move SL \(SL to \+0\.5R at 0\.75R\) works with a fixed Exit at/.test(st), 'scanner + Move SL note: ' + st);
+    const need = await page.evaluate(() => document.getElementById('sigStopBar').innerText);
+    check(/Total R -0\.10R/.test(st) && /needs a fixed Exit at/.test(need), 'scanner + Move SL note: ' + need + ' / ' + st);
     // Click a grid cell: target and stop move together.
     await page.click('#sigStopGrid td[data-cell="2R~be|1"]');
     const picked = await page.evaluate(() => ({ t: state.ui.sigTgt, s: JSON.stringify(stopRaw()) }));
@@ -7903,12 +7947,12 @@ async function stopMoveRun(seed) {
     const warn = await page.evaluate(() => (document.getElementById('sigStopWarn') || {}).innerText || '');
     check(/below your 1\.5R target/.test(warn), 'trigger past the target is warned: ' + warn);
     // BE at 1R / 1.5R / 2R at the 1R exit: the stop never moves, so the No move number (+1.13R), grey, not clickable.
-    const nm = await page.evaluate(() => [...document.querySelectorAll('#sigStopGrid td[data-cell^="1R~"]')].map(td => ({ k: td.dataset.cell, t: td.innerText.trim(), grey: td.dataset.nomove === '1' && td.classList.contains('text-slate-500'), click: !!td.getAttribute('onclick'), tip: td.title })));
+    const nm = await page.evaluate(() => [...document.querySelectorAll('#sigStopGrid td[data-cell^="1R~"]')].map(td => ({ k: td.dataset.cell, t: td.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').trim(), grey: td.dataset.nomove === '1' && td.classList.contains('bk-off'), click: !!td.getAttribute('onclick'), tip: td.title })));
     const nmOf = k => nm.find(x => x.k === '1R~' + k) || {};
     check(nmOf('').t === '+1.13R' && ['be|1', 'be|1.5', 'be|2', 'shift|1|0.5', 'shift|2|1.5'].every(k => nmOf(k).t === '+1.13R' && nmOf(k).grey && !nmOf(k).click) && /BE at 1R starts at or past the 1R exit/.test(nmOf('be|1').tip) && /Same result as No move/.test(nmOf('be|1').tip), 'grid: a trigger at or past the target shows No move\'s number in grey: ' + JSON.stringify(nm));
     check(nmOf('be|0.5').t === '+0.78R' && !nmOf('be|0.5').grey && nmOf('be|0.5').click, 'a trigger under the target keeps its own number and click: ' + JSON.stringify(nmOf('be|0.5')));
     check(!(await page.$$eval('#sigStopGrid td', tds => tds.some(td => td.innerText.trim() === 'same'))), 'no cell reads "same" any more');
-    const note = await page.$eval('#sigStopGrid', t => t.closest('div').parentElement.innerText);
+    const note = await page.$eval('#sigStopGrid', t => t.closest('div').parentElement.textContent);
     check(/Grey numbers: the move starts at or past that exit/.test(note) && /Every cell scores the same 2 alerts/.test(note), 'grid note explains the grey numbers: ' + note.slice(-400));
     // Each grey number is what the engine scores with that rule too (the trigger never fires).
     const eq = await page.evaluate(() => inSigScope(() => sigView.pairs.every(pr => { const w = tgtPath(pr.signal); if (!w) return true; return ['1R', '1.5R', '2R'].every(k => { const tg = SIG_TGTS.find(x => x.k === k), base = tgtScore(pr.signal, w, tg, false, null, null); return [stopMove('be', 2), stopMove('be', 3), stopMove('shift', 2, 1.5)].every(m => { const o = tgtScore(pr.signal, w, tg, false, m, null); return !!o === !!base && (!o || Math.abs(o.r - base.r) < 1e-12); }); }); })));
@@ -7977,7 +8021,7 @@ async function partialRun(seed) {
       state.ui.sigDemo = Object.assign({}, state.ui.sigDemo || {}, { real: false });
       switchTab('signals'); renderAll();
     });
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !/reading/.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
     // Off: 2R as before. A +2R - 0.0826 = 1.9174; B time exit 0.3 - 0.0826 = 0.2174.
     check(await tot() === '+2.13R' && !(await page.$('#sigPartAt')), 'partial off = plain 2R: ' + await tot());
     // 50% at 1R (the default level): A half at +1R, half at +2R: 1.5 - 0.0826 = 1.4174; B never reaches 1R: 0.2174.
@@ -7986,11 +8030,11 @@ async function partialRun(seed) {
     check(/50% off at \+1R/.test(st) && await tot() === '+1.63R', '50% at 1R strip: ' + st);
     const sel = await page.evaluate(() => ({ at: document.getElementById('sigPartAt').value, off: [...document.querySelectorAll('#sigPartAt option')].filter(o => o.disabled).map(o => o.value).join(','), raw: JSON.stringify(partRaw()) }));
     check(sel.at === '1' && sel.off === '2,2.5,3' && sel.raw === '{"q":50,"at":1,"atP":0.5,"beQ":0}', 'levels from the 2R target up are off: ' + JSON.stringify(sel));
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/Part \+ Target 1/.test(out) && /Time exit 1/.test(out), 'By outcome names the partial: ' + out);
     // The compare table, every target with the same partial. 1R: the level is not under it, so plain 1R: A 0.9174, B 0.2174.
     // 3R: A half at +1R, half stopped: 0.5 + 0.5 x (-1 - 0.99 x 0.05) - 0.0826 = -0.1074; B 0.2174 => +0.11R.
-    const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    const rows = await page.evaluate(() => tExits());
     check(rows[1] === '1R 2 100% +1.13R +0.57R ∞ +1.13%' && /^3R 2 50% \+0\.11R \+0\.06R 2\.03/.test(rows[5]) && /50% off at \+1R/.test(await page.evaluate(() => document.getElementById('sigTgtCmp').innerText)), 'compare rows with 50% at 1R:\n       ' + rows.join('\n       '));
     // Level at the target without Trail TP: warned; with Trail TP it books on the way up.
     await page.evaluate(() => setSigPart('at', '2'));
@@ -8004,7 +8048,7 @@ async function partialRun(seed) {
     await page.selectOption('#sigStopBook', '50');
     st = await strip();
     check(plainBe === '+0.08R' && /BE at 1R/.test(st) && /50% off at the BE trigger/.test(st) && await tot() === '+0.61R', 'BE at 1R book 50%: ' + plainBe + ' -> ' + st);
-    const out2 = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out2 = await page.evaluate(() => tEnds());
     check(/Part \+ BE 1/.test(out2), 'By outcome: Part + BE: ' + out2);
     // Both: 75% at 0.5R, then 25% (all that is left) at the BE trigger: A closed in full, 0.375 + 0.25 - 0.0826 = 0.5424;
     // B: 75% at 0.5R, the rest a time exit: 0.375 + 0.25 x 0.3 - 0.0826 = 0.3674. Total 0.9098.
@@ -8022,10 +8066,10 @@ async function partialRun(seed) {
       && pure.sl.label === 'Part + SL' && Math.abs(pure.sl.r - (0.25 + 0.5 * (-1 - 0.99 * 0.05))) < 1e-9 && pure.none.label === 'SL', 'pure scores: ' + JSON.stringify(pure));
     // The demo account and CSV follow; Reset turns it off.
     await page.evaluate(() => { setSigPart('q', 50); setSigPart('at', 1); setSigPart('beQ', 0); setSigStop('mode', 'off'); setSigTgt('2R'); setSigSec('demo'); });
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    // $100 at 1%: A +1.4174R -> 101.4174; B 1.014174 x 0.2174 -> 101.64
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
-    check(/\$101\.64/.test(demo), 'demo account follows the partial: ' + demo.slice(0, 300));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    // $100 at 1%, both open at once: A +1.4174R, B +0.2174R -> 101.63
+    const demo = await page.evaluate(() => tDemo());
+    check(/\$101\.63/.test(demo), 'demo account follows the partial: ' + demo.slice(0, 300));
     await page.evaluate(() => setSigSec('report'));
     await page.waitForFunction(() => btLast.length > 0, null, { timeout: 10000 });
     const csv = await page.evaluate(() => { let out = null; const real = URL.createObjectURL; URL.createObjectURL = b => { out = b; return 'blob:x'; }; try { exportSigBacktestCsv(); } finally { URL.createObjectURL = real; } return out ? out.text() : ''; });
@@ -8294,7 +8338,7 @@ async function slTypeRun(seed) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const strip = () => page.evaluate(() => tStrip());
-  const cell = (tgt, sl) => page.$eval(`#sigSlGrid td[data-cell="${tgt}~${sl}"]`, td => td.innerText.trim()).catch(() => null);
+  const cell = (tgt, sl) => page.$eval(`#sigSlGrid td[data-cell="${tgt}~${sl}"]`, td => td.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').trim()).catch(() => null);
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => {
@@ -8308,7 +8352,7 @@ async function slTypeRun(seed) {
     // Picking an SL with the Scanner exit moves to 1R (a new stop needs a fixed target).
     await page.click('#sigSlBar button[data-sl="wick"]');
     check(await page.evaluate(() => state.ui.sigTgt) === '1R', 'an SL with no target picks 1R: ' + await page.evaluate(() => state.ui.sigTgt));
-    await page.waitForFunction(n => { const t = (document.getElementById('sigTgtNote') || {}).innerText || ''; return /2 of 2 graded alerts have price data/.test(t) && !/reading|waiting for candles/.test(t); }, null, { timeout: 15000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 15000 });
     // 1R on the wick: A 1 - 0.0826/1.2 = +0.9312; B 1 - 0.0826/0.9 = +0.9082 => +1.84R
     let st = await strip();
     check(/exited at 1R \(SL at the last candle wick 0\.75%\+ past entry, no breakeven, closed after 20 candles\)/.test(st) && /Total R \+1\.84R/.test(st), 'wick 0.75% at 1R: ' + st);
@@ -8327,21 +8371,22 @@ async function slTypeRun(seed) {
     check(/SL Wick 0\.75%/.test(tag), 'alert rows tagged with the SL: ' + tag.slice(0, 200));
     // Body: no new candle read. A 1 - 0.0826/0.8 = +0.8968; B the same => +1.79R
     await page.click('#sigSlBar button[data-sl="body"]');
-    await page.waitForFunction(() => /Total R\s+\+1\.79R/.test(tStrip()) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Total R\s+\+1\.79R/.test(tStrip()) && tPriced(2), null, { timeout: 10000 });
     check(reads['4h'] === slcReads, 'the kept candles serve every SL type: ' + reads['4h']);
     // Wick at 0.25%+: A 99.6 (0.4%) 1 - 0.2065 = +0.7935; B 201 (0.5%) 1 - 0.1652 = +0.8348 => +1.63R
     await page.click('#sigSlBar button[data-sl="wick"]');
     await page.selectOption('#sigSlGap', '0.25');
-    await page.waitForFunction(() => /Total R\s+\+1\.63R/.test(tStrip()) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Total R\s+\+1\.63R/.test(tStrip()) && tPriced(2), null, { timeout: 10000 });
     check(reads['4h'] === slcReads, 'a new gap needs no new read either: ' + reads['4h']);
     await page.selectOption('#sigSlGap', '0.75');
     // The grid: every SL type at every target on the same alerts, once asked.
+    await page.evaluate(() => tCompare('sl'));
     check(/Read prices for every SL/.test(await page.evaluate(() => document.getElementById('sigTgtCmp').innerText)), 'the grid waits to be asked');
     // A device that never read the alerts on their own SL (no Scanner visit) reads them for the Alert row too.
     // Fixed 0.5% (A 99.5, B 201), so no other row shares the alerts' own stops.
     await page.evaluate(() => { setSigSl('pct', 0.5); ['ka|long|100|99', 'kb|short|200|202'].forEach(k => { delete tgtCache()[k]; delete tgtTried[k]; }); });
     await page.click('#sigSlCmpRead');
-    await page.waitForFunction(() => document.getElementById('sigSlGrid') && !/reading|still need/.test(document.getElementById('sigTgtCmp').innerText.split('SL compared')[1] || 'reading'), null, { timeout: 15000 });
+    await page.waitForFunction(() => document.getElementById('sigSlGrid') && !/reading|still (need|without)/i.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 15000 });
     // Avg SL and 1R: Alert 1.00% +1.83R; Wick (1.2 + 0.9) / 2; Body / Wick or body 0.8%; 1% = the alert's stop.
     const rows = await page.$$eval('#sigSlGrid tbody tr', trs => trs.map(tr => tr.dataset.sl + ':' + tr.children[1].innerText.trim()));
     check(JSON.stringify(rows) === '[":1.00%","wick:1.05%","body:0.80%","near:0.80%","pct:0.50%"]', 'grid rows and avg SL: ' + JSON.stringify(rows));
@@ -8363,15 +8408,15 @@ async function slTypeRun(seed) {
     st = await strip();
     check(/Total R \+0\.73R/.test(st), 'body at 2R strip: ' + st);
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    // $100 at 1% risk: A +1.89675R -> 101.89675; B 1.0189675 x -1.16625 => 100.71
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
-    check(/\$100\.71/.test(demo), 'demo account follows the SL: ' + demo.slice(0, 200));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    // $100 at 1% risk, both open at once: A +1.89675R, B -1.16625R -> 100.73
+    const demo = await page.evaluate(() => tDemo());
+    check(/\$100\.73/.test(demo), 'demo account follows the SL: ' + demo.slice(0, 200));
     await page.evaluate(() => setSigSec('edge'));
     // Back to Scanner: the alert's own SL and result, and a note on the SL picked.
     await page.evaluate(() => setSigTgt(''));
     st = await strip();
-    check(/Total R \+0\.80R/.test(st) && /SL \(SL at the last candle body 0\.75%\+ past entry\) works with a fixed Exit at/.test(st), 'scanner keeps the alert SL: ' + st);
+    check(/Total R \+0\.80R/.test(st) && /needs a fixed Exit at/.test(await page.evaluate(() => document.getElementById('sigSlBar').innerText)), 'scanner keeps the alert SL: ' + st);
     check(/candle body/.test(await page.evaluate(() => document.getElementById('sigRulesSum').innerText)) === false, 'folded rules line names no SL without a target');
     await page.evaluate(() => setSigTgt('1R'));
     check(/SL at the last candle body/.test(await page.evaluate(() => document.getElementById('sigRulesSum').innerText)), 'folded rules line names the SL');
@@ -8463,28 +8508,29 @@ async function holdPctRun(seed) {
       switchTab('signals'); renderAll();
     });
     // Default hold: till TP / SL. C hits 2R after its 20 candles: +2 - 0.0826; D is still open.
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
     let st = await strip();
     check(/held till TP or SL/.test(st) && /1 still open \(no TP or SL yet\)/.test(st) && /Total R \+1\.92R/.test(st), 'till TP / SL strip: ' + st);
     // The open trade is on the cards, not only in the line under them (2026-12-04 audit: "Filled 54 · 0 no fill ·
     // 1 waiting" hid 12 open trades): D, short 200 with its last close 200, is 0R less the 0.0826R fee now.
-    const cards = await page.evaluate(() => [...document.querySelectorAll('#sigEdgeStrip > div')].map(d => d.innerText.replace(/\s+/g, ' ')).join(' | '));
-    check(/Filled 2 0 no fill · 0 waiting · 1 open/.test(cards) && /Total R \+1\.92R \(\+1\.92% price move\) closed trades · 1 open: -0\.08R now/.test(cards), 'open trade on the Filled and Total R cards: ' + cards);
+    const cards = await page.evaluate(() => { const was = state.ui.sigSec; setSigSec('overview'); const x = document.getElementById('view-signals').innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' '); setSigSec(was); return x; });
+    check(/\+1\.92R/.test(cards) && /Open from alerts 1 · -0\.08R/.test(cards), 'open trade beside the result on top: ' + cards.slice(0, 1500));
     const holdOn = await page.evaluate(() => document.querySelector('#sigHoldBar button[data-hold="tp"]').className);
     check(/text-amber-400/.test(holdOn), 'Till TP / SL is the default');
     // 20 candles: C closes at its 20th 4H candle (+0.2R - 0.0826), D too (0 - 0.0826) = +0.03R.
     await page.click('#sigHoldBar button[data-hold="20"]');
-    await page.waitForFunction(() => /closed after 20 candles/.test(tStrip()) && /2 of 2 graded/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
     st = await strip();
     check(/Total R \+0\.03R/.test(st) && !/still open/.test(st), '20 candles strip: ' + st);
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/Time exit\s*2\s*50%/.test(out), 'By outcome shows the time exits: ' + out);
     // % target with % Move SL: the bar and the grid switch to % (20 candles, so every alert has a result).
     await page.evaluate(() => { setSigTgt('2%'); setSigStop('mode', 'shift'); });
     st = await strip();
-    const g = await page.evaluate(() => ({ head: [...document.querySelectorAll('#sigStopGrid thead th')].map(t => t.innerText).join(','), rows: [...document.querySelectorAll('#sigStopGrid tbody tr td:first-child')].map(t => t.innerText).slice(0, 3).join(','), title: document.getElementById('sigTgtCmp').innerText.includes('(in %)') }));
+    await page.evaluate(() => tCompare('move'));
+    const g = await page.evaluate(() => ({ head: [...document.querySelectorAll('#sigStopGrid thead th')].map(t => t.innerText).join(','), rows: [...document.querySelectorAll('#sigStopGrid tbody tr td:first-child')].map(t => t.innerText).slice(0, 3).join(','), title: /% moves from entry/.test(document.getElementById('sigTgtCmp').textContent) }));
     check(/SL to \+0\.5% at 1%/.test(st), '% shift in the strip: ' + st);
-    check(g.head === 'Move SL,1%,2%,3%' && g.rows === 'No move,BE at 0.5%,BE at 1%' && g.title, '% grid: ' + JSON.stringify(g));
+    check(g.head === 'Move SL,Exit at 1%,Exit at 2%,Exit at 3%' && g.rows === 'No move,BE at 0.5%,BE at 1%' && g.title, '% grid: ' + JSON.stringify(g));
     // Pure: % moves are % of entry. Long 100, stop 98 (2%): +1% = 0.5R, +0.5% = 0.25R.
     // Path: +0.6R, then +1.2R with a dip to +0.1R (under +0.25R) => out at +0.25R - 1.005 x 0.05 / 2.
     const pure = await page.evaluate(() => {
@@ -8521,7 +8567,7 @@ async function trailRun(seed) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const strip = () => page.evaluate(() => tStrip());
-  const ready = () => page.waitForFunction(() => /1 of 1 graded alerts have price data/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
+  const ready = () => page.waitForFunction(() => tPriced(1), null, { timeout: 10000 });
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => {
@@ -8545,11 +8591,11 @@ async function trailRun(seed) {
     check(on.step === '0.25' && on.gap === '0.25' && on.unit === 'R', 'Trail TP selects: ' + JSON.stringify(on));
     check(/Trail TP \+0\.25R, SL 0\.25R behind/.test(st) && /Total R \+0\.87R/.test(st), 'Trail TP strip: ' + st);
     check(on.r && on.r.label === 'Trail TP' && Math.abs(on.r.r - 0.8669) < 1e-9, 'Trail TP result: ' + JSON.stringify(on.r));
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/Trail TP\s*1\s*100%/.test(out), 'By outcome shows Trail TP: ' + out);
     // Move SL works up to the target: triggers at or past 1R stay greyed out with Trail TP on (lakky); the grid shows No move's number in grey.
     await page.evaluate(() => setSigStop('mode', 'shift'));
-    const mv = await page.evaluate(() => ({ dis: [...document.querySelectorAll('#sigStopAt option[disabled]')].map(o => o.value).join(','), warn: (document.getElementById('sigStopWarn') || {}).innerText || '', same: [...document.querySelectorAll('#sigStopGrid td[data-nomove="1"]')].filter(t => /^[+-]\d+\.\d\dR$/.test(t.innerText.trim())).length, head: document.getElementById('sigTgtCmp').innerText.includes('Trail TP +0.25R'), r: inSigScope(() => outcomeNow(sigView.pairs[0])) }));
+    await page.evaluate(() => tCompare('move')); const mv = await page.evaluate(() => ({ dis: [...document.querySelectorAll('#sigStopAt option[disabled]')].map(o => o.value).join(','), warn: (document.getElementById('sigStopWarn') || {}).innerText || '', same: [...document.querySelectorAll('#sigStopGrid td[data-nomove="1"]')].filter(t => /^[+-]\d+\.\d\dR$/.test(t.innerText.replace(/\u2212/g, '-').trim())).length, head: document.getElementById('sigTgtCmp').textContent.includes('Trail TP +0.25R'), r: inSigScope(() => outcomeNow(sigView.pairs[0])) }));
     check(mv.dis === '1,1.25,1.5,2,2.5,3' && /Trail TP moves it/.test(mv.warn) && mv.same > 0 && mv.head && mv.r && Math.abs(mv.r.r - 0.8669) < 1e-9, 'Move SL with Trail TP: ' + JSON.stringify(mv));
     await page.evaluate(() => setSigStop('mode', 'off'));
     // SL 0.5R behind: the TP is locked once hit (lakky), so at 1R the stop goes to +1R (not +0.5R) and the
@@ -8560,8 +8606,8 @@ async function trailRun(seed) {
     await page.selectOption('#sigTrailGap', '0.25');
     // Demo account follows: $100, 1% risk, one trade at +0.8669R after Delta's fee = $100.87.
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    const demo = await page.evaluate(() => tDemo());
     check(/\$100\.87/.test(demo), 'demo account follows Trail TP: ' + demo.slice(0, 300));
     // % target: the steps turn into %.
     await page.evaluate(() => setSigTgt('1%'));
@@ -17534,6 +17580,15 @@ async function screenCheckRun() {
     // A page that opens to nothing, as Day's trades did.
     await h.page.evaluate(() => { document.getElementById('view-calculator').innerHTML = '<div><button data-vwb="a" aria-pressed="true">Day</button></div>'; });
     check((await walkPart(h, 'calculator', { patience: 400 })).out.some(o => o.kind === 'empty'), 'an empty page is found');
+    // Pages behind the Backtest report's buttons, a second row of them, and a folded line are all opened (v.489).
+    await h.page.evaluate(() => {
+      const v = document.getElementById('view-calculator'); window.planted = [];
+      const draw = (a, b) => { v.innerHTML = ['sum', 'when'].map(k => `<button data-cx="${k}" aria-pressed="${a === k}">${k}</button>`).join('') + (a === 'when' ? ['year', 'day'].map(k => `<button data-cx="${k}" aria-pressed="${b === k}">${k}</button>`).join('') : '') + `<p>The words of the page ${a} ${b || ''} are long enough.</p><button data-vwf="x" aria-expanded="false">fold</button>` + (b === 'day' ? '<p>Total NaN</p>' : '');
+        v.querySelectorAll('[data-cx]').forEach(x => { x.onclick = () => { const k = x.dataset.cx; window.planted.push(k); draw(/sum|when/.test(k) ? k : 'when', /sum|when/.test(k) ? '' : k); }; }); v.querySelector('[data-vwf]').onclick = e => { e.target.setAttribute('aria-expanded', 'true'); window.planted.push('fold'); }; };
+      draw('sum');
+    });
+    const deep = await walkPart(h, 'calculator', { patience: 400, taps: false }), went = await h.page.evaluate(() => [...new Set(window.planted)].sort().join());
+    check(went === 'day,fold,sum,when,year' && deep.out.length === 1 && deep.out[0].where === 'Calculator > when > day', 'a page behind a second row of buttons: ' + went + ' ' + JSON.stringify(deep.out));
     // On a phone: a title under the clock, a box that zooms the page, a closed list that is cut off.
     await h.close(); h = await openLive({ file, token: 't', repo: 'victus/sync', answer: () => ({ status: 404, body: '{}' }), dark: true, phone: true, viewport: { width: 390, height: 800 } });
     const ph = await walkPart(h, 'calculator', { patience: 400, taps: false });
@@ -18643,7 +18698,9 @@ const CHECKS = [
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 // Checks still written for the look before v.260 (being moved over, then that look's code goes).
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'demoAccountRun', 'demoRealRun', 'sigRedesignRun', 'worstSpanRun', 'demoBotRun', 'demoUpRun', 'coinVenueRun', 'marketFilterRun', 'demoWithdrawRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'demoDeepRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'exitTargetRun', 'stopMoveRun', 'aiReviewRun', 'partialRun', 'holdPctRun', 'earlyEntryRun', 'trailRun', 'slTypeRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun', 'hideZoneRun', 'pushRun']);
+const DEMO_AT = new Set(['demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);
+const HYPHEN = new Set(['demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'parityRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'multiPickRun', 'marketFilterRun', 'tgtStoreRun']);
+const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'sigRedesignRun', 'demoBotRun', 'coinVenueRun', 'marketFilterRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'aiReviewRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun']);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named

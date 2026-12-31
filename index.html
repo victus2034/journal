@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.34">
+  <meta name="app-version" content="12.35">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -14116,6 +14116,7 @@
       const sel = (id, k, list, v, txt) => '<select id="' + id + '" onchange="setSigSl(\'' + k + '\', this.value)" class="bg-[#070A11] border border-terminal-border px-1.5 py-1 rounded text-slate-200">' + list.map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + txt(x) + '</option>').join('') + '</select>';
       if (SL_CANDLE[cur]) h += '<span class="text-slate-500">at least</span>' + sel('sigSlGap', 'gap', SL_GAPS, d.gap, x => x + '%') + '<span class="text-slate-500">past entry</span>';
       if (cur === 'pct') h += sel('sigSlPct', 'pct', SL_PCTS, d.pct, x => x + '%') + '<span class="text-slate-500">from entry</span>';
+      if (cur && !sigTgt()) h += NEED_TGT;
       bar.innerHTML = h;
     }
     // "SL compared" (Edge & breakdowns): the same alerts with every SL type, at every
@@ -15572,8 +15573,11 @@
           + [0].concat(PART_QS).map(x => '<option value="' + x + '"' + (x === bq ? ' selected' : '') + '>' + (x ? x + '%' : 'nothing') + '</option>').join('') + '</select></span>';
       }
       if (d.mode !== 'off' && atOff(at)) h += '<span id="' + P.id + 'StopWarn" class="text-amber-300">pick "at" below your ' + esc(tg.k) + ' target: the stop never moves' + (P.trail().on ? ' (after the target, Trail TP moves it)' : '') + '</span>';
+      if (d.mode !== 'off' && !fixed) h += NEED_TGT;
       bar.innerHTML = h;
     }
+    // The scanner's own results keep its own stops and exits, so a pick here changes nothing until Exit at is fixed: say so.
+    const NEED_TGT = '<span class="text-slate-500" data-needtgt>needs a fixed Exit at</span>';
     function renderPlayTrailBar(P) {
       const bar = document.getElementById(P.id + 'TrailBar');
       if (!bar) return;
@@ -15585,7 +15589,7 @@
         + list.map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + txt(x) + '</option>').join('') + '</select>';
       let h = '<div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border' + (tg ? '' : ' opacity-60') + '">' + btn(false) + btn(true) + '</div>';
       if (d.on) h += '<span class="text-slate-500">TP</span>' + sel('TrailStep', 'step' + u, TRAIL_STEPS, d['step' + u], x => '+' + x + unit)
-        + '<span class="text-slate-500">SL</span>' + sel('TrailGap', 'gap' + u, TRAIL_GAPS, d['gap' + u], x => x ? x + unit + ' behind' : 'at the TP');
+        + '<span class="text-slate-500">SL</span>' + sel('TrailGap', 'gap' + u, TRAIL_GAPS, d['gap' + u], x => x ? x + unit + ' behind' : 'at the TP') + (tg ? '' : NEED_TGT);
       bar.innerHTML = h;
     }
     // "Partial" (Signals only): book a share of the position at a level on the way.
@@ -15605,6 +15609,7 @@
           + (pc ? PART_ATS_P : PART_ATS).map(x => '<option value="' + x + '"' + (x === at ? ' selected' : '') + (atOff(x) ? ' disabled' : '') + '>' + txt(x) + '</option>').join('') + '</select>'
           + '<span class="text-slate-500">rest to TP / SL</span></span>';
         if (atOff(at)) h += '<span id="' + P.id + 'PartWarn" class="text-amber-300">pick "at" below your ' + esc(tg.k) + ' target: the target closes it all first (or turn Trail TP on)</span>';
+        if (!tg) h += NEED_TGT;
       }
       bar.innerHTML = h;
     }
@@ -18835,10 +18840,10 @@
       const wdOn = d.wd === true, wm = DEMO_WD_MODES.some(x => x.k === d.wdMode) ? d.wdMode : 'start';
       const wdForm = '<div id="sigDemoWdForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
         + '<div>' + lab('Withdrawals') + seg(segBtn(!wdOn, 'Off', 'demoWd(false)', 'data-wd="0"') + segBtn(wdOn, 'On', 'demoWd(true)', 'data-wd="1"')) + '</div>'
-        + (wdOn ? '<div>' + lab('When balance reaches') + '<div class="flex items-center gap-1.5"><span class="text-slate-500">' + sym + '</span><input type="number" id="sigDemoWdAt" step="any" min="0" inputmode="decimal" value="' + val(d.wdAt) + '" oninput="demoSet(\'wdAt\', this.value)" style="width:110px" class="' + box + '"></div></div>'
+        + (wdOn ? '<div>' + lab('When balance reaches') + '<div class="flex items-center gap-1.5"><span class="text-slate-500">' + sym + '</span><input type="number" id="sigDemoWdAt" aria-label="When the balance reaches" step="any" min="0" inputmode="decimal" value="' + val(d.wdAt) + '" oninput="demoSet(\'wdAt\', this.value)" style="width:110px" class="' + box + '"></div></div>'
           + '<div>' + lab('Withdraw') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(DEMO_WD_MODES.map(x => segBtn(wm === x.k, x.k === 'fixed' ? 'Fixed ' + sym : esc(x.label), "demoSet('wdMode','" + x.k + "')", 'data-wdmode="' + x.k + '"')).join(''))
-            + (wm === 'fixed' ? '<input type="number" id="sigDemoWdAmt" step="any" min="0" inputmode="decimal" value="' + val(d.wdFixed) + '" oninput="demoSet(\'wdFixed\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">' + sym + '</span>'
-              : wm === 'pct' ? '<input type="number" id="sigDemoWdAmt" step="any" min="0" max="100" inputmode="decimal" value="' + val(d.wdPct) + '" oninput="demoSet(\'wdPct\', this.value)" style="width:70px" class="' + box + '"><span class="text-slate-500">%</span>' : '')
+            + (wm === 'fixed' ? '<input type="number" id="sigDemoWdAmt" aria-label="How much to take out" step="any" min="0" inputmode="decimal" value="' + val(d.wdFixed) + '" oninput="demoSet(\'wdFixed\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">' + sym + '</span>'
+              : wm === 'pct' ? '<input type="number" id="sigDemoWdAmt" aria-label="How much to take out" step="any" min="0" max="100" inputmode="decimal" value="' + val(d.wdPct) + '" oninput="demoSet(\'wdPct\', this.value)" style="width:70px" class="' + box + '"><span class="text-slate-500">%</span>' : '')
             + '</div></div>'
           : '<p class="text-slate-500 text-[11px] pb-2">Take money out each time the balance reaches a target, then trade on from what is left.</p>')
         + '</div>';
@@ -18852,6 +18857,9 @@
     // The Demo's Settings with Auto trade's rules on (v.380, lakky: "easy to use as we have in filters"): a line per rule in the
     // look of the filter rows, what it does in plain words with this account's money, and at the right what it did to the result: this
     // run against the same one with that rule off. Every pick stays in the Demo (demoRule).
+    // What each number box of the Demo account's settings is, for a screen reader (the words beside it are not tied to it).
+    const DEMO_BOX = { sigDemoStart: 'Starting balance', sigDemoRisk: 'Risk per trade', sigDemoRuleRisk: 'Risk a trade', sigDemoMinStop: 'Smallest stop, %', sigDemoMk: 'Maker fee, %', sigDemoTk: 'Taker fee, %', sigDemoUpAdd: 'Raise the risk by',
+      sigDemoUpGrow: 'Capital growth for a step, %', sigDemoUpPct: 'Risk at each step, %', sigDemoUpRise: 'Raise the risk by, %', sigDemoUpStep: 'Capital for a step', sigDemoWdAmt: 'How much to take out', sigDemoWdAt: 'When the balance reaches' };
     // Each line: k = its rule, l = name, c = controls, t = the words, x = what it did.
     function demoBotRows(cfg, run, rows) {
       const d = demoRaw(), B = cfg.bot, L = demoBotOf(cfg.cur, true), sym = curSym(cfg.cur), W = run ? run.why : {}, T = run ? run.trades : [];
@@ -18859,7 +18867,7 @@
       const chip = (on, lab, fn, k, v, sub) => '<button type="button" class="dr-b' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" data-drk="' + k + '" data-drv="' + v + '" onclick="' + fn + '">' + lab + (sub ? ' <small>' + esc(sub) + '</small>' : '') + '</button>';
       // The usual picks, with the live bot's and the one picked here among them.
       const picks = (k, list, lab, sub) => botListWith(botListWith(list, L[k]), B[k]).map(v => chip(B[k] === v, v ? lab(v) : 'Off', "demoRule('" + k + "'," + v + ")", k, v, v && sub && okRisk ? sub(v) : '')).join('');
-      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
+      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" aria-label="' + (DEMO_BOX[id] || '') + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
       const eff = (dv, dn, sub) => Math.abs(dv) < cfg.start * 1e-6 && !dn ? '<i>No effect here</i>' : '<b class="pl-' + (dv < 0 ? 'neg' : 'pos') + '">' + signedMoney(dv, cfg.cur, cfg.cur === 'INR' && Math.abs(dv) >= 100 ? 0 : 2) + '</b><i>' + (sub || (dn ? few(Math.abs(dn), (dn < 0 ? 'fewer' : 'more') + ' trade') : 'same trades')) + '</i>';
       const play = (o, b) => demoRun(rows, Object.assign({}, cfg, o, { bot: Object.assign({}, B, b) }));
       const did = (on, o, b) => { if (!run) return ''; if (!on) return '<i>Off</i>'; const r = play(o, b); return eff(run.total - r.total, T.length - r.trades.length); };
@@ -18957,7 +18965,7 @@
     function demoOwnRows(cfg, run) {
       const d = demoRaw(), sym = curSym(cfg.cur), R = [], m = v => money(v, cfg.cur, cfg.cur === 'INR' && Math.abs(v) >= 100 ? 0 : 2), few = (x, w) => Number(x).toLocaleString('en-US') + ' ' + w + (x === 1 ? '' : 's');
       const chip = (on, lab, fn, k, v, sub) => '<button type="button" class="dr-b' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" data-drk="' + k + '" data-drv="' + v + '" onclick="' + fn + '">' + lab + (sub ? ' <small>' + esc(sub) + '</small>' : '') + '</button>';
-      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
+      const box = (id, v, fn, w, more) => '<input type="number" id="' + id + '" aria-label="' + (DEMO_BOX[id] || '') + '" step="any" min="0" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" oninput="' + fn + '" style="width:' + w + 'px"' + (more || '') + '>';
       const add = (g, k, l, c, t, x, v) => R.push({ g, k, l, c, t: t || '', x: x || '', v }), pct = cfg.mode === 'pct', u1 = cfg.broker === 'coindcx' ? 'min order' : 'contract';
       add('', 'bot', 'Rules', '<span id="sigDemoBotForm" class="dr-c">' + demoFromChips(chip) + '</span>', 'Your own settings, with none of the live bot\'s limits.');
       add('', 'start', 'Starting balance', chip(cfg.cur === 'USD', '$', "demoSet('cur','USD')", 'cur', 'USD') + chip(cfg.cur === 'INR', '₹', "demoSet('cur','INR')", 'cur', 'INR') + box('sigDemoStart', d.start, "demoSet('start', this.value)", 110));
@@ -20151,7 +20159,7 @@
     const EST_BOX = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
     function estLongBox(box) {
       const e = estRaw();
-      return '<input type="number" id="sigEstN" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
+      return '<input type="number" id="sigEstN" aria-label="How long" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
         + '<select id="sigEstU" onchange="estSet(\'u\', this.value)" class="' + box + '">' + EST_UNITS.map(u => '<option value="' + u.k + '"' + (e.u === u.k ? ' selected' : '') + '>' + u.label + '</option>').join('') + '</select>';
     }
     function renderSigEstNow() {
@@ -33006,7 +33014,7 @@
         // a money setting is typed in the journal's currency and kept in USDT (4 decimals)
         const L = BOT_LIMITS[key], m = BOT_MONEY_KEYS.indexOf(key) !== -1, fx = m ? botFx() : 1, strat = m && key !== "risk";
         const shown = botNumOk(v) && !(strat && !v) ? +(v * fx).toFixed(m ? 2 : 4) : '';
-        const box = '<input type="number" inputmode="decimal" data-botfield="' + key + '" value="' + shown + '" min="' + +(L[0] * fx).toFixed(2) + '" max="' + +(L[1] * fx).toFixed(2) + '" step="' + (m && fx !== 1 ? 1 : L[2]) + '"'
+        const box = '<input type="number" inputmode="decimal" data-botfield="' + key + '" aria-label="' + esc(BOT_LABEL[key] || '') + '" value="' + shown + '" min="' + +(L[0] * fx).toFixed(2) + '" max="' + +(L[1] * fx).toFixed(2) + '" step="' + (m && fx !== 1 ? 1 : L[2]) + '"'
           + (strat ? ' placeholder="' + esc(botMoney(w.cfg.risk)) + '"' : '') + ' onchange="botSetNum(\'' + key + '\',this.value)" class="' + inp + (bad ? ' border-rose-500' : dk ? ' border-amber-500' : '') + '">', u = '<span class="text-slate-500">' + esc(m ? curSym(viewCur()) : unit || '') + '</span>';
         ctl = lim ? '<span class="bl-in">' + u + box + '</span>' : box + u;
       }
@@ -33925,6 +33933,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.35', pr: 393, title: 'The weekly check opens every page', date: '2026-12-31', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.', 'Signals: Move SL, Trail TP, Partial and SL change nothing while Exit at is on Scanner. The row now says so. After "see it" on a worst week or month, the way back to your Period is on the page again.'] },
       { v: '12.34', pr: 391, title: 'New version numbers, with dates', date: '2026-12-31', pts: ['Every update since the first one has a new number. A big update raises the first number (v12), a small update or fix the second (v12.1).', 'Each one shows its date and its old number, and the big ones are marked. Nothing else changed.'] },
       { v: '12.33', pr: 388, title: 'Phone alert when the journal is updated', date: '2026-12-31', was: 489, pts: ['Your phone gets a message when a new version is live, with its number and what changed, within about 15 minutes.', 'Several updates close together come as one message. Switch: Settings → Connections → Phone Alerts → Journal updates.'] },
       { v: '12.32', pr: 390, title: 'Phone: closed trades say why, and come twice', date: '2026-12-31', was: 488, pts: ['A closed trade says how it ended: SL hit, SL shift, Trail TP, TP, Partial, time exit, closed by hand or liquidated, with the price and R.', 'It comes a second time 10 minutes later ("Again: ..."). On 31 Dec a stop hit was sent and taken by ntfy at 20:30, but the iPhone never showed it.', 'If ntfy is busy the alert is tried three times. A trade closed at exactly its entry price is told too: before, it was left out.'] },
@@ -34785,7 +34794,13 @@
       f.innerHTML = '<div class="pl-fl" id="plSetLine">' + (b2 && !chgN ? '<span class="pl-f c2-nof"><i>Every filter at its default</i></span>' : '') + chips.map((c, i) => '<span class="pl-f' + (!c[2] || !i ? ' def' : '') + '"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
         + '<div class="pl-fbtn">' + (b2 ? '' : '<button type="button" id="plAllFilters" class="pl-btn ink" onclick="plToggleFilters()">' + (plFiltersOpen() ? 'Close filters' : 'All filters') + '</button>')
         + (fold ? '<button type="button" id="plSetShow" class="pl-btn" aria-expanded="' + !shut + '" aria-controls="plSetLine" onclick="plSetTap()">' + (shut ? 'Show settings' : 'Hide settings') + '</button>' : '')
-        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + plMcBtn() + '</div>' + plMcNote() + plGapNote() + plOlderNote();
+        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + plMcBtn() + '</div>' + plWorstNote() + plMcNote() + plGapNote() + plOlderNote();
+    }
+    // A worst week / month opened from the Demo account: say so on every page, with the way back to the Period it came from.
+    function plWorstNote() {
+      const w = sigWorstOn(); if (!w) return '';
+      const b = esc(worstBackTxt(w.back));
+      return '<div id="sigWorstNote" class="pl-older">Showing the worst ' + WORST_UNITS[w.u].word + ' of ' + b + ': <b>' + esc(w.txt) + '</b> · <button type="button" id="sigWorstBack" class="pl-a" onclick="sigWorstBack()">Back to ' + b + '</button></div>';
     }
     function plSetTap() { state.ui.sigSetShow = state.ui.sigSetShow !== true; save(); plHeadPaint(); const b = document.getElementById('plSetShow'); if (b) b.focus({ preventScroll: true }); }
     // The newest trade is over a week old though alerts kept coming: say so in every Period, with the filters that left them out.

@@ -101,6 +101,10 @@ function look(odd) {
   return out;
 }
 
+// The buttons that open a page inside a page: one mark per part of the journal (Backtest report, Breakdowns and Trade frequency have their own;
+// until v.489 only the first was known, so the pages behind the others were never opened).
+const PAGES = '[data-vwb],[data-cx],[data-bkb],[data-fq]';
+
 // Settings of the page itself, which show nothing but their own mark: how many processor cores a search uses.
 const QUIET = /^bsLanesSet\(/;
 
@@ -116,30 +120,30 @@ export async function walkPart(h, part, { until = Infinity, taps = true, patienc
   const main = { home: '#view-dashboard', analysis: '#view-analysis', calculator: '#view-calculator', settings: '#view-data' }[part] || '#view-signals';
   // What a page shows, to see whether a tap changed anything: its words, its charts and what is pressed.
   const shown = () => page.evaluate(r => { const v = document.querySelector(r); return v.innerText + [...v.querySelectorAll('svg path')].map(p => p.getAttribute('d')).join() + [...v.querySelectorAll('canvas')].filter(c => c.checkVisibility()).map(c => c.toDataURL().length).join() + [...v.querySelectorAll('input,select')].map(i => i.value + i.checked).join(); }, main);
+  const look1 = async where => { for (const x of await page.evaluate(look, ODD.source).catch(e => [{ kind: 'error', what: e.message.slice(0, 120) }])) put(x.kind, where, x.what); };
   const see = async where => {
-    pages++;
-    for (const x of await page.evaluate(look, ODD.source).catch(e => [{ kind: 'error', what: e.message.slice(0, 120) }])) put(x.kind, where, x.what);
+    pages++; await look1(where);
     // Under the row of page buttons there has to be something.
-    const under = await page.evaluate(r => {
-      const v = document.querySelector(r), bar = [...v.querySelectorAll('[data-vwb]')].filter(b => b.checkVisibility()).pop(), top = bar ? bar.getBoundingClientRect().bottom : v.getBoundingClientRect().top;
+    const under = await page.evaluate(([r, P]) => {
+      const v = document.querySelector(r), bar = [...v.querySelectorAll(P)].filter(b => b.checkVisibility()).pop(), top = bar ? bar.getBoundingClientRect().bottom : v.getBoundingClientRect().top;
       if ([...v.querySelectorAll('canvas,svg')].some(c => c.checkVisibility() && c.getBoundingClientRect().height > 60)) return 999;
       let n = 0, t; const w = document.createTreeWalker(v, 4);
       while (n < 60 && (t = w.nextNode())) { if (!t.textContent.trim() || !t.parentElement.checkVisibility()) continue; const g = document.createRange(); g.selectNodeContents(t); if (g.getBoundingClientRect().top >= top) n += t.textContent.trim().length; }
       return n;
-    }, main);
+    }, [main, PAGES]);
     if (under < 25) put('empty', where, 'opens to nothing');
     errors(where);
   };
   // Every switch on the page: tap one of its other choices, look for a change, and put it back.
   const press = async where => {
     if (!taps) return;
-    const L = await page.evaluate(r => {
+    const L = await page.evaluate(([r, P]) => {
       // A button is known by what it does: its onclick, or its data- mark.
       window.__scKey = b => b.getAttribute('onclick') || [...b.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join();
       const key = window.__scKey, on = b => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || b.classList.contains('on'), sets = new Map();
-      for (const b of document.querySelectorAll(r + ' button')) if (b.checkVisibility() && !b.disabled && key(b) && !b.hasAttribute('data-vwb') && !b.closest('.sig-panel') && (b.hasAttribute('aria-pressed') || b.closest('.pl-seg')) && !/save|remove|delete|clear|search|find|send|import|publish|to bot|\b0$/i.test(b.innerText.trim())) { const p = b.parentElement; sets.set(p, (sets.get(p) || []).concat(b)); }
+      for (const b of document.querySelectorAll(r + ' button')) if (b.checkVisibility() && !b.disabled && key(b) && !b.matches(P) && !b.closest('.sig-panel') && (b.hasAttribute('aria-pressed') || b.closest('.pl-seg')) && !/save|remove|delete|clear|search|find|send|import|publish|to bot|\b0$/i.test(b.innerText.trim())) { const p = b.parentElement; sets.set(p, (sets.get(p) || []).concat(b)); }
       return [...sets.values()].map(S => ({ was: key(S.find(on) || S[0]), n: ((S.find(on) || S[0]).innerText.match(/ (\d+)$/) || [])[1], one: S.filter(on).length === 1, go: S.filter(b => !on(b)).map(b => ({ c: key(b), t: (b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30) })) }));
-    }, main);
+    }, [main, PAGES]);
     const hit = c => page.evaluate(([r, c]) => { const b = [...document.querySelectorAll(r + ' button')].find(b => b.checkVisibility() && window.__scKey(b) === c); if (b) b.click(); return !!b; }, [main, c]);
     for (const s of L) {
       if (!s.one) continue;   // several at once, or none: a filter, not a switch
@@ -152,28 +156,38 @@ export async function walkPart(h, part, { until = Infinity, taps = true, patienc
         // "Not checked 27" beside "All 27": the same rows, so nothing has to change.
         const same = s.n !== undefined && (b.t.match(/ (\d+)$/) || [])[1] === s.n;
         if (!same && await shown() === a && !QUIET.test(b.c)) put('dead', where, b.t);
+        await look1(where + ' > ' + b.t);   // what the choice shows is looked at too, not only that something changed
         errors(where + ' > ' + b.t);
       }
       await hit(s.was); await rest();
     }
   };
   const pressed = new Set();
+  // The folded lines of a page, opened.
+  const folds = async at => {
+    const opened = await page.evaluate(r => {
+      let n = 0;
+      for (; n < 30; n++) { const x = [...document.querySelectorAll(r + ' [data-vwf][aria-expanded="false"]')].find(b => b.checkVisibility() && !b.__seen); if (!x) break; x.__seen = 1; x.click(); }
+      for (const d of document.querySelectorAll(r + ' details:not([open])')) if (d.checkVisibility() && !d.matches('.c2-dd,.menu')) { d.open = true; n++; }
+      return n;
+    }, main);
+    if (opened) { await rest(); await see(at); }
+  };
   // The page buttons of a section, one after the other, each with its folded lines opened.
   const views = async where => {
-    const V = await page.evaluate(r => [...document.querySelectorAll(r + ' [data-vwb]')].filter(b => b.checkVisibility()).map(b => ({ k: b.dataset.vwb, t: b.innerText.replace(/\s+/g, ' ').trim() })), main);
-    if (!V.length) { await see(where); await press(where); return; }
-    for (const v of V) {
+    const buttons = () => page.evaluate(([r, P]) => [...document.querySelectorAll(r + ' :is(' + P + ')')].filter(b => b.checkVisibility()).map(b => { const a = [...b.attributes].find(a => P.includes('[' + a.name + ']')); return { q: `[${a.name}="${a.value}"]`, t: b.innerText.replace(/\s+/g, ' ').trim().slice(0, 30) }; }), [main, PAGES]);
+    const V = await buttons(), done = new Set();
+    if (!V.length) { await see(where); await press(where); await folds(where); return; }
+    // A button can bring a second row of them (Backtest report > When > By year): those are opened next.
+    for (let v; (v = V.shift());) {
       if (over()) return;
-      const at = where + ' > ' + v.t;
-      await page.evaluate(([r, k]) => { const b = [...document.querySelectorAll(r + ' [data-vwb]')].find(b => b.checkVisibility() && b.dataset.vwb === k); if (b) b.click(); }, [main, v.k]);
+      if (done.has(v.q)) continue;
+      done.add(v.q);
+      const at = v.at || where + ' > ' + v.t;
+      await page.evaluate(([r, q]) => { const b = [...document.querySelectorAll(r + ' ' + q)].find(b => b.checkVisibility()); if (b) b.click(); }, [main, v.q]);
       await rest(); await see(at); await press(at);
-      const opened = await page.evaluate(r => {
-        let n = 0;
-        for (; n < 30; n++) { const x = [...document.querySelectorAll(r + ' [data-vwf][aria-expanded="false"]')].find(b => b.checkVisibility() && !b.__seen); if (!x) break; x.__seen = 1; x.click(); }
-        for (const d of document.querySelectorAll(r + ' details:not([open])')) if (d.checkVisibility() && !d.matches('.c2-dd,.menu')) { d.open = true; n++; }
-        return n;
-      }, main);
-      if (opened) { await rest(); await see(at); }
+      for (const n of (await buttons()).reverse()) if (!done.has(n.q) && !V.some(x => x.q === n.q)) V.unshift({ ...n, at: at + ' > ' + n.t });
+      await folds(at);
     }
   };
   const each = async (get, set, name) => { for (const x of await page.evaluate(get)) { if (over()) return; await page.evaluate(set, x.k); await rest(); await views(name + ' > ' + x.t); } };
@@ -189,7 +203,7 @@ export async function walkPart(h, part, { until = Infinity, taps = true, patienc
     await page.evaluate(() => switchTab('data')); await rest();
     await each(() => SET_SECS.map(x => ({ k: x.k, t: x.label })), k => { setSetSec(k); document.querySelectorAll('#view-data details').forEach(d => { d.open = true; }); }, 'Settings');
   } else if (part === 'calculator') {
-    await page.evaluate(() => switchTab('calculator')); await rest(); await see('Calculator'); await press('Calculator');
+    await page.evaluate(() => switchTab('calculator')); await rest(); await views('Calculator');
   } else {
     await page.evaluate(k => { switchTab('signals'); setSigKind(k); }, part); await rest();
     if (part === 'auto') await each(() => [0, 1, 2].map(k => ({ k, t: ['Now', 'Results', 'Setup'][k] })), k => c2BotGrp(k), 'Auto trade');
