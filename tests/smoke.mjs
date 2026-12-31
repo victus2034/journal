@@ -15984,8 +15984,9 @@ async function botSettingsRun(seed) {
     const m1 = (puts[n2] || { settings: {} }).settings, was1 = JSON.parse(file0)[0], now1 = (m1.custom || [])[0] || {}, rest1 = o => { const y = Object.assign({}, o); delete y.custom; return JSON.stringify(y); };
     check(puts.length === n2 + 1 && m1.custom.length === 1 && now1.id !== was1.id && now1.bot.id === now1.id && now1.bot.target === 3 && now1.bot.grade.join() === 'A' && now1.slot === 1 && now1.bot.partQ === was1.bot.partQ && rest1(m1) === rest1(added), 'Match it writes the slot\'s rules, nothing else: ' + JSON.stringify(m1).slice(0, 300));
     // The page takes the change in once the write has answered: that is waited for, not a fixed time (a slow machine needed more).
-    await page.waitForFunction(id => !('custom' in botDraftSet()) && (botStratTime(id) || {}).to > 0, id1, { timeout: 5000 }).catch(() => {}); await redraw();
-    check(!(await hasBox()) && await page.evaluate(() => botDraftSet().risk === 3 && !('custom' in botDraftSet())) && await page.evaluate(id => (botStratTime(id) || {}).to > 0, id1), 'then no box, the other draft change stays, the old one is under Previous');
+    await page.waitForFunction(id => !('custom' in botDraftSet()) && (botStratTime(id) || {}).to > 0, id1, { timeout: 20000 }).catch(() => {}); await redraw();
+    const after1 = await page.evaluate(id => ({ risk: botDraftSet().risk, custom: 'custom' in botDraftSet(), time: botStratTime(id), hist: ((state.ui.botHist || {}).list || []).map(v => [v.at, ((v.set || {}).custom || []).map(x => x.id).join()]) }), id1), box1 = await hasBox() ? await lockBox() : '';
+    check(!box1 && after1.risk === 3 && !after1.custom && (after1.time || {}).to > 0, 'then no box, the other draft change stays, the old one is under Previous: ' + box1.slice(0, 200) + ' ' + JSON.stringify(Object.assign({}, after1, { time: after1.time && { from: after1.time.from, to: after1.time.to } })));
 
     await page.evaluate(() => { state.ui.botDraft = null; botSetMemo = null; openSettings('bot', 'strats'); });
     // a write that fails keeps both in the draft
