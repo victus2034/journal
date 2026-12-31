@@ -142,6 +142,10 @@ browser.newContext = async o => {
     };
     // Home and Analysis show one view at a time too: opens it (Home: now open last goal cal day week time tags; Analysis: a section and its view).
     window.tHome = k => { if (state.ui.tab !== 'dashboard') switchTab('dashboard'); vwSet('dash', k); };
+    // A view of Best settings on the screen (best chg aim cmp fair wf near days each all top ...; sub: which of its small buttons), its words.
+    // Best settings > Each setting: its rows (tr[data-bs], tr[data-bsavg]) from every group, as they were drawn.
+    window.tEach = () => ['0', '1', '2'].flatMap(g => { tBest('each', { each: g }); if ((BS.sub || {}).each !== g || !document.querySelector('#sigBest [data-bsub="each:' + g + '"]')) return []; return [...document.querySelectorAll('#sigBestTable tbody tr')].map(tr => tr.cloneNode(true)); });
+    window.tBest = (k, sub) => { if (sub) BS.sub = Object.assign({}, BS.sub, sub); state.ui.sigSec = 'best'; renderAll(); vwSet('best', k); return document.getElementById('sigBest').innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim(); };
     window.tAn = (s, k) => { switchTab('analysis'); setAnSec(s); if (k) vwSet('an_' + s, k); };
     // The Backtest report's view (sum growth falls sizes big runs years months days hours cal side by cut btc coins ends stops thin wide), its words.
     window.tCx = k => { state.ui.plCx = k; state.ui.sigSec = 'report'; renderAll(); return document.getElementById('plCx').innerText.replace(/\s+/g, ' '); };
@@ -2889,7 +2893,7 @@ async function reportChartsRun(seed) {
         ['Now 14 trades · +6.90R · +0.49R each · worst fall −5.10R', 'Without Hour: 12 – 18 they made −1.10R · the rest: 7 trades · +8.00R · +1.14R each · worst fall −3.00R'], ['Nothing (now) — — +6.90 +0.49 −5.10', 'Stop: 0.5 - 0.75% 10 −5.60 +12.50 +3.13 0.00', 'Hour: 12 – 18 7 −1.10 +8.00 +1.14 −3.00'], '.++'],
       // Tables: the 95% ranges are Student's t on 13 days (±2.179 × 0.549, the error with the two trades of 5 Nov added up as one day) and Wilson's for 6 wins of 14; ten weeks have a trade, four of them up.
       sum: ['Too few to tell: only 14 trades, needs 30+.', { Sample: 'Too few to trust · 14 | under 30 results: one or two trades swing it', 'Average R, 95% range': '−0.70R to +1.69R | average +0.49R: could still be zero', 'Win rate, 95% range': '21% to 67% | now 43% · break-even 28% at this payoff', 'First half · second half': '+0.20R · +0.79R | 7 · 7 alerts per half: same sign in both halves', 'Months · weeks in profit': '2 of 4 · 4 of 10 | net R above zero', 'Still open': '0 | nothing waiting' }, [], [], '',
-        ['Fill rate 100.0% 14 filled, 0 not', 'R a week +0.38R over 18 weeks', 'Average win +2.33R 6 trades', 'Average loss −0.89R 8 trades', 'Payoff ratio 2.63 average win / average loss · needs 28% wins to break even', 'Recovery factor 1.35 total / worst fall · longest 7 alerts under a high', 'Streaks 4 W · 6 L most wins and most losses in a row', 'Best / worst +5.00 / −1.00 R, single trade', 'Spread (SD) 1.96R how far results swing · SQN 0.94 weak', 'Alerts a day 0.1 in this view · 128 days']],
+        ['Fill rate 100.0% 14 filled, 0 not', 'Price move +27.89% +1.99% a trade · entry to exit, no leverage', 'R a week +0.38R over 18 weeks', 'Average win +2.33R 6 trades', 'Average loss −0.89R 8 trades', 'Payoff ratio 2.63 average win / average loss · needs 28% wins to break even', 'Recovery factor 1.35 total / worst fall · longest 7 alerts under a high', 'Streaks 4 W · 6 L most wins and most losses in a row', 'Best / worst +5.00 / −1.00 R, single trade', 'Spread (SD) 1.96R how far results swing · SQN 0.94 weak', 'Alerts a day 0.1 in this view · 128 days']],
       // 13 days with a trade in 128. The waits between them: 2 9 18 2 5 10 7 13 12 23 2 11, then 13 to today; a year's row cuts them at New Year.
       freq: ['A trade comes about every 10 days: 14 trades on 13 of 128 days, one at a time.', { 'Right now': '13 days without a trade | the last one came on 25 Feb 2026', 'Usual wait': '9.5 days | 50% of the waits are 9.5 days or less', 'Trades a week': '0.8 | 14 trades in 128 days', 'Coins': '14 | every one had a trade', 'Busiest month': '5 trades | Dec 2025', 'Months with no trade': '1 of 5 | Mar 2026', 'Usual time': '05:30 | 50% come at the daily close' }, [], [], '',
         ['Overall every 9.8 days 3.3 a month 14 14 13 of 128 1.1 23 days 20 Jan – 12 Feb 2026', 'In each year', '2025 every 7.4 days 4.6 a month 9 5-9 8 of 59 1.1 18 days 14 Nov – 2 Dec', '2026 every 14 days 2.2 a month 5 9-14 5 of 69 1.0 23 days 20 Jan – 12 Feb']],
@@ -10052,7 +10056,7 @@ async function proLapRun() {
     check(rep.rows === 2, 'Break down by side: 2 rows, got ' + rep.rows);
     // Report: the ten numbers the header above does not show, each once (v.365: the More numbers fold held the header's own six again).
     const fold = await page.evaluate(() => { plCxSet('sum'); const all = [...document.querySelectorAll('#plSumT tbody tr')].map(x => x.cells[0].textContent.trim()), top = [...document.querySelectorAll('#plHead .pl-kpi .pl-l')].map(x => x.textContent.trim()); return { all: all.join(), twice: all.filter((l, i) => all.indexOf(l) !== i || top.includes(l)).join() }; });
-    check(fold.all === 'Fill rate,R a week,Average win,Average loss,Payoff ratio,Recovery factor,Streaks,Best / worst,Spread (SD),Alerts a day' && !fold.twice, 'report numbers, none of the header\'s again: ' + JSON.stringify(fold));
+    check(fold.all === 'Fill rate,Price move,R a week,Average win,Average loss,Payoff ratio,Recovery factor,Streaks,Best / worst,Spread (SD),Alerts a day' && !fold.twice, 'report numbers, none of the header\'s again: ' + JSON.stringify(fold));
     // Only the view on screen is worked out (v.367; before, the report was one page of folds drawn as they opened).
     const lazy = await page.evaluate(() => ['ends', 'thin', 'stops', 'coins'].map(k => { const real = PL_CXV[k]; let n = 0; PL_CXV[k] = (...a) => { n++; return real(...a); }; plCxSet('sum'); renderSignalsTable(); const shut = n; plCxSet(k); const open = n - shut; PL_CXV[k] = real; return k + ' ' + shut + (open >= 1 ? ' drawn' : ' missing'); }).join());
     check(lazy === 'ends 0 drawn,thin 0 drawn,stops 0 drawn,coins 0 drawn', 'a view is worked out when it is opened: ' + lazy);
@@ -13769,32 +13773,32 @@ async function bestSettingsOptionsRun() {
     const modes = await page.evaluate(async () => {
       const J = JSON.stringify, out = { bad: [] };
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'fib', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '', sigChan: '', sigMarket: '', sigAsset: '', sigCoins: '', mktFilter: '', mvFilter: '', sigTgt: '', sigHold: 'tp', sigSl: { mode: '' }, sigEarly: 0, sigStop: { mode: 'off' }, sigPart: { q: 0, beQ: 0 }, sigTrail: { on: false }, sigLvl: '', sigLvlOff: [], sigTlType: '' });
-      delete state.ui.bsOpt; sigFixCoins = true; renderSignalsTable();
+      delete state.ui.bsOpt; sigFixCoins = true; tBest('may');
       // One row per setting with what you have now and Stays / May change (lakky, 2026-12-03: "more simple like what
       // will change and what not ... test on 1d and but do not fix with specific type"): Channel, Market and Type stay by
       // default (fib has no Type), the rest may change.
       out.chips = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].map(b => b.dataset.bsinc).join();
       out.keep0 = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].filter(b => b.dataset.keep === '1').map(b => b.dataset.bsinc + '=' + b.textContent).join(' | ');
-      out.sum0 = (document.getElementById('sigBestKeepSum') || {}).textContent || '';
+      out.sum0 = (document.getElementById('sigBestKeepSum') || {}).textContent || ''; out.may0 = tBest('may');
       // Options saved before this (no v): Channel and Market stay once, the rest as saved.
       const old = JSON.parse(JSON.stringify(state)); old.ui.bsOpt = { mode: 'all', rank: 'tot', off: ['sl', 'chan'] };
       out.mig = JSON.stringify(sanitizeState(old).ui.bsOpt);
       const again = JSON.parse(JSON.stringify(state)); again.ui.bsOpt = { v: 2, mode: 'all', rank: 'tot', off: [] };
       out.mig2 = JSON.stringify(sanitizeState(again).ui.bsOpt.off);
       // Trendlines: Type stays too (all types, not one picked for you).
-      state.ui.sigKind = 'trendline'; renderSignalsTable();
+      state.ui.sigKind = 'trendline'; tBest('may');
       out.keepTl = [...document.querySelectorAll('#sigBestCtl [data-bsinc]')].filter(b => b.dataset.keep === '1').map(b => b.dataset.bsinc).join();
-      state.ui.sigKind = 'fib'; renderSignalsTable();
+      state.ui.sigKind = 'fib'; tBest('may');
       document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off1 = bsOpt().off.join();
       document.querySelector('#sigBestCtl [data-bsinc="part"]').click(); out.off2 = bsOpt().off.join();
-      document.querySelector('#sigBestCtl [data-bsgrp="filters"][data-on="0"]').click(); out.offRules = bsOpt().off.join();
-      out.grpTxt = (document.getElementById('sigBestCtl') || {}).textContent || '';
-      document.querySelector('#sigBestCtl [data-bsgrp="filters"][data-on="1"]').click(); out.offBack = bsOpt().off.join();
-      document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="0"]').click(); out.offRules2 = bsOpt().off.join();
-      document.querySelector('#sigBestCtl [data-bsgrp="rules"][data-on="1"]').click();
+      document.querySelector('#sigBest [data-bsgrp="filters"][data-on="0"]').click(); out.offRules = bsOpt().off.join();
+      out.grpTxt = [...document.querySelectorAll('#sigBestCtl .pl-mut')].map(e => (e.textContent.match(/^(\d+) of (\d+) may change/) || []).slice(1).join('/')).filter(Boolean).join();
+      document.querySelector('#sigBest [data-bsgrp="filters"][data-on="1"]').click(); out.offBack = bsOpt().off.join();
+      document.querySelector('#sigBest [data-bsgrp="rules"][data-on="0"]').click(); out.offRules2 = bsOpt().off.join();
+      document.querySelector('#sigBest [data-bsgrp="rules"][data-on="1"]').click();
       out.sum1 = (document.getElementById('sigBestKeepSum') || {}).textContent || '';
       const off = ['sl', 'early', 'part', 'stop', 'chan', 'coins', 'btcmv', 'asset', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx', 'lp'], base = bsSnap();
-      state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', off }; BS.count = null; renderBestCard();
+      state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'tot', off }; BS.count = null; tBest('may');
       // The count is filled in just after the card is drawn (a redraw never waits for it).
       out.counting = (document.getElementById('sigBestCount') || {}).textContent || '';
       for (let i = 0; i < 100 && /Counting/.test((document.getElementById('sigBestCount') || {}).textContent || 'Counting'); i++) await new Promise(r => setTimeout(r, 50));
@@ -13802,7 +13806,7 @@ async function bestSettingsOptionsRun() {
       out.countTxt = (document.getElementById('sigBestCount') || {}).textContent || '';
       await bsRun(); const a = BS.res;
       out.all = { mode: a.mode, every: a.every, tot: a.combo.st.tot, n: a.combo.st.n, rules: cnt.rules };
-      out.kept = (document.getElementById('sigBestKept') || {}).textContent || ''; out.optLine = bsOptLine();
+      out.kept = tBest('may'); out.optLine = bsOptLine();
       // Nothing crossed out moved, in the answer or anywhere in the top list.
       a.top.forEach((t, i) => off.forEach(id => { const d = BS_DIMS.find(x => x.id === id); if (String(d.key(t.cfg)) !== String(d.key(base))) out.bad.push('#' + (i + 1) + ' changed ' + id + ' (crossed out)'); }));
       // By hand: every way to play x every set of alerts, each scored; none with enough trades beats the answer.
@@ -13917,7 +13921,7 @@ async function bestSettingsOptionsRun() {
         out.blind = { quick: cnt(seen.quick), deep: cnt(seen.deep) }; }
       // Best = average R a trade: the top list goes by it, and its first beats the Total R answer on it.
       state.ui.bsOpt = { wd: 1, mode: 'all', rank: 'avg', off }; await bsRun(); const v = BS.res;
-      out.avg = { first: v.combo.st.avg, totFirst: a.combo.st.avg, head: (document.getElementById('sigBestAnswer') || {}).innerText || '' };
+      out.avg = { first: v.combo.st.avg, totFirst: a.combo.st.avg, head: tBest('best') };
       v.top.forEach((t, i) => { if (i && t.st.avg > v.top[i - 1].st.avg + 1e-9) out.bad.push('avg: #' + (i + 1) + ' beats #' + i); });
       delete state.ui.bsOpt; BS.count = null; save();
       return out;
@@ -13930,13 +13934,13 @@ async function bestSettingsOptionsRun() {
     check(modes.sqn && modes.sqn.mode === 'all' && Math.abs(modes.sqn.got - modes.sqn.byHand) < 1e-6 && modes.sqn.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Quality (SQN): Every mix = the best by hand, the top list in its order: ' + JSON.stringify(modes.sqn));
     check(modes.win && modes.win.mode === 'all' && modes.win.label === 'Win rate' && isFinite(modes.win.got) && Math.abs(modes.win.got - modes.win.byHand) < 1e-6 && modes.win.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9) && modes.win.small[0] < modes.win.small[1], 'Win rate: Every mix = the best by hand, the top list in its order, a few lucky trades rank low: ' + JSON.stringify(modes.win));
     check(modes.sure && isFinite(modes.sure.got) && modes.sure.top.every((v, i, x) => !i || v <= x[i - 1] + 1e-9), 'Sure R: the top list in its order: ' + JSON.stringify(modes.sure));
-    check(modes.keep0 === 'wide=Wide SLoffStays | chan=ChannelAll channelsStays | cap=Max tradesOffStays | one=One trade per coinOffStays | niftyvol=Nifty volatilitynot used here (Indian alerts only)Stays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Wide SL off · Channel All channels · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\s*May change: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Level, BTC day, BTC move$/.test(modes.sum0)
+    check(modes.keep0 === 'wide=Wide SLoffStays | chan=ChannelAll channelsStays | dow=WeekdayAll daysStays | news=News tradesNo trades ±15 min of newsStays | cap=Max tradesOffStays | one=One trade per coinOffStays | niftyvol=Nifty volatilitynot used here (Indian alerts only)Stays | ema=EMAOffStays | vol=BTC volatilityOffStays | adx=ADXOffStays | lp=Losing phaseOff'+'Stays' && /^Stays as now:\s*Wide SL off · Channel All channels · Max trades Off · One trade per coin Off · Weekday All days · News trades No trades ±15 min of news · EMA Off · BTC volatility Off · ADX Off · Losing phase Off\./.test(modes.sum0) && /It may change \d+ of 26 settings: Exit at, SL, Early entry, Move SL, Partial, Trail TP, Hold, Assets, Coins, Level, .*BTC day, BTC move/.test(modes.may0)
       && /Stays as now:\s*nothing, every setting may change/.test(modes.sum1)
-      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'wide,chan,type,cap,one,niftyvol,dow,grade,news,ema,vol,adx,lp',
-      'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
-    check(/^🔒 Stayed as you have it: (?:Wide SL .+ · )?SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+$/.test(modes.kept) && /^Every mix · best = Total R(?: · fall under \d+%)? · \d+ of \d+ may change$/.test(modes.optLine),
+      && modes.mig === JSON.stringify({ mode: 'all', rank: 'tot', off: ['sl', 'chan', 'mkt', 'type', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'], v: 3, floor: 'near' }) && modes.mig2 === JSON.stringify(["dow", "grade", "news", "ema", "vol", "adx"]) && modes.keepTl === 'wide,chan,type,dow,grade,news,cap,one,niftyvol,ema,vol,adx,lp',
+      'Channel and Market stay by default, rows and the two lists say what changes and what not, old options get them once: ' + JSON.stringify([modes.keep0, modes.sum0, modes.may0.slice(0, 700), modes.sum1, modes.mig, modes.mig2, modes.keepTl]));
+    check(/Stays as now: SL .+ · Early entry .+ · Move SL .+ · Partial .+ · Channel All channels · Assets .+ · Coins .+ · Max trades .+ · BTC move .+ · Weekday .+ · News trades .+ · EMA .+ · BTC volatility .+ · ADX .+/.test(modes.kept) && /^Every mix · best = Total R(?: · fall under \d+%)? · \d+ of \d+ may change$/.test(modes.optLine),
       'the answer names what stayed, with its value: ' + modes.kept + ' / ' + modes.optLine);
-    check(modes.chips === 'tgt,wide,sl,early,stop,part,trail,hold,chan,asset,coins,lvls,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.off1 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp,part' && modes.off2 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp' && modes.offRules === 'wide,mkt,type,grade,chan,asset,coins,lvls,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.offBack === 'wide,mkt,type,grade' && modes.offRules2 === 'mkt,type,grade,tgt,wide,sl,early,stop,part,trail,hold' && /Which alerts\s*0 of 18/.test(modes.grpTxt), 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
+    check(modes.chips === 'tgt,wide,sl,early,stop,part,trail,hold,chan,asset,coins,lvls,stocks,dow,news,btc,cap,one,btcmv,nifty,niftymv,niftyvol,ema,vol,adx,lp' && modes.off1 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp,part' && modes.off2 === 'wide,chan,mkt,type,cap,one,dow,grade,news,ema,vol,adx,niftyvol,lp' && modes.offRules === 'wide,mkt,type,grade,chan,asset,coins,lvls,btc,cap,one,btcmv,stocks,nifty,niftymv,niftyvol,dow,news,ema,vol,adx,lp' && modes.offBack === 'wide,mkt,type,grade' && modes.offRules2 === 'mkt,type,grade,tgt,wide,sl,early,stop,part,trail,hold' && modes.grpTxt === '7/8,0/7,0/11', 'a chip per setting turns it off and back; each group has All / None: ' + JSON.stringify([modes.grpTxt, modes.chips, modes.off1, modes.off2, modes.offRules, modes.offBack, modes.offRules2]));
     check(modes.all.mode === 'all' && !modes.all.every.over && modes.all.every.mixes === modes.all.every.nRules * modes.all.every.nSets && modes.all.every.nRules === modes.all.rules && new RegExp(modes.all.rules + ' ways to play').test(modes.countTxt) && /Counting the mixes/.test(modes.counting), 'Every mix tries every mix, counted before it runs: ' + JSON.stringify([modes.all, modes.counting, modes.countTxt.slice(0, 120)]));
     check(modes.byHand.tried === modes.all.every.mixes && Math.abs(modes.byHand.best - modes.all.tot) < 1e-9 && modes.deep <= modes.all.tot + 1e-9 && modes.quick[0] === 'quick' && modes.quick[1] <= modes.all.tot + 1e-9, 'Every mix = the best of each mix scored by hand; Deep and Quick never beat it: ' + JSON.stringify([modes.byHand, modes.all.tot, modes.deep, modes.quick]));
     check(modes.lpEvery.mode === 'all' && !modes.lpEvery.over && modes.lpEvery.mixes === modes.lpEvery.tried && modes.lpEvery.lpSets >= 3 && isFinite(modes.lpEvery.best) && Math.abs(modes.lpEvery.best - modes.lpEvery.got) < 1e-9, 'Every mix tries the Losing phase too, = the best by hand: ' + JSON.stringify(modes.lpEvery));
@@ -13949,9 +13953,8 @@ async function bestSettingsOptionsRun() {
       const r = BS.res, o = {};
       state.ui.sigPeriod = { mode: 'custom', from: '2026-10-18', to: '2026-10-25' }; renderSignalsTable();
       // Prices the search did not need are read first ("reading prices…"), then the line is drawn again.
-      o.reading = !!document.querySelector('#sigBestPer[data-reading]');
-      for (let i = 0; i < 300 && document.querySelector('#sigBestPer[data-reading]'); i++) await new Promise(res => setTimeout(res, 100));
-      o.stale = !!document.getElementById('sigBestStale'); o.line = (document.getElementById('sigBestPer') || {}).innerText || '';
+      for (let i = 0; i < 300 && /reading prices…/.test(tBest('base')); i++) await new Promise(res => setTimeout(res, 100));
+      o.stale = !!document.getElementById('sigBestStale'); o.line = tBest('base');
       const was = {}; BS_KEYS.forEach(k => { was[k] = state.ui[k]; state.ui[k] = JSON.parse(JSON.stringify(r.combo.cfg[k])); });
       sigFixCoins = true; renderSignalsTable();
       for (let i = 0, quiet = 0; i < 400 && quiet < 3; i++) { await new Promise(res => setTimeout(res, 150)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { quiet = 0; continue; } quiet++; renderSignalsTable(); }
@@ -13959,12 +13962,13 @@ async function bestSettingsOptionsRun() {
       o.want = 'best mix ' + (rows.length ? rfmt(rows.reduce((t, x) => t + x.o.r, 0)) + ' on ' + rows.length + ' trade' + (rows.length === 1 ? '' : 's') : 'no trades');
       BS_KEYS.forEach(k => { if (was[k] === undefined) delete state.ui[k]; else state.ui[k] = was[k]; });
       state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; renderSignalsTable();
-      o.stale2 = !!document.getElementById('sigBestStale'); o.line2 = !!document.getElementById('sigBestPer');
-      o.view = (document.getElementById('sigBestView') || {}).innerText || ''; o.how = (document.querySelector('#sigBest [data-fold="how"]') || {}).textContent || '';
+      o.stale2 = !!document.getElementById('sigBestStale'); o.line2 = /In your Period/.test(tBest('base'));
+      o.view = tBest('best'); o.how = (document.querySelector('#sigBest [data-fold="how"]') || {}).textContent || '';
+      o.today = fmtDayYr(todayDay());
       return o;
     });
     check(!per.stale && !per.stale2 && per.line.includes('In your Period 2026-10-18 to 2026-10-25 only: ' + per.want) && /the search itself reads all dates/.test(per.line) && !per.line2, 'a new Period keeps the search, its line = the tab in that Period, none on All: ' + JSON.stringify(per));
-    check(new RegExp('all dates \\(2026-10-1\\d to ' + today + '\\)').test(per.view), 'the card says it read all dates: ' + per.view.slice(0, 160));
+    check(new RegExp('all dates \\(1\\d Oct(?: 2026)? to ' + per.today + '\\)').test(per.view), 'the card says it read all dates: ' + per.view.slice(0, 160));
   });
 }
 
@@ -14913,10 +14917,10 @@ async function bestSettingsViewsRun() {
       await bsRun();
       const r = BS.res;
       if (!r || r.err || r.tooFew) return { err: r ? r.err || 'too few: ' + r.universe : 'no result' };
-      const row = id => document.querySelector('#sigBestTable tr[data-bs="' + id + '"]'), txt = id => row(id).textContent.replace(/\s+/g, ' ');
-      const out = { inView, universe: r.universe, head: document.getElementById('sigBestView').innerText, coins: txt('coins'), coinsUse: !!row('coins').querySelector('button'), coinsOnly: row('coins').dataset.only === '1',
+      const E = tEach(), row = id => E.find(x => x.dataset.bs === id), txt = id => row(id).textContent.replace(/\s+/g, ' ');
+      const out = { inView, universe: r.universe, head: tBest('base'), coins: txt('coins'), coinsUse: !!row('coins').querySelector('button'), coinsOnly: row('coins').dataset.only === '1',
         mkt: r.dims.some(d => d.id === 'mkt'), chan: r.dims.find(d => d.id === 'chan').opts.map(o => o.label).join(', '), stop: txt('stop'), comboCoins: r.combo.lines.some(x => x.id === 'coins'),
-        avgNowUse: [...document.querySelectorAll('#sigBestTable tr[data-bsavg]')].filter(tr => /\(now\)/.test(tr.textContent) && tr.querySelector('button')).length, stale0: !!document.getElementById('sigBestStale'), bad: [] };
+        avgNowUse: E.filter(x => x.dataset.bsavg).filter(tr => /what you have/.test(tr.textContent) && tr.querySelector('button')).length, stale0: !!document.getElementById('sigBestStale'), bad: [] };
       // Every Use on the card (each row's best, best Avg R, the combination) and the out-of-sample settings.
       const cfgs = [['combination', r.combo.cfg, r.combo.st.n], ['out of sample', r.oos.cfg, null]];
       r.dims.forEach(d => { [d.bestTot, d.bestAvg].forEach(b => { if (b && !b.now && !d.only) cfgs.push([d.label + ': ' + b.label, b.cfg, b.st.n]); }); });
@@ -14929,12 +14933,12 @@ async function bestSettingsViewsRun() {
         if (!sigView.pairs.length || sigView.empty) out.bad.push(name + ': empty view');
         if (document.getElementById('sigStopWarn') || document.getElementById('sigPartWarn')) out.bad.push(name + ': the tab warns a rule never fires');
       }
-      out.uses = cfgs.length; out.stale1 = !!document.getElementById('sigBestStale');
+      out.uses = cfgs.length; tBest('best'); out.stale1 = !!document.getElementById('sigBestStale');
       return out;
     });
     check(!ind.err, 'Indian trendline search: ' + ind.err);
     if (!ind.err) {
-      check(ind.universe === ind.inView && ind.universe >= 60 && new RegExp('^' + ind.universe + ' trendline alerts in view \\(Channel All Indian channels · Max trades Off').test(ind.head) && !/Coins/.test(ind.head), 'the search starts from the alerts in view and says which: ' + JSON.stringify([ind.inView, ind.universe, ind.head.slice(0, 110)]));
+      check(ind.universe === ind.inView && ind.universe >= 60 && new RegExp('Alerts searched ' + ind.universe + ' trendline alerts \\(Channel All Indian channels · Max trades Off').test(ind.head) && !/Coins/.test(ind.head), 'the search starts from the alerts in view and says which: ' + JSON.stringify([ind.inView, ind.universe, ind.head.slice(ind.head.indexOf('Alerts searched'), ind.head.indexOf('Alerts searched') + 200)]));
       check(ind.coinsOnly && !ind.coinsUse && /not used: no crypto alerts in this view/.test(ind.coins) && !ind.comboCoins, 'Indian market: Coins has nothing to try, no Use, and is left out of the combination: ' + JSON.stringify([ind.coins.slice(0, 70), ind.coinsUse, ind.comboCoins]));
       check(!ind.mkt && !/CRYPTO/.test(ind.chan) && /^All Indian channels/.test(ind.chan), 'Market and Channel options: ' + JSON.stringify([ind.mkt, ind.chan]));
       check(/off \(BE at 1% never fires/.test(ind.stop) && ind.avgNowUse === 0, 'Now says the Move SL cannot fire; no Use on the settings you already have: ' + JSON.stringify([ind.stop.slice(0, 80), ind.avgNowUse]));
@@ -14990,9 +14994,9 @@ async function bestSettingsViewsRun() {
     const few = await page.evaluate(async () => {
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'fib', sigAsset: '', sigMarket: 'crypto', sigChan: 'CRYPTO 1D', sigCoins: 'dcx', sigTgt: '1R', sigStop: { mode: 'off' }, sigTrail: { on: false }, sigLvlOff: [], sigLvl: '', sigPeriod: { mode: 'custom', from: '2026-10-10', to: '2026-10-25' }, sigDay: '' }); sigFixCoins = true; renderSignalsTable();
       await bsRun();
-      return { few: !!(BS.res && BS.res.tooFew), n: BS.res && BS.res.universe, view: sigView.pairs.length, txt: (document.getElementById('sigBestFew') || {}).innerText || '' };
+      return { few: !!(BS.res && BS.res.tooFew), n: BS.res && BS.res.universe, view: sigView.pairs.length, txt: tBest('best') };
     });
-    check(few.few && few.n === few.view && few.n > 0 && few.n < 20 && /CRYPTO 1D/i.test(few.txt) && new RegExp('all dates \\(2026-10-\\d\\d to ' + today + '\\)').test(few.txt) && /too few to search \(20 needed\), even over all dates/.test(few.txt), 'a thin view is not searched: ' + JSON.stringify(few));
+    check(few.few && few.n === few.view && few.n > 0 && few.n < 20 && /CRYPTO 1D/i.test(few.txt) && /all dates \(\d+ Oct(?: 2026)? to /.test(few.txt) && /too few to search \(20 needed\), even over all dates/.test(few.txt), 'a thin view is not searched: ' + JSON.stringify(few));
     // 10) A small view (20-59 alerts) is searched (lakky, 2026-11-27: CRYPTO 1D fib, Coins CoinDCX, Period 1 Month = 34
     // alerts said "too few to search (60 needed)"), with the bars scaled to it and a small-sample note. Over all dates:
     // the Period (10-19 Oct) lists fewer. His rules: entry 0.15% early, Trail TP, 75% off at +2R.
@@ -15005,9 +15009,9 @@ async function bestSettingsViewsRun() {
       await bsRun();
       const r = BS.res;
       if (!r || r.err || r.tooFew) return { err: r ? r.err || 'too few: ' + r.universe : 'no result' };
-      return { inView, universe: r.universe, small: !!r.small, minN: r.minN, minTrain: r.minTrain, luckMin: r.luckMin, allN, split: r.split, rows: document.querySelectorAll('#sigBestTable tbody tr[data-bs]').length,
-        picks: r.dims.filter(d => d.bestTot).length, under: r.dims.filter(d => d.bestTot && d.bestTot.st.n < r.minN).map(d => d.id), combo: r.combo.st.n, hasOos: !!document.getElementById('sigBestOos'),
-        note: (document.getElementById('sigBestSmall') || {}).innerText || '', widen: !!document.getElementById('sigBestWiden') };
+      return { inView, universe: r.universe, small: !!r.small, minN: r.minN, minTrain: r.minTrain, luckMin: r.luckMin, allN, split: r.split, rows: tEach().filter(x => x.dataset.bs).length,
+        picks: r.dims.filter(d => d.bestTot).length, under: r.dims.filter(d => d.bestTot && d.bestTot.st.n < r.minN).map(d => d.id), combo: r.combo.st.n, hasOos: /Best on the older 60%/.test(tBest('fair')),
+        note: (tBest('best'), (document.getElementById('sigBestSmall') || {}).innerText || ''), widen: !!document.getElementById('sigBestWiden') };
     });
     check(!small.err, 'small view search: ' + small.err);
     if (!small.err) {
@@ -15015,19 +15019,19 @@ async function bestSettingsViewsRun() {
       check(small.universe === small.allN && small.inView < small.universe && small.universe >= 20 && small.universe < 60 && small.small && !small.widen, 'a 20-59 alert view is searched, over all dates (not the Period\'s ' + small.inView + '): ' + JSON.stringify([small.inView, small.allN, small.universe, small.small]));
       check(small.minN === half && small.minTrain === Math.max(8, Math.round(small.split.nTrain / 2)) && small.luckMin === Math.min(15, Math.max(5, Math.round(Math.min(small.split.nTrain, small.split.nTest) / 2))), 'bars scaled to the view (half the alerts): ' + JSON.stringify([small.minN, half, small.minTrain, small.luckMin, small.split]));
       check(small.rows === 22 && small.picks >= 3 && !small.under.length && small.combo >= small.minN && small.hasOos, 'the card draws picks, each with enough trades: ' + JSON.stringify([small.rows, small.picks, small.under, small.combo, small.hasOos]));
-      check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && new RegExp('all dates \\(2026-10-\\d\\d to ' + today + '\\)').test(small.note), 'small-sample note: ' + small.note);
+      check(new RegExp('Small sample: ' + small.universe + ' alerts').test(small.note) && new RegExp('only ' + small.minN + '\\+ trades').test(small.note) && /all dates \(\d+ Oct(?: 2026)? to /.test(small.note), 'small-sample note: ' + small.note);
       // The Scanner row of Exit targets compared with Early entry on: the scanner's own results (it read 0 alerts,
       // "no scanner result for these alerts", because the early copies have none). Expected from the raw alerts.
       const scan = await page.evaluate(() => {
-        setSigSec('edge');
-        const row = document.querySelector('#sigTgtCmp tr[data-tgt=""]'), cells = row ? [...row.cells].map(c => c.innerText.trim()) : [];
+        tExits();
+        const row = document.querySelector('#bkExitT tr[data-tgt=""]'), cells = row ? [...row.cells].map(c => c.innerText.trim()) : [];
         setSigSec('best');
         const td = trailRaw(), trOf = tg => sigTrailRule() ? (tg.p != null ? trailMove('%', td.stepP, td.gapP) : trailMove('R', td.step, td.gap)) : null;
         const want = sigView.pairs.filter(pr => tgtBase(pr) && SIG_TGTS.filter(x => x.k).every(tg => tgtScore(pr.signal, tgtPath(pr.signal), tg, false, sigStopRule(), trOf(tg), sigPartRule())))
           .map(pr => sigOrig(pr.signal)).filter(g => g.filled !== false && typeof g.resultR === 'number');
         return { cells, early: sigView.pairs.filter(pr => pr.signal.eePct).length, n: want.length, tot: want.reduce((t, g) => t + g.resultR, 0) };
       });
-      check(scan.early > 0 && scan.n > 0 && +scan.cells[1] === scan.n && Math.abs(parseFloat(scan.cells[3]) - scan.tot) < 0.006 && !/no scanner result/.test(scan.cells.join(' ')), 'Scanner row with Early entry on = the scanner\'s own results: ' + JSON.stringify(scan));
+      check(scan.early > 0 && scan.n > 0 && +scan.cells[2] === scan.n && Math.abs(parseFloat(scan.cells[1].replace('−', '-')) - scan.tot) < 0.006 && !/no scanner result/.test(scan.cells.join(' ')), 'Scanner row with Early entry on = the scanner\'s own results: ' + JSON.stringify(scan));
     }
     // 11) Bull, bear and sideways days (lakky, 2026-12-04: "on bull runs what gives better results and on the bear it
     // gives this much and also in sideways"), and the data under the answer. The kind of day is BTC's trend going into
@@ -15054,21 +15058,20 @@ async function bestSettingsViewsRun() {
           if (BS.busy) {
             mid.draws++;
             if (/^Bull/.test(BS.prog.step)) mid.phase++;
-            if (document.querySelector('#sigBestAnswer, #plBest, #sigBestTop, #sigBestPhases, #sigBestView, #sigBestFew')) mid.shown++;
+            if (document.querySelector('#sigBest .bs-hero, #plBestDiff, #plBestTop, #sigBestPhases, #plBestBase')) mid.shown++;
             if (!document.getElementById('sigBestStop') || !document.getElementById('sigBestProg')) mid.noStop++;
-            if (!document.getElementById('sigBestWait')) mid.noWait++;
+            if (!/Still searching/.test(document.getElementById('sigBest').innerText)) mid.noWait++;
           }
           return out; };
         // A draw is made in the last step too, however fast it runs.
         const phases = bsPhases; bsPhases = function () { BS.prog.step = 'Bull, bear and sideways'; renderBestCard(); return phases.apply(this, arguments); };
-        try { await bsRun(); } finally { renderBestCard = draw; bsPhases = phases; }
-        mid.after = !!document.getElementById('sigBestAnswer') && document.querySelectorAll('#sigBestTop [data-bstop]').length > 0 && !document.getElementById('sigBestWait');
+        tBest('best'); try { await bsRun(); } finally { renderBestCard = draw; bsPhases = phases; }
+        mid.after = !/Still searching/.test(tBest('best')) && !!document.querySelector('#sigBest .bs-hero') && (tBest('top'), document.querySelectorAll('#plBestTop [data-bstop]').length > 0);
         const r = BS.res, P = r && r.phases, ctx = BS.ctx, o = { bad: [], mid, done: !!P && !BS.busy };
         if (!r || r.err || !P || P.why || P.rows.length !== 3) return { err: JSON.stringify(r && r.err || P && { why: P.why, n: P.rows.length }) };
         o.kinds = P.rows.map(x => x.k).join();
-        o.html = document.querySelectorAll('#sigBestPhases [data-bsphase]').length; o.text = (document.getElementById('sigBestPhases') || {}).innerText || '';
-        o.sw = (document.getElementById('sigBestSwitch') || {}).innerText || ''; o.fold = (document.querySelector('#sigBest [data-fold="phase"]') || {}).textContent || '';
-        o.data = r.data; o.dataTxt = (document.getElementById('sigBestData') || {}).innerText || ''; o.combo = r.combo.st.n;
+        tBest('days'); o.html = document.querySelectorAll('#sigBestPhases [data-bsphase]').length; o.text = tBest('days'); o.sw = o.text;
+        o.data = r.data; o.dataTxt = tBest('base'); o.combo = r.combo.st.n;
         const sumN = P.rows.reduce((t, x) => t + x.best.n, 0), sumT = P.rows.reduce((t, x) => t + (x.best.n ? x.best.tot : 0), 0);
         if (sumN !== r.combo.st.n || !near(sumT, r.combo.st.tot)) o.bad.push('kinds do not add up to the best mix: ' + [sumN, r.combo.st.n, sumT, r.combo.st.tot]);
         // The best mix and your settings on the tab, split by the kind of day.
@@ -15090,7 +15093,7 @@ async function bestSettingsViewsRun() {
           if (!x.pick) continue;
           if (x.pick.cfg.bsPhase !== x.k) o.bad.push(x.k + ' pick ' + x.pick.cfg.bsPhase);
           o.picks = (o.picks || '') + x.k + ':' + (x.pick.cfg.mktFilter || 'all') + ' ';
-          const btn = document.querySelector('#sigBestPhases button[data-bsphaseuse="' + x.k + '"]');
+          tBest('days'); const btn = document.querySelector('#sigBestPhases button[data-bsphaseuse="' + x.k + '"]');
           if (btn) btn.click(); else bsUsePhase(x.k);
           await wait();
           const u = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).filter(y => kindOf(y.pr.signal.date) === x.k), used = state.ui.bsUsed, mf = x.pick.cfg.mktFilter;
@@ -15105,9 +15108,9 @@ async function bestSettingsViewsRun() {
           o.better = P.sw.better;
         }
         // The report splits the best mix by the kind of day.
-        await put(cur0); BS.pick = 0; BS.fold.rep = true; renderBestCard();
-        o.rep = [...document.querySelectorAll('#sigBestByMkt tbody tr')].map(tr => tr.cells[0].innerText.trim() + '=' + tr.cells[1].innerText.trim()).join();
-        o.repWant = P.rows.filter(x => x.best.n).map(x => BS_PHASE_ICON[x.k] + ' ' + MKT_LABEL[x.k] + '=' + x.best.n).join();
+        await put(cur0); BS.pick = 0; tBest('rwhere');
+        o.rep = [...document.querySelectorAll('#sigBestBySide tbody tr')].filter(tr => /^BTC day/.test(tr.cells[0].innerText)).map(tr => tr.cells[0].innerText.replace(/^BTC day\s*/, '').trim() + '=' + tr.cells[1].innerText.trim()).join();
+        o.repWant = P.rows.filter(x => x.best.n).map(x => MKT_LABEL[x.k] + '=' + x.best.n).join();
         // A stop on the wrong side is no trade, and the Data line counts it (one real alert, its stop moved past entry).
         const g = ctx.raw.map(pr => pr.signal).find(s => !isNseSig(s) && s.side !== 'short' && s.entry > 0 && s.stop < s.entry && withOutcomeCache(() => inSigScope(() => bsWith(cur0, () => outcomeOf({ signal: s })))));
         const d0 = bsDataOf(cur0, ctx), keep = g.stop;
@@ -15120,10 +15123,10 @@ async function bestSettingsViewsRun() {
     });
     check(!ph.err, 'bull / bear / sideways search: ' + ph.err);
     if (!ph.err) {
-      check(ph.kinds === 'bull,bear,side' && ph.html === 3 && /📈 Bullish days/.test(ph.text) && /📉 Bearish days/.test(ph.text) && /↔️ Sideways days/.test(ph.text) && /Best for bullish days:/.test(ph.text) && /Fair test:/.test(ph.text) && /Bull, bear & sideways days/.test(ph.fold), 'a block for each kind of day: ' + JSON.stringify([ph.kinds, ph.html, ph.text.slice(0, 200), ph.fold.slice(0, 80)]));
-      check(ph.done && ph.mid.phase > 0 && !ph.mid.shown && !ph.mid.noStop && !ph.mid.noWait && ph.mid.after, 'no result shows while the search still runs (bull / bear / sideways step included), then all of it: ' + JSON.stringify([ph.mid, ph.done]));
+      check(ph.kinds === 'bull,bear,side' && ph.html === 3 && /📈 Bullish days/.test(ph.text) && /📉 Bearish days/.test(ph.text) && /↔️ Sideways days/.test(ph.text) && /Best for bullish days/.test(ph.text) && /Found on the older 60% only|Too few/.test(ph.text), 'a block for each kind of day: ' + JSON.stringify([ph.kinds, ph.html, ph.text.slice(0, 200)]));
+      check(ph.done && ph.mid.draws > 0 && ph.mid.phase > 0 && !ph.mid.shown && !ph.mid.noStop && !ph.mid.noWait && ph.mid.after, 'no result shows while the search still runs (bull / bear / sideways step included), then all of it: ' + JSON.stringify([ph.mid, ph.done]));
       check(!ph.bad.length, 'each kind of day = the tab with its settings put on it (best mix, yours, its own pick via Use, its fair test, the switch): ' + JSON.stringify(ph.bad.slice(0, 6)) + ' picks ' + ph.picks);
-      check(ph.better == null || /Switch settings by the kind of day\?/.test(ph.sw), 'the switch line: ' + ph.sw);
+      check(ph.better == null || (ph.better ? /Maybe: switching did better here/ : /No: keep one setting for every day/).test(ph.sw), 'the switch line: ' + ph.sw);
       check(ph.rep === ph.repWant && ph.rep.length > 0, 'the report has a By BTC day table: ' + JSON.stringify([ph.rep, ph.repWant]));
       const d = ph.data;
       check(d && d.trades === ph.combo && d.alerts === d.trades + d.tiny + d.noFill + d.open + d.badStop + d.noData + d.unread && d.dup === 0 && new RegExp(d.trades + ' trades with a result').test(ph.dataTxt) && /no alert twice/.test(ph.dataTxt), 'the Data line adds up: ' + JSON.stringify([d, ph.dataTxt]));
@@ -15220,7 +15223,7 @@ async function bestSettingsHonestRun() {
       state.ui.bsOpt = { mode: 'deep', rank: 'steady', off, rob: true, wf: true }; await bsRun();
       const r = BS.res, ctx = BS.ctx, inc = BS_DIMS.filter(d => r.inc.indexOf(d.id) !== -1);
       out.err = r.err || ''; out.rob = r.rob; out.opt = [r.opt.rob, r.opt.wf];
-      out.ansTxt = ((document.getElementById('sigBestRobust') || {}).textContent || '') + ' | ' + ((document.getElementById('sigBestWalk') || {}).textContent || '');
+      out.ansTxt = tBest('near') + ' | ' + tBest('wf');
       out.line = bsOptLine();
       const heads = r.top.filter(t => t.rob);
       out.heads = heads.length;
@@ -15250,8 +15253,8 @@ async function bestSettingsHonestRun() {
       return out;
     });
     check(!hon.thor.err && hon.thor.mode === 'thor' && hon.thor.thor >= hon.thor.deep - 1e-9, 'Thorough is never worse than Deep here: ' + JSON.stringify(hon.thor));
-    check(!hon.err && hon.rob && hon.opt.join() === 'true,true' && hon.heads >= 1 && hon.robHand && hon.robHand[0] === hon.robHand[2] && hon.robHand[1] === hon.robHand[3] && /Robust: \d+ of \d+ mixes one setting away/.test(hon.ansTxt) && / · robust · walk-forward · /.test(hon.line), 'Robust pick: neighbours by hand, the answer has the best median: ' + JSON.stringify([hon.err, hon.heads, hon.robHand, hon.ansTxt, hon.line]));
-    check(hon.wf && hon.wf.folds === 4 && hon.wf.used >= 1 && /Walk-forward test: \d+ searches on the past only/.test(hon.ansTxt) && !hon.bad.length, 'Walk-forward: each stretch = the tab on its dates, after its cut: ' + JSON.stringify([hon.wf, hon.bad.slice(0, 6), hon.ansTxt]));
+    check(!hon.err && hon.rob && hon.opt.join() === 'true,true' && hon.heads >= 1 && hon.robHand && hon.robHand[0] === hon.robHand[2] && hon.robHand[1] === hon.robHand[3] && hon.ansTxt.includes(hon.robHand[1] + ' of ' + hon.robHand[0] + ' mixes one setting away make money') && / · robust · walk-forward · /.test(hon.line), 'Robust pick: neighbours by hand, the answer has the best median: ' + JSON.stringify([hon.err, hon.heads, hon.robHand, hon.ansTxt, hon.line]));
+    check(hon.wf && hon.wf.folds === 4 && hon.wf.used >= 1 && /of 4 walk-forward stretches made money/.test(hon.ansTxt) && !hon.bad.length, 'Walk-forward: each stretch = the tab on its dates, after its cut: ' + JSON.stringify([hon.wf, hon.bad.slice(0, 6), hon.ansTxt]));
     // Compare every way: one run per Best means and per search kind (a pair run once), the card back on your options,
     // each row = a run of its own with those options, Use puts a row's mix on the tab.
     const all = await page.evaluate(async () => {
@@ -15259,14 +15262,19 @@ async function bestSettingsHonestRun() {
       const off = BS_DIMS.map(d => d.id).filter(id => id !== 'tgt');
       state.ui.bsOpt = { mode: 'quick', rank: 'steady', off }; renderSignalsTable();
       await bsRunAll();
-      const rows = BS.all.rows, out = { n: rows.length, keys: rows.map(x => x.grp + ':' + x.k).join(), back: [BS.res.opt.mode, BS.res.opt.rank, state.ui.bsOpt.mode, state.ui.bsOpt.rank].join(), dom: document.querySelectorAll('#sigBestAllT tr[data-bsall]').length, phases: (p => !!p && (p.rows.length > 0 || !!p.why))(BS.res.phases) };
-      out.head = Array.from(document.querySelectorAll('#sigBestAllT thead th')).map(t => t.textContent.trim()).join('|');
+      // The rows of both parts (each Best means, each search), as drawn: [key, cells].
+      BS.sort = null; BS.allLow = true;
+      const drawn = []; let heads = [];
+      ['rank', 'mode'].forEach(s => { tBest('all', { all: s }); const T = [...document.querySelectorAll('#sigBest tr[data-bsall]')]; T.forEach(tr => drawn.push([tr.dataset.bsall, [...tr.cells].map(c => c.innerText.replace(/\s+/g, ' ').trim())])); if (T[0]) heads = [...T[0].closest('table').querySelectorAll('thead th')].map(h => h.innerText.trim()); });
+      const rowOf = k => BS.all.rows.find(x => x.grp + ':' + x.k === k);
+      const rows = BS.all.rows, out = { n: rows.length, keys: rows.map(x => x.grp + ':' + x.k).join(), back: [BS.res.opt.mode, BS.res.opt.rank, state.ui.bsOpt.mode, state.ui.bsOpt.rank].join(), dom: drawn.length, phases: (p => !!p && (p.rows.length > 0 || !!p.why))(BS.res.phases) };
+      out.head = heads.join('|');
       // Max DD sits next to Avg R in every list of mixes: each row's own fall, walked here from the tab's trades.
-      out.ddBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[6]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? (x.st.dd ? '−' + x.st.dd.toFixed(2) : '0') : '—') ? null : x.k + ':' + c.textContent; }).filter(Boolean);
+      out.ddBad = drawn.map(([k, c]) => { const x = rowOf(k); return !x.st || c[6].startsWith(x.st.n && x.st.dd ? '−' + x.st.dd.toFixed(2) : x.st.n ? '0' : '—') ? null : k + ':' + c[6]; }).filter(Boolean);
       { const x = rows.find(y => y.st && y.st.n && y.st.dd > 0), was = bsSnap(); bsPut(x.cfg); renderSignalsTable();
         for (let i = 0, q = 0; i < 200 && q < 3; i++) { await new Promise(res => setTimeout(res, 50)); if (tgtBusy || slcBusy || tgtQ.length || slcQ.length) { q = 0; continue; } q++; renderSignalsTable(); }   // the tab reads its own walks (v.465: a search keeps the Indian ones to itself)
         let e = 0, hi = 0, dd = 0, c = 0, ls = 0; withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs))).forEach(p => { e += p.o.r; hi = Math.max(hi, e); dd = Math.max(dd, hi - e); c = p.o.r < 0 ? c + 1 : 0; ls = Math.max(ls, c); }); out.ddHand = [dd, x.st.dd]; out.lsHand = [ls, x.st.ls]; bsPut(was); renderSignalsTable(); }
-      out.winBad = Array.from(document.querySelectorAll('#sigBestAllT tr[data-bsall]')).map((tr, i) => { const x = rows[i], c = tr.children[4]; return !x.st || !c ? null : c.textContent.trim() === (x.st.n ? x.st.win.toFixed(1) + '%' : '—') && Math.abs(x.st.win - x.st.wins / x.st.n * 100) < 1e-9 ? null : x.k + ':' + (c && c.textContent); }).filter(Boolean);
+      out.winBad = drawn.map(([k, c]) => { const x = rowOf(k); return !x.st || c[3] === (x.st.n ? pct(x.st.win) : '—') && (!x.st.n || Math.abs(x.st.win - x.st.wins / x.st.n * 100) < 1e-9) ? null : k + ':' + c[3]; }).filter(Boolean);
       const pf = rows.find(x => x.k === 'pf');
       state.ui.bsOpt = { mode: 'quick', rank: 'pf', off }; await bsRun(); out.pf = [pf.st.n, pf.st.tot, BS.res.combo.st.n, BS.res.combo.st.tot];
       const q = rows.findIndex(x => x.cfg && x.diff.length);
@@ -15274,15 +15282,15 @@ async function bestSettingsHonestRun() {
       delete state.ui.bsOpt; BS.all = null; save();
       return out;
     });
-    check(all.n === 14 && /^rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Total R|Trades|Win rate|R a trade|Max DD|Fair test|Walk-forward|Stretches up|Verdict|' && !all.winBad.length && !all.ddBad.length && Math.abs(all.ddHand[0] - all.ddHand[1]) < 1e-6 && all.ddHand[0] > 0 && all.lsHand[0] === all.lsHand[1] && all.lsHand[0] > 0, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
+    check(all.n === 14 && /^rank:up,rank:steady,rank:sure,rank:sqn,rank:tot,rank:avg,rank:pct,rank:pf,rank:rf,rank:win,mode:quick,mode:deep,mode:thor,mode:all$/.test(all.keys) && all.back === 'quick,steady,quick,steady' && all.dom === all.n && all.phases && all.pf[0] === all.pf[2] && Math.abs(all.pf[1] - all.pf[3]) < 1e-6 && (!all.use || all.use[0] === all.use[1]) && all.head === 'Way|Best mix it found|Trades|Won|Net R|Avg R|Max DD|Fair test|Walk-forward|Verdict|' && !all.winBad.length && !all.ddBad.length && Math.abs(all.ddHand[0] - all.ddHand[1]) < 1e-6 && all.ddHand[0] > 0 && all.lsHand[0] === all.lsHand[1] && all.lsHand[0] > 0, 'Compare every way: a row per Best means and search, each = its own run, the card back on your options: ' + JSON.stringify(all));
     // Indian alerts only: no kind of day (BTC says nothing about them).
     const nse = await page.evaluate(async () => {
       Object.assign(state.ui, { sigDow: '', sigGrade: '', sigNews: '', sigEma: '', sigVol: '', sigAdx: '', sigKind: 'trendline', sigMarket: 'nse', sigChan: '', sigCoins: '', sigAsset: '', mktFilter: '', mvFilter: '', sigTgt: '1R', sigPeriod: { mode: 'all', from: '', to: '' } }); sigFixCoins = true; renderSignalsTable();
       state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off: ['chan', 'mkt', 'type', 'cap', 'one', 'dow', 'grade', 'news', 'ema', 'vol', 'adx'] };
       await bsRun();
-      return { why: BS.res && BS.res.phases && BS.res.phases.why, err: BS.res && (BS.res.err || BS.res.tooFew), txt: (document.getElementById('sigBestPhases') || {}).innerText || '' };
+      return { why: BS.res && BS.res.phases && BS.res.phases.why, err: BS.res && (BS.res.err || BS.res.tooFew), txt: tBest('days') };
     });
-    check(!nse.err && nse.why === 'nse' && /crypto alerts only/.test(nse.txt), 'Indian view: bull / bear / sideways is crypto only: ' + JSON.stringify(nse));
+    check(!nse.err && nse.why === 'nse' && /Crypto alerts only/.test(nse.txt), 'Indian view: bull / bear / sideways is crypto only: ' + JSON.stringify(nse));
   });
 }
 
@@ -18658,7 +18666,7 @@ const CHECKS = [
 // Checks still written for the look before v.260 (being moved over, then that look's code goes).
 const DEMO_AT = new Set(['sigRedesignRun', 'demoBotRun', 'demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);
 const HYPHEN = new Set(['marketDayRun', 'aiReviewRun', 'cleanupRun', 'demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketFilterRun', 'tgtStoreRun']);
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'botSettingsRun', ]);
+const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsRun', 'autoTradeRun', 'botSettingsRun', ]);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
