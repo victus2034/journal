@@ -13,8 +13,10 @@ Say in the summary what both checks were.
 
 ## Every update
 
-- Bump `<meta name="app-version">` in `index.html`.
-- Add a What's new entry for that version at the top of `CHANGELOG` in `index.html`: short title, 1-3 short bullets, PR number.
+- Bump `<meta name="app-version">` in `index.html`. The number is `big.small`:
+  - a fix or small update raises the second number: 12.30 → 12.31 (not 13.0, and 12.9 goes to 12.10);
+  - a major change (a new tab, a redesign, a whole new part of the journal) raises the first and starts the second at 0: 12.30 → 13.0.
+- Add a What's new entry for that version at the top of `CHANGELOG` in `index.html`: PR number, short title, the date it goes live, 1-3 short bullets, on one line as `{ v: '12.30', pr: 390, title: '...', date: '2027-01-01', pts: ['...'] },`. No `was`: that is the old number of updates from before 1 Jan 2027.
 - Keep the README in step with what changed.
 
 ## Audits

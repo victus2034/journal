@@ -19,11 +19,13 @@
 //   COINDCX_BASE                          tests point this at a fake CoinDCX
 //   IP_URL                                where this PC's public IP is read (api.ipify.org)
 //   NTFY_URL                              where phone alerts go (ntfy.sh), when the journal turned them on (tools/push.mjs)
+//   JOURNAL_PAGE                          the journal's page, looked at for a new version (tools/push.mjs)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
-import { pushConfig, sendAll, sentOf, setSent, tradesAlert, openedAlert, outageStep, money } from './push.mjs';
+import { closedTrades, openedTrades } from './trade-alerts.mjs';
+import { pushConfig, sendAll, sentOf, setSent, tradesAlert, openedAlert, outageStep, money, readLiveVersion, updateStep } from './push.mjs';
 
 const env = process.env;
 const CDX_BASE = (env.COINDCX_BASE || 'https://api.coindcx.com').replace(/\/+$/, '');
@@ -409,42 +411,7 @@ function apply(data, rows, note, wallet, fills, push, bot) {
 }
 
 // ---- phone alerts ----
-// "B-BTC_USDT" -> "BTC/USDT"
-function pairName(sym) { return String(sym).replace(/^B-/, '').replace('_', '/'); }
-// Closed trades: transactions with a P&L (an entry fill has none; funding is not a trade),
-// one line per pair, the fee taken off. The first import's whole history is no news.
-function cdxClosed(fresh) {
-  const by = {};
-  fresh.filter(r => r.kind === 'order' && Number(r.gross) !== 0).forEach(r => {
-    const k = r.cur + '|' + r.sym;
-    by[k] = by[k] || { cur: r.cur, label: pairName(r.sym), pnl: 0 };
-    by[k].pnl += Number(r.net) || 0;
-  });
-  return Object.keys(by).map(k => by[k]);
-}
-// Opened trades (lakky, 2026-12-31: two trades went in and the phone said nothing): an order row with no P&L is an
-// entry. Side, size and price come from the fills of that minute; the stop from the live bot's log when it is the bot's.
-// A pair that also closed in this run is told once, as closed. Fills missing = the pair alone, never no alert.
-const wallMs = at => Date.parse(String(at).replace(' ', 'T') + 'Z');
-function cdxOpened(fresh, fills, bot) {
-  const isExit = r => r.kind === 'order' && Number(r.gross) !== 0, by = {};
-  fresh.filter(r => r.kind === 'order' && Number(r.gross) === 0 && !fresh.some(x => isExit(x) && x.sym === r.sym && x.cur === r.cur && x.at >= r.at)).forEach(r => {
-    const k = r.cur + '|' + r.sym;
-    (by[k] = by[k] || []).push(r);
-  });
-  return Object.keys(by).map(k => {
-    const rows = by[k], sym = rows[0].sym, near = at => rows.some(r => Math.abs(wallMs(at) - wallMs(r.at)) <= 60e3);
-    const all = (fills || []).filter(x => x.sym === sym && x.cur === rows[0].cur), F = all.filter(x => near(x.at)), side = F.length && F.every(x => x.side === F[0].side) ? F[0].side : '';
-    const qty = side ? sum(F.map(x => x.qty)) : 0;
-    // Closed at exactly the entry price: no P&L on that row either. The fills before it say it was held the other way.
-    const held = sum(all.filter(x => x.at < rows[0].at && !F.includes(x)).map(x => x.side === 'buy' ? x.qty : -x.qty));
-    if (side && (side === 'buy' ? -held : held) >= qty * 0.999) return null;
-    const o = Object.values((bot && bot.orders) || {}).find(x => x && x.pair === sym && x.status === 'open' && x.fill_ts && (!side || (x.side === 'short') === (side === 'sell'))
-      && rows.some(r => Math.abs(wallMs(cdxLocalTime(x.fill_ts * 1000)) - wallMs(r.at)) <= 10 * 60e3));
-    return { label: pairName(sym), side, qty: btRound(qty), price: side ? sum(F.map(x => x.qty * x.price)) / qty : 0, sl: o ? Number(o.stop_sent || o.sl) || 0 : 0, auto: !!o };
-  }).filter(Boolean);
-}
-// The live bot's log, next to journal.json in the sync repo. Only read when a trade opened; null when it can't be.
+// The live bot's log, next to journal.json in the sync repo. Only read when a trade opened or closed; null when it can't be.
 async function readBot() {
   try {
     const r = await gh('/contents/coindcx_live_state.json?ref=' + encodeURIComponent(BRANCH), { headers: { Accept: 'application/vnd.github.raw+json' } });
@@ -452,9 +419,9 @@ async function readBot() {
     return j && typeof j === 'object' && j.orders ? j : null;
   } catch (e) { return null; }
 }
-function hasOpened(data, rows) {
+function hasTrade(data, rows) {
   const have = {}; ((data.backtest && data.backtest.rows) || []).forEach(r => { if (r && r.id) have[r.id] = 1; });
-  return rows.some(r => !have[r.id] && r.kind === 'order' && Number(r.gross) === 0);
+  return rows.some(r => !have[r.id] && r.kind === 'order');
 }
 // Money in or out of a futures wallet that no transaction explains: how far the
 // wallet moved minus what the new transactions add up to, carried from run to run
@@ -486,8 +453,8 @@ function phoneAlerts(data, push, f, note, fresh, now, fills, bot) {
   const out = outageStep(push, sent, (f && f.note) || '', note || '', 'CoinDCX');
   if (out.alert) alerts.push(out.alert);
   if (f && push.trades) {
-    alerts.push(...[openedAlert('CoinDCX', cdxOpened(fresh, fills, bot))].filter(Boolean));
-    const closed = cdxClosed(fresh), curs = [...new Set(closed.map(x => x.cur))];
+    alerts.push(...[openedAlert('CoinDCX', openedTrades(fresh, fills, bot, TZ))].filter(Boolean));
+    const closed = closedTrades(fresh, fills, bot, TZ), curs = [...new Set(closed.map(x => x.cur))];
     curs.forEach(c => alerts.push(tradesAlert('CoinDCX', closed.filter(x => x.cur === c), c)));
   }
   const un = push.money ? cdxUnexplained(sent, f, now, fresh) : { carry: {}, wait: {}, alerts: [] };
@@ -521,14 +488,17 @@ async function main() {
   // The journal keeps 300 characters of it; the same here, or each would keep rewriting the other.
   const note = failed ? failed.slice(0, 300) : null;
 
-  let res, push = null, bot;
+  let res, push = null, bot, live, up;
   for (let attempt = 1; ; attempt++) {
     push = pushConfig(data);
-    if (bot === undefined && push && push.trades && hasOpened(data, rows)) bot = await readBot();
+    if (bot === undefined && push && push.trades && hasTrade(data, rows)) bot = await readBot();
     res = apply(data, rows, note, wallet, fillRead && fillRead.fills, push, bot);
-    if (!res.changed) break;
+    if (live === undefined && push) live = await readLiveVersion(sentOf(data, 'app'));
+    up = push ? updateStep(data, push, live) : { moved: false, alert: null };
+    if (up.alert) res.alerts.push(up.alert);
+    if (!res.changed && !up.moved) break;
     data.savedAt = new Date().toISOString();
-    const message = res.added ? `CoinDCX: ${res.added} new row${res.added === 1 ? '' : 's'}` : failed && res.noteMoved ? 'CoinDCX import failed' : res.noteMoved ? 'CoinDCX import working again' : res.walletMoved ? 'CoinDCX wallet balance' : res.fillsMoved ? 'CoinDCX trade prices' : res.sentMoved ? 'CoinDCX: phone alert' : failed ? 'CoinDCX import failed' : 'CoinDCX trade prices';
+    const message = res.added ? `CoinDCX: ${res.added} new row${res.added === 1 ? '' : 's'}` : failed && res.noteMoved ? 'CoinDCX import failed' : res.noteMoved ? 'CoinDCX import working again' : res.walletMoved ? 'CoinDCX wallet balance' : res.fillsMoved ? 'CoinDCX trade prices' : res.sentMoved ? 'CoinDCX: phone alert' : up.moved && !res.changed ? 'Journal version noted' : failed ? 'CoinDCX import failed' : 'CoinDCX trade prices';
     if (await writeJournal(data, sha, message)) break;
     if (attempt >= 4) throw new Error(`${SYNC_PATH} kept changing while saving; the next run tries again.`);
     ({ data, sha } = await readJournal());
