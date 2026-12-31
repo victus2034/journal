@@ -31,7 +31,7 @@ export const SCREENS = {
 };
 export const PARTS = ['home', 'analysis', 'calculator', 'settings', 'zone', 'fib', 'trendline', 'auto'];
 export const KINDS = [['error', 'Pages open without an error'], ['empty', 'Every page has something on it'], ['dead', 'Every button does something'], ['bad', 'No broken text'], ['list', 'Drop-down lists can be read'],
-  ['dim', 'Text can be read on its background'], ['cut', 'No text cut off'], ['wide', 'No page scrolls sideways'], ['name', 'Every button has a name']];
+  ['dim', 'Text can be read on its background'], ['cut', 'No text cut off'], ['wide', 'No page scrolls sideways'], ['clock', 'Nothing under the phone\'s clock'], ['zoom', 'Boxes the iPhone does not zoom in on'], ['name', 'Every button has a name']];
 
 // One look at what is on the screen now: [{ kind, what }].
 function look(odd) {
@@ -67,7 +67,6 @@ function look(odd) {
     if (box) { const q = box[0].getBoundingClientRect(); if (/hidden|clip/.test(box[1].overflowX) && box[1].textOverflow !== 'ellipsis' && q.width > 5 && (r.right > q.right + 3 || r.left < q.left - 3)) put('cut', say); }
     else if (r.right > W + 3 && r.left < W) put('cut', say);
   }
-  if (document.documentElement.scrollWidth > W + 1) put('wide', 'the page');
   // A control in lakky's words, never its name in the code: the words beside it on the page.
   const beside = q => {
     const own = q.labels && q.labels[0] && q.labels[0].innerText;
@@ -76,12 +75,22 @@ function look(odd) {
     near = near.replace(/\s+/g, ' ').trim().slice(0, 40);
     return (({ BUTTON: 'a button', A: 'a link', SELECT: 'the list' })[q.tagName] || 'the box') + (near ? ' beside "' + near + '"' : '');
   };
+  if (document.documentElement.scrollWidth > W + 1) put('wide', 'the page');
+  // An iPhone: the strip under its clock (the home-screen app runs under it), and boxes under 16px, which zoom the page in when tapped.
+  if (W < 640 && matchMedia('(pointer: coarse)').matches) {
+    const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;visibility:hidden;height:env(safe-area-inset-top)'; document.body.append(p); const top = p.getBoundingClientRect().height; p.remove();
+    for (const q of document.querySelectorAll('button,a,select,input,h1,h2,h3,p,b')) { const r = q.getBoundingClientRect(); if (r.width && q.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.top + scrollY < top - 2 && r.bottom + scrollY > 0) put('clock', (q.innerText || q.getAttribute('aria-label') || 'a button').trim().slice(0, 40)); }
+    for (const q of document.querySelectorAll('input,select,textarea')) if (!/checkbox|radio|range|color|file|button|submit|hidden/.test(q.type) && q.checkVisibility() && parseFloat(getComputedStyle(q).fontSize) < 16) put('zoom', beside(q));
+  }
   for (const q of document.querySelectorAll('select')) {
     if (!q.checkVisibility()) continue;
     const name = q.getAttribute('aria-label') || beside(q), o = q.options[0];
     if (!o) { put('list', name + ': nothing in it'); continue; }
     // An open list is drawn by the system and never shows in a picture: read the option's own colours. A clear
     // background means the system's own, white unless the list says it is dark.
+    // What a closed list shows can be cut off too.
+    const on = q.options[q.selectedIndex], z = getComputedStyle(q); cv.font = `${z.fontWeight} ${z.fontSize} ${z.fontFamily}`;
+    if (on && z.textOverflow !== 'ellipsis' && cv.measureText(on.text).width + (parseFloat(z.letterSpacing) || 0) * on.text.length > q.clientWidth - parseFloat(z.paddingLeft) - parseFloat(z.paddingRight) + 4) put('cut', on.text.slice(0, 50));
     const s = getComputedStyle(o), c = rgb(s.backgroundColor), b = c[3] ? over(c, c[3] / 255, [255, 255, 255]) : /dark/.test(s.colorScheme) ? [40, 40, 40] : [255, 255, 255];
     if (ratio(rgb(s.color), b) < 3) put('list', name + ': its options cannot be read');
   }
@@ -194,7 +203,7 @@ export async function walkPart(h, part, { until = Infinity, taps = true, patienc
 const bare = s => s.replace(/\d[\d,.]*/g, '#');
 // What is wrong, in words (lakky's coordinator, 2026-12-31: the first message named boxes as the code does and never said what was wrong).
 const SAY = { error: () => 'gives an error', empty: () => 'opens empty', dead: w => `the button "${w}" does nothing`, bad: w => `broken text: "${w}"`, list: w => w, dim: w => `"${w}" is too faint to read`,
-  cut: w => `"${w}" is cut off`, wide: () => 'the page slides sideways', name: w => `${w} has no name for a screen reader (nothing you can see)` };
+  cut: w => `"${w}" is cut off`, wide: () => 'the page slides sideways', clock: w => `"${w}" is under the phone's clock`, zoom: w => `tapping ${w} makes the iPhone zoom in`, name: w => `${w} has no name for a screen reader (nothing you can see)` };
 // S/R, Fib and Trendline are one page with three lists of alerts: the same trouble on them is one line.
 const TABS = ['S/R', 'Fib', 'Trendline'], split = w => { const a = w.split(' > '); return TABS.includes(a[0]) ? [a[0], a.slice(1).join(' > ')] : ['', w]; };
 export function report(found, prev, now) {
