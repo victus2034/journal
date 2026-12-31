@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.480">
+  <meta name="app-version" content="2026-12-31.481">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1120,7 +1120,7 @@
     /* Tables of the views: fixed columns, so they stand at the same place whichever button is picked */
     @media (min-width:1100px){
       .vt{table-layout:fixed}.vt th:first-child{width:26%}
-      .vt td{overflow-wrap:anywhere}
+      .vt td{overflow-wrap:break-word}
       .vt-n th:nth-child(1){width:21%}.vt-n th:nth-child(2){width:23%}.vt-n td{height:46px}
       .vt-5 th:first-child{width:18%}.vt-9 td{height:44px}.vt-7 th:first-child{width:36%}.vt-7 td{height:46px}.vt-e th{width:auto!important}.vt-e td{height:44px}
       .cx-m>.pl-box:first-child:has(>.vt){display:grid}.cx-two>.cx-m>.pl-box:first-child:has(>.vt>tbody>tr:first-child:nth-last-child(-n+3)){align-items:start}.cx-two>.cx-m>.pl-box:first-child>.vt>tbody>tr:first-child:nth-last-child(-n+3)>td,.cx-two>.cx-m>.pl-box:first-child>.vt>tbody>tr:first-child:nth-last-child(-n+3)~tr>td{height:60px;border-bottom:1px solid var(--line)}
@@ -1131,13 +1131,13 @@
       .vt-ea th:nth-child(1){width:118px}.vt-ea th:last-child{width:54px}.vt-ea td{height:34px;padding-top:.2rem!important;padding-bottom:.2rem!important}
       .vt-lm th:first-child{width:33%}.vt-lm th:last-child{width:9%}.vt-lm td{height:46px}.vt-lm .pl-btn{padding:.2rem .7rem;font-size:12.5px}.vt-lm6 th:first-child{width:28%}.vt-lm6 td{height:44px}.pl-empty p{margin:.6rem 0 0}.vt-lc th:first-child{width:28%}.vt-lc td{height:37px;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-le th:first-child{width:32%}.vt-le th:nth-child(8){width:10%}.vt-le td{height:40px}.vt-le :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-lx th:first-child{width:34%}.vt-lx th:nth-child(2){width:6.5%}.vt-lx th:nth-child(5){width:10.5%}.vt-lx th:nth-child(6){width:10%}.vt-lx th:nth-child(7){width:7%}.vt-lx th:last-child{width:7%}:is(.vt-lx,.vt-le) th{white-space:normal}.vt-lx td{height:46px;line-height:1.35;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-lx :is(th,td){padding-left:.5rem;padding-right:.5rem}.vt-lx .pl-btn{padding:.2rem .7rem;font-size:12.5px}.vt-ll th:first-child{width:13%}.vt-ll th:nth-child(2){width:13%}.vt-ll th:nth-child(n+4){width:10%}.vt-ll td{height:42px}
       .vt-bo th:first-child{width:11%}.vt-bo th:nth-child(2){width:6%}.vt-bo th:nth-child(3){width:25%}.vt-bo th:last-child{width:14%}.vt-bo td{height:40px}.vt-bo :is(th,td){padding-left:.5rem;padding-right:.5rem}
-      .vt-bs th:first-child{width:24%}.vt-bs td{height:44px}.vt-bn2 th:nth-child(1){width:9%}.vt-bn2 th:nth-child(2){width:6.5%}.vt-bn2 th:nth-child(3){width:15%}.vt-bn2 td{height:38px}
-      .vt-bk th:nth-child(1){width:12.5%}.vt-bk th:nth-child(2){width:8.5%}.vt-bk th:nth-child(3){width:18%}.vt-bk th:last-child{width:15%}.vt-bk td{height:44px;line-height:1.35;padding-top:.4rem!important;padding-bottom:.4rem!important}.vt-bk :is(th,td){padding-left:.5rem;padding-right:.5rem}
+      .vt-bs th:first-child{width:24%}.vt-bs td{height:44px}.vt-bn2 th:nth-child(1){width:9%}.vt-bn2 th:nth-child(2){width:9%}.vt-bn2 th:nth-child(3){width:15%}.vt-bn2 td{height:38px}
+      .vt-bk th:nth-child(1){width:12.5%}.vt-bk th:nth-child(2){width:11%}.vt-bk th:nth-child(3){width:18%}.vt-bk th:last-child{width:15%}.vt-bk td{height:44px;line-height:1.35;padding-top:.4rem!important;padding-bottom:.4rem!important}.vt-bk :is(th,td){padding-left:.5rem;padding-right:.5rem}
       .vt-bb th:nth-child(1){width:25%}.vt-bb th:nth-child(4){width:19%}.vt-bb th:nth-child(2){width:11%}.vt-bb th:nth-child(3){width:12%}.vt-bb th:last-child{width:20%}.vt-bb td{height:42px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}
       .vt-pt th:nth-child(1){width:16%}.vt-pt th:nth-child(2){width:10%}.vt-pt th:nth-child(3){width:7%}.vt-pt th:nth-child(4){width:15%}.vt-pt th:nth-child(5){width:10%}.vt-pt th:nth-child(6){width:11%}.vt-pt th:last-child{width:15%}.vt-pt td{height:44px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-pt td:is(:nth-child(4),:nth-child(7)){white-space:normal!important}.vt-pt :is(th,td){padding-left:.45rem;padding-right:.45rem}.vt-pw th:nth-child(1){width:26%}.vt-pw th:nth-child(2){width:12%}.vt-pw td{white-space:normal!important}
       .vt-bh th:first-child{width:22%}.vt-bh td{height:40px;white-space:normal!important;line-height:1.45}
-      .vt-bv th:nth-child(1){width:15%}.vt-bv th:nth-child(2){width:10%}.vt-bv th:nth-child(3){width:33%}.vt-bv th:last-child{width:18%}.vt-bv td{height:40px}
-      .vt-bp th:first-child{width:50.5%}.vt-bp th:nth-child(5){width:6.8%}.vt-bp th:last-child{width:14%}#botSetups td.num small{white-space:nowrap}.vt-bp :is(th,td){padding-left:.4rem;padding-right:.4rem}.vt-bp td{padding-top:.5rem!important;padding-bottom:.55rem!important}#sigBot .vt-lc td{height:31px;padding-top:.15rem!important;padding-bottom:.15rem!important}.vt-od th:first-child{width:46%}.vt-od td{height:48px}.vt-bg th:first-child{width:17%}.vt-bg th:last-child{width:22%}.vt-bt th:nth-child(1){width:17%}.vt-bt th:nth-child(2){width:11%}.vt-bt th:nth-child(3){width:28%}.vt-bt td{height:40px}
+      .vt-bv th:nth-child(1){width:15%}.vt-bv th:nth-child(2){width:12.5%}.vt-bv th:nth-child(3){width:33%}.vt-bv th:last-child{width:18%}.vt-bv td{height:40px}
+      .vt-bp th:first-child{width:50.5%}.vt-bp th:nth-child(5){width:6.8%}.vt-bp th:last-child{width:14%}#botSetups td.num small{white-space:nowrap}.vt-bp :is(th,td){padding-left:.4rem;padding-right:.4rem}.vt-bp td{padding-top:.5rem!important;padding-bottom:.55rem!important}#sigBot .vt-lc td{height:31px;padding-top:.15rem!important;padding-bottom:.15rem!important}.vt-od th:first-child{width:46%}.vt-od td{height:48px}.vt-bg th:first-child{width:17%}.vt-bg th:last-child{width:22%}.vt-bt th:nth-child(1){width:17%}.vt-bt th:nth-child(2){width:13%}.vt-bt th:nth-child(3){width:28%}.vt-bt td{height:40px}
       .vt-bl th:nth-child(1){width:17%}.vt-bl th:nth-child(2){width:24%}.vt-bl th:last-child{width:14%}.vt-bl td{height:52px;white-space:normal!important;line-height:1.45}
       .vt-pn th:first-child{width:24%}.vt-pn th:last-child{width:8%}.vt-pn td{height:46px}.vt-bw th:first-child{width:24%}.vt-bw td{height:44px}
       .vt-mb th:first-child{width:23%}.vt-mb th.num{width:9%}.vt-mb td{height:38px}.vt-mb td:nth-child(4){white-space:nowrap}.vt-sy th:first-child{width:40%}.vt-sy td{height:56px}.vt-ru th:first-child{width:36%}.vt-ru td{height:52px}
@@ -2006,6 +2006,10 @@
     html:not(.light) .border-terminal-border\/50{border-color:var(--line)!important}
     html:not(.light) .scm-dif td,html:not(.light) .scm-dif td:first-child{background:#1f1f1f}
     html:not(.light) .scm-flag{color:var(--mut)}
+    /* The browser's own parts (open lists, date pickers, number arrows, tick boxes) follow the page: a list was white under white text. */
+    html:not(.light){color-scheme:dark}
+    html:not(.light) :is(option,optgroup){background-color:#0d0d0d;color:#fff}
+    html:not(.light) option:disabled{color:#8a8a8a}
   </style>
   <style id="c2">
     /* The look (v.446, lakky 2026-12-29: "Go with c2"; "inspire only the way it allign and cleaner look with simplicity").
@@ -2611,6 +2615,8 @@
     :is(#botDeskOpen,#dashBotOpen) td:nth-child(2) *{color:var(--txt)!important}
     /* what the page hides stays hidden: C2's own display lines above win over every older one, these win over them */
     .hidden:not([class*=":block"]):not([class*=":flex"]):not([class*=":inline"]):not([class*=":grid"]):not([class*=":table"]):not(#c2-),[hidden]:not(#c2-){display:none!important}
+    /* ... but the day's trades on Home, which the older look hides, are Day's trades here (v.481: the button opened to no list) */
+    body.pro-lap #view-dashboard[data-dv="day"]>[data-dashsec="ledger"]:not(#c2-){display:block!important}
     html body.vj-locked #view-data>:not(#lockView):not(#c2-){display:none!important}
     html body.vj-guest :is([onclick^="openSettings("],[onclick^="logFromSignal("],[onclick^="openScannerImport("],[onclick^="slotLock("],[onclick^="slotStar("],[onclick^="pickBacktestFile("],[onclick^="editActiveTrade("],[onclick^="deleteActiveTrade("]):not(#c2-):not(#c2-){display:none!important}
     @media (max-width:1099.98px){body.pro-lap #plKpiTop .pl-kpi.c2-card>.c2-ch{padding-top:16px!important}}
@@ -4011,7 +4017,7 @@
           <span class="text-xs font-bold text-white uppercase tracking-wider">Trade Inspector</span>
           <span id="inspId" class="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">#TRD-101</span>
         </div>
-        <button onclick="closeInspector()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+        <button onclick="closeInspector()" aria-label="Close" title="Close" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
@@ -6173,8 +6179,8 @@
       });
 
       document.getElementById('chartStartLabel').innerText = signedMoney(0, cur);
-      document.getElementById('chartPeakLabel').innerText = signedMoney(peak, cur);
-      document.getElementById('chartTroughLabel').innerText = signedMoney(Math.min(0, ...dataNet), cur);
+      document.getElementById('chartPeakLabel').innerText = signedMoney(Math.max(0, ...dataset), cur);
+      document.getElementById('chartTroughLabel').innerText = signedMoney(Math.min(0, ...dataset), cur);
     }
     // What a day on the equity curve did, for its tip: the running total (or drawdown),
     // that day's P&L and trades, and how far under the high it closed.
@@ -12352,6 +12358,9 @@
         { id: "nse-futures", label: "NSE futures (intraday)", currency: "INR",
           hint: "Flat Rs 20/order brokerage, STT 0.05% on sell (from Apr 2026) — the % falls as contract value rises",
           percent: roundTrip({ brokeragePercentPerSide: (20 / REF_FUT) * 100, sttPercentOneSide: 0.05, exchangeTxnPercentPerSide: 0.00183, sebiPercentPerSide: 0.0001, stampDutyPercentOnBuy: 0.002 }) },
+        { id: "coindcx-futures", label: "CoinDCX crypto futures", currency: "INR",
+          hint: "0.05% a side at market, + 18% GST. A limit order that waits pays 0.02%, so this is the most it costs",
+          percent: 2 * 0.05 * 1.18 },
         { id: "custom", label: "Custom / my own broker", currency: "INR", hint: "Enter the round-trip cost your broker charges", percent: null }
       ];
     })();
@@ -12361,6 +12370,8 @@
     // is that average plus a small buffer, not a worst case.
     const DEFAULT_USD_COST_PERCENT = 0.035;
     function calcGetPreset(id) { return FEE_PRESETS.find(p => p.id === id) || null; }
+    // The charges a rupee book really pays: CoinDCX's own (every fill fits them), not NSE's (v.481).
+    function calcInrPreset(a) { return a && /coindcx/i.test((a.name || "") + " " + (a.reportBroker || "")) ? "coindcx-futures" : DEFAULT_INR_PRESET; }
     function calcPresetPercent(id) {
       const p = calcGetPreset(id);
       return (!p || p.percent === null) ? null : +p.percent.toFixed(3);
@@ -13070,7 +13081,7 @@
         plannedMargin: capital
       };
       if (a.currency === "USD") { patch.costPercent = DEFAULT_USD_COST_PERCENT; patch.feePreset = "custom"; }
-      else { patch.feePreset = DEFAULT_INR_PRESET; patch.costPercent = calcPresetPercent(DEFAULT_INR_PRESET); }
+      else { patch.feePreset = calcInrPreset(a); patch.costPercent = calcPresetPercent(patch.feePreset); }
       if (quiet) { state.calculatorSettings = Object.assign(calcSettings(), patch); save(); return; }
       calcUpdate(patch);
     }
@@ -13156,6 +13167,12 @@
         state.calculatorSettings.leverage = 1;
         state.calculatorSettings.ladderLeverage = 1;
         state.calculatorSettings.leverageDefaultOne = true;
+        save();
+      }
+      // Once: a CoinDCX book this device linked before v.481 was given NSE's charges.
+      if (!calcSettings().feeByBook) {
+        const c = calcSettings(), a = shownAcct(c.accountId), p = calcInrPreset(a);
+        state.calculatorSettings = Object.assign(c, { feeByBook: true }, c.currency === "INR" && c.feePreset === DEFAULT_INR_PRESET && p !== DEFAULT_INR_PRESET ? { feePreset: p, costPercent: calcPresetPercent(p) } : null);
         save();
       }
       // The calculator follows the header's ₹ / $ switch: when it changes,
@@ -28072,7 +28089,7 @@
         + (used != null ? '<div class="pro-meter mt-2"><i style="width:' + used.toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>0R</span><span>now ' + d.down.toFixed(2) + 'R down' + (d.money > 0 ? ' (' + esc(botMoney(d.money)) + ')' : '') + '</span><span>' + a.r + 'R</span></div>' : '')
         + '<p class="pro-dim mt-1" id="botDDNow">Now: ' + d.down.toFixed(2) + 'R under the best point · ' + d.run + ' loss' + (d.run === 1 ? '' : 'es') + ' in a row · worst so far ' + (d.worst ? '-' + d.worst.toFixed(2) + 'R' : '0R') + ' · ' + d.n + ' closed trade' + (d.n === 1 ? '' : 's')
         + (a.from ? ' since ' + esc(balTimeText(a.from * 1000)) + ' <button type="button" class="underline" data-botdd="start" onclick="botDDSet(\'start\')">Count from the start</button>' : ' <button type="button" class="underline" data-botdd="reset" onclick="botDDSet(\'reset\')">Start counting from now</button>') + '</p>'
-        + '<p class="pro-dim mt-1">The bot\'s closed trades (real fills, fees in), in the order they closed. A warning here and on the Dashboard only: it changes nothing on the live bot. Kept on this device.</p></div>';
+        + '<p class="pro-dim mt-1">The bot\'s closed trades (real fills, fees in), in the order they closed. A warning here and on Home only: it changes nothing on the live bot. Kept on this device.</p></div>';
     }
     // The Dashboard's line: the drawdown alert when close or past, and Live vs backtest when it is behind. '' otherwise.
     function botAlertBannerHtml() {
@@ -33060,7 +33077,7 @@
         + ['INR', 'USD'].map(c => '<button type="button" data-botcur="' + c + '" onclick="botSetCur(\'' + c + '\')" class="px-1.5 py-0.5 rounded text-[10px] ' + (c === cur ? 'font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40' : 'text-slate-400 border border-terminal-border') + '">' + curSym(c) + ' ' + c + '</button>').join('') + '</span>'
         + '<span id="botSetBadge" data-off="' + (light.tone === 'off' ? 1 : 0) + '" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div></div>';
       h += '<div data-botonlinewrap="1" class="bg-terminal-surface border border-terminal-border rounded-lg px-2.5 py-1.5">' + botOnlineHtml('botOnline') + '</div>';
-      h += '<p class="text-slate-400 text-[11px] leading-relaxed">The live bot trades real money on CoinDCX (and Delta), each strategy with its own rules and risk. Change anything below and Save to bot: it uses it from its next tick, for new trades.</p>';
+      h += '<p class="text-slate-400 text-[11px] leading-relaxed">The live bot trades real money on CoinDCX, each strategy with its own rules and risk. Change anything below and Save to bot: it uses it from its next tick, for new trades.</p>';
       if (!ready) h += '<p class="text-amber-300 text-[11px]">Connect GitHub sync first (Settings → Connections): the bot\'s report and your settings live in your sync repo.</p>';
       if (k && k.tripped) h += '<div id="botKillStop" class="border border-rose-500/40 bg-rose-500/10 rounded-lg p-2.5 text-[11px] text-rose-200 leading-relaxed"><b>New trades are stopped.</b> The bot\'s closed trades are ' + botMoney(k.down) + ' under their best point, past its kill switch (' + botMoney(k.limit) + ' = ' + live.killR + 'R x ' + botMoney(live.risk) + '). It skips every new alert; open trades keep being managed. Restart counts from now.'
         + ' <button type="button" id="botKillBtn" onclick="botKillRestart()" class="ml-1 px-2 py-1 bg-rose-500 text-black font-bold rounded">Restart kill switch</button></div>';
@@ -33837,6 +33854,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.481', pr: 384, title: 'Home fixes: month list, Day\'s trades, Peak and Trough', pts: ['Dark mode: open lists, such as the month on Home, were white text on white. They are dark now, date pickers too.', 'Home: Day\'s trades shows its list again, Peak and Trough follow Gross and Drawdown, and the page name and Crypto / Indian show as soon as the journal opens.', 'Calculator: a CoinDCX account uses CoinDCX\'s charges (0.118% both ways at market), not NSE\'s. Long coin names stay on one line in Auto trade.'] },
       { v: '2026-12-31.480', pr: 383, title: 'Bot settings changes moved to Auto trade', pts: ['Home: the Bot settings changed text and its dashed lines on the chart are gone.', 'Signals → Auto trade → Live bot has a new button, Settings changes: every change with its date and time, newest first.'] },
       { v: '2026-12-31.479', pr: 382, title: 'One Estimator, in the Demo account', pts: ['The separate Estimator page is gone from the Signals menu. It is in Demo account → Estimator, with everything it had.', 'Links to it, such as Next month on the Overview, open it there.'] },
       { v: '2026-12-31.478', pr: 381, title: 'Estimator inside the Demo account', pts: ['Signals → Demo account has a new button beside Settings: Estimator. Pick 1 week to 12 months, your own length, or Every period, and see what the account would likely make with the settings you have there.', 'Step up risk now counts in the Estimator and in Worst cases (next 12 months). Until now both kept your first risk all along, so their money changes if you have it on.', 'The Estimator page is still there and shows the same numbers.'] },
@@ -34261,7 +34279,7 @@
       dropOldDeltaKey();
       guestBar();
       renderAll();
-      if (guestOn()) switchTab('signals');
+      if (guestOn()) switchTab('signals'); else c2Nav(); // the page's name, its mark in the menu and Crypto / Indian: only a tap on the menu drew them
       watchStatRows();
       if (loadNotice) {
         const el = document.getElementById("storageAlert");
@@ -36584,7 +36602,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
             ctl: '<div class="bot-in"><label>Warn me at ' + pick('r', BOT_DD_R, a.r, 'R down') + '</label><label>or at ' + pick('ls', BOT_DD_LS, a.ls, 'losses in a row') + '</label></div>',
             wide: 1, main: '<div class="pl-box bot-kill" id="botDDCard" data-botdd-level="' + d.level + '">' + (used != null ? '<div class="pro-meter"><i style="width:' + used.toFixed(1) + '%" class="' + (used >= 75 ? 'dn' : '') + '"></i></div><div class="pro-meter-l"><span>0R</span><span>now ' + d.down.toFixed(2) + 'R down' + (d.money > 0 ? ' (' + esc(botMoney(d.money)) + ')' : '') + '</span><span>' + a.r + 'R</span></div>' : '<p>With a limit in R set, a bar here shows how much of it is used.</p>')
               + '<p id="botDDNow">Counted ' + (a.from ? 'since ' + esc(balTimeText(a.from * 1000)) + '. <button type="button" class="pl-a" data-botdd="start" onclick="botDDSet(\'start\')">Count from the start</button>' : 'from the bot\'s first trade. <button type="button" class="pl-a" data-botdd="reset" onclick="botDDSet(\'reset\')">Start counting from now</button>') + '</p></div>',
-            facts: [cxF('Under the best point', d.down.toFixed(2) + 'R', d.money > 0 ? botMoney(d.money) : '', d.down > 0.005 ? 'neg' : ''), cxF('Losses in a row now', String(d.run), ''), cxF('Worst so far', d.worst ? R(-d.worst) : '0R', '', d.worst ? 'neg' : ''), cxF('Closed trades', String(d.n), 'in the order they closed')], how: 'The bot\'s closed trades (real fills, fees in). A warning here and on the Dashboard only: it changes nothing on the live bot. Kept on this device.' };
+            facts: [cxF('Under the best point', d.down.toFixed(2) + 'R', d.money > 0 ? botMoney(d.money) : '', d.down > 0.005 ? 'neg' : ''), cxF('Losses in a row now', String(d.run), ''), cxF('Worst so far', d.worst ? R(-d.worst) : '0R', '', d.worst ? 'neg' : ''), cxF('Closed trades', String(d.n), 'in the order they closed')], how: 'The bot\'s closed trades (real fills, fees in). A warning here and on Home only: it changes nothing on the live bot. Kept on this device.' };
         },
         res: bt(x => {
           const { st, sim, rows, openN, usd, risks } = x, q = 'What would the bot\'s setups have made?', sk = sim.skip, skN = sk.coin + sk.kill + sk.open + sk.rate + sk.news + sk.lp + sk.wallet + sk.size, lk = rows.length >= 2 ? luckOf(rows.map(it => ({ d: it.pr.signal.date, r: it.o.r })), luckCut(rows.map(it => it.pr))) : null;
@@ -36658,7 +36676,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         }),
         rules: bt(x => {
           const caps = [c.maxPerHour > 0 ? c.maxPerHour + ' an hour' : '', c.maxPer4h > 0 ? c.maxPer4h + ' in 4 hours' : '', c.maxPerDay > 0 ? c.maxPerDay + ' a day' : '', c.maxSidePerDay > 0 ? c.maxSidePerDay + ' a side a day' : '', c.newsMin > 0 ? 'none within ' + c.newsMin + ' min of news' : ''].filter(Boolean).join(', '), tog = (k, on, l) => '<button type="button" class="pl-btn' + (on ? ' ink' : '') + '" data-botlim="' + k + '" aria-pressed="' + on + '" onclick="botSetOpt(\'' + k + '\')">' + (on ? 'On' : 'Off') + '</button>', live = l && l.config, at = live ? l.read : state.ui.botCfg && state.ui.botCfg.at;
-          const rows = [['One trade per coin', 'One at a time', 'A coin with a working order or an open trade takes no new one. An order not filled is cancelled after ' + c.fillDays + ' days.', tog('coin', o.coin)], ['Kill switch', c.killR > 0 ? c.killR + 'R' : 'Off', c.killR > 0 ? 'No new trade while the closed trades are ' + c.killR + 'R or more under their best point (0 at the start).' : 'Off in the bot.', c.killR > 0 ? tog('kill', o.kill) : '<span class="pl-mut">off</span>'], ['Trade caps', caps || 'None', caps ? 'No new trade once that many went in during the last hour, 4 hours or 24 hours, or on one side in a UTC day.' : 'The bot has no cap on new trades.', caps ? tog('rate', o.rate) : '<span class="pl-mut">none</span>'], ['Your wallet', walNow ? M(walNow.cash) : wal || o.cash ? 'Not counted' : 'Not read yet', 'A trade holds its margin until it closes. One that does not fit beside the open ones is left out: CoinDCX refuses it. ' + (o.wal === 'grow' ? 'The wallet gets every result. ' : '') + 'Its size is set under Result.', '<button type="button" class="pl-btn' + (o.wal !== 'off' ? ' ink' : '') + '" data-botlim="wallet" aria-pressed="' + (o.wal !== 'off') + '" onclick="botSetOpt(\'wal\',\'' + (o.wal !== 'off' ? 'off' : 'same') + '\')">' + (o.wal !== 'off' ? 'On' : 'Off') + '</button>'], ['Losing phase', x.lp.on ? 'On, backtest only' : 'Off', 'A test of what to trade after a losing run. The live bot does not have it.', to('lp', 'Open')]];
+          const rows = [['One trade per coin', 'One at a time', 'A coin with a working order or an open trade takes no new one. An order not filled is cancelled after ' + c.fillDays + ' days.', tog('coin', o.coin)], ['Kill switch', c.killR > 0 ? c.killR + 'R' : 'Off', c.killR > 0 ? 'No new trade while the closed trades are ' + c.killR + 'R or more under their best point (0 at the start).' : 'Off in the bot.', c.killR > 0 ? tog('kill', o.kill) : '<span class="pl-mut">off</span>'], ['Trade caps', caps || 'None', caps ? 'No new trade once that many went in during the last hour, 4 hours or 24 hours, or on one side in a UTC day.' : 'The bot has no cap on new trades.', caps ? tog('rate', o.rate) : '<span class="pl-mut">none</span>'], ['Your wallet', walNow ? M(walNow.cash) : wal || o.cash ? 'Not counted' : 'Not read yet', 'A trade holds its margin until it closes. One that does not fit beside the open ones is left out: CoinDCX refuses it. ' + (o.wal === 'grow' ? 'The wallet gets every result. ' : '') + 'Its size is set under Result.', '<button type="button" class="pl-btn' + (o.wal !== 'off' ? ' ink' : '') + '" data-botlim="wallet" aria-pressed="' + (o.wal !== 'off') + '" onclick="botSetOpt(\'wal\',\'' + (o.wal !== 'off' ? 'off' : 'same') + '\')">' + (o.wal !== 'off' ? 'On' : 'Off') + '</button>'], ['Losing phase', x.lp.on ? 'On, backtest only' : 'Off', 'A test of what to trade after a losing run, for all strategies together. The live bot only follows a strategy\'s own losing phase, set on its Trendline or Fib tab.', to('lp', 'Open')]];
           return { q: 'Which rules does this backtest play?', act: set, ctl: top(1), a: ['', live ? 'The bot\'s own report of what it runs' : at ? 'The bot\'s config.py' : 'The bot\'s config of ' + BOT_CFG_AT, (at ? ', read ' + when(at) : ' (load the scanner alerts to read it again)') + (live && Object.keys(botWanted(false).set).length ? ', plus your saved settings' : '') + '.'], main: '<div id="botLimBar">' + plTbl([['Limit'], ['In the bot'], ['What it does', 0, '', 'wd'], ['In this backtest']], rows.map(r => ['<b>' + r[0] + '</b>', esc(r[1]), esc(r[2]), r[3]]), { cls: 'pl-stack t1 vt vt-bl' }) + '</div>',
             note: botRulesLine() ? [{ id: 'botSource', t: 'The bot says: ' + botRulesLine() + '.' }] : '', how: 'A limit off here changes this backtest only. How it differs from the live bot: prices are CoinDCX\'s 15m candles (Delta\'s for an alert from before CoinDCX listed the coin; the bot gets real fills), every trade is 1R (the bot\'s smallest order can risk up to 5x its plan), an alert is placed as it was sent (the bot can be a tick late), and a stop moved on a candle that closes back past it ends the trade at that close, as the bot\'s own exit at market does.' };
         }),
