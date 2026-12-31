@@ -3287,8 +3287,8 @@ async function viewTapsRun(seed) {
     const few = await page.evaluate(() => {
       state.signals = Array.from({ length: 12 }, (_, i) => ({ id: 'f' + i, key: 'f' + i, kind: 'trendline', date: '2026-11-' + String(3 + i).padStart(2, '0'), time: '10:00', symbol: 'ETHUSD', side: 'long', score: '', market: 'CRYPTO', timeframe: '1D', channel: 'CRYPTO 1D', filled: true, outcome: i % 3 ? '+1.5R' : 'SL', resultR: i % 3 ? 1.5 : -1, hasReportR: true, price: 100, entry: 100, stop: 95 }));
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '' }); switchTab('signals'); renderAll();
-      const a = s => { const e = document.querySelector(s + ' .vw-f.on .vw-fb span'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
-      setSigSec('est'); vwSet('est', 'all'); const e = a('[data-sigsec="est"]'); setSigSec('overview'); vwSet('overview', 'next'); return [e, a('#pl_overview')];
+      const a = (s, q) => { const e = document.querySelector(s + (q || ' .vw-f.on .vw-fb span')); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+      setSigSec('est'); estPick('all'); const e = a('#plDemo', ' .cx-a'); setSigSec('overview'); vwSet('overview', 'next'); return [e, a('#pl_overview')];
     });
     check(few.every(x => /^Too few trades to (trust|tell): 12 trades in this view, an estimate needs 30 or more\.$/.test(x)), 'few trades are named first: ' + JSON.stringify(few));
   } catch (e) { errs.push('threw: ' + String(e.message).split('\n').slice(0, 3).join(' | ')); }
@@ -5639,16 +5639,18 @@ async function demoEstRun(seed) {
     await page.click('#plDemoEstP [data-estp="all"]');
     const all = await text('#sigEstTable'); check([7, 30, 91, 183, 365].every(d => all.includes(hand(d, true))) && !(await text('#plDemoEstF')), 'every period: ' + all);
     await page.click('#sigEstTable tr[data-estrow="1w"]'); check(/What would 1 week likely make\?/.test(await text('#plDemo')) && (await bal()).includes(hand(7, true)), 'a row opens its period');
-    // The same on its own page, no id twice on the way there and back.
-    const here = [await text('#plEstRange'), await text('#plEstCases'), await bal()], twice = () => page.evaluate(() => { const n = {}; document.querySelectorAll('#view-signals [id]').forEach(e => { n[e.id] = (n[e.id] || 0) + 1; }); return Object.keys(n).filter(k => n[k] > 1 && /[eE]st/.test(k)).join(); });
-    const d1 = await twice(); await page.evaluate(() => setSigSec('est')); const d2 = await twice(), there = [await text('#plEstRange'), await text('#plEstCases'), await bal()];
-    check(JSON.stringify(here) === JSON.stringify(there) && here[0].length > 50, 'its own page says the same: ' + JSON.stringify([here, there]));
-    await page.evaluate(() => setSigSec('demo')); check(!d1 && !d2 && !(await twice()) && (await bal()).includes(hand(7, true)), 'back in the Demo account, no id twice: ' + [d1, d2, await twice()]);
+    // The only Estimator (v.479): not in the menu, and a link to it, or a device left on it, opens it here; every other section is still there.
+    const bar = () => page.$$eval('#sigSecBar button', b => b.map(x => x.innerText.trim())), moved = () => page.evaluate(() => [sigCurSec(), state.ui.vw.demo, document.querySelector('#sigEst').innerText, document.getElementById('plEst_bal').offsetParent !== null].join('|'));
+    check(!(await bar()).includes('Estimator') && (await bar()).includes('Demo account') && await page.evaluate(() => sigSecList().length === SIG_SECS.length - 1), 'the menu: ' + await bar());
+    await page.evaluate(() => { vwSet('demo', 'res'); setSigSec('overview'); vwSet('overview', 'next'); });
+    await page.click('[data-sigsec="overview"] .pl-a[onclick*="est"]'); check(await moved() === 'demo|est||true' && (await bal()).includes(hand(7, true)), 'the Overview\'s link: ' + await moved());
+    await page.evaluate(() => { vwSet('demo', 'res'); setSigSec('est'); }); check(await moved() === 'demo|est||true', 'from another button of the Demo account: ' + await moved());
+    await page.evaluate(() => { vwSet('demo', 'res'); state.ui.sigSec = 'est'; sigViewMemo = null; renderAll(); }); check(await moved() === 'demo|est||true', 'a device left on it: ' + await moved());
     // A setting changed next door shows here; Worst cases counts the steps too.
     await page.evaluate(() => { vwSet('demo', 'set'); demoUp(''); vwSet('demo', 'est'); }); check((await bal()).includes(hand(7, false)), 'steps off: ' + await bal());
     await page.evaluate(() => { demoUp('growpct'); vwSet('demo', 'bad'); }); check((await text('#plDmYear')).includes(hand(365, true)) && !/not counted/.test(await text('#plDemo')), 'worst cases, 12 months: ' + await text('#plDmYear'));
     // A bad box, and no alerts: said, with the way to the settings.
-    await page.evaluate(() => { demoSet('upGrow', '0'); vwSet('demo', 'est'); }); check(/Step up risk: enter how much/.test(await text('#plDemo')) && !(await text('#plDemoEst')), 'a bad box: ' + await text('#plDemo'));
+    await page.evaluate(() => { demoSet('upGrow', '0'); vwSet('demo', 'est'); }); check(/Step up risk: enter how much/.test(await text('#plDemo')) && /Net R/.test(await text('#plEstRange')) && /step up risk not counted, its box is wrong/.test(await text('#sigEstMoney')), 'a bad box says so, and that it is not counted: ' + await text('#plDemo'));
     await page.evaluate(() => { demoSet('upGrow', '25'); });
     for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) for (const k of ['1m', 'custom', 'all']) {
       await page.setViewportSize({ width: w, height: h }); await page.evaluate(k => estPick(k), k); await page.waitForTimeout(150);
@@ -5659,7 +5661,7 @@ async function demoEstRun(seed) {
   } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' ')); }
   await ctx.close();
   if (errs.length) failures.push('Estimator in the Demo account:\n     ' + errs.join('\n     '));
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Estimator in the Demo account: beside Settings, step up risk by hand, own length, every period, same as its own page, three sizes');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Estimator in the Demo account: beside Settings, step up risk by hand, own length, every period, the only one: menu, links and old devices, three sizes');
   errs.forEach(e => console.log('     ' + e));
 }
 
@@ -9956,7 +9958,7 @@ async function proLapRun() {
     check(await page.evaluate(() => document.querySelector('#view-signals .sig-panels').offsetParent !== null), 'All filters opens the panels');
     await page.click('#plAllFilters');
     // Every section draws its pro view without errors; Demo, Estimator and Best settings keep theirs.
-    for (const k of ['alerts', 'report', 'demo', 'est', 'best', 'fall', 'edge', 'vsme', 'market']) {
+    for (const k of ['alerts', 'report', 'demo', 'best', 'fall', 'edge', 'vsme', 'market']) {
       await page.evaluate(k => setSigSec(k), k);
       await page.waitForTimeout(250);
       const r = await page.evaluate(k => { const h = document.getElementById('pl_' + k), sec = document.querySelector('[data-sigsec="' + k + '"]'); return { pl: h ? h.innerText.length : k === 'market' ? document.querySelector('[data-sigsec="market"] .cx-sec').innerText.length : -1, vis: sec && sec.offsetParent !== null, txt: sec ? sec.innerText.length : 0 }; }, k);
@@ -10054,7 +10056,7 @@ async function proLapRun() {
       const inp = document.querySelector('#plDemoSet #sigDemoPct') || document.querySelector('#plDemoSet input[type="number"]'), sec = () => one(document.querySelector('[data-sigsec="demo"] .cx-a')); o.set0 = sec(); o.form = !!inp && inp.getClientRects().length > 0;
       state.ui.sigEst = { p: '1w' }; setSigSec('est'); await wait();
       const row = l => [...document.querySelectorAll('#plEstRange tbody tr')].filter(tr => tr.cells[0].innerText === l).flatMap(tr => [...tr.cells].slice(1).map(one));
-      o.est = { r: row('Net R'), n: row('Trades'), up: one(document.querySelector('#plEst_up b')), last: one(document.querySelector('#plEst_last b')), a: one(document.querySelector('[data-sigsec="est"] .cx-a')), bars: document.querySelectorAll('#plEstHist .pl-hb>i').length };
+      o.est = { r: row('Net R'), n: row('Trades'), up: one(document.querySelector('#plEst_up b')), last: one(document.querySelector('#plEst_last b')), a: one(document.querySelector('#plDemo .cx-a')), bars: document.querySelectorAll('#plEstHist .pl-hb>i').length };
       window.__oldLook = true; plSync(); setSigSec('demo'); renderAll(); await wait();
       o.old = one(document.getElementById('sigDemoOut')).replace(/-(?=[$₹\d])/g, '−'); setSigSec('est'); renderAll(); await wait();
       const kv = k => one(document.querySelector('#sigEstStats [data-est="' + k + '"]')).replace(/-(?=\d)/g, '−'); o.kv = { r: kv('r'), n: kv('n'), up: kv('up'), last: kv('last') };
@@ -13558,7 +13560,7 @@ async function bestSettingsRun() {
         sigEmaData.clear(); emaWas.forEach((v, k) => sigEmaData.set(k, v)); sigEmaMemo.clear();   // the made-up candles go: the card's results were read without them
         return out;
       });
-      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Realistic') === deep.bar.indexOf('Estimator') + 1 && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Realistic') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, after Estimator and Realistic (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
+      check(deep.inSec && !deep.inEdge && deep.shown && deep.bar.indexOf('Realistic') > deep.bar.indexOf('Demo account') && deep.bar.indexOf('Best settings') === deep.bar.indexOf('Realistic') + 1 && deep.bar.indexOf('Goal planner') === -1, 'Best settings has its own section, after Estimator and Realistic (the Signals Goal planner was cut in v.307): ' + JSON.stringify([deep.inSec, deep.inEdge, deep.shown, deep.bar]));
       check(deep.mode === 'deep' && deep.rank === 'steady' && /Best result/i.test(deep.answer) && /Fair test:/.test(deep.answer) && /Strong|Good|Weak|Don't trust it|Cannot check/.test(deep.badge), 'Deep and Steady by default; the answer opens with the verdict, says the best result and the fair test: ' + JSON.stringify([deep.mode, deep.rank, deep.badge, deep.answer.slice(0, 160)]));
       check(deep.repFold && !deep.report0 && deep.report && !deep.optsOpen, 'the report waits in its fold until asked for; the options fold away once there is a result: ' + JSON.stringify([deep.repFold, deep.report0, deep.report, deep.optsOpen]));
       check(deep.top >= 5 && deep.topRows === deep.top && deep.pick === 1 && deep.rep2 && deep.rep2.includes(deep.want2), 'top list drawn, Report on row 2 opens the report on row 2: ' + JSON.stringify([deep.top, deep.topRows, deep.pick, deep.want2, (deep.rep2 || '').slice(0, 120)]));
