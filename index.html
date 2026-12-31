@@ -33933,7 +33933,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
-      { v: '12.35', pr: 393, title: 'The weekly check opens every page', date: '2026-12-31', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.', 'Signals: Move SL, Trail TP, Partial and SL change nothing while Exit at is on Scanner. The row now says so.'] },
+      { v: '12.35', pr: 393, title: 'The weekly check opens every page', date: '2026-12-31', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.', 'Signals: Move SL, Trail TP, Partial and SL change nothing while Exit at is on Scanner. The row now says so. After "see it" on a worst week or month, the way back to your Period is on the page again.'] },
       { v: '12.34', pr: 391, title: 'New version numbers, with dates', date: '2026-12-31', pts: ['Every update since the first one has a new number. A big update raises the first number (v12), a small update or fix the second (v12.1).', 'Each one shows its date and its old number, and the big ones are marked. Nothing else changed.'] },
       { v: '12.33', pr: 388, title: 'Phone alert when the journal is updated', date: '2026-12-31', was: 489, pts: ['Your phone gets a message when a new version is live, with its number and what changed, within about 15 minutes.', 'Several updates close together come as one message. Switch: Settings → Connections → Phone Alerts → Journal updates.'] },
       { v: '12.32', pr: 390, title: 'Phone: closed trades say why, and come twice', date: '2026-12-31', was: 488, pts: ['A closed trade says how it ended: SL hit, SL shift, Trail TP, TP, Partial, time exit, closed by hand or liquidated, with the price and R.', 'It comes a second time 10 minutes later ("Again: ..."). On 31 Dec a stop hit was sent and taken by ntfy at 20:30, but the iPhone never showed it.', 'If ntfy is busy the alert is tried three times. A trade closed at exactly its entry price is told too: before, it was left out.'] },
@@ -34794,7 +34794,13 @@
       f.innerHTML = '<div class="pl-fl" id="plSetLine">' + (b2 && !chgN ? '<span class="pl-f c2-nof"><i>Every filter at its default</i></span>' : '') + chips.map((c, i) => '<span class="pl-f' + (!c[2] || !i ? ' def' : '') + '"><i>' + esc(c[0]) + '</i> ' + esc(c[1]) + (c[2] ? '<em class="pl-chg" title="Changed from the default"></em>' : '') + '</span>').join('') + '</div>'
         + '<div class="pl-fbtn">' + (b2 ? '' : '<button type="button" id="plAllFilters" class="pl-btn ink" onclick="plToggleFilters()">' + (plFiltersOpen() ? 'Close filters' : 'All filters') + '</button>')
         + (fold ? '<button type="button" id="plSetShow" class="pl-btn" aria-expanded="' + !shut + '" aria-controls="plSetLine" onclick="plSetTap()">' + (shut ? 'Show settings' : 'Hide settings') + '</button>' : '')
-        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + plMcBtn() + '</div>' + plMcNote() + plGapNote() + plOlderNote();
+        + (anyChg ? '<button type="button" id="plReset" class="pl-btn" onclick="plResetAll()">Reset</button>' : '') + plBotBtn() + plMcBtn() + '</div>' + plWorstNote() + plMcNote() + plGapNote() + plOlderNote();
+    }
+    // A worst week / month opened from the Demo account: say so on every page, with the way back to the Period it came from.
+    function plWorstNote() {
+      const w = sigWorstOn(); if (!w) return '';
+      const b = esc(worstBackTxt(w.back));
+      return '<div id="sigWorstNote" class="pl-older">Showing the worst ' + WORST_UNITS[w.u].word + ' of ' + b + ': <b>' + esc(w.txt) + '</b> · <button type="button" id="sigWorstBack" class="pl-a" onclick="sigWorstBack()">Back to ' + b + '</button></div>';
     }
     function plSetTap() { state.ui.sigSetShow = state.ui.sigSetShow !== true; save(); plHeadPaint(); const b = document.getElementById('plSetShow'); if (b) b.focus({ preventScroll: true }); }
     // The newest trade is over a week old though alerts kept coming: say so in every Period, with the filters that left them out.
