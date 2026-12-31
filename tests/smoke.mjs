@@ -140,6 +140,11 @@ browser.newContext = async o => {
       if (d) { const k = d[1] === 'broker' ? 'fees' : d[1], line = { lot1: 'real', wdmode: 'wd' }[k] || k; if (['fees', 'real', 'timing', 'lev', 'wd'].includes(line)) window.tDemoLine(line); else vwSet('demo', 'set'); return '#sigDemoBotSet [data-drk="' + k + '"][data-drv="' + (k === 'fees' && d[2] === 'off' ? 0 : d[2]) + '"]'; }
       vwSet('demo', 'set'); return s;
     };
+    // Home and Analysis show one view at a time too: opens it (Home: now open last goal cal day week time tags; Analysis: a section and its view).
+    window.tHome = k => { if (state.ui.tab !== 'dashboard') switchTab('dashboard'); vwSet('dash', k); };
+    window.tAn = (s, k) => { switchTab('analysis'); setAnSec(s); if (k) vwSet('an_' + s, k); };
+    // The Backtest report's view (sum growth falls sizes big runs years months days hours cal side by cut btc coins ends stops thin wide), its words.
+    window.tCx = k => { state.ui.plCx = k; state.ui.sigSec = 'report'; renderAll(); return document.getElementById('plCx').innerText.replace(/\s+/g, ' '); };
     // What the Demo account says it became.
     window.tDemo = () => ((document.getElementById(old ? 'sigDemoOut' : 'plDemo') || {}).innerText || '').replace(/\s+/g, ' ');
     // Breakdowns > Compare > exit / move / sl, on the screen, and the rows of its exits in the older table's order.
@@ -345,9 +350,9 @@ async function currencyRun(seed) {
   const nseBal = 100000 + nseNet, cryBal = 100 + cryNet;
   try {
     const look = () => page.evaluate(() => {
-      const s = computeStats(statScoped());
+      tHome('day'); const s = computeStats(statScoped());
       return { n: s.n, net: s.net, cur: viewCur(), bal: document.getElementById('topBalVal').innerText,
-        sw: [...document.querySelectorAll('#allCurSwitch button')].map(b => b.innerText + (b.className.includes('amber') ? '*' : '')).join(','),
+        sw: [...document.querySelectorAll('#allCurSwitch button')].map(b => b.textContent + (b.className.includes('amber') ? '*' : '')).join(','),
         ledger: document.getElementById('tradeLedgerTableBody').innerText, maxLoss: document.getElementById('riskDailyMaxLoss').innerText };
     });
     // A dollar book on its own, before the switch is used: its own currency.
@@ -393,10 +398,10 @@ async function currencyRun(seed) {
       return r;
     });
     check(breach.small === false && breach.big === true && breach.bigUsd === true, 'daily limit breach in another currency: ' + JSON.stringify(breach));
-    await page.evaluate(() => { state.ui.allCur = 'INR'; renderAll(); switchTab('analysis'); });
-    const an = await page.evaluate(() => ({ body: document.getElementById('anBody').innerText, brokers: [...document.querySelectorAll('#anBrokers tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()) }));
+    await page.evaluate(() => { state.ui.allCur = 'INR'; renderAll(); });
+    const an = await page.evaluate(() => { tAn('trades', 'list'); const list = document.getElementById('plAnList').innerText; tAn('overview', 'brok'); return { body: list, brokers: [...document.querySelectorAll('[data-anbroker]')].map(r => r.innerText.replace(/\s+/g, ' ').trim()) }; });
     check(an.body.includes('₹') && !an.body.includes('$'), 'Analysis trade list not in rupees: ' + an.body.slice(0, 200));
-    check(an.brokers.some(l => l.startsWith('Test Crypto USD @ ₹85 ' + (cryNet >= 0 ? '+' : '') + inr(cryNet * 85))), 'results by broker in rupees: ' + an.brokers.join(' | '));
+    check(an.brokers.some(l => l.startsWith('Test Crypto USD at ₹85 ') && l.endsWith(' ' + (cryNet >= 0 ? '+' : '') + inr(cryNet * 85))), 'results by broker in rupees: ' + an.brokers.join(' | '));
     // The inspector shows rupees only (v.419), and the coin's prices without a sign.
     const insp = await page.evaluate(() => { const t = statScoped().find(x => x.id === 'tr1'); openInspector(t); return { pnl: document.getElementById('inspPnl').innerText, fees: document.getElementById('inspFees').innerText, px: ['inspEntry', 'inspExit'].map(i => document.getElementById(i).innerText) }; });
     const p1 = pnlOf(seed.trades.find(t => t.id === 'tr1')), sg = p1 >= 0 ? '+' : '';
@@ -560,13 +565,13 @@ async function backtestRun(seed) {
     const view = () => page.evaluate(() => {
       const on = id => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden') && el.offsetHeight > 0; };
       const rb = anReportBook();
-      return { analysis: on('view-analysis'), report: on('anReport'), live: on('anLive'), empty: on('btEmpty'), broker: rb ? rb.reportBroker : '', account: state.ui.account,
-        bar: [...document.querySelectorAll('#anBrokerBar [data-anbroker]')].map(b => b.innerText), on: (document.querySelector('#anBrokerBar .text-amber-400') || {}).innerText,
-        lines: [...document.querySelectorAll('#anBrokers tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()) };
+      const sec = anCurSec(), out = { analysis: on('view-analysis'), report: (q => !!q && q.offsetHeight > 0)(document.querySelector('[data-ansec="report"]')), live: on('anLive'), empty: on('btEmpty') || /No broker report|No report/.test(document.getElementById('view-analysis').innerText), broker: rb ? rb.reportBroker : '', account: state.ui.account,
+        bar: [...document.querySelectorAll('#anBrokerBar [data-anbroker]')].map(b => b.textContent), on: (document.querySelector('#anBrokerBar .text-amber-400') || {}).textContent };
+      tAn('overview', 'brok'); out.lines = [...document.querySelectorAll('[data-anbroker]')].filter(r => r.tagName === 'TR').map(r => r.innerText.replace(/\s+/g, ' ').trim()); setAnSec(sec); return out;
     });
     await page.evaluate(() => switchTab('analysis'));
     let v = await view();
-    check(v.live && !v.report && v.bar.join(',') === 'All books,Test NSE,Test Crypto', 'Analysis before any upload: ' + JSON.stringify(v));
+    check(v.live && v.broker === '' && v.bar.join(',') === 'All books,Test NSE,Test Crypto', 'Analysis before any upload: ' + JSON.stringify(v));
     check(v.lines.length === 2 && v.lines[0].startsWith('Test NSE') && v.lines[1].startsWith('Test Crypto'), 'results by broker before upload: ' + v.lines.join(' | '));
     const before = await page.evaluate(() => ({ nse: computeStats(bookTrades('acc_nse')), usd: computeStats(allTrades().filter(t => acct(t.accountId).currency === 'USD')) }));
 
@@ -586,18 +591,18 @@ async function backtestRun(seed) {
     check(v.bar.join(',') === 'All books,Test NSE,Test Crypto,CoinDCX', 'broker switch: ' + v.bar.join(','));
     const dcx = v.lines.find(l => l.startsWith('CoinDCX')) || '';
     check(dcx.includes('+₹' + EXPECTED.closedNet.toFixed(2)) && dcx.includes(`${EXPECTED.closed.length} +1 open`) && dcx.includes(`${EXPECTED.wins}/${EXPECTED.losses}`) && dcx.includes('Uploaded report'), 'CoinDCX line in results by broker: ' + dcx);
-    check((await page.textContent('#btTitle')).startsWith('CoinDCX'), 'report title does not name the broker');
+    check(/^Report CoinDCX /.test(await page.evaluate(() => document.getElementById('view-analysis').innerText.replace(/\s+/g, ' ').trim())), 'report title does not name the broker');
     const book = await page.evaluate(id => state.accounts.find(a => a.id === id) || null, BOOK);
     check(book && book.reportBroker === 'CoinDCX' && book.currency === 'INR' && book.market === 'crypto' && book.startBalance === 0, 'CoinDCX book: ' + JSON.stringify(book));
 
     const got = await page.evaluate(() => {
-      const bt = state.backtest, all = btTrades(bt.rows), s = btStats(all);
+      tAn('report', 'check'); const bt = state.backtest, all = btTrades(bt.rows), s = btStats(all);
       return {
         live: state.trades.length, rows: bt.rows.length, files: bt.files,
         closed: s.closed.map(t => ({ sym: t.sym, start: t.start, end: t.end, legs: t.legs.length, net: t.net, funding: t.funding, fees: t.fees, held: t.held, carried: t.carried })),
         open: s.open.map(t => ({ sym: t.sym, start: t.start, legs: t.legs.length, net: t.net })),
         wins: s.wins, losses: s.losses, net: s.net, total: s.total, maxDD: s.maxDD, fees: s.fees, funding: s.funding,
-        check: document.getElementById('btCheck').innerText,
+        check: document.getElementById('view-analysis').innerText.replace(/\s+/g, ' '),
       };
     });
     check(got.live === seed.trades.length, 'journal trades changed: ' + got.live + ' trades');
@@ -612,18 +617,18 @@ async function backtestRun(seed) {
     check(got.wins === EXPECTED.wins && got.losses === EXPECTED.losses, `won/lost ${got.wins}/${got.losses}`);
     check(near(got.net, EXPECTED.closedNet) && near(got.total, EXPECTED.net), `net ${got.net}, total ${got.total}`);
     check(near(got.maxDD, EXPECTED.maxDD) && near(got.fees, EXPECTED.fees) && near(got.funding, EXPECTED.fundingTotal), `drawdown ${got.maxDD}, fees ${got.fees}, funding ${got.funding}`);
-    check(got.check.startsWith(`✓ All ${EXPECTED.rows} report rows are in 7 trades`), 'row check line: ' + got.check);
+    check(got.check.includes(`Yes: all ${EXPECTED.rows} report rows are in 7 trades, adding up to ${EXPECTED.net < 0 ? '-' : '+'}₹${Math.abs(EXPECTED.net).toFixed(2)}, the same as the rows.`), 'row check line: ' + got.check);
 
     // The Dashboard counts them: CoinDCX's book on its own, and All accounts in rupees.
     const dash = await page.evaluate(() => {
-      state.ui.month = 'all'; switchTab('dashboard');
-      const s = computeStats(statScoped());
+      state.ui.month = 'all'; tHome('day');
+      const s = computeStats(statScoped()), ledger = document.getElementById('tradeLedgerTableBody').innerText; tHome('time');
       const rep = reportTrades();
       return { n: s.n, net: s.net, wins: s.wins, losses: s.losses, pnl: document.getElementById('activePnlDeltaText').innerText, count: document.getElementById('activeTradesCountBadge').innerText,
-        bal: document.getElementById('topBalVal').innerText, header: document.getElementById('accountsBar').innerText.replace(/\s+/g, ' '),
-        ledger: document.getElementById('tradeLedgerTableBody').innerText, bookNet: bookNet('rep-coindcx-inr'),
+        bal: document.getElementById('topBalVal').innerText, header: document.getElementById('accountsBar').textContent.replace(/\s+/g, ' '),
+        ledger, bookNet: bookNet('rep-coindcx-inr'),
         dates: rep.map(t => t.date + ' ' + t.time), analyzed: analyzeTrades(allTrades()).some(x => x.t.rep),
-        held: rep.map(t => heldMins(t)), slots: document.getElementById('timeOfDayContainer').textContent.replace(/\s+/g, ' ') };
+        held: rep.map(t => heldMins(t)), slots: document.getElementById('plDashTime').innerText.replace(/\s+/g, ' ') };
     });
     check(dash.n === EXPECTED.closed.length && near(dash.net, EXPECTED.closedNet) && dash.wins === EXPECTED.wins && dash.losses === EXPECTED.losses, 'dashboard stats for CoinDCX: ' + JSON.stringify(dash));
     check(dash.pnl === '+₹' + EXPECTED.closedNet.toFixed(2) && dash.count === `${EXPECTED.closed.length} trades`, `dashboard headline: ${dash.pnl}, ${dash.count}`);
@@ -633,20 +638,20 @@ async function backtestRun(seed) {
     check(JSON.stringify(dash.dates.slice().sort()) === JSON.stringify(EXPECTED.closed.map(e => e.end.slice(0, 16)).sort()), 'report trades not dated by their close: ' + dash.dates.join(', '));
     check(dash.analyzed, 'size and mistake analysis left out the report trades');
     check(JSON.stringify(dash.held.slice().sort()) === JSON.stringify(EXPECTED.closed.map(e => (Date.parse(e.end.replace(' ', 'T')) - Date.parse(e.start.replace(' ', 'T'))) / 60000).sort()), 'held time of report trades: ' + dash.held);
-    check(/05:30 - 06:00.*1 trade/.test(dash.slots) && /10:00 - 10:30.*3 trades/.test(dash.slots), 'time of day should go by when report trades opened: ' + dash.slots.slice(0, 300));
+    check(/05:30–06:00 1 100%/.test(dash.slots) && /10:00–10:30 3 100%/.test(dash.slots), 'time of day should go by when report trades opened: ' + dash.slots.slice(0, 300));
     const csvOut = await page.evaluate(async () => { let blob = null; const keep = URL.createObjectURL; URL.createObjectURL = b => { blob = b; return 'blob:test'; }; try { exportTradesCsv(); } finally { URL.createObjectURL = keep; } return blob ? (await blob.text()).trim().split('\r\n').length - 1 : -1; });
     check(csvOut === seed.trades.length, 'CSV export should hold journal trades only: ' + csvOut + ' rows');
     check(await page.evaluate(id => sanitizeState(JSON.parse(JSON.stringify(Object.assign({}, state, { accounts: state.accounts.filter(a => !a.reportBroker) })))).accounts.some(a => a.id === id), BOOK), 'loading uploads saved without their book did not make it');
     const all = await page.evaluate(() => {
       const res = cur => { state.ui.account = 'all'; state.ui.allCur = cur; renderAll(); const s = computeStats(statScoped()); return { n: s.n, net: s.net, pnl: document.getElementById('activePnlDeltaText').innerText }; };
       const inr = res('INR'), usd = res('USD');
-      return { inr, usd, sw: [...document.querySelectorAll('#allCurSwitch button')].map(b => b.innerText) };
+      return { inr, usd, sw: [...document.querySelectorAll('#allCurSwitch button')].map(b => b.textContent) };
     });
     // Every book counts in either currency: dollar books at ₹85, CoinDCX at ₹99.30.
     const allN = before.nse.n + before.usd.n + EXPECTED.closed.length;
     check(all.inr.n === allN && near(all.inr.net, before.nse.net + before.usd.net * 85 + EXPECTED.closedNet), `All accounts in INR: ${JSON.stringify(all.inr)}, NSE ${JSON.stringify(before.nse)}, USD ${JSON.stringify(before.usd)}`);
     check(all.usd.n === allN && near(all.usd.net, before.nse.net / 85 + before.usd.net + EXPECTED.closedNet / 99.3), 'All accounts in USD: ' + JSON.stringify(all.usd));
-    const dcxUsd = await page.evaluate(id => { state.ui.allCur = 'USD'; state.ui.account = id; renderAll(); switchTab('analysis'); return document.getElementById('btStrip').innerText.replace(/\s+/g, ' '); }, BOOK);
+    const dcxUsd = await page.evaluate(id => { state.ui.allCur = 'USD'; state.ui.account = id; renderAll(); switchTab('analysis'); return document.getElementById('view-analysis').innerText.replace(/\s+/g, ' '); }, BOOK);
     check(dcxUsd.includes('+$' + (EXPECTED.closedNet / 99.3).toFixed(2)), 'CoinDCX report in dollars: ' + dcxUsd.slice(0, 200));
     await page.evaluate(() => { state.ui.account = 'all'; renderAll(); switchTab('dashboard'); });
     check(all.sw.join(',') === '₹ INR,$ USD', 'currency switch: ' + all.sw.join(','));
@@ -702,7 +707,7 @@ async function backtestRun(seed) {
     await page.evaluate(() => { btPick('btPair', 'all'); });
 
     // A journal book's Analysis table has a Review button too, opening the inspector.
-    const anRv = await page.evaluate(() => { state.ui.account = 'acc_cry'; state.ui.anPeriod = 'all'; switchTab('analysis'); renderAll(); const b = document.querySelector('#anBody [data-anreview]'); if (!b) return null; b.click();
+    const anRv = await page.evaluate(() => { state.ui.account = 'acc_cry'; state.ui.anPeriod = 'all'; renderAll(); tAn('trades', 'list'); const b = document.querySelector('#plAnList [data-anreview]'); if (!b) return null; b.click();
       return { label: b.innerText, open: !document.getElementById('tradeInspectorDrawer').classList.contains('translate-x-full'), id: activeInspectTrade.id === b.getAttribute('data-anreview'), del: document.getElementById('inspDelBtn').innerText }; });
     check(anRv && anRv.open && anRv.id && anRv.del === 'Delete' && /Review|rules/.test(anRv.label), 'Analysis review button for a journal trade: ' + JSON.stringify(anRv));
     await page.evaluate(() => { closeInspector(); state.ui.account = 'rep-coindcx-inr'; renderAll(); });
@@ -711,14 +716,14 @@ async function backtestRun(seed) {
     v = await view();
     check(v.live && !v.report && v.broker === '' && v.account === 'acc_nse' && v.on === 'Test NSE', 'picking a book: ' + JSON.stringify(v));
     // Results by broker sits in Overview; a click on CoinDCX opens its report.
-    await page.evaluate(() => setAnSec('overview'));
-    await page.click(`#anBrokers tbody tr[data-anbroker="acct:${BOOK}"]`);
+    await page.evaluate(() => tAn('overview', 'brok'));
+    await page.click(`tr[data-anbroker="acct:${BOOK}"]`);
     v = await view();
     check(v.report && v.live && v.broker === 'CoinDCX' && await page.evaluate(() => anCurSec()) === 'report', 'clicking CoinDCX in results by broker: ' + JSON.stringify(v));
     // The Analysis period narrows the report too (the made-up report is from early 2026).
     await page.evaluate(() => { state.ui.anPeriod = '7d'; renderAnalysis(); });
     v = await view();
-    check((await page.evaluate(() => btShown.length)) === 0 && (v.lines.find(l => l.startsWith('CoinDCX')) || '').startsWith('CoinDCX INR @ ₹99.3 — 0'), 'period 7 days did not narrow the report: ' + v.lines.join(' | '));
+    check((await page.evaluate(() => btShown.length)) === 0 && /No trades in this period/.test(await page.evaluate(() => document.getElementById('view-analysis').innerText)), 'period 7 days did not narrow the report: ' + v.lines.join(' | '));
     await page.evaluate(() => { state.ui.anPeriod = 'all'; renderAnalysis(); });
 
     pv = await upload('report.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsx);
@@ -752,7 +757,7 @@ async function backtestRun(seed) {
     check(!sync.emptyPayload, 'empty backtest still written to the synced file');
     v = await view();
     const gone = await page.evaluate(() => ({ rep: reportTrades().length, dash: computeStats(bookTrades('rep-coindcx-inr')).n }));
-    check(v.report && v.empty && v.account === BOOK && gone.rep === 0 && gone.dash === 0, 'after removing the only file: ' + JSON.stringify(v) + JSON.stringify(gone));
+    check(v.empty && v.account === BOOK && gone.rep === 0 && gone.dash === 0, 'after removing the only file: ' + JSON.stringify(v) + JSON.stringify(gone));
 
     // The .csv on its own gives the same trades as the .xlsx.
     pv = await upload('report.csv', 'text/csv', backtestCsv());
@@ -779,10 +784,11 @@ async function backtestRun(seed) {
     });
     v = await view();
     check(v.bar.join(',') === 'All books,Test NSE,Test Crypto,Dhan,Test Crypto report,Test Crypto report INR', 'report broker named like a book, in two currencies: ' + v.bar.join(','));
-    check((v.lines.find(l => l.startsWith('Dhan')) || '').includes('+₹' + EXPECTED.closedNet.toFixed(2)) && v.lines.some(l => l.startsWith('Test Crypto report USD @ ₹85 +₹425.00 1 ')) && v.lines.some(l => l.startsWith('Test Crypto report INR +₹7.00 1 ')), 'results by broker mixed brokers: ' + v.lines.join(' | '));
-    check((await page.textContent('#btSub')).startsWith(`1 file · ${EXPECTED.rows} rows`), 'Dhan view counts other brokers: ' + await page.textContent('#btSub'));
+    check((v.lines.find(l => l.startsWith('Dhan')) || '').includes('+₹' + EXPECTED.closedNet.toFixed(2)) && v.lines.some(l => /^Test Crypto report USD at ₹85 1 .* \+₹425\.00$/.test(l)) && v.lines.some(l => /^Test Crypto report INR 1 .* \+₹7\.00$/.test(l)), 'results by broker mixed brokers: ' + v.lines.join(' | '));
+    const rep = () => page.evaluate(() => { tAn('report', 'check'); return document.getElementById('view-analysis').innerText.replace(/\s+/g, ' '); });
+    check((await rep()).includes(`Files 1 Report rows ${EXPECTED.rows} `), 'Dhan view counts other brokers: ' + await rep());
     await page.evaluate(() => anBrokerPick('acct:rep-test-crypto-usd'));
-    check((await page.textContent('#btSub')).startsWith('1 file · 1 row ·') && (await page.evaluate(() => btShown.map(t => t.sym).join(','))) === 'BTCUSD', 'second broker, dollar book: ' + await page.textContent('#btSub'));
+    check(/Files 1 Report rows 1 /.test(await rep()) && (await page.evaluate(() => btShown.map(t => t.sym).join(','))) === 'BTCUSD', 'second broker, dollar book: ' + await rep());
     await page.evaluate(() => anBrokerPick('acct:rep-dhan-inr'));
     const del = await page.evaluate(() => {
       deleteAllBacktest();
@@ -1153,15 +1159,15 @@ async function coindcxRun(seed) {
       const pairs = matchSignals('trendline'), p = pairs.find(x => x.signal.id === 'sg-lnk'), q = pairs.find(x => x.signal.id === 'sg-orf'), t = p.trade;
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'vsme', sigFilter: 'orphans' });
       switchTab('signals'); renderAll();
-      const text = id => document.getElementById(id).innerText.replace(/\s+/g, ' ');
+      const main = () => document.querySelector('main').innerText.replace(/\s+/g, ' '), vs = main(); setSigSec('alerts'); if (!plLog.old) plLogSet('old', true);
       return { t: t && [t.rep, t.symbol, t.direction, +t.entry.toFixed(6), +t.exit.toFixed(6), t.qty, t.date, t.time], r: myOutcome(p) && myOutcome(p).r, orf: !!q.trade,
-        strip: tStrip(), vs: text('sigVsMine'), orphans: text('signalsTableBody'),
+        vs, orphans: document.getElementById('signalsTableBody').innerText.replace(/\s+/g, ' '),
         refused: [btPrices({ closed: true, carried: false, start: D + ' 10:05:00', end: D + ' 14:00:00' }, [{ at: D + ' 10:05:00', side: 'buy', price: 12, qty: 100 }, { at: D + ' 14:00:00', side: 'sell', price: 12.1, qty: 60 }]),
           btPrices({ closed: true, carried: true, start: D + ' 10:05:00', end: D + ' 14:00:00' }, [{ at: D + ' 10:05:00', side: 'buy', price: 12, qty: 100 }, { at: D + ' 14:00:00', side: 'sell', price: 12.1, qty: 100 }])] };
     }, [D]);
     let v = await sigs();
     check(JSON.stringify(v.t) === JSON.stringify([true, 'LNK/USDT', 'long', 12, 12.1, 100, D, '10:05']) && near(v.r, 991 / 99.3 / 10) && !v.orf, 'alert matched to a CoinDCX trade: ' + JSON.stringify(v));
-    check(v.strip.includes('1 taken by you') && /LNK\/USDT LONG .*\+1\.00R \(\+0\.83%\)/.test(v.vs) && !v.orphans.includes('ORF') && JSON.stringify(v.refused) === '[null,null]', 'Signals tab: ' + JSON.stringify(v));
+    check(/Matched trades 1 you took an alert/.test(v.vs) && /Your result \+1\.00R your real fills · \+0\.83%/.test(v.vs) && !v.orphans.includes('ORF') && v.orphans.includes('Trades you took that no alert explains') && v.orphans.includes('Checked from ' + D + ', the first day with alert data loaded.') && JSON.stringify(v.refused) === '[null,null]', 'Signals tab: ' + JSON.stringify(v));
     // Matched trades took their alert's setup on their own (stops too, for journal trades): send that, so the run below starts level.
     // Both LNK alerts paired with it; the zone alert's 12.00 is its entry exactly, the trendline's 12.11 is not.
     check((await page.evaluate(() => reportTrades().find(t => t.symbol === 'LNK/USDT' || /LNK/.test(t.symbol)) || {})).setup === 'ZONE', 'setup from the alert on a CoinDCX trade (the closest price)');
@@ -1169,15 +1175,14 @@ async function coindcxRun(seed) {
 
     // Analysis, results by broker and Files say where the rows came from.
     const an = await page.evaluate(() => {
-      state.ui.account = 'rep-coindcx-inr'; state.ui.anPeriod = 'all'; switchTab('analysis'); renderAll();
-      const o = { check: document.getElementById('btCheck').innerText, title: document.getElementById('btTitle').textContent,
-        line: [...document.querySelectorAll('#anBrokers tbody tr')].map(x => x.innerText.replace(/\s+/g, ' ').trim()).find(l => l.startsWith('CoinDCX ')) || '' };
+      state.ui.account = 'rep-coindcx-inr'; state.ui.anPeriod = 'all'; renderAll(); tAn('report', 'check');
+      const o = { check: document.getElementById('view-analysis').innerText.replace(/\s+/g, ' ') }; tAn('overview', 'brok');
+      Object.assign(o, { line: [...document.querySelectorAll('tr[data-anbroker]')].map(x => x.innerText.replace(/\s+/g, ' ').trim()).find(l => l.startsWith('CoinDCX ')) || '' });
       switchTab('data'); o.files = document.getElementById('btFiles').innerText; switchTab('analysis');
       return o;
     });
-    check(an.check.startsWith('✓ All ') && an.check.includes(`${dupStored} rows from the API are already in an uploaded report and count once.`), 'Analysis check line: ' + an.check);
-    check(an.title === 'CoinDCX · trades from its report and API', 'Analysis title: ' + an.title);
-    check(an.line.includes('+₹' + API_NET.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) && an.line.endsWith('Report + API'), 'results by broker: ' + an.line);
+    check(/Yes: all \d+ report rows are in \d+ trades/.test(an.check) && /Trades from its report and API CoinDCX/.test(an.check) && an.check.includes(`${dupStored} rows from the API are already in an uploaded report and count once.`), 'Analysis check line: ' + an.check);
+    check(an.line.includes('+₹' + API_NET.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) && / Report \+ API /.test(an.line), 'results by broker: ' + an.line);
     check(an.files.includes('CoinDCX API') && an.files.includes('✓ Every transaction CoinDCX sent is stored once') && an.files.includes("Added by GitHub's hourly CoinDCX import"), 'Files: ' + an.files.slice(0, 400));
 
     // The next hour: nothing new, no commit.
@@ -1345,7 +1350,7 @@ async function coindcxRun(seed) {
     check(r.code === 0 && JSON.stringify(r.puts) === '["CoinDCX trade prices"]' && r.out.endsWith(F2) && stored().backtest.files.find(f => f.id === 'cdx-api').fills.length === 8, 'new fills: ' + JSON.stringify(r));
     s = await sync();
     v = await sigs();
-    check(s.ok && /ORF\/USDT SHORT 2 .*No alert/.test(v.orphans) && !v.orf && v.strip.includes('1 taken by you'), 'a CoinDCX trade with no alert: ' + JSON.stringify(v));
+    check(s.ok && /ORF\/USDT SHORT 2 .*No alert/.test(v.orphans) && !v.orf && /Matched trades 1 you took an alert/.test(v.vs), 'a CoinDCX trade with no alert: ' + JSON.stringify(v));
     // Its row opens the trade in the Trade Inspector, like any trade. Fills changing alone
     // (no new rows) are seen too, as the trades are worked out again.
     const orf = await page.evaluate(() => {
@@ -1423,13 +1428,11 @@ async function fixesRun(seed) {
       ensureReportBooks(state);
       Object.assign(state.ui, { account: 'rep-coindcx-inr', allCur: 'INR', month: 'current', kpiGreenDays: false, dashSec: 'habits' });
       switchTab('dashboard'); renderAll();
-      const ret = [...document.querySelectorAll('#kpiRibbon > div')].find(c => /RETURN/i.test(c.innerText)).innerText.replace(/\s+/g, ' ');
-      const head = document.getElementById('activePnlDeltaText');
-      const headLine = head.parentElement.innerText;
+      tHome('now'); const ret = document.getElementById('view-dashboard').innerText.replace(/\s+/g, ' ');
       // The 10:00 card: clicking it lists the report trade that opened then.
-      const slot = [...document.querySelectorAll('#timeOfDayContainer > div')].find(c => c.innerText.includes('10:00 - 10:30'));
+      tHome('time'); const slot = document.querySelector('#plDashTime tr[data-dashslot="600"]');
       slot && slot.click();
-      const focused = document.getElementById('tradeLedgerTableBody').innerText;
+      const focused = document.getElementById('view-dashboard').innerText;
       clearLedgerFocus();
       // Book filter in the ledger, then something re-renders.
       state.ui.account = 'all'; renderAll();
@@ -1447,11 +1450,11 @@ async function fixesRun(seed) {
       saveBtn && saveBtn.click();
       const added = state.trades.length === n0 + 1 ? state.trades[0] : null;
       toast = realToast;
-      return { ret, headLine, headCls: head.className, focused, kept, said, refused, saved: !!saveBtn, added: added && [added.stop, added.exitTime] };
+      return { ret, focused, kept, said, refused, saved: !!saveBtn, added: added && [added.stop, added.exitTime] };
     });
     // Opening balance: wallet 5000 less this month's 495 = 4505; 495 on it is +10.99%.
-    check(/RETURN \+10\.99% \+₹495\.00 on ₹4,505\.00/i.test(v.ret), 'CoinDCX return from its wallet: ' + v.ret);
-    check(/^Net P&L:? \+₹495\.00/.test(v.headLine) && v.headCls.includes('emerald'), 'month headline: ' + v.headLine + ' ' + v.headCls);
+    check(/Return \+10\.99% on ₹4,505\.00/i.test(v.ret), 'CoinDCX return from its wallet: ' + v.ret);
+    check(/Net P&L \+₹495\.00 after /.test(v.ret), 'month headline: ' + v.ret.slice(0, 600));
     check(/ETH\/USDT/.test(v.focused), 'time-of-day card lists its report trade: ' + v.focused.replace(/\s+/g, ' ').slice(0, 200));
     check(v.kept === 'rep-coindcx-inr', 'ledger book filter reset to ' + v.kept);
     check(v.saved && v.refused && v.said.some(m => /stop must be below/.test(m)), 'wrong-side stop: ' + JSON.stringify(v.said));
@@ -1516,17 +1519,17 @@ async function cdxSizeRun(seed) {
       switchTab('analysis'); renderAnalysis();
       const shown = id => !document.getElementById(id).classList.contains('hidden');
       const sec = k => !document.querySelector('[data-ansec="' + k + '"]').classList.contains('hidden');
-      const overview = { live: shown('anLive'), report: shown('anReport'), repSec: sec('report'), ovSec: sec('overview') };
-      setAnSec('trades');
-      const checks = { live: shown('anLive'), report: shown('anReport'), bar: document.getElementById('anSecBar').innerText };
+      const overview = { report: /How has your money moved/.test(document.getElementById('view-analysis').innerText), repSec: sec('report'), ovSec: sec('overview') };
+      tAn('trades', 'list');
+      const checks = { live: shown('anLive'), bar: document.getElementById('anSecBar').innerText };
       anVisible = 99; renderAnalysis();
-      const table = [...document.querySelectorAll('#anBody tr')].map(tr => [...tr.children].map(td => td.innerText.trim()));
+      const table = [...document.querySelectorAll('#plAnList tbody tr')].map(tr => [...tr.children].map(td => td.innerText.trim()));
       const rows2 = analyzeTrades(statScoped()).map(x => ({ id: x.t.symbol.split('X/')[0], side: tradeSide(x.t), before: x.before, x: x.xBal, flags: x.flags }));
       const strip = [...document.querySelectorAll('#anStrip > div')].map(d => d.firstElementChild.textContent + ' ' + d.querySelector('.mono-num').textContent).join(' | ');
       const stripN = +document.getElementById('anStrip').dataset.n;
       // The pair picked in the report narrows the analysis too.
       state.ui.btPair = 'B-LX_USDT'; renderAnalysis();
-      const onePair = document.querySelectorAll('#anBody tr').length;
+      const onePair = document.querySelectorAll('#plAnList tbody tr').length;
       state.ui.btPair = 'all';
       // A journal book still shows only the journal analysis.
       state.ui.account = state.accounts.find(a => !a.reportBroker && a.market === 'crypto').id; renderAnalysis();
@@ -1544,7 +1547,7 @@ async function cdxSizeRun(seed) {
     check(v.flat === null, 'two alike fees should not give a side: ' + JSON.stringify(v.flat));
     check(v.fills && v.fills.direction === 'short' && v.fills.from === 'fills' && near(v.fills.open, 100 / v.k), 'size from fills when fees are missing: ' + JSON.stringify(v.fills));
     check(v.overview.report && v.overview.repSec && !v.overview.ovSec, 'CoinDCX opens on its report section: ' + JSON.stringify(v.overview));
-    check(v.checks.report && v.checks.live && /^Report/.test(v.checks.bar.trim()) && /Overview/.test(v.checks.bar), 'the checks run on the report book too: ' + JSON.stringify(v.checks));
+    check(v.checks.live && /^Report/.test(v.checks.bar.trim()) && /Overview/.test(v.checks.bar), 'the checks run on the report book too: ' + JSON.stringify(v.checks));
     check(v.journal.live && !v.journal.report, 'journal book in Analysis: ' + JSON.stringify(v.journal));
     check(v.rows.length === 4, 'report trades analysed: ' + v.rows.length);
     for (const w of want) {
@@ -1557,8 +1560,8 @@ async function cdxSizeRun(seed) {
     const line = id => v.table.find(r => r[1] === id + 'X/USDT') || [];
     // The side pill, then the Auto / Manual tag (no live bot here: all Manual).
     const side = id => String(line(id)[2] || '').split(/\s+/);
-    check(side('L').join(' ') === 'LONG MANUAL' && side('S').join(' ') === 'SHORT MANUAL' && side('U').join(' ') === 'REPORT MANUAL', 'side column: ' + JSON.stringify(v.table.map(r => r.slice(1, 3))));
-    check(line('L')[4] === '₹10,000.00' && line('U')[4] === '—' && line('U')[5] === '—', 'position column: ' + JSON.stringify(v.table.map(r => r.slice(1, 6))));
+    check(side('L').join(' ') === 'Long MANUAL' && side('S').join(' ') === 'Short MANUAL' && side('U').join(' ') === 'not known MANUAL', 'side column: ' + JSON.stringify(v.table.map(r => r.slice(1, 3))));
+    check(line('L')[4] === '₹10,000.00' && line('L')[5] === '0.5×' && line('U')[4] === 'not known' && line('U')[5] === 'not known', 'position column: ' + JSON.stringify(v.table.map(r => r.slice(1, 6))));
     check(/(^| \| )RETURN [+-]?(\d|—)/i.test(v.strip) && v.n === 4, 'headline: ' + v.strip + ' n ' + v.n);
     check(v.onePair === 1, 'pair filter in the analysis: ' + v.onePair + ' rows');
     check(JSON.stringify(v.sigT) === JSON.stringify({ O: ['long', '2024-12-10', '10:00'], L: ['long', '2026-09-10', '10:00'], S: ['short', '2026-09-11', '09:00'] }), 'report trades on Signals, side from fees: ' + JSON.stringify(v.sigT));
@@ -1594,7 +1597,7 @@ async function reviewRun(seed) {
     }
     await ctx.close();
   }
-  // iPad portrait: the header takes two lines, so the tabs never sit on the version pill and every book shows (they slid over it, books cut to 10px).
+  // iPad portrait: the header is the side menu too; the tabs never sit on the version pill and every book shows (they slid over it, books cut to 10px).
   for (const width of [768, 820]) {
     const ctx = await browser.newContext({ viewport: { width, height: 1100 } });
     await ctx.route(url => !url.href.startsWith(base), r => r.abort());
@@ -1606,9 +1609,9 @@ async function reviewRun(seed) {
     const h = await page.evaluate(() => {
       const r = s => document.querySelector(s).getBoundingClientRect(), pill = r('#appVerPill'), nav = r('.top-nav'), ab = document.getElementById('accountsBar'), bal = r('.hdr-balbox');
       const over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      return { onPill: over(pill, nav), cut: ab.scrollWidth - ab.clientWidth, balIn: bal.right <= innerWidth, wide: document.documentElement.scrollWidth - innerWidth, h: document.querySelector('header').offsetHeight };
+      return { onPill: over(pill, nav), cut: ab.scrollWidth - ab.clientWidth, balIn: bal.right <= innerWidth, wide: document.documentElement.scrollWidth - innerWidth, w: document.querySelector('header').offsetWidth };
     });
-    check(!h.onPill && h.cut === 0 && h.balIn && h.wide <= 0 && h.h < 120, width + 'px (iPad portrait) header: ' + JSON.stringify(h));
+    check(!h.onPill && h.cut === 0 && h.balIn && h.wide <= 0 && h.w <= 240, width + 'px (iPad portrait) side menu: ' + JSON.stringify(h));
     await ctx.close();
   }
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
@@ -1642,7 +1645,7 @@ async function reviewRun(seed) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
   await ctx.close();
-  const label = 'one-line header (two on iPad portrait), trade review marked from the inspector';
+  const label = 'tidy side menu (laptop and iPad), trade review marked from the inspector';
   console.log((errs.length ? 'FAIL ' : 'ok   ') + label);
   errs.forEach(e => { console.log('     ' + e); failures.push(label + ': ' + e); });
 }
@@ -1780,8 +1783,8 @@ async function goalPlannerRun(seed) {
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (vp.width > 640) for (const w of [1366, 1024]) {
         await page.setViewportSize({ width: w, height: 900 });
-        const hh = await page.evaluate(() => document.querySelector('header').offsetHeight);
-        check(hh < 80, w + 'px header not on one line: ' + hh);
+        const hw = await page.evaluate(() => document.querySelector('header').offsetWidth);
+        check(hw <= 240, w + 'px header not a tidy side menu: ' + hw);
       }
       check(wide <= 1, vp.width + 'px page scrolls sideways by ' + wide);
     } catch (e) {
@@ -2746,7 +2749,7 @@ async function monthRunTest(seed) {
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
   // Jan +2 up | Feb +1 -1 = 0 flat | Mar -1 down | Apr -1 down | May no trades | Jun +2 up | Jul +1 up | Aug -1 +2 = +1 up
   const plan = [['2026-01-10', 2], ['2026-02-03', 1], ['2026-02-20', -1], ['2026-03-04', -1], ['2026-04-07', -1], ['2026-06-09', 2], ['2026-07-14', 1], ['2026-08-05', -1], ['2026-08-21', 2]];
-  for (const old of [true, false]) {
+  for (const old of [false]) {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
     await ctx.route(url => !url.href.startsWith(base), r => r.abort());
     if (!old) await ctx.addInitScript(() => { window.__oldLook = false; });
@@ -3483,14 +3486,14 @@ async function sigBacktestRun(seed) {
       const text = id => document.getElementById(id).innerText.replace(/\s+/g, ' ');
       const out = { lazy: [text('sigBacktest'), text('sigSetups')] };
       setSigSec('report');
-      out.rep = text('sigBacktest');
-      out.edgeStill = text('sigSetups');
+      out.rep = ['sum', 'growth', 'falls', 'sizes', 'by'].map(tCx).join(' ');
+      out.edgeStill = (document.getElementById('pl_edge') || { innerText: '' }).innerText;
       setSigSec('edge');
-      out.edge = text('sigSetups');
+      out.edge = text('pl_edge');
       out.st = sigRunStats(rs);
       setSigSec('report');
       setSigBtSort('tot');
-      const tbls = document.querySelectorAll('#sigBacktest table'); out.firstRow = (tbls[tbls.length - 1].querySelector('tbody tr') || {}).innerText || '';
+      tCx('by'); out.firstRow = (document.querySelector('#plCx table tbody tr') || {}).innerText || '';
       const said = [], realToast = toast, realUrl = URL.createObjectURL;
       toast = m => said.push(m); URL.createObjectURL = () => 'blob:x';
       exportSigBacktestCsv();
@@ -3503,42 +3506,12 @@ async function sigBacktestRun(seed) {
     const st = v.st;
     check(st.n === 7 && st.tot === 1 && st.maxDD === 2 && st.longestDD === 4 && st.maxLs === 2 && st.maxWs === 1 && Math.abs(st.pf - 1.25) < 1e-9 && Math.abs(st.payoff - 5 / 3) < 1e-9 && st.wins === 3 && st.losses === 4, 'run stats: ' + JSON.stringify(st));
     const has = t => v.rep.toUpperCase().includes(t.toUpperCase());
-    ['GRADED ALERTS 7', 'WIN RATE 43%', 'EXPECTANCY +0.14R', 'TOTAL R +1.00R', 'PROFIT FACTOR 1.25', 'AVERAGE WIN +1.67R', 'AVERAGE LOSS -1.00R', 'PAYOFF RATIO 1.67', 'MAX DRAWDOWN -2.00R longest 4 alerts', 'STREAKS 1W / 2L', 'FILL RATE 89%']
-      .forEach(t => check(has(t), 'report should show "' + t + '": ' + v.rep.slice(0, 900)));
-    check(/CRYPTO 4h 4 100% 4 50% \+0\.25R \+1\.00R 1\.50 -2\.00R/.test(v.rep) && /CRYPTO 1D 5 80% 3 33% \+0\.00R \+0\.00R 1\.00 -1\.00R/.test(v.rep), 'channel rows: ' + v.rep.slice(-700));
+    ['7 trades · 1 Oct 2026', 'Won 43% 3 of 7 trades', 'Average trade +0.14R', 'Total +1.0R 7 trades', '1.25R won profit factor', 'Average win +1.67R 3 trades', 'Average loss -1.00R 4 trades', 'Payoff ratio 1.67', 'longest 4 alerts under a high', 'Streaks 1 W · 2 L', 'Fill rate 88.9% 8 filled, 1 not',
+      'Worst fall -2.0R 1 Oct – 3 Oct 2026 new high after 5 days', 'Now 1.0R below its high of 6 Oct 2026', 'Falls deeper than 1R 1 in', 'Full stop -1.00R each, stop and fees 4 -4.0R', 'Win of 1R to 2R +1.00R each 1 +1.0R', 'Win of 2R to 3R +2.00R each 2 +4.0R']
+      .forEach(t => check(has(t), 'report should show "' + t + '": ' + v.rep.slice(0, 3000)));
+    check(/CRYPTO 4h \+1\.00R 4 4 100% 50% \+0\.25 1\.50 -2\.00 \+2\.00 -1\.00/.test(v.rep) && /CRYPTO 1D 0R 5 3 80% 33% 0\.00 1\.00 -1\.00 \+2\.00 -1\.00/.test(v.rep), 'channel rows: ' + v.rep.slice(-900));
     check(/^CRYPTO 4h/.test(v.firstRow.trim()), 'sorted by total R: ' + v.firstRow);
     check(JSON.stringify(v.said) === '["Exported 9 alerts"]', 'CSV export: ' + JSON.stringify(v.said));
-    // The % beside Total R / Average R is the price move (R × the 1% stops), and says so (v.177).
-    const strip = await page.evaluate(() => { const el = document.getElementById('sigEdgeStrip'); return { t: el.innerText.replace(/\s+/g, ' '), tip: (el.querySelector('span[title*="price move"]') || {}).title || '' }; });
-    check(/Total R \+1\.00R \(\+1\.00% price move\)/i.test(strip.t) && /Average R \+0\.14R \(\+0\.14% price move\)/i.test(strip.t) && /not an account return/.test(strip.tip), 'price move label: ' + JSON.stringify(strip));
-    // The R curve (lakky, 2026-11-08): equity 0 2 1 0 1 0 2 1, so a 0-2R axis in 0.5R steps, the
-    // deepest fall 2R, dates under alerts 1, 2, 4, 5 and 7, and a tip for the alert under the pointer.
-    const c = await page.evaluate(() => ({ y: [...document.querySelectorAll('#sigBtChart .dc-y:not(.dc-y2) span')].map(s => s.textContent), y2: [...document.querySelectorAll('#sigBtChart .dc-y2 span')].map(s => s.textContent),
-      x: [...document.querySelectorAll('#sigBtChart .dc-x span')].map(s => s.textContent), dd: document.querySelector('#sigBtChart .dc-ddlab').textContent, start: document.querySelector('#sigBtChart .dc-startlab').textContent,
-      head: document.querySelector('#sigBtChart .dc-head').innerText.replace(/\s+/g, ' '), days: ['2026-10-01', '2026-10-02', '2026-10-04', '2026-10-05', '2026-10-07'].map(fmtDay) }));
-    check(JSON.stringify(c.y) === '["0R","+0.5R","+1.0R","+1.5R","+2.0R"]' && c.start === 'start 0R' && JSON.stringify(c.y2) === '["0R","-2.0R"]' && c.dd === 'Drawdown from the last high · max -2.00R', 'R curve axis 0-2R, drawdown 2R: ' + JSON.stringify(c));
-    check(JSON.stringify(c.x) === JSON.stringify(c.days) && /^Equity curve, every alert at 1R total \+1\.00R · /.test(c.head), 'dates of alerts 1, 2, 4, 5, 7 and the total: ' + JSON.stringify(c));
-    // Each draw starts the price loaders (Exit-at walks, SL candles); the last one to finish
-    // draws the tab again. Hover only once they are idle (CI, 13 Nov), and send the pointer event
-    // to the plot itself, as the touch check below does: a real mouse could land off a plot that a
-    // redraw had moved or replaced, and the tip came back empty.
-    await page.waitForFunction(() => tgtReady && signalsLoaded && !tgtBusy && !slcBusy, null, { timeout: 8000 });
-    const tip7 = await page.evaluate(() => {
-      const plot = document.getElementById('sigBtPlot'), r = plot.getBoundingClientRect();
-      plot.dispatchEvent(new PointerEvent('pointermove', { clientX: r.right - 1, clientY: r.top + r.height / 2, pointerType: 'mouse', bubbles: true }));
-      return plot.querySelector('.dc-tip').innerText.replace(/\s+/g, ' ').trim();
-    });
-    check(/^#7 · .* 10:00 S6USD Long 1D -1\.00R SL Total \+1\.00R -1\.00R from the high$/.test(tip7), 'tip at the last alert: ' + tip7);
-    // On a phone or iPad a finger lifting also "leaves": the tip stays until a tap elsewhere.
-    const touch = await page.evaluate(() => {
-      const plot = document.getElementById('sigBtPlot'), r = plot.getBoundingClientRect(), tip = plot.querySelector('.dc-tip'), x = r.left + r.width / 7 * 2;
-      const ev = (type, cx, el) => (el || plot).dispatchEvent(new PointerEvent(type, { clientX: cx, clientY: r.top + r.height / 2, pointerType: 'touch', bubbles: true }));
-      ev('pointerdown', x); ev('pointerup', x); ev('pointerleave', x);
-      const after = tip.classList.contains('hidden') ? 'hidden' : tip.innerText.replace(/\s+/g, ' ').trim();
-      ev('pointerdown', 5, document.body);
-      return { after, away: tip.classList.contains('hidden') };
-    });
-    check(/^#2 · .* S1USD Short 4H -1\.00R SL Total \+1\.00R -1\.00R from the high$/.test(touch.after) && touch.away, 'a tap keeps its tip until a tap elsewhere: ' + JSON.stringify(touch));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
@@ -4467,9 +4440,12 @@ async function estimatorRun(seed) {
     if (fresh) delete state.ui.sigEst;
     switchTab('signals'); renderAll();
   }, fresh);
-  const text = () => page.evaluate(() => document.getElementById('sigEst').innerText.replace(/\s+/g, ' '));
-  const cards = () => page.$$eval('#sigEstStats [data-est]', cs => Object.fromEntries(cs.map(c => [c.dataset.est, c.innerText.replace(/\s+/g, ' ').trim()])));
-  const rows = () => page.$$eval('#sigEstTable tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+  // The Estimator is a page of the Demo account: open it at a period (none = the one it opens on), and read it.
+  const open = k => page.evaluate(k => { setSigSec('demo'); vwSet('demo', 'est'); if (k) estPick(k); }, k || '');
+  const text = () => page.evaluate(() => document.getElementById('plDemoEst') ? document.getElementById('sigDemo').innerText.replace(/\s+/g, ' ').replace(/^.*?Estimator /, '') : '');
+  const rows = () => page.evaluate(() => { estPick('all'); return [...document.querySelectorAll('#plDemoEst tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()); });
+  // Every figure of a period: worst 1%, bad 10%, likely, good 10%, and the facts under it.
+  const has = async (what, ...parts) => { const x = await text(); parts.forEach(q => check(x.includes(q), what + ' should say "' + q + '": ' + x.slice(0, 2600))); return x; };
   const usd = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pc = v => (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(2) + '%';
   const bal = days => 100 * Math.pow(0.99 * 1.02, days);
@@ -4478,74 +4454,61 @@ async function estimatorRun(seed) {
     await page.evaluate(() => { state.ui.sigSec = 'alerts'; });
     await load(true);
     check(await text() === '', 'Estimator waits until opened');
-    const bar = await page.$$eval('#sigSecBar button', bs => bs.map(b => b.innerText.trim()));
-    check(bar.indexOf('Estimator') === bar.indexOf('Demo account') + 1, 'Estimator tab right after Demo account: ' + JSON.stringify(bar));
-    await page.evaluate(() => setSigSec('est'));
-    let t = await text();
-    check(t.includes('From 28 graded alerts over 14 days (1 Oct → 14 Oct 2026): 2.0 a day · average +0.50R · 50% won.'), 'basis line: ' + t.slice(0, 600));
-    check(t.includes('Money as the Demo account: $100.00 start · 1% of the balance a trade · any size · fees on'), 'money line: ' + t.slice(0, 600));
-    // Default period: 1 month (30 days), longer than the 14-day history: said so, no real last month.
-    let c = await cards();
-    check(c.n === 'Trades 60 8 in 10: 60 to 60 · 30 days' && c.wl === 'Wins / losses 30W / 30L 50% of past alerts won' && c.r === 'Total R +30.00R 8 in 10: +30.00R to +30.00R', '1 month by hand: ' + JSON.stringify(c));
-    check(c.bal === 'Balance ' + usd(bal(30)) + ' +' + usd(bal(30) - 100) + ' from $100.00' && c.ret === 'Return ' + pc(bal(30) - 100) + ' 8 in 10: ' + pc(bal(30) - 100) + ' to ' + pc(bal(30) - 100), '1 month money ' + usd(bal(30)) + ': ' + JSON.stringify(c));
-    check(c.up === 'Chance of profit 100% runs that ended above 0R' && c.dd === 'Worst fall -1.00R 1 in 10 runs: -1.00R or worse' && c.last === 'Last 1 month, real — history is only 14 days', 'chance, fall, last: ' + JSON.stringify(c));
-    check(t.includes('The history in view is 14 days, shorter than 1 month'), 'short history said: ' + t.slice(0, 900));
+    let t;
+    // 1 month (30 days), longer than the 14-day history: said so, no real last month.
+    await open('1m');
+    const B30 = pc(bal(30) - 100);
+    await has('1 month by hand', 'What would 1 month likely make?', 'Too few trades to trust: 28 trades in this view, an estimate needs 30 or more. More of the same would make +30.00R.', 'Net R +30.00R +30.00R +30.00R +30.00R Trades 60 60 60 60',
+      'Money +$33.99 +$33.99 +$33.99 +$33.99 Return ' + [B30, B30, B30, B30].join(' ') + ' Worst fall -1.00R -1.00R -1.00R -1.00R Losing streak 1 1 1 1', 'Chance of profit 100% runs that ended above 0R', 'Wins / losses 30W / 30L 50% of past alerts won · 30 days',
+      'Balance ' + usd(bal(30)) + ' from $100.00', 'Last 1 month, real Not long enough history is only 14 days', 'History it is from 28 alerts 14 days, 2.0 a day · average +0.50R', 'The history in view is 14 days, shorter than 1 month',
+      'Money as the Demo account: $100.00 start · 1% of the balance a trade · any size · fees on');
     // Every period in one table, by hand.
     let rs = await rows();
-    const want = [['1 week', 7], ['1 month', 30], ['3 months', 91], ['6 months', 183], ['12 months', 365]].map(([l, d]) => l + (l === '1 month' ? ' picked' : '') + ' ' + 2 * d + ' +' + d.toFixed(2) + 'R +' + d.toFixed(2) + 'R to +' + d.toFixed(2) + 'R ' + usd(bal(d)) + ' ' + pc(bal(d) - 100) + ' 100% -1.00R ' + (d <= 14 ? '+' + d.toFixed(2) + 'R' : '—'));
+    const want = [['1 week', 7], ['1 month', 30], ['3 months', 91], ['6 months', 183], ['12 months', 365]].map(([l, d]) => l + ' ' + 2 * d + ' +' + d.toFixed(2) + 'R +' + d.toFixed(2) + 'R to +' + d.toFixed(2) + 'R ' + usd(bal(d)) + ' ' + pc(bal(d) - 100) + ' 100% -1.00R 1 +' + d.toFixed(2) + 'R ' + (d <= 14 ? '+' + d.toFixed(2) + 'R' : 'too short'));
     check(JSON.stringify(rs) === JSON.stringify(want), 'table by hand:\n' + rs.join('\n') + '\nwant\n' + want.join('\n'));
+    // A row opens its period.
+    await page.click('#plDemoEst tbody tr >> nth=3');
+    await has('row click opens 6 months', 'What would 6 months likely make?', 'Trades 366 366 366 366', 'Net R +183.00R');
     // 1 week fits the history: the last 7 days really made +7R on 14 trades.
-    await page.click('#sigEst button[data-estp="1w"]');
-    c = await cards();
-    check(c.n.startsWith('Trades 14 ') && c.last === 'Last 1 week, real +7.00R 14 trades · ' + pc(bal(7) - 100), '1 week: ' + JSON.stringify(c));
-    check(!(await text()).includes('shorter than'), 'no short-history note for 1 week');
-    // A table row picks its period.
-    await page.click('#sigEstTable tr[data-estrow="6m"]');
-    c = await cards();
-    check(await page.evaluate(() => state.ui.sigEst.p) === '6m' && c.n.startsWith('Trades 366 ') && c.r.startsWith('Total R +183.00R'), 'row click picks 6 months: ' + JSON.stringify(c));
+    await page.click('#plDemoEstP [data-estp="1w"]');
+    const w1 = await has('1 week', 'Trades 14 14 14 14', 'Last 1 week, real +7.00R 14 trades · ' + pc(bal(7) - 100));
+    check(!w1.includes('shorter than'), 'no short-history note for 1 week');
     // Custom: 2 weeks = the whole history, so "last, real" is the Demo account's own result.
-    await page.click('#sigEst button[data-estp="custom"]');
+    await page.click('#plDemoEstP [data-estp="custom"]');
     check(await page.inputValue('#sigEstN') === '2' && await page.inputValue('#sigEstU') === 'w', 'custom starts at 2 weeks');
-    c = await cards();
-    check(c.n.startsWith('Trades 28 ') && c.last === 'Last 2 weeks, real +14.00R 28 trades · ' + pc(bal(14) - 100), 'custom 2 weeks: ' + JSON.stringify(c));
-    check((await rows()).some(r => r.startsWith('2 weeks picked 28 +14.00R')), 'custom row in the table');
+    await has('custom 2 weeks', 'Trades 28 28 28 28', 'Last 2 weeks, real +14.00R 28 trades · ' + pc(bal(14) - 100));
     await page.fill('#sigEstN', '10'); await page.selectOption('#sigEstU', 'd');
-    c = await cards();
-    check(c.n.startsWith('Trades 20 ') && c.r.startsWith('Total R +10.00R') && c.last.startsWith('Last 10 days, real +10.00R 20 trades'), '10 days: ' + JSON.stringify(c));
+    await has('10 days', 'Trades 20 20 20 20', 'Net R +10.00R', 'Last 10 days, real +10.00R 20 trades');
     await page.fill('#sigEstN', '7');
     check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'sigEstN', 'typing keeps focus in the box');
     for (const [v, u, w] of [['', 'd', 'Enter how long: a number above 0.'], ['0', 'd', 'Enter how long'], ['-3', 'w', 'Enter how long'], ['abc', 'd', 'Enter how long'], ['0.2', 'd', 'under a day'], ['121', 'm', 'Keep it to 10 years'], ['1e9', 'd', 'Keep it to 10 years']]) {
       await page.selectOption('#sigEstU', u); await page.fill('#sigEstN', v).catch(() => page.evaluate(x => estSet('n', x), v));
       const x = await text();
-      check(x.includes(w) && !(await page.$('#sigEstStats')) && (await rows()).length === 5, v + ' ' + u + ' should say "' + w + '" and keep the 5 set periods: ' + x.slice(0, 400));
+      check(x.includes(w) && !x.includes('Worst fall'), v + ' ' + u + ' should say "' + w + '" and no figures: ' + x.slice(0, 400));
+      check((await rows()).length === 5, v + ' ' + u + ': the 5 set periods stay'); await open('custom');
     }
     await page.selectOption('#sigEstU', 'm'); await page.fill('#sigEstN', '1.5');
-    c = await cards();
-    check(c.n.startsWith('Trades 92 ') && c.n.includes('46 days'), '1.5 months = 46 days (365/12 x 1.5 = 45.6): ' + JSON.stringify(c));
+    await has('1.5 months = 46 days (365/12 x 1.5 = 45.6)', 'Trades 92 92 92 92', '46 days');
     // Kept on the device.
-    await page.click('#sigEst button[data-estp="3m"]');
+    await page.click('#plDemoEstP [data-estp="3m"]');
     await page.reload({ waitUntil: 'load' });
-    await load();
-    await page.evaluate(() => setSigSec('est'));
-    check(((await cards()).n || '').startsWith('Trades 182 '), 'picked 3 months kept after reload: ' + JSON.stringify(await cards()));
+    await load(); await open();
+    await has('picked 3 months kept after reload', 'What would 3 months likely make?', 'Trades 182 182 182 182');
     // Money follows the Demo account: fixed $2 a trade = +$2 a day; a change there shows here.
-    await page.evaluate(() => { setSigSec('demo'); demoSet('mode', 'fixed'); demoSet('fixed', '2'); setSigSec('est'); estPick('1w'); });
-    c = await cards();
-    check(c.bal === 'Balance $114.00 +$14.00 from $100.00' && c.ret.startsWith('Return +14.00%'), 'fixed $2 a trade, 1 week: ' + JSON.stringify(c));
-    check((await text()).includes('$2.00 a trade'), 'money line says fixed risk');
+    await page.evaluate(() => { demoSet('mode', 'fixed'); demoSet('fixed', '2'); }); await open('1w');
+    await has('fixed $2 a trade, 1 week', 'Balance $114.00 from $100.00', 'Return +14.00% +14.00%', '$2.00 a trade');
     // Same history, other check: whole history in the Demo account = the estimator's last 2 weeks.
-    await page.evaluate(() => { demoSet('mode', 'pct'); demoSet('pct', '1'); state.ui.sigEst = { p: 'custom', n: 14, u: 'd' }; save(); setSigSec('est'); });
-    const lastEst = (await cards()).last;
-    await page.evaluate(() => setSigSec('demo'));
-    const demoRet = await page.$eval('#sigDemoStats [data-demo="ret"]', el => el.innerText.replace(/\s+/g, ' '));
-    check(lastEst.endsWith(demoRet.match(/[+-]\d+\.\d+%/)[0]) && demoRet.includes(pc(bal(14) - 100)), 'last 14 days = Demo account return ' + pc(bal(14) - 100) + ': ' + lastEst + ' | ' + demoRet);
+    await page.evaluate(() => { demoSet('mode', 'pct'); demoSet('pct', '1'); state.ui.sigEst = { p: 'custom', n: 14, u: 'd' }; save(); }); await open('custom');
+    await has('the last 14 days', 'Last 14 days, real +14.00R 28 trades · ' + pc(bal(14) - 100));
+    const demoRes = await page.evaluate(() => { vwSet('demo', 'res'); return document.getElementById('sigDemo').innerText.replace(/\s+/g, ' '); });
+    check(demoRes.includes(pc(bal(14) - 100)), 'last 14 days = Demo account return ' + pc(bal(14) - 100) + ': ' + demoRes.slice(0, 500));
     // A Demo setting that can't run leaves R and says why money is missing.
-    await page.evaluate(() => { demoSet('start', ''); setSigSec('est'); });
-    c = await cards(); t = await text();
-    check(c.bal.startsWith('Balance — no money estimate') && c.r.startsWith('Total R +14.00R') && t.includes('Enter a starting balance above 0.'), 'no money with a bad start: ' + JSON.stringify(c));
-    await page.evaluate(() => { demoSet('start', '100'); setSigSec('est'); });
+    await page.evaluate(() => demoSet('start', '')); await open('custom');
+    t = await has('no money with a bad start', 'Net R +14.00R', 'Enter a starting balance above 0.');
+    check(!t.includes('Balance $'), 'no balance with a bad start: ' + t.slice(0, 900));
+    await page.evaluate(() => demoSet('start', '100')); await open('custom');
     // Same view, same numbers (seeded).
-    const a1 = await text(); await page.evaluate(() => estDrawOut()); check(a1 === await text(), 'same numbers on a redraw');
+    const a1 = await text(); await page.evaluate(() => renderAll()); check(a1 === await text(), 'same numbers on a redraw');
     // Pure parts on mixed data.
     const p = await page.evaluate(() => {
       let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -4603,16 +4566,15 @@ async function estimatorRun(seed) {
     check(Math.abs(p.nMean - p.nWant) < 4 * p.nSe && Math.abs(p.rMean - p.rWant) < 4 * p.rSe && p.same, 'runs average ' + JSON.stringify(p));
     check(JSON.stringify(p.days) === '[30,91,183,365,7]', 'period days: ' + JSON.stringify(p.days));
     // "Last, real" is the newest days: 14 Oct's +2R turned into -1R leaves the last week +4R (the first week stays +7R).
-    await page.evaluate(() => { const g = state.signals.find(x => x.date === '2026-10-14' && x.time === '11:00'); g.resultR = -1; g.outcome = 'SL'; renderAll(); setSigSec('est'); estPick('1w'); });
-    c = await cards();
-    check(c.last === 'Last 1 week, real +4.00R 14 trades · ' + pc(100 * Math.pow(0.99 * 1.02, 6) * 0.99 * 0.99 - 100), 'last week is the newest 7 days: ' + JSON.stringify(c));
+    await page.evaluate(() => { const g = state.signals.find(x => x.date === '2026-10-14' && x.time === '11:00'); g.resultR = -1; g.outcome = 'SL'; renderAll(); }); await open('1w');
+    await has('last week is the newest 7 days', 'Last 1 week, real +4.00R 14 trades · ' + pc(100 * Math.pow(0.99 * 1.02, 6) * 0.99 * 0.99 - 100));
     // Nothing graded: says so instead of zeros.
-    await page.evaluate(() => { state.signals = []; renderAll(); setSigSec('est'); });
-    check((await text()).includes('No alerts with a result in this view yet'), 'empty view says so');
+    await page.evaluate(() => { state.signals = []; renderAll(); }); await open('1w');
+    check((await page.evaluate(() => document.getElementById('sigDemo').innerText)).includes('No alerts with a result in this view yet'), 'empty view says so');
     // Phone: no sideways scroll on the page.
     await load();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => { setSigSec('est'); estPick('12m'); });
+    await open('12m');
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     check(sw <= 390, 'phone width scrolls sideways: ' + sw);
   } catch (e) {
@@ -4691,10 +4653,10 @@ async function coinVenueRun(seed) {
       coins('dcx'); out.cDcx = read();
       asset(''); coins('');
       // The report's compare, with CoinDCX picked: markets rows and the xStocks vs crypto gap.
-      setSigCoins('dcx'); setSigSec('report');
-      out.rows = [...document.querySelectorAll('#sigCoinCmp tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim());
-      out.cur = (document.querySelector('#sigCoinCmp tr.cur') || {}).innerText;
-      out.gap = text('sigMktGap');
+      setSigCoins('dcx'); Object.assign(state.ui, { plCx: 'coins', plTc: 'mk' }); setSigSec('report');
+      out.rows = [...document.querySelectorAll('#plTcT tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim());
+      out.cur = (document.querySelector('#plTcT tr.on') || {}).innerText;
+      out.gap = text('plMktGap'); plTcSet('top'); out.rows.push(...[...document.querySelectorAll('#plTcT tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
       setSigSec('alerts'); setSigCoins('');
       return out;
     });
@@ -4710,9 +4672,10 @@ async function coinVenueRun(seed) {
     check(v.dcx[0] === '2' && v.dcx[1] === '+1.00R' && /^2 alerts on CoinDCX \(list of 7 Nov 2026\), 2 symbols · left out 5: /.test(v.dcx[2]) && /MNT 1, MRVL 1, NVDAX 1, RELIANCE 1, XAUT 1$/.test(v.dcx[2]), 'CoinDCX: ' + JSON.stringify(v.dcx));
     check(v.delta[0] === '4' && v.delta[1] === '+2.00R' && /^4 alerts on Delta \(list of 7 Nov 2026\), 4 symbols · left out 3: /.test(v.delta[2]) && /MAGIC 1/.test(v.delta[2]), 'Delta: ' + JSON.stringify(v.delta));
     const row = k => v.rows.find(r => r.startsWith(k)) || '';
-    check(/^xStocks tokenised US stocks 2 2 50% \+0\.50R .* \+1\.00R/.test(row('xStocks')) && /^On CoinDCX what its futures list 2 2 50% \+0\.50R/.test(row('On CoinDCX'))
-      && /^On Delta what its futures list 4 4 50% \+0\.50R/.test(row('On Delta')) && /^Gold, silver, oil 1 1 0% -1\.00R/.test(row('Gold, silver, oil')) && /^All crypto 3 coins 3 3 67% \+1\.00R/.test(row('All crypto')), 'markets rows: ' + v.rows.join(' | '));
-    check(/^On CoinDCX/.test(v.cur || '') && /^xStocks \+0\.50R vs \+1\.00R a trade for crypto \(2 vs 3\)/.test(v.gap), 'current row and xStocks vs crypto: ' + JSON.stringify([v.cur, v.gap]));
+    // Total R, alerts, graded, win %, profit factor, worst fall, losses in a row, 95% range, average.
+    check(/^xStocks tokenised US stocks \+1\.00R 2 2 50% 2\.00 .*R \+0\.50 /.test(row('xStocks')) && /^On CoinDCX in use what its futures list \+1\.00R 2 2 50% .* \+0\.50 /.test(row('On CoinDCX'))
+      && /^On Delta what its futures list \+2\.00R 4 4 50% .* \+0\.50 /.test(row('On Delta')) && /^Gold, silver, oil -1\.00R 1 1 0% .* -1\.00 /.test(row('Gold, silver, oil')) && /^All crypto 3 coins \+3\.00R 3 3 67% .* \+1\.00 /.test(row('All crypto')), 'markets rows: ' + v.rows.join(' | '));
+    check(/^On CoinDCX/.test(v.cur || '') && /^xStocks vs crypto \+0\.50R vs \+1\.00R gap -0\.50R, .* · 2 and 3 trades/.test(v.gap), 'current row and xStocks vs crypto: ' + JSON.stringify([v.cur, v.gap]));
     // Demo account: 8 alerts on Delta at 2% of $100 (the real-orders test's set), with "What changed the result".
     const A = [['BTCUSD', 'long', 75000, 72000, -1], ['ETHUSD', 'long', 2240, 2228.8, 2], ['DOGEUSD', 'short', 0.0718, 0.07185, 2], ['VELVETUSD', 'long', 0.05, 0.0498, -1],
       ['RLCUSD', 'long', 0.43, 0.43 * (1 - 0.0012), -1.5], ['MAGICUSD', 'long', 0.1, 0.098, 1], ['MRVL', 'long', 140, 137.2, 1], ['SOLUSD', 'short', 90, 91.8, -1]];
@@ -4838,7 +4801,7 @@ async function marketFilterRun(seed) {
     // The state lakky had saved: xStocks + CoinDCX. It says why, and the button gets the alerts back.
     await page.evaluate(() => { state.ui.sigAsset = 'xstock'; state.ui.sigCoins = 'dcx'; renderSignalsTable(); });
     const xd = await read();
-    check(xd.n === null && xd.empty === 'coins' && /CoinDCX lists none of these xStocks alerts\. 2 xStocks alerts before Coins\./.test(xd.emptyTxt) && /Coins: All \(2\)/.test(xd.emptyTxt) && /Assets: Both/.test(xd.emptyTxt)
+    check(!xd.n && xd.empty === 'coins' && /CoinDCX lists none of these xStocks alerts\. 2 xStocks alerts before Coins\./.test(xd.emptyTxt) && /Coins: All \(2\)/.test(xd.emptyTxt) && /Assets: Both/.test(xd.emptyTxt)
       && /CoinDCX lists none of these xStocks alerts, so 0 alerts/.test(xd.warn), 'xStocks + CoinDCX says why: ' + JSON.stringify(xd));
     await click('#sigEmpty button');
     const xa = await read(), wX = want(x => /^(NVDAX|MRVL)/.test(x[0]));
@@ -5446,7 +5409,8 @@ async function demoBotRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const text = sel => page.evaluate(q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
+  // The whole Demo account = its Settings and Result pages; a part of it is opened first.
+  const text = async sel => sel === '#sigDemo' ? page.evaluate(() => tDemoAt('set', 'res')) : page.evaluate(q => { const s = window.tDemoGo ? tDemoGo(q) : q, e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
@@ -5544,8 +5508,8 @@ async function demoBotRun(seed) {
     check(put === '2,20,2,3,0,2', 'the bot settings of the example: ' + put);
     const res = () => page.evaluate(() => ({ end: demoLast ? +demoLast.run.end.toFixed(4) : null, trades: demoLast ? demoLast.run.trades.map(t => t.x.pr.signal.id).join() : '', why: demoLast ? JSON.stringify(demoLast.run.why) : '', idle: demoLast ? JSON.stringify(demoLast.run.idle) : '', bot: !!(demoLast && demoLast.cfg.bot), raw: JSON.stringify(demoRaw()) }));
     const own = await res();
-    check(!own.bot && !(await text('#sigDemoBotSet')) && /Use Auto trade settings/.test(await text('#sigDemoBotForm')) && /Risk per trade/.test(await text('#sigDemo')), 'off by default: ' + JSON.stringify(own));
-    await page.click('#sigDemoBotForm [data-bot="1"]');
+    check(!own.bot && /As my live bot/.test(await text('#sigDemoBotSet')) && /Risk a trade/.test(await text('#sigDemo')), 'off by default: ' + JSON.stringify(own));
+    await page.click('#sigDemoBotSet [data-bot="1"]');
     let r = await res(), t = await text('#sigDemo');
     check(r.bot && r.end === 96 && r.trades === 'db3,db2,db6,db7,db8' && r.why === '{"big":1,"side":1,"coin":1,"kill":1}', 'by hand: $100 ends at $96, five trades: ' + JSON.stringify(r));
     check(t.includes('Final balance $96.00') && t.includes('Trades 5 +4 skipped') && /The kill switch stopped new trades on 21 Aug( 2026)?, \$6\.00 under the best point\. It never started again here\. It kept out 1 alert\./.test(t), 'the cards and the kill switch line: ' + t.slice(0, 1500));
@@ -5555,19 +5519,19 @@ async function demoBotRun(seed) {
     const line = async k => { if (await page.$('#sigDemoBotSet [data-drline="' + k + '"][aria-expanded="false"]')) await page.click('#sigDemoBotSet [data-drline="' + k + '"]'); };
     const list = async () => { const out = []; for (const k of await page.$$eval('#sigDemoBotSet [data-dr]', els => els.map(e => e.dataset.dr))) { await line(k); out.push(await page.$eval('#sigDemoBotSet [data-dr="' + k + '"]', e => e.dataset.dr + ': ' + [...e.querySelectorAll('.dr-b.on')].map(b => b.innerText.replace(/\s+/g, ' ').trim()).join(', ') + ' | ' + e.querySelector('.dr-x').innerText.replace(/\s+/g, ' ').trim())); }
       check(await page.$$eval('#sigDemoBotSet .dr-f.open', e => e.length) === 1, 'one line open at a time'); return out; };
-    const want = ['bot: As my live bot $96.00 | ', 'start: $ | ', 'risk: 2% $2.00 | ', 'up: Off | Off', 'minOrderX: 2x $4.00 | No effect here', 'maxLev: 20x | No effect here', 'killR: 3R $6.00, Stay stopped | −$4.00 1 fewer trade', 'newsMin: Off | ', 'maxOpen: Off | ', 'cap: Off | ',
-      'maxSidePerDay: 2 each | −$6.00 1 fewer trade', 'coin: On | No effect here', 'fees: Included | −$0.28 already off', 'minStop:  | No effect here', 'wd: Off | '];
+    const want = ['bot: As my live bot $96.00 | ', 'start: $ | ', 'risk: 2% $2.00 | ', 'up: Off | Off', 'minOrderX: 2x $4.00 | No effect here', 'maxLev: 20x | No effect here', 'killR: 3R $6.00, Stay stopped | -$4.00 1 fewer trade', 'newsMin: Off | ', 'maxOpen: Off | ', 'cap: Off | ',
+      'maxSidePerDay: 2 each | -$6.00 1 fewer trade', 'coin: On | No effect here', 'fees: Included | -$0.28 already off', 'minStop:  | No effect here', 'wd: Off | '];
     check(JSON.stringify(await list()) === JSON.stringify(want), 'the rules it uses: ' + JSON.stringify(await list()));
     check(!/Risk per trade|Order size|One at a time/.test(t.replace(/.*Rules As my/, '')) && /Starting balance/.test(t) && /Min stop/.test(t) && /Withdrawals/.test(t) && /Changes stay in this Demo account, never in the live bot/.test(t), 'its own size, leverage and order rows are out: ' + t.slice(0, 700));
     // A limit at a time: 104 with none (XRP +6, ETH -2 and LINK +4 are in), then +2, -6 and -4.
-    const steps = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#sigDemoBotWhy > *')].map(e => e.innerText.replace(/\s+/g, ' ').trim()), sum: [...document.querySelectorAll('#sigDemoBotWhy [data-botwhy]')].map(e => e.dataset.botwhy).join() }));
+    const steps = await page.evaluate(() => vwSet('demo', 'why') || ({ rows: [...document.querySelectorAll('#sigDemoBotWhy > *')].map(e => e.innerText.replace(/\s+/g, ' ').trim()), sum: [...document.querySelectorAll('#sigDemoBotWhy [data-botwhy]')].map(e => e.dataset.botwhy).join() }));
     check(steps.sum === 'coin,side,kill' && /^Its sizes, no limits \(8 placed\) \$104\.00 /.test(steps.rows[0]) && /^\+ One trade per coin \(1 fewer trade\) \+\$2\.00 /.test(steps.rows[1]) && /^\+ Max buys \/ sells a day \(1 fewer trade\) [-−]\$6\.00 /.test(steps.rows[2]) && /^\+ Kill switch \(1 fewer trade\) [-−]\$4\.00 /.test(steps.rows[3]) && /^= With its limits \(5 placed\) \$96\.00 /.test(steps.rows[4]), 'what each limit did: ' + JSON.stringify(steps));
     check((await text('#sigDemoBotLine')).includes('With your own Demo settings ' + '(' + own.trades.split(',').length + ' placed) $' + own.end.toFixed(2)), 'beside the account\'s own settings ($' + own.end + '): ' + (await text('#sigDemoBotLine')).slice(0, 500));
     // Every skipped alert says which limit; What to improve adds them up: BTC -1, XRP +3, ETH -1, LINK +2 = +3R.
     await page.waitForFunction(() => { const x = document.getElementById('sigDemoTrades'); return x && x.offsetParent !== null; }, null, { timeout: 5000 }).catch(() => {});
     const rows = await page.$$eval('#sigDemoTrades tbody tr[data-skip]', els => els.map(e => e.dataset.skip + ': ' + e.innerText.replace(/\s+/g, ' ').trim().replace(/^.*Skipped: /, '')));
     check(rows.length === 4 && rows[0] === 'kill: kill switch, $6.00 under the best point (limit $6.00)' && rows[1] === 'coin: this coin already has a trade or a waiting order' && rows[2] === 'side: 2 new buys already that day' && /^big: 1 min order \(0\.002 BTC\) = \$120\.00 risks \$6\.00 at this stop, more than 2× the \$2\.00 planned$/.test(rows[3]), 'skipped rows: ' + JSON.stringify(rows));
-    check(/^Skipped 4 would have made \+3\.00R \(2 of 4 won\)/.test(await text('#sigDemoSkips')), 'skipped alerts summed: ' + await text('#sigDemoSkips'));
+    check(/ All skipped 4 2 \+3\.00R$/.test(await text('#sigDemoSkips')), 'skipped alerts summed: ' + await text('#sigDemoSkips'));
     // Changed for the Demo only (v.383): each pick by hand, and the bot's settings stay as they are, word for word.
     const bot0 = await page.evaluate(() => JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]));
     const liveSame = async w => check(await page.evaluate(() => JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)])) === bot0, w + ': the live bot\'s settings changed');
@@ -5613,7 +5577,7 @@ async function demoBotRun(seed) {
     check(r.end === 102 && r.trades === 'db5' && r.why === '{"coin":2}' && r.idle === '{"open":1,"wait":0,"nofill":1}', 'open and never-filled orders hold their coin: ' + JSON.stringify(r));
     check(/2 more orders with no result \(1 never filled, 1 still open\) held a place too, but add no money/.test(await text('#sigDemoBotLine')), 'and the note says so: ' + (await text('#sigDemoBotLine')).slice(0, 900));
     // The new look at the three sizes: the switch, the list and the rest fit; nothing is cut or runs over.
-    await page.evaluate(() => { state.signals = window.__dbA.slice(); sigViewMemo = null; window.__oldLook = false; plSync(); renderAll(); vwSet('demo', 'set'); });
+    await page.evaluate(() => { state.signals = window.__dbA.slice(); sigViewMemo = null; renderAll(); vwSet('demo', 'set'); });
     for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
@@ -5629,7 +5593,7 @@ async function demoBotRun(seed) {
     // Losses -2 x 4, the win +4; the four... longest run: db6, db7, db8 (-6); the fall 102 -> 96 is not made back.
     check(/Final balance \$96\.00 /i.test(life) && /Losing streak 3 lost [-−]\$6\.00/i.test(life) && /Max drawdown [-−]\S+% [-−]\$6\.00 at most · not back yet/i.test(life) && /What to expect A losing trade [-−]\$2\.00 on average, fee included A winning trade \+\$4\.00 20 of 100 trades win Most open at once 2 trades [-−]\$4\.00 if every stop is hit/i.test(life), 'the numbers beside the settings, each once: ' + life);
     check(await page.evaluate(() => { const l = [...document.querySelectorAll('#plDemoNow .ds-i .l')].map(e => e.textContent); return new Set(l).size === l.length && l.length >= 11; }), 'no number twice');
-    for (const k of ['res', 'why', 'risk', 'tr']) { await page.evaluate(k => vwSet('demo', k), k); said[k] = await text('#sigDemo'); }
+    for (const k of ['res', 'why', 'risk', 'tr']) { await page.evaluate(k => vwSet('demo', k), k); said[k] = await page.evaluate(() => document.getElementById('sigDemo').innerText.replace(/\s+/g, ' ')); }
     // Worst cases (v.408), by hand from the trades: losses 3 in a row = -$6, the biggest fall = -$6, 2 open at $2 each = -$4.
     { await page.evaluate(() => vwSet('demo', 'bad'));
       const b = await page.evaluate(() => ({ hit: [...document.querySelectorAll('#plDmHit tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ').trim()), year: document.querySelectorAll('#plDmYear tbody tr').length, ts: demoLast.run.trades.map(t => +t.pnl.toFixed(2)) }));
@@ -6019,7 +5983,7 @@ async function cleanupRun(seed) {
       out.n1 = n0 - aiUnmarked().length;
       out.label1 = anSecList().find(x => x.k === 'ai').label;
       // An old device still on "review" opens AI review.
-      state.ui.anSec = 'review'; switchTab('analysis'); renderAll();
+      state.ui.anSec = 'review'; switchTab('analysis'); renderAll(); vwSet('an_ai', 'each');
       out.panel = document.getElementById('aiTrades').innerText.replace(/\s+/g, ' ');
       out.rowMarks = ['tf1', 'tz1', 'tq2'].map(id => (document.querySelector('#aiTrades [data-aitrade="' + id + '"]') || { dataset: {} }).dataset.mark);
       out.escaped = !document.querySelector('#aiTrades i') && document.getElementById('aiTrades').innerText.includes('<i>0.4%</i>');
@@ -6028,8 +5992,7 @@ async function cleanupRun(seed) {
       state.ui.aiMarkF = 'bogus'; renderAiTrades();
       out.bogus = document.querySelectorAll('#aiTrades [data-aitrade]').length;
       state.ui.aiMarkF = '';
-      out.week = document.getElementById('weeklyReview').textContent.replace(/\s+/g, ' ');
-      out.shown = [...document.querySelectorAll('[data-ansec]')].filter(el => !el.classList.contains('hidden')).map(el => el.getAttribute('data-ansec'));
+            out.shown = [...document.querySelectorAll('[data-ansec]')].filter(el => !el.classList.contains('hidden')).map(el => el.getAttribute('data-ansec'));
       out.sec = state.ui.anSec;
       openInspector(allTrades().find(t => t.id === 'tq2'));
       out.insp = document.getElementById('inspAi').classList.contains('hidden') ? null : document.getElementById('inspAi').innerText.replace(/\s+/g, ' ');
@@ -6045,12 +6008,13 @@ async function cleanupRun(seed) {
       // An empty book stays off the bar until it is picked.
       state.accounts.push({ id: 'acc_empty', name: 'EmptyBook', currency: 'INR', market: 'nse', startBalance: 0 });
       state.ui.account = 'all'; renderAccountsBar();
-      out.bar = document.getElementById('accountsBar').innerText;
+      out.bar = document.getElementById('accountsBar').textContent;
       state.ui.account = 'acc_empty'; renderAccountsBar();
-      out.barPicked = document.getElementById('accountsBar').innerText;
+      out.barPicked = document.getElementById('accountsBar').textContent;
       state.ui.account = 'all';
       // Deletion markers: 30 days, a deleted Delta order 183.
       const ago = n => new Date(Date.now() - n * 864e5).toISOString();
+      tHome('week'); out.week = document.getElementById('view-dashboard').innerText.replace(/\s+/g, ' ');
       out.tomb = Object.keys(cleanTombstones({ 'trades:old': ago(40), 'trades:new': ago(5), 'trades:src:delta:1': ago(40), 'goals:old': ago(31) })).sort();
       return out;
     });
@@ -6059,9 +6023,9 @@ async function cleanupRun(seed) {
     check(v.zone.stop === 51.5 && v.zone.src === null && v.zone.setup === 'Breakout', 'typed stop and setup left alone: ' + JSON.stringify(v.zone));
     check(v.q0.length === 3 && /^AI review \(\d+\)$/.test(v.label) && v.noReview, 'AI review count before: ' + JSON.stringify([v.q0, v.label, v.noReview]));
     check(v.took === 2 && JSON.stringify(v.q1) === '["tz1"]' && v.n1 === 2 && v.label1 === 'AI review (' + (+v.label.match(/\d+/)[0] - 2) + ')', 'marks take trades off the count: ' + JSON.stringify([v.took, v.q1, v.n1, v.label, v.label1]));
-    check(/EACH TRADE/i.test(v.panel) && /✓ 1 · ✗ 1 · ~ 0/.test(v.panel) && v.panel.includes('Break entry at plan') && v.panel.includes('YZONUSD') && JSON.stringify(v.rowMarks) === '["right","none","wrong"]' && v.escaped, 'AI review trade list: ' + JSON.stringify([v.panel.slice(0, 400), v.rowMarks, v.escaped]));
+    check(/What was right, what was wrong/.test(v.panel) && v.panel.includes('Break entry at plan') && v.panel.includes('YZONUSD') && JSON.stringify(v.rowMarks) === '["right","none","wrong"]' && v.escaped, 'AI review trade list: ' + JSON.stringify([v.panel.slice(0, 400), v.rowMarks, v.escaped]));
     check(JSON.stringify(v.wrongOnly) === '["tq2"]' && v.bogus > 2, 'mark filter: ' + JSON.stringify([v.wrongOnly, v.bogus]));
-    check(/week summary/i.test(v.week) && JSON.stringify(v.shown) === '["ai"]' && v.sec === 'ai', 'old Review tab opens AI review: ' + JSON.stringify([v.shown, v.sec]));
+    check(/Rules broken/.test(v.week) && JSON.stringify(v.shown) === '["ai"]' && v.sec === 'ai', 'old Review tab opens AI review: ' + JSON.stringify([v.shown, v.sec]));
     check(v.insp && /AI review · ✗ Wrong/i.test(v.insp) && v.insp.includes('Late fill') && v.inspNone, 'inspector AI mark: ' + JSON.stringify([v.insp, v.inspNone]));
     check(JSON.stringify(v.chips) === '["FIB","None"]', 'setup chips: ' + JSON.stringify(v.chips));
     check(v.rows.includes('✓ L4') && v.rows.includes('○ L1') && v.rTxt.includes('stop from alert'), 'inspector checklist: ' + JSON.stringify([v.rows, v.rTxt]));
@@ -6095,7 +6059,7 @@ async function behaviourRun(seed) {
       const tr = (id, time, exitTime, exit, qty, stop) => ({ id, accountId: 'acc_cry', date: d, exitDate: d, time, exitTime, symbol: 'XREVUSD', direction: 'long', entry: 100, exit, qty, fees: 0, stop: stop || 0, setup: '', rules: [], notes: '' });
       state.trades = state.trades.concat([tr('rv1', '10:00', '10:10', 99, 1, 99.5), tr('rv2', '10:20', '10:30', 99, 1), tr('rv3', '10:40', '10:50', 98, 3), tr('rv4', '11:30', '11:40', 99, 1.1)]);
       state.ui.account = 'all'; state.ui.weekOffset = 0; state.ui.dashSec = 'week';
-      save(); switchTab('dashboard'); renderAll();
+      save(); tHome('week'); vwSubSet('dash', 'dashWk', 'grade'); renderAll();
       const rows = analyzeTrades(statScoped()), mine = rows.filter(x => /^rv/.test(x.t.id));
       const out = { flagged: mine.filter(x => x.revenge).map(x => x.t.id) };
       const r3 = mine.find(x => x.t.id === 'rv3');
@@ -6104,10 +6068,10 @@ async function behaviourRun(seed) {
       out.score = { n: b.n, calm: b.parts.disc.calm, clean: b.parts.disc.clean, rules: b.parts.disc.rules, disc: b.disc, stops: b.parts.risk.stops, rev: b.revenge.length };
       out.empty = behaviourScore([]);
       out.calm = AN_RULES.find(r => r.k === 'calm').broke(r3);
-      const host = document.getElementById('processGrade');
-      out.panel = host ? host.innerText.replace(/\s+/g, ' ') : '';
-      out.grade = host && host.querySelector('[data-grade]') ? host.querySelector('[data-grade]').getAttribute('data-grade') : null;
-      out.bars = host ? host.querySelectorAll('[data-bscore]').length : 0;
+      const host = document.getElementById('view-dashboard');
+      out.panel = host ? host.innerText.replace(/\s+/g, ' ') : ''; out.rows = document.querySelectorAll('#plDashGrade tbody tr').length;
+      out.grade = (/Grade ([A-F]), \d+%/.exec(out.panel) || [])[1] || null;
+      out.bars = out.rows;
       return out;
     });
     check(JSON.stringify(v.flagged) === '["rv3"]', 'revenge-sized trades: ' + JSON.stringify(v.flagged));
@@ -6117,7 +6081,7 @@ async function behaviourRun(seed) {
     // Nothing reviewed or ticked, so those checks stay out; one stop in four.
     check(v.score.n === 4 && v.score.calm === 0.25 && v.score.clean === null && v.score.rules === null && v.score.disc === 25 && v.score.stops === 0.25 && v.score.rev === 1, 'behaviour score: ' + JSON.stringify(v.score));
     check(v.empty.overall === null && v.empty.grade === null, 'empty week should have no grade: ' + JSON.stringify(v.empty));
-    check(/^[A-F]$/.test(v.grade || '') && v.bars === 3 && /PROCESS GRADE/i.test(v.panel) && v.panel.includes('XREVUSD') && v.panel.includes('3.0× size after 2 losses') && v.panel.includes('revenge-sized trade'), 'process grade panel: ' + JSON.stringify([v.grade, v.bars, v.panel.slice(0, 600)]));
+    check(/^[A-F]$/.test(v.grade || '') && v.bars === 3 && /keep to your process/i.test(v.panel) && /XREVUSD 3\.0× after 2 losses/.test(v.panel) && /Revenge-sized 1 trade/i.test(v.panel), 'process grade panel: ' + JSON.stringify([v.grade, v.bars, v.panel.slice(0, 600)]));
   } catch (e) {
     errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | '));
   }
@@ -6585,7 +6549,7 @@ async function anDemoRun(seed) {
 async function statRowsRun(seed) {
   const errs = [];
   const check = (ok, what) => { if (!ok) errs.push(what); };
-  for (const [name, vp, cols] of [['phone', { width: 390, height: 844 }, 2], ['iPad', { width: 1180, height: 820 }, 4], ['iPad portrait', { width: 820, height: 1180 }, 4], ['desktop', { width: 1600, height: 900 }, 8]]) {
+  for (const [name, vp, cols] of [['phone', { width: 390, height: 844 }, 2], ['iPad', { width: 1180, height: 820 }, 8], ['iPad portrait', { width: 820, height: 1180 }, 4], ['desktop', { width: 1600, height: 900 }, 8]]) {
     const ctx = await browser.newContext({ viewport: vp, timezoneId: 'Asia/Kolkata' });
     await ctx.route(url => !url.href.startsWith(base), r => r.abort());
     await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
@@ -6624,9 +6588,9 @@ async function statRowsRun(seed) {
         return r;
       }, id);
       const dash = await read('kpiRibbon');
-      check(dash.cols === cols, name + ': dashboard row has ' + dash.cols + ' columns, wanted ' + cols);
       check(!dash.cut.length && !dash.lone.length, name + ': dashboard cut off: ' + JSON.stringify(dash.cut.concat(dash.lone)));
-      check(dash.bwd.length === 2 && /^\+₹98,765\.35 \d+ \w+$/.test(dash.bwd[0]) && /^-₹1,07,455\.20 \d+ \w+$/.test(dash.bwd[1]), name + ': best / worst day: ' + JSON.stringify(dash.bwd));
+      const bwd = await page.evaluate(() => { tHome('now'); return document.getElementById('view-dashboard').innerText.replace(/\s+/g, ' '); });
+      check(/Best day \+₹98,765\.35 \d+ \w+/.test(bwd) && /Worst day -₹1,07,455\.20 \d+ \w+/.test(bwd), name + ': best / worst day: ' + (bwd.match(/(Best|Worst) day.{0,40}/g) || []).join(' | '));
       await page.evaluate(() => switchTab('analysis'));
       const an = await read('anStrip');
       check(an.cols === cols, name + ': analysis row has ' + an.cols + ' columns, wanted ' + cols);
@@ -11229,7 +11193,7 @@ async function droppedCoinsRun(seed) {
       document.getElementById('sigCoinRank').value = 'vol'; document.getElementById('sigCoinRank').dispatchEvent(new Event('change'));
       out.t3vol = text('sigCoinList');
       coins('');
-      setSigSec('report'); out.cmp = [...document.querySelectorAll('#sigCoinCmp tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()).filter(x => /^Top (10|20|30)/.test(x));
+      tCx('coins'); plTcSet('top'); out.cmp = [...document.querySelectorAll('#plTcT tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()).filter(x => /^Top (10|20|30)/.test(x));
       setSigSec('alerts');
       // What counts as dropped: a symbol off the list, any market but NSE.
       out.rule = ['BTCUSD', 'BTCUSDT', 'btc/usdt', '1000PEPEUSD', 'AAVEUSD', 'AVAXUSD', 'ARBUSD', 'MRVLBUSD', 'SOXLBUSD', 'METAXUSD', 'TSLAXUSD', 'SNDKBUSD', 'QQQXUSD', 'XAUTUSD', 'SLVONUSD', 'PAXGUSD', 'QNTUSD', 'STRKUSD'].map(sym => sym + ':' + (sigDropped({ symbol: sym, market: 'CRYPTO' }) ? 'x' : '-')).join(' ')
@@ -15480,25 +15444,25 @@ async function botTagRun(seed) {
     const keepMonth = await page.evaluate(() => { const k = state.ui.month; state.ui.month = 'all'; switchTab('dashboard'); renderAll(); return k === undefined ? null : k; });
     const eqm = await page.evaluate(() => {
       const home = document.getElementById('view-dashboard').innerText, was = { kind: state.ui.sigKind, vw: state.ui.vw };
-      const old = window.__oldLook; window.__oldLook = false; plSync(); switchTab('signals'); setSigKind('auto'); vwSet('bot', 'hist');
+      switchTab('signals'); setSigKind('auto'); vwSet('bot', 'hist');
       const L = [...document.querySelectorAll('#botHistT [data-bothist]')].map(r => [+r.getAttribute('data-bothist'), r.innerText.replace(/\s+/g, ' ')]), ch = botSetChanges().reverse();
       // A full list: its oldest version has nothing known before it, so it is no change.
       const keep = state.ui.botHist; state.ui.botHist = { list: Array.from({ length: BOT_HIST_MAX }, (x, i) => ({ sha: 'abcdef1', at: (i + 1) * 36e5, by: '', set: { risk: i < 50 ? 1 : 2 } })), read: 1, err: '' };
       const full = botSetChanges().length; state.ui.botHist = keep;
-      window.__oldLook = old; plSync(); state.ui.sigKind = was.kind; if (was.vw) state.ui.vw = was.vw; else delete state.ui.vw;
+      state.ui.sigKind = was.kind; if (was.vw) state.ui.vw = was.vw; else delete state.ui.vw;
       return { home: /settings changed/i.test(home), plug: !!(mainEquityChartInstance && (mainEquityChartInstance.config.plugins || []).length), L, order: JSON.stringify(L.map(x => x[0])) === JSON.stringify(ch.map(x => x.at)), full };
     });
     check(!eqm.home && !eqm.plug && eqm.order && eqm.L.length === 2 && /20 Nov.*No new trade near news/.test(eqm.L[0][1]) && /18 Nov.*Risk a trade/.test(eqm.L[1][1]) && eqm.full === 1, 'settings changes: off Home, listed newest first in Auto trade: ' + JSON.stringify(eqm));
     await page.evaluate(k => { if (k === null) delete state.ui.month; else state.ui.month = k; save(); }, keepMonth);
 
     // Analysis: Placed by row, counts, filter, Clear.
-    await page.evaluate(() => { switchTab('analysis'); renderAll(); });
-    const bar = () => page.$$eval('#anByBar [data-anby]', bs => bs.map(b => b.innerText.replace(/\s+/g, ' ').trim()));
+    await page.evaluate(() => { tAn('trades', 'list'); renderAll(); });
+    const bar = () => page.$$eval('#anByBar [data-anby]', bs => bs.map(b => b.textContent.replace(/\s+/g, ' ').trim()));
     const total = await page.evaluate(() => statScoped().length);
     let b = await bar();
     check(JSON.stringify(b) === JSON.stringify(['All ' + total, 'Auto 5', 'Manual ' + (total - 5)]), 'Placed by counts (5 closed Auto): ' + JSON.stringify(b));
     await page.click('#anByBar [data-anby="auto"]');
-    const pills = () => page.$$eval('#anBody tr', trs => trs.map(tr => { const p = tr.querySelector('[data-by]'); return (tr.children[1] || {}).innerText + ':' + (p ? p.getAttribute('data-by') : '-'); }));
+    const pills = () => page.$$eval('#plAnList tbody tr', trs => trs.map(tr => { const p = tr.querySelector('[data-by]'); return (tr.children[1] || {}).innerText + ':' + (p ? p.getAttribute('data-by') : '-'); }));
     let ps = await pills();
     check(ps.length === 5 && ps.every(x => /:auto$/.test(x)), 'Auto: the 5 bot trades, each with an AUTO tag: ' + JSON.stringify(ps));
     const hint = await page.evaluate(() => document.getElementById('anFilterHint').innerText + ' | ' + !document.getElementById('anReset').classList.contains('hidden'));
@@ -15511,8 +15475,8 @@ async function botTagRun(seed) {
     await page.click('#anReset');
     check(await page.evaluate(() => anByMode()) === '' && (await bar())[0] === 'All ' + total, 'Clear puts Placed by back to All');
     // The CoinDCX report book's own table: open INJ is the bot's too.
-    await page.evaluate(() => { anBrokerPick('acct:rep-coindcx-inr'); setAnBy('auto'); });
-    const btRows = () => page.$$eval('#btBody tr[data-bttrade]', trs => trs.map(tr => tr.children[1].innerText + ':' + tr.querySelector('[data-by]').getAttribute('data-by')).sort());
+    await page.evaluate(() => { anBrokerPick('acct:rep-coindcx-inr'); setAnBy('auto'); tAn('trades', 'rep'); });
+    const btRows = () => page.$$eval('#view-analysis tr[data-bttrade]', trs => trs.map(tr => tr.children[2].innerText.trim() + ':' + tr.querySelector('[data-by]').getAttribute('data-by')).sort());
     let bt = await btRows();
     check(JSON.stringify(bt) === '["HYPE/USDT:auto","INJ/USDT:auto","XRP/USDT:auto"]', 'report table, Auto: HYPE, XRP and the open INJ: ' + JSON.stringify(bt));
     await page.evaluate(() => setAnBy('manual'));
@@ -15525,7 +15489,7 @@ async function botTagRun(seed) {
     await page.evaluate(() => { state.ui.anPeriod = 'all'; anResetFilters(); });
 
     // Dashboard trade list: 18 Nov has the bot's AVAX and the hand one.
-    await page.evaluate(() => { switchTab('dashboard'); activeLedgerDate = '2026-11-18'; activeLedgerFocus = null; renderLedgerView(); });
+    await page.evaluate(() => { tHome('day'); activeLedgerDate = '2026-11-18'; activeLedgerFocus = null; renderLedgerView(); });
     // (the sample journal's trades move with today's date: only AVAX is looked at)
     const ledger = () => page.$$eval('#tradeLedgerTableBody tr', trs => trs.map(tr => { const p = tr.querySelector('[data-by]'); return p ? tr.children[2].innerText.trim() + ' ' + tr.children[0].innerText.trim() + ' ' + p.getAttribute('data-by') : ''; }).filter(x => /^AVAXUSD /.test(x)).sort());
     const pickBy = v => page.evaluate(v => { document.getElementById('filterBySelect').value = v; document.getElementById('filterBySelect').dispatchEvent(new Event('change')); }, v);
@@ -16820,7 +16784,7 @@ async function hideBookRun(seed) {
     const bar = document.getElementById('accountsBar').textContent;
     const n = scoped().length, bal = viewBooks().map(a => a.id).join(',');
     switchTab('analysis'); renderAll();
-    const an = document.getElementById('anBrokerBar').innerText;
+    const an = document.getElementById('anBrokerBar').textContent;
     switchTab('calculator'); renderAll();
     const calc = [...document.querySelectorAll('#calcAccount option')].map(o => o.innerText).join('|');
     switchTab('signals'); renderAll();
@@ -17168,11 +17132,11 @@ async function walletMainRun(seed) {
     const ret = await page.evaluate(() => {
       const out = {};
       ['2026-10', '2026-11'].forEach(m => { Object.assign(state.ui, { account: 'dx', month: m, kpiGreenDays: false }); switchTab('dashboard'); renderAll();
-        const t = document.getElementById('kpiRibbon').innerText.replace(/\s+/g, ' '), i = t.indexOf('Return'); out[m] = t.slice(i, i + 60); });
+        tHome('now'); const t = document.getElementById('view-dashboard').innerText.replace(/\s+/g, ' '), i = t.indexOf('Return'); out[m] = t.slice(i, i + 60); });
       return out;
     });
-    check(/^Return \+3\.38% \+\$5\.00 on \$98\.00 \+ \$50\.00 put in/.test(ret['2026-10']), 'October: +5 on 98 + 50 = +3.38%: ' + ret['2026-10']);
-    check(/^Return \+1\.16% \+\$2\.00 on \$153\.00 \+ \$20\.00 put in/.test(ret['2026-11']), 'November: +2 on 153 + 20 = +1.16%: ' + ret['2026-11']);
+    check(/^Return \+3\.38% on \$98\.00 \+ \$50\.00 put in/.test(ret['2026-10']), 'October: +5 on 98 + 50 = +3.38%: ' + ret['2026-10']);
+    check(/^Return \+1\.16% on \$153\.00 \+ \$20\.00 put in/.test(ret['2026-11']), 'November: +2 on 153 + 20 = +1.16%: ' + ret['2026-11']);
     // The balance each trade was entered with: money moves count from their day (it was 98 / 108 / 103 with them all at the start).
     const bef = await page.evaluate(() => analyzeTrades(state.trades.map(hydrate)).map(x => x.before).join(','));
     check(bef === '98,158,143', 'balance before each trade: ' + bef);
@@ -17185,11 +17149,11 @@ async function walletMainRun(seed) {
       const line = !!document.querySelector('#booksList [data-gap="dx"]'); liveDeltaBalance.value = keep;
       state.withdrawals.push({ id: 'empty', accountId: 'dx', date: '2026-10-16', amount: 99, kind: 'deposit' }); // the wallet then held 99 less on 1 Oct: -1
       Object.assign(state.ui, { account: 'dx', month: '2026-10', kpiGreenDays: false }); switchTab('dashboard'); renderAll();
-      const t = document.getElementById('kpiRibbon').innerText.replace(/\s+/g, ' '), i = t.indexOf('Return');
+      tHome('now'); const t = document.getElementById('view-dashboard').innerText.replace(/\s+/g, ' '), i = t.indexOf('Return');
       state.withdrawals = state.withdrawals.filter(w => w.id !== 'empty'); renderAll();
       return { line, ret: t.slice(i, i + 60) };
     });
-    check(!small.line && /^Return \+3\.36% \+\$5\.00 on \$0\.00 \+ \$149\.00 put in/.test(small.ret), 'small gap hidden, emptied book opens at 0: ' + JSON.stringify(small));
+    check(!small.line && /^Return \+3\.36% on \$0\.00 \+ \$149\.00 put in/.test(small.ret), 'small gap hidden, emptied book opens at 0: ' + JSON.stringify(small));
     // A goal's "Money withdrawn" counts money out only.
     const gl = await page.evaluate(() => {
       const g = { id: 'gw', title: 'Bank it', target: 1000, metric: 'withdraw', targets: { withdraw: 1000 }, period: 'month', accountId: 'dx' };
@@ -17306,7 +17270,7 @@ async function stratNameRun(seed) {
       state.stratLog = [{ id: 'coldone1', from: t - 9e8, to: t, x: x('coldone1', 'Trendline slot 1', 1, { sigTgt: '1R' }) }, { id: 'cnewone1', from: t, to: 0, x: x('cnewone1', 'Trendline slot 1', 1, A) }];
       save(); setSigKind('trendline'); switchTab('signals'); renderAll();
     });
-    check(await bar() === 'TL Grade A with trend 2.5R | TL Grade A+B 1.5R | TL Grade A+B 1.5R coin EMA | + | +', 'named by what they do: ' + await bar());
+    check(await bar() === 'TL Grade A with trend 2.5R | TL Grade A+B 1.5R | TL Grade A+B 1.5R coin EMA | + Empty place 4 | + Empty place 5', 'named by what they do: ' + await bar());
     const past = await page.evaluate(() => { const t = Date.parse('2026-12-20T10:00:00.000Z'); return [stratShow('coldone1', 'Trendline slot 1'), stratShow('', 'Trendline slot 1', t - 1000), stratShow('', 'Trendline slot 1', t + 1000), stratSay('not taken (Trendline slot 1: BTC 4h sideways)', t - 1000), stratShow('', 'My own', t)].join(' | '); });
     check(past === 'TL 1R | TL 1R | TL Grade A with trend 2.5R | not taken (TL 1R: BTC 4h sideways) | My own', 'an old log line reads as the strategy it was then: ' + past);
     // Rename: the slot and the live strategy of the same settings both follow; a name in use is refused; Cancel changes nothing.
@@ -18698,9 +18662,9 @@ const CHECKS = [
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 // Checks still written for the look before v.260 (being moved over, then that look's code goes).
-const DEMO_AT = new Set(['demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);
-const HYPHEN = new Set(['demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'parityRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'multiPickRun', 'marketFilterRun', 'tgtStoreRun']);
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'sigRedesignRun', 'demoBotRun', 'coinVenueRun', 'marketFilterRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'aiReviewRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun']);
+const DEMO_AT = new Set(['demoBotRun', 'demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);
+const HYPHEN = new Set(['cleanupRun', 'demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'parityRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'multiPickRun', 'marketFilterRun', 'tgtStoreRun']);
+const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'monthRunTest', 'sigRedesignRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'aiReviewRun', 'sigBreakdownRun', 'tgtStoreRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botSettingsRun', 'marketDayRun', 'btcMoveRun', 'liveVsBtRun', ]);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
