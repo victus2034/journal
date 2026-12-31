@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.471">
+  <meta name="app-version" content="2026-12-31.472">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -22285,8 +22285,8 @@
     const bsRangeOf = o => { const m = o.mc ? bsMc(o) : null; return m ? { from: m.from, to: "" } : BS_ALL_DATES; };
     // The dates a result covers, in words. r: a result (safe: what it was held to).
     const bsFromOf = r => r && r.safe && r.safe.from || "";
-    function bsCtx(cur0, range) {
-      const kind = sigKind(), ctx = { kind, range: range || BS_ALL_DATES, raw: bsRaw(kind, !!bsL1(cur0)), dims: bsDimsFor(kind), memo: {}, views: new Map(), chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
+    function bsCtx(cur0, range, l1) {
+      const kind = sigKind(), ctx = { kind, range: range || BS_ALL_DATES, raw: bsRaw(kind, l1 || !!bsL1(cur0)), dims: bsDimsFor(kind), memo: {}, views: new Map(), chans: [], chanMkt: {}, mkts: {}, start: cur0, U: {}, F: new Map(), R: new Map() }, cc = {};
       ["crypto", "nse"].forEach(m => bsWith(bsPick(cur0, { sigMarket: m, sigChan: "", sigAsset: "", sigCoins: "", sigLvlOff: [], sigLvl: "", sigTlType: "", mktFilter: "", mvFilter: "", niftyFilter: "", sigStocks: "", niftyMove: "", niftyVol: "", sigCap: 0, sigOne: false, sigDow: "", sigGrade: "", sigNews: "keep", sigEma: "", sigVol: "", sigAdx: "", sigLp: null }), () => inSigScope(() => bsPairs(ctx.raw, ctx.range).pairs))
         .forEach(pr => { const k = chanKey(pr.signal); cc[k] = 1; ctx.chanMkt[k] = m; ctx.mkts[m] = 1; }));
       ctx.chans = FIBTL_CHANNELS.filter(k => cc[k]).concat(Object.keys(cc).filter(k => FIBTL_CHANNELS.indexOf(k) === -1));
@@ -22657,7 +22657,7 @@
         await bsL1Ready();
         await bsBtcReady();
         const opt = bsOpt(); bsSafeSet(opt);
-        let cur0 = bsCmpStart(bsSnap(), opt); const ctx = bsCtx(cur0, bsRangeOf(opt)), cry = bsView(cur0, ctx).cryptoHere, all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
+        let cur0 = bsCmpStart(bsSnap(), opt); const ctx = bsCtx(cur0, bsRangeOf(opt), !!bsL1(bsSnap())), cry = bsView(cur0, ctx).cryptoHere, all0 = BS.all && BS.all.running ? BS.all : null, kind = ctx.kind, range = ctx.range, raw = ctx.raw, dims = ctx.dims;
         // Realistic, the daily candles and the market days are crypto's: an Indian search has no such steps (they stood there done, in 0s, until v.465).
         BS.prog.plan = bsPlan({ mode: bsPaceKey(opt), rob: opt.rob, wf: opt.wf, days: !BS.noPhases && cry, crypto: cry, real: cry && SLOT_KINDS.indexOf(ctx.kind) !== -1, lanes: BS.split ? BS.lanes : 1 });
         BS_SAFE.mc = opt.mc; BS_SAFE.from = range.from;
@@ -22668,6 +22668,11 @@
         // is locked: then they cannot act and are not searched).
         const tgtLocked = opt.off.indexOf("tgt") !== -1;
         const ref = cur0.sigTgt || tgtLocked ? cur0 : bsFix(bsPick(cur0, { sigTgt: "1R" }), ctx);
+        // Yours: the settings on the tab, whatever is ticked. With options ticked the search starts on the first ticked one (cur0), and that was
+        // shown as "Yours now" (lakky, 2026-12-31: Exit at 1.5R and +224.06R here, 2.5R in Compare). Its own list of scores (mctx): a setting
+        // of yours that is not ticked is measured, never picked.
+        const mine = five || !opt.cmp ? cur0 : bsFix(bsSnap(), ctx), other = JSON.stringify(mine) !== JSON.stringify(cur0), mref = !other ? ref : mine.sigTgt || tgtLocked ? mine : bsFix(bsPick(mine, { sigTgt: "1R" }), ctx);
+        ctx.start = mine;
         const inc = dims.filter(d => opt.off.indexOf(d.id) === -1 && !(d.rule && !ref.sigTgt));
         // EMA, BTC volatility and ADX read daily candles the tab loads only for the row in use: every crypto coin's and
         // BTC's are read first (at most BS_IND_WAIT ms; then those three stay as they are and the card says why).
@@ -22716,20 +22721,22 @@
         }
         // 1) one setting at a time
         BS.prog.step = "Trying each setting on its own";
-        const sc0 = await bsScore(cur0, ctx), scRef = ref !== cur0 ? await bsScore(ref, ctx) : sc0;
+        const mctx = other ? Object.assign({}, ctx, { memo: {} }) : ctx, sc0 = await bsScore(mine, mctx), scRef = ref !== mine ? await bsScore(ref, ctx) : sc0;
         BS_SAFE.base = bsBase(sc0);
         res.refTgt = ref.sigTgt;
         for (const dim of dims) {
           if (BS.stop) break;
           BS.prog.f = dims.indexOf(dim) / dims.length;
-          const baseC = dim.rule && dim.id !== "tgt" ? ref : cur0, opts = await bsSure(() => bsOptions(dim, baseC, ctx)), row = { id: dim.id, label: dim.label, rule: !!dim.rule, locked: inc.indexOf(dim) === -1, now: (dim.nowText || dim.text)(baseC), nowKey: dim.key(baseC), opts: [] };
-          for (const o of opts) { const s = await bsScore(o.cfg, ctx); row.opts.push({ label: o.label, key: o.key, cfg: o.cfg, st: s.st, tr: s.tr, te: s.te, left: s.left, now: o.now }); }
+          const baseC = dim.rule && dim.id !== "tgt" ? mref : mine, opts = await bsSure(() => bsOptions(dim, baseC, mctx)), row = { id: dim.id, label: dim.label, rule: !!dim.rule, locked: inc.indexOf(dim) === -1, now: (dim.nowText || dim.text)(baseC), nowKey: dim.key(baseC), opts: [] };
+          for (const o of opts) { const s = await bsScore(o.cfg, mctx); row.opts.push({ label: o.label, key: o.key, cfg: o.cfg, st: s.st, tr: s.tr, te: s.te, left: s.left, now: o.now }); }
           // One option only: nothing else is possible with the other settings as they are (the row says why).
-          if (row.opts.length < 2) row.only = dim.why ? dim.why(baseC, ctx) : "no other option has alerts here";
+          if (row.opts.length < 2) row.only = dim.why ? dim.why(baseC, mctx) : "no other option has alerts here";
           const ok = row.opts.filter(o => bsOk(o.st, res.minN) && !bsHole(o.left, o.st.n));
           row.bestTot = ok.reduce((b, o) => !b || o.st.tot > b.st.tot ? o : b, null);
           row.bestAvg = ok.reduce((b, o) => !b || o.st.avg > b.st.avg ? o : b, null);
           row.bestBy = ok.reduce((b, o) => !b || bsRv(R, o) > bsRv(R, b) + 1e-9 ? o : b, null);
+          const tick = opt.cmp && opt.pick[dim.id] && !bsPickAll(opt.pick[dim.id]) ? opt.pick[dim.id] : null;
+          row.bestIn = !tick ? row.bestBy : ok.filter(o => tick.indexOf(o.key) !== -1).reduce((b, o) => !b || bsRv(R, o) > bsRv(R, b) + 1e-9 ? o : b, null);   // of the ticked ones: where a start may go
           row.nowSt = (row.opts.find(o => o.now) || {}).st || null;
           res.dims.push(row);
         }
@@ -22737,7 +22744,7 @@
         ctx.stay = dims.filter(d => inc.indexOf(d) === -1).map(d => d.id); ctx.U = {}; ctx.F = new Map(); ctx.R = new Map();
         if (ctx.share) { const k = all0.keep; if (k.U) { ctx.U = k.U; ctx.F = k.F; ctx.R = k.R; } else { k.U = ctx.U; k.F = ctx.F; k.R = ctx.R; } }
         // A helper beside the first one (bsSplitRun): it is here for the parts of the search it is handed, not for the search.
-        if (BS.side) { await bsSplitRun([ctx, cur0, ref, inc, opt, opt.mode, dates]); return; }
+        if (BS.side) { await bsSplitRun([ctx, mine, ref, inc, opt, opt.mode, dates]); return; }
         // Where every check on part of the dates starts (v.440): a random mix, never your settings or a saved strategy. Those were picked with
         // the newest 40% in view, and a search that starts there finds them again (audit, 2026-12-27: +0.37R a trade against +0.02 to +0.20R).
         const blind = await bsRandomSure(ref, ctx, inc, bsRng(20261227));
@@ -22773,7 +22780,7 @@
             // Each setting's own best, all together (where that came from your settings).
             const mix = JSON.parse(JSON.stringify(ref));
             if (five) starts.push(...bsFiveMix(five, inc));
-            res.dims.forEach(r => { const d = inc.find(x => x.id === r.id); if (d && r.bestBy && !r.only) mix[d.k] = JSON.parse(JSON.stringify(r.bestBy.cfg[d.k])); });
+            res.dims.forEach(r => { const d = inc.find(x => x.id === r.id); if (d && r.bestIn && !r.only) mix[d.k] = JSON.parse(JSON.stringify(r.bestIn.cfg[d.k])); });
             starts.push(mix);
             for (let i = 0; i < nS; i++) starts.push(await bsRandomSure(ref, ctx, inc, rnd));
             starts.push(...await bsWide(ref, ctx, inc));
@@ -22819,7 +22826,7 @@
         // Mixes with exactly the same trades (a setting that changes nothing here, e.g. Hold when every trade ends
         // inside 20 candles, or Early entry on market-fill breaks) are one row: the one that changes the fewest of
         // your settings, with how many others gave the same and which settings made no difference.
-        const nDiff = s => (s.left ? 1000 : 0) + dims.filter(d => String(d.key(s.cfg)) !== String(d.key(cur0))).length;
+        const nDiff = s => (s.left ? 1000 : 0) + dims.filter(d => String(d.key(s.cfg)) !== String(d.key(mine))).length;
         const fx = v => v == null || !isFinite(v) ? "" : v.toFixed(6), sigOf = s => [s.st.n, s.st.wins, fx(s.st.tot), fx(s.st.dd), fx(s.st.totPct), s.tr ? s.tr.n + ":" + fx(s.tr.tot) : "", s.te ? s.te.n + ":" + fx(s.te.tot) : ""].join("|");
         const groups = new Map();
         for (const s of pool1) { const k = sigOf(s), g = groups.get(k), m = nDiff(s); if (!g) groups.set(k, { s, m, all: [s] }); else { g.all.push(s); if (m < g.m) { g.s = s; g.m = m; } } }
@@ -22856,7 +22863,7 @@
           const ex = bsExact(s.cfg, ctx);
           if (ex.n !== s.st.n || Math.abs(ex.tot - s.st.tot) > 1e-6) res.reread = (res.reread || 0) + 1;
           const g = grp.get(s), same = sameOf(s), vary = same ? dims.filter(d => new Set(g.all.map(x => String(d.key(x.cfg)))).size > 1).map(d => d.label) : [];
-          const o = { cfg: s.cfg, st: ex, tr: s.tr, te: s.te, left: s.left, diff: bsDiff(s.cfg, cur0, dims, ctx), lines: bsDescribe(s.cfg, dims, ctx), same, vary, close: [], closeN: 0, closeMixes: 0, closeVary: [] };
+          const o = { cfg: s.cfg, st: ex, tr: s.tr, te: s.te, left: s.left, diff: bsDiff(s.cfg, mine, dims, ctx), lines: bsDescribe(s.cfg, dims, ctx), same, vary, close: [], closeN: 0, closeMixes: 0, closeVary: [] };
           // Its close mixes: listed (best first, the fast numbers, = the exact ones), with what each does differently
           // from this row, which settings vary among them, and how far their Total R goes from this row's.
           if (close && close.length) {
@@ -22917,7 +22924,7 @@
           res.five = [];
           for (const x of five.list) { const s = await bsScore(x.cfg, ctx); res.five.push({ n: x.n, name: x.name, other: x.other, cfg: x.cfg, best: x === five.best, st: s.st, real: why || BS.stop || BS.noPhases ? null : await bsRealOf(x.cfg), out: bsPen(s.st) + bsPenD(s.st) + bsPenL(s.st) + bsPenW(s.st) + bsPenF(s.st) + bsPenR(s.st, mine0) < 0, up: bsRv(R, b.tr ? { st: b.st, tr: b.tr, te: b.te } : b) > bsRv(R, s) + 1e-9, same: Math.abs((s.st.tot || 0) - b.st.tot) < 1e-6 && s.st.n === b.st.n }); }
         }
-        res.cur = bsExact(cur0, ctx);
+        res.cur = bsExact(mine, ctx);
         res.mine = five ? "" : rlTabName();
         res.ref = scRef.st;
         res.curSplit = { tr: sc0.tr, te: sc0.te };
@@ -22942,12 +22949,12 @@
         if (!BS.keepMemo) ctx.memo = {}; [pool0, pool1, pool, okAll, okPool, pacePool].forEach(x => { x.length = 0; }); [seen, groups, grp].forEach(x => x.clear()); trCands = null;
         // 7b) walk-forward: the same search (and pick) on the past only, traded on the stretch after it, 4 times
         // With more helpers (BS.split) these are shared out, and most are done by now.
-        const days = !BS.noPhases && !bsPhaseWhy(ctx, cur0);
+        const days = !BS.noPhases && !bsPhaseWhy(ctx, mine);
         if (BS.split) BS.prog.step = "Walk-forward and market days, side by side";
-        const got = BS.split ? await bsSplitRun([ctx, cur0, ref, inc, opt, mode, dates], { best: res.combo.cfg, days, wf: opt.wf && inc.length > 0 }) : null;
-        res.wf = opt.wf ? await bsWalk(ctx, cur0, ref, inc, opt, mode, dates, got) : null;
+        const got = BS.split ? await bsSplitRun([ctx, mine, ref, inc, opt, mode, dates], { best: res.combo.cfg, days, wf: opt.wf && inc.length > 0 }) : null;
+        res.wf = opt.wf ? await bsWalk(ctx, mine, ref, inc, opt, mode, dates, got) : null;
         // 8) bull, bear and sideways BTC days: the best mix on each, and a search of its own for each
-        res.phases = BS.noPhases ? { rows: [] } : await bsPhases(res, ctx, cur0, ref, inc, opt, mode, got);
+        res.phases = BS.noPhases ? { rows: [] } : await bsPhases(res, ctx, mine, ref, inc, opt, mode, got);
         BS.prog.step = "Done";
         res.laps = laps.filter(x => x[1] >= 0);
         res.evals = BS.prog.evals;
@@ -23019,7 +23026,7 @@
     // and the daily candles. The same = the next search goes on with its lists, its results per set of rules and its scored mixes.
     function bsShareKey(raw, cur0, off) {
       const mc = mktCache(), o = raw.map(pr => { const g = pr.signal; return [g.id, g.stop, g.entry, g.price, g.filled, g.fillTs, g.endTs, g.resultR, g.outcome].join(); }).join("|");
-      return JSON.stringify([sigKind(), raw.length, bsHash(o), cur0, off, state.ui.sigNoFee === true, state.ui.sigSkipTiny === true, sigBigR(), BS_SAFE, state.ui.sigCoinRank || "", state.ui.sigCoinPicks || [], utcDay(), mc.fetchedAt, mktTf(), mvCache().fetchedAt, sigEmaGen]);
+      return JSON.stringify([sigKind(), raw.length, bsHash(o), cur0, bsSnap(), off, state.ui.sigNoFee === true, state.ui.sigSkipTiny === true, sigBigR(), BS_SAFE, state.ui.sigCoinRank || "", state.ui.sigCoinPicks || [], utcDay(), mc.fetchedAt, mktTf(), mvCache().fetchedAt, sigEmaGen]);
     }
     // A search never runs in the page itself (v.380, lakky 2026-12-24: "when it search laptop lags alot"): each one runs in a helper
     // (bsHelper), 1 to 3 at a time, and the page only draws how far they are. A search does not hang on the others, so the numbers are the
@@ -33672,6 +33679,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.472', pr: 376, title: 'Best settings: "Yours now" is really yours', pts: ['Fixed: with options ticked under What may change, Best settings showed the first ticked option as your setting (Exit at 1.5R while you had 2.5R), so "Yours now" and its Net R did not match Compare. It now reads your own settings. Search again to see it.'] },
       { v: '2026-12-31.471', pr: 375, title: 'Phone alert when a trade opens', pts: ['Until now the phone only heard about trades that closed. Now it also gets one when a trade opens on CoinDCX, yours or the live bot\'s: coin, buy or sell, size, price, and the stop if it is the bot\'s.', 'Auto trade → Period All counted the 2020 to 2023 alerts too when the Trendline or Fib tab had read them before. It starts in April 2023 again, whatever you opened first.', 'That was behind the last "Journal check: 1 number looks wrong" message.'] },
       { v: '2026-12-31.470', pr: 373, title: 'Trade Inspector: why it closed, R, fees and funding', pts: ['New Exit reason box: SL hit, TP hit, SL shift, Trail TP, time exit or closed outside the bot. Bot trades read it from the bot\'s own log, others work it out from the exit price.', 'It also says when there was sudden volume as the trade closed (3x the usual or more).', 'R in trade has its own box beside Risk result and now shows for CoinDCX trades too. Funding sits beside Fees.'] },
       { v: '2026-12-31.469', pr: 372, title: 'Best settings aims past your limits', pts: ['A limit is now the least it accepts, not what it aims for. With 9R a month it goes for the most it can find and comes down to 9R only if nothing makes more. Max DD under 25R: the smallest first, up to 25R only if it must.', 'The same for losing streak, win rate, max fall, trade frequency, longest wait and months in profit. Net R a month counts as much as all the others together, so a safe mix that earns little cannot win.', 'New line in the answer, Past your limits: what you asked, what the best mix does, and the furthest any mix got. Set up → Limits → Aim past them turns it off. Least Net R has 12R and 15R too.'] },

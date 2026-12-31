@@ -13089,6 +13089,21 @@ async function multiPickRun() {
       return bad;
     });
     check(!run.length, 'compare search: ' + run.join(' | '));
+    // 4b) Yours is what the tab has, never the first ticked option (v.472, lakky 2026-12-31: Exit at 1.5R in Best settings, 2.5R in Compare).
+    const yours = await page.evaluate(async () => {
+      const bad = [], J = JSON.stringify, was = [state.ui.sigTgt, state.ui.bsOpt];
+      for (const [mode, tab, ticks] of [['all', '2.5R', ['1R', '1.5R']], ['deep', '2R', ['1R', '1.5R', '2R']], ['quick', '3R', ['1R', '2R']]]) {
+        state.ui.sigTgt = tab; const tabSt = bsEval(bsSnap(), bsCtx(bsSnap())).st;
+        state.ui.bsOpt = { v: 2, mode, rank: 'tot', off: [], cmp: true, pick: { tgt: ticks } }; await bsRun();
+        const r = BS.res, d = r.dims.find(x => x.id === 'tgt'), W = mode + ' ' + tab + ': ';
+        if (d.now !== tab || !d.opts.some(o => o.now && o.key === tab)) bad.push(W + 'now reads ' + d.now);
+        if (r.cur.n !== tabSt.n || Math.abs(r.cur.tot - tabSt.tot) > 1e-9 || !(tabSt.n > 0)) bad.push(W + 'yours ' + J([r.cur.n, r.cur.tot]) + ' not ' + J([tabSt.n, tabSt.tot]));
+        if (BS.ctx.start.sigTgt !== tab) bad.push(W + 'the report\'s own column ' + BS.ctx.start.sigTgt);
+        r.top.concat([r.combo]).forEach(t => { if (ticks.indexOf(t.cfg.sigTgt) === -1) bad.push(W + 'picked ' + t.cfg.sigTgt); if ((t.cfg.sigTgt !== tab) !== t.diff.some(x => x.id === 'tgt')) bad.push(W + 'what changes: ' + J(t.diff)); });
+      }
+      [state.ui.sigTgt, state.ui.bsOpt] = was; return bad;
+    });
+    check(!yours.length, 'yours is the tab: ' + yours.join(' | '));
     // 5) The limits on how often a mix trades (v.372). Each mix of two targets and every set of levels goes on the tab and is counted here
     // from its trades' own dates, 10 Oct to 9 Nov. The search picks the best of them, by Steady, that keeps the limits; where none
     // does, the one that breaks the fewest, and the page says so.
