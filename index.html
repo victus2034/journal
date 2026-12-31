@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.486">
+  <meta name="app-version" content="2026-12-31.488">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -33921,7 +33921,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-31.486', pr: 388, title: 'Phone alert when the journal is updated', pts: ['Your phone gets a message when a new version is live, with its number and what changed, within about 15 minutes.', 'Several updates close together come as one message. Switch: Settings → Connections → Phone Alerts → Journal updates.'] },
+      { v: '2026-12-31.488', pr: 388, title: 'Phone alert when the journal is updated', pts: ['Your phone gets a message when a new version is live, with its number and what changed, within about 15 minutes.', 'Several updates close together come as one message. Switch: Settings → Connections → Phone Alerts → Journal updates.'] },
+      { v: '2026-12-31.486', pr: 389, title: 'Clearer screen check message', pts: ['The weekly screen check\'s phone message says in plain words what is wrong and where, joins the same fault on S/R, Fib and Trendline into one line, and says you have nothing to do.', 'The check now also taps the buttons on the phone size. Light mode is still only looked at.'] },
       { v: '2026-12-31.484', pr: 387, title: 'Crypto / Indian switches faster', pts: ['On a computer the other market now stays ready in memory, so a switch no longer reads all its alerts from the disk and works everything out again: 2 to 4 times faster on your data.', 'The button turns at once when you tap it. Every page still works on one market only, and a phone reads the other one from the device as before.'] },
       { v: '2026-12-31.483', pr: 386, title: 'Open positions use CoinDCX prices', pts: ['Price now and P&L of the bot\'s open trades come from CoinDCX, where the trades are, not from Delta. The bot writes them down about every 2 minutes, because CoinDCX does not let web pages ask.', 'If the bot has been silent for 10 minutes, Delta\'s price stands in, and How to read it says so.'] },
       { v: '2026-12-31.482', pr: 385, title: 'A weekly check of every page', pts: ['Every Sunday GitHub opens every page of the journal on your real data (dark, light and phone), taps the switches and looks for empty pages, dead buttons, unreadable or cut text. Something new goes to your phone once. The result is in Settings → Connections → Number check.', 'Its first finds, fixed: "+Infinity%" on Losing stretch → Will it happen again, and names for two boxes in the Demo account.'] },
