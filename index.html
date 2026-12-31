@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.470">
+  <meta name="app-version" content="2026-12-31.471">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3938,7 +3938,7 @@
               <span id="pushBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Off</span>
             </div>
             <p class="text-slate-400 text-[11px] leading-relaxed">
-              A push on your iPhone or iPad when your server's import finds trades that closed, money moved in or out, or an import stops working. Free, through the ntfy app (no account). They come with each import run, so within about 30 minutes.
+              A push on your iPhone or iPad when your server's import finds trades that opened or closed, money moved in or out, or an import stops working. Free, through the ntfy app (no account). They come with each import run, so within about 15 minutes; trades of the live bot in 2 to 5.
             </p>
             <div id="pushBox" class="space-y-2.5"></div>
             <p id="pushStatus" class="text-[11px] leading-relaxed text-slate-400"></p>
@@ -9223,7 +9223,7 @@
        Safari, whose storage the home-screen app doesn't share. */
     const PUSH_TOPIC_RE = /^[A-Za-z0-9_-]{16,64}$/, NTFY_APP = "https://apps.apple.com/app/id1625396347";
     const PUSH_KINDS = [
-      { k: "trades", label: "New trades", hint: "trades that closed on Delta or CoinDCX, with the P&L" },
+      { k: "trades", label: "New trades", hint: "trades that opened on CoinDCX, and closed on CoinDCX or Delta, with the P&L" },
       { k: "money", label: "Money in / out", hint: "Delta deposits and withdrawals; CoinDCX wallet money no trade explains" },
       { k: "problems", label: "Import problems", hint: "an import failing two runs in a row, and when it works again" }
     ];
@@ -13398,7 +13398,7 @@
     let s20Off = false;
     // l1: with the L1 history, though the tab is not on L1 now (a result found with it, opened again).
     function bsRaw(kind, l1) { const was = s20Off, ask = l1Ask; s20Off = true; l1Ask = !!l1; try { return matchSignals(kind); } finally { s20Off = was; l1Ask = ask; } }
-    let l1Ask = false, l1No = false; // l1No, Auto trade: the bot gets no L1 alert, so its pages never play the L1 history
+    let l1Ask = false, l1No = false; // l1No, Auto trade: the bot gets no L1 alert, so its pages never play the L1 history; nor the test years (All starts in Apr 2023 there, whatever tab was open before)
     const dayPlaces = (K, date, side) => { const d = K.days.get(date); return (d && d[side]) || []; };
     // A hidden book's trades are left out (Signals shows no Delta trade while Delta is hidden).
     let sigExtra = null; // the test years' alerts, while Realistic reads them (rlAll)
@@ -13407,7 +13407,7 @@
       const off = kind === "trendline" ? sigTwins().off : null, once = off && off.size ? L => L.filter(g => !off.has(g.id)) : L => L;
       const taken = takenBy(signalTrades().filter(t => !h[t.accountId]).sort(byWhen), (d, side) => once(dayPlaces(K, d, side).map(i => K.sigs[i])));
       let L = once(K.sigs).map(sig => ({ signal: sig, trade: taken[sig.id] || null }));
-      const X = sigExtra || (s20On() && tgtScope ? rlSigs().filter(g => !sigDeleted(g)) : null); // the older years: on the Signals tab only, never for a search (bsRaw)
+      const X = sigExtra || (s20On() && tgtScope && !l1No ? rlSigs().filter(g => !sigDeleted(g)) : null); // the older years: on the Signals tab only, never for a search (bsRaw)
       // The L1 history, once L1 is picked: for this tab and a search only. It holds the few L1 alerts sent in Oct and Nov too, so those give way.
       const H = kind === "fib" && !l1No && (tgtScope || s20Off) && bsRawL1() ? l1Sigs(!!X) : [];
       if (H.length) L = L.filter(pr => pr.trade || pr.signal.rb || (fibGeom(pr.signal) || {}).entryLevel !== "L1");
@@ -33672,6 +33672,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.471', pr: 375, title: 'Phone alert when a trade opens', pts: ['Until now the phone only heard about trades that closed. Now it also gets one when a trade opens on CoinDCX, yours or the live bot\'s: coin, buy or sell, size, price, and the stop if it is the bot\'s.', 'Auto trade → Period All counted the 2020 to 2023 alerts too when the Trendline or Fib tab had read them before. It starts in April 2023 again, whatever you opened first.', 'That was behind the last "Journal check: 1 number looks wrong" message.'] },
       { v: '2026-12-31.470', pr: 373, title: 'Trade Inspector: why it closed, R, fees and funding', pts: ['New Exit reason box: SL hit, TP hit, SL shift, Trail TP, time exit or closed outside the bot. Bot trades read it from the bot\'s own log, others work it out from the exit price.', 'It also says when there was sudden volume as the trade closed (3x the usual or more).', 'R in trade has its own box beside Risk result and now shows for CoinDCX trades too. Funding sits beside Fees.'] },
       { v: '2026-12-31.469', pr: 372, title: 'Best settings aims past your limits', pts: ['A limit is now the least it accepts, not what it aims for. With 9R a month it goes for the most it can find and comes down to 9R only if nothing makes more. Max DD under 25R: the smallest first, up to 25R only if it must.', 'The same for losing streak, win rate, max fall, trade frequency, longest wait and months in profit. Net R a month counts as much as all the others together, so a safe mix that earns little cannot win.', 'New line in the answer, Past your limits: what you asked, what the best mix does, and the furthest any mix got. Set up → Limits → Aim past them turns it off. Least Net R has 12R and 15R too.'] },
       { v: '2026-12-30.468', pr: 371, title: 'Best settings: a search runs to its end', pts: ['With many alerts loaded (every timeframe), three searches side by side could fill the browser\'s memory, and it closed the page in the middle. Each one keeps less now, and over 12,000 alerts two run at a time. Same answer.', '"Settings changed since" shows only when you changed a setting. New alerts, read every 10 minutes, set it off before, often the moment a search ended. A line says how many came in instead.', 'While a search runs, Chrome does not freeze the tab behind another one, closing or refreshing asks first, and switching Crypto / Indian no longer spoils the result: it waits under Past results.'] },
