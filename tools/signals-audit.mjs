@@ -54,10 +54,22 @@ for (const c of combos) {
   }
   const d = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => {
     const strip = {};
-    document.querySelectorAll('#sigEdgeStrip > div').forEach(card => {
-      const lab = card.querySelector('span'), val = card.querySelector('.mono-num'), sub = card.querySelector('.my-0\\.5 > .text-\\[10px\\]');
-      if (lab && val) strip[lab.innerText.trim()] = { val: val.innerText.trim(), sub: sub ? sub.innerText.trim() : '' };
-    });
+    const one = e => e ? e.textContent.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim() : '', T = {}, S = {};
+    document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { T[one(d.querySelector('.pl-l'))] = [one(d.querySelector('b')), one(d.querySelector('.pl-s'))]; });
+    if (T.Trades) {
+      // The Summary view holds the fills and the price move.
+      state.ui.plCx = 'sum'; state.ui.sigSec = 'report'; renderAll();
+      document.querySelectorAll('#plSumT tbody tr').forEach(r => { S[one(r.cells[0])] = [one(r.cells[1]), one(r.cells[2])]; });
+      const f = (S['Fill rate'] || ['', ''])[1].replace(/,/g, '').match(/^(\d+) filled (\d+) not$/) || (S['Fill rate'] || ['', ''])[1].match(/(\d+)\D+(\d+)/) || [];
+      const w = (T['Win rate'] || ['', ''])[1].match(/^(\d+) W · (\d+) L/) || [], put = (k, val, sub) => { strip[k] = { val, sub: sub || '' }; };
+      put('Alerts', (T.Trades[1].match(/^of (\d+) alert/) || ['', T.Trades[0]])[1]);
+      put('Filled', f[1], f[2] + ' no fill');
+      put('Win rate', T['Win rate'][0], w[1] + 'W / ' + w[2] + 'L');
+      put('Total R', T['Net result'][0] + (S['Price move'] && /%/.test(S['Price move'][0]) ? ' (' + S['Price move'][0] + ')' : ''));
+      put('Average R', T['Avg trade'][0]);
+      put('Profit factor', T['Profit factor'][0]);
+      put('Max drawdown', T['Max drawdown'][0], 'worst run: ' + (parseInt(T['Losing streak'][0], 10) || 0) + ' loss');
+    }
     const rows = {};
     sigView.pairs.forEach(pr => { const o = outcomeOf(pr), k = pr.signal.key; rows[k] = [o ? o.r : null, tgtFilled(pr), o ? (o.label || pr.signal.outcome || '') : '']; });
     return { n: sigView.pairs.length, dup: sigView.pairs.length - Object.keys(rows).length, rows, strip,

@@ -3956,7 +3956,8 @@ async function sigRedesignRun(seed) {
       switchTab('signals'); renderAll();
       const alerts = () => tStrip().match(/Alerts (\d+)/)[1];
       out.all = alerts();
-      out.panels = [!!document.querySelector('#sigWhichPanel #sigPeriodBar'), !!document.querySelector('#sigRulesPanel #sigTgtBar'), !!document.querySelector('#sigWhichPanel #sigCoinBar')];
+      // (The period row sits above the filters now.)
+      out.panels = [!!document.querySelector('#sigPeriodBar'), !!document.querySelector('#sigRulesPanel #sigTgtBar'), !!document.querySelector('#sigWhichPanel #sigCoinBar')];
       document.querySelector('#sigCoinBar button[data-coins="top3"]').click();
       state.ui.coinNames = true; renderSignalsTable();
       out.top3 = [alerts(), text('sigCoinList'), /Total R \+7\.00R/.test(tStrip()), text('sigWhichSum'), text('sigPeriodHint')];
@@ -3970,13 +3971,17 @@ async function sigRedesignRun(seed) {
       toggleSigCoinPick('SOL');
       // The report, with Top 3 picked: its numbers are Top 3's, the compare has every group.
       setSigCoins('top3'); setSigSec('report');
-      out.rep = text('sigBacktest');
-      out.sure = text('sigSure');
-      out.rows = [...document.querySelectorAll('#sigCoinCmp tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim());
-      out.cur = (document.querySelector('#sigCoinCmp tr.cur') || {}).innerText;
-      out.verdict = text('sigCoinCmp').match(/Top 3 [^\n]*?(likely real, not luck|maybe: needs more alerts|could be luck|too few alerts to tell)/);
-      out.verdict = out.verdict && out.verdict[1];
-      out.lastTable = (() => { const t = document.querySelectorAll('#sigBacktest table'); return t[t.length - 1].querySelector('thead').innerText.replace(/\s+/g, ' '); })();
+      out.rep = tStrip();
+      out.sure = tCx('sum');
+      // Top coins: each part's rows, "name coins | total R | alerts | graded | win % | ..." and the group in use.
+      const tcRows = () => [...document.querySelectorAll('#plTcT tbody tr')].map(tr => { tr.classList.add('open'); const c = [...tr.cells].map(x => x.innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim()); return [c[0].replace(' in use', '').replace(/^(.*\D) \+ \d+ more .*$/, '$1')].concat(c.slice(1)).join(' | '); });
+      tCx('coins');
+      out.rows = tcRows();
+      out.cur = (document.querySelector('#plTcT tr.on') || {}).innerText;
+      out.verdict = (document.querySelector('#plTcT tr.on td.gp') || {}).innerText;
+      document.querySelector('#plCx [data-tc="each"]').click();
+      out.each = tcRows();
+      plTcSet('top');
       // Pure figures.
       const a = [2, 2, 2, -1, 2, 2, 2, -1, 2, 2, 2, -1], b = [-1, -1, 2, -1, -1, -1, 2, -1, -1, -1, -1, -1];
       out.gap = [sigGapWord(sigGap(a, b)).w, sigGapWord(sigGap(a, a.slice().reverse())).w, sigGapWord(sigGap(a.slice(0, 5), b)).w];
@@ -3992,16 +3997,16 @@ async function sigRedesignRun(seed) {
     check(v.byAlerts[0] === '10' && v.byAlerts[1] === 'BTC, DOGE, ETH', 'Top 3 by most alerts: ' + JSON.stringify(v.byAlerts));
     check(v.picks[0] === '9' && v.picks[1] === 'BTC,ETH,SOL' && v.unpick[0] === '7' && v.unpick[1] === '["BTC","ETH"]', 'picks: ' + JSON.stringify([v.picks, v.unpick]));
     // Top 3: 8 results, total +7, 5 wins; BTC's times 2h 4h 10h 30h: median 7h.
-    check(/GRADED ALERTS 8/i.test(v.rep) && /TOTAL R \+7\.00R/i.test(v.rep) && /Too few to trust · 8/.test(v.sure) && /median 7\.0h/.test(v.sure) && /4 trades, fill to close/.test(v.sure), 'report on Top 3: ' + v.sure);
+    check(/Total R \+7\.00R/.test(v.rep) && /8 trades/.test(v.sure) && /Too few to trust · 8/.test(v.sure) && /median 7\.0h/.test(v.sure) && /4 trades, fill to close/.test(v.sure), 'report on Top 3: ' + v.sure);
     const row = k => v.rows.find(r => r.startsWith(k)) || '';
-    check(/^All crypto 7 coins 16 16 44% \+0\.31R .* \+5\.00R/.test(row('All crypto')), 'all crypto row: ' + row('All crypto'));
-    check(/^Top 3 BTC, ETH, XRP 8 8 63% \+0\.88R .* \+7\.00R/.test(row('Top 3')), 'top 3 row: ' + row('Top 3'));
-    check(/^Top 5 BTC, ETH, XRP, BNB, SOL 11 11 55% \+0\.64R .* \+7\.00R/.test(row('Top 5')), 'top 5 row: ' + row('Top 5'));
-    check(/^Other coins not in the top 5 5 5 20% -0\.40R .* -2\.00R/.test(row('Other coins')), 'other coins row: ' + row('Other coins'));
-    check(/^Your picks BTC, ETH, SOL 9 9 56% \+0\.67R .* \+6\.00R/.test(row('Your picks')), 'picks row: ' + row('Your picks'));
-    check(/^BTC 4 4 75% \+1\.25R/.test(row('BTC')) && /^DOGE/.test(row('DOGE')) === false, 'each coin: ' + v.rows.join(' | '));
-    check(/^Top 3/.test(v.cur || '') && v.verdict === 'too few alerts to tell', 'current group and verdict: ' + JSON.stringify([v.cur, v.verdict]));
-    check(/^Channel/i.test(v.lastTable.trim()), 'breakdown table stays last: ' + v.lastTable);
+    // Name and coins | total R | alerts | graded | win % | PF | fall | loss run | range | average R | ...
+    check(/^All crypto 7 coins \| \+5\.00R \| 16 \| 16 \| 44% \|.* \| \+0\.31 \|/.test(row('All crypto')), 'all crypto row: ' + row('All crypto'));
+    check(/^Top 3 BTC, ETH, XRP \| \+7\.00R \| 8 \| 8 \| 63% \|.* \| \+0\.88 \| -0\.25 8 trades \| \+1\.13 too few \|/.test(row('Top 3')), 'top 3 row, and all the other coins: ' + row('Top 3'));
+    check(/^Top 5 BTC, ETH, XRP, BNB, SOL \| \+7\.00R \| 11 \| 11 \| 55% \|.* \| \+0\.64 \|/.test(row('Top 5')), 'top 5 row: ' + row('Top 5'));
+    check(/^Other coins not in the top 5 \| -2\.00R \| 5 \| 5 \| 20% \|.* \| -0\.40 \|/.test(row('Other coins')), 'other coins row: ' + row('Other coins'));
+    check(/^Your picks BTC, ETH, SOL \| \+6\.00R \| 9 \| 9 \| 56% \|.* \| \+0\.67 \|/.test(row('Your picks')), 'picks row: ' + row('Your picks'));
+    check(/^BTC \| \+5\.00R \| 4 \| 4 \| 75% \|.* \| \+1\.25 \|/.test(v.each[0]) && v.each.length === 5 && !v.each.some(r => /^DOGE/.test(r)), 'each coin: ' + v.each.join(' / '));
+    check(/^Top 3/.test(v.cur || '') && /too few/.test(v.verdict || ''), 'current group and verdict: ' + JSON.stringify([v.cur, v.verdict]));
     check(JSON.stringify(v.gap) === '["likely real, not luck","could be luck","too few alerts to tell"]', 'gap words: ' + JSON.stringify(v.gap));
     // t(6) = 2.447 from the table: 1/7 ± 2.447 × 1.4639 / √7.
     check(v.mean && Math.abs(v.mean.lo - (1 / 7 - 2.447 * 1.46385 / Math.sqrt(7))) < 0.02 && Math.abs(v.mean.hi - (1 / 7 + 2.447 * 1.46385 / Math.sqrt(7))) < 0.02, 'mean range: ' + JSON.stringify(v.mean));
@@ -6333,6 +6338,11 @@ async function anDemoRun(seed) {
     return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true, result: out.reverse() }) });
   });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  // A row's cells: [trade, entry and SL, you, you closed, the plan, the plan closed, you less the plan, what you did].
+  await ctx.addInitScript(() => {
+    const one = e => e.innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim();
+    window.tAnRows = () => { if (state.ui.anSec === 'demo' && document.querySelector('#plAn_demo')) vwSet('an_demo', 'tr'); const o = {}; document.querySelectorAll('#anDemoTable tbody tr[data-demorow]').forEach(tr => { o[tr.getAttribute('data-demorow')] = [...tr.cells].map(one); }); return o; };
+  });
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message)));
   try {
@@ -6354,78 +6364,77 @@ async function anDemoRun(seed) {
       save(); renderAll(); switchTab('analysis');
     }, d0);
     // The Signals design: two folding panels, 8 cards, and no candle read without the demo.
-    const look = await page.evaluate(() => ({ which: !!document.querySelector('#anWhichPanel[open] #anPeriodBar'), rules: !!document.querySelector('#anRulesPanel[open] #anTgtBar'),
+    const look = await page.evaluate(() => ({ which: !!document.querySelector('#anPeriodBar'), rules: !!document.querySelector('#anRulesPanel #anTgtBar'),
       exits: [...document.querySelectorAll('#anTgtBar button')].map(b => b.innerText).join(), cards: document.querySelectorAll('#anStrip > div').length,
       coins: [...document.querySelectorAll('#anCoinBar button[data-coins]')].map(b => b.innerText).join(), line: document.getElementById('anDemoLine').classList.contains('hidden') }));
     check(look.which && look.rules && look.exits === 'My exit,1R,1.5R,2R,2.5R,3R,1%,2%,3%' && look.cards === 8 && look.coins === 'All,Top 3,Top 5,Top 10,Top 20,Top 30,Top 50,Picks,CoinDCX,Delta' && look.line, 'Signals-style panels: ' + JSON.stringify(look));
     await page.waitForTimeout(300);
     check(reads.length === 0, 'no candles read with My exit: ' + reads.join());
-    // Fold a panel: it says in one line what it is set to, and stays folded after a reload.
-    await page.click('#anWhichPanel > summary h3');
+    // The filters open from their button; the table of trades is one of the section's two views.
+    await page.evaluate(() => plAnToggle());
     await page.waitForTimeout(100);
-    const sum = await page.evaluate(() => ({ open: document.getElementById('anWhichPanel').open, sum: document.getElementById('anWhichSum').innerText, fold: state.ui.sigFold }));
-    check(!sum.open && /All trades · All · all channels/.test(sum.sum) && sum.fold && sum.fold.anWhich === true, 'folded Which trades: ' + JSON.stringify(sum));
-    await page.click('#anWhichPanel > summary h3');
+    check(await page.evaluate(() => !!document.querySelector('#anTgtBar button').offsetHeight), 'the Filters button shows the rows');
     // Demo at 1.5R: the Demo section opens and every trade with a stop is read.
     await page.click('#anTgtBar button[data-tgt="1.5R"]');
     await page.waitForFunction(() => !anDemoBusy && /4 of 6 trades replayed/.test(document.getElementById('anDemoLine').innerText), null, { timeout: 15000 });
     const v = await page.evaluate(() => {
       const card = k => (document.querySelector('#anStrip [data-ancard="' + k + '"]') || {}).innerText || '';
-      const rows = {}; document.querySelectorAll('#anDemoTable tbody tr').forEach(tr => { rows[tr.getAttribute('data-demorow')] = [...tr.children].map(td => td.innerText.replace(/\s+/g, ' ').trim()); });
+      const one = e => e.innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim(), rows = tAnRows(), tips = {}; document.querySelectorAll('#anDemoTable tbody tr').forEach(tr => { tips[tr.dataset.demorow] = tr.cells[5].title || (tr.cells[5].querySelector('[title]') || {}).title || ''; }); vwSet('an_demo', 'sum');
       return { sec: state.ui.anSec, shown: !document.querySelector('[data-ansec="demo"]').classList.contains('hidden'), line: document.getElementById('anDemoLine').innerText,
-        n: card('demo-n'), net: card('net'), diff: card('diff'), win: card('win'), avgr: card('avgr'), rows, head: document.getElementById('anDemoHead').innerText.replace(/\s+/g, ' ').trim(), chips: [...document.querySelectorAll('#anDemoLine .demo-chip')].map(c => c.innerText).join('|'), habit: (document.getElementById('anDemoHabit') || {}).innerText || '',
-        groups: [...document.querySelectorAll('#anDemoGroups [data-verdict]')].map(b => b.getAttribute('data-verdict') + ':' + b.innerText.replace(/\s+/g, ' ')),
-        rules: document.getElementById('anRulesSum').innerText };
+        n: card('demo-n'), net: card('net'), diff: card('diff'), win: card('win'), avgr: card('avgr'), rows, tips, sum: one(document.getElementById('plAn_demo')),
+        groups: [...document.querySelectorAll('#plAnVerd [data-verdict]')].map(x => x.dataset.verdict + ':' + one(x)), bar: one(document.getElementById('plAnFbar')) };
     });
     check(v.sec === 'demo' && v.shown, 'picking a target opens Demo vs you: ' + v.sec);
     check(/2 with no stop|1 with no stop/.test(v.line) && /1 still running on the plan/.test(v.line) && !/still open/.test(v.line), 'demo line counts the trades it could not play: ' + v.line);
     // Your net on every trade, not only the replayed ones (lakky, 14 Dec: "+90 on these does not make sense, i made more"):
     // +0.90 -3.10 -0.90 +0.30 + ADA (+0.05 - 0.10 fee = -0.05) + DOGE (+1.00 - 0.10 = +0.90) = -1.95.
-    check(/^Your net P&L -\$1\.95 all 6 trades · 4 replayed · 1 running · 1 no stop$/i.test(v.n.replace(/\s+/g, ' ').trim()), 'your net on all trades: ' + v.n);
+    check(/^Your net P&L -\$1\.95 all 6 trades/i.test(v.n.replace(/\s+/g, ' ').trim()) && /4 of 6 trades replayed/.test(v.line), 'your net on all trades: ' + v.n);
     check(/you -\$2\.80 on these 4/.test(v.net), 'demo net says how many trades it covers: ' + v.net);
     // ADA still running on the plan: flat at its entry, so 0R less its $0.10 fee, shown but not counted.
     check(/\(plan at -\$0\.10 on them at the last price, not counted\)/.test(v.line), 'plan still running, priced at the last close: ' + v.line);
     // Only open trades in view (lakky, 6 Dec: 8 bot shorts at 1.5R showed no data): the card says why.
     const openOnly = await page.evaluate(() => {
       const keep = state.ui.anPair, card = k => ((document.querySelector('#anStrip [data-ancard="' + k + '"]') || {}).innerText || '').replace(/\s+/g, ' ').trim();
-      state.ui.anPair = 'ADAUSD'; renderAnalysis(); const r = card('demo-n') + ' | ' + card('net'); state.ui.anPair = keep; renderAnalysis(); return r;
+      state.ui.anPair = 'ADAUSD'; renderAnalysis(); const r = { v: card('demo-n') + ' | ' + card('net'), line: document.getElementById('anDemoLine').innerText }; state.ui.anPair = keep; renderAnalysis(); return r;
     });
-    check(/^Your net P&L -\$0\.05 all 1 trade · 0 replayed · 1 running \| Demo net P&L — 1 running on the plan: none at 1\.5R or its SL yet$/i.test(openOnly), 'all open: the card says why there is no result: ' + openOnly);
+    check(/^Your net P&L -\$0\.05 all 1 trade.* \| Demo net P&L — /i.test(openOnly.v) && /1 still running/.test(openOnly.line), 'all open: the line says why there is no result: ' + JSON.stringify(openOnly));
     // Plan: +2.90 -2.201 -2.149 +1.40 = -0.05; you: +0.90 -3.10 -0.90 +0.30 = -2.80; plan vs you +2.75.
     check(/-\$0\.05/.test(v.net) && /you -\$2\.80/.test(v.net), 'demo net vs yours: ' + v.net);
     check(/\+\$2\.75/.test(v.diff) && /what your exits cost/.test(v.diff), 'plan vs you: ' + v.diff);
     check(/50%/.test(v.win) && /you 50%/.test(v.win), 'win rate: ' + v.win);
+    // Against the plan = you less the plan, so the plan made more = minus.
     const row = (id, you, plan, how, diff, what) => {
       const r = v.rows[id];
-      check(r && r[1].indexOf(you) === 0 && r[2].indexOf(plan) === 0 && r[2].indexOf(how) !== -1 && r[3] === diff && r[4] === what, id + ': ' + JSON.stringify(r));
+      check(r && r[2].indexOf(you) === 0 && r[4].indexOf(plan) === 0 && r[5].indexOf(how) === 0 && r[6] === diff && r[7] === what, id + ': ' + JSON.stringify(r));
     };
-    row('dBTC', '+$0.90', '+$2.90', 'Target', '+$2.00', 'Closed before the TP');
-    row('dETH', '-$3.10', '-$2.20', 'SL', '+$0.90', 'Lost past the stop');
-    row('dSOL', '-$0.90', '-$2.15', 'SL', '-$1.25', 'Cut before the stop');
-    row('dXRP', '+$0.30', '+$1.40', 'Target', '+$1.10', 'Closed before the TP');
+    row('dBTC', '+$0.90', '+$2.90', 'Target', '-$2.00', 'Closed before the TP');
+    row('dETH', '-$3.10', '-$2.20', 'SL', '-$0.90', 'Lost past the stop');
+    row('dSOL', '-$0.90', '-$2.15', 'SL', '+$1.25', 'Cut before the stop');
+    row('dXRP', '+$0.30', '+$1.40', 'Target', '-$1.10', 'Closed before the TP');
     check(!v.rows.dADA && !v.rows.dNo, 'open and stop-less trades are not in the table: ' + Object.keys(v.rows).join());
     // Times (lakky, 2026-12-06, v.230): when you closed under You, when the plan hit its TP / SL under Plan (IST).
     // Every trade opens d0 10:00 and you closed at 11:00. BTC's 1.5R at 10:30, ETH's stop at 10:18, SOL's at 10:36
     // (1m candles: exact). XRP's 1.5R 40 h after the entry is on a 15m candle (1m ends at d0+1 17:30): "~", its span in the tip.
     const day = n => new Date(Date.parse(d0 + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-    const outs = await page.evaluate(() => { const o = {}; document.querySelectorAll('#anDemoTable tbody tr').forEach(tr => { const g = k => { const e = tr.querySelector('[data-out="' + k + '"]'); return e ? [e.innerText.trim(), e.title] : null; }; o[tr.getAttribute('data-demorow')] = { in: g('in'), you: g('you'), plan: g('plan') }; }); return o; });
-    const outOk = (id, plan) => { const o = outs[id]; check(o && o.in && o.in[0].indexOf(d0 + ' 10:00 · in ') === 0 && o.you && o.you[0] === d0 + ' 11:00' && o.plan && o.plan[0] === plan, id + ' times: ' + JSON.stringify(o)); };
-    outOk('dBTC', d0 + ' 10:30'); outOk('dETH', d0 + ' 10:18'); outOk('dSOL', d0 + ' 10:36'); outOk('dXRP', '~' + day(2) + ' 02:00');
-    check(outs.dXRP && /15m candle 02:00–02:15/.test(outs.dXRP.plan[1]) && outs.dBTC && /Target/.test(outs.dBTC.plan[1]), 'plan time tips: ' + JSON.stringify([outs.dXRP, outs.dBTC]));
-    check(/Costliest habit: Closed before the TP · 2 trades · \$3\.10 less than the plan/.test(v.habit), 'costliest habit: ' + v.habit);
+    const dm = n => page.evaluate(ms => balTimeText(ms), Date.parse(day(0) + 'T00:00:00+05:30') + n);
+    const inT = await dm(10 * H), youT = await dm(11 * H);
+    const outOk = async (id, ms, c) => { const o = v.rows[id], w = await dm(ms); check(o && o[0].endsWith(inT) && o[3].endsWith(youT) && o[5].endsWith(' ' + (c || '') + w), id + ' times: ' + JSON.stringify(o) + ' want ' + w); };
+    await outOk('dBTC', 10.5 * H); await outOk('dETH', 10.3 * H); await outOk('dSOL', 10.6 * H); await outOk('dXRP', 50 * H, '~');
+    check(/15m candle 02:00–02:15/.test(v.tips.dXRP) && /Target/.test(v.tips.dBTC), 'plan time tips: ' + JSON.stringify(v.tips));
+    check(/Costliest habit Closed before the TP 2 trades, \$3\.10 less than the plan/.test(v.sum), 'costliest habit: ' + v.sum);
     // +0.48R: plan - you in R a trade, BTC +2.00 / 2, ETH +0.90 / 2, SOL -1.25 / 2, XRP +1.10 / 1 = 1.925 / 4.
-    check(v.head === 'Plan made -$0.05 4 trades held to the rules You made -$2.80 same trades, your exits Your exits cost $2.75 +0.48R a trade vs the plan', 'demo head, three figures: ' + v.head);
-    check(v.chips === 'Exit 1.5R|Held till TP or SL' && /Back to my exits/.test(v.line), 'demo rules as chips: ' + v.chips + ' / ' + v.line);
+    check(/Your exits cost you \$2\.75: \+0\.48R a trade against the plan/.test(v.sum) && /The plan made -\$0\.05 4 trades held to the rules You made -\$2\.80 the same trades, your exits/.test(v.sum), 'what your exits cost: ' + v.sum);
+    check(/Demo, 1\.5R/.test(v.bar) && /Back to my exits/.test(v.line), 'the filters in use say the demo is on: ' + v.bar + ' / ' + v.line);
     check(v.groups.length === 3 && /^early:/.test(v.groups[0]) && v.groups.some(g => /^saved:/.test(g)), 'groups: ' + JSON.stringify(v.groups));
-    check(/demo: exit at 1\.5R/.test(v.rules), 'rules summary: ' + v.rules);
     // Candles: 1m first, and no more once 1.5R closes the trade. ETH and SOL are stopped and
     // BTC reaches 1.5R within the day: 1m only. XRP's 1.5R comes after 40 h, so it reads 15m
     // candles too; ADA (open) reads on up to now. DOGE (no stop) is never read.
     const rd = reads.join();
     check(/BTCUSD 1m/.test(rd) && !/BTCUSD 15m/.test(rd) && !/ETHUSD 15m/.test(rd) && !/SOLUSD 15m/.test(rd) && /XRPUSD 15m/.test(rd) && /ADAUSD 15m/.test(rd) && !/DOGE/.test(rd) && !/4h/.test(rd) && reads.length === 7, 'candle reads: ' + rd);
     // A group click lists only its trades.
-    await page.click('#anDemoGroups [data-verdict="saved"]');
-    const only = await page.evaluate(() => [...document.querySelectorAll('#anDemoTable tbody tr')].map(tr => tr.getAttribute('data-demorow')));
+    await page.click('#plAnVerd [data-verdict="saved"]');
+    const only = await page.evaluate(() => Object.keys(tAnRows()));
+    await page.evaluate(() => { anDemoPick = ''; vwSet('an_demo', 'tr'); });
     check(only.join() === 'dSOL', 'group filter: ' + only.join());
     // Redraws read nothing again, and neither does a reload: the trades 1.5R closes are kept,
     // and ADA, still open, was read under 15 minutes ago.
@@ -6444,34 +6453,33 @@ async function anDemoRun(seed) {
     await page.click('#anTgtBar button[data-tgt="3R"]');
     // "3 still running" only once BTC's later candles are in (until then it is waiting for prices).
     await page.waitForFunction(() => !anDemoBusy && /2 of 6 trades replayed.*3 still running on the plan/.test(document.getElementById('anDemoLine').innerText), null, { timeout: 15000 });
-    const r3 = await page.evaluate(() => ({ line: document.getElementById('anDemoLine').innerText, ids: [...document.querySelectorAll('#anDemoTable tbody tr')].map(tr => tr.getAttribute('data-demorow')).sort().join() }));
+    const r3 = await page.evaluate(() => ({ line: document.getElementById('anDemoLine').innerText, ids: Object.keys(tAnRows()).sort().join() }));
     check(reads.slice(before).join() === 'BTCUSD 1m,BTCUSD 15m' && /3 still running on the plan/.test(r3.line) && r3.ids === 'dETH,dSOL', '3R reads only BTC on: ' + reads.slice(before).join() + ' ' + JSON.stringify(r3));
     // Back to 1.5R: nothing read, the same figures.
     const b15 = reads.length;
     await page.click('#anTgtBar button[data-tgt="1.5R"]');
     await page.waitForFunction(() => !anDemoBusy && /4 of 6 trades replayed/.test(document.getElementById('anDemoLine').innerText), null, { timeout: 15000 });
     await page.waitForTimeout(300);
-    const bt = await page.evaluate(() => [...document.querySelector('#anDemoTable tr[data-demorow="dBTC"]').children].map(td => td.innerText.replace(/\s+/g, ' ').trim()));
-    check(reads.length === b15 && bt[2].indexOf('+$2.90') === 0, 'back to 1.5R, nothing read: ' + reads.slice(b15).join() + ' ' + JSON.stringify(bt));
+    const bt = await page.evaluate(() => tAnRows().dBTC);
+    check(reads.length === b15 && bt[4].indexOf('+$2.90') === 0, 'back to 1.5R, nothing read: ' + reads.slice(b15).join() + ' ' + JSON.stringify(bt));
     // Hold 1 day: XRP's 1.5R comes too late, so it closes at the day's price (Time exit).
     await page.click('#anHoldBar button[data-hold="1d"]');
     await page.waitForFunction(() => !anDemoBusy && document.querySelector('#anDemoTable tr[data-demorow="dXRP"]'), null, { timeout: 15000 });
     await page.waitForTimeout(300);
-    const x1 = await page.evaluate(() => [...document.querySelector('#anDemoTable tr[data-demorow="dXRP"]').children].map(td => td.innerText.replace(/\s+/g, ' ').trim()));
-    check(/Time exit/.test(x1[2]) && x1[2].indexOf('-$0.10') === 0, 'XRP held 1 day: ' + JSON.stringify(x1));
+    const x1 = await page.evaluate(() => tAnRows().dXRP);
+    check(/Time exit/.test(x1[5]) && x1[4].indexOf('-$0.10') === 0, 'XRP held 1 day: ' + JSON.stringify(x1));
     // A time exit is the hold's end, exactly (no "~"): a day after the entry.
-    const x1t = await page.evaluate(() => document.querySelector('#anDemoTable tr[data-demorow="dXRP"] [data-out="plan"]').innerText.trim());
-    check(x1t === new Date(Date.parse(d0 + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) + ' 10:00', 'XRP time exit at: ' + x1t);
+    check(x1[5].endsWith(' ' + await dm(34 * H)) && !/~/.test(x1[5]), 'XRP time exit at: ' + x1[5]);
     // Coins: Top 3 by market cap keeps BTC, ETH and XRP.
     await page.click('#anHoldBar button[data-hold="tp"]');
     await page.click('#anCoinBar button[data-coins="top3"]');
     await page.waitForFunction(() => !anDemoBusy, null, { timeout: 15000 });
     await page.evaluate(() => { state.ui.coinNames = true; renderAnalysis(); });
-    const top = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#anDemoTable tbody tr')].map(tr => tr.getAttribute('data-demorow')).sort().join(), list: (document.getElementById('anCoinList') || {}).innerText }));
+    const top = await page.evaluate(() => ({ ids: Object.keys(tAnRows()).sort().join(), list: (document.getElementById('anCoinList') || {}).innerText }));
     check(top.ids === 'dBTC,dETH,dXRP' && top.list === 'BTC, ETH, XRP', 'Top 3 coins: ' + JSON.stringify(top));
     // xStocks: none of these trades; CoinDCX lists every coin here, so it keeps what All keeps.
     const anIds = async (sel) => { await page.click(sel); await page.waitForFunction(() => !anDemoBusy, null, { timeout: 15000 });
-      return page.evaluate(() => ({ ids: [...document.querySelectorAll('#anDemoTable tbody tr[data-demorow]')].map(tr => tr.getAttribute('data-demorow')).sort().join(), line: ((document.getElementById('anCoinTest') || {}).innerText || '').replace(/\s+/g, ' '), sum: document.getElementById('anWhichSum').innerText })); };
+      return page.evaluate(() => ({ ids: Object.keys(tAnRows()).sort().join(), line: ((document.getElementById('anCoinTest') || {}).innerText || '').replace(/\s+/g, ' '), sum: document.getElementById('anWhichSum').innerText })); };
     const anAll = await anIds('#anCoinBar button[data-coins=""]'), anX = await anIds('#anAssetBar button[data-asset="xstock"]'), anC = await anIds('#anAssetBar button[data-asset="crypto"]'), anD = await anIds('#anCoinBar button[data-coins="dcx"]');
     check(anAll.ids.split(',').length >= 3 && anX.ids === '' && /xStocks only/.test(anX.sum) && anC.ids === anAll.ids && anD.ids === anAll.ids && /none left out/.test(anD.line) && /Crypto only · CoinDCX only/.test(anD.sum), 'Analysis Assets / CoinDCX: ' + JSON.stringify([anAll, anX, anC, anD]));
     await page.click('#anAssetBar button[data-asset=""]');
@@ -6496,16 +6504,16 @@ async function anDemoRun(seed) {
       save(); renderAnalysis();
     }, d0);
     await page.waitForFunction(() => !anDemoBusy && document.querySelector('#anDemoTable tr[data-demorow="dLINK"]'), null, { timeout: 15000 });
-    const linkRow = () => page.evaluate(() => { const tr = document.querySelector('#anDemoTable tr[data-demorow="dLINK"]'), b = tr && tr.querySelector('[data-planrules="bot"]');
-      return { cells: tr ? [...tr.children].map(td => td.innerText.replace(/\s+/g, ' ').trim()) : [], bot: b ? b.title : '', by: tradeBy(state.trades.find(t => t.id === 'dLINK')), line: document.getElementById('anDemoLine').innerText }; });
+    const linkRow = () => page.evaluate(() => { const tr = document.querySelector('#anDemoTable tr[data-demorow="dLINK"]'), b = tr && tr.cells[5].querySelector('.pl-mut');
+      return { cells: tAnRows().dLINK || [], bot: b ? b.title : '', by: tradeBy(state.trades.find(t => t.id === 'dLINK')), line: document.getElementById('anDemoLine').innerText }; });
     const lb = await linkRow();
-    check(lb.by === 'auto' && lb.cells[1].indexOf('+$0.15') === 0 && lb.cells[2].indexOf('+$0.10') === 0 && /SL shift/.test(lb.cells[2]) && lb.cells[4] === 'About the same'
+    check(lb.by === 'auto' && lb.cells[2].indexOf('+$0.15') === 0 && lb.cells[4].indexOf('+$0.10') === 0 && /SL shift/.test(lb.cells[5]) && lb.cells[7] === 'About the same'
       && /SL to \+0\.25R at 1R/.test(lb.bot) && /Exit 1\.5R/.test(lb.bot) && /1 Auto on the bot's own exits/.test(lb.line), 'Auto trade on the bot\'s own exits: ' + JSON.stringify(lb));
     // The same trade with no bot order (a trade of yours): the panel's rules, SL to +0.75R.
     await page.evaluate(() => { state.ui.botOrders = { list: [], at: Date.now(), read: Date.now(), err: '', rules: '' }; save(); renderAnalysis(); });
     await page.waitForFunction(() => !anDemoBusy && document.querySelector('#anDemoTable tr[data-demorow="dLINK"]'), null, { timeout: 15000 });
     const lm = await linkRow();
-    check(lm.by === 'manual' && lm.cells[2].indexOf('+$0.60') === 0 && /SL shift/.test(lm.cells[2]) && !lm.bot && lm.cells[4] === 'Plan kept more' && !/Auto on the bot/.test(lm.line), 'your own trade on the panel\'s rules: ' + JSON.stringify(lm));
+    check(lm.by === 'manual' && lm.cells[4].indexOf('+$0.60') === 0 && /SL shift/.test(lm.cells[5]) && !lm.bot && lm.cells[7] === 'Plan kept more' && !/Auto on the bot/.test(lm.line), 'your own trade on the panel\'s rules: ' + JSON.stringify(lm));
     await page.evaluate(() => { state.trades = state.trades.filter(t => t.id !== 'dLINK'); delete state.ui.botOrders; delete state.ui.anPlay; state.ui.anPair = ''; save(); renderAnalysis(); });
     // Pure: the walk across candle sizes. 1m then 15m candles; the fill is the candle the entry is in.
     const pure = await page.evaluate(() => {
@@ -6833,7 +6841,7 @@ async function aiReviewRun(seed) {
     calls.length = 0; deltaCalls.length = 0;
     await page.evaluate(() => { tAn('ai', 'res'); });
     await page.click('#aiRunBtn');
-    await page.waitForFunction(() => document.getElementById('aiResult'), null, { timeout: 5000 });
+    await page.waitForFunction(() => document.getElementById('aiResult') && !aiBusy, null, { timeout: 8000 });
     const body = calls[0] ? JSON.parse(calls[0].body) : {};
     const prompt = ((((body.contents || [])[0] || {}).parts || [])[0] || {}).text || '';
     const lines = prompt.split('\n').filter(l => /^(\d+|-)\|\d{4}-\d\d-\d\d\|/.test(l));
@@ -9253,7 +9261,7 @@ async function tgtStoreRun(seed) {
     });
     await page.waitForTimeout(1500);
     const off = await page.evaluate(() => document.getElementById('view-signals').innerText);
-    check(calls === 0 && /offline: prices load once the connection is back/.test(off), 'offline reads: ' + calls + ' ' + (off.match(/What if[^\n]*/) || [''])[0]);
+    check(calls === 0 && /offline: prices load once the connection is back/i.test(off), 'offline reads: ' + calls + ' ' + (off.match(/What if[^\n]*/) || [''])[0]);
     // Online but Delta unreachable: it gives up after a dozen failed reads, not 40.
     await ctx.setOffline(false);
     await page.waitForFunction(() => !tgtBusy && tgtFail > 0, null, { timeout: 10000 });
@@ -9394,10 +9402,22 @@ async function parityRun() {
       // Each alert's R, whether it filled and the strip as shown (tools/signals-audit.mjs reads the same).
       const d = await page.evaluate(() => withOutcomeCache(() => inSigScope(() => {
         const strip = {};
-        document.querySelectorAll('#sigEdgeStrip > div').forEach(card => {
-          const lab = card.querySelector('span'), val = card.querySelector('.mono-num'), sub = card.querySelector('.my-0\\.5 > .text-\\[10px\\]');
-          if (lab && val) strip[lab.innerText.trim()] = { val: val.innerText.trim(), sub: sub ? sub.innerText.trim() : '' };
-        });
+        const one = e => e ? e.textContent.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim() : '', T = {}, S = {};
+        document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { T[one(d.querySelector('.pl-l'))] = [one(d.querySelector('b')), one(d.querySelector('.pl-s'))]; });
+        if (T.Trades) {
+          // The Summary view holds the fills and the price move.
+          state.ui.plCx = 'sum'; state.ui.sigSec = 'report'; renderAll();
+          document.querySelectorAll('#plSumT tbody tr').forEach(r => { S[one(r.cells[0])] = [one(r.cells[1]), one(r.cells[2])]; });
+          const f = (S['Fill rate'] || ['', ''])[1].replace(/,/g, '').match(/^(\d+) filled (\d+) not$/) || (S['Fill rate'] || ['', ''])[1].match(/(\d+)\D+(\d+)/) || [];
+          const w = (T['Win rate'] || ['', ''])[1].match(/^(\d+) W · (\d+) L/) || [], put = (k, val, sub) => { strip[k] = { val, sub: sub || '' }; };
+          put('Alerts', (T.Trades[1].match(/^of (\d+) alert/) || ['', T.Trades[0]])[1]);
+          put('Filled', f[1], f[2] + ' no fill');
+          put('Win rate', T['Win rate'][0], w[1] + 'W / ' + w[2] + 'L');
+          put('Total R', T['Net result'][0] + (S['Price move'] && /%/.test(S['Price move'][0]) ? ' (' + S['Price move'][0] + ')' : ''));
+          put('Average R', T['Avg trade'][0]);
+          put('Profit factor', T['Profit factor'][0]);
+          put('Max drawdown', T['Max drawdown'][0], 'worst run: ' + (parseInt(T['Losing streak'][0], 10) || 0) + ' loss');
+        }
         return { rows: Object.fromEntries(sigView.pairs.map(pr => { const o = outcomeOf(pr); return [pr.signal.key, [o ? o.r : null, tgtFilled(pr), o ? (o.label || pr.signal.outcome || '') : '']]; })),
           strip, empty: sigView.empty ? sigView.empty.why : '', banner: (document.getElementById('sigNotFinal') || {}).innerText || '' };
       })));
@@ -16068,17 +16088,17 @@ async function marketDayRun(seed) {
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'market', mktFilter: '', mktMonth: '2026-09', mktDay: '', sigTgt: '', sigCoins: '', sigMarket: '', sigAsset: '' });
       save(); switchTab('signals'); renderAll(); setSigSec('market');
     });
-    await page.waitForSelector('#mktCalSignals [data-mkt]');
+    await page.evaluate(() => vwSet('sigMkt', 'days')); await page.waitForSelector('#mktCalSignals [data-mkt]');
     const cal = await page.evaluate(() => ({
       cells: [...document.querySelectorAll('#mktCalSignals [data-mkt]')].map(c => c.getAttribute('data-mkt')),
       d18: (document.querySelectorAll('#mktCalSignals [data-mkt]')[17] || {}).innerText, t18: (document.querySelectorAll('#mktCalSignals [data-mkt]')[17] || { title: '' }).title,
-      sum: document.getElementById('mktCalSignalsSum').innerText.replace(/\s+/g, ' '),
-      rows: [...document.querySelectorAll('#mktCalSignalsDay tbody tr')].map(tr => [tr.dataset.mkrow, tr.children[1].innerText.trim(), tr.children[2].innerText.trim()].join(' ')) }));
+      sum: document.getElementById('mktCalSignals').innerText.replace(/\s+/g, ' '),
+      rows: (vwSet('sigMkt', 'trend'), [...document.querySelectorAll('#mktCalSignalsDay tbody tr')].map(tr => [tr.dataset.mkrow, tr.children[2].innerText.trim(), tr.children[3].innerText.trim()].join(' ').trim())) }));
     const want = keys.filter(k => k.startsWith('2026-09')).map(k => ref[k]);
     check(JSON.stringify(cal.cells) === JSON.stringify(want), 'Sep cells = the rule: ' + cal.cells.join(','));
     check(/\+5\.9%/.test(cal.d18) && /^18 Sep\. BTC \+5\.\d\d% \([\d.]+ to [\d.]+\)\. Sideways going into the day: BTC closed 0\.\d\d ATR (above|below) its 20-day EMA on 17 Sep/.test(cal.t18), '18 Sep: sideways going in, then +5.9%: ' + cal.d18 + ' | ' + cal.t18);
-    check(/^\+6\.4% ?BTC in September 2026, mostly bullish ?Bullish 20 ?Bearish 0 ?Sideways 10$/.test(cal.sum.trim()), 'month line: ' + cal.sum);
-    check(cal.rows[0] === 'bull 2 100%' && cal.rows[1] === 'bear 0 —' && cal.rows[2] === 'side 2 50%', 'alerts filed by the market going in (05:00 on the 19th = the 18th): ' + JSON.stringify(cal.rows));
+    check(/BTC in September 2026: \+6\.4%, mostly bullish\. .*Bullish days 20 67% of 30 Bearish days 0 0% of 30 Sideways days 10 33% of 30/i.test(cal.sum), 'month line: ' + cal.sum);
+    check(cal.rows[0] === 'bull 2 100%' && /^bear 0/.test(cal.rows[1]) && cal.rows[2] === 'side 2 50%', 'alerts filed by the market going in (05:00 on the 19th = the 18th): ' + JSON.stringify(cal.rows));
     // The filter: Sideways keeps the 18th's alert and the 05:00 one.
     await page.evaluate(() => setMktFilter('mktCalSignals', 'side'));
     const kept = await page.evaluate(() => (sigView && sigView.pairs || []).map(p => p.signal.id).sort().join(','));
@@ -16091,11 +16111,11 @@ async function marketDayRun(seed) {
       mktHr = { fetchedAt: Date.now(), bars }; mktHrFailedAt = 0;
       mktPickDay('mktCalSignals', '2026-09-18');
     });
-    const hr = await page.evaluate(() => { const el = document.getElementById('mktCalSignalsHourly'), kpi = {}; el.querySelectorAll('.pl-kpi>div').forEach(d => { kpi[d.querySelector('.pl-l').textContent] = d.querySelector('b').textContent; });
-      return { head: el.querySelector('h3').textContent, kpi, bars: el.querySelectorAll('.mk-c').length, how: document.querySelector('#mktCalSignals .mk-how').textContent, hours: [...document.querySelectorAll('#mktCalSignalsHours tbody tr')].map(tr => tr.children[0].textContent) }; });
+    const hr = await page.evaluate(() => { vwSet('sigMkt', 'days'); const T = () => document.getElementById('mktCalSignals').innerText.replace(/\s+/g, ' '), go = k => { if (!vwOpen('sigMkt', k)) vwFold('sigMkt', k); }; go('hours'); const text = T(), bars = document.querySelectorAll('#mktCalSignals .mk-c').length; go('nums');
+      return { text, bars, hours: [...document.querySelectorAll('#mktCalSignalsHours tbody tr')].map(tr => tr.children[0].textContent) }; });
     check(hr.hours.length === 24 && hr.hours[0] === '05:30' && hr.hours[23] === '04:30' && hr.bars === 24, 'a day\'s hours run 05:30 to 04:30: ' + hr.hours.join(',') + ' bars ' + hr.bars);
-    check(hr.head === 'BTC on Fri, 18 Sep 2026' && hr.kpi['Going into the day'] === 'Sideways' && /05:30 to 05:30 IST/.test(hr.how), 'the day says its window and market: ' + JSON.stringify([hr.head, hr.kpi]));
-    check(hr.kpi.Alerts === '2', 'the 18th\'s alerts: 10:00 that day and 05:00 the next morning: ' + hr.kpi.Alerts);
+    check(/On Fri, 18 Sep 2026 BTC moved most at /.test(hr.text) && /Going into the day Sideways trend at 05:30 IST/.test(hr.text) && /BTC that day \+5\.9%/.test(hr.text), 'the day says its name, window and market: ' + hr.text.slice(-500));
+    check(/ Alerts 2 2 graded/.test(hr.text), 'the 18th\'s alerts: 10:00 that day and 05:00 the next morning: ' + hr.text.slice(-300));
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
   if (errs.length) failures.push('BTC market day:\n     ' + errs.join('\n     '));
@@ -16554,15 +16574,15 @@ async function btcMoveRun(seed) {
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'market', mktFilter: '', mvFilter: '', mktMonth: '2026-09', mktDay: '', sigTgt: '', sigCoins: '', sigMarket: '', sigAsset: '' });
       save(); switchTab('signals'); renderAll(); setSigSec('market');
     });
-    await page.waitForSelector('#mktCalSignalsMv');
+    await page.evaluate(() => { const go = () => { vwSet('sigMkt', 'trend'); if (!vwOpen('sigMkt', 'move')) vwFold('sigMkt', 'move'); }; go(); }); await page.waitForSelector('#mktCalSignalsMv');
     const tab = await page.evaluate(() => ({ btns: [...document.querySelectorAll('#sigMvBar [data-mv]')].map(b => b.childNodes[0].textContent + ((b.querySelector('span') || {}).textContent || '')).join('|'),
-      rows: [...document.querySelectorAll('#mktCalSignalsMv tbody tr')].map(tr => [tr.getAttribute('data-mvrow'), tr.children[1].innerText.trim(), tr.children[2].innerText.trim()].join(' ')) }));
+      rows: [...document.querySelectorAll('#mktCalSignalsMv tbody tr')].map(tr => [tr.getAttribute('data-mvrow'), tr.children[2].innerText.trim(), tr.children[3].innerText.trim()].join(' ')) }));
     // a 18 Sep 15:00 long +1.92% (with), b 18 Sep 18:00 short +1.31% (flat), c 17 Sep 12:00 long +0.70% (flat),
     // d 19 Sep 05:00 short +5.89% (against), e 20 Sep 12:00 short -0.63% (flat).
     check(tab.btns === 'All5|With BTC1|Against BTC1|BTC flat3', 'Signals row, with what each keeps (= the table below): ' + tab.btns);
     check(JSON.stringify(tab.rows.slice(0, 3)) === JSON.stringify(['with 1 100%', 'flat 3 67%', 'against 1 0%']), 'Market days table by BTC move (sample trades of other months: No BTC data): ' + JSON.stringify(tab.rows));
     await page.evaluate(() => setMvFilter('mktCalSignals', 'against'));
-    const f = await page.evaluate(() => ({ kept: (sigView && sigView.pairs || []).map(p => p.signal.id).sort().join(','), hint: document.getElementById('sigWhichSum').innerText, dot: document.querySelector('#view-signals .sig-row[data-k="btcmv"]').classList.contains('chg'), on: (document.querySelector('#sigMvBar [data-mv="against"]') || {}).className }));
+    const f = await page.evaluate(() => ({ kept: (sigView && sigView.pairs || []).map(p => p.signal.id).sort().join(','), hint: document.getElementById('sigWhichSum').textContent, dot: document.querySelector('#view-signals .sig-row[data-k="btcmv"]').classList.contains('chg'), on: (document.querySelector('#sigMvBar [data-mv="against"]') || {}).className }));
     check(f.kept === 'd' && /Against BTC at entry/.test(f.hint) && f.dot && /rose/.test(f.on), 'Against BTC keeps the short into the run-up: ' + JSON.stringify(f));
     // Both BTC rows at once: BTC flat (b, c, e) on a Bullish day (20 Sep; 17 and 18 Sep were Sideways) keeps only e.
     await page.evaluate(() => { setMvFilter('mktCalSignals', 'flat'); setMktFilter('mktCalSignals', 'bull'); });
@@ -16587,8 +16607,8 @@ async function btcMoveRun(seed) {
     const ld = await page.evaluate(async () => {
       localStorage.removeItem('tapeAndTarget.btcMove15m'); mvC = null; mvFailedAt = 0;
       // With no prices the Market days card offers to load them (nothing is read until asked).
-      switchTab('signals'); renderAll(); setSigSec('market');
-      const btn = document.querySelector('#mktCalSignalsMvLoad button');
+      switchTab('signals'); renderAll(); setSigSec('market'); const go = () => { vwSet('sigMkt', 'trend'); if (!vwOpen('sigMkt', 'move')) vwFold('sigMkt', 'move'); }; go();
+      const btn = document.querySelector('#mktCalSignalsMvLoad button, button#mktCalSignalsMvLoad');
       if (!btn) return { noBtn: true };
       btn.click();
       while (mvLoading) await new Promise(r => setTimeout(r, 50));
@@ -17376,11 +17396,14 @@ async function liveVsBtRun(seed) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const take = (f, fresh) => page.evaluate(([f, fresh]) => { if (fresh) delete state.ui.botOrders; botOrdersTake(f); save(); state.ui.sigKind = 'auto'; switchTab('signals'); renderAll(); }, [f, fresh]);
+  // Two views of Auto trade: against the backtest, and the drawdown alert. Each number's row in words.
   const card = () => page.evaluate(() => {
-    const t = id => (document.getElementById(id) || {}).innerText || '';
-    const lv = document.getElementById('botLvb'), dd = document.getElementById('botDDCard');
-    return { lvb: lv ? lv.dataset.lvb : '', verdict: t('botLvbVerdict'), kpi: t('botLvbKpi'), src: t('botLvbSrc'), mix: t('botLvbMix'), dd: dd ? dd.dataset.botddLevel : '', ddNow: t('botDDNow'), warn: t('botDDWarn'),
-      selR: (document.querySelector('[data-botdd="r"]') || {}).value, selLs: (document.querySelector('[data-botdd="ls"]') || {}).value };
+    const T = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '', view = () => T(document.querySelector('#view-signals .cx-sec')), row = k => { const r = [...document.querySelectorAll('#botLvbKpi tbody tr')].find(r => T(r.cells[0]) === k); return r && r.cells.length > 1 ? [...r.cells].map(T).join(' | ') : ''; };
+    vwSet('bot', 'lvb');
+    const lv = document.getElementById('botLvb'), o = { lvb: lv ? lv.dataset.lvb : '', verdict: view(), src: T(document.querySelector('#view-signals .cx-how')), kpi: ['Total R', 'Average R', 'Win rate', 'Trades a week', 'Max drawdown'].map(row).filter(Boolean).join(' ; '), off: T(document.getElementById('botLvbOff')) };
+    vwSet('bot', 'dd');
+    const dd = document.getElementById('botDDCard'), sel = k => (document.querySelector('[data-botdd="' + k + '"]') || {}).value;
+    return Object.assign(o, { dd: dd ? dd.dataset.botddLevel : '', ddNow: T(document.getElementById('botDDNow')), warn: view(), selR: sel('r'), selLs: sel('ls') });
   });
   const dash = () => page.evaluate(() => { switchTab('dashboard'); renderAll(); const t = id => (document.getElementById(id) || {}).innerText || ''; const r = { dd: t('dashDDAlert'), lvb: t('dashLvbAlert') }; state.ui.sigKind = 'auto'; switchTab('signals'); renderAll(); return r; });
   try {
@@ -17388,12 +17411,12 @@ async function liveVsBtRun(seed) {
     await take(file(RS, cfg()), true);
     let c = await card();
     check(c.lvb === 'ontrack' && /On track/.test(c.verdict), 'on track: ' + JSON.stringify(c));
-    check(/-1\.20R/.test(c.kpi) && /expects \+0\.90R/.test(c.kpi) && /normal -4\.79R to \+6\.59R/.test(c.kpi), 'total R, expected and range by hand: ' + c.kpi);
-    check(/-0\.100R/.test(c.kpi) && /backtest \+0\.075R a trade/.test(c.kpi) && /58%/.test(c.kpi) && /backtest 54\.9%/.test(c.kpi) && /normal 26–84%/.test(c.kpi), 'average R and win rate: ' + c.kpi);
-    check(/-2\.00R/.test(c.kpi) && /backtest worst -27\.60R/.test(c.kpi), 'max drawdown: ' + c.kpi);
-    check(/1D trendlines with BTC trend \(every grade\) \+ TL with BTC trend \+ TL breaks/.test(c.src) && /1646 trades/.test(c.src), 'names the backtest it used: ' + c.src);
+    check(/-1\.20R/.test(c.kpi) && /\| \+0\.90R \|/.test(c.kpi) && /-4\.79R to \+6\.59R/.test(c.kpi), 'total R, expected and range by hand: ' + c.kpi);
+    check(/-0\.100R/.test(c.kpi) && /-0\.100R \| \+0\.075R/.test(c.kpi) && /58%/.test(c.kpi) && /58% \| 54\.9%/.test(c.kpi) && /26% to 84%/.test(c.kpi), 'average R and win rate: ' + c.kpi);
+    check(/-2\.00R/.test(c.kpi) && /-2\.00R \| -27\.60R/.test(c.kpi), 'max drawdown: ' + c.kpi);
+    check(/1D trendlines with BTC trend \(every grade\) \+ TL with BTC trend \+ TL breaks/.test(c.src) && /The backtest 1,646 trades/.test(c.verdict), 'names the backtest it used: ' + c.src);
     // Drawdown alert: off until picked; nothing on the Dashboard.
-    check(c.dd === 'off' && c.selR === '0' && c.selLs === '0' && /2\.00R under the best point · 2 losses in a row/.test(c.ddNow), 'alert starts off: ' + JSON.stringify(c));
+    check(c.dd === 'off' && c.selR === '0' && c.selLs === '0' && /No limit set/.test(c.warn) && /Counted from the bot's first trade/.test(c.ddNow), 'alert starts off: ' + JSON.stringify(c));
     let d = await dash();
     check(!d.dd && !d.lvb, 'no Dashboard line while off and on track: ' + JSON.stringify(d));
     // 3R: 2.00 of 3 = 67%, under 75%: inside. 3 losses in a row: 2 is one short -> close.
@@ -17408,7 +17431,7 @@ async function liveVsBtRun(seed) {
     // 2 losses in a row of a 2 limit: exactly at it = passed, on the card and the Dashboard, with the money (4 USDT).
     await page.selectOption('[data-botdd="ls"]', '2');
     c = await card();
-    check(c.dd === 'over' && /past your drawdown limit/.test(c.warn) && /2\.00R down of your 3R limit · 2 losses in a row of your 2/.test(c.warn) && /kill switch/.test(c.warn), 'at the limit = passed: ' + JSON.stringify(c));
+    check(c.dd === 'over' && /Limit passed/.test(c.warn) && /2\.00R down of your 3R limit · 2 losses in a row of your 2/.test(c.warn) && /kill switch/.test(c.warn), 'at the limit = passed: ' + JSON.stringify(c));
     d = await dash();
     check(/past your drawdown limit/.test(d.dd) && /2 losses in a row of your 2/.test(d.dd), 'Dashboard warns: ' + JSON.stringify(d));
     // The R limit the same way (2R is under the smallest pick, 3R): 2.00R down of a 2R limit = passed.
@@ -17422,7 +17445,7 @@ async function liveVsBtRun(seed) {
     // Start counting from now: nothing closed since, so 0R down and inside.
     await page.click('[data-botdd="reset"]');
     c = await card();
-    check(c.dd === 'ok' && /0\.00R under the best point · 0 losses in a row/.test(c.ddNow) && /0 closed trades since/.test(c.ddNow), 'start again from now: ' + JSON.stringify(c));
+    check(c.dd === 'ok' && /0\.00R down of your 3R limit · 0 losses in a row/.test(c.warn) && /Closed trades 0/.test(c.warn) && /Counted since /.test(c.ddNow), 'start again from now: ' + JSON.stringify(c));
     await page.click('[data-botdd="start"]');
     c = await card();
     check(c.dd === 'over', 'count from the start again: ' + c.dd);
@@ -17432,14 +17455,14 @@ async function liveVsBtRun(seed) {
     // Behind: 12 losses of 1R. Expected +0.90R, spread at least 0.5R: range +0.90 - 2 x 0.5 x sqrt(12) = -2.56R; -12R is below.
     await take(file(Array(12).fill(-1), cfg(), 'tl'), true);
     c = await card();
-    check(c.lvb === 'behind' && /Behind the backtest/.test(c.verdict) && /normal -2\.56R to \+4\.36R/.test(c.kpi), 'behind: ' + JSON.stringify(c));
+    check(c.lvb === 'behind' && /Behind the backtest/.test(c.verdict) && /-2\.56R to \+4\.36R/.test(c.kpi), 'behind: ' + JSON.stringify(c));
     d = await dash();
     check(/behind its backtest/.test(d.lvb) && /-12\.00R on 12 trades/.test(d.lvb) && /\+0\.90R/.test(d.lvb), 'Dashboard says behind: ' + JSON.stringify(d));
     // v.421: only the strategies on now are judged. The same 12 losses, placed by a slot since replaced (slot 2, by its id) while
     // slot 1 alone is on: no red bar, too early at 0 trades, and the 12 on their own line. TL breaks turned off: the same.
     const one = Object.assign({}, spec, { id: 'cmslot1', name: 'Trendline slot 1', grade: ['A'], ema: 'ext|coin|50|25', vol: 1.3 });
     const by = (f, who) => { const j = JSON.parse(f); Object.values(j.orders).forEach((o, i) => { const w = who(i); if (w) Object.assign(o, { setup: 'custom', custom_id: w.id, setup_name: w.name }); }); return JSON.stringify(j); };
-    const only1 = cfg({ breaks: false, trend: false, custom: [one] }), offLine = () => page.evaluate(() => (document.getElementById('botLvbOff') || {}).innerText || '');
+    const only1 = cfg({ breaks: false, trend: false, custom: [one] }), offLine = async () => (await card()).off + ' ' + ((/Turned-off strategies \S+ \d+ closed trades?/.exec((await card()).verdict) || [])[0] || '');
     for (const [what, f] of [['old slot', by(file(Array(12).fill(-1), only1), () => spec)], ['breaks off', file(Array(12).fill(-1), only1)]]) {
       await take(f, true);
       c = await card(); d = await dash();
@@ -17449,19 +17472,19 @@ async function liveVsBtRun(seed) {
     // 12 losses of slot 1 itself after 3 wins of the old slot 2: judged, on its own 12 only (12 x 0.147 = +1.76R).
     await take(by(file([1, 1, 1].concat(Array(12).fill(-1)), only1), i => i < 3 ? spec : one), true);
     c = await card(); d = await dash();
-    check(c.lvb === 'behind' && /-12\.00R on 12 trades, the backtest expects \+1\.76R/.test(d.lvb) && /turned off are not counted/.test(d.lvb) && /3\.00R on 3 closed trades/.test(await offLine()), 'the strategy on now is still judged: ' + JSON.stringify([c.lvb, d.lvb]));
+    check(c.lvb === 'behind' && /-12\.00R on 12 trades, the backtest expects \+1\.76R/.test(d.lvb) && /turned off are not counted/.test(d.lvb) && /3\.00R 3 closed trades/.test(await offLine()), 'the strategy on now is still judged: ' + JSON.stringify([c.lvb, d.lvb]));
     check(/nearest one saved\. It has no EMA, BTC volatility,/.test(c.src), 'says the backtest is only the nearest: ' + c.src);
     // Grade A + with-trend off: the Grade A baseline. Touches on: no baseline, no verdict.
     await take(file(RS, cfg({ trend: false, custom: [Object.assign({}, spec, { grade: ['A'] })] })), true);
     c = await card();
-    check(/Grade A \+ TL breaks/.test(c.src) && /expects \+1\.55R/.test(c.kpi), 'Grade A baseline (12 x 0.129 = +1.55R): ' + JSON.stringify(c));
+    check(/Grade A \+ TL breaks/.test(c.src) && /\| \+1\.55R \|/.test(c.kpi), 'Grade A baseline (12 x 0.129 = +1.55R): ' + JSON.stringify(c));
     await take(file(RS, cfg({ touches: true })), true);
     c = await card();
-    check(c.lvb === 'nobase' && /No backtest for these settings/.test(c.verdict) && !c.kpi, 'touches on: no baseline: ' + JSON.stringify(c));
+    check(c.lvb === 'nobase' && /No backtest for these settings/.test(c.verdict) && !/The backtest expects/.test(c.verdict), 'touches on: no baseline: ' + JSON.stringify(c));
     // Under 10 trades: too early, numbers still shown.
     await take(file(RS.slice(0, 6), cfg()), true);
     c = await card();
-    check(c.lvb === 'early' && /Needs 10 closed trades; 6 so far/.test(await page.evaluate(() => document.getElementById('botLvbWhy').innerText)), 'early: ' + JSON.stringify(c));
+    check(c.lvb === 'early' && /needs 10 closed trades, 6 so far/.test(c.verdict), 'early: ' + JSON.stringify(c));
   } catch (e) { errs.push('threw: ' + e.message); }
   await ctx.close();
   const label = 'Live vs backtest (-1.20R vs +0.90R expected: on track; 12 losses: behind) and drawdown alert (off until set, close at 3 losses, passed at 2 in a row, Dashboard line, kept, start again)';
@@ -18633,9 +18656,9 @@ const CHECKS = [
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 // Checks still written for the look before v.260 (being moved over, then that look's code goes).
-const DEMO_AT = new Set(['demoBotRun', 'demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);
-const HYPHEN = new Set(['aiReviewRun', 'cleanupRun', 'demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'parityRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketFilterRun', 'tgtStoreRun']);
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'sigRedesignRun', 'anDemoRun', 'tgtStoreRun', 'botSettingsRun', 'marketDayRun', 'btcMoveRun', 'liveVsBtRun', ]);
+const DEMO_AT = new Set(['sigRedesignRun', 'demoBotRun', 'demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);
+const HYPHEN = new Set(['marketDayRun', 'aiReviewRun', 'cleanupRun', 'demoAccountRun', 'demoRealRun', 'demoBotRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun', 'estimatorRun', 'coindcxRun', 'backtestRun', 'analysisFiltersRun', 'botTagRun', 'btcDayCountsRun', 'layoutRun', 'cleanRun', 'walletMainRun', 'liveVsBtRun', 'statRowsRun', 'currencyRun', 'behaviourRun', 'auditFixRun', 'monthRunTest', 'anDemoRun', 'cdxSizeRun', 'bestSettingsRun', 'sigBacktestRun', 'sigRedesignRun', 'sigBreakdownRun', 'fixesRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketFilterRun', 'tgtStoreRun']);
+const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'botSettingsRun', ]);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named

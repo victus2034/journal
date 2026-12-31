@@ -6810,9 +6810,9 @@
       const mine = taken.map(pr => myOutcome(pr)).filter(Boolean).map(o => o.r);
       return {
         n: pairs.length,
-        filled: pairs.filter(pr => pr.signal.filled === true).length,
-        unfilled: pairs.filter(pr => pr.signal.filled === false).length,
-        waiting: pairs.filter(pr => pr.signal.filled !== true && pr.signal.filled !== false).length,
+        filled: pairs.filter(pr => tgtFilled(pr) === true).length,
+        unfilled: pairs.filter(pr => tgtFilled(pr) === false).length,
+        waiting: pairs.filter(pr => tgtFilled(pr) === null).length,
         graded: scored.length, wins: rs.filter(r => r > 0).length, net: sum(rs), netPct: sumPct(scored.map(sigOutPct)),
         taken: taken.length, pnl: sum(taken.map(pr => pnlIn(pr.trade, viewCur()))),
         // Every book's P&L converted into the currency on screen.
@@ -15465,13 +15465,12 @@
       if (ms < b1) return 1;
       return ms < Math.floor((b1 + 1900 * 15 * M) / (240 * M)) * 240 * M ? 15 : 240;
     }
-    // The plan's exit time: on a 15m / 4h candle only the candle is known, so "~" and its span in the tip.
-    function anPlanOutHtml(d) {
-      if (!isFinite(d.planOut)) return '';
-      const st = istStamp(d.planOut), coarse = d.planRes > 1, sz = d.planRes === 15 ? '15m' : '4h';
-      const tip = coarse ? 'Hit inside the ' + sz + ' candle ' + st.slice(11) + '–' + istStamp(d.planOut + d.planRes * 60000).slice(11) + ' IST: only ' + sz + ' candles are read this far after the entry' : 'When the plan closed: ' + d.label + ' (IST)';
-      return '<div class="text-[10px] text-slate-500" data-out="plan" title="' + esc(tip) + '">' + (coarse ? '~' : '') + esc(st) + '</div>';
+    // The plan's exit time in words: on a 15m / 4h candle only the candle is known, so its span.
+    function anPlanTip(d) {
+      const st = istStamp(d.planOut), sz = d.planRes === 15 ? '15m' : '4h';
+      return d.planRes > 1 ? 'Hit inside the ' + sz + ' candle ' + st.slice(11) + '–' + istStamp(d.planOut + d.planRes * 60000).slice(11) + ' IST: only ' + sz + ' candles are read this far after the entry' : 'When the plan closed: ' + d.label + ' (IST)';
     }
+    function anPlanOutHtml(d) { return isFinite(d.planOut) ? '<div class="text-[10px] text-slate-500" data-out="plan" title="' + esc(anPlanTip(d)) + '">' + (d.planRes > 1 ? '~' : '') + esc(istStamp(d.planOut)) + '</div>' : ''; }
     // What the difference says about the exit you took.
     const AN_VERDICTS = {
       early: { label: "Closed before the TP", bad: 1, why: "The plan reached its target (or trailed past it), but you closed with less." },
@@ -18105,7 +18104,7 @@
       // Breakdown table: pick a dimension, sort by any column.
       const dim = btDim();
       const groups = {};
-      pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [], lr: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
+      pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [], lr: [] }); g.alerts++; const f = tgtFilled(pr); if (f === true) g.filled++; if (f === false) g.nofill++; if (pr.trade) g.taken++; });
       graded.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; g.rs.push(x.o.r); g.lr.push({ d: x.pr.signal.date, r: x.o.r }); });
       // A week, a month or a year sits in one part of the alerts, so it gets no holds-up mark.
       const lcut = dim.k === 'week' || dim.k === 'month' || dim.k === 'year' ? undefined : luckCut(pairs);
@@ -20506,7 +20505,7 @@
           b.id = 'sigNotFinal';
           b.className = 'col-span-full text-[12px] font-mono px-2.5 py-1.5 rounded-lg border ' + (cv0.loading ? 'border-amber-500/40 bg-amber-500/10 text-amber-200' : 'border-rose-500/50 bg-rose-500/10 text-rose-200');
           b.innerHTML = cv0.loading ? `Not final yet: loading prices${cv0.prog ? ' ' + esc(cv0.prog) : ''}. ${cv0.missing} of ${cv0.graded} alerts have no result yet, so these numbers will still change.`
-            : `Not final: ${cv0.missing} of ${cv0.graded} alerts have no price data, so they are left out of these numbers.` + (cv0.fail ? ' <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '');
+            : `Not final: ${cv0.missing} of ${cv0.graded} alerts have no price data, so they are left out of these numbers.` + (navigator.onLine === false ? ' You are offline: prices load once the connection is back.' : '') + (cv0.fail ? ' <button type="button" class="underline" onclick="tgtRetry()">Retry</button>' : '');
           strip.appendChild(b);
         }
         // The new layout shows only the two notes above from this strip (CSS hides the rest; its own header has the numbers),
@@ -25680,7 +25679,7 @@
       const hours = main => {
         const x = mktHoursOf(hostId, ctx), day = x.day, at = L => L.map(mktHour).join(', '), prev = day && utcDay(Date.parse(day + 'T00:00:00Z') - 864e5), next = day && mktNextDay(day), nav = (d, l, off) => '<button type="button" class="pl-chip" onclick="mktPickDay(\'' + hostId + '\',\'' + d + '\')"' + (off ? ' disabled' : '') + '>' + l + '</button>';
         const i0 = x.hr.top[0], i1 = x.hr.low[0], sw = i => x.hr.avg[i].toFixed(2) + '%', sr = x.sr, trades = [cxF('Alerts', cxInt(x.an), sr.length ? cxInt(sr.length) + ' graded, ' + plRR(sum(sr)) : x.an ? 'no result yet' : 'none in this view'), cxF('My trades', cxInt(x.tn), x.tn ? signedMoney(x.tp, cur) : 'none in this view')];
-        return { q: day ? 'What did BTC do on ' + x.name + '?' : 'When does BTC move the most?', a: x.hr.n ? [day ? 'It moved most at ' : 'Most at ', at(x.hr.top) + ' IST', ', least at ' + at(x.hr.low) + '.'] : null,
+        return { q: day ? 'What did BTC do on ' + x.name + '?' : 'When does BTC move the most?', a: x.hr.n ? [day ? 'On ' + x.name + ' BTC moved most at ' : 'Most at ', at(x.hr.top) + ' IST', ', least at ' + at(x.hr.low) + '.'] : null,
           ctl: day ? '<div class="pl-seg sm">' + nav(prev, '‹ ' + esc(fmtDay(prev))) + nav(next, esc(fmtDay(next)) + ' ›', next > utcDay()) + '</div>' + '<div class="pl-seg sm">' + nav(day, '✕ Back to the ' + x.days + '-day average') + '</div>' : swap,
           facts: day ? F(x.kpi) : (x.hr.n ? [cxF('Busiest hour', mktHour(i0), 'swings ' + sw(i0) + ' on average'), cxF('Quietest hour', mktHour(i1), 'swings ' + sw(i1) + ' on average')] : []).concat(trades),
           main: x.none ? '<div class="pl-box pl-empty">' + x.none + '</div>' : main(x), attrs: x };
@@ -33935,7 +33934,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
-      { v: '12.37', pr: 395, title: 'Tables fit a small laptop', date: '2027-01-01', pts: ['On a screen 1280 to 1535 wide the bars in Breakdowns, Trade frequency and Market days had no room and vanished. The facts beside them now stand under the table there.', 'Analysis > Report: the marks beside a small curve repeated (-$1, -$1, $0). They show cents now. Profit factor says no win or loss yet in place of 0.00.', 'The weekly check now also opens every page at that size and looks for bars with no room.'] },
+      { v: '12.37', pr: 395, title: 'Small laptop screens, and the right Fill rate', date: '2027-01-01', pts: ['On a screen 1280 to 1535 wide the bars in Breakdowns, Trade frequency and Market days had no room and vanished. The facts beside them now stand under the table there.', 'Analysis > Report: the marks beside a small curve repeated (-$1, -$1, $0). They show cents now. Profit factor says no win or loss yet in place of 0.00.', 'The weekly check now also opens every page at that size and looks for bars with no room.', 'Signals > Backtest report: Fill rate and the breakdown tables counted the scanner\'s fills even with an Exit at or Early entry picked (81 filled for 90 trades). They now count the fills of the rules picked.', 'Back in view: the price move in %, the day you picked in Hour by hour, why prices are missing when offline, and the candle a plan closed in (Demo vs you).'] },
       { v: '12.36', pr: 394, title: 'Three more bugs fixed', date: '2027-01-01', pts: ['Analysis: a tap on BTC day or BTC move did nothing until you had opened the Market page once. It works right away now.', 'Estimator: a Period with no alerts left the page empty. It says why now.', 'Alert log, My trades with no alert: the first line printed code in place of a date.'] },
       { v: '12.35', pr: 393, title: 'The weekly check opens every page', date: '2026-12-31', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.', 'Signals: Move SL, Trail TP, Partial and SL change nothing while Exit at is on Scanner. The row now says so. After "see it" on a worst week or month, the way back to your Period is on the page again.'] },
       { v: '12.34', pr: 391, title: 'New version numbers, with dates', date: '2026-12-31', pts: ['Every update since the first one has a new number. A big update raises the first number (v12), a small update or fix the second (v12.1).', 'Each one shows its date and its old number, and the big ones are marked. Nothing else changed.'] },
@@ -35593,12 +35592,15 @@
       },
       // The numbers the header does not show, each with what it says, and how far to trust them (Kept from the older report: How sure).
       sum(V) {
-        const { st, pairs } = V, yes = pairs.filter(pr => pr.signal.filled === true).length, no = pairs.filter(pr => pr.signal.filled === false).length, days = Math.max(1, sigDaysOf(pairs).n), lk = sigLuckNow(pairs);
+        const { st, pairs } = V, yes = pairs.filter(pr => tgtFilled(pr) === true).length, no = pairs.filter(pr => tgtFilled(pr) === false).length, days = Math.max(1, sigDaysOf(pairs).n), lk = sigLuckNow(pairs);
+        // What the old look's Total R and Average R cards said beside the R: each trade's move from entry to exit, added up.
+        const pm = V.src.map(x => sigOutPct(x.pr)).filter(v => v != null);
         const R = [['Fill rate', yes + no ? plPct(yes / (yes + no) * 100) : '—', cxInt(yes) + ' filled, ' + cxInt(no) + ' not'],
+          ['Price move', pm.length ? plMinus(pfmt(sumPct(pm))) : '—', (pm.length ? plMinus(pfmt(sumPct(pm) / pm.length)) + ' a trade · ' : '') + 'entry to exit, no leverage', plTone(sumPct(pm))],
           ['R a week', plRR(st.tot / days * 7), 'over ' + (days / 7).toFixed(0) + ' weeks', plTone(st.tot)],
           ['Average win', plRR(st.avgWin), cxN(st.wins, 'trade'), 'pl-pos'], ['Average loss', plRR(st.avgLoss), cxN(st.losses, 'trade'), 'pl-neg'],
           ['Payoff ratio', st.payoff != null ? st.payoff.toFixed(2) : '—', 'average win / average loss' + (st.payoff ? ' · needs ' + pct(100 / (1 + st.payoff)) + ' wins to break even' : '')],
-          ['Recovery factor', st.recovery != null ? st.recovery.toFixed(2) : '—', 'total / worst fall · longest ' + cxInt(st.longestDD) + ' alerts under a high'],
+          ['Recovery factor', st.recovery != null ? st.recovery.toFixed(2) : '—', 'total / worst fall · longest ' + cxN(st.longestDD, 'alert') + ' under a high'],
           ['Streaks', st.maxWs + ' W · ' + st.maxLs + ' L', 'most wins and most losses in a row'],
           ['Best / worst', plNum(st.best) + ' / ' + plNum(st.worst), 'R, single trade'],
           ['Spread (SD)', st.sd != null ? st.sd.toFixed(2) + 'R' : '—', 'how far results swing · SQN ' + (st.sqn != null ? st.sqn.toFixed(2) + (st.sqn >= 2 ? ' good' : st.sqn >= 1 ? ' fair' : ' weak') : '—')],
@@ -35623,7 +35625,7 @@
         // One channel only: a table of one row says what the top says, so the first kind with something to compare opens.
         const dim = D.some(d => d.k === state.ui.sigBtDim) ? btDim() : D.find(d => pairs.some(pr => d.fn(pr.signal) !== d.fn(pairs[0].signal))) || btDim();
         const groups = {};
-        pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; if (pr.signal.filled === true) g.filled++; if (pr.signal.filled === false) g.nofill++; if (pr.trade) g.taken++; });
+        pairs.forEach(pr => { const k = dim.fn(pr.signal); const g = (groups[k] = groups[k] || { key: k, alerts: 0, filled: 0, nofill: 0, taken: 0, rs: [] }); g.alerts++; const f = tgtFilled(pr); if (f === true) g.filled++; if (f === false) g.nofill++; if (pr.trade) g.taken++; });
         src.forEach(x => { const g = groups[dim.fn(x.pr.signal)]; if (g) g.rs.push(x.o.r); });
         const rows = Object.keys(groups).map(k => { const g = groups[k], s = sigRunStats(g.rs); return { key: k, alerts: g.alerts, taken: g.taken, fill: (g.filled + g.nofill) ? g.filled / (g.filled + g.nofill) * 100 : null, n: s.n, win: s.win, avg: s.avg, tot: g.rs.length ? s.tot : null, pf: s.pf, dd: g.rs.length ? s.maxDD : null, best: s.best, worst: s.worst }; });
         const nm = r => dim.show ? dim.show(r.key) : r.key, S = rows.filter(r => r.n).sort((a, b) => b.tot - a.tot), hi = S[0], lo = S[S.length - 1];
@@ -37459,7 +37461,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           const pick = anDemoPick && G.some(x => x.k === anDemoPick) ? anDemoPick : '', L = pick ? P.filter(z => z.d.verdict === pick) : P, pg = plAnPg('anDemo', 8, L, 'demo'), px = v => cleanNum(+(+v).toPrecision(6)), two = (a, b) => a + '<small>' + b + '</small>', at = ms => isFinite(ms) ? balTimeText(ms) : '';
           return { q: 'What did you do with each trade?', a: say, ctl: '<div class="pl-seg sm">' + [['', 'All', n]].concat(G.map(x => [x.k, x.v.label, x.g.length])).map(x => plChip(pick === x[0], esc(x[1]) + ' ' + x[2], "anDemoPick='" + x[0] + "';vwPgSet('an_demo','anDemo',0)", 'data-verdict="' + x[0] + '"')).join('') + '</div>' + pg.html,
             main: plTbl([['Trade'], ['Entry and SL'], ['You', 1], ['You closed'], ['The plan', 1], ['The plan closed'], ['Against the plan', 1], ['What you did']], pg.rows.map(z => { const t = z.x.t, o = t.orig || t, d = z.d, v = AN_VERDICTS[d.verdict], out = o.rep ? o.px && o.px.exit : o.exit; return { attr: 'data-demorow="' + esc(t.id) + '" onclick="plAnOpen(this.dataset.demorow)"', cells: [two('<b>' + esc(btSym(t.symbol)) + '</b> ' + plTo(d.px.side === 'long' ? 1 : -1, d.px.side === 'long' ? 'Long' : 'Short'), esc(at(d.px.inMs))), two(px(d.px.entry), 'SL ' + px(d.px.stop)),
-              two(plTo(d.you, M(d.you)), rfmt(d.youR)), two(out > 0 ? px(out) : 'price not known', esc(at(d.youOut))), two(plTo(d.money, M(d.money)), rfmt(d.r)), two(esc(d.label) + (d.bot ? ' <span class="pl-mut" title="' + esc(d.bot) + '">(the bot\'s exits)</span>' : ''), (d.planRes > 1 ? '~' : '') + esc(at(d.planOut))), '<b>' + plTo(-d.diff, M(-d.diff)) + '</b>', '<span class="' + (v.bad > 0 ? 'pl-neg' : v.bad < 0 ? 'pl-pos' : '') + '" title="' + esc(v.why) + '">' + esc(v.label) + '</span>'] }; }), { id: 'anDemoTable', cls: 'pl-stack t1 vt vt-dt go' }),
+              two(plTo(d.you, M(d.you)), rfmt(d.youR)), two(out > 0 ? px(out) : 'price not known', esc(at(d.youOut))), two(plTo(d.money, M(d.money)), rfmt(d.r)), two(esc(d.label) + (d.bot ? ' <span class="pl-mut" title="' + esc(d.bot) + '">(the bot\'s exits)</span>' : ''), isFinite(d.planOut) ? '<span title="' + esc(anPlanTip(d)) + '">' + (d.planRes > 1 ? '~' : '') + esc(at(d.planOut)) + '</span>' : ''), '<b>' + plTo(-d.diff, M(-d.diff)) + '</b>', '<span class="' + (v.bad > 0 ? 'pl-neg' : v.bad < 0 ? 'pl-pos' : '') + '" title="' + esc(v.why) + '">' + esc(v.label) + '</span>'] }; }), { id: 'anDemoTable', cls: 'pl-stack t1 vt vt-dt go' }),
             how: 'Newest first; times in IST. ~ = known to the 15m or 4h candle only. Tap a trade to open it.' };
         }
       });
