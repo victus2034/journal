@@ -7289,20 +7289,25 @@ async function whatsNewRun(seed) {
           firstCur: items[0] ? !!items[0].querySelector('.wn-cur') : false,
           curCount: document.querySelectorAll('#wnBack .wn-cur').length,
           sub: (document.querySelector('#wnBack .wn-sub') || {}).innerText,
-          vers: CHANGELOG.map(e => e.v),
+          vers: CHANGELOG.map(e => e.v), dates: CHANGELOG.map(e => e.date), bigs: document.querySelectorAll('#wnBack .wn-big').length,
           empty: CHANGELOG.filter(e => !e.title || !e.pts || !e.pts.length).map(e => e.v),
           shown: items.length, n: CHANGELOG.length,
           fits: r ? r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight : false,
           date: items[0] ? items[0].querySelector('.wn-date').innerText : null,
         };
       });
-      const num = x => { const [d, n] = x.split('.'); return [d, +n]; };
+      const num = x => x.split('.').map(Number);
       const down = v.vers.every((x, i, l) => { if (!i) return true; const [a, an] = num(l[i - 1]), [b, bn] = num(x); return a > b || (a === b && an > bn); });
       check(v.vers[0] === v.ver, w + 'px: newest entry is this build (' + v.vers[0] + ' vs ' + v.ver + ')');
       check(v.first === v.pill && v.firstCur && v.curCount === 1, w + 'px: current marked once on the pill version: ' + JSON.stringify([v.first, v.pill, v.firstCur, v.curCount]));
       check(down && new Set(v.vers).size === v.vers.length, w + 'px: versions go down the list: ' + v.vers.join(','));
+      // big.small, from 0.0; a new big number starts at .0, and every update has its date, none older than the one before it.
+      check(v.vers.every(x => /^\d+\.\d+$/.test(x)) && v.vers[v.vers.length - 1] === '0.0', w + 'px: numbers are big.small from 0.0: ' + v.vers.filter(x => !/^\d+\.\d+$/.test(x)));
+      check(v.vers.every((x, i, l) => { const [a, an] = num(x), [b] = l[i + 1] ? num(l[i + 1]) : [a]; return a === b || (a === b + 1 && an === 0); }), w + 'px: a big update starts at .0');
+      check(v.dates.every((d, i, l) => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(new Date(d)) && (!i || d <= l[i - 1])), w + 'px: every update has its date, newest first');
+      check(v.bigs === v.vers.filter(x => /\.0$/.test(x)).length, w + 'px: big updates marked: ' + v.bigs);
       check(v.empty.length === 0 && v.shown === v.n && v.n >= 30, w + 'px: every entry has a title and bullets: ' + JSON.stringify([v.empty, v.shown, v.n]));
-      check(v.sub === 'This copy: ' + v.ver && v.fits && /^\d{1,2} [A-Z][a-z]{2} \d{4}$/.test(v.date), w + 'px: header, date and fit: ' + JSON.stringify([v.sub, v.fits, v.date]));
+      check(v.sub.startsWith('This copy: v' + v.ver + '.') && v.fits && /^\d{1,2} [A-Z][a-z]{2} \d{4}( · old number \d+)?$/.test(v.date), w + 'px: header, date and fit: ' + JSON.stringify([v.sub, v.fits, v.date]));
       await page.locator('#wnBack .wn-head button').click();
       check(await page.locator('#wnBack').count() === 0, w + 'px: Close shuts it');
       await pill.click();
