@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.483">
+  <meta name="app-version" content="2026-12-31.485">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3944,7 +3944,7 @@
               <span id="pushBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Off</span>
             </div>
             <p class="text-slate-400 text-[11px] leading-relaxed">
-              A push on your iPhone or iPad when your server's import finds trades that opened or closed, money moved in or out, or an import stops working. Free, through the ntfy app (no account). They come with each import run, so within about 15 minutes; trades of the live bot in 2 to 5. A Best settings search tells you when it starts and ends, in about half a minute.
+              A push on your iPhone or iPad when your server's import finds trades that opened or closed, money moved in or out, or an import stops working, and when a new version of this journal is live. Free, through the ntfy app (no account). They come with each import run, so within about 15 minutes; trades of the live bot in 2 to 5. A Best settings search tells you when it starts and ends, in about half a minute.
             </p>
             <div id="pushBox" class="space-y-2.5"></div>
             <p id="pushStatus" class="text-[11px] leading-relaxed text-slate-400"></p>
@@ -9229,12 +9229,13 @@
       { k: "trades", label: "New trades", hint: "trades that opened on CoinDCX, and closed on CoinDCX or Delta, with the P&L" },
       { k: "money", label: "Money in / out", hint: "Delta deposits and withdrawals; CoinDCX wallet money no trade explains" },
       { k: "problems", label: "Import problems", hint: "an import failing two runs in a row, and when it works again" },
-      { k: "searches", label: "Best settings searches", hint: "a search started, is complete, failed, was stopped or was cut off" }
+      { k: "searches", label: "Best settings searches", hint: "a search started, is complete, failed, was stopped or was cut off" },
+      { k: "updates", label: "Journal updates", hint: "a new version of this journal is live, and what changed" }
     ];
     function cleanPush(p) {
       if (!p || typeof p !== "object" || Array.isArray(p)) return null;
       const topic = PUSH_TOPIC_RE.test(String(p.topic || "")) ? String(p.topic) : "";
-      const o = { topic, on: !!topic && p.on !== false, trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false, searches: p.searches !== false };
+      const o = { topic, on: !!topic && p.on !== false, trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false, searches: p.searches !== false, updates: p.updates !== false };
       if (typeof p.updatedAt === "string" && p.updatedAt) o.updatedAt = p.updatedAt.slice(0, 40);
       return o;
     }
@@ -33879,6 +33880,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.485', pr: 388, title: 'Phone alert when the journal is updated', pts: ['Your phone gets a message when a new version is live, with its number and what changed, within about 15 minutes.', 'Several updates close together come as one message. Switch: Settings → Connections → Phone Alerts → Journal updates.'] },
       { v: '2026-12-31.483', pr: 386, title: 'Open positions use CoinDCX prices', pts: ['Price now and P&L of the bot\'s open trades come from CoinDCX, where the trades are, not from Delta. The bot writes them down about every 2 minutes, because CoinDCX does not let web pages ask.', 'If the bot has been silent for 10 minutes, Delta\'s price stands in, and How to read it says so.'] },
       { v: '2026-12-31.482', pr: 385, title: 'A weekly check of every page', pts: ['Every Sunday GitHub opens every page of the journal on your real data (dark, light and phone), taps the switches and looks for empty pages, dead buttons, unreadable or cut text. Something new goes to your phone once. The result is in Settings → Connections → Number check.', 'Its first finds, fixed: "+Infinity%" on Losing stretch → Will it happen again, and names for two boxes in the Demo account.'] },
       { v: '2026-12-31.481', pr: 384, title: 'Home fixes: month list, Day\'s trades, Peak and Trough', pts: ['Dark mode: open lists, such as the month on Home, were white text on white. They are dark now, date pickers too.', 'Home: Day\'s trades shows its list again, Peak and Trough follow Gross and Drawdown, and the page name and Crypto / Indian show as soon as the journal opens.', 'Calculator: a CoinDCX account uses CoinDCX\'s charges (0.118% both ways at market), not NSE\'s. Long coin names stay on one line in Auto trade.'] },

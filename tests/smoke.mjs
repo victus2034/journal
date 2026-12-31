@@ -17573,7 +17573,7 @@ async function pushRun(seed) {
   const ntfy = { posts: [], status: 200 };
   const dx = { fills: [], txs: [], refuse: false };
   const cdx = { inr: [], fills: [], bot: null, wallet: '5000', refuse: false };
-  const gh = { files: {}, puts: [] };
+  const gh = { files: {}, puts: [] }, live = { html: '', asked: [] };
   const CV = { BTCUSD: 0.001, ETHUSD: 0.01, SOLUSD: 1 };
   const fill = (id, sym, side, size, price, at, order) => ({ id, product_symbol: sym, side, size, price: String(price), commission: '0.05', created_at: at, order_id: order });
   const dtx = (id, type, amount, at) => ({ uuid: 'aa00bb11-' + id, transaction_type: type, amount: String(amount), balance: '0', asset_symbol: 'USD', created_at: at, meta_data: {} });
@@ -17622,6 +17622,7 @@ async function pushRun(seed) {
       const u = new URL(req.url, 'http://x');
       let out;
       if (u.pathname === '/ip') out = [200, '203.0.113.9'];
+      else if (u.pathname === '/page') { live.asked.push(req.headers.range || 'all'); out = live.html ? [200, req.headers.range ? live.html.slice(0, 4096) : live.html] : [503, 'down']; }
       else if (u.pathname.startsWith('/ntfy')) { let j = null; try { j = JSON.parse(body); } catch (e) {} ntfy.posts.push({ path: u.pathname, method: req.method, type: req.headers['content-type'], j }); out = [ntfy.status, { id: 'x' }]; }
       else if (u.pathname.startsWith('/dx/')) out = delta(u);
       else if (u.pathname.startsWith('/cdx/')) out = coindcx(u, req.method, body);
@@ -17636,7 +17637,7 @@ async function pushRun(seed) {
     const before = gh.puts.length, sent = ntfy.posts.length;
     execFile(process.execPath, [path.join(ROOT, 'tools', tool)], {
       env: Object.assign({ PATH: process.env.PATH, TZ: 'UTC', DELTA_API_KEY: 'k', DELTA_API_SECRET: 's', COINDCX_API_KEY: 'k', COINDCX_API_SECRET: 's', GITHUB_TOKEN: 'gh-token', GITHUB_REPOSITORY: REPO,
-        GITHUB_API_URL: fb + '/gh', DELTA_BASE: fb + '/dx', COINDCX_BASE: fb + '/cdx', IP_URL: fb + '/ip', NTFY_URL: fb + '/ntfy' }, extra),
+        GITHUB_API_URL: fb + '/gh', DELTA_BASE: fb + '/dx', COINDCX_BASE: fb + '/cdx', IP_URL: fb + '/ip', NTFY_URL: fb + '/ntfy', JOURNAL_PAGE: fb + '/page' }, extra),
       timeout: 60000
     }, (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: (stdout + stderr).trim(), puts: gh.puts.slice(before), sent: ntfy.posts.slice(sent).map(x => x.j) }));
   });
@@ -17753,6 +17754,29 @@ async function pushRun(seed) {
     cdx.inr.push(tx0('B-SOL_USDT', 0, 1, ms(5))); pay(1);   // no fills and no bot log: the pair alone
     r = await run('coindcx-import.mjs');
     check(titles(r) === '["CoinDCX: 1 trade opened"]' && r.sent[0].message === 'SOL/USDT', 'cdx opened, nothing else known: ' + JSON.stringify(r));
+    // A new version on the journal's page (v.485), read from the real index.html: noted at first, told once, quiet when it can't be read, goes back or is switched off.
+    const real = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), ver = real.match(/app-version" content="([^"]+)"/)[1], no = Number(ver.split('.')[1]);
+    const newest = await (async () => { const s = real.indexOf('const CHANGELOG = ['), e = real.indexOf('\n    ];', s); return new Function('return ' + real.slice(s + 18, e + 6))(); })();
+    const seenV = n => edit(j => { j.pushSent = Object.assign({}, j.pushSent, { app: { v: '2026-01-01.' + n } }); });
+    r = await run('coindcx-import.mjs');
+    check(!r.sent.length && !r.puts.length && live.asked.length > 0, 'page down is not quiet: ' + JSON.stringify(r));
+    live.html = real; live.asked = [];
+    r = await run('coindcx-import.mjs');
+    check(!r.sent.length && stored().pushSent.app.v === ver && JSON.stringify(r.puts) === '["Journal version noted"]', 'first look at the version: ' + JSON.stringify(r));
+    r = await run('coindcx-import.mjs');
+    check(!r.sent.length && !r.puts.length && live.asked.join() === 'bytes=0-4095,bytes=0-4095', 'same version: ' + JSON.stringify([r, live.asked]));
+    seenV(no - 1); r = await run('coindcx-import.mjs');
+    check(titles(r) === '["Journal updated to v.' + no + '"]' && r.sent[0].message === newest[0].title + '\nIt is live: close the journal and open it again to get it.' && stored().pushSent.app.v === ver, 'update alert: ' + JSON.stringify(r));
+    r = await run('coindcx-import.mjs');
+    check(!r.sent.length && !r.puts.length, 'update told twice: ' + JSON.stringify(r));
+    const since = newest.filter(x => Number(x.v.split('.')[1]) > no - 9);
+    seenV(no - 9); r = await run('coindcx-import.mjs');
+    check(r.sent.length === 1 && r.sent[0].message.split('\n').slice(0, 7).join('|') === since.slice(0, 6).map(x => '• ' + x.title).join('|') + '|+ ' + (since.length - 6) + ' more', 'several updates: ' + JSON.stringify(r));
+    seenV(no + 1); r = await run('coindcx-import.mjs');
+    check(!r.sent.length && !r.puts.length, 'an older page told: ' + JSON.stringify(r));
+    seenV(no - 1); edit(j => { j.push.updates = false; }); r = await run('coindcx-import.mjs');
+    check(!r.sent.length && stored().pushSent.app.v === ver, 'updates switched off: ' + JSON.stringify(r));
+    edit(j => { j.push = PUSH_ON(); });
     // Send test's run (push-test.yml): one alert to the topic in the file; off, unreadable or refused fails the run and says why.
     let t = await sendTest(gh.files[REPO].text);
     check(t.code === 0 && t.out === 'Test alert sent.' && t.sent.length === 1 && t.sent[0].topic === TOPIC && t.sent[0].title === 'Victus Journal' && /^Test alert/.test(t.sent[0].message), 'send test run: ' + JSON.stringify(t));
