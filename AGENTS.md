@@ -19,6 +19,11 @@ Say in the summary what both checks were.
 - Add a What's new entry for that version at the top of `CHANGELOG` in `index.html`: PR number, short title, the date it goes live, 1-3 short bullets, on one line as `{ v: '12.30', pr: 390, title: '...', date: '2027-01-01', pts: ['...'] },`. No `was`: that is the old number of updates from before 1 Jan 2027.
 - Keep the README in step with what changed.
 
+## Audits
+
+- Start from the weekly screen check: `screen_check.json` in the sync repo, and fix what it lists (its phone message says the Sunday audit does). Then run `tools/screen-check.mjs` again after the fixes.
+- The report has four short lists: what was checked, what was left out and why, what could not be reached, problems on the way.
+
 ## Summaries
 
 Short bullets: what changed, what was checked, what's next. No paragraphs.

@@ -23,11 +23,11 @@ import { ODD } from './number-check-page.mjs';
 import { openClone } from './sync-clone.mjs';
 import { pushConfig, sendPush } from './push.mjs';
 
-// The switches do the same on every screen, so they are tapped on one.
+// Tapped on a laptop and on the phone (its menus and folds are its own); light only changes colours, so it is looked at.
 export const SCREENS = {
   dark: { name: 'laptop, dark', dark: true, viewport: { width: 1520, height: 800 } },
   light: { name: 'laptop, light', taps: false, viewport: { width: 1520, height: 800 } },
-  phone: { name: 'phone, dark', taps: false, dark: true, phone: true, viewport: { width: 390, height: 800 } }
+  phone: { name: 'phone, dark', taps: true, dark: true, phone: true, viewport: { width: 390, height: 800 } }
 };
 export const PARTS = ['home', 'analysis', 'calculator', 'settings', 'zone', 'fib', 'trendline', 'auto'];
 export const KINDS = [['error', 'Pages open without an error'], ['empty', 'Every page has something on it'], ['dead', 'Every button does something'], ['bad', 'No broken text'], ['list', 'Drop-down lists can be read'],
@@ -68,9 +68,17 @@ function look(odd) {
     else if (r.right > W + 3 && r.left < W) put('cut', say);
   }
   if (document.documentElement.scrollWidth > W + 1) put('wide', 'the page');
+  // A control in lakky's words, never its name in the code: the words beside it on the page.
+  const beside = q => {
+    const own = q.labels && q.labels[0] && q.labels[0].innerText;
+    let near = own || '';
+    for (let e = q, i = 0; !near && e && i < 4; e = e.parentElement, i++) for (let b = e.previousElementSibling; b && !near; b = b.previousElementSibling) if (b.tagName !== 'SELECT' && b.checkVisibility()) near = b.innerText || '';
+    near = near.replace(/\s+/g, ' ').trim().slice(0, 40);
+    return (({ BUTTON: 'a button', A: 'a link', SELECT: 'the list' })[q.tagName] || 'the box') + (near ? ' beside "' + near + '"' : '');
+  };
   for (const q of document.querySelectorAll('select')) {
     if (!q.checkVisibility()) continue;
-    const name = q.getAttribute('aria-label') || q.id || 'a list', o = q.options[0];
+    const name = q.getAttribute('aria-label') || beside(q), o = q.options[0];
     if (!o) { put('list', name + ': nothing in it'); continue; }
     // An open list is drawn by the system and never shows in a picture: read the option's own colours. A clear
     // background means the system's own, white unless the list says it is dark.
@@ -79,7 +87,7 @@ function look(odd) {
   }
   for (const q of document.querySelectorAll('button,a[href],select,input')) {
     if (q.type === 'hidden' || !q.checkVisibility() || !q.getBoundingClientRect().width) continue;
-    if (!(q.innerText || q.getAttribute('aria-label') || q.getAttribute('aria-labelledby') || q.title || (q.labels && q.labels[0] && q.labels[0].innerText) || q.placeholder || '').trim()) put('name', (q.id || q.getAttribute('onclick') || q.className || q.tagName).toString().slice(0, 50));
+    if (!(q.innerText || q.getAttribute('aria-label') || q.getAttribute('aria-labelledby') || q.title || (q.labels && q.labels[0] && q.labels[0].innerText) || q.placeholder || '').trim()) put('name', beside(q));
   }
   return out;
 }
@@ -121,7 +129,7 @@ export async function walkPart(h, part, { until = Infinity, taps = true, patienc
       window.__scKey = b => b.getAttribute('onclick') || [...b.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join();
       const key = window.__scKey, on = b => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || b.classList.contains('on'), sets = new Map();
       for (const b of document.querySelectorAll(r + ' button')) if (b.checkVisibility() && !b.disabled && key(b) && !b.hasAttribute('data-vwb') && !b.closest('.sig-panel') && (b.hasAttribute('aria-pressed') || b.closest('.pl-seg')) && !/save|remove|delete|clear|search|find|send|import|publish|to bot|\b0$/i.test(b.innerText.trim())) { const p = b.parentElement; sets.set(p, (sets.get(p) || []).concat(b)); }
-      return [...sets.values()].map(S => ({ was: key(S.find(on) || S[0]), one: S.filter(on).length === 1, go: S.filter(b => !on(b)).map(b => ({ c: key(b), t: (b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30) })) }));
+      return [...sets.values()].map(S => ({ was: key(S.find(on) || S[0]), n: ((S.find(on) || S[0]).innerText.match(/ (\d+)$/) || [])[1], one: S.filter(on).length === 1, go: S.filter(b => !on(b)).map(b => ({ c: key(b), t: (b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30) })) }));
     }, main);
     const hit = c => page.evaluate(([r, c]) => { const b = [...document.querySelectorAll(r + ' button')].find(b => b.checkVisibility() && window.__scKey(b) === c); if (b) b.click(); return !!b; }, [main, c]);
     for (const s of L) {
@@ -132,7 +140,9 @@ export async function walkPart(h, part, { until = Infinity, taps = true, patienc
         const a = await shown();
         if (!(await hit(b.c))) continue;
         tapped++; await rest();
-        if (await shown() === a && !QUIET.test(b.c)) put('dead', where, b.t);
+        // "Not checked 27" beside "All 27": the same rows, so nothing has to change.
+        const same = s.n !== undefined && (b.t.match(/ (\d+)$/) || [])[1] === s.n;
+        if (!same && await shown() === a && !QUIET.test(b.c)) put('dead', where, b.t);
         errors(where + ' > ' + b.t);
       }
       await hit(s.was); await rest();
@@ -182,20 +192,33 @@ export async function walkPart(h, part, { until = Infinity, taps = true, patienc
 // found: [{ screen, part, out, pages, tapped, late }] -> the file. The same trouble on two screens is one line. A trouble keeps
 // its first day, so one that was reported is not reported again until it has been gone for a week.
 const bare = s => s.replace(/\d[\d,.]*/g, '#');
+// What is wrong, in words (lakky's coordinator, 2026-12-31: the first message named boxes as the code does and never said what was wrong).
+const SAY = { error: () => 'gives an error', empty: () => 'opens empty', dead: w => `the button "${w}" does nothing`, bad: w => `broken text: "${w}"`, list: w => w, dim: w => `"${w}" is too faint to read`,
+  cut: w => `"${w}" is cut off`, wide: () => 'the page slides sideways', name: w => `${w} has no name for a screen reader (nothing you can see)` };
+// S/R, Fib and Trendline are one page with three lists of alerts: the same trouble on them is one line.
+const TABS = ['S/R', 'Fib', 'Trendline'], split = w => { const a = w.split(' > '); return TABS.includes(a[0]) ? [a[0], a.slice(1).join(' > ')] : ['', w]; };
 export function report(found, prev, now) {
   const was = {}, by = {};
   for (const c of (prev && prev.checks) || []) for (const k of c.keys || []) was[k.id] = k.since;
-  for (const f of found) for (const x of f.out) { const id = x.kind + '|' + bare(x.where) + '|' + bare(x.what), o = by[id] || (by[id] = { id, kind: x.kind, text: x.where + ': ' + x.what, on: [], since: was[id] || now }); if (!o.on.includes(f.screen)) o.on.push(f.screen); }
-  const L = Object.values(by), fresh = L.filter(x => !was[x.id]), pages = found.reduce((s, f) => s + f.pages, 0), tapped = found.reduce((s, f) => s + f.tapped, 0);
-  const checks = KINDS.map(([k, title]) => { const T = L.filter(x => x.kind === k); return { group: 'Screens', title, n: pages, bad: T.map(x => x.text + ' (' + x.on.join('; ') + ')'), since: T.length ? Math.min(...T.map(x => x.since)) : null, keys: T.map(x => ({ id: x.id, since: x.since })) }; });
+  for (const f of found) for (const x of f.out) {
+    const [tab, page] = split(x.where), id = x.kind + '|' + bare(page) + '|' + bare(x.what), o = by[id] || (by[id] = { id, kind: x.kind, page, what: x.what, tabs: [], on: [], since: was[id] || now });
+    if (tab && !o.tabs.includes(tab)) o.tabs.push(tab);
+    if (!o.on.includes(f.screen)) o.on.push(f.screen);
+  }
+  const all = new Set(found.map(f => f.screen)).size;
+  const L = Object.values(by), pages = found.reduce((s, f) => s + f.pages, 0), tapped = found.reduce((s, f) => s + f.tapped, 0);
+  // Page: what is wrong (where, when not on all).
+  const say = x => (x.tabs.length ? TABS.filter(t => x.tabs.includes(t)).join(', ') + (x.page ? ' > ' : '') : '') + x.page + ': ' + SAY[x.kind](x.what) + (x.on.length < all ? ' (' + x.on.join('; ') + ')' : '');
+  const checks = KINDS.map(([k, title]) => { const T = L.filter(x => x.kind === k); return { group: 'Screens', title, n: pages, bad: T.map(say), since: T.length ? Math.min(...T.map(x => x.since)) : null, keys: T.map(x => ({ id: x.id, since: x.since })) }; });
   const left = found.filter(f => f.late || !f.pages).map(f => f.part + ' (' + f.screen + ')');
   checks.push({ group: 'Screens', title: 'Every page was looked at', n: pages, bad: left.length ? ['not finished: ' + left.join(', ')] : [], since: left.length ? now : null, keys: [] });
-  return { at: new Date(now * 1000).toISOString(), pages, tapped, checks, fresh: fresh.map(x => x.text + ' (' + x.on.join('; ') + ')') };
+  // The error's own text is for the run's log; a missing name can't be seen, so it stays on the card and off the phone.
+  return { at: new Date(now * 1000).toISOString(), pages, tapped, checks, fresh: L.filter(x => !was[x.id] && x.kind !== 'name').map(say), errors: L.filter(x => x.kind === 'error').map(x => x.page + ': ' + x.what) };
 }
 export function screenMessage(r) {
   if (!r.fresh.length) return null;
-  const L = r.fresh.slice(0, 8).map(x => '• ' + x); if (r.fresh.length > 8) L.push(`+ ${r.fresh.length - 8} more`);
-  return { title: `Journal screens: ${r.fresh.length} thing${r.fresh.length === 1 ? '' : 's'} to fix`, message: L.join('\n') + '\nAll of them: Settings → Connections → Number check.', tags: ['mag'] };
+  const n = r.fresh.length, L = r.fresh.slice(0, 6).map(x => '• ' + x); if (n > 6) L.push(`+ ${n - 6} more`);
+  return { title: `Journal check: ${n} small fault${n === 1 ? '' : 's'} on the pages`, message: 'Nothing for you to do: Claude fixes these in the next Sunday audit.\n' + L.join('\n') + '\nFull list: Settings → Connections → Number check.', tags: ['mag'] };
 }
 
 // Opens the journal afresh for every screen and part, `lanes` at a time.
@@ -223,6 +246,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const r = report(found, prev, Math.floor(Date.now() / 1000));
   if (!r.pages) { console.log('::error::The journal did not open: nothing was checked'); process.exit(1); }
   console.log(`${r.pages} pages, ${r.tapped} buttons`); r.checks.forEach(c => { console.log((c.bad.length ? 'LOOK ' : 'ok   ') + c.title); c.bad.forEach(b => console.log('     ' + b)); });
+  r.errors.forEach(e => console.log('error: ' + e)); delete r.errors;
   if (arg('--out')) fs.writeFileSync(arg('--out'), JSON.stringify(r));
   const m = screenMessage(r), cfg = pushConfig(JSON.parse(fs.readFileSync(file, 'utf8')));
   if (m) console.log(m.title + '\n' + m.message);
