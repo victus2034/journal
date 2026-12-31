@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.481">
+  <meta name="app-version" content="2026-12-31.482">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2790,9 +2790,9 @@
               </div>
 
               <div class="flex items-center gap-1 bg-black/40 p-0.5 rounded border border-terminal-border text-[11px] font-mono">
-                <button onclick="changeChartMetric('net')" id="btnMetNet" class="px-2.5 py-0.5 rounded bg-terminal-card border border-terminal-borderLight text-amber-300 font-semibold">Net P&amp;L</button>
-                <button onclick="changeChartMetric('gross')" id="btnMetGross" class="px-2.5 py-0.5 rounded text-slate-400 hover:text-white">Gross</button>
-                <button onclick="changeChartMetric('dd')" id="btnMetDD" class="px-2.5 py-0.5 rounded text-slate-400 hover:text-white">Drawdown</button>
+                <button onclick="changeChartMetric('net')" id="btnMetNet" aria-pressed="true" class="px-2.5 py-0.5 rounded bg-terminal-card border border-terminal-borderLight text-amber-300 font-semibold">Net P&amp;L</button>
+                <button onclick="changeChartMetric('gross')" id="btnMetGross" aria-pressed="false" class="px-2.5 py-0.5 rounded text-slate-400 hover:text-white">Gross</button>
+                <button onclick="changeChartMetric('dd')" id="btnMetDD" aria-pressed="false" class="px-2.5 py-0.5 rounded text-slate-400 hover:text-white">Drawdown</button>
               </div>
             </div>
 
@@ -3959,7 +3959,7 @@
               </div>
               <span id="numCheckBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Not read yet</span>
             </div>
-            <p class="text-slate-400 text-[11px] leading-relaxed">Every morning GitHub reads your real data and this journal's own pages, and looks for numbers that don't make sense. Something new goes to your phone once. It only looks: it changes nothing.</p>
+            <p class="text-slate-400 text-[11px] leading-relaxed">Every morning GitHub reads your real data and this journal's own pages, and looks for numbers that don't make sense. Every Sunday it also opens every page (dark, light and phone) and taps the switches, to find empty pages, dead buttons and text you can't read. Something new goes to your phone once. It only looks: it changes nothing.</p>
             <div id="numCheckBox" class="space-y-3"></div>
           </div>
 
@@ -6202,8 +6202,11 @@
       applyLiveBalance();
     }
 
+    // The gain that takes a balance back up after a fall of dd%. After losing everything no gain does.
+    function evenPct(dd) { return dd >= 100 ? 'new money' : '+' + Math.round(dd / (100 - dd) * 100) + '%'; }
     function changeChartMetric(m) {
       activeChartMetric = m;
+      [['net', 'btnMetNet'], ['gross', 'btnMetGross'], ['dd', 'btnMetDD']].forEach(x => document.getElementById(x[1]).setAttribute('aria-pressed', String(x[0] === m)));
       document.getElementById('btnMetNet').className = m === 'net' ? 'px-2.5 py-0.5 rounded bg-terminal-card border border-terminal-borderLight text-amber-300 font-semibold' : 'px-2.5 py-0.5 rounded text-slate-400 hover:text-white';
       document.getElementById('btnMetGross').className = m === 'gross' ? 'px-2.5 py-0.5 rounded bg-terminal-card border border-terminal-borderLight text-sky-400 font-semibold' : 'px-2.5 py-0.5 rounded text-slate-400 hover:text-white';
       document.getElementById('btnMetDD').className = m === 'dd' ? 'px-2.5 py-0.5 rounded bg-terminal-card border border-terminal-borderLight text-rose-400 font-semibold' : 'px-2.5 py-0.5 rounded text-slate-400 hover:text-white';
@@ -9364,6 +9367,7 @@
     // The daily number check's last result (number_check.json in the sync repo, written by its number-check.yml).
     // Read when Connections is opened, at most every 10 minutes; not kept on the device.
     let numCheck = null, numCheckErr = "", numCheckRead = 0, numCheckBusy = false;
+    const numCheckRows = L => L.filter(x => x && typeof x === "object").slice(0, 60).map(x => ({ group: cText(x.group || "", 30), title: cText(x.title || "", 90), n: botNum(x.n), skipped: !!x.skipped, since: botNum(x.since), bad: (Array.isArray(x.bad) ? x.bad : []).slice(0, 12).map(b => cText(String(b), 300)) }));
     async function numCheckKick() {
       if (numCheckBusy || !syncReady() || Date.now() - numCheckRead < 600e3) return;
       numCheckBusy = true;
@@ -9372,9 +9376,12 @@
         if (res.ok) {
           const j = JSON.parse(await res.text());
           if (!Array.isArray(j.checks) || !isFinite(Date.parse(j.at))) throw new Error("not a check file");
-          numCheck = { at: j.at, checks: j.checks.filter(x => x && typeof x === "object").slice(0, 60).map(x => ({ group: cText(x.group || "", 30), title: cText(x.title || "", 90), n: botNum(x.n), skipped: !!x.skipped, since: botNum(x.since), bad: (Array.isArray(x.bad) ? x.bad : []).slice(0, 12).map(b => cText(String(b), 300)) })) };
+          numCheck = { at: j.at, checks: numCheckRows(j.checks) };
           numCheckErr = "";
         } else numCheckErr = res.status === 404 ? "It has not run yet." : "GitHub answered " + res.status + ". Open this again in a while.";
+        // The weekly screen check (screen_check.json, tools/screen-check.mjs) has the same shape: one list for both.
+        const sc = numCheck && await syncApi("/contents/screen_check.json?ref=" + encodeURIComponent(syncCfg().branch || "main"), { headers: { Accept: "application/vnd.github.raw" } }).then(r => r.ok ? r.json() : null).catch(() => null);
+        if (sc && Array.isArray(sc.checks) && isFinite(Date.parse(sc.at))) { numCheck.checks = numCheck.checks.concat(numCheckRows(sc.checks)); numCheck.screens = sc.at; }
         numCheckRead = Date.now();
       } catch (e) { numCheckErr = "Could not read the last check."; }
       numCheckBusy = false;
@@ -9393,6 +9400,7 @@
       tag(bad.length ? bad.length + " to look at" : old ? "Old" : "All fine", bad.length || old ? "bg-amber-500/15 text-amber-300" : "bg-emerald-500/15 text-emerald-400");
       const up = t => t.charAt(0).toUpperCase() + t.slice(1);
       box.innerHTML = '<p id="numCheckAt" class="text-[11px] text-slate-300">Last check ' + esc(balTimeText(numCheck.at)) + ': ' + ok.length + ' of ' + (C.length - left.length) + ' checks are fine.' + (old ? ' <span class="text-amber-300">It should run every morning, so it has stopped.</span>' : '') + '</p>'
+        + (numCheck.screens ? '<p id="numCheckScreens" class="text-[11px] text-slate-400">Every page opened and tapped: ' + esc(balTimeText(numCheck.screens)) + (Date.now() - Date.parse(numCheck.screens) > 9 * 864e5 ? ' <span class="text-amber-300">It should run every Sunday, so it has stopped.</span>' : '') + '</p>' : '')
         + bad.map(x => '<div data-numbad="1" class="border border-amber-500/40 bg-amber-500/10 rounded-lg p-2.5 text-[11px] leading-relaxed text-amber-200"><b>' + esc(x.group) + '</b>' + (x.since ? ' <span class="text-slate-400">since ' + esc(fmtDay(iso(new Date(x.since * 1000)))) + '</span>' : '') + x.bad.map(b => '<div>' + esc(up(b)) + '</div>').join('') + '</div>').join('')
         + '<details id="numCheckAll"' + (bad.length ? '' : ' open') + '><summary class="cursor-pointer text-[11px] text-slate-300">What it checked</summary>' + uniq(C.map(x => x.group)).map(g => '<div class="mt-2 text-[11px] leading-relaxed"><b class="text-slate-300">' + esc(g) + '</b>' + C.filter(x => x.group === g).map(x => '<div class="flex gap-2"><span style="flex:0 0 12px" class="' + (x.bad.length ? 'text-amber-300' : x.skipped ? 'text-slate-500' : 'text-emerald-400') + '">' + (x.bad.length ? '!' : x.skipped ? '–' : '✓') + '</span><span class="text-slate-400">' + esc(x.title) + (x.skipped ? ' (could not be read today)' : '') + '</span></div>').join('') + '</div>').join('') + '</details>';
     }
@@ -18742,9 +18750,9 @@
         + '<p class="text-slate-500 text-[11px] pb-2">' + 'Off: the settings below. On: the size and limits your live bot has, which you can then change for this Demo only.' + '</p></div>';
       const form = '<div id="sigDemoForm" class="flex flex-wrap items-end gap-4 mb-3 pb-3 border-b border-terminal-border">'
         + '<div>' + lab('Starting balance') + '<div class="flex items-center gap-1.5">' + seg(segBtn(cfg.cur === 'USD', '$', "demoSet('cur','USD')", 'data-cur="USD"') + segBtn(cfg.cur === 'INR', '₹', "demoSet('cur','INR')", 'data-cur="INR"'))
-        + '<input type="number" id="sigDemoStart" step="any" min="0" inputmode="decimal" value="' + val(d.start) + '" oninput="demoSet(\'start\', this.value)" style="width:120px" class="' + box + '"></div></div>'
+        + '<input type="number" id="sigDemoStart" aria-label="Starting balance" step="any" min="0" inputmode="decimal" value="' + val(d.start) + '" oninput="demoSet(\'start\', this.value)" style="width:120px" class="' + box + '"></div></div>'
         + ('<div>' + lab('Risk per trade') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(cfg.mode === 'pct', '% of balance', "demoSet('mode','pct')", 'data-mode="pct"') + segBtn(cfg.mode === 'fixed', 'Fixed ' + sym, "demoSet('mode','fixed')", 'data-mode="fixed"'))
-        + '<input type="number" id="sigDemoRisk" step="any" min="0" inputmode="decimal" value="' + val(cfg.mode === 'pct' ? d.pct : d.fixed) + '" oninput="demoSet(\'' + (cfg.mode === 'pct' ? 'pct' : 'fixed') + '\', this.value)" style="width:90px" class="' + box + '">'
+        + '<input type="number" id="sigDemoRisk" aria-label="Risk per trade" step="any" min="0" inputmode="decimal" value="' + val(cfg.mode === 'pct' ? d.pct : d.fixed) + '" oninput="demoSet(\'' + (cfg.mode === 'pct' ? 'pct' : 'fixed') + '\', this.value)" style="width:90px" class="' + box + '">'
         + '<span class="text-slate-500">' + (cfg.mode === 'pct' ? '%' : sym) + '</span></div></div>'
         + '<div>' + lab('Step up risk') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(!upK, 'Off', "demoUp('')", 'data-up="0"') + segBtn(upK === 'add', 'Add an amount', "demoUp('add')", 'data-up="add"') + segBtn(upK === 'pct', '% of capital', "demoUp('pct')", 'data-up="pct"') + segBtn(upByGrow(upK), 'By % growth', "demoUp('growpct')", 'data-up="grow"'))
         + (upByGrow(upK) ? demoUpGrowBoxes(upK, upV, sym, (on, l, fn) => segBtn(on, l, fn), (id, v, fn, w, more) => '<input type="number" id="' + id + '" step="any" min="0" inputmode="decimal" value="' + val(v) + '" oninput="' + fn + '" style="width:' + w + 'px" class="' + box + '"' + (more || '') + '>', 'inline-flex items-center gap-1.5 whitespace-nowrap text-slate-500') : upK ? '<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">every ' + sym + '</span><input type="number" id="sigDemoUpStep" aria-label="Capital for each step" step="any" min="0" inputmode="decimal" value="' + val(upV.step) + '" oninput="demoSet(\'upStep\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">more,</span></span><span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">' + (upK === 'add' ? 'add ' + sym : 'risk') + '</span>'
@@ -24271,7 +24279,7 @@
       let h = '<div id="' + id + 'Top" class="rounded-lg border ' + (dd >= 50 ? 'border-rose-500/50' : dd >= 30 ? 'border-amber-500/40' : 'border-emerald-500/40') + ' bg-black/30 px-3 py-3">'
         + '<div class="flex flex-wrap items-baseline gap-2"><span class="text-2xl font-bold mono-num text-rose-300">-' + dd.toFixed(1) + '%</span><span class="font-bold ' + tone + '">' + ic + '</span><span class="text-[11px] text-slate-400">biggest fall from a peak, at ' + (fp % 1 ? fp.toFixed(1) : fp.toFixed(0)) + '% risk a trade (your Demo account) · ' + a.n.toLocaleString() + ' trades, ' + esc(a.first) + ' to ' + esc(a.last) + '</span></div>'
         + '<p id="' + id + 'Stretch" class="text-[12px] text-slate-200 mt-2">Peak <b>' + esc(a.peakDate) + '</b> → low <b>' + esc(a.lowDate) + '</b> (' + days + ' days, ' + a.inS.n + ' trades, ' + rfmt(a.inS.tot) + ') · ' + (a.recDate ? 'back at the old peak on <b>' + esc(a.recDate) + '</b>' : '<b class="text-amber-300">not back at that peak yet</b>') + '</p>'
-        + '<p class="text-[11px] text-slate-400 mt-1">A ' + dd.toFixed(0) + '% fall needs <b class="text-slate-200">+' + Math.round(dd / (100 - dd) * 100) + '%</b> to get even.</p></div>';
+        + '<p class="text-[11px] text-slate-400 mt-1">A ' + dd.toFixed(0) + '% fall needs <b class="text-slate-200">' + evenPct(dd) + '</b> to get even.</p></div>';
       const cmp = (lab, x) => '<tr class="border-t border-terminal-border"><td class="py-1 pr-2">' + lab + '</td><td class="text-right">' + x.n + '</td><td class="text-right">' + (x.win == null ? '—' : x.win.toFixed(0) + '%') + '</td><td class="text-right ' + bsTone(x.avg) + '">' + (x.avg == null ? '—' : rfmt(x.avg)) + '</td><td class="text-right ' + bsTone(x.avgLoss) + '">' + (x.avgLoss == null ? '—' : rfmt(x.avgLoss)) + '</td></tr>';
       h += '<div class="mt-3"><div class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1">Why the losses kept coming</div>'
         + '<div class="overflow-x-auto"><table class="w-full text-[11px] mono-num"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2"></th><th class="text-right">Trades</th><th class="text-right">Win %</th><th class="text-right">Avg R</th><th class="text-right">Avg loss</th></tr></thead><tbody>' + cmp('Inside the fall', a.inS) + (a.out.n ? cmp('The rest', a.out) : '<tr class="border-t border-terminal-border"><td class="py-1 pr-2 text-slate-400" colspan="5">The rest: none, every trade in this view is inside the fall (widen the Period to compare)</td></tr>') + '</tbody></table></div>';
@@ -24318,7 +24326,7 @@
       if (r.lsl && r.lsl.miss) h += '<div id="sigBestLs" class="text-rose-300">No mix it tried has a losing streak of ' + bsLsLow(r.lsl.k) + ': this is the nearest, ' + st.ls + ' in a row.</div>';
       if (r.ddl && r.ddl.miss) h += '<div id="sigBestDd" class="text-rose-300">No mix it tried has a Max DD of ' + bsDdTxt(r.ddl.k).replace(/^U/, 'u') + ': this is the nearest, ' + plDd(st) + '.</div>';
       if (sf.mpos) h += bsNotUp(st) ? '<div class="text-amber-300">No mix was positive every month: this one ' + bsNotUpTxt(st) + '.</div>' : '<div class="text-emerald-300">Positive in every month (' + st.mn + ' of ' + st.mn + ').</div>';
-      if (dd >= 50) h += '<div class="text-rose-300">A fall this deep (' + dd.toFixed(0) + '%) takes a very long climb back: ' + (dd >= 80 ? 'an 85% fall needs +567% just to get even.' : 'a ' + dd.toFixed(0) + '% fall needs +' + Math.round(dd / (100 - dd) * 100) + '% to get even.') + ' See "Biggest fall of the best mix" below for why.</div>';
+      if (dd >= 50) h += '<div class="text-rose-300">A fall this deep (' + dd.toFixed(0) + '%) takes a very long climb back: ' + (dd >= 80 ? 'an 85% fall needs +567% just to get even.' : 'a ' + dd.toFixed(0) + '% fall needs ' + evenPct(dd) + ' to get even.') + ' See "Biggest fall of the best mix" below for why.</div>';
       return h + '</div>';
     }
     // Robust pick, in words: how the mixes one setting away from it do (v.338).
@@ -33854,6 +33862,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.482', pr: 385, title: 'A weekly check of every page', pts: ['Every Sunday GitHub opens every page of the journal on your real data (dark, light and phone), taps the switches and looks for empty pages, dead buttons, unreadable or cut text. Something new goes to your phone once. The result is in Settings → Connections → Number check.', 'Its first finds, fixed: "+Infinity%" on Losing stretch → Will it happen again, and names for two boxes in the Demo account.'] },
       { v: '2026-12-31.481', pr: 384, title: 'Home fixes: month list, Day\'s trades, Peak and Trough', pts: ['Dark mode: open lists, such as the month on Home, were white text on white. They are dark now, date pickers too.', 'Home: Day\'s trades shows its list again, Peak and Trough follow Gross and Drawdown, and the page name and Crypto / Indian show as soon as the journal opens.', 'Calculator: a CoinDCX account uses CoinDCX\'s charges (0.118% both ways at market), not NSE\'s. Long coin names stay on one line in Auto trade.'] },
       { v: '2026-12-31.480', pr: 383, title: 'Bot settings changes moved to Auto trade', pts: ['Home: the Bot settings changed text and its dashed lines on the chart are gone.', 'Signals → Auto trade → Live bot has a new button, Settings changes: every change with its date and time, newest first.'] },
       { v: '2026-12-31.479', pr: 382, title: 'One Estimator, in the Demo account', pts: ['The separate Estimator page is gone from the Signals menu. It is in Demo account → Estimator, with everything it had.', 'Links to it, such as Next month on the Overview, open it there.'] },
@@ -36230,7 +36239,7 @@
           return { q, a: o ? ['A fall this deep comes again ', p1(mid.p[2]) === 'under 1%' ? 'in under 1 of 100 runs' : 'in ' + Math.round(mid.p[2]) + ' of 100 runs', ' over the next ' + mid.label.replace(/^(next )?/, '') + '.'] : ['', 'The dates here cannot be read', '.'],
             main: o ? plTbl([['In the next'], ['A fall of ' + o.th[0] + '% or more', 1], ['A fall of ' + o.th[1] + '% or more', 1], ['A fall of ' + o.th[2].toFixed(0) + '% (this one)', 1]], o.rows.map(r => [esc(r.label)].concat(r.p.map(v => '<span class="' + (v >= 50 ? 'pl-neg' : '') + '">' + p1(v) + '</span>'))), { id: id + 'Odds', cls: 'pl-stack t1 vt vt-9' }) : '',
             facts: [cxF('Biggest fall', '−' + dp.toFixed(1) + '%', (dp >= 50 ? 'dangerous' : dp >= 30 ? 'heavy' : 'manageable') + ', ' + atR(a), 'neg'), cxF('When', cxN(days, 'day') + ', ' + cxN(a.inS.n, 'trade'), day(a.peakDate) + ' – ' + day(a.lowDate) + ', ' + cxR(a.inS.tot, 2)), cxF('Back at the old peak', a.recDate ? day(a.recDate) : 'Not yet', a.recDate ? cxN(dd(a.lowDate, a.recDate), 'day') + ' after the low' : ''),
-              cxF('Needed to get even', '+' + Math.round(dp / (100 - dp) * 100) + '%', 'after a ' + dp.toFixed(0) + '% fall'), cxF('Losing months', a.months.mneg + ' of ' + a.months.mn, 'in this history')],
+              cxF('Needed to get even', evenPct(dp).replace('new', 'New'), 'after a ' + dp.toFixed(0) + '% fall'), cxF('Losing months', a.months.mneg + ' of ' + a.months.mn, 'in this history')],
             how: FALL_RUNS + ' runs, each drawing whole days of this history at random (a bad day keeps its trades together), at your Demo account\'s risk. It assumes the next months look like these ' + cxInt(a.n) + ' trades (' + day(a.first) + ' – ' + day(a.last) + '); if the edge is weaker now the chance is higher.' };
         }
       };
@@ -38103,7 +38112,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           ].map(([l, a, b, f, g, low, plain]) => [l, a == null ? '—' : '<b>' + f(a, st.mn) + '</b>', b == null ? '—' : f(b, cur && cur.mn), !cur || a == null || b == null ? '—' : plain ? (a === b ? '—' : g(a - b)) : by(a, b, g, low)]);
           // What the numbers rest on: every line the older page had under the answer.
           const lim = sf.lim ? (bsOver("lim", st.ddp, sf.lim, sf) ? 'No mix with ' + r.minN + '+ trades stayed under your ' + sf.lim + '% limit: this is the best of the rest, so treat it as risky. Let more settings change, or lower the risk in the Demo account.' : 'Inside your ' + sf.lim + '% limit.') : '', mp = sf.mpos ? (bsNotUp(st) ? 'No mix it tried was positive every month: this one is the nearest, ' + bsNotUpTxt(st) + '.' : 'Positive in every month (' + st.mn + ' of ' + st.mn + ').') : '';
-          const deep = st.ddp >= 50 ? 'A fall this deep takes a very long climb back: a ' + st.ddp.toFixed(0) + '% fall needs +' + Math.round(st.ddp / (100 - st.ddp) * 100) + '% to get even. See Biggest fall for why.' : '', pt = x => x && x.n ? rfmt(x.tot) + ' on ' + cxN(x.n, 'trade') : 'no trades';
+          const deep = st.ddp >= 50 ? 'A fall this deep takes a very long climb back: a ' + st.ddp.toFixed(0) + '% fall needs ' + evenPct(st.ddp) + ' to get even. See Biggest fall for why.' : '', pt = x => x && x.n ? rfmt(x.tot) + ' on ' + cxN(x.n, 'trade') : 'no trades';
           const base = () => { const d = document.createElement('div'); d.innerHTML = bsDataHtml(r); const dt = d.textContent.replace(/^Data: /, '');
             return [['plBestScope', 'Dates', esc(bsScopeTxt(r))], per ? ['plBestPer', 'In your ' + esc(per.label), per.reading ? 'reading prices…' : 'best mix ' + pt(per.best) + ' · your settings ' + pt(per.cur) + ' (the search itself reads ' + (bsFromOf(r) ? 'the Most coins period' : 'all dates') + ')'] : null, ['plBestSafe', 'Safety', esc(['Worst fall ' + st.ddp.toFixed(0) + '% from a peak, at ' + risk + ' (your Demo account).', 'Longest losing run ' + st.ls + '.', cb.te && cb.te.n && cb.te.ddp != null ? 'The newest 40% fell ' + cb.te.ddp.toFixed(0) + '%.' : '', lim, mp, deep].filter(Boolean).join(' '))],
               ['plBestOften', 'Trade frequency', esc('A trade came on ' + cxInt(st.tdays) + ' of ' + cxN(st.days, 'day') + ', one every ' + fqDays(st.every) + '. The longest wait was ' + fqDays(st.wait) + ', the last trade came ' + (st.now ? cxN(st.now, 'day') + ' ago' : 'today') + (st.open ? ' (' + st.open + ' still open)' : '') + '. ' + (!lims.length ? 'No limit on it (Set up).' : 'Your limits: ' + lims.join(' and ') + '. ' + (!late.length ? 'It keeps ' + (both ? 'both.' : 'it.') : 'It breaks ' + (late.length > 1 ? 'both' : !both ? 'it' : late[0] === 'every' ? 'the first' : 'the second') + ': no mix it tried passes them.')))],
