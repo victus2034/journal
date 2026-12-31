@@ -17062,7 +17062,7 @@ async function slotMarketRun(seed) {
     try {
       await page.goto(base, { waitUntil: 'load' }); await ready();
       await go('crypto', 'trendline'); let m = await menu();
-      check(m.names === TL && m.at === '1,2,3,4,5' && m.stars === m.at && m.tag === '1', W + 'crypto shows its five: ' + JSON.stringify(m));
+      check(m.names === TL + ' | + Empty place 6' && m.at === '1,2,3,4,5,11' && m.stars === '1,2,3,4,5' && m.tag === '1', W + 'crypto shows its five and the next empty place: ' + JSON.stringify(m));
       await go('nse', 'trendline'); m = await menu();
       check(m.on === 'nse' && m.names === EMPTY.join(' | ') && !m.stars && !m.tag, W + 'Indian shows no crypto one: ' + JSON.stringify(m));
       // On Indian with a crypto place still picked, and its number asked for by hand: nothing of crypto moves.
@@ -17070,17 +17070,24 @@ async function slotMarketRun(seed) {
         const J = JSON.stringify, C = () => J([1, 2, 3, 4, 5].map(n => slotsOf('trendline')[n - 1])), bot = () => J([state.ui.botSaved, state.ui.botDraft]), before = C(), b0 = bot(), out = {};
         for (const n of [1, 3, 4]) { state.ui.sigSlotOn = { trendline: n }; renderSignalsTable(); slotStar(n); slotClear(); slotClear(); slotLock(); slotRename(); slotPick(n); }
         out.kept = C() === before && mktOn === 'nse'; out.names = Object.keys(cleanStratNames(state.stratNames) || {}).length;
-        // Five saves on Indian next to the five crypto ones, the sixth is refused.
+        // Six saves on Indian next to the five crypto ones; the sixth is cleared again.
         state.ui.sigSlotOn = { trendline: 3 }; out.at = [];
         for (const t of ['1R', '1.5R', '2R', '2.5R', '3R', '1R']) { state.ui.sigTgt = t; slotSave(); out.at.push(slotPicked('trendline')); state.ui.sigSlotOn = {}; }
+        state.ui.sigSlotOn = { trendline: 21 }; slotClear(); slotClear();
+        // Filled up (v.474): ten in each market, the eleventh is refused, and the five crypto ones stay.
+        const J0 = J(state.sigSlots); out.ten = [];
+        for (const mk of ['nse', 'crypto']) { mktOn = mk; state.ui.sigMarket = mk; for (let i = 0; i < 11; i++) { state.ui.sigSlotOn = {}; slotSave(); out.ten.push(slotPicked('trendline')); } out.ten.push('=' + slotFilled('trendline').length + '/' + slotPlaces('trendline').length); }
+        out.sync = J(cleanSlots(mergeState(JSON.parse(J(state)), JSON.parse(J(syncPayload(state)))).sigSlots)) === J(cleanSlots(state.sigSlots)); out.still10 = C() === before;
+        mktOn = 'nse'; state.ui.sigMarket = 'nse'; state.sigSlots = JSON.parse(J0); state.ui.sigSlotOn = {};
         out.still = C() === before; out.mk = slotsOf('trendline').slice(5, 10).map(x => x && x.cfg.sigMarket + x.cfg.sigTgt).join(); out.n = slotsOf('trendline').filter(Boolean).length; out.bot = bot() === b0;
         slotPick(7); return out;
       });
       check(safe.kept && safe.names === 0, W + 'Indian cannot star, clear, lock, rename or open a crypto one: ' + JSON.stringify(safe));
-      check(safe.still && safe.at.join() === '6,7,8,9,10,0' && safe.mk === 'nse1R,nse1.5R,nse2R,nse2.5R,nse3R' && safe.n === 10, W + 'five Indian saves beside five crypto ones: ' + JSON.stringify(safe));
+      check(safe.still && safe.at.join() === '6,7,8,9,10,21' && safe.mk === 'nse1R,nse1.5R,nse2R,nse2.5R,nse3R' && safe.n === 10, W + 'five Indian saves beside five crypto ones: ' + JSON.stringify(safe));
+      check(safe.ten.join() === '21,22,23,24,25,0,0,0,0,0,0,=10/10,11,12,13,14,15,0,0,0,0,0,0,=10/10' && safe.sync && safe.still10, W + 'ten places in each market: ' + JSON.stringify([safe.ten, safe.sync, safe.still10]));
       check(safe.bot, W + 'the live bot\'s settings changed');
       await page.waitForTimeout(200); m = await menu();
-      check(m.at === '6,7,8,9,10' && /^Saved 2/.test(m.btn) && !/Empty/.test(m.names), W + 'the Indian menu: ' + JSON.stringify(m));
+      check(m.at === '6,7,8,9,10,21' && /^Saved 2/.test(m.btn) && /\| \+ Empty place 6$/.test(m.names), W + 'the Indian menu: ' + JSON.stringify(m));
       // Its own star, lock, rename and clear work, on it alone.
       const own = await page.evaluate(() => { const C = () => JSON.stringify(slotsOf('trendline').slice(0, 5)), b = C(); slotStar(7); slotLock(); slotRename(); const x = slotsOf('trendline')[6], nm = slotName('trendline', 7); slotLock(); slotPick(10); slotClear(); slotClear(); return [x.star, x.lock, nm, !slotsOf('trendline')[9], C() === b, slotPicked('trendline')].join(); });
       check(own === 'true,true,Renamed,true,true,10', W + 'an Indian one\'s own buttons: ' + own);
@@ -17098,11 +17105,11 @@ async function slotMarketRun(seed) {
       await go('nse', 'fib'); m = await menu(); check(m.at === '2,6,7,8,9' && m.names === ['Fib 2R'].concat(EMPTY.slice(1)).join(' | '), W + 'an older Indian save, known by its channel: ' + JSON.stringify(m));
       // Crypto again: as it was, its picked place its own, and its Fib tab has five places though an Indian one holds place 2.
       await go('crypto', 'trendline'); m = await menu(); l = await lists();
-      check(m.names === TL && m.at === '1,2,3,4,5' && m.tag === '1' && await page.evaluate(() => slotPicked('trendline') < 6), W + 'crypto after all that: ' + JSON.stringify(m));
+      check(m.names === TL + ' | + Empty place 6' && m.at === '1,2,3,4,5,11' && m.tag === '1' && await page.evaluate(() => slotPicked('trendline') < 6), W + 'crypto after all that: ' + JSON.stringify(m));
       check(l.cols === '0,1,2,3,4,5' && l.rest === 'fib:1,fib:3' && l.five === 'All my 5 saved strategies' && l.mix === 't1,t2,t3,t4,t5,f1,f3' && l.bot === BOT, W + 'lists on crypto: ' + JSON.stringify(l));
       await go('crypto', 'fib');
       const fib = await page.evaluate(() => { const at = []; for (const t of ['1.5R', '2R', '2.5R', '1R']) { state.ui.sigSlotOn = {}; state.ui.sigTgt = t; slotSave(); at.push(slotPicked('fib')); } const x = slotsOf('fib')[1]; return at.join() + ' ' + (x.cfg.sigChan === 'NSE 1D' && x.lock) + ' ' + slotPlaces('fib').join(); });
-      check(fib === '4,5,11,0 true 1,3,4,5,11', W + 'crypto Fib has five of its own: ' + fib);
+      check(fib === '4,5,11,12 true 1,3,4,5,11,12,13', W + 'crypto Fib has places of its own: ' + fib);
       // A device on the build before this one: it reads and writes places 1-5 only. Whatever it sends, no save is lost, and its own newer
       // save, lock and star still arrive.
       const old = await page.evaluate(() => {
@@ -17124,7 +17131,7 @@ async function slotMarketRun(seed) {
     } catch (e) { errs.push(W + 'threw: ' + e.message.split('\n')[0]); }
     await ctx.close();
   }
-  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Saved strategies: each market has its own five, neither touches the other, an older build loses none');
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Saved strategies: each market has its own ten, neither touches the other, an older build loses none');
   errs.forEach(e => { console.log('     ' + e); failures.push('saved per market: ' + e); });
 }
 
