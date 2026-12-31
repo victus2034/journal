@@ -9,6 +9,7 @@
 //   money     Delta deposits / withdrawals the import logged; CoinDCX wallet
 //             money no trade explains, two runs in a row
 //   problems  an import failing two runs in a row, then once when it works again
+//   searches  a Best settings search in the journal starting and ending (search-alert.mjs, not the imports)
 // ntfy.sh passes them to Apple's push service, so an iPhone gets them with the
 // app closed. Anyone who knows the topic could read them, so it is long and
 // random, and the journal can make a new one.
@@ -26,7 +27,7 @@ export function pushConfig(data, env = process.env) {
   if (!p || typeof p !== 'object' || Array.isArray(p) || p.on === false || !TOPIC_RE.test(String(p.topic || ''))) return null;
   return {
     topic: String(p.topic), base: String(env.NTFY_URL || 'https://ntfy.sh').replace(/\/+$/, ''),
-    trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false
+    trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false, searches: p.searches !== false
   };
 }
 
@@ -35,8 +36,17 @@ export function pushConfig(data, env = process.env) {
 export async function sendPush(cfg, msg) {
   const body = { topic: cfg.topic, title: String(msg.title).slice(0, 120), message: String(msg.message || msg.title).slice(0, 1500), priority: msg.priority || 3 };
   if (msg.tags && msg.tags.length) body.tags = msg.tags;
+  if (msg.delay) body.delay = msg.delay;       // delivered later ("15m") ...
+  if (msg.seq) body.sequence_id = msg.seq;     // ... unless one with the same id replaces it, or dropPush takes it back
   try {
     const r = await fetch(cfg.base + '/', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'victus-journal-import' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+    return r.ok ? '' : `ntfy answered ${r.status}`;
+  } catch (e) { return `could not reach ntfy (${String((e && e.message) || e).slice(0, 80)})`; }
+}
+// Takes back a message that is still waiting (sent with seq and delay).
+export async function dropPush(cfg, seq) {
+  try {
+    const r = await fetch(`${cfg.base}/${cfg.topic}/${seq}`, { method: 'DELETE', headers: { 'User-Agent': 'victus-journal-import' }, signal: AbortSignal.timeout(10000) });
     return r.ok ? '' : `ntfy answered ${r.status}`;
   } catch (e) { return `could not reach ntfy (${String((e && e.message) || e).slice(0, 80)})`; }
 }

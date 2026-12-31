@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.472">
+  <meta name="app-version" content="2026-12-31.473">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3938,7 +3938,7 @@
               <span id="pushBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Off</span>
             </div>
             <p class="text-slate-400 text-[11px] leading-relaxed">
-              A push on your iPhone or iPad when your server's import finds trades that opened or closed, money moved in or out, or an import stops working. Free, through the ntfy app (no account). They come with each import run, so within about 15 minutes; trades of the live bot in 2 to 5.
+              A push on your iPhone or iPad when your server's import finds trades that opened or closed, money moved in or out, or an import stops working. Free, through the ntfy app (no account). They come with each import run, so within about 15 minutes; trades of the live bot in 2 to 5. A Best settings search tells you when it starts and ends, in about half a minute.
             </p>
             <div id="pushBox" class="space-y-2.5"></div>
             <p id="pushStatus" class="text-[11px] leading-relaxed text-slate-400"></p>
@@ -9225,12 +9225,13 @@
     const PUSH_KINDS = [
       { k: "trades", label: "New trades", hint: "trades that opened on CoinDCX, and closed on CoinDCX or Delta, with the P&L" },
       { k: "money", label: "Money in / out", hint: "Delta deposits and withdrawals; CoinDCX wallet money no trade explains" },
-      { k: "problems", label: "Import problems", hint: "an import failing two runs in a row, and when it works again" }
+      { k: "problems", label: "Import problems", hint: "an import failing two runs in a row, and when it works again" },
+      { k: "searches", label: "Best settings searches", hint: "a search started, is complete, failed, was stopped or was cut off" }
     ];
     function cleanPush(p) {
       if (!p || typeof p !== "object" || Array.isArray(p)) return null;
       const topic = PUSH_TOPIC_RE.test(String(p.topic || "")) ? String(p.topic) : "";
-      const o = { topic, on: !!topic && p.on !== false, trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false };
+      const o = { topic, on: !!topic && p.on !== false, trades: p.trades !== false, money: p.money !== false, problems: p.problems !== false, searches: p.searches !== false };
       if (typeof p.updatedAt === "string" && p.updatedAt) o.updatedAt = p.updatedAt.slice(0, 40);
       return o;
     }
@@ -23058,6 +23059,57 @@
       } else if (!on && bsHeld) { bsHeld(); bsHeld = null; }
     }
     window.addEventListener("pagehide", () => { if (BS.all && BS.all.running || BS.lone) bsBeat(false); });
+    // ---- Phone alerts of a search (lakky, 2026-12-31: "whenever a best settings search is start give an alert and same for ... complete
+    // and if something happens") ----
+    // ntfy takes nothing from a web page, so each one starts the sync repo's search-alert.yml (tools/search-alert.mjs). The start also leaves
+    // a "no sign of life" message waiting at ntfy for 15 minutes; a beat every 8 moves it on and the end takes it back. So a browser that dies
+    // is told too. Closing or refreshing the page says so at once; a page that died says so when the journal is opened again before that.
+    const BS_TELL_WF = "/actions/workflows/search-alert.yml", BS_TELL_KEY = "vj.bsTell", BS_TELL_BEAT = 8 * 60e3, BS_TELL_WATCH = 15 * 60e3;
+    let bsTold = null, bsTellEvery = 30e3;
+    function bsTellOn() { return pushOn() && state.push.searches !== false && syncReady() && !syncCfg().guest; }
+    function bsTellSend(t, kind, text) {
+      t.at = Date.now();
+      return syncApi(BS_TELL_WF + "/dispatches", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: syncCfg().branch || "main", inputs: { kind, id: t.id, what: t.what, text: String(text || "").slice(0, 900) } }) })
+        .then(r => r.ok ? "" : r.status === 404 ? "search-alert.yml is missing in " + syncCfg().repo : r.status === 401 || r.status === 403 ? "the sync token needs Actions: Read and write" : "GitHub answered " + r.status, () => "GitHub could not be reached");
+    }
+    // One after the other, so GitHub runs them in this order.
+    function bsTellNext(t, kind, text) {
+      return t.line = (t.line ? t.line.then(() => bsTellSend(t, kind, text)) : bsTellSend(t, kind, text)).then(why => { if (why && !t.warned) { t.warned = true; toast("Phone alert not sent: " + why); } });
+    }
+    function bsTellMark(t) { try { if (t) localStorage.setItem(BS_TELL_KEY, JSON.stringify({ id: t.id, what: t.what, at: t.at, t: Date.now() })); else localStorage.removeItem(BS_TELL_KEY); } catch (e) { /* the waiting message tells it */ } }
+    // A search this device was on when its page died: told now, if the waiting message has not come yet. Its lock says if another tab still runs it.
+    async function bsTellLost() {
+      let m = null; try { m = JSON.parse(localStorage.getItem(BS_TELL_KEY)); } catch (e) { /* none */ }
+      if (!m || !m.id || bsTold && bsTold.id === m.id) return;
+      let live = Date.now() - m.t < 180e3;
+      try { if (navigator.locks) live = (await navigator.locks.query()).held.some(x => x.name === "vj.tell." + m.id); } catch (e) { /* by its age */ }
+      if (live) return;
+      try { if (JSON.parse(localStorage.getItem(BS_TELL_KEY)).id === m.id) bsTellMark(null); } catch (e) { return; }   // gone: another tab told it
+      if (bsTellOn() && Date.now() - m.at < BS_TELL_WATCH - 60e3) await bsTellSend({ id: String(m.id), what: String(m.what || "") }, "cut", "The browser closed the page before the search ended, most often out of memory.");
+    }
+    // How it ended, from its result (bsAllRow; none: it was stopped).
+    function bsTellEnd(row, took) {
+      const mins = took < 60e3 ? "under a minute" : Math.round(took / 60e3) + " min";
+      if (!row) return ["stop", "Stopped after " + mins + ", with no result."];
+      if (row.err) return row.err === "too few alerts" || row.err === "no result" ? ["none", row.err === "no result" ? "No mix of settings fits, after " + mins + "." : "Too few alerts to search."] : ["fail", "After " + mins + ": " + row.err];
+      const s = row.st || {}, best = (row.n ? row.n + " of " + row.total + " searches done. " : "") + "Best mix: " + (s.n ? rfmt(s.tot) + " on " + cxN(s.n, "trade") + " (" + rfmt(s.avg) + " a trade)" : "no trades") + (row.v && row.v.badge ? ", " + row.v.badge : "") + ".";
+      return row.stopped ? ["stop", "Stopped after " + mins + ". " + best] : ["done", best + " Took " + mins + "."];
+    }
+    // Runs a search with its alerts. run gives back the result's row.
+    async function bsTell(name, run) {
+      if (!bsTellOn()) return run();
+      bsTellLost();
+      const t0 = Date.now(), t = bsTold = { id: t0.toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, "0"), what: name + " · " + bsPastView(sigKind(), state.ui), at: t0, line: null };
+      let free = null; const held = new Promise(res => { free = res; });
+      try { if (navigator.locks) navigator.locks.request("vj.tell." + t.id, () => held).catch(() => {}); } catch (e) { /* none here */ }
+      bsTellNext(t, "start", "Started " + new Date(t0).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."); bsTellMark(t);
+      const tick = setInterval(() => { if (Date.now() - t.at >= BS_TELL_BEAT) bsTellNext(t, "beat"); bsTellMark(t); }, bsTellEvery);
+      let end = null;
+      try { end = bsTellEnd(await run(), Date.now() - t0); }
+      catch (e) { end = ["fail", String(e && e.message || e)]; throw e; }
+      finally { clearInterval(tick); bsTold = null; bsTellMark(null); bsTellNext(t, end[0], end[1]); free(); }
+    }
+    window.addEventListener("pagehide", () => { if (!bsTold) return; bsTellSend(bsTold, "cut", "The page was closed or refreshed before the search ended."); bsTold.at = 0; bsTellMark(null); });
     // Before a helper starts: BTC's candles (at most 10 s) and the prices, so each starts with a copy and none reads them again.
     async function bsWarm() {
       BS.prog = { evals: 0, reads: 0, step: "Reading 15-minute prices", t0: Date.now(), at: Date.now(), took: {}, plan: null, f: null };
@@ -23109,7 +23161,10 @@
     // Find best settings: one search with your options.
     async function bsGo() {
       if (BS.busy || BS.all && BS.all.running) return;
-      if (!bsAway()) { await bsRun(); bsPastOne(); return; }
+      await bsTell("One search", bsGoRun);
+    }
+    async function bsGoRun() {
+      if (!bsAway()) { await bsRun(); bsPastOne(); return bsAllRow(BS.res); }
       let sig = bsSig(); const job = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null;
       bsFresh(); BS.busy = true; if (plOn()) plBsOpen("best");
       let got = null, h = null, hs = [];
@@ -23144,15 +23199,18 @@
         }
       } finally { end(); bsHold(false); BS.busy = false; BS.prog = null; BS.died = 0; }
       if (!got && mkt !== mktOn) { toast("The search was stopped: Crypto / Indian was switched"); renderBestCard(); return; }
-      if (got) { renderBestCard(); return; }
+      if (got) { renderBestCard(); return bsAllRow(got.res); }
       if (BS.stop) { renderBestCard(); return; }
-      await bsRun(); bsPastOne();
+      await bsRun(); bsPastOne(); return bsAllRow(BS.res);
     }
     // Perfect has one way to search, so the search kinds are compared on Better than mine then.
     const bsModeRank = k => k === "perfect" ? "up" : k;
     // on: a kept run that did not get to its end (Past results): its rows stay, the others are searched.
     async function bsRunAll(on) {
       if (BS.busy || BS.all && BS.all.running) return;
+      await bsTell("Every way", () => bsRunAllRun(on));
+    }
+    async function bsRunAllRun(on) {
       const uiOpt = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null; if (on) state.ui.bsOpt = on.opt ? JSON.parse(JSON.stringify(on.opt)) : null;
       const raw0 = state.ui.bsOpt ? JSON.parse(JSON.stringify(state.ui.bsOpt)) : null, o0 = bsOpt(), mine = o0.mode + "|" + o0.rank;
       const ways = BS_RANKS_WAY().map(x => ({ grp: "rank", k: x.k, label: x.label, mode: o0.mode, rank: x.k })).concat(BS_MODES.map(m => ({ grp: "mode", k: m.k, label: m.label, mode: m.k, rank: bsModeRank(o0.rank) })));
@@ -23217,6 +23275,9 @@
         else if (past.mine) { try { bsShow(past.mine); all.running = true; await bsWarmCtx(); } catch (e) { if (!BS.ctx) BS.res = null; } finally { all.running = false; } }
         save(); renderBestCard();
       }
+      // For the phone alert: its best row, how many searches ended.
+      const rows = all.rows.filter(x => x.st), one = rows.length ? bsWayPick(rows).row || rows[0] : null, n = all.rows.filter(x => !x.stopped).length;
+      return one ? Object.assign({}, one, { n, total: all.total, stopped: !!all.stop }) : all.stop ? null : { err: (all.rows.find(x => x.err) || {}).err || all.helperErr || "no result" };
     }
     // ---- Past results (v.380, lakky 2026-12-24: "add an option to view previous backtest data so i dont have to do it again") ----
     // Every search that ends is kept on this device (IndexedDB), and Compare every way after each of its searches: a page that closes or
@@ -33679,7 +33740,8 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
-      { v: '2026-12-31.472', pr: 376, title: 'Best settings: "Yours now" is really yours', pts: ['Fixed: with options ticked under What may change, Best settings showed the first ticked option as your setting (Exit at 1.5R while you had 2.5R), so "Yours now" and its Net R did not match Compare. It now reads your own settings. Search again to see it.'] },
+      { v: '2026-12-31.473', pr: 376, title: 'Best settings: "Yours now" is really yours', pts: ['Fixed: with options ticked under What may change, Best settings showed the first ticked option as your setting (Exit at 1.5R while you had 2.5R), so "Yours now" and its Net R did not match Compare. It now reads your own settings. Search again to see it.'] },
+      { v: '2026-12-31.472', pr: 374, title: 'Best settings alerts on your phone', pts: ['With Phone Alerts on, your phone tells you when a Best settings search starts, when it is complete (with the best mix), and when it fails, is stopped or is cut off. Run every way sends one at the start and one at the end.', 'If you close or refresh the page, the alert comes at once. If the browser dies or the laptop sleeps, it comes in about 15 minutes.', 'Turn it off under Settings → Connections → Phone Alerts → Best settings searches.'] },
       { v: '2026-12-31.471', pr: 375, title: 'Phone alert when a trade opens', pts: ['Until now the phone only heard about trades that closed. Now it also gets one when a trade opens on CoinDCX, yours or the live bot\'s: coin, buy or sell, size, price, and the stop if it is the bot\'s.', 'Auto trade → Period All counted the 2020 to 2023 alerts too when the Trendline or Fib tab had read them before. It starts in April 2023 again, whatever you opened first.', 'That was behind the last "Journal check: 1 number looks wrong" message.'] },
       { v: '2026-12-31.470', pr: 373, title: 'Trade Inspector: why it closed, R, fees and funding', pts: ['New Exit reason box: SL hit, TP hit, SL shift, Trail TP, time exit or closed outside the bot. Bot trades read it from the bot\'s own log, others work it out from the exit price.', 'It also says when there was sudden volume as the trade closed (3x the usual or more).', 'R in trade has its own box beside Risk result and now shows for CoinDCX trades too. Funding sits beside Fees.'] },
       { v: '2026-12-31.469', pr: 372, title: 'Best settings aims past your limits', pts: ['A limit is now the least it accepts, not what it aims for. With 9R a month it goes for the most it can find and comes down to 9R only if nothing makes more. Max DD under 25R: the smallest first, up to 25R only if it must.', 'The same for losing streak, win rate, max fall, trade frequency, longest wait and months in profit. Net R a month counts as much as all the others together, so a safe mix that earns little cannot win.', 'New line in the answer, Past your limits: what you asked, what the best mix does, and the furthest any mix got. Set up → Limits → Aim past them turns it off. Least Net R has 12R and 15R too.'] },
@@ -34116,6 +34178,7 @@
       signalsReady.catch(() => {}).then(() => setTimeout(() => (sigAutoP || Promise.resolve()).then(() => autoRefreshAlerts(!sentStored && sigIdbOk)), (state.signals || []).length ? 2500 : 300)); // none here: at once
       setTimeout(() => importReadsKick(true), 3800);
       setTimeout(cdxKick, 4000);
+      setTimeout(bsTellLost, 4500);
       setTimeout(botOrdersKick, 3000); // the live bot's orders: which trades are Auto
       setTimeout(() => botSetKick(true), 3500); // the bot settings file: added / removed strategies saved on another device
       // A key saved by the earlier in-page CoinDCX import (CoinDCX never answered
