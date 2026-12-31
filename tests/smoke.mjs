@@ -11264,6 +11264,21 @@ async function marketSwitchRun(seed) {
     await page.evaluate(() => mktPick('crypto')); await idle();
     v = await look();
     check(v.on === 'crypto' && v.list === 'BTCUSD:1D ETHUSD:4H' && v.tags === 'BTCUSD,INFY', 'and back: ' + JSON.stringify(v));
+    // v.484: the market left stays in memory (a computer), so a switch reads nothing; another tab's save drops it; the device gives the same.
+    const kept = await page.evaluate(async () => {
+      const all = () => state.signals.map(g => JSON.stringify(g)).sort().join(), room = mktRoom(), out = [room, mktPark && mktPark.m];
+      mktPick('nse'); const at = [signalsLoaded, !mktBusy, all()], was = state.signals;
+      mktPick('crypto'); mktPick('nse'); out.push(at[0] && at[1], state.signals === was);
+      mktPick('crypto'); sigChannel.onmessage(); out.push(mktPark); await new Promise(r => setTimeout(r, 300));
+      mktPick('nse'); out.push(!!mktBusy); await mktBusy; out.push(all() === at[2] && at[2].length > 10);
+      mktPick('crypto'); mktPark = null; await mktAhead(); out.push(mktPark && mktPark.m + mktPark.list.length);
+      const del = state.ui.sigDel; state.ui.sigDel = { 'nse|trendline|1D': [['', '9999']] }; mktPick('nse'); out.push(state.signals.map(g => g.symbol).join()); state.ui.sigDel = del; mktPark = null;
+      return out;
+    });
+    check(JSON.stringify(kept) === '[true,"nse",true,true,null,true,true,"nse2","WIPRO"]', 'the kept market: ' + JSON.stringify(kept));
+    await page.evaluate(() => { document.querySelector('.mkt-sw [data-mkt="crypto"]').click(); });
+    check(await page.evaluate(() => document.querySelector('.mkt-sw [data-mkt="crypto"]').getAttribute('aria-pressed')) === 'true', 'a tap turns the button at once');
+    await page.waitForFunction(() => mktOn === 'crypto', null, { timeout: 4000 }); await idle();
     // 2020: read when the Period reaches it, seen by the tab, never by a search.
     const old = async mode => { await page.evaluate(m => { state.ui.sigPeriod = { mode: m, from: '', to: '' }; renderSignalsTable(); }, mode); await idle(); await page.waitForFunction(() => sigView.pairs.length > 2, null, { timeout: 6000 }).catch(() => {}); return page.evaluate(() => [sigView.pairs.map(p => p.signal.date.slice(0, 4) + p.signal.timeframe).sort().join(), bsRaw('trendline').length]); };
     const yr = new Date(now - 5 * D).toISOString().slice(0, 4), a = await old('all'), b = await old('60m'), c = await old('36m');
