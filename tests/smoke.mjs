@@ -107,6 +107,23 @@ const workHidden = page => {
 browser.newContext = async o => {
   const c = await newCtxRaw(o), old = OLD_LOOK.has(running.getStore());
   await c.addInitScript(old => { window.__scannerOpen = true; window.__sigAllRows = true; if (old) window.__oldLook = true; }, old);
+  // The numbers on top of Signals in one line of words, as the checks by hand read them: the six tiles off the screen, then
+  // what the exit in use is called and how many alerts have prices.
+  await c.addInitScript(old => {
+    window.tStrip = () => {
+      const one = t => String(t || '').replace(/\s+/g, ' ').trim();
+      if (old) return one(document.getElementById('sigEdgeStrip').innerText);
+      const P = sigView.pairs, T = {}, minus = t => t.replace(/−/g, '-');
+      document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { T[one(d.querySelector('.pl-l').textContent)] = [one(d.querySelector('b').textContent), one((d.querySelector('.pl-s') || {}).textContent)]; });
+      const v = k => T[k] ? minus(T[k][0]) : '—', fill = P.filter(x => tgtFilled(x) === true).length, no = P.filter(x => tgtFilled(x) === false).length;
+      let out = one((document.getElementById('sigEdgeStrip') || {}).textContent) + ' Total R ' + v('Net result') + ' Average R ' + v('Avg trade') + ' Win rate ' + v('Win rate') + ' ' + (T['Win rate'] ? minus(T['Win rate'][1]).replace(/(\d+) W · (\d+) L.*/, '$1W / $2L') : '')
+        + ' Max drawdown ' + v('Max drawdown') + ' Alerts ' + P.length + ' Filled ' + fill + ' ' + no + ' no fill · ' + (P.length - fill - no) + ' waiting Profit factor ' + v('Profit factor');
+      const tg = sigTgt(), mv = sigStopMove(), tr = sigTrail(), sl = sigSlOn(), px = sigPart(), ee = sigEarlyOn(), nf = sigNoFee();
+      if (tg) out += ' What if every alert exited at ' + tg.k + ' (' + (tg.wide ? wideLabel(tg.wide) + ', ' : '') + (ee ? earlyLabel(ee) + ', ' : '') + (sl ? sl.label + ', ' : '') + (mv ? mv.label : tr ? 'no Move SL' : sl ? 'no breakeven' : 'same stop, no breakeven') + (tr ? ', ' + tr.label : '') + (px ? ', ' + px.label : '') + ', ' + holdTxt() + (nf ? ', no fees' : '') + ') · ' + tgtCoverNote(P).text;
+      else if (nf) out += ' No fees';
+      return one(out);
+    };
+  }, old);
   if (!old) { const make = c.newPage.bind(c); c.newPage = async () => workHidden(await make()); }
   return c;
 };
@@ -1097,7 +1114,7 @@ async function coindcxRun(seed) {
       switchTab('signals'); renderAll();
       const text = id => document.getElementById(id).innerText.replace(/\s+/g, ' ');
       return { t: t && [t.rep, t.symbol, t.direction, +t.entry.toFixed(6), +t.exit.toFixed(6), t.qty, t.date, t.time], r: myOutcome(p) && myOutcome(p).r, orf: !!q.trade,
-        strip: text('sigEdgeStrip'), vs: text('sigVsMine'), orphans: text('signalsTableBody'),
+        strip: tStrip(), vs: text('sigVsMine'), orphans: text('signalsTableBody'),
         refused: [btPrices({ closed: true, carried: false, start: D + ' 10:05:00', end: D + ' 14:00:00' }, [{ at: D + ' 10:05:00', side: 'buy', price: 12, qty: 100 }, { at: D + ' 14:00:00', side: 'sell', price: 12.1, qty: 60 }]),
           btPrices({ closed: true, carried: true, start: D + ' 10:05:00', end: D + ' 14:00:00' }, [{ at: D + ' 10:05:00', side: 'buy', price: 12, qty: 100 }, { at: D + ' 14:00:00', side: 'sell', price: 12.1, qty: 100 }])] };
     }, [D]);
@@ -3651,7 +3668,7 @@ async function worstSpanRun(seed) {
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const card = (sel) => page.evaluate(sel => { const el = document.querySelector(sel); return el ? { t: el.innerText.replace(/\s+/g, ' ').trim(), tip: el.title, btn: el.getAttribute('role') } : null; }, sel);
   const view = () => page.evaluate(() => { const t = id => (document.getElementById(id) || {}).innerText || ''; const p = state.ui.sigPeriod;
-    return { p: [p.mode, p.from, p.to, !!p.worst], strip: t('sigEdgeStrip').replace(/\s+/g, ' '), note: t('sigWorstNote').replace(/\s+/g, ' '), sum: t('sigWhichSum'),
+    return { p: [p.mode, p.from, p.to, !!p.worst], strip: tStrip(), note: t('sigWorstNote').replace(/\s+/g, ' '), sum: t('sigWhichSum'),
       inputs: [document.getElementById('sigCustomFrom').value, document.getElementById('sigCustomTo').value], wide: document.documentElement.scrollWidth }; });
   try {
     await page.clock.setFixedTime(new Date('2026-12-01T12:00:00+05:30'));   // its dates read without a year this year
@@ -3928,12 +3945,12 @@ async function sigRedesignRun(seed) {
       Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'alerts', mktFilter: '', sigTgt: '', sigNoFee: false,
         sigStop: { mode: 'off' }, sigTrail: { on: false }, sigHold: 'tp', sigCoins: '', sigCoinRank: 'cap', sigCoinPicks: undefined, sigFold: {}, sigLvl: '' });
       switchTab('signals'); renderAll();
-      const alerts = () => text('sigEdgeStrip').match(/Alerts (\d+)/)[1];
+      const alerts = () => tStrip().match(/Alerts (\d+)/)[1];
       out.all = alerts();
       out.panels = [!!document.querySelector('#sigWhichPanel #sigPeriodBar'), !!document.querySelector('#sigRulesPanel #sigTgtBar'), !!document.querySelector('#sigWhichPanel #sigCoinBar')];
       document.querySelector('#sigCoinBar button[data-coins="top3"]').click();
       state.ui.coinNames = true; renderSignalsTable();
-      out.top3 = [alerts(), text('sigCoinList'), /Total R \+7\.00R/.test(text('sigEdgeStrip')), text('sigWhichSum'), text('sigPeriodHint')];
+      out.top3 = [alerts(), text('sigCoinList'), /Total R \+7\.00R/.test(tStrip()), text('sigWhichSum'), text('sigPeriodHint')];
       document.getElementById('sigCoinRank').value = 'alerts'; document.getElementById('sigCoinRank').dispatchEvent(new Event('change'));
       out.byAlerts = [alerts(), text('sigCoinList')];
       setSigCoinRank('cap');
@@ -4614,7 +4631,7 @@ async function coinVenueRun(seed) {
         sigStop: { mode: 'off' }, sigTrail: { on: false }, sigHold: 'tp', sigCoins: '', sigCoinRank: 'cap', sigCoinPicks: undefined, sigFold: {}, sigLvl: '' });
       switchTab('signals'); renderAll();
       const out = { buttons: [...document.querySelectorAll('#sigCoinBar button[data-coins]')].map(b => b.innerText).join(), assets: [...document.querySelectorAll('#sigAssetBar button[data-asset]')].map(b => b.innerText.replace(/\s+/g, ' ')).join() };
-      const read = () => [text('sigEdgeStrip').match(/Alerts (\d+)/)[1], (text('sigEdgeStrip').match(/Total R ([+-][\d.]+R)/) || [])[1], text('sigCoinTest'), text('sigWhichSum'), text('sigPeriodHint')];
+      const read = () => [tStrip().match(/Alerts (\d+)/)[1], (tStrip().match(/Total R ([+-][\d.]+R)/) || [])[1], text('sigCoinTest'), text('sigWhichSum'), text('sigPeriodHint')];
       const asset = k => document.querySelector('#sigAssetBar button[data-asset="' + k + '"]').click(), coins = k => document.querySelector('#sigCoinBar button[data-coins="' + k + '"]').click();
       out.all = read();
       asset('crypto'); out.crypto = read();
@@ -4738,9 +4755,9 @@ async function marketFilterRun(seed) {
     }, PLAN);
     const read = () => page.evaluate(() => {
       const t = id => ((document.getElementById(id) || {}).innerText || '').replace(/\s+/g, ' ');
-      const m = t('sigEdgeStrip').match(/Alerts (\d+)/), r = t('sigEdgeStrip').match(/Total R ([+-][\d.]+R)/);
+      const m = tStrip().match(/Alerts (\d+)/), r = tStrip().match(/Total R ([+-][\d.]+R)/);
       const empty = document.getElementById('sigEmpty');
-      return { n: m ? +m[1] : null, r: r ? r[1] : '', empty: empty ? empty.dataset.why : '', emptyTxt: empty ? empty.innerText.replace(/\s+/g, ' ') : '', dashes: /Win rate — /.test(t('sigEdgeStrip')),
+      return { n: m ? +m[1] : null, r: r ? r[1] : '', empty: empty ? empty.dataset.why : '', emptyTxt: empty ? empty.innerText.replace(/\s+/g, ' ') : '', dashes: /Win rate — /.test(tStrip()),
         market: [...document.querySelectorAll('#sigMarketBar button')].map(b => b.innerText.replace(/\s+/g, ' ')).join(), chans: [...document.querySelectorAll('#sigChanSel option')].map(o => o.innerText),
         chan: state.ui.sigChan, assetsOn: !document.getElementById('sigAssetWrap').classList.contains('hidden'), coinsOn: !document.getElementById('sigCoinWrap').classList.contains('hidden'),
         grey: [...document.querySelectorAll('#sigCoinBar button[aria-disabled]')].map(b => b.dataset.coins).join(), coins: state.ui.sigCoins, note: t('sigCoinNote'), warn: t('sigCoinWarn'), sum: t('sigWhichSum'),
@@ -7141,7 +7158,7 @@ async function iphoneRun(seed) {
             const small = [...document.querySelectorAll('#accountsBar button, .seg button, [id$="Bar"] > button.py-1, #view-analysis button.py-0\\.5, #view-signals button.py-0\\.5')]
               .filter(shown).filter(el => el.getBoundingClientRect().height < 31.5).map(el => (el.closest('[id]') || {}).id + ' "' + el.innerText.trim().slice(0, 12) + '" ' + Math.round(el.getBoundingClientRect().height));
             // Rows in a sideways scroller: no cell's text wraps to a second line.
-            const tall = [...document.querySelectorAll('.overflow-x-auto table td')].filter(shown).filter(td => getComputedStyle(td).whiteSpace !== 'nowrap').length;
+            const tall = [...document.querySelectorAll('.overflow-x-auto table td')].filter(shown).filter(td => { const g = document.createRange(); g.selectNodeContents(td); return getComputedStyle(td).whiteSpace !== 'nowrap' && g.getBoundingClientRect().height > 30; }).length;
             return { over: document.documentElement.scrollWidth - vw, zoom, small, tall };
           });
           const where = name + ' ' + tab + '/' + k;
@@ -7164,19 +7181,20 @@ async function iphoneRun(seed) {
       }
       // Header: sticky on iPad / desktop; on a phone two short lines that scroll away, clear of the status bar.
       const h = await page.evaluate(() => { switchTab('dashboard'); window.scrollTo(0, 0); const hd = document.querySelector('header'), r = hd.getBoundingClientRect(), cs = getComputedStyle(hd);
-        const bal = document.querySelector('.hdr-balbox').getBoundingClientRect(), logo = document.querySelector('.hdr-left img').getBoundingClientRect(), books = document.getElementById('accountsBar').getBoundingClientRect();
-        return { pos: cs.position, h: r.height, pt: parseFloat(cs.paddingTop), sameLine: Math.abs((bal.top + bal.bottom) / 2 - (logo.top + logo.bottom) / 2) < 6, booksTop: books.top, balRight: bal.right, vw: document.documentElement.clientWidth,
+        const bar = document.getElementById('c2Top'), b = bar.getBoundingClientRect(), bal = document.querySelector('#c2Top>.c2-r').getBoundingClientRect(), name = document.getElementById('c2Page').getBoundingClientRect(), logo = document.querySelector('.hdr-left img').getBoundingClientRect();
+        return { pos: hd.checkVisibility() ? cs.position : 'hidden', bar: getComputedStyle(bar).position, h: b.height, pt: parseFloat(getComputedStyle(bar).paddingTop), nameTop: name.top, page: document.querySelector('#view-dashboard .pagehead').getBoundingClientRect().top - b.bottom, sameLine: Math.abs((bal.top + bal.bottom) / 2 - (name.top + name.bottom) / 2) < 6, balRight: bal.right, vw: document.documentElement.clientWidth,
           cover: parseFloat(getComputedStyle(document.body, '::before').height) || 0, padL: parseFloat(getComputedStyle(document.body).paddingLeft), padB: parseFloat(getComputedStyle(document.body).paddingBottom), logoL: logo.left }; });
       if (phone) {
-        check(h.pos !== 'sticky' && h.pos !== 'fixed', name + ': header still sticks (' + h.pos + ')');
-        check(h.pt >= inset.top + 9, name + ': header top padding ' + h.pt + 'px under a ' + inset.top + 'px status bar');
+        check(h.bar === 'static' && (upright ? h.pos === 'hidden' : h.pos === 'fixed'), name + ': the top bar sticks, or the side menu is wrong: ' + JSON.stringify(h));
+        // v.487: the bar with the page's name, the account and the balance sat under the clock in the home-screen app.
+        check(h.pt === inset.top && h.nameTop >= inset.top + 6 && h.page >= 0, name + ': the top bar under a ' + inset.top + 'px clock: ' + JSON.stringify(h));
         check(h.cover === inset.top, name + ': status bar strip ' + h.cover + 'px, wanted ' + inset.top);
-        check(h.logoL >= inset.left, name + ': logo at x=' + h.logoL + ', under the notch (' + inset.left + 'px)');
+        check(upright || h.logoL >= inset.left, name + ': logo at x=' + h.logoL + ', under the notch (' + inset.left + 'px)');
         check(h.balRight <= h.vw - inset.right, name + ': balance runs to ' + h.balRight + ' past the notch');
       } else if (vp.width >= 1440) check(h.pos === 'fixed', name + ': sidebar header not fixed (' + h.pos + ')');
-      else check(h.pos === 'sticky', name + ': header no longer sticky (' + h.pos + ')');
+      else check(h.pos === 'fixed' && h.bar === 'static', name + ': the side menu is not fixed (' + h.pos + ')');
       if (upright) {
-        check(h.sameLine && h.h - h.pt <= 100, name + ': header not two short lines: ' + JSON.stringify(h));
+        check(h.sameLine && h.h - h.pt <= 60, name + ': the top bar is not one short line: ' + JSON.stringify(h));
         check(h.padB >= 68 + inset.bottom, name + ': page ends ' + h.padB + 'px above the bottom, tab bar + home bar need ' + (68 + inset.bottom));
         // Bottom tab bar clears the home bar; toasts sit above it.
         const nav = await page.evaluate(() => { toast('iPhone check'); const n = document.getElementById('mobileNav'), t = document.getElementById('toastContainer');
@@ -7755,7 +7773,7 @@ async function exitTargetRun(seed) {
     check(calls === 2, 'one candle read per crypto alert, none for NSE: ' + calls);
     // Pick 2R: the whole tab re-scores, and By outcome speaks in targets.
     await page.click('#sigTgtBar button[data-tgt="2R"]');
-    const v = await page.evaluate(() => ({ strip: document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '), out: document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '),
+    const v = await page.evaluate(() => ({ strip: tStrip(), out: document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '),
       on: document.querySelector('#sigTgtCmp tr[data-tgt="2R"]').className, kept: Object.keys(tgtCache()).length, keptLocal: localStorage.getItem('tapeAndTarget.sigTgt'),
       // Pure: a candle that touches both the target and the stop counts as the stop.
       both: tgtScore({ side: 'long', entry: 100, stop: 99, timeframe: '4H', date: '2026-10-01', time: '10:00' }, tgtWalk({ side: 'long', entry: 100, stop: 99, timeframe: '4H', date: '2026-10-01', time: '10:00' }, [{ time: 1790829000, high: 100.1, low: 99.95, close: 100 }, { time: 1790829900, high: 102.5, low: 98.5, close: 100 }], 15), { r: 2 }),
@@ -7768,18 +7786,18 @@ async function exitTargetRun(seed) {
     check(v.analysisSame === 0.9, 'outside Signals the scanner result stands: ' + v.analysisSame);
     // Without fees: each result gets its 0.0826% round trip back (NSE 0.1063%), in R = fee % / stop %.
     await page.click('#sigFeeBar button[data-nofee="1"]');
-    await page.waitForFunction(() => /no fees/.test(document.getElementById('sigEdgeStrip').innerText));
+    await page.waitForFunction(() => /no fees/.test(tStrip()));
     const rowsNf = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
     const wantNf = ['Scanner 2 50% +0.07R +0.03R 1.07 +0.07%', '1R 2 100% +1.30R +0.65R ∞ +1.30%', '1.5R 2 100% +1.80R +0.90R ∞ +1.80%', '2R best 2 100% +2.30R +1.15R ∞ +2.30%', '2.5R 2 50% -0.75R -0.37R 0.29 -0.75%', '3R 2 50% -0.75R -0.37R 0.29 -0.75%', '1% 2 100% +1.30R +0.65R ∞ +1.30%', '2% 2 100% +2.30R +1.15R ∞ +2.30%', '3% 2 50% -0.75R -0.37R 0.29 -0.75%'];
     check(JSON.stringify(rowsNf) === JSON.stringify(wantNf), 'compare rows without fees:\n       ' + rowsNf.join('\n       '));
-    const nf = await page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+    const nf = await page.evaluate(() => tStrip());
     check(/Total R \+2\.30R/.test(nf), '2R strip without fees: ' + nf);
     await page.click('#sigTgtNote button:last-child');
-    const nfScan = await page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+    const nfScan = await page.evaluate(() => tStrip());
     // 0.9826 - 0.9174 + 1.0063 (the NSE alert, 0.1063% fee) = 1.0715
     check(/Total R \+1\.07R/.test(nfScan) && /No fees/.test(nfScan), 'scanner results without fees: ' + nfScan);
     await page.click('#sigFeeBar button[data-nofee="0"]');
-    const back = await page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+    const back = await page.evaluate(() => tStrip());
     check(!/What if/.test(back) && /Total R \+0\.80R/.test(back), 'back to scanner: ' + back);
     const say = await bkSameNumbers(page, check, 'exit');
     check(say === "2R makes the most: +2.13R, against \u22120.10R with the scanner's own exits, which you use now.", 'Breakdowns > Exit in a line: ' + say);
@@ -7813,7 +7831,7 @@ async function stopMoveRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.sigTgt', JSON.stringify({ 'ka|long|100|99': { m: 0.021, sl: 1, e: 0, done: 1 } })); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+  const strip = () => page.evaluate(() => tStrip());
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => {
@@ -7942,7 +7960,7 @@ async function partialRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+  const strip = () => page.evaluate(() => tStrip());
   const tot = async () => ((await strip()).match(/Total R\s*([+-]?[\d.]+R)/) || [])[1];
   try {
     await page.goto(base, { waitUntil: 'load' });
@@ -8061,7 +8079,7 @@ async function earlyEntryRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+  const strip = () => page.evaluate(() => tStrip());
   const tot = async () => ((await strip()).match(/Total R\s*([+-]?[\d.]+R)/) || [])[1];
   // Until the walks for this setting are read and drawn.
   const settle = async () => {
@@ -8270,7 +8288,7 @@ async function slTypeRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+  const strip = () => page.evaluate(() => tStrip());
   const cell = (tgt, sl) => page.$eval(`#sigSlGrid td[data-cell="${tgt}~${sl}"]`, td => td.innerText.trim()).catch(() => null);
   try {
     await page.goto(base, { waitUntil: 'load' });
@@ -8304,12 +8322,12 @@ async function slTypeRun(seed) {
     check(/SL Wick 0\.75%/.test(tag), 'alert rows tagged with the SL: ' + tag.slice(0, 200));
     // Body: no new candle read. A 1 - 0.0826/0.8 = +0.8968; B the same => +1.79R
     await page.click('#sigSlBar button[data-sl="body"]');
-    await page.waitForFunction(() => /Total R\s+\+1\.79R/.test(document.getElementById('sigEdgeStrip').innerText) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Total R\s+\+1\.79R/.test(tStrip()) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
     check(reads['4h'] === slcReads, 'the kept candles serve every SL type: ' + reads['4h']);
     // Wick at 0.25%+: A 99.6 (0.4%) 1 - 0.2065 = +0.7935; B 201 (0.5%) 1 - 0.1652 = +0.8348 => +1.63R
     await page.click('#sigSlBar button[data-sl="wick"]');
     await page.selectOption('#sigSlGap', '0.25');
-    await page.waitForFunction(() => /Total R\s+\+1\.63R/.test(document.getElementById('sigEdgeStrip').innerText) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Total R\s+\+1\.63R/.test(tStrip()) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
     check(reads['4h'] === slcReads, 'a new gap needs no new read either: ' + reads['4h']);
     await page.selectOption('#sigSlGap', '0.75');
     // The grid: every SL type at every target on the same alerts, once asked.
@@ -8428,7 +8446,7 @@ async function holdPctRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+  const strip = () => page.evaluate(() => tStrip());
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => {
@@ -8440,7 +8458,7 @@ async function holdPctRun(seed) {
       switchTab('signals'); renderAll();
     });
     // Default hold: till TP / SL. C hits 2R after its 20 candles: +2 - 0.0826; D is still open.
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(document.getElementById('sigEdgeStrip').innerText) && !/reading/.test(document.getElementById('sigEdgeStrip').innerText), null, { timeout: 10000 });
+    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
     let st = await strip();
     check(/held till TP or SL/.test(st) && /1 still open \(no TP or SL yet\)/.test(st) && /Total R \+1\.92R/.test(st), 'till TP / SL strip: ' + st);
     // The open trade is on the cards, not only in the line under them (2026-12-04 audit: "Filled 54 · 0 no fill ·
@@ -8451,7 +8469,7 @@ async function holdPctRun(seed) {
     check(/text-amber-400/.test(holdOn), 'Till TP / SL is the default');
     // 20 candles: C closes at its 20th 4H candle (+0.2R - 0.0826), D too (0 - 0.0826) = +0.03R.
     await page.click('#sigHoldBar button[data-hold="20"]');
-    await page.waitForFunction(() => /closed after 20 candles/.test(document.getElementById('sigEdgeStrip').innerText) && /2 of 2 graded/.test(document.getElementById('sigEdgeStrip').innerText) && !/reading/.test(document.getElementById('sigEdgeStrip').innerText), null, { timeout: 10000 });
+    await page.waitForFunction(() => /closed after 20 candles/.test(tStrip()) && /2 of 2 graded/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
     st = await strip();
     check(/Total R \+0\.03R/.test(st) && !/still open/.test(st), '20 candles strip: ' + st);
     const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
@@ -8497,8 +8515,8 @@ async function trailRun(seed) {
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
-  const ready = () => page.waitForFunction(() => /1 of 1 graded alerts have price data/.test(document.getElementById('sigEdgeStrip').innerText) && !/reading/.test(document.getElementById('sigEdgeStrip').innerText), null, { timeout: 10000 });
+  const strip = () => page.evaluate(() => tStrip());
+  const ready = () => page.waitForFunction(() => /1 of 1 graded alerts have price data/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => {
@@ -8542,7 +8560,7 @@ async function trailRun(seed) {
     check(/\$100\.87/.test(demo), 'demo account follows Trail TP: ' + demo.slice(0, 300));
     // % target: the steps turn into %.
     await page.evaluate(() => setSigTgt('1%'));
-    const pc = await page.evaluate(() => ({ unit: document.getElementById('sigTrailStep').dataset.unit, txt: document.getElementById('sigTrailStep').selectedOptions[0].innerText, strip: document.getElementById('sigEdgeStrip').innerText }));
+    const pc = await page.evaluate(() => ({ unit: document.getElementById('sigTrailStep').dataset.unit, txt: document.getElementById('sigTrailStep').selectedOptions[0].innerText, strip: tStrip() }));
     check(pc.unit === '%' && pc.txt === '+0.25%' && /Trail TP \+0\.25%, SL 0\.25% behind/.test(pc.strip), '% trail: ' + JSON.stringify(pc));
     // Pure checks.
     const pure = await page.evaluate(() => {
@@ -8795,7 +8813,7 @@ async function nseCandlesRun() {
   // A 4H NSE trendline alert, long 100, stop 98 (2%), Tue 20 Oct 2026 10:00 IST.
   const sigA = { id: 'n1', key: 'tl|ABC.NS|4h|0|1|2', kind: 'trendline', scoredDaily: true, date: '2026-10-20', time: '10:00', symbol: 'ABC', side: 'long', score: '', market: 'NSE', timeframe: '4H', channel: 'NSE 4H', filled: true, outcome: 'SL', resultR: -1.1, hasReportR: true, price: 100.3, stop: 98, entry: 100 };
   const rowsOf = () => page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+  const strip = () => page.evaluate(() => tStrip());
   const settle = () => page.waitForFunction(() => !tgtBusy && !slcBusy && !tgtQ.length && !slcQ.length, null, { timeout: 10000 }).then(() => page.waitForTimeout(300));
   try {
     await page.goto(base, { waitUntil: 'load' });
@@ -8821,9 +8839,9 @@ async function nseCandlesRun() {
     // alert at least 0.75% under 100 is 16 Oct 13:15-15:30: wick 98.5, body 99 -> SL 99 (1%).
     // 1R = 101: +1R - 0.1063 = +0.89R; 2R = 102: +1.89R; 3R = 103 (best 103.1): +2.89R.
     await page.evaluate(() => { state.ui.sigStop = { mode: 'off' }; state.ui.sigSl = { mode: 'near', gap: 0.75, pct: 1 }; renderSignalsTable(); });
-    await page.waitForFunction(() => /Total R \+0\.89R/.test(document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' ')), null, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => /Total R \+0\.89R/.test(tStrip()), null, { timeout: 10000 }).catch(() => {});
     await settle();
-    const near = await page.evaluate(() => { const g = sigSlPairs(sigView.pairs)[0].signal; return { stop: g.stop, wait: !!g.slWait, none: !!g.slNone, s: document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '), note: document.getElementById('sigTgtCmp').innerText.replace(/\s+/g, ' ') }; });
+    const near = await page.evaluate(() => { const g = sigSlPairs(sigView.pairs)[0].signal; return { stop: g.stop, wait: !!g.slWait, none: !!g.slNone, s: tStrip(), note: document.getElementById('sigTgtCmp').innerText.replace(/\s+/g, ' ') }; });
     check(near.stop === 99 && /Total R \+0\.89R/.test(near.s) && !/no candle/.test(near.note), 'NSE wick or body 0.75%: SL 99, +0.89R at 1R: ' + JSON.stringify(near).slice(0, 600));
     const sls = await page.evaluate(() => ['wick', 'body'].map(m => slStopFor(sigView.pairs[0].signal.slFrom || sigView.pairs[0].signal, { mode: m, v: 0.75 }, tgtCache()[slcKey(sigView.pairs[0].signal.slFrom || sigView.pairs[0].signal)])));
     check(JSON.stringify(sls) === '[98.5,99]', 'NSE wick SL 98.5, body SL 99: ' + JSON.stringify(sls));
@@ -8935,7 +8953,7 @@ async function nseCandlesRun() {
     // No branch yet: says so. No sync: says how.
     branch = false;
     await page.evaluate(sig => { nseIdx = null; Object.keys(nseSer).forEach(k => delete nseSer[k]); tgtRetry(); state.signals = [Object.assign({}, sig, { id: 'n2', key: 'tl|ABC.NS|4h|0|1|3', date: '2026-10-21' })]; Object.assign(state.ui, { sigKind: 'trendline', sigChan: '', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigSl: { mode: '', gap: 0.75, pct: 1 } }); save(); switchTab('signals'); renderAll(); }, sigA);
-    await page.waitForFunction(() => /NSE price job hasn't run yet/.test(document.getElementById('sigEdgeStrip').innerText), null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => /NSE price job hasn't run yet/.test(tStrip()), null, { timeout: 8000 }).catch(() => {});
     check(/NSE prices: the NSE price job hasn't run yet/.test(await strip()), 'no branch note: ' + await strip());
     await page.evaluate(() => { state.sync = null; renderSignalsTable(); });
     check(/1 NSE without prices: turn on GitHub sync/.test(await strip()), 'no-sync note: ' + await strip());
@@ -11147,7 +11165,7 @@ async function droppedCoinsRun(seed) {
       const text = id => ((document.getElementById(id) || {}).innerText || '').replace(/\s+/g, ' ');
       Object.assign(state.ui, { sigKind: 'fib', sigMkt: 'crypto', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'alerts', mktFilter: '', sigTgt: '', sigNoFee: false, sigCoins: '', sigAsset: '', sigMarket: '', sigFold: {}, sigLvl: '' });
       switchTab('signals'); renderAll();
-      const strip = () => { const t = text('sigEdgeStrip'); return [(t.match(/Alerts (\d+)/) || [])[1], (t.match(/Total R ([+-][\d.]+R)/) || [])[1]]; };
+      const strip = () => { const t = tStrip(); return [(t.match(/Alerts (\d+)/) || [])[1], (t.match(/Total R ([+-][\d.]+R)/) || [])[1]]; };
       const out = { def: strip(), syms: state.signals.map(g => g.symbol).sort().join(','), left: state.signals.filter(g => sigDropped(g)).length, row: !!document.getElementById('sigDropWrap') || !!document.getElementById('sigDropBar'),
         uiDropped: state.ui.sigDropped === undefined ? 'gone' : state.ui.sigDropped, list: (state.ui.sigLive || {}).list, tlKeys: state.signals.filter(g => g.kind === 'trendline').map(g => g.symbol).join(','),
         copies: sentSigs.filter(isTradeCopy).map(g => g.key).sort().join(','), qntAlert: ((tradeAlertMap().trq || {}).sig || {}).symbol || '' };
@@ -11926,7 +11944,7 @@ async function sigLightRun(seed) {
       channel: i % 4 ? 'CRYPTO 4H' : 'CRYPTO 1D', level: i % 2 ? 'L3' : undefined, filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true,
       price: big ? 64699.8 : 100, entry: big ? 64699.8 : 100, stop: big ? (i % 3 ? 64000 : 65400) : (i % 3 ? 99 : 101) });
   }
-  const strip = () => page.evaluate(() => document.getElementById('sigEdgeStrip').innerText.replace(/\s+/g, ' '));
+  const strip = () => page.evaluate(() => tStrip());
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(list => {
@@ -13525,7 +13543,7 @@ async function bestSettingsRun() {
           const rows = withOutcomeCache(() => inSigScope(() => sigGraded(sigView.pairs)));
           const tot = rows.reduce((t, x) => t + x.o.r, 0);
           const wins = rows.filter(x => x.o.r > 0).length;
-          const strip = (document.getElementById('sigEdgeStrip').innerText.match(/Total R\s*([+-]?[\d.]+)R/) || [])[1];
+          const strip = (tStrip().match(/Total R\s*([+-]?[\d.]+)R/) || [])[1];
           if (rows.length !== st.n || Math.abs(tot - st.tot) > 1e-6 || wins !== st.wins || Math.abs(+strip - tot) > 0.006) bad.push([name, rows.length, st.n, tot, st.tot, strip]);
         }
         return { n: window.__bsCfgs.length, bad };
@@ -13734,7 +13752,7 @@ async function bestSettingsRun() {
         out.inPerTxt = rfmt(out.inPer.tot) + ' on ' + out.inPer.n.toLocaleString() + ' trade';
         bsUse('combo.cfg'); await wait();
         out.mode = sigPeriod().mode; out.day = state.ui.sigDay; out.after = tab(); out.card = { n: r.combo.st.n, tot: r.combo.st.tot };
-        out.strip = +((document.getElementById('sigEdgeStrip').innerText.match(/Total R\s*([+-]?[\d.]+)R/) || [])[1]);
+        out.strip = +((tStrip().match(/Total R\s*([+-]?[\d.]+)R/) || [])[1]);
         return out;
       });
       check(scope.inPer.n > 0 && scope.inPer.n < scope.card.n, 'a Period shorter than the alerts keeps fewer trades than the card: ' + JSON.stringify([scope.inPer, scope.card]));
@@ -17511,6 +17529,14 @@ async function screenCheckRun() {
     // A page that opens to nothing, as Day's trades did.
     await h.page.evaluate(() => { document.getElementById('view-calculator').innerHTML = '<div><button data-vwb="a" aria-pressed="true">Day</button></div>'; });
     check((await walkPart(h, 'calculator', { patience: 400 })).out.some(o => o.kind === 'empty'), 'an empty page is found');
+    // On a phone: a title under the clock, a box that zooms the page, a closed list that is cut off.
+    await h.close(); h = await openLive({ file, token: 't', repo: 'victus/sync', answer: () => ({ status: 404, body: '{}' }), dark: true, phone: true, viewport: { width: 390, height: 800 } });
+    const ph = await walkPart(h, 'calculator', { patience: 400, taps: false });
+    check(!ph.out.length, 'the calculator on a phone as it is: ' + JSON.stringify(ph.out));
+    await h.page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<h3 style="position:absolute;top:20px;left:0;margin:0">Balance here</h3><p>Coin</p><input id="tiny"><select style="width:90px;text-overflow:clip"><option>A very long name of a month</option></select>'; document.body.appendChild(d);
+      const st = document.createElement('style'); st.textContent = 'html:not(#_#_) #tiny{font-size:13px!important}'; document.head.appendChild(st); });
+    const phGot = (await walkPart(h, 'calculator', { patience: 400, taps: false })).out.map(o => o.kind + ': ' + o.what).sort().join(' | ');
+    check(/clock: Balance here/.test(phGot) && /zoom: the box beside "Coin"/.test(phGot) && /cut: A very long name of a month/.test(phGot), 'the planted phone faults: ' + phGot);
   } catch (e) { errs.push('page: ' + (e.stack || e.message).slice(0, 400)); } finally { if (h) await h.close(); fs.rmSync(dir, { recursive: true, force: true }); }
   if (errs.length) failures.push('Weekly screen check:\n     ' + errs.join('\n     '));
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekly screen check: planted faults found, a clean page has none, one trouble is one message' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
@@ -18587,7 +18613,7 @@ const CHECKS = [
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 // Checks still written for the look before v.260 (being moved over, then that look's code goes).
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'iphoneRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'demoAccountRun', 'demoRealRun', 'sigRedesignRun', 'worstSpanRun', 'demoBotRun', 'demoUpRun', 'coinVenueRun', 'marketFilterRun', 'demoWithdrawRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'demoDeepRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'exitTargetRun', 'stopMoveRun', 'aiReviewRun', 'partialRun', 'holdPctRun', 'earlyEntryRun', 'trailRun', 'slTypeRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun', 'hideZoneRun', 'pushRun']);
+const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'demoAccountRun', 'demoRealRun', 'sigRedesignRun', 'worstSpanRun', 'demoBotRun', 'demoUpRun', 'coinVenueRun', 'marketFilterRun', 'demoWithdrawRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'demoDeepRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'exitTargetRun', 'stopMoveRun', 'aiReviewRun', 'partialRun', 'holdPctRun', 'earlyEntryRun', 'trailRun', 'slTypeRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun', 'hideZoneRun', 'pushRun']);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
