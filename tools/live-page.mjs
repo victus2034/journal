@@ -48,6 +48,8 @@ export async function openLive({ file, token, repo, branch = 'main', answer = nu
       window.Date = new Proxy(Real, { construct: (D, args, target) => Reflect.construct(D, args.length ? args : [at()], target), apply: () => new Real(at()).toString(), get: (D, key) => key === 'now' ? at : Reflect.get(D, key) });
     }, now - Date.now());
     const page = await ctx.newPage(), errors = [];
+    // The home-screen app on an iPhone runs under the clock and the bar at the bottom.
+    if (phone) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34, left: 0, right: 0 } });
     page.on('pageerror', e => errors.push(String(e.message).slice(0, 200)));
     page.on('dialog', d => d.dismiss());
     await page.goto(base, { waitUntil: 'load', timeout: 60000 });

@@ -2032,7 +2032,7 @@
     /* ---- page frame ---- */
     main{max-width:1360px!important;margin:0!important;padding:24px 40px 48px!important}
     body>div.max-w-\[1600px\]{max-width:1360px!important;margin:0!important;padding:0 40px!important}
-    #c2Top{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;height:60px!important;padding:0 40px!important;border-bottom:1px solid var(--line)!important;flex:none!important}
+    #c2Top{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;height:calc(60px + env(safe-area-inset-top))!important;padding:env(safe-area-inset-top) 40px 0!important;border-bottom:1px solid var(--line)!important;flex:none!important}
     #c2Page{font-size:15px!important;font-weight:550!important}
     .c2-r{display:flex!important;align-items:center!important;gap:6px!important}
     /* Crypto | Indian (v.455): the market the journal is on */
@@ -2058,9 +2058,9 @@
     /* ---- menu ---- */
     header.sticky{border:0!important;box-shadow:none!important;background:var(--inset)!important;backdrop-filter:none!important}
     .c2-rail header.sticky,.c2-full header.sticky{position:fixed!important;inset:0 auto 0 0!important;display:flex!important;flex-direction:column!important;border-right:1px solid var(--line)!important;overflow-y:auto!important;overflow-x:hidden!important;transition:none!important;z-index:55!important}
-    .c2-full header.sticky{width:232px!important;padding:18px 14px 14px!important}
-    .c2-rail header.sticky{width:76px!important;padding:18px 6px 14px!important}
-    body.c2-full{padding-left:232px!important}body.c2-rail,body.c2-full.side-open{padding-left:76px!important}
+    .c2-full header.sticky{width:calc(232px + env(safe-area-inset-left))!important;padding:calc(18px + env(safe-area-inset-top)) 14px 14px calc(14px + env(safe-area-inset-left))!important}
+    .c2-rail header.sticky{width:calc(76px + env(safe-area-inset-left))!important;padding:calc(18px + env(safe-area-inset-top)) 6px 14px calc(6px + env(safe-area-inset-left))!important}
+    body.c2-full{padding-left:calc(232px + env(safe-area-inset-left))!important}body.c2-rail,body.c2-full.side-open{padding-left:calc(76px + env(safe-area-inset-left))!important}
     body.side-open header.sticky{box-shadow:8px 0 30px rgba(0,0,0,.18)!important}
     body.side-open #sideShade{display:block!important;position:fixed!important;inset:0!important;background:rgba(0,0,0,.35)!important;z-index:50!important}
     header .hdr-row{display:flex!important;flex-direction:column!important;flex:1 0 auto!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;gap:0!important;max-width:none!important;width:100%!important;margin:0!important}
@@ -2401,13 +2401,15 @@
       .c2-later .c2-ch{display:none!important}
       .pl-daily>div{height:34px!important}
     }
-    /* ---- iPhone ---- */
+    /* ---- iPhone ---- (the top bar and the menu keep clear of the clock and the notch: see the #c2Top and header rules, v.487) */
+    @media (max-width:639px),(max-height:500px) and (pointer:coarse){.pl-sel select,.fsel-s,.pl-in,.bot-in :is(input,select){font-size:16px!important}}
     @media (max-width:639.98px){
       header.sticky{display:none!important}
       body{padding-left:0!important}
       main{padding:16px 16px calc(104px + env(safe-area-inset-bottom))!important}
-      #c2Top{height:56px!important;padding:0 6px 0 16px!important}
+      #c2Top{height:calc(56px + env(safe-area-inset-top))!important;padding:env(safe-area-inset-top) 6px 0 16px!important}
       /* On a small phone the page's name gives way to the balance, or the page could be pushed sideways (v.460) */
+      #c2Top{gap:6px!important}.c2-title select{font-size:clamp(20px,5.9vw,26px)!important}
       #c2Page{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}#c2Top>.c2-r{flex:none!important}
       body>div.max-w-\[1600px\]{padding:0 16px!important}
       #c2Top>.mkt-sw{display:none!important}
@@ -33922,6 +33924,7 @@
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
       { v: '2026-12-31.488', pr: 388, title: 'Phone alert when the journal is updated', pts: ['Your phone gets a message when a new version is live, with its number and what changed, within about 15 minutes.', 'Several updates close together come as one message. Switch: Settings → Connections → Phone Alerts → Journal updates.'] },
+      { v: '2026-12-31.487', pr: 392, title: 'iPhone: the top bar is back', pts: ['In the home-screen app the bar with the page name, your account, the balance and the theme button was hidden under the clock. It now starts below it. On its side, the menu keeps clear of the notch.', 'Tapping the search and list boxes in Alert log, Analysis and Auto trade no longer zooms the page in, and the month on Home is not cut off.', 'The weekly screen check looks for all three on the phone.'] },
       { v: '2026-12-31.486', pr: 389, title: 'Clearer screen check message', pts: ['The weekly screen check\'s phone message says in plain words what is wrong and where, joins the same fault on S/R, Fib and Trendline into one line, and says you have nothing to do.', 'The check now also taps the buttons on the phone size. Light mode is still only looked at.'] },
       { v: '2026-12-31.484', pr: 387, title: 'Crypto / Indian switches faster', pts: ['On a computer the other market now stays ready in memory, so a switch no longer reads all its alerts from the disk and works everything out again: 2 to 4 times faster on your data.', 'The button turns at once when you tap it. Every page still works on one market only, and a phone reads the other one from the device as before.'] },
       { v: '2026-12-31.483', pr: 386, title: 'Open positions use CoinDCX prices', pts: ['Price now and P&L of the bot\'s open trades come from CoinDCX, where the trades are, not from Delta. The bot writes them down about every 2 minutes, because CoinDCX does not let web pages ask.', 'If the bot has been silent for 10 minutes, Delta\'s price stands in, and How to read it says so.'] },
