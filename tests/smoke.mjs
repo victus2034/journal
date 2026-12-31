@@ -14403,6 +14403,46 @@ async function searchKeepsRun() {
   });
 }
 
+async function searchTellRun() {
+  // v.472 (lakky, 2026-12-31: "whenever a best settings search is start give an alert and same for ... complete and if something happens"):
+  // what the page asks GitHub to send. What GitHub then sends is in pushRun.
+  await bestSettingsPart('Best settings: alerts on the phone', async ({ page, check }) => {
+    const asked = [];
+    await page.route('https://api.github.com/**', r => {
+      const q = r.request(); if (/search-alert\.yml\/dispatches$/.test(q.url()) && q.method() === 'POST') asked.push(JSON.parse(q.postData()));
+      return r.fulfill({ status: q.method() === 'POST' ? 204 : 404, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: '' });
+    });
+    const r = await page.evaluate(async () => {
+      const out = {}, nap = ms => new Promise(x => setTimeout(x, ms)), page0 = bsHelperPage;
+      window.bsHelperPage = { toString: () => 'function () { (' + page0 + ')(); const D = Date, off = ' + Date.now() + ' - D.now(); self.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }' };
+      Object.assign(state.ui, { sigKind: 'fib', sigPeriod: { mode: 'all', from: '', to: '' }, sigTgt: '1R', sigCap: 0, sigOne: false, sigNews: '', sigDay: '', sigChan: '', sigMarket: '', mktFilter: '', mvFilter: '' });
+      sigFixCoins = true; renderSignalsTable(); setSigSec('best');
+      const off = BS_DIMS.map(d => d.id).filter(id => ['tgt', 'btc'].indexOf(id) === -1), opt = () => { state.ui.bsOpt = { v: 3, mode: 'quick', rank: 'steady', off, rob: false, wf: false }; }, mark = () => localStorage.getItem('vj.bsTell');
+      bsLanesSet(1); state.sync = { token: 't', repo: 'v/sync', branch: 'main', auto: false }; state.push = cleanPush({ topic: 'victus-abcdefghij0123456789', on: true });
+      const run = bsGoRun, all = bsRunAllRun;
+      // The real thing, start to end. The mark is there while it runs only.
+      opt(); let p = bsGo(); await nap(50); out.busy = [BS.busy, !!mark()]; await p; await nap(50); out.after = mark(); out.best = rfmt(BS.res.combo.st.tot);
+      // The page is closed in the middle; a tab that sleeps through a beat; each way it can end.
+      bsTellEvery = 20; bsGoRun = async () => { dispatchEvent(new Event('pagehide')); out.shut = mark(); await nap(120); return null; }; await bsGo();
+      bsGoRun = async () => ({ err: 'out of memory' }); await bsGo(); bsGoRun = async () => ({ err: 'no result' }); await bsGo(); bsGoRun = async () => { throw new Error('boom'); }; await bsGo().catch(e => { out.threw = e.message; });
+      bsRunAllRun = async () => ({ st: { n: 40, tot: 8, avg: 0.2 }, v: { badge: 'Good' }, n: 2, total: 9, stopped: true }); await bsRunAll();
+      bsGoRun = run; bsRunAllRun = all; await nap(50);
+      // A page that died: told at the next visit, once; not while another tab holds the search, nor after the waiting message came.
+      const lost = async (id, ago) => { localStorage.setItem('vj.bsTell', JSON.stringify({ id, what: 'One search', at: Date.now() - ago, t: Date.now() - ago })); await bsTellLost(); await bsTellLost(); return !!mark(); };
+      out.lost = await lost('lost01', 3e5); let free; if (navigator.locks) { navigator.locks.request('vj.tell.held01', () => new Promise(x => { free = x; })); await nap(50); out.held = await lost('held01', 3e5); free(); await nap(50); } else out.held = true; out.old = await lost('old001', 9e5);
+      // Switched off, or no phone alerts: nothing is asked.
+      bsGoRun = async () => null; state.push.searches = false; await bsGo(); state.push = null; await bsGo(); bsGoRun = run; window.bsHelperPage = page0; delete state.ui.bsOpt; return out;
+    });
+    const by = {}; asked.forEach(a => { (by[a.inputs.id] = by[a.inputs.id] || []).push(a.inputs); }); const L = Object.values(by), kinds = L.map(x => x.map(y => y.kind).join('>'));
+    check(r.busy.join() === 'true,true' && r.after === null && asked.every(a => a.ref === 'main'), 'the search and its mark: ' + JSON.stringify(r));
+    check(kinds[0] === 'start>done' && /^One search · Fib/.test(L[0][0].what) && /^Started \d/.test(L[0][0].text) && L[0][1].text.startsWith('Best mix: ' + r.best + ' on ') && /Took /.test(L[0][1].text), 'start and complete: ' + JSON.stringify(L[0]));
+    check(/^start>cut(>beat)+>stop$/.test(kinds[1]) && r.shut === null, 'closed in the middle, and it went on: ' + JSON.stringify([kinds[1], r.shut]));
+    check(kinds[2] === 'start>fail' && /out of memory/.test(L[2][1].text) && kinds[3] === 'start>none' && kinds[4] === 'start>fail' && L[4][1].text === 'boom' && r.threw === 'boom', 'failed, no result, thrown: ' + JSON.stringify(L.slice(2, 5)));
+    check(kinds[5] === 'start>stop' && /^Every way/.test(L[5][0].what) && /2 of 9 searches done\. Best mix: \+8\.00R on 40 trades \(\+0\.20R a trade\), Good\./.test(L[5][1].text), 'every way, stopped: ' + JSON.stringify(L[5]));
+    check(kinds.slice(6).join() === 'cut' && by.lost01 && !r.lost && r.held && !r.old, 'a page that died: ' + JSON.stringify([kinds.slice(6), r.lost, r.held, r.old]));
+  });
+}
+
 async function searchSplitRun() {
   // v.453 (lakky, 2026-12-29: one fib search took "49 minutes, and so far it is not done"): the walk-forward and the market days go to
   // helpers beside the search. Every number = one core's = the page's own; a helper that fails gives its part back; Stop stops them all.
@@ -17456,6 +17496,26 @@ async function pushRun(seed) {
   } catch (e) { errs.push('imports threw: ' + e.message); }
   function PUSH_ON() { return { topic: TOPIC, on: true, trades: true, money: true, problems: true, updatedAt: '2026-11-22T12:00:00.000Z' }; }
 
+  // ---- Best settings search alerts (search-alert.yml runs tools/search-alert.mjs) ----
+  try {
+    const f = path.join(tdir, 'search.json'), tell = (env, push) => new Promise(resolve => {
+      const from = ntfy.posts.length; fs.writeFileSync(f, JSON.stringify({ push: Object.assign(PUSH_ON(), push) }));
+      execFile(process.execPath, [path.join(ROOT, 'tools', 'search-alert.mjs'), f], { env: Object.assign({ PATH: process.env.PATH, NTFY_URL: fb + '/ntfy', SEARCH_ID: 'abc123xyz', SEARCH_WHAT: 'One search · Fib · Crypto', SEARCH_TEXT: 'Words $(x) "y"' }, env), timeout: 60000 },
+        (err, stdout) => resolve({ code: err ? err.code : 0, out: stdout.trim(), sent: ntfy.posts.slice(from) }));
+    });
+    const seen = x => x.sent.map(p => p.method === 'DELETE' ? 'DELETE ' + p.path : p.j.title + (p.j.delay ? ' @' + p.j.delay + ' ' + p.j.sequence_id : '')).join(' | '), wait = 'Best settings search: no sign of life @15m search-abc123xyz', back = 'DELETE /ntfy/' + TOPIC + '/search-abc123xyz | ';
+    let x = await tell({ SEARCH_KIND: 'start' });
+    check(!x.code && seen(x) === 'Best settings search started | ' + wait && x.sent[0].j.message === 'One search · Fib · Crypto\nWords $(x) "y"' && x.sent.every(p => p.j.topic === TOPIC), 'search started: ' + JSON.stringify(x));
+    x = await tell({ SEARCH_KIND: 'beat' });
+    check(!x.code && seen(x) === wait, 'search beat: ' + JSON.stringify(x));
+    for (const [k, title] of [['done', 'complete'], ['none', 'ended with no result'], ['fail', 'failed'], ['stop', 'stopped'], ['cut', 'was cut off']]) { x = await tell({ SEARCH_KIND: k }); check(!x.code && seen(x) === back + 'Best settings search ' + title, 'search ' + k + ': ' + JSON.stringify(x)); }
+    x = await tell({ SEARCH_KIND: 'start' }, { searches: false });
+    check(!x.code && !x.sent.length, 'searches switched off: ' + JSON.stringify(x));
+    for (const env of [{ SEARCH_KIND: 'toString' }, { SEARCH_KIND: 'start', SEARCH_ID: '../x' }]) { x = await tell(env); check(x.code === 1 && !x.sent.length, 'not a search alert: ' + JSON.stringify(x)); }
+    ntfy.status = 429; x = await tell({ SEARCH_KIND: 'done' }); ntfy.status = 200;
+    check(x.code === 1 && /ntfy answered 429/.test(x.out) && !x.out.includes(TOPIC), 'search alert refused: ' + JSON.stringify(x));
+  } catch (e) { errs.push('search alerts threw: ' + e.message); }
+
   // ---- the Settings card ----
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kolkata' });
   // `direct`: anything the page asks ntfy itself. `act`: GitHub's side of Send test; a new run is
@@ -18191,7 +18251,7 @@ async function exitReasonRun(seed) {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, searchKeepsRun, wayRuleRun, perfectRun, aimRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, cmpDemoRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, searchKeepsRun, searchTellRun, wayRuleRun, perfectRun, aimRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, cmpDemoRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
