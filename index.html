@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.473">
+  <meta name="app-version" content="2026-12-31.474">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -28287,11 +28287,14 @@
     // synced list, by place: a new Indian save goes to 6-10, crypto to 1-5 (11-15 where an Indian one saved before v.464 holds one of those).
     // Nothing saved is moved: a save belongs to its own market (slotMkt) wherever it is. A build before v.464 reads and syncs 1-5 only, as
     // above, so it can neither show nor save over 6-15.
-    const SLOT_N = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: SLOT_N * 3 }, (_, i) => i);
-    const slotHome = (n, m) => m === "nse" ? n > SLOT_N && n <= SLOT_N * 2 : n <= SLOT_N || n > SLOT_N * 2;
-    const slotEmpty = () => Array(SLOT_N).fill(null);
+    // v.474 (lakky, 2026-12-31: "add more slots so i can save more strategy"): 10 places a tab in each market. Crypto 1-5 then 11-20, Indian
+    // 6-10 then 21-30, so nothing saved moves. A build before v.474 reads and syncs 1-15 only: what is past it comes back on the next merge.
+    // Empty ones show as they are needed (slotPlaces): 5 at first, then always the next one.
+    const SLOT_N = 10, SLOT_B = 5, SLOT_KINDS = ["fib", "trendline"], SLOT_IDX = Array.from({ length: 30 }, (_, i) => i);
+    const slotHome = (n, m) => m === "nse" ? (n > 5 && n <= 10) || n > 20 : n <= 5 || (n > 10 && n <= 20);
+    const slotEmpty = () => Array(SLOT_B).fill(null);
     // The list as it is kept: no empty tail after place 5, so a journal with no save past it syncs as it always did.
-    const slotTrim = a => { let n = a.length; while (n > SLOT_N && !a[n - 1]) n--; return a.slice(0, n); };
+    const slotTrim = a => { let n = a.length; while (n > SLOT_B && !a[n - 1]) n--; return a.slice(0, n); };
     const SLOT_KEYS = ["sigTgt", "sigWide", "sigSl", "sigEarly", "sigStop", "sigPart", "sigTrail", "sigHold", "sigChan", "sigMarket", "sigAsset", "sigCoins", "sigCoinPicks", "sigCoinRank",
       "sigLvlOff", "sigLvl", "sigTlType", "mktFilter", "mvFilter", "niftyFilter", "sigStocks", "niftyMove", "niftyVol", "mktTf", "sigPeriod", "sigNoFee", "sigSkipTiny", "sigCap", "sigCapWin", "sigOne", "sigDow", "sigGrade", "sigNews", "sigEma", "sigVol", "sigAdx", "sigLp"];
     // Keys of the other tab: a fib slot leaves the trendline Type alone, a trendline slot the fib levels.
@@ -28367,14 +28370,14 @@
       return out;
     }
     function slotsOf(kind) { const v = state.sigSlots && Array.isArray(state.sigSlots[kind]) ? state.sigSlots[kind] : []; return SLOT_IDX.map(i => v[i] && v[i].cfg ? v[i] : null); }
-    // The places of the market on screen, in order: its own saves, and empty ones up to 5. Everything the Saved menu shows, saves, clears,
+    // The places of the market on screen, in order: its own saves, and empty ones up to 5 in all, or one more than its saves up to 10. Everything the Saved menu shows, saves, clears,
     // locks, stars and compares goes through here, so one market never touches the other's (slotsOf has both, by place).
     function slotPlaces(kind) {
       const all = slotsOf(kind), own = SLOT_IDX.map(i => i + 1).filter(n => all[n - 1] && mktHas(slotMkt(all[n - 1].cfg)));
-      return own.concat(SLOT_IDX.map(i => i + 1).filter(n => !all[n - 1] && slotHome(n, mktOn)).slice(0, Math.max(0, SLOT_N - own.length))).sort((a, b) => a - b);
+      return own.concat(SLOT_IDX.map(i => i + 1).filter(n => !all[n - 1] && slotHome(n, mktOn)).slice(0, own.length < SLOT_B ? SLOT_B - own.length : own.length < SLOT_N ? 1 : 0)).sort((a, b) => a - b);
     }
     function slotFilled(kind) { const all = slotsOf(kind); return slotPlaces(kind).filter(n => all[n - 1]); }
-    // The picked place (0 = none), and what it is called on screen: 1-5 in either market.
+    // The picked place (0 = none), and what it is called on screen: 1-10 in either market.
     function slotPicked(kind) { const p = state.ui.sigSlotOn && state.ui.sigSlotOn[kind]; return slotPlaces(kind).indexOf(p) !== -1 ? p : 0; }
     const slotNo = (kind, n) => slotPlaces(kind).indexOf(n) + 1;
     // Filters added after a slot was saved (Max trades, One trade per coin, Weekday, Grade...) are not in it: such a slot
@@ -28763,7 +28766,7 @@
        sigRunStats: the same numbers the tab shows with that slot picked), in each slot's own period or one period for
        all, and Net R by period. Nothing is saved or changed: each slot is put on the state for the sums and taken off. */
     let slotCmpOpen = false, slotCmpT = 0, slotCmpCols = [];
-    const SLOT_CMP_MAX = SLOT_N + 1, SLOT_CMP_PERS = [["own", "Own period"], ["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"], ["1m", "1M"], ["mc", "Most coins"]];
+    const SLOT_CMP_MAX = SLOT_B + 1, SLOT_CMP_PERS = [["own", "Own period"], ["all", "All"], ["12m", "12M"], ["6m", "6M"], ["3m", "3M"], ["1m", "1M"], ["mc", "Most coins"]];
     function slotCmpToggle() { slotCmpOpen = !slotCmpOpen; renderSlotBar(sigKind()); slotCmpDraw(); }
     function slotCmpPer() { const p = state.ui.slotCmpPer; return SLOT_CMP_PERS.some(x => x[0] === p) ? p : "own"; }
     function setSlotCmpPer(p) { state.ui.slotCmpPer = p; save(); slotCmpDraw(); }
@@ -33740,6 +33743,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.474', pr: 377, title: 'Save up to 10 strategies', pts: ['Signals → Saved: 10 strategies on Fib and 10 on Trendline in each market (it was 5). Yours stay where they are.', 'A new empty place shows up once five are used. Compare still holds up to 6 columns at a time.'] },
       { v: '2026-12-31.473', pr: 376, title: 'Best settings: "Yours now" is really yours', pts: ['Fixed: with options ticked under What may change, Best settings showed the first ticked option as your setting (Exit at 1.5R while you had 2.5R), so "Yours now" and its Net R did not match Compare. It now reads your own settings. Search again to see it.'] },
       { v: '2026-12-31.472', pr: 374, title: 'Best settings alerts on your phone', pts: ['With Phone Alerts on, your phone tells you when a Best settings search starts, when it is complete (with the best mix), and when it fails, is stopped or is cut off. Run every way sends one at the start and one at the end.', 'If you close or refresh the page, the alert comes at once. If the browser dies or the laptop sleeps, it comes in about 15 minutes.', 'Turn it off under Settings → Connections → Phone Alerts → Best settings searches.'] },
       { v: '2026-12-31.471', pr: 375, title: 'Phone alert when a trade opens', pts: ['Until now the phone only heard about trades that closed. Now it also gets one when a trade opens on CoinDCX, yours or the live bot\'s: coin, buy or sell, size, price, and the stop if it is the bot\'s.', 'Auto trade → Period All counted the 2020 to 2023 alerts too when the Trendline or Fib tab had read them before. It starts in April 2023 again, whatever you opened first.', 'That was behind the last "Journal check: 1 number looks wrong" message.'] },
