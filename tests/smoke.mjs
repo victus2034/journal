@@ -15255,7 +15255,7 @@ async function botTagRun(seed) {
   let setReads = 0, listReads = 0;
   await ctx.route('https://api.github.com/**', route => {
     const u = route.request().url(), h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
-    if (/\/repos\/victus\/sync\/commits\?path=bot_settings\.json&sha=main&per_page=40$/.test(u)) {
+    if (/\/repos\/victus\/sync\/commits\?path=bot_settings\.json&sha=main&per_page=100$/.test(u)) {
       listReads++;
       return route.fulfill({ status: 200, headers: h, body: JSON.stringify(saves.map(([sha, date]) => ({ sha, commit: { committer: { date } } }))) });
     }
@@ -15331,17 +15331,16 @@ async function botTagRun(seed) {
     check(setReads === histReads && setReads === 3 && listReads === listWas + 1, 'a saved version is read once: ' + setReads + ' file reads, ' + listReads + ' list reads');
     const keepMonth = await page.evaluate(() => { const k = state.ui.month; state.ui.month = 'all'; switchTab('dashboard'); renderAll(); return k === undefined ? null : k; });
     const eqm = await page.evaluate(() => {
-      const el = document.getElementById('eqBotMarks');
-      const marks = botSetMarks([{ date: '2026-11-17' }, { date: '2026-11-19' }, { date: '2026-11-19' }].slice(0, 2));
-      const calls = [];
-      const fake = { scales: { x: { getPixelForValue: i => 100 + i * 50 } }, chartArea: { top: 0, bottom: 100, left: 0, right: 300 }, data: { labels: ['a', 'b'] },
-        ctx: new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push(k + (k === 'moveTo' ? ':' + a[0] : '')), set: (o, k, v) => { o[k] = v; return true; } }) };
-      botMarkPlugin(marks).afterDatasetsDraw(fake);
-      return { shown: !!el && !el.classList.contains('hidden'), txt: el ? el.innerText : '', n: el ? el.querySelectorAll('[data-botmark]').length : 0,
-        marks: marks.map(m => m.i + ':' + m.changes.length), draw: calls.filter(x => /^moveTo/.test(x)) };
+      const home = document.getElementById('view-dashboard').innerText, was = { kind: state.ui.sigKind, vw: state.ui.vw };
+      const old = window.__oldLook; window.__oldLook = false; plSync(); switchTab('signals'); setSigKind('auto'); vwSet('bot', 'hist');
+      const L = [...document.querySelectorAll('#botHistT [data-bothist]')].map(r => [+r.getAttribute('data-bothist'), r.innerText.replace(/\s+/g, ' ')]), ch = botSetChanges().reverse();
+      // A full list: its oldest version has nothing known before it, so it is no change.
+      const keep = state.ui.botHist; state.ui.botHist = { list: Array.from({ length: BOT_HIST_MAX }, (x, i) => ({ sha: 'abcdef1', at: (i + 1) * 36e5, by: '', set: { risk: i < 50 ? 1 : 2 } })), read: 1, err: '' };
+      const full = botSetChanges().length; state.ui.botHist = keep;
+      window.__oldLook = old; plSync(); state.ui.sigKind = was.kind; if (was.vw) state.ui.vw = was.vw; else delete state.ui.vw;
+      return { home: /settings changed/i.test(home), plug: !!(mainEquityChartInstance && (mainEquityChartInstance.config.plugins || []).length), L, order: JSON.stringify(L.map(x => x[0])) === JSON.stringify(ch.map(x => x.at)), full };
     });
-    check(eqm.shown && eqm.n === 2 && /Bot settings changed/.test(eqm.txt) && /No new trade near news/.test(eqm.txt)
-      && JSON.stringify(eqm.marks) === '["1:1","2:1"]' && JSON.stringify(eqm.draw) === '["moveTo:125","moveTo:299"]', 'settings marks on the equity curve: ' + JSON.stringify(eqm));
+    check(!eqm.home && !eqm.plug && eqm.order && eqm.L.length === 2 && /20 Nov.*No new trade near news/.test(eqm.L[0][1]) && /18 Nov.*Risk a trade/.test(eqm.L[1][1]) && eqm.full === 1, 'settings changes: off Home, listed newest first in Auto trade: ' + JSON.stringify(eqm));
     await page.evaluate(k => { if (k === null) delete state.ui.month; else state.ui.month = k; save(); }, keepMonth);
 
     // Analysis: Placed by row, counts, filter, Clear.
