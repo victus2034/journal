@@ -18119,6 +18119,54 @@ async function aimRun(data) {
     check(r.rows === 3 && r.ui.join() === 'false,false,true,true', 'the page and the switch: ' + JSON.stringify([r.rows, r.ui]));
   });
 }
+// Trade inspector (lakky, 2026-12-31): why a trade closed (the bot's log, else the exit price against the stop), R in its own
+// box beside Risk result, fees and funding, and a line when the volume jumped as it closed. ZEC is his real bot trade.
+async function exitReasonRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); }, now = new Date().toISOString();
+  const s = JSON.parse(JSON.stringify(seed));
+  s.accounts.push({ id: 'acc_dx', name: 'Delta', hidden: false, market: 'crypto', currency: 'USD', startBalance: 50, maxRiskPct: 1.5, dailyLossLimit: 2.5, maxTradesPerDay: 5, defaultLeverage: 10, updatedAt: now });
+  const tr = (id, symbol, direction, entry, stop, exit) => ({ id, accountId: 'acc_dx', date: '2026-11-18', time: '10:00', exitDate: '2026-11-18', exitTime: '12:07', symbol, direction, entry, exit, stop, qty: 1, fees: 0.01, leverage: 10, setup: '', rules: [false, false, false, false, false], notes: '', updatedAt: now });
+  s.trades = s.trades.concat([tr('h1', 'SOLUSD', 'long', 100, 98, 98), tr('h2', 'SOLUSD', 'short', 100, 102, 98), tr('h3', 'SOLUSD', 'long', 100, 98, 101), tr('h4', 'SOLUSD', 'long', 100, 0, 101), tr('h5', 'SOLUSD', 'short', 100, 102, 104)]);
+  s.backtest = {
+    files: [{ id: 'cdx-api', name: 'CoinDCX API', sheet: 'Futures transactions', broker: 'CoinDCX', importedAt: now, updatedAt: now, rows: 3, added: 0, net: 0, cur: 'INR', checked: true,
+      fills: [{ id: 'f1', at: '2026-12-23 05:45:20', sym: 'B-ZEC_USDT', side: 'buy', price: 765.86, qty: 0.012, cur: 'INR' }, { id: 'f2', at: '2026-12-31 06:27:42', sym: 'B-ZEC_USDT', side: 'sell', price: 1002.65, qty: 0.012, cur: 'INR' }] }],
+    rows: [['z1', '2026-12-23 05:45:21', 'order', 0, 0.57476261], ['z2', '2026-12-25 13:30:00', 'funding', 0, 0], ['z3', '2026-12-31 06:27:43', 'order', 301.19688, 0.75246877]].map(([id, at, kind, gross, fee]) => ({ id, file: 'cdx-api', sym: 'B-ZEC_USDT', at, kind, type: kind === 'order' ? 'By Order' : 'Funding', gross, settle: 0, fee, net: kind === 'funding' ? -2.47 : gross - fee, cur: 'INR' }))
+  };
+  const ts = x => Date.parse(x + '+05:30') / 1000;
+  s.ui = Object.assign({}, s.ui, { anPeriod: 'all', account: 'all', allCur: 'INR', botOrders: { list: [{ id: 'tlbreak|ZECUSD|1d|1|1|2@1', pair: 'B-ZEC_USDT', side: 'long', qty: 0.012, placed: ts('2026-12-23T05:45:00'), fill: ts('2026-12-23T05:48:00'), exit: ts('2026-12-31T06:32:00'), status: 'closed', price: 765.86, sl: 610.2, kind: 'TL BR', why: 'Trail TP passed, market exit', rules: { target: 1.5, step: 0.5, gap: 0, shAt: 1, shTo: 0.25, hold: 0 } }], at: 1, read: Date.now() } });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  let spike = 540, reads = 0;
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.route('https://api.india.delta.exchange/v2/history/candles**', r => {
+    const u = new URL(r.request().url()), a = Math.ceil(+u.searchParams.get('start') / 900) * 900, b = +u.searchParams.get('end'), out = []; reads++;
+    for (let t = a; t <= b; t += 900) out.push({ time: t, open: 100, high: 101, low: 98, close: t + 900 > b ? 98 : 100, volume: t + 900 > b ? spike : 100 });
+    return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify({ success: true, result: out }) });
+  });
+  await ctx.addInitScript(x => localStorage.setItem('tapeAndTarget.v2', x), JSON.stringify(s));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + (e.stack || e.message)));
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => reportTrades().length === 1);
+    const look = id => page.evaluate(id => { openInspector(allTrades().find(t => t.id === id || (id === 'zec' && t.rep))); const g = i => document.getElementById(i).innerText.replace(/\s+/g, ' ').trim(); return Object.fromEntries(['inspWhy', 'inspWhySub', 'inspR', 'inspPct', 'inspFees', 'inspFund'].map(i => [i, g(i)])); }, id);
+    const z = await look('zec');
+    // By hand: risk (765.86 - 610.2) x 0.012 = 1.868 USDT; +297.40 rupees is about 2.99 USDT less what the rate rounds, so R is near the bot's own +1.52.
+    check(z.inspWhy === 'Trail TP hit' && /closed at market/.test(z.inspWhySub) && /^\+1\.[45]\dR stop the bot placed$/.test(z.inspR) && /^\+\d+\.\d\d% risked ₹/.test(z.inspPct) && z.inspFees === '₹1.33' && /^[-−]₹2\.47 you paid$/.test(z.inspFund), 'ZEC, the bot\'s: ' + JSON.stringify(z));
+    const vol = async () => { await page.waitForFunction(() => document.getElementById('inspVol').innerText, null, { timeout: 5000 }); return page.evaluate(() => document.getElementById('inspVol').innerText); };
+    check(/^Sudden volume: 5\.4x the usual 15 minutes, price -2\.00%$/.test(await vol()), 'volume jump: ' + await vol());
+    const n0 = reads; await look('zec'); check(/5\.4x/.test(await vol()) && reads === n0, 'a volume once read is kept');
+    const why = {}; for (const id of ['h1', 'h2', 'h3', 'h4', 'h5']) { const v = await look(id); why[id] = v.inspWhy + ' ' + v.inspFund.slice(0, 1); }
+    check(JSON.stringify(why) === JSON.stringify({ h1: 'SL hit —', h2: 'TP hit —', h3: 'Closed by hand (likely) —', h4: 'Not known —', h5: 'SL hit —' }), 'hand trades by price: ' + JSON.stringify(why));
+    const logs = await page.evaluate(() => { const o = state.ui.botOrders.list[0], t = reportTrades()[0]; return ['SL', 'SL shift', 'Trail TP', 'Target', 'Time exit', 'closed outside the bot', 'stop passed before it went in, market ex', 'SL shift passed, market exit'].map(w => { o.why = w; return exitWhy(t, null).label; }); });
+    check(JSON.stringify(logs) === JSON.stringify(['SL hit', 'SL shift hit', 'Trail TP hit', 'TP hit', 'Time exit', 'Closed outside the bot', 'SL hit', 'SL shift hit']), 'every reason in the bot\'s log: ' + JSON.stringify(logs));
+    const quiet = await page.evaluate(() => { const b = []; for (let i = 0; i <= 96; i++) b.push({ time: i * 900, open: 1, close: 1, volume: 10 }); const at = 96 * 900e3 + 6e5; return [exitVolOf(b, at).x, exitVolOf(b.slice(80), at), exitVolOf(b.map(k => ({ ...k, volume: 0 })), at)]; });
+    check(JSON.stringify(quiet) === '[1,null,null]', 'normal volume, too few candles, no volume: ' + JSON.stringify(quiet));
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 4).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Trade inspector: exit reason, R, fees, funding, volume at the exit');
+  errs.forEach(e => { console.log('     ' + e); failures.push('exit reason: ' + e); });
+}
+
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
@@ -18134,7 +18182,7 @@ const CHECKS = [
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
-  realisticRun, dcxOlderRun, mostCoinsRun,
+  realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun,
 ];
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
