@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.469">
+  <meta name="app-version" content="2026-12-31.470">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -4038,6 +4038,12 @@
             <span class="text-slate-500 block text-[10px]">EXIT</span>
             <span id="inspExit" class="text-slate-200 font-bold">$14.34</span>
           </div>
+          <div class="col-span-2 p-2.5 rounded-lg bg-[#070A11] border border-terminal-border" id="inspWhyBox">
+            <span class="text-slate-500 block text-[10px]">EXIT REASON</span>
+            <span id="inspWhy" class="text-slate-200 font-bold">SL hit</span>
+            <span id="inspWhySub" class="text-slate-400 block text-[10px]"></span>
+            <span id="inspVol" class="text-slate-400 block text-[10px]"></span>
+          </div>
           <div class="p-2.5 rounded-lg bg-[#070A11] border border-terminal-border">
             <span class="text-slate-500 block text-[10px]">SETUP</span>
             <span id="inspSetup" class="text-amber-400 font-bold">ORB Breakout</span>
@@ -4048,11 +4054,19 @@
           </div>
           <div class="p-2.5 rounded-lg bg-[#070A11] border border-terminal-border">
             <span class="text-slate-500 block text-[10px]">RISK RESULT</span>
+            <span id="inspPct" class="text-rose-400 font-bold">-0.6%</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#070A11] border border-terminal-border">
+            <span class="text-slate-500 block text-[10px]">R IN TRADE</span>
             <span id="inspR" class="text-rose-400 font-bold">-0.6R</span>
           </div>
           <div class="p-2.5 rounded-lg bg-[#070A11] border border-terminal-border">
             <span class="text-slate-500 block text-[10px]">FEES</span>
             <span id="inspFees" class="text-slate-400 font-bold">$0.08</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#070A11] border border-terminal-border">
+            <span class="text-slate-500 block text-[10px]">FUNDING</span>
+            <span id="inspFund" class="text-slate-400 font-bold">-$0.02</span>
           </div>
         </div>
 
@@ -9528,6 +9542,64 @@
     }
 
     /* =================== TRADE INSPECTOR DRAWER =================== */
+    // Why a trade closed (lakky, 2026-12-31: "reason of exit like sl hit, tp hit, trail sl, trail tp or sudden
+    // volume hit"). A trade the live bot placed: what its order log says (exit_why, coindcx_live.py). Any other,
+    // or a bot trade with no reason written down: worked out from where it closed against its stop.
+    // row: the trade's analyzeTrades row (its stop). { label, sub, tone: good | bad | "" }.
+    function exitWhy(trade, row) {
+      const o = trade.orig || trade, m = tradeBy(o) === "auto" ? botMatches()[o.id] : null, w = m && m.status === "closed" ? m.why || "" : "";
+      const mk = / passed, market exit/.test(w) ? "Price was already past it, so the bot closed at market" : "";
+      const lv = m && m.rules !== null ? (m.rules || BOT_DEMO_RULES).shTo : null;
+      if (/^SL shift/.test(w)) return { label: "SL shift hit", sub: mk || "Price came back to the moved stop" + (lv != null ? " (" + (lv >= 0 ? "+" : "-") + Math.abs(lv) + "R)" : ""), tone: "good" };
+      if (/^Trail TP/.test(w)) return { label: "Trail TP hit", sub: "TP was reached, then price came back to the trailing stop" + (mk ? ". " + mk : ""), tone: "good" };
+      if (/^Target/.test(w)) return { label: "TP hit", sub: "The bot closed it at its target", tone: "good" };
+      if (/^Time exit/.test(w)) return { label: "Time exit", sub: "Held for the most days its strategy allows", tone: "" };
+      if (/^closed outside/.test(w)) return { label: "Closed outside the bot", sub: "By hand or by the exchange, before its stop", tone: "" };
+      if (/^(SL|stop passed)/i.test(w)) return { label: "SL hit", sub: mk || (/^stop passed/i.test(w) ? "Price passed the stop before it went in, closed at market" : "Price reached the stop the bot placed"), tone: "bad" };
+      const p = o.rep ? o.px : o, side = tradeSide(o), e = p ? Number(p.entry) : 0, x = p ? Number(p.exit) : 0, s = row ? Number(row.stopPx) : 0;
+      if (!(e > 0) || !(x > 0) || !side) return { label: "Not known", sub: "The report has no prices for this trade", tone: "" };
+      if (!(s > 0) || s === e) return { label: "Not known", sub: "No stop on this trade to compare its exit with", tone: "" };
+      // As near as a tenth of the risk, and never more than 0.3% of price (the bot's own slippage margin).
+      const d = Math.abs(e - s), at = (x - e) * (side === "short" ? -1 : 1) / d, tol = Math.min(0.1, 0.003 * e / d);
+      const by = "Worked out from the exit price: ";
+      if (at <= -1 + tol) return { label: "SL hit", sub: by + (at < -1.3 ? "well past the stop" : "at the stop"), tone: "bad" };
+      const tp = [1, 1.5, 2, 3].find(q => Math.abs(at - q) <= tol);
+      if (tp) return { label: "TP hit", sub: by + "at the " + tp + "R target", tone: "good" };
+      return { label: "Closed by hand (likely)", sub: by + rfmt(at) + " before fees, not at the stop or a target", tone: "" };
+    }
+    // Was there a sudden burst of volume when it closed? Delta's 15m candle of the exit against the middle one of the
+    // day before it. An exit in a candle's first 5 minutes also looks at the candle before. null: too few candles to say.
+    const EXIT_VOL_X = 3, exitVolKept = new Map();
+    function exitVolOf(bars, outMs) {
+      const Q = 900000, t0 = Math.floor(outMs / Q) * Q, v = (bars || []).map(b => ({ t: b.time * 1000, v: Number(b.volume), o: Number(b.open), c: Number(b.close) })).filter(b => isFinite(b.t) && b.v >= 0);
+      const base = v.filter(b => b.t < t0 - Q && b.t >= t0 - 97 * Q).map(b => b.v).sort((a, b) => a - b), mid = base[base.length >> 1];
+      const near = v.filter(b => b.t === t0 || (b.t === t0 - Q && outMs - t0 < 300000)).sort((a, b) => b.v - a.v)[0];
+      if (base.length < 48 || !(mid > 0) || !near) return null;
+      return { x: near.v / mid, move: near.o > 0 ? (near.c - near.o) / near.o * 100 : null };
+    }
+    async function exitVolShow(trade) {
+      const el = document.getElementById('inspVol'), o = trade.orig || trade, a = acct(o.accountId);
+      el.innerText = ''; el.className = 'text-slate-400 block text-[10px]';
+      const tm = o.exitTime || (o.rep ? o.time : ''), day = o.exitDate || o.date;
+      if (a.market === 'nse' || !TIME_RE.test(String(tm || ''))) return;
+      const out = o.rep || o.exitDate ? istMs(day, tm) : istMs(o.date, o.time) + (heldMins(o) || 0) * 60000, key = tgtSym(o.symbol) + '|' + out;
+      if (!isFinite(out)) return;
+      let v = exitVolKept.get(key);
+      if (v === undefined) {
+        try {
+          const r = await fetch(DELTA_BASE + "/v2/history/candles?resolution=15m&symbol=" + encodeURIComponent(tgtSym(o.symbol)) + "&start=" + Math.floor(out / 1000 - 25 * 3600) + "&end=" + Math.floor(out / 1000));
+          const j = await r.json();
+          if (!j || j.success !== true || !Array.isArray(j.result)) return;
+          v = exitVolOf(j.result, out);
+        } catch (e) { return; } // offline or refused: the box just has no volume line
+        if (Date.now() - out > 1800000) exitVolKept.set(key, v); // its candle has closed
+      }
+      if (!v || !activeInspectTrade || activeInspectTrade.id !== trade.id) return;
+      const hit = v.x >= EXIT_VOL_X;
+      el.innerText = (hit ? 'Sudden volume: ' : 'Normal volume: ') + v.x.toFixed(1) + 'x the usual 15 minutes' + (hit && v.move != null ? ', price ' + pfmt(v.move) : '');
+      if (hit) el.className = 'text-amber-300 block text-[10px]';
+      el.title = "Delta's volume in the 15 minutes it closed, against the usual 15 minutes of the day before";
+    }
     function openInspector(trade) {
       activeInspectTrade = trade;
       const a = acct(trade.accountId);
@@ -9559,8 +9631,25 @@
       document.getElementById('inspExit').innerText = trade.rep && !px ? '—' : fmtPrice(px ? px.exit : trade.exit, a.currency).replace(/[₹$]/, '');
       document.getElementById('inspSetup').innerText = (trade.setup || 'Discretionary') + (trade.setupAuto ? ' (from alert)' : '');
       document.getElementById('inspDuration').innerText = fmtHeld(heldMins(trade));
-      document.getElementById('inspR').innerText = rfmt(trade.r) + (pfmt(tradePct(trade)) ? ' (' + pfmt(tradePct(trade)) + ')' : '') + ((trade.orig || trade).stopSrc === 'alert' ? ' · stop from alert' : (trade.orig || trade).stopSrc === 'bot' ? ' · stop the bot placed' : '');
-      document.getElementById('inspR').className = (trade.r > 0 ? 'text-emerald-400' : trade.r < 0 ? 'text-rose-400' : 'text-slate-200') + ' font-bold';
+      // R on the stop the trade had; a broker report has none of its own, so the bot's or the alert's, as Analysis counts it.
+      const row = analyzeTrades([trade])[0] || {}, r = trade.r != null && isFinite(trade.r) ? trade.r : row.r != null && isFinite(row.r) ? row.r : null;
+      const tone = v => (v > 0 ? 'text-emerald-400' : v < 0 ? 'text-rose-400' : 'text-slate-200') + ' font-bold', small = x => x ? ` <span class="block text-[10px] font-normal text-slate-500">${esc(x)}</span>` : '';
+      const pc = tradePct(trade), rEl = document.getElementById('inspR'), pcEl = document.getElementById('inspPct');
+      pcEl.innerHTML = esc(pfmt(pc) || '—') + small(row.riskAmt > 0 ? 'risked ' + money(row.riskAmt * k, cur) : '');
+      pcEl.className = tone(pc);
+      pcEl.title = "Net result as a % of the position's value";
+      rEl.innerHTML = esc(rfmt(r)) + small(r == null ? 'no stop known' : row.stopSrc === "bot's stop" ? 'stop the bot placed' : row.stopSrc === 'alert stop' ? 'stop from alert' : '');
+      rEl.className = tone(r);
+      rEl.title = 'Net result ÷ what the trade risked';
+      const why = exitWhy(trade, row);
+      document.getElementById('inspWhy').innerText = why.label;
+      document.getElementById('inspWhy').className = (why.tone === 'good' ? 'text-emerald-400' : why.tone === 'bad' ? 'text-rose-400' : 'text-slate-200') + ' font-bold';
+      document.getElementById('inspWhySub').innerText = why.sub;
+      exitVolShow(trade);
+      // Funding: a broker report books it by itself. A journal trade's result has none in it (Delta's import carries no funding).
+      const fu = document.getElementById('inspFund'), fv = o.rep ? o.funding || 0 : null;
+      fu.innerHTML = fv != null ? esc(fv ? signedMoney(fv * k, cur, Math.abs(fv * k) < 0.01 ? 4 : 2) : money(0, cur)) + small(fv < 0 ? 'you paid' : fv > 0 ? 'you received' : 'none charged') : '—' + small(a.market === 'nse' ? 'no funding on shares' : 'not in this import');
+      fu.className = fv != null ? tone(fv) : 'text-slate-400 font-bold';
       document.getElementById('inspFees').innerText = money((o.fees || 0) * k, cur);
       document.getElementById('inspNotes').innerText = trade.notes ? `"${trade.notes}"` : '"No execution reflection notes entered."';
       {
@@ -33583,6 +33672,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.470', pr: 373, title: 'Trade Inspector: why it closed, R, fees and funding', pts: ['New Exit reason box: SL hit, TP hit, SL shift, Trail TP, time exit or closed outside the bot. Bot trades read it from the bot\'s own log, others work it out from the exit price.', 'It also says when there was sudden volume as the trade closed (3x the usual or more).', 'R in trade has its own box beside Risk result and now shows for CoinDCX trades too. Funding sits beside Fees.'] },
       { v: '2026-12-31.469', pr: 372, title: 'Best settings aims past your limits', pts: ['A limit is now the least it accepts, not what it aims for. With 9R a month it goes for the most it can find and comes down to 9R only if nothing makes more. Max DD under 25R: the smallest first, up to 25R only if it must.', 'The same for losing streak, win rate, max fall, trade frequency, longest wait and months in profit. Net R a month counts as much as all the others together, so a safe mix that earns little cannot win.', 'New line in the answer, Past your limits: what you asked, what the best mix does, and the furthest any mix got. Set up → Limits → Aim past them turns it off. Least Net R has 12R and 15R too.'] },
       { v: '2026-12-30.468', pr: 371, title: 'Best settings: a search runs to its end', pts: ['With many alerts loaded (every timeframe), three searches side by side could fill the browser\'s memory, and it closed the page in the middle. Each one keeps less now, and over 12,000 alerts two run at a time. Same answer.', '"Settings changed since" shows only when you changed a setting. New alerts, read every 10 minutes, set it off before, often the moment a search ended. A line says how many came in instead.', 'While a search runs, Chrome does not freeze the tab behind another one, closing or refreshing asks first, and switching Crypto / Indian no longer spoils the result: it waits under Past results.'] },
       { v: '2026-12-30.467', pr: 370, title: 'Compare: what 10,000 would be now', pts: ['Signals → Saved → Compare has a Demo money part under Net R by period: 10,000 started 1 week, 1 month, 3 months, 6 months and 1 year ago, and what each strategy made of it, after fees.', 'Under each amount: the gain in %, how many trades the account could take, and its biggest fall on the way.', 'It follows your Demo account settings (risk a trade, broker, fees, limits). Only the start is always 10,000, and withdrawals are off.'] },
