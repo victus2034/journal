@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.475">
+  <meta name="app-version" content="2026-12-31.476">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -18403,7 +18403,7 @@
         else if (!byG && !(step > 0) || !byG && !isFinite(step)) wdErr = wdErr || "Step up risk: enter how much the capital must grow for each step, above 0.";
         else if ((dUp.up === "add" || dUp.up === "growadd") && (!(add > 0) || !isFinite(add))) wdErr = wdErr || "Step up risk: enter the extra risk for each step, above 0.";
         else if (dUp.up === "pct" && !(upPct > 0 && upPct <= 100)) wdErr = wdErr || "Step up risk: enter the risk as a % of the step, above 0 and up to 100.";
-        else up = { kind: dUp.up, start, base: fixed, step, add, pct: upPct, grow, rise, most: dUp.upBot ? Math.max(fixed, BOT_LIMITS.risk[1] * bot.fx) : 0 };
+        else up = { kind: dUp.up, start, base: fixed, step, add, pct: upPct, grow, rise, most: bot ? Math.max(fixed, BOT_LIMITS.risk[1] * bot.fx) : 0 };   // the live bot's own top, on its rules (also when the steps are picked here)
       }
       // The round trip at the broker's rates, also worked out with fees off for the "with fees" line.
       const feePct = feeOk ? demoFeePct(mk, tk, orders) : null;
@@ -18891,7 +18891,7 @@
       const same = U.kind === 'pct' && demoUpRisk(U, 1) <= U.base + 1e-9, up = +(U.base / U.start * 100).toPrecision(3);
       return '<span class="dr-steps"><span><i>Capital</i><i>Risk a trade</i><i>Of capital</i></span>' + K.map(k => '<span class="' + (demoUpRisk(U, k) > U.base + 1e-9 ? 'up' : '') + '"><i>' + m(at(k)) + '</i><b>' + m(demoUpRisk(U, k)) + '</b><i>' + +(demoUpRisk(U, k) / at(k) * 100).toFixed(2) + '%</i></span>').join('') + '</span>'
         + (same ? '<b>' + cleanNum(U.pct) + '% of ' + m(at(1)) + ' is only ' + m(at(1) * U.pct / 100) + ', less than your ' + m(U.base) + '</b>, so the risk stays ' + m(U.base) + ' until ' + m(at(first)) + '. ' + (up > U.pct ? '<button type="button" class="pl-a" onclick="demoSet(\'upPct\',' + up + ')">Use ' + cleanNum(up) + '%</button> to go up at every step. ' : '') : '')
-        + (U.kind === 'growpct' && U.rise > U.grow ? '<b>The risk grows faster than your capital</b>, so each step puts a bigger part of it at stake. ' : '') + 'Falls back a step when your capital does.';
+        + (U.kind === 'growpct' && U.rise > U.grow ? '<b>The risk grows faster than your capital</b>, so each step puts a bigger part of it at stake. ' : '') + 'Falls back a step when your capital does.' + (U.most ? ' Never over ' + m(U.most) + ' a trade, the live bot\'s limit.' : '');
     }
     // Your own settings (Rules: My own settings) as the same lines.
     function demoOwnRows(cfg, run) {
@@ -26528,7 +26528,9 @@
       const rank = it => it.s in ord ? ord[it.s] : 100;
       const all = items.slice().sort((a, b) => a.t - b.t || rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
       const taken = [], skip = { coin: 0, kill: 0, open: 0, rate: 0, news: 0, lp: 0, wallet: 0, size: 0 }, busy = {};
-      const W = lim.wallet && lim.wallet.cash > 0 ? lim.wallet : null, held = [];
+      // Step up risk on: the risk follows the money made, so the wallet does too (lakky, 2026-12-31). A wallet kept at its first size
+      // under a growing risk turned most trades away and made a rising risk look worse than none.
+      const W = lim.wallet && lim.wallet.cash > 0 ? Object.assign({}, lim.wallet, { grow: !!lim.wallet.grow || !!botUpOf(c) }) : null, held = [];
       let cash = W ? W.cash : 0, used = 0, low = cash;
       const freeTo = t => { while (held.length && held[0].end <= t) { const a = held.shift(); used -= a.w.m; if (W.grow && a.o) { cash += botItUsd(a, c); low = Math.min(low, cash); } } };
       const lp = lpActive(lim.lp) ? lim.lp : null, clock = lp ? botLpClock(lp) : null;
@@ -28266,7 +28268,7 @@
       const cards = [
         ['Trades', String(st.n), openN ? openN + ' still open' : 'closed', ''],
         ['Win rate', st.n ? pct(st.win) : '—', st.n ? st.wins + 'W / ' + st.losses + 'L' : '', ''],
-        ['Total R', st.n ? rfmt(st.tot) : '—', st.n ? 'fees in · ≈ ' + botSMoney(usd) + (risks.length === 1 ? ' at ' + botMoney(risks[0]) + ' a trade' : ' at each strategy\'s risk') : 'fees in', tone(st.n ? st.tot : null)],
+        ['Total R', st.n ? rfmt(st.tot) : '—', st.n ? 'fees in · ≈ ' + botSMoney(usd) + (botUpOf(c) ? ', the risk stepping up' : risks.length === 1 ? ' at ' + botMoney(risks[0]) + ' a trade' : ' at each strategy\'s risk') : 'fees in', tone(st.n ? st.tot : null)],
         ['Average R', st.n ? rfmt(st.avg) : '—', 'a trade', tone(st.n ? st.avg : null)],
         ['Profit factor', pfFmt(st.pf), st.n ? (st.pf >= 1.5 ? 'healthy' : 'thin') : '', st.pf != null && st.pf >= 1 ? 'text-emerald-400' : 'text-rose-400'],
         ['Max drawdown', st.n ? (st.maxDD ? '-' + st.maxDD.toFixed(2) + 'R' : '0R') : '—', st.n ? 'worst run ' + st.maxLs + ' loss' + (st.maxLs === 1 ? '' : 'es') : '', 'text-rose-400'],
@@ -33821,6 +33823,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.476', pr: 379, title: 'Step up risk: Auto trade shows the right money', pts: ['With Step up risk on, the Auto trade backtest raised the risk but kept your wallet at its first size, so it skipped most trades and showed less money than with it off. The wallet now grows and falls with the results too.', 'The Demo account on the live bot\'s rules stops at the bot\'s limit a trade (about ₹2,483), as the bot does. Before, the same rule showed about 8 times more there.'] },
       { v: '2026-12-31.475', pr: 378, title: 'Step up risk by % growth, and an honest answer on it', pts: ['Step up risk has a new way, By % growth: every 25% more capital raises the risk by 25%, or by an amount such as ₹50. Any numbers you like. In the Demo account and in the live bot (Settings → Auto trade → Risk and limits).', 'Auto trade → Account manager → Step up risk: what your rule would really make in 1 or 3 years against the same risk all along, with the bad falls. It uses the honest average, not the backtest.', 'The live bot stays as it is until you pick one and press Save to bot.'] },
       { v: '2026-12-31.474', pr: 377, title: 'Save up to 10 strategies', pts: ['Signals → Saved: 10 strategies on Fib and 10 on Trendline in each market (it was 5). Yours stay where they are.', 'A new empty place shows up once five are used. Compare still holds up to 6 columns at a time.'] },
       { v: '2026-12-31.473', pr: 376, title: 'Best settings: "Yours now" is really yours', pts: ['Fixed: with options ticked under What may change, Best settings showed the first ticked option as your setting (Exit at 1.5R while you had 2.5R), so "Yours now" and its Net R did not match Compare. It now reads your own settings. Search again to see it.'] },
@@ -36403,13 +36406,13 @@
       };
       const bt = fn => () => { const x = X(), r = { ctl: top(), ...fn(x) }; if (['recent', 'block'].indexOf(vwKey('bot', PL_BOT)) === -1 && !x.sim.taken.length && x.on.length && !x.waitN && !x.botWaiting) r.ctl += '<p class="pl-mut">' + to('recent', 'See why the alerts were skipped') + '</p>'; return r; }, none = x => ['', x.waitN || x.botWaiting ? 'Reading prices' : 'No trades in this period', x.waitN || x.botWaiting ? '…' : x.on.length ? '.' : ': every setup is Out.'];
       // Your wallet in this backtest: how it counts, and its size (empty = the real one).
-      const wal = botWallet(), walNow = botWalletLim(o), walSeg = () => '<div class="bot-in" id="botWalBar"><span>Your wallet</span><div class="pl-seg sm">' + [['same', 'Same size all along'], ['grow', 'Grows and falls with results'], ['off', 'Not counted']].map(y => plChip(o.wal === y[0], y[1], "botSetOpt('wal','" + y[0] + "')", 'data-botwal="' + y[0] + '"')).join('') + '</div>'
+      const upNow = botUpOf(c), wal = botWallet(), walNow = botWalletLim(o), walSeg = () => '<div class="bot-in" id="botWalBar"><span>Your wallet</span><div class="pl-seg sm">' + (upNow ? [] : [['same', 'Same size all along']]).concat([['grow', 'Grows and falls with results'], ['off', 'Not counted']]).map(y => plChip((upNow && o.wal !== 'off' ? 'grow' : o.wal) === y[0], y[1], "botSetOpt('wal','" + y[0] + "')", 'data-botwal="' + y[0] + '"')).join('') + '</div>'
         + '<label><input type="number" step="any" min="0" inputmode="decimal" id="botWalCash" aria-label="Wallet size" placeholder="' + (wal ? (wal.v * botFx()).toFixed(0) : 'not read') + '" value="' + (o.cash > 0 ? +(o.cash * botFx()).toFixed(2) : '') + '" onchange="botSetOpt(\'cash\',this.value)"><span>' + esc(cur) + '</span></label>' + (o.cash > 0 ? plLinkBtn(wal ? 'Use my real one, ' + M(wal.v) : 'Clear', "botSetOpt('cash','')") : '') + '</div>';
       const walLine = x => {
         if (o.wal === 'off') return '';
         if (!walNow) return plWarn('Your wallet is not counted: no CoinDCX wallet has been read yet. Type its size above to count it.', 'botWalNote');
         const w = x.sim.wallet, sk = x.sim.skip, all = x.sim.taken.length + sk.wallet + sk.size, half = !w.grow && sk.wallet > all / 10 ? botSim(x.onItems, Object.assign({}, c, { risk: c.risk / 2, tlRisk: c.tlRisk / 2, fibRisk: c.fibRisk / 2, trendRisk: c.trendRisk / 2 }), { coin: o.coin, kill: o.kill, rate: o.rate, lp: x.lp, wallet: walNow }) : null;
-        const t = all ? '<b>' + cxInt(x.sim.taken.length) + ' of ' + cxInt(all) + '</b> trades fit a ' + M(w.start) + ' wallet' + (x.risks.length === 1 ? ' at ' + M(x.risks[0]) + ' a trade' : '') + '.' + (half ? ' At half the risk, ' + cxInt(half.taken.length) + ' of ' + cxInt(half.taken.length + half.skip.wallet + half.skip.size) + '.' : '') + (w.grow ? ' It starts the period at that size and would end at ' + M(w.end) + ', lowest ' + M(w.low) + '.' : '') : '';
+        const t = all ? '<b>' + cxInt(x.sim.taken.length) + ' of ' + cxInt(all) + '</b> trades fit a ' + M(w.start) + ' wallet' + (x.risks.length === 1 ? (upNow ? ', starting at ' : ' at ') + M(x.risks[0]) + ' a trade' : '') + '.' + (half ? ' At half the risk, ' + cxInt(half.taken.length) + ' of ' + cxInt(half.taken.length + half.skip.wallet + half.skip.size) + '.' : '') + (w.grow ? ' It starts the period at that size and would end at ' + M(w.end) + ', lowest ' + M(w.low) + '.' : '') + (upNow ? ' Step up risk is on, so the wallet follows the results too.' : '') : '';
         if (half) botSim(x.onItems, c, { coin: o.coin, kill: o.kill, rate: o.rate, lp: x.lp, wallet: walNow });   // the marks on the alerts are this run's again
         return t && (sk.wallet || sk.size || w.grow) ? plWarn(t, 'botWalNote') : t ? '<p class="pl-mut" id="botWalNote">' + t + '</p>' : '';
       };
@@ -36559,14 +36562,14 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         },
         res: bt(x => {
           const { st, sim, rows, openN, usd, risks } = x, q = 'What would the bot\'s setups have made?', sk = sim.skip, skN = sk.coin + sk.kill + sk.open + sk.rate + sk.news + sk.lp + sk.wallet + sk.size, lk = rows.length >= 2 ? luckOf(rows.map(it => ({ d: it.pr.signal.date, r: it.o.r })), luckCut(rows.map(it => it.pr))) : null;
-          const facts = [cxF('Total R', st.n ? R(st.tot) : 'none', '≈ ' + Sg(usd) + (risks.length === 1 ? ' at ' + M(risks[0]) + ' a trade' : ' at each strategy\'s risk') + ', fees in', T(st.tot), 'botRes_tot'), cxF('Won', st.n ? pct(st.win) : 'none', st.wins + 'W / ' + st.losses + 'L of ' + cxInt(st.n) + ' closed' + (openN ? ', ' + openN + ' still open' : ''), '', 'botRes_win'), cxF('Average R', st.n ? R(st.avg) : 'none', 'a trade, profit factor ' + pfFmt(st.pf) + (st.n ? st.pf >= 1.5 ? ', healthy' : ', thin' : ''), T(st.avg), 'botRes_avg'),
+          const facts = [cxF('Total R', st.n ? R(st.tot) : 'none', '≈ ' + Sg(usd) + (upNow ? ', the risk stepping up from ' + M(c.risk) : risks.length === 1 ? ' at ' + M(risks[0]) + ' a trade' : ' at each strategy\'s risk') + ', fees in', T(st.tot), 'botRes_tot'), cxF('Won', st.n ? pct(st.win) : 'none', st.wins + 'W / ' + st.losses + 'L of ' + cxInt(st.n) + ' closed' + (openN ? ', ' + openN + ' still open' : ''), '', 'botRes_win'), cxF('Average R', st.n ? R(st.avg) : 'none', 'a trade, profit factor ' + pfFmt(st.pf) + (st.n ? st.pf >= 1.5 ? ', healthy' : ', thin' : ''), T(st.avg), 'botRes_avg'),
             cxF('Max drawdown', st.maxDD ? '−' + st.maxDD.toFixed(2) + 'R' : '0R', 'worst run ' + st.maxLs + ' loss' + (st.maxLs === 1 ? '' : 'es'), st.maxDD ? 'neg' : '', 'botRes_dd'), cxF('Skipped', cxInt(skN), [sk.wallet ? cxInt(sk.wallet) + ' over the wallet' : '', sk.size ? cxInt(sk.size) + ' order too small' : '', o.coin ? cxInt(sk.coin) + ' coin busy' : 'no coin limit', sk.rate ? sk.rate + ' trade caps' : '', sk.news ? sk.news + ' near news' : '', sk.lp ? sk.lp + ' losing phase' : '', sk.kill ? cxInt(sk.kill) + ' kill switch' : ''].filter(Boolean).join(', '), '', 'botRes_skip'),
             cxF('Kill switch', !o.kill || !c.killR ? 'Off' : sim.killFrom ? 'Tripped' : 'Never hit', sim.killFrom ? 'from ' + fmtDayYr(sim.killFrom.pr.signal.date) : c.killR ? c.killR + 'R from the best point' : '', sim.killFrom ? 'neg' : '', 'botRes_kill')];
           if (rows.length < 2) return { q, ctl: top() + walSeg() + walLine(x), a: st.n ? ['', R(st.tot), ' on 1 trade.'] : none(x), facts: st.n || skN ? facts : [] };
           // The worst fall in money against the wallet (v.401): the same size all along hides that a wallet this small would have been
           // empty on the way.
           let me = 0, mp = 0, fall = 0; rows.slice().sort((p, z) => p.end - z.end).forEach(it => { me += botItUsd(it, c); mp = Math.max(mp, me); fall = Math.max(fall, mp - me); });
-          const own = o.cash > 0 ? o.cash : (botWallet() || {}).v, small = own > 0 && fall > own * 0.5 && risks.length === 1 ? '<div id="botFall">' + plWarn('The worst fall here is ' + M(fall) + (fall > own ? ', more than your ' + M(own) + ' wallet: started just before it, the wallet would have been empty' : ' of your ' + M(own) + ' wallet') + '. To lose at most a third of it, risk about ' + M(risks[0] * own / 3 / fall) + ' a trade.') + '</div>' : '';
+          const own = o.cash > 0 ? o.cash : (botWallet() || {}).v, small = !upNow && own > 0 && fall > own * 0.5 && risks.length === 1 ? '<div id="botFall">' + plWarn('The worst fall here is ' + M(fall) + (fall > own ? ', more than your ' + M(own) + ' wallet: started just before it, the wallet would have been empty' : ' of your ' + M(own) + ' wallet') + '. To lose at most a third of it, risk about ' + M(risks[0] * own / 3 / fall) + ' a trade.') + '</div>' : '';
           let eq = 0, pk = 0; const EQ = [0].concat(rows.map(it => (eq += it.o.r))), DD = EQ.map(v => { pk = Math.max(pk, v); return v - pk; }), ax = (v, step) => { const d = step >= 1 ? 0 : step >= 0.1 ? 1 : 2, s = Math.abs(v).toFixed(d); return +s === 0 ? '0R' : (v > 0 ? '+' : '−') + s + 'R'; };
           return { q, a: ['', R(st.tot) + ' on ' + cxN(st.n, 'trade'), ', ' + pct(st.win) + ' won, ' + R(st.avg) + ' a trade.'], ctl: top() + walSeg() + walLine(x) + small + (lk ? luckLine(lk, 'botLuck') : ''), cls: 'cx-sm', facts,
             main: curveHtml({ id: 'sigBotCurve', title: 'R curve, trade by trade', what: 'a trade', side: '', vals: EQ, fmt: ax, startLab: () => 'start 0R', dd: DD, ddFmt: v => v ? '−' + Math.abs(v).toFixed(1) + 'R' : '0R', ddLab: 'Drawdown from the last high' + (st.maxDD ? ' · max −' + st.maxDD.toFixed(2) + 'R' : ': none'), date: j => fmtDayYr(rows[j - 1].pr.signal.date),
