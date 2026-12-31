@@ -66,7 +66,7 @@ export async function readNumbers(page, settle, { say = () => {}, walk = true } 
   for (const [kind, name] of [['fib', 'Fib'], ['trendline', 'Trendline']]) {
     const x = { what: name + ' alerts', grows: true, values: [] };
     await page.evaluate(k => setSigKind(k), kind); await settle();
-    for (const [k, per] of PER) { await page.evaluate(k => setSigPeriod(k), k); await settle(); x.values.push(await page.evaluate(([per, kind]) => { const r = sigPeriodRange(), n = state.signals.filter(g => g.kind === kind && (!r.from || g.date >= r.from) && (!r.to || g.date <= r.to)).length; return { per, n: sigView.pairs.length, of: n }; }, [per, kind])); }
+    for (const [k, per] of PER) { await page.evaluate(k => setSigPeriod(k), k); await settle(); x.values.push(await page.evaluate(([per, kind]) => { const r = sigPeriodRange(), n = state.signals.concat(s20On() ? rlSigs() : []).filter(g => g.kind === kind && (!r.from || g.date >= r.from) && (!r.to || g.date <= r.to)).length; return { per, n: sigView.pairs.length, of: n }; }, [per, kind])); }
     say(name + ' ' + JSON.stringify(x.values)); out.counts.push(x);
   }
   if (!walk) return out;

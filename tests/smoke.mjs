@@ -11059,6 +11059,9 @@ async function marketSwitchRun(seed) {
     check(a[0].startsWith('20201D,20221D,') && a[0].split(',').length === 4 && a[1] === 2, 'All reaches 2020 (1D), searches see none of it: ' + JSON.stringify(a));
     check(b[0].split(',').length === 2 + n60 && !/2020/.test(b[0]), '60 Months: ' + JSON.stringify(b));
     check(c[0].split(',').length === 2, '36 Months has none of it: ' + JSON.stringify([c, yr]));
+    // Auto trade has none of them, though the tab has read them (v.471).
+    const auto = await page.evaluate(() => { state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; const old = () => inSigScope(() => matchSignals('trendline').filter(p => p.signal.date < '2023').length); return [old(), botWith({ kind: 'trendline', cfg: {} }, { trendTf: '4h' }, old)]; });
+    check(auto.join() === '2,0', 'Auto trade plays the 2020 alerts: ' + auto);
     const gone = await page.evaluate(() => { const was = state.ui.sigDel; state.ui.sigPeriod = { mode: 'all', from: '', to: '' }; state.ui.sigDel = { 'crypto|trendline|1D': [['', '9999']] }; renderSignalsTable(); const n = sigView.pairs.filter(p => p.signal.date < '2023').length; if (was) state.ui.sigDel = was; else delete state.ui.sigDel; renderSignalsTable(); return [n, sigView.pairs.filter(p => p.signal.date < '2023').length]; });
     check(gone.join() === '0,2', 'deleted crypto trendlines: the 2020 ones do not show either (v.456): ' + gone);
     // One market and one timeframe: no switch, no menu, the other timeframe's alerts leave the device.
@@ -17256,7 +17259,7 @@ async function pushRun(seed) {
   const check = (ok, what) => { if (!ok) errs.push(what); };
   const ntfy = { posts: [], status: 200 };
   const dx = { fills: [], txs: [], refuse: false };
-  const cdx = { inr: [], wallet: '5000', refuse: false };
+  const cdx = { inr: [], fills: [], bot: null, wallet: '5000', refuse: false };
   const gh = { files: {}, puts: [] };
   const CV = { BTCUSD: 0.001, ETHUSD: 0.01, SOLUSD: 1 };
   const fill = (id, sym, side, size, price, at, order) => ({ id, product_symbol: sym, side, size, price: String(price), commission: '0.05', created_at: at, order_id: order });
@@ -17280,11 +17283,12 @@ async function pushRun(seed) {
     if (cdx.refuse) return [401, { code: 401, message: 'Invalid credentials', status: 'error' }];
     let b = {}; try { b = JSON.parse(body); } catch (e) {}
     if (p === '/exchange/v1/derivatives/futures/wallets') return [200, [{ currency_short_name: 'INR', balance: cdx.wallet, locked_balance: '0', cross_order_margin: '0', cross_user_margin: '0' }]];
-    if (p === '/exchange/v1/derivatives/futures/trades') return [200, []];
+    if (p === '/exchange/v1/derivatives/futures/trades') return [200, b.page === '1' && b.margin_currency_short_name && b.margin_currency_short_name[0] === 'INR' ? cdx.fills : []];
     if (p === '/exchange/v1/derivatives/futures/positions/transactions') return [200, b.page === '1' && b.margin_currency_short_name && b.margin_currency_short_name[0] === 'INR' ? cdx.inr : []];
     return [404, { message: 'Not found' }];
   }
   function github(method, url, headers, body) {
+    if (/\/contents\/coindcx_live_state\.json\?/.test(url)) return cdx.bot ? [200, cdx.bot] : [404, { message: 'Not Found' }];
     const u = new URL(url), m = u.pathname.match(/^(?:\/gh)?\/repos\/([^/]+\/[^/]+)\/contents\/journal\.json$/);
     if (!m || headers.authorization !== 'Bearer gh-token') return [404, { message: 'Not Found' }];
     const f = gh.files[m[1]];
@@ -17419,6 +17423,23 @@ async function pushRun(seed) {
     cdx.refuse = false;
     r = await run('coindcx-import.mjs');
     check(titles(r) === '["CoinDCX import works again"]' && stored().pushSent.delta === undefined && !stored().pushSent.cdx, 'cdx works again: ' + JSON.stringify(r));
+    // Trades that open (v.471): the bot's with its stop, one by hand without; a second look is quiet; closed at the entry price is no opening.
+    const ms = (n, s = 0) => Date.now() - n * 60e3 + s * 1000, tx0 = (pair, amount, fee, at) => Object.assign(ctx_(pair, amount ? 'exit' : 'default', amount, fee, '2026-11-22T00:00:00Z'), { created_at: at });
+    const cf = (pair, side, price, quantity, timestamp) => ({ pair, side, price, quantity, timestamp, order_id: 'o' + timestamp, margin_currency_short_name: 'INR' });
+    let w = 5853.5; const pay = x => { w -= x; cdx.wallet = String(w); }, t0 = ms(60), t1 = ms(20);
+    cdx.fills = [cf('B-NEAR_USDT', 'buy', 2.567, 7, t0), cf('B-1000PEPE_USDT', 'sell', 0.004, 100, t0), cf('B-1000PEPE_USDT', 'sell', 0.005, 300, t0 + 1000)];
+    cdx.inr.push(tx0('B-NEAR_USDT', 0, 1, t0 + 1000), tx0('B-1000PEPE_USDT', 0, 2, t0 + 1000)); pay(3);
+    cdx.bot = { orders: { a: { pair: 'B-NEAR_USDT', side: 'long', status: 'open', fill_ts: Math.floor(t0 / 1000) - 60, sl: 2.2, stop_sent: 2.279 }, b: { pair: 'B-1000PEPE_USDT', side: 'short', status: 'open', fill_ts: Math.floor(t0 / 1000) - 86400, sl: 1 } } };
+    r = await run('coindcx-import.mjs');
+    check(titles(r) === '["CoinDCX: 2 trades opened"]' && r.sent[0].message === 'NEAR/USDT Buy 7 at 2.567 · SL 2.279 · Auto\n1000PEPE/USDT Sell 400 at 0.00475', 'cdx opened: ' + JSON.stringify(r));
+    r = await run('coindcx-import.mjs');
+    check(!r.sent.length, 'cdx opened is told once: ' + JSON.stringify(r));
+    cdx.fills.push(cf('B-NEAR_USDT', 'sell', 2.567, 7, t1)); cdx.inr.push(tx0('B-NEAR_USDT', 0, 1, t1)); cdx.bot = null; pay(1);
+    r = await run('coindcx-import.mjs');
+    check(!r.sent.length, 'closed at the entry price told as opened: ' + JSON.stringify(r));
+    cdx.inr.push(tx0('B-SOL_USDT', 0, 1, ms(5))); pay(1);   // no fills and no bot log: the pair alone
+    r = await run('coindcx-import.mjs');
+    check(titles(r) === '["CoinDCX: 1 trade opened"]' && r.sent[0].message === 'SOL/USDT', 'cdx opened, nothing else known: ' + JSON.stringify(r));
     // Send test's run (push-test.yml): one alert to the topic in the file; off, unreadable or refused fails the run and says why.
     let t = await sendTest(gh.files[REPO].text);
     check(t.code === 0 && t.out === 'Test alert sent.' && t.sent.length === 1 && t.sent[0].topic === TOPIC && t.sent[0].title === 'Victus Journal' && /^Test alert/.test(t.sent[0].message), 'send test run: ' + JSON.stringify(t));
