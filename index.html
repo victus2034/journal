@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.476">
+  <meta name="app-version" content="2026-12-31.477">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -32966,15 +32966,23 @@
       if (k === "upStart") d.upFrom = Math.floor(Date.now() / 1000);
       botDraftSave(d); botSetMemo = null; save(); renderBotSettings();
     }
+    // By % growth reads in percentages (lakky, 2026-12-31: "it shows rupee but it should be percentage"): the capital it counts from is a
+    // line with Change, its box only when asked for.
+    let botUpFromOpen = false;
+    function botUpFromToggle() { botUpFromOpen = !botUpFromOpen; renderBotSettings(); }
+    function botUpGrowSay(U, cur) {
+      const m = v => demoUpM(v, cur), up = k => cleanNum(+((demoUpLvl(U, k) / U.start - 1) * 100).toFixed(1)) + '%';
+      return m(U.base) + ' a trade now. ' + [1, 2, 3].map(k => 'Capital up ' + up(k) + ': ' + m(demoUpRisk(U, k)) + '.').join(' ') + ' And so on. If your capital falls back, the risk goes down again.';
+    }
     function botUpRow(w, own, draft, errKeys) {
       const c = w.cfg, on = c.upMode !== "off", cur = viewCur(), sym = esc(curSym(cur)), fx = botFx(), wal = botWallet(), U = botUpOf(c, fx), l = state.ui.botLive, st = l && l.step;
       const btn = (k, t) => '<button type="button" data-botup="' + k + '" class="' + botSegCls(c.upMode === k) + '" onclick="botUpSet(\'' + k + '\')">' + t + '</button>';
       const box = (k, m) => '<span class="bl-in"><input type="number" inputmode="decimal" min="0" step="any" data-botfield="' + k + '" aria-label="' + esc(BOT_LABEL[k]) + '" value="' + (c[k] > 0 ? +(c[k] * (m ? fx : 1)).toFixed(2) : '') + '" onchange="botUpNum(\'' + k + '\',this.value)" class="bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24' + (errKeys[k] ? ' border-rose-500' : k in draft ? ' border-amber-500' : '') + '"></span>';
       let ctl = botSeg(btn('off', 'Off') + btn('add', 'Add an amount') + btn('pct', '% of the step') + '<button type="button" data-botup="grow" class="' + botSegCls(upByGrow(c.upMode)) + '" onclick="' + (upByGrow(c.upMode) ? 'void 0' : "botUpSet('growpct')") + '">By % growth</button>');
       const part = (t, k, m, end) => '<span class="inline-flex items-center gap-1.5 whitespace-nowrap">' + t + box(k, m) + (end || '') + '</span>';
-      if (on) ctl += '<span class="flex flex-wrap items-center gap-1.5 text-slate-400">' + part('from ' + sym, 'upStart', 1) + (upByGrow(c.upMode) ? part('every', 'upGrow', 0, '% more,') + part('raise the risk by', c.upMode === 'growadd' ? 'upAdd' : 'upRise', c.upMode === 'growadd' ? 1 : 0, botSeg(btn('growpct', '%') + btn('growadd', sym))) : part('every ' + sym, 'upStep', 1, 'more,') + (c.upMode === 'add' ? part('add ' + sym, 'upAdd', 1) : part('risk', 'upPct', 0, '%'))) + '</span>';
+      if (on) ctl += '<span class="flex flex-wrap items-center gap-1.5 text-slate-400">' + (upByGrow(c.upMode) ? part('every', 'upGrow', 0, '% more capital,') + part('raise the risk by', c.upMode === 'growadd' ? 'upAdd' : 'upRise', c.upMode === 'growadd' ? 1 : 0, botSeg(btn('growpct', '%') + btn('growadd', sym))) + '<span class="inline-flex items-center gap-1.5 whitespace-nowrap">' + (botUpFromOpen || errKeys.upStart ? 'counted from ' + sym + box('upStart', 1) : 'counted from your ' + botMoney(c.upStart) + ' capital') + '<button type="button" class="underline" data-botupfrom onclick="botUpFromToggle()">' + (botUpFromOpen ? 'Done' : 'Change') + '</button></span>' : part('from ' + sym, 'upStart', 1) + part('every ' + sym, 'upStep', 1, 'more,') + (c.upMode === 'add' ? part('add ' + sym, 'upAdd', 1) : part('risk', 'upPct', 0, '%'))) + '</span>';
       const say = !on ? 'Off: the same risk, whatever your capital. On: it goes up as your capital grows.'
-        : (U ? demoUpSay({ up: U, cur }).replace(/<\/?b>/g, '') : 'Fill in the boxes.') + ' Capital = the start plus what the bot\'s trades make from now on. Never over ' + botMoney(BOT_LIMITS.risk[1]) + ' a trade.'
+        : (U ? upByGrow(U.kind) ? botUpGrowSay(U, cur) : demoUpSay({ up: U, cur }).replace(/<\/?b>/g, '') : 'Fill in the boxes.') + ' Capital = the start plus what the bot\'s trades make from now on. Never over ' + botMoney(BOT_LIMITS.risk[1]) + ' a trade.'
           + (st && !BOT_UP_KEYS.some(k => k in draft) ? ' Now: ' + botMoney(st.capital) + ' capital, ' + botMoney(st.risk) + ' a trade.' : '') + (wal && Math.abs(wal.v - c.upStart) > c.upStart * 0.2 && !(st && !('upStart' in draft)) ? ' Your CoinDCX wallet has ' + botMoney(wal.v) + '.' : '');
       const dk = BOT_UP_KEYS.some(k => k in draft && draft[k] !== botWanted(false).cfg[k]), bad = BOT_UP_KEYS.some(k => errKeys[k]);
       return botRowHtml('up', 'Step up risk', say, ctl, '', (dk ? ' bot-draft' : '') + (bad ? ' bot-bad' : ''), true);
@@ -33823,6 +33831,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.477', pr: 380, title: 'By % growth reads in percentages', pts: ['Settings → Auto trade → Step up risk → By % growth: the first box is now the % your capital must grow, not a ₹ amount. The steps read as Capital up 25%, up 56.3% ...', 'The capital it counts from is a small line under it. Tap Change to set it.'] },
       { v: '2026-12-31.476', pr: 379, title: 'Step up risk: Auto trade shows the right money', pts: ['With Step up risk on, the Auto trade backtest raised the risk but kept your wallet at its first size, so it skipped most trades and showed less money than with it off. The wallet now grows and falls with the results too.', 'The Demo account on the live bot\'s rules stops at the bot\'s limit a trade (about ₹2,483), as the bot does. Before, the same rule showed about 8 times more there.'] },
       { v: '2026-12-31.475', pr: 378, title: 'Step up risk by % growth, and an honest answer on it', pts: ['Step up risk has a new way, By % growth: every 25% more capital raises the risk by 25%, or by an amount such as ₹50. Any numbers you like. In the Demo account and in the live bot (Settings → Auto trade → Risk and limits).', 'Auto trade → Account manager → Step up risk: what your rule would really make in 1 or 3 years against the same risk all along, with the bad falls. It uses the honest average, not the backtest.', 'The live bot stays as it is until you pick one and press Save to bot.'] },
       { v: '2026-12-31.474', pr: 377, title: 'Save up to 10 strategies', pts: ['Signals → Saved: 10 strategies on Fib and 10 on Trendline in each market (it was 5). Yours stay where they are.', 'A new empty place shows up once five are used. Compare still holds up to 6 columns at a time.'] },
