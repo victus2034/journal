@@ -5583,6 +5583,86 @@ async function demoBotRun(seed) {
   errs.forEach(e => console.log('     ' + e));
 }
 
+// v.478 (lakky, 2026-12-31: "add estimator beside the settings so in short add estimator in demo account"): the Estimator as a button of
+// the Demo account, the same numbers as its own page, with Step up risk counted by hand.
+async function demoEstRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1536, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const text = sel => page.evaluate(q => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
+  const usd = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof tgtReady !== 'undefined' && tgtReady && signalsLoaded, null, { timeout: 5000 });
+    // ---- 1: a run's money with Step up risk against a plain loop, trade by trade ----
+    const bad = await page.evaluate(() => {
+      let s = 5, bad = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      for (let k = 0; k < 400; k++) {
+        const kind = ['add', 'pct', 'growadd', 'growpct'][k % 4], U = { kind, start: 1000, base: 20, step: 100 + rnd() * 400, add: 1 + rnd() * 10, pct: 1 + rnd() * 3, grow: 5 + rnd() * 50, rise: 5 + rnd() * 50, most: k % 3 ? 0 : 60 };
+        const days = Array.from({ length: 80 }, () => Array.from({ length: Math.floor(rnd() * 4) }, () => [-1, -1, 2, 3, 0][Math.floor(rnd() * 5)] * 20));
+        const M = { e: 0, pk: 0, dd: 0, min: 0 }, w = estUpWalk(U, M); days.forEach(w);
+        let b = 1000, lo = 1000; days.flat().forEach(v => { if (b > 0) { b = Math.max(0, b + v / 20 * Math.min(b, demoUpRisk(U, demoUpAt(U, b)))); lo = Math.min(lo, b); } });
+        if (Math.abs(M.e + 1000 - b) > 1e-6 * Math.max(1, b) || Math.abs(M.min + 1000 - lo) > 1e-6 * 1000) bad++;
+      }
+      return bad;
+    });
+    check(bad === 0, '400 random runs against a plain loop: ' + bad + ' off');
+    // ---- 2: the page. 14 days, each -1R then +2R: every run is the same, so the money is a loop by hand. $2 a trade, +30% every 25% ----
+    await page.evaluate(() => {
+      const sg = (d, t, r, i) => ({ id: 'de' + i, key: 'de' + i, kind: 'trendline', date: '2026-10-' + String(d).padStart(2, '0'), time: t, symbol: 'E' + (i % 5) + 'USD', side: 'long', score: '',
+        market: 'CRYPTO', timeframe: '4H', channel: 'CRYPTO 4H', filled: true, outcome: r > 0 ? '+2R' : 'SL', resultR: r, hasReportR: true, price: 100, stop: 99, entry: 100 });
+      state.signals = []; for (let d = 1; d <= 14; d++) { state.signals.push(sg(d, '10:00', -1, state.signals.length)); state.signals.push(sg(d, '11:00', 2, state.signals.length)); }
+      Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'custom', from: '2026-10-01', to: '2026-10-14' }, sigChan: '', sigDay: '', mktFilter: '', sigTgt: '', sigNoFee: false, sigSec: 'demo' });
+      state.ui.allCur = 'USD'; state.ui.sigDemo = { real: false, start: 100, mode: 'fixed', fixed: 2, cur: 'USD', up: 'growpct', upGrow: 25, upRise: 30 }; delete state.ui.sigEst;
+      window.__oldLook = false; plSync(); sigViewMemo = null; switchTab('signals'); renderAll(); vwSet('demo', 'set');
+    });
+    const hand = (days, up) => { let b = 100; for (let i = 0; i < 2 * days; i++) { let r = 2; if (up) for (let l = 125; b >= l - 1e-9; l *= 1.25) r *= 1.3; b += r * (i % 2 ? 2 : -1); } return usd(b); };
+    const tabs = await page.$$eval('#plDemo [data-vwb]', b => b.map(x => x.innerText.trim()));
+    check(tabs.join() === 'Result,Risk,What to improve,Settings,Estimator', 'the button right after Settings: ' + tabs);
+    await page.click('#plDemo [data-vwb="est"]');
+    const bal = () => text('#plEst_bal');
+    check(/What would 1 month likely make\?/.test(await text('#plDemo')) && (await bal()).includes(hand(30, true)) && hand(30, true) !== hand(30, false), '1 month with the steps, by hand ' + hand(30, true) + ': ' + await bal());
+    check(/\$2\.00 a trade, \+30% every 25% more capital/.test(await text('#sigEstMoney')) && !/not counted/.test(await text('#sigEstMoney')), 'the money line: ' + await text('#sigEstMoney'));
+    check(await page.evaluate(() => document.getElementById('plDemoSet').classList.contains('hidden')), 'the settings are not under it');
+    await page.click('#plDemoEstP [data-estp="3m"]');
+    check((await bal()).includes(hand(91, true)), '3 months: ' + await bal());
+    // Its own length: typing keeps the cursor, a bad one says so.
+    await page.click('#plDemoEstP [data-estp="custom"]'); await page.selectOption('#sigEstU', 'd'); await page.fill('#sigEstN', ''); await page.type('#sigEstN', '14');
+    check(await page.evaluate(() => document.activeElement.id + document.activeElement.value) === 'sigEstN14' && (await bal()).includes(hand(14, true)), '14 days typed: ' + await bal());
+    // The 14 days are the whole history: the last 14 days, real, is the Demo account's own return.
+    check(await page.evaluate(() => document.getElementById('plEst_last').innerText.includes(plNum(demoLast.run.ret) + '%')), 'the whole history = the Demo account\'s own result: ' + await text('#plEst_last'));
+    await page.fill('#sigEstN', '0'); check(/Enter how long/.test(await text('#plDemo')) && !(await text('#plDemoEstB')), 'a bad length says so'); await page.fill('#sigEstN', '7');
+    await page.click('#plDemoEstP [data-estp="all"]');
+    const all = await text('#sigEstTable'); check([7, 30, 91, 183, 365].every(d => all.includes(hand(d, true))) && !(await text('#plDemoEstF')), 'every period: ' + all);
+    await page.click('#sigEstTable tr[data-estrow="1w"]'); check(/What would 1 week likely make\?/.test(await text('#plDemo')) && (await bal()).includes(hand(7, true)), 'a row opens its period');
+    // The same on its own page, no id twice on the way there and back.
+    const here = [await text('#plEstRange'), await text('#plEstCases'), await bal()], twice = () => page.evaluate(() => { const n = {}; document.querySelectorAll('#view-signals [id]').forEach(e => { n[e.id] = (n[e.id] || 0) + 1; }); return Object.keys(n).filter(k => n[k] > 1 && /[eE]st/.test(k)).join(); });
+    const d1 = await twice(); await page.evaluate(() => setSigSec('est')); const d2 = await twice(), there = [await text('#plEstRange'), await text('#plEstCases'), await bal()];
+    check(JSON.stringify(here) === JSON.stringify(there) && here[0].length > 50, 'its own page says the same: ' + JSON.stringify([here, there]));
+    await page.evaluate(() => setSigSec('demo')); check(!d1 && !d2 && !(await twice()) && (await bal()).includes(hand(7, true)), 'back in the Demo account, no id twice: ' + [d1, d2, await twice()]);
+    // A setting changed next door shows here; Worst cases counts the steps too.
+    await page.evaluate(() => { vwSet('demo', 'set'); demoUp(''); vwSet('demo', 'est'); }); check((await bal()).includes(hand(7, false)), 'steps off: ' + await bal());
+    await page.evaluate(() => { demoUp('growpct'); vwSet('demo', 'bad'); }); check((await text('#plDmYear')).includes(hand(365, true)) && !/not counted/.test(await text('#plDemo')), 'worst cases, 12 months: ' + await text('#plDmYear'));
+    // A bad box, and no alerts: said, with the way to the settings.
+    await page.evaluate(() => { demoSet('upGrow', '0'); vwSet('demo', 'est'); }); check(/Step up risk: enter how much/.test(await text('#plDemo')) && !(await text('#plDemoEst')), 'a bad box: ' + await text('#plDemo'));
+    await page.evaluate(() => { demoSet('upGrow', '25'); });
+    for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) for (const k of ['1m', 'custom', 'all']) {
+      await page.setViewportSize({ width: w, height: h }); await page.evaluate(k => estPick(k), k); await page.waitForTimeout(150);
+      const o = await page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth + 1, body: document.getElementById('plDemoEstB').offsetHeight, bad: /NaN|undefined|Infinity/.test(document.getElementById('sigDemo').innerText), btn: [...document.querySelectorAll('#plDemoEstP button')].filter(b => { const r = b.getBoundingClientRect(); return !r.width || r.left < 0 || r.right > innerWidth; }).length }));
+      check(!o.over && o.body > 60 && !o.bad && !o.btn, k + ' at ' + w + ': ' + JSON.stringify(o));
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/' + w + '-' + k + '.png' });
+    }
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' ')); }
+  await ctx.close();
+  if (errs.length) failures.push('Estimator in the Demo account:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Estimator in the Demo account: beside Settings, step up risk by hand, own length, every period, same as its own page, three sizes');
+  errs.forEach(e => console.log('     ' + e));
+}
+
 // Step up risk (v.406): the Demo's risk goes up a step as the capital grows, and down again when it falls.
 async function demoUpRun(seed) {
   const errs = [];
@@ -18343,7 +18423,7 @@ const CHECKS = [
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
-  demoAccountRun, demoRealRun, demoBotRun, demoUpRun, botUpPhaseRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
+  demoAccountRun, demoRealRun, demoBotRun, demoUpRun, demoEstRun, botUpPhaseRun, demoWithdrawRun, estimatorRun, coinVenueRun, marketFilterRun, demoDeepRun, cleanupRun,
   behaviourRun, setupLevelRun, analysisFiltersRun, anDemoRun, statRowsRun, auditFixRun, chartsRun, alertPriceMatchRun,
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,

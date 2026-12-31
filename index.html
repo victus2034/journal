@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.477">
+  <meta name="app-version" content="2026-12-31.478">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1075,7 +1075,7 @@
     .cx-fh+div{border-top:0}
     @media (min-width:1100px){.cx-m>:is(.dc,.pl-chart){flex:1 0 auto;display:flex;flex-direction:column;margin:0!important}.cx-m>.pl-chart>.dc{flex:1 0 auto;display:flex;flex-direction:column}
       .cx-m .dc-body{flex:1 0 auto;grid-template-rows:minmax(330px,1fr)}.cx-m .dc-plot{height:auto;min-height:330px}}
-    #plDemo:has(+#plDemoSet:not(.hidden)) .vw{min-height:0}
+    #plDemo:has(~:is(#plDemoSet,#plDemoEst):not(.hidden)) .vw{min-height:0}
     .vw-g{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.1rem;align-items:stretch}.cx-m>.vw-g{flex:1 0 auto}.vw-card>.pl-box:has(>.vt){display:grid}.vw-card>.pl-box:has(>.vt):not(:has(tbody tr:nth-child(4))){align-content:start}
     .vw-card{display:flex;flex-direction:column;min-width:0}.vw-card>.pl-box{flex:1 0 auto}
     .vw-nt{align-items:stretch}.vw-nt>.demo-note{background:var(--surface)!important;border-color:var(--line)!important;padding:.85rem 1rem;font-size:13px}
@@ -17375,7 +17375,7 @@
     const VW_PG = {}, VW_WAS = {};
     Object.assign(VW_PG, {
       overview: [['Now', ['now', 'per', 'typ', 'big', 'next', 'lat']]],
-      demo: [['Result', ['res', 'by', 'wl', 'tr']], ['Risk', ['risk', 'bad']], ['What to improve', ['tips', 'why']], ['Settings', ['set']]],
+      demo: [['Result', ['res', 'by', 'wl', 'tr']], ['Risk', ['risk', 'bad']], ['What to improve', ['tips', 'why']], ['Settings', ['set']], ['Estimator', ['est']]],
       est: ['1w', '1m', '3m', '6m', '12m', 'custom'].map(k => ['', [k, 'all']]),
       rl: [['The answer', ['verdict', 'money', 'bad']], ['What moves it', ['world', 'sudden', 'days']], ['Before a trade', ['today', 'not']]],
       fall: [['The falls', ['falls', 'runs', 'why']], ['Will it happen again', ['odds', 'phase']]],
@@ -18669,7 +18669,7 @@
     function renderSigDemo(pairs) {
       const nf = sigNoFee();
       demoRows = sigGraded(pairs).map(x => demoRowOf(x, nf));
-      demoPairs = pairs; demoIdleRows = demoRaw().bot === true ? demoIdle(pairs) : null;
+      demoPairs = pairs; demoEstOld = true; demoIdleRows = demoRaw().bot === true ? demoIdle(pairs) : null;
       demoCut = luckCut(pairs);
       renderSigDemoNow();
       // Exit at walks kept before times are read once more while this is open (tgtWantTimes).
@@ -18720,7 +18720,7 @@
       const host = document.getElementById('sigDemo');
       if (!host) return;
       const d = demoRaw(), cfg = demoCfg(), sym = curSym(cfg.cur), panel = '<div id="sigDemoBotSet" class="dr"></div>';
-      if (plOn()) { host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm">' + panel + '<div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div>'; if (!cfg.bot && cfg.real && cfg.broker === 'delta') demoSpecsLoad(); demoDrawOut(); return; }
+      if (plOn()) { host.innerHTML = '<div id="plDemo"></div><div id="plDemoSet" class="hidden"><div class="cx-two cx-sm">' + panel + '<div id="plDemoNow"></div></div><p class="cx-how" id="plDemoFoot"></p></div><div id="plDemoEst" class="hidden"><div id="plDemoEstF"></div><div id="plDemoEstB"></div></div>'; if (!cfg.bot && cfg.real && cfg.broker === 'delta') demoSpecsLoad(); demoDrawOut(); return; }
       const segBtn = (on, label, click, data) => '<button type="button" ' + data + ' onclick="' + click + '" class="px-2 py-1 rounded-md font-semibold ' + (on ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white') + '">' + label + '</button>';
       const seg = btns => '<div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border text-[11px] font-mono">' + btns + '</div>';
       const box = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
@@ -19393,7 +19393,7 @@
       const gd = L.rows.map((x, i) => ({ x, i })).filter(o => !o.x.st && o.x.pr && estDayN(o.x.pr.signal.date) != null);
       if (gd.length > 1) {
         const A = estAcc(cfg, L.rows, L.rows.length); why = A.why;
-        if (A.mv) { const pick = v => gd.map(o => v[o.i]), B = Object.assign({ rs: gd.map(o => o.x.r - (o.x.fee || 0)) }, estCal(gd.map(o => o.x), sigView.pairs)); C = estCases(B, 365, cfg, { mv: pick(A.mv), rk: pick(A.rk) }); }
+        if (A.mv) { const pick = v => gd.map(o => v[o.i]), B = Object.assign({ rs: gd.map(o => o.x.r - (o.x.fee || 0)) }, estCal(gd.map(o => o.x), sigView.pairs)); C = estCases(B, 365, cfg, { mv: Object.assign(pick(A.mv), { up: A.mv.up }), rk: pick(A.rk) }); }
       }
       return { now, C, why };
     }
@@ -19739,8 +19739,8 @@
     }
 
     // ---- Demo account, one view at a time (v.367): what it made first; its settings are a view of their own, with what they make beside them. ----
-    const PL_DMG = Object.assign(['', 'Trades', 'Risk', 'Improve'], { tabs: true }), PL_DM = [{ k: 'res', l: 'Result' }, { k: 'set', l: 'Settings' }, { k: 'by', l: 'Month, coin, exit…', g: 1 }, { k: 'wl', l: 'Wins and losses', g: 1 }, { k: 'tr', l: 'Every trade', g: 1 },
-      { k: 'risk', l: 'Other risk sizes', g: 2 }, { k: 'bad', l: 'Worst cases', g: 2 }, { k: 'tips', l: 'What to improve', g: 3 }, { k: 'why', l: 'What changed it', g: 3 }];
+    const PL_DMG = Object.assign(['', 'Trades', 'Risk', 'Improve', 'Ahead'], { tabs: true }), PL_DM = [{ k: 'res', l: 'Result' }, { k: 'set', l: 'Settings' }, { k: 'by', l: 'Month, coin, exit…', g: 1 }, { k: 'wl', l: 'Wins and losses', g: 1 }, { k: 'tr', l: 'Every trade', g: 1 },
+      { k: 'risk', l: 'Other risk sizes', g: 2 }, { k: 'bad', l: 'Worst cases', g: 2 }, { k: 'tips', l: 'What to improve', g: 3 }, { k: 'why', l: 'What changed it', g: 3 }, { k: 'est', l: 'Estimator', g: 4 }];
     // Draws the picked view from the last run (demoLast); bad: why there is none.
     function plDmDraw(bad) {
       const host = document.getElementById('plDemo'), set = document.getElementById('plDemoSet'), L = demoLast;
@@ -19748,7 +19748,7 @@
       const c = L ? L.cfg : demoCfg(), n = L ? L.T.length : 0, run = L && L.run, m = v => money(v, c.cur), sm = v => signedMoney(v, c.cur), s = k => k === 1 ? '' : 's', bkl = demoBroker(c.broker).label;
       const T = v => v == null ? '' : v >= 0 ? 'pos' : 'neg', F = (...ks) => ks.map(k => L.facts[k] && Object.assign({ id: 'plDm_' + k }, L.facts[k]));
       const Q = { res: 'What would the account be worth?', set: 'How should the account trade?', by: 'Where does the money come from?', wl: 'What do wins and losses look like?', tr: 'Which trades did it place?',
-        why: 'What changed the result?', risk: 'What if you risked more or less?', bad: 'What if everything goes wrong?', tips: 'What should you look at first?' };
+        why: 'What changed the result?', risk: 'What if you risked more or less?', bad: 'What if everything goes wrong?', tips: 'What should you look at first?', est: 'What could the account make next?' };
       const none = !L ? bad || '' : n ? '' : ' as real ' + bkl + ' orders at this balance and risk. ' + (c.bot ? 'Change the balance or the risk a trade under Settings.' : 'Raise the balance or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.');
       const say = k => ({ q: Q[k], a: L ? ['', 'None of these ' + L.rows.length + ' alerts can be placed', none] : ['', none, ''], act: k === 'set' ? '' : '<button type="button" class="pl-btn" onclick="vwSet(\'demo\',\'set\')">Change settings</button>' });
       // The best and worst single trade, and the worst week and month (a tap shows only that one on the tab).
@@ -19816,7 +19816,14 @@
           return { q: Q.bad, a: w ? ['The worst year here (' + w.l.toLowerCase() + ') leaves ', m(w.end) + ' of ' + m(c.start), ', and ' + m(w.low) + ' at the lowest point.'] : top ? ['The worst single hit leaves ', m(top.left) + ' of ' + m(c.start), '.'] : ['', 'Too few trades', ' to say.'],
             main: (X.now.length ? '<div class="est-cs"><h4>If it hits on day one</h4>' + plTbl([['What can happen'], ['Takes', 1], ['Balance left', 1], ['Needed to get back', 1]], X.now.map(x => ({ attr: 'data-hit="' + x.k + '"', cells: ['<b>' + esc(x.l) + '</b> <span class="pl-mut">' + esc(x.sub) + '</span>', '<b class="pl-neg">−' + m(c.start - x.left) + '</b> <span class="pl-mut">' + p(x.left) + '</span>', m(x.left), x.left > 0.005 ? '+' + (100 * c.start / x.left - 100).toFixed(1) + '%' : 'account gone'] })), { id: 'plDmHit', cls: 'pl-stack t1 vt vt-cs' }) + '</div>' : '')
               + (X.C ? '<div class="est-cs"><h4>What the next 12 months could look like</h4>' + estCaseTbl(X.C, c, 'plDmYear') + '</div>' : X.why ? '<p class="pl-warn">' + esc(X.why) + '</p>' : ''),
-            how: 'Each line starts again from ' + m(c.start) + ' at your risk. The year is ' + EST_RUNS.toLocaleString('en-US') + ' runs made of real stretches of this history, so losing streaks stay whole' + (c.up ? '; step up risk is not counted in it' : '') + (c.bot && c.bot.killR > 0 ? '; the kill switch is not counted in it' : '') + '. Past results, not a promise.' };
+            how: 'Each line starts again from ' + m(c.start) + ' at your risk. The year is ' + EST_RUNS.toLocaleString('en-US') + ' runs made of real stretches of this history, so losing streaks stay whole' + (c.bot && c.bot.killR > 0 ? '; the kill switch is not counted in it' : '') + '. Past results, not a promise.' };
+        },
+        // The Estimator (estDemoOut): its period buttons here, its figures under a box that is not drawn again while you type.
+        est: () => {
+          const X = none ? null : estDemoOut(); estX = X;
+          if (!X) return say('est');
+          const now = vwSub('dmEst', EST_DM) === 'all' ? 'all' : plEstKey();
+          return { q: X.q, a: X.a, ctl: '<div class="pl-seg sm" id="plDemoEstP">' + PL_EST.map(p => plChip(p.k === now, p.l, "estPick('" + p.k + "')", 'data-estp="' + p.k + '" aria-pressed="' + (p.k === now) + '"')).join('') + '</div>' + (X.ctl || '') };
         },
         tips: () => {
           if (!L) return say('tips');
@@ -19829,8 +19836,14 @@
             main: (C.length ? vwCards(C) : '') + (sk ? '<div class="vw-sk">' + sk + '</div>' : ''),
             how: t.bad ? 'Groups of ' + t.minN + '+ trades by coin, level / type, timeframe, side, stop size, weekday and time held; tap one for its trades. The balance compounds, so leaving a group out would not add back exactly its money: read these as where to look first.' : '' };
         } };
+      let estX = null;
       const on = vwShow(host, 'demo', PL_DMG, PL_DM, V);
       set.classList.toggle('hidden', on !== 'set');
+      const eb = document.getElementById('plDemoEstB'), ef = document.getElementById('plDemoEstF');
+      document.getElementById('plDemoEst').classList.toggle('hidden', !estX);
+      if (!estX || plEstKey() !== 'custom' || vwSub('dmEst', EST_DM) === 'all') ef.innerHTML = '';
+      else if (!ef.innerHTML) ef.innerHTML = '<div id="sigEstForm" class="vw-ask"><span>How long</span>' + estLongBox(EST_BOX) + '</div>';
+      eb.innerHTML = estX ? vwMinus(vwBody(estX)) : '';
       if (on === 'set') {
         document.getElementById('plDemoNow').innerHTML = none ? '' : vwMinus(demoSideHtml(F('end', 'ret', 'n', 'dd', 'lstreak', 'low', 'fees', 'lev').filter(Boolean), demoLifeHtml(L)));
         demoBotFill(c, run, L && L.rows);
@@ -19923,24 +19936,40 @@
     }
     // Each calendar day of the history: alerts, wins, losses, R, and money (mv per alert, or none).
     function estDayRows(B, mv) {
-      return B.days.map(ix => ({
+      const up = mv && mv.up || null;
+      return Object.assign(B.days.map(ix => ({
         n: ix.length, w: ix.filter(i => B.rs[i] > 0).length, l: ix.filter(i => B.rs[i] < 0).length,
-        R: estAgg(ix.map(i => B.rs[i])), S: estRunOf(ix.map(i => B.rs[i])), M: mv ? estAgg(ix.map(i => mv[i] || 0)) : null
-      }));
+        R: estAgg(ix.map(i => B.rs[i])), S: estRunOf(ix.map(i => B.rs[i])), M: mv ? estAgg(ix.map(i => mv[i] || 0)) : null,
+        V: up ? ix.map(i => mv[i] || 0) : null
+      })), { up });
+    }
+    // Step up risk (v.478): a run's money trade by trade, each one's money at the first risk (vs) taken at the risk of the balance it finds.
+    // M as estStep leaves it. The step is looked up again only when the balance leaves it.
+    function estUpWalk(U, M) {
+      let bal = U.start, lo = 1, hi = 0, risk = U.base;
+      return vs => {
+        for (let i = 0; i < vs.length && bal > 0; i++) {
+          if (!vs[i]) continue;
+          if (!(bal > lo && bal < hi)) { const k = demoUpAt(U, bal); risk = demoUpRisk(U, k); lo = k > 0 ? demoUpLvl(U, k) * (1 + 1e-6) : 0; hi = demoUpLvl(U, k + 1) * (1 - 1e-6); }
+          bal = Math.max(0, bal + vs[i] * Math.min(risk, bal) / U.base);
+          M.e = bal - U.start; if (M.e < M.min) M.min = M.e;
+        }
+      };
     }
     // H days, day j = dr[pick(j)], walked in order.
     function estWalk(dr, pick, H) {
       const R = { e: 0, pk: 0, dd: 0, min: 0 }, M = { e: 0, pk: 0, dd: 0, min: 0 };
       let n = 0, w = 0, l = 0, c = 0, ls = 0;
+      const up = dr.up ? estUpWalk(dr.up, M) : null;
       for (let j = 0; j < H; j++) {
-        const d = dr[pick(j)], s = d.S; n += d.n; w += d.w; l += d.l; estStep(R, d.R); if (d.M) estStep(M, d.M);
+        const d = dr[pick(j)], s = d.S; n += d.n; w += d.w; l += d.l; estStep(R, d.R); if (up) { if (d.V) up(d.V); } else if (d.M) estStep(M, d.M);
         if (s && s.n) { ls = Math.max(ls, c + s.pre, s.mx); c = s.pre === s.n ? c + s.n : s.suf; }
       }
       return { n, w, l, R, M, ls };
     }
     // first: days every run starts with (a bad stretch), the rest drawn. blk: days in a row per draw (past the end it goes on from the start).
     function estSim(dr, H, runs, seed, blk, first) {
-      const rnd = estRng(seed), D = dr.length, out = [], F = first ? first.length : 0, all = F ? dr.concat(first) : dr;
+      const rnd = estRng(seed), D = dr.length, out = [], F = first ? first.length : 0, all = F ? Object.assign(dr.concat(first), { up: dr.up }) : dr;
       for (let k = 0; k < runs; k++) {
         let at = 0, left = 0;
         out.push(estWalk(all, j => { if (j < F) return D + j; if (left > 0) { left--; at = (at + 1) % D; } else { at = Math.floor(rnd() * D); left = (blk || 1) - 1; } return at; }, H));
@@ -19969,7 +19998,8 @@
     // The lowest the balance got on a path (never above the start).
     const estLow = (cfg, M) => cfg.mode === "pct" ? cfg.start * Math.exp(M.min) : Math.max(0, cfg.start + M.min);
     // Money as the Demo account places each trade: mv = its return on the balance (% risk, as a log) or its money (fixed); rk = its risk in the
-    // same terms. Withdrawals and Step up risk are left out: each trade's own return is what is drawn again. So is Auto trade's kill switch:
+    // same terms. Withdrawals are left out: each trade's own return is what is drawn again. Step up risk (counted since v.478, lakky's Estimator
+    // in the Demo account): mv is then each trade's money at the first risk, with the rule on it (mv.up) for estUpWalk. Left out too: Auto trade's kill switch:
     // once it trips the history has no trade after it, and every period drawn from it would be half empty.
     function estAcc(cfg, rows, n) {
       const run = demoRun(rows, Object.assign({}, cfg, { wd: null, up: null, bot: cfg.bot ? Object.assign({}, cfg.bot, { killR: 0 }) : null }));
@@ -19977,7 +20007,9 @@
       if (why) return { run, why, mv: null, rk: null };
       const mv = new Array(n).fill(0), rk = new Array(n).fill(0), pc = cfg.mode === 'pct';
       // A trade's own return on the balance it was sized from (as they happen, other trades close in between).
-      run.trades.forEach(t => { mv[t.i] = pc ? Math.log(Math.max(1e-9, 1 + t.pnl / t.before)) : t.pnl; rk[t.i] = pc ? t.risk / t.before : t.risk; });
+      const U = !pc && cfg.up || null, f = t => U && t.want > 0 ? U.base / t.want : 1;
+      run.trades.forEach(t => { mv[t.i] = pc ? Math.log(Math.max(1e-9, 1 + t.pnl / t.before)) : t.pnl * f(t); rk[t.i] = pc ? t.risk / t.before : t.risk * f(t); });
+      mv.up = U;
       return { run, why, mv, rk };
     }
     // Every bad thing that can happen in the next H days, and what it does (v.407, lakky 2026-12-25: "consider all those worst conditions can
@@ -20004,7 +20036,8 @@
       // The edge itself is weaker live than in the backtest: every trade makes the low end of the 95% range of the average.
       const dn = []; B.days.forEach((ix, j) => ix.forEach(i => { dn[i] = j; }));
       const st = sigRunStats(B.rs, dn), mr = sigMeanRange(st), sh = mr && mr.lo < st.avg ? mr.lo - st.avg : 0;
-      const rs2 = B.rs.map(x => x + sh), mv2 = mv ? mv.map((x, i) => !A.rk[i] ? x : cfg.mode === 'pct' ? Math.log(Math.max(1e-9, Math.exp(x) + sh * A.rk[i])) : x + sh * A.rk[i]) : null, dr2 = sh ? estDayRows({ days: B.days, rs: rs2 }, mv2) : dr;
+      const rs2 = B.rs.map(x => x + sh), mv2 = mv ? mv.map((x, i) => !A.rk[i] ? x : cfg.mode === 'pct' ? Math.log(Math.max(1e-9, Math.exp(x) + sh * A.rk[i])) : x + sh * A.rk[i]) : null; if (mv2) mv2.up = mv.up;
+      const dr2 = sh ? estDayRows({ days: B.days, rs: rs2 }, mv2) : dr;
       if (sh) add('edge', 'Live does worse than the backtest', rfmt(mr.lo) + ' a trade, not ' + rfmt(st.avg), sim(dr2), 0.5);
       add('p01', 'A very bad run', '1 in 100 does worse', usual, 0.01);
       if (kp && sh) add('all', 'Three at once', 'the streak first, a weaker edge and a bad run', sim(dr2, Object.assign({}, kp, { rs: rs2 }), mv2), 0.1);
@@ -20025,31 +20058,53 @@
       dn.forEach((d, i) => days[d - d0].push(i));
       return { days, first: day(d0), last: day(d0 + D - 1), D };
     }
-    function renderSigEst(pairs) {
+    function estLoad(pairs) {
       const nf = sigNoFee(), graded = sigGraded(pairs).filter(x => estDayN(x.pr.signal.date) != null);
       estBase = null;
       if (graded.length) {
         estBase = Object.assign({ rs: graded.map(x => x.o.r), rows: graded.map(x => demoRowOf(x, nf)), lk: sigLuckNow(pairs), pairs }, estCal(graded, pairs));
       }
-      renderSigEstNow();
+    }
+    function renderSigEst(pairs) { estLoad(pairs); renderSigEstNow(); }
+    // The Estimator inside the Demo account (v.478, lakky 2026-12-31: "add estimator beside the settings so in short add estimator in demo
+    // account"): the same page under a button of its own, on the same period and numbers. The two are never on the page at once (same ids).
+    const estInDemo = () => plOn() && !!sigView && sigCurSec() === 'demo' && (state.ui.vw || {}).demo === 'est' && !!document.getElementById('plDemoEst');
+    let demoEstOld = true; // the alerts in view were read again: the Estimator's days too, when it is opened
+    function estDemoOut() {
+      const h = document.getElementById('sigEst'); if (h && h.innerHTML) { h.innerHTML = ''; if (sigView) sigView.done.est = false; }
+      if (demoEstOld) { withOutcomeCache(() => inSigScope(() => estLoad(demoPairs))); demoEstOld = false; }
+      return estBase ? estDrawOut(true) : null;
     }
     function estSet(k, v) {
       const e = estRaw(); e[k] = v; state.ui.sigEst = e; save();
+      if (estInDemo()) { plDmDraw(); return; }
       if (k === "p" || k === "u") renderSigEstNow(); else estDrawOut();
     }
-    function estPick(k) { if (plOn()) vwSet('est', k); else estSet("p", k); }
+    function estPick(k) {
+      if (!estInDemo()) { estPickOwn(k); return; }
+      const all = k === 'all', e = estRaw(); if (!all) e.p = k; state.ui.sigEst = e; state.ui.vwSub = Object.assign({}, state.ui.vwSub, { dmEst: all ? 'all' : '' }); save();
+      withOutcomeCache(() => inSigScope(plDmDraw)); focusBack(document.querySelector('#plDemoEstP [data-estp="' + k + '"]'));
+    }
+    function estPickOwn(k) { if (plOn()) vwSet('est', k); else estSet("p", k); }
     // The new look (v.367): a button per period, and Every period beside each other.
     const PL_ESTG = ['How long', 'Compare'], PL_EST = EST_PERIODS.map(p => ({ k: p.k, l: p.label })).concat([{ k: 'custom', l: 'Custom' }, { k: 'all', l: 'Every period', g: 1, s: () => ['All of them side by side', '', ', 1 week to 12 months.'] }]);
+    const EST_DM = [['', ''], ['all', 'Every period']]; // the Demo account's: one period (sigEst.p) or all of them
     const plEstKey = () => PL_EST.some(x => x.k === estRaw().p) ? estRaw().p : '1m';
     VW_DRAW.est = () => { const v = vwKey('est', PL_EST), e = estRaw(); e.p = v === 'all' ? plEstKey() : v; state.ui.sigEst = e; save(); renderSigEstNow(); };
+    const EST_BOX = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
+    function estLongBox(box) {
+      const e = estRaw();
+      return '<input type="number" id="sigEstN" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
+        + '<select id="sigEstU" onchange="estSet(\'u\', this.value)" class="' + box + '">' + EST_UNITS.map(u => '<option value="' + u.k + '"' + (e.u === u.k ? ' selected' : '') + '>' + u.label + '</option>').join('') + '</select>';
+    }
     function renderSigEstNow() {
       const host = document.getElementById('sigEst');
       if (!host) return;
+      if ((document.getElementById('plDemoEstB') || {}).innerHTML) { document.getElementById('sigDemo').innerHTML = ''; if (sigView) sigView.done.demo = false; }
       const e = estRaw(), pk = estPicked(), cust = pk.k === 'custom';
+      const box = EST_BOX;
       const segBtn = (on, label, click, data) => '<button type="button" ' + data + ' onclick="' + click + '" class="px-2 py-1 rounded-md font-semibold ' + (on ? 'bg-terminal-card border border-terminal-borderLight text-amber-400' : 'text-slate-400 hover:text-white') + '">' + label + '</button>';
-      const box = 'bg-[#070A11] border border-terminal-border p-2 rounded text-white focus:outline-none focus:border-amber-500';
-      const long = '<input type="number" id="sigEstN" step="any" min="0" inputmode="decimal" value="' + esc(e.n == null ? '' : e.n) + '" oninput="estSet(\'n\', this.value)" style="width:80px" class="' + box + '">'
-        + '<select id="sigEstU" onchange="estSet(\'u\', this.value)" class="' + box + '">' + EST_UNITS.map(u => '<option value="' + u.k + '"' + (e.u === u.k ? ' selected' : '') + '>' + u.label + '</option>').join('') + '</select>';
+      const long = estLongBox(box);
       // The box to type in stands between the words and the figures: neither draws it again.
       if (plOn()) { host.innerHTML = '<div id="plEstV" class="vw-top"></div>' + (cust ? '<div id="sigEstForm" class="vw-ask"><span>How long</span>' + long + '</div>' : '') + '<div id="plEst"></div>'; estDrawOut(); return; }
       host.innerHTML = '<div class="flex items-center gap-2 mb-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Estimator</h3></div>'
@@ -20061,11 +20116,12 @@
         + '</div><div id="sigEstOut"></div>';
       estDrawOut();
     }
-    function estDrawOut() {
-      const pl = plOn(), out = document.getElementById(pl ? 'plEstV' : 'sigEstOut');
-      if (!out) return;
-      const B = estBase, on = pl ? plEstKey() : '';
-      if (pl) state.ui.vw = Object.assign({}, state.ui.vw, { est: on });
+    // dm: for the Demo account's page, the view picked there given back instead of drawn.
+    function estDrawOut(dm) {
+      const pl = plOn(), out = dm ? null : document.getElementById(pl ? 'plEstV' : 'sigEstOut');
+      if (!out && !dm) return;
+      const B = estBase, on = pl ? plEstKey() : '', dmAll = !!dm && vwSub('dmEst', EST_DM) === 'all';
+      if (pl && !dm) state.ui.vw = Object.assign({}, state.ui.vw, { est: on });
       if (pl && !B) { const none = () => ({ q: 'What could a period make?', a: ['', 'No alerts with a result', ' in this view yet. Widen the period or pick another channel.'] }); vwShow(out, 'est', PL_ESTG, PL_EST, Object.fromEntries(PL_EST.map(x => [x.k, none])), document.getElementById('plEst')); return; }
       if (!B) { out.innerHTML = '<p class="text-slate-500">No alerts with a result in this view yet. Widen the period or pick another channel.</p>'; return; }
       const pk = estPicked(), cfg = demoCfg(), cur = cfg.cur, m = v => money(v, cur), sm = v => signedMoney(v, cur);
@@ -20084,15 +20140,15 @@
         return { k, label, H, s, last, lastEnd: last && mv ? estMoney(cfg, last.M) : null, runs };
       };
       // One period on the screen: only that one is worked out.
-      const list = EST_PERIODS.filter(p => !pl || vwOpen('est', 'all') || on === p.k).map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
+      const list = EST_PERIODS.filter(p => !pl || (dm ? dmAll : vwOpen('est', 'all')) || on === p.k).map(p => one(p.k, p.label, estDaysOf(p.n, p.u)));
       if (pk.k === 'custom' && !pk.err) list.push(one('custom', pk.label, pk.days));
       const sel = pk.err ? null : list.find(x => x.k === pk.k);
       const ret = v => v == null ? null : (v - cfg.start) / cfg.start * 100;
-      const riskTxt = cfg.mode === 'pct' ? cfg.pct + '% of the balance a trade' : m(cfg.fixed) + ' a trade';
+      const riskTxt = cfg.mode === 'pct' ? cfg.pct + '% of the balance a trade' : m(cfg.fixed) + ' a trade' + demoUpTxt(cfg);
       const bkl = demoBroker(cfg.broker).label, sk = run ? run.skips.length : 0;
       const moneyLine = '<div id="sigEstMoney" class="rounded-lg border border-sky-500/40 bg-sky-500/5 p-2 mb-3 text-[11px]"><b class="text-sky-300">Money as the Demo account</b>'
         + (cfg.err ? ': <span class="text-rose-400">' + esc(cfg.err) + '</span>'
-          : ': ' + m(cfg.start) + ' start · ' + estBotTxt(cfg) + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(bkl) + (sk ? ' (places ' + cnt(run.trades.length) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '') + (cfg.up ? ' · step up risk not counted' : '')
+          : ': ' + m(cfg.start) + ' start · ' + estBotTxt(cfg) + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(bkl) + (sk ? ' (places ' + cnt(run.trades.length) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '') + (!cfg.up && /^Step up/.test(cfg.wdErr || '') ? ' · step up risk not counted, its box is wrong' : '')
             + (moneyWhy ? ' · <span class="text-amber-300">' + esc(moneyWhy) + '</span>' : ''))
         + ' <button type="button" onclick="setSigSec(\'demo\')" class="underline text-sky-300">Change</button></div>';
       const basis = '<p id="sigEstBasis" class="text-[11px] text-slate-400 mb-3">From <b class="text-slate-100">' + cnt(st.n) + '</b> graded alert' + (st.n === 1 ? '' : 's') + ' over <b class="text-slate-100">' + cnt(B.D) + '</b> day' + (B.D === 1 ? '' : 's') + ' (' + esc(fmtSpan(B.first, B.last)) + '): <b class="text-slate-100">' + (st.n / B.D).toFixed(1) + '</b> a day · average <b class="' + tone(st.avg) + '">' + rfmt(st.avg) + '</b> · <b class="text-slate-100">' + pct(st.win) + '</b> won.</p>'
@@ -20102,7 +20158,7 @@
       if (st.n < 30) notes.push('Only ' + st.n + ' result' + (st.n === 1 ? '' : 's') + ': a couple of trades swing this, so read it as a rough guess.');
       if (sel && B.D < sel.H) notes.push('The history in view is ' + B.D + ' day' + (B.D === 1 ? '' : 's') + ', shorter than ' + sel.label + ': the runs reuse those days. Set Period to All above for a longer history.');
       const how = 'the history in view is cut into calendar days (a day keeps all its alerts; quiet days count too). Each run joins real stretches of ' + cxN(blk, 'day') + ' in a row, picked at random, so losing streaks and bad months stay whole. Past results, not a promise: markets change. Alerts never filled or still open are not counted.';
-      if (pl) { plEstDraw({ acc, blk, out, on, list, sel, pk, B, st, cfg, mv, moneyWhy, notes, how, m, sm, ret, cnt, riskTxt, bkl, placed: run ? run.trades.length : 0, sk }); return; }
+      if (pl) { const E = { dm, dmAll, acc, blk, out, on, list, sel, pk, B, st, cfg, mv, moneyWhy, notes, how, m, sm, ret, cnt, riskTxt, bkl, placed: run ? run.trades.length : 0, sk }; return plEstDraw(E); }
       const card = (l, v, sub, c, tip, id) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col"' + (id ? ' data-est="' + id + '"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + l + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold mono-num ' + (c || 'text-slate-100') + '">' + v + '</div>' + (sub ? '<div class="text-[10px] text-slate-400 truncate">' + statSub(sub) + '</div>' : '') + '</div></div>';
       let stats = '';
       if (pk.err) stats = '<p class="text-rose-400 mb-3">' + esc(pk.err) + '</p>';
@@ -20139,7 +20195,7 @@
       const ctl = (B.lk ? luckLine(B.lk, 'sigEstLuck', B.lk.k === 'ok' ? '' : '<span class="text-[11px] text-amber-300">The estimate assumes this history repeats, so read it with that in mind.</span>') : '') + E.notes.map(t => '<p class="pl-warn">' + esc(t) + '</p>').join('');
       // How the money is worked out, and where to change it.
       const money = '<p class="cx-how" id="sigEstMoney"><b>Money as the Demo account:</b> ' + (cfg.err ? '<span class="pl-neg">' + esc(cfg.err) + '</span>'
-        : m(cfg.start) + ' start · ' + estBotTxt(cfg) + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(E.riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(E.bkl) + (E.sk ? ' (places ' + cnt(E.placed) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '') + (cfg.up ? ' · step up risk not counted' : '')
+        : m(cfg.start) + ' start · ' + estBotTxt(cfg) + (cfg.real && cfg.lot1 === 'always' ? '1 order a trade (test)' : esc(E.riskTxt)) + (cfg.lev ? ' · max ' + cfg.lev + 'x' : '') + ' · ' + (cfg.real ? 'real orders on ' + esc(E.bkl) + (E.sk ? ' (places ' + cnt(E.placed) + ' of ' + cnt(B.rs.length) + ')' : '') : 'any size') + ' · ' + (cfg.feesOn ? 'fees on' : 'no fees') + (demoRaw().wd === true ? ' · withdrawals not counted' : '') + (!cfg.up && /^Step up/.test(cfg.wdErr || '') ? ' · step up risk not counted, its box is wrong' : '')
           + (E.moneyWhy ? ' · <span class="pl-warn">' + esc(E.moneyWhy) + '</span>' : '')) + ' <button type="button" class="pl-a" onclick="setSigSec(\'demo\');vwSet(\'demo\',\'set\')">Change</button></p>';
       const one = () => {
         const q = 'What would ' + (sel ? sel.label : 'that long') + ' likely make?';
@@ -20172,6 +20228,7 @@
           main: plTbl([['Period'], ['Trades', 1], ['Total R', 1], ['8 in 10 runs', 1], ['Balance', 1], ['Return', 1], ['Profit chance', 1], ['Worst fall', 1], ['Losing streak', 1], ['Worst 1%', 1, 'title="1 run in 100 makes less than this"'], ['Last, real', 1]], X.map(x => { const s = x.s; return { attr: 'data-estrow="' + x.k + '" onclick="estPick(\'' + x.k + '\')" style="cursor:pointer"', cells: [esc(x.label), cnt(s.n), '<b>' + span(s.r, R) + '</b>', R(s.r10) + ' to ' + R(s.r90), mv ? span(s.end - cfg.start, () => m(s.end)) : 'no estimate', mv ? span(ret(s.end), P) : 'no estimate', '<span class="' + (s.up >= 50 ? 'pl-pos' : 'pl-neg') + '">' + pct(s.up) + '</span>', '<span class="pl-neg">' + (s.dd ? '−' + s.dd.toFixed(2) + 'R' : '0R') + '</span>', cnt(s.ls), span(s.r01, R), x.last ? span(x.last.R.e, R) : 'too short'] }; }), { id: 'sigEstTable', cls: 'pl-stack t1 vt vt-es' }),
           how: 'Tap a row to open it. Total R is the middle of ' + runs + ' runs, and 8 in 10 runs land between the two figures beside it. Losing streak is the most losses in a row in the middle run. Worst 1%: 1 run in 100 makes less. Last, real is what the last days of the history really did. ' + E.how.replace(/^t/, 'T'), more: money };
       };
+      if (E.dm) return E.dmAll ? all() : one();
       vwShow(E.out, 'est', PL_ESTG, PL_EST, Object.assign(Object.fromEntries(PL_EST.map(x => [x.k, one])), { all }), document.getElementById('plEst'));
     }
 
@@ -33831,6 +33888,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.478', pr: 381, title: 'Estimator inside the Demo account', pts: ['Signals → Demo account has a new button beside Settings: Estimator. Pick 1 week to 12 months, your own length, or Every period, and see what the account would likely make with the settings you have there.', 'Step up risk now counts in the Estimator and in Worst cases (next 12 months). Until now both kept your first risk all along, so their money changes if you have it on.', 'The Estimator page is still there and shows the same numbers.'] },
       { v: '2026-12-31.477', pr: 380, title: 'By % growth reads in percentages', pts: ['Settings → Auto trade → Step up risk → By % growth: the first box is now the % your capital must grow, not a ₹ amount. The steps read as Capital up 25%, up 56.3% ...', 'The capital it counts from is a small line under it. Tap Change to set it.'] },
       { v: '2026-12-31.476', pr: 379, title: 'Step up risk: Auto trade shows the right money', pts: ['With Step up risk on, the Auto trade backtest raised the risk but kept your wallet at its first size, so it skipped most trades and showed less money than with it off. The wallet now grows and falls with the results too.', 'The Demo account on the live bot\'s rules stops at the bot\'s limit a trade (about ₹2,483), as the bot does. Before, the same rule showed about 8 times more there.'] },
       { v: '2026-12-31.475', pr: 378, title: 'Step up risk by % growth, and an honest answer on it', pts: ['Step up risk has a new way, By % growth: every 25% more capital raises the risk by 25%, or by an amount such as ₹50. Any numbers you like. In the Demo account and in the live bot (Settings → Auto trade → Risk and limits).', 'Auto trade → Account manager → Step up risk: what your rule would really make in 1 or 3 years against the same risk all along, with the bad falls. It uses the honest average, not the backtest.', 'The live bot stays as it is until you pick one and press Save to bot.'] },
