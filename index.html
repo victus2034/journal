@@ -14116,6 +14116,7 @@
       const sel = (id, k, list, v, txt) => '<select id="' + id + '" onchange="setSigSl(\'' + k + '\', this.value)" class="bg-[#070A11] border border-terminal-border px-1.5 py-1 rounded text-slate-200">' + list.map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + txt(x) + '</option>').join('') + '</select>';
       if (SL_CANDLE[cur]) h += '<span class="text-slate-500">at least</span>' + sel('sigSlGap', 'gap', SL_GAPS, d.gap, x => x + '%') + '<span class="text-slate-500">past entry</span>';
       if (cur === 'pct') h += sel('sigSlPct', 'pct', SL_PCTS, d.pct, x => x + '%') + '<span class="text-slate-500">from entry</span>';
+      if (cur && !sigTgt()) h += NEED_TGT;
       bar.innerHTML = h;
     }
     // "SL compared" (Edge & breakdowns): the same alerts with every SL type, at every
@@ -15572,8 +15573,11 @@
           + [0].concat(PART_QS).map(x => '<option value="' + x + '"' + (x === bq ? ' selected' : '') + '>' + (x ? x + '%' : 'nothing') + '</option>').join('') + '</select></span>';
       }
       if (d.mode !== 'off' && atOff(at)) h += '<span id="' + P.id + 'StopWarn" class="text-amber-300">pick "at" below your ' + esc(tg.k) + ' target: the stop never moves' + (P.trail().on ? ' (after the target, Trail TP moves it)' : '') + '</span>';
+      if (d.mode !== 'off' && !fixed) h += NEED_TGT;
       bar.innerHTML = h;
     }
+    // The scanner's own results keep its own stops and exits, so a pick here changes nothing until Exit at is fixed: say so.
+    const NEED_TGT = '<span class="text-slate-500" data-needtgt>needs a fixed Exit at</span>';
     function renderPlayTrailBar(P) {
       const bar = document.getElementById(P.id + 'TrailBar');
       if (!bar) return;
@@ -15585,7 +15589,7 @@
         + list.map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + txt(x) + '</option>').join('') + '</select>';
       let h = '<div class="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-terminal-border' + (tg ? '' : ' opacity-60') + '">' + btn(false) + btn(true) + '</div>';
       if (d.on) h += '<span class="text-slate-500">TP</span>' + sel('TrailStep', 'step' + u, TRAIL_STEPS, d['step' + u], x => '+' + x + unit)
-        + '<span class="text-slate-500">SL</span>' + sel('TrailGap', 'gap' + u, TRAIL_GAPS, d['gap' + u], x => x ? x + unit + ' behind' : 'at the TP');
+        + '<span class="text-slate-500">SL</span>' + sel('TrailGap', 'gap' + u, TRAIL_GAPS, d['gap' + u], x => x ? x + unit + ' behind' : 'at the TP') + (tg ? '' : NEED_TGT);
       bar.innerHTML = h;
     }
     // "Partial" (Signals only): book a share of the position at a level on the way.
@@ -15605,6 +15609,7 @@
           + (pc ? PART_ATS_P : PART_ATS).map(x => '<option value="' + x + '"' + (x === at ? ' selected' : '') + (atOff(x) ? ' disabled' : '') + '>' + txt(x) + '</option>').join('') + '</select>'
           + '<span class="text-slate-500">rest to TP / SL</span></span>';
         if (atOff(at)) h += '<span id="' + P.id + 'PartWarn" class="text-amber-300">pick "at" below your ' + esc(tg.k) + ' target: the target closes it all first (or turn Trail TP on)</span>';
+        if (!tg) h += NEED_TGT;
       }
       bar.innerHTML = h;
     }

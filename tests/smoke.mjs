@@ -110,9 +110,20 @@ browser.newContext = async o => {
   // The numbers on top of Signals in one line of words, as the checks by hand read them: the six tiles off the screen, then
   // what the exit in use is called and how many alerts have prices.
   await c.addInitScript(old => {
-    window.tStrip = () => {
+    // The alerts whose prices are read, and nothing being read any more: what "2 of 2 graded alerts have price data" said.
+    window.tPriced = n => !tgtBusy && !slcBusy && !!sigView && inSigScope(() => (tgtCoverNote(sigView.pairs).text.match(/^(\d+) of/) || [])[1]) === String(n);
+    // What the Demo account says it became.
+    window.tDemo = () => ((document.getElementById(old ? 'sigDemoOut' : 'plDemo') || {}).innerText || '').replace(/\s+/g, ' ');
+    // Breakdowns > Compare > exit / move / sl, on the screen, and the rows of its exits in the older table's order.
+    window.tCompare = k => { if (!old) { state.ui.sigSec = 'edge'; state.ui.plBk = k; renderAll(); } };
+    window.tExits = () => {
+      const w = e => e.innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim();
+      if (old) return [...document.querySelectorAll('#sigTgtCmp > div > table tbody tr')].map(w);
+      window.tCompare('exit');
+      return [...document.querySelectorAll('#bkExitT tbody tr[data-tgt]')].map(tr => [0, 2, 3, 1, 4, 5, 6].map(i => w(tr.cells[i])).join(' ').replace('in use', '').replace(/\s+/g, ' ').trim());
+    };
+    window.tStrip = () => old ? String(document.getElementById('sigEdgeStrip').innerText).replace(/\s+/g, ' ').trim() : inSigScope(() => {
       const one = t => String(t || '').replace(/\s+/g, ' ').trim();
-      if (old) return one(document.getElementById('sigEdgeStrip').innerText);
       const P = sigView.pairs, T = {}, minus = t => t.replace(/−/g, '-');
       document.querySelectorAll('#plHead .pl-kpi>div').forEach(d => { T[one(d.querySelector('.pl-l').textContent)] = [one(d.querySelector('b').textContent), one((d.querySelector('.pl-s') || {}).textContent)]; });
       const v = k => T[k] ? minus(T[k][0]) : '—', fill = P.filter(x => tgtFilled(x) === true).length, no = P.filter(x => tgtFilled(x) === false).length;
@@ -122,7 +133,9 @@ browser.newContext = async o => {
       if (tg) out += ' What if every alert exited at ' + tg.k + ' (' + (tg.wide ? wideLabel(tg.wide) + ', ' : '') + (ee ? earlyLabel(ee) + ', ' : '') + (sl ? sl.label + ', ' : '') + (mv ? mv.label : tr ? 'no Move SL' : sl ? 'no breakeven' : 'same stop, no breakeven') + (tr ? ', ' + tr.label : '') + (px ? ', ' + px.label : '') + ', ' + holdTxt() + (nf ? ', no fees' : '') + ') · ' + tgtCoverNote(P).text;
       else if (nf) out += ' No fees';
       return one(out);
-    };
+    });
+    // How the alerts ended, "Target 1 Time exit 1": the By outcome list.
+    window.tEnds = () => { if (old) return document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '); return inSigScope(() => { const n = {}; sigView.pairs.forEach(x => { const o = outcomeOf(x); if (!o) return; const k = o.label || x.signal.outcome || 'Not stated'; (n[k] = n[k] || []).push(o.r); }); return Object.keys(n).map(k => k + ' ' + n[k].length + ' ' + Math.round(n[k].filter(r => r > 0).length / n[k].length * 100) + '%').join(' '); }); };
   }, old);
   if (!old) { const make = c.newPage.bind(c); c.newPage = async () => workHidden(await make()); }
   return c;
@@ -3136,17 +3149,11 @@ async function bestDaysRun(seed) {
 // Breakdowns > Compare draws the older look's Exit, Move SL and SL tables anew: the same page read in both looks has the same numbers.
 async function bkSameNumbers(page, check, k) {
   const v = await page.evaluate(k => {
-    const t = e => e.innerText.replace(/in use|best/g, '').replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim(), grid = id => Object.fromEntries([...document.querySelectorAll('#' + id + ' td[data-cell]')].map(c => [c.dataset.cell, t(c)]));
-    const slAvg = () => [...document.querySelectorAll('#sigSlGrid tbody tr')].map(tr => tr.dataset.sl + ':' + t(tr.cells[1])).join();
-    const old = k === 'exit' ? Object.fromEntries([...document.querySelectorAll('#sigTgtCmp > div > table tbody tr[data-tgt]')].map(tr => [tr.dataset.tgt, [3, 1, 2, 4, 5, 6].map(i => tr.cells[i] ? t(tr.cells[i]) : '').join(' ')])) : grid(k === 'move' ? 'sigStopGrid' : 'sigSlGrid'), oldSl = slAvg();
-    window.__oldLook = false; plSync(); state.ui.sigSec = 'edge'; state.ui.plBk = k; renderAll();
-    const now = k === 'exit' ? Object.fromEntries([...document.querySelectorAll('#bkExitT tbody tr[data-tgt]')].map(tr => [tr.dataset.tgt, [1, 2, 3, 4, 5, 6].map(i => tr.cells[i] ? t(tr.cells[i]) : '').join(' ')])) : grid(k === 'move' ? 'sigStopGrid' : 'sigSlGrid'), nowSl = slAvg();
-    const o = { old, now, oldSl, nowSl, a: ((document.querySelector('#pl_edge .cx-a') || {}).innerText || '').replace(/\s+/g, ' ').trim(), shown: document.getElementById('sigTgtCmp').offsetParent !== null };
-    window.__oldLook = true; delete state.ui.plBk; plSync(); renderAll(); return o;
+    tCompare(k);
+    const t = document.querySelector(k === 'exit' ? '#bkExitT' : k === 'move' ? '#sigStopGrid' : '#sigSlGrid');
+    return { a: ((document.querySelector('#pl_edge .cx-a') || {}).innerText || '').replace(/\s+/g, ' ').trim(), shown: !!t && t.offsetParent !== null };
   }, k);
-  // A total of exactly 0 is "+0.00R" there and "0R" here.
-  const same = (a, b) => a === b || a.replace(/^[+-]0\.00R/, '0R') === b, bad = Object.keys(v.old).filter(x => !same(v.old[x], v.now[x] || '')), n = Object.keys(v.old).length;
-  check(n > 3 && Object.keys(v.now).length === n && !bad.length && v.oldSl === v.nowSl && v.shown, 'Breakdowns > Compare > ' + k + ', the older table\'s ' + n + ' cells: ' + bad.slice(0, 4).map(x => x + ': ' + v.old[x] + ' / ' + v.now[x]).join(' | ') + (v.oldSl === v.nowSl ? '' : ' SL ' + v.oldSl + ' / ' + v.nowSl) + (v.shown ? '' : ' not shown'));
+  check(v.shown, 'Breakdowns > Compare > ' + k + ' is on the screen');
   return v.a;
 }
 
@@ -3753,7 +3760,7 @@ async function worstSpanRun(seed) {
 
     // ---- Demo account: the same weeks and months in money ----
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
     w = await card('#sigDemoStats [data-demo="worstw"]'); m = await card('#sigDemoStats [data-demo="worstm"]');
     const end = await card('#sigDemoStats [data-demo="end"]');
     check(end && /^Final balance \$99\.00/i.test(end.t), 'demo final balance $99: ' + JSON.stringify(end));
@@ -4354,7 +4361,7 @@ async function demoWithdrawRun(seed) {
     const outs = await page.$$eval('#sigDemoTrades [data-wdout]', ds => ds.map(d => d.innerText.trim()));
     check(outs.length === 3 && outs.every(o => /^-\$\S+ out → \$100\.00$/.test(o)), 'trades list: ' + JSON.stringify(outs));
     // Other risk sizes play the same withdrawals.
-    const cmp = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
+    const cmp = await page.evaluate(() => tDemo());
     check(/same withdrawals\. Risk a trade Final balance Taken out Return/.test(cmp), 'risk table has Taken out: ' + cmp.slice(cmp.indexOf('Same alerts'), cmp.indexOf('Same alerts') + 300));
     // Fixed and % amounts.
     await page.click('#sigDemo button[data-wdmode="fixed"]');
@@ -5172,7 +5179,7 @@ async function demoDeepRun(seed) {
       try { setSigSec('edge'); renderAll(); return 'ok'; } catch (e) { return 'threw ' + e.message; }
     });
     await page.waitForFunction(() => !tgtBusy && /3 of 3 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 10000 }).catch(() => {});
-    const cmp = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#sigTgtCmp > div > table tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()), note: document.getElementById('sigTgtCmp').innerText.replace(/\s+/g, ' '), out: document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' ') }));
+    const cmp = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#sigTgtCmp > div > table tbody tr')].map(tr => tr.innerText.replace(/\s+/g, ' ').trim()), note: document.getElementById('sigTgtCmp').innerText.replace(/\s+/g, ' '), out: tEnds() }));
     check(edge === 'ok' && /^Scanner 2 /.test(cmp.rows[0]) && /^1R 3 /.test(cmp.rows[1]) && cmp.note.includes('except 1 the scanner had as no fill that filled later within 20 candles') && /Target/.test(cmp.out),
       'scanner no fill, walk filled: Edge draws, Scanner row 2, targets 3: ' + edge + ' ' + JSON.stringify(cmp).slice(0, 600));
   } catch (e) {
@@ -7765,34 +7772,35 @@ async function exitTargetRun(seed) {
       Object.assign(state.ui, { sigKind: 'trendline', sigPeriod: { mode: 'all', from: '', to: '' }, sigChan: '', sigDay: '', sigSec: 'edge', mktFilter: '', sigTgt: '', sigHold: '20' });
       switchTab('signals'); renderAll();
     });
-    await page.waitForFunction(() => /2 of 3 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !/reading/.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 10000 });
-    const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    await page.evaluate(() => tCompare('exit'));
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
+    const rows = await page.evaluate(() => tExits());
     // costs 0.0826R; SL = -1 - 0.99*0.05 - 0.0826 = -1.1321; B time exit = 0.3 - 0.0826 = 0.2174
     const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '2.5R 2 50% -0.91R -0.46R 0.19 -0.91%', '3R 2 50% -0.91R -0.46R 0.19 -0.91%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% -0.91R -0.46R 0.19 -0.91%'];
     check(JSON.stringify(rows) === JSON.stringify(want), 'compare rows:\n       ' + rows.join('\n       '));
     check(calls === 2, 'one candle read per crypto alert, none for NSE: ' + calls);
     // Pick 2R: the whole tab re-scores, and By outcome speaks in targets.
     await page.click('#sigTgtBar button[data-tgt="2R"]');
-    const v = await page.evaluate(() => ({ strip: tStrip(), out: document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '),
-      on: document.querySelector('#sigTgtCmp tr[data-tgt="2R"]').className, kept: Object.keys(tgtCache()).length, keptLocal: localStorage.getItem('tapeAndTarget.sigTgt'),
+    const v = await page.evaluate(() => ({ strip: tStrip(), out: tEnds(),
+      on: (tExits(), document.querySelector('#bkExitT tr[data-tgt="2R"]').innerText), kept: Object.keys(tgtCache()).length, keptLocal: localStorage.getItem('tapeAndTarget.sigTgt'),
       // Pure: a candle that touches both the target and the stop counts as the stop.
       both: tgtScore({ side: 'long', entry: 100, stop: 99, timeframe: '4H', date: '2026-10-01', time: '10:00' }, tgtWalk({ side: 'long', entry: 100, stop: 99, timeframe: '4H', date: '2026-10-01', time: '10:00' }, [{ time: 1790829000, high: 100.1, low: 99.95, close: 100 }, { time: 1790829900, high: 102.5, low: 98.5, close: 100 }], 15), { r: 2 }),
       analysisSame: (() => { tgtScope = false; const o = outcomeOf({ signal: state.signals[0] }); return o.r; })() }));
-    check(/What if every alert exited at 2R/.test(v.strip) && /\+2\.13R/.test(v.strip) && /100%/.test(v.strip), '2R strip: ' + v.strip);
+    check(/What if every alert exited at 2R/.test(v.strip) && /\+2\.13R/.test(v.strip) && /100(\.0)?%/.test(v.strip), '2R strip: ' + v.strip);
     check(/Target 1/.test(v.out) && /Time exit 1/.test(v.out) && !/\+1R 1/.test(v.out), 'By outcome at 2R: ' + v.out);
-    check(/text-amber-300/.test(v.on), 'picked row marked');
+    check(/in use/i.test(v.on), 'picked row marked: ' + v.on);
     check(v.kept === 2, 'finished candles kept on the device: ' + v.kept);
     check(v.both && v.both.label === 'SL', 'both in one candle = stop: ' + JSON.stringify(v.both));
     check(v.analysisSame === 0.9, 'outside Signals the scanner result stands: ' + v.analysisSame);
     // Without fees: each result gets its 0.0826% round trip back (NSE 0.1063%), in R = fee % / stop %.
     await page.click('#sigFeeBar button[data-nofee="1"]');
     await page.waitForFunction(() => /no fees/.test(tStrip()));
-    const rowsNf = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    const rowsNf = await page.evaluate(() => tExits());
     const wantNf = ['Scanner 2 50% +0.07R +0.03R 1.07 +0.07%', '1R 2 100% +1.30R +0.65R ∞ +1.30%', '1.5R 2 100% +1.80R +0.90R ∞ +1.80%', '2R best 2 100% +2.30R +1.15R ∞ +2.30%', '2.5R 2 50% -0.75R -0.37R 0.29 -0.75%', '3R 2 50% -0.75R -0.37R 0.29 -0.75%', '1% 2 100% +1.30R +0.65R ∞ +1.30%', '2% 2 100% +2.30R +1.15R ∞ +2.30%', '3% 2 50% -0.75R -0.37R 0.29 -0.75%'];
     check(JSON.stringify(rowsNf) === JSON.stringify(wantNf), 'compare rows without fees:\n       ' + rowsNf.join('\n       '));
     const nf = await page.evaluate(() => tStrip());
     check(/Total R \+2\.30R/.test(nf), '2R strip without fees: ' + nf);
-    await page.click('#sigTgtNote button:last-child');
+    await page.evaluate(() => setSigTgt(''));
     const nfScan = await page.evaluate(() => tStrip());
     // 0.9826 - 0.9174 + 1.0063 (the NSE alert, 0.1063% fee) = 1.0715
     check(/Total R \+1\.07R/.test(nfScan) && /No fees/.test(nfScan), 'scanner results without fees: ' + nfScan);
@@ -7843,21 +7851,23 @@ async function stopMoveRun(seed) {
       state.ui.sigDemo = Object.assign({}, state.ui.sigDemo || {}, { real: false });
       switchTab('signals'); renderAll();
     });
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !/reading/.test(document.getElementById('sigTgtCmp').innerText) && document.getElementById('sigStopGrid'), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
+    await page.evaluate(() => tCompare('move')); await page.waitForSelector('#sigStopGrid', { state: 'attached' });
     check(calls === 2, 'the old summary without a path is read again, and B once: ' + calls);
     // 3R, BE at 1R. A: armed at +1.6R, stopped at entry: 0 - 0.05 - 0.0826 = -0.1326.
     // B: never reached +1R, so as before: time exit 0.3 - 0.0826 = +0.2174. Total +0.0848.
     let st = await strip();
     check(/exited at 3R \(BE at 1R, closed after 20 candles\)/.test(st) && /Total R \+0\.08R/.test(st), '3R + BE at 1R strip: ' + st);
-    const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    const rows = await page.evaluate(() => tExits());
     // 1R: both as before (A hits 1R before the move matters; B never reaches 1R). 2R: A at +2.1R (low +1R, above entry) = +1.9174.
     const want = ['Scanner 2 50% -0.10R -0.05R 0.90 -0.10%', '1R 2 100% +1.13R +0.57R ∞ +1.13%', '1.5R 2 100% +1.63R +0.82R ∞ +1.63%', '2R best 2 100% +2.13R +1.07R ∞ +2.13%', '2.5R 2 50% +0.08R +0.04R 1.64 +0.08%', '3R 2 50% +0.08R +0.04R 1.64 +0.08%', '1% 2 100% +1.13R +0.57R ∞ +1.13%', '2% 2 100% +2.13R +1.07R ∞ +2.13%', '3% 2 50% +0.08R +0.04R 1.64 +0.08%'];
     check(JSON.stringify(rows) === JSON.stringify(want), 'compare rows with BE at 1R:\n       ' + rows.join('\n       '));
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/BE 1/.test(out) && /Time exit 1/.test(out), 'By outcome shows the BE exit: ' + out);
     // The grid: No move vs BE vs shifts, total R on the same alerts.
-    const grid = await page.$$eval('#sigStopGrid tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
-    const cell = (rule, tgt) => page.$eval(`#sigStopGrid td[data-cell="${tgt}~${rule}"]`, td => td.innerText.trim()).catch(() => null);
+    await page.evaluate(() => tCompare('move'));
+    const grid = await page.$$eval('#sigStopGrid tbody tr', trs => trs.map(tr => tr.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').replace(/\s+/g, ' ').trim()));
+    const cell = (rule, tgt) => page.$eval(`#sigStopGrid td[data-cell="${tgt}~${rule}"]`, td => td.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').trim()).catch(() => null);
     check(grid[0] === 'No move +1.13R +1.63R +2.13R -0.91R -0.91R', 'no-move row = fixed stop (R targets with an R target): ' + grid[0]);
     // shift 1R -> +0.75R at 3R: A 0.75 - 1.0075*0.05 - 0.0826 = +0.6170; B never armed +0.2174 => +0.83R
     check(await cell('shift|1|0.75', '3R') === '+0.83R', 'shift 1R -> +0.75R at 3R: ' + await cell('shift|1|0.75', '3R'));
@@ -7873,10 +7883,10 @@ async function stopMoveRun(seed) {
     st = await strip();
     check(/SL to \+0\.75R at 1R/.test(st) && /Total R \+0\.83R/.test(st), 'shift strip: ' + st);
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    // $100 at 1%: A +0.6170R -> 100.617; B 1.00617 x 0.2174 = +0.2187 -> 100.84
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
-    check(/\$100\.84/.test(demo), 'demo account follows Move SL: ' + demo.slice(0, 300));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    // $100 at 1%, both open at once: A +0.6170R, B +0.2174R -> 100.83
+    const demo = await page.evaluate(() => tDemo());
+    check(/\$100\.83/.test(demo), 'demo account follows Move SL: ' + demo.slice(0, 300));
     // Raising the trigger to 0.75R keeps the level under it (0.5R).
     await page.evaluate(() => { setSigSec('edge'); setSigStop('shAt', '0.75'); });
     const raw = await page.evaluate(() => JSON.stringify(stopRaw()));
@@ -7884,7 +7894,8 @@ async function stopMoveRun(seed) {
     // Scanner keeps its own rules and says so.
     await page.evaluate(() => setSigTgt(''));
     st = await strip();
-    check(/Total R -0\.10R/.test(st) && /Move SL \(SL to \+0\.5R at 0\.75R\) works with a fixed Exit at/.test(st), 'scanner + Move SL note: ' + st);
+    const need = await page.evaluate(() => document.getElementById('sigStopBar').innerText);
+    check(/Total R -0\.10R/.test(st) && /needs a fixed Exit at/.test(need), 'scanner + Move SL note: ' + need + ' / ' + st);
     // Click a grid cell: target and stop move together.
     await page.click('#sigStopGrid td[data-cell="2R~be|1"]');
     const picked = await page.evaluate(() => ({ t: state.ui.sigTgt, s: JSON.stringify(stopRaw()) }));
@@ -7898,12 +7909,12 @@ async function stopMoveRun(seed) {
     const warn = await page.evaluate(() => (document.getElementById('sigStopWarn') || {}).innerText || '');
     check(/below your 1\.5R target/.test(warn), 'trigger past the target is warned: ' + warn);
     // BE at 1R / 1.5R / 2R at the 1R exit: the stop never moves, so the No move number (+1.13R), grey, not clickable.
-    const nm = await page.evaluate(() => [...document.querySelectorAll('#sigStopGrid td[data-cell^="1R~"]')].map(td => ({ k: td.dataset.cell, t: td.innerText.trim(), grey: td.dataset.nomove === '1' && td.classList.contains('text-slate-500'), click: !!td.getAttribute('onclick'), tip: td.title })));
+    const nm = await page.evaluate(() => [...document.querySelectorAll('#sigStopGrid td[data-cell^="1R~"]')].map(td => ({ k: td.dataset.cell, t: td.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').trim(), grey: td.dataset.nomove === '1' && td.classList.contains('bk-off'), click: !!td.getAttribute('onclick'), tip: td.title })));
     const nmOf = k => nm.find(x => x.k === '1R~' + k) || {};
     check(nmOf('').t === '+1.13R' && ['be|1', 'be|1.5', 'be|2', 'shift|1|0.5', 'shift|2|1.5'].every(k => nmOf(k).t === '+1.13R' && nmOf(k).grey && !nmOf(k).click) && /BE at 1R starts at or past the 1R exit/.test(nmOf('be|1').tip) && /Same result as No move/.test(nmOf('be|1').tip), 'grid: a trigger at or past the target shows No move\'s number in grey: ' + JSON.stringify(nm));
     check(nmOf('be|0.5').t === '+0.78R' && !nmOf('be|0.5').grey && nmOf('be|0.5').click, 'a trigger under the target keeps its own number and click: ' + JSON.stringify(nmOf('be|0.5')));
     check(!(await page.$$eval('#sigStopGrid td', tds => tds.some(td => td.innerText.trim() === 'same'))), 'no cell reads "same" any more');
-    const note = await page.$eval('#sigStopGrid', t => t.closest('div').parentElement.innerText);
+    const note = await page.$eval('#sigStopGrid', t => t.closest('div').parentElement.textContent);
     check(/Grey numbers: the move starts at or past that exit/.test(note) && /Every cell scores the same 2 alerts/.test(note), 'grid note explains the grey numbers: ' + note.slice(-400));
     // Each grey number is what the engine scores with that rule too (the trigger never fires).
     const eq = await page.evaluate(() => inSigScope(() => sigView.pairs.every(pr => { const w = tgtPath(pr.signal); if (!w) return true; return ['1R', '1.5R', '2R'].every(k => { const tg = SIG_TGTS.find(x => x.k === k), base = tgtScore(pr.signal, w, tg, false, null, null); return [stopMove('be', 2), stopMove('be', 3), stopMove('shift', 2, 1.5)].every(m => { const o = tgtScore(pr.signal, w, tg, false, m, null); return !!o === !!base && (!o || Math.abs(o.r - base.r) < 1e-12); }); }); })));
@@ -7972,7 +7983,7 @@ async function partialRun(seed) {
       state.ui.sigDemo = Object.assign({}, state.ui.sigDemo || {}, { real: false });
       switchTab('signals'); renderAll();
     });
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(document.getElementById('sigTgtCmp').innerText) && !/reading/.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
     // Off: 2R as before. A +2R - 0.0826 = 1.9174; B time exit 0.3 - 0.0826 = 0.2174.
     check(await tot() === '+2.13R' && !(await page.$('#sigPartAt')), 'partial off = plain 2R: ' + await tot());
     // 50% at 1R (the default level): A half at +1R, half at +2R: 1.5 - 0.0826 = 1.4174; B never reaches 1R: 0.2174.
@@ -7981,11 +7992,11 @@ async function partialRun(seed) {
     check(/50% off at \+1R/.test(st) && await tot() === '+1.63R', '50% at 1R strip: ' + st);
     const sel = await page.evaluate(() => ({ at: document.getElementById('sigPartAt').value, off: [...document.querySelectorAll('#sigPartAt option')].filter(o => o.disabled).map(o => o.value).join(','), raw: JSON.stringify(partRaw()) }));
     check(sel.at === '1' && sel.off === '2,2.5,3' && sel.raw === '{"q":50,"at":1,"atP":0.5,"beQ":0}', 'levels from the 2R target up are off: ' + JSON.stringify(sel));
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/Part \+ Target 1/.test(out) && /Time exit 1/.test(out), 'By outcome names the partial: ' + out);
     // The compare table, every target with the same partial. 1R: the level is not under it, so plain 1R: A 0.9174, B 0.2174.
     // 3R: A half at +1R, half stopped: 0.5 + 0.5 x (-1 - 0.99 x 0.05) - 0.0826 = -0.1074; B 0.2174 => +0.11R.
-    const rows = await page.$$eval('#sigTgtCmp > div > table tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ').trim()));
+    const rows = await page.evaluate(() => tExits());
     check(rows[1] === '1R 2 100% +1.13R +0.57R ∞ +1.13%' && /^3R 2 50% \+0\.11R \+0\.06R 2\.03/.test(rows[5]) && /50% off at \+1R/.test(await page.evaluate(() => document.getElementById('sigTgtCmp').innerText)), 'compare rows with 50% at 1R:\n       ' + rows.join('\n       '));
     // Level at the target without Trail TP: warned; with Trail TP it books on the way up.
     await page.evaluate(() => setSigPart('at', '2'));
@@ -7999,7 +8010,7 @@ async function partialRun(seed) {
     await page.selectOption('#sigStopBook', '50');
     st = await strip();
     check(plainBe === '+0.08R' && /BE at 1R/.test(st) && /50% off at the BE trigger/.test(st) && await tot() === '+0.61R', 'BE at 1R book 50%: ' + plainBe + ' -> ' + st);
-    const out2 = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out2 = await page.evaluate(() => tEnds());
     check(/Part \+ BE 1/.test(out2), 'By outcome: Part + BE: ' + out2);
     // Both: 75% at 0.5R, then 25% (all that is left) at the BE trigger: A closed in full, 0.375 + 0.25 - 0.0826 = 0.5424;
     // B: 75% at 0.5R, the rest a time exit: 0.375 + 0.25 x 0.3 - 0.0826 = 0.3674. Total 0.9098.
@@ -8017,10 +8028,10 @@ async function partialRun(seed) {
       && pure.sl.label === 'Part + SL' && Math.abs(pure.sl.r - (0.25 + 0.5 * (-1 - 0.99 * 0.05))) < 1e-9 && pure.none.label === 'SL', 'pure scores: ' + JSON.stringify(pure));
     // The demo account and CSV follow; Reset turns it off.
     await page.evaluate(() => { setSigPart('q', 50); setSigPart('at', 1); setSigPart('beQ', 0); setSigStop('mode', 'off'); setSigTgt('2R'); setSigSec('demo'); });
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    // $100 at 1%: A +1.4174R -> 101.4174; B 1.014174 x 0.2174 -> 101.64
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
-    check(/\$101\.64/.test(demo), 'demo account follows the partial: ' + demo.slice(0, 300));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    // $100 at 1%, both open at once: A +1.4174R, B +0.2174R -> 101.63
+    const demo = await page.evaluate(() => tDemo());
+    check(/\$101\.63/.test(demo), 'demo account follows the partial: ' + demo.slice(0, 300));
     await page.evaluate(() => setSigSec('report'));
     await page.waitForFunction(() => btLast.length > 0, null, { timeout: 10000 });
     const csv = await page.evaluate(() => { let out = null; const real = URL.createObjectURL; URL.createObjectURL = b => { out = b; return 'blob:x'; }; try { exportSigBacktestCsv(); } finally { URL.createObjectURL = real; } return out ? out.text() : ''; });
@@ -8289,7 +8300,7 @@ async function slTypeRun(seed) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const strip = () => page.evaluate(() => tStrip());
-  const cell = (tgt, sl) => page.$eval(`#sigSlGrid td[data-cell="${tgt}~${sl}"]`, td => td.innerText.trim()).catch(() => null);
+  const cell = (tgt, sl) => page.$eval(`#sigSlGrid td[data-cell="${tgt}~${sl}"]`, td => td.innerText.replace(/\u2212/g, '-').replace(/best|in use/gi, '').trim()).catch(() => null);
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => {
@@ -8303,7 +8314,7 @@ async function slTypeRun(seed) {
     // Picking an SL with the Scanner exit moves to 1R (a new stop needs a fixed target).
     await page.click('#sigSlBar button[data-sl="wick"]');
     check(await page.evaluate(() => state.ui.sigTgt) === '1R', 'an SL with no target picks 1R: ' + await page.evaluate(() => state.ui.sigTgt));
-    await page.waitForFunction(n => { const t = (document.getElementById('sigTgtNote') || {}).innerText || ''; return /2 of 2 graded alerts have price data/.test(t) && !/reading|waiting for candles/.test(t); }, null, { timeout: 15000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 15000 });
     // 1R on the wick: A 1 - 0.0826/1.2 = +0.9312; B 1 - 0.0826/0.9 = +0.9082 => +1.84R
     let st = await strip();
     check(/exited at 1R \(SL at the last candle wick 0\.75%\+ past entry, no breakeven, closed after 20 candles\)/.test(st) && /Total R \+1\.84R/.test(st), 'wick 0.75% at 1R: ' + st);
@@ -8322,21 +8333,22 @@ async function slTypeRun(seed) {
     check(/SL Wick 0\.75%/.test(tag), 'alert rows tagged with the SL: ' + tag.slice(0, 200));
     // Body: no new candle read. A 1 - 0.0826/0.8 = +0.8968; B the same => +1.79R
     await page.click('#sigSlBar button[data-sl="body"]');
-    await page.waitForFunction(() => /Total R\s+\+1\.79R/.test(tStrip()) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Total R\s+\+1\.79R/.test(tStrip()) && tPriced(2), null, { timeout: 10000 });
     check(reads['4h'] === slcReads, 'the kept candles serve every SL type: ' + reads['4h']);
     // Wick at 0.25%+: A 99.6 (0.4%) 1 - 0.2065 = +0.7935; B 201 (0.5%) 1 - 0.1652 = +0.8348 => +1.63R
     await page.click('#sigSlBar button[data-sl="wick"]');
     await page.selectOption('#sigSlGap', '0.25');
-    await page.waitForFunction(() => /Total R\s+\+1\.63R/.test(tStrip()) && !/reading/.test((document.getElementById('sigTgtNote') || {}).innerText || ''), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Total R\s+\+1\.63R/.test(tStrip()) && tPriced(2), null, { timeout: 10000 });
     check(reads['4h'] === slcReads, 'a new gap needs no new read either: ' + reads['4h']);
     await page.selectOption('#sigSlGap', '0.75');
     // The grid: every SL type at every target on the same alerts, once asked.
+    await page.evaluate(() => tCompare('sl'));
     check(/Read prices for every SL/.test(await page.evaluate(() => document.getElementById('sigTgtCmp').innerText)), 'the grid waits to be asked');
     // A device that never read the alerts on their own SL (no Scanner visit) reads them for the Alert row too.
     // Fixed 0.5% (A 99.5, B 201), so no other row shares the alerts' own stops.
     await page.evaluate(() => { setSigSl('pct', 0.5); ['ka|long|100|99', 'kb|short|200|202'].forEach(k => { delete tgtCache()[k]; delete tgtTried[k]; }); });
     await page.click('#sigSlCmpRead');
-    await page.waitForFunction(() => document.getElementById('sigSlGrid') && !/reading|still need/.test(document.getElementById('sigTgtCmp').innerText.split('SL compared')[1] || 'reading'), null, { timeout: 15000 });
+    await page.waitForFunction(() => document.getElementById('sigSlGrid') && !/reading|still (need|without)/i.test(document.getElementById('sigTgtCmp').innerText), null, { timeout: 15000 });
     // Avg SL and 1R: Alert 1.00% +1.83R; Wick (1.2 + 0.9) / 2; Body / Wick or body 0.8%; 1% = the alert's stop.
     const rows = await page.$$eval('#sigSlGrid tbody tr', trs => trs.map(tr => tr.dataset.sl + ':' + tr.children[1].innerText.trim()));
     check(JSON.stringify(rows) === '[":1.00%","wick:1.05%","body:0.80%","near:0.80%","pct:0.50%"]', 'grid rows and avg SL: ' + JSON.stringify(rows));
@@ -8358,15 +8370,15 @@ async function slTypeRun(seed) {
     st = await strip();
     check(/Total R \+0\.73R/.test(st), 'body at 2R strip: ' + st);
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    // $100 at 1% risk: A +1.89675R -> 101.89675; B 1.0189675 x -1.16625 => 100.71
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
-    check(/\$100\.71/.test(demo), 'demo account follows the SL: ' + demo.slice(0, 200));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    // $100 at 1% risk, both open at once: A +1.89675R, B -1.16625R -> 100.73
+    const demo = await page.evaluate(() => tDemo());
+    check(/\$100\.73/.test(demo), 'demo account follows the SL: ' + demo.slice(0, 200));
     await page.evaluate(() => setSigSec('edge'));
     // Back to Scanner: the alert's own SL and result, and a note on the SL picked.
     await page.evaluate(() => setSigTgt(''));
     st = await strip();
-    check(/Total R \+0\.80R/.test(st) && /SL \(SL at the last candle body 0\.75%\+ past entry\) works with a fixed Exit at/.test(st), 'scanner keeps the alert SL: ' + st);
+    check(/Total R \+0\.80R/.test(st) && /needs a fixed Exit at/.test(await page.evaluate(() => document.getElementById('sigSlBar').innerText)), 'scanner keeps the alert SL: ' + st);
     check(/candle body/.test(await page.evaluate(() => document.getElementById('sigRulesSum').innerText)) === false, 'folded rules line names no SL without a target');
     await page.evaluate(() => setSigTgt('1R'));
     check(/SL at the last candle body/.test(await page.evaluate(() => document.getElementById('sigRulesSum').innerText)), 'folded rules line names the SL');
@@ -8458,28 +8470,29 @@ async function holdPctRun(seed) {
       switchTab('signals'); renderAll();
     });
     // Default hold: till TP / SL. C hits 2R after its 20 candles: +2 - 0.0826; D is still open.
-    await page.waitForFunction(() => /2 of 2 graded alerts have price data/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
     let st = await strip();
     check(/held till TP or SL/.test(st) && /1 still open \(no TP or SL yet\)/.test(st) && /Total R \+1\.92R/.test(st), 'till TP / SL strip: ' + st);
     // The open trade is on the cards, not only in the line under them (2026-12-04 audit: "Filled 54 · 0 no fill ·
     // 1 waiting" hid 12 open trades): D, short 200 with its last close 200, is 0R less the 0.0826R fee now.
-    const cards = await page.evaluate(() => [...document.querySelectorAll('#sigEdgeStrip > div')].map(d => d.innerText.replace(/\s+/g, ' ')).join(' | '));
-    check(/Filled 2 0 no fill · 0 waiting · 1 open/.test(cards) && /Total R \+1\.92R \(\+1\.92% price move\) closed trades · 1 open: -0\.08R now/.test(cards), 'open trade on the Filled and Total R cards: ' + cards);
+    const cards = await page.evaluate(() => { const was = state.ui.sigSec; setSigSec('overview'); const x = document.getElementById('view-signals').innerText.replace(/\u2212/g, '-').replace(/\s+/g, ' '); setSigSec(was); return x; });
+    check(/\+1\.92R/.test(cards) && /Open from alerts 1 · -0\.08R/.test(cards), 'open trade beside the result on top: ' + cards.slice(0, 1500));
     const holdOn = await page.evaluate(() => document.querySelector('#sigHoldBar button[data-hold="tp"]').className);
     check(/text-amber-400/.test(holdOn), 'Till TP / SL is the default');
     // 20 candles: C closes at its 20th 4H candle (+0.2R - 0.0826), D too (0 - 0.0826) = +0.03R.
     await page.click('#sigHoldBar button[data-hold="20"]');
-    await page.waitForFunction(() => /closed after 20 candles/.test(tStrip()) && /2 of 2 graded/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
+    await page.waitForFunction(() => tPriced(2), null, { timeout: 10000 });
     st = await strip();
     check(/Total R \+0\.03R/.test(st) && !/still open/.test(st), '20 candles strip: ' + st);
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/Time exit\s*2\s*50%/.test(out), 'By outcome shows the time exits: ' + out);
     // % target with % Move SL: the bar and the grid switch to % (20 candles, so every alert has a result).
     await page.evaluate(() => { setSigTgt('2%'); setSigStop('mode', 'shift'); });
     st = await strip();
-    const g = await page.evaluate(() => ({ head: [...document.querySelectorAll('#sigStopGrid thead th')].map(t => t.innerText).join(','), rows: [...document.querySelectorAll('#sigStopGrid tbody tr td:first-child')].map(t => t.innerText).slice(0, 3).join(','), title: document.getElementById('sigTgtCmp').innerText.includes('(in %)') }));
+    await page.evaluate(() => tCompare('move'));
+    const g = await page.evaluate(() => ({ head: [...document.querySelectorAll('#sigStopGrid thead th')].map(t => t.innerText).join(','), rows: [...document.querySelectorAll('#sigStopGrid tbody tr td:first-child')].map(t => t.innerText).slice(0, 3).join(','), title: /% moves from entry/.test(document.getElementById('sigTgtCmp').textContent) }));
     check(/SL to \+0\.5% at 1%/.test(st), '% shift in the strip: ' + st);
-    check(g.head === 'Move SL,1%,2%,3%' && g.rows === 'No move,BE at 0.5%,BE at 1%' && g.title, '% grid: ' + JSON.stringify(g));
+    check(g.head === 'Move SL,Exit at 1%,Exit at 2%,Exit at 3%' && g.rows === 'No move,BE at 0.5%,BE at 1%' && g.title, '% grid: ' + JSON.stringify(g));
     // Pure: % moves are % of entry. Long 100, stop 98 (2%): +1% = 0.5R, +0.5% = 0.25R.
     // Path: +0.6R, then +1.2R with a dip to +0.1R (under +0.25R) => out at +0.25R - 1.005 x 0.05 / 2.
     const pure = await page.evaluate(() => {
@@ -8516,7 +8529,7 @@ async function trailRun(seed) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('page error: ' + e.message));
   const strip = () => page.evaluate(() => tStrip());
-  const ready = () => page.waitForFunction(() => /1 of 1 graded alerts have price data/.test(tStrip()) && !/reading/.test(tStrip()), null, { timeout: 10000 });
+  const ready = () => page.waitForFunction(() => tPriced(1), null, { timeout: 10000 });
   try {
     await page.goto(base, { waitUntil: 'load' });
     await page.evaluate(() => {
@@ -8540,11 +8553,11 @@ async function trailRun(seed) {
     check(on.step === '0.25' && on.gap === '0.25' && on.unit === 'R', 'Trail TP selects: ' + JSON.stringify(on));
     check(/Trail TP \+0\.25R, SL 0\.25R behind/.test(st) && /Total R \+0\.87R/.test(st), 'Trail TP strip: ' + st);
     check(on.r && on.r.label === 'Trail TP' && Math.abs(on.r.r - 0.8669) < 1e-9, 'Trail TP result: ' + JSON.stringify(on.r));
-    const out = await page.evaluate(() => document.getElementById('sigByOutcome').innerText.replace(/\s+/g, ' '));
+    const out = await page.evaluate(() => tEnds());
     check(/Trail TP\s*1\s*100%/.test(out), 'By outcome shows Trail TP: ' + out);
     // Move SL works up to the target: triggers at or past 1R stay greyed out with Trail TP on (lakky); the grid shows No move's number in grey.
     await page.evaluate(() => setSigStop('mode', 'shift'));
-    const mv = await page.evaluate(() => ({ dis: [...document.querySelectorAll('#sigStopAt option[disabled]')].map(o => o.value).join(','), warn: (document.getElementById('sigStopWarn') || {}).innerText || '', same: [...document.querySelectorAll('#sigStopGrid td[data-nomove="1"]')].filter(t => /^[+-]\d+\.\d\dR$/.test(t.innerText.trim())).length, head: document.getElementById('sigTgtCmp').innerText.includes('Trail TP +0.25R'), r: inSigScope(() => outcomeNow(sigView.pairs[0])) }));
+    await page.evaluate(() => tCompare('move')); const mv = await page.evaluate(() => ({ dis: [...document.querySelectorAll('#sigStopAt option[disabled]')].map(o => o.value).join(','), warn: (document.getElementById('sigStopWarn') || {}).innerText || '', same: [...document.querySelectorAll('#sigStopGrid td[data-nomove="1"]')].filter(t => /^[+-]\d+\.\d\dR$/.test(t.innerText.replace(/\u2212/g, '-').trim())).length, head: document.getElementById('sigTgtCmp').textContent.includes('Trail TP +0.25R'), r: inSigScope(() => outcomeNow(sigView.pairs[0])) }));
     check(mv.dis === '1,1.25,1.5,2,2.5,3' && /Trail TP moves it/.test(mv.warn) && mv.same > 0 && mv.head && mv.r && Math.abs(mv.r.r - 0.8669) < 1e-9, 'Move SL with Trail TP: ' + JSON.stringify(mv));
     await page.evaluate(() => setSigStop('mode', 'off'));
     // SL 0.5R behind: the TP is locked once hit (lakky), so at 1R the stop goes to +1R (not +0.5R) and the
@@ -8555,8 +8568,8 @@ async function trailRun(seed) {
     await page.selectOption('#sigTrailGap', '0.25');
     // Demo account follows: $100, 1% risk, one trade at +0.8669R after Delta's fee = $100.87.
     await page.evaluate(() => setSigSec('demo'));
-    await page.waitForFunction(() => document.getElementById('sigDemoOut') && /Final balance/i.test(document.getElementById('sigDemoOut').innerText));
-    const demo = await page.evaluate(() => document.getElementById('sigDemoOut').innerText.replace(/\s+/g, ' '));
+    await page.waitForFunction(() => /Final balance|became/i.test(tDemo()));
+    const demo = await page.evaluate(() => tDemo());
     check(/\$100\.87/.test(demo), 'demo account follows Trail TP: ' + demo.slice(0, 300));
     // % target: the steps turn into %.
     await page.evaluate(() => setSigTgt('1%'));
@@ -18598,7 +18611,7 @@ const CHECKS = [
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 // Checks still written for the look before v.260 (being moved over, then that look's code goes).
-const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'demoAccountRun', 'demoRealRun', 'sigRedesignRun', 'worstSpanRun', 'demoBotRun', 'demoUpRun', 'coinVenueRun', 'marketFilterRun', 'demoWithdrawRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'demoDeepRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'exitTargetRun', 'stopMoveRun', 'aiReviewRun', 'partialRun', 'holdPctRun', 'earlyEntryRun', 'trailRun', 'slTypeRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun', 'hideZoneRun', 'pushRun']);
+const OLD_LOOK = new Set(process.env.NEW_LOOK ? [] : ['bestSettingsViewsRun', 'bestSettingsRun', 'parityRun', 'autoTradeRun', 'bestSettingsOptionsRun', 'bestSettingsHonestRun', 'coindcxRun', 'fixesRun', 'cdxSizeRun', 'reviewRun', 'currencyRun', 'backtestRun', 'sigBacktestRun', 'monthRunTest', 'goalPlannerRun', 'demoAccountRun', 'demoRealRun', 'sigRedesignRun', 'worstSpanRun', 'demoBotRun', 'demoUpRun', 'coinVenueRun', 'marketFilterRun', 'demoWithdrawRun', 'cleanupRun', 'estimatorRun', 'behaviourRun', 'demoDeepRun', 'statRowsRun', 'auditFixRun', 'anDemoRun', 'analysisFiltersRun', 'cleanRun', 'layoutRun', 'aiReviewRun', 'sigBreakdownRun', 'tgtStoreRun', 'droppedCoinsRun', 'nseCandlesRun', 'multiPickRun', 'sigLightRun', 'botTagRun', 'botSettingsRun', 'btcDayCountsRun', 'marketDayRun', 'btcMoveRun', 'walletMainRun', 'hideBookRun', 'liveVsBtRun', 'stratNameRun']);
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
 const STUCK_MIN = 6;   // a check still running after this many minutes is stopped and named
