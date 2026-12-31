@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.35">
+  <meta name="app-version" content="12.36">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -7216,7 +7216,7 @@
       };
       if (mode === "orphans") {
         const cap = document.createElement('tr');
-        cap.innerHTML = `<td colspan="14" class="py-2 px-3 text-[11px] text-slate-500 font-mono">Trades you took that no alert explains: no alert on the same symbol, direction and day. ${firstSigDate ? "Checked from " + esc(firstSigDate) + ", the first day with alert data loaded." : ""}</td>`;
+        cap.innerHTML = `<td colspan="14" class="py-2 px-3 text-[11px] text-slate-500 font-mono">Trades you took that no alert explains: no alert on the same symbol, direction and day. ${firstSigD ? "Checked from " + esc(firstSigD) + ", the first day with alert data loaded." : ""}</td>`;
         tbody.appendChild(cap);
         if (!orphans.length) {
           const empty = document.createElement('tr');
@@ -19817,7 +19817,7 @@
       const T = v => v == null ? '' : v >= 0 ? 'pos' : 'neg', F = (...ks) => ks.map(k => L.facts[k] && Object.assign({ id: 'plDm_' + k }, L.facts[k]));
       const Q = { res: 'What would the account be worth?', set: 'How should the account trade?', by: 'Where does the money come from?', wl: 'What do wins and losses look like?', tr: 'Which trades did it place?',
         why: 'What changed the result?', risk: 'What if you risked more or less?', bad: 'What if everything goes wrong?', tips: 'What should you look at first?', est: 'What could the account make next?' };
-      const none = !L ? bad || '' : n ? '' : ' as real ' + bkl + ' orders at this balance and risk. ' + (c.bot ? 'Change the balance or the risk a trade under Settings.' : 'Raise the balance or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.');
+      const none = !L ? bad || c.err || c.wdErr || 'No alerts with a result in this view yet. Widen the period or pick another channel.' : n ? '' : ' as real ' + bkl + ' orders at this balance and risk. ' + (c.bot ? 'Change the balance or the risk a trade under Settings.' : 'Raise the balance or the risk, ' + (c.lot1 === 'skip' ? 'pick Take 1 if too small' : c.lot1 === 'one' && c.lot1Cap ? 'raise the Take 1 limit' : 'pick another broker') + ' under Settings, or turn real orders off.');
       const say = k => ({ q: Q[k], a: L ? ['', 'None of these ' + L.rows.length + ' alerts can be placed', none] : ['', none, ''], act: k === 'set' ? '' : '<button type="button" class="pl-btn" onclick="vwSet(\'demo\',\'set\')">Change settings</button>' });
       // The best and worst single trade, and the worst week and month (a tap shows only that one on the tab).
       const one = (id, l, t, up) => { const ok = t && (up ? t.pnl > 0 : t.pnl < 0); return { id, l, v: ok ? sm(t.pnl) : '—', s: ok ? btSym(t.x.pr.signal.symbol) + ', ' + fmtDayYr(t.x.pr.signal.date) : up ? 'no wins' : 'no losses', t: ok ? (up ? 'pos' : 'neg') : '' }; };
@@ -33933,6 +33933,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.36', pr: 394, title: 'Three more bugs fixed', date: '2027-01-01', pts: ['Analysis: a tap on BTC day or BTC move did nothing until you had opened the Market page once. It works right away now.', 'Estimator: a Period with no alerts left the page empty. It says why now.', 'Alert log, My trades with no alert: the first line printed code in place of a date.'] },
       { v: '12.35', pr: 393, title: 'The weekly check opens every page', date: '2026-12-31', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.', 'Signals: Move SL, Trail TP, Partial and SL change nothing while Exit at is on Scanner. The row now says so. After "see it" on a worst week or month, the way back to your Period is on the page again.'] },
       { v: '12.34', pr: 391, title: 'New version numbers, with dates', date: '2026-12-31', pts: ['Every update since the first one has a new number. A big update raises the first number (v12), a small update or fix the second (v12.1).', 'Each one shows its date and its old number, and the big ones are marked. Nothing else changed.'] },
       { v: '12.33', pr: 388, title: 'Phone alert when the journal is updated', date: '2026-12-31', was: 489, pts: ['Your phone gets a message when a new version is live, with its number and what changed, within about 15 minutes.', 'Several updates close together come as one message. Switch: Settings → Connections → Phone Alerts → Journal updates.'] },
@@ -37316,6 +37317,8 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     function plAnDraw(X) {
       if (X) plAnX = X;
       if (!plAnX) return;
+      // The BTC rows redraw through this; before, a tap on them did nothing until the Market page was opened once.
+      if (!mktCtx['mktCalAnalysis']) mktCtx['mktCalAnalysis'] = { own: true, rerender: renderAnalysis };
       plAnHead();
       plAnStrip();
       const k = anCurSec(), D = { report: plAnReport, overview: plAnOver, demo: plAnDemo, size: plAnSize, trades: plAnTrades, market: plAnMarket, ai: plAiDraw }[k];
