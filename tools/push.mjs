@@ -38,6 +38,17 @@ export async function sendPush(cfg, msg) {
   if (msg.tags && msg.tags.length) body.tags = msg.tags;
   if (msg.delay) body.delay = msg.delay;       // delivered later ("15m") ...
   if (msg.seq) body.sequence_id = msg.seq;     // ... unless one with the same id replaces it, or dropPush takes it back
+  // ntfy busy or not reached: asked twice more. The rows are saved by now, so no later run would tell it.
+  let why = '';
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise(r => setTimeout(r, i * RETRY_MS));
+    why = await postPush(cfg, body);
+    if (!why || /answered 4(?!29|08)/.test(why)) break;
+  }
+  return why;
+}
+const RETRY_MS = Number(process.env.PUSH_RETRY_MS) || 3000;
+async function postPush(cfg, body) {
   try {
     const r = await fetch(cfg.base + '/', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'victus-journal-import' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
     return r.ok ? '' : `ntfy answered ${r.status}`;
@@ -54,6 +65,10 @@ export async function sendAll(cfg, alerts) {
   const out = [];
   for (const a of alerts) {
     const why = await sendPush(cfg, a);
+    // A closed trade comes a second time 10 minutes later (ntfy holds it): on 31 Dec ntfy took a stop hit at 20:30 and the
+    // iPhone never showed it. Nothing tells a sender whether the phone got it, so the money ones are not left to one try.
+    const late = a.repeat ? await sendPush(cfg, { ...a, title: 'Again: ' + a.title, delay: '10m' }) : '';
+    if (a.repeat) out.push(late ? `its repeat was not set: ${late}` : 'its repeat comes in 10 minutes');
     out.push(why ? `phone alert "${a.title}" not sent: ${why}` : `phone alert sent: ${a.title}`);
   }
   return out;
@@ -89,20 +104,21 @@ export function money(v, cur, unsigned) {
   const a = Math.abs(v), d = a > 0 && a < 0.01 ? 4 : 2;
   return (unsigned ? '' : v < 0 ? '−' : '+') + (SYM[cur] || '') + a.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
+const num6 = v => String(Number(Number(v).toPrecision(6)));
 function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); }
 
-// lines: [{ label, pnl }] in one currency.
+// lines: [{ label, pnl }] in one currency; CoinDCX's also { price, why, r, auto, part } (trade-alerts.mjs).
 export function tradesAlert(name, lines, cur) {
   if (!lines.length) return null;
-  const total = lines.reduce((s, x) => s + x.pnl, 0), shown = lines.slice(0, 6).map(x => `${x.label} ${money(x.pnl, cur)}`);
+  const total = lines.reduce((s, x) => s + x.pnl, 0), shown = lines.slice(0, 6).map(x => [`${x.label} ${money(x.pnl, cur)}`, [x.why, x.price ? 'at ' + num6(x.price) : ''].filter(Boolean).join(' '), typeof x.r === 'number' ? `${x.r < 0 ? '−' : '+'}${Math.abs(x.r).toFixed(2)}R` : '', x.auto ? 'Auto' : ''].filter(Boolean).join(' · '));
   if (lines.length > 6) shown.push(`+ ${lines.length - 6} more`);
-  return { title: `${name}: ${plural(lines.length, 'trade')} closed, ${money(total, cur)}`, message: shown.join('\n'), tags: [total >= 0 ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'] };
+  const what = lines.every(x => x.part) ? (lines.length === 1 ? 'part of a trade' : `part of ${lines.length} trades`) : plural(lines.length, 'trade');
+  return { title: `${name}: ${what} closed, ${money(total, cur)}`, message: shown.join('\n'), repeat: true, tags: [total >= 0 ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'] };
 }
 // lines: [{ label, side 'buy' | 'sell' | '', qty, price, sl, auto }]
 export function openedAlert(name, lines) {
   if (!lines.length) return null;
-  const n = v => String(Number(Number(v).toPrecision(6)));
-  const shown = lines.slice(0, 6).map(x => [x.label + (x.side ? ` ${x.side === 'buy' ? 'Buy' : 'Sell'} ${n(x.qty)} at ${n(x.price)}` : ''), x.sl ? 'SL ' + n(x.sl) : '', x.auto ? 'Auto' : ''].filter(Boolean).join(' · '));
+  const shown = lines.slice(0, 6).map(x => [x.label + (x.side ? ` ${x.side === 'buy' ? 'Buy' : 'Sell'} ${num6(x.qty)} at ${num6(x.price)}` : ''), x.sl ? 'SL ' + num6(x.sl) : '', x.auto ? 'Auto' : ''].filter(Boolean).join(' · '));
   if (lines.length > 6) shown.push(`+ ${lines.length - 6} more`);
   return { title: `${name}: ${plural(lines.length, 'trade')} opened`, message: shown.join('\n'), tags: ['inbox_tray'] };
 }

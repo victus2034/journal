@@ -17651,19 +17651,19 @@ async function pushRun(seed) {
     const before = gh.puts.length, sent = ntfy.posts.length;
     execFile(process.execPath, [path.join(ROOT, 'tools', tool)], {
       env: Object.assign({ PATH: process.env.PATH, TZ: 'UTC', DELTA_API_KEY: 'k', DELTA_API_SECRET: 's', COINDCX_API_KEY: 'k', COINDCX_API_SECRET: 's', GITHUB_TOKEN: 'gh-token', GITHUB_REPOSITORY: REPO,
-        GITHUB_API_URL: fb + '/gh', DELTA_BASE: fb + '/dx', COINDCX_BASE: fb + '/cdx', IP_URL: fb + '/ip', NTFY_URL: fb + '/ntfy' }, extra),
+        GITHUB_API_URL: fb + '/gh', DELTA_BASE: fb + '/dx', COINDCX_BASE: fb + '/cdx', IP_URL: fb + '/ip', NTFY_URL: fb + '/ntfy', PUSH_RETRY_MS: '20' }, extra),
       timeout: 60000
-    }, (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: (stdout + stderr).trim(), puts: gh.puts.slice(before), sent: ntfy.posts.slice(sent).map(x => x.j) }));
+    }, (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: (stdout + stderr).trim(), puts: gh.puts.slice(before), sent: ntfy.posts.slice(sent).map(x => x.j).filter(x => !x.delay), late: ntfy.posts.slice(sent).map(x => x.j).filter(x => x.delay) }));
   });
   const stored = () => JSON.parse(gh.files[REPO].text);
   const edit = fn => { const j = stored(); fn(j); const t = JSON.stringify(j); gh.files[REPO] = { text: t, sha: crypto.createHash('sha1').update(t).digest('hex') }; };
   const titles = r => JSON.stringify(r.sent.map(x => x && x.title));
   // What push-test.yml does: tools/push-test.mjs on the synced file, as it is then.
   const tdir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-'));
-  const sendTest = text => new Promise(resolve => {
+  const sendTest = (text, extra = {}) => new Promise(resolve => {
     const f = path.join(tdir, 'journal.json'), sent = ntfy.posts.length;
     fs.writeFileSync(f, text);
-    execFile(process.execPath, [path.join(ROOT, 'tools', 'push-test.mjs'), f], { env: { PATH: process.env.PATH, NTFY_URL: fb + '/ntfy' }, timeout: 60000 },
+    execFile(process.execPath, [path.join(ROOT, 'tools', 'push-test.mjs'), f], { env: { PATH: process.env.PATH, NTFY_URL: fb + '/ntfy', PUSH_RETRY_MS: '20', ...extra }, timeout: 60000 },
       (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: (stdout + stderr).trim(), sent: ntfy.posts.slice(sent).map(x => x.j) }));
   });
 
@@ -17707,7 +17707,7 @@ async function pushRun(seed) {
     edit(j => { j.push.trades = true; });
     dx.fills.push(fill(9, 'BTCUSD', 'buy', 10, 60000, '2026-11-21T06:00:00Z', 'o9'), fill(10, 'BTCUSD', 'sell', 10, 60500, '2026-11-21T07:00:00Z', 'o10'));
     r = await run('delta-import.mjs');
-    check(r.code === 0 && r.sent.length === 1 && /not sent: ntfy answered 500/.test(r.out) && /Imported 1 new trade/.test(r.out), 'ntfy down: ' + JSON.stringify(r));
+    check(r.code === 0 && r.sent.length === 3 && r.late.length === 3 && /not sent: ntfy answered 500/.test(r.out) && /Imported 1 new trade/.test(r.out), 'ntfy down: ' + JSON.stringify(r));
     ntfy.status = 200;
     // Turned off (empty topic, as the journal leaves it): nothing sent, nothing remembered.
     edit(j => { j.push = { topic: '', on: false, trades: true, money: true, problems: true, updatedAt: '2026-11-22T11:00:00.000Z' }; });
@@ -17751,7 +17751,7 @@ async function pushRun(seed) {
     cdx.refuse = false;
     r = await run('coindcx-import.mjs');
     check(titles(r) === '["CoinDCX import works again"]' && stored().pushSent.delta === undefined && !stored().pushSent.cdx, 'cdx works again: ' + JSON.stringify(r));
-    // Trades that open (v.471): the bot's with its stop, one by hand without; a second look is quiet; closed at the entry price is no opening.
+    // Trades that open (v.471): the bot's with its stop, one by hand without; a second look is quiet; closed at the entry price is a close, not an opening.
     const ms = (n, s = 0) => Date.now() - n * 60e3 + s * 1000, tx0 = (pair, amount, fee, at) => Object.assign(ctx_(pair, amount ? 'exit' : 'default', amount, fee, '2026-11-22T00:00:00Z'), { created_at: at });
     const cf = (pair, side, price, quantity, timestamp) => ({ pair, side, price, quantity, timestamp, order_id: 'o' + timestamp, margin_currency_short_name: 'INR' });
     let w = 5853.5; const pay = x => { w -= x; cdx.wallet = String(w); }, t0 = ms(60), t1 = ms(20);
@@ -17764,10 +17764,34 @@ async function pushRun(seed) {
     check(!r.sent.length, 'cdx opened is told once: ' + JSON.stringify(r));
     cdx.fills.push(cf('B-NEAR_USDT', 'sell', 2.567, 7, t1)); cdx.inr.push(tx0('B-NEAR_USDT', 0, 1, t1)); cdx.bot = null; pay(1);
     r = await run('coindcx-import.mjs');
-    check(!r.sent.length, 'closed at the entry price told as opened: ' + JSON.stringify(r));
+    check(titles(r) === '["CoinDCX: 1 trade closed, −₹1.00"]' && /^NEAR\/USDT −₹1\.00 · at 2\.567$/.test(r.sent[0].message), 'closed at the entry price is a close: ' + JSON.stringify(r));
     cdx.inr.push(tx0('B-SOL_USDT', 0, 1, ms(5))); pay(1);   // no fills and no bot log: the pair alone
     r = await run('coindcx-import.mjs');
     check(titles(r) === '["CoinDCX: 1 trade opened"]' && r.sent[0].message === 'SOL/USDT', 'cdx opened, nothing else known: ' + JSON.stringify(r));
+    // Every way a trade ends (lakky, 31 Dec: "i did not get alert of sl hit"), each through the import: its reason, price, R, and a repeat 10 minutes later.
+    const ends = [
+      ['SL, booked by the bot', { status: 'closed', exit_why: 'SL', r: -0.987 }, 10, 90, -224, '1 trade closed, −₹226.00', 'X/USDT −₹226.00 · SL hit at 90 · −0.99R · Auto'],
+      ['SL, not booked yet', { status: 'open' }, 10, 89.9, -224, '1 trade closed, −₹226.00', 'X/USDT −₹226.00 · SL hit at 89.9 · Auto'],
+      ['SL shift', { status: 'open', stop_sent: 105, stop_r: 0.5, stop_why: 'SL shift' }, 10, 105, 50, '1 trade closed, +₹48.00', 'X/USDT +₹48.00 · SL shift hit at 105 · Auto'],
+      ['trailing stop', { status: 'closed', exit_why: 'Trail TP', r: 1.5 }, 10, 115, 150, '1 trade closed, +₹148.00', 'X/USDT +₹148.00 · Trail TP hit at 115 · +1.50R · Auto'],
+      ['TP', { status: 'open', exit_sent: 1, stop_why: 'Target' }, 10, 125, 250, '1 trade closed, +₹248.00', 'X/USDT +₹248.00 · TP hit at 125 · Auto'],
+      ['Partial', { status: 'open', part: { qty: 7.5, price: 130, sent: 1 } }, 7.5, 130, 225, 'part of a trade closed, +₹223.00', 'X/USDT +₹223.00 · Partial at 130 · Auto'],
+      ['time exit', { status: 'closed', exit_why: 'Time exit', r: 0.1 }, 10, 101, 10, '1 trade closed, +₹8.00', 'X/USDT +₹8.00 · time exit at 101 · +0.10R · Auto'],
+      ['by hand, the bot\'s trade', { status: 'closed', exit_why: 'closed outside the bot', r: 0.3 }, 10, 103, 30, '1 trade closed, +₹28.00', 'X/USDT +₹28.00 · closed by hand at 103 · +0.30R · Auto'],
+      ['liquidated, your own trade', null, 10, 80, -200, '1 trade closed, −₹202.00', 'X/USDT −₹202.00 · liquidated at 80'],
+      ['your own trade', null, 10, 110, 100, '1 trade closed, +₹98.00', 'X/USDT +₹98.00 · at 110']
+    ];
+    for (let i = 0; i < ends.length; i++) {
+      const [name, o, qty, price, gross, title, msg] = ends[i], pair = 'B-X' + i + '_USDT', a = ms(50), z = ms(8);
+      cdx.fills = [cf(pair, 'buy', 100, 10, a), cf(pair, 'sell', price, qty, z)];
+      cdx.inr.push(tx0(pair, 0, 1, a));
+      cdx.bot = o && { orders: { a: Object.assign({ pair, side: 'long', fill_ts: Math.floor(a / 1000), exit_ts: o.status === 'closed' ? Math.floor(z / 1000) + 240 : undefined, sl: 90, stop_sent: 90, stop_r: null }, o) } };
+      cdx.inr.push(Object.assign(tx0(pair, gross, 2, z), /^liq/.test(name) ? { stage: 'liquidation' } : {})); pay(3 - gross);
+      r = await run('coindcx-import.mjs');
+      check(titles(r) === JSON.stringify(['CoinDCX: ' + title]) && r.sent[0].message === msg.replace('X/', 'X' + i + '/') && r.late.length === 1 && r.late[0].delay === '10m' && r.late[0].title === 'Again: CoinDCX: ' + title && r.late[0].message === r.sent[0].message, 'end, ' + name + ': ' + JSON.stringify([r.sent, r.late, r.out]));
+    }
+    const lt = await sendTest(gh.files[REPO].text, { PUSH_LAST: '1' });
+    check(lt.code === 0 && lt.sent.length === 2 && / closed, /.test(lt.sent.find(x => !x.delay).title) && /at \d/.test(lt.sent[0].message), 'the last closed trade again: ' + JSON.stringify(lt));
     // Send test's run (push-test.yml): one alert to the topic in the file; off, unreadable or refused fails the run and says why.
     let t = await sendTest(gh.files[REPO].text);
     check(t.code === 0 && t.out === 'Test alert sent.' && t.sent.length === 1 && t.sent[0].topic === TOPIC && t.sent[0].title === 'Victus Journal' && /^Test alert/.test(t.sent[0].message), 'send test run: ' + JSON.stringify(t));
