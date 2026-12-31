@@ -27,6 +27,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { EXPECTED, REPORT_ROWS, backtestXlsx, backtestCsv } from './backtest-fixture.mjs';
 import { speedChecks } from './speed-checks.mjs';
 import { openLive } from '../tools/live-page.mjs';
+import { report as screenReport, screenMessage, walkPart } from '../tools/screen-check.mjs';
 import { collectWeek, weekMessage, weekRange } from '../tools/weekly-summary.mjs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -17433,6 +17434,46 @@ async function liveVsBtRun(seed) {
   errs.forEach(e => { console.log('     ' + e); failures.push('live vs backtest: ' + e); });
 }
 
+// The weekly screen check (v.482, tools/screen-check.mjs): faults put on a page on purpose are found, the page as it is
+// has none, and one trouble is one message.
+async function screenCheckRun() {
+  const errs = [], check = (ok, what) => { if (!ok) errs.push(what); };
+  const f = (screen, out, more) => Object.assign({ screen, part: 'home', out, pages: 3, tapped: 2, late: false }, more);
+  const x = { kind: 'dead', where: 'Home > Day', what: 'Trades 12' }, y = { kind: 'bad', where: 'Home', what: 'NaN' };
+  const one = screenReport([f('laptop, dark', [x]), f('phone, dark', [x])], null, 1000);
+  check(one.pages === 6 && one.tapped === 4 && one.fresh.join() === 'Home > Day: Trades 12 (laptop, dark; phone, dark)' && screenMessage(one).title === 'Journal screens: 1 thing to fix', 'one trouble on two screens: ' + JSON.stringify(one));
+  // Next week the number in it moved: still the same trouble, so only the new one is told.
+  const two = screenReport([f('laptop, dark', [{ ...x, what: 'Trades 15' }, y])], one, 2000), dead = two.checks.find(c => /button/.test(c.title));
+  check(two.fresh.join() === 'Home: NaN (laptop, dark)' && dead.bad.length === 1 && dead.since === 1000, 'known and new: ' + JSON.stringify(two));
+  check(screenMessage(screenReport([f('laptop, dark', [x])], two, 3000)) === null, 'nothing new = no message');
+  const cut = screenReport([f('laptop, dark', [], { late: true })], null, 1);
+  check(/not finished: home/.test(cut.checks[cut.checks.length - 1].bad.join()), 'a part that ran out of time is said: ' + JSON.stringify(cut.checks));
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'screen-')), file = path.join(dir, 'journal.json');
+  fs.writeFileSync(file, JSON.stringify({ version: 1, savedAt: '2026-10-01T00:00:00.000Z', accounts: [], trades: [], signals: [] }));
+  let h = null;
+  try {
+    h = await openLive({ file, token: 't', repo: 'victus/sync', answer: () => ({ status: 404, body: '{}' }), dark: true });
+    const clean = await walkPart(h, 'calculator', { patience: 400 });
+    check(!clean.out.length && clean.pages === 1 && !clean.late, 'the calculator as it is: ' + JSON.stringify(clean));
+    await h.page.evaluate(() => {
+      const d = document.createElement('div');
+      d.innerHTML = '<div><button aria-pressed="true" onclick="void 1">Aa</button><button aria-pressed="false" onclick="void 2">Does nothing</button></div><p>Total NaN</p>'
+        + '<p style="background:#000;color:#222">Too dark</p><div style="overflow:hidden;width:60px;white-space:nowrap"><span>This text runs out of its box</span></div>'
+        + '<select id="whiteList" style="background:#000;color:#fff"><option style="background:#fff;color:#fff">Dec</option></select><button id="noName" style="width:20px;height:20px"></button>';
+      document.getElementById('view-calculator').appendChild(d);
+      setTimeout(() => { throw new Error('planted'); }, 0);
+    });
+    const got = (await walkPart(h, 'calculator', { patience: 400 })).out.map(o => o.kind + ': ' + o.what).sort().join(' | ');
+    check(got === 'bad: Total NaN | cut: This text runs out of its box | dead: Does nothing | dim: Too dark | error: planted | list: whiteList: its options cannot be read | name: noName', 'the planted faults: ' + got);
+    // A page that opens to nothing, as Day's trades did.
+    await h.page.evaluate(() => { document.getElementById('view-calculator').innerHTML = '<div><button data-vwb="a" aria-pressed="true">Day</button></div>'; });
+    check((await walkPart(h, 'calculator', { patience: 400 })).out.some(o => o.kind === 'empty'), 'an empty page is found');
+  } catch (e) { errs.push('page: ' + (e.stack || e.message).slice(0, 400)); } finally { if (h) await h.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  if (errs.length) failures.push('Weekly screen check:\n     ' + errs.join('\n     '));
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Weekly screen check: planted faults found, a clean page has none, one trouble is one message' + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
+}
+
 // The weekly phone summary (tools/weekly-summary.mjs, lakky 2026-12-24): the week's days, the words, by hand; then the
 // real page opened the way GitHub does it, on a week of the parity fixture, with one bot trade and one the bot could not pay for.
 async function weeklySummaryRun() {
@@ -17980,12 +18021,17 @@ async function numberCheckRun(seed) {
   const seeded = JSON.parse(JSON.stringify(seed)); seeded.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
   let file = Object.assign({}, a.state, { at: new Date().toISOString() }); file.checks[0].bad.push('<img src=x onerror=boom()>');
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
-  await ctx.route(url => !url.href.startsWith(base), r => /\/contents\/number_check\.json/.test(r.request().url()) ? r.fulfill({ status: file ? 200 : 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: file ? JSON.stringify(file) : '{}' }) : r.abort());
+  let screens = null;
+  await ctx.route(url => !url.href.startsWith(base), r => screens && /\/contents\/screen_check\.json/.test(r.request().url()) ? r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(screens) }) : /\/contents\/number_check\.json/.test(r.request().url()) ? r.fulfill({ status: file ? 200 : 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: file ? JSON.stringify(file) : '{}' }) : r.abort());
   await ctx.addInitScript(s => localStorage.setItem('tapeAndTarget.v2', s), JSON.stringify(seeded));
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
   const read = async () => { await page.goto(base); await page.evaluate(() => openSettings('connect', 'check')); await page.waitForFunction(() => !/Reading|Not read/.test(document.getElementById('numCheckBadge').innerText)); return page.evaluate(() => ({ badge: document.getElementById('numCheckBadge').innerText, text: document.getElementById('numCheckBox').innerText, img: document.querySelectorAll('#numCheckBox img').length, on: document.getElementById('numCheckCard').getClientRects().length })); };
   let v = await read(); check(v.on && v.badge === '1 to look at' && /TCS/.test(v.text) && !v.img, 'card with a problem: ' + JSON.stringify(v));
   file = { at: '2026-12-01T00:00:00Z', checks: [{ group: 'G', title: 'T', n: 1, bad: [] }] }; v = await read(); check(v.badge === 'Old' && /has stopped/.test(v.text), 'an old check: ' + JSON.stringify(v));
+  // the weekly screen check is in the same card (v.482)
+  file = { at: new Date().toISOString(), checks: file.checks }; screens = { at: '2026-01-04T05:00:00Z', checks: [{ group: 'Screens', title: 'No broken text', n: 9, bad: ['Home: NaN <img src=x>'] }] };
+  v = await read(); check(v.badge === '1 to look at' && /Home: NaN/.test(v.text) && !v.img && /Every page opened and tapped/.test(v.text) && /every Sunday, so it has stopped/.test(v.text), 'the screen check in the card: ' + JSON.stringify(v));
+  screens = null;
   file = null; v = await read(); check(v.badge === 'No result' && /not run yet/.test(v.text), 'no check yet: ' + JSON.stringify(v));
   await ctx.close();
   // The sync repo out of a clone: same answers as GitHub's API, none of its calls.
@@ -18471,7 +18517,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, fibLevelsRun, bestAllAlertsRun, nseWalkRun, bestClimbRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
+  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, screenCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
