@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.482">
+  <meta name="app-version" content="2026-12-31.483">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -27763,6 +27763,12 @@
     // Live prices for the bot's open trades (lakky, 2026-12-20: "in open positions add current status of trades with the
     // time of updated pnl"): Delta's public tickers, one read for every coin, at most once a minute while open trades show.
     const BOT_PX_MS = 60e3;
+    // The trades are on CoinDCX, whose prices a web page may not read: the bot writes them next to its state on every pass
+    // (coindcx_live.note_prices, "px", about every 2 minutes; lakky, 2026-12-31). Delta's price stands in for a coin it has
+    // none for, or once the bot's are over 10 minutes old.
+    const BOT_DCX_MS = 10 * 60e3;
+    const botDcx = () => { const p = state && state.ui.botLive && state.ui.botLive.px; return p && Date.now() - p.at < BOT_DCX_MS ? p : null; };
+    const botAllDcx = () => { const p = botDcx(), l = state.ui.botLive; return !!p && (l.active || []).every(o => p.map[o.pair]); };
     let botPx = { at: 0, map: null, busy: false, tried: 0 };
     function botPxParse(j) {
       const xs = j && Array.isArray(j.result) ? j.result : null;
@@ -27775,9 +27781,10 @@
       });
       return Object.keys(m).length ? m : null;
     }
-    // The live price of a bot pair ("B-DOGE_USDT", "DELTA:DOGEUSD"), or null when Delta has none.
+    // The price of a bot pair ("B-DOGE_USDT", "DELTA:DOGEUSD"): CoinDCX's from the bot, else Delta's, or null.
     function botPxOf(pair) {
-      const m = botPx.map, c = proCoin(pair).toUpperCase();
+      const d = botDcx(), m = botPx.map, c = proCoin(pair).toUpperCase();
+      if (d && d.map[pair]) return d.map[pair];
       if (!m) return null;
       if (m[c]) return m[c];
       if (/^1000/.test(c) && m[c.slice(4)]) return m[c.slice(4)] * 1000; // CoinDCX 1000PEPE, Delta PEPE
@@ -27786,6 +27793,7 @@
     async function botPxKick(force) {
       const l = state && state.ui.botLive, act = l && Array.isArray(l.active) ? l.active : [];
       if (!act.length || botPx.busy || (!force && document.hidden)) return;
+      botOrdersKick(false, 2 * 60e3);
       if (Date.now() - Math.max(botPx.at, botPx.tried) < BOT_PX_MS) return;
       botPx.busy = true; botPx.tried = Date.now();
       try {
@@ -27827,8 +27835,9 @@
       if (!act.length) return null;
       if (!botPx.busy && Date.now() - Math.max(botPx.at, botPx.tried) >= BOT_PX_MS) setTimeout(() => botPxKick(), 0);
       const hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      const pxAt = botPx.at ? hm(botPx.at) : '', stale = botPx.at && Date.now() - botPx.at > 5 * BOT_PX_MS;
-      return { l, act, open, pend, hm, pxAt, stale, word: pxAt ? pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? '' : '…' };
+      const dcx = botDcx(), all = botAllDcx(), at = all ? dcx.at : botPx.at, pxAt = at ? hm(at) : '', stale = at && !all && Date.now() - at > 5 * BOT_PX_MS;
+      const from = all ? 'CoinDCX\'s price, which the bot reads about every 2 minutes' : dcx && act.some(o => dcx.map[o.pair]) ? 'CoinDCX\'s price where the bot has it, else Delta\'s live price' : 'Delta\'s live price (used until the bot sends CoinDCX\'s)';
+      return { l, act, open, pend, hm, pxAt, stale, from, word: pxAt ? pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? '' : '…' };
     }
     function proBotOpenHtml(title, link) {
       const now = botOpenNow(); if (!now) return '';
@@ -27846,7 +27855,7 @@
         + (title === 'dash' ? '' : ' · margin ≈ ' + botMoney(sum(act.map(o => o.qty && o.entry && o.lev ? o.qty * o.entry / o.lev : 0)), 2) + ' · at risk ' + botMoney(sum(act.map(o => o.risk || 0)), 2));
       return '<div class="pro-card" id="' + (title === 'dash' ? 'dashBotOpen' : 'botDeskOpen') + '" data-link="' + encodeURIComponent(link || '') + '"><div class="pro-h"><h3>Open positions</h3><span class="pro-dim">' + head + (link ? ' · ' + link : '') + '</span></div>'
         + '<div class="overflow-x-auto"><table class="pro-tbl"><thead><tr><th>Coin</th><th>Side</th><th>Status</th><th class="num">Entry</th><th class="num">Price now</th><th class="num pro-x">Qty</th><th class="num">Stop</th><th class="num">Risk</th><th class="num">P&amp;L</th></tr></thead><tbody>'
-        + body + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + hm(l.read) + ')' : '') + '. Price now = Delta\'s live price' + (pxAt ? ', read ' + pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? ' (could not be read)' : ' (reading…)') + ', updated every minute; P&amp;L before fees, from the bot\'s entry, stop and risk.</p></div>';
+        + body + '</tbody></table></div><p class="pro-dim mt-1">The live bot\'s positions, as its last state file said' + (l.read ? ' (read ' + hm(l.read) + ')' : '') + '. Price now = ' + now.from + (pxAt ? ', read ' + pxAt + (stale ? ' (old: offline?)' : '') : botPx.tried ? ' (could not be read)' : ' (reading…)') + ', updated every minute; P&amp;L before fees, from the bot\'s entry, stop and risk.</p></div>';
     }
     function renderDashDesk(all, cur) {
       const host = document.getElementById('dashDesk');
@@ -31766,16 +31775,16 @@
       if (changed) botMatchMemo = null;
       // What it runs with now, its kill switch and open trades (Settings → Auto trade).
       const live = botLiveOf(j), was = state.ui.botLive;
-      if (JSON.stringify(Object.assign({}, live, { read: 0 })) !== JSON.stringify(Object.assign({}, was, { read: 0 }))) { botSetMemo = null; changed = true; }
+      if (JSON.stringify(Object.assign({}, live, { read: 0, px: 0 })) !== JSON.stringify(Object.assign({}, was, { read: 0, px: 0 }))) { botSetMemo = null; changed = true; }
       state.ui.botLive = live;
       return changed || skipCh;
     }
     // Reads the bot's file when it is due (with the sync token, from the sync repo), then redraws if any order changed.
     let botReadBusy = false;
-    async function botOrdersKick(force) {
+    async function botOrdersKick(force, every) {
       if (botReadBusy || !state || !syncReady() || (!force && document.hidden)) return;
       const c = state.ui.botOrders;
-      if (!force && c && Date.now() - (c.read || 0) < BOT_READ_MS) return;
+      if (!force && c && Date.now() - (c.read || 0) < (every || BOT_READ_MS)) return;
       botReadBusy = true;
       try {
         const res = await syncApi("/contents/" + BOT_STATE_PATH + "?ref=" + encodeURIComponent(syncCfg().branch || "main"), { headers: { Accept: "application/vnd.github.raw" } });
@@ -31785,7 +31794,7 @@
         // Read now, even if the file could not be used, so it is asked for again in 10 minutes, not every minute.
         state.ui.botOrders = Object.assign(state.ui.botOrders || { list: [], at: 0 }, { read: Date.now() });
         save();
-        if (changed) renderAll();
+        if (changed) renderAll(); else if (state.ui.botLive && state.ui.botLive.px) botOpenRedraw();
       } catch (e) { /* offline: tried again on the next check */ }
       finally { botReadBusy = false; }
     }
@@ -32404,6 +32413,13 @@
     }
     const botNumOk = v => typeof v === "number" && isFinite(v);
     // The bot's report from its state file (botOrdersTake): what it runs with, the kill switch, its open trades and stops.
+    // The bot's CoinDCX prices: { at (s), prices: { pair: price } } -> { at (ms), map }, null when there are none.
+    function botDcxOf(p) {
+      if (!p || typeof p !== "object" || !botNum(p.at) || !p.prices || typeof p.prices !== "object") return null;
+      const map = {};
+      Object.keys(p.prices).slice(0, 200).forEach(k => { const v = botNum(p.prices[k]); if (v && /^B-[A-Z0-9]{1,20}_USDT$/.test(k)) map[k] = v; });
+      return Object.keys(map).length ? { at: Math.min(botNum(p.at) * 1000, Date.now()), map } : null;
+    }
     function botLiveOf(j) {
       if (!j || typeof j !== "object") return null;
       const orders = j.orders && typeof j.orders === "object" ? Object.values(j.orders).filter(o => o && typeof o === "object") : [];
@@ -32415,7 +32431,7 @@
         settings: st ? { at: typeof st.at === "string" ? cText(st.at, 40) : "", used: Array.isArray(st.used) ? st.used.filter(x => BOT_SET_KEYS.indexOf(x) !== -1) : [], bad: Array.isArray(st.bad) ? st.bad.map(x => cText(x, 200)).slice(0, 40) : [], own: cleanBotSet(st.own) } : null,
         kill: k && botNumOk(k.down) && botNumOk(k.limit) ? { down: k.down, limit: k.limit, from: botNumOk(k.from) ? k.from : 0, tripped: k.tripped === true } : null,
         step: j.step && botNumOk(j.step.risk) && botNumOk(j.step.capital) ? { risk: j.step.risk, capital: j.step.capital } : null,
-        realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), custom: botLiveCustom(j.config && j.config.custom), read: Date.now() };
+        realized: botNumOk(j.realized) ? j.realized : null, active, stops, seen: botSeenOf(orders), custom: botLiveCustom(j.config && j.config.custom), px: botDcxOf(j.px), read: Date.now() };
     }
     // The added strategies as the bot runs them (its config's "custom" specs), kept short: for the journal-vs-bot check.
     function botLiveCustom(v) {
@@ -32456,6 +32472,7 @@
       if (!l || typeof l !== "object") return null;
       const c = botLiveOf({ config: l.config, settings: l.settings, kill: l.kill, step: l.step, realized: l.realized });
       c.custom = botLiveCustom(l.custom);
+      c.px = l.px && typeof l.px === "object" ? botDcxOf({ at: Number(l.px.at) / 1000, prices: l.px.map }) : null;
       c.active = Array.isArray(l.active) ? l.active.filter(o => o && typeof o === "object").slice(0, 200).map(botActiveOf) : [];
       c.stops = Array.isArray(l.stops) ? l.stops.filter(x => botNum(x)).slice(-30) : [];
       c.seen = Array.isArray(l.seen) ? l.seen.filter(x => x && typeof x === "object" && Number(x.t) > 0).slice(0, 10).map(x => ({ t: Number(x.t), sym: cText(x.sym || "", 20), what: cText(x.what || "", 40), status: cText(x.status || "", 12), why: cText(x.why || "", 240), traded: x.traded === true })) : [];
@@ -33862,6 +33879,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.483', pr: 386, title: 'Open positions use CoinDCX prices', pts: ['Price now and P&L of the bot\'s open trades come from CoinDCX, where the trades are, not from Delta. The bot writes them down about every 2 minutes, because CoinDCX does not let web pages ask.', 'If the bot has been silent for 10 minutes, Delta\'s price stands in, and How to read it says so.'] },
       { v: '2026-12-31.482', pr: 385, title: 'A weekly check of every page', pts: ['Every Sunday GitHub opens every page of the journal on your real data (dark, light and phone), taps the switches and looks for empty pages, dead buttons, unreadable or cut text. Something new goes to your phone once. The result is in Settings → Connections → Number check.', 'Its first finds, fixed: "+Infinity%" on Losing stretch → Will it happen again, and names for two boxes in the Demo account.'] },
       { v: '2026-12-31.481', pr: 384, title: 'Home fixes: month list, Day\'s trades, Peak and Trough', pts: ['Dark mode: open lists, such as the month on Home, were white text on white. They are dark now, date pickers too.', 'Home: Day\'s trades shows its list again, Peak and Trough follow Gross and Drawdown, and the page name and Crypto / Indian show as soon as the journal opens.', 'Calculator: a CoinDCX account uses CoinDCX\'s charges (0.118% both ways at market), not NSE\'s. Long coin names stay on one line in Auto trade.'] },
       { v: '2026-12-31.480', pr: 383, title: 'Bot settings changes moved to Auto trade', pts: ['Home: the Bot settings changed text and its dashed lines on the chart are gone.', 'Signals → Auto trade → Live bot has a new button, Settings changes: every change with its date and time, newest first.'] },
@@ -36423,7 +36441,7 @@
       });
       return { rows, tot, n, at: (N.stale ? 'at prices from ' : 'at ') + N.pxAt, margin: m2(sum(N.act.map(x => x.qty && x.entry && x.lev ? x.qty * x.entry / x.lev : 0))), risk: m2(sum(N.act.map(x => x.risk || 0))),
         tbl: plTbl([['Coin'], ['Side'], ['Where it stands', 0, '', 'w2'], ['Entry', 1], ['Price now', 1], ['Qty', 1], ['Stop', 1], ['Risk', 1], ['P&amp;L', 1]], rows, { cls: 'pl-stack t1 vt vt-bo', empty: 'No open trade and no order waiting.' }),
-        how: 'From the bot\'s last state file' + (N.l.read ? ' (read ' + N.hm(N.l.read) + ')' : '') + '. Price now = Delta\'s live price' + (N.word ? ', read ' + N.word : ' (could not be read)') + ', updated every minute. P&L before fees, from the bot\'s entry, stop and risk.' };
+        how: 'From the bot\'s last state file' + (N.l.read ? ' (read ' + N.hm(N.l.read) + ')' : '') + '. Price now = ' + N.from + (N.word ? ', read ' + N.word : ' (could not be read)') + '. P&L before fees, from the bot\'s entry, stop and risk.' };
     }
     function plBotOpen(N) {
       const T = plBotOpenT(N), sub = [N.open.length + ' open', N.pend.length ? cxN(N.pend.length, 'order') + ' waiting' : '', T.n ? 'P&amp;L <b>' + plTo(T.tot, botSMoney(T.tot)) + '</b><span data-pxat> ' + T.at + '</span>' : '', 'margin ≈ ' + T.margin, 'at risk ' + T.risk].filter(Boolean).join(', ');
