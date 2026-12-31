@@ -17479,11 +17479,15 @@ async function screenCheckRun() {
   const f = (screen, out, more) => Object.assign({ screen, part: 'home', out, pages: 3, tapped: 2, late: false }, more);
   const x = { kind: 'dead', where: 'Home > Day', what: 'Trades 12' }, y = { kind: 'bad', where: 'Home', what: 'NaN' };
   const one = screenReport([f('laptop, dark', [x]), f('phone, dark', [x])], null, 1000);
-  check(one.pages === 6 && one.tapped === 4 && one.fresh.join() === 'Home > Day: Trades 12 (laptop, dark; phone, dark)' && screenMessage(one).title === 'Journal screens: 1 thing to fix', 'one trouble on two screens: ' + JSON.stringify(one));
+  check(one.pages === 6 && one.tapped === 4 && one.fresh.join() === 'Home > Day: the button "Trades 12" does nothing' && screenMessage(one).title === 'Journal check: 1 small fault on the pages' && /^Nothing for you to do/.test(screenMessage(one).message), 'one trouble on two screens: ' + JSON.stringify(one));
   // Next week the number in it moved: still the same trouble, so only the new one is told.
   const two = screenReport([f('laptop, dark', [{ ...x, what: 'Trades 15' }, y])], one, 2000), dead = two.checks.find(c => /button/.test(c.title));
-  check(two.fresh.join() === 'Home: NaN (laptop, dark)' && dead.bad.length === 1 && dead.since === 1000, 'known and new: ' + JSON.stringify(two));
+  check(two.fresh.join() === 'Home: broken text: "NaN"' && dead.bad.length === 1 && dead.since === 1000, 'known and new: ' + JSON.stringify(two));
   check(screenMessage(screenReport([f('laptop, dark', [x])], two, 3000)) === null, 'nothing new = no message');
+  // The same box on S/R, Fib and Trendline is one line, and a name nobody sees is kept off the phone.
+  const box = ['S/R', 'Fib', 'Trendline'].map(t => ({ kind: 'name', where: t + ' > Demo account > Settings', what: 'the box beside "Start"' })), dim = ['Fib', 'S/R'].map(t => ({ kind: 'dim', where: t + ' > Overview', what: 'Win rate' }));
+  const tabs = screenReport([f('laptop, dark', box.concat(dim)), f('phone, dark', [])], null, 1);
+  check(tabs.fresh.join() === 'S/R, Fib > Overview: "Win rate" is too faint to read (laptop, dark)' && tabs.checks.find(c => /name/.test(c.title)).bad.join() === 'S/R, Fib, Trendline > Demo account > Settings: the box beside "Start" has no name for a screen reader (nothing you can see) (laptop, dark)', 'three tabs, one line: ' + JSON.stringify(tabs));
   const cut = screenReport([f('laptop, dark', [], { late: true })], null, 1);
   check(/not finished: home/.test(cut.checks[cut.checks.length - 1].bad.join()), 'a part that ran out of time is said: ' + JSON.stringify(cut.checks));
 
@@ -17498,12 +17502,12 @@ async function screenCheckRun() {
       const d = document.createElement('div');
       d.innerHTML = '<div><button aria-pressed="true" onclick="void 1">Aa</button><button aria-pressed="false" onclick="void 2">Does nothing</button></div><p>Total NaN</p>'
         + '<p style="background:#000;color:#222">Too dark</p><div style="overflow:hidden;width:60px;white-space:nowrap"><span>This text runs out of its box</span></div>'
-        + '<select id="whiteList" style="background:#000;color:#fff"><option style="background:#fff;color:#fff">Dec</option></select><button id="noName" style="width:20px;height:20px"></button>';
+        + '<select id="whiteList" style="background:#000;color:#fff"><option style="background:#fff;color:#fff">Dec</option></select><button id="noName" style="width:20px;height:20px"></button><p>Start</p><input id="noName2"><div class="pl-seg"><button aria-pressed="true" onclick="void 5">All 7</button><button aria-pressed="false" onclick="void 6">Not checked 7</button></div>';
       document.getElementById('view-calculator').appendChild(d);
       setTimeout(() => { throw new Error('planted'); }, 0);
     });
     const got = (await walkPart(h, 'calculator', { patience: 400 })).out.map(o => o.kind + ': ' + o.what).sort().join(' | ');
-    check(got === 'bad: Total NaN | cut: This text runs out of its box | dead: Does nothing | dim: Too dark | error: planted | list: whiteList: its options cannot be read | name: noName', 'the planted faults: ' + got);
+    check(got === 'bad: Total NaN | cut: This text runs out of its box | dead: Does nothing | dim: Too dark | error: planted | list: the list beside "This text runs out of its box": its options cannot be read | name: a button beside "This text runs out of its box" | name: the box beside "Start"', 'the planted faults: ' + got);
     // A page that opens to nothing, as Day's trades did.
     await h.page.evaluate(() => { document.getElementById('view-calculator').innerHTML = '<div><button data-vwb="a" aria-pressed="true">Day</button></div>'; });
     check((await walkPart(h, 'calculator', { patience: 400 })).out.some(o => o.kind === 'empty'), 'an empty page is found');
@@ -18588,5 +18592,7 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
 await browser.close();
 server.close();
 console.log('\n' + seconds(started) + ' s with ' + WORKERS + ' at a time; the slowest: ' + took.sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x.join(' ') + ' s').join(', '));
+// Some checks only keep what went wrong: say it here, or a red run does not tell why.
+failures.filter(f => f.includes('\n     ')).forEach(f => console.log('\n' + f));
 if (failures.length) { console.log('\n' + failures.length + ' problem(s) found'); process.exit(1); }
 console.log('\nAll ' + took.length + ' checks passed');
