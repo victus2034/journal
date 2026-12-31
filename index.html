@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="2026-12-31.474">
+  <meta name="app-version" content="2026-12-31.475">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -2363,6 +2363,7 @@
     :is(.pl-seg,.mix-chips,.pl-ctl) .pl-chip.on{background:var(--hover)!important;color:var(--txt)!important;border-color:var(--ink)!important;font-weight:550!important}
     .pl-sel select,.fsel-s,.pl-in,.bot-in :is(input,select){height:36px!important;border:1px solid var(--line2)!important;border-radius:8px!important;background:var(--bg)!important;font-size:14px!important}
     .chip-on,.sig-coin.on,.seg button.on,.seg .on{background:var(--hover)!important;color:var(--txt)!important;border-color:var(--ink)!important;font-weight:550!important}
+    :is(#sigDemo,#sigEst,#sigBest,#botSetCard) button.text-amber-400.bg-terminal-card{background:var(--hover)!important;color:var(--txt)!important;border-color:var(--ink)!important}
     .seg{border-radius:8px!important;background:none!important;border:1px solid var(--line2)!important}
     input,select,textarea{background-color:var(--bg)!important;border-color:var(--line2)!important;border-radius:8px!important}
     :is(button,summary,a,select,input,textarea,[tabindex]):focus-visible{outline:2px solid var(--ink)!important;outline-offset:2px!important}
@@ -18178,7 +18179,7 @@
     }
     function demoRule(k, v, w) { demoRulesSave(Object.assign({}, demoRules(), { [k]: k === "risk" ? [v, demoRaw().cur === "INR" ? "INR" : "USD"] : k === "cap" ? [v, w] : v })); }
     // Back to the live bot's: one line, or all of them.
-    function demoRuleBack(k) { if (!k || k === "up") { const d = demoRaw(); d.up = ""; delete d.upStep; delete d.upAdd; delete d.upPct; demoKeep(d); } const R = demoRules(); if (k) { delete R[k]; if (k === "killR") delete R.back; } demoRulesSave(k ? R : {}); }
+    function demoRuleBack(k) { if (!k || k === "up") { const d = demoRaw(); d.up = ""; ["upStep", "upAdd", "upPct", "upGrow", "upRise"].forEach(z => { delete d[z]; }); demoKeep(d); } const R = demoRules(); if (k) { delete R[k]; if (k === "killR") delete R.back; } demoRulesSave(k ? R : {}); }
     const DEMO_NO_LIMITS = { killR: 0, newsMin: 0, maxOpen: 0, maxPerHour: 0, maxPer4h: 0, maxPerDay: 0, maxSidePerDay: 0 };
     function demoNoLimits() { demoRulesSave(Object.assign({}, demoRules(), { killR: 0, newsMin: 0, maxOpen: 0, maxSidePerDay: 0, cap: [0, "maxPerDay"] })); }
     // The alerts in view that have no result but would be an order: "open" (filled, still running), "wait" (still waiting for its
@@ -18317,37 +18318,45 @@
     // takes the risk down again; never under the starting risk. The live bot has the same rule (v.407, botUpOf).
     // up in sigDemo: "" off, "add", "pct"; upStep / upAdd / upPct only once typed: until then half the start, a quarter of the risk
     // and the risk as a % of the start (₹10,000 at ₹200: every ₹5,000, +₹50, 2%).
-    const demoUpOn = d => d.up === "add" || d.up === "pct";
+    // By growth (lakky, 2026-12-31: "if capital increase by certain percentage then how much to increase like in number as well %"):
+    // "growadd" / "growpct": each time the capital has grown upGrow % over the last step (₹10,000, ₹12,500, ₹15,625 at 25%), the
+    // risk goes up by upAdd or by upRise %. The live bot plays the same four (coindcx_live.stepped).
+    const UP_KINDS = ["add", "pct", "growadd", "growpct"], UP_GROW_MAX = 1000;
+    const demoUpOn = d => UP_KINDS.indexOf(d.up) !== -1, upByGrow = k => k === "growadd" || k === "growpct";
     // With Auto trade's settings on and nothing picked here, the live bot's own steps, from this account's start.
     // up "off": turned off here while the bot has it.
     function demoUpSrc(d, live) {
       const c = d.bot === true ? botCfg() : null, fx = d.cur === "INR" ? botFxInr() : 1;
       if (!c || !botUpOf(c) || !live && (demoUpOn(d) || d.up === "off")) return live ? Object.assign({}, d, { up: "" }) : d;
       const r2 = v => +(v * fx).toFixed(2);
-      return Object.assign({}, d, { up: c.upMode, upStep: r2(c.upStep), upAdd: r2(c.upAdd), upPct: c.upPct, upBot: true });
+      return Object.assign({}, d, { up: c.upMode, upStep: r2(c.upStep), upAdd: r2(c.upAdd), upPct: c.upPct, upGrow: c.upGrow, upRise: c.upRise, upBot: true });
     }
     function demoUpVals(d, start, fixed) {
       const or = (v, x) => v == null ? (isFinite(x) ? +x.toPrecision(6) : "") : v;
-      return { step: or(d.upStep, start / 2), add: or(d.upAdd, fixed / 4), pct: or(d.upPct, fixed / start * 100) };
+      return { step: or(d.upStep, start / 2), add: or(d.upAdd, fixed / 4), pct: or(d.upPct, fixed / start * 100), grow: or(d.upGrow, 25), rise: or(d.upRise, 25) };
     }
-    const demoUpAt = (U, bal) => Math.max(0, Math.floor((bal - U.start) / U.step + 1e-9));
+    const demoUpAt = (U, bal) => upByGrow(U.kind) ? (bal > U.start ? Math.floor(Math.log(bal / U.start) / Math.log(1 + U.grow / 100) + 1e-9) : 0) : Math.max(0, Math.floor((bal - U.start) / U.step + 1e-9));
+    // The capital step k starts at.
+    const demoUpLvl = (U, k) => upByGrow(U.kind) ? U.start * Math.pow(1 + U.grow / 100, k) : U.start + k * U.step;
     // most: the bot's own limit on a trade's risk, on its rule only.
-    const demoUpRisk = (U, k) => k > 0 ? Math.min(U.most || Infinity, U.kind === "add" ? U.base + k * U.add : Math.max(U.base, (U.start + k * U.step) * U.pct / 100)) : U.base;
+    const demoUpRisk = (U, k) => k > 0 ? Math.min(U.most || 1e12, U.kind === "add" || U.kind === "growadd" ? U.base + k * U.add : U.kind === "growpct" ? U.base * Math.pow(1 + U.rise / 100, k) : Math.max(U.base, (U.start + k * U.step) * U.pct / 100)) : U.base;
     const demoUpM = (v, cur) => money(v, cur, Math.abs(v - Math.round(v)) < 0.005 ? 0 : 2);
     // " + ₹50 every ₹5,000 more" / ", then 2% of every ₹5,000 step", after a risk; "" when off.
-    const demoUpTxt = c => !c.up ? "" : c.up.kind === "add" ? " + " + demoUpM(c.up.add, c.cur) + " every " + demoUpM(c.up.step, c.cur) + " more" : ", then " + cleanNum(c.up.pct) + "% of every " + demoUpM(c.up.step, c.cur) + " step";
+    // "+25% every 25% more capital", the same for the Demo's line, the live bot's and the Account manager's. m: money.
+    const upGrowTxt = (U, m) => "+" + (U.kind === "growadd" ? m(U.add) : cleanNum(U.rise) + "%") + " every " + cleanNum(U.grow) + "% more capital";
+    const demoUpTxt = c => !c.up ? "" : upByGrow(c.up.kind) ? ", " + upGrowTxt(c.up, v => demoUpM(v, c.cur)) : c.up.kind === "add" ? " + " + demoUpM(c.up.add, c.cur) + " every " + demoUpM(c.up.step, c.cur) + " more" : ", then " + cleanNum(c.up.pct) + "% of every " + demoUpM(c.up.step, c.cur) + " step";
     // The first steps in words, as the boxes stand.
     function demoUpSay(c) {
       if (!c.up) return "On: a fixed risk that stays the same until your capital crosses the next step, then goes up.";
-      const U = c.up, m = v => demoUpM(v, c.cur), at = k => m(demoUpRisk(U, k)) + " from " + m(U.start + k * U.step);
-      return "<b>" + m(U.base) + "</b> until " + m(U.start + U.step) + ", then <b>" + at(1) + "</b>, " + at(2) + ", " + at(3) + " and so on. If your capital falls back under a step, the risk goes down again.";
+      const U = c.up, m = v => demoUpM(v, c.cur), at = k => m(demoUpRisk(U, k)) + " from " + m(demoUpLvl(U, k));
+      return "<b>" + m(U.base) + "</b> until " + m(demoUpLvl(U, 1)) + ", then <b>" + at(1) + "</b>, " + at(2) + ", " + at(3) + " and so on. If your capital falls back under a step, the risk goes down again.";
     }
     function demoUp(k) {
       const d = demoRaw(), start = Number(d.start), pct = Number(d.pct);
       // It steps up a fixed risk: from % of balance, that is the same money at the start.
       if (k && d.bot !== true && d.mode !== "fixed") { d.mode = "fixed"; if (start > 0 && pct > 0) d.fixed = +(start * pct / 100).toPrecision(6); }
       // The live bot's steps picked up as they are shown, then changed here.
-      if (d.bot === true && botUpOf(botCfg())) { if (k && !demoUpOn(d)) { const x = demoUpSrc(Object.assign({}, d, { up: "" })); ["upStep", "upAdd", "upPct"].forEach(z => { d[z] = x[z]; }); } if (!k) k = "off"; }
+      if (d.bot === true && botUpOf(botCfg())) { if (k && !demoUpOn(d)) { const x = demoUpSrc(Object.assign({}, d, { up: "" })); ["upStep", "upAdd", "upPct", "upGrow", "upRise"].forEach(z => { d[z] = x[z]; }); } if (!k) k = "off"; }
       d.up = k; demoKeep(d); save();
       if (d.bot === true) demoDrawOut(); else renderSigDemoNow();
     }
@@ -18388,11 +18397,13 @@
       let up = null;
       const dUp = own ? d : demoUpSrc(d, live);
       if (demoUpOn(dUp) && mode === "fixed" && !err) {
-        const U = demoUpVals(dUp, start, fixed), step = num(U.step), add = num(U.add), upPct = num(U.pct);
-        if (!(step > 0) || !isFinite(step)) wdErr = wdErr || "Step up risk: enter how much the capital must grow for each step, above 0.";
-        else if (dUp.up === "add" && (!(add > 0) || !isFinite(add))) wdErr = wdErr || "Step up risk: enter the extra risk for each step, above 0.";
+        const U = demoUpVals(dUp, start, fixed), step = num(U.step), add = num(U.add), upPct = num(U.pct), grow = num(U.grow), rise = num(U.rise), byG = upByGrow(dUp.up);
+        if (byG && !(grow >= 1 && grow <= UP_GROW_MAX)) wdErr = wdErr || "Step up risk: enter how much the capital must grow for each step, as a % from 1 to 1,000.";
+        else if (dUp.up === "growpct" && !(rise > 0 && rise <= 100)) wdErr = wdErr || "Step up risk: enter how much the risk goes up, as a % above 0 and up to 100.";
+        else if (!byG && !(step > 0) || !byG && !isFinite(step)) wdErr = wdErr || "Step up risk: enter how much the capital must grow for each step, above 0.";
+        else if ((dUp.up === "add" || dUp.up === "growadd") && (!(add > 0) || !isFinite(add))) wdErr = wdErr || "Step up risk: enter the extra risk for each step, above 0.";
         else if (dUp.up === "pct" && !(upPct > 0 && upPct <= 100)) wdErr = wdErr || "Step up risk: enter the risk as a % of the step, above 0 and up to 100.";
-        else up = { kind: dUp.up, start, base: fixed, step, add, pct: upPct, most: dUp.upBot ? Math.max(fixed, BOT_LIMITS.risk[1] * bot.fx) : 0 };
+        else up = { kind: dUp.up, start, base: fixed, step, add, pct: upPct, grow, rise, most: dUp.upBot ? Math.max(fixed, BOT_LIMITS.risk[1] * bot.fx) : 0 };
       }
       // The round trip at the broker's rates, also worked out with fees off for the "with fees" line.
       const feePct = feeOk ? demoFeePct(mk, tk, orders) : null;
@@ -18687,7 +18698,7 @@
       if (k === 'cur') { state.ui.allCur = v; save(); renderAll(); return; } // the journal's own ₹ / $ switch
       const d = demoRaw();
       // Typing in a Step up box while the Demo follows the live bot's steps: they become the Demo's own, as shown, with this change.
-      if (/^up(Step|Add|Pct)$/.test(k) && !demoUpOn(d)) { const x = demoUpSrc(d); if (x.upBot) ["up", "upStep", "upAdd", "upPct"].forEach(z => { d[z] = x[z]; }); }
+      if (/^up(Step|Add|Pct|Grow|Rise)$/.test(k) && !demoUpOn(d)) { const x = demoUpSrc(d); if (x.upBot) ["up", "upStep", "upAdd", "upPct", "upGrow", "upRise"].forEach(z => { d[z] = x[z]; }); }
       d[k] = v; demoKeep(d); save();
       if (/^(mode|real|lot1|wdMode|timing|bot)$/.test(k)) renderSigDemoNow(); else demoDrawOut();
     }
@@ -18726,8 +18737,8 @@
         + ('<div>' + lab('Risk per trade') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(cfg.mode === 'pct', '% of balance', "demoSet('mode','pct')", 'data-mode="pct"') + segBtn(cfg.mode === 'fixed', 'Fixed ' + sym, "demoSet('mode','fixed')", 'data-mode="fixed"'))
         + '<input type="number" id="sigDemoRisk" step="any" min="0" inputmode="decimal" value="' + val(cfg.mode === 'pct' ? d.pct : d.fixed) + '" oninput="demoSet(\'' + (cfg.mode === 'pct' ? 'pct' : 'fixed') + '\', this.value)" style="width:90px" class="' + box + '">'
         + '<span class="text-slate-500">' + (cfg.mode === 'pct' ? '%' : sym) + '</span></div></div>'
-        + '<div>' + lab('Step up risk') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(!upK, 'Off', "demoUp('')", 'data-up="0"') + segBtn(upK === 'add', 'Add an amount', "demoUp('add')", 'data-up="add"') + segBtn(upK === 'pct', '% of capital', "demoUp('pct')", 'data-up="pct"'))
-        + (upK ? '<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">every ' + sym + '</span><input type="number" id="sigDemoUpStep" aria-label="Capital for each step" step="any" min="0" inputmode="decimal" value="' + val(upV.step) + '" oninput="demoSet(\'upStep\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">more,</span></span><span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">' + (upK === 'add' ? 'add ' + sym : 'risk') + '</span>'
+        + '<div>' + lab('Step up risk') + '<div class="flex flex-wrap items-center gap-1.5">' + seg(segBtn(!upK, 'Off', "demoUp('')", 'data-up="0"') + segBtn(upK === 'add', 'Add an amount', "demoUp('add')", 'data-up="add"') + segBtn(upK === 'pct', '% of capital', "demoUp('pct')", 'data-up="pct"') + segBtn(upByGrow(upK), 'By % growth', "demoUp('growpct')", 'data-up="grow"'))
+        + (upByGrow(upK) ? demoUpGrowBoxes(upK, upV, sym, (on, l, fn) => segBtn(on, l, fn), (id, v, fn, w, more) => '<input type="number" id="' + id + '" step="any" min="0" inputmode="decimal" value="' + val(v) + '" oninput="' + fn + '" style="width:' + w + 'px" class="' + box + '"' + (more || '') + '>', 'inline-flex items-center gap-1.5 whitespace-nowrap text-slate-500') : upK ? '<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">every ' + sym + '</span><input type="number" id="sigDemoUpStep" aria-label="Capital for each step" step="any" min="0" inputmode="decimal" value="' + val(upV.step) + '" oninput="demoSet(\'upStep\', this.value)" style="width:90px" class="' + box + '"><span class="text-slate-500">more,</span></span><span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="text-slate-500">' + (upK === 'add' ? 'add ' + sym : 'risk') + '</span>'
           + (upK === 'add' ? '<input type="number" id="sigDemoUpAdd" aria-label="Extra risk each step" step="any" min="0" inputmode="decimal" value="' + val(upV.add) + '" oninput="demoSet(\'upAdd\', this.value)" style="width:80px" class="' + box + '">'
             : '<input type="number" id="sigDemoUpPct" aria-label="Risk as % of the step" step="any" min="0" max="100" inputmode="decimal" value="' + val(upV.pct) + '" oninput="demoSet(\'upPct\', this.value)" style="width:70px" class="' + box + '"><span class="text-slate-500">%</span>') + '</span>' : '') + '</div></div>'
         + '<p id="sigDemoUpSay" class="text-slate-500 text-[11px] pb-2" style="display:block">' + demoUpSay(cfg) + '</p>'
@@ -18796,7 +18807,7 @@
       const capOn = BOT_CAP_WINS.filter(([k]) => B[k] > 0), cap = capOn[0] || BOT_CAP_WINS[2], capN = capOn.length ? B[cap[0]] : 5;
       const own = demoOwn(B), R = [], held = T.filter(t => t.m > 0);
       const add = (g, k, l, c, t, x, v) => R.push({ g, k, l, c, t, x: x || '', v, own: own.indexOf(k) !== -1,
-        live: own.indexOf(k) === -1 ? '' : k === 'risk' ? m(L.risk) : k === 'cap' ? demoCaps(L) || 'off' : k === 'coin' ? 'on' : k === 'up' ? (upL ? (upL.kind === 'add' ? '+' + botMoney(upC.upAdd) : cleanNum(upC.upPct) + '%') + ' every ' + botMoney(upC.upStep) : 'off') : k === 'killR' && L.killR ? num(L.killR) + 'R, stays stopped' : botVal(k, L[k]) });
+        live: own.indexOf(k) === -1 ? '' : k === 'risk' ? m(L.risk) : k === 'cap' ? demoCaps(L) || 'off' : k === 'coin' ? 'on' : k === 'up' ? (upL && upByGrow(upL.kind) ? upGrowTxt(botUpOf(upC), botMoney) : upL ? (upL.kind === 'add' ? '+' + botMoney(upC.upAdd) : cleanNum(upC.upPct) + '%') + ' every ' + botMoney(upC.upStep) : 'off') : k === 'killR' && L.killR ? num(L.killR) + 'R, stays stopped' : botVal(k, L[k]) });
       // Where it starts from, and how far the changes here are from the live bot's.
       const lr = run && own.length ? demoRun(rows, demoCfg(false, true)) : run, nl = run ? play(null, DEMO_NO_LIMITS) : null, noLim = Object.keys(DEMO_NO_LIMITS).every(k => !B[k]);
       add('', 'bot', 'Rules', '<span id="sigDemoBotForm" class="dr-c">' + demoFromChips(chip, !own.length, noLim, lr ? m(lr.total) : '', nl ? m(nl.total) : '') + '</span>',
@@ -18811,7 +18822,7 @@
         okRisk ? 'A full stop costs you ' + risk + ' plus the fee: ' + num(B.risk / cfg.start * 100) + '% of the start. ' + (B.risk < cfg.start ? 'About ' + n(Math.ceil(cfg.start / B.risk - 1e-9)) + ' in a row would empty it.' : 'One stop would empty it.') + (over ? ' The live bot takes at most ' + m(BOT_LIMITS.risk[1] * B.fx) + '.' : '') : 'What you lose when a stop is hit.');
       const dU = demoUpSrc(d), upK = demoUpOn(dU) ? dU.up : '', upC = botCfg(), upL = botUpOf(upC);
       add(G1, 'up', 'Step up risk', demoUpCtl(cfg, dU, chip, box),
-        demoUpHtml(cfg) + (dU.upBot ? '<i class="dr-as">As your live bot.</i>' : ''), did(!!cfg.up, { up: null }));
+        demoUpHtml(cfg) + (dU.upBot ? '<i class="dr-as">As your live bot.</i>' : cfg.up ? ' <button type="button" class="pl-a" id="sigDemoUpBot" onclick="demoUpToBot()">Put it in the live bot (draft)</button>' : ''), did(!!cfg.up, { up: null }));
       add(G2, 'minOrderX', 'Smallest order may risk', picks('minOrderX', [1, 2, 3, 5, 10], v => num(v) + 'x', v => m(v * B.risk)),
         'Some coins, like BTC, can\'t be bought small enough to risk just ' + risk + '. ' + (B.minOrderX > 1 ? 'Taken when the smallest order risks up to ' + (okRisk ? m(B.minOrderX * B.risk) : num(B.minOrderX) + 'x') + ', else skipped.' : 'Those are skipped.'), did(B.minOrderX > 1, { lot1Cap: 1 }).replace('Off', 'Skipped'), 'Up to ' + (okRisk ? m(B.minOrderX * B.risk) : num(B.minOrderX) + 'x'));
       add(G2, 'maxLev', 'Max leverage', picks('maxLev', [5, 10, 20, 30, 50], v => v + 'x'),
@@ -18858,16 +18869,29 @@
     // Step up risk: its picks and boxes, then what the risk is at each step.
     function demoUpCtl(cfg, dU, chip, box) {
       const sym = curSym(cfg.cur), upK = demoUpOn(dU) && cfg.mode === 'fixed' ? dU.up : '', V = demoUpVals(dU, cfg.start, cfg.fixed);
-      return chip(!upK, 'Off', "demoUp('')", 'up', 0) + chip(upK === 'add', 'Add an amount', "demoUp('add')", 'up', 'add') + chip(upK === 'pct', '% of capital', "demoUp('pct')", 'up', 'pct')
-        + (upK ? '<span class="dr-c dr-2"><span class="dr-in">Every ' + sym + box('sigDemoUpStep', V.step, "demoSet('upStep', this.value)", 90, ' aria-label="Capital for each step"') + 'more capital,</span>' + (upK === 'add' ? '<span class="dr-in">add ' + sym + box('sigDemoUpAdd', V.add, "demoSet('upAdd', this.value)", 80, ' aria-label="Extra risk each step"') + 'to the risk</span>' : '<span class="dr-in">risk' + box('sigDemoUpPct', V.pct, "demoSet('upPct', this.value)", 70, ' aria-label="Risk as % of the step"') + '% of it</span>') + '</span>' : '');
+      return chip(!upK, 'Off', "demoUp('')", 'up', 0) + chip(upK === 'add', 'Add an amount', "demoUp('add')", 'up', 'add') + chip(upK === 'pct', '% of capital', "demoUp('pct')", 'up', 'pct') + chip(upByGrow(upK), 'By % growth', upByGrow(upK) ? "void 0" : "demoUp('growpct')", 'up', 'grow')
+        + (upByGrow(upK) ? '<span class="dr-c dr-2">' + demoUpGrowBoxes(upK, V, sym, (on, l, fn, k) => chip(on, l, fn, 'upby', k), box, 'dr-in') + '</span>' : upK ? '<span class="dr-c dr-2"><span class="dr-in">Every ' + sym + box('sigDemoUpStep', V.step, "demoSet('upStep', this.value)", 90, ' aria-label="Capital for each step"') + 'more capital,</span>' + (upK === 'add' ? '<span class="dr-in">add ' + sym + box('sigDemoUpAdd', V.add, "demoSet('upAdd', this.value)", 80, ' aria-label="Extra risk each step"') + 'to the risk</span>' : '<span class="dr-in">risk' + box('sigDemoUpPct', V.pct, "demoSet('upPct', this.value)", 70, ' aria-label="Risk as % of the step"') + '% of it</span>') + '</span>' : '');
+    }
+    // "Every [25] % more capital, raise the risk by [25] [%] [₹]".
+    function demoUpGrowBoxes(k, V, sym, chip, box, cls) {
+      const amt = k === 'growadd';
+      return '<span class="' + cls + '">Every' + box('sigDemoUpGrow', V.grow, "demoSet('upGrow', this.value)", 70, ' aria-label="Capital growth for each step, %"') + '% more capital,</span><span class="' + cls + '">raise the risk by'
+        + (amt ? box('sigDemoUpAdd', V.add, "demoSet('upAdd', this.value)", 80, ' aria-label="Extra risk each step"') : box('sigDemoUpRise', V.rise, "demoSet('upRise', this.value)", 70, ' aria-label="Extra risk each step, %"'))
+        + chip(!amt, '%', "demoUp('growpct')", 'pct') + chip(amt, sym, "demoUp('growadd')", 'amt') + '</span>';
+    }
+    // The Demo's rule as a draft for the live bot: from today's wallet, the bot's own risk a trade as it is.
+    function demoUpToBot() {
+      const c = demoCfg(), U = c.up, fx = c.cur === 'INR' ? botFxInr() : 1; if (!U) return;
+      botUpPut({ kind: U.kind, step: U.step / fx, add: U.add / fx, pct: U.pct, grow: U.grow, rise: U.rise });
+      openSettings('bot', 'acct');
     }
     function demoUpHtml(c) {
       const U = c.up; if (!U) return 'Off: every trade risks the same, however much the account grows.';
-      const m = v => demoUpM(v, c.cur), at = k => U.start + k * U.step, K = [0, 1, 2, 3, 4], first = U.kind === 'pct' ? Math.floor((U.base / U.pct * 100 - U.start) / U.step + 1e-9) + 1 : 1;
+      const m = v => demoUpM(v, c.cur), at = k => demoUpLvl(U, k), K = [0, 1, 2, 3, 4], first = U.kind === 'pct' ? Math.floor((U.base / U.pct * 100 - U.start) / U.step + 1e-9) + 1 : 1;
       const same = U.kind === 'pct' && demoUpRisk(U, 1) <= U.base + 1e-9, up = +(U.base / U.start * 100).toPrecision(3);
       return '<span class="dr-steps"><span><i>Capital</i><i>Risk a trade</i><i>Of capital</i></span>' + K.map(k => '<span class="' + (demoUpRisk(U, k) > U.base + 1e-9 ? 'up' : '') + '"><i>' + m(at(k)) + '</i><b>' + m(demoUpRisk(U, k)) + '</b><i>' + +(demoUpRisk(U, k) / at(k) * 100).toFixed(2) + '%</i></span>').join('') + '</span>'
         + (same ? '<b>' + cleanNum(U.pct) + '% of ' + m(at(1)) + ' is only ' + m(at(1) * U.pct / 100) + ', less than your ' + m(U.base) + '</b>, so the risk stays ' + m(U.base) + ' until ' + m(at(first)) + '. ' + (up > U.pct ? '<button type="button" class="pl-a" onclick="demoSet(\'upPct\',' + up + ')">Use ' + cleanNum(up) + '%</button> to go up at every step. ' : '') : '')
-        + 'Falls back a step when your capital does.';
+        + (U.kind === 'growpct' && U.rise > U.grow ? '<b>The risk grows faster than your capital</b>, so each step puts a bigger part of it at stake. ' : '') + 'Falls back a step when your capital does.';
     }
     // Your own settings (Rules: My own settings) as the same lines.
     function demoOwnRows(cfg, run) {
@@ -19619,8 +19643,8 @@
           T.forEach(t => { K[t.up] = (K[t.up] || 0) + 1; });
           const ks = Object.keys(K).map(Number).sort((a, b) => a - b), top = ks.length ? ks[ks.length - 1] : 0, ones = ks.length > 6 ? ks.slice(0, 5) : ks, rest = ks.slice(ones.length);
           upLine = demoNote('sigDemoUpLine', 'up', 'info', 'Step up risk on', top ? 'up to <b>' + mu(demoUpRisk(U, top)) + '</b> a trade' : 'never stepped up',
-            ones.map(k => demoRow(k ? 'From ' + mu(U.start + k * U.step) : 'Under ' + mu(U.start + U.step), mu(demoUpRisk(U, k)), '', '(' + cnt(K[k]) + ' trade' + (K[k] === 1 ? '' : 's') + ')', ' data-upk="' + k + '"')).join('')
-              + (rest.length ? demoRow('From ' + mu(U.start + rest[0] * U.step), mu(demoUpRisk(U, rest[0])) + ' to ' + mu(demoUpRisk(U, top)), '', '(' + cnt(rest.reduce((a, k) => a + K[k], 0)) + ' trades)', ' data-upk="more"') : '')
+            ones.map(k => demoRow(k ? 'From ' + mu(demoUpLvl(U, k)) : 'Under ' + mu(demoUpLvl(U, 1)), mu(demoUpRisk(U, k)), '', '(' + cnt(K[k]) + ' trade' + (K[k] === 1 ? '' : 's') + ')', ' data-upk="' + k + '"')).join('')
+              + (rest.length ? demoRow('From ' + mu(demoUpLvl(U, rest[0])), mu(demoUpRisk(U, rest[0])) + ' to ' + mu(demoUpRisk(U, top)), '', '(' + cnt(rest.reduce((a, k) => a + K[k], 0)) + ' trades)', ' data-upk="more"') : '')
               + demoRow('The next trade would risk', mu(demoUpRisk(U, now))) + demoRow('Same ' + mu(U.base) + ' all along', altTxt(flat)),
             ['The balance when a trade is sized decides its risk: closed trades only, open ones do not count', 'Back under a step, the risk goes down again; never under ' + mu(U.base), bot && bot.killR > 0 ? 'The kill switch is ' + cleanNum(bot.killR) + 'R of the risk at that moment, so it goes up and down with it' : '']);
         }
@@ -25841,7 +25865,9 @@
       // risk a trade per strategy (v.235): 0 = the risk above
       tlRisk: 0, fibRisk: 0, trendRisk: 0,
       // Step up risk (v.407): off / add / pct; the capital it started from, each step, what a step adds or its %, and since when
-      upMode: "off", upStart: 0, upStep: 0, upAdd: 0, upPct: 0, upFrom: 0
+      upMode: "off", upStart: 0, upStep: 0, upAdd: 0, upPct: 0, upFrom: 0,
+      // by growth: each upGrow % more capital raises the risk by upAdd ("growadd") or upRise % ("growpct")
+      upGrow: 0, upRise: 0
     };
     const BOT_CFG_NAMES = {
       fib: "COINDCX_LIVE_FIB", fibLevels: "COINDCX_LIVE_FIB_LEVELS", fibFlat: "COINDCX_LIVE_FIB_BTC_FLAT_PCT", fibSlGap: "COINDCX_LIVE_FIB_SL_GAP_PCT", fibEarly: "COINDCX_LIVE_FIB_EARLY_PCT",
@@ -25854,7 +25880,7 @@
       maxSidePerDay: "COINDCX_LIVE_MAX_SIDE_PER_DAY", maxPerHour: "COINDCX_LIVE_MAX_PER_HOUR", maxPer4h: "COINDCX_LIVE_MAX_PER_4H", maxPerDay: "COINDCX_LIVE_MAX_PER_DAY", newsMin: "COINDCX_LIVE_NEWS_MIN",
       risk: "COINDCX_LIVE_RISK", maxLev: "COINDCX_LIVE_MAX_LEVERAGE", minOrderX: "COINDCX_LIVE_MIN_ORDER_MAX_X", breaks: "COINDCX_LIVE_BREAKS", killFrom: "COINDCX_LIVE_KILL_FROM",
       tlRisk: "COINDCX_LIVE_TL_RISK", fibRisk: "COINDCX_LIVE_FIB_RISK", trendRisk: "COINDCX_LIVE_TREND_RISK",
-      upMode: "COINDCX_LIVE_UP_MODE", upStart: "COINDCX_LIVE_UP_START", upStep: "COINDCX_LIVE_UP_STEP", upAdd: "COINDCX_LIVE_UP_ADD", upPct: "COINDCX_LIVE_UP_PCT", upFrom: "COINDCX_LIVE_UP_FROM"
+      upMode: "COINDCX_LIVE_UP_MODE", upStart: "COINDCX_LIVE_UP_START", upStep: "COINDCX_LIVE_UP_STEP", upAdd: "COINDCX_LIVE_UP_ADD", upPct: "COINDCX_LIVE_UP_PCT", upFrom: "COINDCX_LIVE_UP_FROM", upGrow: "COINDCX_LIVE_UP_GROW", upRise: "COINDCX_LIVE_UP_RISE"
     };
     // One value the way botCfg keeps it, or undefined when it does not read as one.
     function botCfgVal(k, v) {
@@ -25864,7 +25890,7 @@
       if (typeof d === "number") { const x = Number(v), lo = /^(shTo|fibShTo|trendShTo)$/.test(k) ? -1 : 0, hi = k === "killFrom" || k === "upFrom" ? 1e11 : k === "upStart" || k === "upStep" ? 1e6 : 1000; return v !== null && v !== "" && typeof v !== "boolean" && isFinite(x) && x >= lo && x <= hi ? x : undefined; }
       if (k === "brSl") return v === "alert" || v === "wick_body" ? v : undefined;
       if (k === "trendTf") return v === "1d" || v === "4h" ? v : undefined;
-      if (k === "upMode") return v === "off" || v === "add" || v === "pct" ? v : undefined;
+      if (k === "upMode") return v === "off" || UP_KINDS.indexOf(v) !== -1 ? v : undefined;
       if (k === "fibLevels") return Array.isArray(v) && v.length && v.every(x => FIB_LEVEL_KEYS.indexOf(x) !== -1) ? uniq(v) : undefined;
       if (k === "trendCoins") return Array.isArray(v) && v.length && v.length <= 200 && v.every(x => typeof x === "string" && /^[A-Z0-9]{1,20}$/.test(x)) ? uniq(v) : undefined;
       return undefined;
@@ -27207,17 +27233,25 @@
     const BOT_ACCT_RUNS = 1500, BOT_ACCT_FIT = 0.9, BOT_ACCT_PICK = ["goal", "need", "safe", "now"];
     function botAcctUi() {
       const o = state.ui.botAcct && typeof state.ui.botAcct === "object" ? state.ui.botAcct : {}, n = (v, hi) => typeof v === "number" && isFinite(v) && v > 0 && v <= hi ? v : 0;
-      return { cap: n(o.cap, 1e9), target: n(o.target, 1e9), dd: n(o.dd, 90) || 20, ddAmt: n(o.ddAmt, 1e9), mode: o.mode === "amt" ? "amt" : "pct", pick: BOT_ACCT_PICK.indexOf(o.pick) !== -1 ? o.pick : "", grow: o.grow === true };
+      return { cap: n(o.cap, 1e9), target: n(o.target, 1e9), dd: n(o.dd, 90) || 20, ddAmt: n(o.ddAmt, 1e9), mode: o.mode === "amt" ? "amt" : "pct", pick: BOT_ACCT_PICK.indexOf(o.pick) !== -1 ? o.pick : "", grow: o.grow === true,
+        // Months ahead: "Steps up, as the bot" is what shows while the bot's Step up risk is on, until one is picked here.
+        growPick: o.growPick === true, growStep: o.growStep === true,
+        // Step up risk page: every stGrow % more capital raises the risk by stRise % or stAdd; from the bot's risk or the safe one; over 1 or 3 years.
+        stGrow: n(o.stGrow, UP_GROW_MAX) >= 1 ? o.stGrow : 25, stRise: n(o.stRise, 100) || 25, stAdd: n(o.stAdd, 25), stBy: o.stBy === "amt" ? "amt" : "pct", stBase: o.stBase === "safe" ? "safe" : "bot", stYr: o.stYr === 3 ? 3 : 1 };
     }
     function botAcctSet(k, raw) {
       const t = String(raw).trim().replace(",", "."), o = botAcctUi();
       if (k === "mode") o.mode = raw === "amt" ? "amt" : "pct";
       else if (k === "pick") o.pick = raw;
-      else if (k === "grow") o.grow = raw === "1";
+      else if (k === "grow") { o.grow = raw === "1"; o.growStep = raw === "2"; o.growPick = true; }
+      else if (k === "stBy") o.stBy = raw === "amt" ? "amt" : "pct";
+      else if (k === "stBase") o.stBase = raw === "safe" ? "safe" : "bot";
+      else if (k === "stYr") o.stYr = raw === "3" ? 3 : 1;
       else {
         const x = t === "" ? 0 : Number(t);
         if (!isFinite(x) || x < 0) { toast("A number, please"); renderSignalsTable(); return; }
-        o[k] = k === "dd" ? Math.min(90, Math.max(1, x || 20)) : +(x / botFx()).toFixed(4);   // typed in ₹ or $, kept in USDT
+        if (k === "stGrow" || k === "stRise") { const hi = k === "stGrow" ? UP_GROW_MAX : 100, lo = k === "stGrow" ? 1 : 0; if (!(x > 0) || x < lo || x > hi) { toast((k === "stGrow" ? "Capital growth" : "Risk") + ": " + (lo ? "1" : "above 0") + " to " + hi + "%"); renderSignalsTable(); return; } }
+        o[k] = k === "stGrow" || k === "stRise" ? x : k === "dd" ? Math.min(90, Math.max(1, x || 20)) : +(x / botFx()).toFixed(4);   // typed in ₹ or $, kept in USDT
       }
       state.ui.botAcct = o; save(); renderSignalsTable();
     }
@@ -27384,13 +27418,14 @@
     }
     // Money after 1, 3, 6 and 12 months, how often it is at the goal by then, and how often it falls by half the capital in a year.
     // An empty account stops. grow: the risk follows the balance. kill: how often it passes that fall in 3 months.
-    function botAcctDraws(W, cap, target, grow, kill) {
+    // U: Step up risk, the trades' money being at U.base.
+    function botAcctDraws(W, cap, target, grow, kill, U) {
       const H = [1, 3, 6, 12], at = H.map(h => Math.max(1, Math.round(W.per * h))), fin = H.map(() => []), rnd = botAcctRng(20261224); let half = 0, kills = 0;
       for (let i = 0; i < BOT_ACCT_RUNS; i++) {
         let e = 0, pk = 0, broke = false, hf = false, kl = false, k = 0;
         for (let j = 1; j <= at[3]; j++) {
           const w = W.U[Math.floor(rnd() * W.U.length)];
-          for (let q = 0; q < w.length && !broke; q++) { e += grow && cap > 0 ? w[q] * (cap + e) / cap : w[q]; if (cap > 0 && cap + e <= 0) { e = -cap; broke = true; } if (e > pk) pk = e; if (cap > 0 && pk - e >= (grow ? cap + pk : cap) / 2) hf = true; if (kill > 0 && j <= at[1] && pk - e >= kill - 1e-9) kl = true; }
+          for (let q = 0; q < w.length && !broke; q++) { e += grow && cap > 0 ? w[q] * (cap + e) / cap : U ? w[q] * demoUpRisk(U, demoUpAt(U, cap + e)) / U.base : w[q]; if (cap > 0 && cap + e <= 0) { e = -cap; broke = true; } if (e > pk) pk = e; if (cap > 0 && pk - e >= (grow || U ? cap + pk : cap) / 2) hf = true; if (kill > 0 && j <= at[1] && pk - e >= kill - 1e-9) kl = true; }
           while (k < 4 && at[k] === j) fin[k++].push(e);
         }
         if (hf) half++; if (kl) kills++;
@@ -27459,6 +27494,32 @@
       botSim(x.onItems, c, { coin: o.coin, kill: o.kill, rate: o.rate, lp: x.lp, wallet: botWalletLim(o) });
       botAcctMemo = { key, v };
       return v;
+    }
+    // Step up risk page: each rule on the honest futures (rlSim). k: the strategy's own risk over the account's (one strategy on), as
+    // the bot moves both by the same share; the rules themselves are at the account's risk.
+    let botStepLast = null;
+    function botStepPlans(Z, c, u, cap, on) {
+      const k = on.length === 1 ? (botStratRisk(c, on[0].k) || c.risk) / c.risk : 1, sf = rlSafe(Z, Object.assign({}, u, { cap })), most = BOT_LIMITS.risk[1], safe = Math.min(most, Math.max(BOT_LIMITS.risk[0], sf.f * cap / k));
+      const base = u.stBase === "safe" ? safe : c.risk, add = u.stAdd > 0 ? u.stAdd : base / 4, now = botUpOf(c), H = u.stYr * 12, money = v => botMoney(v);
+      const U = (kind, grow, rise, a) => ({ kind, start: cap, base, step: 1e18, add: a || 0, pct: 0, grow, rise, most: Math.max(base, most) }), mine = U(u.stBy === "amt" ? "growadd" : "growpct", u.stGrow, u.stRise, add);
+      const L = [{ k: "same", l: "Same risk all along", U: U("add", 0, 0, 0) }];
+      const nowU = now ? Object.assign({}, now, { start: cap, base, most: Math.max(base, most) }) : null, liveL = !now ? "" : upByGrow(now.kind) ? upGrowTxt(now, money) : now.kind === "add" ? "+" + money(now.add) + " every " + money(now.step) + " more" : cleanNum(now.pct) + "% of every " + money(now.step) + " step";
+      if (now) L.push({ k: "live", l: "The bot's rule, " + liveL, U: nowU });
+      L.push({ k: "own", l: upGrowTxt(mine, money), U: mine });
+      [["slow", 50, 25], ["even", 25, 25], ["fast", 25, 50]].forEach(([key, g, r]) => { if (mine.kind !== "growpct" || mine.grow !== g || mine.rise !== r) L.push({ k: key, l: upGrowTxt({ kind: "growpct", grow: g, rise: r }, money), U: U("growpct", g, r) }); });
+      L.forEach(y => {
+        y.o = { up: y.U, cap, k, most: Math.max(most, base * k) };
+        const z = rlSim(Z, [H], null, y.o).at[0]; let n = 0; for (let i = 0; i < 200; i++) if (z.q("low", i / 199) >= 0.5) n++;
+        y.bad = cap * z.q("e", 0.1); y.mid = cap * z.q("e", 0.5); y.good = cap * z.q("e", 0.9); y.fall = z.q("low", 0.95); y.half = n / 200;
+        y.steps = demoUpAt(y.U, y.mid); y.end = Math.min(y.o.most, k * demoUpRisk(y.U, y.steps));
+      });
+      return { L, k, safe, base, add, pct: sf.pct, live: liveL };
+    }
+    // A rule of the table as a draft for the bot; from the safe risk, that risk too.
+    function botStepUse(key) {
+      const X = botStepLast, y = X && X.P.L.find(z => z.k === key); if (!y) return;
+      botUpPut(y.U, X.cap, X.P.base !== X.c.risk ? botAcctDraft({ risk: Math.max(BOT_LIMITS.risk[0], Math.floor(X.P.base * 100 + 1e-9) / 100) }, X.c) : null);
+      renderSignalsTable();
     }
     // The plan the pages show: the one tapped, else the goal, else what is safe.
     function botAcctPick(v, u) { return v.plans.find(p => p.k === u.pick) || v.plans.find(p => p.k === "goal") || v.plans.find(p => p.k === "need") || v.plans.find(p => p.k === "safe") || v.plans.find(p => p.k === "now") || null; }
@@ -27804,7 +27865,7 @@
     // When the bot's strategy settings last changed (ms), from the saved versions of bot_settings.json; 0 = not known.
     // Risk, leverage, smallest order, the kill switch and the news window are left out: they change sizes and stops,
     // not which trades it takes or how it exits them.
-    const BOT_FP_SKIP = ["risk", "tlRisk", "fibRisk", "trendRisk", "killFrom", "killR", "newsMin", "maxLev", "minOrderX", "upMode", "upStart", "upStep", "upAdd", "upPct", "upFrom"];
+    const BOT_FP_SKIP = ["risk", "tlRisk", "fibRisk", "trendRisk", "killFrom", "killR", "newsMin", "maxLev", "minOrderX", "upMode", "upStart", "upStep", "upAdd", "upPct", "upFrom", "upGrow", "upRise"];
     function botFp(set) {
       const o = {};
       Object.keys(set || {}).sort().forEach(k => { if (BOT_FP_SKIP.indexOf(k) !== -1) return; o[k] = k === "custom" && Array.isArray(set[k]) ? set[k].map(x => x && x.bot ? Object.assign({}, x.bot, { risk: 0 }) : x) : set[k]; });
@@ -32249,14 +32310,14 @@
     // [lowest, highest, step, whole number] - the same as coindcx_live.SETTINGS
     const BOT_LIMITS = {
       risk: [0.1, 25, 0.1], maxLev: [1, 50, 1, 1], minOrderX: [1, 10, 0.5], maxOpen: [0, 50, 1, 1], killR: [0, 100, 1], maxSidePerDay: [0, 50, 1, 1], maxPerHour: [0, 50, 1, 1], maxPer4h: [0, 50, 1, 1], maxPerDay: [0, 100, 1, 1], newsMin: [0, 120, 1, 1],
-      upStart: [0, 1e6, 1], upStep: [0, 1e6, 1], upAdd: [0, 25, 0.1], upPct: [0, 100, 0.5],
+      upStart: [0, 1e6, 1], upStep: [0, 1e6, 1], upAdd: [0, 25, 0.1], upPct: [0, 100, 0.5], upGrow: [0, 1000, 1], upRise: [0, 100, 0.5],
       tlRisk: [0, 25, 0.1], fibRisk: [0, 25, 0.1], trendRisk: [0, 25, 0.1],
       slGap: [0.1, 10, 0.05], tgt: [0.5, 10, 0.25], step: [0.05, 5, 0.05], gap: [0.05, 5, 0.05], shAt: [0, 10, 0.25], shTo: [-0.9, 10, 0.05], fillDays: [1, 60, 1, 1],
       fibFlat: [0.1, 20, 0.1], fibSlGap: [0.1, 10, 0.05], fibEarly: [0, 2, 0.01], fibTgt: [0.5, 10, 0.25], fibStep: [0.05, 5, 0.05], fibGap: [0.05, 5, 0.05], fibShAt: [0, 10, 0.25], fibShTo: [-0.9, 10, 0.05], fibHold: [0, 60, 1, 1],
       trendEarly: [0, 2, 0.01], trendTgt: [0.5, 10, 0.25], trendStep: [0.05, 5, 0.05], trendGap: [0.05, 5, 0.05], trendShAt: [0, 10, 0.25], trendShTo: [-0.9, 10, 0.05]
     };
     const BOT_BOOLS = ["breaks", "fib", "trend", "touches"];
-    const BOT_CHOICES = { brSl: [["wick_body", "Wick or body"], ["alert", "Alert's own SL"]], trendTf: [["4h", "4h candles"], ["1d", "The day"]], upMode: [["off", "off"], ["add", "Add an amount"], ["pct", "% of the step"]] };
+    const BOT_CHOICES = { brSl: [["wick_body", "Wick or body"], ["alert", "Alert's own SL"]], trendTf: [["4h", "4h candles"], ["1d", "The day"]], upMode: [["off", "off"], ["add", "Add an amount"], ["pct", "% of the step"], ["growadd", "By % growth, add an amount"], ["growpct", "By % growth, add a %"]] };
     // Each setup's exits together: the SL shift goes below the level that triggers it, and that level under the first target.
     const BOT_EXIT_GROUPS = [["TL trades", "tgt", "shAt", "shTo"], ["1D fib", "fibTgt", "fibShAt", "fibShTo"], ["TL with BTC trend", "trendTgt", "trendShAt", "trendShTo"]];
     const BOT_SET_KEYS = Object.keys(BOT_LIMITS).concat(BOT_BOOLS, Object.keys(BOT_CHOICES), ["fibLevels", "killFrom", "upFrom", "custom"]);
@@ -32266,7 +32327,7 @@
     // The form: the account, then each strategy (its on / off is on its card, BOT_STRATS). [key, label, unit, help]
     // What an account setting does depends on its value: botLimitHelp.
     const BOT_FIELDS = [
-      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade"], ["upMode", "Step up risk"], ["upStart", "Step up from a capital of"], ["upStep", "Step up every"], ["upAdd", "Step up adds"], ["upPct", "Step up to", "% of the step"], ["minOrderX", "Smallest order may risk", "x"], ["maxLev", "Max leverage", "x"],
+      { g: "Account (every strategy)", k: "money", f: [["risk", "Risk a trade"], ["upMode", "Step up risk"], ["upStart", "Step up from a capital of"], ["upStep", "Step up every"], ["upAdd", "Step up adds"], ["upPct", "Step up to", "% of the step"], ["upGrow", "Step up every", "% growth"], ["upRise", "Step up raises the risk", "%"], ["minOrderX", "Smallest order may risk", "x"], ["maxLev", "Max leverage", "x"],
         ["killR", "Kill switch", "R"], ["newsMin", "No new trade near news", "min"], ["maxOpen", "Max open at once"],
         ["maxPerHour", "Max trades, an hour"], ["maxPer4h", "Max trades, 4 hours"], ["maxPerDay", "Max trades, a day"], ["maxSidePerDay", "Max buys / sells a day"]] },
       { g: "TL breaks", k: "tl", f: [["tlRisk", "Risk a trade", "", "Empty = the account's risk"], ["touches", "Touches off the trend (1h confirm)"], ["brSl", "Break SL"], ["slGap", "SL at least", "% past entry", "The wick or body stop. The with-trend setup uses it too"],
@@ -32674,13 +32735,14 @@
     function botFormErrs() {
       const w = botWanted(true), out = [];
       Object.keys(botDraftSet()).forEach(k => { const v = botDraftSet()[k]; if (v !== null) { const e = botSetErr(k, v); if (e) out.push([[k], BOT_LABEL[k] + ": " + e]); } });
-      if (w.cfg.upMode !== "off") { const k = w.cfg.upMode === "add" ? "upAdd" : "upPct"; ["upStart", "upStep", k].forEach(x => { if (!(w.cfg[x] > 0) && !out.some(e => e[0][0] === x)) out.push([[x], BOT_LABEL[x] + ": above 0"]); }); }
+      if (w.cfg.upMode !== "off") { (upByGrow(w.cfg.upMode) ? ["upStart", "upGrow", w.cfg.upMode === "growadd" ? "upAdd" : "upRise"] : ["upStart", "upStep", w.cfg.upMode === "add" ? "upAdd" : "upPct"]).forEach(x => { if (!(w.cfg[x] > 0) && !out.some(e => e[0][0] === x)) out.push([[x], BOT_LABEL[x] + ": above 0"]); }); if (upByGrow(w.cfg.upMode) && w.cfg.upGrow > 0 && w.cfg.upGrow < 1) out.push([["upGrow"], BOT_LABEL.upGrow + ": 1% or more"]); }
       return out.concat(botGroupErrs(w.cfg));
     }
     // Lines "Risk a trade: $1.00 → $2.00" between what is saved and what would be.
     function botChanges(from, to) {
-      const out = [];
-      BOT_SET_KEYS.forEach(k => { if (k === "upFrom" || k === "killFrom" && from.killFrom === to.killFrom) return; if (JSON.stringify(from[k]) !== JSON.stringify(to[k])) out.push(BOT_LABEL[k] ? BOT_LABEL[k] + ": " + botVal(k, from[k]) + " → " + botVal(k, to[k]) : "Kill switch counted from: " + botVal(k, to[k])); });
+      // Step up risk names only what the new rule reads: a growth rule with "every ₹5,000" in the list would mislead.
+      const out = [], idle = k => /^up(Start|Step|Add|Pct|Grow|Rise)$/.test(k) && ({ add: ["upStart", "upStep", "upAdd"], pct: ["upStart", "upStep", "upPct"], growadd: ["upStart", "upGrow", "upAdd"], growpct: ["upStart", "upGrow", "upRise"] }[to.upMode] || []).indexOf(k) === -1;
+      BOT_SET_KEYS.forEach(k => { if (idle(k) || k === "upFrom" || k === "killFrom" && from.killFrom === to.killFrom) return; if (JSON.stringify(from[k]) !== JSON.stringify(to[k])) out.push(BOT_LABEL[k] ? BOT_LABEL[k] + ": " + botVal(k, from[k]) + " → " + botVal(k, to[k]) : "Kill switch counted from: " + botVal(k, to[k])); });
       return out;
     }
     async function botSetSave() {
@@ -32863,26 +32925,42 @@
     // ---- Step up risk in the bot (v.407, lakky 2026-12-25: "also add setup risk in live bot"): the Demo account's rule
     // (demoUpRisk) on real trades. Capital = upStart + what the bot's trades closed since upFrom made (coindcx_live.stepped), so money
     // you add or take out does not move it. Turning it on takes today's wallet as the start; a new start counts from now.
-    const BOT_UP_KEYS = ["upMode", "upStart", "upStep", "upAdd", "upPct", "upFrom"];
+    const BOT_UP_KEYS = ["upMode", "upStart", "upStep", "upAdd", "upPct", "upFrom", "upGrow", "upRise"];
     // The rule of a config as the Demo's (fx: in that currency), or null while off or a number is missing.
     function botUpOf(c, fx) {
       const f = fx || 1;
-      return (c.upMode === "add" || c.upMode === "pct") && c.upStart > 0 && c.upStep > 0 ? { kind: c.upMode, start: c.upStart * f, base: c.risk * f, step: c.upStep * f, add: c.upAdd * f, pct: c.upPct, most: Math.max(c.risk, BOT_LIMITS.risk[1]) * f } : null;
+      return UP_KINDS.indexOf(c.upMode) !== -1 && c.upStart > 0 && (upByGrow(c.upMode) ? c.upGrow >= 1 : c.upStep > 0) ? { kind: c.upMode, start: c.upStart * f, base: c.risk * f, step: c.upStep * f, add: c.upAdd * f, pct: c.upPct, grow: c.upGrow, rise: c.upRise, most: Math.max(c.risk, BOT_LIMITS.risk[1]) * f } : null;
+    }
+    const botUpRnd = v => { const fx = botFx(), x = v * fx; return +((x >= 20 ? Math.round(x) : +x.toFixed(2)) / fx).toFixed(6); };
+    // What a kind still needs a number for, from the start and the risk: half the start, a quarter of the risk, 25%.
+    function botUpFill(d, w) {
+      const v = k => k in d ? d[k] : w[k], start = v("upStart") > 0 ? v("upStart") : botUpRnd((botWallet() || {}).v || w.risk * 50);
+      const def = { upStart: start, upStep: botUpRnd(start / 2), upAdd: Math.min(botUpRnd(w.risk / 4), BOT_LIMITS.upAdd[1]), upPct: Math.min(100, +(w.risk / start * 100).toFixed(2)), upGrow: 25, upRise: 25 };
+      Object.keys(def).forEach(k => { if (!(v(k) > 0)) d[k] = def[k]; });
+      return d;
     }
     function botUpSet(mode) {
-      const d = Object.assign({}, botDraftSet()), w = botWanted(true).cfg, sv = botWanted(false).cfg, fx = botFx(), rnd = v => { const x = v * fx; return +((x >= 20 ? Math.round(x) : +x.toFixed(2)) / fx).toFixed(6); };
-      if (mode === "off" || w.upMode !== "off") d.upMode = mode;
-      else if (sv.upMode !== "off") { BOT_UP_KEYS.forEach(k => { d[k] = sv[k]; }); d.upMode = mode; }  // off and on again before a Save: as it was
+      const d = Object.assign({}, botDraftSet()), w = botWanted(true).cfg, sv = botWanted(false).cfg;
+      if (mode === "off") d.upMode = mode;
+      else if (w.upMode !== "off") { d.upMode = mode; botUpFill(d, w); }
+      else if (sv.upMode !== "off") { BOT_UP_KEYS.forEach(k => { d[k] = sv[k]; }); d.upMode = mode; botUpFill(d, w); }  // off and on again before a Save: as it was
       else {
-        const start = rnd((botWallet() || {}).v || w.risk * 50);
-        Object.assign(d, { upMode: mode, upStart: start, upStep: rnd(start / 2), upAdd: Math.min(rnd(w.risk / 4), BOT_LIMITS.upAdd[1]), upPct: Math.min(100, +(w.risk / start * 100).toFixed(2)), upFrom: Math.floor(Date.now() / 1000) });
+        BOT_UP_KEYS.forEach(k => { d[k] = 0; }); d.upMode = mode; botUpFill(d, w); d.upFrom = Math.floor(Date.now() / 1000);
       }
       botDraftSave(d); botSetMemo = null; save(); renderBotSettings();
+    }
+    // A rule picked elsewhere (Demo account, Account manager) as a draft: from today's wallet, counted from now. R: money in USDT.
+    // Numbers outside the bot's limits are kept inside them. risk: a new risk a trade too.
+    function botUpPut(R, cap, risk) {
+      const d = Object.assign({}, botDraftSet()), wal = (botWallet() || {}).v, lim = (k, v) => v > 0 && isFinite(v) ? +Math.min(BOT_LIMITS[k][1], v).toFixed(6) : 0;
+      Object.assign(d, { upMode: R.kind, upStart: lim("upStart", wal > 0 ? wal : cap || 0), upStep: lim("upStep", R.step), upAdd: lim("upAdd", R.add), upPct: lim("upPct", R.pct), upGrow: lim("upGrow", R.grow), upRise: lim("upRise", R.rise), upFrom: Math.floor(Date.now() / 1000) }, risk || {});
+      botUpFill(d, botWanted(true).cfg);
+      botDraftSave(d); botSetMemo = null; save(); toast("Put in Settings → Auto trade as a draft. Press Save to bot there to send it");
     }
     function botUpNum(k, raw) {
       const x = Number(String(raw).trim().replace(",", ".") || NaN), d = Object.assign({}, botDraftSet());
       if (!isFinite(x)) { toast(BOT_LABEL[k] + ": a number"); renderBotSettings(); return; }
-      d[k] = k === "upPct" ? x : +(x / botFx()).toFixed(6);
+      d[k] = /^up(Pct|Grow|Rise)$/.test(k) ? x : +(x / botFx()).toFixed(6);
       if (k === "upStart") d.upFrom = Math.floor(Date.now() / 1000);
       botDraftSave(d); botSetMemo = null; save(); renderBotSettings();
     }
@@ -32890,9 +32968,9 @@
       const c = w.cfg, on = c.upMode !== "off", cur = viewCur(), sym = esc(curSym(cur)), fx = botFx(), wal = botWallet(), U = botUpOf(c, fx), l = state.ui.botLive, st = l && l.step;
       const btn = (k, t) => '<button type="button" data-botup="' + k + '" class="' + botSegCls(c.upMode === k) + '" onclick="botUpSet(\'' + k + '\')">' + t + '</button>';
       const box = (k, m) => '<span class="bl-in"><input type="number" inputmode="decimal" min="0" step="any" data-botfield="' + k + '" aria-label="' + esc(BOT_LABEL[k]) + '" value="' + (c[k] > 0 ? +(c[k] * (m ? fx : 1)).toFixed(2) : '') + '" onchange="botUpNum(\'' + k + '\',this.value)" class="bg-[#070A11] border border-terminal-border rounded px-2 py-1 text-white font-mono w-24' + (errKeys[k] ? ' border-rose-500' : k in draft ? ' border-amber-500' : '') + '"></span>';
-      let ctl = botSeg(btn('off', 'Off') + btn('add', 'Add an amount') + btn('pct', '% of the step'));
+      let ctl = botSeg(btn('off', 'Off') + btn('add', 'Add an amount') + btn('pct', '% of the step') + '<button type="button" data-botup="grow" class="' + botSegCls(upByGrow(c.upMode)) + '" onclick="' + (upByGrow(c.upMode) ? 'void 0' : "botUpSet('growpct')") + '">By % growth</button>');
       const part = (t, k, m, end) => '<span class="inline-flex items-center gap-1.5 whitespace-nowrap">' + t + box(k, m) + (end || '') + '</span>';
-      if (on) ctl += '<span class="flex flex-wrap items-center gap-1.5 text-slate-400">' + part('from ' + sym, 'upStart', 1) + part('every ' + sym, 'upStep', 1, 'more,') + (c.upMode === 'add' ? part('add ' + sym, 'upAdd', 1) : part('risk', 'upPct', 0, '%')) + '</span>';
+      if (on) ctl += '<span class="flex flex-wrap items-center gap-1.5 text-slate-400">' + part('from ' + sym, 'upStart', 1) + (upByGrow(c.upMode) ? part('every', 'upGrow', 0, '% more,') + part('raise the risk by', c.upMode === 'growadd' ? 'upAdd' : 'upRise', c.upMode === 'growadd' ? 1 : 0, botSeg(btn('growpct', '%') + btn('growadd', sym))) : part('every ' + sym, 'upStep', 1, 'more,') + (c.upMode === 'add' ? part('add ' + sym, 'upAdd', 1) : part('risk', 'upPct', 0, '%'))) + '</span>';
       const say = !on ? 'Off: the same risk, whatever your capital. On: it goes up as your capital grows.'
         : (U ? demoUpSay({ up: U, cur }).replace(/<\/?b>/g, '') : 'Fill in the boxes.') + ' Capital = the start plus what the bot\'s trades make from now on. Never over ' + botMoney(BOT_LIMITS.risk[1]) + ' a trade.'
           + (st && !BOT_UP_KEYS.some(k => k in draft) ? ' Now: ' + botMoney(st.capital) + ' capital, ' + botMoney(st.risk) + ' a trade.' : '') + (wal && Math.abs(wal.v - c.upStart) > c.upStart * 0.2 && !(st && !('upStart' in draft)) ? ' Your CoinDCX wallet has ' + botMoney(wal.v) + '.' : '');
@@ -33743,6 +33821,7 @@
     // What's new: one entry per version, newest first. Every update adds one
     // here, with the same version as <meta name="app-version"> (the test checks).
     const CHANGELOG = [
+      { v: '2026-12-31.475', pr: 378, title: 'Step up risk by % growth, and an honest answer on it', pts: ['Step up risk has a new way, By % growth: every 25% more capital raises the risk by 25%, or by an amount such as ₹50. Any numbers you like. In the Demo account and in the live bot (Settings → Auto trade → Risk and limits).', 'Auto trade → Account manager → Step up risk: what your rule would really make in 1 or 3 years against the same risk all along, with the bad falls. It uses the honest average, not the backtest.', 'The live bot stays as it is until you pick one and press Save to bot.'] },
       { v: '2026-12-31.474', pr: 377, title: 'Save up to 10 strategies', pts: ['Signals → Saved: 10 strategies on Fib and 10 on Trendline in each market (it was 5). Yours stay where they are.', 'A new empty place shows up once five are used. Compare still holds up to 6 columns at a time.'] },
       { v: '2026-12-31.473', pr: 376, title: 'Best settings: "Yours now" is really yours', pts: ['Fixed: with options ticked under What may change, Best settings showed the first ticked option as your setting (Exit at 1.5R while you had 2.5R), so "Yours now" and its Net R did not match Compare. It now reads your own settings. Search again to see it.'] },
       { v: '2026-12-31.472', pr: 374, title: 'Best settings alerts on your phone', pts: ['With Phone Alerts on, your phone tells you when a Best settings search starts, when it is complete (with the best mix), and when it fails, is stopped or is cut off. Run every way sends one at the start and one at the end.', 'If you close or refresh the page, the alert comes at once. If the browser dies or the laptop sleeps, it comes in about 15 minutes.', 'Turn it off under Settings → Connections → Phone Alerts → Best settings searches.'] },
@@ -36280,7 +36359,7 @@
     const PL_BOTG = ['Live bot', 'Backtest', 'Account manager'];
     const PL_BOT = [['now', 'Now', 0], ['past', 'Past trades', 0], ['strats', 'Strategies', 0], ['seen', 'Activity', 0], ['skip', 'Skipped', 0], ['lvb', 'Against the backtest', 0], ['vs', 'Trade by trade', 0], ['dd', 'Drawdown alert', 0],
       ['res', 'Result', 1], ['sets', 'Setups', 1], ['months', 'Months', 1], ['trades', 'Trades', 1], ['lp', 'Losing phase', 1], ['rules', 'Rules and limits', 1], ['recent', 'Recent alerts', 1], ['block', 'What blocks trades', 1],
-      ['real', 'Realistic answer', 2], ['plan', 'What to risk', 2], ['worst', 'Worst cases', 2], ['ahead', 'Months ahead', 2], ['part', 'Each strategy', 2], ['sweep', 'Stops and exits', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
+      ['real', 'Realistic answer', 2], ['plan', 'What to risk', 2], ['step', 'Step up risk', 2], ['worst', 'Worst cases', 2], ['ahead', 'Months ahead', 2], ['part', 'Each strategy', 2], ['sweep', 'Stops and exits', 2]].map(x => ({ k: x[0], l: x[1], g: x[2] }));
     const plDayEnd = () => dayCutoff() ? hhmm(dayCutoff()) + ' IST' : 'midnight';
     const plWarn = (t, id) => '<p class="pl-warn"' + (id ? ' id="' + id + '"' : '') + '>' + t + '</p>', plLinkBtn = (t, fn) => '<button type="button" class="pl-a" onclick="' + fn + '">' + t + '</button>';
     // A number that is money or R, green or red by its sign.
@@ -36345,7 +36424,7 @@
         const x = X(), v = botAcctPlans(x, c, u, o), p = botAcctPick(v, u); botAcctLast = { a: p && p.a, c, u, plans: v.plans, v };
         const ctl = top() + (noAsk ? '' : ask()); if (!p) return { q, ctl, a: x.waitN || x.botWaiting ? none(x) : ['', 'Too few trades', ': it needs at least 2 closed trades in this period.'] };
         const pick = '<div class="bot-in" id="botAcctPick"><span>Show</span><div class="pl-seg sm">' + v.plans.map(y => plChip(y === p, (y.k === 'need' ? 'My goal with ' + M(y.cash) : PLN[y.k]) + ', ' + M(y.risk) + ' a trade', "botAcctSet('pick','" + y.k + "')", 'data-botpick="' + y.k + '" aria-pressed="' + (y === p) + '"')).join('') + '</div></div>';
-        const base = 'Played with ' + (p.cash > 0 ? M(p.cash) + ' of capital and ' : '') + M(p.risk) + ' at risk a trade' + (BOT_STRATS.some(s => c[s.risk] > 0) ? ' (some strategies on their own)' : '') + ': ' + cxInt(p.a.n) + ' closed trades over ' + cxInt(v.days) + ' days, fees in' + (p.left ? ', ' + cxInt(p.left) + ' more could not be sent (no free money, or the smallest order is too big)' : '') + '. This is the backtest, not a promise. Looking here changes nothing on the bot.';
+        const base = 'Played with ' + (p.cash > 0 ? M(p.cash) + ' of capital and ' : '') + M(p.risk) + ' at risk a trade' + (BOT_STRATS.some(s => c[s.risk] > 0) ? ' (some strategies on their own)' : '') + ': ' + cxInt(p.a.n) + ' closed trades over ' + cxInt(v.days) + ' days, fees in' + (botUpOf(c) ? ', one risk all along (the bot steps it up: see Step up risk)' : '') + (p.left ? ', ' + cxInt(p.left) + ' more could not be sent (no free money, or the smallest order is too big)' : '') + '. This is the backtest, not a promise. Looking here changes nothing on the bot.';
         return { q, ctl: ctl + pick, note: v.days < 90 || p.a.n < 60 ? [{ id: 'botAcctThin', t: 'Only ' + v.days + ' days and ' + p.a.n + ' trades: the worst cases here are probably too kind. Pick a longer Period (All) for a safer read.' }] : '', ...fn(v, p, x, base, ctl, pick) };
       };
       // The one-line answer to "what do I need for this much a month", and what stands beside it.
@@ -36562,6 +36641,32 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           if (Z.n < 20 || rlEarly(got)) return { q: 'Can it make the money you want?', ctl: top1, a: rlEarly(got) ? ['', 'Reading prices', ': the answer comes once they are in.'] : ['', 'Too few trades', ': ' + Z.n + ' with a result, and an honest answer needs at least 20.'] };
           const v = rlViews(Z, got, u, true)[k](); return Object.assign(v, { ctl: top1 + (k === 'money' ? '' : v.ctl || '') });
         },
+        // Step up risk (lakky, 2026-12-31: "in account manager also consider that and give a realistic answer"): the honest futures of
+        // Realistic answer, played on the capital with one rule after another.
+        step() {
+          const q = 'Should the risk go up as the account grows?', wal = botWallet(), cap = u.cap || (wal && wal.v) || 0, got = rlBotTrades(S, c, o), Z = rlGet('bot', got), w = rlWarn(Z, got), warnH = w ? '<div class="bot-warns">' + w + '</div>' : '', chipS = (k, v, on, l) => plChip(on, l, "botAcctSet('" + k + "','" + v + "')", 'data-botst="' + k + '-' + v + '" aria-pressed="' + on + '"');
+          if (!got.on) return { q, ctl: rlAsk(u, 1), a: ['', 'No strategy is on', ': add one from a saved slot and this answers for it.'] };
+          if (Z.n < 20 || rlEarly(got)) return { q, ctl: rlAsk(u, 1) + warnH, a: rlEarly(got) ? ['', 'Reading prices', ': the answer comes once they are in.'] : ['', 'Too few trades', ': ' + Z.n + ' with a result, and an honest answer needs at least 20.'] };
+          if (!(cap > 0)) return { q, ctl: rlAsk(u, 1) + warnH, a: ['Type your ', 'capital', ' above.'] };
+          if (!(Z.h > 0)) return { q, ctl: rlAsk(u, 1) + warnH, a: ['No. ', 'This makes nothing after real costs', ', so a bigger risk only loses more.'] };
+          const P = botStepPlans(Z, c, u, cap, S.filter(s => !s.gone && s.on && o.off.indexOf(s.k) === -1)), same = P.L[0], own = P.L.find(y => y.k === 'own'), yr = cxN(u.stYr, 'year'), pp = v => (v * 100).toFixed(0) + '%', rk = v => M(v * P.k), amt = u.stBy === 'amt';
+          botStepLast = { P, c, cap };
+          const inp1 = (k, v, w1) => '<input type="number" step="any" min="0" inputmode="decimal" data-botacct="' + k + '" aria-label="' + { stGrow: 'Capital growth, %', stRise: 'Risk up, %', stAdd: 'Risk up, amount' }[k] + '" value="' + v + '" onchange="botAcctSet(\'' + k + '\',this.value)" style="width:' + w1 + 'px">';
+          const ctl = rlAsk(u, 1) + '<div class="bot-in" id="botStepIn"><label>Every ' + inp1('stGrow', +u.stGrow.toFixed(2), 74) + '<span>% more capital</span></label><label>raise the risk by ' + (amt ? inp1('stAdd', +(P.add * botFx()).toFixed(2), 84) : inp1('stRise', +u.stRise.toFixed(2), 74)) + '</label><div class="pl-seg sm">' + chipS('stBy', 'pct', !amt, '%') + chipS('stBy', 'amt', amt, esc(cur)) + '</div></div>'
+            + '<div class="bot-in"><span>Start at</span><div class="pl-seg sm">' + chipS('stBase', 'bot', u.stBase === 'bot', 'The bot\'s risk, ' + rk(c.risk)) + chipS('stBase', 'safe', u.stBase === 'safe', 'The safe risk, ' + rk(P.safe)) + '</div><span>Over</span><div class="pl-seg sm">' + chipS('stYr', '1', u.stYr === 1, '1 year') + chipS('stYr', '3', u.stYr === 3, '3 years') + '</div></div>' + warnH;
+          const gain = own.mid - same.mid, more = own.fall - same.fall, dip = P.pct / 100, best = P.L.filter(y => y.fall <= dip + 1e-9).sort((y, z) => z.mid - y.mid)[0], first = rlSim(Z, [36], null, Object.assign({}, own.o, { goals: [demoUpLvl(own.U, 1) / cap] })).hit[0], never = !own.steps;
+          // The fall comes before the money: a rule on a risk that is already too big is a no, however much its middle run makes.
+          const mid = M(cap) + ' becomes about ' + M(own.mid) + ' in ' + yr + ' with your rule, ' + M(same.mid) + ' with the same risk all along', falls = 'A bad fall (1 in 20) is ' + pp(own.fall) + ' with it and ' + pp(same.fall) + ' without; you accept ' + pp(dip) + '.';
+          const a = u.stBase === 'bot' && same.fall > dip ? ['Not yet: ', rk(c.risk) + ' a trade is already too much for ' + M(cap), '. A bad fall (1 in 20) takes ' + pp(same.fall) + ' of it in ' + yr + ' with no steps at all, and you accept ' + pp(dip) + '. About ' + rk(P.safe) + ' a trade is safe: start there, then let it step up.']
+            : own.fall > dip && more > 0.05 ? ['Too fast: ', 'a bad fall grows from ' + pp(same.fall) + ' to ' + pp(own.fall), ', and you accept ' + pp(dip) + '. Raise it slower. ' + mid + '.']
+              : never || Math.abs(gain) < cap * 0.03 ? ['Little changes in ' + yr + ': ', mid, never ? ', since the middle run does not reach the first step (' + M(demoUpLvl(own.U, 1)) + '). ' + falls : '. ' + falls]
+                : [gain > 0 ? 'Yes, it earns more: ' : 'No, it earns less: ', mid, '. ' + falls];
+          return { q, ctl, a,
+            wide: 1, main: plTbl([['Rule', 0, '', 'w2'], ['Bad (1 in 10)', 1], ['Middle', 1], ['Good (1 in 10)', 1], ['Risk a trade by then', 1], ['Bad fall (1 in 20)', 1], ['Loses half', 1], ['', 1]], P.L.map(y => ({ cls: y === own ? 'on' : '', attr: 'data-botstep="' + y.k + '"', cells: ['<b>' + esc(y.l) + '</b>' + (y === own ? ' <span class="bk-tag">yours</span>' : '') + (y === best ? ' <span class="bk-tag">most inside your dip</span>' : ''), plTo(y.bad - cap, M(y.bad)), '<b>' + plTo(y.mid - cap, M(y.mid)) + '</b>', plTo(y.good - cap, M(y.good)), M(y.end), '<span class="' + (y.fall > dip ? 'pl-neg' : '') + '">−' + pp(y.fall) + '</span>', '<span class="' + (y.half > 0.05 ? 'pl-neg' : '') + '">' + pp(y.half) + '</span>', y.k === 'same' || y.k === 'live' ? '' : '<button type="button" class="pl-btn" data-botstepuse="' + y.k + '" onclick="botStepUse(\'' + y.k + '\')">Use</button>'] })), { id: 'botStepT', cls: 'pl-stack t1 vt vt-9', whole: 1 }),
+            facts: [cxF('First step', M(demoUpLvl(own.U, 1)), 'then ' + rk(demoUpRisk(own.U, 1)) + ' a trade; the middle run is there in ' + rlT(first.mid), '', 'botStepFirst'), cxF('Live bot now', P.live ? 'On' : 'Off', P.live ? esc(P.live) : 'the same risk all along', '', 'botStepLive'), cxF('Safe risk', rk(P.safe), 'a 1 in 20 bad year stays inside ' + P.pct.toFixed(0) + '% of ' + M(cap), '', 'botStepSafe'), cxF('The bot\'s limit', M(BOT_LIMITS.risk[1]) + ' a trade', 'the risk stops growing there')],
+            note: c.risk * P.k < BOT_LIMITS.risk[0] || P.safe * P.k < BOT_LIMITS.risk[0] ? [{ t: 'The bot\'s smallest risk is ' + M(BOT_LIMITS.risk[0]) + ' a trade, more than this capital can safely carry.' }] : '',
+            how: 'The Period button changes nothing here. Each trade earns the honest average (' + cxR(Z.h, 2) + '), ' + rlHonest(Z) + ', not the backtest\'s. ' + cxInt(RL_RUNS) + ' futures built from real 8-week stretches, the losing ones too, the same ones for every rule. Each step is that much over the step before, and the risk goes back down when the capital does, never under where it started. Bad fall = the deepest fall from a high, in % of that high. Every trade is taken to fit the wallet; tax is not counted. Use = a draft in Settings → Auto trade: nothing goes to the live bot until you press Save to bot there.' };
+        },
         plan: ac('How much should the bot risk a trade?', (v, p, x, base, ctl0, pick) => {
           const g = v.goal, K = [['plans', 'Plans']].concat(g ? [['bad', 'If a bad stretch hits'], ['odds', 'Chances']] : []), k = vwSub('botPlan', K), seg = K.length > 1 ? vwSeg('bot', 'botPlan', K, k) : '', ctl = ctl0 + seg;
           if (k === 'bad') return { ctl, a: ['A goal of ', M(g.target) + ' a month', ' (' + M(g.yr) + ' a year) asks for ' + M(g.cap) + ' of capital and ' + M(g.risk) + ' at risk a trade.'],
@@ -36582,8 +36687,8 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
             facts: [cxF('Margin at most', M(mg.peak), mg.most + ' trades and orders at once' + (cap > 0 ? ', of ' + M(cap) + (p.left ? '; ' + cxInt(p.left) + ' trades did not fit' : '') : ''), '', 'botAcctMargin'), p.draws.half != null ? cxF('Falls by half the capital', pc(p.draws.half), 'chance in a year', p.draws.half > 0.05 ? 'neg' : '', 'botAcctHalf') : null].concat(a.killUsd > 0 ? [cxF('Kill switch, ' + c.killR + 'R', M(a.killUsd), 'under the best point', '', 'botAcctKill'), cxF('In this period', a.killHist ? 'It would have tripped' : 'Not hit', 'the worst dip was ' + M(a.dd), a.killHist ? 'neg' : ''), cxF('In the next 3 months', pc(a.killProb), 'chance it trips', a.killProb > 0.15 ? 'neg' : '')] : [cxF('Kill switch', 'Off', '', '', 'botAcctKill')]).filter(Boolean), how: base + ' The kill switch is left out of these trades, so the worst cases are whole.' };
         }),
         ahead: ac(u.target > 0 ? 'Can I make ' + M(u.target) + ' a month?' : 'Where could the account be?', (v, p, x, base, ctl0, pick) => {
-          const cap = p.cash, canGrow = cap > 0 && !p.over, grow = canGrow && u.grow, D = grow ? botAcctDraws(p.W, cap, u.target, true) : p.draws, F = w => cap > 0 ? '<b>' + M(cap + w) + '</b> <span class="pl-cs">' + Sg(w) + '</span>' : '<b>' + plTo(w, Sg(w)) + '</b>';
-          return { a: goalSay(v), facts: goalFacts(v), ctl: ctl0 + pick + (canGrow ? '<div class="bot-in" id="botAcctGrow"><span>Profits</span><div class="pl-seg sm">' + [[0, 'Same risk all along'], [1, 'Left in, the risk grows with them']].map(y => plChip(!!y[0] === grow, y[1], "botAcctSet('grow','" + y[0] + "')", 'data-botgrow="' + y[0] + '" aria-pressed="' + (!!y[0] === grow) + '"')).join('') + '</div></div>' : ''),
+          const cap = p.cash, canGrow = cap > 0 && !p.over, U0 = cap > 0 ? botUpOf(c) : null, stp = !!U0 && (u.growPick ? u.growStep : true), grow = canGrow && !stp && u.grow, D = stp ? botAcctDraws(p.W, cap, u.target, false, 0, Object.assign({}, U0, { start: cap, base: p.risk, most: Math.max(p.risk, BOT_LIMITS.risk[1]) })) : grow ? botAcctDraws(p.W, cap, u.target, true) : p.draws, F = w => cap > 0 ? '<b>' + M(cap + w) + '</b> <span class="pl-cs">' + Sg(w) + '</span>' : '<b>' + plTo(w, Sg(w)) + '</b>';
+          return { a: goalSay(v), facts: goalFacts(v), ctl: ctl0 + pick + (canGrow || U0 ? '<div class="bot-in" id="botAcctGrow"><span>Profits</span><div class="pl-seg sm">' + [[0, 'Same risk all along']].concat(canGrow ? [[1, 'Left in, the risk grows with them']] : [], U0 ? [[2, 'Steps up, as the bot does']] : []).map(y => { const on = y[0] === (stp ? 2 : grow ? 1 : 0); return plChip(on, y[1], "botAcctSet('grow','" + y[0] + "')", 'data-botgrow="' + y[0] + '" aria-pressed="' + on + '"'); }).join('') + '</div></div>' : ''),
             main: plTbl([['After'], ['Bad (1 in 5)', 1], ['Middle', 1], ['Good (1 in 5)', 1]].concat(u.target > 0 ? [['Your goal', 1], ['Chance', 1]] : [['Ends in a loss', 1]]), D.rows.map(y => ({ attr: 'data-botahead="' + y.h + '"', cells: ['<b>' + y.h + ' month' + (y.h > 1 ? 's' : '') + '</b>', F(y.bad), F(y.avg), F(y.good)].concat(u.target > 0 ? [F(u.target * y.h), '<b class="' + (y.hit >= 0.6 ? 'pl-pos' : y.hit < 0.4 ? 'pl-neg' : '') + '">' + pc(y.hit) + '</b>'] : [pc(y.loss)]) })), { id: 'botAcctProj', cls: 'pl-stack t1 vt vt-9' }),
             how: 'The table is "' + p.label + '": ' + cxInt(BOT_ACCT_RUNS) + ' random mixes of the period\'s weeks. Chance = how many are at the goal by then; fewer than half the months reach the average, a few big ones make it. Least capital = what keeps a bad stretch inside the dip you accept, with room for the margin. ' + base };
         }),
@@ -36663,7 +36768,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
       }).catch(e => { rlOld.err = String(e && e.message || e); }).finally(() => { rlOld.busy = false; rlOld.at = Date.now(); renderSignalsTable(); });
     }
     // Realistic is on screen (its section, or its page in Auto trade): every older alert is wanted, whatever the Period (oldView).
-    function rlShown() { return !!state && !!state.ui && (sigKind() === "auto" ? vwKey("bot", PL_BOT) === "real" : state.ui.sigSec === "real"); }
+    function rlShown() { return !!state && !!state.ui && (sigKind() === "auto" ? ["real", "step"].indexOf(vwKey("bot", PL_BOT)) !== -1 : state.ui.sigSec === "real"); }
     // The older alerts of Apr 2023 on that are still to come: { msg } or null.
     const rlLate = () => rlShown() && oldMissing(oldView()).length ? oldState() : null;
     const rlSigs = () => (rlOld.sigs || []).filter(g => !sigDropped(g));
@@ -36752,6 +36857,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
     // The next months, drawn RL_RUNS times: 8 weeks in a row at a time (losing phases stay whole), and each run with its own average inside
     // the range, as nobody knows the true one. at: months to stop at. edge: this average instead (0 = it stopped working).
     // o.f = the risk as a share of the balance: money, 1 = the start; o.goals: the balances to time. Kept per study.
+    // o.up instead of o.f: Step up risk (demoUpRisk) on a capital of o.cap; o.k = the strategy's own risk over the account's, o.most the bot's limit.
     function rlSim(S, at, edge, o) {
       const key = JSON.stringify([at, edge == null ? "" : edge, o || 0]), M = S.memo || (S.memo = {});
       if (M[key]) return M[key];
@@ -36768,7 +36874,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
           for (let q = 0; q < L.length; q++) {
             const v = L[q] > 0 ? L[q] * k : L[q]; r += v; c = v < 0 ? c + 1 : 0; if (c > ls) ls = c;
             if (r > pk) { pk = r; since = j; } else if (pk - r > dd) dd = pk - r;
-            if (o) { e = Math.max(0, e * (1 + o.f * v)); if (e > epk) epk = e; else if (1 - e / epk > fall) fall = 1 - e / epk; }
+            if (o) { e = Math.max(0, o.up ? e + v * Math.min(o.most, o.k * demoUpRisk(o.up, demoUpAt(o.up, e * o.cap)), e * o.cap) / o.cap : e * (1 + o.f * v)); if (e > epk) epk = e; else if (1 - e / epk > fall) fall = 1 - e / epk; }
           }
           if (j - since > und) und = j - since;
           for (let g = 0; g < done.length; g++) if (!done[g] && e >= o.goals[g]) { done[g] = 1; hit[g].push(j / wk); }

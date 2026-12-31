@@ -5616,11 +5616,20 @@ async function demoUpRun(seed) {
         const o = demoRun(R, Object.assign({}, C0, { up: U }));
         if (o.blownAt == null) o.trades.forEach(t => { const b = 10000 + o.trades.filter(q => q.xt <= t.x.ft).reduce((a, q) => a + q.pnl, 0); if (Math.abs(t.risk - Math.min(risk(b), b)) > 0.01) bad++; if (t.up) seen++; });
       }
-      return { add: at(add).join(), pct: at(pct).join(), off: run(up, {}), a: run(up, { up: add }), b: run(up, { up: pct }), inPct: run(up, { mode: 'pct', pct: 2, up: add }).end === run(up, { mode: 'pct', pct: 2 }).end,
+      // By % growth (31 Dec 2026): every 25% more, +50 or +25%: steps at 12,500, 15,625, 19,531.25.
+      const gB = [8000, 10000, 12499.99, 12500, 15624, 15625, 19531.25, 12000], gr = kind => { const U = Object.assign({}, add, { kind, step: 0, grow: 25, rise: 25 }); return gB.map(b => demoUpRisk(U, demoUpAt(U, b))).join(); };
+      for (let k = 0; k < 200; k++) {
+        const U = Object.assign({}, add, { kind: k % 2 ? 'growadd' : 'growpct', step: 0, add: 10 + rnd() * 90, grow: 5 + rnd() * 60, rise: 1 + rnd() * 60 }), R = Array.from({ length: 60 }, (_, i) => row([-1, -1, 2, 3, 1.5][Math.floor(rnd() * 5)], i));
+        const risk = b => { let lv = 10000 * (1 + U.grow / 100), v = 200; while (b >= lv * (1 - 1e-9)) { lv *= 1 + U.grow / 100; v = U.kind === 'growadd' ? v + U.add : v * (1 + U.rise / 100); } return v; };
+        let bal = 10000; for (const x of R) { bal += Math.min(risk(bal), bal) * x.r; if (bal <= 0) break; }
+        if (Math.abs(demoRun(R, Object.assign({}, C0, { up: U, timing: 'seq' })).end / Math.max(1, bal) - 1) > 1e-6 && bal > 1) bad++;
+      }
+      return { gadd: gr('growadd'), gpct: gr('growpct'), add: at(add).join(), pct: at(pct).join(), off: run(up, {}), a: run(up, { up: add }), b: run(up, { up: pct }), inPct: run(up, { mode: 'pct', pct: 2, up: add }).end === run(up, { mode: 'pct', pct: 2 }).end,
         // Kill switch 3R: at 16,000 the risk is 250, so 750 under the best point stops it, not 600.
         kill: run([30, -1, -1, -1, 5].map((r, i) => row(r, i)), { up: add, lev: 50, bot: B }), kill0: run([30, -1, -1, -1, 5].map((r, i) => row(r, i)), { lev: 50, bot: B }), bad, seen };
     });
     check(v.add === '200,200,200,250,250,300,350,200', 'add an amount, by hand: ' + v.add);
+    check(v.gadd === '200,200,200,250,250,300,350,200' && v.gpct === '200,200,200,250,250,312.5,390.625,200', 'by % growth, by hand: ' + v.gadd + ' / ' + v.gpct);
     check(v.pct === '200,200,200,300,300,400,500,200', '% of the step, by hand: ' + v.pct);
     // +25R x 200 = 15,000; x 250 = 15,250; +20 x 250 = 20,250; -30 x 300 = 11,250, back at 200.
     check(v.a.risk === '200,250,250,300,200' && v.a.end === 11450, 'a run up and back down, add: ' + JSON.stringify(v.a));
@@ -5640,7 +5649,7 @@ async function demoUpRun(seed) {
     });
     const now = () => page.evaluate(() => demoLast ? { n: demoLast.run.trades.length, r: demoLast.run.trades.map(t => +(t.pnl / t.x.r).toFixed(2)).join(), up: demoLast.cfg.up } : null);
     const cfg = () => page.evaluate(() => { const c = demoCfg(); return [c.mode, c.fixed, c.up && c.up.kind, c.up && c.up.step, c.up && c.up.add, c.up && c.up.pct, c.wdErr].join('|'); });
-    check(await page.$$eval('#sigDemoForm [data-up]', b => b.length) === 3 && await cfg() === 'pct|1|||||', 'off by default: ' + await cfg());
+    check(await page.$$eval('#sigDemoForm [data-up]', b => b.length) === 4 && await cfg() === 'pct|1|||||', 'off by default: ' + await cfg());
     await page.click('#sigDemoForm [data-up="add"]');
     check(await cfg() === 'fixed|200|add|5000|50|2|', 'on from 2% of ₹10,000: ₹200, every ₹5,000, +₹50: ' + await cfg());
     check(/^₹200 until ₹15,000, then ₹250 from ₹15,000, ₹300 from ₹20,000, ₹350 from ₹25,000 and so on\./.test(await text('#sigDemoUpSay')), 'said in words: ' + await text('#sigDemoUpSay'));
@@ -5651,15 +5660,24 @@ async function demoUpRun(seed) {
     for (const b of ['', '0', '-1', '101']) { await page.fill('#sigDemoUpPct', b); check(/Step up risk: enter the risk as a % of the step/.test(await text('#sigDemo')) && !/NaN|undefined|Infinity/.test(await text('#sigDemo')), 'a bad %, "' + b + '", says so'); }
     await page.click('#sigDemoForm [data-up="add"]'); await page.fill('#sigDemoUpStep', '0'); check(/enter how much the capital must grow/.test(await text('#sigDemo')), 'a step of 0 says so');
     await page.fill('#sigDemoUpStep', '2000'); await page.fill('#sigDemoUpAdd', '10'); x = await now(); check(x.r === '200,230,230', 'every ₹2,000, +₹10, from ₹16,000: ' + JSON.stringify(x));
+    // By % growth: 25% more capital, 25% more risk; +30R x 200 = 16,000 is one step past 15,625: two steps, 312.5.
+    await page.click('#sigDemoForm [data-up="grow"]'); x = await now(); check(x.r === '200,312.5,312.5' && x.up.kind === 'growpct', 'by growth, a %: ' + JSON.stringify(x));
+    check(/^₹200 until ₹12,500, then ₹250 from ₹12,500, ₹312\.50 from ₹15,625/.test(await text('#sigDemoUpSay')), 'growth in words: ' + await text('#sigDemoUpSay'));
+    await page.fill('#sigDemoUpGrow', '50'); await page.fill('#sigDemoUpRise', '10'); x = await now(); check(x.r === '200,220,220', 'every 50%, +10%: ' + JSON.stringify(x));
+    for (const [id, b] of [['Grow', ''], ['Grow', '0'], ['Grow', '0.5'], ['Grow', '1001'], ['Rise', '0'], ['Rise', '101'], ['Rise', '-5']]) { await page.fill('#sigDemoUpGrow', '50'); await page.fill('#sigDemoUpRise', '10'); await page.fill('#sigDemoUp' + id, b); check(/Step up risk: enter how much/.test(await text('#sigDemo')) && !/NaN|undefined|Infinity/.test(await text('#sigDemo')), 'growth box ' + id + ' "' + b + '" says so'); }
+    await page.evaluate(() => { demoSet('upGrow', '50'); demoSet('upAdd', '40'); demoUp('growadd'); }); x = await now(); check(x.r === '200,240,240', 'by growth, an amount: ' + JSON.stringify(x));
     await page.click('#sigDemoForm [data-up="0"]'); x = await now(); check(x.r === '200,200,200' && !(await text('#sigDemoUpLine')), 'off again: ' + JSON.stringify(x));
     // On Auto trade's settings: a line of its own; the live bot's settings stay as they are.
-    await page.evaluate(() => { const d = demoRaw(); delete d.upStep; delete d.upAdd; delete d.upPct; d.bot = true; d.rules = { risk: ['200', 'INR'], killR: 0 }; state.ui.sigDemo = d; window.__b = JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]); window.__oldLook = false; plSync(); renderAll(); vwSet('demo', 'set'); });
+    await page.evaluate(() => { const d = demoRaw(); delete d.upStep; delete d.upAdd; delete d.upPct; delete d.upGrow; delete d.upRise; d.bot = true; d.rules = { risk: ['200', 'INR'], killR: 0 }; state.ui.sigDemo = d; window.__b = JSON.stringify([botCfg(), state.ui.botDraft, state.ui.botSaved, botWanted(true)]); window.__oldLook = false; plSync(); renderAll(); vwSet('demo', 'set'); });
     await page.click('#sigDemoBotSet [data-drk="up"][data-drv="add"]');
     const line = await text('#sigDemoBotSet [data-dr="up"]');
     check(await cfg() === 'fixed|200|add|5000|50|2|' && /Live bot: off/.test(line) && /₹10,000 ₹200 2% ₹15,000 ₹250 1\.67% ₹20,000 ₹300 1\.5%/.test(line) && !/NaN|undefined/.test(line), 'the line on Auto trade\'s settings: ' + await cfg() + ' ' + line);
     for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
       for (const bot of [true, false]) {
+        await page.evaluate(b => { demoSet('bot', b); demoUp('growpct'); vwSet('demo', 'set'); }, bot);
+        const g = await page.evaluate(() => { const L = ['sigDemoUpGrow', 'sigDemoUpRise'].map(i => document.getElementById(i)).concat([...document.querySelectorAll('[data-drk="upby"]')]).map(e => e && e.getBoundingClientRect()); return { n: L.length, b: L.every(b => b && b.width > 0 && b.left >= 0 && b.right <= innerWidth), over: document.documentElement.scrollWidth > innerWidth + 1 }; });
+        check(g.n === 4 && g.b && !g.over, 'growth, ' + w + 'px, bot ' + bot + ': ' + JSON.stringify(g));
         await page.evaluate(b => { demoSet('bot', b); demoUp('add'); vwSet('demo', 'set'); }, bot);
         const o = await page.evaluate(() => { const e = document.getElementById('sigDemoUpStep'), b = e && e.getBoundingClientRect(); return { b: !!b && b.width > 0 && b.left >= 0 && b.right <= innerWidth, over: document.documentElement.scrollWidth > innerWidth + 1 }; });
         check(o.b && !o.over, w + 'px, bot ' + bot + ': ' + JSON.stringify(o));
@@ -5744,6 +5762,17 @@ async function botUpPhaseRun(seed) {
       const u = Object.assign({}, c, { upMode: 'add', upStart: 100, upStep: 10, upAdd: 0.5, upPct: 3 }), S = [[0, 5], [1, 4, 3], [2, -1], [5, -4], [6, 1]].map(z => it('A', z[0], z[1], z[2])), risks = cc => { const o = run(S, cc); return o.taken.map(z => +botItRisk(z, cc).toFixed(4)); };
       eq(risks(u), [2, 2.5, 2.5, 2.5, 2], 'steps up and back down'); // 110 | 110-2.5=107.5+10 at day 4 = 117.5 | -10 = 107.5
       eq(risks(Object.assign({}, u, { upMode: 'pct' })), [2, 3.3, 3.3, 3.3, 2], '% of the step'); // 110, then 110-3.3+13.2=119.9 -> 110: 3.3
+      eq(risks(Object.assign({}, u, { upMode: 'growpct', upStep: 0, upGrow: 10, upRise: 20 })), [2, 2.4, 2.4, 2.4, 2], 'by growth, a %'); // 110 | 107.6+9.6 = 117.2 | -9.6 = 107.6
+      eq(risks(Object.assign({}, u, { upMode: 'growadd', upStep: 0, upGrow: 5, upRise: 0 })), [2, 2.5, 2.5, 3.5, 2], 'by growth, an amount'); // 110: one 5% step (105; the next is 110.25) | 107.5+10 = 117.5: three (115.76) | 117.5-14 = 103.5: none
+      eq([botUpOf(Object.assign({}, u, { upMode: 'growpct', upGrow: 0 })), botCfgVal('upMode', 'growadd'), botCfgVal('upMode', 'x') === undefined], [null, 'growadd', true], 'growth settings read');
+      // 4) Account manager, Step up risk: every rule on the same futures, against a plain replay of them written here.
+      const TT = Array.from({ length: 260 }, (_, i) => { const t = Date.UTC(2023, 3, 3) + i * 4.5 * D, d = new Date(t).toISOString().slice(0, 10); return { d, t, ft: t, xt: t + D, r: i % 5 === 1 || i % 5 === 3 ? 2.6 : -1, side: 'short', stop: 2, coin: 'ETH', nse: false, g: { symbol: 'ETHUSD', timeframe: '1D', date: d } }; }), Z = rlStudy(TT, '');
+      const cc = Object.assign({}, c, { risk: 2, upMode: 'add', upStart: 100, upStep: 50, upAdd: 0.5 }), uu = { cap: 100, dd: 20, ddAmt: 0, mode: 'pct', stGrow: 20, stRise: 30, stAdd: 0, stBy: 'pct', stBase: 'bot', stYr: 1 }, P = botStepPlans(Z, cc, uu, 100, []);
+      const replay = risk => { const rnd = botAcctRng(RL_SEED), g = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()), n = Math.max(1, Math.round(12 * Z.wk)), out = []; for (let i = 0; i < RL_RUNS; i++) { const k = Math.max(0, 1 + Z.se * g() / Z.up); let b = 100, w = 0; for (let j = 0; j < n; j++) { w = j % 8 ? (w + 1) % Z.pool.length : Math.floor(rnd() * Z.pool.length); Z.pool[w].forEach(v => { b = Math.max(0, b + (v > 0 ? v * k : v) * Math.min(25, risk(b), b)); }); } out.push(b); } return out.sort((x, y) => x - y)[Math.round(0.5 * (RL_RUNS - 1))]; };
+      const by = k => P.L.find(y => y.k === k), near = (a, b) => Math.abs(a / b - 1) < 1e-6, steps = (b, g) => { let n = 0, l = 100 * g; while (b >= l * (1 - 1e-9)) { l *= g; n++; } return n; };
+      eq(Z.h > 0, true, 'the study makes money'); eq(P.L.map(y => y.k), ['same', 'live', 'own', 'slow', 'even', 'fast'], 'the rules');
+      eq([near(by('same').mid, replay(() => 2)), near(by('own').mid, replay(b => 2 * Math.pow(1.3, steps(b, 1.2)))), near(by('live').mid, replay(b => 2 + 0.5 * Math.max(0, Math.floor((b - 100) / 50 + 1e-9))))], [true, true, true], 'middle results, replayed');
+      eq([by('fast').fall >= by('even').fall, by('even').fall >= by('slow').fall, by('slow').fall >= by('same').fall - 0.02], [true, true, true], 'a faster rule falls deeper');
       eq(risks(Object.assign({}, u, { risk: 24, upAdd: 5 }))[1], 25, 'never over the bot\'s limit'); eq(risks(c), [2, 2, 2, 2, 2], 'off');
       return bad;
     });
@@ -5765,6 +5794,13 @@ async function botUpPhaseRun(seed) {
     await page.evaluate(() => demoUp('')); check(await demo() === '[null,["add",20000,5000,50],true]', 'off in the Demo only: ' + await demo());
     await page.evaluate(() => { demoRuleBack('up'); renderBotSettings(); }); check(JSON.parse(await demo())[2] === false, 'back to the bot\'s');
     await type('upStep', 0); check(await page.evaluate(() => botFormErrs().some(e => e[0][0] === 'upStep')), 'a step of 0 cannot be saved');
+    // By % growth in the bot's settings: a % or an amount, what is wrong, and the Demo's rule put in as a draft.
+    await type('upStep', 5000); await page.click('[data-botup="grow"]');
+    const gset = () => page.evaluate(() => { const c = botWanted(true).cfg; return [c.upMode, c.upGrow, c.upRise, botFormErrs().length].join(); });
+    check(await gset() === 'growpct,25,25,0', 'by growth: ' + await gset()); await type('upGrow', 20); await type('upRise', 10); check(await gset() === 'growpct,20,10,0' && /from ₹12,000, .* from ₹14,400/.test(await row()), 'typed: ' + await gset() + ' ' + await row());
+    check(await page.evaluate(() => { const L = botChanges(Object.assign({}, botWanted(true).cfg, { upMode: 'off', upStart: 0, upStep: 0, upAdd: 0, upPct: 0, upGrow: 0, upRise: 0 }), botWanted(true).cfg); return L.length === 4 && !/₹5,000|of the step/.test(L.join()); }), 'Not saved yet names only what a growth rule reads');
+    await type('upGrow', 0.5); check((await gset()).endsWith(',1'), 'under 1% cannot be saved'); await type('upGrow', 20); await page.click('[data-botup="growadd"]'); check(await gset() === 'growadd,20,10,0' && /₹/.test(await row()), 'an amount: ' + await gset());
+    check(await page.evaluate(() => { const k = JSON.stringify(state.ui.botDraft), d = state.ui.sigDemo; state.ui.sigDemo = Object.assign({}, DEMO_DEF, { bot: true, cur: 'INR', start: 20000, up: 'growpct', upGrow: 30, upRise: 15 }); demoUpToBot(); const c = botWanted(true).cfg, ok = c.upMode === 'growpct' && c.upGrow === 30 && c.upRise === 15 && c.risk === 2 && !botFormErrs().length && c.upStart > 0; state.ui.sigDemo = d; state.ui.botDraft = JSON.parse(k); botSetMemo = null; openSettings('bot', 'acct'); return ok; }), 'the Demo\'s rule as a draft, the risk as it was');
     await page.click('[data-botup="off"]'); check(await page.evaluate(() => !botFormErrs().length && botCfg().upMode === 'off'), 'off again');
     for (const [w, h] of [[1536, 730], [820, 1180], [393, 852]]) {
       await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => { botUpSet('add'); }); await page.waitForTimeout(100);
@@ -10845,6 +10881,27 @@ async function autoTradeRun() {
       window.__oldLook = old; plSync(); save(); renderSignalsTable();
       return out;
     });
+    // Step up risk page: one row a rule, the numbers of botStepPlans, bad boxes refused, Use = a draft only, the bot's own steps in Months ahead.
+    const stp = await page.evaluate(() => {
+      const keep = JSON.stringify([state.ui.botAcct || null, state.ui.botDraft || null]), old = window.__oldLook, was = rlGet, o = {}, D = 864e5, bad = /NaN|Infinity|undefined/, T = () => document.getElementById('sigBot').innerText;
+      const TT = r => Array.from({ length: 260 }, (_, i) => { const t = Date.UTC(2023, 3, 3) + i * 4.5 * D, d = new Date(t).toISOString().slice(0, 10); return { d, t, ft: t, xt: t + D, r: i % 5 === 1 || i % 5 === 3 ? r : -1, side: 'short', stop: 2, coin: 'ETH', nse: false, g: { symbol: 'ETHUSD', timeframe: '1D', date: d } }; });
+      delete window.__oldLook; plSync(); const Z = rlStudy(TT(2.6), ''), L = rlStudy(TT(1), ''); const wasT = rlBotTrades; rlGet = () => Z; rlBotTrades = () => ({ on: true, T: [], wait: 0, ind: false });
+      const set = u => { state.ui.botAcct = Object.assign({ cap: 200, target: 0, dd: 35, ddAmt: 0, mode: 'pct' }, u); vwSet('bot', 'step'); return T(); }, keys = () => [...document.querySelectorAll('#botStepT [data-botstep]')].map(e => e.dataset.botstep).join();
+      let t = set({}); o.page = !bad.test(t) && keys() === 'same,own,slow,fast' && document.querySelector('#botStepT .on').dataset.botstep === 'own' && document.querySelector('#botStepLive').innerText.includes('Off');
+      const c0 = JSON.stringify(botDraftSet());
+      botAcctSet('stGrow', 10); botAcctSet('stRise', 40); o.typed = state.ui.botAcct.stGrow === 10 && state.ui.botAcct.stRise === 40 && keys() === 'same,own,slow,even,fast' && !bad.test(T());
+      ['', '0', '-3', 'x', '5000'].forEach(v => { botAcctSet('stGrow', v); botAcctSet('stRise', v); }); const b = botAcctUi(); o.bad = b.stGrow >= 1 && b.stGrow <= 1000 && b.stRise > 0 && b.stRise <= 100 && !bad.test(T());
+      set({}); botAcctSet('stBy', 'amt'); botAcctSet('stAdd', 5); o.amt = Math.abs(botAcctUi().stAdd * botFx() - 5) < 0.02 && /^\+\D?5(\.00)? every/.test(document.querySelector('[data-botstep="own"]').innerText) && !bad.test(T());
+      botAcctSet('stBase', 'safe'); botAcctSet('stYr', '3'); o.opts = botAcctUi().stBase === 'safe' && botAcctUi().stYr === 3 && !bad.test(T()); o.quiet = JSON.stringify(botDraftSet()) === c0;
+      set({}); botStepUse('fast'); const w = botWanted(true).cfg; o.use = w.upMode === 'growpct' && w.upGrow === 25 && w.upRise === 50 && !botFormErrs().length; 
+      botSetMemo = null; t = set({}); o.live = keys().startsWith('same,live,own') && !document.querySelector('#botStepLive').innerText.includes('Off');
+      state.ui.botAcct = { cap: 200, target: 0, dd: 35, ddAmt: 0, mode: 'pct' }; vwSet('bot', 'ahead'); const g = document.querySelector('[data-botgrow="2"]'); o.ahead = !!g && g.getAttribute('aria-pressed') === 'true' && !bad.test(T());
+      botAcctSet('grow', '0'); o.same = document.querySelector('[data-botgrow="0"]').getAttribute('aria-pressed') === 'true';
+      o.big = /^(?=[\s\S]*Not yet: )/.test(set({ cap: 3 * botCfg().risk })); rlGet = () => L; o.no = /makes nothing after real costs/.test(set({})); rlGet = () => Z; o.tiny = !bad.test(set({ cap: 0.5 })) && !bad.test(set({ cap: 5e6 }));
+      rlGet = was; rlBotTrades = wasT; const [ka, kd] = JSON.parse(keep); [['botAcct', ka], ['botDraft', kd]].forEach(([k, v]) => { if (v) state.ui[k] = v; else delete state.ui[k]; }); botSetMemo = null;
+      window.__oldLook = old; plSync(); save(); renderSignalsTable(); return o;
+    });
+    check(['page', 'typed', 'bad', 'amt', 'opts', 'quiet', 'use', 'live', 'ahead', 'same', 'big', 'no', 'tiny'].every(k => stp[k]), 'Account manager, Step up risk: ' + JSON.stringify(stp));
     const acmBad = ['wins', 'keepMarks', 'goalOk', 'dip', 'small', 'fits', 'money', 'draws', 'wallet', 'fall', 'ahead', 'no', 'empty', 'pick', 'bot', 'use', 'sweep'].filter(k => !acm[k]);
     check(!acmBad.length && !acm.same.length, 'Account manager follows the goal and the capital: ' + acmBad.join() + ' ' + JSON.stringify(acm));
     // Why skipped, in groups, from the bot's own words (coindcx_live.blocked and place).
