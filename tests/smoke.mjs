@@ -9838,6 +9838,46 @@ async function darkBwRun() {
   console.log(`${errs.length ? 'FAIL' : 'ok  '} dark mode black and white, light mode white` + (errs.length ? ' ' + errs.join(' ; ') : ''));
 }
 
+// v.481 (lakky's photo, 2026-12-31): Home as it opens, before any tap: its name, its mark in the menu, a month list you can read in
+// the dark; Peak / Trough of the line picked; Day's trades with its list; CoinDCX's own charges in the Calculator.
+async function homeOpenRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const seeded = JSON.parse(JSON.stringify(seed)), at = '2026-11-20T18:00:00.000Z';
+  const book = { hidden: false, market: 'crypto', startBalance: 1000, maxRiskPct: 1, dailyLossLimit: 0, maxTradesPerDay: 0, defaultLeverage: 5, updatedAt: at };
+  seeded.accounts.push({ ...book, id: 'acc_h', name: 'Home book', currency: 'USD' }, { ...book, id: 'acc_c', name: 'CoinDCX', currency: 'INR' });
+  const tr = (id, date, exit) => ({ id, accountId: 'acc_h', date, time: '10:05', exitDate: date, exitTime: '11:00', symbol: 'AVAXUSD', direction: 'long', entry: 10, exit, stop: 9, qty: 10, fees: 2, leverage: 5, setup: '', rules: [], notes: '', updatedAt: at });
+  seeded.trades = [tr('h1', '2026-11-18', 11), tr('h2', '2026-11-19', 8), tr('h3', '2026-11-20', 10.5)]; // before fees +10, -20, +5; after +8, -22, +3
+  seeded.ui = { ...seeded.ui, account: 'acc_h', month: '2026-11' };
+  seeded.calculatorSettings = { accountId: 'acc_c', accountPicked: true, currency: 'INR', feePreset: 'nse-intraday', costPercent: 0.106, leverageDefaultOne: true };
+  const ctx = await browser.newContext({ viewport: { width: 1520, height: 760 }, timezoneId: 'Asia/Kolkata' });
+  await ctx.route(url => !url.href.startsWith(base), r => /chart\.umd/.test(r.request().url()) ? r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'node_modules/chart.js/dist/chart.umd.js')) }) : r.abort());
+  await ctx.addInitScript(s => { window.__oldLook = false; localStorage.setItem('tapeAndTarget.v2', s); localStorage.setItem('tapeAndTarget.theme', 'dark'); }, JSON.stringify(seeded));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  try {
+    await startAt(page, new Date('2026-11-21T10:00:00+05:30'));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof signalsLoaded !== 'undefined' && signalsLoaded && document.getElementById('plDashMon'), null, { timeout: 20000 });
+    const open = await page.evaluate(() => { const sel = document.getElementById('plDashMon'), o = getComputedStyle(sel.options[0]); return { name: document.getElementById('c2Page').textContent, mark: document.getElementById('navTab-dashboard').getAttribute('aria-current'), mkt: document.querySelectorAll('.mkt-sw button').length, scheme: getComputedStyle(sel).colorScheme, ink: o.color, back: o.backgroundColor }; });
+    check(open.name === 'Home' && open.mark === 'page' && open.mkt >= 2, 'the page is named and marked as it opens: ' + JSON.stringify(open));
+    check(open.scheme === 'dark' && open.ink === 'rgb(255, 255, 255)' && open.back === 'rgb(13, 13, 13)', 'the open month list is white on dark: ' + JSON.stringify(open));
+    const ends = await page.evaluate(() => ['net', 'gross', 'dd'].map(m => { changeChartMetric(m); return [chartPeakLabel, chartTroughLabel].map(e => +e.innerText.replace(/[^\d.-]/g, '')).join('/'); }));
+    check(ends.join() === '8/-14,10/-10,0/-22', 'peak / trough of net, gross and drawdown: ' + ends);
+    await page.click('#plDashV [data-vwb="day"]');
+    const list = await page.evaluate(() => [...document.querySelectorAll('#tradeLedgerTableBody tr')].filter(r => r.checkVisibility()).map(r => r.innerText.replace(/\s+/g, ' ')));
+    check(list.length === 1 && /AVAX/.test(list[0]), "Day's trades lists the day: " + JSON.stringify(list));
+    await page.evaluate(() => vwSet('dash', 'week'));
+    check(await page.evaluate(() => !document.getElementById('tradeLedgerTableBody').checkVisibility()), 'the list is only under its own button');
+    const fee = await page.evaluate(() => { state.ui.account = 'all'; state.ui.allCur = 'INR'; const L = calcInrPreset(state.accounts.find(a => a.id === 'acc_c')), n = calcInrPreset({ name: 'Zerodha' }); delete state.calculatorSettings.feeByBook; state.calculatorSettings.currency = viewCur() === 'INR' ? 'INR' : 'USD'; switchTab('calculator'); const s = calcSettings(); return { L, n, pct: calcPresetPercent(L), cur: s.currency, on: s.feePreset }; });
+    check(fee.L === 'coindcx-futures' && fee.n === 'nse-intraday' && fee.pct === 0.118 && (fee.cur !== 'INR' || fee.on === 'coindcx-futures'), 'CoinDCX charges for a CoinDCX book: ' + JSON.stringify(fee));
+    await page.evaluate(() => toggleTheme());
+    check(await page.evaluate(() => getComputedStyle(document.getElementById('calcAccount')).colorScheme) === 'light', 'light mode keeps light lists');
+  } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
+  await ctx.close();
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + "Home as it opens: name, month list, Peak / Trough, Day's trades, CoinDCX charges");
+  errs.forEach(e => { console.log('     ' + e); failures.push('home open: ' + e); });
+}
+
 async function proLapRun() {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -18432,7 +18472,7 @@ const CHECKS = [
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
-  realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun,
+  realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 const MIXED = new Set(['parityRun', 'fibTlRun', 'tradeFreqRun', 'sigRedesignRun', 'coinVenueRun', 'marketFilterRun', 'cleanRun', 'slTypeRun', 'exitTargetRun', 'nseSinceRun', 'nseCandlesRun', 'droppedCoinsRun', 'marketLookRun', 'btcDayCountsRun', 'proLapRun']);
 const WORKERS = +process.env.SMOKE_WORKERS || Math.min(4, os.availableParallelism());
