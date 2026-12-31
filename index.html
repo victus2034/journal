@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.36">
+  <meta name="app-version" content="12.37">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1098,6 +1098,8 @@
     .cx-two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1.1rem;align-items:stretch}
     .cx-two>.cx-facts:first-child{max-width:300px}
     .cx-two:has(.demo-sub){align-items:start}
+    /* A laptop: beside the 300px of facts a table of bars had 14 to 174px left for its bars, so they vanished. The facts go under it there. */
+    @media (min-width:1280px) and (max-width:1535.98px){.cx-two:has(>.cx-facts):has(>.cx-m .vt .bk-b){grid-template-columns:minmax(0,1fr)}.cx-two:has(>.cx-m .vt .bk-b)>.cx-facts{flex-direction:row;flex-wrap:wrap}.cx-two:has(>.cx-m .vt .bk-b)>.cx-facts>div{flex:1 1 150px;border-top:0}}
     .cx-box{padding:1.15rem 1.3rem 0;display:flex;flex-direction:column}
     .cx-box>.cx-plot{flex:1 0 auto}
     .cx-plot{cursor:pointer;touch-action:pan-y;outline-offset:6px;-webkit-tap-highlight-color:transparent}
@@ -8117,7 +8119,7 @@
           { label: "Net P&L" + (anNoFee() ? " (no fees)" : ""), val: sm(res.net), sub: `${res.wins}W / ${res.losses}L` + (anNoFee() ? " · before fees" : " · fees " + money(sum(rows.map(x => x.t.fees || 0)), cur)), color: pos(res.net), id: "net" },
           { label: "Win rate", val: pct(res.winRate), sub: `avg ${wins.length ? signedMoney(avg(wins.map(x => x.t.pnl)), cur) : "—"} / ${losses.length ? signedMoney(avg(losses.map(x => x.t.pnl)), cur) : "—"}`, tip: "Average win / average loss", color: res.winRate >= 50 ? "text-emerald-400" : "text-amber-400", id: "win" },
           { label: "Average R", val: rsAn.length ? rfmt(avg(rsAn)) : "—", sub: rsAn.length ? `${rsAn.length} with a stop · total ${rfmt(sum(rsAn))}` : "no stop known", color: !rsAn.length ? "text-slate-200" : pos(avg(rsAn)), id: "avgr" },
-          { label: "Profit factor", val: !res.n ? "—" : res.pf === Infinity ? "∞" : res.pf.toFixed(2), sub: "won ÷ lost", tip: "Money won ÷ money lost: above 1 makes money", color: res.pf >= 1 ? "text-emerald-400" : "text-rose-400", id: "pf" },
+          { label: "Profit factor", val: !res.n || !res.wins && !res.losses ? "—" : res.pf === Infinity ? "∞" : res.pf.toFixed(2), sub: !res.n || res.wins || res.losses ? "won ÷ lost" : "no win or loss yet", tip: "Money won ÷ money lost: above 1 makes money", color: res.pf >= 1 ? "text-emerald-400" : "text-rose-400", id: "pf" },
           { label: "Max drawdown", val: esc(money(-run.maxDD, cur)), sub: `worst run: ${run.maxLs} loss${run.maxLs === 1 ? "" : "es"} in a row`, color: run.maxDD > 0 ? "text-rose-400" : "text-slate-200", id: "dd", tip: "The deepest fall of your running P&L from a high, trades in the order you took them." },
           { label: "Best / worst", val: statPair([sm(best.t.pnl), "text-emerald-400", esc(btSym(best.t.symbol))], [sm(worst.t.pnl), "text-rose-400", esc(btSym(worst.t.symbol))]), sub: "", color: "text-slate-200", id: "bw", tip: "Best and worst single trade" },
           retCard(res.net, extra.rg, cur),
@@ -19062,7 +19064,7 @@
         + '<div class="dc-head"><span class="text-amber-300 font-bold">' + o.title + '</span><span class="text-slate-500">' + (o.side ? o.side + ' · ' : '') + (matchMedia('(hover: hover)').matches ? 'Hover' : 'Tap or drag') + ' to see ' + (o.what || 'a point') + '</span></div>' + (o.ctl || '')
         + '<div class="dc-body">'
         + '<div class="dc-y">' + ax.ticks.map(v => '<span style="top:' + yPct(v) + '">' + esc(o.fmt(v, ax.step)) + '</span>').join('') + '</div>'
-        + '<div class="dc-plot" id="' + o.id + 'Plot"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(o.aria || o.title) + '">'
+        + '<div class="dc-plot" id="' + o.id + 'Plot"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(String(o.aria || o.title).replace(/&amp;/g, "&")) + '">'
         + '<defs><linearGradient id="' + fill + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".28"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>'
         + grid + '<path d="' + area + '" fill="url(#' + fill + ')"/>' + mkBand(H)
         + '<line x1="0" x2="' + W + '" y1="' + Y(v0) + '" y2="' + Y(v0) + '" class="dc-start" vector-effect="non-scaling-stroke"/>'
@@ -33933,6 +33935,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.37', pr: 395, title: 'Tables fit a small laptop', date: '2027-01-01', pts: ['On a screen 1280 to 1535 wide the bars in Breakdowns, Trade frequency and Market days had no room and vanished. The facts beside them now stand under the table there.', 'Analysis > Report: the marks beside a small curve repeated (-$1, -$1, $0). They show cents now. Profit factor says no win or loss yet in place of 0.00.', 'The weekly check now also opens every page at that size and looks for bars with no room.'] },
       { v: '12.36', pr: 394, title: 'Three more bugs fixed', date: '2027-01-01', pts: ['Analysis: a tap on BTC day or BTC move did nothing until you had opened the Market page once. It works right away now.', 'Estimator: a Period with no alerts left the page empty. It says why now.', 'Alert log, My trades with no alert: the first line printed code in place of a date.'] },
       { v: '12.35', pr: 393, title: 'The weekly check opens every page', date: '2026-12-31', pts: ['It now also opens the tabs inside Backtest report, Breakdowns and Trade frequency, every folded line, and looks at what each button shows. Until now those were skipped.', 'Its finds: number boxes in the Demo account and in the bot\'s limits had no name for a screen reader. They have one now.', 'Signals: Move SL, Trail TP, Partial and SL change nothing while Exit at is on Scanner. The row now says so. After "see it" on a worst week or month, the way back to your Period is on the page again.'] },
       { v: '12.34', pr: 391, title: 'New version numbers, with dates', date: '2026-12-31', pts: ['Every update since the first one has a new number. A big update raises the first number (v12), a small update or fix the second (v12.1).', 'Each one shows its date and its old number, and the big ones are marked. Nothing else changed.'] },
@@ -37349,6 +37352,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
 
     // Report: the running total, by pair, by day; a broker report's book adds what its files add up to.
     function plAnReport(host) {
+      const kd = V => Math.max(0, ...V) - Math.min(0, ...V) < 8 ? 2 : 0; // a small total: cents, or the marks read -$1, -$1, $0
       const { rows, cur, BT, pool } = plAnX, M = (v, dp) => signedMoney(v, cur, dp), dp = repDp(cur), s = btStats(rows.map(x => anRepTrade(x.t)).sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : 0)), C = s.closed, day = t => t.end.slice(0, 10);
       const cnt = {}; (BT ? BT.inCur.map(t => t.sym) : pool.map(x => x.t.symbol)).forEach(p => { cnt[p] = (cnt[p] || 0) + 1; });
       const cur0 = BT ? BT.pair === 'all' ? '' : BT.pair : state.ui.anPair || '', all = sum(Object.values(cnt)), fn = BT ? "btPick('btPair',this.value||'all')" : "anSet('anPair',this.value)";
@@ -37358,7 +37362,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         eq() {
           let e = 0, pk = 0, at = 0; const EQ = [0].concat(C.map(t => (e += t.net))), DD = EQ.map((v, i) => { if (v > pk) { pk = v; at = i; } return v - pk; }), under = -DD[DD.length - 1];
           return { q: 'How has your money moved?', act, cls: 'cx-sm', a: under > 0.005 ? ['You are ', money(under, cur, dp) + ' under your best point', at ? ' of ' + fmtDayYr(day(C[at - 1])) + '.' : ', which is where you started.'] : ['You are ', 'at your best point so far', '.'],
-            main: curveHtml({ id: 'plAnEq', title: 'Net P&amp;L so far, trade by trade', what: 'a trade', side: '', vals: EQ, fmt: v => v ? M(v, 0) : money(0, cur, 0), startLab: () => 'start', dd: DD, ddFmt: v => v ? M(v, 0) : money(0, cur, 0), ddLab: 'Under the last high', date: j => fmtDayYr(day(C[j - 1])),
+            main: curveHtml({ id: 'plAnEq', title: 'Net P&amp;L so far, trade by trade', what: 'a trade', side: '', vals: EQ, fmt: v => v ? M(v, kd(EQ)) : money(0, cur, 0), startLab: () => 'start', dd: DD, ddFmt: v => v ? M(v, kd(DD)) : money(0, cur, 0), ddLab: 'Under the last high', date: j => fmtDayYr(day(C[j - 1])),
               tip: j => !j ? '<b>Start</b><div>' + esc(money(0, cur)) + '</div>' : '<b>' + esc(btSym(C[j - 1].sym)) + '</b> ' + esc(btWhen(C[j - 1].end)) + [].concat(btTipLines(C, EQ, j, cur)).map(l => '<div>' + esc(l) + '</div>').join('') }),
             facts: [cxF('Closed trades', cxInt(s.n), fmtSpan(C[0].day, C[C.length - 1].day)), cxF('Average trade', M(s.avg, dp), anNoFee() ? 'before fees' : 'after fees', plMoTone(s.avg)), cxF('Average win and loss', M(s.avgWin, dp) + ' / ' + M(s.avgLoss, dp), ''),
               cxF('Longest runs', s.winRun + ' won, ' + s.lossRun + ' lost', 'in a row'), cxF('Fees', money(s.fees, cur, dp), s.funding ? 'funding ' + M(s.funding, dp) : ''), cxF('Average hold', s.avgHeld == null ? 'not known' : btHeld(Math.round(s.avgHeld)), ''), BT ? cxF('Open now', String(BT.s.open.length), BT.s.open.length ? M(BT.s.openNet) + ' so far' : 'no open trade') : null].filter(Boolean) };
