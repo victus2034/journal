@@ -527,7 +527,7 @@ async function main() {
     push = pushConfig(data);
     if (bot === undefined && push && push.trades && hasOpened(data, rows)) bot = await readBot();
     res = apply(data, rows, note, wallet, fillRead && fillRead.fills, push, bot);
-    if (live === undefined && push) live = await readLiveVersion(sentOf(data, 'app').v);
+    if (live === undefined && push) live = await readLiveVersion(sentOf(data, 'app'));
     up = push ? updateStep(data, push, live) : { moved: false, alert: null };
     if (up.alert) res.alerts.push(up.alert);
     if (!res.changed && !up.moved) break;

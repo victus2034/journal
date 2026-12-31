@@ -17754,27 +17754,28 @@ async function pushRun(seed) {
     cdx.inr.push(tx0('B-SOL_USDT', 0, 1, ms(5))); pay(1);   // no fills and no bot log: the pair alone
     r = await run('coindcx-import.mjs');
     check(titles(r) === '["CoinDCX: 1 trade opened"]' && r.sent[0].message === 'SOL/USDT', 'cdx opened, nothing else known: ' + JSON.stringify(r));
-    // A new version on the journal's page (v.485), read from the real index.html: noted at first, told once, quiet when it can't be read, goes back or is switched off.
-    const real = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), ver = real.match(/app-version" content="([^"]+)"/)[1], no = Number(ver.split('.')[1]);
-    const newest = await (async () => { const s = real.indexOf('const CHANGELOG = ['), e = real.indexOf('\n    ];', s); return new Function('return ' + real.slice(s + 18, e + 6))(); })();
-    const seenV = n => edit(j => { j.pushSent = Object.assign({}, j.pushSent, { app: { v: '2026-01-01.' + n } }); });
+    // A new version on the journal's page (v.486), read from the real index.html: noted at first, told once, quiet when it can't be read, goes back or is switched off.
+    const real = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), newest = (() => { const s = real.indexOf('const CHANGELOG = ['), e = real.indexOf('\n    ];', s); return new Function('return ' + real.slice(s + 18, e + 6))(); })();
+    const ver = newest[0].v, name = 'v' + ver.replace(/^\d{4}-\d\d-\d\d(?=\.)/, ''), seenV = (v, pr) => edit(j => { j.pushSent = Object.assign({}, j.pushSent, { app: { v, pr } }); });
     r = await run('coindcx-import.mjs');
     check(!r.sent.length && !r.puts.length && live.asked.length > 0, 'page down is not quiet: ' + JSON.stringify(r));
     live.html = real; live.asked = [];
     r = await run('coindcx-import.mjs');
-    check(!r.sent.length && stored().pushSent.app.v === ver && JSON.stringify(r.puts) === '["Journal version noted"]', 'first look at the version: ' + JSON.stringify(r));
-    r = await run('coindcx-import.mjs');
-    check(!r.sent.length && !r.puts.length && live.asked.join() === 'bytes=0-4095,bytes=0-4095', 'same version: ' + JSON.stringify([r, live.asked]));
-    seenV(no - 1); r = await run('coindcx-import.mjs');
-    check(titles(r) === '["Journal updated to v.' + no + '"]' && r.sent[0].message === newest[0].title + '\nIt is live: close the journal and open it again to get it.' && stored().pushSent.app.v === ver, 'update alert: ' + JSON.stringify(r));
+    check(!r.sent.length && stored().pushSent.app.v === ver && stored().pushSent.app.pr === newest[0].pr && JSON.stringify(r.puts) === '["Journal version noted"]', 'first look at the version: ' + JSON.stringify(r));
+    live.asked = []; r = await run('coindcx-import.mjs');
+    check(!r.sent.length && !r.puts.length && live.asked.join() === 'bytes=0-4095', 'same version: ' + JSON.stringify([r, live.asked]));
+    seenV(newest[1].v, newest[1].pr); r = await run('coindcx-import.mjs');
+    check(titles(r) === '["Journal updated to ' + name + '"]' && r.sent[0].message === newest[0].title + '\nIt is live: close the journal and open it again to get it.' && stored().pushSent.app.v === ver, 'update alert: ' + JSON.stringify(r));
     r = await run('coindcx-import.mjs');
     check(!r.sent.length && !r.puts.length, 'update told twice: ' + JSON.stringify(r));
-    const since = newest.filter(x => Number(x.v.split('.')[1]) > no - 9);
-    seenV(no - 9); r = await run('coindcx-import.mjs');
-    check(r.sent.length === 1 && r.sent[0].message.split('\n').slice(0, 7).join('|') === since.slice(0, 6).map(x => '• ' + x.title).join('|') + '|+ ' + (since.length - 6) + ' more', 'several updates: ' + JSON.stringify(r));
-    seenV(no + 1); r = await run('coindcx-import.mjs');
+    // Every version renumbered since: found by its pull request. 9 updates in one message.
+    seenV('old-number', newest[9].pr); r = await run('coindcx-import.mjs');
+    check(r.sent.length === 1 && r.sent[0].message.split('\n').slice(0, 7).join('|') === newest.slice(0, 6).map(x => '• ' + x.title).join('|') + '|+ 3 more', 'several updates: ' + JSON.stringify(r));
+    seenV('old-number', newest[0].pr); r = await run('coindcx-import.mjs');
+    check(!r.sent.length && stored().pushSent.app.v === ver, 'a new number alone told: ' + JSON.stringify(r));
+    seenV('from-the-future', 999999); r = await run('coindcx-import.mjs');
     check(!r.sent.length && !r.puts.length, 'an older page told: ' + JSON.stringify(r));
-    seenV(no - 1); edit(j => { j.push.updates = false; }); r = await run('coindcx-import.mjs');
+    seenV(newest[1].v, newest[1].pr); edit(j => { j.push.updates = false; }); r = await run('coindcx-import.mjs');
     check(!r.sent.length && stored().pushSent.app.v === ver, 'updates switched off: ' + JSON.stringify(r));
     edit(j => { j.push = PUSH_ON(); });
     // Send test's run (push-test.yml): one alert to the topic in the file; off, unreadable or refused fails the run and says why.
