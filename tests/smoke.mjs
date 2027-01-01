@@ -14176,6 +14176,16 @@ async function packedWalkRun() {
     const cores = async set => { await page.evaluate(s => { s.forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); }, set); await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => typeof bsLanes === 'function'); return page.evaluate(() => localStorage.getItem('vj.bsLanes')); };
     const first = await cores([['vj.bsLanes', '1'], ['vj.bsLanes42', null]]), later = await cores([['vj.bsLanes', '1']]), three = await cores([['vj.bsLanes', '3'], ['vj.bsLanes42', null]]);
     check(first === null && later === '1' && three === '3', 'cores: 1 from before is reset once: ' + JSON.stringify([first, later, three]));
+    // v12.43: cut off = one core less for a day, or until the next pick; 3 on a list up to 60,000 alerts, 2 past it.
+    const cut = await page.evaluate(() => {
+      const mark = n => { localStorage.setItem('vj.bsRun', JSON.stringify({ t: Date.now() - 60000, n })); bsBeatRead(); }, out = [], was = state.signals, k = sigKind();
+      bsLanesSet(3); mark(3); out.push(bsLanes()); mark(2); out.push(bsLanes());
+      const c = JSON.parse(localStorage.getItem('vj.bsCut')); localStorage.setItem('vj.bsCut', JSON.stringify({ n: c.n, t: Date.now() - 25 * 36e5 })); out.push(bsLanes());
+      mark(3); bsLanesSet(3); out.push(bsLanes());
+      for (const n of [44000, 60001]) { state.signals = new Array(n).fill({ kind: k }); out.push(bsLanesFit()); } state.signals = was;
+      localStorage.removeItem('vj.bsLanes'); return out.join();
+    });
+    check(cut === '2,1,3,3,3,2', 'cores after a cut-off search, and on big lists: ' + cut);
     await page.evaluate(() => localStorage.removeItem('vj.bsLanes'));
     const box = await page.evaluate(() => {
       const row = document.createElement('div'); row.className = 'sig-row'; row.style.cssText = 'position:fixed;left:20px;top:20px;z-index:99999;background:#fff;display:block!important';
@@ -14742,7 +14752,7 @@ async function searchKeepsRun() {
       const m0 = mktOn; opt(); const p = bsGo(); for (let i = 0; i < 400 && !BS.lone; i++) await new Promise(x => setTimeout(x, 10)); mktOn = 'nse'; await p; await bsPastLine; out.other = [!!BS.res, BS.busy, BS.past[0].mkt === m0]; mktOn = m0;
       // A page the browser closed says so at the next visit.
       localStorage.setItem('vj.bsRun', J({ t: Date.now() - 60000, n: 3 })); BS.res = null; bsBeatRead(); renderBestCard(); out.died = (document.querySelector('.bs-top') || {}).textContent || '';
-      delete state.ui.bsOpt; localStorage.removeItem('vj.bsLanes'); return out;
+      delete state.ui.bsOpt; localStorage.removeItem('vj.bsLanes'); localStorage.removeItem('vj.bsCut'); return out;
     });
     check(r.top && r.n === 23000 && r.most <= 5000, 'the ranked list keeps the right mixes and few of them: ' + JSON.stringify([r.top, r.n, r.most]));
     check(!r.free0[0] && r.free0[1] < 1 && r.busy[0] && r.busy[1] && r.busy[2] !== 0 && !r.free1[0] && r.free1[1] < 1 && !r.free1[2], 'the tab is held while it searches only: ' + JSON.stringify([r.free0, r.busy, r.free1]));
