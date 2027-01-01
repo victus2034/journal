@@ -9677,6 +9677,9 @@ async function phoneDragRun() {
     await page.setViewportSize({ width: 393, height: 852 }); await page.waitForTimeout(250); const back = await at(); check(back.top[0] === 0 && back.top[1] === 393, 'turned back: ' + JSON.stringify(back));
     const box = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'overflow-x-auto'; d.innerHTML = '<div style="width:900px;height:3000px"></div>'; document.querySelector('main').appendChild(d); d.scrollLeft = 120; scrollTo(0, 150); const o = [d.scrollLeft, Math.round(scrollY)]; d.remove(); return o; });
     check(box[0] === 120 && box[1] === 150, 'a wide table scrolls sideways and the page down: ' + box);
+    // A long press marks no words; a box to type in and a code still can (v12.46).
+    const sel = await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<p>a</p><input><textarea></textarea><code>c</code>'; document.querySelector('main').append(d); const o = [...d.children, document.getElementById('c2Page')].map(e => getComputedStyle(e).userSelect).join(); d.remove(); return o; });
+    check(sel === 'none,text,text,text,none', 'text selection on a phone: ' + sel);
     // A pinch: never smaller than the screen, zoom in left alone. Nothing may be parked beside the screen (an iPhone counts it as page).
     const pin = await page.evaluate(async () => {
       const T = (i, x) => new Touch({ identifier: i, target: document.body, clientX: x, clientY: 300 }), go = (a, b) => { const f = (t, g) => { const e = new TouchEvent(t, { touches: [T(1, 200 - g / 2), T(2, 200 + g / 2)], bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }; f('touchstart', a); return f('touchmove', b); };
